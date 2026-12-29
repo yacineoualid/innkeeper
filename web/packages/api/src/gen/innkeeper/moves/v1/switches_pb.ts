@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/moves/v1/switches.proto.
  */
 export const file_innkeeper_moves_v1_switches: GenFile = /*@__PURE__*/
-  fileDesc("CiFpbm5rZWVwZXIvbW92ZXMvdjEvc3dpdGNoZXMucHJvdG8SEmlubmtlZXBlci5tb3Zlcy52MSKRBAoGU3dpdGNoEioKA2pvYhgBIAEoDjIdLmlubmtlZXBlci5tb3Zlcy52MS5Td2l0Y2hKb2ISLgoFc3RhdGUYAiABKA4yHy5pbm5rZWVwZXIubW92ZXMudjEuU3dpdGNoU3RhdGUSLAoEc3RlcBgDIAEoDjIeLmlubmtlZXBlci5tb3Zlcy52MS5Td2l0Y2hTdGVwEg8KB3Byb2JsZW0YBCABKAkSDQoFbm90ZXMYBSADKAkSLgoKbm90X2JlZm9yZRgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDAoEaGVyZRgHIAEoCBILCgNsZWQYCCABKAgSLwoLc3dpdGNoZWRfYXQYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEikKBnBhdXNlZBgKIAEoCzIZLmdvb2dsZS5wcm90b2J1Zi5EdXJhdGlvbhIrCgdiYWNrX2F0GAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIrCgdyZWFkX2F0GAwgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIsCghyZWFkeV9hdBgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKbm90aWNlZF9hdBgOIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiHgoQR2V0U3dpdGNoUmVxdWVzdBIKCgJpZBgBIAEoCSLrAQoRR2V0U3dpdGNoUmVzcG9uc2USKgoGc3dpdGNoGAEgASgLMhouaW5ua2VlcGVyLm1vdmVzLnYxLlN3aXRjaBI1CglvYnN0YWNsZXMYAiADKAsyIi5pbm5rZWVwZXIubW92ZXMudjEuU3dpdGNoT2JzdGFjbGUSMQoHcmVjb3JkcxgDIAMoCzIgLmlubmtlZXBlci5tb3Zlcy52MS5Td2l0Y2hSZWNvcmQSEQoJZWxzZXdoZXJlGAQgAygJEi0KBXNpdGVzGAUgAygLMh4uaW5ua2VlcGVyLm1vdmVzLnYxLlN3aXRjaFNpdGUiYwoOU3dpdGNoT2JzdGFjbGUSNAoEa2luZBgBIAEoDjImLmlubmtlZXBlci5tb3Zlcy52MS5Td2l0Y2hPYnN0YWNsZUtpbmQSDQoFc3RvcHMYAiABKAgSDAoEdGV4dBgDIAEoCSJJCgxTd2l0Y2hSZWNvcmQSDAoEbmFtZRgBIAEoCRIMCgR0eXBlGAIgASgJEg4KBmJlZm9yZRgDIAEoCRINCgVhZnRlchgEIAEoCSJXCgpTd2l0Y2hTaXRlEg8KB3NpdGVfaWQYASABKAkSDAoEbmFtZRgCIAEoCRIqCgZsZWRfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIiEKElJlYWRSZWNvcmRzUmVxdWVzdBILCgNpZHMYASADKAkiIgoTUmVhZFJlY29yZHNSZXNwb25zZRILCgNpZHMYASADKAkiHgoPR2V0UmVhZHlSZXF1ZXN0EgsKA2lkcxgBIAMoCSIfChBHZXRSZWFkeVJlc3BvbnNlEgsKA2lkcxgBIAMoCSJjChFTd2l0Y2hPdmVyUmVxdWVzdBILCgNpZHMYASADKAkSLgoKbm90X2JlZm9yZRgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEQoJb3ZlcndyaXRlGAMgASgIIk8KElN3aXRjaE92ZXJSZXNwb25zZRILCgNpZHMYASADKAkSLAoEaGVsZBgCIAMoCzIeLmlubmtlZXBlci5tb3Zlcy52MS5Td2l0Y2hIZWxkIiUKClN3aXRjaEhlbGQSCgoCaWQYASABKAkSCwoDd2h5GAIgASgJIiQKFUNhbmNlbFN3aXRjaGVzUmVxdWVzdBILCgNpZHMYASADKAkiJQoWQ2FuY2VsU3dpdGNoZXNSZXNwb25zZRILCgNpZHMYASADKAkiHgoQTGVhZEFnYWluUmVxdWVzdBIKCgJpZBgBIAEoCSITChFMZWFkQWdhaW5SZXNwb25zZSIbCg1Hb0JhY2tSZXF1ZXN0EgoKAmlkGAEgASgJIhAKDkdvQmFja1Jlc3BvbnNlIjAKF0dvT25XaXRoU3dpdGNoZXNSZXF1ZXN0EhUKDW9sZF9zZXJ2ZXJfaWQYASABKAkiGgoYR29PbldpdGhTd2l0Y2hlc1Jlc3BvbnNlKpMBCglTd2l0Y2hKb2ISGgoWU1dJVENIX0pPQl9VTlNQRUNJRklFRBAAEhMKD1NXSVRDSF9KT0JfUkVBRBABEhQKEFNXSVRDSF9KT0JfUkVBRFkQAhIVChFTV0lUQ0hfSk9CX1NXSVRDSBADEhMKD1NXSVRDSF9KT0JfTEVBRBAEEhMKD1NXSVRDSF9KT0JfQkFDSxAFKo8BCgtTd2l0Y2hTdGF0ZRIcChhTV0lUQ0hfU1RBVEVfVU5TUEVDSUZJRUQQABIYChRTV0lUQ0hfU1RBVEVfV0FJVElORxABEhgKFFNXSVRDSF9TVEFURV9SVU5OSU5HEAISFQoRU1dJVENIX1NUQVRFX0RPTkUQAxIXChNTV0lUQ0hfU1RBVEVfRkFJTEVEEAQq5QIKClN3aXRjaFN0ZXASGwoXU1dJVENIX1NURVBfVU5TUEVDSUZJRUQQABIUChBTV0lUQ0hfU1RFUF9SRUFEEAESFwoTU1dJVENIX1NURVBfU0hPUlRFThACEhcKE1NXSVRDSF9TVEVQX0NIQU5HRVMQAxIVChFTV0lUQ0hfU1RFUF9QQVVTRRAEEhkKFVNXSVRDSF9TVEVQX0xBU1RfQ09QWRAFEhUKEVNXSVRDSF9TVEVQX0NIRUNLEAYSFAoQU1dJVENIX1NURVBfT1BFThAHEhQKEFNXSVRDSF9TVEVQX0xFQUQQCBIXChNTV0lUQ0hfU1RFUF9SRUNPUkRTEAkSGQoVU1dJVENIX1NURVBfTEFTVF9NQUlMEAoSFAoQU1dJVENIX1NURVBfRlJFRRALEhUKEVNXSVRDSF9TVEVQX0NMT1NFEAwSHAoYU1dJVENIX1NURVBfUkVDT1JEU19CQUNLEA0q3wIKElN3aXRjaE9ic3RhY2xlS2luZBIkCiBTV0lUQ0hfT0JTVEFDTEVfS0lORF9VTlNQRUNJRklFRBAAEh4KGlNXSVRDSF9PQlNUQUNMRV9LSU5EX1dPUlNFEAESJQohU1dJVENIX09CU1RBQ0xFX0tJTkRfTk9UX0NPTVBBUkVEEAISJwojU1dJVENIX09CU1RBQ0xFX0tJTkRfTk9fQ0VSVElGSUNBVEUQAxIkCiBTV0lUQ0hfT0JTVEFDTEVfS0lORF9OT1RfRkVUQ0hFRBAEEiEKHVNXSVRDSF9PQlNUQUNMRV9LSU5EX0xPTkdfQUdPEAUSIgoeU1dJVENIX09CU1RBQ0xFX0tJTkRfU1VTUEVOREVEEAYSIwofU1dJVENIX09CU1RBQ0xFX0tJTkRfTk9fQUREUkVTUxAHEiEKHVNXSVRDSF9PQlNUQUNMRV9LSU5EX1dBU19MSVZFEAgyowcKDVN3aXRjaFNlcnZpY2USbQoJR2V0U3dpdGNoEiQuaW5ua2VlcGVyLm1vdmVzLnYxLkdldFN3aXRjaFJlcXVlc3QaJS5pbm5rZWVwZXIubW92ZXMudjEuR2V0U3dpdGNoUmVzcG9uc2UiE5ACAdLzGAxub2Rlcy5tYW5hZ2UScAoLUmVhZFJlY29yZHMSJi5pbm5rZWVwZXIubW92ZXMudjEuUmVhZFJlY29yZHNSZXF1ZXN0GicuaW5ua2VlcGVyLm1vdmVzLnYxLlJlYWRSZWNvcmRzUmVzcG9uc2UiENLzGAxub2Rlcy5tYW5hZ2USawoIR2V0UmVhZHkSIy5pbm5rZWVwZXIubW92ZXMudjEuR2V0UmVhZHlSZXF1ZXN0GiQuaW5ua2VlcGVyLm1vdmVzLnYxLkdldFJlYWR5UmVzcG9uc2UiFNLzGAxub2Rlcy5tYW5hZ2XY8xgBEnEKClN3aXRjaE92ZXISJS5pbm5rZWVwZXIubW92ZXMudjEuU3dpdGNoT3ZlclJlcXVlc3QaJi5pbm5rZWVwZXIubW92ZXMudjEuU3dpdGNoT3ZlclJlc3BvbnNlIhTS8xgMbm9kZXMubWFuYWdl2PMYARJ5Cg5DYW5jZWxTd2l0Y2hlcxIpLmlubmtlZXBlci5tb3Zlcy52MS5DYW5jZWxTd2l0Y2hlc1JlcXVlc3QaKi5pbm5rZWVwZXIubW92ZXMudjEuQ2FuY2VsU3dpdGNoZXNSZXNwb25zZSIQ0vMYDG5vZGVzLm1hbmFnZRJuCglMZWFkQWdhaW4SJC5pbm5rZWVwZXIubW92ZXMudjEuTGVhZEFnYWluUmVxdWVzdBolLmlubmtlZXBlci5tb3Zlcy52MS5MZWFkQWdhaW5SZXNwb25zZSIU0vMYDG5vZGVzLm1hbmFnZdjzGAESZQoGR29CYWNrEiEuaW5ua2VlcGVyLm1vdmVzLnYxLkdvQmFja1JlcXVlc3QaIi5pbm5rZWVwZXIubW92ZXMudjEuR29CYWNrUmVzcG9uc2UiFNLzGAxub2Rlcy5tYW5hZ2XY8xgBEn8KEEdvT25XaXRoU3dpdGNoZXMSKy5pbm5rZWVwZXIubW92ZXMudjEuR29PbldpdGhTd2l0Y2hlc1JlcXVlc3QaLC5pbm5rZWVwZXIubW92ZXMudjEuR29PbldpdGhTd2l0Y2hlc1Jlc3BvbnNlIhDS8xgMbm9kZXMubWFuYWdlQtYBChZjb20uaW5ua2VlcGVyLm1vdmVzLnYxQg1Td2l0Y2hlc1Byb3RvUAFaQ2dpdGh1Yi5jb20veWFjaW5lb3VhbGlkL2lubmtlZXBlci9nZW4vZ28vaW5ua2VlcGVyL21vdmVzL3YxO21vdmVzdjGiAgNJTViqAhJJbm5rZWVwZXIuTW92ZXMuVjHKAhJJbm5rZWVwZXJcTW92ZXNcVjHiAh5Jbm5rZWVwZXJcTW92ZXNcVjFcR1BCTWV0YWRhdGHqAhRJbm5rZWVwZXI6Ok1vdmVzOjpWMWIGcHJvdG8z", [file_google_protobuf_duration, file_google_protobuf_timestamp, file_innkeeper_options_v1_options]);
+  fileDesc("CiFpbm5rZWVwZXIvbW92ZXMvdjEvc3dpdGNoZXMucHJvdG8SEmlubmtlZXBlci5tb3Zlcy52MSKRBAoGU3dpdGNoEioKA2pvYhgBIAEoDjIdLmlubmtlZXBlci5tb3Zlcy52MS5Td2l0Y2hKb2ISLgoFc3RhdGUYAiABKA4yHy5pbm5rZWVwZXIubW92ZXMudjEuU3dpdGNoU3RhdGUSLAoEc3RlcBgDIAEoDjIeLmlubmtlZXBlci5tb3Zlcy52MS5Td2l0Y2hTdGVwEg8KB3Byb2JsZW0YBCABKAkSDQoFbm90ZXMYBSADKAkSLgoKbm90X2JlZm9yZRgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDAoEaGVyZRgHIAEoCBILCgNsZWQYCCABKAgSLwoLc3dpdGNoZWRfYXQYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEikKBnBhdXNlZBgKIAEoCzIZLmdvb2dsZS5wcm90b2J1Zi5EdXJhdGlvbhIrCgdiYWNrX2F0GAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIrCgdyZWFkX2F0GAwgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIsCghyZWFkeV9hdBgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKbm90aWNlZF9hdBgOIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiHgoQR2V0U3dpdGNoUmVxdWVzdBIKCgJpZBgBIAEoCSLfAwoRR2V0U3dpdGNoUmVzcG9uc2USKgoGc3dpdGNoGAEgASgLMhouaW5ua2VlcGVyLm1vdmVzLnYxLlN3aXRjaBI1CglvYnN0YWNsZXMYAiADKAsyIi5pbm5rZWVwZXIubW92ZXMudjEuU3dpdGNoT2JzdGFjbGUSMQoHcmVjb3JkcxgDIAMoCzIgLmlubmtlZXBlci5tb3Zlcy52MS5Td2l0Y2hSZWNvcmQSEQoJZWxzZXdoZXJlGAQgAygJEi0KBXNpdGVzGAUgAygLMh4uaW5ua2VlcGVyLm1vdmVzLnYxLlN3aXRjaFNpdGUSMQoHZG9tYWlucxgGIAMoCzIgLmlubmtlZXBlci5tb3Zlcy52MS5Td2l0Y2hEb21haW4SLQoJbG9va2VkX2F0GAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIVCg1sZXR0ZXJfbmVlZGVkGAggASgIEi0KCWxldHRlcl9hdBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMwoPbGV0dGVyX2FnYWluX2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIVCg1jdXN0b21lcl9uYW1lGAsgASgJItMBCgxTd2l0Y2hEb21haW4SDAoEbmFtZRgBIAEoCRIwCgdzZXJ2ZXJzGAIgASgOMh8uaW5ua2VlcGVyLm1vdmVzLnYxLkRvbWFpblBsYWNlEhQKDG5hbWVfc2VydmVycxgDIAMoCRIsCgN3ZWIYBCABKA4yHy5pbm5rZWVwZXIubW92ZXMudjEuRG9tYWluUGxhY2USEAoIaGFzX21haWwYBSABKAgSLQoEbWFpbBgGIAEoDjIfLmlubmtlZXBlci5tb3Zlcy52MS5Eb21haW5QbGFjZSJjCg5Td2l0Y2hPYnN0YWNsZRI0CgRraW5kGAEgASgOMiYuaW5ua2VlcGVyLm1vdmVzLnYxLlN3aXRjaE9ic3RhY2xlS2luZBINCgVzdG9wcxgCIAEoCBIMCgR0ZXh0GAMgASgJIkkKDFN3aXRjaFJlY29yZBIMCgRuYW1lGAEgASgJEgwKBHR5cGUYAiABKAkSDgoGYmVmb3JlGAMgASgJEg0KBWFmdGVyGAQgASgJIlcKClN3aXRjaFNpdGUSDwoHc2l0ZV9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEioKBmxlZF9hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiIQoSUmVhZFJlY29yZHNSZXF1ZXN0EgsKA2lkcxgBIAMoCSIiChNSZWFkUmVjb3Jkc1Jlc3BvbnNlEgsKA2lkcxgBIAMoCSIeCg9HZXRSZWFkeVJlcXVlc3QSCwoDaWRzGAEgAygJIh8KEEdldFJlYWR5UmVzcG9uc2USCwoDaWRzGAEgAygJImMKEVN3aXRjaE92ZXJSZXF1ZXN0EgsKA2lkcxgBIAMoCRIuCgpub3RfYmVmb3JlGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIRCglvdmVyd3JpdGUYAyABKAgiTwoSU3dpdGNoT3ZlclJlc3BvbnNlEgsKA2lkcxgBIAMoCRIsCgRoZWxkGAIgAygLMh4uaW5ua2VlcGVyLm1vdmVzLnYxLlN3aXRjaEhlbGQiJQoKU3dpdGNoSGVsZBIKCgJpZBgBIAEoCRILCgN3aHkYAiABKAkiJAoVQ2FuY2VsU3dpdGNoZXNSZXF1ZXN0EgsKA2lkcxgBIAMoCSIlChZDYW5jZWxTd2l0Y2hlc1Jlc3BvbnNlEgsKA2lkcxgBIAMoCSIeChBMZWFkQWdhaW5SZXF1ZXN0EgoKAmlkGAEgASgJIhMKEUxlYWRBZ2FpblJlc3BvbnNlIhsKDUdvQmFja1JlcXVlc3QSCgoCaWQYASABKAkiEAoOR29CYWNrUmVzcG9uc2UiIQoTQ291bnRXcml0dGVuUmVxdWVzdBIKCgJpZBgBIAEoCSKsAQoUQ291bnRXcml0dGVuUmVzcG9uc2USKQoFc2luY2UYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg0KBWZpbGVzGAIgASgEEhAKCGV4YW1wbGVzGAMgAygJEhEKCWRhdGFiYXNlcxgEIAMoCRI1CgltYWlsYm94ZXMYBSADKAsyIi5pbm5rZWVwZXIubW92ZXMudjEuV3JpdHRlbk1haWxib3giMwoOV3JpdHRlbk1haWxib3gSDwoHYWRkcmVzcxgBIAEoCRIQCghtZXNzYWdlcxgCIAEoBCIfChBMb29rQWdhaW5SZXF1ZXN0EgsKA2lkcxgBIAMoCSIgChFMb29rQWdhaW5SZXNwb25zZRILCgNpZHMYASADKAkiHgoQR2V0TGV0dGVyUmVxdWVzdBIKCgJpZBgBIAEoCSJqChFHZXRMZXR0ZXJSZXNwb25zZRIOCgZuZWVkZWQYASABKAgSDwoHc3ViamVjdBgCIAEoCRIMCgR0ZXh0GAMgASgJEhUKDWN1c3RvbWVyX25hbWUYBCABKAkSDwoHd2h5X25vdBgFIAEoCSJAChJTZW5kTGV0dGVyc1JlcXVlc3QSCwoDaWRzGAEgAygJEg8KB3N1YmplY3QYAiABKAkSDAoEdGV4dBgDIAEoCSJQChNTZW5kTGV0dGVyc1Jlc3BvbnNlEgsKA2lkcxgBIAMoCRIsCgRoZWxkGAIgAygLMh4uaW5ua2VlcGVyLm1vdmVzLnYxLlN3aXRjaEhlbGQiMAoXR29PbldpdGhTd2l0Y2hlc1JlcXVlc3QSFQoNb2xkX3NlcnZlcl9pZBgBIAEoCSIaChhHb09uV2l0aFN3aXRjaGVzUmVzcG9uc2UqkwEKCVN3aXRjaEpvYhIaChZTV0lUQ0hfSk9CX1VOU1BFQ0lGSUVEEAASEwoPU1dJVENIX0pPQl9SRUFEEAESFAoQU1dJVENIX0pPQl9SRUFEWRACEhUKEVNXSVRDSF9KT0JfU1dJVENIEAMSEwoPU1dJVENIX0pPQl9MRUFEEAQSEwoPU1dJVENIX0pPQl9CQUNLEAUqjwEKC1N3aXRjaFN0YXRlEhwKGFNXSVRDSF9TVEFURV9VTlNQRUNJRklFRBAAEhgKFFNXSVRDSF9TVEFURV9XQUlUSU5HEAESGAoUU1dJVENIX1NUQVRFX1JVTk5JTkcQAhIVChFTV0lUQ0hfU1RBVEVfRE9ORRADEhcKE1NXSVRDSF9TVEFURV9GQUlMRUQQBCrlAgoKU3dpdGNoU3RlcBIbChdTV0lUQ0hfU1RFUF9VTlNQRUNJRklFRBAAEhQKEFNXSVRDSF9TVEVQX1JFQUQQARIXChNTV0lUQ0hfU1RFUF9TSE9SVEVOEAISFwoTU1dJVENIX1NURVBfQ0hBTkdFUxADEhUKEVNXSVRDSF9TVEVQX1BBVVNFEAQSGQoVU1dJVENIX1NURVBfTEFTVF9DT1BZEAUSFQoRU1dJVENIX1NURVBfQ0hFQ0sQBhIUChBTV0lUQ0hfU1RFUF9PUEVOEAcSFAoQU1dJVENIX1NURVBfTEVBRBAIEhcKE1NXSVRDSF9TVEVQX1JFQ09SRFMQCRIZChVTV0lUQ0hfU1RFUF9MQVNUX01BSUwQChIUChBTV0lUQ0hfU1RFUF9GUkVFEAsSFQoRU1dJVENIX1NURVBfQ0xPU0UQDBIcChhTV0lUQ0hfU1RFUF9SRUNPUkRTX0JBQ0sQDSqGAQoLRG9tYWluUGxhY2USHAoYRE9NQUlOX1BMQUNFX1VOU1BFQ0lGSUVEEAASFQoRRE9NQUlOX1BMQUNFX0hFUkUQARIUChBET01BSU5fUExBQ0VfT0xEEAISFQoRRE9NQUlOX1BMQUNFX0VMU0UQAxIVChFET01BSU5fUExBQ0VfTk9ORRAEKt8CChJTd2l0Y2hPYnN0YWNsZUtpbmQSJAogU1dJVENIX09CU1RBQ0xFX0tJTkRfVU5TUEVDSUZJRUQQABIeChpTV0lUQ0hfT0JTVEFDTEVfS0lORF9XT1JTRRABEiUKIVNXSVRDSF9PQlNUQUNMRV9LSU5EX05PVF9DT01QQVJFRBACEicKI1NXSVRDSF9PQlNUQUNMRV9LSU5EX05PX0NFUlRJRklDQVRFEAMSJAogU1dJVENIX09CU1RBQ0xFX0tJTkRfTk9UX0ZFVENIRUQQBBIhCh1TV0lUQ0hfT0JTVEFDTEVfS0lORF9MT05HX0FHTxAFEiIKHlNXSVRDSF9PQlNUQUNMRV9LSU5EX1NVU1BFTkRFRBAGEiMKH1NXSVRDSF9PQlNUQUNMRV9LSU5EX05PX0FERFJFU1MQBxIhCh1TV0lUQ0hfT0JTVEFDTEVfS0lORF9XQVNfTElWRRAIMugKCg1Td2l0Y2hTZXJ2aWNlEm0KCUdldFN3aXRjaBIkLmlubmtlZXBlci5tb3Zlcy52MS5HZXRTd2l0Y2hSZXF1ZXN0GiUuaW5ua2VlcGVyLm1vdmVzLnYxLkdldFN3aXRjaFJlc3BvbnNlIhOQAgHS8xgMbm9kZXMubWFuYWdlEnAKC1JlYWRSZWNvcmRzEiYuaW5ua2VlcGVyLm1vdmVzLnYxLlJlYWRSZWNvcmRzUmVxdWVzdBonLmlubmtlZXBlci5tb3Zlcy52MS5SZWFkUmVjb3Jkc1Jlc3BvbnNlIhDS8xgMbm9kZXMubWFuYWdlEmsKCEdldFJlYWR5EiMuaW5ua2VlcGVyLm1vdmVzLnYxLkdldFJlYWR5UmVxdWVzdBokLmlubmtlZXBlci5tb3Zlcy52MS5HZXRSZWFkeVJlc3BvbnNlIhTS8xgMbm9kZXMubWFuYWdl2PMYARJxCgpTd2l0Y2hPdmVyEiUuaW5ua2VlcGVyLm1vdmVzLnYxLlN3aXRjaE92ZXJSZXF1ZXN0GiYuaW5ua2VlcGVyLm1vdmVzLnYxLlN3aXRjaE92ZXJSZXNwb25zZSIU0vMYDG5vZGVzLm1hbmFnZdjzGAESeQoOQ2FuY2VsU3dpdGNoZXMSKS5pbm5rZWVwZXIubW92ZXMudjEuQ2FuY2VsU3dpdGNoZXNSZXF1ZXN0GiouaW5ua2VlcGVyLm1vdmVzLnYxLkNhbmNlbFN3aXRjaGVzUmVzcG9uc2UiENLzGAxub2Rlcy5tYW5hZ2USbgoJTGVhZEFnYWluEiQuaW5ua2VlcGVyLm1vdmVzLnYxLkxlYWRBZ2FpblJlcXVlc3QaJS5pbm5rZWVwZXIubW92ZXMudjEuTGVhZEFnYWluUmVzcG9uc2UiFNLzGAxub2Rlcy5tYW5hZ2XY8xgBEmUKBkdvQmFjaxIhLmlubmtlZXBlci5tb3Zlcy52MS5Hb0JhY2tSZXF1ZXN0GiIuaW5ua2VlcGVyLm1vdmVzLnYxLkdvQmFja1Jlc3BvbnNlIhTS8xgMbm9kZXMubWFuYWdl2PMYARJ2CgxDb3VudFdyaXR0ZW4SJy5pbm5rZWVwZXIubW92ZXMudjEuQ291bnRXcml0dGVuUmVxdWVzdBooLmlubmtlZXBlci5tb3Zlcy52MS5Db3VudFdyaXR0ZW5SZXNwb25zZSITkAIB0vMYDG5vZGVzLm1hbmFnZRJqCglMb29rQWdhaW4SJC5pbm5rZWVwZXIubW92ZXMudjEuTG9va0FnYWluUmVxdWVzdBolLmlubmtlZXBlci5tb3Zlcy52MS5Mb29rQWdhaW5SZXNwb25zZSIQ0vMYDG5vZGVzLm1hbmFnZRJtCglHZXRMZXR0ZXISJC5pbm5rZWVwZXIubW92ZXMudjEuR2V0TGV0dGVyUmVxdWVzdBolLmlubmtlZXBlci5tb3Zlcy52MS5HZXRMZXR0ZXJSZXNwb25zZSITkAIB0vMYDG5vZGVzLm1hbmFnZRJwCgtTZW5kTGV0dGVycxImLmlubmtlZXBlci5tb3Zlcy52MS5TZW5kTGV0dGVyc1JlcXVlc3QaJy5pbm5rZWVwZXIubW92ZXMudjEuU2VuZExldHRlcnNSZXNwb25zZSIQ0vMYDG5vZGVzLm1hbmFnZRJ/ChBHb09uV2l0aFN3aXRjaGVzEisuaW5ua2VlcGVyLm1vdmVzLnYxLkdvT25XaXRoU3dpdGNoZXNSZXF1ZXN0GiwuaW5ua2VlcGVyLm1vdmVzLnYxLkdvT25XaXRoU3dpdGNoZXNSZXNwb25zZSIQ0vMYDG5vZGVzLm1hbmFnZULWAQoWY29tLmlubmtlZXBlci5tb3Zlcy52MUINU3dpdGNoZXNQcm90b1ABWkNnaXRodWIuY29tL3lhY2luZW91YWxpZC9pbm5rZWVwZXIvZ2VuL2dvL2lubmtlZXBlci9tb3Zlcy92MTttb3Zlc3YxogIDSU1YqgISSW5ua2VlcGVyLk1vdmVzLlYxygISSW5ua2VlcGVyXE1vdmVzXFYx4gIeSW5ua2VlcGVyXE1vdmVzXFYxXEdQQk1ldGFkYXRh6gIUSW5ua2VlcGVyOjpNb3Zlczo6VjFiBnByb3RvMw", [file_google_protobuf_duration, file_google_protobuf_timestamp, file_innkeeper_options_v1_options]);
 
 /**
  * Switch is how far the switch of an account is.
@@ -171,6 +171,44 @@ export type GetSwitchResponse = Message<"innkeeper.moves.v1.GetSwitchResponse"> 
    * @generated from field: repeated innkeeper.moves.v1.SwitchSite sites = 5;
    */
   sites: SwitchSite[];
+
+  /**
+   * Where its domains lead, when somebody looked last; not set before the first look.
+   *
+   * @generated from field: repeated innkeeper.moves.v1.SwitchDomain domains = 6;
+   */
+  domains: SwitchDomain[];
+
+  /**
+   * @generated from field: google.protobuf.Timestamp looked_at = 7;
+   */
+  lookedAt?: Timestamp | undefined;
+
+  /**
+   * Something is still to be changed by whoever has the DNS of its domains.
+   *
+   * @generated from field: bool letter_needed = 8;
+   */
+  letterNeeded: boolean;
+
+  /**
+   * When the customer was told, and told again.
+   *
+   * @generated from field: google.protobuf.Timestamp letter_at = 9;
+   */
+  letterAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp letter_again_at = 10;
+   */
+  letterAgainAt?: Timestamp | undefined;
+
+  /**
+   * Its customer; empty for a project of the host's own.
+   *
+   * @generated from field: string customer_name = 11;
+   */
+  customerName: string;
 };
 
 /**
@@ -179,6 +217,54 @@ export type GetSwitchResponse = Message<"innkeeper.moves.v1.GetSwitchResponse"> 
  */
 export const GetSwitchResponseSchema: GenMessage<GetSwitchResponse> = /*@__PURE__*/
   messageDesc(file_innkeeper_moves_v1_switches, 2);
+
+/**
+ * @generated from message innkeeper.moves.v1.SwitchDomain
+ */
+export type SwitchDomain = Message<"innkeeper.moves.v1.SwitchDomain"> & {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * Whose name servers it has, and their names.
+   *
+   * @generated from field: innkeeper.moves.v1.DomainPlace servers = 2;
+   */
+  servers: DomainPlace;
+
+  /**
+   * @generated from field: repeated string name_servers = 3;
+   */
+  nameServers: string[];
+
+  /**
+   * Where its site is found.
+   *
+   * @generated from field: innkeeper.moves.v1.DomainPlace web = 4;
+   */
+  web: DomainPlace;
+
+  /**
+   * Where its mail goes; not set for one without mail here.
+   *
+   * @generated from field: bool has_mail = 5;
+   */
+  hasMail: boolean;
+
+  /**
+   * @generated from field: innkeeper.moves.v1.DomainPlace mail = 6;
+   */
+  mail: DomainPlace;
+};
+
+/**
+ * Describes the message innkeeper.moves.v1.SwitchDomain.
+ * Use `create(SwitchDomainSchema)` to create a new message.
+ */
+export const SwitchDomainSchema: GenMessage<SwitchDomain> = /*@__PURE__*/
+  messageDesc(file_innkeeper_moves_v1_switches, 3);
 
 /**
  * @generated from message innkeeper.moves.v1.SwitchObstacle
@@ -207,7 +293,7 @@ export type SwitchObstacle = Message<"innkeeper.moves.v1.SwitchObstacle"> & {
  * Use `create(SwitchObstacleSchema)` to create a new message.
  */
 export const SwitchObstacleSchema: GenMessage<SwitchObstacle> = /*@__PURE__*/
-  messageDesc(file_innkeeper_moves_v1_switches, 3);
+  messageDesc(file_innkeeper_moves_v1_switches, 4);
 
 /**
  * @generated from message innkeeper.moves.v1.SwitchRecord
@@ -241,7 +327,7 @@ export type SwitchRecord = Message<"innkeeper.moves.v1.SwitchRecord"> & {
  * Use `create(SwitchRecordSchema)` to create a new message.
  */
 export const SwitchRecordSchema: GenMessage<SwitchRecord> = /*@__PURE__*/
-  messageDesc(file_innkeeper_moves_v1_switches, 4);
+  messageDesc(file_innkeeper_moves_v1_switches, 5);
 
 /**
  * @generated from message innkeeper.moves.v1.SwitchSite
@@ -270,7 +356,7 @@ export type SwitchSite = Message<"innkeeper.moves.v1.SwitchSite"> & {
  * Use `create(SwitchSiteSchema)` to create a new message.
  */
 export const SwitchSiteSchema: GenMessage<SwitchSite> = /*@__PURE__*/
-  messageDesc(file_innkeeper_moves_v1_switches, 5);
+  messageDesc(file_innkeeper_moves_v1_switches, 6);
 
 /**
  * @generated from message innkeeper.moves.v1.ReadRecordsRequest
@@ -287,7 +373,7 @@ export type ReadRecordsRequest = Message<"innkeeper.moves.v1.ReadRecordsRequest"
  * Use `create(ReadRecordsRequestSchema)` to create a new message.
  */
 export const ReadRecordsRequestSchema: GenMessage<ReadRecordsRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_moves_v1_switches, 6);
+  messageDesc(file_innkeeper_moves_v1_switches, 7);
 
 /**
  * @generated from message innkeeper.moves.v1.ReadRecordsResponse
@@ -304,7 +390,7 @@ export type ReadRecordsResponse = Message<"innkeeper.moves.v1.ReadRecordsRespons
  * Use `create(ReadRecordsResponseSchema)` to create a new message.
  */
 export const ReadRecordsResponseSchema: GenMessage<ReadRecordsResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_moves_v1_switches, 7);
+  messageDesc(file_innkeeper_moves_v1_switches, 8);
 
 /**
  * @generated from message innkeeper.moves.v1.GetReadyRequest
@@ -321,7 +407,7 @@ export type GetReadyRequest = Message<"innkeeper.moves.v1.GetReadyRequest"> & {
  * Use `create(GetReadyRequestSchema)` to create a new message.
  */
 export const GetReadyRequestSchema: GenMessage<GetReadyRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_moves_v1_switches, 8);
+  messageDesc(file_innkeeper_moves_v1_switches, 9);
 
 /**
  * @generated from message innkeeper.moves.v1.GetReadyResponse
@@ -338,7 +424,7 @@ export type GetReadyResponse = Message<"innkeeper.moves.v1.GetReadyResponse"> & 
  * Use `create(GetReadyResponseSchema)` to create a new message.
  */
 export const GetReadyResponseSchema: GenMessage<GetReadyResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_moves_v1_switches, 9);
+  messageDesc(file_innkeeper_moves_v1_switches, 10);
 
 /**
  * @generated from message innkeeper.moves.v1.SwitchOverRequest
@@ -369,7 +455,7 @@ export type SwitchOverRequest = Message<"innkeeper.moves.v1.SwitchOverRequest"> 
  * Use `create(SwitchOverRequestSchema)` to create a new message.
  */
 export const SwitchOverRequestSchema: GenMessage<SwitchOverRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_moves_v1_switches, 10);
+  messageDesc(file_innkeeper_moves_v1_switches, 11);
 
 /**
  * @generated from message innkeeper.moves.v1.SwitchOverResponse
@@ -391,7 +477,7 @@ export type SwitchOverResponse = Message<"innkeeper.moves.v1.SwitchOverResponse"
  * Use `create(SwitchOverResponseSchema)` to create a new message.
  */
 export const SwitchOverResponseSchema: GenMessage<SwitchOverResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_moves_v1_switches, 11);
+  messageDesc(file_innkeeper_moves_v1_switches, 12);
 
 /**
  * SwitchHeld is an account that cannot be switched over.
@@ -415,7 +501,7 @@ export type SwitchHeld = Message<"innkeeper.moves.v1.SwitchHeld"> & {
  * Use `create(SwitchHeldSchema)` to create a new message.
  */
 export const SwitchHeldSchema: GenMessage<SwitchHeld> = /*@__PURE__*/
-  messageDesc(file_innkeeper_moves_v1_switches, 12);
+  messageDesc(file_innkeeper_moves_v1_switches, 13);
 
 /**
  * @generated from message innkeeper.moves.v1.CancelSwitchesRequest
@@ -432,7 +518,7 @@ export type CancelSwitchesRequest = Message<"innkeeper.moves.v1.CancelSwitchesRe
  * Use `create(CancelSwitchesRequestSchema)` to create a new message.
  */
 export const CancelSwitchesRequestSchema: GenMessage<CancelSwitchesRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_moves_v1_switches, 13);
+  messageDesc(file_innkeeper_moves_v1_switches, 14);
 
 /**
  * @generated from message innkeeper.moves.v1.CancelSwitchesResponse
@@ -449,7 +535,7 @@ export type CancelSwitchesResponse = Message<"innkeeper.moves.v1.CancelSwitchesR
  * Use `create(CancelSwitchesResponseSchema)` to create a new message.
  */
 export const CancelSwitchesResponseSchema: GenMessage<CancelSwitchesResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_moves_v1_switches, 14);
+  messageDesc(file_innkeeper_moves_v1_switches, 15);
 
 /**
  * @generated from message innkeeper.moves.v1.LeadAgainRequest
@@ -466,7 +552,7 @@ export type LeadAgainRequest = Message<"innkeeper.moves.v1.LeadAgainRequest"> & 
  * Use `create(LeadAgainRequestSchema)` to create a new message.
  */
 export const LeadAgainRequestSchema: GenMessage<LeadAgainRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_moves_v1_switches, 15);
+  messageDesc(file_innkeeper_moves_v1_switches, 16);
 
 /**
  * @generated from message innkeeper.moves.v1.LeadAgainResponse
@@ -479,7 +565,7 @@ export type LeadAgainResponse = Message<"innkeeper.moves.v1.LeadAgainResponse"> 
  * Use `create(LeadAgainResponseSchema)` to create a new message.
  */
 export const LeadAgainResponseSchema: GenMessage<LeadAgainResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_moves_v1_switches, 16);
+  messageDesc(file_innkeeper_moves_v1_switches, 17);
 
 /**
  * @generated from message innkeeper.moves.v1.GoBackRequest
@@ -496,7 +582,7 @@ export type GoBackRequest = Message<"innkeeper.moves.v1.GoBackRequest"> & {
  * Use `create(GoBackRequestSchema)` to create a new message.
  */
 export const GoBackRequestSchema: GenMessage<GoBackRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_moves_v1_switches, 17);
+  messageDesc(file_innkeeper_moves_v1_switches, 18);
 
 /**
  * @generated from message innkeeper.moves.v1.GoBackResponse
@@ -509,7 +595,234 @@ export type GoBackResponse = Message<"innkeeper.moves.v1.GoBackResponse"> & {
  * Use `create(GoBackResponseSchema)` to create a new message.
  */
 export const GoBackResponseSchema: GenMessage<GoBackResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_moves_v1_switches, 18);
+  messageDesc(file_innkeeper_moves_v1_switches, 19);
+
+/**
+ * @generated from message innkeeper.moves.v1.CountWrittenRequest
+ */
+export type CountWrittenRequest = Message<"innkeeper.moves.v1.CountWrittenRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message innkeeper.moves.v1.CountWrittenRequest.
+ * Use `create(CountWrittenRequestSchema)` to create a new message.
+ */
+export const CountWrittenRequestSchema: GenMessage<CountWrittenRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_moves_v1_switches, 20);
+
+/**
+ * @generated from message innkeeper.moves.v1.CountWrittenResponse
+ */
+export type CountWrittenResponse = Message<"innkeeper.moves.v1.CountWrittenResponse"> & {
+  /**
+   * @generated from field: google.protobuf.Timestamp since = 1;
+   */
+  since?: Timestamp | undefined;
+
+  /**
+   * Files that were made or changed, and the latest of them, as paths from the home.
+   *
+   * @generated from field: uint64 files = 2;
+   */
+  files: bigint;
+
+  /**
+   * @generated from field: repeated string examples = 3;
+   */
+  examples: string[];
+
+  /**
+   * Databases that were written to.
+   *
+   * @generated from field: repeated string databases = 4;
+   */
+  databases: string[];
+
+  /**
+   * Messages that came into mailboxes, or were put there.
+   *
+   * @generated from field: repeated innkeeper.moves.v1.WrittenMailbox mailboxes = 5;
+   */
+  mailboxes: WrittenMailbox[];
+};
+
+/**
+ * Describes the message innkeeper.moves.v1.CountWrittenResponse.
+ * Use `create(CountWrittenResponseSchema)` to create a new message.
+ */
+export const CountWrittenResponseSchema: GenMessage<CountWrittenResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_moves_v1_switches, 21);
+
+/**
+ * @generated from message innkeeper.moves.v1.WrittenMailbox
+ */
+export type WrittenMailbox = Message<"innkeeper.moves.v1.WrittenMailbox"> & {
+  /**
+   * @generated from field: string address = 1;
+   */
+  address: string;
+
+  /**
+   * @generated from field: uint64 messages = 2;
+   */
+  messages: bigint;
+};
+
+/**
+ * Describes the message innkeeper.moves.v1.WrittenMailbox.
+ * Use `create(WrittenMailboxSchema)` to create a new message.
+ */
+export const WrittenMailboxSchema: GenMessage<WrittenMailbox> = /*@__PURE__*/
+  messageDesc(file_innkeeper_moves_v1_switches, 22);
+
+/**
+ * @generated from message innkeeper.moves.v1.LookAgainRequest
+ */
+export type LookAgainRequest = Message<"innkeeper.moves.v1.LookAgainRequest"> & {
+  /**
+   * @generated from field: repeated string ids = 1;
+   */
+  ids: string[];
+};
+
+/**
+ * Describes the message innkeeper.moves.v1.LookAgainRequest.
+ * Use `create(LookAgainRequestSchema)` to create a new message.
+ */
+export const LookAgainRequestSchema: GenMessage<LookAgainRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_moves_v1_switches, 23);
+
+/**
+ * @generated from message innkeeper.moves.v1.LookAgainResponse
+ */
+export type LookAgainResponse = Message<"innkeeper.moves.v1.LookAgainResponse"> & {
+  /**
+   * @generated from field: repeated string ids = 1;
+   */
+  ids: string[];
+};
+
+/**
+ * Describes the message innkeeper.moves.v1.LookAgainResponse.
+ * Use `create(LookAgainResponseSchema)` to create a new message.
+ */
+export const LookAgainResponseSchema: GenMessage<LookAgainResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_moves_v1_switches, 24);
+
+/**
+ * @generated from message innkeeper.moves.v1.GetLetterRequest
+ */
+export type GetLetterRequest = Message<"innkeeper.moves.v1.GetLetterRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message innkeeper.moves.v1.GetLetterRequest.
+ * Use `create(GetLetterRequestSchema)` to create a new message.
+ */
+export const GetLetterRequestSchema: GenMessage<GetLetterRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_moves_v1_switches, 25);
+
+/**
+ * @generated from message innkeeper.moves.v1.GetLetterResponse
+ */
+export type GetLetterResponse = Message<"innkeeper.moves.v1.GetLetterResponse"> & {
+  /**
+   * Nothing has to be changed by anybody: there is no letter.
+   *
+   * @generated from field: bool needed = 1;
+   */
+  needed: boolean;
+
+  /**
+   * @generated from field: string subject = 2;
+   */
+  subject: string;
+
+  /**
+   * @generated from field: string text = 3;
+   */
+  text: string;
+
+  /**
+   * To whom it goes; empty if the project has no customer.
+   *
+   * @generated from field: string customer_name = 4;
+   */
+  customerName: string;
+
+  /**
+   * Why it cannot be sent, although it can be copied; empty if it can.
+   *
+   * @generated from field: string why_not = 5;
+   */
+  whyNot: string;
+};
+
+/**
+ * Describes the message innkeeper.moves.v1.GetLetterResponse.
+ * Use `create(GetLetterResponseSchema)` to create a new message.
+ */
+export const GetLetterResponseSchema: GenMessage<GetLetterResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_moves_v1_switches, 26);
+
+/**
+ * @generated from message innkeeper.moves.v1.SendLettersRequest
+ */
+export type SendLettersRequest = Message<"innkeeper.moves.v1.SendLettersRequest"> & {
+  /**
+   * @generated from field: repeated string ids = 1;
+   */
+  ids: string[];
+
+  /**
+   * For one account alone, what somebody made of the letter; empty for the letter as it is.
+   *
+   * @generated from field: string subject = 2;
+   */
+  subject: string;
+
+  /**
+   * @generated from field: string text = 3;
+   */
+  text: string;
+};
+
+/**
+ * Describes the message innkeeper.moves.v1.SendLettersRequest.
+ * Use `create(SendLettersRequestSchema)` to create a new message.
+ */
+export const SendLettersRequestSchema: GenMessage<SendLettersRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_moves_v1_switches, 27);
+
+/**
+ * @generated from message innkeeper.moves.v1.SendLettersResponse
+ */
+export type SendLettersResponse = Message<"innkeeper.moves.v1.SendLettersResponse"> & {
+  /**
+   * @generated from field: repeated string ids = 1;
+   */
+  ids: string[];
+
+  /**
+   * @generated from field: repeated innkeeper.moves.v1.SwitchHeld held = 2;
+   */
+  held: SwitchHeld[];
+};
+
+/**
+ * Describes the message innkeeper.moves.v1.SendLettersResponse.
+ * Use `create(SendLettersResponseSchema)` to create a new message.
+ */
+export const SendLettersResponseSchema: GenMessage<SendLettersResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_moves_v1_switches, 28);
 
 /**
  * @generated from message innkeeper.moves.v1.GoOnWithSwitchesRequest
@@ -526,7 +839,7 @@ export type GoOnWithSwitchesRequest = Message<"innkeeper.moves.v1.GoOnWithSwitch
  * Use `create(GoOnWithSwitchesRequestSchema)` to create a new message.
  */
 export const GoOnWithSwitchesRequestSchema: GenMessage<GoOnWithSwitchesRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_moves_v1_switches, 19);
+  messageDesc(file_innkeeper_moves_v1_switches, 29);
 
 /**
  * @generated from message innkeeper.moves.v1.GoOnWithSwitchesResponse
@@ -539,7 +852,7 @@ export type GoOnWithSwitchesResponse = Message<"innkeeper.moves.v1.GoOnWithSwitc
  * Use `create(GoOnWithSwitchesResponseSchema)` to create a new message.
  */
 export const GoOnWithSwitchesResponseSchema: GenMessage<GoOnWithSwitchesResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_moves_v1_switches, 20);
+  messageDesc(file_innkeeper_moves_v1_switches, 30);
 
 /**
  * SwitchJob is what is wanted for an account.
@@ -722,6 +1035,48 @@ export const SwitchStepSchema: GenEnum<SwitchStep> = /*@__PURE__*/
   enumDesc(file_innkeeper_moves_v1_switches, 2);
 
 /**
+ * DomainPlace is where something of a domain leads.
+ *
+ * @generated from enum innkeeper.moves.v1.DomainPlace
+ */
+export enum DomainPlace {
+  /**
+   * Nobody knows: the DNS did not answer.
+   *
+   * @generated from enum value: DOMAIN_PLACE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: DOMAIN_PLACE_HERE = 1;
+   */
+  HERE = 1,
+
+  /**
+   * To the old server, or some of it.
+   *
+   * @generated from enum value: DOMAIN_PLACE_OLD = 2;
+   */
+  OLD = 2,
+
+  /**
+   * @generated from enum value: DOMAIN_PLACE_ELSE = 3;
+   */
+  ELSE = 3,
+
+  /**
+   * @generated from enum value: DOMAIN_PLACE_NONE = 4;
+   */
+  NONE = 4,
+}
+
+/**
+ * Describes the enum innkeeper.moves.v1.DomainPlace.
+ */
+export const DomainPlaceSchema: GenEnum<DomainPlace> = /*@__PURE__*/
+  enumDesc(file_innkeeper_moves_v1_switches, 3);
+
+/**
  * @generated from enum innkeeper.moves.v1.SwitchObstacleKind
  */
 export enum SwitchObstacleKind {
@@ -783,7 +1138,7 @@ export enum SwitchObstacleKind {
  * Describes the enum innkeeper.moves.v1.SwitchObstacleKind.
  */
 export const SwitchObstacleKindSchema: GenEnum<SwitchObstacleKind> = /*@__PURE__*/
-  enumDesc(file_innkeeper_moves_v1_switches, 3);
+  enumDesc(file_innkeeper_moves_v1_switches, 4);
 
 /**
  * SwitchService switches accounts of running servers over to their projects here (ADR-0064):
@@ -870,6 +1225,50 @@ export const SwitchService: GenService<{
     methodKind: "unary";
     input: typeof GoBackRequestSchema;
     output: typeof GoBackResponseSchema;
+  },
+  /**
+   * CountWritten says what was written into a project since it was switched over. It stays here
+   * if somebody goes back.
+   *
+   * @generated from rpc innkeeper.moves.v1.SwitchService.CountWritten
+   */
+  countWritten: {
+    methodKind: "unary";
+    input: typeof CountWrittenRequestSchema;
+    output: typeof CountWrittenResponseSchema;
+  },
+  /**
+   * LookAgain has Innkeeper look now where the domains of accounts lead. Otherwise it does so
+   * from time to time.
+   *
+   * @generated from rpc innkeeper.moves.v1.SwitchService.LookAgain
+   */
+  lookAgain: {
+    methodKind: "unary";
+    input: typeof LookAgainRequestSchema;
+    output: typeof LookAgainResponseSchema;
+  },
+  /**
+   * GetLetter writes what an account's customer has to change in the DNS, if that is not on the
+   * old server, or is to leave it.
+   *
+   * @generated from rpc innkeeper.moves.v1.SwitchService.GetLetter
+   */
+  getLetter: {
+    methodKind: "unary";
+    input: typeof GetLetterRequestSchema;
+    output: typeof GetLetterResponseSchema;
+  },
+  /**
+   * SendLetters sends it to the owners of the customers. A second one follows by itself after a
+   * week if something still leads elsewhere.
+   *
+   * @generated from rpc innkeeper.moves.v1.SwitchService.SendLetters
+   */
+  sendLetters: {
+    methodKind: "unary";
+    input: typeof SendLettersRequestSchema;
+    output: typeof SendLettersResponseSchema;
   },
   /**
    * GoOnWithSwitches lets the rest of an old server's accounts go on, after three in a row

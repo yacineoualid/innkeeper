@@ -407,6 +407,14 @@ func TestLiveServer(t *testing.T) {
 	if err != nil || sizes["iktalicexa_b"] == 0 || sizes["iktalice_a_b"] != 0 {
 		t.Errorf("Sizes = %v, %v", sizes, err)
 	}
+	// One of them has a table that was written to.
+	both := []string{"iktalice_a_b", "iktalicexa_b"}
+	if got, err := s.Written(bg, both, time.Now().Add(-time.Hour)); err != nil || !slices.Equal(got, both[1:]) {
+		t.Errorf("Written = %v, %v", got, err)
+	}
+	if got, err := s.Written(bg, both, time.Now().Add(time.Hour)); err != nil || len(got) != 0 {
+		t.Errorf("Written, from now on = %v, %v", got, err)
+	}
 
 	// Dropping the database takes the user's grant with it, so a new
 	// database of the name is not the user's.

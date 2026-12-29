@@ -301,6 +301,31 @@ func (s *Server) Sizes(ctx context.Context, names []string) (map[string]uint64, 
 	return out, nil
 }
 
+// Written returns those databases that have a table that was written to since then, sorted. The
+// server forgets that when it starts again.
+func (s *Server) Written(ctx context.Context, names []string, since time.Time) ([]string, error) {
+	quoted := make([]string, len(names))
+	for i, n := range names {
+		if err := checkName(n); err != nil {
+			return nil, err
+		}
+		quoted[i] = literal(n)
+	}
+	if len(quoted) == 0 {
+		return nil, nil
+	}
+	rows, err := s.query(ctx, "SELECT DISTINCT table_schema AS db FROM information_schema.tables WHERE table_schema IN ("+strings.Join(quoted, ", ")+
+		") AND update_time > FROM_UNIXTIME("+strconv.FormatInt(since.Unix(), 10)+") ORDER BY table_schema;\n")
+	if err != nil {
+		return nil, err
+	}
+	out := make([]string, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, r["db"])
+	}
+	return out, nil
+}
+
 // query runs one statement and returns its rows by column name. The client
 // prints nothing for one that returns no rows, and writes a tab or a line's
 // end in a value as \t or \n.

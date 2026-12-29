@@ -173,6 +173,17 @@ type Use struct {
 // Count returns how much mail a mailbox has. Dovecot writes a message's size into
 // the name of its file, so that no file has to be looked at.
 func (s *Server) Count(project, box string) (Use, error) {
+	return s.count(project, box, time.Time{})
+}
+
+// CountSince returns how many messages were put into a mailbox since then. The name of a
+// message's file begins with the time of that.
+func (s *Server) CountSince(project, box string, since time.Time) (uint64, error) {
+	u, err := s.count(project, box, since)
+	return uint64(u.Messages), err
+}
+
+func (s *Server) count(project, box string, since time.Time) (Use, error) {
 	var u Use
 	root := s.path(folder(project, box) + "/Maildir")
 	folders, err := os.ReadDir(root)
@@ -197,6 +208,9 @@ func (s *Server) Count(project, box string) (Use, error) {
 				return err
 			}
 			for _, n := range names {
+				if !since.IsZero() && !putSince(n, since) {
+					continue
+				}
 				size, ok := sizeOf(n)
 				if !ok {
 					// One that another program put there.
@@ -224,6 +238,13 @@ func (s *Server) Count(project, box string) (Use, error) {
 		}
 	}
 	return u, nil
+}
+
+// putSince reads from a message's file name when it was put there.
+func putSince(name string, since time.Time) bool {
+	at, _, _ := strings.Cut(name, ".")
+	n, err := strconv.ParseInt(at, 10, 64)
+	return err == nil && n > since.Unix()
 }
 
 // sizeOf reads a message's size from its file's name, such as

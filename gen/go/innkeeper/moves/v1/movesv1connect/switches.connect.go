@@ -41,6 +41,14 @@ const (
 	SwitchServiceLeadAgainProcedure = "/innkeeper.moves.v1.SwitchService/LeadAgain"
 	// SwitchServiceGoBackProcedure is the procedure name of the SwitchService's GoBack RPC.
 	SwitchServiceGoBackProcedure = "/innkeeper.moves.v1.SwitchService/GoBack"
+	// SwitchServiceCountWrittenProcedure is the procedure name of the SwitchService's CountWritten RPC.
+	SwitchServiceCountWrittenProcedure = "/innkeeper.moves.v1.SwitchService/CountWritten"
+	// SwitchServiceLookAgainProcedure is the procedure name of the SwitchService's LookAgain RPC.
+	SwitchServiceLookAgainProcedure = "/innkeeper.moves.v1.SwitchService/LookAgain"
+	// SwitchServiceGetLetterProcedure is the procedure name of the SwitchService's GetLetter RPC.
+	SwitchServiceGetLetterProcedure = "/innkeeper.moves.v1.SwitchService/GetLetter"
+	// SwitchServiceSendLettersProcedure is the procedure name of the SwitchService's SendLetters RPC.
+	SwitchServiceSendLettersProcedure = "/innkeeper.moves.v1.SwitchService/SendLetters"
 	// SwitchServiceGoOnWithSwitchesProcedure is the procedure name of the SwitchService's
 	// GoOnWithSwitches RPC.
 	SwitchServiceGoOnWithSwitchesProcedure = "/innkeeper.moves.v1.SwitchService/GoOnWithSwitches"
@@ -97,6 +105,36 @@ var (
 			Procedure:  SwitchServiceGoBackProcedure,
 		}
 	})
+	switchServiceCountWrittenSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_moves_v1_switches_proto.Services().ByName("SwitchService").Methods().ByName("CountWritten"),
+			Procedure:        SwitchServiceCountWrittenProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
+	switchServiceLookAgainSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_moves_v1_switches_proto.Services().ByName("SwitchService").Methods().ByName("LookAgain"),
+			Procedure:  SwitchServiceLookAgainProcedure,
+		}
+	})
+	switchServiceGetLetterSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_moves_v1_switches_proto.Services().ByName("SwitchService").Methods().ByName("GetLetter"),
+			Procedure:        SwitchServiceGetLetterProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
+	switchServiceSendLettersSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_moves_v1_switches_proto.Services().ByName("SwitchService").Methods().ByName("SendLetters"),
+			Procedure:  SwitchServiceSendLettersProcedure,
+		}
+	})
 	switchServiceGoOnWithSwitchesSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -129,6 +167,18 @@ type SwitchServiceClient interface {
 	// GoBack has the old server serve the account again, as it was at the switch. What was
 	// written here since stays here, and the project is closed to visitors.
 	GoBack(context.Context, *v1.GoBackRequest) (*v1.GoBackResponse, error)
+	// CountWritten says what was written into a project since it was switched over. It stays here
+	// if somebody goes back.
+	CountWritten(context.Context, *v1.CountWrittenRequest) (*v1.CountWrittenResponse, error)
+	// LookAgain has Innkeeper look now where the domains of accounts lead. Otherwise it does so
+	// from time to time.
+	LookAgain(context.Context, *v1.LookAgainRequest) (*v1.LookAgainResponse, error)
+	// GetLetter writes what an account's customer has to change in the DNS, if that is not on the
+	// old server, or is to leave it.
+	GetLetter(context.Context, *v1.GetLetterRequest) (*v1.GetLetterResponse, error)
+	// SendLetters sends it to the owners of the customers. A second one follows by itself after a
+	// week if something still leads elsewhere.
+	SendLetters(context.Context, *v1.SendLettersRequest) (*v1.SendLettersResponse, error)
 	// GoOnWithSwitches lets the rest of an old server's accounts go on, after three in a row
 	// could not be switched over.
 	GoOnWithSwitches(context.Context, *v1.GoOnWithSwitchesRequest) (*v1.GoOnWithSwitchesResponse, error)
@@ -163,6 +213,18 @@ type SwitchServiceHandler interface {
 	// GoBack has the old server serve the account again, as it was at the switch. What was
 	// written here since stays here, and the project is closed to visitors.
 	GoBack(context.Context, *v1.GoBackRequest) (*v1.GoBackResponse, error)
+	// CountWritten says what was written into a project since it was switched over. It stays here
+	// if somebody goes back.
+	CountWritten(context.Context, *v1.CountWrittenRequest) (*v1.CountWrittenResponse, error)
+	// LookAgain has Innkeeper look now where the domains of accounts lead. Otherwise it does so
+	// from time to time.
+	LookAgain(context.Context, *v1.LookAgainRequest) (*v1.LookAgainResponse, error)
+	// GetLetter writes what an account's customer has to change in the DNS, if that is not on the
+	// old server, or is to leave it.
+	GetLetter(context.Context, *v1.GetLetterRequest) (*v1.GetLetterResponse, error)
+	// SendLetters sends it to the owners of the customers. A second one follows by itself after a
+	// week if something still leads elsewhere.
+	SendLetters(context.Context, *v1.SendLettersRequest) (*v1.SendLettersResponse, error)
 	// GoOnWithSwitches lets the rest of an old server's accounts go on, after three in a row
 	// could not be switched over.
 	GoOnWithSwitches(context.Context, *v1.GoOnWithSwitchesRequest) (*v1.GoOnWithSwitchesResponse, error)
@@ -180,6 +242,10 @@ func RegisterSwitchServiceHandler(server *connect.Server, svc SwitchServiceHandl
 		connect.Method{Spec: switchServiceCancelSwitchesSpec(), Handler: adapter.cancelSwitches},
 		connect.Method{Spec: switchServiceLeadAgainSpec(), Handler: adapter.leadAgain},
 		connect.Method{Spec: switchServiceGoBackSpec(), Handler: adapter.goBack},
+		connect.Method{Spec: switchServiceCountWrittenSpec(), Handler: adapter.countWritten},
+		connect.Method{Spec: switchServiceLookAgainSpec(), Handler: adapter.lookAgain},
+		connect.Method{Spec: switchServiceGetLetterSpec(), Handler: adapter.getLetter},
+		connect.Method{Spec: switchServiceSendLettersSpec(), Handler: adapter.sendLetters},
 		connect.Method{Spec: switchServiceGoOnWithSwitchesSpec(), Handler: adapter.goOnWithSwitches},
 	)
 }
@@ -213,6 +279,22 @@ func (UnimplementedSwitchServiceHandler) LeadAgain(context.Context, *v1.LeadAgai
 
 func (UnimplementedSwitchServiceHandler) GoBack(context.Context, *v1.GoBackRequest) (*v1.GoBackResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.moves.v1.SwitchService.GoBack is not implemented")
+}
+
+func (UnimplementedSwitchServiceHandler) CountWritten(context.Context, *v1.CountWrittenRequest) (*v1.CountWrittenResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.moves.v1.SwitchService.CountWritten is not implemented")
+}
+
+func (UnimplementedSwitchServiceHandler) LookAgain(context.Context, *v1.LookAgainRequest) (*v1.LookAgainResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.moves.v1.SwitchService.LookAgain is not implemented")
+}
+
+func (UnimplementedSwitchServiceHandler) GetLetter(context.Context, *v1.GetLetterRequest) (*v1.GetLetterResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.moves.v1.SwitchService.GetLetter is not implemented")
+}
+
+func (UnimplementedSwitchServiceHandler) SendLetters(context.Context, *v1.SendLettersRequest) (*v1.SendLettersResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.moves.v1.SwitchService.SendLetters is not implemented")
 }
 
 func (UnimplementedSwitchServiceHandler) GoOnWithSwitches(context.Context, *v1.GoOnWithSwitchesRequest) (*v1.GoOnWithSwitchesResponse, error) {
@@ -274,6 +356,38 @@ func (c *switchServiceClient) LeadAgain(ctx context.Context, req *v1.LeadAgainRe
 func (c *switchServiceClient) GoBack(ctx context.Context, req *v1.GoBackRequest) (*v1.GoBackResponse, error) {
 	var res v1.GoBackResponse
 	if err := c.client.CallUnary(ctx, switchServiceGoBackSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *switchServiceClient) CountWritten(ctx context.Context, req *v1.CountWrittenRequest) (*v1.CountWrittenResponse, error) {
+	var res v1.CountWrittenResponse
+	if err := c.client.CallUnary(ctx, switchServiceCountWrittenSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *switchServiceClient) LookAgain(ctx context.Context, req *v1.LookAgainRequest) (*v1.LookAgainResponse, error) {
+	var res v1.LookAgainResponse
+	if err := c.client.CallUnary(ctx, switchServiceLookAgainSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *switchServiceClient) GetLetter(ctx context.Context, req *v1.GetLetterRequest) (*v1.GetLetterResponse, error) {
+	var res v1.GetLetterResponse
+	if err := c.client.CallUnary(ctx, switchServiceGetLetterSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *switchServiceClient) SendLetters(ctx context.Context, req *v1.SendLettersRequest) (*v1.SendLettersResponse, error) {
+	var res v1.SendLettersResponse
+	if err := c.client.CallUnary(ctx, switchServiceSendLettersSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -367,6 +481,54 @@ func (h switchServiceHandler) goBack(ctx context.Context, _ connect.Spec, stream
 		return err
 	}
 	res, err := h.svc.GoBack(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h switchServiceHandler) countWritten(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.CountWrittenRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CountWritten(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h switchServiceHandler) lookAgain(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.LookAgainRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.LookAgain(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h switchServiceHandler) getLetter(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetLetterRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetLetter(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h switchServiceHandler) sendLetters(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SendLettersRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SendLetters(ctx, &req)
 	if err != nil {
 		return err
 	}

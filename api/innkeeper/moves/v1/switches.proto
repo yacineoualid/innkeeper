@@ -53,6 +53,28 @@ service SwitchService {
     option (innkeeper.options.v1.permission) = "nodes.manage";
     option (innkeeper.options.v1.step_up) = true;
   }
+  // CountWritten says what was written into a project since it was switched over. It stays here
+  // if somebody goes back.
+  rpc CountWritten(CountWrittenRequest) returns (CountWrittenResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "nodes.manage";
+  }
+  // LookAgain has Innkeeper look now where the domains of accounts lead. Otherwise it does so
+  // from time to time.
+  rpc LookAgain(LookAgainRequest) returns (LookAgainResponse) {
+    option (innkeeper.options.v1.permission) = "nodes.manage";
+  }
+  // GetLetter writes what an account's customer has to change in the DNS, if that is not on the
+  // old server, or is to leave it.
+  rpc GetLetter(GetLetterRequest) returns (GetLetterResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "nodes.manage";
+  }
+  // SendLetters sends it to the owners of the customers. A second one follows by itself after a
+  // week if something still leads elsewhere.
+  rpc SendLetters(SendLettersRequest) returns (SendLettersResponse) {
+    option (innkeeper.options.v1.permission) = "nodes.manage";
+  }
   // GoOnWithSwitches lets the rest of an old server's accounts go on, after three in a row
   // could not be switched over.
   rpc GoOnWithSwitches(GoOnWithSwitchesRequest) returns (GoOnWithSwitchesResponse) {
@@ -146,6 +168,39 @@ message GetSwitchResponse {
   // The domains that have no zone on the old server: their DNS is elsewhere.
   repeated string elsewhere = 4;
   repeated SwitchSite sites = 5;
+  // Where its domains lead, when somebody looked last; not set before the first look.
+  repeated SwitchDomain domains = 6;
+  google.protobuf.Timestamp looked_at = 7;
+  // Something is still to be changed by whoever has the DNS of its domains.
+  bool letter_needed = 8;
+  // When the customer was told, and told again.
+  google.protobuf.Timestamp letter_at = 9;
+  google.protobuf.Timestamp letter_again_at = 10;
+  // Its customer; empty for a project of the host's own.
+  string customer_name = 11;
+}
+
+// DomainPlace is where something of a domain leads.
+enum DomainPlace {
+  // Nobody knows: the DNS did not answer.
+  DOMAIN_PLACE_UNSPECIFIED = 0;
+  DOMAIN_PLACE_HERE = 1;
+  // To the old server, or some of it.
+  DOMAIN_PLACE_OLD = 2;
+  DOMAIN_PLACE_ELSE = 3;
+  DOMAIN_PLACE_NONE = 4;
+}
+
+message SwitchDomain {
+  string name = 1;
+  // Whose name servers it has, and their names.
+  DomainPlace servers = 2;
+  repeated string name_servers = 3;
+  // Where its site is found.
+  DomainPlace web = 4;
+  // Where its mail goes; not set for one without mail here.
+  bool has_mail = 5;
+  DomainPlace mail = 6;
 }
 
 enum SwitchObstacleKind {
@@ -240,6 +295,61 @@ message GoBackRequest {
 }
 
 message GoBackResponse {}
+
+message CountWrittenRequest {
+  string id = 1;
+}
+
+message CountWrittenResponse {
+  google.protobuf.Timestamp since = 1;
+  // Files that were made or changed, and the latest of them, as paths from the home.
+  uint64 files = 2;
+  repeated string examples = 3;
+  // Databases that were written to.
+  repeated string databases = 4;
+  // Messages that came into mailboxes, or were put there.
+  repeated WrittenMailbox mailboxes = 5;
+}
+
+message WrittenMailbox {
+  string address = 1;
+  uint64 messages = 2;
+}
+
+message LookAgainRequest {
+  repeated string ids = 1;
+}
+
+message LookAgainResponse {
+  repeated string ids = 1;
+}
+
+message GetLetterRequest {
+  string id = 1;
+}
+
+message GetLetterResponse {
+  // Nothing has to be changed by anybody: there is no letter.
+  bool needed = 1;
+  string subject = 2;
+  string text = 3;
+  // To whom it goes; empty if the project has no customer.
+  string customer_name = 4;
+  // Why it cannot be sent, although it can be copied; empty if it can.
+  string why_not = 5;
+}
+
+message SendLettersRequest {
+  repeated string ids = 1;
+  // For one account alone, what somebody made of the letter; empty for the letter as it is.
+  string subject = 2;
+  string text = 3;
+}
+
+message SendLettersResponse {
+  repeated string ids = 1;
+  repeated SwitchHeld held = 2;
+}
 
 message GoOnWithSwitchesRequest {
   string old_server_id = 1;

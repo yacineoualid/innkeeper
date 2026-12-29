@@ -35,6 +35,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/hosting"
 	"github.com/yacineoualid/innkeeper/internal/hosting/process"
+	"github.com/yacineoualid/innkeeper/internal/hosting/suspend"
 	"github.com/yacineoualid/innkeeper/internal/migrate/cpmove"
 	"github.com/yacineoualid/innkeeper/internal/migrate/plan"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
@@ -55,6 +56,15 @@ type Config struct {
 	// Filled is called when a project has got its data, so that it is backed up;
 	// nil for nobody.
 	Filled func()
+	// Emails reports whether emails can be sent. Tell has one sent to a customer's owners, in
+	// their language, as notices.Service.TellInTheirs does, and TellStaff one to somebody of
+	// the staff. Host is who hosts a customer. All may be nil.
+	Emails    func(ctx context.Context, q *db.Queries) (bool, error)
+	Tell      func(ctx context.Context, tx pgx.Tx, q *db.Queries, customer uuid.UUID, subject, text string) (bool, error)
+	TellStaff func(ctx context.Context, tx pgx.Tx, q *db.Queries, user uuid.UUID, subject, text string) (bool, error)
+	Host      func(ctx context.Context, q *db.Queries, customer uuid.UUID) (suspend.Host, error)
+	// PublicURL is the panel's address, for links.
+	PublicURL string
 	// Now is the clock, and Location where its nights are; nil means the server's.
 	Now      func() time.Time
 	Location *time.Location
@@ -66,6 +76,8 @@ type Service struct {
 	cfg   Config
 	log   *slog.Logger
 	wake  chan struct{}
+	// look wakes who looks where domains lead.
+	look chan struct{}
 	// plans makes plans for the packages of old servers.
 	plans *plans.Service
 }
@@ -78,7 +90,7 @@ func New(st *store.Store, cfg Config, log *slog.Logger) *Service {
 	if cfg.Location == nil {
 		cfg.Location = time.Local
 	}
-	return &Service{store: st, cfg: cfg, log: log, wake: make(chan struct{}, 1), plans: plans.New(st, plans.Config{Now: cfg.Now}, log)}
+	return &Service{store: st, cfg: cfg, log: log, wake: make(chan struct{}, 1), look: make(chan struct{}, 1), plans: plans.New(st, plans.Config{Now: cfg.Now}, log)}
 }
 
 // Register adds the service to the web API server.

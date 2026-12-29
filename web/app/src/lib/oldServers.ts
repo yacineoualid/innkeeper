@@ -10,6 +10,7 @@ import {
 } from "@innkeeper/api";
 import type { Tone } from "@innkeeper/ui";
 import { worseHere } from "./comparisons.ts";
+import { isSwitching, switchGoesOn, switchTrouble, switchWaits, wasLive } from "./switches.ts";
 
 /** What there is to say of an old server first. */
 export function describeOldServer(s: OldServer): { label: string; tone: Tone } {
@@ -54,15 +55,20 @@ export function countWords(s: OldServer): string {
     .join(", ");
 }
 
+/** Whether something is done for one of the accounts' switches. */
+export const switches = (accounts: readonly OldAccount[] | undefined) =>
+  accounts?.some((a) => switchGoesOn(a.move?.switch)) ?? false;
+
 /** Whether the page has to be read again soon. */
 export const oldServerGoesOn = (s: OldServer | undefined) =>
   s !== undefined && (s.looking || (under(s) > 0 && !s.paused));
 
 /** What the accounts are filtered by. */
-export type Shown = "all" | "there" | "coming" | "decide" | "here" | "live" | "worse";
+export type Shown = "all" | Where | "worse" | "switching" | "trouble";
+export type Where = "there" | "coming" | "decide" | "here" | "live";
 
 /** Where an account is, by its move. */
-export function shownAs(a: OldAccount): Exclude<Shown, "all" | "worse"> {
+export function shownAs(a: OldAccount): Where {
   const m = a.move;
   switch (m?.state) {
     case MoveState.LOOKED:
@@ -83,16 +89,30 @@ export function shownAs(a: OldAccount): Exclude<Shown, "all" | "worse"> {
 }
 
 /** Whether an account is shown when somebody asks for these. */
-export const isShown = (a: OldAccount, shown: Shown) =>
-  shown === "all" || (shown === "worse" ? worseHere(a.move) : shownAs(a) === shown);
+export function isShown(a: OldAccount, shown: Shown): boolean {
+  const s = a.move?.switch;
+  switch (shown) {
+    case "all":
+      return true;
+    case "worse":
+      return worseHere(a.move);
+    case "switching":
+      return isSwitching(s) || switchWaits(s);
+    case "trouble":
+      return switchTrouble(s);
+    default:
+      return shownAs(a) === shown;
+  }
+}
 
 /** Whether an account can be put into the queue. */
 export const canCome = (a: OldAccount) =>
   a.move === undefined ||
   (!a.move.projectId && (a.move.state === MoveState.LOOKED || a.move.state === MoveState.UNUSABLE));
 
-/** Whether what has changed can be fetched for it. */
-export const canFetch = (a: OldAccount) => a.move?.state === MoveState.MOVED;
+/** Whether what has changed can be fetched for it, without anything being asked first. */
+export const canFetch = (a: OldAccount) =>
+  a.move?.state === MoveState.MOVED && !isSwitching(a.move.switch) && !wasLive(a.move);
 
 export type Sorting = "name" | "size" | "domain";
 

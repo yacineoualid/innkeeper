@@ -559,7 +559,12 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 			return t, resp, err
 		},
 	}, log)
-	moveSvc := moves.New(st, moves.Config{Keyring: keyring, Ask: nodeSvc.Ask, Projects: hostingSvc, Filled: backupSvc.Wake}, log)
+	moveSvc := moves.New(st, moves.Config{
+		Keyring: keyring, Ask: nodeSvc.Ask, Projects: hostingSvc, Filled: backupSvc.Wake, Emails: noticeSvc.Emails, Tell: noticeSvc.TellInTheirs, Host: reports.HostFor, PublicURL: o.publicURL,
+		TellStaff: func(ctx context.Context, tx pgx.Tx, q *db.Queries, user uuid.UUID, subject, text string) (bool, error) {
+			return noticeSvc.SendToStaff(ctx, tx, q, user, notices.Servers, subject, text)
+		},
+	}, log)
 	backInSvc := identity.NewBackIn(st, o.publicURL, identity.Mail{Events: runner, Emails: noticeSvc.Emails, Send: noticeSvc.SendTo}, nil, log)
 	customerSvc := customers.New(st, customers.Config{
 		Events: runner, Access: accessSvc, InvitationURL: identity.InvitationURL(o.publicURL),
@@ -835,6 +840,7 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 	var background sync.WaitGroup
 	background.Go(func() { backupSvc.Run(serveCtx) })
 	background.Go(func() { all.moves.Run(serveCtx) })
+	background.Go(func() { all.moves.Watch(serveCtx) })
 	background.Go(func() { all.customers.Run(serveCtx) })
 	background.Go(func() { all.billing.Run(serveCtx) })
 	background.Go(func() { all.billing.RunCancellations(serveCtx) })

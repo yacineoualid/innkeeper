@@ -375,6 +375,15 @@ func (s oldServers) GetOldServer(ctx context.Context, req *movesv1.GetOldServerR
 		free := room(resp.GetReadDiskSpace())
 		out.RoomBytes = &free
 	}
+	if out.Need, err = s.need(ctx, q, o.ID); err != nil {
+		return nil, s.fail(ctx, "read who still needs an old server", err)
+	}
+	// Those of its accounts that never came here.
+	for _, a := range out.GetAccounts() {
+		if a.GetMove() == nil {
+			out.Need.Accounts++
+		}
+	}
 	return out, nil
 }
 

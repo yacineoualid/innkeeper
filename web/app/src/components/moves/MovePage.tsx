@@ -52,11 +52,13 @@ import {
 import { formatBytes } from "../../lib/nodes.ts";
 import { saveText } from "../../lib/saveFile.ts";
 import { can, Permission, useCurrentUser } from "../../lib/session.ts";
+import { isSwitching, switchGoesOn, wasLive } from "../../lib/switches.ts";
 import { useAction } from "../domains/useAction.ts";
 import { TimeZones } from "../panel/TimeZones.tsx";
 import { PlanChoice, useHasPlans, usePlanChoice } from "../plans/PlanChoice.tsx";
 import { ComparisonCard } from "./ComparisonCard.tsx";
 import { State } from "./MoveList.tsx";
+import { SwitchCard } from "./SwitchCard.tsx";
 
 /** An account of another server, and how it becomes a project here (ADR-0060). */
 export function MovePage({ id }: { id: string }) {
@@ -101,7 +103,9 @@ function Chosen({ id, before }: { id: string; before: MoveChoices | undefined })
       placeholderData: keepPreviousData,
       refetchInterval: (query) => {
         const m = query.state.data?.move;
-        return goesOn(m) ? 2_000 : compares(m?.comparison) ? 3_000 : false;
+        if (goesOn(m) || switchGoesOn(m?.switch)) return 2_000;
+        // What waits for its time begins without anybody here.
+        return compares(m?.comparison) ? 3_000 : m?.switch?.notBefore ? 15_000 : false;
       },
     },
   );
@@ -123,7 +127,11 @@ function Chosen({ id, before }: { id: string; before: MoveChoices | undefined })
     <>
       <Head move={m} />
       {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
-      <Now id={id} data={data} onChange={refetch} />
+      {/* While it is switched over, that card says all there is. */}
+      {!isSwitching(m.switch) && <Now id={id} data={data} onChange={refetch} />}
+      {m.oldServerId && m.projectId && !m.projectRemoved && (
+        <SwitchCard move={m} onChange={refetch} />
+      )}
       {m.state === MoveState.LOOKED && (
         <Card
           title="What becomes of it"
@@ -339,15 +347,6 @@ function Now({
   const servers = createClient(OldServerService, useTransport());
   const actions = (...what: ("live" | "again" | "changes" | "giveUp")[]) => (
     <div className="mt-3 flex flex-wrap items-center gap-2">
-      {what.includes("live") && (
-        <Button
-          variant="primary"
-          busy={busy === "live"}
-          onClick={() => run("live", () => client.goLive({ id }))}
-        >
-          Go live
-        </Button>
-      )}
       {what.includes("again") && (
         <Button
           variant="primary"
@@ -357,16 +356,39 @@ function Now({
           Try it again
         </Button>
       )}
-      {what.includes("changes") && (
+      {what.includes("changes") &&
+        (wasLive(m) ? (
+          <Overwrite
+            busy={busy === "changes"}
+            onFetch={() =>
+              run("changes", () =>
+                servers.fetchChanges({
+                  id: m.oldServerId,
+                  users: [m.accountName],
+                  overwrite: true,
+                }),
+              )
+            }
+          />
+        ) : (
+          <Button
+            busy={busy === "changes"}
+            onClick={() =>
+              run("changes", () =>
+                servers.fetchChanges({ id: m.oldServerId, users: [m.accountName] }),
+              )
+            }
+          >
+            Fetch what has changed
+          </Button>
+        ))}
+      {what.includes("live") && (
         <Button
-          busy={busy === "changes"}
-          onClick={() =>
-            run("changes", () =>
-              servers.fetchChanges({ id: m.oldServerId, users: [m.accountName] }),
-            )
-          }
+          variant={m.oldServerId ? "secondary" : "primary"}
+          busy={busy === "live"}
+          onClick={() => run("live", () => client.goLive({ id }))}
         >
-          Fetch what has changed
+          Go live
         </Button>
       )}
       {what.includes("giveUp") && (
@@ -461,14 +483,22 @@ function Now({
           <p>
             Look at its sites before visitors come: each has a link for that on its card. {project}
           </p>
-          <p className="mt-2">
-            Then go live. This opens its sites to visitors and starts its jobs. Visitors come here
-            once the DNS of its domains leads here, and its jobs should not run on both servers.
-          </p>
-          {m.oldServerId && (
+          {m.oldServerId ? (
+            <>
+              <p className="mt-2">
+                Then switch it over, below: visitors, mail and the DNS come along. Until then, you
+                can fetch what has changed on {m.oldServerHost}, as often as you like. This is how
+                it was there {formatTime(m.fetchedAt)}.
+              </p>
+              <p className="mt-2 text-fg-muted">
+                If you would rather do that by hand, go live: its sites open and its jobs start
+                here, and nothing changes on {m.oldServerHost}.
+              </p>
+            </>
+          ) : (
             <p className="mt-2">
-              Until then, you can fetch what has changed on {m.oldServerHost}, as often as you like.
-              This is how it was there {formatTime(m.fetchedAt)}.
+              Then go live. This opens its sites to visitors and starts its jobs. Visitors come here
+              once the DNS of its domains leads here, and its jobs should not run on both servers.
             </p>
           )}
           {m.problem && (
@@ -478,7 +508,7 @@ function Now({
               </Notice>
             </div>
           )}
-          {m.oldServerId ? actions("live", "changes", "giveUp") : actions("live", "giveUp")}
+          {m.oldServerId ? actions("changes", "live", "giveUp") : actions("live", "giveUp")}
           {wrong}
         </Card>
       );
@@ -500,6 +530,37 @@ function Now({
     default:
       return null;
   }
+}
+
+/** Asks before what was written here, while the project was live, is overwritten. */
+function Overwrite({ busy, onFetch }: { busy: boolean; onFetch: () => Promise<boolean> }) {
+  const [asking, setAsking] = useState(false);
+  return (
+    <Dialog
+      title="Overwrite what was written here?"
+      description="The project was live here before somebody went back. What visitors wrote then is still in its files and databases. They become what they are on the old server."
+      open={asking}
+      onOpenChange={setAsking}
+      trigger={<Button>Fetch what has changed</Button>}
+      footer={
+        <>
+          <DialogClose asChild>
+            <Button>Not now</Button>
+          </DialogClose>
+          <Button
+            variant="danger"
+            busy={busy}
+            onClick={async () => {
+              await onFetch();
+              setAsking(false);
+            }}
+          >
+            Overwrite it
+          </Button>
+        </>
+      }
+    />
+  );
 }
 
 function GiveUp({

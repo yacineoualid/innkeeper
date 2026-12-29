@@ -96,6 +96,8 @@ UPDATE processes SET stopped = true WHERE id = @id;
 INSERT INTO move_comparisons (move_id, created_at)
 SELECT m.id, @now::timestamptz FROM moves m JOIN hosting_accounts a ON a.id = m.account_id
 WHERE m.id = ANY (@ids::uuid[]) AND a.removed_at IS NULL AND (m.state IN ('moved', 'live') OR m.state = 'waiting' AND m.again)
+    -- Once the old server leads here, its sites are ours.
+    AND NOT EXISTS (SELECT FROM switches w WHERE w.move_id = m.id AND (w.here OR w.state = 'running' AND w.job IN ('switch', 'back')))
 ON CONFLICT (move_id) DO UPDATE SET state = 'waiting', problem = '', attempt = gen_random_uuid(), tries = 0, asked_at = NULL, sites_done = 0, created_at = @now::timestamptz
     WHERE move_comparisons.state IN ('compared', 'failed')
 RETURNING move_id;

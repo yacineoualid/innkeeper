@@ -36,6 +36,8 @@ type overBed struct {
 	zones map[string]*oldserver.Zone
 	tasks map[string]*agentv1.ReadOldTaskResponse
 	last  *agentv1.StartOldTaskRequest
+	// written is what is new in every project here; nil for an agent that cannot say.
+	written *agentv1.CountWrittenResponse
 }
 
 func (o *overBed) records(domain string) string {
@@ -57,6 +59,9 @@ func (b *bed) taskAgent(req *agentv1.AgentRequest) *agentv1.AgentResponse {
 			return no(agentv1.AgentError_CODE_NOT_FOUND, "the server does not know this task")
 		}
 		return &agentv1.AgentResponse{Result: &agentv1.AgentResponse_ReadOldTask{ReadOldTask: got}}
+	}
+	if req.GetCountWritten() != nil && o.written != nil {
+		return &agentv1.AgentResponse{Result: &agentv1.AgentResponse_CountWritten{CountWritten: o.written}}
 	}
 	q := req.GetStartOldTask()
 	if q == nil {
@@ -158,6 +163,7 @@ func newSwitchBed(t *testing.T, accounts ...cpmovetest.Account) (*bed, oldServer
 		}
 		b.over.zones[a.Domain] = &oldserver.Zone{Name: a.Domain, Serial: 1, Records: []oldserver.Record{
 			r(a.Domain, "A", "192.0.2.7"), r("www."+a.Domain, "CNAME", a.Domain+"."), r(a.Domain, "MX", "0", a.Domain+"."), r("cpanel."+a.Domain, "A", "192.0.2.7"), r(a.Domain, "TXT", "v=spf1 ip4:192.0.2.7 ~all"),
+			r("default._domainkey."+a.Domain, "TXT", "v=DKIM1; k=rsa; p=x"), // it came along
 		}}
 	}
 	b.confirmed(s, id)
@@ -220,7 +226,7 @@ func (b *bed) want(req *movesv1.SwitchOverRequest) *movesv1.SwitchOverResponse {
 }
 
 const (
-	annasRecords = "anna.example 14400 A 192.0.2.7, anna.example 14400 MX 0 anna.example., anna.example 14400 TXT v=spf1 ip4:192.0.2.7 ~all, cpanel.anna.example 14400 A 192.0.2.7, www.anna.example 14400 CNAME anna.example."
+	annasRecords = "anna.example 14400 A 192.0.2.7, anna.example 14400 MX 0 anna.example., anna.example 14400 TXT v=spf1 ip4:192.0.2.7 ~all, cpanel.anna.example 14400 A 192.0.2.7, default._domainkey.anna.example 14400 TXT v=DKIM1; k=rsa; p=x, www.anna.example 14400 CNAME anna.example."
 	waitsHere    = "moved arriving closed=2 stopped=2 led= mail=0"
 	liveHere     = "live closed=0 stopped=0 led=192.0.2.7 mail=1"
 )
@@ -312,6 +318,10 @@ func TestSwitchOver(t *testing.T) {
 	}
 	if _, err := s.FetchChanges(b.owner, &movesv1.FetchChangesRequest{Id: b.text(`SELECT id::text FROM old_servers`), Users: []string{"anna"}}); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Errorf("a live project is overwritten: %v", err)
+	}
+	// The old server leads here: its sites would be compared with themselves.
+	if got, err := b.s.CompareMoves(b.owner, &movesv1.CompareMovesRequest{Ids: moves}); err != nil || len(got.GetIds()) != 0 {
+		t.Errorf("compared with itself: %v, %v", got, err)
 	}
 
 	// Back again.

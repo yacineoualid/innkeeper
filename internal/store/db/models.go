@@ -2248,6 +2248,12 @@ type Switch struct {
 	Here           bool
 	SwitchedAt     *time.Time
 	BackAt         *time.Time
+	Domains        []byte
+	DomainsAt      *time.Time
+	LetterFor      string
+	LetterAt       *time.Time
+	LetterAgainAt  *time.Time
+	PlannedAt      *time.Time
 }
 
 type TaxRate struct {

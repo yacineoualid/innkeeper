@@ -137,6 +137,13 @@ func New(cfg Config, log *slog.Logger) *Agent {
 			accts.moves = newMoves(accts.restores, accts.old, cfg.StateDir)
 			accts.compares, accts.oldTasks = newComparisons(accts.old), newOldTasks(accts.old)
 			accts.oldTasks.ours = accts.compares.ours
+			accts.written = &writtenCount{files: filesInCage(accts.systemd), databases: dbs, live: func(project, id string) bool {
+				_, _, ok := accts.restores.liveMailbox(project, id)
+				return ok
+			}, factsOf: func(project string) (uint32, bool) {
+				f, ok := accts.backups.factsOf(project)
+				return f.UID, ok
+			}}
 		}
 		fw, disks := newFirewall(), newQuotas()
 		mailer := newMail(cfg.StateDir)
@@ -145,7 +152,7 @@ func New(cfg Config, log *slog.Logger) *Agent {
 		accts.changed, accts.forgetMail, accts.closePHP = disks.changed, mailer.server.Forget, web.web.CloseSockets
 		if accts.restores != nil {
 			if s, ok := mailer.server.(*mailserver.Server); ok {
-				accts.restores.mailbox, accts.compares.count = s.Return, s.Count
+				accts.restores.mailbox, accts.compares.count, accts.written.messages = s.Return, s.Count, s.CountSince
 				accts.moves.image, accts.moves.fetching = mailer.fetches.image, mailer.fetches.goesOn
 				mailer.fetches.moving = accts.moves.goesOn
 			}

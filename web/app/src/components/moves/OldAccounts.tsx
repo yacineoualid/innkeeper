@@ -9,6 +9,8 @@ import {
   type OldAccount,
   OldAccountNoteKind,
   OldServerService,
+  type SwitchHeld,
+  SwitchService,
 } from "@innkeeper/api";
 import {
   Button,
@@ -35,11 +37,14 @@ import {
   shortWords,
 } from "../../lib/oldServers.ts";
 import { can, Permission, useCurrentUser } from "../../lib/session.ts";
+import { canSwitch, switchTrouble, switchWaits } from "../../lib/switches.ts";
 import { useAction } from "../domains/useAction.ts";
 import { TimeZones } from "../panel/TimeZones.tsx";
 import { useHasPlans } from "../plans/PlanChoice.tsx";
 import { ComparisonBadge } from "./ComparisonCard.tsx";
 import { State } from "./MoveList.tsx";
+import { SwitchBadge } from "./SwitchCard.tsx";
+import { SwitchDialog } from "./SwitchDialog.tsx";
 
 const filters: { value: Shown; label: string }[] = [
   { value: "all", label: "All" },
@@ -49,6 +54,8 @@ const filters: { value: Shown; label: string }[] = [
   { value: "here", label: "Here, not live" },
   { value: "live", label: "Live" },
   { value: "worse", label: "Worse here" },
+  { value: "switching", label: "Being switched over, or waiting for it" },
+  { value: "trouble", label: "Switch did not work" },
 ];
 
 /** How many rows are shown before somebody asks for more. */
@@ -65,6 +72,7 @@ export function OldAccounts({
   const transport = useTransport();
   const client = createClient(OldServerService, transport);
   const moves = createClient(MoveService, transport);
+  const switcher = createClient(SwitchService, transport);
   const { busy, error, run } = useAction(onChange);
   const [words, setWords] = useState("");
   const [shown, setShown] = useState<Shown>("all");
@@ -72,6 +80,7 @@ export function OldAccounts({
   const [most, setMost] = useState(page);
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const [told, setTold] = useState("");
+  const [held, setHeld] = useState<SwitchHeld[]>([]);
   const id = data.server?.id ?? "";
   const found = find(data.accounts, words, shown, by);
   // An account that went on meanwhile is no longer among those that were chosen.
@@ -79,7 +88,10 @@ export function OldAccounts({
   const come = picked.filter(canCome);
   const fetch = picked.filter(canFetch);
   const compare = picked.filter((a) => canCompare(a.move));
-  const canBeChosen = (a: OldAccount) => canCome(a) || canFetch(a) || canCompare(a.move);
+  const ready = picked.flatMap((a) => (a.move && canSwitch(a.move) ? [a.move] : []));
+  const waits = picked.filter((a) => switchWaits(a.move?.switch));
+  const canBeChosen = (a: OldAccount) =>
+    canCome(a) || canFetch(a) || canCompare(a.move) || switchWaits(a.move?.switch);
   const open = found.filter(canBeChosen);
   const all = open.length > 0 && open.every((a) => chosen.has(a.user));
   const undecided = [
@@ -98,6 +110,7 @@ export function OldAccounts({
     }
     setChosen(next);
     setTold("");
+    setHeld([]);
   };
   const done = (what: string) => {
     setChosen(new Set());
@@ -196,9 +209,80 @@ export function OldAccounts({
           >
             Compare{compare.length > 0 ? ` ${compare.length}` : ""}
           </Button>
+          {data.accounts.some((a) => canSwitch(a.move)) && (
+            <>
+              <Button
+                disabled={ready.length === 0}
+                busy={busy === "ready"}
+                onClick={async () => {
+                  const ok = await run("ready", () =>
+                    switcher.getReady({ ids: ready.map((m) => m.id) }),
+                  );
+                  if (ok) done("Their DNS records get ready, one account after the other.");
+                }}
+              >
+                Get {ready.length > 0 ? `${ready.length} ` : ""}ready for the switch
+              </Button>
+              <SwitchDialog
+                moves={ready}
+                host={data.server?.host ?? ""}
+                busy={busy === "switch"}
+                error={busy === "" ? error : undefined}
+                onSwitch={async (what) => {
+                  let wait: SwitchHeld[] = [];
+                  const ok = await run("switch", async () => {
+                    const got = await switcher.switchOver({ ids: ready.map((m) => m.id), ...what });
+                    wait = got.held;
+                  });
+                  if (!ok) return false;
+                  const n = ready.length - wait.length;
+                  done(
+                    n === 0
+                      ? ""
+                      : what.notBefore
+                        ? `${n} ${n === 1 ? "account is" : "accounts are"} switched over then.`
+                        : `${n} ${n === 1 ? "account is" : "accounts are"} switched over, one after the other.`,
+                  );
+                  setHeld(wait);
+                  return true;
+                }}
+              />
+            </>
+          )}
+          {waits.length > 0 && (
+            <Button
+              busy={busy === "cancel"}
+              onClick={async () => {
+                const ok = await run("cancel", () =>
+                  switcher.cancelSwitches({ ids: waits.map((a) => a.move?.id ?? "") }),
+                );
+                if (ok) done(waits.length === 1 ? "It is cancelled." : "They are cancelled.");
+              }}
+            >
+              Cancel {waits.length === 1 ? "its switch" : `${waits.length} switches`}
+            </Button>
+          )}
         </div>
         {error && <Notice tone="danger">{error}</Notice>}
         {told && <Notice tone="success">{told}</Notice>}
+        {held.length > 0 && (
+          <Notice
+            tone="warning"
+            title={
+              held.length === 1
+                ? "One was left as it is"
+                : `${held.length} accounts were left as they are`
+            }
+          >
+            <ul className="list-disc ps-5">
+              {held.map((h) => (
+                <li key={h.id} className="break-words">
+                  {data.accounts.find((a) => a.move?.id === h.id)?.user}: {h.why}
+                </li>
+              ))}
+            </ul>
+          </Notice>
+        )}
         {found.length === 0 ? (
           <p className="text-fg-muted">There is no such account.</p>
         ) : (
@@ -281,12 +365,16 @@ function Row({
             </p>
           ))}
           {m?.problem && <p className="mt-1 text-xs break-words text-danger-fg">{m.problem}</p>}
+          {switchTrouble(m?.switch) && m?.switch?.problem && (
+            <p className="mt-1 text-xs break-words text-danger-fg">{m.switch.problem}</p>
+          )}
         </div>
       </div>
       {m && (
         <div className="flex flex-col items-start gap-1 sm:items-end">
           <span className="flex flex-wrap items-center gap-2">
-            <ComparisonBadge move={m} />
+            <SwitchBadge move={m} />
+            {!m.switch?.here && <ComparisonBadge move={m} />}
             <State move={m} />
             <Link
               to="/console/moves/$moveId"

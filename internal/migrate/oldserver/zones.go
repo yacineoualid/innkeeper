@@ -293,6 +293,10 @@ type Target struct {
 	// mail comes here.
 	MailHost string
 	Mail     map[string]bool
+	// Senders are what an SPF record needs besides the addresses, such as include:x.example, and
+	// Add records that a zone gets if it has none of that name.
+	Senders []string
+	Add     []Record
 }
 
 // panelNames lead to pages of cPanel's own, which there are only over there.
@@ -373,8 +377,8 @@ func (z Zone) Changes(t Target) []Change {
 		case r.Type == "MX" && len(r.Data) == 2 && moves[full(r.Data[1])] && there != "":
 			mailLeft = true
 			after.Data = []string{r.Data[0], "mail." + z.Name + "."}
-		case r.Type == "TXT" && mailHere(r.Name) && t.Mail[r.Name]:
-			after.Data = withSender(r.Data, t.V4, t.V6)
+		case r.Type == "TXT" && (t.Mail[r.Name] || namesSender(r.Data, t.Old.Addresses)):
+			after.Data = withSender(r.Data, t.Senders, t.V4, t.V6)
 		default:
 			continue
 		}
@@ -385,7 +389,22 @@ func (z Zone) Changes(t Target) []Change {
 	if name := "mail." + z.Name; mailLeft && !slices.ContainsFunc(z.Records, func(r Record) bool { return r.Name == name }) {
 		change(nil, &Record{Name: name, Type: "A", TTL: ShortTTL, Data: []string{there}})
 	}
+	for _, r := range t.Add {
+		in := r.Name == z.Name || strings.HasSuffix(r.Name, "."+z.Name)
+		if in && !slices.ContainsFunc(z.Records, func(o Record) bool { return o.Name == r.Name && (o.Type == r.Type || o.Type == "CNAME") }) {
+			change(nil, &r)
+		}
+	}
 	return out
+}
+
+// Texts cuts a long text into the pieces that a TXT record has.
+func Texts(s string) []string {
+	var out []string
+	for len(s) > 255 {
+		out, s = append(out, s[:255]), s[255:]
+	}
+	return append(out, s)
 }
 
 // MailLeads reports whether the mail of a name in the zone comes to the old server.
@@ -426,8 +445,19 @@ func Short(changes []Change) []Change {
 	return out
 }
 
+// namesSender reports whether a text is an SPF record with one of these addresses.
+func namesSender(data []string, addresses []netip.Addr) bool {
+	words := strings.Fields(strings.ToLower(strings.Join(data, "")))
+	return len(words) > 0 && words[0] == "v=spf1" && slices.ContainsFunc(words, func(w string) bool {
+		_, at, ok := strings.Cut(strings.TrimPrefix(w, "+"), ":")
+		at, _, _ = strings.Cut(at, "/")
+		a, err := netip.ParseAddr(at)
+		return ok && err == nil && slices.Contains(addresses, a.Unmap())
+	})
+}
+
 // withSender has an SPF record allow the new server to send, too.
-func withSender(data []string, addresses ...netip.Addr) []string {
+func withSender(data, senders []string, addresses ...netip.Addr) []string {
 	const begin = "v=spf1"
 	s := strings.Join(data, "")
 	if rest, ok := strings.CutPrefix(strings.ToLower(s), begin); !ok || rest != "" && rest[0] != ' ' {
@@ -447,13 +477,13 @@ func withSender(data []string, addresses ...netip.Addr) []string {
 			add = append(add, w)
 		}
 	}
+	for _, w := range senders {
+		if !slices.ContainsFunc(words, func(o string) bool { return strings.EqualFold(strings.TrimPrefix(o, "+"), w) }) {
+			add = append(add, w)
+		}
+	}
 	if len(add) == 1 {
 		return data
 	}
-	s = strings.Join(append(add, words[1:]...), " ")
-	var out []string
-	for len(s) > 255 {
-		out, s = append(out, s[:255]), s[255:]
-	}
-	return append(out, s)
+	return Texts(strings.Join(append(add, words[1:]...), " "))
 }

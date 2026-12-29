@@ -232,6 +232,64 @@ func (SwitchStep) EnumDescriptor() ([]byte, []int) {
 	return file_innkeeper_moves_v1_switches_proto_rawDescGZIP(), []int{2}
 }
 
+// DomainPlace is where something of a domain leads.
+type DomainPlace int32
+
+const (
+	// Nobody knows: the DNS did not answer.
+	DomainPlace_DOMAIN_PLACE_UNSPECIFIED DomainPlace = 0
+	DomainPlace_DOMAIN_PLACE_HERE        DomainPlace = 1
+	// To the old server, or some of it.
+	DomainPlace_DOMAIN_PLACE_OLD  DomainPlace = 2
+	DomainPlace_DOMAIN_PLACE_ELSE DomainPlace = 3
+	DomainPlace_DOMAIN_PLACE_NONE DomainPlace = 4
+)
+
+// Enum value maps for DomainPlace.
+var (
+	DomainPlace_name = map[int32]string{
+		0: "DOMAIN_PLACE_UNSPECIFIED",
+		1: "DOMAIN_PLACE_HERE",
+		2: "DOMAIN_PLACE_OLD",
+		3: "DOMAIN_PLACE_ELSE",
+		4: "DOMAIN_PLACE_NONE",
+	}
+	DomainPlace_value = map[string]int32{
+		"DOMAIN_PLACE_UNSPECIFIED": 0,
+		"DOMAIN_PLACE_HERE":        1,
+		"DOMAIN_PLACE_OLD":         2,
+		"DOMAIN_PLACE_ELSE":        3,
+		"DOMAIN_PLACE_NONE":        4,
+	}
+)
+
+func (x DomainPlace) Enum() *DomainPlace {
+	p := new(DomainPlace)
+	*p = x
+	return p
+}
+
+func (x DomainPlace) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (DomainPlace) Descriptor() protoreflect.EnumDescriptor {
+	return file_innkeeper_moves_v1_switches_proto_enumTypes[3].Descriptor()
+}
+
+func (DomainPlace) Type() protoreflect.EnumType {
+	return &file_innkeeper_moves_v1_switches_proto_enumTypes[3]
+}
+
+func (x DomainPlace) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use DomainPlace.Descriptor instead.
+func (DomainPlace) EnumDescriptor() ([]byte, []int) {
+	return file_innkeeper_moves_v1_switches_proto_rawDescGZIP(), []int{3}
+}
+
 type SwitchObstacleKind int32
 
 const (
@@ -287,11 +345,11 @@ func (x SwitchObstacleKind) String() string {
 }
 
 func (SwitchObstacleKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_innkeeper_moves_v1_switches_proto_enumTypes[3].Descriptor()
+	return file_innkeeper_moves_v1_switches_proto_enumTypes[4].Descriptor()
 }
 
 func (SwitchObstacleKind) Type() protoreflect.EnumType {
-	return &file_innkeeper_moves_v1_switches_proto_enumTypes[3]
+	return &file_innkeeper_moves_v1_switches_proto_enumTypes[4]
 }
 
 func (x SwitchObstacleKind) Number() protoreflect.EnumNumber {
@@ -300,7 +358,7 @@ func (x SwitchObstacleKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use SwitchObstacleKind.Descriptor instead.
 func (SwitchObstacleKind) EnumDescriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_switches_proto_rawDescGZIP(), []int{3}
+	return file_innkeeper_moves_v1_switches_proto_rawDescGZIP(), []int{4}
 }
 
 // Switch is how far the switch of an account is.
@@ -514,8 +572,18 @@ type GetSwitchResponse struct {
 	// What would change on the old server's name server, or has changed there.
 	Records []*SwitchRecord `protobuf:"bytes,3,rep,name=records,proto3" json:"records,omitempty"`
 	// The domains that have no zone on the old server: their DNS is elsewhere.
-	Elsewhere     []string      `protobuf:"bytes,4,rep,name=elsewhere,proto3" json:"elsewhere,omitempty"`
-	Sites         []*SwitchSite `protobuf:"bytes,5,rep,name=sites,proto3" json:"sites,omitempty"`
+	Elsewhere []string      `protobuf:"bytes,4,rep,name=elsewhere,proto3" json:"elsewhere,omitempty"`
+	Sites     []*SwitchSite `protobuf:"bytes,5,rep,name=sites,proto3" json:"sites,omitempty"`
+	// Where its domains lead, when somebody looked last; not set before the first look.
+	Domains  []*SwitchDomain        `protobuf:"bytes,6,rep,name=domains,proto3" json:"domains,omitempty"`
+	LookedAt *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=looked_at,json=lookedAt,proto3" json:"looked_at,omitempty"`
+	// Something is still to be changed by whoever has the DNS of its domains.
+	LetterNeeded bool `protobuf:"varint,8,opt,name=letter_needed,json=letterNeeded,proto3" json:"letter_needed,omitempty"`
+	// When the customer was told, and told again.
+	LetterAt      *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=letter_at,json=letterAt,proto3" json:"letter_at,omitempty"`
+	LetterAgainAt *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=letter_again_at,json=letterAgainAt,proto3" json:"letter_again_at,omitempty"`
+	// Its customer; empty for a project of the host's own.
+	CustomerName  string `protobuf:"bytes,11,opt,name=customer_name,json=customerName,proto3" json:"customer_name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -585,6 +653,135 @@ func (x *GetSwitchResponse) GetSites() []*SwitchSite {
 	return nil
 }
 
+func (x *GetSwitchResponse) GetDomains() []*SwitchDomain {
+	if x != nil {
+		return x.Domains
+	}
+	return nil
+}
+
+func (x *GetSwitchResponse) GetLookedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LookedAt
+	}
+	return nil
+}
+
+func (x *GetSwitchResponse) GetLetterNeeded() bool {
+	if x != nil {
+		return x.LetterNeeded
+	}
+	return false
+}
+
+func (x *GetSwitchResponse) GetLetterAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LetterAt
+	}
+	return nil
+}
+
+func (x *GetSwitchResponse) GetLetterAgainAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LetterAgainAt
+	}
+	return nil
+}
+
+func (x *GetSwitchResponse) GetCustomerName() string {
+	if x != nil {
+		return x.CustomerName
+	}
+	return ""
+}
+
+type SwitchDomain struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// Whose name servers it has, and their names.
+	Servers     DomainPlace `protobuf:"varint,2,opt,name=servers,proto3,enum=innkeeper.moves.v1.DomainPlace" json:"servers,omitempty"`
+	NameServers []string    `protobuf:"bytes,3,rep,name=name_servers,json=nameServers,proto3" json:"name_servers,omitempty"`
+	// Where its site is found.
+	Web DomainPlace `protobuf:"varint,4,opt,name=web,proto3,enum=innkeeper.moves.v1.DomainPlace" json:"web,omitempty"`
+	// Where its mail goes; not set for one without mail here.
+	HasMail       bool        `protobuf:"varint,5,opt,name=has_mail,json=hasMail,proto3" json:"has_mail,omitempty"`
+	Mail          DomainPlace `protobuf:"varint,6,opt,name=mail,proto3,enum=innkeeper.moves.v1.DomainPlace" json:"mail,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SwitchDomain) Reset() {
+	*x = SwitchDomain{}
+	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SwitchDomain) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SwitchDomain) ProtoMessage() {}
+
+func (x *SwitchDomain) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SwitchDomain.ProtoReflect.Descriptor instead.
+func (*SwitchDomain) Descriptor() ([]byte, []int) {
+	return file_innkeeper_moves_v1_switches_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *SwitchDomain) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *SwitchDomain) GetServers() DomainPlace {
+	if x != nil {
+		return x.Servers
+	}
+	return DomainPlace_DOMAIN_PLACE_UNSPECIFIED
+}
+
+func (x *SwitchDomain) GetNameServers() []string {
+	if x != nil {
+		return x.NameServers
+	}
+	return nil
+}
+
+func (x *SwitchDomain) GetWeb() DomainPlace {
+	if x != nil {
+		return x.Web
+	}
+	return DomainPlace_DOMAIN_PLACE_UNSPECIFIED
+}
+
+func (x *SwitchDomain) GetHasMail() bool {
+	if x != nil {
+		return x.HasMail
+	}
+	return false
+}
+
+func (x *SwitchDomain) GetMail() DomainPlace {
+	if x != nil {
+		return x.Mail
+	}
+	return DomainPlace_DOMAIN_PLACE_UNSPECIFIED
+}
+
 type SwitchObstacle struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Kind  SwitchObstacleKind     `protobuf:"varint,1,opt,name=kind,proto3,enum=innkeeper.moves.v1.SwitchObstacleKind" json:"kind,omitempty"`
@@ -597,7 +794,7 @@ type SwitchObstacle struct {
 
 func (x *SwitchObstacle) Reset() {
 	*x = SwitchObstacle{}
-	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[3]
+	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -609,7 +806,7 @@ func (x *SwitchObstacle) String() string {
 func (*SwitchObstacle) ProtoMessage() {}
 
 func (x *SwitchObstacle) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[3]
+	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -622,7 +819,7 @@ func (x *SwitchObstacle) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SwitchObstacle.ProtoReflect.Descriptor instead.
 func (*SwitchObstacle) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_switches_proto_rawDescGZIP(), []int{3}
+	return file_innkeeper_moves_v1_switches_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *SwitchObstacle) GetKind() SwitchObstacleKind {
@@ -659,7 +856,7 @@ type SwitchRecord struct {
 
 func (x *SwitchRecord) Reset() {
 	*x = SwitchRecord{}
-	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[4]
+	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -671,7 +868,7 @@ func (x *SwitchRecord) String() string {
 func (*SwitchRecord) ProtoMessage() {}
 
 func (x *SwitchRecord) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[4]
+	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -684,7 +881,7 @@ func (x *SwitchRecord) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SwitchRecord.ProtoReflect.Descriptor instead.
 func (*SwitchRecord) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_switches_proto_rawDescGZIP(), []int{4}
+	return file_innkeeper_moves_v1_switches_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *SwitchRecord) GetName() string {
@@ -727,7 +924,7 @@ type SwitchSite struct {
 
 func (x *SwitchSite) Reset() {
 	*x = SwitchSite{}
-	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[5]
+	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -739,7 +936,7 @@ func (x *SwitchSite) String() string {
 func (*SwitchSite) ProtoMessage() {}
 
 func (x *SwitchSite) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[5]
+	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -752,7 +949,7 @@ func (x *SwitchSite) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SwitchSite.ProtoReflect.Descriptor instead.
 func (*SwitchSite) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_switches_proto_rawDescGZIP(), []int{5}
+	return file_innkeeper_moves_v1_switches_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *SwitchSite) GetSiteId() string {
@@ -785,7 +982,7 @@ type ReadRecordsRequest struct {
 
 func (x *ReadRecordsRequest) Reset() {
 	*x = ReadRecordsRequest{}
-	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[6]
+	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -797,7 +994,7 @@ func (x *ReadRecordsRequest) String() string {
 func (*ReadRecordsRequest) ProtoMessage() {}
 
 func (x *ReadRecordsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[6]
+	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -810,7 +1007,7 @@ func (x *ReadRecordsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadRecordsRequest.ProtoReflect.Descriptor instead.
 func (*ReadRecordsRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_switches_proto_rawDescGZIP(), []int{6}
+	return file_innkeeper_moves_v1_switches_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ReadRecordsRequest) GetIds() []string {
@@ -829,7 +1026,7 @@ type ReadRecordsResponse struct {
 
 func (x *ReadRecordsResponse) Reset() {
 	*x = ReadRecordsResponse{}
-	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[7]
+	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -841,7 +1038,7 @@ func (x *ReadRecordsResponse) String() string {
 func (*ReadRecordsResponse) ProtoMessage() {}
 
 func (x *ReadRecordsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[7]
+	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -854,7 +1051,7 @@ func (x *ReadRecordsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadRecordsResponse.ProtoReflect.Descriptor instead.
 func (*ReadRecordsResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_switches_proto_rawDescGZIP(), []int{7}
+	return file_innkeeper_moves_v1_switches_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ReadRecordsResponse) GetIds() []string {
@@ -873,7 +1070,7 @@ type GetReadyRequest struct {
 
 func (x *GetReadyRequest) Reset() {
 	*x = GetReadyRequest{}
-	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[8]
+	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -885,7 +1082,7 @@ func (x *GetReadyRequest) String() string {
 func (*GetReadyRequest) ProtoMessage() {}
 
 func (x *GetReadyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[8]
+	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -898,7 +1095,7 @@ func (x *GetReadyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetReadyRequest.ProtoReflect.Descriptor instead.
 func (*GetReadyRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_switches_proto_rawDescGZIP(), []int{8}
+	return file_innkeeper_moves_v1_switches_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *GetReadyRequest) GetIds() []string {
@@ -917,7 +1114,7 @@ type GetReadyResponse struct {
 
 func (x *GetReadyResponse) Reset() {
 	*x = GetReadyResponse{}
-	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[9]
+	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -929,7 +1126,7 @@ func (x *GetReadyResponse) String() string {
 func (*GetReadyResponse) ProtoMessage() {}
 
 func (x *GetReadyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[9]
+	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -942,7 +1139,7 @@ func (x *GetReadyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetReadyResponse.ProtoReflect.Descriptor instead.
 func (*GetReadyResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_switches_proto_rawDescGZIP(), []int{9}
+	return file_innkeeper_moves_v1_switches_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *GetReadyResponse) GetIds() []string {
@@ -965,7 +1162,7 @@ type SwitchOverRequest struct {
 
 func (x *SwitchOverRequest) Reset() {
 	*x = SwitchOverRequest{}
-	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[10]
+	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -977,7 +1174,7 @@ func (x *SwitchOverRequest) String() string {
 func (*SwitchOverRequest) ProtoMessage() {}
 
 func (x *SwitchOverRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[10]
+	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -990,7 +1187,7 @@ func (x *SwitchOverRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SwitchOverRequest.ProtoReflect.Descriptor instead.
 func (*SwitchOverRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_switches_proto_rawDescGZIP(), []int{10}
+	return file_innkeeper_moves_v1_switches_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *SwitchOverRequest) GetIds() []string {
@@ -1024,7 +1221,7 @@ type SwitchOverResponse struct {
 
 func (x *SwitchOverResponse) Reset() {
 	*x = SwitchOverResponse{}
-	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[11]
+	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1036,7 +1233,7 @@ func (x *SwitchOverResponse) String() string {
 func (*SwitchOverResponse) ProtoMessage() {}
 
 func (x *SwitchOverResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[11]
+	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1049,7 +1246,7 @@ func (x *SwitchOverResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SwitchOverResponse.ProtoReflect.Descriptor instead.
 func (*SwitchOverResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_switches_proto_rawDescGZIP(), []int{11}
+	return file_innkeeper_moves_v1_switches_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *SwitchOverResponse) GetIds() []string {
@@ -1077,7 +1274,7 @@ type SwitchHeld struct {
 
 func (x *SwitchHeld) Reset() {
 	*x = SwitchHeld{}
-	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[12]
+	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1089,7 +1286,7 @@ func (x *SwitchHeld) String() string {
 func (*SwitchHeld) ProtoMessage() {}
 
 func (x *SwitchHeld) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[12]
+	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1102,7 +1299,7 @@ func (x *SwitchHeld) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SwitchHeld.ProtoReflect.Descriptor instead.
 func (*SwitchHeld) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_switches_proto_rawDescGZIP(), []int{12}
+	return file_innkeeper_moves_v1_switches_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *SwitchHeld) GetId() string {
@@ -1128,7 +1325,7 @@ type CancelSwitchesRequest struct {
 
 func (x *CancelSwitchesRequest) Reset() {
 	*x = CancelSwitchesRequest{}
-	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[13]
+	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1140,7 +1337,7 @@ func (x *CancelSwitchesRequest) String() string {
 func (*CancelSwitchesRequest) ProtoMessage() {}
 
 func (x *CancelSwitchesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[13]
+	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1153,7 +1350,7 @@ func (x *CancelSwitchesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelSwitchesRequest.ProtoReflect.Descriptor instead.
 func (*CancelSwitchesRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_switches_proto_rawDescGZIP(), []int{13}
+	return file_innkeeper_moves_v1_switches_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *CancelSwitchesRequest) GetIds() []string {
@@ -1172,7 +1369,7 @@ type CancelSwitchesResponse struct {
 
 func (x *CancelSwitchesResponse) Reset() {
 	*x = CancelSwitchesResponse{}
-	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[14]
+	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1184,7 +1381,7 @@ func (x *CancelSwitchesResponse) String() string {
 func (*CancelSwitchesResponse) ProtoMessage() {}
 
 func (x *CancelSwitchesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[14]
+	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1197,7 +1394,7 @@ func (x *CancelSwitchesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelSwitchesResponse.ProtoReflect.Descriptor instead.
 func (*CancelSwitchesResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_switches_proto_rawDescGZIP(), []int{14}
+	return file_innkeeper_moves_v1_switches_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *CancelSwitchesResponse) GetIds() []string {
@@ -1216,7 +1413,7 @@ type LeadAgainRequest struct {
 
 func (x *LeadAgainRequest) Reset() {
 	*x = LeadAgainRequest{}
-	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[15]
+	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1228,7 +1425,7 @@ func (x *LeadAgainRequest) String() string {
 func (*LeadAgainRequest) ProtoMessage() {}
 
 func (x *LeadAgainRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[15]
+	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1241,7 +1438,7 @@ func (x *LeadAgainRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LeadAgainRequest.ProtoReflect.Descriptor instead.
 func (*LeadAgainRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_switches_proto_rawDescGZIP(), []int{15}
+	return file_innkeeper_moves_v1_switches_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *LeadAgainRequest) GetId() string {
@@ -1259,7 +1456,7 @@ type LeadAgainResponse struct {
 
 func (x *LeadAgainResponse) Reset() {
 	*x = LeadAgainResponse{}
-	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[16]
+	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1271,7 +1468,7 @@ func (x *LeadAgainResponse) String() string {
 func (*LeadAgainResponse) ProtoMessage() {}
 
 func (x *LeadAgainResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[16]
+	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1284,7 +1481,7 @@ func (x *LeadAgainResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LeadAgainResponse.ProtoReflect.Descriptor instead.
 func (*LeadAgainResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_switches_proto_rawDescGZIP(), []int{16}
+	return file_innkeeper_moves_v1_switches_proto_rawDescGZIP(), []int{17}
 }
 
 type GoBackRequest struct {
@@ -1296,7 +1493,7 @@ type GoBackRequest struct {
 
 func (x *GoBackRequest) Reset() {
 	*x = GoBackRequest{}
-	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[17]
+	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1308,7 +1505,7 @@ func (x *GoBackRequest) String() string {
 func (*GoBackRequest) ProtoMessage() {}
 
 func (x *GoBackRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[17]
+	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1321,7 +1518,7 @@ func (x *GoBackRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GoBackRequest.ProtoReflect.Descriptor instead.
 func (*GoBackRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_switches_proto_rawDescGZIP(), []int{17}
+	return file_innkeeper_moves_v1_switches_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *GoBackRequest) GetId() string {
@@ -1339,7 +1536,7 @@ type GoBackResponse struct {
 
 func (x *GoBackResponse) Reset() {
 	*x = GoBackResponse{}
-	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[18]
+	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1351,7 +1548,7 @@ func (x *GoBackResponse) String() string {
 func (*GoBackResponse) ProtoMessage() {}
 
 func (x *GoBackResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[18]
+	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1364,7 +1561,506 @@ func (x *GoBackResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GoBackResponse.ProtoReflect.Descriptor instead.
 func (*GoBackResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_switches_proto_rawDescGZIP(), []int{18}
+	return file_innkeeper_moves_v1_switches_proto_rawDescGZIP(), []int{19}
+}
+
+type CountWrittenRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CountWrittenRequest) Reset() {
+	*x = CountWrittenRequest{}
+	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CountWrittenRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CountWrittenRequest) ProtoMessage() {}
+
+func (x *CountWrittenRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CountWrittenRequest.ProtoReflect.Descriptor instead.
+func (*CountWrittenRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_moves_v1_switches_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *CountWrittenRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type CountWrittenResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Since *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=since,proto3" json:"since,omitempty"`
+	// Files that were made or changed, and the latest of them, as paths from the home.
+	Files    uint64   `protobuf:"varint,2,opt,name=files,proto3" json:"files,omitempty"`
+	Examples []string `protobuf:"bytes,3,rep,name=examples,proto3" json:"examples,omitempty"`
+	// Databases that were written to.
+	Databases []string `protobuf:"bytes,4,rep,name=databases,proto3" json:"databases,omitempty"`
+	// Messages that came into mailboxes, or were put there.
+	Mailboxes     []*WrittenMailbox `protobuf:"bytes,5,rep,name=mailboxes,proto3" json:"mailboxes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CountWrittenResponse) Reset() {
+	*x = CountWrittenResponse{}
+	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CountWrittenResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CountWrittenResponse) ProtoMessage() {}
+
+func (x *CountWrittenResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CountWrittenResponse.ProtoReflect.Descriptor instead.
+func (*CountWrittenResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_moves_v1_switches_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *CountWrittenResponse) GetSince() *timestamppb.Timestamp {
+	if x != nil {
+		return x.Since
+	}
+	return nil
+}
+
+func (x *CountWrittenResponse) GetFiles() uint64 {
+	if x != nil {
+		return x.Files
+	}
+	return 0
+}
+
+func (x *CountWrittenResponse) GetExamples() []string {
+	if x != nil {
+		return x.Examples
+	}
+	return nil
+}
+
+func (x *CountWrittenResponse) GetDatabases() []string {
+	if x != nil {
+		return x.Databases
+	}
+	return nil
+}
+
+func (x *CountWrittenResponse) GetMailboxes() []*WrittenMailbox {
+	if x != nil {
+		return x.Mailboxes
+	}
+	return nil
+}
+
+type WrittenMailbox struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Address       string                 `protobuf:"bytes,1,opt,name=address,proto3" json:"address,omitempty"`
+	Messages      uint64                 `protobuf:"varint,2,opt,name=messages,proto3" json:"messages,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WrittenMailbox) Reset() {
+	*x = WrittenMailbox{}
+	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WrittenMailbox) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WrittenMailbox) ProtoMessage() {}
+
+func (x *WrittenMailbox) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WrittenMailbox.ProtoReflect.Descriptor instead.
+func (*WrittenMailbox) Descriptor() ([]byte, []int) {
+	return file_innkeeper_moves_v1_switches_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *WrittenMailbox) GetAddress() string {
+	if x != nil {
+		return x.Address
+	}
+	return ""
+}
+
+func (x *WrittenMailbox) GetMessages() uint64 {
+	if x != nil {
+		return x.Messages
+	}
+	return 0
+}
+
+type LookAgainRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Ids           []string               `protobuf:"bytes,1,rep,name=ids,proto3" json:"ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LookAgainRequest) Reset() {
+	*x = LookAgainRequest{}
+	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LookAgainRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LookAgainRequest) ProtoMessage() {}
+
+func (x *LookAgainRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LookAgainRequest.ProtoReflect.Descriptor instead.
+func (*LookAgainRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_moves_v1_switches_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *LookAgainRequest) GetIds() []string {
+	if x != nil {
+		return x.Ids
+	}
+	return nil
+}
+
+type LookAgainResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Ids           []string               `protobuf:"bytes,1,rep,name=ids,proto3" json:"ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LookAgainResponse) Reset() {
+	*x = LookAgainResponse{}
+	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LookAgainResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LookAgainResponse) ProtoMessage() {}
+
+func (x *LookAgainResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LookAgainResponse.ProtoReflect.Descriptor instead.
+func (*LookAgainResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_moves_v1_switches_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *LookAgainResponse) GetIds() []string {
+	if x != nil {
+		return x.Ids
+	}
+	return nil
+}
+
+type GetLetterRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetLetterRequest) Reset() {
+	*x = GetLetterRequest{}
+	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetLetterRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetLetterRequest) ProtoMessage() {}
+
+func (x *GetLetterRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetLetterRequest.ProtoReflect.Descriptor instead.
+func (*GetLetterRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_moves_v1_switches_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *GetLetterRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type GetLetterResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Nothing has to be changed by anybody: there is no letter.
+	Needed  bool   `protobuf:"varint,1,opt,name=needed,proto3" json:"needed,omitempty"`
+	Subject string `protobuf:"bytes,2,opt,name=subject,proto3" json:"subject,omitempty"`
+	Text    string `protobuf:"bytes,3,opt,name=text,proto3" json:"text,omitempty"`
+	// To whom it goes; empty if the project has no customer.
+	CustomerName string `protobuf:"bytes,4,opt,name=customer_name,json=customerName,proto3" json:"customer_name,omitempty"`
+	// Why it cannot be sent, although it can be copied; empty if it can.
+	WhyNot        string `protobuf:"bytes,5,opt,name=why_not,json=whyNot,proto3" json:"why_not,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetLetterResponse) Reset() {
+	*x = GetLetterResponse{}
+	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetLetterResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetLetterResponse) ProtoMessage() {}
+
+func (x *GetLetterResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetLetterResponse.ProtoReflect.Descriptor instead.
+func (*GetLetterResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_moves_v1_switches_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *GetLetterResponse) GetNeeded() bool {
+	if x != nil {
+		return x.Needed
+	}
+	return false
+}
+
+func (x *GetLetterResponse) GetSubject() string {
+	if x != nil {
+		return x.Subject
+	}
+	return ""
+}
+
+func (x *GetLetterResponse) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+func (x *GetLetterResponse) GetCustomerName() string {
+	if x != nil {
+		return x.CustomerName
+	}
+	return ""
+}
+
+func (x *GetLetterResponse) GetWhyNot() string {
+	if x != nil {
+		return x.WhyNot
+	}
+	return ""
+}
+
+type SendLettersRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Ids   []string               `protobuf:"bytes,1,rep,name=ids,proto3" json:"ids,omitempty"`
+	// For one account alone, what somebody made of the letter; empty for the letter as it is.
+	Subject       string `protobuf:"bytes,2,opt,name=subject,proto3" json:"subject,omitempty"`
+	Text          string `protobuf:"bytes,3,opt,name=text,proto3" json:"text,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SendLettersRequest) Reset() {
+	*x = SendLettersRequest{}
+	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SendLettersRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SendLettersRequest) ProtoMessage() {}
+
+func (x *SendLettersRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SendLettersRequest.ProtoReflect.Descriptor instead.
+func (*SendLettersRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_moves_v1_switches_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *SendLettersRequest) GetIds() []string {
+	if x != nil {
+		return x.Ids
+	}
+	return nil
+}
+
+func (x *SendLettersRequest) GetSubject() string {
+	if x != nil {
+		return x.Subject
+	}
+	return ""
+}
+
+func (x *SendLettersRequest) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+type SendLettersResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Ids           []string               `protobuf:"bytes,1,rep,name=ids,proto3" json:"ids,omitempty"`
+	Held          []*SwitchHeld          `protobuf:"bytes,2,rep,name=held,proto3" json:"held,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SendLettersResponse) Reset() {
+	*x = SendLettersResponse{}
+	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SendLettersResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SendLettersResponse) ProtoMessage() {}
+
+func (x *SendLettersResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SendLettersResponse.ProtoReflect.Descriptor instead.
+func (*SendLettersResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_moves_v1_switches_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *SendLettersResponse) GetIds() []string {
+	if x != nil {
+		return x.Ids
+	}
+	return nil
+}
+
+func (x *SendLettersResponse) GetHeld() []*SwitchHeld {
+	if x != nil {
+		return x.Held
+	}
+	return nil
 }
 
 type GoOnWithSwitchesRequest struct {
@@ -1376,7 +2072,7 @@ type GoOnWithSwitchesRequest struct {
 
 func (x *GoOnWithSwitchesRequest) Reset() {
 	*x = GoOnWithSwitchesRequest{}
-	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[19]
+	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1388,7 +2084,7 @@ func (x *GoOnWithSwitchesRequest) String() string {
 func (*GoOnWithSwitchesRequest) ProtoMessage() {}
 
 func (x *GoOnWithSwitchesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[19]
+	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1401,7 +2097,7 @@ func (x *GoOnWithSwitchesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GoOnWithSwitchesRequest.ProtoReflect.Descriptor instead.
 func (*GoOnWithSwitchesRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_switches_proto_rawDescGZIP(), []int{19}
+	return file_innkeeper_moves_v1_switches_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *GoOnWithSwitchesRequest) GetOldServerId() string {
@@ -1419,7 +2115,7 @@ type GoOnWithSwitchesResponse struct {
 
 func (x *GoOnWithSwitchesResponse) Reset() {
 	*x = GoOnWithSwitchesResponse{}
-	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[20]
+	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1431,7 +2127,7 @@ func (x *GoOnWithSwitchesResponse) String() string {
 func (*GoOnWithSwitchesResponse) ProtoMessage() {}
 
 func (x *GoOnWithSwitchesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[20]
+	mi := &file_innkeeper_moves_v1_switches_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1444,7 +2140,7 @@ func (x *GoOnWithSwitchesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GoOnWithSwitchesResponse.ProtoReflect.Descriptor instead.
 func (*GoOnWithSwitchesResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_switches_proto_rawDescGZIP(), []int{20}
+	return file_innkeeper_moves_v1_switches_proto_rawDescGZIP(), []int{30}
 }
 
 var File_innkeeper_moves_v1_switches_proto protoreflect.FileDescriptor
@@ -1472,13 +2168,27 @@ const file_innkeeper_moves_v1_switches_proto_rawDesc = "" +
 	"\n" +
 	"noticed_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\tnoticedAt\"\"\n" +
 	"\x10GetSwitchRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"\x99\x02\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"\xd5\x04\n" +
 	"\x11GetSwitchResponse\x122\n" +
 	"\x06switch\x18\x01 \x01(\v2\x1a.innkeeper.moves.v1.SwitchR\x06switch\x12@\n" +
 	"\tobstacles\x18\x02 \x03(\v2\".innkeeper.moves.v1.SwitchObstacleR\tobstacles\x12:\n" +
 	"\arecords\x18\x03 \x03(\v2 .innkeeper.moves.v1.SwitchRecordR\arecords\x12\x1c\n" +
 	"\telsewhere\x18\x04 \x03(\tR\telsewhere\x124\n" +
-	"\x05sites\x18\x05 \x03(\v2\x1e.innkeeper.moves.v1.SwitchSiteR\x05sites\"v\n" +
+	"\x05sites\x18\x05 \x03(\v2\x1e.innkeeper.moves.v1.SwitchSiteR\x05sites\x12:\n" +
+	"\adomains\x18\x06 \x03(\v2 .innkeeper.moves.v1.SwitchDomainR\adomains\x127\n" +
+	"\tlooked_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\blookedAt\x12#\n" +
+	"\rletter_needed\x18\b \x01(\bR\fletterNeeded\x127\n" +
+	"\tletter_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\bletterAt\x12B\n" +
+	"\x0fletter_again_at\x18\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampR\rletterAgainAt\x12#\n" +
+	"\rcustomer_name\x18\v \x01(\tR\fcustomerName\"\x83\x02\n" +
+	"\fSwitchDomain\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x129\n" +
+	"\aservers\x18\x02 \x01(\x0e2\x1f.innkeeper.moves.v1.DomainPlaceR\aservers\x12!\n" +
+	"\fname_servers\x18\x03 \x03(\tR\vnameServers\x121\n" +
+	"\x03web\x18\x04 \x01(\x0e2\x1f.innkeeper.moves.v1.DomainPlaceR\x03web\x12\x19\n" +
+	"\bhas_mail\x18\x05 \x01(\bR\ahasMail\x123\n" +
+	"\x04mail\x18\x06 \x01(\x0e2\x1f.innkeeper.moves.v1.DomainPlaceR\x04mail\"v\n" +
 	"\x0eSwitchObstacle\x12:\n" +
 	"\x04kind\x18\x01 \x01(\x0e2&.innkeeper.moves.v1.SwitchObstacleKindR\x04kind\x12\x14\n" +
 	"\x05stops\x18\x02 \x01(\bR\x05stops\x12\x12\n" +
@@ -1522,7 +2232,37 @@ const file_innkeeper_moves_v1_switches_proto_rawDesc = "" +
 	"\x11LeadAgainResponse\"\x1f\n" +
 	"\rGoBackRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x10\n" +
-	"\x0eGoBackResponse\"=\n" +
+	"\x0eGoBackResponse\"%\n" +
+	"\x13CountWrittenRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"\xda\x01\n" +
+	"\x14CountWrittenResponse\x120\n" +
+	"\x05since\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x05since\x12\x14\n" +
+	"\x05files\x18\x02 \x01(\x04R\x05files\x12\x1a\n" +
+	"\bexamples\x18\x03 \x03(\tR\bexamples\x12\x1c\n" +
+	"\tdatabases\x18\x04 \x03(\tR\tdatabases\x12@\n" +
+	"\tmailboxes\x18\x05 \x03(\v2\".innkeeper.moves.v1.WrittenMailboxR\tmailboxes\"F\n" +
+	"\x0eWrittenMailbox\x12\x18\n" +
+	"\aaddress\x18\x01 \x01(\tR\aaddress\x12\x1a\n" +
+	"\bmessages\x18\x02 \x01(\x04R\bmessages\"$\n" +
+	"\x10LookAgainRequest\x12\x10\n" +
+	"\x03ids\x18\x01 \x03(\tR\x03ids\"%\n" +
+	"\x11LookAgainResponse\x12\x10\n" +
+	"\x03ids\x18\x01 \x03(\tR\x03ids\"\"\n" +
+	"\x10GetLetterRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"\x97\x01\n" +
+	"\x11GetLetterResponse\x12\x16\n" +
+	"\x06needed\x18\x01 \x01(\bR\x06needed\x12\x18\n" +
+	"\asubject\x18\x02 \x01(\tR\asubject\x12\x12\n" +
+	"\x04text\x18\x03 \x01(\tR\x04text\x12#\n" +
+	"\rcustomer_name\x18\x04 \x01(\tR\fcustomerName\x12\x17\n" +
+	"\awhy_not\x18\x05 \x01(\tR\x06whyNot\"T\n" +
+	"\x12SendLettersRequest\x12\x10\n" +
+	"\x03ids\x18\x01 \x03(\tR\x03ids\x12\x18\n" +
+	"\asubject\x18\x02 \x01(\tR\asubject\x12\x12\n" +
+	"\x04text\x18\x03 \x01(\tR\x04text\"[\n" +
+	"\x13SendLettersResponse\x12\x10\n" +
+	"\x03ids\x18\x01 \x03(\tR\x03ids\x122\n" +
+	"\x04held\x18\x02 \x03(\v2\x1e.innkeeper.moves.v1.SwitchHeldR\x04held\"=\n" +
 	"\x17GoOnWithSwitchesRequest\x12\"\n" +
 	"\rold_server_id\x18\x01 \x01(\tR\voldServerId\"\x1a\n" +
 	"\x18GoOnWithSwitchesResponse*\x93\x01\n" +
@@ -1555,7 +2295,13 @@ const file_innkeeper_moves_v1_switches_proto_rawDesc = "" +
 	"\x12\x14\n" +
 	"\x10SWITCH_STEP_FREE\x10\v\x12\x15\n" +
 	"\x11SWITCH_STEP_CLOSE\x10\f\x12\x1c\n" +
-	"\x18SWITCH_STEP_RECORDS_BACK\x10\r*\xdf\x02\n" +
+	"\x18SWITCH_STEP_RECORDS_BACK\x10\r*\x86\x01\n" +
+	"\vDomainPlace\x12\x1c\n" +
+	"\x18DOMAIN_PLACE_UNSPECIFIED\x10\x00\x12\x15\n" +
+	"\x11DOMAIN_PLACE_HERE\x10\x01\x12\x14\n" +
+	"\x10DOMAIN_PLACE_OLD\x10\x02\x12\x15\n" +
+	"\x11DOMAIN_PLACE_ELSE\x10\x03\x12\x15\n" +
+	"\x11DOMAIN_PLACE_NONE\x10\x04*\xdf\x02\n" +
 	"\x12SwitchObstacleKind\x12$\n" +
 	" SWITCH_OBSTACLE_KIND_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aSWITCH_OBSTACLE_KIND_WORSE\x10\x01\x12%\n" +
@@ -1565,7 +2311,8 @@ const file_innkeeper_moves_v1_switches_proto_rawDesc = "" +
 	"\x1dSWITCH_OBSTACLE_KIND_LONG_AGO\x10\x05\x12\"\n" +
 	"\x1eSWITCH_OBSTACLE_KIND_SUSPENDED\x10\x06\x12#\n" +
 	"\x1fSWITCH_OBSTACLE_KIND_NO_ADDRESS\x10\a\x12!\n" +
-	"\x1dSWITCH_OBSTACLE_KIND_WAS_LIVE\x10\b2\xa3\a\n" +
+	"\x1dSWITCH_OBSTACLE_KIND_WAS_LIVE\x10\b2\xe8\n" +
+	"\n" +
 	"\rSwitchService\x12m\n" +
 	"\tGetSwitch\x12$.innkeeper.moves.v1.GetSwitchRequest\x1a%.innkeeper.moves.v1.GetSwitchResponse\"\x13\xd2\xf3\x18\fnodes.manage\x90\x02\x01\x12p\n" +
 	"\vReadRecords\x12&.innkeeper.moves.v1.ReadRecordsRequest\x1a'.innkeeper.moves.v1.ReadRecordsResponse\"\x10\xd2\xf3\x18\fnodes.manage\x12k\n" +
@@ -1574,7 +2321,11 @@ const file_innkeeper_moves_v1_switches_proto_rawDesc = "" +
 	"SwitchOver\x12%.innkeeper.moves.v1.SwitchOverRequest\x1a&.innkeeper.moves.v1.SwitchOverResponse\"\x14\xd2\xf3\x18\fnodes.manage\xd8\xf3\x18\x01\x12y\n" +
 	"\x0eCancelSwitches\x12).innkeeper.moves.v1.CancelSwitchesRequest\x1a*.innkeeper.moves.v1.CancelSwitchesResponse\"\x10\xd2\xf3\x18\fnodes.manage\x12n\n" +
 	"\tLeadAgain\x12$.innkeeper.moves.v1.LeadAgainRequest\x1a%.innkeeper.moves.v1.LeadAgainResponse\"\x14\xd2\xf3\x18\fnodes.manage\xd8\xf3\x18\x01\x12e\n" +
-	"\x06GoBack\x12!.innkeeper.moves.v1.GoBackRequest\x1a\".innkeeper.moves.v1.GoBackResponse\"\x14\xd2\xf3\x18\fnodes.manage\xd8\xf3\x18\x01\x12\x7f\n" +
+	"\x06GoBack\x12!.innkeeper.moves.v1.GoBackRequest\x1a\".innkeeper.moves.v1.GoBackResponse\"\x14\xd2\xf3\x18\fnodes.manage\xd8\xf3\x18\x01\x12v\n" +
+	"\fCountWritten\x12'.innkeeper.moves.v1.CountWrittenRequest\x1a(.innkeeper.moves.v1.CountWrittenResponse\"\x13\xd2\xf3\x18\fnodes.manage\x90\x02\x01\x12j\n" +
+	"\tLookAgain\x12$.innkeeper.moves.v1.LookAgainRequest\x1a%.innkeeper.moves.v1.LookAgainResponse\"\x10\xd2\xf3\x18\fnodes.manage\x12m\n" +
+	"\tGetLetter\x12$.innkeeper.moves.v1.GetLetterRequest\x1a%.innkeeper.moves.v1.GetLetterResponse\"\x13\xd2\xf3\x18\fnodes.manage\x90\x02\x01\x12p\n" +
+	"\vSendLetters\x12&.innkeeper.moves.v1.SendLettersRequest\x1a'.innkeeper.moves.v1.SendLettersResponse\"\x10\xd2\xf3\x18\fnodes.manage\x12\x7f\n" +
 	"\x10GoOnWithSwitches\x12+.innkeeper.moves.v1.GoOnWithSwitchesRequest\x1a,.innkeeper.moves.v1.GoOnWithSwitchesResponse\"\x10\xd2\xf3\x18\fnodes.manageB\xd6\x01\n" +
 	"\x16com.innkeeper.moves.v1B\rSwitchesProtoP\x01ZCgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/moves/v1;movesv1\xa2\x02\x03IMX\xaa\x02\x12Innkeeper.Moves.V1\xca\x02\x12Innkeeper\\Moves\\V1\xe2\x02\x1eInnkeeper\\Moves\\V1\\GPBMetadata\xea\x02\x14Innkeeper::Moves::V1b\x06proto3"
 
@@ -1590,77 +2341,106 @@ func file_innkeeper_moves_v1_switches_proto_rawDescGZIP() []byte {
 	return file_innkeeper_moves_v1_switches_proto_rawDescData
 }
 
-var file_innkeeper_moves_v1_switches_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_innkeeper_moves_v1_switches_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
+var file_innkeeper_moves_v1_switches_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
+var file_innkeeper_moves_v1_switches_proto_msgTypes = make([]protoimpl.MessageInfo, 31)
 var file_innkeeper_moves_v1_switches_proto_goTypes = []any{
 	(SwitchJob)(0),                   // 0: innkeeper.moves.v1.SwitchJob
 	(SwitchState)(0),                 // 1: innkeeper.moves.v1.SwitchState
 	(SwitchStep)(0),                  // 2: innkeeper.moves.v1.SwitchStep
-	(SwitchObstacleKind)(0),          // 3: innkeeper.moves.v1.SwitchObstacleKind
-	(*Switch)(nil),                   // 4: innkeeper.moves.v1.Switch
-	(*GetSwitchRequest)(nil),         // 5: innkeeper.moves.v1.GetSwitchRequest
-	(*GetSwitchResponse)(nil),        // 6: innkeeper.moves.v1.GetSwitchResponse
-	(*SwitchObstacle)(nil),           // 7: innkeeper.moves.v1.SwitchObstacle
-	(*SwitchRecord)(nil),             // 8: innkeeper.moves.v1.SwitchRecord
-	(*SwitchSite)(nil),               // 9: innkeeper.moves.v1.SwitchSite
-	(*ReadRecordsRequest)(nil),       // 10: innkeeper.moves.v1.ReadRecordsRequest
-	(*ReadRecordsResponse)(nil),      // 11: innkeeper.moves.v1.ReadRecordsResponse
-	(*GetReadyRequest)(nil),          // 12: innkeeper.moves.v1.GetReadyRequest
-	(*GetReadyResponse)(nil),         // 13: innkeeper.moves.v1.GetReadyResponse
-	(*SwitchOverRequest)(nil),        // 14: innkeeper.moves.v1.SwitchOverRequest
-	(*SwitchOverResponse)(nil),       // 15: innkeeper.moves.v1.SwitchOverResponse
-	(*SwitchHeld)(nil),               // 16: innkeeper.moves.v1.SwitchHeld
-	(*CancelSwitchesRequest)(nil),    // 17: innkeeper.moves.v1.CancelSwitchesRequest
-	(*CancelSwitchesResponse)(nil),   // 18: innkeeper.moves.v1.CancelSwitchesResponse
-	(*LeadAgainRequest)(nil),         // 19: innkeeper.moves.v1.LeadAgainRequest
-	(*LeadAgainResponse)(nil),        // 20: innkeeper.moves.v1.LeadAgainResponse
-	(*GoBackRequest)(nil),            // 21: innkeeper.moves.v1.GoBackRequest
-	(*GoBackResponse)(nil),           // 22: innkeeper.moves.v1.GoBackResponse
-	(*GoOnWithSwitchesRequest)(nil),  // 23: innkeeper.moves.v1.GoOnWithSwitchesRequest
-	(*GoOnWithSwitchesResponse)(nil), // 24: innkeeper.moves.v1.GoOnWithSwitchesResponse
-	(*timestamppb.Timestamp)(nil),    // 25: google.protobuf.Timestamp
-	(*durationpb.Duration)(nil),      // 26: google.protobuf.Duration
+	(DomainPlace)(0),                 // 3: innkeeper.moves.v1.DomainPlace
+	(SwitchObstacleKind)(0),          // 4: innkeeper.moves.v1.SwitchObstacleKind
+	(*Switch)(nil),                   // 5: innkeeper.moves.v1.Switch
+	(*GetSwitchRequest)(nil),         // 6: innkeeper.moves.v1.GetSwitchRequest
+	(*GetSwitchResponse)(nil),        // 7: innkeeper.moves.v1.GetSwitchResponse
+	(*SwitchDomain)(nil),             // 8: innkeeper.moves.v1.SwitchDomain
+	(*SwitchObstacle)(nil),           // 9: innkeeper.moves.v1.SwitchObstacle
+	(*SwitchRecord)(nil),             // 10: innkeeper.moves.v1.SwitchRecord
+	(*SwitchSite)(nil),               // 11: innkeeper.moves.v1.SwitchSite
+	(*ReadRecordsRequest)(nil),       // 12: innkeeper.moves.v1.ReadRecordsRequest
+	(*ReadRecordsResponse)(nil),      // 13: innkeeper.moves.v1.ReadRecordsResponse
+	(*GetReadyRequest)(nil),          // 14: innkeeper.moves.v1.GetReadyRequest
+	(*GetReadyResponse)(nil),         // 15: innkeeper.moves.v1.GetReadyResponse
+	(*SwitchOverRequest)(nil),        // 16: innkeeper.moves.v1.SwitchOverRequest
+	(*SwitchOverResponse)(nil),       // 17: innkeeper.moves.v1.SwitchOverResponse
+	(*SwitchHeld)(nil),               // 18: innkeeper.moves.v1.SwitchHeld
+	(*CancelSwitchesRequest)(nil),    // 19: innkeeper.moves.v1.CancelSwitchesRequest
+	(*CancelSwitchesResponse)(nil),   // 20: innkeeper.moves.v1.CancelSwitchesResponse
+	(*LeadAgainRequest)(nil),         // 21: innkeeper.moves.v1.LeadAgainRequest
+	(*LeadAgainResponse)(nil),        // 22: innkeeper.moves.v1.LeadAgainResponse
+	(*GoBackRequest)(nil),            // 23: innkeeper.moves.v1.GoBackRequest
+	(*GoBackResponse)(nil),           // 24: innkeeper.moves.v1.GoBackResponse
+	(*CountWrittenRequest)(nil),      // 25: innkeeper.moves.v1.CountWrittenRequest
+	(*CountWrittenResponse)(nil),     // 26: innkeeper.moves.v1.CountWrittenResponse
+	(*WrittenMailbox)(nil),           // 27: innkeeper.moves.v1.WrittenMailbox
+	(*LookAgainRequest)(nil),         // 28: innkeeper.moves.v1.LookAgainRequest
+	(*LookAgainResponse)(nil),        // 29: innkeeper.moves.v1.LookAgainResponse
+	(*GetLetterRequest)(nil),         // 30: innkeeper.moves.v1.GetLetterRequest
+	(*GetLetterResponse)(nil),        // 31: innkeeper.moves.v1.GetLetterResponse
+	(*SendLettersRequest)(nil),       // 32: innkeeper.moves.v1.SendLettersRequest
+	(*SendLettersResponse)(nil),      // 33: innkeeper.moves.v1.SendLettersResponse
+	(*GoOnWithSwitchesRequest)(nil),  // 34: innkeeper.moves.v1.GoOnWithSwitchesRequest
+	(*GoOnWithSwitchesResponse)(nil), // 35: innkeeper.moves.v1.GoOnWithSwitchesResponse
+	(*timestamppb.Timestamp)(nil),    // 36: google.protobuf.Timestamp
+	(*durationpb.Duration)(nil),      // 37: google.protobuf.Duration
 }
 var file_innkeeper_moves_v1_switches_proto_depIdxs = []int32{
 	0,  // 0: innkeeper.moves.v1.Switch.job:type_name -> innkeeper.moves.v1.SwitchJob
 	1,  // 1: innkeeper.moves.v1.Switch.state:type_name -> innkeeper.moves.v1.SwitchState
 	2,  // 2: innkeeper.moves.v1.Switch.step:type_name -> innkeeper.moves.v1.SwitchStep
-	25, // 3: innkeeper.moves.v1.Switch.not_before:type_name -> google.protobuf.Timestamp
-	25, // 4: innkeeper.moves.v1.Switch.switched_at:type_name -> google.protobuf.Timestamp
-	26, // 5: innkeeper.moves.v1.Switch.paused:type_name -> google.protobuf.Duration
-	25, // 6: innkeeper.moves.v1.Switch.back_at:type_name -> google.protobuf.Timestamp
-	25, // 7: innkeeper.moves.v1.Switch.read_at:type_name -> google.protobuf.Timestamp
-	25, // 8: innkeeper.moves.v1.Switch.ready_at:type_name -> google.protobuf.Timestamp
-	25, // 9: innkeeper.moves.v1.Switch.noticed_at:type_name -> google.protobuf.Timestamp
-	4,  // 10: innkeeper.moves.v1.GetSwitchResponse.switch:type_name -> innkeeper.moves.v1.Switch
-	7,  // 11: innkeeper.moves.v1.GetSwitchResponse.obstacles:type_name -> innkeeper.moves.v1.SwitchObstacle
-	8,  // 12: innkeeper.moves.v1.GetSwitchResponse.records:type_name -> innkeeper.moves.v1.SwitchRecord
-	9,  // 13: innkeeper.moves.v1.GetSwitchResponse.sites:type_name -> innkeeper.moves.v1.SwitchSite
-	3,  // 14: innkeeper.moves.v1.SwitchObstacle.kind:type_name -> innkeeper.moves.v1.SwitchObstacleKind
-	25, // 15: innkeeper.moves.v1.SwitchSite.led_at:type_name -> google.protobuf.Timestamp
-	25, // 16: innkeeper.moves.v1.SwitchOverRequest.not_before:type_name -> google.protobuf.Timestamp
-	16, // 17: innkeeper.moves.v1.SwitchOverResponse.held:type_name -> innkeeper.moves.v1.SwitchHeld
-	5,  // 18: innkeeper.moves.v1.SwitchService.GetSwitch:input_type -> innkeeper.moves.v1.GetSwitchRequest
-	10, // 19: innkeeper.moves.v1.SwitchService.ReadRecords:input_type -> innkeeper.moves.v1.ReadRecordsRequest
-	12, // 20: innkeeper.moves.v1.SwitchService.GetReady:input_type -> innkeeper.moves.v1.GetReadyRequest
-	14, // 21: innkeeper.moves.v1.SwitchService.SwitchOver:input_type -> innkeeper.moves.v1.SwitchOverRequest
-	17, // 22: innkeeper.moves.v1.SwitchService.CancelSwitches:input_type -> innkeeper.moves.v1.CancelSwitchesRequest
-	19, // 23: innkeeper.moves.v1.SwitchService.LeadAgain:input_type -> innkeeper.moves.v1.LeadAgainRequest
-	21, // 24: innkeeper.moves.v1.SwitchService.GoBack:input_type -> innkeeper.moves.v1.GoBackRequest
-	23, // 25: innkeeper.moves.v1.SwitchService.GoOnWithSwitches:input_type -> innkeeper.moves.v1.GoOnWithSwitchesRequest
-	6,  // 26: innkeeper.moves.v1.SwitchService.GetSwitch:output_type -> innkeeper.moves.v1.GetSwitchResponse
-	11, // 27: innkeeper.moves.v1.SwitchService.ReadRecords:output_type -> innkeeper.moves.v1.ReadRecordsResponse
-	13, // 28: innkeeper.moves.v1.SwitchService.GetReady:output_type -> innkeeper.moves.v1.GetReadyResponse
-	15, // 29: innkeeper.moves.v1.SwitchService.SwitchOver:output_type -> innkeeper.moves.v1.SwitchOverResponse
-	18, // 30: innkeeper.moves.v1.SwitchService.CancelSwitches:output_type -> innkeeper.moves.v1.CancelSwitchesResponse
-	20, // 31: innkeeper.moves.v1.SwitchService.LeadAgain:output_type -> innkeeper.moves.v1.LeadAgainResponse
-	22, // 32: innkeeper.moves.v1.SwitchService.GoBack:output_type -> innkeeper.moves.v1.GoBackResponse
-	24, // 33: innkeeper.moves.v1.SwitchService.GoOnWithSwitches:output_type -> innkeeper.moves.v1.GoOnWithSwitchesResponse
-	26, // [26:34] is the sub-list for method output_type
-	18, // [18:26] is the sub-list for method input_type
-	18, // [18:18] is the sub-list for extension type_name
-	18, // [18:18] is the sub-list for extension extendee
-	0,  // [0:18] is the sub-list for field type_name
+	36, // 3: innkeeper.moves.v1.Switch.not_before:type_name -> google.protobuf.Timestamp
+	36, // 4: innkeeper.moves.v1.Switch.switched_at:type_name -> google.protobuf.Timestamp
+	37, // 5: innkeeper.moves.v1.Switch.paused:type_name -> google.protobuf.Duration
+	36, // 6: innkeeper.moves.v1.Switch.back_at:type_name -> google.protobuf.Timestamp
+	36, // 7: innkeeper.moves.v1.Switch.read_at:type_name -> google.protobuf.Timestamp
+	36, // 8: innkeeper.moves.v1.Switch.ready_at:type_name -> google.protobuf.Timestamp
+	36, // 9: innkeeper.moves.v1.Switch.noticed_at:type_name -> google.protobuf.Timestamp
+	5,  // 10: innkeeper.moves.v1.GetSwitchResponse.switch:type_name -> innkeeper.moves.v1.Switch
+	9,  // 11: innkeeper.moves.v1.GetSwitchResponse.obstacles:type_name -> innkeeper.moves.v1.SwitchObstacle
+	10, // 12: innkeeper.moves.v1.GetSwitchResponse.records:type_name -> innkeeper.moves.v1.SwitchRecord
+	11, // 13: innkeeper.moves.v1.GetSwitchResponse.sites:type_name -> innkeeper.moves.v1.SwitchSite
+	8,  // 14: innkeeper.moves.v1.GetSwitchResponse.domains:type_name -> innkeeper.moves.v1.SwitchDomain
+	36, // 15: innkeeper.moves.v1.GetSwitchResponse.looked_at:type_name -> google.protobuf.Timestamp
+	36, // 16: innkeeper.moves.v1.GetSwitchResponse.letter_at:type_name -> google.protobuf.Timestamp
+	36, // 17: innkeeper.moves.v1.GetSwitchResponse.letter_again_at:type_name -> google.protobuf.Timestamp
+	3,  // 18: innkeeper.moves.v1.SwitchDomain.servers:type_name -> innkeeper.moves.v1.DomainPlace
+	3,  // 19: innkeeper.moves.v1.SwitchDomain.web:type_name -> innkeeper.moves.v1.DomainPlace
+	3,  // 20: innkeeper.moves.v1.SwitchDomain.mail:type_name -> innkeeper.moves.v1.DomainPlace
+	4,  // 21: innkeeper.moves.v1.SwitchObstacle.kind:type_name -> innkeeper.moves.v1.SwitchObstacleKind
+	36, // 22: innkeeper.moves.v1.SwitchSite.led_at:type_name -> google.protobuf.Timestamp
+	36, // 23: innkeeper.moves.v1.SwitchOverRequest.not_before:type_name -> google.protobuf.Timestamp
+	18, // 24: innkeeper.moves.v1.SwitchOverResponse.held:type_name -> innkeeper.moves.v1.SwitchHeld
+	36, // 25: innkeeper.moves.v1.CountWrittenResponse.since:type_name -> google.protobuf.Timestamp
+	27, // 26: innkeeper.moves.v1.CountWrittenResponse.mailboxes:type_name -> innkeeper.moves.v1.WrittenMailbox
+	18, // 27: innkeeper.moves.v1.SendLettersResponse.held:type_name -> innkeeper.moves.v1.SwitchHeld
+	6,  // 28: innkeeper.moves.v1.SwitchService.GetSwitch:input_type -> innkeeper.moves.v1.GetSwitchRequest
+	12, // 29: innkeeper.moves.v1.SwitchService.ReadRecords:input_type -> innkeeper.moves.v1.ReadRecordsRequest
+	14, // 30: innkeeper.moves.v1.SwitchService.GetReady:input_type -> innkeeper.moves.v1.GetReadyRequest
+	16, // 31: innkeeper.moves.v1.SwitchService.SwitchOver:input_type -> innkeeper.moves.v1.SwitchOverRequest
+	19, // 32: innkeeper.moves.v1.SwitchService.CancelSwitches:input_type -> innkeeper.moves.v1.CancelSwitchesRequest
+	21, // 33: innkeeper.moves.v1.SwitchService.LeadAgain:input_type -> innkeeper.moves.v1.LeadAgainRequest
+	23, // 34: innkeeper.moves.v1.SwitchService.GoBack:input_type -> innkeeper.moves.v1.GoBackRequest
+	25, // 35: innkeeper.moves.v1.SwitchService.CountWritten:input_type -> innkeeper.moves.v1.CountWrittenRequest
+	28, // 36: innkeeper.moves.v1.SwitchService.LookAgain:input_type -> innkeeper.moves.v1.LookAgainRequest
+	30, // 37: innkeeper.moves.v1.SwitchService.GetLetter:input_type -> innkeeper.moves.v1.GetLetterRequest
+	32, // 38: innkeeper.moves.v1.SwitchService.SendLetters:input_type -> innkeeper.moves.v1.SendLettersRequest
+	34, // 39: innkeeper.moves.v1.SwitchService.GoOnWithSwitches:input_type -> innkeeper.moves.v1.GoOnWithSwitchesRequest
+	7,  // 40: innkeeper.moves.v1.SwitchService.GetSwitch:output_type -> innkeeper.moves.v1.GetSwitchResponse
+	13, // 41: innkeeper.moves.v1.SwitchService.ReadRecords:output_type -> innkeeper.moves.v1.ReadRecordsResponse
+	15, // 42: innkeeper.moves.v1.SwitchService.GetReady:output_type -> innkeeper.moves.v1.GetReadyResponse
+	17, // 43: innkeeper.moves.v1.SwitchService.SwitchOver:output_type -> innkeeper.moves.v1.SwitchOverResponse
+	20, // 44: innkeeper.moves.v1.SwitchService.CancelSwitches:output_type -> innkeeper.moves.v1.CancelSwitchesResponse
+	22, // 45: innkeeper.moves.v1.SwitchService.LeadAgain:output_type -> innkeeper.moves.v1.LeadAgainResponse
+	24, // 46: innkeeper.moves.v1.SwitchService.GoBack:output_type -> innkeeper.moves.v1.GoBackResponse
+	26, // 47: innkeeper.moves.v1.SwitchService.CountWritten:output_type -> innkeeper.moves.v1.CountWrittenResponse
+	29, // 48: innkeeper.moves.v1.SwitchService.LookAgain:output_type -> innkeeper.moves.v1.LookAgainResponse
+	31, // 49: innkeeper.moves.v1.SwitchService.GetLetter:output_type -> innkeeper.moves.v1.GetLetterResponse
+	33, // 50: innkeeper.moves.v1.SwitchService.SendLetters:output_type -> innkeeper.moves.v1.SendLettersResponse
+	35, // 51: innkeeper.moves.v1.SwitchService.GoOnWithSwitches:output_type -> innkeeper.moves.v1.GoOnWithSwitchesResponse
+	40, // [40:52] is the sub-list for method output_type
+	28, // [28:40] is the sub-list for method input_type
+	28, // [28:28] is the sub-list for extension type_name
+	28, // [28:28] is the sub-list for extension extendee
+	0,  // [0:28] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_moves_v1_switches_proto_init() }
@@ -1673,8 +2453,8 @@ func file_innkeeper_moves_v1_switches_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_moves_v1_switches_proto_rawDesc), len(file_innkeeper_moves_v1_switches_proto_rawDesc)),
-			NumEnums:      4,
-			NumMessages:   21,
+			NumEnums:      5,
+			NumMessages:   31,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

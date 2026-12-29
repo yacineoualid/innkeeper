@@ -137,6 +137,24 @@ message OldServer {
   bool switches_held = 23;
 }
 
+// OldServerNeed is who still needs an old server.
+message OldServerNeed {
+  // Accounts that are not live here.
+  uint32 accounts = 1;
+  // Projects to which it leads visitors on, and when the last one came that way.
+  uint32 led = 2;
+  google.protobuf.Timestamp led_at = 3;
+  // Of the domains that were switched over: those that still have its name servers, and those
+  // whose site or mail leads there.
+  uint32 domains = 4;
+  uint32 on_its_name_servers = 5;
+  uint32 leading_there = 6;
+  // Accounts, by their moves, whose customers were not told yet what to change: records in a
+  // DNS that is elsewhere, or only which name servers a domain has.
+  repeated string untold_records = 7;
+  repeated string untold_name_servers = 8;
+}
+
 message OldServerCount {
   MoveState state = 1;
   uint32 accounts = 2;
@@ -200,6 +218,8 @@ message GetOldServerResponse {
   repeated string notes = 5;
   // How much room there is for projects on our server; not set if it does not say.
   optional uint64 room_bytes = 6;
+  // Who still needs it.
+  OldServerNeed need = 7;
 }
 
 // OldAccount is an account on an old server.
