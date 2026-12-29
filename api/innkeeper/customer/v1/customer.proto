@@ -5,8 +5,8 @@ syntax = "proto3";
 package innkeeper.customer.v1;
 
 import "google/protobuf/timestamp.proto";
-import "innkeeper/identity/v1/identity.proto";
 import "innkeeper/brand/v1/brand.proto";
+import "innkeeper/identity/v1/identity.proto";
 import "innkeeper/options/v1/options.proto";
 
 // CustomerService is for the staff: the host's customers, and which projects
