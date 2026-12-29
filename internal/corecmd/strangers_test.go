@@ -71,7 +71,7 @@ var scoped = []optionsv1.Names{
 	optionsv1.Names_NAMES_PROJECT, optionsv1.Names_NAMES_SITE, optionsv1.Names_NAMES_PROCESS, optionsv1.Names_NAMES_CONTAINER_APP,
 	optionsv1.Names_NAMES_DATABASE, optionsv1.Names_NAMES_DATABASE_USER, optionsv1.Names_NAMES_SSH_KEY, optionsv1.Names_NAMES_BACKUP,
 	optionsv1.Names_NAMES_CUSTOMER, optionsv1.Names_NAMES_INVITATION, optionsv1.Names_NAMES_ZONE, optionsv1.Names_NAMES_MAIL_DOMAIN, optionsv1.Names_NAMES_MAILBOX,
-	optionsv1.Names_NAMES_PROGRAM,
+	optionsv1.Names_NAMES_PROGRAM, optionsv1.Names_NAMES_FTP_ACCOUNT,
 }
 
 // about reports whether a method is about a project or something in one, or
@@ -242,6 +242,8 @@ func (h *hotel) project(name string, node, customer, place uuid.UUID) things {
 		optionsv1.Names_NAMES_BACKUP: h.one(`INSERT INTO backups (account_id, repository_id, kind, state, snapshot, created_at, started_at, ended_at)
 			VALUES ($1, $2, 'manual', 'succeeded', 'abc', now(), now(), now()) RETURNING id`, p, repository).String(),
 	}
+	t[optionsv1.Names_NAMES_FTP_ACCOUNT] = h.one(`INSERT INTO ftp_accounts (account_id, login, folder, read_only, hash, created_at)
+		VALUES ($1, $2, '', false, 'x', now()) RETURNING id`, p, "camera@"+name).String()
 	z := h.one(`INSERT INTO zones (account_id, name, serial, created_at, updated_at) VALUES ($1, $2, 1, now(), now()) RETURNING id`, p, name+".example")
 	h.one(`INSERT INTO zone_versions (zone_id, number, records, added, removed, created_at) VALUES ($1, 1, '[]', 0, 0, now()) RETURNING zone_id`, z)
 	t[optionsv1.Names_NAMES_ZONE] = z.String()
@@ -529,9 +531,18 @@ func TestOneIsLetIn(t *testing.T) {
 			h, _, berts, _ := newHotel(t)
 			node := h.one(`SELECT id FROM nodes`).String()
 			ms := contract()
-			// What reads goes first: other methods remove what it reads.
+			// What reads goes first, and what removes things last: others need them.
 			slices.SortStableFunc(ms, func(a, b method) int {
-				return strings.Compare(b.rule.Permission, a.rule.Permission)
+				if c := strings.Compare(b.rule.Permission, a.rule.Permission); c != 0 {
+					return c
+				}
+				removes := func(m method) int {
+					if strings.HasPrefix(m.name(), "Remove") {
+						return 1
+					}
+					return 0
+				}
+				return removes(a) - removes(b)
 			})
 			for _, m := range ms {
 				if !m.forAll {

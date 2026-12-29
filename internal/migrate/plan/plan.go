@@ -96,7 +96,9 @@ type Facts struct {
 	Disk     uint64 // in bytes; 0 for no limit
 	PlanName string
 	NoSSH    bool
-	Now      time.Time
+	// FTPOn says that this server has FTP.
+	FTPOn bool
+	Now   time.Time
 }
 
 // Plan is what becomes of an account.
@@ -110,6 +112,7 @@ type Plan struct {
 	Keys      []Key
 	Zones     []Zone
 	Mail      []MailDomain
+	FTP       []FTPLogin
 	// Certificates are the names of those in the archive that come along.
 	Certificates []string
 	// OldHome is where the home was, if that is another place than here.
@@ -194,6 +197,7 @@ func Make(m *cpmove.Manifest, c *cpmove.Contents, choices Choices, f Facts) *Pla
 	p.keys()
 	p.certificates()
 	p.mail()
+	p.ftp()
 	p.zones()
 	p.rest()
 	p.limits()
@@ -683,9 +687,6 @@ func (p *maker) oldAddresses(records []zone.Record) map[string]bool {
 }
 
 func (p *maker) rest() {
-	if n := len(p.m.FTP); n > 1 { // one is the account's own
-		p.line(FTP, Stays, counted(n-1, "login", "logins"), "There is no FTP here: use SFTP with an SSH key, or the panel's file manager.")
-	}
 	texts := map[string]string{
 		"mm": "Mailing lists. There are none here: use a service for them.", "ccs": "Calendars and contacts. There are none here: save them from cPanel as files.",
 		"httpfiles":      "Settings of the web server that somebody made for this account. Look at them, and make rules for the site instead.",

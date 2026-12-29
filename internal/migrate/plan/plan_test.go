@@ -131,7 +131,44 @@ func TestMake(t *testing.T) {
 		t.Errorf("certificates %q", p.Certificates)
 	}
 	want(t, "mail", p.lines(Mail), "comes info@example.com: 3 messages, with its password.")
-	want(t, "ftp", p.lines(FTP), "stays 1 login: ")
+	// The names of domains that come along stay. Hashes are those that ik-ftp can check.
+	if len(p.FTP) != 2 || p.FTP[0].Login != "anna" || p.FTP[0].Folder != "" || p.FTP[1].Login != "anna@example.com" || p.FTP[1].Folder != "public_html/anna" || !strings.HasPrefix(p.FTP[1].Hash, "$6$") {
+		t.Errorf("FTP accounts %+v", p.FTP)
+	}
+	want(t, "ftp", p.lines(FTP), "comes anna: It has its password.", "comes anna@example.com: It has its password.", "changes 2 FTP accounts: FTP is off on this server")
+}
+
+func TestFTP(t *testing.T) {
+	m, c := read(t, anna())
+	hash := c.FTP["anna"]
+	m.FTP = []cpmove.FTPAccount{
+		{Login: "anna", Home: ".", Main: true},
+		{Login: "Web@Example.com", Home: "public_html"},
+		{Login: "web@gone.example", Home: "public_html/x"},
+		{Login: "web@other.example", Home: "y"},
+		{Login: "old@example.com", Home: "z", PasswordScheme: "md5-crypt"},
+		{Login: "off@example.com", Home: "z", PasswordScheme: "locked"},
+		{Login: "-x-@example.com", Home: "z"},
+		{Login: "up@example.com", Home: "../other"},
+	}
+	for i := range 50 {
+		m.FTP = append(m.FTP, cpmove.FTPAccount{Login: fmt.Sprintf("n%d@example.com", i), Home: "z"})
+	}
+	c.FTP = map[string]string{"old@example.com": "$1$saltsalt$abcdefghijklmnopqrstuv", "off@example.com": "!!"}
+	for _, a := range m.FTP {
+		if c.FTP[a.Login] == "" {
+			c.FTP[a.Login] = hash
+		}
+	}
+	f := facts()
+	f.FTPOn = true
+	p := Make(m, c, Choices{Project: "bakery"}, f)
+	want(t, "ftp", p.lines(FTP), "changes anna: It is bakery here. It has its password.", "comes Web@Example.com: ", "changes web@gone.example: It is web@bakery here. It has its password.",
+		"stays web@other.example: It would be web@bakery here", "changes old@example.com: Its password cannot be taken over", "changes off@example.com: Nobody could sign in with it there",
+		"stays -x-@example.com: Nobody can have such a login", "stays up@example.com: Its folder cannot be used here", "stays n49@example.com: A project has at most 50")
+	if strings.Contains(p.lines(FTP), "FTP is off") || len(p.FTP) != 50 || p.FTP[0].Login != "bakery" || p.FTP[1].Login != "Web@example.com" || p.FTP[2].Login != "web@bakery" || p.FTP[3].Hash != "" || p.FTP[4].Hash != "" {
+		t.Errorf("%d accounts: %+v\n%s", len(p.FTP), p.FTP[:min(5, len(p.FTP))], p.lines(FTP))
+	}
 }
 
 func TestZones(t *testing.T) {

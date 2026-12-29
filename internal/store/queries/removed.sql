@@ -226,6 +226,9 @@ DELETE FROM environment_variables WHERE account_id = @account_id;
 -- name: ForgetSshKeys :exec
 DELETE FROM ssh_keys WHERE account_id = @account_id;
 
+-- name: ForgetFtpAccounts :exec
+DELETE FROM ftp_accounts WHERE account_id = @account_id;
+
 -- name: ForgetContainerVariables :exec
 DELETE FROM container_app_variables WHERE app_id IN (SELECT id FROM container_apps WHERE account_id = @account_id);
 

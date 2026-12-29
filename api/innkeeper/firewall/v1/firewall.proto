@@ -64,6 +64,8 @@ enum RulePurpose {
   RULE_PURPOSE_DNS = 5;
   // Mail from other servers, and mail programs.
   RULE_PURPOSE_MAIL = 6;
+  // FTP with encryption, and the ports that its files go through.
+  RULE_PURPOSE_FTP = 7;
 }
 
 // FirewallRule is a port that Innkeeper keeps open by itself.
@@ -71,6 +73,8 @@ message FirewallRule {
   uint32 port = 1;
   Protocol protocol = 2;
   RulePurpose purpose = 3;
+  // The last one of a range; 0 for a single port.
+  uint32 last_port = 4;
 }
 
 // OwnPort is a port, or a range of them, that somebody opened.

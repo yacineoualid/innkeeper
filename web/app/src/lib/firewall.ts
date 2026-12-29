@@ -26,6 +26,7 @@ const purposes: Record<RulePurpose, string> = {
   [RulePurpose.PANEL]: "This panel",
   [RulePurpose.DNS]: "Your domains' DNS",
   [RulePurpose.MAIL]: "Your domains' mail",
+  [RulePurpose.FTP]: "FTP",
   [RulePurpose.SERVERS]: "Other servers",
 };
 
@@ -47,7 +48,13 @@ export const describeFirewall = (s: FirewallState) =>
 
 /** The commands that open what another firewall closes. */
 export function openingCommands(other: string, closed: FirewallRule[]): string {
-  const names = closed.map((r) => `${r.port}/${r.protocol === Protocol.UDP ? "udp" : "tcp"}`);
+  const names = closed.map((r) => {
+    // ufw writes a range with a colon, and firewalld with a hyphen.
+    const range = r.lastPort
+      ? `${r.port}${other === "firewalld" ? "-" : ":"}${r.lastPort}`
+      : r.port;
+    return `${range}/${r.protocol === Protocol.UDP ? "udp" : "tcp"}`;
+  });
   if (other === "firewalld") {
     const ports = names.map((n) => `--add-port=${n}`).join(" ");
     return `sudo firewall-cmd --permanent ${ports} && sudo firewall-cmd --reload`;

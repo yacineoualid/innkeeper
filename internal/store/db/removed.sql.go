@@ -85,6 +85,15 @@ func (q *Queries) ForgetEnvironment(ctx context.Context, accountID uuid.UUID) er
 	return err
 }
 
+const forgetFtpAccounts = `-- name: ForgetFtpAccounts :exec
+DELETE FROM ftp_accounts WHERE account_id = $1
+`
+
+func (q *Queries) ForgetFtpAccounts(ctx context.Context, accountID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, forgetFtpAccounts, accountID)
+	return err
+}
+
 const forgetHostingAccount = `-- name: ForgetHostingAccount :exec
 UPDATE hosting_accounts SET kept_until = NULL, delete_tried_at = NULL, delete_problem = '' WHERE id = $1 AND removed_at IS NOT NULL
 `

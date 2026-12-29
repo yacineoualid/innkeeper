@@ -517,7 +517,7 @@ func (s *Service) forget(ctx context.Context, a db.ProjectsToForgetRow) error {
 			return err
 		}
 		for _, forget := range []func(context.Context, uuid.UUID) error{
-			q.DeleteProjectRestores, q.ForgetEnvironment, q.ForgetSshKeys, q.ForgetContainerVariables, q.ForgetContainerFiles,
+			q.DeleteProjectRestores, q.ForgetEnvironment, q.ForgetSshKeys, q.ForgetFtpAccounts, q.ForgetContainerVariables, q.ForgetContainerFiles,
 			q.ForgetSiteLocks, q.DeleteAccountRegistryLogins, q.DeleteRemovedSiteDomains, q.ForgetHostingAccount,
 		} {
 			if err := forget(ctx, a.ID); err != nil {

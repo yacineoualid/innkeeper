@@ -109,6 +109,8 @@ SELECT t.account_id FROM database_users t WHERE $1 = 'database_user' AND t.id = 
 UNION ALL
 SELECT t.account_id FROM ssh_keys t WHERE $1 = 'ssh_key' AND t.id = $2
 UNION ALL
+SELECT t.account_id FROM ftp_accounts t WHERE $1 = 'ftp_account' AND t.id = $2
+UNION ALL
 SELECT t.account_id FROM backups t WHERE $1 = 'backup' AND t.id = $2 AND t.account_id IS NOT NULL
 UNION ALL
 SELECT t.account_id FROM zones t WHERE $1 = 'zone' AND t.id = $2

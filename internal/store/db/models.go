@@ -637,6 +637,17 @@ type FraudWarning struct {
 	DecidedBy *uuid.UUID
 }
 
+type FtpAccount struct {
+	ID        uuid.UUID
+	AccountID uuid.UUID
+	Login     string
+	Folder    string
+	ReadOnly  bool
+	Hash      string
+	CreatedBy *uuid.UUID
+	CreatedAt time.Time
+}
+
 type GatewayDispute struct {
 	ServiceID  uuid.UUID
 	DisputeID  string

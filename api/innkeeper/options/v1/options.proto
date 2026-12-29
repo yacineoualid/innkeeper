@@ -99,6 +99,7 @@ enum Names {
   NAMES_MAILBOX = 17;
   // A program of a customer's (ADR-0057).
   NAMES_PROGRAM = 18;
+  NAMES_FTP_ACCOUNT = 19;
 }
 
 extend google.protobuf.FieldOptions {

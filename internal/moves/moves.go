@@ -407,6 +407,9 @@ func (s *Service) plan(ctx context.Context, q *db.Queries, node uuid.UUID, a arc
 	if f.NoMail, err = s.cfg.Projects.NoMailOn(ctx, q, node); err != nil {
 		return nil, err
 	}
+	if f.FTPOn, err = q.FtpOnNode(ctx, node); err != nil {
+		return nil, err
+	}
 	var asked error
 	whose := func(forMail bool) func(string) string {
 		return func(d string) string {

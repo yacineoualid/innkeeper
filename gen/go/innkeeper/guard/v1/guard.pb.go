@@ -37,6 +37,7 @@ const (
 	SignInService_SIGN_IN_SERVICE_SERVERS SignInService = 3
 	// Mailboxes: IMAP, POP3 and sending.
 	SignInService_SIGN_IN_SERVICE_MAIL SignInService = 4
+	SignInService_SIGN_IN_SERVICE_FTP  SignInService = 5
 )
 
 // Enum value maps for SignInService.
@@ -47,6 +48,7 @@ var (
 		2: "SIGN_IN_SERVICE_PANEL",
 		3: "SIGN_IN_SERVICE_SERVERS",
 		4: "SIGN_IN_SERVICE_MAIL",
+		5: "SIGN_IN_SERVICE_FTP",
 	}
 	SignInService_value = map[string]int32{
 		"SIGN_IN_SERVICE_UNSPECIFIED": 0,
@@ -54,6 +56,7 @@ var (
 		"SIGN_IN_SERVICE_PANEL":       2,
 		"SIGN_IN_SERVICE_SERVERS":     3,
 		"SIGN_IN_SERVICE_MAIL":        4,
+		"SIGN_IN_SERVICE_FTP":         5,
 	}
 )
 
@@ -252,7 +255,7 @@ func (x *NeverBanned) GetNote() string {
 }
 
 // Ban is an address that cannot reach SSH, the panel, the port for servers and
-// those where mail programs sign in.
+// those where mail programs and FTP programs sign in.
 type Ban struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -1102,13 +1105,14 @@ const file_innkeeper_guard_v1_guard_proto_rawDesc = "" +
 	"\x15SetSiteSignInsRequest\x12\x1d\n" +
 	"\asite_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x02R\x06siteId\x12\x18\n" +
 	"\alimited\x18\x02 \x01(\bR\alimited\"\x18\n" +
-	"\x16SetSiteSignInsResponse*\x9b\x01\n" +
+	"\x16SetSiteSignInsResponse*\xb4\x01\n" +
 	"\rSignInService\x12\x1f\n" +
 	"\x1bSIGN_IN_SERVICE_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13SIGN_IN_SERVICE_SSH\x10\x01\x12\x19\n" +
 	"\x15SIGN_IN_SERVICE_PANEL\x10\x02\x12\x1b\n" +
 	"\x17SIGN_IN_SERVICE_SERVERS\x10\x03\x12\x18\n" +
-	"\x14SIGN_IN_SERVICE_MAIL\x10\x04*\x91\x01\n" +
+	"\x14SIGN_IN_SERVICE_MAIL\x10\x04\x12\x17\n" +
+	"\x13SIGN_IN_SERVICE_FTP\x10\x05*\x91\x01\n" +
 	"\fSparedReason\x12\x1d\n" +
 	"\x19SPARED_REASON_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14SPARED_REASON_SERVER\x10\x01\x12\x18\n" +

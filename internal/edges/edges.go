@@ -65,7 +65,7 @@ func (s *Service) Register(nodeSvc *nodes.Service) { nodeSvc.OnConnect(s.Sync) }
 // or when a site may have another name for all below a domain.
 func (s *Service) Subscribers() []jobs.Subscriber {
 	return []jobs.Subscriber{{
-		Name: "edges-sync", Types: []string{setup.EventChanged, hosting.EventSiteChanged, hosting.EventZoneLeads, hosting.EventMailChanged, hosting.EventNewSitesChanged, answers.EventStatusMoved}, Handle: s.syncAll,
+		Name: "edges-sync", Types: []string{setup.EventChanged, hosting.EventSiteChanged, hosting.EventZoneLeads, hosting.EventMailChanged, hosting.EventFTPChanged, hosting.EventNewSitesChanged, answers.EventStatusMoved}, Handle: s.syncAll,
 	}}
 }
 
@@ -117,6 +117,11 @@ func (s *Service) Sync(ctx context.Context, nodeID uuid.UUID) error {
 		mail, err := hosting.MailHost(ctx, q, nodeID)
 		if err != nil {
 			return err
+		}
+		if mail == "" { // it is the same name
+			if mail, err = hosting.FTPHost(ctx, q, nodeID); err != nil {
+				return err
+			}
 		}
 		if mail != "" {
 			spec.Names = []string{mail}

@@ -705,6 +705,10 @@ func certNames(c *x509.Certificate) []string {
 	return clipList(slices.Compact(names), 100)
 }
 
+// ftpSecret comes before the login of an FTP account whose secret is kept: a mailbox may
+// have the same name.
+const ftpSecret = "ftp\x00"
+
 func (s *scanner) parseFTP() {
 	user := s.m.Account.User
 	for l := range strings.SplitSeq(string(s.ftp), "\n") {
@@ -726,6 +730,9 @@ func (s *scanner) parseFTP() {
 		} else {
 			s.warn("the FTP login %s has a directory outside the home directory; it is not imported", login)
 			continue
+		}
+		if _, twice := s.secrets[ftpSecret+login]; !twice {
+			s.secrets[ftpSecret+login] = []byte(f[1])
 		}
 		s.m.FTP = append(s.m.FTP, a)
 	}

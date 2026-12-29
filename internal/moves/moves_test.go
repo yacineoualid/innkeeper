@@ -221,7 +221,7 @@ func anna() cpmovetest.Account {
 		User: "anna", Domain: "example.com", Addons: []string{"example.net"}, Subs: []string{"shop"}, PHP: "ea-php82", Home: "/home2/anna", MySQL8: true,
 		Contact: "anna@example.org", Plan: "small", Owner: "root", Since: time.Unix(1600000000, 0), Mailboxes: []cpmovetest.Mailbox{{Name: "info", Messages: 2}},
 		Databases: []cpmovetest.Database{{Name: "shop", Password: "secret", Rows: 3}, {Name: "Old-1", Password: "nowhere", Rows: 1}},
-		Jobs:      []string{"*/5 * * * * php /home2/anna/cron.php"},
+		Jobs:      []string{"*/5 * * * * php /home2/anna/cron.php"}, FTP: []string{"web"},
 	}
 }
 
@@ -269,6 +269,9 @@ func TestMove(t *testing.T) {
 	}
 	if got := b.text(`SELECT string_agg(name, ' ' ORDER BY name COLLATE "C") FROM databases`); got != "anna_Old-1 anna_shop" {
 		t.Errorf("databases: %s", got)
+	}
+	if got := b.text(`SELECT string_agg(login || ' /' || folder || ' ' || read_only || ' ' || left(hash, 3), ', ' ORDER BY login COLLATE "C") FROM ftp_accounts`); got != "anna / false $6$, web@example.com /public_html/web false $6$" {
+		t.Errorf("FTP accounts: %s", got)
 	}
 
 	// The server hears of it once it answers.

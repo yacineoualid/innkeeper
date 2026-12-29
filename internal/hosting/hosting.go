@@ -179,6 +179,7 @@ func New(st *store.Store, nodeSvc *nodes.Service, events Publisher, cfg Config, 
 	nodeSvc.OnConnect(s.SyncZones)
 	nodeSvc.OnDeleted(post.DomainKind, s.mailDomainDeleted)
 	nodeSvc.OnConnect(s.SyncMail)
+	nodeSvc.OnConnect(s.SyncFTP)
 	nodeSvc.OnReady(installation.Kind, s.installationFinished)
 	nodeSvc.OnReady(edgeapi.Kind, s.edgeReported)
 	nodeSvc.OnDeleted(installation.Kind, s.installationDeleted)
@@ -200,6 +201,7 @@ func (s *Service) Register(server *connect.Server) {
 	hostingv1connect.RegisterSiteServiceHandler(server, siteHandler{s})
 	hostingv1connect.RegisterDatabaseServiceHandler(server, databaseHandler{s})
 	hostingv1connect.RegisterSshKeyServiceHandler(server, sshKeyHandler{s})
+	hostingv1connect.RegisterFtpServiceHandler(server, ftpHandler{s})
 	hostingv1connect.RegisterFileCheckServiceHandler(server, fileCheckHandler{s})
 	hostingv1connect.RegisterTerminalServiceHandler(server, terminalHandler{s})
 	hostingv1connect.RegisterFileServiceHandler(server, fileHandler{s})
@@ -234,6 +236,7 @@ func (s *Service) Subscribers() []jobs.Subscriber {
 		{Name: "mail-zones", Types: []string{EventMailChanged, setup.EventChanged}, Handle: s.syncMailZones},
 		// Who may send, and what the server is called.
 		{Name: "mail-servers-sync", Types: []string{EventAccountChanged, setup.EventChanged}, Handle: s.syncMailServers},
+		{Name: "ftp-servers-sync", Types: []string{setup.EventChanged}, Handle: s.syncAllFTP},
 		{Name: "container-apps-sync", Types: []string{EventContainerAppChanged}, Handle: s.syncContainerApp},
 		// The server's public address names the database tools' host.
 		{Name: "database-tools-sync", Types: []string{setup.EventChanged}, Handle: s.syncAllDatabaseTools},
@@ -365,10 +368,14 @@ func (s *Service) accountDeleted(ctx context.Context, q *db.Queries, id uuid.UUI
 	return err
 }
 
-// accountSpec is what the account's server needs: its user, its limits
-// and its SSH keys.
+// accountSpec is what the account's server needs: its user, its limits,
+// its SSH keys and its FTP accounts.
 func accountSpec(ctx context.Context, q *db.Queries, a db.HostingAccount) (*agentv1.DesiredObject, error) {
 	keys, err := q.ListAccountSshKeys(ctx, a.ID)
+	if err != nil {
+		return nil, err
+	}
+	ftps, err := q.ListFtpAccounts(ctx, a.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -386,7 +393,7 @@ func accountSpec(ctx context.Context, q *db.Queries, a db.HostingAccount) (*agen
 	// Kinds without a column of their own, 0 for no limit.
 	n := func(k plans.Kind) uint64 { most, _ := may.Most(k); return most }
 	return &agentv1.DesiredObject{Spec: &agentv1.DesiredObject_Account{Account: &agentv1.AccountSpec{
-		SshKeys: accountSSHKeys(keys), OldHome: a.OldHome,
+		SshKeys: accountSSHKeys(keys), FtpAccounts: accountFTP(ftps), OldHome: a.OldHome,
 		Held: a.Held, Suspended: a.SuspendedAt != nil, Closely: isNew, OfCustomer: a.CustomerID != nil,
 		Name: a.Name,
 		Uid:  uint32(a.Uid), //nolint:gosec // from the reserved range, checked by the database sequence

@@ -333,7 +333,7 @@ func TestMyDataHasEveryTable(t *testing.T) {
 	query, _, _ := strings.Cut(string(sql), "-- name: OwnedAlone")
 	why := map[string][]string{
 		"what the project has, which comes along with it, and only says who made it": {
-			"accepted_files", "app_installations", "backups", "container_app_variables", "container_apps", "database_users", "databases", "environment_variables", "hosting_accounts",
+			"accepted_files", "app_installations", "backups", "container_app_variables", "container_apps", "database_users", "databases", "environment_variables", "ftp_accounts", "hosting_accounts",
 			"mail_addresses", "mail_domains", "mail_passwords", "mailboxes", "processes", "registry_logins", "restores", "sites", "suspensions", "zone_keys", "zone_versions", "zones", "ended_projects",
 		},
 		"the host's own, which only says who of the staff did it": {

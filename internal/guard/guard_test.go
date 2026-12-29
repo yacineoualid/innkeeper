@@ -178,6 +178,26 @@ func TestMailSignIns(t *testing.T) {
 	}
 }
 
+// FTP programs try by themselves, too.
+func TestFTPSignIns(t *testing.T) {
+	h := newHarness(t)
+	h.record(&agentv1.SignInAttempts{Address: stranger, FtpFailed: 29, MailFailed: 29})
+	if got := h.bans(); got != "" {
+		t.Errorf("after 29 wrong passwords each: %s", got)
+	}
+	h.record(&agentv1.SignInAttempts{Address: stranger, FtpFailed: 1})
+	if b := h.get().GetBans(); len(b) != 1 || b[0].GetFailures() != 30 || b[0].GetService() != guardv1.SignInService_SIGN_IN_SERVICE_FTP {
+		t.Fatalf("after 30: %v", b)
+	}
+	if _, err := h.st.Pool().Exec(bg, `INSERT INTO node_objects (node_id, kind, object_id, generation, spec, revision, deleted) VALUES ($1, 'ftp_server', $1, 1, '', 1, false)`, h.other); err != nil {
+		t.Fatal(err)
+	}
+	h.sync()
+	if s, _ := h.spec(h.other); fmt.Sprint(s.GetPorts()) != "[21 990]" {
+		t.Errorf("a server with FTP closes %v", s.GetPorts())
+	}
+}
+
 func TestBans(t *testing.T) {
 	h := newHarness(t)
 	h.fail(stranger, 2)
