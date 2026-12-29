@@ -136,6 +136,9 @@ const (
 	SuspensionKind_SUSPENSION_KIND_ELSEWHERE SuspensionKind = 5
 	// The reseller who looks after the customer wrote why (ADR-0068). It goes on once they say so.
 	SuspensionKind_SUSPENSION_KIND_RESELLER SuspensionKind = 6
+	// It stands still because of the reseller who looks after the customer, such as one who does not pay.
+	// The staff wrote why.
+	SuspensionKind_SUSPENSION_KIND_ABOVE SuspensionKind = 7
 )
 
 // Enum value maps for SuspensionKind.
@@ -148,6 +151,7 @@ var (
 		4: "SUSPENSION_KIND_FRAUD",
 		5: "SUSPENSION_KIND_ELSEWHERE",
 		6: "SUSPENSION_KIND_RESELLER",
+		7: "SUSPENSION_KIND_ABOVE",
 	}
 	SuspensionKind_value = map[string]int32{
 		"SUSPENSION_KIND_UNSPECIFIED": 0,
@@ -157,6 +161,7 @@ var (
 		"SUSPENSION_KIND_FRAUD":       4,
 		"SUSPENSION_KIND_ELSEWHERE":   5,
 		"SUSPENSION_KIND_RESELLER":    6,
+		"SUSPENSION_KIND_ABOVE":       7,
 	}
 )
 
@@ -1918,7 +1923,7 @@ const file_innkeeper_hosting_v1_hosting_proto_rawDesc = "" +
 	"\x17ACCOUNT_STATE_RESTORING\x10\t\x12\x1e\n" +
 	"\x1aACCOUNT_STATE_DATA_MISSING\x10\n" +
 	"\x12\x1b\n" +
-	"\x17ACCOUNT_STATE_SUSPENDED\x10\v*\xdb\x01\n" +
+	"\x17ACCOUNT_STATE_SUSPENDED\x10\v*\xf6\x01\n" +
 	"\x0eSuspensionKind\x12\x1f\n" +
 	"\x1bSUSPENSION_KIND_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15SUSPENSION_KIND_STAFF\x10\x01\x12\x1a\n" +
@@ -1926,7 +1931,8 @@ const file_innkeeper_hosting_v1_hosting_proto_rawDesc = "" +
 	"\x15SUSPENSION_KIND_ENDED\x10\x03\x12\x19\n" +
 	"\x15SUSPENSION_KIND_FRAUD\x10\x04\x12\x1d\n" +
 	"\x19SUSPENSION_KIND_ELSEWHERE\x10\x05\x12\x1c\n" +
-	"\x18SUSPENSION_KIND_RESELLER\x10\x06*\xad\x01\n" +
+	"\x18SUSPENSION_KIND_RESELLER\x10\x06\x12\x19\n" +
+	"\x15SUSPENSION_KIND_ABOVE\x10\a*\xad\x01\n" +
 	"\x10SuspensionGround\x12!\n" +
 	"\x1dSUSPENSION_GROUND_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dSUSPENSION_GROUND_BROKEN_INTO\x10\x01\x12\x19\n" +

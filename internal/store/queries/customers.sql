@@ -40,7 +40,8 @@ UPDATE hosting_accounts SET customer_id = sqlc.narg('customer_id'), updated_at =
 
 -- name: CustomersOf :many
 -- The customers that a person is in.
-SELECT o.id, o.name, m.role, EXISTS (SELECT 1 FROM resellers r WHERE r.organization_id = o.id)::boolean AS reseller FROM memberships m
+SELECT o.id, o.name, m.role, EXISTS (SELECT 1 FROM resellers r WHERE r.organization_id = o.id)::boolean AS reseller,
+    EXISTS (SELECT 1 FROM reseller_stops s WHERE s.reseller_id = o.id)::boolean AS stopped FROM memberships m
 JOIN organizations o ON o.id = m.organization_id AND o.kind = 'customer'
 WHERE m.user_id = @user_id
 ORDER BY lower(o.name);

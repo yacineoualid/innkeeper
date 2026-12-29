@@ -157,6 +157,23 @@ func (q *Queries) InsertResellerPlan(ctx context.Context, arg InsertResellerPlan
 	return id, err
 }
 
+const letResellerGoOn = `-- name: LetResellerGoOn :execrows
+DELETE FROM reseller_stops WHERE reseller_id = $1 AND kind = $2
+`
+
+type LetResellerGoOnParams struct {
+	ResellerID uuid.UUID
+	Kind       string
+}
+
+func (q *Queries) LetResellerGoOn(ctx context.Context, arg LetResellerGoOnParams) (int64, error) {
+	result, err := q.db.Exec(ctx, letResellerGoOn, arg.ResellerID, arg.Kind)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const listResellerPlans = `-- name: ListResellerPlans :many
 SELECT p.id, p.name, p.description, p.most_customers, p.most_projects, p.disk_bytes, p.promise_more, p.largest_id, p.own_brand, p.created_at, p.updated_at, l.name AS largest_name, (SELECT count(*) FROM resellers r WHERE r.plan_id = p.id)::integer AS resellers
 FROM reseller_plans p JOIN plans l ON l.id = p.largest_id
@@ -194,6 +211,43 @@ func (q *Queries) ListResellerPlans(ctx context.Context, id uuid.UUID) ([]ListRe
 			&i.ResellerPlan.UpdatedAt,
 			&i.LargestName,
 			&i.Resellers,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listResellerStops = `-- name: ListResellerStops :many
+SELECT s.kind, s.at, s.reason, COALESCE(u.name, '')::text AS by_name FROM reseller_stops s LEFT JOIN users u ON u.id = s.by
+WHERE s.reseller_id = $1 ORDER BY array_position(ARRAY['staff', 'unpaid', 'ended'], s.kind)
+`
+
+type ListResellerStopsRow struct {
+	Kind   string
+	At     time.Time
+	Reason string
+	ByName string
+}
+
+func (q *Queries) ListResellerStops(ctx context.Context, resellerID uuid.UUID) ([]ListResellerStopsRow, error) {
+	rows, err := q.db.Query(ctx, listResellerStops, resellerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListResellerStopsRow{}
+	for rows.Next() {
+		var i ListResellerStopsRow
+		if err := rows.Scan(
+			&i.Kind,
+			&i.At,
+			&i.Reason,
+			&i.ByName,
 		); err != nil {
 			return nil, err
 		}
@@ -353,7 +407,12 @@ SELECT r.since, r.plan_id, o.id, o.name, o.kind, o.created_at, o.email_recovery,
     (SELECT count(*) FROM hosting_accounts a JOIN organizations c ON c.id = a.customer_id WHERE c.reseller_id = o.id AND a.removed_at IS NULL AND a.disk_bytes = 0) AS endless,
     coalesce((SELECT sum(m.disk_used) FROM hosting_accounts a JOIN organizations c ON c.id = a.customer_id
         CROSS JOIN LATERAL (SELECT s.disk_used FROM project_samples s WHERE s.account_id = a.id AND s.minutes = 1 ORDER BY s.at DESC LIMIT 1) m
-        WHERE c.reseller_id = o.id AND a.removed_at IS NULL AND m.disk_used > 0), 0)::bigint AS used
+        WHERE c.reseller_id = o.id AND a.removed_at IS NULL AND m.disk_used > 0), 0)::bigint AS used,
+    (SELECT count(*) FROM sites t JOIN hosting_accounts a ON a.id = t.account_id JOIN organizations c ON c.id = a.customer_id
+        WHERE c.reseller_id = o.id AND a.removed_at IS NULL AND a.suspended_at IS NULL AND t.removed_at IS NULL) AS sites,
+    (SELECT count(*) FROM suspensions u JOIN hosting_accounts a ON a.id = u.account_id JOIN organizations c ON c.id = a.customer_id
+        WHERE c.reseller_id = o.id AND a.removed_at IS NULL AND u.kind = 'above') AS above,
+    EXISTS (SELECT 1 FROM reseller_stops x WHERE x.reseller_id = o.id)::boolean AS stopped
 FROM resellers r JOIN organizations o ON o.id = r.organization_id WHERE r.organization_id = $1
 `
 
@@ -366,6 +425,9 @@ type NumbersOfResellerRow struct {
 	Promised     int64
 	Endless      int64
 	Used         int64
+	Sites        int64
+	Above        int64
+	Stopped      bool
 }
 
 // What a reseller has, and what they may have. Of a project that has no limit on its disk space,
@@ -389,6 +451,9 @@ func (q *Queries) NumbersOfReseller(ctx context.Context, id uuid.UUID) (NumbersO
 		&i.Promised,
 		&i.Endless,
 		&i.Used,
+		&i.Sites,
+		&i.Above,
+		&i.Stopped,
 	)
 	return i, err
 }
@@ -450,6 +515,39 @@ func (q *Queries) ProjectToGive(ctx context.Context, id uuid.UUID) (ProjectToGiv
 	return i, err
 }
 
+const projectsBelow = `-- name: ProjectsBelow :many
+SELECT a.id FROM hosting_accounts a JOIN organizations c ON c.id = a.customer_id
+WHERE c.reseller_id = $1::uuid AND a.removed_at IS NULL
+    AND EXISTS (SELECT 1 FROM suspensions s WHERE s.account_id = a.id AND s.kind = 'above') = $2::boolean ORDER BY a.id
+`
+
+type ProjectsBelowParams struct {
+	ResellerID uuid.UUID
+	Stopped    bool
+}
+
+// The projects of a reseller's customers: with stopped those that stand still because of the reseller, and
+// otherwise all others.
+func (q *Queries) ProjectsBelow(ctx context.Context, arg ProjectsBelowParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, projectsBelow, arg.ResellerID, arg.Stopped)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const resellerPlansWithLargest = `-- name: ResellerPlansWithLargest :many
 SELECT name FROM reseller_plans WHERE largest_id = $1 ORDER BY lower(name)
 `
@@ -499,6 +597,30 @@ type SetResellerOfCustomerParams struct {
 
 func (q *Queries) SetResellerOfCustomer(ctx context.Context, arg SetResellerOfCustomerParams) error {
 	_, err := q.db.Exec(ctx, setResellerOfCustomer, arg.ResellerID, arg.ID)
+	return err
+}
+
+const stopReseller = `-- name: StopReseller :exec
+INSERT INTO reseller_stops (reseller_id, kind, at, by, reason) VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (reseller_id, kind) DO UPDATE SET reason = excluded.reason, by = excluded.by
+`
+
+type StopResellerParams struct {
+	ResellerID uuid.UUID
+	Kind       string
+	Now        time.Time
+	By         *uuid.UUID
+	Reason     string
+}
+
+func (q *Queries) StopReseller(ctx context.Context, arg StopResellerParams) error {
+	_, err := q.db.Exec(ctx, stopReseller,
+		arg.ResellerID,
+		arg.Kind,
+		arg.Now,
+		arg.By,
+		arg.Reason,
+	)
 	return err
 }
 

@@ -47,6 +47,18 @@ const (
 	// ResellerServiceGiveToResellerProcedure is the procedure name of the ResellerService's
 	// GiveToReseller RPC.
 	ResellerServiceGiveToResellerProcedure = "/innkeeper.reseller.v1.ResellerService/GiveToReseller"
+	// ResellerServiceStopResellerProcedure is the procedure name of the ResellerService's StopReseller
+	// RPC.
+	ResellerServiceStopResellerProcedure = "/innkeeper.reseller.v1.ResellerService/StopReseller"
+	// ResellerServiceLetResellerGoOnProcedure is the procedure name of the ResellerService's
+	// LetResellerGoOn RPC.
+	ResellerServiceLetResellerGoOnProcedure = "/innkeeper.reseller.v1.ResellerService/LetResellerGoOn"
+	// ResellerServiceSuspendTheirProjectsProcedure is the procedure name of the ResellerService's
+	// SuspendTheirProjects RPC.
+	ResellerServiceSuspendTheirProjectsProcedure = "/innkeeper.reseller.v1.ResellerService/SuspendTheirProjects"
+	// ResellerServiceLetTheirProjectsGoOnProcedure is the procedure name of the ResellerService's
+	// LetTheirProjectsGoOn RPC.
+	ResellerServiceLetTheirProjectsGoOnProcedure = "/innkeeper.reseller.v1.ResellerService/LetTheirProjectsGoOn"
 	// ResellerServiceListResellerPlansProcedure is the procedure name of the ResellerService's
 	// ListResellerPlans RPC.
 	ResellerServiceListResellerPlansProcedure = "/innkeeper.reseller.v1.ResellerService/ListResellerPlans"
@@ -110,6 +122,34 @@ var (
 			Procedure:  ResellerServiceGiveToResellerProcedure,
 		}
 	})
+	resellerServiceStopResellerSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_reseller_v1_reseller_proto.Services().ByName("ResellerService").Methods().ByName("StopReseller"),
+			Procedure:  ResellerServiceStopResellerProcedure,
+		}
+	})
+	resellerServiceLetResellerGoOnSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_reseller_v1_reseller_proto.Services().ByName("ResellerService").Methods().ByName("LetResellerGoOn"),
+			Procedure:  ResellerServiceLetResellerGoOnProcedure,
+		}
+	})
+	resellerServiceSuspendTheirProjectsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_reseller_v1_reseller_proto.Services().ByName("ResellerService").Methods().ByName("SuspendTheirProjects"),
+			Procedure:  ResellerServiceSuspendTheirProjectsProcedure,
+		}
+	})
+	resellerServiceLetTheirProjectsGoOnSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_reseller_v1_reseller_proto.Services().ByName("ResellerService").Methods().ByName("LetTheirProjectsGoOn"),
+			Procedure:  ResellerServiceLetTheirProjectsGoOnProcedure,
+		}
+	})
 	resellerServiceListResellerPlansSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType:       connect.StreamTypeUnary,
@@ -160,6 +200,18 @@ type ResellerServiceClient interface {
 	// as its name, or the project's name, and nobody in it: whoever they are, the reseller invites them.
 	// Each is given or not for itself, and the answer says why not.
 	GiveToReseller(context.Context, *v1.GiveToResellerRequest) (*v1.GiveToResellerResponse, error)
+	// StopReseller has a reseller's people change nothing any more, for a reason that they read (ADR-0068,
+	// decision 14): they see all, and answer tickets. Their customers and these customers' projects go on.
+	// For one who is stopped, it changes the reason.
+	StopReseller(context.Context, *v1.StopResellerRequest) (*v1.StopResellerResponse, error)
+	// LetResellerGoOn takes the staff's reason away. They stay stopped as long as there is another one.
+	LetResellerGoOn(context.Context, *v1.LetResellerGoOnRequest) (*v1.LetResellerGoOnResponse, error)
+	// SuspendTheirProjects suspends the projects of all customers of a reseller, for a reason that these
+	// people read in the panel. Nobody gets an email. A bill that is paid lets them go on by itself, and
+	// LetTheirProjectsGoOn does so before.
+	SuspendTheirProjects(context.Context, *v1.SuspendTheirProjectsRequest) (*v1.SuspendTheirProjectsResponse, error)
+	// LetTheirProjectsGoOn takes that back. What is suspended for another reason, too, stays so.
+	LetTheirProjectsGoOn(context.Context, *v1.LetTheirProjectsGoOnRequest) (*v1.LetTheirProjectsGoOnResponse, error)
 	// ListResellerPlans returns the plans for resellers, by name.
 	ListResellerPlans(context.Context, *v1.ListResellerPlansRequest) (*v1.ListResellerPlansResponse, error)
 	// SaveResellerPlan adds a plan for resellers, or changes one, and with it at once all resellers who
@@ -201,6 +253,18 @@ type ResellerServiceHandler interface {
 	// as its name, or the project's name, and nobody in it: whoever they are, the reseller invites them.
 	// Each is given or not for itself, and the answer says why not.
 	GiveToReseller(context.Context, *v1.GiveToResellerRequest) (*v1.GiveToResellerResponse, error)
+	// StopReseller has a reseller's people change nothing any more, for a reason that they read (ADR-0068,
+	// decision 14): they see all, and answer tickets. Their customers and these customers' projects go on.
+	// For one who is stopped, it changes the reason.
+	StopReseller(context.Context, *v1.StopResellerRequest) (*v1.StopResellerResponse, error)
+	// LetResellerGoOn takes the staff's reason away. They stay stopped as long as there is another one.
+	LetResellerGoOn(context.Context, *v1.LetResellerGoOnRequest) (*v1.LetResellerGoOnResponse, error)
+	// SuspendTheirProjects suspends the projects of all customers of a reseller, for a reason that these
+	// people read in the panel. Nobody gets an email. A bill that is paid lets them go on by itself, and
+	// LetTheirProjectsGoOn does so before.
+	SuspendTheirProjects(context.Context, *v1.SuspendTheirProjectsRequest) (*v1.SuspendTheirProjectsResponse, error)
+	// LetTheirProjectsGoOn takes that back. What is suspended for another reason, too, stays so.
+	LetTheirProjectsGoOn(context.Context, *v1.LetTheirProjectsGoOnRequest) (*v1.LetTheirProjectsGoOnResponse, error)
 	// ListResellerPlans returns the plans for resellers, by name.
 	ListResellerPlans(context.Context, *v1.ListResellerPlansRequest) (*v1.ListResellerPlansResponse, error)
 	// SaveResellerPlan adds a plan for resellers, or changes one, and with it at once all resellers who
@@ -222,6 +286,10 @@ func RegisterResellerServiceHandler(server *connect.Server, svc ResellerServiceH
 		connect.Method{Spec: resellerServiceSetResellerPlanSpec(), Handler: adapter.setResellerPlan},
 		connect.Method{Spec: resellerServiceGiveCustomersSpec(), Handler: adapter.giveCustomers},
 		connect.Method{Spec: resellerServiceGiveToResellerSpec(), Handler: adapter.giveToReseller},
+		connect.Method{Spec: resellerServiceStopResellerSpec(), Handler: adapter.stopReseller},
+		connect.Method{Spec: resellerServiceLetResellerGoOnSpec(), Handler: adapter.letResellerGoOn},
+		connect.Method{Spec: resellerServiceSuspendTheirProjectsSpec(), Handler: adapter.suspendTheirProjects},
+		connect.Method{Spec: resellerServiceLetTheirProjectsGoOnSpec(), Handler: adapter.letTheirProjectsGoOn},
 		connect.Method{Spec: resellerServiceListResellerPlansSpec(), Handler: adapter.listResellerPlans},
 		connect.Method{Spec: resellerServiceSaveResellerPlanSpec(), Handler: adapter.saveResellerPlan},
 		connect.Method{Spec: resellerServiceRemoveResellerPlanSpec(), Handler: adapter.removeResellerPlan},
@@ -257,6 +325,22 @@ func (UnimplementedResellerServiceHandler) GiveCustomers(context.Context, *v1.Gi
 
 func (UnimplementedResellerServiceHandler) GiveToReseller(context.Context, *v1.GiveToResellerRequest) (*v1.GiveToResellerResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.reseller.v1.ResellerService.GiveToReseller is not implemented")
+}
+
+func (UnimplementedResellerServiceHandler) StopReseller(context.Context, *v1.StopResellerRequest) (*v1.StopResellerResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.reseller.v1.ResellerService.StopReseller is not implemented")
+}
+
+func (UnimplementedResellerServiceHandler) LetResellerGoOn(context.Context, *v1.LetResellerGoOnRequest) (*v1.LetResellerGoOnResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.reseller.v1.ResellerService.LetResellerGoOn is not implemented")
+}
+
+func (UnimplementedResellerServiceHandler) SuspendTheirProjects(context.Context, *v1.SuspendTheirProjectsRequest) (*v1.SuspendTheirProjectsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.reseller.v1.ResellerService.SuspendTheirProjects is not implemented")
+}
+
+func (UnimplementedResellerServiceHandler) LetTheirProjectsGoOn(context.Context, *v1.LetTheirProjectsGoOnRequest) (*v1.LetTheirProjectsGoOnResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.reseller.v1.ResellerService.LetTheirProjectsGoOn is not implemented")
 }
 
 func (UnimplementedResellerServiceHandler) ListResellerPlans(context.Context, *v1.ListResellerPlansRequest) (*v1.ListResellerPlansResponse, error) {
@@ -326,6 +410,38 @@ func (c *resellerServiceClient) GiveCustomers(ctx context.Context, req *v1.GiveC
 func (c *resellerServiceClient) GiveToReseller(ctx context.Context, req *v1.GiveToResellerRequest) (*v1.GiveToResellerResponse, error) {
 	var res v1.GiveToResellerResponse
 	if err := c.client.CallUnary(ctx, resellerServiceGiveToResellerSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *resellerServiceClient) StopReseller(ctx context.Context, req *v1.StopResellerRequest) (*v1.StopResellerResponse, error) {
+	var res v1.StopResellerResponse
+	if err := c.client.CallUnary(ctx, resellerServiceStopResellerSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *resellerServiceClient) LetResellerGoOn(ctx context.Context, req *v1.LetResellerGoOnRequest) (*v1.LetResellerGoOnResponse, error) {
+	var res v1.LetResellerGoOnResponse
+	if err := c.client.CallUnary(ctx, resellerServiceLetResellerGoOnSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *resellerServiceClient) SuspendTheirProjects(ctx context.Context, req *v1.SuspendTheirProjectsRequest) (*v1.SuspendTheirProjectsResponse, error) {
+	var res v1.SuspendTheirProjectsResponse
+	if err := c.client.CallUnary(ctx, resellerServiceSuspendTheirProjectsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *resellerServiceClient) LetTheirProjectsGoOn(ctx context.Context, req *v1.LetTheirProjectsGoOnRequest) (*v1.LetTheirProjectsGoOnResponse, error) {
+	var res v1.LetTheirProjectsGoOnResponse
+	if err := c.client.CallUnary(ctx, resellerServiceLetTheirProjectsGoOnSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -435,6 +551,54 @@ func (h resellerServiceHandler) giveToReseller(ctx context.Context, _ connect.Sp
 		return err
 	}
 	res, err := h.svc.GiveToReseller(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h resellerServiceHandler) stopReseller(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.StopResellerRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.StopReseller(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h resellerServiceHandler) letResellerGoOn(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.LetResellerGoOnRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.LetResellerGoOn(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h resellerServiceHandler) suspendTheirProjects(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SuspendTheirProjectsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SuspendTheirProjects(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h resellerServiceHandler) letTheirProjectsGoOn(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.LetTheirProjectsGoOnRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.LetTheirProjectsGoOn(ctx, &req)
 	if err != nil {
 		return err
 	}

@@ -57,7 +57,12 @@ SELECT r.since, r.plan_id, sqlc.embed(o),
     (SELECT count(*) FROM hosting_accounts a JOIN organizations c ON c.id = a.customer_id WHERE c.reseller_id = o.id AND a.removed_at IS NULL AND a.disk_bytes = 0) AS endless,
     coalesce((SELECT sum(m.disk_used) FROM hosting_accounts a JOIN organizations c ON c.id = a.customer_id
         CROSS JOIN LATERAL (SELECT s.disk_used FROM project_samples s WHERE s.account_id = a.id AND s.minutes = 1 ORDER BY s.at DESC LIMIT 1) m
-        WHERE c.reseller_id = o.id AND a.removed_at IS NULL AND m.disk_used > 0), 0)::bigint AS used
+        WHERE c.reseller_id = o.id AND a.removed_at IS NULL AND m.disk_used > 0), 0)::bigint AS used,
+    (SELECT count(*) FROM sites t JOIN hosting_accounts a ON a.id = t.account_id JOIN organizations c ON c.id = a.customer_id
+        WHERE c.reseller_id = o.id AND a.removed_at IS NULL AND a.suspended_at IS NULL AND t.removed_at IS NULL) AS sites,
+    (SELECT count(*) FROM suspensions u JOIN hosting_accounts a ON a.id = u.account_id JOIN organizations c ON c.id = a.customer_id
+        WHERE c.reseller_id = o.id AND a.removed_at IS NULL AND u.kind = 'above') AS above,
+    EXISTS (SELECT 1 FROM reseller_stops x WHERE x.reseller_id = o.id)::boolean AS stopped
 FROM resellers r JOIN organizations o ON o.id = r.organization_id WHERE r.organization_id = @id;
 
 -- name: ListResellerPlans :many
@@ -102,3 +107,21 @@ UPDATE organizations SET reseller_id = sqlc.narg('reseller_id') WHERE id = @id;
 -- name: PeopleOfReseller :many
 -- Who works there, and as what.
 SELECT u.id, u.name, m.role FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.organization_id = @reseller_id AND u.disabled_at IS NULL ORDER BY u.name, u.id;
+
+-- name: StopReseller :exec
+INSERT INTO reseller_stops (reseller_id, kind, at, by, reason) VALUES (@reseller_id, @kind, @now, sqlc.narg('by'), @reason)
+ON CONFLICT (reseller_id, kind) DO UPDATE SET reason = excluded.reason, by = excluded.by;
+
+-- name: LetResellerGoOn :execrows
+DELETE FROM reseller_stops WHERE reseller_id = @reseller_id AND kind = @kind;
+
+-- name: ListResellerStops :many
+SELECT s.kind, s.at, s.reason, COALESCE(u.name, '')::text AS by_name FROM reseller_stops s LEFT JOIN users u ON u.id = s.by
+WHERE s.reseller_id = @reseller_id ORDER BY array_position(ARRAY['staff', 'unpaid', 'ended'], s.kind);
+
+-- name: ProjectsBelow :many
+-- The projects of a reseller's customers: with stopped those that stand still because of the reseller, and
+-- otherwise all others.
+SELECT a.id FROM hosting_accounts a JOIN organizations c ON c.id = a.customer_id
+WHERE c.reseller_id = @reseller_id::uuid AND a.removed_at IS NULL
+    AND EXISTS (SELECT 1 FROM suspensions s WHERE s.account_id = a.id AND s.kind = 'above') = @stopped::boolean ORDER BY a.id;

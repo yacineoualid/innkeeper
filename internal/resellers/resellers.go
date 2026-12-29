@@ -22,6 +22,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/customers"
+	"github.com/yacineoualid/innkeeper/internal/hosting/suspend"
 	"github.com/yacineoualid/innkeeper/internal/plans"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
@@ -40,6 +41,9 @@ type Config struct {
 	Apply func(ctx context.Context, tx pgx.Tx, q *db.Queries, projects []uuid.UUID, now time.Time) error
 	// Move gives a project to a customer, whom the transaction holds, as customers.Service.Move does.
 	Move func(ctx context.Context, tx pgx.Tx, q *db.Queries, by *auth.Principal, project uuid.UUID, to *db.Organization) error
+	// Suspend gives a project a reason to be suspended, or without a text takes it away, as
+	// hosting.Service.Suspend does.
+	Suspend func(ctx context.Context, tx pgx.Tx, q *db.Queries, project uuid.UUID, kind suspend.Kind, reason string, by *uuid.UUID, now time.Time) (bool, error)
 }
 
 // Service serves innkeeper.reseller.v1.ResellerService.
@@ -141,6 +145,10 @@ func (s *Service) read(ctx context.Context, q *db.Queries, id uuid.UUID) (*resel
 		Id: r.Organization.ID.String(), Name: r.Organization.Name, Since: timestamppb.New(r.Since),
 		Customers: int32(r.Customers), Projects: int32(r.Projects), ProjectsWithoutLimit: int32(r.Endless), //nolint:gosec // counts
 		PromisedBytes: uint64(r.Promised), UsedBytes: uint64(r.Used), //nolint:gosec // never negative
+		Sites: int32(r.Sites), Suspended: int32(r.Above), //nolint:gosec // counts
+	}
+	if out.Stops, err = s.stopsOf(ctx, q, id); err != nil {
+		return nil, err
 	}
 	if r.PlanID != nil {
 		all, err := q.ListResellerPlans(ctx, *r.PlanID)
@@ -409,6 +417,15 @@ func (s *Service) give(ctx context.Context, by caller, id uuid.UUID, to *uuid.UU
 		}
 		if err := errors.Join(q.DeletePlaces(ctx, id), customers.OtherSide(ctx, q, projects, to == nil)); err != nil {
 			return err
+		}
+		// They do not stand still for that one any more.
+		for _, p := range projects {
+			if s.cfg.Suspend == nil {
+				break
+			}
+			if _, err := s.cfg.Suspend(ctx, tx, q, p, suspend.Above, "", &by.UserID, s.cfg.Now()); err != nil {
+				return err
+			}
 		}
 		if err := q.SetResellerOfCustomer(ctx, db.SetResellerOfCustomerParams{ID: id, ResellerID: to}); store.IsUniqueViolation(err) {
 			return connect.NewError(connect.CodeAlreadyExists, "another customer has this name there: rename one of them first")

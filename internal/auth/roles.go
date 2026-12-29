@@ -241,8 +241,22 @@ var resellerPermissions = map[string][]string{
 	CustomerReadOnly: {PermHostingRead, PermProjectsRead, PermCustomersRead, PermPeopleRead, PermPlansRead, PermSupportRead},
 }
 
-// ResellerPermissions returns what a role in a reseller grants with its customers.
-func ResellerPermissions(role string) []string { return slices.Clone(resellerPermissions[role]) }
+// ResellerPermissions returns what a role in a reseller grants with its customers, also while the host
+// has stopped the reseller.
+func ResellerPermissions(role string, stopped bool) []string {
+	return slices.DeleteFunc(slices.Clone(resellerPermissions[role]), func(p string) bool { return stopped && !ResellerWhileStopped(p) })
+}
+
+// ResellerWhileStopped reports whether a reseller's people keep permission p while the host has stopped
+// them, such as for a bill (ADR-0068, decision 14): they see all, and nobody who asks for help is left
+// alone, but nothing changes.
+func ResellerWhileStopped(p string) bool {
+	switch p {
+	case PermHostingRead, PermProjectsRead, PermCustomersRead, PermPeopleRead, PermPlansRead, PermSupportRead, PermSupportAnswer:
+		return true
+	}
+	return false
+}
 
 // ResellerCan reports whether a role in a reseller grants permission p with the reseller's customers,
 // and in their projects. Unknown roles grant nothing.

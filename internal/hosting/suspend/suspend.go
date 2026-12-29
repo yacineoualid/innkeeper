@@ -25,6 +25,9 @@ const (
 	// Reseller is for what the reseller wrote who looks after the customer (ADR-0068). Only they take
 	// it away.
 	Reseller Kind = "reseller"
+	// Above is for a project that stands still because of the reseller who looks after its customer.
+	// The staff take it away, or a payment does.
+	Above Kind = "above"
 	// Fraud is for a bank that says that the owner of the card did not pay (ADR-0052). It ends
 	// once the staff say that all is well.
 	Fraud Kind = "fraud"

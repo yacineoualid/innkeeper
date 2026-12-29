@@ -16,6 +16,9 @@ import (
 
 const maxReason = 1000
 
+// ReasonFrom reads why projects are suspended, or somebody is stopped, for these people to read.
+func ReasonFrom(s string) (string, error) { return reasonFrom(s) }
+
 // reasonFrom reads why a project is suspended, which its people read.
 func reasonFrom(s string) (string, error) {
 	s = strings.TrimSpace(strings.ReplaceAll(s, "\r\n", "\n"))

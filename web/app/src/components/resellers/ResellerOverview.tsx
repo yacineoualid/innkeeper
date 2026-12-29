@@ -10,6 +10,7 @@ import { useReseller } from "../../lib/resellers.ts";
 import { Permission } from "../../lib/session.ts";
 import { useSide } from "../../lib/side.tsx";
 import { Numbers } from "./Numbers.tsx";
+import { Stops } from "./StopReseller.tsx";
 
 /** Where a reseller's people start: what they have of what they may have, and what comes next. */
 export function ResellerOverview() {
@@ -63,6 +64,7 @@ export function ResellerOverview() {
       </div>
       {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
       {!r && !error && <p className="text-fg-muted">Loading…</p>}
+      {r && <Stops reseller={r} staff={false} />}
       {r && (
         <div className="grid gap-4 lg:grid-cols-2">
           <Card title="What you have">

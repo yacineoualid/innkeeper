@@ -190,6 +190,53 @@ func TestResellers(t *testing.T) {
 	}
 }
 
+// TestStoppedReseller: whom the host has stopped sees all of their customers, and changes nothing. Those
+// customers do not notice (ADR-0068, decision 14).
+func TestStoppedReseller(t *testing.T) {
+	h, _, _, _ := newHotel(t)
+	rosas, carls, _, _ := h.agencies()
+	h.one(`INSERT INTO reseller_stops (reseller_id, kind, at, reason) VALUES ($1, 'unpaid', now(), 'Bill 7 is not paid.') RETURNING reseller_id`, rosas[optionsv1.Names_NAMES_RESELLER])
+	const why = "your host has stopped this for now"
+	see, change := 0, 0
+	for _, m := range contract() {
+		open := m.forAll || m.rule.Resellers
+		if m.rule.Permission == "" || !open || !m.about() || !auth.ResellerCan(auth.CustomerOwner, m.rule.Permission) {
+			continue
+		}
+		for _, way := range m.kinds(carls) {
+			a := h.call("rosa", m, request(t, m, way))
+			switch stopped := a.code == "failed_precondition" && strings.Contains(a.message, why); {
+			case auth.ResellerWhileStopped(m.rule.Permission) == stopped, stopped && a.body != "" && strings.Contains(a.body, "Carl"):
+				t.Errorf("%s as Rosa = %+v", m.name(), a)
+			case stopped:
+				change++
+			default:
+				see++
+			}
+		}
+	}
+	// What is their own as a customer is another matter, and so is what Carl does.
+	for _, m := range contract() {
+		if m.rule.Permission == "" || !m.forAll || !m.about() {
+			continue
+		}
+		for who, own := range map[string]things{"rosa": without(rosas, optionsv1.Names_NAMES_RESELLER, optionsv1.Names_NAMES_TICKET, optionsv1.Names_NAMES_TICKET_MESSAGE), "carl": carls} {
+			for _, way := range m.kinds(own) {
+				if way[optionsv1.Names_NAMES_RESELLER] != "" {
+					continue
+				}
+				if a := h.call(who, m, request(t, m, way)); strings.Contains(a.message, why) {
+					t.Errorf("%s as %s = %+v", m.name(), who, a)
+				}
+			}
+		}
+	}
+	if see < 60 || change < 150 {
+		t.Errorf("only %d methods let her see, and %d do not let her change something", see, change)
+	}
+	t.Logf("%d methods let her see, and %d do not let her change something", see, change)
+}
+
 // TestCustomersOfAReseller: they reach nothing of the reseller's, and nobody else reaches theirs.
 func TestCustomersOfAReseller(t *testing.T) {
 	h, _, _, _ := newHotel(t)

@@ -57,6 +57,30 @@ service ResellerService {
     option (innkeeper.options.v1.permission) = "customers.manage";
     option (innkeeper.options.v1.step_up) = true;
   }
+  // StopReseller has a reseller's people change nothing any more, for a reason that they read (ADR-0068,
+  // decision 14): they see all, and answer tickets. Their customers and these customers' projects go on.
+  // For one who is stopped, it changes the reason.
+  rpc StopReseller(StopResellerRequest) returns (StopResellerResponse) {
+    option (innkeeper.options.v1.permission) = "customers.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // LetResellerGoOn takes the staff's reason away. They stay stopped as long as there is another one.
+  rpc LetResellerGoOn(LetResellerGoOnRequest) returns (LetResellerGoOnResponse) {
+    option (innkeeper.options.v1.permission) = "customers.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // SuspendTheirProjects suspends the projects of all customers of a reseller, for a reason that these
+  // people read in the panel. Nobody gets an email. A bill that is paid lets them go on by itself, and
+  // LetTheirProjectsGoOn does so before.
+  rpc SuspendTheirProjects(SuspendTheirProjectsRequest) returns (SuspendTheirProjectsResponse) {
+    option (innkeeper.options.v1.permission) = "projects.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // LetTheirProjectsGoOn takes that back. What is suspended for another reason, too, stays so.
+  rpc LetTheirProjectsGoOn(LetTheirProjectsGoOnRequest) returns (LetTheirProjectsGoOnResponse) {
+    option (innkeeper.options.v1.permission) = "projects.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
   // ListResellerPlans returns the plans for resellers, by name.
   rpc ListResellerPlans(ListResellerPlansRequest) returns (ListResellerPlansResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
@@ -114,6 +138,66 @@ message Reseller {
   // What they may have. Unset for one who has no plan yet, who can add nothing. For the reseller's
   // people, without its ID and that of the largest plan.
   ResellerPlan plan = 9;
+  // How many sites their customers' projects have, of those that run now.
+  int32 sites = 10;
+  // Why they may change nothing for now; none if they may.
+  repeated ResellerStop stops = 11;
+  // How many projects of their customers stand still because of them.
+  int32 suspended = 12;
+}
+
+enum ResellerStopKind {
+  RESELLER_STOP_KIND_UNSPECIFIED = 0;
+  // The staff wrote why.
+  RESELLER_STOP_KIND_STAFF = 1;
+  // A bill is not paid. It goes on with the payment.
+  RESELLER_STOP_KIND_UNPAID = 2;
+  // The product with which they were a reseller has ended, and they still have customers.
+  RESELLER_STOP_KIND_ENDED = 3;
+}
+
+message ResellerStop {
+  ResellerStopKind kind = 1;
+  google.protobuf.Timestamp at = 2;
+  string reason = 3;
+  // Who wrote it; empty for Innkeeper itself.
+  string by = 4 [(innkeeper.options.v1.staff_only) = true];
+}
+
+message StopResellerRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_RESELLER];
+  // At most 1,000 characters.
+  string reason = 2;
+}
+
+message StopResellerResponse {
+  Reseller reseller = 1;
+}
+
+message LetResellerGoOnRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_RESELLER];
+}
+
+message LetResellerGoOnResponse {
+  Reseller reseller = 1;
+}
+
+message SuspendTheirProjectsRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_RESELLER];
+  // At most 1,000 characters.
+  string reason = 2;
+}
+
+message SuspendTheirProjectsResponse {
+  Reseller reseller = 1;
+}
+
+message LetTheirProjectsGoOnRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_RESELLER];
+}
+
+message LetTheirProjectsGoOnResponse {
+  Reseller reseller = 1;
 }
 
 message ReadResellerRequest {

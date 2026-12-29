@@ -167,6 +167,7 @@ describe("a reseller's sections", () => {
     resellerId: "agency",
     name: "Rosas Agency",
     staff: false,
+    stopped: false,
     can: (p: string) => may.includes(p),
   });
 

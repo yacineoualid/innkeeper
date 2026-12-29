@@ -135,6 +135,17 @@ func (q *Queries) ProjectOf(ctx context.Context, arg ProjectOfParams) (uuid.UUID
 	return id, err
 }
 
+const resellerIsStopped = `-- name: ResellerIsStopped :one
+SELECT EXISTS (SELECT 1 FROM reseller_stops WHERE reseller_id = $1)::boolean
+`
+
+func (q *Queries) ResellerIsStopped(ctx context.Context, resellerID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, resellerIsStopped, resellerID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const resellerOf = `-- name: ResellerOf :one
 SELECT o.reseller_id FROM organizations o
 WHERE o.kind = 'customer' AND (o.id = $1::uuid OR o.id = (SELECT a.customer_id FROM hosting_accounts a WHERE a.id = $2::uuid))

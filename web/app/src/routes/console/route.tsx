@@ -52,6 +52,16 @@ function Frame() {
               brief
             >
               <WhichReseller me={me} />
+              {side.stopped && path !== "/console" && (
+                <div className="mb-6">
+                  <Notice tone="warning">
+                    Your host has stopped this for now, so you can change nothing here.{" "}
+                    <Link to="/console" className="underline underline-offset-4">
+                      Read why
+                    </Link>
+                  </Notice>
+                </div>
+              )}
               {/* Another reseller's lists and forms are not those of this one. */}
               <Outlet key={side.resellerId} />
             </AreaShell>

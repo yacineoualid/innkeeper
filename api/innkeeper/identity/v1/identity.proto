@@ -155,6 +155,9 @@ message CustomerRole {
   bool reseller = 5;
   // What the role grants with these customers and in their projects.
   repeated string reseller_permissions = 6;
+  // The host has stopped the reseller: for now they see all, answer tickets, and change nothing. Why, is
+  // in ReadReseller.
+  bool reseller_stopped = 7;
 }
 
 // BeginVerificationRequest has no fields.

@@ -749,7 +749,7 @@ func newServices(ctx context.Context, o options, st *store.Store, book *brands.B
 		elsewhere: elsewhere.New(st, elsewhere.Config{Brands: book, Hosting: hostingSvc, Move: customerSvc.Move}, log),
 		hooks:     hooks.New(st, hooks.Config{PublicURL: o.publicURL, Keyring: keyring, Tell: noticeSvc.TellOwners}, log),
 		jobs:      runner, nodes: nodeSvc, hosting: hostingSvc, backups: backupSvc, moves: moveSvc, setup: setupSvc, monitor: monitorSvc, firewall: firewallSvc, guard: guardSvc, quota: quotaSvc, updates: updateSvc,
-		access: accessSvc, customers: customerSvc, brands: brandSvc, resellers: resellers.New(st, resellers.Config{Brand: brandSvc.Give, Apply: hostingSvc.ApplyLimits, Move: customerSvc.Move}, log), backIn: backInSvc, notices: noticeSvc,
+		access: accessSvc, customers: customerSvc, brands: brandSvc, resellers: resellers.New(st, resellers.Config{Brand: brandSvc.Give, Apply: hostingSvc.ApplyLimits, Move: customerSvc.Move, Suspend: hostingSvc.Suspend}, log), backIn: backInSvc, notices: noticeSvc,
 	}, nil
 }
 

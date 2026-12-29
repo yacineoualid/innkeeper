@@ -173,6 +173,9 @@ enum SuspensionKind {
   SUSPENSION_KIND_ELSEWHERE = 5;
   // The reseller who looks after the customer wrote why (ADR-0068). It goes on once they say so.
   SUSPENSION_KIND_RESELLER = 6;
+  // It stands still because of the reseller who looks after the customer, such as one who does not pay.
+  // The staff wrote why.
+  SUSPENSION_KIND_ABOVE = 7;
 }
 
 // SuspensionReason is one of the reasons for which an account is suspended.
