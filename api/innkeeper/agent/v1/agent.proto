@@ -1617,6 +1617,10 @@ message AccountSpec {
   string old_home = 9;
   // Who may sign in over FTP, where the node has that (ADR-0062).
   repeated FtpAccountSpec ftp_accounts = 10;
+  // It comes from another server, and nobody has let visitors in yet (ADR-0063). Until this
+  // is unset, its files and databases may be fetched again from there, which overwrites
+  // those here.
+  bool arriving = 11;
 }
 
 // FtpAccountSpec is a login for FTP.
@@ -2963,8 +2967,18 @@ message Arrival {
 message StartLookRequest {
   // The look's, a UUID.
   string id = 1;
-  // As in Arrival.
+  // As in Arrival. Empty with from.
   string name = 2;
+  // The account of a running server. It is packed there first, without its home, and comes
+  // here, where a move finds it.
+  OldAccount from = 3;
+}
+
+// OldAccount is an account on a running server with others of its kind.
+message OldAccount {
+  OldServer server = 1;
+  // Its name there.
+  string user = 2;
 }
 
 message StartLookResponse {}
@@ -2988,6 +3002,11 @@ message ReadLookResponse {
   // compressed with gzip.
   bytes manifest = 5;
   bytes contents = 6;
+  // What it is at: "packing" and "fetching" on the old server, and "reading". How much of an
+  // archive came from there is bytes_read then, without bytes.
+  string at = 7;
+  // What is wrong with the way to the old server, if the problem is that.
+  OldServerTrouble trouble = 8;
 }
 
 // StartMoveRequest asks to bring what is in an archive into a project that is
@@ -3016,6 +3035,13 @@ message StartMoveRequest {
   // The mailboxes whose messages come along. They are in the desired state, or will
   // be soon.
   repeated MoveMailbox mailboxes = 9;
+  // The account of a running server, which a look has packed. Then name is empty, and the
+  // files and the mail come from there. One that is cut short goes on where it was.
+  OldAccount from = 10;
+  // The project has got all this before, and is arriving (AccountSpec). Its files become
+  // what they are over there by now, databases are loaded if their dump is another one, and
+  // mailboxes get what is new.
+  bool again = 11;
 }
 
 message MoveMailbox {
@@ -3144,6 +3170,8 @@ message MovedMailbox {
   uint64 bytes = 3;
   // Why it did not get its messages, or not all.
   string problem = 4;
+  // How many of them were not here before. Only for a mailbox of a running server.
+  uint64 new = 5;
 }
 
 message MoveLeft {
@@ -3168,6 +3196,8 @@ message MovedDatabase {
   repeated string errors = 7;
   // The end of the dump is missing.
   bool cut = 8;
+  // Its dump is the same as the time before, so nothing was done.
+  bool same = 9;
 }
 
 message MovedPassword {
@@ -3187,8 +3217,10 @@ message MovedCertificate {
 
 // DeleteArrivalRequest asks to delete an archive, with all its parts.
 message DeleteArrivalRequest {
-  // As in Arrival.
+  // As in Arrival. Empty with from.
   string name = 1;
+  // What a look fetched of the account of a running server.
+  OldAccount from = 2;
 }
 
 message DeleteArrivalResponse {}

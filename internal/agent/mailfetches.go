@@ -29,7 +29,9 @@ type fetches struct {
 	sweep func(ctx context.Context) error
 	// objects are the node's.
 	objects func(kind string) []*agentv1.DesiredObject
-	log     *slog.Logger
+	// moving reports whether a project is being filled from another server; nil for never.
+	moving func(acct string) bool
+	log    *slog.Logger
 
 	mu sync.Mutex
 	// ctx is that of the background; nil before it.
@@ -137,7 +139,7 @@ func (f *fetches) start(q *agentv1.StartFetchRequest) *agentv1.AgentResponse {
 		return started
 	case !ok:
 		return refusal(agentv1.AgentError_CODE_BUSY, "the mailbox is not on the server yet")
-	case heldAccounts(f.objects)[q.GetAccount()]:
+	case heldAccounts(f.objects)[q.GetAccount()], f.moving != nil && f.moving(q.GetAccount()):
 		return refusal(agentv1.AgentError_CODE_BUSY, "the project is being filled")
 	}
 	on := 0

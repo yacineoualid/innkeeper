@@ -30,8 +30,8 @@ import (
 // Dovecot what is in it.
 
 const (
-	// insideImage is where the sandbox has the image, and insideWay the way out.
-	insideImage = "/image"
+	// InsideImage is where the sandbox has the image, and insideWay the way out.
+	InsideImage = "/image"
 	insideWay   = "/way"
 	wayName     = "out"
 	// again is how often Dovecot is asked to go on when it says that something changed
@@ -52,11 +52,11 @@ type caged struct {
 
 // Main is `innkeeperd mail-fetch UID`, with a Task on its input. An error is for people.
 func Main(ctx context.Context, args []string, task io.Reader) error {
-	in := &caged{image: insideImage, way: insideWay, tmp: os.TempDir(), dovecot: "/usr/bin/doveadm"}
+	in := &caged{image: InsideImage, way: insideWay, tmp: os.TempDir(), dovecot: "/usr/bin/doveadm"}
 	if len(args) != 1 {
 		return errors.New("nobody says as whom")
 	}
-	if err := become(args[0]); err != nil {
+	if err := Become(args[0]); err != nil {
 		return err
 	}
 	if err := in.read(task); err != nil {
@@ -65,9 +65,9 @@ func Main(ctx context.Context, args []string, task io.Reader) error {
 	return in.fetch(ctx)
 }
 
-// become makes this program one of a project's mail user. systemd cannot start it as
+// Become makes this program one of a project's mail user. systemd cannot start it as
 // that, as the user has no name. Until here, it was root with no other right than this.
-func become(user string) error {
+func Become(user string) error {
 	uid, err := strconv.Atoi(user)
 	if err != nil || !post.IsMailUser(uint32(uid)) || strconv.Itoa(uid) != user { //nolint:gosec // looked at after
 		return errors.New("this is no user of a project's mail")

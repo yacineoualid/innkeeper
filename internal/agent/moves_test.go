@@ -78,7 +78,7 @@ func newMoveBed(t *testing.T, a cpmovetest.Account) *moveBed {
 func (b *moveBed) again() {
 	b.restart()
 	b.r.sites.edge = b.edge
-	b.m = newMoves(b.r, b.root+"/var/lib/innkeeper/agent")
+	b.m = newMoves(b.r, newOldServers(b.root+"/var/lib/innkeeper/agent"), b.root+"/var/lib/innkeeper/agent")
 	b.m.ctx = b.t.Context()
 	b.m.unpack = func(ctx context.Context, _ uint32, dir string, archive io.Reader) (backup.Unpacked, error) {
 		if err := errors.Join(b.tick(), ctx.Err()); err != nil {

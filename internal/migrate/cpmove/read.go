@@ -91,6 +91,11 @@ func (a *Archive) scan(lim Limits, w watcher) (*scanner, error) {
 	if s.entries == 0 {
 		return nil, fmt.Errorf("%w: the archive is empty", ErrFormat)
 	}
+	if a.apart != nil {
+		if err := s.besides(a.apart); err != nil {
+			return nil, err
+		}
+	}
 	if _, err := s.finish(); err != nil {
 		return nil, err
 	}

@@ -11,7 +11,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"path"
+	"slices"
 	"strings"
 	"time"
 
@@ -88,6 +90,27 @@ var notHere = map[string]string{
 	".php": ReasonOurs,
 }
 
+// Reason says why a name does not come along, by its path from the home; empty if it
+// does.
+func Reason(name string) string {
+	top, _, _ := strings.Cut(name, "/")
+	switch {
+	case strings.HasPrefix(top, ".innkeeper"):
+		return ReasonOurs
+	case slices.Contains(keys, name):
+		return ReasonKeys
+	}
+	return notHere[top]
+}
+
+var keys = []string{".ssh/authorized_keys", ".ssh/authorized_keys2"}
+
+// Excluded are all names for which Reason has one, with paths from the home. One that ends
+// with * stands for all that begin so.
+func Excluded() []string {
+	return append(append(slices.Sorted(maps.Keys(notHere)), ".innkeeper*"), keys...)
+}
+
 // maxRead bounds a file that is read as a whole.
 const maxRead = 1 << 20
 
@@ -95,14 +118,7 @@ const maxRead = 1 << 20
 // its target in the same way.
 func (h *Home) Entry(name string, in *tar.Header, r io.Reader) error {
 	top, _, _ := strings.Cut(name, "/")
-	reason := notHere[top]
-	switch {
-	case strings.HasPrefix(top, ".innkeeper"):
-		reason = ReasonOurs
-	case name == ".ssh/authorized_keys" || name == ".ssh/authorized_keys2":
-		reason = ReasonKeys
-	}
-	if reason != "" {
+	if reason := Reason(name); reason != "" {
 		// A folder with all that is in it is one thing.
 		if name == top || !h.has(reason, top) {
 			h.leave(reason, map[bool]string{true: name, false: top}[strings.HasPrefix(name, ".ssh/")])
@@ -201,18 +217,20 @@ func (h *Home) fill(name string, r io.Reader, size int64) error {
 // moved reports whether the home is at another place now.
 func (h *Home) moved() bool { return h.Old != "" && h.Old != h.New }
 
-// target is where a symbolic link leads here. One into the old home by its
+func (h *Home) target(to string) string { return Target(to, h.Old, h.New) }
+
+// Target is where a symbolic link leads here. One into the old home by its
 // whole path leads into the new one: web servers follow it too, who do not see
 // the old place.
-func (h *Home) target(to string) string {
-	if !h.moved() {
+func Target(to, from, here string) string {
+	if from == "" || from == here {
 		return to
 	}
-	if to == h.Old {
-		return h.New
+	if to == from {
+		return here
 	}
-	if rest, ok := strings.CutPrefix(to, h.Old+"/"); ok {
-		return h.New + "/" + rest
+	if rest, ok := strings.CutPrefix(to, from+"/"); ok {
+		return here + "/" + rest
 	}
 	return to
 }

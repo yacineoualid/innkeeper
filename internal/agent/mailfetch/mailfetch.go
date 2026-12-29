@@ -278,20 +278,7 @@ func (c *counted) Write(b []byte) (int, error) {
 
 // inSandbox runs `innkeeperd mail-fetch`.
 func inSandbox(ctx context.Context, name string, task []byte, way, image string, uid uint32) error {
-	args := []string{"--quiet", "--pipe", "--wait", "--collect", "--service-type=exec", "--unit=" + name, "--description=Innkeeper: fetching mail from another server"}
-	for _, p := range properties(way, image) {
-		args = append(args, "--property="+p)
-	}
-	cmd := exec.CommandContext(ctx, "/usr/bin/systemd-run", append(args, "--", "/usr/bin/innkeeperd", "mail-fetch", strconv.FormatUint(uint64(uid), 10))...) //nolint:gosec // no shell, and the names are ours
-	cmd.Dir, cmd.Env = "/", []string{"PATH=/usr/bin:/bin", "LANG=C.UTF-8"}
-	// systemd-run only watches the service.
-	cmd.Cancel = func() error {
-		stop, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
-		defer cancel()
-		_ = exec.CommandContext(stop, "/usr/bin/systemctl", "stop", name+".service").Run() //nolint:gosec // our own unit
-		return cmd.Process.Kill()
-	}
-	cmd.WaitDelay = 10 * time.Second
+	cmd := Sandbox(ctx, name, way, image, "/usr/bin/innkeeperd", "mail-fetch", strconv.FormatUint(uint64(uid), 10))
 	stderr := &dump.Tail{}
 	cmd.Stdin, cmd.Stderr = bytes.NewReader(task), stderr
 	if err := cmd.Run(); err != nil {
@@ -306,16 +293,37 @@ func inSandbox(ctx context.Context, name string, task []byte, way, image string,
 	return nil
 }
 
+// Sandbox returns a command that runs a program of ours where it sees nothing but the image
+// of a mailbox, and way, if that is not empty. It begins as root without rights, and has to
+// Become the user of the project's mail. The unit ends with ctx.
+func Sandbox(ctx context.Context, unitName, way, image string, argv ...string) *exec.Cmd {
+	args := []string{"--quiet", "--pipe", "--wait", "--collect", "--service-type=exec", "--unit=" + unitName, "--description=Innkeeper: fetching mail from another server"}
+	for _, p := range properties(way, image) {
+		args = append(args, "--property="+p)
+	}
+	cmd := exec.CommandContext(ctx, "/usr/bin/systemd-run", append(append(args, "--"), argv...)...) //nolint:gosec // no shell, and the names are ours
+	cmd.Dir, cmd.Env = "/", []string{"PATH=/usr/bin:/bin", "LANG=C.UTF-8"}
+	// systemd-run only watches the service.
+	cmd.Cancel = func() error {
+		stop, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
+		defer cancel()
+		_ = exec.CommandContext(stop, "/usr/bin/systemctl", "stop", unitName+".service").Run() //nolint:gosec // our own unit
+		return cmd.Process.Kill()
+	}
+	cmd.WaitDelay = 10 * time.Second
+	return cmd
+}
+
 // properties are the sandbox's. It sees programs, their libraries, the authorities for
 // certificates, and the image.
 func properties(way, image string) []string {
-	return []string{
+	out := []string{
 		// See become.
 		"CapabilityBoundingSet=CAP_SETUID CAP_SETGID", "NoNewPrivileges=yes",
 		"PrivateNetwork=yes", "RestrictAddressFamilies=AF_INET AF_UNIX",
 		"TemporaryFileSystem=/:ro", "BindReadOnlyPaths=/usr",
 		"BindReadOnlyPaths=-/lib -/lib64 -/bin -/etc/ld.so.cache -/etc/passwd -/etc/group -/etc/nsswitch.conf -/etc/localtime -/etc/ssl -/etc/pki -/etc/crypto-policies",
-		"BindPaths=" + image + ":" + insideImage + ":norbind", "BindPaths=" + way + ":" + insideWay + ":norbind",
+		"BindPaths=" + image + ":" + InsideImage + ":norbind",
 		"PrivateTmp=yes", "WorkingDirectory=/tmp",
 		"Nice=10", "OOMScoreAdjust=900", "OOMPolicy=stop", "MemoryMax=1G", "TasksMax=64", "UMask=0077", "PrivateDevices=yes", "ProtectProc=invisible", "ProcSubset=pid", "ProtectClock=yes",
 		"ProtectControlGroups=yes", "ProtectHostname=yes", "ProtectKernelLogs=yes", "ProtectKernelModules=yes", "ProtectKernelTunables=yes",
@@ -325,4 +333,8 @@ func properties(way, image string) []string {
 		"SELinuxContext=system_u:system_r:unconfined_service_t:s0",
 		fmt.Sprintf("RuntimeMaxSec=%d", int(Longest.Seconds())), "TimeoutStopSec=30",
 	}
+	if way != "" {
+		out = append(out, "BindPaths="+way+":"+insideWay+":norbind")
+	}
+	return out
 }

@@ -32,6 +32,8 @@ type oldServers struct {
 	mu    sync.Mutex
 	ctx   context.Context // of the background; nil before it
 	lists []*listing      // the latest last
+	// work are the folders on old servers in which something of ours goes on.
+	work map[string]bool
 }
 
 const (
@@ -53,7 +55,7 @@ type listing struct {
 
 func newOldServers(stateDir string) *oldServers {
 	return &oldServers{
-		dir: filepath.Join(stateDir, oldServersDir), reach: oldserver.Reacher{Log: slog.Default()}, panel: oldserver.CPanel{}, log: slog.Default(),
+		dir: filepath.Join(stateDir, oldServersDir), reach: oldserver.Reacher{Log: slog.Default()}, panel: oldserver.CPanel{}, log: slog.Default(), work: map[string]bool{},
 	}
 }
 
@@ -95,6 +97,30 @@ func checkID(id string) error {
 }
 
 func (o *oldServers) keyFile(id string) string { return filepath.Join(o.dir, id+".key") }
+
+// folder is for the accounts that were fetched from a server.
+func (o *oldServers) folder(id string) string { return filepath.Join(o.dir, id) }
+
+// workFolders returns what oldserver.Packing calls Busy, and what ends that.
+func (o *oldServers) workFolders() (busy func(string) bool, done func()) {
+	var mine []string
+	return func(folder string) bool {
+			o.mu.Lock()
+			defer o.mu.Unlock()
+			if o.work[folder] {
+				return true
+			}
+			o.work[folder] = true
+			mine = append(mine, folder)
+			return false
+		}, func() {
+			o.mu.Lock()
+			defer o.mu.Unlock()
+			for _, f := range mine {
+				delete(o.work, f)
+			}
+		}
+}
 
 // key returns the private key for a server, which is made if make is set.
 func (o *oldServers) key(id string, orMake bool) ([]byte, error) {
@@ -253,7 +279,7 @@ func (o *oldServers) forget(id string) *agentv1.AgentResponse {
 		}
 		return l.server == id
 	})
-	if err := os.Remove(o.keyFile(id)); err != nil && !errors.Is(err, os.ErrNotExist) {
+	if err := errors.Join(os.RemoveAll(o.keyFile(id)), os.RemoveAll(o.folder(id))); err != nil {
 		return refusal(agentv1.AgentError_CODE_FAILED, oneLine(err))
 	}
 	return &agentv1.AgentResponse{Result: &agentv1.AgentResponse_ForgetOldServer{ForgetOldServer: &agentv1.ForgetOldServerResponse{}}}

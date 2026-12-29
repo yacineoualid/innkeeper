@@ -73,4 +73,6 @@ type Space struct {
 type Panel interface {
 	// List asks what there is.
 	List(ctx context.Context, c Runner) (*List, error)
+	// Pack brings an account's archive here, without its home. Open reads what it leaves.
+	Pack(ctx context.Context, c Runner, k Packing) error
 }

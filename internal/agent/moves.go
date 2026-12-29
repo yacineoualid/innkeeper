@@ -27,6 +27,7 @@ import (
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	"github.com/yacineoualid/innkeeper/internal/agent/backup"
+	"github.com/yacineoualid/innkeeper/internal/agent/mailserver"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
 	"github.com/yacineoualid/innkeeper/internal/hosting/database"
 	"github.com/yacineoualid/innkeeper/internal/migrate/cpmove"
@@ -42,6 +43,9 @@ import (
 //
 // A move reads the archive once from its beginning to its end. One that is cut
 // short begins anew: nothing in the project is worth keeping yet.
+//
+// An account of a running server comes in the same way (ADR-0063, movesource.go). What
+// is not in its archive, which are files and mail, comes with rsync.
 type moves struct {
 	restores *restores
 	// folder is where the archives are, and state where a move's are kept.
@@ -55,16 +59,37 @@ type moves struct {
 	looking chan struct{}
 	// waitMailbox is for how long a move waits for its mailboxes.
 	waitMailbox time.Duration
+	// old are the running servers, and copying has room for as many accounts of theirs as
+	// may be packed at once.
+	old     *oldServers
+	packing chan struct{}
+	copier  copier
+	// waits are the times between tries to go on with a copy that broke off.
+	waits []time.Duration
+	// image opens the image of a mailbox, and fetching reports whether its mail is being
+	// fetched in another way; nil without a mail server.
+	image    func(box mailserver.Mailbox) (mailImage, error)
+	fetching func(box string) bool
 
 	mu     sync.Mutex
 	ctx    context.Context // of the background, for looks; nil before it
 	looks  []*look         // the latest last
 	states map[string]*moveState
 	loaded bool
-	going  *going
-	// source is the archive that a move reads, and at what it is at.
-	source *cpmove.Archive
-	at     string
+	going  map[string]*moving // by the project
+}
+
+// moving is a move that goes on.
+type moving struct {
+	going
+	st *moveState
+	// at is what it is at, and source the archive that it reads. Without one, read and size
+	// say how much of its files came, and how much there is.
+	at string
+	// from is the packed account that it reads.
+	from       string
+	source     *cpmove.Archive
+	read, size int64
 }
 
 const (
@@ -74,7 +99,13 @@ const (
 	// are listed.
 	maxLooks    = 200
 	maxArrivals = 1000
+	// maxFromServers is how many accounts of running servers come at once. Whoever asks
+	// says how many it is to be. Archives are read one at a time, as they wait for the disk.
+	maxFromServers = 5
 )
+
+// copyWaits: a server that is started again is back after some minutes.
+var copyWaits = []time.Duration{10 * time.Second, 30 * time.Second, time.Minute, 5 * time.Minute, 10 * time.Minute}
 
 // look is a look into an archive.
 type look struct {
@@ -83,8 +114,12 @@ type look struct {
 	source             *cpmove.Archive
 	done               bool
 	problem            string
-	size               int64
+	trouble            agentv1.OldServerTrouble
+	at                 string
+	size, came         int64
 	manifest, contents []byte
+	// notes are what went wrong before it was read.
+	notes []string
 }
 
 // moveState is a project's last move. What was asked is kept beside it, while it
@@ -92,16 +127,19 @@ type look struct {
 type moveState struct {
 	ID    string `json:"id"`
 	Ended bool   `json:"ended,omitempty"`
+	// From says that the account is one of a running server.
+	From bool `json:"from,omitempty"`
 	// Result is a MoveResult.
 	Result json.RawMessage `json:"result,omitempty"`
 }
 
-func newMoves(r *restores, stateDir string) *moves {
+func newMoves(r *restores, old *oldServers, stateDir string) *moves {
 	m := &moves{
 		restores: r, folder: filepath.Join(stateDir, arrivalsDir), state: filepath.Join(r.host.Root, movesDir),
 		unpack: unpackForeignInCage(systemdManager{root: "/"}), log: r.log, wake: make(chan struct{}, 1), looking: make(chan struct{}, 2), waitMailbox: waitMailbox,
+		packing: make(chan struct{}, maxFromServers), copier: cageCopier{systemd: systemdManager{root: "/"}}, waits: copyWaits, going: map[string]*moving{},
 	}
-	r.moving = m.goesOn
+	m.old, r.moving = old, m.goesOn
 	return m
 }
 
@@ -110,6 +148,9 @@ func (m *moves) answer(req *agentv1.AgentRequest) (*agentv1.AgentResponse, bool)
 	case req.GetListArrivals() != nil:
 		return m.list(), true
 	case req.GetDeleteArrival() != nil:
+		if from := req.GetDeleteArrival().GetFrom(); from != nil {
+			return m.deletePacked(from), true
+		}
 		return m.deleteArrival(req.GetDeleteArrival().GetName()), true
 	case req.GetStartLook() != nil:
 		return m.startLook(req.GetStartLook()), true
@@ -237,9 +278,20 @@ func (m *moves) startLook(q *agentv1.StartLookRequest) *agentv1.AgentResponse {
 	if u, err := uuid.Parse(q.GetId()); err != nil || u.String() != q.GetId() {
 		return refusal(agentv1.AgentError_CODE_INVALID, "the look's ID is not valid")
 	}
-	p, err := m.path(q.GetName())
-	if err != nil {
-		return refusal(agentv1.AgentError_CODE_NOT_FOUND, err.Error())
+	var open func(ctx context.Context, l *look) (*cpmove.Archive, error)
+	name := q.GetName()
+	if q.GetFrom() != nil {
+		if err := m.checkOld(q.GetFrom(), name); err != nil {
+			return refusal(agentv1.AgentError_CODE_INVALID, err.Error())
+		}
+		name = packedName(q.GetFrom())
+		open = func(ctx context.Context, l *look) (*cpmove.Archive, error) { return m.pack(ctx, l, q.GetFrom()) }
+	} else {
+		p, err := m.path(name)
+		if err != nil {
+			return refusal(agentv1.AgentError_CODE_NOT_FOUND, err.Error())
+		}
+		open = func(ctx context.Context, l *look) (*cpmove.Archive, error) { return cpmove.Open(p) }
 	}
 	started := &agentv1.AgentResponse{Result: &agentv1.AgentResponse_StartLook{StartLook: &agentv1.StartLookResponse{}}}
 	m.mu.Lock()
@@ -250,6 +302,9 @@ func (m *moves) startLook(q *agentv1.StartLookRequest) *agentv1.AgentResponse {
 	if slices.ContainsFunc(m.looks, func(l *look) bool { return l.id == q.GetId() }) {
 		return started
 	}
+	if q.GetFrom() != nil && slices.ContainsFunc(m.looks, func(l *look) bool { return l.name == name && !l.done }) {
+		return refusal(agentv1.AgentError_CODE_BUSY, "the account is being packed already")
+	}
 	if len(m.looks) == maxLooks {
 		old := slices.IndexFunc(m.looks, func(l *look) bool { return l.done })
 		if old < 0 {
@@ -258,34 +313,35 @@ func (m *moves) startLook(q *agentv1.StartLookRequest) *agentv1.AgentResponse {
 		m.looks = slices.Delete(m.looks, old, old+1)
 	}
 	ctx, cancel := context.WithCancel(m.ctx)
-	l := &look{id: q.GetId(), name: q.GetName(), cancel: cancel}
+	l := &look{id: q.GetId(), name: name, cancel: cancel}
 	m.looks = append(m.looks, l)
-	go m.look(ctx, l, p)
+	go m.look(ctx, l, open)
 	return started
 }
 
 // look reads an archive and keeps what is in it.
-func (m *moves) look(ctx context.Context, l *look, p string) {
+func (m *moves) look(ctx context.Context, l *look, open func(context.Context, *look) (*cpmove.Archive, error)) {
 	defer l.cancel()
 	manifest, contents, err := func() ([]byte, []byte, error) {
+		a, err := open(ctx, l)
+		if err != nil {
+			return nil, nil, err
+		}
+		defer a.Close()
 		select {
 		case m.looking <- struct{}{}:
 			defer func() { <-m.looking }()
 		case <-ctx.Done():
 			return nil, nil, ctx.Err()
 		}
-		a, err := cpmove.Open(p)
-		if err != nil {
-			return nil, nil, err
-		}
-		defer a.Close()
 		m.mu.Lock()
-		l.source, l.size = a, a.Size
+		l.source, l.size, l.at = a, a.Size, atReading
 		m.mu.Unlock()
 		manifest, contents, err := a.ReadAll(m.lim)
 		if err != nil {
 			return nil, nil, err
 		}
+		manifest.Warnings = append(manifest.Warnings, l.notes...)
 		x, err := packed(manifest)
 		if err != nil {
 			return nil, nil, err
@@ -298,6 +354,9 @@ func (m *moves) look(ctx context.Context, l *look, p string) {
 	l.done, l.source, l.manifest, l.contents = true, nil, manifest, contents
 	if err != nil {
 		l.problem = oneLine(err)
+		if strings.HasPrefix(l.name, oldPrefix) {
+			l.trouble = troubleOf(err)
+		}
 	}
 }
 
@@ -325,7 +384,7 @@ func (m *moves) readLook(q *agentv1.ReadLookRequest) *agentv1.AgentResponse {
 		return refusal(agentv1.AgentError_CODE_NOT_FOUND, "the server does not know this look: look again")
 	}
 	l := m.looks[i]
-	out := &agentv1.ReadLookResponse{Done: l.done, Problem: l.problem, Bytes: uint64(l.size)} //nolint:gosec // never negative
+	out := &agentv1.ReadLookResponse{Done: l.done, Problem: l.problem, Trouble: l.trouble, Bytes: uint64(l.size), BytesRead: uint64(l.came), At: l.at} //nolint:gosec // never negative
 	switch {
 	case l.source != nil:
 		out.BytesRead = uint64(l.source.Position()) //nolint:gosec // as above
@@ -403,6 +462,13 @@ func (m *moves) check(q *agentv1.StartMoveRequest) error {
 	if err := cmp.Or(account.CheckName(acct), account.CheckOldHome("", q.GetOldHome())); err != nil {
 		return err
 	}
+	if q.GetFrom() != nil {
+		if err := m.checkOld(q.GetFrom(), q.GetName()); err != nil {
+			return err
+		}
+	} else if q.GetAgain() {
+		return errors.New("an archive is read once")
+	}
 	seen := map[string]bool{}
 	for _, d := range q.GetDatabases() {
 		if err := cmp.Or(database.CheckEngine(d.GetEngine()), database.CheckFullName(acct, d.GetTo())); err != nil {
@@ -420,11 +486,17 @@ func (m *moves) start(q *agentv1.StartMoveRequest) *agentv1.AgentResponse {
 	if err := m.check(q); err != nil {
 		return refusal(agentv1.AgentError_CODE_INVALID, err.Error())
 	}
-	if _, err := m.path(q.GetName()); err != nil {
-		return refusal(agentv1.AgentError_CODE_NOT_FOUND, err.Error())
+	if q.GetFrom() == nil {
+		if _, err := m.path(q.GetName()); err != nil {
+			return refusal(agentv1.AgentError_CODE_NOT_FOUND, err.Error())
+		}
 	}
 	acct := q.GetAccount()
-	if !heldAccounts(m.restores.objects)[acct] {
+	if q.GetAgain() {
+		if !arrivingAccounts(m.restores.objects)[acct] {
+			return refusal(agentv1.AgentError_CODE_INVALID, notArriving)
+		}
+	} else if !heldAccounts(m.restores.objects)[acct] {
 		if _, known := m.restores.backups.factsOf(acct); !known {
 			return refusal(agentv1.AgentError_CODE_BUSY, "the server does not know the project yet")
 		}
@@ -446,7 +518,12 @@ func (m *moves) start(q *agentv1.StartMoveRequest) *agentv1.AgentResponse {
 	} else if old != nil && !old.Ended {
 		return refusal(agentv1.AgentError_CODE_BUSY, "the project is being filled already")
 	}
-	st := &moveState{ID: q.GetId()}
+	if q.GetFrom() != nil {
+		if _, err := os.Stat(m.packedDir(q.GetFrom())); err != nil {
+			return refusal(agentv1.AgentError_CODE_NOT_FOUND, "the account has not been packed: look into it again")
+		}
+	}
+	st := &moveState{ID: q.GetId(), From: q.GetFrom() != nil}
 	err = os.MkdirAll(m.dir(acct), 0o700)
 	if err == nil {
 		err = writeFileAtomic(m.dir(acct, restoreRequestFile), body)
@@ -458,10 +535,7 @@ func (m *moves) start(q *agentv1.StartMoveRequest) *agentv1.AgentResponse {
 		return refusal(agentv1.AgentError_CODE_FAILED, oneLine(err))
 	}
 	m.states[acct] = st
-	select {
-	case m.wake <- struct{}{}:
-	default:
-	}
+	m.wakeUp()
 	return started
 }
 
@@ -480,10 +554,11 @@ func (m *moves) read(q *agentv1.ReadMoveRequest) *agentv1.AgentResponse {
 		if err := protojson.Unmarshal(st.Result, out.GetResult()); err != nil {
 			return refusal(agentv1.AgentError_CODE_FAILED, "what came of the move cannot be read: "+oneLine(err))
 		}
-	case m.going != nil && m.going.acct == q.GetAccount():
-		out.At = m.at
-		if m.source != nil {
-			out.Bytes, out.BytesRead = uint64(m.source.Size), uint64(m.source.Position()) //nolint:gosec // never negative
+	case m.going[q.GetAccount()] != nil:
+		g := m.going[q.GetAccount()]
+		out.At, out.Bytes, out.BytesRead = g.at, uint64(g.size), uint64(g.read) //nolint:gosec // never negative
+		if g.source != nil {
+			out.Bytes, out.BytesRead = uint64(g.source.Size), uint64(g.source.Position()) //nolint:gosec // as above
 		}
 	default:
 		out.At = "waiting"
@@ -502,9 +577,10 @@ func (m *moves) background(ctx context.Context) {
 	m.mu.Lock()
 	m.ctx = ctx
 	m.mu.Unlock()
+	var wg sync.WaitGroup
+	defer wg.Wait()
 	for {
-		for m.step(ctx) && ctx.Err() == nil {
-		}
+		m.begin(ctx, &wg, m.do)
 		select {
 		case <-ctx.Done():
 			return
@@ -513,30 +589,74 @@ func (m *moves) background(ctx context.Context) {
 	}
 }
 
+// begin has all moves done that may begin now. When one ends, another may.
+func (m *moves) begin(ctx context.Context, wg *sync.WaitGroup, do func(context.Context, *moving)) {
+	for {
+		its, g := m.next(ctx) // that of the one move alone
+		if g == nil {
+			return
+		}
+		wg.Go(func() {
+			do(its, g)
+			m.wakeUp()
+		})
+	}
+}
+
+func (m *moves) wakeUp() {
+	select {
+	case m.wake <- struct{}{}:
+	default:
+	}
+}
+
 // step does a move that has not ended, and reports whether there was one.
 func (m *moves) step(ctx context.Context) bool {
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	m.mu.Lock()
-	m.load()
-	acct := ""
-	for _, a := range slices.Sorted(maps.Keys(m.states)) {
-		if !m.states[a].Ended {
-			acct = a
-			break
-		}
-	}
-	if acct == "" {
-		m.mu.Unlock()
+	ctx, g := m.next(ctx)
+	if g == nil {
 		return false
 	}
-	st := m.states[acct]
-	g := &going{acct: acct, cancel: cancel, done: make(chan struct{})}
-	m.going, m.at = g, "starting"
-	m.mu.Unlock()
+	m.do(ctx, g)
+	return true
+}
+
+// next takes a move that has not ended, and that may begin now; nil for none. do has to
+// follow, with the context that it returns.
+func (m *moves) next(ctx context.Context) (context.Context, *moving) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.load()
+	if ctx.Err() != nil {
+		return ctx, nil
+	}
+	reads, comes := 0, 0
+	for _, g := range m.going {
+		if g.st.From {
+			comes++
+		} else {
+			reads++
+		}
+	}
+	for _, acct := range slices.Sorted(maps.Keys(m.states)) {
+		st := m.states[acct]
+		if st.Ended || m.going[acct] != nil || st.From && comes >= maxFromServers || !st.From && reads > 0 {
+			continue
+		}
+		ctx, cancel := context.WithCancel(ctx)
+		g := &moving{going: going{acct: acct, cancel: cancel, done: make(chan struct{})}, st: st, at: "starting"}
+		m.going[acct] = g
+		return ctx, g
+	}
+	return ctx, nil
+}
+
+// do does a move.
+func (m *moves) do(ctx context.Context, g *moving) {
+	acct, st := g.acct, g.st
+	defer g.cancel()
 	defer func() {
 		m.mu.Lock()
-		m.going, m.source, m.at = nil, nil, ""
+		delete(m.going, acct)
 		m.mu.Unlock()
 		close(g.done)
 	}()
@@ -546,10 +666,10 @@ func (m *moves) step(ctx context.Context) bool {
 	if err != nil {
 		err = fmt.Errorf("what was asked cannot be read any longer: %w", err)
 	} else {
-		err = m.run(ctx, q, res)
+		err = m.run(ctx, g, q, res)
 	}
 	if ctx.Err() != nil {
-		return true // the agent stops, and the next one begins anew; or the account goes
+		return // the agent stops, and the next one begins anew; or the account goes
 	}
 	if err != nil {
 		res.Problem = sentences(oneLine(err))
@@ -561,7 +681,7 @@ func (m *moves) step(ctx context.Context) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.states[acct] != st {
-		return true
+		return
 	}
 	st.Ended, st.Result = true, body
 	if err := m.save(acct, st); err != nil {
@@ -572,14 +692,13 @@ func (m *moves) step(ctx context.Context) bool {
 		m.log.Error("remove what a move was asked", "account", acct, "error", err)
 	}
 	m.log.Info("a move ended", "account", acct, "problem", res.GetProblem(), "files", res.GetFiles(), "bytes", res.GetBytes(), "took", time.Since(began).Round(time.Second))
-	return true
 }
 
 // is notes what a move is at.
-func (m *moves) is(at string) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	m.at = at
+func (j *moveJob) is(at string) {
+	j.m.mu.Lock()
+	defer j.m.mu.Unlock()
+	j.g.at = at
 }
 
 // removeAccount ends an account's move and forgets it, with the certificates
@@ -589,9 +708,9 @@ func (m *moves) removeAccount(ctx context.Context, acct string) error {
 	m.load()
 	known := m.states[acct] != nil
 	delete(m.states, acct)
-	g := m.going
+	g := m.going[acct]
 	m.mu.Unlock()
-	if g != nil && g.acct == acct { // it would write to what is removed
+	if g != nil { // it would write to what is removed
 		g.cancel()
 		select {
 		case <-g.done:

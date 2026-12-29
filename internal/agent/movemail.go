@@ -43,7 +43,7 @@ func (j *moveJob) readyMail(ctx context.Context) error {
 	for n, w := range j.q.GetMailboxes() {
 		b := &moveMailbox{want: w, res: &agentv1.MovedMailbox{Address: w.GetAddress()}}
 		j.res.Mailboxes = append(j.res.Mailboxes, b.res)
-		j.m.is("mail")
+		j.is("mail")
 		back, err := j.openMoved(ctx, w, j.mailGather(n), end)
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -113,7 +113,7 @@ func (j *moveJob) mailEntry(rel string, h *tar.Header, r io.Reader) (taken bool,
 	if b.back == nil {
 		return true, nil
 	}
-	j.m.is("mail")
+	j.is("mail")
 	if link {
 		err = j.sameMessage(b, in, h.Linkname)
 	} else {

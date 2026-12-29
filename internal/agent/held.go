@@ -62,6 +62,11 @@ func heldAccounts(objects func(kind string) []*agentv1.DesiredObject) map[string
 	return accountsThat(objects, (*agentv1.AccountSpec).GetHeld)
 }
 
+// arrivingAccounts are those that come from another server, and are not live yet.
+func arrivingAccounts(objects func(kind string) []*agentv1.DesiredObject) map[string]bool {
+	return accountsThat(objects, (*agentv1.AccountSpec).GetArriving)
+}
+
 // suspendedAccounts are those that somebody suspended.
 func suspendedAccounts(objects func(kind string) []*agentv1.DesiredObject) map[string]bool {
 	return accountsThat(objects, (*agentv1.AccountSpec).GetSuspended)

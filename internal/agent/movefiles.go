@@ -33,6 +33,7 @@ import (
 type moveJob struct {
 	*restoreJob
 	m   *moves
+	g   *moving
 	q   *agentv1.StartMoveRequest
 	res *agentv1.MoveResult
 	as  *syscall.Credential
@@ -67,7 +68,7 @@ const (
 
 // run does a move. What it says of the parts goes into res; an error is why the
 // whole did not go well.
-func (m *moves) run(ctx context.Context, q *agentv1.StartMoveRequest, res *agentv1.MoveResult) error {
+func (m *moves) run(ctx context.Context, g *moving, q *agentv1.StartMoveRequest, res *agentv1.MoveResult) error {
 	acct := q.GetAccount()
 	facts, ok := m.restores.backups.factsOf(acct)
 	if !ok {
@@ -78,7 +79,14 @@ func (m *moves) run(ctx context.Context, q *agentv1.StartMoveRequest, res *agent
 			restores: m.restores, acct: acct, uid: facts.UID, web: facts.WebGID,
 			st: &restoreState{ID: q.GetId(), InPlace: true, Whole: true},
 		},
-		m: m, q: q, res: res, certs: map[string][]byte{}, seen: map[*agentv1.MoveDatabase]bool{},
+		m: m, g: g, q: q, res: res, certs: map[string][]byte{}, seen: map[*agentv1.MoveDatabase]bool{},
+	}
+	var err error
+	if j.as, err = j.host.DumpAs(); err != nil {
+		return err
+	}
+	if q.GetFrom() != nil {
+		return j.fromServer(ctx)
 	}
 	if !heldAccounts(m.restores.objects)[acct] {
 		return errors.New("the project is no longer held")
@@ -87,16 +95,13 @@ func (m *moves) run(ctx context.Context, q *agentv1.StartMoveRequest, res *agent
 	if err != nil {
 		return err
 	}
-	if j.as, err = j.host.DumpAs(); err != nil {
-		return err
-	}
 	if err := j.empty(); err != nil {
 		return fmt.Errorf("empty the project's home: %w", err)
 	}
 	if err := j.room(); err != nil {
 		return err
 	}
-	if err := j.readyDatabases(ctx); err != nil {
+	if err := j.readyDatabases(ctx, nil); err != nil {
 		return err
 	}
 	defer j.closeMail()
@@ -108,38 +113,58 @@ func (m *moves) run(ctx context.Context, q *agentv1.StartMoveRequest, res *agent
 		return err
 	}
 	defer a.Close()
-	m.mu.Lock()
-	m.source = a
-	m.mu.Unlock()
-	for _, w := range q.GetPasswords() {
-		h, err := mysqlpass.ParseHash(string(w.GetHash()))
-		found := &agentv1.MovedPassword{User: w.GetUser()}
-		res.Passwords = append(res.Passwords, found)
-		if err == nil {
-			j.wanted = append(j.wanted, &wantedPassword{user: w.GetUser(), hash: h, found: found, tried: map[string]bool{}})
-		}
-	}
+	j.reads(a)
+	j.wantPasswords()
 	err = j.bring(ctx, a)
 	j.removeHidden()
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
-	// Emptying a database took its users' rights along.
-	for _, d := range q.GetDatabases() {
-		if err := j.databases.applyUsers(ctx, j.acct, d.GetEngine(), d.GetTo()); err != nil {
-			m.log.Error("give the users of a database their rights back; that is tried again soon", "account", j.acct, "database", d.GetTo(), "error", err)
-		}
-	}
+	j.applyUsers(ctx)
 	if err != nil {
 		return err
 	}
-	for _, d := range q.GetDatabases() {
+	j.notSeen()
+	j.bringCertificates(ctx)
+	return ctx.Err()
+}
+
+// reads notes the archive that the move reads; nil for none any more.
+func (j *moveJob) reads(a *cpmove.Archive) {
+	j.m.mu.Lock()
+	defer j.m.mu.Unlock()
+	j.g.source = a
+}
+
+// wantPasswords has passwords looked for that are known by their hash alone.
+func (j *moveJob) wantPasswords() {
+	for _, w := range j.q.GetPasswords() {
+		h, err := mysqlpass.ParseHash(string(w.GetHash()))
+		found := &agentv1.MovedPassword{User: w.GetUser()}
+		j.res.Passwords = append(j.res.Passwords, found)
+		if err == nil {
+			j.wanted = append(j.wanted, &wantedPassword{user: w.GetUser(), hash: h, found: found, tried: map[string]bool{}})
+		}
+	}
+}
+
+// applyUsers gives the databases' users their rights again: emptying a database took
+// them along.
+func (j *moveJob) applyUsers(ctx context.Context) {
+	for _, d := range j.q.GetDatabases() {
+		if err := j.databases.applyUsers(ctx, j.acct, d.GetEngine(), d.GetTo()); err != nil {
+			j.log.Error("give the users of a database their rights back; that is tried again soon", "account", j.acct, "database", d.GetTo(), "error", err)
+		}
+	}
+}
+
+// notSeen says which databases the archive did not have.
+func (j *moveJob) notSeen() {
+	for _, d := range j.q.GetDatabases() {
 		if !j.seen[d] {
 			j.ofDatabase(d).Problem = "The archive has no copy of it, so it is empty"
 		}
 	}
-	j.bringCertificates(ctx)
-	return ctx.Err()
 }
 
 // hidden is the folder in the home that the files go into first.
@@ -203,11 +228,14 @@ func (j *moveJob) ofDatabase(d *agentv1.MoveDatabase) *agentv1.MovedDatabase {
 	return r
 }
 
-// readyDatabases waits until the databases are there, and empties them. One that
-// is not there does not stop the others.
-func (j *moveJob) readyDatabases(ctx context.Context) error {
+// readyDatabases waits until the databases are there, and empties them, but for those
+// that keep says stay as they are. One that is not there does not stop the others.
+func (j *moveJob) readyDatabases(ctx context.Context, keep func(*agentv1.MoveDatabase) bool) error {
 	for _, d := range j.q.GetDatabases() {
-		j.m.is(d.GetTo())
+		if keep != nil && keep(d) {
+			continue
+		}
+		j.is(d.GetTo())
 		r := j.ofDatabase(d)
 		err := func() error {
 			e := j.databases.engines[d.GetEngine()]
@@ -261,7 +289,7 @@ func (j *moveJob) bring(ctx context.Context, a *cpmove.Archive) error {
 	if err != nil {
 		return err
 	}
-	j.m.is("places")
+	j.is("places")
 	j.res.Files, j.res.Folders, j.res.Links, j.res.Bytes = files.Files, files.Folders, files.Links, files.Bytes
 	j.res.Rewritten = uint32(min(j.home.Rewritten, 1<<30)) //nolint:gosec // bounded
 	for _, l := range j.home.Left() {
@@ -311,22 +339,23 @@ func (j *moveJob) entry(ctx context.Context, rel string, h *tar.Header, r io.Rea
 	}
 	top, sub, _ := strings.Cut(rel, "/")
 	switch {
-	case sub == "":
-		return nil
+	case sub == "", top == "homedir" && j.home == nil:
+		return nil // without a home, it comes in another way
 	case top == "homedir":
 		if rel, ok := mailOf(sub); ok {
 			if taken, err := j.mailEntry(rel, h, r); taken || err != nil {
 				return err
 			}
 		}
-		j.m.is("files")
+		j.is("files")
 		return j.home.Entry(sub, h, r)
 	case r == nil:
 		return nil
-	case top == "mysql" && strings.HasSuffix(sub, ".sql"):
-		return j.loadDump(ctx, database.MariaDB, strings.TrimSuffix(sub, ".sql"), r)
-	case top == "psql" && strings.HasSuffix(sub, ".tar"):
-		return j.loadDump(ctx, database.PostgreSQL, strings.TrimSuffix(sub, ".tar"), r)
+	case top == "mysql", top == "psql":
+		if engine, name, ok := dumpOf(rel); ok {
+			return j.loadDump(ctx, engine, name, r)
+		}
+		return nil
 	case top == "apache_tls" && slices.Contains(j.q.GetCertificates(), strings.ToLower(sub)) && h.Size <= maxCertificate:
 		b, err := io.ReadAll(r)
 		j.certs[strings.ToLower(sub)] = b
@@ -347,7 +376,7 @@ func (j *moveJob) loadDump(ctx context.Context, engine, name string, r io.Reader
 	}
 	d := j.q.GetDatabases()[i]
 	j.seen[d] = true
-	j.m.is(d.GetTo())
+	j.is(d.GetTo())
 	got, err := j.databases.engines[engine].LoadForeign(ctx, d.GetTo(), r, j.as)
 	if ctx.Err() != nil {
 		return ctx.Err()
@@ -454,7 +483,7 @@ func (j *moveJob) toWeb(dir int, name string, depth int) error {
 
 // bringCertificates gives the edge the certificates that came along.
 func (j *moveJob) bringCertificates(ctx context.Context) {
-	j.m.is("certificates")
+	j.is("certificates")
 	for _, domain := range j.q.GetCertificates() {
 		r := &agentv1.MovedCertificate{Domain: domain}
 		j.res.Certificates = append(j.res.Certificates, r)

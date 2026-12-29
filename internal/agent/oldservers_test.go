@@ -206,7 +206,10 @@ func TestOldServersRefuse(t *testing.T) {
 
 // slowPanel takes until it is ended, and tells of accounts with more domains than an
 // answer has room for.
-type slowPanel struct{ goOn chan struct{} }
+type slowPanel struct {
+	oldserver.Panel
+	goOn chan struct{}
+}
 
 func (p slowPanel) List(ctx context.Context, _ oldserver.Runner) (*oldserver.List, error) {
 	select {
@@ -255,7 +258,7 @@ func TestOldServerLists(t *testing.T) {
 	}
 	// One that goes on ends when the server is forgotten.
 	began, ended := make(chan struct{}), make(chan struct{})
-	b.o.panel = endedPanel{began, ended}
+	b.o.panel = endedPanel{began: began, ended: ended}
 	if e := b.start(listTwo, s); e != nil {
 		t.Fatal(e)
 	}
@@ -270,7 +273,10 @@ func TestOldServerLists(t *testing.T) {
 	}
 }
 
-type endedPanel struct{ began, ended chan struct{} }
+type endedPanel struct {
+	oldserver.Panel
+	began, ended chan struct{}
+}
 
 func (p endedPanel) List(ctx context.Context, _ oldserver.Runner) (*oldserver.List, error) {
 	defer close(p.ended)

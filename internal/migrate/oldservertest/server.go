@@ -46,6 +46,13 @@ type Server struct {
 // user's.
 const runuser = "#!/bin/sh\n[ \"$1\" = -u ] && [ \"$3\" = -- ] || { echo 'runuser: used in another way' >&2; exit 1; }\nshift 3\nexec \"$@\"\n"
 
+// getent knows the World's accounts, and mktemp says where its folder is as if the World
+// were the root.
+const (
+	getent = "#!/bin/sh\n[ \"$1\" = passwd ] || exit 1\ngrep \"^$2:\" \"$HOME/etc/passwd\" || exit 2\n"
+	mktemp = "#!/bin/sh\nd=$(/usr/bin/mktemp \"$@\") || exit 1\necho \"${d#\"$HOME\"}\"\n"
+)
+
 // Serve starts a server for a test.
 func Serve(t testing.TB, w *World) *Server {
 	t.Helper()
@@ -53,8 +60,10 @@ func Serve(t testing.TB, w *World) *Server {
 	if err := os.MkdirAll(bin, 0o755); err != nil { //nolint:gosec // a test's own
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(bin, "runuser"), []byte(runuser), 0o755); err != nil { //nolint:gosec // as above
-		t.Fatal(err)
+	for name, program := range map[string]string{"runuser": runuser, "getent": getent, "mktemp": mktemp} {
+		if err := os.WriteFile(filepath.Join(bin, name), []byte(program), 0o755); err != nil { //nolint:gosec // as above
+			t.Fatal(err)
+		}
 	}
 	l, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
 	if err != nil {

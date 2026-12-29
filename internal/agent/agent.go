@@ -133,8 +133,8 @@ func New(cfg Config, log *slog.Logger) *Agent {
 				accts.backups.identity = append(accts.backups.identity, filepath.Join(cfg.StateDir, f))
 			}
 			accts.restores = newRestores(accts.backups, web, procs, apps)
-			accts.moves = newMoves(accts.restores, cfg.StateDir)
 			accts.old = newOldServers(cfg.StateDir)
+			accts.moves = newMoves(accts.restores, accts.old, cfg.StateDir)
 		}
 		fw, disks := newFirewall(), newQuotas()
 		mailer := newMail(cfg.StateDir)
@@ -144,6 +144,8 @@ func New(cfg Config, log *slog.Logger) *Agent {
 		if accts.restores != nil {
 			if s, ok := mailer.server.(*mailserver.Server); ok {
 				accts.restores.mailbox = s.Return
+				accts.moves.image, accts.moves.fetching = mailer.fetches.image, mailer.fetches.goesOn
+				mailer.fetches.moving = accts.moves.goesOn
 			}
 			if w, ok := web.webmail.(boxKeeper); ok {
 				accts.restores.webmail = w
