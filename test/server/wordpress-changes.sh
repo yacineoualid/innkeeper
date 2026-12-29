@@ -12,7 +12,7 @@
 #   wordpress-updated    it is a newer one, the site works, and there is a copy
 #   wordpress-trap       makes the site break with any other version than its own
 #   wordpress-old        it is as wordpress-age or wordpress-trap left it, and
-#                        the site works
+#                        the site works. It takes the trap away
 #   wordpress-moved      it lives at the site's address, with its links
 #   wordpress-ticket TICKET NAME2 UID2
 #                        a ticket that was used signs nobody in, nor does one
@@ -85,6 +85,8 @@ wordpress-age)
 	wp core download --version="$old_core" --force --skip-content >/dev/null
 	wp core update-db >/dev/null
 	wp plugin install classic-editor --version="$old_plugin" --activate --force >/dev/null
+	# Left alone, it updates itself within a day, and other checks compare its files later.
+	wp config set AUTOMATIC_UPDATER_DISABLED true --raw >/dev/null
 	for option in home siteurl; do wp option update "$option" "$old_address" >/dev/null; done
 	wp post create --post_status=publish --post_title='From before' --post_name=from-before \
 		--post_content="<a href=\"$old_address/x\">link</a>" >/dev/null
@@ -136,6 +138,9 @@ wordpress-old)
 	expect "$public" "$(stat -c '%u:%g %a' "$public")" "$uid:$web 2750"
 	expect "folders without the web servers' group" "$(find "$public" -type d \( ! -gid "$web" -o ! -perm -2000 \) | head -n 3 | paste -sd' ')" ""
 	expect "wp-config.php" "$(stat -c '%u %a' "$public/wp-config.php")" "$uid 600"
+	# The trap has done its work. It would break the site with its next update.
+	# shellcheck disable=SC2016 # PHP's variables
+	wp eval '$trap = WPMU_PLUGIN_DIR . "/ik-trap.php"; if (file_exists($trap)) { unlink($trap); }'
 	;;
 wordpress-ticket)
 	(($# == 8)) || usage
