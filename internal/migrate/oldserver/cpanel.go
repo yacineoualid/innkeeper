@@ -113,11 +113,23 @@ func systemName(s string) string {
 // ask asks a function of WHM's interface, and gives each element of a list in its answer
 // to one. Answers are written in different ways: a number may be a text, and a list that is
 // empty may be missing.
-func (CPanel) ask(ctx context.Context, c Runner, function, list string, one func(fields) error) error {
-	b, err := output(ctx, c, maxAnswer, whmapi1, "--output=json", function)
-	if err != nil {
+func (p CPanel) ask(ctx context.Context, c Runner, function, list string, one func(fields) error) error {
+	return p.call(ctx, c, []string{function}, list, one)
+}
+
+// saidNoError is an answer that says that something cannot be done, or is not there.
+type saidNoError struct{ why string }
+
+func (e *saidNoError) Error() string { return "cPanel says: " + e.why }
+
+// call is ask with arguments. Without a list, it is enough that it was done. What
+// restarts something runs with the usual priority: it would hand a lower one on.
+func (CPanel) call(ctx context.Context, c Runner, function []string, list string, one func(fields) error) error {
+	out := &bounded{left: maxAnswer}
+	if err := c.Run(ctx, Command{Argv: append([]string{whmapi1, "--output=json"}, function...), Plain: one == nil}, nil, out); err != nil {
 		return err
 	}
+	b := out.b.Bytes()
 	var got struct {
 		Metadata struct {
 			Result text `json:"result"`
@@ -132,7 +144,10 @@ func (CPanel) ask(ctx context.Context, c Runner, function, list string, one func
 		return errors.New("cPanel's answer cannot be read")
 	}
 	if got.Metadata.Result != "1" {
-		return errors.New("cPanel says: " + printable(cmp.Or(string(got.Metadata.Reason), string(got.StatusMsg), string(got.Error), "no"), 300))
+		return &saidNoError{printable(cmp.Or(string(got.Metadata.Reason), string(got.StatusMsg), string(got.Error), "no"), 300)}
+	}
+	if one == nil {
+		return nil
 	}
 	var all []fields
 	if raw := got.Data[list]; len(raw) > 0 {

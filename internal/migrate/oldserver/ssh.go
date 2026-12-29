@@ -278,6 +278,8 @@ type Command struct {
 	Argv []string
 	// Quiet leaves it out of the log.
 	Quiet bool
+	// Plain runs it with the usual priority, as what it starts would keep a lower one.
+	Plain bool
 	// Err gets what it writes about errors, if that is set.
 	Err io.Writer
 }
@@ -396,13 +398,17 @@ func (c *Conn) Close() error {
 func quoted(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
 
 // line is what the other side's shell gets. Whatever root's own settings there print is
-// before the mark. All runs with the lowest priority: the server has others to serve.
+// before the mark. All else runs with the lowest priority: the server has others to serve.
 func (c Command) line(mark string) string {
 	words := make([]string, len(c.Argv))
 	for i, a := range c.Argv {
 		words[i] = quoted(a)
 	}
-	return "exec /bin/sh -c " + quoted("printf '%s\\n' "+mark+"; exec nice -n 19 ionice -c 3 "+strings.Join(words, " "))
+	low := "nice -n 19 ionice -c 3 "
+	if c.Plain {
+		low = ""
+	}
+	return "exec /bin/sh -c " + quoted("printf '%s\\n' "+mark+"; exec "+low+strings.Join(words, " "))
 }
 
 // FailedError is a command that ended with an error.
@@ -444,6 +450,9 @@ func (c *Conn) run(ctx context.Context, cmd Command, in io.Reader, out io.Writer
 		return fmt.Errorf("the connection to the old server broke off: %w", err)
 	}
 	defer func() { _ = s.Close() }()
+	if out == nil {
+		out = io.Discard
+	}
 	stop := context.AfterFunc(ctx, func() { _ = s.Close() })
 	defer stop()
 	said := &limited{left: maxSaid}

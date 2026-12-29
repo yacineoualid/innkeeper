@@ -42,6 +42,13 @@ const OpenPath = "/.innkeeper/open"
 // each line, or nothing for all of them.
 const CachePath = "/.innkeeper/cache"
 
+// HerePath is where every site answers a question, HereQuestion, as only this edge can. So
+// one sees whether an old server leads visitors on to it (ADR-0064).
+const (
+	HerePath     = "/.innkeeper/here"
+	HereQuestion = "q"
+)
+
 // CompareHeader is in the server's own requests for a site that may be closed.
 const CompareHeader = "Innkeeper-Compare"
 
@@ -376,6 +383,13 @@ func (c *Client) EmptyAccountCache(ctx context.Context, account uint32) error {
 func (c *Client) Certificates(ctx context.Context) ([]Certificate, error) {
 	var out []Certificate
 	err := c.do(ctx, http.MethodGet, "/certificates", nil, &out)
+	return out, err
+}
+
+// Here returns what the edge answers at HerePath, for a site and a question.
+func (c *Client) Here(ctx context.Context, host, question string) (string, error) {
+	var out string
+	err := c.do(ctx, http.MethodGet, "/here?host="+url.QueryEscape(host)+"&"+HereQuestion+"="+url.QueryEscape(question), nil, &out)
 	return out, err
 }
 
