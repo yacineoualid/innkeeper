@@ -38,7 +38,7 @@ make lint test
 make build-webui
 ```
 
-Without `INNKEEPER_TEST_DATABASE_URL`, the database tests are skipped (in CI they fail instead). Each test has a database of its own, which is a copy of one with all migrations. That one is made once a day, and stays there under a name such as `ik_ready_20270103_…`. `make lint` also checks the shell scripts when [ShellCheck](https://www.shellcheck.net/) is installed; CI always does.
+Without `INNKEEPER_TEST_DATABASE_URL`, the database tests are skipped (in CI they fail instead). Each test has a database of its own, which is a copy of one with all migrations. That one is made once a day, and stays there under a name such as `ik_ready_20270103_…`. The tests of the module for WHMCS need `php` with cURL, and `INNKEEPER_TEST_PHPS="php8.2 php8.4"` runs them with several. `make lint` also checks the shell scripts when [ShellCheck](https://www.shellcheck.net/) is installed; CI always does.
 
 `make package` builds the deb and rpm packages into `dist/`, for the architecture in `ARCH` (`amd64` or `arm64`; by default, the build machine's). To try them on a server, copy them with `packaging/install/install.sh` and run the installer with `--from`; see [Installation](docs/admin/installation.md).
 

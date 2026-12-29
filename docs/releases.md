@@ -88,6 +88,7 @@ A release contains:
 | `innkeeper_<version>_<arch>.deb`, `innkeeper-agent_<version>_<arch>.deb`, `innkeeper-edge_<version>_<arch>.deb` and the rpm equivalents | The packages for amd64 (x86_64) and arm64 (aarch64) |
 | `install.sh` | The installer |
 | `setup.example.yaml` | Every setup answer, for `install.sh --config` |
+| `innkeeper-whmcs-<version>.zip` | The module for WHMCS, to be unpacked in its folder ([guide](admin/whmcs.md)) |
 | `release.json` | What installations are told of the release: what it changes, which security problems it fixes, and the oldest version over which it can be installed (`packaging/release/oldest`) |
 | `innkeeper-<version>.spdx.json` | The SBOM: every Go module and npm package the source uses, build-only ones included |
 | `SHA256SUMS` | The SHA-256 of every file above |

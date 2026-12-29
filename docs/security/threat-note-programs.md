@@ -34,6 +34,25 @@ Webhooks turn it round: here the control plane calls addresses that somebody cho
 | The page of somebody else calls with the browser's cookie | No cookie counts below `/api/v1`. Calls from other sites' pages are refused | `TestPaths`; `programs.sh programs-attacks` |
 | Too many calls | 200 at once, and then 20 a second for each program. Wrong keys count as strangers' calls. A request has 4 MB at most | `TestKeyAtTheDoor`; `programs.sh programs-attacks` |
 
+## What somebody sells in another program
+
+A program such as WHMCS makes projects here and lets people in ([ADR-0065](../adr/0065-behind-whmcs.md)). It stands open on the internet, and takes orders and files from strangers. **We count on somebody breaking into it**, who then has the key.
+
+| Threat | Mitigation | Test |
+|---|---|---|
+| The thief ends all projects of the host | The key reaches what came by it, or what an owner gave to it. Each call looks for the project by way of the program, and there is none that takes a project's ID. Whatever it ends has a last backup and 30 days | `TestSoldElsewhere`; `whmcs.sh whmcs-attacks` |
+| They take over a project whose name and domain they guess | A project that was here before is found so only once an owner gave it to that program, with a passkey | `TestGivenToAProgram`; `whmcs.sh whmcs-attacks` |
+| They change an email address there, and come in as the host | The link lets in nobody of the staff, no guest, and nobody with something here that the program does not look after. That is looked at when it is made and when it is used | `TestLetInFromElsewhere`; `whmcs.sh whmcs-attacks` with the owner's address |
+| They change an address, and get back in by email as somebody who has a passkey | The program can change the address only of somebody without one | `TestLetInFromElsewhere` |
+| A link is read along the way, or used again | It is good once, for a minute, and stands behind the `#`, so that no server and no log sees it. We keep its SHA-256 | `TestLetInFromElsewhere`; `whmcs.sh whmcs-attacks` waits a minute, and looks for it in a dump |
+| Somebody sends a link of their own to another person, who then works in the wrong account | If somebody else is signed in in that browser, the page asks before it does anything | `TestLetInFromElsewhere`, `EnterByLink.test.tsx`; browser test |
+| Who comes in so does what is sensitive | They have shown no passkey, so all of that asks for one. A first one can be made within an hour | `TestLetInFromElsewhere`; browser test |
+| It goes on after the theft was noticed | *Stop it* ends the key, all links, and all sessions that began with one | `TestLetInFromElsewhere`; browser test |
+| A stranger orders with a domain that is not theirs | A name that led here before needs a proof, although it is the program that asks, which may do what the staff do | `TestSoldDomainNeedsProof`; browser test |
+| The key goes over the network without encryption, or to somebody else's server | The module speaks HTTPS only, and checks the certificate, whatever is ticked in WHMCS | `TestWHMCS`; `whmcs.sh whmcs-start` |
+| The key or a link stands in WHMCS's log of modules | The module writes neither into it | `TestWHMCS` for every call; `whmcs.sh whmcs-attacks` |
+| A client's name brings a script into WHMCS's pages | All that the template and the staff's page show is escaped | `TestWHMCSFiles` |
+
 ## We call somebody
 
 | Threat | Mitigation | Test |
@@ -51,6 +70,9 @@ Webhooks turn it round: here the control plane calls addresses that somebody cho
 
 ## Known gaps (accepted for now)
 
+- **Whoever has the key of WHMCS can open the panel as each customer whom it sells to**, with their files, and make a first passkey for those who have none. That is less than with cPanel, where the key of WHMCS is often root's. The guide says to tie the key to WHMCS's address, and that the click can be left out.
+- **A first passkey that a thief made stays** when the program is stopped. The audit log has it, with the link before it. Somebody has to remove the customer's person, or have them look at their passkeys.
+- **Nobody of us has seen the module in a WHMCS**, as its licence does not let us. What we know is their documentation.
 - **A program with *All* for projects can remove all of them**, and nobody is asked. That is what somebody ticked. If there is no place for backups, nothing brings them back then.
 - **What a program knows, it can pass on.** We do not see what it does with it. If it is a firm's, the host needs a contract with them, as with any other.
 - **Who may see webhooks sees their addresses**, also where the address is the secret, as with some services. Only owners do.

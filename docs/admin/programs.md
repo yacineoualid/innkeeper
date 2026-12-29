@@ -49,7 +49,7 @@ It never lets in somebody of the staff, nor a customer who has something here th
 
 **If you remove a project here, the program goes on billing for it.** End it there instead: then it is removed here, after a last backup, and you can put it back for 30 days.
 
-The calls are in **What programs can call**, under *Sold in another program*. They all begin with `/api/v1/elsewhere/services/NUMBER`. Asked twice, *Provide* makes one project, today and in a year.
+For WHMCS there is [a module](whmcs.md). For another program, the calls are in **What programs can call**, under *Sold in another program*. They all begin with `/api/v1/elsewhere/services/NUMBER`. Asked twice, *Provide* makes one project, today and in a year.
 
 ## Look after it
 

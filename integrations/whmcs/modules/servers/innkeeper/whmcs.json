@@ -1,0 +1,29 @@
+{
+  "schema": "1.0",
+  "type": "whmcs-servers",
+  "name": "innkeeper",
+  "license": "Apache-2.0",
+  "category": "provisioning",
+  "description": {
+    "name": "Innkeeper",
+    "tagline": "Sell what runs on your Innkeeper",
+    "long": "Makes, changes, suspends and ends projects in Innkeeper for the services that you sell in WHMCS, shows what they use, and opens the panel for your clients.",
+    "features": [
+      "The project is there with the order, on a server that Innkeeper chooses",
+      "Suspended and let go on with the payment",
+      "A click opens the panel",
+      "Space and traffic in WHMCS",
+      "Shows what is in one of the two programs and not in the other"
+    ]
+  },
+  "support": {
+    "homepage": "https://github.com/yacineoualid/innkeeper",
+    "docs_url": "https://github.com/yacineoualid/innkeeper/blob/main/docs/admin/whmcs.md"
+  },
+  "authors": [
+    {
+      "name": "The Innkeeper project",
+      "homepage": "https://github.com/yacineoualid/innkeeper"
+    }
+  ]
+}

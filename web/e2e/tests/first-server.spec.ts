@@ -235,6 +235,8 @@ const customers = [
 const first = { project: "annasfirst", site: "first", domain: "first.innkeeper.test" };
 // The project that the first customer makes with the hosting that they bought (ADR-0045).
 const bought = "annasbought";
+/** What John ordered in WHMCS. */
+const shoes = { domain: "shoes.innkeeper.test" };
 // A customer who does not pay for the hosting that they bought (ADR-0050).
 const debtor = {
   name: "Dannys Debts",
@@ -5639,6 +5641,160 @@ test("lets programs of others work here, and tells them what happens", async () 
     30_000,
   );
   systemCheck("programs-over", account, uid, books);
+});
+
+test("runs what somebody sells in WHMCS, and lets its client in with a click", async ({
+  browser,
+}) => {
+  test.skip(!canCheckSystem || siteState !== "Ready", "IK_SYSTEM_CHECK is not set, or no edge");
+  test.setTimeout(20 * 60_000);
+  const plan = "Sold elsewhere";
+  await page.goto("/console/plans");
+  const made = page.getByRole("form", { name: "New plan" });
+  await made.getByLabel("Name", { exact: true }).fill(plan);
+  await made.getByLabel("CPU (percent)").fill("100");
+  await made.getByLabel("Memory (MiB)").fill("512");
+  await made.getByLabel("Processes").fill("200");
+  await made.getByRole("button", { name: "Create plan" }).click();
+  await expect(page.getByRole("button", { name: `Change ${plan}` })).toBeVisible();
+
+  // The program gets what WHMCS needs, and nothing else.
+  await page.goto("/console/programs");
+  await page.getByRole("button", { name: "Make a program…" }).click();
+  await page.getByRole("button", { name: "Tick what WHMCS needs" }).click();
+  await expectAccessible(page, "a program that sells what runs here");
+  await page.getByRole("button", { name: "Make it, with a key" }).click();
+  const shown = page.getByLabel("Key", { exact: true });
+  await confirmIfAsked(() => expect(shown).toBeVisible({ timeout: 2_000 }), 30_000);
+  const key = await shown.inputValue();
+  await page.getByRole("button", { name: "I have it" }).click();
+  systemCheck("whmcs-start", account, uid, key, plan);
+
+  // Somebody orders there, and it is here.
+  systemCheck("whmcs-order", account, uid, key, shoes.domain);
+  const project = systemCheck("whmcs-name", account, uid, key).trim();
+  expect(project).toMatch(/^[a-z][a-z0-9]{2,15}$/);
+  await page.getByRole("button", { name: "What it sells: WHMCS" }).click();
+  const sells = page.getByRole("list", { name: "Projects of WHMCS" });
+  await expect(sells.getByRole("listitem")).toHaveText([/Number 4711 there · John O'Neill/]);
+
+  // A click there opens the panel, without a passkey, and with nothing of others.
+  const click = () => {
+    const link = new URL(systemCheck("whmcs-click", account, uid, key).trim());
+    expect(link.pathname).toBe("/enter");
+    return `${link.pathname}${link.hash}`;
+  };
+  const client = await stranger(browser);
+  const link = click();
+  await client.goto(link);
+  await expect(client.getByRole("heading", { name: project, level: 1 })).toBeVisible();
+  await expect(client.getByText("You came here from WHMCS")).toBeVisible();
+  await expectAccessible(client, "the panel for somebody who came from WHMCS");
+  await showSection(client, "Sites");
+  await theStaffKnowWhose(client, project, shoes.domain);
+  await client.goto("/panel");
+  await expect(client.getByRole("list", { name: "Projects" }).getByRole("link")).toHaveText([
+    project,
+  ]);
+  await client.goto("/console");
+  await expect(client).toHaveURL(/\/panel$/);
+
+  // They make their first passkey, and come without WHMCS from then on.
+  await client.getByRole("button", { name: "Make your passkey" }).click();
+  await expect(client.getByText("You came here from WHMCS")).toHaveCount(0);
+  await client.goto("/panel/account");
+  await expect(client.getByText("Came from WHMCS")).toBeVisible();
+  await client.getByRole("button", { name: "Account: John O'Neill" }).click();
+  await client.getByRole("menuitem", { name: "Sign out" }).click();
+  await client.goto("/sign-in");
+  await client.getByRole("button", { name: "Sign in with a passkey" }).click();
+  await expect(client.getByRole("list", { name: "Projects" }).getByRole("link")).toHaveText([
+    project,
+  ]);
+  await client.goto("/");
+  await client.goto(link);
+  await expect(client.getByText("This link does not work any more")).toBeVisible();
+  await expectAccessible(client, "a link that is over");
+
+  // In a browser in which somebody else is signed in, it asks before it does anything.
+  await page.goto(click());
+  await expect(page.getByRole("link", { name: `Stay as ${admin.name}` })).toBeVisible();
+  await expectAccessible(page, "a link for somebody else");
+  await page.getByRole("link", { name: `Stay as ${admin.name}` }).click();
+  await expect(page).toHaveURL(/\/console$/);
+
+  systemCheck("whmcs-paid", account, uid, key, shoes.domain);
+  systemCheck("whmcs-uses", account, uid, key);
+
+  // One that was here before is given to it, found by its name, and taken back.
+  await page.goto("/console/programs");
+  await page.getByRole("button", { name: "What it sells: WHMCS" }).click();
+  await page.getByRole("button", { name: "Give it projects…: WHMCS" }).click();
+  const give = page.getByRole("form", { name: "Give projects to WHMCS" });
+  await give.getByLabel("Find").fill(account);
+  await give.getByLabel(account, { exact: true }).check();
+  await expectAccessible(page, "projects that are given to a program");
+  await give.getByRole("button", { name: "Give it this one" }).click();
+  await confirmIfAsked(
+    () => expect(sells.getByText(account, { exact: true })).toBeVisible({ timeout: 2_000 }),
+    30_000,
+  );
+  systemCheck("whmcs-given", account, uid, key);
+  await page.getByRole("button", { name: `Take it back…: ${account}` }).click();
+  await page.getByRole("button", { name: `Take ${account} back` }).click();
+  await expect(sells.getByRole("listitem")).toHaveCount(1);
+  systemCheck("whmcs-attacks", account, uid, key, admin.email);
+
+  // When the program is stopped, whomever it let in is out, and whoever has a passkey is not.
+  const again = await stranger(browser);
+  await again.goto(click());
+  await expect(again.getByRole("heading", { name: project, level: 1 })).toBeVisible();
+  await page.goto("/console/programs");
+  await page.getByRole("button", { name: "Stop it: WHMCS" }).click();
+  await expect(page.getByRole("button", { name: "Let it go on: WHMCS" })).toBeVisible();
+  await again.reload();
+  await expect(again).toHaveURL(/\/sign-in/);
+  await again.context().close();
+  await client.goto("/panel");
+  await expect(client.getByRole("list", { name: "Projects" }).getByRole("link")).toHaveText([
+    project,
+  ]);
+  await page.getByRole("button", { name: "Let it go on: WHMCS" }).click();
+  await expect(page.getByRole("button", { name: "Stop it: WHMCS" })).toBeVisible();
+
+  // Who removes it here is told that it is sold there. It ends there, and is gone here.
+  await page.goto("/console/accounts");
+  await page.getByRole("button", { name: `Remove ${project}`, exact: true }).click();
+  await expect(page.getByText("It is sold in WHMCS")).toBeVisible();
+  systemCheckFor(8, "whmcs-end", account, uid, key);
+  await client.goto("/panel");
+  await expect(client.getByText(project)).toHaveCount(0);
+
+  await page.goto("/console/programs");
+  await page.getByRole("button", { name: "Remove…: WHMCS" }).click();
+  await page.getByRole("button", { name: "Remove WHMCS", exact: true }).click();
+  await confirmIfAsked(
+    () =>
+      expect(page.getByRole("button", { name: "Remove…: WHMCS" })).toHaveCount(0, {
+        timeout: 2_000,
+      }),
+    30_000,
+  );
+  systemCheck("whmcs-over", account, uid, key);
+  await page.goto("/console/customers");
+  await page.getByRole("link", { name: "John O'Neill", exact: true }).click();
+  await page.getByRole("button", { name: "Remove customer" }).click();
+  // That is the customer's name, and the name of its only person, who has such a button, too.
+  await confirmed(
+    page,
+    () =>
+      page
+        .getByRole("button", { name: "Remove John O'Neill" })
+        .filter({ hasText: "John O'Neill" })
+        .click(),
+    page.getByRole("heading", { name: "Customers", level: 1 }),
+  );
+  await client.context().close();
 });
 
 test("backs up to a bucket, and tells when a thief deleted the backups", async () => {
