@@ -4227,6 +4227,9 @@ test("lets a customer bring their own site from their old host", async ({ browse
   systemCheck("move-secrets", project, theirs, was);
   await berta.getByRole("button", { name: "Delete the backup now" }).click();
   await expect(berta.getByRole("button", { name: "Delete the backup now" })).toHaveCount(0);
+  await expect(berta.getByText("Your backup is being deleted here.")).toHaveCount(0, {
+    timeout: 60_000,
+  });
   systemCheck("bring-gone", project, theirs);
 
   await removeMoved(project, theirs);
