@@ -4142,12 +4142,14 @@ test("lets a customer bring their own site from their old host", async ({ browse
   );
   const invitation = await page.getByLabel("Invitation link").inputValue();
   await page.getByRole("link", { name: customer, exact: true }).click();
-  await page
+  // A host who sells has another form there, with the same words on its button.
+  const gift = page.getByRole("form", { name: "Give this customer a project" });
+  await gift
     .getByLabel("A project that is there already", { exact: true })
     .selectOption({ label: project });
   await confirmed(
     page,
-    () => page.getByRole("button", { name: `Give it to ${customer}` }).click(),
+    () => gift.getByRole("button", { name: `Give it to ${customer}` }).click(),
     page.getByRole("list", { name: "Projects" }).getByRole("link", { name: project, exact: true }),
   );
 
