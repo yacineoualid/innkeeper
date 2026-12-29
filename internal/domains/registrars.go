@@ -20,6 +20,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/registrar/openprovider"
 	"github.com/yacineoualid/innkeeper/internal/registrar/opensrs"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
+	"github.com/yacineoualid/innkeeper/internal/sellers"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -101,9 +102,36 @@ func registrarMessage(r db.Registrar, soon need) *domainv1.Registrar {
 	return m
 }
 
+// Only the first seller of the host sells domains (ADR-0069): the accounts are its own, and so is what it
+// has said of them.
+
+func registrarsOf(ctx context.Context, q *db.Queries) ([]db.Registrar, error) {
+	seller, err := sellers.FirstID(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	return q.ListRegistrars(ctx, seller)
+}
+
+func renewsUnpaid(ctx context.Context, q *db.Queries) (bool, error) {
+	seller, err := sellers.FirstID(ctx, q)
+	if err != nil {
+		return false, err
+	}
+	return q.RenewUnpaidDomains(ctx, seller)
+}
+
+func heldAfterRestore(ctx context.Context, q *db.Queries) (bool, error) {
+	seller, err := sellers.FirstID(ctx, q)
+	if err != nil {
+		return false, err
+	}
+	return q.HeldAfterRestore(ctx, seller)
+}
+
 // ListRegistrars implements the RegistrarService.
 func (s *Service) ListRegistrars(ctx context.Context, _ *domainv1.ListRegistrarsRequest) (*domainv1.ListRegistrarsResponse, error) {
-	all, err := s.store.Queries().ListRegistrars(ctx)
+	all, err := registrarsOf(ctx, s.store.Queries())
 	if err != nil {
 		return nil, s.fail(ctx, "list the registrars", err)
 	}
@@ -182,7 +210,7 @@ func (s *Service) ConnectRegistrar(ctx context.Context, req *domainv1.ConnectReg
 		if err := form.KeepOpen(ctx, q); err != nil {
 			return err
 		}
-		seller, err := q.GetSeller(ctx)
+		seller, err := sellers.First(ctx, q)
 		if err == nil {
 			seller, err = q.LockSeller(ctx, seller.ID)
 		}
@@ -280,7 +308,7 @@ func (s *Service) CheckRegistrar(ctx context.Context, req *domainv1.CheckRegistr
 
 // CheckRegistrars looks at all accounts, and notes what it sees.
 func (s *Service) CheckRegistrars(ctx context.Context) error {
-	all, err := s.store.Queries().ListRegistrars(ctx)
+	all, err := registrarsOf(ctx, s.store.Queries())
 	if err != nil {
 		return err
 	}

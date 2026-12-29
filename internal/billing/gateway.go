@@ -22,6 +22,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/pay"
 	"github.com/yacineoualid/innkeeper/internal/pay/stripe"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
+	"github.com/yacineoualid/innkeeper/internal/sellers"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -52,20 +53,22 @@ func (s *Service) stripe(public, secret string) pay.Service {
 	return &stripe.Client{Key: secret, PublicKey: public, URL: s.cfg.StripeURL, Pause: s.pause}
 }
 
-// gateway returns the account that is connected, or errNoGateway.
-func gateway(ctx context.Context, q *db.Queries) (db.GetPaymentServiceRow, error) {
-	seller, err := q.GetSeller(ctx)
-	if store.IsNotFound(err) {
-		return db.GetPaymentServiceRow{}, errNoGateway
-	}
-	if err != nil {
-		return db.GetPaymentServiceRow{}, err
-	}
-	p, err := q.GetPaymentService(ctx, seller.ID)
+// gateway returns the account of a seller that is connected, or errNoGateway.
+func gateway(ctx context.Context, q *db.Queries, seller uuid.UUID) (db.GetPaymentServiceRow, error) {
+	p, err := q.GetPaymentService(ctx, seller)
 	if store.IsNotFound(err) {
 		return p, errNoGateway
 	}
 	return p, err
+}
+
+// askedGateway is that of the seller whom somebody of the staff looks at.
+func askedGateway(ctx context.Context, q *db.Queries) (db.GetPaymentServiceRow, error) {
+	seller, err := sellers.AskedID(ctx, q)
+	if err != nil {
+		return db.GetPaymentServiceRow{}, err
+	}
+	return gateway(ctx, q, seller)
 }
 
 func gatewayMessage(r db.GetPaymentServiceRow) *billingv1.Gateway {
@@ -89,12 +92,16 @@ func (s *Service) ReadGateway(ctx context.Context, _ *billingv1.ReadGatewayReque
 	for _, r := range stripe.Rights() {
 		out.Rights = append(out.Rights, &billingv1.GatewayRight{Name: r.Name, Write: r.Write, Why: r.Why, Optional: r.Optional})
 	}
-	lost, err := s.store.Queries().ListLostPayments(ctx)
+	seller, err := sellers.AskedID(ctx, s.store.Queries())
+	if err != nil {
+		return nil, s.fail(ctx, "read who sells", err)
+	}
+	lost, err := s.store.Queries().ListLostPayments(ctx, seller)
 	if err != nil {
 		return nil, s.fail(ctx, "list the payments for bills that are gone", err)
 	}
 	out.Lost = lostMessages(lost)
-	missing, err := s.store.Queries().ListTaxReportProblems(ctx)
+	missing, err := s.store.Queries().ListTaxReportProblems(ctx, seller)
 	if err != nil {
 		return nil, s.fail(ctx, "list what is missing in the tax reports", err)
 	}
@@ -105,7 +112,7 @@ func (s *Service) ReadGateway(ctx context.Context, _ *billingv1.ReadGatewayReque
 		}
 		out.MissingReports = append(out.MissingReports, m)
 	}
-	odd, err := s.store.Queries().OddAttempts(ctx)
+	odd, err := s.store.Queries().OddAttempts(ctx, seller)
 	if err != nil {
 		return nil, s.fail(ctx, "list what was not booked", err)
 	}
@@ -122,7 +129,7 @@ func (s *Service) ReadGateway(ctx context.Context, _ *billingv1.ReadGatewayReque
 		}
 		out.Odd = append(out.Odd, m)
 	}
-	p, err := gateway(ctx, s.store.Queries())
+	p, err := askedGateway(ctx, s.store.Queries())
 	if errors.Is(err, errNoGateway) {
 		return out, nil
 	}
@@ -179,7 +186,7 @@ func (s *Service) ConnectGateway(ctx context.Context, req *billingv1.ConnectGate
 		if err := form.KeepOpen(ctx, q); err != nil {
 			return err
 		}
-		seller, err := q.GetSeller(ctx)
+		seller, err := sellers.Asked(ctx, q)
 		if err == nil {
 			seller, err = q.LockSeller(ctx, seller.ID)
 		}
@@ -188,6 +195,12 @@ func (s *Service) ConnectGateway(ctx context.Context, req *billingv1.ConnectGate
 		}
 		if err != nil {
 			return err
+		}
+		// What moves there would be in the books of both.
+		if taken, err := q.AccountOfAnother(ctx, db.AccountOfAnotherParams{SellerID: seller.ID, Service: serviceStripe, AccountID: account.ID}); err != nil {
+			return err
+		} else if taken {
+			return connect.NewError(connect.CodeFailedPrecondition, "another firm here is connected with this account. Each needs one of its own at Stripe, as what moves there is in its books")
 		}
 		details := map[string]string{"service": serviceStripe, "account": account.ID, "key": hint(secret)}
 		action := audit.ActionGatewayKeyReplaced
@@ -236,11 +249,14 @@ func (s *Service) ConnectGateway(ctx context.Context, req *billingv1.ConnectGate
 		return nil, s.fail(ctx, "connect the payment service", err)
 	}
 	// From now on, nothing new is missed. If it does not work, the next look does it.
-	if err := s.ask(ctx, false); err != nil {
+	p, err := askedGateway(ctx, s.store.Queries())
+	if err != nil {
+		return nil, s.fail(ctx, "read the payment service", err)
+	}
+	if err := s.ask(ctx, p.PaymentService, false); err != nil {
 		s.log.InfoContext(ctx, "the payment service is connected, and does not say yet what is new", "error", err)
 	}
-	p, err := gateway(ctx, s.store.Queries())
-	if err != nil {
+	if p, err = askedGateway(ctx, s.store.Queries()); err != nil {
 		return nil, s.fail(ctx, "read the payment service", err)
 	}
 	return &billingv1.ConnectGatewayResponse{Gateway: gatewayMessage(p)}, nil
@@ -273,14 +289,14 @@ func keyProblem(err error) error {
 
 // CheckGateway implements the GatewayService.
 func (s *Service) CheckGateway(ctx context.Context, _ *billingv1.CheckGatewayRequest) (*billingv1.CheckGatewayResponse, error) {
-	p, err := gateway(ctx, s.store.Queries())
+	p, err := askedGateway(ctx, s.store.Queries())
 	if err != nil {
 		return nil, s.fail(ctx, "read the payment service", err)
 	}
 	if err := s.check(ctx, p.PaymentService); err != nil && !errors.Is(err, pay.ErrKey) {
 		return nil, s.fail(ctx, "check the key", keyProblem(err))
 	}
-	if p, err = gateway(ctx, s.store.Queries()); err != nil {
+	if p, err = askedGateway(ctx, s.store.Queries()); err != nil {
 		return nil, s.fail(ctx, "read the payment service", err)
 	}
 	return &billingv1.CheckGatewayResponse{Gateway: gatewayMessage(p)}, nil
@@ -288,11 +304,12 @@ func (s *Service) CheckGateway(ctx context.Context, _ *billingv1.CheckGatewayReq
 
 // AskGateway implements the GatewayService.
 func (s *Service) AskGateway(ctx context.Context, _ *billingv1.AskGatewayRequest) (*billingv1.AskGatewayResponse, error) {
-	if _, err := gateway(ctx, s.store.Queries()); err != nil {
+	p, err := askedGateway(ctx, s.store.Queries())
+	if err != nil {
 		return nil, s.fail(ctx, "read the payment service", err)
 	}
 	// What is wrong with the key is on the page.
-	if err := s.ask(ctx, true); err != nil && !errors.Is(err, pay.ErrKey) && !errors.Is(err, pay.ErrRight) {
+	if err := s.ask(ctx, p.PaymentService, true); err != nil && !errors.Is(err, pay.ErrKey) && !errors.Is(err, pay.ErrRight) {
 		return nil, s.fail(ctx, "ask the payment service what is new", keyProblem(err))
 	}
 	return &billingv1.AskGatewayResponse{}, nil
@@ -338,7 +355,7 @@ func (s *Service) readStates(ctx context.Context, service pay.Service, p db.Paym
 // announce has the service know the page for paying, without which it shows no Apple Pay there.
 func (s *Service) announce(ctx context.Context, service pay.Service, p db.PaymentService) error {
 	q := s.store.Queries()
-	hosts, err := s.payHosts(ctx, q)
+	hosts, err := s.payHosts(ctx, q, p.SellerID)
 	if err != nil || len(hosts) == 0 {
 		return err
 	}
@@ -362,12 +379,12 @@ func (s *Service) announce(ctx context.Context, service pay.Service, p db.Paymen
 	return q.SetAnnounced(ctx, db.SetAnnouncedParams{ID: p.ID, Host: strings.Join(hosts, " "), NotShown: nonNil(notShown)})
 }
 
-// payHosts are the hosts of the page for paying: one for each brand that has a name.
-func (s *Service) payHosts(ctx context.Context, q *db.Queries) ([]string, error) {
+// payHosts are the hosts of a seller's page for paying: one for each of its brands that has a name.
+func (s *Service) payHosts(ctx context.Context, q *db.Queries, seller uuid.UUID) ([]string, error) {
 	all, err := s.cfg.Brands.All(ctx, q)
 	var out []string
 	for _, b := range all {
-		if host := payHost(b.URL); host != "" {
+		if host := payHost(b.URL); host != "" && b.Seller == seller {
 			out = append(out, host)
 		}
 	}
@@ -414,7 +431,7 @@ func (s *Service) SetTrialCustomer(ctx context.Context, req *billingv1.SetTrialC
 	}
 	now := s.now()
 	err = s.tx(ctx, func(_ pgx.Tx, q *db.Queries) error {
-		p, err := gateway(ctx, q)
+		p, err := askedGateway(ctx, q)
 		if err != nil {
 			return err
 		}
@@ -446,7 +463,7 @@ func (s *Service) DisconnectGateway(ctx context.Context, _ *billingv1.Disconnect
 	if err != nil {
 		return nil, err
 	}
-	if p, err := gateway(ctx, s.store.Queries()); err == nil && p.PaymentService.SaysUsTaxes {
+	if p, err := askedGateway(ctx, s.store.Queries()); err == nil && p.PaymentService.SaysUsTaxes {
 		return nil, errSaysTaxes
 	}
 	if err := s.endAll(ctx); err != nil && !errors.Is(err, pay.ErrKey) && !errors.Is(err, pay.ErrLater) {
@@ -457,7 +474,7 @@ func (s *Service) DisconnectGateway(ctx context.Context, _ *billingv1.Disconnect
 		if err := form.KeepOpen(ctx, q); err != nil {
 			return err
 		}
-		p, err := gateway(ctx, q)
+		p, err := askedGateway(ctx, q)
 		if err != nil {
 			return err
 		}
@@ -479,7 +496,7 @@ func (s *Service) DisconnectGateway(ctx context.Context, _ *billingv1.Disconnect
 // its way stays: Innkeeper goes on with it once the same account is connected again.
 func (s *Service) endAll(ctx context.Context) error {
 	q := s.store.Queries()
-	p, err := gateway(ctx, q)
+	p, err := askedGateway(ctx, q)
 	if err != nil {
 		return err
 	}

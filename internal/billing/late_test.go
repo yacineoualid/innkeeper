@@ -45,7 +45,7 @@ func (h *harness) days(n int) {
 func (h *harness) day() {
 	h.t.Helper()
 	h.takeAll()
-	h.ok("write about what is late", h.s.remindLate(h.ctx))
+	h.ok("write about what is late", h.s.each(h.ctx, h.s.remindLate))
 	h.post()
 }
 

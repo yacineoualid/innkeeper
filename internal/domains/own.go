@@ -88,7 +88,7 @@ func (s *Service) own(ctx context.Context, customer, id string) (owned, error) {
 		return out, err
 	}
 	out.contract.ContractsOfDomainsRow = contracts[which]
-	out.contract.unpaid, err = q.RenewUnpaidDomains(ctx)
+	out.contract.unpaid, err = renewsUnpaid(ctx, q)
 	return out, err
 }
 
@@ -258,7 +258,7 @@ func (s *Service) ListOwnDomains(ctx context.Context, req *domainv1.ListOwnDomai
 	if err != nil {
 		return nil, s.fail(ctx, "read the contracts of domains", err)
 	}
-	unpaid, err := q.RenewUnpaidDomains(ctx)
+	unpaid, err := renewsUnpaid(ctx, q)
 	if err != nil {
 		return nil, s.fail(ctx, "read what happens to domains that nobody paid", err)
 	}

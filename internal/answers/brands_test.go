@@ -24,7 +24,7 @@ import (
 func TestForSomeBrands(t *testing.T) {
 	h := newHarness(t)
 	brand := func(name, host string) uuid.UUID {
-		return h.one(`INSERT INTO brands (name, host, created_at, updated_at) VALUES ($1, $2, now(), now()) RETURNING id`, name, host)
+		return h.one(`INSERT INTO brands (seller_id, name, host, created_at, updated_at) VALUES ((SELECT seller_id FROM brands WHERE host IS NULL), $1, $2, now(), now()) RETURNING id`, name, host)
 	}
 	blue, red := brand("Blue", "panel.blue.example"), brand("Red", "panel.red.example")
 	at := map[string]uuid.UUID{"first": brands.First, "blue": blue, "red": red}
@@ -106,7 +106,7 @@ func TestForSomeBrands(t *testing.T) {
 func TestStatusOfBrands(t *testing.T) {
 	h := newHarness(t)
 	node := h.server("first")
-	blue := h.one(`INSERT INTO brands (name, host, created_at, updated_at) VALUES ('Blue', 'panel.blue.example', now(), now()) RETURNING id`)
+	blue := h.one(`INSERT INTO brands (seller_id, name, host, created_at, updated_at) VALUES ((SELECT seller_id FROM brands WHERE host IS NULL), 'Blue', 'panel.blue.example', now(), now()) RETURNING id`)
 	h.s.cfg.Host = nameByBrand
 	h.exec(`INSERT INTO status_settings (shown) VALUES (true) ON CONFLICT (only_one) DO UPDATE SET shown = true`)
 	here, there := t.Context(), brands.With(t.Context(), brands.Brand{ID: blue, Name: "Blue", URL: "https://panel.blue.example"})

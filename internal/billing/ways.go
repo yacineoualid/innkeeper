@@ -23,6 +23,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/pay"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
 	"github.com/yacineoualid/innkeeper/internal/sales/period"
+	"github.com/yacineoualid/innkeeper/internal/sellers"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -54,9 +55,9 @@ func wayMessage(w db.WaysToPay) *billingv1.Way {
 	}
 }
 
-// wayOf returns the way that a customer keeps and can pay with now, or errNoWay.
-func wayOf(ctx context.Context, q *db.Queries, customer uuid.UUID) (db.PaymentService, db.WaysToPay, error) {
-	p, err := offered(ctx, q, customer)
+// wayOf returns the way that a customer keeps and can pay a seller with now, or errNoWay.
+func wayOf(ctx context.Context, q *db.Queries, seller, customer uuid.UUID) (db.PaymentService, db.WaysToPay, error) {
+	p, err := offered(ctx, q, seller, customer)
 	if errors.Is(err, errNoGateway) {
 		return p, db.WaysToPay{}, errNoWay
 	}
@@ -77,17 +78,17 @@ func (s *Service) ReadWay(ctx context.Context, req *billingv1.ReadWayRequest) (*
 		return nil, errNoCustomer
 	}
 	q, out := s.store.Queries(), &billingv1.ReadWayResponse{}
-	_, set, err := s.sellerNow(ctx, q, s.now())
+	seller, set, err := sellerOf(ctx, q, customer, s.now())
 	if err != nil {
 		return nil, s.fail(ctx, "read the settings of bills", err)
 	}
 	out.Automatic = set.automatic
-	if _, err := offered(ctx, q, customer); err == nil {
+	if _, err := offered(ctx, q, seller.ID, customer); err == nil {
 		out.Offered = s.cfg.PublicURL != ""
 	} else if !errors.Is(err, errNoGateway) {
 		return nil, s.fail(ctx, "read the payment service", err)
 	}
-	if _, w, err := wayOf(ctx, q, customer); err == nil {
+	if _, w, err := wayOf(ctx, q, seller.ID, customer); err == nil {
 		out.Way = wayMessage(w)
 	} else if !errors.Is(err, errNoWay) {
 		return nil, s.fail(ctx, "read a way to pay", err)
@@ -110,7 +111,11 @@ func (s *Service) AddWay(ctx context.Context, req *billingv1.AddWayRequest) (*bi
 		if _, err := lock(ctx, q, customer); err != nil {
 			return err
 		}
-		p, err := offered(ctx, q, customer)
+		seller, err := sellers.IDOf(ctx, q, customer)
+		if err != nil {
+			return err
+		}
+		p, err := offered(ctx, q, seller, customer)
 		if errors.Is(err, errNoGateway) || err == nil && s.cfg.PublicURL == "" {
 			return errNoKeeping
 		}
@@ -141,6 +146,7 @@ func (s *Service) RemoveWay(ctx context.Context, req *billingv1.RemoveWayRequest
 		return nil, errNoCustomer
 	}
 	now := s.now()
+	var service uuid.UUID
 	err = s.tx(ctx, func(_ pgx.Tx, q *db.Queries) error {
 		org, err := lock(ctx, q, customer)
 		if err != nil {
@@ -153,13 +159,18 @@ func (s *Service) RemoveWay(ctx context.Context, req *billingv1.RemoveWayRequest
 		if len(gone) == 0 {
 			return errNoWay
 		}
+		service = gone[0].ServiceID
 		return by.Record(ctx, q, audit.ActionWayRemoved, "customer", customer, now, map[string]string{"customer": org.Name, "way": wayName(gone[0])})
 	})
 	if err != nil {
 		return nil, s.fail(ctx, "remove a way to pay", err)
 	}
 	// The service forgets it, too: now, or with the next look if it does not answer.
-	if err := s.forget(ctx); err != nil {
+	p, err := s.store.Queries().PaymentServiceOf(ctx, service)
+	if err == nil && p.KeySealed != nil {
+		err = s.forget(ctx, p)
+	}
+	if err != nil {
 		s.log.InfoContext(ctx, "the payment service could not forget a way to pay yet", "error", err)
 	}
 	return &billingv1.RemoveWayResponse{}, nil
@@ -174,17 +185,9 @@ func wayName(w db.WaysToPay) string {
 	return name
 }
 
-// forget has the service forget what is kept here no more, and drops old proofs.
-func (s *Service) forget(ctx context.Context) error {
+// forget has a service forget what is kept here no more, and drops old proofs.
+func (s *Service) forget(ctx context.Context, p db.PaymentService) error {
 	q := s.store.Queries()
-	r, err := gateway(ctx, q)
-	if errors.Is(err, errNoGateway) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	p := r.PaymentService
 	service, err := s.service(p)
 	if err != nil {
 		return err
@@ -275,7 +278,7 @@ func (s *Service) keep(ctx context.Context, tx pgx.Tx, q *db.Queries, org db.Org
 	if _, err := q.WayOfService(ctx, db.WayOfServiceParams{ServiceID: service, WayID: way.ID}); err == nil || !store.IsNotFound(err) {
 		return err // it is kept already
 	}
-	seller, set, err := s.sellerNow(ctx, q, now)
+	seller, set, err := sellerOf(ctx, q, org.ID, now)
 	if err != nil {
 		return err
 	}
@@ -316,7 +319,7 @@ func (s *Service) wayLetter(ctx context.Context, tx pgx.Tx, q *db.Queries, custo
 // keeping is the page for keeping a way to pay without a bill. It returns the bills, too, that
 // are late and that its words name.
 func (s *Service) keeping(ctx context.Context, q *db.Queries, l db.KeepLink) (*billingv1.ReadPayPageResponse, []uuid.UUID, error) {
-	seller, set, err := s.sellerNow(ctx, q, s.now())
+	seller, set, err := sellerOf(ctx, q, l.CustomerID, s.now())
 	if err == nil {
 		seller, err = brands.SellerFor(ctx, q, seller, l.CustomerID)
 	}
@@ -333,7 +336,7 @@ func (s *Service) keeping(ctx context.Context, q *db.Queries, l db.KeepLink) (*b
 		out.State = billingv1.PayState_PAY_STATE_SETTLED
 		return out, nil, nil
 	}
-	p, err := offered(ctx, q, l.CustomerID)
+	p, err := offered(ctx, q, seller.ID, l.CustomerID)
 	if errors.Is(err, errNoGateway) || err == nil && p.ID != l.ServiceID {
 		return out, nil, nil
 	}
@@ -467,7 +470,7 @@ func takes(ctx context.Context, q *db.Queries, i db.Invoice, owed int64, set set
 	if !set.automatic || i.CustomerID == nil || i.Kind != kindInvoice || i.DueOn == nil || owed <= 0 {
 		return nil, nil, nil
 	}
-	_, w, err := wayOf(ctx, q, *i.CustomerID)
+	_, w, err := wayOf(ctx, q, i.SellerID, *i.CustomerID)
 	if errors.Is(err, errNoWay) || err == nil && i.DueOn.Before(w.AgreedOn) {
 		return nil, nil, nil
 	}
@@ -495,14 +498,14 @@ func takes(ctx context.Context, q *db.Queries, i db.Invoice, owed int64, set set
 // says that they asked for it, or ordered what it is for. The caller holds the customer.
 func (s *Service) takeWith(ctx context.Context, q *db.Queries, customer, id uuid.UUID, asked bool, now time.Time) (db.PaymentAttempt, error) {
 	var none db.PaymentAttempt
-	p, w, err := wayOf(ctx, q, customer)
-	if err != nil {
-		return none, err
-	}
 	i, err := q.LockInvoice(ctx, db.LockInvoiceParams{ID: id, CustomerID: customer})
 	if store.IsNotFound(err) || err == nil && (i.Number == nil || i.Kind != kindInvoice) {
 		return none, errNoInvoice
 	}
+	if err != nil {
+		return none, err
+	}
+	p, w, err := wayOf(ctx, q, i.SellerID, customer)
 	if err != nil {
 		return none, err
 	}
@@ -618,18 +621,11 @@ func (s *Service) carryOut(ctx context.Context, a db.PaymentAttempt) error {
 	return s.settle(ctx, a, payment)
 }
 
-// takeDue has all bills paid that are due, of customers who keep a way to pay, and goes on
+// takeDue has all bills of a seller paid that are due, of customers who keep a way to pay, and goes on
 // with what was begun. One with whom it fails does not keep the others from it.
-func (s *Service) takeDue(ctx context.Context) error {
+func (s *Service) takeDue(ctx context.Context, seller db.Seller, set settings) error {
 	q, now := s.store.Queries(), s.now()
-	seller, set, err := s.sellerNow(ctx, q, now)
-	if c := connect.CodeOf(err); err != nil && (c == connect.CodeFailedPrecondition || c == connect.CodeNotFound) {
-		return nil // nothing is sold here
-	}
-	if err != nil {
-		return err
-	}
-	r, err := gateway(ctx, q)
+	r, err := gateway(ctx, q, seller.ID)
 	if errors.Is(err, errNoGateway) || err == nil && !usable(r.PaymentService) {
 		return nil
 	}
@@ -689,7 +685,7 @@ func (s *Service) took(ctx context.Context, tx pgx.Tx, q *db.Queries, a db.Payme
 		return nil // on its way, or over
 	}
 	if l.Next != "" {
-		seller, rules, err := s.sellerNow(ctx, q, now)
+		seller, rules, err := sellerWith(ctx, q, i.SellerID, now)
 		if err != nil {
 			return err
 		}

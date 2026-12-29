@@ -23,7 +23,7 @@ func (h *harness) reselling(name string, customers int, price int64, ownBrand bo
 	largest := h.one(`WITH was AS (SELECT id FROM plans WHERE name = 'Largest'), made AS (INSERT INTO plans (name, created_at, updated_at) SELECT 'Largest', now(), now() WHERE NOT EXISTS (SELECT 1 FROM was) RETURNING id),
 		l AS (INSERT INTO plan_limits (plan_id, kind, most) SELECT id, 'disk_space', 10737418240 FROM made) SELECT id FROM was UNION ALL SELECT id FROM made`)
 	plan := h.one(`INSERT INTO reseller_plans (name, description, most_customers, promise_more, largest_id, own_brand, created_at, updated_at) VALUES ($1, '', $2, false, $3, $4, now(), now()) RETURNING id`, name, customers, largest, ownBrand)
-	product = h.one(`INSERT INTO products (kind, name, shelf, reseller_plan_id, created_at, updated_at) VALUES ('reselling', $1, 'on_sale', $2, now(), now()) RETURNING id`, name, plan)
+	product = h.one(`INSERT INTO products (seller_id, kind, name, shelf, reseller_plan_id, created_at, updated_at) VALUES ((SELECT seller_id FROM brands WHERE host IS NULL), 'reselling', $1, 'on_sale', $2, now(), now()) RETURNING id`, name, plan)
 	at = h.one(`INSERT INTO product_prices (product_id, currency, period, amount, setup, tax_included, created_at) VALUES ($1, 'EUR', 'month', $2, 0, true, now()) RETURNING id`, product, price)
 	return product, at
 }
@@ -204,7 +204,7 @@ func TestAnotherResellerPlan(t *testing.T) {
 	}
 
 	// With a name of her own, and a project that is larger than allowed.
-	h.exec(`INSERT INTO brands (host, name, reseller_id, created_at, updated_at) VALUES ('panel.anna.example', 'Anna', $1, now(), now())`, h.anna)
+	h.exec(`INSERT INTO brands (seller_id, host, name, reseller_id, created_at, updated_at) VALUES ((SELECT seller_id FROM brands WHERE host IS NULL), 'panel.anna.example', 'Anna', $1, now(), now())`, h.anna)
 	h.exec(`INSERT INTO project_limits (account_id, kind, most) SELECT $1, 'sites', 3`, big)
 	h.exec(`INSERT INTO plan_limits (plan_id, kind, most) SELECT id, 'sites', 1 FROM plans WHERE name = 'Largest'`)
 	for _, name := range []string{"one", "two"} {

@@ -27,6 +27,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/mailer"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
 	"github.com/yacineoualid/innkeeper/internal/sales/period"
+	"github.com/yacineoualid/innkeeper/internal/sellers"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -59,7 +60,14 @@ var errNoCancellation = connect.NewError(connect.CodeNotFound, "nobody has to lo
 
 // cancelPage returns who sells here, or false if nobody does.
 func (s *Service) cancelPage(ctx context.Context, q *db.Queries, brand uuid.UUID) (db.Seller, settings, bool, error) {
-	seller, set, err := s.sellerNow(ctx, q, s.now())
+	who, err := q.SellerOfBrand(ctx, brand)
+	if store.IsNotFound(err) {
+		return db.Seller{}, settings{}, false, nil // the brand is gone
+	}
+	if err != nil {
+		return db.Seller{}, settings{}, false, err
+	}
+	seller, set, err := sellerWith(ctx, q, who.ID, s.now())
 	if err == nil {
 		seller, err = brands.Seller(ctx, q, seller, brand)
 	}
@@ -95,7 +103,7 @@ func (s *Service) ReadCancellationPage(ctx context.Context, _ *billingv1.ReadCan
 
 // Cancel implements the CancellationService.
 func (s *Service) Cancel(ctx context.Context, req *billingv1.CancelRequest) (*billingv1.CancelResponse, error) {
-	row := db.InsertCancellationParams{Extraordinary: req.GetExtraordinary(), Language: req.GetLanguage()}
+	row := db.InsertCancellationParams{SellerID: uuid.Nil, Extraordinary: req.GetExtraordinary(), Language: req.GetLanguage()}
 	if !paper.Known(row.Language) {
 		row.Language = paper.Usual
 	}
@@ -135,6 +143,7 @@ func (s *Service) Cancel(ctx context.Context, req *billingv1.CancelRequest) (*bi
 	if !ok {
 		return nil, errNoSeller
 	}
+	row.SellerID = seller.ID
 	if req.GetEndsOn() != nil {
 		on := day(req.GetEndsOn().AsTime())
 		if on.Before(dayOf(set, seller, now)) || on.After(now.AddDate(10, 0, 0)) {
@@ -203,7 +212,7 @@ func (s *Service) wakeCancels() {
 // from the answer, which then takes as long for somebody who is no customer.
 func (s *Service) RunCancellations(ctx context.Context) {
 	for {
-		if err := s.lookAtCancellations(ctx); err != nil && ctx.Err() == nil {
+		if err := s.LookAtCancellations(ctx); err != nil && ctx.Err() == nil {
 			s.log.ErrorContext(ctx, "look at cancellations", "error", err)
 		}
 		if err := s.LookAtWithdrawals(ctx); err != nil && ctx.Err() == nil {
@@ -218,7 +227,7 @@ func (s *Service) RunCancellations(ctx context.Context) {
 	}
 }
 
-func (s *Service) lookAtCancellations(ctx context.Context) error {
+func (s *Service) LookAtCancellations(ctx context.Context) error {
 	q := s.store.Queries()
 	all, err := q.NewCancellations(ctx)
 	if err != nil {
@@ -241,7 +250,7 @@ func (s *Service) enter(ctx context.Context, id uuid.UUID) error {
 	if err != nil {
 		return err
 	}
-	customers, err := q.CustomersOfAddress(ctx, c.Email)
+	customers, err := q.CustomersOfAddress(ctx, db.CustomersOfAddressParams{SellerID: c.SellerID, Email: c.Email})
 	if err != nil {
 		return err
 	}
@@ -276,7 +285,7 @@ func (s *Service) enter(ctx context.Context, id uuid.UUID) error {
 		if len(all) == 1 {
 			set.CustomerID = &all[0].org.ID
 		}
-		held, err := q.HeldAfterRestore(ctx)
+		held, err := q.HeldAfterRestore(ctx, c.SellerID)
 		if err != nil {
 			return err
 		}
@@ -435,7 +444,12 @@ func (s *Service) confirm(ctx context.Context, id uuid.UUID) error {
 
 // ListCancellations implements the CancellationService.
 func (s *Service) ListCancellations(ctx context.Context, _ *billingv1.ListCancellationsRequest) (*billingv1.ListCancellationsResponse, error) {
-	rows, err := s.store.Queries().ListCancellations(ctx)
+	q := s.store.Queries()
+	seller, err := sellers.AskedID(ctx, q)
+	if err != nil {
+		return nil, s.fail(ctx, "read who sells", err)
+	}
+	rows, err := q.ListCancellations(ctx, seller)
 	if err != nil {
 		return nil, s.fail(ctx, "list cancellations", err)
 	}

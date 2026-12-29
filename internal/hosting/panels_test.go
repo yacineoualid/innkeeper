@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 
 	hostingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1"
+	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
 
@@ -67,7 +68,11 @@ func TestPanelsOfBrands(t *testing.T) {
 	}
 
 	var brand uuid.UUID
-	if brand, err = q.InsertBrand(bg, db.InsertBrandParams{Name: "Blue", Host: "panel.blue.example", Now: h.now}); err != nil {
+	first, err := q.SellerOfBrand(bg, brands.First)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if brand, err = q.InsertBrand(bg, db.InsertBrandParams{SellerID: first.ID, Name: "Blue", Host: "panel.blue.example", Now: h.now}); err != nil {
 		t.Fatal(err)
 	}
 	for _, d := range []string{"panel.blue.example", "www.panel.blue.example", "x.panel.blue.example"} {

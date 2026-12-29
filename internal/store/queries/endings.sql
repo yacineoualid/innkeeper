@@ -15,7 +15,8 @@ UPDATE subscriptions SET ends_on = NULL, ending_at = NULL, ending_by = NULL, end
 WHERE (id = @id OR ends_with = @id) AND ended_at IS NULL;
 
 -- name: CustomersToEnd :many
-SELECT customer_id FROM subscriptions WHERE ended_at IS NULL AND ends_on < @today::date GROUP BY customer_id ORDER BY min(ends_on), customer_id;
+SELECT s.customer_id FROM subscriptions s JOIN products p ON p.id = s.product_id
+WHERE p.seller_id = @seller_id AND s.ended_at IS NULL AND s.ends_on < @today::date GROUP BY s.customer_id ORDER BY min(s.ends_on), s.customer_id;
 
 -- name: ListEndings :many
 -- What ends, the next one first.
@@ -27,7 +28,7 @@ JOIN organizations o ON o.id = s.customer_id
 LEFT JOIN hosting_accounts a ON (a.id = s.account_id OR a.subscription_id = s.id) AND a.removed_at IS NULL
 LEFT JOIN users u ON u.id = s.ending_by
 LEFT JOIN domains d ON d.subscription_id = s.id
-WHERE s.ended_at IS NULL AND s.ends_on IS NOT NULL
+WHERE p.seller_id = @seller_id AND s.ended_at IS NULL AND s.ends_on IS NOT NULL
 ORDER BY s.ends_on, o.name, s.id LIMIT 200;
 
 -- name: BillsBeyond :many
@@ -44,8 +45,8 @@ UPDATE hosting_accounts SET ended_with = NULL WHERE id = @id;
 UPDATE hosting_accounts SET subscription_id = NULL, ended_with = sqlc.narg('ended_with'), updated_at = @now WHERE id = @id;
 
 -- name: MoneyToSendBack :many
--- Customers who have nothing any more, and money with the host.
+-- Customers who have nothing of a seller any more, and money with them.
 SELECT o.id, o.name, e.currency, (-sum(e.amount))::bigint AS credit
-FROM ledger_entries e JOIN organizations o ON o.id = e.customer_id
-WHERE e.account = 'credit' AND NOT EXISTS (SELECT 1 FROM subscriptions s WHERE s.customer_id = o.id AND s.ended_at IS NULL)
+FROM ledger_entries e JOIN ledger_movements m ON m.id = e.movement_id AND m.seller_id = @seller_id JOIN organizations o ON o.id = e.customer_id
+WHERE e.account = 'credit' AND NOT EXISTS (SELECT 1 FROM subscriptions s JOIN products p ON p.id = s.product_id WHERE s.customer_id = o.id AND p.seller_id = @seller_id AND s.ended_at IS NULL)
 GROUP BY o.id, o.name, e.currency HAVING sum(e.amount) < 0 ORDER BY o.name, o.id, e.currency;

@@ -54,7 +54,7 @@ type CountCancellationsOfParams struct {
 	Since time.Time
 }
 
-// How many came in for an address since a time.
+// How many came in for an address since a time, whoever sells: so that nobody floods somebody.
 func (q *Queries) CountCancellationsOf(ctx context.Context, arg CountCancellationsOfParams) (int64, error) {
 	row := q.db.QueryRow(ctx, countCancellationsOf, arg.Email, arg.Since)
 	var count int64
@@ -63,17 +63,22 @@ func (q *Queries) CountCancellationsOf(ctx context.Context, arg CountCancellatio
 }
 
 const customersOfAddress = `-- name: CustomersOfAddress :many
-SELECT o.id FROM organizations o
+SELECT o.id FROM organizations o JOIN brands t ON t.id = o.brand_id AND t.seller_id = $1
 WHERE o.kind = 'customer' AND (
-    EXISTS (SELECT 1 FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.organization_id = o.id AND m.role = 'owner' AND lower(u.email) = lower($1))
-    OR EXISTS (SELECT 1 FROM buyers b WHERE b.customer_id = o.id AND lower(b.email) = lower($1)))
+    EXISTS (SELECT 1 FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.organization_id = o.id AND m.role = 'owner' AND lower(u.email) = lower($2))
+    OR EXISTS (SELECT 1 FROM buyers b WHERE b.customer_id = o.id AND lower(b.email) = lower($2)))
 ORDER BY o.id
 `
 
-// Those of whom an address is an owner's, or the one for bills. Of all brands: whoever ends a contract
-// at the address of another one has ended it, too, and only that address hears of it.
-func (q *Queries) CustomersOfAddress(ctx context.Context, email string) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, customersOfAddress, email)
+type CustomersOfAddressParams struct {
+	SellerID uuid.UUID
+	Email    string
+}
+
+// Those of whom an address is an owner's, or the one for bills. Of all brands of a seller: whoever ends a
+// contract at the address of another one has ended it, too, and only that address hears of it.
+func (q *Queries) CustomersOfAddress(ctx context.Context, arg CustomersOfAddressParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, customersOfAddress, arg.SellerID, arg.Email)
 	if err != nil {
 		return nil, err
 	}
@@ -127,7 +132,7 @@ func (q *Queries) DomainsOfProject(ctx context.Context, accountID uuid.UUID) ([]
 }
 
 const getCancellation = `-- name: GetCancellation :one
-SELECT id, received_at, extraordinary, reason, name, identity, contract, email, wanted_on, language, state, customer_id, subscription_id, what, ends_on, confirmed_at, problem, closed_at, closed_by, brand_id FROM cancellations WHERE id = $1
+SELECT id, received_at, extraordinary, reason, name, identity, contract, email, wanted_on, language, state, customer_id, subscription_id, what, ends_on, confirmed_at, problem, closed_at, closed_by, brand_id, seller_id FROM cancellations WHERE id = $1
 `
 
 func (q *Queries) GetCancellation(ctx context.Context, id uuid.UUID) (Cancellation, error) {
@@ -154,14 +159,15 @@ func (q *Queries) GetCancellation(ctx context.Context, id uuid.UUID) (Cancellati
 		&i.ClosedAt,
 		&i.ClosedBy,
 		&i.BrandID,
+		&i.SellerID,
 	)
 	return i, err
 }
 
 const insertCancellation = `-- name: InsertCancellation :one
 
-INSERT INTO cancellations (received_at, extraordinary, reason, name, identity, contract, email, wanted_on, language, brand_id)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id
+INSERT INTO cancellations (received_at, extraordinary, reason, name, identity, contract, email, wanted_on, language, brand_id, seller_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id
 `
 
 type InsertCancellationParams struct {
@@ -175,6 +181,7 @@ type InsertCancellationParams struct {
 	WantedOn      *time.Time
 	Language      string
 	BrandID       uuid.UUID
+	SellerID      uuid.UUID
 }
 
 // SPDX-License-Identifier: AGPL-3.0-only
@@ -191,6 +198,7 @@ func (q *Queries) InsertCancellation(ctx context.Context, arg InsertCancellation
 		arg.WantedOn,
 		arg.Language,
 		arg.BrandID,
+		arg.SellerID,
 	)
 	var id uuid.UUID
 	err := row.Scan(&id)
@@ -198,8 +206,8 @@ func (q *Queries) InsertCancellation(ctx context.Context, arg InsertCancellation
 }
 
 const listCancellations = `-- name: ListCancellations :many
-SELECT c.id, c.received_at, c.extraordinary, c.reason, c.name, c.identity, c.contract, c.email, c.wanted_on, c.language, c.state, c.customer_id, c.subscription_id, c.what, c.ends_on, c.confirmed_at, c.problem, c.closed_at, c.closed_by, c.brand_id, coalesce(o.name, '')::text AS customer_name FROM cancellations c LEFT JOIN organizations o ON o.id = c.customer_id
-WHERE c.state IN ('open', 'new') OR c.state = 'entered' AND c.problem <> '' ORDER BY c.received_at, c.id LIMIT 200
+SELECT c.id, c.received_at, c.extraordinary, c.reason, c.name, c.identity, c.contract, c.email, c.wanted_on, c.language, c.state, c.customer_id, c.subscription_id, c.what, c.ends_on, c.confirmed_at, c.problem, c.closed_at, c.closed_by, c.brand_id, c.seller_id, coalesce(o.name, '')::text AS customer_name FROM cancellations c LEFT JOIN organizations o ON o.id = c.customer_id
+WHERE c.seller_id = $1 AND (c.state IN ('open', 'new') OR c.state = 'entered' AND c.problem <> '') ORDER BY c.received_at, c.id LIMIT 200
 `
 
 type ListCancellationsRow struct {
@@ -209,8 +217,8 @@ type ListCancellationsRow struct {
 
 // Those that wait for the staff, the oldest first: also those that were entered, but whose
 // confirmation could not be sent.
-func (q *Queries) ListCancellations(ctx context.Context) ([]ListCancellationsRow, error) {
-	rows, err := q.db.Query(ctx, listCancellations)
+func (q *Queries) ListCancellations(ctx context.Context, sellerID uuid.UUID) ([]ListCancellationsRow, error) {
+	rows, err := q.db.Query(ctx, listCancellations, sellerID)
 	if err != nil {
 		return nil, err
 	}
@@ -239,6 +247,7 @@ func (q *Queries) ListCancellations(ctx context.Context) ([]ListCancellationsRow
 			&i.Cancellation.ClosedAt,
 			&i.Cancellation.ClosedBy,
 			&i.Cancellation.BrandID,
+			&i.Cancellation.SellerID,
 			&i.CustomerName,
 		); err != nil {
 			return nil, err
@@ -252,7 +261,7 @@ func (q *Queries) ListCancellations(ctx context.Context) ([]ListCancellationsRow
 }
 
 const lockCancellation = `-- name: LockCancellation :one
-SELECT id, received_at, extraordinary, reason, name, identity, contract, email, wanted_on, language, state, customer_id, subscription_id, what, ends_on, confirmed_at, problem, closed_at, closed_by, brand_id FROM cancellations WHERE id = $1 FOR UPDATE
+SELECT id, received_at, extraordinary, reason, name, identity, contract, email, wanted_on, language, state, customer_id, subscription_id, what, ends_on, confirmed_at, problem, closed_at, closed_by, brand_id, seller_id FROM cancellations WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockCancellation(ctx context.Context, id uuid.UUID) (Cancellation, error) {
@@ -279,12 +288,13 @@ func (q *Queries) LockCancellation(ctx context.Context, id uuid.UUID) (Cancellat
 		&i.ClosedAt,
 		&i.ClosedBy,
 		&i.BrandID,
+		&i.SellerID,
 	)
 	return i, err
 }
 
 const newCancellations = `-- name: NewCancellations :many
-SELECT id, received_at, extraordinary, reason, name, identity, contract, email, wanted_on, language, state, customer_id, subscription_id, what, ends_on, confirmed_at, problem, closed_at, closed_by, brand_id FROM cancellations WHERE state = 'new' ORDER BY received_at, id LIMIT 100
+SELECT id, received_at, extraordinary, reason, name, identity, contract, email, wanted_on, language, state, customer_id, subscription_id, what, ends_on, confirmed_at, problem, closed_at, closed_by, brand_id, seller_id FROM cancellations WHERE state = 'new' ORDER BY received_at, id LIMIT 100
 `
 
 func (q *Queries) NewCancellations(ctx context.Context) ([]Cancellation, error) {
@@ -317,6 +327,7 @@ func (q *Queries) NewCancellations(ctx context.Context) ([]Cancellation, error) 
 			&i.ClosedAt,
 			&i.ClosedBy,
 			&i.BrandID,
+			&i.SellerID,
 		); err != nil {
 			return nil, err
 		}

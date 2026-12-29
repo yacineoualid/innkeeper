@@ -156,7 +156,7 @@ func (l late) quiet() bool { return waits[l.wait] != nil }
 // off, it is as if they were turned on today.
 func (s *Service) lateBills(ctx context.Context, q *db.Queries, seller db.Seller, set settings, customer *uuid.UUID, now time.Time) ([]late, error) {
 	today := dayOf(set, seller, now)
-	rows, err := q.LateBills(ctx, db.LateBillsParams{Today: today, CustomerID: customer})
+	rows, err := q.LateBills(ctx, db.LateBillsParams{SellerID: seller.ID, Today: today, CustomerID: customer})
 	if err != nil || len(rows) == 0 {
 		return nil, err
 	}
@@ -256,7 +256,7 @@ func (s *Service) lateBills(ctx context.Context, q *db.Queries, seller db.Seller
 // blocked says why nobody is suspended now, whatever the bill: somebody may have paid, and the
 // books do not know it.
 func (s *Service) blocked(ctx context.Context, q *db.Queries, seller db.Seller, set settings, now time.Time) (billingv1.LateWait, error) {
-	r, err := gateway(ctx, q)
+	r, err := gateway(ctx, q, seller.ID)
 	if err != nil && !errors.Is(err, errNoGateway) {
 		return 0, err
 	}
@@ -269,18 +269,11 @@ func (s *Service) blocked(ctx context.Context, q *db.Queries, seller db.Seller, 
 	return billingv1.LateWait_LATE_WAIT_UNSPECIFIED, nil
 }
 
-// remindLate writes to customers whose bills are late, suspends the projects for which nobody
+// remindLate writes to customers of a seller whose bills are late, suspends the projects for which nobody
 // pays, and writes to the staff about what is theirs to do. One with whom it fails does not
 // keep the others from it.
-func (s *Service) remindLate(ctx context.Context) error {
+func (s *Service) remindLate(ctx context.Context, seller db.Seller, set settings) error {
 	q, now := s.store.Queries(), s.now()
-	seller, set, err := s.sellerNow(ctx, q, now)
-	if c := connect.CodeOf(err); err != nil && (c == connect.CodeFailedPrecondition || c == connect.CodeNotFound) {
-		return nil // nothing is sold here
-	}
-	if err != nil {
-		return err
-	}
 	// Time that was given is over, or a project has another customer: that is no payment, and
 	// nobody else looks at it.
 	if err := s.tx(ctx, func(pgx.Tx, *db.Queries) error { return nil }); err != nil {
@@ -345,7 +338,7 @@ func (s *Service) remindLate(ctx context.Context) error {
 
 // oneLate returns a bill if it is late. ok is false if not.
 func (s *Service) oneLate(ctx context.Context, q *db.Queries, customer, invoice uuid.UUID, now time.Time) (l late, seller db.Seller, set settings, ok bool, err error) {
-	if seller, set, err = s.sellerNow(ctx, q, now); err != nil {
+	if seller, set, err = sellerOf(ctx, q, customer, now); err != nil {
 		return l, seller, set, false, err
 	}
 	all, err := s.lateBills(ctx, q, seller, set, &customer, now)
@@ -505,7 +498,11 @@ func (s *Service) letterFor(ctx context.Context, q *db.Queries, row db.InvoiceEm
 // from this day.
 func (s *Service) letterSent(ctx context.Context, row db.InvoiceEmail, about paper.Late) error {
 	q, now := s.store.Queries(), s.now()
-	seller, set, err := s.sellerNow(ctx, q, now)
+	i, err := q.GetInvoice(ctx, row.InvoiceID)
+	if err != nil {
+		return err
+	}
+	seller, set, err := sellerWith(ctx, q, i.SellerID, now)
 	if err != nil {
 		return err
 	}
@@ -557,7 +554,7 @@ func (s *Service) tellLate(ctx context.Context, over, nobody []late) error {
 // pay: not those for which money is on its way or a bank is asked.
 func (s *Service) takeable(ctx context.Context, q *db.Queries, customer uuid.UUID) ([]db.LateBillsRow, error) {
 	now := s.now()
-	seller, set, err := s.sellerNow(ctx, q, now)
+	seller, set, err := sellerOf(ctx, q, customer, now)
 	if err != nil || !set.automatic {
 		return nil, err
 	}
@@ -671,7 +668,14 @@ func (s *Service) ListLate(ctx context.Context, req *billingv1.ListLateRequest) 
 		if err := form.Open(ctx, q); err != nil {
 			return err
 		}
-		seller, set, err := s.sellerNow(ctx, q, now)
+		var seller db.Seller
+		var set settings
+		var err error
+		if customer != nil {
+			seller, set, err = sellerOf(ctx, q, *customer, now)
+		} else {
+			seller, set, err = asked(ctx, q, now)
+		}
 		if err != nil {
 			return err
 		}
@@ -710,7 +714,7 @@ func (s *Service) ListLate(ctx context.Context, req *billingv1.ListLateRequest) 
 		for _, l := range all {
 			out.Bills = append(out.Bills, l.message(set, tried, today))
 		}
-		without, err := q.ListLeftOut(ctx, customer)
+		without, err := q.ListLeftOut(ctx, db.ListLeftOutParams{SellerID: seller.ID, CustomerID: customer})
 		if err != nil {
 			return err
 		}
@@ -736,7 +740,7 @@ func lateRules(ctx context.Context, q *db.Queries, seller db.Seller, set setting
 	for _, l := range sums {
 		least[l.Currency] = l.Least
 	}
-	used, err := q.CurrenciesInUse(ctx)
+	used, err := q.CurrenciesInUse(ctx, seller.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -787,7 +791,7 @@ func (s *Service) SaveLateRules(ctx context.Context, req *billingv1.SaveLateRule
 		if err := form.KeepOpen(ctx, q); err != nil {
 			return err
 		}
-		seller, set, err := s.sellerNow(ctx, q, now)
+		seller, set, err := asked(ctx, q, now)
 		if err != nil {
 			return err
 		}
@@ -799,7 +803,7 @@ func (s *Service) SaveLateRules(ctx context.Context, req *billingv1.SaveLateRule
 				return errNoLetters
 			}
 			// After a backup, some of what looks late was paid already.
-			if r, err := gateway(ctx, q); err == nil && r.PaymentService.MissedSince != nil {
+			if r, err := gateway(ctx, q, seller.ID); err == nil && r.PaymentService.MissedSince != nil {
 				return errMissed
 			} else if err != nil && !errors.Is(err, errNoGateway) {
 				return err
@@ -816,7 +820,7 @@ func (s *Service) SaveLateRules(ctx context.Context, req *billingv1.SaveLateRule
 			}
 		}
 		if !rules.GetOn() || rules.GetSuspendDays() == 0 {
-			if err := q.ForgetDays(ctx); err != nil {
+			if err := q.ForgetDays(ctx, seller.ID); err != nil {
 				return err
 			}
 		}
@@ -849,14 +853,14 @@ func (s *Service) GiveMoreTime(ctx context.Context, req *billingv1.GiveMoreTimeR
 		if err != nil {
 			return err
 		}
-		seller, set, err := s.sellerNow(ctx, q, now)
-		if err != nil {
-			return err
-		}
 		i, err := q.LockInvoice(ctx, db.LockInvoiceParams{ID: id, CustomerID: customer})
 		if store.IsNotFound(err) || err == nil && (i.Number == nil || i.Kind != kindInvoice) {
 			return errNoInvoice
 		}
+		if err != nil {
+			return err
+		}
+		seller, set, err := sellerWith(ctx, q, i.SellerID, now)
 		if err != nil {
 			return err
 		}

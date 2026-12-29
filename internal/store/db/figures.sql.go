@@ -20,13 +20,14 @@ FROM ledger_movements m JOIN ledger_entries e ON e.movement_id = m.id
 LEFT JOIN invoices i ON i.id = e.invoice_id
 LEFT JOIN organizations o ON o.id = m.customer_id
 LEFT JOIN LATERAL (SELECT x.parties FROM ledger_entries y JOIN invoices x ON x.id = y.invoice_id WHERE y.movement_id = m.id LIMIT 1) b ON o.id IS NULL
-WHERE (m.happened_at AT TIME ZONE 'UTC')::date BETWEEN $1::date AND $2::date
+WHERE m.seller_id = $1 AND (m.happened_at AT TIME ZONE 'UTC')::date BETWEEN $2::date AND $3::date
 ORDER BY m.happened_at, m.id, e.id
 `
 
 type BooksOfLedgerParams struct {
-	First time.Time
-	Last  time.Time
+	SellerID uuid.UUID
+	First    time.Time
+	Last     time.Time
 }
 
 type BooksOfLedgerRow struct {
@@ -43,7 +44,7 @@ type BooksOfLedgerRow struct {
 
 // All sides of what moved in a time.
 func (q *Queries) BooksOfLedger(ctx context.Context, arg BooksOfLedgerParams) ([]BooksOfLedgerRow, error) {
-	rows, err := q.db.Query(ctx, booksOfLedger, arg.First, arg.Last)
+	rows, err := q.db.Query(ctx, booksOfLedger, arg.SellerID, arg.First, arg.Last)
 	if err != nil {
 		return nil, err
 	}
@@ -78,13 +79,14 @@ SELECT i.id, i.number::text AS number, i.kind, i.issued_on::date AS issued_on, i
     coalesce((SELECT min(l.period_from) FROM invoice_lines l WHERE l.invoice_id = i.id)::text, '')::text AS period_from,
     coalesce((SELECT max(l.period_to) FROM invoice_lines l WHERE l.invoice_id = i.id)::text, '')::text AS period_to
 FROM invoices i JOIN invoice_taxes t ON t.invoice_id = i.id LEFT JOIN invoices c ON c.id = i.corrects_id
-WHERE i.issued_on BETWEEN $1::date AND $2::date
+WHERE i.seller_id = $1 AND i.issued_on BETWEEN $2::date AND $3::date
 ORDER BY i.issued_at, i.number, t.position
 `
 
 type BooksOfPapersParams struct {
-	First time.Time
-	Last  time.Time
+	SellerID uuid.UUID
+	First    time.Time
+	Last     time.Time
 }
 
 type BooksOfPapersRow struct {
@@ -112,7 +114,7 @@ type BooksOfPapersRow struct {
 
 // All papers of a time for the bookkeeper, with a row for each way in which they were taxed.
 func (q *Queries) BooksOfPapers(ctx context.Context, arg BooksOfPapersParams) ([]BooksOfPapersRow, error) {
-	rows, err := q.db.Query(ctx, booksOfPapers, arg.First, arg.Last)
+	rows, err := q.db.Query(ctx, booksOfPapers, arg.SellerID, arg.First, arg.Last)
 	if err != nil {
 		return nil, err
 	}
@@ -156,17 +158,18 @@ const crossBorderBills = `-- name: CrossBorderBills :many
 SELECT i.id, i.issued_on::date AS issued_on, i.currency, i.buyer_country, coalesce(i.parties->'buyer'->>'taxNumber', '')::text AS buyer_number,
     coalesce(i.parties->'buyer'->>'name', '')::text AS buyer_name, i.home_currency, i.home_rate
 FROM invoices i
-WHERE i.kind = 'invoice' AND i.issued_on IS NOT NULL
+WHERE i.seller_id = $1 AND i.kind = 'invoice' AND i.issued_on IS NOT NULL
     AND EXISTS (SELECT 1 FROM invoice_taxes t WHERE t.invoice_id = i.id AND t.kind IN ('abroad', 'own', 'reverse'))
-    AND (SELECT least(i.issued_on, min(l.period_to)) FROM invoice_lines l WHERE l.invoice_id = i.id) <= $1::date
-    AND ((SELECT greatest(i.issued_on, max(l.period_to)) FROM invoice_lines l WHERE l.invoice_id = i.id) >= $2::date
-        OR EXISTS (SELECT 1 FROM invoices c WHERE c.corrects_id = i.id AND c.issued_on BETWEEN $2 AND $1))
+    AND (SELECT least(i.issued_on, min(l.period_to)) FROM invoice_lines l WHERE l.invoice_id = i.id) <= $2::date
+    AND ((SELECT greatest(i.issued_on, max(l.period_to)) FROM invoice_lines l WHERE l.invoice_id = i.id) >= $3::date
+        OR EXISTS (SELECT 1 FROM invoices c WHERE c.corrects_id = i.id AND c.issued_on BETWEEN $3 AND $2))
 ORDER BY i.issued_on, i.id
 `
 
 type CrossBorderBillsParams struct {
-	Last  time.Time
-	First time.Time
+	SellerID uuid.UUID
+	Last     time.Time
+	First    time.Time
 }
 
 type CrossBorderBillsRow struct {
@@ -183,7 +186,7 @@ type CrossBorderBillsRow struct {
 // The bills whose tax may belong to a time: those that are for something in it or after it,
 // and those of which something was taken back in it.
 func (q *Queries) CrossBorderBills(ctx context.Context, arg CrossBorderBillsParams) ([]CrossBorderBillsRow, error) {
-	rows, err := q.db.Query(ctx, crossBorderBills, arg.Last, arg.First)
+	rows, err := q.db.Query(ctx, crossBorderBills, arg.SellerID, arg.Last, arg.First)
 	if err != nil {
 		return nil, err
 	}
@@ -217,13 +220,14 @@ SELECT i.issued_on::date AS issued_on, i.buyer_country, i.currency, sum(CASE i.k
 FROM invoices i
 JOIN invoice_lines l ON l.invoice_id = i.id
 JOIN invoice_taxes t ON t.invoice_id = i.id AND t.position = l.tax_position
-WHERE i.issued_on >= $1::date AND i.buyer_country <> $2 AND NOT l.by_hand AND t.kind IN ('home', 'abroad', 'exempt', 'own')
+WHERE i.seller_id = $1 AND i.issued_on >= $2::date AND i.buyer_country <> $3 AND NOT l.by_hand AND t.kind IN ('home', 'abroad', 'exempt', 'own')
 GROUP BY i.issued_on, i.buyer_country, i.currency
 `
 
 type DistanceSalesParams struct {
-	Since time.Time
-	Home  string
+	SellerID uuid.UUID
+	Since    time.Time
+	Home     string
 }
 
 type DistanceSalesRow struct {
@@ -238,7 +242,7 @@ type DistanceSalesRow struct {
 // What programs did for buyers in other countries who pay the seller a tax, or would if the
 // seller were no small enterprise: that counts for the limit of 10,000 euros.
 func (q *Queries) DistanceSales(ctx context.Context, arg DistanceSalesParams) ([]DistanceSalesRow, error) {
-	rows, err := q.db.Query(ctx, distanceSales, arg.Since, arg.Home)
+	rows, err := q.db.Query(ctx, distanceSales, arg.SellerID, arg.Since, arg.Home)
 	if err != nil {
 		return nil, err
 	}
@@ -311,12 +315,13 @@ func (q *Queries) LinesOfBills(ctx context.Context, bills []uuid.UUID) ([]LinesO
 }
 
 const papersOfTime = `-- name: PapersOfTime :many
-SELECT i.id, i.number::text AS number FROM invoices i WHERE i.issued_on BETWEEN $1::date AND $2::date ORDER BY i.issued_on, i.number
+SELECT i.id, i.number::text AS number FROM invoices i WHERE i.seller_id = $1 AND i.issued_on BETWEEN $2::date AND $3::date ORDER BY i.issued_on, i.number
 `
 
 type PapersOfTimeParams struct {
-	First time.Time
-	Last  time.Time
+	SellerID uuid.UUID
+	First    time.Time
+	Last     time.Time
 }
 
 type PapersOfTimeRow struct {
@@ -325,7 +330,7 @@ type PapersOfTimeRow struct {
 }
 
 func (q *Queries) PapersOfTime(ctx context.Context, arg PapersOfTimeParams) ([]PapersOfTimeRow, error) {
-	rows, err := q.db.Query(ctx, papersOfTime, arg.First, arg.Last)
+	rows, err := q.db.Query(ctx, papersOfTime, arg.SellerID, arg.First, arg.Last)
 	if err != nil {
 		return nil, err
 	}
@@ -400,14 +405,15 @@ SELECT t.kind, t.country, t.name, t.rate, i.currency,
     sum(CASE i.kind WHEN 'invoice' THEN t.net ELSE -t.net END)::bigint AS net, sum(CASE i.kind WHEN 'invoice' THEN t.tax ELSE -t.tax END)::bigint AS tax,
     count(*) AS papers
 FROM invoices i JOIN invoice_taxes t ON t.invoice_id = i.id
-WHERE i.issued_on BETWEEN $1::date AND $2::date
+WHERE i.seller_id = $1 AND i.issued_on BETWEEN $2::date AND $3::date
 GROUP BY t.kind, t.country, t.name, t.rate, i.currency
 ORDER BY t.kind, t.country, t.rate DESC, i.currency
 `
 
 type SalesByTaxParams struct {
-	First time.Time
-	Last  time.Time
+	SellerID uuid.UUID
+	First    time.Time
+	Last     time.Time
 }
 
 type SalesByTaxRow struct {
@@ -423,7 +429,7 @@ type SalesByTaxRow struct {
 
 // All bills and credit notes of a time, by how they were taxed.
 func (q *Queries) SalesByTax(ctx context.Context, arg SalesByTaxParams) ([]SalesByTaxRow, error) {
-	rows, err := q.db.Query(ctx, salesByTax, arg.First, arg.Last)
+	rows, err := q.db.Query(ctx, salesByTax, arg.SellerID, arg.First, arg.Last)
 	if err != nil {
 		return nil, err
 	}

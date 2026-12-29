@@ -322,8 +322,12 @@ func (s *Service) CreateBrand(ctx context.Context, req *brandv1.CreateBrandReque
 		if err := s.mayBePanel(ctx, q, host); err != nil {
 			return err
 		}
-		var err error
-		if id, err = q.InsertBrand(ctx, db.InsertBrandParams{Name: name, Host: host, Email: email, ResellerID: of, Now: s.cfg.Now()}); store.IsUniqueViolation(err) {
+		// Whoever sells at the first one sells here, too, as long as nobody says otherwise.
+		seller, err := q.SellerOfBrand(ctx, First)
+		if err != nil {
+			return err
+		}
+		if id, err = q.InsertBrand(ctx, db.InsertBrandParams{SellerID: seller.ID, Name: name, Host: host, Email: email, ResellerID: of, Now: s.cfg.Now()}); store.IsUniqueViolation(err) {
 			return errTaken
 		} else if err != nil {
 			return err

@@ -287,7 +287,7 @@ func TestSuspendedOfABrand(t *testing.T) {
 	h := newHarness(t)
 	node := h.addNode("main", time.Second, "web").String()
 	var blue uuid.UUID
-	if err := h.st.Pool().QueryRow(bg, `INSERT INTO brands (name, host, created_at, updated_at) VALUES ('Blue', 'panel.blue.example', now(), now()) RETURNING id`).Scan(&blue); err != nil {
+	if err := h.st.Pool().QueryRow(bg, `INSERT INTO brands (seller_id, name, host, created_at, updated_at) VALUES ((SELECT seller_id FROM brands WHERE host IS NULL), 'Blue', 'panel.blue.example', now(), now()) RETURNING id`).Scan(&blue); err != nil {
 		t.Fatal(err)
 	}
 	bakery := h.customer("Annas Bakery")
@@ -348,7 +348,7 @@ func TestSuspendedForAWarning(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	h.exec(`WITH s AS (INSERT INTO sellers (legal_name, address_lines, city, country, currency, created_at, updated_at) VALUES ('Ada', '{A street}', 'Berlin', 'DE', 'EUR', now(), now()) RETURNING id),
+	h.exec(`WITH s AS (UPDATE sellers SET (legal_name, address_lines, city, country, currency, created_at, updated_at) = ROW('Ada', '{A street}', 'Berlin', 'DE', 'EUR', now(), now()) RETURNING id),
 		i AS (INSERT INTO invoices (seller_id, customer_id, kind, currency, net, tax, gross, language, created_at, updated_at) SELECT id, $1, 'invoice', 'EUR', 1, 0, 1, 'en', now(), now() FROM s RETURNING id),
 		p AS (INSERT INTO payment_services (id, seller_id, service, account_id, account_name, country, real, public_key, key_sealed, key_hint, missing, checked_at, connected_at) SELECT gen_random_uuid(), id, 'stripe', 'a', 'Ada', 'DE', true, 'p', 'k', 'h', '{}', now(), now() FROM s RETURNING id),
 		a AS (INSERT INTO payment_attempts (service_id, invoice_id, customer_id, currency, amount, real, created_at, looked_at) SELECT p.id, i.id, $1, 'EUR', 1, true, now(), now() FROM p, i RETURNING id)

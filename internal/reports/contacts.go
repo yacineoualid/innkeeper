@@ -18,6 +18,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/identity"
 	"github.com/yacineoualid/innkeeper/internal/sales"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
+	"github.com/yacineoualid/innkeeper/internal/sellers"
 	"github.com/yacineoualid/innkeeper/internal/setup"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
@@ -72,7 +73,7 @@ func hostOf(ctx context.Context, q *db.Queries, brand uuid.UUID) (host, error) {
 		return host{}, err
 	}
 	h := host{offered: setup.Has(i.Profile, setup.FeatureCustomers), language: usual, entered: &reportv1.ReportContacts{}}
-	seller, err := q.GetSeller(ctx)
+	seller, err := sellers.At(ctx, q, brand)
 	switch {
 	case store.IsNotFound(err):
 		b, err := setup.Business(ctx, q)
@@ -92,7 +93,7 @@ func hostOf(ctx context.Context, q *db.Queries, brand uuid.UUID) (host, error) {
 	h.name, h.brand = cmp.Or(name, h.name), email
 	if h.country == "DE" || h.country == "AT" {
 		h.language = "de"
-	} else if l, err := sales.UsualLanguage(ctx, q); err != nil {
+	} else if l, err := sales.UsualLanguage(ctx, q, seller.ID); err != nil {
 		return h, err
 	} else {
 		h.language = languageOr(l, usual)

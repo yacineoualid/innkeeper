@@ -2,18 +2,22 @@
 -- Addresses for new sites (ADR-0051, decision 22).
 
 -- name: GetNewSites :one
-SELECT * FROM new_sites;
+SELECT * FROM new_sites WHERE seller_id = @seller_id;
+
+-- name: AllNewSites :many
+-- Those of all sellers: nobody else can have a name below one of them.
+SELECT * FROM new_sites ORDER BY domain;
 
 -- name: SetNewSites :exec
-INSERT INTO new_sites (domain, updated_at) VALUES (@domain, @now)
-ON CONFLICT (id) DO UPDATE SET domain = excluded.domain, leads_here = false, found = '{}', problem = '', looked_at = NULL, updated_at = excluded.updated_at;
+INSERT INTO new_sites (seller_id, domain, updated_at) VALUES (@seller_id, @domain, @now)
+ON CONFLICT (seller_id) DO UPDATE SET domain = excluded.domain, leads_here = false, found = '{}', problem = '', looked_at = NULL, updated_at = excluded.updated_at;
 
 -- name: DeleteNewSites :execrows
-DELETE FROM new_sites;
+DELETE FROM new_sites WHERE seller_id = @seller_id;
 
 -- name: NewSitesLookedAt :execrows
 -- Nothing if the domain is another one by now.
-UPDATE new_sites SET leads_here = @leads_here, found = @found, problem = @problem, looked_at = @now::timestamptz WHERE domain = @domain;
+UPDATE new_sites SET leads_here = @leads_here, found = @found, problem = @problem, looked_at = @now::timestamptz WHERE seller_id = @seller_id AND domain = @domain;
 
 -- name: CountPreviews :one
 -- The sites that have an address below a domain.
@@ -32,7 +36,7 @@ SELECT EXISTS (SELECT 1 FROM sites WHERE preview = @name);
 SELECT coalesce((SELECT o.leads = 'used' AND oa.customer_id IS NULL FROM new_sites n
     JOIN zones o ON o.removed_at IS NULL AND right('.' || n.domain, length(o.name) + 1) = '.' || o.name
     JOIN hosting_accounts oa ON oa.id = o.account_id
-    ORDER BY length(o.name) DESC LIMIT 1), false)::boolean;
+    WHERE n.seller_id = @seller_id ORDER BY length(o.name) DESC LIMIT 1), false)::boolean;
 
 -- name: ProjectNameTaken :one
 SELECT EXISTS (SELECT 1 FROM hosting_accounts WHERE name = @name AND deleted_at IS NULL);

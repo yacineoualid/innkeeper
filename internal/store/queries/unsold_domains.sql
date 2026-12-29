@@ -17,7 +17,7 @@ ON CONFLICT (registrar_id, name) DO UPDATE SET ends_at = excluded.ends_at, locke
 -- name: ListUnsold :many
 -- With the customer in whose projects the name is already, if there is one and no other.
 SELECT sqlc.embed(u), r.kind AS registrar_kind, r.trial, c.id AS customer_id, coalesce(c.name, '')::text AS customer_name
-FROM unsold_domains u JOIN registrars r ON r.id = u.registrar_id AND r.disconnected_at IS NULL
+FROM unsold_domains u JOIN registrars r ON r.id = u.registrar_id AND r.disconnected_at IS NULL AND r.seller_id = @seller_id
 LEFT JOIN LATERAL (
     SELECT min(a.customer_id::text)::uuid AS id FROM (
         SELECT s.account_id FROM site_domains d JOIN sites s ON s.id = d.site_id WHERE d.name = u.name

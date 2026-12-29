@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect/v2"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -19,6 +20,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/billing/paper"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
 	"github.com/yacineoualid/innkeeper/internal/sales/period"
+	"github.com/yacineoualid/innkeeper/internal/sellers"
 	"github.com/yacineoualid/innkeeper/internal/setup"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
@@ -169,7 +171,7 @@ func (s *Service) ReadBillingSettings(ctx context.Context, _ *billingv1.ReadBill
 	if err := form.Open(ctx, q); err != nil {
 		return nil, s.fail(ctx, "read how bills are numbered", err)
 	}
-	seller, err := q.GetSeller(ctx)
+	seller, err := sellers.Asked(ctx, q)
 	if store.IsNotFound(err) {
 		return nil, errNoSeller
 	}
@@ -183,8 +185,9 @@ func (s *Service) ReadBillingSettings(ctx context.Context, _ *billingv1.ReadBill
 	return &billingv1.ReadBillingSettingsResponse{Settings: got.message(dayOf(got, seller, now)), Rule: ruleOf(seller.Country)}, nil
 }
 
+// parseSeries reads how papers are numbered. Whoever saves it says of which seller.
 func parseSeries(what string, in *billingv1.NumberSeries, now time.Time) (db.SaveInvoiceSeriesParams, error) {
-	out := db.SaveInvoiceSeriesParams{Prefix: strings.TrimSpace(in.GetPrefix()), Now: now}
+	out := db.SaveInvoiceSeriesParams{SellerID: uuid.Nil, Prefix: strings.TrimSpace(in.GetPrefix()), Now: now}
 	if !prefixLike.MatchString(strings.ReplaceAll(out.Prefix, yearWord, "")) || strings.Count(out.Prefix, yearWord) > 1 {
 		return out, form.Invalid("%s: enter up to 20 letters, digits, dots, hyphens and slashes before the number, and {year} once at most", what)
 	}
@@ -242,7 +245,7 @@ func (s *Service) SaveBillingSettings(ctx context.Context, req *billingv1.SaveBi
 		if err := form.Opened(i.Profile); err != nil {
 			return err
 		}
-		seller, err := q.GetSeller(ctx)
+		seller, err := sellers.Asked(ctx, q)
 		if store.IsNotFound(err) {
 			return errNoSeller
 		}

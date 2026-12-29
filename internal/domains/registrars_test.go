@@ -103,7 +103,7 @@ func TestNobodySells(t *testing.T) {
 		t.Errorf("where nothing is sold: %v", err)
 	}
 	h.exec(`UPDATE installation SET profile = 'commercial_shared'`)
-	h.exec(`DELETE FROM sellers`)
+	h.exec(`UPDATE sellers SET legal_name = ''`) // nobody has said who sells
 	if _, err := h.connect(atOpenprovider, openprovidertest.Username, openprovidertest.Password, false); connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "Seller") {
 		t.Errorf("without a seller: %v", err)
 	}

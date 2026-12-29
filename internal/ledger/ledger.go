@@ -77,9 +77,11 @@ func Debit(a Account, m money.Amount) Entry { return Entry{Account: a, Amount: m
 // Movement is something that happened with money.
 type Movement struct {
 	// Key says what it is about, such as "issue:" and an invoice's ID. Nothing moves twice
-	// for a key.
+	// for a key of a seller's.
 	Key  string
 	Kind Kind
+	// Seller is whose books it is in.
+	Seller uuid.UUID
 	// Customer is whose account it is on. Empty for none.
 	Customer uuid.UUID
 	// At is when it happened, and not when it is written down.
@@ -101,6 +103,9 @@ var (
 func (m Movement) check() error {
 	if m.Key == "" || m.Kind == "" || m.At.IsZero() {
 		return errors.New("a movement of money needs a key, a kind and a time")
+	}
+	if m.Seller == uuid.Nil {
+		return errors.New("a movement of money is in the books of a seller")
 	}
 	sums := map[string]money.Amount{}
 	for _, e := range m.Entries {
@@ -142,7 +147,7 @@ func Post(ctx context.Context, q *db.Queries, m Movement, now time.Time) error {
 	if m.Customer != uuid.Nil {
 		customer = &m.Customer
 	}
-	id, err := q.InsertMovement(ctx, db.InsertMovementParams{Key: m.Key, Kind: string(m.Kind), CustomerID: customer, HappenedAt: m.At, Now: now, By: m.By, Note: m.Note, UndoesID: m.Undoes})
+	id, err := q.InsertMovement(ctx, db.InsertMovementParams{SellerID: m.Seller, Key: m.Key, Kind: string(m.Kind), CustomerID: customer, HappenedAt: m.At, Now: now, By: m.By, Note: m.Note, UndoesID: m.Undoes})
 	if store.IsNotFound(err) {
 		return ErrDone
 	}

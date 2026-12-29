@@ -116,10 +116,10 @@ type Sold struct {
 	Registrar db.Registrar
 }
 
-// Sold returns the endings that are on sale, in the order in which people see them. Those of an
+// Sold returns the endings that a seller has on sale, in the order in which people see them. Those of an
 // account for trying out are only for the staff.
-func (s *Service) Sold(ctx context.Context, q *db.Queries, staff bool) ([]Sold, error) {
-	rows, err := q.EndingsOnSale(ctx, staff)
+func (s *Service) Sold(ctx context.Context, q *db.Queries, seller uuid.UUID, staff bool) ([]Sold, error) {
+	rows, err := q.EndingsOnSale(ctx, db.EndingsOnSaleParams{SellerID: seller, Staff: staff})
 	if err != nil {
 		return nil, err
 	}

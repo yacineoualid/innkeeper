@@ -150,7 +150,7 @@ func TestNameServersOfABrand(t *testing.T) {
 	leads := h.withNameServers("ns1.host.example", "ns2.host.example")
 	h.exec(`INSERT INTO name_server_copies (name, addresses, key_name, secret, created_at) VALUES ('ns3.host.example', '{203.0.113.53}', 'k', 's', now())`)
 	var blue uuid.UUID
-	if err := h.st.Pool().QueryRow(bg, `INSERT INTO brands (name, host, created_at, updated_at) VALUES ('Blue', 'panel.blue.example', now(), now()) RETURNING id`).Scan(&blue); err != nil {
+	if err := h.st.Pool().QueryRow(bg, `INSERT INTO brands (seller_id, name, host, created_at, updated_at) VALUES ((SELECT seller_id FROM brands WHERE host IS NULL), 'Blue', 'panel.blue.example', now(), now()) RETURNING id`).Scan(&blue); err != nil {
 		t.Fatal(err)
 	}
 	names := []string{"a.blue.example", "b.blue.example", "c.blue.example"}

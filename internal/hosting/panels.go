@@ -14,7 +14,6 @@ import (
 
 	hostingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1"
 	"github.com/yacineoualid/innkeeper/internal/hosting/site"
-	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
 
@@ -42,12 +41,14 @@ func (s *Service) MayBePanel(ctx context.Context, q *db.Queries, host string) er
 	if first, rest, _ := strings.Cut(host, "."); strings.HasSuffix("."+rest, "."+site.PreviewZone) && strings.Contains(first, "-") {
 		return invalid("names with a hyphen below " + site.PreviewZone + " are those of sites: choose one without a hyphen before the first dot")
 	}
-	n, err := q.GetNewSites(ctx)
-	if err != nil && !store.IsNotFound(err) {
+	made, err := q.AllNewSites(ctx)
+	if err != nil {
 		return err
 	}
-	if d := n.Domain; d != "" && (host == d || strings.HasSuffix(host, "."+d) || strings.HasSuffix(d, "."+host)) {
-		return invalid("names below " + d + " are made up for new sites: choose another")
+	for _, n := range made {
+		if d := n.Domain; host == d || strings.HasSuffix(host, "."+d) || strings.HasSuffix(d, "."+host) {
+			return invalid("names below " + d + " are made up for new sites: choose another")
+		}
 	}
 	if taken, err := q.HostTaken(ctx, host); err != nil {
 		return err

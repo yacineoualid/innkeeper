@@ -73,11 +73,11 @@ func (q *Queries) BilledByHand(ctx context.Context, invoiceID uuid.UUID) ([]Bill
 }
 
 const billsAutomatically = `-- name: BillsAutomatically :one
-SELECT EXISTS (SELECT 1 FROM billing_settings WHERE automatic)::boolean
+SELECT EXISTS (SELECT 1 FROM billing_settings WHERE seller_id = $1 AND automatic)::boolean
 `
 
-func (q *Queries) BillsAutomatically(ctx context.Context) (bool, error) {
-	row := q.db.QueryRow(ctx, billsAutomatically)
+func (q *Queries) BillsAutomatically(ctx context.Context, sellerID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, billsAutomatically, sellerID)
 	var column_1 bool
 	err := row.Scan(&column_1)
 	return column_1, err
@@ -96,15 +96,16 @@ func (q *Queries) CloseShopAfterRestore(ctx context.Context) (int64, error) {
 }
 
 const customersToBill = `-- name: CustomersToBill :many
-SELECT s.customer_id FROM subscriptions s LEFT JOIN domains d ON d.subscription_id = s.id
-WHERE s.ended_at IS NULL AND s.billed_to IS NOT NULL AND (s.ends_on IS NULL OR s.billed_to < s.ends_on)
-    AND (s.fresh OR s.billed_to < $1::date
-        OR least((d.ends_at AT TIME ZONE 'UTC')::date, s.billed_to + 1) <= $2::date AND s.billed_to < (d.ends_at AT TIME ZONE 'UTC')::date + 60)
+SELECT s.customer_id FROM subscriptions s JOIN products p ON p.id = s.product_id LEFT JOIN domains d ON d.subscription_id = s.id
+WHERE p.seller_id = $1 AND s.ended_at IS NULL AND s.billed_to IS NOT NULL AND (s.ends_on IS NULL OR s.billed_to < s.ends_on)
+    AND (s.fresh OR s.billed_to < $2::date
+        OR least((d.ends_at AT TIME ZONE 'UTC')::date, s.billed_to + 1) <= $3::date AND s.billed_to < (d.ends_at AT TIME ZONE 'UTC')::date + 60)
     AND EXISTS (SELECT 1 FROM product_prices c WHERE c.id = s.price_id AND (c.period <> 'once' OR s.fresh))
 GROUP BY s.customer_id ORDER BY min(s.billed_to), s.customer_id
 `
 
 type CustomersToBillParams struct {
+	SellerID      uuid.UUID
 	Before        time.Time
 	DomainsBefore time.Time
 }
@@ -114,7 +115,7 @@ type CustomersToBillParams struct {
 // which its next period begins if that is earlier: it was registered some days after it was ordered
 // (see renewBy).
 func (q *Queries) CustomersToBill(ctx context.Context, arg CustomersToBillParams) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, customersToBill, arg.Before, arg.DomainsBefore)
+	rows, err := q.db.Query(ctx, customersToBill, arg.SellerID, arg.Before, arg.DomainsBefore)
 	if err != nil {
 		return nil, err
 	}
@@ -143,12 +144,12 @@ func (q *Queries) DeleteBillingProblem(ctx context.Context, customerID uuid.UUID
 }
 
 const heldAfterRestore = `-- name: HeldAfterRestore :one
-SELECT EXISTS (SELECT 1 FROM billing_settings WHERE restored_from IS NOT NULL)::boolean
+SELECT EXISTS (SELECT 1 FROM billing_settings WHERE seller_id = $1 AND restored_from IS NOT NULL)::boolean
 `
 
 // Whether a backup was put back, and nobody has said yet that bills can come by themselves again.
-func (q *Queries) HeldAfterRestore(ctx context.Context) (bool, error) {
-	row := q.db.QueryRow(ctx, heldAfterRestore)
+func (q *Queries) HeldAfterRestore(ctx context.Context, sellerID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, heldAfterRestore, sellerID)
 	var column_1 bool
 	err := row.Scan(&column_1)
 	return column_1, err
@@ -158,7 +159,7 @@ const holdAutomaticBilling = `-- name: HoldAutomaticBilling :execrows
 UPDATE billing_settings SET automatic = false, restored_from = $1::timestamptz WHERE automatic
 `
 
-// Bills no longer come by themselves, as those since a backup are not known any more.
+// Nobody's bills come by themselves any longer, as those since a backup are not known any more.
 func (q *Queries) HoldAutomaticBilling(ctx context.Context, restoredFrom time.Time) (int64, error) {
 	result, err := q.db.Exec(ctx, holdAutomaticBilling, restoredFrom)
 	if err != nil {
@@ -178,7 +179,7 @@ func (q *Queries) HoldNumbers(ctx context.Context, restoredFrom time.Time) error
 }
 
 const listBillingProblems = `-- name: ListBillingProblems :many
-SELECT b.customer_id, b.problem, b.since, b.told_at, o.name AS customer_name FROM billing_problems b JOIN organizations o ON o.id = b.customer_id ORDER BY b.since, o.name
+SELECT b.customer_id, b.problem, b.since, b.told_at, b.seller_id, o.name AS customer_name FROM billing_problems b JOIN organizations o ON o.id = b.customer_id WHERE b.seller_id = $1 ORDER BY b.since, o.name
 `
 
 type ListBillingProblemsRow struct {
@@ -186,8 +187,8 @@ type ListBillingProblemsRow struct {
 	CustomerName   string
 }
 
-func (q *Queries) ListBillingProblems(ctx context.Context) ([]ListBillingProblemsRow, error) {
-	rows, err := q.db.Query(ctx, listBillingProblems)
+func (q *Queries) ListBillingProblems(ctx context.Context, sellerID uuid.UUID) ([]ListBillingProblemsRow, error) {
+	rows, err := q.db.Query(ctx, listBillingProblems, sellerID)
 	if err != nil {
 		return nil, err
 	}
@@ -200,6 +201,7 @@ func (q *Queries) ListBillingProblems(ctx context.Context) ([]ListBillingProblem
 			&i.BillingProblem.Problem,
 			&i.BillingProblem.Since,
 			&i.BillingProblem.ToldAt,
+			&i.BillingProblem.SellerID,
 			&i.CustomerName,
 		); err != nil {
 			return nil, err
@@ -235,9 +237,14 @@ LEFT JOIN price_changes r ON r.id = f.change_id
 LEFT JOIN product_prices n ON n.id = r.to_price_id
 LEFT JOIN vouchers v ON v.id = s.voucher_id
 LEFT JOIN domains d ON d.subscription_id = s.id
-WHERE s.ended_at IS NULL AND ($1::uuid IS NULL OR s.customer_id = $1)
+WHERE s.ended_at IS NULL AND ($1::uuid IS NULL OR s.customer_id = $1) AND ($2::uuid IS NULL OR p.seller_id = $2)
 ORDER BY o.name, s.customer_id, p.kind <> 'hosting', p.kind = 'other', s.started_at, s.id
 `
+
+type LivingSubscriptionsParams struct {
+	CustomerID *uuid.UUID
+	SellerID   *uuid.UUID
+}
 
 type LivingSubscriptionsRow struct {
 	Subscription    Subscription
@@ -260,10 +267,10 @@ type LivingSubscriptionsRow struct {
 	VoucherAmount   int64
 }
 
-// What a customer has, or all of them: hosting, then the extras for projects, then the rest.
+// What a customer has, or all of a seller's: hosting, then the extras for projects, then the rest.
 // A domain is known by its name, and not by its ending.
-func (q *Queries) LivingSubscriptions(ctx context.Context, customerID *uuid.UUID) ([]LivingSubscriptionsRow, error) {
-	rows, err := q.db.Query(ctx, livingSubscriptions, customerID)
+func (q *Queries) LivingSubscriptions(ctx context.Context, arg LivingSubscriptionsParams) ([]LivingSubscriptionsRow, error) {
+	rows, err := q.db.Query(ctx, livingSubscriptions, arg.CustomerID, arg.SellerID)
 	if err != nil {
 		return nil, err
 	}
@@ -351,7 +358,7 @@ func (q *Queries) MissedPayments(ctx context.Context, copiedAt time.Time) error 
 }
 
 const noteCopy = `-- name: NoteCopy :exec
-INSERT INTO billing_settings (seller_id, due_days, footer, updated_at, copied_at) SELECT id, $1::integer, '', $2::timestamptz, $2::timestamptz FROM sellers
+INSERT INTO billing_settings (seller_id, due_days, footer, updated_at, copied_at) SELECT id, $1::integer, '', $2::timestamptz, $2::timestamptz FROM sellers WHERE legal_name <> ''
 ON CONFLICT (seller_id) DO UPDATE SET copied_at = $2::timestamptz
 `
 
@@ -393,6 +400,31 @@ func (q *Queries) SaveAutomaticBilling(ctx context.Context, arg SaveAutomaticBil
 	return err
 }
 
+const sellersHeld = `-- name: SellersHeld :many
+SELECT seller_id FROM billing_settings WHERE restored_from IS NOT NULL
+`
+
+// The sellers of whom that is so.
+func (q *Queries) SellersHeld(ctx context.Context) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, sellersHeld)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var seller_id uuid.UUID
+		if err := rows.Scan(&seller_id); err != nil {
+			return nil, err
+		}
+		items = append(items, seller_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const setBilledTo = `-- name: SetBilledTo :exec
 UPDATE subscriptions SET billed_to = $1::date, anchor = $2::smallint, fresh = $3 WHERE id = $4
 `
@@ -415,18 +447,24 @@ func (q *Queries) SetBilledTo(ctx context.Context, arg SetBilledToParams) error 
 }
 
 const setBillingProblem = `-- name: SetBillingProblem :exec
-INSERT INTO billing_problems (customer_id, problem, since) VALUES ($1, $2, $3)
-ON CONFLICT (customer_id) DO UPDATE SET problem = $2, told_at = CASE WHEN billing_problems.problem = $2 THEN billing_problems.told_at END
+INSERT INTO billing_problems (customer_id, seller_id, problem, since) VALUES ($1, $2, $3, $4)
+ON CONFLICT (customer_id) DO UPDATE SET seller_id = $2, problem = $3, told_at = CASE WHEN billing_problems.problem = $3 THEN billing_problems.told_at END
 `
 
 type SetBillingProblemParams struct {
 	CustomerID uuid.UUID
+	SellerID   uuid.UUID
 	Problem    string
 	Now        time.Time
 }
 
 func (q *Queries) SetBillingProblem(ctx context.Context, arg SetBillingProblemParams) error {
-	_, err := q.db.Exec(ctx, setBillingProblem, arg.CustomerID, arg.Problem, arg.Now)
+	_, err := q.db.Exec(ctx, setBillingProblem,
+		arg.CustomerID,
+		arg.SellerID,
+		arg.Problem,
+		arg.Now,
+	)
 	return err
 }
 
@@ -446,10 +484,15 @@ func (q *Queries) SetCotermTo(ctx context.Context, arg SetCotermToParams) error 
 }
 
 const toldBillingProblems = `-- name: ToldBillingProblems :exec
-UPDATE billing_problems SET told_at = $1::timestamptz WHERE told_at IS NULL
+UPDATE billing_problems SET told_at = $1::timestamptz WHERE seller_id = $2 AND told_at IS NULL
 `
 
-func (q *Queries) ToldBillingProblems(ctx context.Context, now time.Time) error {
-	_, err := q.db.Exec(ctx, toldBillingProblems, now)
+type ToldBillingProblemsParams struct {
+	Now      time.Time
+	SellerID uuid.UUID
+}
+
+func (q *Queries) ToldBillingProblems(ctx context.Context, arg ToldBillingProblemsParams) error {
+	_, err := q.db.Exec(ctx, toldBillingProblems, arg.Now, arg.SellerID)
 	return err
 }

@@ -25,6 +25,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/plans"
 	"github.com/yacineoualid/innkeeper/internal/sales"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
+	"github.com/yacineoualid/innkeeper/internal/sellers"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -248,11 +249,15 @@ func (s *Service) customerBeside(ctx context.Context, q *db.Queries, id uuid.UUI
 	if plans.Held(ctx) {
 		return nil
 	}
-	today, err := sales.Today(ctx, q, s.cfg.Now())
+	seller, err := sellers.IDOf(ctx, q, id)
 	if err != nil {
 		return err
 	}
-	late, err := q.LateBills(ctx, db.LateBillsParams{Today: today, CustomerID: &id})
+	today, err := sales.Today(ctx, q, seller, s.cfg.Now())
+	if err != nil {
+		return err
+	}
+	late, err := q.LateBills(ctx, db.LateBillsParams{SellerID: seller, Today: today, CustomerID: &id})
 	if err != nil {
 		return err
 	}

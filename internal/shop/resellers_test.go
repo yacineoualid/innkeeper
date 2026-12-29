@@ -105,7 +105,7 @@ func TestNothingIsSoldAtAReseller(t *testing.T) {
 	h.one(`INSERT INTO resellers (organization_id, since) VALUES ($1, now()) RETURNING organization_id`, rosa)
 	at := func(name string, reseller *uuid.UUID) context.Context {
 		host := "panel." + strings.ToLower(name) + ".example"
-		id := h.one(`INSERT INTO brands (name, host, reseller_id, created_at, updated_at) VALUES ($1, $2, $3, now(), now()) RETURNING id`, name, host, reseller)
+		id := h.one(`INSERT INTO brands (seller_id, name, host, reseller_id, created_at, updated_at) VALUES ((SELECT seller_id FROM brands WHERE host IS NULL), $1, $2, $3, now(), now()) RETURNING id`, name, host, reseller)
 		return brands.With(t.Context(), brands.Brand{ID: id, Name: name, Host: host, URL: "https://" + host, OfReseller: reseller != nil})
 	}
 	for name, ctx := range map[string]context.Context{"Blue": at("Blue", nil), "Studio": at("Studio", &rosa)} {

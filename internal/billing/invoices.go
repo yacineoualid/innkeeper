@@ -28,6 +28,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/sales"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
 	"github.com/yacineoualid/innkeeper/internal/sales/period"
+	"github.com/yacineoualid/innkeeper/internal/sellers"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 	"github.com/yacineoualid/innkeeper/internal/tax"
@@ -389,7 +390,7 @@ func (s *Service) IssueInvoice(ctx context.Context, req *billingv1.IssueInvoiceR
 	}
 	if was, err := s.store.Queries().GetInvoice(ctx, id); err == nil {
 		// Whoever waits for the bank holds nobody's row.
-		if err := s.freshRates(ctx, was.Currency); err != nil {
+		if err := s.freshRates(ctx, customer, was.Currency); err != nil {
 			return nil, s.fail(ctx, "read the rates of exchange", err)
 		}
 	}
@@ -467,13 +468,13 @@ func (s *Service) issueDraft(ctx context.Context, tx pgx.Tx, q *db.Queries, cust
 		}
 	}
 	if !t.Gross.IsZero() {
-		m := ledger.Movement{Key: "issue:" + id.String(), Kind: ledger.Issued, Customer: customer, At: now, By: by, Entries: []ledger.Entry{{Account: ledger.Receivable, Invoice: &id, Amount: t.Gross}}}
+		m := ledger.Movement{Key: "issue:" + id.String(), Kind: ledger.Issued, Seller: deal.Seller.ID, Customer: customer, At: now, By: by, Entries: []ledger.Entry{{Account: ledger.Receivable, Invoice: &id, Amount: t.Gross}}}
 		m.Entries = append(m.Entries, nonzero(ledger.Income, neg(t.Net))...)
 		m.Entries = append(m.Entries, nonzero(ledger.Tax, neg(t.Tax))...)
 		if err := ledger.Post(ctx, q, m, now); err != nil {
 			return db.Invoice{}, "", err
 		}
-		if err := s.useCredit(ctx, q, customer, was.Currency, nil, "issue:"+id.String(), by, now, now); err != nil {
+		if err := s.useCredit(ctx, q, deal.Seller.ID, customer, was.Currency, nil, "issue:"+id.String(), by, now, now); err != nil {
 			return db.Invoice{}, "", err
 		}
 	}
@@ -483,7 +484,7 @@ func (s *Service) issueDraft(ctx context.Context, tx pgx.Tx, q *db.Queries, cust
 
 // readDeal is the deal with a customer today, which is a day where the seller is.
 func readDeal(ctx context.Context, q *db.Queries, customer uuid.UUID, now time.Time) (sales.Deal, settings, time.Time, error) {
-	seller, err := q.GetSeller(ctx)
+	seller, err := sellers.Of(ctx, q, customer)
 	if store.IsNotFound(err) {
 		return sales.Deal{}, settings{}, now, errNoSeller
 	}
@@ -558,6 +559,16 @@ func staff(ctx context.Context) bool {
 	return ok && p.Role != "" && p.Look == nil
 }
 
+// seenBy says of whom somebody sees what a customer had: a customer's people see all of it, also from a firm
+// that they bought from before, and whoever sells to them only their own. Nil is for all.
+func seenBy(ctx context.Context, q *db.Queries, customer uuid.UUID) (*uuid.UUID, error) {
+	if !staff(ctx) {
+		return nil, nil
+	}
+	id, err := sellers.IDOf(ctx, q, customer)
+	return &id, err
+}
+
 // ListInvoices implements the InvoiceService.
 func (s *Service) ListInvoices(ctx context.Context, req *billingv1.ListInvoicesRequest) (*billingv1.ListInvoicesResponse, error) {
 	customer, err := uuid.Parse(req.GetCustomerId())
@@ -568,7 +579,11 @@ func (s *Service) ListInvoices(ctx context.Context, req *billingv1.ListInvoicesR
 	if err := form.Open(ctx, q); err != nil {
 		return nil, s.fail(ctx, "list bills", err)
 	}
-	rows, err := q.ListInvoices(ctx, db.ListInvoicesParams{CustomerID: &customer, Drafts: staff(ctx), Now: now, Most: 1000})
+	whose, err := seenBy(ctx, q, customer)
+	if err != nil {
+		return nil, s.fail(ctx, "read who sells", err)
+	}
+	rows, err := q.ListInvoices(ctx, db.ListInvoicesParams{SellerID: whose, CustomerID: &customer, Drafts: staff(ctx), Now: now, Most: 1000})
 	if err != nil {
 		return nil, s.fail(ctx, "list bills", err)
 	}
@@ -591,13 +606,17 @@ func (s *Service) ListAllInvoices(ctx context.Context, req *billingv1.ListAllInv
 	}
 	// Whoever types % or _ means just that.
 	search = strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(search)
-	p := db.ListInvoicesParams{Drafts: true, Now: now, Most: pageOfInvoices + 1, Search: search, State: states[req.GetState()]}
+	seller, err := sellers.AskedID(ctx, q)
+	if err != nil {
+		return nil, s.fail(ctx, "read who sells", err)
+	}
+	p := db.ListInvoicesParams{SellerID: &seller, Drafts: true, Now: now, Most: pageOfInvoices + 1, Search: search, State: states[req.GetState()]}
 	if req.GetAfter() != "" {
 		id, err := uuid.Parse(req.GetAfter())
 		if err != nil {
 			return nil, errNoInvoice
 		}
-		last, err := q.ListInvoices(ctx, db.ListInvoicesParams{ID: &id, Drafts: true, Now: now, Most: 1})
+		last, err := q.ListInvoices(ctx, db.ListInvoicesParams{SellerID: &seller, ID: &id, Drafts: true, Now: now, Most: 1})
 		if err != nil {
 			return nil, s.fail(ctx, "list all bills", err)
 		}
@@ -666,7 +685,7 @@ func (s *Service) details(ctx context.Context, customer, id uuid.UUID, drafts bo
 
 // readDetails is details within what goes on in q. Without a customer, it is anybody's.
 func (s *Service) readDetails(ctx context.Context, q *db.Queries, customer *uuid.UUID, id uuid.UUID, drafts bool, now time.Time) (*billingv1.InvoiceDetails, error) {
-	rows, err := q.ListInvoices(ctx, db.ListInvoicesParams{CustomerID: customer, ID: &id, Drafts: drafts, Now: now, Most: 1})
+	rows, err := q.ListInvoices(ctx, db.ListInvoicesParams{SellerID: nil, CustomerID: customer, ID: &id, Drafts: drafts, Now: now, Most: 1})
 	if err != nil {
 		return nil, err
 	}
@@ -741,7 +760,7 @@ func (s *Service) readDetails(ctx context.Context, q *db.Queries, customer *uuid
 		return nil, err
 	}
 	if out.PayUrl != "" {
-		seller, set, err := s.sellerNow(ctx, q, now)
+		seller, set, err := sellerWith(ctx, q, i.SellerID, now)
 		if err != nil {
 			return nil, err
 		}
@@ -754,7 +773,7 @@ func (s *Service) readDetails(ctx context.Context, q *db.Queries, customer *uuid
 		}
 	}
 	out.PayCode = paper.PayCodeMessage(out)
-	notes, err := q.ListInvoices(ctx, db.ListInvoicesParams{CorrectsID: &id, Drafts: false, Now: now, Most: 1000})
+	notes, err := q.ListInvoices(ctx, db.ListInvoicesParams{SellerID: &i.SellerID, CorrectsID: &id, Drafts: false, Now: now, Most: 1000})
 	if err != nil {
 		return nil, err
 	}

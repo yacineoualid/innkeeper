@@ -12,6 +12,39 @@ import (
 	"github.com/google/uuid"
 )
 
+const allNewSites = `-- name: AllNewSites :many
+SELECT domain, leads_here, found, problem, looked_at, updated_at, seller_id FROM new_sites ORDER BY domain
+`
+
+// Those of all sellers: nobody else can have a name below one of them.
+func (q *Queries) AllNewSites(ctx context.Context) ([]NewSite, error) {
+	rows, err := q.db.Query(ctx, allNewSites)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []NewSite{}
+	for rows.Next() {
+		var i NewSite
+		if err := rows.Scan(
+			&i.Domain,
+			&i.LeadsHere,
+			&i.Found,
+			&i.Problem,
+			&i.LookedAt,
+			&i.UpdatedAt,
+			&i.SellerID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const countPreviews = `-- name: CountPreviews :one
 SELECT count(*) FROM sites WHERE removed_at IS NULL AND right(preview, length($1::text) + 1) = '.' || $1
 `
@@ -25,11 +58,11 @@ func (q *Queries) CountPreviews(ctx context.Context, domain string) (int64, erro
 }
 
 const deleteNewSites = `-- name: DeleteNewSites :execrows
-DELETE FROM new_sites
+DELETE FROM new_sites WHERE seller_id = $1
 `
 
-func (q *Queries) DeleteNewSites(ctx context.Context) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteNewSites)
+func (q *Queries) DeleteNewSites(ctx context.Context, sellerID uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteNewSites, sellerID)
 	if err != nil {
 		return 0, err
 	}
@@ -38,22 +71,22 @@ func (q *Queries) DeleteNewSites(ctx context.Context) (int64, error) {
 
 const getNewSites = `-- name: GetNewSites :one
 
-SELECT id, domain, leads_here, found, problem, looked_at, updated_at FROM new_sites
+SELECT domain, leads_here, found, problem, looked_at, updated_at, seller_id FROM new_sites WHERE seller_id = $1
 `
 
 // SPDX-License-Identifier: AGPL-3.0-only
 // Addresses for new sites (ADR-0051, decision 22).
-func (q *Queries) GetNewSites(ctx context.Context) (NewSite, error) {
-	row := q.db.QueryRow(ctx, getNewSites)
+func (q *Queries) GetNewSites(ctx context.Context, sellerID uuid.UUID) (NewSite, error) {
+	row := q.db.QueryRow(ctx, getNewSites, sellerID)
 	var i NewSite
 	err := row.Scan(
-		&i.ID,
 		&i.Domain,
 		&i.LeadsHere,
 		&i.Found,
 		&i.Problem,
 		&i.LookedAt,
 		&i.UpdatedAt,
+		&i.SellerID,
 	)
 	return i, err
 }
@@ -75,19 +108,19 @@ const newSitesHaveZone = `-- name: NewSitesHaveZone :one
 SELECT coalesce((SELECT o.leads = 'used' AND oa.customer_id IS NULL FROM new_sites n
     JOIN zones o ON o.removed_at IS NULL AND right('.' || n.domain, length(o.name) + 1) = '.' || o.name
     JOIN hosting_accounts oa ON oa.id = o.account_id
-    ORDER BY length(o.name) DESC LIMIT 1), false)::boolean
+    WHERE n.seller_id = $1 ORDER BY length(o.name) DESC LIMIT 1), false)::boolean
 `
 
 // Whether the DNS of the domain for new sites is here, and the host's.
-func (q *Queries) NewSitesHaveZone(ctx context.Context) (bool, error) {
-	row := q.db.QueryRow(ctx, newSitesHaveZone)
+func (q *Queries) NewSitesHaveZone(ctx context.Context, sellerID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, newSitesHaveZone, sellerID)
 	var column_1 bool
 	err := row.Scan(&column_1)
 	return column_1, err
 }
 
 const newSitesLookedAt = `-- name: NewSitesLookedAt :execrows
-UPDATE new_sites SET leads_here = $1, found = $2, problem = $3, looked_at = $4::timestamptz WHERE domain = $5
+UPDATE new_sites SET leads_here = $1, found = $2, problem = $3, looked_at = $4::timestamptz WHERE seller_id = $5 AND domain = $6
 `
 
 type NewSitesLookedAtParams struct {
@@ -95,6 +128,7 @@ type NewSitesLookedAtParams struct {
 	Found     []string
 	Problem   string
 	Now       time.Time
+	SellerID  uuid.UUID
 	Domain    string
 }
 
@@ -105,6 +139,7 @@ func (q *Queries) NewSitesLookedAt(ctx context.Context, arg NewSitesLookedAtPara
 		arg.Found,
 		arg.Problem,
 		arg.Now,
+		arg.SellerID,
 		arg.Domain,
 	)
 	if err != nil {
@@ -197,16 +232,17 @@ func (q *Queries) ProjectNameTaken(ctx context.Context, name string) (bool, erro
 }
 
 const setNewSites = `-- name: SetNewSites :exec
-INSERT INTO new_sites (domain, updated_at) VALUES ($1, $2)
-ON CONFLICT (id) DO UPDATE SET domain = excluded.domain, leads_here = false, found = '{}', problem = '', looked_at = NULL, updated_at = excluded.updated_at
+INSERT INTO new_sites (seller_id, domain, updated_at) VALUES ($1, $2, $3)
+ON CONFLICT (seller_id) DO UPDATE SET domain = excluded.domain, leads_here = false, found = '{}', problem = '', looked_at = NULL, updated_at = excluded.updated_at
 `
 
 type SetNewSitesParams struct {
-	Domain string
-	Now    time.Time
+	SellerID uuid.UUID
+	Domain   string
+	Now      time.Time
 }
 
 func (q *Queries) SetNewSites(ctx context.Context, arg SetNewSitesParams) error {
-	_, err := q.db.Exec(ctx, setNewSites, arg.Domain, arg.Now)
+	_, err := q.db.Exec(ctx, setNewSites, arg.SellerID, arg.Domain, arg.Now)
 	return err
 }

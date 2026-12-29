@@ -30,7 +30,7 @@ func (h *harness) cancels(r *billingv1.CancelRequest) *billingv1.CancelResponse 
 	h.asked = nil
 	res, err := h.s.Cancel(h.t.Context(), r)
 	h.ok("cancel", err)
-	h.ok("look at it", h.s.lookAtCancellations(h.ctx))
+	h.ok("look at it", h.s.LookAtCancellations(h.ctx))
 	for _, e := range h.asked {
 		if e.Type == eventReceipt {
 			h.ok("confirm it", h.s.deliver(h.ctx, e))
@@ -111,7 +111,7 @@ func TestCancellationPage(t *testing.T) {
 	h.asked = nil
 	_, err = h.s.Cancel(t.Context(), ask(&billingv1.CancelRequest{Contract: "Small"}))
 	h.ok("cancel", err)
-	h.ok("look at it", h.s.lookAtCancellations(h.ctx))
+	h.ok("look at it", h.s.LookAtCancellations(h.ctx))
 	for _, e := range h.asked {
 		_ = h.s.deliver(h.ctx, e)
 	}
@@ -270,7 +270,7 @@ func TestCancelStranger(t *testing.T) {
 		t.Errorf("%d went out", len(h.sent))
 	}
 	h.now = h.now.Add(time.Hour)
-	h.ok("look again", h.s.lookAtCancellations(h.ctx))
+	h.ok("look again", h.s.LookAtCancellations(h.ctx))
 	if h.number(`SELECT count(*) FROM cancellations WHERE state = 'new'`) != 0 {
 		t.Error("one waits for ever")
 	}

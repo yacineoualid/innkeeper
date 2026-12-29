@@ -33,6 +33,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
 	"github.com/yacineoualid/innkeeper/internal/sales/period"
 	"github.com/yacineoualid/innkeeper/internal/sales/withdrawal"
+	"github.com/yacineoualid/innkeeper/internal/sellers"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -187,20 +188,17 @@ func (h having) withdrawsAgain(id uuid.UUID) bool {
 	return !period.DayIn(h.zone, since).Before(again2027)
 }
 
-// tellRenewed writes to those whose 14 days begin again, on that day, in the morning.
-func (s *Service) tellRenewed(ctx context.Context) error {
+// tellRenewed writes to those customers of a seller whose 14 days begin again, on that day, in the
+// morning.
+func (s *Service) tellRenewed(ctx context.Context, seller db.Seller, set settings) error {
 	q, now := s.store.Queries(), s.now()
-	seller, set, err := s.sellerNow(ctx, q, now)
-	if c := connect.CodeOf(err); err != nil && (c == connect.CodeFailedPrecondition || c == connect.CodeNotFound) {
-		return nil // nothing is sold here
-	}
-	if err != nil || now.In(set.place).Hour() < lettersFrom {
-		return err
+	if now.In(set.place).Hour() < lettersFrom {
+		return nil
 	}
 	if ok, err := s.cfg.Emails(ctx, q); err != nil || !ok {
 		return err
 	}
-	customers, err := q.RenewalsToTell(ctx, dayOf(set, seller, now))
+	customers, err := q.RenewalsToTell(ctx, db.RenewalsToTellParams{SellerID: seller.ID, Today: dayOf(set, seller, now)})
 	if err != nil {
 		return err
 	}
@@ -333,20 +331,20 @@ func (s *Service) withdrawalPage(ctx context.Context, q *db.Queries, brand uuid.
 		return seller, set, ok, err
 	}
 	// A host elsewhere who tells customers in the EU how to withdraw has the page for it, too.
-	told, err := q.HasTextOf(ctx, "withdrawal")
+	told, err := q.HasTextOf(ctx, db.HasTextOfParams{SellerID: seller.ID, Role: "withdrawal"})
 	return seller, set, told, err
 }
 
-// Withdraws reports whether the page to withdraw is offered, for the shop.
+// Withdraws reports whether the page to withdraw is offered at the address at which somebody is, for the shop.
 func (s *Service) Withdraws(ctx context.Context, q *db.Queries) (bool, error) {
-	_, _, ok, err := s.withdrawalPage(ctx, q, brands.First)
+	_, _, ok, err := s.withdrawalPage(ctx, q, brands.Here(ctx).ID)
 	return ok, err
 }
 
-// LastToWithdraw is the last day on which somebody can withdraw from an order that was accepted
-// then, or false if they cannot.
-func (s *Service) LastToWithdraw(ctx context.Context, q *db.Queries, country string, firm bool, accepted time.Time) (time.Time, bool, error) {
-	seller, set, ok, err := s.withdrawalPage(ctx, q, brands.First)
+// LastToWithdraw is the last day on which somebody can withdraw from an order in the shop of a brand
+// that was accepted then, or false if they cannot.
+func (s *Service) LastToWithdraw(ctx context.Context, q *db.Queries, brand uuid.UUID, country string, firm bool, accepted time.Time) (time.Time, bool, error) {
+	seller, set, ok, err := s.withdrawalPage(ctx, q, brand)
 	if err != nil || !ok || firm || !withdrawal.Applies(country) {
 		return time.Time{}, false, err
 	}
@@ -371,7 +369,7 @@ func (s *Service) ReadWithdrawalPage(ctx context.Context, _ *billingv1.ReadWithd
 
 // Withdraw implements the WithdrawalService.
 func (s *Service) Withdraw(ctx context.Context, req *billingv1.WithdrawRequest) (*billingv1.WithdrawResponse, error) {
-	row := db.InsertWithdrawalParams{How: howPage, Language: req.GetLanguage(), Now: s.now()}
+	row := db.InsertWithdrawalParams{SellerID: uuid.Nil, How: howPage, Language: req.GetLanguage(), Now: s.now()}
 	if !paper.Known(row.Language) {
 		row.Language = paper.Usual
 	}
@@ -394,6 +392,7 @@ func (s *Service) Withdraw(ctx context.Context, req *billingv1.WithdrawRequest) 
 	if !ok {
 		return nil, errNoSeller
 	}
+	row.SellerID = seller.ID
 	tooMany := connect.NewError(connect.CodeResourceExhausted, "too many withdrawals came in from here: write an email to "+cmp.Or(seller.Email, hostName(seller)))
 	peer := auth.PeerAddr(ctx)
 	if ok, _ := s.cancels.Allow(peer); !ok {
@@ -441,13 +440,15 @@ func (s *Service) LookAtWithdrawals(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	errs := []error{s.tellRenewed(ctx)}
-	held, err := q.HeldAfterRestore(ctx)
-	if err != nil {
-		return err
-	}
+	errs := []error{s.each(ctx, s.tellRenewed)}
+	held := map[uuid.UUID]bool{}
 	for _, w := range all {
-		if held && w.State != withdrawalNew {
+		if _, known := held[w.SellerID]; !known {
+			if held[w.SellerID], err = q.HeldAfterRestore(ctx, w.SellerID); err != nil {
+				return err
+			}
+		}
+		if held[w.SellerID] && w.State != withdrawalNew {
 			continue // the numbers of the credit notes, and what was sent back, are not known any more
 		}
 		step := s.sendMoney
@@ -473,12 +474,12 @@ func (s *Service) findContract(ctx context.Context, id uuid.UUID) error {
 	if err != nil {
 		return err
 	}
-	customers, err := q.CustomersOfAddress(ctx, w.Email)
+	customers, err := q.CustomersOfAddress(ctx, db.CustomersOfAddressParams{SellerID: w.SellerID, Email: w.Email})
 	if err != nil {
 		return err
 	}
 	numbers := orderNumbers.FindAllString(strings.ToUpper(w.Contract), 5)
-	if ordered, err := q.CustomerOfOrder(ctx, numbers); err != nil {
+	if ordered, err := q.CustomerOfOrder(ctx, db.CustomerOfOrderParams{SellerID: w.SellerID, Numbers: numbers}); err != nil {
 		return err
 	} else if len(ordered) > 0 {
 		customers = ordered // it says which one
@@ -642,7 +643,7 @@ func (s *Service) withdrawn(ctx context.Context, q *db.Queries, x right, w db.Wi
 	}
 	if sum.money > 0 {
 		out.Back, out.Moving, out.By = units(sum.money, sum.currency), sum.moving, on.AddDate(0, 0, moneyDays)
-		rows, err := q.PaymentsToGiveBack(ctx, h.org.ID)
+		rows, err := q.PaymentsToGiveBack(ctx, db.PaymentsToGiveBackParams{SellerID: h.deal.Seller.ID, CustomerID: h.org.ID})
 		if err != nil {
 			return out, nil, err
 		}
@@ -917,7 +918,7 @@ func (s *Service) WithdrawFrom(ctx context.Context, req *billingv1.WithdrawFromR
 		if came != nil {
 			w = *came // it has its receipt already
 		} else {
-			if w, err = q.InsertWithdrawal(ctx, db.InsertWithdrawalParams{BrandID: h.org.BrandID, Now: h.now, How: inPanel, ByUser: &by.User, Name: who.Name, Contract: contract, Email: who.Email, Language: languageOf(h.deal, h.set)}); err != nil {
+			if w, err = q.InsertWithdrawal(ctx, db.InsertWithdrawalParams{SellerID: h.deal.Seller.ID, BrandID: h.org.BrandID, Now: h.now, How: inPanel, ByUser: &by.User, Name: who.Name, Contract: contract, Email: who.Email, Language: languageOf(h.deal, h.set)}); err != nil {
 				return err
 			}
 			if err := s.cfg.Publish(ctx, tx, jobs.Event{Type: eventWithdrawal, Subject: w.ID.String()}); err != nil {
@@ -997,11 +998,11 @@ func (s *Service) sendMoney(ctx context.Context, id uuid.UUID) error {
 		if err != nil || w.State != withdrawalDone || w.ToSend {
 			return err
 		}
-		credit, err := creditOf(ctx, q, org.ID, w.Currency)
+		credit, err := creditOf(ctx, q, w.SellerID, org.ID, w.Currency)
 		if err != nil {
 			return err
 		}
-		rows, err := q.PaymentsToGiveBack(ctx, org.ID)
+		rows, err := q.PaymentsToGiveBack(ctx, db.PaymentsToGiveBackParams{SellerID: w.SellerID, CustomerID: org.ID})
 		if err != nil {
 			return err
 		}
@@ -1015,7 +1016,7 @@ func (s *Service) sendMoney(ctx context.Context, id uuid.UUID) error {
 			if err != nil {
 				return err
 			}
-			r, err := s.leaves(ctx, q, uuid.NewSHA1(w.ID, fmt.Appendf(nil, "%s after %d", p.ID, w.Sent)), a, amount(n, w.Currency), nil, refundNew, w.ByUser, now)
+			r, err := s.leaves(ctx, q, w.SellerID, uuid.NewSHA1(w.ID, fmt.Appendf(nil, "%s after %d", p.ID, w.Sent)), a, amount(n, w.Currency), nil, refundNew, w.ByUser, now)
 			if err != nil {
 				return err
 			}
@@ -1101,7 +1102,12 @@ func (s *Service) receiptOf(ctx context.Context, id uuid.UUID) error {
 
 // ListWithdrawals implements the WithdrawalService.
 func (s *Service) ListWithdrawals(ctx context.Context, _ *billingv1.ListWithdrawalsRequest) (*billingv1.ListWithdrawalsResponse, error) {
-	rows, err := s.store.Queries().ListWithdrawals(ctx)
+	q := s.store.Queries()
+	seller, err := sellers.AskedID(ctx, q)
+	if err != nil {
+		return nil, s.fail(ctx, "read who sells", err)
+	}
+	rows, err := q.ListWithdrawals(ctx, seller)
 	if err != nil {
 		return nil, s.fail(ctx, "list withdrawals", err)
 	}

@@ -211,7 +211,7 @@ func (s *Service) ChangeSubscription(ctx context.Context, req *billingv1.ChangeS
 	}
 	if customer, err := uuid.Parse(req.GetCustomerId()); err == nil {
 		if currency, err := s.store.Queries().CurrencyOfCustomer(ctx, customer); err == nil {
-			if err := s.freshRates(ctx, currency); err != nil {
+			if err := s.freshRates(ctx, customer, currency); err != nil {
 				return nil, s.fail(ctx, "read the rates of exchange", err)
 			}
 		}

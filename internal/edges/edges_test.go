@@ -200,9 +200,13 @@ func TestPanels(t *testing.T) {
 		t.Errorf("without a brand: %q", got)
 	}
 	var red uuid.UUID
+	first, err := q.SellerOfBrand(bg, brands.First)
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, host := range []string{"panel.red.example", "my.blue.example"} {
 		var err error
-		if red, err = q.InsertBrand(bg, db.InsertBrandParams{Name: host, Host: host, Now: time.Now()}); err != nil {
+		if red, err = q.InsertBrand(bg, db.InsertBrandParams{SellerID: first.ID, Name: host, Host: host, Now: time.Now()}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -281,7 +285,7 @@ func TestNewSites(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	exec(`INSERT INTO new_sites (domain, leads_here, updated_at) VALUES ('sites.example.com', true, now())`)
+	exec(`INSERT INTO new_sites (seller_id, domain, leads_here, updated_at) VALUES ((SELECT seller_id FROM brands WHERE host IS NULL), 'sites.example.com', true, now())`)
 	account := uuid.New()
 	exec(`INSERT INTO hosting_accounts (id, name, node_id, cpu_percent, memory_bytes, processes, disk_bytes, created_at, updated_at) VALUES ($1, 'host', $2, 100, 1073741824, 100, 1073741824, now(), now())`, account, edge)
 	exec(`INSERT INTO zones (account_id, name, leads, serial, version, created_at, updated_at) VALUES ($1, 'example.com', 'used', 1, 1, now(), now())`, account)

@@ -22,7 +22,7 @@ import (
 func TestCustomersOfReseller(t *testing.T) {
 	h := newHarness(t)
 	h.relay = true
-	blue := h.one(`INSERT INTO brands (name, host, created_at, updated_at) VALUES ('Blue', 'panel.blue.example', now(), now()) RETURNING id`)
+	blue := h.one(`INSERT INTO brands (seller_id, name, host, created_at, updated_at) VALUES ((SELECT seller_id FROM brands WHERE host IS NULL), 'Blue', 'panel.blue.example', now(), now()) RETURNING id`)
 	large := h.one(`INSERT INTO plans (name, created_at, updated_at) VALUES ('Large', now(), now()) RETURNING id`)
 	much := h.one(`INSERT INTO reseller_plans (name, most_customers, largest_id, created_at, updated_at) VALUES ('Much', 52, $1, now(), now()) RETURNING id`, large)
 	reseller := func(name, owner string, brand uuid.UUID) string {

@@ -18,6 +18,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/money"
 	"github.com/yacineoualid/innkeeper/internal/plans"
+	"github.com/yacineoualid/innkeeper/internal/sellers"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -221,8 +222,9 @@ func counted(ctx context.Context, q *db.Queries, products ...uuid.UUID) (haves, 
 	return out, err
 }
 
-func (s *Service) products(ctx context.Context, q *db.Queries, id uuid.UUID) ([]*salesv1.Product, error) {
-	rows, err := q.ListProducts(ctx, id)
+// products are all of a seller, or one by its ID, whosever it is.
+func (s *Service) products(ctx context.Context, q *db.Queries, seller, id uuid.UUID) ([]*salesv1.Product, error) {
+	rows, err := q.ListProducts(ctx, db.ListProductsParams{SellerID: seller, ID: id})
 	if err != nil {
 		return nil, err
 	}
@@ -283,7 +285,7 @@ func (s *Service) products(ctx context.Context, q *db.Queries, id uuid.UUID) ([]
 
 // product is one as the contract has it, after a change.
 func (s *Service) product(ctx context.Context, id uuid.UUID) (*salesv1.Product, error) {
-	out, err := s.products(ctx, s.store.Queries(), id)
+	out, err := s.products(ctx, s.store.Queries(), uuid.Nil, id)
 	if err != nil {
 		return nil, s.fail(ctx, "read a product", err)
 	}
@@ -298,11 +300,15 @@ func (s *Service) ListProducts(ctx context.Context, _ *salesv1.ListProductsReque
 	q := s.store.Queries()
 	err := open(ctx, q)
 	out := &salesv1.ListProductsResponse{}
+	var seller uuid.UUID
 	if err == nil {
-		out.Products, err = s.products(ctx, q, uuid.Nil)
+		seller, err = sellers.AskedID(ctx, q)
 	}
 	if err == nil {
-		out.Language, err = UsualLanguage(ctx, q)
+		out.Products, err = s.products(ctx, q, seller, uuid.Nil)
+	}
+	if err == nil {
+		out.Language, err = UsualLanguage(ctx, q, seller)
 	}
 	if err != nil {
 		return nil, s.fail(ctx, "list the products", err)
@@ -425,11 +431,15 @@ func (s *Service) CreateProduct(ctx context.Context, req *salesv1.CreateProductR
 		if err != nil {
 			return err
 		}
-		usual, err := UsualLanguage(ctx, q)
+		seller, err := sellers.AskedID(ctx, q)
 		if err != nil {
 			return err
 		}
-		p, err := q.InsertProduct(ctx, db.InsertProductParams{Kind: kind, Name: d.name, Description: d.description, Language: usual, Shelf: d.shelf, PlanID: d.plan, ResellerPlanID: d.resellerPlan, ByHand: d.byHand, Now: now})
+		usual, err := UsualLanguage(ctx, q, seller)
+		if err != nil {
+			return err
+		}
+		p, err := q.InsertProduct(ctx, db.InsertProductParams{SellerID: seller, Kind: kind, Name: d.name, Description: d.description, Language: usual, Shelf: d.shelf, PlanID: d.plan, ResellerPlanID: d.resellerPlan, ByHand: d.byHand, Now: now})
 		if store.IsUniqueViolation(err) {
 			return errNameTaken
 		}

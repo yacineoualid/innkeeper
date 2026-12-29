@@ -26,6 +26,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/pay"
 	"github.com/yacineoualid/innkeeper/internal/sales"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
+	"github.com/yacineoualid/innkeeper/internal/sellers"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -435,7 +436,7 @@ func (s *Service) ReadOrder(ctx context.Context, req *shopv1.ReadOrderRequest) (
 // placed is an order for whoever placed it. Whoever has its address sees nothing of who that
 // is.
 func (s *Service) placed(ctx context.Context, q *db.Queries, o db.Order) (*shopv1.PlacedOrder, error) {
-	seller, err := q.GetSeller(ctx)
+	seller, err := sellers.ByID(ctx, q, o.SellerID)
 	if err == nil {
 		seller, err = brands.Seller(ctx, q, seller, o.BrandID)
 	}

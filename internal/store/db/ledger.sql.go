@@ -26,19 +26,25 @@ func (q *Queries) AccountIsOpen(ctx context.Context, customerID uuid.UUID) (bool
 }
 
 const creditOfCustomer = `-- name: CreditOfCustomer :many
-SELECT currency, (-sum(amount))::bigint AS credit
-FROM ledger_entries WHERE account = 'credit' AND customer_id = $1::uuid
-GROUP BY currency HAVING sum(amount) <> 0 ORDER BY currency
+SELECT e.currency, (-sum(e.amount))::bigint AS credit
+FROM ledger_entries e JOIN ledger_movements m ON m.id = e.movement_id
+WHERE m.seller_id = $1 AND e.account = 'credit' AND e.customer_id = $2::uuid
+GROUP BY e.currency HAVING sum(e.amount) <> 0 ORDER BY e.currency
 `
+
+type CreditOfCustomerParams struct {
+	SellerID   uuid.UUID
+	CustomerID uuid.UUID
+}
 
 type CreditOfCustomerRow struct {
 	Currency string
 	Credit   int64
 }
 
-// Money of a customer's that belongs to no invoice yet, by currency.
-func (q *Queries) CreditOfCustomer(ctx context.Context, customerID uuid.UUID) ([]CreditOfCustomerRow, error) {
-	rows, err := q.db.Query(ctx, creditOfCustomer, customerID)
+// Money of a customer's with a seller that belongs to no invoice yet, by currency.
+func (q *Queries) CreditOfCustomer(ctx context.Context, arg CreditOfCustomerParams) ([]CreditOfCustomerRow, error) {
+	rows, err := q.db.Query(ctx, creditOfCustomer, arg.SellerID, arg.CustomerID)
 	if err != nil {
 		return nil, err
 	}
@@ -58,7 +64,7 @@ func (q *Queries) CreditOfCustomer(ctx context.Context, customerID uuid.UUID) ([
 }
 
 const getMovement = `-- name: GetMovement :one
-SELECT m.id, m.key, m.kind, m.customer_id, m.happened_at, m.created_at, m.created_by, m.note, m.undoes_id, EXISTS (SELECT 1 FROM ledger_movements u WHERE u.undoes_id = m.id)::boolean AS taken_back,
+SELECT m.id, m.key, m.kind, m.customer_id, m.happened_at, m.created_at, m.created_by, m.note, m.undoes_id, m.seller_id, EXISTS (SELECT 1 FROM ledger_movements u WHERE u.undoes_id = m.id)::boolean AS taken_back,
     coalesce((SELECT e.account FROM ledger_entries e WHERE e.movement_id = m.id AND e.account IN ('bank', 'cash', 'gateway')), '')::text AS method,
     coalesce((SELECT e.currency FROM ledger_entries e WHERE e.movement_id = m.id LIMIT 1), '')::text AS currency,
     coalesce((SELECT sum(e.amount) FROM ledger_entries e WHERE e.movement_id = m.id AND e.account IN ('bank', 'cash', 'gateway')), 0)::bigint AS amount
@@ -75,6 +81,7 @@ type GetMovementRow struct {
 	CreatedBy  *uuid.UUID
 	Note       string
 	UndoesID   *uuid.UUID
+	SellerID   uuid.UUID
 	TakenBack  bool
 	Method     string
 	Currency   string
@@ -94,6 +101,7 @@ func (q *Queries) GetMovement(ctx context.Context, id uuid.UUID) (GetMovementRow
 		&i.CreatedBy,
 		&i.Note,
 		&i.UndoesID,
+		&i.SellerID,
 		&i.TakenBack,
 		&i.Method,
 		&i.Currency,
@@ -130,13 +138,14 @@ func (q *Queries) InsertEntry(ctx context.Context, arg InsertEntryParams) error 
 
 const insertMovement = `-- name: InsertMovement :one
 
-INSERT INTO ledger_movements (key, kind, customer_id, happened_at, created_at, created_by, note, undoes_id)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-ON CONFLICT (key) DO NOTHING
+INSERT INTO ledger_movements (seller_id, key, kind, customer_id, happened_at, created_at, created_by, note, undoes_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+ON CONFLICT (seller_id, key) DO NOTHING
 RETURNING id
 `
 
 type InsertMovementParams struct {
+	SellerID   uuid.UUID
 	Key        string
 	Kind       string
 	CustomerID *uuid.UUID
@@ -152,6 +161,7 @@ type InsertMovementParams struct {
 // No row if this happened already.
 func (q *Queries) InsertMovement(ctx context.Context, arg InsertMovementParams) (uuid.UUID, error) {
 	row := q.db.QueryRow(ctx, insertMovement,
+		arg.SellerID,
 		arg.Key,
 		arg.Kind,
 		arg.CustomerID,
@@ -167,7 +177,8 @@ func (q *Queries) InsertMovement(ctx context.Context, arg InsertMovementParams) 
 }
 
 const ledgerTotals = `-- name: LedgerTotals :many
-SELECT account, currency, sum(amount)::bigint AS total FROM ledger_entries GROUP BY account, currency ORDER BY currency, account
+SELECT e.account, e.currency, sum(e.amount)::bigint AS total FROM ledger_entries e JOIN ledger_movements m ON m.id = e.movement_id
+WHERE m.seller_id = $1 GROUP BY e.account, e.currency ORDER BY e.currency, e.account
 `
 
 type LedgerTotalsRow struct {
@@ -176,9 +187,9 @@ type LedgerTotalsRow struct {
 	Total    int64
 }
 
-// The sum of each account, by currency. All of a currency are zero together.
-func (q *Queries) LedgerTotals(ctx context.Context) ([]LedgerTotalsRow, error) {
-	rows, err := q.db.Query(ctx, ledgerTotals)
+// The sum of each account of a seller, by currency. All of a currency are zero together.
+func (q *Queries) LedgerTotals(ctx context.Context, sellerID uuid.UUID) ([]LedgerTotalsRow, error) {
+	rows, err := q.db.Query(ctx, ledgerTotals, sellerID)
 	if err != nil {
 		return nil, err
 	}
@@ -205,11 +216,16 @@ SELECT m.id, m.kind, m.happened_at, m.note, coalesce(u.name, '')::text AS by_nam
     coalesce(max(e.account) FILTER (WHERE e.account IN ('bank', 'cash', 'gateway')), '')::text AS method,
     coalesce((array_agg(e.invoice_id) FILTER (WHERE e.invoice_id IS NOT NULL))[1], '00000000-0000-0000-0000-000000000000')::uuid AS invoice_id
 FROM ledger_movements m JOIN ledger_entries e ON e.movement_id = m.id LEFT JOIN users u ON u.id = m.created_by
-WHERE m.customer_id = $1::uuid
+WHERE m.customer_id = $1::uuid AND ($2::uuid IS NULL OR m.seller_id = $2)
 GROUP BY m.id, u.name, e.currency
 ORDER BY (m.happened_at AT TIME ZONE 'UTC')::date DESC, max(e.id) DESC
 LIMIT 500
 `
+
+type ListMovementsParams struct {
+	CustomerID uuid.UUID
+	SellerID   *uuid.UUID
+}
 
 type ListMovementsRow struct {
 	ID         uuid.UUID
@@ -227,8 +243,8 @@ type ListMovementsRow struct {
 
 // What happened on a customer's account, the newest first: how much more they owe by it, or
 // less.
-func (q *Queries) ListMovements(ctx context.Context, customerID uuid.UUID) ([]ListMovementsRow, error) {
-	rows, err := q.db.Query(ctx, listMovements, customerID)
+func (q *Queries) ListMovements(ctx context.Context, arg ListMovementsParams) ([]ListMovementsRow, error) {
+	rows, err := q.db.Query(ctx, listMovements, arg.CustomerID, arg.SellerID)
 	if err != nil {
 		return nil, err
 	}
@@ -260,11 +276,16 @@ func (q *Queries) ListMovements(ctx context.Context, customerID uuid.UUID) ([]Li
 }
 
 const movementOfKey = `-- name: MovementOfKey :one
-SELECT id FROM ledger_movements WHERE key = $1
+SELECT id FROM ledger_movements WHERE seller_id = $1 AND key = $2
 `
 
-func (q *Queries) MovementOfKey(ctx context.Context, key string) (uuid.UUID, error) {
-	row := q.db.QueryRow(ctx, movementOfKey, key)
+type MovementOfKeyParams struct {
+	SellerID uuid.UUID
+	Key      string
+}
+
+func (q *Queries) MovementOfKey(ctx context.Context, arg MovementOfKeyParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, movementOfKey, arg.SellerID, arg.Key)
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
@@ -305,12 +326,13 @@ func (q *Queries) OwedForInvoices(ctx context.Context, invoiceIds []uuid.UUID) (
 const paidForInvoices = `-- name: PaidForInvoices :many
 SELECT e.invoice_id::uuid AS invoice_id, (-sum(e.amount))::bigint AS paid
 FROM ledger_entries e JOIN ledger_movements m ON m.id = e.movement_id
-WHERE e.account = 'receivable' AND e.customer_id = $1::uuid AND e.currency = $2 AND m.kind IN ('applied', 'taken_back')
+WHERE m.seller_id = $1 AND e.account = 'receivable' AND e.customer_id = $2::uuid AND e.currency = $3 AND m.kind IN ('applied', 'taken_back')
 GROUP BY e.invoice_id HAVING sum(e.amount) < 0
 ORDER BY max(e.id) DESC
 `
 
 type PaidForInvoicesParams struct {
+	SellerID   uuid.UUID
 	CustomerID uuid.UUID
 	Currency   string
 }
@@ -323,7 +345,7 @@ type PaidForInvoicesRow struct {
 // What was paid for a customer's invoices in a currency, by money or credit, the last one
 // first.
 func (q *Queries) PaidForInvoices(ctx context.Context, arg PaidForInvoicesParams) ([]PaidForInvoicesRow, error) {
-	rows, err := q.db.Query(ctx, paidForInvoices, arg.CustomerID, arg.Currency)
+	rows, err := q.db.Query(ctx, paidForInvoices, arg.SellerID, arg.CustomerID, arg.Currency)
 	if err != nil {
 		return nil, err
 	}

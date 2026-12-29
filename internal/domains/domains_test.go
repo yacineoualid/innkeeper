@@ -102,7 +102,7 @@ func newHarness(t *testing.T) *harness {
 		StartGiven: sales.New(h.st, sales.Config{Now: func() time.Time { return h.now }}, slog.New(slog.DiscardHandler)).StartGiven,
 	}, slog.New(slog.NewTextHandler(&h.logged, nil)))
 	h.exec(`UPDATE installation SET profile = 'commercial_shared', setup_finished_at = now()`)
-	h.exec(`INSERT INTO sellers (legal_name, trade_name, address_lines, city, country, email, currency, created_at, updated_at) VALUES ('Ada Hosting GmbH', 'Ada Hosting', '{x}', 'Berlin', 'DE', 'hello@ada.example', 'EUR', now(), now())`)
+	h.exec(`UPDATE sellers SET (legal_name, trade_name, address_lines, city, country, email, currency, created_at, updated_at) = ROW('Ada Hosting GmbH', 'Ada Hosting', '{x}', 'Berlin', 'DE', 'hello@ada.example', 'EUR', now(), now())`)
 	var user uuid.UUID
 	h.ok(h.st.Pool().QueryRow(t.Context(), `INSERT INTO users (email, name, webauthn_handle) VALUES ('ada@example.com', 'Ada', 'a') RETURNING id`).Scan(&user))
 	h.ctx = auth.WithPrincipal(t.Context(), &auth.Principal{UserID: user, Name: "Ada", Role: auth.RoleOwner})

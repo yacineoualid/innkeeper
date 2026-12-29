@@ -25,6 +25,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/sales"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
 	"github.com/yacineoualid/innkeeper/internal/sales/period"
+	"github.com/yacineoualid/innkeeper/internal/sellers"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -81,7 +82,7 @@ func (s *Service) having(ctx context.Context, q *db.Queries, org db.Organization
 		return h, err
 	}
 	h.zone = period.Zone(h.set.zone, h.deal.Seller.Country)
-	if h.all, err = q.LivingSubscriptions(ctx, &org.ID); err != nil {
+	if h.all, err = q.LivingSubscriptions(ctx, db.LivingSubscriptionsParams{SellerID: &h.deal.Seller.ID, CustomerID: &org.ID}); err != nil {
 		return h, err
 	}
 	// What they get to read has the names that they know.
@@ -349,7 +350,7 @@ func (s *Service) toBuyer(ctx context.Context, customer uuid.UUID, subject, text
 	if err != nil {
 		return err
 	}
-	seller, err := q.GetSeller(ctx)
+	seller, err := sellers.Of(ctx, q, customer)
 	if err != nil {
 		return err
 	}
@@ -784,7 +785,7 @@ func (s *Service) tellMoneyBack(ctx context.Context, tx pgx.Tx, q *db.Queries, h
 	if _, err := q.CurrencyOfCustomer(ctx, h.org.ID); !store.IsNotFound(err) {
 		return err // they still have something
 	}
-	all, err := q.CreditOfCustomer(ctx, h.org.ID)
+	all, err := q.CreditOfCustomer(ctx, db.CreditOfCustomerParams{SellerID: h.deal.Seller.ID, CustomerID: h.org.ID})
 	if err != nil {
 		return err
 	}
@@ -840,11 +841,11 @@ func (s *Service) endDue(ctx context.Context, customer uuid.UUID) error {
 // ListEndings implements the EndingService.
 func (s *Service) ListEndings(ctx context.Context, _ *billingv1.ListEndingsRequest) (*billingv1.ListEndingsResponse, error) {
 	q := s.store.Queries()
-	_, set, err := s.sellerNow(ctx, q, s.now())
+	seller, set, err := asked(ctx, q, s.now())
 	if err != nil {
 		return nil, s.fail(ctx, "list what ends", err)
 	}
-	rows, err := q.ListEndings(ctx)
+	rows, err := q.ListEndings(ctx, seller.ID)
 	if err != nil {
 		return nil, s.fail(ctx, "list what ends", err)
 	}
@@ -859,7 +860,7 @@ func (s *Service) ListEndings(ctx context.Context, _ *billingv1.ListEndingsReque
 		}
 		out.Endings = append(out.Endings, m)
 	}
-	money, err := q.MoneyToSendBack(ctx)
+	money, err := q.MoneyToSendBack(ctx, seller.ID)
 	if err != nil {
 		return nil, s.fail(ctx, "list what the host owes", err)
 	}
@@ -880,7 +881,7 @@ func (s *Service) SaveEndingRules(ctx context.Context, req *billingv1.SaveEnding
 		if err := form.KeepOpen(ctx, q); err != nil {
 			return err
 		}
-		seller, err := q.GetSeller(ctx)
+		seller, err := sellers.Asked(ctx, q)
 		if store.IsNotFound(err) {
 			return errNoSeller
 		}

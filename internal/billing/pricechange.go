@@ -19,6 +19,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/sales"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
 	"github.com/yacineoualid/innkeeper/internal/sales/period"
+	"github.com/yacineoualid/innkeeper/internal/sellers"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 	"github.com/yacineoualid/innkeeper/internal/tax"
@@ -91,14 +92,14 @@ func (s *Service) StartPriceChange(ctx context.Context, req *billingv1.StartPric
 	out := &billingv1.StartPriceChangeResponse{}
 	err = s.tx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		out.Asked, out.Told, out.LeftOut = 0, 0, 0
-		seller, set, err := s.sellerNow(ctx, q, s.now())
-		if err != nil {
-			return err
-		}
 		old, err := q.GetPriceOfProduct(ctx, from)
 		if store.IsNotFound(err) {
 			return errNoPrice
 		}
+		if err != nil {
+			return err
+		}
+		seller, set, err := sellerWith(ctx, q, old.Product.SellerID, s.now())
 		if err != nil {
 			return err
 		}
@@ -214,7 +215,11 @@ func (s *Service) priceLetter(h having, r db.LivingSubscriptionsRow, from, to db
 // ListPriceChanges implements the PriceChangeService.
 func (s *Service) ListPriceChanges(ctx context.Context, _ *billingv1.ListPriceChangesRequest) (*billingv1.ListPriceChangesResponse, error) {
 	q := s.store.Queries()
-	rows, err := q.ListPriceChanges(ctx)
+	seller, err := sellers.AskedID(ctx, q)
+	if err != nil {
+		return nil, s.fail(ctx, "read who sells", err)
+	}
+	rows, err := q.ListPriceChanges(ctx, seller)
 	if err != nil {
 		return nil, s.fail(ctx, "list changes of prices", err)
 	}
@@ -315,7 +320,7 @@ func (s *Service) SaveReminders(ctx context.Context, req *billingv1.SaveReminder
 		if err := form.KeepOpen(ctx, q); err != nil {
 			return err
 		}
-		seller, err := q.GetSeller(ctx)
+		seller, err := sellers.Asked(ctx, q)
 		if store.IsNotFound(err) {
 			return errNoSeller
 		}

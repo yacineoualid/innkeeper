@@ -14,6 +14,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/identity"
 	"github.com/yacineoualid/innkeeper/internal/money"
+	"github.com/yacineoualid/innkeeper/internal/sellers"
 	"github.com/yacineoualid/innkeeper/internal/setup"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
@@ -134,7 +135,7 @@ func (s *Service) ReadSeller(ctx context.Context, _ *salesv1.ReadSellerRequest) 
 	if err := open(ctx, q); err != nil {
 		return nil, s.fail(ctx, "read the seller", err)
 	}
-	row, err := q.GetSeller(ctx)
+	row, err := sellers.Asked(ctx, q)
 	if err == nil {
 		return &salesv1.ReadSellerResponse{Seller: sellerMessage(row)}, nil
 	}
@@ -180,19 +181,13 @@ func (s *Service) SaveSeller(ctx context.Context, req *salesv1.SaveSellerRequest
 		if err := opened(i.Profile); err != nil {
 			return err
 		}
-		was, err := q.GetSeller(ctx)
-		switch {
-		case store.IsNotFound(err):
-			saved, err = q.InsertSeller(ctx, db.InsertSellerParams{
-				LegalName: want.LegalName, TradeName: want.TradeName, AddressLines: want.AddressLines, Postcode: want.Postcode, City: want.City,
-				Region: want.Region, Country: want.Country, Email: want.Email, Phone: want.Phone, TaxNumber: want.TaxNumber, Registration: want.Registration,
-				BankHolder: want.BankHolder, BankNumber: want.BankNumber, BankCode: want.BankCode, BankName: want.BankName, Currency: want.Currency, Now: want.Now,
-			})
-		case err == nil:
-			want.ID = was.ID
-			saved, err = q.UpdateSeller(ctx, want)
+		// It is there from the start, and says nothing until now.
+		was, err := sellers.Asked(ctx, q)
+		if err != nil && !store.IsNotFound(err) {
+			return err
 		}
-		if err != nil {
+		want.ID = was.ID
+		if saved, err = q.UpdateSeller(ctx, want); err != nil {
 			return err
 		}
 		return s.record(ctx, q, by, audit.ActionSellerSaved, "seller", saved.ID, want.Now, sellerDetails(was, saved))

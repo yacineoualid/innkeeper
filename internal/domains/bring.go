@@ -231,8 +231,8 @@ type Movable struct {
 
 // LookAtMove says whether a domain can be moved here, and where it leads. An error for them is a
 // *OrderError.
-func (s *Service) LookAtMove(ctx context.Context, q *db.Queries, customer uuid.UUID, staff bool, name string, may func() error) (Movable, error) {
-	w, err := s.Want(ctx, q, staff, name, true, may)
+func (s *Service) LookAtMove(ctx context.Context, q *db.Queries, seller, customer uuid.UUID, staff bool, name string, may func() error) (Movable, error) {
+	w, err := s.Want(ctx, q, seller, staff, name, true, may)
 	if err != nil || s.cfg.Hosting == nil {
 		return Movable{Wanted: w}, err
 	}

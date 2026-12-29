@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"time"
 
@@ -51,11 +52,7 @@ func (s *Service) follow(ctx context.Context, o db.Order, payment pay.Payment) e
 		return s.goOn(ctx, o, payment)
 	case pay.Moving:
 		q := s.store.Queries()
-		seller, err := q.GetSeller(ctx)
-		if err != nil {
-			return err
-		}
-		set, err := q.GetShopSettings(ctx, seller.ID)
+		set, err := q.GetShopSettings(ctx, o.SellerID)
 		if err != nil && !store.IsNotFound(err) {
 			return err
 		}
@@ -152,7 +149,7 @@ func (s *Service) accept(ctx context.Context, id uuid.UUID, payment *pay.Payment
 		case by == nil && o.State != orderOpen && o.State != orderMoving:
 			return nil // somebody was faster
 		}
-		if held, err := q.HeldAfterRestore(ctx); err != nil {
+		if held, err := q.HeldAfterRestore(ctx, o.SellerID); err != nil {
 			return err
 		} else if held && by != nil {
 			return errHeld
@@ -373,19 +370,17 @@ func (s *Service) Tend(ctx context.Context) error {
 	} else if err != nil {
 		return err
 	}
-	// After a restore, nobody knows the numbers of bills, nor which transfers came since.
-	held, err := q.HeldAfterRestore(ctx)
+	// After a restore, nobody knows the numbers of a seller's bills, nor which transfers came since.
+	held, err := q.SellersHeld(ctx)
 	if err != nil {
 		return err
 	}
-	var ids []uuid.UUID
-	if !held {
-		if ids, err = q.OrdersToLookAt(ctx, db.OrdersToLookAtParams{Before: now.Add(-payWithin), MovingBefore: now.Add(-lookEvery)}); err != nil {
-			return err
-		}
+	due, err := q.OrdersToLookAt(ctx, db.OrdersToLookAtParams{Before: now.Add(-payWithin), MovingBefore: now.Add(-lookEvery), Held: held})
+	if err != nil {
+		return err
 	}
 	var failed []error
-	for _, id := range ids {
+	for _, id := range due {
 		if err := s.look(ctx, id); err != nil {
 			failed = append(failed, err)
 		}
@@ -400,7 +395,7 @@ func (s *Service) Tend(ctx context.Context) error {
 			err = s.lapse(ctx, w.ID, false)
 		case w.Owed <= 0:
 			err = s.arrived(ctx, w.ID)
-		case w.AcceptedAt.Before(now.Add(-transferIn)) && !held:
+		case w.AcceptedAt.Before(now.Add(-transferIn)) && !slices.Contains(held, w.SellerID):
 			err = s.lapse(ctx, w.ID, true)
 		default:
 			continue

@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"google.golang.org/protobuf/encoding/protojson"
 
 	billingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/billing/v1"
@@ -82,7 +83,7 @@ func (s *Service) exportBooks(ctx context.Context, req *billingv1.ExportBooksReq
 		return err
 	}
 	q := s.store.Queries()
-	_, set, err := s.sellerNow(ctx, q, s.now())
+	seller, set, err := asked(ctx, q, s.now())
 	if err != nil {
 		return s.fail(ctx, "read who sells", err)
 	}
@@ -90,7 +91,7 @@ func (s *Service) exportBooks(ctx context.Context, req *billingv1.ExportBooksReq
 	z := zip.NewWriter(out)
 	for _, f := range []struct {
 		name  string
-		write func(context.Context, *db.Queries, table, time.Time, time.Time) error
+		write func(context.Context, *db.Queries, uuid.UUID, table, time.Time, time.Time) error
 	}{{"bills.csv", writeBills}, {"ledger.csv", writeLedger}} {
 		w, err := z.Create(f.name)
 		if err != nil {
@@ -98,7 +99,7 @@ func (s *Service) exportBooks(ctx context.Context, req *billingv1.ExportBooksReq
 		}
 		t, err := newTable(w, set.language)
 		if err == nil {
-			err = f.write(ctx, q, t, first, last)
+			err = f.write(ctx, q, seller.ID, t, first, last)
 		}
 		if err == nil {
 			t.Flush()
@@ -109,7 +110,7 @@ func (s *Service) exportBooks(ctx context.Context, req *billingv1.ExportBooksReq
 		}
 	}
 	if req.GetPapers() {
-		if err := writePapers(ctx, q, z, first, last); err != nil {
+		if err := writePapers(ctx, q, seller.ID, z, first, last); err != nil {
 			return s.fail(ctx, "write the papers", err)
 		}
 	}
@@ -136,8 +137,8 @@ func (s sender) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-func writePapers(ctx context.Context, q *db.Queries, z *zip.Writer, first, last time.Time) error {
-	all, err := q.PapersOfTime(ctx, db.PapersOfTimeParams{First: first, Last: last})
+func writePapers(ctx context.Context, q *db.Queries, seller uuid.UUID, z *zip.Writer, first, last time.Time) error {
+	all, err := q.PapersOfTime(ctx, db.PapersOfTimeParams{SellerID: seller, First: first, Last: last})
 	if err != nil {
 		return err
 	}
@@ -159,8 +160,8 @@ func writePapers(ctx context.Context, q *db.Queries, z *zip.Writer, first, last 
 	return nil
 }
 
-func writeBills(ctx context.Context, q *db.Queries, t table, first, last time.Time) error {
-	rows, err := q.BooksOfPapers(ctx, db.BooksOfPapersParams{First: first, Last: last})
+func writeBills(ctx context.Context, q *db.Queries, seller uuid.UUID, t table, first, last time.Time) error {
+	rows, err := q.BooksOfPapers(ctx, db.BooksOfPapersParams{SellerID: seller, First: first, Last: last})
 	if err != nil {
 		return err
 	}
@@ -195,8 +196,8 @@ func writeBills(ctx context.Context, q *db.Queries, t table, first, last time.Ti
 	return nil
 }
 
-func writeLedger(ctx context.Context, q *db.Queries, t table, first, last time.Time) error {
-	rows, err := q.BooksOfLedger(ctx, db.BooksOfLedgerParams{First: first, Last: last})
+func writeLedger(ctx context.Context, q *db.Queries, seller uuid.UUID, t table, first, last time.Time) error {
+	rows, err := q.BooksOfLedger(ctx, db.BooksOfLedgerParams{SellerID: seller, First: first, Last: last})
 	if err != nil {
 		return err
 	}

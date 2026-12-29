@@ -38,7 +38,7 @@ func (h *harness) bill(customer, subscription uuid.UUID, number string, days int
 // moves writes a movement of what a customer owes on a bill.
 func (h *harness) moves(customer, invoice uuid.UUID, kind string, units int64) {
 	h.t.Helper()
-	h.exec(`WITH e AS (INSERT INTO ledger_movements (key, kind, customer_id, happened_at, created_at) VALUES ($4 || $1::uuid::text, CASE $4::text WHEN 'issue' THEN 'issued' ELSE 'received' END, $2, now(), now()) RETURNING id)
+	h.exec(`WITH e AS (INSERT INTO ledger_movements (seller_id, key, kind, customer_id, happened_at, created_at) VALUES ((SELECT seller_id FROM brands WHERE host IS NULL), $4 || $1::uuid::text, CASE $4::text WHEN 'issue' THEN 'issued' ELSE 'received' END, $2, now(), now()) RETURNING id)
 		INSERT INTO ledger_entries (movement_id, account, currency, amount, customer_id, invoice_id) SELECT id, 'receivable', 'EUR', $3::bigint, $2::uuid, $1::uuid FROM e
 		UNION ALL SELECT id, CASE $4::text WHEN 'issue' THEN 'income' ELSE 'bank' END, 'EUR', -$3::bigint, $2::uuid, NULL FROM e`, invoice, customer, units, kind)
 }

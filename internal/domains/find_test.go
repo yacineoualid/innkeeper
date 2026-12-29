@@ -68,7 +68,7 @@ func TestFree(t *testing.T) {
 	h.both()
 	h.sells("com", "de", "eu") // com and eu at OpenSRS, de at Openprovider
 	h.opensrs.World.Set(func(w *registrartest.World) { w.Put("tulips.com", registrartest.Elsewhere{}); w.Premium("tulips.eu") })
-	sold, err := h.s.Sold(t.Context(), h.st.Queries(), false)
+	sold, err := h.s.Sold(t.Context(), h.st.Queries(), h.first(), false)
 	h.ok(err)
 	want := func(when string, all ...registrar.Free) {
 		t.Helper()
@@ -100,14 +100,14 @@ func TestFree(t *testing.T) {
 	}
 	// Those of an account for trying out are for the staff.
 	h.exec(`UPDATE registrars SET trial = true WHERE kind = 'opensrs'`)
-	if sold, err = h.s.Sold(t.Context(), h.st.Queries(), false); err != nil || len(sold) != 1 {
+	if sold, err = h.s.Sold(t.Context(), h.st.Queries(), h.first(), false); err != nil || len(sold) != 1 {
 		t.Errorf("customers see %d endings, %v", len(sold), err)
 	}
-	if sold, err = h.s.Sold(t.Context(), h.st.Queries(), true); err != nil || len(sold) != 3 {
+	if sold, err = h.s.Sold(t.Context(), h.st.Queries(), h.first(), true); err != nil || len(sold) != 3 {
 		t.Errorf("the staff see %d endings, %v", len(sold), err)
 	}
 	h.exec(`UPDATE registrars SET problem = 'x', problem_since = now()`)
-	if sold, err = h.s.Sold(t.Context(), h.st.Queries(), true); err != nil || len(sold) != 0 {
+	if sold, err = h.s.Sold(t.Context(), h.st.Queries(), h.first(), true); err != nil || len(sold) != 0 {
 		t.Errorf("with a problem, %d endings are on sale, %v", len(sold), err)
 	}
 }

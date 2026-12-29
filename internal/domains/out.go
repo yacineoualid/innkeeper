@@ -120,7 +120,7 @@ func (s *Service) contractOf(ctx context.Context, q *db.Queries, id uuid.UUID) (
 	if err != nil {
 		return c, false, err
 	}
-	unpaid, err := q.RenewUnpaidDomains(ctx)
+	unpaid, err := renewsUnpaid(ctx, q)
 	if err != nil {
 		return c, false, err
 	}

@@ -14,9 +14,11 @@ import (
 	salesv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1"
 	shopv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/shop/v1"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/domains"
 	"github.com/yacineoualid/innkeeper/internal/sales"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
+	"github.com/yacineoualid/innkeeper/internal/sellers"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -33,6 +35,16 @@ type own struct {
 	user     uuid.UUID
 	// key is the ID that their page made up for the order.
 	key uuid.UUID
+}
+
+// theirs has all that follows happen at the address of a customer's brand: they order from whoever sells
+// to them, also if somebody of the staff looks as them from another address.
+func (s *Service) theirs(ctx context.Context, q *db.Queries, c own) (context.Context, error) {
+	if s.cfg.Brands == nil {
+		return ctx, nil
+	}
+	b, err := s.cfg.Brands.OfCustomer(ctx, q, c.org.ID)
+	return brands.With(ctx, b), err
 }
 
 // ofCustomer returns a customer with what their bills say. The problem says why they cannot order
@@ -72,7 +84,11 @@ func (s *Service) waits(ctx context.Context, q *db.Queries, org db.Organization)
 	if org.ResellerID != nil {
 		return &notFromUs, nil
 	}
-	if held, err := q.HeldAfterRestore(ctx); err != nil || held {
+	seller, err := sellers.IDOf(ctx, q, customer)
+	if err != nil {
+		return nil, err
+	}
+	if held, err := q.HeldAfterRestore(ctx, seller); err != nil || held {
 		return &numbersWait, err
 	}
 	if waits, err := q.WaitsForTransfer(ctx, customer); err != nil || waits {
@@ -93,6 +109,9 @@ func (s *Service) ListGoods(ctx context.Context, req *shopv1.ListGoodsRequest) (
 	c, why, err := s.ofCustomer(ctx, q, req.GetCustomerId())
 	if err != nil {
 		return nil, s.fail(ctx, "read who orders", err)
+	}
+	if ctx, err = s.theirs(ctx, q, c); err != nil {
+		return nil, s.fail(ctx, "read who sells to them", err)
 	}
 	at, err := s.at(ctx, q)
 	if errors.Is(err, errShut) {
@@ -148,6 +167,9 @@ func (s *Service) QuoteAgain(ctx context.Context, req *shopv1.QuoteAgainRequest)
 	if why != nil {
 		return nil, why.in(c.language)
 	}
+	if ctx, err = s.theirs(ctx, q, c); err != nil {
+		return nil, s.fail(ctx, "read who sells to them", err)
+	}
 	n, err := s.ask(ctx, q, c, req.GetPriceId(), req.GetVoucher(), req.GetWish())
 	if err != nil {
 		return nil, s.fail(ctx, "work out what an order costs", err)
@@ -185,6 +207,9 @@ func (s *Service) OrderAgain(ctx context.Context, req *shopv1.OrderAgainRequest)
 	}
 	if why != nil {
 		return nil, why.in(c.language)
+	}
+	if ctx, err = s.theirs(ctx, q, c); err != nil {
+		return nil, s.fail(ctx, "read who sells to them", err)
 	}
 	if ok, _ := s.orders.Allow(auth.PeerAddr(ctx)); !ok {
 		return nil, manyOrders.in(c.language)

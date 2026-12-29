@@ -15,6 +15,7 @@ import (
 	salesv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/money"
+	"github.com/yacineoualid/innkeeper/internal/sellers"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 	"github.com/yacineoualid/innkeeper/internal/tax"
@@ -66,14 +67,34 @@ type taxes struct {
 	usa *db.UsTaxServiceRow
 }
 
-func readTaxes(ctx context.Context, q *db.Queries) (taxes, error) {
-	var out taxes
-	var err error
-	if out.seller, err = q.GetSeller(ctx); store.IsNotFound(err) {
-		return out, errNoSeller
-	} else if err != nil {
-		return out, err
+// taxesFor are those of whoever sells to a customer; with uuid.Nil, to whoever is at the address of a brand.
+func taxesFor(ctx context.Context, q *db.Queries, customer uuid.UUID) (taxes, error) {
+	seller, err := sellers.Of(ctx, q, customer)
+	if err != nil {
+		return taxes{}, noSeller(err)
 	}
+	return readTaxes(ctx, q, seller)
+}
+
+// taxesAsked are those of the seller whom somebody of the staff looks at.
+func taxesAsked(ctx context.Context, q *db.Queries) (taxes, error) {
+	seller, err := sellers.Asked(ctx, q)
+	if err != nil {
+		return taxes{}, noSeller(err)
+	}
+	return readTaxes(ctx, q, seller)
+}
+
+// noSeller has the words for an error of package sellers.
+func noSeller(err error) error {
+	if store.IsNotFound(err) {
+		return errNoSeller
+	}
+	return err
+}
+
+func readTaxes(ctx context.Context, q *db.Queries, seller db.Seller) (taxes, error) {
+	out := taxes{seller: seller}
 	saved, err := q.GetSellerTaxes(ctx, out.seller.ID)
 	if err == nil {
 		out.saved = &saved
@@ -151,7 +172,7 @@ func (s *Service) ReadTaxes(ctx context.Context, _ *salesv1.ReadTaxesRequest) (*
 	err := open(ctx, q)
 	var t taxes
 	if err == nil {
-		t, err = readTaxes(ctx, q)
+		t, err = taxesAsked(ctx, q)
 	}
 	if err != nil {
 		return nil, s.fail(ctx, "read the taxes", err)
@@ -176,11 +197,8 @@ func lockSeller(ctx context.Context, q *db.Queries) (db.Seller, error) {
 	if err := opened(i.Profile); err != nil {
 		return db.Seller{}, err
 	}
-	out, err := q.GetSeller(ctx)
-	if store.IsNotFound(err) {
-		return out, errNoSeller
-	}
-	return out, err
+	out, err := sellers.Asked(ctx, q)
+	return out, noSeller(err)
 }
 
 // SaveTaxes implements the TaxService.
@@ -190,7 +208,7 @@ func (s *Service) SaveTaxes(ctx context.Context, req *salesv1.SaveTaxesRequest) 
 		return nil, err
 	}
 	in := req.GetSettings()
-	want := db.SaveSellerTaxesParams{Status: taxStatuses[in.GetStatus()], OneStop: in.GetOneStop(), Elsewhere: []string{}, Now: s.cfg.Now()}
+	want := db.SaveSellerTaxesParams{SellerID: uuid.Nil, Status: taxStatuses[in.GetStatus()], OneStop: in.GetOneStop(), Elsewhere: []string{}, Now: s.cfg.Now()}
 	if want.Status == "" {
 		return nil, invalid("say how you stand with the tax office")
 	}
@@ -219,7 +237,7 @@ func (s *Service) SaveTaxes(ctx context.Context, req *salesv1.SaveTaxesRequest) 
 		if err := q.SaveSellerTaxes(ctx, want); err != nil {
 			return err
 		}
-		if out, err = readTaxes(ctx, q); err != nil {
+		if out, err = readTaxes(ctx, q, seller); err != nil {
 			return err
 		}
 		all := map[string]string{"status": want.Status}
@@ -244,11 +262,12 @@ func (s *Service) SaveTaxes(ctx context.Context, req *salesv1.SaveTaxesRequest) 
 func parseRate(in *salesv1.TaxRate, now time.Time) (db.InsertTaxRateParams, error) {
 	c := &checked{}
 	out := db.InsertTaxRateParams{
-		Country: c.match(strings.ToUpper(strings.TrimSpace(in.GetCountry())), countryCode, "choose a country"),
-		Region:  c.line("the state or province", in.GetRegion(), 0, maxRegions),
-		Name:    c.line("the tax's name", in.GetName(), 1, maxTaxName),
-		Firms:   in.GetFirms(),
-		Now:     now,
+		SellerID: uuid.Nil, // whoever saves it says so
+		Country:  c.match(strings.ToUpper(strings.TrimSpace(in.GetCountry())), countryCode, "choose a country"),
+		Region:   c.line("the state or province", in.GetRegion(), 0, maxRegions),
+		Name:     c.line("the tax's name", in.GetName(), 1, maxTaxName),
+		Firms:    in.GetFirms(),
+		Now:      now,
 	}
 	if c.err != nil {
 		return out, c.err
@@ -366,7 +385,7 @@ func (s *Service) TryTax(ctx context.Context, req *salesv1.TryTaxRequest) (*sale
 	q := s.store.Queries()
 	var t taxes
 	if err = open(ctx, q); err == nil {
-		t, err = readTaxes(ctx, q)
+		t, err = taxesAsked(ctx, q)
 	}
 	if err != nil {
 		return nil, s.fail(ctx, "try a tax", err)

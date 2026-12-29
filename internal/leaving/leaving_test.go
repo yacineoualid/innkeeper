@@ -210,7 +210,7 @@ func TestDeleteAccount(t *testing.T) {
 // shown that the address is theirs, and has no other account with it.
 func TestDeleteOneAccount(t *testing.T) {
 	h := newHarness(t)
-	brand := h.one(`INSERT INTO brands (name, host, created_at, updated_at) VALUES ('Blue', 'panel.blue.example', now(), now()) RETURNING id`)
+	brand := h.one(`INSERT INTO brands (seller_id, name, host, created_at, updated_at) VALUES ((SELECT seller_id FROM brands WHERE host IS NULL), 'Blue', 'panel.blue.example', now(), now()) RETURNING id`)
 	_, anna := h.person("Anna")
 	there := h.one(`INSERT INTO users (email, name, webauthn_handle, email_confirmed_at, brand_id) VALUES ('anna@example.org', 'Anna', 'there', now(), $1) RETURNING id`, brand)
 	liar := h.one(`INSERT INTO users (email, name, webauthn_handle) VALUES ('anna@example.org', 'Mallory', 'liar') RETURNING id`)
@@ -262,17 +262,17 @@ func TestInTheWay(t *testing.T) {
 		}
 		return out
 	}
-	h.one(`INSERT INTO sellers (legal_name, trade_name, address_lines, city, country, email, currency, created_at, updated_at) VALUES ('Ada', 'Ada', '{x}', 'Berlin', 'DE', 'hello@ada.example', 'EUR', now(), now()) RETURNING id`)
-	product := h.one(`INSERT INTO products (kind, name, shelf, created_at, updated_at) VALUES ('other', 'Help', 'on_sale', now(), now()) RETURNING id`)
+	h.one(`UPDATE sellers SET (legal_name, trade_name, address_lines, city, country, email, currency, created_at, updated_at) = ROW('Ada', 'Ada', '{x}', 'Berlin', 'DE', 'hello@ada.example', 'EUR', now(), now()) RETURNING id`)
+	product := h.one(`INSERT INTO products (seller_id, kind, name, shelf, created_at, updated_at) VALUES ((SELECT seller_id FROM brands WHERE host IS NULL), 'other', 'Help', 'on_sale', now(), now()) RETURNING id`)
 	price := h.one(`INSERT INTO product_prices (product_id, currency, period, amount, setup, tax_included, created_at) VALUES ($1, 'EUR', 'month', 500, 0, true, now()) RETURNING id`, product)
 	h.exec(`INSERT INTO subscriptions (customer_id, product_id, price_id, started_at) VALUES ($1, $2, $3, now())`, shop, product, price)
-	h.exec(`INSERT INTO orders (number, state, customer_id, product_id, price_id, buyer, language, currency, gross, facts, agreed, real, again, created_at, looked_at) VALUES ('A-1', 'open', $1, $2, $3, '{}', 'en', 'EUR', 500, '{}', '[]', true, true, now(), now())`, shop, product, price)
+	h.exec(`INSERT INTO orders (seller_id, number, state, customer_id, product_id, price_id, buyer, language, currency, gross, facts, agreed, real, again, created_at, looked_at) VALUES ((SELECT seller_id FROM brands WHERE host IS NULL), 'A-1', 'open', $1, $2, $3, '{}', 'en', 'EUR', 500, '{}', '[]', true, true, now(), now())`, shop, product, price)
 	if got := kinds(); !slices.Equal(got, []string{"PRODUCTS Help", "ORDERS A-1"}) {
 		t.Errorf("in the way: %v", got)
 	}
 	h.exec(`UPDATE subscriptions SET ended_at = now()`)
 	h.exec(`DELETE FROM orders`)
-	h.exec(`WITH m AS (INSERT INTO ledger_movements (key, kind, customer_id, happened_at, created_at) VALUES ('x', 'received', $1, now(), now()) RETURNING id)
+	h.exec(`WITH m AS (INSERT INTO ledger_movements (seller_id, key, kind, customer_id, happened_at, created_at) VALUES ((SELECT seller_id FROM brands WHERE host IS NULL), 'x', 'received', $1, now(), now()) RETURNING id)
 		INSERT INTO ledger_entries (movement_id, account, customer_id, currency, amount) SELECT m.id, v.account, v.customer, 'EUR', v.amount FROM m, (VALUES ('credit', $1::uuid, -100), ('bank', NULL, 100)) v (account, customer, amount)`, shop)
 	if got := kinds(); !slices.Equal(got, []string{"BILLS "}) {
 		t.Errorf("in the way: %v", got)
@@ -294,8 +294,8 @@ func TestMyData(t *testing.T) {
 	report("anna@example.org")
 	report("bert@example.org")
 	// Each has a domain, and Anna is the holder of one that a friend has.
-	h.one(`INSERT INTO sellers (legal_name, trade_name, address_lines, city, country, email, currency, created_at, updated_at) VALUES ('Ada', 'Ada', '{x}', 'Berlin', 'DE', 'hello@ada.example', 'EUR', now(), now()) RETURNING id`)
-	product := h.one(`INSERT INTO products (kind, name, shelf, created_at, updated_at) VALUES ('domain', '.example', 'on_sale', now(), now()) RETURNING id`)
+	h.one(`UPDATE sellers SET (legal_name, trade_name, address_lines, city, country, email, currency, created_at, updated_at) = ROW('Ada', 'Ada', '{x}', 'Berlin', 'DE', 'hello@ada.example', 'EUR', now(), now()) RETURNING id`)
+	product := h.one(`INSERT INTO products (seller_id, kind, name, shelf, created_at, updated_at) VALUES ((SELECT seller_id FROM brands WHERE host IS NULL), 'domain', '.example', 'on_sale', now(), now()) RETURNING id`)
 	price := h.one(`INSERT INTO product_prices (product_id, currency, period, amount, setup, tax_included, created_at) VALUES ($1, 'EUR', 'year', 900, 0, true, now()) RETURNING id`, product)
 	registrar := h.one(`INSERT INTO registrars (seller_id, kind, account_id, trial, username, secret_sealed, currency, balance, checked_at, connected_at) SELECT id, 'openprovider', '1', false, 'x', 'x', 'EUR', 0, now(), now() FROM sellers RETURNING id`)
 	has := func(customer uuid.UUID, name, holder string) {

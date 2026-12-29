@@ -64,7 +64,7 @@ func (h *harness) due(customer uuid.UUID, price int64) *billingv1.InvoiceDetails
 
 func (h *harness) takeAll() {
 	h.t.Helper()
-	h.ok("take what is due", h.s.takeDue(h.t.Context()))
+	h.ok("take what is due", h.s.each(h.t.Context(), h.s.takeDue))
 }
 
 func TestPaidByItself(t *testing.T) {
@@ -246,7 +246,7 @@ func TestPayWithWay(t *testing.T) {
 	h.code("pay it again", err, connect.CodeFailedPrecondition, "nothing is owed")
 	other := h.customer("Bert")
 	_, err = with(other, id)
-	h.code("somebody else's bill", err, connect.CodeFailedPrecondition, "no way to pay is kept")
+	h.code("somebody else's bill", err, connect.CodeNotFound, "no such bill")
 	h.keeps(other, goodDebit)
 	_, err = with(other, id)
 	h.code("somebody else's bill, with a way", err, connect.CodeNotFound, "no such bill")
@@ -405,7 +405,7 @@ func TestOrderedAndPaidAtOnce(t *testing.T) {
 	h.now = time.Date(h.now.Year(), h.now.Month(), h.now.Day(), 23, 0, 0, 0, time.UTC) // also at night
 	var all sync.WaitGroup
 	for range 8 {
-		all.Go(func() { _ = h.s.takeDue(context.WithoutCancel(t.Context())) })
+		all.Go(func() { _ = h.s.each(context.WithoutCancel(t.Context()), h.s.takeDue) })
 	}
 	all.Wait()
 	if h.owes(h.anna) != 0 || h.has("gateway") != owed || len(h.stripe.Payments()) != 1 {

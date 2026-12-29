@@ -20,6 +20,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/ledger"
 	"github.com/yacineoualid/innkeeper/internal/money"
 	"github.com/yacineoualid/innkeeper/internal/pay"
+	"github.com/yacineoualid/innkeeper/internal/sellers"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -127,7 +128,7 @@ func opening(ctx context.Context, q *db.Queries, p db.PaymentService, since []pa
 	if len(entries) == 0 {
 		return nil
 	}
-	err := ledger.Post(ctx, q, ledger.Movement{Key: "opening:" + p.ID.String(), Kind: ledger.Settled, At: p.ConnectedAt, Note: "What Stripe had before it was connected", Entries: entries}, now)
+	err := ledger.Post(ctx, q, ledger.Movement{Key: "opening:" + p.ID.String(), Kind: ledger.Settled, Seller: p.SellerID, At: p.ConnectedAt, Note: "What Stripe had before it was connected", Entries: entries}, now)
 	if errors.Is(err, ledger.ErrDone) {
 		return nil
 	}
@@ -136,7 +137,7 @@ func opening(ctx context.Context, q *db.Queries, p db.PaymentService, since []pa
 
 // compare keeps what the service has next to what the books say.
 func (s *Service) compare(ctx context.Context, q *db.Queries, p db.PaymentService, has []money.Amount, now time.Time) error {
-	rows, err := q.GatewayInBooks(ctx)
+	rows, err := q.GatewayInBooks(ctx, p.SellerID)
 	if err != nil {
 		return err
 	}
@@ -191,7 +192,7 @@ func (s *Service) settleEntry(ctx context.Context, service pay.Service, p db.Pay
 			return err
 		}
 		came := amount(e.Amount, e.Currency)
-		m := ledger.Movement{Key: "entry:" + p.ID.String() + ":" + e.EntryID, Kind: ledger.Settled, At: e.HappenedAt, Note: cut(string(kind)+" "+e.Source, maxPaymentNote)}
+		m := ledger.Movement{Key: "entry:" + p.ID.String() + ":" + e.EntryID, Kind: ledger.Settled, Seller: p.SellerID, At: e.HappenedAt, Note: cut(string(kind)+" "+e.Source, maxPaymentNote)}
 		// The fee is kept from whatever it is.
 		m.Entries = append(nonzero(ledger.Fees, amount(e.Fee, e.Currency)), nonzero(ledger.Gateway, amount(-e.Fee, e.Currency))...)
 		elsewhere := false
@@ -232,7 +233,7 @@ func (s *Service) settleEntry(ctx context.Context, service pay.Service, p db.Pay
 			if err := ledger.Post(ctx, q, m, now); err != nil && !errors.Is(err, ledger.ErrDone) {
 				return err
 			}
-			id, err := q.MovementOfKey(ctx, m.Key)
+			id, err := q.MovementOfKey(ctx, db.MovementOfKeyParams{SellerID: m.Seller, Key: m.Key})
 			if err != nil {
 				return err
 			}
@@ -372,7 +373,11 @@ var disputeStates = map[string]billingv1.DisputeState{
 // ReadGatewayMoney implements the GatewayService.
 func (s *Service) ReadGatewayMoney(ctx context.Context, _ *billingv1.ReadGatewayMoneyRequest) (*billingv1.ReadGatewayMoneyResponse, error) {
 	q, out := s.store.Queries(), &billingv1.ReadGatewayMoneyResponse{}
-	if r, err := gateway(ctx, q); err == nil {
+	seller, err := sellers.AskedID(ctx, q)
+	if err != nil {
+		return nil, s.fail(ctx, "read who sells", err)
+	}
+	if r, err := gateway(ctx, q, seller); err == nil {
 		p := r.PaymentService
 		if p.BalanceAt != nil {
 			out.AskedAt = timestamppb.New(*p.BalanceAt)
@@ -392,7 +397,7 @@ func (s *Service) ReadGatewayMoney(ctx context.Context, _ *billingv1.ReadGateway
 	} else if !errors.Is(err, errNoGateway) {
 		return nil, s.fail(ctx, "read the payment service", err)
 	}
-	payouts, err := q.ListPayouts(ctx)
+	payouts, err := q.ListPayouts(ctx, seller)
 	if err != nil {
 		return nil, s.fail(ctx, "list the payouts", err)
 	}
@@ -403,7 +408,7 @@ func (s *Service) ReadGatewayMoney(ctx context.Context, _ *billingv1.ReadGateway
 			Payments: units(r.Payments, p.Currency), Refunds: units(r.Refunds, p.Currency), Disputes: units(r.Disputes, p.Currency), Fees: units(r.Fees, p.Currency), Elsewhere: units(r.Elsewhere, p.Currency),
 		})
 	}
-	disputes, err := q.ListDisputes(ctx)
+	disputes, err := q.ListDisputes(ctx, seller)
 	if err != nil {
 		return nil, s.fail(ctx, "list what people took back", err)
 	}

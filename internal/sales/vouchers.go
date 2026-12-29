@@ -19,6 +19,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/money"
 	"github.com/yacineoualid/innkeeper/internal/sales/period"
 	"github.com/yacineoualid/innkeeper/internal/sales/voucher"
+	"github.com/yacineoualid/innkeeper/internal/sellers"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -105,18 +106,19 @@ func FindVoucher(ctx context.Context, q *db.Queries, code string, price db.Produ
 	if c == "" {
 		return db.Voucher{}, voucher.Unknown, nil
 	}
-	find := q.VoucherOfCode
+	v, err := db.Voucher{}, error(nil)
 	if lock {
-		find = q.LockVoucherOfCode
+		v, err = q.LockVoucherOfCode(ctx, db.LockVoucherOfCodeParams{ProductID: price.ProductID, Code: c})
+	} else {
+		v, err = q.VoucherOfCode(ctx, db.VoucherOfCodeParams{ProductID: price.ProductID, Code: c})
 	}
-	v, err := find(ctx, c)
 	if store.IsNotFound(err) {
 		return v, voucher.Unknown, nil
 	}
 	if err != nil {
 		return v, voucher.Fine, err
 	}
-	day, err := Today(ctx, q, now)
+	day, err := Today(ctx, q, v.SellerID, now)
 	if err != nil {
 		return v, voucher.Fine, err
 	}
@@ -138,25 +140,25 @@ func useVoucher(ctx context.Context, q *db.Queries, v db.Voucher, subscription u
 	return q.GiveVoucher(ctx, db.GiveVoucherParams{ID: subscription, VoucherID: v.ID, Periods: v.Periods})
 }
 
-// Zone is the seller's time zone, or UTC if nobody sells here.
-func Zone(ctx context.Context, q *db.Queries) (*time.Location, error) {
-	seller, err := q.GetSeller(ctx)
+// Zone is a seller's time zone, or UTC as long as nobody has said who that is.
+func Zone(ctx context.Context, q *db.Queries, id uuid.UUID) (*time.Location, error) {
+	seller, err := sellers.ByID(ctx, q, id)
 	if store.IsNotFound(err) {
 		return time.UTC, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	set, err := q.GetBillingSettings(ctx, seller.ID)
+	set, err := q.GetBillingSettings(ctx, id)
 	if err != nil && !store.IsNotFound(err) {
 		return nil, err
 	}
 	return period.Zone(set.TimeZone, seller.Country), nil
 }
 
-// Today is the day at the seller's.
-func Today(ctx context.Context, q *db.Queries, now time.Time) (time.Time, error) {
-	zone, err := Zone(ctx, q)
+// Today is the day at a seller's.
+func Today(ctx context.Context, q *db.Queries, seller uuid.UUID, now time.Time) (time.Time, error) {
+	zone, err := Zone(ctx, q, seller)
 	if err != nil {
 		return now, err
 	}
@@ -191,7 +193,11 @@ func (s *Service) ListVouchers(ctx context.Context, _ *salesv1.ListVouchersReque
 	if err := open(ctx, q); err != nil {
 		return nil, s.fail(ctx, "list vouchers", err)
 	}
-	all, err := q.ListVouchers(ctx)
+	seller, err := sellers.AskedID(ctx, q)
+	if err != nil {
+		return nil, s.fail(ctx, "list vouchers", err)
+	}
+	all, err := q.ListVouchers(ctx, seller)
 	if err != nil {
 		return nil, s.fail(ctx, "list vouchers", err)
 	}
@@ -204,7 +210,7 @@ func (s *Service) ListVouchers(ctx context.Context, _ *salesv1.ListVouchersReque
 
 // parseVoucher reads what a new voucher is to promise.
 func parseVoucher(in *salesv1.Voucher) (db.InsertVoucherParams, error) {
-	out := db.InsertVoucherParams{Code: voucher.Code(in.GetCode()), Kind: voucherKinds[in.GetKind()], NewOnly: in.GetNewOnly(), OnlyProducts: []uuid.UUID{}, OnlyPeriods: []string{}}
+	out := db.InsertVoucherParams{SellerID: uuid.Nil, Code: voucher.Code(in.GetCode()), Kind: voucherKinds[in.GetKind()], NewOnly: in.GetNewOnly(), OnlyProducts: []uuid.UUID{}, OnlyPeriods: []string{}}
 	if out.Code == "" {
 		return out, invalid("a code has 3 to 32 letters from A to Z, digits and hyphens, with a letter or digit at both ends")
 	}
@@ -319,6 +325,9 @@ func (s *Service) CreateVoucher(ctx context.Context, req *salesv1.CreateVoucherR
 	var made db.Voucher
 	err = s.store.Tx(ctx, func(q *db.Queries) error {
 		if err := keepOpen(ctx, q); err != nil {
+			return err
+		}
+		if in.SellerID, err = sellers.AskedID(ctx, q); err != nil {
 			return err
 		}
 		names := make([]string, len(in.OnlyProducts))

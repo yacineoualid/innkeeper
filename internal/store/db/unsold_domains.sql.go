@@ -166,7 +166,7 @@ func (q *Queries) InsertGivenDomain(ctx context.Context, arg InsertGivenDomainPa
 
 const listUnsold = `-- name: ListUnsold :many
 SELECT u.registrar_id, u.name, u.ends_at, u.locked, u.found_at, u.own, r.kind AS registrar_kind, r.trial, c.id AS customer_id, coalesce(c.name, '')::text AS customer_name
-FROM unsold_domains u JOIN registrars r ON r.id = u.registrar_id AND r.disconnected_at IS NULL
+FROM unsold_domains u JOIN registrars r ON r.id = u.registrar_id AND r.disconnected_at IS NULL AND r.seller_id = $1
 LEFT JOIN LATERAL (
     SELECT min(a.customer_id::text)::uuid AS id FROM (
         SELECT s.account_id FROM site_domains d JOIN sites s ON s.id = d.site_id WHERE d.name = u.name
@@ -187,8 +187,8 @@ type ListUnsoldRow struct {
 }
 
 // With the customer in whose projects the name is already, if there is one and no other.
-func (q *Queries) ListUnsold(ctx context.Context) ([]ListUnsoldRow, error) {
-	rows, err := q.db.Query(ctx, listUnsold)
+func (q *Queries) ListUnsold(ctx context.Context, sellerID uuid.UUID) ([]ListUnsoldRow, error) {
+	rows, err := q.db.Query(ctx, listUnsold, sellerID)
 	if err != nil {
 		return nil, err
 	}

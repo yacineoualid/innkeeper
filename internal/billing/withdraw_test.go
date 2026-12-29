@@ -170,7 +170,7 @@ func TestWhoseRenewal(t *testing.T) {
 // TestFirstFullPrice: the first price without what a voucher took off lets them withdraw, too.
 func TestFirstFullPrice(t *testing.T) {
 	h, _ := britain(t, "GB", "month")
-	voucher := h.one(`INSERT INTO vouchers (code, kind, percent, periods, created_at) VALUES ('HALF', 'percent', 5000, 3, now()) RETURNING id`)
+	voucher := h.one(`INSERT INTO vouchers (seller_id, code, kind, percent, periods, created_at) VALUES ((SELECT seller_id FROM brands WHERE host IS NULL), 'HALF', 'percent', 5000, 3, now()) RETURNING id`)
 	h.exec(`UPDATE subscriptions SET voucher_id = $1, voucher_left = 2`, voucher)
 	told := func() (n int) {
 		for _, m := range h.wrote {

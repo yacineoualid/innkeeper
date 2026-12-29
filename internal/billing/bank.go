@@ -22,6 +22,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/bankfile"
 	"github.com/yacineoualid/innkeeper/internal/ledger"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
+	"github.com/yacineoualid/innkeeper/internal/sellers"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -116,7 +117,7 @@ func (s *Service) LoadBankFile(ctx context.Context, req *billingv1.LoadBankFileR
 	if err := form.Open(ctx, q); err != nil {
 		return nil, s.fail(ctx, "read a bank's file", err)
 	}
-	seller, err := q.GetSeller(ctx)
+	seller, err := sellers.Asked(ctx, q)
 	if store.IsNotFound(err) {
 		return nil, errNoSeller
 	}
@@ -226,19 +227,23 @@ func (s *Service) ListBankEntries(ctx context.Context, _ *billingv1.ListBankEntr
 	if err := form.Open(ctx, q); err != nil {
 		return nil, s.fail(ctx, "list what came in", err)
 	}
-	rows, err := q.ListOpenBankEntries(ctx, pageOfEntries)
+	seller, err := sellers.AskedID(ctx, q)
+	if err != nil {
+		return nil, s.fail(ctx, "read who sells", err)
+	}
+	rows, err := q.ListOpenBankEntries(ctx, db.ListOpenBankEntriesParams{SellerID: seller, Most: pageOfEntries})
 	if err != nil {
 		return nil, s.fail(ctx, "list what came in", err)
 	}
-	all, err := q.CountOpenBankEntries(ctx)
+	all, err := q.CountOpenBankEntries(ctx, seller)
 	if err != nil {
 		return nil, s.fail(ctx, "count what came in", err)
 	}
-	k, err := readKnown(ctx, q, rows)
+	k, err := readKnown(ctx, q, seller, rows)
 	if err != nil {
 		return nil, s.fail(ctx, "find the bills that were paid", err)
 	}
-	payouts, err := q.PayoutsForBank(ctx, s.now().AddDate(-1, 0, 0))
+	payouts, err := q.PayoutsForBank(ctx, db.PayoutsForBankParams{SellerID: seller, Since: s.now().AddDate(-1, 0, 0)})
 	if err != nil {
 		return nil, s.fail(ctx, "list the payouts", err)
 	}
@@ -311,7 +316,7 @@ func (s *Service) bookPayout(ctx context.Context, b *billingv1.BankBooking, by f
 		if err != nil {
 			return err
 		}
-		all, err := q.PayoutsForBank(ctx, now.AddDate(-1, 0, 0))
+		all, err := q.PayoutsForBank(ctx, db.PayoutsForBankParams{SellerID: e.SellerID, Since: now.AddDate(-1, 0, 0)})
 		if err != nil {
 			return err
 		}
@@ -358,17 +363,17 @@ func (s *Service) bookEntry(ctx context.Context, b *billingv1.BankBooking, by fo
 		}
 		all := map[string]string{"customer": org.Name, "amount": amount(e.Amount, e.Currency).String(), "method": string(ledger.Bank), "on": e.BookedOn.Format(time.DateOnly), "from": "the bank's file"}
 		if first != nil {
-			i, err := payable(ctx, q, customer, *first, e.Currency)
+			i, err := payable(ctx, q, e.SellerID, customer, *first, e.Currency)
 			if err != nil {
 				return err
 			}
 			all["number"] = *i.Number
 		}
 		p := came{amount: amount(e.Amount, e.Currency), where: ledger.Bank, at: e.BookedOn, note: cut(strings.TrimSpace(e.Payer+" "+cmp.Or(e.Text, e.Reference)), maxPaymentNote), key: uuid.NewString()}
-		if err := s.receive(ctx, q, customer, p, first, &by.User, now); err != nil {
+		if err := s.receive(ctx, q, e.SellerID, customer, p, first, &by.User, now); err != nil {
 			return err
 		}
-		moved, err := q.MovementOfKey(ctx, paymentKey(customer, p.key))
+		moved, err := q.MovementOfKey(ctx, db.MovementOfKeyParams{SellerID: e.SellerID, Key: paymentKey(customer, p.key)})
 		if err != nil {
 			return err
 		}
@@ -399,14 +404,14 @@ func (s *Service) SetAsideBankEntries(ctx context.Context, req *billingv1.SetAsi
 		if err := form.KeepOpen(ctx, q); err != nil {
 			return err
 		}
-		seller, err := q.GetSeller(ctx)
+		seller, err := sellers.AskedID(ctx, q)
 		if err != nil {
 			return err
 		}
-		if n, err = q.SetAsideBankEntries(ctx, all); err != nil || n == 0 {
+		if n, err = q.SetAsideBankEntries(ctx, db.SetAsideBankEntriesParams{SellerID: seller, Ids: all}); err != nil || n == 0 {
 			return err
 		}
-		return by.Record(ctx, q, audit.ActionBankEntriesSetAside, "seller", seller.ID, s.now(), map[string]string{"count": strconv.FormatInt(n, 10)})
+		return by.Record(ctx, q, audit.ActionBankEntriesSetAside, "seller", seller, s.now(), map[string]string{"count": strconv.FormatInt(n, 10)})
 	})
 	if err != nil {
 		return nil, s.fail(ctx, "set payments aside", err)

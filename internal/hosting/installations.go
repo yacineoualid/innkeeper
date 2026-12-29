@@ -136,7 +136,7 @@ type newInstallation struct {
 func (h catalogHandler) install(ctx context.Context, tx pgx.Tx, q *db.Queries, a db.HostingAccount, n newInstallation) (db.Site, error) {
 	s, id := h.s, uuid.New()
 	var none db.Site
-	preview, err := newPreview(ctx, q)
+	preview, err := newPreview(ctx, q, a.CustomerID)
 	if err != nil {
 		return none, err
 	}

@@ -70,7 +70,8 @@ SELECT * FROM invoices WHERE id = @id;
 SELECT * FROM invoices WHERE id = @id AND customer_id = @customer_id::uuid FOR UPDATE;
 
 -- name: ListInvoices :many
--- With what is still owed for each. An empty filter is all. paying_since is for those whose money
+-- With what is still owed for each. An empty filter is all: of all sellers only for the customer who had
+-- the bills. paying_since is for those whose money
 -- is on its way, and for orders whose payment is there and is being booked.
 SELECT sqlc.embed(i), coalesce(o.name, i.parties->'buyer'->>'name', '')::text AS customer_name, coalesce(c.number, '')::text AS corrects_number,
     coalesce((SELECT sum(e.amount) FROM ledger_entries e WHERE e.invoice_id = i.id), 0)::bigint AS owed,
@@ -78,7 +79,8 @@ SELECT sqlc.embed(i), coalesce(o.name, i.parties->'buyer'->>'name', '')::text AS
 FROM invoices i LEFT JOIN organizations o ON o.id = i.customer_id LEFT JOIN invoices c ON c.id = i.corrects_id
 LEFT JOIN payment_attempts p ON p.invoice_id = i.id AND p.real
     AND (p.state = 'moving' OR p.state = 'open' AND EXISTS (SELECT 1 FROM orders r WHERE r.attempt_id = p.id))
-WHERE (sqlc.narg('customer_id')::uuid IS NULL OR i.customer_id = sqlc.narg('customer_id'))
+WHERE (sqlc.narg('seller_id')::uuid IS NULL OR i.seller_id = sqlc.narg('seller_id'))
+    AND (sqlc.narg('customer_id')::uuid IS NULL OR i.customer_id = sqlc.narg('customer_id'))
     AND (sqlc.narg('id')::uuid IS NULL OR i.id = sqlc.narg('id'))
     AND (sqlc.narg('corrects_id')::uuid IS NULL OR i.corrects_id = sqlc.narg('corrects_id'))
     AND (@drafts::boolean OR i.number IS NOT NULL)
@@ -113,14 +115,14 @@ WHERE n.corrects_id = @invoice_id::uuid GROUP BY t.position;
 -- A customer's invoices in a currency that are not paid yet, those that are due first.
 SELECT i.id, sum(e.amount)::bigint AS owed
 FROM invoices i JOIN ledger_entries e ON e.invoice_id = i.id
-WHERE i.customer_id = @customer_id::uuid AND i.currency = @currency
+WHERE i.seller_id = @seller_id AND i.customer_id = @customer_id::uuid AND i.currency = @currency
 GROUP BY i.id HAVING sum(e.amount) > 0
 ORDER BY i.due_at, i.issued_at, i.id;
 
 -- name: OwedByCustomer :many
 SELECT i.currency, sum(e.amount)::bigint AS owed, coalesce(sum(e.amount) FILTER (WHERE i.due_at < @now::timestamptz), 0)::bigint AS overdue
 FROM invoices i JOIN ledger_entries e ON e.invoice_id = i.id
-WHERE i.customer_id = @customer_id::uuid
+WHERE i.customer_id = @customer_id::uuid AND (sqlc.narg('seller_id')::uuid IS NULL OR i.seller_id = sqlc.narg('seller_id'))
 GROUP BY i.currency ORDER BY i.currency;
 
 -- name: DeleteDraftsOfCustomer :exec
@@ -155,4 +157,5 @@ ON CONFLICT (currency, day) DO UPDATE SET millionths = excluded.millionths;
 SELECT * FROM exchange_rates WHERE currency = @currency AND day <= @day::date ORDER BY day DESC LIMIT 1;
 
 -- name: HasIssuedInvoices :one
+-- Whoever wrote them.
 SELECT EXISTS (SELECT 1 FROM invoices WHERE number IS NOT NULL)::boolean;

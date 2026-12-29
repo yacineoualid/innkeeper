@@ -1207,7 +1207,7 @@ func (q *Queries) EndingOfDomain(ctx context.Context, arg EndingOfDomainParams) 
 }
 
 const endingToHaveBack = `-- name: EndingToHaveBack :one
-SELECT e.product_id, e.name, e.registrar_id, e.place, e.cannot, e.cost_currency, e.cost_register, e.cost_renew, e.cost_move, e.cost_restore, e.cost_restore_early, e.early_days, e.restore_days, e.asks, e.signs, e.moves_by_code, e.looked_at, e.low_told_at, p.id, p.kind, p.name, p.description, p.shelf, p.plan_id, p.created_at, p.updated_at, p.by_hand, p.language, p.reseller_plan_id FROM domain_endings e JOIN products p ON p.id = e.product_id WHERE e.name = $1
+SELECT e.product_id, e.name, e.registrar_id, e.place, e.cannot, e.cost_currency, e.cost_register, e.cost_renew, e.cost_move, e.cost_restore, e.cost_restore_early, e.early_days, e.restore_days, e.asks, e.signs, e.moves_by_code, e.looked_at, e.low_told_at, p.id, p.kind, p.name, p.description, p.shelf, p.plan_id, p.created_at, p.updated_at, p.by_hand, p.language, p.reseller_plan_id, p.seller_id FROM domain_endings e JOIN products p ON p.id = e.product_id WHERE e.name = $1
 `
 
 type EndingToHaveBackRow struct {
@@ -1249,16 +1249,22 @@ func (q *Queries) EndingToHaveBack(ctx context.Context, name string) (EndingToHa
 		&i.Product.ByHand,
 		&i.Product.Language,
 		&i.Product.ResellerPlanID,
+		&i.Product.SellerID,
 	)
 	return i, err
 }
 
 const endingsOnSale = `-- name: EndingsOnSale :many
 
-SELECT e.product_id, e.name, e.registrar_id, e.place, e.cannot, e.cost_currency, e.cost_register, e.cost_renew, e.cost_move, e.cost_restore, e.cost_restore_early, e.early_days, e.restore_days, e.asks, e.signs, e.moves_by_code, e.looked_at, e.low_told_at, p.id, p.kind, p.name, p.description, p.shelf, p.plan_id, p.created_at, p.updated_at, p.by_hand, p.language, p.reseller_plan_id, r.id, r.seller_id, r.kind, r.account_id, r.account_name, r.trial, r.username, r.secret_sealed, r.currency, r.balance, r.checked_at, r.problem, r.problem_since, r.connected_at, r.connected_by, r.disconnected_at, r.listed_at, r.low_told_at FROM domain_endings e JOIN products p ON p.id = e.product_id JOIN registrars r ON r.id = e.registrar_id
-WHERE p.shelf = 'on_sale' AND e.cannot = '' AND r.disconnected_at IS NULL AND r.problem = '' AND (NOT r.trial OR $1::boolean)
+SELECT e.product_id, e.name, e.registrar_id, e.place, e.cannot, e.cost_currency, e.cost_register, e.cost_renew, e.cost_move, e.cost_restore, e.cost_restore_early, e.early_days, e.restore_days, e.asks, e.signs, e.moves_by_code, e.looked_at, e.low_told_at, p.id, p.kind, p.name, p.description, p.shelf, p.plan_id, p.created_at, p.updated_at, p.by_hand, p.language, p.reseller_plan_id, p.seller_id, r.id, r.seller_id, r.kind, r.account_id, r.account_name, r.trial, r.username, r.secret_sealed, r.currency, r.balance, r.checked_at, r.problem, r.problem_since, r.connected_at, r.connected_by, r.disconnected_at, r.listed_at, r.low_told_at FROM domain_endings e JOIN products p ON p.id = e.product_id JOIN registrars r ON r.id = e.registrar_id
+WHERE r.seller_id = $1 AND p.shelf = 'on_sale' AND e.cannot = '' AND r.disconnected_at IS NULL AND r.problem = '' AND (NOT r.trial OR $2::boolean)
 ORDER BY e.place, e.name
 `
+
+type EndingsOnSaleParams struct {
+	SellerID uuid.UUID
+	Staff    bool
+}
 
 type EndingsOnSaleRow struct {
 	DomainEnding DomainEnding
@@ -1270,8 +1276,8 @@ type EndingsOnSaleRow struct {
 // Domains that customers ordered (ADR-0053).
 // What somebody can order now, in the order in which they see it. Those of an account for trying
 // out are for the staff.
-func (q *Queries) EndingsOnSale(ctx context.Context, staff bool) ([]EndingsOnSaleRow, error) {
-	rows, err := q.db.Query(ctx, endingsOnSale, staff)
+func (q *Queries) EndingsOnSale(ctx context.Context, arg EndingsOnSaleParams) ([]EndingsOnSaleRow, error) {
+	rows, err := q.db.Query(ctx, endingsOnSale, arg.SellerID, arg.Staff)
 	if err != nil {
 		return nil, err
 	}
@@ -1309,6 +1315,7 @@ func (q *Queries) EndingsOnSale(ctx context.Context, staff bool) ([]EndingsOnSal
 			&i.Product.ByHand,
 			&i.Product.Language,
 			&i.Product.ResellerPlanID,
+			&i.Product.SellerID,
 			&i.Registrar.ID,
 			&i.Registrar.SellerID,
 			&i.Registrar.Kind,
@@ -1754,9 +1761,14 @@ func (q *Queries) LeadDomain(ctx context.Context, arg LeadDomainParams) error {
 const listDomains = `-- name: ListDomains :many
 SELECT d.id, d.name, d.customer_id, d.subscription_id, d.order_id, d.registrar_id, d.holder, d.project_id, d.site_id, d.name_servers, d.state, d.zone_id, d.made_zone, d.asked_at, d.registered_at, d.ready_at, d.ended_at, d.ends_at, d.locked, d.proof, d.proof_by, d.holder_email, d.looked_at, d.key_state, d.left_out, d.problem, d.stuck, d.told_at, d.next_at, d.created_at, d.began_at, d.move_at, d.lockable, d.unlocked_at, d.code_read_at, d.lead_since, d.lead_project_id, d.lead_servers, d.agreed_text, d.agreed_at, d.ended_why, d.renew_from, d.renew_asked_at, d.renewed_from, d.renew_anyway, d.warned_of, d.noticed, d.noticed_told_at, d.ran_out_at, d.back_early, d.back_early_until, d.back_until, d.said_month_of, d.said_week_of, d.back_late, d.goes_back_at, d.goes_back_why, d.brought, d.code_sealed, d.records, d.waits, d.needs, d.needs_why, o.name AS customer_name, coalesce(a.name, '')::text AS project_name, r.kind AS registrar_kind, r.trial
 FROM domains d JOIN organizations o ON o.id = d.customer_id JOIN registrars r ON r.id = d.registrar_id LEFT JOIN hosting_accounts a ON a.id = d.project_id
-WHERE d.state NOT IN ('lost', 'ended') OR d.ended_at > $1::timestamptz
+WHERE r.seller_id = $1 AND (d.state NOT IN ('lost', 'ended') OR d.ended_at > $2::timestamptz)
 ORDER BY NOT d.stuck, d.state NOT IN ('ordered', 'asked', 'back'), d.state IN ('lost', 'ended'), d.name, d.created_at LIMIT 1000
 `
+
+type ListDomainsParams struct {
+	SellerID uuid.UUID
+	Since    time.Time
+}
 
 type ListDomainsRow struct {
 	Domain        Domain
@@ -1766,8 +1778,8 @@ type ListDomainsRow struct {
 	Trial         bool
 }
 
-func (q *Queries) ListDomains(ctx context.Context, since time.Time) ([]ListDomainsRow, error) {
-	rows, err := q.db.Query(ctx, listDomains, since)
+func (q *Queries) ListDomains(ctx context.Context, arg ListDomainsParams) ([]ListDomainsRow, error) {
+	rows, err := q.db.Query(ctx, listDomains, arg.SellerID, arg.Since)
 	if err != nil {
 		return nil, err
 	}
@@ -2137,12 +2149,12 @@ func (q *Queries) RenewDomainAnyway(ctx context.Context, arg RenewDomainAnywayPa
 }
 
 const renewUnpaidDomains = `-- name: RenewUnpaidDomains :one
-SELECT coalesce((SELECT r.unpaid FROM domain_renewal_rules r JOIN sellers s ON s.id = r.seller_id LIMIT 1), true)::boolean
+SELECT coalesce((SELECT unpaid FROM domain_renewal_rules WHERE seller_id = $1), true)::boolean
 `
 
 // Whether domains are renewed that nobody paid.
-func (q *Queries) RenewUnpaidDomains(ctx context.Context) (bool, error) {
-	row := q.db.QueryRow(ctx, renewUnpaidDomains)
+func (q *Queries) RenewUnpaidDomains(ctx context.Context, sellerID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, renewUnpaidDomains, sellerID)
 	var column_1 bool
 	err := row.Scan(&column_1)
 	return column_1, err
@@ -2181,11 +2193,16 @@ func (q *Queries) SaidEnd(ctx context.Context, arg SaidEndParams) error {
 }
 
 const saveRenewUnpaidDomains = `-- name: SaveRenewUnpaidDomains :exec
-INSERT INTO domain_renewal_rules (seller_id, unpaid) SELECT id, $1::boolean FROM sellers ON CONFLICT (seller_id) DO UPDATE SET unpaid = excluded.unpaid
+INSERT INTO domain_renewal_rules (seller_id, unpaid) VALUES ($1, $2) ON CONFLICT (seller_id) DO UPDATE SET unpaid = excluded.unpaid
 `
 
-func (q *Queries) SaveRenewUnpaidDomains(ctx context.Context, unpaid bool) error {
-	_, err := q.db.Exec(ctx, saveRenewUnpaidDomains, unpaid)
+type SaveRenewUnpaidDomainsParams struct {
+	SellerID uuid.UUID
+	Unpaid   bool
+}
+
+func (q *Queries) SaveRenewUnpaidDomains(ctx context.Context, arg SaveRenewUnpaidDomainsParams) error {
+	_, err := q.db.Exec(ctx, saveRenewUnpaidDomains, arg.SellerID, arg.Unpaid)
 	return err
 }
 

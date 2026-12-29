@@ -51,12 +51,13 @@ func (q *Queries) HadSomething(ctx context.Context, customerID uuid.UUID) (bool,
 }
 
 const insertVoucher = `-- name: InsertVoucher :one
-INSERT INTO vouchers (code, kind, percent, amount, currency, periods, only_products, only_periods, new_only, most_uses, holds_from, holds_to, note, created_at, created_by)
-VALUES ($1, $2, $3, $4, $5, $6, $7::uuid[], $8::text[], $9, $10, $11::date, $12::date, $13, $14, $15::uuid)
-RETURNING id, code, kind, percent, amount, currency, periods, only_products, only_periods, new_only, most_uses, uses, holds_from, holds_to, note, created_at, created_by, stopped_at
+INSERT INTO vouchers (seller_id, code, kind, percent, amount, currency, periods, only_products, only_periods, new_only, most_uses, holds_from, holds_to, note, created_at, created_by)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8::uuid[], $9::text[], $10, $11, $12::date, $13::date, $14, $15, $16::uuid)
+RETURNING id, code, kind, percent, amount, currency, periods, only_products, only_periods, new_only, most_uses, uses, holds_from, holds_to, note, created_at, created_by, stopped_at, seller_id
 `
 
 type InsertVoucherParams struct {
+	SellerID     uuid.UUID
 	Code         string
 	Kind         string
 	Percent      pgtype.Int4
@@ -76,6 +77,7 @@ type InsertVoucherParams struct {
 
 func (q *Queries) InsertVoucher(ctx context.Context, arg InsertVoucherParams) (Voucher, error) {
 	row := q.db.QueryRow(ctx, insertVoucher,
+		arg.SellerID,
 		arg.Code,
 		arg.Kind,
 		arg.Percent,
@@ -112,19 +114,20 @@ func (q *Queries) InsertVoucher(ctx context.Context, arg InsertVoucherParams) (V
 		&i.CreatedAt,
 		&i.CreatedBy,
 		&i.StoppedAt,
+		&i.SellerID,
 	)
 	return i, err
 }
 
 const listVouchers = `-- name: ListVouchers :many
 
-SELECT id, code, kind, percent, amount, currency, periods, only_products, only_periods, new_only, most_uses, uses, holds_from, holds_to, note, created_at, created_by, stopped_at FROM vouchers ORDER BY stopped_at IS NOT NULL, created_at DESC, id
+SELECT id, code, kind, percent, amount, currency, periods, only_products, only_periods, new_only, most_uses, uses, holds_from, holds_to, note, created_at, created_by, stopped_at, seller_id FROM vouchers WHERE seller_id = $1 ORDER BY stopped_at IS NOT NULL, created_at DESC, id
 `
 
 // SPDX-License-Identifier: AGPL-3.0-only
 // The newest first, and then those that are over.
-func (q *Queries) ListVouchers(ctx context.Context) ([]Voucher, error) {
-	rows, err := q.db.Query(ctx, listVouchers)
+func (q *Queries) ListVouchers(ctx context.Context, sellerID uuid.UUID) ([]Voucher, error) {
+	rows, err := q.db.Query(ctx, listVouchers, sellerID)
 	if err != nil {
 		return nil, err
 	}
@@ -151,6 +154,7 @@ func (q *Queries) ListVouchers(ctx context.Context) ([]Voucher, error) {
 			&i.CreatedAt,
 			&i.CreatedBy,
 			&i.StoppedAt,
+			&i.SellerID,
 		); err != nil {
 			return nil, err
 		}
@@ -163,7 +167,7 @@ func (q *Queries) ListVouchers(ctx context.Context) ([]Voucher, error) {
 }
 
 const lockVoucher = `-- name: LockVoucher :one
-SELECT id, code, kind, percent, amount, currency, periods, only_products, only_periods, new_only, most_uses, uses, holds_from, holds_to, note, created_at, created_by, stopped_at FROM vouchers WHERE id = $1 FOR UPDATE
+SELECT id, code, kind, percent, amount, currency, periods, only_products, only_periods, new_only, most_uses, uses, holds_from, holds_to, note, created_at, created_by, stopped_at, seller_id FROM vouchers WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockVoucher(ctx context.Context, id uuid.UUID) (Voucher, error) {
@@ -188,16 +192,22 @@ func (q *Queries) LockVoucher(ctx context.Context, id uuid.UUID) (Voucher, error
 		&i.CreatedAt,
 		&i.CreatedBy,
 		&i.StoppedAt,
+		&i.SellerID,
 	)
 	return i, err
 }
 
 const lockVoucherOfCode = `-- name: LockVoucherOfCode :one
-SELECT id, code, kind, percent, amount, currency, periods, only_products, only_periods, new_only, most_uses, uses, holds_from, holds_to, note, created_at, created_by, stopped_at FROM vouchers WHERE code = $1 FOR UPDATE
+SELECT id, code, kind, percent, amount, currency, periods, only_products, only_periods, new_only, most_uses, uses, holds_from, holds_to, note, created_at, created_by, stopped_at, seller_id FROM vouchers WHERE seller_id = (SELECT p.seller_id FROM products p WHERE p.id = $1) AND code = $2 FOR UPDATE
 `
 
-func (q *Queries) LockVoucherOfCode(ctx context.Context, code string) (Voucher, error) {
-	row := q.db.QueryRow(ctx, lockVoucherOfCode, code)
+type LockVoucherOfCodeParams struct {
+	ProductID uuid.UUID
+	Code      string
+}
+
+func (q *Queries) LockVoucherOfCode(ctx context.Context, arg LockVoucherOfCodeParams) (Voucher, error) {
+	row := q.db.QueryRow(ctx, lockVoucherOfCode, arg.ProductID, arg.Code)
 	var i Voucher
 	err := row.Scan(
 		&i.ID,
@@ -218,6 +228,7 @@ func (q *Queries) LockVoucherOfCode(ctx context.Context, code string) (Voucher, 
 		&i.CreatedAt,
 		&i.CreatedBy,
 		&i.StoppedAt,
+		&i.SellerID,
 	)
 	return i, err
 }
@@ -260,11 +271,17 @@ func (q *Queries) UseVoucher(ctx context.Context, id uuid.UUID) error {
 }
 
 const voucherOfCode = `-- name: VoucherOfCode :one
-SELECT id, code, kind, percent, amount, currency, periods, only_products, only_periods, new_only, most_uses, uses, holds_from, holds_to, note, created_at, created_by, stopped_at FROM vouchers WHERE code = $1
+SELECT id, code, kind, percent, amount, currency, periods, only_products, only_periods, new_only, most_uses, uses, holds_from, holds_to, note, created_at, created_by, stopped_at, seller_id FROM vouchers WHERE seller_id = (SELECT p.seller_id FROM products p WHERE p.id = $1) AND code = $2
 `
 
-func (q *Queries) VoucherOfCode(ctx context.Context, code string) (Voucher, error) {
-	row := q.db.QueryRow(ctx, voucherOfCode, code)
+type VoucherOfCodeParams struct {
+	ProductID uuid.UUID
+	Code      string
+}
+
+// Of whoever sells a product.
+func (q *Queries) VoucherOfCode(ctx context.Context, arg VoucherOfCodeParams) (Voucher, error) {
+	row := q.db.QueryRow(ctx, voucherOfCode, arg.ProductID, arg.Code)
 	var i Voucher
 	err := row.Scan(
 		&i.ID,
@@ -285,6 +302,7 @@ func (q *Queries) VoucherOfCode(ctx context.Context, code string) (Voucher, erro
 		&i.CreatedAt,
 		&i.CreatedBy,
 		&i.StoppedAt,
+		&i.SellerID,
 	)
 	return i, err
 }

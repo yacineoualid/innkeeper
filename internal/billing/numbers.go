@@ -80,23 +80,23 @@ func (t tallies) in(currency string) *tally {
 // ReadNumbers implements the NumbersService.
 func (s *Service) ReadNumbers(ctx context.Context, _ *billingv1.ReadNumbersRequest) (*billingv1.ReadNumbersResponse, error) {
 	q, now := s.store.Queries(), s.now()
-	seller, set, err := s.sellerNow(ctx, q, now)
+	seller, set, err := asked(ctx, q, now)
 	if err != nil {
 		return nil, s.fail(ctx, "read the numbers", err)
 	}
 	today := dayOf(set, seller, now)
-	out, err := s.numbers(ctx, q, set, seller.Currency, today, now)
+	out, err := s.numbers(ctx, q, seller, set, today, now)
 	if err != nil {
 		return nil, s.fail(ctx, "work out the numbers", err)
 	}
 	return out, nil
 }
 
-func (s *Service) numbers(ctx context.Context, q *db.Queries, set settings, home string, today, now time.Time) (*billingv1.ReadNumbersResponse, error) {
+func (s *Service) numbers(ctx context.Context, q *db.Queries, seller db.Seller, set settings, today, now time.Time) (*billingv1.ReadNumbersResponse, error) {
 	month := firstOfMonth(today)
 	since := month.AddDate(0, 1-monthsShown, 0)
 	all, out := tallies{}, &billingv1.ReadNumbersResponse{}
-	subs, err := q.LivingSubscriptions(ctx, nil)
+	subs, err := q.LivingSubscriptions(ctx, db.LivingSubscriptionsParams{SellerID: &seller.ID})
 	if err != nil {
 		return nil, err
 	}
@@ -128,20 +128,20 @@ func (s *Service) numbers(ctx context.Context, q *db.Queries, set settings, home
 	if err := toCome(ctx, q, all, subs, with, today, month.AddDate(0, monthsShown, -1), set); err != nil {
 		return nil, err
 	}
-	if err := papersAndMoney(ctx, q, all, since, today); err != nil {
+	if err := papersAndMoney(ctx, q, seller.ID, all, since, today); err != nil {
 		return nil, err
 	}
-	taken, err := q.IncomeMonths(ctx, db.IncomeMonthsParams{Before: month, Most: monthsShown})
+	taken, err := q.IncomeMonths(ctx, db.IncomeMonthsParams{SellerID: seller.ID, Before: month, Most: monthsShown})
 	if err != nil {
 		return nil, err
 	}
 	slices.Reverse(taken) // the oldest first
-	if first, err := q.IncomeKnownSince(ctx); err == nil {
+	if first, err := q.IncomeKnownSince(ctx, seller.ID); err == nil {
 		out.KnownSince = timestamppb.New(first)
 	} else if !store.IsNotFound(err) {
 		return nil, err
 	}
-	ends, seen, err := earlier(ctx, q, all, taken, month)
+	ends, seen, err := earlier(ctx, q, seller.ID, all, taken, month)
 	if err != nil {
 		return nil, err
 	}
@@ -151,12 +151,12 @@ func (s *Service) numbers(ctx context.Context, q *db.Queries, set settings, home
 	}
 	taken = append(taken, db.IncomeMonth{Month: month, TakenAt: now})
 	codes := slices.SortedFunc(maps.Keys(all), func(a, b string) int {
-		return cmp.Or(-compareBool(a == home, b == home), cmp.Compare(a, b))
+		return cmp.Or(-compareBool(a == seller.Currency, b == seller.Currency), cmp.Compare(a, b))
 	})
 	for _, c := range codes {
 		out.Currencies = append(out.Currencies, all[c].message(c, taken, since, ends, seen, names))
 	}
-	words, err := q.WordsOfLeaving(ctx, now.AddDate(-1, 0, 0))
+	words, err := q.WordsOfLeaving(ctx, db.WordsOfLeavingParams{SellerID: seller.ID, Since: now.AddDate(-1, 0, 0)})
 	if err != nil {
 		return nil, err
 	}
@@ -182,12 +182,12 @@ func compareBool(a, b bool) int {
 
 // earlier reads what was written down of some months: what customers paid in each, how their
 // contracts ended since, and who paid something before all of them.
-func earlier(ctx context.Context, q *db.Queries, all tallies, taken []db.IncomeMonth, before time.Time) ([]db.IncomeEnd, map[uuid.UUID]bool, error) {
+func earlier(ctx context.Context, q *db.Queries, seller uuid.UUID, all tallies, taken []db.IncomeMonth, before time.Time) ([]db.IncomeEnd, map[uuid.UUID]bool, error) {
 	seen := map[uuid.UUID]bool{}
 	if len(taken) == 0 {
 		return nil, seen, nil
 	}
-	rows, err := q.IncomeOfMonths(ctx, db.IncomeOfMonthsParams{Since: taken[0].Month, Before: before})
+	rows, err := q.IncomeOfMonths(ctx, db.IncomeOfMonthsParams{SellerID: seller, Since: taken[0].Month, Before: before})
 	if err != nil {
 		return nil, nil, err
 	}
@@ -198,34 +198,34 @@ func earlier(ctx context.Context, q *db.Queries, all tallies, taken []db.IncomeM
 		}
 		t.past[r.Month][r.CustomerID] = r.Amount
 	}
-	known, err := q.CustomersBefore(ctx, taken[0].Month)
+	known, err := q.CustomersBefore(ctx, db.CustomersBeforeParams{SellerID: seller, Before: taken[0].Month})
 	if err != nil {
 		return nil, nil, err
 	}
 	for _, c := range known {
 		seen[c] = true
 	}
-	ends, err := q.IncomeEnds(ctx, taken[0].TakenAt)
+	ends, err := q.IncomeEnds(ctx, db.IncomeEndsParams{SellerID: seller, Since: taken[0].TakenAt})
 	return ends, seen, err
 }
 
 // papersAndMoney reads what was billed and what came in since a month, and what is owed.
-func papersAndMoney(ctx context.Context, q *db.Queries, all tallies, since, today time.Time) error {
-	bills, err := q.BilledByMonth(ctx, since)
+func papersAndMoney(ctx context.Context, q *db.Queries, seller uuid.UUID, all tallies, since, today time.Time) error {
+	bills, err := q.BilledByMonth(ctx, db.BilledByMonthParams{SellerID: seller, Since: since})
 	if err != nil {
 		return err
 	}
 	for _, b := range bills {
 		all.in(b.Currency).bills[b.Month] = b
 	}
-	money, err := q.MoneyByMonth(ctx, since)
+	money, err := q.MoneyByMonth(ctx, db.MoneyByMonthParams{SellerID: seller, Since: since})
 	if err != nil {
 		return err
 	}
 	for _, m := range money {
 		all.in(m.Currency).money[m.Month] = m
 	}
-	owed, err := q.OwedBills(ctx)
+	owed, err := q.OwedBills(ctx, seller)
 	if err != nil {
 		return err
 	}

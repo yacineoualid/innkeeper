@@ -13,6 +13,24 @@ import (
 	"github.com/google/uuid"
 )
 
+const accountOfAnother = `-- name: AccountOfAnother :one
+SELECT EXISTS (SELECT 1 FROM payment_services WHERE seller_id <> $1 AND service = $2 AND account_id = $3 AND disconnected_at IS NULL)::boolean
+`
+
+type AccountOfAnotherParams struct {
+	SellerID  uuid.UUID
+	Service   string
+	AccountID string
+}
+
+// Whether another seller is connected with an account.
+func (q *Queries) AccountOfAnother(ctx context.Context, arg AccountOfAnotherParams) (bool, error) {
+	row := q.db.QueryRow(ctx, accountOfAnother, arg.SellerID, arg.Service, arg.AccountID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const adoptAttempt = `-- name: AdoptAttempt :execrows
 INSERT INTO payment_attempts (id, service_id, customer_id, invoice_id, currency, amount, real, payment_id, state, created_at, looked_at)
 VALUES ($1, $2, $3::uuid, $4, $5, $6, $7, $8::text, 'open', $9, $10) ON CONFLICT DO NOTHING
@@ -344,7 +362,7 @@ SELECT i.id, w.customer_id::uuid AS customer_id, t.tries, t.first_at FROM invoic
 CROSS JOIN LATERAL (
     SELECT count(*)::integer AS tries, coalesce(min(a.taken_at), 'epoch')::timestamptz AS first_at, coalesce((array_agg(a.taken_result ORDER BY a.created_at DESC))[1], '')::text AS result
     FROM payment_attempts a WHERE a.invoice_id = i.id AND a.way_id = w.id AND a.taken_result NOT IN ('', 'cancelled')) t
-WHERE i.kind = 'invoice' AND i.number IS NOT NULL AND i.due_on BETWEEN w.agreed_on AND $2::date
+WHERE i.seller_id = (SELECT s.seller_id FROM payment_services s WHERE s.id = $1) AND i.kind = 'invoice' AND i.number IS NOT NULL AND i.due_on BETWEEN w.agreed_on AND $2::date
     AND coalesce((SELECT sum(e.amount) FROM ledger_entries e WHERE e.invoice_id = i.id), 0) > 0
     AND NOT EXISTS (SELECT 1 FROM payment_attempts a WHERE a.invoice_id = i.id AND a.state = 'moving')
     -- Direct debits are not sent in again: the terms of the service do not allow it.
@@ -424,6 +442,61 @@ UPDATE payment_services SET missed_since = NULL WHERE id = $1
 func (q *Queries) CaughtUp(ctx context.Context, id uuid.UUID) error {
 	_, err := q.db.Exec(ctx, caughtUp, id)
 	return err
+}
+
+const connectedServices = `-- name: ConnectedServices :many
+SELECT id, seller_id, service, account_id, account_name, country, real, public_key, key_sealed, key_hint, missing, checked_at, problem, problem_since, trial_customer_id, connected_at, connected_by, disconnected_at, news_after, news_at, announced, not_shown, statement_after, statement_begun, balance, balance_at, says_us_taxes, us_states, missed_since FROM payment_services WHERE disconnected_at IS NULL ORDER BY connected_at, id
+`
+
+// One of each seller that has one.
+func (q *Queries) ConnectedServices(ctx context.Context) ([]PaymentService, error) {
+	rows, err := q.db.Query(ctx, connectedServices)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PaymentService{}
+	for rows.Next() {
+		var i PaymentService
+		if err := rows.Scan(
+			&i.ID,
+			&i.SellerID,
+			&i.Service,
+			&i.AccountID,
+			&i.AccountName,
+			&i.Country,
+			&i.Real,
+			&i.PublicKey,
+			&i.KeySealed,
+			&i.KeyHint,
+			&i.Missing,
+			&i.CheckedAt,
+			&i.Problem,
+			&i.ProblemSince,
+			&i.TrialCustomerID,
+			&i.ConnectedAt,
+			&i.ConnectedBy,
+			&i.DisconnectedAt,
+			&i.NewsAfter,
+			&i.NewsAt,
+			&i.Announced,
+			&i.NotShown,
+			&i.StatementAfter,
+			&i.StatementBegun,
+			&i.Balance,
+			&i.BalanceAt,
+			&i.SaysUsTaxes,
+			&i.UsStates,
+			&i.MissedSince,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const countWaitingEntries = `-- name: CountWaitingEntries :one
@@ -638,7 +711,8 @@ func (q *Queries) FormerPaymentService(ctx context.Context, arg FormerPaymentSer
 }
 
 const gatewayInBooks = `-- name: GatewayInBooks :many
-SELECT currency, sum(amount)::bigint AS amount FROM ledger_entries WHERE account = 'gateway' GROUP BY currency ORDER BY currency
+SELECT e.currency, sum(e.amount)::bigint AS amount FROM ledger_entries e JOIN ledger_movements m ON m.id = e.movement_id
+WHERE m.seller_id = $1 AND e.account = 'gateway' GROUP BY e.currency ORDER BY e.currency
 `
 
 type GatewayInBooksRow struct {
@@ -647,8 +721,8 @@ type GatewayInBooksRow struct {
 }
 
 // What the books say that the service has, by currency.
-func (q *Queries) GatewayInBooks(ctx context.Context) ([]GatewayInBooksRow, error) {
-	rows, err := q.db.Query(ctx, gatewayInBooks)
+func (q *Queries) GatewayInBooks(ctx context.Context, sellerID uuid.UUID) ([]GatewayInBooksRow, error) {
+	rows, err := q.db.Query(ctx, gatewayInBooks, sellerID)
 	if err != nil {
 		return nil, err
 	}
@@ -1429,6 +1503,7 @@ func (q *Queries) ListAttempts(ctx context.Context, invoiceID uuid.UUID) ([]Paym
 const listDisputes = `-- name: ListDisputes :many
 SELECT d.service_id, d.dispute_id, d.attempt_id, d.currency, d.amount, d.reason, d.state, d.answer_by, d.taken_id, d.returned_id, d.opened_at, d.updated_at, d.closed_at, p.payment_id::text AS payment_id, p.customer_id, coalesce(o.name, '')::text AS customer_name, p.invoice_id, i.number::text AS number
 FROM gateway_disputes d JOIN payment_attempts p ON p.id = d.attempt_id JOIN invoices i ON i.id = p.invoice_id LEFT JOIN organizations o ON o.id = p.customer_id
+WHERE i.seller_id = $1
 ORDER BY d.state IN ('won', 'lost'), d.answer_by, d.opened_at DESC LIMIT 50
 `
 
@@ -1442,8 +1517,8 @@ type ListDisputesRow struct {
 }
 
 // Those that go on first, by the day until which one can answer, and then the last ones.
-func (q *Queries) ListDisputes(ctx context.Context) ([]ListDisputesRow, error) {
-	rows, err := q.db.Query(ctx, listDisputes)
+func (q *Queries) ListDisputes(ctx context.Context, sellerID uuid.UUID) ([]ListDisputesRow, error) {
+	rows, err := q.db.Query(ctx, listDisputes, sellerID)
 	if err != nil {
 		return nil, err
 	}
@@ -1482,7 +1557,7 @@ func (q *Queries) ListDisputes(ctx context.Context) ([]ListDisputesRow, error) {
 }
 
 const listLostPayments = `-- name: ListLostPayments :many
-SELECT l.service_id, l.payment_id, l.charge_id, l.currency, l.amount, l.number, l.customer_id, l.paid_at, l.found_at, l.movement_id, l.done_at, coalesce(o.name, '')::text AS customer_name FROM lost_payments l LEFT JOIN organizations o ON o.id = l.customer_id WHERE l.done_at IS NULL ORDER BY l.paid_at LIMIT 200
+SELECT l.service_id, l.payment_id, l.charge_id, l.currency, l.amount, l.number, l.customer_id, l.paid_at, l.found_at, l.movement_id, l.done_at, coalesce(o.name, '')::text AS customer_name FROM lost_payments l JOIN payment_services s ON s.id = l.service_id AND s.seller_id = $1 LEFT JOIN organizations o ON o.id = l.customer_id WHERE l.done_at IS NULL ORDER BY l.paid_at LIMIT 200
 `
 
 type ListLostPaymentsRow struct {
@@ -1490,8 +1565,8 @@ type ListLostPaymentsRow struct {
 	CustomerName string
 }
 
-func (q *Queries) ListLostPayments(ctx context.Context) ([]ListLostPaymentsRow, error) {
-	rows, err := q.db.Query(ctx, listLostPayments)
+func (q *Queries) ListLostPayments(ctx context.Context, sellerID uuid.UUID) ([]ListLostPaymentsRow, error) {
+	rows, err := q.db.Query(ctx, listLostPayments, sellerID)
 	if err != nil {
 		return nil, err
 	}
@@ -1531,6 +1606,7 @@ SELECT p.service_id, p.payout_id, p.currency, p.amount, p.arrives_on, p.failed, 
     coalesce(sum(CASE WHEN e.kind = 'fee' THEN e.amount ELSE -e.fee END), 0)::bigint AS fees,
     coalesce(sum(e.amount) FILTER (WHERE e.elsewhere AND e.kind <> 'fee'), 0)::bigint AS elsewhere
 FROM gateway_payouts p LEFT JOIN gateway_entries e ON e.service_id = p.service_id AND e.payout_id = p.payout_id
+WHERE p.service_id IN (SELECT s.id FROM payment_services s WHERE s.seller_id = $1)
 GROUP BY p.service_id, p.payout_id ORDER BY p.arrives_on DESC, p.payout_id LIMIT 50
 `
 
@@ -1544,8 +1620,8 @@ type ListPayoutsRow struct {
 	Elsewhere     int64
 }
 
-func (q *Queries) ListPayouts(ctx context.Context) ([]ListPayoutsRow, error) {
-	rows, err := q.db.Query(ctx, listPayouts)
+func (q *Queries) ListPayouts(ctx context.Context, sellerID uuid.UUID) ([]ListPayoutsRow, error) {
+	rows, err := q.db.Query(ctx, listPayouts, sellerID)
 	if err != nil {
 		return nil, err
 	}
@@ -1581,7 +1657,7 @@ func (q *Queries) ListPayouts(ctx context.Context) ([]ListPayoutsRow, error) {
 }
 
 const listTaxReportProblems = `-- name: ListTaxReportProblems :many
-SELECT r.invoice_id, r.problem, i.number::text AS number, i.customer_id FROM us_tax_reports r JOIN invoices i ON i.id = r.invoice_id WHERE r.problem <> '' ORDER BY r.created_at DESC LIMIT 50
+SELECT r.invoice_id, r.problem, i.number::text AS number, i.customer_id FROM us_tax_reports r JOIN invoices i ON i.id = r.invoice_id WHERE i.seller_id = $1 AND r.problem <> '' ORDER BY r.created_at DESC LIMIT 50
 `
 
 type ListTaxReportProblemsRow struct {
@@ -1591,8 +1667,8 @@ type ListTaxReportProblemsRow struct {
 	CustomerID *uuid.UUID
 }
 
-func (q *Queries) ListTaxReportProblems(ctx context.Context) ([]ListTaxReportProblemsRow, error) {
-	rows, err := q.db.Query(ctx, listTaxReportProblems)
+func (q *Queries) ListTaxReportProblems(ctx context.Context, sellerID uuid.UUID) ([]ListTaxReportProblemsRow, error) {
+	rows, err := q.db.Query(ctx, listTaxReportProblems, sellerID)
 	if err != nil {
 		return nil, err
 	}
@@ -1852,7 +1928,7 @@ func (q *Queries) NotePaymentServiceProblem(ctx context.Context, arg NotePayment
 const oddAttempts = `-- name: OddAttempts :many
 SELECT p.id, p.service_id, p.customer_id, p.invoice_id, p.currency, p.amount, p.real, p.payment_id, p.state, p.moving_since, p.way_kind, p.way_brand, p.way_last4, p.refusal_code, p.refusal_text, p.refusal_next, p.refused_at, p.movement_id, p.problem, p.created_at, p.looked_at, p.finished_at, p.keep, p.agreed_text, p.agreed_at, p.agreed_ip, p.by_itself, p.way_id, p.taken_at, p.charge_id, p.taken_result, coalesce(o.name, '')::text AS customer_name, i.number::text AS number
 FROM payment_attempts p JOIN invoices i ON i.id = p.invoice_id LEFT JOIN organizations o ON o.id = p.customer_id
-WHERE p.state = 'odd' ORDER BY p.finished_at DESC LIMIT 50
+WHERE i.seller_id = $1 AND p.state = 'odd' ORDER BY p.finished_at DESC LIMIT 50
 `
 
 type OddAttemptsRow struct {
@@ -1861,8 +1937,8 @@ type OddAttemptsRow struct {
 	Number         string
 }
 
-func (q *Queries) OddAttempts(ctx context.Context) ([]OddAttemptsRow, error) {
-	rows, err := q.db.Query(ctx, oddAttempts)
+func (q *Queries) OddAttempts(ctx context.Context, sellerID uuid.UUID) ([]OddAttemptsRow, error) {
+	rows, err := q.db.Query(ctx, oddAttempts, sellerID)
 	if err != nil {
 		return nil, err
 	}
@@ -2076,10 +2152,15 @@ SELECT id, currency, amount, way_kind, way_brand, way_last4, paid_at, number, le
     SELECT p.id, p.currency, p.amount, p.way_kind, p.way_brand, p.way_last4, p.finished_at::timestamptz AS paid_at, i.number::text AS number,
         (p.amount - coalesce((SELECT sum(r.amount) FROM gateway_refunds r WHERE r.attempt_id = p.id AND r.state <> 'failed'), 0)
             - coalesce((SELECT sum(d.amount) FROM gateway_disputes d WHERE d.attempt_id = p.id AND d.taken_id IS NOT NULL AND d.returned_id IS NULL), 0))::bigint AS left_of_it
-    FROM payment_attempts p JOIN payment_services s ON s.id = p.service_id AND s.disconnected_at IS NULL JOIN invoices i ON i.id = p.invoice_id
-    WHERE p.customer_id = $1::uuid AND p.state = 'paid' AND p.real) x
+    FROM payment_attempts p JOIN payment_services s ON s.id = p.service_id AND s.seller_id = $1 AND s.disconnected_at IS NULL JOIN invoices i ON i.id = p.invoice_id
+    WHERE p.customer_id = $2::uuid AND p.state = 'paid' AND p.real) x
 WHERE x.left_of_it > 0 ORDER BY x.paid_at DESC LIMIT 100
 `
+
+type PaymentsToGiveBackParams struct {
+	SellerID   uuid.UUID
+	CustomerID uuid.UUID
+}
 
 type PaymentsToGiveBackRow struct {
 	ID       uuid.UUID
@@ -2095,8 +2176,8 @@ type PaymentsToGiveBackRow struct {
 
 // What a customer paid through a service that is connected, with what is left of it, the last
 // first.
-func (q *Queries) PaymentsToGiveBack(ctx context.Context, customerID uuid.UUID) ([]PaymentsToGiveBackRow, error) {
-	rows, err := q.db.Query(ctx, paymentsToGiveBack, customerID)
+func (q *Queries) PaymentsToGiveBack(ctx context.Context, arg PaymentsToGiveBackParams) ([]PaymentsToGiveBackRow, error) {
+	rows, err := q.db.Query(ctx, paymentsToGiveBack, arg.SellerID, arg.CustomerID)
 	if err != nil {
 		return nil, err
 	}
@@ -2126,14 +2207,19 @@ func (q *Queries) PaymentsToGiveBack(ctx context.Context, customerID uuid.UUID) 
 }
 
 const payoutsForBank = `-- name: PayoutsForBank :many
-SELECT service_id, payout_id, currency, amount, arrives_on, failed, parts_read, fits, created_at FROM gateway_payouts p WHERE NOT p.failed AND p.amount > 0 AND p.arrives_on > $1::date
+SELECT service_id, payout_id, currency, amount, arrives_on, failed, parts_read, fits, created_at FROM gateway_payouts p WHERE p.service_id IN (SELECT s.id FROM payment_services s WHERE s.seller_id = $1) AND NOT p.failed AND p.amount > 0 AND p.arrives_on > $2::date
     AND NOT EXISTS (SELECT 1 FROM bank_entries b WHERE b.payout_service = p.service_id AND b.payout_id = p.payout_id)
 ORDER BY p.arrives_on
 `
 
+type PayoutsForBankParams struct {
+	SellerID uuid.UUID
+	Since    time.Time
+}
+
 // Those that no bank's entry is said to be yet, and that arrived or should have by a day.
-func (q *Queries) PayoutsForBank(ctx context.Context, since time.Time) ([]GatewayPayout, error) {
-	rows, err := q.db.Query(ctx, payoutsForBank, since)
+func (q *Queries) PayoutsForBank(ctx context.Context, arg PayoutsForBankParams) ([]GatewayPayout, error) {
+	rows, err := q.db.Query(ctx, payoutsForBank, arg.SellerID, arg.Since)
 	if err != nil {
 		return nil, err
 	}

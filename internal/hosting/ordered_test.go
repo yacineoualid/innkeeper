@@ -40,9 +40,9 @@ func newOrdering(t *testing.T) *ordering {
 	h.svc.cfg.Resolver = h.names
 	h.node = h.addNode("main", time.Second, "web")
 	h.exec(`UPDATE installation SET answers = '{"identity": {"publicIpv4": "192.0.2.10"}}'`)
-	h.exec(`INSERT INTO new_sites (domain, leads_here, updated_at) VALUES ('sites.example.com', true, now())`)
+	h.exec(`INSERT INTO new_sites (seller_id, domain, leads_here, updated_at) VALUES ((SELECT seller_id FROM brands WHERE host IS NULL), 'sites.example.com', true, now())`)
 	plan := h.plan("Small", most(kindSites, 1)).GetId()
-	h.product = h.id(`INSERT INTO products (kind, name, shelf, plan_id, created_at, updated_at) VALUES ('hosting', 'Small hosting', 'on_sale', $1, now(), now()) RETURNING id`, plan)
+	h.product = h.id(`INSERT INTO products (seller_id, kind, name, shelf, plan_id, created_at, updated_at) VALUES ((SELECT seller_id FROM brands WHERE host IS NULL), 'hosting', 'Small hosting', 'on_sale', $1, now(), now()) RETURNING id`, plan)
 	h.price = h.id(`INSERT INTO product_prices (product_id, currency, period, amount, tax_included, created_at) VALUES ($1, 'EUR', 'month', 500, true, now()) RETURNING id`, h.product)
 	return h
 }

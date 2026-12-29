@@ -28,13 +28,13 @@ const (
 
 var errEnding = connect.NewError(connect.CodeFailedPrecondition, "domains and their prices are under Sales, Domains, and not among the products")
 
-// NewEnding makes the product of an ending. It is not on sale yet.
-func NewEnding(ctx context.Context, q *db.Queries, ending string, now time.Time) (db.Product, error) {
-	usual, err := UsualLanguage(ctx, q)
+// NewEnding makes the product of an ending for a seller. It is not on sale yet.
+func NewEnding(ctx context.Context, q *db.Queries, seller uuid.UUID, ending string, now time.Time) (db.Product, error) {
+	usual, err := UsualLanguage(ctx, q, seller)
 	if err != nil {
 		return db.Product{}, err
 	}
-	p, err := q.InsertProduct(ctx, db.InsertProductParams{Kind: kindDomain, Name: "." + ending, Language: usual, Shelf: ShelfPreparing, Now: now})
+	p, err := q.InsertProduct(ctx, db.InsertProductParams{SellerID: seller, Kind: kindDomain, Name: "." + ending, Language: usual, Shelf: ShelfPreparing, Now: now})
 	if store.IsUniqueViolation(err) {
 		return p, connect.NewError(connect.CodeAlreadyExists, "a product is called ."+ending+" already")
 	}

@@ -8,8 +8,10 @@ import (
 	"time"
 
 	"connectrpc.com/connect/v2"
+	"github.com/google/uuid"
 
 	"github.com/yacineoualid/innkeeper/internal/money"
+	"github.com/yacineoualid/innkeeper/internal/sellers"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 	"github.com/yacineoualid/innkeeper/internal/tax"
@@ -35,10 +37,10 @@ type homeTax struct {
 	on   *time.Time
 }
 
-// freshRates asks the European Central Bank for its rates if a bill in a currency needs one
+// freshRates asks the European Central Bank for its rates if a customer's bill in a currency needs one
 // and none were asked for lately. If the bank does not answer, those that are there may do.
-func (s *Service) freshRates(ctx context.Context, currency string) error {
-	seller, err := s.store.Queries().GetSeller(ctx)
+func (s *Service) freshRates(ctx context.Context, customer uuid.UUID, currency string) error {
+	seller, err := sellers.Of(ctx, s.store.Queries(), customer)
 	if store.IsNotFound(err) {
 		return nil
 	}

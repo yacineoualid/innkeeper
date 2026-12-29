@@ -259,7 +259,7 @@ func TestWhoStays(t *testing.T) {
 	}
 
 	// Whoever knows the host by another name than the reseller does gets that one, and new passkeys.
-	blue := h.one(`INSERT INTO brands (name, host, created_at, updated_at) VALUES ('Blue', 'panel.blue.example', now(), now()) RETURNING id`)
+	blue := h.one(`INSERT INTO brands (seller_id, name, host, created_at, updated_at) VALUES ((SELECT seller_id FROM brands WHERE host IS NULL), 'Blue', 'panel.blue.example', now(), now()) RETURNING id`)
 	cafe := h.customer("Cafe")
 	h.one(`UPDATE organizations SET brand_id = $1 WHERE id = $2 RETURNING id`, blue, cafe)
 	if got := h.give(agency, cafe); len(h.moved) != 1 || h.moved[0] != "Cafe" {

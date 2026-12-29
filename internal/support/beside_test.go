@@ -32,8 +32,8 @@ func (h *harness) beside(w who, id string) *supportv1.ReadBesideResponse {
 // sold gives a customer a domain, and a bill that they should have paid the day before.
 func (h *harness) sold(customer uuid.UUID) {
 	h.t.Helper()
-	seller := h.one(`INSERT INTO sellers (legal_name, trade_name, address_lines, city, country, email, currency, created_at, updated_at) VALUES ('Ada', 'Ada', '{x}', 'Berlin', 'DE', 'hello@ada.example', 'EUR', now(), now()) RETURNING id`)
-	product := h.one(`INSERT INTO products (kind, name, shelf, created_at, updated_at) VALUES ('domain', '.example', 'on_sale', now(), now()) RETURNING id`)
+	seller := h.one(`UPDATE sellers SET (legal_name, trade_name, address_lines, city, country, email, currency, created_at, updated_at) = ROW('Ada', 'Ada', '{x}', 'Berlin', 'DE', 'hello@ada.example', 'EUR', now(), now()) RETURNING id`)
+	product := h.one(`INSERT INTO products (seller_id, kind, name, shelf, created_at, updated_at) VALUES ((SELECT seller_id FROM brands WHERE host IS NULL), 'domain', '.example', 'on_sale', now(), now()) RETURNING id`)
 	price := h.one(`INSERT INTO product_prices (product_id, currency, period, amount, setup, tax_included, created_at) VALUES ($1, 'EUR', 'year', 900, 0, true, now()) RETURNING id`, product)
 	registrar := h.one(`INSERT INTO registrars (seller_id, kind, account_id, trial, username, secret_sealed, currency, balance, checked_at, connected_at) VALUES ($1, 'openprovider', '1', false, 'x', 'x', 'EUR', 0, now(), now()) RETURNING id`, seller)
 	for name, state := range map[string]string{"tulips.example": "asked", "gone.example": "lost"} {
@@ -42,7 +42,7 @@ func (h *harness) sold(customer uuid.UUID) {
 	}
 	bill := h.one(`INSERT INTO invoices (seller_id, customer_id, kind, currency, net, tax, gross, language, created_at, updated_at) VALUES ($1, $2, 'invoice', 'EUR', 1000, 190, 1190, 'en', now(), now()) RETURNING id`, seller, customer)
 	h.exec(`UPDATE invoices SET number = 'R-1', issued_at = now(), issued_on = now()::date - 15, due_on = now()::date - 2 WHERE id = $1`, bill)
-	h.exec(`WITH m AS (INSERT INTO ledger_movements (key, kind, customer_id, happened_at, created_at) VALUES ('a', 'issued', $1, now(), now()) RETURNING id)
+	h.exec(`WITH m AS (INSERT INTO ledger_movements (seller_id, key, kind, customer_id, happened_at, created_at) VALUES ((SELECT seller_id FROM brands WHERE host IS NULL), 'a', 'issued', $1, now(), now()) RETURNING id)
 		INSERT INTO ledger_entries (movement_id, account, currency, amount, customer_id, invoice_id) SELECT id, 'receivable', 'EUR', 1190, $1::uuid, $2::uuid FROM m UNION ALL SELECT id, 'income', 'EUR', -1190, $1::uuid, NULL FROM m`, customer, bill)
 }
 

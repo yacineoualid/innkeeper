@@ -2,7 +2,7 @@
 -- Withdrawals within 14 days (ADR-0051).
 
 -- name: InsertWithdrawal :one
-INSERT INTO withdrawals (received_at, how, by_user, name, contract, email, language, brand_id) VALUES (@now, @how, sqlc.narg('by_user'), @name, @contract, @email, @language, @brand_id) RETURNING *;
+INSERT INTO withdrawals (received_at, how, by_user, name, contract, email, language, brand_id, seller_id) VALUES (@now, @how, sqlc.narg('by_user'), @name, @contract, @email, @language, @brand_id, @seller_id) RETURNING *;
 
 -- name: CountWithdrawalsOf :one
 SELECT count(*) FROM withdrawals WHERE lower(email) = lower(@email) AND received_at > @since AND how = 'page';
@@ -10,7 +10,7 @@ SELECT count(*) FROM withdrawals WHERE lower(email) = lower(@email) AND received
 -- name: WithdrawalsToSee :many
 -- Those that nobody looked at yet, those whose day has come, and those of which money is still to
 -- go back.
-SELECT id, state FROM withdrawals
+SELECT id, state, seller_id FROM withdrawals
 WHERE state = 'new' OR state = 'waits' AND stops_at <= @now::timestamptz OR state = 'done' AND sent < back AND NOT to_send
 ORDER BY received_at, id LIMIT 200;
 
@@ -51,7 +51,7 @@ WHERE id = @id AND (state IN ('open', 'refused') OR to_send OR problem <> '');
 -- name: ListWithdrawals :many
 -- Those that wait for the staff, the oldest first.
 SELECT sqlc.embed(w), coalesce(o.name, '')::text AS customer_name FROM withdrawals w LEFT JOIN organizations o ON o.id = w.customer_id
-WHERE w.state IN ('new', 'open', 'refused') OR w.to_send OR w.problem <> '' AND w.state <> 'closed' ORDER BY w.received_at, w.id LIMIT 200;
+WHERE w.seller_id = @seller_id AND (w.state IN ('new', 'open', 'refused') OR w.to_send OR w.problem <> '' AND w.state <> 'closed') ORDER BY w.received_at, w.id LIMIT 200;
 
 -- name: DeleteOldWithdrawals :exec
 DELETE FROM withdrawals WHERE received_at < @before AND state IN ('done', 'closed');
@@ -70,7 +70,7 @@ FROM orders o JOIN became b ON b.order_id = o.id JOIN subscriptions s ON s.id = 
 ORDER BY o.accepted_at, o.id;
 
 -- name: CustomerOfOrder :many
-SELECT customer_id FROM orders WHERE number = ANY (@numbers::text[]) AND state IN ('waiting', 'accepted');
+SELECT customer_id FROM orders WHERE seller_id = @seller_id AND number = ANY (@numbers::text[]) AND state IN ('waiting', 'accepted');
 
 -- name: MovingFor :one
 -- Money for a bill that is on its way.
@@ -80,16 +80,16 @@ SELECT coalesce(sum(amount), 0)::bigint FROM payment_attempts WHERE invoice_id =
 SELECT EXISTS (SELECT 1 FROM payment_attempts WHERE customer_id = @customer_id::uuid AND state = 'moving' AND real)::boolean;
 
 -- name: HasTextOf :one
--- Whether the host has a text of a role that holds.
-SELECT EXISTS (SELECT 1 FROM terms t JOIN term_versions v ON v.terms_id = t.id WHERE t.role = @role AND t.retired_at IS NULL)::boolean;
+-- Whether a seller has a text of a role that holds.
+SELECT EXISTS (SELECT 1 FROM terms t JOIN term_versions v ON v.terms_id = t.id WHERE t.seller_id = @seller_id AND t.role = @role AND t.retired_at IS NULL)::boolean;
 
 -- name: InsertRenewalNotice :exec
 INSERT INTO renewal_notices (subscription_id, since, after_less) VALUES (@subscription_id, @since, @after_less) ON CONFLICT DO NOTHING;
 
 -- name: RenewalsToTell :many
 -- The customers who have to hear that they can withdraw from a renewal.
-SELECT DISTINCT s.customer_id FROM renewal_notices n JOIN subscriptions s ON s.id = n.subscription_id
-WHERE n.told_on IS NULL AND n.since <= @today AND s.ended_at IS NULL AND s.billed_to >= n.since ORDER BY s.customer_id;
+SELECT DISTINCT s.customer_id FROM renewal_notices n JOIN subscriptions s ON s.id = n.subscription_id JOIN products p ON p.id = s.product_id
+WHERE p.seller_id = @seller_id AND n.told_on IS NULL AND n.since <= @today AND s.ended_at IS NULL AND s.billed_to >= n.since ORDER BY s.customer_id;
 
 -- name: RenewalNotices :many
 -- The newest renewal of each thing that a customer has.

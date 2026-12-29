@@ -24,6 +24,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/pay"
 	"github.com/yacineoualid/innkeeper/internal/sales"
 	"github.com/yacineoualid/innkeeper/internal/sales/period"
+	"github.com/yacineoualid/innkeeper/internal/sellers"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 	"github.com/yacineoualid/innkeeper/internal/tax"
@@ -122,7 +123,7 @@ func (o Offer) TaxMessage() *salesv1.Tax {
 // Offer works out what somebody would pay today. ask says to ask for a tax of the USA, which
 // costs the host something; without it, that is left out.
 func (s *Service) Offer(ctx context.Context, p Prospect, ask bool) (Offer, error) {
-	if err := s.freshRates(ctx, p.Price.Currency); err != nil {
+	if err := s.freshRates(ctx, p.Buyer.CustomerID, p.Price.Currency); err != nil {
 		return Offer{}, err
 	}
 	var out Offer
@@ -135,12 +136,12 @@ func (s *Service) Offer(ctx context.Context, p Prospect, ask bool) (Offer, error
 }
 
 func (s *Service) offer(ctx context.Context, q *db.Queries, p Prospect, ask bool) (Offer, error) {
-	seller, set, err := s.sellerNow(ctx, q, s.now())
+	seller, set, err := sellerWith(ctx, q, p.Product.SellerID, s.now())
 	if err != nil {
 		return Offer{}, err
 	}
 	today := dayOf(set, seller, s.now())
-	deal, err := sales.DealWith(ctx, q, p.Buyer.CustomerID, &p.Buyer, today)
+	deal, err := sales.DealOf(ctx, q, seller, p.Buyer.CustomerID, &p.Buyer, today)
 	if err != nil {
 		return Offer{}, err
 	}
@@ -217,10 +218,10 @@ func costsOf(row db.LivingSubscriptionsRow, how tax.Decision, today time.Time) (
 	return o, err
 }
 
-// ShopService is the payment service through which strangers can pay, or errNoGateway. With a
-// key for trying out, that is nobody but the staff.
-func ShopService(ctx context.Context, q *db.Queries, staff bool) (db.PaymentService, error) {
-	r, err := gateway(ctx, q)
+// ShopService is the payment service through which strangers can pay a seller, or errNoGateway. With
+// a key for trying out, that is nobody but the staff.
+func ShopService(ctx context.Context, q *db.Queries, seller uuid.UUID, staff bool) (db.PaymentService, error) {
+	r, err := gateway(ctx, q, seller)
 	if err != nil {
 		return r.PaymentService, err
 	}
@@ -398,7 +399,11 @@ func (s *Service) TakeOrder(ctx context.Context, q *db.Queries, customer, invoic
 
 // KeptWay is with what a customer's bills are paid by themselves, or nil.
 func (s *Service) KeptWay(ctx context.Context, q *db.Queries, customer uuid.UUID) (*billingv1.Way, error) {
-	_, w, err := wayOf(ctx, q, customer)
+	seller, err := sellers.IDOf(ctx, q, customer)
+	if err != nil {
+		return nil, err
+	}
+	_, w, err := wayOf(ctx, q, seller, customer)
 	if errors.Is(err, errNoWay) {
 		return nil, nil
 	}

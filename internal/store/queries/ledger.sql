@@ -3,9 +3,9 @@
 
 -- name: InsertMovement :one
 -- No row if this happened already.
-INSERT INTO ledger_movements (key, kind, customer_id, happened_at, created_at, created_by, note, undoes_id)
-VALUES (@key, @kind, @customer_id, @happened_at, @now, @by, @note, @undoes_id)
-ON CONFLICT (key) DO NOTHING
+INSERT INTO ledger_movements (seller_id, key, kind, customer_id, happened_at, created_at, created_by, note, undoes_id)
+VALUES (@seller_id, @key, @kind, @customer_id, @happened_at, @now, @by, @note, @undoes_id)
+ON CONFLICT (seller_id, key) DO NOTHING
 RETURNING id;
 
 -- name: InsertEntry :exec
@@ -19,21 +19,23 @@ FROM ledger_entries WHERE account = 'receivable' AND invoice_id = ANY (@invoice_
 GROUP BY invoice_id;
 
 -- name: CreditOfCustomer :many
--- Money of a customer's that belongs to no invoice yet, by currency.
-SELECT currency, (-sum(amount))::bigint AS credit
-FROM ledger_entries WHERE account = 'credit' AND customer_id = @customer_id::uuid
-GROUP BY currency HAVING sum(amount) <> 0 ORDER BY currency;
+-- Money of a customer's with a seller that belongs to no invoice yet, by currency.
+SELECT e.currency, (-sum(e.amount))::bigint AS credit
+FROM ledger_entries e JOIN ledger_movements m ON m.id = e.movement_id
+WHERE m.seller_id = @seller_id AND e.account = 'credit' AND e.customer_id = @customer_id::uuid
+GROUP BY e.currency HAVING sum(e.amount) <> 0 ORDER BY e.currency;
 
 -- name: LedgerTotals :many
--- The sum of each account, by currency. All of a currency are zero together.
-SELECT account, currency, sum(amount)::bigint AS total FROM ledger_entries GROUP BY account, currency ORDER BY currency, account;
+-- The sum of each account of a seller, by currency. All of a currency are zero together.
+SELECT e.account, e.currency, sum(e.amount)::bigint AS total FROM ledger_entries e JOIN ledger_movements m ON m.id = e.movement_id
+WHERE m.seller_id = @seller_id GROUP BY e.account, e.currency ORDER BY e.currency, e.account;
 
 -- name: PaidForInvoices :many
 -- What was paid for a customer's invoices in a currency, by money or credit, the last one
 -- first.
 SELECT e.invoice_id::uuid AS invoice_id, (-sum(e.amount))::bigint AS paid
 FROM ledger_entries e JOIN ledger_movements m ON m.id = e.movement_id
-WHERE e.account = 'receivable' AND e.customer_id = @customer_id::uuid AND e.currency = @currency AND m.kind IN ('applied', 'taken_back')
+WHERE m.seller_id = @seller_id AND e.account = 'receivable' AND e.customer_id = @customer_id::uuid AND e.currency = @currency AND m.kind IN ('applied', 'taken_back')
 GROUP BY e.invoice_id HAVING sum(e.amount) < 0
 ORDER BY max(e.id) DESC;
 
@@ -54,7 +56,7 @@ SELECT m.id, m.kind, m.happened_at, m.note, coalesce(u.name, '')::text AS by_nam
     coalesce(max(e.account) FILTER (WHERE e.account IN ('bank', 'cash', 'gateway')), '')::text AS method,
     coalesce((array_agg(e.invoice_id) FILTER (WHERE e.invoice_id IS NOT NULL))[1], '00000000-0000-0000-0000-000000000000')::uuid AS invoice_id
 FROM ledger_movements m JOIN ledger_entries e ON e.movement_id = m.id LEFT JOIN users u ON u.id = m.created_by
-WHERE m.customer_id = @customer_id::uuid
+WHERE m.customer_id = @customer_id::uuid AND (sqlc.narg('seller_id')::uuid IS NULL OR m.seller_id = sqlc.narg('seller_id'))
 GROUP BY m.id, u.name, e.currency
 ORDER BY (m.happened_at AT TIME ZONE 'UTC')::date DESC, max(e.id) DESC
 LIMIT 500;
@@ -65,4 +67,4 @@ SELECT EXISTS (SELECT 1 FROM ledger_entries WHERE customer_id = @customer_id::uu
     GROUP BY account, currency, invoice_id HAVING sum(amount) <> 0)::boolean;
 
 -- name: MovementOfKey :one
-SELECT id FROM ledger_movements WHERE key = @key;
+SELECT id FROM ledger_movements WHERE seller_id = @seller_id AND key = @key;

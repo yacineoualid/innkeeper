@@ -23,6 +23,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/nodes"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
 	"github.com/yacineoualid/innkeeper/internal/sales/withdrawal"
+	"github.com/yacineoualid/innkeeper/internal/sellers"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -47,6 +48,10 @@ var texts = []struct {
 // needs works all of them out.
 func (s *Service) needs(ctx context.Context, q *db.Queries) ([]*shopv1.Need, error) {
 	n := needing{Service: s, q: q, now: s.cfg.Now()}
+	var err error
+	if n.of, err = sellers.AskedID(ctx, q); err != nil {
+		return nil, err
+	}
 	for _, one := range []func(context.Context) error{n.seller, n.products, n.money, n.running, n.texts, n.advice} {
 		if err := one(ctx); err != nil {
 			return nil, err
@@ -61,7 +66,8 @@ type needing struct {
 	now time.Time
 	all []*shopv1.Need
 
-	// who sells, if anybody does yet.
+	// of is whose shop it is, and who says who that is, if anybody said so yet.
+	of  uuid.UUID
 	who *db.Seller
 	// alone are products and texts that are there in one language only.
 	alone []string
@@ -78,7 +84,7 @@ func (n *needing) advise(kind shopv1.NeedKind, missing string) {
 }
 
 func (n *needing) seller(ctx context.Context) error {
-	who, err := n.q.GetSeller(ctx)
+	who, err := sellers.ByID(ctx, n.q, n.of)
 	if store.IsNotFound(err) {
 		n.must(shopv1.NeedKind_NEED_KIND_SELLER, "Nobody sells yet.")
 		n.must(shopv1.NeedKind_NEED_KIND_TAXES, "Say first who sells.")
@@ -112,7 +118,7 @@ func (n *needing) seller(ctx context.Context) error {
 }
 
 func (n *needing) products(ctx context.Context) error {
-	rows, err := n.q.ListProducts(ctx, uuid.Nil)
+	rows, err := n.q.ListProducts(ctx, db.ListProductsParams{SellerID: n.of, ID: uuid.Nil})
 	if err != nil {
 		return err
 	}
@@ -178,11 +184,11 @@ func (n *needing) money(ctx context.Context) error {
 	}
 	n.must(shopv1.NeedKind_NEED_KIND_PAYMENT, words)
 	// An order says that it renews by itself.
-	automatic, err := n.q.BillsAutomatically(ctx)
+	automatic, err := n.q.BillsAutomatically(ctx, n.of)
 	if err != nil {
 		return err
 	}
-	held, err := n.q.HeldAfterRestore(ctx)
+	held, err := n.q.HeldAfterRestore(ctx, n.of)
 	if err != nil {
 		return err
 	}
@@ -238,11 +244,11 @@ func addressMissing(public string) string {
 }
 
 func (n *needing) texts(ctx context.Context) error {
-	all, err := n.q.ListTerms(ctx)
+	all, err := n.q.ListTerms(ctx, n.of)
 	if err != nil {
 		return err
 	}
-	versions, err := n.q.ListTermVersions(ctx)
+	versions, err := n.q.ListTermVersions(ctx, n.of)
 	if err != nil {
 		return err
 	}
@@ -284,7 +290,7 @@ func (n *needing) advice(ctx context.Context) error {
 		words = "In one language only: " + strings.Join(names, ", ") + more + "."
 	}
 	n.advise(shopv1.NeedKind_NEED_KIND_LANGUAGES, words)
-	below, err := n.q.GetNewSites(ctx)
+	below, err := n.q.GetNewSites(ctx, n.of)
 	if err != nil && !store.IsNotFound(err) {
 		return err
 	}
@@ -324,7 +330,11 @@ func (s *Service) ReadShop(ctx context.Context, _ *shopv1.ReadShopRequest) (*sho
 	if err != nil {
 		return nil, s.fail(ctx, "work out what the shop needs", err)
 	}
-	set, err := settings(ctx, q)
+	seller, err := sellers.AskedID(ctx, q)
+	if err != nil {
+		return nil, s.fail(ctx, "read who sells", err)
+	}
+	set, err := settings(ctx, q, seller)
 	if err != nil {
 		return nil, s.fail(ctx, "read the settings of the shop", err)
 	}
@@ -338,7 +348,7 @@ func (s *Service) ReadShop(ctx context.Context, _ *shopv1.ReadShopRequest) (*sho
 		}
 		all = append(all, &shopv1.Need{Kind: shopv1.NeedKind_NEED_KIND_PREPARED, Advice: true, Met: words == "", Missing: words})
 	}
-	looked, err := q.CountLookedAt(ctx, s.now().Add(-countLooked))
+	looked, err := q.CountLookedAt(ctx, db.CountLookedAtParams{SellerID: seller, Since: s.now().Add(-countLooked)})
 	if err != nil {
 		return nil, s.fail(ctx, "count the orders that waited", err)
 	}
@@ -362,15 +372,8 @@ func looksOf(m shopv1.ShopLooks) string {
 	return looksAtSigns
 }
 
-func settings(ctx context.Context, q *db.Queries) (*shopv1.ShopSettings, error) {
-	seller, err := q.GetSeller(ctx)
-	if store.IsNotFound(err) {
-		return &shopv1.ShopSettings{Looks: shopv1.ShopLooks_SHOP_LOOKS_SIGNS}, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	set, err := q.GetShopSettings(ctx, seller.ID)
+func settings(ctx context.Context, q *db.Queries, seller uuid.UUID) (*shopv1.ShopSettings, error) {
+	set, err := q.GetShopSettings(ctx, seller)
 	if err != nil && !store.IsNotFound(err) {
 		return nil, err
 	}
@@ -388,7 +391,14 @@ func (s *Service) SetShop(ctx context.Context, req *shopv1.SetShopRequest) (*sho
 		if err := form.KeepOpen(ctx, q); err != nil {
 			return err
 		}
-		was, err := settings(ctx, q)
+		seller, err := sellers.Asked(ctx, q)
+		if store.IsNotFound(err) {
+			return connect.NewError(connect.CodeFailedPrecondition, "say first who sells")
+		}
+		if err != nil {
+			return err
+		}
+		was, err := settings(ctx, q, seller.ID)
 		if err != nil {
 			return err
 		}
@@ -400,13 +410,6 @@ func (s *Service) SetShop(ctx context.Context, req *shopv1.SetShopRequest) (*sho
 			if !ready(all) {
 				return connect.NewError(connect.CodeFailedPrecondition, "something is missing that a shop cannot do without: see to it first")
 			}
-		}
-		seller, err := q.GetSeller(ctx)
-		if store.IsNotFound(err) {
-			return connect.NewError(connect.CodeFailedPrecondition, "say first who sells")
-		}
-		if err != nil {
-			return err
 		}
 		if err := q.SaveShopSettings(ctx, db.SaveShopSettingsParams{SellerID: seller.ID, Open: want.GetOpen(), WaitForDebits: want.GetWaitForDebits(), Looks: looksOf(want.GetLooks()), Now: now}); err != nil {
 			return err
@@ -430,7 +433,11 @@ func (s *Service) ListOrders(ctx context.Context, _ *shopv1.ListOrdersRequest) (
 	if err := form.Open(ctx, q); err != nil {
 		return nil, s.fail(ctx, "list the orders", err)
 	}
-	rows, err := q.ListOrders(ctx, mostOrders)
+	seller, err := sellers.AskedID(ctx, q)
+	if err != nil {
+		return nil, s.fail(ctx, "read who sells", err)
+	}
+	rows, err := q.ListOrders(ctx, db.ListOrdersParams{SellerID: seller, Most: mostOrders})
 	if err != nil {
 		return nil, s.fail(ctx, "list the orders", err)
 	}

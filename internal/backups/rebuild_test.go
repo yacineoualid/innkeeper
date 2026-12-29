@@ -276,7 +276,7 @@ func TestRebuildOnTheSameServer(t *testing.T) {
 	if got.BillingHeld {
 		t.Error("bills were held where there are none")
 	}
-	h.exec(`WITH s AS (INSERT INTO sellers (legal_name, address_lines, city, country, currency, created_at, updated_at) VALUES ('Ada', '{A street}', 'Berlin', 'DE', 'EUR', now(), now()) RETURNING id)
+	h.exec(`WITH s AS (UPDATE sellers SET (legal_name, address_lines, city, country, currency, created_at, updated_at) = ROW('Ada', '{A street}', 'Berlin', 'DE', 'EUR', now(), now()) RETURNING id)
 		INSERT INTO billing_settings (seller_id, due_days, footer, automatic, late_from, updated_at) SELECT id, 14, '', true, '2026-01-01', now() FROM s`)
 	h.exec(`INSERT INTO shop_settings (seller_id, open, updated_at) SELECT id, true, now() FROM sellers`)
 	// A project was to get what changes on an old server each night. It may be live since.

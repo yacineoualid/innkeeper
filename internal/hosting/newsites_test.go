@@ -21,6 +21,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/hosting/site"
+	"github.com/yacineoualid/innkeeper/internal/sellers"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
 
@@ -309,4 +310,68 @@ func TestNewSitesCertificate(t *testing.T) {
 	if got := wildcards(node); got != "" {
 		t.Errorf("with a customer's DNS, the edge gets %s", got)
 	}
+}
+
+// TestNewSitesOfTwoFirms: the sites of each firm's customers are below its own domain, and never below that of
+// the other one, whose name is in it (ADR-0069).
+func TestNewSitesOfTwoFirms(t *testing.T) {
+	h := newHarness(t)
+	h.addNode("main", time.Second, "web")
+	h.exec(`UPDATE installation SET answers = '{"identity": {"publicIpv4": "192.0.2.10"}}'`)
+	h.svc.cfg.Resolver = &allBelow{leads: map[string][]string{"sites.red.example": {"192.0.2.10"}, "sites.blue.example": {"192.0.2.10"}}}
+	addresses, sites := siteAddressHandler{h.svc}, siteHandler{h.svc}
+	one := func(sql string, args ...any) (id uuid.UUID) {
+		t.Helper()
+		if err := h.st.Pool().QueryRow(bg, sql, args...).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	blue := one(`INSERT INTO sellers (legal_name, address_lines, city, country, currency, created_at, updated_at) VALUES ('Blue', '{x}', 'Dublin', 'IE', 'EUR', now(), now()) RETURNING id`)
+	brand := one(`INSERT INTO brands (seller_id, name, host, created_at, updated_at) VALUES ($1, 'Blue', 'panel.blue.example', now(), now()) RETURNING id`, blue)
+	set := func(ctx context.Context, domain string) error {
+		_, err := addresses.SetNewSiteDomain(ctx, &hostingv1.SetNewSiteDomainRequest{Domain: domain})
+		return err
+	}
+	theirs := sellers.Ask(h.owner, blue)
+	if err := set(h.owner, "sites.red.example"); err != nil {
+		t.Fatal(err)
+	}
+	of := h.mustCreate("ofblue", "")
+	h.exec(`UPDATE hosting_accounts SET customer_id = $1 WHERE id = $2`, one(`INSERT INTO organizations (name, kind, brand_id) VALUES ('Anna', 'customer', $1) RETURNING id`, brand), of.GetId())
+	mine := h.mustCreate("ofred", "")
+	at := func(project, name, below string) {
+		t.Helper()
+		res, err := sites.CreateSite(h.owner, &hostingv1.CreateSiteRequest{ProjectId: project, Name: name})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := res.GetSite().GetPreviewDomain(); !strings.HasSuffix(got, below) {
+			t.Errorf("the site %s is at %s, and not below %s", name, got, below)
+		}
+	}
+	at(mine.GetId(), "first", ".sites.red.example")
+	at(of.GetId(), "first", ".sslip.io") // as long as Blue has no domain for them
+	for _, d := range []string{"sites.red.example", "x.sites.red.example", "red.example"} {
+		if err := set(theirs, d); codeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "taken here for other new sites") {
+			t.Errorf("%s for the second firm: %v", d, err)
+		}
+	}
+	if err := set(theirs, "sites.blue.example"); err != nil {
+		t.Fatal(err)
+	}
+	at(mine.GetId(), "second", ".sites.red.example")
+	at(of.GetId(), "second", ".sites.blue.example")
+	for ctx, want := range map[context.Context]string{h.owner: "sites.red.example", theirs: "sites.blue.example"} {
+		got, err := addresses.GetNewSiteDomain(ctx, &hostingv1.GetNewSiteDomainRequest{})
+		if err != nil || got.GetDomain().GetDomain() != want || !got.GetDomain().GetLeadsHere() {
+			t.Errorf("%v, %v, want %s", got, err, want)
+		}
+	}
+	// One of them gives its domain up, and the other one keeps its own.
+	if err := set(theirs, ""); err != nil {
+		t.Fatal(err)
+	}
+	at(of.GetId(), "third", ".sslip.io")
+	at(mine.GetId(), "third", ".sites.red.example")
 }

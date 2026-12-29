@@ -90,7 +90,7 @@ func toEuros(units int64, currency string, perEuro *big.Rat) int64 {
 // distanceSales are the sales to consumers in other countries of the EU in this year and in
 // the last one, in cents of euros.
 func distanceSales(ctx context.Context, q *db.Queries, seller db.Seller, today time.Time) (this, last int64, missing []string, err error) {
-	rows, err := q.DistanceSales(ctx, db.DistanceSalesParams{Since: time.Date(today.Year()-1, 1, 1, 0, 0, 0, 0, time.UTC), Home: seller.Country})
+	rows, err := q.DistanceSales(ctx, db.DistanceSalesParams{SellerID: seller.ID, Since: time.Date(today.Year()-1, 1, 1, 0, 0, 0, 0, time.UTC), Home: seller.Country})
 	if err != nil {
 		return 0, 0, nil, err
 	}

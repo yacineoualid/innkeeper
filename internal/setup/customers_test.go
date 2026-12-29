@@ -121,7 +121,7 @@ func TestSellFromHere(t *testing.T) {
 	// The other answers can be saved as before, although nobody gave those of a business.
 	h.mustSave(h.get().GetAnswers(), 0, nil)
 	exec(`INSERT INTO organizations (name, kind) VALUES ('Annas Bakery', 'customer')`)
-	exec(`INSERT INTO products (kind, name, shelf, created_at, updated_at) VALUES ('other', 'Work', 'on_sale', now(), now())`)
+	exec(`INSERT INTO products (seller_id, kind, name, shelf, created_at, updated_at) VALUES ((SELECT seller_id FROM brands WHERE host IS NULL), 'other', 'Work', 'on_sale', now(), now())`)
 	exec(`INSERT INTO product_prices (product_id, currency, period, amount, tax_included, created_at) SELECT id, 'EUR', 'once', 1, true, now() FROM products`)
 	exec(`INSERT INTO subscriptions (customer_id, product_id, price_id, started_at) SELECT o.id, c.product_id, c.id, now() FROM organizations o, product_prices c WHERE o.kind = 'customer'`)
 	if p, err := sell(false); connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "customers have products (1)") || p != "commercial_shared" {
@@ -133,7 +133,7 @@ func TestSellFromHere(t *testing.T) {
 	}
 	// Bills have to be kept, and only the shop's pages show them.
 	exec(`UPDATE installation SET profile = 'commercial_shared', answers = '{"purpose":"PURPOSE_COMMERCIAL","hosting_model":"HOSTING_MODEL_SHARED"}'`)
-	exec(`INSERT INTO sellers (legal_name, address_lines, city, country, currency, created_at, updated_at) VALUES ('Ada', '{Street 1}', 'Berlin', 'DE', 'EUR', now(), now())`)
+	exec(`UPDATE sellers SET (legal_name, address_lines, city, country, currency, created_at, updated_at) = ROW('Ada', '{Street 1}', 'Berlin', 'DE', 'EUR', now(), now())`)
 	exec(`INSERT INTO invoices (seller_id, kind, currency, net, tax, gross, language, created_at, updated_at) SELECT id, 'invoice', 'EUR', 1, 0, 1, 'en', now(), now() FROM sellers`)
 	if p, err := sell(false); err != nil || p != "personal_shared" {
 		t.Errorf("back with a draft: %s, %v", p, err)

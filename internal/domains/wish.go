@@ -135,12 +135,12 @@ type Wanted struct {
 	Records []byte
 }
 
-// Want finds a domain that somebody asks about, and says whether they can have it, or with moves whether
+// Want finds a domain that somebody asks a seller about, and says whether they can have it, or with moves whether
 // they can move it here. An error for them is a *OrderError. If a registrar has to be asked, may is
 // called first, and what it returns is the error.
-func (s *Service) Want(ctx context.Context, q *db.Queries, staff bool, name string, moves bool, may func() error) (Wanted, error) {
+func (s *Service) Want(ctx context.Context, q *db.Queries, seller uuid.UUID, staff bool, name string, moves bool, may func() error) (Wanted, error) {
 	name = strings.ToLower(strings.TrimSpace(name))
-	all, err := s.Sold(ctx, q, staff)
+	all, err := s.Sold(ctx, q, seller, staff)
 	if err != nil {
 		return Wanted{}, err
 	}

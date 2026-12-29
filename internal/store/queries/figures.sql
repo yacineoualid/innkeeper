@@ -8,7 +8,7 @@ SELECT i.issued_on::date AS issued_on, i.buyer_country, i.currency, sum(CASE i.k
 FROM invoices i
 JOIN invoice_lines l ON l.invoice_id = i.id
 JOIN invoice_taxes t ON t.invoice_id = i.id AND t.position = l.tax_position
-WHERE i.issued_on >= @since::date AND i.buyer_country <> @home AND NOT l.by_hand AND t.kind IN ('home', 'abroad', 'exempt', 'own')
+WHERE i.seller_id = @seller_id AND i.issued_on >= @since::date AND i.buyer_country <> @home AND NOT l.by_hand AND t.kind IN ('home', 'abroad', 'exempt', 'own')
 GROUP BY i.issued_on, i.buyer_country, i.currency;
 
 -- name: SetOneStop :exec
@@ -30,7 +30,7 @@ SELECT * FROM exchange_rates WHERE currency = @currency AND day >= @day::date OR
 SELECT i.id, i.issued_on::date AS issued_on, i.currency, i.buyer_country, coalesce(i.parties->'buyer'->>'taxNumber', '')::text AS buyer_number,
     coalesce(i.parties->'buyer'->>'name', '')::text AS buyer_name, i.home_currency, i.home_rate
 FROM invoices i
-WHERE i.kind = 'invoice' AND i.issued_on IS NOT NULL
+WHERE i.seller_id = @seller_id AND i.kind = 'invoice' AND i.issued_on IS NOT NULL
     AND EXISTS (SELECT 1 FROM invoice_taxes t WHERE t.invoice_id = i.id AND t.kind IN ('abroad', 'own', 'reverse'))
     AND (SELECT least(i.issued_on, min(l.period_to)) FROM invoice_lines l WHERE l.invoice_id = i.id) <= @last::date
     AND ((SELECT greatest(i.issued_on, max(l.period_to)) FROM invoice_lines l WHERE l.invoice_id = i.id) >= @first::date
@@ -63,7 +63,7 @@ SELECT t.kind, t.country, t.name, t.rate, i.currency,
     sum(CASE i.kind WHEN 'invoice' THEN t.net ELSE -t.net END)::bigint AS net, sum(CASE i.kind WHEN 'invoice' THEN t.tax ELSE -t.tax END)::bigint AS tax,
     count(*) AS papers
 FROM invoices i JOIN invoice_taxes t ON t.invoice_id = i.id
-WHERE i.issued_on BETWEEN @first::date AND @last::date
+WHERE i.seller_id = @seller_id AND i.issued_on BETWEEN @first::date AND @last::date
 GROUP BY t.kind, t.country, t.name, t.rate, i.currency
 ORDER BY t.kind, t.country, t.rate DESC, i.currency;
 
@@ -74,7 +74,7 @@ SELECT i.id, i.number::text AS number, i.kind, i.issued_on::date AS issued_on, i
     coalesce((SELECT min(l.period_from) FROM invoice_lines l WHERE l.invoice_id = i.id)::text, '')::text AS period_from,
     coalesce((SELECT max(l.period_to) FROM invoice_lines l WHERE l.invoice_id = i.id)::text, '')::text AS period_to
 FROM invoices i JOIN invoice_taxes t ON t.invoice_id = i.id LEFT JOIN invoices c ON c.id = i.corrects_id
-WHERE i.issued_on BETWEEN @first::date AND @last::date
+WHERE i.seller_id = @seller_id AND i.issued_on BETWEEN @first::date AND @last::date
 ORDER BY i.issued_at, i.number, t.position;
 
 -- name: BooksOfLedger :many
@@ -85,8 +85,8 @@ FROM ledger_movements m JOIN ledger_entries e ON e.movement_id = m.id
 LEFT JOIN invoices i ON i.id = e.invoice_id
 LEFT JOIN organizations o ON o.id = m.customer_id
 LEFT JOIN LATERAL (SELECT x.parties FROM ledger_entries y JOIN invoices x ON x.id = y.invoice_id WHERE y.movement_id = m.id LIMIT 1) b ON o.id IS NULL
-WHERE (m.happened_at AT TIME ZONE 'UTC')::date BETWEEN @first::date AND @last::date
+WHERE m.seller_id = @seller_id AND (m.happened_at AT TIME ZONE 'UTC')::date BETWEEN @first::date AND @last::date
 ORDER BY m.happened_at, m.id, e.id;
 
 -- name: PapersOfTime :many
-SELECT i.id, i.number::text AS number FROM invoices i WHERE i.issued_on BETWEEN @first::date AND @last::date ORDER BY i.issued_on, i.number;
+SELECT i.id, i.number::text AS number FROM invoices i WHERE i.seller_id = @seller_id AND i.issued_on BETWEEN @first::date AND @last::date ORDER BY i.issued_on, i.number;

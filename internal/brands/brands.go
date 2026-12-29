@@ -34,6 +34,8 @@ var First = uuid.MustParse("00000000-0000-4000-8000-000000000001")
 // Brand is one of them.
 type Brand struct {
 	ID uuid.UUID
+	// Seller is who sells at its address, and writes the bills of its customers (ADR-0069).
+	Seller uuid.UUID
 	// Name is what customers know the host by. It is empty only for the first one, before
 	// anybody has said who the host is.
 	Name string
@@ -130,7 +132,7 @@ func (b *Book) All(ctx context.Context, q *db.Queries) ([]Brand, error) {
 	for i, r := range rows {
 		all[i] = b.brand(r.ID, r.Name, r.Host, r.Email)
 		all[i].Color, all[i].SaysInnkeeper, all[i].ShopOpen = r.Color, r.SaysInnkeeper, r.ShopOpen
-		all[i].OfReseller = r.ResellerID != nil
+		all[i].OfReseller, all[i].Seller = r.ResellerID != nil, r.SellerID
 		for _, p := range pictures {
 			if p.BrandID != r.ID {
 				continue

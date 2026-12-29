@@ -66,16 +66,15 @@ func (q *Queries) FeeIsPaid(ctx context.Context, id uuid.UUID) error {
 	return err
 }
 
-const getSeller = `-- name: GetSeller :one
+const getSellerByID = `-- name: GetSellerByID :one
 
-SELECT id, legal_name, trade_name, address_lines, postcode, city, region, country, email, phone, tax_number, registration, bank_holder, bank_number, bank_code, bank_name, currency, created_at, updated_at FROM sellers ORDER BY created_at, id LIMIT 1
+SELECT id, legal_name, trade_name, address_lines, postcode, city, region, country, email, phone, tax_number, registration, bank_holder, bank_number, bank_code, bank_name, currency, created_at, updated_at FROM sellers WHERE id = $1
 `
 
 // SPDX-License-Identifier: AGPL-3.0-only
 // Who sells, what, and at which prices (ADR-0045).
-// There is one for now.
-func (q *Queries) GetSeller(ctx context.Context) (Seller, error) {
-	row := q.db.QueryRow(ctx, getSeller)
+func (q *Queries) GetSellerByID(ctx context.Context, id uuid.UUID) (Seller, error) {
+	row := q.db.QueryRow(ctx, getSellerByID, id)
 	var i Seller
 	err := row.Scan(
 		&i.ID,
@@ -170,12 +169,13 @@ func (q *Queries) InsertPriceWithFee(ctx context.Context, arg InsertPriceWithFee
 }
 
 const insertProduct = `-- name: InsertProduct :one
-INSERT INTO products (kind, name, description, language, shelf, plan_id, reseller_plan_id, by_hand, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)
-RETURNING id, kind, name, description, shelf, plan_id, created_at, updated_at, by_hand, language, reseller_plan_id
+INSERT INTO products (seller_id, kind, name, description, language, shelf, plan_id, reseller_plan_id, by_hand, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10)
+RETURNING id, kind, name, description, shelf, plan_id, created_at, updated_at, by_hand, language, reseller_plan_id, seller_id
 `
 
 type InsertProductParams struct {
+	SellerID       uuid.UUID
 	Kind           string
 	Name           string
 	Description    string
@@ -189,6 +189,7 @@ type InsertProductParams struct {
 
 func (q *Queries) InsertProduct(ctx context.Context, arg InsertProductParams) (Product, error) {
 	row := q.db.QueryRow(ctx, insertProduct,
+		arg.SellerID,
 		arg.Kind,
 		arg.Name,
 		arg.Description,
@@ -212,6 +213,7 @@ func (q *Queries) InsertProduct(ctx context.Context, arg InsertProductParams) (P
 		&i.ByHand,
 		&i.Language,
 		&i.ResellerPlanID,
+		&i.SellerID,
 	)
 	return i, err
 }
@@ -450,11 +452,16 @@ func (q *Queries) ListProductWords(ctx context.Context, productIds []uuid.UUID) 
 }
 
 const listProducts = `-- name: ListProducts :many
-SELECT p.id, p.kind, p.name, p.description, p.shelf, p.plan_id, p.created_at, p.updated_at, p.by_hand, p.language, p.reseller_plan_id, coalesce(l.name, '')::text AS plan_name, coalesce(r.name, '')::text AS reseller_plan_name
+SELECT p.id, p.kind, p.name, p.description, p.shelf, p.plan_id, p.created_at, p.updated_at, p.by_hand, p.language, p.reseller_plan_id, p.seller_id, coalesce(l.name, '')::text AS plan_name, coalesce(r.name, '')::text AS reseller_plan_name
 FROM products p LEFT JOIN plans l ON l.id = p.plan_id LEFT JOIN reseller_plans r ON r.id = p.reseller_plan_id
-WHERE $1::uuid = '00000000-0000-0000-0000-000000000000' OR p.id = $1
+WHERE CASE $1::uuid WHEN '00000000-0000-0000-0000-000000000000' THEN p.seller_id = $2 ELSE p.id = $1 END
 ORDER BY array_position(ARRAY['on_sale', 'on_request', 'preparing', 'retired'], p.shelf), lower(p.name)
 `
+
+type ListProductsParams struct {
+	ID       uuid.UUID
+	SellerID uuid.UUID
+}
 
 type ListProductsRow struct {
 	Product          Product
@@ -462,9 +469,9 @@ type ListProductsRow struct {
 	ResellerPlanName string
 }
 
-// Those on sale first. A zero ID is all.
-func (q *Queries) ListProducts(ctx context.Context, id uuid.UUID) ([]ListProductsRow, error) {
-	rows, err := q.db.Query(ctx, listProducts, id)
+// Those of a seller, on sale first, or one by its ID.
+func (q *Queries) ListProducts(ctx context.Context, arg ListProductsParams) ([]ListProductsRow, error) {
+	rows, err := q.db.Query(ctx, listProducts, arg.ID, arg.SellerID)
 	if err != nil {
 		return nil, err
 	}
@@ -484,6 +491,7 @@ func (q *Queries) ListProducts(ctx context.Context, id uuid.UUID) ([]ListProduct
 			&i.Product.ByHand,
 			&i.Product.Language,
 			&i.Product.ResellerPlanID,
+			&i.Product.SellerID,
 			&i.PlanName,
 			&i.ResellerPlanName,
 		); err != nil {
@@ -497,8 +505,53 @@ func (q *Queries) ListProducts(ctx context.Context, id uuid.UUID) ([]ListProduct
 	return items, nil
 }
 
+const listSellers = `-- name: ListSellers :many
+SELECT id, legal_name, trade_name, address_lines, postcode, city, region, country, email, phone, tax_number, registration, bank_holder, bank_number, bank_code, bank_name, currency, created_at, updated_at FROM sellers WHERE legal_name <> '' ORDER BY created_at, id
+`
+
+// All of whom somebody has said who they are, the first one first.
+func (q *Queries) ListSellers(ctx context.Context) ([]Seller, error) {
+	rows, err := q.db.Query(ctx, listSellers)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Seller{}
+	for rows.Next() {
+		var i Seller
+		if err := rows.Scan(
+			&i.ID,
+			&i.LegalName,
+			&i.TradeName,
+			&i.AddressLines,
+			&i.Postcode,
+			&i.City,
+			&i.Region,
+			&i.Country,
+			&i.Email,
+			&i.Phone,
+			&i.TaxNumber,
+			&i.Registration,
+			&i.BankHolder,
+			&i.BankNumber,
+			&i.BankCode,
+			&i.BankName,
+			&i.Currency,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockProduct = `-- name: LockProduct :one
-SELECT id, kind, name, description, shelf, plan_id, created_at, updated_at, by_hand, language, reseller_plan_id FROM products WHERE id = $1 FOR UPDATE
+SELECT id, kind, name, description, shelf, plan_id, created_at, updated_at, by_hand, language, reseller_plan_id, seller_id FROM products WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockProduct(ctx context.Context, id uuid.UUID) (Product, error) {
@@ -516,6 +569,7 @@ func (q *Queries) LockProduct(ctx context.Context, id uuid.UUID) (Product, error
 		&i.ByHand,
 		&i.Language,
 		&i.ResellerPlanID,
+		&i.SellerID,
 	)
 	return i, err
 }
@@ -642,6 +696,69 @@ func (q *Queries) ProductWordsIn(ctx context.Context, language string) ([]Produc
 		return nil, err
 	}
 	return items, nil
+}
+
+const sellerOfBrand = `-- name: SellerOfBrand :one
+SELECT s.id, s.legal_name, s.trade_name, s.address_lines, s.postcode, s.city, s.region, s.country, s.email, s.phone, s.tax_number, s.registration, s.bank_holder, s.bank_number, s.bank_code, s.bank_name, s.currency, s.created_at, s.updated_at FROM brands b JOIN sellers s ON s.id = b.seller_id WHERE b.id = $1
+`
+
+func (q *Queries) SellerOfBrand(ctx context.Context, brandID uuid.UUID) (Seller, error) {
+	row := q.db.QueryRow(ctx, sellerOfBrand, brandID)
+	var i Seller
+	err := row.Scan(
+		&i.ID,
+		&i.LegalName,
+		&i.TradeName,
+		&i.AddressLines,
+		&i.Postcode,
+		&i.City,
+		&i.Region,
+		&i.Country,
+		&i.Email,
+		&i.Phone,
+		&i.TaxNumber,
+		&i.Registration,
+		&i.BankHolder,
+		&i.BankNumber,
+		&i.BankCode,
+		&i.BankName,
+		&i.Currency,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const sellerOfCustomer = `-- name: SellerOfCustomer :one
+SELECT s.id, s.legal_name, s.trade_name, s.address_lines, s.postcode, s.city, s.region, s.country, s.email, s.phone, s.tax_number, s.registration, s.bank_holder, s.bank_number, s.bank_code, s.bank_name, s.currency, s.created_at, s.updated_at FROM organizations o JOIN brands b ON b.id = o.brand_id JOIN sellers s ON s.id = b.seller_id WHERE o.id = $1
+`
+
+// Whom a customer buys from: that is up to their brand.
+func (q *Queries) SellerOfCustomer(ctx context.Context, customerID uuid.UUID) (Seller, error) {
+	row := q.db.QueryRow(ctx, sellerOfCustomer, customerID)
+	var i Seller
+	err := row.Scan(
+		&i.ID,
+		&i.LegalName,
+		&i.TradeName,
+		&i.AddressLines,
+		&i.Postcode,
+		&i.City,
+		&i.Region,
+		&i.Country,
+		&i.Email,
+		&i.Phone,
+		&i.TaxNumber,
+		&i.Registration,
+		&i.BankHolder,
+		&i.BankNumber,
+		&i.BankCode,
+		&i.BankName,
+		&i.Currency,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }
 
 const updateProduct = `-- name: UpdateProduct :exec

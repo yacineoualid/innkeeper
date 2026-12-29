@@ -94,12 +94,13 @@ func (q *Queries) CouldNotTell(ctx context.Context, arg CouldNotTellParams) erro
 }
 
 const currenciesInUse = `-- name: CurrenciesInUse :many
-SELECT currency FROM product_prices UNION SELECT currency FROM invoices ORDER BY currency
+SELECT c.currency FROM product_prices c JOIN products p ON p.id = c.product_id WHERE p.seller_id = $1
+UNION SELECT i.currency FROM invoices i WHERE i.seller_id = $1 ORDER BY currency
 `
 
 // Those in which something was sold, or is on sale.
-func (q *Queries) CurrenciesInUse(ctx context.Context) ([]string, error) {
-	rows, err := q.db.Query(ctx, currenciesInUse)
+func (q *Queries) CurrenciesInUse(ctx context.Context, sellerID uuid.UUID) ([]string, error) {
+	rows, err := q.db.Query(ctx, currenciesInUse, sellerID)
 	if err != nil {
 		return nil, err
 	}
@@ -167,7 +168,7 @@ SELECT a.id, a.name, a.customer_id, coalesce(o.name, '')::text AS customer_name,
     EXISTS (SELECT 1 FROM memberships m WHERE m.organization_id = a.customer_id AND m.role = 'owner')::boolean AS has_owner
 FROM suspensions s JOIN hosting_accounts a ON a.id = s.account_id
 LEFT JOIN organizations o ON o.id = a.customer_id LEFT JOIN ended_projects e ON e.account_id = a.id
-WHERE s.kind = 'ended' AND a.removed_at IS NULL AND a.leaving_since IS NULL
+WHERE coalesce(seller_of_customer(a.customer_id), (SELECT b.seller_id FROM brands b WHERE b.host IS NULL)) = $1::uuid AND s.kind = 'ended' AND a.removed_at IS NULL AND a.leaving_since IS NULL
 ORDER BY s.at, a.name, a.id
 `
 
@@ -185,9 +186,10 @@ type EndedProjectsRow struct {
 	HasOwner       bool
 }
 
-// Projects whose product has ended, those that ended first first.
-func (q *Queries) EndedProjects(ctx context.Context) ([]EndedProjectsRow, error) {
-	rows, err := q.db.Query(ctx, endedProjects)
+// Projects whose product of a seller has ended, those that ended first first. One without a customer is
+// the host's.
+func (q *Queries) EndedProjects(ctx context.Context, sellerID uuid.UUID) ([]EndedProjectsRow, error) {
+	rows, err := q.db.Query(ctx, endedProjects, sellerID)
 	if err != nil {
 		return nil, err
 	}
@@ -219,12 +221,12 @@ func (q *Queries) EndedProjects(ctx context.Context) ([]EndedProjectsRow, error)
 }
 
 const forgetDays = `-- name: ForgetDays :exec
-UPDATE late_bills SET suspend_on = NULL, said_on = NULL WHERE suspended_on IS NULL AND suspend_on IS NOT NULL
+UPDATE late_bills SET suspend_on = NULL, said_on = NULL WHERE suspended_on IS NULL AND suspend_on IS NOT NULL AND invoice_id IN (SELECT i.id FROM invoices i WHERE i.seller_id = $1)
 `
 
 // The letters said a day on which nothing happens any more.
-func (q *Queries) ForgetDays(ctx context.Context) error {
-	_, err := q.db.Exec(ctx, forgetDays)
+func (q *Queries) ForgetDays(ctx context.Context, sellerID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, forgetDays, sellerID)
 	return err
 }
 
@@ -285,7 +287,7 @@ const holdLetters = `-- name: HoldLetters :exec
 UPDATE billing_settings SET late_from = NULL, remove_from = NULL WHERE late_from IS NOT NULL OR remove_from IS NOT NULL
 `
 
-// Nobody is written to about late bills any more, and no project is removed: after a backup,
+// Whoever sells: nobody is written to about late bills any more, and no project is removed: after a backup,
 // nobody knows which bills were paid since, and which projects have a product again.
 func (q *Queries) HoldLetters(ctx context.Context) error {
 	_, err := q.db.Exec(ctx, holdLetters)
@@ -319,18 +321,19 @@ SELECT i.id, i.customer_id::uuid AS customer_id, o.name AS customer_name, i.numb
     coalesce((SELECT max(d.closed_at) FROM gateway_disputes d JOIN payment_attempts a ON a.id = d.attempt_id
         WHERE a.invoice_id = i.id AND d.taken_id IS NOT NULL AND d.state = 'lost'), 'epoch')::timestamptz AS lost_at,
     -- A transfer of that sum came, and nobody has said yet whose it is.
-    EXISTS (SELECT 1 FROM bank_entries b WHERE b.state = 'open' AND b.currency = i.currency AND b.amount = x.owed AND b.booked_on >= i.issued_on)::boolean AS transfer,
+    EXISTS (SELECT 1 FROM bank_entries b WHERE b.seller_id = i.seller_id AND b.state = 'open' AND b.currency = i.currency AND b.amount = x.owed AND b.booked_on >= i.issued_on)::boolean AS transfer,
     coalesce(nullif(l.problem, ''), (SELECT e.problem FROM invoice_emails e WHERE e.invoice_id = i.id AND e.letter <> '' ORDER BY e.asked_at DESC, e.sent_at NULLS LAST LIMIT 1), '')::text AS problem
 FROM (SELECT e.invoice_id, sum(e.amount)::bigint AS owed FROM ledger_entries e WHERE e.invoice_id IS NOT NULL GROUP BY e.invoice_id HAVING sum(e.amount) > 0) x
-JOIN invoices i ON i.id = x.invoice_id AND i.kind = 'invoice' AND i.due_on < $1::date
+JOIN invoices i ON i.id = x.invoice_id AND i.seller_id = $1 AND i.kind = 'invoice' AND i.due_on < $2::date
 JOIN organizations o ON o.id = i.customer_id
 LEFT JOIN late_bills l ON l.invoice_id = i.id
 LEFT JOIN left_out f ON f.customer_id = i.customer_id
-WHERE $2::uuid IS NULL OR i.customer_id = $2
+WHERE $3::uuid IS NULL OR i.customer_id = $3
 ORDER BY i.due_on, o.name, i.number
 `
 
 type LateBillsParams struct {
+	SellerID   uuid.UUID
 	Today      time.Time
 	CustomerID *uuid.UUID
 }
@@ -365,11 +368,11 @@ type LateBillsRow struct {
 	Problem      string
 }
 
-// Bills that should have been paid before a day, of all customers or of one. What
+// Bills of a seller that should have been paid before a day, of all customers or of one. What
 // a bank took back for good counts from the time at which that was known, and is from 1970 if
 // there is no such thing.
 func (q *Queries) LateBills(ctx context.Context, arg LateBillsParams) ([]LateBillsRow, error) {
-	rows, err := q.db.Query(ctx, lateBills, arg.Today, arg.CustomerID)
+	rows, err := q.db.Query(ctx, lateBills, arg.SellerID, arg.Today, arg.CustomerID)
 	if err != nil {
 		return nil, err
 	}
@@ -499,8 +502,13 @@ func (q *Queries) LetterSent(ctx context.Context, arg LetterSentParams) error {
 
 const listLeftOut = `-- name: ListLeftOut :many
 SELECT f.customer_id, o.name AS customer_name, f.why, f.at FROM left_out f JOIN organizations o ON o.id = f.customer_id
-WHERE $1::uuid IS NULL OR f.customer_id = $1 ORDER BY o.name, f.customer_id
+WHERE seller_of_customer(f.customer_id) = $1::uuid AND ($2::uuid IS NULL OR f.customer_id = $2) ORDER BY o.name, f.customer_id
 `
+
+type ListLeftOutParams struct {
+	SellerID   uuid.UUID
+	CustomerID *uuid.UUID
+}
 
 type ListLeftOutRow struct {
 	CustomerID   uuid.UUID
@@ -509,8 +517,8 @@ type ListLeftOutRow struct {
 	At           time.Time
 }
 
-func (q *Queries) ListLeftOut(ctx context.Context, customerID *uuid.UUID) ([]ListLeftOutRow, error) {
-	rows, err := q.db.Query(ctx, listLeftOut, customerID)
+func (q *Queries) ListLeftOut(ctx context.Context, arg ListLeftOutParams) ([]ListLeftOutRow, error) {
+	rows, err := q.db.Query(ctx, listLeftOut, arg.SellerID, arg.CustomerID)
 	if err != nil {
 		return nil, err
 	}
@@ -550,10 +558,10 @@ func (q *Queries) NewerLetter(ctx context.Context, id uuid.UUID) (bool, error) {
 const paidBills = `-- name: PaidBills :many
 UPDATE late_bills SET suspended_on = NULL, end_said_on = NULL WHERE invoice_id IN (
     SELECT l.invoice_id FROM late_bills l JOIN invoices i ON i.id = l.invoice_id
-    WHERE l.suspended_on IS NOT NULL AND (
+    WHERE i.seller_id = $1 AND l.suspended_on IS NOT NULL AND (
         coalesce((SELECT sum(e.amount) FROM ledger_entries e WHERE e.invoice_id = i.id), 0) <= 0
-        OR EXISTS (SELECT 1 FROM payment_attempts a WHERE a.invoice_id = i.id AND a.state = 'moving' AND a.real AND l.bounced < $1::integer)
-        OR l.more_until >= $2::date
+        OR EXISTS (SELECT 1 FROM payment_attempts a WHERE a.invoice_id = i.id AND a.state = 'moving' AND a.real AND l.bounced < $2::integer)
+        OR l.more_until >= $3::date
         OR i.customer_id IS NULL
         OR EXISTS (SELECT 1 FROM left_out f WHERE f.customer_id = i.customer_id))
     ORDER BY l.invoice_id FOR UPDATE OF l SKIP LOCKED
@@ -561,6 +569,7 @@ UPDATE late_bills SET suspended_on = NULL, end_said_on = NULL WHERE invoice_id I
 `
 
 type PaidBillsParams struct {
+	SellerID    uuid.UUID
 	MostBounced int32
 	Today       time.Time
 }
@@ -569,7 +578,7 @@ type PaidBillsParams struct {
 // on its way, there is more time, or the customer is left out. Those that somebody else looks
 // at now are left to them.
 func (q *Queries) PaidBills(ctx context.Context, arg PaidBillsParams) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, paidBills, arg.MostBounced, arg.Today)
+	rows, err := q.db.Query(ctx, paidBills, arg.SellerID, arg.MostBounced, arg.Today)
 	if err != nil {
 		return nil, err
 	}

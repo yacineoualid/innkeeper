@@ -4,6 +4,10 @@
 -- name: GetShopSettings :one
 SELECT * FROM shop_settings WHERE seller_id = @seller_id;
 
+-- name: AnyShopOpen :one
+-- Whether that of any seller is.
+SELECT EXISTS (SELECT 1 FROM shop_settings WHERE open)::boolean;
+
 -- name: SaveShopSettings :exec
 INSERT INTO shop_settings (seller_id, open, wait_for_debits, looks, updated_at) VALUES (@seller_id, @open, @wait_for_debits, @looks, @now)
 ON CONFLICT (seller_id) DO UPDATE SET open = @open, wait_for_debits = @wait_for_debits, looks = @looks, updated_at = @now;
@@ -11,9 +15,9 @@ ON CONFLICT (seller_id) DO UPDATE SET open = @open, wait_for_debits = @wait_for_
 -- name: InsertOrder :one
 -- A customer who is one already has an ID, and the order one that their page made up. No row if it
 -- is there.
-INSERT INTO orders (id, customer_id, again, by_user, number, product_id, price_id, voucher_id, buyer, language, currency, gross, facts, agreed, ip, service_id, real, keep_text, begins, domain, brand_id, created_at, looked_at)
+INSERT INTO orders (id, customer_id, again, by_user, number, product_id, price_id, voucher_id, buyer, language, currency, gross, facts, agreed, ip, service_id, real, keep_text, begins, domain, brand_id, seller_id, created_at, looked_at)
 VALUES (coalesce(sqlc.narg('id')::uuid, gen_random_uuid()), coalesce(sqlc.narg('customer_id')::uuid, gen_random_uuid()), sqlc.narg('customer_id')::uuid IS NOT NULL, sqlc.narg('by_user'),
-    @number, @product_id, @price_id, sqlc.narg('voucher_id'), @buyer, @language, @currency, @gross, @facts::text[], @agreed, sqlc.narg('ip'), sqlc.narg('service_id'), @real, @keep_text, @begins, @domain, @brand_id, @now, @now)
+    @number, @product_id, @price_id, sqlc.narg('voucher_id'), @buyer, @language, @currency, @gross, @facts::text[], @agreed, sqlc.narg('ip'), sqlc.narg('service_id'), @real, @keep_text, @begins, @domain, @brand_id, (SELECT p.seller_id FROM products p WHERE p.id = @product_id), @now, @now)
 ON CONFLICT (id) DO NOTHING RETURNING *;
 
 -- name: SetOrderedSite :exec
@@ -94,14 +98,15 @@ UPDATE orders SET buyer = '{}' WHERE orders.id = @id AND state = 'dropped';
 UPDATE orders SET confirmed_at = @now::timestamptz WHERE id = @id;
 
 -- name: OrdersToLookAt :many
--- Those that nobody has paid since a time, and those that are on their way, or wait for the staff.
-SELECT id FROM orders WHERE state = 'open' AND created_at < @before::timestamptz OR state IN ('moving', 'review') AND looked_at <= @moving_before::timestamptz
+-- Those that nobody has paid since a time, and those that are on their way, or wait for the staff. Not
+-- those of sellers who wait themselves, since a restore.
+SELECT id FROM orders WHERE NOT seller_id = ANY (@held::uuid[]) AND (state = 'open' AND created_at < @before::timestamptz OR state IN ('moving', 'review') AND looked_at <= @moving_before::timestamptz)
 ORDER BY looked_at LIMIT 200;
 
 -- name: WaitingOrders :many
 -- Those whose bill is paid by transfer, with what is owed for it, and whether the staff took all
 -- of it back.
-SELECT o.id, o.accepted_at,
+SELECT o.id, o.seller_id, o.accepted_at,
     (SELECT coalesce(sum(c.gross), 0) >= i.gross FROM invoices c WHERE c.corrects_id = i.id AND c.number IS NOT NULL)::boolean AS credited, coalesce((SELECT sum(e.amount) FROM ledger_entries e WHERE e.invoice_id = o.invoice_id), 0)::bigint AS owed
 FROM orders o JOIN invoices i ON i.id = o.invoice_id WHERE o.state = 'waiting' ORDER BY o.accepted_at, o.id;
 
@@ -125,6 +130,7 @@ LEFT JOIN order_domains d ON d.order_id = o.id
 LEFT JOIN organizations c ON c.id = o.customer_id
 LEFT JOIN invoices i ON i.id = o.invoice_id
 LEFT JOIN vouchers v ON v.id = o.voucher_id
+WHERE o.seller_id = @seller_id
 ORDER BY (o.state = 'review') DESC, o.created_at DESC, o.id LIMIT @most;
 
 -- name: CountHeldVouchers :one
@@ -220,17 +226,17 @@ WITH holder AS (DELETE FROM order_domains d WHERE d.order_id = @id)
 UPDATE orders SET buyer = '{}', ip = NULL, payer_id = NULL, card_id = '', domain = '' WHERE orders.id = @id AND state = 'refused';
 
 -- name: OthersLikeOrder :one
--- How many others ordered since a time from the same network or with the same card, under another
+-- How many others ordered from the same seller since a time, from the same network or with the same card, under another
 -- name, and paid. A network is one address, or what one connection has with IPv6.
 SELECT count(DISTINCT lower(buyer->>'email')) FILTER (WHERE sqlc.narg('ip')::inet IS NOT NULL AND family(ip) = family(sqlc.narg('ip')::inet)
         AND network(set_masklen(ip, CASE family(ip) WHEN 6 THEN 64 ELSE 32 END)) = network(set_masklen(sqlc.narg('ip')::inet, CASE family(sqlc.narg('ip')::inet) WHEN 6 THEN 64 ELSE 32 END)))::integer AS from_there,
     count(DISTINCT lower(buyer->>'email')) FILTER (WHERE @card_id::text <> '' AND card_id = @card_id::text)::integer AS with_card
-FROM orders WHERE id <> @id AND NOT again AND created_at > @since::timestamptz AND state IN ('review', 'waiting', 'accepted', 'refused') AND lower(buyer->>'email') <> lower(@email::text);
+FROM orders WHERE seller_id = (SELECT x.seller_id FROM orders x WHERE x.id = @id) AND id <> @id AND NOT again AND created_at > @since::timestamptz AND state IN ('review', 'waiting', 'accepted', 'refused') AND lower(buyer->>'email') <> lower(@email::text);
 
 -- name: CardTookBack :one
--- Whether somebody who ordered with this card took a payment back through their bank.
-SELECT (EXISTS (SELECT 1 FROM orders o JOIN gateway_disputes d ON d.attempt_id = o.attempt_id WHERE o.card_id = @card_id AND d.state <> 'won')
-    OR EXISTS (SELECT 1 FROM orders o JOIN fraud_warnings w ON w.attempt_id = o.attempt_id WHERE o.card_id = @card_id AND w.state <> 'let_go'))::boolean;
+-- Whether somebody who ordered from a seller with this card took a payment back through their bank.
+SELECT (EXISTS (SELECT 1 FROM orders o JOIN gateway_disputes d ON d.attempt_id = o.attempt_id WHERE o.seller_id = @seller_id AND o.card_id = @card_id AND d.state <> 'won')
+    OR EXISTS (SELECT 1 FROM orders o JOIN fraud_warnings w ON w.attempt_id = o.attempt_id WHERE o.seller_id = @seller_id AND o.card_id = @card_id AND w.state <> 'let_go'))::boolean;
 
 -- name: TriedCardsFrom :one
 -- Whether somebody tried out so many cards since a time from the same network.
@@ -242,19 +248,19 @@ SELECT * FROM orders WHERE service_id = @service_id AND charge_id = @charge_id::
 
 -- name: CountLookedAt :one
 -- How many orders waited for the staff since a time, and how many of them were accepted.
-SELECT count(*)::integer AS looked_at, count(*) FILTER (WHERE accepted_at IS NOT NULL)::integer AS accepted FROM orders WHERE review_since > @since::timestamptz AND state <> 'review';
+SELECT count(*)::integer AS looked_at, count(*) FILTER (WHERE accepted_at IS NOT NULL)::integer AS accepted FROM orders WHERE seller_id = @seller_id AND review_since > @since::timestamptz AND state <> 'review';
 
 -- name: FindUnwelcome :many
 -- What holds of somebody: their address, the domain of it or one above, the network, the card.
-SELECT * FROM unwelcome WHERE (ends_at IS NULL OR ends_at > @now::timestamptz) AND (kind = 'email' AND value = lower(@email::text) OR kind = 'domain' AND value = ANY (@domains::text[])
+SELECT * FROM unwelcome WHERE seller_id = @seller_id AND (ends_at IS NULL OR ends_at > @now::timestamptz) AND (kind = 'email' AND value = lower(@email::text) OR kind = 'domain' AND value = ANY (@domains::text[])
     OR CASE WHEN kind = 'network' THEN sqlc.narg('ip')::inet <<= value::inet END OR kind = 'card' AND @card_id::text <> '' AND value = @card_id::text) ORDER BY created_at;
 
 -- name: ListUnwelcome :many
-SELECT sqlc.embed(u), coalesce(m.name, '')::text AS by_name FROM unwelcome u LEFT JOIN users m ON m.id = u.created_by ORDER BY u.created_at DESC, u.id;
+SELECT sqlc.embed(u), coalesce(m.name, '')::text AS by_name FROM unwelcome u LEFT JOIN users m ON m.id = u.created_by WHERE u.seller_id = @seller_id ORDER BY u.created_at DESC, u.id;
 
 -- name: SaveUnwelcome :one
-INSERT INTO unwelcome (kind, value, reason, order_number, created_at, created_by, ends_at) VALUES (@kind, @value, @reason, @order_number, @now, sqlc.narg('by'), sqlc.narg('ends_at'))
-ON CONFLICT (kind, value) DO UPDATE SET reason = @reason, order_number = @order_number, created_at = @now, created_by = sqlc.narg('by'), ends_at = sqlc.narg('ends_at') RETURNING *;
+INSERT INTO unwelcome (seller_id, kind, value, reason, order_number, created_at, created_by, ends_at) VALUES (@seller_id, @kind, @value, @reason, @order_number, @now, sqlc.narg('by'), sqlc.narg('ends_at'))
+ON CONFLICT (seller_id, kind, value) DO UPDATE SET reason = @reason, order_number = @order_number, created_at = @now, created_by = sqlc.narg('by'), ends_at = sqlc.narg('ends_at') RETURNING *;
 
 -- name: DeleteUnwelcome :one
 DELETE FROM unwelcome WHERE id = @id RETURNING *;

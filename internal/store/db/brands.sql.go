@@ -379,10 +379,11 @@ func (q *Queries) HandRolesOver(ctx context.Context, arg HandRolesOverParams) er
 }
 
 const insertBrand = `-- name: InsertBrand :one
-INSERT INTO brands (name, host, email, reseller_id, created_at, updated_at) VALUES ($1, $2::text, $3, $4, $5, $5) RETURNING id
+INSERT INTO brands (seller_id, name, host, email, reseller_id, created_at, updated_at) VALUES ($1, $2, $3::text, $4, $5, $6, $6) RETURNING id
 `
 
 type InsertBrandParams struct {
+	SellerID   uuid.UUID
 	Name       string
 	Host       string
 	Email      string
@@ -392,6 +393,7 @@ type InsertBrandParams struct {
 
 func (q *Queries) InsertBrand(ctx context.Context, arg InsertBrandParams) (uuid.UUID, error) {
 	row := q.db.QueryRow(ctx, insertBrand,
+		arg.SellerID,
 		arg.Name,
 		arg.Host,
 		arg.Email,
@@ -404,8 +406,8 @@ func (q *Queries) InsertBrand(ctx context.Context, arg InsertBrandParams) (uuid.
 }
 
 const knownBrands = `-- name: KnownBrands :many
-SELECT b.id, b.host, b.email, b.color, b.says_innkeeper, b.shop_open, b.reseller_id,
-    coalesce(nullif(b.name, ''), CASE WHEN b.host IS NULL THEN (SELECT coalesce(nullif(s.trade_name, ''), s.legal_name) FROM sellers s ORDER BY s.created_at, s.id LIMIT 1) END, '')::text AS name
+SELECT b.id, b.host, b.email, b.color, b.says_innkeeper, b.shop_open, b.reseller_id, b.seller_id,
+    coalesce(nullif(b.name, ''), CASE WHEN b.host IS NULL THEN (SELECT coalesce(nullif(s.trade_name, ''), s.legal_name) FROM sellers s WHERE s.id = b.seller_id) END, '')::text AS name
 FROM brands b WHERE b.removed_at IS NULL ORDER BY b.host IS NOT NULL, lower(b.name), b.id
 `
 
@@ -417,6 +419,7 @@ type KnownBrandsRow struct {
 	SaysInnkeeper bool
 	ShopOpen      bool
 	ResellerID    *uuid.UUID
+	SellerID      uuid.UUID
 	Name          string
 }
 
@@ -438,6 +441,7 @@ func (q *Queries) KnownBrands(ctx context.Context) ([]KnownBrandsRow, error) {
 			&i.SaysInnkeeper,
 			&i.ShopOpen,
 			&i.ResellerID,
+			&i.SellerID,
 			&i.Name,
 		); err != nil {
 			return nil, err
@@ -454,7 +458,7 @@ const listBrands = `-- name: ListBrands :many
 
 SELECT b.id, b.host, b.email, b.leads_here, b.found, b.problem, b.looked_at, b.created_at, b.updated_at, b.name_servers, b.shop_open, b.reseller_id,
     coalesce((SELECT o.name FROM organizations o WHERE o.id = b.reseller_id), '')::text AS reseller_name,
-    coalesce(nullif(b.name, ''), CASE WHEN b.host IS NULL THEN (SELECT coalesce(nullif(s.trade_name, ''), s.legal_name) FROM sellers s ORDER BY s.created_at, s.id LIMIT 1) END, '')::text AS name,
+    coalesce(nullif(b.name, ''), CASE WHEN b.host IS NULL THEN (SELECT coalesce(nullif(s.trade_name, ''), s.legal_name) FROM sellers s WHERE s.id = b.seller_id) END, '')::text AS name,
     b.name AS own_name,
     (SELECT count(*) FROM organizations o WHERE o.brand_id = b.id AND o.kind = 'customer')::integer AS customers,
     (SELECT count(*) FROM users u WHERE u.brand_id = b.id AND NOT u.program)::integer AS people
@@ -523,7 +527,7 @@ func (q *Queries) ListBrands(ctx context.Context) ([]ListBrandsRow, error) {
 }
 
 const lockBrand = `-- name: LockBrand :one
-SELECT id, name, host, email, leads_here, found, problem, looked_at, created_at, updated_at, removed_at, color, says_innkeeper, name_servers, shop_open, reseller_id FROM brands WHERE id = $1 AND removed_at IS NULL FOR UPDATE
+SELECT id, name, host, email, leads_here, found, problem, looked_at, created_at, updated_at, removed_at, color, says_innkeeper, name_servers, shop_open, reseller_id, seller_id FROM brands WHERE id = $1 AND removed_at IS NULL FOR UPDATE
 `
 
 func (q *Queries) LockBrand(ctx context.Context, id uuid.UUID) (Brand, error) {
@@ -546,6 +550,7 @@ func (q *Queries) LockBrand(ctx context.Context, id uuid.UUID) (Brand, error) {
 		&i.NameServers,
 		&i.ShopOpen,
 		&i.ResellerID,
+		&i.SellerID,
 	)
 	return i, err
 }

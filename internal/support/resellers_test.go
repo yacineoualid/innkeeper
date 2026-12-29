@@ -392,7 +392,7 @@ func TestWhatIsTheirs(t *testing.T) {
 	if got := replies(); got != "help@ada.example" {
 		t.Errorf("answers go to %q", got)
 	}
-	brand := h.one(`INSERT INTO brands (name, host, email, reseller_id, created_at, updated_at) VALUES ('Rosa Hosting', 'panel.rosa.example', '', $1, now(), now()) RETURNING id`, agency)
+	brand := h.one(`INSERT INTO brands (seller_id, name, host, email, reseller_id, created_at, updated_at) VALUES ((SELECT seller_id FROM brands WHERE host IS NULL), 'Rosa Hosting', 'panel.rosa.example', '', $1, now(), now()) RETURNING id`, agency)
 	h.exec(`UPDATE organizations SET brand_id = $1 WHERE id = $2`, brand, cafe)
 	if got := replies(); strings.Contains(got, "help@") {
 		t.Errorf("with a brand, answers go to %q", got)

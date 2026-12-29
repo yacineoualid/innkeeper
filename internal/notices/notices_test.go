@@ -190,7 +190,7 @@ func TestOfABrand(t *testing.T) {
 	h.saveRelay("s3cret")
 	customer := uuid.MustParse("00000000-0000-0000-0000-0000000000bb")
 	var blue uuid.UUID
-	if err := h.st.Pool().QueryRow(bg, `INSERT INTO brands (name, host, email, created_at, updated_at) VALUES ('Blue', 'panel.blue.example', 'hello@blue.example', now(), now()) RETURNING id`).Scan(&blue); err != nil {
+	if err := h.st.Pool().QueryRow(bg, `INSERT INTO brands (seller_id, name, host, email, created_at, updated_at) VALUES ((SELECT seller_id FROM brands WHERE host IS NULL), 'Blue', 'panel.blue.example', 'hello@blue.example', now(), now()) RETURNING id`).Scan(&blue); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.st.Pool().Exec(bg, `UPDATE organizations SET brand_id = $1 WHERE id = $2`, blue, customer); err != nil {

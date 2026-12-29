@@ -21,6 +21,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/sales"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
 	"github.com/yacineoualid/innkeeper/internal/sales/period"
+	"github.com/yacineoualid/innkeeper/internal/sellers"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -72,11 +73,15 @@ func (s *Service) saveUnsold(ctx context.Context, account uuid.UUID, there map[s
 // ListUnsoldDomains implements the SoldDomainService.
 func (s *Service) ListUnsoldDomains(ctx context.Context, _ *domainv1.ListUnsoldDomainsRequest) (*domainv1.ListUnsoldDomainsResponse, error) {
 	q := s.store.Queries()
-	rows, err := q.ListUnsold(ctx)
+	seller, err := sellers.AskedID(ctx, q)
+	if err != nil {
+		return nil, s.fail(ctx, "read who sells", err)
+	}
+	rows, err := q.ListUnsold(ctx, seller)
 	if err != nil {
 		return nil, s.fail(ctx, "list the domains that nobody has", err)
 	}
-	accounts, err := q.ListRegistrars(ctx)
+	accounts, err := registrarsOf(ctx, q)
 	if err != nil {
 		return nil, s.fail(ctx, "list the registrars", err)
 	}
@@ -134,7 +139,7 @@ func (s *Service) LookForUnsoldDomains(ctx context.Context, _ *domainv1.LookForU
 	if err := s.booksHold(ctx, q); err != nil {
 		return nil, s.fail(ctx, "look for domains", err)
 	}
-	all, err := q.ListRegistrars(ctx)
+	all, err := registrarsOf(ctx, q)
 	if err != nil {
 		return nil, s.fail(ctx, "list the registrars", err)
 	}
@@ -153,7 +158,7 @@ func (s *Service) booksHold(ctx context.Context, q *db.Queries) error {
 	if err := form.Open(ctx, q); err != nil {
 		return err
 	}
-	held, err := q.HeldAfterRestore(ctx)
+	held, err := heldAfterRestore(ctx, q)
 	if err == nil && held {
 		return errOldBooks
 	}

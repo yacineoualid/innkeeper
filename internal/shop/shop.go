@@ -17,6 +17,7 @@ import (
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/shop/v1/shopv1connect"
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/billing"
+	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/customers"
 	"github.com/yacineoualid/innkeeper/internal/domains"
 	"github.com/yacineoualid/innkeeper/internal/hosting"
@@ -50,6 +51,8 @@ type Config struct {
 	Domains *domains.Service
 	// Ideas finds names for a domain; nil if nobody does.
 	Ideas Ideas
+	// Brands knows at which address a customer is, and so who sells to them; nil if there is but one.
+	Brands *brands.Book
 	// StatusURL is where the status page is, or empty if there is none; nil says that, too.
 	StatusURL func(ctx context.Context, q *db.Queries) (string, error)
 }

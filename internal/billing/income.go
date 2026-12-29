@@ -8,7 +8,6 @@ import (
 	"slices"
 	"time"
 
-	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
@@ -96,24 +95,17 @@ func firstOfMonth(d time.Time) time.Time {
 	return time.Date(d.Year(), d.Month(), 1, 0, 0, 0, 0, time.UTC)
 }
 
-// markIncome writes down once a day what comes in again. What it finds in the first hours of a
+// markIncome writes down once a day what comes in again at a seller. What it finds in the first hours of a
 // day is how it was at the end of the day before, so it belongs to the month of that one: the
 // last night of a month is what stays of it.
-func (s *Service) markIncome(ctx context.Context) error {
+func (s *Service) markIncome(ctx context.Context, seller db.Seller, set settings) error {
 	q, now := s.store.Queries(), s.now()
-	seller, set, err := s.sellerNow(ctx, q, now)
-	if code := connect.CodeOf(err); code == connect.CodeFailedPrecondition || code == connect.CodeNotFound {
-		return nil // nothing is sold here
-	}
-	if err != nil {
-		return err
-	}
 	today := dayOf(set, seller, now)
-	if done, err := q.IncomeTakenOn(ctx, today); err != nil || done {
+	if done, err := q.IncomeTakenOn(ctx, db.IncomeTakenOnParams{SellerID: seller.ID, Today: today}); err != nil || done {
 		return err
 	}
 	return s.tx(ctx, func(_ pgx.Tx, q *db.Queries) error {
-		subs, err := q.LivingSubscriptions(ctx, nil)
+		subs, err := q.LivingSubscriptions(ctx, db.LivingSubscriptionsParams{SellerID: &seller.ID})
 		if err != nil {
 			return err
 		}
@@ -122,13 +114,13 @@ func (s *Service) markIncome(ctx context.Context) error {
 			return err
 		}
 		month := firstOfMonth(today.AddDate(0, 0, -1))
-		if err := q.StartIncomeMonth(ctx, db.StartIncomeMonthParams{Month: month, Today: today, Now: now}); err != nil {
+		if err := q.StartIncomeMonth(ctx, db.StartIncomeMonthParams{SellerID: seller.ID, Month: month, Today: today, Now: now}); err != nil {
 			return err
 		}
-		if err := q.ClearIncomeMonth(ctx, month); err != nil {
+		if err := q.ClearIncomeMonth(ctx, db.ClearIncomeMonthParams{SellerID: seller.ID, Month: month}); err != nil {
 			return err
 		}
-		in := db.MarkIncomeParams{Month: month}
+		in := db.MarkIncomeParams{SellerID: seller.ID, Month: month}
 		for _, e := range all {
 			sub := e.sub.Subscription
 			in.Subscriptions, in.Customers, in.Products = append(in.Subscriptions, sub.ID), append(in.Customers, sub.CustomerID), append(in.Products, sub.ProductID)

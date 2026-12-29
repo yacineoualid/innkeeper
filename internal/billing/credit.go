@@ -344,7 +344,7 @@ func (s *Service) moveBack(ctx context.Context, q *db.Queries, customer uuid.UUI
 		return err
 	}
 	less := least(owed, t.Gross.Units())
-	m := ledger.Movement{Key: "credit:" + note.String(), Kind: ledger.Credited, Customer: customer, At: now, By: by, Entries: append(nonzero(ledger.Income, t.Net), nonzero(ledger.Tax, t.Tax)...)}
+	m := ledger.Movement{Key: "credit:" + note.String(), Kind: ledger.Credited, Seller: i.SellerID, Customer: customer, At: now, By: by, Entries: append(nonzero(ledger.Income, t.Net), nonzero(ledger.Tax, t.Tax)...)}
 	if less > 0 {
 		m.Entries = append(m.Entries, ledger.Entry{Account: ledger.Receivable, Invoice: &i.ID, Amount: amount(-less, i.Currency)})
 	}
@@ -353,7 +353,7 @@ func (s *Service) moveBack(ctx context.Context, q *db.Queries, customer uuid.UUI
 		return err
 	}
 	// Other bills may be open, which this pays.
-	return s.useCredit(ctx, q, customer, i.Currency, nil, "credit:"+note.String(), by, now, now)
+	return s.useCredit(ctx, q, i.SellerID, customer, i.Currency, nil, "credit:"+note.String(), by, now, now)
 }
 
 // owedFor is what is still owed for an invoice.
@@ -365,9 +365,9 @@ func owedFor(ctx context.Context, q *db.Queries, id uuid.UUID) (int64, error) {
 	return rows[0].Owed, nil
 }
 
-// creditOf is a customer's money that belongs to no bill, in a currency.
-func creditOf(ctx context.Context, q *db.Queries, customer uuid.UUID, currency string) (int64, error) {
-	rows, err := q.CreditOfCustomer(ctx, customer)
+// creditOf is a customer's money with a seller that belongs to no bill, in a currency.
+func creditOf(ctx context.Context, q *db.Queries, seller, customer uuid.UUID, currency string) (int64, error) {
+	rows, err := q.CreditOfCustomer(ctx, db.CreditOfCustomerParams{SellerID: seller, CustomerID: customer})
 	if err != nil {
 		return 0, err
 	}
@@ -379,14 +379,14 @@ func creditOf(ctx context.Context, q *db.Queries, customer uuid.UUID, currency s
 	return 0, nil
 }
 
-// useCredit pays open bills with the credit that a customer has: first the one that is
+// useCredit pays open bills of a seller with the credit that a customer has with it: first the one that is
 // named, and then those that are due first. The key says after what.
-func (s *Service) useCredit(ctx context.Context, q *db.Queries, customer uuid.UUID, currency string, first *uuid.UUID, after string, by *uuid.UUID, at, now time.Time) error {
-	credit, err := creditOf(ctx, q, customer, currency)
+func (s *Service) useCredit(ctx context.Context, q *db.Queries, seller, customer uuid.UUID, currency string, first *uuid.UUID, after string, by *uuid.UUID, at, now time.Time) error {
+	credit, err := creditOf(ctx, q, seller, customer, currency)
 	if err != nil || credit <= 0 {
 		return err
 	}
-	open, err := q.OpenInvoices(ctx, db.OpenInvoicesParams{CustomerID: customer, Currency: currency})
+	open, err := q.OpenInvoices(ctx, db.OpenInvoicesParams{SellerID: seller, CustomerID: customer, Currency: currency})
 	if err != nil {
 		return err
 	}
@@ -402,7 +402,7 @@ func (s *Service) useCredit(ctx context.Context, q *db.Queries, customer uuid.UU
 		}
 		n := least(credit, o.Owed)
 		if err := ledger.Post(ctx, q, ledger.Movement{
-			Key: "apply:" + after + ":" + o.ID.String(), Kind: ledger.Applied, Customer: customer, At: at, By: by,
+			Key: "apply:" + after + ":" + o.ID.String(), Kind: ledger.Applied, Seller: seller, Customer: customer, At: at, By: by,
 			Entries: []ledger.Entry{ledger.Debit(ledger.Credit, amount(n, currency)), {Account: ledger.Receivable, Invoice: &o.ID, Amount: amount(-n, currency)}},
 		}, now); err != nil {
 			return err

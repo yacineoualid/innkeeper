@@ -1,9 +1,19 @@
 -- SPDX-License-Identifier: AGPL-3.0-only
 -- Who sells, what, and at which prices (ADR-0045).
 
--- name: GetSeller :one
--- There is one for now.
-SELECT * FROM sellers ORDER BY created_at, id LIMIT 1;
+-- name: GetSellerByID :one
+SELECT * FROM sellers WHERE id = @id;
+
+-- name: SellerOfBrand :one
+SELECT s.* FROM brands b JOIN sellers s ON s.id = b.seller_id WHERE b.id = @brand_id;
+
+-- name: SellerOfCustomer :one
+-- Whom a customer buys from: that is up to their brand.
+SELECT s.* FROM organizations o JOIN brands b ON b.id = o.brand_id JOIN sellers s ON s.id = b.seller_id WHERE o.id = @customer_id;
+
+-- name: ListSellers :many
+-- All of whom somebody has said who they are, the first one first.
+SELECT * FROM sellers WHERE legal_name <> '' ORDER BY created_at, id;
 
 -- name: LockSeller :one
 SELECT * FROM sellers WHERE id = @id FOR UPDATE;
@@ -24,18 +34,18 @@ WHERE id = @id
 RETURNING *;
 
 -- name: ListProducts :many
--- Those on sale first. A zero ID is all.
+-- Those of a seller, on sale first, or one by its ID.
 SELECT sqlc.embed(p), coalesce(l.name, '')::text AS plan_name, coalesce(r.name, '')::text AS reseller_plan_name
 FROM products p LEFT JOIN plans l ON l.id = p.plan_id LEFT JOIN reseller_plans r ON r.id = p.reseller_plan_id
-WHERE @id::uuid = '00000000-0000-0000-0000-000000000000' OR p.id = @id
+WHERE CASE @id::uuid WHEN '00000000-0000-0000-0000-000000000000' THEN p.seller_id = @seller_id ELSE p.id = @id END
 ORDER BY array_position(ARRAY['on_sale', 'on_request', 'preparing', 'retired'], p.shelf), lower(p.name);
 
 -- name: LockProduct :one
 SELECT * FROM products WHERE id = @id FOR UPDATE;
 
 -- name: InsertProduct :one
-INSERT INTO products (kind, name, description, language, shelf, plan_id, reseller_plan_id, by_hand, created_at, updated_at)
-VALUES (@kind, @name, @description, @language, @shelf, @plan_id, sqlc.narg('reseller_plan_id'), @by_hand, @now, @now)
+INSERT INTO products (seller_id, kind, name, description, language, shelf, plan_id, reseller_plan_id, by_hand, created_at, updated_at)
+VALUES (@seller_id, @kind, @name, @description, @language, @shelf, @plan_id, sqlc.narg('reseller_plan_id'), @by_hand, @now, @now)
 RETURNING *;
 
 -- name: UpdateProduct :exec

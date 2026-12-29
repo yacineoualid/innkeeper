@@ -24,6 +24,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/sales"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
 	"github.com/yacineoualid/innkeeper/internal/sales/period"
+	"github.com/yacineoualid/innkeeper/internal/sellers"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -58,7 +59,7 @@ func (s *Service) at(ctx context.Context, q *db.Queries) (place, error) {
 	}
 	var out place
 	var err error
-	if out.seller, err = q.GetSeller(ctx); store.IsNotFound(err) {
+	if out.seller, err = sellers.Here(ctx, q); store.IsNotFound(err) {
 		return out, errShut
 	} else if err != nil {
 		return out, err
@@ -90,12 +91,12 @@ func (s *Service) shut(ctx context.Context, language string, err error) error {
 	return s.fail(ctx, "open the shop", err)
 }
 
-// reads is the language in which somebody reads the shop: what they chose, or the host's.
-func reads(ctx context.Context, q *db.Queries, language string) (string, error) {
+// reads is the language in which somebody reads the shop: what they chose, or the seller's.
+func reads(ctx context.Context, q *db.Queries, seller uuid.UUID, language string) (string, error) {
 	if paper.Known(language) {
 		return language, nil
 	}
-	return sales.UsualLanguage(ctx, q)
+	return sales.UsualLanguage(ctx, q, seller)
 }
 
 // ReadShopfront implements the ShopService.
@@ -142,13 +143,13 @@ func (s *Service) statusURL(ctx context.Context, q *db.Queries) (string, error) 
 
 // front is what is on sale. The prices are those for a buyer, or for a consumer at home.
 func (s *Service) front(ctx context.Context, q *db.Queries, at place, wanted string, buyer *db.Buyer) (*shopv1.ReadShopfrontResponse, error) {
-	language, err := reads(ctx, q, wanted)
+	language, err := reads(ctx, q, at.seller.ID, wanted)
 	if err != nil {
 		return nil, err
 	}
 	out := &shopv1.ReadShopfrontResponse{Host: at.host(), Open: at.set.Open || at.staff, StaffOnly: !at.set.Open, Country: at.seller.Country, Language: language}
 	now := s.cfg.Now()
-	if out.Texts, _, err = s.texts(ctx, q, language); err != nil {
+	if out.Texts, _, err = s.texts(ctx, q, at.seller.ID, language); err != nil {
 		return nil, err
 	}
 	if out.Withdraw, err = s.cfg.Billing.Withdraws(ctx, q); err != nil {
@@ -178,7 +179,7 @@ func (s *Service) front(ctx context.Context, q *db.Queries, at place, wanted str
 	if err != nil {
 		return nil, err
 	}
-	rows, err := q.ListProducts(ctx, uuid.Nil)
+	rows, err := q.ListProducts(ctx, db.ListProductsParams{SellerID: at.seller.ID, ID: uuid.Nil})
 	if err != nil {
 		return nil, err
 	}
@@ -312,9 +313,9 @@ func perMonth(m *salesv1.Money, months int) *salesv1.Money {
 	return form.Message((m.GetUnits()+n/2)/n, m.GetCurrency())
 }
 
-// texts are the host's texts that hold, for the foot of the pages, and what is known of each.
-func (s *Service) texts(ctx context.Context, q *db.Queries, language string) ([]*shopv1.ShopText, []sales.Text, error) {
-	all, err := sales.Texts(ctx, q, language, s.cfg.Now())
+// texts are a seller's texts that hold, for the foot of the pages, and what is known of each.
+func (s *Service) texts(ctx context.Context, q *db.Queries, seller uuid.UUID, language string) ([]*shopv1.ShopText, []sales.Text, error) {
+	all, err := sales.Texts(ctx, q, seller, language, s.cfg.Now())
 	var out []*shopv1.ShopText
 	for _, t := range all {
 		out = append(out, &shopv1.ShopText{Role: roles[t.Role], Name: t.Name, VersionId: t.Version.String()})
@@ -325,7 +326,8 @@ func (s *Service) texts(ctx context.Context, q *db.Queries, language string) ([]
 // ReadShopText implements the ShopService.
 func (s *Service) ReadShopText(ctx context.Context, req *shopv1.ReadShopTextRequest) (*shopv1.ReadShopTextResponse, error) {
 	q := s.store.Queries()
-	if _, err := s.at(ctx, q); err != nil {
+	at, err := s.at(ctx, q)
+	if err != nil {
 		return nil, s.shut(ctx, req.GetLanguage(), err)
 	}
 	id, err := uuid.Parse(req.GetVersionId())
@@ -333,7 +335,7 @@ func (s *Service) ReadShopText(ctx context.Context, req *shopv1.ReadShopTextRequ
 		return nil, noText.in(req.GetLanguage())
 	}
 	// Those that hold, and no others: an earlier one is for whoever agreed to it.
-	_, all, err := s.texts(ctx, q, req.GetLanguage())
+	_, all, err := s.texts(ctx, q, at.seller.ID, req.GetLanguage())
 	if err != nil {
 		return nil, s.fail(ctx, "read the texts", err)
 	}
@@ -341,7 +343,7 @@ func (s *Service) ReadShopText(ctx context.Context, req *shopv1.ReadShopTextRequ
 	if i < 0 {
 		return nil, noText.in(req.GetLanguage())
 	}
-	language, err := reads(ctx, q, req.GetLanguage())
+	language, err := reads(ctx, q, at.seller.ID, req.GetLanguage())
 	if err != nil {
 		return nil, s.fail(ctx, "read the usual language", err)
 	}

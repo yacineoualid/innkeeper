@@ -74,11 +74,17 @@ func (q *Queries) BillsBeyond(ctx context.Context, arg BillsBeyondParams) ([]Inv
 }
 
 const customersToEnd = `-- name: CustomersToEnd :many
-SELECT customer_id FROM subscriptions WHERE ended_at IS NULL AND ends_on < $1::date GROUP BY customer_id ORDER BY min(ends_on), customer_id
+SELECT s.customer_id FROM subscriptions s JOIN products p ON p.id = s.product_id
+WHERE p.seller_id = $1 AND s.ended_at IS NULL AND s.ends_on < $2::date GROUP BY s.customer_id ORDER BY min(s.ends_on), s.customer_id
 `
 
-func (q *Queries) CustomersToEnd(ctx context.Context, today time.Time) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, customersToEnd, today)
+type CustomersToEndParams struct {
+	SellerID uuid.UUID
+	Today    time.Time
+}
+
+func (q *Queries) CustomersToEnd(ctx context.Context, arg CustomersToEndParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, customersToEnd, arg.SellerID, arg.Today)
 	if err != nil {
 		return nil, err
 	}
@@ -116,7 +122,7 @@ JOIN organizations o ON o.id = s.customer_id
 LEFT JOIN hosting_accounts a ON (a.id = s.account_id OR a.subscription_id = s.id) AND a.removed_at IS NULL
 LEFT JOIN users u ON u.id = s.ending_by
 LEFT JOIN domains d ON d.subscription_id = s.id
-WHERE s.ended_at IS NULL AND s.ends_on IS NOT NULL
+WHERE p.seller_id = $1 AND s.ended_at IS NULL AND s.ends_on IS NOT NULL
 ORDER BY s.ends_on, o.name, s.id LIMIT 200
 `
 
@@ -130,8 +136,8 @@ type ListEndingsRow struct {
 }
 
 // What ends, the next one first.
-func (q *Queries) ListEndings(ctx context.Context) ([]ListEndingsRow, error) {
-	rows, err := q.db.Query(ctx, listEndings)
+func (q *Queries) ListEndings(ctx context.Context, sellerID uuid.UUID) ([]ListEndingsRow, error) {
+	rows, err := q.db.Query(ctx, listEndings, sellerID)
 	if err != nil {
 		return nil, err
 	}
@@ -190,8 +196,8 @@ func (q *Queries) ListEndings(ctx context.Context) ([]ListEndingsRow, error) {
 
 const moneyToSendBack = `-- name: MoneyToSendBack :many
 SELECT o.id, o.name, e.currency, (-sum(e.amount))::bigint AS credit
-FROM ledger_entries e JOIN organizations o ON o.id = e.customer_id
-WHERE e.account = 'credit' AND NOT EXISTS (SELECT 1 FROM subscriptions s WHERE s.customer_id = o.id AND s.ended_at IS NULL)
+FROM ledger_entries e JOIN ledger_movements m ON m.id = e.movement_id AND m.seller_id = $1 JOIN organizations o ON o.id = e.customer_id
+WHERE e.account = 'credit' AND NOT EXISTS (SELECT 1 FROM subscriptions s JOIN products p ON p.id = s.product_id WHERE s.customer_id = o.id AND p.seller_id = $1 AND s.ended_at IS NULL)
 GROUP BY o.id, o.name, e.currency HAVING sum(e.amount) < 0 ORDER BY o.name, o.id, e.currency
 `
 
@@ -202,9 +208,9 @@ type MoneyToSendBackRow struct {
 	Credit   int64
 }
 
-// Customers who have nothing any more, and money with the host.
-func (q *Queries) MoneyToSendBack(ctx context.Context) ([]MoneyToSendBackRow, error) {
-	rows, err := q.db.Query(ctx, moneyToSendBack)
+// Customers who have nothing of a seller any more, and money with them.
+func (q *Queries) MoneyToSendBack(ctx context.Context, sellerID uuid.UUID) ([]MoneyToSendBackRow, error) {
+	rows, err := q.db.Query(ctx, moneyToSendBack, sellerID)
 	if err != nil {
 		return nil, err
 	}

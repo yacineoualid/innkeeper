@@ -24,7 +24,7 @@ func (s *Server) pages() {
 	s.mux.HandleFunc("POST /made-up/methods", func(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
 		defer s.mu.Unlock()
-		m, err := s.methodFor(r.FormValue("number"), r.FormValue("key") == RealPublic)
+		m, err := s.methodFor(r.FormValue("number"), r.FormValue("key") == s.public)
 		s.send(w, m, err)
 	})
 	s.mux.HandleFunc("POST /made-up/v1/setup_intents/{id}/seen", func(w http.ResponseWriter, r *http.Request) {

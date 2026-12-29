@@ -22,7 +22,7 @@ import (
 func TestOrderAtABrand(t *testing.T) {
 	h := newShop(t)
 	var brand uuid.UUID
-	if err := h.st.Pool().QueryRow(t.Context(), `INSERT INTO brands (name, host, created_at, updated_at) VALUES ('Blue', 'panel.blue.example', now(), now()) RETURNING id`).Scan(&brand); err != nil {
+	if err := h.st.Pool().QueryRow(t.Context(), `INSERT INTO brands (seller_id, name, host, created_at, updated_at) VALUES ((SELECT seller_id FROM brands WHERE host IS NULL), 'Blue', 'panel.blue.example', now(), now()) RETURNING id`).Scan(&brand); err != nil {
 		t.Fatal(err)
 	}
 	_, err := h.sales.CreateVoucher(h.ctx, &salesv1.CreateVoucherRequest{Voucher: &salesv1.Voucher{Code: "welcome", Kind: salesv1.VoucherKind_VOUCHER_KIND_NO_FEE, NewOnly: true}})
@@ -97,7 +97,7 @@ func TestOrderAtABrand(t *testing.T) {
 // sells what is on sale, by its name (ADR-0067, decision 23).
 func TestShopOfABrand(t *testing.T) {
 	h := newShop(t)
-	id := h.one(`INSERT INTO brands (name, host, email, created_at, updated_at) VALUES ('Blue', 'panel.blue.example', 'hello@blue.example', now(), now()) RETURNING id`)
+	id := h.one(`INSERT INTO brands (seller_id, name, host, email, created_at, updated_at) VALUES ((SELECT seller_id FROM brands WHERE host IS NULL), 'Blue', 'panel.blue.example', 'hello@blue.example', now(), now()) RETURNING id`)
 	h.at = brands.Brand{ID: id, Name: "Blue", URL: "https://panel.blue.example", Host: "panel.blue.example", Email: "hello@blue.example"}
 	front := func() *shopv1.ReadShopfrontResponse {
 		t.Helper()

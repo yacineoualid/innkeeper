@@ -19,6 +19,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/billing/paper"
 	"github.com/yacineoualid/innkeeper/internal/sales/withdrawal"
+	"github.com/yacineoualid/innkeeper/internal/sellers"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -103,19 +104,20 @@ func versionMessage(v db.ListTermVersionsRow) *salesv1.TermsVersion {
 	}
 }
 
-// texts are all of the host's, with their versions, the newest first.
+// texts are all of a seller's, with their versions, the newest first.
 type texts struct {
 	all      []db.Term
 	versions map[uuid.UUID][]db.ListTermVersionsRow
 }
 
-func readTexts(ctx context.Context, q *db.Queries) (texts, error) {
+// readTexts are those of a seller.
+func readTexts(ctx context.Context, q *db.Queries, seller uuid.UUID) (texts, error) {
 	out := texts{versions: map[uuid.UUID][]db.ListTermVersionsRow{}}
 	var err error
-	if out.all, err = q.ListTerms(ctx); err != nil {
+	if out.all, err = q.ListTerms(ctx, seller); err != nil {
 		return out, err
 	}
-	rows, err := q.ListTermVersions(ctx)
+	rows, err := q.ListTermVersions(ctx, seller)
 	for _, v := range rows {
 		out.versions[v.TermsID] = append(out.versions[v.TermsID], v)
 	}
@@ -134,8 +136,8 @@ func (t texts) message(one db.Term) *salesv1.Terms {
 }
 
 // text is one as the contract has it, after a change.
-func (s *Service) text(ctx context.Context, id uuid.UUID) (*salesv1.Terms, error) {
-	all, err := readTexts(ctx, s.store.Queries())
+func (s *Service) text(ctx context.Context, seller, id uuid.UUID) (*salesv1.Terms, error) {
+	all, err := readTexts(ctx, s.store.Queries(), seller)
 	if err != nil {
 		return nil, s.fail(ctx, "read the terms", err)
 	}
@@ -152,15 +154,19 @@ func (s *Service) ListTerms(ctx context.Context, _ *salesv1.ListTermsRequest) (*
 	if err := open(ctx, q); err != nil {
 		return nil, s.fail(ctx, "list the terms", err)
 	}
-	all, err := readTexts(ctx, q)
+	seller, err := sellers.AskedID(ctx, q)
 	if err != nil {
 		return nil, s.fail(ctx, "list the terms", err)
 	}
-	customers, err := q.ListCustomerIDs(ctx)
+	all, err := readTexts(ctx, q, seller)
+	if err != nil {
+		return nil, s.fail(ctx, "list the terms", err)
+	}
+	customers, err := q.ListCustomerIDs(ctx, seller)
 	if err != nil {
 		return nil, s.fail(ctx, "count the customers", err)
 	}
-	usual, err := UsualLanguage(ctx, q)
+	usual, err := UsualLanguage(ctx, q, seller)
 	if err != nil {
 		return nil, s.fail(ctx, "read the usual language", err)
 	}
@@ -173,7 +179,7 @@ func (s *Service) ListTerms(ctx context.Context, _ *salesv1.ListTermsRequest) (*
 
 // publish adds a version to a text, and has the customers' owners know.
 func (s *Service) publish(ctx context.Context, tx pgx.Tx, q *db.Queries, by caller, t db.Term, v version, now time.Time) error {
-	usual, err := UsualLanguage(ctx, q)
+	usual, err := UsualLanguage(ctx, q, t.SellerID)
 	if err != nil {
 		return err
 	}
@@ -202,7 +208,7 @@ func (s *Service) publish(ctx context.Context, tx pgx.Tx, q *db.Queries, by call
 		todo = "Please read it, and agree to it here:"
 	}
 	text := "There is a new version of “" + t.Name + "”. " + from + "\n\n" + todo + "\n" + s.cfg.PublicURL + "/panel/products\n"
-	customers, err := q.ListCustomerIDs(ctx)
+	customers, err := q.ListCustomerIDs(ctx, t.SellerID)
 	if err != nil {
 		return err
 	}
@@ -233,15 +239,19 @@ func (s *Service) CreateTerms(ctx context.Context, req *salesv1.CreateTermsReque
 	if err != nil {
 		return nil, err
 	}
-	var id uuid.UUID
+	var id, seller uuid.UUID
 	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		if err := keepOpen(ctx, q); err != nil {
 			return err
 		}
-		if err := roleFree(ctx, q, role, uuid.Nil); err != nil {
+		var err error
+		if seller, err = sellers.AskedID(ctx, q); err != nil {
 			return err
 		}
-		t, err := q.InsertTerms(ctx, db.InsertTermsParams{Name: name, Role: role, Now: now})
+		if err := roleFree(ctx, q, seller, role, uuid.Nil); err != nil {
+			return err
+		}
+		t, err := q.InsertTerms(ctx, db.InsertTermsParams{SellerID: seller, Name: name, Role: role, Now: now})
 		if store.IsUniqueViolation(err) {
 			return errTermsTaken
 		}
@@ -254,7 +264,7 @@ func (s *Service) CreateTerms(ctx context.Context, req *salesv1.CreateTermsReque
 	if err != nil {
 		return nil, s.fail(ctx, "add a text", err)
 	}
-	t, err := s.text(ctx, id)
+	t, err := s.text(ctx, seller, id)
 	if err != nil {
 		return nil, err
 	}
@@ -287,14 +297,14 @@ func (s *Service) AddTermsVersion(ctx context.Context, req *salesv1.AddTermsVers
 	if err != nil {
 		return nil, err
 	}
-	var id uuid.UUID
+	var id, seller uuid.UUID
 	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		t, err := lockTerms(ctx, q, req.GetTermsId())
 		if err != nil {
 			return err
 		}
-		id = t.ID
-		all, err := readTexts(ctx, q)
+		id, seller = t.ID, t.SellerID
+		all, err := readTexts(ctx, q, seller)
 		if err != nil {
 			return err
 		}
@@ -308,7 +318,7 @@ func (s *Service) AddTermsVersion(ctx context.Context, req *salesv1.AddTermsVers
 	if err != nil {
 		return nil, s.fail(ctx, "publish a version", err)
 	}
-	t, err := s.text(ctx, id)
+	t, err := s.text(ctx, seller, id)
 	if err != nil {
 		return nil, err
 	}
@@ -327,7 +337,7 @@ func (s *Service) RetireTerms(ctx context.Context, req *salesv1.RetireTermsReque
 		if err != nil {
 			return err
 		}
-		all, err := readTexts(ctx, q)
+		all, err := readTexts(ctx, q, t.SellerID)
 		if err != nil {
 			return err
 		}
@@ -347,12 +357,12 @@ func (s *Service) RetireTerms(ctx context.Context, req *salesv1.RetireTermsReque
 	return &salesv1.RetireTermsResponse{}, nil
 }
 
-// roleFree returns an error if another text that holds is that already.
-func roleFree(ctx context.Context, q *db.Queries, role string, but uuid.UUID) error {
+// roleFree returns an error if another text of the seller that holds is that already.
+func roleFree(ctx context.Context, q *db.Queries, seller uuid.UUID, role string, but uuid.UUID) error {
 	if role == "other" {
 		return nil
 	}
-	all, err := q.ListTerms(ctx)
+	all, err := q.ListTerms(ctx, seller)
 	if err != nil {
 		return err
 	}
@@ -375,16 +385,16 @@ func (s *Service) SetTermsRole(ctx context.Context, req *salesv1.SetTermsRoleReq
 		return nil, err
 	}
 	now := s.cfg.Now()
-	var id uuid.UUID
+	var id, seller uuid.UUID
 	err = s.store.Tx(ctx, func(q *db.Queries) error {
 		t, err := lockTerms(ctx, q, req.GetTermsId())
 		if err != nil {
 			return err
 		}
-		if id = t.ID; t.Role == role {
+		if id, seller = t.ID, t.SellerID; t.Role == role {
 			return nil
 		}
-		if err := roleFree(ctx, q, role, id); err != nil {
+		if err := roleFree(ctx, q, seller, role, id); err != nil {
 			return err
 		}
 		if err := q.SetTermsRole(ctx, db.SetTermsRoleParams{ID: id, Role: role}); err != nil {
@@ -395,7 +405,7 @@ func (s *Service) SetTermsRole(ctx context.Context, req *salesv1.SetTermsRoleReq
 	if err != nil {
 		return nil, s.fail(ctx, "say what a text is", err)
 	}
-	t, err := s.text(ctx, id)
+	t, err := s.text(ctx, seller, id)
 	if err != nil {
 		return nil, err
 	}
@@ -411,14 +421,14 @@ func (s *Service) DraftTerms(ctx context.Context, req *salesv1.DraftTermsRequest
 	if err := open(ctx, q); err != nil {
 		return nil, s.fail(ctx, "draft a text", err)
 	}
-	seller, err := q.GetSeller(ctx)
+	seller, err := sellers.Asked(ctx, q)
 	if store.IsNotFound(err) {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, "say first who sells: the text has your name and address in it")
 	}
 	if err != nil {
 		return nil, s.fail(ctx, "draft a text", err)
 	}
-	usual, err := UsualLanguage(ctx, q)
+	usual, err := UsualLanguage(ctx, q, seller.ID)
 	if err != nil {
 		return nil, s.fail(ctx, "draft a text", err)
 	}
@@ -497,7 +507,11 @@ func standingOf(versions []db.ListTermVersionsRow, agreed int32, now time.Time) 
 }
 
 func (s *Service) agreements(ctx context.Context, q *db.Queries, customer uuid.UUID, now time.Time) ([]*salesv1.TermsForCustomer, error) {
-	all, err := readTexts(ctx, q)
+	seller, err := sellers.IDOf(ctx, q, customer)
+	if err != nil {
+		return nil, err
+	}
+	all, err := readTexts(ctx, q, seller)
 	if err != nil {
 		return nil, err
 	}

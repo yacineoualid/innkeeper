@@ -16,6 +16,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/registrar"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
+	"github.com/yacineoualid/innkeeper/internal/sellers"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -83,7 +84,11 @@ func domainMessage(r db.ListDomainsRow, c db.ContractsOfDomainsRow, unpaid bool,
 // ListSoldDomains implements the SoldDomainService.
 func (s *Service) ListSoldDomains(ctx context.Context, _ *domainv1.ListSoldDomainsRequest) (*domainv1.ListSoldDomainsResponse, error) {
 	q, now := s.store.Queries(), s.now()
-	rows, err := q.ListDomains(ctx, now.Add(-lostFor))
+	seller, err := sellers.AskedID(ctx, q)
+	if err != nil {
+		return nil, s.fail(ctx, "read who sells", err)
+	}
+	rows, err := q.ListDomains(ctx, db.ListDomainsParams{SellerID: seller, Since: now.Add(-lostFor)})
 	if err != nil {
 		return nil, s.fail(ctx, "list the domains", err)
 	}
@@ -92,7 +97,7 @@ func (s *Service) ListSoldDomains(ctx context.Context, _ *domainv1.ListSoldDomai
 		return nil, s.fail(ctx, "read the contracts of domains", err)
 	}
 	out := &domainv1.ListSoldDomainsResponse{}
-	if out.RenewUnpaid, err = q.RenewUnpaidDomains(ctx); err != nil {
+	if out.RenewUnpaid, err = renewsUnpaid(ctx, q); err != nil {
 		return nil, s.fail(ctx, "read what happens to domains that nobody paid", err)
 	}
 	for _, r := range rows {
@@ -111,7 +116,7 @@ func (s *Service) toChange(ctx context.Context, id string) (form.Caller, db.Doma
 	if err := form.Open(ctx, q); err != nil {
 		return by, db.Domain{}, err
 	}
-	if held, err := q.HeldAfterRestore(ctx); err != nil {
+	if held, err := heldAfterRestore(ctx, q); err != nil {
 		return by, db.Domain{}, err
 	} else if held {
 		return by, db.Domain{}, errOldBooks
