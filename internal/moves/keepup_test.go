@@ -67,7 +67,7 @@ func (b *bed) is(what, sql, want string) {
 }
 
 const (
-	sitesHere = `SELECT string_agg(s.name || ' ' || s.folder || ' ' || s.php_version || ' ' || (s.lock_sha256 IS NOT NULL) || ' ' || (SELECT string_agg(d.name, '+' ORDER BY d.is_primary DESC, d.name) FROM site_domains d WHERE d.site_id = s.id), ', ' ORDER BY s.name) FROM sites s WHERE s.removed_at IS NULL`
+	sitesHere = `SELECT string_agg(s.name || ' ' || s.folder || ' ' || s.php_version || ' ' || (s.lock_sha256 IS NOT NULL) || ' ' || (SELECT string_agg(d.name, '+' ORDER BY d.is_primary DESC, d.name COLLATE "C") FROM site_domains d WHERE d.site_id = s.id), ', ' ORDER BY s.name) FROM sites s WHERE s.removed_at IS NULL`
 	usersHere = `SELECT string_agg(u.name || ' ' || (SELECT string_agg(d.name || ':' || g.preset, '+' ORDER BY d.name) FROM database_grants g JOIN databases d ON d.id = g.database_id WHERE g.user_id = u.id), ', ' ORDER BY u.name) FROM database_users u WHERE u.removed_at IS NULL`
 	jobsHere  = `SELECT string_agg(name || ' ' || schedule || ' ' || command || ' ' || stopped, ', ' ORDER BY name) FROM processes WHERE removed_at IS NULL`
 	boxesHere = `SELECT string_agg(b.name || ' ' || b.size_bytes || ' ' || coalesce((SELECT string_agg(p.name || ' ' || substr(p.hash, 11, 5), '+') FROM mail_passwords p WHERE p.mailbox_id = b.id), '-'), ', ' ORDER BY b.name) FROM mailboxes b`
@@ -151,7 +151,7 @@ func TestKeepUp(t *testing.T) {
 	b.is("mailboxes", boxesHere, "info 2147483648 From the old server ander, news 1073741824 From the old server ander, old 1073741824 From the old server inkpf")
 	b.is("addresses", namesHere, "help to info@anna.example, sales to news@anna.example, team to a@else.example")
 	b.is("FTP", ftpHere+` WHERE login <> 'other'`, "anna  inkp, camera@anna.example public_html/camera inkp, printer@anna.example public_html/printer inkp")
-	b.is("zones", `SELECT string_agg(name, ' ' ORDER BY name) FROM zones`, "anna.example anna2.example second.example taken.example")
+	b.is("zones", `SELECT string_agg(name, ' ' ORDER BY name COLLATE "C") FROM zones`, "anna.example anna2.example second.example taken.example")
 	b.is("the same records", records+` AND z.name = 'anna.example'`, n)
 	q := b.old.asked[len(b.old.asked)-1]
 	var boxes, databases []string
@@ -283,7 +283,7 @@ func TestKeepUpSettings(t *testing.T) {
 	b.old.results["anna"] = &agentv1.MoveResult{Files: 3}
 	b.steps(6)
 	move := b.text(`SELECT id::text FROM moves`)
-	const records = `SELECT string_agg(concat_ws(' ', r->>'name', r->>'type', r->>'data'), ', ' ORDER BY r->>'name', r->>'type', r->>'data') FROM zone_versions v JOIN zones z ON z.id = v.zone_id AND z.version = v.number, jsonb_array_elements(v.records) r`
+	const records = `SELECT string_agg(concat_ws(' ', r->>'name', r->>'type', r->>'data'), ', ' ORDER BY r->>'name' COLLATE "C", r->>'type', r->>'data') FROM zone_versions v JOIN zones z ON z.id = v.zone_id AND z.version = v.number, jsonb_array_elements(v.records) r`
 	b.is("records", records, `_x TXT one, blog A 198.51.100.1`)
 
 	// Somebody adds one here. Over there, one changes, one goes, and one is new that does
