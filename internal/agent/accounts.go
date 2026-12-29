@@ -117,6 +117,7 @@ type accounts struct {
 	// restores puts parts of backups back; nil for none.
 	restores *restores
 	moves    *moves
+	old      *oldServers
 	// checks look for harmful files (ADR-0041); nil for none.
 	checks *fileChecks
 	// objects are the node's, and requeue has one looked at again (useDesired,
@@ -184,6 +185,9 @@ func (a *accounts) background(ctx context.Context) {
 	if a.moves != nil {
 		wg.Go(func() { a.moves.background(ctx) })
 	}
+	if a.old != nil {
+		a.old.begin(ctx)
+	}
 	if a.checks != nil {
 		wg.Go(func() { a.checks.background(ctx) })
 	}
@@ -218,6 +222,11 @@ func (a *accounts) answer(ctx context.Context, req *agentv1.AgentRequest) (*agen
 	}
 	if a.restores != nil {
 		if resp, ok := a.restores.answer(ctx, req); ok {
+			return resp, true
+		}
+	}
+	if a.old != nil {
+		if resp, ok := a.old.answer(ctx, req); ok {
 			return resp, true
 		}
 	}

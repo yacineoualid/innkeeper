@@ -719,6 +719,10 @@ message AgentRequest {
     EndFetchRequest end_fetch = 72;
     ListFtpSessionsRequest list_ftp_sessions = 73;
     EndFtpSessionRequest end_ftp_session = 74;
+    MeetOldServerRequest meet_old_server = 75;
+    StartOldServerListRequest start_old_server_list = 76;
+    ReadOldServerListRequest read_old_server_list = 77;
+    ForgetOldServerRequest forget_old_server = 78;
   }
 }
 
@@ -791,6 +795,10 @@ message AgentResponse {
     EndFetchResponse end_fetch = 72;
     ListFtpSessionsResponse list_ftp_sessions = 73;
     EndFtpSessionResponse end_ftp_session = 74;
+    MeetOldServerResponse meet_old_server = 75;
+    StartOldServerListResponse start_old_server_list = 76;
+    ReadOldServerListResponse read_old_server_list = 77;
+    ForgetOldServerResponse forget_old_server = 78;
   }
 }
 
@@ -3219,3 +3227,86 @@ message EndFtpSessionRequest {
 }
 
 message EndFtpSessionResponse {}
+
+// OldServer is a running server with accounts that come here (ADR-0063). The agent reaches
+// it over SSH, as root, with a key that it made for this one server and gives to nobody.
+message OldServer {
+  // The control plane's ID of it, a UUID.
+  string id = 1;
+  // Its name or its address, and the port of SSH there.
+  string host = 2;
+  uint32 port = 3;
+  // Its host key, as authorized_keys has keys, which somebody compared. With any other, the
+  // agent goes no further.
+  string host_key = 4;
+}
+
+// OldServerTrouble is what is wrong with the way to an old server.
+enum OldServerTrouble {
+  OLD_SERVER_TROUBLE_UNSPECIFIED = 0;
+  // Nothing answers there, or nothing that speaks SSH.
+  OLD_SERVER_TROUBLE_AWAY = 1;
+  // It has another host key than the one that was compared.
+  OLD_SERVER_TROUBLE_OTHER = 2;
+  // Our key is not in its place there.
+  OLD_SERVER_TROUBLE_NOT_LET_IN = 3;
+  // It has no panel that Innkeeper knows.
+  OLD_SERVER_TROUBLE_NO_PANEL = 4;
+  // Something else.
+  OLD_SERVER_TROUBLE_ELSE = 5;
+}
+
+// MeetOldServerRequest asks who an old server is, and for the key that has to be let in
+// there. Nothing is sent to it. It takes up to 15 seconds.
+message MeetOldServerRequest {
+  // Without a host key.
+  OldServer server = 1;
+}
+
+message MeetOldServerResponse {
+  // What is wrong, for people; empty if nothing is. Then all else but the key is empty.
+  string problem = 1;
+  OldServerTrouble trouble = 2;
+  // The public part of our key, as authorized_keys has it. It stays the same until the
+  // server is forgotten.
+  string key = 3;
+  // Its host key, in the same form, and what answers there, such as OpenSSH_8.0.
+  string host_key = 4;
+  string software = 5;
+  // Our own address on the way there.
+  string from = 6;
+}
+
+// StartOldServerListRequest asks to look what an old server has. Nothing is changed there.
+// A look ends with the agent.
+message StartOldServerListRequest {
+  // The look's, a UUID.
+  string id = 1;
+  OldServer server = 2;
+}
+
+message StartOldServerListResponse {}
+
+// ReadOldServerListRequest asks for what came of it. The answer is NOT_FOUND if the server
+// does not know it: it keeps the latest ones.
+message ReadOldServerListRequest {
+  string id = 1;
+}
+
+message ReadOldServerListResponse {
+  bool done = 1;
+  // As in MeetOldServerResponse.
+  string problem = 2;
+  OldServerTrouble trouble = 3;
+  // The list of internal/migrate/oldserver, as JSON, compressed with gzip.
+  bytes list = 4;
+}
+
+// ForgetOldServerRequest has the key for an old server removed, and ends what goes on
+// with it.
+message ForgetOldServerRequest {
+  // As in OldServer.
+  string id = 1;
+}
+
+message ForgetOldServerResponse {}
