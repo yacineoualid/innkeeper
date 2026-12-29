@@ -5904,7 +5904,11 @@ test("runs what somebody sells in WHMCS, and lets its client in with a click", a
     project,
   ]);
   await page.getByRole("button", { name: "Let it go on: WHMCS" }).click();
-  await expect(page.getByRole("button", { name: "Stop it: WHMCS" })).toBeVisible();
+  await confirmIfAsked(
+    () =>
+      expect(page.getByRole("button", { name: "Stop it: WHMCS" })).toBeVisible({ timeout: 2_000 }),
+    30_000,
+  );
 
   // Who removes it here is told that it is sold there. It ends there, and is gone here.
   await page.goto("/console/accounts");
