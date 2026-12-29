@@ -151,6 +151,7 @@ func New(cfg Config, log *slog.Logger) *Agent {
 		fw.insideChanged = accts.limitOutbound
 		accts.changed, accts.forgetMail, accts.closePHP = disks.changed, mailer.server.Forget, web.web.CloseSockets
 		if accts.restores != nil {
+			accts.moves.forgetMail = mailer.server.Forget
 			if s, ok := mailer.server.(*mailserver.Server); ok {
 				accts.restores.mailbox, accts.compares.count, accts.written.messages = s.Return, s.Count, s.CountSince
 				accts.moves.image, accts.moves.fetching = mailer.fetches.image, mailer.fetches.goesOn
