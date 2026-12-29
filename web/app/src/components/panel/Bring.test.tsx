@@ -313,6 +313,30 @@ describe("the page", () => {
     await waitFor(() => expect(calls).toContain("give up"));
   });
 
+  it("says that the backup is being deleted, and looks until it is gone", async () => {
+    const whole = archive(100n << 20n);
+    let looks = 0;
+    // The server needs a moment, and the page reads before that.
+    show(() => ({
+      state: BringState.OPEN,
+      archive: ++looks === 1 ? whole : looks < 4 ? { ...whole, going: true } : undefined,
+    }));
+    fireEvent.click(await screen.findByRole("button", { name: "Delete the backup now" }));
+    expect(await screen.findByText("Your backup is being deleted here.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Delete the backup now" })).toBeNull();
+    await waitFor(
+      () => expect(screen.queryByText("Your backup is being deleted here.")).toBeNull(),
+      { timeout: 8000 },
+    );
+    expect(looks).toBeGreaterThan(3);
+  }, 15_000);
+
+  it("does not go on with a backup that is being deleted", async () => {
+    show(() => ({ archive: { ...archive(40n << 20n), going: true } }));
+    expect(await screen.findByText("Your backup is being deleted here.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Choose it again" })).toBeNull();
+  });
+
   it("shows what the control plane refuses", async () => {
     show(() => {
       throw new ConnectError("there is no such project", Code.NotFound);
