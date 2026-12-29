@@ -5715,7 +5715,7 @@ test("runs what somebody sells in WHMCS, and lets its client in with a click", a
   await expect(client.getByText("Came from WHMCS")).toBeVisible();
   await client.getByRole("button", { name: "Account: John O'Neill" }).click();
   await client.getByRole("menuitem", { name: "Sign out" }).click();
-  await client.goto("/sign-in");
+  await expect(client).toHaveURL(/\/sign-in/);
   await client.getByRole("button", { name: "Sign in with a passkey" }).click();
   await expect(client.getByRole("list", { name: "Projects" }).getByRole("link")).toHaveText([
     project,
