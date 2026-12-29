@@ -349,7 +349,7 @@ func (s *Service) KeepPassword(ctx context.Context, tx pgx.Tx, q *db.Queries, pr
 
 // GoLive opens the sites of a project that landed to visitors, and starts its
 // jobs: those that still wait for that. The caller has the project's lock.
-func (s *Service) GoLive(ctx context.Context, tx pgx.Tx, q *db.Queries, landed Landed, by uuid.UUID, ip netip.Addr) error {
+func (s *Service) GoLive(ctx context.Context, tx pgx.Tx, q *db.Queries, landed Landed, by *uuid.UUID, ip *netip.Addr) error {
 	now := s.cfg.Now()
 	for _, id := range landed.Sites {
 		st, err := lockSite(ctx, q, id)
@@ -363,7 +363,7 @@ func (s *Service) GoLive(ctx context.Context, tx pgx.Tx, q *db.Queries, landed L
 			return err
 		}
 		if _, err := audit.Append(ctx, q, now, audit.Event{
-			Action: audit.ActionSiteUnlocked, ActorUserID: &by, ActorIP: &ip, TargetType: "site", TargetID: id.String(), Details: map[string]string{"name": st.Name},
+			Action: audit.ActionSiteUnlocked, ActorUserID: by, ActorIP: ip, TargetType: "site", TargetID: id.String(), Details: map[string]string{"name": st.Name},
 		}); err != nil {
 			return err
 		}
@@ -383,7 +383,7 @@ func (s *Service) GoLive(ctx context.Context, tx pgx.Tx, q *db.Queries, landed L
 			return err
 		}
 		if _, err := audit.Append(ctx, q, now, audit.Event{
-			Action: audit.ActionProcessStarted, ActorUserID: &by, ActorIP: &ip, TargetType: "process", TargetID: id.String(),
+			Action: audit.ActionProcessStarted, ActorUserID: by, ActorIP: ip, TargetType: "process", TargetID: id.String(),
 			Details: map[string]string{"project": landed.Project.Name, "name": pr.Name},
 		}); err != nil {
 			return err
@@ -395,10 +395,66 @@ func (s *Service) GoLive(ctx context.Context, tx pgx.Tx, q *db.Queries, landed L
 	return nil
 }
 
+// CloseAgain takes GoLive back, as the server that the project came from serves its account
+// again (ADR-0064, decision 24): its sites are closed to visitors, and its jobs stop. What was
+// written into it stays, until somebody has it overwritten.
+func (s *Service) CloseAgain(ctx context.Context, tx pgx.Tx, q *db.Queries, landed Landed, by *uuid.UUID, ip *netip.Addr) error {
+	now := s.cfg.Now()
+	for _, id := range landed.Sites {
+		st, err := lockSite(ctx, q, id)
+		if errors.Is(err, errNoSite) || err == nil && st.LockSha256 != nil {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if err := (siteHandler{s}).lock(ctx, q, id, now); err != nil {
+			return err
+		}
+		if _, err := audit.Append(ctx, q, now, audit.Event{
+			Action: audit.ActionSiteLocked, ActorUserID: by, ActorIP: ip, TargetType: "site", TargetID: id.String(), Details: map[string]string{"name": st.Name},
+		}); err != nil {
+			return err
+		}
+		if err := s.events.Publish(ctx, tx, jobs.Event{Type: EventSiteChanged, Subject: id.String()}); err != nil {
+			return err
+		}
+	}
+	for _, id := range landed.Jobs {
+		pr, err := q.GetProcess(ctx, id)
+		if store.IsNotFound(err) || err == nil && (pr.RemovedAt != nil || pr.Stopped) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if _, err := q.SetProcessStopped(ctx, db.SetProcessStoppedParams{ID: id, Stopped: true, Now: now}); err != nil {
+			return err
+		}
+		if _, err := audit.Append(ctx, q, now, audit.Event{
+			Action: audit.ActionProcessStopped, ActorUserID: by, ActorIP: ip, TargetType: "process", TargetID: id.String(),
+			Details: map[string]string{"project": landed.Project.Name, "name": pr.Name},
+		}); err != nil {
+			return err
+		}
+		if err := s.events.Publish(ctx, tx, jobs.Event{Type: EventProcessChanged, Subject: id.String()}); err != nil {
+			return err
+		}
+	}
+	if err := s.LeadFrom(ctx, tx, q, landed.Project.ID, nil, nil); err != nil {
+		return err
+	}
+	return s.setArriving(ctx, tx, q, landed.Project.ID, true)
+}
+
 // EndArriving has a project's server fetch nothing more for it from the one that it comes
 // from.
 func (s *Service) EndArriving(ctx context.Context, tx pgx.Tx, q *db.Queries, id uuid.UUID) error {
-	n, err := q.SetArriving(ctx, db.SetArrivingParams{ID: id, Now: s.cfg.Now()})
+	return s.setArriving(ctx, tx, q, id, false)
+}
+
+func (s *Service) setArriving(ctx context.Context, tx pgx.Tx, q *db.Queries, id uuid.UUID, arriving bool) error {
+	n, err := q.SetArriving(ctx, db.SetArrivingParams{ID: id, Arriving: arriving, Now: s.cfg.Now()})
 	if err != nil || n == 0 {
 		return err
 	}

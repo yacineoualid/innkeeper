@@ -469,6 +469,9 @@ func (m *moves) check(q *agentv1.StartMoveRequest) error {
 	} else if q.GetAgain() {
 		return errors.New("an archive is read once")
 	}
+	if q.GetMailOnly() && (!q.GetAgain() || q.GetOldHome() != "" || len(q.GetDatabases())+len(q.GetPasswords())+len(q.GetCertificates()) > 0) {
+		return errors.New("only the mail of an account that has been here is fetched alone")
+	}
 	seen := map[string]bool{}
 	for _, d := range q.GetDatabases() {
 		if err := cmp.Or(database.CheckEngine(d.GetEngine()), database.CheckFullName(acct, d.GetTo())); err != nil {
@@ -492,11 +495,16 @@ func (m *moves) start(q *agentv1.StartMoveRequest) *agentv1.AgentResponse {
 		}
 	}
 	acct := q.GetAccount()
-	if q.GetAgain() {
+	switch {
+	case q.GetMailOnly():
+		if _, known := m.restores.backups.factsOf(acct); !known || heldAccounts(m.restores.objects)[acct] {
+			return refusal(agentv1.AgentError_CODE_BUSY, "the server does not have the project yet")
+		}
+	case q.GetAgain():
 		if !arrivingAccounts(m.restores.objects)[acct] {
 			return refusal(agentv1.AgentError_CODE_INVALID, notArriving)
 		}
-	} else if !heldAccounts(m.restores.objects)[acct] {
+	case !heldAccounts(m.restores.objects)[acct]:
 		if _, known := m.restores.backups.factsOf(acct); !known {
 			return refusal(agentv1.AgentError_CODE_BUSY, "the server does not know the project yet")
 		}
@@ -518,7 +526,7 @@ func (m *moves) start(q *agentv1.StartMoveRequest) *agentv1.AgentResponse {
 	} else if old != nil && !old.Ended {
 		return refusal(agentv1.AgentError_CODE_BUSY, "the project is being filled already")
 	}
-	if q.GetFrom() != nil {
+	if q.GetFrom() != nil && !q.GetMailOnly() {
 		if _, err := os.Stat(m.packedDir(q.GetFrom())); err != nil {
 			return refusal(agentv1.AgentError_CODE_NOT_FOUND, "the account has not been packed: look into it again")
 		}

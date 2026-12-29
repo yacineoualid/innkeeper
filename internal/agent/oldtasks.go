@@ -30,9 +30,12 @@ type oldTasks struct {
 	old *oldServers
 	// here returns what our own web server answers to a question, if a visitor gets to it.
 	here func(ctx context.Context, host, question string) (string, error)
-	// web has the ports of the old web server, and port is that of ours.
-	web  [2]string
-	port uint16
+	// ours is our own web server, which shows us closed sites, too.
+	ours func(ctx context.Context) (s comparison.Server, has func(host string) bool, err error)
+	// web has the ports of the old web server, with and without encryption, and ports those
+	// of ours.
+	web   [2]string
+	ports [2]uint16
 	// settle is how long requests may take that are under way when a pause begins, and
 	// patience how long the old web server may take to do as it was told.
 	settle, patience time.Duration
@@ -61,7 +64,7 @@ type oldTask struct {
 }
 
 func newOldTasks(old *oldServers) *oldTasks {
-	return &oldTasks{old: old, here: edgeapi.NewClient(edgeapi.DefaultSocket).Here, web: [2]string{"443", "80"}, port: 443, settle: 10 * time.Second, patience: 15 * time.Second}
+	return &oldTasks{old: old, here: edgeapi.NewClient(edgeapi.DefaultSocket).Here, web: [2]string{"443", "80"}, ports: [2]uint16{443, 80}, settle: 10 * time.Second, patience: 15 * time.Second}
 }
 
 // begin lets tasks begin.
@@ -92,7 +95,7 @@ func (o *oldTasks) check(q *agentv1.StartOldTaskRequest) error {
 	if len(q.GetHosts()) > maxCompared {
 		return fmt.Errorf("at most %d sites are looked at", maxCompared)
 	}
-	for _, h := range q.GetHosts() {
+	for _, h := range append(slices.Clone(q.GetHosts()), q.GetPause().GetAnswer()...) {
 		if d, err := site.CleanDomain(h); err != nil || d != h {
 			return fmt.Errorf("%q is no domain", h)
 		}
@@ -212,7 +215,12 @@ func (o *oldTasks) run(ctx context.Context, q *agentv1.StartOldTaskRequest) ([]b
 // requests that were under way.
 func (o *oldTasks) pause(ctx context.Context, c oldserver.Runner, name string, at netip.Addr, q *agentv1.StartOldTaskRequest) error {
 	panel, last := o.old.panel, time.Duration(q.GetPause().GetSeconds())*time.Second
-	was := len(q.GetHosts()) > 0 && o.paused(ctx, at, q.GetHosts()) == nil
+	still := q.GetPause().GetStill()
+	was := (still || len(q.GetHosts()) > 0) && o.paused(ctx, at, q.GetHosts()) == nil
+	if still && !was {
+		// Its sites are back already. The jobs have to be, too.
+		return errors.Join(errors.New("the pause on the old server had ended, so visitors may have changed something there since"), panel.Free(context.WithoutCancel(ctx), c, name, oldserver.Led{}))
+	}
 	if err := panel.Pause(ctx, c, name, last); err != nil {
 		return err
 	}
@@ -224,15 +232,39 @@ func (o *oldTasks) pause(ctx context.Context, c oldserver.Runner, name string, a
 		// Nothing is worse than a pause that nobody knows of.
 		return errors.Join(err, panel.Free(context.WithoutCancel(ctx), c, name, oldserver.Led{}))
 	}
-	if err != nil || was {
+	if err != nil {
 		return err
 	}
-	select {
-	case <-ctx.Done():
-		return ctx.Err()
-	case <-time.After(o.settle):
+	if !was {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(o.settle):
+		}
+	}
+	if len(q.GetPause().GetAnswer()) == 0 {
 		return nil
 	}
+	return o.wait(ctx, func() error { return o.answers(ctx, q.GetPause().GetAnswer()) })
+}
+
+// answers reports whether sites answer on this server, without an error of its own.
+func (o *oldTasks) answers(ctx context.Context, hosts []string) error {
+	s, _, err := o.ours(ctx)
+	if err != nil {
+		return err
+	}
+	for _, h := range hosts {
+		resp, err := s.Get(ctx, h, "/")
+		if err != nil {
+			return fmt.Errorf("%s does not answer on this server: %w", h, err)
+		}
+		_ = resp.Body.Close()
+		if resp.StatusCode >= 500 {
+			return fmt.Errorf("%s has an error on this server: it answers with %d", h, resp.StatusCode)
+		}
+	}
+	return nil
 }
 
 // wait tries until something is as it should be, for a while.
@@ -300,7 +332,12 @@ func (o *oldTasks) lead(ctx context.Context, c oldserver.Runner, name string, at
 		return o.wait(ctx, func() error { return o.there(ctx, at, q.GetHosts()) })
 	}
 	if len(q.GetHosts()) > 0 {
-		out.Web, err = o.old.panel.LeadWeb(ctx, c, name, netip.AddrPortFrom(to, o.port), pauseAfter, there)
+		// The project is open here by now. Whatever becomes of what follows, nobody may write
+		// over there any more.
+		if err := o.old.panel.Pause(ctx, c, name, pauseAfter); err != nil {
+			return nil, err
+		}
+		out.Web, err = o.old.panel.LeadWeb(ctx, c, name, oldserver.Here{Address: to, HTTPS: o.ports[0], HTTP: o.ports[1]}, pauseAfter, there)
 		if err != nil {
 			if ctx.Err() != nil {
 				return nil, ctx.Err()

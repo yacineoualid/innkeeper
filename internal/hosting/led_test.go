@@ -44,7 +44,9 @@ func TestLeadFrom(t *testing.T) {
 		for _, f := range from {
 			a = append(a, netip.MustParseAddr(f))
 		}
-		return h.st.TxPgx(bg, func(tx pgx.Tx, q *db.Queries) error { return h.svc.LeadFrom(bg, tx, q, uuid.MustParse(shop), a) })
+		return h.st.TxPgx(bg, func(tx pgx.Tx, q *db.Queries) error {
+			return h.svc.LeadFrom(bg, tx, q, uuid.MustParse(shop), a, []string{"shop.example"})
+		})
 	}
 	check := func(when string, of both, want []string) {
 		t.Helper()

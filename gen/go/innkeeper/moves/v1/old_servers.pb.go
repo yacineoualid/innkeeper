@@ -181,7 +181,10 @@ type OldServer struct {
 	// What has changed is fetched each night, for all projects that are not live.
 	Nightly bool `protobuf:"varint,21,opt,name=nightly,proto3" json:"nightly,omitempty"`
 	// How many of its accounts are in each state.
-	Counts        []*OldServerCount `protobuf:"bytes,22,rep,name=counts,proto3" json:"counts,omitempty"`
+	Counts []*OldServerCount `protobuf:"bytes,22,rep,name=counts,proto3" json:"counts,omitempty"`
+	// Three accounts in a row could not be switched over: the others wait for a person
+	// (SwitchService).
+	SwitchesHeld  bool `protobuf:"varint,23,opt,name=switches_held,json=switchesHeld,proto3" json:"switches_held,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -368,6 +371,13 @@ func (x *OldServer) GetCounts() []*OldServerCount {
 		return x.Counts
 	}
 	return nil
+}
+
+func (x *OldServer) GetSwitchesHeld() bool {
+	if x != nil {
+		return x.SwitchesHeld
+	}
+	return false
 }
 
 type OldServerCount struct {
@@ -1818,9 +1828,12 @@ func (x *BringAccountsResponse) GetUsers() []string {
 }
 
 type FetchChangesRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Users         []string               `protobuf:"bytes,2,rep,name=users,proto3" json:"users,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Users []string               `protobuf:"bytes,2,rep,name=users,proto3" json:"users,omitempty"`
+	// Also for projects that were live here before somebody went back: what was written here
+	// since is overwritten.
+	Overwrite     bool `protobuf:"varint,3,opt,name=overwrite,proto3" json:"overwrite,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1867,6 +1880,13 @@ func (x *FetchChangesRequest) GetUsers() []string {
 		return x.Users
 	}
 	return nil
+}
+
+func (x *FetchChangesRequest) GetOverwrite() bool {
+	if x != nil {
+		return x.Overwrite
+	}
+	return false
 }
 
 type FetchChangesResponse struct {
@@ -1997,7 +2017,7 @@ var File_innkeeper_moves_v1_old_servers_proto protoreflect.FileDescriptor
 
 const file_innkeeper_moves_v1_old_servers_proto_rawDesc = "" +
 	"\n" +
-	"$innkeeper/moves/v1/old_servers.proto\x12\x12innkeeper.moves.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1einnkeeper/moves/v1/moves.proto\x1a\"innkeeper/options/v1/options.proto\"\xdc\x05\n" +
+	"$innkeeper/moves/v1/old_servers.proto\x12\x12innkeeper.moves.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1einnkeeper/moves/v1/moves.proto\x1a\"innkeeper/options/v1/options.proto\"\x81\x06\n" +
 	"\tOldServer\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\anode_id\x18\x02 \x01(\tR\x06nodeId\x12\x1b\n" +
@@ -2021,7 +2041,8 @@ const file_innkeeper_moves_v1_old_servers_proto_rawDesc = "" +
 	"\x14megabytes_per_second\x18\x13 \x01(\rR\x12megabytesPerSecond\x12\x16\n" +
 	"\x06paused\x18\x14 \x01(\bR\x06paused\x12\x18\n" +
 	"\anightly\x18\x15 \x01(\bR\anightly\x12:\n" +
-	"\x06counts\x18\x16 \x03(\v2\".innkeeper.moves.v1.OldServerCountR\x06counts\"a\n" +
+	"\x06counts\x18\x16 \x03(\v2\".innkeeper.moves.v1.OldServerCountR\x06counts\x12#\n" +
+	"\rswitches_held\x18\x17 \x01(\bR\fswitchesHeld\"a\n" +
 	"\x0eOldServerCount\x123\n" +
 	"\x05state\x18\x01 \x01(\x0e2\x1d.innkeeper.moves.v1.MoveStateR\x05state\x12\x1a\n" +
 	"\baccounts\x18\x02 \x01(\rR\baccounts\"\x17\n" +
@@ -2121,10 +2142,11 @@ const file_innkeeper_moves_v1_old_servers_proto_rawDesc = "" +
 	"customerId\x12\x1b\n" +
 	"\ttime_zone\x18\x04 \x01(\tR\btimeZone\"-\n" +
 	"\x15BringAccountsResponse\x12\x14\n" +
-	"\x05users\x18\x01 \x03(\tR\x05users\";\n" +
+	"\x05users\x18\x01 \x03(\tR\x05users\"Y\n" +
 	"\x13FetchChangesRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
-	"\x05users\x18\x02 \x03(\tR\x05users\",\n" +
+	"\x05users\x18\x02 \x03(\tR\x05users\x12\x1c\n" +
+	"\toverwrite\x18\x03 \x01(\bR\toverwrite\",\n" +
 	"\x14FetchChangesResponse\x12\x14\n" +
 	"\x05users\x18\x01 \x03(\tR\x05users\"(\n" +
 	"\x16ForgetOldServerRequest\x12\x0e\n" +

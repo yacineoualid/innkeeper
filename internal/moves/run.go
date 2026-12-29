@@ -71,7 +71,8 @@ func (s *Service) step(ctx context.Context) (bool, error) {
 		}
 	}
 	compares, err := s.stepComparisons(ctx)
-	return waiting || compares || len(open) > 0, errors.Join(append(errs, err)...)
+	switches, err2 := s.stepSwitches(ctx)
+	return waiting || compares || switches || len(open) > 0, errors.Join(append(errs, err, err2)...)
 }
 
 // ask asks for something, and reports an answer that says no. A server that is

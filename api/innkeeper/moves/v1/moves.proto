@@ -5,6 +5,7 @@ syntax = "proto3";
 package innkeeper.moves.v1;
 
 import "google/protobuf/timestamp.proto";
+import "innkeeper/moves/v1/switches.proto";
 import "innkeeper/options/v1/options.proto";
 
 // MoveService brings the accounts of other servers here (ADR-0060): their
@@ -156,6 +157,8 @@ message Move {
   google.protobuf.Timestamp fetched_at = 21;
   // How it compares with the account that it came from; not set if nobody compared.
   Comparison comparison = 22;
+  // How far its switch is (SwitchService); not set if nobody ever wanted one.
+  Switch switch = 23;
 }
 
 message LookIntoArchiveRequest {

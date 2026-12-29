@@ -85,6 +85,7 @@ func New(st *store.Store, cfg Config, log *slog.Logger) *Service {
 func (s *Service) Register(server *connect.Server) {
 	movesv1connect.RegisterMoveServiceHandler(server, s)
 	movesv1connect.RegisterOldServerServiceHandler(server, oldServers{s})
+	movesv1connect.RegisterSwitchServiceHandler(server, switches{s})
 }
 
 // The states of a move, as the database has them.
@@ -184,7 +185,7 @@ func (s *Service) ListMoves(ctx context.Context, _ *movesv1.ListMovesRequest) (*
 			OldServerId: idOf(r.OldServerID), OldServerHost: r.OldServerHost, Again: r.Again, FetchedAt: timeOf(r.FetchedAt),
 		})
 	}
-	if err := s.comparisons(ctx, out.GetMoves()...); err != nil {
+	if err := errors.Join(s.comparisons(ctx, out.GetMoves()...), s.switchesOf(ctx, out.GetMoves()...)); err != nil {
 		return nil, s.fail(ctx, "list how moves compare", err)
 	}
 	return out, nil
@@ -313,7 +314,7 @@ func (s *Service) one(ctx context.Context, id uuid.UUID) (*movesv1.Move, error) 
 		return nil, s.fail(ctx, "read a move", err)
 	}
 	m := moveMessage(r)
-	if err := s.comparisons(ctx, m); err != nil {
+	if err := errors.Join(s.comparisons(ctx, m), s.switchesOf(ctx, m)); err != nil {
 		return nil, s.fail(ctx, "read how a move compares", err)
 	}
 	return m, nil
@@ -465,7 +466,7 @@ func (s *Service) GetMove(ctx context.Context, req *movesv1.GetMoveRequest) (*mo
 	}
 	out := &movesv1.GetMoveResponse{Move: moveMessage(r)}
 	if r.Move.State != stateLooked || r.Move.AccountID != nil {
-		if err := errors.Join(s.comparisons(ctx, out.GetMove()), s.found(ctx, r.Move.ID, out)); err != nil {
+		if err := errors.Join(s.comparisons(ctx, out.GetMove()), s.switchesOf(ctx, out.GetMove()), s.found(ctx, r.Move.ID, out)); err != nil {
 			return nil, s.fail(ctx, "read how a move compares", err)
 		}
 		return out, s.kept(ctx, r.Move, out)
@@ -768,6 +769,9 @@ func (s *Service) GiveUp(ctx context.Context, req *movesv1.GiveUpRequest) (*move
 		[]string{stateWaiting, stateLooking, stateLooked, stateUnusable, stateMoving, stateFailed, stateMoved},
 		func(tx pgx.Tx, q *db.Queries, m db.Move, a db.HostingAccount, p *auth.Principal, ip netip.Addr, now time.Time) error {
 			gone = m
+			if err := notSwitching(ctx, q, m.ID); err != nil {
+				return err
+			}
 			if m.AccountID == nil {
 				_, err := q.DeleteLook(ctx, m.ID)
 				return err
@@ -797,12 +801,15 @@ func (s *Service) GoLive(ctx context.Context, req *movesv1.GoLiveRequest) (*move
 			if a.RemovedAt != nil {
 				return connect.NewError(connect.CodeFailedPrecondition, "its project was removed")
 			}
+			if err := notSwitching(ctx, q, m.ID); err != nil {
+				return err
+			}
 			id = m.ID
 			// From now on, what people do here is worth more than what is over there.
 			if err := s.cfg.Projects.EndArriving(ctx, tx, q, a.ID); err != nil {
 				return err
 			}
-			if err := s.cfg.Projects.GoLive(ctx, tx, q, hosting.Landed{Project: a, Sites: m.Sites, Jobs: m.Jobs}, p.UserID, ip); err != nil {
+			if err := s.cfg.Projects.GoLive(ctx, tx, q, hosting.Landed{Project: a, Sites: m.Sites, Jobs: m.Jobs}, &p.UserID, &ip); err != nil {
 				return err
 			}
 			return q.MoveLive(ctx, db.MoveLiveParams{ID: m.ID, Now: &now})

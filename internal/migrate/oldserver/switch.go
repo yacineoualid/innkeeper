@@ -63,12 +63,22 @@ func pauseRules(until string) string {
 		"<IfModule mod_headers.c>\nHeader always set Retry-After 60 \"expr=%{REQUEST_STATUS} == 503\"\nHeader always set Cache-Control no-store \"expr=%{REQUEST_STATUS} == 503\"\n</IfModule>\n"
 }
 
-// leadRules pass all requests on to the new server, with the name that the visitor asked for.
-func leadRules(to netip.AddrPort) string {
-	at := "https://" + strings.TrimSuffix(to.String(), ":443")
-	return "# Written by Innkeeper: this account has moved to another server.\n" +
-		"SSLProxyEngine On\n# It is known by its address, which this server connects to.\nSSLProxyVerify none\nSSLProxyCheckPeerName Off\nSSLProxyCheckPeerExpire Off\n" +
-		"ProxyPreserveHost On\nProxyAddHeaders On\nAllowEncodedSlashes NoDecode\nProxyPass / " + at + "/ nocanon retry=0\n"
+// Here is where the new server answers, with and without encryption.
+type Here struct {
+	Address     netip.Addr
+	HTTPS, HTTP uint16
+}
+
+// leadRules pass all requests on to the new server, with the name that the visitor asked for:
+// those without encryption as they came, so that a name without a certificate works, and can
+// get one.
+func leadRules(to Here) (plain, secure string) {
+	const what, how = "# Written by Innkeeper: this account has moved to another server.\n", "ProxyPreserveHost On\nProxyAddHeaders On\nAllowEncodedSlashes NoDecode\nProxyPass / "
+	at := func(scheme string, port, usual uint16) string {
+		return scheme + "://" + strings.TrimSuffix(netip.AddrPortFrom(to.Address, port).String(), fmt.Sprintf(":%d", usual)) + "/ nocanon retry=0\n"
+	}
+	return what + how + at("http", to.HTTP, 80),
+		what + "SSLProxyEngine On\n# It is known by its address, which this server connects to.\nSSLProxyVerify none\nSSLProxyCheckPeerName Off\nSSLProxyCheckPeerExpire Off\n" + how + at("https", to.HTTPS, 443)
 }
 
 // Pause implements Panel.
@@ -84,25 +94,27 @@ func (p CPanel) Pause(ctx context.Context, c Runner, name string, last time.Dura
 	if !clock.MatchString(until) {
 		return errors.New("the old server's clock cannot be read")
 	}
-	return p.rules(ctx, c, name, pauseRules(until))
+	rules := pauseRules(until)
+	return p.rules(ctx, c, name, rules, rules)
 }
 
-// rules gives an account's web server rules, or takes ours away. If the web server does not
-// take them, they are taken away again.
-func (p CPanel) rules(ctx context.Context, c Runner, name, rules string) error {
+// rules gives an account's web server rules, for visitors without and with encryption, or takes
+// ours away. If the web server does not take them, they are taken away again.
+func (p CPanel) rules(ctx context.Context, c Runner, name, plain, secure string) error {
 	files := rulesFor(name)
 	remove := func() error {
 		return c.Run(ctx, Command{Argv: append([]string{"rm", "-f"}, files...)}, nil, nil)
 	}
-	if rules == "" {
+	if plain == "" {
 		return errors.Join(remove(), p.webAgain(ctx, c))
 	}
-	argv, dirs := []string{"tee"}, []string{"mkdir", "-p"}
-	for _, f := range files {
-		argv, dirs = append(argv, f+".new"), append(dirs, path.Dir(f))
-	}
-	if err := errors.Join(c.Run(ctx, Command{Argv: dirs}, nil, nil), c.Run(ctx, Command{Argv: argv}, strings.NewReader(rules), &bounded{left: maxPassed + len(rules)})); err != nil {
+	if err := c.Run(ctx, Command{Argv: []string{"mkdir", "-p", path.Dir(files[0]), path.Dir(files[1])}}, nil, nil); err != nil {
 		return err
+	}
+	for i, rules := range []string{plain, secure} {
+		if err := c.Run(ctx, Command{Argv: []string{"tee", files[i] + ".new"}}, strings.NewReader(rules), &bounded{left: maxPassed + len(rules)}); err != nil {
+			return err
+		}
 	}
 	for _, f := range files {
 		if err := c.Run(ctx, Command{Argv: []string{"mv", "-f", f + ".new", f}}, nil, nil); err != nil {
@@ -185,18 +197,18 @@ const (
 func leadable(a netip.Addr) bool { return usable(a) || a.IsLoopback() }
 
 // LeadWeb implements Panel. there says whether visitors get to the new server.
-func (p CPanel) LeadWeb(ctx context.Context, c Runner, name string, to netip.AddrPort, pause time.Duration, there func(context.Context) error) (way string, err error) {
+func (p CPanel) LeadWeb(ctx context.Context, c Runner, name string, to Here, pause time.Duration, there func(context.Context) error) (way string, err error) {
 	if err := CheckAccount(name); err != nil {
 		return "", err
 	}
-	if !leadable(to.Addr()) || to.Port() == 0 {
+	if !leadable(to.Address) || to.HTTPS == 0 || to.HTTP == 0 {
 		return "", errors.New("the new server's address is not valid")
 	}
 	// The site stays paused until it is sure that visitors get to the new server. Otherwise
 	// they would see the old one for some seconds, and write there.
-	if err = p.call(ctx, c, []string{"set_service_proxy_backends", "username=" + name, "general=" + to.Addr().String()}, "", nil); err == nil {
+	if err = p.call(ctx, c, []string{"set_service_proxy_backends", "username=" + name, "general=" + to.Address.String()}, "", nil); err == nil {
 		if err = there(ctx); err == nil {
-			if err = p.rules(ctx, c, name, ""); err == nil {
+			if err = p.rules(ctx, c, name, "", ""); err == nil {
 				return LedByPanel, nil
 			}
 		}
@@ -206,7 +218,8 @@ func (p CPanel) LeadWeb(ctx context.Context, c Runner, name string, to netip.Add
 	}
 	if ctx.Err() == nil {
 		first := err
-		if err = p.rules(ctx, c, name, leadRules(to)); err == nil {
+		plain, secure := leadRules(to)
+		if err = p.rules(ctx, c, name, plain, secure); err == nil {
 			if err = there(ctx); err == nil {
 				return LedByRules, nil
 			}
@@ -284,5 +297,5 @@ func (p CPanel) Free(ctx context.Context, c Runner, name string, led Led) error 
 	if err := p.call(ctx, c, []string{"unset_all_service_proxy_backends", "username=" + name}, "", nil); err != nil && (led.Web == LedByPanel || !errors.As(err, &no)) {
 		errs = append(errs, err)
 	}
-	return errors.Join(append(errs, p.rules(ctx, c, name, ""), p.StartJobs(ctx, c, name))...)
+	return errors.Join(append(errs, p.rules(ctx, c, name, "", ""), p.StartJobs(ctx, c, name))...)
 }

@@ -70,7 +70,7 @@ Apache 2.4.58 as the old server with such a file, a small TLS server as the new 
 10. **What happens for each account:**
     1. All that has changed is fetched once more. Visitors notice nothing.
     2. **The pause.** The old site shows *One moment*, and its jobs stop. Innkeeper waits for the requests that are under way, and makes the last copy: databases, files, mail.
-    3. The project here opens, and Innkeeper looks whether its sites answer.
+    3. Innkeeper looks whether the sites here answer, with what was copied last. Then the project opens.
     4. **The old server leads on**: visitors and mail both. Innkeeper checks it: it asks the old server for a page that only the new one can answer, and Exim for where a mail would go.
     5. The records are changed.
     6. Mail that came to the old server in these minutes is fetched.
@@ -81,7 +81,7 @@ Apache 2.4.58 as the old server with such a file, a small TLS server as the new 
 
 ### How the old server leads on
 
-15. **By cPanel's own way first**, as it knows all about its web server, its mail programs and whatever stands before them. If that is not there, or the check fails, by a file of ours for Apache. If that fails, too, it is said.
+15. **By cPanel's own way first**, as it knows all about its web server, its mail programs and whatever stands before them. If that is not there, or the check fails, by a file of ours for Apache. If that fails, too, it is said. Visits without encryption come here without it, too, and are not sent to HTTPS: over there, a name may have no certificate. It can get one here that way, before its DNS changes.
 16. **Its jobs stay stopped.** Two servers that both send a newsletter or charge a card would be worse than none. Each line of the crontab gets `#innkeeper#` before it, so anybody over there sees what happened, and can undo it by hand.
 17. **Nothing is deleted over there**, and the account is not suspended.
 

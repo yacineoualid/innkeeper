@@ -52,8 +52,8 @@ type Web struct {
 	Modules, User string
 	// More are lines for each site, such as for PHP. USER, DOMAIN and ROOT are filled in.
 	More string `json:",omitempty"`
-	// Port is where the new server answers, if that is not 443.
-	Port int `json:",omitempty"`
+	// Port and PlainPort are where the new server answers, if that is not 443 and 80.
+	Port, PlainPort int `json:",omitempty"`
 	// NoProxy has cPanel's own way of leading on do nothing, although it says that it did.
 	// OldPanel has cPanel not know it at all.
 	NoProxy, OldPanel bool
@@ -316,7 +316,11 @@ func (p *program) rebuild() error {
 			}
 			line("%s", strings.NewReplacer("USER", s.User, "DOMAIN", s.Domain, "ROOT", filepath.Join(p.root, s.Root)).Replace(web.More))
 			if to := proxies[s.User]; to != "" && !web.NoProxy {
-				line("RewriteEngine On\nSSLProxyEngine On\nSSLProxyVerify none\nSSLProxyCheckPeerName Off\nSSLProxyCheckPeerExpire Off\nProxyPreserveHost On\nAllowEncodedSlashes NoDecode\nProxyPass / https://%s/ nocanon retry=0", net.JoinHostPort(to, strconv.Itoa(cmp.Or(web.Port, 443))))
+				at := "http://" + net.JoinHostPort(to, strconv.Itoa(cmp.Or(web.PlainPort, 80)))
+				if tls {
+					at = "https://" + net.JoinHostPort(to, strconv.Itoa(cmp.Or(web.Port, 443)))
+				}
+				line("RewriteEngine On\nSSLProxyEngine On\nSSLProxyVerify none\nSSLProxyCheckPeerName Off\nSSLProxyCheckPeerExpire Off\nProxyPreserveHost On\nAllowEncodedSlashes NoDecode\nProxyPass / %s/ nocanon retry=0", at)
 			}
 			line("IncludeOptional %q\n</VirtualHost>", filepath.Join(p.root, "etc/apache2/conf.d/userdata", kind, "2_4", s.User, "*.conf"))
 		}

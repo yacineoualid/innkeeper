@@ -820,16 +820,18 @@ func (q *Queries) OpenMoves(ctx context.Context) ([]OpenMovesRow, error) {
 }
 
 const placeMailDomainsAgain = `-- name: PlaceMailDomainsAgain :many
-UPDATE mail_domains SET generation = generation + 1, updated_at = $1 WHERE account_id = $2 AND removed_at IS NULL RETURNING id
+UPDATE mail_domains SET led = name = ANY ($1::text[]), generation = generation + 1, updated_at = $2 WHERE account_id = $3 AND removed_at IS NULL RETURNING id
 `
 
 type PlaceMailDomainsAgainParams struct {
+	Led       []string
 	Now       time.Time
 	AccountID uuid.UUID
 }
 
+// Those that are named are led on.
 func (q *Queries) PlaceMailDomainsAgain(ctx context.Context, arg PlaceMailDomainsAgainParams) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, placeMailDomainsAgain, arg.Now, arg.AccountID)
+	rows, err := q.db.Query(ctx, placeMailDomainsAgain, arg.Led, arg.Now, arg.AccountID)
 	if err != nil {
 		return nil, err
 	}

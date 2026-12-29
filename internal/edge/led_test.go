@@ -51,6 +51,33 @@ func TestLedBy(t *testing.T) {
 	}
 }
 
+// Without encryption, everybody is sent to HTTPS, but for those whom an old server leads here:
+// over there, a site may have no certificate.
+func TestPlain(t *testing.T) {
+	table := NewTable()
+	table.Replace([]Route{{Host: "app.test", Backend: "127.0.0.1:1", Via: []netip.Addr{netip.MustParseAddr("203.0.113.7")}}, {Host: "other.test", Backend: "127.0.0.1:1"}})
+	h := &Handler{Plain: true, app: &App{sh: &shared{table: table}}}
+	next := caddyhttp.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) error { w.WriteHeader(http.StatusOK); return nil })
+	for _, tc := range []struct{ host, peer, visitor, to string }{
+		{"app.test", "203.0.113.7:1", "192.0.2.1", ""},
+		{"app.test:80", "203.0.113.7:1", "192.0.2.1", ""},
+		{"app.test", "192.0.2.1:1", "192.0.2.2", "https://app.test/a%2Fb?x=1"},
+		{"app.test:8080", "192.0.2.1:1", "", "https://app.test/a%2Fb?x=1"},
+		{"other.test", "203.0.113.7:1", "192.0.2.1", "https://other.test/a%2Fb?x=1"},
+		{"unknown.test", "203.0.113.7:1", "192.0.2.1", "https://unknown.test/a%2Fb?x=1"},
+	} {
+		r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://"+tc.host+"/a%2Fb?x=1", nil)
+		if r.RemoteAddr = tc.peer; tc.visitor != "" {
+			r.Header.Set(forwardedFor, tc.visitor)
+		}
+		r = r.WithContext(context.WithValue(r.Context(), caddyhttp.VarsCtxKey, map[string]any{}))
+		w := httptest.NewRecorder()
+		if err := h.ServeHTTP(w, r, next); err != nil || w.Header().Get("Location") != tc.to || (w.Code == http.StatusPermanentRedirect) != (tc.to != "") {
+			t.Errorf("%s from %s: %d to %q, %v", tc.host, tc.peer, w.Code, w.Header().Get("Location"), err)
+		}
+	}
+}
+
 // Visitors by way of an old server have a limit each, and are counted.
 func TestLedVisitors(t *testing.T) {
 	table := NewTable()

@@ -87,6 +87,9 @@ UPDATE moves m SET state = 'waiting', again = true, by_itself = true, at = '', b
 FROM hosting_accounts a
 WHERE a.id = m.account_id AND a.arriving AND a.removed_at IS NULL AND m.old_server_id = @old_server_id AND m.state = 'moved'
     AND (@everyone::boolean OR m.old_user = ANY (@users::text[])) AND (m.fetched_at IS NULL OR m.fetched_at < @before::timestamptz)
+    -- A switch fetches by itself. And what was written here, before somebody went back, is not
+    -- overwritten by itself.
+    AND NOT EXISTS (SELECT 1 FROM switches w WHERE w.move_id = m.id AND (w.state = 'running' OR w.back_at IS NOT NULL AND NOT @overwrite::boolean))
 RETURNING m.old_user;
 
 -- name: OldServersOfNight :many
@@ -161,11 +164,18 @@ UPDATE moves m SET state = CASE WHEN m.state = 'waiting' AND m.again THEN 'moved
     order_sealed = NULL
 WHERE m.old_server_id = @old_server_id AND m.account_id IS NOT NULL AND m.state <> 'given_up';
 
+-- name: WereLive :many
+-- Those of an old server's accounts whose project was live here before somebody went back.
+SELECT m.old_user FROM moves m JOIN switches w ON w.move_id = m.id
+WHERE m.old_server_id = @old_server_id AND m.old_user = ANY (@users::text[]) AND w.back_at IS NOT NULL AND m.state <> 'given_up' ORDER BY m.old_user;
+
 -- name: HoldMoves :exec
 -- This database was put back from a copy. A project that it takes for one that is still to go
 -- live may have been live since: nothing of it is overwritten any more. And nothing comes from
 -- old servers until somebody says so.
 WITH projects AS (UPDATE hosting_accounts SET arriving = false WHERE arriving),
-    changes AS (UPDATE moves SET state = 'moved', again = false, by_itself = false, contents_sealed = NULL WHERE again)
+    changes AS (UPDATE moves SET state = 'moved', again = false, by_itself = false, contents_sealed = NULL WHERE again),
+    switched AS (UPDATE switches SET state = 'failed', step = '', not_before = NULL,
+        problem = 'Innkeeper was put back from a backup meanwhile, and does not know how far this had come. Look at the sites on both servers.' WHERE state IN ('waiting', 'running'))
 UPDATE old_servers SET paused = true, nightly = false, wait_until = NULL, look = NULL, look_asked_at = NULL, trouble = '',
     problem = 'Innkeeper was put back from a backup. What has changed on the old server is no longer fetched for the projects that were here by then: they may have gone live since.';

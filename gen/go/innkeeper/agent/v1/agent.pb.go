@@ -21612,7 +21612,10 @@ type StartMoveRequest struct {
 	// The project has got all this before, and is arriving (AccountSpec). Its files become
 	// what they are over there by now, databases are loaded if their dump is another one, and
 	// mailboxes get what is new.
-	Again         bool `protobuf:"varint,11,opt,name=again,proto3" json:"again,omitempty"`
+	Again bool `protobuf:"varint,11,opt,name=again,proto3" json:"again,omitempty"`
+	// Only the mailboxes get what is new, from an account that has been here before. The
+	// project may be live: what comes is added to what it has (ADR-0064).
+	MailOnly      bool `protobuf:"varint,12,opt,name=mail_only,json=mailOnly,proto3" json:"mail_only,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -21720,6 +21723,13 @@ func (x *StartMoveRequest) GetFrom() *OldAccount {
 func (x *StartMoveRequest) GetAgain() bool {
 	if x != nil {
 		return x.Again
+	}
+	return false
+}
+
+func (x *StartMoveRequest) GetMailOnly() bool {
+	if x != nil {
+		return x.MailOnly
 	}
 	return false
 }
@@ -24453,7 +24463,13 @@ func (x *ChangeOldZones) GetChanges() []byte {
 type PauseOldAccount struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// For how long, from now on.
-	Seconds       uint32 `protobuf:"varint,1,opt,name=seconds,proto3" json:"seconds,omitempty"`
+	Seconds uint32 `protobuf:"varint,1,opt,name=seconds,proto3" json:"seconds,omitempty"`
+	// It is to be paused already. If that had ended, visitors may have written something over
+	// there since: then nothing is paused again, and it is an error.
+	Still bool `protobuf:"varint,2,opt,name=still,proto3" json:"still,omitempty"`
+	// Sites that have to answer on this server, too, although they are closed to visitors.
+	// Otherwise it is an error, and the pause goes on.
+	Answer        []string `protobuf:"bytes,3,rep,name=answer,proto3" json:"answer,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -24493,6 +24509,20 @@ func (x *PauseOldAccount) GetSeconds() uint32 {
 		return x.Seconds
 	}
 	return 0
+}
+
+func (x *PauseOldAccount) GetStill() bool {
+	if x != nil {
+		return x.Still
+	}
+	return false
+}
+
+func (x *PauseOldAccount) GetAnswer() []string {
+	if x != nil {
+		return x.Answer
+	}
+	return nil
 }
 
 // LeadOldAccount has the old server lead visitors and mail on to this one. Until it is sure
@@ -26259,7 +26289,7 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\bmanifest\x18\x05 \x01(\fR\bmanifest\x12\x1a\n" +
 	"\bcontents\x18\x06 \x01(\fR\bcontents\x12\x0e\n" +
 	"\x02at\x18\a \x01(\tR\x02at\x12>\n" +
-	"\atrouble\x18\b \x01(\x0e2$.innkeeper.agent.v1.OldServerTroubleR\atrouble\"\xae\x03\n" +
+	"\atrouble\x18\b \x01(\x0e2$.innkeeper.agent.v1.OldServerTroubleR\atrouble\"\xcb\x03\n" +
 	"\x10StartMoveRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x18\n" +
@@ -26272,7 +26302,8 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\tmailboxes\x18\t \x03(\v2\x1f.innkeeper.agent.v1.MoveMailboxR\tmailboxes\x122\n" +
 	"\x04from\x18\n" +
 	" \x01(\v2\x1e.innkeeper.agent.v1.OldAccountR\x04from\x12\x14\n" +
-	"\x05again\x18\v \x01(\bR\x05again\"a\n" +
+	"\x05again\x18\v \x01(\bR\x05again\x12\x1b\n" +
+	"\tmail_only\x18\f \x01(\bR\bmailOnly\"a\n" +
 	"\vMoveMailbox\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x0e\n" +
 	"\x02to\x18\x02 \x01(\tR\x02to\x12\x18\n" +
@@ -26451,9 +26482,11 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\fReadOldZones\x12\x18\n" +
 	"\adomains\x18\x01 \x03(\tR\adomains\"*\n" +
 	"\x0eChangeOldZones\x12\x18\n" +
-	"\achanges\x18\x01 \x01(\fR\achanges\"+\n" +
+	"\achanges\x18\x01 \x01(\fR\achanges\"Y\n" +
 	"\x0fPauseOldAccount\x12\x18\n" +
-	"\aseconds\x18\x01 \x01(\rR\aseconds\"C\n" +
+	"\aseconds\x18\x01 \x01(\rR\aseconds\x12\x14\n" +
+	"\x05still\x18\x02 \x01(\bR\x05still\x12\x16\n" +
+	"\x06answer\x18\x03 \x03(\tR\x06answer\"C\n" +
 	"\x0eLeadOldAccount\x12\x0e\n" +
 	"\x02to\x18\x01 \x01(\tR\x02to\x12!\n" +
 	"\fmail_domains\x18\x02 \x03(\tR\vmailDomains\"\"\n" +

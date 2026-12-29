@@ -388,6 +388,29 @@ func (z Zone) Changes(t Target) []Change {
 	return out
 }
 
+// MailLeads reports whether the mail of a name in the zone comes to the old server.
+func (z Zone) MailLeads(old Names, name string) bool {
+	leads := func(host string) bool {
+		host = whole(host, z.Name)
+		return slices.Contains(old.Hosts, host) || slices.ContainsFunc(z.Records, func(r Record) bool {
+			if r.Name != host || len(r.Data) != 1 || r.Type != "A" && r.Type != "AAAA" {
+				return false
+			}
+			a, err := netip.ParseAddr(r.Data[0])
+			return err == nil && slices.Contains(old.Addresses, a.Unmap())
+		})
+	}
+	any := false
+	for _, r := range z.Records {
+		if r.Type == "MX" && r.Name == name && len(r.Data) == 2 {
+			if any = true; leads(r.Data[1]) {
+				return true
+			}
+		}
+	}
+	return !any && leads(name+".") // without one, mail goes to where the name leads
+}
+
 // Short says which records others are to remember for a short time only, before they
 // change.
 func Short(changes []Change) []Change {

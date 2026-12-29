@@ -80,7 +80,7 @@ UPDATE old_servers SET at_once = $1, megabytes_per_second = $2, paused = $3, nig
     -- Whoever lets it go on has done something about it.
     problem = CASE WHEN paused AND NOT $3 THEN '' ELSE problem END, trouble = CASE WHEN paused AND NOT $3 THEN '' ELSE trouble END,
     wait_until = CASE WHEN paused AND NOT $3 THEN NULL ELSE wait_until END
-WHERE id = $5 RETURNING id, node_id, host, port, public_key, from_address, host_key, software, confirmed_at, problem, trouble, at_once, megabytes_per_second, paused, nightly, night_at, wait_until, look, look_asked_at, looked_at, list, created_by, created_at
+WHERE id = $5 RETURNING id, node_id, host, port, public_key, from_address, host_key, software, confirmed_at, problem, trouble, at_once, megabytes_per_second, paused, nightly, night_at, wait_until, look, look_asked_at, looked_at, list, created_by, created_at, switches_failed, switches_held
 `
 
 type ChangeOldServerParams struct {
@@ -124,6 +124,8 @@ func (q *Queries) ChangeOldServer(ctx context.Context, arg ChangeOldServerParams
 		&i.List,
 		&i.CreatedBy,
 		&i.CreatedAt,
+		&i.SwitchesFailed,
+		&i.SwitchesHeld,
 	)
 	return i, err
 }
@@ -329,7 +331,9 @@ func (q *Queries) ForgetOldLooks(ctx context.Context, arg ForgetOldLooksParams) 
 
 const holdMoves = `-- name: HoldMoves :exec
 WITH projects AS (UPDATE hosting_accounts SET arriving = false WHERE arriving),
-    changes AS (UPDATE moves SET state = 'moved', again = false, by_itself = false, contents_sealed = NULL WHERE again)
+    changes AS (UPDATE moves SET state = 'moved', again = false, by_itself = false, contents_sealed = NULL WHERE again),
+    switched AS (UPDATE switches SET state = 'failed', step = '', not_before = NULL,
+        problem = 'Innkeeper was put back from a backup meanwhile, and does not know how far this had come. Look at the sites on both servers.' WHERE state IN ('waiting', 'running'))
 UPDATE old_servers SET paused = true, nightly = false, wait_until = NULL, look = NULL, look_asked_at = NULL, trouble = '',
     problem = 'Innkeeper was put back from a backup. What has changed on the old server is no longer fetched for the projects that were here by then: they may have gone live since.'
 `
@@ -411,7 +415,7 @@ func (q *Queries) InsertOldMove(ctx context.Context, arg InsertOldMoveParams) (M
 
 const insertOldServer = `-- name: InsertOldServer :one
 
-INSERT INTO old_servers (node_id, host, port, created_by, created_at) VALUES ($1, $2, $3, $4, $5) RETURNING id, node_id, host, port, public_key, from_address, host_key, software, confirmed_at, problem, trouble, at_once, megabytes_per_second, paused, nightly, night_at, wait_until, look, look_asked_at, looked_at, list, created_by, created_at
+INSERT INTO old_servers (node_id, host, port, created_by, created_at) VALUES ($1, $2, $3, $4, $5) RETURNING id, node_id, host, port, public_key, from_address, host_key, software, confirmed_at, problem, trouble, at_once, megabytes_per_second, paused, nightly, night_at, wait_until, look, look_asked_at, looked_at, list, created_by, created_at, switches_failed, switches_held
 `
 
 type InsertOldServerParams struct {
@@ -457,6 +461,8 @@ func (q *Queries) InsertOldServer(ctx context.Context, arg InsertOldServerParams
 		&i.List,
 		&i.CreatedBy,
 		&i.CreatedAt,
+		&i.SwitchesFailed,
+		&i.SwitchesHeld,
 	)
 	return i, err
 }
@@ -492,7 +498,7 @@ func (q *Queries) ListOldServerPackages(ctx context.Context, id uuid.UUID) ([]Li
 }
 
 const listOldServers = `-- name: ListOldServers :many
-SELECT o.id, o.node_id, o.host, o.port, o.public_key, o.from_address, o.host_key, o.software, o.confirmed_at, o.problem, o.trouble, o.at_once, o.megabytes_per_second, o.paused, o.nightly, o.night_at, o.wait_until, o.look, o.look_asked_at, o.looked_at, o.list, o.created_by, o.created_at, n.name AS node_name FROM old_servers o JOIN nodes n ON n.id = o.node_id
+SELECT o.id, o.node_id, o.host, o.port, o.public_key, o.from_address, o.host_key, o.software, o.confirmed_at, o.problem, o.trouble, o.at_once, o.megabytes_per_second, o.paused, o.nightly, o.night_at, o.wait_until, o.look, o.look_asked_at, o.looked_at, o.list, o.created_by, o.created_at, o.switches_failed, o.switches_held, n.name AS node_name FROM old_servers o JOIN nodes n ON n.id = o.node_id
 WHERE $1::uuid = '00000000-0000-0000-0000-000000000000' OR o.id = $1
 ORDER BY lower(o.host), o.port, o.id
 `
@@ -535,6 +541,8 @@ func (q *Queries) ListOldServers(ctx context.Context, id uuid.UUID) ([]ListOldSe
 			&i.OldServer.List,
 			&i.OldServer.CreatedBy,
 			&i.OldServer.CreatedAt,
+			&i.OldServer.SwitchesFailed,
+			&i.OldServer.SwitchesHeld,
 			&i.NodeName,
 		); err != nil {
 			return nil, err
@@ -548,7 +556,7 @@ func (q *Queries) ListOldServers(ctx context.Context, id uuid.UUID) ([]ListOldSe
 }
 
 const lockOldServer = `-- name: LockOldServer :one
-SELECT id, node_id, host, port, public_key, from_address, host_key, software, confirmed_at, problem, trouble, at_once, megabytes_per_second, paused, nightly, night_at, wait_until, look, look_asked_at, looked_at, list, created_by, created_at FROM old_servers WHERE id = $1 FOR UPDATE
+SELECT id, node_id, host, port, public_key, from_address, host_key, software, confirmed_at, problem, trouble, at_once, megabytes_per_second, paused, nightly, night_at, wait_until, look, look_asked_at, looked_at, list, created_by, created_at, switches_failed, switches_held FROM old_servers WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockOldServer(ctx context.Context, id uuid.UUID) (OldServer, error) {
@@ -578,6 +586,8 @@ func (q *Queries) LockOldServer(ctx context.Context, id uuid.UUID) (OldServer, e
 		&i.List,
 		&i.CreatedBy,
 		&i.CreatedAt,
+		&i.SwitchesFailed,
+		&i.SwitchesHeld,
 	)
 	return i, err
 }
@@ -794,7 +804,7 @@ func (q *Queries) OldServersOfNight(ctx context.Context, arg OldServersOfNightPa
 }
 
 const oldServersWithWork = `-- name: OldServersWithWork :many
-SELECT o.id, o.node_id, o.host, o.port, o.public_key, o.from_address, o.host_key, o.software, o.confirmed_at, o.problem, o.trouble, o.at_once, o.megabytes_per_second, o.paused, o.nightly, o.night_at, o.wait_until, o.look, o.look_asked_at, o.looked_at, o.list, o.created_by, o.created_at,
+SELECT o.id, o.node_id, o.host, o.port, o.public_key, o.from_address, o.host_key, o.software, o.confirmed_at, o.problem, o.trouble, o.at_once, o.megabytes_per_second, o.paused, o.nightly, o.night_at, o.wait_until, o.look, o.look_asked_at, o.looked_at, o.list, o.created_by, o.created_at, o.switches_failed, o.switches_held,
     (SELECT count(*) FROM moves m WHERE m.old_server_id = o.id AND (m.state IN ('looking', 'moving') OR m.state = 'looked' AND m.by_itself))::integer AS going,
     (SELECT count(*) FROM moves m WHERE m.old_server_id = o.id AND m.state = 'waiting')::integer AS waiting
 FROM old_servers o
@@ -843,6 +853,8 @@ func (q *Queries) OldServersWithWork(ctx context.Context) ([]OldServersWithWorkR
 			&i.OldServer.List,
 			&i.OldServer.CreatedBy,
 			&i.OldServer.CreatedAt,
+			&i.OldServer.SwitchesFailed,
+			&i.OldServer.SwitchesHeld,
 			&i.Going,
 			&i.Waiting,
 		); err != nil {
@@ -896,6 +908,9 @@ UPDATE moves m SET state = 'waiting', again = true, by_itself = true, at = '', b
 FROM hosting_accounts a
 WHERE a.id = m.account_id AND a.arriving AND a.removed_at IS NULL AND m.old_server_id = $1 AND m.state = 'moved'
     AND ($2::boolean OR m.old_user = ANY ($3::text[])) AND (m.fetched_at IS NULL OR m.fetched_at < $4::timestamptz)
+    -- A switch fetches by itself. And what was written here, before somebody went back, is not
+    -- overwritten by itself.
+    AND NOT EXISTS (SELECT 1 FROM switches w WHERE w.move_id = m.id AND (w.state = 'running' OR w.back_at IS NOT NULL AND NOT $5::boolean))
 RETURNING m.old_user
 `
 
@@ -904,6 +919,7 @@ type QueueChangesParams struct {
 	Everyone    bool
 	Users       []string
 	Before      time.Time
+	Overwrite   bool
 }
 
 // Projects that are here, and not live, get what has changed.
@@ -913,6 +929,7 @@ func (q *Queries) QueueChanges(ctx context.Context, arg QueueChangesParams) ([]s
 		arg.Everyone,
 		arg.Users,
 		arg.Before,
+		arg.Overwrite,
 	)
 	if err != nil {
 		return nil, err
@@ -1013,4 +1030,35 @@ type WaitForPersonParams struct {
 func (q *Queries) WaitForPerson(ctx context.Context, arg WaitForPersonParams) error {
 	_, err := q.db.Exec(ctx, waitForPerson, arg.Problem, arg.ID)
 	return err
+}
+
+const wereLive = `-- name: WereLive :many
+SELECT m.old_user FROM moves m JOIN switches w ON w.move_id = m.id
+WHERE m.old_server_id = $1 AND m.old_user = ANY ($2::text[]) AND w.back_at IS NOT NULL AND m.state <> 'given_up' ORDER BY m.old_user
+`
+
+type WereLiveParams struct {
+	OldServerID *uuid.UUID
+	Users       []string
+}
+
+// Those of an old server's accounts whose project was live here before somebody went back.
+func (q *Queries) WereLive(ctx context.Context, arg WereLiveParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, wereLive, arg.OldServerID, arg.Users)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var old_user string
+		if err := rows.Scan(&old_user); err != nil {
+			return nil, err
+		}
+		items = append(items, old_user)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
