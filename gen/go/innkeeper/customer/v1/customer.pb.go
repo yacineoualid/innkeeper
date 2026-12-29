@@ -2252,7 +2252,7 @@ var File_innkeeper_customer_v1_customer_proto protoreflect.FileDescriptor
 
 const file_innkeeper_customer_v1_customer_proto_rawDesc = "" +
 	"\n" +
-	"$innkeeper/customer/v1/customer.proto\x12\x15innkeeper.customer.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a$innkeeper/identity/v1/identity.proto\x1a\x1einnkeeper/brand/v1/brand.proto\x1a\"innkeeper/options/v1/options.proto\"\xdc\x01\n" +
+	"$innkeeper/customer/v1/customer.proto\x12\x15innkeeper.customer.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1einnkeeper/brand/v1/brand.proto\x1a$innkeeper/identity/v1/identity.proto\x1a\"innkeeper/options/v1/options.proto\"\xdc\x01\n" +
 	"\x04Look\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
