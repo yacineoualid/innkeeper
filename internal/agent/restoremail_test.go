@@ -33,7 +33,8 @@ func (b *restoreBed) withMail() *mailRunner {
 		Mailboxes: []*agentv1.MailboxSpec{{Id: "now-1", Name: "anna", SizeBytes: 10 << 20}, {Id: "now-2", Name: "bert"}},
 	}}}}
 	run := &mailRunner{}
-	b.r.mailbox = (&mailserver.Server{Root: b.root, Run: run, Now: time.Now, Chown: func(context.Context, string, string) error { return nil }}).Return
+	b.mailer = &mailserver.Server{Root: b.root, Run: run, Now: time.Now, Chown: func(context.Context, string, string) error { return nil }}
+	b.r.mailbox = b.mailer.Return
 	b.file(mailNow+"cur/1.a.h,S=3:2,S", "one", 0o600)
 	b.file(mailBefore+"then-1/Maildir/cur/1.a.h,S=3:2,", "one", 0o600)
 	b.file(mailBefore+"then-1/Maildir/new/2.b.h,S=3", "two", 0o600)

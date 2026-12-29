@@ -96,6 +96,7 @@ func (w *World) Plant() error {
 		panel + "/bin/whmapi1": whmapi1, panel + "/scripts/pkgacct": pkgacct, panel + "/version": "11.130.0.12\n",
 		"/etc/os-release": "NAME=\"AlmaLinux\"\nVERSION=\"8.10 (Cerulean Leopard)\"\nPRETTY_NAME=\"AlmaLinux 8.10 (Cerulean Leopard)\"\n",
 	}
+	files["/etc/passwd"] = w.users()
 	for f, v := range w.answers() {
 		b, err := json.Marshal(map[string]any{"metadata": map[string]any{"command": f, "reason": "OK", "result": 1, "version": 1}, "data": v})
 		if err != nil {
@@ -132,7 +133,7 @@ func (w *World) plant(a cpmovetest.Account) error {
 		}
 		to := func(name string) string {
 			name = strings.TrimPrefix(strings.TrimSuffix(name, "/"), "x")
-			if in, ok := strings.CutPrefix(name, "/homedir"); ok {
+			if in, ok := strings.CutPrefix(name+"/", "/homedir/"); ok {
 				return filepath.Join(home, filepath.FromSlash(in))
 			}
 			return filepath.Join(kept, filepath.FromSlash(name))
@@ -202,6 +203,27 @@ func write(name string, h *tar.Header, target string, r io.Reader) error {
 		return nil
 	}
 	return errors.Join(os.WriteFile(name, content, 0o644), os.Chtimes(name, h.ModTime, h.ModTime)) //nolint:gosec // others read it, too
+}
+
+// UID is the number that the account at i has there.
+func UID(i int) int { return 5001 + i }
+
+// users is the list of users: those that the system has there already, and the accounts.
+func (w *World) users() string {
+	out := "root:x:0:0:root:/root:/bin/bash\n"
+	if b, err := os.ReadFile(w.at("/etc/passwd")); err == nil {
+		out = ""
+		for l := range strings.Lines(string(b)) {
+			name, _, _ := strings.Cut(l, ":")
+			if !slices.ContainsFunc(w.Accounts, func(a cpmovetest.Account) bool { return a.User == name }) {
+				out += l
+			}
+		}
+	}
+	for i, a := range w.Accounts {
+		out += fmt.Sprintf("%s:x:%d:%[2]d::%s:/usr/local/cpanel/bin/noshell\n", a.User, UID(i), Home(a))
+	}
+	return out
 }
 
 // answers are what whmapi1 says, by the function.

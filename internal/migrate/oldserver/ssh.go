@@ -253,6 +253,8 @@ type Command struct {
 	Argv []string
 	// Quiet leaves it out of the log.
 	Quiet bool
+	// Err gets what it writes about errors, if that is set.
+	Err io.Writer
 }
 
 // Conn is a connection to an old server, as root.
@@ -374,7 +376,8 @@ type FailedError struct {
 	Program string
 	// Status is -1 if it was ended.
 	Status int
-	Said   string
+	// Said is the last line of what it wrote about it.
+	Said string
 }
 
 func (f *FailedError) Error() string {
@@ -411,6 +414,9 @@ func (c *Conn) run(ctx context.Context, cmd Command, in io.Reader, out io.Writer
 	defer stop()
 	said := &limited{left: maxSaid}
 	s.Stderr = said
+	if cmd.Err != nil {
+		s.Stderr = io.MultiWriter(said, cmd.Err)
+	}
 	from, err := s.StdoutPipe()
 	if err != nil {
 		return err

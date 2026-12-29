@@ -29,6 +29,7 @@ import (
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	"github.com/yacineoualid/innkeeper/internal/agent/backup"
 	"github.com/yacineoualid/innkeeper/internal/agent/dump"
+	"github.com/yacineoualid/innkeeper/internal/agent/mailserver"
 	"github.com/yacineoualid/innkeeper/internal/agent/podman"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
 	"github.com/yacineoualid/innkeeper/internal/hosting/container"
@@ -55,6 +56,7 @@ type restoreBed struct {
 	objects map[string][]*agentv1.DesiredObject
 	r       *restores
 	apps    *containerApps
+	mailer  *mailserver.Server // see withMail
 	// tick is called before each thing that takes time; an error from it is
 	// what that comes to.
 	tick func() error

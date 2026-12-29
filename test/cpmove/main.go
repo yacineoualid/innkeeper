@@ -13,6 +13,10 @@
 //	    What it does where it should not makes files that begin with MARK
 //	cpmove unsafe FILE NAME MARK
 //	    an archive that writes through a link
+//	cpmove server DIR LATER NAME DOMAIN [NAME DOMAIN]...
+//	    a server with such accounts, whose files are below DIR: their homes, and programs
+//	    with the names of cPanel's (ADR-0063). With "later" as LATER, it is as some days
+//	    after that: there are new sites, mailboxes and messages, and others are gone
 package main
 
 import (
@@ -25,10 +29,12 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/yacineoualid/innkeeper/internal/migrate/cpmovetest"
+	"github.com/yacineoualid/innkeeper/internal/migrate/oldservertest"
 )
 
 func main() {
@@ -41,6 +47,9 @@ func main() {
 func run(args []string) error {
 	if len(args) < 4 {
 		return errors.New("see the comment in test/cpmove/main.go")
+	}
+	if args[0] == "server" {
+		return server(args[1], args[2] == "later", args[3:])
 	}
 	kind, file, name, rest := args[0], args[1], args[2], args[3:]
 	var a cpmovetest.Account
@@ -116,6 +125,41 @@ func account(name string, rest []string) (cpmovetest.Account, error) {
 		a.Files["psql/"+name+"_stats.tar"] = string(dump)
 	}
 	return a, nil
+}
+
+// server makes up a running server.
+func server(dir string, later bool, names []string) error {
+	if len(names)%2 != 0 {
+		return errors.New("an account has a name and a domain")
+	}
+	w := &oldservertest.World{Dir: dir, Packages: map[string]map[string]any{"small": {"QUOTA": "10240", "MAXPOP": "25", "MAXSQL": "5", "MAXADDON": "3"}}}
+	users := map[string]int{}
+	for i := 0; i < len(names); i += 2 {
+		a, err := account(names[i], names[i+1:i+2])
+		if err != nil {
+			return err
+		}
+		if later {
+			a.Mailboxes[0].Messages += 2
+			a.Mailboxes = append(a.Mailboxes, cpmovetest.Mailbox{Name: "newcomer", Messages: 1})
+			a.Databases[0].Rows += 7
+			a.Databases = append(a.Databases, cpmovetest.Database{Name: "later", Password: "came later", Rows: 2})
+			a.Addons = append(a.Addons, "later-"+a.Domain)
+			a.Files["homedir/public_html/later.txt"] = "came later\n"
+			delete(a.Files, "homedir/public_html/old.phtml")
+		}
+		users[a.User] = oldservertest.UID(len(w.Accounts))
+		w.Accounts = append(w.Accounts, a)
+	}
+	w.Own = func(home, user string) error {
+		return filepath.WalkDir(home, func(p string, _ os.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			return os.Lchown(p, users[user], users[user]) //nolint:gosec // a home that this program has just made
+		})
+	}
+	return w.Plant()
 }
 
 // hostile is an account whose owner tries what an archive can have.

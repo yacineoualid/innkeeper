@@ -25,6 +25,8 @@ depends:
   - nftables
   # Projects bring their code with it. AlmaLinux does not have it by itself.
   - git
+  # Accounts of running servers come with it (ADR-0063).
+  - rsync
 # gpgv checks Node.js's releases for processes (ADR-0025): Debian packages
 # it alone, AlmaLinux with GnuPG. An override replaces the whole list.
 overrides:
@@ -34,6 +36,7 @@ overrides:
       - bubblewrap
       - nftables
       - git
+      - rsync
       - gpgv
   rpm:
     depends:
@@ -41,6 +44,7 @@ overrides:
       - bubblewrap
       - nftables
       - git-core
+      - rsync
       - gnupg2
 contents:
   - src: ${BIN_DIR}/innkeeperd

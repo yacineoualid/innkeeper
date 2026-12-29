@@ -20,7 +20,7 @@ import (
 // documentation (https://api.docs.cpanel.net/, https://docs.cpanel.net/): nobody of the
 // project has them (ADR-0059).
 //
-// These are all commands that run there:
+// These are all commands that run there for a list. See Packing for the rest.
 //
 //   - whmapi1 listaccts, listpkgs, php_get_vhost_versions and get_domain_info, which
 //     read
@@ -352,23 +352,31 @@ func (CPanel) space(ctx context.Context, c Runner, l *List) error {
 	if err != nil {
 		return err
 	}
-	lines := strings.Split(strings.TrimSpace(string(b)), "\n")
+	l.Homes, err = spaces(string(b), folders)
+	return err
+}
+
+// spaces reads what df -Pk says of folders.
+func spaces(said string, folders []string) ([]Space, error) {
+	lines := strings.Split(strings.TrimSpace(said), "\n")
 	if len(lines) != len(folders)+1 {
-		return io.ErrUnexpectedEOF
+		return nil, io.ErrUnexpectedEOF
 	}
-	for i, line := range lines[1:] {
+	var out []Space
+	for i, name := range folders {
+		line := lines[i+1]
 		// The name of the device may have spaces. The numbers end before the percentage.
 		w := strings.Fields(line)
 		n := slices.IndexFunc(w, func(s string) bool { return strings.HasSuffix(s, "%") })
 		if n < 3 {
-			return errors.New("df says something else")
+			return nil, errors.New("df says something else")
 		}
 		size, err1 := strconv.ParseInt(w[n-3], 10, 50)
 		free, err2 := strconv.ParseInt(w[n-1], 10, 50)
 		if err1 != nil || err2 != nil {
-			return errors.New("df says something else")
+			return nil, errors.New("df says something else")
 		}
-		l.Homes = append(l.Homes, Space{Folder: folders[i], Bytes: size << 10, Free: max(free, 0) << 10})
+		out = append(out, Space{Folder: name, Bytes: size << 10, Free: max(free, 0) << 10})
 	}
-	return nil
+	return out, nil
 }

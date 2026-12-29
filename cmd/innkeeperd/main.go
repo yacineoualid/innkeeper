@@ -21,6 +21,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/agent"
 	"github.com/yacineoualid/innkeeper/internal/agent/backup"
 	"github.com/yacineoualid/innkeeper/internal/agent/mailfetch"
+	"github.com/yacineoualid/innkeeper/internal/agent/oldcopy"
 	"github.com/yacineoualid/innkeeper/internal/agent/podman"
 	"github.com/yacineoualid/innkeeper/internal/logging"
 	"github.com/yacineoualid/innkeeper/internal/scan"
@@ -107,6 +108,13 @@ func run(args []string) int {
 			return 1
 		}
 		return 0
+	case oldcopy.Verb:
+		// The agent runs this in a project's cage, or in a sandbox (ADR-0063).
+		status, err := oldcopy.Main(args[1:], os.Stdin, os.Stdout)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "innkeeperd:", err)
+		}
+		return status
 	case "rebuild":
 		if err := rebuild(args[1:]); err != nil {
 			fmt.Fprintln(os.Stderr, "innkeeperd:", err)

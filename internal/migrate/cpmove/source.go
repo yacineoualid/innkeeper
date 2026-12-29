@@ -17,6 +17,7 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 	"sync/atomic"
 	"syscall"
 )
@@ -39,6 +40,62 @@ type Archive struct {
 	Size  int64
 	count *atomic.Int64
 	close func()
+	apart *Apart
+}
+
+// Apart is an account's home that is not in its archive (ADR-0063).
+type Apart struct {
+	// Small is a tar archive with the files of the home that an import reads, with their
+	// paths from there; nil for none. It is closed with the archive.
+	Small io.ReadCloser
+	// Home is what there is in all, without mail, and Mail what each mailbox has.
+	Home Home
+	Mail map[string]MailCount
+}
+
+// MailCount is what a mailbox has.
+type MailCount struct{ Files, Messages, Bytes int64 }
+
+// Add counts a file, by its path in the mailbox.
+func (m *MailCount) Add(in string, size int64) {
+	m.Files++
+	m.Bytes += size
+	m.Messages += isMessage(strings.Split(in, "/"))
+}
+
+// Beside has the archive read as if the home were in it.
+func (a *Archive) Beside(h Apart) {
+	a.apart = &h
+	before := a.close
+	a.close = func() {
+		if before != nil {
+			before()
+		}
+		if h.Small != nil {
+			_ = h.Small.Close()
+		}
+	}
+}
+
+// besides adds the home that is not in the archive to what was read.
+func (s *scanner) besides(h *Apart) error {
+	s.item("homedir")
+	if h.Small != nil {
+		if err := s.all(tar.NewReader(h.Small), strings.TrimPrefix(s.top+"/homedir/", "/")); err != nil {
+			return err
+		}
+	}
+	s.m.Home = h.Home
+	s.items["homedir"].Bytes = h.Home.Bytes
+	for name, n := range h.Mail {
+		if name == OwnMailbox {
+			s.m.Mail.DefaultMailboxBytes += n.Bytes
+			s.m.Mail.DefaultMessages += n.Messages
+			continue
+		}
+		s.mailboxes[name] = &mailbox{bytes: n.Bytes, files: n.Files, messages: n.Messages}
+	}
+	return nil
 }
 
 // Position is how much of the archive's files was read, or of the files in a
