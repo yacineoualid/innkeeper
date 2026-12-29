@@ -725,6 +725,8 @@ message AgentRequest {
     ForgetOldServerRequest forget_old_server = 78;
     StartComparisonRequest start_comparison = 79;
     ReadComparisonRequest read_comparison = 80;
+    StartOldTaskRequest start_old_task = 81;
+    ReadOldTaskRequest read_old_task = 82;
   }
 }
 
@@ -803,6 +805,8 @@ message AgentResponse {
     ForgetOldServerResponse forget_old_server = 78;
     StartComparisonResponse start_comparison = 79;
     ReadComparisonResponse read_comparison = 80;
+    StartOldTaskResponse start_old_task = 81;
+    ReadOldTaskResponse read_old_task = 82;
   }
 }
 
@@ -3393,4 +3397,75 @@ message ReadComparisonResponse {
   // The result of internal/migrate/comparison, as JSON, compressed with gzip. It is there once
   // all is done.
   bytes result = 5;
+}
+
+// StartOldTaskRequest asks to do something on an old server for one account, when it is
+// switched over (ADR-0064). All but the first of them change something there. Each can be
+// asked for again: what is done already is not done twice. A task ends with the agent.
+message StartOldTaskRequest {
+  // The task's, a UUID.
+  string id = 1;
+  OldAccount from = 2;
+  // As in StartComparisonRequest.
+  string old_address = 3;
+  // The names of the account's sites, each once, to look at what visitors get.
+  repeated string hosts = 4;
+  oneof task {
+    ReadOldZones read_zones = 10;
+    ChangeOldZones change_zones = 11;
+    PauseOldAccount pause = 12;
+    LeadOldAccount lead = 13;
+    FreeOldAccount free = 14;
+  }
+}
+
+// ReadOldZones reads the DNS zones of domains, and by what the old server is known.
+message ReadOldZones {
+  repeated string domains = 1;
+}
+
+// ChangeOldZones changes records of zones.
+message ChangeOldZones {
+  // Changes of internal/migrate/oldserver, as JSON, compressed with gzip.
+  bytes changes = 1;
+}
+
+// PauseOldAccount has all sites of the account show a page to visitors, and stops its jobs.
+// It is asked for again to go on: otherwise the sites come back by themselves.
+message PauseOldAccount {
+  // For how long, from now on.
+  uint32 seconds = 1;
+}
+
+// LeadOldAccount has the old server lead visitors and mail on to this one. Until it is sure
+// that visitors get here, and also if they do not, the account stays paused.
+message LeadOldAccount {
+  // This server's address.
+  string to = 1;
+  repeated string mail_domains = 2;
+}
+
+// FreeOldAccount ends the pause and the leading on, and starts the jobs again.
+message FreeOldAccount {
+  // What LeadOldAccount returned; empty if nobody was led on.
+  bytes led = 1;
+}
+
+message StartOldTaskResponse {}
+
+// ReadOldTaskRequest asks for what came of it. The answer is NOT_FOUND if the server does
+// not know it: it keeps the latest ones.
+message ReadOldTaskRequest {
+  string id = 1;
+}
+
+message ReadOldTaskResponse {
+  bool done = 1;
+  // Why it could not be done, for people.
+  string problem = 2;
+  OldServerTrouble trouble = 3;
+  // Of ReadOldZones, a Zones of internal/agent/oldtasks; of ChangeOldZones, the problems with
+  // single records; of LeadOldAccount, a Led of internal/migrate/oldserver. As JSON,
+  // compressed with gzip.
+  bytes result = 4;
 }

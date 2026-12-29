@@ -33,6 +33,21 @@ type World struct {
 	Fields map[string]map[string]any
 	// Own gives a home to its user; nil if nobody has to.
 	Own func(home, user string) error
+	// Program is what stands behind cPanel's programs that change something, by its path over
+	// there: the one that runs now, if nobody says otherwise. Rooted says that the folder is
+	// really the root of what runs there.
+	Program string
+	Rooted  bool
+	// Web is its web server.
+	Web Web
+}
+
+// seen is a path as the programs over there have it.
+func (w *World) seen(p string) string {
+	if w.Rooted {
+		return p
+	}
+	return w.at(p)
 }
 
 // Where cPanel is.
@@ -51,7 +66,13 @@ here=$(dirname "$0")/../made-up
 for a; do case $a in -*) ;; *) f=$a; break ;; esac; done
 echo "whmapi1 $*" >>"$here/asked"
 cat "$here/$f.json" 2>/dev/null && exit 0
-printf '{"metadata":{"command":"%s","reason":"Unknown app requested.","result":0,"version":1}}\n' "$f"
+IK_MADE_UP_SERVER="$here" exec 'PROGRAM' whmapi1 "$@"
+`
+
+// another is a script for one of the other programs of whm.go.
+const another = `#!/bin/sh
+# SPDX-License-Identifier: AGPL-3.0-only
+IK_MADE_UP_SERVER='ANSWERS' exec 'PROGRAM' "$(basename "$0")" "$@"
 `
 
 // pkgacct packs what is prepared of an account, with its home if nobody says otherwise.
@@ -72,6 +93,7 @@ done
 user=$1 to=$2
 [ -d "$here/accounts/cpmove-$user" ] || { echo "There is no account $user" >&2; exit 1; }
 [ -f "$here/broken-$user" ] && { echo "pkgacct is out of order" >&2; exit 1; }
+jobs=$(crontab -u "$user" -l 2>/dev/null) && mkdir -p "$here/accounts/cpmove-$user/cron" && printf '%s\n' "$jobs" >"$here/accounts/cpmove-$user/cron/$user"
 set -- -C "$here/accounts" "-c${z}f" "$to/cpmove-$user.tar$end" "cpmove-$user"
 if [ $home = yes ]; then
 	set -- "$@" --transform "s,^home$,cpmove-$user/homedir," --transform "s,^home/,cpmove-$user/homedir/," -C "$here/homes/$user" home
@@ -97,6 +119,22 @@ func (w *World) Plant() error {
 		"/etc/os-release": "NAME=\"AlmaLinux\"\nVERSION=\"8.10 (Cerulean Leopard)\"\nPRETTY_NAME=\"AlmaLinux 8.10 (Cerulean Leopard)\"\n",
 	}
 	files["/etc/passwd"] = w.users()
+	if w.Program == "" {
+		self, err := os.Executable()
+		if err != nil {
+			return err
+		}
+		w.Program = self
+	}
+	for _, name := range []string{panel + "/scripts/rebuildhttpdconf", panel + "/scripts/restartsrv_httpd", "/usr/sbin/exim"} {
+		files[name] = strings.ReplaceAll(another, "ANSWERS", w.seen(answers))
+	}
+	for name, content := range files {
+		files[name] = strings.ReplaceAll(content, "PROGRAM", w.Program)
+	}
+	if err := w.plantWeb(); err != nil {
+		return err
+	}
 	for f, v := range w.answers() {
 		b, err := json.Marshal(map[string]any{"metadata": map[string]any{"command": f, "reason": "OK", "result": 1, "version": 1}, "data": v})
 		if err != nil {
@@ -298,6 +336,7 @@ func (w *World) answers() map[string]any {
 	return map[string]any{
 		"listaccts": map[string]any{"acct": accounts}, "listpkgs": map[string]any{"pkg": sold},
 		"php_get_vhost_versions": map[string]any{"versions": versions}, "get_domain_info": map[string]any{"domains": domains},
+		"listips": map[string]any{"ip": []any{map[string]any{"ip": "10.0.0.7", "public_ip": cpmovetest.IP, "mainaddr": 1, "active": 1, "dedicated": 0, "used": 1, "if": "eth0", "netmask": "255.255.255.0"}}},
 	}
 }
 

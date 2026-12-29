@@ -8,7 +8,11 @@
 // whoever has a site over there may have taken the server over.
 package oldserver
 
-import "context"
+import (
+	"context"
+	"net/netip"
+	"time"
+)
 
 // List is what an old server has.
 type List struct {
@@ -78,4 +82,26 @@ type Panel interface {
 	// CountMail says how many messages an account's mailboxes have, by their folders below
 	// its mail, such as example.com/info.
 	CountMail(ctx context.Context, c Runner, name string) (map[string]int64, error)
+
+	// Names says by which addresses and names the server is known, and Zones reads the DNS
+	// zones that it has of some domains.
+	Names(ctx context.Context, c Runner) (Names, error)
+	Zones(ctx context.Context, c Runner, names []string) ([]Zone, error)
+
+	// All that follows changes something over there (switch.go).
+
+	// ChangeZones changes records, and says which it could not.
+	ChangeZones(ctx context.Context, c Runner, changes []Change) (problems []string, err error)
+	// Pause has an account's sites show a page to all visitors, for so long. It can be done
+	// again to make it longer. StopJobs and StartJobs are for what it runs by itself.
+	Pause(ctx context.Context, c Runner, name string, last time.Duration) error
+	StopJobs(ctx context.Context, c Runner, name string) error
+	StartJobs(ctx context.Context, c Runner, name string) error
+	// LeadWeb leads the visitors of an account that is paused on to an address, and returns
+	// how. If there says that they do not get there, it goes on being paused, for so long.
+	LeadWeb(ctx context.Context, c Runner, name string, to netip.AddrPort, pause time.Duration, there func(context.Context) error) (way string, err error)
+	// LeadMail does the same with the mail of domains.
+	LeadMail(ctx context.Context, c Runner, domains []string, to netip.Addr) (led map[string]string, problems []string, err error)
+	// Free ends all that, with the pause, and starts the jobs again.
+	Free(ctx context.Context, c Runner, name string, led Led) error
 }

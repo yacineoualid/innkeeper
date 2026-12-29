@@ -195,6 +195,21 @@ func said(ctx context.Context, err error, refused bool) string {
 	return "the connection broke off"
 }
 
+// Get asks a server for one page of a site, once, and returns the answer as it is.
+func (s Server) Get(ctx context.Context, host, at string) (*http.Response, error) {
+	u, err := url.Parse("https://" + host + at)
+	if err != nil {
+		return nil, err
+	}
+	o := s.open(func(string) bool { return false })
+	resp, err := o.ask(ctx, http.MethodGet, u)
+	if err != nil {
+		o.client.CloseIdleConnections()
+		return nil, errors.New(said(ctx, err, o.refused.Load()))
+	}
+	return resp, nil
+}
+
 // has reports whether a file is there.
 func (s *server) has(ctx context.Context, host, at string) bool {
 	u, err := url.Parse("https://" + host + at)

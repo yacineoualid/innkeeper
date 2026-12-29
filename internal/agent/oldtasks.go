@@ -1,0 +1,326 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package agent
+
+import (
+	"bytes"
+	"compress/gzip"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/netip"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
+	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
+	"github.com/yacineoualid/innkeeper/internal/hosting/site"
+	"github.com/yacineoualid/innkeeper/internal/migrate/comparison"
+	"github.com/yacineoualid/innkeeper/internal/migrate/oldserver"
+)
+
+// oldTasks do on an old server what a switch needs (ADR-0064), one account at a time.
+type oldTasks struct {
+	old *oldServers
+	// here returns what our own web server answers to a question, if a visitor gets to it.
+	here func(ctx context.Context, host, question string) (string, error)
+	// web has the ports of the old web server, and port is that of ours.
+	web  [2]string
+	port uint16
+	// settle is how long requests may take that are under way when a pause begins, and
+	// patience how long the old web server may take to do as it was told.
+	settle, patience time.Duration
+
+	mu  sync.Mutex
+	ctx context.Context // of the background; nil before it
+	all []*oldTask      // the latest last
+}
+
+const (
+	maxOldTasks    = 100
+	oldTaskTimeout = 15 * time.Minute
+	// maxPause is the longest pause that can be asked for: until the end of the switch, or
+	// for good.
+	maxPause = 10 * 365 * 24 * time.Hour
+	// pauseAfter is how long an account stays paused if it cannot be led on. Its project is
+	// open here by then, so nobody may write over there any more.
+	pauseAfter = maxPause
+)
+
+type oldTask struct {
+	id, account string
+	done        bool
+	err         error
+	result      []byte
+}
+
+func newOldTasks(old *oldServers) *oldTasks {
+	return &oldTasks{old: old, here: edgeapi.NewClient(edgeapi.DefaultSocket).Here, web: [2]string{"443", "80"}, port: 443, settle: 10 * time.Second, patience: 15 * time.Second}
+}
+
+// begin lets tasks begin.
+func (o *oldTasks) begin(ctx context.Context) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.ctx = ctx
+}
+
+func (o *oldTasks) answer(req *agentv1.AgentRequest) (*agentv1.AgentResponse, bool) {
+	switch {
+	case req.GetStartOldTask() != nil:
+		return o.start(req.GetStartOldTask()), true
+	case req.GetReadOldTask() != nil:
+		return o.read(req.GetReadOldTask().GetId()), true
+	}
+	return nil, false
+}
+
+func (o *oldTasks) check(q *agentv1.StartOldTaskRequest) error {
+	s, err := serverOf(q.GetFrom().GetServer())
+	if err == nil && s.Key == "" {
+		err = errors.New("nobody has compared the old server's key")
+	}
+	if err := errors.Join(err, checkID(q.GetId()), oldserver.CheckAccount(q.GetFrom().GetUser())); err != nil {
+		return err
+	}
+	if len(q.GetHosts()) > maxCompared {
+		return fmt.Errorf("at most %d sites are looked at", maxCompared)
+	}
+	for _, h := range q.GetHosts() {
+		if d, err := site.CleanDomain(h); err != nil || d != h {
+			return fmt.Errorf("%q is no domain", h)
+		}
+	}
+	if n := time.Duration(q.GetPause().GetSeconds()) * time.Second; q.GetPause() != nil && (n < time.Minute || n > maxPause) {
+		return errors.New("a pause is a minute long at least")
+	}
+	if q.GetTask() == nil {
+		return errors.New("there is nothing to do")
+	}
+	return nil
+}
+
+func (o *oldTasks) start(q *agentv1.StartOldTaskRequest) *agentv1.AgentResponse {
+	if err := o.check(q); err != nil {
+		return refusal(agentv1.AgentError_CODE_INVALID, err.Error())
+	}
+	started := &agentv1.AgentResponse{Result: &agentv1.AgentResponse_StartOldTask{StartOldTask: &agentv1.StartOldTaskResponse{}}}
+	account := packedName(q.GetFrom())
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	switch {
+	case o.ctx == nil || o.ctx.Err() != nil:
+		return refusal(agentv1.AgentError_CODE_BUSY, "the agent is starting: try again")
+	case slices.ContainsFunc(o.all, func(t *oldTask) bool { return t.id == q.GetId() }):
+		return started
+	case slices.ContainsFunc(o.all, func(t *oldTask) bool { return t.account == account && !t.done }):
+		return refusal(agentv1.AgentError_CODE_BUSY, "something else is being done with this account on the old server")
+	}
+	if len(o.all) == maxOldTasks {
+		i := slices.IndexFunc(o.all, func(t *oldTask) bool { return t.done })
+		if i < 0 {
+			return refusal(agentv1.AgentError_CODE_BUSY, "the agent has much to do on old servers already")
+		}
+		o.all = slices.Delete(o.all, i, i+1)
+	}
+	t := &oldTask{id: q.GetId(), account: account}
+	o.all = append(o.all, t)
+	ctx, cancel := context.WithTimeout(o.ctx, oldTaskTimeout)
+	go func() {
+		defer cancel()
+		b, err := o.run(ctx, q)
+		o.mu.Lock()
+		defer o.mu.Unlock()
+		t.done, t.result, t.err = true, b, err
+	}()
+	return started
+}
+
+func (o *oldTasks) read(id string) *agentv1.AgentResponse {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	i := slices.IndexFunc(o.all, func(t *oldTask) bool { return t.id == id })
+	if i < 0 {
+		return refusal(agentv1.AgentError_CODE_NOT_FOUND, "the server does not know this task: ask for it again")
+	}
+	t := o.all[i]
+	out := &agentv1.ReadOldTaskResponse{Done: t.done, Result: t.result, Trouble: troubleOf(t.err)}
+	if t.err != nil {
+		out.Problem = sentences(oneLine(t.err))
+	}
+	return &agentv1.AgentResponse{Result: &agentv1.AgentResponse_ReadOldTask{ReadOldTask: out}}
+}
+
+// OldZones is what ReadOldZones returns.
+type OldZones struct {
+	Names oldserver.Names
+	Zones []oldserver.Zone
+}
+
+func (o *oldTasks) run(ctx context.Context, q *agentv1.StartOldTaskRequest) ([]byte, error) {
+	c, err := o.old.connect(ctx, q.GetFrom().GetServer())
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = c.Close() }()
+	name, panel := q.GetFrom().GetUser(), o.old.panel
+	at := oldserver.Beside(q.GetOldAddress(), c.Address())
+	switch {
+	case q.GetReadZones() != nil:
+		var out OldZones
+		if out.Names, err = panel.Names(ctx, c); err != nil {
+			return nil, err
+		}
+		if !slices.Contains(out.Names.Addresses, at) {
+			out.Names.Addresses = append(out.Names.Addresses, at)
+		}
+		if out.Zones, err = panel.Zones(ctx, c, q.GetReadZones().GetDomains()); err != nil {
+			return nil, err
+		}
+		return packed(out)
+	case q.GetChangeZones() != nil:
+		var changes []oldserver.Change
+		if err := unpacked(q.GetChangeZones().GetChanges(), &changes); err != nil {
+			return nil, errors.New("the changes cannot be read")
+		}
+		problems, err := panel.ChangeZones(ctx, c, changes)
+		if err != nil {
+			return nil, err
+		}
+		return packed(problems)
+	case q.GetPause() != nil:
+		return nil, o.pause(ctx, c, name, at, q)
+	case q.GetLead() != nil:
+		return o.lead(ctx, c, name, at, q)
+	}
+	var led oldserver.Led
+	if b := q.GetFree().GetLed(); len(b) > 0 {
+		if err := unpacked(b, &led); err != nil {
+			return nil, errors.New("what was led on cannot be read")
+		}
+	}
+	return nil, panel.Free(ctx, c, name, led)
+}
+
+// pause has the account's sites show a page, and looks whether they do. Then it waits for
+// requests that were under way.
+func (o *oldTasks) pause(ctx context.Context, c oldserver.Runner, name string, at netip.Addr, q *agentv1.StartOldTaskRequest) error {
+	panel, last := o.old.panel, time.Duration(q.GetPause().GetSeconds())*time.Second
+	was := len(q.GetHosts()) > 0 && o.paused(ctx, at, q.GetHosts()) == nil
+	if err := panel.Pause(ctx, c, name, last); err != nil {
+		return err
+	}
+	err := o.wait(ctx, func() error { return o.paused(ctx, at, q.GetHosts()) })
+	if err == nil {
+		err = panel.StopJobs(ctx, c, name)
+	}
+	if err != nil && !was {
+		// Nothing is worse than a pause that nobody knows of.
+		return errors.Join(err, panel.Free(context.WithoutCancel(ctx), c, name, oldserver.Led{}))
+	}
+	if err != nil || was {
+		return err
+	}
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-time.After(o.settle):
+		return nil
+	}
+}
+
+// wait tries until something is as it should be, for a while.
+func (o *oldTasks) wait(ctx context.Context, is func() error) error {
+	var err error
+	for end := time.Now().Add(o.patience); ; {
+		if err = is(); err == nil || time.Now().After(end) || ctx.Err() != nil {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+		case <-time.After(300 * time.Millisecond):
+		}
+	}
+}
+
+// ask asks the old web server for a page of a site, as a visitor would.
+func (o *oldTasks) ask(ctx context.Context, at netip.Addr, host, path string) (int, string, error) {
+	s := comparison.Server{HTTPS: net.JoinHostPort(at.String(), o.web[0]), HTTP: net.JoinHostPort(at.String(), o.web[1])}
+	resp, err := s.Get(ctx, host, path)
+	if err != nil {
+		return 0, "", err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	b, err := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+	return resp.StatusCode, string(b), err
+}
+
+// paused reports whether all sites show the page of a pause.
+func (o *oldTasks) paused(ctx context.Context, at netip.Addr, hosts []string) error {
+	for _, h := range hosts {
+		status, body, err := o.ask(ctx, at, h, "/?innkeeper="+randomHex(8))
+		if err != nil {
+			return fmt.Errorf("%s does not answer on the old server: %w", h, err)
+		}
+		if status != http.StatusServiceUnavailable || !strings.Contains(body, oldserver.PausedMark) {
+			return fmt.Errorf("the old server does not pause %s: visitors still get its pages", h)
+		}
+	}
+	return nil
+}
+
+// there reports whether visitors of all sites get to this server by way of the old one.
+func (o *oldTasks) there(ctx context.Context, at netip.Addr, hosts []string) error {
+	for _, h := range hosts {
+		question := randomHex(16)
+		want, err := o.here(ctx, h, question)
+		if err != nil {
+			return fmt.Errorf("this server's web server does not answer: %w", err)
+		}
+		if _, body, err := o.ask(ctx, at, h, edgeapi.HerePath+"?"+edgeapi.HereQuestion+"="+question); err != nil || body != want {
+			return fmt.Errorf("the old server does not lead visitors of %s to this one", h)
+		}
+	}
+	return nil
+}
+
+func (o *oldTasks) lead(ctx context.Context, c oldserver.Runner, name string, at netip.Addr, q *agentv1.StartOldTaskRequest) ([]byte, error) {
+	to, err := netip.ParseAddr(q.GetLead().GetTo())
+	if err != nil {
+		return nil, errors.New("this server's address is not valid")
+	}
+	var out oldserver.Led
+	there := func(ctx context.Context) error {
+		return o.wait(ctx, func() error { return o.there(ctx, at, q.GetHosts()) })
+	}
+	if len(q.GetHosts()) > 0 {
+		out.Web, err = o.old.panel.LeadWeb(ctx, c, name, netip.AddrPortFrom(to, o.port), pauseAfter, there)
+		if err != nil {
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
+			out.Problems = append(out.Problems, "Visitors are not led on, and still see that the site is moving: "+sentences(oneLine(err)))
+		}
+	}
+	led, problems, err := o.old.panel.LeadMail(ctx, c, q.GetLead().GetMailDomains(), to)
+	if err != nil {
+		problems = append(problems, "Mail is not led on: "+sentences(oneLine(err)))
+	}
+	out.Mail, out.Problems = led, append(out.Problems, problems...)
+	return packed(out)
+}
+
+// unpacked reads what packed wrote.
+func unpacked(b []byte, v any) error {
+	z, err := gzip.NewReader(bytes.NewReader(b))
+	if err != nil {
+		return err
+	}
+	return json.NewDecoder(io.LimitReader(z, 64<<20)).Decode(v)
+}

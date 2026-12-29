@@ -92,7 +92,7 @@ Keep the old server for some weeks, until you are sure.
 
 ## What Innkeeper does on the old server
 
-It reads. The only thing that it writes is a folder of its own beside the homes, which only root can look into, and it deletes that again. Nothing is installed. These are all commands:
+Until you switch an account over, it reads. The only thing that it writes is a folder of its own beside the homes, which only root can look into, and it deletes that again. Nothing is installed. These are all commands:
 
 | Command | What for |
 |---|---|
@@ -102,6 +102,18 @@ It reads. The only thing that it writes is a folder of its own beside the homes,
 | `mktemp`, `find`, `rm` | The folder of its own |
 | `pkgacct --skiphomedir` | An account without its files |
 | `find`, `tar`, `rsync` | A home and its mail, and how many messages there are. They run **as the account's own user**, and not as root, so that no customer can lead them to files of others |
+
+**When you switch an account over, it changes something**, and only then. All of it is for this one account, and can be undone:
+
+| Command | What for |
+|---|---|
+| `whmapi1 listips`, `parse_dns_zone`, `hostname -f` | Which addresses and names the server has, and the records of the account's domains. This only reads |
+| `whmapi1 mass_edit_dns_zone` | One record at a time, if it leads to the old server |
+| `mkdir`, `tee`, `mv`, `rm` | The file `innkeeper.conf` in `/etc/apache2/conf.d/userdata/std/2_4/ACCOUNT/` and in `ssl/2_4/ACCOUNT/`. It shows *One moment* to visitors, or leads them on |
+| `/usr/local/cpanel/scripts/rebuildhttpdconf`, `restartsrv_httpd --graceful` | The web server reads it. Requests that are under way end as usual |
+| `crontab -u ACCOUNT` | Each line gets `#innkeeper#` before it, so that no job runs on both servers |
+| `whmapi1 set_service_proxy_backends`, `set_manual_mx_redirects` | cPanel leads the account's visitors and mail on to the new server. The functions with `unset` before their names end that |
+| `exim -bt`, `date` | Where a mail would go, and what time it is there. This only reads |
 
 Each command is in the journal of the new server: `journalctl -u innkeeperd | grep "on an old server"`.
 

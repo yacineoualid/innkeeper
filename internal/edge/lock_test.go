@@ -180,6 +180,23 @@ func TestClosedSite(t *testing.T) {
 	}
 	jar := func(value string) string { return keyCookie + "=" + value }
 
+	// Every site says that it is here, also one that is closed, suspended or leads on.
+	for _, host := range []string{"closed.test", "suspended.test", "www.closed.test", "open.test"} {
+		want, err := api.Here(t.Context(), host, "42")
+		if err != nil || len(want) != 64 {
+			t.Fatalf("%q, %v", want, err)
+		}
+		if resp, body := do(http.MethodGet, host, edgeapi.HerePath+"?q=42", "", ""); resp.StatusCode != http.StatusOK || body != want || resp.Header.Get("Cache-Control") != "no-store" {
+			t.Errorf("%s says where it is: %d %q", host, resp.StatusCode, body)
+		}
+		if _, body := do(http.MethodGet, host, edgeapi.HerePath+"?q=43", "", ""); body == want || len(body) != 64 {
+			t.Errorf("%s says the same to another question: %q", host, body)
+		}
+	}
+	if resp, body := do(http.MethodGet, "open.test", edgeapi.HerePath, "", ""); resp.StatusCode != http.StatusBadRequest || body != "" {
+		t.Errorf("without a question: %d %q", resp.StatusCode, body)
+	}
+
 	// The server itself gets in to compare the site, if it says so. No other user does.
 	compared = true
 	resp, body := do(http.MethodGet, "closed.test", "/x", "", "")

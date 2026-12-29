@@ -489,6 +489,7 @@ func (s *scanner) metaFile(rel, top, sub string, h *tar.Header, r io.Reader) err
 		}
 	case top == "cron" && flat:
 		s.crontab, err = s.slurp(rel, h, r)
+		s.crontab = running(s.crontab)
 	case top == "proftpdpasswd" && sub == "":
 		s.ftp, err = s.slurp(rel, h, r)
 	case top == "apache_tls" && flat:

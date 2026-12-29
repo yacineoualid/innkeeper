@@ -135,7 +135,7 @@ func New(cfg Config, log *slog.Logger) *Agent {
 			accts.restores = newRestores(accts.backups, web, procs, apps)
 			accts.old = newOldServers(cfg.StateDir)
 			accts.moves = newMoves(accts.restores, accts.old, cfg.StateDir)
-			accts.compares = newComparisons(accts.old)
+			accts.compares, accts.oldTasks = newComparisons(accts.old), newOldTasks(accts.old)
 		}
 		fw, disks := newFirewall(), newQuotas()
 		mailer := newMail(cfg.StateDir)

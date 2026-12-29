@@ -740,6 +740,14 @@ func (s *scanner) parseFTP() {
 	s.m.FTP = slices.CompactFunc(s.m.FTP, func(a, b FTPAccount) bool { return a.Login == b.Login })
 }
 
+// JobMark stands before each line of a crontab that Innkeeper stopped on the old server for
+// the last copy of the account (ADR-0064). They are its jobs all the same.
+const JobMark = "#innkeeper# "
+
+func running(crontab []byte) []byte {
+	return bytes.TrimPrefix(bytes.ReplaceAll(append([]byte("\n"), crontab...), []byte("\n"+JobMark), []byte("\n")), []byte("\n"))
+}
+
 // isCronJob reports whether a crontab line is a job, not a variable.
 func isCronJob(l string) bool {
 	c := l[0]

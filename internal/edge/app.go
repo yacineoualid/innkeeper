@@ -462,6 +462,10 @@ func (sh *shared) controlAPI() http.Handler {
 		})
 		w.WriteHeader(http.StatusNoContent)
 	})
+	mux.HandleFunc("GET /here", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(here(r.URL.Query().Get("host"), r.URL.Query().Get(edgeapi.HereQuestion)))
+	})
 	mux.HandleFunc("GET /certificates", func(w http.ResponseWriter, _ *http.Request) {
 		dir := ""
 		if p := sh.storage.Load(); p != nil {

@@ -36,7 +36,11 @@ type oldBed struct {
 
 func newOldBed(t *testing.T, accounts ...cpmovetest.Account) *oldBed {
 	t.Helper()
-	w := &oldservertest.World{Dir: t.TempDir(), Accounts: accounts}
+	return newOldBedOf(t, &oldservertest.World{Dir: t.TempDir(), Accounts: accounts})
+}
+
+func newOldBedOf(t *testing.T, w *oldservertest.World) *oldBed {
+	t.Helper()
 	if err := w.Plant(); err != nil {
 		t.Fatal(err)
 	}

@@ -53,6 +53,12 @@ const (
 	mktemp = "#!/bin/sh\nd=$(/usr/bin/mktemp \"$@\") || exit 1\necho \"${d#\"$HOME\"}\"\n"
 )
 
+// crontab keeps crontabs in the World, and hostname says what it is called.
+const (
+	crontab  = "#!/bin/sh\n[ \"$1\" = -u ] || exit 1\nd=\"$HOME/var/spool/cron\"\ncase $3 in\n-l) [ -f \"$d/$2\" ] && exec cat \"$d/$2\"; echo \"no crontab for $2\" >&2; exit 1 ;;\n-) mkdir -p \"$d\"; exec cat >\"$d/$2\" ;;\nesac\nexit 1\n"
+	hostname = "#!/bin/sh\necho old.example\n"
+)
+
 // Serve starts a server for a test.
 func Serve(t testing.TB, w *World) *Server {
 	t.Helper()
@@ -60,7 +66,7 @@ func Serve(t testing.TB, w *World) *Server {
 	if err := os.MkdirAll(bin, 0o755); err != nil { //nolint:gosec // a test's own
 		t.Fatal(err)
 	}
-	for name, program := range map[string]string{"runuser": runuser, "getent": getent, "mktemp": mktemp} {
+	for name, program := range map[string]string{"runuser": runuser, "getent": getent, "mktemp": mktemp, "crontab": crontab, "hostname": hostname, "exim": "#!/bin/sh\nexec \"$HOME/usr/sbin/exim\" \"$@\"\n"} {
 		if err := os.WriteFile(filepath.Join(bin, name), []byte(program), 0o755); err != nil { //nolint:gosec // as above
 			t.Fatal(err)
 		}
@@ -224,7 +230,7 @@ func (s *Server) serve(ctx context.Context, c net.Conn) {
 }
 
 // within are paths that commands name, which are in the World here.
-var within = regexp.MustCompile(`(^|['" ])(/usr/local/cpanel/|/etc/os-release|/home[0-9]*/|/home[0-9]*')`)
+var within = regexp.MustCompile(`(^|['" ])(/usr/local/cpanel/|/etc/apache2/conf\.d/|/etc/os-release|/home[0-9]*/|/home[0-9]*')`)
 
 func (s *Server) session(ctx context.Context, ch ssh.Channel, in <-chan *ssh.Request) {
 	defer func() { _ = ch.Close() }()
