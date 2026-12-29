@@ -94,6 +94,8 @@ What becomes of it:
 
 If your server takes [no mail](mail.md), the list says so, and all of it stays where it is, with its DNS records.
 
+**What arrives at the old server after you made the archive** is fetched from there. In the project, under **Email**, choose [**Fetch mail**](mail.md#mail-from-another-server) beside each mailbox, and enter its old password, before the DNS changes or after that. Each mailbox becomes what the old one is by then, as long as nobody has used it here.
+
 The settings of mail programs change only if they have the name of the old server. `mail.example.com` goes on working once the DNS leads here.
 
 ## 7. Tidy up
@@ -113,7 +115,7 @@ On **Moves**, choose **Delete** beside the archive. The project stays. Keep the 
 | **Jobs** | Commands with cPanel's paths of PHP are changed. What a job prints is in its journal, and is not sent by email |
 | **SSH keys** | They come along, but for those that may only do some things, as keys here cannot say that |
 | **A suspended account** | becomes a [suspended](suspending.md) project |
-| **Old messages in another form** | A few servers keep mail as *mdbox*. Then the mailboxes come empty. Fetching from a running server comes with one of the next versions |
+| **Old messages in another form** | A few servers keep mail as *mdbox*. Then the mailboxes come empty. [Fetch their mail](mail.md#mail-from-another-server) from the old server |
 | **Calendars, contacts and mailing lists** | There are none here. Save them in cPanel first |
 | **Resellers** | Their account comes along as one project. Their customers' accounts have archives of their own |
 

@@ -19,11 +19,12 @@ If another mail server runs on the machine, Innkeeper changes nothing and says s
 **The mailboxes first, then the records.** Until the domain's mail comes here, nothing changes for anybody: mail goes to where it is now, also what is sent from this server.
 
 1. In the project, open **Email**, choose **Add a domain**, and enter what comes after the `@`.
-2. **Add all mailboxes** that people use at the old provider, and the addresses that lead to others. What has neither is refused once the mail comes here.
-3. **Let the mail come here.**
+2. **Add all mailboxes** that people use at the old provider, or [many from a list](#many-from-a-list), and the addresses that lead to others. What has neither is refused once the mail comes here.
+3. **Fetch the old mail** into each of them, [as below](#mail-from-another-server), and let it go on each hour.
+4. **Let the mail come here.**
    - If the domain's [DNS is here](domains.md), choose **Let the mail come here**. Innkeeper takes the old `MX` record away, and adds this server to your SPF record.
    - If its DNS is elsewhere, the page shows each record with a button to copy it. Enter them at that provider. If there is an SPF record already, change it to what the page shows: there can be only one.
-4. For up to an hour, some mail still arrives at the old provider. **Move the old mail** with a mail program that has both mailboxes: drag the folders over. Then end the contract there.
+5. For up to an hour, and with some senders for a day, mail still arrives at the old provider. It is fetched, too. Two weeks later, the fetching ends by itself. Then end the contract there.
 
 Innkeeper looks every five minutes where the mail goes, and later every hour. **Look again** asks at once.
 
@@ -56,6 +57,38 @@ Each has a size, 1 GiB unless you choose another. All of a project's mail counts
 - **A removed mailbox** goes with all mail in it, after a week for good. It stays in the backups from before.
 - **Every night, all mail is [backed up](backups.md)** with the project, if there is a place for backups. If somebody deleted what they still need, [put the mailbox or one folder back](backups.md#mail): only messages that are missing are added.
 - **`postmaster@` and `abuse@`** of each domain have to exist. If you have neither, they go to the contact address of the server.
+
+### Many from a list
+
+**Add from a list** makes up to 1,000 mailboxes at once. Paste a table, or load it from a file: one mailbox on each line, with commas, semicolons or tabs between the fields. Tables that another panel or a spreadsheet saved as CSV are fine. Only the address is needed.
+
+```text
+Address;Size in GB;Password;Password there
+anna@example.com;5;;her old password
+bert@example.com;;;his old password
+```
+
+1. **Look at the list** shows what each line becomes. Say what the columns are, if Innkeeper did not guess it.
+2. If all mail is to come from one server, enter it. A list can also have a server for each line. Without a column for the password there, the one under *Password* is tried.
+3. **Make the mailboxes.** If a line has something wrong, nothing is made until that is mended.
+4. **Save the passwords** that Innkeeper made. That is possible only now. Give everybody their own, and delete the file.
+
+### Mail from another server
+
+**Fetch mail**, beside a mailbox, brings all that is in a mailbox somewhere else, over IMAP: all folders, with what was read, answered and marked. Enter the server's name as it is in the mail program there, and the user name and password.
+
+- **As long as nobody uses the mailbox here, it becomes what the old one is.** Fetch again, and it has also what was deleted or moved there meanwhile. A mailbox that [came from cPanel](moving-here.md) counts as unused, too.
+- **Once somebody uses it, new messages are added.** Nothing here is changed, deleted, or comes twice. What you deleted here does not come back.
+- **Each hour, for 14 days**, if you want. Innkeeper keeps the password for so long, encrypted, and forgets it then. **Forget the password** does it at once.
+- **Nothing changes on the old server.** Nobody has to change their mail program before the DNS leads here.
+
+| | |
+|---|---|
+| **Google** | [Turn on two-step verification, and make a password for apps](https://support.google.com/accounts/answer/185833). The usual password does not work. A message with several labels comes once for each, and once more in *All Mail* |
+| **Microsoft 365, Outlook.com** | Microsoft [takes no passwords](https://learn.microsoft.com/en-us/exchange/clients-and-mobile-in-exchange-online/deprecation-of-basic-authentication-exchange-online) over IMAP any more. Copy the folders with a mail program that has both mailboxes |
+| **A server without a valid certificate** | Innkeeper sends no password to it. Use the name that is in its certificate, which is often that of the server and not `mail.example.com` |
+| **How long it takes** | As long as the old server needs to send it all: about 15 minutes for 10 GB at 100 Mbit/s. A server fetches for two projects at a time, one mailbox of each. The others wait for their turn |
+| **Calendars and contacts** | They are not in IMAP. Save them there |
 
 ### Passwords
 

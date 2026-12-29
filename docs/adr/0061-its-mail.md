@@ -100,7 +100,7 @@ On 2026-12-28, the code of decisions 13 to 22 ran on Ubuntu 24.04 (Dovecot 2.3.2
 3. When a password was last used.
 4. Fetching over IMAP: the agent's side.
 5. Fetching in the panel, and mailboxes from a list.
-6. The threat note, the guide, and the checks on both systems, with a second mail server that is not Dovecot.
+6. The threat note, the guide, and the checks on both systems, with a second mail server that is not Dovecot (on Ubuntu; AlmaLinux 9 has the Dovecot only).
 
 ## Alternatives considered
 
