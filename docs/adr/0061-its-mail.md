@@ -55,6 +55,8 @@ With Dovecot 2.3.21 on Ubuntu 24.04. The old servers were another Dovecot, with 
 13. **It never writes into the mailbox itself.** Dovecot makes an exact image of the old mailbox, in a folder beside it that nobody uses. From there, our own code takes over:
     - **As long as nobody has used the mailbox here**, it becomes what the image is: with the same numbers, also with what was deleted, moved or marked there meanwhile.
     - **After that, only what is new is added**, and nothing here is changed or deleted. A message that was brought once and deleted here does not come back.
+    - A mailbox that was filled from an archive counts as unused, too, until somebody uses it.
+    - **New messages here get numbers that begin 10,000 further on.** The old server goes on numbering while the DNS changes, and so do we. Otherwise one number would mean two messages for a mail program that has seen both servers, and it would show the wrong one.
 14. **A message is known by what is in it**, not by a number or a name of a file. So nothing comes twice, whether it was in an archive or on the old server, and also if the old server numbers its messages anew.
 15. **Both share the same files** (hard links). The image takes no space of its own.
 16. **It can be repeated**, with one click, or by itself once an hour for up to 14 days. The password is kept sealed for as long, and goes when that is over. After 30 days without a fetch, the image goes, too.
@@ -68,7 +70,7 @@ With Dovecot 2.3.21 on Ubuntu 24.04. The old servers were another Dovecot, with 
 
 19. **Whatever an old server says is hostile.** Dovecot's part runs as the project's mail user, in a sandbox without a network. A small program of ours is beside it in there, and gives it one connection: it speaks TLS, checks the certificate, and passes the bytes on. The connection itself is opened by the agent, outside, which decides where it may lead.
 20. **Only to addresses that are public**, and only to the ports 993 and 143. Otherwise a customer could look around in the host's own network. The address is looked up once, and that one is connected to.
-21. **The password** is in no command line and in no log. It is in a file that only the sandbox has, for as long as it runs.
+21. **The password** is in no command line and in no log. It goes into the sandbox by its standard input, and is only in a file in there, for as long as it runs.
 22. **Limits**: two fetches at a time on a server, one for each project, twelve hours for each. A mailbox that is full takes no more, and says so.
 23. **The list of numbers from an archive** is read by Dovecot as the project's mail user, like the messages. It cannot name files outside of its folder.
 24. The staff and those who may manage the project's mail can do this. No key of a program can.
@@ -80,6 +82,15 @@ With Dovecot 2.3.21 on Ubuntu 24.04. The old servers were another Dovecot, with 
 | Q1 | **What does a second fetch do with a mailbox that is used here already?** | (a) Add only what is new. (b) Make it like the old one again. | **(a)**. With (b), a message that was answered here would vanish. |
 | Q2 | **What fetches?** | (a) Dovecot, into an image of its own, and our code from there. (b) Dovecot, straight into the mailbox, as its documentation has it. (c) A program of our own that speaks IMAP. | **(a)**. (b) lost a message in the trial. (c) would have to learn all that Dovecot knows about bad servers. |
 | Q3 | **May people fetch by themselves?** | (a) Yes, whoever may manage the project's mail. (b) Only the staff. | **(a)**. They know the password, and the host should not. |
+
+## What building it showed
+
+On 2026-12-28, the code of decisions 13 to 22 ran on Ubuntu 24.04 (Dovecot 2.3.21) and AlmaLinux 9 (2.3.16, without SELinux), against a Dovecot with cPanel's names for folders, and on Ubuntu also against Cyrus 3.8.
+
+- 10,000 messages came in one to two seconds over the loopback, and were in the mailbox within another. Each had the same folder, number, marks, date, size and subject as on the old server. So it was after changes there. Fetching again takes less than a second.
+- Dovecot leaves the file with the numbers at *next: 1*, and has the real one in its index, which does not come along. So *10,000 further on* goes by the highest number in the file.
+- Dovecot expands `%` in the setting for the user name, and not in the one for the password. A trial with a password of odd characters showed it.
+- systemd starts nothing as a user without a name, as projects' mail users are. So our program in the sandbox begins as root with no right but that of becoming this user, and does so before it reads anything.
 
 ## In pull requests
 

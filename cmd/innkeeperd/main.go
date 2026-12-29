@@ -20,6 +20,7 @@ import (
 
 	"github.com/yacineoualid/innkeeper/internal/agent"
 	"github.com/yacineoualid/innkeeper/internal/agent/backup"
+	"github.com/yacineoualid/innkeeper/internal/agent/mailfetch"
 	"github.com/yacineoualid/innkeeper/internal/agent/podman"
 	"github.com/yacineoualid/innkeeper/internal/logging"
 	"github.com/yacineoualid/innkeeper/internal/scan"
@@ -93,6 +94,15 @@ func run(args []string) int {
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
 		if err := scan.Main(ctx, args[1:]); err != nil {
+			fmt.Fprintln(os.Stderr, "innkeeperd:", err)
+			return 1
+		}
+		return 0
+	case "mail-fetch":
+		// The agent runs this in a sandbox, as the user of a project's mail (ADR-0061).
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		if err := mailfetch.Main(ctx, args[1:], os.Stdin); err != nil {
 			fmt.Fprintln(os.Stderr, "innkeeperd:", err)
 			return 1
 		}
