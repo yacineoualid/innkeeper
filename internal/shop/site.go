@@ -31,6 +31,8 @@ import (
 const (
 	beginsWordPress = "wordpress"
 	beginsEmpty     = "empty"
+	// beginsBrings is empty, too: they bring the website that they have (ADR-0066).
+	beginsBrings = "brings"
 )
 
 const (
@@ -64,6 +66,8 @@ func (s *Service) wish(ctx context.Context, q *db.Queries, req *shopv1.PlaceOrde
 		return "", "", nil
 	case req.GetBegins() == shopv1.SiteBegins_SITE_BEGINS_WORD_PRESS && wordPress:
 		begins = beginsWordPress
+	case req.GetBegins() == shopv1.SiteBegins_SITE_BEGINS_BRING:
+		begins = beginsBrings
 	default:
 		begins = beginsEmpty
 	}
@@ -347,6 +351,10 @@ func (s *Service) readyText(ctx context.Context, q *db.Queries, o db.Order, w le
 	if err != nil || st.Gone {
 		return "", err
 	}
+	if o.Begins == beginsBrings {
+		// Their domain leads to the old site, and that is right until the new one is there.
+		return paragraphs(fmt.Sprintf(w.bring, s.cfg.PublicURL+"/panel/projects/"+st.ProjectID.String()+"/bring"), w.bringDomain), nil
+	}
 	all := []string{fmt.Sprintf(w.ready, addressOf(o, st))}
 	if o.Begins == beginsWordPress {
 		all = append(all, w.readyWordPress)
@@ -418,8 +426,11 @@ func (s *Service) orderedSite(ctx context.Context, q *db.Queries, o db.Order) (*
 		return nil, nil //nolint:nilnil // nothing is made
 	}
 	out := &shopv1.OrderedSite{Begins: shopv1.SiteBegins_SITE_BEGINS_EMPTY, Domain: o.Domain, DomainLeftOut: o.DomainLeftOut != "", Step: shopv1.SiteStep_SITE_STEP_MONEY}
-	if o.Begins == beginsWordPress {
+	switch o.Begins {
+	case beginsWordPress:
 		out.Begins = shopv1.SiteBegins_SITE_BEGINS_WORD_PRESS
+	case beginsBrings:
+		out.Begins = shopv1.SiteBegins_SITE_BEGINS_BRING
 	}
 	if o.State == orderWaiting {
 		return out, nil
@@ -444,6 +455,10 @@ func (s *Service) orderedSite(ctx context.Context, q *db.Queries, o db.Order) (*
 		return out, nil
 	}
 	out.Step, out.Address = shopv1.SiteStep_SITE_STEP_READY, addressOf(o, st)
+	if o.Begins == beginsBrings {
+		out.ProjectId = st.ProjectID.String()
+		return out, nil
+	}
 	out.Records, err = s.records(ctx, q, o)
 	return out, err
 }

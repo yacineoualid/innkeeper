@@ -61,7 +61,7 @@ Two things can be in the way over there, says the same page. The old host can ha
 
 ### In the shop
 
-20. The order page asks: **Do you have a website already?** (Q4). With *Yes*, the project begins empty, whatever the product says about WordPress, and the page of the order leads to *Bring it here* once it is paid.
+20. The order page asks already how the site begins: with WordPress, or empty. **With the website that I have** is a third answer to that (Q4), and no question of its own. Then the project begins empty, and the page of the order and the email lead to *Bring your site here*. They say to leave the domain as it is until then, and do not list its new records as they do otherwise.
 21. The domain that they enter leads to the old host, of course. The order takes it as it does today: it comes to the site once it leads here.
 
 ## Questions for the owner (decided as recommended, 2026-12-29)
@@ -71,7 +71,7 @@ Two things can be in the way over there, says the same page. The old host can ha
 | Q1 | **Into which project?** | (a) Into an empty one, which keeps its name; names of databases change, and we write them into the settings. (b) A new one with the old account's name takes the place of the empty one. (c) Into any project, beside what is there. | **(a)**. With (b), no name changes, but a dozen tables point to a project, and other programs know its ID. Whatever is forgotten there is a customer without what they paid for. With (c), two sites want the same names and folders, and somebody has to decide that who has never heard of it. |
 | Q2 | **On or off at the beginning?** | (a) On, where customers are let in. (b) Off, until the host turns it on. | **(a)**. Reading is locked away since this slice, and all else has the limits of the project. A host who does not know of it would answer tickets instead. |
 | Q3 | **Who opens the site?** | (a) The customer. (b) The staff, after a look. | **(a)**. It is theirs, and the old one still runs. Nobody comes here before they change their DNS. |
-| Q4 | **Does the shop ask?** | (a) Yes, one question with two answers. (b) No, the panel offers it afterwards. | **(a)**. Whoever has a site and gets a new WordPress has to remove that first. |
+| Q4 | **Does the shop ask?** | (a) Yes, with one more answer to how the site begins. (b) No, the panel offers it afterwards. | **(a)**. Whoever has a site and gets a new WordPress has to remove that first. |
 
 ## How
 

@@ -142,10 +142,11 @@ export function SiteWish({
   language: Language;
 }) {
   const w = shopWords[language];
-  if (!goods.site || (!asksDomain && !goods.wordPress)) return null;
+  const choice = goods.wordPress || goods.bring;
+  if (!goods.site || (!asksDomain && !choice)) return null;
   return (
-    <Part title={goods.wordPress ? undefined : w.begins}>
-      {goods.wordPress && (
+    <Part title={choice ? undefined : w.begins}>
+      {choice && (
         <ChoiceGroup
           legend={w.begins}
           name="begins"
@@ -153,7 +154,12 @@ export function SiteWish({
           value={begins}
           onChange={onBegins}
           choices={[
-            { value: SiteBegins.WORD_PRESS, label: w.wordPress, hint: w.wordPressHint },
+            ...(goods.wordPress
+              ? [{ value: SiteBegins.WORD_PRESS, label: w.wordPress, hint: w.wordPressHint }]
+              : []),
+            ...(goods.bring
+              ? [{ value: SiteBegins.BRING, label: w.bring, hint: w.bringHint }]
+              : []),
             { value: SiteBegins.EMPTY, label: w.empty, hint: w.emptyHint },
           ]}
         />

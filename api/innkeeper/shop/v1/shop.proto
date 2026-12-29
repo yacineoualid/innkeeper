@@ -164,6 +164,8 @@ message Goods {
   // Its order makes a site, and that can begin with WordPress.
   bool site = 7;
   bool word_press = 8;
+  // They can bring a website that they have somewhere else (ADR-0066).
+  bool bring = 9;
 }
 
 // SiteBegins is how a new site begins.
@@ -173,6 +175,8 @@ enum SiteBegins {
   SITE_BEGINS_WORD_PRESS = 1;
   // With a page that says that it is there.
   SITE_BEGINS_EMPTY = 2;
+  // Empty, too, until they bring the website that they have somewhere else.
+  SITE_BEGINS_BRING = 3;
 }
 
 // Offer is what something costs for a period.
@@ -431,6 +435,8 @@ message OrderedSite {
   bool domain_left_out = 6;
   // It takes longer than usual. The staff know of it.
   bool late = 7;
+  // Once it is ready, and they bring their website: the project for it.
+  string project_id = 8;
 }
 
 message DomainRecord {

@@ -4,6 +4,8 @@ An account of cPanel becomes a project: its websites, mail, databases, scheduled
 
 **For a whole server**, let Innkeeper [fetch its accounts by itself](moving-a-server.md), and what changes there meanwhile, too. This guide is for a single account from its archive. What becomes of each part is the same.
 
+**Your customers can do it, too**, without you: see [below](#8-customers-bring-their-sites-themselves).
+
 > **This is new.** Nobody has moved a real account with it yet, only [made-up ones](../testing.md). Look at each site before it goes live. And please send us [a report of the form of your archives](cpanel-form.md), which names nobody: it shows us what we have not thought of.
 
 You need the role owner or administrator on the [staff](staff-and-roles.md).
@@ -104,6 +106,30 @@ The settings of mail programs change only if they have the name of the old serve
 ## 7. Tidy up
 
 On **Moves**, choose **Delete** beside the archive. The project stays. Keep the account on the old server for some weeks, until you are sure.
+
+## 8. Customers bring their sites themselves
+
+Whoever orders hosting has a website somewhere else, more often than not. cPanel lets every customer make a full backup of their own account. So they can bring it here on a Sunday evening, and nobody of you has to do anything ([ADR-0066](../adr/0066-bringing-ones-own-site.md)).
+
+**What they do**: they open their empty project, and choose **Bring your site here**. The page says how to get the backup out of cPanel. They upload it, read what comes along, and choose **Bring it here**. Then they look at their sites, and **Go live** themselves. After that, the page says for each domain what to change: your name servers, if the domain's records are here, or each record with its old and new value.
+
+In [the shop](shop.md#what-people-see), they can say so when they order: **With the website that I have**.
+
+| | |
+|---|---|
+| **Into which project** | One that is empty: no databases, no mail, no apps, no jobs, no FTP accounts, and one site at most, which gives way. All else is named on the page. It stays the same project, with its name and its plan |
+| **How much** | What their plan has room for. If the account has more, the list says so, and they can leave domains out or ask you. A file can have as much as the plan has in space, and 50 GB at most. A tenth of the server's disk stays free, whatever comes |
+| **Names of databases** | They change with the project's name, and Innkeeper writes them into the settings of the sites, as for [your own moves](#2-look-into-it) |
+| **Domains** | They count as if the customer had entered them. One that somebody else here has does not come. The customer reads that somebody has it, and not who |
+| **How often** | One backup at a time for each customer, and five in a day |
+| **When many come at once** | A server fills one project of a customer at a time. Your own moves go first |
+| **If the line breaks** | They choose the same file again, and it goes on from there |
+| **If they think again** | **Give it up** empties the project, and it is as it was. The old host does not notice any of it |
+| **The backup** | It has passwords in it. So it is deleted seven days after going live, or 14 days after the upload if nothing came of it. They can delete it at once |
+
+**What you see**: *Moves* has what customers bring, with *brought by its customer*. Open one to read its list and how far it is. You can give it up for them, such as if they ask you to. What becomes of it otherwise is theirs to say.
+
+**If you would rather do it yourself**, turn it off under **Settings → Customers bring their sites**. The page then sends them to you.
 
 ## What to know
 

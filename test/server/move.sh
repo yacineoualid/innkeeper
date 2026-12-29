@@ -8,14 +8,23 @@
 #   move.sh move-plant NAME UID DOMAIN OTHER OTHERS-DOMAIN
 #       puts four archives into the server's folder: of the account NAME, of OTHER, whose owner wants
 #       what NAME has, of "sly", which writes through a link, and of "slow", which takes minutes to read
-#   move.sh move-closed NAME UID DOMAIN    all is there, and nobody sees it yet: sites and jobs wait
-#   move.sh move-mail NAME UID DOMAIN      its mailboxes, with the old passwords, before the DNS changes
-#   move.sh move-live NAME UID DOMAIN      its sites, database, certificate, SSH key, job and DNS
+#   move.sh move-closed NAME UID DOMAIN [WAS]
+#       all is there, and nobody sees it yet: sites and jobs wait. With WAS, the account was called so
+#       at the old server, and the project has another name
+#   move.sh move-mail NAME UID DOMAIN [WAS]
+#       its mailboxes, with the old passwords, before the DNS changes
+#   move.sh move-live NAME UID DOMAIN [WAS]
+#       its sites, database, certificate, SSH key, job and DNS
 #   move.sh move-hostile OTHER UID OTHERS-DOMAIN NAME DOMAIN
 #       the other account got nothing but its own
 #   move.sh move-reader NAME UID           what reads "slow" just now has nothing else (ADR-0066)
 #   move.sh move-unread NAME UID           nothing reads any more, and nothing is left of that
 #   move.sh move-secrets NAME UID          what is secret in the archives is written nowhere
+#   move.sh bring-key NAME UID             prints the SSH key for an archive that a customer uploads
+#   move.sh bring-here NAME UID DOMAIN WAS
+#       the archive that a customer uploaded lies where nobody else gets at it (ADR-0066)
+#   move.sh bring-emptied NAME UID WAS     they gave it up: nothing of the account is left
+#   move.sh bring-gone NAME UID            no archive of a customer is left
 #   move.sh move-gone NAME UID             the projects are gone, and with them all that came along
 #
 # Never run it on a server that matters.
@@ -24,6 +33,7 @@ export LC_ALL=C.UTF-8
 
 here=$(dirname "$(readlink -f "$0")")
 arrivals=/var/lib/innkeeper/agent/arrivals
+uploads=/var/lib/innkeeper/agent/uploads
 work=/var/lib/ik-server-checks/moves
 mark=/var/tmp/ik-moved-
 nameserver=127.0.0.1
@@ -42,7 +52,7 @@ has() {
 	if [[ $2 == *"$3"* ]]; then ok "$1: $3"; else fail "$1: got '${2:0:400}', want '$3' in it"; fi
 }
 usage() {
-	sed -n '8,21p' "$0" >&2
+	sed -n '8,28p' "$0" >&2
 	exit 2
 }
 [[ $EUID -eq 0 ]] || {
@@ -128,8 +138,8 @@ move-plant)
 	ok "four archives lie in $arrivals"
 	;;
 move-closed)
-	(($# == 4)) || usage
-	domain=$4
+	(($# == 4 || $# == 5)) || usage
+	domain=$4 was=${5:-$name}
 	for d in "$domain" "second-$domain"; do
 		out=$(awaited "$d" 503)
 		if [[ $out == *" 503" && $out != *"<h1>$d"* ]]; then ok "https://$d/ is closed to visitors, with the archive's certificate"; else fail "https://$d/: $out"; fi
@@ -139,20 +149,20 @@ move-closed)
 	for x in mail etc logs .cpanel .ssh; do
 		[[ -e /home/$name/$x ]] && fail "/home/$name/$x came along"
 	done
-	expect "its home, seen from the old place" "$(caged /bin/sh -c "ls /home2; ls /home2/$name/public_html/config.php" | paste -sd' ')" "$name /home2/$name/public_html/config.php"
+	expect "its home, seen from the old place" "$(caged /bin/sh -c "ls /home2; ls /home2/$was/public_html/config.php" | paste -sd' ')" "$was /home2/$was/public_html/config.php"
 	sleep 61 # a minute passes for its job
 	if [[ -e /home/$name/cron.log ]]; then fail "its job ran before anybody said so"; else ok "its job waits"; fi
-	expect "guests in its database" "$(root_sql "SELECT COUNT(*), (SELECT name FROM ${name}_shop.first_guest) FROM ${name}_shop.guests" | tr '\t' ' ')" "500 Guest 1 of ${name}_shop"
+	expect "guests in its database" "$(root_sql "SELECT COUNT(*), (SELECT name FROM ${name}_shop.first_guest) FROM ${name}_shop.guests" | tr '\t' ' ')" "500 Guest 1 of ${was}_shop"
 	expect "whose rights its view has" "$(root_sql "SELECT DEFINER FROM information_schema.VIEWS WHERE TABLE_SCHEMA = '${name}_shop'")" "ik_own_${name}_shop@localhost"
 	expect "users of its databases that may use them" "$(root_sql "SELECT COUNT(DISTINCT GRANTEE, TABLE_SCHEMA) FROM information_schema.SCHEMA_PRIVILEGES WHERE GRANTEE LIKE '''${name}\_%''@''localhost'''")" 2
 	expect "guests in its other database" "$(root_sql "SELECT COUNT(*) FROM \`${name}_Old-1\`.guests")" 3
-	if [[ -f $work/stats.dump ]]; then
+	if [[ -f $work/stats.dump && $was == "$name" ]]; then
 		expect "visits in its PostgreSQL database" "$(pg psql -p 5433 -qAt -d "${name}_stats" -c 'SELECT n FROM visits' 2>&1)" 1234
 	fi
 	;;
 move-mail)
-	(($# == 4)) || usage
-	domain=$4
+	(($# == 4 || $# == 5)) || usage
+	domain=$4 was=${5:-$name}
 	for _ in $(seq 1 60); do
 		out=$(mail "info@$domain" count INBOX || true)
 		[[ $out == 3 ]] && break
@@ -170,15 +180,15 @@ move-mail)
 	expect "who can read the messages" "$(find "/home/.innkeeper/mail/$name" -mindepth 2 \( -type d -o -path '*/cur/*' -o -path '*/new/*' \) -printf '%m %y\n' | sort -u | paste -sd,)" "600 f,700 d"
 	expect "whose they are" "$(find "/home/.innkeeper/mail/$name" -mindepth 1 -printf '%U\n' | sort -u | paste -sd,)" "$((900000000 + uid - 100000))"
 	expect "what is left of the gathering" "$(find "/home/.innkeeper/mail/$name" -maxdepth 1 -name '.restore-*' | wc -l)" 0
-	has "its answer while away" "$(cat "/home/.innkeeper/mail/$name"/*/own-rules/webmail.sieve)" "Back in June, says $name."
+	has "its answer while away" "$(cat "/home/.innkeeper/mail/$name"/*/own-rules/webmail.sieve)" "Back in June, says $was."
 	expect "its password" "$(core_sql "SELECT p.name || ' ' || left(p.hash, 21) FROM mail_passwords p JOIN mailboxes b ON b.id = p.mailbox_id JOIN mail_domains d ON d.id = b.domain_id WHERE d.name = '$domain' AND d.removed_at IS NULL AND b.name = 'info'")" "From the old server {CRYPT}\$6\$inkpflaume\$"
 	if command -v dig >/dev/null && [[ -n $(dig +short +time=2 +tries=1 "@$nameserver" "$domain" SOA 2>/dev/null) ]]; then
 		has "the key that signed its mail before" "$(dig +short +time=3 "@$nameserver" "default._domainkey.$domain" TXT)" "v=DKIM1; k=rsa; p=MII"
 	fi
 	;;
 move-live)
-	(($# == 4)) || usage
-	domain=$4
+	(($# == 4 || $# == 5)) || usage
+	domain=$4 was=${5:-$name}
 	for d in "$domain" "www.$domain" "blog.$domain"; do
 		has "https://$d/" "$(awaited "$d" 200)" "<h1>${d#www.}</h1><p>PHP 8</p> 200"
 	done
@@ -186,7 +196,7 @@ move-live)
 	second=second-$domain
 	has "https://$second/" "$(awaited "$second" 200)" "<h1>${second//./}.$domain</h1><p>PHP 8</p> 200"
 	out=$(visit "$domain" /guests.php || true)
-	has "a page that needs the database, with the old password and the old path" "$out" "<li>Guest 500 of ${name}_shop</li>"
+	has "a page that needs the database, with the old password and the old path" "$out" "<li>Guest 500 of ${was}_shop</li>"
 	has "an old program" "$(visit "$domain" /old.phtml || true)" "old 42  200"
 	out=$(visit "$domain" /source.phps || true)
 	if [[ $out == *" 403" && $out != *"of the source"* ]]; then ok "the source of a program is not sent"; else fail "source.phps: $out"; fi
@@ -195,7 +205,7 @@ move-live)
 	has "a redirect of its .htaccess file" "$(visit "$domain" /old || true)" " 301"
 	has "a name with spaces and letters of another language" "$(visit "$domain" "/ein%20sch%C3%B6ner%20Name/bild.txt" || true)" "a picture  200"
 	port=$(sshd -T -C "user=root,host=localhost,addr=127.0.0.1" 2>/dev/null | awk '$1 == "port" && !p {p = $2} END {print p}')
-	out=$(timeout 30 ssh -i "$work/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -p "$port" "$name@127.0.0.1" "head -c 5 /home2/$name/public_html/config.php" 2>&1 || true)
+	out=$(timeout 30 ssh -i "$work/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -p "$port" "$name@127.0.0.1" "head -c 5 /home2/$was/public_html/config.php" 2>&1 || true)
 	expect "its owner's SSH key, and the old path" "$out" "<?php"
 	if command -v dig >/dev/null && [[ -n $(dig +short +time=2 +tries=1 "@$nameserver" "$domain" SOA 2>/dev/null) ]]; then
 		expect "a record that somebody made at the old server" "$(dig +short +time=3 "@$nameserver" "shop.$domain" CNAME)" shops.example.net.
@@ -207,7 +217,7 @@ move-live)
 		[[ -s /home/$name/cron.log ]] && break
 		sleep 1
 	done
-	expect "its job, with PHP" "$(head -1 "/home/$name/cron.log" 2>/dev/null)" "8 token-of-$name"
+	expect "its job, with PHP" "$(head -1 "/home/$name/cron.log" 2>/dev/null)" "8 token-of-$was"
 	# Its FTP programs go on with the logins that they have, where the server has FTP.
 	if [[ -f /etc/innkeeper/ftp/settings.json ]]; then
 		"$(dirname "$0")/ftp.sh" ftp-old "$name" "$uid" "$name" . || failures=$((failures + 1))
@@ -289,18 +299,61 @@ move-unread)
 	expect "archives that a program has open" "$(find /proc/[0-9]*/fd -lname "$arrivals/*" -printf '%p ' 2>/dev/null || true)" ""
 	;;
 move-secrets)
-	(($# == 3)) || usage
-	for secret in "it's a secret of $name" "nobody knows $name" "token-of-$name" "BEGIN PRIVATE KEY" "says $name"; do
+	(($# == 3 || $# == 4)) || usage
+	was=${4:-$name}
+	for secret in "it's a secret of $was" "nobody knows $was" "token-of-$was" "BEGIN PRIVATE KEY" "says $was"; do
 		# But for the archives themselves, the agent's own key, and what each project is to have,
 		# which has the commands of its jobs.
-		out=$(grep -rlF --exclude-dir=arrivals --exclude=node.pem --exclude=desired.json -- "$secret" /var/lib/innkeeper/moves /var/lib/innkeeper/agent 2>/dev/null | paste -sd' ') || true
+		out=$(grep -rlF --exclude-dir=arrivals --exclude-dir=uploads --exclude=node.pem --exclude=desired.json -- "$secret" /var/lib/innkeeper/moves /var/lib/innkeeper/agent 2>/dev/null | paste -sd' ') || true
 		expect "files of the server with '$secret'" "$out" ""
 		expect "'$secret' in the journal" "$(journalctl -u 'innkeeper*' --since -2h -o cat | grep -cF -- "$secret" || true)" 0
 	done
 	dumped=$(cd / && runuser -u innkeeper -- pg_dump -d innkeeper -t moves -t audit_events)
-	for secret in "it's a secret of $name" "nobody knows $name" caching_sha2; do
+	for secret in "it's a secret of $was" "nobody knows $was" caching_sha2; do
 		if grep -qF -- "$secret" <<<"$dumped"; then fail "'$secret' is in the database"; else ok "'$secret' is not in the database"; fi
 	done
+	;;
+bring-key)
+	(($# == 3)) || usage
+	install -d -m 0700 "$work"
+	[[ -f $work/key ]] || ssh-keygen -q -t ed25519 -N '' -C "$name@laptop" -f "$work/key"
+	cat "$work/key.pub"
+	;;
+bring-here)
+	(($# == 5)) || usage
+	domain=$4 was=$5
+	expect "the folder for uploads" "$(stat -c '%U %a' "$uploads")" "root 700"
+	found=("$uploads"/*)
+	expect "archives in it, whose, and who may read them" "$(stat -c '%U %a' "${found[@]}" 2>&1 | paste -sd,)" "root 600"
+	# The authorities that signed its certificates.
+	for of in "$domain" "second-$domain" "blog.$domain"; do
+		tar -xzOf "${found[0]}" "cpmove-$was/apache_tls/$of" | tac | sed '/BEGIN CERTIFICATE/q' | tac >"$work/$of.ca"
+	done
+	cp "$work/$domain.ca" "$work/www.$domain.ca"
+	;;
+bring-emptied)
+	(($# == 4)) || usage
+	was=$4
+	# The control plane has forgotten its databases already, and the server follows.
+	for _ in $(seq 1 60); do
+		[[ $(root_sql "SELECT (SELECT COUNT(*) FROM information_schema.SCHEMATA WHERE SCHEMA_NAME LIKE '${name}\_%') + (SELECT COUNT(*) FROM mysql.global_priv WHERE User LIKE '${name}\_%')") == 0 ]] && break
+		sleep 1
+	done
+	expect "what is left of the account's files" "$(find "/home/$name" -xdev \( -name config.php -o -name large.bin -o -name cron.php -o -name '.innkeeper-*' \) -printf '%P ')" ""
+	expect "its databases" "$(root_sql "SELECT COUNT(*) FROM information_schema.SCHEMATA WHERE SCHEMA_NAME LIKE '${name}\_%'")" 0
+	expect "users of its databases" "$(root_sql "SELECT COUNT(*) FROM mysql.global_priv WHERE User LIKE '${name}\_%'")" 0
+	expect "messages of its mailboxes" "$(find "/home/.innkeeper/mail/$name" -type f \( -path '*/cur/*' -o -path '*/new/*' \) 2>/dev/null | wc -l)" 0
+	if [[ -e /home2/$was ]]; then fail "/home2/$was is there for everybody"; else ok "nothing is at /home2/$was"; fi
+	expect "archives that customers uploaded" "$(find "$uploads" -mindepth 1 | paste -sd' ')" ""
+	;;
+bring-gone)
+	(($# == 3)) || usage
+	for _ in $(seq 1 30); do
+		left=$(find "$uploads" -mindepth 1 | paste -sd' ')
+		[[ -z $left ]] && break
+		sleep 1
+	done
+	expect "archives that customers uploaded" "$left" ""
 	;;
 move-gone)
 	(($# == 3)) || usage

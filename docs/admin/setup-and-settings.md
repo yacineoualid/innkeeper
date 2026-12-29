@@ -99,6 +99,10 @@ Each site has an address from the start, so that it can be seen before a domain 
 - **Certificates**: if the domain's DNS is [here](domains.md), and belongs to you and not to a customer, one certificate is for all of them, and the first visitor waits for nothing. Otherwise each site gets its own. Let's Encrypt gives [50 a week for one domain](https://letsencrypt.org/docs/rate-limits/).
 - **Customers** cannot add a name below the domain to their sites, nor the domain itself.
 
+## Customers bring their sites
+
+Under **Settings → Customers bring their sites**, you say who moves the websites of new customers here: they do it themselves, with the backup that their old cPanel makes, or you do it for them. They can, unless you turn it off. What it is like for them, and what holds them to their plan, is in [Move accounts here](moving-here.md#8-customers-bring-their-sites-themselves).
+
 ## Innkeeper itself
 
 Below the place for backups, Settings shows how Innkeeper itself is backed up. An owner can download the **recovery kit** there, which opens the backups when the server is lost. See [Innkeeper's own backup, and the recovery kit](recovery.md).

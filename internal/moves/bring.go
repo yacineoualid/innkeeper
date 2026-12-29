@@ -90,19 +90,10 @@ func (s bringing) caller(ctx context.Context, project string) (caller, error) {
 	return caller{p, auth.PeerAddr(ctx), s.cfg.Now(), id, p.Can(auth.PermProjectsManage)}, nil
 }
 
-// letIn reports whether customers may bring their sites.
-func letIn(ctx context.Context, q *db.Queries) (bool, error) {
-	set, err := q.BringSettings(ctx)
-	if store.IsNotFound(err) {
-		return true, nil
-	}
-	return set.LetIn, err
-}
-
 // notPossible is why nothing can be brought into a project now, as a sentence; empty if it can.
 func (s bringing) notPossible(ctx context.Context, q *db.Queries, a db.HostingAccount, c caller) (string, error) {
 	if !c.staff {
-		if may, err := letIn(ctx, q); err != nil || !may {
+		if may, err := hosting.CustomersBring(ctx, q); err != nil || !may {
 			return "Sites are brought here by your host. Ask them.", err
 		}
 	}
@@ -656,7 +647,7 @@ func (s bringing) giveUp(ctx context.Context, c caller) error {
 
 // ReadBringSettings implements movesv1connect.BringServiceHandler.
 func (s bringing) ReadBringSettings(ctx context.Context, _ *movesv1.ReadBringSettingsRequest) (*movesv1.ReadBringSettingsResponse, error) {
-	may, err := letIn(ctx, s.store.Queries())
+	may, err := hosting.CustomersBring(ctx, s.store.Queries())
 	if err != nil {
 		return nil, s.fail(ctx, "read whether customers bring their sites", err)
 	}
@@ -671,7 +662,7 @@ func (s bringing) SetBringSettings(ctx context.Context, req *movesv1.SetBringSet
 	}
 	ip, now := auth.PeerAddr(ctx), s.cfg.Now()
 	err := s.store.Tx(ctx, func(q *db.Queries) error {
-		had, err := letIn(ctx, q)
+		had, err := hosting.CustomersBring(ctx, q)
 		if err != nil || had == req.GetCustomers() {
 			return err
 		}

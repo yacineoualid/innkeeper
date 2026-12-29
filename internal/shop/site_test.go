@@ -241,6 +241,47 @@ func (h *openShop) orders() []*shopv1.Order {
 	return res.GetOrders()
 }
 
+// TestOrderThatBrings: whoever has a website gets an empty project for it, and the way to bring it
+// there. Nobody tells them to change their domain before that.
+func TestOrderThatBrings(t *testing.T) {
+	h := newShop(t)
+	host := withHost(h)
+	project := uuid.New()
+	host.state.Step, host.state.ProjectID = hosting.StepAnswer, project
+	placed := h.begins("en", shopv1.SiteBegins_SITE_BEGINS_BRING, "annas-bakery.de", nil)
+	h.pays(placed.GetToken(), goodCard)
+	h.finish(placed.GetToken())
+	h.post()
+	h.step()
+	h.step()
+	if len(host.made) != 1 || host.made[0].WordPress {
+		t.Errorf("made %+v", host.made)
+	}
+	site := h.finish(placed.GetToken()).GetSite()
+	if site.GetBegins() != shopv1.SiteBegins_SITE_BEGINS_BRING || site.GetStep() != shopv1.SiteStep_SITE_STEP_READY || site.GetProjectId() != project.String() || len(site.GetRecords()) != 0 {
+		t.Errorf("they see %v", site)
+	}
+	sent := h.post()
+	if len(sent) != 1 || sent[0].Subject != "Now bring your site here" || !strings.Contains(sent[0].Text, "https://panel.example.com/panel/projects/"+project.String()+"/bring") ||
+		!strings.Contains(sent[0].Text, "Leave your domain as it is for now") || strings.Contains(sent[0].Text, "192.0.2.10") {
+		t.Errorf("sent %v", sent)
+	}
+	// The shop offers it as long as the host lets customers do it.
+	offers := func() bool {
+		t.Helper()
+		front, err := h.s.ReadShopfront(h.stranger(), &shopv1.ReadShopfrontRequest{Language: "en"})
+		h.ok("read the shop", err)
+		return slices.ContainsFunc(front.GetGoods(), func(g *shopv1.Goods) bool { return g.GetBring() })
+	}
+	if !offers() {
+		t.Error("the shop does not offer it")
+	}
+	h.ok("turn it off", h.st.Queries().SaveBringSettings(h.ctx, db.SaveBringSettingsParams{Now: h.now}))
+	if offers() {
+		t.Error("the shop offers it although the host does not want that")
+	}
+}
+
 // TestSiteAtItsDomain: a domain that leads here is the site's from the start.
 func TestSiteAtItsDomain(t *testing.T) {
 	h := newShop(t)

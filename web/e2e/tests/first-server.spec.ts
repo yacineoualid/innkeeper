@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 import {
   type Browser,
@@ -140,6 +144,14 @@ const arriving = {
   uid: "",
   other: "e2emallet",
   others: "mallet.iktest",
+};
+/** A customer who brings their own site: it was the account "berta" at their old host. */
+const bringing = {
+  customer: "Bertas Backstube",
+  owner: { name: "Berta", email: "berta@backstube.example" },
+  project: "e2ebring",
+  was: "berta",
+  domain: "berta.iktest",
 };
 /** A server that still runs, with two accounts. The home of the second one has traps. */
 const running = {
@@ -4113,6 +4125,118 @@ async function removeMoved(project: string, uid: string) {
   await confirmIfAsked(() => expect(item).toHaveCount(0, { timeout: 2_000 }), 120_000);
   systemCheck("move-gone", project, uid);
 }
+
+// ADR-0066. Nobody of the staff does anything for them.
+test("lets a customer bring their own site from their old host", async ({ browser }) => {
+  test.skip(!canCheckSystem || siteState !== "Ready", "IK_SYSTEM_CHECK is not set, or no edge");
+  test.setTimeout(15 * 60_000);
+  const { customer, owner, project, was, domain } = bringing;
+  const theirs = await ensureAccount(project);
+  await openCustomers();
+  await page.getByLabel("Name", { exact: true }).fill(customer);
+  await page.getByLabel("Owner's email address").fill(owner.email);
+  await confirmed(
+    page,
+    () => page.getByRole("button", { name: "Add customer" }).click(),
+    page.getByText(`Send this link to ${owner.email}`),
+  );
+  const invitation = await page.getByLabel("Invitation link").inputValue();
+  await page.getByRole("link", { name: customer, exact: true }).click();
+  await page
+    .getByLabel("A project that is there already", { exact: true })
+    .selectOption({ label: project });
+  await confirmed(
+    page,
+    () => page.getByRole("button", { name: `Give it to ${customer}` }).click(),
+    page.getByRole("list", { name: "Projects" }).getByRole("link", { name: project, exact: true }),
+  );
+
+  // The backup that their old host makes, with a file that needs more than one part.
+  const folder = mkdtempSync(join(tmpdir(), "ik-bring-"));
+  const file = join(folder, `backup-12.29.2026_10-00-00_${was}.tar.gz`);
+  writeFileSync(join(folder, "key.pub"), systemCheck("bring-key", project, theirs));
+  execFileSync(fileURLToPath(new URL("../../../dist/tools/cpmove", import.meta.url)), [
+    ...["account", file, was, domain, join(folder, "key.pub"), "", "3"],
+  ]);
+
+  const berta = await accept(browser, invitation, owner);
+  await berta.goto("/panel");
+  await berta
+    .getByRole("list", { name: "Projects" })
+    .getByRole("link", { name: project, exact: true })
+    .click();
+  await berta.getByRole("link", { name: "Bring your site here" }).click();
+  await expect(berta.getByText("Have cPanel make a full backup.")).toBeVisible();
+  await expectAccessible(berta, "bringing one's own site");
+  const choose = () => berta.getByLabel("Your backup").setInputFiles(file);
+
+  // Her connection breaks after the first part. She goes on later.
+  let parts = 0;
+  const sending = /BringService\/UploadPart$/;
+  await berta.route(sending, (route) => (parts++ === 0 ? route.continue() : route.abort()));
+  await choose();
+  await expect(berta.getByText(/^Nobody answers just now/)).toBeVisible({ timeout: 30_000 });
+  await berta.getByRole("button", { name: "Pause" }).click();
+  await expect(berta.getByText(/^1\.0 MiB of 3\.\d MiB are here/)).toBeVisible({ timeout: 60_000 });
+  await berta.unroute(sending);
+  await choose();
+
+  const comes = berta.getByRole("region", { name: "Databases", exact: true });
+  await expect(comes.getByText(`It is ${project}_shop here`)).toBeVisible({ timeout: 60_000 });
+  systemCheck("bring-here", project, theirs, domain, was);
+  await expectAccessible(berta, "what comes along with one's own site");
+  const bring = async () => {
+    await berta.getByLabel("Time zone of your jobs").fill("Europe/Paris");
+    await expect(berta.getByText(/\* \* \* \* \* \(Europe\/Paris\)/)).toBeVisible();
+    await berta.getByRole("button", { name: "Bring it here" }).click();
+    await expect(berta.getByText("Your site is here, and nobody else sees it")).toBeVisible({
+      timeout: 5 * 60_000,
+    });
+  };
+  await bring();
+
+  // She thinks again. The project is as it was, and she can begin anew.
+  await berta.getByRole("button", { name: "Give it up" }).click();
+  await berta.getByRole("button", { name: `Empty ${project}` }).click();
+  await expect(berta.getByText("Have cPanel make a full backup.")).toBeVisible({
+    timeout: 2 * 60_000,
+  });
+  systemCheck("bring-emptied", project, theirs, was);
+  await choose();
+  await expect(comes.getByText(`It is ${project}_shop here`)).toBeVisible({ timeout: 60_000 });
+  await bring();
+
+  // Her databases have other names here, and the settings of her site know that.
+  await expect(berta.getByText(/names? (was|were) changed in the settings/)).toBeVisible();
+  await expect(berta.getByText(/^They could not be compared/)).toBeVisible({ timeout: 4 * 60_000 });
+  await expectAccessible(berta, "what came of one's own site");
+  systemCheck("move-closed", project, theirs, domain, was);
+  systemCheck("move-mail", project, theirs, domain, was);
+  await page.goto("/console/moves");
+  const seen = page.getByRole("list", { name: "Moved here" }).getByRole("listitem");
+  await expect(seen.filter({ hasText: "brought by its customer" }).first()).toContainText(project);
+
+  await berta.getByRole("button", { name: "Go live" }).click();
+  await expect(berta.getByText("Your site is live here")).toBeVisible();
+  const domains = berta.getByRole("list", { name: "Your domains" });
+  await expect(domains.getByText(domain, { exact: true })).toBeVisible({ timeout: 90_000 });
+  await expectAccessible(berta, "what to change for one's domains");
+  systemCheck("move-live", project, theirs, domain, was);
+  systemCheck("move-secrets", project, theirs, was);
+  await berta.getByRole("button", { name: "Delete the backup now" }).click();
+  await expect(berta.getByRole("button", { name: "Delete the backup now" })).toHaveCount(0);
+  systemCheck("bring-gone", project, theirs);
+
+  await removeMoved(project, theirs);
+  await openCustomers();
+  await page.getByRole("link", { name: customer, exact: true }).click();
+  await page.getByRole("button", { name: "Remove customer" }).click();
+  await confirmed(
+    page,
+    () => page.getByRole("button", { name: `Remove ${customer}` }).click(),
+    page.getByRole("heading", { name: "Customers", level: 1 }),
+  );
+});
 
 // ADR-0063. The old server is a copy of this system that says it has cPanel (source.sh).
 test("brings the accounts of a running server here, and switches them over", async () => {

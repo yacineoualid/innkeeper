@@ -400,6 +400,45 @@ describe("an order", () => {
     });
   });
 
+  it("lets somebody bring the website that they have, where the host does", async () => {
+    stripe();
+    const goods = front.goods[0];
+    if (!goods) throw new Error("nothing is on sale");
+    const s = server();
+    const left: string[] = [];
+    const page = (change: object) =>
+      render(
+        <OrderPage
+          client={s.client}
+          front={create(ReadShopfrontResponseSchema, {
+            ...front,
+            goods: [{ ...goods, ...change }],
+          })}
+          productId="p1"
+          period=""
+          voucher=""
+          language="en"
+          pause={1}
+          leave={(url) => left.push(url)}
+        />,
+      );
+    const without = page({ wordPress: false });
+    await button();
+    expect(screen.queryByRole("radio", { name: "With the website that I have" })).toBeNull();
+    without.unmount();
+    // Without WordPress, there are still two ways.
+    page({ wordPress: false, bring: true });
+    await button();
+    expect(screen.queryByRole("radio", { name: "With WordPress" })).toBeNull();
+    expect(screen.getByRole("radio", { name: "Empty" })).toBeChecked();
+    fireEvent.click(screen.getByRole("radio", { name: "With the website that I have" }));
+    whoAnnaIs();
+    for (const box of [/^I agree to/, /^Please begin/]) fireEvent.click(screen.getByLabelText(box));
+    fireEvent.click(await button());
+    await waitFor(() => expect(left).toHaveLength(1));
+    expect(s.calls.placed[0]).toMatchObject({ begins: SiteBegins.BRING });
+  });
+
   it("asks nothing about a site where there is none, or no WordPress", async () => {
     stripe();
     const goods = front.goods[0];
@@ -668,6 +707,28 @@ describe("after an order", () => {
       "href",
       "/store?language=en",
     );
+  });
+
+  it.each([
+    [OrderAccount.THERE, "/panel/projects/p7/bring"],
+    [OrderAccount.UNSPECIFIED, undefined],
+  ])("leads to where they bring their website, with the account %s", async (account, href) => {
+    const site = {
+      begins: SiteBegins.BRING,
+      step: SiteStep.READY,
+      address: "https://calm-otter.sites.example.com",
+      projectId: "p7",
+    };
+    const { container } = done(
+      server(undefined, [{ state: OrderState.ACCEPTED, account, site }]),
+      false,
+    );
+    expect(await screen.findByText("The place for your site is ready")).toBeVisible();
+    expect(screen.getByText(/^Leave your domain as it is for now/)).toBeVisible();
+    const link = screen.queryByRole("link", { name: "Bring your site here" });
+    if (href) expect(link).toHaveAttribute("href", href);
+    else expect(link).toBeNull();
+    await expectAccessible(container);
   });
 
   it("shows how the site is made, until it is there", async () => {

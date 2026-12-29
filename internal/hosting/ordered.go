@@ -314,7 +314,9 @@ type OrderedState struct {
 	// Address is the one that Innkeeper gave it, such as https://quiet-otter.sites.example.com.
 	// Empty if it has none.
 	Address string
-	Project string
+	// Project is its project's name, and ProjectID that one's ID.
+	Project   string
+	ProjectID uuid.UUID
 	// Gone says that the site or the project was removed.
 	Gone bool
 	// Failed is an installation that takes RetryOrdered to go on; nil for none.
@@ -331,7 +333,7 @@ func (s *Service) OrderedState(ctx context.Context, q *db.Queries, id uuid.UUID)
 	if err != nil {
 		return OrderedState{}, err
 	}
-	out := OrderedState{Project: r.Project, Gone: r.Gone, node: r.NodeID}
+	out := OrderedState{Project: r.Project, ProjectID: r.AccountID, Gone: r.Gone, node: r.NodeID}
 	if r.Gone {
 		return out, nil
 	}

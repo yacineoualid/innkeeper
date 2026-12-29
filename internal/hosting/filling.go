@@ -18,12 +18,23 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/hosting/site"
 	"github.com/yacineoualid/innkeeper/internal/migrate/plan"
 	"github.com/yacineoualid/innkeeper/internal/plans"
+	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
 
 // A customer fills an empty project of theirs with their account of another host (ADR-0066).
 // The project stays the same one. What comes goes through the doors of the panel, one thing
 // after the other, as what is new on a running server does.
+
+// CustomersBring reports whether customers may bring their sites themselves. They may, unless
+// somebody turned it off.
+func CustomersBring(ctx context.Context, q *db.Queries) (bool, error) {
+	set, err := q.BringSettings(ctx)
+	if store.IsNotFound(err) {
+		return true, nil
+	}
+	return set.LetIn, err
+}
 
 // InTheWay is what a project has that an account cannot come beside, for people. A single
 // site without an app may be there: it gives way.
