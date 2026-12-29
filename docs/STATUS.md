@@ -673,6 +673,7 @@ Dates to look at: on 14 January 2027, the German Federal Court decides about pag
 - P4 slice 3, third pull request: **the panel says on which day each password of a mailbox was last used**, for IMAP, POP3 and sending. So a host sees who still needs the password from the old server. Dovecot tells which password fitted, and the agent keeps the day and no more.
 - P4 slice 3, fourth pull request: **the server's side of fetching mail from another server over IMAP**. Dovecot makes an image of the old mailbox in a sandbox without a network, and our code brings what is new into the mailbox: exactly, with all numbers, as long as nobody has used it here, and after that only additions. Tried with Dovecot on Ubuntu and AlmaLinux, and with Cyrus.
 - P4 slice 3, fifth pull request: **Fetch mail** beside each mailbox, once or each hour for 14 days, with what came and what went wrong. **Add from a list**: many mailboxes at once from a table that is pasted or loaded, looked at before anything is made, with where to fetch their mail from.
+- P4 slice 3, sixth and last pull request: the [guide](admin/mail.md#mail-from-another-server), the threat note, and the checks on both systems, with an old Dovecot and, on Ubuntu, a Cyrus.
 
 ## Next
 

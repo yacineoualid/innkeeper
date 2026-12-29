@@ -3854,6 +3854,103 @@ test("brings an account of cPanel here, which goes live when somebody says so", 
   systemCheck("move-live", arriving.name, arriving.uid, arriving.domain);
 });
 
+// ADR-0061: the old servers are fetch.sh's, with addresses that count as being on the internet.
+test("fetches mail from other servers, for mailboxes from a list", async () => {
+  test.skip(!canCheckSystem || !arriving.uid, "no account came here");
+  test.setTimeout(20 * 60_000);
+  const { name, domain, uid: theirs } = arriving;
+  const [elsa, fritz, bert] = [`elsa@${domain}`, `fritz@${domain}`, `bert@${domain}`];
+  const [host, secret] = ["imap.old.iktest", 'old secret "4711" %u\\'];
+  systemCheck("fetch-plant", name, theirs, elsa, fritz);
+  await openProject("Email", name);
+  await page.getByRole("button", { name: `Open ${domain}` }).click();
+
+  await page.getByRole("button", { name: "Add from a list" }).click();
+  const list = page.getByRole("region", { name: "Mailboxes from a list" });
+  const quoted = `"${secret.replaceAll('"', '""')}"`;
+  await list
+    .getByLabel("One mailbox on each line")
+    .fill(`Mailbox;Quota;Old password\nelsa;300 MB;${quoted}\nbert;;${quoted}`);
+  await list.getByRole("button", { name: "Look at the list" }).click();
+  await list.getByLabel("Fetch the mail of all from this server").fill(host);
+  await list.getByRole("button", { name: "Make the 2 mailboxes" }).click();
+  // Bert came with the archive.
+  await expect(list.getByText("There is a mailbox of this name already.")).toBeVisible();
+  await expectAccessible(page, "a list of mailboxes");
+  await list.getByRole("button", { name: "Change the list" }).click();
+  await list
+    .getByLabel("One mailbox on each line")
+    .fill(`Mailbox;Quota;Old password\nelsa;300 MB;${quoted}\nfritz;;${quoted}`);
+  await list.getByRole("button", { name: "Look at the list" }).click();
+  await list.getByLabel("Fetch the mail of all from this server").fill(host);
+  await list.getByRole("button", { name: "Make the 2 mailboxes" }).click();
+  await expect(list.getByText("2 mailboxes are made")).toBeVisible({ timeout: 60_000 });
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    list.getByRole("button", { name: "Save the passwords" }).click(),
+  ]);
+  const passwords = readFileSync(await download.path(), "utf8");
+  expect(passwords).toMatch(new RegExp(`${elsa}[,;][a-z2-9]{5}(-[a-z2-9]{5}){3}\\r\\n`));
+  await list.getByRole("button", { name: "Done" }).click();
+
+  const boxes = `Mailboxes of ${domain}`;
+  await expect(listed(boxes, elsa).getByText(`3,000 messages came from ${host}`)).toBeVisible({
+    timeout: 5 * 60_000,
+  });
+  await expect(listed(boxes, fritz).getByText(`2 messages came from ${host}`)).toBeVisible({
+    timeout: 2 * 60_000,
+  });
+  systemCheck("fetch-same", name, theirs, elsa);
+
+  // Nobody has used it here: it becomes again what the old one is.
+  const again = async (address: string) => {
+    const button = listed(boxes, address).getByRole("button", { name: "Fetch what is new now" });
+    await button.click();
+    await expect(button).toBeHidden();
+    await expect(button).toBeVisible({ timeout: 3 * 60_000 });
+  };
+  systemCheck("fetch-changes", name, theirs, elsa);
+  await listed(boxes, elsa)
+    .getByRole("button", { name: `Fetch mail into ${elsa}` })
+    .click();
+  await again(elsa);
+  systemCheck("fetch-same", name, theirs, elsa);
+  // Somebody has: only what is new comes.
+  systemCheck("fetch-used", name, theirs, elsa);
+  await again(elsa);
+  systemCheck("fetch-added", name, theirs, elsa);
+  await listed(boxes, elsa).getByRole("button", { name: "Forget the password" }).click();
+  await expect(listed(boxes, elsa).getByText(/Nothing is fetched any more/)).toBeVisible();
+  systemCheck("fetch-closed", name, theirs, elsa);
+
+  // One that came in an archive gets what the old server has now. This one is no Dovecot.
+  const other = systemCheck("fetch-other", name, theirs, bert).trim();
+  await listed(boxes, bert)
+    .getByRole("button", { name: `Fetch mail into ${bert}` })
+    .click();
+  const form = page.getByRole("form", { name: `Fetch mail into ${bert}` });
+  await expectAccessible(page, "fetching mail");
+  const fetch = async (from: string, password: string) => {
+    await form.getByLabel("The old server").fill(from);
+    await form.getByLabel("User name there").fill(from === host ? bert : "bert");
+    await form.getByLabel("Password there").fill(password);
+    await form.getByRole("button", { name: "Fetch the mail" }).click();
+  };
+  await fetch(host, "wrong");
+  await expect(
+    listed(boxes, bert).getByText(`${host} does not take the user name or the password`),
+  ).toBeVisible({ timeout: 2 * 60_000 });
+  if (other !== "none") {
+    await listed(boxes, bert).getByRole("button", { name: "Enter it anew" }).click();
+    await fetch(other, secret);
+    await expect(listed(boxes, bert).getByText(`400 messages came from ${other}`)).toBeVisible({
+      timeout: 3 * 60_000,
+    });
+    systemCheck("fetch-other-same", name, theirs, bert);
+  }
+  systemCheck("fetch-gone", name, theirs);
+});
+
 test("keeps what a hostile archive has in its own project", async () => {
   test.skip(!canCheckSystem || !arriving.uid, "no account came here");
   test.setTimeout(12 * 60_000);
