@@ -97,3 +97,15 @@ DELETE FROM ssh_keys WHERE account_id = @account_id AND created_at >= @since;
 UPDATE zones SET removed_at = @now::timestamptz, updated_at = @now, generation = generation + 1
 WHERE account_id = @account_id AND removed_at IS NULL AND created_at >= @since
 RETURNING id;
+
+-- name: ServerIsBehind :one
+-- Whether a server has still to hear of a project as it is now.
+SELECT EXISTS (SELECT 1 FROM node_objects o JOIN nodes n ON n.id = o.node_id
+    WHERE o.node_id = @node_id AND o.kind = 'account' AND o.object_id = @account_id AND o.revision > n.acked_revision);
+
+-- name: LeavesProject :one
+-- How much of what somebody removed from a project its server has still to remove. Until then,
+-- the names are taken.
+SELECT (SELECT count(*) FROM databases d WHERE d.account_id = @account_id AND d.removed_at IS NOT NULL AND d.deleted_at IS NULL)
+    + (SELECT count(*) FROM database_users u WHERE u.account_id = @account_id AND u.removed_at IS NOT NULL AND u.deleted_at IS NULL)
+    + (SELECT count(*) FROM processes p WHERE p.account_id = @account_id AND p.removed_at IS NOT NULL AND p.deleted_at IS NULL)::bigint AS leaves;

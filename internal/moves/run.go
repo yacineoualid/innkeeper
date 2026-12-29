@@ -181,7 +181,15 @@ func (s *Service) stepMove(ctx context.Context, m db.Move, project string) error
 		return fail("The server has not said for a week what became of it.")
 	}
 	if m.AskedAt == nil {
-		if may, err := s.mayBegin(ctx, m); err != nil || !may {
+		may, err := s.mayBegin(ctx, m)
+		if err == nil && may && m.AccountID != nil {
+			// With what it knew before, it would refuse, or fill the databases of an earlier try,
+			// which go once it hears that nobody wants them any more.
+			var behind bool
+			behind, err = q.ServerIsBehind(ctx, db.ServerIsBehindParams{NodeID: m.NodeID, AccountID: *m.AccountID})
+			may = !behind
+		}
+		if err != nil || !may {
 			return errors.Join(err, q.SetMoveProgress(ctx, db.SetMoveProgressParams{ID: m.ID, Attempt: m.Attempt, At: "waiting"}))
 		}
 		_, req, err := s.readOrder(m)
@@ -219,6 +227,12 @@ func (s *Service) stepMove(ctx context.Context, m db.Move, project string) error
 		return nil
 	case got.GetResult() == nil:
 		return q.SetMoveProgress(ctx, db.SetMoveProgressParams{ID: m.ID, Attempt: m.Attempt, At: got.GetAt(), BytesRead: int64(got.GetBytesRead()), Bytes: int64(got.GetBytes())}) //nolint:gosec // sizes of files
+	}
+	if m.GivingUp && got.GetResult().GetProblem() == "" {
+		// Whoever begins anew at once needs the names of the databases.
+		if n, err := q.LeavesProject(ctx, *m.AccountID); err != nil || n > 0 {
+			return err
+		}
 	}
 	return s.finish(ctx, m, got.GetResult())
 }

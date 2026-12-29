@@ -418,6 +418,21 @@ func (q *Queries) KeepBrought(ctx context.Context, arg KeepBroughtParams) error 
 	return err
 }
 
+const leavesProject = `-- name: LeavesProject :one
+SELECT (SELECT count(*) FROM databases d WHERE d.account_id = $1 AND d.removed_at IS NOT NULL AND d.deleted_at IS NULL)
+    + (SELECT count(*) FROM database_users u WHERE u.account_id = $1 AND u.removed_at IS NOT NULL AND u.deleted_at IS NULL)
+    + (SELECT count(*) FROM processes p WHERE p.account_id = $1 AND p.removed_at IS NOT NULL AND p.deleted_at IS NULL)::bigint AS leaves
+`
+
+// How much of what somebody removed from a project its server has still to remove. Until then,
+// the names are taken.
+func (q *Queries) LeavesProject(ctx context.Context, accountID uuid.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, leavesProject, accountID)
+	var leaves int32
+	err := row.Scan(&leaves)
+	return leaves, err
+}
+
 const removeZonesSince = `-- name: RemoveZonesSince :many
 UPDATE zones SET removed_at = $1::timestamptz, updated_at = $1, generation = generation + 1
 WHERE account_id = $2 AND removed_at IS NULL AND created_at >= $3
@@ -464,6 +479,24 @@ type SaveBringSettingsParams struct {
 func (q *Queries) SaveBringSettings(ctx context.Context, arg SaveBringSettingsParams) error {
 	_, err := q.db.Exec(ctx, saveBringSettings, arg.LetIn, arg.UpdatedBy, arg.Now)
 	return err
+}
+
+const serverIsBehind = `-- name: ServerIsBehind :one
+SELECT EXISTS (SELECT 1 FROM node_objects o JOIN nodes n ON n.id = o.node_id
+    WHERE o.node_id = $1 AND o.kind = 'account' AND o.object_id = $2 AND o.revision > n.acked_revision)
+`
+
+type ServerIsBehindParams struct {
+	NodeID    uuid.UUID
+	AccountID uuid.UUID
+}
+
+// Whether a server has still to hear of a project as it is now.
+func (q *Queries) ServerIsBehind(ctx context.Context, arg ServerIsBehindParams) (bool, error) {
+	row := q.db.QueryRow(ctx, serverIsBehind, arg.NodeID, arg.AccountID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const setBroughtCame = `-- name: SetBroughtCame :exec

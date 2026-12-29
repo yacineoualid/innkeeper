@@ -126,6 +126,11 @@ func (s *Service) Fill(ctx context.Context, tx pgx.Tx, q *db.Queries, f Filling)
 	if len(way) > 0 {
 		return out, nil, ErrInTheWay(way)
 	}
+	if n, err := q.LeavesProject(ctx, a.ID); err != nil {
+		return out, nil, err
+	} else if n > 0 {
+		return out, nil, connect.NewError(connect.CodeFailedPrecondition, "the server still removes what was in this project: try it again in a minute")
+	}
 	first, err := q.FirstSiteOf(ctx, a.ID)
 	if err != nil {
 		return out, nil, err
