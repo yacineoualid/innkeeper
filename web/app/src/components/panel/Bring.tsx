@@ -171,7 +171,11 @@ export function BringPage({ project }: { project: Account }) {
   return (
     <>
       {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
-      {data.state === BringState.UNSPECIFIED ? (
+      {data.state === BringState.UNSPECIFIED && data.archive?.going ? (
+        <Card title="It is given up">
+          <Going />
+        </Card>
+      ) : data.state === BringState.UNSPECIFIED ? (
         <UploadCard project={project} data={data} upload={upload} onChange={refetch} />
       ) : (
         <Now
@@ -596,7 +600,8 @@ function Now({
             <p>
               Since {formatTime(data.openedAt)}, {sites} are open, and your jobs run.
             </p>
-            {data.archive && (
+            {data.archive?.going && <Going />}
+            {data.archive && !data.archive.going && (
               <>
                 <p className="text-fg-muted">
                   Your backup has your passwords in it. It is deleted here on{" "}
@@ -632,6 +637,16 @@ function Now({
         </Card>
       );
   }
+}
+
+/** Its server deletes the backup, which takes a moment, or longer if the server is away. */
+function Going() {
+  return (
+    <div role="status" className="flex items-start gap-3">
+      <Spinner />
+      <p>Your backup is being deleted here.</p>
+    </div>
+  );
 }
 
 /** Asks before what came is deleted. */
