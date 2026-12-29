@@ -298,6 +298,13 @@ func report(got *agentv1.MoveResult, o order) *movesv1.MoveReport {
 			out.Users = append(out.Users, &movesv1.MoveUserReport{Name: name, Found: p.GetVerifier() != "", Files: p.GetFiles()})
 		}
 	}
+	for _, r := range o.Names {
+		n := &movesv1.MoveNameReport{From: r.From, To: r.To}
+		if i := slices.IndexFunc(got.GetNames(), func(x *agentv1.MovedName) bool { return x.GetFrom() == r.From }); i >= 0 {
+			n.Count, n.Files = got.GetNames()[i].GetCount(), got.GetNames()[i].GetFiles()
+		}
+		out.Names = append(out.Names, n)
+	}
 	for _, m := range got.GetMailboxes() {
 		out.Mailboxes = append(out.Mailboxes, &movesv1.MoveMailboxReport{Address: m.GetAddress(), Messages: m.GetMessages(), Bytes: m.GetBytes(), Problem: m.GetProblem(), NewMessages: m.GetNew()})
 	}

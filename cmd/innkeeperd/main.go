@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/yacineoualid/innkeeper/internal/agent"
+	"github.com/yacineoualid/innkeeper/internal/agent/archives"
 	"github.com/yacineoualid/innkeeper/internal/agent/backup"
 	"github.com/yacineoualid/innkeeper/internal/agent/mailfetch"
 	"github.com/yacineoualid/innkeeper/internal/agent/oldcopy"
@@ -104,6 +105,13 @@ func run(args []string) int {
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
 		if err := mailfetch.Main(ctx, args[1:], os.Stdin); err != nil {
+			fmt.Fprintln(os.Stderr, "innkeeperd:", err)
+			return 1
+		}
+		return 0
+	case archives.Verb:
+		// The agent runs this in a sandbox (ADR-0066).
+		if err := archives.Main(args[1:], os.Stdout); err != nil {
 			fmt.Fprintln(os.Stderr, "innkeeperd:", err)
 			return 1
 		}

@@ -106,7 +106,9 @@ type Facts struct {
 
 // Plan is what becomes of an account.
 type Plan struct {
-	Project   string
+	Project string
+	// Account is the account's name.
+	Account   string
 	Lines     []Line
 	Sites     []Site
 	Databases []Database
@@ -212,7 +214,7 @@ func Make(m *cpmove.Manifest, c *cpmove.Contents, choices Choices, f Facts) *Pla
 
 func (p *maker) account() {
 	user := p.m.Account.User
-	p.Project = cmp.Or(p.choices.Project, user)
+	p.Project, p.Account = cmp.Or(p.choices.Project, user), user
 	switch err := account.CheckName(p.Project); {
 	case err != nil:
 		p.line(Account, Decide, p.Project, "A project cannot have this name: %v. Choose another.", err)
@@ -492,7 +494,11 @@ func (p *maker) databases() {
 			p.line(Databases, Comes, d.Name, "")
 			return
 		}
-		p.line(Databases, Changes, d.Name, "It is %s here: change that in the settings of its site.", name)
+		settled := slices.ContainsFunc(p.m.Databases.Users, func(u cpmove.DatabaseUser) bool {
+			verifier, hash := p.password(u)
+			return (verifier != "" || hash != nil) && u.Name != p.m.Account.User && slices.ContainsFunc(u.Grants, func(g cpmove.Grant) bool { return g.Database == d.Name })
+		})
+		p.line(Databases, Changes, d.Name, "%s", p.Renamed(engine, d.Name, name, settled))
 	}
 	for _, d := range p.m.Databases.MySQL {
 		add(database.MariaDB, d)
@@ -559,20 +565,13 @@ func (p *maker) users() {
 		}
 		word, why := Comes, ""
 		note := func(s string) { word, why = Changes, strings.TrimSpace(why+" "+s) }
+		out.Verifier, out.Hash = p.password(*u)
 		if out.Name != n {
-			note("It is " + out.Name + " here: change that in the settings of its site.")
+			note(p.Renamed(database.MariaDB, n, out.Name, out.Verifier != "" || out.Hash != nil))
 		}
-		var secret []byte
-		if i := slices.IndexFunc(p.c.Logins, func(l cpmove.Login) bool { return l.Name == n && l.Host == u.Host }); i >= 0 {
-			secret = p.c.Logins[i].Secret
-		}
-		switch v := strings.ToUpper(string(secret)); {
-		case u.PasswordScheme == "mysql-native" && database.CheckVerifier(database.MariaDB, v) == nil:
-			out.Verifier = v
-		case u.PasswordScheme == "plaintext" && len(secret) > 0:
-			out.Verifier, _ = database.Verifier(database.MariaDB, string(secret))
-		case (u.PasswordScheme == "caching-sha2" || u.PasswordScheme == "sha256-password") && len(secret) > 0:
-			out.Hash = secret
+		switch {
+		case out.Verifier != "":
+		case out.Hash != nil:
 			note("Its password is looked for in the settings of the sites, as MariaDB cannot take it over. If it is not found, it gets a new one, and the report says which files name the user.")
 		default:
 			note("Its password cannot be taken over, so it gets a new one.")
@@ -583,6 +582,26 @@ func (p *maker) users() {
 		p.Users = append(p.Users, out)
 		p.line(Users, word, n, "%s", why)
 	}
+}
+
+// password is what is known of a user's: as MariaDB keeps it, or a hash of MySQL 8.
+func (p *maker) password(u cpmove.DatabaseUser) (verifier string, hash []byte) {
+	i := slices.IndexFunc(p.c.Logins, func(l cpmove.Login) bool { return l.Name == u.Name && l.Host == u.Host })
+	if i < 0 || len(p.c.Logins[i].Secret) == 0 {
+		return "", nil
+	}
+	secret := p.c.Logins[i].Secret
+	switch v := strings.ToUpper(string(secret)); u.PasswordScheme {
+	case "mysql-native":
+		if database.CheckVerifier(database.MariaDB, v) == nil {
+			return v, nil
+		}
+	case "plaintext":
+		verifier, _ = database.Verifier(database.MariaDB, string(secret))
+	case "caching-sha2", "sha256-password":
+		return "", secret
+	}
+	return verifier, nil
 }
 
 // preset is the choice of rights here that is nearest to some, and gives none

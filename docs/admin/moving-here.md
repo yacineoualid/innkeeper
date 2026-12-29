@@ -24,7 +24,7 @@ Then copy it into the folder for archives of the new server, as root there:
 scp root@old.example.com:/home/cpmove-anna.tar.gz /var/lib/innkeeper/agent/arrivals/
 ```
 
-Only root can look into this folder. An archive has everything of an account, passwords included, so [delete it](#7-tidy-up) when you no longer need it.
+Only root can look into this folder. An archive has everything of an account, passwords included, so [delete it](#7-tidy-up) when you no longer need it. Innkeeper reads it with a program of its own that sees this one archive and nothing else of the server: `innkeeper-archive-<random>.service`.
 
 ## 2. Look into it
 
@@ -41,7 +41,7 @@ Then you see a list of everything that is in the account, with one of four words
 
 Choose the project's name, its customer, its plan, and the time zone of its jobs. The list follows what you choose. With **Leave it out**, a domain stays behind. Its files come along all the same.
 
-**Keep the account's name if you can.** The names of databases begin with it, and they stand in the settings of the sites. With another name, you have to change them there.
+**Keep the account's name if you can.** The names of databases and of their users begin with it, and they stand in the settings of the sites. With another name, `anna_shop` becomes `bakery_shop`, and Innkeeper writes that into the settings: into each file where it finds a database user with its password. Names that do not begin with the account's stay as they are in the files, as they could mean something else there. The list says of each what happens.
 
 ## 3. Move it
 
@@ -55,6 +55,7 @@ Choose **Move anna here**. Innkeeper makes the project, and its server fills it.
 
 - **Databases** with fewer tables than the archive has, or with statements that failed. The first of them are shown.
 - **Users of databases with a new password.** MySQL 8 keeps passwords in a way that MariaDB does not know. Innkeeper looks for each password in the settings of the sites, and tests what it finds. If none fits, the user gets a new password, and the report names the files where the old one probably stands. Set a password on the project's page, under **Databases**, and enter it there.
+- **Names to change in the settings of the sites**, if the project has another name than the account, and no file with settings was found that has them.
 - **Mailboxes** that did not get all their messages, and why.
 - **What was left out** of the files. That is mostly cPanel's own: logs, caches and its settings.
 

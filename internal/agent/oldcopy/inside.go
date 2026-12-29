@@ -49,6 +49,10 @@ func TidyCommand(from, here string, users ...string) []string {
 	return append([]string{program, Verb, "tidy", from, here}, users...)
 }
 
+// RenameCommand is the agent's command for Rename, with the project's home. It gets a
+// Renaming on its input.
+func RenameCommand(here string) []string { return []string{program, Verb, "rename", here} }
+
 // Task is what is to be brought.
 type Task struct {
 	// From is the folder on the old server, and To the one here that becomes the same.
@@ -107,7 +111,8 @@ func MailRules() []string {
 
 const maxTask = 4 << 20
 
-// Main runs what Command, MailCommand and TidyCommand return, and what rsync takes for
+// Main runs what Command, MailCommand, TidyCommand and RenameCommand return, and what rsync
+// takes for
 // ssh. status is the program's.
 func Main(args []string, in, out *os.File) (status int, err error) {
 	switch {
@@ -120,6 +125,12 @@ func Main(args []string, in, out *os.File) (status int, err error) {
 		return receive(in, out)
 	case len(args) >= 3 && args[0] == "tidy":
 		return 0, tidy(out, args[1], args[2], args[3:])
+	case len(args) == 2 && args[0] == "rename":
+		var r Renaming
+		if err := json.NewDecoder(in).Decode(&r); err != nil {
+			return 1, err
+		}
+		return 0, Rename(args[1], r)
 	case len(args) > 2 && args[0] == "door":
 		return 0, door(args[1:])
 	}

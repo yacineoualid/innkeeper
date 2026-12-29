@@ -37,7 +37,7 @@ type Limits struct {
 	// one is skipped with a warning. Default 4 MiB.
 	MaxMetaFile int64
 	// MaxMetaTotal is the most metadata that Read holds in memory. Default
-	// 64 MiB.
+	// 64 MiB. The names of symbolic links may take as much besides.
 	MaxMetaTotal int64
 	// MaxPath is the longest entry name. Default 4096 bytes, Linux's
 	// PATH_MAX.
@@ -163,6 +163,7 @@ type scanner struct {
 	meta    int64
 
 	links map[string]bool  // symbolic links, by path below the top
+	named int64            // how long their names are together
 	items map[string]*Item // top-level items
 	read  map[string]bool  // metadata files read, to spot duplicates
 
@@ -344,6 +345,9 @@ func (s *scanner) entry(h *tar.Header, r io.Reader) error {
 			s.m.Home.Dirs++
 		}
 	case tar.TypeSymlink:
+		if s.named += int64(len(rel)); s.named > s.lim.MaxMetaTotal {
+			return fmt.Errorf("%w: the names of its symbolic links take more than %d bytes", ErrLimit, s.lim.MaxMetaTotal)
+		}
 		s.links[rel] = true
 		if s.walk != nil {
 			return s.walk(rel, h, nil)

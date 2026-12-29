@@ -3063,6 +3063,20 @@ message StartMoveRequest {
   // Only the mailboxes get what is new, from an account that has been here before. The
   // project may be live: what comes is added to what it has (ADR-0064).
   bool mail_only = 12;
+  // Names of databases and their users that are other ones here, and all users with a
+  // password that is known. They are changed in files with a site's settings: those that
+  // have one of these users with its password (ADR-0066). Empty if no name changes.
+  repeated MoveName names = 13;
+}
+
+message MoveName {
+  // Its name there, and here. They may be the same for a user.
+  string from = 1;
+  string to = 2;
+  // It is a user of MariaDB, with its password as MariaDB keeps it. That is empty if
+  // passwords has the user, or nobody knows it.
+  bool user = 3;
+  string verifier = 4;
 }
 
 message MoveMailbox {
@@ -3127,6 +3141,16 @@ message MoveResult {
   repeated MovedPassword passwords = 9;
   repeated MovedCertificate certificates = 10;
   repeated MovedMailbox mailboxes = 11;
+  // Which names were changed in files with settings.
+  repeated MovedName names = 12;
+}
+
+message MovedName {
+  // As in MoveName.from.
+  string from = 1;
+  // In how many files, and the first of them, as paths from the home.
+  uint64 count = 2;
+  repeated string files = 3;
 }
 
 // StartFetchRequest has the mail of a mailbox on another server come into one here,

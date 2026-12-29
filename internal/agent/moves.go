@@ -26,6 +26,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
+	"github.com/yacineoualid/innkeeper/internal/agent/archives"
 	"github.com/yacineoualid/innkeeper/internal/agent/backup"
 	"github.com/yacineoualid/innkeeper/internal/agent/mailserver"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
@@ -51,6 +52,8 @@ type moves struct {
 	// folder is where the archives are, and state where a move's are kept.
 	folder, state string
 	lim           cpmove.Limits
+	// archives reads archives, where that does no harm.
+	archives *archives.Reader
 	// unpack writes a home into a folder, as the project in its cage.
 	unpack func(ctx context.Context, uid uint32, dir string, archive io.Reader) (backup.Unpacked, error)
 	log    *slog.Logger
@@ -135,7 +138,7 @@ type moveState struct {
 
 func newMoves(r *restores, old *oldServers, stateDir string) *moves {
 	m := &moves{
-		restores: r, folder: filepath.Join(stateDir, arrivalsDir), state: filepath.Join(r.host.Root, movesDir),
+		archives: &archives.Reader{Root: r.host.Root}, restores: r, folder: filepath.Join(stateDir, arrivalsDir), state: filepath.Join(r.host.Root, movesDir),
 		unpack: unpackForeignInCage(systemdManager{root: "/"}), log: r.log, wake: make(chan struct{}, 1), looking: make(chan struct{}, 2), waitMailbox: waitMailbox,
 		packing: make(chan struct{}, maxFromServers), copier: cageCopier{systemd: systemdManager{root: "/"}}, waits: copyWaits, going: map[string]*moving{},
 	}
@@ -266,6 +269,8 @@ func (m *moves) deleteArrival(name string) *agentv1.AgentResponse {
 			}
 		}
 	}
+	// Whoever reads it still has it open, and it would keep its space until then.
+	m.endLooks(name)
 	for _, p := range all {
 		if err := os.RemoveAll(p); err != nil {
 			return refusal(agentv1.AgentError_CODE_FAILED, oneLine(err))
@@ -274,24 +279,33 @@ func (m *moves) deleteArrival(name string) *agentv1.AgentResponse {
 	return &agentv1.AgentResponse{Result: &agentv1.AgentResponse_DeleteArrival{DeleteArrival: &agentv1.DeleteArrivalResponse{}}}
 }
 
+// endLooks ends the looks into an archive that go on. m.mu is held.
+func (m *moves) endLooks(name string) {
+	for _, l := range m.looks {
+		if l.name == name && !l.done {
+			l.cancel()
+		}
+	}
+}
+
 func (m *moves) startLook(q *agentv1.StartLookRequest) *agentv1.AgentResponse {
 	if u, err := uuid.Parse(q.GetId()); err != nil || u.String() != q.GetId() {
 		return refusal(agentv1.AgentError_CODE_INVALID, "the look's ID is not valid")
 	}
-	var open func(ctx context.Context, l *look) (*cpmove.Archive, error)
+	var find func(ctx context.Context, l *look) (archives.Place, error)
 	name := q.GetName()
 	if q.GetFrom() != nil {
 		if err := m.checkOld(q.GetFrom(), name); err != nil {
 			return refusal(agentv1.AgentError_CODE_INVALID, err.Error())
 		}
 		name = packedName(q.GetFrom())
-		open = func(ctx context.Context, l *look) (*cpmove.Archive, error) { return m.pack(ctx, l, q.GetFrom()) }
+		find = func(ctx context.Context, l *look) (archives.Place, error) { return m.pack(ctx, l, q.GetFrom()) }
 	} else {
 		p, err := m.path(name)
 		if err != nil {
 			return refusal(agentv1.AgentError_CODE_NOT_FOUND, err.Error())
 		}
-		open = func(ctx context.Context, l *look) (*cpmove.Archive, error) { return cpmove.Open(p) }
+		find = func(context.Context, *look) (archives.Place, error) { return archives.Place{Path: p}, nil }
 	}
 	started := &agentv1.AgentResponse{Result: &agentv1.AgentResponse_StartLook{StartLook: &agentv1.StartLookResponse{}}}
 	m.mu.Lock()
@@ -312,32 +326,38 @@ func (m *moves) startLook(q *agentv1.StartLookRequest) *agentv1.AgentResponse {
 		}
 		m.looks = slices.Delete(m.looks, old, old+1)
 	}
+	// Nobody waits for the one before any more.
+	m.endLooks(name)
 	ctx, cancel := context.WithCancel(m.ctx)
 	l := &look{id: q.GetId(), name: name, cancel: cancel}
 	m.looks = append(m.looks, l)
-	go m.look(ctx, l, open)
+	go m.look(ctx, l, find)
 	return started
 }
 
 // look reads an archive and keeps what is in it.
-func (m *moves) look(ctx context.Context, l *look, open func(context.Context, *look) (*cpmove.Archive, error)) {
+func (m *moves) look(ctx context.Context, l *look, find func(context.Context, *look) (archives.Place, error)) {
 	defer l.cancel()
 	manifest, contents, err := func() ([]byte, []byte, error) {
-		a, err := open(ctx, l)
+		p, err := find(ctx, l)
 		if err != nil {
 			return nil, nil, err
 		}
-		defer a.Close()
 		select {
 		case m.looking <- struct{}{}:
 			defer func() { <-m.looking }()
 		case <-ctx.Done():
 			return nil, nil, ctx.Err()
 		}
+		a, err := m.archives.Look(ctx, p, m.lim)
+		if err != nil {
+			return nil, nil, err
+		}
+		defer a.Close()
 		m.mu.Lock()
-		l.source, l.size, l.at = a, a.Size, atReading
+		l.source, l.size, l.at = a.Archive, a.Size, atReading
 		m.mu.Unlock()
-		manifest, contents, err := a.ReadAll(m.lim)
+		manifest, contents, err := a.All()
 		if err != nil {
 			return nil, nil, err
 		}

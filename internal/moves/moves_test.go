@@ -8,6 +8,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"slices"
 	"strings"
@@ -323,7 +324,7 @@ func TestMove(t *testing.T) {
 	b.refuse = nil
 	b.step()
 	q := b.asked
-	if q.GetAccount() != "anna" || q.GetName() != "cpmove-anna.tar.gz" || q.GetOldHome() != "/home2/anna" || len(q.GetDatabases()) != 2 || len(q.GetPasswords()) != 2 || len(q.GetCertificates()) != 2 || q.GetBytes() == 0 {
+	if q.GetAccount() != "anna" || q.GetName() != "cpmove-anna.tar.gz" || q.GetOldHome() != "/home2/anna" || len(q.GetDatabases()) != 2 || len(q.GetPasswords()) != 2 || len(q.GetCertificates()) != 2 || q.GetBytes() == 0 || len(q.GetNames()) != 0 {
 		t.Errorf("the server was asked for %v", q)
 	}
 	b.step()
@@ -385,6 +386,39 @@ func TestMove(t *testing.T) {
 
 // TestMoveMail makes the mailboxes of an account, with the passwords they had, and has
 // the server fill them.
+// TestNewNames: a project with another name has databases with other names, and the server
+// changes that in the settings of the sites.
+func TestNewNames(t *testing.T) {
+	b := newBed(t)
+	b.archives["cpmove-anna.tar.gz"] = anna()
+	m := b.look("cpmove-anna.tar.gz")
+	c := &movesv1.MoveChoices{ProjectName: "bakery"}
+	if list := lines(b.get(m.GetId(), c)); !strings.Contains(list, "anna_shop: It is bakery_shop here, and the settings of its site are changed to that.") {
+		t.Errorf("%s", list)
+	}
+	if _, err := b.s.StartMove(b.owner, &movesv1.StartMoveRequest{Id: m.GetId(), Choices: c}); err != nil {
+		t.Fatal(err)
+	}
+	b.step()
+	var asked []string
+	for _, n := range b.asked.GetNames() {
+		asked = append(asked, fmt.Sprintf("%s>%s %t", n.GetFrom(), n.GetTo(), n.GetUser()))
+	}
+	if slices.Sort(asked); !slices.Equal(asked, []string{"anna_Old-1>bakery_Old-1 false", "anna_Old-1>bakery_Old-1 true", "anna_shop>bakery_shop false", "anna_shop>bakery_shop true"}) {
+		t.Errorf("%q", asked)
+	}
+	b.step()
+	b.result = &agentv1.MoveResult{Files: 1, Names: []*agentv1.MovedName{{From: "anna_shop", Count: 7, Files: []string{"public_html/config.php"}}}}
+	b.step()
+	var names []string
+	for _, n := range b.get(m.GetId(), nil).GetReport().GetNames() {
+		names = append(names, fmt.Sprint(n.GetFrom(), ">", n.GetTo(), " ", n.GetCount(), n.GetFiles()))
+	}
+	if slices.Sort(names); !slices.Equal(names, []string{"anna_Old-1>bakery_Old-1 0 []", "anna_shop>bakery_shop 7 [public_html/config.php]"}) {
+		t.Errorf("the report: %q", names)
+	}
+}
+
 func TestMoveMail(t *testing.T) {
 	b := newBed(t)
 	b.exec(`UPDATE nodes SET roles = '{web,mail-mx,mail-store,mail-out}', facts = '{"hostname":"host1.host.example"}'`)

@@ -13,6 +13,8 @@
 //	    What it does where it should not makes files that begin with MARK
 //	cpmove unsafe FILE NAME MARK
 //	    an archive that writes through a link
+//	cpmove slow FILE NAME MILLIONS
+//	    an archive that takes minutes to read: a small file with so many millions of entries
 //	cpmove server DIR ADDRESS LATER NAME DOMAIN [NAME DOMAIN]...
 //	    a server with such accounts, whose files are below DIR: their homes, and programs
 //	    with the names of cPanel's (ADR-0063, ADR-0064). Its sites are at ADDRESS, by this
@@ -33,6 +35,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -66,6 +69,12 @@ func run(args []string) error {
 		}
 	case kind == "hostile" && len(rest) == 4:
 		a, more = hostile(name, rest[0], rest[1], rest[2], rest[3])
+	case kind == "slow" && len(rest) == 1:
+		n, err := strconv.Atoi(rest[0])
+		if err != nil {
+			return err
+		}
+		return slow(file, "cpmove-"+name, plain(name, name+".example"), n*1_000_000)
 	case kind == "unsafe" && len(rest) == 1:
 		a = plain(name, name+".example")
 		more = []tar.Header{{Name: "homedir/way", Typeflag: tar.TypeSymlink, Linkname: "/etc"}, {Name: "homedir/way/" + rest[0], Typeflag: tar.TypeReg, Mode: 0o644}}
@@ -73,6 +82,38 @@ func run(args []string) error {
 		return errors.New("see the comment in test/cpmove/main.go")
 	}
 	return write(file, "cpmove-"+name, a, more)
+}
+
+// slow writes an archive that has an empty file so many times. A block of these entries is
+// compressed once, and written again and again: gzip reads one behind the other as one.
+func slow(file, top string, a cpmovetest.Account, times int) error {
+	const inBlock = 100_000
+	var account, entry bytes.Buffer
+	if err := errors.Join(a.Write(&account, top, false), tar.NewWriter(&entry).WriteHeader(&tar.Header{Name: top + "/homedir/public_html/x", Typeflag: tar.TypeReg, Mode: 0o600})); err != nil {
+		return err
+	}
+	squeezed := func(b []byte) []byte {
+		var out bytes.Buffer
+		z := gzip.NewWriter(&out)
+		if _, err := z.Write(b); err != nil || z.Close() != nil {
+			panic("a buffer takes all") // it has no end but the memory's
+		}
+		return out.Bytes()
+	}
+	// Without the empty blocks at its end, which would end the archive there.
+	whole := account.Bytes()
+	begin := whole[:(len(bytes.TrimRight(whole, "\x00"))+511)/512*512]
+	block := squeezed(bytes.Repeat(entry.Bytes(), inBlock))
+	f, err := os.OpenFile(file, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600) //nolint:gosec // an argument
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(squeezed(begin))
+	for n := 0; n < times && err == nil; n += inBlock {
+		_, err = f.Write(block)
+	}
+	_, err2 := f.Write(squeezed(make([]byte, 1024)))
+	return errors.Join(err, err2, f.Close())
 }
 
 func plain(name, domain string) cpmovetest.Account {

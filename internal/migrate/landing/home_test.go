@@ -56,7 +56,10 @@ func land(t *testing.T, h *Home, entries ...entry) map[string]*tar.Header {
 
 func TestHome(t *testing.T) {
 	var settings []string
-	h := &Home{Old: "/home2/anna", New: "/home/anna", Settings: func(name string, _ []byte) { settings = append(settings, name) }}
+	h := &Home{Old: "/home2/anna", New: "/home/anna", Settings: func(name string, content []byte) []byte {
+		settings = append(settings, name)
+		return content
+	}}
 	got := land(t, h,
 		entry{name: "public_html", typ: tar.TypeDir, mode: 0o40750},
 		entry{name: "public_html/index.php", body: "<?php", mode: 0o6755},
