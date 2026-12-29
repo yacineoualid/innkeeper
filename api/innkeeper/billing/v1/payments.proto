@@ -17,6 +17,7 @@ service PaymentService {
   rpc ReadAccount(ReadAccountRequest) returns (ReadAccountResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "billing.read";
+    option (innkeeper.options.v1.former_firms) = true;
     option (innkeeper.options.v1.program) = {
       area: "bills"
       get: "/customers/{customer_id}/account"
@@ -26,6 +27,7 @@ service PaymentService {
   // named, and then the oldest ones. What is left is the customer's credit.
   rpc RecordPayment(RecordPaymentRequest) returns (RecordPaymentResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.resellers) = true;
     option (innkeeper.options.v1.program) = {
       area: "bills"
       post: "/customers/{customer_id}/payments"
@@ -35,25 +37,30 @@ service PaymentService {
   // The bills that it paid are open again.
   rpc TakeBackPayment(TakeBackPaymentRequest) returns (TakeBackPaymentResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.resellers) = true;
   }
   // RecordRefund writes down that some of the customer's credit was paid out to them.
   rpc RecordRefund(RecordRefundRequest) returns (RecordRefundResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.resellers) = true;
   }
   // ListGiveBacks returns the payments that came through the payment service and of which
   // something can still be given back there, the last first.
   rpc ListGiveBacks(ListGiveBacksRequest) returns (ListGiveBacksResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "sales.read";
+    option (innkeeper.options.v1.resellers) = true;
   }
   // GiveBack has the payment service give some of the customer's credit back to where a
   // payment came from. FailedPrecondition if the service does not do it: then nothing moved.
   rpc GiveBack(GiveBackRequest) returns (GiveBackResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.resellers) = true;
   }
   // WriteOff gives up what is still owed for a bill. The bill stays as it is.
   rpc WriteOff(WriteOffRequest) returns (WriteOffResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.resellers) = true;
   }
 }
 
@@ -156,7 +163,7 @@ message RecordPaymentResponse {}
 message TakeBackPaymentRequest {
   string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
   // The movement with which it came.
-  string movement_id = 2 [(innkeeper.options.v1.names) = NAMES_PART];
+  string movement_id = 2 [(innkeeper.options.v1.names) = NAMES_MOVEMENT];
   // 1 to 300 characters.
   string why = 3;
   // It was somebody else's: what the bank's file says of it goes back on the list, to be
@@ -220,7 +227,7 @@ message GiveBackResponse {
 
 message WriteOffRequest {
   string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
-  string invoice_id = 2 [(innkeeper.options.v1.names) = NAMES_PART];
+  string invoice_id = 2 [(innkeeper.options.v1.names) = NAMES_INVOICE];
   // 1 to 300 characters.
   string why = 3;
 }

@@ -316,19 +316,22 @@ func (s *Service) ListProducts(ctx context.Context, _ *salesv1.ListProductsReque
 	return out, nil
 }
 
-// checkPlan sees that a product's plan is there, and keeps it so.
-func checkPlan(ctx context.Context, q *db.Queries, plan *uuid.UUID) (string, error) {
+// checkPlan sees that a product's plan is there, and one of whoever sells it, and keeps it so.
+func checkPlan(ctx context.Context, q *db.Queries, seller db.Seller, plan *uuid.UUID) (string, error) {
 	if plan == nil {
 		return "", nil
 	}
-	p, _, err := plans.OfHost(ctx, q, *plan)
+	p, _, err := plans.OfSide(ctx, q, seller.ResellerID, *plan)
 	return p.Name, err
 }
 
 // checkPlans is checkPlan for whichever plan comes with a product.
-func (d details) checkPlans(ctx context.Context, q *db.Queries) (string, error) {
+func (d details) checkPlans(ctx context.Context, q *db.Queries, seller db.Seller) (string, error) {
 	if d.resellerPlan == nil {
-		return checkPlan(ctx, q, d.plan)
+		return checkPlan(ctx, q, seller, d.plan)
+	}
+	if seller.ResellerID != nil {
+		return "", connect.NewError(connect.CodeFailedPrecondition, "only the host makes somebody a reseller")
 	}
 	p, err := q.KeepResellerPlan(ctx, *d.resellerPlan)
 	if store.IsNotFound(err) {
@@ -427,11 +430,15 @@ func (s *Service) CreateProduct(ctx context.Context, req *salesv1.CreateProductR
 		if err := keepOpen(ctx, q); err != nil {
 			return err
 		}
-		plan, err := d.checkPlans(ctx, q)
+		seller, err := sellers.AskedID(ctx, q)
 		if err != nil {
 			return err
 		}
-		seller, err := sellers.AskedID(ctx, q)
+		of, err := q.GetSellerByID(ctx, seller)
+		if err != nil {
+			return err
+		}
+		plan, err := d.checkPlans(ctx, q, of)
 		if err != nil {
 			return err
 		}
@@ -513,7 +520,11 @@ func (s *Service) UpdateProduct(ctx context.Context, req *salesv1.UpdateProductR
 		if err != nil {
 			return err
 		}
-		plan, err := d.checkPlans(ctx, q)
+		of, err := q.GetSellerByID(ctx, was.SellerID)
+		if err != nil {
+			return err
+		}
+		plan, err := d.checkPlans(ctx, q, of)
 		if err != nil {
 			return err
 		}

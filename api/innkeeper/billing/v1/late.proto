@@ -16,6 +16,7 @@ service LateService {
   rpc ListLate(ListLateRequest) returns (ListLateResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "sales.read";
+    option (innkeeper.options.v1.resellers) = true;
     option (innkeeper.options.v1.program) = {
       area: "bills"
       get: "/late-bills"
@@ -24,25 +25,30 @@ service LateService {
   // SaveLateRules says after how many days which letter goes out, or turns them off.
   rpc SaveLateRules(SaveLateRulesRequest) returns (SaveLateRulesResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.resellers) = true;
   }
   // GiveMoreTime lets a customer pay a bill later. Until that day nothing happens, and then it
   // begins anew.
   rpc GiveMoreTime(GiveMoreTimeRequest) returns (GiveMoreTimeResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.resellers) = true;
   }
   // RemindNow sends the next letter today. FailedPrecondition if one went out today, or if
   // nobody can be written to.
   rpc RemindNow(RemindNowRequest) returns (RemindNowResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.resellers) = true;
   }
   // SayTransfersBooked says that every transfer which came to the bank until today is in the
   // books. Without that, or a file from the bank, nobody is suspended who can pay by transfer.
   rpc SayTransfersBooked(SayTransfersBookedRequest) returns (SayTransfersBookedResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.resellers) = true;
   }
   // LeaveOut has nothing happen to a customer whose bills are late, or takes that back.
   rpc LeaveOut(LeaveOutRequest) returns (LeaveOutResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.resellers) = true;
   }
 }
 
@@ -83,6 +89,9 @@ enum LateWait {
   // What it is for is suspended for another bill already. Once that is paid, it goes on from
   // where it was.
   LATE_WAIT_OTHER_BILL = 8;
+  // Somebody else looks after the customer by now, since a reseller has given them away or has gone
+  // (ADR-0069): Innkeeper neither writes to them for the old one, nor suspends anything.
+  LATE_WAIT_GONE = 9;
 }
 
 // LateRules are the days.

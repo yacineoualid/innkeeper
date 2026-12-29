@@ -87,6 +87,15 @@ func (q *Queries) ForgetResellersReasons(ctx context.Context, accountIds []uuid.
 	return err
 }
 
+const forgetWarnings = `-- name: ForgetWarnings :exec
+DELETE FROM suspensions WHERE kind = 'fraud' AND account_id = ANY ($1::uuid[])
+`
+
+func (q *Queries) ForgetWarnings(ctx context.Context, accountIds []uuid.UUID) error {
+	_, err := q.db.Exec(ctx, forgetWarnings, accountIds)
+	return err
+}
+
 const getHostingAccount = `-- name: GetHostingAccount :one
 SELECT id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held, disk_bytes, customer_id, plan_id, domains_added, domains_since, suspended_at, suspended_by, suspended_for, subscription_id, ended_with, old_home, arriving, led_from FROM hosting_accounts WHERE id = $1
 `
@@ -750,6 +759,18 @@ func (q *Queries) UpdateHostingAccountLimits(ctx context.Context, arg UpdateHost
 		&i.LedFrom,
 	)
 	return i, err
+}
+
+const warningsToReseller = `-- name: WarningsToReseller :exec
+UPDATE suspensions s SET kind = 'reseller' WHERE s.kind = 'fraud' AND s.account_id = ANY ($1::uuid[])
+    AND NOT EXISTS (SELECT 1 FROM suspensions o WHERE o.account_id = s.account_id AND o.kind = 'reseller')
+`
+
+// What a bank said of the card with which somebody paid their reseller is no matter of the next one's Stripe:
+// it stays as a reason of whoever looks after them, first as the reseller's.
+func (q *Queries) WarningsToReseller(ctx context.Context, accountIds []uuid.UUID) error {
+	_, err := q.db.Exec(ctx, warningsToReseller, accountIds)
+	return err
 }
 
 const webServers = `-- name: WebServers :many

@@ -12,11 +12,13 @@ service BillingSettingsService {
   rpc ReadBillingSettings(ReadBillingSettingsRequest) returns (ReadBillingSettingsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "sales.read";
+    option (innkeeper.options.v1.resellers) = true;
   }
   // SaveBillingSettings replaces them. FailedPrecondition for a next number that is not
   // above all that were given with the same words before it.
   rpc SaveBillingSettings(SaveBillingSettingsRequest) returns (SaveBillingSettingsResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.resellers) = true;
   }
 }
 

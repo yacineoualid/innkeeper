@@ -31,22 +31,33 @@ service SellerService {
     option (innkeeper.options.v1.permission) = "sales.manage";
     option (innkeeper.options.v1.step_up) = true;
   }
+  // BeginToSell has a reseller sell to their customers here, as a firm of their own (ADR-0069): at their brand,
+  // under their name, and on their bills. Only the reseller's own people can say so. FailedPrecondition if the host
+  // does not let them, or if they have no brand yet. For one who sells already, it changes nothing.
+  rpc BeginToSell(BeginToSellRequest) returns (BeginToSellResponse) {
+    option (innkeeper.options.v1.permission) = "brands.manage";
+    option (innkeeper.options.v1.resellers) = true;
+    option (innkeeper.options.v1.step_up) = true;
+  }
   // ReadSeller returns the seller, or what the setup knows of it as long as nobody
   // saved it.
   rpc ReadSeller(ReadSellerRequest) returns (ReadSellerResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "sales.read";
+    option (innkeeper.options.v1.resellers) = true;
   }
   // SaveSeller replaces what is known of the seller. It says where customers send their
   // money, so it needs a recent passkey.
   rpc SaveSeller(SaveSellerRequest) returns (SaveSellerResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.resellers) = true;
     option (innkeeper.options.v1.step_up) = true;
   }
   // ListCurrencies returns the currencies that prices can be in, by their codes.
   rpc ListCurrencies(ListCurrenciesRequest) returns (ListCurrenciesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "sales.read";
+    option (innkeeper.options.v1.resellers) = true;
   }
 }
 
@@ -139,6 +150,15 @@ message GiveBrandRequest {
 
 message GiveBrandResponse {}
 
+message BeginToSellRequest {
+  string reseller_id = 1 [(innkeeper.options.v1.names) = NAMES_RESELLER];
+}
+
+message BeginToSellResponse {
+  // The firm that they are here from now on. Nothing is known of it yet.
+  string seller_id = 1;
+}
+
 message ReadSellerRequest {
   // Whose; empty for the first firm of the host.
   string seller_id = 1 [(innkeeper.options.v1.names) = NAMES_SELLER];
@@ -161,7 +181,10 @@ message SaveSellerResponse {
   Seller seller = 1;
 }
 
-message ListCurrenciesRequest {}
+message ListCurrenciesRequest {
+  // Who asks; empty for the first firm of the host. The answer is the same for all.
+  string seller_id = 1 [(innkeeper.options.v1.names) = NAMES_SELLER];
+}
 
 message ListCurrenciesResponse {
   repeated Currency currencies = 1;

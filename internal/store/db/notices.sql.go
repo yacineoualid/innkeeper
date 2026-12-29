@@ -117,6 +117,7 @@ func (q *Queries) LockNotice(ctx context.Context, arg LockNoticeParams) (Notice,
 const noticePeople = `-- name: NoticePeople :many
 
 SELECT u.id, u.email, m.role, o.id AS organization_id, o.name AS organization_name, EXISTS (SELECT 1 FROM resellers r WHERE r.organization_id = o.id)::boolean AS reseller,
+    EXISTS (SELECT 1 FROM sellers s WHERE s.reseller_id = o.id)::boolean AS sells,
     COALESCE(array_agg(c.kind) FILTER (WHERE c.wanted), '{}')::text[] AS wanted,
     COALESCE(array_agg(c.kind) FILTER (WHERE NOT c.wanted), '{}')::text[] AS unwanted
 FROM memberships m
@@ -143,6 +144,7 @@ type NoticePeopleRow struct {
 	OrganizationID   uuid.UUID
 	OrganizationName string
 	Reseller         bool
+	Sells            bool
 	Wanted           []string
 	Unwanted         []string
 }
@@ -168,6 +170,7 @@ func (q *Queries) NoticePeople(ctx context.Context, arg NoticePeopleParams) ([]N
 			&i.OrganizationID,
 			&i.OrganizationName,
 			&i.Reseller,
+			&i.Sells,
 			&i.Wanted,
 			&i.Unwanted,
 		); err != nil {

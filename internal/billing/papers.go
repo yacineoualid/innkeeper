@@ -189,7 +189,7 @@ func (s *Service) deliver(ctx context.Context, e jobs.Event) error {
 	case eventWithdrawal:
 		return s.receiptOf(ctx, id)
 	case eventLetter:
-		return s.toBuyer(ctx, id, e.Data["subject"], e.Data["text"])
+		return s.toBuyer(ctx, id, e.Data["to"], e.Data["subject"], e.Data["text"])
 	}
 	q := s.store.Queries()
 	row, err := q.GetInvoiceEmail(ctx, id)
@@ -267,6 +267,9 @@ func (s *Service) readPaper(ctx context.Context, customer *uuid.UUID, id uuid.UU
 	q := s.store.Queries()
 	if err := form.Open(ctx, q); err != nil {
 		return nil, s.fail(ctx, "read a paper", err)
+	}
+	if i, err := q.GetInvoice(ctx, id); err == nil && !auth.FirmsFrom(ctx).Shows(i.SellerID) {
+		return nil, errNoInvoice
 	}
 	p, err := q.GetPaper(ctx, db.GetPaperParams{InvoiceID: id, CustomerID: customer})
 	if store.IsNotFound(err) {

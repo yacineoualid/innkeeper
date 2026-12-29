@@ -19,12 +19,39 @@ SELECT coalesce((SELECT b.id FROM brands b JOIN organizations o ON o.brand_id = 
     (SELECT b.id FROM brands b WHERE b.host IS NULL))::uuid AS brand_id;
 
 -- name: ListSellers :many
--- All of whom somebody has said who they are, the first one first.
+-- All of whom somebody has said who they are, those of resellers among them, the first one first.
 SELECT * FROM sellers WHERE legal_name <> '' ORDER BY created_at, id;
 
--- name: AllSellers :many
--- The same with the first one also if nobody has said who that is, and with where they sell.
-SELECT s.id, coalesce(nullif(s.trade_name, ''), s.legal_name)::text AS name FROM sellers s ORDER BY s.created_at, s.id;
+-- name: HostSellers :many
+-- The same without those of resellers.
+SELECT * FROM sellers WHERE legal_name <> '' AND reseller_id IS NULL ORDER BY created_at, id;
+
+-- name: HostSellerNames :many
+-- The firms of the host, with the first one also if nobody has said who that is.
+SELECT s.id, coalesce(nullif(s.trade_name, ''), s.legal_name)::text AS name FROM sellers s WHERE s.reseller_id IS NULL ORDER BY s.created_at, s.id;
+
+-- name: SellerOfReseller :one
+-- The firm as which a reseller sells here, or sold.
+SELECT * FROM sellers WHERE reseller_id = @reseller_id::uuid;
+
+-- name: InsertResellersSeller :one
+-- Without a name until its owners say who they are, as the first one is.
+INSERT INTO sellers (legal_name, address_lines, city, country, currency, reseller_id, created_at, updated_at) VALUES ('', '{}', '', '', '', @reseller_id::uuid, @now, @now) RETURNING *;
+
+-- name: MayResellerSell :one
+-- Whether the host lets a reseller sell here: it is in their plan, and nothing stops them.
+SELECT (coalesce(p.sells, false) AND NOT EXISTS (SELECT 1 FROM reseller_stops x WHERE x.reseller_id = r.organization_id))::boolean AS may, coalesce(p.sells, false)::boolean AS in_plan
+FROM resellers r LEFT JOIN reseller_plans p ON p.id = r.plan_id WHERE r.organization_id = @reseller_id;
+
+-- name: FirmsWith :many
+-- The firms of resellers in which somebody works, and with which a customer has to do: they buy from it, or
+-- have bills of it.
+SELECT s.id, m.organization_id AS reseller_id, m.role FROM sellers s JOIN memberships m ON m.organization_id = s.reseller_id AND m.user_id = @user_id
+WHERE s.id = seller_of_customer(@customer_id::uuid) OR EXISTS (SELECT 1 FROM invoices i WHERE i.customer_id = @customer_id::uuid AND i.seller_id = s.id);
+
+-- name: RoleInFirm :one
+-- What somebody is in the reseller who sells here as a firm, also if that one is none any more.
+SELECT m.role FROM sellers s JOIN memberships m ON m.organization_id = s.reseller_id AND m.user_id = @user_id WHERE s.reseller_id = @reseller_id::uuid;
 
 -- name: StillBuys :one
 -- What keeps a customer with the firm from which they buy; empty for nothing.
@@ -53,8 +80,8 @@ SELECT EXISTS (SELECT 1 FROM orders WHERE brand_id = @brand_id AND state IN ('op
 SELECT * FROM organizations WHERE brand_id = @brand_id AND kind = 'customer' ORDER BY id FOR UPDATE;
 
 -- name: SetBrandSeller :exec
--- The shop there is open as soon as that of the firm is.
-UPDATE brands SET seller_id = @seller_id, shop_open = true, updated_at = @now WHERE id = @id;
+-- The shop there is open as soon as that of the firm is. A reseller has one brand, and says it once.
+UPDATE brands SET seller_id = @seller_id, shop_open = reseller_id IS NULL, updated_at = @now WHERE id = @id;
 
 -- name: LockSeller :one
 SELECT * FROM sellers WHERE id = @id FOR UPDATE;

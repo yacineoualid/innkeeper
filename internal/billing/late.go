@@ -80,6 +80,7 @@ var (
 		billingv1.LateWait_LATE_WAIT_DISPUTED:   connect.NewError(connect.CodeFailedPrecondition, "the customer has their bank look at a payment for this bill: answer the bank first"),
 		billingv1.LateWait_LATE_WAIT_MORE_TIME:  connect.NewError(connect.CodeFailedPrecondition, "you gave them more time for this bill: take that back first"),
 		billingv1.LateWait_LATE_WAIT_OTHER_BILL: connect.NewError(connect.CodeFailedPrecondition, "what this bill is for is suspended for another bill already. Once that is paid, they are written to about this one"),
+		billingv1.LateWait_LATE_WAIT_GONE:       connect.NewError(connect.CodeFailedPrecondition, "somebody else looks after them by now: write to them yourself about it"),
 		billingv1.LateWait_LATE_WAIT_LEFT_OUT:   connect.NewError(connect.CodeFailedPrecondition, "you leave this customer out: take that back first"),
 	}
 )
@@ -190,6 +191,8 @@ func (s *Service) lateBills(ctx context.Context, q *db.Queries, seller db.Seller
 	for i, r := range rows {
 		l := late{LateBillsRow: r, rules: rules, bought: what[r.ID]}
 		switch {
+		case r.Gone:
+			l.wait = billingv1.LateWait_LATE_WAIT_GONE
 		case r.LeftOut:
 			l.wait = billingv1.LateWait_LATE_WAIT_LEFT_OUT
 		// Whoever is suspended is not written to meanwhile, whichever debit it is.

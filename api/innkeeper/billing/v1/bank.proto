@@ -16,22 +16,26 @@ service BankService {
   // nothing is saved, and the answer has what the table looks like.
   rpc LoadBankFile(LoadBankFileRequest) returns (LoadBankFileResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.resellers) = true;
   }
   // ListBankEntries returns what nobody booked yet, the oldest first, with the bill that
   // each is probably for.
   rpc ListBankEntries(ListBankEntriesRequest) returns (ListBankEntriesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "sales.read";
+    option (innkeeper.options.v1.resellers) = true;
   }
   // BookBankEntries makes payments of some of them. Each is booked by itself: what goes
   // wrong with one is said, and the others are booked all the same.
   rpc BookBankEntries(BookBankEntriesRequest) returns (BookBankEntriesResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.resellers) = true;
   }
   // SetAsideBankEntries takes money that is no customer's off the list. Who sent it is
   // forgotten.
   rpc SetAsideBankEntries(SetAsideBankEntriesRequest) returns (SetAsideBankEntriesResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.resellers) = true;
   }
 }
 

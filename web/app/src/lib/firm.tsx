@@ -8,12 +8,22 @@ import { type ReactNode, useEffect, useState } from "react";
 
 /**
  * Several firms can sell on one server (ADR-0069). Each call about sales says whose they are. The pages do
- * not do that one by one, as one of them would forget it: whatever is inside ForFirm asks for that firm.
+ * not do that one by one, as one of them would forget it: whatever is inside ForFirm asks for that firm. If it
+ * is that of a reseller, lists of customers, projects and plans are theirs, too.
  */
-export function ForFirm({ id, children }: { id: string; children: ReactNode }) {
+export function ForFirm({
+  id,
+  resellerId = "",
+  children,
+}: {
+  id: string;
+  /** Whose firm it is; empty for the host's. */
+  resellerId?: string;
+  children: ReactNode;
+}) {
   const transport = useTransport();
   return (
-    <TransportProvider transport={id ? namingFirm(transport, id) : transport}>
+    <TransportProvider transport={id ? namingFirm(transport, id, resellerId) : transport}>
       {children}
     </TransportProvider>
   );
@@ -25,37 +35,41 @@ const kept = new WeakMap<Transport, Map<string, Transport>>();
  * The transport that names a firm in each request that can name one and does not. It is the same one each
  * time, as what was read is kept by it: what one firm has is never shown for another.
  */
-export function namingFirm(transport: Transport, id: string): Transport {
+export function namingFirm(transport: Transport, id: string, resellerId = ""): Transport {
   const known = kept.get(transport) ?? new Map<string, Transport>();
   kept.set(transport, known);
-  const there = known.get(id);
+  const key = `${id} ${resellerId}`;
+  const there = known.get(key);
   if (there) return there;
+  const names = { seller_id: id, reseller_id: resellerId };
   const made: Transport = {
     unary: (method, signal, timeout, header, input, values) =>
-      transport.unary(method, signal, timeout, header, named(method.input, input, id), values),
+      transport.unary(method, signal, timeout, header, named(method.input, input, names), values),
     stream: (method, signal, timeout, header, input, values) =>
-      transport.stream(method, signal, timeout, header, each(method.input, input, id), values),
+      transport.stream(method, signal, timeout, header, each(method.input, input, names), values),
   };
-  known.set(id, made);
+  known.set(key, made);
   return made;
 }
 
 function named<I extends DescMessage>(
   type: I,
   input: MessageInitShape<I>,
-  id: string,
+  names: Record<string, string>,
 ): MessageInitShape<I> {
-  if (!type.fields.some((f) => f.name === "seller_id")) return input;
-  const { sellerId } = input as { sellerId?: string };
-  return sellerId ? input : ({ ...input, sellerId: id } as MessageInitShape<I>);
+  const said = input as Record<string, unknown>;
+  const more = type.fields.filter((f) => names[f.name] && !said[f.localName]);
+  if (more.length === 0) return input;
+  const filled = Object.fromEntries(more.map((f) => [f.localName, names[f.name]]));
+  return { ...input, ...filled } as MessageInitShape<I>;
 }
 
 async function* each<I extends DescMessage>(
   type: I,
   input: AsyncIterable<MessageInitShape<I>>,
-  id: string,
+  names: Record<string, string>,
 ) {
-  for await (const one of input) yield named(type, one, id);
+  for await (const one of input) yield named(type, one, names);
 }
 
 /** The firms that sell here, if there are several: otherwise nobody has to choose, or to read of it. */
@@ -77,8 +91,8 @@ const key = "innkeeper.firm";
  * The firm at which somebody looks, kept for this tab. An address can name one, such as that in an email about
  * its sales.
  */
-export function useFirmChoice(inAddress = "") {
-  const all = useFirms();
+export function useFirmChoice(inAddress = "", enabled = true) {
+  const all = useFirms(enabled);
   const [chosen, setChosen] = useState(() => inAddress || (sessionStorage.getItem(key) ?? ""));
   const choose = (id: string) => {
     sessionStorage.setItem(key, id);

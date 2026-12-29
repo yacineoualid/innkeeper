@@ -74,10 +74,11 @@ SELECT EXISTS (SELECT 1 FROM suspensions WHERE account_id = @account_id AND kind
 SELECT o.reseller_id FROM organizations o
 WHERE o.kind = 'customer' AND (o.id = @customer_id::uuid OR o.id = (SELECT a.customer_id FROM hosting_accounts a WHERE a.id = @project_id::uuid));
 
--- name: BuysFromHost :one
--- Whether a customer, or the one who has a project, has to do with what the host sells: all of the host's
--- own, and those of a reseller who bought something before.
-SELECT (o.reseller_id IS NULL OR EXISTS (SELECT 1 FROM subscriptions s WHERE s.customer_id = o.id) OR EXISTS (SELECT 1 FROM invoices i WHERE i.customer_id = o.id))::boolean AS buys
+-- name: BuysHere :one
+-- Whether somebody sells to a customer here, or to the one who has a project: the host to all of its own, and a
+-- reseller who does so to theirs. Whoever bought something before still sees it.
+SELECT (o.reseller_id IS NOT DISTINCT FROM (SELECT s.reseller_id FROM sellers s WHERE s.id = seller_of_customer(o.id))
+    OR EXISTS (SELECT 1 FROM subscriptions s WHERE s.customer_id = o.id) OR EXISTS (SELECT 1 FROM invoices i WHERE i.customer_id = o.id))::boolean AS buys
 FROM organizations o
 WHERE o.kind = 'customer' AND (o.id = @customer_id::uuid OR o.id = (SELECT a.customer_id FROM hosting_accounts a WHERE a.id = @project_id::uuid));
 
@@ -103,8 +104,8 @@ FROM customer_looks l JOIN organizations o ON o.id = l.customer_id
 WHERE l.id = @id AND l.user_id = @user_id AND l.session_id = @session_id AND l.ended_at IS NULL AND l.ends_at > @now::timestamptz;
 
 -- name: SellersOf :many
--- The firms to which some things of a kind belong (ADR-0069).
-SELECT DISTINCT x.seller_id FROM (
+-- The firms to which some things of a kind belong, and whose these are: NULL for the host's (ADR-0069).
+SELECT DISTINCT x.seller_id, f.reseller_id FROM (
     SELECT t.id AS seller_id FROM sellers t WHERE @kind::text = 'seller' AND t.id = ANY(@ids::uuid[])
     UNION ALL
     SELECT b.seller_id FROM organizations t JOIN brands b ON b.id = t.brand_id WHERE @kind = 'customer' AND t.kind = 'customer' AND t.id = ANY(@ids)
@@ -136,4 +137,8 @@ SELECT DISTINCT x.seller_id FROM (
     SELECT p.seller_id FROM price_changes t JOIN product_prices f ON f.id = t.from_price_id JOIN products p ON p.id = f.product_id WHERE @kind = 'price_change' AND t.id = ANY(@ids)
     UNION ALL
     SELECT t.seller_id FROM unwelcome t WHERE @kind = 'unwelcome' AND t.id = ANY(@ids)
-) x;
+    UNION ALL
+    SELECT t.seller_id FROM payment_services t WHERE @kind = 'payment_service' AND t.id = ANY(@ids)
+    UNION ALL
+    SELECT t.seller_id FROM ledger_movements t WHERE @kind = 'movement' AND t.id = ANY(@ids)
+) x JOIN sellers f ON f.id = x.seller_id;

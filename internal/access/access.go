@@ -53,6 +53,7 @@ var sold = map[optionsv1.Names]string{
 	optionsv1.Names_NAMES_WITHDRAWAL:   "withdrawal",
 	optionsv1.Names_NAMES_PRICE_CHANGE: "price_change",
 	optionsv1.Names_NAMES_UNWELCOME:    "unwelcome",
+	optionsv1.Names_NAMES_MOVEMENT:     "movement",
 }
 
 // Service is the auth.Access of the installation.
@@ -130,6 +131,13 @@ func (s *Service) ScopeOf(ctx context.Context, kind optionsv1.Names, id uuid.UUI
 			return scope, false, nil // to the staff
 		}
 	default:
+		if _, ok := sold[kind]; ok && kind != optionsv1.Names_NAMES_PROJECT {
+			of, err := s.SellersOf(ctx, kind, []uuid.UUID{id})
+			if err != nil || len(of) == 0 || of[0].Reseller == uuid.Nil {
+				return scope, false, err // the host's, or there is none
+			}
+			return auth.OfReseller(of[0].Reseller), true, nil
+		}
 		k, ok := kinds[kind]
 		if !ok {
 			return scope, false, nil
@@ -144,17 +152,14 @@ func (s *Service) ScopeOf(ctx context.Context, kind optionsv1.Names, id uuid.UUI
 
 // May implements auth.Access.
 func (s *Service) May(ctx context.Context, p *auth.Principal, in auth.Scope, permission string) (bool, error) {
-	if p.Can(permission) {
-		return true, nil
-	}
 	q := s.store.Queries()
-	if auth.ForBuyers(permission) {
-		// The host sells nothing to those whom a reseller looks after (ADR-0068): its terms, and the ways to
-		// pay it, are none of their business.
-		buys, err := q.BuysFromHost(ctx, db.BuysFromHostParams{CustomerID: in.Customer, ProjectID: in.Project})
-		if err != nil && !store.IsNotFound(err) || err == nil && !buys {
+	if auth.AboutMoney(permission) {
+		if ok, err := s.mayDeal(ctx, q, p, in, permission); err != nil || !ok {
 			return false, err
 		}
+	}
+	if p.Can(permission) {
+		return true, nil
 	}
 	if customer, project, ok := p.Place(); ok {
 		// Whatever roles of their own they have do not count.
@@ -183,6 +188,14 @@ func (s *Service) May(ctx context.Context, p *auth.Principal, in auth.Scope, per
 		return of == customer && p.CanThere(permission) && (!stopped || auth.WhileSuspended(permission, byStaff)), nil
 	}
 	switch {
+	case in.Customer != uuid.Nil && auth.AboutMoney(permission):
+		return true, nil // mayDeal has seen the role, also of those from whom they do not buy any more
+	case in.Reseller != uuid.Nil && auth.AboutMoney(permission):
+		role, err := q.RoleInFirm(ctx, db.RoleInFirmParams{ResellerID: in.Reseller, UserID: p.UserID})
+		if store.IsNotFound(err) {
+			return false, nil
+		}
+		return err == nil && auth.ResellerCan(role, permission), err
 	case in.Reseller != uuid.Nil:
 		role, err := q.RoleInReseller(ctx, db.RoleInResellerParams{ResellerID: in.Reseller, UserID: p.UserID})
 		if store.IsNotFound(err) {
@@ -231,6 +244,84 @@ func (s *Service) May(ctx context.Context, p *auth.Principal, in auth.Scope, per
 	return false, nil
 }
 
+// mayDeal reports whether there is anything about money somewhere with which p could deal (ADR-0069). What is
+// sold to a customer is between them and whoever sells it. The host sells nothing to those whom a reseller
+// looks after: its terms, and the ways to pay it, are none of their business.
+func (s *Service) mayDeal(ctx context.Context, q *db.Queries, p *auth.Principal, in auth.Scope, permission string) (bool, error) {
+	if in.Reseller != uuid.Nil {
+		return !p.Can(permission), nil // of what a reseller sells, the staff see nothing
+	}
+	customer := in.Customer
+	if in.Project != uuid.Nil {
+		a, err := q.GetHostingAccount(ctx, in.Project)
+		if store.IsNotFound(err) || err == nil && a.CustomerID == nil {
+			return true, nil // the host's own
+		}
+		if err != nil {
+			return false, err
+		}
+		customer = *a.CustomerID
+	}
+	if customer == uuid.Nil {
+		return true, nil
+	}
+	firms, err := s.FirmsOf(ctx, p, customer, permission)
+	if err != nil || firms.None() {
+		return false, err
+	}
+	buys, err := q.BuysHere(ctx, db.BuysHereParams{CustomerID: customer})
+	if store.IsNotFound(err) {
+		return true, nil
+	}
+	return buys, err
+}
+
+// FirmsOf implements auth.Access.
+func (s *Service) FirmsOf(ctx context.Context, p *auth.Principal, customer uuid.UUID, permission string) (auth.Firms, error) {
+	var none auth.Firms
+	q := s.store.Queries()
+	staff, person := p.Can(permission), p.Look == nil
+	if of, _, ok := p.Place(); ok {
+		if of != customer || !p.CanThere(permission) {
+			return none, nil
+		}
+		if p.Look == nil {
+			return auth.Firms{All: true}, nil
+		}
+		// They look as the customer, and see no more than before.
+		staff = p.Look.Staff
+	}
+	if person {
+		r, err := q.RolesInCustomer(ctx, db.RolesInCustomerParams{CustomerID: customer, UserID: p.UserID})
+		if store.IsNotFound(err) {
+			return none, nil
+		}
+		if err != nil || auth.CustomerCan(r.InCustomer, permission) {
+			return auth.Firms{All: err == nil}, err
+		}
+	}
+	if staff {
+		all, err := q.HostSellerNames(ctx)
+		if err != nil {
+			return none, err
+		}
+		for _, f := range all {
+			none.Of = append(none.Of, auth.Firm{ID: f.ID})
+		}
+		return none, nil
+	}
+	rows, err := q.FirmsWith(ctx, db.FirmsWithParams{UserID: p.UserID, CustomerID: customer})
+	if err != nil {
+		return none, err
+	}
+	for _, f := range rows {
+		if auth.ResellerCan(f.Role, permission) {
+			none.Of = append(none.Of, auth.Firm{ID: f.ID, Reseller: f.ResellerID})
+		}
+	}
+	return none, nil
+}
+
 // notStopped reports whether the reseller of a scope may do something now: whether the host has not stopped
 // them, or lets them do it all the same.
 func (s *Service) notStopped(ctx context.Context, in auth.Scope, permission string) (bool, error) {
@@ -247,6 +338,9 @@ func (s *Service) notStopped(ctx context.Context, in auth.Scope, permission stri
 
 // Stopped implements auth.Access.
 func (s *Service) Stopped(ctx context.Context, p *auth.Principal, in auth.Scope, permission string) (bool, error) {
+	if auth.ResellerWhileStopped(permission) {
+		return false, nil // then something else is the reason
+	}
 	of, err := s.ResellerOf(ctx, in)
 	if err != nil || of == uuid.Nil {
 		return false, err
@@ -278,12 +372,19 @@ func (s *Service) ResellerOf(ctx context.Context, in auth.Scope) (uuid.UUID, err
 }
 
 // SellersOf implements auth.Access.
-func (s *Service) SellersOf(ctx context.Context, kind optionsv1.Names, ids []uuid.UUID) ([]uuid.UUID, error) {
+func (s *Service) SellersOf(ctx context.Context, kind optionsv1.Names, ids []uuid.UUID) ([]auth.Firm, error) {
 	k, ok := sold[kind]
 	if !ok {
 		return nil, fmt.Errorf("nobody knows to whom a thing of the kind %s belongs", kind)
 	}
-	return s.store.Queries().SellersOf(ctx, db.SellersOfParams{Kind: k, Ids: ids})
+	rows, err := s.store.Queries().SellersOf(ctx, db.SellersOfParams{Kind: k, Ids: ids})
+	out := make([]auth.Firm, len(rows))
+	for i, r := range rows {
+		if out[i].ID = r.SellerID; r.ResellerID != nil {
+			out[i].Reseller = *r.ResellerID
+		}
+	}
+	return out, err
 }
 
 // Suspended implements auth.Access.

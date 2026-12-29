@@ -20,8 +20,9 @@ import { errorMessage } from "../../lib/errors.ts";
 import { ForFirm } from "../../lib/firm.tsx";
 import { formatDate } from "../../lib/format.ts";
 import { moneyText } from "../../lib/money.ts";
-import { can, Permission, useCurrentUser } from "../../lib/session.ts";
+import { Permission } from "../../lib/session.ts";
 import { Feature, useInstallation } from "../../lib/setup.ts";
+import { useSide } from "../../lib/side.tsx";
 import { DraftForm } from "./DraftForm.tsx";
 import { GiveBackForm } from "./GiveBackForm.tsx";
 import { InvoiceTable } from "./InvoiceTable.tsx";
@@ -84,9 +85,9 @@ function AccountWithFirm({
   onOther: (id: string) => void;
 }) {
   const sells = useInstallation().data?.features.includes(Feature.Commerce) ?? false;
-  const me = useCurrentUser().data;
-  const enabled = sells && can(me, Permission.BillingRead);
-  const canManage = can(me, Permission.SalesManage);
+  const { can } = useSide();
+  const enabled = sells && can(Permission.BillingRead);
+  const canManage = can(Permission.SalesManage);
   const at = { customerId: customer.id };
   const navigate = useNavigate();
   const queries = useQueryClient();

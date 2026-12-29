@@ -95,6 +95,11 @@ function EventRow({ event }: { event: AuditEvent }) {
             {event.targetType} {event.targetId}
           </p>
         )}
+        {event.reseller && (
+          <p className="font-sans">
+            About the sales of {event.reseller}, which are not yours to see.
+          </p>
+        )}
         {details.map(([k, v]) => (
           <p key={k}>
             {k}: {v}

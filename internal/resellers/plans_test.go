@@ -11,6 +11,7 @@ import (
 
 	resellerv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/reseller/v1"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/plans"
 )
 
 func of[T any](v T) *T { return &v }
@@ -73,6 +74,7 @@ func TestResellerPlans(t *testing.T) {
 		"one of your plans for":      {connect.CodeInvalidArgument, func(p *resellerv1.ResellerPlan) { p.LargestPlanId = uuid.NewString() }},
 		"of your plans for the":      {connect.CodeInvalidArgument, func(p *resellerv1.ResellerPlan) { p.LargestPlanId = resellers }},
 		"no plan for resellers":      {connect.CodeNotFound, func(p *resellerv1.ResellerPlan) { p.Id = uuid.NewString() }},
+		"needs a name of their own":  {connect.CodeInvalidArgument, func(p *resellerv1.ResellerPlan) { p.OwnBrand, p.Sells = false, true }},
 	} {
 		_, err := save(c.change)
 		h.wants(words, err, c.code, words)
@@ -133,6 +135,21 @@ func TestResellerPlans(t *testing.T) {
 	h.wants("twice", remove(h.plan), connect.CodeNotFound, "no plan for resellers")
 	_, err = h.s.MakeReseller(h.ctx, &resellerv1.MakeResellerRequest{CustomerId: h.customer("Late")})
 	h.wants("a reseller without a plan", err, connect.CodeNotFound, "no plan for resellers")
+}
+
+// TestShopNeedsAPlan: whoever has an open shop reads that another plan would close it.
+func TestShopNeedsAPlan(t *testing.T) {
+	h := newHarness(t)
+	theirs := uuid.MustParse(h.reseller("Agency"))
+	firm := h.one(`INSERT INTO sellers (legal_name, address_lines, city, country, currency, reseller_id, created_at, updated_at) VALUES ('Agency', '{x}', 'Dublin', 'IE', 'EUR', $1, now(), now()) RETURNING id`, theirs)
+	for _, c := range []struct{ open, sells, want bool }{{false, false, false}, {true, false, true}, {true, true, false}} {
+		h.one(`INSERT INTO shop_settings (seller_id, open, updated_at) VALUES ($1, $2, now()) ON CONFLICT (seller_id) DO UPDATE SET open = excluded.open RETURNING seller_id`, firm, c.open)
+		h.one(`UPDATE reseller_plans SET own_brand = $1, sells = $1 RETURNING id`, c.sells)
+		much, err := plans.TooMuchOfReseller(t.Context(), h.st.Queries(), theirs, uuid.MustParse(h.plan))
+		if err != nil || strings.Contains(strings.Join(much, " "), "a shop of their own") != c.want {
+			t.Errorf("with %v, too much is %q, %v", c, much, err)
+		}
+	}
 }
 
 // TestReadReseller: a reseller sees how much they have, and may have, and not which of the host's plans

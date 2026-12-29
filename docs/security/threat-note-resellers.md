@@ -58,5 +58,5 @@ Until now, there were two kinds of people: the staff, who may touch everything, 
 - **A reseller reads what their customers have.** That is what looking after them means. A customer sees who looked at their panel, and when.
 - **Memory and processors have no sum for one reseller.** Fifty projects that are allowed two processors each can want a hundred at once. The kernel shares them out fairly by project, and not by reseller.
 - **The list of names that are often imitated is short**, and knows no local bank. Look at the names of new resellers under **Brands**.
-- **At a reseller's address, there is no imprint of theirs.** Many countries want one. They link it on their own website, until they can enter texts here.
+- **At the address of a reseller who does not [sell here](../admin/resellers-who-sell.md), there is no imprint of theirs.** Many countries want one. They link it on their own website.
 - **The host cannot be hidden from a reseller**, and only as far as [with every brand](../admin/brands.md#what-it-does-not-hide) from their customers.

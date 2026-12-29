@@ -717,8 +717,11 @@ type CustomerRole struct {
 	// The host has stopped the reseller: for now they see all, answer tickets, and change nothing. Why, is
 	// in ReadReseller.
 	ResellerStopped bool `protobuf:"varint,7,opt,name=reseller_stopped,json=resellerStopped,proto3" json:"reseller_stopped,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// The firm as which the customer sells here, as a reseller (ADR-0069); empty for none. Whoever is no
+	// reseller any more still has its books.
+	FirmId        string `protobuf:"bytes,8,opt,name=firm_id,json=firmId,proto3" json:"firm_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CustomerRole) Reset() {
@@ -798,6 +801,13 @@ func (x *CustomerRole) GetResellerStopped() bool {
 		return x.ResellerStopped
 	}
 	return false
+}
+
+func (x *CustomerRole) GetFirmId() string {
+	if x != nil {
+		return x.FirmId
+	}
+	return ""
 }
 
 // BeginVerificationRequest has no fields.
@@ -1033,7 +1043,7 @@ const file_innkeeper_identity_v1_identity_proto_rawDesc = "" +
 	"\vcustomer_id\x18\x02 \x01(\tR\n" +
 	"customerId\x12#\n" +
 	"\rcustomer_name\x18\x03 \x01(\tR\fcustomerName\x123\n" +
-	"\aends_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x06endsAt\"\xf3\x01\n" +
+	"\aends_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x06endsAt\"\x8c\x02\n" +
 	"\fCustomerRole\x12\x1f\n" +
 	"\vcustomer_id\x18\x01 \x01(\tR\n" +
 	"customerId\x12\x12\n" +
@@ -1042,7 +1052,8 @@ const file_innkeeper_identity_v1_identity_proto_rawDesc = "" +
 	"\vpermissions\x18\x04 \x03(\tR\vpermissions\x12\x1a\n" +
 	"\breseller\x18\x05 \x01(\bR\breseller\x121\n" +
 	"\x14reseller_permissions\x18\x06 \x03(\tR\x13resellerPermissions\x12)\n" +
-	"\x10reseller_stopped\x18\a \x01(\bR\x0fresellerStopped\"\x1a\n" +
+	"\x10reseller_stopped\x18\a \x01(\bR\x0fresellerStopped\x12\x17\n" +
+	"\afirm_id\x18\b \x01(\tR\x06firmId\"\x1a\n" +
 	"\x18BeginVerificationRequest\"n\n" +
 	"\x19BeginVerificationResponse\x12\x1f\n" +
 	"\vceremony_id\x18\x01 \x01(\tR\n" +

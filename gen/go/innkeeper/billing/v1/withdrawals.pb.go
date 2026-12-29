@@ -1178,17 +1178,17 @@ const file_innkeeper_billing_v1_withdrawals_proto_rawDesc = "" +
 	"\vwithdrawals\x18\x01 \x03(\v2 .innkeeper.billing.v1.WithdrawalR\vwithdrawals\".\n" +
 	"\x16CloseWithdrawalRequest\x12\x14\n" +
 	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18$R\x02id\"\x19\n" +
-	"\x17CloseWithdrawalResponse2\xf7\x06\n" +
+	"\x17CloseWithdrawalResponse2\xff\x06\n" +
 	"\x11WithdrawalService\x12\x80\x01\n" +
 	"\x12ReadWithdrawalPage\x12/.innkeeper.billing.v1.ReadWithdrawalPageRequest\x1a0.innkeeper.billing.v1.ReadWithdrawalPageResponse\"\a\xc8\xf3\x18\x02\x90\x02\x01\x12_\n" +
 	"\bWithdraw\x12%.innkeeper.billing.v1.WithdrawRequest\x1a&.innkeeper.billing.v1.WithdrawResponse\"\x04\xc8\xf3\x18\x02\x12t\n" +
 	"\n" +
 	"ListRights\x12'.innkeeper.billing.v1.ListRightsRequest\x1a(.innkeeper.billing.v1.ListRightsResponse\"\x13\xd2\xf3\x18\fbilling.read\x90\x02\x01\x12y\n" +
 	"\fWithdrawFrom\x12).innkeeper.billing.v1.WithdrawFromRequest\x1a*.innkeeper.billing.v1.WithdrawFromResponse\"\x12\xd2\xf3\x18\x0ebilling.manage\x12\x85\x01\n" +
-	"\x10RefuseWithdrawal\x12-.innkeeper.billing.v1.RefuseWithdrawalRequest\x1a..innkeeper.billing.v1.RefuseWithdrawalResponse\"\x12\xd2\xf3\x18\x0ebilling.manage\x12\x81\x01\n" +
-	"\x0fListWithdrawals\x12,.innkeeper.billing.v1.ListWithdrawalsRequest\x1a-.innkeeper.billing.v1.ListWithdrawalsResponse\"\x11\xd2\xf3\x18\n" +
-	"sales.read\x90\x02\x01\x12\x80\x01\n" +
-	"\x0fCloseWithdrawal\x12,.innkeeper.billing.v1.CloseWithdrawalRequest\x1a-.innkeeper.billing.v1.CloseWithdrawalResponse\"\x10\xd2\xf3\x18\fsales.manageB\xe7\x01\n" +
+	"\x10RefuseWithdrawal\x12-.innkeeper.billing.v1.RefuseWithdrawalRequest\x1a..innkeeper.billing.v1.RefuseWithdrawalResponse\"\x12\xd2\xf3\x18\x0ebilling.manage\x12\x85\x01\n" +
+	"\x0fListWithdrawals\x12,.innkeeper.billing.v1.ListWithdrawalsRequest\x1a-.innkeeper.billing.v1.ListWithdrawalsResponse\"\x15\xd2\xf3\x18\n" +
+	"sales.read\xf0\xf3\x18\x01\x90\x02\x01\x12\x84\x01\n" +
+	"\x0fCloseWithdrawal\x12,.innkeeper.billing.v1.CloseWithdrawalRequest\x1a-.innkeeper.billing.v1.CloseWithdrawalResponse\"\x14\xd2\xf3\x18\fsales.manage\xf0\xf3\x18\x01B\xe7\x01\n" +
 	"\x18com.innkeeper.billing.v1B\x10WithdrawalsProtoP\x01ZGgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/billing/v1;billingv1\xa2\x02\x03IBX\xaa\x02\x14Innkeeper.Billing.V1\xca\x02\x14Innkeeper\\Billing\\V1\xe2\x02 Innkeeper\\Billing\\V1\\GPBMetadata\xea\x02\x16Innkeeper::Billing::V1b\x06proto3"
 
 var (

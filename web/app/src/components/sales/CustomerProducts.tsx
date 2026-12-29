@@ -24,8 +24,9 @@ import { errorMessage } from "../../lib/errors.ts";
 import { formatDate } from "../../lib/format.ts";
 import { amountExample, decimalText, moneyText, parseAmount } from "../../lib/money.ts";
 import { priceText } from "../../lib/sales.ts";
-import { can, Permission, useCurrentUser } from "../../lib/session.ts";
+import { Permission } from "../../lib/session.ts";
 import { Feature, useInstallation } from "../../lib/setup.ts";
+import { useSide } from "../../lib/side.tsx";
 import { plusTax } from "../../lib/taxes.ts";
 import { ChangeForm, canChange } from "./ChangeIt.tsx";
 import { EndIt, nameOf } from "./EndIt.tsx";
@@ -36,8 +37,8 @@ import { useRights, Waiting, WithdrawIt } from "./WithdrawIt.tsx";
 /** What a customer has, and for those who do the billing forms to give and end it. */
 export function CustomerProducts({ customer }: { customer: Customer }) {
   const sells = useInstallation().data?.features.includes(Feature.Commerce) ?? false;
-  const me = useCurrentUser().data;
-  const canManage = can(me, Permission.SalesManage);
+  const { can } = useSide();
+  const canManage = can(Permission.SalesManage);
   const queries = useQueryClient();
   const { data, error, isPending } = useQuery(
     SubscriptionService.method.listSubscriptions,
@@ -47,9 +48,9 @@ export function CustomerProducts({ customer }: { customer: Customer }) {
   const renewals = useQuery(
     RenewalService.method.readRenewals,
     { customerId: customer.id },
-    { enabled: sells && can(me, Permission.SalesRead) },
+    { enabled: sells && can(Permission.SalesRead) },
   ).data;
-  const rights = useRights(customer.id, sells && canManage && can(me, Permission.BillingManage));
+  const rights = useRights(customer.id, sells && canManage && can(Permission.BillingManage));
   if (!sells) return null;
   const all = data?.subscriptions ?? [];
   const now = all.filter((s) => !s.endedAt);

@@ -170,6 +170,17 @@ func (q *Queries) BrandOfCustomer(ctx context.Context, id uuid.UUID) (uuid.UUID,
 	return brand_id, err
 }
 
+const brandOfReseller = `-- name: BrandOfReseller :one
+SELECT id FROM brands WHERE reseller_id = $1::uuid AND removed_at IS NULL
+`
+
+func (q *Queries) BrandOfReseller(ctx context.Context, resellerID uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, brandOfReseller, resellerID)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const brandOfUser = `-- name: BrandOfUser :one
 SELECT brand_id FROM users WHERE id = $1
 `
@@ -179,6 +190,18 @@ func (q *Queries) BrandOfUser(ctx context.Context, id uuid.UUID) (uuid.UUID, err
 	var brand_id uuid.UUID
 	err := row.Scan(&brand_id)
 	return brand_id, err
+}
+
+const brandSells = `-- name: BrandSells :one
+SELECT (b.reseller_id IS NOT DISTINCT FROM s.reseller_id)::boolean FROM brands b JOIN sellers s ON s.id = b.seller_id WHERE b.id = $1 AND b.removed_at IS NULL
+`
+
+// Whether somebody sells at a brand: at that of a reseller, only they do.
+func (q *Queries) BrandSells(ctx context.Context, id uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, brandSells, id)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const brandSenders = `-- name: BrandSenders :many
@@ -407,6 +430,8 @@ func (q *Queries) InsertBrand(ctx context.Context, arg InsertBrandParams) (uuid.
 
 const knownBrands = `-- name: KnownBrands :many
 SELECT b.id, b.host, b.email, b.color, b.says_innkeeper, b.shop_open, b.reseller_id, b.seller_id,
+    -- At that of a reseller, nobody sells before they do so themselves.
+    (b.reseller_id IS NOT DISTINCT FROM (SELECT s.reseller_id FROM sellers s WHERE s.id = b.seller_id))::boolean AS sells,
     coalesce(nullif(b.name, ''), CASE WHEN b.host IS NULL THEN (SELECT coalesce(nullif(s.trade_name, ''), s.legal_name) FROM sellers s WHERE s.id = b.seller_id) END, '')::text AS name
 FROM brands b WHERE b.removed_at IS NULL ORDER BY b.host IS NOT NULL, lower(b.name), b.id
 `
@@ -420,6 +445,7 @@ type KnownBrandsRow struct {
 	ShopOpen      bool
 	ResellerID    *uuid.UUID
 	SellerID      uuid.UUID
+	Sells         bool
 	Name          string
 }
 
@@ -442,6 +468,7 @@ func (q *Queries) KnownBrands(ctx context.Context) ([]KnownBrandsRow, error) {
 			&i.ShopOpen,
 			&i.ResellerID,
 			&i.SellerID,
+			&i.Sells,
 			&i.Name,
 		); err != nil {
 			return nil, err
@@ -461,7 +488,8 @@ SELECT b.id, b.host, b.email, b.leads_here, b.found, b.problem, b.looked_at, b.c
     coalesce(nullif(b.name, ''), CASE WHEN b.host IS NULL THEN (SELECT coalesce(nullif(s.trade_name, ''), s.legal_name) FROM sellers s WHERE s.id = b.seller_id) END, '')::text AS name,
     b.name AS own_name,
     (SELECT count(*) FROM organizations o WHERE o.brand_id = b.id AND o.kind = 'customer')::integer AS customers,
-    (SELECT count(*) FROM users u WHERE u.brand_id = b.id AND NOT u.program)::integer AS people
+    (SELECT count(*) FROM users u WHERE u.brand_id = b.id AND NOT u.program)::integer AS people,
+    EXISTS (SELECT 1 FROM sellers s WHERE s.reseller_id = b.reseller_id)::boolean AS sells
 FROM brands b WHERE b.removed_at IS NULL ORDER BY b.host IS NOT NULL, lower(b.name), b.id
 `
 
@@ -483,6 +511,7 @@ type ListBrandsRow struct {
 	OwnName      string
 	Customers    int32
 	People       int32
+	Sells        bool
 }
 
 // SPDX-License-Identifier: AGPL-3.0-only
@@ -515,6 +544,7 @@ func (q *Queries) ListBrands(ctx context.Context) ([]ListBrandsRow, error) {
 			&i.OwnName,
 			&i.Customers,
 			&i.People,
+			&i.Sells,
 		); err != nil {
 			return nil, err
 		}

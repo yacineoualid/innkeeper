@@ -185,7 +185,7 @@ func (s *Service) SaveDraft(ctx context.Context, req *billingv1.SaveDraftRequest
 		if err != nil {
 			return err
 		}
-		if err := sales.SoldByUs(org); err != nil {
+		if _, err := sales.SellsTo(ctx, q, org); err != nil {
 			return err
 		}
 		if err := checkSubscriptions(ctx, q, customer, lines); err != nil {
@@ -326,7 +326,7 @@ func issue(ctx context.Context, q *db.Queries, id uuid.UUID, kind string, deal s
 	if err != nil {
 		return db.Invoice{}, err
 	}
-	if p, ok := auth.PrincipalFrom(ctx); set.restored != nil && (!ok || !p.Can(auth.PermSalesManage)) {
+	if set.restored != nil && !auth.Sells(ctx) {
 		return db.Invoice{}, errHeld
 	}
 	zone := period.Zone(set.zone, deal.Seller.Country)
@@ -554,11 +554,9 @@ func invoiceMessage(r db.ListInvoicesRow, now time.Time) *billingv1.Invoice {
 	return out
 }
 
-// staff reports whether whoever calls works for the host: customers see no drafts.
-func staff(ctx context.Context) bool {
-	p, ok := auth.PrincipalFrom(ctx)
-	return ok && p.Role != "" && p.Look == nil
-}
+// staff reports whether whoever calls works for the one who sells, the host or a reseller: customers see no
+// drafts.
+func staff(ctx context.Context) bool { return auth.Sells(ctx) }
 
 // ListInvoices implements the InvoiceService. It has all bills of a customer, also those of a firm from which
 // they do not buy any more.
@@ -575,8 +573,11 @@ func (s *Service) ListInvoices(ctx context.Context, req *billingv1.ListInvoicesR
 	if err != nil {
 		return nil, s.fail(ctx, "list bills", err)
 	}
-	out := &billingv1.ListInvoicesResponse{}
+	out, from := &billingv1.ListInvoicesResponse{}, auth.FirmsFrom(ctx)
 	for _, r := range rows {
+		if !from.Shows(r.Invoice.SellerID) {
+			continue // what a reseller sold is not for the staff, nor the other way round
+		}
 		out.Invoices = append(out.Invoices, invoiceMessage(r, now))
 	}
 	return out, nil
@@ -677,7 +678,7 @@ func (s *Service) readDetails(ctx context.Context, q *db.Queries, customer *uuid
 	if err != nil {
 		return nil, err
 	}
-	if len(rows) == 0 {
+	if len(rows) == 0 || !auth.FirmsFrom(ctx).Shows(rows[0].Invoice.SellerID) {
 		return nil, errNoInvoice
 	}
 	i := rows[0].Invoice

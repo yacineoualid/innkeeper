@@ -5,6 +5,7 @@ package sales
 import (
 	"context"
 	"errors"
+	"slices"
 	"strconv"
 	"time"
 
@@ -52,12 +53,13 @@ func (s *Service) applyTo(ctx context.Context, tx pgx.Tx, q *db.Queries, a db.Ho
 	return s.cfg.ProjectChanged(ctx, tx, a.ID)
 }
 
-// subscriptions are what a customer has and had, or one of it.
-func (s *Service) subscriptions(ctx context.Context, q *db.Queries, customer, id uuid.UUID, prices bool) ([]*salesv1.Subscription, error) {
+// subscriptions are what a customer has and had from some firms, or one of it.
+func (s *Service) subscriptions(ctx context.Context, q *db.Queries, customer, id uuid.UUID, prices bool, from auth.Firms) ([]*salesv1.Subscription, error) {
 	rows, err := q.ListSubscriptions(ctx, db.ListSubscriptionsParams{CustomerID: customer, ID: id})
 	if err != nil {
 		return nil, err
 	}
+	rows = slices.DeleteFunc(rows, func(r db.ListSubscriptionsRow) bool { return !from.Shows(r.Product.SellerID) })
 	ids := make([]uuid.UUID, len(rows))
 	for i, r := range rows {
 		ids[i] = r.Product.ID
@@ -244,7 +246,12 @@ func (s *Service) ListSubscriptions(ctx context.Context, req *salesv1.ListSubscr
 	if err != nil {
 		return nil, s.fail(ctx, "see who may read prices", err)
 	}
-	out, err := s.subscriptions(ctx, q, id, uuid.Nil, prices)
+	// What a reseller sold them is not for the staff, nor for the reseller what the host did before.
+	from, err := s.cfg.Access.FirmsOf(ctx, p, id, auth.PermHostingRead)
+	if err != nil {
+		return nil, s.fail(ctx, "see whose sales somebody may read", err)
+	}
+	out, err := s.subscriptions(ctx, q, id, uuid.Nil, prices, from)
 	if err != nil {
 		return nil, s.fail(ctx, "list what a customer has", err)
 	}
@@ -253,7 +260,7 @@ func (s *Service) ListSubscriptions(ctx context.Context, req *salesv1.ListSubscr
 
 // one is a subscription as the contract has it, after a change.
 func (s *Service) one(ctx context.Context, customer, id uuid.UUID) (*salesv1.Subscription, error) {
-	out, err := s.subscriptions(ctx, s.store.Queries(), customer, id, true)
+	out, err := s.subscriptions(ctx, s.store.Queries(), customer, id, true, auth.Firms{All: true})
 	if err != nil {
 		return nil, s.fail(ctx, "read what a customer has", err)
 	}
@@ -339,109 +346,120 @@ func (s *Service) StartSubscription(ctx context.Context, req *salesv1.StartSubsc
 		if err != nil {
 			return err
 		}
+		seller, err := q.GetSellerByID(ctx, p.SellerID)
+		if err != nil {
+			return err
+		}
+		if err := sellers.New(ctx, q, seller); err != nil {
+			return err
+		}
 		// The plan first and then the customer, as when a project is made.
-		if _, err := checkPlan(ctx, q, p.PlanID); err != nil {
+		if _, err := checkPlan(ctx, q, seller, p.PlanID); err != nil {
 			return err
 		}
-		org, err := q.LockCustomer(ctx, customer)
-		if store.IsNotFound(err) {
-			return errNoCustomer
-		}
+		of, err := plans.Reseller(ctx, q, &customer)
 		if err != nil {
 			return err
 		}
-		if err := SoldByUs(org); err != nil {
-			return err
-		}
-		if err := buysThere(ctx, q, org, p); err != nil {
-			return err
-		}
-		if err := oneCurrency(ctx, q, org, price); err != nil {
-			return err
-		}
-		if err := s.MayResell(ctx, q, p, org); err != nil {
-			return err
-		}
-		all := map[string]string{"customer": org.Name, "product": p.Name, "price": offerOf(price).text(), "period": price.Period}
-		row := db.InsertSubscriptionParams{CustomerID: customer, ProductID: product, PriceID: price.ID, AgreedAmount: agreed, Now: now, By: &by.User}
-		if agreed.Valid {
-			row.AgreedBy, row.AgreedAt = &by.User, &now
-			all["agreed"] = text(agreed, price.Currency)
-		}
-		var v db.Voucher
-		if req.GetVoucher() != "" {
+		// A reseller sells no project for which they have no room.
+		return plans.WithRoom(ctx, q, of, func() error {
+			org, err := q.LockCustomer(ctx, customer)
+			if store.IsNotFound(err) {
+				return errNoCustomer
+			}
+			if err != nil {
+				return err
+			}
+			if err := buysThere(ctx, q, org, p); err != nil {
+				return err
+			}
+			if err := oneCurrency(ctx, q, org, price); err != nil {
+				return err
+			}
+			if err := s.MayResell(ctx, q, p, org); err != nil {
+				return err
+			}
+			all := map[string]string{"customer": org.Name, "product": p.Name, "price": offerOf(price).text(), "period": price.Period}
+			row := db.InsertSubscriptionParams{CustomerID: customer, ProductID: product, PriceID: price.ID, AgreedAmount: agreed, Now: now, By: &by.User}
 			if agreed.Valid {
-				return invalid("agree on another amount, or enter a voucher")
+				row.AgreedBy, row.AgreedAt = &by.User, &now
+				all["agreed"] = text(agreed, price.Currency)
 			}
-			known, err := q.HadSomething(ctx, customer)
-			if err != nil {
-				return err
-			}
-			if v, err = CheckVoucher(ctx, q, req.GetVoucher(), price, known, now); err != nil {
-				return err
-			}
-			all["voucher"] = v.Code
-		}
-		var a db.HostingAccount
-		if project != nil {
-			a, err = q.LockHostingAccount(ctx, *project)
-			if store.IsNotFound(err) || err == nil && (a.RemovedAt != nil || a.CustomerID == nil || *a.CustomerID != customer) {
-				return errNotTheirs
-			}
-			if err != nil {
-				return err
-			}
-			all["project"] = a.Name
-		}
-		switch {
-		case p.Kind == "extra" && project == nil:
-			return invalid("choose the project that gets more")
-		case p.Kind == "extra":
-			row.AccountID = project
-		case (p.Kind == "other" || p.Kind == KindReselling) && project != nil:
-			return invalid("%s is not about a project", p.Name)
-		case project != nil:
-			if err := s.toPlan(ctx, tx, q, by, a, *p.PlanID, now); err != nil {
-				return err
-			}
-		}
-		made, err := q.InsertSubscription(ctx, row)
-		if err != nil {
-			return err
-		}
-		id = made.ID
-		if req.GetVoucher() != "" {
-			if err := useVoucher(ctx, q, v, id); err != nil {
-				return err
-			}
-		}
-		if !req.GetWithoutBill() {
-			if err := billFromToday(ctx, q, id, p, now); err != nil {
-				return err
-			}
-		}
-		switch {
-		case p.Kind == KindReselling:
-			err = s.cfg.Resellers.Sell(ctx, tx, q, resellers.Sold{Customer: org, Plan: *p.ResellerPlanID, Subscription: id, By: &by.User, IP: &by.IP}, now)
-		case p.Kind == "extra":
-			err = s.applyTo(ctx, tx, q, a, now)
-		case project != nil:
-			// One that was suspended when its product ended goes on with this one.
-			if a.EndedWith != nil && a.SuspendedAt != nil {
-				goesOn, err := s.cfg.Suspend(ctx, tx, q, a.ID, suspend.Ended, "", &by.User, now)
+			var v db.Voucher
+			if req.GetVoucher() != "" {
+				if agreed.Valid {
+					return invalid("agree on another amount, or enter a voucher")
+				}
+				known, err := q.HadSomething(ctx, customer)
 				if err != nil {
 					return err
 				}
-				if goesOn {
-					all["goes_on"] = a.Name
+				if v, err = CheckVoucher(ctx, q, req.GetVoucher(), price, known, now); err != nil {
+					return err
+				}
+				all["voucher"] = v.Code
+			}
+			var a db.HostingAccount
+			if project != nil {
+				a, err = q.LockHostingAccount(ctx, *project)
+				if store.IsNotFound(err) || err == nil && (a.RemovedAt != nil || a.CustomerID == nil || *a.CustomerID != customer) {
+					return errNotTheirs
+				}
+				if err != nil {
+					return err
+				}
+				all["project"] = a.Name
+			}
+			switch {
+			case p.Kind == "extra" && project == nil:
+				return invalid("choose the project that gets more")
+			case p.Kind == "extra":
+				row.AccountID = project
+			case (p.Kind == "other" || p.Kind == KindReselling) && project != nil:
+				return invalid("%s is not about a project", p.Name)
+			case project != nil:
+				if err := s.toPlan(ctx, tx, q, by, a, *p.PlanID, now); err != nil {
+					return err
 				}
 			}
-			err = q.SetSubscriptionOfProject(ctx, db.SetSubscriptionOfProjectParams{ID: a.ID, SubscriptionID: &id, Now: now})
-		}
-		if err != nil {
-			return err
-		}
-		return s.record(ctx, q, by, audit.ActionSubscriptionStarted, "customer", customer, now, all)
+			made, err := q.InsertSubscription(ctx, row)
+			if err != nil {
+				return err
+			}
+			id = made.ID
+			if req.GetVoucher() != "" {
+				if err := useVoucher(ctx, q, v, id); err != nil {
+					return err
+				}
+			}
+			if !req.GetWithoutBill() {
+				if err := billFromToday(ctx, q, id, p, now); err != nil {
+					return err
+				}
+			}
+			switch {
+			case p.Kind == KindReselling:
+				err = s.cfg.Resellers.Sell(ctx, tx, q, resellers.Sold{Customer: org, Plan: *p.ResellerPlanID, Subscription: id, By: &by.User, IP: &by.IP}, now)
+			case p.Kind == "extra":
+				err = s.applyTo(ctx, tx, q, a, now)
+			case project != nil:
+				// One that was suspended when its product ended goes on with this one.
+				if a.EndedWith != nil && a.SuspendedAt != nil {
+					goesOn, err := s.cfg.Suspend(ctx, tx, q, a.ID, suspend.Ended, "", &by.User, now)
+					if err != nil {
+						return err
+					}
+					if goesOn {
+						all["goes_on"] = a.Name
+					}
+				}
+				err = q.SetSubscriptionOfProject(ctx, db.SetSubscriptionOfProjectParams{ID: a.ID, SubscriptionID: &id, Now: now})
+			}
+			if err != nil {
+				return err
+			}
+			return s.record(ctx, q, by, audit.ActionSubscriptionStarted, "customer", customer, now, all)
+		})
 	})
 	if err != nil {
 		return nil, s.fail(ctx, "give a customer a product", err)
@@ -503,9 +521,6 @@ func (s *Service) StartGiven(ctx context.Context, q *db.Queries, by form.Caller,
 		return uuid.Nil, errNoCustomer
 	}
 	if err != nil {
-		return uuid.Nil, err
-	}
-	if err := SoldByUs(org); err != nil {
 		return uuid.Nil, err
 	}
 	if err := buysThere(ctx, q, org, p); err != nil {
@@ -767,17 +782,18 @@ func (s *Service) Replace(ctx context.Context, tx pgx.Tx, q *db.Queries, sub db.
 	if f.BilledTo != nil {
 		row.BilledTo, row.Anchor, row.Fresh = f.BilledTo, pgtype.Int2{Int16: int16(f.Anchor), Valid: true}, true //nolint:gosec // a day of the month
 	}
-	made, err := q.InsertFollower(ctx, row)
-	if err != nil {
-		return sub, nil, err
-	}
 	if err := q.EndSubscription(ctx, db.EndSubscriptionParams{ID: sub.ID, Now: f.Now, By: user}); err != nil {
 		return sub, nil, err
 	}
+	// The plan first, which only a project without a product can get. The new one comes after that: until it has its
+	// project, it counts as one that is still to be made, for which a reseller needs room.
 	a, err := q.ProjectOfSubscription(ctx, sub.ID)
-	if err == nil {
+	if err != nil && !store.IsNotFound(err) {
+		return sub, nil, err
+	}
+	there := err == nil
+	if there {
 		all["project"] = a.Name
-		// The plan first, which only whoever has no product can get.
 		if err := q.SetSubscriptionOfProject(ctx, db.SetSubscriptionOfProjectParams{ID: a.ID, Now: f.Now}); err != nil {
 			return sub, nil, err
 		}
@@ -786,10 +802,15 @@ func (s *Service) Replace(ctx context.Context, tx pgx.Tx, q *db.Queries, sub db.
 				return sub, nil, err
 			}
 		}
-		err = q.SetSubscriptionOfProject(ctx, db.SetSubscriptionOfProjectParams{ID: a.ID, SubscriptionID: &made.ID, Now: f.Now})
 	}
-	if err != nil && !store.IsNotFound(err) {
+	made, err := q.InsertFollower(ctx, row)
+	if err != nil {
 		return sub, nil, err
+	}
+	if there {
+		if err := q.SetSubscriptionOfProject(ctx, db.SetSubscriptionOfProjectParams{ID: a.ID, SubscriptionID: &made.ID, Now: f.Now}); err != nil {
+			return sub, nil, err
+		}
 	}
 	if p.Kind == KindReselling && s.cfg.Resellers != nil {
 		w := resellers.Sold{Customer: org, Plan: *p.ResellerPlanID, Subscription: made.ID, By: user}
@@ -825,18 +846,19 @@ func (s *Service) MayResell(ctx context.Context, q *db.Queries, p db.Product, or
 
 // buysThere says no to a product of another firm than the one from which a customer buys (ADR-0069).
 func buysThere(ctx context.Context, q *db.Queries, org db.Organization, p db.Product) error {
-	from, err := sellers.IDOf(ctx, q, org.ID)
-	if err != nil || from == p.SellerID {
+	from, err := SellsTo(ctx, q, org)
+	if err != nil || from.ID == p.SellerID {
 		return err
 	}
 	return connect.NewError(connect.CodeFailedPrecondition, org.Name+" buys from another firm here, and not from the one that sells "+p.Name)
 }
 
-// SoldByUs says no to selling something to the customer of a reseller: they buy from that one, and
-// have no plans, bills and domains of the host's (ADR-0068).
-func SoldByUs(org db.Organization) error {
-	if org.ResellerID == nil {
-		return nil
+// SellsTo returns the firm that sells to a customer. The host sells nothing to the customer of a reseller: they
+// buy from that one, here or elsewhere, and have no plans, bills and domains of the host's (ADR-0068).
+func SellsTo(ctx context.Context, q *db.Queries, org db.Organization) (db.Seller, error) {
+	from, err := q.SellerOfCustomer(ctx, org.ID)
+	if err != nil || org.ResellerID == nil || from.ResellerID != nil && *from.ResellerID == *org.ResellerID {
+		return from, err
 	}
-	return connect.NewError(connect.CodeFailedPrecondition, "a reseller looks after "+org.Name+", and sells to them: sell to the reseller, or take the customer over first")
+	return from, connect.NewError(connect.CodeFailedPrecondition, "a reseller looks after "+org.Name+", and sells to them: sell to the reseller, or take the customer over first")
 }

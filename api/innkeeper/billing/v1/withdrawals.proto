@@ -41,10 +41,12 @@ service WithdrawalService {
   rpc ListWithdrawals(ListWithdrawalsRequest) returns (ListWithdrawalsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "sales.read";
+    option (innkeeper.options.v1.resellers) = true;
   }
   // CloseWithdrawal takes one off that list, once somebody dealt with it.
   rpc CloseWithdrawal(CloseWithdrawalRequest) returns (CloseWithdrawalResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.resellers) = true;
   }
 }
 

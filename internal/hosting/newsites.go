@@ -73,8 +73,12 @@ func (h siteAddressHandler) SetNewSiteDomain(ctx context.Context, req *hostingv1
 			return nil, err
 		}
 	}
+	of, err := h.whose(ctx, domain)
+	if err != nil {
+		return nil, h.s.fail(ctx, "look where the domain for new sites leads", err)
+	}
 	ip, now := auth.PeerAddr(ctx), h.s.cfg.Now()
-	err := h.s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+	err = h.s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		if err := q.LockDomains(ctx); err != nil {
 			return err
 		}
@@ -92,7 +96,7 @@ func (h siteAddressHandler) SetNewSiteDomain(ctx context.Context, req *hostingv1
 		if domain == "" {
 			_, err = q.DeleteNewSites(ctx, seller)
 		} else {
-			if err := nobodyElseHas(ctx, q, domain); err != nil {
+			if err := nobodyElseHas(ctx, q, of, domain); err != nil {
 				return err
 			}
 			if err := noOtherNewSites(ctx, q, seller, domain); err != nil {
@@ -121,6 +125,37 @@ func (h siteAddressHandler) SetNewSiteDomain(ctx context.Context, req *hostingv1
 	return &hostingv1.SetNewSiteDomainResponse{Domain: m}, err
 }
 
+// whose returns the reseller whose new sites a call is about; nil for the host's. The domain of a reseller has to
+// lead here already: only whoever has it can do that, and nobody else could have a name below it from then on.
+func (h siteAddressHandler) whose(ctx context.Context, domain string) (*uuid.UUID, error) {
+	q := h.s.store.Queries()
+	seller, err := sellers.AskedID(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	f, err := q.GetSellerByID(ctx, seller)
+	if err != nil || f.ResellerID == nil || domain == "" {
+		return f.ResellerID, err
+	}
+	want, err := publicAddresses(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	leads, found, _, err := h.s.PanelLeads(ctx, "innkeeper-looks-"+strings.ToLower(rand.Text())+"."+domain, want)
+	if err != nil || leads {
+		return f.ResellerID, err
+	}
+	all := make([]string, len(want))
+	for i, a := range want {
+		all[i] = a.String()
+	}
+	now := "nobody has entered an address for them"
+	if len(found) > 0 {
+		now = "they lead to " + strings.Join(found, " and ")
+	}
+	return nil, connect.NewError(connect.CodeFailedPrecondition, "the names below "+domain+" do not lead here yet: "+now+". Enter *."+domain+" with "+strings.Join(all, " and ")+" where the DNS of the domain is, and try again once that is known")
+}
+
 // checkNewSites checks a domain below which new sites are to be.
 func (s *Service) checkNewSites(ctx context.Context, name string) (string, error) {
 	invalid := func(text string) error { return connect.NewError(connect.CodeInvalidArgument, text) }
@@ -147,18 +182,21 @@ func (s *Service) checkNewSites(ctx context.Context, name string) (string, error
 }
 
 // nobodyElseHas refuses a domain of which a customer has a part: names below it would be
-// theirs. What the host has itself is their own to mix.
-func nobodyElseHas(ctx context.Context, q *db.Queries, domain string) error {
+// theirs. What the host has itself is their own to mix, and so is what a reseller has as a customer.
+func nobodyElseHas(ctx context.Context, q *db.Queries, reseller *uuid.UUID, domain string) error {
 	beside, err := q.DomainsBeside(ctx, db.DomainsBesideParams{Domain: domain, Above: namesAbove(domain)})
 	if err != nil {
 		return err
 	}
 	for _, b := range beside {
-		if b.CustomerID == nil {
+		if idText(b.CustomerID) == idText(reseller) {
 			if b.Above {
-				return nil // those further up let the host in
+				return nil // those further up let them in
 			}
 			continue
+		}
+		if reseller != nil {
+			return connect.NewError(connect.CodeFailedPrecondition, "somebody else has "+domain+", or a part of it, here: choose another domain")
 		}
 		return connect.NewError(connect.CodeFailedPrecondition, "the customer "+stringOf(b.Customer)+" has "+b.Name+" here: choose another domain")
 	}
@@ -172,8 +210,8 @@ func noOtherNewSites(ctx context.Context, q *db.Queries, seller uuid.UUID, domai
 	if err != nil {
 		return err
 	}
-	for _, n := range all {
-		if n.SellerID != seller && (n.Domain == domain || strings.HasSuffix(domain, "."+n.Domain) || strings.HasSuffix(n.Domain, "."+domain)) {
+	for _, row := range all {
+		if n := row.NewSite; n.SellerID != seller && (n.Domain == domain || strings.HasSuffix(domain, "."+n.Domain) || strings.HasSuffix(n.Domain, "."+domain)) {
 			return connect.NewError(connect.CodeFailedPrecondition, "this domain is taken here for other new sites: choose another domain")
 		}
 	}
@@ -188,11 +226,11 @@ func keptForNewSites(ctx context.Context, q *db.Queries, a db.HostingAccount, na
 		return err
 	}
 	for _, n := range all {
-		d := n.Domain
+		d := n.NewSite.Domain
 		if strings.HasSuffix(name, "."+d) {
 			return connect.NewError(connect.CodeFailedPrecondition, "names below "+d+" are made up for new sites: choose another domain")
 		}
-		if a.CustomerID != nil && (name == d || strings.HasSuffix(d, "."+strings.TrimPrefix(name, "*."))) {
+		if a.CustomerID != nil && idText(a.CustomerID) != idText(n.ResellerID) && (name == d || strings.HasSuffix(d, "."+strings.TrimPrefix(name, "*."))) {
 			return connect.NewError(connect.CodeFailedPrecondition, name+" is somebody else's here. Ask your host if it is yours")
 		}
 	}
@@ -297,7 +335,7 @@ func (s *Service) lookAtNewSites(ctx context.Context) error {
 	}
 	var failed []error
 	for _, n := range all {
-		failed = append(failed, s.lookAtOne(ctx, n, want))
+		failed = append(failed, s.lookAtOne(ctx, n.NewSite, want))
 	}
 	return errors.Join(failed...)
 }

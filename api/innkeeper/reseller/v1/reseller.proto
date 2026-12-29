@@ -119,6 +119,9 @@ message ResellerPlan {
   bool own_brand = 10;
   // How many resellers have it.
   uint32 resellers = 11;
+  // They may sell to their customers here, as a firm of their own (ADR-0069). It takes a name of their
+  // own, too.
+  bool sells = 12;
 }
 
 // Reseller is a customer who has customers.
@@ -146,6 +149,20 @@ message Reseller {
   int32 suspended = 12;
   // They are a reseller by a product, and their plan comes with it.
   bool sold = 13;
+  // The firm as which they sell here; unset for one who does not. Of what they sell, the host sees nothing
+  // else.
+  ResellerFirm firm = 14;
+  // How many projects somebody has bought from them that are not made yet. They count as if they were there.
+  int32 waiting = 15;
+}
+
+// ResellerFirm is a reseller as the one who sells to their customers here (ADR-0069).
+message ResellerFirm {
+  string seller_id = 1;
+  // Empty as long as they have not said who they are.
+  string name = 2;
+  // Their shop is open for everybody. If the host stops them, or takes that out of their plan, it is not.
+  bool shop_open = 3;
 }
 
 enum ResellerStopKind {
@@ -271,6 +288,10 @@ message GiveCustomersRequest {
   repeated string customer_ids = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
   // Who looks after them from now on; empty for the host.
   string reseller_id = 2 [(innkeeper.options.v1.names) = NAMES_RESELLER];
+  // For the customers of a reseller who sells here: what they have from that one ends today, and their
+  // websites go on without it. What is still to be paid stays between these two. Without this, whoever has
+  // something from the reseller stays with them.
+  bool end_contracts = 3;
 }
 
 message GiveCustomersResponse {

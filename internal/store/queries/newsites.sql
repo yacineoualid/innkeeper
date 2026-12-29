@@ -5,8 +5,8 @@
 SELECT * FROM new_sites WHERE seller_id = @seller_id;
 
 -- name: AllNewSites :many
--- Those of all sellers: nobody else can have a name below one of them.
-SELECT * FROM new_sites ORDER BY domain;
+-- Those of all sellers, with the reseller who is one: nobody else can have a name below one of them.
+SELECT sqlc.embed(n), s.reseller_id FROM new_sites n JOIN sellers s ON s.id = n.seller_id ORDER BY n.domain;
 
 -- name: SetNewSites :exec
 INSERT INTO new_sites (seller_id, domain, updated_at) VALUES (@seller_id, @domain, @now)
@@ -32,8 +32,8 @@ SELECT (EXISTS (SELECT 1 FROM sites WHERE preview = @name) OR EXISTS (SELECT 1 F
 SELECT EXISTS (SELECT 1 FROM sites WHERE preview = @name);
 
 -- name: NewSitesHaveZone :one
--- Whether the DNS of the domain for new sites is here, and the host's.
-SELECT coalesce((SELECT o.leads = 'used' AND oa.customer_id IS NULL FROM new_sites n
+-- Whether the DNS of the domain for new sites is here, and that of whoever sells: the host, or a reseller.
+SELECT coalesce((SELECT o.leads = 'used' AND oa.customer_id IS NOT DISTINCT FROM (SELECT s.reseller_id FROM sellers s WHERE s.id = n.seller_id) FROM new_sites n
     JOIN zones o ON o.removed_at IS NULL AND right('.' || n.domain, length(o.name) + 1) = '.' || o.name
     JOIN hosting_accounts oa ON oa.id = o.account_id
     WHERE n.seller_id = @seller_id ORDER BY length(o.name) DESC LIMIT 1), false)::boolean;

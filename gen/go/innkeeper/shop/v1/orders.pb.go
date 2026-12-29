@@ -1763,23 +1763,23 @@ const file_innkeeper_shop_v1_orders_proto_rawDesc = "" +
 	"\x12NEED_KIND_RENEWALS\x10\x0f\x12\x15\n" +
 	"\x11NEED_KIND_BACKUPS\x10\x10\x12\x1c\n" +
 	"\x18NEED_KIND_SITE_ADDRESSES\x10\x11\x12\x16\n" +
-	"\x12NEED_KIND_PREPARED\x10\x122\xee\a\n" +
-	"\fOrderService\x12f\n" +
-	"\bReadShop\x12\".innkeeper.shop.v1.ReadShopRequest\x1a#.innkeeper.shop.v1.ReadShopResponse\"\x11\xd2\xf3\x18\n" +
-	"sales.read\x90\x02\x01\x12b\n" +
-	"\aSetShop\x12!.innkeeper.shop.v1.SetShopRequest\x1a\".innkeeper.shop.v1.SetShopResponse\"\x10\xd2\xf3\x18\fsales.manage\x12\x83\x01\n" +
+	"\x12NEED_KIND_PREPARED\x10\x122\x8e\b\n" +
+	"\fOrderService\x12j\n" +
+	"\bReadShop\x12\".innkeeper.shop.v1.ReadShopRequest\x1a#.innkeeper.shop.v1.ReadShopResponse\"\x15\xd2\xf3\x18\n" +
+	"sales.read\xf0\xf3\x18\x01\x90\x02\x01\x12f\n" +
+	"\aSetShop\x12!.innkeeper.shop.v1.SetShopRequest\x1a\".innkeeper.shop.v1.SetShopResponse\"\x14\xd2\xf3\x18\fsales.manage\xf0\xf3\x18\x01\x12\x87\x01\n" +
 	"\n" +
-	"ListOrders\x12$.innkeeper.shop.v1.ListOrdersRequest\x1a%.innkeeper.shop.v1.ListOrdersResponse\"(\xd2\xf3\x18\n" +
+	"ListOrders\x12$.innkeeper.shop.v1.ListOrdersRequest\x1a%.innkeeper.shop.v1.ListOrdersResponse\",\xd2\xf3\x18\n" +
 	"sales.read\xea\xf3\x18\x13\n" +
-	"\bproducts\x12\a/orders\x90\x02\x01\x12\x91\x01\n" +
-	"\vAcceptOrder\x12%.innkeeper.shop.v1.AcceptOrderRequest\x1a&.innkeeper.shop.v1.AcceptOrderResponse\"3\xd2\xf3\x18\fsales.manage\xea\xf3\x18\x1f\n" +
-	"\bproducts\x1a\x13/orders/{id}/accept\x12\x91\x01\n" +
-	"\vRefuseOrder\x12%.innkeeper.shop.v1.RefuseOrderRequest\x1a&.innkeeper.shop.v1.RefuseOrderResponse\"3\xd2\xf3\x18\fsales.manage\xea\xf3\x18\x1f\n" +
-	"\bproducts\x1a\x13/orders/{id}/refuse\x12u\n" +
-	"\rListUnwelcome\x12'.innkeeper.shop.v1.ListUnwelcomeRequest\x1a(.innkeeper.shop.v1.ListUnwelcomeResponse\"\x11\xd2\xf3\x18\n" +
-	"sales.read\x90\x02\x01\x12q\n" +
-	"\fAddUnwelcome\x12&.innkeeper.shop.v1.AddUnwelcomeRequest\x1a'.innkeeper.shop.v1.AddUnwelcomeResponse\"\x10\xd2\xf3\x18\fsales.manage\x12z\n" +
-	"\x0fRemoveUnwelcome\x12).innkeeper.shop.v1.RemoveUnwelcomeRequest\x1a*.innkeeper.shop.v1.RemoveUnwelcomeResponse\"\x10\xd2\xf3\x18\fsales.manageB\xcd\x01\n" +
+	"\bproducts\x12\a/orders\xf0\xf3\x18\x01\x90\x02\x01\x12\x95\x01\n" +
+	"\vAcceptOrder\x12%.innkeeper.shop.v1.AcceptOrderRequest\x1a&.innkeeper.shop.v1.AcceptOrderResponse\"7\xd2\xf3\x18\fsales.manage\xea\xf3\x18\x1f\n" +
+	"\bproducts\x1a\x13/orders/{id}/accept\xf0\xf3\x18\x01\x12\x95\x01\n" +
+	"\vRefuseOrder\x12%.innkeeper.shop.v1.RefuseOrderRequest\x1a&.innkeeper.shop.v1.RefuseOrderResponse\"7\xd2\xf3\x18\fsales.manage\xea\xf3\x18\x1f\n" +
+	"\bproducts\x1a\x13/orders/{id}/refuse\xf0\xf3\x18\x01\x12y\n" +
+	"\rListUnwelcome\x12'.innkeeper.shop.v1.ListUnwelcomeRequest\x1a(.innkeeper.shop.v1.ListUnwelcomeResponse\"\x15\xd2\xf3\x18\n" +
+	"sales.read\xf0\xf3\x18\x01\x90\x02\x01\x12u\n" +
+	"\fAddUnwelcome\x12&.innkeeper.shop.v1.AddUnwelcomeRequest\x1a'.innkeeper.shop.v1.AddUnwelcomeResponse\"\x14\xd2\xf3\x18\fsales.manage\xf0\xf3\x18\x01\x12~\n" +
+	"\x0fRemoveUnwelcome\x12).innkeeper.shop.v1.RemoveUnwelcomeRequest\x1a*.innkeeper.shop.v1.RemoveUnwelcomeResponse\"\x14\xd2\xf3\x18\fsales.manage\xf0\xf3\x18\x01B\xcd\x01\n" +
 	"\x15com.innkeeper.shop.v1B\vOrdersProtoP\x01ZAgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/shop/v1;shopv1\xa2\x02\x03ISX\xaa\x02\x11Innkeeper.Shop.V1\xca\x02\x11Innkeeper\\Shop\\V1\xe2\x02\x1dInnkeeper\\Shop\\V1\\GPBMetadata\xea\x02\x13Innkeeper::Shop::V1b\x06proto3"
 
 var (

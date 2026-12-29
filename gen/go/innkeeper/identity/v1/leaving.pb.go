@@ -40,6 +40,8 @@ const (
 	InTheWayKind_IN_THE_WAY_KIND_ORDERS InTheWayKind = 5
 	// Or customers of its own, as it is a reseller.
 	InTheWayKind_IN_THE_WAY_KIND_CUSTOMERS InTheWayKind = 6
+	// Or books, as it sold here as a firm of its own: the law wants these kept (ADR-0069).
+	InTheWayKind_IN_THE_WAY_KIND_BOOKS InTheWayKind = 7
 )
 
 // Enum value maps for InTheWayKind.
@@ -52,6 +54,7 @@ var (
 		4: "IN_THE_WAY_KIND_BILLS",
 		5: "IN_THE_WAY_KIND_ORDERS",
 		6: "IN_THE_WAY_KIND_CUSTOMERS",
+		7: "IN_THE_WAY_KIND_BOOKS",
 	}
 	InTheWayKind_value = map[string]int32{
 		"IN_THE_WAY_KIND_UNSPECIFIED": 0,
@@ -61,6 +64,7 @@ var (
 		"IN_THE_WAY_KIND_BILLS":       4,
 		"IN_THE_WAY_KIND_ORDERS":      5,
 		"IN_THE_WAY_KIND_CUSTOMERS":   6,
+		"IN_THE_WAY_KIND_BOOKS":       7,
 	}
 )
 
@@ -531,7 +535,7 @@ const file_innkeeper_identity_v1_leaving_proto_rawDesc = "" +
 	"\x14DeleteAccountRequest\x12\x14\n" +
 	"\x05email\x18\x01 \x01(\tR\x05email\x12\"\n" +
 	"\rkeep_ssh_keys\x18\x02 \x01(\bR\vkeepSshKeys\"\x17\n" +
-	"\x15DeleteAccountResponse*\xdb\x01\n" +
+	"\x15DeleteAccountResponse*\xf6\x01\n" +
 	"\fInTheWayKind\x12\x1f\n" +
 	"\x1bIN_THE_WAY_KIND_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14IN_THE_WAY_KIND_HOST\x10\x01\x12\x1c\n" +
@@ -539,7 +543,8 @@ const file_innkeeper_identity_v1_leaving_proto_rawDesc = "" +
 	"\x18IN_THE_WAY_KIND_PRODUCTS\x10\x03\x12\x19\n" +
 	"\x15IN_THE_WAY_KIND_BILLS\x10\x04\x12\x1a\n" +
 	"\x16IN_THE_WAY_KIND_ORDERS\x10\x05\x12\x1d\n" +
-	"\x19IN_THE_WAY_KIND_CUSTOMERS\x10\x062\xe5\x02\n" +
+	"\x19IN_THE_WAY_KIND_CUSTOMERS\x10\x06\x12\x19\n" +
+	"\x15IN_THE_WAY_KIND_BOOKS\x10\a2\xe5\x02\n" +
 	"\x0eLeavingService\x12n\n" +
 	"\n" +
 	"ReadMyData\x12(.innkeeper.identity.v1.ReadMyDataRequest\x1a).innkeeper.identity.v1.ReadMyDataResponse\"\v\xc8\xf3\x18\x01\xd8\xf3\x18\x01\x90\x02\x01\x12m\n" +

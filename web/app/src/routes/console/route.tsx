@@ -10,6 +10,7 @@ import { StepUpProvider } from "../../components/StepUp.tsx";
 import { UserMenu } from "../../components/UserMenu.tsx";
 import { useAi } from "../../lib/ai.ts";
 import { consoleNav, resellerNav } from "../../lib/nav.ts";
+import { useReseller } from "../../lib/resellers.ts";
 import { can, isStaff, Permission, useCurrentUser } from "../../lib/session.ts";
 import { Feature, useInstallation } from "../../lib/setup.ts";
 import { resellersOf, SideProvider, useSide } from "../../lib/side.tsx";
@@ -36,17 +37,21 @@ function Frame() {
   const user = useCurrentUser().data;
   const ai = useAi(user);
   const tickets = useWaitingTickets(user, side);
+  // Whoever does not sell yet, and could begin to.
+  const asks = side.can(Permission.BrandsManage) && side.firmId === "";
+  const could = useReseller(asks ? side.resellerId : "").data?.reseller?.plan?.sells ?? false;
   return (
     <SignedIn area="/console">
       {(me) =>
         side.resellerId !== "" ? (
           <StepUpProvider>
             <AreaShell
-              area="Your customers"
+              area={side.former ? "What you sold" : "Your customers"}
               nav={resellerNav(
                 side,
                 installation.data?.features.includes(Feature.Support),
                 tickets,
+                could || side.can(Permission.SalesRead),
               )}
               account={<UserMenu user={me.user} accountPage="/console/account" />}
               brief

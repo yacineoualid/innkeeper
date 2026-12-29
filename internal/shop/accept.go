@@ -21,6 +21,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/pay"
 	"github.com/yacineoualid/innkeeper/internal/sales"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
+	"github.com/yacineoualid/innkeeper/internal/sellers"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -148,6 +149,16 @@ func (s *Service) accept(ctx context.Context, id uuid.UUID, payment *pay.Payment
 			return errDecided
 		case by == nil && o.State != orderOpen && o.State != orderMoving:
 			return nil // somebody was faster
+		}
+		if by != nil {
+			// Of a reseller whom the host has stopped: they can refuse it, and the money goes back.
+			seller, err := q.GetSellerByID(ctx, o.SellerID)
+			if err == nil {
+				err = sellers.New(ctx, q, seller)
+			}
+			if err != nil {
+				return err
+			}
 		}
 		if held, err := q.HeldAfterRestore(ctx, o.SellerID); err != nil {
 			return err

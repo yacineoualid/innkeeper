@@ -82,6 +82,8 @@ export function resellerNav(
   support = false,
   /** How many tickets wait for them. */
   tickets = 0,
+  /** Whether they sell here, or could begin to. */
+  sales = false,
 ): NavItem[] {
   return [
     { label: "Overview", to: "/console" },
@@ -95,6 +97,7 @@ export function resellerNav(
         ]
       : []),
     ...(side.can(Permission.PlansRead) ? [{ label: "Plans", to: "/console/plans" }] : []),
+    ...(sales ? [{ label: "Sales", to: "/console/sales", sections: true }] : []),
     ...(support && side.can(Permission.SupportRead)
       ? [{ label: "Support", to: "/console/support", sections: true, waits: tickets }]
       : []),
@@ -122,7 +125,14 @@ export function panelNav(
   if (me && !isStaff(me)) {
     return [
       projects,
-      ...(resellersOf(me).length > 0 ? [{ label: "Your customers", to: "/console" }] : []),
+      ...(resellersOf(me).length > 0
+        ? [
+            {
+              label: resellersOf(me).some((r) => r.reseller) ? "Your customers" : "What you sold",
+              to: "/console",
+            },
+          ]
+        : []),
       ...(has(Feature.Commerce) && customersWith(me, Permission.BillingRead).length > 0
         ? [
             { label: "What you have", to: "/panel/products" },

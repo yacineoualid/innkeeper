@@ -48,6 +48,11 @@ extend google.protobuf.MethodOptions {
   // may do in those of their customers anyway. Such a method can name several things of one reseller,
   // such as a customer and a plan.
   bool resellers = 51006;
+  // That the method answers about all firms from which a customer has something, or had it (ADR-0069), and
+  // shows each caller only those of their side: the customer all of them, the staff those of the host, and
+  // a reseller's people that of the reseller. Without this, a method about what a customer buys is about
+  // the firm from which they buy now, and closed to whoever works for another one.
+  bool former_firms = 51007;
 }
 
 // How programs call a method: by which path below /api/v1, and what has to be
@@ -118,7 +123,8 @@ enum Names {
   NAMES_TICKET = 23;
   NAMES_TICKET_MESSAGE = 24;
   // A firm that sells here (ADR-0069). A request about what is sold names one, or something of one, or
-  // a customer, who buys from one. Without any of these, it is about the first firm of the host.
+  // a customer, who buys from one. Without any of these, it is about the first firm of the host. The
+  // staff deal with the firms of the host, and a reseller's people with that of the reseller.
   NAMES_SELLER = 25;
   // What belongs to one firm that sells.
   NAMES_PRODUCT = 26;
@@ -139,6 +145,8 @@ enum Names {
   NAMES_PRICE_CHANGE = 37;
   // Somebody whom a firm does not want as a customer.
   NAMES_UNWELCOME = 38;
+  // An entry in the books, such as a payment.
+  NAMES_MOVEMENT = 39;
 }
 
 extend google.protobuf.FieldOptions {

@@ -17,6 +17,7 @@ It says how much one reseller may have, on the page **Resellers**:
 | **The largest project that they can make** | One of your own plans. No project below them gets more than it, of anything: memory, sites, databases, mailboxes and all else |
 | **They may promise more disk space than that** | Most customers use less than their plan says. Without the tick, the plans of all their projects have to fit into the disk space. With it, what is used has to. If it does not, they can make nothing new. No site stops for it |
 | **They may have a name of their own** | See [below](#a-name-of-their-own) |
+| **They may sell to their customers here** | With a shop, bills and books of their own. See [Resellers who sell](resellers-who-sell.md) |
 
 If you change the plan, that counts at once for everybody who has it. What is there already stays, also if it is more. Only a smaller *largest project* reaches what is there: each project below them gets no more than that from then on.
 
@@ -27,7 +28,7 @@ If you change the plan, that counts at once for everybody who has it. What is th
 - **By hand**: on the customer's page, under **Reseller**, choose the plan.
 - **In the shop**: a [product](products-and-prices.md) of the kind **Being a reseller** has a plan for resellers. Whoever orders it and pays by card is a reseller at once, and with a transfer as soon as the money is there. Another plan and the end are changes of that product.
 
-**Give them customers who are yours now** on the page **Customers**: tick them, choose who looks after them from now on. For projects without a customer, do the same under **Accounts**. The page says for each whether it worked. A customer who has products, open bills or orders with you stays with you until these are over. You take customers back the same way, or on their page with **Take them over**.
+**Give them customers who are yours now** on the page **Customers**: tick them, choose who looks after them from now on. For projects without a customer, do the same under **Accounts**. The page says for each whether it worked. A customer who has products, open bills or orders with you stays with you until these are over. You take customers back the same way, or on their page with **Take them over**. If their reseller [sells to them here](resellers-who-sell.md#take-their-customers-over), you say whether that ends.
 
 A customer who goes to somebody else keeps their projects as they are. If the reseller has a name of their own, their people [need new passkeys](brands.md#give-a-customer-another-brand), and get an email about it.
 
@@ -42,6 +43,7 @@ They sign in as before, and find **Your customers** beside their own projects: t
 | See their customers, projects and tickets | yes | yes | yes |
 | Add customers and projects, change them, suspend them, answer tickets | yes | yes | no |
 | Plans, the people of their customers, the name and look | yes | no | no |
+| Sales, [if they sell here](resellers-who-sell.md) | yes | no | no |
 
 - **Plans** are theirs. They make as many as they like, each at most as large as you allow.
 - **They suspend** a project as you do, and only they let it go on. If you have suspended one, only you do. Both can be so at the same time.
@@ -52,7 +54,7 @@ They never see your servers, your other customers, your plans, your sales, or th
 
 **You see and can do everything**, also with their customers. On the page **Customers**, each has the name of whoever looks after them.
 
-**You sell nothing to their customers.** A reseller's customer finds no shop in the panel, none of your terms, and gets no product or bill of yours. At the reseller's address there is no shop either, and no page to cancel a contract, as there is none with you. What these pay their reseller, Innkeeper does not know yet: bills and a shop of their own for resellers come with a later version.
+**You sell nothing to their customers.** A reseller's customer finds none of your products and terms, and gets no bill of yours. The reseller can [sell to them here](resellers-who-sell.md), if you allow it. If they do not, there is no shop at their address, and no page to cancel a contract, as Innkeeper knows of none.
 
 ## A name of their own
 
@@ -78,7 +80,7 @@ If the customer answers an email instead of writing in the panel, that goes to t
 
 Their customers have perhaps paid, but them, and not you. So this goes in two steps:
 
-1. **The reseller is stopped.** For a [bill that is not paid](late-bills.md), Innkeeper does it on the day that the letters say. They still see everything and answer tickets, but nothing new is made any more, by them or by their customers, and they change nothing. **Every website goes on.** Once the money is there, it is over by itself.
+1. **The reseller is stopped.** For a [bill that is not paid](late-bills.md), Innkeeper does it on the day that the letters say. They still see everything and answer tickets, but nothing new is made any more, by them or by their customers, and they change nothing. If they [sell here](resellers-who-sell.md#stop-them-or-take-the-right-away), their shop closes, and what they have sold goes on. **Every website goes on.** Once the money is there, it is over by itself.
 2. **You suspend what is below them, if you want to**: on their page, **Suspend the projects of their customers**. First it says how many websites of how many customers that stops. The people of these projects read your reason in the panel, so say there whom they can ask. One click lets all of them go on.
 
 You can stop a reseller by hand as well, for any reason that you write there.
@@ -91,6 +93,6 @@ You can stop a reseller by hand as well, for any reason that you write there.
 
 - **Have a contract** with your reseller that says who answers for what: who may be a customer, who takes a website down after a report, what happens to the customers when it ends. Innkeeper does not write one for you.
 - **You answer for your server** to the authorities, whoever put a website there.
-- If a reseller's customers buy from them, the reseller needs terms, an imprint and bills of their own, outside of Innkeeper for now.
+- If a reseller's customers buy from them, the reseller needs terms, an imprint and bills of their own: [here](resellers-who-sell.md), or elsewhere.
 
 The threats and what is done about them are in the [threat note](../security/threat-note-resellers.md).

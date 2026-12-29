@@ -18,7 +18,6 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/domains"
 	"github.com/yacineoualid/innkeeper/internal/sales"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
-	"github.com/yacineoualid/innkeeper/internal/sellers"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -63,8 +62,8 @@ func (s *Service) ofCustomer(ctx context.Context, q *db.Queries, id string) (own
 	if out.language, err = sales.LanguageOf(ctx, q, customer); err != nil {
 		return out, nil, err
 	}
-	if out.org.ResellerID != nil {
-		return out, &notFromUs, nil // before their details: they need none here
+	if _, why, err := sellsTo(ctx, q, out.org); err != nil || why != nil {
+		return out, why, err // before their details: they need none here
 	}
 	row, err := q.GetBuyer(ctx, customer)
 	if store.IsNotFound(err) || err == nil && row.Buyer.Email == "" {
@@ -78,17 +77,23 @@ func (s *Service) ofCustomer(ctx context.Context, q *db.Queries, id string) (own
 	return out, why, err
 }
 
+// sellsTo returns who sells to a customer. The problem is for that of a reseller who does not sell here.
+func sellsTo(ctx context.Context, q *db.Queries, org db.Organization) (db.Seller, *problem, error) {
+	seller, err := sales.SellsTo(ctx, q, org)
+	if connect.CodeOf(err) == connect.CodeFailedPrecondition {
+		return seller, &notFromUs, nil
+	}
+	return seller, nil, err
+}
+
 // waits says why a customer cannot order something more now; nil if they can.
 func (s *Service) waits(ctx context.Context, q *db.Queries, org db.Organization) (*problem, error) {
 	customer := org.ID
-	if org.ResellerID != nil {
-		return &notFromUs, nil
+	seller, why, err := sellsTo(ctx, q, org)
+	if err != nil || why != nil {
+		return why, err
 	}
-	seller, err := sellers.IDOf(ctx, q, customer)
-	if err != nil {
-		return nil, err
-	}
-	if held, err := q.HeldAfterRestore(ctx, seller); err != nil || held {
+	if held, err := q.HeldAfterRestore(ctx, seller.ID); err != nil || held {
 		return &numbersWait, err
 	}
 	if waits, err := q.WaitsForTransfer(ctx, customer); err != nil || waits {

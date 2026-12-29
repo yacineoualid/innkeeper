@@ -10,8 +10,9 @@ import { useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatDate, formatTime, sentence } from "../../lib/format.ts";
 import { moneyText } from "../../lib/money.ts";
-import { can, Permission, useCurrentUser } from "../../lib/session.ts";
+import { Permission } from "../../lib/session.ts";
 import { Feature, useInstallation } from "../../lib/setup.ts";
+import { useSide } from "../../lib/side.tsx";
 
 /**
  * Banks that say that somebody else paid (ADR-0052): what waits for a decision, and what was
@@ -86,10 +87,10 @@ export function FraudWarnings({
 
 /** The same on a customer's page, for whoever may see bills. */
 export function CustomerWarnings({ customerId }: { customerId: string }) {
-  const me = useCurrentUser().data;
+  const { can } = useSide();
   const sells = useInstallation().data?.features.includes(Feature.Commerce);
-  if (!sells || !can(me, Permission.SalesRead)) return null;
-  return <FraudWarnings customerId={customerId} canManage={can(me, Permission.SalesManage)} />;
+  if (!sells || !can(Permission.SalesRead)) return null;
+  return <FraudWarnings customerId={customerId} canManage={can(Permission.SalesManage)} />;
 }
 
 function Waiting({

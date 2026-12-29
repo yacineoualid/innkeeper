@@ -337,18 +337,19 @@ func (s *Service) write(ctx context.Context, tx pgx.Tx, q *db.Queries, customer 
 	if err != nil {
 		return false, err
 	}
-	return true, s.cfg.Publish(ctx, tx, jobs.Event{Type: eventLetter, Subject: customer.String(), Data: map[string]string{"subject": subject, "text": text}})
+	return true, s.cfg.Publish(ctx, tx, jobs.Event{Type: eventLetter, Subject: customer.String(), Data: map[string]string{"subject": subject, "text": text, "to": b.Buyer.Email}})
 }
 
-// toBuyer sends a letter to the address for a customer's bills, for a job.
-func (s *Service) toBuyer(ctx context.Context, customer uuid.UUID, subject, text string) error {
+// toBuyer sends a letter to the address for a customer's bills, for a job: the one that they have now, or if
+// that was forgotten since, as they buy from somebody else, the one that they had.
+func (s *Service) toBuyer(ctx context.Context, customer uuid.UUID, to, subject, text string) error {
 	q := s.store.Queries()
 	b, err := q.GetBuyer(ctx, customer)
-	if store.IsNotFound(err) || err == nil && b.Buyer.Email == "" {
-		return nil
-	}
-	if err != nil {
+	if err != nil && !store.IsNotFound(err) {
 		return err
+	}
+	if to = cmp.Or(b.Buyer.Email, to); to == "" {
+		return nil
 	}
 	seller, err := sellers.Of(ctx, q, customer)
 	if err != nil {
@@ -361,7 +362,7 @@ func (s *Service) toBuyer(ctx context.Context, customer uuid.UUID, subject, text
 	if err != nil {
 		return err
 	}
-	return s.cfg.Send(ctx, brand, mailer.Email{To: b.Buyer.Email, From: hostName(seller), ReplyTo: seller.Email, Subject: subject, Text: text})
+	return s.cfg.Send(ctx, brand, mailer.Email{To: to, From: hostName(seller), ReplyTo: seller.Email, Subject: subject, Text: text})
 }
 
 // ending is what follows if something ends on a day.
@@ -453,6 +454,8 @@ type end struct {
 	by                     *form.Caller // nil for nobody who is signed in
 	name                   string       // of whoever said it; empty for the host
 	keepProject, keepMoney bool
+	// silent says that whoever ends it writes to the customer themselves.
+	silent bool
 	// becomes is what comes in its place. Nil for nothing.
 	becomes *target
 	// unpaid is the number of the bill that nobody paid, for which it ends. Innkeeper does that
@@ -770,6 +773,9 @@ func (s *Service) endNow(ctx context.Context, tx pgx.Tx, q *db.Queries, h having
 			if _, err := audit.Append(ctx, q, h.now, event); err != nil {
 				return err
 			}
+		}
+		if x != nil && x.silent {
+			continue
 		}
 		subject, text := letter.Ended()
 		if _, err := s.write(ctx, tx, q, h.org.ID, subject, text); err != nil {

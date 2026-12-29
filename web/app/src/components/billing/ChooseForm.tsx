@@ -5,6 +5,7 @@ import { CustomerService, InvoiceService, InvoiceState } from "@innkeeper/api";
 import { Button, SelectField } from "@innkeeper/ui";
 import { useState } from "react";
 import { moneyText } from "../../lib/money.ts";
+import { useSide } from "../../lib/side.tsx";
 
 /** Whose a payment is, and for which bill. */
 export interface Choice {
@@ -22,7 +23,21 @@ export function ChooseForm({
   onDone: (choice: Choice) => void;
   onCancel: () => void;
 }) {
-  const customers = useQuery(CustomerService.method.listCustomers).data?.customers ?? [];
+  const theirs = useQuery(CustomerService.method.listCustomers).data?.customers ?? [];
+  // A reseller may wait for money of somebody whom they do not look after any more.
+  const { staff } = useSide();
+  const all = { enabled: !staff };
+  const due = useQuery(InvoiceService.method.listAllInvoices, { state: InvoiceState.OPEN }, all);
+  const late = useQuery(
+    InvoiceService.method.listAllInvoices,
+    { state: InvoiceState.OVERDUE },
+    all,
+  );
+  const customers = [...theirs.map(({ id, name }) => ({ id, name }))];
+  for (const i of [...(due.data?.invoices ?? []), ...(late.data?.invoices ?? [])]) {
+    if (i.customerId !== "" && !customers.some((c) => c.id === i.customerId))
+      customers.push({ id: i.customerId, name: i.customerName });
+  }
   const [customerId, setCustomerId] = useState("");
   const [invoiceId, setInvoiceId] = useState("");
   const bills = useQuery(

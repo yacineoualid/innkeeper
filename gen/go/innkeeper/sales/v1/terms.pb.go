@@ -1604,16 +1604,16 @@ const file_innkeeper_sales_v1_terms_proto_rawDesc = "" +
 	"\x13TERMS_ROLE_PROVIDER\x10\x04\x12\x1c\n" +
 	"\x18TERMS_ROLE_ACCESSIBILITY\x10\x05\x12\x13\n" +
 	"\x0fTERMS_ROLE_DATA\x10\x06\x12\x14\n" +
-	"\x10TERMS_ROLE_OTHER\x10\a2\x99\b\n" +
-	"\fTermsService\x12k\n" +
-	"\tListTerms\x12$.innkeeper.sales.v1.ListTermsRequest\x1a%.innkeeper.sales.v1.ListTermsResponse\"\x11\xd2\xf3\x18\n" +
-	"sales.read\x90\x02\x01\x12p\n" +
-	"\vCreateTerms\x12&.innkeeper.sales.v1.CreateTermsRequest\x1a'.innkeeper.sales.v1.CreateTermsResponse\"\x10\xd2\xf3\x18\fsales.manage\x12|\n" +
-	"\x0fAddTermsVersion\x12*.innkeeper.sales.v1.AddTermsVersionRequest\x1a+.innkeeper.sales.v1.AddTermsVersionResponse\"\x10\xd2\xf3\x18\fsales.manage\x12p\n" +
-	"\vRetireTerms\x12&.innkeeper.sales.v1.RetireTermsRequest\x1a'.innkeeper.sales.v1.RetireTermsResponse\"\x10\xd2\xf3\x18\fsales.manage\x12s\n" +
-	"\fSetTermsRole\x12'.innkeeper.sales.v1.SetTermsRoleRequest\x1a(.innkeeper.sales.v1.SetTermsRoleResponse\"\x10\xd2\xf3\x18\fsales.manage\x12p\n" +
+	"\x10TERMS_ROLE_OTHER\x10\a2\xb2\b\n" +
+	"\fTermsService\x12o\n" +
+	"\tListTerms\x12$.innkeeper.sales.v1.ListTermsRequest\x1a%.innkeeper.sales.v1.ListTermsResponse\"\x15\xd2\xf3\x18\n" +
+	"sales.read\xf0\xf3\x18\x01\x90\x02\x01\x12t\n" +
+	"\vCreateTerms\x12&.innkeeper.sales.v1.CreateTermsRequest\x1a'.innkeeper.sales.v1.CreateTermsResponse\"\x14\xd2\xf3\x18\fsales.manage\xf0\xf3\x18\x01\x12\x80\x01\n" +
+	"\x0fAddTermsVersion\x12*.innkeeper.sales.v1.AddTermsVersionRequest\x1a+.innkeeper.sales.v1.AddTermsVersionResponse\"\x14\xd2\xf3\x18\fsales.manage\xf0\xf3\x18\x01\x12t\n" +
+	"\vRetireTerms\x12&.innkeeper.sales.v1.RetireTermsRequest\x1a'.innkeeper.sales.v1.RetireTermsResponse\"\x14\xd2\xf3\x18\fsales.manage\xf0\xf3\x18\x01\x12w\n" +
+	"\fSetTermsRole\x12'.innkeeper.sales.v1.SetTermsRoleRequest\x1a(.innkeeper.sales.v1.SetTermsRoleResponse\"\x14\xd2\xf3\x18\fsales.manage\xf0\xf3\x18\x01\x12t\n" +
 	"\n" +
-	"DraftTerms\x12%.innkeeper.sales.v1.DraftTermsRequest\x1a&.innkeeper.sales.v1.DraftTermsResponse\"\x13\xd2\xf3\x18\fsales.manage\x90\x02\x01\x12v\n" +
+	"DraftTerms\x12%.innkeeper.sales.v1.DraftTermsRequest\x1a&.innkeeper.sales.v1.DraftTermsResponse\"\x17\xd2\xf3\x18\fsales.manage\xf0\xf3\x18\x01\x90\x02\x01\x12v\n" +
 	"\x10ReadTermsVersion\x12+.innkeeper.sales.v1.ReadTermsVersionRequest\x1a,.innkeeper.sales.v1.ReadTermsVersionResponse\"\a\xc8\xf3\x18\x01\x90\x02\x01\x12|\n" +
 	"\x0eListAgreements\x12).innkeeper.sales.v1.ListAgreementsRequest\x1a*.innkeeper.sales.v1.ListAgreementsResponse\"\x13\xd2\xf3\x18\fbilling.read\x90\x02\x01\x12]\n" +
 	"\x05Agree\x12 .innkeeper.sales.v1.AgreeRequest\x1a!.innkeeper.sales.v1.AgreeResponse\"\x0f\xd2\xf3\x18\vterms.agreeB\xd3\x01\n" +

@@ -4,7 +4,7 @@ You have bought another hosting firm, and it goes on writing its own bills. Or y
 
 **Nothing is added up over two firms**, anywhere. Each tax office gets the books of its own firm, and a sum of both would be a sum of nothing.
 
-If you want another **name** and no other firm, you need [a brand](brands.md) and nothing of this page.
+If you want another **name** and no other firm, you need [a brand](brands.md) and nothing of this page. If somebody else is to sell to customers of their own, see [Resellers who sell](resellers-who-sell.md).
 
 ## Add a firm
 

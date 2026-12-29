@@ -49,12 +49,39 @@ func NumbersOf(ctx context.Context, q *db.Queries, reseller uuid.UUID, count boo
 	return out, nil
 }
 
+// sold is what a reseller has with what they have sold already, though it is not made yet: whoever paid for a
+// project gets one. If it is made, nothing is more than before.
+func (n Numbers) sold() db.NumbersOfResellerRow {
+	r := n.Row
+	r.Customers += r.WaitingCustomers
+	r.Projects += r.Waiting
+	r.Promised += r.WaitingBytes
+	r.Endless += r.WaitingEndless
+	return r
+}
+
+// RoomToSell says why a reseller cannot sell a project with some limits now, to somebody new or to a customer
+// whom they have: nobody pays for what cannot be made (ADR-0069, decision 15).
+func (n Numbers) RoomToSell(l Limits, newcomer bool) error {
+	then := n
+	then.Row.Waiting++
+	if newcomer {
+		then.Row.WaitingCustomers++
+	}
+	if most := l[DiskSpace]; most != nil {
+		then.Row.WaitingBytes += int64(*most) //nolint:gosec // no larger than what an account can have
+	} else {
+		then.Row.WaitingEndless++
+	}
+	return then.Room(n)
+}
+
 func full(text string) error { return connect.NewError(connect.CodeResourceExhausted, text) }
 
 // Room says why a reseller cannot have what they have now, if it is more than before: a change that
 // makes nothing worse is always fine. It is asked after the change, in the same transaction.
 func (n Numbers) Room(before Numbers) error {
-	is, was := n.Row, before.Row
+	is, was := n.sold(), before.sold()
 	moreCustomers, moreProjects := is.Customers > was.Customers, is.Projects > was.Projects
 	moreDisk := is.Promised > was.Promised || is.Endless > was.Endless
 	if !moreCustomers && !moreProjects && !moreDisk {
@@ -93,13 +120,14 @@ func TooMuchOfReseller(ctx context.Context, q *db.Queries, reseller, plan uuid.U
 		return nil, fmt.Errorf("read a plan for resellers: %d of them, %w", len(rows), err)
 	}
 	p := rows[0].ResellerPlan
-	has, err := q.NumbersOfReseller(ctx, reseller)
+	row, err := q.NumbersOfReseller(ctx, reseller)
 	if store.IsNotFound(err) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
+	has := Numbers{Row: row}.sold()
 	var out []string
 	if most := int64(p.MostCustomers.Int32); p.MostCustomers.Valid && has.Customers > most {
 		out = append(out, fmt.Sprintf("%d customers, and the plan has %d", has.Customers, most))
@@ -121,6 +149,13 @@ func TooMuchOfReseller(ctx context.Context, q *db.Queries, reseller, plan uuid.U
 			return nil, err
 		} else if named {
 			out = append(out, "a name of their own, and the plan has none")
+		}
+	}
+	if !p.Sells {
+		if selling, err := q.FirmOfReseller(ctx, reseller); err == nil && selling.ShopOpen {
+			out = append(out, "a shop of their own, and with the plan nothing can be sold")
+		} else if err != nil && !store.IsNotFound(err) {
+			return nil, err
 		}
 	}
 	projects, err := projectsBeyond(ctx, q, reseller, p.LargestID)
@@ -210,6 +245,38 @@ func WithRoom(ctx context.Context, q *db.Queries, reseller *uuid.UUID, do func()
 	return nil
 }
 
+// Grows says why a reseller cannot give a project a larger plan than it has now, for whoever asks. It locks
+// nothing, as the caller holds the customer already: two at once can go a little too far.
+func Grows(ctx context.Context, q *db.Queries, reseller, was, is uuid.UUID) error {
+	n, err := NumbersOf(ctx, q, reseller, false)
+	if store.IsNotFound(err) {
+		return nil // they are none any more, and what runs, runs on
+	}
+	if err != nil {
+		return err
+	}
+	all, err := LimitsOfPlans(ctx, q, was, is)
+	if err != nil {
+		return err
+	}
+	then, before, after := n, all[was][DiskSpace], all[is][DiskSpace]
+	switch {
+	case after != nil && (before == nil || *after <= *before) || after == nil && before == nil:
+		return nil
+	case n.Row.Stopped:
+		return forThem(ctx, q, reseller, auth.ErrResellerStopped)
+	case after == nil:
+		then.Row.Endless++
+		then.Row.Promised -= int64(*before) //nolint:gosec // no larger than what an account can have
+	default:
+		then.Row.Promised += int64(*after - *before) //nolint:gosec // as above
+	}
+	if err := then.Room(n); err != nil {
+		return forThem(ctx, q, reseller, err)
+	}
+	return nil
+}
+
 // forThem is why a reseller has no room, for the reseller's own people. What the reseller has is not for
 // their customers to know.
 func forThem(ctx context.Context, q *db.Queries, reseller uuid.UUID, why error) error {
@@ -267,8 +334,13 @@ func SameSide(p db.Plan, customer *db.Organization) error {
 
 // OfHost is OfPlan for a plan of the host's own.
 func OfHost(ctx context.Context, q *db.Queries, id uuid.UUID) (db.Plan, Limits, error) {
+	return OfSide(ctx, q, nil, id)
+}
+
+// OfSide is OfPlan for a plan of a reseller's, or with nil for one of the host's.
+func OfSide(ctx context.Context, q *db.Queries, reseller *uuid.UUID, id uuid.UUID) (db.Plan, Limits, error) {
 	p, l, err := OfPlan(ctx, q, id)
-	if err == nil && p.ResellerID != nil {
+	if err == nil && !same(p.ResellerID, reseller) {
 		return p, nil, ErrNoPlan
 	}
 	return p, l, err
@@ -288,8 +360,8 @@ func (s *Service) ApplyTo(ctx context.Context, tx pgx.Tx, q *db.Queries, project
 }
 
 // GoesTo has the projects of a customer be ready to go to somebody else, who has other plans: what
-// their plans say stays as limits of their own. It returns those that are not removed, for ApplyTo
-// once the customer is there.
+// their plans say, and what they have more by extras, stays as limits of their own. It returns those that are
+// not removed, for ApplyTo once the customer is there.
 func GoesTo(ctx context.Context, q *db.Queries, customer uuid.UUID) ([]uuid.UUID, error) {
 	all, err := q.AllProjectsOfCustomer(ctx, customer)
 	if err != nil {
@@ -298,7 +370,7 @@ func GoesTo(ctx context.Context, q *db.Queries, customer uuid.UUID) ([]uuid.UUID
 	var living []uuid.UUID
 	for _, a := range all {
 		if a.PlanID != nil {
-			if err := Detach(ctx, q, a.ID); err != nil {
+			if err := DetachAll(ctx, q, a.ID); err != nil {
 				return nil, err
 			}
 		}

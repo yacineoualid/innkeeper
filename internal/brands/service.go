@@ -325,8 +325,16 @@ func (s *Service) CreateBrand(ctx context.Context, req *brandv1.CreateBrandReque
 		if err := s.mayBePanel(ctx, q, host); err != nil {
 			return err
 		}
-		// Whoever sells at the first one sells here, too, as long as nobody says otherwise.
+		// Whoever sells at the first one sells here, too, as long as nobody says otherwise. At that of a
+		// reseller, only they do, and until then nobody.
 		seller, err := q.SellerOfBrand(ctx, First)
+		if err == nil && of != nil {
+			if theirs, ferr := q.SellerOfReseller(ctx, *of); ferr == nil {
+				seller = theirs // they have sold at another one before
+			} else if !store.IsNotFound(ferr) {
+				err = ferr
+			}
+		}
 		if err != nil {
 			return err
 		}

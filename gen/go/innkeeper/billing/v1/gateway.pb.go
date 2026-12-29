@@ -1986,21 +1986,21 @@ const file_innkeeper_billing_v1_gateway_proto_rawDesc = "" +
 	"\x12DISPUTE_STATE_OPEN\x10\x02\x12\x19\n" +
 	"\x15DISPUTE_STATE_WAITING\x10\x03\x12\x15\n" +
 	"\x11DISPUTE_STATE_WON\x10\x04\x12\x16\n" +
-	"\x12DISPUTE_STATE_LOST\x10\x052\x8a\t\n" +
-	"\x0eGatewayService\x12u\n" +
-	"\vReadGateway\x12(.innkeeper.billing.v1.ReadGatewayRequest\x1a).innkeeper.billing.v1.ReadGatewayResponse\"\x11\xd2\xf3\x18\n" +
-	"sales.read\x90\x02\x01\x12\x81\x01\n" +
-	"\x0eConnectGateway\x12+.innkeeper.billing.v1.ConnectGatewayRequest\x1a,.innkeeper.billing.v1.ConnectGatewayResponse\"\x14\xd2\xf3\x18\fsales.manage\xd8\xf3\x18\x01\x12w\n" +
-	"\fCheckGateway\x12).innkeeper.billing.v1.CheckGatewayRequest\x1a*.innkeeper.billing.v1.CheckGatewayResponse\"\x10\xd2\xf3\x18\fsales.manage\x12q\n" +
+	"\x12DISPUTE_STATE_LOST\x10\x052\xae\t\n" +
+	"\x0eGatewayService\x12y\n" +
+	"\vReadGateway\x12(.innkeeper.billing.v1.ReadGatewayRequest\x1a).innkeeper.billing.v1.ReadGatewayResponse\"\x15\xd2\xf3\x18\n" +
+	"sales.read\xf0\xf3\x18\x01\x90\x02\x01\x12\x85\x01\n" +
+	"\x0eConnectGateway\x12+.innkeeper.billing.v1.ConnectGatewayRequest\x1a,.innkeeper.billing.v1.ConnectGatewayResponse\"\x18\xd2\xf3\x18\fsales.manage\xd8\xf3\x18\x01\xf0\xf3\x18\x01\x12{\n" +
+	"\fCheckGateway\x12).innkeeper.billing.v1.CheckGatewayRequest\x1a*.innkeeper.billing.v1.CheckGatewayResponse\"\x14\xd2\xf3\x18\fsales.manage\xf0\xf3\x18\x01\x12u\n" +
 	"\n" +
-	"AskGateway\x12'.innkeeper.billing.v1.AskGatewayRequest\x1a(.innkeeper.billing.v1.AskGatewayResponse\"\x10\xd2\xf3\x18\fsales.manage\x12\x83\x01\n" +
-	"\x10SetTrialCustomer\x12-.innkeeper.billing.v1.SetTrialCustomerRequest\x1a..innkeeper.billing.v1.SetTrialCustomerResponse\"\x10\xd2\xf3\x18\fsales.manage\x12\x84\x01\n" +
-	"\x10ReadGatewayMoney\x12-.innkeeper.billing.v1.ReadGatewayMoneyRequest\x1a..innkeeper.billing.v1.ReadGatewayMoneyResponse\"\x11\xd2\xf3\x18\n" +
-	"sales.read\x90\x02\x01\x12q\n" +
+	"AskGateway\x12'.innkeeper.billing.v1.AskGatewayRequest\x1a(.innkeeper.billing.v1.AskGatewayResponse\"\x14\xd2\xf3\x18\fsales.manage\xf0\xf3\x18\x01\x12\x87\x01\n" +
+	"\x10SetTrialCustomer\x12-.innkeeper.billing.v1.SetTrialCustomerRequest\x1a..innkeeper.billing.v1.SetTrialCustomerResponse\"\x14\xd2\xf3\x18\fsales.manage\xf0\xf3\x18\x01\x12\x88\x01\n" +
+	"\x10ReadGatewayMoney\x12-.innkeeper.billing.v1.ReadGatewayMoneyRequest\x1a..innkeeper.billing.v1.ReadGatewayMoneyResponse\"\x15\xd2\xf3\x18\n" +
+	"sales.read\xf0\xf3\x18\x01\x90\x02\x01\x12u\n" +
 	"\n" +
-	"SetUsTaxes\x12'.innkeeper.billing.v1.SetUsTaxesRequest\x1a(.innkeeper.billing.v1.SetUsTaxesResponse\"\x10\xd2\xf3\x18\fsales.manage\x12\x83\x01\n" +
-	"\x10PlaceLostPayment\x12-.innkeeper.billing.v1.PlaceLostPaymentRequest\x1a..innkeeper.billing.v1.PlaceLostPaymentResponse\"\x10\xd2\xf3\x18\fsales.manage\x12\x8a\x01\n" +
-	"\x11DisconnectGateway\x12..innkeeper.billing.v1.DisconnectGatewayRequest\x1a/.innkeeper.billing.v1.DisconnectGatewayResponse\"\x14\xd2\xf3\x18\fsales.manage\xd8\xf3\x18\x01B\xe3\x01\n" +
+	"SetUsTaxes\x12'.innkeeper.billing.v1.SetUsTaxesRequest\x1a(.innkeeper.billing.v1.SetUsTaxesResponse\"\x14\xd2\xf3\x18\fsales.manage\xf0\xf3\x18\x01\x12\x87\x01\n" +
+	"\x10PlaceLostPayment\x12-.innkeeper.billing.v1.PlaceLostPaymentRequest\x1a..innkeeper.billing.v1.PlaceLostPaymentResponse\"\x14\xd2\xf3\x18\fsales.manage\xf0\xf3\x18\x01\x12\x8e\x01\n" +
+	"\x11DisconnectGateway\x12..innkeeper.billing.v1.DisconnectGatewayRequest\x1a/.innkeeper.billing.v1.DisconnectGatewayResponse\"\x18\xd2\xf3\x18\fsales.manage\xd8\xf3\x18\x01\xf0\xf3\x18\x01B\xe3\x01\n" +
 	"\x18com.innkeeper.billing.v1B\fGatewayProtoP\x01ZGgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/billing/v1;billingv1\xa2\x02\x03IBX\xaa\x02\x14Innkeeper.Billing.V1\xca\x02\x14Innkeeper\\Billing\\V1\xe2\x02 Innkeeper\\Billing\\V1\\GPBMetadata\xea\x02\x16Innkeeper::Billing::V1b\x06proto3"
 
 var (

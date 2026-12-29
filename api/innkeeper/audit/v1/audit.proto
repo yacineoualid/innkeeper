@@ -45,6 +45,9 @@ message AuditEvent {
   // Whether the actor is a program with a key (ADR-0057). It has no email
   // address then.
   bool actor_is_program = 11;
+  // The reseller of whose sales it is. What it says of these is not for the host (ADR-0069), so there are no
+  // details then.
+  string reseller = 12;
 }
 
 // ListEventsRequest asks for a page of events.

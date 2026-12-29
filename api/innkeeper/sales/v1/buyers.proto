@@ -39,6 +39,7 @@ service BuyerService {
   // the firm's papers.
   rpc AcceptTaxNumber(AcceptTaxNumberRequest) returns (AcceptTaxNumberResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.resellers) = true;
   }
 }
 

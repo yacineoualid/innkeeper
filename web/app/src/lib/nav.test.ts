@@ -169,6 +169,8 @@ describe("a reseller's sections", () => {
     name: "Rosas Agency",
     staff: false,
     stopped: false,
+    firmId: "",
+    former: false,
     can: (p: string) => may.includes(p),
   });
 
@@ -188,6 +190,26 @@ describe("a reseller's sections", () => {
     expect(resellerNav(side("support.read"), true, 2)).toContainEqual(
       expect.objectContaining({ label: "Support", waits: 2 }),
     );
+  });
+
+  it("have sales for one who sells here, or could", () => {
+    expect(names(resellerNav(side("sales.read"), true, 0, true))).toContain("Sales");
+    expect(names(resellerNav(side("customers.read"), true))).not.toContain("Sales");
+  });
+
+  it("are the books alone for one who sold here and is no reseller any more", () => {
+    const was = (role: string, resellerPermissions: string[]) =>
+      create(GetCurrentUserResponseSchema, {
+        customers: [
+          { customerId: "agency", name: "Rosas Agency", role, firmId: "f1", resellerPermissions },
+        ],
+      });
+    const owner = was("owner", ["sales.read"]);
+    expect(names(panelNav(owner, finished))).toContain("What you sold");
+    expect(homeOf(owner)).toBe("/console");
+    const member = was("member", []);
+    expect(names(panelNav(member, finished))).not.toContain("What you sold");
+    expect(homeOf(member)).toBe("/panel");
   });
 
   it("are one click from the panel, but not for whoever looks as a customer", () => {

@@ -56,6 +56,8 @@ enum InTheWayKind {
   IN_THE_WAY_KIND_ORDERS = 5;
   // Or customers of its own, as it is a reseller.
   IN_THE_WAY_KIND_CUSTOMERS = 6;
+  // Or books, as it sold here as a firm of its own: the law wants these kept (ADR-0069).
+  IN_THE_WAY_KIND_BOOKS = 7;
 }
 
 message InTheWay {

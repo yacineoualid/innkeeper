@@ -800,14 +800,14 @@ const file_innkeeper_billing_v1_pricechanges_proto_rawDesc = "" +
 	"\x04days\x18\x01 \x01(\rR\x04days\x12\x14\n" +
 	"\x05short\x18\x02 \x01(\bR\x05short\x12!\n" +
 	"\tseller_id\x18\x03 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"\x17\n" +
-	"\x15SaveRemindersResponse2\xab\x05\n" +
-	"\x12PriceChangeService\x12\x83\x01\n" +
-	"\x10StartPriceChange\x12-.innkeeper.billing.v1.StartPriceChangeRequest\x1a..innkeeper.billing.v1.StartPriceChangeResponse\"\x10\xd2\xf3\x18\fsales.manage\x12\x84\x01\n" +
-	"\x10ListPriceChanges\x12-.innkeeper.billing.v1.ListPriceChangesRequest\x1a..innkeeper.billing.v1.ListPriceChangesResponse\"\x11\xd2\xf3\x18\n" +
-	"sales.read\x90\x02\x01\x12\x80\x01\n" +
-	"\x0fStopPriceChange\x12,.innkeeper.billing.v1.StopPriceChangeRequest\x1a-.innkeeper.billing.v1.StopPriceChangeResponse\"\x10\xd2\xf3\x18\fsales.manage\x12\x88\x01\n" +
-	"\x11AnswerPriceChange\x12..innkeeper.billing.v1.AnswerPriceChangeRequest\x1a/.innkeeper.billing.v1.AnswerPriceChangeResponse\"\x12\xd2\xf3\x18\x0ebilling.manage\x12z\n" +
-	"\rSaveReminders\x12*.innkeeper.billing.v1.SaveRemindersRequest\x1a+.innkeeper.billing.v1.SaveRemindersResponse\"\x10\xd2\xf3\x18\fsales.manageB\xe8\x01\n" +
+	"\x15SaveRemindersResponse2\xbb\x05\n" +
+	"\x12PriceChangeService\x12\x87\x01\n" +
+	"\x10StartPriceChange\x12-.innkeeper.billing.v1.StartPriceChangeRequest\x1a..innkeeper.billing.v1.StartPriceChangeResponse\"\x14\xd2\xf3\x18\fsales.manage\xf0\xf3\x18\x01\x12\x88\x01\n" +
+	"\x10ListPriceChanges\x12-.innkeeper.billing.v1.ListPriceChangesRequest\x1a..innkeeper.billing.v1.ListPriceChangesResponse\"\x15\xd2\xf3\x18\n" +
+	"sales.read\xf0\xf3\x18\x01\x90\x02\x01\x12\x84\x01\n" +
+	"\x0fStopPriceChange\x12,.innkeeper.billing.v1.StopPriceChangeRequest\x1a-.innkeeper.billing.v1.StopPriceChangeResponse\"\x14\xd2\xf3\x18\fsales.manage\xf0\xf3\x18\x01\x12\x88\x01\n" +
+	"\x11AnswerPriceChange\x12..innkeeper.billing.v1.AnswerPriceChangeRequest\x1a/.innkeeper.billing.v1.AnswerPriceChangeResponse\"\x12\xd2\xf3\x18\x0ebilling.manage\x12~\n" +
+	"\rSaveReminders\x12*.innkeeper.billing.v1.SaveRemindersRequest\x1a+.innkeeper.billing.v1.SaveRemindersResponse\"\x14\xd2\xf3\x18\fsales.manage\xf0\xf3\x18\x01B\xe8\x01\n" +
 	"\x18com.innkeeper.billing.v1B\x11PricechangesProtoP\x01ZGgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/billing/v1;billingv1\xa2\x02\x03IBX\xaa\x02\x14Innkeeper.Billing.V1\xca\x02\x14Innkeeper\\Billing\\V1\xe2\x02 Innkeeper\\Billing\\V1\\GPBMetadata\xea\x02\x16Innkeeper::Billing::V1b\x06proto3"
 
 var (

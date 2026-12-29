@@ -118,6 +118,9 @@ const (
 	// What it is for is suspended for another bill already. Once that is paid, it goes on from
 	// where it was.
 	LateWait_LATE_WAIT_OTHER_BILL LateWait = 8
+	// Somebody else looks after the customer by now, since a reseller has given them away or has gone
+	// (ADR-0069): Innkeeper neither writes to them for the old one, nor suspends anything.
+	LateWait_LATE_WAIT_GONE LateWait = 9
 )
 
 // Enum value maps for LateWait.
@@ -132,6 +135,7 @@ var (
 		6: "LATE_WAIT_NO_ANSWER",
 		7: "LATE_WAIT_TRANSFER",
 		8: "LATE_WAIT_OTHER_BILL",
+		9: "LATE_WAIT_GONE",
 	}
 	LateWait_value = map[string]int32{
 		"LATE_WAIT_UNSPECIFIED": 0,
@@ -143,6 +147,7 @@ var (
 		"LATE_WAIT_NO_ANSWER":   6,
 		"LATE_WAIT_TRANSFER":    7,
 		"LATE_WAIT_OTHER_BILL":  8,
+		"LATE_WAIT_GONE":        9,
 	}
 )
 
@@ -1323,7 +1328,7 @@ const file_innkeeper_billing_v1_late_proto_rawDesc = "" +
 	"\x13LATE_STEP_SUSPENDED\x10\x04\x12\x15\n" +
 	"\x11LATE_STEP_GOES_ON\x10\x05\x12\x19\n" +
 	"\x15LATE_STEP_ENDS_LETTER\x10\x06\x12\x13\n" +
-	"\x0fLATE_STEP_ENDED\x10\a*\xe8\x01\n" +
+	"\x0fLATE_STEP_ENDED\x10\a*\xfc\x01\n" +
 	"\bLateWait\x12\x19\n" +
 	"\x15LATE_WAIT_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10LATE_WAIT_MOVING\x10\x01\x12\x16\n" +
@@ -1333,16 +1338,17 @@ const file_innkeeper_billing_v1_late_proto_rawDesc = "" +
 	"\x13LATE_WAIT_OLD_BOOKS\x10\x05\x12\x17\n" +
 	"\x13LATE_WAIT_NO_ANSWER\x10\x06\x12\x16\n" +
 	"\x12LATE_WAIT_TRANSFER\x10\a\x12\x18\n" +
-	"\x14LATE_WAIT_OTHER_BILL\x10\b2\xf2\x05\n" +
-	"\vLateService\x12\x84\x01\n" +
-	"\bListLate\x12%.innkeeper.billing.v1.ListLateRequest\x1a&.innkeeper.billing.v1.ListLateResponse\")\xd2\xf3\x18\n" +
+	"\x14LATE_WAIT_OTHER_BILL\x10\b\x12\x12\n" +
+	"\x0eLATE_WAIT_GONE\x10\t2\x8a\x06\n" +
+	"\vLateService\x12\x88\x01\n" +
+	"\bListLate\x12%.innkeeper.billing.v1.ListLateRequest\x1a&.innkeeper.billing.v1.ListLateResponse\"-\xd2\xf3\x18\n" +
 	"sales.read\xea\xf3\x18\x14\n" +
-	"\x05bills\x12\v/late-bills\x90\x02\x01\x12z\n" +
-	"\rSaveLateRules\x12*.innkeeper.billing.v1.SaveLateRulesRequest\x1a+.innkeeper.billing.v1.SaveLateRulesResponse\"\x10\xd2\xf3\x18\fsales.manage\x12w\n" +
-	"\fGiveMoreTime\x12).innkeeper.billing.v1.GiveMoreTimeRequest\x1a*.innkeeper.billing.v1.GiveMoreTimeResponse\"\x10\xd2\xf3\x18\fsales.manage\x12n\n" +
-	"\tRemindNow\x12&.innkeeper.billing.v1.RemindNowRequest\x1a'.innkeeper.billing.v1.RemindNowResponse\"\x10\xd2\xf3\x18\fsales.manage\x12\x89\x01\n" +
-	"\x12SayTransfersBooked\x12/.innkeeper.billing.v1.SayTransfersBookedRequest\x1a0.innkeeper.billing.v1.SayTransfersBookedResponse\"\x10\xd2\xf3\x18\fsales.manage\x12k\n" +
-	"\bLeaveOut\x12%.innkeeper.billing.v1.LeaveOutRequest\x1a&.innkeeper.billing.v1.LeaveOutResponse\"\x10\xd2\xf3\x18\fsales.manageB\xe0\x01\n" +
+	"\x05bills\x12\v/late-bills\xf0\xf3\x18\x01\x90\x02\x01\x12~\n" +
+	"\rSaveLateRules\x12*.innkeeper.billing.v1.SaveLateRulesRequest\x1a+.innkeeper.billing.v1.SaveLateRulesResponse\"\x14\xd2\xf3\x18\fsales.manage\xf0\xf3\x18\x01\x12{\n" +
+	"\fGiveMoreTime\x12).innkeeper.billing.v1.GiveMoreTimeRequest\x1a*.innkeeper.billing.v1.GiveMoreTimeResponse\"\x14\xd2\xf3\x18\fsales.manage\xf0\xf3\x18\x01\x12r\n" +
+	"\tRemindNow\x12&.innkeeper.billing.v1.RemindNowRequest\x1a'.innkeeper.billing.v1.RemindNowResponse\"\x14\xd2\xf3\x18\fsales.manage\xf0\xf3\x18\x01\x12\x8d\x01\n" +
+	"\x12SayTransfersBooked\x12/.innkeeper.billing.v1.SayTransfersBookedRequest\x1a0.innkeeper.billing.v1.SayTransfersBookedResponse\"\x14\xd2\xf3\x18\fsales.manage\xf0\xf3\x18\x01\x12o\n" +
+	"\bLeaveOut\x12%.innkeeper.billing.v1.LeaveOutRequest\x1a&.innkeeper.billing.v1.LeaveOutResponse\"\x14\xd2\xf3\x18\fsales.manage\xf0\xf3\x18\x01B\xe0\x01\n" +
 	"\x18com.innkeeper.billing.v1B\tLateProtoP\x01ZGgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/billing/v1;billingv1\xa2\x02\x03IBX\xaa\x02\x14Innkeeper.Billing.V1\xca\x02\x14Innkeeper\\Billing\\V1\xe2\x02 Innkeeper\\Billing\\V1\\GPBMetadata\xea\x02\x16Innkeeper::Billing::V1b\x06proto3"
 
 var (

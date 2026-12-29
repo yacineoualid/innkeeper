@@ -14,12 +14,37 @@ import { useStepUp } from "../StepUp.tsx";
 const atOnce = 200;
 
 /** What a change of who looks after customers means for them. */
-export function GivingMeans() {
+export function GivingMeans({
+  fromReseller = "",
+  ends = false,
+  onEnds,
+}: {
+  /** Who looks after them now, if that is a reseller. */
+  fromReseller?: string;
+  /** What they have from that one ends. */
+  ends?: boolean;
+  /** Undefined if that one sells nothing here. */
+  onEnds?: (ends: boolean) => void;
+}) {
   return (
-    <p className="text-sm text-fg-muted">
-      Their projects run on, and keep what their plans say as limits of their own. Places for new
-      projects go. Whoever has products, orders or open bills with you stays with you.
-    </p>
+    <div className="flex flex-col gap-3">
+      <p className="text-sm text-fg-muted">
+        Their projects run on, and keep what their plans say as limits of their own. Places for new
+        projects go.{" "}
+        {fromReseller === ""
+          ? "Whoever has products, orders or open bills with you stays with you."
+          : onEnds &&
+            "Whoever has something from their reseller stays with them, unless you end it."}
+      </p>
+      {onEnds && (
+        <Checkbox
+          label={`End what they have from ${fromReseller}`}
+          hint="Only if they are not looked after any more. It ends today, and their websites go on without it. Innkeeper writes no bill and gives nothing back for it: what is still to be paid, or was paid for later, is between them and their reseller. They get an email that you look after them now."
+          checked={ends}
+          onChange={(e) => onEnds(e.target.checked)}
+        />
+      )}
+    </div>
   );
 }
 
@@ -30,7 +55,7 @@ export function useGive(onDone: () => Promise<unknown>) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [given, setGiven] = useState<GivenCustomer[]>([]);
-  async function give(ids: string[], resellerId: string) {
+  async function give(ids: string[], resellerId: string, endContracts = false) {
     setBusy(true);
     setError(undefined);
     setGiven([]);
@@ -39,7 +64,9 @@ export function useGive(onDone: () => Promise<unknown>) {
       const client = createClient(ResellerService, transport);
       for (let i = 0; i < ids.length; i += atOnce) {
         const customerIds = ids.slice(i, i + atOnce);
-        const res = await stepUp(() => client.giveCustomers({ customerIds, resellerId }));
+        const res = await stepUp(() =>
+          client.giveCustomers({ customerIds, resellerId, endContracts }),
+        );
         all.push(...res.customers);
       }
     } catch (e) {
@@ -110,18 +137,23 @@ export function GiveCustomers({
 }) {
   const [asking, setAsking] = useState(false);
   const [to, setTo] = useState("");
+  const [ends, setEnds] = useState(false);
   const { give, busy, error, given } = useGive(onDone);
   // One that a search hides does not go unseen.
   const customers = shown.filter((c) => chosen.has(c.id));
+  const from = new Set(customers.map((c) => c.resellerId).filter((id) => id !== ""));
+  const oneOf = from.size === 1 ? resellers.find((r) => from.has(r.id))?.name : undefined;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     const res = await give(
       customers.map((c) => c.id),
       to === "host" ? "" : to,
+      ends && from.size > 0,
     );
     if (res.length === 0) return;
     setAsking(false);
+    setEnds(false);
     onChoose(new Set());
   }
 
@@ -161,7 +193,11 @@ export function GiveCustomers({
               </option>
             ))}
           </SelectField>
-          <GivingMeans />
+          <GivingMeans
+            fromReseller={from.size === 0 ? "" : (oneOf ?? "their resellers")}
+            ends={ends}
+            onEnds={from.size === 0 ? undefined : setEnds}
+          />
           <div className="flex flex-wrap gap-2">
             <Button type="submit" variant="primary" busy={busy} disabled={to === ""}>
               {customers.length === 1 ? "Give 1 customer" : `Give ${customers.length} customers`}

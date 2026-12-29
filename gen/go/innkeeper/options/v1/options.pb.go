@@ -140,7 +140,8 @@ const (
 	Names_NAMES_TICKET         Names = 23
 	Names_NAMES_TICKET_MESSAGE Names = 24
 	// A firm that sells here (ADR-0069). A request about what is sold names one, or something of one, or
-	// a customer, who buys from one. Without any of these, it is about the first firm of the host.
+	// a customer, who buys from one. Without any of these, it is about the first firm of the host. The
+	// staff deal with the firms of the host, and a reseller's people with that of the reseller.
 	Names_NAMES_SELLER Names = 25
 	// What belongs to one firm that sells.
 	Names_NAMES_PRODUCT  Names = 26
@@ -161,6 +162,8 @@ const (
 	Names_NAMES_PRICE_CHANGE Names = 37
 	// Somebody whom a firm does not want as a customer.
 	Names_NAMES_UNWELCOME Names = 38
+	// An entry in the books, such as a payment.
+	Names_NAMES_MOVEMENT Names = 39
 )
 
 // Enum value maps for Names.
@@ -205,6 +208,7 @@ var (
 		36: "NAMES_WITHDRAWAL",
 		37: "NAMES_PRICE_CHANGE",
 		38: "NAMES_UNWELCOME",
+		39: "NAMES_MOVEMENT",
 	}
 	Names_value = map[string]int32{
 		"NAMES_UNSPECIFIED":    0,
@@ -246,6 +250,7 @@ var (
 		"NAMES_WITHDRAWAL":     36,
 		"NAMES_PRICE_CHANGE":   37,
 		"NAMES_UNWELCOME":      38,
+		"NAMES_MOVEMENT":       39,
 	}
 )
 
@@ -549,6 +554,14 @@ var file_innkeeper_options_v1_options_proto_extTypes = []protoimpl.ExtensionInfo
 		Filename:      "innkeeper/options/v1/options.proto",
 	},
 	{
+		ExtendedType:  (*descriptorpb.MethodOptions)(nil),
+		ExtensionType: (*bool)(nil),
+		Field:         51007,
+		Name:          "innkeeper.options.v1.former_firms",
+		Tag:           "varint,51007,opt,name=former_firms",
+		Filename:      "innkeeper/options/v1/options.proto",
+	},
+	{
 		ExtendedType:  (*descriptorpb.FieldOptions)(nil),
 		ExtensionType: (*Names)(nil),
 		Field:         51011,
@@ -603,6 +616,13 @@ var (
 	//
 	// optional bool resellers = 51006;
 	E_Resellers = &file_innkeeper_options_v1_options_proto_extTypes[5]
+	// That the method answers about all firms from which a customer has something, or had it (ADR-0069), and
+	// shows each caller only those of their side: the customer all of them, the staff those of the host, and
+	// a reseller's people that of the reseller. Without this, a method about what a customer buys is about
+	// the firm from which they buy now, and closed to whoever works for another one.
+	//
+	// optional bool former_firms = 51007;
+	E_FormerFirms = &file_innkeeper_options_v1_options_proto_extTypes[6]
 )
 
 // Extension fields to descriptorpb.FieldOptions.
@@ -611,12 +631,12 @@ var (
 	// has it, in methods that customers can call.
 	//
 	// optional innkeeper.options.v1.Names names = 51011;
-	E_Names = &file_innkeeper_options_v1_options_proto_extTypes[6]
+	E_Names = &file_innkeeper_options_v1_options_proto_extTypes[7]
 	// In an answer: only staff get this field. The control plane empties it in
 	// answers to others.
 	//
 	// optional bool staff_only = 51012;
-	E_StaffOnly = &file_innkeeper_options_v1_options_proto_extTypes[7]
+	E_StaffOnly = &file_innkeeper_options_v1_options_proto_extTypes[8]
 )
 
 var File_innkeeper_options_v1_options_proto protoreflect.FileDescriptor
@@ -639,7 +659,7 @@ const file_innkeeper_options_v1_options_proto_rawDesc = "" +
 	"\x12ACCESS_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10ACCESS_SIGNED_IN\x10\x01\x12\x11\n" +
 	"\rACCESS_PUBLIC\x10\x02\x12\x0f\n" +
-	"\vACCESS_NODE\x10\x03*\x8b\x06\n" +
+	"\vACCESS_NODE\x10\x03*\x9f\x06\n" +
 	"\x05Names\x12\x15\n" +
 	"\x11NAMES_UNSPECIFIED\x10\x00\x12\x11\n" +
 	"\rNAMES_PROJECT\x10\x01\x12\x0e\n" +
@@ -684,7 +704,8 @@ const file_innkeeper_options_v1_options_proto_rawDesc = "" +
 	"\x12NAMES_CANCELLATION\x10#\x12\x14\n" +
 	"\x10NAMES_WITHDRAWAL\x10$\x12\x16\n" +
 	"\x12NAMES_PRICE_CHANGE\x10%\x12\x13\n" +
-	"\x0fNAMES_UNWELCOME\x10&:V\n" +
+	"\x0fNAMES_UNWELCOME\x10&\x12\x12\n" +
+	"\x0eNAMES_MOVEMENT\x10':V\n" +
 	"\x06access\x12\x1e.google.protobuf.MethodOptions\x18\xb9\x8e\x03 \x01(\x0e2\x1c.innkeeper.options.v1.AccessR\x06access:@\n" +
 	"\n" +
 	"permission\x12\x1e.google.protobuf.MethodOptions\x18\xba\x8e\x03 \x01(\tR\n" +
@@ -692,7 +713,8 @@ const file_innkeeper_options_v1_options_proto_rawDesc = "" +
 	"\astep_up\x12\x1e.google.protobuf.MethodOptions\x18\xbb\x8e\x03 \x01(\bR\x06stepUp:2\n" +
 	"\x03own\x12\x1e.google.protobuf.MethodOptions\x18\xbc\x8e\x03 \x01(\bR\x03own:Y\n" +
 	"\aprogram\x12\x1e.google.protobuf.MethodOptions\x18\xbd\x8e\x03 \x01(\v2\x1d.innkeeper.options.v1.ProgramR\aprogram:>\n" +
-	"\tresellers\x12\x1e.google.protobuf.MethodOptions\x18\xbe\x8e\x03 \x01(\bR\tresellers:R\n" +
+	"\tresellers\x12\x1e.google.protobuf.MethodOptions\x18\xbe\x8e\x03 \x01(\bR\tresellers:C\n" +
+	"\fformer_firms\x12\x1e.google.protobuf.MethodOptions\x18\xbf\x8e\x03 \x01(\bR\vformerFirms:R\n" +
 	"\x05names\x12\x1d.google.protobuf.FieldOptions\x18Î\x03 \x01(\x0e2\x1b.innkeeper.options.v1.NamesR\x05names:>\n" +
 	"\n" +
 	"staff_only\x12\x1d.google.protobuf.FieldOptions\x18Ď\x03 \x01(\bR\tstaffOnlyB\xe3\x01\n" +
@@ -728,15 +750,16 @@ var file_innkeeper_options_v1_options_proto_depIdxs = []int32{
 	5,  // 3: innkeeper.options.v1.own:extendee -> google.protobuf.MethodOptions
 	5,  // 4: innkeeper.options.v1.program:extendee -> google.protobuf.MethodOptions
 	5,  // 5: innkeeper.options.v1.resellers:extendee -> google.protobuf.MethodOptions
-	6,  // 6: innkeeper.options.v1.names:extendee -> google.protobuf.FieldOptions
-	6,  // 7: innkeeper.options.v1.staff_only:extendee -> google.protobuf.FieldOptions
-	0,  // 8: innkeeper.options.v1.access:type_name -> innkeeper.options.v1.Access
-	2,  // 9: innkeeper.options.v1.program:type_name -> innkeeper.options.v1.Program
-	1,  // 10: innkeeper.options.v1.names:type_name -> innkeeper.options.v1.Names
-	11, // [11:11] is the sub-list for method output_type
-	11, // [11:11] is the sub-list for method input_type
-	8,  // [8:11] is the sub-list for extension type_name
-	0,  // [0:8] is the sub-list for extension extendee
+	5,  // 6: innkeeper.options.v1.former_firms:extendee -> google.protobuf.MethodOptions
+	6,  // 7: innkeeper.options.v1.names:extendee -> google.protobuf.FieldOptions
+	6,  // 8: innkeeper.options.v1.staff_only:extendee -> google.protobuf.FieldOptions
+	0,  // 9: innkeeper.options.v1.access:type_name -> innkeeper.options.v1.Access
+	2,  // 10: innkeeper.options.v1.program:type_name -> innkeeper.options.v1.Program
+	1,  // 11: innkeeper.options.v1.names:type_name -> innkeeper.options.v1.Names
+	12, // [12:12] is the sub-list for method output_type
+	12, // [12:12] is the sub-list for method input_type
+	9,  // [9:12] is the sub-list for extension type_name
+	0,  // [0:9] is the sub-list for extension extendee
 	0,  // [0:0] is the sub-list for field type_name
 }
 
@@ -759,7 +782,7 @@ func file_innkeeper_options_v1_options_proto_init() {
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_options_v1_options_proto_rawDesc), len(file_innkeeper_options_v1_options_proto_rawDesc)),
 			NumEnums:      2,
 			NumMessages:   3,
-			NumExtensions: 8,
+			NumExtensions: 9,
 			NumServices:   0,
 		},
 		GoTypes:           file_innkeeper_options_v1_options_proto_goTypes,

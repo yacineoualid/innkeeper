@@ -15,30 +15,36 @@ service TermsService {
   rpc ListTerms(ListTermsRequest) returns (ListTermsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "sales.read";
+    option (innkeeper.options.v1.resellers) = true;
   }
   // CreateTerms adds a text with its first version. AlreadyExists if one that holds has
   // its name.
   rpc CreateTerms(CreateTermsRequest) returns (CreateTermsResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.resellers) = true;
   }
   // AddTermsVersion publishes a new version of a text. The customers' owners get an email
   // about it, if there is a relay. A version never changes.
   rpc AddTermsVersion(AddTermsVersionRequest) returns (AddTermsVersionResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.resellers) = true;
   }
   // RetireTerms has a text hold no longer. One to which nobody agreed is removed.
   rpc RetireTerms(RetireTermsRequest) returns (RetireTermsResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.resellers) = true;
   }
   // SetTermsRole says what a text is. AlreadyExists if another one that holds is that.
   rpc SetTermsRole(SetTermsRoleRequest) returns (SetTermsRoleResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.resellers) = true;
   }
   // DraftTerms returns a text to begin with, in all languages, with who sells filled in.
   // There is one for withdrawing alone: that of the law. NotFound for the others.
   rpc DraftTerms(DraftTermsRequest) returns (DraftTermsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.resellers) = true;
   }
   // ReadTermsVersion returns what a version says. Such texts are for everybody who is
   // signed in.

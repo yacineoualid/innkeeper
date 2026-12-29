@@ -61,6 +61,7 @@ Hosts who sell with it, and what they find. That makes it a beta. Then moving ac
 | [Brands](docs/admin/brands.md) | Your colour and logo, and several names on one server, each with an address, emails, name servers and a shop of its own |
 | [Several firms](docs/admin/several-firms.md) | Another firm that sells on the same server, with its own prices, taxes, bills, books and account with Stripe |
 | [Resellers](docs/admin/resellers.md) | Customers who have customers: how much they may have, their own name, their tickets, and what happens if they do not pay |
+| [Resellers who sell](docs/admin/resellers-who-sell.md) | A reseller's own shop, bills and books: what the host sees of it, taking customers over, and how a reseller begins |
 | [Plans](docs/admin/plans.md) | What a project may have and use: three plans to begin with, exceptions, and what happens when a limit is reached |
 | [Products and prices](docs/admin/products-and-prices.md) | What you sell and as whom: products, prices in each currency, what a customer has, and your terms with who agreed to them |
 | [The shop](docs/admin/shop.md) | Pages on which people order hosting for themselves: what it needs, opening it, links from your own site, and the orders |

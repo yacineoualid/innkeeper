@@ -12,16 +12,18 @@ UPDATE happenings h SET n = new.n FROM (
 ) new WHERE h.seq = new.seq RETURNING h.n;
 
 -- name: DeliverHappenings :execrows
--- Each address that wants to hear of them gets what has these numbers.
+-- Each address that wants to hear of them gets what has these numbers. What resellers sell is not for the host.
 INSERT INTO hook_deliveries (hook_id, happening_id, created_at, next_at)
 SELECT k.id, h.id, @now, @now::timestamptz FROM hooks k JOIN happenings h ON k.kinds = '{}' OR h.kind = ANY (k.kinds)
-WHERE k.stopped_at IS NULL AND h.n = ANY (@numbers::bigint[]);
+WHERE k.stopped_at IS NULL AND h.n = ANY (@numbers::bigint[])
+    AND NOT EXISTS (SELECT 1 FROM sellers s WHERE s.id = h.seller_id AND s.reseller_id IS NOT NULL);
 
 -- name: GetHappening :one
 SELECT * FROM happenings WHERE id = @id AND n IS NOT NULL;
 
 -- name: ListHappenings :many
-SELECT * FROM happenings WHERE n > @after::bigint ORDER BY n LIMIT @most;
+SELECT * FROM happenings h WHERE h.n > @after::bigint AND NOT EXISTS (SELECT 1 FROM sellers s WHERE s.id = h.seller_id AND s.reseller_id IS NOT NULL)
+ORDER BY h.n LIMIT @most;
 
 -- name: ForgetHappenings :exec
 -- What was sent of them goes with them. The last one stays: programs ask for all after it.

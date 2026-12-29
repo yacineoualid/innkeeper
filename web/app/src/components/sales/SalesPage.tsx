@@ -13,6 +13,7 @@ import { NumbersPage } from "../billing/NumbersPage.tsx";
 import { RenewalsPage } from "../billing/RenewalsPage.tsx";
 import { DomainsPage } from "../domains/DomainsPage.tsx";
 import { SectionRow, sectionClasses } from "../SectionRow.tsx";
+import { NewSites } from "../setup/NewSites.tsx";
 import { Firms } from "./Firms.tsx";
 import { ProductList } from "./ProductList.tsx";
 import { SellerForm } from "./SellerForm.tsx";
@@ -21,10 +22,20 @@ import { TaxesPage } from "./TaxesPage.tsx";
 import { TermsList } from "./TermsList.tsx";
 import { VouchersPage } from "./VouchersPage.tsx";
 
-/** What the host sells, at which prices and as whom (ADR-0045). */
+/** A reseller as whoever sells to their customers here (ADR-0069). */
+export interface SellingReseller {
+  id: string;
+  firmId: string;
+  name: string;
+  /** They are no reseller any more, and have the books of what they sold. */
+  former: boolean;
+}
+
+/** What the host or a reseller sells, at which prices and as whom (ADR-0045). */
 export function SalesPage({
   section,
   firmInAddress,
+  reseller,
   onFirm,
   canManage,
 }: {
@@ -32,18 +43,22 @@ export function SalesPage({
   section?: string;
   /** The firm that the address names, if several sell here. */
   firmInAddress?: string;
+  /** Whose sales these are; undefined for the host. */
+  reseller?: SellingReseller;
   /** Somebody chose another one. */
   onFirm?: () => void;
   canManage: boolean;
 }) {
   const current = salesSection(section);
-  const { firm, firms, waits, choose, refetch } = useFirmChoice(firmInAddress);
+  // A reseller is one firm, and hears nothing of the others.
+  const { firm, firms, waits, choose, refetch } = useFirmChoice(firmInAddress, !reseller);
   const go = (id: string) => {
     choose(id);
     onFirm?.();
   };
   // Only the first one sells domains.
-  const sections = salesSections.filter((s) => s.id !== "domains" || !firm || firm.first);
+  const domains = !reseller && (!firm || firm.first);
+  const sections = salesSections.filter((s) => s.id !== "domains" || domains);
   if (waits) return <p className="text-fg-muted">Loading…</p>;
   return (
     <div className="flex flex-col gap-6">
@@ -53,6 +68,12 @@ export function SalesPage({
           What you sell, at which prices, on which terms, and as whom, and the bills for it.
         </p>
       </div>
+      {reseller?.former && (
+        <Notice tone="info">
+          You are no reseller here any more, so nothing new is sold. Money can still come, and you
+          may have to show the books for years: take them along under Books.
+        </Notice>
+      )}
       {firm && (
         <div className="max-w-sm">
           <SelectField
@@ -84,13 +105,23 @@ export function SalesPage({
         ))}
       </SectionRow>
       {/* All of it is about that firm, and begins anew with another one. */}
-      <ForFirm key={firm?.id} id={firm?.id ?? ""}>
+      <ForFirm
+        key={reseller?.firmId ?? firm?.id}
+        id={reseller?.firmId ?? firm?.id ?? ""}
+        resellerId={reseller?.id}
+      >
         {current === "products" && <ProductList canManage={canManage} />}
-        {current === "shop" && <ShopPage canManage={canManage} />}
+        {current === "shop" && <ShopPage canManage={canManage} ofReseller={!!reseller} />}
+        {/* The host has the same among its settings. */}
+        {current === "shop" && reseller && !reseller.former && (
+          <NewSites canManage={canManage} ofReseller />
+        )}
         {current === "vouchers" && <VouchersPage canManage={canManage} />}
         {current === "domains" &&
-          (!firm || firm.first ? (
+          (domains ? (
             <DomainsPage canManage={canManage} />
+          ) : reseller ? (
+            <Notice tone="info">Domains are sold by your host alone for now.</Notice>
           ) : (
             <Notice tone="info">
               Domains are sold by {firmName(firms.find((f) => f.first))} alone for now.
@@ -108,7 +139,9 @@ export function SalesPage({
         {current === "seller" && <SellerForm canManage={canManage} onSaved={refetch} />}
         {!current && <Notice tone="warning">There is no such section.</Notice>}
       </ForFirm>
-      {current === "seller" && canManage && <Firms firms={firms} onChange={refetch} onAdded={go} />}
+      {current === "seller" && canManage && !reseller && (
+        <Firms firms={firms} onChange={refetch} onAdded={go} />
+      )}
     </div>
   );
 }

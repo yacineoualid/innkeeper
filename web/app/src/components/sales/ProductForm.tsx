@@ -31,6 +31,7 @@ import {
   shelves,
 } from "../../lib/sales.ts";
 import { Feature, useInstallation } from "../../lib/setup.ts";
+import { useSide } from "../../lib/side.tsx";
 import { PriceFields } from "./PriceFields.tsx";
 
 /** A form that makes a product with its prices, or changes all of one but its prices. */
@@ -66,8 +67,10 @@ export function ProductForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const plan = plans.data?.plans.find((p) => p.id === planId);
-  const offersReselling =
-    useInstallation().data?.features.includes(Feature.Resellers) || kind === ProductKind.RESELLING;
+  // Resellers sell no reselling.
+  const { staff } = useSide();
+  const resellers = useInstallation().data?.features.includes(Feature.Resellers) ?? false;
+  const offersReselling = (staff && resellers) || kind === ProductKind.RESELLING;
   const forResellers = useQuery(ResellerService.method.listResellerPlans, undefined, {
     enabled: kind === ProductKind.RESELLING,
   }).data?.plans;

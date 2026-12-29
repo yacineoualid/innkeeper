@@ -1359,8 +1359,7 @@ const file_innkeeper_billing_v1_payments_proto_rawDesc = "" +
 	"\x16TakeBackPaymentRequest\x12%\n" +
 	"\vcustomer_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\rR\n" +
 	"customerId\x12%\n" +
-	"\vmovement_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\n" +
-	"R\n" +
+	"\vmovement_id\x18\x02 \x01(\tB\x04\x98\xf4\x18'R\n" +
 	"movementId\x12\x10\n" +
 	"\x03why\x18\x03 \x01(\tR\x03why\x12\x19\n" +
 	"\bput_back\x18\x04 \x01(\bR\aputBack\"\x19\n" +
@@ -1403,8 +1402,7 @@ const file_innkeeper_billing_v1_payments_proto_rawDesc = "" +
 	"\vcustomer_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\rR\n" +
 	"customerId\x12#\n" +
 	"\n" +
-	"invoice_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\n" +
-	"R\tinvoiceId\x12\x10\n" +
+	"invoice_id\x18\x02 \x01(\tB\x04\x98\xf4\x18 R\tinvoiceId\x12\x10\n" +
 	"\x03why\x18\x03 \x01(\tR\x03why\"\x12\n" +
 	"\x10WriteOffResponse*\x80\x01\n" +
 	"\rPaymentMethod\x12\x1e\n" +
@@ -1420,18 +1418,18 @@ const file_innkeeper_billing_v1_payments_proto_rawDesc = "" +
 	"\x15MOVEMENT_KIND_APPLIED\x10\x04\x12\x1a\n" +
 	"\x16MOVEMENT_KIND_REFUNDED\x10\x05\x12\x1d\n" +
 	"\x19MOVEMENT_KIND_WRITTEN_OFF\x10\x06\x12\x1c\n" +
-	"\x18MOVEMENT_KIND_TAKEN_BACK\x10\a2\xb5\a\n" +
-	"\x0ePaymentService\x12\xa4\x01\n" +
-	"\vReadAccount\x12(.innkeeper.billing.v1.ReadAccountRequest\x1a).innkeeper.billing.v1.ReadAccountResponse\"@\xd2\xf3\x18\fbilling.read\xea\xf3\x18)\n" +
-	"\x05bills\x12 /customers/{customer_id}/account\x90\x02\x01\x12\xa8\x01\n" +
-	"\rRecordPayment\x12*.innkeeper.billing.v1.RecordPaymentRequest\x1a+.innkeeper.billing.v1.RecordPaymentResponse\">\xd2\xf3\x18\fsales.manage\xea\xf3\x18*\n" +
-	"\x05bills\x1a!/customers/{customer_id}/payments\x12\x80\x01\n" +
-	"\x0fTakeBackPayment\x12,.innkeeper.billing.v1.TakeBackPaymentRequest\x1a-.innkeeper.billing.v1.TakeBackPaymentResponse\"\x10\xd2\xf3\x18\fsales.manage\x12w\n" +
-	"\fRecordRefund\x12).innkeeper.billing.v1.RecordRefundRequest\x1a*.innkeeper.billing.v1.RecordRefundResponse\"\x10\xd2\xf3\x18\fsales.manage\x12{\n" +
-	"\rListGiveBacks\x12*.innkeeper.billing.v1.ListGiveBacksRequest\x1a+.innkeeper.billing.v1.ListGiveBacksResponse\"\x11\xd2\xf3\x18\n" +
-	"sales.read\x90\x02\x01\x12k\n" +
-	"\bGiveBack\x12%.innkeeper.billing.v1.GiveBackRequest\x1a&.innkeeper.billing.v1.GiveBackResponse\"\x10\xd2\xf3\x18\fsales.manage\x12k\n" +
-	"\bWriteOff\x12%.innkeeper.billing.v1.WriteOffRequest\x1a&.innkeeper.billing.v1.WriteOffResponse\"\x10\xd2\xf3\x18\fsales.manageB\xe4\x01\n" +
+	"\x18MOVEMENT_KIND_TAKEN_BACK\x10\a2\xd1\a\n" +
+	"\x0ePaymentService\x12\xa8\x01\n" +
+	"\vReadAccount\x12(.innkeeper.billing.v1.ReadAccountRequest\x1a).innkeeper.billing.v1.ReadAccountResponse\"D\xd2\xf3\x18\fbilling.read\xea\xf3\x18)\n" +
+	"\x05bills\x12 /customers/{customer_id}/account\xf8\xf3\x18\x01\x90\x02\x01\x12\xac\x01\n" +
+	"\rRecordPayment\x12*.innkeeper.billing.v1.RecordPaymentRequest\x1a+.innkeeper.billing.v1.RecordPaymentResponse\"B\xd2\xf3\x18\fsales.manage\xea\xf3\x18*\n" +
+	"\x05bills\x1a!/customers/{customer_id}/payments\xf0\xf3\x18\x01\x12\x84\x01\n" +
+	"\x0fTakeBackPayment\x12,.innkeeper.billing.v1.TakeBackPaymentRequest\x1a-.innkeeper.billing.v1.TakeBackPaymentResponse\"\x14\xd2\xf3\x18\fsales.manage\xf0\xf3\x18\x01\x12{\n" +
+	"\fRecordRefund\x12).innkeeper.billing.v1.RecordRefundRequest\x1a*.innkeeper.billing.v1.RecordRefundResponse\"\x14\xd2\xf3\x18\fsales.manage\xf0\xf3\x18\x01\x12\x7f\n" +
+	"\rListGiveBacks\x12*.innkeeper.billing.v1.ListGiveBacksRequest\x1a+.innkeeper.billing.v1.ListGiveBacksResponse\"\x15\xd2\xf3\x18\n" +
+	"sales.read\xf0\xf3\x18\x01\x90\x02\x01\x12o\n" +
+	"\bGiveBack\x12%.innkeeper.billing.v1.GiveBackRequest\x1a&.innkeeper.billing.v1.GiveBackResponse\"\x14\xd2\xf3\x18\fsales.manage\xf0\xf3\x18\x01\x12o\n" +
+	"\bWriteOff\x12%.innkeeper.billing.v1.WriteOffRequest\x1a&.innkeeper.billing.v1.WriteOffResponse\"\x14\xd2\xf3\x18\fsales.manage\xf0\xf3\x18\x01B\xe4\x01\n" +
 	"\x18com.innkeeper.billing.v1B\rPaymentsProtoP\x01ZGgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/billing/v1;billingv1\xa2\x02\x03IBX\xaa\x02\x14Innkeeper.Billing.V1\xca\x02\x14Innkeeper\\Billing\\V1\xe2\x02 Innkeeper\\Billing\\V1\\GPBMetadata\xea\x02\x16Innkeeper::Billing::V1b\x06proto3"
 
 var (

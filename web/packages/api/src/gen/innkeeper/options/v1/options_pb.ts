@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/options/v1/options.proto.
  */
 export const file_innkeeper_options_v1_options: GenFile = /*@__PURE__*/
-  fileDesc("CiJpbm5rZWVwZXIvb3B0aW9ucy92MS9vcHRpb25zLnByb3RvEhRpbm5rZWVwZXIub3B0aW9ucy52MSJwCgdQcm9ncmFtEgwKBGFyZWEYASABKAkSDQoDZ2V0GAIgASgJSAASDgoEcG9zdBgDIAEoCUgAEg0KA3B1dBgEIAEoCUgAEg8KBXBhdGNoGAUgASgJSAASEAoGZGVsZXRlGAYgASgJSABCBgoEcGF0aCIQCg5TdGVwVXBSZXF1aXJlZCIKCghMb29rT3ZlcipaCgZBY2Nlc3MSFgoSQUNDRVNTX1VOU1BFQ0lGSUVEEAASFAoQQUNDRVNTX1NJR05FRF9JThABEhEKDUFDQ0VTU19QVUJMSUMQAhIPCgtBQ0NFU1NfTk9ERRADKosGCgVOYW1lcxIVChFOQU1FU19VTlNQRUNJRklFRBAAEhEKDU5BTUVTX1BST0pFQ1QQARIOCgpOQU1FU19TSVRFEAISEQoNTkFNRVNfUFJPQ0VTUxADEhcKE05BTUVTX0NPTlRBSU5FUl9BUFAQBBISCg5OQU1FU19EQVRBQkFTRRAFEhcKE05BTUVTX0RBVEFCQVNFX1VTRVIQBhIRCg1OQU1FU19TU0hfS0VZEAcSEAoMTkFNRVNfQkFDS1VQEAgSDQoJTkFNRVNfT1dOEAkSDgoKTkFNRVNfUEFSVBAKEhAKDE5BTUVTX1BVQkxJQxALEg8KC05BTUVTX1NUQUZGEAwSEgoOTkFNRVNfQ1VTVE9NRVIQDRIUChBOQU1FU19JTlZJVEFUSU9OEA4SDgoKTkFNRVNfWk9ORRAPEhUKEU5BTUVTX01BSUxfRE9NQUlOEBASEQoNTkFNRVNfTUFJTEJPWBAREhEKDU5BTUVTX1BST0dSQU0QEhIVChFOQU1FU19GVFBfQUNDT1VOVBATEhIKDk5BTUVTX1JFU0VMTEVSEBQSDgoKTkFNRVNfUExBThAVEg8KC05BTUVTX0JSQU5EEBYSEAoMTkFNRVNfVElDS0VUEBcSGAoUTkFNRVNfVElDS0VUX01FU1NBR0UQGBIQCgxOQU1FU19TRUxMRVIQGRIRCg1OQU1FU19QUk9EVUNUEBoSDwoLTkFNRVNfUFJJQ0UQGxIRCg1OQU1FU19WT1VDSEVSEBwSDwoLTkFNRVNfVEVSTVMQHRISCg5OQU1FU19UQVhfUkFURRAeEhYKEk5BTUVTX1NVQlNDUklQVElPThAfEhEKDU5BTUVTX0lOVk9JQ0UQIBIUChBOQU1FU19CQU5LX0VOVFJZECESDwoLTkFNRVNfT1JERVIQIhIWChJOQU1FU19DQU5DRUxMQVRJT04QIxIUChBOQU1FU19XSVRIRFJBV0FMECQSFgoSTkFNRVNfUFJJQ0VfQ0hBTkdFECUSEwoPTkFNRVNfVU5XRUxDT01FECY6VgoGYWNjZXNzEh4uZ29vZ2xlLnByb3RvYnVmLk1ldGhvZE9wdGlvbnMYuY4DIAEoDjIcLmlubmtlZXBlci5vcHRpb25zLnYxLkFjY2Vzc1IGYWNjZXNzOkAKCnBlcm1pc3Npb24SHi5nb29nbGUucHJvdG9idWYuTWV0aG9kT3B0aW9ucxi6jgMgASgJUgpwZXJtaXNzaW9uOjkKB3N0ZXBfdXASHi5nb29nbGUucHJvdG9idWYuTWV0aG9kT3B0aW9ucxi7jgMgASgIUgZzdGVwVXA6MgoDb3duEh4uZ29vZ2xlLnByb3RvYnVmLk1ldGhvZE9wdGlvbnMYvI4DIAEoCFIDb3duOlkKB3Byb2dyYW0SHi5nb29nbGUucHJvdG9idWYuTWV0aG9kT3B0aW9ucxi9jgMgASgLMh0uaW5ua2VlcGVyLm9wdGlvbnMudjEuUHJvZ3JhbVIHcHJvZ3JhbTo+CglyZXNlbGxlcnMSHi5nb29nbGUucHJvdG9idWYuTWV0aG9kT3B0aW9ucxi+jgMgASgIUglyZXNlbGxlcnM6UgoFbmFtZXMSHS5nb29nbGUucHJvdG9idWYuRmllbGRPcHRpb25zGMOOAyABKA4yGy5pbm5rZWVwZXIub3B0aW9ucy52MS5OYW1lc1IFbmFtZXM6PgoKc3RhZmZfb25seRIdLmdvb2dsZS5wcm90b2J1Zi5GaWVsZE9wdGlvbnMYxI4DIAEoCFIJc3RhZmZPbmx5QuMBChhjb20uaW5ua2VlcGVyLm9wdGlvbnMudjFCDE9wdGlvbnNQcm90b1ABWkdnaXRodWIuY29tL3lhY2luZW91YWxpZC9pbm5rZWVwZXIvZ2VuL2dvL2lubmtlZXBlci9vcHRpb25zL3YxO29wdGlvbnN2MaICA0lPWKoCFElubmtlZXBlci5PcHRpb25zLlYxygIUSW5ua2VlcGVyXE9wdGlvbnNcVjHiAiBJbm5rZWVwZXJcT3B0aW9uc1xWMVxHUEJNZXRhZGF0YeoCFklubmtlZXBlcjo6T3B0aW9uczo6VjFiBnByb3RvMw", [file_google_protobuf_descriptor]);
+  fileDesc("CiJpbm5rZWVwZXIvb3B0aW9ucy92MS9vcHRpb25zLnByb3RvEhRpbm5rZWVwZXIub3B0aW9ucy52MSJwCgdQcm9ncmFtEgwKBGFyZWEYASABKAkSDQoDZ2V0GAIgASgJSAASDgoEcG9zdBgDIAEoCUgAEg0KA3B1dBgEIAEoCUgAEg8KBXBhdGNoGAUgASgJSAASEAoGZGVsZXRlGAYgASgJSABCBgoEcGF0aCIQCg5TdGVwVXBSZXF1aXJlZCIKCghMb29rT3ZlcipaCgZBY2Nlc3MSFgoSQUNDRVNTX1VOU1BFQ0lGSUVEEAASFAoQQUNDRVNTX1NJR05FRF9JThABEhEKDUFDQ0VTU19QVUJMSUMQAhIPCgtBQ0NFU1NfTk9ERRADKp8GCgVOYW1lcxIVChFOQU1FU19VTlNQRUNJRklFRBAAEhEKDU5BTUVTX1BST0pFQ1QQARIOCgpOQU1FU19TSVRFEAISEQoNTkFNRVNfUFJPQ0VTUxADEhcKE05BTUVTX0NPTlRBSU5FUl9BUFAQBBISCg5OQU1FU19EQVRBQkFTRRAFEhcKE05BTUVTX0RBVEFCQVNFX1VTRVIQBhIRCg1OQU1FU19TU0hfS0VZEAcSEAoMTkFNRVNfQkFDS1VQEAgSDQoJTkFNRVNfT1dOEAkSDgoKTkFNRVNfUEFSVBAKEhAKDE5BTUVTX1BVQkxJQxALEg8KC05BTUVTX1NUQUZGEAwSEgoOTkFNRVNfQ1VTVE9NRVIQDRIUChBOQU1FU19JTlZJVEFUSU9OEA4SDgoKTkFNRVNfWk9ORRAPEhUKEU5BTUVTX01BSUxfRE9NQUlOEBASEQoNTkFNRVNfTUFJTEJPWBAREhEKDU5BTUVTX1BST0dSQU0QEhIVChFOQU1FU19GVFBfQUNDT1VOVBATEhIKDk5BTUVTX1JFU0VMTEVSEBQSDgoKTkFNRVNfUExBThAVEg8KC05BTUVTX0JSQU5EEBYSEAoMTkFNRVNfVElDS0VUEBcSGAoUTkFNRVNfVElDS0VUX01FU1NBR0UQGBIQCgxOQU1FU19TRUxMRVIQGRIRCg1OQU1FU19QUk9EVUNUEBoSDwoLTkFNRVNfUFJJQ0UQGxIRCg1OQU1FU19WT1VDSEVSEBwSDwoLTkFNRVNfVEVSTVMQHRISCg5OQU1FU19UQVhfUkFURRAeEhYKEk5BTUVTX1NVQlNDUklQVElPThAfEhEKDU5BTUVTX0lOVk9JQ0UQIBIUChBOQU1FU19CQU5LX0VOVFJZECESDwoLTkFNRVNfT1JERVIQIhIWChJOQU1FU19DQU5DRUxMQVRJT04QIxIUChBOQU1FU19XSVRIRFJBV0FMECQSFgoSTkFNRVNfUFJJQ0VfQ0hBTkdFECUSEwoPTkFNRVNfVU5XRUxDT01FECYSEgoOTkFNRVNfTU9WRU1FTlQQJzpWCgZhY2Nlc3MSHi5nb29nbGUucHJvdG9idWYuTWV0aG9kT3B0aW9ucxi5jgMgASgOMhwuaW5ua2VlcGVyLm9wdGlvbnMudjEuQWNjZXNzUgZhY2Nlc3M6QAoKcGVybWlzc2lvbhIeLmdvb2dsZS5wcm90b2J1Zi5NZXRob2RPcHRpb25zGLqOAyABKAlSCnBlcm1pc3Npb246OQoHc3RlcF91cBIeLmdvb2dsZS5wcm90b2J1Zi5NZXRob2RPcHRpb25zGLuOAyABKAhSBnN0ZXBVcDoyCgNvd24SHi5nb29nbGUucHJvdG9idWYuTWV0aG9kT3B0aW9ucxi8jgMgASgIUgNvd246WQoHcHJvZ3JhbRIeLmdvb2dsZS5wcm90b2J1Zi5NZXRob2RPcHRpb25zGL2OAyABKAsyHS5pbm5rZWVwZXIub3B0aW9ucy52MS5Qcm9ncmFtUgdwcm9ncmFtOj4KCXJlc2VsbGVycxIeLmdvb2dsZS5wcm90b2J1Zi5NZXRob2RPcHRpb25zGL6OAyABKAhSCXJlc2VsbGVyczpDCgxmb3JtZXJfZmlybXMSHi5nb29nbGUucHJvdG9idWYuTWV0aG9kT3B0aW9ucxi/jgMgASgIUgtmb3JtZXJGaXJtczpSCgVuYW1lcxIdLmdvb2dsZS5wcm90b2J1Zi5GaWVsZE9wdGlvbnMYw44DIAEoDjIbLmlubmtlZXBlci5vcHRpb25zLnYxLk5hbWVzUgVuYW1lczo+CgpzdGFmZl9vbmx5Eh0uZ29vZ2xlLnByb3RvYnVmLkZpZWxkT3B0aW9ucxjEjgMgASgIUglzdGFmZk9ubHlC4wEKGGNvbS5pbm5rZWVwZXIub3B0aW9ucy52MUIMT3B0aW9uc1Byb3RvUAFaR2dpdGh1Yi5jb20veWFjaW5lb3VhbGlkL2lubmtlZXBlci9nZW4vZ28vaW5ua2VlcGVyL29wdGlvbnMvdjE7b3B0aW9uc3YxogIDSU9YqgIUSW5ua2VlcGVyLk9wdGlvbnMuVjHKAhRJbm5rZWVwZXJcT3B0aW9uc1xWMeICIElubmtlZXBlclxPcHRpb25zXFYxXEdQQk1ldGFkYXRh6gIWSW5ua2VlcGVyOjpPcHRpb25zOjpWMWIGcHJvdG8z", [file_google_protobuf_descriptor]);
 
 /**
  * How programs call a method: by which path below /api/v1, and what has to be
@@ -329,7 +329,8 @@ export enum Names {
 
   /**
    * A firm that sells here (ADR-0069). A request about what is sold names one, or something of one, or
-   * a customer, who buys from one. Without any of these, it is about the first firm of the host.
+   * a customer, who buys from one. Without any of these, it is about the first firm of the host. The
+   * staff deal with the firms of the host, and a reseller's people with that of the reseller.
    *
    * @generated from enum value: NAMES_SELLER = 25;
    */
@@ -411,6 +412,13 @@ export enum Names {
    * @generated from enum value: NAMES_UNWELCOME = 38;
    */
   UNWELCOME = 38,
+
+  /**
+   * An entry in the books, such as a payment.
+   *
+   * @generated from enum value: NAMES_MOVEMENT = 39;
+   */
+  MOVEMENT = 39,
 }
 
 /**
@@ -479,13 +487,24 @@ export const resellers: GenExtension<MethodOptions, boolean> = /*@__PURE__*/
   extDesc(file_innkeeper_options_v1_options, 5);
 
 /**
+ * That the method answers about all firms from which a customer has something, or had it (ADR-0069), and
+ * shows each caller only those of their side: the customer all of them, the staff those of the host, and
+ * a reseller's people that of the reseller. Without this, a method about what a customer buys is about
+ * the firm from which they buy now, and closed to whoever works for another one.
+ *
+ * @generated from extension: bool former_firms = 51007;
+ */
+export const former_firms: GenExtension<MethodOptions, boolean> = /*@__PURE__*/
+  extDesc(file_innkeeper_options_v1_options, 6);
+
+/**
  * In a request: what the ID in this field belongs to. Every field with an ID
  * has it, in methods that customers can call.
  *
  * @generated from extension: innkeeper.options.v1.Names names = 51011;
  */
 export const names: GenExtension<FieldOptions, Names> = /*@__PURE__*/
-  extDesc(file_innkeeper_options_v1_options, 6);
+  extDesc(file_innkeeper_options_v1_options, 7);
 
 /**
  * In an answer: only staff get this field. The control plane empties it in
@@ -494,5 +513,5 @@ export const names: GenExtension<FieldOptions, Names> = /*@__PURE__*/
  * @generated from extension: bool staff_only = 51012;
  */
 export const staff_only: GenExtension<FieldOptions, boolean> = /*@__PURE__*/
-  extDesc(file_innkeeper_options_v1_options, 7);
+  extDesc(file_innkeeper_options_v1_options, 8);
 

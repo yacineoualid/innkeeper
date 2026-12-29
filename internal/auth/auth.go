@@ -99,6 +99,9 @@ type Rule struct {
 	// Resellers is whether the people of a reseller may call it about their customers, although no
 	// customer has the permission.
 	Resellers bool
+	// FormerFirms is whether the method answers about all firms from which a customer has something, or had
+	// it, and shows each caller those of their side: see FirmsFrom.
+	FormerFirms bool
 }
 
 // forOthers reports whether somebody who is not on the staff may call the method, about what is
@@ -117,6 +120,7 @@ func RuleOf(md protoreflect.MethodDescriptor) Rule {
 	r.StepUp, _ = proto.GetExtension(opts, optionsv1.E_StepUp).(bool)
 	r.Own, _ = proto.GetExtension(opts, optionsv1.E_Own).(bool)
 	r.Resellers, _ = proto.GetExtension(opts, optionsv1.E_Resellers).(bool)
+	r.FormerFirms, _ = proto.GetExtension(opts, optionsv1.E_FormerFirms).(bool)
 	return r
 }
 
@@ -150,6 +154,9 @@ func (r Rule) Check() error {
 	}
 	if r.Resellers && (forCustomers(r.Permission) || !forResellers(r.Permission)) {
 		return errors.New("resellers is for methods that need a permission which a reseller's people can have, and customers cannot")
+	}
+	if r.FormerFirms && !r.aboutBuying() {
+		return errors.New("former_firms is for methods about what a customer buys")
 	}
 	return nil
 }
@@ -319,14 +326,19 @@ func NewInterceptor(c Checks) connect.ServerInterceptor {
 				if rule.StepUp && !p.RecentlyVerified && p.Program == nil {
 					return StepUpError()
 				}
+				about, firms, names := &selling{}, &Firms{}, projects.saysSeller(md)
+				if names {
+					ctx = context.WithValue(ctx, sellingKey{}, about)
+				}
+				if rule.aboutBuying() {
+					ctx = context.WithValue(ctx, firmsKey{}, firms)
+				}
 				if inProject {
 					// Whose project it is about, the request says.
 					stream = &projectStream{ServerStream: stream, ctx: ctx, rule: rule, person: p, checks: projects}
 				}
-				if projects.saysSeller(md) {
-					about := &selling{}
-					ctx = context.WithValue(ctx, sellingKey{}, about)
-					stream = &sellerStream{ServerStream: stream, ctx: ctx, about: about, sales: rule.aboutSales(), access: projects.access, log: log}
+				if names || rule.aboutBuying() {
+					stream = &sellerStream{ServerStream: stream, ctx: ctx, about: about, firms: firms, names: names, rule: rule, person: p, access: projects.access, log: log}
 				}
 			}
 			return next(ctx, spec, stream)

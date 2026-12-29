@@ -21,6 +21,7 @@ service InvoiceService {
   rpc ListInvoices(ListInvoicesRequest) returns (ListInvoicesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "billing.read";
+    option (innkeeper.options.v1.former_firms) = true;
     option (innkeeper.options.v1.program) = {
       area: "bills"
       get: "/customers/{customer_id}/bills"
@@ -31,6 +32,7 @@ service InvoiceService {
   rpc ListAllInvoices(ListAllInvoicesRequest) returns (ListAllInvoicesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "sales.read";
+    option (innkeeper.options.v1.resellers) = true;
     option (innkeeper.options.v1.program) = {
       area: "bills"
       get: "/bills"
@@ -40,6 +42,7 @@ service InvoiceService {
   rpc ReadInvoice(ReadInvoiceRequest) returns (ReadInvoiceResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "billing.read";
+    option (innkeeper.options.v1.former_firms) = true;
     option (innkeeper.options.v1.program) = {
       area: "bills"
       get: "/customers/{customer_id}/bills/{invoice_id}"
@@ -50,6 +53,7 @@ service InvoiceService {
   rpc ReadAnyInvoice(ReadAnyInvoiceRequest) returns (ReadAnyInvoiceResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "sales.read";
+    option (innkeeper.options.v1.resellers) = true;
     option (innkeeper.options.v1.program) = {
       area: "bills"
       get: "/bills/{invoice_id}"
@@ -60,6 +64,7 @@ service InvoiceService {
   rpc ReadPaper(ReadPaperRequest) returns (ReadPaperResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "billing.read";
+    option (innkeeper.options.v1.former_firms) = true;
     option (innkeeper.options.v1.program) = {
       area: "bills"
       get: "/customers/{customer_id}/bills/{invoice_id}/paper"
@@ -70,6 +75,7 @@ service InvoiceService {
   rpc ReadAnyPaper(ReadAnyPaperRequest) returns (ReadAnyPaperResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "sales.read";
+    option (innkeeper.options.v1.resellers) = true;
     option (innkeeper.options.v1.program) = {
       area: "bills"
       get: "/bills/{invoice_id}/paper"
@@ -78,6 +84,7 @@ service InvoiceService {
   // SendInvoice sends the paper to the customer by email once more.
   rpc SendInvoice(SendInvoiceRequest) returns (SendInvoiceResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.resellers) = true;
     option (innkeeper.options.v1.program) = {
       area: "bills"
       post: "/customers/{customer_id}/bills/{invoice_id}/send"
@@ -86,6 +93,7 @@ service InvoiceService {
   // SaveDraft makes the draft of a bill, or replaces all that is on one.
   rpc SaveDraft(SaveDraftRequest) returns (SaveDraftResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.resellers) = true;
     option (innkeeper.options.v1.program) = {
       area: "bills"
       post: "/customers/{customer_id}/bills"
@@ -95,6 +103,7 @@ service InvoiceService {
   // missing.
   rpc RemoveDraft(RemoveDraftRequest) returns (RemoveDraftResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.resellers) = true;
     option (innkeeper.options.v1.program) = {
       area: "bills"
       delete: "/customers/{customer_id}/bills/{invoice_id}"
@@ -105,6 +114,7 @@ service InvoiceService {
   // details are missing.
   rpc IssueInvoice(IssueInvoiceRequest) returns (IssueInvoiceResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.resellers) = true;
     option (innkeeper.options.v1.program) = {
       area: "bills"
       post: "/customers/{customer_id}/bills/{invoice_id}/issue"
@@ -114,6 +124,7 @@ service InvoiceService {
   // it already is the customer's credit.
   rpc CreditInvoice(CreditInvoiceRequest) returns (CreditInvoiceResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.resellers) = true;
     option (innkeeper.options.v1.program) = {
       area: "bills"
       post: "/customers/{customer_id}/bills/{invoice_id}/credit"
@@ -371,7 +382,7 @@ message ReadAnyPaperResponse {
 
 message SendInvoiceRequest {
   string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
-  string invoice_id = 2 [(innkeeper.options.v1.names) = NAMES_PART];
+  string invoice_id = 2 [(innkeeper.options.v1.names) = NAMES_INVOICE];
 }
 
 message SendInvoiceResponse {}
@@ -457,7 +468,7 @@ message CreditLine {
 
 message CreditInvoiceRequest {
   string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
-  string invoice_id = 2 [(innkeeper.options.v1.names) = NAMES_PART];
+  string invoice_id = 2 [(innkeeper.options.v1.names) = NAMES_INVOICE];
   // None for all that is left.
   repeated CreditLine lines = 3;
   // Why, for the customer to read: 1 to 500 characters.

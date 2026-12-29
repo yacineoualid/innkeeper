@@ -35,6 +35,7 @@ UNION ALL (SELECT 'questions_to_an_ai', CASE WHEN t.ticket_id IS NULL THEN to_js
 UNION ALL (SELECT 'looks_at_customers', jsonb_build_object('customer', o.name, 'reason', t.reason, 'began_at', t.began_at, 'ended_at', t.ended_at) FROM customer_looks t JOIN organizations o ON o.id = t.customer_id WHERE t.user_id = @user_id ORDER BY t.began_at)
 UNION ALL (SELECT 'customers', jsonb_build_object('name', t.name, 'since', t.created_at) FROM organizations t WHERE t.id IN (SELECT mine.id FROM mine) ORDER BY t.created_at)
 UNION ALL (SELECT 'resellers', jsonb_build_object('customer', o.name, 'since', t.since) FROM resellers t JOIN organizations o ON o.id = t.organization_id WHERE t.organization_id IN (SELECT mine.id FROM mine) ORDER BY t.since)
+UNION ALL (SELECT 'firms', to_jsonb(t) - 'id' - 'reseller_id' FROM sellers t WHERE t.reseller_id IN (SELECT mine.id FROM mine) ORDER BY t.created_at)
 UNION ALL (SELECT 'customers_of_yours', jsonb_build_object('name', t.name, 'since', t.created_at) FROM organizations t WHERE t.reseller_id IN (SELECT mine.id FROM mine) ORDER BY t.created_at)
 UNION ALL (SELECT 'billing_addresses', to_jsonb(t) - 'customer_id' - 'accepted_by' FROM buyers t WHERE t.customer_id IN (SELECT mine.id FROM mine))
 UNION ALL (SELECT 'products', jsonb_build_object('product', p.name, 'from', t.started_at, 'until', t.ended_at, 'amount', t.agreed_amount, 'why_it_ends', nullif(t.ending_why, '')) FROM subscriptions t JOIN products p ON p.id = t.product_id WHERE t.customer_id IN (SELECT mine.id FROM mine) ORDER BY t.started_at)

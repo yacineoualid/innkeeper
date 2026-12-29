@@ -133,6 +133,7 @@ func left(ctx context.Context, q *db.Queries, user uuid.UUID) (*identityv1.ReadL
 		add(identityv1.InTheWayKind_IN_THE_WAY_KIND_ORDERS, l.Orders, len(l.Orders) > 0)
 		add(identityv1.InTheWayKind_IN_THE_WAY_KIND_BILLS, nil, l.Bills)
 		add(identityv1.InTheWayKind_IN_THE_WAY_KIND_CUSTOMERS, nil, l.Customers)
+		add(identityv1.InTheWayKind_IN_THE_WAY_KIND_BOOKS, nil, l.Books)
 	}
 	return out, nil
 }

@@ -137,6 +137,17 @@ function First({ what: w }: { what: InTheWay }) {
           {w.customerName} still has customers. Ask your host who is to look after them from now on.
         </>
       );
+    case InTheWayKind.BOOKS:
+      return (
+        <>
+          {w.customerName} has sold here as a firm of its own, and the law wants its books kept for
+          years. Take them along under{" "}
+          <Link to="/console/sales/{-$section}" params={{ section: "books" }} className={link}>
+            Books
+          </Link>
+          , and ask your host.
+        </>
+      );
     case InTheWayKind.ORDERS:
       return (
         <>

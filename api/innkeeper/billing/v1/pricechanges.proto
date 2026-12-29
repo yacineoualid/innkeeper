@@ -19,14 +19,17 @@ service PriceChangeService {
   // currencies or for two kinds of periods.
   rpc StartPriceChange(StartPriceChangeRequest) returns (StartPriceChangeResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.resellers) = true;
   }
   rpc ListPriceChanges(ListPriceChangesRequest) returns (ListPriceChangesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "sales.read";
+    option (innkeeper.options.v1.resellers) = true;
   }
   // StopPriceChange leaves everybody at the old price who was not billed at the new one yet.
   rpc StopPriceChange(StopPriceChangeRequest) returns (StopPriceChangeResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.resellers) = true;
   }
   // AnswerPriceChange is for a customer's owner alone. They can change their answer until
   // something was billed at the new price.
@@ -36,6 +39,7 @@ service PriceChangeService {
   // SaveReminders says when customers are reminded of what renews.
   rpc SaveReminders(SaveRemindersRequest) returns (SaveRemindersResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.resellers) = true;
   }
 }
 

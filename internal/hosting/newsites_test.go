@@ -375,3 +375,88 @@ func TestNewSitesOfTwoFirms(t *testing.T) {
 	at(of.GetId(), "third", ".sslip.io")
 	at(mine.GetId(), "third", ".sites.red.example")
 }
+
+// TestNewSitesOfAReseller: they have a domain of their own for them, which leads here already, and nobody else has
+// a part of it (ADR-0069, decision 17).
+func TestNewSitesOfAReseller(t *testing.T) {
+	h := newHarness(t)
+	node := h.addNode("main", time.Second, "web")
+	h.exec(`UPDATE installation SET answers = '{"identity": {"publicIpv4": "192.0.2.10"}}'`)
+	names := &allBelow{leads: map[string][]string{"sites.hosts.example": {"192.0.2.10"}, "sites.berts.example": {"192.0.2.10"}}}
+	h.svc.cfg.Resolver = names
+	addresses, sites := siteAddressHandler{h.svc}, siteHandler{h.svc}
+	one := func(sql string, args ...any) (id uuid.UUID) {
+		t.Helper()
+		if err := h.st.Pool().QueryRow(bg, sql, args...).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	rosa := h.customer("Rosa")
+	h.exec(`INSERT INTO resellers (organization_id, since) VALUES ($1, now())`, rosa)
+	firm := one(`INSERT INTO sellers (legal_name, address_lines, city, country, currency, reseller_id, created_at, updated_at) VALUES ('Rosa', '{x}', 'Dublin', 'IE', 'EUR', $1, now(), now()) RETURNING id`, rosa)
+	brand := one(`INSERT INTO brands (seller_id, name, host, reseller_id, created_at, updated_at) VALUES ($1, 'Rosa', 'panel.rosa.example', $2, now(), now()) RETURNING id`, firm, rosa)
+	ctx := sellers.Ask(h.owner, firm)
+	set := func(domain string) error {
+		_, err := addresses.SetNewSiteDomain(ctx, &hostingv1.SetNewSiteDomainRequest{Domain: domain})
+		return err
+	}
+	// Rosa has a website, and so do the host and Bert.
+	of := func(project, domain string, customer any) string {
+		a := h.mustCreate(project, "")
+		h.exec(`UPDATE hosting_accounts SET customer_id = $1 WHERE id = $2`, customer, a.GetId())
+		if domain != "" {
+			site := one(`INSERT INTO sites (account_id, name, kind, created_at, updated_at) VALUES ($1, 'www', 'static', now(), now()) RETURNING id`, a.GetId())
+			h.exec(`INSERT INTO site_domains (site_id, name, is_primary, created_at) VALUES ($1, $2, true, now())`, site, domain)
+		}
+		return a.GetId()
+	}
+	hers := of("rosas", "rosa.example", rosa)
+	of("ours", "hosts.example", nil)
+	of("berts", "berts.example", h.customer("Bert"))
+	anna := of("annas", "", one(`INSERT INTO organizations (name, kind, brand_id, reseller_id) VALUES ('Anna', 'customer', $1, $2) RETURNING id`, brand, rosa))
+
+	for _, d := range []string{"sites.hosts.example", "sites.berts.example"} {
+		if err := set(d); codeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "somebody else has "+d) || strings.Contains(err.Error(), "Bert ") {
+			t.Errorf("%s for the reseller: %v", d, err)
+		}
+	}
+	if err := set("sites.rosa.example"); codeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "do not lead here yet") || !strings.Contains(err.Error(), "Enter *.sites.rosa.example with 192.0.2.10") {
+		t.Errorf("a domain that leads nowhere: %v", err)
+	}
+	names.leads["sites.rosa.example"] = []string{"192.0.2.10"}
+	if err := set("sites.rosa.example"); err != nil {
+		t.Fatal(err)
+	}
+	res, err := sites.CreateSite(h.owner, &hostingv1.CreateSiteRequest{ProjectId: anna, Name: "first"})
+	if err != nil || !strings.HasSuffix(res.GetSite().GetPreviewDomain(), ".sites.rosa.example") {
+		t.Errorf("a site of her customer is at %s, %v", res.GetSite().GetPreviewDomain(), err)
+	}
+	// Her own project can have what stands above, and nobody else what is hers.
+	if _, err := sites.CreateSite(h.owner, &hostingv1.CreateSiteRequest{ProjectId: hers, Name: "status", Domain: "sites.rosa.example"}); err != nil {
+		t.Errorf("her own site at her domain: %v", err)
+	}
+	if _, err := sites.CreateSite(h.owner, &hostingv1.CreateSiteRequest{ProjectId: anna, Name: "second", Domain: "x.sites.rosa.example"}); codeOf(err) != connect.CodeFailedPrecondition {
+		t.Errorf("a site of a customer below her domain: %v", err)
+	}
+	// If the DNS of her domain is in her project here, all of them have one certificate.
+	wildcards := func() (n int) {
+		t.Helper()
+		rows, err := h.st.Queries().WildcardsOnNode(t.Context(), node)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(rows)
+	}
+	if wildcards() != 0 {
+		t.Error("there is a certificate for all without the DNS")
+	}
+	h.exec(`INSERT INTO zones (account_id, name, serial, leads, created_at, updated_at) VALUES ($1, 'rosa.example', 1, 'used', now(), now())`, hers)
+	if n := wildcards(); n != 1 {
+		t.Errorf("with the DNS in her project, there are %d certificates for all", n)
+	}
+	h.exec(`UPDATE zones SET account_id = $1`, anna)
+	if n := wildcards(); n != 0 {
+		t.Error("with the DNS in a customer's project, there is a certificate for all")
+	}
+}

@@ -1123,13 +1123,13 @@ const file_innkeeper_billing_v1_bank_proto_rawDesc = "" +
 	"\x0fBANK_MATCH_NAME\x10\x03\x12\x16\n" +
 	"\x12BANK_MATCH_ACCOUNT\x10\x04\x12\x15\n" +
 	"\x11BANK_MATCH_AMOUNT\x10\x05\x12\x15\n" +
-	"\x11BANK_MATCH_PAYOUT\x10\x062\x9c\x04\n" +
-	"\vBankService\x12w\n" +
-	"\fLoadBankFile\x12).innkeeper.billing.v1.LoadBankFileRequest\x1a*.innkeeper.billing.v1.LoadBankFileResponse\"\x10\xd2\xf3\x18\fsales.manage\x12\x81\x01\n" +
-	"\x0fListBankEntries\x12,.innkeeper.billing.v1.ListBankEntriesRequest\x1a-.innkeeper.billing.v1.ListBankEntriesResponse\"\x11\xd2\xf3\x18\n" +
-	"sales.read\x90\x02\x01\x12\x80\x01\n" +
-	"\x0fBookBankEntries\x12,.innkeeper.billing.v1.BookBankEntriesRequest\x1a-.innkeeper.billing.v1.BookBankEntriesResponse\"\x10\xd2\xf3\x18\fsales.manage\x12\x8c\x01\n" +
-	"\x13SetAsideBankEntries\x120.innkeeper.billing.v1.SetAsideBankEntriesRequest\x1a1.innkeeper.billing.v1.SetAsideBankEntriesResponse\"\x10\xd2\xf3\x18\fsales.manageB\xe0\x01\n" +
+	"\x11BANK_MATCH_PAYOUT\x10\x062\xac\x04\n" +
+	"\vBankService\x12{\n" +
+	"\fLoadBankFile\x12).innkeeper.billing.v1.LoadBankFileRequest\x1a*.innkeeper.billing.v1.LoadBankFileResponse\"\x14\xd2\xf3\x18\fsales.manage\xf0\xf3\x18\x01\x12\x85\x01\n" +
+	"\x0fListBankEntries\x12,.innkeeper.billing.v1.ListBankEntriesRequest\x1a-.innkeeper.billing.v1.ListBankEntriesResponse\"\x15\xd2\xf3\x18\n" +
+	"sales.read\xf0\xf3\x18\x01\x90\x02\x01\x12\x84\x01\n" +
+	"\x0fBookBankEntries\x12,.innkeeper.billing.v1.BookBankEntriesRequest\x1a-.innkeeper.billing.v1.BookBankEntriesResponse\"\x14\xd2\xf3\x18\fsales.manage\xf0\xf3\x18\x01\x12\x90\x01\n" +
+	"\x13SetAsideBankEntries\x120.innkeeper.billing.v1.SetAsideBankEntriesRequest\x1a1.innkeeper.billing.v1.SetAsideBankEntriesResponse\"\x14\xd2\xf3\x18\fsales.manage\xf0\xf3\x18\x01B\xe0\x01\n" +
 	"\x18com.innkeeper.billing.v1B\tBankProtoP\x01ZGgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/billing/v1;billingv1\xa2\x02\x03IBX\xaa\x02\x14Innkeeper.Billing.V1\xca\x02\x14Innkeeper\\Billing\\V1\xe2\x02 Innkeeper\\Billing\\V1\\GPBMetadata\xea\x02\x16Innkeeper::Billing::V1b\x06proto3"
 
 var (

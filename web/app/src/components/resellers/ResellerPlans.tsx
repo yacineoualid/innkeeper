@@ -184,6 +184,7 @@ function PlanForm({
   );
   const [promiseMore, setPromiseMore] = useState(plan?.promiseMore ?? false);
   const [ownBrand, setOwnBrand] = useState(plan?.ownBrand ?? false);
+  const [sells, setSells] = useState(plan?.sells ?? false);
   const [largest, setLargest] = useState(plan?.largestPlanId ?? hosts.at(-1)?.id ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -218,6 +219,7 @@ function PlanForm({
           promiseMore: promiseMore && gib !== undefined,
           largestPlanId: largest,
           ownBrand,
+          sells: ownBrand && sells,
         },
       });
       await onDone();
@@ -316,7 +318,21 @@ function PlanForm({
           checked={ownBrand}
           onChange={(e) => setOwnBrand(e.target.checked)}
         />
+        {ownBrand && (
+          <Checkbox
+            label="They may sell to their customers here"
+            hint="As a firm of their own, with a shop, bills and books at that name. The money goes to them, and you see nothing of it."
+            checked={sells}
+            onChange={(e) => setSells(e.target.checked)}
+          />
+        )}
       </div>
+      {plan?.sells && plan.resellers > 0 && !(ownBrand && sells) && (
+        <Notice tone="warning">
+          Whoever sells here now closes their shop with it, and can sell nothing new. What they sold
+          goes on, with its bills.
+        </Notice>
+      )}
       {smaller && (
         <Notice tone="warning">
           {plan.resellers === 1 ? "One reseller has" : `${plan.resellers} resellers have`} this

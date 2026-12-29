@@ -54,6 +54,7 @@ const deliverHappenings = `-- name: DeliverHappenings :execrows
 INSERT INTO hook_deliveries (hook_id, happening_id, created_at, next_at)
 SELECT k.id, h.id, $1, $1::timestamptz FROM hooks k JOIN happenings h ON k.kinds = '{}' OR h.kind = ANY (k.kinds)
 WHERE k.stopped_at IS NULL AND h.n = ANY ($2::bigint[])
+    AND NOT EXISTS (SELECT 1 FROM sellers s WHERE s.id = h.seller_id AND s.reseller_id IS NOT NULL)
 `
 
 type DeliverHappeningsParams struct {
@@ -61,7 +62,7 @@ type DeliverHappeningsParams struct {
 	Numbers []int64
 }
 
-// Each address that wants to hear of them gets what has these numbers.
+// Each address that wants to hear of them gets what has these numbers. What resellers sell is not for the host.
 func (q *Queries) DeliverHappenings(ctx context.Context, arg DeliverHappeningsParams) (int64, error) {
 	result, err := q.db.Exec(ctx, deliverHappenings, arg.Now, arg.Numbers)
 	if err != nil {
@@ -142,7 +143,7 @@ func (q *Queries) GetDelivery(ctx context.Context, id uuid.UUID) (GetDeliveryRow
 }
 
 const getHappening = `-- name: GetHappening :one
-SELECT seq, id, n, kind, at, subject_id, customer_id, project_id FROM happenings WHERE id = $1 AND n IS NOT NULL
+SELECT seq, id, n, kind, at, subject_id, customer_id, project_id, seller_id FROM happenings WHERE id = $1 AND n IS NOT NULL
 `
 
 func (q *Queries) GetHappening(ctx context.Context, id uuid.UUID) (Happening, error) {
@@ -157,6 +158,7 @@ func (q *Queries) GetHappening(ctx context.Context, id uuid.UUID) (Happening, er
 		&i.SubjectID,
 		&i.CustomerID,
 		&i.ProjectID,
+		&i.SellerID,
 	)
 	return i, err
 }
@@ -415,7 +417,8 @@ func (q *Queries) ListDeliveries(ctx context.Context, arg ListDeliveriesParams) 
 }
 
 const listHappenings = `-- name: ListHappenings :many
-SELECT seq, id, n, kind, at, subject_id, customer_id, project_id FROM happenings WHERE n > $1::bigint ORDER BY n LIMIT $2
+SELECT seq, id, n, kind, at, subject_id, customer_id, project_id, seller_id FROM happenings h WHERE h.n > $1::bigint AND NOT EXISTS (SELECT 1 FROM sellers s WHERE s.id = h.seller_id AND s.reseller_id IS NOT NULL)
+ORDER BY h.n LIMIT $2
 `
 
 type ListHappeningsParams struct {
@@ -441,6 +444,7 @@ func (q *Queries) ListHappenings(ctx context.Context, arg ListHappeningsParams) 
 			&i.SubjectID,
 			&i.CustomerID,
 			&i.ProjectID,
+			&i.SellerID,
 		); err != nil {
 			return nil, err
 		}

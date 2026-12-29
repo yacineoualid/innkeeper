@@ -544,12 +544,12 @@ const file_innkeeper_billing_v1_fraud_proto_rawDesc = "" +
 	"\rFraudDecision\x12\x1e\n" +
 	"\x1aFRAUD_DECISION_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15FRAUD_DECISION_LET_GO\x10\x01\x12\x1c\n" +
-	"\x18FRAUD_DECISION_GAVE_BACK\x10\x022\x84\x03\n" +
-	"\fFraudService\x12\x87\x01\n" +
-	"\x11ListFraudWarnings\x12..innkeeper.billing.v1.ListFraudWarningsRequest\x1a/.innkeeper.billing.v1.ListFraudWarningsResponse\"\x11\xd2\xf3\x18\n" +
-	"sales.read\x90\x02\x01\x12z\n" +
-	"\rLetWarnedGoOn\x12*.innkeeper.billing.v1.LetWarnedGoOnRequest\x1a+.innkeeper.billing.v1.LetWarnedGoOnResponse\"\x10\xd2\xf3\x18\fsales.manage\x12n\n" +
-	"\tEndWarned\x12&.innkeeper.billing.v1.EndWarnedRequest\x1a'.innkeeper.billing.v1.EndWarnedResponse\"\x10\xd2\xf3\x18\fsales.manageB\xe1\x01\n" +
+	"\x18FRAUD_DECISION_GAVE_BACK\x10\x022\x90\x03\n" +
+	"\fFraudService\x12\x8b\x01\n" +
+	"\x11ListFraudWarnings\x12..innkeeper.billing.v1.ListFraudWarningsRequest\x1a/.innkeeper.billing.v1.ListFraudWarningsResponse\"\x15\xd2\xf3\x18\n" +
+	"sales.read\xf0\xf3\x18\x01\x90\x02\x01\x12~\n" +
+	"\rLetWarnedGoOn\x12*.innkeeper.billing.v1.LetWarnedGoOnRequest\x1a+.innkeeper.billing.v1.LetWarnedGoOnResponse\"\x14\xd2\xf3\x18\fsales.manage\xf0\xf3\x18\x01\x12r\n" +
+	"\tEndWarned\x12&.innkeeper.billing.v1.EndWarnedRequest\x1a'.innkeeper.billing.v1.EndWarnedResponse\"\x14\xd2\xf3\x18\fsales.manage\xf0\xf3\x18\x01B\xe1\x01\n" +
 	"\x18com.innkeeper.billing.v1B\n" +
 	"FraudProtoP\x01ZGgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/billing/v1;billingv1\xa2\x02\x03IBX\xaa\x02\x14Innkeeper.Billing.V1\xca\x02\x14Innkeeper\\Billing\\V1\xe2\x02 Innkeeper\\Billing\\V1\\GPBMetadata\xea\x02\x16Innkeeper::Billing::V1b\x06proto3"
 

@@ -25,7 +25,6 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/plans"
 	"github.com/yacineoualid/innkeeper/internal/sales"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
-	"github.com/yacineoualid/innkeeper/internal/sellers"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -231,7 +230,7 @@ func troubleOf(runs []*agentv1.ProcessRun) *supportv1.BesideTrouble {
 }
 
 // customerBeside adds what is known of the customer. Sums are only for those who may see bills, and that there
-// are any only for the staff.
+// are any only for those who sell to them.
 func (s *Service) customerBeside(ctx context.Context, q *db.Queries, id uuid.UUID, p *auth.Principal, out *supportv1.ReadBesideResponse) error {
 	c, err := q.GetCustomer(ctx, id)
 	if err != nil {
@@ -246,24 +245,33 @@ func (s *Service) customerBeside(ctx context.Context, q *db.Queries, id uuid.UUI
 		out.Domains = append(out.Domains, &supportv1.BesideDomain{Id: d.ID.String(), Name: d.Name, ExpiresAt: optionalTime(d.EndsAt)})
 		out.MoreDomains = uint32(d.Total) - uint32(len(domains)) //nolint:gosec // counted
 	}
-	if plans.Held(ctx) {
+	from, err := q.SellerOfCustomer(ctx, id)
+	if err != nil {
+		return err
+	}
+	// Those of whoever sells to them, and nobody else's: the host sees nothing of what a reseller sells.
+	sums := p.Can(auth.PermBillingRead)
+	if plans.Held(ctx) != (from.ResellerID != nil) {
 		return nil
 	}
-	seller, err := sellers.IDOf(ctx, q, id)
+	if from.ResellerID != nil {
+		role, err := q.RoleInFirm(ctx, db.RoleInFirmParams{ResellerID: *from.ResellerID, UserID: p.UserID})
+		if err != nil && !store.IsNotFound(err) {
+			return err
+		}
+		sums = auth.ResellerCan(role, auth.PermBillingRead)
+	}
+	today, err := sales.Today(ctx, q, from.ID, s.cfg.Now())
 	if err != nil {
 		return err
 	}
-	today, err := sales.Today(ctx, q, seller, s.cfg.Now())
-	if err != nil {
-		return err
-	}
-	late, err := q.LateBills(ctx, db.LateBillsParams{SellerID: seller, Today: today, CustomerID: &id})
+	late, err := q.LateBills(ctx, db.LateBillsParams{SellerID: from.ID, Today: today, CustomerID: &id})
 	if err != nil {
 		return err
 	}
 	for _, b := range late {
 		m := &supportv1.BesideBill{Id: b.ID.String(), Number: b.Number, DueOn: timestamppb.New(b.DueOn)}
-		if p.Can(auth.PermBillingRead) {
+		if sums {
 			m.Owed = form.Message(b.Owed, b.Currency)
 		}
 		out.LateBills = append(out.LateBills, m)

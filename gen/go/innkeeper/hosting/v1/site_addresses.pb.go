@@ -435,11 +435,11 @@ const file_innkeeper_hosting_v1_site_addresses_proto_rawDesc = "" +
 	"\x1aLookAtNewSiteDomainRequest\x12!\n" +
 	"\tseller_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"Z\n" +
 	"\x1bLookAtNewSiteDomainResponse\x12;\n" +
-	"\x06domain\x18\x01 \x01(\v2#.innkeeper.hosting.v1.NewSiteDomainR\x06domain2\xb9\x03\n" +
-	"\x12SiteAddressService\x12\x87\x01\n" +
-	"\x10GetNewSiteDomain\x12-.innkeeper.hosting.v1.GetNewSiteDomainRequest\x1a..innkeeper.hosting.v1.GetNewSiteDomainResponse\"\x14\xd2\xf3\x18\rsettings.read\x90\x02\x01\x12\x86\x01\n" +
-	"\x10SetNewSiteDomain\x12-.innkeeper.hosting.v1.SetNewSiteDomainRequest\x1a..innkeeper.hosting.v1.SetNewSiteDomainResponse\"\x13\xd2\xf3\x18\x0fsettings.manage\x12\x8f\x01\n" +
-	"\x13LookAtNewSiteDomain\x120.innkeeper.hosting.v1.LookAtNewSiteDomainRequest\x1a1.innkeeper.hosting.v1.LookAtNewSiteDomainResponse\"\x13\xd2\xf3\x18\x0fsettings.manageB\xe9\x01\n" +
+	"\x06domain\x18\x01 \x01(\v2#.innkeeper.hosting.v1.NewSiteDomainR\x06domain2\xc5\x03\n" +
+	"\x12SiteAddressService\x12\x8b\x01\n" +
+	"\x10GetNewSiteDomain\x12-.innkeeper.hosting.v1.GetNewSiteDomainRequest\x1a..innkeeper.hosting.v1.GetNewSiteDomainResponse\"\x18\xd2\xf3\x18\rsettings.read\xf0\xf3\x18\x01\x90\x02\x01\x12\x8a\x01\n" +
+	"\x10SetNewSiteDomain\x12-.innkeeper.hosting.v1.SetNewSiteDomainRequest\x1a..innkeeper.hosting.v1.SetNewSiteDomainResponse\"\x17\xd2\xf3\x18\x0fsettings.manage\xf0\xf3\x18\x01\x12\x93\x01\n" +
+	"\x13LookAtNewSiteDomain\x120.innkeeper.hosting.v1.LookAtNewSiteDomainRequest\x1a1.innkeeper.hosting.v1.LookAtNewSiteDomainResponse\"\x17\xd2\xf3\x18\x0fsettings.manage\xf0\xf3\x18\x01B\xe9\x01\n" +
 	"\x18com.innkeeper.hosting.v1B\x12SiteAddressesProtoP\x01ZGgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1;hostingv1\xa2\x02\x03IHX\xaa\x02\x14Innkeeper.Hosting.V1\xca\x02\x14Innkeeper\\Hosting\\V1\xe2\x02 Innkeeper\\Hosting\\V1\\GPBMetadata\xea\x02\x16Innkeeper::Hosting::V1b\x06proto3"
 
 var (

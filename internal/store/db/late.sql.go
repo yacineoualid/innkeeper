@@ -315,6 +315,8 @@ const lateBills = `-- name: LateBills :many
 SELECT i.id, i.customer_id::uuid AS customer_id, o.name AS customer_name, i.number::text AS number, i.currency, i.due_on::date AS due_on, i.gross, x.owed,
     l.first_on, l.second_on, l.last_on, l.told_on, l.suspend_on, l.said_on, l.suspended_on, l.end_said_on, l.ended_on, l.more_until, coalesce(l.more_why, '')::text AS more_why, l.gave_up_at, coalesce(l.bounced, 0)::integer AS bounced,
     (f.customer_id IS NOT NULL)::boolean AS left_out,
+    -- They were a reseller's customer, or are one by now, and nobody writes to them for whoever was before.
+    ((SELECT w.reseller_id FROM sellers w WHERE w.id = i.seller_id) IS DISTINCT FROM o.reseller_id)::boolean AS gone,
     EXISTS (SELECT 1 FROM payment_attempts a WHERE a.invoice_id = i.id AND a.state = 'moving' AND a.real)::boolean AS moving,
     EXISTS (SELECT 1 FROM gateway_disputes d JOIN payment_attempts a ON a.id = d.attempt_id
         WHERE a.invoice_id = i.id AND d.taken_id IS NOT NULL AND d.state IN ('asked', 'open', 'waiting'))::boolean AS disputed,
@@ -361,6 +363,7 @@ type LateBillsRow struct {
 	GaveUpAt     *time.Time
 	Bounced      int32
 	LeftOut      bool
+	Gone         bool
 	Moving       bool
 	Disputed     bool
 	LostAt       time.Time
@@ -403,6 +406,7 @@ func (q *Queries) LateBills(ctx context.Context, arg LateBillsParams) ([]LateBil
 			&i.GaveUpAt,
 			&i.Bounced,
 			&i.LeftOut,
+			&i.Gone,
 			&i.Moving,
 			&i.Disputed,
 			&i.LostAt,

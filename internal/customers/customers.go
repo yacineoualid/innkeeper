@@ -314,6 +314,8 @@ func (s *Service) RemoveCustomer(ctx context.Context, req *customerv1.RemoveCust
 			first = " still has an order that is not done: see to it under Sales first"
 		case left.Bills:
 			first = " still has open bills, or credit: settle that first"
+		case left.Books:
+			first = " sold here as a firm of their own, and the law wants its books kept: end all else, and leave this"
 		}
 		if first != "" {
 			return connect.NewError(connect.CodeFailedPrecondition, org.Name+first)
@@ -338,11 +340,13 @@ type Left struct {
 	// Bills says that there are bills that are not paid, or money that is theirs. Nobody could
 	// settle that any more.
 	Bills bool
+	// Books says that it sold here as a firm of its own, as a reseller, whose books have to be kept.
+	Books bool
 }
 
 // Nothing reports whether a customer can be closed.
 func (l Left) Nothing() bool {
-	return len(l.Projects)+len(l.Products)+len(l.Orders) == 0 && !l.Bills && !l.Customers
+	return len(l.Projects)+len(l.Products)+len(l.Orders) == 0 && !l.Bills && !l.Customers && !l.Books
 }
 
 // WhatIsLeft returns what stands in the way of closing a customer.
@@ -366,7 +370,14 @@ func WhatIsLeft(ctx context.Context, q *db.Queries, customer uuid.UUID) (Left, e
 		return l, err
 	}
 	n, err := q.CustomersOfReseller(ctx, customer)
+	if err != nil {
+		return l, err
+	}
 	l.Customers = n > 0
+	if _, err = q.FirmOfReseller(ctx, customer); store.IsNotFound(err) {
+		return l, nil
+	}
+	l.Books = err == nil
 	return l, err
 }
 

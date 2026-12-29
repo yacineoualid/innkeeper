@@ -19,6 +19,7 @@ import { dayOf, daysSince, dayText, letterName } from "../../lib/billing.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatDate, sentence } from "../../lib/format.ts";
 import { decimalText, moneyText, parseAmount } from "../../lib/money.ts";
+import { useSide } from "../../lib/side.tsx";
 
 /** Bills that are not paid in time, and what follows (ADR-0050). */
 export function LatePage({ canManage }: { canManage: boolean }) {
@@ -92,6 +93,7 @@ const least = 7;
 const leastEnd = 14;
 
 function Letters({ late, canManage, onChange }: PartProps & { late: ListLateResponse }) {
+  const { staff } = useSide();
   const client = createClient(LateService, useTransport());
   const rules = late.rules;
   const on = !!rules?.on;
@@ -244,11 +246,18 @@ function Letters({ late, canManage, onChange }: PartProps & { late: ListLateResp
         {!on && canManage && <p className="font-medium">{firstOnes(late)}</p>}
         {!late.emails && (
           <Notice tone="warning">
-            Innkeeper cannot send emails yet. Add an email relay{" "}
-            <Link to="/console/settings" className="underline underline-offset-4">
-              in the settings
-            </Link>{" "}
-            first.
+            Innkeeper cannot send emails yet.{" "}
+            {staff ? (
+              <>
+                Add an email relay{" "}
+                <Link to="/console/settings" className="underline underline-offset-4">
+                  in the settings
+                </Link>{" "}
+                first.
+              </>
+            ) : (
+              "That is up to your host: ask them."
+            )}
           </Notice>
         )}
         {error && <Notice tone="danger">{error}</Notice>}
@@ -334,6 +343,8 @@ const waiting: Partial<Record<LateWait, string>> = {
     "It is time for the next step, but your books may be behind the bank. Say above that all transfers are booked.",
   [LateWait.NO_ANSWER]:
     "It is time for the next step, but Stripe has not answered for a day. Somebody may have paid.",
+  [LateWait.GONE]:
+    "Nothing happens by itself: somebody else looks after them now. What is still to be paid is between you and them.",
   [LateWait.TRANSFER]:
     "It is time for the next step, but a transfer of just this sum waits under Payments. Say first whose it is.",
 };
@@ -346,6 +357,7 @@ const quiet = (b: LateBill) =>
     LateWait.LEFT_OUT,
     LateWait.OTHER_BILL,
     LateWait.MORE_TIME,
+    LateWait.GONE,
   ].includes(b.wait);
 
 /** When the contract ends of what is suspended for a bill, in words. */

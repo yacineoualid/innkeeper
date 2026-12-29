@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	salesv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1"
+	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/tax/vies"
 )
@@ -271,7 +272,7 @@ func TestPaysWithTax(t *testing.T) {
 		t.Errorf("a firm in France: %v, want %v", got, want)
 	}
 	// Whoever may see no prices sees no tax either.
-	res, err := h.s.subscriptions(h.ctx, h.st.Queries(), customer, uuid.Nil, false)
+	res, err := h.s.subscriptions(h.ctx, h.st.Queries(), customer, uuid.Nil, false, auth.Firms{All: true})
 	h.ok("list without prices", err)
 	for _, s := range res {
 		if s.GetPays() != nil || s.GetTax() != nil || s.GetPrice() != nil {

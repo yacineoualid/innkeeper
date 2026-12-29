@@ -172,8 +172,19 @@ func (s *Service) passLimit(ctx context.Context, tx pgx.Tx, q *db.Queries, deal 
 
 // tell writes to those who look after the bills of a firm that sells here.
 func (s *Service) tell(ctx context.Context, tx pgx.Tx, q *db.Queries, seller uuid.UUID, subject, text string) error {
-	subject, text, err := sellers.ToStaff(ctx, q, seller, subject, text)
+	of, err := q.GetSellerByID(ctx, seller)
 	if err != nil {
+		return err
+	}
+	if of.ResellerID != nil {
+		if s.cfg.TellReseller == nil {
+			return nil
+		}
+		// Of what they sell, the host hears nothing.
+		_, err := s.cfg.TellReseller(ctx, tx, q, *of.ResellerID, subject, sellers.Linked(seller, text))
+		return err
+	}
+	if subject, text, err = sellers.ToStaff(ctx, q, seller, subject, text); err != nil {
 		return err
 	}
 	_, err = s.cfg.Tell(ctx, tx, q, subject, text)

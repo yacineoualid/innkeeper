@@ -15,15 +15,18 @@ service SiteAddressService {
   rpc GetNewSiteDomain(GetNewSiteDomainRequest) returns (GetNewSiteDomainResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "settings.read";
+    option (innkeeper.options.v1.resellers) = true;
   }
   // SetNewSiteDomain changes the domain for the sites that are made from now on, and looks where
   // it leads. Those that are there keep their address.
   rpc SetNewSiteDomain(SetNewSiteDomainRequest) returns (SetNewSiteDomainResponse) {
     option (innkeeper.options.v1.permission) = "settings.manage";
+    option (innkeeper.options.v1.resellers) = true;
   }
   // LookAtNewSiteDomain looks again where it leads.
   rpc LookAtNewSiteDomain(LookAtNewSiteDomainRequest) returns (LookAtNewSiteDomainResponse) {
     option (innkeeper.options.v1.permission) = "settings.manage";
+    option (innkeeper.options.v1.resellers) = true;
   }
 }
 

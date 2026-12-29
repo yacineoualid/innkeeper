@@ -27,6 +27,7 @@ const actions: Record<string, string> = {
   "sales.seller_saved": "Details of the seller saved",
   "sales.seller_added": "Another firm that sells added",
   "sales.seller_brand": "Another firm sells at a brand",
+  "sales.seller_begins": "Reseller began to sell here",
   "sales.product_created": "Product added",
   "sales.product_updated": "Product changed",
   "sales.product_removed": "Product removed",

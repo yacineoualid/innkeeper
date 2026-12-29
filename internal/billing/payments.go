@@ -74,7 +74,11 @@ func (s *Service) ReadAccount(ctx context.Context, req *billingv1.ReadAccountReq
 	if err != nil {
 		return nil, s.fail(ctx, "read who sells", err)
 	}
-	out := &billingv1.ReadAccountResponse{}
+	out, from := &billingv1.ReadAccountResponse{}, auth.FirmsFrom(ctx)
+	if !from.Shows(seller) {
+		// They buy from somebody else by now. If something is still open here, it is among the others.
+		seller = uuid.Nil
+	}
 	if out.Balances, err = standing(ctx, q, seller, customer, now); err != nil {
 		return nil, s.fail(ctx, "read how a customer stands", err)
 	}
@@ -83,6 +87,9 @@ func (s *Service) ReadAccount(ctx context.Context, req *billingv1.ReadAccountReq
 		return nil, s.fail(ctx, "read with whom else something is open", err)
 	}
 	for _, o := range others {
+		if !from.Shows(o.ID) {
+			continue
+		}
 		one := &billingv1.OtherAccount{SellerId: o.ID.String(), SellerName: o.Name}
 		if one.Balances, err = standing(ctx, q, o.ID, customer, now); err != nil {
 			return nil, s.fail(ctx, "read how a customer stands with another firm", err)

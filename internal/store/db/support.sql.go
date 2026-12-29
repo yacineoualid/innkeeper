@@ -500,7 +500,8 @@ func (q *Queries) BesideTroubles(ctx context.Context, arg BesideTroublesParams) 
 }
 
 const billsToAskAbout = `-- name: BillsToAskAbout :many
-SELECT i.id, i.number::text AS number FROM invoices i WHERE i.customer_id = $1::uuid AND i.number IS NOT NULL ORDER BY i.issued_on DESC, i.number DESC LIMIT 24
+SELECT i.id, i.number::text AS number FROM invoices i JOIN sellers f ON f.id = i.seller_id JOIN organizations o ON o.id = i.customer_id
+WHERE i.customer_id = $1::uuid AND i.number IS NOT NULL AND f.reseller_id IS NOT DISTINCT FROM o.reseller_id ORDER BY i.issued_on DESC, i.number DESC LIMIT 24
 `
 
 type BillsToAskAboutRow struct {
@@ -508,6 +509,7 @@ type BillsToAskAboutRow struct {
 	Number string
 }
 
+// Those of whoever answers them: the host, or the reseller who sells to them.
 func (q *Queries) BillsToAskAbout(ctx context.Context, customerID uuid.UUID) ([]BillsToAskAboutRow, error) {
 	rows, err := q.db.Query(ctx, billsToAskAbout, customerID)
 	if err != nil {

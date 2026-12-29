@@ -57,11 +57,13 @@ function HasReseller({
   onChange: () => Promise<unknown>;
 }) {
   const [asking, setAsking] = useState(false);
+  const [ends, setEnds] = useState(false);
   const { give, busy, error, given } = useGive(onChange);
+  const firm = useReseller(by.id).data?.reseller?.firm;
   return (
     <Card
       title="Reseller"
-      description={`${by.name} looks after ${customer.name}: they give them plans, and sell to them. You see and can do everything here, too.`}
+      description={`${by.name} looks after ${customer.name}: they give them plans, and sell to them. You see and can do everything here, too${firm ? ", but not what they sell" : ""}.`}
     >
       <div className="flex flex-col gap-3">
         <p>
@@ -76,12 +78,12 @@ function HasReseller({
         {canManage &&
           (asking ? (
             <div className="flex flex-col gap-3">
-              <GivingMeans />
+              <GivingMeans fromReseller={by.name} ends={ends} onEnds={firm ? setEnds : undefined} />
               <div className="flex flex-wrap gap-2">
                 <Button
                   variant="primary"
                   busy={busy}
-                  onClick={() => void give([customer.id], "").then(() => setAsking(false))}
+                  onClick={() => void give([customer.id], "", ends).then(() => setAsking(false))}
                 >
                   Take {customer.name} over
                 </Button>
@@ -229,6 +231,7 @@ function IsReseller({
   const plans = data?.plans ?? [];
   const now = may.data?.reseller?.plan;
   const sold = may.data?.reseller?.sold ?? false;
+  const firm = may.data?.reseller?.firm;
   // Their product has ended, and they still have customers.
   const ended = may.data?.reseller?.stops.some((s) => s.kind === ResellerStopKind.ENDED) ?? false;
   const [planId, setPlanId] = useState("");
@@ -270,6 +273,13 @@ function IsReseller({
             may.data && "They have no plan yet, and can add nothing until they do."
           )}
         </p>
+        {firm && (
+          <p className="text-sm">
+            They sell to their customers here{firm.name && `, as ${firm.name}`}, and{" "}
+            {firm.shopOpen ? "their shop is open" : "their shop is closed"}.{" "}
+            <span className="text-fg-muted">You see nothing else of what they sell.</span>
+          </p>
+        )}
         {sold && (
           <p className="text-sm text-fg-muted">
             They are a reseller by a product. Another plan and the end are changes of that, under
@@ -310,6 +320,9 @@ function IsReseller({
               <p className="text-sm text-fg-muted">
                 What they have already stays, also if it is more. If the largest project is smaller,
                 all of theirs get no more than that at once.
+                {firm &&
+                  !next.sells &&
+                  " They could sell nothing new here, and their shop would close. What they sold goes on."}
               </p>
             )}
             <div>
@@ -343,6 +356,7 @@ function IsReseller({
                 <p>
                   {customer.name} stays your customer, and cannot have customers any more. Their
                   plans for these go.
+                  {firm && " Their books stay, and their owners can still read them."}
                 </p>
                 <div className="flex flex-wrap gap-2">
                   <Button

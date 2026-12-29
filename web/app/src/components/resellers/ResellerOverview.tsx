@@ -12,9 +12,46 @@ import { useSide } from "../../lib/side.tsx";
 import { Numbers } from "./Numbers.tsx";
 import { Stops } from "./StopReseller.tsx";
 
-/** Where a reseller's people start: what they have of what they may have, and what comes next. */
+/** Where a reseller's people start. */
 export function ResellerOverview() {
-  const { resellerId, name, can } = useSide();
+  return useSide().former ? <FormerReseller /> : <Now />;
+}
+
+/** Whoever was a reseller, and sold here: the books are still theirs. */
+function FormerReseller() {
+  const { name } = useSide();
+  return (
+    <div className="flex flex-col gap-6">
+      <h1 className="text-2xl font-semibold break-words">{name}</h1>
+      <Card title="What you sold here">
+        <p>
+          You are no reseller here any more, and your host looks after your former customers. Your
+          bills and books are still here: see{" "}
+          <Link
+            to="/console/sales/{-$section}"
+            params={{ section: "bills" }}
+            className="font-medium underline underline-offset-4"
+          >
+            what is not paid yet
+          </Link>
+          , and{" "}
+          <Link
+            to="/console/sales/{-$section}"
+            params={{ section: "books" }}
+            className="font-medium underline underline-offset-4"
+          >
+            take the books along
+          </Link>
+          .
+        </p>
+      </Card>
+    </div>
+  );
+}
+
+/** What they have of what they may have, and what comes next. */
+function Now() {
+  const { resellerId, name, can, firmId } = useSide();
   const may = useReseller(resellerId);
   const plans = useQuery(PlanService.method.listPlans, { resellerId });
   const projects = useQuery(HostingService.method.listAccounts, { resellerId });
@@ -51,6 +88,30 @@ export function ResellerOverview() {
       done: (r?.projects ?? 0) > 0,
       may: can(Permission.ProjectsManage),
       text: "Give them a project on their page, or a place in which they make one themselves.",
+    },
+    {
+      done: !r?.plan?.sells || firmId !== "",
+      may: can(Permission.BrandsManage),
+      text: (
+        <>
+          <Link to="/console/sales/{-$section}" className={link}>
+            Sell to them here
+          </Link>
+          , if you like: with a shop, and bills in your name.
+        </>
+      ),
+    },
+    {
+      done: firmId === "" || (r?.firm?.shopOpen ?? false),
+      may: can(Permission.SalesManage),
+      text: (
+        <>
+          <Link to="/console/sales/{-$section}" params={{ section: "shop" }} className={link}>
+            Open your shop
+          </Link>
+          : the page there says what is still missing for it.
+        </>
+      ),
     },
   ].filter((s) => s.may && !s.done);
   return (
