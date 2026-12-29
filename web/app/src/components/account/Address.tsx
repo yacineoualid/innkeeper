@@ -14,15 +14,24 @@ import { useStepUp } from "../StepUp.tsx";
  * Asks whoever has not shown yet that their address is theirs to do so, and lets them correct it
  * (ADR-0051, decision 20).
  */
-export function AddressNotice({ email }: { email: string }) {
+export function AddressNotice({
+  email,
+  asked = true,
+}: {
+  email: string;
+  /** Whether an email went there when the account was made. */
+  asked?: boolean;
+}) {
   return (
     <Notice tone="warning" title={`Is ${email} your address?`}>
       <div className="flex flex-col gap-3">
         <p>
-          We sent an email there. Open the link in it, in this browser. Until then, the address does
-          not let you back in if you lose your passkeys.
+          {asked
+            ? "We sent an email there. Open the link in it, in this browser."
+            : "Have an email sent there, and open the link in it, in this browser."}{" "}
+          Until then, the address does not let you back in if you lose your passkeys.
         </p>
-        <Links email={email} confirmed={false} />
+        <Links email={email} confirmed={false} asked={asked} />
       </div>
     </Notice>
   );
@@ -55,7 +64,15 @@ export function AddressCard() {
   );
 }
 
-function Links({ email, confirmed }: { email: string; confirmed: boolean }) {
+function Links({
+  email,
+  confirmed,
+  asked = true,
+}: {
+  email: string;
+  confirmed: boolean;
+  asked?: boolean;
+}) {
   const transport = useTransport();
   const stepUp = useStepUp();
   const [changing, setChanging] = useState(false);
@@ -117,7 +134,7 @@ function Links({ email, confirmed }: { email: string; confirmed: boolean }) {
         <div className="flex flex-wrap gap-2">
           {!confirmed && (
             <Button busy={busy} onClick={() => void send(email, () => client.sendAddressLink({}))}>
-              Send the email again
+              {asked || sent ? "Send the email again" : "Send the email"}
             </Button>
           )}
           <Button disabled={busy} onClick={() => setChanging(true)}>

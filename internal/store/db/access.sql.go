@@ -74,7 +74,7 @@ type GetSessionNowRow struct {
 	UserID     uuid.UUID
 	Email      string
 	Name       string
-	VerifiedAt time.Time
+	VerifiedAt *time.Time
 	HostRole   string
 }
 

@@ -22,7 +22,34 @@ A program is not a second you. The [audit log](staff-and-roles.md) says that it 
 
 **A key cannot take what brings a project back.** With *All*, a program can remove a project. But a last backup is made first, if there is a place for backups, and its backups stay for 30 days.
 
-What no key can do, whatever you tick: change the staff and their roles, settings, or other programs; read passwords, keys, files, mail, or what is in backups and databases; open a terminal; ask an AI; look at a customer's panel.
+What no key can do, whatever you tick: change the staff and their roles, settings, or other programs; read passwords, keys, files, mail, or what is in backups and databases; open a terminal; ask an AI; look at a customer's panel. *Letting customers in* is the one exception, and [the next part](#a-program-that-sells-what-runs-here) says what that means.
+
+## A program that sells what runs here
+
+Your customers order, pay and write tickets in WHMCS or in another program, and what they buy runs here ([ADR-0065](../adr/0065-behind-whmcs.md)). Such a program gets two areas of its own. **Tick what WHMCS needs** ticks both, and nothing else:
+
+| | |
+|---|---|
+| **Sold in another program: All** | It makes projects with a plan, changes the plan, suspends them, lets them go on, and ends them. Each has the number that the program has for it |
+| **Letting customers in: See and change** | A click there opens the panel here, without a passkey, for a day |
+
+**It reaches only what it sold**, and what you give to it. It cannot see your other projects and customers. **What it sells** on the page lists them.
+
+**Give it projects…** is for those that were here before, such as accounts that came from cPanel. The program finds each by its user name there and one of its domains, and nothing is made twice. The customer keeps the project, with all that is in it.
+
+**It has reasons of its own to suspend.** If you suspended a project for spam, it stays closed when the bill is paid there. And if the program suspended one, you let it go on there, or take the project back from the program first.
+
+**Whoever has the key can open the panel as each of these customers**, and see their files. So
+
+- enter the address of the program's server under *Only from these addresses*;
+- if you do not need the click, leave *Letting customers in* out. Customers sign in with their passkey then;
+- if the key got lost, **Stop it**. Whomever it let in is out at once. The [audit log](staff-and-roles.md) has each link that it made.
+
+It never lets in somebody of the staff, nor a customer who has something here that is not the program's. Removing something for good, new keys, and another email address still take a passkey. Whoever comes without one can make their first one here, and then come without the program.
+
+**If you remove a project here, the program goes on billing for it.** End it there instead: then it is removed here, after a last backup, and you can put it back for 30 days.
+
+The calls are in **What programs can call**, under *Sold in another program*. They all begin with `/api/v1/elsewhere/services/NUMBER`. Asked twice, *Provide* makes one project, today and in a year.
 
 ## Look after it
 

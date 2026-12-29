@@ -69,6 +69,7 @@ export function SessionList() {
                   <p className="text-xs text-fg-muted">
                     Signed in {formatTime(s.createdAt)} · Last active {formatTime(s.lastSeenAt)}
                     {s.ipAddress && ` · ${s.ipAddress}`}
+                    {s.cameFrom && ` · Came from ${s.cameFrom}`}
                   </p>
                 </div>
                 {!s.current && (

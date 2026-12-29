@@ -577,6 +577,7 @@ func accountMessage(r db.ListHostingAccountsRow, p *auth.Principal, why []db.Lis
 		}
 	}
 	return &hostingv1.Account{
+		SoldIn:     r.SoldIn,
 		Suspension: suspensionOf(why),
 
 		Id:       r.ID.String(),

@@ -583,6 +583,25 @@ type DomainSetting struct {
 	RuleTaxIncluded bool
 }
 
+type ElsewhereClient struct {
+	ProgramID  uuid.UUID
+	Number     string
+	CustomerID uuid.UUID
+	UserID     *uuid.UUID
+	Email      string
+	CreatedAt  time.Time
+}
+
+type ElsewhereService struct {
+	ProjectID    uuid.UUID
+	ProgramID    uuid.UUID
+	Number       *string
+	ClientNumber string
+	CreatedAt    time.Time
+	GivenAt      *time.Time
+	GivenBy      *uuid.UUID
+}
+
 type EmailStatus struct {
 	ID             bool
 	SentAt         *time.Time
@@ -1916,7 +1935,9 @@ type Session struct {
 	RevokedAt  *time.Time
 	UserAgent  string
 	IpAddress  *netip.Addr
-	VerifiedAt time.Time
+	VerifiedAt *time.Time
+	ProgramID  *uuid.UUID
+	CameFrom   string
 }
 
 type SettingsSecret struct {
@@ -1952,6 +1973,16 @@ type SignInFailureHour struct {
 	Hour     time.Time
 	Service  string
 	Failures int64
+}
+
+type SignInLink struct {
+	TokenHash []byte
+	UserID    uuid.UUID
+	ProgramID uuid.UUID
+	ProjectID uuid.UUID
+	CreatedAt time.Time
+	ExpiresAt time.Time
+	UsedAt    *time.Time
 }
 
 type Site struct {

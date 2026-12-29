@@ -57,40 +57,45 @@ func (h handler) RemoveAccount(ctx context.Context, req *hostingv1.RemoveAccount
 	if p.Program != nil && (req.GetDeleteBackups() || req.GetSkipLastBackup()) {
 		return nil, errOnlyPeople
 	}
-	ip, now := auth.PeerAddr(ctx), s.cfg.Now()
-	waits := false
+	ip, waits := auth.PeerAddr(ctx), false
 	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
-		a, err := q.LockHostingAccount(ctx, id)
-		if store.IsNotFound(err) || err == nil && a.RemovedAt != nil {
-			return errNotFound
-		}
-		if err != nil {
-			return err
-		}
-		if waits, err = s.backsUpLast(ctx, q, a, req); err != nil {
-			return err
-		}
-		if !waits {
-			return s.RemoveProject(ctx, tx, q, a.ID, !req.GetDeleteBackups(), &p.UserID, &ip)
-		}
-		if a.LeavingSince != nil {
-			return nil // it waits already
-		}
-		if _, err := q.LeaveHostingAccount(ctx, db.LeaveHostingAccountParams{ID: a.ID, LeavingBy: &p.UserID, Now: now}); err != nil {
-			return err
-		}
-		_, err = audit.Append(ctx, q, now, audit.Event{
-			Action: audit.ActionAccountLeaving, ActorUserID: &p.UserID, ActorIP: &ip,
-			TargetType: "hosting_account", TargetID: a.ID.String(), Details: map[string]string{"name": a.Name},
-		})
+		waits, err = s.remove(ctx, tx, q, id, req, p.UserID, ip, s.cfg.Now())
 		return err
 	})
 	if err != nil {
 		return nil, s.fail(ctx, "remove account", err)
 	}
 	s.log.InfoContext(ctx, "account removal requested", "account", id, "last_backup", waits)
-	s.wakeBackups()
+	s.WakeBackups()
 	return &hostingv1.RemoveAccountResponse{Waits: waits}, nil
+}
+
+// remove removes a project, or has it wait for its last backup.
+func (s *Service) remove(ctx context.Context, tx pgx.Tx, q *db.Queries, id uuid.UUID, req *hostingv1.RemoveAccountRequest, by uuid.UUID, ip netip.Addr, now time.Time) (waits bool, err error) {
+	a, err := q.LockHostingAccount(ctx, id)
+	if store.IsNotFound(err) || err == nil && a.RemovedAt != nil {
+		return false, errNotFound
+	}
+	if err != nil {
+		return false, err
+	}
+	if waits, err = s.backsUpLast(ctx, q, a, req); err != nil {
+		return false, err
+	}
+	if !waits {
+		return false, s.RemoveProject(ctx, tx, q, a.ID, !req.GetDeleteBackups(), &by, &ip)
+	}
+	if a.LeavingSince != nil {
+		return true, nil // it waits already
+	}
+	if _, err := q.LeaveHostingAccount(ctx, db.LeaveHostingAccountParams{ID: a.ID, LeavingBy: &by, Now: now}); err != nil {
+		return false, err
+	}
+	_, err = audit.Append(ctx, q, now, audit.Event{
+		Action: audit.ActionAccountLeaving, ActorUserID: &by, ActorIP: &ip,
+		TargetType: "hosting_account", TargetID: a.ID.String(), Details: map[string]string{"name": a.Name},
+	})
+	return true, err
 }
 
 // errNoBackups says that nothing is removed by itself without a last backup.
@@ -119,7 +124,7 @@ func (s *Service) Leave(ctx context.Context, _ pgx.Tx, q *db.Queries, id uuid.UU
 	}); err != nil {
 		return err
 	}
-	s.wakeBackups()
+	s.WakeBackups()
 	return nil
 }
 
@@ -137,7 +142,8 @@ func (s *Service) backsUpLast(ctx context.Context, q *db.Queries, a db.HostingAc
 	return s.cfg.BackedUp(ctx, q)
 }
 
-func (s *Service) wakeBackups() {
+// WakeBackups has projects that leave backed up now. Call it once they do, after the transaction.
+func (s *Service) WakeBackups() {
 	if s.cfg.WakeBackups != nil {
 		s.cfg.WakeBackups()
 	}

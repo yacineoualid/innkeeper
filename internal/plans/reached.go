@@ -28,6 +28,14 @@ const (
 	slowedLong, fullLong = 10 * time.Minute, 10 * time.Minute
 )
 
+// MonthSums returns from when on to add up the hours, and from when on the minutes, for what was
+// sent since the month began.
+func MonthSums(now time.Time) (hours, minutes time.Time) { return sumsFrom(monthOf(now), now) }
+
+func monthOf(now time.Time) time.Time {
+	return time.Date(now.UTC().Year(), now.UTC().Month(), 1, 0, 0, 0, 0, time.UTC)
+}
+
 // sumsFrom returns from when on to add up the hours, and from when on the minutes:
 // the hours are made from the minutes a moment after they are over.
 func sumsFrom(since, now time.Time) (hours, minutes time.Time) {
@@ -100,7 +108,7 @@ func (s *Service) addUse(ctx context.Context, q *db.Queries, id uuid.UUID, uses 
 		VisitorsRefused: natural(r.VisitorsRefused), ConnectionsFull: milliseconds(r.ConnectionsFull), ConnectionsRefused: natural(r.ConnectionsRefused),
 		RecipientsRefused: natural(r.RecipientsRefused),
 	}
-	month := time.Date(now.UTC().Year(), now.UTC().Month(), 1, 0, 0, 0, 0, time.UTC)
+	month := monthOf(now)
 	if rows, err = reachedSince(ctx, q, []uuid.UUID{id}, month, now); err != nil {
 		return err
 	}

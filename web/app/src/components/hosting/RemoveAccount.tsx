@@ -90,6 +90,12 @@ export function RemoveAccount({
             !backedUp &&
             " There is no place for backups, so nothing of it can be brought back."}
         </p>
+        {account.soldIn && (
+          <p>
+            <strong>It is sold in {account.soldIn}</strong>, which goes on billing for it. End it
+            there instead: then it is removed here as well.
+          </p>
+        )}
         {choose && (
           <ChoiceGroup<How>
             legend="How"

@@ -17,7 +17,7 @@ import {
   TextArea,
 } from "@innkeeper/ui";
 import { type FormEvent, useState } from "react";
-import { levelNames, readNetworks } from "../../lib/programs.ts";
+import { levelNames, readNetworks, soldElsewhere } from "../../lib/programs.ts";
 
 /** How long a key is good, as somebody chooses it. "0" is without an end. */
 export const lives = [
@@ -100,6 +100,23 @@ export function ProgramForm({
       </div>
       <fieldset className="flex flex-col gap-1">
         <legend className="mb-1 text-sm font-medium">What it may do</legend>
+        {!program && areas.some((a) => a.id === soldElsewhere) && (
+          <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-2">
+            <Button
+              size="sm"
+              onClick={() => {
+                setName(name || "WHMCS");
+                setLevels(forWHMCS);
+              }}
+            >
+              Tick what WHMCS needs
+            </Button>
+            <p className="text-xs text-fg-muted">
+              Then you sell there what runs here, and it gets nothing else. Enter the address of its
+              server below, so that the key works from nowhere else.
+            </p>
+          </div>
+        )}
         <p className="text-xs text-fg-muted">
           Whoever finds a key can do all of this, at any hour. So tick no more than the program
           needs.
@@ -150,6 +167,9 @@ export function ProgramForm({
     </form>
   );
 }
+
+/** What the module for WHMCS needs (ADR-0065), and no more. */
+const forWHMCS: Record<string, Level> = { [soldElsewhere]: Level.ALL, letting_in: Level.CHANGE };
 
 const read = (may: May[]) => Object.fromEntries(may.map((m) => [m.area, m.level]));
 

@@ -25,6 +25,9 @@ const (
 	// Fraud is for a bank that says that the owner of the card did not pay (ADR-0052). It ends
 	// once the staff say that all is well.
 	Fraud Kind = "fraud"
+	// Elsewhere is for what the program says in which it was sold (ADR-0065). It ends once that
+	// says so.
+	Elsewhere Kind = "elsewhere"
 	// Unpaid is for a bill that was not paid. It ends with the payment.
 	Unpaid Kind = "unpaid"
 	// Ended is for a product that has ended.

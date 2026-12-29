@@ -126,7 +126,8 @@ func (s *Service) Authenticate(ctx context.Context, header *connect.Header) (*au
 		Email:            row.Email,
 		Name:             row.Name,
 		Role:             row.HostRole,
-		RecentlyVerified: now.Sub(row.VerifiedAt) <= StepUpWindow,
+		CameFrom:         row.CameFrom,
+		RecentlyVerified: row.VerifiedAt != nil && now.Sub(*row.VerifiedAt) <= StepUpWindow,
 	}, nil
 }
 

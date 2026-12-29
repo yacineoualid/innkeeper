@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as CancelRouteImport } from './routes/cancel'
 import { Route as ConfirmRouteImport } from './routes/confirm'
 import { Route as ConsoleRouteRouteImport } from './routes/console/route'
+import { Route as EnterRouteImport } from './routes/enter'
 import { Route as InviteRouteImport } from './routes/invite'
 import { Route as PanelRouteRouteImport } from './routes/panel/route'
 import { Route as RecoverRouteImport } from './routes/recover'
@@ -87,6 +88,11 @@ const ConfirmRoute = ConfirmRouteImport.update({
 const ConsoleRouteRoute = ConsoleRouteRouteImport.update({
   id: '/console',
   path: '/console',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EnterRoute = EnterRouteImport.update({
+  id: '/enter',
+  path: '/enter',
   getParentRoute: () => rootRouteImport,
 } as any)
 const InviteRoute = InviteRouteImport.update({
@@ -380,6 +386,7 @@ export interface FileRoutesByFullPath {
   '/panel': typeof PanelRouteRouteWithChildren
   '/cancel': typeof CancelRoute
   '/confirm': typeof ConfirmRoute
+  '/enter': typeof EnterRoute
   '/invite': typeof InviteRoute
   '/recover': typeof RecoverRoute
   '/report': typeof ReportRoute
@@ -439,6 +446,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/cancel': typeof CancelRoute
   '/confirm': typeof ConfirmRoute
+  '/enter': typeof EnterRoute
   '/invite': typeof InviteRoute
   '/recover': typeof RecoverRoute
   '/report': typeof ReportRoute
@@ -501,6 +509,7 @@ export interface FileRoutesById {
   '/panel': typeof PanelRouteRouteWithChildren
   '/cancel': typeof CancelRoute
   '/confirm': typeof ConfirmRoute
+  '/enter': typeof EnterRoute
   '/invite': typeof InviteRoute
   '/recover': typeof RecoverRoute
   '/report': typeof ReportRoute
@@ -564,6 +573,7 @@ export interface FileRouteTypes {
     | '/panel'
     | '/cancel'
     | '/confirm'
+    | '/enter'
     | '/invite'
     | '/recover'
     | '/report'
@@ -623,6 +633,7 @@ export interface FileRouteTypes {
     | '/'
     | '/cancel'
     | '/confirm'
+    | '/enter'
     | '/invite'
     | '/recover'
     | '/report'
@@ -684,6 +695,7 @@ export interface FileRouteTypes {
     | '/panel'
     | '/cancel'
     | '/confirm'
+    | '/enter'
     | '/invite'
     | '/recover'
     | '/report'
@@ -746,6 +758,7 @@ export interface RootRouteChildren {
   PanelRouteRoute: typeof PanelRouteRouteWithChildren
   CancelRoute: typeof CancelRoute
   ConfirmRoute: typeof ConfirmRoute
+  EnterRoute: typeof EnterRoute
   InviteRoute: typeof InviteRoute
   RecoverRoute: typeof RecoverRoute
   ReportRoute: typeof ReportRoute
@@ -783,6 +796,13 @@ declare module '@tanstack/react-router' {
       path: '/console'
       fullPath: '/console'
       preLoaderRoute: typeof ConsoleRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/enter': {
+      id: '/enter'
+      path: '/enter'
+      fullPath: '/enter'
+      preLoaderRoute: typeof EnterRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/invite': {
@@ -1296,6 +1316,7 @@ const rootRouteChildren: RootRouteChildren = {
   PanelRouteRoute: PanelRouteRouteWithChildren,
   CancelRoute: CancelRoute,
   ConfirmRoute: ConfirmRoute,
+  EnterRoute: EnterRoute,
   InviteRoute: InviteRoute,
   RecoverRoute: RecoverRoute,
   ReportRoute: ReportRoute,

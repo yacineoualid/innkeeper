@@ -202,6 +202,7 @@ SELECT a.id, a.name, a.uid, a.node_id, a.generation, a.cpu_percent, a.memory_byt
     a.created_at, a.updated_at, a.removed_at, a.leaving_since, a.removal_problem, a.held, a.customer_id, c.name AS customer_name,
     a.suspended_at, EXISTS (SELECT 1 FROM suspensions s WHERE s.account_id = a.id AND s.kind IN ('staff', 'fraud'))::boolean AS suspended_by_staff,
     a.plan_id, p.name AS plan_name,
+    COALESCE((SELECT u.name FROM elsewhere_services e JOIN users u ON u.id = e.program_id WHERE e.project_id = a.id), '')::text AS sold_in,
     -- What lets that person in: roles in the customer, and in the project.
     COALESCE((SELECT m.role FROM memberships m WHERE m.organization_id = a.customer_id AND m.user_id = $1::uuid), '')::text AS customer_role,
     COALESCE((SELECT p.role FROM project_members p WHERE p.account_id = a.id AND p.user_id = $1), '')::text AS guest_role,
@@ -266,6 +267,7 @@ type ListHostingAccountsRow struct {
 	SuspendedByStaff   bool
 	PlanID             *uuid.UUID
 	PlanName           *string
+	SoldIn             string
 	CustomerRole       string
 	GuestRole          string
 	Restoring          bool
@@ -320,6 +322,7 @@ func (q *Queries) ListHostingAccounts(ctx context.Context, arg ListHostingAccoun
 			&i.SuspendedByStaff,
 			&i.PlanID,
 			&i.PlanName,
+			&i.SoldIn,
 			&i.CustomerRole,
 			&i.GuestRole,
 			&i.Restoring,
@@ -349,7 +352,7 @@ func (q *Queries) ListHostingAccounts(ctx context.Context, arg ListHostingAccoun
 
 const listSuspensions = `-- name: ListSuspensions :many
 SELECT s.account_id, s.kind, s.at, s.by, s.reason, s.ground, s.basis, s.because, s.found, s.for_good, COALESCE(u.name, '')::text AS by_name FROM suspensions s LEFT JOIN users u ON u.id = s.by
-WHERE s.account_id = ANY ($1::uuid[]) ORDER BY s.account_id, array_position(ARRAY['staff', 'fraud', 'unpaid', 'ended'], s.kind)
+WHERE s.account_id = ANY ($1::uuid[]) ORDER BY s.account_id, array_position(ARRAY['staff', 'fraud', 'elsewhere', 'unpaid', 'ended'], s.kind)
 `
 
 type ListSuspensionsRow struct {

@@ -41,6 +41,7 @@ UNION ALL (SELECT 'ways_to_pay', jsonb_build_object('kind', t.kind, 'brand', t.b
 UNION ALL (SELECT 'payments', jsonb_build_object('at', t.created_at, 'currency', t.currency, 'amount', t.amount, 'state', t.state, 'kind', t.way_kind, 'last4', t.way_last4) FROM payment_attempts t WHERE t.customer_id IN (SELECT mine.id FROM mine) ORDER BY t.created_at)
 UNION ALL (SELECT 'domains', jsonb_build_object('name', t.name, 'state', t.state, 'holder', t.holder, 'name_servers', t.name_servers, 'ordered_at', t.created_at, 'registered_at', t.registered_at, 'ends_at', t.ends_at, 'ended_at', t.ended_at) FROM domains t, me WHERE t.customer_id IN (SELECT mine.id FROM mine) OR me.theirs AND lower(t.holder ->> 'email') = lower(me.email) ORDER BY t.name, t.created_at)
 UNION ALL (SELECT 'domains_that_were_shown', jsonb_build_object('name', t.name, 'state', t.state, 'entered_at', t.entered_at, 'proven_at', t.proven_at) FROM domain_claims t WHERE t.customer_id IN (SELECT mine.id FROM mine) ORDER BY t.name)
+UNION ALL (SELECT 'programs_in_which_you_ordered', jsonb_build_object('program', p.name, 'your_number_there', t.number, 'email', t.email, 'since', t.created_at) FROM elsewhere_clients t JOIN users p ON p.id = t.program_id WHERE t.user_id = @user_id OR t.customer_id IN (SELECT mine.id FROM mine) ORDER BY t.created_at)
 UNION ALL (SELECT 'what_you_did', jsonb_build_object('at', t.occurred_at, 'ip', t.actor_ip, 'action', t.action) FROM (SELECT * FROM audit_events e WHERE e.actor_user_id = @user_id::uuid ORDER BY e.id DESC LIMIT 10000) t ORDER BY t.id);
 
 -- name: OwnedAlone :many
@@ -72,6 +73,10 @@ DELETE FROM ai_questions WHERE user_id = @user_id::uuid;
 -- name: ForgetNamesInTickets :exec
 -- What they wrote stays with the customer, or with the host.
 UPDATE ticket_messages SET name = '', sender = '' WHERE user_id = @user_id::uuid OR sender = lower(@email::text);
+
+-- name: ForgetElsewhereOf :exec
+-- What a program said of them (ADR-0065).
+UPDATE elsewhere_clients SET email = '' WHERE user_id = @user_id::uuid;
 
 -- name: ForgetUnsentFiles :exec
 DELETE FROM ticket_files WHERE user_id = @user_id::uuid AND message_id IS NULL;

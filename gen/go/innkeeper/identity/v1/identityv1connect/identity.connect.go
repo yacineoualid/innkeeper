@@ -30,6 +30,8 @@ const (
 	AuthServiceBeginSignInProcedure = "/innkeeper.identity.v1.AuthService/BeginSignIn"
 	// AuthServiceFinishSignInProcedure is the procedure name of the AuthService's FinishSignIn RPC.
 	AuthServiceFinishSignInProcedure = "/innkeeper.identity.v1.AuthService/FinishSignIn"
+	// AuthServiceEnterByLinkProcedure is the procedure name of the AuthService's EnterByLink RPC.
+	AuthServiceEnterByLinkProcedure = "/innkeeper.identity.v1.AuthService/EnterByLink"
 	// AuthServiceSignOutProcedure is the procedure name of the AuthService's SignOut RPC.
 	AuthServiceSignOutProcedure = "/innkeeper.identity.v1.AuthService/SignOut"
 	// AuthServiceGetCurrentUserProcedure is the procedure name of the AuthService's GetCurrentUser RPC.
@@ -55,6 +57,13 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1.File_innkeeper_identity_v1_identity_proto.Services().ByName("AuthService").Methods().ByName("FinishSignIn"),
 			Procedure:  AuthServiceFinishSignInProcedure,
+		}
+	})
+	authServiceEnterByLinkSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_identity_v1_identity_proto.Services().ByName("AuthService").Methods().ByName("EnterByLink"),
+			Procedure:  AuthServiceEnterByLinkProcedure,
 		}
 	})
 	authServiceSignOutSpec = sync.OnceValue(func() connect.Spec {
@@ -96,6 +105,10 @@ type AuthServiceClient interface {
 	// FinishSignIn checks the passkey's answer and, if it is valid, starts a
 	// session.
 	FinishSignIn(context.Context, *v1.FinishSignInRequest) (*v1.FinishSignInResponse, error)
+	// EnterByLink starts a session with a link that a program of the host's got for somebody, such
+	// as WHMCS (ADR-0065). It works once, for a minute. What is sensitive still asks for a passkey.
+	// Whoever is signed in already as this person stays so.
+	EnterByLink(context.Context, *v1.EnterByLinkRequest) (*v1.EnterByLinkResponse, error)
 	// SignOut ends the current session, if there is one, and clears the cookie.
 	SignOut(context.Context, *v1.SignOutRequest) (*v1.SignOutResponse, error)
 	// GetCurrentUser returns the signed-in user, with their role and
@@ -124,6 +137,10 @@ type AuthServiceHandler interface {
 	// FinishSignIn checks the passkey's answer and, if it is valid, starts a
 	// session.
 	FinishSignIn(context.Context, *v1.FinishSignInRequest) (*v1.FinishSignInResponse, error)
+	// EnterByLink starts a session with a link that a program of the host's got for somebody, such
+	// as WHMCS (ADR-0065). It works once, for a minute. What is sensitive still asks for a passkey.
+	// Whoever is signed in already as this person stays so.
+	EnterByLink(context.Context, *v1.EnterByLinkRequest) (*v1.EnterByLinkResponse, error)
 	// SignOut ends the current session, if there is one, and clears the cookie.
 	SignOut(context.Context, *v1.SignOutRequest) (*v1.SignOutResponse, error)
 	// GetCurrentUser returns the signed-in user, with their role and
@@ -145,6 +162,7 @@ func RegisterAuthServiceHandler(server *connect.Server, svc AuthServiceHandler) 
 	server.Register(
 		connect.Method{Spec: authServiceBeginSignInSpec(), Handler: adapter.beginSignIn},
 		connect.Method{Spec: authServiceFinishSignInSpec(), Handler: adapter.finishSignIn},
+		connect.Method{Spec: authServiceEnterByLinkSpec(), Handler: adapter.enterByLink},
 		connect.Method{Spec: authServiceSignOutSpec(), Handler: adapter.signOut},
 		connect.Method{Spec: authServiceGetCurrentUserSpec(), Handler: adapter.getCurrentUser},
 		connect.Method{Spec: authServiceBeginVerificationSpec(), Handler: adapter.beginVerification},
@@ -161,6 +179,10 @@ func (UnimplementedAuthServiceHandler) BeginSignIn(context.Context, *v1.BeginSig
 
 func (UnimplementedAuthServiceHandler) FinishSignIn(context.Context, *v1.FinishSignInRequest) (*v1.FinishSignInResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.identity.v1.AuthService.FinishSignIn is not implemented")
+}
+
+func (UnimplementedAuthServiceHandler) EnterByLink(context.Context, *v1.EnterByLinkRequest) (*v1.EnterByLinkResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.identity.v1.AuthService.EnterByLink is not implemented")
 }
 
 func (UnimplementedAuthServiceHandler) SignOut(context.Context, *v1.SignOutRequest) (*v1.SignOutResponse, error) {
@@ -194,6 +216,14 @@ func (c *authServiceClient) BeginSignIn(ctx context.Context, req *v1.BeginSignIn
 func (c *authServiceClient) FinishSignIn(ctx context.Context, req *v1.FinishSignInRequest) (*v1.FinishSignInResponse, error) {
 	var res v1.FinishSignInResponse
 	if err := c.client.CallUnary(ctx, authServiceFinishSignInSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *authServiceClient) EnterByLink(ctx context.Context, req *v1.EnterByLinkRequest) (*v1.EnterByLinkResponse, error) {
+	var res v1.EnterByLinkResponse
+	if err := c.client.CallUnary(ctx, authServiceEnterByLinkSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -251,6 +281,18 @@ func (h authServiceHandler) finishSignIn(ctx context.Context, _ connect.Spec, st
 		return err
 	}
 	res, err := h.svc.FinishSignIn(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h authServiceHandler) enterByLink(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.EnterByLinkRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.EnterByLink(ctx, &req)
 	if err != nil {
 		return err
 	}

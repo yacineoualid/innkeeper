@@ -32,6 +32,9 @@ const (
 	// AccountServiceBeginAddPasskeyProcedure is the procedure name of the AccountService's
 	// BeginAddPasskey RPC.
 	AccountServiceBeginAddPasskeyProcedure = "/innkeeper.identity.v1.AccountService/BeginAddPasskey"
+	// AccountServiceBeginFirstPasskeyProcedure is the procedure name of the AccountService's
+	// BeginFirstPasskey RPC.
+	AccountServiceBeginFirstPasskeyProcedure = "/innkeeper.identity.v1.AccountService/BeginFirstPasskey"
 	// AccountServiceFinishAddPasskeyProcedure is the procedure name of the AccountService's
 	// FinishAddPasskey RPC.
 	AccountServiceFinishAddPasskeyProcedure = "/innkeeper.identity.v1.AccountService/FinishAddPasskey"
@@ -75,6 +78,13 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1.File_innkeeper_identity_v1_account_proto.Services().ByName("AccountService").Methods().ByName("BeginAddPasskey"),
 			Procedure:  AccountServiceBeginAddPasskeyProcedure,
+		}
+	})
+	accountServiceBeginFirstPasskeySpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_identity_v1_account_proto.Services().ByName("AccountService").Methods().ByName("BeginFirstPasskey"),
+			Procedure:  AccountServiceBeginFirstPasskeyProcedure,
 		}
 	})
 	accountServiceFinishAddPasskeySpec = sync.OnceValue(func() connect.Spec {
@@ -149,6 +159,9 @@ type AccountServiceClient interface {
 	ListPasskeys(context.Context, *v1.ListPasskeysRequest) (*v1.ListPasskeysResponse, error)
 	// BeginAddPasskey starts the registration of another passkey.
 	BeginAddPasskey(context.Context, *v1.BeginAddPasskeyRequest) (*v1.BeginAddPasskeyResponse, error)
+	// BeginFirstPasskey is the same for somebody who has none yet, and came with the link of a
+	// program within the last hour (see AuthService.EnterByLink). FinishAddPasskey ends it.
+	BeginFirstPasskey(context.Context, *v1.BeginFirstPasskeyRequest) (*v1.BeginFirstPasskeyResponse, error)
 	// FinishAddPasskey checks the new passkey and stores it.
 	FinishAddPasskey(context.Context, *v1.FinishAddPasskeyRequest) (*v1.FinishAddPasskeyResponse, error)
 	// RenamePasskey changes the name shown for a passkey.
@@ -186,6 +199,9 @@ type AccountServiceHandler interface {
 	ListPasskeys(context.Context, *v1.ListPasskeysRequest) (*v1.ListPasskeysResponse, error)
 	// BeginAddPasskey starts the registration of another passkey.
 	BeginAddPasskey(context.Context, *v1.BeginAddPasskeyRequest) (*v1.BeginAddPasskeyResponse, error)
+	// BeginFirstPasskey is the same for somebody who has none yet, and came with the link of a
+	// program within the last hour (see AuthService.EnterByLink). FinishAddPasskey ends it.
+	BeginFirstPasskey(context.Context, *v1.BeginFirstPasskeyRequest) (*v1.BeginFirstPasskeyResponse, error)
 	// FinishAddPasskey checks the new passkey and stores it.
 	FinishAddPasskey(context.Context, *v1.FinishAddPasskeyRequest) (*v1.FinishAddPasskeyResponse, error)
 	// RenamePasskey changes the name shown for a passkey.
@@ -218,6 +234,7 @@ func RegisterAccountServiceHandler(server *connect.Server, svc AccountServiceHan
 	server.Register(
 		connect.Method{Spec: accountServiceListPasskeysSpec(), Handler: adapter.listPasskeys},
 		connect.Method{Spec: accountServiceBeginAddPasskeySpec(), Handler: adapter.beginAddPasskey},
+		connect.Method{Spec: accountServiceBeginFirstPasskeySpec(), Handler: adapter.beginFirstPasskey},
 		connect.Method{Spec: accountServiceFinishAddPasskeySpec(), Handler: adapter.finishAddPasskey},
 		connect.Method{Spec: accountServiceRenamePasskeySpec(), Handler: adapter.renamePasskey},
 		connect.Method{Spec: accountServiceDeletePasskeySpec(), Handler: adapter.deletePasskey},
@@ -239,6 +256,10 @@ func (UnimplementedAccountServiceHandler) ListPasskeys(context.Context, *v1.List
 
 func (UnimplementedAccountServiceHandler) BeginAddPasskey(context.Context, *v1.BeginAddPasskeyRequest) (*v1.BeginAddPasskeyResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.identity.v1.AccountService.BeginAddPasskey is not implemented")
+}
+
+func (UnimplementedAccountServiceHandler) BeginFirstPasskey(context.Context, *v1.BeginFirstPasskeyRequest) (*v1.BeginFirstPasskeyResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.identity.v1.AccountService.BeginFirstPasskey is not implemented")
 }
 
 func (UnimplementedAccountServiceHandler) FinishAddPasskey(context.Context, *v1.FinishAddPasskeyRequest) (*v1.FinishAddPasskeyResponse, error) {
@@ -292,6 +313,14 @@ func (c *accountServiceClient) ListPasskeys(ctx context.Context, req *v1.ListPas
 func (c *accountServiceClient) BeginAddPasskey(ctx context.Context, req *v1.BeginAddPasskeyRequest) (*v1.BeginAddPasskeyResponse, error) {
 	var res v1.BeginAddPasskeyResponse
 	if err := c.client.CallUnary(ctx, accountServiceBeginAddPasskeySpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *accountServiceClient) BeginFirstPasskey(ctx context.Context, req *v1.BeginFirstPasskeyRequest) (*v1.BeginFirstPasskeyResponse, error) {
+	var res v1.BeginFirstPasskeyResponse
+	if err := c.client.CallUnary(ctx, accountServiceBeginFirstPasskeySpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -389,6 +418,18 @@ func (h accountServiceHandler) beginAddPasskey(ctx context.Context, _ connect.Sp
 		return err
 	}
 	res, err := h.svc.BeginAddPasskey(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h accountServiceHandler) beginFirstPasskey(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.BeginFirstPasskeyRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.BeginFirstPasskey(ctx, &req)
 	if err != nil {
 		return err
 	}

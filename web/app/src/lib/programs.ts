@@ -11,6 +11,9 @@ export const levelNames: Record<Level, string> = {
   [Level.ALL]: "All",
 };
 
+/** The area of a program such as WHMCS that sells what runs here (ADR-0065). */
+export const soldElsewhere = "elsewhere";
+
 /** What a program may do, in a line, such as "DNS: see and change". */
 export function whatItMay(may: May[], areas: Area[]): string {
   const said = areas.flatMap((a) => {

@@ -1,0 +1,265 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.elsewhere.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+
+// ElsewhereService is the door for a program in which the host sells what runs here, such as
+// WHMCS (ADR-0065). The program calls what it sold a service, and its buyers clients, and has a
+// number of its own for each. It reaches only the projects that came by this door, or that
+// somebody of the staff gave to it: all others are not there for it.
+service ElsewhereService {
+  // Provide makes the project of a service: with its plan, a site for the domain, and a customer
+  // for the client, if these are not there yet. If the project is there, it gets the plan.
+  // Whoever hears no answer asks again: nothing is made twice.
+  rpc Provide(ProvideRequest) returns (ProvideResponse) {
+    option (innkeeper.options.v1.permission) = "projects.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "elsewhere"
+      put: "/elsewhere/services/{number}"
+    };
+  }
+  // ListServices returns all projects that the program looks after, with what they use. One that
+  // was given to it, and that it has not asked for yet, has no number.
+  rpc ListServices(ListServicesRequest) returns (ListServicesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "projects.read";
+    option (innkeeper.options.v1.program) = {
+      area: "elsewhere"
+      get: "/elsewhere/services"
+    };
+  }
+  // GetService returns one of them. NotFound if it has no project.
+  rpc GetService(GetServiceRequest) returns (GetServiceResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "projects.read";
+    option (innkeeper.options.v1.program) = {
+      area: "elsewhere"
+      get: "/elsewhere/services/{number}"
+    };
+  }
+  // SuspendService closes the project, for a reason of the program's own. The customer's owners
+  // hear nothing of it from here.
+  rpc SuspendService(SuspendServiceRequest) returns (SuspendServiceResponse) {
+    option (innkeeper.options.v1.permission) = "projects.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "elsewhere"
+      post: "/elsewhere/services/{number}/suspend"
+    };
+  }
+  // ResumeService takes the program's reason away. The project stays closed if there is another
+  // one, such as the staff's: still_suspended says so.
+  rpc ResumeService(ResumeServiceRequest) returns (ResumeServiceResponse) {
+    option (innkeeper.options.v1.permission) = "projects.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "elsewhere"
+      post: "/elsewhere/services/{number}/resume"
+    };
+  }
+  // EndService removes the project, after a last backup if there is a place for backups. The
+  // staff can bring it back for 30 days. One that is gone already is no error.
+  rpc EndService(EndServiceRequest) returns (EndServiceResponse) {
+    option (innkeeper.options.v1.permission) = "projects.manage";
+    option (innkeeper.options.v1.step_up) = true;
+    option (innkeeper.options.v1.program) = {
+      area: "elsewhere"
+      post: "/elsewhere/services/{number}/end"
+    };
+  }
+  // LetIn returns an address that lets the client into the panel, once and for a minute, without
+  // a passkey. What is sensitive still asks for one there. PermissionDenied for somebody of the
+  // staff, or who has other customers here: they sign in with their passkey.
+  rpc LetIn(LetInRequest) returns (LetInResponse) {
+    option (innkeeper.options.v1.permission) = "projects.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "letting_in"
+      post: "/elsewhere/services/{number}/let-in"
+    };
+  }
+  // ListSold is for the staff: what a program looks after, and which projects it could be given.
+  rpc ListSold(ListSoldRequest) returns (ListSoldResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "staff.manage";
+  }
+  // GiveProjects gives projects to a program that are here already, such as those that came from
+  // cPanel. The program finds each by its name and one of its domains, and tells its own number.
+  rpc GiveProjects(GiveProjectsRequest) returns (GiveProjectsResponse) {
+    option (innkeeper.options.v1.permission) = "staff.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // TakeProject takes a project from a program: it cannot reach it any more. The project stays as
+  // it is. If the program suspended it, it stays suspended, and the staff can let it go on.
+  rpc TakeProject(TakeProjectRequest) returns (TakeProjectResponse) {
+    option (innkeeper.options.v1.permission) = "staff.manage";
+  }
+}
+
+// Client is who bought a service, as the program knows them. If the program gives a service to
+// another client, the project goes to that one's customer.
+message Client {
+  // The program's number for them. It never changes there.
+  string number = 1;
+  // A company or a person.
+  string name = 2;
+  string email = 3;
+}
+
+// Known is what the program knows of a service besides its number. It is needed the first time,
+// for a project that the staff gave to it.
+message Known {
+  // The user name there, which is the project's name here.
+  string user_name = 1;
+  string domain = 2;
+}
+
+// Service is a project that a program sold.
+message Service {
+  // The program's number for it. Empty for one that was given to it, and that it has not asked for
+  // yet.
+  string number = 1;
+  string client_number = 2;
+  string project_id = 3;
+  string project_name = 4;
+  string plan = 5;
+  // The first site's main domain, or empty.
+  string domain = 6;
+  // Of the client, as the program told it last.
+  string email = 7;
+  google.protobuf.Timestamp created_at = 8;
+  bool suspended = 9;
+  // Why, for whoever reads it in the program: also reasons that are not its own.
+  string suspended_why = 10;
+  // It is about to be removed, once its last backup is made.
+  bool leaves = 11;
+  uint64 disk_bytes = 12;
+  uint64 disk_limit_bytes = 13;
+  // What its sites sent to visitors since the month began.
+  uint64 traffic_bytes = 14;
+  // The panel's page of the project.
+  string url = 15;
+}
+
+message ProvideRequest {
+  string number = 1;
+  Client client = 2;
+  // The plan's name.
+  string plan = 3;
+  // For the first site. Empty for none yet.
+  string domain = 4;
+  string user_name = 5;
+}
+
+message ProvideResponse {
+  Service service = 1;
+  // The project was not there before.
+  bool made = 2;
+  // Why the site could not get the domain, as a sentence. The project is there all the same.
+  string domain_problem = 3;
+}
+
+message ListServicesRequest {}
+
+message ListServicesResponse {
+  repeated Service services = 1;
+}
+
+message GetServiceRequest {
+  string number = 1;
+  string user_name = 2;
+  string domain = 3;
+}
+
+message GetServiceResponse {
+  Service service = 1;
+  // Why its site is not served under a domain, as a sentence; empty if it is.
+  string domain_problem = 2;
+}
+
+message SuspendServiceRequest {
+  string number = 1;
+  Known known = 2;
+  // For people, such as "The bill of 1 December is not paid." The customer reads it in the panel.
+  string reason = 3;
+}
+
+message SuspendServiceResponse {}
+
+message ResumeServiceRequest {
+  string number = 1;
+  Known known = 2;
+}
+
+message ResumeServiceResponse {
+  // Why it is still suspended, for people; empty if it goes on.
+  string still_suspended = 1;
+}
+
+message EndServiceRequest {
+  string number = 1;
+  Known known = 2;
+}
+
+message EndServiceResponse {
+  // Its last backup is made first.
+  bool waits = 1;
+}
+
+message LetInRequest {
+  string number = 1;
+  Known known = 2;
+  Client client = 3;
+}
+
+message LetInResponse {
+  string url = 1;
+  google.protobuf.Timestamp ends_at = 2;
+}
+
+message ListSoldRequest {
+  string program_id = 1 [(innkeeper.options.v1.names) = NAMES_PROGRAM];
+}
+
+message ListSoldResponse {
+  repeated Sold sold = 1;
+  // Projects that no program looks after, and that nobody pays for here.
+  repeated FreeProject free = 2;
+}
+
+// Sold is a project that a program looks after, for the staff.
+message Sold {
+  string project_id = 1;
+  string project_name = 2;
+  string number = 3;
+  string client_number = 4;
+  string customer_name = 5;
+  // Empty for one that the program made itself.
+  google.protobuf.Timestamp given_at = 6;
+}
+
+message FreeProject {
+  string id = 1;
+  string name = 2;
+  string domain = 3;
+  string customer_name = 4;
+  // It came from this old server; empty for others.
+  string from = 5;
+}
+
+message GiveProjectsRequest {
+  string program_id = 1 [(innkeeper.options.v1.names) = NAMES_PROGRAM];
+  repeated string project_ids = 2 [(innkeeper.options.v1.names) = NAMES_STAFF];
+}
+
+message GiveProjectsResponse {
+  uint32 given = 1;
+}
+
+message TakeProjectRequest {
+  string program_id = 1 [(innkeeper.options.v1.names) = NAMES_PROGRAM];
+  string project_id = 2 [(innkeeper.options.v1.names) = NAMES_STAFF];
+}
+
+message TakeProjectResponse {}

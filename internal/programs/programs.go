@@ -619,6 +619,9 @@ func (s *Service) StopProgram(ctx context.Context, req *programv1.StopProgramReq
 		if err := q.SetProgramStopped(ctx, db.SetProgramStoppedParams{ID: r.Program.ID, StoppedAt: &now, ByHost: byHost}); err != nil {
 			return err
 		}
+		if err := q.EndSessionsOfProgram(ctx, db.EndSessionsOfProgramParams{ProgramID: &r.Program.ID, Now: now}); err != nil {
+			return err
+		}
 		return s.record(ctx, q, by, audit.ActionProgramStopped, r.Program.ID, map[string]string{"name": r.Name})
 	})
 }
@@ -647,6 +650,16 @@ func (s *Service) RemoveProgram(ctx context.Context, req *programv1.RemoveProgra
 			return err
 		}
 		if err := q.RemoveProgram(ctx, db.RemoveProgramParams{ID: r.Program.ID, Now: now}); err != nil {
+			return err
+		}
+		if err := q.EndSessionsOfProgram(ctx, db.EndSessionsOfProgramParams{ProgramID: &r.Program.ID, Now: now}); err != nil {
+			return err
+		}
+		// What it sold is the host's to look after again (ADR-0065).
+		if err := q.KeepSuspended(ctx, db.KeepSuspendedParams{ProgramID: r.Program.ID}); err != nil {
+			return err
+		}
+		if err := q.ForgetElsewhere(ctx, r.Program.ID); err != nil {
 			return err
 		}
 		return s.record(ctx, q, by, audit.ActionProgramRemoved, r.Program.ID, map[string]string{"name": r.Name})

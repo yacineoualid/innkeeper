@@ -308,73 +308,82 @@ func (s *Service) MoveProject(ctx context.Context, req *customerv1.MoveProjectRe
 	}
 	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		// The customer first, as RemoveCustomer has it.
-		var to *uuid.UUID
-		details := map[string]string{}
+		var to *db.Organization
 		if req.GetCustomerId() != "" {
 			org, err := lockCustomer(ctx, q, req.GetCustomerId())
 			if err != nil {
 				return err
 			}
-			to, details["to"] = &org.ID, org.Name
+			to = &org
 		}
-		a, err := q.LockHostingAccount(ctx, project)
-		if store.IsNotFound(err) || err == nil && a.RemovedAt != nil {
-			return errNoProject
-		}
-		if err != nil {
-			return err
-		}
-		if (to == nil) == (a.CustomerID == nil) && (to == nil || *to == *a.CustomerID) {
-			return nil
-		}
-		// What a customer has for it would be left behind.
-		if has, err := q.ProductsOfProject(ctx, a.ID); err != nil {
-			return err
-		} else if len(has) > 0 {
-			return connect.NewError(connect.CodeFailedPrecondition,
-				a.Name+" belongs to what its customer has ("+strings.Join(has, ", ")+"): end that first, and keep the project")
-		}
-		details["name"] = a.Name
-		if a.CustomerID != nil {
-			org, err := q.GetCustomer(ctx, *a.CustomerID)
-			if err != nil {
-				return err
-			}
-			details["from"] = org.Name
-		}
-		now := s.cfg.Now()
-		if err := q.SetProjectCustomer(ctx, db.SetProjectCustomerParams{ID: a.ID, CustomerID: to, Now: now}); err != nil {
-			return err
-		}
-		if to != nil {
-			// Its domains go with it, as the staff say so.
-			if err := q.ClaimsOfMoved(ctx, db.ClaimsOfMovedParams{AccountID: a.ID, CustomerID: *to, Now: now}); err != nil {
-				return err
-			}
-		}
-		// Guests were let in by whoever had it.
-		if _, err := q.DeleteGuests(ctx, a.ID); err != nil {
-			return err
-		}
-		if err := q.RevokeProjectInvitations(ctx, db.RevokeProjectInvitationsParams{AccountID: &a.ID, Now: now}); err != nil {
-			return err
-		}
-		if err := s.record(ctx, q, by, audit.ActionProjectMoved, "hosting_account", a.ID, details); err != nil {
-			return err
-		}
-		if s.cfg.Events == nil {
-			return nil
-		}
-		// One of them may be new, and the other not (ADR-0052).
-		if err := s.projectChanged(ctx, tx, q, a.ID); err != nil {
-			return err
-		}
-		return s.cfg.Events.Publish(ctx, tx, jobs.Event{Type: EventProjectMoved, Subject: a.ID.String()})
+		return s.Move(ctx, tx, q, by.Principal, project, to)
 	})
 	if err != nil {
 		return nil, s.fail(ctx, "move a project", err)
 	}
 	return &customerv1.MoveProjectResponse{}, nil
+}
+
+// Move gives a project to a customer, or with nil to the host itself, in a transaction that has the
+// customer's lock.
+func (s *Service) Move(ctx context.Context, tx pgx.Tx, q *db.Queries, by *auth.Principal, project uuid.UUID, to *db.Organization) error {
+	a, err := q.LockHostingAccount(ctx, project)
+	if store.IsNotFound(err) || err == nil && a.RemovedAt != nil {
+		return errNoProject
+	}
+	if err != nil {
+		return err
+	}
+	if (to == nil) == (a.CustomerID == nil) && (to == nil || to.ID == *a.CustomerID) {
+		return nil
+	}
+	// What a customer has for it would be left behind.
+	if has, err := q.ProductsOfProject(ctx, a.ID); err != nil {
+		return err
+	} else if len(has) > 0 {
+		return connect.NewError(connect.CodeFailedPrecondition,
+			a.Name+" belongs to what its customer has ("+strings.Join(has, ", ")+"): end that first, and keep the project")
+	}
+	details := map[string]string{"name": a.Name}
+	var customer *uuid.UUID
+	if to != nil {
+		customer, details["to"] = &to.ID, to.Name
+	}
+	if a.CustomerID != nil {
+		org, err := q.GetCustomer(ctx, *a.CustomerID)
+		if err != nil {
+			return err
+		}
+		details["from"] = org.Name
+	}
+	now := s.cfg.Now()
+	if err := q.SetProjectCustomer(ctx, db.SetProjectCustomerParams{ID: a.ID, CustomerID: customer, Now: now}); err != nil {
+		return err
+	}
+	if to != nil {
+		// Its domains go with it, as the staff say so.
+		if err := q.ClaimsOfMoved(ctx, db.ClaimsOfMovedParams{AccountID: a.ID, CustomerID: to.ID, Now: now}); err != nil {
+			return err
+		}
+	}
+	// Guests were let in by whoever had it.
+	if _, err := q.DeleteGuests(ctx, a.ID); err != nil {
+		return err
+	}
+	if err := q.RevokeProjectInvitations(ctx, db.RevokeProjectInvitationsParams{AccountID: &a.ID, Now: now}); err != nil {
+		return err
+	}
+	if err := s.record(ctx, q, caller{by, auth.PeerAddr(ctx)}, audit.ActionProjectMoved, "hosting_account", a.ID, details); err != nil {
+		return err
+	}
+	if s.cfg.Events == nil {
+		return nil
+	}
+	// One of them may be new, and the other not (ADR-0052).
+	if err := s.projectChanged(ctx, tx, q, a.ID); err != nil {
+		return err
+	}
+	return s.cfg.Events.Publish(ctx, tx, jobs.Event{Type: EventProjectMoved, Subject: a.ID.String()})
 }
 
 func lockCustomer(ctx context.Context, q *db.Queries, id string) (db.Organization, error) {

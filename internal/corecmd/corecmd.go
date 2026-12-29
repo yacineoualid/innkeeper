@@ -46,6 +46,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/domains"
 	"github.com/yacineoualid/innkeeper/internal/download"
 	"github.com/yacineoualid/innkeeper/internal/edges"
+	"github.com/yacineoualid/innkeeper/internal/elsewhere"
 	"github.com/yacineoualid/innkeeper/internal/firewall"
 	"github.com/yacineoualid/innkeeper/internal/guard"
 	"github.com/yacineoualid/innkeeper/internal/hooks"
@@ -457,15 +458,17 @@ type services struct {
 	leaving *leaving.Service
 	// programs are those of others (ADR-0057).
 	programs *programs.Service
-	hooks    *hooks.Service
-	shop     *shop.Service
-	jobs     *jobs.Runner
-	nodes    *nodes.Service
-	hosting  *hosting.Service
-	backups  *backups.Service
-	moves    *moves.Service
-	setup    *setup.Service
-	monitor  *monitor.Service
+	// elsewhere is for those that sell what runs here (ADR-0065).
+	elsewhere *elsewhere.Service
+	hooks     *hooks.Service
+	shop      *shop.Service
+	jobs      *jobs.Runner
+	nodes     *nodes.Service
+	hosting   *hosting.Service
+	backups   *backups.Service
+	moves     *moves.Service
+	setup     *setup.Service
+	monitor   *monitor.Service
 
 	firewall  *firewall.Service
 	quota     *quota.Service
@@ -503,6 +506,7 @@ func (s *services) register(server *connect.Server, st *store.Store, log *slog.L
 	s.shop.Register(server)
 	s.ai.Register(server)
 	s.programs.Register(server)
+	s.elsewhere.Register(server)
 	s.hooks.Register(server)
 }
 
@@ -717,8 +721,9 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 		inside: inside,
 		advice: adviceSvc, sales: salesSvc, billing: billingSvc, reports: reportSvc, support: supportSvc, answers: answerSvc, domains: domainSvc, leaving: leavingSvc,
 		shop: shopSvc, programs: programs.New(st, programs.Config{PublicURL: o.publicURL, Keyring: keyring, Tell: noticeSvc.TellOwners}, log),
-		hooks: hooks.New(st, hooks.Config{PublicURL: o.publicURL, Keyring: keyring, Tell: noticeSvc.TellOwners}, log),
-		jobs:  runner, nodes: nodeSvc, hosting: hostingSvc, backups: backupSvc, moves: moveSvc, setup: setupSvc, monitor: monitorSvc, firewall: firewallSvc, guard: guardSvc, quota: quotaSvc, updates: updateSvc,
+		elsewhere: elsewhere.New(st, elsewhere.Config{PublicURL: o.publicURL, Hosting: hostingSvc, Move: customerSvc.Move}, log),
+		hooks:     hooks.New(st, hooks.Config{PublicURL: o.publicURL, Keyring: keyring, Tell: noticeSvc.TellOwners}, log),
+		jobs:      runner, nodes: nodeSvc, hosting: hostingSvc, backups: backupSvc, moves: moveSvc, setup: setupSvc, monitor: monitorSvc, firewall: firewallSvc, guard: guardSvc, quota: quotaSvc, updates: updateSvc,
 		access: accessSvc, customers: customerSvc, backIn: backInSvc, notices: noticeSvc,
 	}, nil
 }
