@@ -12,7 +12,8 @@ import { canCheckSystem, systemCheck } from "../lib/system.ts";
 // The exit check of P3 (docs/p3-plan.md, ADR-0058): a new server sells hosting to a stranger, as the
 // guide has it (docs/admin/first-sale.md). Then it goes on as a host's month does: the customer asks
 // something, their next bill comes and is not paid, the project is suspended, they pay, and it goes
-// on. The numbers have to say all of that. It needs a new server of its own, and its setup link.
+// on. The numbers have to say all of that. At last the host gets a second brand (ADR-0067), whose
+// customers must find nothing of the first. It needs a new server of its own, and its setup link.
 // The payment service, the relay, the bucket and the DNS are made up, as in the other checks.
 
 const host = {
@@ -29,6 +30,16 @@ const sites = "sites.hosted.iktest";
 const tilda = { name: "Tilda Example", email: "tilda@flowers.example" };
 /** What the letters to customers come from. */
 const from = `From: ${host.name} <panel@innkeeper.test>`;
+/** A second brand of the host, and who buys there. */
+const blue = {
+  name: "Blue Harbour Hosting",
+  host: "panel.blue.iktest",
+  email: "hello@blue.example",
+  sender: "noreply@blue.example",
+  names: ["ns1.blue.iktest", "ns2.blue.iktest"],
+  colour: "#1A5FB4",
+};
+const flora = { name: "Flora Example", email: "flora@petals.example", domain: "petals.iktest" };
 /** How long a sale may take, from the click on the button to a website that answers. */
 const mostSeconds = 60;
 /** The scripts on the server want a project's name. What they do before there is one has none. */
@@ -285,6 +296,99 @@ test("the numbers say all that", async () => {
   await expect(fact("Said that it helped")).toHaveText("100% of 1");
 });
 
+test("a second brand sells beside it, and its customers find nothing of the first", async ({
+  browser,
+}) => {
+  if (!sold) return test.skip(true, "nothing was sold");
+  test.setTimeout(20 * 60_000);
+  const first = new URL(settings.baseURL).host;
+  await addBrand();
+
+  buyer = await stranger(browser, `https://${blue.host}`);
+  const placed = await order(buyer, {
+    ...flora,
+    product,
+    begins: "With WordPress",
+    domain: "",
+    card: "4242 4242 4242 4242",
+  });
+  await buyer.getByRole("button", { name: "Set up my access" }).click();
+  await buyer.getByRole("button", { name: /passkey/ }).click();
+  await expect(buyer).toHaveURL(`https://${blue.host}/panel`);
+  await expect(buyer).toHaveTitle(new RegExp(blue.name));
+  await expect(buyer.getByRole("img", { name: blue.name }).first()).toBeVisible();
+  const invited = systemCheck("mail-line", ...nobody, flora.email, "://", "/invite#");
+  await buyer.goto(/https:\S+\/invite#token=[\w-]+/.exec(invited)?.[0] ?? "none");
+  await buyer.getByRole("button", { name: "Yes, it is mine" }).click();
+  await expect(buyer.getByText(/is your address now/)).toBeVisible();
+  await buyer.goto("/panel");
+  await buyer
+    .getByRole("list", { name: /projects/i })
+    .getByRole("link")
+    .click();
+  const about = (await buyer.getByText(/ \(UID \d+\)/).textContent()) ?? "";
+  const [, project = "none", uid = "0"] = /(\w+) \(UID (\d+)\)/.exec(about) ?? [];
+  const theirs = [project, uid] as const;
+
+  // Her domain gets the brand's name servers, and nobody reads the others.
+  systemCheck("dns-says", ...theirs, `mail.${flora.domain}`, "A", "198.18.53.55");
+  await openSection(buyer, "Domains");
+  await buyer.getByRole("button", { name: "Add a domain" }).click();
+  await buyer.getByLabel("Domain", { exact: true }).fill(flora.domain);
+  await buyer.getByRole("button", { name: "Look for its records" }).click();
+  const found = buyer.getByRole("region", { name: `Records of ${flora.domain}` });
+  await found.getByRole("button", { name: new RegExp(`^Add ${flora.domain}`) }).click();
+  const state = buyer.getByRole("heading", { name: flora.domain, exact: true }).locator("..");
+  await expect(state.getByText("Ready", { exact: true })).toBeVisible({ timeout: 4 * 60_000 });
+  systemCheck("dns-answers", ...theirs, flora.domain, "NS", ...blue.names.map((n) => `${n}.`));
+  for (const [i, name] of blue.names.entries()) {
+    await expect(buyer.getByLabel(`Name server ${i + 1}`, { exact: true })).toHaveValue(name);
+  }
+  systemCheck("dns-lead", ...theirs, flora.domain, ...blue.names);
+  await expect(async () => {
+    await buyer.getByRole("button", { name: "Look again" }).click();
+    await expect(buyer.getByRole("heading", { name: "This domain leads here" })).toBeVisible({
+      timeout: 3_000,
+    });
+  }).toPass({ timeout: 60_000 });
+
+  // She asks something, and reads who answers.
+  await asksAndHearsBack("A second website");
+
+  // What a visitor's browser makes of the pages: not only the first moment.
+  const visitor = await stranger(browser, `https://${blue.host}`);
+  for (const path of ["/", "/store", "/store/help", "/report", "/withdraw", "/sign-in"]) {
+    await visitor.goto(path);
+    await expect(visitor.locator("main")).toBeVisible();
+    await visitor.waitForLoadState("networkidle");
+    expect(await visitor.content(), `${path} of ${blue.name}`).not.toContain(first);
+    await expect(visitor.getByRole("img", { name: blue.name }).first()).toBeVisible();
+  }
+  await visitor.context().close();
+
+  systemCheck("brand-pages", ...theirs, blue.host, blue.name, first, host.name);
+  systemCheck("brand-pictures", ...theirs, blue.host, planted);
+  systemCheck(
+    ...["brand-emails", ...theirs, flora.email, `${blue.name} <${blue.sender}>`],
+    ...[blue.host, first, host.name, "6"],
+  );
+  systemCheck("brand-attacks", ...theirs, blue.host, first, "ada@example.com", flora.email);
+
+  // Whoever has to say something about her site finds the brand's page for it.
+  await page.goto("/console/accounts");
+  const item = entry(page, "Hosting accounts", project);
+  await item.getByRole("button", { name: `Suspend ${project}`, exact: true }).click();
+  const why = page.getByRole("form", { name: `Suspend ${project}` });
+  await why.getByLabel("Why").fill("A try");
+  await why.getByLabel("Write to the customer’s owners").uncheck();
+  await confirmed(
+    page,
+    () => why.getByRole("button", { name: `Suspend ${project}` }).click(),
+    item.getByText("Suspended", { exact: true }),
+  );
+  systemCheck("brand-stopped", ...theirs, placed.host, blue.host, first);
+});
+
 /** Has Innkeeper look at once for what is due, and not within the hour: it does when this is saved. */
 async function innkeeperLooks() {
   await page.goto("/console/sales/renewals");
@@ -300,6 +404,107 @@ const fact = (name: string) =>
     .locator("dl > div")
     .filter({ has: page.getByText(name, { exact: true }) })
     .locator("dd");
+
+/** Gives the host a second brand, with a look, a sender, names for the name servers, and a shop. */
+async function addBrand() {
+  // The host's own name servers, whose names the brand's are beside.
+  await page.goto("/console/settings");
+  await page.getByRole("button", { name: "Change Server identity" }).click();
+  await page.getByRole("radio", { name: "This installation" }).check();
+  await page
+    .getByRole("textbox", { name: "Name servers" })
+    .fill("ns1.host.iktest, ns2.host.iktest");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Saved.")).toBeVisible();
+
+  // Its status page is one for all, and has the name of whose address it is at.
+  await page.goto("/console/answers/status");
+  await page.getByRole("button", { name: "Show a status page" }).click();
+  await expect(page.getByRole("button", { name: "Something is wrong…" })).toBeVisible();
+
+  await page.goto("/console/brands");
+  await page.getByRole("button", { name: "Add a brand" }).click();
+  const names = page.getByRole("form", { name: "Another brand" });
+  await names.getByLabel("Name", { exact: true }).fill(blue.name);
+  await names.getByLabel("Address of its panel").fill(blue.host);
+  await names.getByLabel("Where its customers write to").fill(blue.email);
+  await names.getByRole("button", { name: "Add it" }).click();
+  const card = page
+    .getByRole("list", { name: "Brands" })
+    .getByRole("listitem")
+    .filter({
+      has: page.getByRole("heading", { name: blue.name }),
+    });
+  await expect(card.getByRole("list", { name: "Records to enter" })).toContainText(
+    settings.publicIPv4,
+  );
+  for (const name of [blue.host, ...blue.names]) {
+    systemCheck("dns-says", ...nobody, name, "A", settings.publicIPv4);
+  }
+  await expect(async () => {
+    await card.getByRole("button", { name: "Look again" }).click();
+    await expect(card.getByText("Leads here", { exact: true })).toBeVisible({ timeout: 3_000 });
+  }).toPass({ timeout: 90_000 });
+
+  await card.getByRole("button", { name: `Change the look of ${blue.name}` }).click();
+  const look = card.getByRole("form", { name: `Colour of ${blue.name}` });
+  await look.getByLabel("Colour", { exact: true }).fill(blue.colour);
+  for (const label of ["Logo", "Icon"]) {
+    const given = page.waitForResponse(/\/SetPicture$/);
+    await card.getByLabel(label, { exact: true }).setInputFiles({
+      name: "picture.png",
+      mimeType: "image/png",
+      buffer: await picture(label === "Logo" ? 220 : 96, label === "Logo" ? 72 : 96),
+    });
+    expect((await given).ok()).toBe(true);
+  }
+  await look.getByRole("button", { name: "Save the colour" }).click();
+  await expect(look).toHaveCount(0);
+
+  await card.getByRole("button", { name: `Change the emails of ${blue.name}` }).click();
+  const emails = card.getByRole("form", { name: `Emails of ${blue.name}` });
+  await emails.getByLabel("Its emails are from").fill(blue.sender);
+  await confirmed(
+    page,
+    () => emails.getByRole("button", { name: "Save" }).click(),
+    card.getByText(`Its emails come from ${blue.sender}, through your relay.`),
+  );
+  await emails.getByRole("button", { name: "Send a test" }).click();
+  await expect(emails.getByText("The relay took an email to ada@example.com.")).toBeVisible();
+  await emails.getByRole("button", { name: "Close" }).click();
+
+  await card.getByRole("button", { name: `Change the name servers of ${blue.name}` }).click();
+  const servers = card.getByRole("form", { name: `Name servers of ${blue.name}` });
+  await servers.getByLabel("Names of the name servers").fill(blue.names.join("\n"));
+  await servers.getByRole("button", { name: "Look where they lead" }).click();
+  await servers.getByRole("button", { name: "Use them" }).click();
+  await expect(card.getByText(`Its name servers are ${blue.names.join(" and ")}.`)).toBeVisible();
+
+  await card.getByRole("button", { name: `Open the shop of ${blue.name}` }).click();
+  await expect(card.getByText("Its shop is open while yours is.")).toBeVisible();
+}
+
+/** Words in the uploaded files that no visitor may get. */
+const planted = "drawn-at-home-by-Ada";
+/** A picture as a browser makes it, with words of ours behind it. */
+async function picture(width: number, height: number): Promise<Buffer> {
+  const url = await page.evaluate(
+    ([w, h]) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const pen = canvas.getContext("2d");
+      if (!pen) throw new Error("no canvas");
+      pen.fillStyle = "#1A5FB4";
+      pen.fillRect(0, 0, w, h);
+      pen.fillStyle = "#FFFFFF";
+      pen.fillRect(w / 4, h / 4, w / 2, h / 2);
+      return canvas.toDataURL("image/png");
+    },
+    [width, height] as [number, number],
+  );
+  return Buffer.concat([Buffer.from(url.split(",")[1] ?? "", "base64"), Buffer.from(planted)]);
+}
 
 /** Step 2: new sites get a name below a domain of the host's, whose DNS is at another provider. */
 async function addressesForNewSites() {
@@ -373,8 +578,7 @@ async function looksAtTheSite(browser: Browser, name: string) {
 }
 
 /** The customer asks for help in the panel, the host answers, and it helped. */
-async function asksAndHearsBack() {
-  const subject = "The name of my website";
+async function asksAndHearsBack(subject = "The name of my website") {
   const answer = "In WordPress, under Settings, General.";
   await buyer.goto("/panel/help");
   await buyer.getByRole("button", { name: "Ask for help" }).click();

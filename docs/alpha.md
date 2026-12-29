@@ -39,7 +39,7 @@ Until 1.0, there is no promise that these stay as they are. The [release notes](
 | **A try with real registrars** | Do not [sell domains](admin/selling-domains.md) to real customers yet. Hosting, with domains that they have already, is fine |
 | **PayPal outside Europe, and other payment services than Stripe** | Transfers, and payments that you write down |
 | **Paying by use**, such as traffic | A price for each month or year |
-| **Several shops or brands** on one server | One Innkeeper for each |
+| **Several firms that sell** on one server. [Several names](admin/brands.md) of one firm are fine | One Innkeeper for each |
 
 **Mail needs a server that may send it.** Its address needs a name that leads back to it, and a hoster who lets port 25 out. New addresses are distrusted for weeks, whatever one does. A [relay](admin/mail.md#through-a-relay) is the way round that.
 

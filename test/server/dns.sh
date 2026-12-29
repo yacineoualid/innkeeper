@@ -9,7 +9,7 @@
 #       server: a registry for the ending iktest, and a provider that has
 #       moved.iktest. The server asks a resolver that knows both. The server gets
 #       the address 192.0.2.10, as setup has it (setup.yaml)
-#   dns.sh dns-lead NAME UID DOMAIN here|old
+#   dns.sh dns-lead NAME UID DOMAIN here|old|NAMESERVER...
 #       somebody enters other name servers at the registrar
 #   dns.sh dns-says NAME UID DOMAIN TYPE DATA
 #       the old provider has one more record, for a name below iktest
@@ -184,9 +184,10 @@ dns_world() {
 }
 
 dns_lead() {
-	(($# == 2)) || usage
+	(($# >= 2)) || usage
 	local to="ns1.old.iktest ns2.old.iktest"
 	[[ $2 == here ]] && to="ns1.host.iktest ns2.host.iktest"
+	[[ $2 != *.* ]] || to="${*:2}"
 	sed -i "s/^lead $1 .*/lead $1 $to/" "$state/world"
 	ok "at the registry, $1 has the name servers $to"
 	# What Innkeeper asks, in its order: who is the registry, where it is, and what it

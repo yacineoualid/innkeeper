@@ -122,9 +122,9 @@ export async function closeShop(page: Page) {
   await expect(page.getByText(/^It is closed\./)).toBeVisible();
 }
 
-/** A browser of somebody who has never been here. */
-export async function stranger(browser: Browser): Promise<Page> {
-  const context = await browser.newContext({ baseURL: settings.baseURL });
+/** A browser of somebody who has never been here, at the address of the panel or of a brand. */
+export async function stranger(browser: Browser, at = settings.baseURL): Promise<Page> {
+  const context = await browser.newContext({ baseURL: at });
   const page = await context.newPage();
   await addVirtualAuthenticator(page);
   return page;
