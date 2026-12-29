@@ -35,6 +35,7 @@ var (
 	errNotFree    = connect.NewError(connect.CodeFailedPrecondition, "this name cannot be the address of a panel here: choose another one, or ask your host")
 	errTooOften   = connect.NewError(connect.CodeResourceExhausted, "the address has changed often in a short time, and each time all your customers need new passkeys: try again tomorrow")
 	errTheirs     = connect.NewError(connect.CodeFailedPrecondition, "this brand belongs to a reseller, and only their customers can have it")
+	errNoEmail    = connect.NewError(connect.CodeInvalidArgument, "enter an email address where the customers write to")
 	errRemains    = connect.NewError(connect.CodeFailedPrecondition, "some people have an account under this name and another one under yours with the same email address: they have to delete one of them first, under Your account")
 )
 
@@ -58,7 +59,10 @@ func (s *Service) resellerOf(ctx context.Context, id string) (*uuid.UUID, error)
 
 // checkResellers is what a reseller's brand has to be besides what every one has. It asks the DNS, so
 // it is called before a transaction.
-func (s *Service) checkResellers(ctx context.Context, reseller uuid.UUID, name, host string, moves bool) error {
+func (s *Service) checkResellers(ctx context.Context, reseller uuid.UUID, name, host, email string, moves bool) error {
+	if email == "" {
+		return errNoEmail // or their customers would read the host's, and write there
+	}
 	if plans.Held(ctx) {
 		// The first emails that somebody gets from here have the name on them.
 		for _, known := range []string{imitated.InText(name), imitated.InDomain(host)} {

@@ -82,6 +82,9 @@ func TestBrandOfAReseller(t *testing.T) {
 		h.code("for nobody", err, connect.CodeNotFound, "no reseller")
 	}
 
+	_, err = h.s.CreateBrand(h.staff, req(func(r *brandv1.CreateBrandRequest) { r.Email = "" }))
+	h.code("without an address to write to", err, connect.CodeInvalidArgument, "enter an email address")
+
 	res, err := h.s.CreateBrand(rosa, req(nil))
 	if err != nil {
 		t.Fatal(err)
@@ -135,7 +138,7 @@ func TestBrandOfAReseller(t *testing.T) {
 
 	// Another address has to lead here, too, and nobody can have it change all day.
 	change := func(host string) error {
-		_, err := h.s.ChangeBrand(rosa, &brandv1.ChangeBrandRequest{Id: b.GetId(), Name: "Rosas Hosting", Host: host})
+		_, err := h.s.ChangeBrand(rosa, &brandv1.ChangeBrandRequest{Id: b.GetId(), Name: "Rosas Hosting", Host: host, Email: "hello@rosa.example"})
 		return err
 	}
 	h.code("another address", change("new.rosa.example"), connect.CodeFailedPrecondition, "does not lead here yet")
@@ -164,7 +167,7 @@ func TestBrandNotInPlan(t *testing.T) {
 	h := newHarness(t)
 	rosa, agency, bakery := h.agency(false)
 	h.leads["panel.rosa.example"] = "203.0.113.5"
-	req := &brandv1.CreateBrandRequest{Name: "Rosa Hosting", Host: "panel.rosa.example", ResellerId: agency.String()}
+	req := &brandv1.CreateBrandRequest{Name: "Rosa Hosting", Host: "panel.rosa.example", Email: "hello@rosa.example", ResellerId: agency.String()}
 	_, err := h.s.CreateBrand(rosa, req)
 	h.code("Rosa", err, connect.CodeFailedPrecondition, "ask your host for it")
 	if h.brandOf(bakery) != "the first" {
@@ -188,7 +191,7 @@ func TestSenderOfAReseller(t *testing.T) {
 	h := newHarness(t)
 	rosa, agency, _ := h.agency(true)
 	h.leads["panel.rosa.example"] = "203.0.113.5"
-	res, err := h.s.CreateBrand(rosa, &brandv1.CreateBrandRequest{Name: "Rosa Hosting", Host: "panel.rosa.example", ResellerId: agency.String()})
+	res, err := h.s.CreateBrand(rosa, &brandv1.CreateBrandRequest{Name: "Rosa Hosting", Host: "panel.rosa.example", Email: "hello@rosa.example", ResellerId: agency.String()})
 	if err != nil {
 		t.Fatal(err)
 	}

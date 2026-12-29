@@ -294,7 +294,7 @@ func (s *Service) CreateBrand(ctx context.Context, req *brandv1.CreateBrandReque
 		return nil, s.fail(ctx, "add a brand", err)
 	}
 	if of != nil {
-		if err := s.checkResellers(ctx, *of, name, host, true); err != nil {
+		if err := s.checkResellers(ctx, *of, name, host, email, true); err != nil {
 			return nil, s.fail(ctx, "look where the address of a brand leads", err)
 		}
 	}
@@ -398,7 +398,7 @@ func (s *Service) ChangeBrand(ctx context.Context, req *brandv1.ChangeBrandReque
 	if of != nil {
 		now, err := s.Get(ctx, s.store.Queries(), id)
 		if err == nil {
-			err = s.checkResellers(ctx, *of, name, host, now.Host != host)
+			err = s.checkResellers(ctx, *of, name, host, email, now.Host != host)
 		}
 		if err != nil {
 			return nil, s.fail(ctx, "look where the address of a brand leads", err)
