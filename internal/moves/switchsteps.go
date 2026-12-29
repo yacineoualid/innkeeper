@@ -250,7 +250,7 @@ func (w *switching) fail(ctx context.Context, why string) error {
 // end ends it.
 func (w *switching) end(ctx context.Context, state, problem string) error {
 	held := false
-	err := w.s.store.Tx(ctx, func(q *db.Queries) error {
+	err := w.s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		if err := q.EndSwitch(ctx, db.EndSwitchParams{MoveID: w.m.ID, State: state, Problem: problem}); err != nil {
 			return err
 		}
@@ -271,16 +271,21 @@ func (w *switching) end(ctx context.Context, state, problem string) error {
 		if w.sw.Job != jobSwitch || w.sw.Cancelled {
 			return nil
 		}
-		if state == switchDone {
-			return q.SwitchWorked(ctx, w.sw.OldServerID)
-		}
 		var err error
-		held, err = q.SwitchDidNotWork(ctx, w.sw.OldServerID)
-		return err
+		if state == switchDone {
+			err = q.SwitchWorked(ctx, w.sw.OldServerID)
+		} else {
+			held, err = q.SwitchDidNotWork(ctx, w.sw.OldServerID)
+		}
+		if err != nil {
+			return err
+		}
+		return w.s.tellOfBatch(ctx, tx, q, w.sw, held)
 	})
 	if err != nil {
 		return err
 	}
+	w.s.wakeLooks()
 	w.s.log.InfoContext(ctx, "a switch ended", "move", w.m.ID, "job", w.sw.Job, "state", state, "problem", problem, "others_wait_for_a_person", held)
 	return nil
 }

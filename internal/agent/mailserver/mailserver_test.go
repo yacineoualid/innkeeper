@@ -409,6 +409,9 @@ func TestStore(t *testing.T) {
 	if u, err := s.Count("shop", "b1"); err != nil || u != (Use{Bytes: 5267, Messages: 4}) {
 		t.Errorf("counted %v, %v", u, err)
 	}
+	if n, err := s.CountSince("shop", "b1", time.Unix(1766620800, 0)); err != nil || n != 2 {
+		t.Errorf("%d since then, %v", n, err)
+	}
 
 	// A mailbox that is gone is put away, and deleted a week later.
 	want.Domains[0].Boxes = want.Domains[0].Boxes[1:]

@@ -95,7 +95,7 @@ Apache 2.4.58 as the old server with such a file, a small TLS server as the new 
 
 21. **Only those that lead to the old server change**: addresses to ours, an `MX` record with the old server's name to our mail server's, and the SPF record gets our address besides. Those for cPanel's own pages stay. What was there before is kept, for the way back.
 22. **The letter** has the same list, as a table of what is and what it shall be, for whoever has the DNS elsewhere. The staff sees it before it goes out, and can copy it if the project has no customer. A second one follows after a week, if nothing happened.
-23. **Name servers.** Zones on the old server end with it. The page counts how many domains still use them. Whoever has names of their own, such as `ns1.host.example`, gives those names the new server's address when all zones are here, and all domains follow at once. For the others, the letter names our name servers.
+23. **Name servers.** Zones on the old server end with it. The page counts how many domains still use them. Whoever has names of their own, such as `ns1.host.example`, gives those names the new server's address when all zones are here, and all domains follow at once. For the others, the letter names our name servers, but only for a domain whose zone is here: with an empty name server, the domain would be gone. For one without, it asks the customer to write to the host.
 
 ### Back again
 

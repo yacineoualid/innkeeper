@@ -40,6 +40,55 @@ func (q *Queries) AskedSwitchTask(ctx context.Context, arg AskedSwitchTaskParams
 	return err
 }
 
+const batchOfSwitch = `-- name: BatchOfSwitch :many
+SELECT w.move_id, w.state, w.problem, w.cancelled, w.job, w.here, m.account_name FROM switches w JOIN moves m ON m.id = w.move_id
+WHERE w.wanted_by = $1 AND w.wanted_at = $2 AND w.planned_at IS NOT NULL AND w.job = 'switch' ORDER BY m.account_name
+`
+
+type BatchOfSwitchParams struct {
+	WantedBy *uuid.UUID
+	WantedAt time.Time
+}
+
+type BatchOfSwitchRow struct {
+	MoveID      uuid.UUID
+	State       string
+	Problem     string
+	Cancelled   bool
+	Job         string
+	Here        bool
+	AccountName string
+}
+
+// All that somebody wanted at once, for the time that they chose.
+func (q *Queries) BatchOfSwitch(ctx context.Context, arg BatchOfSwitchParams) ([]BatchOfSwitchRow, error) {
+	rows, err := q.db.Query(ctx, batchOfSwitch, arg.WantedBy, arg.WantedAt)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []BatchOfSwitchRow{}
+	for rows.Next() {
+		var i BatchOfSwitchRow
+		if err := rows.Scan(
+			&i.MoveID,
+			&i.State,
+			&i.Problem,
+			&i.Cancelled,
+			&i.Job,
+			&i.Here,
+			&i.AccountName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const beginSwitch = `-- name: BeginSwitch :execrows
 UPDATE switches SET state = 'running', not_before = NULL, step = $1, step_at = $2, task = gen_random_uuid(), asked_at = NULL,
     known_problems = '{}', renewal = gen_random_uuid(), renewal_asked_at = NULL,
@@ -81,6 +130,42 @@ func (q *Queries) CancelSwitches(ctx context.Context, ids []uuid.UUID) ([]uuid.U
 			return nil, err
 		}
 		items = append(items, move_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const domainsOfOldServer = `-- name: DomainsOfOldServer :many
+SELECT w.move_id, w.domains, w.letter_for, w.letter_at FROM switches w WHERE w.old_server_id = $1 AND w.here AND w.domains IS NOT NULL
+`
+
+type DomainsOfOldServerRow struct {
+	MoveID    uuid.UUID
+	Domains   []byte
+	LetterFor string
+	LetterAt  *time.Time
+}
+
+func (q *Queries) DomainsOfOldServer(ctx context.Context, oldServerID uuid.UUID) ([]DomainsOfOldServerRow, error) {
+	rows, err := q.db.Query(ctx, domainsOfOldServer, oldServerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DomainsOfOldServerRow{}
+	for rows.Next() {
+		var i DomainsOfOldServerRow
+		if err := rows.Scan(
+			&i.MoveID,
+			&i.Domains,
+			&i.LetterFor,
+			&i.LetterAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -154,7 +239,7 @@ func (q *Queries) FetchNow(ctx context.Context, arg FetchNowParams) (int64, erro
 }
 
 const getSwitch = `-- name: GetSwitch :one
-SELECT move_id, old_server_id, job, state, problem, notes, wanted_by, wanted_at, not_before, cancelled, step, step_at, task, asked_at, renewal, renewal_asked_at, paused_at, paused_until, unpaused_at, known_problems, zones, zones_at, ready_at, noticed_at, changes, led, here, switched_at, back_at FROM switches WHERE move_id = $1
+SELECT move_id, old_server_id, job, state, problem, notes, wanted_by, wanted_at, not_before, cancelled, step, step_at, task, asked_at, renewal, renewal_asked_at, paused_at, paused_until, unpaused_at, known_problems, zones, zones_at, ready_at, noticed_at, changes, led, here, switched_at, back_at, domains, domains_at, letter_for, letter_at, letter_again_at, planned_at FROM switches WHERE move_id = $1
 `
 
 func (q *Queries) GetSwitch(ctx context.Context, moveID uuid.UUID) (Switch, error) {
@@ -190,6 +275,12 @@ func (q *Queries) GetSwitch(ctx context.Context, moveID uuid.UUID) (Switch, erro
 		&i.Here,
 		&i.SwitchedAt,
 		&i.BackAt,
+		&i.Domains,
+		&i.DomainsAt,
+		&i.LetterFor,
+		&i.LetterAt,
+		&i.LetterAgainAt,
+		&i.PlannedAt,
 	)
 	return i, err
 }
@@ -204,6 +295,19 @@ func (q *Queries) GoOnWithSwitches(ctx context.Context, id uuid.UUID) (int64, er
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const lastLedVisitor = `-- name: LastLedVisitor :one
+SELECT s.led_at FROM sites s JOIN moves m ON m.account_id = s.account_id
+WHERE m.old_server_id = $1 AND m.state <> 'given_up' AND s.removed_at IS NULL AND s.led_at IS NOT NULL ORDER BY s.led_at DESC LIMIT 1
+`
+
+// When the last visitor came by way of an old server.
+func (q *Queries) LastLedVisitor(ctx context.Context, oldServerID *uuid.UUID) (*time.Time, error) {
+	row := q.db.QueryRow(ctx, lastLedVisitor, oldServerID)
+	var led_at *time.Time
+	err := row.Scan(&led_at)
+	return led_at, err
 }
 
 const ledProjects = `-- name: LedProjects :many
@@ -324,7 +428,7 @@ func (q *Queries) ListSwitches(ctx context.Context, ids []uuid.UUID) ([]ListSwit
 }
 
 const lockSwitch = `-- name: LockSwitch :one
-SELECT move_id, old_server_id, job, state, problem, notes, wanted_by, wanted_at, not_before, cancelled, step, step_at, task, asked_at, renewal, renewal_asked_at, paused_at, paused_until, unpaused_at, known_problems, zones, zones_at, ready_at, noticed_at, changes, led, here, switched_at, back_at FROM switches WHERE move_id = $1 FOR UPDATE
+SELECT move_id, old_server_id, job, state, problem, notes, wanted_by, wanted_at, not_before, cancelled, step, step_at, task, asked_at, renewal, renewal_asked_at, paused_at, paused_until, unpaused_at, known_problems, zones, zones_at, ready_at, noticed_at, changes, led, here, switched_at, back_at, domains, domains_at, letter_for, letter_at, letter_again_at, planned_at FROM switches WHERE move_id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockSwitch(ctx context.Context, moveID uuid.UUID) (Switch, error) {
@@ -360,8 +464,68 @@ func (q *Queries) LockSwitch(ctx context.Context, moveID uuid.UUID) (Switch, err
 		&i.Here,
 		&i.SwitchedAt,
 		&i.BackAt,
+		&i.Domains,
+		&i.DomainsAt,
+		&i.LetterFor,
+		&i.LetterAt,
+		&i.LetterAgainAt,
+		&i.PlannedAt,
 	)
 	return i, err
+}
+
+const lookAgainAtDomains = `-- name: LookAgainAtDomains :many
+UPDATE switches SET domains_at = NULL WHERE move_id = ANY ($1::uuid[]) AND zones_at IS NOT NULL RETURNING move_id
+`
+
+func (q *Queries) LookAgainAtDomains(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, lookAgainAtDomains, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var move_id uuid.UUID
+		if err := rows.Scan(&move_id); err != nil {
+			return nil, err
+		}
+		items = append(items, move_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const mailDomainKeys = `-- name: MailDomainKeys :many
+SELECT name, selector, public_key FROM mail_domains WHERE account_id = $1 AND removed_at IS NULL ORDER BY name
+`
+
+type MailDomainKeysRow struct {
+	Name      string
+	Selector  string
+	PublicKey string
+}
+
+func (q *Queries) MailDomainKeys(ctx context.Context, accountID uuid.UUID) ([]MailDomainKeysRow, error) {
+	rows, err := q.db.Query(ctx, mailDomainKeys, accountID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []MailDomainKeysRow{}
+	for rows.Next() {
+		var i MailDomainKeysRow
+		if err := rows.Scan(&i.Name, &i.Selector, &i.PublicKey); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const mailDomainsLed = `-- name: MailDomainsLed :many
@@ -467,6 +631,17 @@ func (q *Queries) OpenSwitches(ctx context.Context, now time.Time) ([]OpenSwitch
 	return items, nil
 }
 
+const organizationName = `-- name: OrganizationName :one
+SELECT name FROM organizations WHERE id = $1
+`
+
+func (q *Queries) OrganizationName(ctx context.Context, id uuid.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, organizationName, id)
+	var name string
+	err := row.Scan(&name)
+	return name, err
+}
+
 const projectToCome = `-- name: ProjectToCome :one
 SELECT (SELECT count(*) FROM sites s LEFT JOIN node_objects o ON o.node_id = a.node_id AND o.kind = 'site' AND o.object_id = s.id AND NOT o.deleted
         WHERE s.account_id = a.id AND s.removed_at IS NULL AND COALESCE(o.observed_generation < s.generation, true))
@@ -482,6 +657,45 @@ func (q *Queries) ProjectToCome(ctx context.Context, id uuid.UUID) (int32, error
 	var to_come int32
 	err := row.Scan(&to_come)
 	return to_come, err
+}
+
+const secondSwitchLetterSent = `-- name: SecondSwitchLetterSent :exec
+UPDATE switches SET letter_again_at = $1::timestamptz WHERE move_id = $2
+`
+
+type SecondSwitchLetterSentParams struct {
+	Now    time.Time
+	MoveID uuid.UUID
+}
+
+func (q *Queries) SecondSwitchLetterSent(ctx context.Context, arg SecondSwitchLetterSentParams) error {
+	_, err := q.db.Exec(ctx, secondSwitchLetterSent, arg.Now, arg.MoveID)
+	return err
+}
+
+const secondSwitchLetters = `-- name: SecondSwitchLetters :many
+SELECT move_id FROM switches WHERE here AND letter_at < $1::timestamptz AND letter_again_at IS NULL AND domains_at > letter_at ORDER BY letter_at LIMIT 20
+`
+
+// Accounts whose customers got a letter some time ago, and that were looked at since.
+func (q *Queries) SecondSwitchLetters(ctx context.Context, before time.Time) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, secondSwitchLetters, before)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var move_id uuid.UUID
+		if err := rows.Scan(&move_id); err != nil {
+			return nil, err
+		}
+		items = append(items, move_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const switchBack = `-- name: SwitchBack :exec
@@ -524,6 +738,27 @@ func (q *Queries) SwitchDidNotWork(ctx context.Context, id uuid.UUID) (bool, err
 	return switches_held, err
 }
 
+const switchDomains = `-- name: SwitchDomains :exec
+UPDATE switches SET domains = $1, domains_at = $2::timestamptz, letter_for = $3 WHERE move_id = $4
+`
+
+type SwitchDomainsParams struct {
+	Domains   []byte
+	Now       time.Time
+	LetterFor string
+	MoveID    uuid.UUID
+}
+
+func (q *Queries) SwitchDomains(ctx context.Context, arg SwitchDomainsParams) error {
+	_, err := q.db.Exec(ctx, switchDomains,
+		arg.Domains,
+		arg.Now,
+		arg.LetterFor,
+		arg.MoveID,
+	)
+	return err
+}
+
 const switchFreed = `-- name: SwitchFreed :exec
 UPDATE switches SET led = NULL WHERE move_id = $1 AND state = 'running'
 `
@@ -534,7 +769,7 @@ func (q *Queries) SwitchFreed(ctx context.Context, moveID uuid.UUID) error {
 }
 
 const switchHere = `-- name: SwitchHere :exec
-UPDATE switches SET here = true, switched_at = $1, back_at = NULL WHERE move_id = $2 AND state = 'running'
+UPDATE switches SET here = true, switched_at = $1, back_at = NULL, domains_at = NULL, letter_at = NULL, letter_again_at = NULL WHERE move_id = $2 AND state = 'running'
 `
 
 type SwitchHereParams struct {
@@ -574,6 +809,20 @@ type SwitchLedParams struct {
 
 func (q *Queries) SwitchLed(ctx context.Context, arg SwitchLedParams) error {
 	_, err := q.db.Exec(ctx, switchLed, arg.Led, arg.UnpausedAt, arg.MoveID)
+	return err
+}
+
+const switchLetterSent = `-- name: SwitchLetterSent :exec
+UPDATE switches SET letter_at = $1::timestamptz WHERE move_id = $2
+`
+
+type SwitchLetterSentParams struct {
+	Now    time.Time
+	MoveID uuid.UUID
+}
+
+func (q *Queries) SwitchLetterSent(ctx context.Context, arg SwitchLetterSentParams) error {
+	_, err := q.db.Exec(ctx, switchLetterSent, arg.Now, arg.MoveID)
 	return err
 }
 
@@ -708,12 +957,53 @@ func (q *Queries) SwitchesOfServerRun(ctx context.Context, oldServerID uuid.UUID
 	return exists, err
 }
 
+const switchesToLookAt = `-- name: SwitchesToLookAt :many
+SELECT w.move_id FROM switches w JOIN moves m ON m.id = w.move_id
+WHERE m.account_id IS NOT NULL AND w.zones_at IS NOT NULL AND (w.domains_at IS NULL OR w.domains_at < w.zones_at
+    OR w.here AND w.domains_at < (CASE WHEN w.switched_at > $1::timestamptz THEN $2::timestamptz ELSE $3::timestamptz END))
+ORDER BY w.domains_at NULLS FIRST, w.move_id LIMIT $4
+`
+
+type SwitchesToLookAtParams struct {
+	Lately time.Time
+	Often  time.Time
+	Seldom time.Time
+	Most   int32
+}
+
+// Accounts whose domains are to be looked at: those whose records were read since, and those that
+// were switched over, often at first and later twice a day.
+func (q *Queries) SwitchesToLookAt(ctx context.Context, arg SwitchesToLookAtParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, switchesToLookAt,
+		arg.Lately,
+		arg.Often,
+		arg.Seldom,
+		arg.Most,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var move_id uuid.UUID
+		if err := rows.Scan(&move_id); err != nil {
+			return nil, err
+		}
+		items = append(items, move_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const wantSwitch = `-- name: WantSwitch :execrows
 
-INSERT INTO switches (move_id, old_server_id, job, wanted_by, wanted_at, not_before)
-VALUES ($1, $2, $3, $4, $5, $6)
+INSERT INTO switches (move_id, old_server_id, job, wanted_by, wanted_at, not_before, planned_at)
+VALUES ($1, $2, $3, $4, $5, $6, $6)
 ON CONFLICT (move_id) DO UPDATE SET job = excluded.job, state = 'waiting', problem = '', notes = '{}', wanted_by = excluded.wanted_by, wanted_at = excluded.wanted_at,
-    not_before = excluded.not_before, cancelled = false, step = '', step_at = NULL, old_server_id = excluded.old_server_id
+    not_before = excluded.not_before, planned_at = excluded.planned_at, cancelled = false, step = '', step_at = NULL, old_server_id = excluded.old_server_id
 WHERE switches.state <> 'running' AND (switches.state <> 'waiting' OR switches.job IN ('read', 'ready') OR excluded.job IN ('switch', 'lead', 'back'))
 `
 
@@ -743,4 +1033,54 @@ func (q *Queries) WantSwitch(ctx context.Context, arg WantSwitchParams) (int64, 
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const whoNeedsOldServer = `-- name: WhoNeedsOldServer :one
+SELECT count(*) FILTER (WHERE m.state <> 'live') AS not_live, count(*) FILTER (WHERE a.led_from <> '{}') AS led
+FROM moves m LEFT JOIN hosting_accounts a ON a.id = m.account_id AND a.removed_at IS NULL
+WHERE m.old_server_id = $1 AND m.state <> 'given_up'
+`
+
+type WhoNeedsOldServerRow struct {
+	NotLive int64
+	Led     int64
+}
+
+// Who still needs an old server: accounts that are not live here, and projects that it leads
+// visitors to.
+func (q *Queries) WhoNeedsOldServer(ctx context.Context, oldServerID *uuid.UUID) (WhoNeedsOldServerRow, error) {
+	row := q.db.QueryRow(ctx, whoNeedsOldServer, oldServerID)
+	var i WhoNeedsOldServerRow
+	err := row.Scan(&i.NotLive, &i.Led)
+	return i, err
+}
+
+const zonesHere = `-- name: ZonesHere :many
+SELECT name FROM zones WHERE account_id = $1 AND name = ANY ($2::text[]) AND removed_at IS NULL
+`
+
+type ZonesHereParams struct {
+	AccountID uuid.UUID
+	Names     []string
+}
+
+// Those of these domains whose zone is here, in the project.
+func (q *Queries) ZonesHere(ctx context.Context, arg ZonesHereParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, zonesHere, arg.AccountID, arg.Names)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		items = append(items, name)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

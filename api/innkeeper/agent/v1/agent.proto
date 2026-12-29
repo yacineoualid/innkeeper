@@ -729,6 +729,7 @@ message AgentRequest {
     ReadComparisonRequest read_comparison = 80;
     StartOldTaskRequest start_old_task = 81;
     ReadOldTaskRequest read_old_task = 82;
+    CountWrittenRequest count_written = 83;
   }
 }
 
@@ -809,6 +810,7 @@ message AgentResponse {
     ReadComparisonResponse read_comparison = 80;
     StartOldTaskResponse start_old_task = 81;
     ReadOldTaskResponse read_old_task = 82;
+    CountWrittenResponse count_written = 83;
   }
 }
 
@@ -3469,6 +3471,24 @@ message FreeOldAccount {
 }
 
 message StartOldTaskResponse {}
+
+// CountWrittenRequest asks what was written into a project since some time (ADR-0064).
+message CountWrittenRequest {
+  string account = 1;
+  int64 since_unix = 2;
+  // The IDs of its mailboxes.
+  repeated string mailboxes = 3;
+}
+
+message CountWrittenResponse {
+  // Files that were made or changed since then, and the latest of them, as paths from the home.
+  uint64 files = 1;
+  repeated string examples = 2;
+  // The names of databases with tables that were written to, as far as MariaDB knows.
+  repeated string databases = 3;
+  // How many messages of each mailbox are newer, by the order in which they were asked for.
+  repeated uint64 messages = 4;
+}
 
 // ReadOldTaskRequest asks for what came of it. The answer is NOT_FOUND if the server does
 // not know it: it keeps the latest ones.

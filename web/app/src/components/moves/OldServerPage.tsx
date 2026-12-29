@@ -28,11 +28,18 @@ import { compares } from "../../lib/comparisons.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
 import { formatBytes } from "../../lib/nodes.ts";
-import { describeOldServer, oldServerGoesOn, packageWords, under } from "../../lib/oldServers.ts";
+import {
+  describeOldServer,
+  oldServerGoesOn,
+  packageWords,
+  switches,
+  under,
+} from "../../lib/oldServers.ts";
 import { useAction } from "../domains/useAction.ts";
 import { CopyField } from "../panel/CopyField.tsx";
 import { useHasPlans } from "../plans/PlanChoice.tsx";
 import { OldAccounts } from "./OldAccounts.tsx";
+import { nobodyNeeds, StillNeeded, SwitchesHeld } from "./StillNeeded.tsx";
 
 /** An old server: how it is connected, what it has, and how that comes here (ADR-0063). */
 export function OldServerPage({ id }: { id: string }) {
@@ -41,7 +48,7 @@ export function OldServerPage({ id }: { id: string }) {
     { id },
     {
       refetchInterval: (query) =>
-        oldServerGoesOn(query.state.data?.server)
+        oldServerGoesOn(query.state.data?.server) || switches(query.state.data?.accounts)
           ? 2_000
           : query.state.data?.accounts.some((a) => compares(a.move?.comparison))
             ? 5_000
@@ -76,10 +83,12 @@ export function OldServerPage({ id }: { id: string }) {
       ) : (
         <Steps server={s} onChange={refetch} />
       )}
+      {s.switchesHeld && <SwitchesHeld id={s.id} onChange={refetch} />}
       {data.accounts.length > 0 && (
         <>
           <Packages data={data} onChange={refetch} />
           <OldAccounts data={data} onChange={refetch} />
+          <StillNeeded data={data} onChange={refetch} />
         </>
       )}
       {s.confirmedAt && (
@@ -94,7 +103,11 @@ export function OldServerPage({ id }: { id: string }) {
           )}
         </>
       )}
-      <Forget server={s} onChange={refetch} />
+      <Forget
+        server={s}
+        led={data.need && !nobodyNeeds(data.need) ? data.need.led : 0}
+        onChange={refetch}
+      />
     </>
   );
 }
@@ -489,7 +502,16 @@ function Queue({ server: s, onChange }: { server: OldServer; onChange: () => Pro
   );
 }
 
-function Forget({ server: s, onChange }: { server: OldServer; onChange: () => Promise<unknown> }) {
+function Forget({
+  server: s,
+  led,
+  onChange,
+}: {
+  server: OldServer;
+  /** How many accounts it still leads here, unless nobody needs that any more. */
+  led: number;
+  onChange: () => Promise<unknown>;
+}) {
   const client = createClient(OldServerService, useTransport());
   const navigate = useNavigate();
   const { busy, error, run } = useAction(onChange);
@@ -522,6 +544,13 @@ function Forget({ server: s, onChange }: { server: OldServer; onChange: () => Pr
         </>
       }
     >
+      {led > 0 && (
+        <Notice tone="warning" title="Somebody still needs it">
+          It leads visitors and mail of {led} {led === 1 ? "account" : "accounts"} here, and goes on
+          with that. But Innkeeper can go back to it no more, and no longer looks where their
+          domains lead.
+        </Notice>
+      )}
       {error && <Notice tone="danger">{error}</Notice>}
     </Dialog>
   );

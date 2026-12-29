@@ -156,6 +156,15 @@ func (s switches) getSwitch(ctx context.Context, r db.GetMoveRow) (*movesv1.GetS
 			out.Obstacles = append(out.Obstacles, &movesv1.SwitchObstacle{Kind: one.kind, Stops: one.stops, Text: one.text})
 		}
 	}
+	a, err := q.GetHostingAccount(ctx, *m.AccountID)
+	if err != nil {
+		return nil, err
+	}
+	if a.CustomerID != nil {
+		if out.CustomerName, err = q.OrganizationName(ctx, *a.CustomerID); err != nil {
+			return nil, err
+		}
+	}
 	if len(rows) == 0 {
 		return out, nil
 	}
@@ -178,6 +187,13 @@ func (s switches) getSwitch(ctx context.Context, r db.GetMoveRow) (*movesv1.GetS
 		}
 	}
 	out.Records = recordMessages(changes)
+	looks, err := readLooks(sw.Domains)
+	if err != nil {
+		return nil, err
+	}
+	out.Domains, out.LookedAt, out.LetterAt, out.LetterAgainAt = domainMessages(looks, f.mail), timeOf(sw.DomainsAt), timeOf(sw.LetterAt), timeOf(sw.LetterAgainAt)
+	others, leaves := elsewhere(f, z, looks)
+	out.LetterNeeded = sw.Here && len(others)+len(leaves) > 0
 	if sw.ZonesAt != nil {
 		for _, d := range f.manifest.Domains {
 			if !slices.ContainsFunc(z.Zones, func(o oldserver.Zone) bool { return d.Name == o.Name || strings.HasSuffix(d.Name, "."+o.Name) }) {
@@ -195,16 +211,24 @@ func recordMessages(changes []oldserver.Change) []*movesv1.SwitchRecord {
 	for _, c := range changes {
 		m := &movesv1.SwitchRecord{}
 		if c.Before != nil {
-			m.Name, m.Type, m.Before = c.Before.Name, c.Before.Type, strings.Join(c.Before.Data, " ")
+			m.Name, m.Type, m.Before = c.Before.Name, c.Before.Type, dataOf(c.Before)
 		}
 		if c.After != nil {
-			m.Name, m.Type, m.After = c.After.Name, c.After.Type, strings.Join(c.After.Data, " ")
+			m.Name, m.Type, m.After = c.After.Name, c.After.Type, dataOf(c.After)
 		}
 		if m.GetBefore() != m.GetAfter() {
 			out = append(out, m)
 		}
 	}
 	return out
+}
+
+// dataOf is what a record says. The pieces of a text belong together as they are.
+func dataOf(r *oldserver.Record) string {
+	if r.Type == "TXT" {
+		return strings.Join(r.Data, "")
+	}
+	return strings.Join(r.Data, " ")
 }
 
 // obstacle is something that stands in the way of a switch, or that one wants to know before.

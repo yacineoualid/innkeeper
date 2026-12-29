@@ -37,6 +37,10 @@ type facts struct {
 	// v4 and v6 are our server's addresses, and mailHost its mail server's name.
 	v4, v6   netip.Addr
 	mailHost string
+	// keys sign the mail of its domains here: others look for them in the DNS. senders are
+	// what an SPF record needs besides our address.
+	keys    []oldserver.Record
+	senders []string
 }
 
 func (s *Service) facts(ctx context.Context, q *db.Queries, m db.Move) (f facts, err error) {
@@ -87,8 +91,34 @@ func (s *Service) facts(ctx context.Context, q *db.Queries, m db.Move) (f facts,
 			f.v6 = a
 		}
 	}
-	f.mailHost, err = hosting.MailHost(ctx, q, m.NodeID)
-	return f, err
+	if f.mailHost, err = hosting.MailHost(ctx, q, m.NodeID); err != nil || m.AccountID == nil {
+		return f, err
+	}
+	keys, senders, err := hosting.MailKeys(ctx, q, *m.AccountID)
+	if err != nil {
+		return f, err
+	}
+	for _, d := range f.mail {
+		if k, ok := keys[d]; ok {
+			f.keys = append(f.keys, oldserver.Record{Name: k.Name, Type: k.Type, TTL: 3600, Data: oldserver.Texts(k.Data)})
+		}
+	}
+	f.senders = senders
+	return f, nil
+}
+
+// target is where the records of its domains are to lead, if these get mail here.
+func (f facts) target(old oldserver.Names, mail []string) oldserver.Target {
+	t := oldserver.Target{Old: old, V4: f.v4, V6: f.v6, MailHost: f.mailHost, Mail: map[string]bool{}, Senders: f.senders}
+	for _, d := range mail {
+		t.Mail[d] = true
+		for _, k := range f.keys {
+			if strings.HasSuffix(k.Name, "._domainkey."+d) {
+				t.Add = append(t.Add, k)
+			}
+		}
+	}
+	return t
 }
 
 // to is the address that the old server leads to.
@@ -122,13 +152,22 @@ func pack(v any) ([]byte, error) {
 
 // changes are what a switch changes in the zones.
 func (z zoned) changes(f facts) []oldserver.Change {
-	t := oldserver.Target{Old: z.Names, V4: f.v4, V6: f.v6, MailHost: f.mailHost, Mail: map[string]bool{}}
-	for _, d := range f.mail {
-		t.Mail[d] = true
-	}
+	t := f.target(z.Names, z.mailHere(f))
 	var out []oldserver.Change
 	for _, one := range z.Zones {
 		out = append(out, one.Changes(t)...)
+	}
+	return out
+}
+
+// mailHere are the domains whose mail is to come here: those whose mail comes to the old server,
+// and those that it leads on already.
+func (z zoned) mailHere(f facts) []string {
+	out := z.mailThere(f)
+	for _, d := range f.led {
+		if !slices.Contains(out, d) {
+			out = append(out, d)
+		}
 	}
 	return out
 }

@@ -23,12 +23,14 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/hosting"
 	"github.com/yacineoualid/innkeeper/internal/hosting/database"
+	"github.com/yacineoualid/innkeeper/internal/hosting/suspend"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/migrate/cpmove"
 	"github.com/yacineoualid/innkeeper/internal/migrate/cpmovetest"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
 	"github.com/yacineoualid/innkeeper/internal/secrets"
 	"github.com/yacineoualid/innkeeper/internal/store"
+	"github.com/yacineoualid/innkeeper/internal/store/db"
 	"github.com/yacineoualid/innkeeper/internal/store/storetest"
 )
 
@@ -62,6 +64,11 @@ type bed struct {
 	both bothBed
 	// over is what happens on the old server (switches_test.go).
 	over overBed
+	// dns is what the internet says of domains, and letters are what was sent, to whom.
+	dns      madeUpDNS
+	letters  []string
+	language string
+	noEmails bool
 }
 
 func newBed(t *testing.T) *bed {
@@ -78,8 +85,23 @@ func newBed(t *testing.T) *bed {
 	if err != nil {
 		t.Fatal(err)
 	}
-	projects := hosting.New(b.st, nodeSvc, noEvents{}, hosting.Config{Now: clock, Keyring: keyring}, log)
-	b.s = New(b.st, Config{Keyring: keyring, Ask: b.agent, Projects: projects, Filled: func() { b.filled++ }, Now: clock}, log)
+	b.dns = madeUpDNS{}
+	projects := hosting.New(b.st, nodeSvc, noEvents{}, hosting.Config{Now: clock, Keyring: keyring, Resolver: b.dns, MX: b.dns, Domains: b.dns}, log)
+	b.s = New(b.st, Config{
+		Keyring: keyring, Ask: b.agent, Projects: projects, Filled: func() { b.filled++ }, Now: clock, PublicURL: "https://panel.host.example", Location: time.UTC,
+		Emails: func(context.Context, *db.Queries) (bool, error) { return !b.noEmails, nil },
+		Tell: func(_ context.Context, _ pgx.Tx, _ *db.Queries, customer uuid.UUID, subject, text string) (bool, error) {
+			b.letters = append(b.letters, customer.String()+"\n"+subject+"\n\n"+text)
+			return true, nil
+		},
+		TellStaff: func(_ context.Context, _ pgx.Tx, _ *db.Queries, user uuid.UUID, subject, text string) (bool, error) {
+			b.letters = append(b.letters, user.String()+"\n"+subject+"\n\n"+text)
+			return true, nil
+		},
+		Host: func(context.Context, *db.Queries, uuid.UUID) (suspend.Host, error) {
+			return suspend.Host{Name: "Blue Host", Email: "help@host.example", Language: b.language}, nil
+		},
+	}, log)
 	if err := b.st.Pool().QueryRow(t.Context(), `INSERT INTO users (email, name, webauthn_handle, created_at) VALUES ('owner@example.com', 'Olive Owner', 'h', now()) RETURNING id`).Scan(&b.id); err != nil {
 		t.Fatal(err)
 	}

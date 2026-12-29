@@ -122,6 +122,8 @@ type accounts struct {
 	compares *comparisons
 	// oldTasks are what is done on old servers when accounts are switched over.
 	oldTasks *oldTasks
+	// written counts what is new in projects.
+	written *writtenCount
 	// checks look for harmful files (ADR-0041); nil for none.
 	checks *fileChecks
 	// objects are the node's, and requeue has one looked at again (useDesired,
@@ -237,6 +239,11 @@ func (a *accounts) answer(ctx context.Context, req *agentv1.AgentRequest) (*agen
 	}
 	if a.old != nil {
 		if resp, ok := a.old.answer(ctx, req); ok {
+			return resp, true
+		}
+	}
+	if a.written != nil {
+		if resp, ok := a.written.answer(ctx, req); ok {
 			return resp, true
 		}
 	}

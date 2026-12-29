@@ -3,10 +3,10 @@
 
 -- name: WantSwitch :execrows
 -- What is wanted for an account. Nothing under way is disturbed, and what waits is replaced.
-INSERT INTO switches (move_id, old_server_id, job, wanted_by, wanted_at, not_before)
-VALUES (@move_id, @old_server_id, @job, @wanted_by, @now, sqlc.narg('not_before'))
+INSERT INTO switches (move_id, old_server_id, job, wanted_by, wanted_at, not_before, planned_at)
+VALUES (@move_id, @old_server_id, @job, @wanted_by, @now, sqlc.narg('not_before'), sqlc.narg('not_before'))
 ON CONFLICT (move_id) DO UPDATE SET job = excluded.job, state = 'waiting', problem = '', notes = '{}', wanted_by = excluded.wanted_by, wanted_at = excluded.wanted_at,
-    not_before = excluded.not_before, cancelled = false, step = '', step_at = NULL, old_server_id = excluded.old_server_id
+    not_before = excluded.not_before, planned_at = excluded.planned_at, cancelled = false, step = '', step_at = NULL, old_server_id = excluded.old_server_id
 -- Whoever only wants to read the records does not take a switch at night back.
 WHERE switches.state <> 'running' AND (switches.state <> 'waiting' OR switches.job IN ('read', 'ready') OR excluded.job IN ('switch', 'lead', 'back'));
 
@@ -71,7 +71,7 @@ UPDATE switches SET notes = notes || @notes::text[] WHERE move_id = @move_id AND
 
 -- name: SwitchHere :exec
 -- The project was opened to visitors.
-UPDATE switches SET here = true, switched_at = @now, back_at = NULL WHERE move_id = @move_id AND state = 'running';
+UPDATE switches SET here = true, switched_at = @now, back_at = NULL, domains_at = NULL, letter_at = NULL, letter_again_at = NULL WHERE move_id = @move_id AND state = 'running';
 
 -- name: SwitchLed :exec
 UPDATE switches SET led = @led, unpaused_at = COALESCE(unpaused_at, sqlc.narg('unpaused_at')::timestamptz) WHERE move_id = @move_id AND state = 'running';
@@ -148,3 +148,57 @@ SELECT a.id FROM hosting_accounts a JOIN moves m ON m.account_id = a.id WHERE m.
 -- name: MailDomainsLed :many
 -- A project's domains with mail, and where their MX records led when somebody looked last.
 SELECT name, found_servers, led FROM mail_domains WHERE account_id = @account_id AND removed_at IS NULL ORDER BY name;
+
+-- name: MailDomainKeys :many
+SELECT name, selector, public_key FROM mail_domains WHERE account_id = @account_id AND removed_at IS NULL ORDER BY name;
+
+-- name: SwitchesToLookAt :many
+-- Accounts whose domains are to be looked at: those whose records were read since, and those that
+-- were switched over, often at first and later twice a day.
+SELECT w.move_id FROM switches w JOIN moves m ON m.id = w.move_id
+WHERE m.account_id IS NOT NULL AND w.zones_at IS NOT NULL AND (w.domains_at IS NULL OR w.domains_at < w.zones_at
+    OR w.here AND w.domains_at < (CASE WHEN w.switched_at > @lately::timestamptz THEN @often::timestamptz ELSE @seldom::timestamptz END))
+ORDER BY w.domains_at NULLS FIRST, w.move_id LIMIT @most;
+
+-- name: SwitchDomains :exec
+UPDATE switches SET domains = @domains, domains_at = @now::timestamptz, letter_for = @letter_for WHERE move_id = @move_id;
+
+-- name: LookAgainAtDomains :many
+UPDATE switches SET domains_at = NULL WHERE move_id = ANY (@ids::uuid[]) AND zones_at IS NOT NULL RETURNING move_id;
+
+-- name: ZonesHere :many
+-- Those of these domains whose zone is here, in the project.
+SELECT name FROM zones WHERE account_id = @account_id AND name = ANY (@names::text[]) AND removed_at IS NULL;
+
+-- name: SwitchLetterSent :exec
+UPDATE switches SET letter_at = @now::timestamptz WHERE move_id = @move_id;
+
+-- name: SecondSwitchLetterSent :exec
+UPDATE switches SET letter_again_at = @now::timestamptz WHERE move_id = @move_id;
+
+-- name: SecondSwitchLetters :many
+-- Accounts whose customers got a letter some time ago, and that were looked at since.
+SELECT move_id FROM switches WHERE here AND letter_at < @before::timestamptz AND letter_again_at IS NULL AND domains_at > letter_at ORDER BY letter_at LIMIT 20;
+
+-- name: BatchOfSwitch :many
+-- All that somebody wanted at once, for the time that they chose.
+SELECT w.move_id, w.state, w.problem, w.cancelled, w.job, w.here, m.account_name FROM switches w JOIN moves m ON m.id = w.move_id
+WHERE w.wanted_by = @wanted_by AND w.wanted_at = @wanted_at AND w.planned_at IS NOT NULL AND w.job = 'switch' ORDER BY m.account_name;
+
+-- name: WhoNeedsOldServer :one
+-- Who still needs an old server: accounts that are not live here, and projects that it leads
+-- visitors to.
+SELECT count(*) FILTER (WHERE m.state <> 'live') AS not_live, count(*) FILTER (WHERE a.led_from <> '{}') AS led
+FROM moves m LEFT JOIN hosting_accounts a ON a.id = m.account_id AND a.removed_at IS NULL
+WHERE m.old_server_id = @old_server_id AND m.state <> 'given_up';
+
+-- name: LastLedVisitor :one
+-- When the last visitor came by way of an old server.
+SELECT s.led_at FROM sites s JOIN moves m ON m.account_id = s.account_id
+WHERE m.old_server_id = @old_server_id AND m.state <> 'given_up' AND s.removed_at IS NULL AND s.led_at IS NOT NULL ORDER BY s.led_at DESC LIMIT 1;
+
+-- name: DomainsOfOldServer :many
+SELECT w.move_id, w.domains, w.letter_for, w.letter_at FROM switches w WHERE w.old_server_id = @old_server_id AND w.here AND w.domains IS NOT NULL;
+
+-- name: OrganizationName :one
+SELECT name FROM organizations WHERE id = @id;

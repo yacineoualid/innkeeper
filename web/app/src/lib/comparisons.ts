@@ -12,6 +12,7 @@ import {
   type PageSide,
 } from "@innkeeper/api";
 import type { Tone } from "@innkeeper/ui";
+import { isSwitching } from "./switches.ts";
 
 const words: Record<ComparisonWord, { label: string; tone: Tone }> = {
   [ComparisonWord.UNSPECIFIED]: { label: "Not compared", tone: "neutral" },
@@ -36,6 +37,9 @@ export const worseHere = (m: Pick<Move, "comparison"> | undefined) =>
 export const canCompare = (m: Move | undefined) =>
   m !== undefined &&
   !m.projectRemoved &&
+  // Once the old server leads here, its sites are ours.
+  !m.switch?.here &&
+  !isSwitching(m.switch) &&
   !compares(m.comparison) &&
   (m.state === MoveState.MOVED ||
     m.state === MoveState.LIVE ||

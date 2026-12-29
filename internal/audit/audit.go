@@ -325,6 +325,7 @@ const (
 	ActionSwitchedBack               = "moves.switched_back"
 	ActionSwitchFailed               = "moves.switch_failed"
 	ActionSwitchesGoOn               = "moves.switches_go_on"
+	ActionSwitchLetterSent           = "moves.letter_sent"
 	ActionOldServerConnected         = "moves.old_server_connected"
 	ActionOldServerConfirmed         = "moves.old_server_confirmed"
 	ActionOldServerChanged           = "moves.old_server_changed"

@@ -280,6 +280,7 @@ const actions: Record<string, string> = {
   "moves.switched_back": "Account switched back to its old server",
   "moves.switch_failed": "Switch of an account did not work",
   "moves.switches_go_on": "Switches of accounts let go on",
+  "moves.letter_sent": "Customer told what to change in their DNS",
   "moves.old_server_connected": "Old server connected",
   "moves.old_server_confirmed": "Old server's key compared",
   "moves.old_server_changed": "Old server changed",

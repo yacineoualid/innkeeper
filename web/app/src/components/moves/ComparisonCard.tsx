@@ -59,16 +59,22 @@ export function ComparisonCard({
   return (
     <Card
       title="The old server and this one"
-      description="Innkeeper opens the first page of each site and some that it links to, on both servers, and counts the messages in each mailbox. It changes nothing."
+      description={
+        m.switch?.here
+          ? "How they compared before the switch."
+          : "Innkeeper opens the first page of each site and some that it links to, on both servers, and counts the messages in each mailbox. It changes nothing."
+      }
       actions={
-        <Button
-          size="sm"
-          disabled={!canCompare(m)}
-          busy={busy === "compare"}
-          onClick={() => run("compare", () => client.compareMoves({ ids: [id] }))}
-        >
-          {known ? "Compare again" : "Compare them"}
-        </Button>
+        m.switch?.here ? undefined : (
+          <Button
+            size="sm"
+            disabled={!canCompare(m)}
+            busy={busy === "compare"}
+            onClick={() => run("compare", () => client.compareMoves({ ids: [id] }))}
+          >
+            {known ? "Compare again" : "Compare them"}
+          </Button>
+        )
       }
     >
       <div className="flex flex-col gap-4">

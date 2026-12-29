@@ -138,6 +138,14 @@ func shorter(changes []oldserver.Change) []oldserver.Change {
 	return out
 }
 
+// with gives a target something that an SPF record needs, and records to add.
+func with(t oldserver.Target, sender string, add ...oldserver.Record) oldserver.Target {
+	if t.Add = add; sender != "" {
+		t.Senders = []string{sender}
+	}
+	return t
+}
+
 func TestChanges(t *testing.T) {
 	r := func(name, kind string, data ...string) oldserver.Record {
 		return oldserver.Record{Name: name, TTL: 3600, Type: kind, Data: data}
@@ -185,6 +193,16 @@ func TestChanges(t *testing.T) {
 			name: "a long SPF record", to: target("a.example"),
 			records: []oldserver.Record{r("a.example", "TXT", spf), r("sub.a.example", "TXT", "v=spf1 -all"), r("a.example", "TXT", "v=spf10 x")},
 			want:    []string{"a.example 3600 TXT " + spf + " => a.example 3600 TXT " + long("v=spf1 ip4:203.0.113.5 "+spf[7:])},
+		},
+		{
+			name: "mail elsewhere, and the sites send mail, too", to: with(target(), "include:relay.example"),
+			records: []oldserver.Record{r("a.example", "TXT", "v=spf1 +a ip4:192.0.2.0/24 ip4:192.0.2.7 include:_spf.google.example ~all")},
+			want:    []string{"a.example 3600 TXT v=spf1 +a ip4:192.0.2.0/24 ip4:192.0.2.7 include:_spf.google.example ~all => a.example 3600 TXT v=spf1 ip4:203.0.113.5 include:relay.example +a ip4:192.0.2.0/24 ip4:192.0.2.7 include:_spf.google.example ~all"},
+		},
+		{
+			name: "the key that signs its mail here", to: with(target("a.example"), "", r("ik1._domainkey.a.example", "TXT", "k1"), r("ik2._domainkey.a.example", "TXT", "k2"), r("ik1._domainkey.b.example", "TXT", "k3")),
+			records: []oldserver.Record{r("ik2._domainkey.a.example", "TXT", "another")},
+			want:    []string{"- => ik1._domainkey.a.example 3600 TXT k1"},
 		},
 		{
 			name: "it is allowed already", to: target("a.example"), records: []oldserver.Record{r("a.example", "TXT", "v=spf1 +ip4:203.0.113.5 -all")},

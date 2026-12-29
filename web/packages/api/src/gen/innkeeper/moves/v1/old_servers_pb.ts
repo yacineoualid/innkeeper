@@ -17,7 +17,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/moves/v1/old_servers.proto.
  */
 export const file_innkeeper_moves_v1_old_servers: GenFile = /*@__PURE__*/
-  fileDesc("CiRpbm5rZWVwZXIvbW92ZXMvdjEvb2xkX3NlcnZlcnMucHJvdG8SEmlubmtlZXBlci5tb3Zlcy52MSKoBAoJT2xkU2VydmVyEgoKAmlkGAEgASgJEg8KB25vZGVfaWQYAiABKAkSEQoJbm9kZV9uYW1lGAMgASgJEgwKBGhvc3QYBCABKAkSDAoEcG9ydBgFIAEoDRIQCghrZXlfbGluZRgGIAEoCRITCgtmaW5nZXJwcmludBgHIAEoCRIQCghrZXlfa2luZBgIIAEoCRIQCghzb2Z0d2FyZRgJIAEoCRIwCgxjb25maXJtZWRfYXQYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjUKB3Ryb3VibGUYCyABKA4yJC5pbm5rZWVwZXIubW92ZXMudjEuT2xkU2VydmVyVHJvdWJsZRIPCgdwcm9ibGVtGAwgASgJEg8KB2xvb2tpbmcYDSABKAgSLQoJbG9va2VkX2F0GA4gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBINCgVwYW5lbBgPIAEoCRIOCgZzeXN0ZW0YECABKAkSEAoIYWNjb3VudHMYESABKA0SDwoHYXRfb25jZRgSIAEoDRIcChRtZWdhYnl0ZXNfcGVyX3NlY29uZBgTIAEoDRIOCgZwYXVzZWQYFCABKAgSDwoHbmlnaHRseRgVIAEoCBIyCgZjb3VudHMYFiADKAsyIi5pbm5rZWVwZXIubW92ZXMudjEuT2xkU2VydmVyQ291bnQSFQoNc3dpdGNoZXNfaGVsZBgXIAEoCCJQCg5PbGRTZXJ2ZXJDb3VudBIsCgVzdGF0ZRgBIAEoDjIdLmlubmtlZXBlci5tb3Zlcy52MS5Nb3ZlU3RhdGUSEAoIYWNjb3VudHMYAiABKA0iFwoVTGlzdE9sZFNlcnZlcnNSZXF1ZXN0IkgKFkxpc3RPbGRTZXJ2ZXJzUmVzcG9uc2USLgoHc2VydmVycxgBIAMoCzIdLmlubmtlZXBlci5tb3Zlcy52MS5PbGRTZXJ2ZXIiRgoXQ29ubmVjdE9sZFNlcnZlclJlcXVlc3QSDwoHbm9kZV9pZBgBIAEoCRIMCgRob3N0GAIgASgJEgwKBHBvcnQYAyABKA0iSQoYQ29ubmVjdE9sZFNlcnZlclJlc3BvbnNlEi0KBnNlcnZlchgBIAEoCzIdLmlubmtlZXBlci5tb3Zlcy52MS5PbGRTZXJ2ZXIiIgoUTWVldE9sZFNlcnZlclJlcXVlc3QSCgoCaWQYASABKAkiRgoVTWVldE9sZFNlcnZlclJlc3BvbnNlEi0KBnNlcnZlchgBIAEoCzIdLmlubmtlZXBlci5tb3Zlcy52MS5PbGRTZXJ2ZXIiOgoXQ29uZmlybU9sZFNlcnZlclJlcXVlc3QSCgoCaWQYASABKAkSEwoLZmluZ2VycHJpbnQYAiABKAkiSQoYQ29uZmlybU9sZFNlcnZlclJlc3BvbnNlEi0KBnNlcnZlchgBIAEoCzIdLmlubmtlZXBlci5tb3Zlcy52MS5PbGRTZXJ2ZXIiJAoWTG9va0F0T2xkU2VydmVyUmVxdWVzdBIKCgJpZBgBIAEoCSJIChdMb29rQXRPbGRTZXJ2ZXJSZXNwb25zZRItCgZzZXJ2ZXIYASABKAsyHS5pbm5rZWVwZXIubW92ZXMudjEuT2xkU2VydmVyIiEKE0dldE9sZFNlcnZlclJlcXVlc3QSCgoCaWQYASABKAkijgIKFEdldE9sZFNlcnZlclJlc3BvbnNlEi0KBnNlcnZlchgBIAEoCzIdLmlubmtlZXBlci5tb3Zlcy52MS5PbGRTZXJ2ZXISMAoIYWNjb3VudHMYAiADKAsyHi5pbm5rZWVwZXIubW92ZXMudjEuT2xkQWNjb3VudBIwCghwYWNrYWdlcxgDIAMoCzIeLmlubmtlZXBlci5tb3Zlcy52MS5PbGRQYWNrYWdlEiwKBnNwYWNlcxgEIAMoCzIcLmlubmtlZXBlci5tb3Zlcy52MS5PbGRTcGFjZRINCgVub3RlcxgFIAMoCRIXCgpyb29tX2J5dGVzGAYgASgESACIAQFCDQoLX3Jvb21fYnl0ZXMikQIKCk9sZEFjY291bnQSDAoEdXNlchgBIAEoCRIOCgZkb21haW4YAiABKAkSDwoHZG9tYWlucxgDIAMoCRIPCgdwYWNrYWdlGAQgASgJEg0KBW93bmVyGAUgASgJEg0KBWJ5dGVzGAYgASgEEhMKC2xpbWl0X2J5dGVzGAcgASgEEhEKCXN1c3BlbmRlZBgIIAEoCBIUCgxwaHBfdmVyc2lvbnMYCSADKAkSDAoEb3ducxgKIAEoDRIxCgVub3RlcxgLIAMoCzIiLmlubmtlZXBlci5tb3Zlcy52MS5PbGRBY2NvdW50Tm90ZRImCgRtb3ZlGAwgASgLMhguaW5ua2VlcGVyLm1vdmVzLnYxLk1vdmUiVAoOT2xkQWNjb3VudE5vdGUSNAoEa2luZBgBIAEoDjImLmlubmtlZXBlci5tb3Zlcy52MS5PbGRBY2NvdW50Tm90ZUtpbmQSDAoEdGV4dBgCIAEoCSLWAQoKT2xkUGFja2FnZRIMCgRuYW1lGAEgASgJEhAKCGFjY291bnRzGAIgASgNEhYKDmRpc2tfbWVnYWJ5dGVzGAMgASgDEhkKEXRyYWZmaWNfbWVnYWJ5dGVzGAQgASgDEhUKDWFkZG9uX2RvbWFpbnMYBSABKAMSEQoJbWFpbGJveGVzGAYgASgDEhEKCWRhdGFiYXNlcxgHIAEoAxIPCgdwbGFuX2lkGAggASgJEhEKCXBsYW5fbmFtZRgJIAEoCRIUCgx3aXRob3V0X3BsYW4YCiABKAgiPQoIT2xkU3BhY2USDgoGZm9sZGVyGAEgASgJEg0KBWJ5dGVzGAIgASgEEhIKCmZyZWVfYnl0ZXMYAyABKAQidAoWQ2hhbmdlT2xkU2VydmVyUmVxdWVzdBIKCgJpZBgBIAEoCRIPCgdhdF9vbmNlGAIgASgNEhwKFG1lZ2FieXRlc19wZXJfc2Vjb25kGAMgASgNEg4KBnBhdXNlZBgEIAEoCBIPCgduaWdodGx5GAUgASgIIkgKF0NoYW5nZU9sZFNlcnZlclJlc3BvbnNlEi0KBnNlcnZlchgBIAEoCzIdLmlubmtlZXBlci5tb3Zlcy52MS5PbGRTZXJ2ZXIiQQoRQ2hvb3NlUGxhblJlcXVlc3QSCgoCaWQYASABKAkSDwoHcGFja2FnZRgCIAEoCRIPCgdwbGFuX2lkGAMgASgJIhQKEkNob29zZVBsYW5SZXNwb25zZSIwChBNYWtlUGxhbnNSZXF1ZXN0EgoKAmlkGAEgASgJEhAKCHBhY2thZ2VzGAIgAygJIicKEU1ha2VQbGFuc1Jlc3BvbnNlEhIKCnBsYW5fbmFtZXMYASADKAkiWQoUQnJpbmdBY2NvdW50c1JlcXVlc3QSCgoCaWQYASABKAkSDQoFdXNlcnMYAiADKAkSEwoLY3VzdG9tZXJfaWQYAyABKAkSEQoJdGltZV96b25lGAQgASgJIiYKFUJyaW5nQWNjb3VudHNSZXNwb25zZRINCgV1c2VycxgBIAMoCSJDChNGZXRjaENoYW5nZXNSZXF1ZXN0EgoKAmlkGAEgASgJEg0KBXVzZXJzGAIgAygJEhEKCW92ZXJ3cml0ZRgDIAEoCCIlChRGZXRjaENoYW5nZXNSZXNwb25zZRINCgV1c2VycxgBIAMoCSIkChZGb3JnZXRPbGRTZXJ2ZXJSZXF1ZXN0EgoKAmlkGAEgASgJIhkKF0ZvcmdldE9sZFNlcnZlclJlc3BvbnNlKvIBChBPbGRTZXJ2ZXJUcm91YmxlEiIKHk9MRF9TRVJWRVJfVFJPVUJMRV9VTlNQRUNJRklFRBAAEhsKF09MRF9TRVJWRVJfVFJPVUJMRV9BV0FZEAESHAoYT0xEX1NFUlZFUl9UUk9VQkxFX09USEVSEAISIQodT0xEX1NFUlZFUl9UUk9VQkxFX05PVF9MRVRfSU4QAxIfChtPTERfU0VSVkVSX1RST1VCTEVfTk9fUEFORUwQBBIbChdPTERfU0VSVkVSX1RST1VCTEVfRUxTRRAFEh4KGk9MRF9TRVJWRVJfVFJPVUJMRV9OT19ST09NEAYqfQoST2xkQWNjb3VudE5vdGVLaW5kEiUKIU9MRF9BQ0NPVU5UX05PVEVfS0lORF9VTlNQRUNJRklFRBAAEiAKHE9MRF9BQ0NPVU5UX05PVEVfS0lORF9ERUNJREUQARIeChpPTERfQUNDT1VOVF9OT1RFX0tJTkRfS05PVxACMtcLChBPbGRTZXJ2ZXJTZXJ2aWNlEnwKDkxpc3RPbGRTZXJ2ZXJzEikuaW5ua2VlcGVyLm1vdmVzLnYxLkxpc3RPbGRTZXJ2ZXJzUmVxdWVzdBoqLmlubmtlZXBlci5tb3Zlcy52MS5MaXN0T2xkU2VydmVyc1Jlc3BvbnNlIhOQAgHS8xgMbm9kZXMubWFuYWdlEoMBChBDb25uZWN0T2xkU2VydmVyEisuaW5ua2VlcGVyLm1vdmVzLnYxLkNvbm5lY3RPbGRTZXJ2ZXJSZXF1ZXN0GiwuaW5ua2VlcGVyLm1vdmVzLnYxLkNvbm5lY3RPbGRTZXJ2ZXJSZXNwb25zZSIU0vMYDG5vZGVzLm1hbmFnZdjzGAESdgoNTWVldE9sZFNlcnZlchIoLmlubmtlZXBlci5tb3Zlcy52MS5NZWV0T2xkU2VydmVyUmVxdWVzdBopLmlubmtlZXBlci5tb3Zlcy52MS5NZWV0T2xkU2VydmVyUmVzcG9uc2UiENLzGAxub2Rlcy5tYW5hZ2USgwEKEENvbmZpcm1PbGRTZXJ2ZXISKy5pbm5rZWVwZXIubW92ZXMudjEuQ29uZmlybU9sZFNlcnZlclJlcXVlc3QaLC5pbm5rZWVwZXIubW92ZXMudjEuQ29uZmlybU9sZFNlcnZlclJlc3BvbnNlIhTS8xgMbm9kZXMubWFuYWdl2PMYARJ8Cg9Mb29rQXRPbGRTZXJ2ZXISKi5pbm5rZWVwZXIubW92ZXMudjEuTG9va0F0T2xkU2VydmVyUmVxdWVzdBorLmlubmtlZXBlci5tb3Zlcy52MS5Mb29rQXRPbGRTZXJ2ZXJSZXNwb25zZSIQ0vMYDG5vZGVzLm1hbmFnZRJ2CgxHZXRPbGRTZXJ2ZXISJy5pbm5rZWVwZXIubW92ZXMudjEuR2V0T2xkU2VydmVyUmVxdWVzdBooLmlubmtlZXBlci5tb3Zlcy52MS5HZXRPbGRTZXJ2ZXJSZXNwb25zZSITkAIB0vMYDG5vZGVzLm1hbmFnZRJ8Cg9DaGFuZ2VPbGRTZXJ2ZXISKi5pbm5rZWVwZXIubW92ZXMudjEuQ2hhbmdlT2xkU2VydmVyUmVxdWVzdBorLmlubmtlZXBlci5tb3Zlcy52MS5DaGFuZ2VPbGRTZXJ2ZXJSZXNwb25zZSIQ0vMYDG5vZGVzLm1hbmFnZRJtCgpDaG9vc2VQbGFuEiUuaW5ua2VlcGVyLm1vdmVzLnYxLkNob29zZVBsYW5SZXF1ZXN0GiYuaW5ua2VlcGVyLm1vdmVzLnYxLkNob29zZVBsYW5SZXNwb25zZSIQ0vMYDG5vZGVzLm1hbmFnZRJqCglNYWtlUGxhbnMSJC5pbm5rZWVwZXIubW92ZXMudjEuTWFrZVBsYW5zUmVxdWVzdBolLmlubmtlZXBlci5tb3Zlcy52MS5NYWtlUGxhbnNSZXNwb25zZSIQ0vMYDHBsYW5zLm1hbmFnZRJ6Cg1CcmluZ0FjY291bnRzEiguaW5ua2VlcGVyLm1vdmVzLnYxLkJyaW5nQWNjb3VudHNSZXF1ZXN0GikuaW5ua2VlcGVyLm1vdmVzLnYxLkJyaW5nQWNjb3VudHNSZXNwb25zZSIU0vMYDG5vZGVzLm1hbmFnZdjzGAEScwoMRmV0Y2hDaGFuZ2VzEicuaW5ua2VlcGVyLm1vdmVzLnYxLkZldGNoQ2hhbmdlc1JlcXVlc3QaKC5pbm5rZWVwZXIubW92ZXMudjEuRmV0Y2hDaGFuZ2VzUmVzcG9uc2UiENLzGAxub2Rlcy5tYW5hZ2USgAEKD0ZvcmdldE9sZFNlcnZlchIqLmlubmtlZXBlci5tb3Zlcy52MS5Gb3JnZXRPbGRTZXJ2ZXJSZXF1ZXN0GisuaW5ua2VlcGVyLm1vdmVzLnYxLkZvcmdldE9sZFNlcnZlclJlc3BvbnNlIhTS8xgMbm9kZXMubWFuYWdl2PMYAULYAQoWY29tLmlubmtlZXBlci5tb3Zlcy52MUIPT2xkU2VydmVyc1Byb3RvUAFaQ2dpdGh1Yi5jb20veWFjaW5lb3VhbGlkL2lubmtlZXBlci9nZW4vZ28vaW5ua2VlcGVyL21vdmVzL3YxO21vdmVzdjGiAgNJTViqAhJJbm5rZWVwZXIuTW92ZXMuVjHKAhJJbm5rZWVwZXJcTW92ZXNcVjHiAh5Jbm5rZWVwZXJcTW92ZXNcVjFcR1BCTWV0YWRhdGHqAhRJbm5rZWVwZXI6Ok1vdmVzOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp, file_innkeeper_moves_v1_moves, file_innkeeper_options_v1_options]);
+  fileDesc("CiRpbm5rZWVwZXIvbW92ZXMvdjEvb2xkX3NlcnZlcnMucHJvdG8SEmlubmtlZXBlci5tb3Zlcy52MSKoBAoJT2xkU2VydmVyEgoKAmlkGAEgASgJEg8KB25vZGVfaWQYAiABKAkSEQoJbm9kZV9uYW1lGAMgASgJEgwKBGhvc3QYBCABKAkSDAoEcG9ydBgFIAEoDRIQCghrZXlfbGluZRgGIAEoCRITCgtmaW5nZXJwcmludBgHIAEoCRIQCghrZXlfa2luZBgIIAEoCRIQCghzb2Z0d2FyZRgJIAEoCRIwCgxjb25maXJtZWRfYXQYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjUKB3Ryb3VibGUYCyABKA4yJC5pbm5rZWVwZXIubW92ZXMudjEuT2xkU2VydmVyVHJvdWJsZRIPCgdwcm9ibGVtGAwgASgJEg8KB2xvb2tpbmcYDSABKAgSLQoJbG9va2VkX2F0GA4gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBINCgVwYW5lbBgPIAEoCRIOCgZzeXN0ZW0YECABKAkSEAoIYWNjb3VudHMYESABKA0SDwoHYXRfb25jZRgSIAEoDRIcChRtZWdhYnl0ZXNfcGVyX3NlY29uZBgTIAEoDRIOCgZwYXVzZWQYFCABKAgSDwoHbmlnaHRseRgVIAEoCBIyCgZjb3VudHMYFiADKAsyIi5pbm5rZWVwZXIubW92ZXMudjEuT2xkU2VydmVyQ291bnQSFQoNc3dpdGNoZXNfaGVsZBgXIAEoCCLUAQoNT2xkU2VydmVyTmVlZBIQCghhY2NvdW50cxgBIAEoDRILCgNsZWQYAiABKA0SKgoGbGVkX2F0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIPCgdkb21haW5zGAQgASgNEhsKE29uX2l0c19uYW1lX3NlcnZlcnMYBSABKA0SFQoNbGVhZGluZ190aGVyZRgGIAEoDRIWCg51bnRvbGRfcmVjb3JkcxgHIAMoCRIbChN1bnRvbGRfbmFtZV9zZXJ2ZXJzGAggAygJIlAKDk9sZFNlcnZlckNvdW50EiwKBXN0YXRlGAEgASgOMh0uaW5ua2VlcGVyLm1vdmVzLnYxLk1vdmVTdGF0ZRIQCghhY2NvdW50cxgCIAEoDSIXChVMaXN0T2xkU2VydmVyc1JlcXVlc3QiSAoWTGlzdE9sZFNlcnZlcnNSZXNwb25zZRIuCgdzZXJ2ZXJzGAEgAygLMh0uaW5ua2VlcGVyLm1vdmVzLnYxLk9sZFNlcnZlciJGChdDb25uZWN0T2xkU2VydmVyUmVxdWVzdBIPCgdub2RlX2lkGAEgASgJEgwKBGhvc3QYAiABKAkSDAoEcG9ydBgDIAEoDSJJChhDb25uZWN0T2xkU2VydmVyUmVzcG9uc2USLQoGc2VydmVyGAEgASgLMh0uaW5ua2VlcGVyLm1vdmVzLnYxLk9sZFNlcnZlciIiChRNZWV0T2xkU2VydmVyUmVxdWVzdBIKCgJpZBgBIAEoCSJGChVNZWV0T2xkU2VydmVyUmVzcG9uc2USLQoGc2VydmVyGAEgASgLMh0uaW5ua2VlcGVyLm1vdmVzLnYxLk9sZFNlcnZlciI6ChdDb25maXJtT2xkU2VydmVyUmVxdWVzdBIKCgJpZBgBIAEoCRITCgtmaW5nZXJwcmludBgCIAEoCSJJChhDb25maXJtT2xkU2VydmVyUmVzcG9uc2USLQoGc2VydmVyGAEgASgLMh0uaW5ua2VlcGVyLm1vdmVzLnYxLk9sZFNlcnZlciIkChZMb29rQXRPbGRTZXJ2ZXJSZXF1ZXN0EgoKAmlkGAEgASgJIkgKF0xvb2tBdE9sZFNlcnZlclJlc3BvbnNlEi0KBnNlcnZlchgBIAEoCzIdLmlubmtlZXBlci5tb3Zlcy52MS5PbGRTZXJ2ZXIiIQoTR2V0T2xkU2VydmVyUmVxdWVzdBIKCgJpZBgBIAEoCSK/AgoUR2V0T2xkU2VydmVyUmVzcG9uc2USLQoGc2VydmVyGAEgASgLMh0uaW5ua2VlcGVyLm1vdmVzLnYxLk9sZFNlcnZlchIwCghhY2NvdW50cxgCIAMoCzIeLmlubmtlZXBlci5tb3Zlcy52MS5PbGRBY2NvdW50EjAKCHBhY2thZ2VzGAMgAygLMh4uaW5ua2VlcGVyLm1vdmVzLnYxLk9sZFBhY2thZ2USLAoGc3BhY2VzGAQgAygLMhwuaW5ua2VlcGVyLm1vdmVzLnYxLk9sZFNwYWNlEg0KBW5vdGVzGAUgAygJEhcKCnJvb21fYnl0ZXMYBiABKARIAIgBARIvCgRuZWVkGAcgASgLMiEuaW5ua2VlcGVyLm1vdmVzLnYxLk9sZFNlcnZlck5lZWRCDQoLX3Jvb21fYnl0ZXMikQIKCk9sZEFjY291bnQSDAoEdXNlchgBIAEoCRIOCgZkb21haW4YAiABKAkSDwoHZG9tYWlucxgDIAMoCRIPCgdwYWNrYWdlGAQgASgJEg0KBW93bmVyGAUgASgJEg0KBWJ5dGVzGAYgASgEEhMKC2xpbWl0X2J5dGVzGAcgASgEEhEKCXN1c3BlbmRlZBgIIAEoCBIUCgxwaHBfdmVyc2lvbnMYCSADKAkSDAoEb3ducxgKIAEoDRIxCgVub3RlcxgLIAMoCzIiLmlubmtlZXBlci5tb3Zlcy52MS5PbGRBY2NvdW50Tm90ZRImCgRtb3ZlGAwgASgLMhguaW5ua2VlcGVyLm1vdmVzLnYxLk1vdmUiVAoOT2xkQWNjb3VudE5vdGUSNAoEa2luZBgBIAEoDjImLmlubmtlZXBlci5tb3Zlcy52MS5PbGRBY2NvdW50Tm90ZUtpbmQSDAoEdGV4dBgCIAEoCSLWAQoKT2xkUGFja2FnZRIMCgRuYW1lGAEgASgJEhAKCGFjY291bnRzGAIgASgNEhYKDmRpc2tfbWVnYWJ5dGVzGAMgASgDEhkKEXRyYWZmaWNfbWVnYWJ5dGVzGAQgASgDEhUKDWFkZG9uX2RvbWFpbnMYBSABKAMSEQoJbWFpbGJveGVzGAYgASgDEhEKCWRhdGFiYXNlcxgHIAEoAxIPCgdwbGFuX2lkGAggASgJEhEKCXBsYW5fbmFtZRgJIAEoCRIUCgx3aXRob3V0X3BsYW4YCiABKAgiPQoIT2xkU3BhY2USDgoGZm9sZGVyGAEgASgJEg0KBWJ5dGVzGAIgASgEEhIKCmZyZWVfYnl0ZXMYAyABKAQidAoWQ2hhbmdlT2xkU2VydmVyUmVxdWVzdBIKCgJpZBgBIAEoCRIPCgdhdF9vbmNlGAIgASgNEhwKFG1lZ2FieXRlc19wZXJfc2Vjb25kGAMgASgNEg4KBnBhdXNlZBgEIAEoCBIPCgduaWdodGx5GAUgASgIIkgKF0NoYW5nZU9sZFNlcnZlclJlc3BvbnNlEi0KBnNlcnZlchgBIAEoCzIdLmlubmtlZXBlci5tb3Zlcy52MS5PbGRTZXJ2ZXIiQQoRQ2hvb3NlUGxhblJlcXVlc3QSCgoCaWQYASABKAkSDwoHcGFja2FnZRgCIAEoCRIPCgdwbGFuX2lkGAMgASgJIhQKEkNob29zZVBsYW5SZXNwb25zZSIwChBNYWtlUGxhbnNSZXF1ZXN0EgoKAmlkGAEgASgJEhAKCHBhY2thZ2VzGAIgAygJIicKEU1ha2VQbGFuc1Jlc3BvbnNlEhIKCnBsYW5fbmFtZXMYASADKAkiWQoUQnJpbmdBY2NvdW50c1JlcXVlc3QSCgoCaWQYASABKAkSDQoFdXNlcnMYAiADKAkSEwoLY3VzdG9tZXJfaWQYAyABKAkSEQoJdGltZV96b25lGAQgASgJIiYKFUJyaW5nQWNjb3VudHNSZXNwb25zZRINCgV1c2VycxgBIAMoCSJDChNGZXRjaENoYW5nZXNSZXF1ZXN0EgoKAmlkGAEgASgJEg0KBXVzZXJzGAIgAygJEhEKCW92ZXJ3cml0ZRgDIAEoCCIlChRGZXRjaENoYW5nZXNSZXNwb25zZRINCgV1c2VycxgBIAMoCSIkChZGb3JnZXRPbGRTZXJ2ZXJSZXF1ZXN0EgoKAmlkGAEgASgJIhkKF0ZvcmdldE9sZFNlcnZlclJlc3BvbnNlKvIBChBPbGRTZXJ2ZXJUcm91YmxlEiIKHk9MRF9TRVJWRVJfVFJPVUJMRV9VTlNQRUNJRklFRBAAEhsKF09MRF9TRVJWRVJfVFJPVUJMRV9BV0FZEAESHAoYT0xEX1NFUlZFUl9UUk9VQkxFX09USEVSEAISIQodT0xEX1NFUlZFUl9UUk9VQkxFX05PVF9MRVRfSU4QAxIfChtPTERfU0VSVkVSX1RST1VCTEVfTk9fUEFORUwQBBIbChdPTERfU0VSVkVSX1RST1VCTEVfRUxTRRAFEh4KGk9MRF9TRVJWRVJfVFJPVUJMRV9OT19ST09NEAYqfQoST2xkQWNjb3VudE5vdGVLaW5kEiUKIU9MRF9BQ0NPVU5UX05PVEVfS0lORF9VTlNQRUNJRklFRBAAEiAKHE9MRF9BQ0NPVU5UX05PVEVfS0lORF9ERUNJREUQARIeChpPTERfQUNDT1VOVF9OT1RFX0tJTkRfS05PVxACMtcLChBPbGRTZXJ2ZXJTZXJ2aWNlEnwKDkxpc3RPbGRTZXJ2ZXJzEikuaW5ua2VlcGVyLm1vdmVzLnYxLkxpc3RPbGRTZXJ2ZXJzUmVxdWVzdBoqLmlubmtlZXBlci5tb3Zlcy52MS5MaXN0T2xkU2VydmVyc1Jlc3BvbnNlIhOQAgHS8xgMbm9kZXMubWFuYWdlEoMBChBDb25uZWN0T2xkU2VydmVyEisuaW5ua2VlcGVyLm1vdmVzLnYxLkNvbm5lY3RPbGRTZXJ2ZXJSZXF1ZXN0GiwuaW5ua2VlcGVyLm1vdmVzLnYxLkNvbm5lY3RPbGRTZXJ2ZXJSZXNwb25zZSIU0vMYDG5vZGVzLm1hbmFnZdjzGAESdgoNTWVldE9sZFNlcnZlchIoLmlubmtlZXBlci5tb3Zlcy52MS5NZWV0T2xkU2VydmVyUmVxdWVzdBopLmlubmtlZXBlci5tb3Zlcy52MS5NZWV0T2xkU2VydmVyUmVzcG9uc2UiENLzGAxub2Rlcy5tYW5hZ2USgwEKEENvbmZpcm1PbGRTZXJ2ZXISKy5pbm5rZWVwZXIubW92ZXMudjEuQ29uZmlybU9sZFNlcnZlclJlcXVlc3QaLC5pbm5rZWVwZXIubW92ZXMudjEuQ29uZmlybU9sZFNlcnZlclJlc3BvbnNlIhTS8xgMbm9kZXMubWFuYWdl2PMYARJ8Cg9Mb29rQXRPbGRTZXJ2ZXISKi5pbm5rZWVwZXIubW92ZXMudjEuTG9va0F0T2xkU2VydmVyUmVxdWVzdBorLmlubmtlZXBlci5tb3Zlcy52MS5Mb29rQXRPbGRTZXJ2ZXJSZXNwb25zZSIQ0vMYDG5vZGVzLm1hbmFnZRJ2CgxHZXRPbGRTZXJ2ZXISJy5pbm5rZWVwZXIubW92ZXMudjEuR2V0T2xkU2VydmVyUmVxdWVzdBooLmlubmtlZXBlci5tb3Zlcy52MS5HZXRPbGRTZXJ2ZXJSZXNwb25zZSITkAIB0vMYDG5vZGVzLm1hbmFnZRJ8Cg9DaGFuZ2VPbGRTZXJ2ZXISKi5pbm5rZWVwZXIubW92ZXMudjEuQ2hhbmdlT2xkU2VydmVyUmVxdWVzdBorLmlubmtlZXBlci5tb3Zlcy52MS5DaGFuZ2VPbGRTZXJ2ZXJSZXNwb25zZSIQ0vMYDG5vZGVzLm1hbmFnZRJtCgpDaG9vc2VQbGFuEiUuaW5ua2VlcGVyLm1vdmVzLnYxLkNob29zZVBsYW5SZXF1ZXN0GiYuaW5ua2VlcGVyLm1vdmVzLnYxLkNob29zZVBsYW5SZXNwb25zZSIQ0vMYDG5vZGVzLm1hbmFnZRJqCglNYWtlUGxhbnMSJC5pbm5rZWVwZXIubW92ZXMudjEuTWFrZVBsYW5zUmVxdWVzdBolLmlubmtlZXBlci5tb3Zlcy52MS5NYWtlUGxhbnNSZXNwb25zZSIQ0vMYDHBsYW5zLm1hbmFnZRJ6Cg1CcmluZ0FjY291bnRzEiguaW5ua2VlcGVyLm1vdmVzLnYxLkJyaW5nQWNjb3VudHNSZXF1ZXN0GikuaW5ua2VlcGVyLm1vdmVzLnYxLkJyaW5nQWNjb3VudHNSZXNwb25zZSIU0vMYDG5vZGVzLm1hbmFnZdjzGAEScwoMRmV0Y2hDaGFuZ2VzEicuaW5ua2VlcGVyLm1vdmVzLnYxLkZldGNoQ2hhbmdlc1JlcXVlc3QaKC5pbm5rZWVwZXIubW92ZXMudjEuRmV0Y2hDaGFuZ2VzUmVzcG9uc2UiENLzGAxub2Rlcy5tYW5hZ2USgAEKD0ZvcmdldE9sZFNlcnZlchIqLmlubmtlZXBlci5tb3Zlcy52MS5Gb3JnZXRPbGRTZXJ2ZXJSZXF1ZXN0GisuaW5ua2VlcGVyLm1vdmVzLnYxLkZvcmdldE9sZFNlcnZlclJlc3BvbnNlIhTS8xgMbm9kZXMubWFuYWdl2PMYAULYAQoWY29tLmlubmtlZXBlci5tb3Zlcy52MUIPT2xkU2VydmVyc1Byb3RvUAFaQ2dpdGh1Yi5jb20veWFjaW5lb3VhbGlkL2lubmtlZXBlci9nZW4vZ28vaW5ua2VlcGVyL21vdmVzL3YxO21vdmVzdjGiAgNJTViqAhJJbm5rZWVwZXIuTW92ZXMuVjHKAhJJbm5rZWVwZXJcTW92ZXNcVjHiAh5Jbm5rZWVwZXJcTW92ZXNcVjFcR1BCTWV0YWRhdGHqAhRJbm5rZWVwZXI6Ok1vdmVzOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp, file_innkeeper_moves_v1_moves, file_innkeeper_options_v1_options]);
 
 /**
  * @generated from message innkeeper.moves.v1.OldServer
@@ -178,6 +178,70 @@ export const OldServerSchema: GenMessage<OldServer> = /*@__PURE__*/
   messageDesc(file_innkeeper_moves_v1_old_servers, 0);
 
 /**
+ * OldServerNeed is who still needs an old server.
+ *
+ * @generated from message innkeeper.moves.v1.OldServerNeed
+ */
+export type OldServerNeed = Message<"innkeeper.moves.v1.OldServerNeed"> & {
+  /**
+   * Accounts that are not live here.
+   *
+   * @generated from field: uint32 accounts = 1;
+   */
+  accounts: number;
+
+  /**
+   * Projects to which it leads visitors on, and when the last one came that way.
+   *
+   * @generated from field: uint32 led = 2;
+   */
+  led: number;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp led_at = 3;
+   */
+  ledAt?: Timestamp | undefined;
+
+  /**
+   * Of the domains that were switched over: those that still have its name servers, and those
+   * whose site or mail leads there.
+   *
+   * @generated from field: uint32 domains = 4;
+   */
+  domains: number;
+
+  /**
+   * @generated from field: uint32 on_its_name_servers = 5;
+   */
+  onItsNameServers: number;
+
+  /**
+   * @generated from field: uint32 leading_there = 6;
+   */
+  leadingThere: number;
+
+  /**
+   * Accounts, by their moves, whose customers were not told yet what to change: records in a
+   * DNS that is elsewhere, or only which name servers a domain has.
+   *
+   * @generated from field: repeated string untold_records = 7;
+   */
+  untoldRecords: string[];
+
+  /**
+   * @generated from field: repeated string untold_name_servers = 8;
+   */
+  untoldNameServers: string[];
+};
+
+/**
+ * Describes the message innkeeper.moves.v1.OldServerNeed.
+ * Use `create(OldServerNeedSchema)` to create a new message.
+ */
+export const OldServerNeedSchema: GenMessage<OldServerNeed> = /*@__PURE__*/
+  messageDesc(file_innkeeper_moves_v1_old_servers, 1);
+
+/**
  * @generated from message innkeeper.moves.v1.OldServerCount
  */
 export type OldServerCount = Message<"innkeeper.moves.v1.OldServerCount"> & {
@@ -197,7 +261,7 @@ export type OldServerCount = Message<"innkeeper.moves.v1.OldServerCount"> & {
  * Use `create(OldServerCountSchema)` to create a new message.
  */
 export const OldServerCountSchema: GenMessage<OldServerCount> = /*@__PURE__*/
-  messageDesc(file_innkeeper_moves_v1_old_servers, 1);
+  messageDesc(file_innkeeper_moves_v1_old_servers, 2);
 
 /**
  * @generated from message innkeeper.moves.v1.ListOldServersRequest
@@ -210,7 +274,7 @@ export type ListOldServersRequest = Message<"innkeeper.moves.v1.ListOldServersRe
  * Use `create(ListOldServersRequestSchema)` to create a new message.
  */
 export const ListOldServersRequestSchema: GenMessage<ListOldServersRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_moves_v1_old_servers, 2);
+  messageDesc(file_innkeeper_moves_v1_old_servers, 3);
 
 /**
  * @generated from message innkeeper.moves.v1.ListOldServersResponse
@@ -227,7 +291,7 @@ export type ListOldServersResponse = Message<"innkeeper.moves.v1.ListOldServersR
  * Use `create(ListOldServersResponseSchema)` to create a new message.
  */
 export const ListOldServersResponseSchema: GenMessage<ListOldServersResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_moves_v1_old_servers, 3);
+  messageDesc(file_innkeeper_moves_v1_old_servers, 4);
 
 /**
  * @generated from message innkeeper.moves.v1.ConnectOldServerRequest
@@ -258,7 +322,7 @@ export type ConnectOldServerRequest = Message<"innkeeper.moves.v1.ConnectOldServ
  * Use `create(ConnectOldServerRequestSchema)` to create a new message.
  */
 export const ConnectOldServerRequestSchema: GenMessage<ConnectOldServerRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_moves_v1_old_servers, 4);
+  messageDesc(file_innkeeper_moves_v1_old_servers, 5);
 
 /**
  * @generated from message innkeeper.moves.v1.ConnectOldServerResponse
@@ -275,7 +339,7 @@ export type ConnectOldServerResponse = Message<"innkeeper.moves.v1.ConnectOldSer
  * Use `create(ConnectOldServerResponseSchema)` to create a new message.
  */
 export const ConnectOldServerResponseSchema: GenMessage<ConnectOldServerResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_moves_v1_old_servers, 5);
+  messageDesc(file_innkeeper_moves_v1_old_servers, 6);
 
 /**
  * @generated from message innkeeper.moves.v1.MeetOldServerRequest
@@ -292,7 +356,7 @@ export type MeetOldServerRequest = Message<"innkeeper.moves.v1.MeetOldServerRequ
  * Use `create(MeetOldServerRequestSchema)` to create a new message.
  */
 export const MeetOldServerRequestSchema: GenMessage<MeetOldServerRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_moves_v1_old_servers, 6);
+  messageDesc(file_innkeeper_moves_v1_old_servers, 7);
 
 /**
  * @generated from message innkeeper.moves.v1.MeetOldServerResponse
@@ -309,7 +373,7 @@ export type MeetOldServerResponse = Message<"innkeeper.moves.v1.MeetOldServerRes
  * Use `create(MeetOldServerResponseSchema)` to create a new message.
  */
 export const MeetOldServerResponseSchema: GenMessage<MeetOldServerResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_moves_v1_old_servers, 7);
+  messageDesc(file_innkeeper_moves_v1_old_servers, 8);
 
 /**
  * @generated from message innkeeper.moves.v1.ConfirmOldServerRequest
@@ -333,7 +397,7 @@ export type ConfirmOldServerRequest = Message<"innkeeper.moves.v1.ConfirmOldServ
  * Use `create(ConfirmOldServerRequestSchema)` to create a new message.
  */
 export const ConfirmOldServerRequestSchema: GenMessage<ConfirmOldServerRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_moves_v1_old_servers, 8);
+  messageDesc(file_innkeeper_moves_v1_old_servers, 9);
 
 /**
  * @generated from message innkeeper.moves.v1.ConfirmOldServerResponse
@@ -350,7 +414,7 @@ export type ConfirmOldServerResponse = Message<"innkeeper.moves.v1.ConfirmOldSer
  * Use `create(ConfirmOldServerResponseSchema)` to create a new message.
  */
 export const ConfirmOldServerResponseSchema: GenMessage<ConfirmOldServerResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_moves_v1_old_servers, 9);
+  messageDesc(file_innkeeper_moves_v1_old_servers, 10);
 
 /**
  * @generated from message innkeeper.moves.v1.LookAtOldServerRequest
@@ -367,7 +431,7 @@ export type LookAtOldServerRequest = Message<"innkeeper.moves.v1.LookAtOldServer
  * Use `create(LookAtOldServerRequestSchema)` to create a new message.
  */
 export const LookAtOldServerRequestSchema: GenMessage<LookAtOldServerRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_moves_v1_old_servers, 10);
+  messageDesc(file_innkeeper_moves_v1_old_servers, 11);
 
 /**
  * @generated from message innkeeper.moves.v1.LookAtOldServerResponse
@@ -384,7 +448,7 @@ export type LookAtOldServerResponse = Message<"innkeeper.moves.v1.LookAtOldServe
  * Use `create(LookAtOldServerResponseSchema)` to create a new message.
  */
 export const LookAtOldServerResponseSchema: GenMessage<LookAtOldServerResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_moves_v1_old_servers, 11);
+  messageDesc(file_innkeeper_moves_v1_old_servers, 12);
 
 /**
  * @generated from message innkeeper.moves.v1.GetOldServerRequest
@@ -401,7 +465,7 @@ export type GetOldServerRequest = Message<"innkeeper.moves.v1.GetOldServerReques
  * Use `create(GetOldServerRequestSchema)` to create a new message.
  */
 export const GetOldServerRequestSchema: GenMessage<GetOldServerRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_moves_v1_old_servers, 12);
+  messageDesc(file_innkeeper_moves_v1_old_servers, 13);
 
 /**
  * @generated from message innkeeper.moves.v1.GetOldServerResponse
@@ -442,6 +506,13 @@ export type GetOldServerResponse = Message<"innkeeper.moves.v1.GetOldServerRespo
    * @generated from field: optional uint64 room_bytes = 6;
    */
   roomBytes?: bigint | undefined;
+
+  /**
+   * Who still needs it.
+   *
+   * @generated from field: innkeeper.moves.v1.OldServerNeed need = 7;
+   */
+  need?: OldServerNeed | undefined;
 };
 
 /**
@@ -449,7 +520,7 @@ export type GetOldServerResponse = Message<"innkeeper.moves.v1.GetOldServerRespo
  * Use `create(GetOldServerResponseSchema)` to create a new message.
  */
 export const GetOldServerResponseSchema: GenMessage<GetOldServerResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_moves_v1_old_servers, 13);
+  messageDesc(file_innkeeper_moves_v1_old_servers, 14);
 
 /**
  * OldAccount is an account on an old server.
@@ -538,7 +609,7 @@ export type OldAccount = Message<"innkeeper.moves.v1.OldAccount"> & {
  * Use `create(OldAccountSchema)` to create a new message.
  */
 export const OldAccountSchema: GenMessage<OldAccount> = /*@__PURE__*/
-  messageDesc(file_innkeeper_moves_v1_old_servers, 14);
+  messageDesc(file_innkeeper_moves_v1_old_servers, 15);
 
 /**
  * @generated from message innkeeper.moves.v1.OldAccountNote
@@ -562,7 +633,7 @@ export type OldAccountNote = Message<"innkeeper.moves.v1.OldAccountNote"> & {
  * Use `create(OldAccountNoteSchema)` to create a new message.
  */
 export const OldAccountNoteSchema: GenMessage<OldAccountNote> = /*@__PURE__*/
-  messageDesc(file_innkeeper_moves_v1_old_servers, 15);
+  messageDesc(file_innkeeper_moves_v1_old_servers, 16);
 
 /**
  * OldPackage is what the host sells there, with how many accounts have it.
@@ -630,7 +701,7 @@ export type OldPackage = Message<"innkeeper.moves.v1.OldPackage"> & {
  * Use `create(OldPackageSchema)` to create a new message.
  */
 export const OldPackageSchema: GenMessage<OldPackage> = /*@__PURE__*/
-  messageDesc(file_innkeeper_moves_v1_old_servers, 16);
+  messageDesc(file_innkeeper_moves_v1_old_servers, 17);
 
 /**
  * @generated from message innkeeper.moves.v1.OldSpace
@@ -657,7 +728,7 @@ export type OldSpace = Message<"innkeeper.moves.v1.OldSpace"> & {
  * Use `create(OldSpaceSchema)` to create a new message.
  */
 export const OldSpaceSchema: GenMessage<OldSpace> = /*@__PURE__*/
-  messageDesc(file_innkeeper_moves_v1_old_servers, 17);
+  messageDesc(file_innkeeper_moves_v1_old_servers, 18);
 
 /**
  * @generated from message innkeeper.moves.v1.ChangeOldServerRequest
@@ -698,7 +769,7 @@ export type ChangeOldServerRequest = Message<"innkeeper.moves.v1.ChangeOldServer
  * Use `create(ChangeOldServerRequestSchema)` to create a new message.
  */
 export const ChangeOldServerRequestSchema: GenMessage<ChangeOldServerRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_moves_v1_old_servers, 18);
+  messageDesc(file_innkeeper_moves_v1_old_servers, 19);
 
 /**
  * @generated from message innkeeper.moves.v1.ChangeOldServerResponse
@@ -715,7 +786,7 @@ export type ChangeOldServerResponse = Message<"innkeeper.moves.v1.ChangeOldServe
  * Use `create(ChangeOldServerResponseSchema)` to create a new message.
  */
 export const ChangeOldServerResponseSchema: GenMessage<ChangeOldServerResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_moves_v1_old_servers, 19);
+  messageDesc(file_innkeeper_moves_v1_old_servers, 20);
 
 /**
  * @generated from message innkeeper.moves.v1.ChoosePlanRequest
@@ -744,7 +815,7 @@ export type ChoosePlanRequest = Message<"innkeeper.moves.v1.ChoosePlanRequest"> 
  * Use `create(ChoosePlanRequestSchema)` to create a new message.
  */
 export const ChoosePlanRequestSchema: GenMessage<ChoosePlanRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_moves_v1_old_servers, 20);
+  messageDesc(file_innkeeper_moves_v1_old_servers, 21);
 
 /**
  * @generated from message innkeeper.moves.v1.ChoosePlanResponse
@@ -757,7 +828,7 @@ export type ChoosePlanResponse = Message<"innkeeper.moves.v1.ChoosePlanResponse"
  * Use `create(ChoosePlanResponseSchema)` to create a new message.
  */
 export const ChoosePlanResponseSchema: GenMessage<ChoosePlanResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_moves_v1_old_servers, 21);
+  messageDesc(file_innkeeper_moves_v1_old_servers, 22);
 
 /**
  * @generated from message innkeeper.moves.v1.MakePlansRequest
@@ -779,7 +850,7 @@ export type MakePlansRequest = Message<"innkeeper.moves.v1.MakePlansRequest"> & 
  * Use `create(MakePlansRequestSchema)` to create a new message.
  */
 export const MakePlansRequestSchema: GenMessage<MakePlansRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_moves_v1_old_servers, 22);
+  messageDesc(file_innkeeper_moves_v1_old_servers, 23);
 
 /**
  * @generated from message innkeeper.moves.v1.MakePlansResponse
@@ -798,7 +869,7 @@ export type MakePlansResponse = Message<"innkeeper.moves.v1.MakePlansResponse"> 
  * Use `create(MakePlansResponseSchema)` to create a new message.
  */
 export const MakePlansResponseSchema: GenMessage<MakePlansResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_moves_v1_old_servers, 23);
+  messageDesc(file_innkeeper_moves_v1_old_servers, 24);
 
 /**
  * @generated from message innkeeper.moves.v1.BringAccountsRequest
@@ -835,7 +906,7 @@ export type BringAccountsRequest = Message<"innkeeper.moves.v1.BringAccountsRequ
  * Use `create(BringAccountsRequestSchema)` to create a new message.
  */
 export const BringAccountsRequestSchema: GenMessage<BringAccountsRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_moves_v1_old_servers, 24);
+  messageDesc(file_innkeeper_moves_v1_old_servers, 25);
 
 /**
  * @generated from message innkeeper.moves.v1.BringAccountsResponse
@@ -854,7 +925,7 @@ export type BringAccountsResponse = Message<"innkeeper.moves.v1.BringAccountsRes
  * Use `create(BringAccountsResponseSchema)` to create a new message.
  */
 export const BringAccountsResponseSchema: GenMessage<BringAccountsResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_moves_v1_old_servers, 25);
+  messageDesc(file_innkeeper_moves_v1_old_servers, 26);
 
 /**
  * @generated from message innkeeper.moves.v1.FetchChangesRequest
@@ -884,7 +955,7 @@ export type FetchChangesRequest = Message<"innkeeper.moves.v1.FetchChangesReques
  * Use `create(FetchChangesRequestSchema)` to create a new message.
  */
 export const FetchChangesRequestSchema: GenMessage<FetchChangesRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_moves_v1_old_servers, 26);
+  messageDesc(file_innkeeper_moves_v1_old_servers, 27);
 
 /**
  * @generated from message innkeeper.moves.v1.FetchChangesResponse
@@ -901,7 +972,7 @@ export type FetchChangesResponse = Message<"innkeeper.moves.v1.FetchChangesRespo
  * Use `create(FetchChangesResponseSchema)` to create a new message.
  */
 export const FetchChangesResponseSchema: GenMessage<FetchChangesResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_moves_v1_old_servers, 27);
+  messageDesc(file_innkeeper_moves_v1_old_servers, 28);
 
 /**
  * @generated from message innkeeper.moves.v1.ForgetOldServerRequest
@@ -918,7 +989,7 @@ export type ForgetOldServerRequest = Message<"innkeeper.moves.v1.ForgetOldServer
  * Use `create(ForgetOldServerRequestSchema)` to create a new message.
  */
 export const ForgetOldServerRequestSchema: GenMessage<ForgetOldServerRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_moves_v1_old_servers, 28);
+  messageDesc(file_innkeeper_moves_v1_old_servers, 29);
 
 /**
  * @generated from message innkeeper.moves.v1.ForgetOldServerResponse
@@ -931,7 +1002,7 @@ export type ForgetOldServerResponse = Message<"innkeeper.moves.v1.ForgetOldServe
  * Use `create(ForgetOldServerResponseSchema)` to create a new message.
  */
 export const ForgetOldServerResponseSchema: GenMessage<ForgetOldServerResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_moves_v1_old_servers, 29);
+  messageDesc(file_innkeeper_moves_v1_old_servers, 30);
 
 /**
  * OldServerTrouble is what is wrong with the way to an old server.
