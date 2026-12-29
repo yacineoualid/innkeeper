@@ -28,9 +28,12 @@ export interface BringClient {
   }): Promise<{ have: bigint }>;
 }
 
-/** Whether it can go well a moment later: nobody answers, or the server is busy. */
+/**
+ * Whether it can go well a moment later: nobody answers, or the server is busy. The client says
+ * "unknown" of a connection that broke, as the browser does not say why.
+ */
 const passes = (e: unknown) =>
-  e instanceof ConnectError ? e.code === Code.Unavailable : e instanceof TypeError;
+  e instanceof ConnectError && (e.code === Code.Unavailable || e.code === Code.Unknown);
 
 /**
  * Uploads an archive, from where the server is: what came before a break stays there. It waits
@@ -46,6 +49,7 @@ export async function sendArchive(
   wait: (seconds: number) => Promise<unknown> = (s) => new Promise((r) => setTimeout(r, s * 1000)),
 ): Promise<void> {
   let have = 0;
+  const stopped = new Promise((r) => signal.addEventListener("abort", r, { once: true }));
   async function patiently<T>(call: () => Promise<T>): Promise<T> {
     for (const pause of pauses) {
       if (signal.aborted) throw new UploadCancelled();
@@ -54,7 +58,7 @@ export async function sendArchive(
       } catch (e) {
         if (!passes(e)) throw e;
         onProgress(have, true);
-        await wait(pause);
+        await Promise.race([wait(pause), stopped]);
       }
     }
     if (signal.aborted) throw new UploadCancelled();

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { Code, ConnectError } from "@connectrpc/connect";
-import { BringState, DomainPlace } from "@innkeeper/api";
+import { Code, ConnectError, createClient } from "@connectrpc/connect";
+import { BringService, BringState, createTransport, DomainPlace } from "@innkeeper/api";
 import { describe, expect, it, vi } from "vitest";
 import { bringWords, checkArchive, placeWords, sendArchive } from "./bring.ts";
 import { UploadCancelled } from "./files.ts";
@@ -35,7 +35,7 @@ function server(have = 0) {
         s.offsets.push(Number(r.offset));
         if (Number(r.offset) === s.have) s.have += r.data.length;
         // The part came, and the answer did not.
-        if (wrong === "lost") throw new TypeError("Failed to fetch");
+        if (wrong === "lost") throw ConnectError.from(new TypeError("Failed to fetch"));
         return { have: BigInt(s.have) };
       },
     },
@@ -62,6 +62,43 @@ describe("sendArchive", () => {
     expect(seen).toEqual([MiB, 2 * MiB, 2.5 * MiB]);
     // SHA-256 of a MiB of zeros.
     expect(s.beginning).toBe("30e14955");
+  });
+
+  it("knows a connection that broke by what the client itself makes of it", async () => {
+    let calls = 0;
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
+      if (++calls % 2 === 1) throw new TypeError("Failed to fetch");
+      const begins = String(input instanceof Request ? input.url : input).endsWith("BeginUpload");
+      return Response.json(begins ? { uploadId: "u1" } : { have: String(MiB) });
+    });
+    const client = createClient(BringService, createTransport("https://panel.example/rpc"));
+    const away: boolean[] = [];
+    await sendArchive(
+      client,
+      "p1",
+      file(MiB),
+      (_, a) => away.push(a),
+      new AbortController().signal,
+      noWait,
+    );
+    vi.unstubAllGlobals();
+    expect(away).toEqual([true, false, true, false]);
+  });
+
+  it("stops at once while it waits for a connection", async () => {
+    const { s, client } = server();
+    s.wrong.set(1, "away");
+    const stop = new AbortController();
+    const sent = sendArchive(
+      client,
+      "p1",
+      file(MiB),
+      (_, away) => away && setTimeout(() => stop.abort()),
+      stop.signal,
+      () => new Promise(() => {}),
+    );
+    await expect(sent).rejects.toThrow(UploadCancelled);
+    expect(s.calls).toBe(1);
   });
 
   it("waits for a connection that is away, and for an answer that was lost", async () => {
