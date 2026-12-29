@@ -12,6 +12,8 @@ import {
   ListNodesResponseSchema,
   ListOldServersResponseSchema,
   ListPlansResponseSchema,
+  MoveNews,
+  MovePart,
   MoveService,
   MoveState,
   NodeRole,
@@ -457,6 +459,16 @@ describe("MovePage of an old server's account", () => {
     expect(changes.mock.calls[0]?.[0]).toMatchObject({ id: "s1", users: ["carl"] });
     move = { ...moved, problem: "The copying broke off." };
     extra = {
+      changes: [
+        {
+          part: MovePart.MAIL,
+          name: "new@carl.example",
+          news: MoveNews.NEW,
+          text: "It has its password.",
+          noticedAt: at,
+        },
+        { part: MovePart.JOBS, name: "tick", news: MoveNews.GONE, noticedAt: at },
+      ],
       againReport: {
         files: 5n,
         bytes: 2048n,
@@ -470,6 +482,11 @@ describe("MovePage of an old server's account", () => {
     expect(
       await screen.findByText("The copying broke off.", undefined, { timeout: 5000 }),
     ).toBeInTheDocument();
+    const since = within(screen.getByRole("list", { name: "What has changed there since" }));
+    expect(since.getByText("new@carl.example")).toBeInTheDocument();
+    expect(since.getByText("New")).toBeInTheDocument();
+    expect(since.getByText("Gone there")).toBeInTheDocument();
+    expect(since.getByText(/^Mail · /)).toBeInTheDocument();
     expect(screen.getByText("What came the last time")).toBeInTheDocument();
     expect(screen.getByText("What came the first time")).toBeInTheDocument();
     expect(screen.getByText("One database had changed, and was loaded again.")).toBeInTheDocument();

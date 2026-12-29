@@ -56,7 +56,7 @@ WHERE id = @id AND attempt = @attempt AND state = 'looking';
 
 -- name: BeginMove :exec
 UPDATE moves SET state = 'moving', problem = '', attempt = gen_random_uuid(), asked_at = NULL, at = '', bytes_read = 0, bytes = 0, choices = @choices, lines = @lines, result = NULL,
-    contents_sealed = NULL, order_sealed = @order_sealed,
+    contents_sealed = NULL, order_sealed = @order_sealed, had_sealed = @had_sealed,
     account_id = @account_id, sites = @sites, jobs = @jobs, started_at = @now, ended_at = NULL
 WHERE id = @id;
 
@@ -69,13 +69,13 @@ WHERE id = @id AND state = 'failed';
 -- again.
 UPDATE moves SET state = @state::text, problem = @problem, result = @result, at = '', ended_at = @now::timestamptz, by_itself = false,
     fetched_at = CASE WHEN @state::text = 'moved' THEN @now::timestamptz END, order_sealed = @order_sealed
-WHERE id = @id AND attempt = @attempt AND state IN ('looking', 'moving');
+WHERE id = @id AND attempt = @attempt AND (state IN ('looking', 'moving') OR state = 'looked' AND account_id IS NOT NULL);
 
 -- name: MoveLive :exec
-UPDATE moves SET state = 'live', live_at = @now, again = false, by_itself = false, order_sealed = NULL WHERE id = @id;
+UPDATE moves SET state = 'live', live_at = @now, again = false, by_itself = false, order_sealed = NULL, had_sealed = NULL WHERE id = @id;
 
 -- name: GiveUpMove :exec
-UPDATE moves SET state = 'given_up', again = false, order_sealed = NULL, contents_sealed = NULL, ended_at = COALESCE(ended_at, @now) WHERE id = @id;
+UPDATE moves SET state = 'given_up', again = false, order_sealed = NULL, contents_sealed = NULL, had_sealed = NULL, ended_at = COALESCE(ended_at, @now) WHERE id = @id;
 
 -- name: MoveOfProject :one
 SELECT id, state FROM moves WHERE account_id = @account_id AND state <> 'given_up';

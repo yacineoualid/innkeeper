@@ -394,11 +394,15 @@ func choices(c *movesv1.MoveChoices) (chosen, error) {
 	return out, nil
 }
 
-// plan makes the list for choices, with what is so now on a server.
-func (s *Service) plan(ctx context.Context, q *db.Queries, node uuid.UUID, a archived, c chosen) (*plan.Plan, error) {
-	f := plan.Facts{Now: s.cfg.Now()}
+// plan makes the list for choices, with what is so now on a server, and with what the
+// project has already; nil if there is none.
+func (s *Service) plan(ctx context.Context, q *db.Queries, node uuid.UUID, a archived, c chosen, had *plan.Had) (*plan.Plan, error) {
+	f := plan.Facts{Now: s.cfg.Now(), Had: had}
 	if err := s.cfg.Projects.PlanFacts(ctx, q, c.plan, &f); err != nil {
 		return nil, err
+	}
+	if had != nil {
+		f.NoSSH = false // the project itself says so, when a key is added
 	}
 	var err error
 	if f.ProjectTaken, err = q.ProjectNameTaken(ctx, cmp.Or(c.message.GetProjectName(), a.manifest.Account.User)); err != nil {
@@ -472,7 +476,7 @@ func (s *Service) GetMove(ctx context.Context, req *movesv1.GetMoveRequest) (*mo
 	if err != nil {
 		return nil, s.fail(ctx, "read an archive", err)
 	}
-	p, err := s.plan(ctx, s.store.Queries(), r.Move.NodeID, a, c)
+	p, err := s.plan(ctx, s.store.Queries(), r.Move.NodeID, a, c, nil)
 	if err != nil {
 		return nil, s.fail(ctx, "make the list of a move", err)
 	}
@@ -493,9 +497,14 @@ func (s *Service) kept(ctx context.Context, m db.Move, out *movesv1.GetMoveRespo
 		out.Choices = &movesv1.MoveChoices{}
 		return protojson.Unmarshal(m.Choices, out.GetChoices())
 	}())
+	out.Lines = list.GetLines()
 	if len(m.Result) > 0 && err == nil {
 		out.Report = &movesv1.MoveReport{}
 		err = protojson.Unmarshal(m.Result, out.GetReport())
+	}
+	if len(m.Changes) > 0 && err == nil {
+		err = protojson.Unmarshal(m.Changes, list)
+		out.Changes = list.GetChanges()
 	}
 	if len(m.AgainResult) > 0 && err == nil {
 		out.AgainReport = &movesv1.MoveReport{}
@@ -504,7 +513,6 @@ func (s *Service) kept(ctx context.Context, m db.Move, out *movesv1.GetMoveRespo
 	if err != nil {
 		return s.fail(ctx, "read what is written down of a move", err)
 	}
-	out.Lines = list.GetLines()
 	return nil
 }
 
@@ -547,7 +555,7 @@ func (s *Service) StartMove(ctx context.Context, req *movesv1.StartMoveRequest) 
 		if err != nil {
 			return err
 		}
-		what, err := s.plan(ctx, q, m.NodeID, a, c)
+		what, err := s.plan(ctx, q, m.NodeID, a, c, nil)
 		if err != nil {
 			return err
 		}
@@ -574,8 +582,14 @@ func (s *Service) begin(ctx context.Context, tx pgx.Tx, q *db.Queries, m db.Move
 	}
 	c.message.ProjectName = what.Project
 	row := db.BeginMoveParams{ID: m.ID, AccountID: &landed.Project.ID, Sites: landed.Sites, Jobs: landed.Jobs, Now: &now}
-	if row.OrderSealed, err = s.order(m, what, landed.Boxes); err != nil {
+	o, asked := s.order(m, what, landed.Boxes)
+	if row.OrderSealed, err = s.sealOrder(m.ID, o, asked); err != nil {
 		return landed, err
+	}
+	if m.OldUser != "" {
+		if row.HadSealed, err = s.sealHad(m.ID, plan.First(what)); err != nil {
+			return landed, err
+		}
 	}
 	list := &movesv1.GetMoveResponse{}
 	for _, l := range what.Lines {
@@ -609,8 +623,8 @@ func lockMove(ctx context.Context, q *db.Queries, id uuid.UUID) (db.Move, error)
 	return m, err
 }
 
-// order writes what the server is to do, sealed: it has hashes of passwords.
-func (s *Service) order(m db.Move, what *plan.Plan, boxes []hosting.LandedBox) ([]byte, error) {
+// order writes what the server is to do.
+func (s *Service) order(m db.Move, what *plan.Plan, boxes []hosting.LandedBox) (order, *agentv1.StartMoveRequest) {
 	req := &agentv1.StartMoveRequest{Name: m.Arrival, Account: what.Project, OldHome: what.OldHome, Bytes: what.Bytes, Certificates: what.Certificates}
 	if m.OldUser != "" {
 		req.Name = "" // see ofServer
@@ -633,9 +647,10 @@ func (s *Service) order(m db.Move, what *plan.Plan, boxes []hosting.LandedBox) (
 			o.New = append(o.New, u.Name)
 		}
 	}
-	return s.sealOrder(m.ID, o, req)
+	return o, req
 }
 
+// sealOrder seals an order: it has hashes of passwords.
 func (s *Service) sealOrder(move uuid.UUID, o order, req *agentv1.StartMoveRequest) ([]byte, error) {
 	var err error
 	if o.Request, err = protojson.Marshal(req); err != nil {

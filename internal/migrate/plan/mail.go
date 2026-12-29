@@ -356,9 +356,9 @@ func (p *maker) mailDomain(d *MailDomain, kind cpmove.DomainKind) {
 		stays("Its mail goes to %s, and not to the old server. So they get no mail there. Look whether somebody needs what is in them.", elsewhere)
 		return
 	}
-	if p.f.WhoseMail != nil {
+	if p.f.WhoseMail != nil && !p.f.Had.hasMail(d.Name) {
 		if whose := p.f.WhoseMail(d.Name); whose != "" {
-			p.line(Mail, Decide, d.Name, "%s. Leave the domain out, or take it from there first.", whose)
+			p.line(Mail, Decide, d.Name, "%s", whose+p.elsewhere("the domain"))
 			return
 		}
 	}

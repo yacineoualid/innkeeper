@@ -98,7 +98,10 @@ type Facts struct {
 	NoSSH    bool
 	// FTPOn says that this server has FTP.
 	FTPOn bool
-	Now   time.Time
+	// Had is what the project has of the account already; nil the first time. Then names
+	// stay as they are, and limits are for whoever makes what is new.
+	Had *Had
+	Now time.Time
 }
 
 // Plan is what becomes of an account.
@@ -200,7 +203,9 @@ func Make(m *cpmove.Manifest, c *cpmove.Contents, choices Choices, f Facts) *Pla
 	p.ftp()
 	p.zones()
 	p.rest()
-	p.limits()
+	if f.Had == nil {
+		p.limits()
+	}
 	slices.SortStableFunc(p.Lines, func(a, b Line) int { return cmp.Compare(slices.Index(order, a.Part), slices.Index(order, b.Part)) })
 	return p.Plan
 }
@@ -211,7 +216,7 @@ func (p *maker) account() {
 	switch err := account.CheckName(p.Project); {
 	case err != nil:
 		p.line(Account, Decide, p.Project, "A project cannot have this name: %v. Choose another.", err)
-	case p.f.ProjectTaken:
+	case p.f.ProjectTaken && p.f.Had == nil:
 		p.line(Account, Decide, p.Project, "There is a project of this name already. Choose another.")
 	case p.Project == user:
 		p.line(Account, Comes, p.Project, "The project has the account's name.")
@@ -264,7 +269,7 @@ func (p *maker) sites() {
 			vias[d.Via] = d.Name
 		}
 	}
-	names := map[string]bool{}
+	names := p.f.Had.siteNames()
 	asked := map[string]string{} // why a name does not come along; empty for one that does
 	var parked []cpmove.Domain
 	for _, d := range p.m.Domains {
@@ -299,7 +304,11 @@ func (p *maker) sites() {
 				wanted = append(wanted, a)
 			}
 		}
-		s := Site{Folder: d.DocumentRoot, Name: siteName(d.Name, names)}
+		s, before := p.f.Had.site(d.Name)
+		s = Site{Folder: d.DocumentRoot, Name: s.Name}
+		if !before {
+			s.Name = siteName(d.Name, names)
+		}
 		var refused []Line
 		for _, n := range wanted {
 			if _, before := asked[n]; before {
@@ -361,12 +370,20 @@ func (p *maker) mayHave(name string) (Word, string) {
 	if _, err := site.CleanDomain(name); err != nil {
 		return Stays, fmt.Sprintf("A site here cannot have it: %v.", err)
 	}
-	if p.f.Whose != nil {
+	if p.f.Whose != nil && !p.f.Had.hasDomain(name) {
 		if whose := p.f.Whose(name); whose != "" {
-			return Decide, whose + ". Leave it out, or take it from there first."
+			return Decide, whose + p.elsewhere("it")
 		}
 	}
 	return Comes, ""
+}
+
+// elsewhere says what to do about a domain that somebody has.
+func (p *maker) elsewhere(what string) string {
+	if p.f.Had != nil {
+		return ". It comes along once it is free there."
+	}
+	return ". Leave " + what + " out, or take it from there first."
 }
 
 // siteName makes a site's name of its domain, such as example-com.
@@ -463,9 +480,12 @@ func (p *maker) ofProject(from string, taken map[string]bool) string {
 }
 
 func (p *maker) databases() {
-	taken := map[string]bool{}
+	taken, before := p.f.Had.databaseNames()
 	add := func(engine string, d cpmove.Database) {
-		name := p.ofProject(d.Name, taken)
+		name := before[Thing(Part(engine), d.Name)]
+		if name == "" {
+			name = p.ofProject(d.Name, taken)
+		}
 		taken[name] = true
 		p.Databases = append(p.Databases, Database{Engine: engine, From: d.Name, Name: name})
 		if name == d.Name {
@@ -503,7 +523,7 @@ func (p *maker) users() {
 		}
 		byName[u.Name] = append(byName[u.Name], u)
 	}
-	taken := map[string]bool{}
+	taken, before := p.f.Had.userNames()
 	for _, n := range names {
 		if n == p.m.Account.User {
 			p.line(Users, Stays, n, "It is the account itself, with its password for cPanel. If a site signs in with it, make a user for that site, and enter it in the settings.")
@@ -527,7 +547,10 @@ func (p *maker) users() {
 			p.line(Users, Stays, n, "It signed in from %s only. Databases here take no connections from other computers: use a tunnel.", strings.Join(away, ", "))
 			continue
 		}
-		out := User{From: n, Name: p.ofProject(n, taken), Grants: map[string]string{}}
+		out := User{From: n, Name: before[n], Grants: map[string]string{}}
+		if out.Name == "" {
+			out.Name = p.ofProject(n, taken)
+		}
 		taken[out.Name] = true
 		for _, g := range u.Grants {
 			if name := here[g.Database]; name != "" {

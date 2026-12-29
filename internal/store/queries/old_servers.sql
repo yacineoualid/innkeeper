@@ -123,8 +123,9 @@ UPDATE moves SET state = 'waiting', attempt = gen_random_uuid(), asked_at = NULL
 UPDATE moves SET by_itself = false, problem = @problem WHERE id = @id AND state = 'looked';
 
 -- name: FillAgain :exec
--- The archive is here. The project is there already: its server goes on with the same order.
-UPDATE moves SET state = 'moving', attempt = gen_random_uuid(), asked_at = NULL, at = '', bytes_read = 0, bytes = 0, contents_sealed = NULL, order_sealed = @order_sealed
+-- The archive is here. The project is there already, and has by now what is new in its account.
+UPDATE moves SET state = 'moving', attempt = gen_random_uuid(), asked_at = NULL, at = '', bytes_read = 0, bytes = 0, contents_sealed = NULL, order_sealed = @order_sealed,
+    had_sealed = @had_sealed, changes = @changes, sites = @sites, jobs = @jobs
 WHERE id = @id AND state = 'looked';
 
 -- name: FinishAgain :execrows

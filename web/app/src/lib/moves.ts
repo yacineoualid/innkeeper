@@ -6,6 +6,7 @@ import {
   type MoveDatabaseReport,
   type MoveLine,
   type MoveMailboxReport,
+  MoveNews,
   MovePart,
   type MoveReport,
   MoveState,
@@ -69,13 +70,25 @@ const words: Record<MoveWord, { label: string; tone: Tone }> = {
   [MoveWord.DECIDE]: { label: "Decide", tone: "danger" },
 };
 
+const news: Record<MoveNews, { label: string; tone: Tone }> = {
+  [MoveNews.UNSPECIFIED]: { label: "Unknown", tone: "neutral" },
+  [MoveNews.NEW]: { label: "New", tone: "success" },
+  [MoveNews.CHANGED]: { label: "Changed", tone: "info" },
+  [MoveNews.GONE]: { label: "Gone there", tone: "warning" },
+  [MoveNews.REFUSED]: { label: "Not here", tone: "danger" },
+};
+
+export const describeNews = (n: MoveNews) => news[n] ?? news[MoveNews.UNSPECIFIED];
+
+export const partName = (part: MovePart) => parts[part] ?? parts[MovePart.OTHER];
+
 export const describeWord = (word: MoveWord) => words[word] ?? words[MoveWord.UNSPECIFIED];
 
 /** The lines of a list by what they are about, in the list's own order. */
 export function byPart(lines: readonly MoveLine[]): { part: string; lines: MoveLine[] }[] {
   const out: { part: string; lines: MoveLine[] }[] = [];
   for (const line of lines) {
-    const part = parts[line.part] ?? parts[MovePart.OTHER];
+    const part = partName(line.part);
     const last = out.at(-1);
     if (last?.part === part) last.lines.push(line);
     else out.push({ part, lines: [line] });
@@ -187,7 +200,9 @@ export const mailboxWords = (m: MoveMailboxReport) =>
     .join(" ");
 
 /** The report as a text to keep, with the list that it came from. */
-export function reportText(r: Pick<GetMoveResponse, "move" | "lines" | "report">): string {
+export function reportText(
+  r: Pick<GetMoveResponse, "move" | "lines" | "report" | "changes">,
+): string {
   const m = r.move;
   const out = [
     `The account ${m?.accountName} (${m?.domain}), from ${m?.oldServerHost || m?.archive}`,
@@ -218,6 +233,14 @@ export function reportText(r: Pick<GetMoveResponse, "move" | "lines" | "report">
     for (const l of r.report.leftOut) {
       out.push(
         `Left out, ${count(l.count, "file", "files")}: ${l.reason} ${l.examples.join(", ")}`,
+      );
+    }
+  }
+  if (r.changes.length > 0) {
+    out.push("", "CHANGED ON THE OLD SERVER SINCE");
+    for (const c of r.changes) {
+      out.push(
+        `${describeNews(c.news).label}: ${c.name} (${partName(c.part)})${c.text ? `. ${c.text}` : ""}`,
       );
     }
   }

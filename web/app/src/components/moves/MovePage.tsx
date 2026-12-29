@@ -7,6 +7,7 @@ import {
   CustomerService,
   type GetMoveResponse,
   type Move,
+  type MoveChange,
   type MoveChoices,
   MoveChoicesSchema,
   type MoveLine,
@@ -40,9 +41,11 @@ import {
   byPart,
   cameAlong,
   databaseTrouble,
+  describeNews,
   describeWord,
   goesOn,
   mailboxWords,
+  partName,
   reportText,
 } from "../../lib/moves.ts";
 import { formatBytes } from "../../lib/nodes.ts";
@@ -159,6 +162,7 @@ function Chosen({ id, before }: { id: string; before: MoveChoices | undefined })
           />
         </Card>
       )}
+      {data.changes.length > 0 && <Changes changes={data.changes} />}
       {data.againReport && (
         <Report data={data} report={data.againReport} title="What came the last time" again />
       )}
@@ -530,6 +534,46 @@ function GiveUp({
         </>
       }
     />
+  );
+}
+
+/** How many changes are shown before somebody asks for the rest. */
+const mostChanges = 20;
+
+/** What was made, changed or removed on the old server since the account came (ADR-0063). */
+function Changes({ changes }: { changes: MoveChange[] }) {
+  const [all, setAll] = useState(false);
+  return (
+    <Card
+      title="What has changed there since"
+      description="What is new there was made here, too, unless somebody changed it here. What is gone there stays here."
+    >
+      <ul aria-label="What has changed there since" className="divide-y divide-line">
+        {(all ? changes : changes.slice(0, mostChanges)).map((c, i) => (
+          <li
+            // biome-ignore lint/suspicious/noArrayIndexKey: two changes can be about the same thing
+            key={`${c.part}/${c.name}/${i}`}
+            className="flex flex-col gap-1 py-2 sm:flex-row sm:items-start sm:gap-3"
+          >
+            <span className="shrink-0 sm:w-28">
+              <Badge tone={describeNews(c.news).tone}>{describeNews(c.news).label}</Badge>
+            </span>
+            <span className="min-w-0 flex-1 break-words">
+              <span className="font-medium">{c.name}</span>
+              {c.text && <span className="text-fg-muted"> {c.text}</span>}
+              <span className="block text-xs text-fg-muted">
+                {partName(c.part)} · {formatTime(c.noticedAt)}
+              </span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      {!all && changes.length > mostChanges && (
+        <Button className="mt-3" onClick={() => setAll(true)}>
+          Show all {changes.length}
+        </Button>
+      )}
+    </Card>
   );
 }
 

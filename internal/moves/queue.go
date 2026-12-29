@@ -202,7 +202,7 @@ func (s *Service) waitAgain(ctx context.Context, m db.Move, trouble agentv1.OldS
 // project gets what has changed.
 func (s *Service) stepBegin(ctx context.Context, m db.Move) error {
 	if m.AccountID != nil {
-		return s.store.Queries().FillAgain(ctx, db.FillAgainParams{ID: m.ID, OrderSealed: m.OrderSealed})
+		return s.keepUp(ctx, m)
 	}
 	wait := func(why string) error {
 		return s.store.Queries().WaitForPerson(ctx, db.WaitForPersonParams{ID: m.ID, Problem: sentence(why)})
@@ -228,7 +228,7 @@ func (s *Service) stepBegin(ctx context.Context, m db.Move) error {
 		if err != nil {
 			return err
 		}
-		what, err := s.plan(ctx, q, locked.NodeID, a, c)
+		what, err := s.plan(ctx, q, locked.NodeID, a, c, nil)
 		if err != nil {
 			return err
 		}
