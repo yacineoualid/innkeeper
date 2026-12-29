@@ -113,13 +113,7 @@ export function ComparisonCard({
             </Button>
           </Notice>
         )}
-        {data.comparedSites.length > 0 && (
-          <ul aria-label="Sites on both servers" className="divide-y divide-line">
-            {data.comparedSites.map((s) => (
-              <Site key={s.host} site={s} />
-            ))}
-          </ul>
-        )}
+        <ComparedSites sites={data.comparedSites} />
         {data.mailProblem ? (
           <Notice tone="warning" title="The mailboxes could not be compared">
             {data.mailProblem}
@@ -129,6 +123,18 @@ export function ComparisonCard({
         )}
       </div>
     </Card>
+  );
+}
+
+/** Each site with the pages that are not the same on both servers. */
+export function ComparedSites({ sites }: { sites: ComparedSite[] }) {
+  if (sites.length === 0) return null;
+  return (
+    <ul aria-label="Sites on both servers" className="divide-y divide-line">
+      {sites.map((s) => (
+        <Site key={s.host} site={s} />
+      ))}
+    </ul>
   );
 }
 

@@ -31,6 +31,7 @@ import {
 import { AiSettingsCard } from "../ai/AiSettingsCard.tsx";
 import { AiUsesCard } from "../ai/AiUsesCard.tsx";
 import { OwnBackup } from "../backups/OwnBackup.tsx";
+import { BringSites } from "./BringSites.tsx";
 import { LetCustomersIn } from "./LetCustomersIn.tsx";
 import { NameServers } from "./NameServers.tsx";
 import { NewSites } from "./NewSites.tsx";
@@ -124,6 +125,7 @@ export function SettingsView({
             <>
               <NameServers canManage={canManage} />
               <NewSites canManage={canManage} />
+              <BringSites canManage={canManage} />
             </>
           )}
           {step === SetupStep.BACKUPS && (

@@ -17,18 +17,20 @@ export function ProjectNav({
 }) {
   return (
     <SectionRow label={`Sections of ${name}`} current={current}>
-      {projectSections.map((s) => (
-        <li key={s.id}>
-          <Link
-            to="/panel/projects/$projectId/{-$section}"
-            params={sectionParams(projectId, s.id)}
-            aria-current={s.id === current ? "page" : undefined}
-            className={sectionClasses(s.id === current)}
-          >
-            {s.label}
-          </Link>
-        </li>
-      ))}
+      {projectSections
+        .filter((s) => !("quiet" in s) || s.id === current)
+        .map((s) => (
+          <li key={s.id}>
+            <Link
+              to="/panel/projects/$projectId/{-$section}"
+              params={sectionParams(projectId, s.id)}
+              aria-current={s.id === current ? "page" : undefined}
+              className={sectionClasses(s.id === current)}
+            >
+              {s.label}
+            </Link>
+          </li>
+        ))}
     </SectionRow>
   );
 }

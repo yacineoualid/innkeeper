@@ -10,12 +10,9 @@ import {
   type MoveChange,
   type MoveChoices,
   MoveChoicesSchema,
-  type MoveLine,
   MovePart,
-  type MoveReport,
   MoveService,
   MoveState,
-  MoveWord,
   OldServerService,
 } from "@innkeeper/api";
 import {
@@ -31,26 +28,12 @@ import {
 } from "@innkeeper/ui";
 import { keepPreviousData } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Download } from "lucide-react";
 import { useState } from "react";
 import { compares } from "../../lib/comparisons.ts";
 import { useDebounced } from "../../lib/debounce.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
-import {
-  atWords,
-  byPart,
-  cameAlong,
-  databaseTrouble,
-  describeNews,
-  describeWord,
-  goesOn,
-  mailboxWords,
-  nameFiles,
-  partName,
-  reportText,
-} from "../../lib/moves.ts";
-import { formatBytes } from "../../lib/nodes.ts";
+import { atWords, describeNews, goesOn, partName, reportText } from "../../lib/moves.ts";
 import { saveText } from "../../lib/saveFile.ts";
 import { can, Permission, useCurrentUser } from "../../lib/session.ts";
 import { isSwitching, switchGoesOn, wasLive } from "../../lib/switches.ts";
@@ -59,6 +42,7 @@ import { TimeZones } from "../panel/TimeZones.tsx";
 import { PlanChoice, useHasPlans, usePlanChoice } from "../plans/PlanChoice.tsx";
 import { ComparisonCard } from "./ComparisonCard.tsx";
 import { State } from "./MoveList.tsx";
+import { Lines, Report } from "./MoveReport.tsx";
 import { SwitchCard } from "./SwitchCard.tsx";
 
 /** An account of another server, and how it becomes a project here (ADR-0060). */
@@ -116,6 +100,7 @@ function Chosen({ id, before }: { id: string; before: MoveChoices | undefined })
   const data = got ?? last;
   const m = data?.move;
   // What was typed last is on its way.
+  const from = m?.oldServerId ? "on the old server" : "in the archive";
   const settling = isPlaceholderData || wanted !== (name?.trim() ?? "") || zone !== timeZone.trim();
   if (!m) {
     return error ? (
@@ -129,11 +114,15 @@ function Chosen({ id, before }: { id: string; before: MoveChoices | undefined })
       <Head move={m} />
       {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
       {/* While it is switched over, that card says all there is. */}
-      {!isSwitching(m.switch) && <Now id={id} data={data} onChange={refetch} />}
+      {m.brought ? (
+        <Brought id={id} move={m} onChange={refetch} />
+      ) : (
+        !isSwitching(m.switch) && <Now id={id} data={data} onChange={refetch} />
+      )}
       {m.oldServerId && m.projectId && !m.projectRemoved && (
         <SwitchCard move={m} onChange={refetch} />
       )}
-      {m.state === MoveState.LOOKED && (
+      {m.state === MoveState.LOOKED && !m.brought && (
         <Card
           title="What becomes of it"
           description="The list below follows what you choose here. Nothing is made yet."
@@ -176,23 +165,25 @@ function Chosen({ id, before }: { id: string; before: MoveChoices | undefined })
           />
         </Card>
       )}
-      <ComparisonCard id={id} data={data} onChange={refetch} />
+      {(!m.brought || m.comparison) && <ComparisonCard id={id} data={data} onChange={refetch} />}
       {data.changes.length > 0 && <Changes changes={data.changes} />}
       {data.againReport && (
-        <Report data={data} report={data.againReport} title="What came the last time" again />
+        <Report report={data.againReport} title="What came the last time" from={from} again />
       )}
       {data.report && (
         <Report
-          data={data}
           report={data.report}
           title={data.againReport ? "What came the first time" : "What came of it"}
+          broke={m.state === MoveState.FAILED}
+          from={from}
+          onSave={() => saveText(`${m.projectName || "move"}-report.txt`, reportText(data))}
         />
       )}
       {data.lines.length > 0 && (
         <Lines
           lines={data.lines}
           leaveOut={leaveOut}
-          onLeaveOut={m.state === MoveState.LOOKED ? setLeaveOut : undefined}
+          onLeaveOut={m.state === MoveState.LOOKED && !m.brought ? setLeaveOut : undefined}
         />
       )}
     </>
@@ -320,6 +311,70 @@ function Forget({ id }: { id: string }) {
       </Button>
       {error && <Notice tone="danger">{error}</Notice>}
     </>
+  );
+}
+
+/** What a customer brings by themselves: the staff see it, and can only end it (ADR-0066). */
+function Brought({
+  id,
+  move: m,
+  onChange,
+}: {
+  id: string;
+  move: Move;
+  onChange: () => Promise<unknown>;
+}) {
+  const client = createClient(MoveService, useTransport());
+  const { busy, error, run } = useAction(onChange);
+  const begun = m.startedAt !== undefined;
+  const over = m.state === MoveState.LIVE || m.state === MoveState.GIVEN_UP;
+  const says = (): string => {
+    if (m.givingUp && m.state === MoveState.MOVING)
+      return "It was given up. The project is being emptied.";
+    switch (m.state) {
+      case MoveState.LOOKING:
+      case MoveState.MOVING:
+        return atWords(m);
+      case MoveState.LOOKED:
+        return "The customer reads the list below, and has not begun yet.";
+      case MoveState.MOVED:
+        return "All of it is here. The customer looks at the sites, and goes live when they like.";
+      case MoveState.LIVE:
+        return `The customer went live ${formatTime(m.liveAt)}.`;
+      case MoveState.GIVEN_UP:
+        return "It was given up. The project is as it was before.";
+      default:
+        return m.problem;
+    }
+  };
+  return (
+    <Card title="Its customer brings it">
+      <div className="flex flex-col items-start gap-3">
+        <p className="break-words">
+          {says()}{" "}
+          {!m.projectRemoved && (
+            <Link
+              to="/panel/projects/$projectId/{-$section}"
+              params={{ projectId: m.projectId, section: undefined }}
+              className="font-medium underline underline-offset-4"
+            >
+              Open the project {m.projectName}
+            </Link>
+          )}
+        </p>
+        {!over && !m.givingUp && (
+          <GiveUp
+            name={m.projectName}
+            brought
+            begun={begun}
+            from=""
+            busy={busy === "giveUp"}
+            onGiveUp={() => run("giveUp", () => client.giveUp({ id }))}
+          />
+        )}
+        {error && <Notice tone="danger">{error}</Notice>}
+      </div>
+    </Card>
   );
 }
 
@@ -567,10 +622,15 @@ function Overwrite({ busy, onFetch }: { busy: boolean; onFetch: () => Promise<bo
 function GiveUp({
   name,
   from,
+  brought = false,
+  begun = true,
   busy,
   onGiveUp,
 }: {
   name: string;
+  /** Its customer brings it into a project that stays, and has begun to fill it. */
+  brought?: boolean;
+  begun?: boolean;
   /** The running server that it comes from; empty for an archive. */
   from: string;
   busy: boolean;
@@ -580,7 +640,11 @@ function GiveUp({
   return (
     <Dialog
       title="Give this move up?"
-      description={`The project ${name} is removed, with all that is in it here. ${from ? `The account stays on ${from}, which does not notice.` : "The archive stays, and the old server does not notice."}`}
+      description={
+        brought
+          ? `${begun ? `All that came into the project ${name} is deleted, and it is as it was before.` : `The project ${name} stays as it is.`} The backup that the customer uploaded is deleted.`
+          : `The project ${name} is removed, with all that is in it here. ${from ? `The account stays on ${from}, which does not notice.` : "The archive stays, and the old server does not notice."}`
+      }
       open={asking}
       onOpenChange={setAsking}
       trigger={<Button>Give it up</Button>}
@@ -597,7 +661,7 @@ function GiveUp({
               setAsking(false);
             }}
           >
-            Remove {name}
+            {brought ? (begun ? `Empty ${name}` : "Delete the backup") : `Remove ${name}`}
           </Button>
         </>
       }
@@ -642,259 +706,5 @@ function Changes({ changes }: { changes: MoveChange[] }) {
         </Button>
       )}
     </Card>
-  );
-}
-
-/** What came of it, with what somebody has to look at first. */
-function Report({
-  data,
-  report: r,
-  title,
-  again = false,
-}: {
-  data: GetMoveResponse;
-  report: MoveReport;
-  title: string;
-  /** It says what has changed. */
-  again?: boolean;
-}) {
-  const broken = r.databases.filter((d) => databaseTrouble(d) !== "");
-  const same = r.databases.filter((d) => d.same);
-  const loaded = r.databases.length - broken.length - same.length;
-  const changed = r.users.filter((u) => !u.found);
-  const byHand = r.names.filter((n) => n.count === 0n);
-  const settled = r.names.filter((n) => n.count > 0n);
-  const filled = r.mailboxes.filter((m) => !m.problem);
-  const lacking = r.mailboxes.filter((m) => m.problem);
-  const messages = filled.reduce((n, m) => n + m.messages, 0n);
-  const newMessages = filled.reduce((n, m) => n + m.newMessages, 0n);
-  return (
-    <Card
-      title={title}
-      actions={
-        !again && (
-          <Button
-            size="sm"
-            onClick={() =>
-              saveText(`${data.move?.projectName || "move"}-report.txt`, reportText(data))
-            }
-          >
-            <Download aria-hidden size={14} />
-            Save as a text
-          </Button>
-        )
-      }
-    >
-      <div className="flex flex-col gap-3">
-        {again && r.files > 0n && (
-          <p>
-            Its files are as they were on the old server: {r.files.toLocaleString("en-GB")}{" "}
-            {r.files === 1n ? "file" : "files"}, {formatBytes(r.bytes)}.
-          </p>
-        )}
-        {!again && data.move?.state !== MoveState.FAILED && <p>{cameAlong(r)}</p>}
-        {loaded > 0 && (
-          <p>
-            {again
-              ? `${loaded === 1 ? "One database had" : `${loaded} databases had`} changed, and ${loaded === 1 ? "was" : "were"} loaded again.`
-              : `${loaded === 1 ? "One database is" : `${loaded} databases are`} here whole.`}
-          </p>
-        )}
-        {same.length > 0 && (
-          <p>
-            {same.length === 1 ? "One database is" : `${same.length} databases are`} as the last
-            time.
-          </p>
-        )}
-        {broken.length > 0 && (
-          <Notice tone="warning" title="Look at these databases">
-            <ul className="list-disc ps-5">
-              {broken.map((d) => (
-                <li key={`${d.engine}/${d.name}`} className="break-words">
-                  <strong>{d.name}</strong>: {databaseTrouble(d)}
-                </li>
-              ))}
-            </ul>
-          </Notice>
-        )}
-        {changed.length > 0 && (
-          <Notice tone="warning" title="These users of databases have new passwords">
-            <p>
-              Their old passwords are not known. Set one on the project's page, and enter it in the
-              files that name them.
-            </p>
-            <ul className="mt-1 list-disc ps-5">
-              {changed.map((u) => (
-                <li key={u.name} className="break-words">
-                  <strong>{u.name}</strong>
-                  {u.files.length > 0 ? `: ${u.files.join(", ")}` : ": no file names it"}
-                </li>
-              ))}
-            </ul>
-          </Notice>
-        )}
-        {byHand.length > 0 && (
-          <Notice tone="warning" title="Change these names in the settings of the sites">
-            <p>
-              Names of databases begin with the project's name. No file was found that has these
-              with their password.
-            </p>
-            <ul className="mt-1 list-disc ps-5">
-              {byHand.map((n) => (
-                <li key={`${n.from}/${n.to}`} className="break-words">
-                  <strong>{n.from}</strong> is <strong>{n.to}</strong> here
-                </li>
-              ))}
-            </ul>
-          </Notice>
-        )}
-        {settled.length > 0 && (
-          <details>
-            <summary className="cursor-pointer font-medium">
-              {settled.length === 1 ? "One name was" : `${settled.length} names were`} changed in
-              the settings of the sites
-            </summary>
-            <ul className="mt-2 flex list-disc flex-col gap-1 ps-5">
-              {settled.map((n) => (
-                <li key={`${n.from}/${n.to}`} className="break-words">
-                  {n.from} is {n.to} now, in {nameFiles(n)}
-                </li>
-              ))}
-            </ul>
-          </details>
-        )}
-        {filled.length > 0 && (
-          <p>
-            {filled.length === 1 ? "One mailbox has" : `${filled.length} mailboxes have`} what is{" "}
-            {data.move?.oldServerId ? "on the old server" : "in the archive"}:{" "}
-            {messages.toLocaleString("en-GB")} {messages === 1n ? "message" : "messages"}
-            {again && `, of which ${newMessages.toLocaleString("en-GB")} came now`}.
-          </p>
-        )}
-        {lacking.length > 0 && (
-          <Notice tone="warning" title="Look at these mailboxes">
-            <ul className="list-disc ps-5">
-              {lacking.map((m) => (
-                <li key={m.address} className="break-words">
-                  <strong>{m.address}</strong>: {mailboxWords(m)}
-                </li>
-              ))}
-            </ul>
-          </Notice>
-        )}
-        {r.certificates.length > 0 && (
-          <Notice tone="info" title="These certificates did not come along">
-            <ul className="list-disc ps-5">
-              {r.certificates.map((c) => (
-                <li key={c.domain} className="break-words">
-                  <strong>{c.domain}</strong>: {c.problem}
-                </li>
-              ))}
-            </ul>
-          </Notice>
-        )}
-        {r.rewritten > 0 && (
-          <p>
-            {r.rewritten === 1 ? "One .htaccess file has" : `${r.rewritten} .htaccess files have`}{" "}
-            the home's new path.
-          </p>
-        )}
-        {r.leftOut.length > 0 && (
-          <details>
-            <summary className="cursor-pointer font-medium">What was left out of the files</summary>
-            <ul className="mt-2 flex list-disc flex-col gap-1 ps-5">
-              {r.leftOut.map((l) => (
-                <li key={l.reason} className="break-words">
-                  {l.reason} {l.count.toLocaleString("en-GB")} {l.count === 1n ? "file" : "files"}
-                  {l.examples.length > 0 && (
-                    <span className="text-fg-muted">, such as {l.examples.join(", ")}</span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </details>
-        )}
-      </div>
-    </Card>
-  );
-}
-
-/** What becomes of each part of the account. */
-function Lines({
-  lines,
-  leaveOut,
-  onLeaveOut,
-}: {
-  lines: MoveLine[];
-  leaveOut: string[];
-  onLeaveOut: ((names: string[]) => void) | undefined;
-}) {
-  const totals = [MoveWord.DECIDE, MoveWord.CHANGES, MoveWord.STAYS, MoveWord.COMES]
-    .map((word) => ({ ...describeWord(word), n: lines.filter((l) => l.word === word).length }))
-    .filter((t) => t.n > 0);
-  return (
-    <Card
-      title="The list"
-      description={
-        <span className="flex flex-wrap gap-2">
-          {totals.map((t) => (
-            <Badge key={t.label} tone={t.tone}>
-              {t.label}: {t.n}
-            </Badge>
-          ))}
-        </span>
-      }
-    >
-      <div className="flex flex-col gap-5">
-        {byPart(lines).map((g) => (
-          <section key={g.part} aria-label={g.part}>
-            <h3 className="font-semibold">{g.part}</h3>
-            <ul className="divide-y divide-line">
-              {g.lines.map((l, i) => (
-                <li
-                  // biome-ignore lint/suspicious/noArrayIndexKey: two lines can be about the same thing
-                  key={`${l.name}/${i}`}
-                  className="flex flex-col gap-1 py-2 sm:flex-row sm:items-start sm:gap-3"
-                >
-                  <span className="shrink-0 sm:w-28">
-                    <Badge tone={describeWord(l.word).tone}>{describeWord(l.word).label}</Badge>
-                  </span>
-                  <span className="min-w-0 flex-1 break-words">
-                    <span className="font-medium">{l.name}</span>
-                    {l.text && <span className="text-fg-muted"> {l.text}</span>}
-                  </span>
-                  {onLeaveOut && l.part === MovePart.SITES && (
-                    <LeaveOut line={l} leaveOut={leaveOut} onChange={onLeaveOut} />
-                  )}
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
-      </div>
-    </Card>
-  );
-}
-
-function LeaveOut({
-  line: l,
-  leaveOut,
-  onChange,
-}: {
-  line: MoveLine;
-  leaveOut: string[];
-  onChange: (names: string[]) => void;
-}) {
-  const out = leaveOut.includes(l.name);
-  if (l.word === MoveWord.STAYS && !out) return null;
-  return (
-    <Button
-      size="sm"
-      className="self-start"
-      aria-label={out ? `Take it along: ${l.name}` : `Leave it out: ${l.name}`}
-      onClick={() => onChange(out ? leaveOut.filter((n) => n !== l.name) : [...leaveOut, l.name])}
-    >
-      {out ? "Take it along" : "Leave it out"}
-    </Button>
   );
 }
