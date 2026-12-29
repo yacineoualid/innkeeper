@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -107,7 +108,11 @@ func (h *harness) spec() (*agentv1.FirewallSpec, int64) {
 func ports(s *agentv1.FirewallSpec) string {
 	var out []string
 	for _, p := range s.GetPorts() {
-		out = append(out, fmt.Sprintf("%d/%s", p.GetPort(), map[firewallv1.Protocol]string{tcp: "tcp", udp: "udp"}[p.GetProtocol()]))
+		port := strconv.Itoa(int(p.GetPort()))
+		if p.GetLastPort() != 0 {
+			port += "-" + strconv.Itoa(int(p.GetLastPort()))
+		}
+		out = append(out, fmt.Sprintf("%s/%s", port, map[firewallv1.Protocol]string{tcp: "tcp", udp: "udp"}[p.GetProtocol()]))
 	}
 	return strings.Join(out, " ")
 }
@@ -195,6 +200,28 @@ func TestNewServer(t *testing.T) {
 		if s, _ := h.spec(); !strings.Contains(ports(s), "25/tcp 465/tcp 587/tcp 993/tcp 995/tcp") {
 			t.Errorf("with mail: open %s", ports(s))
 		}
+	}
+	// FTP has its ports as long as it is on.
+	turnFTP := func(off bool) string {
+		t.Helper()
+		if _, err := h.st.Pool().Exec(bg, `INSERT INTO node_objects (node_id, kind, object_id, generation, spec, revision, deleted) VALUES ($1, 'ftp_server', $1, 1, '', 1, $2)
+			ON CONFLICT (node_id, kind, object_id) DO UPDATE SET deleted = excluded.deleted`, h.node, off); err != nil {
+			t.Fatal(err)
+		}
+		h.sync()
+		s, _ := h.spec()
+		return ports(s)
+	}
+	if got := turnFTP(false); !strings.Contains(got, "21/tcp 990/tcp 30000-30099/tcp") {
+		t.Errorf("with FTP: open %s", got)
+	}
+	if rules := h.get().GetRules(); !slices.ContainsFunc(rules, func(r *firewallv1.FirewallRule) bool {
+		return r.GetPurpose() == firewallv1.RulePurpose_RULE_PURPOSE_FTP && r.GetPort() == 30000 && r.GetLastPort() == 30099
+	}) {
+		t.Errorf("the rules shown: %v", rules)
+	}
+	if got := turnFTP(true); strings.Contains(got, "990") {
+		t.Errorf("with FTP off again: open %s", got)
 	}
 	other := h.addNode("web-2", "web")
 	if h.sync(); true {

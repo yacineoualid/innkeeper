@@ -87,7 +87,7 @@ export function Guard({ canManage }: { canManage: boolean }) {
       )}
       <Card
         title="Banned addresses"
-        description="They cannot reach SSH, this panel, or the port for servers. Your sites stay open to them."
+        description="They cannot reach SSH, this panel, the port for servers, or where mail and FTP programs sign in. Your sites stay open to them."
         actions={
           <Badge tone={on ? "success" : "warning"}>{on ? `${data.banned} banned` : "Off"}</Badge>
         }
@@ -133,7 +133,7 @@ export function Guard({ canManage }: { canManage: boolean }) {
           {canManage && (
             <Switch
               label="Ban addresses that fail to sign in"
-              hint="Five failed connections over SSH within ten minutes, or ten at the panel. Turned off, all bans end."
+              hint="Five failed connections over SSH within ten minutes, ten at the panel, or thirty wrong passwords of mail or FTP programs. Turned off, all bans end."
               checked={on}
               disabled={busy !== ""}
               onChange={(v) => void set("on", { on: v })}

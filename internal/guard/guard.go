@@ -24,6 +24,7 @@ import (
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/guard/v1/guardv1connect"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/hosting/ftp"
 	"github.com/yacineoualid/innkeeper/internal/hosting/post"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
 	"github.com/yacineoualid/innkeeper/internal/store"
@@ -66,12 +67,13 @@ const (
 	Panel   = "panel"
 	Servers = "servers"
 	Mail    = "mail"
+	FTP     = "ftp"
 )
 
 // limits are how many failures within the window lead to a ban. A phone with an
 // old password tries again and again by itself, with several connections each
 // time, and an office has many behind one address.
-var limits = map[string]int64{SSH: 5, Panel: 10, Servers: 10, Mail: 30}
+var limits = map[string]int64{SSH: 5, Panel: 10, Servers: 10, Mail: 30, FTP: 30}
 
 // trustedRoles are the roles whose sign-ins to the panel make an address one
 // that is never banned.
@@ -173,7 +175,7 @@ func fromAnotherSite(ctx context.Context) bool {
 	return from == "cross-site" || from == "same-site"
 }
 
-// Record counts what a server says of sign-ins over SSH and to mailboxes. It is a
+// Record counts what a server says of sign-ins over SSH and FTP, and to mailboxes. It is a
 // nodes.SignInsFunc.
 func (s *Service) Record(ctx context.Context, node uuid.UUID, r *agentv1.SignInReport) error {
 	// Several addresses of a report may be of one network.
@@ -205,6 +207,9 @@ func (s *Service) Record(ctx context.Context, node uuid.UUID, r *agentv1.SignInR
 		}
 		if a.GetMailFailed() > 0 {
 			add(n, Mail, a.GetMailFailed(), false, own)
+		}
+		if a.GetFtpFailed() > 0 {
+			add(n, FTP, a.GetFtpFailed(), false, own)
 		}
 	}
 	for part := range slices.Chunk(all, perTx) {
@@ -432,6 +437,13 @@ func (s *Service) place(ctx context.Context, q *db.Queries, node uuid.UUID) (boo
 	}
 	if len(mail) > 0 {
 		want.Ports = append(want.Ports, post.SignInPorts...)
+	}
+	ftpOn, err := q.FtpOnNode(ctx, node)
+	if err != nil {
+		return false, err
+	}
+	if ftpOn {
+		want.Ports = append(want.Ports, ftp.Port, ftp.PortTLS)
 	}
 	row, err := q.GetNodeObject(ctx, db.GetNodeObjectParams{NodeID: node, Kind: kind, ObjectID: node})
 	obj := nodes.Object{Kind: kind, ID: node, Generation: 1, Spec: &agentv1.DesiredObject{Spec: &agentv1.DesiredObject_Guard{Guard: want}}}

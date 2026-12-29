@@ -166,6 +166,7 @@ func (h *harness) wholeProject() (project, blog, shop string) {
 	})).GetSite().GetId()
 	must[*hostingv1.AddPathRouteResponse](h)(sites.AddPathRoute(h.owner, &hostingv1.AddPathRouteRequest{SiteId: front, Prefix: "/api", ProcessId: api.GetId()}))
 	must[*hostingv1.AddSshKeyResponse](h)(sshKeyHandler{h.svc}.AddSshKey(h.owner, &hostingv1.AddSshKeyRequest{ProjectId: project, Name: "laptop", PublicKey: newSSHKey(h.t)}))
+	must[*hostingv1.CreateFtpAccountResponse](h)(ftpHandler{h.svc}.CreateFtpAccount(h.owner, &hostingv1.CreateFtpAccountRequest{ProjectId: project, Name: "camera", Folder: "uploads"}))
 	// What was removed before the project does not come back with it.
 	old := newSite(sites.CreateSite(h.owner, &hostingv1.CreateSiteRequest{ProjectId: project, Name: "old", Domain: "old.example"})).GetSite().GetId()
 	must[*hostingv1.RemoveSiteResponse](h)(sites.RemoveSite(h.owner, &hostingv1.RemoveSiteRequest{Id: old}))
@@ -209,7 +210,7 @@ func TestRemovedProjectComesBack(t *testing.T) {
 	h.sync()
 	account["held"] = true
 	compare(t, before, h.configuration(project))
-	if o, spec := h.object(node.String(), project); o.Deleted || !spec.GetHeld() || spec.GetName() != "alice" || len(spec.GetSshKeys()) != 1 {
+	if o, spec := h.object(node.String(), project); o.Deleted || !spec.GetHeld() || spec.GetName() != "alice" || len(spec.GetSshKeys()) != 1 || len(spec.GetFtpAccounts()) != 1 {
 		t.Errorf("on its server: %v, %v", o.Deleted, spec)
 	}
 	if _, spec := h.appObject(node, shop); spec.GetDeleteVolumes() || len(spec.GetServices()) != 2 || len(spec.GetRegistryLogins()) != 1 {

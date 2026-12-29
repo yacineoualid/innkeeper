@@ -29,6 +29,7 @@ var kinds = map[optionsv1.Names]string{
 	optionsv1.Names_NAMES_ZONE:          "zone",
 	optionsv1.Names_NAMES_MAIL_DOMAIN:   "mail_domain",
 	optionsv1.Names_NAMES_MAILBOX:       "mailbox",
+	optionsv1.Names_NAMES_FTP_ACCOUNT:   "ftp_account",
 }
 
 // Service is the auth.Access of the installation.

@@ -24,6 +24,8 @@ type Contents struct {
 	Logins []Login `json:"logins,omitempty"`
 	// Mailboxes are the hashes of mailboxes' passwords, by address.
 	Mailboxes map[string]string `json:"mailboxes,omitempty"`
+	// FTP are the hashes of FTP logins' passwords.
+	FTP map[string]string `json:"ftp,omitempty"`
 	// DKIM are the private keys that sign mail, as PEM, by domain.
 	DKIM map[string]string `json:"dkim,omitempty"`
 	// Answers are what addresses send while their owners are away.
@@ -74,6 +76,12 @@ func (a *Archive) ReadAll(lim Limits) (*Manifest, *Contents, error) {
 	for _, a := range s.m.Mail.Accounts {
 		if h, ok := s.secrets[a.Address]; ok {
 			out.Mailboxes[a.Address] = string(h)
+		}
+	}
+	out.FTP = map[string]string{}
+	for _, a := range s.m.FTP {
+		if h, ok := s.secrets[ftpSecret+a.Login]; ok {
+			out.FTP[a.Login] = string(h)
 		}
 	}
 	for d, key := range s.dkim {

@@ -55,6 +55,7 @@ enum SignInService {
   SIGN_IN_SERVICE_SERVERS = 3;
   // Mailboxes: IMAP, POP3 and sending.
   SIGN_IN_SERVICE_MAIL = 4;
+  SIGN_IN_SERVICE_FTP = 5;
 }
 
 message GuardSettings {
@@ -71,7 +72,7 @@ message NeverBanned {
 }
 
 // Ban is an address that cannot reach SSH, the panel, the port for servers and
-// those where mail programs sign in.
+// those where mail programs and FTP programs sign in.
 message Ban {
   string id = 1;
   // An IPv4 address, or an IPv6 network of 64 bits.

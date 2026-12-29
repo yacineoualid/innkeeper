@@ -387,6 +387,7 @@ func TestFullProject(t *testing.T) {
 		"UpgradeCatalogApp":  "an app that is there, in a newer version",
 		"AddCopy":            "a name server elsewhere, which is the host's",
 		"AddMailPassword":    "a part of a mailbox",
+		"CreateFtpAccount":   "a way to files that are there; fifty for each project, whatever its plan",
 	}
 	var known []string
 	for _, c := range calls {

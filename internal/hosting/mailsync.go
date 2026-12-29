@@ -17,12 +17,10 @@ import (
 	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	hostingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1"
-	nodev1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/node/v1"
 	"github.com/yacineoualid/innkeeper/internal/hosting/post"
 	"github.com/yacineoualid/innkeeper/internal/hosting/zone"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
@@ -49,17 +47,10 @@ func mailServerOf(ctx context.Context, q *db.Queries, node uuid.UUID) (host, why
 			return "", "the server " + n.Name + " takes no mail: it lacks one of the roles Mail in, Mailboxes and Mail out", nil
 		}
 	}
-	if slices.Contains(n.Roles, "control") {
-		if host, err = setup.Hostname(ctx, q); err != nil {
-			return "", "", err
-		}
-	} else {
-		facts := &nodev1.NodeFacts{}
-		_ = protojson.UnmarshalOptions{DiscardUnknown: true}.Unmarshal(n.Facts, facts) // as nodes does
-		host = facts.GetHostname()
+	if host, err = serverHost(ctx, q, node); err != nil {
+		return "", "", err
 	}
-	host = strings.ToLower(strings.TrimSuffix(host, "."))
-	if !isDomain(host) {
+	if host == "" {
 		return "", "the server has no host name of its own, such as host1.example.com, which mail needs: give it one in Settings, under Server identity", nil
 	}
 	return host, "", nil

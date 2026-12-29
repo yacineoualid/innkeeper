@@ -194,6 +194,22 @@ func TestMailHost(t *testing.T) {
 	if got := names(); got != "" {
 		t.Errorf("without mail: %s", got)
 	}
+	// FTP needs one, too, for the same name.
+	turn := func(off bool) {
+		t.Helper()
+		if _, err := st.Pool().Exec(bg, `INSERT INTO node_objects (node_id, kind, object_id, generation, spec, revision, deleted) VALUES ($1, 'ftp_server', $1, 1, '', 1, $2)
+			ON CONFLICT (node_id, kind, object_id) DO UPDATE SET deleted = excluded.deleted`, node, off); err != nil {
+			t.Fatal(err)
+		}
+	}
+	turn(false)
+	if got := names(); got != "host1.example.net" {
+		t.Errorf("with FTP: %s", got)
+	}
+	turn(true)
+	if got := names(); got != "" {
+		t.Errorf("with FTP off again: %s", got)
+	}
 	if _, err := st.Pool().Exec(bg, `WITH a AS (INSERT INTO hosting_accounts (name, node_id, cpu_percent, memory_bytes, processes, created_at, updated_at)
 		VALUES ('shop', $1, 100, 1073741824, 100, now(), now()) RETURNING id)
 		INSERT INTO mail_domains (account_id, name, selector, public_key, private_key, created_at, updated_at) SELECT id, 'example.com', 'ik1', 'p', 'x', now(), now() FROM a`, node); err != nil {

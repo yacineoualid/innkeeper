@@ -85,6 +85,10 @@ func (s *Service) Along(ctx context.Context, project uuid.UUID) ([]*agentv1.Text
 	if err := add("ssh_keys", keys, err); err != nil {
 		return nil, err
 	}
+	logins, err := ftpHandler{s}.ListFtpAccounts(ctx, &hostingv1.ListFtpAccountsRequest{ProjectId: id})
+	if err := add("ftp_accounts", logins, err); err != nil {
+		return nil, err
+	}
 	zones, err := zoneHandler{s}.ListZones(ctx, &hostingv1.ListZonesRequest{ProjectId: id})
 	if err != nil {
 		return nil, fmt.Errorf("the project's domains: %w", err)

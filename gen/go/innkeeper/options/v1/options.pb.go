@@ -126,7 +126,8 @@ const (
 	Names_NAMES_MAIL_DOMAIN Names = 16
 	Names_NAMES_MAILBOX     Names = 17
 	// A program of a customer's (ADR-0057).
-	Names_NAMES_PROGRAM Names = 18
+	Names_NAMES_PROGRAM     Names = 18
+	Names_NAMES_FTP_ACCOUNT Names = 19
 )
 
 // Enum value maps for Names.
@@ -151,6 +152,7 @@ var (
 		16: "NAMES_MAIL_DOMAIN",
 		17: "NAMES_MAILBOX",
 		18: "NAMES_PROGRAM",
+		19: "NAMES_FTP_ACCOUNT",
 	}
 	Names_value = map[string]int32{
 		"NAMES_UNSPECIFIED":   0,
@@ -172,6 +174,7 @@ var (
 		"NAMES_MAIL_DOMAIN":   16,
 		"NAMES_MAILBOX":       17,
 		"NAMES_PROGRAM":       18,
+		"NAMES_FTP_ACCOUNT":   19,
 	}
 )
 
@@ -549,7 +552,7 @@ const file_innkeeper_options_v1_options_proto_rawDesc = "" +
 	"\x12ACCESS_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10ACCESS_SIGNED_IN\x10\x01\x12\x11\n" +
 	"\rACCESS_PUBLIC\x10\x02\x12\x0f\n" +
-	"\vACCESS_NODE\x10\x03*\xf8\x02\n" +
+	"\vACCESS_NODE\x10\x03*\x8f\x03\n" +
 	"\x05Names\x12\x15\n" +
 	"\x11NAMES_UNSPECIFIED\x10\x00\x12\x11\n" +
 	"\rNAMES_PROJECT\x10\x01\x12\x0e\n" +
@@ -573,7 +576,8 @@ const file_innkeeper_options_v1_options_proto_rawDesc = "" +
 	"NAMES_ZONE\x10\x0f\x12\x15\n" +
 	"\x11NAMES_MAIL_DOMAIN\x10\x10\x12\x11\n" +
 	"\rNAMES_MAILBOX\x10\x11\x12\x11\n" +
-	"\rNAMES_PROGRAM\x10\x12:V\n" +
+	"\rNAMES_PROGRAM\x10\x12\x12\x15\n" +
+	"\x11NAMES_FTP_ACCOUNT\x10\x13:V\n" +
 	"\x06access\x12\x1e.google.protobuf.MethodOptions\x18\xb9\x8e\x03 \x01(\x0e2\x1c.innkeeper.options.v1.AccessR\x06access:@\n" +
 	"\n" +
 	"permission\x12\x1e.google.protobuf.MethodOptions\x18\xba\x8e\x03 \x01(\tR\n" +

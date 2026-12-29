@@ -29,6 +29,7 @@ import (
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/firewall/v1/firewallv1connect"
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/hosting/ftp"
 	"github.com/yacineoualid/innkeeper/internal/hosting/post"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
 	"github.com/yacineoualid/innkeeper/internal/store"
@@ -230,6 +231,15 @@ func (s *Service) rules(ctx context.Context, q *db.Queries, n db.Node) ([]*firew
 			add(p, tcp, firewallv1.RulePurpose_RULE_PURPOSE_MAIL)
 		}
 	}
+	ftpOn, err := q.FtpOnNode(ctx, n.ID)
+	if err != nil {
+		return nil, err
+	}
+	if ftpOn {
+		add(ftp.Port, tcp, firewallv1.RulePurpose_RULE_PURPOSE_FTP)
+		add(ftp.PortTLS, tcp, firewallv1.RulePurpose_RULE_PURPOSE_FTP)
+		out = append(out, &firewallv1.FirewallRule{Port: ftp.FirstDataPort, LastPort: ftp.LastDataPort, Protocol: tcp, Purpose: firewallv1.RulePurpose_RULE_PURPOSE_FTP})
+	}
 	if slices.Contains(n.Roles, "control") {
 		add(s.cfg.PanelPort, tcp, firewallv1.RulePurpose_RULE_PURPOSE_PANEL)
 		others, err := q.CountServersToJoin(ctx, db.CountServersToJoinParams{NodeID: n.ID, Now: s.cfg.Now()})
@@ -246,7 +256,7 @@ func (s *Service) rules(ctx context.Context, q *db.Queries, n db.Node) ([]*firew
 func spec(settings *firewallv1.FirewallSettings, rules []*firewallv1.FirewallRule, cautious bool, chosen time.Time) *agentv1.FirewallSpec {
 	out := &agentv1.FirewallSpec{On: settings.GetOn(), Cautious: cautious, ChosenAt: timestamppb.New(chosen)}
 	for _, r := range rules {
-		out.Ports = append(out.Ports, &agentv1.FirewallPort{Port: r.GetPort(), Protocol: r.GetProtocol()})
+		out.Ports = append(out.Ports, &agentv1.FirewallPort{Port: r.GetPort(), LastPort: r.GetLastPort(), Protocol: r.GetProtocol()})
 	}
 	for _, p := range settings.GetPorts() {
 		out.Ports = append(out.Ports, &agentv1.FirewallPort{Port: p.GetPort(), LastPort: p.GetLastPort(), Protocol: p.GetProtocol(), From: p.GetFrom()})
@@ -343,7 +353,7 @@ func (s *Service) firewall(ctx context.Context, q *db.Queries, n db.Node) (*fire
 	case report.GetOther() != "":
 		out.State, out.Other = firewallv1.FirewallState_FIREWALL_STATE_OTHER, report.GetOther()
 		for _, p := range report.GetOtherClosed() {
-			r := &firewallv1.FirewallRule{Port: p.GetPort(), Protocol: p.GetProtocol()}
+			r := &firewallv1.FirewallRule{Port: p.GetPort(), LastPort: p.GetLastPort(), Protocol: p.GetProtocol()}
 			for _, known := range out.GetRules() {
 				if known.GetPort() == p.GetPort() && known.GetProtocol() == p.GetProtocol() {
 					r.Purpose = known.GetPurpose()

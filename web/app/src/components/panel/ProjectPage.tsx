@@ -21,6 +21,7 @@ import { Domains } from "./Domains.tsx";
 import { Email } from "./Email.tsx";
 import { FileCheckCard } from "./FileCheck.tsx";
 import { FilesCard } from "./Files.tsx";
+import { FtpAccounts } from "./FtpAccounts.tsx";
 import { Guests } from "./Guests.tsx";
 import { ProcessesCard } from "./Processes.tsx";
 import { ProjectNav, SectionLink } from "./ProjectNav.tsx";
@@ -166,6 +167,7 @@ function Section({
           <FilesCard {...props} />
           <TerminalCard {...props} />
           <SshKeys {...props} />
+          <FtpAccounts {...props} projectName={project.name} nodeId={project.nodeId} />
           <Guests project={project} />
         </>
       );

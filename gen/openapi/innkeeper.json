@@ -11144,7 +11144,7 @@
    },
    "Ban": {
     "type": "object",
-    "description": "Ban is an address that cannot reach SSH, the panel, the port for servers and those where mail programs sign in.",
+    "description": "Ban is an address that cannot reach SSH, the panel, the port for servers and those where mail programs and FTP programs sign in.",
     "properties": {
      "address": {
       "type": "string",
@@ -15856,7 +15856,8 @@
      "SIGN_IN_SERVICE_SSH",
      "SIGN_IN_SERVICE_PANEL",
      "SIGN_IN_SERVICE_SERVERS",
-     "SIGN_IN_SERVICE_MAIL"
+     "SIGN_IN_SERVICE_MAIL",
+     "SIGN_IN_SERVICE_FTP"
     ]
    },
    "Site": {

@@ -91,6 +91,8 @@ const (
 	RulePurpose_RULE_PURPOSE_DNS RulePurpose = 5
 	// Mail from other servers, and mail programs.
 	RulePurpose_RULE_PURPOSE_MAIL RulePurpose = 6
+	// FTP with encryption, and the ports that its files go through.
+	RulePurpose_RULE_PURPOSE_FTP RulePurpose = 7
 )
 
 // Enum value maps for RulePurpose.
@@ -103,6 +105,7 @@ var (
 		4: "RULE_PURPOSE_SERVERS",
 		5: "RULE_PURPOSE_DNS",
 		6: "RULE_PURPOSE_MAIL",
+		7: "RULE_PURPOSE_FTP",
 	}
 	RulePurpose_value = map[string]int32{
 		"RULE_PURPOSE_UNSPECIFIED": 0,
@@ -112,6 +115,7 @@ var (
 		"RULE_PURPOSE_SERVERS":     4,
 		"RULE_PURPOSE_DNS":         5,
 		"RULE_PURPOSE_MAIL":        6,
+		"RULE_PURPOSE_FTP":         7,
 	}
 )
 
@@ -215,10 +219,12 @@ func (FirewallState) EnumDescriptor() ([]byte, []int) {
 
 // FirewallRule is a port that Innkeeper keeps open by itself.
 type FirewallRule struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Port          uint32                 `protobuf:"varint,1,opt,name=port,proto3" json:"port,omitempty"`
-	Protocol      Protocol               `protobuf:"varint,2,opt,name=protocol,proto3,enum=innkeeper.firewall.v1.Protocol" json:"protocol,omitempty"`
-	Purpose       RulePurpose            `protobuf:"varint,3,opt,name=purpose,proto3,enum=innkeeper.firewall.v1.RulePurpose" json:"purpose,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Port     uint32                 `protobuf:"varint,1,opt,name=port,proto3" json:"port,omitempty"`
+	Protocol Protocol               `protobuf:"varint,2,opt,name=protocol,proto3,enum=innkeeper.firewall.v1.Protocol" json:"protocol,omitempty"`
+	Purpose  RulePurpose            `protobuf:"varint,3,opt,name=purpose,proto3,enum=innkeeper.firewall.v1.RulePurpose" json:"purpose,omitempty"`
+	// The last one of a range; 0 for a single port.
+	LastPort      uint32 `protobuf:"varint,4,opt,name=last_port,json=lastPort,proto3" json:"last_port,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -272,6 +278,13 @@ func (x *FirewallRule) GetPurpose() RulePurpose {
 		return x.Purpose
 	}
 	return RulePurpose_RULE_PURPOSE_UNSPECIFIED
+}
+
+func (x *FirewallRule) GetLastPort() uint32 {
+	if x != nil {
+		return x.LastPort
+	}
+	return 0
 }
 
 // OwnPort is a port, or a range of them, that somebody opened.
@@ -1184,11 +1197,12 @@ var File_innkeeper_firewall_v1_firewall_proto protoreflect.FileDescriptor
 
 const file_innkeeper_firewall_v1_firewall_proto_rawDesc = "" +
 	"\n" +
-	"$innkeeper/firewall/v1/firewall.proto\x12\x15innkeeper.firewall.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\"\x9d\x01\n" +
+	"$innkeeper/firewall/v1/firewall.proto\x12\x15innkeeper.firewall.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\"\xba\x01\n" +
 	"\fFirewallRule\x12\x12\n" +
 	"\x04port\x18\x01 \x01(\rR\x04port\x12;\n" +
 	"\bprotocol\x18\x02 \x01(\x0e2\x1f.innkeeper.firewall.v1.ProtocolR\bprotocol\x12<\n" +
-	"\apurpose\x18\x03 \x01(\x0e2\".innkeeper.firewall.v1.RulePurposeR\apurpose\"\x9f\x01\n" +
+	"\apurpose\x18\x03 \x01(\x0e2\".innkeeper.firewall.v1.RulePurposeR\apurpose\x12\x1b\n" +
+	"\tlast_port\x18\x04 \x01(\rR\blastPort\"\x9f\x01\n" +
 	"\aOwnPort\x12\x12\n" +
 	"\x04port\x18\x01 \x01(\rR\x04port\x12\x1b\n" +
 	"\tlast_port\x18\x02 \x01(\rR\blastPort\x12;\n" +
@@ -1245,7 +1259,7 @@ const file_innkeeper_firewall_v1_firewall_proto_rawDesc = "" +
 	"\bProtocol\x12\x18\n" +
 	"\x14PROTOCOL_UNSPECIFIED\x10\x00\x12\x10\n" +
 	"\fPROTOCOL_TCP\x10\x01\x12\x10\n" +
-	"\fPROTOCOL_UDP\x10\x02*\xb8\x01\n" +
+	"\fPROTOCOL_UDP\x10\x02*\xce\x01\n" +
 	"\vRulePurpose\x12\x1c\n" +
 	"\x18RULE_PURPOSE_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10RULE_PURPOSE_SSH\x10\x01\x12\x16\n" +
@@ -1253,7 +1267,8 @@ const file_innkeeper_firewall_v1_firewall_proto_rawDesc = "" +
 	"\x12RULE_PURPOSE_PANEL\x10\x03\x12\x18\n" +
 	"\x14RULE_PURPOSE_SERVERS\x10\x04\x12\x14\n" +
 	"\x10RULE_PURPOSE_DNS\x10\x05\x12\x15\n" +
-	"\x11RULE_PURPOSE_MAIL\x10\x06*\xec\x01\n" +
+	"\x11RULE_PURPOSE_MAIL\x10\x06\x12\x14\n" +
+	"\x10RULE_PURPOSE_FTP\x10\a*\xec\x01\n" +
 	"\rFirewallState\x12\x1e\n" +
 	"\x1aFIREWALL_STATE_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17FIREWALL_STATE_APPLYING\x10\x01\x12\x15\n" +

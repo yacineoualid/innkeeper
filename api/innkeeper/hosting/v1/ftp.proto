@@ -1,0 +1,213 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.hosting.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+
+// FtpService manages the FTP accounts of projects, always with encryption, and which
+// servers have FTP (ADR-0062).
+service FtpService {
+  // ListFtpAccounts returns a project's accounts by their logins, and how to connect.
+  rpc ListFtpAccounts(ListFtpAccountsRequest) returns (ListFtpAccountsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
+  // CreateFtpAccount makes one. A password lets its holder in without the panel, so it
+  // needs a recent passkey.
+  rpc CreateFtpAccount(CreateFtpAccountRequest) returns (CreateFtpAccountResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // UpdateFtpAccount changes what an account sees and may do. Who is connected with it is
+  // disconnected. It can open more to somebody who has the password, so it needs a recent
+  // passkey, too.
+  rpc UpdateFtpAccount(UpdateFtpAccountRequest) returns (UpdateFtpAccountResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // SetFtpPassword gives an account another password. The one before no longer lets in.
+  rpc SetFtpPassword(SetFtpPasswordRequest) returns (SetFtpPasswordResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  rpc RemoveFtpAccount(RemoveFtpAccountRequest) returns (RemoveFtpAccountResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // ListFtpConnections asks the project's server who is connected.
+  rpc ListFtpConnections(ListFtpConnectionsRequest) returns (ListFtpConnectionsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
+  // EndFtpConnection ends one. Its program can sign in again.
+  rpc EndFtpConnection(EndFtpConnectionRequest) returns (EndFtpConnectionResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // GetFtpServer says whether a server has FTP.
+  rpc GetFtpServer(GetFtpServerRequest) returns (GetFtpServerResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "nodes.read";
+  }
+  // SetFtpServer turns it on or off. The accounts stay.
+  rpc SetFtpServer(SetFtpServerRequest) returns (SetFtpServerResponse) {
+    option (innkeeper.options.v1.permission) = "nodes.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+}
+
+message FtpAccount {
+  string id = 1;
+  string project_id = 2;
+  // What one signs in with, such as designer@bakery.
+  string login = 3;
+  // The folder of the project that is all it sees, such as sites/blog; empty for all of
+  // them.
+  string folder = 4;
+  bool read_only = 5;
+  // It has a password. One that came from another server may have none.
+  bool has_password = 6;
+  google.protobuf.Timestamp created_at = 7;
+  // Who made it: a name, or an email address; empty once they are gone.
+  string created_by = 8;
+  // The day on which it was last used, such as 2026-12-29; empty if it never was since
+  // watched_since.
+  string last_used = 9;
+  // Why it lets nobody in, for people; empty if it does.
+  string problem = 10;
+}
+
+// FtpConnectionSettings is how to connect.
+message FtpConnectionSettings {
+  // The server's name; empty while FTP is off there.
+  string host = 1;
+  // For FTP with explicit encryption (AUTH TLS), and for the implicit one.
+  uint32 port = 2;
+  uint32 implicit_port = 3;
+}
+
+message ListFtpAccountsRequest {
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
+}
+
+message ListFtpAccountsResponse {
+  repeated FtpAccount accounts = 1;
+  // The project's server has FTP.
+  bool on = 2;
+  // Why it does not work there, for people; empty if it does, or is off.
+  string problem = 3;
+  FtpConnectionSettings connection = 4;
+  // How many a project can have.
+  uint32 most = 5;
+  // Since when the server looks who uses which account, such as 2026-12-29; empty if it
+  // does not.
+  string watched_since = 6;
+}
+
+message CreateFtpAccountRequest {
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
+  // What comes before the "@" of the login: up to 32 letters, digits, dots, hyphens and
+  // underscores. What follows is the project's name.
+  string name = 2;
+  // A folder of the project, such as sites/blog, which is made if it is not there; empty
+  // for all of them.
+  string folder = 3;
+  bool read_only = 4;
+  // Empty to have one made.
+  string password = 5;
+}
+
+message CreateFtpAccountResponse {
+  FtpAccount account = 1;
+  // The password that was made. It is shown this once.
+  string password = 2;
+}
+
+message UpdateFtpAccountRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_FTP_ACCOUNT];
+  string folder = 2;
+  bool read_only = 3;
+}
+
+message UpdateFtpAccountResponse {
+  FtpAccount account = 1;
+}
+
+message SetFtpPasswordRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_FTP_ACCOUNT];
+  // Empty to have one made.
+  string password = 2;
+}
+
+message SetFtpPasswordResponse {
+  FtpAccount account = 1;
+  // The password that was made. It is shown this once.
+  string password = 2;
+}
+
+message RemoveFtpAccountRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_FTP_ACCOUNT];
+}
+
+message RemoveFtpAccountResponse {}
+
+// FtpConnection is a program that is signed in.
+message FtpConnection {
+  string id = 1;
+  string ftp_account_id = 2;
+  // From where, such as 192.0.2.7.
+  string address = 3;
+  google.protobuf.Timestamp since = 4;
+  FtpDoing doing = 5;
+  // The file that goes through, as the program sees it, and how much of it did.
+  string file = 6;
+  uint64 bytes = 7;
+}
+
+enum FtpDoing {
+  // Nothing goes through right now.
+  FTP_DOING_UNSPECIFIED = 0;
+  FTP_DOING_UPLOADS = 1;
+  FTP_DOING_DOWNLOADS = 2;
+}
+
+message ListFtpConnectionsRequest {
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
+}
+
+message ListFtpConnectionsResponse {
+  // The oldest first.
+  repeated FtpConnection connections = 1;
+}
+
+message EndFtpConnectionRequest {
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
+  string connection_id = 2 [(innkeeper.options.v1.names) = NAMES_PART];
+}
+
+message EndFtpConnectionResponse {}
+
+message GetFtpServerRequest {
+  string node_id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+}
+
+message GetFtpServerResponse {
+  // Whether somebody wants it.
+  bool on = 1;
+  // The server is still at it.
+  bool applying = 2;
+  // Why it does not work, or not as well as it could, for people; empty if all is well.
+  string problem = 3;
+  // The name that programs connect to; empty if the server has none.
+  string host = 4;
+  // How many accounts the projects of this server have.
+  uint32 accounts = 5;
+}
+
+message SetFtpServerRequest {
+  string node_id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  bool on = 2;
+}
+
+message SetFtpServerResponse {}

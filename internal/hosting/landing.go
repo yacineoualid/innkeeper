@@ -145,6 +145,17 @@ func (s *Service) Land(ctx context.Context, tx pgx.Tx, q *db.Queries, l Landing)
 	if out.Boxes, err = s.landMail(ctx, tx, q, a, l); err != nil {
 		return out, err
 	}
+	for _, x := range w.FTP {
+		f, err := q.InsertFtpAccount(ctx, db.InsertFtpAccountParams{AccountID: a.ID, Login: x.Login, Folder: x.Folder, Hash: x.Hash, CreatedBy: &l.By, Now: now})
+		if err != nil {
+			return out, err
+		}
+		e := ftpEvent(audit.ActionFTPAccountCreated, f)
+		e.ActorUserID, e.ActorIP, e.Details["project"] = &l.By, &l.IP, a.Name
+		if _, err := audit.Append(ctx, q, now, e); err != nil {
+			return out, err
+		}
+	}
 	if w.Suspended {
 		if _, err := s.Suspend(ctx, tx, q, a.ID, suspend.Staff, suspendedBefore, &l.By, now); err != nil {
 			return out, err

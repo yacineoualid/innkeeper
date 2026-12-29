@@ -4,6 +4,7 @@ import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { createRouterTransport } from "@connectrpc/connect";
 import {
+  FirewallRuleSchema,
   FirewallService,
   FirewallState,
   GetFirewallResponseSchema,
@@ -180,6 +181,11 @@ describe("the firewall's words", () => {
     expect(openingCommands("firewalld", list)).toBe(
       "sudo firewall-cmd --permanent --add-port=80/tcp --add-port=443/udp && sudo firewall-cmd --reload",
     );
+    const range = [
+      create(FirewallRuleSchema, { port: 30000, lastPort: 30099, protocol: Protocol.TCP }),
+    ];
+    expect(openingCommands("ufw", range)).toBe("sudo ufw allow 30000:30099/tcp");
+    expect(openingCommands("firewalld", range)).toContain("--add-port=30000-30099/tcp ");
   });
 
   it("write the time left", () => {
