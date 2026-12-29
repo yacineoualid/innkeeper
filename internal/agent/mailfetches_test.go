@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -19,6 +20,7 @@ import (
 )
 
 type fakeImage struct {
+	mu        sync.Mutex // two fetches go on at once
 	size      uint64
 	brought   mailserver.Brought
 	fail      error
@@ -28,6 +30,8 @@ type fakeImage struct {
 
 func (f *fakeImage) Folder() string { return "/image" }
 func (f *fakeImage) Bring(_ context.Context, size uint64) (mailserver.Brought, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.size = size
 	return f.brought, f.fail
 }
@@ -35,6 +39,8 @@ func (f *fakeImage) Forget() error { f.forgotten = true; return nil }
 func (f *fakeImage) Close() error  { return nil }
 
 func (f *fakeImage) From(source string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.from = source
 	return nil
 }
@@ -67,7 +73,9 @@ func TestFetches(t *testing.T) {
 		},
 	}
 	f.fetch = func(ctx context.Context, task mailfetch.Task, dir string, uid uint32, read func(uint64)) error {
+		image.mu.Lock()
 		tasks = append(tasks, task)
+		image.mu.Unlock()
 		if dir != "/image" || uid != 900000001 {
 			t.Errorf("into %s as %d", dir, uid)
 		}
