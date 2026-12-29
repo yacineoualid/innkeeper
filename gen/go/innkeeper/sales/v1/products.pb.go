@@ -40,6 +40,8 @@ const (
 	// A domain with an ending, for a year at a time. innkeeper.domain.v1.TldService makes and
 	// changes these, and nothing here does. A price that is paid once is for getting one back.
 	ProductKind_PRODUCT_KIND_DOMAIN ProductKind = 4
+	// Whoever has it is a reseller, with a plan for resellers (ADR-0068). Everybody can have one of these.
+	ProductKind_PRODUCT_KIND_RESELLING ProductKind = 5
 )
 
 // Enum value maps for ProductKind.
@@ -50,6 +52,7 @@ var (
 		2: "PRODUCT_KIND_EXTRA",
 		3: "PRODUCT_KIND_OTHER",
 		4: "PRODUCT_KIND_DOMAIN",
+		5: "PRODUCT_KIND_RESELLING",
 	}
 	ProductKind_value = map[string]int32{
 		"PRODUCT_KIND_UNSPECIFIED": 0,
@@ -57,6 +60,7 @@ var (
 		"PRODUCT_KIND_EXTRA":       2,
 		"PRODUCT_KIND_OTHER":       3,
 		"PRODUCT_KIND_DOMAIN":      4,
+		"PRODUCT_KIND_RESELLING":   5,
 	}
 )
 
@@ -344,9 +348,12 @@ type Product struct {
 	// The language of the name and the description: the host's usual one when it was made.
 	Language string `protobuf:"bytes,14,opt,name=language,proto3" json:"language,omitempty"`
 	// The same in others.
-	Words         []*ProductWords `protobuf:"bytes,15,rep,name=words,proto3" json:"words,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Words []*ProductWords `protobuf:"bytes,15,rep,name=words,proto3" json:"words,omitempty"`
+	// Of reselling: the plan for resellers.
+	ResellerPlanId   string `protobuf:"bytes,16,opt,name=reseller_plan_id,json=resellerPlanId,proto3" json:"reseller_plan_id,omitempty"`
+	ResellerPlanName string `protobuf:"bytes,17,opt,name=reseller_plan_name,json=resellerPlanName,proto3" json:"reseller_plan_name,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *Product) Reset() {
@@ -482,6 +489,20 @@ func (x *Product) GetWords() []*ProductWords {
 		return x.Words
 	}
 	return nil
+}
+
+func (x *Product) GetResellerPlanId() string {
+	if x != nil {
+		return x.ResellerPlanId
+	}
+	return ""
+}
+
+func (x *Product) GetResellerPlanName() string {
+	if x != nil {
+		return x.ResellerPlanName
+	}
+	return ""
 }
 
 type ListProductsRequest struct {
@@ -653,9 +674,11 @@ type ProductDetails struct {
 	// For something else, and only for that: people do it, and not a program.
 	ByHand bool `protobuf:"varint,6,opt,name=by_hand,json=byHand,proto3" json:"by_hand,omitempty"`
 	// At most one for each other language. What is missing is shown as above.
-	Words         []*ProductWords `protobuf:"bytes,7,rep,name=words,proto3" json:"words,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Words []*ProductWords `protobuf:"bytes,7,rep,name=words,proto3" json:"words,omitempty"`
+	// For reselling, and only for that: a plan for resellers. It stays as long as somebody has the product.
+	ResellerPlanId string `protobuf:"bytes,8,opt,name=reseller_plan_id,json=resellerPlanId,proto3" json:"reseller_plan_id,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *ProductDetails) Reset() {
@@ -735,6 +758,13 @@ func (x *ProductDetails) GetWords() []*ProductWords {
 		return x.Words
 	}
 	return nil
+}
+
+func (x *ProductDetails) GetResellerPlanId() string {
+	if x != nil {
+		return x.ResellerPlanId
+	}
+	return ""
 }
 
 // NewPrice is a price that is to be offered.
@@ -1288,7 +1318,7 @@ const file_innkeeper_sales_v1_products_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x125\n" +
 	"\bended_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\aendedAt\x12*\n" +
-	"\rsubscriptions\x18\b \x01(\rB\x04\xa0\xf4\x18\x01R\rsubscriptions\"\xd9\x04\n" +
+	"\rsubscriptions\x18\b \x01(\rB\x04\xa0\xf4\x18\x01R\rsubscriptions\"\xb1\x05\n" +
 	"\aProduct\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x123\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x1f.innkeeper.sales.v1.ProductKindR\x04kind\x12\x12\n" +
@@ -1307,7 +1337,9 @@ const file_innkeeper_sales_v1_products_proto_rawDesc = "" +
 	"\rsubscriptions\x18\f \x01(\rR\rsubscriptions\x12\x17\n" +
 	"\aby_hand\x18\r \x01(\bR\x06byHand\x12\x1a\n" +
 	"\blanguage\x18\x0e \x01(\tR\blanguage\x126\n" +
-	"\x05words\x18\x0f \x03(\v2 .innkeeper.sales.v1.ProductWordsR\x05words\"\x15\n" +
+	"\x05words\x18\x0f \x03(\v2 .innkeeper.sales.v1.ProductWordsR\x05words\x12(\n" +
+	"\x10reseller_plan_id\x18\x10 \x01(\tR\x0eresellerPlanId\x12,\n" +
+	"\x12reseller_plan_name\x18\x11 \x01(\tR\x10resellerPlanName\"\x15\n" +
 	"\x13ListProductsRequest\"k\n" +
 	"\x14ListProductsResponse\x127\n" +
 	"\bproducts\x18\x01 \x03(\v2\x1b.innkeeper.sales.v1.ProductR\bproducts\x12\x1a\n" +
@@ -1315,7 +1347,7 @@ const file_innkeeper_sales_v1_products_proto_rawDesc = "" +
 	"\fProductWords\x12\x1a\n" +
 	"\blanguage\x18\x01 \x01(\tR\blanguage\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
-	"\vdescription\x18\x03 \x01(\tR\vdescription\"\x99\x02\n" +
+	"\vdescription\x18\x03 \x01(\tR\vdescription\"\xc9\x02\n" +
 	"\x0eProductDetails\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12/\n" +
@@ -1323,7 +1355,8 @@ const file_innkeeper_sales_v1_products_proto_rawDesc = "" +
 	"\aplan_id\x18\x04 \x01(\tB\x04\x98\xf4\x18\fR\x06planId\x120\n" +
 	"\x06extras\x18\x05 \x03(\v2\x18.innkeeper.plan.v1.LimitR\x06extras\x12\x17\n" +
 	"\aby_hand\x18\x06 \x01(\bR\x06byHand\x126\n" +
-	"\x05words\x18\a \x03(\v2 .innkeeper.sales.v1.ProductWordsR\x05words\"\xc5\x01\n" +
+	"\x05words\x18\a \x03(\v2 .innkeeper.sales.v1.ProductWordsR\x05words\x12.\n" +
+	"\x10reseller_plan_id\x18\b \x01(\tB\x04\x98\xf4\x18\fR\x0eresellerPlanId\"\xc5\x01\n" +
 	"\bNewPrice\x122\n" +
 	"\x06period\x18\x01 \x01(\x0e2\x1a.innkeeper.sales.v1.PeriodR\x06period\x121\n" +
 	"\x06amount\x18\x02 \x01(\v2\x19.innkeeper.sales.v1.MoneyR\x06amount\x12/\n" +
@@ -1353,13 +1386,14 @@ const file_innkeeper_sales_v1_products_proto_rawDesc = "" +
 	"\x06prices\x18\x01 \x03(\v2\x19.innkeeper.sales.v1.PriceR\x06prices\",\n" +
 	"\x14RemoveProductRequest\x12\x14\n" +
 	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\x02id\"\x17\n" +
-	"\x15RemoveProductResponse*\x8e\x01\n" +
+	"\x15RemoveProductResponse*\xaa\x01\n" +
 	"\vProductKind\x12\x1c\n" +
 	"\x18PRODUCT_KIND_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14PRODUCT_KIND_HOSTING\x10\x01\x12\x16\n" +
 	"\x12PRODUCT_KIND_EXTRA\x10\x02\x12\x16\n" +
 	"\x12PRODUCT_KIND_OTHER\x10\x03\x12\x17\n" +
-	"\x13PRODUCT_KIND_DOMAIN\x10\x04*o\n" +
+	"\x13PRODUCT_KIND_DOMAIN\x10\x04\x12\x1a\n" +
+	"\x16PRODUCT_KIND_RESELLING\x10\x05*o\n" +
 	"\x05Shelf\x12\x15\n" +
 	"\x11SHELF_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fSHELF_PREPARING\x10\x01\x12\x11\n" +

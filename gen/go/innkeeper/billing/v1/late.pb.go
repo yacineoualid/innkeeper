@@ -352,7 +352,10 @@ type LateBill struct {
 	// It is about so small a sum that nothing is suspended for it.
 	Small bool `protobuf:"varint,20,opt,name=small,proto3" json:"small,omitempty"`
 	// Since when the products on it have ended, as nobody paid it. The bill is still owed.
-	EndedOn       *timestamppb.Timestamp `protobuf:"bytes,21,opt,name=ended_on,json=endedOn,proto3" json:"ended_on,omitempty"`
+	EndedOn *timestamppb.Timestamp `protobuf:"bytes,21,opt,name=ended_on,json=endedOn,proto3" json:"ended_on,omitempty"`
+	// They are a reseller by it (ADR-0068). When projects would be suspended, they change nothing as one any
+	// more. What their customers have goes on.
+	Reseller      bool `protobuf:"varint,22,opt,name=reseller,proto3" json:"reseller,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -532,6 +535,13 @@ func (x *LateBill) GetEndedOn() *timestamppb.Timestamp {
 		return x.EndedOn
 	}
 	return nil
+}
+
+func (x *LateBill) GetReseller() bool {
+	if x != nil {
+		return x.Reseller
+	}
+	return false
 }
 
 // LeftOut is a customer to whom nothing happens.
@@ -1204,7 +1214,7 @@ const file_innkeeper_billing_v1_late_proto_rawDesc = "" +
 	"\n" +
 	"LateLetter\x126\n" +
 	"\x06letter\x18\x01 \x01(\x0e2\x1e.innkeeper.billing.v1.LateStepR\x06letter\x123\n" +
-	"\asent_on\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x06sentOn\"\xf8\x06\n" +
+	"\asent_on\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x06sentOn\"\x94\a\n" +
 	"\bLateBill\x12\x1f\n" +
 	"\vcustomer_id\x18\x01 \x01(\tR\n" +
 	"customerId\x12#\n" +
@@ -1231,7 +1241,8 @@ const file_innkeeper_billing_v1_late_proto_rawDesc = "" +
 	"suspend_on\x18\x12 \x01(\v2\x1a.google.protobuf.TimestampR\tsuspendOn\x12=\n" +
 	"\fsuspended_on\x18\x13 \x01(\v2\x1a.google.protobuf.TimestampR\vsuspendedOn\x12\x14\n" +
 	"\x05small\x18\x14 \x01(\bR\x05small\x125\n" +
-	"\bended_on\x18\x15 \x01(\v2\x1a.google.protobuf.TimestampR\aendedOn\"\x8d\x01\n" +
+	"\bended_on\x18\x15 \x01(\v2\x1a.google.protobuf.TimestampR\aendedOn\x12\x1a\n" +
+	"\breseller\x18\x16 \x01(\bR\breseller\"\x8d\x01\n" +
 	"\aLeftOut\x12\x1f\n" +
 	"\vcustomer_id\x18\x01 \x01(\tR\n" +
 	"customerId\x12#\n" +

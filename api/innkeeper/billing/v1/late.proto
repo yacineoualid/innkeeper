@@ -142,6 +142,9 @@ message LateBill {
   bool small = 20;
   // Since when the products on it have ended, as nobody paid it. The bill is still owed.
   google.protobuf.Timestamp ended_on = 21;
+  // They are a reseller by it (ADR-0068). When projects would be suspended, they change nothing as one any
+  // more. What their customers have goes on.
+  bool reseller = 22;
 }
 
 // LeftOut is a customer to whom nothing happens.

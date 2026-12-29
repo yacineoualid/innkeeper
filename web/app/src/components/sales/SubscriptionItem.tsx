@@ -13,6 +13,9 @@ import { OfferLine } from "./Offer.tsx";
 function whatItIs(s: Subscription): string {
   if (s.kind === ProductKind.HOSTING) return `The place for a project with the plan ${s.planName}`;
   if (s.kind === ProductKind.EXTRA) return extrasText(s.extras);
+  if (s.kind === ProductKind.RESELLING) {
+    return `Being a reseller, with customers of one's own: the plan ${s.resellerPlanName}`;
+  }
   return s.productDescription;
 }
 

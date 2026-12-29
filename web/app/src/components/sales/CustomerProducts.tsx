@@ -163,6 +163,8 @@ function Give({
   const product = offered.find((p) => p.id === productId);
   const price = product?.prices.find((p) => p.id === priceId) ?? product?.prices[0];
   const theirs = accounts.filter((a) => a.customerId === customer.id);
+  const forProject =
+    product !== undefined && ![ProductKind.OTHER, ProductKind.RESELLING].includes(product.kind);
 
   async function give(event: FormEvent) {
     event.preventDefault();
@@ -176,7 +178,7 @@ function Give({
         customerId: customer.id,
         productId: product.id,
         priceId: price.id,
-        projectId: product.kind === ProductKind.OTHER ? "" : projectId,
+        projectId: forProject ? projectId : "",
         agreed: other.agreed,
         withoutBill: !bill,
         voucher: another ? "" : voucher,
@@ -235,7 +237,7 @@ function Give({
             ))}
           </SelectField>
         )}
-        {product && product.kind !== ProductKind.OTHER && (
+        {forProject && (
           <SelectField
             label={product.kind === ProductKind.EXTRA ? "For the project" : "Project"}
             hint={

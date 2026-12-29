@@ -59,6 +59,8 @@ enum ProductKind {
   // A domain with an ending, for a year at a time. innkeeper.domain.v1.TldService makes and
   // changes these, and nothing here does. A price that is paid once is for getting one back.
   PRODUCT_KIND_DOMAIN = 4;
+  // Whoever has it is a reseller, with a plan for resellers (ADR-0068). Everybody can have one of these.
+  PRODUCT_KIND_RESELLING = 5;
 }
 
 // Shelf is who can get a product.
@@ -129,6 +131,9 @@ message Product {
   string language = 14;
   // The same in others.
   repeated ProductWords words = 15;
+  // Of reselling: the plan for resellers.
+  string reseller_plan_id = 16;
+  string reseller_plan_name = 17;
 }
 
 message ListProductsRequest {}
@@ -165,6 +170,8 @@ message ProductDetails {
   bool by_hand = 6;
   // At most one for each other language. What is missing is shown as above.
   repeated ProductWords words = 7;
+  // For reselling, and only for that: a plan for resellers. It stays as long as somebody has the product.
+  string reseller_plan_id = 8 [(innkeeper.options.v1.names) = NAMES_STAFF];
 }
 
 // NewPrice is a price that is to be offered.

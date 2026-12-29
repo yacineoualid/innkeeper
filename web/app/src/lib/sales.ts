@@ -67,6 +67,11 @@ export const productKinds = [
     label: "Something else",
     hint: "Only on the bill, such as an hour of work.",
   },
+  {
+    value: ProductKind.RESELLING,
+    label: "Being a reseller",
+    hint: "Whoever has it has customers of their own here, as many as a plan for resellers says.",
+  },
 ];
 
 export const shelves = [

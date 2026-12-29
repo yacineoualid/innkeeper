@@ -13728,6 +13728,10 @@
      "refusal": {
       "type": "string"
      },
+     "reseller": {
+      "type": "boolean",
+      "description": "They are a reseller by it. When projects would be suspended, they change nothing as one any more. What their customers have goes on."
+     },
      "small": {
       "type": "boolean",
       "description": "It is about so small a sum that nothing is suspended for it."
@@ -15838,6 +15842,13 @@
        "$ref": "#/components/schemas/Price"
       }
      },
+     "resellerPlanId": {
+      "type": "string",
+      "description": "Of reselling: the plan for resellers."
+     },
+     "resellerPlanName": {
+      "type": "string"
+     },
      "shelf": {
       "$ref": "#/components/schemas/Shelf"
      },
@@ -15883,13 +15894,14 @@
    },
    "ProductKind": {
     "type": "string",
-    "description": "ProductKind is what a product does. It never changes.\n\n- PRODUCT_KIND_HOSTING: The place for a project with a plan.\n- PRODUCT_KIND_EXTRA: More of something for a project that is there.\n- PRODUCT_KIND_OTHER: Nothing on a server: it is only on the bill, such as an hour of work.\n- PRODUCT_KIND_DOMAIN: A domain with an ending, for a year at a time. innkeeper.domain.v1.TldService makes and changes these, and nothing here does. A price that is paid once is for getting one back.",
+    "description": "ProductKind is what a product does. It never changes.\n\n- PRODUCT_KIND_HOSTING: The place for a project with a plan.\n- PRODUCT_KIND_EXTRA: More of something for a project that is there.\n- PRODUCT_KIND_OTHER: Nothing on a server: it is only on the bill, such as an hour of work.\n- PRODUCT_KIND_DOMAIN: A domain with an ending, for a year at a time. innkeeper.domain.v1.TldService makes and changes these, and nothing here does. A price that is paid once is for getting one back.\n- PRODUCT_KIND_RESELLING: Whoever has it is a reseller, with a plan for resellers. Everybody can have one of these.",
     "enum": [
      "PRODUCT_KIND_UNSPECIFIED",
      "PRODUCT_KIND_HOSTING",
      "PRODUCT_KIND_EXTRA",
      "PRODUCT_KIND_OTHER",
-     "PRODUCT_KIND_DOMAIN"
+     "PRODUCT_KIND_DOMAIN",
+     "PRODUCT_KIND_RESELLING"
     ]
    },
    "ProductWords": {
@@ -17341,6 +17353,10 @@
      "renews": {
       "type": "boolean",
       "description": "The next bill for it comes by itself, for a period that begins on the day after."
+     },
+     "resellerPlanName": {
+      "type": "string",
+      "description": "Of reselling."
      },
      "startedAt": {
       "type": "string",

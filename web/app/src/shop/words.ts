@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { type Limit, LimitKind, OrderState, Period } from "@innkeeper/api";
+import { type Limit, LimitKind, OrderState, Period, type Reselling } from "@innkeeper/api";
 import { describeLimit } from "../lib/plans.ts";
 
 export type Language = "en" | "de";
@@ -138,7 +138,7 @@ export interface ShopWords {
     another: string;
   };
   /** The account of whoever ordered. */
-  access: Record<"title" | "text" | "passkey" | "open" | "later" | "enter", string>;
+  access: Record<"title" | "text" | "reseller" | "passkey" | "open" | "later" | "enter", string>;
 }
 
 /** What is made for somebody, step by step. */
@@ -347,6 +347,8 @@ export const shopWords: Record<Language, ShopWords> = {
     access: {
       title: "Your panel",
       text: "There you find your site, your bills, and how to end what you have.",
+      reseller:
+        "You are a reseller now. In your panel, you add the first of your own customers under Customers.",
       passkey:
         "You sign in with a passkey: the fingerprint, the face or the PIN with which you unlock this device. There is no password that you could forget.",
       open: "Set up my access",
@@ -563,6 +565,8 @@ export const shopWords: Record<Language, ShopWords> = {
     access: {
       title: "Ihr Kundenbereich",
       text: "Dort finden Sie Ihre Website, Ihre Rechnungen und die Kündigung.",
+      reseller:
+        "Sie sind jetzt Reseller. In Ihrem Kundenbereich legen Sie unter Customers den ersten eigenen Kunden an.",
       passkey:
         "Sie melden sich mit einem Passkey an: mit dem Finger, dem Gesicht oder der PIN, mit der Sie dieses Gerät entsperren. Ein Passwort, das man vergessen könnte, gibt es nicht.",
       open: "Zugang einrichten",
@@ -641,4 +645,58 @@ export function whatIsIn(language: Language, limits: Limit[]): string[] {
     if (most === 0n) return [];
     return [`${describeLimit({ kind, most })} ${most === 1n ? one : many}`];
   });
+}
+
+const reselling = {
+  en: {
+    customers: (n?: number) =>
+      n === undefined
+        ? "Any number of customers of your own"
+        : `${n} customer${n === 1 ? "" : "s"} of your own`,
+    projects: (n?: number) =>
+      n === undefined
+        ? "Any number of projects for them"
+        : `${n} project${n === 1 ? "" : "s"} for them`,
+    disk: (size?: string) => (size ? `${size} of space for all together` : "Space without a limit"),
+    each: (what: string) => `The largest project: ${what}`,
+    name: "Your customers know the panel by your name",
+  },
+  de: {
+    customers: (n?: number) =>
+      n === undefined
+        ? "Beliebig viele eigene Kunden"
+        : n === 1
+          ? "1 eigener Kunde"
+          : `${n} eigene Kunden`,
+    projects: (n?: number) =>
+      n === undefined
+        ? "Beliebig viele Projekte für sie"
+        : n === 1
+          ? "1 Projekt für sie"
+          : `${n} Projekte für sie`,
+    disk: (size?: string) =>
+      size ? `${size} Speicherplatz für alle zusammen` : "Speicherplatz ohne Grenze",
+    each: (what: string) => `Das größte Projekt: ${what}`,
+    name: "Ihre Kunden sehen das Panel unter Ihrem Namen",
+  },
+};
+
+/** What somebody gets who is a reseller by it (ADR-0068). */
+export function whatResellersGet(language: Language, r: Reselling): string[] {
+  const w = reselling[language];
+  const each = whatIsIn(language, r.largest)
+    .slice(0, 3)
+    .map((t) => t.replace(/^(Any|Space|Beliebig)/, (first) => first.toLowerCase()))
+    .join(", ");
+  return [
+    w.customers(r.customers),
+    w.projects(r.projects),
+    w.disk(
+      r.diskBytes === undefined
+        ? undefined
+        : describeLimit({ kind: LimitKind.DISK_SPACE, most: r.diskBytes }),
+    ),
+    ...(each ? [w.each(each)] : []),
+    ...(r.ownBrand ? [w.name] : []),
+  ];
 }

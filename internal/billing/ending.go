@@ -306,6 +306,7 @@ func (s *Service) letter(h having, r db.LivingSubscriptionsRow, last time.Time) 
 	if r.Kind == "hosting" && !r.Subscription.KeepProject {
 		e.Project = r.ProjectName
 	}
+	e.Reseller = r.Kind == sales.KindReselling
 	if r.Kind == kindDomain && r.DomainEnds != nil && r.DomainEnds.After(h.now) {
 		e.Domain, e.Registered, e.Move = domainOf(r), *r.DomainEnds, s.cfg.PublicURL+"/panel/domains"
 	}
@@ -419,6 +420,13 @@ func (s *Service) ReadEnding(ctx context.Context, req *billingv1.ReadEndingReque
 		out.EndsOn, out.Rule = timestamppb.New(e.last), e.rule
 		if r.Kind == "hosting" {
 			out.ProjectName = r.ProjectName
+		}
+		if r.Kind == sales.KindReselling {
+			n, err := q.CustomersOfReseller(ctx, h.org.ID)
+			if err != nil {
+				return err
+			}
+			out.Reseller, out.ResellerCustomers = true, uint32(n) //nolint:gosec // a count
 		}
 		if r.Kind == kindDomain && r.DomainEnds != nil {
 			out.DomainName, out.DomainUntil = domainOf(r), timestamppb.New(*r.DomainEnds)

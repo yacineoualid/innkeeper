@@ -92,6 +92,8 @@ message Subscription {
   // What they pay less with a voucher. Unset for nothing, once it is over, and for those who
   // may not see prices.
   Discount discount = 24;
+  // Of reselling.
+  string reseller_plan_name = 25;
 }
 
 // Discount is what somebody pays less, with a voucher (ADR-0051).

@@ -785,8 +785,9 @@ func (q *Queries) LockGrownUp(ctx context.Context, now time.Time) ([]Organizatio
 }
 
 const newUntilOfProjects = `-- name: NewUntilOfProjects :many
-SELECT a.id, o.new_until::timestamptz AS new_until FROM hosting_accounts a JOIN organizations o ON o.id = a.customer_id
-WHERE a.id = ANY ($1::uuid[]) AND o.new_until IS NOT NULL
+SELECT a.id, greatest(o.new_until, r.new_until)::timestamptz AS new_until
+FROM hosting_accounts a JOIN organizations o ON o.id = a.customer_id LEFT JOIN organizations r ON r.id = o.reseller_id
+WHERE a.id = ANY ($1::uuid[]) AND (o.new_until IS NOT NULL OR r.new_until IS NOT NULL)
 `
 
 type NewUntilOfProjectsRow struct {
@@ -794,7 +795,8 @@ type NewUntilOfProjectsRow struct {
 	NewUntil time.Time
 }
 
-// Until when the customers of projects are new, for those who are.
+// Until when the customers of projects are new, for those who are. As long as a reseller is new, all of
+// their customers are.
 func (q *Queries) NewUntilOfProjects(ctx context.Context, accountIds []uuid.UUID) ([]NewUntilOfProjectsRow, error) {
 	rows, err := q.db.Query(ctx, newUntilOfProjects, accountIds)
 	if err != nil {

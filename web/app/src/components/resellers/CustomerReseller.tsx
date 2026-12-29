@@ -2,7 +2,7 @@
 
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
-import { type Customer, ResellerService } from "@innkeeper/api";
+import { type Customer, ResellerService, ResellerStopKind } from "@innkeeper/api";
 import { Button, Card, Notice, SelectField } from "@innkeeper/ui";
 import { Link } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
@@ -228,6 +228,9 @@ function IsReseller({
   const { data } = useQuery(ResellerService.method.listResellerPlans);
   const plans = data?.plans ?? [];
   const now = may.data?.reseller?.plan;
+  const sold = may.data?.reseller?.sold ?? false;
+  // Their product has ended, and they still have customers.
+  const ended = may.data?.reseller?.stops.some((s) => s.kind === ResellerStopKind.ENDED) ?? false;
   const [planId, setPlanId] = useState("");
   const next = plans.find((p) => p.id === planId);
   const [ending, setEnding] = useState(false);
@@ -267,7 +270,13 @@ function IsReseller({
             may.data && "They have no plan yet, and can add nothing until they do."
           )}
         </p>
-        {canManage && plans.some((p) => p.id !== now?.id) && (
+        {sold && (
+          <p className="text-sm text-fg-muted">
+            They are a reseller by a product. Another plan and the end are changes of that, under
+            What they have.
+          </p>
+        )}
+        {canManage && !sold && (ended || plans.some((p) => p.id !== now?.id)) && (
           <form
             aria-label="Another plan for this reseller"
             className="flex flex-col gap-3"
@@ -285,13 +294,18 @@ function IsReseller({
             >
               <option value="">Leave it</option>
               {plans
-                .filter((p) => p.id !== now?.id)
+                .filter((p) => ended || p.id !== now?.id)
                 .map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}
                   </option>
                 ))}
             </SelectField>
+            {next && ended && (
+              <p className="text-sm">
+                Then they are a reseller without a product, and can change everything again.
+              </p>
+            )}
             {next && (
               <p className="text-sm text-fg-muted">
                 What they have already stays, also if it is more. If the largest project is smaller,
@@ -317,7 +331,7 @@ function IsReseller({
           ) : (
             <Stops reseller={may.data.reseller} staff />
           ))}
-        {canManage && (
+        {canManage && !sold && (
           <div className="flex flex-col gap-3 border-t border-line pt-4">
             {customer.customers > 0 ? (
               <p className="text-sm text-fg-muted">

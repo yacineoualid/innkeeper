@@ -127,9 +127,11 @@ type Subscription struct {
 	Offer *PriceOffer `protobuf:"bytes,23,opt,name=offer,proto3" json:"offer,omitempty"`
 	// What they pay less with a voucher. Unset for nothing, once it is over, and for those who
 	// may not see prices.
-	Discount      *Discount `protobuf:"bytes,24,opt,name=discount,proto3" json:"discount,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Discount *Discount `protobuf:"bytes,24,opt,name=discount,proto3" json:"discount,omitempty"`
+	// Of reselling.
+	ResellerPlanName string `protobuf:"bytes,25,opt,name=reseller_plan_name,json=resellerPlanName,proto3" json:"reseller_plan_name,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *Subscription) Reset() {
@@ -328,6 +330,13 @@ func (x *Subscription) GetDiscount() *Discount {
 		return x.Discount
 	}
 	return nil
+}
+
+func (x *Subscription) GetResellerPlanName() string {
+	if x != nil {
+		return x.ResellerPlanName
+	}
+	return ""
 }
 
 // Discount is what somebody pays less, with a voucher (ADR-0051).
@@ -831,7 +840,7 @@ var File_innkeeper_sales_v1_subscriptions_proto protoreflect.FileDescriptor
 
 const file_innkeeper_sales_v1_subscriptions_proto_rawDesc = "" +
 	"\n" +
-	"&innkeeper/sales/v1/subscriptions.proto\x12\x12innkeeper.sales.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1cinnkeeper/plan/v1/plan.proto\x1a\x1einnkeeper/sales/v1/money.proto\x1a!innkeeper/sales/v1/products.proto\x1a\x1einnkeeper/sales/v1/taxes.proto\x1a!innkeeper/sales/v1/vouchers.proto\"\xa6\b\n" +
+	"&innkeeper/sales/v1/subscriptions.proto\x12\x12innkeeper.sales.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1cinnkeeper/plan/v1/plan.proto\x1a\x1einnkeeper/sales/v1/money.proto\x1a!innkeeper/sales/v1/products.proto\x1a\x1einnkeeper/sales/v1/taxes.proto\x1a!innkeeper/sales/v1/vouchers.proto\"\xd4\b\n" +
 	"\fSubscription\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +
 	"\fproduct_name\x18\x02 \x01(\tR\vproductName\x12/\n" +
@@ -859,7 +868,8 @@ const file_innkeeper_sales_v1_subscriptions_proto_rawDesc = "" +
 	"\tends_with\x18\x15 \x01(\tR\bendsWith\x12\x18\n" +
 	"\abecomes\x18\x16 \x01(\tR\abecomes\x124\n" +
 	"\x05offer\x18\x17 \x01(\v2\x1e.innkeeper.sales.v1.PriceOfferR\x05offer\x128\n" +
-	"\bdiscount\x18\x18 \x01(\v2\x1c.innkeeper.sales.v1.DiscountR\bdiscount\"\xf8\x01\n" +
+	"\bdiscount\x18\x18 \x01(\v2\x1c.innkeeper.sales.v1.DiscountR\bdiscount\x12,\n" +
+	"\x12reseller_plan_name\x18\x19 \x01(\tR\x10resellerPlanName\"\xf8\x01\n" +
 	"\bDiscount\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x123\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x1f.innkeeper.sales.v1.VoucherKindR\x04kind\x12\x18\n" +

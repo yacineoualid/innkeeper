@@ -31,11 +31,12 @@ func (q *Queries) BumpHostingAccount(ctx context.Context, arg BumpHostingAccount
 const customerOwes = `-- name: CustomerOwes :one
 SELECT (EXISTS (SELECT 1 FROM suspensions s JOIN hosting_accounts a ON a.id = s.account_id
         WHERE s.kind = 'unpaid' AND a.customer_id = $1::uuid AND a.removed_at IS NULL)
+    OR EXISTS (SELECT 1 FROM reseller_stops s WHERE s.kind = 'unpaid' AND s.reseller_id = $1::uuid)
     OR EXISTS (SELECT 1 FROM late_bills l JOIN invoices i ON i.id = l.invoice_id
         WHERE l.ended_on IS NOT NULL AND i.customer_id = $1::uuid AND (SELECT sum(e.amount) FROM ledger_entries e WHERE e.invoice_id = i.id) > 0))::boolean
 `
 
-// Whether one of a customer's projects is suspended because a bill is not paid, or a product
+// Whether one of a customer's projects is suspended because a bill is not paid, or they are stopped as a reseller for that, or a product
 // ended for that, and the bill is still open.
 func (q *Queries) CustomerOwes(ctx context.Context, customerID uuid.UUID) (bool, error) {
 	row := q.db.QueryRow(ctx, customerOwes, customerID)
@@ -45,11 +46,13 @@ func (q *Queries) CustomerOwes(ctx context.Context, customerID uuid.UUID) (bool,
 }
 
 const customerWarned = `-- name: CustomerWarned :one
-SELECT EXISTS (SELECT 1 FROM suspensions s JOIN hosting_accounts a ON a.id = s.account_id
-    WHERE s.kind = 'fraud' AND a.customer_id = $1::uuid AND a.removed_at IS NULL)::boolean
+SELECT (EXISTS (SELECT 1 FROM suspensions s JOIN hosting_accounts a ON a.id = s.account_id
+        WHERE s.kind = 'fraud' AND a.customer_id = $1::uuid AND a.removed_at IS NULL)
+    OR EXISTS (SELECT 1 FROM reseller_stops s WHERE s.kind = 'fraud' AND s.reseller_id = $1::uuid))::boolean
 `
 
-// Whether projects of a customer are suspended because a bank warned of their card.
+// Whether projects of a customer are suspended because a bank warned of their card, or they are stopped as
+// a reseller for that.
 func (q *Queries) CustomerWarned(ctx context.Context, customerID uuid.UUID) (bool, error) {
 	row := q.db.QueryRow(ctx, customerWarned, customerID)
 	var column_1 bool

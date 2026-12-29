@@ -6,6 +6,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 
@@ -32,7 +33,7 @@ var (
 		"terms": salesv1.TermsRole_TERMS_ROLE_TERMS, "privacy": salesv1.TermsRole_TERMS_ROLE_PRIVACY, "withdrawal": salesv1.TermsRole_TERMS_ROLE_WITHDRAWAL, "provider": salesv1.TermsRole_TERMS_ROLE_PROVIDER,
 		"accessibility": salesv1.TermsRole_TERMS_ROLE_ACCESSIBILITY, "data": salesv1.TermsRole_TERMS_ROLE_DATA, "other": salesv1.TermsRole_TERMS_ROLE_OTHER,
 	}
-	goods = map[string]salesv1.ProductKind{"hosting": salesv1.ProductKind_PRODUCT_KIND_HOSTING, "other": salesv1.ProductKind_PRODUCT_KIND_OTHER}
+	goods = map[string]salesv1.ProductKind{"hosting": salesv1.ProductKind_PRODUCT_KIND_HOSTING, "other": salesv1.ProductKind_PRODUCT_KIND_OTHER, sales.KindReselling: salesv1.ProductKind_PRODUCT_KIND_RESELLING}
 )
 
 // errShut says that the shop is there for nobody.
@@ -220,6 +221,11 @@ func (s *Service) front(ctx context.Context, q *db.Queries, at place, wanted str
 			g.Site, g.WordPress = hosting.PlanAllows(limits[*p.PlanID])
 			g.Bring = g.GetSite() && brings
 		}
+		if p.ResellerPlanID != nil {
+			if g.Reselling, err = reselling(ctx, q, *p.ResellerPlanID); err != nil {
+				return nil, err
+			}
+		}
 		for _, one := range prices {
 			if one.ProductID != p.ID || one.Currency != at.seller.Currency {
 				continue
@@ -241,6 +247,28 @@ func (s *Service) front(ctx context.Context, q *db.Queries, at place, wanted str
 		return cmp.Compare(byTheMonth(a.GetOffers()[0]), byTheMonth(b.GetOffers()[0]))
 	})
 	return out, nil
+}
+
+// reselling is what somebody may have as a reseller with a plan.
+func reselling(ctx context.Context, q *db.Queries, plan uuid.UUID) (*shopv1.Reselling, error) {
+	rows, err := q.ListResellerPlans(ctx, plan)
+	if err != nil || len(rows) != 1 {
+		return nil, fmt.Errorf("read a plan for resellers: %d of them, %w", len(rows), err)
+	}
+	p := rows[0].ResellerPlan
+	out := &shopv1.Reselling{OwnBrand: p.OwnBrand}
+	if n := uint32(p.MostCustomers.Int32); p.MostCustomers.Valid { //nolint:gosec // more than zero, says the database
+		out.Customers = &n
+	}
+	if n := uint32(p.MostProjects.Int32); p.MostProjects.Valid { //nolint:gosec // more than zero, says the database
+		out.Projects = &n
+	}
+	if n := uint64(p.DiskBytes.Int64); p.DiskBytes.Valid { //nolint:gosec // more than zero, says the database
+		out.DiskBytes = &n
+	}
+	largest, err := plans.LimitsOfPlans(ctx, q, p.LargestID)
+	out.Largest = largest[p.LargestID].Messages()
+	return out, err
 }
 
 // byTheMonth is what an offer costs for a month, to put the cheap ones first.

@@ -15,7 +15,7 @@ import { errorMessage } from "../../lib/errors.ts";
 import { sentence } from "../../lib/format.ts";
 import { domainWords } from "../../shop/domainWords.ts";
 import { beginsWith, isBadDomain, Periods, SiteWish, Sum, VoucherPart } from "../../shop/parts.tsx";
-import { type Language, shopWords, whatIsIn } from "../../shop/words.ts";
+import { type Language, shopWords, whatIsIn, whatResellersGet } from "../../shop/words.ts";
 import { OrderIt, PAUSE, Placed, useOrdering } from "./ordering.tsx";
 
 /**
@@ -136,7 +136,13 @@ function Order({
           choices={shop.goods.map((g) => ({
             value: g.productId,
             label: g.name,
-            hint: [g.description, whatIsIn(language, g.limits).join(", ")]
+            hint: [
+              g.description,
+              (g.reselling
+                ? whatResellersGet(language, g.reselling)
+                : whatIsIn(language, g.limits)
+              ).join(", "),
+            ]
               .filter(Boolean)
               .join(" "),
           }))}

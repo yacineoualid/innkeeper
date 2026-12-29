@@ -18,6 +18,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/billing/paper"
 	"github.com/yacineoualid/innkeeper/internal/billing/unpaid"
 	"github.com/yacineoualid/innkeeper/internal/hosting/suspend"
+	resell "github.com/yacineoualid/innkeeper/internal/resellers"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
@@ -82,6 +83,15 @@ func (s *Service) free(ctx context.Context, tx pgx.Tx, q *db.Queries) (bool, err
 			return false, fmt.Errorf("let the project %s go on: %w", p.Name, err)
 		}
 	}
+	resellers, err := q.PaidResellers(ctx)
+	if err != nil {
+		return false, err
+	}
+	for _, id := range resellers {
+		if err := s.cfg.Resellers.StopFor(ctx, tx, q, id, resell.StopUnpaid, "", now); err != nil {
+			return false, fmt.Errorf("let a reseller go on: %w", err)
+		}
+	}
 	for _, id := range bills {
 		i, err := q.GetInvoice(ctx, id)
 		if err != nil {
@@ -91,10 +101,10 @@ func (s *Service) free(ctx context.Context, tx pgx.Tx, q *db.Queries) (bool, err
 			return false, err
 		}
 	}
-	return len(projects) > 0, nil
+	return len(projects)+len(resellers) > 0, nil
 }
 
-// stopLate suspends the projects for which a bill is, if it is time for that.
+// stopLate suspends what a bill is for, if it is time for that.
 func (s *Service) stopLate(ctx context.Context, customer, invoice uuid.UUID) error {
 	if s.cfg.Suspend == nil {
 		return nil
@@ -116,17 +126,18 @@ func (s *Service) stopLate(ctx context.Context, customer, invoice uuid.UUID) err
 		if err != nil {
 			return err
 		}
-		return s.stop(ctx, tx, q, i, l.projects, today, now)
+		return s.stop(ctx, tx, q, i, l.bought, today, now)
 	})
 }
 
-// stop suspends the projects for which a bill is, and writes to the customer about it.
-func (s *Service) stop(ctx context.Context, tx pgx.Tx, q *db.Queries, i db.Invoice, projects []db.ProjectsOfBillsRow, today, now time.Time) error {
+// stop suspends what a bill is for, and writes to the customer about it. A reseller changes nothing as one
+// any more, and what their customers have goes on.
+func (s *Service) stop(ctx context.Context, tx pgx.Tx, q *db.Queries, i db.Invoice, what bought, today, now time.Time) error {
 	number := ""
 	if i.Number != nil {
 		number = *i.Number
 	}
-	for _, p := range projects {
+	for _, p := range what.projects {
 		a, err := q.LockHostingAccount(ctx, p.AccountID)
 		if err != nil {
 			return err
@@ -138,6 +149,14 @@ func (s *Service) stop(ctx context.Context, tx pgx.Tx, q *db.Queries, i db.Invoi
 			return fmt.Errorf("suspend the project %s: %w", p.Name, err)
 		}
 		if err := q.AddLateProject(ctx, db.AddLateProjectParams{InvoiceID: i.ID, AccountID: a.ID}); err != nil {
+			return err
+		}
+	}
+	if r := what.reseller; r != nil {
+		if err := s.cfg.Resellers.StopFor(ctx, tx, q, r.ResellerID, resell.StopUnpaid, paper.UnpaidReseller(i.Language, number), now); err != nil {
+			return fmt.Errorf("stop a reseller: %w", err)
+		}
+		if err := q.AddLateReseller(ctx, db.AddLateResellerParams{InvoiceID: i.ID, ResellerID: r.ResellerID}); err != nil {
 			return err
 		}
 	}
@@ -168,11 +187,11 @@ func (s *Service) stopOrdered(ctx context.Context, tx pgx.Tx, q *db.Queries, inv
 	if err != nil {
 		return err
 	}
-	projects, err := q.ProjectsOfBills(ctx, []uuid.UUID{invoice})
-	if err != nil || len(projects) == 0 {
+	what, err := boughtWith(ctx, q, []uuid.UUID{invoice})
+	if err != nil || !what[invoice].any() {
 		return err
 	}
-	return s.stop(ctx, tx, q, i, projects, dayOf(set, seller, now), now)
+	return s.stop(ctx, tx, q, i, what[invoice], dayOf(set, seller, now), now)
 }
 
 // tellBlocked writes to the staff that projects are not suspended, though it is time for it,
@@ -219,11 +238,7 @@ func (s *Service) tellWeek(ctx context.Context, seller db.Seller, set settings, 
 		b.WriteString("- " + day.Format("Monday, 2 January") + ": " + what + " of " + whose + why + "\n")
 	}
 	for _, l := range all {
-		names := make([]string, len(l.projects))
-		for i, p := range l.projects {
-			names[i] = p.Name
-		}
-		what, why := strings.Join(names, ", "), ", "+amount(l.Owed, l.Currency).String()+" for "+l.Number
+		what, why := l.text(), ", "+amount(l.Owed, l.Currency).String()+" for "+l.Number
 		if day, ok := l.stops(today); ok && day.Before(next) {
 			line(&stop, day, what, l.CustomerName, why)
 		}
@@ -247,7 +262,7 @@ func (s *Service) tellWeek(ctx context.Context, seller db.Seller, set settings, 
 		before string
 		list   *strings.Builder
 	}{
-		{"These projects will be suspended this week, if their bills are not paid until then", &stop},
+		{"This will be suspended this week, if their bills are not paid until then", &stop},
 		{"The contracts for these end this week, as nobody has paid for a long time", &end},
 		{"These will be removed this week, as their product has ended. A last backup is kept for 30 days", &remove},
 	} {

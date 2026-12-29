@@ -24,6 +24,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/mailer"
 	"github.com/yacineoualid/innkeeper/internal/money"
 	"github.com/yacineoualid/innkeeper/internal/pay"
+	resell "github.com/yacineoualid/innkeeper/internal/resellers"
 	"github.com/yacineoualid/innkeeper/internal/sales"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
 	"github.com/yacineoualid/innkeeper/internal/secrets"
@@ -31,6 +32,14 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 	"github.com/yacineoualid/innkeeper/internal/tax/ecb"
 )
+
+// Resellers is what billing needs of the resellers (ADR-0068). The caller holds the customer that they are.
+type Resellers interface {
+	// StopFor stops a reseller, or without a reason lets them go on.
+	StopFor(ctx context.Context, tx pgx.Tx, q *db.Queries, reseller uuid.UUID, stop resell.Stop, reason string, now time.Time) error
+	// SuspendBelow suspends what their customers have, until nothing stops them any more.
+	SuspendBelow(ctx context.Context, tx pgx.Tx, q *db.Queries, reseller uuid.UUID, reason string, now time.Time) error
+}
 
 // Config configures the service.
 type Config struct {
@@ -40,6 +49,8 @@ type Config struct {
 	Sales *sales.Service
 	// Suspend stops projects for which nobody pays, and lets them go on. Nil for never.
 	Suspend sales.Suspend
+	// Resellers stops those who do not pay for being one, and lets them go on. Nil where nobody can be one.
+	Resellers Resellers
 	// HasPlace reports whether there is a place for backups, and Remove has a project backed up a
 	// last time, and then removed. The caller holds its lock. Nil for never.
 	HasPlace func(ctx context.Context, q *db.Queries) (bool, error)

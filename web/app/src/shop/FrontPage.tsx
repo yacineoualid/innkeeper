@@ -6,7 +6,14 @@ import { useEffect } from "react";
 import { moneyText } from "../lib/money.ts";
 import { domainWords } from "./domainWords.ts";
 import { at } from "./parts.tsx";
-import { type Language, lessMailAtFirst, perPeriod, shopWords, whatIsIn } from "./words.ts";
+import {
+  type Language,
+  lessMailAtFirst,
+  perPeriod,
+  shopWords,
+  whatIsIn,
+  whatResellersGet,
+} from "./words.ts";
 
 /** What is on sale, with all that it costs (ADR-0051, decision 2). */
 export function FrontPage({
@@ -55,7 +62,7 @@ export function FrontPage({
 
 function Item({ goods: g, language }: { goods: Goods; language: Language }) {
   const w = shopWords[language];
-  const inIt = whatIsIn(language, g.limits);
+  const inIt = g.reselling ? whatResellersGet(language, g.reselling) : whatIsIn(language, g.limits);
   return (
     <li className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-6 shadow-xs">
       <h2 className="text-xl font-semibold break-words">{g.name}</h2>

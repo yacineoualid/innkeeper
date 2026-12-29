@@ -37,6 +37,8 @@ const (
 	ResellerStopKind_RESELLER_STOP_KIND_UNPAID ResellerStopKind = 2
 	// The product with which they were a reseller has ended, and they still have customers.
 	ResellerStopKind_RESELLER_STOP_KIND_ENDED ResellerStopKind = 3
+	// A bank says that the owner of the card did not pay. It goes on once the staff say so under Sales.
+	ResellerStopKind_RESELLER_STOP_KIND_FRAUD ResellerStopKind = 4
 )
 
 // Enum value maps for ResellerStopKind.
@@ -46,12 +48,14 @@ var (
 		1: "RESELLER_STOP_KIND_STAFF",
 		2: "RESELLER_STOP_KIND_UNPAID",
 		3: "RESELLER_STOP_KIND_ENDED",
+		4: "RESELLER_STOP_KIND_FRAUD",
 	}
 	ResellerStopKind_value = map[string]int32{
 		"RESELLER_STOP_KIND_UNSPECIFIED": 0,
 		"RESELLER_STOP_KIND_STAFF":       1,
 		"RESELLER_STOP_KIND_UNPAID":      2,
 		"RESELLER_STOP_KIND_ENDED":       3,
+		"RESELLER_STOP_KIND_FRAUD":       4,
 	}
 )
 
@@ -239,7 +243,9 @@ type Reseller struct {
 	// Why they may change nothing for now; none if they may.
 	Stops []*ResellerStop `protobuf:"bytes,11,rep,name=stops,proto3" json:"stops,omitempty"`
 	// How many projects of their customers stand still because of them.
-	Suspended     int32 `protobuf:"varint,12,opt,name=suspended,proto3" json:"suspended,omitempty"`
+	Suspended int32 `protobuf:"varint,12,opt,name=suspended,proto3" json:"suspended,omitempty"`
+	// They are a reseller by a product, and their plan comes with it.
+	Sold          bool `protobuf:"varint,13,opt,name=sold,proto3" json:"sold,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -356,6 +362,13 @@ func (x *Reseller) GetSuspended() int32 {
 		return x.Suspended
 	}
 	return 0
+}
+
+func (x *Reseller) GetSold() bool {
+	if x != nil {
+		return x.Sold
+	}
+	return false
 }
 
 type ResellerStop struct {
@@ -1855,7 +1868,7 @@ const file_innkeeper_reseller_v1_reseller_proto_rawDesc = "" +
 	"\n" +
 	"_customersB\v\n" +
 	"\t_projectsB\r\n" +
-	"\v_disk_bytes\"\xbe\x03\n" +
+	"\v_disk_bytes\"\xd2\x03\n" +
 	"\bReseller\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x120\n" +
@@ -1870,7 +1883,8 @@ const file_innkeeper_reseller_v1_reseller_proto_rawDesc = "" +
 	"\x05sites\x18\n" +
 	" \x01(\x05R\x05sites\x129\n" +
 	"\x05stops\x18\v \x03(\v2#.innkeeper.reseller.v1.ResellerStopR\x05stops\x12\x1c\n" +
-	"\tsuspended\x18\f \x01(\x05R\tsuspended\"\xa5\x01\n" +
+	"\tsuspended\x18\f \x01(\x05R\tsuspended\x12\x12\n" +
+	"\x04sold\x18\r \x01(\bR\x04sold\"\xa5\x01\n" +
 	"\fResellerStop\x12;\n" +
 	"\x04kind\x18\x01 \x01(\x0e2'.innkeeper.reseller.v1.ResellerStopKindR\x04kind\x12*\n" +
 	"\x02at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\x12\x16\n" +
@@ -1948,12 +1962,13 @@ const file_innkeeper_reseller_v1_reseller_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x18\n" +
 	"\aproblem\x18\x03 \x01(\tR\aproblem\x12B\n" +
-	"\fnew_passkeys\x18\x04 \x01(\v2\x1f.innkeeper.brand.v1.NewPasskeysR\vnewPasskeys*\x91\x01\n" +
+	"\fnew_passkeys\x18\x04 \x01(\v2\x1f.innkeeper.brand.v1.NewPasskeysR\vnewPasskeys*\xaf\x01\n" +
 	"\x10ResellerStopKind\x12\"\n" +
 	"\x1eRESELLER_STOP_KIND_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18RESELLER_STOP_KIND_STAFF\x10\x01\x12\x1d\n" +
 	"\x19RESELLER_STOP_KIND_UNPAID\x10\x02\x12\x1c\n" +
-	"\x18RESELLER_STOP_KIND_ENDED\x10\x032\xa1\x0f\n" +
+	"\x18RESELLER_STOP_KIND_ENDED\x10\x03\x12\x1c\n" +
+	"\x18RESELLER_STOP_KIND_FRAUD\x10\x042\xa1\x0f\n" +
 	"\x0fResellerService\x12\x81\x01\n" +
 	"\rListResellers\x12+.innkeeper.reseller.v1.ListResellersRequest\x1a,.innkeeper.reseller.v1.ListResellersResponse\"\x15\xd2\xf3\x18\x0ecustomers.read\x90\x02\x01\x12\x82\x01\n" +
 	"\fReadReseller\x12*.innkeeper.reseller.v1.ReadResellerRequest\x1a+.innkeeper.reseller.v1.ReadResellerResponse\"\x19\xd2\xf3\x18\x0ecustomers.read\xf0\xf3\x18\x01\x90\x02\x01\x12\x81\x01\n" +

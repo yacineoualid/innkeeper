@@ -92,17 +92,20 @@ UPDATE suspensions s SET kind = 'staff' WHERE s.kind = 'reseller' AND s.account_
 DELETE FROM suspensions WHERE kind = 'reseller' AND account_id = ANY (@account_ids::uuid[]);
 
 -- name: CustomerOwes :one
--- Whether one of a customer's projects is suspended because a bill is not paid, or a product
+-- Whether one of a customer's projects is suspended because a bill is not paid, or they are stopped as a reseller for that, or a product
 -- ended for that, and the bill is still open.
 SELECT (EXISTS (SELECT 1 FROM suspensions s JOIN hosting_accounts a ON a.id = s.account_id
         WHERE s.kind = 'unpaid' AND a.customer_id = @customer_id::uuid AND a.removed_at IS NULL)
+    OR EXISTS (SELECT 1 FROM reseller_stops s WHERE s.kind = 'unpaid' AND s.reseller_id = @customer_id::uuid)
     OR EXISTS (SELECT 1 FROM late_bills l JOIN invoices i ON i.id = l.invoice_id
         WHERE l.ended_on IS NOT NULL AND i.customer_id = @customer_id::uuid AND (SELECT sum(e.amount) FROM ledger_entries e WHERE e.invoice_id = i.id) > 0))::boolean;
 
 -- name: CustomerWarned :one
--- Whether projects of a customer are suspended because a bank warned of their card.
-SELECT EXISTS (SELECT 1 FROM suspensions s JOIN hosting_accounts a ON a.id = s.account_id
-    WHERE s.kind = 'fraud' AND a.customer_id = @customer_id::uuid AND a.removed_at IS NULL)::boolean;
+-- Whether projects of a customer are suspended because a bank warned of their card, or they are stopped as
+-- a reseller for that.
+SELECT (EXISTS (SELECT 1 FROM suspensions s JOIN hosting_accounts a ON a.id = s.account_id
+        WHERE s.kind = 'fraud' AND a.customer_id = @customer_id::uuid AND a.removed_at IS NULL)
+    OR EXISTS (SELECT 1 FROM reseller_stops s WHERE s.kind = 'fraud' AND s.reseller_id = @customer_id::uuid))::boolean;
 
 -- name: SuspendHostingAccount :one
 -- One that is suspended already gets another reason.

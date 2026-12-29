@@ -18,6 +18,8 @@ import (
 
 const (
 	kindDomain = "domain"
+	// KindReselling is the kind of the products by which somebody is a reseller (ADR-0068).
+	KindReselling = "reselling"
 	// ShelfOnSale and ShelfPreparing are where the product of an ending can stand.
 	ShelfOnSale, ShelfPreparing = "on_sale", "preparing"
 

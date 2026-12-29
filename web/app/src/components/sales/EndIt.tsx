@@ -16,6 +16,7 @@ import { useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatDate } from "../../lib/format.ts";
 import { moneyText } from "../../lib/money.ts";
+import { howMany } from "../../lib/resellers.ts";
 
 /** Several of one product are told apart by their projects. */
 export const nameOf = (s: Subscription) =>
@@ -48,6 +49,15 @@ export function EndingSentences({
           After that, the project <strong>{e.projectName}</strong> is suspended: its sites and
           programs stop, and nobody can sign in to it or to its mailboxes.
           {whose === "yours" && " Save what you want to keep before that."}
+        </p>
+      )}
+      {e.reseller && (
+        <p>
+          After that, {sits} are no reseller any more.
+          {e.resellerCustomers > 0 &&
+            (whose === "yours"
+              ? ` What your ${howMany(e.resellerCustomers, "customer", "customers")} have goes on for now, and you can change nothing there. Tell your host who is to look after them.`
+              : ` They have ${howMany(e.resellerCustomers, "customer", "customers")}. What these have goes on, and the reseller can change nothing there. Then say who looks after them: you, or another reseller.`)}
         </p>
       )}
       {e.domainName && (

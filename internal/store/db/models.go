@@ -1096,6 +1096,11 @@ type LateProject struct {
 	AccountID uuid.UUID
 }
 
+type LateReseller struct {
+	InvoiceID  uuid.UUID
+	ResellerID uuid.UUID
+}
+
 type LateSum struct {
 	SellerID uuid.UUID
 	Currency string
@@ -1691,16 +1696,17 @@ type Process struct {
 }
 
 type Product struct {
-	ID          uuid.UUID
-	Kind        string
-	Name        string
-	Description string
-	Shelf       string
-	PlanID      *uuid.UUID
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
-	ByHand      bool
-	Language    string
+	ID             uuid.UUID
+	Kind           string
+	Name           string
+	Description    string
+	Shelf          string
+	PlanID         *uuid.UUID
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+	ByHand         bool
+	Language       string
+	ResellerPlanID *uuid.UUID
 }
 
 type ProductExtra struct {
@@ -1924,6 +1930,7 @@ type Reseller struct {
 	OrganizationID uuid.UUID
 	Since          time.Time
 	PlanID         *uuid.UUID
+	SubscriptionID *uuid.UUID
 }
 
 type ResellerPlan struct {

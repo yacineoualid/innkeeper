@@ -93,8 +93,60 @@ type late struct {
 	on    time.Time
 	wait  billingv1.LateWait
 	// small says that it is about so small a sum that nothing is suspended for it.
-	small    bool
+	small bool
+	bought
+}
+
+// bought is what a bill is for: projects, and that somebody is a reseller (ADR-0068, decision 14). Nil for
+// nobody.
+type bought struct {
 	projects []db.ProjectsOfBillsRow
+	reseller *db.ResellersOfBillsRow
+}
+
+// any reports whether there is something that can be suspended.
+func (b bought) any() bool { return len(b.projects) > 0 || b.reseller != nil }
+
+// stands reports whether all of it is suspended for a bill already.
+func (b bought) stands() bool {
+	runs := func(p db.ProjectsOfBillsRow) bool { return !p.Stands }
+	return b.any() && (b.reseller == nil || b.reseller.Stands) && !slices.ContainsFunc(b.projects, runs)
+}
+
+// text names it, for the staff.
+func (b bought) text() string {
+	names := make([]string, len(b.projects))
+	for i, p := range b.projects {
+		names[i] = p.Name
+	}
+	if b.reseller != nil {
+		names = append(names, "what they change as a reseller")
+	}
+	return strings.Join(names, ", ")
+}
+
+// boughtWith reads what bills are for.
+func boughtWith(ctx context.Context, q *db.Queries, bills []uuid.UUID) (map[uuid.UUID]bought, error) {
+	projects, err := q.ProjectsOfBills(ctx, bills)
+	if err != nil {
+		return nil, err
+	}
+	resellers, err := q.ResellersOfBills(ctx, bills)
+	if err != nil {
+		return nil, err
+	}
+	out := map[uuid.UUID]bought{}
+	for _, p := range projects {
+		b := out[p.InvoiceID]
+		b.projects = append(b.projects, p)
+		out[p.InvoiceID] = b
+	}
+	for _, r := range resellers {
+		b := out[r.InvoiceID]
+		b.reseller = &r
+		out[r.InvoiceID] = b
+	}
+	return out, nil
 }
 
 // quiet reports whether nothing at all happens about it now, not even a letter.
@@ -120,13 +172,9 @@ func (s *Service) lateBills(ctx context.Context, q *db.Queries, seller db.Seller
 	for i, r := range rows {
 		ids[i] = r.ID
 	}
-	all, err := q.ProjectsOfBills(ctx, ids)
+	what, err := boughtWith(ctx, q, ids)
 	if err != nil {
 		return nil, err
-	}
-	projects := map[uuid.UUID][]db.ProjectsOfBillsRow{}
-	for _, p := range all {
-		projects[p.InvoiceID] = append(projects[p.InvoiceID], p)
 	}
 	rules := unpaid.Rules{From: today, First: set.firstLetter, Suspend: set.suspendAfter, End: set.endAfter}
 	if set.lateFrom != nil {
@@ -140,7 +188,7 @@ func (s *Service) lateBills(ctx context.Context, q *db.Queries, seller db.Seller
 	owed := map[account]int64{}
 	out := make([]late, len(rows))
 	for i, r := range rows {
-		l := late{LateBillsRow: r, rules: rules, projects: projects[r.ID]}
+		l := late{LateBillsRow: r, rules: rules, bought: what[r.ID]}
 		switch {
 		case r.LeftOut:
 			l.wait = billingv1.LateWait_LATE_WAIT_LEFT_OUT
@@ -168,14 +216,14 @@ func (s *Service) lateBills(ctx context.Context, q *db.Queries, seller db.Seller
 		l.small = owed[account{l.CustomerID, l.Currency}] < most || l.Owed < l.Gross/10
 		l.bill = unpaid.Bill{
 			Due: l.DueOn, More: l.MoreUntil, First: l.FirstOn, Second: l.SecondOn, Last: l.LastOn, Told: l.ToldOn,
-			Suspends: len(l.projects) > 0 && !l.small, On: l.SuspendOn, Said: l.SaidOn,
+			Suspends: l.any() && !l.small, On: l.SuspendOn, Said: l.SaidOn,
 		}
 		if l.LostAt.Unix() > 0 {
 			lost := period.DayIn(set.place, l.LostAt)
 			l.bill.Lost = &lost
 		}
 		l.step, l.on = rules.Next(l.bill)
-		if runs := func(p db.ProjectsOfBillsRow) bool { return !p.Stands }; l.wait == billingv1.LateWait_LATE_WAIT_UNSPECIFIED && l.SuspendedOn == nil && len(l.projects) > 0 && !slices.ContainsFunc(l.projects, runs) {
+		if l.wait == billingv1.LateWait_LATE_WAIT_UNSPECIFIED && l.SuspendedOn == nil && l.stands() {
 			l.wait = billingv1.LateWait_LATE_WAIT_OTHER_BILL
 		}
 		switch {
@@ -415,10 +463,15 @@ func (s *Service) letterFor(ctx context.Context, q *db.Queries, row db.InvoiceEm
 				about.Projects = append(about.Projects, p.Name)
 			}
 		}
-		if len(about.Projects) == 0 {
+		if r, err := q.ResellerStoppedFor(ctx, row.InvoiceID); err != nil {
+			return about, false, err
+		} else if r.Was && r.Stopped == stands {
+			about.Reseller = true
+		}
+		if len(about.Projects) == 0 && !about.Reseller {
 			return drop(over)
 		}
-		if row.Letter != letterGoesOn {
+		if row.Letter != letterGoesOn && len(about.Projects) > 0 {
 			if about.Take, err = s.takeAlong(ctx, q, names[0].ID); err != nil {
 				return about, false, err
 			}
@@ -429,7 +482,7 @@ func (s *Service) letterFor(ctx context.Context, q *db.Queries, row db.InvoiceEm
 		if row.Letter == letterEnds {
 			day := l.rules.EndsOn(*l.SuspendedOn, dayOf(set, seller, now))
 			about.On = &day
-			if set.removeFrom != nil {
+			if set.removeFrom != nil && len(about.Projects) > 0 {
 				about.RemoveDays = set.removeAfter
 			}
 		}
@@ -443,6 +496,7 @@ func (s *Service) letterFor(ctx context.Context, q *db.Queries, row db.InvoiceEm
 		for _, p := range l.projects {
 			about.Projects = append(about.Projects, p.Name)
 		}
+		about.Reseller = l.reseller != nil
 	}
 	return about, true, nil
 }
@@ -568,6 +622,7 @@ func (l late) message(set settings, tried map[uuid.UUID]db.TriesOfRow, today tim
 	for _, p := range l.projects {
 		out.Projects = append(out.Projects, p.Name)
 	}
+	out.Reseller = l.reseller != nil
 	out.Small, out.SuspendedOn, out.EndedOn = l.small, dayMessage(l.SuspendedOn), dayMessage(l.EndedOn)
 	next := letterSteps[letterNames[l.step]]
 	switch l.step {

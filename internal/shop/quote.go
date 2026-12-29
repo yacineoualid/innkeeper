@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
 
 	salesv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1"
@@ -94,6 +95,13 @@ func (s *Service) quote(ctx context.Context, q *db.Queries, at place, req *shopv
 		out.domain, row, until = &back, price, &day
 	} else if row, err = s.offered(ctx, q, language, req.GetPriceId(), c != nil); err != nil {
 		return out, err
+	}
+	if row.Product.Kind == sales.KindReselling && c != nil {
+		if err := s.cfg.Sales.MayResell(ctx, q, row.Product, c.org); connect.CodeOf(err) == connect.CodeFailedPrecondition {
+			return out, resellsAlready.in(language)
+		} else if err != nil {
+			return out, err
+		}
 	}
 	if row.Product.Kind == kindDomain && out.domain == nil {
 		if out.domain, err = s.wants(ctx, q, at, language, wish, row); err != nil {

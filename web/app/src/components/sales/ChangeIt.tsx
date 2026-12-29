@@ -35,19 +35,23 @@ function Follows({
   choice: c,
   atOnce,
   staff,
+  reseller,
   way,
 }: {
   choice: Choice;
   atOnce: boolean;
   staff: boolean;
+  /** It is about being a reseller, and not about a project. */
+  reseller: boolean;
   /** With what the bill is paid at once. */
   way?: Way;
 }) {
   const [have, their] = staff ? ["They have", "the project"] : ["You have", "your project"];
+  const there = reseller ? `${have} as a reseller:` : `In ${their} there are`;
   if (c.tooMuch.length > 0 && !atOnce) {
     return (
       <Notice tone="warning" title="It does not fit">
-        In {their} there are {c.tooMuch.join("; ")}. Make room first.
+        {there} {c.tooMuch.join("; ")}. Make room first.
       </Notice>
     );
   }
@@ -74,8 +78,7 @@ function Follows({
       )}
       {c.tooMuch.length > 0 && (
         <Notice tone="warning">
-          In {their} there are {c.tooMuch.join("; ")}. Nothing of it is taken away, but nothing can
-          be added.
+          {there} {c.tooMuch.join("; ")}. Nothing of it is taken away, but nothing can be added.
         </Notice>
       )}
     </>
@@ -150,13 +153,19 @@ export function ChangeForm({
       {chosen && staff && (!chosen.atOnce || chosen.tooMuch.length > 0) && (
         <Checkbox
           label="At once"
-          hint="Also if it costs less, and whatever the project has. What is left of the old one comes back."
+          hint={`Also if it costs less, and whatever ${s.kind === ProductKind.RESELLING ? "they have" : "the project has"}. What is left of the old one comes back.`}
           checked={atOnce}
           onChange={(e) => setAtOnce(e.target.checked)}
         />
       )}
       {chosen && (
-        <Follows choice={chosen} atOnce={staff && atOnce} staff={staff} way={pay.data?.way} />
+        <Follows
+          choice={chosen}
+          atOnce={staff && atOnce}
+          staff={staff}
+          reseller={s.kind === ProductKind.RESELLING}
+          way={pay.data?.way}
+        />
       )}
       {s.agreed && chosen && (
         <p>

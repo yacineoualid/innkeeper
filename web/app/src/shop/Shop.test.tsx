@@ -20,12 +20,13 @@ import {
   type QuoteResponse,
   QuoteResponseSchema,
   ReadShopfrontResponseSchema,
+  ResellingSchema,
   ShopService,
   SiteBegins,
   SiteStep,
   TermsRole,
 } from "@innkeeper/api";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { expectAccessible } from "../components/test-utils.tsx";
@@ -36,7 +37,7 @@ import type { HelpClient } from "./HelpPages.tsx";
 import type { NewsClient } from "./NewsPage.tsx";
 import { OrderPage } from "./OrderPage.tsx";
 import { ShopApp } from "./ShopApp.tsx";
-import { lessMailAtFirst, shopWords, whatIsIn } from "./words.ts";
+import { lessMailAtFirst, shopWords, whatIsIn, whatResellersGet } from "./words.ts";
 
 // Nobody asks for help pages or news here.
 const noHelp = {} as HelpClient;
@@ -670,6 +671,17 @@ describe("after an order", () => {
     await expectAccessible(container);
   });
 
+  it("tells a new reseller where their customers are", async () => {
+    done(server(undefined, [{ state: OrderState.WAITING, reselling: true }]));
+    expect(await screen.findByRole("heading")).toBeVisible();
+    expect(screen.queryByText(/^You are a reseller now/)).toBeNull();
+    cleanup();
+    done(server(undefined, [{ state: OrderState.ACCEPTED, reselling: true }]));
+    expect(
+      await screen.findByText(/^You are a reseller now\. .* under Customers\.$/),
+    ).toBeVisible();
+  });
+
   it("asks again until it is paid", async () => {
     const s = server(undefined, [
       { state: OrderState.OPEN },
@@ -1107,6 +1119,29 @@ it("says in both languages what is in it", () => {
     "Beliebig viele Datenbanken",
   ]);
   expect(whatIsIn("de", [])).toEqual([]);
+});
+
+it("says in both languages what a reseller gets", () => {
+  const largest = front.goods[0]?.limits ?? [];
+  const ten = create(ResellingSchema, {
+    customers: 10,
+    projects: 1,
+    diskBytes: 100n << 30n,
+    ownBrand: true,
+    largest,
+  });
+  expect(whatResellersGet("en", ten)).toEqual([
+    "10 customers of your own",
+    "1 project for them",
+    "100 GiB of space for all together",
+    "The largest project: 10 GiB of space, 1 site, any number of databases",
+    "Your customers know the panel by your name",
+  ]);
+  expect(whatResellersGet("de", create(ResellingSchema, { customers: 1 }))).toEqual([
+    "1 eigener Kunde",
+    "Beliebig viele Projekte für sie",
+    "Speicherplatz ohne Grenze",
+  ]);
 });
 
 it("says that new customers send less mail, where they do", () => {

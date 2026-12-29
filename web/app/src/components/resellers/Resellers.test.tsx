@@ -191,6 +191,7 @@ function show(
     ownBrand = false,
     brands = [],
     stops = [],
+    sold = false,
   }: {
     me?: MessageInitShape<typeof GetCurrentUserResponseSchema>;
     accounts?: (typeof shop)[];
@@ -200,6 +201,7 @@ function show(
     ownBrand?: boolean;
     brands?: Brand[];
     stops?: ResellerStop[];
+    sold?: boolean;
   } = {},
 ) {
   const asked: Asked = {
@@ -299,7 +301,7 @@ function show(
     service(ResellerService, {
       readReseller: () => {
         const plan = create(ResellerPlanSchema, { ...agencyPlan, ownBrand });
-        const reseller = create(ResellerSchema, { ...agency, plan, stops });
+        const reseller = create(ResellerSchema, { ...agency, plan, stops, sold });
         return create(ReadResellerResponseSchema, { reseller, largest: medium });
       },
       listResellers: () => create(ListResellersResponseSchema, { resellers: [agency] }),
@@ -598,6 +600,30 @@ describe("resellers, for the staff", () => {
     expect(asked.set[0]).toMatchObject({ id: "agency", planId: "rp2" });
     expect(screen.getByText(/They are a reseller as long as they have customers/)).toBeVisible();
     expect(screen.queryByRole("button", { name: "No longer a reseller…" })).toBeNull();
+  });
+
+  it("leaves plan and end to the product by which they are a reseller", async () => {
+    const other = create(ResellerPlanSchema, { ...agencyPlan, id: "rp2", name: "More" });
+    show(page("agency"), { resellerPlans: [agencyPlan, other], sold: true });
+    expect(await screen.findByText(/^They are a reseller by a product\./)).toBeVisible();
+    expect(screen.queryByLabelText("Another plan")).toBeNull();
+    expect(screen.queryByText(/They are a reseller as long as they have customers/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Stop them…" })).toBeVisible();
+  });
+
+  it("lets somebody go on whose product has ended", async () => {
+    const ended = create(ResellerStopSchema, {
+      kind: ResellerStopKind.ENDED,
+      reason: "Your contract as a reseller has ended.",
+    });
+    const { asked } = show(page("agency"), { stops: [ended] });
+    expect(await screen.findByText("Your contract as a reseller has ended.")).toBeVisible();
+    // The same plan, too: it is without a product then.
+    fireEvent.change(await screen.findByLabelText("Another plan"), { target: { value: "rp1" } });
+    expect(screen.getByText(/^Then they are a reseller without a product/)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Give them this plan" }));
+    await waitFor(() => expect(asked.set).toHaveLength(1));
+    expect(asked.set[0]).toMatchObject({ id: "agency", planId: "rp1" });
   });
 
   it("gives several customers to somebody, and says who stayed and why", async () => {

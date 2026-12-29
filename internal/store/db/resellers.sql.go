@@ -157,6 +157,30 @@ func (q *Queries) InsertResellerPlan(ctx context.Context, arg InsertResellerPlan
 	return id, err
 }
 
+const keepResellerPlan = `-- name: KeepResellerPlan :one
+SELECT id, name, description, most_customers, most_projects, disk_bytes, promise_more, largest_id, own_brand, created_at, updated_at FROM reseller_plans WHERE id = $1 FOR SHARE
+`
+
+// One that stays as it is until the end of the transaction. Whoever holds a customer besides, holds them first.
+func (q *Queries) KeepResellerPlan(ctx context.Context, id uuid.UUID) (ResellerPlan, error) {
+	row := q.db.QueryRow(ctx, keepResellerPlan, id)
+	var i ResellerPlan
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Description,
+		&i.MostCustomers,
+		&i.MostProjects,
+		&i.DiskBytes,
+		&i.PromiseMore,
+		&i.LargestID,
+		&i.OwnBrand,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const letResellerGoOn = `-- name: LetResellerGoOn :execrows
 DELETE FROM reseller_stops WHERE reseller_id = $1 AND kind = $2
 `
@@ -224,7 +248,7 @@ func (q *Queries) ListResellerPlans(ctx context.Context, id uuid.UUID) ([]ListRe
 
 const listResellerStops = `-- name: ListResellerStops :many
 SELECT s.kind, s.at, s.reason, COALESCE(u.name, '')::text AS by_name FROM reseller_stops s LEFT JOIN users u ON u.id = s.by
-WHERE s.reseller_id = $1 ORDER BY array_position(ARRAY['staff', 'unpaid', 'ended'], s.kind)
+WHERE s.reseller_id = $1 ORDER BY array_position(ARRAY['staff', 'fraud', 'unpaid', 'ended'], s.kind)
 `
 
 type ListResellerStopsRow struct {
@@ -489,6 +513,28 @@ func (q *Queries) PeopleOfReseller(ctx context.Context, resellerID uuid.UUID) ([
 	return items, nil
 }
 
+const productOfReseller = `-- name: ProductOfReseller :one
+SELECT subscription_id FROM resellers WHERE organization_id = $1
+`
+
+func (q *Queries) ProductOfReseller(ctx context.Context, id uuid.UUID) (*uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, productOfReseller, id)
+	var subscription_id *uuid.UUID
+	err := row.Scan(&subscription_id)
+	return subscription_id, err
+}
+
+const productsWithResellerPlan = `-- name: ProductsWithResellerPlan :one
+SELECT count(*) FROM products WHERE reseller_plan_id = $1
+`
+
+func (q *Queries) ProductsWithResellerPlan(ctx context.Context, planID *uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, productsWithResellerPlan, planID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const projectToGive = `-- name: ProjectToGive :one
 SELECT a.id, a.name, a.customer_id, coalesce((SELECT d.name FROM site_domains d JOIN sites s ON s.id = d.site_id
     WHERE s.account_id = a.id AND s.removed_at IS NULL AND d.is_primary ORDER BY s.created_at, s.id LIMIT 1), a.name)::text AS called
@@ -548,6 +594,30 @@ func (q *Queries) ProjectsBelow(ctx context.Context, arg ProjectsBelowParams) ([
 	return items, nil
 }
 
+const resellerHasBrand = `-- name: ResellerHasBrand :one
+SELECT EXISTS (SELECT 1 FROM brands WHERE reseller_id = $1::uuid AND removed_at IS NULL)::boolean
+`
+
+// Whether a reseller's customers know them by a name of their own.
+func (q *Queries) ResellerHasBrand(ctx context.Context, id uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, resellerHasBrand, id)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const resellerHasProduct = `-- name: ResellerHasProduct :one
+SELECT EXISTS (SELECT 1 FROM resellers r JOIN subscriptions s ON s.id = r.subscription_id WHERE r.organization_id = $1 AND s.ended_at IS NULL)::boolean
+`
+
+// Whether somebody is a reseller by a product that has not ended.
+func (q *Queries) ResellerHasProduct(ctx context.Context, id uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, resellerHasProduct, id)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const resellerPlansWithLargest = `-- name: ResellerPlansWithLargest :many
 SELECT name FROM reseller_plans WHERE largest_id = $1 ORDER BY lower(name)
 `
@@ -583,6 +653,20 @@ type SetPlanOfResellerParams struct {
 
 func (q *Queries) SetPlanOfReseller(ctx context.Context, arg SetPlanOfResellerParams) error {
 	_, err := q.db.Exec(ctx, setPlanOfReseller, arg.PlanID, arg.ID)
+	return err
+}
+
+const setProductOfReseller = `-- name: SetProductOfReseller :exec
+UPDATE resellers SET subscription_id = $1 WHERE organization_id = $2
+`
+
+type SetProductOfResellerParams struct {
+	SubscriptionID *uuid.UUID
+	ID             uuid.UUID
+}
+
+func (q *Queries) SetProductOfReseller(ctx context.Context, arg SetProductOfResellerParams) error {
+	_, err := q.db.Exec(ctx, setProductOfReseller, arg.SubscriptionID, arg.ID)
 	return err
 }
 

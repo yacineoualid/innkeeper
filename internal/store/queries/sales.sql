@@ -25,8 +25,8 @@ RETURNING *;
 
 -- name: ListProducts :many
 -- Those on sale first. A zero ID is all.
-SELECT sqlc.embed(p), coalesce(l.name, '')::text AS plan_name
-FROM products p LEFT JOIN plans l ON l.id = p.plan_id
+SELECT sqlc.embed(p), coalesce(l.name, '')::text AS plan_name, coalesce(r.name, '')::text AS reseller_plan_name
+FROM products p LEFT JOIN plans l ON l.id = p.plan_id LEFT JOIN reseller_plans r ON r.id = p.reseller_plan_id
 WHERE @id::uuid = '00000000-0000-0000-0000-000000000000' OR p.id = @id
 ORDER BY array_position(ARRAY['on_sale', 'on_request', 'preparing', 'retired'], p.shelf), lower(p.name);
 
@@ -34,12 +34,12 @@ ORDER BY array_position(ARRAY['on_sale', 'on_request', 'preparing', 'retired'], 
 SELECT * FROM products WHERE id = @id FOR UPDATE;
 
 -- name: InsertProduct :one
-INSERT INTO products (kind, name, description, language, shelf, plan_id, by_hand, created_at, updated_at)
-VALUES (@kind, @name, @description, @language, @shelf, @plan_id, @by_hand, @now, @now)
+INSERT INTO products (kind, name, description, language, shelf, plan_id, reseller_plan_id, by_hand, created_at, updated_at)
+VALUES (@kind, @name, @description, @language, @shelf, @plan_id, sqlc.narg('reseller_plan_id'), @by_hand, @now, @now)
 RETURNING *;
 
 -- name: UpdateProduct :exec
-UPDATE products SET name = @name, description = @description, shelf = @shelf, plan_id = @plan_id, by_hand = @by_hand, updated_at = @now WHERE id = @id;
+UPDATE products SET name = @name, description = @description, shelf = @shelf, plan_id = @plan_id, reseller_plan_id = sqlc.narg('reseller_plan_id'), by_hand = @by_hand, updated_at = @now WHERE id = @id;
 
 -- name: DeleteProduct :exec
 DELETE FROM products WHERE id = @id;

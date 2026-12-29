@@ -23,6 +23,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/hosting/suspend"
 	"github.com/yacineoualid/innkeeper/internal/plans"
+	"github.com/yacineoualid/innkeeper/internal/resellers"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 	"github.com/yacineoualid/innkeeper/internal/store/storetest"
@@ -39,6 +40,8 @@ type harness struct {
 	changed []uuid.UUID
 	// told are the emails to customers' owners, as "customer: subject: text".
 	told []string
+	// resellers are those who are one by a product.
+	resellers *resellers.Service
 	// stopped are projects that were suspended, or go on, with the reason.
 	stopped []string
 }
@@ -46,17 +49,29 @@ type harness struct {
 func newHarness(t *testing.T) *harness {
 	t.Helper()
 	h := &harness{t: t, st: storetest.New(t), now: time.Date(2027, 1, 4, 10, 0, 0, 0, time.UTC)}
+	stop := func(ctx context.Context, _ pgx.Tx, q *db.Queries, id uuid.UUID, kind suspend.Kind, reason string, _ *uuid.UUID, _ time.Time) (bool, error) {
+		a, err := q.GetHostingAccount(ctx, id)
+		h.stopped = append(h.stopped, a.Name+": "+string(kind)+": "+reason)
+		return true, err
+	}
+	h.resellers = resellers.New(h.st, resellers.Config{
+		Now: func() time.Time { return h.now }, Suspend: stop, PublicURL: "https://panel.example.com",
+		Apply: func(_ context.Context, _ pgx.Tx, _ *db.Queries, projects []uuid.UUID, _ time.Time) error {
+			h.changed = append(h.changed, projects...)
+			return nil
+		},
+		Tell: func(_ context.Context, _ pgx.Tx, _ *db.Queries, subject, text string) error {
+			h.told = append(h.told, "staff: "+subject+": "+text)
+			return nil
+		},
+	}, slog.New(slog.DiscardHandler))
 	h.s = New(h.st, Config{
-		Now: func() time.Time { return h.now }, Access: access.New(h.st, nil),
+		Now: func() time.Time { return h.now }, Access: access.New(h.st, nil), Resellers: h.resellers,
 		ProjectChanged: func(_ context.Context, _ pgx.Tx, project uuid.UUID) error {
 			h.changed = append(h.changed, project)
 			return nil
 		},
-		Suspend: func(ctx context.Context, _ pgx.Tx, q *db.Queries, id uuid.UUID, kind suspend.Kind, reason string, _ *uuid.UUID, _ time.Time) (bool, error) {
-			a, err := q.GetHostingAccount(ctx, id)
-			h.stopped = append(h.stopped, a.Name+": "+string(kind)+": "+reason)
-			return true, err
-		},
+		Suspend:   stop,
 		PublicURL: "https://panel.example.com",
 		Tell: func(_ context.Context, _ pgx.Tx, _ *db.Queries, customer uuid.UUID, subject, text string) (bool, error) {
 			h.told = append(h.told, customer.String()+": "+subject+": "+text)

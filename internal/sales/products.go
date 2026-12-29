@@ -35,7 +35,7 @@ const (
 var (
 	kinds = map[salesv1.ProductKind]string{
 		salesv1.ProductKind_PRODUCT_KIND_HOSTING: "hosting", salesv1.ProductKind_PRODUCT_KIND_EXTRA: "extra", salesv1.ProductKind_PRODUCT_KIND_OTHER: "other",
-		salesv1.ProductKind_PRODUCT_KIND_DOMAIN: kindDomain,
+		salesv1.ProductKind_PRODUCT_KIND_DOMAIN: kindDomain, salesv1.ProductKind_PRODUCT_KIND_RESELLING: KindReselling,
 	}
 	shelves = map[salesv1.Shelf]string{
 		salesv1.Shelf_SHELF_PREPARING: "preparing", salesv1.Shelf_SHELF_ON_SALE: "on_sale", salesv1.Shelf_SHELF_ON_REQUEST: "on_request", salesv1.Shelf_SHELF_RETIRED: "retired",
@@ -67,8 +67,10 @@ var (
 type details struct {
 	name, description, shelf string
 	plan                     *uuid.UUID
-	extras                   plans.Extras
-	words                    []words
+	// resellerPlan is what a reseller may have by it.
+	resellerPlan *uuid.UUID
+	extras       plans.Extras
+	words        []words
 	// byHand says that people do it, and not a program.
 	byHand bool
 }
@@ -99,8 +101,17 @@ func parseDetails(kind string, in *salesv1.ProductDetails) (details, error) {
 	} else if in.GetPlanId() != "" {
 		return out, invalid("only hosting has a plan")
 	}
+	if kind == KindReselling {
+		id, err := uuid.Parse(in.GetResellerPlanId())
+		if err != nil {
+			return out, invalid("choose the plan for resellers that comes with it")
+		}
+		out.resellerPlan = &id
+	} else if in.GetResellerPlanId() != "" {
+		return out, invalid("only what makes somebody a reseller has a plan for resellers")
+	}
 	if out.byHand = in.GetByHand(); out.byHand && kind != "other" {
-		return out, invalid("hosting and extras are done by a program: only something else is done by people")
+		return out, invalid("a program does this: only something else is done by people")
 	}
 	if kind != "extra" {
 		if len(in.GetExtras()) > 0 {
@@ -256,12 +267,15 @@ func (s *Service) products(ctx context.Context, q *db.Queries, id uuid.UUID) ([]
 	for i, r := range rows {
 		p := r.Product
 		out[i] = &salesv1.Product{
-			Id: p.ID.String(), Kind: valueOf(kinds, p.Kind), Name: p.Name, Description: p.Description, Shelf: valueOf(shelves, p.Shelf), PlanName: r.PlanName,
+			Id: p.ID.String(), Kind: valueOf(kinds, p.Kind), Name: p.Name, Description: p.Description, Shelf: valueOf(shelves, p.Shelf), PlanName: r.PlanName, ResellerPlanName: r.ResellerPlanName,
 			Extras: more[p.ID].Messages(), Prices: offered[p.ID], CreatedAt: timestamppb.New(p.CreatedAt), UpdatedAt: timestamppb.New(p.UpdatedAt),
 			Subscriptions: have.living[p.ID], ByHand: p.ByHand, Language: p.Language, Words: productWords(in[p.ID]),
 		}
 		if p.PlanID != nil {
 			out[i].PlanId = p.PlanID.String()
+		}
+		if p.ResellerPlanID != nil {
+			out[i].ResellerPlanId = p.ResellerPlanID.String()
 		}
 	}
 	return out, nil
@@ -302,6 +316,18 @@ func checkPlan(ctx context.Context, q *db.Queries, plan *uuid.UUID) (string, err
 		return "", nil
 	}
 	p, _, err := plans.OfHost(ctx, q, *plan)
+	return p.Name, err
+}
+
+// checkPlans is checkPlan for whichever plan comes with a product.
+func (d details) checkPlans(ctx context.Context, q *db.Queries) (string, error) {
+	if d.resellerPlan == nil {
+		return checkPlan(ctx, q, d.plan)
+	}
+	p, err := q.KeepResellerPlan(ctx, *d.resellerPlan)
+	if store.IsNotFound(err) {
+		return "", connect.NewError(connect.CodeFailedPrecondition, "this plan for resellers is not there any more: choose another one")
+	}
 	return p.Name, err
 }
 
@@ -395,7 +421,7 @@ func (s *Service) CreateProduct(ctx context.Context, req *salesv1.CreateProductR
 		if err := keepOpen(ctx, q); err != nil {
 			return err
 		}
-		plan, err := checkPlan(ctx, q, d.plan)
+		plan, err := d.checkPlans(ctx, q)
 		if err != nil {
 			return err
 		}
@@ -403,7 +429,7 @@ func (s *Service) CreateProduct(ctx context.Context, req *salesv1.CreateProductR
 		if err != nil {
 			return err
 		}
-		p, err := q.InsertProduct(ctx, db.InsertProductParams{Kind: kind, Name: d.name, Description: d.description, Language: usual, Shelf: d.shelf, PlanID: d.plan, ByHand: d.byHand, Now: now})
+		p, err := q.InsertProduct(ctx, db.InsertProductParams{Kind: kind, Name: d.name, Description: d.description, Language: usual, Shelf: d.shelf, PlanID: d.plan, ResellerPlanID: d.resellerPlan, ByHand: d.byHand, Now: now})
 		if store.IsUniqueViolation(err) {
 			return errNameTaken
 		}
@@ -477,11 +503,11 @@ func (s *Service) UpdateProduct(ctx context.Context, req *salesv1.UpdateProductR
 		if err != nil {
 			return err
 		}
-		plan, err := checkPlan(ctx, q, d.plan)
+		plan, err := d.checkPlans(ctx, q)
 		if err != nil {
 			return err
 		}
-		if was.PlanID != nil && d.plan != nil && *was.PlanID != *d.plan {
+		if was.PlanID != nil && d.plan != nil && *was.PlanID != *d.plan || was.ResellerPlanID != nil && d.resellerPlan != nil && *was.ResellerPlanID != *d.resellerPlan {
 			if have, err := counted(ctx, q, id); err != nil {
 				return err
 			} else if have.living[id] > 0 {
@@ -495,7 +521,7 @@ func (s *Service) UpdateProduct(ctx context.Context, req *salesv1.UpdateProductR
 				return errNoPrice
 			}
 		}
-		err = q.UpdateProduct(ctx, db.UpdateProductParams{ID: id, Name: d.name, Description: d.description, Shelf: d.shelf, PlanID: d.plan, ByHand: d.byHand, Now: now})
+		err = q.UpdateProduct(ctx, db.UpdateProductParams{ID: id, Name: d.name, Description: d.description, Shelf: d.shelf, PlanID: d.plan, ResellerPlanID: d.resellerPlan, ByHand: d.byHand, Now: now})
 		if store.IsUniqueViolation(err) {
 			return errNameTaken
 		}

@@ -547,9 +547,14 @@ func TooMuch(ctx context.Context, q *db.Queries, project, plan uuid.UUID) ([]str
 	if err != nil || len(rows) != 1 {
 		return nil, fmt.Errorf("read what a project has: %d rows, %w", len(rows), err)
 	}
-	l, has := l.full().and(now[project].extras).Within(now[project].ceiling), used(rows[0])
+	return beyond(l.full().and(now[project].extras).Within(now[project].ceiling), rows[0]), nil
+}
+
+// beyond says what a project has more of than limits let it have.
+func beyond(l Limits, row db.UsedByProjectsRow) []string {
+	has := used(row)
 	// Domains with DNS or mail here count each for itself.
-	has[Domains] = max(has[Domains], uint64(rows[0].Zones), uint64(rows[0].MailDomains)) //nolint:gosec // counts
+	has[Domains] = max(has[Domains], uint64(row.Zones), uint64(row.MailDomains)) //nolint:gosec // counts
 	var out []string
 	for _, r := range rules {
 		most, limited := l.Most(r.kind)
@@ -557,7 +562,7 @@ func TooMuch(ctx context.Context, q *db.Queries, project, plan uuid.UUID) ([]str
 			out = append(out, r.tooMuch(n, most))
 		}
 	}
-	return out, nil
+	return out
 }
 
 func (r rule) tooMuch(has, most uint64) string {

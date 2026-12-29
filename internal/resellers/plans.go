@@ -215,6 +215,11 @@ func (s *Service) RemoveResellerPlan(ctx context.Context, req *resellerv1.Remove
 		if len(all) == 1 && all[0].Resellers > 0 {
 			return connect.NewError(connect.CodeFailedPrecondition, "resellers have this plan ("+strconv.Itoa(int(all[0].Resellers))+"): give them another one first")
 		}
+		if n, err := q.ProductsWithResellerPlan(ctx, &p.ID); err != nil {
+			return err
+		} else if n > 0 {
+			return errPlanIsSold
+		}
 		if err := q.DeleteResellerPlan(ctx, p.ID); err != nil {
 			return err
 		}

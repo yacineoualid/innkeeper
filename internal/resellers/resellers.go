@@ -44,6 +44,9 @@ type Config struct {
 	// Suspend gives a project a reason to be suspended, or without a text takes it away, as
 	// hosting.Service.Suspend does.
 	Suspend func(ctx context.Context, tx pgx.Tx, q *db.Queries, project uuid.UUID, kind suspend.Kind, reason string, by *uuid.UUID, now time.Time) (bool, error)
+	// Tell has an email sent to those of the staff who look after sales. PublicURL is for links in it.
+	Tell      func(ctx context.Context, tx pgx.Tx, q *db.Queries, subject, text string) error
+	PublicURL string
 }
 
 // Service serves innkeeper.reseller.v1.ResellerService.
@@ -150,6 +153,9 @@ func (s *Service) read(ctx context.Context, q *db.Queries, id uuid.UUID) (*resel
 	if out.Stops, err = s.stopsOf(ctx, q, id); err != nil {
 		return nil, err
 	}
+	if out.Sold, err = q.ResellerHasProduct(ctx, id); err != nil {
+		return nil, err
+	}
 	if r.PlanID != nil {
 		all, err := q.ListResellerPlans(ctx, *r.PlanID)
 		if err != nil {
@@ -201,14 +207,14 @@ func (s *Service) MakeReseller(ctx context.Context, req *resellerv1.MakeReseller
 	now := s.cfg.Now()
 	out := &resellerv1.MakeResellerResponse{}
 	err = s.store.Tx(ctx, func(q *db.Queries) error {
-		plan, err := lockPlan(ctx, q, req.GetPlanId())
-		if err != nil {
-			return err
-		}
 		org, err := q.LockCustomer(ctx, id)
 		if store.IsNotFound(err) {
 			return errNoCustomer
 		}
+		if err != nil {
+			return err
+		}
+		plan, err := lockPlan(ctx, q, req.GetPlanId())
 		if err != nil {
 			return err
 		}
@@ -256,6 +262,11 @@ func (s *Service) SetResellerPlan(ctx context.Context, req *resellerv1.SetResell
 		} else if err != nil {
 			return err
 		}
+		if sold, err := q.ResellerHasProduct(ctx, id); err != nil {
+			return err
+		} else if sold {
+			return errSold
+		}
 		was, err := s.read(ctx, q, id)
 		if err != nil {
 			return err
@@ -270,6 +281,10 @@ func (s *Service) SetResellerPlan(ctx context.Context, req *resellerv1.SetResell
 			if err := s.record(ctx, q, by, audit.ActionResellerPlan, "customer", id, map[string]string{"name": was.GetName(), "plan": plan.Name, "was": was.GetPlan().GetName()}); err != nil {
 				return err
 			}
+		}
+		// One whose product has ended goes on without one, now that the host says so.
+		if err := s.StopFor(ctx, tx, q, id, StopEnded, "", s.cfg.Now()); err != nil {
+			return err
 		}
 		out.Reseller, err = s.read(ctx, q, id)
 		return err
@@ -307,6 +322,11 @@ func (s *Service) EndReseller(ctx context.Context, req *resellerv1.EndResellerRe
 		}
 		if err != nil {
 			return err
+		}
+		if sold, err := q.ResellerHasProduct(ctx, id); err != nil {
+			return err
+		} else if sold {
+			return errSold
 		}
 		if n, err := q.CustomersOfReseller(ctx, id); err != nil {
 			return err

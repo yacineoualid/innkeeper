@@ -26,8 +26,22 @@ func (q *Queries) AddLateProject(ctx context.Context, arg AddLateProjectParams) 
 	return err
 }
 
+const addLateReseller = `-- name: AddLateReseller :exec
+INSERT INTO late_resellers (invoice_id, reseller_id) VALUES ($1, $2) ON CONFLICT DO NOTHING
+`
+
+type AddLateResellerParams struct {
+	InvoiceID  uuid.UUID
+	ResellerID uuid.UUID
+}
+
+func (q *Queries) AddLateReseller(ctx context.Context, arg AddLateResellerParams) error {
+	_, err := q.db.Exec(ctx, addLateReseller, arg.InvoiceID, arg.ResellerID)
+	return err
+}
+
 const anyUnpaid = `-- name: AnyUnpaid :one
-SELECT (EXISTS (SELECT 1 FROM late_bills WHERE suspended_on IS NOT NULL) OR EXISTS (SELECT 1 FROM suspensions WHERE kind = 'unpaid'))::boolean
+SELECT (EXISTS (SELECT 1 FROM late_bills WHERE suspended_on IS NOT NULL) OR EXISTS (SELECT 1 FROM suspensions WHERE kind = 'unpaid') OR EXISTS (SELECT 1 FROM reseller_stops WHERE kind = 'unpaid'))::boolean
 `
 
 func (q *Queries) AnyUnpaid(ctx context.Context) (bool, error) {
@@ -609,6 +623,33 @@ func (q *Queries) PaidProjects(ctx context.Context) ([]PaidProjectsRow, error) {
 	return items, nil
 }
 
+const paidResellers = `-- name: PaidResellers :many
+SELECT s.reseller_id FROM reseller_stops s
+WHERE s.kind = 'unpaid' AND NOT EXISTS (SELECT 1 FROM late_resellers p JOIN late_bills l ON l.invoice_id = p.invoice_id WHERE p.reseller_id = s.reseller_id AND l.suspended_on IS NOT NULL)
+ORDER BY s.reseller_id
+`
+
+// Resellers who are stopped for a bill, though no bill keeps them so any more.
+func (q *Queries) PaidResellers(ctx context.Context) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, paidResellers)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var reseller_id uuid.UUID
+		if err := rows.Scan(&reseller_id); err != nil {
+			return nil, err
+		}
+		items = append(items, reseller_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const productsOfBill = `-- name: ProductsOfBill :many
 WITH RECURSIVE sold AS (
     SELECT l.subscription_id AS id FROM invoice_lines l WHERE l.invoice_id = $1 AND l.subscription_id IS NOT NULL
@@ -707,6 +748,63 @@ func (q *Queries) ProjectsSuspendedFor(ctx context.Context, invoiceID uuid.UUID)
 	for rows.Next() {
 		var i ProjectsSuspendedForRow
 		if err := rows.Scan(&i.ID, &i.Name, &i.Suspended); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const resellerStoppedFor = `-- name: ResellerStoppedFor :one
+SELECT count(*) > 0 AS was, coalesce(bool_or(EXISTS (SELECT 1 FROM reseller_stops s WHERE s.reseller_id = p.reseller_id)), false)::boolean AS stopped
+FROM late_resellers p WHERE p.invoice_id = $1
+`
+
+type ResellerStoppedForRow struct {
+	Was     bool
+	Stopped bool
+}
+
+// Whether a reseller was stopped for a bill, and whether they are stopped now, for whatever reason.
+func (q *Queries) ResellerStoppedFor(ctx context.Context, invoiceID uuid.UUID) (ResellerStoppedForRow, error) {
+	row := q.db.QueryRow(ctx, resellerStoppedFor, invoiceID)
+	var i ResellerStoppedForRow
+	err := row.Scan(&i.Was, &i.Stopped)
+	return i, err
+}
+
+const resellersOfBills = `-- name: ResellersOfBills :many
+WITH RECURSIVE sold AS (
+    SELECT l.invoice_id, l.subscription_id AS id FROM invoice_lines l
+    WHERE l.invoice_id = ANY ($1::uuid[]) AND l.subscription_id IS NOT NULL
+        AND l.net > coalesce((SELECT sum(b.net) FROM invoice_lines b JOIN invoices c ON c.id = b.invoice_id WHERE c.corrects_id = l.invoice_id AND c.number IS NOT NULL AND b.credits_line = l.position), 0)
+    UNION
+    SELECT o.invoice_id, n.id FROM sold o JOIN subscriptions n ON n.follows_id = o.id
+)
+SELECT DISTINCT o.invoice_id, r.organization_id AS reseller_id, EXISTS (SELECT 1 FROM reseller_stops u WHERE u.reseller_id = r.organization_id AND u.kind = 'unpaid')::boolean AS stands
+FROM sold o JOIN invoices i ON i.id = o.invoice_id JOIN resellers r ON r.subscription_id = o.id AND r.organization_id = i.customer_id
+`
+
+type ResellersOfBillsRow struct {
+	InvoiceID  uuid.UUID
+	ResellerID uuid.UUID
+	Stands     bool
+}
+
+// Who is a reseller by a product that is on a bill, as ProjectsOfBills has it for projects.
+func (q *Queries) ResellersOfBills(ctx context.Context, invoiceIds []uuid.UUID) ([]ResellersOfBillsRow, error) {
+	rows, err := q.db.Query(ctx, resellersOfBills, invoiceIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ResellersOfBillsRow{}
+	for rows.Next() {
+		var i ResellersOfBillsRow
+		if err := rows.Scan(&i.InvoiceID, &i.ResellerID, &i.Stands); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

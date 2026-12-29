@@ -75,6 +75,10 @@ ORDER BY lower(p.name);
 -- name: LockResellerPlan :one
 SELECT * FROM reseller_plans WHERE id = @id FOR UPDATE;
 
+-- name: KeepResellerPlan :one
+-- One that stays as it is until the end of the transaction. Whoever holds a customer besides, holds them first.
+SELECT * FROM reseller_plans WHERE id = @id FOR SHARE;
+
 -- name: InsertResellerPlan :one
 INSERT INTO reseller_plans (name, description, most_customers, most_projects, disk_bytes, promise_more, largest_id, own_brand, created_at, updated_at)
 VALUES (@name, @description, sqlc.narg('most_customers'), sqlc.narg('most_projects'), sqlc.narg('disk_bytes'), @promise_more, @largest_id, @own_brand, @now, @now)
@@ -117,7 +121,7 @@ DELETE FROM reseller_stops WHERE reseller_id = @reseller_id AND kind = @kind;
 
 -- name: ListResellerStops :many
 SELECT s.kind, s.at, s.reason, COALESCE(u.name, '')::text AS by_name FROM reseller_stops s LEFT JOIN users u ON u.id = s.by
-WHERE s.reseller_id = @reseller_id ORDER BY array_position(ARRAY['staff', 'unpaid', 'ended'], s.kind);
+WHERE s.reseller_id = @reseller_id ORDER BY array_position(ARRAY['staff', 'fraud', 'unpaid', 'ended'], s.kind);
 
 -- name: ProjectsBelow :many
 -- The projects of a reseller's customers: with stopped those that stand still because of the reseller, and
@@ -125,3 +129,20 @@ WHERE s.reseller_id = @reseller_id ORDER BY array_position(ARRAY['staff', 'unpai
 SELECT a.id FROM hosting_accounts a JOIN organizations c ON c.id = a.customer_id
 WHERE c.reseller_id = @reseller_id::uuid AND a.removed_at IS NULL
     AND EXISTS (SELECT 1 FROM suspensions s WHERE s.account_id = a.id AND s.kind = 'above') = @stopped::boolean ORDER BY a.id;
+
+-- name: ResellerHasProduct :one
+-- Whether somebody is a reseller by a product that has not ended.
+SELECT EXISTS (SELECT 1 FROM resellers r JOIN subscriptions s ON s.id = r.subscription_id WHERE r.organization_id = @id AND s.ended_at IS NULL)::boolean;
+
+-- name: ProductOfReseller :one
+SELECT subscription_id FROM resellers WHERE organization_id = @id;
+
+-- name: SetProductOfReseller :exec
+UPDATE resellers SET subscription_id = sqlc.narg('subscription_id') WHERE organization_id = @id;
+
+-- name: ResellerHasBrand :one
+-- Whether a reseller's customers know them by a name of their own.
+SELECT EXISTS (SELECT 1 FROM brands WHERE reseller_id = @id::uuid AND removed_at IS NULL)::boolean;
+
+-- name: ProductsWithResellerPlan :one
+SELECT count(*) FROM products WHERE reseller_plan_id = @plan_id;

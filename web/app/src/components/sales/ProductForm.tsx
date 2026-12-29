@@ -10,6 +10,7 @@ import {
   ProductDetailsSchema,
   ProductKind,
   ProductService,
+  ResellerService,
   SellerService,
   Shelf,
 } from "@innkeeper/api";
@@ -20,6 +21,7 @@ import { languageName } from "../../lib/billing.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import { otherLanguages } from "../../lib/languages.ts";
 import { describePlan, type PlanDraft, planDraft } from "../../lib/plans.ts";
+import { describeResellerPlan } from "../../lib/resellers.ts";
 import {
   extraKinds,
   extrasOf,
@@ -28,6 +30,7 @@ import {
   productKinds,
   shelves,
 } from "../../lib/sales.ts";
+import { Feature, useInstallation } from "../../lib/setup.ts";
 import { PriceFields } from "./PriceFields.tsx";
 
 /** A form that makes a product with its prices, or changes all of one but its prices. */
@@ -53,6 +56,7 @@ export function ProductForm({
   const [description, setDescription] = useState(product?.description ?? "");
   const [shelf, setShelf] = useState(product?.shelf ?? Shelf.PREPARING);
   const [planId, setPlanId] = useState(product?.planId ?? "");
+  const [resellerPlanId, setResellerPlanId] = useState(product?.resellerPlanId ?? "");
   const [extras, setExtras] = useState<PlanDraft>(() => planDraft(product?.extras ?? []));
   const [byHand, setByHand] = useState(product?.byHand ?? true);
   const [words, setWords] = useState<WordsDraft>(() =>
@@ -62,6 +66,12 @@ export function ProductForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const plan = plans.data?.plans.find((p) => p.id === planId);
+  const offersReselling =
+    useInstallation().data?.features.includes(Feature.Resellers) || kind === ProductKind.RESELLING;
+  const forResellers = useQuery(ResellerService.method.listResellerPlans, undefined, {
+    enabled: kind === ProductKind.RESELLING,
+  }).data?.plans;
+  const resellerPlan = forResellers?.find((p) => p.id === resellerPlanId);
 
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -78,6 +88,7 @@ export function ProductForm({
       description,
       shelf,
       planId: kind === ProductKind.HOSTING ? planId : "",
+      resellerPlanId: kind === ProductKind.RESELLING ? resellerPlanId : "",
       extras: more.extras,
       byHand: kind === ProductKind.OTHER && byHand,
       words: inOthers.map(({ language, name, description }) => ({ language, name, description })),
@@ -107,7 +118,7 @@ export function ProductForm({
           legend="What it is"
           name="kind"
           layout="grid"
-          choices={productKinds}
+          choices={productKinds.filter((k) => k.value !== ProductKind.RESELLING || offersReselling)}
           value={kind}
           onChange={setKind}
         />
@@ -139,7 +150,37 @@ export function ProductForm({
             ))}
           </SelectField>
         )}
+        {kind === ProductKind.RESELLING && (
+          <SelectField
+            label="Plan for resellers"
+            hint={
+              resellerPlan
+                ? describeResellerPlan(resellerPlan)
+                : "How much whoever has it may have."
+            }
+            value={resellerPlanId}
+            onChange={(e) => setResellerPlanId(e.target.value)}
+          >
+            <option value="" disabled>
+              Choose…
+            </option>
+            {forResellers?.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </SelectField>
+        )}
       </div>
+      {kind === ProductKind.RESELLING && forResellers?.length === 0 && (
+        <Notice tone="info">
+          There are no plans for resellers yet.{" "}
+          <Link to="/console/resellers" className="font-medium underline">
+            Make one first
+          </Link>
+          .
+        </Notice>
+      )}
       {kind === ProductKind.HOSTING && plans.data?.plans.length === 0 && (
         <Notice tone="info">
           There are no plans yet.{" "}

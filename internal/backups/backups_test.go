@@ -824,9 +824,10 @@ func TestProjectConfiguration(t *testing.T) {
 // project: a table that belongs to projects must be in their configuration.
 func TestProjectConfigurationHasEveryTable(t *testing.T) {
 	st := storetest.New(t)
+	// Somebody is a reseller by a product, as somebody else has a project by one: this leads away from the project.
 	rows, err := st.Pool().Query(bg, `WITH RECURSIVE t AS (
   SELECT 'hosting_accounts'::regclass::oid AS oid
-  UNION SELECT c.conrelid FROM pg_constraint c JOIN t ON c.confrelid = t.oid WHERE c.contype = 'f')
+  UNION SELECT c.conrelid FROM pg_constraint c JOIN t ON c.confrelid = t.oid WHERE c.contype = 'f' AND c.conrelid <> 'resellers'::regclass)
 SELECT oid::regclass::text FROM t ORDER BY 1`)
 	if err != nil {
 		t.Fatal(err)

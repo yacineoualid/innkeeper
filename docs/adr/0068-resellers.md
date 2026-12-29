@@ -55,11 +55,17 @@ So the check that keeps customers apart can keep resellers apart, too. Those 69 
 
 13. **Two sides can suspend.** What the reseller suspended, they let go on. What the host suspended, only the host does. Both reasons can stand beside each other, as those for bills do.
 14. **A reseller who does not pay** loses at first only what they do as a reseller: nothing new, and no changes. Their own projects are suspended as those of any customer are. **Those of their customers go on**, until somebody of the staff suspends them, with one click for all (Q3). The page says how many sites that stops.
+    One case is different: a bank says that the owner of the card did not pay, and the reseller is new (ADR-0052). Then what their customers have is suspended at once, too, as whoever paid with a stolen card made these up. It goes on once the staff say that all is well.
 15. **A reseller stops being one** only once their customers are somebody else's. The host can take these over, or give them to another reseller.
 
 ### Buying it
 
 16. **A product can be a plan for resellers.** Whoever orders it in the shop is a reseller as soon as it is paid. Another plan, more of it, and the end go the ways that are there.
+    - Who pays by transfer becomes a reseller when the money is there, as a stranger could do harm with it before. A customer who orders it in the panel is one at once, as they have hosting at once, and pays the bill like any other.
+    - A smaller plan has to fit: customers, projects, disk space, their own name, and each project below the largest one. The page says what does not.
+    - When it ends, whoever has no customers is no reseller any more. Whoever still has some stays one who changes nothing (decision 14), and the staff get an email: these customers need somebody.
+    - As long as a product stands behind it, only the product says which plan they have.
+    - **Whoever is new makes no old customers.** As long as a reseller is new, all of their customers are, with less mail (ADR-0052).
 
 ### Their name
 
@@ -98,6 +104,7 @@ Each on top of the one before, as before.
 5. **Their name and their tickets**: a brand, the stricter checks, the desk, passing on.
    In two pull requests: first the name, then the tickets.
 6. **In the shop**, and when they do not pay.
+   In two pull requests: first what stops a reseller, then the product.
 7. **Many domains at once.**
 8. **Threat note, guide, browser test, server checks.**
 
