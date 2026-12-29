@@ -200,7 +200,7 @@ ftp-attacks)
 	expect "whether it can get more, and its filter" "$(awk '/^(NoNewPrivs|Seccomp):/ {print $2}' "/proc/$pid/status" | paste -sd' ')" "1 2"
 	expect "programs that it sees" "$(find "/proc/$pid/root/" "/proc/$pid/root/usr/libexec/innkeeper" -xdev -type f -perm /111 -printf '%f\n' 2>/dev/null | sort -u)" ik-ftp
 	expect "homes that it sees" "$(find "/proc/$pid/root/home" -mindepth 1 2>/dev/null | head -3)" ""
-	expect "hashes in its settings" "$(grep -rlE '\$(2[aby]|5|6)\$' "$settings" 2>/dev/null)" ""
+	expect "hashes in its settings" "$(grep -rlE '[$](2[aby]|5|6)[$]' "$settings" 2>/dev/null)" ""
 	unit=$(scopes | head -1)
 	expect "where the connection's programs count" "$(systemctl show -p Slice --value "$unit")" "user-$uid.slice"
 	expect "whose they are" "$(xargs -a "/sys/fs/cgroup$(systemctl show -p ControlGroup --value "$unit")/cgroup.procs" -n1 ps -o user:32= -p | tr -d ' ' | sort -u)" "$name"
