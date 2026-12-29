@@ -318,7 +318,7 @@ func TestPackages(t *testing.T) {
 	if err != nil || !slices.Equal(made.GetPlanNames(), []string{"small"}) {
 		t.Fatalf("%v, %v", made, err)
 	}
-	if got := b.text(`SELECT string_agg(kind || ' ' || coalesce(most::text, '-'), ', ' ORDER BY kind) FROM plan_limits`); got != "cpu 100, databases 4, direct_mail 0, disk_space 5368709120, domains 7, mail_recipients 100, mailboxes 10, memory 1073741824, processes 100, sites 6" {
+	if got := b.text(`SELECT string_agg(kind || ' ' || coalesce(most::text, '-'), ', ' ORDER BY kind COLLATE "C") FROM plan_limits`); got != "cpu 100, databases 4, direct_mail 0, disk_space 5368709120, domains 7, mail_recipients 100, mailboxes 10, memory 1073741824, processes 100, sites 6" {
 		t.Errorf("the plan's limits: %s", got)
 	}
 	// Again, it is there already.
