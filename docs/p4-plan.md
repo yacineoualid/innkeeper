@@ -148,6 +148,8 @@ The design is [ADR-0069](adr/0069-several-sellers.md). It is five pull requests 
 
 ### 12. Reading WHMCS (L)
 
+The design is [ADR-0070](adr/0070-reading-whmcs.md). It is five pull requests after the design.
+
 - From a copy of its database, in the forms that slice 1 has shown: the versions 8, 9.0 and 9.1. Since 9.0, [bills are no longer changed, and credit notes are written](https://docs.whmcs.com/releases/9-0/9-0-release-notes/), so there are at least two forms.
 - **The try**: it changes nothing here, and can be repeated each day. It says how many clients, products, services, domains and open bills there are, what becomes of each, what a person has to decide, and what does not come along.
 - **The sums**, for each client and currency: what they owe, what credit they have, and what they will be billed in the next twelve months. They have to agree with those of WHMCS, to the cent.

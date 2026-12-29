@@ -73,6 +73,7 @@ Each significant technical choice is recorded here as a short ADR, so the reason
 | [0067](0067-several-names.md) | Several names: brands with an address, people and a look of their own | Proposed |
 | [0068](0068-resellers.md) | Resellers: customers who have customers, with a plan, a name and tickets of their own | Proposed |
 | [0069](0069-several-sellers.md) | Several sellers: each firm with its own products, bills, books and account with Stripe, also resellers | Proposed |
+| [0070](0070-reading-whmcs.md) | Reading WHMCS: a try that changes nothing, with sums that are proven on the last year | Proposed |
 
 ## Process
 
