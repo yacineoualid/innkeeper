@@ -31,6 +31,9 @@ func (h processHandler) BuildProcess(ctx context.Context, req *hostingv1.BuildPr
 	if pr.BuildCommand == "" {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, pr.Name+" has no build command: add one first")
 	}
+	if err := h.arrived(ctx, pr); err != nil {
+		return nil, err
+	}
 	resp, err := h.s.nodes.Ask(ctx, pr.NodeID, &agentv1.AgentRequest{Body: &agentv1.AgentRequest_BuildProcess{
 		BuildProcess: &agentv1.BuildProcessRequest{Account: pr.AccountName, Name: pr.Name},
 	}}, 0)

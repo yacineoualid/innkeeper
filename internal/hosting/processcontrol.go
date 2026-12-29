@@ -102,6 +102,9 @@ func (h processHandler) RestartProcess(ctx context.Context, req *hostingv1.Resta
 	if pr.Stopped {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, pr.Name+" is stopped: start it instead")
 	}
+	if err := h.arrived(ctx, pr); err != nil {
+		return nil, err
+	}
 	resp, err := s.nodes.Ask(ctx, pr.NodeID, &agentv1.AgentRequest{Body: &agentv1.AgentRequest_RestartProcess{
 		RestartProcess: &agentv1.RestartProcessRequest{Account: pr.AccountName, Name: pr.Name},
 	}}, 0)
@@ -112,6 +115,45 @@ func (h processHandler) RestartProcess(ctx context.Context, req *hostingv1.Resta
 		return nil, s.fail(ctx, "record the restart", err)
 	}
 	return &hostingv1.RestartProcessResponse{}, nil
+}
+
+// How long somebody waits for a change of a process to be on its server, and how often that is looked
+// at. Mostly it is there within a second.
+const (
+	arrivesIn     = 10 * time.Second
+	lookIfArrived = 200 * time.Millisecond
+)
+
+var errNotArrived = connect.NewError(connect.CodeFailedPrecondition, "the project's server is still taking over the last change: try again in a moment")
+
+// arrived waits until a process's server has it as it is now. What is asked of the server directly could
+// overtake a change that was saved a moment ago: then it would build, run or restart what was there before.
+func (h processHandler) arrived(ctx context.Context, pr db.GetProcessRow) error {
+	if !h.s.nodes.IsConnected(pr.NodeID) {
+		return nil // asking it says so
+	}
+	return h.awaitGeneration(ctx, pr, arrivesIn)
+}
+
+func (h processHandler) awaitGeneration(ctx context.Context, pr db.GetProcessRow, within time.Duration) error {
+	ctx, cancel := context.WithTimeout(ctx, within)
+	defer cancel()
+	for {
+		o, err := h.s.store.Queries().GetNodeObject(ctx, db.GetNodeObjectParams{NodeID: pr.NodeID, Kind: process.Kind, ObjectID: pr.ID})
+		switch {
+		case err == nil && o.ObservedGeneration >= pr.Generation:
+			return nil
+		case ctx.Err() != nil:
+			return errNotArrived
+		case err != nil && !store.IsNotFound(err):
+			return h.s.fail(ctx, "read whether a change has arrived", err)
+		}
+		select {
+		case <-ctx.Done():
+			return errNotArrived
+		case <-time.After(lookIfArrived):
+		}
+	}
 }
 
 // record writes what a person had a process's server do to the audit log.
@@ -138,6 +180,9 @@ func (h processHandler) RunProcess(ctx context.Context, req *hostingv1.RunProces
 	}
 	if pr.Stopped {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, pr.Name+" is stopped: start it first")
+	}
+	if err := h.arrived(ctx, pr); err != nil {
+		return nil, err
 	}
 	resp, err := h.s.nodes.Ask(ctx, pr.NodeID, &agentv1.AgentRequest{Body: &agentv1.AgentRequest_RunProcess{
 		RunProcess: &agentv1.RunProcessRequest{Account: pr.AccountName, Name: pr.Name},
