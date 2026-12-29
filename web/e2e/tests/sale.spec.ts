@@ -2,18 +2,28 @@
 
 import { appendFileSync } from "node:fs";
 import { type Browser, expect, type Page, test } from "@playwright/test";
-import { confirmed, firstAdministrator, wizard } from "../lib/newcomer.ts";
-import { entry, openSection } from "../lib/panel.ts";
+import { accept, confirmed, firstAdministrator, wizard } from "../lib/newcomer.ts";
+import { card, entry, openSection } from "../lib/panel.ts";
 import { addVirtualAuthenticator } from "../lib/passkey.ts";
 import { settings } from "../lib/settings.ts";
-import { enterCard, openTheShop, order, publishTexts, sayWhoSells, stranger } from "../lib/shop.ts";
+import {
+  enterCard,
+  numberOf,
+  openTheShop,
+  order,
+  orderNoSite,
+  publishTexts,
+  sayWhoSells,
+  stranger,
+} from "../lib/shop.ts";
 import { canCheckSystem, systemCheck } from "../lib/system.ts";
 
 // The exit check of P3 (docs/p3-plan.md, ADR-0058): a new server sells hosting to a stranger, as the
 // guide has it (docs/admin/first-sale.md). Then it goes on as a host's month does: the customer asks
 // something, their next bill comes and is not paid, the project is suspended, they pay, and it goes
-// on. The numbers have to say all of that. At last the host gets a second brand (ADR-0067), whose
-// customers must find nothing of the first. It needs a new server of its own, and its setup link.
+// on. The numbers have to say all of that. Then the host gets a second brand (ADR-0067), whose
+// customers must find nothing of the first. At last somebody buys a plan for resellers and has
+// customers of their own (ADR-0068). It needs a new server of its own, and its setup link.
 // The payment service, the relay, the bucket and the DNS are made up, as in the other checks.
 
 const host = {
@@ -40,6 +50,23 @@ const blue = {
   colour: "#1A5FB4",
 };
 const flora = { name: "Flora Example", email: "flora@petals.example", domain: "petals.iktest" };
+/** Who buys a plan for resellers, the name that they take, and their first customer. */
+const rosa = { name: "Rosa Example", email: "rosa@atelier.example" };
+const studio = {
+  name: "Studio Rosa",
+  host: "panel.studio.iktest",
+  email: "hello@studio.iktest",
+  sender: "noreply@studio.iktest",
+  names: ["ns1.studio.iktest", "ns2.studio.iktest"],
+  colour: "#7A1F5C",
+};
+const carl = {
+  name: "Carl Example",
+  company: "Carl's Coffee",
+  email: "carl@coffee.example",
+  project: "carlscoffee",
+  domains: ["coffee.iktest", "beans.iktest"],
+};
 /** How long a sale may take, from the click on the button to a website that answers. */
 const mostSeconds = 60;
 /** The scripts on the server want a project's name. What they do before there is one has none. */
@@ -388,6 +415,299 @@ test("a second brand sells beside it, and its customers find nothing of the firs
   );
   systemCheck("brand-stopped", ...theirs, placed.host, blue.host, first);
 });
+
+test("somebody buys a plan for resellers, and has customers under a name of their own", async ({
+  browser,
+}) => {
+  if (!sold) return test.skip(true, "nothing was sold");
+  test.setTimeout(20 * 60_000);
+  const first = new URL(settings.baseURL).host;
+  await sellReselling();
+
+  // Rosa buys it. Two others have ordered with this card today, so the host looks at it first. Then
+  // she is a reseller at once.
+  const seller = await stranger(browser);
+  await orderNoSite(seller, { ...rosa, product: "Reselling", card: "4242 4242 4242 4242" });
+  await expect(seller.getByRole("heading", { name: "Your order has arrived" })).toBeVisible();
+  const number = await numberOf(seller);
+  await page.goto("/console/sales/shop");
+  await expect(page.getByRole("list", { name: "Orders that wait for you" })).toContainText(
+    "2 others ordered with the same card within a day.",
+  );
+  const through = page.getByText(/is accepted, and goes on as any other/);
+  await confirmed(
+    page,
+    () => page.getByRole("button", { name: `Accept the order ${number}` }).click(),
+    through,
+  );
+  await seller.reload();
+  await expect(seller.getByText(/^You are a reseller now\./)).toBeVisible();
+  await seller.getByRole("button", { name: "Set up my access" }).click();
+  await seller.getByRole("button", { name: /passkey/ }).click();
+  await expect(seller).toHaveURL(/\/console$/);
+  await seller.goto(invitationOf(rosa.email));
+  await seller.getByRole("button", { name: "Yes, it is mine" }).click();
+  await expect(seller.getByText(/is your address now/)).toBeVisible();
+
+  await ownName(seller);
+  await seller.goto("/console/plans");
+  const plan = seller.getByRole("form", { name: "New plan" });
+  await plan.getByLabel("Name", { exact: true }).fill("Coffee house");
+  await plan.getByRole("button", { name: "Create plan" }).click();
+  await expect(entry(seller, "Plans", "Coffee house")).toBeVisible();
+
+  // Her first customer, with a project that has her plan.
+  await seller.goto("/console/customers");
+  const customer = card(seller, "New customer");
+  await customer.getByLabel("Name", { exact: true }).fill(carl.company);
+  await customer.getByLabel("Owner's email address").fill(carl.email);
+  await confirmed(
+    seller,
+    () => customer.getByRole("button", { name: "Add customer" }).click(),
+    customer.getByText(/An email with a link goes to/),
+  );
+  await entry(seller, "Customers", carl.company).getByRole("link").first().click();
+  await seller.getByLabel("New project").fill(carl.project);
+  await seller.getByLabel("Plan", { exact: true }).selectOption({ label: "Coffee house" });
+  await seller.getByRole("button", { name: "Create project" }).click();
+  await expect(entry(seller, "Projects", carl.project)).toBeVisible();
+
+  // Carl knows her, and nobody else.
+  const invitation = invitationOf(carl.email);
+  expect(new URL(invitation).host).toBe(studio.host);
+  const guest = await accept(browser, invitation, carl, `https://${studio.host}`);
+  await expect(guest).toHaveTitle(new RegExp(studio.name));
+  // The host sells him nothing: its terms, and a card for its bills, are not here.
+  await expect(guest.getByRole("link", { name: "People" })).toBeVisible();
+  await expect(guest.getByRole("link", { name: /^(Bills|What you have)$/ })).toHaveCount(0);
+  await guest
+    .getByRole("list", { name: /projects/i })
+    .getByRole("link")
+    .click();
+  const about = guest.getByText(/ \(UID \d+\)/);
+  await expect(about).toBeVisible();
+  const uid = /\(UID (\d+)\)/.exec((await about.textContent()) ?? "")?.[1] ?? "0";
+  const theirs = [carl.project, uid] as const;
+  const [site = "none"] = carl.domains;
+  await openSection(guest, "Domains");
+  for (const name of carl.domains) {
+    systemCheck("dns-says", ...theirs, `mail.${name}`, "A", "198.18.53.55");
+    await addDomain(guest, name);
+    systemCheck("dns-answers", ...theirs, name, "NS", ...studio.names.map((n) => `${n}.`));
+    systemCheck("dns-lead", ...theirs, name, ...studio.names);
+    await guest.getByRole("button", { name: "All domains" }).click();
+  }
+  await openSection(guest, "Sites");
+  const form = guest.getByRole("form", { name: "New site" });
+  await form.getByLabel("Site name").fill("coffee");
+  await form.getByLabel("Domain", { exact: true }).fill(site);
+  await form.getByText("PHP", { exact: true }).click();
+  await form.getByRole("button", { name: "Create site" }).click();
+  await expect(entry(guest, "Sites", "coffee")).toContainText(site);
+  systemCheck("reseller-site", ...theirs, site);
+
+  await throughRosa(guest, seller);
+  await manyAtOnce(seller, theirs);
+
+  // Whoever comes to her address finds her name, and nothing that the host sells or ends.
+  const visitor = await stranger(browser, `https://${studio.host}`);
+  for (const path of ["/", "/store", "/store/help", "/report", "/cancel", "/withdraw"]) {
+    await visitor.goto(path);
+    await expect(visitor.locator("main")).toBeVisible();
+    await visitor.waitForLoadState("networkidle");
+    const all = await visitor.content();
+    for (const words of [first, host.name]) {
+      expect(all, `${path} of ${studio.name}`).not.toContain(words);
+    }
+    await expect(
+      visitor.getByRole("link", { name: /^(Cancel a contract|Withdraw from contract here)$/ }),
+    ).toHaveCount(0);
+  }
+  await visitor.context().close();
+  systemCheck("brand-pages", ...theirs, studio.host, studio.name, first, host.name);
+  systemCheck(
+    ...["brand-emails", ...theirs, carl.email, `${studio.name} <${studio.sender}>`],
+    ...[studio.host, first, host.name, "2"],
+  );
+  systemCheck(
+    ...["reseller-attacks", ...theirs, first, studio.host, rosa.email, carl.email],
+    sold.project,
+  );
+
+  // The host stops Rosa. Carl's website goes on until somebody says otherwise.
+  await page.goto("/console/customers");
+  await entry(page, "Customers", rosa.name).getByRole("link").first().click();
+  await page.getByRole("button", { name: "Stop them…" }).click();
+  const stop = page.getByRole("form", { name: `Stop ${rosa.name}` });
+  await stop.getByLabel("Why").fill("Nobody answers us.");
+  await stop.getByRole("button", { name: `Stop ${rosa.name}` }).click();
+  await expect(page.getByRole("button", { name: "Let them go on" })).toBeVisible();
+  await seller.goto("/console");
+  await expect(seller.getByText("Nobody answers us.")).toBeVisible();
+  systemCheck("reseller-held", ...theirs, first, rosa.email);
+  systemCheck("reseller-site", ...theirs, site);
+  await page.getByRole("button", { name: "Suspend the projects of their customers…" }).click();
+  const below = page.getByRole("form", { name: `Suspend the projects below ${rosa.name}` });
+  await expect(below).toContainText("This stops 1 site of 1 customer");
+  await below.getByLabel("Why").fill("Write to help@ada.example.");
+  await below.getByRole("button", { name: "Suspend 1 project" }).click();
+  await expect(page.getByRole("button", { name: "Let these projects go on" })).toBeVisible();
+  systemCheck("suspended", ...theirs, site, "help@ada.example");
+  systemCheck("brand-stopped", ...theirs, site, studio.host, first);
+  await page.getByRole("button", { name: "Let these projects go on" }).click();
+  await page.getByRole("button", { name: "Let them go on" }).click();
+  await expect(page.getByRole("button", { name: "Stop them…" })).toBeVisible();
+  systemCheck("reseller-site", ...theirs, site);
+});
+
+/** The link in the invitation that somebody got by email. */
+const invitationOf = (email: string) =>
+  /https:\S+\/invite#token=[\w-]+/.exec(
+    systemCheck("mail-line", ...nobody, email, "://", "/invite#"),
+  )?.[0] ?? "none";
+
+/** The host makes a plan for resellers, and sells it. */
+async function sellReselling() {
+  await page.goto("/console/resellers");
+  const plan = page.getByRole("form", { name: "New plan for resellers" });
+  await plan.getByLabel("Name", { exact: true }).fill("Studio");
+  await plan.getByLabel("Customers").fill("5");
+  await plan.getByLabel("Projects").fill("5");
+  await plan.getByLabel("Disk space (GiB)").fill("50");
+  await plan.getByLabel("The largest project that they can make").selectOption({ label: "Small" });
+  await plan.getByLabel("They may have a name of their own").check();
+  await plan.getByRole("button", { name: "Create plan" }).click();
+  await expect(entry(page, "Plans for resellers", "Studio")).toBeVisible();
+
+  await page.goto("/console/sales");
+  const form = page.getByRole("form", { name: "New product" });
+  await form.getByRole("radio", { name: "Being a reseller" }).check();
+  await form.getByLabel("Name", { exact: true }).fill("Reselling");
+  await form.getByLabel("Plan for resellers").selectOption({ label: "Studio" });
+  await form.getByRole("button", { name: "Add a price" }).click();
+  const price = form.getByRole("group", { name: "Price 1" });
+  await price.getByLabel("Currency").selectOption("EUR");
+  await price.getByLabel("Paid").selectOption({ label: "Each month" });
+  await price.getByLabel("Amount").fill("25");
+  await form.getByRole("radio", { name: "On sale" }).check();
+  await form.getByRole("button", { name: "Add product" }).click();
+  await expect(entry(page, "Products", "Reselling")).toBeVisible();
+}
+
+/** A reseller takes a name of their own, with a look, a sender, and names for the name servers. */
+async function ownName(seller: Page) {
+  await seller.goto("/console/brands");
+  const names = seller.getByRole("form", { name: "A name of your own" });
+  await names.getByLabel("Name", { exact: true }).fill(studio.name);
+  await names.getByLabel("Address of its panel").fill(studio.host);
+  await names.getByLabel("Where its customers write to").fill(studio.email);
+  const add = names.getByRole("button", { name: "Add it" });
+  // Nobody takes an address that leads somewhere else: it could be somebody's.
+  await confirmed(seller, () => add.click(), names.getByRole("alert"));
+  for (const name of [studio.host, ...studio.names]) {
+    systemCheck("dns-says", ...nobody, name, "A", settings.publicIPv4);
+  }
+  await expect(async () => {
+    await add.click();
+    await expect(seller.getByText("Leads here", { exact: true })).toBeVisible({ timeout: 5_000 });
+  }).toPass({ timeout: 90_000 });
+
+  await seller.getByRole("button", { name: `Change the look of ${studio.name}` }).click();
+  const look = seller.getByRole("form", { name: `Colour of ${studio.name}` });
+  await look.getByLabel("Colour", { exact: true }).fill(studio.colour);
+  await look.getByRole("button", { name: "Save the colour" }).click();
+  await expect(look).toHaveCount(0);
+  await seller.getByRole("button", { name: `Change the emails of ${studio.name}` }).click();
+  const emails = seller.getByRole("form", { name: `Emails of ${studio.name}` });
+  await emails.getByLabel("Its emails are from").fill(studio.sender);
+  await confirmed(
+    seller,
+    () => emails.getByRole("button", { name: "Save" }).click(),
+    seller.getByText(new RegExp(`Its emails come from ${studio.sender}`)),
+  );
+  await emails.getByRole("button", { name: "Close" }).click();
+  await seller.getByRole("button", { name: `Change the name servers of ${studio.name}` }).click();
+  const servers = seller.getByRole("form", { name: `Name servers of ${studio.name}` });
+  await servers.getByLabel("Names of the name servers").fill(studio.names.join("\n"));
+  await servers.getByRole("button", { name: "Look where they lead" }).click();
+  await servers.getByRole("button", { name: "Use them" }).click();
+  await expect(
+    seller.getByText(`Its name servers are ${studio.names.join(" and ")}.`),
+  ).toBeVisible();
+}
+
+/** Adds a domain to the project whose section Domains is open, and waits until it is there. */
+async function addDomain(on: Page, domain: string) {
+  await on.getByRole("button", { name: "Add a domain" }).click();
+  await on.getByLabel("Domain", { exact: true }).fill(domain);
+  await on.getByRole("button", { name: "Look for its records" }).click();
+  const found = on.getByRole("region", { name: `Records of ${domain}` });
+  await found.getByRole("button", { name: new RegExp(`^Add ${domain}`) }).click();
+  const state = on.getByRole("heading", { name: domain, exact: true }).locator("..");
+  await expect(state.getByText("Ready", { exact: true })).toBeVisible({ timeout: 4 * 60_000 });
+}
+
+/** Carl asks Rosa, she asks the host, and he hears only of her. */
+async function throughRosa(guest: Page, seller: Page) {
+  const subject = "Mail to my cousin";
+  await guest.goto("/panel/help");
+  await guest.getByRole("button", { name: "Ask for help" }).click();
+  await guest.getByLabel("In a few words").fill(subject);
+  await guest.getByLabel("What happened").fill("It comes back.");
+  await guest.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(guest.getByRole("heading", { name: subject })).toBeVisible();
+  const asked = guest.url();
+  await seller.goto("/console/support");
+  await seller.getByRole("link", { name: subject }).click();
+  await seller.getByRole("button", { name: "Pass it on…" }).click();
+  const on = seller.getByRole("form", { name: "Ask your host" });
+  await expect(on.getByLabel("What your host is to know")).toHaveValue(/It comes back\./);
+  await on.getByLabel("Subject").fill("Does port 25 work?");
+  await on.getByRole("button", { name: "Ask your host" }).click();
+  const passed = seller.getByRole("list", { name: "Asked of your host" }).getByRole("link");
+  await expect(passed).toBeVisible();
+  const here = seller.url();
+
+  await page.goto("/console/support");
+  await expect(page.getByRole("link", { name: subject })).toHaveCount(0);
+  await page.getByRole("link", { name: "Does port 25 work?" }).click();
+  await page.getByLabel(/^To /).fill("It does. Their server is full.");
+  await page.getByRole("button", { name: "Send, and close it" }).click();
+  await expect(page.getByText("It does. Their server is full.")).toBeVisible();
+
+  await passed.click();
+  await expect(seller.getByText("It does. Their server is full.")).toBeVisible();
+  await seller.goto(here);
+  await seller.getByLabel(/^To /).fill("Your cousin’s mailbox is full.");
+  await seller.getByRole("button", { name: "Send, and close it" }).click();
+  await guest.goto(asked);
+  await expect(guest.getByText("Your cousin’s mailbox is full.")).toBeVisible();
+  await expect(guest.getByText("Their server is full.")).toHaveCount(0);
+  await expect(guest.getByText(host.name)).toHaveCount(0);
+}
+
+/** One change in all domains of a reseller's customers, seen before, and taken back. */
+async function manyAtOnce(seller: Page, theirs: readonly [string, string]) {
+  const says = (...data: string[]) => {
+    for (const name of carl.domains) systemCheck("dns-answers", ...theirs, name, "MX", ...data);
+  };
+  await seller.goto("/console/domains");
+  await seller.getByLabel("Choose all that are shown").check();
+  await seller.getByRole("radio", { name: "Set a record" }).check();
+  await seller.getByLabel("Type").selectOption("MX");
+  await seller.getByLabel("Mail server").fill("mx.studio.iktest");
+  await seller.getByLabel("Priority").fill("5");
+  await seller.getByRole("button", { name: "See what changes in 2 domains" }).click();
+  const changes = seller.getByRole("list", { name: "What changes" });
+  for (const name of carl.domains) await expect(changes).toContainText(name);
+  await expect(changes).toContainText("mx.studio.iktest");
+  await seller.getByRole("button", { name: "Change 2 domains" }).click();
+  await expect(seller.getByText(/^2 domains are changed\./)).toBeVisible();
+  says("5 mx.studio.iktest.");
+  await seller.getByRole("button", { name: "Take it back" }).click();
+  await expect(seller.getByText("All is as before in 2 domains.")).toBeVisible();
+  says("none");
+}
 
 /** Has Innkeeper look at once for what is due, and not within the hour: it does when this is saved. */
 async function innkeeperLooks() {

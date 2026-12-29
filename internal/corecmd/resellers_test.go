@@ -255,6 +255,58 @@ func TestCustomersOfAReseller(t *testing.T) {
 	}
 }
 
+// TestWhatTheHostSells: whoever a reseller looks after has nothing to do with the host's terms, and with
+// how it is paid. If they were the host's customer before, they still find their bills.
+func TestWhatTheHostSells(t *testing.T) {
+	h, _, _, _ := newHotel(t)
+	rosas, carls, _, _ := h.agencies()
+	may := func(who string) (perms []string) {
+		t.Helper()
+		var me struct {
+			Customers []struct{ Permissions []string }
+		}
+		for _, m := range contract() {
+			if m.name() == "GetCurrentUser" {
+				if err := json.Unmarshal([]byte(h.call(who, m, []byte("{}")).body), &me); err != nil || len(me.Customers) != 1 {
+					t.Fatalf("%s: %+v, %v", who, me, err)
+				}
+			}
+		}
+		for _, p := range me.Customers[0].Permissions {
+			if auth.ForBuyers(p) {
+				perms = append(perms, p)
+			}
+		}
+		return perms
+	}
+	calls := func(who string, theirs things, want bool) {
+		t.Helper()
+		n := 0
+		for _, m := range contract() {
+			if !auth.ForBuyers(m.rule.Permission) || !m.about() || !m.forAll {
+				continue
+			}
+			for _, way := range m.kinds(theirs) {
+				n++
+				if a := h.call(who, m, request(t, m, way)); (a.code != "permission_denied") != want || a.message == notYours {
+					t.Errorf("%s as %s = %+v", m.name(), who, a)
+				}
+			}
+		}
+		if n < 20 {
+			t.Errorf("only %d calls", n)
+		}
+		if got := len(may(who)) == 3; got != want {
+			t.Errorf("%s may %v", who, may(who))
+		}
+	}
+	calls("rosa", rosas, true)
+	calls("carl", carls, false)
+	seller := h.one(`INSERT INTO sellers (legal_name, address_lines, city, country, currency, created_at, updated_at) VALUES ('Bert', '{A street}', 'Berlin', 'DE', 'EUR', now(), now()) RETURNING id`)
+	h.one(`INSERT INTO invoices (seller_id, customer_id, kind, currency, net, tax, gross, language, created_at, updated_at) VALUES ($1, $2, 'invoice', 'EUR', 1, 0, 1, 'en', now(), now()) RETURNING id`, seller, carls[optionsv1.Names_NAMES_CUSTOMER])
+	calls("carl", carls, true)
+}
+
 // TestResellerLooks: somebody of a reseller looks at a customer's panel as the staff do, until the
 // customer is somebody else's.
 func TestResellerLooks(t *testing.T) {

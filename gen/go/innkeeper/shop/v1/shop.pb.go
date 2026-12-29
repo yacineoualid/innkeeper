@@ -417,7 +417,9 @@ type ReadShopfrontResponse struct {
 	// Where the status page is. Empty if there is none.
 	StatusUrl string `protobuf:"bytes,13,opt,name=status_url,json=statusUrl,proto3" json:"status_url,omitempty"`
 	// Whether SuggestNames finds names.
-	NameIdeas     bool `protobuf:"varint,14,opt,name=name_ideas,json=nameIdeas,proto3" json:"name_ideas,omitempty"`
+	NameIdeas bool `protobuf:"varint,14,opt,name=name_ideas,json=nameIdeas,proto3" json:"name_ideas,omitempty"`
+	// This is the address of a reseller: there is no shop here, and no contract that ends here.
+	None          bool `protobuf:"varint,15,opt,name=none,proto3" json:"none,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -546,6 +548,13 @@ func (x *ReadShopfrontResponse) GetStatusUrl() string {
 func (x *ReadShopfrontResponse) GetNameIdeas() bool {
 	if x != nil {
 		return x.NameIdeas
+	}
+	return false
+}
+
+func (x *ReadShopfrontResponse) GetNone() bool {
+	if x != nil {
+		return x.None
 	}
 	return false
 }
@@ -2578,7 +2587,7 @@ const file_innkeeper_shop_v1_shop_proto_rawDesc = "" +
 	"\n" +
 	"\x1cinnkeeper/shop/v1/shop.proto\x12\x11innkeeper.shop.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a#innkeeper/billing/v1/invoices.proto\x1a\x1einnkeeper/billing/v1/pay.proto\x1a innkeeper/domain/v1/holder.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1cinnkeeper/plan/v1/plan.proto\x1a\x1finnkeeper/sales/v1/buyers.proto\x1a\x1einnkeeper/sales/v1/money.proto\x1a!innkeeper/sales/v1/products.proto\x1a\x1finnkeeper/sales/v1/seller.proto\x1a\x1einnkeeper/sales/v1/terms.proto\x1a\x1finnkeeper/shop/v1/domains.proto\"2\n" +
 	"\x14ReadShopfrontRequest\x12\x1a\n" +
-	"\blanguage\x18\x01 \x01(\tR\blanguage\"\xbd\x03\n" +
+	"\blanguage\x18\x01 \x01(\tR\blanguage\"\xd1\x03\n" +
 	"\x15ReadShopfrontResponse\x12\x12\n" +
 	"\x04host\x18\x01 \x01(\tR\x04host\x12\x12\n" +
 	"\x04open\x18\x02 \x01(\bR\x04open\x12\x1d\n" +
@@ -2599,7 +2608,8 @@ const file_innkeeper_shop_v1_shop_proto_rawDesc = "" +
 	"\n" +
 	"status_url\x18\r \x01(\tR\tstatusUrl\x12\x1d\n" +
 	"\n" +
-	"name_ideas\x18\x0e \x01(\bR\tnameIdeas\"V\n" +
+	"name_ideas\x18\x0e \x01(\bR\tnameIdeas\x12\x12\n" +
+	"\x04none\x18\x0f \x01(\bR\x04none\"V\n" +
 	"\x10FindNamesRequest\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\x12\x12\n" +
 	"\x04page\x18\x02 \x01(\rR\x04page\x12\x1a\n" +

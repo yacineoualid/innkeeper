@@ -52,6 +52,19 @@ func Seller(ctx context.Context, q *db.Queries, seller db.Seller, brand uuid.UUI
 	return seller, err
 }
 
+// SellsAt reports whether the host sells at the address of a brand, or ends contracts there: at that of a
+// reseller, whoever asks has none with it (ADR-0068).
+func SellsAt(ctx context.Context, q *db.Queries, brand uuid.UUID) (bool, error) {
+	if brand == uuid.Nil || brand == First {
+		return true, nil
+	}
+	of, err := q.ResellerOfBrand(ctx, brand)
+	if store.IsNotFound(err) {
+		return true, nil
+	}
+	return err == nil && of == nil, err
+}
+
 // SellerFor is Seller for a customer; with uuid.Nil, for whoever is at the address of a brand.
 func SellerFor(ctx context.Context, q *db.Queries, seller db.Seller, customer uuid.UUID) (db.Seller, error) {
 	brand := Here(ctx).ID

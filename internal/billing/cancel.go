@@ -63,6 +63,12 @@ func (s *Service) cancelPage(ctx context.Context, q *db.Queries, brand uuid.UUID
 	if err == nil {
 		seller, err = brands.Seller(ctx, q, seller, brand)
 	}
+	if err == nil {
+		var sells bool
+		if sells, err = brands.SellsAt(ctx, q, brand); err == nil && !sells {
+			return seller, set, false, nil
+		}
+	}
 	if c := connect.CodeOf(err); err != nil && (c == connect.CodeFailedPrecondition || c == connect.CodeNotFound) {
 		return seller, set, false, nil
 	}

@@ -13,6 +13,8 @@ export interface ShopWords {
   title: string;
   closed: string;
   closedText: string;
+  none: string;
+  noneText: string;
   staffOnly: string;
   nothing: string;
   mailAtFirst: string;
@@ -151,6 +153,8 @@ export const shopWords: Record<Language, ShopWords> = {
     title: "What we offer",
     closed: "This shop is closed",
     closedText: "Please come back later.",
+    none: "There is no shop here",
+    noneText: "If you have an account here, sign in.",
     staffOnly:
       "The shop is closed, and only you see it, because you are signed in and may change sales. What you order here makes a real customer and a real bill.",
     nothing: "There is nothing on sale now.",
@@ -360,6 +364,8 @@ export const shopWords: Record<Language, ShopWords> = {
     title: "Unser Angebot",
     closed: "Dieser Shop ist geschlossen",
     closedText: "Bitte schauen Sie später wieder vorbei.",
+    none: "Hier gibt es keinen Shop",
+    noneText: "Wenn Sie hier ein Konto haben, melden Sie sich an.",
     staffOnly:
       "Der Shop ist geschlossen. Nur Sie sehen ihn, weil Sie angemeldet sind und den Verkauf ändern dürfen. Was Sie hier bestellen, ergibt einen echten Kunden und eine echte Rechnung.",
     nothing: "Gerade gibt es hier nichts zu kaufen.",

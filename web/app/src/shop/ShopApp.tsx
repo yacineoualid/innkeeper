@@ -103,8 +103,8 @@ export function ShopApp({
   } else if (!front.open) {
     page = (
       <div className="flex flex-col gap-2">
-        <h1 className="text-3xl font-semibold tracking-tight">{w.closed}</h1>
-        <p className="text-fg-muted">{w.closedText}</p>
+        <h1 className="text-3xl font-semibold tracking-tight">{front.none ? w.none : w.closed}</h1>
+        <p className="text-fg-muted">{front.none ? w.noneText : w.closedText}</p>
       </div>
     );
   } else if (part === "") {
@@ -233,12 +233,14 @@ function Foot({ front, language }: { front?: ReadShopfrontResponse; language: La
             {t.name}
           </a>
         ))}
-        <a
-          href={at("/cancel", language)}
-          className="rounded-md border border-line-strong px-3 py-1.5 font-medium"
-        >
-          {w.cancel}
-        </a>
+        {!front?.none && (
+          <a
+            href={at("/cancel", language)}
+            className="rounded-md border border-line-strong px-3 py-1.5 font-medium"
+          >
+            {w.cancel}
+          </a>
+        )}
         {front?.withdraw && (
           <a
             href={at("/withdraw", language)}

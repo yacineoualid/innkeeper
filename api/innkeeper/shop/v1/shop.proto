@@ -115,6 +115,8 @@ message ReadShopfrontResponse {
   string status_url = 13;
   // Whether SuggestNames finds names.
   bool name_ideas = 14;
+  // This is the address of a reseller: there is no shop here, and no contract that ends here.
+  bool none = 15;
 }
 
 message FindNamesRequest {

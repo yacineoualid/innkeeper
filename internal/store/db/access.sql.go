@@ -12,6 +12,26 @@ import (
 	"github.com/google/uuid"
 )
 
+const buysFromHost = `-- name: BuysFromHost :one
+SELECT (o.reseller_id IS NULL OR EXISTS (SELECT 1 FROM subscriptions s WHERE s.customer_id = o.id) OR EXISTS (SELECT 1 FROM invoices i WHERE i.customer_id = o.id))::boolean AS buys
+FROM organizations o
+WHERE o.kind = 'customer' AND (o.id = $1::uuid OR o.id = (SELECT a.customer_id FROM hosting_accounts a WHERE a.id = $2::uuid))
+`
+
+type BuysFromHostParams struct {
+	CustomerID uuid.UUID
+	ProjectID  uuid.UUID
+}
+
+// Whether a customer, or the one who has a project, has to do with what the host sells: all of the host's
+// own, and those of a reseller who bought something before.
+func (q *Queries) BuysFromHost(ctx context.Context, arg BuysFromHostParams) (bool, error) {
+	row := q.db.QueryRow(ctx, buysFromHost, arg.CustomerID, arg.ProjectID)
+	var buys bool
+	err := row.Scan(&buys)
+	return buys, err
+}
+
 const getLook = `-- name: GetLook :one
 SELECT l.id, l.customer_id, l.project_id, l.ends_at, o.name AS customer_name
 FROM customer_looks l JOIN organizations o ON o.id = l.customer_id

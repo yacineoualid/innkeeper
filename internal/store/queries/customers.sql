@@ -39,8 +39,9 @@ DELETE FROM organizations WHERE id = @id AND kind = 'customer';
 UPDATE hosting_accounts SET customer_id = sqlc.narg('customer_id'), updated_at = @now WHERE id = @id;
 
 -- name: CustomersOf :many
--- The customers that a person is in.
+-- The customers that a person is in. buys is as in BuysFromHost.
 SELECT o.id, o.name, m.role, EXISTS (SELECT 1 FROM resellers r WHERE r.organization_id = o.id)::boolean AS reseller,
+    (o.reseller_id IS NULL OR EXISTS (SELECT 1 FROM subscriptions s WHERE s.customer_id = o.id) OR EXISTS (SELECT 1 FROM invoices i WHERE i.customer_id = o.id))::boolean AS buys,
     EXISTS (SELECT 1 FROM reseller_stops s WHERE s.reseller_id = o.id)::boolean AS stopped FROM memberships m
 JOIN organizations o ON o.id = m.organization_id AND o.kind = 'customer'
 WHERE m.user_id = @user_id

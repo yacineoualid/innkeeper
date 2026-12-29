@@ -301,7 +301,15 @@ describe("the shop", () => {
     s.now.front = create(ReadShopfrontResponseSchema, { host: "Ada Hosting" });
     const closed = app(s, "/store/order/p1");
     expect(await screen.findByRole("heading", { name: "This shop is closed" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Cancel a contract" })).toBeVisible();
     closed.unmount();
+    // At the address of a reseller, the host sells nothing.
+    s.now.front = create(ReadShopfrontResponseSchema, { host: "Studio Rosa", none: true });
+    const none = app(s, "/store");
+    expect(await screen.findByRole("heading", { name: "There is no shop here" })).toBeVisible();
+    expect(screen.queryByRole("link", { name: "Cancel a contract" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Report something" })).toBeVisible();
+    none.unmount();
     s.now.front = create(ReadShopfrontResponseSchema, { ...front, staffOnly: true });
     const staff = app(s, "/store");
     expect(await screen.findByText(/^The shop is closed, and only you see it/)).toBeVisible();
