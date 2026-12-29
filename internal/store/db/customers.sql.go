@@ -83,16 +83,17 @@ func (q *Queries) CountInvitations(ctx context.Context, arg CountInvitationsPara
 }
 
 const customersOf = `-- name: CustomersOf :many
-SELECT o.id, o.name, m.role FROM memberships m
+SELECT o.id, o.name, m.role, EXISTS (SELECT 1 FROM resellers r WHERE r.organization_id = o.id)::boolean AS reseller FROM memberships m
 JOIN organizations o ON o.id = m.organization_id AND o.kind = 'customer'
 WHERE m.user_id = $1
 ORDER BY lower(o.name)
 `
 
 type CustomersOfRow struct {
-	ID   uuid.UUID
-	Name string
-	Role string
+	ID       uuid.UUID
+	Name     string
+	Role     string
+	Reseller bool
 }
 
 // The customers that a person is in.
@@ -105,7 +106,12 @@ func (q *Queries) CustomersOf(ctx context.Context, userID uuid.UUID) ([]Customer
 	items := []CustomersOfRow{}
 	for rows.Next() {
 		var i CustomersOfRow
-		if err := rows.Scan(&i.ID, &i.Name, &i.Role); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Role,
+			&i.Reseller,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -196,7 +202,7 @@ func (q *Queries) EndLook(ctx context.Context, arg EndLookParams) (uuid.UUID, er
 }
 
 const getCustomer = `-- name: GetCustomer :one
-SELECT id, name, kind, created_at, email_recovery, new_until, brand_id FROM organizations WHERE id = $1 AND kind = 'customer'
+SELECT id, name, kind, created_at, email_recovery, new_until, brand_id, reseller_id FROM organizations WHERE id = $1 AND kind = 'customer'
 `
 
 func (q *Queries) GetCustomer(ctx context.Context, id uuid.UUID) (Organization, error) {
@@ -210,6 +216,7 @@ func (q *Queries) GetCustomer(ctx context.Context, id uuid.UUID) (Organization, 
 		&i.EmailRecovery,
 		&i.NewUntil,
 		&i.BrandID,
+		&i.ResellerID,
 	)
 	return i, err
 }
@@ -500,31 +507,37 @@ func (q *Queries) LetGoOfRemovedProjects(ctx context.Context, id *uuid.UUID) err
 
 const listCustomers = `-- name: ListCustomers :many
 
-SELECT o.id, o.name, o.created_at, o.new_until, o.brand_id,
+SELECT o.id, o.name, o.created_at, o.new_until, o.brand_id, o.reseller_id,
+    EXISTS (SELECT 1 FROM resellers r WHERE r.organization_id = o.id)::boolean AS reseller,
+    (SELECT count(*) FROM organizations c WHERE c.reseller_id = o.id)::integer AS customers,
     (SELECT count(*) FROM hosting_accounts a WHERE a.customer_id = o.id AND a.removed_at IS NULL)::integer AS projects,
     (SELECT count(*) FROM memberships m WHERE m.organization_id = o.id)::integer AS people,
     COALESCE((SELECT array_agg(u.name ORDER BY lower(u.name)) FROM memberships m JOIN users u ON u.id = m.user_id
         WHERE m.organization_id = o.id AND m.role = 'owner'), '{}')::text[] AS owners
 FROM organizations o
-WHERE o.kind = 'customer'
-ORDER BY lower(o.name)
+WHERE o.kind = 'customer' AND ($1::uuid IS NULL OR o.reseller_id = $1)
+ORDER BY lower(o.name), o.id
 `
 
 type ListCustomersRow struct {
-	ID        uuid.UUID
-	Name      string
-	CreatedAt time.Time
-	NewUntil  *time.Time
-	BrandID   uuid.UUID
-	Projects  int32
-	People    int32
-	Owners    []string
+	ID         uuid.UUID
+	Name       string
+	CreatedAt  time.Time
+	NewUntil   *time.Time
+	BrandID    uuid.UUID
+	ResellerID *uuid.UUID
+	Reseller   bool
+	Customers  int32
+	Projects   int32
+	People     int32
+	Owners     []string
 }
 
 // SPDX-License-Identifier: AGPL-3.0-only
 // Customers, their people, and guests in one project (ADR-0034).
-func (q *Queries) ListCustomers(ctx context.Context) ([]ListCustomersRow, error) {
-	rows, err := q.db.Query(ctx, listCustomers)
+// All of them, or those of a reseller.
+func (q *Queries) ListCustomers(ctx context.Context, ofReseller *uuid.UUID) ([]ListCustomersRow, error) {
+	rows, err := q.db.Query(ctx, listCustomers, ofReseller)
 	if err != nil {
 		return nil, err
 	}
@@ -538,6 +551,9 @@ func (q *Queries) ListCustomers(ctx context.Context) ([]ListCustomersRow, error)
 			&i.CreatedAt,
 			&i.NewUntil,
 			&i.BrandID,
+			&i.ResellerID,
+			&i.Reseller,
+			&i.Customers,
 			&i.Projects,
 			&i.People,
 			&i.Owners,
@@ -712,7 +728,7 @@ func (q *Queries) LiveProjectsOfCustomer(ctx context.Context, customerID *uuid.U
 }
 
 const lockCustomer = `-- name: LockCustomer :one
-SELECT id, name, kind, created_at, email_recovery, new_until, brand_id FROM organizations WHERE id = $1 AND kind = 'customer' FOR UPDATE
+SELECT id, name, kind, created_at, email_recovery, new_until, brand_id, reseller_id FROM organizations WHERE id = $1 AND kind = 'customer' FOR UPDATE
 `
 
 func (q *Queries) LockCustomer(ctx context.Context, id uuid.UUID) (Organization, error) {
@@ -726,12 +742,13 @@ func (q *Queries) LockCustomer(ctx context.Context, id uuid.UUID) (Organization,
 		&i.EmailRecovery,
 		&i.NewUntil,
 		&i.BrandID,
+		&i.ResellerID,
 	)
 	return i, err
 }
 
 const lockGrownUp = `-- name: LockGrownUp :many
-SELECT id, name, kind, created_at, email_recovery, new_until, brand_id FROM organizations WHERE new_until <= $1::timestamptz ORDER BY new_until, id LIMIT 100 FOR UPDATE SKIP LOCKED
+SELECT id, name, kind, created_at, email_recovery, new_until, brand_id, reseller_id FROM organizations WHERE new_until <= $1::timestamptz ORDER BY new_until, id LIMIT 100 FOR UPDATE SKIP LOCKED
 `
 
 // Those who have been here long enough.
@@ -752,6 +769,7 @@ func (q *Queries) LockGrownUp(ctx context.Context, now time.Time) ([]Organizatio
 			&i.EmailRecovery,
 			&i.NewUntil,
 			&i.BrandID,
+			&i.ResellerID,
 		); err != nil {
 			return nil, err
 		}

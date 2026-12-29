@@ -2,14 +2,17 @@
 -- Customers, their people, and guests in one project (ADR-0034).
 
 -- name: ListCustomers :many
-SELECT o.id, o.name, o.created_at, o.new_until, o.brand_id,
+-- All of them, or those of a reseller.
+SELECT o.id, o.name, o.created_at, o.new_until, o.brand_id, o.reseller_id,
+    EXISTS (SELECT 1 FROM resellers r WHERE r.organization_id = o.id)::boolean AS reseller,
+    (SELECT count(*) FROM organizations c WHERE c.reseller_id = o.id)::integer AS customers,
     (SELECT count(*) FROM hosting_accounts a WHERE a.customer_id = o.id AND a.removed_at IS NULL)::integer AS projects,
     (SELECT count(*) FROM memberships m WHERE m.organization_id = o.id)::integer AS people,
     COALESCE((SELECT array_agg(u.name ORDER BY lower(u.name)) FROM memberships m JOIN users u ON u.id = m.user_id
         WHERE m.organization_id = o.id AND m.role = 'owner'), '{}')::text[] AS owners
 FROM organizations o
-WHERE o.kind = 'customer'
-ORDER BY lower(o.name);
+WHERE o.kind = 'customer' AND (sqlc.narg('of_reseller')::uuid IS NULL OR o.reseller_id = sqlc.narg('of_reseller'))
+ORDER BY lower(o.name), o.id;
 
 -- name: GetCustomer :one
 SELECT * FROM organizations WHERE id = @id AND kind = 'customer';
@@ -37,7 +40,7 @@ UPDATE hosting_accounts SET customer_id = sqlc.narg('customer_id'), updated_at =
 
 -- name: CustomersOf :many
 -- The customers that a person is in.
-SELECT o.id, o.name, m.role FROM memberships m
+SELECT o.id, o.name, m.role, EXISTS (SELECT 1 FROM resellers r WHERE r.organization_id = o.id)::boolean AS reseller FROM memberships m
 JOIN organizations o ON o.id = m.organization_id AND o.kind = 'customer'
 WHERE m.user_id = @user_id
 ORDER BY lower(o.name);

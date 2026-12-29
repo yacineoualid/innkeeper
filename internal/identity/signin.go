@@ -196,7 +196,11 @@ func (h authHandler) GetCurrentUser(ctx context.Context, _ *identityv1.GetCurren
 		return nil, h.s.internal(ctx, "read somebody's customers", err)
 	}
 	for _, c := range in {
-		out.Customers = append(out.Customers, customerRole(c.ID, c.Name, c.Role))
+		m := customerRole(c.ID, c.Name, c.Role)
+		if c.Reseller {
+			m.Reseller, m.ResellerPermissions = true, auth.ResellerPermissions(c.Role)
+		}
+		out.Customers = append(out.Customers, m)
 	}
 	if out.Guest, err = q.IsGuest(ctx, p.UserID); err != nil {
 		return nil, h.s.internal(ctx, "read whether somebody is a guest", err)

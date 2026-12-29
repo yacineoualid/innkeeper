@@ -660,7 +660,7 @@ func (q *Queries) InsertOrderedAttempt(ctx context.Context, arg InsertOrderedAtt
 }
 
 const insertOrderedCustomer = `-- name: InsertOrderedCustomer :one
-INSERT INTO organizations (id, name, kind, brand_id, created_at, new_until) VALUES ($1, $2, 'customer', $3, $4, $5::timestamptz) ON CONFLICT DO NOTHING RETURNING id, name, kind, created_at, email_recovery, new_until, brand_id
+INSERT INTO organizations (id, name, kind, brand_id, created_at, new_until) VALUES ($1, $2, 'customer', $3, $4, $5::timestamptz) ON CONFLICT DO NOTHING RETURNING id, name, kind, created_at, email_recovery, new_until, brand_id, reseller_id
 `
 
 type InsertOrderedCustomerParams struct {
@@ -689,6 +689,7 @@ func (q *Queries) InsertOrderedCustomer(ctx context.Context, arg InsertOrderedCu
 		&i.EmailRecovery,
 		&i.NewUntil,
 		&i.BrandID,
+		&i.ResellerID,
 	)
 	return i, err
 }

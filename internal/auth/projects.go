@@ -25,9 +25,9 @@ import (
 // ID in a request what it belongs to; before a method runs, the interceptor
 // finds the project, or the customer, of everything that the request names.
 
-// Scope is where somebody has a permission: in a project, or in a customer. It
-// has one of the two.
-type Scope struct{ Project, Customer uuid.UUID }
+// Scope is where somebody has a permission: in a project, in a customer, or with
+// all customers of a reseller. It has one of the three.
+type Scope struct{ Project, Customer, Reseller uuid.UUID }
 
 // InProject is the scope of a project.
 func InProject(id uuid.UUID) Scope { return Scope{Project: id} }
@@ -35,14 +35,18 @@ func InProject(id uuid.UUID) Scope { return Scope{Project: id} }
 // InCustomer is the scope of a customer.
 func InCustomer(id uuid.UUID) Scope { return Scope{Customer: id} }
 
+// OfReseller is the scope of a reseller's customers, all together (ADR-0068). What the reseller has
+// as a customer is elsewhere: in InCustomer.
+func OfReseller(id uuid.UUID) Scope { return Scope{Reseller: id} }
+
 // Access knows whose project is whose; package access has one.
 type Access interface {
 	// ScopeOf returns the project that has a thing, or the customer, or false
 	// if there is no such thing.
 	ScopeOf(ctx context.Context, kind optionsv1.Names, id uuid.UUID) (Scope, bool, error)
 	// May reports whether p has a permission somewhere, from a role on the
-	// staff, in the customer, which may be the one that has the project, or in
-	// the project itself.
+	// staff, in the customer, which may be the one that has the project, in the
+	// reseller who looks after that customer, or in the project itself.
 	May(ctx context.Context, p *Principal, in Scope, permission string) (bool, error)
 	// Suspended reports whether a project is suspended (ADR-0044). May says no to
 	// those who are not on the staff, but for seeing it.
@@ -295,7 +299,7 @@ func remember(m *sync.Map, md protoreflect.MessageDescriptor, f func() bool) boo
 // can reports whether a method can be called at all by somebody who is not let
 // in by a role on the staff.
 func (c *projectChecks) can(ctx context.Context, procedure string, r Rule, request protoreflect.MessageDescriptor) bool {
-	return forCustomers(r.Permission) && !remember(&c.unchecked, request, func() bool {
+	return r.forOthers() && !remember(&c.unchecked, request, func() bool {
 		err := r.checkProject(request)
 		if err != nil {
 			c.log.ErrorContext(ctx, "method does not say whose project it is about", "procedure", procedure, "error", err)

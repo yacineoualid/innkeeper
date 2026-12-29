@@ -20,7 +20,8 @@ import (
 // browser sends it in one tab only.
 const LookHeader = "Innkeeper-Look"
 
-// Look is a look at a customer's panel, or at one project in it, as somebody sees that who
+// Look is a look at a customer's panel, by the staff or by the people of the reseller who looks after
+// them, or at one project in it, as somebody sees that who
 // is only let into the project. Then Project is not uuid.Nil.
 type Look struct {
 	ID, Customer uuid.UUID
@@ -65,13 +66,26 @@ func lookOf(ctx context.Context) string {
 // role on the staff, and with the customer's. A look that is over is an error,
 // so that nobody goes on as staff who thinks that they only look.
 func (c Checks) looking(ctx context.Context, procedure string, p *Principal, reads bool, id string) (*Principal, error) {
-	if c.Looks == nil || !p.Can(PermCustomersRead) {
+	if c.Looks == nil {
 		return nil, errLookOver()
 	}
 	look, err := c.Looks(ctx, p, id)
 	if err != nil {
 		c.Log.ErrorContext(ctx, "could not find a look at a customer's panel", "procedure", procedure, "error", err)
 		return nil, connect.NewError(connect.CodeUnavailable, "your access could not be checked; try again")
+	}
+	if look != nil && !p.Can(PermCustomersRead) {
+		// One of a reseller's people, as long as the customer is theirs.
+		may := false
+		if c.Access != nil {
+			if may, err = c.Access.May(ctx, p, InCustomer(look.Customer), PermCustomersRead); err != nil {
+				c.Log.ErrorContext(ctx, "could not find out whose customer a look is at", "procedure", procedure, "error", err)
+				return nil, connect.NewError(connect.CodeUnavailable, "your access could not be checked; try again")
+			}
+		}
+		if !may {
+			look = nil
+		}
 	}
 	if look == nil {
 		return nil, errLookOver()

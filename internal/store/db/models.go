@@ -1540,6 +1540,7 @@ type Organization struct {
 	EmailRecovery bool
 	NewUntil      *time.Time
 	BrandID       uuid.UUID
+	ResellerID    *uuid.UUID
 }
 
 type Passkey struct {
@@ -1915,6 +1916,11 @@ type ReportContact struct {
 type ReportedProject struct {
 	ReportID  uuid.UUID
 	AccountID uuid.UUID
+}
+
+type Reseller struct {
+	OrganizationID uuid.UUID
+	Since          time.Time
 }
 
 type Restore struct {

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 // Package access knows whose project is whose (ADR-0034): which customer has
-// it, who its people are, and who is let into one project only.
+// it, who its people are, who is let into one project only, and which reseller
+// looks after the customer (ADR-0068).
 package access
 
 import (
@@ -60,6 +61,9 @@ func (s *Service) ScopeOf(ctx context.Context, kind optionsv1.Names, id uuid.UUI
 	case optionsv1.Names_NAMES_CUSTOMER:
 		_, err = q.GetCustomer(ctx, id)
 		scope = auth.InCustomer(id)
+	case optionsv1.Names_NAMES_RESELLER:
+		_, err = q.GetReseller(ctx, id)
+		scope = auth.OfReseller(id)
 	case optionsv1.Names_NAMES_PROGRAM:
 		var customer *uuid.UUID
 		if customer, err = q.ProgramScope(ctx, id); customer != nil {
@@ -123,12 +127,16 @@ func (s *Service) May(ctx context.Context, p *auth.Principal, in auth.Scope, per
 		}
 		return of == customer && p.CanThere(permission) && (!stopped || auth.WhileSuspended(permission, byStaff)), nil
 	}
-	if in.Customer != uuid.Nil {
-		role, err := q.RoleInCustomer(ctx, db.RoleInCustomerParams{CustomerID: in.Customer, UserID: p.UserID})
+	switch {
+	case in.Reseller != uuid.Nil:
+		role, err := q.RoleInReseller(ctx, db.RoleInResellerParams{ResellerID: in.Reseller, UserID: p.UserID})
 		if store.IsNotFound(err) {
 			return false, nil
 		}
-		return err == nil && auth.CustomerCan(role, permission), err
+		return err == nil && auth.ResellerCan(role, permission), err
+	case in.Customer != uuid.Nil:
+		r, err := q.RolesInCustomer(ctx, db.RolesInCustomerParams{CustomerID: in.Customer, UserID: p.UserID})
+		return err == nil && (auth.CustomerCan(r.InCustomer, permission) || auth.ResellerCan(r.InReseller, permission)), err
 	}
 	rows, err := q.RolesInProject(ctx, db.RolesInProjectParams{UserID: p.UserID, AccountID: in.Project})
 	if err != nil {
@@ -138,7 +146,14 @@ func (s *Service) May(ctx context.Context, p *auth.Principal, in auth.Scope, per
 		if r.Suspended && !auth.WhileSuspended(permission, r.ByStaff) {
 			continue
 		}
-		if r.InCustomer && auth.CustomerCan(r.Role, permission) || !r.InCustomer && auth.GuestCan(r.Role, permission) {
+		can := auth.GuestCan
+		switch r.InWhat {
+		case "customer":
+			can = auth.CustomerCan
+		case "reseller":
+			can = auth.ResellerCan
+		}
+		if can(r.Role, permission) {
 			return true, nil
 		}
 	}

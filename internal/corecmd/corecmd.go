@@ -68,6 +68,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/programs"
 	"github.com/yacineoualid/innkeeper/internal/quota"
 	"github.com/yacineoualid/innkeeper/internal/reports"
+	"github.com/yacineoualid/innkeeper/internal/resellers"
 	"github.com/yacineoualid/innkeeper/internal/sales"
 	"github.com/yacineoualid/innkeeper/internal/secrets"
 	"github.com/yacineoualid/innkeeper/internal/setup"
@@ -478,6 +479,7 @@ type services struct {
 	access    *access.Service
 	customers *customers.Service
 	brands    *brands.Service
+	resellers *resellers.Service
 	backIn    *identity.BackIn
 	notices   *notices.Service
 }
@@ -497,6 +499,7 @@ func (s *services) register(server *connect.Server, st *store.Store, log *slog.L
 	s.updates.Register(server)
 	s.customers.Register(server)
 	s.brands.Register(server)
+	s.resellers.Register(server)
 	s.notices.Register(server)
 	s.advice.Register(server)
 	s.sales.Register(server)
@@ -745,7 +748,7 @@ func newServices(ctx context.Context, o options, st *store.Store, book *brands.B
 		elsewhere: elsewhere.New(st, elsewhere.Config{Brands: book, Hosting: hostingSvc, Move: customerSvc.Move}, log),
 		hooks:     hooks.New(st, hooks.Config{PublicURL: o.publicURL, Keyring: keyring, Tell: noticeSvc.TellOwners}, log),
 		jobs:      runner, nodes: nodeSvc, hosting: hostingSvc, backups: backupSvc, moves: moveSvc, setup: setupSvc, monitor: monitorSvc, firewall: firewallSvc, guard: guardSvc, quota: quotaSvc, updates: updateSvc,
-		access: accessSvc, customers: customerSvc, brands: brandSvc, backIn: backInSvc, notices: noticeSvc,
+		access: accessSvc, customers: customerSvc, brands: brandSvc, resellers: resellers.New(st, resellers.Config{Brand: brandSvc.Give}, log), backIn: backInSvc, notices: noticeSvc,
 	}, nil
 }
 

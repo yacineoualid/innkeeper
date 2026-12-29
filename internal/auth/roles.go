@@ -225,6 +225,28 @@ var guestRoles = []Role{
 	},
 }
 
+// resellerPermissions are what a role in a reseller grants with the reseller's customers, and in
+// their projects (ADR-0068). The roles are those of a customer, as a reseller is one: in the
+// reseller's own projects they grant what they grant everywhere.
+var resellerPermissions = map[string][]string{
+	CustomerOwner: {
+		PermHostingRead, PermHostingManage, PermBackupsTake, PermProjectsRead, PermProjectsManage, PermProjectsMake,
+		PermCustomersRead, PermCustomersManage, PermPeopleRead, PermPeopleManage,
+	},
+	CustomerMember: {
+		PermHostingRead, PermHostingManage, PermBackupsTake, PermProjectsRead, PermProjectsManage, PermProjectsMake,
+		PermCustomersRead, PermCustomersManage, PermPeopleRead,
+	},
+	CustomerReadOnly: {PermHostingRead, PermProjectsRead, PermCustomersRead, PermPeopleRead},
+}
+
+// ResellerPermissions returns what a role in a reseller grants with its customers.
+func ResellerPermissions(role string) []string { return slices.Clone(resellerPermissions[role]) }
+
+// ResellerCan reports whether a role in a reseller grants permission p with the reseller's customers,
+// and in their projects. Unknown roles grant nothing.
+func ResellerCan(role, p string) bool { return slices.Contains(resellerPermissions[role], p) }
+
 // CustomerRoles returns the roles that people can have in a customer, from
 // most to least powerful.
 func CustomerRoles() []Role { return cloneRoles(customerRoles) }
@@ -264,4 +286,14 @@ func has(roles []Role, id, p string) bool {
 // that people who are not on the staff can call a method that needs it.
 func forCustomers(p string) bool {
 	return slices.ContainsFunc(customerRoles, func(r Role) bool { return slices.Contains(r.Permissions, p) })
+}
+
+// forResellers reports whether some role in a reseller grants permission p with its customers.
+func forResellers(p string) bool {
+	for _, of := range resellerPermissions {
+		if slices.Contains(of, p) {
+			return true
+		}
+	}
+	return false
 }

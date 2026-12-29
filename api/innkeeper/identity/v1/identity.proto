@@ -151,6 +151,10 @@ message CustomerRole {
   string role = 3;
   // What it grants in the customer and in its projects.
   repeated string permissions = 4;
+  // Whether the customer is a reseller, who has customers (ADR-0068).
+  bool reseller = 5;
+  // What the role grants with these customers and in their projects.
+  repeated string reseller_permissions = 6;
 }
 
 // BeginVerificationRequest has no fields.

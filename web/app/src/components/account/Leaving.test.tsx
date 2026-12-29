@@ -61,11 +61,12 @@ describe("DeleteAccount", () => {
         { kind: InTheWayKind.PROJECTS, customerId: "c1", customerName: "Tulips", names: ["shop"] },
         { kind: InTheWayKind.ORDERS, customerId: "c1", customerName: "Tulips", names: ["A-1"] },
         { kind: InTheWayKind.BILLS, customerId: "c1", customerName: "Tulips" },
+        { kind: InTheWayKind.CUSTOMERS, customerId: "c2", customerName: "Agency" },
       ],
     });
     const list = within(await screen.findByRole("list", { name: "What to do first" }));
     await expectAccessible();
-    expect(list.getAllByRole("listitem")).toHaveLength(5);
+    expect(list.getAllByRole("listitem")).toHaveLength(6);
     for (const [name, href] of [
       ["Staff and roles", "/console/staff"],
       ["Products", "/panel/products"],

@@ -135,33 +135,63 @@ func (q *Queries) ProjectOf(ctx context.Context, arg ProjectOfParams) (uuid.UUID
 	return id, err
 }
 
-const roleInCustomer = `-- name: RoleInCustomer :one
-SELECT m.role FROM memberships m JOIN organizations o ON o.id = m.organization_id AND o.kind = 'customer'
+const roleInReseller = `-- name: RoleInReseller :one
+SELECT m.role FROM memberships m JOIN resellers r ON r.organization_id = m.organization_id
 WHERE m.organization_id = $1 AND m.user_id = $2
 `
 
-type RoleInCustomerParams struct {
-	CustomerID uuid.UUID
+type RoleInResellerParams struct {
+	ResellerID uuid.UUID
 	UserID     uuid.UUID
 }
 
-func (q *Queries) RoleInCustomer(ctx context.Context, arg RoleInCustomerParams) (string, error) {
-	row := q.db.QueryRow(ctx, roleInCustomer, arg.CustomerID, arg.UserID)
+func (q *Queries) RoleInReseller(ctx context.Context, arg RoleInResellerParams) (string, error) {
+	row := q.db.QueryRow(ctx, roleInReseller, arg.ResellerID, arg.UserID)
 	var role string
 	err := row.Scan(&role)
 	return role, err
 }
 
+const rolesInCustomer = `-- name: RolesInCustomer :one
+SELECT coalesce((SELECT m.role FROM memberships m WHERE m.organization_id = o.id AND m.user_id = $1), '')::text AS in_customer,
+    coalesce((SELECT m.role FROM memberships m WHERE m.organization_id = o.reseller_id AND m.user_id = $1), '')::text AS in_reseller
+FROM organizations o WHERE o.id = $2 AND o.kind = 'customer'
+`
+
+type RolesInCustomerParams struct {
+	UserID     uuid.UUID
+	CustomerID uuid.UUID
+}
+
+type RolesInCustomerRow struct {
+	InCustomer string
+	InReseller string
+}
+
+// What somebody is in a customer, and in the reseller who looks after it; empty for nothing.
+func (q *Queries) RolesInCustomer(ctx context.Context, arg RolesInCustomerParams) (RolesInCustomerRow, error) {
+	row := q.db.QueryRow(ctx, rolesInCustomer, arg.UserID, arg.CustomerID)
+	var i RolesInCustomerRow
+	err := row.Scan(&i.InCustomer, &i.InReseller)
+	return i, err
+}
+
 const rolesInProject = `-- name: RolesInProject :many
-SELECT m.role, true AS in_customer, (a.suspended_at IS NOT NULL)::boolean AS suspended,
+SELECT m.role, 'customer'::text AS in_what, (a.suspended_at IS NOT NULL)::boolean AS suspended,
     EXISTS (SELECT 1 FROM suspensions s WHERE s.account_id = a.id AND s.kind IN ('staff', 'fraud'))::boolean AS by_staff FROM hosting_accounts a
 JOIN memberships m ON m.organization_id = a.customer_id AND m.user_id = $1
 WHERE a.id = $2
 UNION ALL
-SELECT p.role, false AS in_customer, (a.suspended_at IS NOT NULL)::boolean AS suspended,
+SELECT p.role, 'project' AS in_what, (a.suspended_at IS NOT NULL)::boolean AS suspended,
     EXISTS (SELECT 1 FROM suspensions s WHERE s.account_id = a.id AND s.kind IN ('staff', 'fraud'))::boolean AS by_staff FROM project_members p
 JOIN hosting_accounts a ON a.id = p.account_id
 WHERE p.account_id = $2 AND p.user_id = $1
+UNION ALL
+SELECT m.role, 'reseller' AS in_what, (a.suspended_at IS NOT NULL)::boolean AS suspended,
+    EXISTS (SELECT 1 FROM suspensions s WHERE s.account_id = a.id AND s.kind IN ('staff', 'fraud'))::boolean AS by_staff FROM hosting_accounts a
+JOIN organizations c ON c.id = a.customer_id
+JOIN memberships m ON m.organization_id = c.reseller_id AND m.user_id = $1
+WHERE a.id = $2
 `
 
 type RolesInProjectParams struct {
@@ -170,14 +200,14 @@ type RolesInProjectParams struct {
 }
 
 type RolesInProjectRow struct {
-	Role       string
-	InCustomer bool
-	Suspended  bool
-	ByStaff    bool
+	Role      string
+	InWhat    string
+	Suspended bool
+	ByStaff   bool
 }
 
-// What lets a person into a project: a role in the customer that has it, and
-// one in the project itself.
+// What lets a person into a project: a role in the customer that has it, one in
+// the project itself, and one in the reseller who looks after that customer.
 func (q *Queries) RolesInProject(ctx context.Context, arg RolesInProjectParams) ([]RolesInProjectRow, error) {
 	rows, err := q.db.Query(ctx, rolesInProject, arg.UserID, arg.AccountID)
 	if err != nil {
@@ -189,7 +219,7 @@ func (q *Queries) RolesInProject(ctx context.Context, arg RolesInProjectParams) 
 		var i RolesInProjectRow
 		if err := rows.Scan(
 			&i.Role,
-			&i.InCustomer,
+			&i.InWhat,
 			&i.Suspended,
 			&i.ByStaff,
 		); err != nil {
