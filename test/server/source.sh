@@ -166,7 +166,9 @@ source-plant)
 	network
 	label=()
 	if command -v getenforce >/dev/null && [[ $(getenforce) != Disabled ]]; then label=(-p SELinuxContext=system_u:system_r:unconfined_service_t:s0); fi
-	systemd-run --quiet --collect --unit=ik-source-sshd "${label[@]}" -p "NetworkNamespacePath=/run/netns/$space" -p "RootDirectory=$root" \
+	# Without /sys, it does not see SELinux. Otherwise sshd wants to have each session in the domain
+	# of whoever signs in, which only the system's own sshd may.
+	systemd-run --quiet --collect --unit=ik-source-sshd "${label[@]}" -p MountAPIVFS=no -p "NetworkNamespacePath=/run/netns/$space" -p "RootDirectory=$root" \
 		/bin/sh -c 'exec /usr/sbin/sshd -D -e -f /etc/ssh/old.conf'
 	for _ in $(seq 50); do
 		if timeout 1 bash -c "exec 3<>/dev/tcp/$ip/22" 2>/dev/null; then break; fi
