@@ -199,7 +199,7 @@ func (s *Service) become(ctx context.Context, tx pgx.Tx, q *db.Queries, o db.Ord
 	if err != nil {
 		return err
 	}
-	ordered := sales.Ordered{Customer: org, Product: row.Product, Price: row.ProductPrice, Number: o.Number}
+	ordered := sales.Ordered{Customer: org, Product: row.Product, Price: row.ProductPrice, Number: o.Number, Waits: payment == nil && !o.Again}
 	forDomain, err := q.OrderVoucherForDomain(ctx, o.ID)
 	if err != nil {
 		return err
@@ -216,7 +216,7 @@ func (s *Service) become(ctx context.Context, tx pgx.Tx, q *db.Queries, o db.Ord
 			return err
 		}
 	}
-	sub, err := s.cfg.Sales.StartOrdered(ctx, q, ordered, now)
+	sub, err := s.cfg.Sales.StartOrdered(ctx, tx, q, ordered, now)
 	if err != nil {
 		return err
 	}
@@ -227,7 +227,7 @@ func (s *Service) become(ctx context.Context, tx pgx.Tx, q *db.Queries, o db.Ord
 		}
 	}
 	subs := []uuid.UUID{sub}
-	along, domain, err := s.startAlong(ctx, q, o, ordered, payment != nil, now)
+	along, domain, err := s.startAlong(ctx, tx, q, o, ordered, payment != nil, now)
 	if err != nil {
 		return err
 	}
@@ -447,12 +447,24 @@ func (s *Service) look(ctx context.Context, id uuid.UUID) error {
 func (s *Service) arrived(ctx context.Context, id uuid.UUID) error {
 	defer s.wake()
 	return s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
-		o, err := q.LockOrder(ctx, id)
-		if err != nil || o.State != orderWaiting {
+		o, err := q.GetOrder(ctx, id)
+		if err != nil {
+			return err
+		}
+		org, err := q.LockCustomer(ctx, o.CustomerID)
+		if err != nil {
+			return err
+		}
+		if o, err = q.LockOrder(ctx, id); err != nil || o.State != orderWaiting {
 			return err
 		}
 		if err := q.OrderPaid(ctx, db.OrderPaidParams{ID: id, Now: s.now()}); err != nil {
 			return err
+		}
+		if o.SubscriptionID != nil {
+			if err := s.cfg.Sales.Came(ctx, tx, q, org, *o.SubscriptionID, s.now()); err != nil {
+				return err
+			}
 		}
 		if err := s.cfg.Customers.Paid(ctx, tx, q, o.CustomerID); err != nil {
 			return err

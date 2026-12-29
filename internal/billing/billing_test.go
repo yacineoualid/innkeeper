@@ -28,6 +28,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/ledger/ledgertest"
 	"github.com/yacineoualid/innkeeper/internal/mailer"
 	"github.com/yacineoualid/innkeeper/internal/pay/stripe/stripetest"
+	"github.com/yacineoualid/innkeeper/internal/resellers"
 	"github.com/yacineoualid/innkeeper/internal/sales"
 	"github.com/yacineoualid/innkeeper/internal/secrets"
 	"github.com/yacineoualid/innkeeper/internal/store"
@@ -41,9 +42,11 @@ type harness struct {
 	st    *store.Store
 	s     *Service
 	sales *sales.Service
-	now   time.Time
-	ctx   context.Context
-	anna  uuid.UUID
+	// resellers are those who are one by a product.
+	resellers *resellers.Service
+	now       time.Time
+	ctx       context.Context
+	anna      uuid.UUID
 
 	// What the emails do: without a relay, there are none. Asked are the jobs to send one.
 	relay  bool
@@ -72,9 +75,17 @@ func newHarness(t *testing.T) *harness {
 		_, err := suspend.Set(ctx, q, id, kind, reason, by, nil, now)
 		return true, err
 	}
+	h.resellers = resellers.New(h.st, resellers.Config{
+		Now: clock, Suspend: stop, PublicURL: "https://panel.example.com",
+		Apply: func(context.Context, pgx.Tx, *db.Queries, []uuid.UUID, time.Time) error { return nil },
+		Tell: func(_ context.Context, _ pgx.Tx, _ *db.Queries, subject, _ string) error {
+			h.told = append(h.told, subject)
+			return nil
+		},
+	}, log)
 	h.sales = sales.New(h.st, sales.Config{
 		Now: clock, Access: access.New(h.st, nil), ProjectChanged: func(context.Context, pgx.Tx, uuid.UUID) error { return nil },
-		Suspend: stop,
+		Suspend: stop, Resellers: h.resellers,
 	}, log)
 	bank := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		if h.bank == "" {
@@ -102,7 +113,7 @@ func newHarness(t *testing.T) *harness {
 			h.told = append(h.told, subject)
 			return true, nil
 		},
-		Sales: h.sales, Suspend: stop,
+		Sales: h.sales, Suspend: stop, Resellers: h.resellers,
 		HasPlace: func(context.Context, *db.Queries) (bool, error) { return h.place, nil },
 		Remove: func(ctx context.Context, _ pgx.Tx, q *db.Queries, id uuid.UUID, now time.Time) error {
 			h.leave = append(h.leave, id)

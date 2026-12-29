@@ -147,8 +147,34 @@ UPDATE late_bills SET suspended_on = @today::date WHERE invoice_id = @invoice_id
 -- name: AddLateProject :exec
 INSERT INTO late_projects (invoice_id, account_id) VALUES (@invoice_id, @account_id) ON CONFLICT DO NOTHING;
 
+-- name: ResellersOfBills :many
+-- Who is a reseller by a product that is on a bill, as ProjectsOfBills has it for projects.
+WITH RECURSIVE sold AS (
+    SELECT l.invoice_id, l.subscription_id AS id FROM invoice_lines l
+    WHERE l.invoice_id = ANY (@invoice_ids::uuid[]) AND l.subscription_id IS NOT NULL
+        AND l.net > coalesce((SELECT sum(b.net) FROM invoice_lines b JOIN invoices c ON c.id = b.invoice_id WHERE c.corrects_id = l.invoice_id AND c.number IS NOT NULL AND b.credits_line = l.position), 0)
+    UNION
+    SELECT o.invoice_id, n.id FROM sold o JOIN subscriptions n ON n.follows_id = o.id
+)
+SELECT DISTINCT o.invoice_id, r.organization_id AS reseller_id, EXISTS (SELECT 1 FROM reseller_stops u WHERE u.reseller_id = r.organization_id AND u.kind = 'unpaid')::boolean AS stands
+FROM sold o JOIN invoices i ON i.id = o.invoice_id JOIN resellers r ON r.subscription_id = o.id AND r.organization_id = i.customer_id;
+
+-- name: AddLateReseller :exec
+INSERT INTO late_resellers (invoice_id, reseller_id) VALUES (@invoice_id, @reseller_id) ON CONFLICT DO NOTHING;
+
+-- name: PaidResellers :many
+-- Resellers who are stopped for a bill, though no bill keeps them so any more.
+SELECT s.reseller_id FROM reseller_stops s
+WHERE s.kind = 'unpaid' AND NOT EXISTS (SELECT 1 FROM late_resellers p JOIN late_bills l ON l.invoice_id = p.invoice_id WHERE p.reseller_id = s.reseller_id AND l.suspended_on IS NOT NULL)
+ORDER BY s.reseller_id;
+
+-- name: ResellerStoppedFor :one
+-- Whether a reseller was stopped for a bill, and whether they are stopped now, for whatever reason.
+SELECT count(*) > 0 AS was, coalesce(bool_or(EXISTS (SELECT 1 FROM reseller_stops s WHERE s.reseller_id = p.reseller_id)), false)::boolean AS stopped
+FROM late_resellers p WHERE p.invoice_id = @invoice_id;
+
 -- name: AnyUnpaid :one
-SELECT (EXISTS (SELECT 1 FROM late_bills WHERE suspended_on IS NOT NULL) OR EXISTS (SELECT 1 FROM suspensions WHERE kind = 'unpaid'))::boolean;
+SELECT (EXISTS (SELECT 1 FROM late_bills WHERE suspended_on IS NOT NULL) OR EXISTS (SELECT 1 FROM suspensions WHERE kind = 'unpaid') OR EXISTS (SELECT 1 FROM reseller_stops WHERE kind = 'unpaid'))::boolean;
 
 -- name: PaidBills :many
 -- Bills for which projects are suspended and need not be any more: they are paid, the money is

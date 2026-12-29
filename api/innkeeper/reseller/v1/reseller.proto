@@ -144,6 +144,8 @@ message Reseller {
   repeated ResellerStop stops = 11;
   // How many projects of their customers stand still because of them.
   int32 suspended = 12;
+  // They are a reseller by a product, and their plan comes with it.
+  bool sold = 13;
 }
 
 enum ResellerStopKind {
@@ -154,6 +156,8 @@ enum ResellerStopKind {
   RESELLER_STOP_KIND_UNPAID = 2;
   // The product with which they were a reseller has ended, and they still have customers.
   RESELLER_STOP_KIND_ENDED = 3;
+  // A bank says that the owner of the card did not pay. It goes on once the staff say so under Sales.
+  RESELLER_STOP_KIND_FRAUD = 4;
 }
 
 message ResellerStop {

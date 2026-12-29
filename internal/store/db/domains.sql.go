@@ -1207,7 +1207,7 @@ func (q *Queries) EndingOfDomain(ctx context.Context, arg EndingOfDomainParams) 
 }
 
 const endingToHaveBack = `-- name: EndingToHaveBack :one
-SELECT e.product_id, e.name, e.registrar_id, e.place, e.cannot, e.cost_currency, e.cost_register, e.cost_renew, e.cost_move, e.cost_restore, e.cost_restore_early, e.early_days, e.restore_days, e.asks, e.signs, e.moves_by_code, e.looked_at, e.low_told_at, p.id, p.kind, p.name, p.description, p.shelf, p.plan_id, p.created_at, p.updated_at, p.by_hand, p.language FROM domain_endings e JOIN products p ON p.id = e.product_id WHERE e.name = $1
+SELECT e.product_id, e.name, e.registrar_id, e.place, e.cannot, e.cost_currency, e.cost_register, e.cost_renew, e.cost_move, e.cost_restore, e.cost_restore_early, e.early_days, e.restore_days, e.asks, e.signs, e.moves_by_code, e.looked_at, e.low_told_at, p.id, p.kind, p.name, p.description, p.shelf, p.plan_id, p.created_at, p.updated_at, p.by_hand, p.language, p.reseller_plan_id FROM domain_endings e JOIN products p ON p.id = e.product_id WHERE e.name = $1
 `
 
 type EndingToHaveBackRow struct {
@@ -1248,13 +1248,14 @@ func (q *Queries) EndingToHaveBack(ctx context.Context, name string) (EndingToHa
 		&i.Product.UpdatedAt,
 		&i.Product.ByHand,
 		&i.Product.Language,
+		&i.Product.ResellerPlanID,
 	)
 	return i, err
 }
 
 const endingsOnSale = `-- name: EndingsOnSale :many
 
-SELECT e.product_id, e.name, e.registrar_id, e.place, e.cannot, e.cost_currency, e.cost_register, e.cost_renew, e.cost_move, e.cost_restore, e.cost_restore_early, e.early_days, e.restore_days, e.asks, e.signs, e.moves_by_code, e.looked_at, e.low_told_at, p.id, p.kind, p.name, p.description, p.shelf, p.plan_id, p.created_at, p.updated_at, p.by_hand, p.language, r.id, r.seller_id, r.kind, r.account_id, r.account_name, r.trial, r.username, r.secret_sealed, r.currency, r.balance, r.checked_at, r.problem, r.problem_since, r.connected_at, r.connected_by, r.disconnected_at, r.listed_at, r.low_told_at FROM domain_endings e JOIN products p ON p.id = e.product_id JOIN registrars r ON r.id = e.registrar_id
+SELECT e.product_id, e.name, e.registrar_id, e.place, e.cannot, e.cost_currency, e.cost_register, e.cost_renew, e.cost_move, e.cost_restore, e.cost_restore_early, e.early_days, e.restore_days, e.asks, e.signs, e.moves_by_code, e.looked_at, e.low_told_at, p.id, p.kind, p.name, p.description, p.shelf, p.plan_id, p.created_at, p.updated_at, p.by_hand, p.language, p.reseller_plan_id, r.id, r.seller_id, r.kind, r.account_id, r.account_name, r.trial, r.username, r.secret_sealed, r.currency, r.balance, r.checked_at, r.problem, r.problem_since, r.connected_at, r.connected_by, r.disconnected_at, r.listed_at, r.low_told_at FROM domain_endings e JOIN products p ON p.id = e.product_id JOIN registrars r ON r.id = e.registrar_id
 WHERE p.shelf = 'on_sale' AND e.cannot = '' AND r.disconnected_at IS NULL AND r.problem = '' AND (NOT r.trial OR $1::boolean)
 ORDER BY e.place, e.name
 `
@@ -1307,6 +1308,7 @@ func (q *Queries) EndingsOnSale(ctx context.Context, staff bool) ([]EndingsOnSal
 			&i.Product.UpdatedAt,
 			&i.Product.ByHand,
 			&i.Product.Language,
+			&i.Product.ResellerPlanID,
 			&i.Registrar.ID,
 			&i.Registrar.SellerID,
 			&i.Registrar.Kind,

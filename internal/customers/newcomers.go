@@ -73,13 +73,18 @@ func (s *Service) SetCustomerKnown(ctx context.Context, req *customerv1.SetCusto
 	return &customerv1.SetCustomerKnownResponse{Customer: out}, nil
 }
 
-// projectsChanged has the servers of a customer's projects learn what they may have now.
+// projectsChanged has the servers of a customer's projects learn what they may have now, and of those of a
+// reseller's customers, who are new as long as the reseller is.
 func (s *Service) projectsChanged(ctx context.Context, tx pgx.Tx, q *db.Queries, customer uuid.UUID) error {
 	projects, err := q.LiveProjectsOfCustomer(ctx, &customer)
 	if err != nil {
 		return err
 	}
-	for _, p := range projects {
+	below, err := q.ProjectsOfReseller(ctx, customer)
+	if err != nil {
+		return err
+	}
+	for _, p := range append(projects, below...) {
 		if err := s.projectChanged(ctx, tx, q, p); err != nil {
 			return err
 		}

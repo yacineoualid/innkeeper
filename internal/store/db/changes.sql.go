@@ -14,7 +14,7 @@ import (
 )
 
 const getPriceOfProduct = `-- name: GetPriceOfProduct :one
-SELECT c.id, c.product_id, c.currency, c.period, c.amount, c.setup, c.tax_included, c.created_at, c.ended_at, p.id, p.kind, p.name, p.description, p.shelf, p.plan_id, p.created_at, p.updated_at, p.by_hand, p.language FROM product_prices c JOIN products p ON p.id = c.product_id WHERE c.id = $1
+SELECT c.id, c.product_id, c.currency, c.period, c.amount, c.setup, c.tax_included, c.created_at, c.ended_at, p.id, p.kind, p.name, p.description, p.shelf, p.plan_id, p.created_at, p.updated_at, p.by_hand, p.language, p.reseller_plan_id FROM product_prices c JOIN products p ON p.id = c.product_id WHERE c.id = $1
 `
 
 type GetPriceOfProductRow struct {
@@ -45,6 +45,7 @@ func (q *Queries) GetPriceOfProduct(ctx context.Context, id uuid.UUID) (GetPrice
 		&i.Product.UpdatedAt,
 		&i.Product.ByHand,
 		&i.Product.Language,
+		&i.Product.ResellerPlanID,
 	)
 	return i, err
 }
@@ -123,7 +124,7 @@ func (q *Queries) InsertFollower(ctx context.Context, arg InsertFollowerParams) 
 }
 
 const pricesToChangeTo = `-- name: PricesToChangeTo :many
-SELECT c.id, c.product_id, c.currency, c.period, c.amount, c.setup, c.tax_included, c.created_at, c.ended_at, p.id, p.kind, p.name, p.description, p.shelf, p.plan_id, p.created_at, p.updated_at, p.by_hand, p.language, coalesce(l.name, '')::text AS plan_name
+SELECT c.id, c.product_id, c.currency, c.period, c.amount, c.setup, c.tax_included, c.created_at, c.ended_at, p.id, p.kind, p.name, p.description, p.shelf, p.plan_id, p.created_at, p.updated_at, p.by_hand, p.language, p.reseller_plan_id, coalesce(l.name, '')::text AS plan_name
 FROM product_prices c JOIN products p ON p.id = c.product_id LEFT JOIN plans l ON l.id = p.plan_id
 WHERE c.ended_at IS NULL AND c.currency = $1 AND c.period <> 'once' AND p.kind = $2 AND p.shelf = ANY ($3::text[])
     AND ($4::uuid IS NULL OR p.id = $4)
@@ -178,6 +179,7 @@ func (q *Queries) PricesToChangeTo(ctx context.Context, arg PricesToChangeToPara
 			&i.Product.UpdatedAt,
 			&i.Product.ByHand,
 			&i.Product.Language,
+			&i.Product.ResellerPlanID,
 			&i.PlanName,
 		); err != nil {
 			return nil, err

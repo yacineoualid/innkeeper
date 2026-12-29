@@ -658,6 +658,7 @@ func (s *Service) withdrawn(ctx context.Context, q *db.Queries, x right, w db.Wi
 	if x.r.Kind == "hosting" {
 		out.Project = x.r.ProjectName
 	}
+	out.Reseller = x.r.Kind == sales.KindReselling && x.paid()
 	if x.domain != nil {
 		out.What += ", " + describe(*x.domain)
 	}

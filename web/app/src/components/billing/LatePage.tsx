@@ -357,13 +357,19 @@ function theEnd(b: LateBill): string {
     : "";
 }
 
+/** What is suspended for a bill, before "is suspended". Projects are written as they are called. */
+function itIs(b: LateBill, first = false): string {
+  const reselling = `${first && b.projects.length === 0 ? "W" : "w"}hat they change as a reseller`;
+  return [...b.projects, ...(b.reseller ? [reselling] : [])].join(", ");
+}
+
 /** What comes next for a bill, in words. */
 function comesNext(b: LateBill, on: boolean): string {
   if (b.endedOn) {
     return `What it was for ended on ${formatDate(b.endedOn)}. If you do not expect the money any more, give the bill up on its page.`;
   }
   if (b.suspendedOn) {
-    const since = `${b.projects.join(", ")}: suspended since ${formatDate(b.suspendedOn)}. With the payment, it goes on by itself.`;
+    const since = `${itIs(b, true)}: suspended since ${formatDate(b.suspendedOn)}. With the payment, it goes on by itself.`;
     return [since, waiting[b.wait] ?? (on ? theEnd(b) : "")].filter(Boolean).join(" ");
   }
   if (b.wait === LateWait.MORE_TIME && b.moreUntil) {
@@ -377,11 +383,11 @@ function comesNext(b: LateBill, on: boolean): string {
     return "All letters went out. Nothing more happens by itself: decide what to do.";
   }
   if (b.next === LateStep.SUSPENDED) {
-    return `Next: ${b.projects.join(", ")} is suspended on ${formatDate(b.nextOn)}.`;
+    return `Next: ${itIs(b)} is suspended on ${formatDate(b.nextOn)}.`;
   }
   const then = b.suspendOn
-    ? ` ${b.projects.join(", ")} is suspended on ${formatDate(b.suspendOn)}, if it is not paid.`
-    : b.small && b.projects.length > 0
+    ? ` ${itIs(b, true)} is suspended on ${formatDate(b.suspendOn)}, if it is not paid.`
+    : b.small && (b.projects.length > 0 || b.reseller)
       ? " It is about a small sum, so nothing is suspended for it."
       : "";
   return `Next: the ${letterName(b.next)} on ${formatDate(b.nextOn)}.${then}`;

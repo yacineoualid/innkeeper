@@ -34,11 +34,13 @@ const (
 	StopStaff  Stop = "staff"
 	StopUnpaid Stop = "unpaid"
 	StopEnded  Stop = "ended"
+	// StopFraud is for a bank that says that the owner of the card did not pay.
+	StopFraud Stop = "fraud"
 )
 
 var stopKinds = map[Stop]resellerv1.ResellerStopKind{
 	StopStaff: resellerv1.ResellerStopKind_RESELLER_STOP_KIND_STAFF, StopUnpaid: resellerv1.ResellerStopKind_RESELLER_STOP_KIND_UNPAID,
-	StopEnded: resellerv1.ResellerStopKind_RESELLER_STOP_KIND_ENDED,
+	StopEnded: resellerv1.ResellerStopKind_RESELLER_STOP_KIND_ENDED, StopFraud: resellerv1.ResellerStopKind_RESELLER_STOP_KIND_FRAUD,
 }
 
 var (

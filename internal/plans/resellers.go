@@ -5,6 +5,7 @@ package plans
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect/v2"
@@ -79,6 +80,87 @@ func (n Numbers) Room(before Numbers) error {
 		return full(fmt.Sprintf("with this, your customers may use %s of disk space together, and you have %s: give a project less, or ask your host for more", gib(is.Promised), gib(p.DiskBytes.Int64)))
 	}
 	return nil
+}
+
+// mostNamed is how many projects are named that have more than another plan for resellers lets them have.
+const mostNamed = 5
+
+// TooMuchOfReseller says what a reseller has more of than another plan would let them have, as TooMuch does
+// for a project.
+func TooMuchOfReseller(ctx context.Context, q *db.Queries, reseller, plan uuid.UUID) ([]string, error) {
+	rows, err := q.ListResellerPlans(ctx, plan)
+	if err != nil || len(rows) != 1 {
+		return nil, fmt.Errorf("read a plan for resellers: %d of them, %w", len(rows), err)
+	}
+	p := rows[0].ResellerPlan
+	has, err := q.NumbersOfReseller(ctx, reseller)
+	if store.IsNotFound(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	if most := int64(p.MostCustomers.Int32); p.MostCustomers.Valid && has.Customers > most {
+		out = append(out, fmt.Sprintf("%d customers, and the plan has %d", has.Customers, most))
+	}
+	if most := int64(p.MostProjects.Int32); p.MostProjects.Valid && has.Projects > most {
+		out = append(out, fmt.Sprintf("%d projects, and the plan has %d", has.Projects, most))
+	}
+	switch most := p.DiskBytes.Int64; {
+	case !p.DiskBytes.Valid:
+	case p.PromiseMore && has.Used > most:
+		out = append(out, fmt.Sprintf("%s of disk space in use, and the plan has %s", gib(has.Used), gib(most)))
+	case !p.PromiseMore && has.Endless > 0:
+		out = append(out, "projects without a limit on their disk space, and the plan has "+gib(most)+" for all together")
+	case !p.PromiseMore && has.Promised > most:
+		out = append(out, fmt.Sprintf("%s of disk space for their projects, and the plan has %s", gib(has.Promised), gib(most)))
+	}
+	if !p.OwnBrand {
+		if named, err := q.ResellerHasBrand(ctx, reseller); err != nil {
+			return nil, err
+		} else if named {
+			out = append(out, "a name of their own, and the plan has none")
+		}
+	}
+	projects, err := projectsBeyond(ctx, q, reseller, p.LargestID)
+	return append(out, projects...), err
+}
+
+// projectsBeyond names the projects of a reseller that have more than a plan of the host's allows, which is
+// the largest that they can be.
+func projectsBeyond(ctx context.Context, q *db.Queries, reseller, largest uuid.UUID) ([]string, error) {
+	ids, err := q.ProjectsOfReseller(ctx, reseller)
+	if err != nil || len(ids) == 0 {
+		return nil, err
+	}
+	all, err := LimitsOfPlans(ctx, q, largest)
+	if err != nil {
+		return nil, err
+	}
+	now, err := limitsOf(ctx, q, ids)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := q.UsedByProjects(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	ceiling := all[largest]
+	if len(ceiling) > 0 {
+		ceiling.full()
+	}
+	var out []string
+	for _, r := range rows {
+		l := now[r.AccountID]
+		if more := beyond(l.base.full().and(l.extras).Within(ceiling), r); len(more) > 0 {
+			if len(out) == mostNamed {
+				return append(out, "and more projects that are too large for it"), nil
+			}
+			out = append(out, "the project "+r.Name+": "+strings.Join(more, "; "))
+		}
+	}
+	return out, nil
 }
 
 func gib(n int64) string { return fmt.Sprintf("%.4g GiB", float64(n)/(1<<30)) }

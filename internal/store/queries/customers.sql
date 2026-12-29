@@ -195,6 +195,8 @@ SELECT * FROM organizations WHERE new_until <= @now::timestamptz ORDER BY new_un
 SELECT id FROM hosting_accounts WHERE customer_id = @customer_id AND removed_at IS NULL ORDER BY id;
 
 -- name: NewUntilOfProjects :many
--- Until when the customers of projects are new, for those who are.
-SELECT a.id, o.new_until::timestamptz AS new_until FROM hosting_accounts a JOIN organizations o ON o.id = a.customer_id
-WHERE a.id = ANY (@account_ids::uuid[]) AND o.new_until IS NOT NULL;
+-- Until when the customers of projects are new, for those who are. As long as a reseller is new, all of
+-- their customers are.
+SELECT a.id, greatest(o.new_until, r.new_until)::timestamptz AS new_until
+FROM hosting_accounts a JOIN organizations o ON o.id = a.customer_id LEFT JOIN organizations r ON r.id = o.reseller_id
+WHERE a.id = ANY (@account_ids::uuid[]) AND (o.new_until IS NOT NULL OR r.new_until IS NOT NULL);

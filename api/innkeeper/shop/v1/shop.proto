@@ -166,6 +166,20 @@ message Goods {
   bool word_press = 8;
   // They can bring a website that they have somewhere else (ADR-0066).
   bool bring = 9;
+  // Of reselling: how much a reseller may have by it.
+  Reselling reselling = 10;
+}
+
+// Reselling is what a reseller may have (ADR-0068). What is unset has no limit.
+message Reselling {
+  optional uint32 customers = 1;
+  // Of all these customers together.
+  optional uint32 projects = 2;
+  optional uint64 disk_bytes = 3;
+  // Customers know the panel by a name of the reseller's own.
+  bool own_brand = 4;
+  // The largest project that they can make.
+  repeated innkeeper.plan.v1.Limit largest = 5;
 }
 
 // SiteBegins is how a new site begins.
@@ -379,6 +393,8 @@ message PlacedOrder {
   string host_email = 18;
   // A domain that it registers. Unset for none.
   OrderedDomain registers = 19;
+  // They are a reseller by it, once it is accepted (ADR-0068).
+  bool reselling = 20;
 }
 
 message CancelOrderRequest {

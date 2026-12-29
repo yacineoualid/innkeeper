@@ -149,11 +149,12 @@ func (s *Service) giveAll(ctx context.Context, tx pgx.Tx, q *db.Queries, reselle
 // leave has the customers of a reseller know the host again as the reseller does, so that their brand can
 // go.
 func (s *Service) leave(ctx context.Context, tx pgx.Tx, q *db.Queries, brand, reseller uuid.UUID) error {
-	if _, err := q.LockResellerToEnd(ctx, reseller); err != nil {
-		return err
-	}
+	// The customer first, as whoever sells them something does.
 	org, err := q.LockCustomer(ctx, reseller)
 	if err != nil {
+		return err
+	}
+	if _, err := q.LockResellerToEnd(ctx, reseller); err != nil {
 		return err
 	}
 	if _, err := s.giveAll(ctx, tx, q, reseller, org.BrandID); err != nil {

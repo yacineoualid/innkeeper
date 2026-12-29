@@ -15,6 +15,7 @@ import (
 	salesv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
+	"github.com/yacineoualid/innkeeper/internal/resellers"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 	"github.com/yacineoualid/innkeeper/internal/tax"
@@ -159,11 +160,17 @@ type Ordered struct {
 	// Until is the first day after the first period, if that is not as long as others. Its price is the
 	// same: a year at a registry is one, whenever somebody pays for it.
 	Until *time.Time
+	// Waits says that the money for it comes later, by a transfer. What a stranger could do harm with
+	// waits for that: see Came.
+	Waits bool
 }
 
 // StartOrdered gives a customer what they ordered, from today on. The price and the voucher
 // were promised to them with the order: it does not matter what the host changed since.
-func (s *Service) StartOrdered(ctx context.Context, q *db.Queries, o Ordered, now time.Time) (uuid.UUID, error) {
+func (s *Service) StartOrdered(ctx context.Context, tx pgx.Tx, q *db.Queries, o Ordered, now time.Time) (uuid.UUID, error) {
+	if err := s.MayResell(ctx, q, o.Product, o.Customer); err != nil {
+		return uuid.Nil, err
+	}
 	made, err := q.InsertSubscription(ctx, db.InsertSubscriptionParams{CustomerID: o.Customer.ID, ProductID: o.Product.ID, PriceID: o.Price.ID, Now: now})
 	if err != nil {
 		return uuid.Nil, err
@@ -190,7 +197,31 @@ func (s *Service) StartOrdered(ctx context.Context, q *db.Queries, o Ordered, no
 		return made.ID, err
 	}
 	_, err = audit.Append(ctx, q, now, audit.Event{Action: audit.ActionSubscriptionStarted, TargetType: "customer", TargetID: o.Customer.ID.String(), Details: all})
-	return made.ID, err
+	if err != nil || o.Waits {
+		return made.ID, err
+	}
+	return made.ID, s.resells(ctx, tx, q, o.Customer, o.Product, made.ID, now)
+}
+
+// Came is about something that waited for its money, which is here now.
+func (s *Service) Came(ctx context.Context, tx pgx.Tx, q *db.Queries, org db.Organization, subscription uuid.UUID, now time.Time) error {
+	sub, err := q.LockSubscription(ctx, subscription)
+	if err != nil || sub.EndedAt != nil {
+		return err
+	}
+	row, err := q.GetPriceOfProduct(ctx, sub.PriceID)
+	if err != nil {
+		return err
+	}
+	return s.resells(ctx, tx, q, org, row.Product, sub.ID, now)
+}
+
+// resells makes a customer a reseller, if that is what they ordered.
+func (s *Service) resells(ctx context.Context, tx pgx.Tx, q *db.Queries, org db.Organization, p db.Product, subscription uuid.UUID, now time.Time) error {
+	if p.Kind != KindReselling {
+		return nil
+	}
+	return s.cfg.Resellers.Sell(ctx, tx, q, resellers.Sold{Customer: org, Plan: *p.ResellerPlanID, Subscription: subscription}, now)
 }
 
 // Fresh is something as if somebody had just ordered it, for working out what it costs.

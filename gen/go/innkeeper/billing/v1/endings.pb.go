@@ -202,10 +202,14 @@ type ReadEndingResponse struct {
 	// What was billed for the time after that day, with tax. Unset for nothing.
 	ComesBack *v1.Money `protobuf:"bytes,5,opt,name=comes_back,json=comesBack,proto3" json:"comes_back,omitempty"`
 	// The domain that it is about, and until when that stays registered. Empty for none.
-	DomainName    string                 `protobuf:"bytes,6,opt,name=domain_name,json=domainName,proto3" json:"domain_name,omitempty"`
-	DomainUntil   *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=domain_until,json=domainUntil,proto3" json:"domain_until,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	DomainName  string                 `protobuf:"bytes,6,opt,name=domain_name,json=domainName,proto3" json:"domain_name,omitempty"`
+	DomainUntil *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=domain_until,json=domainUntil,proto3" json:"domain_until,omitempty"`
+	// They are a reseller by it, and have so many customers. As long as there are some, they stay one who
+	// changes nothing.
+	Reseller          bool   `protobuf:"varint,8,opt,name=reseller,proto3" json:"reseller,omitempty"`
+	ResellerCustomers uint32 `protobuf:"varint,9,opt,name=reseller_customers,json=resellerCustomers,proto3" json:"reseller_customers,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *ReadEndingResponse) Reset() {
@@ -285,6 +289,20 @@ func (x *ReadEndingResponse) GetDomainUntil() *timestamppb.Timestamp {
 		return x.DomainUntil
 	}
 	return nil
+}
+
+func (x *ReadEndingResponse) GetReseller() bool {
+	if x != nil {
+		return x.Reseller
+	}
+	return false
+}
+
+func (x *ReadEndingResponse) GetResellerCustomers() uint32 {
+	if x != nil {
+		return x.ResellerCustomers
+	}
+	return 0
 }
 
 type PlanEndingRequest struct {
@@ -1465,7 +1483,7 @@ const file_innkeeper_billing_v1_endings_proto_rawDesc = "" +
 	"\vcustomer_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\rR\n" +
 	"customerId\x12-\n" +
 	"\x0fsubscription_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\n" +
-	"R\x0esubscriptionId\"\xd4\x02\n" +
+	"R\x0esubscriptionId\"\x9f\x03\n" +
 	"\x12ReadEndingResponse\x123\n" +
 	"\aends_on\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x06endsOn\x124\n" +
 	"\x04rule\x18\x02 \x01(\x0e2 .innkeeper.billing.v1.EndingRuleR\x04rule\x12!\n" +
@@ -1475,7 +1493,9 @@ const file_innkeeper_billing_v1_endings_proto_rawDesc = "" +
 	"comes_back\x18\x05 \x01(\v2\x19.innkeeper.sales.v1.MoneyR\tcomesBack\x12\x1f\n" +
 	"\vdomain_name\x18\x06 \x01(\tR\n" +
 	"domainName\x12=\n" +
-	"\fdomain_until\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\vdomainUntil\"i\n" +
+	"\fdomain_until\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\vdomainUntil\x12\x1a\n" +
+	"\breseller\x18\b \x01(\bR\breseller\x12-\n" +
+	"\x12reseller_customers\x18\t \x01(\rR\x11resellerCustomers\"i\n" +
 	"\x11PlanEndingRequest\x12%\n" +
 	"\vcustomer_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\rR\n" +
 	"customerId\x12-\n" +

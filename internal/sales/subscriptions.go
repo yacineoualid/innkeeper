@@ -5,6 +5,7 @@ package sales
 import (
 	"context"
 	"errors"
+	"strconv"
 	"time"
 
 	"connectrpc.com/connect/v2"
@@ -19,6 +20,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/hosting/suspend"
 	"github.com/yacineoualid/innkeeper/internal/money"
 	"github.com/yacineoualid/innkeeper/internal/plans"
+	"github.com/yacineoualid/innkeeper/internal/resellers"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
 	"github.com/yacineoualid/innkeeper/internal/sales/period"
 	"github.com/yacineoualid/innkeeper/internal/sales/voucher"
@@ -96,7 +98,7 @@ func (s *Service) subscriptions(ctx context.Context, q *db.Queries, customer, id
 		}
 		m := &salesv1.Subscription{
 			Id: r.Subscription.ID.String(), ProductName: name, ProductDescription: in.Description(r.Product.ID, r.Product.Description), Kind: valueOf(kinds, r.Product.Kind),
-			PlanName: r.PlanName, Extras: more[r.Product.ID].Messages(), StartedAt: timestamppb.New(r.Subscription.StartedAt),
+			PlanName: r.PlanName, ResellerPlanName: r.ResellerPlanName, Extras: more[r.Product.ID].Messages(), StartedAt: timestamppb.New(r.Subscription.StartedAt),
 		}
 		if prices {
 			m.Price = PriceMessage(r.ProductPrice)
@@ -349,6 +351,9 @@ func (s *Service) StartSubscription(ctx context.Context, req *salesv1.StartSubsc
 		if err := oneCurrency(ctx, q, org, price); err != nil {
 			return err
 		}
+		if err := s.MayResell(ctx, q, p, org); err != nil {
+			return err
+		}
 		all := map[string]string{"customer": org.Name, "product": p.Name, "price": offerOf(price).text(), "period": price.Period}
 		row := db.InsertSubscriptionParams{CustomerID: customer, ProductID: product, PriceID: price.ID, AgreedAmount: agreed, Now: now, By: &by.User}
 		if agreed.Valid {
@@ -385,7 +390,7 @@ func (s *Service) StartSubscription(ctx context.Context, req *salesv1.StartSubsc
 			return invalid("choose the project that gets more")
 		case p.Kind == "extra":
 			row.AccountID = project
-		case p.Kind == "other" && project != nil:
+		case (p.Kind == "other" || p.Kind == KindReselling) && project != nil:
 			return invalid("%s is not about a project", p.Name)
 		case project != nil:
 			if err := s.toPlan(ctx, tx, q, by, a, *p.PlanID, now); err != nil {
@@ -408,6 +413,8 @@ func (s *Service) StartSubscription(ctx context.Context, req *salesv1.StartSubsc
 			}
 		}
 		switch {
+		case p.Kind == KindReselling:
+			err = s.cfg.Resellers.Sell(ctx, tx, q, resellers.Sold{Customer: org, Plan: *p.ResellerPlanID, Subscription: id, By: &by.User, IP: &by.IP}, now)
 		case p.Kind == "extra":
 			err = s.applyTo(ctx, tx, q, a, now)
 		case project != nil:
@@ -694,6 +701,13 @@ func (s *Service) End(ctx context.Context, tx pgx.Tx, q *db.Queries, sub db.Subs
 	if err := q.IncomeEnded(ctx, db.IncomeEndedParams{SubscriptionID: sub.ID, CustomerID: sub.CustomerID, Now: e.Now, How: e.How}); err != nil {
 		return nil, err
 	}
+	if names[0].GetKind() == salesv1.ProductKind_PRODUCT_KIND_RESELLING && s.cfg.Resellers != nil {
+		if n, err := s.cfg.Resellers.Unsell(ctx, tx, q, resellers.Sold{Customer: org, Subscription: sub.ID, By: e.By}, e.Now); err != nil {
+			return nil, err
+		} else if n > 0 {
+			all["still_has_customers"] = strconv.FormatInt(n, 10)
+		}
+	}
 	if sub.AccountID != nil {
 		a, err := q.LockHostingAccount(ctx, *sub.AccountID)
 		if err != nil {
@@ -766,6 +780,15 @@ func (s *Service) Replace(ctx context.Context, tx pgx.Tx, q *db.Queries, sub db.
 	if err != nil && !store.IsNotFound(err) {
 		return sub, nil, err
 	}
+	if p.Kind == KindReselling && s.cfg.Resellers != nil {
+		w := resellers.Sold{Customer: org, Plan: *p.ResellerPlanID, Subscription: made.ID, By: user}
+		if f.By != nil {
+			w.IP = &f.By.IP
+		}
+		if err := s.cfg.Resellers.Sell(ctx, tx, q, w, f.Now); err != nil {
+			return sub, nil, err
+		}
+	}
 	if made.AccountID != nil {
 		a, err := q.LockHostingAccount(ctx, *made.AccountID)
 		if err != nil {
@@ -776,6 +799,17 @@ func (s *Service) Replace(ctx context.Context, tx pgx.Tx, q *db.Queries, sub db.
 		}
 	}
 	return made, all, nil
+}
+
+// MayResell says no to a product by which somebody would be a reseller twice, or for a second host.
+func (s *Service) MayResell(ctx context.Context, q *db.Queries, p db.Product, org db.Organization) error {
+	if p.Kind != KindReselling {
+		return nil
+	}
+	if s.cfg.Resellers == nil {
+		return connect.NewError(connect.CodeUnimplemented, "nobody can be a reseller here")
+	}
+	return s.cfg.Resellers.MaySell(ctx, q, org)
 }
 
 // SoldByUs says no to selling something to the customer of a reseller: they buy from that one, and

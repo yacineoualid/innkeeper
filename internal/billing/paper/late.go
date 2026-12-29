@@ -32,6 +32,13 @@ type lateWords struct {
 	goesOnSubject, goesOn         string // projects; number, projects
 	reason                        string // number
 
+	// of a reseller (ADR-0068): they change nothing as one, and what their customers have goes on
+	resellerStops                             string // day
+	resellerSuspendedSubject, resellerStopped string // number
+	resellerGoesOnSubject, resellerGoesOn     string // number
+	resellerWhy                               string // number
+	resellerEnds                              string // day
+
 	endsSubject, ends string // number; day, projects
 	removed           string // days
 	take              string // address
@@ -60,6 +67,12 @@ var lateIn = map[string]lateWords{
 		again:         "As soon as the invoice is paid, all goes on by itself, also at night.",
 		goesOnSubject: "It goes on: %s", goesOn: "Invoice %s no longer keeps %s suspended. Websites and programs run again as before, and you can sign in.",
 		reason: "Invoice %s is not paid. The project goes on by itself as soon as it is.",
+
+		resellerStops:            "If it is still not paid on %s, you can change nothing as a reseller any more, until it is. What your customers have goes on.",
+		resellerSuspendedSubject: "You are stopped as a reseller, as invoice %s is not paid", resellerStopped: "So you can change nothing as a reseller any more: you see all of your customers, and can add and change nothing. What they have goes on.",
+		resellerGoesOnSubject: "You can look after your customers again", resellerGoesOn: "Invoice %s does not stop you as a reseller any more. You can look after your customers as before.",
+		resellerWhy:  "Invoice %s is not paid. It goes on by itself as soon as it is.",
+		resellerEnds: "If it is still not paid on %s, your contract as a reseller ends on that day. Then we decide who looks after your customers.",
 
 		endsSubject: "Your contract ends, as invoice %s is not paid",
 		ends:        "If it is still not paid on %s, the contract for %s ends on that day.",
@@ -92,6 +105,12 @@ var lateIn = map[string]lateWords{
 		goesOnSubject: "Es geht weiter: %s", goesOn: "Nicht mehr gesperrt wegen der Rechnung %s: %s. Websites und Programme laufen wieder wie vorher, und Sie können sich anmelden.",
 		reason: "Die Rechnung %s ist nicht bezahlt. Sobald sie bezahlt ist, läuft das Projekt von selbst weiter.",
 
+		resellerStops:            "Ist sie am %s noch nicht bezahlt, können Sie als Reseller nichts mehr ändern, bis sie bezahlt ist. Was Ihre Kunden haben, läuft weiter.",
+		resellerSuspendedSubject: "Sie sind als Reseller gesperrt, weil die Rechnung %s nicht bezahlt ist", resellerStopped: "Deshalb können Sie als Reseller nichts mehr ändern: Sie sehen alle Ihre Kunden, können aber nichts anlegen und nichts ändern. Was sie haben, läuft weiter.",
+		resellerGoesOnSubject: "Sie können sich wieder um Ihre Kunden kümmern", resellerGoesOn: "wegen der Rechnung %s sind Sie als Reseller nicht mehr gesperrt. Sie können sich wie vorher um Ihre Kunden kümmern.",
+		resellerWhy:  "Die Rechnung %s ist nicht bezahlt. Sobald sie bezahlt ist, geht es von selbst weiter.",
+		resellerEnds: "Ist sie am %s noch nicht bezahlt, endet an diesem Tag Ihr Vertrag als Reseller. Dann entscheiden wir, wer sich um Ihre Kunden kümmert.",
+
 		endsSubject: "Ihr Vertrag endet, weil die Rechnung %s nicht bezahlt ist",
 		ends:        "Ist sie am %s noch nicht bezahlt, endet an diesem Tag der Vertrag für %s.",
 		removed:     "%d Tage später wird alles entfernt, was darin ist.",
@@ -118,6 +137,8 @@ type Late struct {
 	// all. In the letters that say that they are, or that they go on, there is none.
 	On       *time.Time
 	Projects []string
+	// Reseller says that they are one by it, and that they change nothing as one from that day on.
+	Reseller bool
 	// Take is where they find what is in the backups, once a project is suspended. RemoveDays is
 	// how many days after the end it is removed, 0 for not by itself.
 	Take       string
@@ -133,12 +154,40 @@ func (l lateWords) projects(names []string) string {
 	return fmt.Sprintf(l.manyProjects, strings.Join(names[:last], ", ")+" "+l.and+" "+names[last])
 }
 
+// reseller says what follows for somebody who is a reseller by the bill, and if it is about nothing else,
+// that it goes on by itself.
+func (l lateWords) reseller(w *words, about Late, only bool) string {
+	out := ""
+	switch {
+	case about.Letter == billingv1.LateStep_LATE_STEP_ENDS_LETTER && about.On != nil:
+		return fmt.Sprintf(l.resellerEnds, w.on(*about.On))
+	case about.Letter == billingv1.LateStep_LATE_STEP_SUSPENDED:
+		out = l.resellerStopped
+	case about.On != nil:
+		out = fmt.Sprintf(l.resellerStops, w.on(*about.On))
+	default:
+		return ""
+	}
+	if only {
+		out += " " + l.again
+	}
+	return out
+}
+
 // Late writes a letter about the bill, which was not paid in time.
 func (p Paper) Late(about Late) (subject, text string) {
 	d, i := p.Details, p.Details.GetInvoice()
 	l, w := lateFor(i.GetLanguage()), wordsIn(i.GetLanguage())
 	seller := d.GetParties().GetSeller()
 	host := cmp.Or(seller.GetTradeName(), seller.GetName())
+	only := about.Reseller && len(about.Projects) == 0
+	if about.Letter == billingv1.LateStep_LATE_STEP_GOES_ON && about.Reseller {
+		subject, parts := l.resellerGoesOnSubject, []string{fmt.Sprintf(l.resellerGoesOn, i.GetNumber())}
+		if !only {
+			subject, parts = fmt.Sprintf(l.goesOnSubject, strings.Join(about.Projects, ", ")), append([]string{fmt.Sprintf(l.goesOn, i.GetNumber(), l.projects(about.Projects))}, parts...)
+		}
+		return subject, spaced(write(w, host, parts...))
+	}
 	if about.Letter == billingv1.LateStep_LATE_STEP_GOES_ON {
 		return fmt.Sprintf(l.goesOnSubject, strings.Join(about.Projects, ", ")), spaced(write(w, host, fmt.Sprintf(l.goesOn, i.GetNumber(), l.projects(about.Projects))))
 	}
@@ -150,12 +199,16 @@ func (p Paper) Late(about Late) (subject, text string) {
 		head, says = l.lastSubject, l.last
 	case billingv1.LateStep_LATE_STEP_SUSPENDED:
 		head, says = l.suspendedSubject, l.suspended
+		if only {
+			head = l.resellerSuspendedSubject
+		}
 	case billingv1.LateStep_LATE_STEP_ENDS_LETTER:
 		head, says = l.endsSubject, l.suspended
 	}
 	owed := w.money(i.GetOwed())
 	parts := []string{fmt.Sprintf(says, i.GetNumber(), w.on(i.GetIssuedOn().AsTime()), w.on(i.GetDueOn().AsTime()), owed)}
 	switch {
+	case only:
 	case about.Letter == billingv1.LateStep_LATE_STEP_ENDS_LETTER && about.On != nil:
 		ends := fmt.Sprintf(l.ends, w.on(*about.On), l.projects(about.Projects))
 		if about.RemoveDays > 0 {
@@ -172,6 +225,9 @@ func (p Paper) Late(about Late) (subject, text string) {
 		}
 	case about.On != nil:
 		parts = append(parts, fmt.Sprintf(l.stops, w.on(*about.On), l.projects(about.Projects))+" "+l.means+" "+l.again)
+	}
+	if about.Reseller {
+		parts = append(parts, l.reseller(w, about, only))
 	}
 	if d.GetTakenOn() != nil {
 		parts = append(parts, fmt.Sprintf(l.retry, w.on(d.GetTakenOn().AsTime()), WayName(i.GetLanguage(), d.GetWay())))
@@ -211,6 +267,11 @@ func (r Removal) Letter() (subject, text string) {
 // UnpaidReason is what a project's people read of why it is suspended.
 func UnpaidReason(language, number string) string {
 	return fmt.Sprintf(lateFor(language).reason, number)
+}
+
+// UnpaidReseller is what the people of a reseller read of why they can change nothing.
+func UnpaidReseller(language, number string) string {
+	return fmt.Sprintf(lateFor(language).resellerWhy, number)
 }
 
 // Open is what is owed for a bill, by the bill's number.

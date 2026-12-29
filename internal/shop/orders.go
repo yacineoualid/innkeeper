@@ -453,6 +453,7 @@ func (s *Service) placed(ctx context.Context, q *db.Queries, o db.Order) (*shopv
 	out := &shopv1.PlacedOrder{
 		Number: o.Number, State: states[o.State], Host: cmp.Or(seller.TradeName, seller.LegalName), Language: o.Language, ProductName: in.Name(o.ProductID, row.Product.Name),
 		Gross: form.Message(o.Gross, o.Currency), CreatedAt: timestamppb.New(o.CreatedAt), Refusal: o.Refusal, Trial: !o.Real, Again: o.Again, HostEmail: seller.Email,
+		Reselling: row.Product.Kind == sales.KindReselling,
 	}
 	if out.Site, err = s.orderedSite(ctx, q, o); err != nil {
 		return nil, err

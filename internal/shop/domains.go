@@ -13,6 +13,7 @@ import (
 
 	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	domainv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/domain/v1"
 	shopv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/shop/v1"
@@ -366,7 +367,7 @@ func (s *Service) checkAlong(n *quote, wish *shopv1.DomainWish) error {
 
 // startAlong gives a customer the domain that they ordered with their hosting. It is registered once
 // their site is there. It returns the contract, or nil if there is no domain, and its name.
-func (s *Service) startAlong(ctx context.Context, q *db.Queries, o db.Order, main sales.Ordered, paid bool, now time.Time) (*uuid.UUID, string, error) {
+func (s *Service) startAlong(ctx context.Context, tx pgx.Tx, q *db.Queries, o db.Order, main sales.Ordered, paid bool, now time.Time) (*uuid.UUID, string, error) {
 	d, err := q.GetOrderDomain(ctx, o.ID)
 	if store.IsNotFound(err) || err == nil && main.Product.Kind == kindDomain {
 		return nil, d.Name, nil
@@ -386,7 +387,7 @@ func (s *Service) startAlong(ctx context.Context, q *db.Queries, o db.Order, mai
 		}
 		along.Voucher = &v
 	}
-	sub, err := s.cfg.Sales.StartOrdered(ctx, q, along, now)
+	sub, err := s.cfg.Sales.StartOrdered(ctx, tx, q, along, now)
 	if err != nil {
 		return nil, "", err
 	}

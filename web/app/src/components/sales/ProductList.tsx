@@ -89,6 +89,9 @@ const tones = {
 function whatItIs(p: Product): string {
   if (p.kind === ProductKind.HOSTING) return `Hosting with the plan ${p.planName}`;
   if (p.kind === ProductKind.EXTRA) return `Extra: ${extrasText(p.extras)}`;
+  if (p.kind === ProductKind.RESELLING) {
+    return `Being a reseller, with the plan for resellers ${p.resellerPlanName}`;
+  }
   return "Only on the bill";
 }
 

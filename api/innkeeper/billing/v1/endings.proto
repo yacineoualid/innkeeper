@@ -93,6 +93,10 @@ message ReadEndingResponse {
   // The domain that it is about, and until when that stays registered. Empty for none.
   string domain_name = 6;
   google.protobuf.Timestamp domain_until = 7;
+  // They are a reseller by it, and have so many customers. As long as there are some, they stay one who
+  // changes nothing.
+  bool reseller = 8;
+  uint32 reseller_customers = 9;
 }
 
 message PlanEndingRequest {

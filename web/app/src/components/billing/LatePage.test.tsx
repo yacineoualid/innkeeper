@@ -129,6 +129,17 @@ function server({
                   wait: blocked,
                 },
                 {
+                  ...customer("c10", "Rosas Agency"),
+                  invoiceId: "i10",
+                  number: "INV-10",
+                  owed: euro(4760n),
+                  dueOn: on(2027, 1, 18),
+                  next: LateStep.SECOND_LETTER,
+                  nextOn: on(2027, 1, 28),
+                  reseller: true,
+                  suspendOn: on(2027, 2, 4),
+                },
+                {
                   ...customer("c4", "Dora"),
                   invoiceId: "i4",
                   number: "INV-4",
@@ -208,6 +219,12 @@ describe("LatePage", () => {
     expect(
       (await bill("INV-8")).getByText(/by itself\. The contract ends on January 26, 2027\.$/),
     ).toBeVisible();
+    // What a reseller's customers have goes on.
+    expect(
+      (await bill("INV-10")).getByText(
+        "Next: the second letter on January 28, 2027. What they change as a reseller is suspended on February 4, 2027, if it is not paid.",
+      ),
+    ).toBeVisible();
     const over = await bill("INV-9");
     expect(over.getByText(/^What it was for ended on January 11, 2027\./)).toBeVisible();
     expect(over.queryByRole("button", { name: /^Write about|^Give more time/ })).toBeNull();
@@ -274,7 +291,7 @@ describe("LatePage", () => {
   it("says who would be written to before letters are turned on", async () => {
     const { calls, transport } = server({ letters: false });
     renderWithApi(<LatePage canManage />, transport);
-    expect(await screen.findByText(/^2 bills are late\. Their first letters would/)).toBeVisible();
+    expect(await screen.findByText(/^3 bills are late\. Their first letters would/)).toBeVisible();
     expect(screen.queryByText(/^Next:/)).toBeNull();
     const days = screen.getByLabelText("Days until the first one");
     fireEvent.change(days, { target: { value: "0" } });

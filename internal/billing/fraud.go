@@ -19,6 +19,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/billing/paper"
 	"github.com/yacineoualid/innkeeper/internal/hosting/suspend"
 	"github.com/yacineoualid/innkeeper/internal/pay"
+	resell "github.com/yacineoualid/innkeeper/internal/resellers"
 	"github.com/yacineoualid/innkeeper/internal/sales"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
 	"github.com/yacineoualid/innkeeper/internal/store"
@@ -148,6 +149,9 @@ func (s *Service) stopWarned(ctx context.Context, tx pgx.Tx, q *db.Queries, org 
 			return fmt.Errorf("suspend the projects of %s: %w", org.Name, err)
 		}
 	}
+	if err := s.stopWarnedReseller(ctx, tx, q, org, paper.WarnedReason(i.Language, *i.Number), now); err != nil {
+		return fmt.Errorf("stop %s as a reseller: %w", org.Name, err)
+	}
 	letter, err := s.warnedPaper(ctx, q, org.ID)
 	if err != nil {
 		return err
@@ -156,6 +160,20 @@ func (s *Service) stopWarned(ctx context.Context, tx pgx.Tx, q *db.Queries, org 
 	subject, text := letter.Suspended()
 	_, err = s.write(ctx, tx, q, org.ID, subject, text)
 	return err
+}
+
+// stopWarnedReseller stops somebody new as a reseller, and suspends what their customers have: whoever pays
+// with a stolen card made these up, too.
+func (s *Service) stopWarnedReseller(ctx context.Context, tx pgx.Tx, q *db.Queries, org db.Organization, reason string, now time.Time) error {
+	if _, err := q.GetReseller(ctx, org.ID); store.IsNotFound(err) || err == nil && s.cfg.Resellers == nil {
+		return nil
+	} else if err != nil {
+		return err
+	}
+	if err := s.cfg.Resellers.StopFor(ctx, tx, q, org.ID, resell.StopFraud, reason, now); err != nil {
+		return err
+	}
+	return s.cfg.Resellers.SuspendBelow(ctx, tx, q, org.ID, reason, now)
 }
 
 func (s *Service) warnedPaper(ctx context.Context, q *db.Queries, customer uuid.UUID) (paper.Warned, error) {
@@ -259,6 +277,14 @@ func (s *Service) LetWarnedGoOn(ctx context.Context, req *billingv1.LetWarnedGoO
 				return err
 			}
 			goOn = goOn || changed
+		}
+		if _, err := q.GetReseller(ctx, customer); err == nil && s.cfg.Resellers != nil {
+			if err := s.cfg.Resellers.StopFor(ctx, tx, q, customer, resell.StopFraud, "", now); err != nil {
+				return err
+			}
+			goOn = goOn || stopped
+		} else if err != nil && !store.IsNotFound(err) {
+			return err
 		}
 		if err := by.Record(ctx, q, audit.ActionFraudLetGo, "customer", customer, now, map[string]string{"customer": org.Name}); err != nil || !goOn {
 			return err

@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	salesv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1"
 	shopv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/shop/v1"
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/domains"
@@ -107,6 +108,12 @@ func (s *Service) ListGoods(ctx context.Context, req *shopv1.ListGoodsRequest) (
 	out := &shopv1.ListGoodsResponse{}
 	if out.Shop, err = s.front(ctx, q, at, c.language, buyer); err != nil {
 		return nil, s.fail(ctx, "read what is on sale", err)
+	}
+	if sold, err := q.ResellerHasProduct(ctx, c.org.ID); err != nil {
+		return nil, s.fail(ctx, "see whether they are a reseller", err)
+	} else if sold {
+		// Another plan is a change of what they have, and nothing that they order besides.
+		out.Shop.Goods = slices.DeleteFunc(out.Shop.Goods, func(g *shopv1.Goods) bool { return g.GetKind() == salesv1.ProductKind_PRODUCT_KIND_RESELLING })
 	}
 	if out.Holder, err = s.known(ctx, q, at, c); err != nil {
 		return nil, s.fail(ctx, "read who has their domains", err)

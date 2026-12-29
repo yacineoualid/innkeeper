@@ -19,6 +19,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/money"
 	"github.com/yacineoualid/innkeeper/internal/plans"
+	"github.com/yacineoualid/innkeeper/internal/resellers"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
@@ -47,6 +48,16 @@ type Config struct {
 	// Suspend gives a project a reason to be suspended, or without a text takes the one of this
 	// kind away.
 	Suspend Suspend
+	// Resellers makes whoever has a product with a plan for resellers one of them, and ends that with the
+	// product. Nil where nobody can be one.
+	Resellers Resellers
+}
+
+// Resellers is what sales needs of the resellers (ADR-0068, decision 16). The caller holds the customer.
+type Resellers interface {
+	MaySell(ctx context.Context, q *db.Queries, customer db.Organization) error
+	Sell(ctx context.Context, tx pgx.Tx, q *db.Queries, w resellers.Sold, now time.Time) error
+	Unsell(ctx context.Context, tx pgx.Tx, q *db.Queries, w resellers.Sold, now time.Time) (int64, error)
 }
 
 // Suspend gives a project a reason to be suspended, in a transaction that has its lock, or

@@ -29,7 +29,7 @@ import (
 var (
 	errNoChoice    = connect.NewError(connect.CodeFailedPrecondition, "this cannot be chosen here, or no longer: load the page again")
 	errOrderWaits  = connect.NewError(connect.CodeFailedPrecondition, "this order waits for its transfer: it can be changed once the money is here")
-	errPayFirst    = connect.NewError(connect.CodeFailedPrecondition, "a project of yours is suspended because a bill is not paid. Pay it first")
+	errPayFirst    = connect.NewError(connect.CodeFailedPrecondition, "a bill of yours is late, and what it is for is suspended. Pay it first")
 	errOnePrice    = connect.NewError(connect.CodeFailedPrecondition, "a domain costs the same each year, so there is nothing to change")
 	errSame        = connect.NewError(connect.CodeFailedPrecondition, "they have it at this price already")
 	errEndsAlready = connect.NewError(connect.CodeFailedPrecondition, "this ends, or changes, on a day that was said already: let it go on first")
@@ -98,6 +98,11 @@ func (s *Service) choice(ctx context.Context, q *db.Queries, h having, r db.Livi
 			return nil, err
 		}
 	}
+	if to.product.ResellerPlanID != nil {
+		if out.TooMuch, err = plans.TooMuchOfReseller(ctx, q, h.org.ID, *to.product.ResellerPlanID); err != nil {
+			return nil, err
+		}
+	}
 	if !atOnce || r.Subscription.BilledTo == nil {
 		return out, nil
 	}
@@ -132,14 +137,14 @@ func (s *Service) choice(ctx context.Context, q *db.Queries, h having, r db.Livi
 	return out, nil
 }
 
-// targets are what something can become: other hosting for hosting, and for the rest another
-// period of the same.
+// targets are what something can become: other hosting for hosting, another plan for a reseller, and for
+// the rest another period of the same.
 func targets(ctx context.Context, q *db.Queries, h having, r db.LivingSubscriptionsRow, staff bool) ([]target, error) {
 	ask := db.PricesToChangeToParams{Currency: r.ProductPrice.Currency, Kind: r.Kind, Shelves: []string{"on_sale"}}
 	if staff {
 		ask.Shelves = append(ask.Shelves, "on_request")
 	}
-	if r.Kind != "hosting" {
+	if r.Kind != "hosting" && r.Kind != sales.KindReselling {
 		ask.ProductID = &r.Subscription.ProductID
 	}
 	rows, err := q.PricesToChangeTo(ctx, ask)
@@ -255,7 +260,11 @@ func (s *Service) ChangeSubscription(ctx context.Context, req *billingv1.ChangeS
 			return err
 		}
 		if len(c.GetTooMuch()) > 0 && !req.GetAtOnce() {
-			return connect.NewError(connect.CodeFailedPrecondition, "the project "+r.ProjectName+" has more than "+to.product.Name+" allows: "+strings.Join(c.GetTooMuch(), "; ")+". Make room first")
+			who := "the project " + r.ProjectName + " has"
+			if r.Kind == sales.KindReselling {
+				who = "your customers have"
+			}
+			return connect.NewError(connect.CodeFailedPrecondition, who+" more than "+to.product.Name+" allows: "+strings.Join(c.GetTooMuch(), "; ")+". Make room first")
 		}
 		out.From = c.GetFrom()
 		if !atOnce {

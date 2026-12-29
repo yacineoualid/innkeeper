@@ -137,6 +137,7 @@ export function DonePage({
           language={language}
         />
       )}
+      {order.state === OrderState.ACCEPTED && order.reselling && <p>{w.access.reseller}</p>}
       {order.state === OrderState.ACCEPTED && order.registers && (
         <Registers
           domain={order.registers}
@@ -267,7 +268,7 @@ function Account({
         </a>
       ) : (
         <>
-          <p>{w.text}</p>
+          {!order.reselling && <p>{w.text}</p>}
           <p className="text-sm text-fg-muted">{w.passkey}</p>
           <Button variant="primary" busy={busy} onClick={() => void open()}>
             {w.open}

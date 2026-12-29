@@ -114,6 +114,12 @@ export function StaffEndIt({
           nothing can be added over the plan's limits.
         </p>
       )}
+      {when !== "period" && s.kind === ProductKind.RESELLING && (
+        <p>
+          They are no reseller any more then. If they still have customers, what these have goes on,
+          and the reseller can change nothing there. Then say who looks after them.
+        </p>
+      )}
       {when !== "period" && periods && (
         <Checkbox
           label="Do not pay back what was billed for the time after it"

@@ -22,6 +22,8 @@ type Withdrawal struct {
 
 	// What is what they had, and Project the one that is suspended. Empty for none.
 	What, Project string
+	// Reseller says that they were one by it.
+	Reseller bool
 	// Stops is when that is, for one that came in without a sign-in. Link is where they say that
 	// it was not them.
 	Stops time.Time
@@ -229,6 +231,9 @@ func (x Withdrawal) Done() (subject, text string) {
 			project += " " + fmt.Sprintf(w.until, in.on(*x.Until))
 		}
 		parts = append(parts, project)
+	}
+	if x.Reseller {
+		parts = append(parts, lettersFor(x.Language).endedReseller)
 	}
 	parts = append(parts, x.goes(x.Goes))
 	if x.Back.GetUnits() > 0 {

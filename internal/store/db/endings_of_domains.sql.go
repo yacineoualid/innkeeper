@@ -55,7 +55,7 @@ func (q *Queries) InsertDomainEnding(ctx context.Context, arg InsertDomainEnding
 
 const listDomainEndings = `-- name: ListDomainEndings :many
 
-SELECT e.product_id, e.name, e.registrar_id, e.place, e.cannot, e.cost_currency, e.cost_register, e.cost_renew, e.cost_move, e.cost_restore, e.cost_restore_early, e.early_days, e.restore_days, e.asks, e.signs, e.moves_by_code, e.looked_at, e.low_told_at, p.id, p.kind, p.name, p.description, p.shelf, p.plan_id, p.created_at, p.updated_at, p.by_hand, p.language, r.kind AS registrar_kind, (r.disconnected_at IS NULL)::boolean AS registrar_there,
+SELECT e.product_id, e.name, e.registrar_id, e.place, e.cannot, e.cost_currency, e.cost_register, e.cost_renew, e.cost_move, e.cost_restore, e.cost_restore_early, e.early_days, e.restore_days, e.asks, e.signs, e.moves_by_code, e.looked_at, e.low_told_at, p.id, p.kind, p.name, p.description, p.shelf, p.plan_id, p.created_at, p.updated_at, p.by_hand, p.language, p.reseller_plan_id, r.kind AS registrar_kind, (r.disconnected_at IS NULL)::boolean AS registrar_there,
     (SELECT count(*) FROM subscriptions s WHERE s.product_id = p.id AND s.ended_at IS NULL) AS living
 FROM domain_endings e JOIN products p ON p.id = e.product_id JOIN registrars r ON r.id = e.registrar_id
 WHERE $1::uuid = '00000000-0000-0000-0000-000000000000' OR e.product_id = $1
@@ -111,6 +111,7 @@ func (q *Queries) ListDomainEndings(ctx context.Context, id uuid.UUID) ([]ListDo
 			&i.Product.UpdatedAt,
 			&i.Product.ByHand,
 			&i.Product.Language,
+			&i.Product.ResellerPlanID,
 			&i.RegistrarKind,
 			&i.RegistrarThere,
 			&i.Living,
@@ -126,7 +127,7 @@ func (q *Queries) ListDomainEndings(ctx context.Context, id uuid.UUID) ([]ListDo
 }
 
 const lockDomainEnding = `-- name: LockDomainEnding :one
-SELECT e.product_id, e.name, e.registrar_id, e.place, e.cannot, e.cost_currency, e.cost_register, e.cost_renew, e.cost_move, e.cost_restore, e.cost_restore_early, e.early_days, e.restore_days, e.asks, e.signs, e.moves_by_code, e.looked_at, e.low_told_at, p.id, p.kind, p.name, p.description, p.shelf, p.plan_id, p.created_at, p.updated_at, p.by_hand, p.language FROM domain_endings e JOIN products p ON p.id = e.product_id WHERE e.product_id = $1 FOR UPDATE
+SELECT e.product_id, e.name, e.registrar_id, e.place, e.cannot, e.cost_currency, e.cost_register, e.cost_renew, e.cost_move, e.cost_restore, e.cost_restore_early, e.early_days, e.restore_days, e.asks, e.signs, e.moves_by_code, e.looked_at, e.low_told_at, p.id, p.kind, p.name, p.description, p.shelf, p.plan_id, p.created_at, p.updated_at, p.by_hand, p.language, p.reseller_plan_id FROM domain_endings e JOIN products p ON p.id = e.product_id WHERE e.product_id = $1 FOR UPDATE
 `
 
 type LockDomainEndingRow struct {
@@ -166,6 +167,7 @@ func (q *Queries) LockDomainEnding(ctx context.Context, id uuid.UUID) (LockDomai
 		&i.Product.UpdatedAt,
 		&i.Product.ByHand,
 		&i.Product.Language,
+		&i.Product.ResellerPlanID,
 	)
 	return i, err
 }

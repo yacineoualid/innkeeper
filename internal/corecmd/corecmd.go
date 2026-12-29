@@ -583,10 +583,17 @@ func newServices(ctx context.Context, o options, st *store.Store, book *brands.B
 	}, log)
 	brandSvc := brands.New(book, brands.Config{Events: runner, Domains: hostingSvc, Emails: noticeSvc.Emails, SendBackIn: backInSvc.Ask, Keyring: keyring, SendTest: noticeSvc.SendTestOf})
 	setupSvc := setup.New(st, keyring, setup.Config{PublicURL: o.publicURL, Events: runner, TryBackups: backupSvc.TryPlace, SendTestEmail: noticeSvc.SendTest, TryWatchdog: monitor.CallWatchdog}, log)
+	resellerSvc := resellers.New(st, resellers.Config{
+		Brand: brandSvc.Give, Apply: hostingSvc.ApplyLimits, Move: customerSvc.Move, Suspend: hostingSvc.Suspend, PublicURL: o.publicURL,
+		Tell: func(ctx context.Context, tx pgx.Tx, q *db.Queries, subject, text string) error {
+			_, err := noticeSvc.Send(ctx, tx, q, nil, notices.Billing, subject, text)
+			return err
+		},
+	}, log)
 	var billingSvc *billing.Service
 	salesSvc := sales.New(st, sales.Config{
 		Access: accessSvc, ProjectChanged: hostingSvc.ProjectChanged, Tell: noticeSvc.Tell, PublicURL: o.publicURL, Publish: runner.Publish, VIES: &vies.Client{URL: o.viesURL},
-		Renew: func() { billingSvc.Wake() }, Suspend: hostingSvc.Suspend,
+		Renew: func() { billingSvc.Wake() }, Suspend: hostingSvc.Suspend, Resellers: resellerSvc,
 	}, log)
 	var shopSvc *shop.Service
 	billingSvc = billing.New(st, billing.Config{
@@ -595,7 +602,7 @@ func newServices(ctx context.Context, o options, st *store.Store, book *brands.B
 		RefundFailed: func(ctx context.Context, ref uuid.UUID, problem string) error {
 			return shopSvc.RefundFailed(ctx, ref, problem)
 		},
-		Sales: salesSvc, Suspend: hostingSvc.Suspend, HasPlace: backups.HasPlace, Remove: hostingSvc.Leave, TellCustomer: noticeSvc.TellInTheirs,
+		Sales: salesSvc, Suspend: hostingSvc.Suspend, Resellers: resellerSvc, HasPlace: backups.HasPlace, Remove: hostingSvc.Leave, TellCustomer: noticeSvc.TellInTheirs,
 		Keyring: keyring, StripeURL: o.stripeURL, Rates: &ecb.Client{URL: o.ecbURL}, Emails: noticeSvc.Emails, Send: noticeSvc.Deliver, Publish: runner.Publish, PublicURL: o.publicURL, Brands: book,
 		Tell: func(ctx context.Context, tx pgx.Tx, q *db.Queries, subject, text string) (bool, error) {
 			return noticeSvc.Send(ctx, tx, q, nil, notices.Billing, subject, text)
@@ -749,7 +756,7 @@ func newServices(ctx context.Context, o options, st *store.Store, book *brands.B
 		elsewhere: elsewhere.New(st, elsewhere.Config{Brands: book, Hosting: hostingSvc, Move: customerSvc.Move}, log),
 		hooks:     hooks.New(st, hooks.Config{PublicURL: o.publicURL, Keyring: keyring, Tell: noticeSvc.TellOwners}, log),
 		jobs:      runner, nodes: nodeSvc, hosting: hostingSvc, backups: backupSvc, moves: moveSvc, setup: setupSvc, monitor: monitorSvc, firewall: firewallSvc, guard: guardSvc, quota: quotaSvc, updates: updateSvc,
-		access: accessSvc, customers: customerSvc, brands: brandSvc, resellers: resellers.New(st, resellers.Config{Brand: brandSvc.Give, Apply: hostingSvc.ApplyLimits, Move: customerSvc.Move, Suspend: hostingSvc.Suspend}, log), backIn: backInSvc, notices: noticeSvc,
+		access: accessSvc, customers: customerSvc, brands: brandSvc, resellers: resellerSvc, backIn: backInSvc, notices: noticeSvc,
 	}, nil
 }
 

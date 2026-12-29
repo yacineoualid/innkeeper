@@ -34,6 +34,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/mailer"
 	"github.com/yacineoualid/innkeeper/internal/pay"
 	"github.com/yacineoualid/innkeeper/internal/pay/stripe/stripetest"
+	"github.com/yacineoualid/innkeeper/internal/resellers"
 	"github.com/yacineoualid/innkeeper/internal/sales"
 	"github.com/yacineoualid/innkeeper/internal/secrets"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
@@ -112,9 +113,20 @@ func newShop(t *testing.T) *openShop {
 		_, err := suspend.Set(ctx, q, id, kind, reason, by, nil, now)
 		return true, err
 	}
-	h.sales = sales.New(h.st, sales.Config{Now: clock, Access: access.New(h.st, nil), PublicURL: "https://panel.example.com", Publish: publish, Suspend: stop, Renew: func() {}, ProjectChanged: func(context.Context, pgx.Tx, uuid.UUID) error { return nil }, VIES: &vies.Client{URL: office.URL}}, log)
+	resell := resellers.New(h.st, resellers.Config{
+		Now: clock, Suspend: stop, PublicURL: "https://panel.example.com",
+		Apply: func(context.Context, pgx.Tx, *db.Queries, []uuid.UUID, time.Time) error { return nil },
+		Tell: func(_ context.Context, _ pgx.Tx, _ *db.Queries, subject, text string) error {
+			h.mu.Lock()
+			defer h.mu.Unlock()
+			h.told, h.lastTold = append(h.told, subject), text
+			return nil
+		},
+	}, log)
+	h.sales = sales.New(h.st, sales.Config{Resellers: resell, Now: clock, Access: access.New(h.st, nil), PublicURL: "https://panel.example.com", Publish: publish, Suspend: stop, Renew: func() {}, ProjectChanged: func(context.Context, pgx.Tx, uuid.UUID) error { return nil }, VIES: &vies.Client{URL: office.URL}}, log)
 	h.billing = billing.New(h.st, billing.Config{
-		Now: clock, Keyring: keyring, StripeURL: service.URL, Rates: &ecb.Client{URL: bank.URL}, PublicURL: "https://panel.example.com", Sales: h.sales, Suspend: stop, Publish: publish, Emails: emails, Send: send,
+		Resellers: resell,
+		Now:       clock, Keyring: keyring, StripeURL: service.URL, Rates: &ecb.Client{URL: bank.URL}, PublicURL: "https://panel.example.com", Sales: h.sales, Suspend: stop, Publish: publish, Emails: emails, Send: send,
 		HasPlace: func(context.Context, *db.Queries) (bool, error) { return true, nil },
 		Tell: func(_ context.Context, _ pgx.Tx, _ *db.Queries, subject, text string) (bool, error) {
 			h.mu.Lock()

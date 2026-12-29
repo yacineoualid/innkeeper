@@ -219,8 +219,10 @@ SELECT s.id, s.customer_id, s.product_id, s.price_id, s.agreed_amount, s.agreed_
     r.starts_on AS rise_on, n.amount AS rise_amount, n.tax_included AS rise_tax_included,
     -- By when the registrar of a domain has to know that it goes on.
     d.ends_at AS domain_ends,
-    -- Its project is suspended because a bill is not paid, or for a warning of a bank.
-    EXISTS (SELECT 1 FROM suspensions u WHERE u.account_id = a.id AND u.kind IN ('unpaid', 'fraud'))::boolean AS unpaid,
+    -- Its project is suspended because a bill is not paid, or for a warning of a bank, or a reseller is
+    -- stopped for that.
+    (EXISTS (SELECT 1 FROM suspensions u WHERE u.account_id = a.id AND u.kind IN ('unpaid', 'fraud'))
+        OR EXISTS (SELECT 1 FROM resellers k JOIN reseller_stops u ON u.reseller_id = k.organization_id WHERE k.subscription_id = s.id AND u.kind IN ('unpaid', 'fraud')))::boolean AS unpaid,
     -- What they pay less.
     coalesce(v.code, '')::text AS voucher, coalesce(v.kind, '')::text AS voucher_kind, coalesce(v.percent, 0)::integer AS voucher_percent, coalesce(v.amount, 0)::bigint AS voucher_amount
 FROM subscriptions s
