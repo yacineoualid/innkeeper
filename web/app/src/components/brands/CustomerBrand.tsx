@@ -6,6 +6,7 @@ import { BrandService, type Customer, type NewPasskeys } from "@innkeeper/api";
 import { Button, Card, Notice, SelectField } from "@innkeeper/ui";
 import { type FormEvent, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
+import { firmName, useFirms } from "../../lib/firm.tsx";
 import { StepUpCancelled } from "../../lib/stepup.ts";
 import { useStepUp } from "../StepUp.tsx";
 import { Passkeys } from "./Brands.tsx";
@@ -35,6 +36,7 @@ export function CustomerBrand({
   const transport = useTransport();
   const stepUp = useStepUp();
   const brands = useBrands();
+  const { firms } = useFirms();
   const [to, setTo] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -43,6 +45,9 @@ export function CustomerBrand({
   const now = brands.find((b) => b.id === customer.brandId) ?? brands[0];
   const next = brands.find((b) => b.id === to);
   const called = (name = "") => name || "Your own";
+  const sells = (id?: string) => firms.find((f) => f.brands.some((b) => b.id === id));
+  const from = sells(now?.id);
+  const then = sells(next?.id);
 
   async function give(event: FormEvent) {
     event.preventDefault();
@@ -67,7 +72,7 @@ export function CustomerBrand({
   return (
     <Card
       title="Brand"
-      description={`${customer.name} knows you as ${called(now?.name)}, at ${now?.host}.`}
+      description={`${customer.name} knows you as ${called(now?.name)}, at ${now?.host}${from ? `, and buys from ${firmName(from)}` : ""}.`}
     >
       <div className="flex flex-col gap-4">
         {passkeys && <Passkeys of={passkeys} />}
@@ -92,6 +97,14 @@ export function CustomerBrand({
                 From then on, the people of {customer.name} sign in at {next.host}. Their passkeys
                 do not work there: each gets an email with a link to make a new one. Their projects
                 and sites stay as they are.
+              </Notice>
+            )}
+            {next && from?.id !== then?.id && (
+              <Notice tone="warning" title={`They buy from ${firmName(then)} there`}>
+                Contracts do not go from one firm to another. So {customer.name} can go once they
+                have no product and nothing is owed on either side. Their bills stay with{" "}
+                {firmName(from)}, and they can still read them. What they entered for their bills,
+                and their card, are asked again.
               </Notice>
             )}
             {error && <Notice tone="danger">{error}</Notice>}

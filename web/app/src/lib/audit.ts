@@ -25,6 +25,8 @@ const actions: Record<string, string> = {
   "account.address_by_program": "Email address changed by a program",
   "recovery.requested": "Way back in asked for by email",
   "sales.seller_saved": "Details of the seller saved",
+  "sales.seller_added": "Another firm that sells added",
+  "sales.seller_brand": "Another firm sells at a brand",
   "sales.product_created": "Product added",
   "sales.product_updated": "Product changed",
   "sales.product_removed": "Product removed",

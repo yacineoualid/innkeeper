@@ -513,7 +513,7 @@ func (q *Queries) LetGoOfRemovedProjects(ctx context.Context, id *uuid.UUID) err
 
 const listCustomers = `-- name: ListCustomers :many
 
-SELECT o.id, o.name, o.created_at, o.new_until, o.brand_id, o.reseller_id,
+SELECT o.id, o.name, o.created_at, o.new_until, o.brand_id, o.reseller_id, (SELECT b.seller_id FROM brands b WHERE b.id = o.brand_id)::uuid AS seller_id,
     EXISTS (SELECT 1 FROM resellers r WHERE r.organization_id = o.id)::boolean AS reseller,
     (SELECT count(*) FROM organizations c WHERE c.reseller_id = o.id)::integer AS customers,
     (SELECT count(*) FROM hosting_accounts a WHERE a.customer_id = o.id AND a.removed_at IS NULL)::integer AS projects,
@@ -532,6 +532,7 @@ type ListCustomersRow struct {
 	NewUntil   *time.Time
 	BrandID    uuid.UUID
 	ResellerID *uuid.UUID
+	SellerID   uuid.UUID
 	Reseller   bool
 	Customers  int32
 	Projects   int32
@@ -558,6 +559,7 @@ func (q *Queries) ListCustomers(ctx context.Context, ofReseller *uuid.UUID) ([]L
 			&i.NewUntil,
 			&i.BrandID,
 			&i.ResellerID,
+			&i.SellerID,
 			&i.Reseller,
 			&i.Customers,
 			&i.Projects,

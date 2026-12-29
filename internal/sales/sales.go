@@ -15,6 +15,7 @@ import (
 	salesv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1"
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1/salesv1connect"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/hosting/suspend"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/money"
@@ -51,6 +52,8 @@ type Config struct {
 	// Resellers makes whoever has a product with a plan for resellers one of them, and ends that with the
 	// product. Nil where nobody can be one.
 	Resellers Resellers
+	// Brands knows at which brand which firm sells. Nil reads them anew.
+	Brands *brands.Book
 }
 
 // Resellers is what sales needs of the resellers (ADR-0068, decision 16). The caller holds the customer.
@@ -102,6 +105,9 @@ func New(st *store.Store, cfg Config, log *slog.Logger) *Service {
 	}
 	if cfg.Access == nil {
 		cfg.Access = auth.StaffOnly{}
+	}
+	if cfg.Brands == nil {
+		cfg.Brands = brands.NewBook(st, cfg.PublicURL, log)
 	}
 	return &Service{store: st, cfg: cfg, log: log, plans: plans.New(st, plans.Config{Now: cfg.Now, ProjectChanged: cfg.ProjectChanged}, log)}
 }

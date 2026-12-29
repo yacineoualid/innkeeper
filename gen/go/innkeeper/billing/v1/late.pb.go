@@ -616,7 +616,9 @@ func (x *LeftOut) GetAt() *timestamppb.Timestamp {
 type ListLateRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Empty for all customers.
-	CustomerId    string `protobuf:"bytes,1,opt,name=customer_id,json=customerId,proto3" json:"customer_id,omitempty"`
+	CustomerId string `protobuf:"bytes,1,opt,name=customer_id,json=customerId,proto3" json:"customer_id,omitempty"`
+	// Without a customer: whose. Empty for the first firm of the host.
+	SellerId      string `protobuf:"bytes,2,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -654,6 +656,13 @@ func (*ListLateRequest) Descriptor() ([]byte, []int) {
 func (x *ListLateRequest) GetCustomerId() string {
 	if x != nil {
 		return x.CustomerId
+	}
+	return ""
+}
+
+func (x *ListLateRequest) GetSellerId() string {
+	if x != nil {
+		return x.SellerId
 	}
 	return ""
 }
@@ -766,7 +775,9 @@ func (x *ListLateResponse) GetBlocked() LateWait {
 type SaveLateRulesRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// What it says about since is not read.
-	Rules         *LateRules `protobuf:"bytes,1,opt,name=rules,proto3" json:"rules,omitempty"`
+	Rules *LateRules `protobuf:"bytes,1,opt,name=rules,proto3" json:"rules,omitempty"`
+	// Whose; empty for the first firm of the host.
+	SellerId      string `protobuf:"bytes,2,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -806,6 +817,13 @@ func (x *SaveLateRulesRequest) GetRules() *LateRules {
 		return x.Rules
 	}
 	return nil
+}
+
+func (x *SaveLateRulesRequest) GetSellerId() string {
+	if x != nil {
+		return x.SellerId
+	}
+	return ""
 }
 
 type SaveLateRulesResponse struct {
@@ -1039,7 +1057,9 @@ func (*RemindNowResponse) Descriptor() ([]byte, []int) {
 }
 
 type SayTransfersBookedRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Whose; empty for the first firm of the host.
+	SellerId      string `protobuf:"bytes,1,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1072,6 +1092,13 @@ func (x *SayTransfersBookedRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use SayTransfersBookedRequest.ProtoReflect.Descriptor instead.
 func (*SayTransfersBookedRequest) Descriptor() ([]byte, []int) {
 	return file_innkeeper_billing_v1_late_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *SayTransfersBookedRequest) GetSellerId() string {
+	if x != nil {
+		return x.SellerId
+	}
+	return ""
 }
 
 type SayTransfersBookedResponse struct {
@@ -1248,10 +1275,11 @@ const file_innkeeper_billing_v1_late_proto_rawDesc = "" +
 	"customerId\x12#\n" +
 	"\rcustomer_name\x18\x02 \x01(\tR\fcustomerName\x12\x10\n" +
 	"\x03why\x18\x03 \x01(\tR\x03why\x12*\n" +
-	"\x02at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\"8\n" +
+	"\x02at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\"[\n" +
 	"\x0fListLateRequest\x12%\n" +
-	"\vcustomer_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\n" +
-	"customerId\"\xfc\x02\n" +
+	"\vcustomer_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\rR\n" +
+	"customerId\x12!\n" +
+	"\tseller_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"\xfc\x02\n" +
 	"\x10ListLateResponse\x125\n" +
 	"\x05rules\x18\x01 \x01(\v2\x1f.innkeeper.billing.v1.LateRulesR\x05rules\x124\n" +
 	"\x05bills\x18\x02 \x03(\v2\x1e.innkeeper.billing.v1.LateBillR\x05bills\x12\x12\n" +
@@ -1260,28 +1288,30 @@ const file_innkeeper_billing_v1_late_proto_rawDesc = "" +
 	"\x06emails\x18\x05 \x01(\bR\x06emails\x12\x1c\n" +
 	"\ttransfers\x18\x06 \x01(\bR\ttransfers\x12=\n" +
 	"\ftransfers_to\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\vtransfersTo\x128\n" +
-	"\ablocked\x18\b \x01(\x0e2\x1e.innkeeper.billing.v1.LateWaitR\ablocked\"M\n" +
+	"\ablocked\x18\b \x01(\x0e2\x1e.innkeeper.billing.v1.LateWaitR\ablocked\"p\n" +
 	"\x14SaveLateRulesRequest\x125\n" +
-	"\x05rules\x18\x01 \x01(\v2\x1f.innkeeper.billing.v1.LateRulesR\x05rules\"\x17\n" +
+	"\x05rules\x18\x01 \x01(\v2\x1f.innkeeper.billing.v1.LateRulesR\x05rules\x12!\n" +
+	"\tseller_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"\x17\n" +
 	"\x15SaveLateRulesResponse\"\xa5\x01\n" +
 	"\x13GiveMoreTimeRequest\x12%\n" +
-	"\vcustomer_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\n" +
+	"\vcustomer_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\rR\n" +
 	"customerId\x12#\n" +
 	"\n" +
-	"invoice_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\fR\tinvoiceId\x120\n" +
+	"invoice_id\x18\x02 \x01(\tB\x04\x98\xf4\x18 R\tinvoiceId\x120\n" +
 	"\x05until\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x05until\x12\x10\n" +
 	"\x03why\x18\x04 \x01(\tR\x03why\"\x16\n" +
 	"\x14GiveMoreTimeResponse\"^\n" +
 	"\x10RemindNowRequest\x12%\n" +
-	"\vcustomer_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\n" +
+	"\vcustomer_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\rR\n" +
 	"customerId\x12#\n" +
 	"\n" +
-	"invoice_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\fR\tinvoiceId\"\x13\n" +
-	"\x11RemindNowResponse\"\x1b\n" +
-	"\x19SayTransfersBookedRequest\"\x1c\n" +
+	"invoice_id\x18\x02 \x01(\tB\x04\x98\xf4\x18 R\tinvoiceId\"\x13\n" +
+	"\x11RemindNowResponse\">\n" +
+	"\x19SayTransfersBookedRequest\x12!\n" +
+	"\tseller_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"\x1c\n" +
 	"\x1aSayTransfersBookedResponse\"J\n" +
 	"\x0fLeaveOutRequest\x12%\n" +
-	"\vcustomer_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\n" +
+	"\vcustomer_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\rR\n" +
 	"customerId\x12\x10\n" +
 	"\x03why\x18\x02 \x01(\tR\x03why\"\x12\n" +
 	"\x10LeaveOutResponse*\xd9\x01\n" +

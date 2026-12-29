@@ -21,6 +21,12 @@ export function OwnBills({ customerId, title }: { customerId: string; title: str
         {account.data && account.data.balances.length > 0 && (
           <BalanceText balances={account.data.balances} own />
         )}
+        {account.data?.others.map((o) => (
+          <div key={o.sellerId}>
+            <p className="text-sm font-medium">With {o.sellerName}, from before:</p>
+            <BalanceText balances={o.balances} own />
+          </div>
+        ))}
         {bills.data && bills.data.invoices.length > 0 && (
           <InvoiceTable invoices={bills.data.invoices} label={title} area="panel" />
         )}

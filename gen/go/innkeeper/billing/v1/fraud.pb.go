@@ -226,7 +226,9 @@ func (x *FraudWarning) GetDecidedBy() string {
 type ListFraudWarningsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Only those about this customer. Empty for all.
-	CustomerId    string `protobuf:"bytes,1,opt,name=customer_id,json=customerId,proto3" json:"customer_id,omitempty"`
+	CustomerId string `protobuf:"bytes,1,opt,name=customer_id,json=customerId,proto3" json:"customer_id,omitempty"`
+	// Without a customer: whose. Empty for the first firm of the host.
+	SellerId      string `protobuf:"bytes,2,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -264,6 +266,13 @@ func (*ListFraudWarningsRequest) Descriptor() ([]byte, []int) {
 func (x *ListFraudWarningsRequest) GetCustomerId() string {
 	if x != nil {
 		return x.CustomerId
+	}
+	return ""
+}
+
+func (x *ListFraudWarningsRequest) GetSellerId() string {
+	if x != nil {
+		return x.SellerId
 	}
 	return ""
 }
@@ -514,10 +523,11 @@ const file_innkeeper_billing_v1_fraud_proto_rawDesc = "" +
 	"\n" +
 	"decided_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\tdecidedAt\x12\x1d\n" +
 	"\n" +
-	"decided_by\x18\r \x01(\tR\tdecidedBy\"A\n" +
+	"decided_by\x18\r \x01(\tR\tdecidedBy\"d\n" +
 	"\x18ListFraudWarningsRequest\x12%\n" +
 	"\vcustomer_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\rR\n" +
-	"customerId\"[\n" +
+	"customerId\x12!\n" +
+	"\tseller_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"[\n" +
 	"\x19ListFraudWarningsResponse\x12>\n" +
 	"\bwarnings\x18\x01 \x03(\v2\".innkeeper.billing.v1.FraudWarningR\bwarnings\"=\n" +
 	"\x14LetWarnedGoOnRequest\x12%\n" +

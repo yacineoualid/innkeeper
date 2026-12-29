@@ -160,6 +160,14 @@ export async function place(
   await fillIn(page, o, look);
 }
 
+/** Orders a product at whoever takes nothing but transfers, up to the click on the button. */
+export async function orderByTransfer(page: Page, o: Omit<Order, "card">) {
+  await page.goto("/store?language=en");
+  await page.getByRole("link", { name: `Order ${o.product}`, exact: true }).click();
+  await page.getByRole("radio", { name: o.begins }).check();
+  await fillIn(page, { ...o, card: "" });
+}
+
 /** Enters a card into the payment service's own fields. */
 export async function enterCard(page: Page, number: string) {
   const fields = page.frameLocator('iframe[title="Secure payment input frame"]');
@@ -177,7 +185,7 @@ async function fillIn(
   await page.getByLabel("Street and number").fill("Blumenweg 3");
   await page.getByLabel("Postcode").fill("80331");
   await page.getByLabel("City", { exact: true }).fill("München");
-  await enterCard(page, o.card);
+  if (o.card) await enterCard(page, o.card);
   await look?.(page, "the page for an order");
   const ticks = page.getByRole("checkbox", { name: /^(I (agree|ask)|As the holder)/ });
   for (const box of await ticks.all()) {

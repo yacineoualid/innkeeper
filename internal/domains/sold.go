@@ -84,7 +84,7 @@ func domainMessage(r db.ListDomainsRow, c db.ContractsOfDomainsRow, unpaid bool,
 // ListSoldDomains implements the SoldDomainService.
 func (s *Service) ListSoldDomains(ctx context.Context, _ *domainv1.ListSoldDomainsRequest) (*domainv1.ListSoldDomainsResponse, error) {
 	q, now := s.store.Queries(), s.now()
-	seller, err := sellers.AskedID(ctx, q)
+	seller, err := sellers.FirstID(ctx, q)
 	if err != nil {
 		return nil, s.fail(ctx, "read who sells", err)
 	}

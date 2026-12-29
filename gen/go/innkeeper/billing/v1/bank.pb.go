@@ -321,7 +321,9 @@ type LoadBankFileRequest struct {
 	// with up to 16 MB in it, or a table.
 	Content []byte `protobuf:"bytes,1,opt,name=content,proto3" json:"content,omitempty"`
 	// Of a table.
-	Columns       *BankColumns `protobuf:"bytes,2,opt,name=columns,proto3" json:"columns,omitempty"`
+	Columns *BankColumns `protobuf:"bytes,2,opt,name=columns,proto3" json:"columns,omitempty"`
+	// Whose; empty for the first firm of the host.
+	SellerId      string `protobuf:"bytes,3,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -368,6 +370,13 @@ func (x *LoadBankFileRequest) GetColumns() *BankColumns {
 		return x.Columns
 	}
 	return nil
+}
+
+func (x *LoadBankFileRequest) GetSellerId() string {
+	if x != nil {
+		return x.SellerId
+	}
+	return ""
 }
 
 type LoadBankFileResponse struct {
@@ -613,7 +622,9 @@ func (x *BankEntry) GetPayoutId() string {
 }
 
 type ListBankEntriesRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Whose; empty for the first firm of the host.
+	SellerId      string `protobuf:"bytes,1,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -646,6 +657,13 @@ func (x *ListBankEntriesRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use ListBankEntriesRequest.ProtoReflect.Descriptor instead.
 func (*ListBankEntriesRequest) Descriptor() ([]byte, []int) {
 	return file_innkeeper_billing_v1_bank_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *ListBankEntriesRequest) GetSellerId() string {
+	if x != nil {
+		return x.SellerId
+	}
+	return ""
 }
 
 type ListBankEntriesResponse struct {
@@ -776,7 +794,9 @@ func (x *BankBooking) GetPayoutId() string {
 type BookBankEntriesRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Up to 200.
-	Bookings      []*BankBooking `protobuf:"bytes,1,rep,name=bookings,proto3" json:"bookings,omitempty"`
+	Bookings []*BankBooking `protobuf:"bytes,1,rep,name=bookings,proto3" json:"bookings,omitempty"`
+	// Whose; empty for the first firm of the host.
+	SellerId      string `protobuf:"bytes,2,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -816,6 +836,13 @@ func (x *BookBankEntriesRequest) GetBookings() []*BankBooking {
 		return x.Bookings
 	}
 	return nil
+}
+
+func (x *BookBankEntriesRequest) GetSellerId() string {
+	if x != nil {
+		return x.SellerId
+	}
+	return ""
 }
 
 type BookBankEntriesResponse struct {
@@ -1033,10 +1060,11 @@ const file_innkeeper_billing_v1_bank_proto_rawDesc = "" +
 	"\x04rows\x18\x02 \x03(\v2\x1d.innkeeper.billing.v1.BankRowR\x04rows\x12;\n" +
 	"\acolumns\x18\x03 \x01(\v2!.innkeeper.billing.v1.BankColumnsR\acolumns\"\x1f\n" +
 	"\aBankRow\x12\x14\n" +
-	"\x05cells\x18\x01 \x03(\tR\x05cells\"l\n" +
+	"\x05cells\x18\x01 \x03(\tR\x05cells\"\x8f\x01\n" +
 	"\x13LoadBankFileRequest\x12\x18\n" +
 	"\acontent\x18\x01 \x01(\fR\acontent\x12;\n" +
-	"\acolumns\x18\x02 \x01(\v2!.innkeeper.billing.v1.BankColumnsR\acolumns\"\xb0\x01\n" +
+	"\acolumns\x18\x02 \x01(\v2!.innkeeper.billing.v1.BankColumnsR\acolumns\x12!\n" +
+	"\tseller_id\x18\x03 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"\xb0\x01\n" +
 	"\x14LoadBankFileResponse\x125\n" +
 	"\x05table\x18\x01 \x01(\v2\x1f.innkeeper.billing.v1.BankTableR\x05table\x12\x14\n" +
 	"\x05added\x18\x02 \x01(\rR\x05added\x12\x14\n" +
@@ -1061,20 +1089,23 @@ const file_innkeeper_billing_v1_bank_proto_rawDesc = "" +
 	"\x05match\x18\f \x01(\x0e2\x1f.innkeeper.billing.v1.BankMatchR\x05match\x12\x18\n" +
 	"\acertain\x18\r \x01(\bR\acertain\x12-\n" +
 	"\x04owed\x18\x0e \x01(\v2\x19.innkeeper.sales.v1.MoneyR\x04owed\x12\x1b\n" +
-	"\tpayout_id\x18\x0f \x01(\tR\bpayoutId\"\x18\n" +
-	"\x16ListBankEntriesRequest\"f\n" +
+	"\tpayout_id\x18\x0f \x01(\tR\bpayoutId\";\n" +
+	"\x16ListBankEntriesRequest\x12!\n" +
+	"\tseller_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"f\n" +
 	"\x17ListBankEntriesResponse\x129\n" +
 	"\aentries\x18\x01 \x03(\v2\x1f.innkeeper.billing.v1.BankEntryR\aentries\x12\x10\n" +
 	"\x03all\x18\x02 \x01(\rR\x03all\"\x9d\x01\n" +
 	"\vBankBooking\x12\x1f\n" +
-	"\bentry_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\aentryId\x12%\n" +
-	"\vcustomer_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\fR\n" +
+	"\bentry_id\x18\x01 \x01(\tB\x04\x98\xf4\x18!R\aentryId\x12%\n" +
+	"\vcustomer_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\rR\n" +
 	"customerId\x12#\n" +
 	"\n" +
-	"invoice_id\x18\x03 \x01(\tB\x04\x98\xf4\x18\fR\tinvoiceId\x12!\n" +
-	"\tpayout_id\x18\x04 \x01(\tB\x04\x98\xf4\x18\fR\bpayoutId\"W\n" +
+	"invoice_id\x18\x03 \x01(\tB\x04\x98\xf4\x18 R\tinvoiceId\x12!\n" +
+	"\tpayout_id\x18\x04 \x01(\tB\x04\x98\xf4\x18\n" +
+	"R\bpayoutId\"z\n" +
 	"\x16BookBankEntriesRequest\x12=\n" +
-	"\bbookings\x18\x01 \x03(\v2!.innkeeper.billing.v1.BankBookingR\bbookings\"p\n" +
+	"\bbookings\x18\x01 \x03(\v2!.innkeeper.billing.v1.BankBookingR\bbookings\x12!\n" +
+	"\tseller_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"p\n" +
 	"\x17BookBankEntriesResponse\x12\x16\n" +
 	"\x06booked\x18\x01 \x01(\rR\x06booked\x12=\n" +
 	"\bproblems\x18\x02 \x03(\v2!.innkeeper.billing.v1.BankProblemR\bproblems\"B\n" +
@@ -1082,7 +1113,7 @@ const file_innkeeper_billing_v1_bank_proto_rawDesc = "" +
 	"\bentry_id\x18\x01 \x01(\tR\aentryId\x12\x18\n" +
 	"\aproblem\x18\x02 \x01(\tR\aproblem\"?\n" +
 	"\x1aSetAsideBankEntriesRequest\x12!\n" +
-	"\tentry_ids\x18\x01 \x03(\tB\x04\x98\xf4\x18\fR\bentryIds\":\n" +
+	"\tentry_ids\x18\x01 \x03(\tB\x04\x98\xf4\x18!R\bentryIds\":\n" +
 	"\x1bSetAsideBankEntriesResponse\x12\x1b\n" +
 	"\tset_aside\x18\x01 \x01(\rR\bsetAside*\xb3\x01\n" +
 	"\tBankMatch\x12\x1a\n" +

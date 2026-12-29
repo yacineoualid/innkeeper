@@ -71,6 +71,8 @@ message LoadBankFileRequest {
   bytes content = 1;
   // Of a table.
   BankColumns columns = 2;
+  // Whose; empty for the first firm of the host.
+  string seller_id = 3 [(innkeeper.options.v1.names) = NAMES_SELLER];
 }
 
 message LoadBankFileResponse {
@@ -128,7 +130,10 @@ message BankEntry {
   string payout_id = 15;
 }
 
-message ListBankEntriesRequest {}
+message ListBankEntriesRequest {
+  // Whose; empty for the first firm of the host.
+  string seller_id = 1 [(innkeeper.options.v1.names) = NAMES_SELLER];
+}
 
 message ListBankEntriesResponse {
   // Up to 200.
@@ -139,17 +144,19 @@ message ListBankEntriesResponse {
 
 // BankBooking says what an entry is.
 message BankBooking {
-  string entry_id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
-  string customer_id = 2 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string entry_id = 1 [(innkeeper.options.v1.names) = NAMES_BANK_ENTRY];
+  string customer_id = 2 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
   // Empty for the bills that are due first.
-  string invoice_id = 3 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string invoice_id = 3 [(innkeeper.options.v1.names) = NAMES_INVOICE];
   // It is this payout of the payment service, and no customer's.
-  string payout_id = 4 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string payout_id = 4 [(innkeeper.options.v1.names) = NAMES_PART];
 }
 
 message BookBankEntriesRequest {
   // Up to 200.
   repeated BankBooking bookings = 1;
+  // Whose; empty for the first firm of the host.
+  string seller_id = 2 [(innkeeper.options.v1.names) = NAMES_SELLER];
 }
 
 message BookBankEntriesResponse {
@@ -165,7 +172,7 @@ message BankProblem {
 
 message SetAsideBankEntriesRequest {
   // Up to 200.
-  repeated string entry_ids = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  repeated string entry_ids = 1 [(innkeeper.options.v1.names) = NAMES_BANK_ENTRY];
 }
 
 message SetAsideBankEntriesResponse {

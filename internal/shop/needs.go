@@ -213,7 +213,14 @@ func (n *needing) running(ctx context.Context) error {
 		words = "Innkeeper cannot send emails yet."
 	}
 	n.must(shopv1.NeedKind_NEED_KIND_EMAIL, words)
-	n.must(shopv1.NeedKind_NEED_KIND_ADDRESS, addressMissing(n.cfg.PublicURL))
+	at, words, err := n.shopAt(ctx, n.q, n.of)
+	if err != nil {
+		return err
+	}
+	if words == "" {
+		words = addressMissing(at)
+	}
+	n.must(shopv1.NeedKind_NEED_KIND_ADDRESS, words)
 	servers, err := n.q.WebServers(ctx)
 	if err != nil {
 		return err
@@ -228,6 +235,29 @@ func (n *needing) running(ctx context.Context) error {
 	}
 	n.must(shopv1.NeedKind_NEED_KIND_SERVER, words)
 	return nil
+}
+
+// shopAt is the address of the panel at which the shop of a firm is, or what keeps it from being anywhere: that
+// is up to its brands (ADR-0069). With several, it is the first one.
+func (s *Service) shopAt(ctx context.Context, q *db.Queries, seller uuid.UUID) (address, missing string, err error) {
+	if s.cfg.Brands == nil {
+		return s.cfg.PublicURL, "", nil
+	}
+	all, err := s.cfg.Brands.All(ctx, q)
+	if err != nil {
+		return "", "", err
+	}
+	missing = "This firm sells at no brand yet."
+	for _, b := range all {
+		if b.Seller != seller || b.OfReseller {
+			continue
+		}
+		if b.IsFirst() || b.ShopOpen {
+			return b.URL, "", nil
+		}
+		missing = "The shop is closed at the address of " + b.Name + ": open it there, under Brands."
+	}
+	return "", missing, nil
 }
 
 // addressMissing says what is wrong with the panel's address for people who have never been
@@ -352,8 +382,15 @@ func (s *Service) ReadShop(ctx context.Context, _ *shopv1.ReadShopRequest) (*sho
 	if err != nil {
 		return nil, s.fail(ctx, "count the orders that waited", err)
 	}
+	at, _, err := s.shopAt(ctx, q, seller)
+	if err != nil {
+		return nil, s.fail(ctx, "find out where the shop is", err)
+	}
+	if at != "" {
+		at += "/store"
+	}
 	return &shopv1.ReadShopResponse{
-		Needs: all, Ready: ready(all), Settings: set, Url: s.cfg.PublicURL + "/store", LookedAt: uint32(looked.LookedAt), LookedAtAccepted: uint32(looked.Accepted), //nolint:gosec // counted
+		Needs: all, Ready: ready(all), Settings: set, Url: at, LookedAt: uint32(looked.LookedAt), LookedAtAccepted: uint32(looked.Accepted), //nolint:gosec // counted
 	}, nil
 }
 

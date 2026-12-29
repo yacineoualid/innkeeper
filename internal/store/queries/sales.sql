@@ -11,9 +11,50 @@ SELECT s.* FROM brands b JOIN sellers s ON s.id = b.seller_id WHERE b.id = @bran
 -- Whom a customer buys from: that is up to their brand.
 SELECT s.* FROM organizations o JOIN brands b ON b.id = o.brand_id JOIN sellers s ON s.id = b.seller_id WHERE o.id = @customer_id;
 
+-- name: BrandForBill :one
+-- The brand under which a firm writes to a customer: the one by which they know it, or if they buy from another
+-- firm by now, one at which it sells. The first one if there is none any more.
+SELECT coalesce((SELECT b.id FROM brands b JOIN organizations o ON o.brand_id = b.id WHERE o.id = @customer_id::uuid AND b.seller_id = @seller_id),
+    (SELECT b.id FROM brands b WHERE b.seller_id = @seller_id AND b.removed_at IS NULL ORDER BY b.host IS NOT NULL, b.created_at, b.id LIMIT 1),
+    (SELECT b.id FROM brands b WHERE b.host IS NULL))::uuid AS brand_id;
+
 -- name: ListSellers :many
 -- All of whom somebody has said who they are, the first one first.
 SELECT * FROM sellers WHERE legal_name <> '' ORDER BY created_at, id;
+
+-- name: AllSellers :many
+-- The same with the first one also if nobody has said who that is, and with where they sell.
+SELECT s.id, coalesce(nullif(s.trade_name, ''), s.legal_name)::text AS name FROM sellers s ORDER BY s.created_at, s.id;
+
+-- name: StillBuys :one
+-- What keeps a customer with the firm from which they buy; empty for nothing.
+SELECT (CASE
+    WHEN EXISTS (SELECT 1 FROM subscriptions s WHERE s.customer_id = @customer_id::uuid AND s.ended_at IS NULL) THEN 'product'
+    WHEN EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = @customer_id::uuid AND o.state IN ('open', 'moving', 'review', 'waiting')) THEN 'order'
+    WHEN EXISTS (SELECT 1 FROM ledger_entries e WHERE e.customer_id = @customer_id::uuid AND e.account IN ('receivable', 'credit')
+        GROUP BY e.account, e.currency, e.invoice_id HAVING sum(e.amount) <> 0) THEN 'money'
+    ELSE '' END)::text AS what;
+
+-- name: ForgetBuyer :exec
+-- What a customer entered for their bills, and what the firm noted about them.
+WITH a AS (DELETE FROM buyers WHERE buyers.customer_id = @customer_id::uuid), b AS (DELETE FROM left_out WHERE left_out.customer_id = @customer_id::uuid),
+    c AS (DELETE FROM keep_links WHERE keep_links.customer_id = @customer_id::uuid AND done_at IS NULL)
+DELETE FROM billing_problems WHERE billing_problems.customer_id = @customer_id::uuid;
+
+-- name: BuysFrom :one
+-- Whether a customer buys from a firm, or has bills of it from before.
+SELECT (b.seller_id = @seller_id OR EXISTS (SELECT 1 FROM invoices i WHERE i.customer_id = o.id AND i.seller_id = @seller_id))::boolean
+FROM organizations o JOIN brands b ON b.id = o.brand_id WHERE o.id = @customer_id;
+
+-- name: OrderingAtBrand :one
+SELECT EXISTS (SELECT 1 FROM orders WHERE brand_id = @brand_id AND state IN ('open', 'moving', 'review', 'waiting'))::boolean;
+
+-- name: LockCustomersOfBrand :many
+SELECT * FROM organizations WHERE brand_id = @brand_id AND kind = 'customer' ORDER BY id FOR UPDATE;
+
+-- name: SetBrandSeller :exec
+-- The shop there is open as soon as that of the firm is.
+UPDATE brands SET seller_id = @seller_id, shop_open = true, updated_at = @now WHERE id = @id;
 
 -- name: LockSeller :one
 SELECT * FROM sellers WHERE id = @id FOR UPDATE;

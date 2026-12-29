@@ -17,7 +17,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/sales/v1/seller.proto.
  */
 export const file_innkeeper_sales_v1_seller: GenFile = /*@__PURE__*/
-  fileDesc("Ch9pbm5rZWVwZXIvc2FsZXMvdjEvc2VsbGVyLnByb3RvEhJpbm5rZWVwZXIuc2FsZXMudjEiXwoNUG9zdGFsQWRkcmVzcxINCgVsaW5lcxgBIAMoCRIQCghwb3N0Y29kZRgCIAEoCRIMCgRjaXR5GAMgASgJEg4KBnJlZ2lvbhgEIAEoCRIPCgdjb3VudHJ5GAUgASgJIlMKC0JhbmtBY2NvdW50Eg4KBmhvbGRlchgBIAEoCRIOCgZudW1iZXIYAiABKAkSEQoJYmFua19jb2RlGAMgASgJEhEKCWJhbmtfbmFtZRgEIAEoCSKpAgoGU2VsbGVyEgoKAmlkGAEgASgJEhIKCmxlZ2FsX25hbWUYAiABKAkSEgoKdHJhZGVfbmFtZRgDIAEoCRIyCgdhZGRyZXNzGAQgASgLMiEuaW5ua2VlcGVyLnNhbGVzLnYxLlBvc3RhbEFkZHJlc3MSDQoFZW1haWwYBSABKAkSDQoFcGhvbmUYBiABKAkSEgoKdGF4X251bWJlchgHIAEoCRIUCgxyZWdpc3RyYXRpb24YCCABKAkSLQoEYmFuaxgJIAEoCzIfLmlubmtlZXBlci5zYWxlcy52MS5CYW5rQWNjb3VudBIQCghjdXJyZW5jeRgKIAEoCRIuCgp1cGRhdGVkX2F0GAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCITChFSZWFkU2VsbGVyUmVxdWVzdCJAChJSZWFkU2VsbGVyUmVzcG9uc2USKgoGc2VsbGVyGAEgASgLMhouaW5ua2VlcGVyLnNhbGVzLnYxLlNlbGxlciI/ChFTYXZlU2VsbGVyUmVxdWVzdBIqCgZzZWxsZXIYASABKAsyGi5pbm5rZWVwZXIuc2FsZXMudjEuU2VsbGVyIkAKElNhdmVTZWxsZXJSZXNwb25zZRIqCgZzZWxsZXIYASABKAsyGi5pbm5rZWVwZXIuc2FsZXMudjEuU2VsbGVyIhcKFUxpc3RDdXJyZW5jaWVzUmVxdWVzdCJKChZMaXN0Q3VycmVuY2llc1Jlc3BvbnNlEjAKCmN1cnJlbmNpZXMYASADKAsyHC5pbm5rZWVwZXIuc2FsZXMudjEuQ3VycmVuY3ky7gIKDVNlbGxlclNlcnZpY2USbgoKUmVhZFNlbGxlchIlLmlubmtlZXBlci5zYWxlcy52MS5SZWFkU2VsbGVyUmVxdWVzdBomLmlubmtlZXBlci5zYWxlcy52MS5SZWFkU2VsbGVyUmVzcG9uc2UiEZACAdLzGApzYWxlcy5yZWFkEnEKClNhdmVTZWxsZXISJS5pbm5rZWVwZXIuc2FsZXMudjEuU2F2ZVNlbGxlclJlcXVlc3QaJi5pbm5rZWVwZXIuc2FsZXMudjEuU2F2ZVNlbGxlclJlc3BvbnNlIhTS8xgMc2FsZXMubWFuYWdl2PMYARJ6Cg5MaXN0Q3VycmVuY2llcxIpLmlubmtlZXBlci5zYWxlcy52MS5MaXN0Q3VycmVuY2llc1JlcXVlc3QaKi5pbm5rZWVwZXIuc2FsZXMudjEuTGlzdEN1cnJlbmNpZXNSZXNwb25zZSIRkAIB0vMYCnNhbGVzLnJlYWRC1AEKFmNvbS5pbm5rZWVwZXIuc2FsZXMudjFCC1NlbGxlclByb3RvUAFaQ2dpdGh1Yi5jb20veWFjaW5lb3VhbGlkL2lubmtlZXBlci9nZW4vZ28vaW5ua2VlcGVyL3NhbGVzL3YxO3NhbGVzdjGiAgNJU1iqAhJJbm5rZWVwZXIuU2FsZXMuVjHKAhJJbm5rZWVwZXJcU2FsZXNcVjHiAh5Jbm5rZWVwZXJcU2FsZXNcVjFcR1BCTWV0YWRhdGHqAhRJbm5rZWVwZXI6OlNhbGVzOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options, file_innkeeper_sales_v1_money]);
+  fileDesc("Ch9pbm5rZWVwZXIvc2FsZXMvdjEvc2VsbGVyLnByb3RvEhJpbm5rZWVwZXIuc2FsZXMudjEiXwoNUG9zdGFsQWRkcmVzcxINCgVsaW5lcxgBIAMoCRIQCghwb3N0Y29kZRgCIAEoCRIMCgRjaXR5GAMgASgJEg4KBnJlZ2lvbhgEIAEoCRIPCgdjb3VudHJ5GAUgASgJIlMKC0JhbmtBY2NvdW50Eg4KBmhvbGRlchgBIAEoCRIOCgZudW1iZXIYAiABKAkSEQoJYmFua19jb2RlGAMgASgJEhEKCWJhbmtfbmFtZRgEIAEoCSKvAgoGU2VsbGVyEhAKAmlkGAEgASgJQgSY9BgZEhIKCmxlZ2FsX25hbWUYAiABKAkSEgoKdHJhZGVfbmFtZRgDIAEoCRIyCgdhZGRyZXNzGAQgASgLMiEuaW5ua2VlcGVyLnNhbGVzLnYxLlBvc3RhbEFkZHJlc3MSDQoFZW1haWwYBSABKAkSDQoFcGhvbmUYBiABKAkSEgoKdGF4X251bWJlchgHIAEoCRIUCgxyZWdpc3RyYXRpb24YCCABKAkSLQoEYmFuaxgJIAEoCzIfLmlubmtlZXBlci5zYWxlcy52MS5CYW5rQWNjb3VudBIQCghjdXJyZW5jeRgKIAEoCRIuCgp1cGRhdGVkX2F0GAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJoCgtTZWxsaW5nRmlybRIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEg0KBWZpcnN0GAMgASgIEjAKBmJyYW5kcxgEIAMoCzIgLmlubmtlZXBlci5zYWxlcy52MS5TZWxsaW5nQnJhbmQiNQoMU2VsbGluZ0JyYW5kEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSCwoDdXJsGAMgASgJIhQKEkxpc3RTZWxsZXJzUmVxdWVzdCJHChNMaXN0U2VsbGVyc1Jlc3BvbnNlEjAKB3NlbGxlcnMYASADKAsyHy5pbm5rZWVwZXIuc2FsZXMudjEuU2VsbGluZ0Zpcm0iVgoQQWRkU2VsbGVyUmVxdWVzdBIqCgZzZWxsZXIYASABKAsyGi5pbm5rZWVwZXIuc2FsZXMudjEuU2VsbGVyEhYKCGJyYW5kX2lkGAIgASgJQgSY9BgMIj8KEUFkZFNlbGxlclJlc3BvbnNlEioKBnNlbGxlchgBIAEoCzIaLmlubmtlZXBlci5zYWxlcy52MS5TZWxsZXIiQwoQR2l2ZUJyYW5kUmVxdWVzdBIWCghicmFuZF9pZBgBIAEoCUIEmPQYDBIXCglzZWxsZXJfaWQYAiABKAlCBJj0GBkiEwoRR2l2ZUJyYW5kUmVzcG9uc2UiLAoRUmVhZFNlbGxlclJlcXVlc3QSFwoJc2VsbGVyX2lkGAEgASgJQgSY9BgZIkAKElJlYWRTZWxsZXJSZXNwb25zZRIqCgZzZWxsZXIYASABKAsyGi5pbm5rZWVwZXIuc2FsZXMudjEuU2VsbGVyIlgKEVNhdmVTZWxsZXJSZXF1ZXN0EioKBnNlbGxlchgBIAEoCzIaLmlubmtlZXBlci5zYWxlcy52MS5TZWxsZXISFwoJc2VsbGVyX2lkGAIgASgJQgSY9BgZIkAKElNhdmVTZWxsZXJSZXNwb25zZRIqCgZzZWxsZXIYASABKAsyGi5pbm5rZWVwZXIuc2FsZXMudjEuU2VsbGVyIhcKFUxpc3RDdXJyZW5jaWVzUmVxdWVzdCJKChZMaXN0Q3VycmVuY2llc1Jlc3BvbnNlEjAKCmN1cnJlbmNpZXMYASADKAsyHC5pbm5rZWVwZXIuc2FsZXMudjEuQ3VycmVuY3kywQUKDVNlbGxlclNlcnZpY2UScQoLTGlzdFNlbGxlcnMSJi5pbm5rZWVwZXIuc2FsZXMudjEuTGlzdFNlbGxlcnNSZXF1ZXN0GicuaW5ua2VlcGVyLnNhbGVzLnYxLkxpc3RTZWxsZXJzUmVzcG9uc2UiEZACAdLzGApzYWxlcy5yZWFkEm4KCUFkZFNlbGxlchIkLmlubmtlZXBlci5zYWxlcy52MS5BZGRTZWxsZXJSZXF1ZXN0GiUuaW5ua2VlcGVyLnNhbGVzLnYxLkFkZFNlbGxlclJlc3BvbnNlIhTS8xgMc2FsZXMubWFuYWdl2PMYARJuCglHaXZlQnJhbmQSJC5pbm5rZWVwZXIuc2FsZXMudjEuR2l2ZUJyYW5kUmVxdWVzdBolLmlubmtlZXBlci5zYWxlcy52MS5HaXZlQnJhbmRSZXNwb25zZSIU0vMYDHNhbGVzLm1hbmFnZdjzGAESbgoKUmVhZFNlbGxlchIlLmlubmtlZXBlci5zYWxlcy52MS5SZWFkU2VsbGVyUmVxdWVzdBomLmlubmtlZXBlci5zYWxlcy52MS5SZWFkU2VsbGVyUmVzcG9uc2UiEZACAdLzGApzYWxlcy5yZWFkEnEKClNhdmVTZWxsZXISJS5pbm5rZWVwZXIuc2FsZXMudjEuU2F2ZVNlbGxlclJlcXVlc3QaJi5pbm5rZWVwZXIuc2FsZXMudjEuU2F2ZVNlbGxlclJlc3BvbnNlIhTS8xgMc2FsZXMubWFuYWdl2PMYARJ6Cg5MaXN0Q3VycmVuY2llcxIpLmlubmtlZXBlci5zYWxlcy52MS5MaXN0Q3VycmVuY2llc1JlcXVlc3QaKi5pbm5rZWVwZXIuc2FsZXMudjEuTGlzdEN1cnJlbmNpZXNSZXNwb25zZSIRkAIB0vMYCnNhbGVzLnJlYWRC1AEKFmNvbS5pbm5rZWVwZXIuc2FsZXMudjFCC1NlbGxlclByb3RvUAFaQ2dpdGh1Yi5jb20veWFjaW5lb3VhbGlkL2lubmtlZXBlci9nZW4vZ28vaW5ua2VlcGVyL3NhbGVzL3YxO3NhbGVzdjGiAgNJU1iqAhJJbm5rZWVwZXIuU2FsZXMuVjHKAhJJbm5rZWVwZXJcU2FsZXNcVjHiAh5Jbm5rZWVwZXJcU2FsZXNcVjFcR1BCTWV0YWRhdGHqAhRJbm5rZWVwZXI6OlNhbGVzOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options, file_innkeeper_sales_v1_money]);
 
 /**
  * PostalAddress is one in parts, as invoices need it.
@@ -192,9 +192,188 @@ export const SellerSchema: GenMessage<Seller> = /*@__PURE__*/
   messageDesc(file_innkeeper_sales_v1_seller, 2);
 
 /**
+ * SellingFirm is one of the firms that sell here.
+ *
+ * @generated from message innkeeper.sales.v1.SellingFirm
+ */
+export type SellingFirm = Message<"innkeeper.sales.v1.SellingFirm"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * What people know it by; empty as long as nobody has said who the first one is.
+   *
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * Whether it is the first one, which is there from the start. Only that one sells domains.
+   *
+   * @generated from field: bool first = 3;
+   */
+  first: boolean;
+
+  /**
+   * The brands at which it sells; none for one that sells nothing any more.
+   *
+   * @generated from field: repeated innkeeper.sales.v1.SellingBrand brands = 4;
+   */
+  brands: SellingBrand[];
+};
+
+/**
+ * Describes the message innkeeper.sales.v1.SellingFirm.
+ * Use `create(SellingFirmSchema)` to create a new message.
+ */
+export const SellingFirmSchema: GenMessage<SellingFirm> = /*@__PURE__*/
+  messageDesc(file_innkeeper_sales_v1_seller, 3);
+
+/**
+ * @generated from message innkeeper.sales.v1.SellingBrand
+ */
+export type SellingBrand = Message<"innkeeper.sales.v1.SellingBrand"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * The address of its panel, and of its shop.
+   *
+   * @generated from field: string url = 3;
+   */
+  url: string;
+};
+
+/**
+ * Describes the message innkeeper.sales.v1.SellingBrand.
+ * Use `create(SellingBrandSchema)` to create a new message.
+ */
+export const SellingBrandSchema: GenMessage<SellingBrand> = /*@__PURE__*/
+  messageDesc(file_innkeeper_sales_v1_seller, 4);
+
+/**
+ * @generated from message innkeeper.sales.v1.ListSellersRequest
+ */
+export type ListSellersRequest = Message<"innkeeper.sales.v1.ListSellersRequest"> & {
+};
+
+/**
+ * Describes the message innkeeper.sales.v1.ListSellersRequest.
+ * Use `create(ListSellersRequestSchema)` to create a new message.
+ */
+export const ListSellersRequestSchema: GenMessage<ListSellersRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_sales_v1_seller, 5);
+
+/**
+ * @generated from message innkeeper.sales.v1.ListSellersResponse
+ */
+export type ListSellersResponse = Message<"innkeeper.sales.v1.ListSellersResponse"> & {
+  /**
+   * @generated from field: repeated innkeeper.sales.v1.SellingFirm sellers = 1;
+   */
+  sellers: SellingFirm[];
+};
+
+/**
+ * Describes the message innkeeper.sales.v1.ListSellersResponse.
+ * Use `create(ListSellersResponseSchema)` to create a new message.
+ */
+export const ListSellersResponseSchema: GenMessage<ListSellersResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_sales_v1_seller, 6);
+
+/**
+ * @generated from message innkeeper.sales.v1.AddSellerRequest
+ */
+export type AddSellerRequest = Message<"innkeeper.sales.v1.AddSellerRequest"> & {
+  /**
+   * @generated from field: innkeeper.sales.v1.Seller seller = 1;
+   */
+  seller?: Seller | undefined;
+
+  /**
+   * @generated from field: string brand_id = 2;
+   */
+  brandId: string;
+};
+
+/**
+ * Describes the message innkeeper.sales.v1.AddSellerRequest.
+ * Use `create(AddSellerRequestSchema)` to create a new message.
+ */
+export const AddSellerRequestSchema: GenMessage<AddSellerRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_sales_v1_seller, 7);
+
+/**
+ * @generated from message innkeeper.sales.v1.AddSellerResponse
+ */
+export type AddSellerResponse = Message<"innkeeper.sales.v1.AddSellerResponse"> & {
+  /**
+   * @generated from field: innkeeper.sales.v1.Seller seller = 1;
+   */
+  seller?: Seller | undefined;
+};
+
+/**
+ * Describes the message innkeeper.sales.v1.AddSellerResponse.
+ * Use `create(AddSellerResponseSchema)` to create a new message.
+ */
+export const AddSellerResponseSchema: GenMessage<AddSellerResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_sales_v1_seller, 8);
+
+/**
+ * @generated from message innkeeper.sales.v1.GiveBrandRequest
+ */
+export type GiveBrandRequest = Message<"innkeeper.sales.v1.GiveBrandRequest"> & {
+  /**
+   * @generated from field: string brand_id = 1;
+   */
+  brandId: string;
+
+  /**
+   * @generated from field: string seller_id = 2;
+   */
+  sellerId: string;
+};
+
+/**
+ * Describes the message innkeeper.sales.v1.GiveBrandRequest.
+ * Use `create(GiveBrandRequestSchema)` to create a new message.
+ */
+export const GiveBrandRequestSchema: GenMessage<GiveBrandRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_sales_v1_seller, 9);
+
+/**
+ * @generated from message innkeeper.sales.v1.GiveBrandResponse
+ */
+export type GiveBrandResponse = Message<"innkeeper.sales.v1.GiveBrandResponse"> & {
+};
+
+/**
+ * Describes the message innkeeper.sales.v1.GiveBrandResponse.
+ * Use `create(GiveBrandResponseSchema)` to create a new message.
+ */
+export const GiveBrandResponseSchema: GenMessage<GiveBrandResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_sales_v1_seller, 10);
+
+/**
  * @generated from message innkeeper.sales.v1.ReadSellerRequest
  */
 export type ReadSellerRequest = Message<"innkeeper.sales.v1.ReadSellerRequest"> & {
+  /**
+   * Whose; empty for the first firm of the host.
+   *
+   * @generated from field: string seller_id = 1;
+   */
+  sellerId: string;
 };
 
 /**
@@ -202,7 +381,7 @@ export type ReadSellerRequest = Message<"innkeeper.sales.v1.ReadSellerRequest"> 
  * Use `create(ReadSellerRequestSchema)` to create a new message.
  */
 export const ReadSellerRequestSchema: GenMessage<ReadSellerRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_sales_v1_seller, 3);
+  messageDesc(file_innkeeper_sales_v1_seller, 11);
 
 /**
  * @generated from message innkeeper.sales.v1.ReadSellerResponse
@@ -222,18 +401,25 @@ export type ReadSellerResponse = Message<"innkeeper.sales.v1.ReadSellerResponse"
  * Use `create(ReadSellerResponseSchema)` to create a new message.
  */
 export const ReadSellerResponseSchema: GenMessage<ReadSellerResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_sales_v1_seller, 4);
+  messageDesc(file_innkeeper_sales_v1_seller, 12);
 
 /**
  * @generated from message innkeeper.sales.v1.SaveSellerRequest
  */
 export type SaveSellerRequest = Message<"innkeeper.sales.v1.SaveSellerRequest"> & {
   /**
-   * The ID is not needed: there is one seller.
+   * Its ID says whose, too.
    *
    * @generated from field: innkeeper.sales.v1.Seller seller = 1;
    */
   seller?: Seller | undefined;
+
+  /**
+   * Whose; empty for the first firm of the host.
+   *
+   * @generated from field: string seller_id = 2;
+   */
+  sellerId: string;
 };
 
 /**
@@ -241,7 +427,7 @@ export type SaveSellerRequest = Message<"innkeeper.sales.v1.SaveSellerRequest"> 
  * Use `create(SaveSellerRequestSchema)` to create a new message.
  */
 export const SaveSellerRequestSchema: GenMessage<SaveSellerRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_sales_v1_seller, 5);
+  messageDesc(file_innkeeper_sales_v1_seller, 13);
 
 /**
  * @generated from message innkeeper.sales.v1.SaveSellerResponse
@@ -258,7 +444,7 @@ export type SaveSellerResponse = Message<"innkeeper.sales.v1.SaveSellerResponse"
  * Use `create(SaveSellerResponseSchema)` to create a new message.
  */
 export const SaveSellerResponseSchema: GenMessage<SaveSellerResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_sales_v1_seller, 6);
+  messageDesc(file_innkeeper_sales_v1_seller, 14);
 
 /**
  * @generated from message innkeeper.sales.v1.ListCurrenciesRequest
@@ -271,7 +457,7 @@ export type ListCurrenciesRequest = Message<"innkeeper.sales.v1.ListCurrenciesRe
  * Use `create(ListCurrenciesRequestSchema)` to create a new message.
  */
 export const ListCurrenciesRequestSchema: GenMessage<ListCurrenciesRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_sales_v1_seller, 7);
+  messageDesc(file_innkeeper_sales_v1_seller, 15);
 
 /**
  * @generated from message innkeeper.sales.v1.ListCurrenciesResponse
@@ -288,16 +474,50 @@ export type ListCurrenciesResponse = Message<"innkeeper.sales.v1.ListCurrenciesR
  * Use `create(ListCurrenciesResponseSchema)` to create a new message.
  */
 export const ListCurrenciesResponseSchema: GenMessage<ListCurrenciesResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_sales_v1_seller, 8);
+  messageDesc(file_innkeeper_sales_v1_seller, 16);
 
 /**
  * SellerService is about who sells: the business behind the installation, as its
- * invoices will name it (ADR-0045, decisions 5 and 6). FailedPrecondition where nothing
- * is sold, as on a personal server.
+ * invoices will name it (ADR-0045, decisions 5 and 6), and other firms that sell on the same
+ * server (ADR-0069). FailedPrecondition where nothing is sold, as on a personal server.
  *
  * @generated from service innkeeper.sales.v1.SellerService
  */
 export const SellerService: GenService<{
+  /**
+   * ListSellers returns the firms of the host that sell here, the first one first.
+   *
+   * @generated from rpc innkeeper.sales.v1.SellerService.ListSellers
+   */
+  listSellers: {
+    methodKind: "unary";
+    input: typeof ListSellersRequestSchema;
+    output: typeof ListSellersResponseSchema;
+  },
+  /**
+   * AddSeller adds a firm, which sells at a brand from now on. FailedPrecondition says what is in the
+   * way, as for GiveBrand.
+   *
+   * @generated from rpc innkeeper.sales.v1.SellerService.AddSeller
+   */
+  addSeller: {
+    methodKind: "unary";
+    input: typeof AddSellerRequestSchema;
+    output: typeof AddSellerResponseSchema;
+  },
+  /**
+   * GiveBrand has another firm sell at a brand. Contracts do not go from firm to firm, so
+   * FailedPrecondition as long as somebody there has a product, a domain or an order, or money is owed.
+   * What its customers entered for their bills is forgotten, and asked anew. Not for the first brand,
+   * where the first firm sells.
+   *
+   * @generated from rpc innkeeper.sales.v1.SellerService.GiveBrand
+   */
+  giveBrand: {
+    methodKind: "unary";
+    input: typeof GiveBrandRequestSchema;
+    output: typeof GiveBrandResponseSchema;
+  },
   /**
    * ReadSeller returns the seller, or what the setup knows of it as long as nobody
    * saved it.

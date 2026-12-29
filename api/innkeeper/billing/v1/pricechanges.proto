@@ -41,9 +41,9 @@ service PriceChangeService {
 
 message StartPriceChangeRequest {
   // At which they have it.
-  string from_price_id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string from_price_id = 1 [(innkeeper.options.v1.names) = NAMES_PRICE];
   // One of the same product that is offered now.
-  string to_price_id = 2 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string to_price_id = 2 [(innkeeper.options.v1.names) = NAMES_PRICE];
   google.protobuf.Timestamp starts_on = 3;
   // They pay the old price until they agree. Without it, they are told, and can leave.
   // Consumers of a seller in Germany or Austria are asked in any case, as there is no other
@@ -60,7 +60,10 @@ message StartPriceChangeResponse {
   uint32 left_out = 3;
 }
 
-message ListPriceChangesRequest {}
+message ListPriceChangesRequest {
+  // Whose; empty for the first firm of the host.
+  string seller_id = 1 [(innkeeper.options.v1.names) = NAMES_SELLER];
+}
 
 // NoAgreement is somebody who said no, or nothing yet.
 message NoAgreement {
@@ -94,7 +97,7 @@ message ListPriceChangesResponse {
 }
 
 message StopPriceChangeRequest {
-  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_PRICE_CHANGE];
 }
 
 message StopPriceChangeResponse {}
@@ -112,6 +115,8 @@ message SaveRemindersRequest {
   uint32 days = 1;
   // Consumers hear of their shorter things twice a year.
   bool short = 2;
+  // Whose; empty for the first firm of the host.
+  string seller_id = 3 [(innkeeper.options.v1.names) = NAMES_SELLER];
 }
 
 message SaveRemindersResponse {}

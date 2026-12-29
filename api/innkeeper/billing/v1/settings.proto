@@ -47,7 +47,10 @@ message BillingSettings {
   string time_zone = 7;
 }
 
-message ReadBillingSettingsRequest {}
+message ReadBillingSettingsRequest {
+  // Whose; empty for the first firm of the host.
+  string seller_id = 1 [(innkeeper.options.v1.names) = NAMES_SELLER];
+}
 
 message ReadBillingSettingsResponse {
   BillingSettings settings = 1;
@@ -69,6 +72,8 @@ message CountryRule {
 
 message SaveBillingSettingsRequest {
   BillingSettings settings = 1;
+  // Whose; empty for the first firm of the host.
+  string seller_id = 2 [(innkeeper.options.v1.names) = NAMES_SELLER];
 }
 
 message SaveBillingSettingsResponse {

@@ -6,14 +6,28 @@ import { type NewSiteDomain, SiteAddressService } from "@innkeeper/api";
 import { Badge, Button, Card, Field, Notice } from "@innkeeper/ui";
 import { type FormEvent, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
+import { ForFirm, firmName, useFirms } from "../../lib/firm.tsx";
 import { formatTime, sentence } from "../../lib/format.ts";
+import { Feature, useInstallation } from "../../lib/setup.ts";
+
+/** The domains below which new sites have their first address, one for each firm that sells here. */
+export function NewSites({ canManage }: { canManage: boolean }) {
+  const sells = useInstallation().data?.features.includes(Feature.Commerce) ?? false;
+  const { firms } = useFirms(sells);
+  if (firms.length === 0) return <NewSitesOf canManage={canManage} />;
+  return firms.map((f) => (
+    <ForFirm key={f.id} id={f.id}>
+      <NewSitesOf canManage={canManage} of={firmName(f)} />
+    </ForFirm>
+  ));
+}
 
 /** The domain below which new sites have their first address (ADR-0051, decision 22). */
-export function NewSites({ canManage }: { canManage: boolean }) {
-  const { data, error, refetch } = useQuery(SiteAddressService.method.getNewSiteDomain);
+function NewSitesOf({ canManage, of }: { canManage: boolean; of?: string }) {
+  const { data, error, refetch } = useQuery(SiteAddressService.method.getNewSiteDomain, {});
   return (
     <Card
-      title="Addresses for new sites"
+      title={of ? `Addresses for new sites of ${of}` : "Addresses for new sites"}
       description="Until a site has a domain of its own, it is at one that Innkeeper gives it."
     >
       {error && <Notice tone="danger">{errorMessage(error)}</Notice>}

@@ -127,12 +127,13 @@ func (q *Queries) InsertFollower(ctx context.Context, arg InsertFollowerParams) 
 const pricesToChangeTo = `-- name: PricesToChangeTo :many
 SELECT c.id, c.product_id, c.currency, c.period, c.amount, c.setup, c.tax_included, c.created_at, c.ended_at, p.id, p.kind, p.name, p.description, p.shelf, p.plan_id, p.created_at, p.updated_at, p.by_hand, p.language, p.reseller_plan_id, p.seller_id, coalesce(l.name, '')::text AS plan_name
 FROM product_prices c JOIN products p ON p.id = c.product_id LEFT JOIN plans l ON l.id = p.plan_id
-WHERE c.ended_at IS NULL AND c.currency = $1 AND c.period <> 'once' AND p.kind = $2 AND p.shelf = ANY ($3::text[])
-    AND ($4::uuid IS NULL OR p.id = $4)
+WHERE p.seller_id = $1 AND c.ended_at IS NULL AND c.currency = $2 AND c.period <> 'once' AND p.kind = $3 AND p.shelf = ANY ($4::text[])
+    AND ($5::uuid IS NULL OR p.id = $5)
 ORDER BY c.amount, lower(p.name), c.id
 `
 
 type PricesToChangeToParams struct {
+	SellerID  uuid.UUID
 	Currency  string
 	Kind      string
 	Shelves   []string
@@ -145,9 +146,10 @@ type PricesToChangeToRow struct {
 	PlanName     string
 }
 
-// What of a kind is offered in a currency, or of one product: the cheapest first.
+// What of a kind a seller offers in a currency, or of one product: the cheapest first.
 func (q *Queries) PricesToChangeTo(ctx context.Context, arg PricesToChangeToParams) ([]PricesToChangeToRow, error) {
 	rows, err := q.db.Query(ctx, pricesToChangeTo,
+		arg.SellerID,
 		arg.Currency,
 		arg.Kind,
 		arg.Shelves,

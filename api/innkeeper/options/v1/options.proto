@@ -117,6 +117,28 @@ enum Names {
   // of the reseller who looks after the customer.
   NAMES_TICKET = 23;
   NAMES_TICKET_MESSAGE = 24;
+  // A firm that sells here (ADR-0069). A request about what is sold names one, or something of one, or
+  // a customer, who buys from one. Without any of these, it is about the first firm of the host.
+  NAMES_SELLER = 25;
+  // What belongs to one firm that sells.
+  NAMES_PRODUCT = 26;
+  NAMES_PRICE = 27;
+  NAMES_VOUCHER = 28;
+  NAMES_TERMS = 29;
+  NAMES_TAX_RATE = 30;
+  // A product that a customer has.
+  NAMES_SUBSCRIPTION = 31;
+  // A bill, or a credit note.
+  NAMES_INVOICE = 32;
+  // Money that the bank says has come.
+  NAMES_BANK_ENTRY = 33;
+  // An order in the shop.
+  NAMES_ORDER = 34;
+  NAMES_CANCELLATION = 35;
+  NAMES_WITHDRAWAL = 36;
+  NAMES_PRICE_CHANGE = 37;
+  // Somebody whom a firm does not want as a customer.
+  NAMES_UNWELCOME = 38;
 }
 
 extend google.protobuf.FieldOptions {

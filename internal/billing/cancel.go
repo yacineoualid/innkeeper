@@ -316,7 +316,7 @@ func (s *Service) enter(ctx context.Context, id uuid.UUID) error {
 			return nil
 		}
 		c.Language = paper.Usual
-		return s.tell(ctx, tx, q, "Innkeeper: a cancellation needs you",
+		return s.tell(ctx, tx, q, c.SellerID, "Innkeeper: a cancellation needs you",
 			"Somebody cancelled a contract without signing in, and Innkeeper cannot tell which one, it is for a good cause, or bills wait after a restore. They got a confirmation, and wait for the day on which it ends. The page says what to do:\n\n"+
 				s.cfg.PublicURL+"/console/sales/renewals\n\n"+receipt(c, db.Seller{}, settings{}).Lines())
 	})

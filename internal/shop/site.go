@@ -202,7 +202,7 @@ func (s *Service) waitForSite(ctx context.Context, o db.Order, problem string, f
 		if problem != "" {
 			why = "This keeps it: " + problem
 		}
-		return s.cfg.Billing.Tell(ctx, tx, q, "A customer waits for the site of the order "+o.Number,
+		return s.cfg.Billing.Tell(ctx, tx, q, o.SellerID, "A customer waits for the site of the order "+o.Number,
 			fmt.Sprintf("The order %s was paid %d minutes ago, and its site is not there yet. %s\n\nInnkeeper goes on trying. The customer reads that it takes longer, and that you know of it. The orders: %s/console/sales/shop\n", o.Number, int(waited.Minutes()), why, s.cfg.PublicURL))
 	})
 }
@@ -333,7 +333,7 @@ func (s *Service) siteReady(ctx context.Context, o db.Order, there bool) error {
 			return err
 		}
 		if leftOut != "" {
-			if err := s.cfg.Billing.Tell(ctx, tx, q, "The domain of the order "+o.Number+" could not be added",
+			if err := s.cfg.Billing.Tell(ctx, tx, q, o.SellerID, "The domain of the order "+o.Number+" could not be added",
 				fmt.Sprintf("Whoever placed the order %s entered the domain %s, and their site did not get it: %s.\n\nThe site is there without it. If the domain is theirs, add it to the site yourself.\n", o.Number, o.Domain, strings.TrimSuffix(leftOut, "."))); err != nil {
 				return err
 			}

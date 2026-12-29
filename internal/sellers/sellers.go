@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -61,16 +62,13 @@ func ByID(ctx context.Context, q *db.Queries, id uuid.UUID) (db.Seller, error) {
 	return said(q.GetSellerByID(ctx, id))
 }
 
-type asked struct{}
+// Ask returns a context in which somebody of the staff looks at a seller, as if their call named that one.
+func Ask(ctx context.Context, seller uuid.UUID) context.Context { return auth.WithSeller(ctx, seller) }
 
-// Ask returns a context in which somebody of the staff looks at a seller. Without it, that is the first one.
-func Ask(ctx context.Context, seller uuid.UUID) context.Context {
-	return context.WithValue(ctx, asked{}, seller)
-}
-
-// Asked returns the one whom somebody of the staff looks at.
+// Asked returns the one whom a call of the staff is about: the one that it names, by itself or by something of
+// theirs, and otherwise the first one.
 func Asked(ctx context.Context, q *db.Queries) (db.Seller, error) {
-	if id, ok := ctx.Value(asked{}).(uuid.UUID); ok {
+	if id, ok := auth.SellerFrom(ctx); ok {
 		return ByID(ctx, q, id)
 	}
 	return First(ctx, q)
@@ -78,7 +76,7 @@ func Asked(ctx context.Context, q *db.Queries) (db.Seller, error) {
 
 // AskedID is the same, also if nobody has said who that is: what they sell can be there before.
 func AskedID(ctx context.Context, q *db.Queries) (uuid.UUID, error) {
-	if id, ok := ctx.Value(asked{}).(uuid.UUID); ok {
+	if id, ok := auth.SellerFrom(ctx); ok {
 		return id, nil
 	}
 	return FirstID(ctx, q)

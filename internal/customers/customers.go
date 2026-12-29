@@ -153,7 +153,7 @@ func (s *Service) ListCustomers(ctx context.Context, req *customerv1.ListCustome
 	for _, r := range rows {
 		out.Customers = append(out.Customers, &customerv1.Customer{
 			Id: r.ID.String(), Name: r.Name, CreatedAt: timestamppb.New(r.CreatedAt), Projects: r.Projects, People: r.People, Owners: r.Owners, BrandId: r.BrandID.String(),
-			Reseller: r.Reseller, Customers: r.Customers,
+			Reseller: r.Reseller, Customers: r.Customers, SellerId: r.SellerID.String(),
 		})
 		if r.ResellerID != nil {
 			out.Customers[len(out.Customers)-1].ResellerId = r.ResellerID.String()
@@ -216,7 +216,8 @@ func (s *Service) CreateCustomer(ctx context.Context, req *customerv1.CreateCust
 			// They know the host by the name by which the reseller does.
 			brand, details["reseller"] = r.BrandID, r.Name
 		}
-		if b, err := q.LockBrand(ctx, brand); store.IsNotFound(err) || err == nil && b.ResellerID != nil && of == nil {
+		b, err := q.LockBrand(ctx, brand)
+		if store.IsNotFound(err) || err == nil && b.ResellerID != nil && of == nil {
 			return errNoBrand // or it is a reseller's, and so for their customers
 		} else if err != nil {
 			return err
@@ -238,7 +239,7 @@ func (s *Service) CreateCustomer(ctx context.Context, req *customerv1.CreateCust
 		if err := s.record(ctx, q, by, audit.ActionCustomerCreated, "customer", org.ID, details); err != nil {
 			return err
 		}
-		out.Customer = &customerv1.Customer{Id: org.ID.String(), Name: name, CreatedAt: timestamppb.New(org.CreatedAt), BrandId: brand.String(), ResellerId: req.GetResellerId()}
+		out.Customer = &customerv1.Customer{Id: org.ID.String(), Name: name, CreatedAt: timestamppb.New(org.CreatedAt), BrandId: brand.String(), ResellerId: req.GetResellerId(), SellerId: b.SellerID.String()}
 		out.Invitation, out.Url, err = s.invite(ctx, tx, q, by, place{org: org}, req.GetOwnerEmail(), auth.CustomerOwner)
 		return err
 	}

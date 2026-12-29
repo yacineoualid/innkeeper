@@ -313,15 +313,414 @@ func (x *Seller) GetUpdatedAt() *timestamppb.Timestamp {
 	return nil
 }
 
-type ReadSellerRequest struct {
+// SellingFirm is one of the firms that sell here.
+type SellingFirm struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// What people know it by; empty as long as nobody has said who the first one is.
+	Name string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// Whether it is the first one, which is there from the start. Only that one sells domains.
+	First bool `protobuf:"varint,3,opt,name=first,proto3" json:"first,omitempty"`
+	// The brands at which it sells; none for one that sells nothing any more.
+	Brands        []*SellingBrand `protobuf:"bytes,4,rep,name=brands,proto3" json:"brands,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SellingFirm) Reset() {
+	*x = SellingFirm{}
+	mi := &file_innkeeper_sales_v1_seller_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SellingFirm) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SellingFirm) ProtoMessage() {}
+
+func (x *SellingFirm) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_sales_v1_seller_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SellingFirm.ProtoReflect.Descriptor instead.
+func (*SellingFirm) Descriptor() ([]byte, []int) {
+	return file_innkeeper_sales_v1_seller_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *SellingFirm) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *SellingFirm) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *SellingFirm) GetFirst() bool {
+	if x != nil {
+		return x.First
+	}
+	return false
+}
+
+func (x *SellingFirm) GetBrands() []*SellingBrand {
+	if x != nil {
+		return x.Brands
+	}
+	return nil
+}
+
+type SellingBrand struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name  string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// The address of its panel, and of its shop.
+	Url           string `protobuf:"bytes,3,opt,name=url,proto3" json:"url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SellingBrand) Reset() {
+	*x = SellingBrand{}
+	mi := &file_innkeeper_sales_v1_seller_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SellingBrand) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SellingBrand) ProtoMessage() {}
+
+func (x *SellingBrand) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_sales_v1_seller_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SellingBrand.ProtoReflect.Descriptor instead.
+func (*SellingBrand) Descriptor() ([]byte, []int) {
+	return file_innkeeper_sales_v1_seller_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *SellingBrand) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *SellingBrand) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *SellingBrand) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+type ListSellersRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListSellersRequest) Reset() {
+	*x = ListSellersRequest{}
+	mi := &file_innkeeper_sales_v1_seller_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListSellersRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListSellersRequest) ProtoMessage() {}
+
+func (x *ListSellersRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_sales_v1_seller_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListSellersRequest.ProtoReflect.Descriptor instead.
+func (*ListSellersRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_sales_v1_seller_proto_rawDescGZIP(), []int{5}
+}
+
+type ListSellersResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Sellers       []*SellingFirm         `protobuf:"bytes,1,rep,name=sellers,proto3" json:"sellers,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListSellersResponse) Reset() {
+	*x = ListSellersResponse{}
+	mi := &file_innkeeper_sales_v1_seller_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListSellersResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListSellersResponse) ProtoMessage() {}
+
+func (x *ListSellersResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_sales_v1_seller_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListSellersResponse.ProtoReflect.Descriptor instead.
+func (*ListSellersResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_sales_v1_seller_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *ListSellersResponse) GetSellers() []*SellingFirm {
+	if x != nil {
+		return x.Sellers
+	}
+	return nil
+}
+
+type AddSellerRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Seller        *Seller                `protobuf:"bytes,1,opt,name=seller,proto3" json:"seller,omitempty"`
+	BrandId       string                 `protobuf:"bytes,2,opt,name=brand_id,json=brandId,proto3" json:"brand_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AddSellerRequest) Reset() {
+	*x = AddSellerRequest{}
+	mi := &file_innkeeper_sales_v1_seller_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AddSellerRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AddSellerRequest) ProtoMessage() {}
+
+func (x *AddSellerRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_sales_v1_seller_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AddSellerRequest.ProtoReflect.Descriptor instead.
+func (*AddSellerRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_sales_v1_seller_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *AddSellerRequest) GetSeller() *Seller {
+	if x != nil {
+		return x.Seller
+	}
+	return nil
+}
+
+func (x *AddSellerRequest) GetBrandId() string {
+	if x != nil {
+		return x.BrandId
+	}
+	return ""
+}
+
+type AddSellerResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Seller        *Seller                `protobuf:"bytes,1,opt,name=seller,proto3" json:"seller,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AddSellerResponse) Reset() {
+	*x = AddSellerResponse{}
+	mi := &file_innkeeper_sales_v1_seller_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AddSellerResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AddSellerResponse) ProtoMessage() {}
+
+func (x *AddSellerResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_sales_v1_seller_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AddSellerResponse.ProtoReflect.Descriptor instead.
+func (*AddSellerResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_sales_v1_seller_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *AddSellerResponse) GetSeller() *Seller {
+	if x != nil {
+		return x.Seller
+	}
+	return nil
+}
+
+type GiveBrandRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	BrandId       string                 `protobuf:"bytes,1,opt,name=brand_id,json=brandId,proto3" json:"brand_id,omitempty"`
+	SellerId      string                 `protobuf:"bytes,2,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GiveBrandRequest) Reset() {
+	*x = GiveBrandRequest{}
+	mi := &file_innkeeper_sales_v1_seller_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GiveBrandRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GiveBrandRequest) ProtoMessage() {}
+
+func (x *GiveBrandRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_sales_v1_seller_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GiveBrandRequest.ProtoReflect.Descriptor instead.
+func (*GiveBrandRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_sales_v1_seller_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *GiveBrandRequest) GetBrandId() string {
+	if x != nil {
+		return x.BrandId
+	}
+	return ""
+}
+
+func (x *GiveBrandRequest) GetSellerId() string {
+	if x != nil {
+		return x.SellerId
+	}
+	return ""
+}
+
+type GiveBrandResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GiveBrandResponse) Reset() {
+	*x = GiveBrandResponse{}
+	mi := &file_innkeeper_sales_v1_seller_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GiveBrandResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GiveBrandResponse) ProtoMessage() {}
+
+func (x *GiveBrandResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_sales_v1_seller_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GiveBrandResponse.ProtoReflect.Descriptor instead.
+func (*GiveBrandResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_sales_v1_seller_proto_rawDescGZIP(), []int{10}
+}
+
+type ReadSellerRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Whose; empty for the first firm of the host.
+	SellerId      string `protobuf:"bytes,1,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ReadSellerRequest) Reset() {
 	*x = ReadSellerRequest{}
-	mi := &file_innkeeper_sales_v1_seller_proto_msgTypes[3]
+	mi := &file_innkeeper_sales_v1_seller_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -333,7 +732,7 @@ func (x *ReadSellerRequest) String() string {
 func (*ReadSellerRequest) ProtoMessage() {}
 
 func (x *ReadSellerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_sales_v1_seller_proto_msgTypes[3]
+	mi := &file_innkeeper_sales_v1_seller_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -346,7 +745,14 @@ func (x *ReadSellerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadSellerRequest.ProtoReflect.Descriptor instead.
 func (*ReadSellerRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_sales_v1_seller_proto_rawDescGZIP(), []int{3}
+	return file_innkeeper_sales_v1_seller_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *ReadSellerRequest) GetSellerId() string {
+	if x != nil {
+		return x.SellerId
+	}
+	return ""
 }
 
 type ReadSellerResponse struct {
@@ -360,7 +766,7 @@ type ReadSellerResponse struct {
 
 func (x *ReadSellerResponse) Reset() {
 	*x = ReadSellerResponse{}
-	mi := &file_innkeeper_sales_v1_seller_proto_msgTypes[4]
+	mi := &file_innkeeper_sales_v1_seller_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -372,7 +778,7 @@ func (x *ReadSellerResponse) String() string {
 func (*ReadSellerResponse) ProtoMessage() {}
 
 func (x *ReadSellerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_sales_v1_seller_proto_msgTypes[4]
+	mi := &file_innkeeper_sales_v1_seller_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -385,7 +791,7 @@ func (x *ReadSellerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadSellerResponse.ProtoReflect.Descriptor instead.
 func (*ReadSellerResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_sales_v1_seller_proto_rawDescGZIP(), []int{4}
+	return file_innkeeper_sales_v1_seller_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ReadSellerResponse) GetSeller() *Seller {
@@ -397,15 +803,17 @@ func (x *ReadSellerResponse) GetSeller() *Seller {
 
 type SaveSellerRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The ID is not needed: there is one seller.
-	Seller        *Seller `protobuf:"bytes,1,opt,name=seller,proto3" json:"seller,omitempty"`
+	// Its ID says whose, too.
+	Seller *Seller `protobuf:"bytes,1,opt,name=seller,proto3" json:"seller,omitempty"`
+	// Whose; empty for the first firm of the host.
+	SellerId      string `protobuf:"bytes,2,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SaveSellerRequest) Reset() {
 	*x = SaveSellerRequest{}
-	mi := &file_innkeeper_sales_v1_seller_proto_msgTypes[5]
+	mi := &file_innkeeper_sales_v1_seller_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -417,7 +825,7 @@ func (x *SaveSellerRequest) String() string {
 func (*SaveSellerRequest) ProtoMessage() {}
 
 func (x *SaveSellerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_sales_v1_seller_proto_msgTypes[5]
+	mi := &file_innkeeper_sales_v1_seller_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -430,7 +838,7 @@ func (x *SaveSellerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveSellerRequest.ProtoReflect.Descriptor instead.
 func (*SaveSellerRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_sales_v1_seller_proto_rawDescGZIP(), []int{5}
+	return file_innkeeper_sales_v1_seller_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *SaveSellerRequest) GetSeller() *Seller {
@@ -438,6 +846,13 @@ func (x *SaveSellerRequest) GetSeller() *Seller {
 		return x.Seller
 	}
 	return nil
+}
+
+func (x *SaveSellerRequest) GetSellerId() string {
+	if x != nil {
+		return x.SellerId
+	}
+	return ""
 }
 
 type SaveSellerResponse struct {
@@ -449,7 +864,7 @@ type SaveSellerResponse struct {
 
 func (x *SaveSellerResponse) Reset() {
 	*x = SaveSellerResponse{}
-	mi := &file_innkeeper_sales_v1_seller_proto_msgTypes[6]
+	mi := &file_innkeeper_sales_v1_seller_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -461,7 +876,7 @@ func (x *SaveSellerResponse) String() string {
 func (*SaveSellerResponse) ProtoMessage() {}
 
 func (x *SaveSellerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_sales_v1_seller_proto_msgTypes[6]
+	mi := &file_innkeeper_sales_v1_seller_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -474,7 +889,7 @@ func (x *SaveSellerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveSellerResponse.ProtoReflect.Descriptor instead.
 func (*SaveSellerResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_sales_v1_seller_proto_rawDescGZIP(), []int{6}
+	return file_innkeeper_sales_v1_seller_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *SaveSellerResponse) GetSeller() *Seller {
@@ -492,7 +907,7 @@ type ListCurrenciesRequest struct {
 
 func (x *ListCurrenciesRequest) Reset() {
 	*x = ListCurrenciesRequest{}
-	mi := &file_innkeeper_sales_v1_seller_proto_msgTypes[7]
+	mi := &file_innkeeper_sales_v1_seller_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -504,7 +919,7 @@ func (x *ListCurrenciesRequest) String() string {
 func (*ListCurrenciesRequest) ProtoMessage() {}
 
 func (x *ListCurrenciesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_sales_v1_seller_proto_msgTypes[7]
+	mi := &file_innkeeper_sales_v1_seller_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -517,7 +932,7 @@ func (x *ListCurrenciesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCurrenciesRequest.ProtoReflect.Descriptor instead.
 func (*ListCurrenciesRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_sales_v1_seller_proto_rawDescGZIP(), []int{7}
+	return file_innkeeper_sales_v1_seller_proto_rawDescGZIP(), []int{15}
 }
 
 type ListCurrenciesResponse struct {
@@ -529,7 +944,7 @@ type ListCurrenciesResponse struct {
 
 func (x *ListCurrenciesResponse) Reset() {
 	*x = ListCurrenciesResponse{}
-	mi := &file_innkeeper_sales_v1_seller_proto_msgTypes[8]
+	mi := &file_innkeeper_sales_v1_seller_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -541,7 +956,7 @@ func (x *ListCurrenciesResponse) String() string {
 func (*ListCurrenciesResponse) ProtoMessage() {}
 
 func (x *ListCurrenciesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_sales_v1_seller_proto_msgTypes[8]
+	mi := &file_innkeeper_sales_v1_seller_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -554,7 +969,7 @@ func (x *ListCurrenciesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCurrenciesResponse.ProtoReflect.Descriptor instead.
 func (*ListCurrenciesResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_sales_v1_seller_proto_rawDescGZIP(), []int{8}
+	return file_innkeeper_sales_v1_seller_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ListCurrenciesResponse) GetCurrencies() []*Currency {
@@ -579,9 +994,9 @@ const file_innkeeper_sales_v1_seller_proto_rawDesc = "" +
 	"\x06holder\x18\x01 \x01(\tR\x06holder\x12\x16\n" +
 	"\x06number\x18\x02 \x01(\tR\x06number\x12\x1b\n" +
 	"\tbank_code\x18\x03 \x01(\tR\bbankCode\x12\x1b\n" +
-	"\tbank_name\x18\x04 \x01(\tR\bbankName\"\x8e\x03\n" +
-	"\x06Seller\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
+	"\tbank_name\x18\x04 \x01(\tR\bbankName\"\x94\x03\n" +
+	"\x06Seller\x12\x14\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x19R\x02id\x12\x1d\n" +
 	"\n" +
 	"legal_name\x18\x02 \x01(\tR\tlegalName\x12\x1d\n" +
 	"\n" +
@@ -596,20 +1011,47 @@ const file_innkeeper_sales_v1_seller_proto_rawDesc = "" +
 	"\bcurrency\x18\n" +
 	" \x01(\tR\bcurrency\x129\n" +
 	"\n" +
-	"updated_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\x13\n" +
-	"\x11ReadSellerRequest\"H\n" +
+	"updated_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\x81\x01\n" +
+	"\vSellingFirm\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
+	"\x05first\x18\x03 \x01(\bR\x05first\x128\n" +
+	"\x06brands\x18\x04 \x03(\v2 .innkeeper.sales.v1.SellingBrandR\x06brands\"D\n" +
+	"\fSellingBrand\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x10\n" +
+	"\x03url\x18\x03 \x01(\tR\x03url\"\x14\n" +
+	"\x12ListSellersRequest\"P\n" +
+	"\x13ListSellersResponse\x129\n" +
+	"\asellers\x18\x01 \x03(\v2\x1f.innkeeper.sales.v1.SellingFirmR\asellers\"g\n" +
+	"\x10AddSellerRequest\x122\n" +
+	"\x06seller\x18\x01 \x01(\v2\x1a.innkeeper.sales.v1.SellerR\x06seller\x12\x1f\n" +
+	"\bbrand_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\fR\abrandId\"G\n" +
+	"\x11AddSellerResponse\x122\n" +
+	"\x06seller\x18\x01 \x01(\v2\x1a.innkeeper.sales.v1.SellerR\x06seller\"V\n" +
+	"\x10GiveBrandRequest\x12\x1f\n" +
+	"\bbrand_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\abrandId\x12!\n" +
+	"\tseller_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"\x13\n" +
+	"\x11GiveBrandResponse\"6\n" +
+	"\x11ReadSellerRequest\x12!\n" +
+	"\tseller_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"H\n" +
 	"\x12ReadSellerResponse\x122\n" +
-	"\x06seller\x18\x01 \x01(\v2\x1a.innkeeper.sales.v1.SellerR\x06seller\"G\n" +
+	"\x06seller\x18\x01 \x01(\v2\x1a.innkeeper.sales.v1.SellerR\x06seller\"j\n" +
 	"\x11SaveSellerRequest\x122\n" +
-	"\x06seller\x18\x01 \x01(\v2\x1a.innkeeper.sales.v1.SellerR\x06seller\"H\n" +
+	"\x06seller\x18\x01 \x01(\v2\x1a.innkeeper.sales.v1.SellerR\x06seller\x12!\n" +
+	"\tseller_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"H\n" +
 	"\x12SaveSellerResponse\x122\n" +
 	"\x06seller\x18\x01 \x01(\v2\x1a.innkeeper.sales.v1.SellerR\x06seller\"\x17\n" +
 	"\x15ListCurrenciesRequest\"V\n" +
 	"\x16ListCurrenciesResponse\x12<\n" +
 	"\n" +
 	"currencies\x18\x01 \x03(\v2\x1c.innkeeper.sales.v1.CurrencyR\n" +
-	"currencies2\xee\x02\n" +
-	"\rSellerService\x12n\n" +
+	"currencies2\xc1\x05\n" +
+	"\rSellerService\x12q\n" +
+	"\vListSellers\x12&.innkeeper.sales.v1.ListSellersRequest\x1a'.innkeeper.sales.v1.ListSellersResponse\"\x11\xd2\xf3\x18\n" +
+	"sales.read\x90\x02\x01\x12n\n" +
+	"\tAddSeller\x12$.innkeeper.sales.v1.AddSellerRequest\x1a%.innkeeper.sales.v1.AddSellerResponse\"\x14\xd2\xf3\x18\fsales.manage\xd8\xf3\x18\x01\x12n\n" +
+	"\tGiveBrand\x12$.innkeeper.sales.v1.GiveBrandRequest\x1a%.innkeeper.sales.v1.GiveBrandResponse\"\x14\xd2\xf3\x18\fsales.manage\xd8\xf3\x18\x01\x12n\n" +
 	"\n" +
 	"ReadSeller\x12%.innkeeper.sales.v1.ReadSellerRequest\x1a&.innkeeper.sales.v1.ReadSellerResponse\"\x11\xd2\xf3\x18\n" +
 	"sales.read\x90\x02\x01\x12q\n" +
@@ -631,39 +1073,57 @@ func file_innkeeper_sales_v1_seller_proto_rawDescGZIP() []byte {
 	return file_innkeeper_sales_v1_seller_proto_rawDescData
 }
 
-var file_innkeeper_sales_v1_seller_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_innkeeper_sales_v1_seller_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
 var file_innkeeper_sales_v1_seller_proto_goTypes = []any{
 	(*PostalAddress)(nil),          // 0: innkeeper.sales.v1.PostalAddress
 	(*BankAccount)(nil),            // 1: innkeeper.sales.v1.BankAccount
 	(*Seller)(nil),                 // 2: innkeeper.sales.v1.Seller
-	(*ReadSellerRequest)(nil),      // 3: innkeeper.sales.v1.ReadSellerRequest
-	(*ReadSellerResponse)(nil),     // 4: innkeeper.sales.v1.ReadSellerResponse
-	(*SaveSellerRequest)(nil),      // 5: innkeeper.sales.v1.SaveSellerRequest
-	(*SaveSellerResponse)(nil),     // 6: innkeeper.sales.v1.SaveSellerResponse
-	(*ListCurrenciesRequest)(nil),  // 7: innkeeper.sales.v1.ListCurrenciesRequest
-	(*ListCurrenciesResponse)(nil), // 8: innkeeper.sales.v1.ListCurrenciesResponse
-	(*timestamppb.Timestamp)(nil),  // 9: google.protobuf.Timestamp
-	(*Currency)(nil),               // 10: innkeeper.sales.v1.Currency
+	(*SellingFirm)(nil),            // 3: innkeeper.sales.v1.SellingFirm
+	(*SellingBrand)(nil),           // 4: innkeeper.sales.v1.SellingBrand
+	(*ListSellersRequest)(nil),     // 5: innkeeper.sales.v1.ListSellersRequest
+	(*ListSellersResponse)(nil),    // 6: innkeeper.sales.v1.ListSellersResponse
+	(*AddSellerRequest)(nil),       // 7: innkeeper.sales.v1.AddSellerRequest
+	(*AddSellerResponse)(nil),      // 8: innkeeper.sales.v1.AddSellerResponse
+	(*GiveBrandRequest)(nil),       // 9: innkeeper.sales.v1.GiveBrandRequest
+	(*GiveBrandResponse)(nil),      // 10: innkeeper.sales.v1.GiveBrandResponse
+	(*ReadSellerRequest)(nil),      // 11: innkeeper.sales.v1.ReadSellerRequest
+	(*ReadSellerResponse)(nil),     // 12: innkeeper.sales.v1.ReadSellerResponse
+	(*SaveSellerRequest)(nil),      // 13: innkeeper.sales.v1.SaveSellerRequest
+	(*SaveSellerResponse)(nil),     // 14: innkeeper.sales.v1.SaveSellerResponse
+	(*ListCurrenciesRequest)(nil),  // 15: innkeeper.sales.v1.ListCurrenciesRequest
+	(*ListCurrenciesResponse)(nil), // 16: innkeeper.sales.v1.ListCurrenciesResponse
+	(*timestamppb.Timestamp)(nil),  // 17: google.protobuf.Timestamp
+	(*Currency)(nil),               // 18: innkeeper.sales.v1.Currency
 }
 var file_innkeeper_sales_v1_seller_proto_depIdxs = []int32{
 	0,  // 0: innkeeper.sales.v1.Seller.address:type_name -> innkeeper.sales.v1.PostalAddress
 	1,  // 1: innkeeper.sales.v1.Seller.bank:type_name -> innkeeper.sales.v1.BankAccount
-	9,  // 2: innkeeper.sales.v1.Seller.updated_at:type_name -> google.protobuf.Timestamp
-	2,  // 3: innkeeper.sales.v1.ReadSellerResponse.seller:type_name -> innkeeper.sales.v1.Seller
-	2,  // 4: innkeeper.sales.v1.SaveSellerRequest.seller:type_name -> innkeeper.sales.v1.Seller
-	2,  // 5: innkeeper.sales.v1.SaveSellerResponse.seller:type_name -> innkeeper.sales.v1.Seller
-	10, // 6: innkeeper.sales.v1.ListCurrenciesResponse.currencies:type_name -> innkeeper.sales.v1.Currency
-	3,  // 7: innkeeper.sales.v1.SellerService.ReadSeller:input_type -> innkeeper.sales.v1.ReadSellerRequest
-	5,  // 8: innkeeper.sales.v1.SellerService.SaveSeller:input_type -> innkeeper.sales.v1.SaveSellerRequest
-	7,  // 9: innkeeper.sales.v1.SellerService.ListCurrencies:input_type -> innkeeper.sales.v1.ListCurrenciesRequest
-	4,  // 10: innkeeper.sales.v1.SellerService.ReadSeller:output_type -> innkeeper.sales.v1.ReadSellerResponse
-	6,  // 11: innkeeper.sales.v1.SellerService.SaveSeller:output_type -> innkeeper.sales.v1.SaveSellerResponse
-	8,  // 12: innkeeper.sales.v1.SellerService.ListCurrencies:output_type -> innkeeper.sales.v1.ListCurrenciesResponse
-	10, // [10:13] is the sub-list for method output_type
-	7,  // [7:10] is the sub-list for method input_type
-	7,  // [7:7] is the sub-list for extension type_name
-	7,  // [7:7] is the sub-list for extension extendee
-	0,  // [0:7] is the sub-list for field type_name
+	17, // 2: innkeeper.sales.v1.Seller.updated_at:type_name -> google.protobuf.Timestamp
+	4,  // 3: innkeeper.sales.v1.SellingFirm.brands:type_name -> innkeeper.sales.v1.SellingBrand
+	3,  // 4: innkeeper.sales.v1.ListSellersResponse.sellers:type_name -> innkeeper.sales.v1.SellingFirm
+	2,  // 5: innkeeper.sales.v1.AddSellerRequest.seller:type_name -> innkeeper.sales.v1.Seller
+	2,  // 6: innkeeper.sales.v1.AddSellerResponse.seller:type_name -> innkeeper.sales.v1.Seller
+	2,  // 7: innkeeper.sales.v1.ReadSellerResponse.seller:type_name -> innkeeper.sales.v1.Seller
+	2,  // 8: innkeeper.sales.v1.SaveSellerRequest.seller:type_name -> innkeeper.sales.v1.Seller
+	2,  // 9: innkeeper.sales.v1.SaveSellerResponse.seller:type_name -> innkeeper.sales.v1.Seller
+	18, // 10: innkeeper.sales.v1.ListCurrenciesResponse.currencies:type_name -> innkeeper.sales.v1.Currency
+	5,  // 11: innkeeper.sales.v1.SellerService.ListSellers:input_type -> innkeeper.sales.v1.ListSellersRequest
+	7,  // 12: innkeeper.sales.v1.SellerService.AddSeller:input_type -> innkeeper.sales.v1.AddSellerRequest
+	9,  // 13: innkeeper.sales.v1.SellerService.GiveBrand:input_type -> innkeeper.sales.v1.GiveBrandRequest
+	11, // 14: innkeeper.sales.v1.SellerService.ReadSeller:input_type -> innkeeper.sales.v1.ReadSellerRequest
+	13, // 15: innkeeper.sales.v1.SellerService.SaveSeller:input_type -> innkeeper.sales.v1.SaveSellerRequest
+	15, // 16: innkeeper.sales.v1.SellerService.ListCurrencies:input_type -> innkeeper.sales.v1.ListCurrenciesRequest
+	6,  // 17: innkeeper.sales.v1.SellerService.ListSellers:output_type -> innkeeper.sales.v1.ListSellersResponse
+	8,  // 18: innkeeper.sales.v1.SellerService.AddSeller:output_type -> innkeeper.sales.v1.AddSellerResponse
+	10, // 19: innkeeper.sales.v1.SellerService.GiveBrand:output_type -> innkeeper.sales.v1.GiveBrandResponse
+	12, // 20: innkeeper.sales.v1.SellerService.ReadSeller:output_type -> innkeeper.sales.v1.ReadSellerResponse
+	14, // 21: innkeeper.sales.v1.SellerService.SaveSeller:output_type -> innkeeper.sales.v1.SaveSellerResponse
+	16, // 22: innkeeper.sales.v1.SellerService.ListCurrencies:output_type -> innkeeper.sales.v1.ListCurrenciesResponse
+	17, // [17:23] is the sub-list for method output_type
+	11, // [11:17] is the sub-list for method input_type
+	11, // [11:11] is the sub-list for extension type_name
+	11, // [11:11] is the sub-list for extension extendee
+	0,  // [0:11] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_sales_v1_seller_proto_init() }
@@ -678,7 +1138,7 @@ func file_innkeeper_sales_v1_seller_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_sales_v1_seller_proto_rawDesc), len(file_innkeeper_sales_v1_seller_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   9,
+			NumMessages:   17,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

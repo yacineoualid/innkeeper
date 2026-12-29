@@ -73,7 +73,7 @@ func (s *Service) saveUnsold(ctx context.Context, account uuid.UUID, there map[s
 // ListUnsoldDomains implements the SoldDomainService.
 func (s *Service) ListUnsoldDomains(ctx context.Context, _ *domainv1.ListUnsoldDomainsRequest) (*domainv1.ListUnsoldDomainsResponse, error) {
 	q := s.store.Queries()
-	seller, err := sellers.AskedID(ctx, q)
+	seller, err := sellers.FirstID(ctx, q)
 	if err != nil {
 		return nil, s.fail(ctx, "read who sells", err)
 	}

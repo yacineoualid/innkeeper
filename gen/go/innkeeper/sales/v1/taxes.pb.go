@@ -408,7 +408,9 @@ func (x *TaxRate) GetHoldsFrom() *timestamppb.Timestamp {
 }
 
 type ReadTaxesRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Whose; empty for the first firm of the host.
+	SellerId      string `protobuf:"bytes,1,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -441,6 +443,13 @@ func (x *ReadTaxesRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use ReadTaxesRequest.ProtoReflect.Descriptor instead.
 func (*ReadTaxesRequest) Descriptor() ([]byte, []int) {
 	return file_innkeeper_sales_v1_taxes_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *ReadTaxesRequest) GetSellerId() string {
+	if x != nil {
+		return x.SellerId
+	}
+	return ""
 }
 
 type ReadTaxesResponse struct {
@@ -533,8 +542,10 @@ func (x *ReadTaxesResponse) GetUsualNote() string {
 }
 
 type SaveTaxesRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Settings      *TaxSettings           `protobuf:"bytes,1,opt,name=settings,proto3" json:"settings,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Settings *TaxSettings           `protobuf:"bytes,1,opt,name=settings,proto3" json:"settings,omitempty"`
+	// Whose; empty for the first firm of the host.
+	SellerId      string `protobuf:"bytes,2,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -574,6 +585,13 @@ func (x *SaveTaxesRequest) GetSettings() *TaxSettings {
 		return x.Settings
 	}
 	return nil
+}
+
+func (x *SaveTaxesRequest) GetSellerId() string {
+	if x != nil {
+		return x.SellerId
+	}
+	return ""
 }
 
 type SaveTaxesResponse struct {
@@ -623,7 +641,9 @@ func (x *SaveTaxesResponse) GetSettings() *TaxSettings {
 type AddTaxRateRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Without an ID.
-	Rate          *TaxRate `protobuf:"bytes,1,opt,name=rate,proto3" json:"rate,omitempty"`
+	Rate *TaxRate `protobuf:"bytes,1,opt,name=rate,proto3" json:"rate,omitempty"`
+	// Whose; empty for the first firm of the host.
+	SellerId      string `protobuf:"bytes,2,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -663,6 +683,13 @@ func (x *AddTaxRateRequest) GetRate() *TaxRate {
 		return x.Rate
 	}
 	return nil
+}
+
+func (x *AddTaxRateRequest) GetSellerId() string {
+	if x != nil {
+		return x.SellerId
+	}
+	return ""
 }
 
 type AddTaxRateResponse struct {
@@ -939,9 +966,11 @@ type TryTaxRequest struct {
 	// The firm's tax number was found good.
 	Proven bool `protobuf:"varint,5,opt,name=proven,proto3" json:"proven,omitempty"`
 	// People do the work, and not a program.
-	ByHand        bool   `protobuf:"varint,6,opt,name=by_hand,json=byHand,proto3" json:"by_hand,omitempty"`
-	Amount        *Money `protobuf:"bytes,7,opt,name=amount,proto3" json:"amount,omitempty"`
-	TaxIncluded   bool   `protobuf:"varint,8,opt,name=tax_included,json=taxIncluded,proto3" json:"tax_included,omitempty"`
+	ByHand      bool   `protobuf:"varint,6,opt,name=by_hand,json=byHand,proto3" json:"by_hand,omitempty"`
+	Amount      *Money `protobuf:"bytes,7,opt,name=amount,proto3" json:"amount,omitempty"`
+	TaxIncluded bool   `protobuf:"varint,8,opt,name=tax_included,json=taxIncluded,proto3" json:"tax_included,omitempty"`
+	// Whose; empty for the first firm of the host.
+	SellerId      string `protobuf:"bytes,9,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1032,6 +1061,13 @@ func (x *TryTaxRequest) GetTaxIncluded() bool {
 	return false
 }
 
+func (x *TryTaxRequest) GetSellerId() string {
+	if x != nil {
+		return x.SellerId
+	}
+	return ""
+}
+
 type TryTaxResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Tax           *Tax                   `protobuf:"bytes,1,opt,name=tax,proto3" json:"tax,omitempty"`
@@ -1095,17 +1131,18 @@ const file_innkeeper_sales_v1_taxes_proto_rawDesc = "" +
 	"\telsewhere\x18\x03 \x03(\tR\telsewhere\x12\x12\n" +
 	"\x04note\x18\x04 \x01(\tR\x04note\x129\n" +
 	"\n" +
-	"updated_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xc4\x01\n" +
-	"\aTaxRate\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
+	"updated_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xca\x01\n" +
+	"\aTaxRate\x12\x14\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x1eR\x02id\x12\x18\n" +
 	"\acountry\x18\x02 \x01(\tR\acountry\x12\x16\n" +
 	"\x06region\x18\x03 \x01(\tR\x06region\x12\x12\n" +
 	"\x04name\x18\x04 \x01(\tR\x04name\x12\x12\n" +
 	"\x04rate\x18\x05 \x01(\rR\x04rate\x12\x14\n" +
 	"\x05firms\x18\x06 \x01(\bR\x05firms\x129\n" +
 	"\n" +
-	"holds_from\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tholdsFrom\"\x12\n" +
-	"\x10ReadTaxesRequest\"\x84\x02\n" +
+	"holds_from\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tholdsFrom\"5\n" +
+	"\x10ReadTaxesRequest\x12!\n" +
+	"\tseller_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"\x84\x02\n" +
 	"\x11ReadTaxesResponse\x12;\n" +
 	"\bsettings\x18\x01 \x01(\v2\x1f.innkeeper.sales.v1.TaxSettingsR\bsettings\x121\n" +
 	"\x05rates\x18\x02 \x03(\v2\x1b.innkeeper.sales.v1.TaxRateR\x05rates\x121\n" +
@@ -1113,17 +1150,19 @@ const file_innkeeper_sales_v1_taxes_proto_rawDesc = "" +
 	"\acountry\x18\x04 \x01(\tR\acountry\x12\x13\n" +
 	"\x05in_eu\x18\x05 \x01(\bR\x04inEu\x12\x1d\n" +
 	"\n" +
-	"usual_note\x18\x06 \x01(\tR\tusualNote\"O\n" +
+	"usual_note\x18\x06 \x01(\tR\tusualNote\"r\n" +
 	"\x10SaveTaxesRequest\x12;\n" +
-	"\bsettings\x18\x01 \x01(\v2\x1f.innkeeper.sales.v1.TaxSettingsR\bsettings\"P\n" +
+	"\bsettings\x18\x01 \x01(\v2\x1f.innkeeper.sales.v1.TaxSettingsR\bsettings\x12!\n" +
+	"\tseller_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"P\n" +
 	"\x11SaveTaxesResponse\x12;\n" +
-	"\bsettings\x18\x01 \x01(\v2\x1f.innkeeper.sales.v1.TaxSettingsR\bsettings\"D\n" +
+	"\bsettings\x18\x01 \x01(\v2\x1f.innkeeper.sales.v1.TaxSettingsR\bsettings\"g\n" +
 	"\x11AddTaxRateRequest\x12/\n" +
-	"\x04rate\x18\x01 \x01(\v2\x1b.innkeeper.sales.v1.TaxRateR\x04rate\"E\n" +
+	"\x04rate\x18\x01 \x01(\v2\x1b.innkeeper.sales.v1.TaxRateR\x04rate\x12!\n" +
+	"\tseller_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"E\n" +
 	"\x12AddTaxRateResponse\x12/\n" +
 	"\x04rate\x18\x01 \x01(\v2\x1b.innkeeper.sales.v1.TaxRateR\x04rate\",\n" +
 	"\x14RemoveTaxRateRequest\x12\x14\n" +
-	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\x02id\"\x17\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x1eR\x02id\"\x17\n" +
 	"\x15RemoveTaxRateResponse\"\xb9\x01\n" +
 	"\x03Tax\x120\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x1c.innkeeper.sales.v1.SaleKindR\x04kind\x12\x18\n" +
@@ -1134,7 +1173,7 @@ const file_innkeeper_sales_v1_taxes_proto_rawDesc = "" +
 	"\vTaxedAmount\x12+\n" +
 	"\x03net\x18\x01 \x01(\v2\x19.innkeeper.sales.v1.MoneyR\x03net\x12+\n" +
 	"\x03tax\x18\x02 \x01(\v2\x19.innkeeper.sales.v1.MoneyR\x03tax\x12/\n" +
-	"\x05gross\x18\x03 \x01(\v2\x19.innkeeper.sales.v1.MoneyR\x05gross\"\xf8\x01\n" +
+	"\x05gross\x18\x03 \x01(\v2\x19.innkeeper.sales.v1.MoneyR\x05gross\"\x9b\x02\n" +
 	"\rTryTaxRequest\x12\x18\n" +
 	"\acountry\x18\x01 \x01(\tR\acountry\x12\x16\n" +
 	"\x06region\x18\x02 \x01(\tR\x06region\x12\x1a\n" +
@@ -1143,7 +1182,8 @@ const file_innkeeper_sales_v1_taxes_proto_rawDesc = "" +
 	"\x06proven\x18\x05 \x01(\bR\x06proven\x12\x17\n" +
 	"\aby_hand\x18\x06 \x01(\bR\x06byHand\x121\n" +
 	"\x06amount\x18\a \x01(\v2\x19.innkeeper.sales.v1.MoneyR\x06amount\x12!\n" +
-	"\ftax_included\x18\b \x01(\bR\vtaxIncluded\"t\n" +
+	"\ftax_included\x18\b \x01(\bR\vtaxIncluded\x12!\n" +
+	"\tseller_id\x18\t \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"t\n" +
 	"\x0eTryTaxResponse\x12)\n" +
 	"\x03tax\x18\x01 \x01(\v2\x17.innkeeper.sales.v1.TaxR\x03tax\x127\n" +
 	"\x06amount\x18\x02 \x01(\v2\x1f.innkeeper.sales.v1.TaxedAmountR\x06amount*p\n" +

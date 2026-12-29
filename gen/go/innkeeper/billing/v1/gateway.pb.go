@@ -89,7 +89,9 @@ func (DisputeState) EnumDescriptor() ([]byte, []int) {
 }
 
 type ReadGatewayRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Whose; empty for the first firm of the host.
+	SellerId      string `protobuf:"bytes,1,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -122,6 +124,13 @@ func (x *ReadGatewayRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use ReadGatewayRequest.ProtoReflect.Descriptor instead.
 func (*ReadGatewayRequest) Descriptor() ([]byte, []int) {
 	return file_innkeeper_billing_v1_gateway_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *ReadGatewayRequest) GetSellerId() string {
+	if x != nil {
+		return x.SellerId
+	}
+	return ""
 }
 
 // Gateway is an account with a payment service. Nobody can read the secret key again.
@@ -727,7 +736,9 @@ type ConnectGatewayRequest struct {
 	// The one that browsers get, such as "pk_live_…".
 	PublicKey string `protobuf:"bytes,2,opt,name=public_key,json=publicKey,proto3" json:"public_key,omitempty"`
 	// A restricted one, such as "rk_live_…".
-	SecretKey     string `protobuf:"bytes,3,opt,name=secret_key,json=secretKey,proto3" json:"secret_key,omitempty"`
+	SecretKey string `protobuf:"bytes,3,opt,name=secret_key,json=secretKey,proto3" json:"secret_key,omitempty"`
+	// Whose; empty for the first firm of the host.
+	SellerId      string `protobuf:"bytes,4,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -783,6 +794,13 @@ func (x *ConnectGatewayRequest) GetSecretKey() string {
 	return ""
 }
 
+func (x *ConnectGatewayRequest) GetSellerId() string {
+	if x != nil {
+		return x.SellerId
+	}
+	return ""
+}
+
 type ConnectGatewayResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Gateway       *Gateway               `protobuf:"bytes,1,opt,name=gateway,proto3" json:"gateway,omitempty"`
@@ -828,7 +846,9 @@ func (x *ConnectGatewayResponse) GetGateway() *Gateway {
 }
 
 type CheckGatewayRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Whose; empty for the first firm of the host.
+	SellerId      string `protobuf:"bytes,1,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -861,6 +881,13 @@ func (x *CheckGatewayRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use CheckGatewayRequest.ProtoReflect.Descriptor instead.
 func (*CheckGatewayRequest) Descriptor() ([]byte, []int) {
 	return file_innkeeper_billing_v1_gateway_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *CheckGatewayRequest) GetSellerId() string {
+	if x != nil {
+		return x.SellerId
+	}
+	return ""
 }
 
 type CheckGatewayResponse struct {
@@ -908,7 +935,9 @@ func (x *CheckGatewayResponse) GetGateway() *Gateway {
 }
 
 type AskGatewayRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Whose; empty for the first firm of the host.
+	SellerId      string `protobuf:"bytes,1,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -941,6 +970,13 @@ func (x *AskGatewayRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use AskGatewayRequest.ProtoReflect.Descriptor instead.
 func (*AskGatewayRequest) Descriptor() ([]byte, []int) {
 	return file_innkeeper_billing_v1_gateway_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *AskGatewayRequest) GetSellerId() string {
+	if x != nil {
+		return x.SellerId
+	}
+	return ""
 }
 
 type AskGatewayResponse struct {
@@ -982,7 +1018,9 @@ func (*AskGatewayResponse) Descriptor() ([]byte, []int) {
 type SetTrialCustomerRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Empty for nobody.
-	CustomerId    string `protobuf:"bytes,1,opt,name=customer_id,json=customerId,proto3" json:"customer_id,omitempty"`
+	CustomerId string `protobuf:"bytes,1,opt,name=customer_id,json=customerId,proto3" json:"customer_id,omitempty"`
+	// Without a customer: whose. Empty for the first firm of the host.
+	SellerId      string `protobuf:"bytes,2,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1024,6 +1062,13 @@ func (x *SetTrialCustomerRequest) GetCustomerId() string {
 	return ""
 }
 
+func (x *SetTrialCustomerRequest) GetSellerId() string {
+	if x != nil {
+		return x.SellerId
+	}
+	return ""
+}
+
 type SetTrialCustomerResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1061,7 +1106,9 @@ func (*SetTrialCustomerResponse) Descriptor() ([]byte, []int) {
 }
 
 type ReadGatewayMoneyRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Whose; empty for the first firm of the host.
+	SellerId      string `protobuf:"bytes,1,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1094,6 +1141,13 @@ func (x *ReadGatewayMoneyRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use ReadGatewayMoneyRequest.ProtoReflect.Descriptor instead.
 func (*ReadGatewayMoneyRequest) Descriptor() ([]byte, []int) {
 	return file_innkeeper_billing_v1_gateway_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *ReadGatewayMoneyRequest) GetSellerId() string {
+	if x != nil {
+		return x.SellerId
+	}
+	return ""
 }
 
 // GatewayBalance is what the service has in a currency.
@@ -1496,8 +1550,10 @@ func (x *ReadGatewayMoneyResponse) GetDisputes() []*GatewayDispute {
 }
 
 type SetUsTaxesRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	On            bool                   `protobuf:"varint,1,opt,name=on,proto3" json:"on,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	On    bool                   `protobuf:"varint,1,opt,name=on,proto3" json:"on,omitempty"`
+	// Whose; empty for the first firm of the host.
+	SellerId      string `protobuf:"bytes,2,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1537,6 +1593,13 @@ func (x *SetUsTaxesRequest) GetOn() bool {
 		return x.On
 	}
 	return false
+}
+
+func (x *SetUsTaxesRequest) GetSellerId() string {
+	if x != nil {
+		return x.SellerId
+	}
+	return ""
 }
 
 type SetUsTaxesResponse struct {
@@ -1582,7 +1645,10 @@ type PlaceLostPaymentRequest struct {
 	// Empty for nobody: then it is off the list, and in no account.
 	CustomerId string `protobuf:"bytes,2,opt,name=customer_id,json=customerId,proto3" json:"customer_id,omitempty"`
 	// Empty for the bills that are due first.
-	InvoiceId     string `protobuf:"bytes,3,opt,name=invoice_id,json=invoiceId,proto3" json:"invoice_id,omitempty"`
+	InvoiceId string `protobuf:"bytes,3,opt,name=invoice_id,json=invoiceId,proto3" json:"invoice_id,omitempty"`
+	// Whose payment service it is; empty for that of whoever sells to the customer, and without one for
+	// that of the first firm of the host.
+	SellerId      string `protobuf:"bytes,4,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1638,6 +1704,13 @@ func (x *PlaceLostPaymentRequest) GetInvoiceId() string {
 	return ""
 }
 
+func (x *PlaceLostPaymentRequest) GetSellerId() string {
+	if x != nil {
+		return x.SellerId
+	}
+	return ""
+}
+
 type PlaceLostPaymentResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1675,7 +1748,9 @@ func (*PlaceLostPaymentResponse) Descriptor() ([]byte, []int) {
 }
 
 type DisconnectGatewayRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Whose; empty for the first firm of the host.
+	SellerId      string `protobuf:"bytes,1,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1708,6 +1783,13 @@ func (x *DisconnectGatewayRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use DisconnectGatewayRequest.ProtoReflect.Descriptor instead.
 func (*DisconnectGatewayRequest) Descriptor() ([]byte, []int) {
 	return file_innkeeper_billing_v1_gateway_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *DisconnectGatewayRequest) GetSellerId() string {
+	if x != nil {
+		return x.SellerId
+	}
+	return ""
 }
 
 type DisconnectGatewayResponse struct {
@@ -1750,8 +1832,9 @@ var File_innkeeper_billing_v1_gateway_proto protoreflect.FileDescriptor
 
 const file_innkeeper_billing_v1_gateway_proto_rawDesc = "" +
 	"\n" +
-	"\"innkeeper/billing/v1/gateway.proto\x12\x14innkeeper.billing.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1einnkeeper/sales/v1/money.proto\"\x14\n" +
-	"\x12ReadGatewayRequest\"\xfd\x04\n" +
+	"\"innkeeper/billing/v1/gateway.proto\x12\x14innkeeper.billing.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1einnkeeper/sales/v1/money.proto\"7\n" +
+	"\x12ReadGatewayRequest\x12!\n" +
+	"\tseller_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"\xfd\x04\n" +
 	"\aGateway\x12\x18\n" +
 	"\aservice\x18\x01 \x01(\tR\aservice\x12\x1d\n" +
 	"\n" +
@@ -1814,25 +1897,30 @@ const file_innkeeper_billing_v1_gateway_proto_rawDesc = "" +
 	"\x0einvoice_number\x18\x05 \x01(\tR\rinvoiceNumber\x121\n" +
 	"\x06amount\x18\x06 \x01(\v2\x19.innkeeper.sales.v1.MoneyR\x06amount\x12\x18\n" +
 	"\aproblem\x18\a \x01(\tR\aproblem\x12*\n" +
-	"\x02at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\x02at\"o\n" +
+	"\x02at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\x02at\"\x92\x01\n" +
 	"\x15ConnectGatewayRequest\x12\x18\n" +
 	"\aservice\x18\x01 \x01(\tR\aservice\x12\x1d\n" +
 	"\n" +
 	"public_key\x18\x02 \x01(\tR\tpublicKey\x12\x1d\n" +
 	"\n" +
-	"secret_key\x18\x03 \x01(\tR\tsecretKey\"Q\n" +
+	"secret_key\x18\x03 \x01(\tR\tsecretKey\x12!\n" +
+	"\tseller_id\x18\x04 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"Q\n" +
 	"\x16ConnectGatewayResponse\x127\n" +
-	"\agateway\x18\x01 \x01(\v2\x1d.innkeeper.billing.v1.GatewayR\agateway\"\x15\n" +
-	"\x13CheckGatewayRequest\"O\n" +
+	"\agateway\x18\x01 \x01(\v2\x1d.innkeeper.billing.v1.GatewayR\agateway\"8\n" +
+	"\x13CheckGatewayRequest\x12!\n" +
+	"\tseller_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"O\n" +
 	"\x14CheckGatewayResponse\x127\n" +
-	"\agateway\x18\x01 \x01(\v2\x1d.innkeeper.billing.v1.GatewayR\agateway\"\x13\n" +
-	"\x11AskGatewayRequest\"\x14\n" +
-	"\x12AskGatewayResponse\"@\n" +
+	"\agateway\x18\x01 \x01(\v2\x1d.innkeeper.billing.v1.GatewayR\agateway\"6\n" +
+	"\x11AskGatewayRequest\x12!\n" +
+	"\tseller_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"\x14\n" +
+	"\x12AskGatewayResponse\"c\n" +
 	"\x17SetTrialCustomerRequest\x12%\n" +
-	"\vcustomer_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\n" +
-	"customerId\"\x1a\n" +
-	"\x18SetTrialCustomerResponse\"\x19\n" +
-	"\x17ReadGatewayMoneyRequest\"n\n" +
+	"\vcustomer_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\rR\n" +
+	"customerId\x12!\n" +
+	"\tseller_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"\x1a\n" +
+	"\x18SetTrialCustomerResponse\"<\n" +
+	"\x17ReadGatewayMoneyRequest\x12!\n" +
+	"\tseller_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"n\n" +
 	"\x0eGatewayBalance\x12+\n" +
 	"\x03has\x18\x01 \x01(\v2\x19.innkeeper.sales.v1.MoneyR\x03has\x12/\n" +
 	"\x05books\x18\x02 \x01(\v2\x19.innkeeper.sales.v1.MoneyR\x05books\"\x8b\x04\n" +
@@ -1874,19 +1962,23 @@ const file_innkeeper_billing_v1_gateway_proto_rawDesc = "" +
 	"\basked_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\aaskedAt\x12\x18\n" +
 	"\awaiting\x18\x03 \x01(\rR\awaiting\x12=\n" +
 	"\apayouts\x18\x04 \x03(\v2#.innkeeper.billing.v1.GatewayPayoutR\apayouts\x12@\n" +
-	"\bdisputes\x18\x05 \x03(\v2$.innkeeper.billing.v1.GatewayDisputeR\bdisputes\"#\n" +
+	"\bdisputes\x18\x05 \x03(\v2$.innkeeper.billing.v1.GatewayDisputeR\bdisputes\"F\n" +
 	"\x11SetUsTaxesRequest\x12\x0e\n" +
-	"\x02on\x18\x01 \x01(\bR\x02on\"\x14\n" +
-	"\x12SetUsTaxesResponse\"\x84\x01\n" +
-	"\x17PlaceLostPaymentRequest\x12\x1d\n" +
+	"\x02on\x18\x01 \x01(\bR\x02on\x12!\n" +
+	"\tseller_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"\x14\n" +
+	"\x12SetUsTaxesResponse\"\xad\x01\n" +
+	"\x17PlaceLostPaymentRequest\x12#\n" +
 	"\n" +
-	"payment_id\x18\x01 \x01(\tR\tpaymentId\x12%\n" +
-	"\vcustomer_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\fR\n" +
+	"payment_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\n" +
+	"R\tpaymentId\x12%\n" +
+	"\vcustomer_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\rR\n" +
 	"customerId\x12#\n" +
 	"\n" +
-	"invoice_id\x18\x03 \x01(\tB\x04\x98\xf4\x18\fR\tinvoiceId\"\x1a\n" +
-	"\x18PlaceLostPaymentResponse\"\x1a\n" +
-	"\x18DisconnectGatewayRequest\"\x1b\n" +
+	"invoice_id\x18\x03 \x01(\tB\x04\x98\xf4\x18 R\tinvoiceId\x12!\n" +
+	"\tseller_id\x18\x04 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"\x1a\n" +
+	"\x18PlaceLostPaymentResponse\"=\n" +
+	"\x18DisconnectGatewayRequest\x12!\n" +
+	"\tseller_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"\x1b\n" +
 	"\x19DisconnectGatewayResponse*\xa8\x01\n" +
 	"\fDisputeState\x12\x1d\n" +
 	"\x19DISPUTE_STATE_UNSPECIFIED\x10\x00\x12\x17\n" +

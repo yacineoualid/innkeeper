@@ -472,7 +472,11 @@ func (s *Service) settle(ctx context.Context, seen db.PaymentAttempt, payment pa
 			if err := q.SetAttempt(ctx, set); err != nil {
 				return err
 			}
-			return s.tell(ctx, tx, q, "A payment that Innkeeper did not book", fmt.Sprintf("Stripe says that the payment %s was paid, but %s. So it is not in the books. Look at it at Stripe, and then write it down for the customer, or give the money back there: %s/console/sales/ways-to-pay\n", payment.ID, why, s.cfg.PublicURL))
+			p, err := q.PaymentServiceOf(ctx, a.ServiceID)
+			if err != nil {
+				return err
+			}
+			return s.tell(ctx, tx, q, p.SellerID, "A payment that Innkeeper did not book", fmt.Sprintf("Stripe says that the payment %s was paid, but %s. So it is not in the books. Look at it at Stripe, and then write it down for the customer, or give the money back there: %s/console/sales/ways-to-pay\n", payment.ID, why, s.cfg.PublicURL))
 		}
 		if a.Real {
 			id, err := s.receiveOnline(ctx, q, org, a, payment, set, now)

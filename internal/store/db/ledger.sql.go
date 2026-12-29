@@ -291,6 +291,44 @@ func (q *Queries) MovementOfKey(ctx context.Context, arg MovementOfKeyParams) (u
 	return id, err
 }
 
+const openWithOthers = `-- name: OpenWithOthers :many
+SELECT s.id, coalesce(nullif(s.trade_name, ''), s.legal_name)::text AS name FROM sellers s
+WHERE s.id <> $1 AND EXISTS (SELECT 1 FROM ledger_entries e JOIN ledger_movements m ON m.id = e.movement_id
+    WHERE m.seller_id = s.id AND e.customer_id = $2::uuid AND e.account IN ('receivable', 'credit') GROUP BY e.account, e.currency, e.invoice_id HAVING sum(e.amount) <> 0)
+ORDER BY s.created_at, s.id
+`
+
+type OpenWithOthersParams struct {
+	SellerID   uuid.UUID
+	CustomerID uuid.UUID
+}
+
+type OpenWithOthersRow struct {
+	ID   uuid.UUID
+	Name string
+}
+
+// The other firms with which something of a customer is open.
+func (q *Queries) OpenWithOthers(ctx context.Context, arg OpenWithOthersParams) ([]OpenWithOthersRow, error) {
+	rows, err := q.db.Query(ctx, openWithOthers, arg.SellerID, arg.CustomerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []OpenWithOthersRow{}
+	for rows.Next() {
+		var i OpenWithOthersRow
+		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const owedForInvoices = `-- name: OwedForInvoices :many
 SELECT invoice_id::uuid AS invoice_id, sum(amount)::bigint AS owed
 FROM ledger_entries WHERE account = 'receivable' AND invoice_id = ANY ($1::uuid[])

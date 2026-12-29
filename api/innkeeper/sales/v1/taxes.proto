@@ -67,7 +67,7 @@ message TaxSettings {
 // TaxRate is a rate of tax for a place, from a day on.
 message TaxRate {
   // Empty for one that comes with Innkeeper.
-  string id = 1;
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_TAX_RATE];
   // ISO 3166-1 alpha-2.
   string country = 2;
   // A state or province; empty for the whole country.
@@ -82,7 +82,10 @@ message TaxRate {
   google.protobuf.Timestamp holds_from = 7;
 }
 
-message ReadTaxesRequest {}
+message ReadTaxesRequest {
+  // Whose; empty for the first firm of the host.
+  string seller_id = 1 [(innkeeper.options.v1.names) = NAMES_SELLER];
+}
 
 message ReadTaxesResponse {
   TaxSettings settings = 1;
@@ -100,6 +103,8 @@ message ReadTaxesResponse {
 
 message SaveTaxesRequest {
   TaxSettings settings = 1;
+  // Whose; empty for the first firm of the host.
+  string seller_id = 2 [(innkeeper.options.v1.names) = NAMES_SELLER];
 }
 
 message SaveTaxesResponse {
@@ -109,6 +114,8 @@ message SaveTaxesResponse {
 message AddTaxRateRequest {
   // Without an ID.
   TaxRate rate = 1;
+  // Whose; empty for the first firm of the host.
+  string seller_id = 2 [(innkeeper.options.v1.names) = NAMES_SELLER];
 }
 
 message AddTaxRateResponse {
@@ -116,7 +123,7 @@ message AddTaxRateResponse {
 }
 
 message RemoveTaxRateRequest {
-  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_TAX_RATE];
 }
 
 message RemoveTaxRateResponse {}
@@ -190,6 +197,8 @@ message TryTaxRequest {
   bool by_hand = 6;
   Money amount = 7;
   bool tax_included = 8;
+  // Whose; empty for the first firm of the host.
+  string seller_id = 9 [(innkeeper.options.v1.names) = NAMES_SELLER];
 }
 
 message TryTaxResponse {

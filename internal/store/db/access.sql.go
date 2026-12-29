@@ -294,6 +294,68 @@ func (q *Queries) RolesInProject(ctx context.Context, arg RolesInProjectParams) 
 	return items, nil
 }
 
+const sellersOf = `-- name: SellersOf :many
+SELECT DISTINCT x.seller_id FROM (
+    SELECT t.id AS seller_id FROM sellers t WHERE $1::text = 'seller' AND t.id = ANY($2::uuid[])
+    UNION ALL
+    SELECT b.seller_id FROM organizations t JOIN brands b ON b.id = t.brand_id WHERE $1 = 'customer' AND t.kind = 'customer' AND t.id = ANY($2)
+    UNION ALL
+    SELECT b.seller_id FROM hosting_accounts t JOIN organizations o ON o.id = t.customer_id JOIN brands b ON b.id = o.brand_id WHERE $1 = 'project' AND t.id = ANY($2)
+    UNION ALL
+    SELECT t.seller_id FROM products t WHERE $1 = 'product' AND t.id = ANY($2)
+    UNION ALL
+    SELECT p.seller_id FROM product_prices t JOIN products p ON p.id = t.product_id WHERE $1 = 'price' AND t.id = ANY($2)
+    UNION ALL
+    SELECT t.seller_id FROM vouchers t WHERE $1 = 'voucher' AND t.id = ANY($2)
+    UNION ALL
+    SELECT t.seller_id FROM terms t WHERE $1 = 'terms' AND t.id = ANY($2)
+    UNION ALL
+    SELECT t.seller_id FROM tax_rates t WHERE $1 = 'tax_rate' AND t.id = ANY($2)
+    UNION ALL
+    SELECT p.seller_id FROM subscriptions t JOIN products p ON p.id = t.product_id WHERE $1 = 'subscription' AND t.id = ANY($2)
+    UNION ALL
+    SELECT t.seller_id FROM invoices t WHERE $1 = 'invoice' AND t.id = ANY($2)
+    UNION ALL
+    SELECT t.seller_id FROM bank_entries t WHERE $1 = 'bank_entry' AND t.id = ANY($2)
+    UNION ALL
+    SELECT t.seller_id FROM orders t WHERE $1 = 'order' AND t.id = ANY($2)
+    UNION ALL
+    SELECT t.seller_id FROM cancellations t WHERE $1 = 'cancellation' AND t.id = ANY($2)
+    UNION ALL
+    SELECT t.seller_id FROM withdrawals t WHERE $1 = 'withdrawal' AND t.id = ANY($2)
+    UNION ALL
+    SELECT p.seller_id FROM price_changes t JOIN product_prices f ON f.id = t.from_price_id JOIN products p ON p.id = f.product_id WHERE $1 = 'price_change' AND t.id = ANY($2)
+    UNION ALL
+    SELECT t.seller_id FROM unwelcome t WHERE $1 = 'unwelcome' AND t.id = ANY($2)
+) x
+`
+
+type SellersOfParams struct {
+	Kind string
+	Ids  []uuid.UUID
+}
+
+// The firms to which some things of a kind belong (ADR-0069).
+func (q *Queries) SellersOf(ctx context.Context, arg SellersOfParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, sellersOf, arg.Kind, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var seller_id uuid.UUID
+		if err := rows.Scan(&seller_id); err != nil {
+			return nil, err
+		}
+		items = append(items, seller_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const suspendedByHost = `-- name: SuspendedByHost :one
 SELECT EXISTS (SELECT 1 FROM suspensions WHERE account_id = $1 AND kind IN ('staff', 'fraud'))::boolean
 `

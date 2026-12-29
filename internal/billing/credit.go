@@ -3,6 +3,7 @@
 package billing
 
 import (
+	"cmp"
 	"context"
 	"math/big"
 	"time"
@@ -17,7 +18,9 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/ledger"
 	"github.com/yacineoualid/innkeeper/internal/money"
 	"github.com/yacineoualid/innkeeper/internal/pay"
+	"github.com/yacineoualid/innkeeper/internal/sales"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
+	"github.com/yacineoualid/innkeeper/internal/sellers"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 	"github.com/yacineoualid/innkeeper/internal/tax"
@@ -283,7 +286,11 @@ func parseCredit(in []*billingv1.CreditLine, l left) (map[int]int64, error) {
 // is what the customer owes for the bill. What they paid already is theirs.
 func (s *Service) creditNote(ctx context.Context, tx pgx.Tx, q *db.Queries, customer uuid.UUID, i db.Invoice, t Total, from []int, reason string, by *uuid.UUID) (db.Invoice, string, error) {
 	now := s.now()
-	deal, _, _, err := readDeal(ctx, q, customer, now)
+	old := &billingv1.Parties{}
+	if err := protojson.Unmarshal(i.Parties, old); err != nil {
+		return db.Invoice{}, "", err
+	}
+	deal, err := dealOfBill(ctx, q, customer, i, old.GetSeller(), now)
 	if err != nil {
 		return db.Invoice{}, "", err
 	}
@@ -298,10 +305,7 @@ func (s *Service) creditNote(ctx context.Context, tx pgx.Tx, q *db.Queries, cust
 		return db.Invoice{}, "", err
 	}
 	// The buyer is who was billed, and the seller who they are today.
-	parties, old := partiesOf(deal), &billingv1.Parties{}
-	if err := protojson.Unmarshal(i.Parties, old); err != nil {
-		return db.Invoice{}, "", err
-	}
+	parties := partiesOf(deal)
 	parties.Buyer, parties.ExemptNote = old.GetBuyer(), old.GetExemptNote()
 	// The part of the tax that comes back, at the rate that the bill had.
 	home := homeTax{}
@@ -335,6 +339,31 @@ func (s *Service) creditNote(ctx context.Context, tx pgx.Tx, q *db.Queries, cust
 	}
 	hash, err := s.makePaper(ctx, tx, q, made.ID, now)
 	return n, hash, err
+}
+
+// dealOfBill is with whoever wrote a bill, as they are today, also if the customer buys from another firm by now.
+// Then nobody knows that one here by the name of a brand, and it has the one that is on the bill.
+func dealOfBill(ctx context.Context, q *db.Queries, customer uuid.UUID, i db.Invoice, was *billingv1.Party, now time.Time) (sales.Deal, error) {
+	deal, _, _, err := readDeal(ctx, q, customer, now)
+	if err == nil && deal.Seller.ID == i.SellerID {
+		return deal, nil
+	}
+	seller, err := sellers.ByID(ctx, q, i.SellerID)
+	if store.IsNotFound(err) {
+		return sales.Deal{}, errNoSeller
+	}
+	if err != nil {
+		return sales.Deal{}, err
+	}
+	set, err := readSettings(ctx, q, seller, now)
+	if err != nil {
+		return sales.Deal{}, err
+	}
+	if deal, err = sales.DealOf(ctx, q, seller, customer, nil, dayOf(set, seller, now)); err != nil {
+		return sales.Deal{}, err
+	}
+	deal.Seller.TradeName, deal.Seller.Email = was.GetTradeName(), cmp.Or(was.GetEmail(), seller.Email)
+	return deal, nil
 }
 
 // moveBack writes down what a credit note moves.

@@ -9,10 +9,10 @@ FROM subscriptions s WHERE s.id = @follows_id::uuid
 RETURNING *;
 
 -- name: PricesToChangeTo :many
--- What of a kind is offered in a currency, or of one product: the cheapest first.
+-- What of a kind a seller offers in a currency, or of one product: the cheapest first.
 SELECT sqlc.embed(c), sqlc.embed(p), coalesce(l.name, '')::text AS plan_name
 FROM product_prices c JOIN products p ON p.id = c.product_id LEFT JOIN plans l ON l.id = p.plan_id
-WHERE c.ended_at IS NULL AND c.currency = @currency AND c.period <> 'once' AND p.kind = @kind AND p.shelf = ANY (@shelves::text[])
+WHERE p.seller_id = @seller_id AND c.ended_at IS NULL AND c.currency = @currency AND c.period <> 'once' AND p.kind = @kind AND p.shelf = ANY (@shelves::text[])
     AND (sqlc.narg('product_id')::uuid IS NULL OR p.id = sqlc.narg('product_id'))
 ORDER BY c.amount, lower(p.name), c.id;
 

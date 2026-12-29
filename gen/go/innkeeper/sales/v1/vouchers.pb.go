@@ -254,7 +254,9 @@ func (x *Voucher) GetStoppedAt() *timestamppb.Timestamp {
 }
 
 type ListVouchersRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Whose; empty for the first firm of the host.
+	SellerId      string `protobuf:"bytes,1,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -287,6 +289,13 @@ func (x *ListVouchersRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use ListVouchersRequest.ProtoReflect.Descriptor instead.
 func (*ListVouchersRequest) Descriptor() ([]byte, []int) {
 	return file_innkeeper_sales_v1_vouchers_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *ListVouchersRequest) GetSellerId() string {
+	if x != nil {
+		return x.SellerId
+	}
+	return ""
 }
 
 type ListVouchersResponse struct {
@@ -336,7 +345,9 @@ func (x *ListVouchersResponse) GetVouchers() []*Voucher {
 type CreateVoucherRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Its ID, its uses and its times are ignored.
-	Voucher       *Voucher `protobuf:"bytes,1,opt,name=voucher,proto3" json:"voucher,omitempty"`
+	Voucher *Voucher `protobuf:"bytes,1,opt,name=voucher,proto3" json:"voucher,omitempty"`
+	// Whose; empty for the first firm of the host.
+	SellerId      string `protobuf:"bytes,2,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -376,6 +387,13 @@ func (x *CreateVoucherRequest) GetVoucher() *Voucher {
 		return x.Voucher
 	}
 	return nil
+}
+
+func (x *CreateVoucherRequest) GetSellerId() string {
+	if x != nil {
+		return x.SellerId
+	}
+	return ""
 }
 
 type CreateVoucherResponse struct {
@@ -506,15 +524,15 @@ var File_innkeeper_sales_v1_vouchers_proto protoreflect.FileDescriptor
 
 const file_innkeeper_sales_v1_vouchers_proto_rawDesc = "" +
 	"\n" +
-	"!innkeeper/sales/v1/vouchers.proto\x12\x12innkeeper.sales.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1einnkeeper/sales/v1/money.proto\x1a!innkeeper/sales/v1/products.proto\"\xf1\x04\n" +
-	"\aVoucher\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"!innkeeper/sales/v1/vouchers.proto\x12\x12innkeeper.sales.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1einnkeeper/sales/v1/money.proto\x1a!innkeeper/sales/v1/products.proto\"\xfd\x04\n" +
+	"\aVoucher\x12\x14\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x1cR\x02id\x12\x12\n" +
 	"\x04code\x18\x02 \x01(\tR\x04code\x123\n" +
 	"\x04kind\x18\x03 \x01(\x0e2\x1f.innkeeper.sales.v1.VoucherKindR\x04kind\x12\x18\n" +
 	"\apercent\x18\x04 \x01(\rR\apercent\x121\n" +
 	"\x06amount\x18\x05 \x01(\v2\x19.innkeeper.sales.v1.MoneyR\x06amount\x12\x18\n" +
-	"\aperiods\x18\x06 \x01(\rR\aperiods\x12\x1f\n" +
-	"\vproduct_ids\x18\a \x03(\tR\n" +
+	"\aperiods\x18\x06 \x01(\rR\aperiods\x12%\n" +
+	"\vproduct_ids\x18\a \x03(\tB\x04\x98\xf4\x18\x1aR\n" +
 	"productIds\x12=\n" +
 	"\fonly_periods\x18\b \x03(\x0e2\x1a.innkeeper.sales.v1.PeriodR\vonlyPeriods\x12\x19\n" +
 	"\bnew_only\x18\t \x01(\bR\anewOnly\x12\x1b\n" +
@@ -528,16 +546,18 @@ const file_innkeeper_sales_v1_vouchers_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"stopped_at\x18\x10 \x01(\v2\x1a.google.protobuf.TimestampR\tstoppedAt\"\x15\n" +
-	"\x13ListVouchersRequest\"O\n" +
+	"stopped_at\x18\x10 \x01(\v2\x1a.google.protobuf.TimestampR\tstoppedAt\"8\n" +
+	"\x13ListVouchersRequest\x12!\n" +
+	"\tseller_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"O\n" +
 	"\x14ListVouchersResponse\x127\n" +
-	"\bvouchers\x18\x01 \x03(\v2\x1b.innkeeper.sales.v1.VoucherR\bvouchers\"M\n" +
+	"\bvouchers\x18\x01 \x03(\v2\x1b.innkeeper.sales.v1.VoucherR\bvouchers\"p\n" +
 	"\x14CreateVoucherRequest\x125\n" +
-	"\avoucher\x18\x01 \x01(\v2\x1b.innkeeper.sales.v1.VoucherR\avoucher\"N\n" +
+	"\avoucher\x18\x01 \x01(\v2\x1b.innkeeper.sales.v1.VoucherR\avoucher\x12!\n" +
+	"\tseller_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"N\n" +
 	"\x15CreateVoucherResponse\x125\n" +
 	"\avoucher\x18\x01 \x01(\v2\x1b.innkeeper.sales.v1.VoucherR\avoucher\"*\n" +
 	"\x12StopVoucherRequest\x12\x14\n" +
-	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\x02id\"\x15\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x1cR\x02id\"\x15\n" +
 	"\x13StopVoucherResponse*w\n" +
 	"\vVoucherKind\x12\x1c\n" +
 	"\x18VOUCHER_KIND_UNSPECIFIED\x10\x00\x12\x18\n" +

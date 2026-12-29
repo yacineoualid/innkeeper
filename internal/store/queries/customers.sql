@@ -3,7 +3,7 @@
 
 -- name: ListCustomers :many
 -- All of them, or those of a reseller.
-SELECT o.id, o.name, o.created_at, o.new_until, o.brand_id, o.reseller_id,
+SELECT o.id, o.name, o.created_at, o.new_until, o.brand_id, o.reseller_id, (SELECT b.seller_id FROM brands b WHERE b.id = o.brand_id)::uuid AS seller_id,
     EXISTS (SELECT 1 FROM resellers r WHERE r.organization_id = o.id)::boolean AS reseller,
     (SELECT count(*) FROM organizations c WHERE c.reseller_id = o.id)::integer AS customers,
     (SELECT count(*) FROM hosting_accounts a WHERE a.customer_id = o.id AND a.removed_at IS NULL)::integer AS projects,

@@ -323,6 +323,11 @@ func NewInterceptor(c Checks) connect.ServerInterceptor {
 					// Whose project it is about, the request says.
 					stream = &projectStream{ServerStream: stream, ctx: ctx, rule: rule, person: p, checks: projects}
 				}
+				if projects.saysSeller(md) {
+					about := &selling{}
+					ctx = context.WithValue(ctx, sellingKey{}, about)
+					stream = &sellerStream{ServerStream: stream, ctx: ctx, about: about, sales: rule.aboutSales(), access: projects.access, log: log}
+				}
 			}
 			return next(ctx, spec, stream)
 		}

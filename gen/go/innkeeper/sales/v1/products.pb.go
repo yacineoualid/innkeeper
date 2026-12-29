@@ -506,7 +506,9 @@ func (x *Product) GetResellerPlanName() string {
 }
 
 type ListProductsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Whose; empty for the first firm of the host.
+	SellerId      string `protobuf:"bytes,1,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -539,6 +541,13 @@ func (x *ListProductsRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use ListProductsRequest.ProtoReflect.Descriptor instead.
 func (*ListProductsRequest) Descriptor() ([]byte, []int) {
 	return file_innkeeper_sales_v1_products_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *ListProductsRequest) GetSellerId() string {
+	if x != nil {
+		return x.SellerId
+	}
+	return ""
 }
 
 type ListProductsResponse struct {
@@ -843,7 +852,9 @@ type CreateProductRequest struct {
 	Kind    ProductKind            `protobuf:"varint,1,opt,name=kind,proto3,enum=innkeeper.sales.v1.ProductKind" json:"kind,omitempty"`
 	Details *ProductDetails        `protobuf:"bytes,2,opt,name=details,proto3" json:"details,omitempty"`
 	// One for each currency and period at most. A product on sale has one.
-	Prices        []*NewPrice `protobuf:"bytes,3,rep,name=prices,proto3" json:"prices,omitempty"`
+	Prices []*NewPrice `protobuf:"bytes,3,rep,name=prices,proto3" json:"prices,omitempty"`
+	// Whose; empty for the first firm of the host.
+	SellerId      string `protobuf:"bytes,4,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -897,6 +908,13 @@ func (x *CreateProductRequest) GetPrices() []*NewPrice {
 		return x.Prices
 	}
 	return nil
+}
+
+func (x *CreateProductRequest) GetSellerId() string {
+	if x != nil {
+		return x.SellerId
+	}
+	return ""
 }
 
 type CreateProductResponse struct {
@@ -1339,8 +1357,9 @@ const file_innkeeper_sales_v1_products_proto_rawDesc = "" +
 	"\blanguage\x18\x0e \x01(\tR\blanguage\x126\n" +
 	"\x05words\x18\x0f \x03(\v2 .innkeeper.sales.v1.ProductWordsR\x05words\x12(\n" +
 	"\x10reseller_plan_id\x18\x10 \x01(\tR\x0eresellerPlanId\x12,\n" +
-	"\x12reseller_plan_name\x18\x11 \x01(\tR\x10resellerPlanName\"\x15\n" +
-	"\x13ListProductsRequest\"k\n" +
+	"\x12reseller_plan_name\x18\x11 \x01(\tR\x10resellerPlanName\"8\n" +
+	"\x13ListProductsRequest\x12!\n" +
+	"\tseller_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"k\n" +
 	"\x14ListProductsResponse\x127\n" +
 	"\bproducts\x18\x01 \x03(\v2\x1b.innkeeper.sales.v1.ProductR\bproducts\x12\x1a\n" +
 	"\blanguage\x18\x02 \x01(\tR\blanguage\"`\n" +
@@ -1361,31 +1380,32 @@ const file_innkeeper_sales_v1_products_proto_rawDesc = "" +
 	"\x06period\x18\x01 \x01(\x0e2\x1a.innkeeper.sales.v1.PeriodR\x06period\x121\n" +
 	"\x06amount\x18\x02 \x01(\v2\x19.innkeeper.sales.v1.MoneyR\x06amount\x12/\n" +
 	"\x05setup\x18\x03 \x01(\v2\x19.innkeeper.sales.v1.MoneyR\x05setup\x12!\n" +
-	"\ftax_included\x18\x04 \x01(\bR\vtaxIncluded\"\xbf\x01\n" +
+	"\ftax_included\x18\x04 \x01(\bR\vtaxIncluded\"\xe2\x01\n" +
 	"\x14CreateProductRequest\x123\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x1f.innkeeper.sales.v1.ProductKindR\x04kind\x12<\n" +
 	"\adetails\x18\x02 \x01(\v2\".innkeeper.sales.v1.ProductDetailsR\adetails\x124\n" +
-	"\x06prices\x18\x03 \x03(\v2\x1c.innkeeper.sales.v1.NewPriceR\x06prices\"N\n" +
+	"\x06prices\x18\x03 \x03(\v2\x1c.innkeeper.sales.v1.NewPriceR\x06prices\x12!\n" +
+	"\tseller_id\x18\x04 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"N\n" +
 	"\x15CreateProductResponse\x125\n" +
 	"\aproduct\x18\x01 \x01(\v2\x1b.innkeeper.sales.v1.ProductR\aproduct\"j\n" +
 	"\x14UpdateProductRequest\x12\x14\n" +
-	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\x02id\x12<\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x1aR\x02id\x12<\n" +
 	"\adetails\x18\x02 \x01(\v2\".innkeeper.sales.v1.ProductDetailsR\adetails\"N\n" +
 	"\x15UpdateProductResponse\x125\n" +
 	"\aproduct\x18\x01 \x01(\v2\x1b.innkeeper.sales.v1.ProductR\aproduct\"m\n" +
 	"\x10SetPricesRequest\x12#\n" +
 	"\n" +
-	"product_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\tproductId\x124\n" +
+	"product_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x1aR\tproductId\x124\n" +
 	"\x06prices\x18\x02 \x03(\v2\x1c.innkeeper.sales.v1.NewPriceR\x06prices\"J\n" +
 	"\x11SetPricesResponse\x125\n" +
 	"\aproduct\x18\x01 \x01(\v2\x1b.innkeeper.sales.v1.ProductR\aproduct\"8\n" +
 	"\x11ListPricesRequest\x12#\n" +
 	"\n" +
-	"product_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\tproductId\"G\n" +
+	"product_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x1aR\tproductId\"G\n" +
 	"\x12ListPricesResponse\x121\n" +
 	"\x06prices\x18\x01 \x03(\v2\x19.innkeeper.sales.v1.PriceR\x06prices\",\n" +
 	"\x14RemoveProductRequest\x12\x14\n" +
-	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\x02id\"\x17\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x1aR\x02id\"\x17\n" +
 	"\x15RemoveProductResponse*\xaa\x01\n" +
 	"\vProductKind\x12\x1c\n" +
 	"\x18PRODUCT_KIND_UNSPECIFIED\x10\x00\x12\x18\n" +

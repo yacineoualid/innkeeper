@@ -105,6 +105,8 @@ message Movement {
 
 message ReadAccountRequest {
   string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  // With which firm; empty for the one from which they buy now.
+  string seller_id = 2 [(innkeeper.options.v1.names) = NAMES_SELLER];
 }
 
 // Balance is how a customer stands in a currency.
@@ -120,6 +122,16 @@ message ReadAccountResponse {
   // One for each currency that they had something in.
   repeated Balance balances = 1;
   repeated Movement movements = 2;
+  // Other firms here with which something is open, such as money that is still theirs from before
+  // (ADR-0069).
+  repeated OtherAccount others = 3;
+}
+
+// OtherAccount is how a customer stands with a firm from which they do not buy any more.
+message OtherAccount {
+  string seller_id = 1;
+  string seller_name = 2;
+  repeated Balance balances = 3;
 }
 
 message RecordPaymentRequest {
@@ -135,6 +147,8 @@ message RecordPaymentRequest {
   // Of the caller's choice, 8 to 64 characters: asking again with the same key does
   // nothing. So a payment that was sent twice is there once.
   string key = 7;
+  // With which firm; empty for the one from which they buy now.
+  string seller_id = 8 [(innkeeper.options.v1.names) = NAMES_SELLER];
 }
 
 message RecordPaymentResponse {}
@@ -160,12 +174,16 @@ message RecordRefundRequest {
   google.protobuf.Timestamp paid_on = 4;
   string note = 5;
   string key = 6;
+  // With which firm; empty for the one from which they buy now.
+  string seller_id = 7 [(innkeeper.options.v1.names) = NAMES_SELLER];
 }
 
 message RecordRefundResponse {}
 
 message ListGiveBacksRequest {
   string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  // With which firm; empty for the one from which they buy now.
+  string seller_id = 2 [(innkeeper.options.v1.names) = NAMES_SELLER];
 }
 
 // OnlinePayment is one that came through the payment service.
@@ -191,6 +209,8 @@ message GiveBackRequest {
   innkeeper.sales.v1.Money amount = 3;
   // A UUID. The same one gives nothing back twice.
   string key = 4;
+  // With which firm; empty for the one from which they buy now.
+  string seller_id = 5 [(innkeeper.options.v1.names) = NAMES_SELLER];
 }
 
 message GiveBackResponse {

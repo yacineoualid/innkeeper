@@ -143,7 +143,10 @@ message RefuseWithdrawalRequest {
 
 message RefuseWithdrawalResponse {}
 
-message ListWithdrawalsRequest {}
+message ListWithdrawalsRequest {
+  // Whose; empty for the first firm of the host.
+  string seller_id = 1 [(innkeeper.options.v1.names) = NAMES_SELLER];
+}
 
 // Withdrawal is one that the staff have to look at.
 message Withdrawal {
@@ -174,7 +177,7 @@ message ListWithdrawalsResponse {
 }
 
 message CloseWithdrawalRequest {
-  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_WITHDRAWAL];
 }
 
 message CloseWithdrawalResponse {}

@@ -36,9 +36,11 @@ WHMCS has one seller for an installation, and [says itself](https://requests.whm
 
 1. **A seller is a firm that sells here.** Each has its own: name, address and tax number; products, prices, vouchers; terms and texts; taxes; numbers of bills; bills, books and exports; bank and account with Stripe; when it reminds and suspends; its shop, orders, and whom it does not want; and its numbers. No sum is made over two of them, anywhere.
 2. **A brand has one seller**, and a seller can have several brands (Q1). The first brand has the first seller, which is the one of today. An installation with one looks as it does now.
+   *(Added while building: at the first brand, which is the installation itself, the first firm always sells.)*
 3. **Whom a customer buys from is up to their brand**, and is not asked anywhere. Whoever orders at an address orders from the firm that sells there. The page and the bill say which.
 4. **A brand changes its seller only while nobody there has a contract.** Contracts do not move from firm to firm with a click. The same holds for a customer who goes to a brand of somebody else: they go once nothing runs and nothing is owed. What they had stays with the firm that sold it, and they can still read it.
 5. **What a customer entered for their bills stays behind** when they go to another firm: address, tax number, card. The next one asks again. What is on old bills is on them already.
+   *(Added while building: something can still come up with the firm from before, such as money that a bank takes back. So a customer has an account with each firm, and the staff see the old one as long as something is open there.)*
 
 ### Forgetting is an error
 
@@ -52,6 +54,7 @@ WHMCS has one seller for an installation, and [says itself](https://requests.whm
 
 10. **Console → Sales → Another firm**: who it is, and which brand it sells at. From then on, Sales has a choice of the firm at its top, and each page shows one.
 11. **The staff see all firms of the host**, as their role says. A role for one firm alone is not in this slice.
+    *(Added while building: the pages do not name the firm one by one, as one of them would forget it. All that is shown inside a firm asks for that one, and what was read of one is never shown for another. Emails to the staff say which firm they are about.)*
 12. **Domains are sold by the first seller only**, for now (Q5).
 
 ### A reseller who sells
@@ -72,6 +75,7 @@ WHMCS has one seller for an installation, and [says itself](https://requests.whm
 ### Whose thing it is
 
 22. **The contract gets the words**: a seller, and each thing that belongs to one, such as a product, a bill or an order. The check of [ADR-0034](0034-customers.md) finds whose it is before a method runs. For money, being on the staff is not enough: the firm has to be one of the host's.
+    *(As built: a request about sales names the firm, or something of one, or else a customer. If it names two firms, nothing happens. If it names none, it is about the first one. A test goes through all methods.)*
 23. **The strangers in the test get money.** The one who calls every method now does so as the owner of a reseller who sells, with bills of the host, of their own, and of another reseller.
 
 ## Questions (decided as recommended, 2026-12-28)

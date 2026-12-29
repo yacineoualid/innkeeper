@@ -23,7 +23,10 @@ service NumbersService {
   }
 }
 
-message ReadNumbersRequest {}
+message ReadNumbersRequest {
+  // Whose; empty for the first firm of the host.
+  string seller_id = 1 [(innkeeper.options.v1.names) = NAMES_SELLER];
+}
 
 message ReadNumbersResponse {
   // Each currency for itself, by its code: two in one sum would rise and fall with the rate of

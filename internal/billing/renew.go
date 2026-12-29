@@ -550,7 +550,7 @@ func (s *Service) tellProblems(ctx context.Context, seller uuid.UUID) error {
 		if len(all) > 1 {
 			subject = "Innkeeper: " + strconv.Itoa(len(all)) + " customers could not be billed"
 		}
-		if err := s.tell(ctx, tx, q, subject, b.String()); err != nil {
+		if err := s.tell(ctx, tx, q, seller, subject, b.String()); err != nil {
 			return err
 		}
 		return q.ToldBillingProblems(ctx, db.ToldBillingProblemsParams{SellerID: seller, Now: s.now()})

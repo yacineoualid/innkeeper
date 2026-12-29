@@ -332,7 +332,7 @@ func (s *Service) remindLate(ctx context.Context, seller db.Seller, set settings
 			failed = append(failed, fmt.Errorf("the bill %s: %w", l.Number, err))
 		}
 	}
-	failed = append(failed, s.tellLate(ctx, over, nobody), s.tellBlocked(ctx, seller, set, blocked, today), s.tellWeek(ctx, seller, set, all, today))
+	failed = append(failed, s.tellLate(ctx, seller.ID, over, nobody), s.tellBlocked(ctx, seller, set, blocked, today), s.tellWeek(ctx, seller, set, all, today))
 	return errors.Join(failed...)
 }
 
@@ -515,7 +515,7 @@ func (s *Service) letterSent(ctx context.Context, row db.InvoiceEmail, about pap
 
 // tellLate writes to the staff about bills for which all letters went out, and about customers
 // to whom nobody can write.
-func (s *Service) tellLate(ctx context.Context, over, nobody []late) error {
+func (s *Service) tellLate(ctx context.Context, seller uuid.UUID, over, nobody []late) error {
 	if len(over)+len(nobody) == 0 {
 		return nil
 	}
@@ -538,7 +538,7 @@ func (s *Service) tellLate(ctx context.Context, over, nobody []late) error {
 		list("Three letters went out about these bills, and they are still not paid. Nothing more happens by itself:", over)
 		list("These bills are late, and nobody can be written to. Enter an email address in the customer's billing details, or call them:", nobody)
 		b.WriteString(s.cfg.PublicURL + "/console/sales/not-paid\n")
-		if err := s.tell(ctx, tx, q, "Innkeeper: bills that are not paid", b.String()); err != nil {
+		if err := s.tell(ctx, tx, q, seller, "Innkeeper: bills that are not paid", b.String()); err != nil {
 			return err
 		}
 		ids := make([]uuid.UUID, len(over))

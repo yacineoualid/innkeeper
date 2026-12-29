@@ -7,6 +7,7 @@ import { Badge, Button, Card, Notice } from "@innkeeper/ui";
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
+import { firmName, useFirms } from "../../lib/firm.tsx";
 import { formatTime, sentence } from "../../lib/format.ts";
 import { useReseller } from "../../lib/resellers.ts";
 import { Feature, useInstallation } from "../../lib/setup.ts";
@@ -120,6 +121,9 @@ function OneBrand({
   const sells = useInstallation().data?.features.includes(Feature.Commerce) ?? false;
   const { staff } = useSide();
   const resellers = b.resellerId !== "";
+  const firm = useFirms(sells && staff && !resellers).firms.find((f) =>
+    f.brands.some((x) => x.id === b.id),
+  );
   const [open, setOpen] = useState<"names" | "look" | "emails" | "servers" | "remove">();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -165,6 +169,7 @@ function OneBrand({
             {people(b.people).toLowerCase()} with an account
           </span>
         </div>
+        {firm && <p className="text-sm break-words">{firmName(firm)} sells here.</p>}
         {b.email && <p className="text-sm break-words">Customers write to {b.email}.</p>}
         {!b.first && (
           <ul className="flex flex-col gap-1 text-sm break-words">
@@ -175,7 +180,11 @@ function OneBrand({
                 : `Its name servers have ${staff ? "your" : "your host’s"} names.`}
             </li>
             {sells && !resellers && (
-              <li>{b.shopOpen ? "Its shop is open while yours is." : "Its shop is closed."}</li>
+              <li>
+                {b.shopOpen
+                  ? `Its shop is open while ${firm ? `that of ${firmName(firm)}` : "yours"} is.`
+                  : "Its shop is closed."}
+              </li>
             )}
           </ul>
         )}

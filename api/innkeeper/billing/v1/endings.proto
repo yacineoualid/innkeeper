@@ -139,7 +139,10 @@ message EndSubscriptionRequest {
 
 message EndSubscriptionResponse {}
 
-message ListEndedRequest {}
+message ListEndedRequest {
+  // Whose; empty for the first firm of the host.
+  string seller_id = 1 [(innkeeper.options.v1.names) = NAMES_SELLER];
+}
 
 // EndedWait is why a project whose product has ended is not removed by itself.
 enum EndedWait {
@@ -184,19 +187,24 @@ message SaveRemovalRequest {
   bool remove = 1;
   // 7 to 365.
   uint32 remove_days = 2;
+  // Whose; empty for the first firm of the host.
+  string seller_id = 3 [(innkeeper.options.v1.names) = NAMES_SELLER];
 }
 
 message SaveRemovalResponse {}
 
 message KeepEndedRequest {
-  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
   // The last day on which it is kept at least. Unset to take that back.
   google.protobuf.Timestamp until = 2;
 }
 
 message KeepEndedResponse {}
 
-message ListEndingsRequest {}
+message ListEndingsRequest {
+  // Whose; empty for the first firm of the host.
+  string seller_id = 1 [(innkeeper.options.v1.names) = NAMES_SELLER];
+}
 
 // Ending is something that ends.
 message Ending {
@@ -233,6 +241,8 @@ message ListEndingsResponse {
 message SaveEndingRulesRequest {
   bool leave_early = 1;
   bool all_back = 2;
+  // Whose; empty for the first firm of the host.
+  string seller_id = 3 [(innkeeper.options.v1.names) = NAMES_SELLER];
 }
 
 message SaveEndingRulesResponse {}

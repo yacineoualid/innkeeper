@@ -29,7 +29,9 @@ const (
 type ReadRenewalsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Empty for all customers.
-	CustomerId    string `protobuf:"bytes,1,opt,name=customer_id,json=customerId,proto3" json:"customer_id,omitempty"`
+	CustomerId string `protobuf:"bytes,1,opt,name=customer_id,json=customerId,proto3" json:"customer_id,omitempty"`
+	// Without a customer: whose. Empty for the first firm of the host.
+	SellerId      string `protobuf:"bytes,2,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -67,6 +69,13 @@ func (*ReadRenewalsRequest) Descriptor() ([]byte, []int) {
 func (x *ReadRenewalsRequest) GetCustomerId() string {
 	if x != nil {
 		return x.CustomerId
+	}
+	return ""
+}
+
+func (x *ReadRenewalsRequest) GetSellerId() string {
+	if x != nil {
+		return x.SellerId
 	}
 	return ""
 }
@@ -511,7 +520,9 @@ type SetAutomaticBillingRequest struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	Automatic bool                   `protobuf:"varint,1,opt,name=automatic,proto3" json:"automatic,omitempty"`
 	// 0 to 60.
-	LeadDays      uint32 `protobuf:"varint,2,opt,name=lead_days,json=leadDays,proto3" json:"lead_days,omitempty"`
+	LeadDays uint32 `protobuf:"varint,2,opt,name=lead_days,json=leadDays,proto3" json:"lead_days,omitempty"`
+	// Whose; empty for the first firm of the host.
+	SellerId      string `protobuf:"bytes,3,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -558,6 +569,13 @@ func (x *SetAutomaticBillingRequest) GetLeadDays() uint32 {
 		return x.LeadDays
 	}
 	return 0
+}
+
+func (x *SetAutomaticBillingRequest) GetSellerId() string {
+	if x != nil {
+		return x.SellerId
+	}
+	return ""
 }
 
 type SetAutomaticBillingResponse struct {
@@ -786,10 +804,11 @@ var File_innkeeper_billing_v1_renewals_proto protoreflect.FileDescriptor
 
 const file_innkeeper_billing_v1_renewals_proto_rawDesc = "" +
 	"\n" +
-	"#innkeeper/billing/v1/renewals.proto\x12\x14innkeeper.billing.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1einnkeeper/sales/v1/money.proto\"<\n" +
+	"#innkeeper/billing/v1/renewals.proto\x12\x14innkeeper.billing.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1einnkeeper/sales/v1/money.proto\"_\n" +
 	"\x13ReadRenewalsRequest\x12%\n" +
-	"\vcustomer_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\n" +
-	"customerId\"\xb4\x01\n" +
+	"\vcustomer_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\rR\n" +
+	"customerId\x12!\n" +
+	"\tseller_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"\xb4\x01\n" +
 	"\vRenewalLine\x12'\n" +
 	"\x0fsubscription_id\x18\x01 \x01(\tR\x0esubscriptionId\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12.\n" +
@@ -830,17 +849,18 @@ const file_innkeeper_billing_v1_renewals_proto_rawDesc = "" +
 	"\rrestored_from\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\frestoredFrom\x12\x1f\n" +
 	"\vremind_days\x18\b \x01(\rR\n" +
 	"remindDays\x12!\n" +
-	"\fremind_short\x18\t \x01(\bR\vremindShort\"W\n" +
+	"\fremind_short\x18\t \x01(\bR\vremindShort\"z\n" +
 	"\x1aSetAutomaticBillingRequest\x12\x1c\n" +
 	"\tautomatic\x18\x01 \x01(\bR\tautomatic\x12\x1b\n" +
-	"\tlead_days\x18\x02 \x01(\rR\bleadDays\"\x1d\n" +
+	"\tlead_days\x18\x02 \x01(\rR\bleadDays\x12!\n" +
+	"\tseller_id\x18\x03 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"\x1d\n" +
 	"\x1bSetAutomaticBillingResponse\"|\n" +
 	"\x12SetBilledToRequest\x12-\n" +
-	"\x0fsubscription_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\x0esubscriptionId\x127\n" +
+	"\x0fsubscription_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x1fR\x0esubscriptionId\x127\n" +
 	"\tbilled_to\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\bbilledTo\"\x15\n" +
 	"\x13SetBilledToResponse\"7\n" +
 	"\x0eBillNowRequest\x12%\n" +
-	"\vcustomer_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\n" +
+	"\vcustomer_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\rR\n" +
 	"customerId\"W\n" +
 	"\x0fBillNowResponse\x12\x1d\n" +
 	"\n" +

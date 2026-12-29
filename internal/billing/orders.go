@@ -440,9 +440,9 @@ func (s *Service) OddOrder(o db.Order, payment pay.Payment) string {
 	}, payment)
 }
 
-// Tell writes to those of the staff who look after bills.
-func (s *Service) Tell(ctx context.Context, tx pgx.Tx, q *db.Queries, subject, text string) error {
-	return s.tell(ctx, tx, q, subject, text)
+// Tell writes to those who look after the bills of a firm that sells here.
+func (s *Service) Tell(ctx context.Context, tx pgx.Tx, q *db.Queries, seller uuid.UUID, subject, text string) error {
+	return s.tell(ctx, tx, q, seller, subject, text)
 }
 
 // KeepText is what somebody agrees to whose way to pay is kept for the next bills.

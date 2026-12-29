@@ -62,6 +62,8 @@ enum FraudDecision {
 message ListFraudWarningsRequest {
   // Only those about this customer. Empty for all.
   string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  // Without a customer: whose. Empty for the first firm of the host.
+  string seller_id = 2 [(innkeeper.options.v1.names) = NAMES_SELLER];
 }
 
 message ListFraudWarningsResponse {

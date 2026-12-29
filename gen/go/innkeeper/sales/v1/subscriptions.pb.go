@@ -893,8 +893,8 @@ const file_innkeeper_sales_v1_subscriptions_proto_rawDesc = "" +
 	"\vcustomer_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\rR\n" +
 	"customerId\x12#\n" +
 	"\n" +
-	"product_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\fR\tproductId\x12\x1f\n" +
-	"\bprice_id\x18\x03 \x01(\tB\x04\x98\xf4\x18\fR\apriceId\x121\n" +
+	"product_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\x1aR\tproductId\x12\x1f\n" +
+	"\bprice_id\x18\x03 \x01(\tB\x04\x98\xf4\x18\x1bR\apriceId\x121\n" +
 	"\x06agreed\x18\x04 \x01(\v2\x19.innkeeper.sales.v1.MoneyR\x06agreed\x12#\n" +
 	"\n" +
 	"project_id\x18\x05 \x01(\tB\x04\x98\xf4\x18\x01R\tprojectId\x12!\n" +
@@ -903,7 +903,7 @@ const file_innkeeper_sales_v1_subscriptions_proto_rawDesc = "" +
 	"\x19StartSubscriptionResponse\x12D\n" +
 	"\fsubscription\x18\x01 \x01(\v2 .innkeeper.sales.v1.SubscriptionR\fsubscription\"u\n" +
 	"\x11AgreePriceRequest\x12-\n" +
-	"\x0fsubscription_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\x0esubscriptionId\x121\n" +
+	"\x0fsubscription_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x1fR\x0esubscriptionId\x121\n" +
 	"\x06agreed\x18\x02 \x01(\v2\x19.innkeeper.sales.v1.MoneyR\x06agreed\"Z\n" +
 	"\x12AgreePriceResponse\x12D\n" +
 	"\fsubscription\x18\x01 \x01(\v2 .innkeeper.sales.v1.SubscriptionR\fsubscription*n\n" +

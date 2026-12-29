@@ -66,5 +66,12 @@ LIMIT 500;
 SELECT EXISTS (SELECT 1 FROM ledger_entries WHERE customer_id = @customer_id::uuid AND account IN ('receivable', 'credit')
     GROUP BY account, currency, invoice_id HAVING sum(amount) <> 0)::boolean;
 
+-- name: OpenWithOthers :many
+-- The other firms with which something of a customer is open.
+SELECT s.id, coalesce(nullif(s.trade_name, ''), s.legal_name)::text AS name FROM sellers s
+WHERE s.id <> @seller_id AND EXISTS (SELECT 1 FROM ledger_entries e JOIN ledger_movements m ON m.id = e.movement_id
+    WHERE m.seller_id = s.id AND e.customer_id = @customer_id::uuid AND e.account IN ('receivable', 'credit') GROUP BY e.account, e.currency, e.invoice_id HAVING sum(e.amount) <> 0)
+ORDER BY s.created_at, s.id;
+
 -- name: MovementOfKey :one
 SELECT id FROM ledger_movements WHERE seller_id = @seller_id AND key = @key;

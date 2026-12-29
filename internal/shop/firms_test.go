@@ -683,6 +683,21 @@ func TestTwoFirms(t *testing.T) {
 			}
 		}
 	}
+	// Where there are two, each letter to the staff says which it is about, and leads to its pages.
+	about := regexp.MustCompile(`^(Red|Blue) Hosting: ((?s:.*?))\n\nThis is about the sales of (Red|Blue) Hosting\.\n`)
+	for i, text := range told {
+		m := about.FindStringSubmatch(text)
+		if m == nil || m[1] != m[3] || strings.Contains(text, map[string]string{"Red": " Blue", "Blue": " Red"}[m[1]]) ||
+			strings.Contains(text, "/console/sales") && !strings.Contains(text, "?firm=ID") {
+			t.Errorf("a letter to the staff about the wrong firm, or about none:\n%s", text)
+			continue
+		}
+		told[i] = strings.ReplaceAll(about.ReplaceAllString(text, "$2\n"), "?firm=ID", "")
+	}
+	for i, text := range toldAlone {
+		toldAlone[i] = strings.TrimPrefix(text, "Innkeeper: ")
+	}
+	slices.Sort(told)
 	slices.Sort(toldAlone)
 	if got, want := strings.Join(told, "\n"), strings.Join(toldAlone, "\n"); got != want {
 		t.Errorf("the staff hear something else:\n%s", differs(want, got))

@@ -794,7 +794,7 @@ func (s *Service) tellMoneyBack(ctx context.Context, tx pgx.Tx, q *db.Queries, h
 			continue
 		}
 		a := amount(c.Credit, c.Currency).String()
-		if err := s.tell(ctx, tx, q, "Innkeeper: send "+a+" back to "+h.org.Name,
+		if err := s.tell(ctx, tx, q, h.deal.Seller.ID, "Innkeeper: send "+a+" back to "+h.org.Name,
 			"All that "+h.org.Name+" had has ended, and "+a+" of theirs are with you. Send them back, and write that down on the customer's page:\n\n"+
 				s.cfg.PublicURL+"/console/customers/"+h.org.ID.String()+"\n"); err != nil {
 			return err

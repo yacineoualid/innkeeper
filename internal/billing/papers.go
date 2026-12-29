@@ -220,7 +220,8 @@ func (s *Service) deliver(ctx context.Context, e jobs.Event) error {
 	}
 	brand := brands.First // of somebody who is gone
 	if bill.CustomerID != nil {
-		if brand, err = brands.Of(ctx, q, *bill.CustomerID); err != nil {
+		// Of the firm that wrote it, also if they buy from another one by now.
+		if brand, err = q.BrandForBill(ctx, db.BrandForBillParams{CustomerID: *bill.CustomerID, SellerID: bill.SellerID}); err != nil {
 			return err
 		}
 	}

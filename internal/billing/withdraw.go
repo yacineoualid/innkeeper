@@ -559,7 +559,7 @@ func (s *Service) findContract(ctx context.Context, id uuid.UUID) error {
 			return nil
 		}
 		w.Language = paper.Usual
-		return s.tell(ctx, tx, q, "Innkeeper: a withdrawal needs you",
+		return s.tell(ctx, tx, q, w.SellerID, "Innkeeper: a withdrawal needs you",
 			"Somebody withdrew from a contract without signing in, and Innkeeper cannot tell which one, or it is not one from which people can withdraw. They got a receipt. If they may withdraw, their money has to be back within 14 days. The page says what to do:\n\n"+
 				s.cfg.PublicURL+"/console/sales/renewals\n\n"+declared(w, db.Seller{}, settings{}).Lines())
 	})
@@ -971,7 +971,7 @@ func (s *Service) RefuseWithdrawal(ctx context.Context, req *billingv1.RefuseWit
 			return err
 		}
 		w.Language = paper.Usual
-		return s.tell(ctx, tx, q, "Innkeeper: a withdrawal was not "+org.Name+"'s",
+		return s.tell(ctx, tx, q, w.SellerID, "Innkeeper: a withdrawal was not "+org.Name+"'s",
 			"On the page that needs no sign-in, somebody withdrew from "+w.What+" of "+org.Name+". The customer says that it was not them, so it goes on. If you think otherwise, talk to them:\n\n"+
 				s.cfg.PublicURL+"/console/customers/"+org.ID.String()+"\n\n"+declared(w, db.Seller{}, settings{}).Lines())
 	})
@@ -1047,7 +1047,7 @@ func (s *Service) sendMoney(ctx context.Context, id uuid.UUID) error {
 		if w.How == howHost {
 			why = w.What + " could not be had, so " + org.Name + " gets the money for it back"
 		}
-		return s.tell(ctx, tx, q, "Innkeeper: send "+a+" back to "+org.Name,
+		return s.tell(ctx, tx, q, w.SellerID, "Innkeeper: send "+a+" back to "+org.Name,
 			why+". "+a+" of theirs did not come through a payment service, so send it back with a transfer, by "+w.ReceivedAt.AddDate(0, 0, moneyDays).Format("2 January 2006")+" at the latest. Then write that down on the customer's page:\n\n"+
 				s.cfg.PublicURL+"/console/customers/"+org.ID.String()+"\n")
 	})
