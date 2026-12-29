@@ -320,6 +320,37 @@ func TestSave(t *testing.T) {
 	}
 }
 
+// TestColour: the colour of the wizard is that of the first brand. What somebody chose there later
+// stays, whatever else of the settings changes.
+func TestColour(t *testing.T) {
+	h := newHarness(t)
+	color := func() (c string) {
+		t.Helper()
+		if err := h.st.Pool().QueryRow(bg, `SELECT color FROM brands WHERE host IS NULL`).Scan(&c); err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+	a := &setupv1.SetupAnswers{Purpose: setupv1.Purpose_PURPOSE_COMMERCIAL, Business: &setupv1.Business{BrandColor: "#1a5fb4"}}
+	a = proto.CloneOf(h.mustSave(a, setupv1.SetupStep_SETUP_STEP_BUSINESS, nil).GetAnswers())
+	if got := color(); got != "#1A5FB4" {
+		t.Errorf("the first brand has the colour %q", got)
+	}
+	if _, err := h.st.Pool().Exec(bg, `UPDATE brands SET color = '#008A00' WHERE host IS NULL`); err != nil {
+		t.Fatal(err)
+	}
+	a.Business.LegalName = "Ada Hosting"
+	a = proto.CloneOf(h.mustSave(a, setupv1.SetupStep_SETUP_STEP_BUSINESS, nil).GetAnswers())
+	if got := color(); got != "#008A00" {
+		t.Errorf("another name changed the colour to %q", got)
+	}
+	a.Business.BrandColor = ""
+	h.mustSave(a, setupv1.SetupStep_SETUP_STEP_BUSINESS, nil)
+	if got := color(); got != "" {
+		t.Errorf("without a colour, it is %q", got)
+	}
+}
+
 func TestSecrets(t *testing.T) {
 	h := newHarness(t)
 	key := "sk-test-0123456789"

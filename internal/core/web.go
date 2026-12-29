@@ -3,10 +3,13 @@
 package core
 
 import (
+	"bytes"
+	"context"
 	"io/fs"
 	"net/http"
 	"path"
 	"strings"
+	"time"
 )
 
 // newWebHandler serves the single-page web app (ADR-0008).
@@ -14,7 +17,7 @@ import (
 // Existing files are served as they are; hashed files under assets/ are cached
 // for a year. Any other path without a file extension gets index.html, so the
 // app's router can handle /console/... and /panel/....
-func newWebHandler(assets fs.FS) http.Handler {
+func newWebHandler(assets fs.FS, page Page) http.Handler {
 	if assets == nil {
 		return http.HandlerFunc(serveNoWebApp)
 	}
@@ -42,8 +45,24 @@ func newWebHandler(assets fs.FS) http.Handler {
 			}
 		}
 		w.Header().Set("Cache-Control", "no-cache")
-		http.ServeFileFS(w, r, assets, "index.html")
+		servePage(w, r, assets, "index.html", page)
 	})
+}
+
+// Page has a page of the web app look as it does at the address where somebody asks for it.
+type Page func(ctx context.Context, path string, page []byte) []byte
+
+func servePage(w http.ResponseWriter, r *http.Request, assets fs.FS, name string, page Page) {
+	b, err := fs.ReadFile(assets, name)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	if page != nil {
+		b = page(r.Context(), r.URL.Path, b)
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(b))
 }
 
 const noWebAppPage = `<!doctype html>

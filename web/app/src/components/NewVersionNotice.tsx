@@ -10,7 +10,7 @@ export function NewVersionNotice() {
     <div className="mb-6">
       <Notice
         tone="info"
-        title="Innkeeper was updated"
+        title="The panel was updated"
         action={
           <Button size="sm" onClick={() => window.location.reload()}>
             Load this page again

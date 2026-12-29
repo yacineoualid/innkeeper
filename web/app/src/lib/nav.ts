@@ -58,6 +58,9 @@ export function consoleNav(
     ...(has(Feature.Support) && can(me, Permission.AnswersManage)
       ? [{ label: "Help and news", to: "/console/answers", sections: true }]
       : []),
+    ...(has(Feature.Customers) && can(me, Permission.BrandsManage)
+      ? [{ label: "Brands", to: "/console/brands" }]
+      : []),
     ...(can(me, Permission.StaffRead) ? [{ label: "Staff and roles", to: "/console/staff" }] : []),
     ...(can(me, Permission.StaffManage) ? [{ label: "Programs", to: "/console/programs" }] : []),
     ...(can(me, Permission.AuditRead) ? [{ label: "Audit log", to: "/console/audit" }] : []),

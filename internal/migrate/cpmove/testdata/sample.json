@@ -426,6 +426,6 @@
   "warnings": [
     "dnszones/example.org.db has no SOA record",
     "1 mailboxes in homedir/mail have no mail account; they are not imported",
-    "the archive has items that Innkeeper does not know: newthing"
+    "the archive has items that we do not know: newthing"
   ]
 }

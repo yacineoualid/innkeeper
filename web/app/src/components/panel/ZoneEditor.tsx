@@ -201,8 +201,8 @@ function Use({
           )}
           <p className="text-xs text-fg-muted">
             {z.lookedAt
-              ? `Innkeeper last asked the registry ${formatTime(z.lookedAt)}. It looks every hour. A change at the registrar can take a day.`
-              : "Innkeeper is about to ask the registry."}
+              ? `We last asked the registry ${formatTime(z.lookedAt)}, and do so every hour. A change at the registrar can take a day.`
+              : "We are about to ask the registry."}
           </p>
         </div>
         {error && <Notice tone="danger">{error}</Notice>}
@@ -472,8 +472,8 @@ function SiteRecords({
     <div className="flex flex-col gap-2 border-t border-line pt-4">
       <h3 className="font-medium">Added for sites</h3>
       <p className="text-fg-muted">
-        Innkeeper keeps these by itself: they come and go with the sites' domains, and follow the
-        server's address. A record of your own for the same name takes their place.
+        We keep these for you: they come and go with the sites' domains, and follow the server's
+        address. A record of your own for the same name takes their place.
       </p>
       <ul aria-label="Records added for sites" className="flex flex-col divide-y divide-line">
         {records.map((s) => (
@@ -498,7 +498,7 @@ function RecordsForMail({ zone: z, records }: { zone: Zone; records: ZoneRecord[
     <div className="flex flex-col gap-2 border-t border-line pt-4">
       <h3 className="font-medium">Added for mail</h3>
       <p className="text-fg-muted">
-        Innkeeper keeps these by itself for the domains under{" "}
+        We keep these for the domains under{" "}
         <SectionLink projectId={z.projectId} section="email">
           Email
         </SectionLink>
@@ -536,7 +536,7 @@ function Elsewhere({
       <div className="flex flex-col gap-2">
         <p>
           As long as you still move a site, that is right. Once it is ready here, take the old
-          record away, and Innkeeper leads the name to the site.
+          record away, and we lead the name to the site.
         </p>
         <ul aria-label="Names that lead elsewhere" className="flex flex-col gap-2">
           {names.map((e) => (

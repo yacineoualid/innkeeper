@@ -182,7 +182,7 @@ function CredentialsNotice({
     <Notice tone="info">
       <div className="flex flex-col gap-3">
         <p>
-          The password of <strong>{c.user}</strong> is shown only now: Innkeeper keeps only what the
+          The password of <strong>{c.user}</strong> is shown only now: we keep only what the
           database checks it against. Copy it into the site's settings. You can set a new one later.
         </p>
         <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[max-content_1fr]">

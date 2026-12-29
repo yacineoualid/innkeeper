@@ -20,7 +20,7 @@ describe("errorMessage", () => {
       new ConnectError("", Code.Unavailable),
       new ConnectError("Failed to fetch", Code.Unknown),
     ]) {
-      expect(errorMessage(e)).toMatch(/^Innkeeper did not answer/);
+      expect(errorMessage(e)).toMatch(/^The panel did not answer/);
     }
   });
 

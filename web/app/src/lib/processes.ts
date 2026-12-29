@@ -191,7 +191,7 @@ export function checkVariableName(name: string): string | undefined {
     return "Use letters, digits and underscores, not starting with a digit.";
   }
   if (reserved.includes(name) || name.startsWith("INNKEEPER_"))
-    return `${name} is set by Innkeeper.`;
+    return `${name} is set by the server itself.`;
   return undefined;
 }
 

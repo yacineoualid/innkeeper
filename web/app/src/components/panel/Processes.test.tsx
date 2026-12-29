@@ -401,7 +401,9 @@ describe("ProcessesCard", () => {
       target: { value: "PORT" },
     });
     fireEvent.click(within(project).getByRole("button", { name: "Set variable" }));
-    expect(await within(project).findByText("PORT is set by Innkeeper.")).toBeInTheDocument();
+    expect(
+      await within(project).findByText("PORT is set by the server itself."),
+    ).toBeInTheDocument();
     fireEvent.change(within(project).getByRole("textbox", { name: "Name" }), {
       target: { value: "DATABASE_URL" },
     });

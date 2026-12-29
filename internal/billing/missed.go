@@ -28,7 +28,7 @@ const marginOfCopy = 24 * time.Hour
 
 var (
 	errMissed = connect.NewError(connect.CodeUnavailable, "Innkeeper was put back from a backup, and has to ask Stripe first which bills were paid since. Stripe does not answer now: try again in a few minutes")
-	errHeld   = connect.NewError(connect.CodeFailedPrecondition, "this takes a bill or a credit note, and those wait: Innkeeper was put back from a backup, and somebody has to look at the numbers first. Write to us, or try again tomorrow")
+	errHeld   = connect.NewError(connect.CodeFailedPrecondition, "this takes a bill or a credit note, and those wait: this server was put back from a backup, and somebody has to look at the numbers first. Write to us, or try again tomorrow")
 	errNoLost = connect.NewError(connect.CodeNotFound, "there is no such payment, or somebody was faster")
 )
 

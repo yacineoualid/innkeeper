@@ -88,13 +88,13 @@ const shop = create(ContainerAppSchema, {
       kind: ComposeFindingKind.NO_EFFECT,
       service: "web",
       key: "container_name",
-      message: "Innkeeper names the containers",
+      message: "the containers get their names here",
     },
     {
       kind: ComposeFindingKind.NO_EFFECT,
       service: "db",
       key: "container_name",
-      message: "Innkeeper names the containers",
+      message: "the containers get their names here",
     },
   ],
   state: ProcessState.DEGRADED,
@@ -257,7 +257,7 @@ describe("ContainerAppsCard", () => {
     expect(screen.queryByText(/The service web/)).not.toBeInTheDocument();
     expect(screen.getByText("One part of the file has no effect")).toBeInTheDocument();
     expect(screen.getByRole("list", { name: "No effect", hidden: true })).toHaveTextContent(
-      "container_name in web, db: Innkeeper names the containers.",
+      "container_name in web, db: The containers get their names here.",
     );
     expect(screen.getByText("ghcr.io")).toBeInTheDocument();
     await expectAccessible(container);

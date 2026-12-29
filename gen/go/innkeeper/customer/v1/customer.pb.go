@@ -9,7 +9,8 @@
 package customerv1
 
 import (
-	v1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/identity/v1"
+	v1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/brand/v1"
+	v11 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/identity/v1"
 	_ "github.com/yacineoualid/innkeeper/gen/go/innkeeper/options/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
@@ -36,7 +37,9 @@ type Look struct {
 	Reason  string                 `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
 	BeganAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=began_at,json=beganAt,proto3" json:"began_at,omitempty"`
 	// When it ended, or will at the latest.
-	EndsAt        *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=ends_at,json=endsAt,proto3" json:"ends_at,omitempty"`
+	EndsAt *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=ends_at,json=endsAt,proto3" json:"ends_at,omitempty"`
+	// How the panel looks to that customer. Only when a look begins.
+	Face          *v1.Face `protobuf:"bytes,6,opt,name=face,proto3" json:"face,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -102,6 +105,13 @@ func (x *Look) GetBeganAt() *timestamppb.Timestamp {
 func (x *Look) GetEndsAt() *timestamppb.Timestamp {
 	if x != nil {
 		return x.EndsAt
+	}
+	return nil
+}
+
+func (x *Look) GetFace() *v1.Face {
+	if x != nil {
+		return x.Face
 	}
 	return nil
 }
@@ -1099,7 +1109,7 @@ func (x *PersonRole) GetDescription() string {
 // Person is somebody in a customer, or a guest in a project.
 type Person struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	User  *v1.User               `protobuf:"bytes,1,opt,name=user,proto3" json:"user,omitempty"`
+	User  *v11.User              `protobuf:"bytes,1,opt,name=user,proto3" json:"user,omitempty"`
 	// The role's ID.
 	Role     string                 `protobuf:"bytes,2,opt,name=role,proto3" json:"role,omitempty"`
 	JoinedAt *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=joined_at,json=joinedAt,proto3" json:"joined_at,omitempty"`
@@ -1144,7 +1154,7 @@ func (*Person) Descriptor() ([]byte, []int) {
 	return file_innkeeper_customer_v1_customer_proto_rawDescGZIP(), []int{21}
 }
 
-func (x *Person) GetUser() *v1.User {
+func (x *Person) GetUser() *v11.User {
 	if x != nil {
 		return x.User
 	}
@@ -2197,13 +2207,14 @@ var File_innkeeper_customer_v1_customer_proto protoreflect.FileDescriptor
 
 const file_innkeeper_customer_v1_customer_proto_rawDesc = "" +
 	"\n" +
-	"$innkeeper/customer/v1/customer.proto\x12\x15innkeeper.customer.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a$innkeeper/identity/v1/identity.proto\x1a\"innkeeper/options/v1/options.proto\"\xae\x01\n" +
+	"$innkeeper/customer/v1/customer.proto\x12\x15innkeeper.customer.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1einnkeeper/brand/v1/brand.proto\x1a$innkeeper/identity/v1/identity.proto\x1a\"innkeeper/options/v1/options.proto\"\xdc\x01\n" +
 	"\x04Look\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
 	"\x06reason\x18\x03 \x01(\tR\x06reason\x125\n" +
 	"\bbegan_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\abeganAt\x123\n" +
-	"\aends_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x06endsAt\"\x89\x02\n" +
+	"\aends_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x06endsAt\x12,\n" +
+	"\x04face\x18\x06 \x01(\v2\x18.innkeeper.brand.v1.FaceR\x04face\"\x89\x02\n" +
 	"\bCustomer\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x129\n" +
@@ -2440,69 +2451,71 @@ var file_innkeeper_customer_v1_customer_proto_goTypes = []any{
 	(*LeaveRequest)(nil),             // 38: innkeeper.customer.v1.LeaveRequest
 	(*LeaveResponse)(nil),            // 39: innkeeper.customer.v1.LeaveResponse
 	(*timestamppb.Timestamp)(nil),    // 40: google.protobuf.Timestamp
-	(*v1.User)(nil),                  // 41: innkeeper.identity.v1.User
+	(*v1.Face)(nil),                  // 41: innkeeper.brand.v1.Face
+	(*v11.User)(nil),                 // 42: innkeeper.identity.v1.User
 }
 var file_innkeeper_customer_v1_customer_proto_depIdxs = []int32{
 	40, // 0: innkeeper.customer.v1.Look.began_at:type_name -> google.protobuf.Timestamp
 	40, // 1: innkeeper.customer.v1.Look.ends_at:type_name -> google.protobuf.Timestamp
-	40, // 2: innkeeper.customer.v1.Customer.created_at:type_name -> google.protobuf.Timestamp
-	40, // 3: innkeeper.customer.v1.Customer.new_until:type_name -> google.protobuf.Timestamp
-	1,  // 4: innkeeper.customer.v1.SetCustomerKnownResponse.customer:type_name -> innkeeper.customer.v1.Customer
-	1,  // 5: innkeeper.customer.v1.ListCustomersResponse.customers:type_name -> innkeeper.customer.v1.Customer
-	1,  // 6: innkeeper.customer.v1.CreateCustomerResponse.customer:type_name -> innkeeper.customer.v1.Customer
-	23, // 7: innkeeper.customer.v1.CreateCustomerResponse.invitation:type_name -> innkeeper.customer.v1.PersonInvitation
-	0,  // 8: innkeeper.customer.v1.BeginLookResponse.look:type_name -> innkeeper.customer.v1.Look
-	0,  // 9: innkeeper.customer.v1.ListLooksResponse.looks:type_name -> innkeeper.customer.v1.Look
-	41, // 10: innkeeper.customer.v1.Person.user:type_name -> innkeeper.identity.v1.User
-	40, // 11: innkeeper.customer.v1.Person.joined_at:type_name -> google.protobuf.Timestamp
-	40, // 12: innkeeper.customer.v1.Person.last_active_at:type_name -> google.protobuf.Timestamp
-	22, // 13: innkeeper.customer.v1.Person.ssh_keys:type_name -> innkeeper.customer.v1.AddedKey
-	40, // 14: innkeeper.customer.v1.PersonInvitation.created_at:type_name -> google.protobuf.Timestamp
-	40, // 15: innkeeper.customer.v1.PersonInvitation.expires_at:type_name -> google.protobuf.Timestamp
-	40, // 16: innkeeper.customer.v1.PersonInvitation.emailed_at:type_name -> google.protobuf.Timestamp
-	21, // 17: innkeeper.customer.v1.ListPeopleResponse.people:type_name -> innkeeper.customer.v1.Person
-	23, // 18: innkeeper.customer.v1.ListPeopleResponse.invitations:type_name -> innkeeper.customer.v1.PersonInvitation
-	20, // 19: innkeeper.customer.v1.ListPeopleResponse.roles:type_name -> innkeeper.customer.v1.PersonRole
-	23, // 20: innkeeper.customer.v1.InvitePersonResponse.invitation:type_name -> innkeeper.customer.v1.PersonInvitation
-	4,  // 21: innkeeper.customer.v1.CustomerService.ListCustomers:input_type -> innkeeper.customer.v1.ListCustomersRequest
-	6,  // 22: innkeeper.customer.v1.CustomerService.CreateCustomer:input_type -> innkeeper.customer.v1.CreateCustomerRequest
-	8,  // 23: innkeeper.customer.v1.CustomerService.RenameCustomer:input_type -> innkeeper.customer.v1.RenameCustomerRequest
-	2,  // 24: innkeeper.customer.v1.CustomerService.SetCustomerKnown:input_type -> innkeeper.customer.v1.SetCustomerKnownRequest
-	10, // 25: innkeeper.customer.v1.CustomerService.RemoveCustomer:input_type -> innkeeper.customer.v1.RemoveCustomerRequest
-	12, // 26: innkeeper.customer.v1.CustomerService.BeginLook:input_type -> innkeeper.customer.v1.BeginLookRequest
-	14, // 27: innkeeper.customer.v1.CustomerService.EndLook:input_type -> innkeeper.customer.v1.EndLookRequest
-	18, // 28: innkeeper.customer.v1.CustomerService.MoveProject:input_type -> innkeeper.customer.v1.MoveProjectRequest
-	24, // 29: innkeeper.customer.v1.PeopleService.ListPeople:input_type -> innkeeper.customer.v1.ListPeopleRequest
-	26, // 30: innkeeper.customer.v1.PeopleService.InvitePerson:input_type -> innkeeper.customer.v1.InvitePersonRequest
-	28, // 31: innkeeper.customer.v1.PeopleService.CancelInvitation:input_type -> innkeeper.customer.v1.CancelInvitationRequest
-	30, // 32: innkeeper.customer.v1.PeopleService.ChangeRole:input_type -> innkeeper.customer.v1.ChangeRoleRequest
-	32, // 33: innkeeper.customer.v1.PeopleService.RemovePerson:input_type -> innkeeper.customer.v1.RemovePersonRequest
-	34, // 34: innkeeper.customer.v1.PeopleService.SendRecovery:input_type -> innkeeper.customer.v1.SendRecoveryRequest
-	36, // 35: innkeeper.customer.v1.PeopleService.SetEmailRecovery:input_type -> innkeeper.customer.v1.SetEmailRecoveryRequest
-	16, // 36: innkeeper.customer.v1.PeopleService.ListLooks:input_type -> innkeeper.customer.v1.ListLooksRequest
-	38, // 37: innkeeper.customer.v1.PeopleService.Leave:input_type -> innkeeper.customer.v1.LeaveRequest
-	5,  // 38: innkeeper.customer.v1.CustomerService.ListCustomers:output_type -> innkeeper.customer.v1.ListCustomersResponse
-	7,  // 39: innkeeper.customer.v1.CustomerService.CreateCustomer:output_type -> innkeeper.customer.v1.CreateCustomerResponse
-	9,  // 40: innkeeper.customer.v1.CustomerService.RenameCustomer:output_type -> innkeeper.customer.v1.RenameCustomerResponse
-	3,  // 41: innkeeper.customer.v1.CustomerService.SetCustomerKnown:output_type -> innkeeper.customer.v1.SetCustomerKnownResponse
-	11, // 42: innkeeper.customer.v1.CustomerService.RemoveCustomer:output_type -> innkeeper.customer.v1.RemoveCustomerResponse
-	13, // 43: innkeeper.customer.v1.CustomerService.BeginLook:output_type -> innkeeper.customer.v1.BeginLookResponse
-	15, // 44: innkeeper.customer.v1.CustomerService.EndLook:output_type -> innkeeper.customer.v1.EndLookResponse
-	19, // 45: innkeeper.customer.v1.CustomerService.MoveProject:output_type -> innkeeper.customer.v1.MoveProjectResponse
-	25, // 46: innkeeper.customer.v1.PeopleService.ListPeople:output_type -> innkeeper.customer.v1.ListPeopleResponse
-	27, // 47: innkeeper.customer.v1.PeopleService.InvitePerson:output_type -> innkeeper.customer.v1.InvitePersonResponse
-	29, // 48: innkeeper.customer.v1.PeopleService.CancelInvitation:output_type -> innkeeper.customer.v1.CancelInvitationResponse
-	31, // 49: innkeeper.customer.v1.PeopleService.ChangeRole:output_type -> innkeeper.customer.v1.ChangeRoleResponse
-	33, // 50: innkeeper.customer.v1.PeopleService.RemovePerson:output_type -> innkeeper.customer.v1.RemovePersonResponse
-	35, // 51: innkeeper.customer.v1.PeopleService.SendRecovery:output_type -> innkeeper.customer.v1.SendRecoveryResponse
-	37, // 52: innkeeper.customer.v1.PeopleService.SetEmailRecovery:output_type -> innkeeper.customer.v1.SetEmailRecoveryResponse
-	17, // 53: innkeeper.customer.v1.PeopleService.ListLooks:output_type -> innkeeper.customer.v1.ListLooksResponse
-	39, // 54: innkeeper.customer.v1.PeopleService.Leave:output_type -> innkeeper.customer.v1.LeaveResponse
-	38, // [38:55] is the sub-list for method output_type
-	21, // [21:38] is the sub-list for method input_type
-	21, // [21:21] is the sub-list for extension type_name
-	21, // [21:21] is the sub-list for extension extendee
-	0,  // [0:21] is the sub-list for field type_name
+	41, // 2: innkeeper.customer.v1.Look.face:type_name -> innkeeper.brand.v1.Face
+	40, // 3: innkeeper.customer.v1.Customer.created_at:type_name -> google.protobuf.Timestamp
+	40, // 4: innkeeper.customer.v1.Customer.new_until:type_name -> google.protobuf.Timestamp
+	1,  // 5: innkeeper.customer.v1.SetCustomerKnownResponse.customer:type_name -> innkeeper.customer.v1.Customer
+	1,  // 6: innkeeper.customer.v1.ListCustomersResponse.customers:type_name -> innkeeper.customer.v1.Customer
+	1,  // 7: innkeeper.customer.v1.CreateCustomerResponse.customer:type_name -> innkeeper.customer.v1.Customer
+	23, // 8: innkeeper.customer.v1.CreateCustomerResponse.invitation:type_name -> innkeeper.customer.v1.PersonInvitation
+	0,  // 9: innkeeper.customer.v1.BeginLookResponse.look:type_name -> innkeeper.customer.v1.Look
+	0,  // 10: innkeeper.customer.v1.ListLooksResponse.looks:type_name -> innkeeper.customer.v1.Look
+	42, // 11: innkeeper.customer.v1.Person.user:type_name -> innkeeper.identity.v1.User
+	40, // 12: innkeeper.customer.v1.Person.joined_at:type_name -> google.protobuf.Timestamp
+	40, // 13: innkeeper.customer.v1.Person.last_active_at:type_name -> google.protobuf.Timestamp
+	22, // 14: innkeeper.customer.v1.Person.ssh_keys:type_name -> innkeeper.customer.v1.AddedKey
+	40, // 15: innkeeper.customer.v1.PersonInvitation.created_at:type_name -> google.protobuf.Timestamp
+	40, // 16: innkeeper.customer.v1.PersonInvitation.expires_at:type_name -> google.protobuf.Timestamp
+	40, // 17: innkeeper.customer.v1.PersonInvitation.emailed_at:type_name -> google.protobuf.Timestamp
+	21, // 18: innkeeper.customer.v1.ListPeopleResponse.people:type_name -> innkeeper.customer.v1.Person
+	23, // 19: innkeeper.customer.v1.ListPeopleResponse.invitations:type_name -> innkeeper.customer.v1.PersonInvitation
+	20, // 20: innkeeper.customer.v1.ListPeopleResponse.roles:type_name -> innkeeper.customer.v1.PersonRole
+	23, // 21: innkeeper.customer.v1.InvitePersonResponse.invitation:type_name -> innkeeper.customer.v1.PersonInvitation
+	4,  // 22: innkeeper.customer.v1.CustomerService.ListCustomers:input_type -> innkeeper.customer.v1.ListCustomersRequest
+	6,  // 23: innkeeper.customer.v1.CustomerService.CreateCustomer:input_type -> innkeeper.customer.v1.CreateCustomerRequest
+	8,  // 24: innkeeper.customer.v1.CustomerService.RenameCustomer:input_type -> innkeeper.customer.v1.RenameCustomerRequest
+	2,  // 25: innkeeper.customer.v1.CustomerService.SetCustomerKnown:input_type -> innkeeper.customer.v1.SetCustomerKnownRequest
+	10, // 26: innkeeper.customer.v1.CustomerService.RemoveCustomer:input_type -> innkeeper.customer.v1.RemoveCustomerRequest
+	12, // 27: innkeeper.customer.v1.CustomerService.BeginLook:input_type -> innkeeper.customer.v1.BeginLookRequest
+	14, // 28: innkeeper.customer.v1.CustomerService.EndLook:input_type -> innkeeper.customer.v1.EndLookRequest
+	18, // 29: innkeeper.customer.v1.CustomerService.MoveProject:input_type -> innkeeper.customer.v1.MoveProjectRequest
+	24, // 30: innkeeper.customer.v1.PeopleService.ListPeople:input_type -> innkeeper.customer.v1.ListPeopleRequest
+	26, // 31: innkeeper.customer.v1.PeopleService.InvitePerson:input_type -> innkeeper.customer.v1.InvitePersonRequest
+	28, // 32: innkeeper.customer.v1.PeopleService.CancelInvitation:input_type -> innkeeper.customer.v1.CancelInvitationRequest
+	30, // 33: innkeeper.customer.v1.PeopleService.ChangeRole:input_type -> innkeeper.customer.v1.ChangeRoleRequest
+	32, // 34: innkeeper.customer.v1.PeopleService.RemovePerson:input_type -> innkeeper.customer.v1.RemovePersonRequest
+	34, // 35: innkeeper.customer.v1.PeopleService.SendRecovery:input_type -> innkeeper.customer.v1.SendRecoveryRequest
+	36, // 36: innkeeper.customer.v1.PeopleService.SetEmailRecovery:input_type -> innkeeper.customer.v1.SetEmailRecoveryRequest
+	16, // 37: innkeeper.customer.v1.PeopleService.ListLooks:input_type -> innkeeper.customer.v1.ListLooksRequest
+	38, // 38: innkeeper.customer.v1.PeopleService.Leave:input_type -> innkeeper.customer.v1.LeaveRequest
+	5,  // 39: innkeeper.customer.v1.CustomerService.ListCustomers:output_type -> innkeeper.customer.v1.ListCustomersResponse
+	7,  // 40: innkeeper.customer.v1.CustomerService.CreateCustomer:output_type -> innkeeper.customer.v1.CreateCustomerResponse
+	9,  // 41: innkeeper.customer.v1.CustomerService.RenameCustomer:output_type -> innkeeper.customer.v1.RenameCustomerResponse
+	3,  // 42: innkeeper.customer.v1.CustomerService.SetCustomerKnown:output_type -> innkeeper.customer.v1.SetCustomerKnownResponse
+	11, // 43: innkeeper.customer.v1.CustomerService.RemoveCustomer:output_type -> innkeeper.customer.v1.RemoveCustomerResponse
+	13, // 44: innkeeper.customer.v1.CustomerService.BeginLook:output_type -> innkeeper.customer.v1.BeginLookResponse
+	15, // 45: innkeeper.customer.v1.CustomerService.EndLook:output_type -> innkeeper.customer.v1.EndLookResponse
+	19, // 46: innkeeper.customer.v1.CustomerService.MoveProject:output_type -> innkeeper.customer.v1.MoveProjectResponse
+	25, // 47: innkeeper.customer.v1.PeopleService.ListPeople:output_type -> innkeeper.customer.v1.ListPeopleResponse
+	27, // 48: innkeeper.customer.v1.PeopleService.InvitePerson:output_type -> innkeeper.customer.v1.InvitePersonResponse
+	29, // 49: innkeeper.customer.v1.PeopleService.CancelInvitation:output_type -> innkeeper.customer.v1.CancelInvitationResponse
+	31, // 50: innkeeper.customer.v1.PeopleService.ChangeRole:output_type -> innkeeper.customer.v1.ChangeRoleResponse
+	33, // 51: innkeeper.customer.v1.PeopleService.RemovePerson:output_type -> innkeeper.customer.v1.RemovePersonResponse
+	35, // 52: innkeeper.customer.v1.PeopleService.SendRecovery:output_type -> innkeeper.customer.v1.SendRecoveryResponse
+	37, // 53: innkeeper.customer.v1.PeopleService.SetEmailRecovery:output_type -> innkeeper.customer.v1.SetEmailRecoveryResponse
+	17, // 54: innkeeper.customer.v1.PeopleService.ListLooks:output_type -> innkeeper.customer.v1.ListLooksResponse
+	39, // 55: innkeeper.customer.v1.PeopleService.Leave:output_type -> innkeeper.customer.v1.LeaveResponse
+	39, // [39:56] is the sub-list for method output_type
+	22, // [22:39] is the sub-list for method input_type
+	22, // [22:22] is the sub-list for extension type_name
+	22, // [22:22] is the sub-list for extension extendee
+	0,  // [0:22] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_customer_v1_customer_proto_init() }

@@ -203,8 +203,8 @@ function PlaceNotes({ place, stored, staff }: { place: Place; stored: bigint; st
     <>
       <div className="flex flex-col gap-1 text-sm">
         <p>
-          The project's files, its databases, the data of its container apps and its settings in
-          Innkeeper are backed up, encrypted
+          The project's files, its databases, the data of its container apps and its settings here
+          are backed up, encrypted
           {place.name && (
             <>
               , to <span className="font-mono text-xs break-all">{place.name}</span>
@@ -330,9 +330,7 @@ function BackupItem({
         </p>
       )}
       {b.goneAt && (
-        <p>
-          On {formatTime(b.goneAt)} it was no longer in its place, and Innkeeper did not delete it.
-        </p>
+        <p>On {formatTime(b.goneAt)} it was no longer in its place, and we did not delete it.</p>
       )}
       {b.problem && <p className="break-words">{b.problem}</p>}
       {b.whileRunning && (

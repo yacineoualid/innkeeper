@@ -155,8 +155,8 @@ export function MailRecords({
           )}
           <p className="text-xs text-fg-muted">
             {d.lookedAt
-              ? `Innkeeper last looked where its mail goes ${formatTime(d.lookedAt)}, and does so by itself.`
-              : "Innkeeper is about to look where its mail goes."}
+              ? `We last looked where its mail goes ${formatTime(d.lookedAt)}, and do so by ourselves.`
+              : "We are about to look where its mail goes."}
           </p>
         </div>
       </div>
@@ -196,8 +196,8 @@ function Records({
           "All records are there."
         ) : data.zone ? (
           <>
-            The DNS of {data.zone} is here, so Innkeeper keeps these records by itself, beside your
-            own under <SectionLinkToDomains projectId={d.projectId} />.
+            The DNS of {data.zone} is here, so we keep these records for you, beside your own under{" "}
+            <SectionLinkToDomains projectId={d.projectId} />.
             {!data.zoneUsed && (
               <strong className="font-medium">
                 {" "}
@@ -270,7 +270,7 @@ function RecordItem({
           )}
           {zone && r.byItself && (
             <p>
-              Innkeeper has set it.{" "}
+              We have set it.{" "}
               {zoneUsed
                 ? "Others see it within an hour."
                 : `Others see it once ${zone} leads here.`}

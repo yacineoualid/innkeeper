@@ -1,12 +1,29 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { createRootRoute, Link, Outlet } from "@tanstack/react-router";
+import { createRootRoute, Link, Outlet, useLocation } from "@tanstack/react-router";
+import { useEffect } from "react";
 import { Logo } from "../components/Logo.tsx";
+import { FaceContext, hasLook, isOurs, pageFace, wear } from "../lib/brand.ts";
+import { lookFace } from "../lib/look.ts";
 
 export const Route = createRootRoute({
-  component: Outlet,
+  component: Root,
   notFoundComponent: NotFound,
 });
+
+/** The console is Innkeeper's, and all else that of whoever has this address (ADR-0067). */
+function Root() {
+  const ours = useLocation({ select: (l) => isOurs(l.pathname) });
+  // Whoever looks at a customer's panel sees it as that customer does.
+  const theirs = lookFace() ?? pageFace;
+  const face = !ours && hasLook(theirs) ? theirs : undefined;
+  useEffect(() => wear(face), [face]);
+  return (
+    <FaceContext value={face}>
+      <Outlet />
+    </FaceContext>
+  );
+}
 
 function NotFound() {
   return (

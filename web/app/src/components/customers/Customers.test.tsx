@@ -103,6 +103,7 @@ function page(calls: unknown[], projects?: number, isNew?: boolean, canManage = 
         canManagePeople
         canManagePrograms={false}
         canManageProjects
+        canManageBrands
         myId="me"
       />
     </StepUpProvider>,

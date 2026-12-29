@@ -612,6 +612,11 @@ func (s *Service) Save(ctx context.Context, who Actor, in Input) error {
 		if err := q.SaveSetupAnswers(ctx, db.SaveSetupAnswersParams{Answers: b, Profile: profile, Now: now}); err != nil {
 			return err
 		}
+		if color := a.GetBusiness().GetBrandColor(); color != old.GetBusiness().GetBrandColor() {
+			if err := q.SetColorOfHost(ctx, db.SetColorOfHostParams{Color: color, Now: now}); err != nil {
+				return err
+			}
+		}
 		details := map[string]string{"changed": strings.Join(changed, ","), "profile": profile}
 		if step != setupv1.SetupStep_SETUP_STEP_UNSPECIFIED {
 			details["step"] = stepID(step)

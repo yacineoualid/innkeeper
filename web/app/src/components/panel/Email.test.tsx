@@ -504,7 +504,7 @@ describe("Email", () => {
     type("Name", "bert");
     fireEvent.click(screen.getByLabelText("Type a password of your own"));
     click("Create the mailbox");
-    expect(await screen.findByText("Enter the password, or let Innkeeper make one.")).toBeVisible();
+    expect(await screen.findByText("Enter the password, or let us make one.")).toBeVisible();
     type("Password", "correct horse battery");
     click("Create the mailbox");
     await waitFor(() =>

@@ -69,11 +69,11 @@ export function ShowDomain({
         <p>
           {domain} led to this server already before it was entered here. {what}: somebody else
           could have entered it. Add this record where the DNS of the domain is. It can go again
-          once Innkeeper has seen it.
+          once we have seen it.
         </p>
         <ProofRecord proof={proof} />
         <p className="text-xs">
-          Innkeeper looks by itself
+          We look for it every now and then{" "}
           {proof.lookedAt && `, the last time on ${formatTime(proof.lookedAt)}`}.
         </p>
         {canManage && (

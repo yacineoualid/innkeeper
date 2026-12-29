@@ -294,7 +294,7 @@ func (s *Service) ReviveProject(ctx context.Context, tx pgx.Tx, q *db.Queries, g
 	if removed, err := nodes.LockNode(ctx, q, gone.NodeID); err != nil {
 		return gone, nil, err
 	} else if removed {
-		return gone, nil, connect.NewError(connect.CodeFailedPrecondition, "the project's server was removed from Innkeeper")
+		return gone, nil, connect.NewError(connect.CodeFailedPrecondition, "the project's server is not here any more")
 	}
 	if err := otherIDs(ctx, q, gone); err != nil {
 		return gone, nil, err

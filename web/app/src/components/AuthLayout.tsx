@@ -5,6 +5,7 @@ import { CancelLink } from "./CancelLink.tsx";
 import { ControlPlaneStatus } from "./ControlPlaneStatus.tsx";
 import { Logo } from "./Logo.tsx";
 import { ReportLink } from "./ReportLink.tsx";
+import { RunsOn } from "./RunsOn.tsx";
 import { ThemeToggle } from "./ThemeToggle.tsx";
 import { WithdrawLink } from "./WithdrawLink.tsx";
 
@@ -41,6 +42,7 @@ export function AuthLayout({
             <CancelLink />
             <WithdrawLink />
             <ReportLink />
+            <RunsOn />
           </span>
         </footer>
       )}

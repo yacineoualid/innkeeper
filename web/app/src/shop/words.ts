@@ -26,6 +26,7 @@ export interface ShopWords {
   withdraw: string;
   /** Leads to where anybody reports something that is hosted here. */
   report: string;
+  runsOn: string;
   /** In front of an email address. */
   questions: string;
   back: string;
@@ -165,6 +166,7 @@ export const shopWords: Record<Language, ShopWords> = {
     withdraw: "Withdraw from contract here",
     questions: "Questions?",
     report: "Report something",
+    runsOn: "Runs on",
     back: "All that we offer",
     wrong: "Something went wrong",
     tryAgain: "Try again",
@@ -371,6 +373,7 @@ export const shopWords: Record<Language, ShopWords> = {
     withdraw: "Vertrag widerrufen",
     questions: "Fragen?",
     report: "Etwas melden",
+    runsOn: "Läuft mit",
     back: "Zum ganzen Angebot",
     wrong: "Etwas ist schiefgegangen",
     tryAgain: "Noch einmal versuchen",

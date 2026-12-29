@@ -69,7 +69,7 @@ export function refreshInterval(accounts: Account[]): number {
 export function stateDetail(account: Account): string | undefined {
   switch (account.state) {
     case AccountState.WAITING:
-      return "Innkeeper is about to send the account to its server.";
+      return "The account is about to be sent to its server.";
     case AccountState.APPLYING:
       return `Waiting for ${account.nodeName || "its server"} to apply the latest change. A server that is offline applies it when it reconnects.`;
     case AccountState.DEGRADED:

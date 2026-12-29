@@ -4,6 +4,8 @@ import { type Client, Code, ConnectError } from "@connectrpc/connect";
 import { type ReadShopfrontResponse, type ShopService, TermsRole } from "@innkeeper/api";
 import { Button, Notice } from "@innkeeper/ui";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { HostName } from "../components/Logo.tsx";
+import { RunsOn } from "../components/RunsOn.tsx";
 import { ThemeToggle } from "../components/ThemeToggle.tsx";
 import { errorMessage } from "../lib/errors.ts";
 import { bestLanguage, ownName } from "../lib/languages.ts";
@@ -133,7 +135,7 @@ export function ShopApp({
         <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
           <a href={at("/store", language)} className="min-w-0 text-lg font-semibold break-words">
             {/* A host who sells nothing may not have said who they are. */}
-            {front ? front.host || location.host : "…"}
+            <HostName>{front ? front.host || location.host : "…"}</HostName>
           </a>
           <div className="flex items-center gap-4 text-sm">
             {languages.map((l) => (
@@ -256,6 +258,7 @@ function Foot({ front, language }: { front?: ReadShopfrontResponse; language: La
             </a>
           </span>
         )}
+        <RunsOn before={w.runsOn} />
       </nav>
     </footer>
   );

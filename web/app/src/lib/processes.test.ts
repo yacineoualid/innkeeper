@@ -146,7 +146,7 @@ describe("processes", () => {
       "The build command is longer than 4 KiB.",
     );
     expect(checkVariableName("DATABASE_URL")).toBeUndefined();
-    expect(checkVariableName("PORT")).toBe("PORT is set by Innkeeper.");
+    expect(checkVariableName("PORT")).toBe("PORT is set by the server itself.");
     expect(checkVariableName("1A")).toBeDefined();
   });
 

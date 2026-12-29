@@ -50,7 +50,7 @@ const states: Record<DatabaseState, { label: string; tone: Tone; detail: string 
   [DatabaseState.WAITING]: {
     label: "Waiting",
     tone: "neutral",
-    detail: "Innkeeper is about to send it to the project's server.",
+    detail: "It is about to be sent to the project's server.",
   },
   [DatabaseState.APPLYING]: {
     label: "Applying",

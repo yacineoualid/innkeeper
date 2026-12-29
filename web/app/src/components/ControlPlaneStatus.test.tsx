@@ -44,6 +44,6 @@ describe("ControlPlaneStatus", () => {
       true,
     );
     await waitFor(() => expect(container.querySelector(".bg-success")).not.toBeNull());
-    expect(screen.getByRole("status")).toHaveTextContent(/^Innkeeper$/);
+    expect(screen.getByRole("status")).toHaveTextContent(/^The panel is up$/);
   });
 });

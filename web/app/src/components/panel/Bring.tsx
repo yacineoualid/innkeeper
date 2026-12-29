@@ -726,7 +726,7 @@ function Compared({ data }: { data: ReadBringingResponse }) {
   return (
     <Card
       title="Your old site and this one"
-      description="Innkeeper opens the first page of each site and some that it links to, at your old host and here."
+      description="We open the first page of each site and some that it links to, at your old host and here."
       actions={data.comparedSites.length > 0 && <Badge tone={tone}>{label}</Badge>}
     >
       {compares(c) ? (

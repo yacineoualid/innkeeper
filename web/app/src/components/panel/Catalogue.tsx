@@ -53,8 +53,8 @@ export function CatalogueCard({
     <Card title="App catalogue">
       <div className="flex flex-col gap-4">
         <p className="text-sm text-fg-muted">
-          Innkeeper sets these apps up for you, with HTTPS and passwords of their own. Each gets a
-          site, under{" "}
+          We set these apps up for you, with HTTPS and passwords of their own. Each gets a site,
+          under{" "}
           <SectionLink projectId={projectId} section="sites">
             Sites
           </SectionLink>

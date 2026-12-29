@@ -75,7 +75,7 @@ const (
 	ReasonPanel  = "It is cPanel's own, and nothing here reads it."
 	ReasonMail   = "It belongs to mail: the list says what comes along of that."
 	ReasonKeys   = "SSH keys are in the project's settings here."
-	ReasonOurs   = "Innkeeper has files of its own there."
+	ReasonOurs   = "The server has files of its own there."
 	ReasonDevice = "It is a device or a pipe, and no file."
 	ReasonSocket = "It is of a kind that no website needs."
 )

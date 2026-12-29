@@ -136,7 +136,7 @@ it("shows a project's people their own", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Not for us: Files look harmful" }));
   fireEvent.click(await screen.findByRole("button", { name: "Put it away" }));
   await waitFor(() => expect(a.asked).toEqual(["away p1 files:p1 "]));
-  expect(await screen.findByText(/All that Innkeeper looks at in this project/)).toBeVisible();
+  expect(await screen.findByText(/All that we look at in this project/)).toBeVisible();
 });
 
 it("lets those who may only read put nothing away", async () => {

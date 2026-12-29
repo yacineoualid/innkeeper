@@ -33,6 +33,20 @@ service BrandService {
     option (innkeeper.options.v1.permission) = "brands.manage";
     option (innkeeper.options.v1.step_up) = true;
   }
+  // TryColor returns what would be made of a colour, before anybody saves it.
+  rpc TryColor(TryColorRequest) returns (TryColorResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "brands.manage";
+  }
+  // SetLook changes the colour of a brand, and whether its pages say what runs them.
+  rpc SetLook(SetLookRequest) returns (SetLookResponse) {
+    option (innkeeper.options.v1.permission) = "brands.manage";
+  }
+  // SetPicture gives a brand a logo or an icon, or takes it away. Innkeeper writes the picture
+  // anew, so that nothing else that was in the file reaches a browser.
+  rpc SetPicture(SetPictureRequest) returns (SetPictureResponse) {
+    option (innkeeper.options.v1.permission) = "brands.manage";
+  }
   // LookAtBrand looks at once where a brand's address leads. Innkeeper looks every ten minutes
   // besides.
   rpc LookAtBrand(LookAtBrandRequest) returns (LookAtBrandResponse) {
@@ -73,6 +87,51 @@ message Brand {
   google.protobuf.Timestamp looked_at = 14;
   // The records to enter where the DNS of its domain is.
   repeated innkeeper.hosting.v1.DnsRecord records = 15;
+  Face face = 16;
+}
+
+// Face is how the pages of a brand look. Each page has it as JSON from its first moment, in the
+// element <meta name="ik-brand">.
+message Face {
+  // Empty if nobody has said who the host is: then the pages have the name and the logo of
+  // Innkeeper.
+  string name = 1;
+  // The colour from which all others are made, such as "#1A5FB4"; empty for those of Innkeeper.
+  string color = 2;
+  // The address of the stylesheet that is made of the colour; empty without one.
+  string stylesheet = 3;
+  // For a light ground, and for a dark one, where the other is taken if there is none.
+  Picture logo = 4;
+  Picture logo_dark = 5;
+  // As a square. Without one, it is the first letter of the name on the colour.
+  Picture icon = 6;
+  // Whether a line at the foot of the pages says that Innkeeper runs them.
+  bool says_innkeeper = 7;
+}
+
+message Picture {
+  string url = 1;
+  uint32 width = 2;
+  uint32 height = 3;
+}
+
+enum PictureKind {
+  PICTURE_KIND_UNSPECIFIED = 0;
+  PICTURE_KIND_LOGO = 1;
+  PICTURE_KIND_LOGO_DARK = 2;
+  PICTURE_KIND_ICON = 3;
+}
+
+// Colors are those that are made of one, for a light ground or for a dark one, as "#RRGGBB".
+message Colors {
+  string primary = 1;
+  string primary_hover = 2;
+  string on_primary = 3;
+  // For links, and other words on the page itself.
+  string primary_text = 4;
+  string accent = 5;
+  string on_accent = 6;
+  string focus = 7;
 }
 
 // NewPasskeys says how it goes on for people whose passkeys do not work any more.
@@ -121,6 +180,42 @@ message RemoveBrandRequest {
 }
 
 message RemoveBrandResponse {}
+
+message TryColorRequest {
+  // Such as "#1A5FB4".
+  string color = 1;
+}
+
+message TryColorResponse {
+  // The colour as it is kept.
+  string color = 1;
+  Colors light = 2;
+  Colors dark = 3;
+  // Whether it is hard to tell from the red of what deletes.
+  bool near_danger = 4;
+}
+
+message SetLookRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  // Empty for the colours of Innkeeper.
+  string color = 2;
+  bool says_innkeeper = 3;
+}
+
+message SetLookResponse {
+  Brand brand = 1;
+}
+
+message SetPictureRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  PictureKind kind = 2;
+  // A PNG or a JPEG of at most 1 MB; empty to take away the one that is there.
+  bytes content = 3;
+}
+
+message SetPictureResponse {
+  Brand brand = 1;
+}
 
 message LookAtBrandRequest {
   string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];

@@ -21,7 +21,7 @@ type warnedWords struct {
 
 var warnedIn = map[string]warnedWords{
 	"en": { //nolint:gosec // words, and no credentials
-		reason:  "The bank reports that the owner of the card did not make the payment for invoice %s. So Innkeeper has suspended this automatically. Your host looks at it. Please write to them if you did pay.",
+		reason:  "The bank reports that the owner of the card did not make the payment for invoice %s. So we have suspended this automatically. Your host looks at it. Please write to them if you did pay.",
 		subject: "We have suspended your hosting for now", bank: "The bank reports that the owner of the card did not make the payment of %s for invoice %s.", taken: "The bank has taken the money back from us.",
 		stopped:       "So our system has suspended all that you have with us, automatically. Your websites show that they are not available, and nobody can sign in to them. Nothing was removed, and mail that comes in is kept. One of us looks at it.",
 		back:          "If you made this payment, it is a mistake: please tell your bank so, and write to us%s. Then we let everything go on.",
@@ -31,7 +31,7 @@ var warnedIn = map[string]warnedWords{
 		credit:    "The bank reports that the owner of the card did not pay",
 	},
 	"de": { //nolint:gosec // words, and no credentials
-		reason:  "Die Bank meldet, dass die Zahlung für die Rechnung %s nicht von der Person kam, der die Karte gehört. Deshalb hat Innkeeper dies automatisch gesperrt. Ihr Anbieter sieht es sich an. Bitte schreiben Sie ihm, wenn Sie selbst bezahlt haben.",
+		reason:  "Die Bank meldet, dass die Zahlung für die Rechnung %s nicht von der Person kam, der die Karte gehört. Deshalb haben wir dies automatisch gesperrt. Ihr Anbieter sieht es sich an. Bitte schreiben Sie ihm, wenn Sie selbst bezahlt haben.",
 		subject: "Wir haben Ihr Hosting vorerst gesperrt", bank: "Die Bank meldet, dass die Zahlung von %s für die Rechnung %s nicht von der Person kam, der die Karte gehört.", taken: "Die Bank hat das Geld von uns zurückgeholt.",
 		stopped:       "Deshalb hat unser System alles, was Sie bei uns haben, automatisch gesperrt. Ihre Websites zeigen, dass sie nicht erreichbar sind, und niemand kann sich dort anmelden. Es wurde nichts gelöscht, und eingehende E-Mails werden aufbewahrt. Jemand von uns sieht es sich an.",
 		back:          "Wenn Sie selbst bezahlt haben, ist das ein Irrtum: Bitte sagen Sie das Ihrer Bank, und schreiben Sie uns%s. Dann geben wir alles wieder frei.",

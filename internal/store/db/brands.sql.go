@@ -107,6 +107,23 @@ func (q *Queries) BrandOfUser(ctx context.Context, id uuid.UUID) (uuid.UUID, err
 	return brand_id, err
 }
 
+const deletePicture = `-- name: DeletePicture :execrows
+DELETE FROM brand_pictures WHERE brand_id = $1 AND kind = $2
+`
+
+type DeletePictureParams struct {
+	BrandID uuid.UUID
+	Kind    string
+}
+
+func (q *Queries) DeletePicture(ctx context.Context, arg DeletePictureParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deletePicture, arg.BrandID, arg.Kind)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const endSessionsOf = `-- name: EndSessionsOf :exec
 UPDATE sessions SET revoked_at = $1::timestamptz WHERE user_id = ANY($2::uuid[]) AND revoked_at IS NULL
 `
@@ -119,6 +136,17 @@ type EndSessionsOfParams struct {
 func (q *Queries) EndSessionsOf(ctx context.Context, arg EndSessionsOfParams) error {
 	_, err := q.db.Exec(ctx, endSessionsOf, arg.Now, arg.Users)
 	return err
+}
+
+const getPicture = `-- name: GetPicture :one
+SELECT content FROM brand_pictures WHERE id = $1
+`
+
+func (q *Queries) GetPicture(ctx context.Context, id uuid.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, getPicture, id)
+	var content []byte
+	err := row.Scan(&content)
+	return content, err
 }
 
 const handRolesOver = `-- name: HandRolesOver :exec
@@ -172,16 +200,18 @@ func (q *Queries) InsertBrand(ctx context.Context, arg InsertBrandParams) (uuid.
 }
 
 const knownBrands = `-- name: KnownBrands :many
-SELECT b.id, b.host, b.email,
+SELECT b.id, b.host, b.email, b.color, b.says_innkeeper,
     coalesce(nullif(b.name, ''), CASE WHEN b.host IS NULL THEN (SELECT coalesce(nullif(s.trade_name, ''), s.legal_name) FROM sellers s ORDER BY s.created_at, s.id LIMIT 1) END, '')::text AS name
 FROM brands b WHERE b.removed_at IS NULL ORDER BY b.host IS NOT NULL, lower(b.name), b.id
 `
 
 type KnownBrandsRow struct {
-	ID    uuid.UUID
-	Host  *string
-	Email string
-	Name  string
+	ID            uuid.UUID
+	Host          *string
+	Email         string
+	Color         string
+	SaysInnkeeper bool
+	Name          string
 }
 
 // The same, with what every page needs to know.
@@ -198,6 +228,8 @@ func (q *Queries) KnownBrands(ctx context.Context) ([]KnownBrandsRow, error) {
 			&i.ID,
 			&i.Host,
 			&i.Email,
+			&i.Color,
+			&i.SaysInnkeeper,
 			&i.Name,
 		); err != nil {
 			return nil, err
@@ -274,7 +306,7 @@ func (q *Queries) ListBrands(ctx context.Context) ([]ListBrandsRow, error) {
 }
 
 const lockBrand = `-- name: LockBrand :one
-SELECT id, name, host, email, leads_here, found, problem, looked_at, created_at, updated_at, removed_at FROM brands WHERE id = $1 AND removed_at IS NULL FOR UPDATE
+SELECT id, name, host, email, leads_here, found, problem, looked_at, created_at, updated_at, removed_at, color, says_innkeeper FROM brands WHERE id = $1 AND removed_at IS NULL FOR UPDATE
 `
 
 func (q *Queries) LockBrand(ctx context.Context, id uuid.UUID) (Brand, error) {
@@ -292,6 +324,8 @@ func (q *Queries) LockBrand(ctx context.Context, id uuid.UUID) (Brand, error) {
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.RemovedAt,
+		&i.Color,
+		&i.SaysInnkeeper,
 	)
 	return i, err
 }
@@ -382,6 +416,44 @@ func (q *Queries) PeopleOfBrandMove(ctx context.Context, arg PeopleOfBrandMovePa
 	return items, nil
 }
 
+const picturesOfBrands = `-- name: PicturesOfBrands :many
+SELECT id, brand_id, kind, width, height FROM brand_pictures
+`
+
+type PicturesOfBrandsRow struct {
+	ID      uuid.UUID
+	BrandID uuid.UUID
+	Kind    string
+	Width   int32
+	Height  int32
+}
+
+func (q *Queries) PicturesOfBrands(ctx context.Context) ([]PicturesOfBrandsRow, error) {
+	rows, err := q.db.Query(ctx, picturesOfBrands)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PicturesOfBrandsRow{}
+	for rows.Next() {
+		var i PicturesOfBrandsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.BrandID,
+			&i.Kind,
+			&i.Width,
+			&i.Height,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const removeBrand = `-- name: RemoveBrand :exec
 UPDATE brands SET removed_at = $1::timestamptz, updated_at = $1 WHERE id = $2
 `
@@ -422,6 +494,71 @@ type SetBrandOfUserParams struct {
 func (q *Queries) SetBrandOfUser(ctx context.Context, arg SetBrandOfUserParams) error {
 	_, err := q.db.Exec(ctx, setBrandOfUser, arg.BrandID, arg.ID)
 	return err
+}
+
+const setColorOfHost = `-- name: SetColorOfHost :exec
+UPDATE brands SET color = upper($1::text), updated_at = $2 WHERE host IS NULL
+`
+
+type SetColorOfHostParams struct {
+	Color string
+	Now   time.Time
+}
+
+// The colour that somebody chose in the wizard is that of the first brand.
+func (q *Queries) SetColorOfHost(ctx context.Context, arg SetColorOfHostParams) error {
+	_, err := q.db.Exec(ctx, setColorOfHost, arg.Color, arg.Now)
+	return err
+}
+
+const setLook = `-- name: SetLook :exec
+UPDATE brands SET color = $1, says_innkeeper = $2, updated_at = $3 WHERE id = $4
+`
+
+type SetLookParams struct {
+	Color         string
+	SaysInnkeeper bool
+	Now           time.Time
+	ID            uuid.UUID
+}
+
+func (q *Queries) SetLook(ctx context.Context, arg SetLookParams) error {
+	_, err := q.db.Exec(ctx, setLook,
+		arg.Color,
+		arg.SaysInnkeeper,
+		arg.Now,
+		arg.ID,
+	)
+	return err
+}
+
+const setPicture = `-- name: SetPicture :one
+INSERT INTO brand_pictures (brand_id, kind, content, width, height, created_at) VALUES ($1, $2, $3, $4, $5, $6)
+ON CONFLICT (brand_id, kind) DO UPDATE SET id = excluded.id, content = excluded.content, width = excluded.width, height = excluded.height, created_at = excluded.created_at RETURNING id
+`
+
+type SetPictureParams struct {
+	BrandID uuid.UUID
+	Kind    string
+	Content []byte
+	Width   int32
+	Height  int32
+	Now     time.Time
+}
+
+// In the place of the one that was there, and with another ID.
+func (q *Queries) SetPicture(ctx context.Context, arg SetPictureParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, setPicture,
+		arg.BrandID,
+		arg.Kind,
+		arg.Content,
+		arg.Width,
+		arg.Height,
+		arg.Now,
+	)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
 }
 
 const updateBrand = `-- name: UpdateBrand :exec

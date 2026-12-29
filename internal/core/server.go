@@ -58,6 +58,9 @@ type Config struct {
 	// At returns the context for a request that came to an address of the panel, as the header Host
 	// says: with the brand whose it is (ADR-0067). Nil if there is only one.
 	At func(ctx context.Context, host string) context.Context
+	// Page has the pages of the web app look as they do at the address where somebody asks for them;
+	// nil if they are the same everywhere.
+	Page Page
 	// Looks finds a look at a customer's panel; nil if nobody can look.
 	Looks func(ctx context.Context, p *auth.Principal, id string) (*auth.Look, error)
 	// Register adds more Connect services, such as sign-in, to the server.
@@ -253,12 +256,12 @@ func newHandler(cfg Config, log *slog.Logger) (http.Handler, error) {
 		mux.Handle(pattern, noStore(withPrincipal(cfg.Authenticator, log, h)))
 	}
 	if cfg.WebAssets != nil {
-		mux.Handle("GET /pay/{token}", newPayPage(cfg.WebAssets, cfg.Pay))
-		shop := newShopPage(cfg.WebAssets, cfg.Pay)
+		mux.Handle("GET /pay/{token}", newPayPage(cfg.WebAssets, cfg.Pay, cfg.Page))
+		shop := newShopPage(cfg.WebAssets, cfg.Pay, cfg.Page)
 		mux.Handle("GET /store", shop)
 		mux.Handle("GET /store/{rest...}", shop)
 	}
-	mux.Handle("/", newWebHandler(cfg.WebAssets))
+	mux.Handle("/", newWebHandler(cfg.WebAssets, cfg.Page))
 
 	programs := noStore(limitStrangers(cfg.Authenticator, paths))
 	all := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

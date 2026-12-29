@@ -376,8 +376,8 @@ function MadeList({ domain, made }: { domain: string; made: Made[] }) {
       {ours.length > 0 ? (
         <div className="flex flex-col gap-3">
           <p>
-            {ours.length === 1 ? "One has a password" : `${ours.length} have passwords`} from
-            Innkeeper. Save them now: nobody sees them again. Give each person their own, and delete
+            {ours.length === 1 ? "One has a password" : `${ours.length} have passwords`} that we
+            have made. Save them now: nobody sees them again. Give each person their own, and delete
             the file afterwards.
           </p>
           <div>

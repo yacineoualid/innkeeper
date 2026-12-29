@@ -5,6 +5,7 @@ syntax = "proto3";
 package innkeeper.customer.v1;
 
 import "google/protobuf/timestamp.proto";
+import "innkeeper/brand/v1/brand.proto";
 import "innkeeper/identity/v1/identity.proto";
 import "innkeeper/options/v1/options.proto";
 
@@ -85,6 +86,8 @@ message Look {
   google.protobuf.Timestamp began_at = 4;
   // When it ended, or will at the latest.
   google.protobuf.Timestamp ends_at = 5;
+  // How the panel looks to that customer. Only when a look begins.
+  innkeeper.brand.v1.Face face = 6;
 }
 
 // PeopleService is about the people in a customer, who may touch all of its

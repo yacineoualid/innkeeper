@@ -34,6 +34,12 @@ const (
 	BrandServiceChangeBrandProcedure = "/innkeeper.brand.v1.BrandService/ChangeBrand"
 	// BrandServiceRemoveBrandProcedure is the procedure name of the BrandService's RemoveBrand RPC.
 	BrandServiceRemoveBrandProcedure = "/innkeeper.brand.v1.BrandService/RemoveBrand"
+	// BrandServiceTryColorProcedure is the procedure name of the BrandService's TryColor RPC.
+	BrandServiceTryColorProcedure = "/innkeeper.brand.v1.BrandService/TryColor"
+	// BrandServiceSetLookProcedure is the procedure name of the BrandService's SetLook RPC.
+	BrandServiceSetLookProcedure = "/innkeeper.brand.v1.BrandService/SetLook"
+	// BrandServiceSetPictureProcedure is the procedure name of the BrandService's SetPicture RPC.
+	BrandServiceSetPictureProcedure = "/innkeeper.brand.v1.BrandService/SetPicture"
 	// BrandServiceLookAtBrandProcedure is the procedure name of the BrandService's LookAtBrand RPC.
 	BrandServiceLookAtBrandProcedure = "/innkeeper.brand.v1.BrandService/LookAtBrand"
 	// BrandServiceGiveCustomerProcedure is the procedure name of the BrandService's GiveCustomer RPC.
@@ -70,6 +76,28 @@ var (
 			Procedure:  BrandServiceRemoveBrandProcedure,
 		}
 	})
+	brandServiceTryColorSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_brand_v1_brand_proto.Services().ByName("BrandService").Methods().ByName("TryColor"),
+			Procedure:        BrandServiceTryColorProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
+	brandServiceSetLookSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_brand_v1_brand_proto.Services().ByName("BrandService").Methods().ByName("SetLook"),
+			Procedure:  BrandServiceSetLookProcedure,
+		}
+	})
+	brandServiceSetPictureSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_brand_v1_brand_proto.Services().ByName("BrandService").Methods().ByName("SetPicture"),
+			Procedure:  BrandServiceSetPictureProcedure,
+		}
+	})
 	brandServiceLookAtBrandSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -97,6 +125,13 @@ type BrandServiceClient interface {
 	ChangeBrand(context.Context, *v1.ChangeBrandRequest) (*v1.ChangeBrandResponse, error)
 	// RemoveBrand removes a brand that nobody belongs to. FailedPrecondition otherwise.
 	RemoveBrand(context.Context, *v1.RemoveBrandRequest) (*v1.RemoveBrandResponse, error)
+	// TryColor returns what would be made of a colour, before anybody saves it.
+	TryColor(context.Context, *v1.TryColorRequest) (*v1.TryColorResponse, error)
+	// SetLook changes the colour of a brand, and whether its pages say what runs them.
+	SetLook(context.Context, *v1.SetLookRequest) (*v1.SetLookResponse, error)
+	// SetPicture gives a brand a logo or an icon, or takes it away. Innkeeper writes the picture
+	// anew, so that nothing else that was in the file reaches a browser.
+	SetPicture(context.Context, *v1.SetPictureRequest) (*v1.SetPictureResponse, error)
 	// LookAtBrand looks at once where a brand's address leads. Innkeeper looks every ten minutes
 	// besides.
 	LookAtBrand(context.Context, *v1.LookAtBrandRequest) (*v1.LookAtBrandResponse, error)
@@ -122,6 +157,13 @@ type BrandServiceHandler interface {
 	ChangeBrand(context.Context, *v1.ChangeBrandRequest) (*v1.ChangeBrandResponse, error)
 	// RemoveBrand removes a brand that nobody belongs to. FailedPrecondition otherwise.
 	RemoveBrand(context.Context, *v1.RemoveBrandRequest) (*v1.RemoveBrandResponse, error)
+	// TryColor returns what would be made of a colour, before anybody saves it.
+	TryColor(context.Context, *v1.TryColorRequest) (*v1.TryColorResponse, error)
+	// SetLook changes the colour of a brand, and whether its pages say what runs them.
+	SetLook(context.Context, *v1.SetLookRequest) (*v1.SetLookResponse, error)
+	// SetPicture gives a brand a logo or an icon, or takes it away. Innkeeper writes the picture
+	// anew, so that nothing else that was in the file reaches a browser.
+	SetPicture(context.Context, *v1.SetPictureRequest) (*v1.SetPictureResponse, error)
 	// LookAtBrand looks at once where a brand's address leads. Innkeeper looks every ten minutes
 	// besides.
 	LookAtBrand(context.Context, *v1.LookAtBrandRequest) (*v1.LookAtBrandResponse, error)
@@ -139,6 +181,9 @@ func RegisterBrandServiceHandler(server *connect.Server, svc BrandServiceHandler
 		connect.Method{Spec: brandServiceCreateBrandSpec(), Handler: adapter.createBrand},
 		connect.Method{Spec: brandServiceChangeBrandSpec(), Handler: adapter.changeBrand},
 		connect.Method{Spec: brandServiceRemoveBrandSpec(), Handler: adapter.removeBrand},
+		connect.Method{Spec: brandServiceTryColorSpec(), Handler: adapter.tryColor},
+		connect.Method{Spec: brandServiceSetLookSpec(), Handler: adapter.setLook},
+		connect.Method{Spec: brandServiceSetPictureSpec(), Handler: adapter.setPicture},
 		connect.Method{Spec: brandServiceLookAtBrandSpec(), Handler: adapter.lookAtBrand},
 		connect.Method{Spec: brandServiceGiveCustomerSpec(), Handler: adapter.giveCustomer},
 	)
@@ -161,6 +206,18 @@ func (UnimplementedBrandServiceHandler) ChangeBrand(context.Context, *v1.ChangeB
 
 func (UnimplementedBrandServiceHandler) RemoveBrand(context.Context, *v1.RemoveBrandRequest) (*v1.RemoveBrandResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.brand.v1.BrandService.RemoveBrand is not implemented")
+}
+
+func (UnimplementedBrandServiceHandler) TryColor(context.Context, *v1.TryColorRequest) (*v1.TryColorResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.brand.v1.BrandService.TryColor is not implemented")
+}
+
+func (UnimplementedBrandServiceHandler) SetLook(context.Context, *v1.SetLookRequest) (*v1.SetLookResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.brand.v1.BrandService.SetLook is not implemented")
+}
+
+func (UnimplementedBrandServiceHandler) SetPicture(context.Context, *v1.SetPictureRequest) (*v1.SetPictureResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.brand.v1.BrandService.SetPicture is not implemented")
 }
 
 func (UnimplementedBrandServiceHandler) LookAtBrand(context.Context, *v1.LookAtBrandRequest) (*v1.LookAtBrandResponse, error) {
@@ -202,6 +259,30 @@ func (c *brandServiceClient) ChangeBrand(ctx context.Context, req *v1.ChangeBran
 func (c *brandServiceClient) RemoveBrand(ctx context.Context, req *v1.RemoveBrandRequest) (*v1.RemoveBrandResponse, error) {
 	var res v1.RemoveBrandResponse
 	if err := c.client.CallUnary(ctx, brandServiceRemoveBrandSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *brandServiceClient) TryColor(ctx context.Context, req *v1.TryColorRequest) (*v1.TryColorResponse, error) {
+	var res v1.TryColorResponse
+	if err := c.client.CallUnary(ctx, brandServiceTryColorSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *brandServiceClient) SetLook(ctx context.Context, req *v1.SetLookRequest) (*v1.SetLookResponse, error) {
+	var res v1.SetLookResponse
+	if err := c.client.CallUnary(ctx, brandServiceSetLookSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *brandServiceClient) SetPicture(ctx context.Context, req *v1.SetPictureRequest) (*v1.SetPictureResponse, error) {
+	var res v1.SetPictureResponse
+	if err := c.client.CallUnary(ctx, brandServiceSetPictureSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -267,6 +348,42 @@ func (h brandServiceHandler) removeBrand(ctx context.Context, _ connect.Spec, st
 		return err
 	}
 	res, err := h.svc.RemoveBrand(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h brandServiceHandler) tryColor(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.TryColorRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.TryColor(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h brandServiceHandler) setLook(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetLookRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetLook(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h brandServiceHandler) setPicture(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetPictureRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetPicture(ctx, &req)
 	if err != nil {
 		return err
 	}
