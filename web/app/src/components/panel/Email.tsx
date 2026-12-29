@@ -32,7 +32,10 @@ export function Email({ projectId, canManage }: { projectId: string; canManage: 
   const { data, error, isPending, refetch } = useQuery(
     MailService.method.listMail,
     { projectId },
-    { refetchInterval: (query) => mailRefreshInterval(query.state.data?.domains ?? []) },
+    {
+      refetchInterval: (query) =>
+        mailRefreshInterval(query.state.data?.domains ?? [], query.state.data?.mailboxes),
+    },
   );
   const [opened, setOpened] = useState<string>();
   const [adding, setAdding] = useState(false);

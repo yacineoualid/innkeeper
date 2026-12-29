@@ -72,6 +72,8 @@ const (
 	ActionMailboxCreated          = "mail.mailbox_created"
 	ActionMailboxChanged          = "mail.mailbox_changed"
 	ActionMailboxRemoved          = "mail.mailbox_removed"
+	ActionMailFetchStarted        = "mail.fetch_started"
+	ActionMailFetchEnded          = "mail.fetch_ended"
 	ActionSenderLetGo             = "mail.sender_let_go"
 	ActionMailPasswordAdded       = "mail.password_added"
 	ActionMailPasswordRemoved     = "mail.password_removed"

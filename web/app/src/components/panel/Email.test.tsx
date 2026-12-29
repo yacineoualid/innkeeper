@@ -7,9 +7,12 @@ import {
   AddMailDomainResponseSchema,
   AddMailPasswordResponseSchema,
   ChangeMailRecordsResponseSchema,
+  CreateMailboxesResponseSchema,
   CreateMailboxResponseSchema,
   DomainBesideOthersSchema,
   FakesAdvice,
+  FetchMailAgainResponseSchema,
+  FetchMailResponseSchema,
   GetMailReportsResponseSchema,
   LetSendAgainResponseSchema,
   ListMailRecordsResponseSchema,
@@ -23,6 +26,9 @@ import {
   MailboxSchema,
   type MailDomain,
   MailDomainSchema,
+  type MailFetch,
+  MailFetchSchema,
+  MailFetchState,
   MailRecordPurpose,
   MailRecordSchema,
   MailRecordState,
@@ -39,6 +45,7 @@ import {
   SetMailFakesResponseSchema,
   SetRestResponseSchema,
   SpamLevel,
+  StopFetchingMailResponseSchema,
   type StoppedSenderSchema,
   StopReason,
   UpdateMailboxResponseSchema,
@@ -46,6 +53,7 @@ import {
 } from "@innkeeper/api";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import * as saving from "../../lib/saveFile.ts";
 import { StepUpProvider } from "../StepUp.tsx";
 import { expectAccessible, renderWithApi, signedIn } from "../test-utils.tsx";
 import { Email } from "./Email.tsx";
@@ -109,6 +117,11 @@ function show(
     did(name, rest);
     const e = world.refuse?.[name]?.(req as never);
     if (e) throw e;
+  };
+  const fetched = (change: Partial<MailFetch>) => {
+    const fetch = Object.assign(create(MailFetchSchema, boxes[0]?.fetch), change);
+    boxes = boxes.map((b, i) => (i === 0 ? Object.assign({}, b, { fetch }) : b));
+    return fetch;
   };
   const transport = createRouterTransport(({ service }) => {
     signedIn(service, me);
@@ -212,6 +225,54 @@ function show(
         return create(CreateMailboxResponseSchema, {
           mailbox,
           password: req.password ? "" : "made-for-you",
+        });
+      },
+      createMailboxes: (req) => {
+        take("list", req);
+        const results = req.mailboxes.map((m) => ({
+          address: m.address,
+          problem: boxes.some((b) => b.address === m.address)
+            ? "There is a mailbox of this name already."
+            : "",
+          mailboxId: req.check ? "" : `new-${m.address}`,
+          password: req.check || m.password ? "" : `made-for-${m.address}`,
+        }));
+        if (!req.check && results.every((r) => !r.problem)) {
+          boxes = [
+            ...boxes,
+            ...results.map((r) =>
+              create(MailboxSchema, { ...anna, id: r.mailboxId, address: r.address }),
+            ),
+          ];
+        }
+        return create(CreateMailboxesResponseSchema, { results });
+      },
+      fetchMail: (req) => {
+        take("fetch", req);
+        return create(FetchMailResponseSchema, {
+          fetch: fetched({
+            state: MailFetchState.WAITING,
+            host: req.host,
+            username: req.username,
+            hourly: req.hourly,
+            forgetAt: at,
+          }),
+        });
+      },
+      fetchMailAgain: (req) => {
+        take("again", req);
+        return create(FetchMailAgainResponseSchema, {
+          fetch: fetched({ state: MailFetchState.FETCHING, bytes: 5n << 20n }),
+        });
+      },
+      stopFetchingMail: (req) => {
+        take("stop", req);
+        return create(StopFetchingMailResponseSchema, {
+          fetch: fetched({
+            state: MailFetchState.ENDED,
+            forgetAt: undefined,
+            nextAt: undefined,
+          }),
         });
       },
       updateMailbox: (req) => {
@@ -454,6 +515,164 @@ describe("Email", () => {
     );
     await screen.findByText("bert@example.com");
     expect(screen.queryByText(/^The password for/)).toBeNull();
+  });
+
+  it("fetches mail from another server", async () => {
+    const { did, container } = show();
+    await open();
+    click("Fetch mail into anna@example.com");
+    const form = await screen.findByRole("form", { name: "Fetch mail into anna@example.com" });
+    click("Fetch the mail");
+    expect(await screen.findByText("Enter the password that the mailbox has there.")).toBeVisible();
+    expect(did).not.toHaveBeenCalledWith("fetch", expect.anything());
+    expect(within(form).getByLabelText("User name there")).toHaveValue("anna@example.com");
+    type("The old server", "imap.gmail.com");
+    expect(screen.getByRole("link", { name: "How to make one" })).toBeVisible();
+    type("The old server", "outlook.office365.com");
+    expect(screen.getByText(/Microsoft takes no passwords over IMAP/)).toBeVisible();
+    type("The old server", "mail.old.example");
+    expect(screen.queryByText(/Microsoft takes/)).toBeNull();
+    type("Password there", "old secret");
+    await expectAccessible(container);
+    click("Fetch the mail");
+    expect(
+      await screen.findByText("Mail from mail.old.example is fetched as soon as it is its turn."),
+    ).toBeVisible();
+    expect(did).toHaveBeenCalledWith("fetch", {
+      mailboxId: "b1",
+      host: "mail.old.example",
+      port: 993,
+      username: "anna@example.com",
+      password: "old secret",
+      hourly: true,
+    });
+    // While it waits, it can only be stopped, or entered anew.
+    expect(screen.queryByRole("button", { name: "Fetch what is new now" })).toBeNull();
+    click("Stop it, and forget the password");
+    expect(await screen.findByText(/Nothing is fetched any more/)).toBeVisible();
+    // The password is gone: it is asked for again.
+    expect(await screen.findByLabelText("Password there")).toHaveValue("");
+    expect(screen.getByLabelText("The old server")).toHaveValue("mail.old.example");
+  });
+
+  it("says what came from another server, and what did not", async () => {
+    const fetch = {
+      state: MailFetchState.DONE,
+      host: "mail.old.example",
+      port: 993,
+      username: "anna",
+      hourly: true,
+      forgetAt: at,
+      fetchedAt: at,
+      nextAt: at,
+      messages: 2n,
+      brought: 1203n,
+    };
+    show({ mailboxes: [{ ...anna, fetch }] });
+    await open();
+    expect(screen.getByText(/^1,203 messages came from mail.old.example, the last/)).toBeVisible();
+    click("Fetch mail into anna@example.com");
+    click("Fetch what is new now");
+    expect(
+      await screen.findByText("Fetching mail from mail.old.example: 5.0 MiB so far."),
+    ).toBeVisible();
+  });
+
+  it("says why no mail could be fetched", async () => {
+    const problem = "mail.old.example does not take the user name or the password.";
+    const { container } = show({
+      mailboxes: [
+        {
+          ...anna,
+          fetch: { state: MailFetchState.FAILED, host: "mail.old.example", problem, nextAt: at },
+        },
+      ],
+    });
+    await open();
+    expect(
+      screen.getByText("No mail could be fetched from mail.old.example").parentElement,
+    ).toHaveTextContent(/does not take the user name or the password. It is tried again at/);
+    await expectAccessible(container);
+  });
+
+  it("makes mailboxes from a list, after a look at it", async () => {
+    const save = vi.spyOn(saving, "saveFile").mockImplementation(() => undefined);
+    const { did, container } = show();
+    await open();
+    click("Add from a list");
+    click("Look at the list");
+    expect(await screen.findByText(/There is no mailbox in it/)).toBeVisible();
+    type("One mailbox on each line", "Email;Quota;Password\nbert;500;\nanna;250;her own password");
+    click("Look at the list");
+    const table = await screen.findByRole("table", { name: "Mailboxes of the list" });
+    expect(table).toHaveTextContent("bert@example.com500 MiBa new one");
+    expect(table).toHaveTextContent("anna@example.com250 MiBfrom the list");
+    expect(container).not.toHaveTextContent("her own password");
+    await expectAccessible(container);
+    // One is there already, which only the control plane knows.
+    click("Make the 2 mailboxes");
+    expect(await screen.findByText("There is a mailbox of this name already.")).toBeVisible();
+    expect(screen.getByText(/^A line has something wrong/)).toBeVisible();
+    expect(within(table).getAllByRole("row")[1]).toHaveTextContent(/^3anna/);
+    expect(did.mock.calls.filter(([what, r]) => what === "list" && !r.check)).toEqual([]);
+
+    click("Change the list");
+    type("One mailbox on each line", "Email;Quota;Password\nbert;500;\ncarl;250;his own password");
+    click("Look at the list");
+    fireEvent.change(await screen.findByLabelText("Fetch the mail of all from this server"), {
+      target: { value: "mail.old.example" },
+    });
+    // Bert has no password there.
+    expect(screen.getByText("It has no password for mail.old.example.")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Make the 2 mailboxes" })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Fetch the mail of all from this server"), {
+      target: { value: "" },
+    });
+    click("Make the 2 mailboxes");
+    expect(await screen.findByText("2 mailboxes are made")).toBeVisible();
+    expect(did).toHaveBeenLastCalledWith("list", {
+      projectId: "p1",
+      check: false,
+      mailboxes: [
+        expect.objectContaining({ address: "bert@example.com", sizeBytes: 500n << 20n }),
+        expect.objectContaining({ address: "carl@example.com", password: "his own password" }),
+      ],
+    });
+    click("Save the passwords");
+    const [name, , content] = save.mock.calls[0] ?? [];
+    expect(name).toBe("passwords-example.com.csv");
+    const text = new TextDecoder().decode((content as Uint8Array[])[0]);
+    expect(text).toContain("bert@example.com,made-for-bert@example.com");
+    expect(text).not.toContain("carl");
+    click("Done");
+    expect(await screen.findByRole("list", { name: "Mailboxes of example.com" })).toHaveTextContent(
+      "carl@example.com",
+    );
+    save.mockRestore();
+  });
+
+  it("goes on where it broke off", async () => {
+    const many = Array.from({ length: 30 }, (_, i) => `box${i}`).join("\n");
+    let calls = 0;
+    const { did } = show({
+      refuse: {
+        list: ((r: { check: boolean }) =>
+          !r.check && ++calls === 2
+            ? new ConnectError("the server is away", Code.Unavailable)
+            : undefined) as (req: never) => ConnectError | undefined,
+      },
+    });
+    await open();
+    click("Add from a list");
+    type("One mailbox on each line", many);
+    click("Look at the list");
+    click("Make the 30 mailboxes");
+    expect(await screen.findByText("25 mailboxes are made")).toBeVisible();
+    click("Make the 5 mailboxes");
+    expect(await screen.findByText("30 mailboxes are made")).toBeVisible();
+    expect(did.mock.lastCall?.[1].mailboxes.map((m: { address: string }) => m.address)).toEqual(
+      [25, 26, 27, 28, 29].map((n) => `box${n}@example.com`),
+    );
   });
 
   it("says when each password was last used", async () => {

@@ -135,6 +135,25 @@ service MailService {
   rpc OpenMailbox(OpenMailboxRequest) returns (OpenMailboxResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
   }
+  // FetchMail has the mail of a mailbox on another server come into one here, over IMAP
+  // (ADR-0061). What is there already does not come twice, so it can be done again.
+  rpc FetchMail(FetchMailRequest) returns (FetchMailResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // FetchMailAgain fetches what is new since the last time. FailedPrecondition once the
+  // password is forgotten.
+  rpc FetchMailAgain(FetchMailAgainRequest) returns (FetchMailAgainResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // StopFetchingMail ends the fetching, and forgets the password. What came stays.
+  rpc StopFetchingMail(StopFetchingMailRequest) returns (StopFetchingMailResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // CreateMailboxes makes mailboxes from a list, all of them or none, or says what is
+  // wrong with the list.
+  rpc CreateMailboxes(CreateMailboxesRequest) returns (CreateMailboxesResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
   // LetSendAgain ends a stop. Whoever is not on the staff can do so once a day for
   // each sender. FailedPrecondition if a mailbox needs new passwords first.
   rpc LetSendAgain(LetSendAgainRequest) returns (LetSendAgainResponse) {
@@ -227,6 +246,125 @@ message Mailbox {
   repeated MailPassword passwords = 8;
   google.protobuf.Timestamp created_at = 9;
   MailFilter filter = 10;
+  // Mail that comes from another server; unset if none ever did.
+  MailFetch fetch = 11;
+}
+
+// MailFetchState is what goes on with mail of another server.
+enum MailFetchState {
+  MAIL_FETCH_STATE_UNSPECIFIED = 0;
+  // It waits for its turn: a server fetches for two projects at a time.
+  MAIL_FETCH_STATE_WAITING = 1;
+  MAIL_FETCH_STATE_FETCHING = 2;
+  // The last time went well.
+  MAIL_FETCH_STATE_DONE = 3;
+  // It did not. With hourly, it is tried again.
+  MAIL_FETCH_STATE_FAILED = 4;
+  // Nothing is fetched any more, and the password is forgotten.
+  MAIL_FETCH_STATE_ENDED = 5;
+}
+
+// MailFetch is mail that comes from a mailbox on another server.
+message MailFetch {
+  MailFetchState state = 1;
+  string host = 2;
+  // 993, or 143 with STARTTLS.
+  uint32 port = 3;
+  string username = 4;
+  // Whether it is fetched again each hour, until forget_at.
+  bool hourly = 5;
+  // When the password is forgotten.
+  google.protobuf.Timestamp forget_at = 6;
+  // Why the last time failed.
+  string problem = 7;
+  // While it goes on: how much came so far, and whether all is here and is put in its
+  // place.
+  uint64 bytes = 8;
+  bool placing = 9;
+  // When it is fetched next, if that is not now.
+  google.protobuf.Timestamp next_at = 10;
+  // The last time that went well: when, how many messages came, how many the old mailbox
+  // has, and whether the one here is what the old one is. Otherwise it is used here
+  // already, and what was new was added.
+  google.protobuf.Timestamp fetched_at = 11;
+  uint64 messages = 12;
+  uint64 there = 13;
+  bool same = 14;
+  // How many messages came in all.
+  uint64 brought = 15;
+}
+
+message FetchMailRequest {
+  string mailbox_id = 1 [(innkeeper.options.v1.names) = NAMES_MAILBOX];
+  // The other server's name, such as mail.example.com, and its port: 993, or 143 with
+  // STARTTLS. 0 means 993.
+  string host = 2;
+  uint32 port = 3;
+  // What one signs in with there; empty for the mailbox's address.
+  string username = 4;
+  string password = 5;
+  // Whether to fetch what is new each hour, for 14 days.
+  bool hourly = 6;
+}
+
+message FetchMailResponse {
+  MailFetch fetch = 1;
+}
+
+message FetchMailAgainRequest {
+  string mailbox_id = 1 [(innkeeper.options.v1.names) = NAMES_MAILBOX];
+}
+
+message FetchMailAgainResponse {
+  MailFetch fetch = 1;
+}
+
+message StopFetchingMailRequest {
+  string mailbox_id = 1 [(innkeeper.options.v1.names) = NAMES_MAILBOX];
+}
+
+message StopFetchingMailResponse {
+  MailFetch fetch = 1;
+}
+
+// NewMailbox is a line of a list.
+message NewMailbox {
+  // An address of one of the project's domains with mail, such as anna@example.com.
+  string address = 1;
+  // 0 means the usual size.
+  uint64 size_bytes = 2;
+  // Its password; empty to have one made.
+  string password = 3;
+  // Where its mail is fetched from; without a host, nothing is fetched. As in
+  // FetchMailRequest.
+  string fetch_host = 4;
+  uint32 fetch_port = 5;
+  string fetch_username = 6;
+  string fetch_password = 7;
+  bool fetch_hourly = 8;
+}
+
+message CreateMailboxesRequest {
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
+  // At most 100, or 1,000 for a check.
+  repeated NewMailbox mailboxes = 2;
+  // Only say what is wrong, and make nothing.
+  bool check = 3;
+}
+
+message CreateMailboxesResponse {
+  // One for each line, in their order. Nothing was made if any has a problem.
+  repeated NewMailboxResult results = 1;
+}
+
+message NewMailboxResult {
+  string address = 1;
+  // What is wrong with the line.
+  string problem = 2;
+  // Once it is made.
+  string mailbox_id = 3;
+  // The password, if Innkeeper made it. It is shown only now.
+  string password = 4;
 }
 
 // MailPassword is one of a mailbox's passwords. It is shown only when it is made.

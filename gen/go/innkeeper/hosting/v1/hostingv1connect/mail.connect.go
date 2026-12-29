@@ -70,6 +70,16 @@ const (
 	MailServiceSetMailFakesProcedure = "/innkeeper.hosting.v1.MailService/SetMailFakes"
 	// MailServiceOpenMailboxProcedure is the procedure name of the MailService's OpenMailbox RPC.
 	MailServiceOpenMailboxProcedure = "/innkeeper.hosting.v1.MailService/OpenMailbox"
+	// MailServiceFetchMailProcedure is the procedure name of the MailService's FetchMail RPC.
+	MailServiceFetchMailProcedure = "/innkeeper.hosting.v1.MailService/FetchMail"
+	// MailServiceFetchMailAgainProcedure is the procedure name of the MailService's FetchMailAgain RPC.
+	MailServiceFetchMailAgainProcedure = "/innkeeper.hosting.v1.MailService/FetchMailAgain"
+	// MailServiceStopFetchingMailProcedure is the procedure name of the MailService's StopFetchingMail
+	// RPC.
+	MailServiceStopFetchingMailProcedure = "/innkeeper.hosting.v1.MailService/StopFetchingMail"
+	// MailServiceCreateMailboxesProcedure is the procedure name of the MailService's CreateMailboxes
+	// RPC.
+	MailServiceCreateMailboxesProcedure = "/innkeeper.hosting.v1.MailService/CreateMailboxes"
 	// MailServiceLetSendAgainProcedure is the procedure name of the MailService's LetSendAgain RPC.
 	MailServiceLetSendAgainProcedure = "/innkeeper.hosting.v1.MailService/LetSendAgain"
 	// MailServiceRemoveMailAddressProcedure is the procedure name of the MailService's
@@ -207,6 +217,34 @@ var (
 			Procedure:  MailServiceOpenMailboxProcedure,
 		}
 	})
+	mailServiceFetchMailSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_hosting_v1_mail_proto.Services().ByName("MailService").Methods().ByName("FetchMail"),
+			Procedure:  MailServiceFetchMailProcedure,
+		}
+	})
+	mailServiceFetchMailAgainSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_hosting_v1_mail_proto.Services().ByName("MailService").Methods().ByName("FetchMailAgain"),
+			Procedure:  MailServiceFetchMailAgainProcedure,
+		}
+	})
+	mailServiceStopFetchingMailSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_hosting_v1_mail_proto.Services().ByName("MailService").Methods().ByName("StopFetchingMail"),
+			Procedure:  MailServiceStopFetchingMailProcedure,
+		}
+	})
+	mailServiceCreateMailboxesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_hosting_v1_mail_proto.Services().ByName("MailService").Methods().ByName("CreateMailboxes"),
+			Procedure:  MailServiceCreateMailboxesProcedure,
+		}
+	})
 	mailServiceLetSendAgainSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -271,6 +309,17 @@ type MailServiceClient interface {
 	// OpenMailbox opens a mailbox in webmail without its password. The staff can do so only
 	// in projects that no customer has. It is in the audit log.
 	OpenMailbox(context.Context, *v1.OpenMailboxRequest) (*v1.OpenMailboxResponse, error)
+	// FetchMail has the mail of a mailbox on another server come into one here, over IMAP
+	// (ADR-0061). What is there already does not come twice, so it can be done again.
+	FetchMail(context.Context, *v1.FetchMailRequest) (*v1.FetchMailResponse, error)
+	// FetchMailAgain fetches what is new since the last time. FailedPrecondition once the
+	// password is forgotten.
+	FetchMailAgain(context.Context, *v1.FetchMailAgainRequest) (*v1.FetchMailAgainResponse, error)
+	// StopFetchingMail ends the fetching, and forgets the password. What came stays.
+	StopFetchingMail(context.Context, *v1.StopFetchingMailRequest) (*v1.StopFetchingMailResponse, error)
+	// CreateMailboxes makes mailboxes from a list, all of them or none, or says what is
+	// wrong with the list.
+	CreateMailboxes(context.Context, *v1.CreateMailboxesRequest) (*v1.CreateMailboxesResponse, error)
 	// LetSendAgain ends a stop. Whoever is not on the staff can do so once a day for
 	// each sender. FailedPrecondition if a mailbox needs new passwords first.
 	LetSendAgain(context.Context, *v1.LetSendAgainRequest) (*v1.LetSendAgainResponse, error)
@@ -332,6 +381,17 @@ type MailServiceHandler interface {
 	// OpenMailbox opens a mailbox in webmail without its password. The staff can do so only
 	// in projects that no customer has. It is in the audit log.
 	OpenMailbox(context.Context, *v1.OpenMailboxRequest) (*v1.OpenMailboxResponse, error)
+	// FetchMail has the mail of a mailbox on another server come into one here, over IMAP
+	// (ADR-0061). What is there already does not come twice, so it can be done again.
+	FetchMail(context.Context, *v1.FetchMailRequest) (*v1.FetchMailResponse, error)
+	// FetchMailAgain fetches what is new since the last time. FailedPrecondition once the
+	// password is forgotten.
+	FetchMailAgain(context.Context, *v1.FetchMailAgainRequest) (*v1.FetchMailAgainResponse, error)
+	// StopFetchingMail ends the fetching, and forgets the password. What came stays.
+	StopFetchingMail(context.Context, *v1.StopFetchingMailRequest) (*v1.StopFetchingMailResponse, error)
+	// CreateMailboxes makes mailboxes from a list, all of them or none, or says what is
+	// wrong with the list.
+	CreateMailboxes(context.Context, *v1.CreateMailboxesRequest) (*v1.CreateMailboxesResponse, error)
 	// LetSendAgain ends a stop. Whoever is not on the staff can do so once a day for
 	// each sender. FailedPrecondition if a mailbox needs new passwords first.
 	LetSendAgain(context.Context, *v1.LetSendAgainRequest) (*v1.LetSendAgainResponse, error)
@@ -362,6 +422,10 @@ func RegisterMailServiceHandler(server *connect.Server, svc MailServiceHandler) 
 		connect.Method{Spec: mailServiceGetMailReportsSpec(), Handler: adapter.getMailReports},
 		connect.Method{Spec: mailServiceSetMailFakesSpec(), Handler: adapter.setMailFakes},
 		connect.Method{Spec: mailServiceOpenMailboxSpec(), Handler: adapter.openMailbox},
+		connect.Method{Spec: mailServiceFetchMailSpec(), Handler: adapter.fetchMail},
+		connect.Method{Spec: mailServiceFetchMailAgainSpec(), Handler: adapter.fetchMailAgain},
+		connect.Method{Spec: mailServiceStopFetchingMailSpec(), Handler: adapter.stopFetchingMail},
+		connect.Method{Spec: mailServiceCreateMailboxesSpec(), Handler: adapter.createMailboxes},
 		connect.Method{Spec: mailServiceLetSendAgainSpec(), Handler: adapter.letSendAgain},
 		connect.Method{Spec: mailServiceRemoveMailAddressSpec(), Handler: adapter.removeMailAddress},
 	)
@@ -440,6 +504,22 @@ func (UnimplementedMailServiceHandler) SetMailFakes(context.Context, *v1.SetMail
 
 func (UnimplementedMailServiceHandler) OpenMailbox(context.Context, *v1.OpenMailboxRequest) (*v1.OpenMailboxResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.MailService.OpenMailbox is not implemented")
+}
+
+func (UnimplementedMailServiceHandler) FetchMail(context.Context, *v1.FetchMailRequest) (*v1.FetchMailResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.MailService.FetchMail is not implemented")
+}
+
+func (UnimplementedMailServiceHandler) FetchMailAgain(context.Context, *v1.FetchMailAgainRequest) (*v1.FetchMailAgainResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.MailService.FetchMailAgain is not implemented")
+}
+
+func (UnimplementedMailServiceHandler) StopFetchingMail(context.Context, *v1.StopFetchingMailRequest) (*v1.StopFetchingMailResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.MailService.StopFetchingMail is not implemented")
+}
+
+func (UnimplementedMailServiceHandler) CreateMailboxes(context.Context, *v1.CreateMailboxesRequest) (*v1.CreateMailboxesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.MailService.CreateMailboxes is not implemented")
 }
 
 func (UnimplementedMailServiceHandler) LetSendAgain(context.Context, *v1.LetSendAgainRequest) (*v1.LetSendAgainResponse, error) {
@@ -593,6 +673,38 @@ func (c *mailServiceClient) SetMailFakes(ctx context.Context, req *v1.SetMailFak
 func (c *mailServiceClient) OpenMailbox(ctx context.Context, req *v1.OpenMailboxRequest) (*v1.OpenMailboxResponse, error) {
 	var res v1.OpenMailboxResponse
 	if err := c.client.CallUnary(ctx, mailServiceOpenMailboxSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *mailServiceClient) FetchMail(ctx context.Context, req *v1.FetchMailRequest) (*v1.FetchMailResponse, error) {
+	var res v1.FetchMailResponse
+	if err := c.client.CallUnary(ctx, mailServiceFetchMailSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *mailServiceClient) FetchMailAgain(ctx context.Context, req *v1.FetchMailAgainRequest) (*v1.FetchMailAgainResponse, error) {
+	var res v1.FetchMailAgainResponse
+	if err := c.client.CallUnary(ctx, mailServiceFetchMailAgainSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *mailServiceClient) StopFetchingMail(ctx context.Context, req *v1.StopFetchingMailRequest) (*v1.StopFetchingMailResponse, error) {
+	var res v1.StopFetchingMailResponse
+	if err := c.client.CallUnary(ctx, mailServiceStopFetchingMailSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *mailServiceClient) CreateMailboxes(ctx context.Context, req *v1.CreateMailboxesRequest) (*v1.CreateMailboxesResponse, error) {
+	var res v1.CreateMailboxesResponse
+	if err := c.client.CallUnary(ctx, mailServiceCreateMailboxesSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -826,6 +938,54 @@ func (h mailServiceHandler) openMailbox(ctx context.Context, _ connect.Spec, str
 		return err
 	}
 	res, err := h.svc.OpenMailbox(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h mailServiceHandler) fetchMail(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.FetchMailRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.FetchMail(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h mailServiceHandler) fetchMailAgain(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.FetchMailAgainRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.FetchMailAgain(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h mailServiceHandler) stopFetchingMail(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.StopFetchingMailRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.StopFetchingMail(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h mailServiceHandler) createMailboxes(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.CreateMailboxesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CreateMailboxes(ctx, &req)
 	if err != nil {
 		return err
 	}

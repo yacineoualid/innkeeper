@@ -71,6 +71,24 @@ func (s *Server) Image(box Mailbox) (*Image, error) {
 // Folder is where Dovecot makes the image.
 func (i *Image) Folder() string { return filepath.Join(i.root.Name(), i.dir, imageDir) }
 
+// From says of which mailbox the image is to be. If it is one of another, it begins
+// anew, and the mailbox here gets both: an image of the second is no reason to take the
+// mail of the first away.
+func (i *Image) From(source string) error {
+	m, err := i.remember(i.dir)
+	if err != nil || m.From == source {
+		return err
+	}
+	if m.From != "" {
+		if err := errors.Join(i.Forget(), i.folder(path.Join(i.dir, imageDir))); err != nil {
+			return err
+		}
+		m = remembered{}
+	}
+	m.From = source
+	return i.keep(i.dir, m)
+}
+
 // remembered is what we know from one time to the next.
 type remembered struct {
 	// Hashes are those of messages, by the names of their files, which never change
@@ -81,6 +99,8 @@ type remembered struct {
 	Brought map[string]bool `json:"brought"`
 	// Left says how the mailbox was left. If it is still so, nobody has used it.
 	Left string `json:"left,omitempty"`
+	// From is the mailbox on the other server.
+	From string `json:"from,omitempty"`
 }
 
 func (r *Return) remember(dir string) (remembered, error) {

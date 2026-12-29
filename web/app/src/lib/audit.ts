@@ -324,6 +324,8 @@ const actions: Record<string, string> = {
   "mail.mailbox_created": "Mailbox added",
   "mail.mailbox_changed": "Mailbox changed",
   "mail.mailbox_removed": "Mailbox removed",
+  "mail.fetch_started": "Mail fetched from another server",
+  "mail.fetch_ended": "Mail no longer fetched from another server",
   "mail.sender_let_go": "Stopped sender let go",
   "mail.password_added": "Password of a mailbox added",
   "mail.password_removed": "Password of a mailbox removed",

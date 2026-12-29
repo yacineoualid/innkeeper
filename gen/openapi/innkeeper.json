@@ -13405,6 +13405,86 @@
      }
     }
    },
+   "MailFetch": {
+    "type": "object",
+    "description": "MailFetch is mail that comes from a mailbox on another server.",
+    "properties": {
+     "brought": {
+      "type": "string",
+      "format": "int64",
+      "description": "How many messages came in all."
+     },
+     "bytes": {
+      "type": "string",
+      "format": "int64",
+      "description": "While it goes on: how much came so far, and whether all is here and is put in its place."
+     },
+     "fetchedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "The last time that went well: when, how many messages came, how many the old mailbox has, and whether the one here is what the old one is. Otherwise it is used here already, and what was new was added."
+     },
+     "forgetAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the password is forgotten."
+     },
+     "host": {
+      "type": "string"
+     },
+     "hourly": {
+      "type": "boolean",
+      "description": "Whether it is fetched again each hour, until forgetAt."
+     },
+     "messages": {
+      "type": "string",
+      "format": "int64"
+     },
+     "nextAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When it is fetched next, if that is not now."
+     },
+     "placing": {
+      "type": "boolean"
+     },
+     "port": {
+      "type": "integer",
+      "format": "int64",
+      "description": "993, or 143 with STARTTLS.",
+      "minimum": 0
+     },
+     "problem": {
+      "type": "string",
+      "description": "Why the last time failed."
+     },
+     "same": {
+      "type": "boolean"
+     },
+     "state": {
+      "$ref": "#/components/schemas/MailFetchState"
+     },
+     "there": {
+      "type": "string",
+      "format": "int64"
+     },
+     "username": {
+      "type": "string"
+     }
+    }
+   },
+   "MailFetchState": {
+    "type": "string",
+    "description": "MailFetchState is what goes on with mail of another server.\n\n- MAIL_FETCH_STATE_WAITING: It waits for its turn: a server fetches for two projects at a time.\n- MAIL_FETCH_STATE_DONE: The last time went well.\n- MAIL_FETCH_STATE_FAILED: It did not. With hourly, it is tried again.\n- MAIL_FETCH_STATE_ENDED: Nothing is fetched any more, and the password is forgotten.",
+    "enum": [
+     "MAIL_FETCH_STATE_UNSPECIFIED",
+     "MAIL_FETCH_STATE_WAITING",
+     "MAIL_FETCH_STATE_FETCHING",
+     "MAIL_FETCH_STATE_DONE",
+     "MAIL_FETCH_STATE_FAILED",
+     "MAIL_FETCH_STATE_ENDED"
+    ]
+   },
    "MailFilter": {
     "type": "object",
     "description": "MailFilter is how a mailbox's mail is sorted.",
@@ -13557,6 +13637,10 @@
      },
      "domainId": {
       "type": "string"
+     },
+     "fetch": {
+      "$ref": "#/components/schemas/MailFetch",
+      "description": "Mail that comes from another server; unset if none ever did."
      },
      "filter": {
       "$ref": "#/components/schemas/MailFilter"

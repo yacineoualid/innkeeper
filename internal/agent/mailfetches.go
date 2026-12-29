@@ -40,6 +40,7 @@ type fetches struct {
 // mailImage is a mailserver.Image.
 type mailImage interface {
 	Folder() string
+	From(source string) error
 	Bring(ctx context.Context, size uint64) (mailserver.Brought, error)
 	Forget() error
 	Close() error
@@ -145,6 +146,11 @@ func (f *fetches) start(q *agentv1.StartFetchRequest) *agentv1.AgentResponse {
 			continue
 		}
 		on++
+		if o.box.ID == box.ID {
+			// Somebody entered something else. The control plane asks again.
+			o.cancel()
+			return refusal(agentv1.AgentError_CODE_BUSY, "the fetch before is being ended")
+		}
 		if o.box.Project == box.Project {
 			return refusal(agentv1.AgentError_CODE_BUSY, "mail of another mailbox of the project is being fetched")
 		}
@@ -190,6 +196,9 @@ func (f *fetches) bring(ctx context.Context, o *fetching, t mailfetch.Task) (*ag
 	defer func() { _ = image.Close() }()
 	uid, err := post.UserID(o.box.UID)
 	if err != nil {
+		return res, err
+	}
+	if err := image.From(t.User + " at " + t.Host); err != nil {
 		return res, err
 	}
 	fetched := f.fetch(ctx, t, image.Folder(), uid, func(n uint64) {

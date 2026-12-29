@@ -98,6 +98,38 @@ func (q *Queries) DeleteZoneMail(ctx context.Context, zoneID uuid.UUID) error {
 	return err
 }
 
+const endMailFetch = `-- name: EndMailFetch :execrows
+UPDATE mail_fetches SET state = 'ended', problem = '', password_sealed = NULL, forget_at = $1, next_at = NULL, hourly = false, at = '', attempt = gen_random_uuid()
+WHERE mailbox_id = $2 AND state <> 'ended'
+`
+
+type EndMailFetchParams struct {
+	Now       time.Time
+	MailboxID uuid.UUID
+}
+
+func (q *Queries) EndMailFetch(ctx context.Context, arg EndMailFetchParams) (int64, error) {
+	result, err := q.db.Exec(ctx, endMailFetch, arg.Now, arg.MailboxID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const forgetMailFetches = `-- name: ForgetMailFetches :execrows
+UPDATE mail_fetches SET state = 'ended', password_sealed = NULL, next_at = NULL, hourly = false
+WHERE password_sealed IS NOT NULL AND forget_at <= $1 AND state <> 'fetching'
+`
+
+// Passwords go when their time is over. What goes on then still ends.
+func (q *Queries) ForgetMailFetches(ctx context.Context, now time.Time) (int64, error) {
+	result, err := q.db.Exec(ctx, forgetMailFetches, now)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getMailDomain = `-- name: GetMailDomain :one
 SELECT id, account_id, name, leads, found_servers, looked_at, rest, selector, public_key, private_key, generation, created_by, created_at, updated_at, removed_at, deleted_at, refuse_fakes FROM mail_domains WHERE id = $1
 `
@@ -123,6 +155,39 @@ func (q *Queries) GetMailDomain(ctx context.Context, id uuid.UUID) (MailDomain, 
 		&i.RemovedAt,
 		&i.DeletedAt,
 		&i.RefuseFakes,
+	)
+	return i, err
+}
+
+const getMailFetch = `-- name: GetMailFetch :one
+SELECT mailbox_id, host, port, username, password_sealed, forget_at, hourly, state, problem, next_at, attempt, began_at, at, bytes_read, fetched_at, messages, there, same, brought, created_by, created_at FROM mail_fetches WHERE mailbox_id = $1
+`
+
+func (q *Queries) GetMailFetch(ctx context.Context, mailboxID uuid.UUID) (MailFetch, error) {
+	row := q.db.QueryRow(ctx, getMailFetch, mailboxID)
+	var i MailFetch
+	err := row.Scan(
+		&i.MailboxID,
+		&i.Host,
+		&i.Port,
+		&i.Username,
+		&i.PasswordSealed,
+		&i.ForgetAt,
+		&i.Hourly,
+		&i.State,
+		&i.Problem,
+		&i.NextAt,
+		&i.Attempt,
+		&i.BeganAt,
+		&i.At,
+		&i.BytesRead,
+		&i.FetchedAt,
+		&i.Messages,
+		&i.There,
+		&i.Same,
+		&i.Brought,
+		&i.CreatedBy,
+		&i.CreatedAt,
 	)
 	return i, err
 }
@@ -713,6 +778,169 @@ func (q *Queries) MailDomainsToLookAt(ctx context.Context, arg MailDomainsToLook
 	return items, nil
 }
 
+const mailFetchAgain = `-- name: MailFetchAgain :execrows
+UPDATE mail_fetches SET state = 'waiting', problem = '', next_at = $1, attempt = gen_random_uuid(), began_at = NULL, at = '', bytes_read = 0
+WHERE mailbox_id = $2 AND password_sealed IS NOT NULL AND forget_at > $1 AND state NOT IN ('waiting', 'fetching')
+`
+
+type MailFetchAgainParams struct {
+	Now       *time.Time
+	MailboxID uuid.UUID
+}
+
+// Nothing if the password is gone, or it goes on already.
+func (q *Queries) MailFetchAgain(ctx context.Context, arg MailFetchAgainParams) (int64, error) {
+	result, err := q.db.Exec(ctx, mailFetchAgain, arg.Now, arg.MailboxID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const mailFetchBegan = `-- name: MailFetchBegan :exec
+UPDATE mail_fetches SET state = 'fetching', began_at = $1, at = 'fetching', bytes_read = 0 WHERE mailbox_id = $2 AND attempt = $3
+`
+
+type MailFetchBeganParams struct {
+	Now       *time.Time
+	MailboxID uuid.UUID
+	Attempt   uuid.UUID
+}
+
+func (q *Queries) MailFetchBegan(ctx context.Context, arg MailFetchBeganParams) error {
+	_, err := q.db.Exec(ctx, mailFetchBegan, arg.Now, arg.MailboxID, arg.Attempt)
+	return err
+}
+
+const mailFetchBegins = `-- name: MailFetchBegins :one
+UPDATE mail_fetches SET state = 'waiting', attempt = gen_random_uuid(), began_at = NULL, at = '', bytes_read = 0 WHERE mailbox_id = $1 AND state IN ('done', 'failed') RETURNING attempt
+`
+
+// A time of its own for one that comes round again.
+func (q *Queries) MailFetchBegins(ctx context.Context, mailboxID uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, mailFetchBegins, mailboxID)
+	var attempt uuid.UUID
+	err := row.Scan(&attempt)
+	return attempt, err
+}
+
+const mailFetchDone = `-- name: MailFetchDone :execrows
+UPDATE mail_fetches SET state = 'done', problem = '', next_at = $1, at = '', fetched_at = $2, messages = $3, there = $4, same = $5, brought = brought + $3
+WHERE mailbox_id = $6 AND attempt = $7 AND state = 'fetching'
+`
+
+type MailFetchDoneParams struct {
+	NextAt    *time.Time
+	Now       *time.Time
+	Messages  int64
+	There     int64
+	Same      bool
+	MailboxID uuid.UUID
+	Attempt   uuid.UUID
+}
+
+func (q *Queries) MailFetchDone(ctx context.Context, arg MailFetchDoneParams) (int64, error) {
+	result, err := q.db.Exec(ctx, mailFetchDone,
+		arg.NextAt,
+		arg.Now,
+		arg.Messages,
+		arg.There,
+		arg.Same,
+		arg.MailboxID,
+		arg.Attempt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const mailFetchFailed = `-- name: MailFetchFailed :execrows
+UPDATE mail_fetches SET state = 'failed', problem = $1, next_at = $2, at = '' WHERE mailbox_id = $3 AND attempt = $4 AND state IN ('waiting', 'fetching')
+`
+
+type MailFetchFailedParams struct {
+	Problem   string
+	NextAt    *time.Time
+	MailboxID uuid.UUID
+	Attempt   uuid.UUID
+}
+
+func (q *Queries) MailFetchFailed(ctx context.Context, arg MailFetchFailedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, mailFetchFailed,
+		arg.Problem,
+		arg.NextAt,
+		arg.MailboxID,
+		arg.Attempt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const mailFetchLost = `-- name: MailFetchLost :exec
+UPDATE mail_fetches SET state = 'waiting', next_at = $1, attempt = gen_random_uuid(), at = '' WHERE mailbox_id = $2 AND attempt = $3 AND state = 'fetching'
+`
+
+type MailFetchLostParams struct {
+	Now       *time.Time
+	MailboxID uuid.UUID
+	Attempt   uuid.UUID
+}
+
+// The server does not know it any more: it is asked anew.
+func (q *Queries) MailFetchLost(ctx context.Context, arg MailFetchLostParams) error {
+	_, err := q.db.Exec(ctx, mailFetchLost, arg.Now, arg.MailboxID, arg.Attempt)
+	return err
+}
+
+const mailFetchesOfDomains = `-- name: MailFetchesOfDomains :many
+SELECT f.mailbox_id, f.host, f.port, f.username, f.password_sealed, f.forget_at, f.hourly, f.state, f.problem, f.next_at, f.attempt, f.began_at, f.at, f.bytes_read, f.fetched_at, f.messages, f.there, f.same, f.brought, f.created_by, f.created_at FROM mail_fetches f JOIN mailboxes b ON b.id = f.mailbox_id WHERE b.domain_id = ANY ($1::uuid[])
+`
+
+func (q *Queries) MailFetchesOfDomains(ctx context.Context, domains []uuid.UUID) ([]MailFetch, error) {
+	rows, err := q.db.Query(ctx, mailFetchesOfDomains, domains)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []MailFetch{}
+	for rows.Next() {
+		var i MailFetch
+		if err := rows.Scan(
+			&i.MailboxID,
+			&i.Host,
+			&i.Port,
+			&i.Username,
+			&i.PasswordSealed,
+			&i.ForgetAt,
+			&i.Hourly,
+			&i.State,
+			&i.Problem,
+			&i.NextAt,
+			&i.Attempt,
+			&i.BeganAt,
+			&i.At,
+			&i.BytesRead,
+			&i.FetchedAt,
+			&i.Messages,
+			&i.There,
+			&i.Same,
+			&i.Brought,
+			&i.CreatedBy,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const mailInZone = `-- name: MailInZone :many
 SELECT d.name, d.selector, d.public_key, d.refuse_fakes, da.node_id
 FROM zones z
@@ -1042,6 +1270,73 @@ func (q *Queries) OldMailPasswords(ctx context.Context, arg OldMailPasswordsPara
 	return count, err
 }
 
+const openMailFetches = `-- name: OpenMailFetches :many
+SELECT f.mailbox_id, f.host, f.port, f.username, f.password_sealed, f.forget_at, f.hourly, f.state, f.problem, f.next_at, f.attempt, f.began_at, f.at, f.bytes_read, f.fetched_at, f.messages, f.there, f.same, f.brought, f.created_by, f.created_at, b.name AS mailbox, d.name AS domain, a.id AS account_id, a.name AS project, a.node_id
+FROM mail_fetches f
+JOIN mailboxes b ON b.id = f.mailbox_id
+JOIN mail_domains d ON d.id = b.domain_id AND d.removed_at IS NULL
+JOIN hosting_accounts a ON a.id = d.account_id AND a.removed_at IS NULL
+WHERE f.state = 'fetching' OR f.next_at <= $1 AND f.password_sealed IS NOT NULL AND NOT a.held AND a.suspended_at IS NULL
+ORDER BY f.state = 'fetching' DESC, f.next_at, f.mailbox_id
+`
+
+type OpenMailFetchesRow struct {
+	MailFetch MailFetch
+	Mailbox   string
+	Domain    string
+	AccountID uuid.UUID
+	Project   string
+	NodeID    uuid.UUID
+}
+
+// What goes on, and what is to begin, the longest first. Those of projects that rest wait.
+func (q *Queries) OpenMailFetches(ctx context.Context, now *time.Time) ([]OpenMailFetchesRow, error) {
+	rows, err := q.db.Query(ctx, openMailFetches, now)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []OpenMailFetchesRow{}
+	for rows.Next() {
+		var i OpenMailFetchesRow
+		if err := rows.Scan(
+			&i.MailFetch.MailboxID,
+			&i.MailFetch.Host,
+			&i.MailFetch.Port,
+			&i.MailFetch.Username,
+			&i.MailFetch.PasswordSealed,
+			&i.MailFetch.ForgetAt,
+			&i.MailFetch.Hourly,
+			&i.MailFetch.State,
+			&i.MailFetch.Problem,
+			&i.MailFetch.NextAt,
+			&i.MailFetch.Attempt,
+			&i.MailFetch.BeganAt,
+			&i.MailFetch.At,
+			&i.MailFetch.BytesRead,
+			&i.MailFetch.FetchedAt,
+			&i.MailFetch.Messages,
+			&i.MailFetch.There,
+			&i.MailFetch.Same,
+			&i.MailFetch.Brought,
+			&i.MailFetch.CreatedBy,
+			&i.MailFetch.CreatedAt,
+			&i.Mailbox,
+			&i.Domain,
+			&i.AccountID,
+			&i.Project,
+			&i.NodeID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const projectMailboxes = `-- name: ProjectMailboxes :many
 SELECT b.id, (b.name || '@' || m.name)::text AS address FROM mailboxes b JOIN mail_domains m ON m.id = b.domain_id
 WHERE m.account_id = $1 AND m.removed_at IS NULL ORDER BY m.name, b.name
@@ -1139,6 +1434,16 @@ func (q *Queries) RemoveMailDomain(ctx context.Context, arg RemoveMailDomainPara
 	return i, err
 }
 
+const removeMailFetches = `-- name: RemoveMailFetches :exec
+DELETE FROM mail_fetches WHERE state = 'ended' AND forget_at <= $1
+`
+
+// What came of them is said for a while longer.
+func (q *Queries) RemoveMailFetches(ctx context.Context, before time.Time) error {
+	_, err := q.db.Exec(ctx, removeMailFetches, before)
+	return err
+}
+
 const reviveMailDomains = `-- name: ReviveMailDomains :many
 UPDATE mail_domains m SET removed_at = NULL, deleted_at = NULL, generation = m.generation + 1, updated_at = $1
 WHERE m.account_id = $2 AND m.removed_at = $3::timestamptz
@@ -1208,6 +1513,42 @@ func (q *Queries) SaveMailAddress(ctx context.Context, arg SaveMailAddressParams
 	return i, err
 }
 
+const saveMailFetch = `-- name: SaveMailFetch :exec
+INSERT INTO mail_fetches (mailbox_id, host, port, username, password_sealed, forget_at, hourly, state, next_at, created_by, created_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, 'waiting', $8, $9, $8)
+ON CONFLICT (mailbox_id) DO UPDATE SET host = excluded.host, port = excluded.port, username = excluded.username, password_sealed = excluded.password_sealed, forget_at = excluded.forget_at,
+    hourly = excluded.hourly, state = 'waiting', problem = '', next_at = excluded.next_at, attempt = gen_random_uuid(), began_at = NULL, at = '', bytes_read = 0,
+    created_by = excluded.created_by, created_at = excluded.created_at
+`
+
+type SaveMailFetchParams struct {
+	MailboxID      uuid.UUID
+	Host           string
+	Port           int32
+	Username       string
+	PasswordSealed []byte
+	ForgetAt       time.Time
+	Hourly         bool
+	Now            *time.Time
+	CreatedBy      *uuid.UUID
+}
+
+// Begins to fetch, or begins anew with what somebody entered.
+func (q *Queries) SaveMailFetch(ctx context.Context, arg SaveMailFetchParams) error {
+	_, err := q.db.Exec(ctx, saveMailFetch,
+		arg.MailboxID,
+		arg.Host,
+		arg.Port,
+		arg.Username,
+		arg.PasswordSealed,
+		arg.ForgetAt,
+		arg.Hourly,
+		arg.Now,
+		arg.CreatedBy,
+	)
+	return err
+}
+
 const setLookForSpam = `-- name: SetLookForSpam :exec
 INSERT INTO node_mail (node_id, look_for_spam) VALUES ($1, $2)
 ON CONFLICT (node_id) DO UPDATE SET look_for_spam = excluded.look_for_spam
@@ -1235,6 +1576,27 @@ type SetMailFakesParams struct {
 
 func (q *Queries) SetMailFakes(ctx context.Context, arg SetMailFakesParams) error {
 	_, err := q.db.Exec(ctx, setMailFakes, arg.Refuse, arg.Now, arg.ID)
+	return err
+}
+
+const setMailFetchProgress = `-- name: SetMailFetchProgress :exec
+UPDATE mail_fetches SET at = $1, bytes_read = $2 WHERE mailbox_id = $3 AND attempt = $4 AND state = 'fetching'
+`
+
+type SetMailFetchProgressParams struct {
+	At        string
+	BytesRead int64
+	MailboxID uuid.UUID
+	Attempt   uuid.UUID
+}
+
+func (q *Queries) SetMailFetchProgress(ctx context.Context, arg SetMailFetchProgressParams) error {
+	_, err := q.db.Exec(ctx, setMailFetchProgress,
+		arg.At,
+		arg.BytesRead,
+		arg.MailboxID,
+		arg.Attempt,
+	)
 	return err
 }
 

@@ -134,6 +134,8 @@ type Service struct {
 	finds chan struct{}
 	// claims bounds how many domains a customer has looked up.
 	claims *auth.Limiter
+	// newFetch wakes who follows the mail that is fetched from other servers.
+	newFetch chan struct{}
 	// newZone wakes who looks where the zones' domains lead.
 	newZone chan struct{}
 	// nameServers is what the names of the name servers lead to.
@@ -158,7 +160,7 @@ func New(st *store.Store, nodeSvc *nodes.Service, events Publisher, cfg Config, 
 	}
 	s := &Service{
 		store: st, nodes: nodeSvc, events: events, cfg: cfg, log: log, terms: newTerminalSessions(), tunnels: nodeTunnels(nodeSvc),
-		ask: nodeSvc.Ask, uploads: newUploads(), finds: make(chan struct{}, findsAtOnce), newZone: make(chan struct{}, 1),
+		ask: nodeSvc.Ask, uploads: newUploads(), finds: make(chan struct{}, findsAtOnce), newZone: make(chan struct{}, 1), newFetch: make(chan struct{}, 1),
 		claims: auth.NewLimiter(40, time.Minute, cfg.Now),
 	}
 	if s.cfg.Domains == nil {

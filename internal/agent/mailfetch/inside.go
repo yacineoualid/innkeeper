@@ -241,7 +241,7 @@ func (in *caged) connect(ctx context.Context) (net.Conn, error) {
 }
 
 func (in *caged) encrypt(ctx context.Context, raw net.Conn) (net.Conn, error) {
-	if in.task.Port == portSTARTTLS {
+	if in.task.Port == post.PortSTARTTLS {
 		// What the server says before it is encrypted may be from anybody. Nothing of it
 		// is used.
 		c := newClient(raw)
@@ -281,7 +281,7 @@ func (in *caged) signIn(ctx context.Context) (folders, error) {
 	}
 	defer func() { _ = conn.Close() }()
 	c := newClient(conn)
-	if in.task.Port != portSTARTTLS {
+	if in.task.Port != post.PortSTARTTLS {
 		if err := c.greet(); err != nil {
 			return folders{}, in.lost(err)
 		}
@@ -329,7 +329,7 @@ func (in *caged) pass(ctx context.Context, ln net.Listener) {
 			}
 			defer func() { _ = out.Close() }()
 			// The greeting was read with STARTTLS, and Dovecot waits for one.
-			if in.task.Port == portSTARTTLS {
+			if in.task.Port == post.PortSTARTTLS {
 				if _, err := io.WriteString(c, "* OK Ready.\r\n"); err != nil {
 					return
 				}

@@ -26,6 +26,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/yacineoualid/innkeeper/internal/hosting/post"
 )
 
 // old is a mail server that says what a test wants.
@@ -65,7 +67,7 @@ func newOld(t *testing.T) *old {
 // dial connects to it as to its port.
 func (o *old) dial(_ context.Context, to netip.AddrPort) (net.Conn, error) {
 	ours, theirs := net.Pipe()
-	go o.serve(theirs, to.Port() == portTLS)
+	go o.serve(theirs, to.Port() == post.PortTLS)
 	return ours, nil
 }
 
@@ -132,7 +134,7 @@ func newBed(t *testing.T, o *old, doveadm string) *bed {
 	if err := os.WriteFile(program, []byte("#!/bin/sh\n"+doveadm+"\n"), 0o700); err != nil { //nolint:gosec // a script of the test's
 		t.Fatal(err)
 	}
-	b := &bed{image: filepath.Join(root, "image"), task: Task{Host: "old.example", Port: portTLS, User: "50%@example.com", Password: `a "b" %u\`, Roots: o.root}}
+	b := &bed{image: filepath.Join(root, "image"), task: Task{Host: "old.example", Port: post.PortTLS, User: "50%@example.com", Password: `a "b" %u\`, Roots: o.root}}
 	b.Fetcher = &Fetcher{
 		Root: root, Dial: o.dial, Own: func() ([]netip.Addr, error) { return []netip.Addr{netip.MustParseAddr("9.9.9.1")}, nil },
 		Resolve: func(context.Context, string) ([]netip.Addr, error) {
@@ -166,7 +168,7 @@ f = socket.create_connection(("127.0.0.1", int(sys.argv[1])), 10).makefile("rw",
 print(f.readline().strip()); f.write("x1 NOOP\r\n"); f.flush(); print(f.readline().strip())' "$port" > "$(dirname "$0")/image/heard"`
 
 func TestFetch(t *testing.T) {
-	for _, port := range []uint16{portTLS, portSTARTTLS} {
+	for _, port := range []uint16{post.PortTLS, post.PortSTARTTLS} {
 		o := newOld(t)
 		b := newBed(t, o, talk)
 		b.task.Port = port
@@ -206,7 +208,7 @@ func TestFetchFails(t *testing.T) {
 		{"a wrong password", func(o *old, _ *bed) { o.answers["LOGIN"] = "$ NO [AUTHENTICATIONFAILED] Wrong\x1b[31m one" }, "old.example does not take the user name or the password. It says: [AUTHENTICATIONFAILED] Wrong [31m one"},
 		{"another's certificate", func(_ *old, b *bed) { b.task.Host = "other.example" }, "the certificate of other.example does not fit"},
 		{"one that nobody signed", func(_ *old, b *bed) { b.task.Roots = nil }, "the certificate of old.example does not fit"},
-		{"no encryption", func(o *old, b *bed) { b.task.Port = portSTARTTLS; o.answers["STARTTLS"] = "$ BAD no" }, "old.example offers no encryption at port 143: no"},
+		{"no encryption", func(o *old, b *bed) { b.task.Port = post.PortSTARTTLS; o.answers["STARTTLS"] = "$ BAD no" }, "old.example offers no encryption at port 143: no"},
 		{"something else", func(o *old, _ *bed) { o.hello = "HTTP/1.1 400 Bad Request" }, "is no mail server"},
 		{"one that is full", func(o *old, _ *bed) { o.hello = "* BYE Too many connections" }, "old.example says: Too many connections"},
 		{"one without an end", func(o *old, _ *bed) { o.hello = strings.Repeat("x", maxLine+10) }, "lines without an end"},
