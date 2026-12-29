@@ -146,6 +146,19 @@ web() {
 		printf '[%s]\nuser=%s\ngroup=%s\nlisten=/run/made-up-php-%s.sock\nlisten.owner=%s\npm=static\npm.max_children=3\n' "$1" "$x" "$x" "$1" "$user" >>"$conf"
 		shift 2
 	done
+	# cPanel's Apache has HTTPS. AlmaLinux has that in a package of its own, which Innkeeper does not
+	# need. Only the copy gets it, as a file: the packages' database does not bear being written in an
+	# overlay.
+	if [[ -d $root/usr/lib64/httpd/modules && ! -e $root/usr/lib64/httpd/modules/mod_ssl.so ]]; then
+		mkdir -p "$top/ssl/root"
+		if dnf install -yq --downloadonly --downloaddir="$top/ssl" mod_ssl >"$top/ssl.log" 2>&1 &&
+			rpm --root "$top/ssl/root" -i --nodeps --noscripts --notriggers "$top"/ssl/mod_ssl-*.rpm >>"$top/ssl.log" 2>&1; then
+			cp "$top/ssl/root/usr/lib64/httpd/modules/mod_ssl.so" "$root/usr/lib64/httpd/modules/"
+		else
+			fail "no HTTPS for the old server: $(tail -3 "$top/ssl.log")"
+		fi
+		[[ ! -e /usr/lib64/httpd/modules/mod_ssl.so ]] || fail "the server itself got it, too"
+	fi
 	# Copies: on AlmaLinux, the files' own labels would have them in the domains of the real ones.
 	cp "$fpm" "$panel/fpm"
 	service ik-source-php /usr/local/cpanel/made-up/fpm -y /run/made-up-fpm.conf
@@ -406,6 +419,8 @@ source-led)
 	if [[ $5 == panel ]]; then
 		is=$(mail "info@$domain" count INBOX)
 		junk=$(mail "info@$domain" count Junk)
+		# The checks of mail closed them in the system's firewall when they were done.
+		bash "$here/post.sh" post-ports "$name" "$uid" open
 		received="Received: from mx.far.iktest ([198.18.53.80]:4711 helo=mx.far.iktest) by old.iktest with esmtps (Exim 4.98) id 1abcde-000000-00; Tue, 29 Dec 2026 06:00:00 +0000"
 		expect "a message that the old server passes on" "$(printf '%s\nFrom: <x@far.iktest>\nTo: <info@%s>\nSubject: hello\n\nHello.\n' "$received" "$domain" | mail_here x@far.iktest "info@$domain")" taken
 		expect "one that is spam is not sent back" "$(printf '%s\nFrom: <x@far.iktest>\nTo: <info@%s>\nSubject: test\n\nXJS*C4JDBQADN1.NSBN3*2IDNEN*GTUBE-STANDARD-ANTI-UBE-TEST-EMAIL*C.34X\n' "$received" "$domain" | mail_here x@far.iktest "info@$domain")" taken
@@ -414,6 +429,7 @@ source-led)
 			sleep 1
 		done
 		expect "messages in the inbox, and in Junk" "$(mail "info@$domain" count INBOX) $(mail "info@$domain" count Junk)" "$((is + 1)) $((junk + 1))"
+		bash "$here/post.sh" post-ports "$name" "$uid" close
 	fi
 	;;
 source-orders)
