@@ -49,6 +49,14 @@ service ResellerService {
     option (innkeeper.options.v1.permission) = "customers.manage";
     option (innkeeper.options.v1.step_up) = true;
   }
+  // GiveToReseller has a reseller look after projects that no customer has, such as those of a reseller
+  // on the server that they came from. Each gets a customer of its own, with the project's main domain
+  // as its name, or the project's name, and nobody in it: whoever they are, the reseller invites them.
+  // Each is given or not for itself, and the answer says why not.
+  rpc GiveToReseller(GiveToResellerRequest) returns (GiveToResellerResponse) {
+    option (innkeeper.options.v1.permission) = "customers.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
   // ListResellerPlans returns the plans for resellers, by name.
   rpc ListResellerPlans(ListResellerPlansRequest) returns (ListResellerPlansResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
@@ -180,6 +188,26 @@ message GiveCustomersRequest {
 message GiveCustomersResponse {
   // As they were asked for.
   repeated GivenCustomer customers = 1;
+}
+
+message GiveToResellerRequest {
+  // At most 200 at once.
+  repeated string project_ids = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
+  string reseller_id = 2 [(innkeeper.options.v1.names) = NAMES_RESELLER];
+}
+
+message GiveToResellerResponse {
+  // As they were asked for.
+  repeated GivenProject projects = 1;
+}
+
+message GivenProject {
+  string id = 1;
+  string name = 2;
+  // The customer that was made for it.
+  string customer_name = 3;
+  // Why it stayed where it is, as a sentence; empty if it did not.
+  string problem = 4;
 }
 
 message GivenCustomer {

@@ -23,16 +23,28 @@ import {
   stateDetail,
 } from "../../lib/hosting.ts";
 import { limitInfo, limitName } from "../../lib/plans.ts";
+import { useSide } from "../../lib/side.tsx";
 import { useHasPlans } from "../plans/PlanChoice.tsx";
+import { GiveAccounts } from "./GiveAccounts.tsx";
 import { ProjectLimits } from "./ProjectLimits.tsx";
 import { KeepAccount, RemoveAccount } from "./RemoveAccount.tsx";
-import { PlanAccounts, ResumeAccounts, SuspendAccounts, Suspended } from "./Suspend.tsx";
+import {
+  PlanAccounts,
+  ResumeAccounts,
+  SuspendAccounts,
+  Suspended,
+  suspendedBy,
+} from "./Suspend.tsx";
 
 /** The hosting accounts, with changes and removal for managers. */
 export function AccountList({ canManage }: { canManage: boolean }) {
+  const side = useSide();
+  const words = side.staff
+    ? { one: "account", many: "accounts" }
+    : { one: "project", many: "projects" };
   const { data, error, isPending, isRefetching, refetch } = useQuery(
     HostingService.method.listAccounts,
-    {},
+    { resellerId: side.resellerId },
     { refetchInterval: (query) => refreshInterval(query.state.data?.accounts ?? []) },
   );
   const [order, setOrder] = useState<"name" | "disk" | "limits">("name");
@@ -52,12 +64,12 @@ export function AccountList({ canManage }: { canManage: boolean }) {
   const several = all.length > 1;
 
   return (
-    <Card title="Accounts">
+    <Card title={side.staff ? "Accounts" : "Projects"}>
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-fg-muted">
             {all.length > 0 &&
-              `${found.length < all.length ? `${found.length} of ` : ""}${all.length} ${all.length === 1 ? "account" : "accounts"}`}
+              `${found.length < all.length ? `${found.length} of ` : ""}${all.length} ${all.length === 1 ? words.one : words.many}`}
           </p>
           <div className="flex flex-wrap items-end gap-3">
             {several && (
@@ -105,17 +117,21 @@ export function AccountList({ canManage }: { canManage: boolean }) {
         {isPending && <p className="text-fg-muted">Loading…</p>}
         {data && all.length === 0 && (
           <p className="text-fg-muted">
-            No hosting accounts yet.{canManage && " Create one below."}
+            {side.staff ? "No hosting accounts yet." : "Your customers have no projects yet."}
+            {canManage && (side.staff ? " Create one below." : " Make one on a customer’s page.")}
           </p>
         )}
         {all.length > 0 && accounts.length === 0 && (
-          <p className="text-fg-muted">None of the accounts is like that.</p>
+          <p className="text-fg-muted">None of the {words.many} is like that.</p>
         )}
         {canManage && several && accounts.length > 0 && (
           <Several shown={accounts} chosen={chosen} onChoose={setChosen} />
         )}
         {accounts.length > 0 && (
-          <ul aria-label="Hosting accounts" className="divide-y divide-line">
+          <ul
+            aria-label={side.staff ? "Hosting accounts" : "Projects"}
+            className="divide-y divide-line"
+          >
             {accounts.map((a) => (
               <AccountItem
                 key={a.id}
@@ -151,13 +167,22 @@ function Several({
   chosen: ReadonlySet<string>;
   onChoose: (ids: ReadonlySet<string>) => void;
 }) {
-  const [what, setWhat] = useState<"suspend" | "resume" | "plan">();
+  const [what, setWhat] = useState<"suspend" | "resume" | "plan" | "give">();
   const hasPlans = useHasPlans();
-  const plans = useQuery(PlanService.method.listPlans, {}, { enabled: hasPlans }).data?.plans ?? [];
+  const side = useSide();
   // One that a search hides is not changed unseen.
   const accounts = shown.filter((a) => chosen.has(a.id) && canChange(a));
-  const suspended = accounts.filter((a) => a.suspension);
-  const running = accounts.filter((a) => !a.suspension);
+  // Plans are those of whoever looks after the customers: not of several at once.
+  const whose = new Set(accounts.map((a) => side.resellerId || a.resellerId));
+  const [resellerId = ""] = whose;
+  const plans =
+    useQuery(
+      PlanService.method.listPlans,
+      { resellerId },
+      { enabled: hasPlans && whose.size === 1 },
+    ).data?.plans ?? [];
+  const suspended = accounts.filter((a) => suspendedBy(a, side));
+  const running = accounts.filter((a) => !suspendedBy(a, side));
   const done = () => {
     setWhat(undefined);
     onChoose(new Set());
@@ -183,7 +208,10 @@ function Several({
             {suspended.length > 0 && (
               <Button onClick={() => setWhat("resume")}>Let {suspended.length} go on…</Button>
             )}
-            {plans.length > 0 && <Button onClick={() => setWhat("plan")}>Give a plan…</Button>}
+            {plans.length > 0 && whose.size === 1 && (
+              <Button onClick={() => setWhat("plan")}>Give a plan…</Button>
+            )}
+            {hasPlans && <Button onClick={() => setWhat("give")}>Give to a customer…</Button>}
           </>
         )}
       </div>
@@ -196,6 +224,7 @@ function Several({
       {what === "plan" && accounts.length > 0 && (
         <PlanAccounts accounts={accounts} plans={plans} onDone={done} />
       )}
+      {what === "give" && accounts.length > 0 && <GiveAccounts accounts={accounts} onDone={done} />}
     </fieldset>
   );
 }
@@ -216,6 +245,8 @@ function AccountItem({
   chosen: boolean | undefined;
   onChoose: (chosen: boolean) => void;
 }) {
+  const side = useSide();
+  const stopped = suspendedBy(account, side);
   const [mode, setMode] = useState<"view" | "edit" | "remove" | "suspend" | "resume">("view");
   const hasPlans = useHasPlans();
   const { label, tone } = describeState(account.state);
@@ -237,11 +268,29 @@ function AccountItem({
             />
           )}
           <div className="min-w-0">
-            <p className="font-medium break-words">{account.name}</p>
+            <p className="font-medium break-words">
+              {side.staff ? (
+                account.name
+              ) : (
+                <Link
+                  to="/panel/projects/$projectId/{-$section}"
+                  params={{ projectId: account.id }}
+                  className="underline-offset-4 hover:underline"
+                >
+                  {account.name}
+                </Link>
+              )}
+            </p>
             <p className="text-xs text-fg-muted">
-              {account.customerName && `${account.customerName} · `}
-              {account.soldIn && `Sold in ${account.soldIn} · `}
-              UID {account.uid} · {account.nodeName || "No server"} · {account.home}
+              {account.customerName}
+              {account.resellerName && `, of ${account.resellerName}`}
+              {side.staff && (
+                <>
+                  {account.customerName && " · "}
+                  {account.soldIn && `Sold in ${account.soldIn} · `}
+                  UID {account.uid} · {account.nodeName || "No server"} · {account.home}
+                </>
+              )}
             </p>
           </div>
         </div>
@@ -260,12 +309,10 @@ function AccountItem({
               )}
               {!serverGone && (
                 <Button
-                  onClick={() => setMode(account.suspension ? "resume" : "suspend")}
-                  aria-label={
-                    account.suspension ? `Let ${account.name} go on` : `Suspend ${account.name}`
-                  }
+                  onClick={() => setMode(stopped ? "resume" : "suspend")}
+                  aria-label={stopped ? `Let ${account.name} go on` : `Suspend ${account.name}`}
                 >
-                  {account.suspension ? "Let it go on" : "Suspend"}
+                  {stopped ? "Let it go on" : "Suspend"}
                 </Button>
               )}
               <Button
@@ -343,7 +390,8 @@ function DiskSpace({ account }: { account: Account }) {
     <p className="text-sm">
       Disk space: {describeDisk(account)}
       {files && `, and ${files}`}
-      {isDiskLimitIdle(account) && (
+      {isDiskLimitIdle(account) && account.nodeId === "" && ". It does not hold yet"}
+      {isDiskLimitIdle(account) && account.nodeId !== "" && (
         <>
           . It does not hold yet:{" "}
           <Link

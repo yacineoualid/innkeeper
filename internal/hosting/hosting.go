@@ -662,6 +662,7 @@ func accountMessage(r db.ListHostingAccountsRow, p *auth.Principal, why []db.Lis
 
 		CustomerId: idText(r.CustomerID), CustomerName: stringOf(r.CustomerName), Permissions: permissionsIn(r, p),
 		PlanId: idText(r.PlanID), PlanName: stringOf(r.PlanName),
+		ResellerId: idText(r.ResellerID), ResellerName: r.ResellerName,
 	}
 }
 

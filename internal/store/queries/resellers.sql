@@ -16,6 +16,18 @@ SELECT r.organization_id, r.since, o.name FROM resellers r JOIN organizations o 
 -- A project of a customer's that a program of the host's sells, such as WHMCS; empty if there is none.
 SELECT coalesce((SELECT a.name FROM elsewhere_services e JOIN hosting_accounts a ON a.id = e.project_id WHERE a.customer_id = @customer_id::uuid ORDER BY a.name LIMIT 1), '')::text;
 
+-- name: ProjectToGive :one
+-- A project, and what a customer who is made for it is called.
+SELECT a.id, a.name, a.customer_id, coalesce((SELECT d.name FROM site_domains d JOIN sites s ON s.id = d.site_id
+    WHERE s.account_id = a.id AND s.removed_at IS NULL AND d.is_primary ORDER BY s.created_at, s.id LIMIT 1), a.name)::text AS called
+FROM hosting_accounts a WHERE a.id = @id AND a.removed_at IS NULL FOR UPDATE OF a;
+
+-- name: FreeCustomerName :one
+-- The name for a customer of a reseller's, with a number if somebody has it already.
+SELECT n.name::text FROM (SELECT @name::text AS name, 1 AS i UNION ALL SELECT @name::text || ' (' || i || ')', i FROM generate_series(2, 1000) i) n
+WHERE NOT EXISTS (SELECT 1 FROM organizations o WHERE o.kind = 'customer' AND o.reseller_id = @reseller_id::uuid AND lower(o.name) = lower(n.name))
+ORDER BY n.i LIMIT 1;
+
 -- name: ListResellers :many
 SELECT r.organization_id FROM resellers r JOIN organizations o ON o.id = r.organization_id
 ORDER BY lower(o.name), o.id;

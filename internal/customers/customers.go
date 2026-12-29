@@ -438,6 +438,13 @@ func (s *Service) Move(ctx context.Context, tx pgx.Tx, q *db.Queries, by *auth.P
 		return connect.NewError(connect.CodeFailedPrecondition,
 			a.Name+" belongs to what its customer has ("+strings.Join(has, ", ")+"): end that first, and keep the project")
 	}
+	if to != nil && to.ResellerID != nil {
+		if sold, err := q.SoldElsewhereBy(ctx, a.ID); err != nil {
+			return err
+		} else if sold != "" {
+			return connect.NewError(connect.CodeFailedPrecondition, a.Name+" is sold in "+sold+": take it back from that first, under Programs")
+		}
+	}
 	details := map[string]string{"name": a.Name}
 	var customer *uuid.UUID
 	if to != nil {

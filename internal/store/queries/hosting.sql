@@ -22,7 +22,7 @@ SELECT a.id, a.name, a.uid, a.node_id, a.generation, a.cpu_percent, a.memory_byt
     COALESCE((SELECT m.role FROM memberships m WHERE m.organization_id = a.customer_id AND m.user_id = @person::uuid), '')::text AS customer_role,
     COALESCE((SELECT p.role FROM project_members p WHERE p.account_id = a.id AND p.user_id = @person), '')::text AS guest_role,
     COALESCE((SELECT m.role FROM memberships m WHERE m.organization_id = c.reseller_id AND m.user_id = @person), '')::text AS reseller_role,
-    c.reseller_id,
+    c.reseller_id, coalesce((SELECT r.name FROM organizations r WHERE r.id = c.reseller_id), '')::text AS reseller_name,
     EXISTS (SELECT 1 FROM restores r WHERE r.account_id = a.id AND r.state IN ('waiting', 'running')) AS restoring,
     n.name AS node_name, n.removed_at AS node_removed_at,
     (o.object_id IS NOT NULL)::boolean AS placed,

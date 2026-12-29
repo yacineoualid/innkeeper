@@ -220,7 +220,7 @@ SELECT a.id, a.name, a.uid, a.node_id, a.generation, a.cpu_percent, a.memory_byt
     COALESCE((SELECT m.role FROM memberships m WHERE m.organization_id = a.customer_id AND m.user_id = $1::uuid), '')::text AS customer_role,
     COALESCE((SELECT p.role FROM project_members p WHERE p.account_id = a.id AND p.user_id = $1), '')::text AS guest_role,
     COALESCE((SELECT m.role FROM memberships m WHERE m.organization_id = c.reseller_id AND m.user_id = $1), '')::text AS reseller_role,
-    c.reseller_id,
+    c.reseller_id, coalesce((SELECT r.name FROM organizations r WHERE r.id = c.reseller_id), '')::text AS reseller_name,
     EXISTS (SELECT 1 FROM restores r WHERE r.account_id = a.id AND r.state IN ('waiting', 'running')) AS restoring,
     n.name AS node_name, n.removed_at AS node_removed_at,
     (o.object_id IS NOT NULL)::boolean AS placed,
@@ -292,6 +292,7 @@ type ListHostingAccountsRow struct {
 	GuestRole          string
 	ResellerRole       string
 	ResellerID         *uuid.UUID
+	ResellerName       string
 	Restoring          bool
 	NodeName           string
 	NodeRemovedAt      *time.Time
@@ -352,6 +353,7 @@ func (q *Queries) ListHostingAccounts(ctx context.Context, arg ListHostingAccoun
 			&i.GuestRole,
 			&i.ResellerRole,
 			&i.ResellerID,
+			&i.ResellerName,
 			&i.Restoring,
 			&i.NodeName,
 			&i.NodeRemovedAt,

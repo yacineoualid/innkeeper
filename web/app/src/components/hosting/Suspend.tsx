@@ -18,6 +18,7 @@ import { formatTime } from "../../lib/format.ts";
 import { describeNames } from "../../lib/hosting.ts";
 import { describePlan } from "../../lib/plans.ts";
 import { can, isStaff, Permission, useCurrentUser } from "../../lib/session.ts";
+import { type Side, useSide } from "../../lib/side.tsx";
 import { StepUpCancelled } from "../../lib/stepup.ts";
 import { useStepUp } from "../StepUp.tsx";
 import {
@@ -30,7 +31,7 @@ import {
 } from "./Grounds.tsx";
 
 /** Does something to one project after the other, and keeps what did not work. */
-function useOneByOne(onDone: () => void) {
+export function useOneByOne(onDone: () => void) {
   const queries = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<{ name: string; why: string }[]>([]);
@@ -118,10 +119,10 @@ export function SuspendAccounts({ accounts, onDone }: { accounts: Account[]; onD
   const transport = useTransport();
   const stepUp = useStepUp();
   const [only] = accounts;
+  const side = useSide();
+  const mine = side.staff ? SuspensionKind.STAFF : SuspensionKind.RESELLER;
   const was =
-    accounts.length === 1
-      ? only?.suspension?.reasons.find((r) => r.kind === SuspensionKind.STAFF)
-      : undefined;
+    accounts.length === 1 ? only?.suspension?.reasons.find((r) => r.kind === mine) : undefined;
   const before = was?.reason ?? "";
   const [reason, setReason] = useState(before);
   const [grounds, setGrounds] = useState(() => groundsFrom(was?.grounds));
@@ -148,8 +149,8 @@ export function SuspendAccounts({ accounts, onDone }: { accounts: Account[]; onD
   return (
     <Form label={`Suspend ${names}`} onSubmit={submit}>
       <p className="text-sm">
-        {before
-          ? `${names} stays suspended, for another reason.`
+        {before || (only?.suspension && accounts.length === 1)
+          ? `${names} stays suspended, for ${before ? "another" : "one more"} reason.`
           : `The sites of ${names} say that they are not available, all that runs in it ends, and nobody can sign in to it or to its mailboxes. Nothing is removed, and mail that comes in is kept.`}
       </p>
       <GroundsFields name="suspend" value={grounds} problems={problems} onChange={setGrounds}>
@@ -189,13 +190,23 @@ export function SuspendAccounts({ accounts, onDone }: { accounts: Account[]; onD
   );
 }
 
+/**
+ * Whether one side can let a project go on: the staff what is not a reseller's reason, and a
+ * reseller only what is theirs (ADR-0068, decision 13).
+ */
+export const suspendedBy = (a: Account, side: Pick<Side, "staff">) =>
+  !!a.suspension?.reasons.some((r) => (r.kind === SuspensionKind.RESELLER) !== side.staff);
+
 /** Lets suspended projects go on. */
 export function ResumeAccounts({ accounts, onDone }: { accounts: Account[]; onDone: () => void }) {
   const transport = useTransport();
   const stepUp = useStepUp();
   const [tell, setTell] = useState(true);
+  const side = useSide();
   const { busy, run, errors } = useOneByOne(onDone);
   const names = describeNames(accounts);
+  // The other side's reasons stay, and with them the project stands still.
+  const stay = accounts.filter((a) => suspendedBy(a, { staff: !side.staff })).length;
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -205,11 +216,20 @@ export function ResumeAccounts({ accounts, onDone }: { accounts: Account[]; onDo
 
   return (
     <Form label={`Let ${names} go on`} onSubmit={submit}>
-      <p className="text-sm">
-        The sites and programs of {names} run again as before, and its people can sign in and change
-        things.
-      </p>
-      <Tell accounts={accounts} tell={tell} onChange={setTell} />
+      {stay < accounts.length && (
+        <p className="text-sm">
+          The sites and programs of {names} run again as before, and its people can sign in and
+          change things.
+        </p>
+      )}
+      {stay > 0 && (
+        <p className="text-sm">
+          {side.staff ? "The reseller" : "Your host"} has a reason of their own
+          {stay < accounts.length ? ` for ${stay} of these` : ""}: until they let that go on, it
+          stays suspended.
+        </p>
+      )}
+      {stay < accounts.length && <Tell accounts={accounts} tell={tell} onChange={setTell} />}
       {errors}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" variant="primary" busy={busy}>
@@ -278,6 +298,7 @@ export function PlanAccounts({
 
 /** Why it is suspended, and since when. It can have several reasons side by side. */
 export function Suspended({ account }: { account: Account }) {
+  const side = useSide();
   const s = account.suspension;
   if (!s) return null;
   return (
@@ -287,7 +308,17 @@ export function Suspended({ account }: { account: Account }) {
           <div key={r.kind}>
             <p className="whitespace-pre-line break-words">{r.reason}</p>
             <GroundsText grounds={r.grounds} />
-            {r.by && <p className="mt-1 text-xs">By {r.by}.</p>}
+            {!side.staff && (
+              <p className="mt-1 text-xs">
+                {r.kind === SuspensionKind.RESELLER ? "From you." : "From your host."}
+              </p>
+            )}
+            {r.by && (
+              <p className="mt-1 text-xs">
+                By {r.by}
+                {r.kind === SuspensionKind.RESELLER && ", for the reseller"}.
+              </p>
+            )}
           </div>
         ))}
       </div>
@@ -304,7 +335,11 @@ const warned = (a: Account) => !!a.suspension?.reasons.some((r) => r.kind === Su
 
 /** At the top of a suspended project's page: why, and what that means for who reads it. */
 export function ProjectSuspended({ project }: { project: Account }) {
-  const staff = isStaff(useCurrentUser().data);
+  // A reseller's people go on working in what they suspended themselves, as the staff do.
+  const own =
+    project.permissions.includes(Permission.ProjectsManage) &&
+    project.suspension?.reasons.every((r) => r.kind === SuspensionKind.RESELLER);
+  const staff = isStaff(useCurrentUser().data) || own;
   if (!project.suspension) return null;
   const pays = !staff && project.permissions.includes(Permission.BillingRead);
   const takes = !staff && project.permissions.includes(Permission.BackupsTake);

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { Notice } from "@innkeeper/ui";
+import type { GetCurrentUserResponse } from "@innkeeper/api";
+import { Notice, SelectField } from "@innkeeper/ui";
 import { createFileRoute, Link, Outlet, useLocation } from "@tanstack/react-router";
 import { AreaShell } from "../../components/AreaShell.tsx";
 import { GoHome } from "../../components/Home.tsx";
@@ -8,15 +9,28 @@ import { SignedIn } from "../../components/SignedIn.tsx";
 import { StepUpProvider } from "../../components/StepUp.tsx";
 import { UserMenu } from "../../components/UserMenu.tsx";
 import { useAi } from "../../lib/ai.ts";
-import { consoleNav } from "../../lib/nav.ts";
+import { consoleNav, resellerNav } from "../../lib/nav.ts";
 import { can, isStaff, Permission, useCurrentUser } from "../../lib/session.ts";
 import { useInstallation } from "../../lib/setup.ts";
+import { resellersOf, SideProvider, useSide } from "../../lib/side.tsx";
 import { useWaitingTickets } from "../../lib/support.ts";
 
 export const Route = createFileRoute("/console")({ component: ConsoleLayout });
 
-/** The Admin console frame. Only staff see it: others belong in the panel. */
+/**
+ * The console's frame. The staff see all of it, and a reseller's people what is theirs (ADR-0068).
+ * Others belong in the panel.
+ */
 function ConsoleLayout() {
+  return (
+    <SideProvider>
+      <Frame />
+    </SideProvider>
+  );
+}
+
+function Frame() {
+  const side = useSide();
   const installation = useInstallation();
   const path = useLocation({ select: (l) => l.pathname });
   const user = useCurrentUser().data;
@@ -25,7 +39,20 @@ function ConsoleLayout() {
   return (
     <SignedIn area="/console">
       {(me) =>
-        !isStaff(me) ? (
+        side.resellerId !== "" ? (
+          <StepUpProvider>
+            <AreaShell
+              area="Your customers"
+              nav={resellerNav(side)}
+              account={<UserMenu user={me.user} accountPage="/console/account" />}
+              brief
+            >
+              <WhichReseller me={me} />
+              {/* Another reseller's lists and forms are not those of this one. */}
+              <Outlet key={side.resellerId} />
+            </AreaShell>
+          </StepUpProvider>
+        ) : !isStaff(me) ? (
           <GoHome me={me} />
         ) : (
           <StepUpProvider>
@@ -57,5 +84,27 @@ function ConsoleLayout() {
         )
       }
     </SignedIn>
+  );
+}
+
+/** For whom somebody works at the moment, if they work for several resellers. */
+function WhichReseller({ me }: { me: GetCurrentUserResponse }) {
+  const side = useSide();
+  const all = resellersOf(me);
+  if (all.length < 2) return null;
+  return (
+    <div className="mb-6 max-w-sm">
+      <SelectField
+        label="You work for"
+        value={side.resellerId}
+        onChange={(e) => side.choose(e.target.value)}
+      >
+        {all.map((r) => (
+          <option key={r.customerId} value={r.customerId}>
+            {r.name}
+          </option>
+        ))}
+      </SelectField>
+    </div>
   );
 }

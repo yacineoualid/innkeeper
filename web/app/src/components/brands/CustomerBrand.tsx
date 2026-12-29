@@ -11,8 +11,8 @@ import { useStepUp } from "../StepUp.tsx";
 import { Passkeys } from "./Brands.tsx";
 
 /** The brands, if there is more than one: otherwise nobody has to choose. */
-export function useBrands() {
-  const { data } = useQuery(BrandService.method.listBrands);
+export function useBrands(enabled = true) {
+  const { data } = useQuery(BrandService.method.listBrands, {}, { enabled });
   return data && data.brands.length > 1 ? data.brands : undefined;
 }
 

@@ -264,6 +264,7 @@ const giveElsewhere = `-- name: GiveElsewhere :many
 INSERT INTO elsewhere_services (project_id, program_id, created_at, given_at, given_by)
 SELECT a.id, $1, $2::timestamptz, $2, $3::uuid FROM hosting_accounts a
 WHERE a.id = ANY ($4::uuid[]) AND a.removed_at IS NULL AND a.leaving_since IS NULL AND a.subscription_id IS NULL
+    AND NOT EXISTS (SELECT 1 FROM organizations o WHERE o.id = a.customer_id AND o.reseller_id IS NOT NULL)
 ON CONFLICT (project_id) DO NOTHING RETURNING project_id
 `
 
@@ -429,7 +430,7 @@ SELECT a.id, a.name, COALESCE(o.name, '')::text AS customer_name,
     COALESCE((SELECT d.name FROM site_domains d JOIN sites s ON s.id = d.site_id WHERE s.account_id = a.id AND s.removed_at IS NULL AND d.is_primary ORDER BY s.created_at, s.id LIMIT 1), '')::text AS domain,
     COALESCE((SELECT v.host FROM moves m JOIN old_servers v ON v.id = m.old_server_id WHERE m.account_id = a.id ORDER BY m.created_at DESC LIMIT 1), '')::text AS old_server
 FROM hosting_accounts a LEFT JOIN organizations o ON o.id = a.customer_id
-WHERE a.removed_at IS NULL AND a.leaving_since IS NULL AND a.subscription_id IS NULL
+WHERE a.removed_at IS NULL AND a.leaving_since IS NULL AND a.subscription_id IS NULL AND o.reseller_id IS NULL
     AND NOT EXISTS (SELECT 1 FROM elsewhere_services e WHERE e.project_id = a.id)
 ORDER BY a.name
 `
@@ -442,7 +443,8 @@ type ListFreeProjectsRow struct {
 	OldServer    string
 }
 
-// Projects that no program looks after and nobody pays for here.
+// Projects that no program looks after and nobody pays for here. Those of resellers' customers are
+// not the host's to sell.
 func (q *Queries) ListFreeProjects(ctx context.Context) ([]ListFreeProjectsRow, error) {
 	rows, err := q.db.Query(ctx, listFreeProjects)
 	if err != nil {

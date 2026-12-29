@@ -112,3 +112,4 @@ export function createTransport(
 export * from "./gen/innkeeper/answers/v1/news_pb.ts";
 export * from "./gen/innkeeper/answers/v1/pages_pb.ts";
 export * from "./gen/innkeeper/answers/v1/status_pb.ts";
+export * from "./gen/innkeeper/reseller/v1/reseller_pb.ts";

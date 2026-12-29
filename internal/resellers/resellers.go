@@ -38,6 +38,8 @@ type Config struct {
 	Brand func(ctx context.Context, tx pgx.Tx, q *db.Queries, org db.Organization, to uuid.UUID) (*brandv1.NewPasskeys, error)
 	// Apply has projects learn what they may have by now, as plans.Service.ApplyTo does.
 	Apply func(ctx context.Context, tx pgx.Tx, q *db.Queries, projects []uuid.UUID, now time.Time) error
+	// Move gives a project to a customer, whom the transaction holds, as customers.Service.Move does.
+	Move func(ctx context.Context, tx pgx.Tx, q *db.Queries, by *auth.Principal, project uuid.UUID, to *db.Organization) error
 }
 
 // Service serves innkeeper.reseller.v1.ResellerService.
@@ -69,6 +71,8 @@ var (
 	errIsOne      = connect.NewError(connect.CodeAlreadyExists, "this customer is a reseller already")
 	errHasThem    = connect.NewError(connect.CodeFailedPrecondition, "this reseller still has customers: give them to somebody else first")
 	errTooMany    = connect.NewError(connect.CodeInvalidArgument, "choose between 1 and 200 customers")
+	errManyTheirs = connect.NewError(connect.CodeInvalidArgument, "choose between 1 and 200 projects")
+	errNoProject  = connect.NewError(connect.CodeNotFound, "no project has this ID, or it was removed")
 )
 
 func (s *Service) fail(ctx context.Context, doing string, err error) error {
@@ -81,7 +85,7 @@ func (s *Service) fail(ctx context.Context, doing string, err error) error {
 }
 
 type caller struct {
-	id uuid.UUID
+	*auth.Principal
 	ip netip.Addr
 }
 
@@ -90,12 +94,12 @@ func callerOf(ctx context.Context) (caller, error) {
 	if !ok {
 		return caller{}, connect.NewError(connect.CodeUnauthenticated, "sign in to continue")
 	}
-	return caller{p.UserID, auth.PeerAddr(ctx)}, nil
+	return caller{p, auth.PeerAddr(ctx)}, nil
 }
 
 func (s *Service) record(ctx context.Context, q *db.Queries, by caller, action, kind string, id uuid.UUID, details map[string]string) error {
 	_, err := audit.Append(ctx, q, s.cfg.Now(), audit.Event{
-		Action: action, ActorUserID: &by.id, ActorIP: &by.ip, TargetType: kind, TargetID: id.String(), Details: details,
+		Action: action, ActorUserID: &by.UserID, ActorIP: &by.ip, TargetType: kind, TargetID: id.String(), Details: details,
 	})
 	return err
 }

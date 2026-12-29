@@ -63,9 +63,13 @@ export function isStaff(me: GetCurrentUserResponse | undefined): boolean {
   return !!me?.role;
 }
 
-/** Where somebody starts: staff in the console, everybody else in the panel. */
+/**
+ * Where somebody starts: staff in the console, and a reseller's people with what is theirs of it
+ * (ADR-0068). Everybody else is in the panel, and so is whoever looks as a customer.
+ */
 export function homeOf(me: GetCurrentUserResponse | undefined) {
-  return isStaff(me) ? "/console" : "/panel";
+  const reseller = !me?.look && me?.customers.some((c) => c.reseller);
+  return isStaff(me) || reseller ? "/console" : "/panel";
 }
 
 /** The customers in which somebody's role grants permission. */

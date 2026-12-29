@@ -4,6 +4,7 @@ import type { GetCurrentUserResponse, GetInstallationResponse } from "@innkeeper
 import type { NavItem } from "../components/AreaShell.tsx";
 import { can, customersWith, isStaff, Permission } from "./session.ts";
 import { Feature } from "./setup.ts";
+import { resellersOf, type Side } from "./side.tsx";
 
 /**
  * The console's sections, by the user's permissions and the features of the
@@ -46,6 +47,9 @@ export function consoleNav(
     ...(has(Feature.Customers) && can(me, Permission.ProjectsManage)
       ? [{ label: "Reports", to: "/console/reports" }]
       : []),
+    ...(has(Feature.Resellers) && can(me, Permission.CustomersRead)
+      ? [{ label: "Resellers", to: "/console/resellers" }]
+      : []),
     ...(has(Feature.Customers) && can(me, Permission.PlansRead)
       ? [{ label: "Plans", to: "/console/plans" }]
       : []),
@@ -70,6 +74,20 @@ export function consoleNav(
   ];
 }
 
+/** The console's sections for a reseller's people: what is theirs, and nothing of the host's. */
+export function resellerNav(side: Side): NavItem[] {
+  return [
+    { label: "Overview", to: "/console" },
+    ...(side.can(Permission.CustomersRead)
+      ? [{ label: "Customers", to: "/console/customers" }]
+      : []),
+    ...(side.can(Permission.ProjectsRead) ? [{ label: "Projects", to: "/console/accounts" }] : []),
+    ...(side.can(Permission.PlansRead) ? [{ label: "Plans", to: "/console/plans" }] : []),
+    { label: "What is your own", to: "/panel" },
+    { label: "Your account", to: "/console/account" },
+  ];
+}
+
 /**
  * The Customer panel's sections (P1 plan, decision D1), by who looks.
  */
@@ -86,6 +104,7 @@ export function panelNav(
   if (me && !isStaff(me)) {
     return [
       projects,
+      ...(resellersOf(me).length > 0 ? [{ label: "Your customers", to: "/console" }] : []),
       ...(has(Feature.Commerce) && customersWith(me, Permission.BillingRead).length > 0
         ? [
             { label: "What you have", to: "/panel/products" },

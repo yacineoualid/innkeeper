@@ -1,0 +1,655 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { create, type MessageInitShape } from "@bufbuild/protobuf";
+import { type ConnectRouter, createRouterTransport } from "@connectrpc/connect";
+import {
+  AccountSchema,
+  AccountState,
+  BackupService,
+  type CreateAccountRequest,
+  CreateAccountResponseSchema,
+  type CreateCustomerRequest,
+  CreateCustomerResponseSchema,
+  type CreatePlanRequest,
+  CreatePlanResponseSchema,
+  CustomerSchema,
+  CustomerService,
+  EndResellerResponseSchema,
+  type GetCurrentUserResponseSchema,
+  GetInstallationResponseSchema,
+  type GetOldServerResponse,
+  GetOldServerResponseSchema,
+  type GiveCustomersRequest,
+  GiveCustomersResponseSchema,
+  type GiveToResellerRequest,
+  GiveToResellerResponseSchema,
+  HostingService,
+  LimitKind,
+  ListAccountsResponseSchema,
+  ListCustomersResponseSchema,
+  ListPlansResponseSchema,
+  ListRemovedProjectsResponseSchema,
+  ListResellerPlansResponseSchema,
+  ListResellersResponseSchema,
+  type MakeResellerRequest,
+  MakeResellerResponseSchema,
+  type MoveProjectRequest,
+  MoveProjectResponseSchema,
+  PeopleService,
+  PlaceService,
+  PlanSchema,
+  PlanService,
+  ReadResellerResponseSchema,
+  type RemoveAccountRequest,
+  RemoveAccountResponseSchema,
+  ResellerPlanSchema,
+  ResellerSchema,
+  ResellerService,
+  type ResumeAccountRequest,
+  ResumeAccountResponseSchema,
+  type SaveResellerPlanRequest,
+  SaveResellerPlanResponseSchema,
+  type SetResellerPlanRequest,
+  SetResellerPlanResponseSchema,
+  SetupService,
+  type SuspendAccountRequest,
+  SuspendAccountResponseSchema,
+  SuspensionKind,
+  SuspensionSchema,
+} from "@innkeeper/api";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { describe, expect, it } from "vitest";
+import { describePlan, starterPlans } from "../../lib/plans.ts";
+import { describeResellerPlan, within as inside } from "../../lib/resellers.ts";
+import { useCurrentUser } from "../../lib/session.ts";
+import { Feature } from "../../lib/setup.ts";
+import { CustomerList } from "../customers/CustomerList.tsx";
+import { CustomerPage } from "../customers/CustomerPage.tsx";
+import { AccountList } from "../hosting/AccountList.tsx";
+import { OldResellers } from "../moves/OldResellers.tsx";
+import { PlanList } from "../plans/PlanList.tsx";
+import { StepUpProvider } from "../StepUp.tsx";
+import { expectAccessible, renderWithApi, signedIn } from "../test-utils.tsx";
+import { ResellerOverview } from "./ResellerOverview.tsx";
+import { ResellerPlans } from "./ResellerPlans.tsx";
+import { Resellers } from "./Resellers.tsx";
+
+const GiB = 1024n ** 3n;
+
+const all = [
+  "hosting.read",
+  "hosting.manage",
+  "projects.read",
+  "projects.manage",
+  "projects.make",
+  "customers.read",
+  "customers.manage",
+  "people.read",
+  "people.manage",
+  "plans.read",
+  "plans.manage",
+];
+
+/** Rosa works for an agency, which is a customer of the host's. */
+const rosa: MessageInitShape<typeof GetCurrentUserResponseSchema> = {
+  user: { id: "rosa", name: "Rosa" },
+  customers: [
+    {
+      customerId: "agency",
+      name: "Rosas Agency",
+      role: "owner",
+      reseller: true,
+      resellerPermissions: all,
+    },
+  ],
+};
+
+const agencyPlan = create(ResellerPlanSchema, {
+  id: "rp1",
+  name: "Agency",
+  customers: 10,
+  projects: 2,
+  diskBytes: 100n * GiB,
+  largestPlanId: "p1",
+  largestPlanName: "Medium",
+  resellers: 1,
+});
+
+const agency = create(ResellerSchema, {
+  id: "agency",
+  name: "Rosas Agency",
+  customers: 1,
+  projects: 2,
+  promisedBytes: 20n * GiB,
+  usedBytes: 3n * GiB,
+  plan: agencyPlan,
+});
+
+const medium = starterPlans[1]?.limits ?? [];
+const plans = starterPlans.map((p, i) => create(PlanSchema, { id: `p${i}`, ...p }));
+
+const customers = [
+  create(CustomerSchema, { id: "agency", name: "Rosas Agency", reseller: true, customers: 1 }),
+  create(CustomerSchema, { id: "bakery", name: "Annas Bakery", resellerId: "agency", projects: 1 }),
+  create(CustomerSchema, { id: "bikes", name: "Berts Bikes", owners: ["Bert"] }),
+];
+
+const shop = create(AccountSchema, {
+  id: "a1",
+  name: "shop",
+  uid: 100000,
+  home: "/home/shop",
+  state: AccountState.READY,
+  customerId: "bakery",
+  customerName: "Annas Bakery",
+  planId: "own1",
+  planName: "Small",
+  limits: { cpuPercent: 100, memoryBytes: GiB, processes: 100, diskBytes: 10n * GiB },
+});
+
+/** What the services are asked for. */
+type Asked = {
+  lists: string[];
+  customers: CreateCustomerRequest[];
+  accounts: CreateAccountRequest[];
+  plans: CreatePlanRequest[];
+  resellerPlans: SaveResellerPlanRequest[];
+  given: GiveCustomersRequest[];
+  projects: GiveToResellerRequest[];
+  made: MakeResellerRequest[];
+  set: SetResellerPlanRequest[];
+  ended: string[];
+  suspended: SuspendAccountRequest[];
+  resumed: ResumeAccountRequest[];
+  removed: RemoveAccountRequest[];
+  moved: MoveProjectRequest[];
+};
+
+function show(
+  ui: ReactNode,
+  {
+    me = { role: "owner", permissions: all },
+    accounts = [shop],
+    own = [],
+    resellerPlans = [agencyPlan],
+    problem = "",
+  }: {
+    me?: MessageInitShape<typeof GetCurrentUserResponseSchema>;
+    accounts?: (typeof shop)[];
+    own?: typeof plans;
+    resellerPlans?: (typeof agencyPlan)[];
+    problem?: string;
+  } = {},
+) {
+  const asked: Asked = {
+    lists: [],
+    customers: [],
+    accounts: [],
+    plans: [],
+    resellerPlans: [],
+    given: [],
+    projects: [],
+    made: [],
+    set: [],
+    ended: [],
+    suspended: [],
+    resumed: [],
+    removed: [],
+    moved: [],
+  };
+  const services = ({ service }: ConnectRouter) => {
+    signedIn(service, me);
+    service(SetupService, {
+      getInstallation: () =>
+        create(GetInstallationResponseSchema, {
+          setupFinished: true,
+          features: [Feature.Customers, Feature.Resellers],
+        }),
+    });
+    service(CustomerService, {
+      listCustomers: ({ resellerId }) => {
+        asked.lists.push(`customers ${resellerId}`);
+        return create(ListCustomersResponseSchema, {
+          customers: customers.filter((c) => resellerId === "" || c.resellerId === resellerId),
+        });
+      },
+      createCustomer: (req) => {
+        asked.customers.push(req);
+        return create(CreateCustomerResponseSchema, {});
+      },
+      moveProject: (req) => {
+        asked.moved.push(req);
+        return create(MoveProjectResponseSchema, {});
+      },
+    });
+    service(HostingService, {
+      listAccounts: ({ resellerId }) => {
+        asked.lists.push(`accounts ${resellerId}`);
+        return create(ListAccountsResponseSchema, { accounts, backedUp: true });
+      },
+      createAccount: (req) => {
+        asked.accounts.push(req);
+        return create(CreateAccountResponseSchema, {});
+      },
+      suspendAccount: (req) => {
+        asked.suspended.push(req);
+        return create(SuspendAccountResponseSchema, {});
+      },
+      resumeAccount: (req) => {
+        asked.resumed.push(req);
+        return create(ResumeAccountResponseSchema, {});
+      },
+      removeAccount: (req) => {
+        asked.removed.push(req);
+        return create(RemoveAccountResponseSchema, {});
+      },
+    });
+    service(PlanService, {
+      listPlans: ({ resellerId }) => {
+        asked.lists.push(`plans ${resellerId}`);
+        return create(ListPlansResponseSchema, { plans: resellerId === "" ? plans : own });
+      },
+      createPlan: (req) => {
+        asked.plans.push(req);
+        return create(CreatePlanResponseSchema, {});
+      },
+    });
+    service(PlaceService, {});
+    service(PeopleService, {});
+    service(BackupService, {
+      listRemovedProjects: () => create(ListRemovedProjectsResponseSchema, {}),
+    });
+    service(ResellerService, {
+      readReseller: () => create(ReadResellerResponseSchema, { reseller: agency, largest: medium }),
+      listResellers: () => create(ListResellersResponseSchema, { resellers: [agency] }),
+      listResellerPlans: () => create(ListResellerPlansResponseSchema, { plans: resellerPlans }),
+      saveResellerPlan: (req) => {
+        asked.resellerPlans.push(req);
+        return create(SaveResellerPlanResponseSchema, {});
+      },
+      makeReseller: (req) => {
+        asked.made.push(req);
+        return create(MakeResellerResponseSchema, {});
+      },
+      setResellerPlan: (req) => {
+        asked.set.push(req);
+        return create(SetResellerPlanResponseSchema, {});
+      },
+      endReseller: ({ id }) => {
+        asked.ended.push(id);
+        return create(EndResellerResponseSchema, {});
+      },
+      giveCustomers: (req) => {
+        asked.given.push(req);
+        return create(GiveCustomersResponseSchema, {
+          customers: req.customerIds.map((id, i) => ({
+            id,
+            name: customers.find((c) => c.id === id)?.name ?? id,
+            problem: i > 0 ? problem : "",
+          })),
+        });
+      },
+      giveToReseller: (req) => {
+        asked.projects.push(req);
+        return create(GiveToResellerResponseSchema, {
+          projects: req.projectIds.map((id) => ({ id, name: id, problem })),
+        });
+      },
+    });
+  };
+  const view = renderWithApi(
+    <StepUpProvider>
+      <Known>{ui}</Known>
+    </StepUpProvider>,
+    createRouterTransport(services),
+  );
+  return { asked, view };
+}
+
+/** The console shows its pages once it knows who is there. */
+function Known({ children }: { children: ReactNode }) {
+  return useCurrentUser().data ? children : null;
+}
+
+const page = (id: string) => (
+  <CustomerPage
+    id={id}
+    canManage
+    canManagePeople={false}
+    canManagePrograms={false}
+    canManageProjects
+    canManageBrands={false}
+    myId="me"
+  />
+);
+
+describe("what a reseller's people see", () => {
+  it("says what they have of what they may have, and what comes next", async () => {
+    const { view } = show(<ResellerOverview />, { me: rosa });
+    expect(await screen.findByRole("heading", { name: "Rosas Agency" })).toBeVisible();
+    expect(await screen.findByText("1 of 10")).toBeVisible();
+    expect(screen.getByText("2 of 2")).toBeVisible();
+    expect(screen.getByText("All of it")).toBeVisible();
+    expect(screen.getByText("20 GiB of 100 GiB")).toBeVisible();
+    expect(screen.getByText(describePlan({ limits: medium }))).toBeVisible();
+    expect(screen.getByRole("link", { name: "Make a plan" })).toBeVisible();
+    expect(screen.queryByRole("link", { name: "Add a customer" })).toBeNull();
+    expect(document.body).not.toHaveTextContent("Medium");
+    await expectAccessible(view.container);
+  });
+
+  it("lists their customers, and adds one to them", async () => {
+    const { asked } = show(<CustomerList canManage />, { me: rosa });
+    const list = await screen.findByRole("list", { name: "Customers" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(1);
+    expect(asked.lists).toContain("customers agency");
+    expect(asked.lists).not.toContain("customers ");
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Cafe" } });
+    fireEvent.change(screen.getByLabelText("Owner's email address"), {
+      target: { value: "c@example.com" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Add customer" }));
+    await waitFor(() => expect(asked.customers).toHaveLength(1));
+    expect(asked.customers[0]).toMatchObject({ name: "Cafe", resellerId: "agency", brandId: "" });
+  });
+
+  it("makes plans that are no more than the largest project", async () => {
+    const { asked } = show(<PlanList canManage />, { me: rosa });
+    fireEvent.click(await screen.findByRole("button", { name: "Start with Small, Medium, Large" }));
+    await waitFor(() => expect(asked.plans).toHaveLength(3));
+    const most = (i: number, kind: LimitKind) =>
+      asked.plans[i]?.limits.find((l) => l.kind === kind)?.most;
+    expect(asked.plans.map((p) => p.resellerId)).toEqual(["agency", "agency", "agency"]);
+    expect(most(0, LimitKind.SITES)).toBe(1n);
+    // The large one is cut to what they may give.
+    expect(most(2, LimitKind.SITES)).toBe(5n);
+    expect(most(2, LimitKind.MEMORY)).toBe(2n * GiB);
+
+    // And a new one says how much that is.
+    const form = screen.getByRole("form", { name: "New plan" });
+    expect(within(form).getByLabelText("Sites")).toHaveAccessibleDescription(/At most 5\./);
+    expect(within(form).getByLabelText("Sites")).toBeRequired();
+    expect(within(form).getByLabelText("Mail straight to other servers")).toBeDisabled();
+    expect(asked.lists).not.toContain("plans ");
+  });
+
+  it("gives a customer a project with a plan of theirs", async () => {
+    const own = [create(PlanSchema, { id: "own1", name: "Shop", limits: medium })];
+    const { asked } = show(page("bakery"), { me: rosa, own });
+    fireEvent.change(await screen.findByLabelText("New project"), { target: { value: "blog" } });
+    const plan = screen.getByLabelText("Plan");
+    expect(
+      within(plan)
+        .getAllByRole("option")
+        .map((o) => o.textContent),
+    ).toEqual(["Shop"]);
+    fireEvent.click(screen.getByRole("button", { name: "Create project" }));
+    await waitFor(() => expect(asked.accounts).toHaveLength(1));
+    expect(asked.accounts[0]).toMatchObject({ name: "blog", customerId: "bakery", planId: "own1" });
+    // What the host sells, and to whom, is not on their page.
+    expect(screen.queryByRole("heading", { name: "Reseller" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Brand" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Look closer" })).toBeNull();
+  });
+
+  it("asks for a plan before the first project", async () => {
+    show(page("bakery"), { me: rosa });
+    expect(await screen.findByRole("link", { name: "make a plan" })).toBeVisible();
+    expect(screen.queryByLabelText("New project")).toBeNull();
+  });
+
+  it("shows projects without the server, and suspends and removes with what is theirs to decide", async () => {
+    const { asked } = show(<AccountList canManage />, { me: rosa });
+    const list = await screen.findByRole("list", { name: "Projects" });
+    expect(list).not.toHaveTextContent("UID");
+    expect(list).not.toHaveTextContent("No server");
+    expect(within(list).getByRole("link", { name: "shop" })).toHaveAttribute(
+      "href",
+      "/panel/projects/a1",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Suspend shop" }));
+    fireEvent.change(screen.getByLabelText("Why"), { target: { value: "The bill is open." } });
+    const form = screen.getByRole("form", { name: "Suspend shop" });
+    fireEvent.click(within(form).getByRole("button", { name: "Suspend shop" }));
+    await waitFor(() => expect(asked.suspended).toHaveLength(1));
+
+    fireEvent.click(await screen.findByRole("button", { name: "Remove shop" }));
+    expect(screen.queryByRole("radio")).toBeNull();
+    expect(screen.getByText(/Its backups stay for 30 days/)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Remove shop" }));
+    await waitFor(() => expect(asked.removed).toHaveLength(1));
+    expect(asked.removed[0]).toMatchObject({ skipLastBackup: false, deleteBackups: false });
+  });
+});
+
+describe("two sides that can suspend", () => {
+  const stopped = (...kinds: SuspensionKind[]) => {
+    const reasons = kinds.map((kind) => ({ kind, reason: `Because of ${kind}.` }));
+    const suspension = create(SuspensionSchema, { reason: "x", reasons });
+    return [create(AccountSchema, { ...shop, suspension })];
+  };
+  const { STAFF, RESELLER } = SuspensionKind;
+
+  it("lets each side lift only what is theirs", async () => {
+    const byReseller = show(<AccountList canManage />, { accounts: stopped(RESELLER) });
+    expect(await screen.findByRole("button", { name: "Suspend shop" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Let shop go on" })).toBeNull();
+    byReseller.view.unmount();
+
+    const byHost = show(<AccountList canManage />, { me: rosa, accounts: stopped(STAFF) });
+    expect(await screen.findByRole("button", { name: "Suspend shop" })).toBeVisible();
+    byHost.view.unmount();
+
+    const { asked } = show(<AccountList canManage />, {
+      me: rosa,
+      accounts: stopped(STAFF, RESELLER),
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Let shop go on" }));
+    const form = screen.getByRole("form", { name: "Let shop go on" });
+    expect(form).toHaveTextContent(
+      "Your host has a reason of their own: until they let that go on",
+    );
+    expect(form).not.toHaveTextContent("run again as before");
+    fireEvent.click(within(form).getByRole("button", { name: "Let shop go on" }));
+    await waitFor(() => expect(asked.resumed).toHaveLength(1));
+  });
+});
+
+describe("resellers, for the staff", () => {
+  it("lists them, and makes a plan for them", async () => {
+    const { asked, view } = show(
+      <>
+        <Resellers />
+        <ResellerPlans canManage />
+      </>,
+    );
+    const list = await screen.findByRole("list", { name: "Resellers" });
+    expect(list).toHaveTextContent("Rosas Agency");
+    expect(list).toHaveTextContent("2 of 2");
+    const form = await screen.findByRole("form", { name: "New plan for resellers" });
+    await expectAccessible(view.container);
+    fireEvent.change(within(form).getByLabelText("Name"), { target: { value: "Small agency" } });
+    fireEvent.change(within(form).getByLabelText("Customers"), { target: { value: "0" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Create plan" }));
+    expect(await within(form).findByText(/Customers must be a whole number/)).toBeVisible();
+    fireEvent.change(within(form).getByLabelText("Customers"), { target: { value: "5" } });
+    fireEvent.change(within(form).getByLabelText("Projects"), { target: { value: "" } });
+    fireEvent.change(within(form).getByLabelText("Disk space (GiB)"), { target: { value: "1.5" } });
+    fireEvent.change(within(form).getByLabelText("The largest project that they can make"), {
+      target: { value: "p1" },
+    });
+    fireEvent.click(within(form).getByLabelText("They may promise more disk space than that"));
+    fireEvent.click(within(form).getByRole("button", { name: "Create plan" }));
+    await waitFor(() => expect(asked.resellerPlans).toHaveLength(1));
+    expect(asked.resellerPlans[0]?.plan).toMatchObject({
+      id: "",
+      name: "Small agency",
+      customers: 5,
+      diskBytes: 1536n * 1024n * 1024n,
+      promiseMore: true,
+      largestPlanId: "p1",
+      ownBrand: false,
+    });
+    expect(asked.resellerPlans[0]?.plan?.projects).toBeUndefined();
+  });
+
+  it("warns before the largest project of a plan in use changes", async () => {
+    show(<ResellerPlans canManage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Change Agency" }));
+    const form = screen.getByRole("form", { name: "Change Agency" });
+    expect(form).not.toHaveTextContent("One reseller has this plan");
+    fireEvent.change(within(form).getByLabelText("The largest project that they can make"), {
+      target: { value: "p0" },
+    });
+    expect(form).toHaveTextContent("get no more than Small from now on");
+    // One that somebody has cannot go.
+    expect(screen.queryByRole("button", { name: "Remove Agency" })).toBeNull();
+  });
+
+  it("makes a customer a reseller, or gives them to one", async () => {
+    const { asked } = show(page("bikes"));
+    fireEvent.click(await screen.findByRole("button", { name: "Make Berts Bikes a reseller" }));
+    await waitFor(() => expect(asked.made).toHaveLength(1));
+    expect(asked.made[0]).toMatchObject({ customerId: "bikes", planId: "rp1" });
+    const form = await screen.findByRole("form", { name: "Give them to a reseller" });
+    fireEvent.change(within(form).getByRole("combobox"), { target: { value: "agency" } });
+    expect(form).toHaveTextContent("Whoever has products, orders or open bills with you stays");
+    fireEvent.click(within(form).getByRole("button", { name: "Give Berts Bikes to them" }));
+    await waitFor(() => expect(asked.given).toHaveLength(1));
+    expect(asked.given[0]).toMatchObject({ customerIds: ["bikes"], resellerId: "agency" });
+  });
+
+  it("shows who looks after a customer, and takes them over", async () => {
+    const { asked } = show(page("bakery"));
+    expect(await screen.findByRole("link", { name: "Go to Rosas Agency" })).toBeVisible();
+    // The plans on that page are the reseller's, and the host sells nothing there.
+    await waitFor(() => expect(asked.lists).toContain("plans agency"));
+    fireEvent.click(screen.getByRole("button", { name: "Take them over…" }));
+    fireEvent.click(screen.getByRole("button", { name: "Take Annas Bakery over" }));
+    await waitFor(() => expect(asked.given).toHaveLength(1));
+    expect(asked.given[0]).toMatchObject({ customerIds: ["bakery"], resellerId: "" });
+  });
+
+  it("gives a reseller another plan, and ends one only without customers", async () => {
+    const other = create(ResellerPlanSchema, { ...agencyPlan, id: "rp2", name: "More" });
+    const { asked } = show(page("agency"), { resellerPlans: [agencyPlan, other] });
+    expect(await screen.findByText("1 of 10")).toBeVisible();
+    fireEvent.change(await screen.findByLabelText("Another plan"), { target: { value: "rp2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Give them this plan" }));
+    await waitFor(() => expect(asked.set).toHaveLength(1));
+    expect(asked.set[0]).toMatchObject({ id: "agency", planId: "rp2" });
+    expect(screen.getByText(/They are a reseller as long as they have customers/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "No longer a reseller…" })).toBeNull();
+  });
+
+  it("gives several customers to somebody, and says who stayed and why", async () => {
+    const { asked, view } = show(<CustomerList canManage />, {
+      problem: "they have open bills, or credit: settle that first",
+    });
+    const list = await screen.findByRole("list", { name: "Customers" });
+    expect(list).toHaveTextContent("Of Rosas Agency · 1 project");
+    expect(list).toHaveTextContent("Reseller with 1 customer");
+    fireEvent.change(screen.getByLabelText("Show"), { target: { value: "yours" } });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(2);
+    fireEvent.click(screen.getByLabelText("Choose all that are shown"));
+    fireEvent.click(screen.getByRole("button", { name: "Give to somebody…" }));
+    const form = screen.getByRole("form", { name: "Give customers to somebody" });
+    await expectAccessible(view.container);
+    fireEvent.change(within(form).getByRole("combobox"), { target: { value: "agency" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Give 2 customers" }));
+    expect(await screen.findByText("One stayed")).toBeVisible();
+    expect(screen.getByText(/they have open bills, or credit/)).toBeVisible();
+    expect(asked.given[0]).toMatchObject({
+      customerIds: ["agency", "bikes"],
+      resellerId: "agency",
+    });
+  });
+
+  it("gives several projects to a customer", async () => {
+    const blog = create(AccountSchema, { ...shop, id: "a2", name: "blog" });
+    const { asked } = show(<AccountList canManage />, { accounts: [shop, blog] });
+    fireEvent.click(await screen.findByLabelText("Choose all that are shown"));
+    fireEvent.click(await screen.findByRole("button", { name: "Give to a customer…" }));
+    const form = screen.getByRole("form", { name: /to a customer$/ });
+    const to = within(form).getByLabelText("To");
+    await within(to).findByRole("option", { name: "Annas Bakery, of Rosas Agency" });
+    fireEvent.change(to, { target: { value: "bikes" } });
+    fireEvent.click(within(form).getByRole("button", { name: /^Give them/ }));
+    await waitFor(() => expect(asked.moved).toHaveLength(2));
+    expect(asked.moved.map((m) => `${m.projectId} ${m.customerId}`)).toEqual([
+      "a1 bikes",
+      "a2 bikes",
+    ]);
+  });
+});
+
+describe("resellers of an old server", () => {
+  const old = create(GetOldServerResponseSchema, {
+    accounts: [
+      { user: "rosa", owner: "rosa" },
+      { user: "tulips", owner: "rosa", move: { projectId: "t1" } },
+      { user: "roses", owner: "rosa", move: { projectId: "r1" } },
+      { user: "later", owner: "rosa" },
+      { user: "mine", owner: "root", move: { projectId: "m1" } },
+    ],
+  }) as GetOldServerResponse;
+  const project = (id: string, customerId = "") =>
+    create(AccountSchema, { ...shop, id, name: id, customerId, customerName: "" });
+
+  it("gives all that a reseller had to the one who it is here", async () => {
+    const { asked, view } = show(<OldResellers data={old} />, {
+      accounts: [project("t1"), project("r1", "bikes"), project("m1")],
+      problem: "",
+    });
+    const list = await screen.findByRole("list", { name: "Resellers over there" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(1);
+    expect(list).toHaveTextContent("3 accounts over there, 2 here.");
+    fireEvent.change(within(list).getByLabelText("Who rosa is here"), {
+      target: { value: "agency" },
+    });
+    expect(list).toHaveTextContent("One project gets a customer, named after its domain");
+    expect(list).toHaveTextContent("One is a customer here already, and goes with all");
+    await expectAccessible(view.container);
+    fireEvent.click(within(list).getByRole("button", { name: "Give them 2 projects" }));
+    await waitFor(() => expect(asked.projects).toHaveLength(1));
+    expect(asked.projects[0]).toMatchObject({ projectIds: ["t1"], resellerId: "agency" });
+    expect(asked.given[0]).toMatchObject({ customerIds: ["bikes"], resellerId: "agency" });
+  });
+
+  it("is not there where nobody was a reseller", () => {
+    const { view } = show(
+      <OldResellers
+        data={create(GetOldServerResponseSchema, { accounts: [{ user: "mine", owner: "root" }] })}
+      />,
+    );
+    expect(view.container).not.toHaveTextContent("Resellers over there");
+  });
+});
+
+describe("words and numbers", () => {
+  it("describes plans for resellers", () => {
+    expect(describeResellerPlan(agencyPlan)).toBe(
+      "10 customers · 2 projects · 100 GiB of disk space together · no project above Medium",
+    );
+    expect(describeResellerPlan(create(ResellerPlanSchema, { ownBrand: true }))).toBe(
+      "Any number of customers · any number of projects · as much disk space as there is · a name of their own",
+    );
+  });
+
+  it("cuts limits to a ceiling", () => {
+    const { SITES, DOMAINS, SSH } = LimitKind;
+    const of = (...l: [LimitKind, bigint | undefined][]) =>
+      l.map(([kind, most]) => ({ kind, most })) as Parameters<typeof inside>[0];
+    const cut = inside(
+      of([SITES, undefined], [DOMAINS, 3n], [SSH, undefined]),
+      of([SITES, 5n], [DOMAINS, 9n], [SSH, undefined]),
+    );
+    expect(cut.map((l) => `${l.kind} ${l.most}`)).toEqual([
+      `${SITES} 5`,
+      `${DOMAINS} 3`,
+      `${SSH} undefined`,
+    ]);
+  });
+});
