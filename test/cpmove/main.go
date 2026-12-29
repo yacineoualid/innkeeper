@@ -174,6 +174,8 @@ func server(dir string, later bool, names []string) error {
 
 // traps puts into a home over there what its owner could put into it to get what is the
 // server's, or somebody else's. The first account's home can be read by all there.
+//
+//nolint:gosec // all of it is below an argument
 func traps(dir string, a, other cpmovetest.Account) error {
 	home := filepath.Join(dir, oldservertest.Home(a))
 	uid := 0
@@ -199,7 +201,7 @@ func traps(dir string, a, other cpmovetest.Account) error {
 		os.WriteFile(rights, []byte("#!/bin/sh\n"), 0o600), os.Chown(rights, uid, uid), syscall.Chmod(rights, 0o6755),
 		// Root's own, in the customer's home: only root can read it there.
 		os.WriteFile(filepath.Join(home, "closed.txt"), []byte("Only root may read this.\n"), 0o600),
-		os.WriteFile(filepath.Join(home, "public_html", "a line\nand another.txt"), []byte("an odd name\n"), 0o644), //nolint:gosec // others read it, too
+		os.WriteFile(filepath.Join(home, "public_html", "a line\nand another.txt"), []byte("an odd name\n"), 0o644),
 	)
 }
 

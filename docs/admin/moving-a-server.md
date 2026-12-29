@@ -104,4 +104,4 @@ Each command is in the journal of the new server: `journalctl -u innkeeperd | gr
 | **Files are missing** | The report counts files that the account's own user cannot read. Often root made them. Give them to the account on the old server with `chown`, and fetch again |
 | **It broke off** | Choose **Try it again** on the page of the move. Files that are here already do not come again |
 
-After [Innkeeper itself came back from a backup](disaster-recovery.md), nothing is fetched into projects that were here by then: the backup may not know that one of them is live since.
+After [Innkeeper itself came back from a backup](recovery.md), nothing is fetched into projects that were here by then: the backup may not know that one of them is live since.
