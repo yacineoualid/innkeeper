@@ -279,9 +279,16 @@ func TestRebuildOnTheSameServer(t *testing.T) {
 	h.exec(`WITH s AS (INSERT INTO sellers (legal_name, address_lines, city, country, currency, created_at, updated_at) VALUES ('Ada', '{A street}', 'Berlin', 'DE', 'EUR', now(), now()) RETURNING id)
 		INSERT INTO billing_settings (seller_id, due_days, footer, automatic, late_from, updated_at) SELECT id, 14, '', true, '2026-01-01', now() FROM s`)
 	h.exec(`INSERT INTO shop_settings (seller_id, open, updated_at) SELECT id, true, now() FROM sellers`)
+	// A project was to get what changes on an old server each night. It may be live since.
+	h.exec(`WITH o AS (INSERT INTO old_servers (node_id, host, port, nightly, created_at) VALUES ($1, 'old.example', 22, true, now()) RETURNING id)
+		INSERT INTO moves (node_id, arrival, state, again, by_itself, old_server_id, old_user, account_id, created_at, started_at) SELECT $1, 'alice', 'waiting', true, true, o.id, 'alice', $2, now(), now() FROM o`, h.node, alice)
+	h.exec(`UPDATE hosting_accounts SET arriving = true WHERE id = $1`, alice)
 	again, err := h.rebuild(r)
 	if n := h.count("billing_settings WHERE automatic OR late_from IS NOT NULL OR restored_from IS NULL OR copied_at IS NULL"); err == nil && (!again.BillingHeld || n != 0) {
 		t.Error("bills or letters go on by themselves")
+	}
+	if n := h.count("old_servers o, moves m, hosting_accounts a WHERE a.id = m.account_id AND (o.nightly OR NOT o.paused OR m.again OR m.state <> 'moved' OR a.arriving)"); err == nil && n != 0 {
+		t.Error("a project would be overwritten with what is on its old server")
 	}
 	if n := h.count("shop_settings WHERE open"); err == nil && n != 0 {
 		t.Error("the shop is open, and would write bills with numbers that were used")

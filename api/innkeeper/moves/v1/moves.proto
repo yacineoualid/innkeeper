@@ -104,6 +104,8 @@ enum MoveState {
   MOVE_STATE_LIVE = 7;
   // The project was removed again.
   MOVE_STATE_GIVEN_UP = 8;
+  // An account of a running server waits for its turn (ADR-0063).
+  MOVE_STATE_WAITING = 9;
 }
 
 message Move {
@@ -130,6 +132,15 @@ message Move {
   google.protobuf.Timestamp started_at = 15;
   google.protobuf.Timestamp ended_at = 16;
   google.protobuf.Timestamp live_at = 17;
+  // The running server that it comes from, instead of an archive; empty otherwise, and once
+  // that server was forgotten.
+  string old_server_id = 18;
+  string old_server_host = 19;
+  // The project is here already, and gets what has changed over there: it waits for that,
+  // or it is under way.
+  bool again = 20;
+  // When its data was fetched last.
+  google.protobuf.Timestamp fetched_at = 21;
 }
 
 message LookIntoArchiveRequest {
@@ -171,6 +182,8 @@ message GetMoveResponse {
   bool undecided = 4;
   // What came of it, once it ended.
   MoveReport report = 5;
+  // What came of fetching the changes the last time.
+  MoveReport again_report = 6;
 }
 
 enum MovePart {
@@ -232,6 +245,8 @@ message MoveMailboxReport {
   uint64 bytes = 3;
   // Why it did not get its messages, or not all; empty if it did.
   string problem = 4;
+  // How many of them came this time. Only for one of a running server.
+  uint64 new_messages = 5;
 }
 
 message MoveLeftOut {
@@ -255,6 +270,8 @@ message MoveDatabaseReport {
   repeated string errors = 7;
   // The end of the dump is missing in the archive.
   bool cut = 8;
+  // It is as it was the last time, so nothing was done.
+  bool same = 9;
 }
 
 message MoveUserReport {

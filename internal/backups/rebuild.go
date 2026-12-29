@@ -160,6 +160,10 @@ func (s *Service) Rebuild(ctx context.Context, nodeSvc *nodes.Service, setupSvc 
 		if _, err := q.EndAllSessions(ctx); err != nil {
 			return err
 		}
+		// Projects may have gone live that this database still takes for new ones.
+		if err := q.HoldMoves(ctx); err != nil {
+			return err
+		}
 		// Customers have bills that this database does not know. The same time would be
 		// billed again, under the same numbers.
 		if out.BillingHeld, err = billing.Hold(ctx, q, r.madeAt()); err != nil {

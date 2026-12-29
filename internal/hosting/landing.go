@@ -38,6 +38,9 @@ type Landing struct {
 	What *plan.Plan
 	By   uuid.UUID
 	IP   netip.Addr
+	// Arriving says that it comes from a running server, and may be fetched again until
+	// EndArriving.
+	Arriving bool
 }
 
 // Landed is a project that was made for one.
@@ -78,6 +81,11 @@ func (s *Service) Land(ctx context.Context, tx pgx.Tx, q *db.Queries, l Landing)
 	}
 	if w.OldHome != "" {
 		if a, err = q.SetHomeBefore(ctx, db.SetHomeBeforeParams{ID: a.ID, OldHome: w.OldHome, Now: now}); err != nil {
+			return out, err
+		}
+	}
+	if l.Arriving {
+		if _, err := q.SetArriving(ctx, db.SetArrivingParams{ID: a.ID, Arriving: true, Now: now}); err != nil {
 			return out, err
 		}
 	}
@@ -348,6 +356,16 @@ func (s *Service) GoLive(ctx context.Context, tx pgx.Tx, q *db.Queries, landed L
 		}
 	}
 	return nil
+}
+
+// EndArriving has a project's server fetch nothing more for it from the one that it comes
+// from.
+func (s *Service) EndArriving(ctx context.Context, tx pgx.Tx, q *db.Queries, id uuid.UUID) error {
+	n, err := q.SetArriving(ctx, db.SetArrivingParams{ID: id, Now: s.cfg.Now()})
+	if err != nil || n == 0 {
+		return err
+	}
+	return s.events.Publish(ctx, tx, jobs.Event{Type: EventAccountChanged, Subject: id.String()})
 }
 
 // NoMailOn is why a server can have no mail, or empty.

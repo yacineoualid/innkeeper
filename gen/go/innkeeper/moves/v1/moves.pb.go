@@ -44,6 +44,8 @@ const (
 	MoveState_MOVE_STATE_LIVE  MoveState = 7
 	// The project was removed again.
 	MoveState_MOVE_STATE_GIVEN_UP MoveState = 8
+	// An account of a running server waits for its turn (ADR-0063).
+	MoveState_MOVE_STATE_WAITING MoveState = 9
 )
 
 // Enum value maps for MoveState.
@@ -58,6 +60,7 @@ var (
 		6: "MOVE_STATE_MOVED",
 		7: "MOVE_STATE_LIVE",
 		8: "MOVE_STATE_GIVEN_UP",
+		9: "MOVE_STATE_WAITING",
 	}
 	MoveState_value = map[string]int32{
 		"MOVE_STATE_UNSPECIFIED": 0,
@@ -69,6 +72,7 @@ var (
 		"MOVE_STATE_MOVED":       6,
 		"MOVE_STATE_LIVE":        7,
 		"MOVE_STATE_GIVEN_UP":    8,
+		"MOVE_STATE_WAITING":     9,
 	}
 )
 
@@ -509,13 +513,22 @@ type Move struct {
 	ProjectRemoved bool   `protobuf:"varint,10,opt,name=project_removed,json=projectRemoved,proto3" json:"project_removed,omitempty"`
 	// How much of the archive the server read, how large it is if that is known,
 	// and what it is at, such as "files" or the name of a database.
-	BytesRead     uint64                 `protobuf:"varint,11,opt,name=bytes_read,json=bytesRead,proto3" json:"bytes_read,omitempty"`
-	Bytes         uint64                 `protobuf:"varint,12,opt,name=bytes,proto3" json:"bytes,omitempty"`
-	At            string                 `protobuf:"bytes,13,opt,name=at,proto3" json:"at,omitempty"`
-	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	StartedAt     *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
-	EndedAt       *timestamppb.Timestamp `protobuf:"bytes,16,opt,name=ended_at,json=endedAt,proto3" json:"ended_at,omitempty"`
-	LiveAt        *timestamppb.Timestamp `protobuf:"bytes,17,opt,name=live_at,json=liveAt,proto3" json:"live_at,omitempty"`
+	BytesRead uint64                 `protobuf:"varint,11,opt,name=bytes_read,json=bytesRead,proto3" json:"bytes_read,omitempty"`
+	Bytes     uint64                 `protobuf:"varint,12,opt,name=bytes,proto3" json:"bytes,omitempty"`
+	At        string                 `protobuf:"bytes,13,opt,name=at,proto3" json:"at,omitempty"`
+	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	StartedAt *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
+	EndedAt   *timestamppb.Timestamp `protobuf:"bytes,16,opt,name=ended_at,json=endedAt,proto3" json:"ended_at,omitempty"`
+	LiveAt    *timestamppb.Timestamp `protobuf:"bytes,17,opt,name=live_at,json=liveAt,proto3" json:"live_at,omitempty"`
+	// The running server that it comes from, instead of an archive; empty otherwise, and once
+	// that server was forgotten.
+	OldServerId   string `protobuf:"bytes,18,opt,name=old_server_id,json=oldServerId,proto3" json:"old_server_id,omitempty"`
+	OldServerHost string `protobuf:"bytes,19,opt,name=old_server_host,json=oldServerHost,proto3" json:"old_server_host,omitempty"`
+	// The project is here already, and gets what has changed over there: it waits for that,
+	// or it is under way.
+	Again bool `protobuf:"varint,20,opt,name=again,proto3" json:"again,omitempty"`
+	// When its data was fetched last.
+	FetchedAt     *timestamppb.Timestamp `protobuf:"bytes,21,opt,name=fetched_at,json=fetchedAt,proto3" json:"fetched_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -665,6 +678,34 @@ func (x *Move) GetEndedAt() *timestamppb.Timestamp {
 func (x *Move) GetLiveAt() *timestamppb.Timestamp {
 	if x != nil {
 		return x.LiveAt
+	}
+	return nil
+}
+
+func (x *Move) GetOldServerId() string {
+	if x != nil {
+		return x.OldServerId
+	}
+	return ""
+}
+
+func (x *Move) GetOldServerHost() string {
+	if x != nil {
+		return x.OldServerHost
+	}
+	return ""
+}
+
+func (x *Move) GetAgain() bool {
+	if x != nil {
+		return x.Again
+	}
+	return false
+}
+
+func (x *Move) GetFetchedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.FetchedAt
 	}
 	return nil
 }
@@ -910,7 +951,9 @@ type GetMoveResponse struct {
 	// with: a line says "decide".
 	Undecided bool `protobuf:"varint,4,opt,name=undecided,proto3" json:"undecided,omitempty"`
 	// What came of it, once it ended.
-	Report        *MoveReport `protobuf:"bytes,5,opt,name=report,proto3" json:"report,omitempty"`
+	Report *MoveReport `protobuf:"bytes,5,opt,name=report,proto3" json:"report,omitempty"`
+	// What came of fetching the changes the last time.
+	AgainReport   *MoveReport `protobuf:"bytes,6,opt,name=again_report,json=againReport,proto3" json:"again_report,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -976,6 +1019,13 @@ func (x *GetMoveResponse) GetUndecided() bool {
 func (x *GetMoveResponse) GetReport() *MoveReport {
 	if x != nil {
 		return x.Report
+	}
+	return nil
+}
+
+func (x *GetMoveResponse) GetAgainReport() *MoveReport {
+	if x != nil {
+		return x.AgainReport
 	}
 	return nil
 }
@@ -1176,7 +1226,9 @@ type MoveMailboxReport struct {
 	Messages uint64                 `protobuf:"varint,2,opt,name=messages,proto3" json:"messages,omitempty"`
 	Bytes    uint64                 `protobuf:"varint,3,opt,name=bytes,proto3" json:"bytes,omitempty"`
 	// Why it did not get its messages, or not all; empty if it did.
-	Problem       string `protobuf:"bytes,4,opt,name=problem,proto3" json:"problem,omitempty"`
+	Problem string `protobuf:"bytes,4,opt,name=problem,proto3" json:"problem,omitempty"`
+	// How many of them came this time. Only for one of a running server.
+	NewMessages   uint64 `protobuf:"varint,5,opt,name=new_messages,json=newMessages,proto3" json:"new_messages,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1237,6 +1289,13 @@ func (x *MoveMailboxReport) GetProblem() string {
 		return x.Problem
 	}
 	return ""
+}
+
+func (x *MoveMailboxReport) GetNewMessages() uint64 {
+	if x != nil {
+		return x.NewMessages
+	}
+	return 0
 }
 
 type MoveLeftOut struct {
@@ -1314,7 +1373,9 @@ type MoveDatabaseReport struct {
 	Failed uint32   `protobuf:"varint,6,opt,name=failed,proto3" json:"failed,omitempty"`
 	Errors []string `protobuf:"bytes,7,rep,name=errors,proto3" json:"errors,omitempty"`
 	// The end of the dump is missing in the archive.
-	Cut           bool `protobuf:"varint,8,opt,name=cut,proto3" json:"cut,omitempty"`
+	Cut bool `protobuf:"varint,8,opt,name=cut,proto3" json:"cut,omitempty"`
+	// It is as it was the last time, so nothing was done.
+	Same          bool `protobuf:"varint,9,opt,name=same,proto3" json:"same,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1401,6 +1462,13 @@ func (x *MoveDatabaseReport) GetErrors() []string {
 func (x *MoveDatabaseReport) GetCut() bool {
 	if x != nil {
 		return x.Cut
+	}
+	return false
+}
+
+func (x *MoveDatabaseReport) GetSame() bool {
+	if x != nil {
+		return x.Same
 	}
 	return false
 }
@@ -1982,7 +2050,7 @@ const file_innkeeper_moves_v1_moves_proto_rawDesc = "" +
 	"\vmodified_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"modifiedAt\x12\x16\n" +
 	"\x06folder\x18\x04 \x01(\bR\x06folder\x12\x14\n" +
-	"\x05parts\x18\x05 \x01(\rR\x05parts\"\xe5\x04\n" +
+	"\x05parts\x18\x05 \x01(\rR\x05parts\"\x82\x06\n" +
 	"\x04Move\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\anode_id\x18\x02 \x01(\tR\x06nodeId\x12\x18\n" +
@@ -2005,7 +2073,12 @@ const file_innkeeper_moves_v1_moves_proto_rawDesc = "" +
 	"\n" +
 	"started_at\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\tstartedAt\x125\n" +
 	"\bended_at\x18\x10 \x01(\v2\x1a.google.protobuf.TimestampR\aendedAt\x123\n" +
-	"\alive_at\x18\x11 \x01(\v2\x1a.google.protobuf.TimestampR\x06liveAt\"K\n" +
+	"\alive_at\x18\x11 \x01(\v2\x1a.google.protobuf.TimestampR\x06liveAt\x12\"\n" +
+	"\rold_server_id\x18\x12 \x01(\tR\voldServerId\x12&\n" +
+	"\x0fold_server_host\x18\x13 \x01(\tR\roldServerHost\x12\x14\n" +
+	"\x05again\x18\x14 \x01(\bR\x05again\x129\n" +
+	"\n" +
+	"fetched_at\x18\x15 \x01(\v2\x1a.google.protobuf.TimestampR\tfetchedAt\"K\n" +
 	"\x16LookIntoArchiveRequest\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x18\n" +
 	"\aarchive\x18\x02 \x01(\tR\aarchive\"G\n" +
@@ -2020,13 +2093,14 @@ const file_innkeeper_moves_v1_moves_proto_rawDesc = "" +
 	"\ttime_zone\x18\x05 \x01(\tR\btimeZone\"[\n" +
 	"\x0eGetMoveRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x129\n" +
-	"\achoices\x18\x02 \x01(\v2\x1f.innkeeper.moves.v1.MoveChoicesR\achoices\"\x84\x02\n" +
+	"\achoices\x18\x02 \x01(\v2\x1f.innkeeper.moves.v1.MoveChoicesR\achoices\"\xc7\x02\n" +
 	"\x0fGetMoveResponse\x12,\n" +
 	"\x04move\x18\x01 \x01(\v2\x18.innkeeper.moves.v1.MoveR\x04move\x129\n" +
 	"\achoices\x18\x02 \x01(\v2\x1f.innkeeper.moves.v1.MoveChoicesR\achoices\x122\n" +
 	"\x05lines\x18\x03 \x03(\v2\x1c.innkeeper.moves.v1.MoveLineR\x05lines\x12\x1c\n" +
 	"\tundecided\x18\x04 \x01(\bR\tundecided\x126\n" +
-	"\x06report\x18\x05 \x01(\v2\x1e.innkeeper.moves.v1.MoveReportR\x06report\"\x96\x01\n" +
+	"\x06report\x18\x05 \x01(\v2\x1e.innkeeper.moves.v1.MoveReportR\x06report\x12A\n" +
+	"\fagain_report\x18\x06 \x01(\v2\x1e.innkeeper.moves.v1.MoveReportR\vagainReport\"\x96\x01\n" +
 	"\bMoveLine\x120\n" +
 	"\x04part\x18\x01 \x01(\x0e2\x1c.innkeeper.moves.v1.MovePartR\x04part\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x120\n" +
@@ -2044,16 +2118,17 @@ const file_innkeeper_moves_v1_moves_proto_rawDesc = "" +
 	"\x05users\x18\b \x03(\v2\".innkeeper.moves.v1.MoveUserReportR\x05users\x12M\n" +
 	"\fcertificates\x18\t \x03(\v2).innkeeper.moves.v1.MoveCertificateReportR\fcertificates\x12C\n" +
 	"\tmailboxes\x18\n" +
-	" \x03(\v2%.innkeeper.moves.v1.MoveMailboxReportR\tmailboxes\"y\n" +
+	" \x03(\v2%.innkeeper.moves.v1.MoveMailboxReportR\tmailboxes\"\x9c\x01\n" +
 	"\x11MoveMailboxReport\x12\x18\n" +
 	"\aaddress\x18\x01 \x01(\tR\aaddress\x12\x1a\n" +
 	"\bmessages\x18\x02 \x01(\x04R\bmessages\x12\x14\n" +
 	"\x05bytes\x18\x03 \x01(\x04R\x05bytes\x12\x18\n" +
-	"\aproblem\x18\x04 \x01(\tR\aproblem\"W\n" +
+	"\aproblem\x18\x04 \x01(\tR\aproblem\x12!\n" +
+	"\fnew_messages\x18\x05 \x01(\x04R\vnewMessages\"W\n" +
 	"\vMoveLeftOut\x12\x16\n" +
 	"\x06reason\x18\x01 \x01(\tR\x06reason\x12\x14\n" +
 	"\x05count\x18\x02 \x01(\x04R\x05count\x12\x1a\n" +
-	"\bexamples\x18\x03 \x03(\tR\bexamples\"\xdd\x01\n" +
+	"\bexamples\x18\x03 \x03(\tR\bexamples\"\xf1\x01\n" +
 	"\x12MoveDatabaseReport\x12\x16\n" +
 	"\x06engine\x18\x01 \x01(\tR\x06engine\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x18\n" +
@@ -2062,7 +2137,8 @@ const file_innkeeper_moves_v1_moves_proto_rawDesc = "" +
 	"\x06tables\x18\x05 \x01(\rR\x06tables\x12\x16\n" +
 	"\x06failed\x18\x06 \x01(\rR\x06failed\x12\x16\n" +
 	"\x06errors\x18\a \x03(\tR\x06errors\x12\x10\n" +
-	"\x03cut\x18\b \x01(\bR\x03cut\"P\n" +
+	"\x03cut\x18\b \x01(\bR\x03cut\x12\x12\n" +
+	"\x04same\x18\t \x01(\bR\x04same\"P\n" +
 	"\x0eMoveUserReport\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05found\x18\x02 \x01(\bR\x05found\x12\x14\n" +
@@ -2089,7 +2165,7 @@ const file_innkeeper_moves_v1_moves_proto_rawDesc = "" +
 	"\x14DeleteArchiveRequest\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x18\n" +
 	"\aarchive\x18\x02 \x01(\tR\aarchive\"\x17\n" +
-	"\x15DeleteArchiveResponse*\xe1\x01\n" +
+	"\x15DeleteArchiveResponse*\xf9\x01\n" +
 	"\tMoveState\x12\x1a\n" +
 	"\x16MOVE_STATE_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12MOVE_STATE_LOOKING\x10\x01\x12\x15\n" +
@@ -2099,7 +2175,8 @@ const file_innkeeper_moves_v1_moves_proto_rawDesc = "" +
 	"\x11MOVE_STATE_FAILED\x10\x05\x12\x14\n" +
 	"\x10MOVE_STATE_MOVED\x10\x06\x12\x13\n" +
 	"\x0fMOVE_STATE_LIVE\x10\a\x12\x17\n" +
-	"\x13MOVE_STATE_GIVEN_UP\x10\b*\xa7\x02\n" +
+	"\x13MOVE_STATE_GIVEN_UP\x10\b\x12\x16\n" +
+	"\x12MOVE_STATE_WAITING\x10\t*\xa7\x02\n" +
 	"\bMovePart\x12\x19\n" +
 	"\x15MOVE_PART_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11MOVE_PART_ACCOUNT\x10\x01\x12\x13\n" +
@@ -2190,44 +2267,46 @@ var file_innkeeper_moves_v1_moves_proto_depIdxs = []int32{
 	30, // 6: innkeeper.moves.v1.Move.started_at:type_name -> google.protobuf.Timestamp
 	30, // 7: innkeeper.moves.v1.Move.ended_at:type_name -> google.protobuf.Timestamp
 	30, // 8: innkeeper.moves.v1.Move.live_at:type_name -> google.protobuf.Timestamp
-	7,  // 9: innkeeper.moves.v1.LookIntoArchiveResponse.move:type_name -> innkeeper.moves.v1.Move
-	10, // 10: innkeeper.moves.v1.GetMoveRequest.choices:type_name -> innkeeper.moves.v1.MoveChoices
-	7,  // 11: innkeeper.moves.v1.GetMoveResponse.move:type_name -> innkeeper.moves.v1.Move
-	10, // 12: innkeeper.moves.v1.GetMoveResponse.choices:type_name -> innkeeper.moves.v1.MoveChoices
-	13, // 13: innkeeper.moves.v1.GetMoveResponse.lines:type_name -> innkeeper.moves.v1.MoveLine
-	14, // 14: innkeeper.moves.v1.GetMoveResponse.report:type_name -> innkeeper.moves.v1.MoveReport
-	1,  // 15: innkeeper.moves.v1.MoveLine.part:type_name -> innkeeper.moves.v1.MovePart
-	2,  // 16: innkeeper.moves.v1.MoveLine.word:type_name -> innkeeper.moves.v1.MoveWord
-	16, // 17: innkeeper.moves.v1.MoveReport.left_out:type_name -> innkeeper.moves.v1.MoveLeftOut
-	17, // 18: innkeeper.moves.v1.MoveReport.databases:type_name -> innkeeper.moves.v1.MoveDatabaseReport
-	18, // 19: innkeeper.moves.v1.MoveReport.users:type_name -> innkeeper.moves.v1.MoveUserReport
-	19, // 20: innkeeper.moves.v1.MoveReport.certificates:type_name -> innkeeper.moves.v1.MoveCertificateReport
-	15, // 21: innkeeper.moves.v1.MoveReport.mailboxes:type_name -> innkeeper.moves.v1.MoveMailboxReport
-	10, // 22: innkeeper.moves.v1.StartMoveRequest.choices:type_name -> innkeeper.moves.v1.MoveChoices
-	7,  // 23: innkeeper.moves.v1.StartMoveResponse.move:type_name -> innkeeper.moves.v1.Move
-	7,  // 24: innkeeper.moves.v1.TryAgainResponse.move:type_name -> innkeeper.moves.v1.Move
-	7,  // 25: innkeeper.moves.v1.GoLiveResponse.move:type_name -> innkeeper.moves.v1.Move
-	3,  // 26: innkeeper.moves.v1.MoveService.ListMoves:input_type -> innkeeper.moves.v1.ListMovesRequest
-	8,  // 27: innkeeper.moves.v1.MoveService.LookIntoArchive:input_type -> innkeeper.moves.v1.LookIntoArchiveRequest
-	11, // 28: innkeeper.moves.v1.MoveService.GetMove:input_type -> innkeeper.moves.v1.GetMoveRequest
-	20, // 29: innkeeper.moves.v1.MoveService.StartMove:input_type -> innkeeper.moves.v1.StartMoveRequest
-	22, // 30: innkeeper.moves.v1.MoveService.TryAgain:input_type -> innkeeper.moves.v1.TryAgainRequest
-	24, // 31: innkeeper.moves.v1.MoveService.GiveUp:input_type -> innkeeper.moves.v1.GiveUpRequest
-	26, // 32: innkeeper.moves.v1.MoveService.GoLive:input_type -> innkeeper.moves.v1.GoLiveRequest
-	28, // 33: innkeeper.moves.v1.MoveService.DeleteArchive:input_type -> innkeeper.moves.v1.DeleteArchiveRequest
-	4,  // 34: innkeeper.moves.v1.MoveService.ListMoves:output_type -> innkeeper.moves.v1.ListMovesResponse
-	9,  // 35: innkeeper.moves.v1.MoveService.LookIntoArchive:output_type -> innkeeper.moves.v1.LookIntoArchiveResponse
-	12, // 36: innkeeper.moves.v1.MoveService.GetMove:output_type -> innkeeper.moves.v1.GetMoveResponse
-	21, // 37: innkeeper.moves.v1.MoveService.StartMove:output_type -> innkeeper.moves.v1.StartMoveResponse
-	23, // 38: innkeeper.moves.v1.MoveService.TryAgain:output_type -> innkeeper.moves.v1.TryAgainResponse
-	25, // 39: innkeeper.moves.v1.MoveService.GiveUp:output_type -> innkeeper.moves.v1.GiveUpResponse
-	27, // 40: innkeeper.moves.v1.MoveService.GoLive:output_type -> innkeeper.moves.v1.GoLiveResponse
-	29, // 41: innkeeper.moves.v1.MoveService.DeleteArchive:output_type -> innkeeper.moves.v1.DeleteArchiveResponse
-	34, // [34:42] is the sub-list for method output_type
-	26, // [26:34] is the sub-list for method input_type
-	26, // [26:26] is the sub-list for extension type_name
-	26, // [26:26] is the sub-list for extension extendee
-	0,  // [0:26] is the sub-list for field type_name
+	30, // 9: innkeeper.moves.v1.Move.fetched_at:type_name -> google.protobuf.Timestamp
+	7,  // 10: innkeeper.moves.v1.LookIntoArchiveResponse.move:type_name -> innkeeper.moves.v1.Move
+	10, // 11: innkeeper.moves.v1.GetMoveRequest.choices:type_name -> innkeeper.moves.v1.MoveChoices
+	7,  // 12: innkeeper.moves.v1.GetMoveResponse.move:type_name -> innkeeper.moves.v1.Move
+	10, // 13: innkeeper.moves.v1.GetMoveResponse.choices:type_name -> innkeeper.moves.v1.MoveChoices
+	13, // 14: innkeeper.moves.v1.GetMoveResponse.lines:type_name -> innkeeper.moves.v1.MoveLine
+	14, // 15: innkeeper.moves.v1.GetMoveResponse.report:type_name -> innkeeper.moves.v1.MoveReport
+	14, // 16: innkeeper.moves.v1.GetMoveResponse.again_report:type_name -> innkeeper.moves.v1.MoveReport
+	1,  // 17: innkeeper.moves.v1.MoveLine.part:type_name -> innkeeper.moves.v1.MovePart
+	2,  // 18: innkeeper.moves.v1.MoveLine.word:type_name -> innkeeper.moves.v1.MoveWord
+	16, // 19: innkeeper.moves.v1.MoveReport.left_out:type_name -> innkeeper.moves.v1.MoveLeftOut
+	17, // 20: innkeeper.moves.v1.MoveReport.databases:type_name -> innkeeper.moves.v1.MoveDatabaseReport
+	18, // 21: innkeeper.moves.v1.MoveReport.users:type_name -> innkeeper.moves.v1.MoveUserReport
+	19, // 22: innkeeper.moves.v1.MoveReport.certificates:type_name -> innkeeper.moves.v1.MoveCertificateReport
+	15, // 23: innkeeper.moves.v1.MoveReport.mailboxes:type_name -> innkeeper.moves.v1.MoveMailboxReport
+	10, // 24: innkeeper.moves.v1.StartMoveRequest.choices:type_name -> innkeeper.moves.v1.MoveChoices
+	7,  // 25: innkeeper.moves.v1.StartMoveResponse.move:type_name -> innkeeper.moves.v1.Move
+	7,  // 26: innkeeper.moves.v1.TryAgainResponse.move:type_name -> innkeeper.moves.v1.Move
+	7,  // 27: innkeeper.moves.v1.GoLiveResponse.move:type_name -> innkeeper.moves.v1.Move
+	3,  // 28: innkeeper.moves.v1.MoveService.ListMoves:input_type -> innkeeper.moves.v1.ListMovesRequest
+	8,  // 29: innkeeper.moves.v1.MoveService.LookIntoArchive:input_type -> innkeeper.moves.v1.LookIntoArchiveRequest
+	11, // 30: innkeeper.moves.v1.MoveService.GetMove:input_type -> innkeeper.moves.v1.GetMoveRequest
+	20, // 31: innkeeper.moves.v1.MoveService.StartMove:input_type -> innkeeper.moves.v1.StartMoveRequest
+	22, // 32: innkeeper.moves.v1.MoveService.TryAgain:input_type -> innkeeper.moves.v1.TryAgainRequest
+	24, // 33: innkeeper.moves.v1.MoveService.GiveUp:input_type -> innkeeper.moves.v1.GiveUpRequest
+	26, // 34: innkeeper.moves.v1.MoveService.GoLive:input_type -> innkeeper.moves.v1.GoLiveRequest
+	28, // 35: innkeeper.moves.v1.MoveService.DeleteArchive:input_type -> innkeeper.moves.v1.DeleteArchiveRequest
+	4,  // 36: innkeeper.moves.v1.MoveService.ListMoves:output_type -> innkeeper.moves.v1.ListMovesResponse
+	9,  // 37: innkeeper.moves.v1.MoveService.LookIntoArchive:output_type -> innkeeper.moves.v1.LookIntoArchiveResponse
+	12, // 38: innkeeper.moves.v1.MoveService.GetMove:output_type -> innkeeper.moves.v1.GetMoveResponse
+	21, // 39: innkeeper.moves.v1.MoveService.StartMove:output_type -> innkeeper.moves.v1.StartMoveResponse
+	23, // 40: innkeeper.moves.v1.MoveService.TryAgain:output_type -> innkeeper.moves.v1.TryAgainResponse
+	25, // 41: innkeeper.moves.v1.MoveService.GiveUp:output_type -> innkeeper.moves.v1.GiveUpResponse
+	27, // 42: innkeeper.moves.v1.MoveService.GoLive:output_type -> innkeeper.moves.v1.GoLiveResponse
+	29, // 43: innkeeper.moves.v1.MoveService.DeleteArchive:output_type -> innkeeper.moves.v1.DeleteArchiveResponse
+	36, // [36:44] is the sub-list for method output_type
+	28, // [28:36] is the sub-list for method input_type
+	28, // [28:28] is the sub-list for extension type_name
+	28, // [28:28] is the sub-list for extension extendee
+	0,  // [0:28] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_moves_v1_moves_proto_init() }

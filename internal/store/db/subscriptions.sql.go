@@ -488,7 +488,7 @@ func (q *Queries) ListSubscriptions(ctx context.Context, arg ListSubscriptionsPa
 }
 
 const lockProjectsWithProduct = `-- name: LockProjectsWithProduct :many
-SELECT id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held, disk_bytes, customer_id, plan_id, domains_added, domains_since, suspended_at, suspended_by, suspended_for, subscription_id, ended_with, old_home FROM hosting_accounts WHERE id IN (SELECT s.account_id FROM subscriptions s WHERE s.product_id = $1 AND s.ended_at IS NULL)
+SELECT id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held, disk_bytes, customer_id, plan_id, domains_added, domains_since, suspended_at, suspended_by, suspended_for, subscription_id, ended_with, old_home, arriving FROM hosting_accounts WHERE id IN (SELECT s.account_id FROM subscriptions s WHERE s.product_id = $1 AND s.ended_at IS NULL)
 ORDER BY id FOR UPDATE
 `
 
@@ -536,6 +536,7 @@ func (q *Queries) LockProjectsWithProduct(ctx context.Context, productID uuid.UU
 			&i.SubscriptionID,
 			&i.EndedWith,
 			&i.OldHome,
+			&i.Arriving,
 		); err != nil {
 			return nil, err
 		}
@@ -620,7 +621,7 @@ func (q *Queries) ProductsOfProject(ctx context.Context, accountID uuid.UUID) ([
 }
 
 const projectOfSubscription = `-- name: ProjectOfSubscription :one
-SELECT id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held, disk_bytes, customer_id, plan_id, domains_added, domains_since, suspended_at, suspended_by, suspended_for, subscription_id, ended_with, old_home FROM hosting_accounts WHERE subscription_id = $1::uuid AND removed_at IS NULL
+SELECT id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held, disk_bytes, customer_id, plan_id, domains_added, domains_since, suspended_at, suspended_by, suspended_for, subscription_id, ended_with, old_home, arriving FROM hosting_accounts WHERE subscription_id = $1::uuid AND removed_at IS NULL
 `
 
 func (q *Queries) ProjectOfSubscription(ctx context.Context, subscriptionID uuid.UUID) (HostingAccount, error) {
@@ -660,6 +661,7 @@ func (q *Queries) ProjectOfSubscription(ctx context.Context, subscriptionID uuid
 		&i.SubscriptionID,
 		&i.EndedWith,
 		&i.OldHome,
+		&i.Arriving,
 	)
 	return i, err
 }

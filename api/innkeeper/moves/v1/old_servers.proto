@@ -1,0 +1,322 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.moves.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/moves/v1/moves.proto";
+import "innkeeper/options/v1/options.proto";
+
+// OldServerService brings the accounts of a running server here (ADR-0063). A server
+// here reaches the old one over SSH, as root, with a key of its own. Each account that is
+// chosen becomes a move of the MoveService, and waits for its turn. It is for owners and
+// administrators, and for no programs.
+service OldServerService {
+  // ListOldServers returns the old servers, without what is on them.
+  rpc ListOldServers(ListOldServersRequest) returns (ListOldServersResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "nodes.manage";
+  }
+  // ConnectOldServer writes an old server down, makes the key for it, and asks who answers
+  // there. If nobody does, the old server says so, and MeetOldServer asks again.
+  rpc ConnectOldServer(ConnectOldServerRequest) returns (ConnectOldServerResponse) {
+    option (innkeeper.options.v1.permission) = "nodes.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // MeetOldServer asks again who answers there. Another host key than before has to be
+  // compared anew.
+  rpc MeetOldServer(MeetOldServerRequest) returns (MeetOldServerResponse) {
+    option (innkeeper.options.v1.permission) = "nodes.manage";
+  }
+  // ConfirmOldServer says that somebody compared the fingerprint, and has the list made.
+  // It fails with FailedPrecondition if it is another one by now.
+  rpc ConfirmOldServer(ConfirmOldServerRequest) returns (ConfirmOldServerResponse) {
+    option (innkeeper.options.v1.permission) = "nodes.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // LookAtOldServer brings the list of what is there up to date.
+  rpc LookAtOldServer(LookAtOldServerRequest) returns (LookAtOldServerResponse) {
+    option (innkeeper.options.v1.permission) = "nodes.manage";
+  }
+  // GetOldServer returns an old server with its accounts and packages.
+  rpc GetOldServer(GetOldServerRequest) returns (GetOldServerResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "nodes.manage";
+  }
+  // ChangeOldServer changes how accounts are fetched.
+  rpc ChangeOldServer(ChangeOldServerRequest) returns (ChangeOldServerResponse) {
+    option (innkeeper.options.v1.permission) = "nodes.manage";
+  }
+  // ChoosePlan says which plan the accounts of a package get here.
+  rpc ChoosePlan(ChoosePlanRequest) returns (ChoosePlanResponse) {
+    option (innkeeper.options.v1.permission) = "nodes.manage";
+  }
+  // MakePlans makes a plan for each of these packages, with the same limits, and chooses
+  // it. A plan that has the package's name already is chosen as it is.
+  rpc MakePlans(MakePlansRequest) returns (MakePlansResponse) {
+    option (innkeeper.options.v1.permission) = "plans.manage";
+  }
+  // BringAccounts puts accounts into the queue. One that is here already, or on its way,
+  // is left out.
+  rpc BringAccounts(BringAccountsRequest) returns (BringAccountsResponse) {
+    option (innkeeper.options.v1.permission) = "nodes.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // FetchChanges puts accounts that are here, and not live yet, into the queue again: their
+  // projects get what has changed over there.
+  rpc FetchChanges(FetchChangesRequest) returns (FetchChangesResponse) {
+    option (innkeeper.options.v1.permission) = "nodes.manage";
+  }
+  // ForgetOldServer removes the key for an old server. Projects that came from there stay,
+  // and nothing is fetched for them any more. It fails with FailedPrecondition while
+  // something is under way.
+  rpc ForgetOldServer(ForgetOldServerRequest) returns (ForgetOldServerResponse) {
+    option (innkeeper.options.v1.permission) = "nodes.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+}
+
+// OldServerTrouble is what is wrong with the way to an old server.
+enum OldServerTrouble {
+  OLD_SERVER_TROUBLE_UNSPECIFIED = 0;
+  // Nothing answers there, or nothing that speaks SSH. It is tried again by itself.
+  OLD_SERVER_TROUBLE_AWAY = 1;
+  // Another host key than the one that was compared.
+  OLD_SERVER_TROUBLE_OTHER = 2;
+  // Our line is not in its place there.
+  OLD_SERVER_TROUBLE_NOT_LET_IN = 3;
+  // There is no cPanel.
+  OLD_SERVER_TROUBLE_NO_PANEL = 4;
+  OLD_SERVER_TROUBLE_ELSE = 5;
+  // There is no room here for the next account.
+  OLD_SERVER_TROUBLE_NO_ROOM = 6;
+}
+
+message OldServer {
+  string id = 1;
+  // The server here that reaches it, and that its accounts come to.
+  string node_id = 2;
+  string node_name = 3;
+  string host = 4;
+  uint32 port = 5;
+  // The line for /root/.ssh/authorized_keys over there. The key works from our address
+  // alone, if that is known, and opens no tunnels.
+  string key_line = 6;
+  // The fingerprint of its host key, such as SHA256:…, and the key's kind, such as ED25519.
+  // Empty until it has answered.
+  string fingerprint = 7;
+  string key_kind = 8;
+  // What answers there, such as OpenSSH_8.0.
+  string software = 9;
+  // When somebody compared the fingerprint; not set before that.
+  google.protobuf.Timestamp confirmed_at = 10;
+  OldServerTrouble trouble = 11;
+  // What is wrong, as sentences.
+  string problem = 12;
+  // The list is being made. looked_at is when it was made last.
+  bool looking = 13;
+  google.protobuf.Timestamp looked_at = 14;
+  // Such as "cPanel 11.130.0.12" and "AlmaLinux 8.10".
+  string panel = 15;
+  string system = 16;
+  uint32 accounts = 17;
+  // How many accounts are fetched at once: 1 to 5.
+  uint32 at_once = 18;
+  // How fast, for all together; 0 for as fast as it goes.
+  uint32 megabytes_per_second = 19;
+  // Nothing new begins.
+  bool paused = 20;
+  // What has changed is fetched each night, for all projects that are not live.
+  bool nightly = 21;
+  // How many of its accounts are in each state.
+  repeated OldServerCount counts = 22;
+}
+
+message OldServerCount {
+  MoveState state = 1;
+  uint32 accounts = 2;
+}
+
+message ListOldServersRequest {}
+
+message ListOldServersResponse {
+  repeated OldServer servers = 1;
+}
+
+message ConnectOldServerRequest {
+  string node_id = 1;
+  // A name or an address.
+  string host = 2;
+  // 0 for 22.
+  uint32 port = 3;
+}
+
+message ConnectOldServerResponse {
+  OldServer server = 1;
+}
+
+message MeetOldServerRequest {
+  string id = 1;
+}
+
+message MeetOldServerResponse {
+  OldServer server = 1;
+}
+
+message ConfirmOldServerRequest {
+  string id = 1;
+  // The one that somebody compared.
+  string fingerprint = 2;
+}
+
+message ConfirmOldServerResponse {
+  OldServer server = 1;
+}
+
+message LookAtOldServerRequest {
+  string id = 1;
+}
+
+message LookAtOldServerResponse {
+  OldServer server = 1;
+}
+
+message GetOldServerRequest {
+  string id = 1;
+}
+
+message GetOldServerResponse {
+  OldServer server = 1;
+  // By name.
+  repeated OldAccount accounts = 2;
+  repeated OldPackage packages = 3;
+  repeated OldSpace spaces = 4;
+  // What could not be read there.
+  repeated string notes = 5;
+  // How much room there is for projects on our server; not set if it does not say.
+  optional uint64 room_bytes = 6;
+}
+
+// OldAccount is an account on an old server.
+message OldAccount {
+  string user = 1;
+  string domain = 2;
+  // All others, with subdomains.
+  repeated string domains = 3;
+  // Empty for none.
+  string package = 4;
+  // root, or a reseller's account.
+  string owner = 5;
+  // What it takes on the disk, with mail and databases, and how much it may take; 0 for no
+  // limit.
+  uint64 bytes = 6;
+  uint64 limit_bytes = 7;
+  bool suspended = 8;
+  repeated string php_versions = 9;
+  // How many accounts it owns as a reseller.
+  uint32 owns = 10;
+  // What will make trouble, or has to be known before.
+  repeated OldAccountNote notes = 11;
+  // What became of it here; not set for nothing yet.
+  Move move = 12;
+}
+
+message OldAccountNote {
+  OldAccountNoteKind kind = 1;
+  // As a sentence.
+  string text = 2;
+}
+
+enum OldAccountNoteKind {
+  OLD_ACCOUNT_NOTE_KIND_UNSPECIFIED = 0;
+  // Somebody will have to decide something.
+  OLD_ACCOUNT_NOTE_KIND_DECIDE = 1;
+  // Something changes, or does not come along.
+  OLD_ACCOUNT_NOTE_KIND_KNOW = 2;
+}
+
+// OldPackage is what the host sells there, with how many accounts have it.
+message OldPackage {
+  string name = 1;
+  uint32 accounts = 2;
+  // -1 for no limit, for each of them.
+  int64 disk_megabytes = 3;
+  int64 traffic_megabytes = 4;
+  int64 addon_domains = 5;
+  int64 mailboxes = 6;
+  int64 databases = 7;
+  // What was chosen: a plan, or none. Before that, both are empty.
+  string plan_id = 8;
+  string plan_name = 9;
+  bool without_plan = 10;
+}
+
+message OldSpace {
+  string folder = 1;
+  uint64 bytes = 2;
+  uint64 free_bytes = 3;
+}
+
+message ChangeOldServerRequest {
+  string id = 1;
+  // 1 to 5.
+  uint32 at_once = 2;
+  // 0 for as fast as it goes.
+  uint32 megabytes_per_second = 3;
+  bool paused = 4;
+  bool nightly = 5;
+}
+
+message ChangeOldServerResponse {
+  OldServer server = 1;
+}
+
+message ChoosePlanRequest {
+  string id = 1;
+  string package = 2;
+  // Empty for none.
+  string plan_id = 3;
+}
+
+message ChoosePlanResponse {}
+
+message MakePlansRequest {
+  string id = 1;
+  repeated string packages = 2;
+}
+
+message MakePlansResponse {
+  // The plans that were made; the others were there.
+  repeated string plan_names = 1;
+}
+
+message BringAccountsRequest {
+  string id = 1;
+  repeated string users = 2;
+  // For all of them. Empty for projects of the host's own, which can be given to customers
+  // later.
+  string customer_id = 3;
+  // The time zone of the jobs' times, such as Europe/Paris; empty for UTC.
+  string time_zone = 4;
+}
+
+message BringAccountsResponse {
+  // Those that were put into the queue.
+  repeated string users = 1;
+}
+
+message FetchChangesRequest {
+  string id = 1;
+  repeated string users = 2;
+}
+
+message FetchChangesResponse {
+  repeated string users = 1;
+}
+
+message ForgetOldServerRequest {
+  string id = 1;
+}
+
+message ForgetOldServerResponse {}

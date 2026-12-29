@@ -3271,6 +3271,8 @@ message OldServer {
   // Its host key, as authorized_keys has keys, which somebody compared. With any other, the
   // agent goes no further.
   string host_key = 4;
+  // How fast what is there may come, for all accounts together; 0 for as fast as it goes.
+  uint64 bytes_per_second = 5;
 }
 
 // OldServerTrouble is what is wrong with the way to an old server.

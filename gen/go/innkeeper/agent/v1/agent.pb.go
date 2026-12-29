@@ -23224,9 +23224,11 @@ type OldServer struct {
 	Port uint32 `protobuf:"varint,3,opt,name=port,proto3" json:"port,omitempty"`
 	// Its host key, as authorized_keys has keys, which somebody compared. With any other, the
 	// agent goes no further.
-	HostKey       string `protobuf:"bytes,4,opt,name=host_key,json=hostKey,proto3" json:"host_key,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	HostKey string `protobuf:"bytes,4,opt,name=host_key,json=hostKey,proto3" json:"host_key,omitempty"`
+	// How fast what is there may come, for all accounts together; 0 for as fast as it goes.
+	BytesPerSecond uint64 `protobuf:"varint,5,opt,name=bytes_per_second,json=bytesPerSecond,proto3" json:"bytes_per_second,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *OldServer) Reset() {
@@ -23285,6 +23287,13 @@ func (x *OldServer) GetHostKey() string {
 		return x.HostKey
 	}
 	return ""
+}
+
+func (x *OldServer) GetBytesPerSecond() uint64 {
+	if x != nil {
+		return x.BytesPerSecond
+	}
+	return 0
 }
 
 // MeetOldServerRequest asks who an old server is, and for the key that has to be let in
@@ -25335,12 +25344,13 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\aaccount\x18\x01 \x01(\tR\aaccount\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x02 \x01(\tR\tsessionId\"\x17\n" +
-	"\x15EndFtpSessionResponse\"^\n" +
+	"\x15EndFtpSessionResponse\"\x88\x01\n" +
 	"\tOldServer\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04host\x18\x02 \x01(\tR\x04host\x12\x12\n" +
 	"\x04port\x18\x03 \x01(\rR\x04port\x12\x19\n" +
-	"\bhost_key\x18\x04 \x01(\tR\ahostKey\"M\n" +
+	"\bhost_key\x18\x04 \x01(\tR\ahostKey\x12(\n" +
+	"\x10bytes_per_second\x18\x05 \x01(\x04R\x0ebytesPerSecond\"M\n" +
 	"\x14MeetOldServerRequest\x125\n" +
 	"\x06server\x18\x01 \x01(\v2\x1d.innkeeper.agent.v1.OldServerR\x06server\"\xce\x01\n" +
 	"\x15MeetOldServerResponse\x12\x18\n" +

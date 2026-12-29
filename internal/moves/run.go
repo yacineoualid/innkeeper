@@ -3,6 +3,7 @@
 package moves
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"slices"
@@ -53,19 +54,23 @@ func (s *Service) Run(ctx context.Context) {
 // step asks each server for what is new of its looks and moves, and begins those
 // that wait. It reports whether something goes on.
 func (s *Service) step(ctx context.Context) (bool, error) {
+	waiting, queued := s.stepQueue(ctx)
 	open, err := s.store.Queries().OpenMoves(ctx)
 	if err != nil {
-		return false, err
+		return false, errors.Join(queued, err)
 	}
-	var errs []error
+	errs := []error{queued}
 	for _, r := range open {
-		if r.Move.State == stateLooking {
+		switch r.Move.State {
+		case stateLooking:
 			errs = append(errs, s.stepLook(ctx, r.Move))
-		} else {
+		case stateLooked:
+			errs = append(errs, s.stepBegin(ctx, r.Move))
+		default:
 			errs = append(errs, s.stepMove(ctx, r.Move, r.ProjectName))
 		}
 	}
-	return len(open) > 0, errors.Join(errs...)
+	return waiting || len(open) > 0, errors.Join(errs...)
 }
 
 // ask asks for something, and reports an answer that says no. A server that is
@@ -85,12 +90,28 @@ func (s *Service) stepLook(ctx context.Context, m db.Move) error {
 		_, err := q.FinishLook(ctx, p)
 		return err
 	}
-	unusable := func(why string) error { return end(db.FinishLookParams{State: stateUnusable, Problem: sentence(why)}) }
-	if now.Sub(m.CreatedAt) > lookLostAfter {
+	unusable := func(why string) error {
+		if m.AccountID != nil {
+			return s.finish(ctx, m, &agentv1.MoveResult{Problem: sentence(why)})
+		}
+		return end(db.FinishLookParams{State: stateUnusable, Problem: sentence(why)})
+	}
+	if now.Sub(*cmp.Or(m.TurnAt, &m.CreatedAt)) > lookLostAfter {
 		return unusable("the server did not say what is in it for a day")
 	}
 	if m.AskedAt == nil {
-		resp, bad := s.ask(ctx, m.NodeID, &agentv1.AgentRequest{Body: &agentv1.AgentRequest_StartLook{StartLook: &agentv1.StartLookRequest{Id: m.Attempt.String(), Name: m.Arrival}}})
+		look := &agentv1.StartLookRequest{Id: m.Attempt.String(), Name: m.Arrival}
+		if m.OldUser != "" {
+			from, err := s.oldAccount(ctx, m)
+			if err != nil {
+				return err
+			}
+			if from == nil {
+				return unusable(oldServerForgotten)
+			}
+			look.Name, look.From = "", from
+		}
+		resp, bad := s.ask(ctx, m.NodeID, &agentv1.AgentRequest{Body: &agentv1.AgentRequest_StartLook{StartLook: look}})
 		switch {
 		case bad.GetCode() == agentv1.AgentError_CODE_UNSUPPORTED:
 			return unusable(oldAgent)
@@ -113,7 +134,9 @@ func (s *Service) stepLook(ctx context.Context, m db.Move) error {
 	case got == nil:
 		return nil
 	case !got.GetDone():
-		return q.SetMoveProgress(ctx, db.SetMoveProgressParams{ID: m.ID, Attempt: m.Attempt, BytesRead: int64(got.GetBytesRead()), Bytes: int64(got.GetBytes())}) //nolint:gosec // sizes of files
+		return q.SetMoveProgress(ctx, db.SetMoveProgressParams{ID: m.ID, Attempt: m.Attempt, At: got.GetAt(), BytesRead: int64(got.GetBytesRead()), Bytes: int64(got.GetBytes())}) //nolint:gosec // sizes of files
+	case got.GetProblem() != "" && m.OldServerID != nil && noWay[got.GetTrouble()] != "":
+		return s.waitAgain(ctx, m, got.GetTrouble(), got.GetProblem())
 	case got.GetProblem() != "":
 		return unusable(got.GetProblem())
 	}
@@ -145,7 +168,7 @@ func (s *Service) stepLook(ctx context.Context, m db.Move) error {
 func (s *Service) stepMove(ctx context.Context, m db.Move, project string) error {
 	q, now := s.store.Queries(), s.cfg.Now()
 	fail := func(why string) error { return s.finish(ctx, m, &agentv1.MoveResult{Problem: why}) }
-	if m.StartedAt != nil && now.Sub(*m.StartedAt) > lostAfter {
+	if since := cmp.Or(m.TurnAt, m.StartedAt); since != nil && now.Sub(*since) > lostAfter {
 		return fail("The server has not said for a week what became of it.")
 	}
 	if m.AskedAt == nil {
@@ -154,6 +177,15 @@ func (s *Service) stepMove(ctx context.Context, m db.Move, project string) error
 			return errors.Join(err, fail("What the server was to do cannot be read any longer: give the move up, and look into the archive again."))
 		}
 		req.Id = m.Attempt.String()
+		if m.OldUser != "" {
+			if req.From, err = s.oldAccount(ctx, m); err != nil {
+				return err
+			}
+			if req.GetFrom() == nil {
+				return fail(sentence(oldServerForgotten))
+			}
+			req.Again = m.Again
+		}
 		resp, bad := s.ask(ctx, m.NodeID, &agentv1.AgentRequest{Body: &agentv1.AgentRequest_StartMove{StartMove: req}})
 		switch {
 		case bad.GetCode() == agentv1.AgentError_CODE_UNSUPPORTED:
@@ -194,6 +226,15 @@ func (s *Service) finish(ctx context.Context, m db.Move, got *agentv1.MoveResult
 	if got.GetProblem() != "" {
 		state = stateFailed
 	}
+	var next []byte
+	switch {
+	case state == stateFailed:
+		next = m.OrderSealed
+	case m.OldUser != "":
+		if next, err = s.nextOrder(m, got); err != nil {
+			return err
+		}
+	}
 	filled := false
 	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		if m.AccountID == nil {
@@ -206,7 +247,12 @@ func (s *Service) finish(ctx context.Context, m db.Move, got *agentv1.MoveResult
 		if store.IsNotFound(err) || a.RemovedAt != nil {
 			return q.GiveUpMove(ctx, db.GiveUpMoveParams{ID: m.ID, Now: &now})
 		}
-		n, err := q.FinishMove(ctx, db.FinishMoveParams{ID: m.ID, Attempt: m.Attempt, State: state, Problem: got.GetProblem(), Result: result, Now: &now})
+		var n int64
+		if m.Again {
+			n, err = q.FinishAgain(ctx, db.FinishAgainParams{ID: m.ID, Attempt: m.Attempt, Problem: got.GetProblem(), Result: result, OrderSealed: next, Now: now})
+		} else {
+			n, err = q.FinishMove(ctx, db.FinishMoveParams{ID: m.ID, Attempt: m.Attempt, State: state, Problem: got.GetProblem(), Result: result, OrderSealed: next, Now: now})
+		}
 		if err != nil || n == 0 || state == stateFailed {
 			return err
 		}
@@ -238,7 +284,7 @@ func report(got *agentv1.MoveResult, o order) *movesv1.MoveReport {
 	}
 	for _, d := range got.GetDatabases() {
 		out.Databases = append(out.Databases, &movesv1.MoveDatabaseReport{
-			Engine: d.GetEngine(), Name: d.GetName(), Problem: d.GetProblem(), ExpectedTables: d.GetExpectedTables(), Tables: d.GetTables(), Failed: d.GetFailed(), Errors: d.GetErrors(), Cut: d.GetCut(),
+			Engine: d.GetEngine(), Name: d.GetName(), Problem: d.GetProblem(), ExpectedTables: d.GetExpectedTables(), Tables: d.GetTables(), Failed: d.GetFailed(), Errors: d.GetErrors(), Cut: d.GetCut(), Same: d.GetSame(),
 		})
 	}
 	for _, p := range got.GetPasswords() {
@@ -247,7 +293,7 @@ func report(got *agentv1.MoveResult, o order) *movesv1.MoveReport {
 		}
 	}
 	for _, m := range got.GetMailboxes() {
-		out.Mailboxes = append(out.Mailboxes, &movesv1.MoveMailboxReport{Address: m.GetAddress(), Messages: m.GetMessages(), Bytes: m.GetBytes(), Problem: m.GetProblem()})
+		out.Mailboxes = append(out.Mailboxes, &movesv1.MoveMailboxReport{Address: m.GetAddress(), Messages: m.GetMessages(), Bytes: m.GetBytes(), Problem: m.GetProblem(), NewMessages: m.GetNew()})
 	}
 	for _, name := range o.New {
 		out.Users = append(out.Users, &movesv1.MoveUserReport{Name: name})

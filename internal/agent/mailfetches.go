@@ -183,10 +183,11 @@ func (f *fetches) run(ctx context.Context, o *fetching, t mailfetch.Task) {
 			res.Problem = "It was ended."
 		}
 	}
+	f.log.Info("fetched mail from another server", "account", o.box.Project, "mailbox", o.box.ID, "problem", res.GetProblem(), "messages", res.GetMessages(), "took", time.Since(began).Round(time.Second))
+	// Last of all: whoever hears of it may count on nothing going on any more.
 	f.mu.Lock()
 	o.result = res
 	f.mu.Unlock()
-	f.log.Info("fetched mail from another server", "account", o.box.Project, "mailbox", o.box.ID, "problem", res.GetProblem(), "messages", res.GetMessages(), "took", time.Since(began).Round(time.Second))
 }
 
 func (f *fetches) bring(ctx context.Context, o *fetching, t mailfetch.Task) (*agentv1.FetchResult, error) {
