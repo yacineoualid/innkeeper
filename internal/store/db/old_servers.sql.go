@@ -349,7 +349,7 @@ func (q *Queries) HoldMoves(ctx context.Context) error {
 const insertOldMove = `-- name: InsertOldMove :one
 INSERT INTO moves (node_id, arrival, state, old_server_id, old_user, by_itself, choices, account_name, domain, created_by, created_at)
 VALUES ($1, $2::text, 'waiting', $3, $2::text, true, $4, $2::text, $5, $6, $7)
-RETURNING id, node_id, arrival, state, problem, attempt, asked_at, at, bytes_read, bytes, account_name, domain, manifest, contents_sealed, order_sealed, choices, lines, result, account_id, sites, jobs, created_by, created_at, started_at, ended_at, live_at, old_server_id, old_user, by_itself, again, again_result, turn_at, fetched_at, had_sealed, changes
+RETURNING id, node_id, arrival, state, problem, attempt, asked_at, at, bytes_read, bytes, account_name, domain, manifest, contents_sealed, order_sealed, choices, lines, result, account_id, sites, jobs, created_by, created_at, started_at, ended_at, live_at, old_server_id, old_user, by_itself, again, again_result, turn_at, fetched_at, had_sealed, changes, brought_id, into_id, giving_up, had_domain
 `
 
 type InsertOldMoveParams struct {
@@ -409,6 +409,10 @@ func (q *Queries) InsertOldMove(ctx context.Context, arg InsertOldMoveParams) (M
 		&i.FetchedAt,
 		&i.HadSealed,
 		&i.Changes,
+		&i.BroughtID,
+		&i.IntoID,
+		&i.GivingUp,
+		&i.HadDomain,
 	)
 	return i, err
 }
@@ -626,7 +630,7 @@ func (q *Queries) MetOldServer(ctx context.Context, arg MetOldServerParams) erro
 }
 
 const nextOldMove = `-- name: NextOldMove :one
-SELECT id, node_id, arrival, state, problem, attempt, asked_at, at, bytes_read, bytes, account_name, domain, manifest, contents_sealed, order_sealed, choices, lines, result, account_id, sites, jobs, created_by, created_at, started_at, ended_at, live_at, old_server_id, old_user, by_itself, again, again_result, turn_at, fetched_at, had_sealed, changes FROM moves WHERE old_server_id = $1 AND state = 'waiting' ORDER BY again, created_at, old_user LIMIT 1 FOR UPDATE
+SELECT id, node_id, arrival, state, problem, attempt, asked_at, at, bytes_read, bytes, account_name, domain, manifest, contents_sealed, order_sealed, choices, lines, result, account_id, sites, jobs, created_by, created_at, started_at, ended_at, live_at, old_server_id, old_user, by_itself, again, again_result, turn_at, fetched_at, had_sealed, changes, brought_id, into_id, giving_up, had_domain FROM moves WHERE old_server_id = $1 AND state = 'waiting' ORDER BY again, created_at, old_user LIMIT 1 FOR UPDATE
 `
 
 // First those that have never been here, then the ones that wait longest.
@@ -669,6 +673,10 @@ func (q *Queries) NextOldMove(ctx context.Context, oldServerID *uuid.UUID) (Move
 		&i.FetchedAt,
 		&i.HadSealed,
 		&i.Changes,
+		&i.BroughtID,
+		&i.IntoID,
+		&i.GivingUp,
+		&i.HadDomain,
 	)
 	return i, err
 }

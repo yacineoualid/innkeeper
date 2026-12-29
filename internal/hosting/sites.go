@@ -782,7 +782,7 @@ func (h siteHandler) insertDomains(ctx context.Context, tx pgx.Tx, q *db.Queries
 		}
 	}
 	p, _ := auth.PrincipalFrom(ctx)
-	if err := plans.TakeDomains(ctx, q, a, more, p != nil && p.Can(auth.PermProjectsManage), now); err != nil {
+	if err := plans.TakeDomains(ctx, q, a, more, p != nil && p.Can(auth.PermProjectsManage) || ctx.Value(accountComes{}) != nil, now); err != nil {
 		return err
 	}
 	for _, d := range domains {

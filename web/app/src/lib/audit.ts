@@ -273,6 +273,8 @@ const actions: Record<string, string> = {
   "moves.given_up": "Move given up",
   "moves.went_live": "Moved project went live",
   "moves.compared": "Moved projects to be compared with the old server",
+  "moves.archive_brought": "Site brought by its customer",
+  "moves.bring_settings_changed": "Whether customers bring their sites changed",
   "moves.comparison_accepted": "What is worse on this server accepted",
   "moves.switch_wanted": "Switch of accounts ordered",
   "moves.switch_cancelled": "Switch of accounts cancelled",

@@ -159,6 +159,11 @@ message Move {
   Comparison comparison = 22;
   // How far its switch is (SwitchService); not set if nobody ever wanted one.
   Switch switch = 23;
+  // A customer brought it, for a project of theirs (BringService): archive is the name of
+  // their file, and project_id is there from the beginning.
+  bool brought = 24;
+  // It was given up, and the project is being emptied.
+  bool giving_up = 25;
 }
 
 message LookIntoArchiveRequest {

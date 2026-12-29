@@ -98,6 +98,7 @@ func (s *Service) Register(server *connect.Server) {
 	movesv1connect.RegisterMoveServiceHandler(server, s)
 	movesv1connect.RegisterOldServerServiceHandler(server, oldServers{s})
 	movesv1connect.RegisterSwitchServiceHandler(server, switches{s})
+	movesv1connect.RegisterBringServiceHandler(server, bringing{Service: s, seen: &seenDomains{}})
 }
 
 // The states of a move, as the database has them.
@@ -194,8 +195,11 @@ func (s *Service) ListMoves(ctx context.Context, _ *movesv1.ListMovesRequest) (*
 			Id: r.ID.String(), NodeId: r.NodeID.String(), Archive: r.Arrival, State: stateMessages[r.State], Problem: r.Problem, AccountName: r.AccountName, Domain: r.Domain,
 			ProjectId: idOf(r.AccountID), ProjectName: r.ProjectName, ProjectRemoved: r.ProjectRemoved, BytesRead: uint64(r.BytesRead), Bytes: uint64(r.Bytes), At: r.At, //nolint:gosec // never negative
 			CreatedAt: timestamppb.New(r.CreatedAt), StartedAt: timeOf(r.StartedAt), EndedAt: timeOf(r.EndedAt), LiveAt: timeOf(r.LiveAt),
-			OldServerId: idOf(r.OldServerID), OldServerHost: r.OldServerHost, Again: r.Again, FetchedAt: timeOf(r.FetchedAt),
+			OldServerId: idOf(r.OldServerID), OldServerHost: r.OldServerHost, Again: r.Again, FetchedAt: timeOf(r.FetchedAt), GivingUp: r.GivingUp,
 		})
+		if m := out.GetMoves()[len(out.GetMoves())-1]; r.IntoID != nil {
+			m.Brought, m.Archive, m.ProjectId = true, r.BroughtName, r.IntoID.String()
+		}
 	}
 	if err := errors.Join(s.comparisons(ctx, out.GetMoves()...), s.switchesOf(ctx, out.GetMoves()...)); err != nil {
 		return nil, s.fail(ctx, "list how moves compare", err)
@@ -334,12 +338,16 @@ func (s *Service) one(ctx context.Context, id uuid.UUID) (*movesv1.Move, error) 
 
 func moveMessage(r db.GetMoveRow) *movesv1.Move {
 	m := r.Move
-	return &movesv1.Move{
+	out := &movesv1.Move{
 		Id: m.ID.String(), NodeId: m.NodeID.String(), Archive: m.Arrival, State: stateMessages[m.State], Problem: m.Problem, AccountName: m.AccountName, Domain: m.Domain,
 		ProjectId: idOf(m.AccountID), ProjectName: r.ProjectName, ProjectRemoved: r.ProjectRemoved, BytesRead: uint64(m.BytesRead), Bytes: uint64(m.Bytes), At: m.At, //nolint:gosec // never negative
 		CreatedAt: timestamppb.New(m.CreatedAt), StartedAt: timeOf(m.StartedAt), EndedAt: timeOf(m.EndedAt), LiveAt: timeOf(m.LiveAt),
-		OldServerId: idOf(m.OldServerID), OldServerHost: r.OldServerHost, Again: m.Again, FetchedAt: timeOf(m.FetchedAt),
+		OldServerId: idOf(m.OldServerID), OldServerHost: r.OldServerHost, Again: m.Again, FetchedAt: timeOf(m.FetchedAt), GivingUp: m.GivingUp,
 	}
+	if m.IntoID != nil {
+		out.Brought, out.Archive, out.ProjectId = true, r.BroughtName, m.IntoID.String()
+	}
+	return out
 }
 
 func contentsAAD(id uuid.UUID) []byte { return []byte("innkeeper/move/" + id.String()) }
@@ -417,8 +425,23 @@ func choices(c *movesv1.MoveChoices) (chosen, error) {
 // plan makes the list for choices, with what is so now on a server, and with what the
 // project has already; nil if there is none.
 func (s *Service) plan(ctx context.Context, q *db.Queries, node uuid.UUID, a archived, c chosen, had *plan.Had) (*plan.Plan, error) {
+	return s.planFor(ctx, q, node, a, c, had, nil)
+}
+
+// into is an empty project that an account is to fill. Unless somebody of the staff asks, whoever
+// reads the list is not told what others here have.
+type into struct {
+	project db.HostingAccount
+	staff   bool
+}
+
+func (s *Service) planFor(ctx context.Context, q *db.Queries, node uuid.UUID, a archived, c chosen, had *plan.Had, to *into) (*plan.Plan, error) {
 	f := plan.Facts{Now: s.cfg.Now(), Had: had}
-	if err := s.cfg.Projects.PlanFacts(ctx, q, c.plan, &f); err != nil {
+	facts := func() error { return s.cfg.Projects.PlanFacts(ctx, q, c.plan, &f) }
+	if to != nil {
+		facts = func() error { return s.cfg.Projects.ProjectFacts(ctx, q, to.project, &f) }
+	}
+	if err := facts(); err != nil {
 		return nil, err
 	}
 	if had != nil {
@@ -428,6 +451,7 @@ func (s *Service) plan(ctx context.Context, q *db.Queries, node uuid.UUID, a arc
 	if f.ProjectTaken, err = q.ProjectNameTaken(ctx, cmp.Or(c.message.GetProjectName(), a.manifest.Account.User)); err != nil {
 		return nil, err
 	}
+	f.ProjectTaken = f.ProjectTaken && to == nil
 	if f.NameServers, err = s.cfg.Projects.HaveNameServers(ctx, q); err != nil {
 		return nil, err
 	}
@@ -447,9 +471,14 @@ func (s *Service) plan(ctx context.Context, q *db.Queries, node uuid.UUID, a arc
 		return nil, err
 	}
 	var asked error
+	where := hosting.Comer{Customer: c.customer}
+	if to != nil {
+		where.Project, where.Quiet = to.project.Name, !to.staff
+	}
+	f.Customer = where.Quiet
 	whose := func(forMail bool) func(string) string {
 		return func(d string) string {
-			why, err := s.cfg.Projects.WhatStands(ctx, q, c.customer, d, forMail)
+			why, err := s.cfg.Projects.WhatStands(ctx, q, where, d, forMail)
 			asked = errors.Join(asked, err)
 			return why
 		}
@@ -499,7 +528,15 @@ func (s *Service) GetMove(ctx context.Context, req *movesv1.GetMoveRequest) (*mo
 	if err != nil {
 		return nil, s.fail(ctx, "read an archive", err)
 	}
-	p, err := s.plan(ctx, s.store.Queries(), r.Move.NodeID, a, c, nil)
+	var to *into
+	if r.Move.IntoID != nil {
+		project, err := s.store.Queries().GetHostingAccount(ctx, *r.Move.IntoID)
+		if err != nil {
+			return nil, s.fail(ctx, "read the project of a move", err)
+		}
+		to, c.customer, c.message.ProjectName = &into{project: project, staff: true}, project.CustomerID, project.Name
+	}
+	p, err := s.planFor(ctx, s.store.Queries(), r.Move.NodeID, a, c, nil, to)
 	if err != nil {
 		return nil, s.fail(ctx, "make the list of a move", err)
 	}
@@ -604,6 +641,9 @@ func (s *Service) StartMove(ctx context.Context, req *movesv1.StartMoveRequest) 
 		if m.State != stateLooked || m.AccountID != nil {
 			return connect.NewError(connect.CodeFailedPrecondition, "the list of this archive is not there, or it was moved already")
 		}
+		if m.BroughtID != nil {
+			return errBringsNow
+		}
 		a, err := s.archived(m)
 		if err != nil {
 			return err
@@ -681,6 +721,9 @@ func (s *Service) order(m db.Move, what *plan.Plan, boxes []hosting.LandedBox) (
 	req := &agentv1.StartMoveRequest{Name: m.Arrival, Account: what.Project, OldHome: what.OldHome, Bytes: what.Bytes, Certificates: what.Certificates}
 	if m.OldUser != "" {
 		req.Name = "" // see ofServer
+	}
+	if m.BroughtID != nil {
+		req.Name, req.Uploaded = "", m.BroughtID.String()
 	}
 	for _, d := range what.Databases {
 		req.Databases = append(req.Databases, &agentv1.MoveDatabase{Engine: d.Engine, Name: d.From, To: d.Name})
@@ -789,6 +832,9 @@ func (s *Service) TryAgain(ctx context.Context, req *movesv1.TryAgainRequest) (*
 			if a.RemovedAt != nil {
 				return connect.NewError(connect.CodeFailedPrecondition, "its project was removed: give the move up, and look into the archive again")
 			}
+			if m.BroughtID != nil {
+				return errBringsNow
+			}
 			id = m.ID
 			if m.OldServerID != nil {
 				return q.QueueMoveAgain(ctx, m.ID)
@@ -807,6 +853,9 @@ func (s *Service) TryAgain(ctx context.Context, req *movesv1.TryAgainRequest) (*
 
 // GiveUp implements movesv1connect.MoveServiceHandler.
 func (s *Service) GiveUp(ctx context.Context, req *movesv1.GiveUpRequest) (*movesv1.GiveUpResponse, error) {
+	if done, err := s.giveUpBrought(ctx, req.GetId()); done || err != nil {
+		return &movesv1.GiveUpResponse{}, err
+	}
 	var gone db.Move
 	err := s.change(ctx, req.GetId(), "give a move up", audit.ActionMoveGivenUp, "a move that is live is not given up: remove the project instead",
 		[]string{stateWaiting, stateLooking, stateLooked, stateUnusable, stateMoving, stateFailed, stateMoved},
@@ -838,6 +887,9 @@ func (s *Service) GoLive(ctx context.Context, req *movesv1.GoLiveRequest) (*move
 	var id uuid.UUID
 	err := s.change(ctx, req.GetId(), "have a project go live", audit.ActionMoveLive, "only an account that is here whole can go live, and not while its changes are fetched", []string{stateMoved, stateWaiting},
 		func(tx pgx.Tx, q *db.Queries, m db.Move, a db.HostingAccount, p *auth.Principal, ip netip.Addr, now time.Time) error {
+			if m.BroughtID != nil {
+				return errBringsNow
+			}
 			if m.State == stateWaiting && !m.Again {
 				return connect.NewError(connect.CodeFailedPrecondition, "only an account that is here whole can go live")
 			}

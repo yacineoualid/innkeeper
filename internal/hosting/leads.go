@@ -43,6 +43,9 @@ type Ends struct {
 	// Old and OldHosts are what the old server is known by.
 	Old      []netip.Addr
 	OldHosts []string
+	// All says that the records of a domain are looked for although it has the old server's
+	// name servers: whoever has it changes them there.
+	All bool
 }
 
 func (e Ends) of(addresses []netip.Addr) Place {
@@ -112,7 +115,7 @@ func (s *Service) LookAtDomain(ctx context.Context, name string, hosts []string,
 	}
 	wg.Go(func() { out.Servers, out.NameServers = s.serversOf(ctx, name, e, resolve) })
 	wg.Wait()
-	if out.Servers != PlaceElse {
+	if out.Servers != PlaceElse && (out.Servers != PlaceOld || !e.All) {
 		return out
 	}
 	now := s.cfg.Now()

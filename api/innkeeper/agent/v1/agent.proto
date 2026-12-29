@@ -730,6 +730,7 @@ message AgentRequest {
     StartOldTaskRequest start_old_task = 81;
     ReadOldTaskRequest read_old_task = 82;
     CountWrittenRequest count_written = 83;
+    UploadArchiveRequest upload_archive = 84;
   }
 }
 
@@ -811,6 +812,7 @@ message AgentResponse {
     StartOldTaskResponse start_old_task = 81;
     ReadOldTaskResponse read_old_task = 82;
     CountWrittenResponse count_written = 83;
+    UploadArchiveResponse upload_archive = 84;
   }
 }
 
@@ -2990,6 +2992,27 @@ message StartLookRequest {
   // The account of a running server. It is packed there first, without its home, and comes
   // here, where a move finds it.
   OldAccount from = 3;
+  // The ID of an archive that a customer uploaded (UploadArchiveRequest), instead of a name.
+  string uploaded = 4;
+}
+
+// UploadArchiveRequest brings a part of an archive that a customer uploads (ADR-0066). The
+// parts come one after the other. What is there stays through restarts, and says where to
+// go on. The answer is FAILED if the server has no room for the whole.
+message UploadArchiveRequest {
+  // The archive's, a UUID.
+  string id = 1;
+  // How large it is as a whole.
+  uint64 size = 2;
+  // Where this part begins. If that is not where the server is, nothing is written.
+  uint64 offset = 3;
+  // At most 512 KiB. Empty to only ask how much is there.
+  bytes data = 4;
+}
+
+message UploadArchiveResponse {
+  // How much of it is there now.
+  uint64 have = 1;
 }
 
 // OldAccount is an account on a running server with others of its kind.
@@ -3067,6 +3090,10 @@ message StartMoveRequest {
   // password that is known. They are changed in files with a site's settings: those that
   // have one of these users with its password (ADR-0066). Empty if no name changes.
   repeated MoveName names = 13;
+  // The ID of an archive that a customer uploaded, instead of a name.
+  string uploaded = 14;
+  // Nothing comes. The project's home is emptied, as somebody gave a move up.
+  bool nothing = 15;
 }
 
 message MoveName {
@@ -3266,6 +3293,9 @@ message DeleteArrivalRequest {
   string name = 1;
   // What a look fetched of the account of a running server.
   OldAccount from = 2;
+  // The ID of an archive that a customer uploaded, whole or not. One that is not there
+  // counts as deleted.
+  string uploaded = 3;
 }
 
 message DeleteArrivalResponse {}

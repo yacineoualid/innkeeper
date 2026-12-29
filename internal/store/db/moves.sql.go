@@ -295,11 +295,13 @@ func (q *Queries) ForgetLook(ctx context.Context, arg ForgetLookParams) error {
 }
 
 const getMove = `-- name: GetMove :one
-SELECT m.id, m.node_id, m.arrival, m.state, m.problem, m.attempt, m.asked_at, m.at, m.bytes_read, m.bytes, m.account_name, m.domain, m.manifest, m.contents_sealed, m.order_sealed, m.choices, m.lines, m.result, m.account_id, m.sites, m.jobs, m.created_by, m.created_at, m.started_at, m.ended_at, m.live_at, m.old_server_id, m.old_user, m.by_itself, m.again, m.again_result, m.turn_at, m.fetched_at, m.had_sealed, m.changes, n.name AS node_name, COALESCE(a.name, '') AS project_name, (a.removed_at IS NOT NULL)::boolean AS project_removed, COALESCE(o.host, '') AS old_server_host
+SELECT m.id, m.node_id, m.arrival, m.state, m.problem, m.attempt, m.asked_at, m.at, m.bytes_read, m.bytes, m.account_name, m.domain, m.manifest, m.contents_sealed, m.order_sealed, m.choices, m.lines, m.result, m.account_id, m.sites, m.jobs, m.created_by, m.created_at, m.started_at, m.ended_at, m.live_at, m.old_server_id, m.old_user, m.by_itself, m.again, m.again_result, m.turn_at, m.fetched_at, m.had_sealed, m.changes, m.brought_id, m.into_id, m.giving_up, m.had_domain, n.name AS node_name, COALESCE(a.name, '') AS project_name, (a.removed_at IS NOT NULL)::boolean AS project_removed, COALESCE(o.host, '') AS old_server_host,
+    COALESCE(b.name, '')::text AS brought_name
 FROM moves m
 JOIN nodes n ON n.id = m.node_id
-LEFT JOIN hosting_accounts a ON a.id = m.account_id
+LEFT JOIN hosting_accounts a ON a.id = COALESCE(m.account_id, m.into_id)
 LEFT JOIN old_servers o ON o.id = m.old_server_id
+LEFT JOIN brought_archives b ON b.id = m.brought_id
 WHERE m.id = $1
 `
 
@@ -309,6 +311,7 @@ type GetMoveRow struct {
 	ProjectName    string
 	ProjectRemoved bool
 	OldServerHost  string
+	BroughtName    string
 }
 
 func (q *Queries) GetMove(ctx context.Context, id uuid.UUID) (GetMoveRow, error) {
@@ -350,10 +353,15 @@ func (q *Queries) GetMove(ctx context.Context, id uuid.UUID) (GetMoveRow, error)
 		&i.Move.FetchedAt,
 		&i.Move.HadSealed,
 		&i.Move.Changes,
+		&i.Move.BroughtID,
+		&i.Move.IntoID,
+		&i.Move.GivingUp,
+		&i.Move.HadDomain,
 		&i.NodeName,
 		&i.ProjectName,
 		&i.ProjectRemoved,
 		&i.OldServerHost,
+		&i.BroughtName,
 	)
 	return i, err
 }
@@ -376,7 +384,7 @@ const insertMove = `-- name: InsertMove :one
 
 INSERT INTO moves (node_id, arrival, state, created_by, created_at)
 VALUES ($1, $2, 'looking', $3, $4)
-RETURNING id, node_id, arrival, state, problem, attempt, asked_at, at, bytes_read, bytes, account_name, domain, manifest, contents_sealed, order_sealed, choices, lines, result, account_id, sites, jobs, created_by, created_at, started_at, ended_at, live_at, old_server_id, old_user, by_itself, again, again_result, turn_at, fetched_at, had_sealed, changes
+RETURNING id, node_id, arrival, state, problem, attempt, asked_at, at, bytes_read, bytes, account_name, domain, manifest, contents_sealed, order_sealed, choices, lines, result, account_id, sites, jobs, created_by, created_at, started_at, ended_at, live_at, old_server_id, old_user, by_itself, again, again_result, turn_at, fetched_at, had_sealed, changes, brought_id, into_id, giving_up, had_domain
 `
 
 type InsertMoveParams struct {
@@ -431,6 +439,10 @@ func (q *Queries) InsertMove(ctx context.Context, arg InsertMoveParams) (Move, e
 		&i.FetchedAt,
 		&i.HadSealed,
 		&i.Changes,
+		&i.BroughtID,
+		&i.IntoID,
+		&i.GivingUp,
+		&i.HadDomain,
 	)
 	return i, err
 }
@@ -489,10 +501,11 @@ func (q *Queries) ListComparisons(ctx context.Context, ids []uuid.UUID) ([]ListC
 const listMoves = `-- name: ListMoves :many
 SELECT m.id, m.node_id, m.arrival, m.state, m.problem, m.at, m.bytes_read, m.bytes, m.account_name, m.domain, m.account_id,
     m.created_at, m.started_at, m.ended_at, m.live_at, COALESCE(a.name, '') AS project_name, (a.removed_at IS NOT NULL)::boolean AS project_removed,
-    m.old_server_id, m.again, m.fetched_at, COALESCE(o.host, '') AS old_server_host
+    m.old_server_id, m.again, m.fetched_at, COALESCE(o.host, '') AS old_server_host, m.into_id, m.giving_up, COALESCE(b.name, '')::text AS brought_name
 FROM moves m
-LEFT JOIN hosting_accounts a ON a.id = m.account_id
+LEFT JOIN hosting_accounts a ON a.id = COALESCE(m.account_id, m.into_id)
 LEFT JOIN old_servers o ON o.id = m.old_server_id
+LEFT JOIN brought_archives b ON b.id = m.brought_id
 ORDER BY m.created_at DESC, m.id
 LIMIT $1
 `
@@ -519,6 +532,9 @@ type ListMovesRow struct {
 	Again          bool
 	FetchedAt      *time.Time
 	OldServerHost  string
+	IntoID         *uuid.UUID
+	GivingUp       bool
+	BroughtName    string
 }
 
 // Without what archives hold, which may be large. The latest first.
@@ -553,6 +569,9 @@ func (q *Queries) ListMoves(ctx context.Context, most int32) ([]ListMovesRow, er
 			&i.Again,
 			&i.FetchedAt,
 			&i.OldServerHost,
+			&i.IntoID,
+			&i.GivingUp,
+			&i.BroughtName,
 		); err != nil {
 			return nil, err
 		}
@@ -565,7 +584,7 @@ func (q *Queries) ListMoves(ctx context.Context, most int32) ([]ListMovesRow, er
 }
 
 const lockMove = `-- name: LockMove :one
-SELECT id, node_id, arrival, state, problem, attempt, asked_at, at, bytes_read, bytes, account_name, domain, manifest, contents_sealed, order_sealed, choices, lines, result, account_id, sites, jobs, created_by, created_at, started_at, ended_at, live_at, old_server_id, old_user, by_itself, again, again_result, turn_at, fetched_at, had_sealed, changes FROM moves WHERE id = $1 FOR UPDATE
+SELECT id, node_id, arrival, state, problem, attempt, asked_at, at, bytes_read, bytes, account_name, domain, manifest, contents_sealed, order_sealed, choices, lines, result, account_id, sites, jobs, created_by, created_at, started_at, ended_at, live_at, old_server_id, old_user, by_itself, again, again_result, turn_at, fetched_at, had_sealed, changes, brought_id, into_id, giving_up, had_domain FROM moves WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockMove(ctx context.Context, id uuid.UUID) (Move, error) {
@@ -607,6 +626,10 @@ func (q *Queries) LockMove(ctx context.Context, id uuid.UUID) (Move, error) {
 		&i.FetchedAt,
 		&i.HadSealed,
 		&i.Changes,
+		&i.BroughtID,
+		&i.IntoID,
+		&i.GivingUp,
+		&i.HadDomain,
 	)
 	return i, err
 }
@@ -657,7 +680,7 @@ func (q *Queries) MoveOfProject(ctx context.Context, accountID *uuid.UUID) (Move
 }
 
 const openComparisons = `-- name: OpenComparisons :many
-SELECT c.move_id, c.state, c.problem, c.attempt, c.tries, c.asked_at, c.sites, c.sites_done, c.created_at, c.word, c.result, c.ended_at, c.accepted_at, c.accepted_by, m.id, m.node_id, m.arrival, m.state, m.problem, m.attempt, m.asked_at, m.at, m.bytes_read, m.bytes, m.account_name, m.domain, m.manifest, m.contents_sealed, m.order_sealed, m.choices, m.lines, m.result, m.account_id, m.sites, m.jobs, m.created_by, m.created_at, m.started_at, m.ended_at, m.live_at, m.old_server_id, m.old_user, m.by_itself, m.again, m.again_result, m.turn_at, m.fetched_at, m.had_sealed, m.changes, a.name AS project_name,
+SELECT c.move_id, c.state, c.problem, c.attempt, c.tries, c.asked_at, c.sites, c.sites_done, c.created_at, c.word, c.result, c.ended_at, c.accepted_at, c.accepted_by, m.id, m.node_id, m.arrival, m.state, m.problem, m.attempt, m.asked_at, m.at, m.bytes_read, m.bytes, m.account_name, m.domain, m.manifest, m.contents_sealed, m.order_sealed, m.choices, m.lines, m.result, m.account_id, m.sites, m.jobs, m.created_by, m.created_at, m.started_at, m.ended_at, m.live_at, m.old_server_id, m.old_user, m.by_itself, m.again, m.again_result, m.turn_at, m.fetched_at, m.had_sealed, m.changes, m.brought_id, m.into_id, m.giving_up, m.had_domain, a.name AS project_name,
     (SELECT count(*) FROM sites s LEFT JOIN node_objects o ON o.node_id = m.node_id AND o.kind = 'site' AND o.object_id = s.id AND NOT o.deleted
         WHERE s.id = ANY (m.sites) AND s.removed_at IS NULL AND COALESCE(o.observed_generation < s.generation OR o.reason = 'Restoring', true))::integer AS sites_to_come
 FROM move_comparisons c
@@ -736,6 +759,10 @@ func (q *Queries) OpenComparisons(ctx context.Context) ([]OpenComparisonsRow, er
 			&i.Move.FetchedAt,
 			&i.Move.HadSealed,
 			&i.Move.Changes,
+			&i.Move.BroughtID,
+			&i.Move.IntoID,
+			&i.Move.GivingUp,
+			&i.Move.HadDomain,
 			&i.ProjectName,
 			&i.SitesToCome,
 		); err != nil {
@@ -750,7 +777,7 @@ func (q *Queries) OpenComparisons(ctx context.Context) ([]OpenComparisonsRow, er
 }
 
 const openMoves = `-- name: OpenMoves :many
-SELECT m.id, m.node_id, m.arrival, m.state, m.problem, m.attempt, m.asked_at, m.at, m.bytes_read, m.bytes, m.account_name, m.domain, m.manifest, m.contents_sealed, m.order_sealed, m.choices, m.lines, m.result, m.account_id, m.sites, m.jobs, m.created_by, m.created_at, m.started_at, m.ended_at, m.live_at, m.old_server_id, m.old_user, m.by_itself, m.again, m.again_result, m.turn_at, m.fetched_at, m.had_sealed, m.changes, COALESCE(a.name, '') AS project_name
+SELECT m.id, m.node_id, m.arrival, m.state, m.problem, m.attempt, m.asked_at, m.at, m.bytes_read, m.bytes, m.account_name, m.domain, m.manifest, m.contents_sealed, m.order_sealed, m.choices, m.lines, m.result, m.account_id, m.sites, m.jobs, m.created_by, m.created_at, m.started_at, m.ended_at, m.live_at, m.old_server_id, m.old_user, m.by_itself, m.again, m.again_result, m.turn_at, m.fetched_at, m.had_sealed, m.changes, m.brought_id, m.into_id, m.giving_up, m.had_domain, COALESCE(a.name, '') AS project_name
 FROM moves m
 LEFT JOIN hosting_accounts a ON a.id = m.account_id
 WHERE m.state IN ('looking', 'moving') OR m.state = 'looked' AND m.by_itself
@@ -808,6 +835,10 @@ func (q *Queries) OpenMoves(ctx context.Context) ([]OpenMovesRow, error) {
 			&i.Move.FetchedAt,
 			&i.Move.HadSealed,
 			&i.Move.Changes,
+			&i.Move.BroughtID,
+			&i.Move.IntoID,
+			&i.Move.GivingUp,
+			&i.Move.HadDomain,
 			&i.ProjectName,
 		); err != nil {
 			return nil, err
@@ -1003,6 +1034,20 @@ func (q *Queries) SetLedFrom(ctx context.Context, arg SetLedFromParams) (int64, 
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const setMoveChanges = `-- name: SetMoveChanges :exec
+UPDATE moves SET changes = $1 WHERE id = $2
+`
+
+type SetMoveChangesParams struct {
+	Changes []byte
+	ID      uuid.UUID
+}
+
+func (q *Queries) SetMoveChanges(ctx context.Context, arg SetMoveChangesParams) error {
+	_, err := q.db.Exec(ctx, setMoveChanges, arg.Changes, arg.ID)
+	return err
 }
 
 const setMoveProgress = `-- name: SetMoveProgress :exec

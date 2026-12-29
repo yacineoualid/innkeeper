@@ -70,11 +70,13 @@ type bed struct {
 	letters  []string
 	language string
 	noEmails bool
+	// uploads are what customers sent, by its ID (bring_test.go).
+	uploads map[string][]byte
 }
 
 func newBed(t *testing.T) *bed {
 	t.Helper()
-	b := &bed{t: t, st: storetest.New(t), now: time.Now().UTC().Truncate(time.Microsecond), node: uuid.New(), looks: map[string]string{}, archives: map[string]cpmovetest.Account{}}
+	b := &bed{t: t, st: storetest.New(t), now: time.Now().UTC().Truncate(time.Microsecond), node: uuid.New(), looks: map[string]string{}, archives: map[string]cpmovetest.Account{}, uploads: map[string][]byte{}}
 	kek := make([]byte, secrets.KeySize)
 	_, _ = rand.Read(kek)
 	keyring, err := secrets.NewKeyring(kek)
@@ -152,6 +154,9 @@ func (b *bed) agent(_ context.Context, node uuid.UUID, req *agentv1.AgentRequest
 		return resp, nil
 	}
 	if resp := b.taskAgent(req); resp != nil {
+		return resp, nil
+	}
+	if resp := b.bringAgent(req); resp != nil {
 		return resp, nil
 	}
 	switch {

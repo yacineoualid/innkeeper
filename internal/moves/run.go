@@ -55,6 +55,7 @@ func (s *Service) Run(ctx context.Context) {
 // that wait. It reports whether something goes on.
 func (s *Service) step(ctx context.Context) (bool, error) {
 	waiting, queued := s.stepQueue(ctx)
+	queued = errors.Join(queued, s.stepBrought(ctx))
 	open, err := s.store.Queries().OpenMoves(ctx)
 	if err != nil {
 		return false, errors.Join(queued, err)
@@ -102,7 +103,13 @@ func (s *Service) stepLook(ctx context.Context, m db.Move) error {
 		return unusable("the server did not say what is in it for a day")
 	}
 	if m.AskedAt == nil {
+		if may, err := s.mayBegin(ctx, m); err != nil || !may {
+			return err
+		}
 		look := &agentv1.StartLookRequest{Id: m.Attempt.String(), Name: m.Arrival}
+		if m.BroughtID != nil {
+			look.Name, look.Uploaded = "", m.BroughtID.String()
+		}
 		if m.OldUser != "" {
 			from, err := s.oldAccount(ctx, m)
 			if err != nil {
@@ -174,6 +181,9 @@ func (s *Service) stepMove(ctx context.Context, m db.Move, project string) error
 		return fail("The server has not said for a week what became of it.")
 	}
 	if m.AskedAt == nil {
+		if may, err := s.mayBegin(ctx, m); err != nil || !may {
+			return errors.Join(err, q.SetMoveProgress(ctx, db.SetMoveProgressParams{ID: m.ID, Attempt: m.Attempt, At: "waiting"}))
+		}
 		_, req, err := s.readOrder(m)
 		if err != nil {
 			return errors.Join(err, fail("What the server was to do cannot be read any longer: give the move up, and look into the archive again."))
@@ -248,6 +258,18 @@ func (s *Service) finish(ctx context.Context, m db.Move, got *agentv1.MoveResult
 		}
 		if store.IsNotFound(err) || a.RemovedAt != nil {
 			return q.GiveUpMove(ctx, db.GiveUpMoveParams{ID: m.ID, Now: &now})
+		}
+		if m.GivingUp && state != stateFailed {
+			if now, err := lockMove(ctx, q, m.ID); err != nil || now.Attempt != m.Attempt {
+				return err
+			}
+			return s.emptied(ctx, tx, q, a, m)
+		}
+		if m.BroughtID != nil {
+			until := now.Add(keptUnused)
+			if err := errors.Join(q.KeepBrought(ctx, db.KeepBroughtParams{ID: *m.BroughtID, DeleteOn: &until}), s.toldBrought(ctx, tx, q, a, m, got.GetProblem())); err != nil {
+				return err
+			}
 		}
 		var n int64
 		if m.Again {
