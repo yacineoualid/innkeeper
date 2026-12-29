@@ -97,6 +97,8 @@ message SignInAttempts {
   // How often a password for a mailbox was wrong. Those who fail over SSH are in
   // failed alone.
   uint32 mail_failed = 5;
+  // How often a password for an FTP account was wrong.
+  uint32 ftp_failed = 6;
 }
 
 // MetricsReport is what the node measured since its last report (ADR-0029,
@@ -298,7 +300,22 @@ message ObjectStatus {
     MailServerReport mail_server = 12;
     FileCheckReport file_check = 13;
     VirusScannerReport virus_scanner = 14;
+    FtpServerReport ftp_server = 15;
   }
+}
+
+// FtpServerReport says which FTP accounts somebody uses (ADR-0062).
+message FtpServerReport {
+  repeated FtpAccountUse uses = 1;
+  // The day since which the node looks, such as 2026-12-29, in UTC.
+  string watched_since = 2;
+}
+
+// FtpAccountUse is the day on which an FTP account was last used.
+message FtpAccountUse {
+  string id = 1;
+  // Such as 2026-12-29, in UTC.
+  string day = 2;
 }
 
 // VirusScannerReport is how it is with ClamAV on the node.
@@ -700,6 +717,8 @@ message AgentRequest {
     StartFetchRequest start_fetch = 70;
     ReadFetchRequest read_fetch = 71;
     EndFetchRequest end_fetch = 72;
+    ListFtpSessionsRequest list_ftp_sessions = 73;
+    EndFtpSessionRequest end_ftp_session = 74;
   }
 }
 
@@ -770,6 +789,8 @@ message AgentResponse {
     StartFetchResponse start_fetch = 70;
     ReadFetchResponse read_fetch = 71;
     EndFetchResponse end_fetch = 72;
+    ListFtpSessionsResponse list_ftp_sessions = 73;
+    EndFtpSessionResponse end_ftp_session = 74;
   }
 }
 
@@ -1398,7 +1419,17 @@ message DesiredObject {
     MailServerSpec mail_server = 23;
     MailDomainSpec mail_domain = 24;
     VirusScannerSpec virus_scanner = 25;
+    FtpServerSpec ftp_server = 26;
   }
+}
+
+// FtpServerSpec turns the node's FTP on (ADR-0062). Its object's ID is the node's. The
+// accounts are in those of the projects.
+message FtpServerSpec {
+  // The server's name, such as host1.example.com, for which the edge has a certificate.
+  string host = 1;
+  // The IPv4 address that others know the server by; empty if nobody said.
+  string public_ipv4 = 2;
 }
 
 // VirusScannerSpec has ClamAV look at the projects' files, too (ADR-0041, decision 6). Its
@@ -1576,6 +1607,21 @@ message AccountSpec {
   // Where its home was on the server that it comes from, such as /home2/anna
   // (ADR-0060). Its programs find the home there, too. Empty for nowhere else.
   string old_home = 9;
+  // Who may sign in over FTP, where the node has that (ADR-0062).
+  repeated FtpAccountSpec ftp_accounts = 10;
+}
+
+// FtpAccountSpec is a login for FTP.
+message FtpAccountSpec {
+  string id = 1;
+  // What one signs in with, such as designer@bakery.
+  string login = 2;
+  // The folder of the home that is all it sees, such as sites/blog; empty for the
+  // home as a whole.
+  string folder = 3;
+  bool read_only = 4;
+  // In the form of crypt(3). Empty lets nobody in.
+  string password_hash = 5;
 }
 
 // SshKey is a public key of an account. Nothing in it is secret.
@@ -3138,3 +3184,38 @@ message DeleteArrivalRequest {
 }
 
 message DeleteArrivalResponse {}
+
+// ListFtpSessionsRequest asks who is connected over FTP (ADR-0062).
+message ListFtpSessionsRequest {
+  // The project's Linux user; empty for all of the node.
+  string account = 1;
+}
+
+message ListFtpSessionsResponse {
+  // The oldest first.
+  repeated FtpSession sessions = 1;
+}
+
+// FtpSession is a connection that is signed in.
+message FtpSession {
+  string id = 1;
+  // The project's Linux user.
+  string account = 2;
+  string ftp_account_id = 3;
+  // From where, such as 192.0.2.7.
+  string address = 4;
+  google.protobuf.Timestamp since = 5;
+  // What goes on: "uploads" or "downloads", with the file as the login sees it, and how
+  // much of it went through. All are empty while nothing does.
+  string doing = 6;
+  string file = 7;
+  uint64 bytes = 8;
+}
+
+// EndFtpSessionRequest ends a connection. What was uploaded stays.
+message EndFtpSessionRequest {
+  string account = 1;
+  string session_id = 2;
+}
+
+message EndFtpSessionResponse {}

@@ -51,9 +51,14 @@ type LaunchOptions struct {
 	// signals that stop a service (SIGTERM, SIGINT and SIGHUP) to the
 	// command's process group in the cage, and waits for it to finish.
 	Service *Service
-	Stdin   io.Reader
-	Stdout  io.Writer
-	Stderr  io.Writer
+	// Only, if set, is the one folder of the home that the cage shows, as a path in
+	// the home such as "sites/blog" (ADR-0062). It is made if it is not there.
+	// ReadOnly shows it, or the home, without the right to write.
+	Only     string
+	ReadOnly bool
+	Stdin    io.Reader
+	Stdout   io.Writer
+	Stderr   io.Writer
 }
 
 // Current returns the account that runs this process, with its login
@@ -107,13 +112,26 @@ func Launch(cmd []string, o LaunchOptions) (int, error) {
 	if err != nil {
 		return 0, err
 	}
+	return launch(a, cmd, o)
+}
+
+func launch(a Account, cmd []string, o LaunchOptions) (int, error) {
 	env := map[string]string{}
 	for _, k := range passEnv {
 		if v, ok := os.LookupEnv(k); ok {
 			env[k] = v
 		}
 	}
-	opts := Options{Interactive: o.Interactive, Env: env}
+	opts := Options{Interactive: o.Interactive, Env: env, ReadOnly: o.ReadOnly}
+	var folder *os.File
+	if o.Only != "" {
+		var err error
+		if folder, err = openFolder(a.Home, o.Only); err != nil {
+			return 0, err
+		}
+		defer func() { _ = folder.Close() }()
+		opts.Only = path.Join(a.Home, o.Only)
+	}
 	switch s := o.Service; {
 	case s != nil:
 		cmd = []string{a.Shell, "-l", "-c", s.line()}
@@ -147,7 +165,7 @@ func Launch(cmd []string, o LaunchOptions) (int, error) {
 		}
 		defer func() { _ = r.Close() }()
 		info = w
-		options = append(slices.Clip(options), "--info-fd", strconv.Itoa(3+len(plan.Files)+1))
+		options = append(slices.Clip(options), "--info-fd", strconv.Itoa(plan.firstFile()+len(plan.Files)+1))
 		// Caught from now on, and so never fatal to the launcher.
 		stop := make(chan os.Signal, 1)
 		signal.Notify(stop, stopSignals...)
@@ -160,9 +178,12 @@ func Launch(cmd []string, o LaunchOptions) (int, error) {
 		args.WriteByte(0)
 	}
 	files := slices.Concat(plan.Files, [][]byte{args.Bytes()})
-	argv := append([]string{"--args", strconv.Itoa(2 + len(files)), "--"}, plan.Command...)
+	argv := append([]string{"--args", strconv.Itoa(plan.firstFile() - 1 + len(files)), "--"}, plan.Command...)
 	c := exec.Command(bwrap, argv...) //nolint:gosec,noctx // a fixed program; the cage lasts as long as its command
 	c.Stdin, c.Stdout, c.Stderr = o.Stdin, o.Stdout, o.Stderr
+	if folder != nil {
+		c.ExtraFiles = append(c.ExtraFiles, folder)
+	}
 	for i, content := range files {
 		f, err := memfile(fmt.Sprintf("ik-cage-%d", i), content)
 		if err != nil {
@@ -189,6 +210,56 @@ func Launch(cmd []string, o LaunchOptions) (int, error) {
 		return 0, fmt.Errorf("cage: bubblewrap: %w", err)
 	}
 	return 0, nil
+}
+
+// openFolder opens a folder of the home, and makes it first if it is not there. Links
+// may lead to it, but not out of the home.
+func openFolder(home, folder string) (*os.File, error) {
+	if path.IsAbs(folder) || path.Clean(folder) != folder || folder == "." || strings.HasPrefix(folder, "..") {
+		return nil, fmt.Errorf("cage: %q is not a folder in the home", folder)
+	}
+	root, err := os.OpenRoot(home)
+	if err != nil {
+		return nil, fmt.Errorf("cage: open the home: %w", err)
+	}
+	defer func() { _ = root.Close() }()
+	if fi, err := root.Stat(folder); errors.Is(err, os.ErrNotExist) {
+		if err := makeFolders(root, folder); err != nil {
+			return nil, fmt.Errorf("cage: make the folder: %w", err)
+		}
+	} else if err == nil && !fi.IsDir() {
+		return nil, fmt.Errorf("cage: %s is not a folder", folder)
+	}
+	f, err := root.Open(folder)
+	if err != nil {
+		return nil, fmt.Errorf("cage: open the folder: %w", err)
+	}
+	return f, nil
+}
+
+// makeFolders makes a folder and those above it, open to the web servers whatever the
+// umask is, as the agent's lets nobody else in.
+func makeFolders(root *os.Root, folder string) error {
+	at := ""
+	for part := range strings.SplitSeq(folder, "/") {
+		at = path.Join(at, part)
+		err := root.Mkdir(at, 0o755)
+		if errors.Is(err, os.ErrExist) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		fi, err := root.Stat(at)
+		if err != nil {
+			return err
+		}
+		// With the bit that hands the group of the folder above on, if it came along.
+		if err := root.Chmod(at, 0o755|fi.Mode()&os.ModeSetgid); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // memfile returns an anonymous file that holds content, read from the

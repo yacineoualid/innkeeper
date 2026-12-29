@@ -415,6 +415,8 @@ func reportBytes(st *agentv1.ObjectStatus) []byte {
 		m = r.FileCheck
 	case *agentv1.ObjectStatus_VirusScanner:
 		m = r.VirusScanner
+	case *agentv1.ObjectStatus_FtpServer:
+		m = r.FtpServer
 	default:
 		return nil
 	}

@@ -15,6 +15,7 @@ import (
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
 	"github.com/yacineoualid/innkeeper/internal/hosting/database"
+	"github.com/yacineoualid/innkeeper/internal/hosting/ftp"
 	"github.com/yacineoualid/innkeeper/internal/hosting/post"
 )
 
@@ -93,6 +94,8 @@ type Result struct {
 	FileCheck *agentv1.FileCheckReport
 	// VirusScanner is how it is with ClamAV, for that object; nil otherwise.
 	VirusScanner *agentv1.VirusScannerReport
+	// FtpServer is which FTP accounts are used, for that object; nil otherwise.
+	FtpServer *agentv1.FtpServerReport
 }
 
 func ready() Result { return Result{State: agentv1.ObjectState_OBJECT_STATE_READY} }
@@ -175,6 +178,9 @@ func newWorker(d *desired, reconcilers map[string]Reconciler, resync, retry time
 		if w.metrics != nil {
 			w.metrics.waited = m.senders.takeWaited
 		}
+	}
+	if f, ok := reconcilers[ftp.ServerKind].(*ftpServer); ok {
+		f.failed = w.signIns.failedFTP
 	}
 	if a, ok := reconcilers[account.Kind].(*accounts); ok && a.restores != nil {
 		w.requests.restored = a.restores.ended
@@ -343,6 +349,8 @@ func (w *worker) reconcile(ctx context.Context, k key) {
 		st.Report = &agentv1.ObjectStatus_FileCheck{FileCheck: res.FileCheck}
 	case res.VirusScanner != nil:
 		st.Report = &agentv1.ObjectStatus_VirusScanner{VirusScanner: res.VirusScanner}
+	case res.FtpServer != nil:
+		st.Report = &agentv1.ObjectStatus_FtpServer{FtpServer: res.FtpServer}
 	case res.Containers != nil:
 		st.Report = &agentv1.ObjectStatus_ContainerApp{ContainerApp: res.Containers}
 	}

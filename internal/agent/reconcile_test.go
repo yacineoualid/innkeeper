@@ -671,7 +671,7 @@ func TestAccountsApply(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantDropIn := "# Managed by Innkeeper: changes here are overwritten.\n[Slice]\nCPUQuota=150%\n" +
+	wantDropIn := "# Managed by Innkeeper: changes here are overwritten.\n[Unit]\nStopWhenUnneeded=no\n[Slice]\nCPUQuota=150%\n" +
 		"MemoryHigh=966367638\nMemoryMax=1073741824\nMemorySwapMax=0\nTasksMax=80\n"
 	if string(b) != wantDropIn || sd.reloads != 1 {
 		t.Errorf("drop-in %q, %d reloads", b, sd.reloads)
@@ -971,7 +971,7 @@ func TestAccountsDoNotFollowLinks(t *testing.T) {
 
 func TestDropInContent(t *testing.T) {
 	got := string(dropInContent(&agentv1.AccountLimits{CpuPercent: 6400, MemoryMaxBytes: 128 << 20, TasksMax: 10}))
-	want := "# Managed by Innkeeper: changes here are overwritten.\n[Slice]\nCPUQuota=6400%\n" +
+	want := "# Managed by Innkeeper: changes here are overwritten.\n[Unit]\nStopWhenUnneeded=no\n[Slice]\nCPUQuota=6400%\n" +
 		"MemoryHigh=120795948\nMemoryMax=134217728\nMemorySwapMax=0\nTasksMax=10\n"
 	if got != want {
 		t.Errorf("drop-in\n%s\nwant\n%s", got, want)

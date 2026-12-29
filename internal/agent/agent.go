@@ -39,6 +39,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
 	"github.com/yacineoualid/innkeeper/internal/hosting/container"
 	"github.com/yacineoualid/innkeeper/internal/hosting/database"
+	"github.com/yacineoualid/innkeeper/internal/hosting/ftp"
 	"github.com/yacineoualid/innkeeper/internal/hosting/installation"
 	"github.com/yacineoualid/innkeeper/internal/hosting/post"
 	"github.com/yacineoualid/innkeeper/internal/hosting/process"
@@ -162,6 +163,7 @@ func New(cfg Config, log *slog.Logger) *Agent {
 			zone.Kind:         newZones(),
 			post.ServerKind:   mailer,
 			post.DomainKind:   mailer,
+			ftp.ServerKind:    newFTPServer(accts.systemd, cfg.StateDir),
 		}
 	}
 	if cfg.ResyncInterval == 0 {

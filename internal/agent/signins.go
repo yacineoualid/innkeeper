@@ -63,6 +63,7 @@ type signIns struct {
 type attemptsFrom struct {
 	last         time.Time
 	failed, mail uint32
+	ftp          uint32
 	trusted, own bool
 }
 
@@ -182,6 +183,11 @@ func (s *signIns) add(ctx context.Context, peer netip.AddrPort, trusted bool) {
 }
 
 // note remembers something of an address, and has it sent soon.
+// failedFTP notes a password for an FTP account that was wrong (ADR-0062).
+func (s *signIns) failedFTP(from netip.Addr) {
+	s.note(context.Background(), from.Unmap(), func(t *attemptsFrom) { t.ftp++ })
+}
+
 func (s *signIns) note(ctx context.Context, a netip.Addr, what func(*attemptsFrom)) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -237,7 +243,7 @@ func (s *signIns) take() *agentv1.SignInReport {
 		if len(out.Attempts) == maxAttemptsSent {
 			break
 		}
-		out.Attempts = append(out.Attempts, &agentv1.SignInAttempts{Address: a.String(), Failed: t.failed, Trusted: t.trusted, Own: t.own, MailFailed: t.mail})
+		out.Attempts = append(out.Attempts, &agentv1.SignInAttempts{Address: a.String(), Failed: t.failed, Trusted: t.trusted, Own: t.own, MailFailed: t.mail, FtpFailed: t.ftp})
 		delete(s.unsent, a)
 	}
 	if len(out.Attempts) == 0 {
@@ -261,6 +267,7 @@ func (s *signIns) putBack(r *agentv1.SignInReport) {
 		}
 		n.failed += t.GetFailed()
 		n.mail += t.GetMailFailed()
+		n.ftp += t.GetFtpFailed()
 		n.trusted = n.trusted || t.GetTrusted()
 	}
 }

@@ -34,16 +34,18 @@ func main() {
 		flags := flag.NewFlagSet("ik-cage", flag.ExitOnError)
 		interactive := flags.Bool("interactive", false, "keep the terminal session, for a login shell")
 		service := flags.Bool("service", false, "run a project's process as its systemd service: what it runs comes on standard input")
+		only := flags.String("only", "", "show only this folder of the home, such as sites/blog")
+		readOnly := flags.Bool("read-only", false, "show the home, or the folder, without the right to write")
 		flags.Usage = func() {
-			fmt.Fprintln(flags.Output(), "Usage: ik-cage [-interactive] [-- COMMAND [ARG...]]")
+			fmt.Fprintln(flags.Output(), "Usage: ik-cage [-interactive] [-only FOLDER] [-read-only] [-- COMMAND [ARG...]]")
 			fmt.Fprintln(flags.Output(), "       ik-cage -service < SERVICE")
 			fmt.Fprintln(flags.Output(), "Runs COMMAND, or the account's shell, in the account's cage.")
 			flags.PrintDefaults()
 		}
 		_ = flags.Parse(os.Args[1:])
-		cmd, o.Interactive = flags.Args(), *interactive
+		cmd, o.Interactive, o.Only, o.ReadOnly = flags.Args(), *interactive, *only, *readOnly
 		if *service {
-			if len(cmd) > 0 || o.Interactive {
+			if len(cmd) > 0 || o.Interactive || o.Only != "" || o.ReadOnly {
 				fail(errors.New("-service takes no command and no other option"))
 			}
 			s, err := cage.ReadService(os.Stdin)

@@ -14,6 +14,8 @@ if [ -d /run/systemd/system ]; then
   systemctl try-restart innkeeperd.service >/dev/null 2>&1 || true
   # Postfix waits for it.
   systemctl try-restart innkeeper-mail.service >/dev/null 2>&1 || true
+  # Whoever is connected signs in again.
+  systemctl try-restart innkeeper-ftp.service >/dev/null 2>&1 || true
   # The next question starts it again.
   systemctl stop innkeeper-filter.service >/dev/null 2>&1 || true
 fi
