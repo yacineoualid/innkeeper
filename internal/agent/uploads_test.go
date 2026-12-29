@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -145,8 +146,13 @@ func TestNothing(t *testing.T) {
 		t.Errorf("one that is not held: %v", e)
 	}
 	b.objects[account.Kind][0].GetAccount().Held = true
+	var forgotten []string
+	b.m.forgetMail = func(project string) error { forgotten = append(forgotten, project); return nil }
 	if res := b.move(q); res.GetProblem() != "" {
 		t.Fatal(res)
+	}
+	if !slices.Equal(forgotten, []string{"alice"}) {
+		t.Errorf("the mail that went: %v", forgotten)
 	}
 	if _, err := os.Stat(filepath.Join(b.root, "home/alice/public_html")); !os.IsNotExist(err) {
 		t.Errorf("its files are there: %v", err)

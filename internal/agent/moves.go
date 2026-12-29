@@ -74,6 +74,8 @@ type moves struct {
 	// fetched in another way; nil without a mail server.
 	image    func(box mailserver.Mailbox) (mailImage, error)
 	fetching func(box string) bool
+	// forgetMail deletes all mail of a project; nil without a mail server.
+	forgetMail func(project string) error
 
 	mu     sync.Mutex
 	ctx    context.Context // of the background, for looks; nil before it
