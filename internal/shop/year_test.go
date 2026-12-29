@@ -74,7 +74,7 @@ func newYear(t *testing.T, seed uint64) *year {
 	y.valid = true
 	y.sells("DE", func(s *salesv1.Seller) { s.TradeName = "Red Hosting" })
 	y.blue = brands.Brand{Name: "Blue", URL: "https://panel.blue.example", Host: "panel.blue.example", Email: "hello@blue.example", ShopOpen: true}
-	y.blue.ID = y.one(`INSERT INTO brands (name, host, email, created_at, updated_at) VALUES ($1, $2, $3, now(), now()) RETURNING id`, y.blue.Name, y.blue.Host, y.blue.Email)
+	y.blue.ID = y.one(`INSERT INTO brands (seller_id, name, host, email, shop_open, created_at, updated_at) VALUES ((SELECT seller_id FROM brands WHERE host IS NULL), $1, $2, $3, true, now(), now()) RETURNING id`, y.blue.Name, y.blue.Host, y.blue.Email)
 	y.sees = y.reads
 	_, err := y.billing.SaveLateRules(y.ctx, &billingv1.SaveLateRulesRequest{Rules: &billingv1.LateRules{On: true, FirstLetterDays: 3, SuspendDays: 14, EndDays: 45}})
 	y.ok("have letters go out", err)
@@ -441,16 +441,22 @@ func (y *year) loops() {
 	y.ok("compare the domains", y.s.cfg.Domains.LookAtAll(ctx))
 	y.ok("bill all", y.billing.Round(ctx))
 	y.ok("look at the withdrawals", y.billing.LookAtWithdrawals(ctx))
-	y.mu.Lock()
-	due := y.jobs
-	y.jobs, y.sent = nil, nil
-	y.mu.Unlock()
+	y.delivers()
+}
+
+// delivers sends all emails that are due, as the jobs do.
+func (h *openShop) delivers() {
+	h.t.Helper()
+	h.mu.Lock()
+	due := h.jobs
+	h.jobs, h.sent = nil, nil
+	h.mu.Unlock()
 	for _, e := range due {
 		switch {
 		case strings.HasPrefix(e.Type, "shop."):
-			y.ok("write about "+e.Type, y.s.letter(ctx, e))
+			h.ok("write about "+e.Type, h.s.letter(h.t.Context(), e))
 		case strings.HasPrefix(e.Type, "billing."):
-			y.ok("send "+e.Type, y.billing.Subscribers()[0].Handle(ctx, e))
+			h.ok("send "+e.Type, h.billing.Subscribers()[0].Handle(h.t.Context(), e))
 		}
 	}
 }
@@ -638,9 +644,9 @@ func TestAYear(t *testing.T) {
 	}
 }
 
-func (y *year) tells(sql string) (s string) {
-	y.t.Helper()
-	y.ok("ask", y.st.Pool().QueryRow(y.t.Context(), sql).Scan(&s))
+func (h *openShop) tells(sql string) (s string) {
+	h.t.Helper()
+	h.ok("ask", h.st.Pool().QueryRow(h.t.Context(), sql).Scan(&s))
 	return s
 }
 

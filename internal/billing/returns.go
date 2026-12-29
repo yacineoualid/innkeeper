@@ -21,6 +21,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/money"
 	"github.com/yacineoualid/innkeeper/internal/pay"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
+	"github.com/yacineoualid/innkeeper/internal/sellers"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -43,7 +44,12 @@ func (s *Service) ListGiveBacks(ctx context.Context, req *billingv1.ListGiveBack
 	if err != nil {
 		return nil, errNoCustomer
 	}
-	rows, err := s.store.Queries().PaymentsToGiveBack(ctx, customer)
+	q := s.store.Queries()
+	seller, err := sellers.IDOf(ctx, q, customer)
+	if err != nil {
+		return nil, s.fail(ctx, "read who sells", err)
+	}
+	rows, err := q.PaymentsToGiveBack(ctx, db.PaymentsToGiveBackParams{SellerID: seller, CustomerID: customer})
 	if err != nil {
 		return nil, s.fail(ctx, "list what can be given back", err)
 	}
@@ -90,7 +96,11 @@ func (s *Service) GiveBack(ctx context.Context, req *billingv1.GiveBackRequest) 
 		if r, err = q.GetRefund(ctx, id); err == nil || !store.IsNotFound(err) {
 			return err // it was sent twice
 		}
-		rows, err := q.PaymentsToGiveBack(ctx, customer)
+		seller, err := sellers.IDOf(ctx, q, customer)
+		if err != nil {
+			return err
+		}
+		rows, err := q.PaymentsToGiveBack(ctx, db.PaymentsToGiveBackParams{SellerID: seller, CustomerID: customer})
 		if err != nil {
 			return err
 		}
@@ -106,7 +116,7 @@ func (s *Service) GiveBack(ctx context.Context, req *billingv1.GiveBackRequest) 
 		if from.Currency != sum.Currency() || sum.Units() > from.LeftOfIt {
 			return connect.NewError(connect.CodeFailedPrecondition, "only "+amount(from.LeftOfIt, from.Currency).String()+" is left of this payment")
 		}
-		credit, err := creditOf(ctx, q, customer, sum.Currency())
+		credit, err := creditOf(ctx, q, seller, customer, sum.Currency())
 		if err != nil {
 			return err
 		}
@@ -117,7 +127,7 @@ func (s *Service) GiveBack(ctx context.Context, req *billingv1.GiveBackRequest) 
 		if err != nil {
 			return err
 		}
-		if r, err = s.leaves(ctx, q, id, a, sum, nil, refundNew, &by.User, now); err != nil {
+		if r, err = s.leaves(ctx, q, seller, id, a, sum, nil, refundNew, &by.User, now); err != nil {
 			return err
 		}
 		return by.Record(ctx, q, audit.ActionGivenBack, "customer", customer, now, map[string]string{"customer": org.Name, "amount": sum.String(), "number": from.Number, "payment": *a.PaymentID})
@@ -133,16 +143,16 @@ func (s *Service) GiveBack(ctx context.Context, req *billingv1.GiveBackRequest) 
 	return &billingv1.GiveBackResponse{}, nil
 }
 
-// leaves writes down that money of a payment goes back to its customer. The caller holds them.
-func (s *Service) leaves(ctx context.Context, q *db.Queries, id uuid.UUID, a db.PaymentAttempt, sum money.Amount, refund *string, state string, by *uuid.UUID, now time.Time) (db.GatewayRefund, error) {
+// leaves writes down that money of a payment goes back from a seller to its customer. The caller holds them.
+func (s *Service) leaves(ctx context.Context, q *db.Queries, seller, id uuid.UUID, a db.PaymentAttempt, sum money.Amount, refund *string, state string, by *uuid.UUID, now time.Time) (db.GatewayRefund, error) {
 	key := "giveback:" + id.String()
 	if err := ledger.Post(ctx, q, ledger.Movement{
-		Key: key, Kind: ledger.Refunded, Customer: *a.CustomerID, At: now, By: by, Note: cut(wayText(db.SetAttemptParams{WayKind: a.WayKind, WayBrand: a.WayBrand, WayLast4: a.WayLast4})+*a.PaymentID, maxPaymentNote),
+		Key: key, Kind: ledger.Refunded, Seller: seller, Customer: *a.CustomerID, At: now, By: by, Note: cut(wayText(db.SetAttemptParams{WayKind: a.WayKind, WayBrand: a.WayBrand, WayLast4: a.WayLast4})+*a.PaymentID, maxPaymentNote),
 		Entries: []ledger.Entry{ledger.Debit(ledger.Credit, sum), {Account: ledger.Gateway, Amount: neg(sum)}},
 	}, now); err != nil {
 		return db.GatewayRefund{}, err
 	}
-	movement, err := q.MovementOfKey(ctx, key)
+	movement, err := q.MovementOfKey(ctx, db.MovementOfKeyParams{SellerID: seller, Key: key})
 	if err != nil {
 		return db.GatewayRefund{}, err
 	}
@@ -225,8 +235,12 @@ func (s *Service) settleRefund(ctx context.Context, seen db.GatewayRefund, made 
 			return err
 		}
 		sum := amount(r.Amount, r.Currency)
+		left, err := q.GetMovement(ctx, r.MovementID)
+		if err != nil {
+			return err
+		}
 		if err := ledger.Post(ctx, q, ledger.Movement{
-			Key: "undo:" + r.MovementID.String(), Kind: ledger.Refunded, Customer: org.ID, At: now, Note: cut("It came back: "+made.Problem, maxPaymentNote), Undoes: &r.MovementID,
+			Key: "undo:" + r.MovementID.String(), Kind: ledger.Refunded, Seller: left.SellerID, Customer: org.ID, At: now, Note: cut("It came back: "+made.Problem, maxPaymentNote), Undoes: &r.MovementID,
 			Entries: []ledger.Entry{ledger.Debit(ledger.Gateway, sum), {Account: ledger.Credit, Amount: neg(sum)}},
 		}, now); err != nil {
 			return err
@@ -282,7 +296,7 @@ func (s *Service) lookAtRefund(ctx context.Context, service pay.Service, p db.Pa
 			return err
 		}
 		// It happened, whether they had credit or not.
-		if _, err := s.leaves(ctx, q, uuid.New(), a, made.Amount, &id, refundDone, nil, now); err != nil {
+		if _, err := s.leaves(ctx, q, p.SellerID, uuid.New(), a, made.Amount, &id, refundDone, nil, now); err != nil {
 			return err
 		}
 		if _, err := audit.Append(ctx, q, now, audit.Event{
@@ -290,7 +304,7 @@ func (s *Service) lookAtRefund(ctx context.Context, service pay.Service, p db.Pa
 		}); err != nil {
 			return err
 		}
-		credit, err := creditOf(ctx, q, org.ID, made.Amount.Currency())
+		credit, err := creditOf(ctx, q, p.SellerID, org.ID, made.Amount.Currency())
 		if err != nil || credit >= 0 {
 			return err
 		}
@@ -341,7 +355,7 @@ func (s *Service) lookAtDispute(ctx context.Context, service pay.Service, p db.P
 		stopped := false
 		details := map[string]string{"customer": org.Name, "amount": d.Amount.String(), "number": *i.Number, "payment": d.Payment, "reason": d.Reason, "state": string(d.State)}
 		if d.Taken && set.TakenID == nil {
-			if set.TakenID, err = s.bankTakes(ctx, q, a, d, now); err != nil {
+			if set.TakenID, err = s.bankTakes(ctx, q, i.SellerID, a, d, now); err != nil {
 				return err
 			}
 			// Nothing is taken by itself from somebody who takes payments back.
@@ -361,15 +375,15 @@ func (s *Service) lookAtDispute(ctx context.Context, service pay.Service, p db.P
 		if d.Returned && set.ReturnedID == nil && set.TakenID != nil {
 			key := "won:" + id
 			if err := ledger.Post(ctx, q, ledger.Movement{
-				Key: key, Kind: ledger.Received, Customer: org.ID, At: now, Note: cut("The bank gave it back: "+d.Payment, maxPaymentNote),
+				Key: key, Kind: ledger.Received, Seller: i.SellerID, Customer: org.ID, At: now, Note: cut("The bank gave it back: "+d.Payment, maxPaymentNote),
 				Entries: []ledger.Entry{ledger.Debit(ledger.Gateway, d.Amount), {Account: ledger.Credit, Amount: neg(d.Amount)}},
 			}, now); err != nil {
 				return err
 			}
-			if err := s.useCredit(ctx, q, org.ID, d.Amount.Currency(), &a.InvoiceID, key, nil, now, now); err != nil {
+			if err := s.useCredit(ctx, q, i.SellerID, org.ID, d.Amount.Currency(), &a.InvoiceID, key, nil, now, now); err != nil {
 				return err
 			}
-			back, err := q.MovementOfKey(ctx, key)
+			back, err := q.MovementOfKey(ctx, db.MovementOfKeyParams{SellerID: i.SellerID, Key: key})
 			if err != nil {
 				return err
 			}
@@ -406,24 +420,24 @@ func (s *Service) lookAtDispute(ctx context.Context, service pay.Service, p db.P
 	})
 }
 
-// bankTakes writes down that a bank took the money of a payment: its bill is open again.
-func (s *Service) bankTakes(ctx context.Context, q *db.Queries, a db.PaymentAttempt, d pay.Dispute, now time.Time) (*uuid.UUID, error) {
-	credit, err := creditOf(ctx, q, *a.CustomerID, d.Amount.Currency())
+// bankTakes writes down that a bank took the money of a payment from a seller: its bill is open again.
+func (s *Service) bankTakes(ctx context.Context, q *db.Queries, seller uuid.UUID, a db.PaymentAttempt, d pay.Dispute, now time.Time) (*uuid.UUID, error) {
+	credit, err := creditOf(ctx, q, seller, *a.CustomerID, d.Amount.Currency())
 	if err != nil {
 		return nil, err
 	}
-	entries, err := reopens(ctx, q, *a.CustomerID, a.InvoiceID, d.Amount, credit)
+	entries, err := reopens(ctx, q, seller, *a.CustomerID, a.InvoiceID, d.Amount, credit)
 	if err != nil {
 		return nil, err
 	}
 	key := "dispute:" + d.ID
 	if err := ledger.Post(ctx, q, ledger.Movement{
-		Key: key, Kind: ledger.TakenBack, Customer: *a.CustomerID, At: now, Note: cut("Taken back through the bank: "+strings.ReplaceAll(d.Reason, "_", " ")+", "+d.Payment, maxPaymentNote),
+		Key: key, Kind: ledger.TakenBack, Seller: seller, Customer: *a.CustomerID, At: now, Note: cut("Taken back through the bank: "+strings.ReplaceAll(d.Reason, "_", " ")+", "+d.Payment, maxPaymentNote),
 		Entries: append(entries, ledger.Entry{Account: ledger.Gateway, Amount: neg(d.Amount)}),
 	}, now); err != nil {
 		return nil, err
 	}
-	id, err := q.MovementOfKey(ctx, key)
+	id, err := q.MovementOfKey(ctx, db.MovementOfKeyParams{SellerID: seller, Key: key})
 	return &id, err
 }
 

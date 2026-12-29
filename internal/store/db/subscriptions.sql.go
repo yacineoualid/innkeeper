@@ -349,7 +349,7 @@ func (q *Queries) ListProductPlaces(ctx context.Context, customerID uuid.UUID) (
 
 const listSubscriptions = `-- name: ListSubscriptions :many
 
-SELECT s.id, s.customer_id, s.product_id, s.price_id, s.agreed_amount, s.agreed_by, s.agreed_at, s.account_id, s.started_at, s.started_by, s.ended_at, s.ended_by, s.billed_to, s.anchor, s.fresh, s.ends_on, s.ending_at, s.ending_by, s.ending_how, s.ends_with, s.keep_project, s.keep_money, s.follows_id, s.contract_since, s.coterm_to, s.becomes_price_id, s.taken_back, s.reminded_for, s.reminded_at, s.voucher_id, s.voucher_left, s.ending_why, p.id, p.kind, p.name, p.description, p.shelf, p.plan_id, p.created_at, p.updated_at, p.by_hand, p.language, p.reseller_plan_id, c.id, c.product_id, c.currency, c.period, c.amount, c.setup, c.tax_included, c.created_at, c.ended_at, coalesce(l.name, '')::text AS plan_name, coalesce(k.name, '')::text AS reseller_plan_name, u.name AS agreed_by_name, coalesce(d.name, '')::text AS domain_name,
+SELECT s.id, s.customer_id, s.product_id, s.price_id, s.agreed_amount, s.agreed_by, s.agreed_at, s.account_id, s.started_at, s.started_by, s.ended_at, s.ended_by, s.billed_to, s.anchor, s.fresh, s.ends_on, s.ending_at, s.ending_by, s.ending_how, s.ends_with, s.keep_project, s.keep_money, s.follows_id, s.contract_since, s.coterm_to, s.becomes_price_id, s.taken_back, s.reminded_for, s.reminded_at, s.voucher_id, s.voucher_left, s.ending_why, p.id, p.kind, p.name, p.description, p.shelf, p.plan_id, p.created_at, p.updated_at, p.by_hand, p.language, p.reseller_plan_id, p.seller_id, c.id, c.product_id, c.currency, c.period, c.amount, c.setup, c.tax_included, c.created_at, c.ended_at, coalesce(l.name, '')::text AS plan_name, coalesce(k.name, '')::text AS reseller_plan_name, u.name AS agreed_by_name, coalesce(d.name, '')::text AS domain_name,
     coalesce((SELECT n.name FROM product_prices x JOIN products n ON n.id = x.product_id WHERE x.id = s.becomes_price_id), '')::text AS becomes,
     -- Another price that somebody asks for, or told them of.
     f.state AS offer_state, r.starts_on AS offer_on, n.amount AS offer_amount, n.tax_included AS offer_tax_included,
@@ -456,6 +456,7 @@ func (q *Queries) ListSubscriptions(ctx context.Context, arg ListSubscriptionsPa
 			&i.Product.ByHand,
 			&i.Product.Language,
 			&i.Product.ResellerPlanID,
+			&i.Product.SellerID,
 			&i.ProductPrice.ID,
 			&i.ProductPrice.ProductID,
 			&i.ProductPrice.Currency,

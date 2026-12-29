@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -49,10 +50,10 @@ var (
 	}
 )
 
-// offered returns the service through which a customer can pay now, or errNoGateway. With a
-// key for trying out, that is one customer.
-func offered(ctx context.Context, q *db.Queries, customer uuid.UUID) (db.PaymentService, error) {
-	r, err := gateway(ctx, q)
+// offered returns the service through which a customer can pay a seller now, or errNoGateway. With
+// a key for trying out, that is one customer.
+func offered(ctx context.Context, q *db.Queries, seller, customer uuid.UUID) (db.PaymentService, error) {
+	r, err := gateway(ctx, q, seller)
 	if err != nil {
 		return r.PaymentService, err
 	}
@@ -69,7 +70,7 @@ func (s *Service) payURL(ctx context.Context, q *db.Queries, r db.ListInvoicesRo
 	if s.cfg.PublicURL == "" || r.PayingSince != nil || i.CustomerID == nil || i.Number == nil || i.Kind != kindInvoice || owed <= 0 {
 		return "", nil
 	}
-	p, err := offered(ctx, q, *i.CustomerID)
+	p, err := offered(ctx, q, i.SellerID, *i.CustomerID)
 	if errors.Is(err, errNoGateway) {
 		return "", nil
 	}
@@ -173,7 +174,7 @@ func (s *Service) payState(ctx context.Context, q *db.Queries, l linked, out *bi
 	if l.bill.CustomerID == nil {
 		return nil
 	}
-	p, err := offered(ctx, q, *l.bill.CustomerID)
+	p, err := offered(ctx, q, l.bill.SellerID, *l.bill.CustomerID)
 	if errors.Is(err, errNoGateway) {
 		return nil
 	}
@@ -330,7 +331,7 @@ func (s *Service) begin(ctx context.Context, bill db.Invoice, sum int64, currenc
 		if owed != sum || bill.Currency != currency {
 			return errOtherSum
 		}
-		if p, err = offered(ctx, q, *bill.CustomerID); errors.Is(err, errNoGateway) {
+		if p, err = offered(ctx, q, bill.SellerID, *bill.CustomerID); errors.Is(err, errNoGateway) {
 			return errNotOnline
 		} else if err != nil {
 			return err
@@ -535,15 +536,19 @@ func (s *Service) odd(a db.PaymentAttempt, p pay.Payment) string {
 // receiveOnline writes down that a payment came, and pays the bill with it. If the bill was
 // paid in another way meanwhile, it is the customer's credit.
 func (s *Service) receiveOnline(ctx context.Context, q *db.Queries, org db.Organization, a db.PaymentAttempt, payment pay.Payment, set db.SetAttemptParams, now time.Time) (uuid.UUID, error) {
+	bill, err := q.GetInvoice(ctx, a.InvoiceID)
+	if err != nil {
+		return uuid.Nil, err
+	}
 	at := now
 	if !payment.At.IsZero() && payment.At.Before(now) && payment.At.After(a.CreatedAt.Add(-time.Hour)) {
 		at = payment.At
 	}
 	came := came{amount: payment.Received, where: ledger.Gateway, at: at, key: a.ID.String(), note: cut(wayText(set)+payment.ID, maxPaymentNote)}
-	if err := s.receive(ctx, q, *a.CustomerID, came, &a.InvoiceID, nil, now); err != nil && !errors.Is(err, ledger.ErrDone) {
+	if err := s.receive(ctx, q, bill.SellerID, *a.CustomerID, came, &a.InvoiceID, nil, now); err != nil && !errors.Is(err, ledger.ErrDone) {
 		return uuid.Nil, err
 	}
-	id, err := q.MovementOfKey(ctx, paymentKey(*a.CustomerID, came.key))
+	id, err := q.MovementOfKey(ctx, db.MovementOfKeyParams{SellerID: bill.SellerID, Key: paymentKey(*a.CustomerID, came.key)})
 	if err != nil {
 		return id, err
 	}
@@ -647,7 +652,7 @@ const (
 // Watch asks the payment service what happened, until ctx ends.
 func (s *Service) Watch(ctx context.Context) {
 	first := calm
-	if r, err := gateway(ctx, s.store.Queries()); err == nil && r.PaymentService.MissedSince != nil {
+	if all, err := s.store.Queries().ConnectedServices(ctx); err == nil && slices.ContainsFunc(all, func(p db.PaymentService) bool { return p.MissedSince != nil }) {
 		first = time.Second // until it has asked, nobody can pay
 	}
 	for wait := first; ; wait = askEvery {
@@ -666,24 +671,28 @@ func (s *Service) Watch(ctx context.Context) {
 	}
 }
 
-func (s *Service) watch(ctx context.Context) error { return s.ask(ctx, false) }
-
-// ask asks the payment service what is new. The statement is read once an hour, or at once.
-func (s *Service) ask(ctx context.Context, atOnce bool) error {
+// watch asks the service of each seller. One that does not answer is not in the way of the others.
+func (s *Service) watch(ctx context.Context) error {
 	q := s.store.Queries()
 	if err := form.Open(ctx, q); errors.Is(err, form.ErrClosed) {
 		return nil // nothing is sold here
 	} else if err != nil {
 		return err
 	}
-	r, err := gateway(ctx, q)
-	if errors.Is(err, errNoGateway) {
-		return nil
-	}
+	all, err := q.ConnectedServices(ctx)
 	if err != nil {
 		return err
 	}
-	p := r.PaymentService
+	var failed []error
+	for _, p := range all {
+		failed = append(failed, s.ask(ctx, p, false))
+	}
+	return errors.Join(failed...)
+}
+
+// ask asks a payment service what is new. The statement is read once an hour, or at once.
+func (s *Service) ask(ctx context.Context, p db.PaymentService, atOnce bool) error {
+	q := s.store.Queries()
 	service, err := s.service(p)
 	if err != nil {
 		return err
@@ -765,10 +774,10 @@ func (s *Service) ask(ctx context.Context, atOnce bool) error {
 			failed = append(failed, err)
 		}
 	}
-	if hosts, err := s.payHosts(ctx, q); err != nil || strings.Join(hosts, " ") != p.Announced {
+	if hosts, err := s.payHosts(ctx, q, p.SellerID); err != nil || strings.Join(hosts, " ") != p.Announced {
 		failed = append(failed, err, s.announce(ctx, service, p))
 	}
-	return errors.Join(append(failed, s.forget(ctx), s.tellTaxes(ctx, p), s.readStatement(ctx, service, p, atOnce))...)
+	return errors.Join(append(failed, s.forget(ctx, p), s.tellTaxes(ctx, p), s.readStatement(ctx, service, p, atOnce))...)
 }
 
 // lookOrFinish looks at a payment, and ends it if its bill was paid in another way, or if

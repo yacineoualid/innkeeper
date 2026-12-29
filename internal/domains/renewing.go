@@ -18,6 +18,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/money"
 	"github.com/yacineoualid/innkeeper/internal/registrar"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
+	"github.com/yacineoualid/innkeeper/internal/sellers"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
 
@@ -105,7 +106,7 @@ func (s *Service) compare(ctx context.Context) ([]uuid.UUID, error) {
 		return nil, nil
 	}
 	q := s.store.Queries()
-	unpaid, err := q.RenewUnpaidDomains(ctx)
+	unpaid, err := renewsUnpaid(ctx, q)
 	if err != nil {
 		return nil, err
 	}
@@ -226,10 +227,10 @@ func notice(d db.Domain, at registrar.Domain) string {
 // there, or not as they were, are looked at one by one. Those that nobody has here are written down.
 func (s *Service) LookAtAll(ctx context.Context) error {
 	q := s.store.Queries()
-	if held, err := q.HeldAfterRestore(ctx); err != nil || held {
+	if held, err := heldAfterRestore(ctx, q); err != nil || held {
 		return err
 	}
-	all, err := q.ListRegistrars(ctx)
+	all, err := registrarsOf(ctx, q)
 	if err != nil {
 		return err
 	}
@@ -373,7 +374,7 @@ func needs(all []db.ContractsOfDomainsRow, unpaid bool, now time.Time) (map[uuid
 
 // renewsSoon is what has to be renewed within a month, by registrar.
 func (s *Service) renewsSoon(ctx context.Context, q *db.Queries) (map[uuid.UUID]need, error) {
-	unpaid, err := q.RenewUnpaidDomains(ctx)
+	unpaid, err := renewsUnpaid(ctx, q)
 	if err != nil {
 		return nil, err
 	}
@@ -392,7 +393,7 @@ func (s *Service) checkMoney(ctx context.Context, all []db.ContractsOfDomainsRow
 	if err != nil {
 		return err
 	}
-	registrars, err := s.store.Queries().ListRegistrars(ctx)
+	registrars, err := registrarsOf(ctx, s.store.Queries())
 	if err != nil {
 		return err
 	}
@@ -518,14 +519,14 @@ func (s *Service) SaveDomainRenewal(ctx context.Context, req *domainv1.SaveDomai
 		if err := form.KeepOpen(ctx, q); err != nil {
 			return err
 		}
-		if err := q.SaveRenewUnpaidDomains(ctx, req.GetRenewUnpaid()); err != nil {
-			return err
-		}
-		seller, err := q.GetSeller(ctx)
+		seller, err := sellers.FirstID(ctx, q)
 		if err != nil {
 			return err
 		}
-		return by.Record(ctx, q, audit.ActionDomainRenewals, "seller", seller.ID, s.now(), map[string]string{"renew_unpaid": fmt.Sprint(req.GetRenewUnpaid())})
+		if err := q.SaveRenewUnpaidDomains(ctx, db.SaveRenewUnpaidDomainsParams{SellerID: seller, Unpaid: req.GetRenewUnpaid()}); err != nil {
+			return err
+		}
+		return by.Record(ctx, q, audit.ActionDomainRenewals, "seller", seller, s.now(), map[string]string{"renew_unpaid": fmt.Sprint(req.GetRenewUnpaid())})
 	})
 	if err != nil {
 		return nil, s.fail(ctx, "save what happens to domains that nobody paid", err)

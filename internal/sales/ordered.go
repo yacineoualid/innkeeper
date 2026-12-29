@@ -16,6 +16,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/resellers"
+	"github.com/yacineoualid/innkeeper/internal/sellers"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 	"github.com/yacineoualid/innkeeper/internal/tax"
@@ -56,7 +57,7 @@ func (s *Service) askNow(ctx context.Context, b *db.Buyer) {
 	got, at, ok := s.numbers.get(n.String(), now)
 	if !ok {
 		var own *tax.Number
-		if seller, err := s.store.Queries().GetSeller(ctx); err == nil {
+		if seller, err := sellers.Of(ctx, s.store.Queries(), b.CustomerID); err == nil {
 			if n, err := tax.ParseNumber(seller.Country, seller.TaxNumber); err == nil {
 				own = &n
 			}
@@ -182,7 +183,7 @@ func (s *Service) StartOrdered(ctx context.Context, tx pgx.Tx, q *db.Queries, o 
 		}
 		all["voucher"] = v.Code
 	}
-	day, err := Today(ctx, q, now)
+	day, err := Today(ctx, q, o.Product.SellerID, now)
 	if err != nil {
 		return made.ID, err
 	}
@@ -247,9 +248,9 @@ type Text struct {
 	Asks bool
 }
 
-// Texts returns the host's texts that hold now, in a language as far as they are there in it.
-func Texts(ctx context.Context, q *db.Queries, language string, now time.Time) ([]Text, error) {
-	all, err := readTexts(ctx, q)
+// Texts returns the texts of a seller that hold now, in a language as far as they are there in it.
+func Texts(ctx context.Context, q *db.Queries, seller uuid.UUID, language string, now time.Time) ([]Text, error) {
+	all, err := readTexts(ctx, q, seller)
 	if err != nil {
 		return nil, err
 	}

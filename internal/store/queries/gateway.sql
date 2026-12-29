@@ -7,6 +7,10 @@ SELECT sqlc.embed(p), coalesce(o.name, '')::text AS trial_customer_name FROM pay
 LEFT JOIN organizations o ON o.id = p.trial_customer_id
 WHERE p.seller_id = @seller_id AND p.disconnected_at IS NULL;
 
+-- name: ConnectedServices :many
+-- One of each seller that has one.
+SELECT * FROM payment_services WHERE disconnected_at IS NULL ORDER BY connected_at, id;
+
 -- name: InsertPaymentService :exec
 INSERT INTO payment_services (id, seller_id, service, account_id, account_name, country, real, public_key, key_sealed, key_hint, missing, checked_at, connected_at, connected_by, missed_since)
 VALUES (@id, @seller_id, @service, @account_id, @account_name, @country, @real, @public_key, @key_sealed, @key_hint, @missing, @now, @now, sqlc.narg('by'),
@@ -17,6 +21,10 @@ VALUES (@id, @seller_id, @service, @account_id, @account_name, @country, @real, 
 -- The same account, if it was connected before.
 SELECT * FROM payment_services WHERE seller_id = @seller_id AND service = @service AND account_id = @account_id AND real = @real AND disconnected_at IS NOT NULL
 ORDER BY disconnected_at DESC LIMIT 1;
+
+-- name: AccountOfAnother :one
+-- Whether another seller is connected with an account.
+SELECT EXISTS (SELECT 1 FROM payment_services WHERE seller_id <> @seller_id AND service = @service AND account_id = @account_id AND disconnected_at IS NULL)::boolean;
 
 -- name: ReplacePaymentServiceKey :exec
 -- Another key for an account, also for one that was disconnected.
@@ -107,7 +115,7 @@ ORDER BY p.looked_at LIMIT 500;
 -- name: OddAttempts :many
 SELECT sqlc.embed(p), coalesce(o.name, '')::text AS customer_name, i.number::text AS number
 FROM payment_attempts p JOIN invoices i ON i.id = p.invoice_id LEFT JOIN organizations o ON o.id = p.customer_id
-WHERE p.state = 'odd' ORDER BY p.finished_at DESC LIMIT 50;
+WHERE i.seller_id = @seller_id AND p.state = 'odd' ORDER BY p.finished_at DESC LIMIT 50;
 
 -- name: AttemptsToEnd :many
 -- Those that somebody could still pay, and that are not on their way.
@@ -194,7 +202,7 @@ SELECT i.id, w.customer_id::uuid AS customer_id, t.tries, t.first_at FROM invoic
 CROSS JOIN LATERAL (
     SELECT count(*)::integer AS tries, coalesce(min(a.taken_at), 'epoch')::timestamptz AS first_at, coalesce((array_agg(a.taken_result ORDER BY a.created_at DESC))[1], '')::text AS result
     FROM payment_attempts a WHERE a.invoice_id = i.id AND a.way_id = w.id AND a.taken_result NOT IN ('', 'cancelled')) t
-WHERE i.kind = 'invoice' AND i.number IS NOT NULL AND i.due_on BETWEEN w.agreed_on AND @today::date
+WHERE i.seller_id = (SELECT s.seller_id FROM payment_services s WHERE s.id = @service_id) AND i.kind = 'invoice' AND i.number IS NOT NULL AND i.due_on BETWEEN w.agreed_on AND @today::date
     AND coalesce((SELECT sum(e.amount) FROM ledger_entries e WHERE e.invoice_id = i.id), 0) > 0
     AND NOT EXISTS (SELECT 1 FROM payment_attempts a WHERE a.invoice_id = i.id AND a.state = 'moving')
     -- Direct debits are not sent in again: the terms of the service do not allow it.
@@ -216,7 +224,7 @@ SELECT * FROM (
     SELECT p.id, p.currency, p.amount, p.way_kind, p.way_brand, p.way_last4, p.finished_at::timestamptz AS paid_at, i.number::text AS number,
         (p.amount - coalesce((SELECT sum(r.amount) FROM gateway_refunds r WHERE r.attempt_id = p.id AND r.state <> 'failed'), 0)
             - coalesce((SELECT sum(d.amount) FROM gateway_disputes d WHERE d.attempt_id = p.id AND d.taken_id IS NOT NULL AND d.returned_id IS NULL), 0))::bigint AS left_of_it
-    FROM payment_attempts p JOIN payment_services s ON s.id = p.service_id AND s.disconnected_at IS NULL JOIN invoices i ON i.id = p.invoice_id
+    FROM payment_attempts p JOIN payment_services s ON s.id = p.service_id AND s.seller_id = @seller_id AND s.disconnected_at IS NULL JOIN invoices i ON i.id = p.invoice_id
     WHERE p.customer_id = @customer_id::uuid AND p.state = 'paid' AND p.real) x
 WHERE x.left_of_it > 0 ORDER BY x.paid_at DESC LIMIT 100;
 
@@ -253,6 +261,7 @@ ON CONFLICT (service_id, dispute_id) DO UPDATE SET amount = @amount, reason = @r
 -- Those that go on first, by the day until which one can answer, and then the last ones.
 SELECT sqlc.embed(d), p.payment_id::text AS payment_id, p.customer_id, coalesce(o.name, '')::text AS customer_name, p.invoice_id, i.number::text AS number
 FROM gateway_disputes d JOIN payment_attempts p ON p.id = d.attempt_id JOIN invoices i ON i.id = p.invoice_id LEFT JOIN organizations o ON o.id = p.customer_id
+WHERE i.seller_id = @seller_id
 ORDER BY d.state IN ('won', 'lost'), d.answer_by, d.opened_at DESC LIMIT 50;
 
 -- name: InsertGatewayEntry :execrows
@@ -276,7 +285,8 @@ UPDATE payment_services SET balance = @balance, balance_at = @now::timestamptz W
 
 -- name: GatewayInBooks :many
 -- What the books say that the service has, by currency.
-SELECT currency, sum(amount)::bigint AS amount FROM ledger_entries WHERE account = 'gateway' GROUP BY currency ORDER BY currency;
+SELECT e.currency, sum(e.amount)::bigint AS amount FROM ledger_entries e JOIN ledger_movements m ON m.id = e.movement_id
+WHERE m.seller_id = @seller_id AND e.account = 'gateway' GROUP BY e.currency ORDER BY e.currency;
 
 -- name: CountWaitingEntries :one
 SELECT count(*) FROM gateway_entries WHERE service_id = @service_id AND booked_at IS NULL;
@@ -303,11 +313,12 @@ SELECT sqlc.embed(p), EXISTS (SELECT 1 FROM bank_entries b WHERE b.payout_servic
     coalesce(sum(CASE WHEN e.kind = 'fee' THEN e.amount ELSE -e.fee END), 0)::bigint AS fees,
     coalesce(sum(e.amount) FILTER (WHERE e.elsewhere AND e.kind <> 'fee'), 0)::bigint AS elsewhere
 FROM gateway_payouts p LEFT JOIN gateway_entries e ON e.service_id = p.service_id AND e.payout_id = p.payout_id
+WHERE p.service_id IN (SELECT s.id FROM payment_services s WHERE s.seller_id = @seller_id)
 GROUP BY p.service_id, p.payout_id ORDER BY p.arrives_on DESC, p.payout_id LIMIT 50;
 
 -- name: PayoutsForBank :many
 -- Those that no bank's entry is said to be yet, and that arrived or should have by a day.
-SELECT * FROM gateway_payouts p WHERE NOT p.failed AND p.amount > 0 AND p.arrives_on > @since::date
+SELECT * FROM gateway_payouts p WHERE p.service_id IN (SELECT s.id FROM payment_services s WHERE s.seller_id = @seller_id) AND NOT p.failed AND p.amount > 0 AND p.arrives_on > @since::date
     AND NOT EXISTS (SELECT 1 FROM bank_entries b WHERE b.payout_service = p.service_id AND b.payout_id = p.payout_id)
 ORDER BY p.arrives_on;
 
@@ -344,7 +355,7 @@ UPDATE us_tax_reports SET transaction_id = @transaction_id::text, lines = @lines
 UPDATE us_tax_reports SET problem = @problem WHERE invoice_id = @invoice_id;
 
 -- name: ListTaxReportProblems :many
-SELECT r.invoice_id, r.problem, i.number::text AS number, i.customer_id FROM us_tax_reports r JOIN invoices i ON i.id = r.invoice_id WHERE r.problem <> '' ORDER BY r.created_at DESC LIMIT 50;
+SELECT r.invoice_id, r.problem, i.number::text AS number, i.customer_id FROM us_tax_reports r JOIN invoices i ON i.id = r.invoice_id WHERE i.seller_id = @seller_id AND r.problem <> '' ORDER BY r.created_at DESC LIMIT 50;
 
 -- name: AdoptAttempt :execrows
 -- A payment for a bill that is here, which this database never heard of.
@@ -359,7 +370,7 @@ INSERT INTO lost_payments (service_id, payment_id, charge_id, currency, amount, 
 VALUES (@service_id, @payment_id, @charge_id, @currency, @amount, @number, (SELECT o.id FROM organizations o WHERE o.id = @customer_id::uuid), @paid_at, @now) ON CONFLICT DO NOTHING;
 
 -- name: ListLostPayments :many
-SELECT sqlc.embed(l), coalesce(o.name, '')::text AS customer_name FROM lost_payments l LEFT JOIN organizations o ON o.id = l.customer_id WHERE l.done_at IS NULL ORDER BY l.paid_at LIMIT 200;
+SELECT sqlc.embed(l), coalesce(o.name, '')::text AS customer_name FROM lost_payments l JOIN payment_services s ON s.id = l.service_id AND s.seller_id = @seller_id LEFT JOIN organizations o ON o.id = l.customer_id WHERE l.done_at IS NULL ORDER BY l.paid_at LIMIT 200;
 
 -- name: LockLostPayment :one
 SELECT * FROM lost_payments WHERE service_id = @service_id AND payment_id = @payment_id FOR UPDATE;

@@ -632,7 +632,7 @@ func TestCustomerWithProducts(t *testing.T) {
 	h := newHarness(t)
 	bakery, bikes := h.customer("Annas Bakery"), h.customer("Berts Bikes")
 	shop := h.project("shop", &bakery)
-	product := h.one(`INSERT INTO products (kind, name, shelf, created_at, updated_at) VALUES ('extra', 'More room', 'on_sale', now(), now()) RETURNING id`)
+	product := h.one(`INSERT INTO products (seller_id, kind, name, shelf, created_at, updated_at) VALUES ((SELECT seller_id FROM brands WHERE host IS NULL), 'extra', 'More room', 'on_sale', now(), now()) RETURNING id`)
 	price := h.one(`INSERT INTO product_prices (product_id, currency, period, amount, tax_included, created_at) VALUES ($1, 'EUR', 'month', 100, true, now()) RETURNING id`, product)
 	sub := h.one(`INSERT INTO subscriptions (customer_id, product_id, price_id, account_id, started_at) VALUES ($1, $2, $3, $4, now()) RETURNING id`, bakery, product, price, shop)
 
@@ -646,7 +646,7 @@ func TestCustomerWithProducts(t *testing.T) {
 	h.one(`UPDATE subscriptions SET ended_at = now() WHERE id = $1 RETURNING id`, sub)
 
 	// They were billed for it, and paid only a part (ADR-0047).
-	seller := h.one(`INSERT INTO sellers (legal_name, address_lines, city, country, currency, created_at, updated_at) VALUES ('Ada', '{Street 1}', 'Berlin', 'DE', 'EUR', now(), now()) RETURNING id`)
+	seller := h.one(`UPDATE sellers SET (legal_name, address_lines, city, country, currency, created_at, updated_at) = ROW('Ada', '{Street 1}', 'Berlin', 'DE', 'EUR', now(), now()) RETURNING id`)
 	bill := h.one(`INSERT INTO invoices (seller_id, customer_id, kind, currency, net, tax, gross, language, created_at, updated_at) VALUES ($1, $2, 'invoice', 'EUR', 100, 0, 100, 'en', now(), now()) RETURNING id`, seller, bakery)
 	draft := h.one(`INSERT INTO invoices (seller_id, customer_id, kind, currency, net, tax, gross, language, created_at, updated_at) VALUES ($1, $2, 'invoice', 'EUR', 100, 0, 100, 'en', now(), now()) RETURNING id`, seller, bakery)
 	h.one(`WITH l AS (INSERT INTO invoice_lines (invoice_id, position, description, quantity, price, tax_included, by_hand, net, tax_position, subscription_id) VALUES ($1, 1, 'More room', 1, 100, true, false, 100, 1, $2))
@@ -660,7 +660,7 @@ func TestCustomerWithProducts(t *testing.T) {
 			return a
 		}
 		h.ok("move money", h.st.Tx(t.Context(), func(q *db.Queries) error {
-			return ledger.Post(t.Context(), q, ledger.Movement{Key: key, Kind: kind, Customer: bakery, At: time.Now(), Entries: []ledger.Entry{
+			return ledger.Post(t.Context(), q, ledger.Movement{Key: key, Kind: kind, Seller: seller, Customer: bakery, At: time.Now(), Entries: []ledger.Entry{
 				{Account: ledger.Bank, Amount: euros(bank)}, {Account: ledger.Receivable, Invoice: &bill, Amount: euros(owed)},
 			}}, time.Now())
 		}))

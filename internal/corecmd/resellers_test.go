@@ -28,7 +28,7 @@ func (h *hotel) agencies() (rosas, carls, pits, danas things) {
 		return id
 	}
 	hosts := plan("berts largest", nil)
-	blue := h.one(`INSERT INTO brands (name, host, created_at, updated_at) VALUES ('Berts Blue', 'panel.blue.example', now(), now()) RETURNING id`)
+	blue := h.one(`INSERT INTO brands (seller_id, name, host, created_at, updated_at) VALUES ((SELECT seller_id FROM brands WHERE host IS NULL), 'Berts Blue', 'panel.blue.example', now(), now()) RETURNING id`)
 	much := h.one(`INSERT INTO reseller_plans (name, largest_id, created_at, updated_at) VALUES ('Much', $1, now(), now()) RETURNING id`, hosts)
 	ticket := func(own things, name, customer string, of *uuid.UUID) {
 		id := h.one(`INSERT INTO tickets (number, thread, customer_id, topic, subject, state, since, language, created_at, changed_at, reseller_id) VALUES ($1, $1, $2, 'other', $1, 'open', now(), 'en', now(), now(), $3) RETURNING id`, "T-"+name, customer, of)
@@ -57,7 +57,7 @@ func (h *hotel) agencies() (rosas, carls, pits, danas things) {
 		theirs := h.project(name+"s", h.node, org, h.place)
 		theirs[optionsv1.Names_NAMES_RESELLER] = of.String()
 		theirs[optionsv1.Names_NAMES_PLAN] = plan(name+"s plan", &of).String()
-		theirs[optionsv1.Names_NAMES_BRAND] = h.one(`INSERT INTO brands (name, host, reseller_id, created_at, updated_at) VALUES ($1, $2, $3, now(), now()) RETURNING id`, name+"s hosting", "panel."+name+".example", of).String()
+		theirs[optionsv1.Names_NAMES_BRAND] = h.one(`INSERT INTO brands (seller_id, name, host, reseller_id, created_at, updated_at) VALUES ((SELECT seller_id FROM brands WHERE host IS NULL), $1, $2, $3, now(), now()) RETURNING id`, name+"s hosting", "panel."+name+".example", of).String()
 		ticket(theirs, name, org.String(), &of)
 		return theirs
 	}
@@ -302,7 +302,7 @@ func TestWhatTheHostSells(t *testing.T) {
 	}
 	calls("rosa", rosas, true)
 	calls("carl", carls, false)
-	seller := h.one(`INSERT INTO sellers (legal_name, address_lines, city, country, currency, created_at, updated_at) VALUES ('Bert', '{A street}', 'Berlin', 'DE', 'EUR', now(), now()) RETURNING id`)
+	seller := h.one(`UPDATE sellers SET (legal_name, address_lines, city, country, currency, created_at, updated_at) = ROW('Bert', '{A street}', 'Berlin', 'DE', 'EUR', now(), now()) RETURNING id`)
 	h.one(`INSERT INTO invoices (seller_id, customer_id, kind, currency, net, tax, gross, language, created_at, updated_at) VALUES ($1, $2, 'invoice', 'EUR', 1, 0, 1, 'en', now(), now()) RETURNING id`, seller, carls[optionsv1.Names_NAMES_CUSTOMER])
 	calls("carl", carls, true)
 }

@@ -39,7 +39,7 @@ func (s *Service) SuggestNames(ctx context.Context, req *shopv1.SuggestNamesRequ
 	if err != nil {
 		return nil, s.shut(ctx, req.GetLanguage(), err)
 	}
-	language, err := reads(ctx, q, req.GetLanguage())
+	language, err := reads(ctx, q, at.seller.ID, req.GetLanguage())
 	if err != nil {
 		return nil, s.fail(ctx, "read the usual language", err)
 	}
@@ -74,7 +74,7 @@ func (s *Service) SuggestNames(ctx context.Context, req *shopv1.SuggestNamesRequ
 		s.log.WarnContext(ctx, "no names were thought of", "problem", err)
 		return nil, noIdeas.in(language)
 	}
-	all, err := s.cfg.Domains.Sold(ctx, q, at.staff)
+	all, err := s.cfg.Domains.Sold(ctx, q, at.seller.ID, at.staff)
 	if err != nil {
 		return nil, s.fail(ctx, "read the endings", err)
 	}

@@ -19,6 +19,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/ledger"
 	"github.com/yacineoualid/innkeeper/internal/money"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
+	"github.com/yacineoualid/innkeeper/internal/sellers"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -69,11 +70,15 @@ func (s *Service) ReadAccount(ctx context.Context, req *billingv1.ReadAccountReq
 		return nil, s.fail(ctx, "read an account", err)
 	}
 	out := &billingv1.ReadAccountResponse{}
-	owed, err := q.OwedByCustomer(ctx, db.OwedByCustomerParams{CustomerID: customer, Now: now})
+	seller, err := sellers.IDOf(ctx, q, customer)
+	if err != nil {
+		return nil, s.fail(ctx, "read who sells", err)
+	}
+	owed, err := q.OwedByCustomer(ctx, db.OwedByCustomerParams{SellerID: &seller, CustomerID: customer, Now: now})
 	if err != nil {
 		return nil, s.fail(ctx, "read what a customer owes", err)
 	}
-	credit, err := q.CreditOfCustomer(ctx, customer)
+	credit, err := q.CreditOfCustomer(ctx, db.CreditOfCustomerParams{SellerID: seller, CustomerID: customer})
 	if err != nil {
 		return nil, s.fail(ctx, "read a customer's credit", err)
 	}
@@ -94,11 +99,11 @@ func (s *Service) ReadAccount(ctx context.Context, req *billingv1.ReadAccountReq
 	for _, c := range credit {
 		balance(c.Currency).Credit = units(c.Credit, c.Currency)
 	}
-	moved, err := q.ListMovements(ctx, customer)
+	moved, err := q.ListMovements(ctx, db.ListMovementsParams{SellerID: &seller, CustomerID: customer})
 	if err != nil {
 		return nil, s.fail(ctx, "read what moved", err)
 	}
-	papers, err := q.ListInvoices(ctx, db.ListInvoicesParams{CustomerID: &customer, Now: now, Most: 1000})
+	papers, err := q.ListInvoices(ctx, db.ListInvoicesParams{SellerID: &seller, CustomerID: &customer, Now: now, Most: 1000})
 	if err != nil {
 		return nil, s.fail(ctx, "list bills", err)
 	}
@@ -187,9 +192,13 @@ func (s *Service) RecordPayment(ctx context.Context, req *billingv1.RecordPaymen
 		if err != nil {
 			return err
 		}
+		seller, err := sellers.IDOf(ctx, q, customer)
+		if err != nil {
+			return err
+		}
 		all := map[string]string{"customer": org.Name, "amount": p.amount.String(), "method": string(p.where), "on": p.at.Format(time.DateOnly)}
 		if first != nil {
-			i, err := payable(ctx, q, customer, *first, p.amount.Currency())
+			i, err := payable(ctx, q, seller, customer, *first, p.amount.Currency())
 			if err != nil {
 				return err
 			}
@@ -198,7 +207,7 @@ func (s *Service) RecordPayment(ctx context.Context, req *billingv1.RecordPaymen
 		if p.note != "" {
 			all["note"] = p.note
 		}
-		err = s.receive(ctx, q, customer, p, first, &by.User, now)
+		err = s.receive(ctx, q, seller, customer, p, first, &by.User, now)
 		if errors.Is(err, ledger.ErrDone) {
 			return nil // it was sent twice
 		}
@@ -213,10 +222,10 @@ func (s *Service) RecordPayment(ctx context.Context, req *billingv1.RecordPaymen
 	return &billingv1.RecordPaymentResponse{}, nil
 }
 
-// payable is a bill of a customer's that money in a currency can pay.
-func payable(ctx context.Context, q *db.Queries, customer, id uuid.UUID, currency string) (db.Invoice, error) {
+// payable is a bill of a customer's that money in a currency can pay, if a seller got it.
+func payable(ctx context.Context, q *db.Queries, seller, customer, id uuid.UUID, currency string) (db.Invoice, error) {
 	i, err := q.LockInvoice(ctx, db.LockInvoiceParams{ID: id, CustomerID: customer})
-	if store.IsNotFound(err) || err == nil && (i.Number == nil || i.Kind != kindInvoice) {
+	if store.IsNotFound(err) || err == nil && (i.Number == nil || i.Kind != kindInvoice || i.SellerID != seller) {
 		return i, errNoInvoice
 	}
 	if err == nil && i.Currency != currency {
@@ -229,16 +238,16 @@ func paymentKey(customer uuid.UUID, key string) string {
 	return "payment:" + customer.String() + ":" + key
 }
 
-// receive writes down that money came, and pays bills with it.
-func (s *Service) receive(ctx context.Context, q *db.Queries, customer uuid.UUID, p came, first, by *uuid.UUID, now time.Time) error {
+// receive writes down that money came to a seller, and pays bills with it.
+func (s *Service) receive(ctx context.Context, q *db.Queries, seller, customer uuid.UUID, p came, first, by *uuid.UUID, now time.Time) error {
 	key := paymentKey(customer, p.key)
 	if err := ledger.Post(ctx, q, ledger.Movement{
-		Key: key, Kind: ledger.Received, Customer: customer, At: p.at, By: by, Note: p.note,
+		Key: key, Kind: ledger.Received, Seller: seller, Customer: customer, At: p.at, By: by, Note: p.note,
 		Entries: []ledger.Entry{ledger.Debit(p.where, p.amount), {Account: ledger.Credit, Amount: neg(p.amount)}},
 	}, now); err != nil {
 		return err
 	}
-	return s.useCredit(ctx, q, customer, p.amount.Currency(), first, key, by, p.at, now)
+	return s.useCredit(ctx, q, seller, customer, p.amount.Currency(), first, key, by, p.at, now)
 }
 
 // TakeBackPayment implements the PaymentService.
@@ -295,27 +304,27 @@ func (s *Service) TakeBackPayment(ctx context.Context, req *billingv1.TakeBackPa
 // takeBack undoes a payment. What of it is still credit goes first. For the rest, the bills
 // that were paid last are open again.
 func (s *Service) takeBack(ctx context.Context, q *db.Queries, customer uuid.UUID, m db.GetMovementRow, why string, by *uuid.UUID, now time.Time) error {
-	credit, err := creditOf(ctx, q, customer, m.Currency)
+	credit, err := creditOf(ctx, q, m.SellerID, customer, m.Currency)
 	if err != nil {
 		return err
 	}
-	entries, err := reopens(ctx, q, customer, uuid.Nil, amount(m.Amount, m.Currency), credit)
+	entries, err := reopens(ctx, q, m.SellerID, customer, uuid.Nil, amount(m.Amount, m.Currency), credit)
 	if err != nil {
 		return err
 	}
 	entries = append(entries, ledger.Entry{Account: ledger.Account(m.Method), Amount: amount(-m.Amount, m.Currency)})
-	return ledger.Post(ctx, q, ledger.Movement{Key: "undo:" + m.ID.String(), Kind: ledger.TakenBack, Customer: customer, At: now, By: by, Note: why, Undoes: &m.ID, Entries: entries}, now)
+	return ledger.Post(ctx, q, ledger.Movement{Key: "undo:" + m.ID.String(), Kind: ledger.TakenBack, Seller: m.SellerID, Customer: customer, At: now, By: by, Note: why, Undoes: &m.ID, Entries: entries}, now)
 }
 
-// reopens is what a customer owes again if money of theirs is gone: what of it is still credit
+// reopens is what a customer owes a seller again if money of theirs is gone: what of it is still credit
 // goes first. For the rest, bills are open again: the one that is named, and then those that
 // were paid last.
-func reopens(ctx context.Context, q *db.Queries, customer, first uuid.UUID, sum money.Amount, credit int64) ([]ledger.Entry, error) {
+func reopens(ctx context.Context, q *db.Queries, seller, customer, first uuid.UUID, sum money.Amount, credit int64) ([]ledger.Entry, error) {
 	currency := sum.Currency()
 	fromCredit := least(max(credit, 0), sum.Units())
 	entries := nonzero(ledger.Credit, amount(fromCredit, currency))
 	if rest := sum.Units() - fromCredit; rest > 0 {
-		paid, err := q.PaidForInvoices(ctx, db.PaidForInvoicesParams{CustomerID: customer, Currency: currency})
+		paid, err := q.PaidForInvoices(ctx, db.PaidForInvoicesParams{SellerID: seller, CustomerID: customer, Currency: currency})
 		if err != nil {
 			return nil, err
 		}
@@ -366,11 +375,15 @@ func (s *Service) RecordRefund(ctx context.Context, req *billingv1.RecordRefundR
 		if err != nil {
 			return err
 		}
+		seller, err := sellers.IDOf(ctx, q, customer)
+		if err != nil {
+			return err
+		}
 		m := ledger.Movement{
-			Key: "refund:" + customer.String() + ":" + p.key, Kind: ledger.Refunded, Customer: customer, At: p.at, By: &by.User, Note: p.note,
+			Key: "refund:" + customer.String() + ":" + p.key, Kind: ledger.Refunded, Seller: seller, Customer: customer, At: p.at, By: &by.User, Note: p.note,
 			Entries: []ledger.Entry{ledger.Debit(ledger.Credit, p.amount), {Account: p.where, Amount: neg(p.amount)}},
 		}
-		credit, err := creditOf(ctx, q, customer, p.amount.Currency())
+		credit, err := creditOf(ctx, q, seller, customer, p.amount.Currency())
 		if err != nil {
 			return err
 		}
@@ -426,7 +439,7 @@ func (s *Service) WriteOff(ctx context.Context, req *billingv1.WriteOffRequest) 
 		}
 		if err := ledger.Post(ctx, q, ledger.Movement{
 			// Money that came for it can be taken back, and the rest given up again.
-			Key: "off:" + id.String() + ":" + now.Format(time.RFC3339Nano), Kind: ledger.Off, Customer: customer, At: now, By: &by.User, Note: why,
+			Key: "off:" + id.String() + ":" + now.Format(time.RFC3339Nano), Kind: ledger.Off, Seller: i.SellerID, Customer: customer, At: now, By: &by.User, Note: why,
 			Entries: []ledger.Entry{ledger.Debit(ledger.WrittenOff, amount(owed, i.Currency)), {Account: ledger.Receivable, Invoice: &id, Amount: amount(-owed, i.Currency)}},
 		}, now); err != nil {
 			return err

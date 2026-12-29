@@ -19,6 +19,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/billing/paper"
 	"github.com/yacineoualid/innkeeper/internal/identity"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
+	"github.com/yacineoualid/innkeeper/internal/sellers"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 	"github.com/yacineoualid/innkeeper/internal/tax"
@@ -196,7 +197,7 @@ func (s *Service) ReadBuyer(ctx context.Context, req *salesv1.ReadBuyerRequest) 
 	if row != nil {
 		known, out.Buyer = &row.Buyer, buyerMessage(row.Buyer, row.AcceptedByName)
 	}
-	t, err := readTaxes(ctx, q)
+	t, err := taxesFor(ctx, q, id)
 	switch {
 	case errors.Is(err, errNoSeller):
 	case err != nil:
@@ -391,7 +392,7 @@ func (s *Service) askNumber(ctx context.Context, e jobs.Event) error {
 		return jobs.GiveUp(err)
 	}
 	var own *tax.Number
-	if seller, err := q.GetSeller(ctx); err == nil {
+	if seller, err := sellers.Of(ctx, q, id); err == nil {
 		if n, err := tax.ParseNumber(seller.Country, seller.TaxNumber); err == nil {
 			own = &n
 		}

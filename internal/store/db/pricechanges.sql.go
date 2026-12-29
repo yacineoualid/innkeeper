@@ -48,16 +48,17 @@ func (q *Queries) ApplyPriceOffer(ctx context.Context, subscriptionID uuid.UUID)
 }
 
 const customersToRemind = `-- name: CustomersToRemind :many
-SELECT DISTINCT s.customer_id FROM subscriptions s JOIN product_prices c ON c.id = s.price_id LEFT JOIN domains d ON d.subscription_id = s.id
-WHERE s.ended_at IS NULL AND s.ends_on IS NULL AND s.billed_to IS NOT NULL AND NOT s.fresh AND (
-    c.period NOT IN ('once', 'month', 'quarter') AND (s.billed_to < $1::date
-            OR least((d.ends_at AT TIME ZONE 'UTC')::date, s.billed_to + 1) <= $2::date AND s.billed_to < (d.ends_at AT TIME ZONE 'UTC')::date + 60)
+SELECT DISTINCT s.customer_id FROM subscriptions s JOIN product_prices c ON c.id = s.price_id JOIN products p ON p.id = s.product_id LEFT JOIN domains d ON d.subscription_id = s.id
+WHERE p.seller_id = $1 AND s.ended_at IS NULL AND s.ends_on IS NULL AND s.billed_to IS NOT NULL AND NOT s.fresh AND (
+    c.period NOT IN ('once', 'month', 'quarter') AND (s.billed_to < $2::date
+            OR least((d.ends_at AT TIME ZONE 'UTC')::date, s.billed_to + 1) <= $3::date AND s.billed_to < (d.ends_at AT TIME ZONE 'UTC')::date + 60)
         AND (s.reminded_for IS NULL OR s.reminded_for <= s.billed_to)
-    OR c.period IN ('month', 'quarter') AND $3::boolean AND coalesce(s.reminded_at, s.contract_since, s.started_at) < $4::timestamptz)
+    OR c.period IN ('month', 'quarter') AND $4::boolean AND coalesce(s.reminded_at, s.contract_since, s.started_at) < $5::timestamptz)
 ORDER BY s.customer_id
 `
 
 type CustomersToRemindParams struct {
+	SellerID    uuid.UUID
 	Soon        time.Time
 	DomainsSoon time.Time
 	Short       bool
@@ -69,6 +70,7 @@ type CustomersToRemindParams struct {
 // and its customer hears of it before that.
 func (q *Queries) CustomersToRemind(ctx context.Context, arg CustomersToRemindParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, customersToRemind,
+		arg.SellerID,
 		arg.Soon,
 		arg.DomainsSoon,
 		arg.Short,
@@ -171,6 +173,7 @@ SELECT c.id, c.from_price_id, c.to_price_id, c.starts_on, c.created_at, c.create
     count(o.*) FILTER (WHERE o.state = 'applied')::integer AS applied
 FROM price_changes c JOIN product_prices f ON f.id = c.from_price_id JOIN product_prices t ON t.id = c.to_price_id JOIN products p ON p.id = t.product_id
 LEFT JOIN price_offers o ON o.change_id = c.id AND EXISTS (SELECT 1 FROM subscriptions s WHERE s.id = o.subscription_id AND s.ended_at IS NULL)
+WHERE p.seller_id = $1
 GROUP BY c.id, f.id, t.id, p.name ORDER BY c.created_at DESC, c.id LIMIT 50
 `
 
@@ -186,8 +189,8 @@ type ListPriceChangesRow struct {
 	Applied        int32
 }
 
-func (q *Queries) ListPriceChanges(ctx context.Context) ([]ListPriceChangesRow, error) {
-	rows, err := q.db.Query(ctx, listPriceChanges)
+func (q *Queries) ListPriceChanges(ctx context.Context, sellerID uuid.UUID) ([]ListPriceChangesRow, error) {
+	rows, err := q.db.Query(ctx, listPriceChanges, sellerID)
 	if err != nil {
 		return nil, err
 	}

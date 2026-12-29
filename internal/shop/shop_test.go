@@ -187,7 +187,7 @@ func TestReadShop(t *testing.T) {
 	delete(want, "server")
 	delete(want, "email")
 	delete(want, "backups")
-	h.exec(`INSERT INTO new_sites (domain, updated_at) VALUES ('sites.example.com', now())`)
+	h.exec(`INSERT INTO new_sites (seller_id, domain, updated_at) VALUES ((SELECT seller_id FROM brands WHERE host IS NULL), 'sites.example.com', now())`)
 	want["site_addresses"] = "(*.sites.example.com does not lead here yet.)"
 	h.want("with a server, emails and backups", want, false)
 	h.exec(`UPDATE new_sites SET leads_here = true`)

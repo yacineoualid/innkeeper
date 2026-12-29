@@ -5,7 +5,7 @@
 -- What somebody can order now, in the order in which they see it. Those of an account for trying
 -- out are for the staff.
 SELECT sqlc.embed(e), sqlc.embed(p), sqlc.embed(r) FROM domain_endings e JOIN products p ON p.id = e.product_id JOIN registrars r ON r.id = e.registrar_id
-WHERE p.shelf = 'on_sale' AND e.cannot = '' AND r.disconnected_at IS NULL AND r.problem = '' AND (NOT r.trial OR @staff::boolean)
+WHERE r.seller_id = @seller_id AND p.shelf = 'on_sale' AND e.cannot = '' AND r.disconnected_at IS NULL AND r.problem = '' AND (NOT r.trial OR @staff::boolean)
 ORDER BY e.place, e.name;
 
 -- name: InsertOrderDomain :exec
@@ -271,10 +271,10 @@ UPDATE domains SET noticed = '', noticed_told_at = NULL WHERE id = @id AND notic
 
 -- name: RenewUnpaidDomains :one
 -- Whether domains are renewed that nobody paid.
-SELECT coalesce((SELECT r.unpaid FROM domain_renewal_rules r JOIN sellers s ON s.id = r.seller_id LIMIT 1), true)::boolean;
+SELECT coalesce((SELECT unpaid FROM domain_renewal_rules WHERE seller_id = @seller_id), true)::boolean;
 
 -- name: SaveRenewUnpaidDomains :exec
-INSERT INTO domain_renewal_rules (seller_id, unpaid) SELECT id, @unpaid::boolean FROM sellers ON CONFLICT (seller_id) DO UPDATE SET unpaid = excluded.unpaid;
+INSERT INTO domain_renewal_rules (seller_id, unpaid) VALUES (@seller_id, @unpaid) ON CONFLICT (seller_id) DO UPDATE SET unpaid = excluded.unpaid;
 
 -- name: ToldOfLowBalance :exec
 -- NULL once there is enough.
@@ -296,7 +296,7 @@ UPDATE domains SET problem = '', stuck = false, told_at = NULL, next_at = @now::
 -- name: ListDomains :many
 SELECT sqlc.embed(d), o.name AS customer_name, coalesce(a.name, '')::text AS project_name, r.kind AS registrar_kind, r.trial
 FROM domains d JOIN organizations o ON o.id = d.customer_id JOIN registrars r ON r.id = d.registrar_id LEFT JOIN hosting_accounts a ON a.id = d.project_id
-WHERE d.state NOT IN ('lost', 'ended') OR d.ended_at > @since::timestamptz
+WHERE r.seller_id = @seller_id AND (d.state NOT IN ('lost', 'ended') OR d.ended_at > @since::timestamptz)
 ORDER BY NOT d.stuck, d.state NOT IN ('ordered', 'asked', 'back'), d.state IN ('lost', 'ended'), d.name, d.created_at LIMIT 1000;
 
 -- name: DomainsOfCustomer :many

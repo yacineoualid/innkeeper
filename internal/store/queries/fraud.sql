@@ -12,7 +12,7 @@ ON CONFLICT (attempt_id) DO UPDATE SET reason = @reason, taken = @taken, stopped
 SELECT sqlc.embed(w), p.payment_id, p.currency, p.amount, p.invoice_id, i.number, p.customer_id, coalesce(o.name, '')::text AS customer_name, coalesce(u.name, '')::text AS by_name
 FROM fraud_warnings w JOIN payment_attempts p ON p.id = w.attempt_id JOIN invoices i ON i.id = p.invoice_id
 LEFT JOIN organizations o ON o.id = p.customer_id LEFT JOIN users u ON u.id = w.decided_by
-WHERE (w.state = 'open' OR w.decided_at > @since::timestamptz) AND (sqlc.narg('customer_id')::uuid IS NULL OR p.customer_id = sqlc.narg('customer_id'))
+WHERE i.seller_id = @seller_id AND (w.state = 'open' OR w.decided_at > @since::timestamptz) AND (sqlc.narg('customer_id')::uuid IS NULL OR p.customer_id = sqlc.narg('customer_id'))
 ORDER BY w.state <> 'open', w.heard_at DESC, w.attempt_id LIMIT 200;
 
 -- name: DecideFraudWarnings :execrows

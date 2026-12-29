@@ -269,7 +269,7 @@ func (s *Service) SetUsTaxes(ctx context.Context, req *billingv1.SetUsTaxesReque
 	if err != nil {
 		return nil, err
 	}
-	r, err := gateway(ctx, s.store.Queries())
+	r, err := askedGateway(ctx, s.store.Queries())
 	if err != nil {
 		return nil, s.fail(ctx, "read the payment service", err)
 	}
@@ -288,7 +288,7 @@ func (s *Service) SetUsTaxes(ctx context.Context, req *billingv1.SetUsTaxesReque
 		if err := form.KeepOpen(ctx, q); err != nil {
 			return err
 		}
-		again, err := gateway(ctx, q)
+		again, err := askedGateway(ctx, q)
 		if err != nil {
 			return err
 		}

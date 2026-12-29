@@ -20,7 +20,6 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/hosting/suspend"
 	resell "github.com/yacineoualid/innkeeper/internal/resellers"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
-	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
 
@@ -56,20 +55,21 @@ func (s *Service) free(ctx context.Context, tx pgx.Tx, q *db.Queries) (bool, err
 		return false, err
 	}
 	now := s.now()
-	seller, err := q.GetSeller(ctx)
-	if store.IsNotFound(err) {
-		return false, nil
-	}
+	all, err := q.ListSellers(ctx)
 	if err != nil {
 		return false, err
 	}
-	set, err := readSettings(ctx, q, seller, now)
-	if err != nil {
-		return false, err
-	}
-	bills, err := q.PaidBills(ctx, db.PaidBillsParams{Today: dayOf(set, seller, now), MostBounced: mostBounced})
-	if err != nil {
-		return false, err
+	var bills []uuid.UUID
+	for _, seller := range all {
+		set, err := readSettings(ctx, q, seller, now)
+		if err != nil {
+			return false, err
+		}
+		paid, err := q.PaidBills(ctx, db.PaidBillsParams{SellerID: seller.ID, Today: dayOf(set, seller, now), MostBounced: mostBounced})
+		if err != nil {
+			return false, err
+		}
+		bills = append(bills, paid...)
 	}
 	projects, err := q.PaidProjects(ctx)
 	if err != nil {
@@ -183,7 +183,7 @@ func (s *Service) stopOrdered(ctx context.Context, tx pgx.Tx, q *db.Queries, inv
 	if err != nil {
 		return err
 	}
-	seller, set, err := s.sellerNow(ctx, q, now)
+	seller, set, err := sellerWith(ctx, q, i.SellerID, now)
 	if err != nil {
 		return err
 	}
@@ -247,7 +247,7 @@ func (s *Service) tellWeek(ctx context.Context, seller db.Seller, set settings, 
 		}
 	}
 	if set.removeFrom != nil {
-		gone, err := s.endedProjects(ctx, s.store.Queries(), set)
+		gone, err := s.endedProjects(ctx, s.store.Queries(), seller, set)
 		if err != nil {
 			return err
 		}
@@ -306,11 +306,11 @@ func (s *Service) SayTransfersBooked(ctx context.Context, _ *billingv1.SayTransf
 		if err := form.KeepOpen(ctx, q); err != nil {
 			return err
 		}
-		seller, set, err := s.sellerNow(ctx, q, now)
+		seller, set, err := asked(ctx, q, now)
 		if err != nil {
 			return err
 		}
-		if n, err := q.CountOpenBankEntries(ctx); err != nil {
+		if n, err := q.CountOpenBankEntries(ctx, seller.ID); err != nil {
 			return err
 		} else if n > 0 {
 			return connect.NewError(connect.CodeFailedPrecondition, "transfers wait under Payments of which nobody has said whose they are: do that first")

@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/yacineoualid/innkeeper/internal/sellers"
 	"github.com/yacineoualid/innkeeper/internal/store/storetest"
 
 	"connectrpc.com/connect/v2"
@@ -176,7 +177,7 @@ func TestWhichOrdersWait(t *testing.T) {
 	if s := h.row(all).Signs; len(s) != 1 || !strings.Contains(s[0], "You look at every first order") {
 		t.Errorf("the signs are %q", s)
 	}
-	if s, err := settings(t.Context(), h.st.Queries()); err != nil || s.GetLooks() != shopv1.ShopLooks_SHOP_LOOKS_ALL {
+	if s, err := settings(t.Context(), h.st.Queries(), h.one("SELECT seller_id FROM brands WHERE host IS NULL")); err != nil || s.GetLooks() != shopv1.ShopLooks_SHOP_LOOKS_ALL {
 		t.Errorf("the settings are %v, %v", s, err)
 	}
 	// An order that somebody pays by transfer waits for that already.
@@ -467,7 +468,7 @@ func TestCardTesters(t *testing.T) {
 		h.now = h.now.Add(time.Minute)
 		h.news()
 	}
-	seller, err := h.st.Queries().GetSeller(t.Context())
+	seller, err := sellers.First(t.Context(), h.st.Queries())
 	h.ok("read who sells", err)
 	may := func(email, ip string) error {
 		return h.s.mayOrder(t.Context(), h.st.Queries(), seller, "en", email, netip.MustParseAddr(ip))
@@ -596,7 +597,7 @@ func TestUnwelcome(t *testing.T) {
 			a := netip.MustParseAddr(ip)
 			from = &a
 		}
-		no, err := h.s.unwelcome(t.Context(), h.st.Queries(), email, from, "")
+		no, err := h.s.unwelcome(t.Context(), h.st.Queries(), h.one("SELECT seller_id FROM brands WHERE host IS NULL"), email, from, "")
 		h.ok("look somebody up", err)
 		return no
 	}

@@ -23,7 +23,7 @@ import (
 func (h *openShop) owner(token, email string) (ctx context.Context, customer string) {
 	h.t.Helper()
 	c := h.row(token).CustomerID
-	id := h.one(`INSERT INTO users (email, name, webauthn_handle, email_confirmed_at, brand_id) SELECT $1, 'Anna', $2, now(), brand_id FROM organizations WHERE id = $3 RETURNING id`, email, []byte(email), c)
+	id := h.one(`INSERT INTO users (email, name, webauthn_handle, email_confirmed_at, brand_id) SELECT $1, 'Anna', $2, now(), brand_id FROM organizations WHERE id = $3 RETURNING id`, email, []byte(uuid.NewString()), c)
 	h.exec(`INSERT INTO memberships (user_id, organization_id, role) VALUES ($1, $2, 'owner')`, id, c)
 	return auth.WithPrincipal(h.t.Context(), &auth.Principal{UserID: id, SessionID: uuid.New(), Name: "Anna", Email: email}), c.String()
 }
@@ -206,7 +206,7 @@ func TestWhoCannotOrderAgain(t *testing.T) {
 	_, err := h.s.QuoteAgain(ctx, &shopv1.QuoteAgainRequest{CustomerId: uuid.NewString(), PriceId: h.yearly})
 	h.code("a customer that is not there", err, connect.CodeNotFound, "")
 	// A voucher for new customers is not for them.
-	h.exec(`INSERT INTO vouchers (code, kind, percent, new_only, created_at) VALUES ('NEW', 'percent', 5000, true, now())`)
+	h.exec(`INSERT INTO vouchers (seller_id, code, kind, percent, new_only, created_at) VALUES ((SELECT seller_id FROM brands WHERE host IS NULL), 'NEW', 'percent', 5000, true, now())`)
 	h.exec(`UPDATE buyers SET email = 'other@example.com'`)
 	if _, res := h.again(ctx, customer, h.yearly, "NEW"); res.GetQuote().GetVoucherProblem() == "" || res.GetQuote().GetGross().GetUnits() != 6500 {
 		t.Errorf("with a voucher for others: %v", res.GetQuote())

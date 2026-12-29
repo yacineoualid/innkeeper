@@ -209,7 +209,7 @@ func TestPlaceOfAProduct(t *testing.T) {
 		}
 		return id.String()
 	}
-	product := one(`INSERT INTO products (kind, name, shelf, plan_id, created_at, updated_at) VALUES ('hosting', 'Small hosting', 'on_sale', $1, now(), now()) RETURNING id`, small)
+	product := one(`INSERT INTO products (seller_id, kind, name, shelf, plan_id, created_at, updated_at) VALUES ((SELECT seller_id FROM brands WHERE host IS NULL), 'hosting', 'Small hosting', 'on_sale', $1, now(), now()) RETURNING id`, small)
 	price := one(`INSERT INTO product_prices (product_id, currency, period, amount, tax_included, created_at) VALUES ($1, 'EUR', 'month', 500, true, now()) RETURNING id`, product)
 	sub := one(`INSERT INTO subscriptions (customer_id, product_id, price_id, started_at) VALUES ($1, $2, $3, now()) RETURNING id`, bakery, product, price)
 	list := func() string {
@@ -242,8 +242,8 @@ func TestPlaceOfAProduct(t *testing.T) {
 	code("the place of another customer", err, connect.CodeNotFound)
 	// They ordered it in the shop, and pay by transfer: there is nothing before the money
 	// (ADR-0051, decision 15).
-	order := one(`INSERT INTO orders (number, state, customer_id, subscription_id, product_id, price_id, buyer, language, currency, gross, facts, agreed, real, created_at, looked_at, accepted_at)
-		VALUES ('AAAA-AAAA', 'waiting', $1, $2, $3, $4, '{}', 'en', 'EUR', 500, '{}', '[]', true, now(), now(), now()) RETURNING id`, bakery, sub, product, price)
+	order := one(`INSERT INTO orders (seller_id, number, state, customer_id, subscription_id, product_id, price_id, buyer, language, currency, gross, facts, agreed, real, created_at, looked_at, accepted_at)
+		VALUES ((SELECT seller_id FROM brands WHERE host IS NULL), 'AAAA-AAAA', 'waiting', $1, $2, $3, $4, '{}', 'en', 'EUR', 500, '{}', '[]', true, now(), now(), now()) RETURNING id`, bakery, sub, product, price)
 	waits := func() bool {
 		t.Helper()
 		res, err := places.ListPlaces(anna, &hostingv1.ListPlacesRequest{CustomerId: bakery})

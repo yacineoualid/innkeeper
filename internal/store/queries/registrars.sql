@@ -3,7 +3,7 @@
 
 -- name: ListRegistrars :many
 -- Those that are connected.
-SELECT * FROM registrars WHERE disconnected_at IS NULL ORDER BY kind;
+SELECT * FROM registrars WHERE seller_id = @seller_id AND disconnected_at IS NULL ORDER BY kind;
 
 -- name: GetRegistrar :one
 SELECT * FROM registrars WHERE id = @id AND disconnected_at IS NULL;

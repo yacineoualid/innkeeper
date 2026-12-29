@@ -294,7 +294,7 @@ func TestStartSubscriptionRefused(t *testing.T) {
 	h.code("another plan", err, connect.CodeFailedPrecondition, "make another product")
 	// A domain has a name, and is ordered with it.
 	q, year := h.st.Queries(), int64(1690)
-	com, err := NewEnding(h.ctx, q, "com", h.now)
+	com, err := NewEnding(h.ctx, q, h.one("SELECT seller_id FROM brands WHERE host IS NULL"), "com", h.now)
 	h.ok("make an ending", err)
 	_, err = PriceEnding(h.ctx, q, com.ID, "EUR", EndingPrice{Year: &year}, h.now)
 	h.ok("price it", err)

@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/yacineoualid/innkeeper/internal/brands"
+	"github.com/yacineoualid/innkeeper/internal/sellers"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 	"github.com/yacineoualid/innkeeper/internal/tax"
 )
@@ -48,7 +49,16 @@ func ReadDeal(ctx context.Context, q *db.Queries, customer uuid.UUID, on time.Ti
 
 // DealWith is ReadDeal for somebody who is no customer yet, or whose details are not known.
 func DealWith(ctx context.Context, q *db.Queries, customer uuid.UUID, buys *db.Buyer, on time.Time) (Deal, error) {
-	t, err := readTaxes(ctx, q)
+	seller, err := sellers.Of(ctx, q, customer)
+	if err != nil {
+		return Deal{}, noSeller(err)
+	}
+	return DealOf(ctx, q, seller, customer, buys, on)
+}
+
+// DealOf is DealWith for what a seller sells, whoever asks.
+func DealOf(ctx context.Context, q *db.Queries, seller db.Seller, customer uuid.UUID, buys *db.Buyer, on time.Time) (Deal, error) {
+	t, err := readTaxes(ctx, q, seller)
 	if err != nil {
 		return Deal{}, err
 	}
@@ -61,14 +71,14 @@ func DealWith(ctx context.Context, q *db.Queries, customer uuid.UUID, buys *db.B
 	if t.saved != nil {
 		out.ExemptNote = t.saved.Note
 	}
-	seller, by := t.on(on, customer), buyerOf(out.Buyer)
-	if seller.USA {
+	taxed, by := t.on(on, customer), buyerOf(out.Buyer)
+	if taxed.USA {
 		out.USA = &t.usa.ID
 	}
-	out.Tax = func(byHand bool) tax.Decision { return tax.Decide(seller, by, byHand, on) }
-	over := seller
+	out.Tax = func(byHand bool) tax.Decision { return tax.Decide(taxed, by, byHand, on) }
+	over := taxed
 	over.OneStop = true
 	out.Abroad = func(byHand bool) tax.Decision { return tax.Decide(over, by, byHand, on) }
-	out.OneStop, out.Elsewhere = seller.OneStop, seller.Elsewhere
+	out.OneStop, out.Elsewhere = taxed.OneStop, taxed.Elsewhere
 	return out, nil
 }

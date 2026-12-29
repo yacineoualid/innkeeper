@@ -58,6 +58,8 @@ type openShop struct {
 	*harness
 	billing *billing.Service
 	stripe  *stripetest.Server
+	// second is the account of a second firm, if there is one.
+	second *stripetest.Server
 
 	mu   sync.Mutex
 	jobs []jobs.Event
@@ -67,6 +69,8 @@ type openShop struct {
 	// told is what the staff heard: the subjects, and the whole of the last one.
 	told     []string
 	lastTold string
+	// texts are all of them, with their subjects.
+	texts []string
 
 	small, yearly string // prices
 	// logged is what went wrong, for whoever has to find out why.
@@ -77,11 +81,19 @@ type openShop struct {
 
 func newShop(t *testing.T) *openShop {
 	t.Helper()
+	h := newServices(t)
+	h.sellsHosting()
+	return h
+}
+
+// newServices has all that a shop is made of, and nobody who sells yet.
+func newServices(t *testing.T) *openShop {
+	t.Helper()
 	h := &openShop{harness: newHarness(t)}
 	clock := func() time.Time { return h.now }
 	log := slog.New(slog.NewTextHandler(&h.logged, &slog.HandlerOptions{Level: slog.LevelError}))
-	h.stripe = stripetest.New(clock)
-	service := httptest.NewServer(h.stripe)
+	h.stripe, h.second = stripetest.New(clock), stripetest.NewSecond(clock)
+	service := httptest.NewServer(stripetest.Both(h.stripe, h.second))
 	t.Cleanup(service.Close)
 	office := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = fmt.Fprintf(w, `{"valid": %v, "name": "Bakkerij BV", "address": "Broodstraat 1", "requestIdentifier": "WAPI1", "requestDate": %q}`, h.valid, h.now.Format(time.RFC3339))
@@ -119,7 +131,7 @@ func newShop(t *testing.T) *openShop {
 		Tell: func(_ context.Context, _ pgx.Tx, _ *db.Queries, subject, text string) error {
 			h.mu.Lock()
 			defer h.mu.Unlock()
-			h.told, h.lastTold = append(h.told, subject), text
+			h.told, h.lastTold, h.texts = append(h.told, subject), text, append(h.texts, subject+"\n\n"+text)
 			return nil
 		},
 	}, log)
@@ -131,7 +143,7 @@ func newShop(t *testing.T) *openShop {
 		Tell: func(_ context.Context, _ pgx.Tx, _ *db.Queries, subject, text string) (bool, error) {
 			h.mu.Lock()
 			defer h.mu.Unlock()
-			h.told, h.lastTold = append(h.told, subject), text
+			h.told, h.lastTold, h.texts = append(h.told, subject), text, append(h.texts, subject+"\n\n"+text)
 			return true, nil
 		},
 		// Whoever ordered has no account yet.
@@ -145,15 +157,19 @@ func newShop(t *testing.T) *openShop {
 	people := customers.New(h.st, customers.Config{Now: clock, Events: publisher(publish), Access: access.New(h.st, nil), InvitationURL: identity.InvitationURL(brands.NewBook(h.st, "https://panel.example.com", log)), Emails: emails, ProjectChanged: func(context.Context, pgx.Tx, uuid.UUID) error { return nil }}, log)
 	h.relay, h.place = true, true
 	h.s = New(h.st, Config{
-		Now: clock, PublicURL: "https://panel.example.com", Emails: h.s.cfg.Emails, HasPlace: h.s.cfg.HasPlace, Sales: h.sales, Billing: h.billing, Customers: people, Publish: publish, Send: send,
+		Now: clock, PublicURL: "https://panel.example.com", Emails: h.s.cfg.Emails, HasPlace: h.s.cfg.HasPlace, Sales: h.sales, Billing: h.billing, Brands: brands.NewBook(h.st, "https://panel.example.com", log), Customers: people, Publish: publish, Send: send,
 		StatusURL: func(context.Context, *db.Queries) (string, error) { return "https://status.example.com/", nil },
 	}, log)
 	h.s.orders = auth.NewLimiter(1000, time.Second, clock)
-
-	h.sells("DE", nil)
-	_, err = h.sales.SaveTaxes(h.ctx, &salesv1.SaveTaxesRequest{Settings: &salesv1.TaxSettings{Status: salesv1.TaxStatus_TAX_STATUS_REGISTERED}})
-	h.ok("say how taxes are", err)
 	h.one(`INSERT INTO nodes (id, name, roles, enrolled_at, cert_serial, cert_expires_at, facts, last_seen_at) VALUES (gen_random_uuid(), 'n', '{web}', $1, 's', $1, '{}', $1) RETURNING id`, h.now)
+	return h
+}
+
+func (h *openShop) sellsHosting() {
+	h.t.Helper()
+	h.sells("DE", nil)
+	_, err := h.sales.SaveTaxes(h.ctx, &salesv1.SaveTaxesRequest{Settings: &salesv1.TaxSettings{Status: salesv1.TaxStatus_TAX_STATUS_REGISTERED}})
+	h.ok("say how taxes are", err)
 	_, err = h.billing.SetAutomaticBilling(h.ctx, &billingv1.SetAutomaticBillingRequest{Automatic: true, LeadDays: 7})
 	h.ok("have bills come by themselves", err)
 	h.text("Terms of service", salesv1.TermsRole_TERMS_ROLE_TERMS, &salesv1.TermsWords{Language: "de", Name: "AGB", Body: "Seien Sie nett."})
@@ -183,7 +199,6 @@ func newShop(t *testing.T) *openShop {
 	}
 	h.connect(stripetest.RealPublic, stripetest.RealKey)
 	h.set(true, false)
-	return h
 }
 
 type publisher func(ctx context.Context, tx pgx.Tx, e jobs.Event) error

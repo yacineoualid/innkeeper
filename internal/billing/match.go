@@ -122,7 +122,7 @@ type known struct {
 	accounts map[string][]db.CustomersOfAccountsRow
 }
 
-func readKnown(ctx context.Context, q *db.Queries, entries []db.BankEntry) (known, error) {
+func readKnown(ctx context.Context, q *db.Queries, seller uuid.UUID, entries []db.BankEntry) (known, error) {
 	out := known{named: map[string][]bill{}, accounts: map[string][]db.CustomersOfAccountsRow{}}
 	if len(entries) == 0 {
 		return out, nil
@@ -144,7 +144,7 @@ func readKnown(ctx context.Context, q *db.Queries, entries []db.BankEntry) (know
 			}
 		}
 	}
-	named, err := q.InvoicesInTransfers(ctx, words)
+	named, err := q.InvoicesInTransfers(ctx, db.InvoicesInTransfersParams{SellerID: seller, Words: words})
 	if err != nil {
 		return out, err
 	}
@@ -152,14 +152,14 @@ func readKnown(ctx context.Context, q *db.Queries, entries []db.BankEntry) (know
 		key := r.Reference[4:]
 		out.named[key] = append(out.named[key], bill{id: r.ID, customer: r.CustomerID, number: r.Number, customerName: r.CustomerName, currency: r.Currency, reference: r.Reference, owed: r.Owed})
 	}
-	owed, err := q.InvoicesOwed(ctx)
+	owed, err := q.InvoicesOwed(ctx, seller)
 	if err != nil {
 		return out, err
 	}
 	for _, r := range owed {
 		out.owed = append(out.owed, bill{id: r.ID, customer: r.CustomerID, number: r.Number, customerName: r.CustomerName, buyerName: r.BuyerName, currency: r.Currency, reference: r.Reference, owed: r.Owed})
 	}
-	paid, err := q.CustomersOfAccounts(ctx, accounts)
+	paid, err := q.CustomersOfAccounts(ctx, db.CustomersOfAccountsParams{SellerID: seller, Accounts: accounts})
 	if err != nil {
 		return out, err
 	}

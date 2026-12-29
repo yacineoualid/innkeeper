@@ -18,6 +18,7 @@ import (
 	shopv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/shop/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
+	"github.com/yacineoualid/innkeeper/internal/sellers"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -112,10 +113,10 @@ func unwelcomeValue(kind shopv1.UnwelcomeKind, text string) (string, error) {
 	return "", form.Invalid("a card can only be added with its order")
 }
 
-// saveUnwelcome adds somebody to the list, for a year or for good.
-func (s *Service) saveUnwelcome(ctx context.Context, q *db.Queries, by form.Caller, kind shopv1.UnwelcomeKind, value, reason, order string, forGood bool) (db.Unwelcome, error) {
+// saveUnwelcome adds somebody to the list of a seller, for a year or for good.
+func (s *Service) saveUnwelcome(ctx context.Context, q *db.Queries, seller uuid.UUID, by form.Caller, kind shopv1.UnwelcomeKind, value, reason, order string, forGood bool) (db.Unwelcome, error) {
 	now := s.now()
-	p := db.SaveUnwelcomeParams{Kind: unwelcomeKinds[kind], Value: value, Reason: reason, OrderNumber: order, Now: now, By: &by.User}
+	p := db.SaveUnwelcomeParams{SellerID: seller, Kind: unwelcomeKinds[kind], Value: value, Reason: reason, OrderNumber: order, Now: now, By: &by.User}
 	if !forGood {
 		end := now.AddDate(1, 0, 0)
 		p.EndsAt = &end
@@ -144,7 +145,12 @@ func unwelcomeMessage(u db.Unwelcome, by string) *shopv1.Unwelcome {
 
 // ListUnwelcome implements the OrderService.
 func (s *Service) ListUnwelcome(ctx context.Context, _ *shopv1.ListUnwelcomeRequest) (*shopv1.ListUnwelcomeResponse, error) {
-	rows, err := s.store.Queries().ListUnwelcome(ctx)
+	q := s.store.Queries()
+	seller, err := sellers.AskedID(ctx, q)
+	if err != nil {
+		return nil, s.fail(ctx, "read who sells", err)
+	}
+	rows, err := q.ListUnwelcome(ctx, seller)
 	if err != nil {
 		return nil, s.fail(ctx, "list those from whom nothing is taken", err)
 	}
@@ -174,7 +180,11 @@ func (s *Service) AddUnwelcome(ctx context.Context, req *shopv1.AddUnwelcomeRequ
 		if err := form.KeepOpen(ctx, q); err != nil {
 			return err
 		}
-		u, err = s.saveUnwelcome(ctx, q, by, req.GetKind(), value, reason, "", req.GetForGood())
+		seller, err := sellers.AskedID(ctx, q)
+		if err != nil {
+			return err
+		}
+		u, err = s.saveUnwelcome(ctx, q, seller, by, req.GetKind(), value, reason, "", req.GetForGood())
 		return err
 	})
 	if err != nil {

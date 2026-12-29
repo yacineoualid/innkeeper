@@ -63,7 +63,7 @@ func (s *Server) routes() {
 	s.pages()
 	s.handle("GET /v1/account", "connected_account_read", false, func(*request) (any, error) {
 		return map[string]any{
-			"id": Account, "object": "account", "country": "DE", "default_currency": "eur", "business_profile": map[string]any{"name": nil},
+			"id": s.account, "object": "account", "country": "DE", "default_currency": "eur", "business_profile": map[string]any{"name": nil},
 			"settings": map[string]any{"dashboard": map[string]any{"display_name": "Ada Hosting"}},
 		}, nil
 	})

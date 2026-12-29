@@ -27,7 +27,11 @@ var blue = virtualwebauthn.RelyingParty{ID: blueHost, Name: "Blue Hosting", Orig
 func (h *harness) brand() (id uuid.UUID, customer func(brand uuid.UUID, name string) uuid.UUID) {
 	h.t.Helper()
 	q := h.store.Queries()
-	id, err := q.InsertBrand(bg, db.InsertBrandParams{Name: blue.Name, Host: blueHost, Now: h.clock.Now()})
+	first, err := q.SellerOfBrand(bg, brands.First)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	id, err = q.InsertBrand(bg, db.InsertBrandParams{SellerID: first.ID, Name: blue.Name, Host: blueHost, Now: h.clock.Now()})
 	if err == nil {
 		err = h.svc.Brands().Reload(bg)
 	}

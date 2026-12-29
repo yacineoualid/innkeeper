@@ -117,11 +117,12 @@ const listFraudWarnings = `-- name: ListFraudWarnings :many
 SELECT w.attempt_id, w.reason, w.taken, w.stopped, w.heard_at, w.state, w.decided_at, w.decided_by, p.payment_id, p.currency, p.amount, p.invoice_id, i.number, p.customer_id, coalesce(o.name, '')::text AS customer_name, coalesce(u.name, '')::text AS by_name
 FROM fraud_warnings w JOIN payment_attempts p ON p.id = w.attempt_id JOIN invoices i ON i.id = p.invoice_id
 LEFT JOIN organizations o ON o.id = p.customer_id LEFT JOIN users u ON u.id = w.decided_by
-WHERE (w.state = 'open' OR w.decided_at > $1::timestamptz) AND ($2::uuid IS NULL OR p.customer_id = $2)
+WHERE i.seller_id = $1 AND (w.state = 'open' OR w.decided_at > $2::timestamptz) AND ($3::uuid IS NULL OR p.customer_id = $3)
 ORDER BY w.state <> 'open', w.heard_at DESC, w.attempt_id LIMIT 200
 `
 
 type ListFraudWarningsParams struct {
+	SellerID   uuid.UUID
 	Since      time.Time
 	CustomerID *uuid.UUID
 }
@@ -139,7 +140,7 @@ type ListFraudWarningsRow struct {
 }
 
 func (q *Queries) ListFraudWarnings(ctx context.Context, arg ListFraudWarningsParams) ([]ListFraudWarningsRow, error) {
-	rows, err := q.db.Query(ctx, listFraudWarnings, arg.Since, arg.CustomerID)
+	rows, err := q.db.Query(ctx, listFraudWarnings, arg.SellerID, arg.Since, arg.CustomerID)
 	if err != nil {
 		return nil, err
 	}

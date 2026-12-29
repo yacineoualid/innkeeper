@@ -71,6 +71,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/resellers"
 	"github.com/yacineoualid/innkeeper/internal/sales"
 	"github.com/yacineoualid/innkeeper/internal/secrets"
+	"github.com/yacineoualid/innkeeper/internal/sellers"
 	"github.com/yacineoualid/innkeeper/internal/setup"
 	"github.com/yacineoualid/innkeeper/internal/shop"
 	"github.com/yacineoualid/innkeeper/internal/store"
@@ -621,7 +622,7 @@ func newServices(ctx context.Context, o options, st *store.Store, book *brands.B
 	shopSvc = shop.New(st, shop.Config{
 		Ideas:     ideas{func() *ai.Service { return aiSvc }},
 		PublicURL: o.publicURL, Emails: noticeSvc.Emails, HasPlace: backups.HasPlace, Sales: salesSvc, Billing: billingSvc, Customers: customerSvc, Publish: runner.Publish, Send: noticeSvc.Deliver,
-		Hosting: hostingSvc, Domains: domainSvc, StatusURL: statusURL,
+		Hosting: hostingSvc, Domains: domainSvc, Brands: book, StatusURL: statusURL,
 	}, log)
 	reportSvc := reports.New(st, reports.Config{
 		Hosting: hostingSvc, PublicURL: o.publicURL, Emails: noticeSvc.Emails, Send: noticeSvc.Deliver, Publish: runner.Publish,
@@ -630,7 +631,7 @@ func newServices(ctx context.Context, o options, st *store.Store, book *brands.B
 		},
 	}, log)
 	answerSvc, err := answers.New(st, answers.Config{
-		PublicURL: o.publicURL, Host: reports.HostFor, Emails: noticeSvc.Emails, Tell: noticeSvc.TellInTheirs, Zone: sales.Zone, Publish: runner.Publish, Keyring: keyring,
+		PublicURL: o.publicURL, Host: reports.HostFor, Emails: noticeSvc.Emails, Tell: noticeSvc.TellInTheirs, Zone: hostZone, Publish: runner.Publish, Keyring: keyring,
 		TellStaff: func(ctx context.Context, tx pgx.Tx, q *db.Queries, subject, text string) (bool, error) {
 			return noticeSvc.Send(ctx, tx, q, nil, notices.Servers, subject, text)
 		},
@@ -1153,6 +1154,15 @@ func setupAnswers(ctx context.Context, o options, log *slog.Logger, stdin io.Rea
 	}
 	fmt.Fprint(stdout, summary)
 	return 0
+}
+
+// hostZone is the time zone of the host itself, for what is about its servers: that of its first firm.
+func hostZone(ctx context.Context, q *db.Queries) (*time.Location, error) {
+	seller, err := sellers.FirstID(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	return sales.Zone(ctx, q, seller)
 }
 
 // readInput reads path, or standard input for "-".

@@ -143,14 +143,14 @@ func (q *Queries) InsertRegistrar(ctx context.Context, arg InsertRegistrarParams
 
 const listRegistrars = `-- name: ListRegistrars :many
 
-SELECT id, seller_id, kind, account_id, account_name, trial, username, secret_sealed, currency, balance, checked_at, problem, problem_since, connected_at, connected_by, disconnected_at, listed_at, low_told_at FROM registrars WHERE disconnected_at IS NULL ORDER BY kind
+SELECT id, seller_id, kind, account_id, account_name, trial, username, secret_sealed, currency, balance, checked_at, problem, problem_since, connected_at, connected_by, disconnected_at, listed_at, low_told_at FROM registrars WHERE seller_id = $1 AND disconnected_at IS NULL ORDER BY kind
 `
 
 // SPDX-License-Identifier: AGPL-3.0-only
 // Accounts with registrars (ADR-0053).
 // Those that are connected.
-func (q *Queries) ListRegistrars(ctx context.Context) ([]Registrar, error) {
-	rows, err := q.db.Query(ctx, listRegistrars)
+func (q *Queries) ListRegistrars(ctx context.Context, sellerID uuid.UUID) ([]Registrar, error) {
+	rows, err := q.db.Query(ctx, listRegistrars, sellerID)
 	if err != nil {
 		return nil, err
 	}

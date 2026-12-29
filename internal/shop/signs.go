@@ -11,6 +11,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
+
 	salesv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1"
 	"github.com/yacineoualid/innkeeper/internal/billing/paper"
 	"github.com/yacineoualid/innkeeper/internal/imitated"
@@ -105,11 +107,7 @@ const (
 // strange returns why somebody of the staff should look at an order before it is accepted. Empty
 // if nobody has to.
 func (s *Service) strange(ctx context.Context, q *db.Queries, o db.Order, payment pay.Payment) ([]string, error) {
-	seller, err := q.GetSeller(ctx)
-	if err != nil {
-		return nil, err
-	}
-	set, err := q.GetShopSettings(ctx, seller.ID)
+	set, err := q.GetShopSettings(ctx, o.SellerID)
 	if err != nil && !store.IsNotFound(err) {
 		return nil, err
 	}
@@ -123,12 +121,12 @@ func (s *Service) strange(ctx context.Context, q *db.Queries, o db.Order, paymen
 	}
 	k := known{country: buyer.GetAddress().GetCountry(), email: buyer.GetEmail(), domain: cmp.Or(name, o.Domain), seen: payment.Seen, refusals: int(o.Refusals)}
 	if card := payment.Seen.Card; card != "" {
-		listed, err := s.unwelcome(ctx, q, "", nil, card)
+		listed, err := s.unwelcome(ctx, q, o.SellerID, "", nil, card)
 		if err != nil {
 			return nil, err
 		}
 		k.unwelcome = listed
-		if k.tookBack, err = q.CardTookBack(ctx, card); err != nil {
+		if k.tookBack, err = q.CardTookBack(ctx, db.CardTookBackParams{SellerID: o.SellerID, CardID: card}); err != nil {
 			return nil, err
 		}
 	}
@@ -148,11 +146,11 @@ func (s *Service) strange(ctx context.Context, q *db.Queries, o db.Order, paymen
 	return signs, nil
 }
 
-// unwelcome reports whether the host takes nothing from somebody, by any of what is known of
+// unwelcome reports whether a seller takes nothing from somebody, by any of what is known of
 // them.
-func (s *Service) unwelcome(ctx context.Context, q *db.Queries, email string, ip *netip.Addr, card string) (bool, error) {
+func (s *Service) unwelcome(ctx context.Context, q *db.Queries, seller uuid.UUID, email string, ip *netip.Addr, card string) (bool, error) {
 	email = strings.ToLower(strings.TrimSpace(email))
-	p := db.FindUnwelcomeParams{Now: s.now(), Email: email, Domains: domainsOf(email), Ip: ip, CardID: card}
+	p := db.FindUnwelcomeParams{SellerID: seller, Now: s.now(), Email: email, Domains: domainsOf(email), Ip: ip, CardID: card}
 	all, err := q.FindUnwelcome(ctx, p)
 	return len(all) > 0, err
 }
@@ -174,7 +172,7 @@ func (s *Service) mayOrder(ctx context.Context, q *db.Queries, seller db.Seller,
 	if ip.IsValid() {
 		from = &ip
 	}
-	no, err := s.unwelcome(ctx, q, email, from, "")
+	no, err := s.unwelcome(ctx, q, seller.ID, email, from, "")
 	if err != nil {
 		return err
 	}

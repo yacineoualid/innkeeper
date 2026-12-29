@@ -235,7 +235,7 @@ func TestBrands(t *testing.T) {
 	}
 
 	// The first one has its name from the seller, until somebody gives it another.
-	h.exec(`INSERT INTO sellers (legal_name, trade_name, address_lines, city, country, currency, created_at, updated_at) VALUES ('Example Ltd', 'Example Hosting', '{A street}', 'Berlin', 'DE', 'EUR', now(), now())`)
+	h.exec(`UPDATE sellers SET (legal_name, trade_name, address_lines, city, country, currency, created_at, updated_at) = ROW('Example Ltd', 'Example Hosting', '{A street}', 'Berlin', 'DE', 'EUR', now(), now())`)
 	if all := list(); all[0].GetName() != "Example Hosting" || all[0].GetNameEntered() || len(all) != 3 {
 		t.Errorf("%v", all[0])
 	}

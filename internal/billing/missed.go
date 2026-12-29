@@ -192,7 +192,7 @@ func (s *Service) PlaceLostPayment(ctx context.Context, req *billingv1.PlaceLost
 	if err != nil {
 		return nil, err
 	}
-	r, err := gateway(ctx, s.store.Queries())
+	r, err := askedGateway(ctx, s.store.Queries())
 	if err != nil {
 		return nil, s.fail(ctx, "read the payment service", err)
 	}
@@ -234,21 +234,25 @@ func (s *Service) PlaceLostPayment(ctx context.Context, req *billingv1.PlaceLost
 		if err != nil {
 			return err
 		}
+		p, err := q.PaymentServiceOf(ctx, service)
+		if err != nil {
+			return err
+		}
 		if first != nil {
-			if _, err := payable(ctx, q, customer, *first, l.Currency); err != nil {
+			if _, err := payable(ctx, q, p.SellerID, customer, *first, l.Currency); err != nil {
 				return err
 			}
 		}
 		sum := amount(l.Amount, l.Currency)
-		p := came{amount: sum, where: ledger.Gateway, at: l.PaidAt, note: cut(l.PaymentID+", "+l.Number, maxPaymentNote), key: "lost:" + l.PaymentID}
-		if err := s.receive(ctx, q, customer, p, first, &by.User, now); err != nil {
+		money := came{amount: sum, where: ledger.Gateway, at: l.PaidAt, note: cut(l.PaymentID+", "+l.Number, maxPaymentNote), key: "lost:" + l.PaymentID}
+		if err := s.receive(ctx, q, p.SellerID, customer, money, first, &by.User, now); err != nil {
 			return err
 		}
-		moved, err := q.MovementOfKey(ctx, paymentKey(customer, p.key))
+		moved, err := q.MovementOfKey(ctx, db.MovementOfKeyParams{SellerID: p.SellerID, Key: paymentKey(customer, money.key)})
 		if err != nil {
 			return err
 		}
-		if err := s.nowOurs(ctx, q, l, now); err != nil {
+		if err := s.nowOurs(ctx, q, p.SellerID, l, now); err != nil {
 			return err
 		}
 		if err := q.DoneLostPayment(ctx, db.DoneLostPaymentParams{ServiceID: service, PaymentID: l.PaymentID, MovementID: &moved, Now: now}); err != nil {
@@ -271,9 +275,9 @@ func lostPayment(ctx context.Context, q *db.Queries, service uuid.UUID, id strin
 	return l, err
 }
 
-// nowOurs takes back that a payment on the service's statement was not from Innkeeper, if
+// nowOurs takes back that a payment on a seller's statement was not from Innkeeper, if
 // that is in the books already.
-func (s *Service) nowOurs(ctx context.Context, q *db.Queries, l db.LostPayment, now time.Time) error {
+func (s *Service) nowOurs(ctx context.Context, q *db.Queries, seller uuid.UUID, l db.LostPayment, now time.Time) error {
 	e, err := q.EntryOfCharge(ctx, db.EntryOfChargeParams{ServiceID: l.ServiceID, ChargeID: l.ChargeID})
 	if store.IsNotFound(err) || err == nil && !e.Elsewhere {
 		return nil // the next look at the statement finds whose it is
@@ -284,7 +288,7 @@ func (s *Service) nowOurs(ctx context.Context, q *db.Queries, l db.LostPayment, 
 	came := amount(e.Amount, e.Currency)
 	entries := moves(ledger.Elsewhere, neg(came))
 	entries = append(entries, exchanged(came, amount(l.Amount, l.Currency))...)
-	if err := ledger.Post(ctx, q, ledger.Movement{Key: "ours:" + l.ServiceID.String() + ":" + e.EntryID, Kind: ledger.Settled, At: e.HappenedAt, Note: cut("From Innkeeper after all: "+l.PaymentID, maxPaymentNote), Entries: entries}, now); err != nil && !errors.Is(err, ledger.ErrDone) {
+	if err := ledger.Post(ctx, q, ledger.Movement{Key: "ours:" + l.ServiceID.String() + ":" + e.EntryID, Kind: ledger.Settled, Seller: seller, At: e.HappenedAt, Note: cut("From Innkeeper after all: "+l.PaymentID, maxPaymentNote), Entries: entries}, now); err != nil && !errors.Is(err, ledger.ErrDone) {
 		return err
 	}
 	return q.EntryIsOurs(ctx, db.EntryIsOursParams{ServiceID: l.ServiceID, EntryID: e.EntryID})

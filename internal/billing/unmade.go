@@ -69,7 +69,7 @@ func (s *Service) TakeBack(ctx context.Context, tx pgx.Tx, q *db.Queries, custom
 	if _, err := audit.Append(ctx, q, h.now, audit.Event{Action: audit.ActionSubscriptionEnded, TargetType: "customer", TargetID: org.ID.String(), Details: details}); err != nil {
 		return nil, err
 	}
-	in := db.InsertWithdrawalParams{BrandID: h.org.BrandID, Now: h.now, How: howHost, Contract: describe(r), Language: language}
+	in := db.InsertWithdrawalParams{SellerID: h.deal.Seller.ID, BrandID: h.org.BrandID, Now: h.now, How: howHost, Contract: describe(r), Language: language}
 	if b := h.deal.Buyer; b != nil {
 		in.Name, in.Email = b.Name, b.Email
 	}

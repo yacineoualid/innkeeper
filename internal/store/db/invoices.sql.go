@@ -256,6 +256,7 @@ const hasIssuedInvoices = `-- name: HasIssuedInvoices :one
 SELECT EXISTS (SELECT 1 FROM invoices WHERE number IS NOT NULL)::boolean
 `
 
+// Whoever wrote them.
 func (q *Queries) HasIssuedInvoices(ctx context.Context) (bool, error) {
 	row := q.db.QueryRow(ctx, hasIssuedInvoices)
 	var column_1 bool
@@ -704,21 +705,23 @@ SELECT i.id, i.seller_id, i.customer_id, i.kind, i.corrects_id, i.number, i.issu
 FROM invoices i LEFT JOIN organizations o ON o.id = i.customer_id LEFT JOIN invoices c ON c.id = i.corrects_id
 LEFT JOIN payment_attempts p ON p.invoice_id = i.id AND p.real
     AND (p.state = 'moving' OR p.state = 'open' AND EXISTS (SELECT 1 FROM orders r WHERE r.attempt_id = p.id))
-WHERE ($1::uuid IS NULL OR i.customer_id = $1)
-    AND ($2::uuid IS NULL OR i.id = $2)
-    AND ($3::uuid IS NULL OR i.corrects_id = $3)
-    AND ($4::boolean OR i.number IS NOT NULL)
-    AND ($5::text = '' OR i.number ILIKE '%' || $5 || '%' OR o.name ILIKE '%' || $5 || '%')
-    AND ($6::text = ''
-        OR $6 = 'draft' AND i.number IS NULL
-        OR i.number IS NOT NULL AND ($6 = 'settled') = (coalesce((SELECT sum(e.amount) FROM ledger_entries e WHERE e.invoice_id = i.id), 0) = 0) AND $6 <> 'draft'
-            AND ($6 = 'settled' OR ($6 = 'overdue') = (i.due_at < $7::timestamptz)))
-    AND ($8::timestamptz IS NULL OR (coalesce(i.issued_at, i.created_at), i.id) < ($8, $9::uuid))
+WHERE ($1::uuid IS NULL OR i.seller_id = $1)
+    AND ($2::uuid IS NULL OR i.customer_id = $2)
+    AND ($3::uuid IS NULL OR i.id = $3)
+    AND ($4::uuid IS NULL OR i.corrects_id = $4)
+    AND ($5::boolean OR i.number IS NOT NULL)
+    AND ($6::text = '' OR i.number ILIKE '%' || $6 || '%' OR o.name ILIKE '%' || $6 || '%')
+    AND ($7::text = ''
+        OR $7 = 'draft' AND i.number IS NULL
+        OR i.number IS NOT NULL AND ($7 = 'settled') = (coalesce((SELECT sum(e.amount) FROM ledger_entries e WHERE e.invoice_id = i.id), 0) = 0) AND $7 <> 'draft'
+            AND ($7 = 'settled' OR ($7 = 'overdue') = (i.due_at < $8::timestamptz)))
+    AND ($9::timestamptz IS NULL OR (coalesce(i.issued_at, i.created_at), i.id) < ($9, $10::uuid))
 ORDER BY coalesce(i.issued_at, i.created_at) DESC, i.id DESC
-LIMIT $10::integer
+LIMIT $11::integer
 `
 
 type ListInvoicesParams struct {
+	SellerID   *uuid.UUID
 	CustomerID *uuid.UUID
 	ID         *uuid.UUID
 	CorrectsID *uuid.UUID
@@ -741,10 +744,12 @@ type ListInvoicesRow struct {
 	PayingSince    *time.Time
 }
 
-// With what is still owed for each. An empty filter is all. paying_since is for those whose money
+// With what is still owed for each. An empty filter is all: of all sellers only for the customer who had
+// the bills. paying_since is for those whose money
 // is on its way, and for orders whose payment is there and is being booked.
 func (q *Queries) ListInvoices(ctx context.Context, arg ListInvoicesParams) ([]ListInvoicesRow, error) {
 	rows, err := q.db.Query(ctx, listInvoices,
+		arg.SellerID,
 		arg.CustomerID,
 		arg.ID,
 		arg.CorrectsID,
@@ -855,12 +860,13 @@ func (q *Queries) LockInvoice(ctx context.Context, arg LockInvoiceParams) (Invoi
 const openInvoices = `-- name: OpenInvoices :many
 SELECT i.id, sum(e.amount)::bigint AS owed
 FROM invoices i JOIN ledger_entries e ON e.invoice_id = i.id
-WHERE i.customer_id = $1::uuid AND i.currency = $2
+WHERE i.seller_id = $1 AND i.customer_id = $2::uuid AND i.currency = $3
 GROUP BY i.id HAVING sum(e.amount) > 0
 ORDER BY i.due_at, i.issued_at, i.id
 `
 
 type OpenInvoicesParams struct {
+	SellerID   uuid.UUID
 	CustomerID uuid.UUID
 	Currency   string
 }
@@ -872,7 +878,7 @@ type OpenInvoicesRow struct {
 
 // A customer's invoices in a currency that are not paid yet, those that are due first.
 func (q *Queries) OpenInvoices(ctx context.Context, arg OpenInvoicesParams) ([]OpenInvoicesRow, error) {
-	rows, err := q.db.Query(ctx, openInvoices, arg.CustomerID, arg.Currency)
+	rows, err := q.db.Query(ctx, openInvoices, arg.SellerID, arg.CustomerID, arg.Currency)
 	if err != nil {
 		return nil, err
 	}
@@ -894,13 +900,14 @@ func (q *Queries) OpenInvoices(ctx context.Context, arg OpenInvoicesParams) ([]O
 const owedByCustomer = `-- name: OwedByCustomer :many
 SELECT i.currency, sum(e.amount)::bigint AS owed, coalesce(sum(e.amount) FILTER (WHERE i.due_at < $1::timestamptz), 0)::bigint AS overdue
 FROM invoices i JOIN ledger_entries e ON e.invoice_id = i.id
-WHERE i.customer_id = $2::uuid
+WHERE i.customer_id = $2::uuid AND ($3::uuid IS NULL OR i.seller_id = $3)
 GROUP BY i.currency ORDER BY i.currency
 `
 
 type OwedByCustomerParams struct {
 	Now        time.Time
 	CustomerID uuid.UUID
+	SellerID   *uuid.UUID
 }
 
 type OwedByCustomerRow struct {
@@ -910,7 +917,7 @@ type OwedByCustomerRow struct {
 }
 
 func (q *Queries) OwedByCustomer(ctx context.Context, arg OwedByCustomerParams) ([]OwedByCustomerRow, error) {
-	rows, err := q.db.Query(ctx, owedByCustomer, arg.Now, arg.CustomerID)
+	rows, err := q.db.Query(ctx, owedByCustomer, arg.Now, arg.CustomerID, arg.SellerID)
 	if err != nil {
 		return nil, err
 	}

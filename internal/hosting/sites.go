@@ -312,7 +312,7 @@ func (h siteHandler) insert(ctx context.Context, tx pgx.Tx, q *db.Queries, a db.
 		return db.Site{}, err
 	}
 	if n.preview == nil {
-		made, err := newPreview(ctx, q)
+		made, err := newPreview(ctx, q, a.CustomerID)
 		if err != nil {
 			return db.Site{}, err
 		}

@@ -67,7 +67,7 @@ func newHarness(t *testing.T) *harness {
 		Publish: func(_ context.Context, _ pgx.Tx, e jobs.Event) error { h.events = append(h.events, e); return nil },
 	}, slog.New(slog.DiscardHandler))
 	h.exec(`UPDATE installation SET profile = 'commercial_shared', setup_finished_at = now()`)
-	h.exec(`INSERT INTO sellers (legal_name, trade_name, address_lines, city, country, email, currency, created_at, updated_at) VALUES ('Ada Hosting GmbH', 'Ada Hosting', '{x}', 'Berlin', 'DE', 'hello@ada.example', 'EUR', now(), now())`)
+	h.exec(`UPDATE sellers SET (legal_name, trade_name, address_lines, city, country, email, currency, created_at, updated_at) = ROW('Ada Hosting GmbH', 'Ada Hosting', '{x}', 'Berlin', 'DE', 'hello@ada.example', 'EUR', now(), now())`)
 	user := h.one(`INSERT INTO users (email, name, webauthn_handle) VALUES ('ada@example.com', 'Ada', 'a') RETURNING id`)
 	h.ctx = auth.WithPrincipal(t.Context(), &auth.Principal{UserID: user, Name: "Ada", Role: auth.RoleOwner})
 	h.node = uuid.New()
@@ -437,7 +437,7 @@ func TestCopyrightInTheUSA(t *testing.T) {
 		t.Errorf("letters are from %+v, %v", got, err)
 	}
 	// A host in Germany who sells nothing writes German.
-	h.exec(`DELETE FROM sellers`)
+	h.exec(`UPDATE sellers SET legal_name = ''`) // nobody has said who sells
 	h.exec(`UPDATE installation SET answers = '{"business":{"legal_name":"Verein zur Tulpe","country":"DE"}}'`)
 	if got, err := HostFor(t.Context(), h.st.Queries(), customer); err != nil || got.Language != "de" || got.Name != "Verein zur Tulpe" {
 		t.Errorf("without somebody who sells: %+v, %v", got, err)

@@ -19,6 +19,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/mailer"
 	"github.com/yacineoualid/innkeeper/internal/sales"
+	"github.com/yacineoualid/innkeeper/internal/sellers"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -66,7 +67,7 @@ func (s *Service) letter(ctx context.Context, e jobs.Event) error {
 	if to == "" || e.Type == eventAccepted && o.ConfirmedAt != nil {
 		return nil // somebody was here
 	}
-	seller, err := q.GetSeller(ctx)
+	seller, err := sellers.ByID(ctx, q, o.SellerID)
 	if err != nil {
 		return err
 	}
@@ -180,7 +181,7 @@ func (s *Service) confirmation(ctx context.Context, q *db.Queries, o db.Order, w
 	if err != nil {
 		return "", jobs.GiveUp(err)
 	}
-	until, ok, err := s.cfg.Billing.LastToWithdraw(ctx, q, buyer.GetAddress().GetCountry(), buyer.GetFirm(), *o.AcceptedAt)
+	until, ok, err := s.cfg.Billing.LastToWithdraw(ctx, q, o.BrandID, buyer.GetAddress().GetCountry(), buyer.GetFirm(), *o.AcceptedAt)
 	if err != nil {
 		return "", err
 	}

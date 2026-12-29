@@ -469,8 +469,7 @@ func (s *Service) getReady(ctx context.Context, q *db.Queries) error {
 	if s.cfg.Hosting == nil || now.Sub(time.Unix(s.prepared.Load(), 0)) < readyEvery {
 		return nil
 	}
-	set, err := settings(ctx, q)
-	if err != nil || !set.GetOpen() {
+	if open, err := q.AnyShopOpen(ctx); err != nil || !open {
 		return err
 	}
 	if _, err := s.cfg.Hosting.PrepareForSites(ctx); err != nil {

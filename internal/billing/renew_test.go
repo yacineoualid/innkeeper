@@ -26,7 +26,7 @@ func (h *harness) product(kind, name, period string, price, setup int64) (produc
 			INSERT INTO plan_limits (plan_id, kind, most) SELECT p.id, l.kind, l.most FROM p, (VALUES ('cpu', 100), ('memory', 1073741824), ('processes', 100), ('disk_space', 10737418240), ('sites', 1), ('ssh', 0)) l (kind, most)`, name)
 		plan = `(SELECT id FROM plans WHERE name = '` + name + `')`
 	}
-	product = h.one(`INSERT INTO products (kind, name, shelf, plan_id, created_at, updated_at) VALUES ($1, $2, 'on_sale', `+plan+`, now(), now()) RETURNING id`, kind, name)
+	product = h.one(`INSERT INTO products (seller_id, kind, name, shelf, plan_id, created_at, updated_at) VALUES ((SELECT seller_id FROM brands WHERE host IS NULL), $1, $2, 'on_sale', `+plan+`, now(), now()) RETURNING id`, kind, name)
 	at = h.one(`INSERT INTO product_prices (product_id, currency, period, amount, setup, tax_included, created_at) VALUES ($1, 'EUR', $2, $3, $4, true, now()) RETURNING id`, product, period, price, setup)
 	return product, at
 }
@@ -53,7 +53,7 @@ func (h *harness) project(name string, customer uuid.UUID, place string) uuid.UU
 
 func (h *harness) run() {
 	h.t.Helper()
-	h.ok("bill what is due", h.s.renewAll(h.ctx))
+	h.ok("bill what is due", h.s.each(h.ctx, h.s.renewAll))
 }
 
 // bills are a customer's, the oldest first, with their lines.

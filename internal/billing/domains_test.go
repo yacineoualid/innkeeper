@@ -12,6 +12,7 @@ import (
 
 	billingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/billing/v1"
 	salesv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1"
+	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
 
 // domain gives a customer a domain that a registrar has until a day.
@@ -190,7 +191,7 @@ func TestRenewBy(t *testing.T) {
 	h := newHarness(t)
 	_, year := h.product("domain", ".com", "year", 1190, 0)
 	h.domain(h.anna, year, "tulips.com", ymd(2028, 1, 4))
-	rows, err := h.s.store.Queries().LivingSubscriptions(h.ctx, &h.anna)
+	rows, err := h.s.store.Queries().LivingSubscriptions(h.ctx, db.LivingSubscriptionsParams{SellerID: nil, CustomerID: &h.anna})
 	h.ok("read", err)
 	r := rows[0]
 	for _, c := range []struct {

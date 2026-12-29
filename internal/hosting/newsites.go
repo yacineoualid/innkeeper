@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect/v2"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -20,8 +21,10 @@ import (
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1/hostingv1connect"
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/hosting/site"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
+	"github.com/yacineoualid/innkeeper/internal/sellers"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -75,7 +78,11 @@ func (h siteAddressHandler) SetNewSiteDomain(ctx context.Context, req *hostingv1
 		if err := q.LockDomains(ctx); err != nil {
 			return err
 		}
-		old, err := q.GetNewSites(ctx)
+		seller, err := sellers.AskedID(ctx, q)
+		if err != nil {
+			return err
+		}
+		old, err := q.GetNewSites(ctx, seller)
 		if err != nil && !store.IsNotFound(err) {
 			return err
 		}
@@ -83,12 +90,15 @@ func (h siteAddressHandler) SetNewSiteDomain(ctx context.Context, req *hostingv1
 			return nil
 		}
 		if domain == "" {
-			_, err = q.DeleteNewSites(ctx)
+			_, err = q.DeleteNewSites(ctx, seller)
 		} else {
 			if err := nobodyElseHas(ctx, q, domain); err != nil {
 				return err
 			}
-			err = q.SetNewSites(ctx, db.SetNewSitesParams{Domain: domain, Now: now})
+			if err := noOtherNewSites(ctx, q, seller, domain); err != nil {
+				return err
+			}
+			err = q.SetNewSites(ctx, db.SetNewSitesParams{SellerID: seller, Domain: domain, Now: now})
 		}
 		if err != nil {
 			return err
@@ -155,14 +165,30 @@ func nobodyElseHas(ctx context.Context, q *db.Queries, domain string) error {
 	return nil
 }
 
-// keptForNewSites refuses a name below the domain for new sites, or one that Innkeeper made up
-// for a site before. Customers cannot have the domain itself either, nor one above it.
-func keptForNewSites(ctx context.Context, q *db.Queries, a db.HostingAccount, name string) error {
-	n, err := q.GetNewSites(ctx)
-	if err != nil && !store.IsNotFound(err) {
+// noOtherNewSites refuses a domain that is at, below or above the one for the new sites of another
+// seller: each has names of its own.
+func noOtherNewSites(ctx context.Context, q *db.Queries, seller uuid.UUID, domain string) error {
+	all, err := q.AllNewSites(ctx)
+	if err != nil {
 		return err
 	}
-	if d := n.Domain; d != "" {
+	for _, n := range all {
+		if n.SellerID != seller && (n.Domain == domain || strings.HasSuffix(domain, "."+n.Domain) || strings.HasSuffix(n.Domain, "."+domain)) {
+			return connect.NewError(connect.CodeFailedPrecondition, "this domain is taken here for other new sites: choose another domain")
+		}
+	}
+	return nil
+}
+
+// keptForNewSites refuses a name below a domain for new sites, or one that Innkeeper made up
+// for a site before. Customers cannot have the domain itself either, nor one above it.
+func keptForNewSites(ctx context.Context, q *db.Queries, a db.HostingAccount, name string) error {
+	all, err := q.AllNewSites(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range all {
+		d := n.Domain
 		if strings.HasSuffix(name, "."+d) {
 			return connect.NewError(connect.CodeFailedPrecondition, "names below "+d+" are made up for new sites: choose another domain")
 		}
@@ -180,10 +206,18 @@ func keptForNewSites(ctx context.Context, q *db.Queries, a db.HostingAccount, na
 	return nil
 }
 
-// newPreview makes up the address of a new site. It is empty as long as there is no domain
-// for them that leads here: then a site is at sslip.io. The caller is in a transaction.
-func newPreview(ctx context.Context, q *db.Queries) (string, error) {
-	n, err := q.GetNewSites(ctx)
+// newPreview makes up the address of a new site, below the domain of whoever sells to its customer. It is
+// empty as long as they have none that leads here: then a site is at sslip.io, and not below that of
+// another firm. The caller is in a transaction.
+func newPreview(ctx context.Context, q *db.Queries, customer *uuid.UUID) (string, error) {
+	seller, err := q.SellerOfBrand(ctx, brands.First) // of what the host has itself
+	if customer != nil {
+		seller, err = q.SellerOfCustomer(ctx, *customer)
+	}
+	if err != nil {
+		return "", err
+	}
+	n, err := q.GetNewSites(ctx, seller.ID)
 	if store.IsNotFound(err) || err == nil && !n.LeadsHere {
 		return "", nil
 	}
@@ -217,7 +251,11 @@ func previewOf(madeUp, siteName, accountName, ipv4 string) string {
 func (h siteAddressHandler) read(ctx context.Context) (*hostingv1.NewSiteDomain, error) {
 	q := h.s.store.Queries()
 	out := &hostingv1.NewSiteDomain{}
-	n, err := q.GetNewSites(ctx)
+	seller, err := sellers.AskedID(ctx, q)
+	if err != nil {
+		return nil, h.s.fail(ctx, "read who sells", err)
+	}
+	n, err := q.GetNewSites(ctx, seller)
 	if store.IsNotFound(err) {
 		return out, nil
 	}
@@ -235,7 +273,7 @@ func (h siteAddressHandler) read(ctx context.Context) (*hostingv1.NewSiteDomain,
 	for _, a := range addresses {
 		out.Records = append(out.Records, &hostingv1.DnsRecord{Name: "*." + n.Domain, Type: addressType(a), Value: a.String()})
 	}
-	if out.OneCertificate, err = q.NewSitesHaveZone(ctx); err != nil {
+	if out.OneCertificate, err = q.NewSitesHaveZone(ctx, seller); err != nil {
 		return nil, h.s.fail(ctx, "look for the zone of the domain for new sites", err)
 	}
 	count, err := q.CountPreviews(ctx, n.Domain)
@@ -246,22 +284,28 @@ func (h siteAddressHandler) read(ctx context.Context) (*hostingv1.NewSiteDomain,
 	return out, nil
 }
 
-// lookAtNewSites sees where the names below the domain for new sites lead. A look that fails
-// changes nothing: name servers are silent for a moment now and then.
+// lookAtNewSites sees where the names below each domain for new sites lead.
 func (s *Service) lookAtNewSites(ctx context.Context) error {
 	q := s.store.Queries()
-	n, err := q.GetNewSites(ctx)
-	if store.IsNotFound(err) {
-		return nil
-	}
-	if err != nil {
+	all, err := q.AllNewSites(ctx)
+	if err != nil || len(all) == 0 {
 		return err
 	}
 	want, err := publicAddresses(ctx, q)
 	if err != nil {
 		return err
 	}
-	p := db.NewSitesLookedAtParams{Domain: n.Domain, LeadsHere: n.LeadsHere, Found: []string{}, Now: s.cfg.Now()}
+	var failed []error
+	for _, n := range all {
+		failed = append(failed, s.lookAtOne(ctx, n, want))
+	}
+	return errors.Join(failed...)
+}
+
+// lookAtOne is that for one of them. A look that fails changes nothing: name servers are silent for a
+// moment now and then.
+func (s *Service) lookAtOne(ctx context.Context, n db.NewSite, want []netip.Addr) error {
+	p := db.NewSitesLookedAtParams{SellerID: n.SellerID, Domain: n.Domain, LeadsHere: n.LeadsHere, Found: []string{}, Now: s.cfg.Now()}
 	// A name that nobody has asked for: one that was not there is remembered on the way.
 	leads, found, problem, err := s.PanelLeads(ctx, "innkeeper-looks-"+strings.ToLower(rand.Text())+"."+n.Domain, want)
 	if err != nil {

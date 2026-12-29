@@ -181,6 +181,9 @@ func (m *madeUpHost) MoveToRegistered(_ context.Context, _ uuid.UUID, name strin
 	return m.moved, m.noMove
 }
 
+// first is the only seller of domains.
+func (h *harness) first() uuid.UUID { return h.id(`SELECT seller_id FROM brands WHERE host IS NULL`) }
+
 func (h *harness) id(sql string, args ...any) (id uuid.UUID) {
 	h.t.Helper()
 	h.ok(h.st.Pool().QueryRow(h.t.Context(), sql, args...).Scan(&id))
@@ -210,7 +213,7 @@ func (b buyer) wish(name string) Wish {
 // wants looks at a wish as the shop does before an order.
 func (h *harness) wants(b buyer, w Wish) (Wanted, error) {
 	q := h.st.Queries()
-	got, err := h.s.Want(h.t.Context(), q, false, w.Name, w.Code != "", func() error { return nil })
+	got, err := h.s.Want(h.t.Context(), q, h.first(), false, w.Name, w.Code != "", func() error { return nil })
 	if err != nil {
 		return got, err
 	}
@@ -225,8 +228,8 @@ func (h *harness) orders(b buyer, w Wish) uuid.UUID {
 	product := got.Sold.Product.ID
 	price := h.id(`SELECT id FROM product_prices WHERE product_id = $1 AND period = 'year' AND ended_at IS NULL`, product)
 	sub := h.id(`INSERT INTO subscriptions (customer_id, product_id, price_id, started_at) VALUES ($1, $2, $3, $4) RETURNING id`, b.customer, product, price, h.now)
-	order := h.id(`INSERT INTO orders (number, customer_id, again, product_id, price_id, buyer, language, currency, gross, facts, agreed, real, created_at, looked_at, state, accepted_at, subscription_id)
-		VALUES ($1, $2, true, $3, $4, '{}', 'en', 'EUR', 1690, '{}', '[]', true, $5, $5, 'accepted', $5, $6) RETURNING id`, w.Name, b.customer, product, price, h.now, sub)
+	order := h.id(`INSERT INTO orders (seller_id, number, customer_id, again, product_id, price_id, buyer, language, currency, gross, facts, agreed, real, created_at, looked_at, state, accepted_at, subscription_id)
+		VALUES ((SELECT seller_id FROM brands WHERE host IS NULL), $1, $2, true, $3, $4, '{}', 'en', 'EUR', 1690, '{}', '[]', true, $5, $5, 'accepted', $5, $6) RETURNING id`, w.Name, b.customer, product, price, h.now, sub)
 	h.ok(h.s.tx(h.t.Context(), func(_ pgx.Tx, q *db.Queries) error {
 		if err := h.s.Keep(h.t.Context(), q, order, price, got); err != nil {
 			return err
@@ -669,12 +672,12 @@ func TestUnpaid(t *testing.T) {
 		id := h.orders(b, b.wish(name))
 		invoice := h.id(`INSERT INTO invoices (id, seller_id, customer_id, kind, currency, net, tax, gross, language, created_at, updated_at)
 			SELECT o.invoice_id, (SELECT id FROM sellers), $2, 'invoice', 'EUR', 1420, 270, 1690, 'en', now(), now() FROM orders o JOIN domains d ON d.order_id = o.id WHERE d.id = $1 RETURNING id`, id, b.customer)
-		h.exec(`WITH e AS (INSERT INTO ledger_movements (key, kind, customer_id, happened_at, created_at) VALUES ($1::text, 'issued', $2, now(), now()) RETURNING id)
+		h.exec(`WITH e AS (INSERT INTO ledger_movements (seller_id, key, kind, customer_id, happened_at, created_at) VALUES ((SELECT seller_id FROM brands WHERE host IS NULL), $1::text, 'issued', $2, now(), now()) RETURNING id)
 			INSERT INTO ledger_entries (movement_id, account, currency, amount, customer_id, invoice_id) SELECT id, 'receivable', 'EUR', 1690, $2::uuid, $1::uuid FROM e
 			UNION ALL SELECT id, 'income', 'EUR', -1690, $2::uuid, NULL FROM e`, invoice, b.customer)
 	}
 	h.isFault("a fourth", errOf(h.wants(b, b.wish("a-four.de"))), PayFirst, "")
-	h.exec(`WITH one AS (SELECT invoice_id, customer_id FROM ledger_entries WHERE account = 'receivable' LIMIT 1), m AS (INSERT INTO ledger_movements (key, kind, customer_id, happened_at, created_at) SELECT 'paid', 'received', customer_id, now(), now() FROM one RETURNING id)
+	h.exec(`WITH one AS (SELECT invoice_id, customer_id FROM ledger_entries WHERE account = 'receivable' LIMIT 1), m AS (INSERT INTO ledger_movements (seller_id, key, kind, customer_id, happened_at, created_at) SELECT seller_of_customer(customer_id), 'paid', 'received', customer_id, now(), now() FROM one RETURNING id)
 		INSERT INTO ledger_entries (movement_id, account, currency, amount, customer_id, invoice_id) SELECT m.id, a.account, 'EUR', a.amount, one.customer_id, CASE WHEN a.account = 'receivable' THEN one.invoice_id END FROM m, one, (VALUES ('receivable', -1690), ('bank', 1690)) AS a (account, amount)`)
 	h.ok(errOf(h.wants(b, b.wish("a-four.de"))))
 }
@@ -687,8 +690,8 @@ func TestTwoWantIt(t *testing.T) {
 	h.orders(b, b.wish("tulips.de"))
 	price := h.id(`SELECT id FROM product_prices WHERE product_id = $1 AND period = 'year'`, got.Sold.Product.ID)
 	err = h.s.tx(t.Context(), func(_ pgx.Tx, q *db.Queries) error {
-		order := h.id(`INSERT INTO orders (number, customer_id, again, product_id, price_id, buyer, language, currency, gross, facts, agreed, real, created_at, looked_at)
-			VALUES ('second', $1, true, $2, $3, '{}', 'en', 'EUR', 1690, '{}', '[]', true, now(), now()) RETURNING id`, b.customer, got.Sold.Product.ID, price)
+		order := h.id(`INSERT INTO orders (seller_id, number, customer_id, again, product_id, price_id, buyer, language, currency, gross, facts, agreed, real, created_at, looked_at)
+			VALUES ((SELECT seller_id FROM brands WHERE host IS NULL), 'second', $1, true, $2, $3, '{}', 'en', 'EUR', 1690, '{}', '[]', true, now(), now()) RETURNING id`, b.customer, got.Sold.Product.ID, price)
 		sub := h.id(`INSERT INTO subscriptions (customer_id, product_id, price_id, started_at) VALUES ($1, $2, $3, now()) RETURNING id`, b.customer, got.Sold.Product.ID, price)
 		if err := h.s.Keep(t.Context(), q, order, price, got); err != nil {
 			return err

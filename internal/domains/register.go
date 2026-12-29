@@ -128,7 +128,7 @@ func (s *Service) Tend(ctx context.Context) error {
 		return err
 	}
 	// After a restore, bills and money wait until somebody looked at them, and so do domains.
-	if held, err := q.HeldAfterRestore(ctx); err != nil || held {
+	if held, err := heldAfterRestore(ctx, q); err != nil || held {
 		return err
 	}
 	ids, err := q.DomainsToTend(ctx, s.now())

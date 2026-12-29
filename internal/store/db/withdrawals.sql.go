@@ -60,11 +60,16 @@ func (q *Queries) CustomerHasMoving(ctx context.Context, customerID uuid.UUID) (
 }
 
 const customerOfOrder = `-- name: CustomerOfOrder :many
-SELECT customer_id FROM orders WHERE number = ANY ($1::text[]) AND state IN ('waiting', 'accepted')
+SELECT customer_id FROM orders WHERE seller_id = $1 AND number = ANY ($2::text[]) AND state IN ('waiting', 'accepted')
 `
 
-func (q *Queries) CustomerOfOrder(ctx context.Context, numbers []string) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, customerOfOrder, numbers)
+type CustomerOfOrderParams struct {
+	SellerID uuid.UUID
+	Numbers  []string
+}
+
+func (q *Queries) CustomerOfOrder(ctx context.Context, arg CustomerOfOrderParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, customerOfOrder, arg.SellerID, arg.Numbers)
 	if err != nil {
 		return nil, err
 	}
@@ -108,7 +113,7 @@ func (q *Queries) DropWaitingWithdrawal(ctx context.Context, arg DropWaitingWith
 }
 
 const getWithdrawal = `-- name: GetWithdrawal :one
-SELECT id, received_at, how, by_user, name, contract, email, language, state, customer_id, subscription_id, what, stops_at, currency, back, sent, to_send, confirmed_at, problem, closed_at, closed_by, brand_id FROM withdrawals WHERE id = $1
+SELECT id, received_at, how, by_user, name, contract, email, language, state, customer_id, subscription_id, what, stops_at, currency, back, sent, to_send, confirmed_at, problem, closed_at, closed_by, brand_id, seller_id FROM withdrawals WHERE id = $1
 `
 
 func (q *Queries) GetWithdrawal(ctx context.Context, id uuid.UUID) (Withdrawal, error) {
@@ -137,17 +142,23 @@ func (q *Queries) GetWithdrawal(ctx context.Context, id uuid.UUID) (Withdrawal, 
 		&i.ClosedAt,
 		&i.ClosedBy,
 		&i.BrandID,
+		&i.SellerID,
 	)
 	return i, err
 }
 
 const hasTextOf = `-- name: HasTextOf :one
-SELECT EXISTS (SELECT 1 FROM terms t JOIN term_versions v ON v.terms_id = t.id WHERE t.role = $1 AND t.retired_at IS NULL)::boolean
+SELECT EXISTS (SELECT 1 FROM terms t JOIN term_versions v ON v.terms_id = t.id WHERE t.seller_id = $1 AND t.role = $2 AND t.retired_at IS NULL)::boolean
 `
 
-// Whether the host has a text of a role that holds.
-func (q *Queries) HasTextOf(ctx context.Context, role string) (bool, error) {
-	row := q.db.QueryRow(ctx, hasTextOf, role)
+type HasTextOfParams struct {
+	SellerID uuid.UUID
+	Role     string
+}
+
+// Whether a seller has a text of a role that holds.
+func (q *Queries) HasTextOf(ctx context.Context, arg HasTextOfParams) (bool, error) {
+	row := q.db.QueryRow(ctx, hasTextOf, arg.SellerID, arg.Role)
 	var column_1 bool
 	err := row.Scan(&column_1)
 	return column_1, err
@@ -170,7 +181,7 @@ func (q *Queries) InsertRenewalNotice(ctx context.Context, arg InsertRenewalNoti
 
 const insertWithdrawal = `-- name: InsertWithdrawal :one
 
-INSERT INTO withdrawals (received_at, how, by_user, name, contract, email, language, brand_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id, received_at, how, by_user, name, contract, email, language, state, customer_id, subscription_id, what, stops_at, currency, back, sent, to_send, confirmed_at, problem, closed_at, closed_by, brand_id
+INSERT INTO withdrawals (received_at, how, by_user, name, contract, email, language, brand_id, seller_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id, received_at, how, by_user, name, contract, email, language, state, customer_id, subscription_id, what, stops_at, currency, back, sent, to_send, confirmed_at, problem, closed_at, closed_by, brand_id, seller_id
 `
 
 type InsertWithdrawalParams struct {
@@ -182,6 +193,7 @@ type InsertWithdrawalParams struct {
 	Email    string
 	Language string
 	BrandID  uuid.UUID
+	SellerID uuid.UUID
 }
 
 // SPDX-License-Identifier: AGPL-3.0-only
@@ -196,6 +208,7 @@ func (q *Queries) InsertWithdrawal(ctx context.Context, arg InsertWithdrawalPara
 		arg.Email,
 		arg.Language,
 		arg.BrandID,
+		arg.SellerID,
 	)
 	var i Withdrawal
 	err := row.Scan(
@@ -221,13 +234,14 @@ func (q *Queries) InsertWithdrawal(ctx context.Context, arg InsertWithdrawalPara
 		&i.ClosedAt,
 		&i.ClosedBy,
 		&i.BrandID,
+		&i.SellerID,
 	)
 	return i, err
 }
 
 const listWithdrawals = `-- name: ListWithdrawals :many
-SELECT w.id, w.received_at, w.how, w.by_user, w.name, w.contract, w.email, w.language, w.state, w.customer_id, w.subscription_id, w.what, w.stops_at, w.currency, w.back, w.sent, w.to_send, w.confirmed_at, w.problem, w.closed_at, w.closed_by, w.brand_id, coalesce(o.name, '')::text AS customer_name FROM withdrawals w LEFT JOIN organizations o ON o.id = w.customer_id
-WHERE w.state IN ('new', 'open', 'refused') OR w.to_send OR w.problem <> '' AND w.state <> 'closed' ORDER BY w.received_at, w.id LIMIT 200
+SELECT w.id, w.received_at, w.how, w.by_user, w.name, w.contract, w.email, w.language, w.state, w.customer_id, w.subscription_id, w.what, w.stops_at, w.currency, w.back, w.sent, w.to_send, w.confirmed_at, w.problem, w.closed_at, w.closed_by, w.brand_id, w.seller_id, coalesce(o.name, '')::text AS customer_name FROM withdrawals w LEFT JOIN organizations o ON o.id = w.customer_id
+WHERE w.seller_id = $1 AND (w.state IN ('new', 'open', 'refused') OR w.to_send OR w.problem <> '' AND w.state <> 'closed') ORDER BY w.received_at, w.id LIMIT 200
 `
 
 type ListWithdrawalsRow struct {
@@ -236,8 +250,8 @@ type ListWithdrawalsRow struct {
 }
 
 // Those that wait for the staff, the oldest first.
-func (q *Queries) ListWithdrawals(ctx context.Context) ([]ListWithdrawalsRow, error) {
-	rows, err := q.db.Query(ctx, listWithdrawals)
+func (q *Queries) ListWithdrawals(ctx context.Context, sellerID uuid.UUID) ([]ListWithdrawalsRow, error) {
+	rows, err := q.db.Query(ctx, listWithdrawals, sellerID)
 	if err != nil {
 		return nil, err
 	}
@@ -268,6 +282,7 @@ func (q *Queries) ListWithdrawals(ctx context.Context) ([]ListWithdrawalsRow, er
 			&i.Withdrawal.ClosedAt,
 			&i.Withdrawal.ClosedBy,
 			&i.Withdrawal.BrandID,
+			&i.Withdrawal.SellerID,
 			&i.CustomerName,
 		); err != nil {
 			return nil, err
@@ -281,7 +296,7 @@ func (q *Queries) ListWithdrawals(ctx context.Context) ([]ListWithdrawalsRow, er
 }
 
 const lockWithdrawal = `-- name: LockWithdrawal :one
-SELECT id, received_at, how, by_user, name, contract, email, language, state, customer_id, subscription_id, what, stops_at, currency, back, sent, to_send, confirmed_at, problem, closed_at, closed_by, brand_id FROM withdrawals WHERE id = $1 FOR UPDATE
+SELECT id, received_at, how, by_user, name, contract, email, language, state, customer_id, subscription_id, what, stops_at, currency, back, sent, to_send, confirmed_at, problem, closed_at, closed_by, brand_id, seller_id FROM withdrawals WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockWithdrawal(ctx context.Context, id uuid.UUID) (Withdrawal, error) {
@@ -310,6 +325,7 @@ func (q *Queries) LockWithdrawal(ctx context.Context, id uuid.UUID) (Withdrawal,
 		&i.ClosedAt,
 		&i.ClosedBy,
 		&i.BrandID,
+		&i.SellerID,
 	)
 	return i, err
 }
@@ -333,7 +349,7 @@ WITH RECURSIVE became AS (
     UNION
     SELECT b.order_id, n.id FROM became b JOIN subscriptions n ON n.follows_id = b.id
 )
-SELECT o.id, o.number, o.token, o.state, o.problem, o.customer_id, o.invoice_id, o.attempt_id, o.subscription_id, o.product_id, o.price_id, o.voucher_id, o.buyer, o.language, o.currency, o.gross, o.facts, o.agreed, o.ip, o.service_id, o.real, o.payer_id, o.payment_id, o.keep_text, o.refusal, o.created_at, o.looked_at, o.accepted_at, o.ended_at, o.confirmed_at, o.begins, o.domain, o.domain_left_out, o.at_domain, o.site_id, o.paid_at, o.site_ready_at, o.site_problem, o.site_told_at, o.site_next_at, o.again, o.by_user, o.charge_id, o.card_id, o.signs, o.review_since, o.reminded_at, o.decided_by, o.refusals, o.money_back, o.money_problem, o.brand_id, s.id AS living, (SELECT array_agg(c.id) FROM became c WHERE c.order_id = o.id)::uuid[] AS chain
+SELECT o.id, o.number, o.token, o.state, o.problem, o.customer_id, o.invoice_id, o.attempt_id, o.subscription_id, o.product_id, o.price_id, o.voucher_id, o.buyer, o.language, o.currency, o.gross, o.facts, o.agreed, o.ip, o.service_id, o.real, o.payer_id, o.payment_id, o.keep_text, o.refusal, o.created_at, o.looked_at, o.accepted_at, o.ended_at, o.confirmed_at, o.begins, o.domain, o.domain_left_out, o.at_domain, o.site_id, o.paid_at, o.site_ready_at, o.site_problem, o.site_told_at, o.site_next_at, o.again, o.by_user, o.charge_id, o.card_id, o.signs, o.review_since, o.reminded_at, o.decided_by, o.refusals, o.money_back, o.money_problem, o.brand_id, o.seller_id, s.id AS living, (SELECT array_agg(c.id) FROM became c WHERE c.order_id = o.id)::uuid[] AS chain
 FROM orders o JOIN became b ON b.order_id = o.id JOIN subscriptions s ON s.id = b.id AND s.ended_at IS NULL
 ORDER BY o.accepted_at, o.id
 `
@@ -413,6 +429,7 @@ func (q *Queries) OrdersToWithdraw(ctx context.Context, arg OrdersToWithdrawPara
 			&i.Order.MoneyBack,
 			&i.Order.MoneyProblem,
 			&i.Order.BrandID,
+			&i.Order.SellerID,
 			&i.Living,
 			&i.Chain,
 		); err != nil {
@@ -495,13 +512,18 @@ func (q *Queries) RenewalNotices(ctx context.Context, arg RenewalNoticesParams) 
 }
 
 const renewalsToTell = `-- name: RenewalsToTell :many
-SELECT DISTINCT s.customer_id FROM renewal_notices n JOIN subscriptions s ON s.id = n.subscription_id
-WHERE n.told_on IS NULL AND n.since <= $1 AND s.ended_at IS NULL AND s.billed_to >= n.since ORDER BY s.customer_id
+SELECT DISTINCT s.customer_id FROM renewal_notices n JOIN subscriptions s ON s.id = n.subscription_id JOIN products p ON p.id = s.product_id
+WHERE p.seller_id = $1 AND n.told_on IS NULL AND n.since <= $2 AND s.ended_at IS NULL AND s.billed_to >= n.since ORDER BY s.customer_id
 `
 
+type RenewalsToTellParams struct {
+	SellerID uuid.UUID
+	Today    time.Time
+}
+
 // The customers who have to hear that they can withdraw from a renewal.
-func (q *Queries) RenewalsToTell(ctx context.Context, today time.Time) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, renewalsToTell, today)
+func (q *Queries) RenewalsToTell(ctx context.Context, arg RenewalsToTellParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, renewalsToTell, arg.SellerID, arg.Today)
 	if err != nil {
 		return nil, err
 	}
@@ -561,7 +583,7 @@ func (q *Queries) ToldOfRenewal(ctx context.Context, arg ToldOfRenewalParams) er
 }
 
 const waitingWithdrawals = `-- name: WaitingWithdrawals :many
-SELECT id, received_at, how, by_user, name, contract, email, language, state, customer_id, subscription_id, what, stops_at, currency, back, sent, to_send, confirmed_at, problem, closed_at, closed_by, brand_id FROM withdrawals WHERE customer_id = $1::uuid AND state = 'waits' ORDER BY stops_at, id
+SELECT id, received_at, how, by_user, name, contract, email, language, state, customer_id, subscription_id, what, stops_at, currency, back, sent, to_send, confirmed_at, problem, closed_at, closed_by, brand_id, seller_id FROM withdrawals WHERE customer_id = $1::uuid AND state = 'waits' ORDER BY stops_at, id
 `
 
 func (q *Queries) WaitingWithdrawals(ctx context.Context, customerID uuid.UUID) ([]Withdrawal, error) {
@@ -596,6 +618,7 @@ func (q *Queries) WaitingWithdrawals(ctx context.Context, customerID uuid.UUID) 
 			&i.ClosedAt,
 			&i.ClosedBy,
 			&i.BrandID,
+			&i.SellerID,
 		); err != nil {
 			return nil, err
 		}
@@ -645,14 +668,15 @@ func (q *Queries) WithdrawalSent(ctx context.Context, arg WithdrawalSentParams) 
 }
 
 const withdrawalsToSee = `-- name: WithdrawalsToSee :many
-SELECT id, state FROM withdrawals
+SELECT id, state, seller_id FROM withdrawals
 WHERE state = 'new' OR state = 'waits' AND stops_at <= $1::timestamptz OR state = 'done' AND sent < back AND NOT to_send
 ORDER BY received_at, id LIMIT 200
 `
 
 type WithdrawalsToSeeRow struct {
-	ID    uuid.UUID
-	State string
+	ID       uuid.UUID
+	State    string
+	SellerID uuid.UUID
 }
 
 // Those that nobody looked at yet, those whose day has come, and those of which money is still to
@@ -666,7 +690,7 @@ func (q *Queries) WithdrawalsToSee(ctx context.Context, now time.Time) ([]Withdr
 	items := []WithdrawalsToSeeRow{}
 	for rows.Next() {
 		var i WithdrawalsToSeeRow
-		if err := rows.Scan(&i.ID, &i.State); err != nil {
+		if err := rows.Scan(&i.ID, &i.State, &i.SellerID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

@@ -24,6 +24,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
 	"github.com/yacineoualid/innkeeper/internal/sales/period"
 	"github.com/yacineoualid/innkeeper/internal/sales/voucher"
+	"github.com/yacineoualid/innkeeper/internal/sellers"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 	"github.com/yacineoualid/innkeeper/internal/tax"
@@ -78,7 +79,11 @@ func (s *Service) subscriptions(ctx context.Context, q *db.Queries, customer, id
 			return nil, err
 		}
 	}
-	automatic, err := q.BillsAutomatically(ctx)
+	seller, err := sellers.IDOf(ctx, q, customer)
+	if err != nil {
+		return nil, err
+	}
+	automatic, err := q.BillsAutomatically(ctx, seller)
 	if err != nil {
 		return nil, err
 	}
@@ -180,7 +185,7 @@ func discount(r db.ListSubscriptionsRow, withTax func(db.ListSubscriptionsRow, *
 // taxer returns what writes to a subscription how it is taxed for a customer, and what they
 // pay with that. It writes nothing as long as nobody said who sells.
 func (s *Service) taxer(ctx context.Context, q *db.Queries, customer uuid.UUID) (func(db.ListSubscriptionsRow, *salesv1.Subscription) error, error) {
-	t, err := readTaxes(ctx, q)
+	t, err := taxesFor(ctx, q, customer)
 	if errors.Is(err, errNoSeller) {
 		return func(db.ListSubscriptionsRow, *salesv1.Subscription) error { return nil }, nil
 	}
@@ -408,7 +413,7 @@ func (s *Service) StartSubscription(ctx context.Context, req *salesv1.StartSubsc
 			}
 		}
 		if !req.GetWithoutBill() {
-			if err := billFromToday(ctx, q, id, now); err != nil {
+			if err := billFromToday(ctx, q, id, p, now); err != nil {
 				return err
 			}
 		}
@@ -521,8 +526,8 @@ func (s *Service) StartGiven(ctx context.Context, q *db.Queries, by form.Caller,
 
 // billFromToday has something billed from today on, if bills come by themselves here
 // (ADR-0048).
-func billFromToday(ctx context.Context, q *db.Queries, id uuid.UUID, now time.Time) error {
-	seller, err := q.GetSeller(ctx)
+func billFromToday(ctx context.Context, q *db.Queries, id uuid.UUID, p db.Product, now time.Time) error {
+	seller, err := sellers.ByID(ctx, q, p.SellerID)
 	if store.IsNotFound(err) {
 		return nil
 	}
@@ -622,7 +627,7 @@ func (s *Service) AgreePrice(ctx context.Context, req *salesv1.AgreePriceRequest
 		if err := q.DropPriceOffer(ctx, sub.ID); err != nil {
 			return err
 		}
-		names, err := s.products(ctx, q, sub.ProductID)
+		names, err := s.products(ctx, q, uuid.Nil, sub.ProductID)
 		if err != nil {
 			return err
 		}
@@ -671,7 +676,7 @@ const (
 // gave is gone, but nothing that is there is taken away. It returns what the audit log is to
 // say of it.
 func (s *Service) End(ctx context.Context, tx pgx.Tx, q *db.Queries, sub db.Subscription, org db.Organization, e End) (map[string]string, error) {
-	names, err := s.products(ctx, q, sub.ProductID)
+	names, err := s.products(ctx, q, uuid.Nil, sub.ProductID)
 	if err != nil {
 		return nil, err
 	}
@@ -698,7 +703,7 @@ func (s *Service) End(ctx context.Context, tx pgx.Tx, q *db.Queries, sub db.Subs
 	if err := q.EndSubscription(ctx, db.EndSubscriptionParams{ID: sub.ID, Now: e.Now, By: e.By}); err != nil {
 		return nil, err
 	}
-	if err := q.IncomeEnded(ctx, db.IncomeEndedParams{SubscriptionID: sub.ID, CustomerID: sub.CustomerID, Now: e.Now, How: e.How}); err != nil {
+	if err := q.IncomeEnded(ctx, db.IncomeEndedParams{SubscriptionID: sub.ID, Now: e.Now, How: e.How}); err != nil {
 		return nil, err
 	}
 	if names[0].GetKind() == salesv1.ProductKind_PRODUCT_KIND_RESELLING && s.cfg.Resellers != nil {
@@ -742,7 +747,7 @@ func (s *Service) Replace(ctx context.Context, tx pgx.Tx, q *db.Queries, sub db.
 	if err != nil {
 		return sub, nil, err
 	}
-	was, err := s.products(ctx, q, sub.ProductID)
+	was, err := s.products(ctx, q, uuid.Nil, sub.ProductID)
 	if err != nil {
 		return sub, nil, err
 	}

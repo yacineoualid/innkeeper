@@ -32,6 +32,13 @@ const (
 	version = "2026-12-16.endive"
 )
 
+// Those of a second made-up account, for an installation with two firms.
+const (
+	SecondKey     = "rk_live_madeupmadeupmadeup2"
+	SecondPublic  = "pk_live_madeupmadeupmadeup2"
+	SecondAccount = "acct_1MadeUpHost0002"
+)
+
 // Fault is something that goes wrong with a call.
 type Fault struct {
 	// Call is such as "POST /v1/payment_intents", with * for any part of the path.
@@ -49,6 +56,10 @@ type Server struct {
 	mu  sync.Mutex
 	now func() time.Time
 	mux *http.ServeMux
+
+	// account is the ID of the one whose keys these are, and public the one that is for browsers.
+	account, public string
+	keys            []string
 
 	n       int
 	lacks   []string
@@ -72,9 +83,27 @@ func New(now func() time.Time) *Server {
 	if now == nil {
 		now = time.Now
 	}
-	s := &Server{now: now, mux: http.NewServeMux(), once: map[string]*answer{}}
+	s := &Server{now: now, mux: http.NewServeMux(), once: map[string]*answer{}, account: Account, public: RealPublic, keys: []string{RealKey, TrialKey, RealPublic, TrialPublic, OtherPublic}}
 	s.routes()
 	return s
+}
+
+// NewSecond returns one with the second account. It has the same IDs for what is made there as the first.
+func NewSecond(now func() time.Time) *Server {
+	s := New(now)
+	s.account, s.public, s.keys = SecondAccount, SecondPublic, []string{SecondKey, SecondPublic}
+	return s
+}
+
+// Both passes each call on to the one whose key it has.
+func Both(first, second *Server) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if key, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); slices.Contains(second.keys, key) {
+			second.ServeHTTP(w, r)
+			return
+		}
+		first.ServeHTTP(w, r)
+	})
 }
 
 // Lack has the keys lack rights from now on, such as "payment_intent_write".
@@ -309,7 +338,7 @@ func (s *Server) parse(hr *http.Request, right string, public bool) (*request, e
 	switch {
 	case !ok:
 		return nil, refuse(http.StatusUnauthorized, "invalid_request_error", "", "You did not provide an API key.")
-	case s.revoked || !slices.Contains([]string{RealKey, TrialKey, RealPublic, TrialPublic, OtherPublic}, key):
+	case s.revoked || !slices.Contains(s.keys, key):
 		return nil, refuse(http.StatusUnauthorized, "invalid_request_error", "api_key_expired", "Invalid API Key provided: "+key[:min(8, len(key))]+"****")
 	case hr.Header.Get("Stripe-Version") != version:
 		return nil, invalid("", "", "This made-up Stripe wants the version "+version+", and not "+strconv.Quote(hr.Header.Get("Stripe-Version")))
@@ -320,7 +349,7 @@ func (s *Server) parse(hr *http.Request, right string, public bool) (*request, e
 		return nil, refuse(http.StatusForbidden, "invalid_request_error", "secret_key_required", "This API call cannot be made with a publishable API key.")
 	}
 	if !r.public && slices.Contains(s.lacks, right) {
-		return nil, refuse(http.StatusForbidden, "invalid_request_error", "more_permissions_required", "The provided key does not have the required permissions for this endpoint on account '"+Account+"'. Having the '"+right+"' permission would allow this request to continue.")
+		return nil, refuse(http.StatusForbidden, "invalid_request_error", "more_permissions_required", "The provided key does not have the required permissions for this endpoint on account '"+s.account+"'. Having the '"+right+"' permission would allow this request to continue.")
 	}
 	if err := hr.ParseForm(); err != nil {
 		return nil, invalid("", "", err.Error())

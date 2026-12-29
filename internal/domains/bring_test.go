@@ -383,7 +383,7 @@ func TestMayMove(t *testing.T) {
 	h.elsewhere("tulips.eu", registrartest.Elsewhere{})
 	h.opensrs.World.Set(func(w *registrartest.World) { w.Premium("roses.com") })
 	look := func(name string) (Movable, error) {
-		return h.s.LookAtMove(t.Context(), h.st.Queries(), b.customer, false, name, func() error { return nil })
+		return h.s.LookAtMove(t.Context(), h.st.Queries(), h.first(), b.customer, false, name, func() error { return nil })
 	}
 	m, err := look("tulips.com")
 	h.ok(err)
@@ -416,7 +416,7 @@ func TestMayMove(t *testing.T) {
 	} {
 		w := b.brings("tulips.com")
 		change(&w)
-		got, err := h.s.Want(t.Context(), h.st.Queries(), false, w.Name, true, func() error { return nil })
+		got, err := h.s.Want(t.Context(), h.st.Queries(), h.first(), false, w.Name, true, func() error { return nil })
 		h.ok(err)
 		h.isFault(what, errOf(h.s.Check(t.Context(), h.st.Queries(), b.customer, w, got, "en")), NoCode, "")
 	}
@@ -516,8 +516,8 @@ func TestCodesAreForgotten(t *testing.T) {
 	got, err := h.wants(b, b.brings("tulips.com"))
 	h.ok(err)
 	price := h.id(`SELECT id FROM product_prices WHERE product_id = $1 AND period = 'year' AND ended_at IS NULL`, got.Sold.Product.ID)
-	order := h.id(`INSERT INTO orders (number, customer_id, again, product_id, price_id, buyer, language, currency, gross, facts, agreed, real, created_at, looked_at, accepted_at, state)
-		VALUES ('a', $1, true, $2, $3, '{}', 'en', 'EUR', 1690, '{}', '[]', true, $4, $4, $4, 'waiting') RETURNING id`, b.customer, got.Sold.Product.ID, price, h.now)
+	order := h.id(`INSERT INTO orders (seller_id, number, customer_id, again, product_id, price_id, buyer, language, currency, gross, facts, agreed, real, created_at, looked_at, accepted_at, state)
+		VALUES ((SELECT seller_id FROM brands WHERE host IS NULL), 'a', $1, true, $2, $3, '{}', 'en', 'EUR', 1690, '{}', '[]', true, $4, $4, $4, 'waiting') RETURNING id`, b.customer, got.Sold.Product.ID, price, h.now)
 	h.ok(h.s.tx(t.Context(), func(_ pgx.Tx, q *db.Queries) error { return h.s.Keep(t.Context(), q, order, price, got) }))
 	look := func(when string, want int64) {
 		t.Helper()
@@ -534,8 +534,8 @@ func TestCodesAreForgotten(t *testing.T) {
 	// Somebody was faster: the second one pays for nothing, and reads that it did not move.
 	o := h.bringing(b, b.brings("tulips.com"))
 	sub := h.id(`INSERT INTO subscriptions (customer_id, product_id, price_id, started_at) VALUES ($1, $2, $3, $4) RETURNING id`, b.customer, got.Sold.Product.ID, price, h.now)
-	second := h.id(`INSERT INTO orders (number, customer_id, again, product_id, price_id, buyer, language, currency, gross, facts, agreed, real, created_at, looked_at, accepted_at, state)
-		VALUES ('b', $1, true, $2, $3, '{}', 'en', 'EUR', 1690, '{}', '[]', true, $4, $4, $4, 'waiting') RETURNING id`, b.customer, got.Sold.Product.ID, price, h.now)
+	second := h.id(`INSERT INTO orders (seller_id, number, customer_id, again, product_id, price_id, buyer, language, currency, gross, facts, agreed, real, created_at, looked_at, accepted_at, state)
+		VALUES ((SELECT seller_id FROM brands WHERE host IS NULL), 'b', $1, true, $2, $3, '{}', 'en', 'EUR', 1690, '{}', '[]', true, $4, $4, $4, 'waiting') RETURNING id`, b.customer, got.Sold.Product.ID, price, h.now)
 	starts := func(order uuid.UUID, paid bool) error {
 		return h.s.tx(t.Context(), func(_ pgx.Tx, q *db.Queries) error {
 			if err := h.s.Keep(t.Context(), q, order, price, got); err != nil {

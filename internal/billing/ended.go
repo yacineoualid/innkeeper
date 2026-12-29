@@ -138,9 +138,9 @@ type ended struct {
 	wait   billingv1.EndedWait
 }
 
-// endedProjects returns the projects whose product has ended.
-func (s *Service) endedProjects(ctx context.Context, q *db.Queries, set settings) ([]ended, error) {
-	rows, err := q.EndedProjects(ctx)
+// endedProjects returns the projects whose product of a seller has ended.
+func (s *Service) endedProjects(ctx context.Context, q *db.Queries, seller db.Seller, set settings) ([]ended, error) {
+	rows, err := q.EndedProjects(ctx, seller.ID)
 	if err != nil || len(rows) == 0 {
 		return nil, err
 	}
@@ -178,14 +178,10 @@ func (s *Service) endedProjects(ctx context.Context, q *db.Queries, set settings
 
 // removeEnded writes to the owners of projects whose product has ended that they are removed,
 // and has that done a week later.
-func (s *Service) removeEnded(ctx context.Context) error {
+func (s *Service) removeEnded(ctx context.Context, seller db.Seller, set settings) error {
 	q, now := s.store.Queries(), s.now()
-	seller, set, err := s.sellerNow(ctx, q, now)
-	if c := connect.CodeOf(err); err != nil && (c == connect.CodeFailedPrecondition || c == connect.CodeNotFound) {
-		return nil // nothing is sold here
-	}
-	if err != nil || set.removeFrom == nil {
-		return err
+	if set.removeFrom == nil {
+		return nil
 	}
 	if hour := now.In(set.place).Hour(); hour < lettersFrom || hour >= stopsUntil {
 		return nil
@@ -194,7 +190,7 @@ func (s *Service) removeEnded(ctx context.Context) error {
 		return err
 	}
 	today := dayOf(set, seller, now)
-	all, err := s.endedProjects(ctx, q, set)
+	all, err := s.endedProjects(ctx, q, seller, set)
 	if err != nil {
 		return err
 	}
@@ -295,11 +291,11 @@ func (s *Service) notRemoved(ctx context.Context, e ended) error {
 // ListEnded implements the EndingService.
 func (s *Service) ListEnded(ctx context.Context, _ *billingv1.ListEndedRequest) (*billingv1.ListEndedResponse, error) {
 	q, now := s.store.Queries(), s.now()
-	seller, set, err := s.sellerNow(ctx, q, now)
+	seller, set, err := asked(ctx, q, now)
 	if err != nil {
 		return nil, s.fail(ctx, "list projects whose product has ended", err)
 	}
-	all, err := s.endedProjects(ctx, q, set)
+	all, err := s.endedProjects(ctx, q, seller, set)
 	if err != nil {
 		return nil, s.fail(ctx, "list projects whose product has ended", err)
 	}
@@ -351,7 +347,7 @@ func (s *Service) SaveRemoval(ctx context.Context, req *billingv1.SaveRemovalReq
 		if err := form.KeepOpen(ctx, q); err != nil {
 			return err
 		}
-		seller, set, err := s.sellerNow(ctx, q, now)
+		seller, set, err := asked(ctx, q, now)
 		if err != nil {
 			return err
 		}
@@ -390,13 +386,16 @@ func (s *Service) KeepEnded(ctx context.Context, req *billingv1.KeepEndedRequest
 	}
 	now := s.now()
 	err = s.tx(ctx, func(_ pgx.Tx, q *db.Queries) error {
-		seller, set, err := s.sellerNow(ctx, q, now)
-		if err != nil {
-			return err
-		}
 		a, err := q.LockHostingAccount(ctx, id)
 		if store.IsNotFound(err) || err == nil && (a.RemovedAt != nil || a.LeavingSince != nil || a.EndedWith == nil) {
 			return none
+		}
+		if err != nil {
+			return err
+		}
+		seller, set, err := asked(ctx, q, now)
+		if a.CustomerID != nil {
+			seller, set, err = sellerOf(ctx, q, *a.CustomerID, now)
 		}
 		if err != nil {
 			return err

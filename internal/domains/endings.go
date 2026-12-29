@@ -26,6 +26,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/registrar"
 	"github.com/yacineoualid/innkeeper/internal/sales"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
+	"github.com/yacineoualid/innkeeper/internal/sellers"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -137,7 +138,7 @@ func (s *Service) in(ctx context.Context, a *money.Amount, currency string) (*mo
 
 // home is how a consumer in the seller's own country is taxed.
 func home(ctx context.Context, q *db.Queries, seller db.Seller, on time.Time) (sales.Deal, error) {
-	return sales.DealWith(ctx, q, uuid.Nil, &db.Buyer{Country: seller.Country, Region: seller.Region, Postcode: seller.Postcode, AddressLines: seller.AddressLines, City: seller.City}, on)
+	return sales.DealOf(ctx, q, seller, uuid.Nil, &db.Buyer{Country: seller.Country, Region: seller.Region, Postcode: seller.Postcode, AddressLines: seller.AddressLines, City: seller.City}, on)
 }
 
 // left is what stays with the host of a price: without tax, and less what a year costs.
@@ -170,7 +171,7 @@ func (s *Service) read(ctx context.Context, q *db.Queries, id uuid.UUID) (readin
 		r   reading
 		err error
 	)
-	if r.seller, err = q.GetSeller(ctx); store.IsNotFound(err) {
+	if r.seller, err = sellers.First(ctx, q); store.IsNotFound(err) {
 		return r, errNoSeller
 	}
 	if err != nil {
@@ -375,14 +376,14 @@ func (s *Service) AddTlds(ctx context.Context, req *domainv1.AddTldsRequest) (*d
 		return nil, form.Invalid("you can sell up to %d endings", mostEndings)
 	}
 	q := s.store.Queries()
-	seller, err := q.GetSeller(ctx)
+	seller, err := sellers.First(ctx, q)
 	if store.IsNotFound(err) {
 		return nil, errNoSeller
 	}
 	if err != nil {
 		return nil, s.fail(ctx, "read who sells", err)
 	}
-	with, err := q.ListRegistrars(ctx)
+	with, err := registrarsOf(ctx, q)
 	if err != nil {
 		return nil, s.fail(ctx, "list the registrars", err)
 	}
@@ -450,7 +451,7 @@ func (s *Service) AddTlds(ctx context.Context, req *domainv1.AddTldsRequest) (*d
 				out.Refused = append(out.Refused, &domainv1.AddTldsResponse_Refused{Name: name, Why: "It is in your list already."})
 				continue
 			}
-			p, err := sales.NewEnding(ctx, q, name, now)
+			p, err := sales.NewEnding(ctx, q, seller.ID, name, now)
 			if err != nil {
 				return err
 			}
@@ -714,7 +715,7 @@ func (s *Service) SellTlds(ctx context.Context, req *domainv1.SellTldsRequest) (
 		if err := form.KeepOpen(ctx, q); err != nil {
 			return err
 		}
-		seller, err := q.GetSeller(ctx)
+		seller, err := sellers.First(ctx, q)
 		if err != nil {
 			return err
 		}

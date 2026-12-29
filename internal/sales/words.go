@@ -12,6 +12,7 @@ import (
 
 	salesv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1"
 	"github.com/yacineoualid/innkeeper/internal/billing/paper"
+	"github.com/yacineoualid/innkeeper/internal/sellers"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -42,16 +43,9 @@ func parseWords(what, language, name, text string, mostName, most int) (words, e
 	return out, err
 }
 
-// UsualLanguage is the host's, as set for bills.
-func UsualLanguage(ctx context.Context, q *db.Queries) (string, error) {
-	seller, err := q.GetSeller(ctx)
-	if store.IsNotFound(err) {
-		return paper.Usual, nil
-	}
-	if err != nil {
-		return "", err
-	}
-	set, err := q.GetBillingSettings(ctx, seller.ID)
+// UsualLanguage is a seller's, as set for bills.
+func UsualLanguage(ctx context.Context, q *db.Queries, seller uuid.UUID) (string, error) {
+	set, err := q.GetBillingSettings(ctx, seller)
 	if store.IsNotFound(err) || err == nil && !paper.Known(set.Language) {
 		return paper.Usual, nil
 	}
@@ -69,7 +63,8 @@ func languages(usual string) []string {
 	return out
 }
 
-// LanguageOf is the one that a customer reads: theirs, if they said so, or the host's.
+// LanguageOf is the one that a customer reads: theirs, if they said so, or that of whoever sells to them.
+// With uuid.Nil, it is for whoever is at the address of a brand.
 func LanguageOf(ctx context.Context, q *db.Queries, customer uuid.UUID) (string, error) {
 	row, err := q.GetBuyer(ctx, customer)
 	if err != nil && !store.IsNotFound(err) {
@@ -78,7 +73,14 @@ func LanguageOf(ctx context.Context, q *db.Queries, customer uuid.UUID) (string,
 	if err == nil && paper.Known(row.Buyer.Language) {
 		return row.Buyer.Language, nil
 	}
-	return UsualLanguage(ctx, q)
+	seller, err := sellers.IDOf(ctx, q, customer)
+	if store.IsNotFound(err) {
+		return paper.Usual, nil // somebody who is gone
+	}
+	if err != nil {
+		return "", err
+	}
+	return UsualLanguage(ctx, q, seller)
 }
 
 // InWords are what products are called and say in a language. One that is not there has no

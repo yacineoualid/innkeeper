@@ -32,7 +32,7 @@ func (h *harness) whole(n int) {
 		h.ok("say that all is booked", err)
 		h.run()
 		h.day()
-		h.ok("remove what has ended", h.s.removeEnded(h.ctx))
+		h.ok("remove what has ended", h.s.each(h.ctx, h.s.removeEnded))
 	}
 }
 

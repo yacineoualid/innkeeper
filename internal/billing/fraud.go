@@ -112,7 +112,7 @@ func (s *Service) warned(ctx context.Context, tx pgx.Tx, q *db.Queries, org db.O
 	}
 	// After a restore, old warnings come again about which somebody had decided. So the staff
 	// hear of them, and nothing happens by itself.
-	held, err := q.HeldAfterRestore(ctx)
+	held, err := q.HeldAfterRestore(ctx, i.SellerID)
 	if err != nil {
 		return false, false, err
 	}
@@ -198,15 +198,20 @@ func warnedLetter(org db.Organization, number, sum, reason string, stopped bool,
 
 // ListFraudWarnings implements the FraudService.
 func (s *Service) ListFraudWarnings(ctx context.Context, req *billingv1.ListFraudWarningsRequest) (*billingv1.ListFraudWarningsResponse, error) {
-	p := db.ListFraudWarningsParams{Since: s.now().Add(-warningsFor)}
+	var customer *uuid.UUID
 	if req.GetCustomerId() != "" {
 		id, err := uuid.Parse(req.GetCustomerId())
 		if err != nil {
 			return nil, errNoCustomer
 		}
-		p.CustomerID = &id
+		customer = &id
 	}
-	rows, err := s.store.Queries().ListFraudWarnings(ctx, p)
+	q := s.store.Queries()
+	seller, err := askedOf(ctx, q, customer)
+	if err != nil {
+		return nil, s.fail(ctx, "read who sells", err)
+	}
+	rows, err := q.ListFraudWarnings(ctx, db.ListFraudWarningsParams{SellerID: seller, CustomerID: customer, Since: s.now().Add(-warningsFor)})
 	if err != nil {
 		return nil, s.fail(ctx, "list the warnings of banks", err)
 	}
@@ -327,14 +332,14 @@ func (s *Service) EndWarned(ctx context.Context, req *billingv1.EndWarnedRequest
 		} else if !warned {
 			return errNotWarned
 		}
-		if held, err := q.HeldAfterRestore(ctx); err != nil {
-			return err
-		} else if held {
-			return errHeld
-		}
 		h, err := s.having(ctx, q, org)
 		if err != nil {
 			return err
+		}
+		if held, err := q.HeldAfterRestore(ctx, h.deal.Seller.ID); err != nil {
+			return err
+		} else if held {
+			return errHeld
 		}
 		n, err := q.DecideFraudWarnings(ctx, db.DecideFraudWarningsParams{CustomerID: customer, State: warningGaveBack, By: by.User, Now: h.now})
 		if err != nil {
@@ -441,13 +446,13 @@ func (s *Service) allBack(ctx context.Context, tx pgx.Tx, q *db.Queries, h havin
 	if _, err := s.giveBack(ctx, tx, q, h.org, all, paper.WarnedCredit, &by.User); err != nil {
 		return nil, err
 	}
-	payments, err := q.PaymentsToGiveBack(ctx, h.org.ID)
+	payments, err := q.PaymentsToGiveBack(ctx, db.PaymentsToGiveBackParams{SellerID: h.deal.Seller.ID, CustomerID: h.org.ID})
 	if err != nil {
 		return nil, err
 	}
 	var out []db.GatewayRefund
 	for _, p := range payments {
-		credit, err := creditOf(ctx, q, h.org.ID, p.Currency)
+		credit, err := creditOf(ctx, q, h.deal.Seller.ID, h.org.ID, p.Currency)
 		if err != nil {
 			return nil, err
 		}
@@ -459,7 +464,7 @@ func (s *Service) allBack(ctx context.Context, tx pgx.Tx, q *db.Queries, h havin
 		if err != nil {
 			return nil, err
 		}
-		r, err := s.leaves(ctx, q, uuid.New(), a, amount(sum, p.Currency), nil, refundNew, &by.User, h.now)
+		r, err := s.leaves(ctx, q, h.deal.Seller.ID, uuid.New(), a, amount(sum, p.Currency), nil, refundNew, &by.User, h.now)
 		if err != nil {
 			return nil, err
 		}

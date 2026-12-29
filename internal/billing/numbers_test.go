@@ -25,7 +25,7 @@ func (h *harness) nights(until string) {
 	for h.now.Format(time.DateOnly) < until {
 		h.now = h.now.AddDate(0, 0, 1)
 		h.run()
-		h.ok("write down what comes in", h.s.markIncome(h.ctx))
+		h.ok("write down what comes in", h.s.each(h.ctx, h.s.markIncome))
 	}
 }
 
@@ -322,7 +322,7 @@ func TestLastNight(t *testing.T) {
 	h.give(h.anna, small, month, "")
 	mark := func(on time.Time) string {
 		h.now = on
-		h.ok("write it down", h.s.markIncome(h.ctx))
+		h.ok("write it down", h.s.each(h.ctx, h.s.markIncome))
 		return h.text(`SELECT coalesce(string_agg(to_char(m.month, 'YYYY-MM') || ' ' || (SELECT count(*) FROM income_marks x WHERE x.month = m.month), ', ' ORDER BY m.month), '') FROM income_months m`)
 	}
 	h.same2("in January", mark(ymd(2027, 1, 31).Add(3*time.Hour)), "2027-01 1")

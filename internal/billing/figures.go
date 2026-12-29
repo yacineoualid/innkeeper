@@ -5,6 +5,7 @@ package billing
 import (
 	"cmp"
 	"context"
+	"errors"
 	"math/big"
 	"slices"
 	"time"
@@ -15,6 +16,7 @@ import (
 	billingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/billing/v1"
 	salesv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
+	"github.com/yacineoualid/innkeeper/internal/sellers"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 	"github.com/yacineoualid/innkeeper/internal/tax"
@@ -23,7 +25,7 @@ import (
 // ReadDistanceSales implements the BooksService.
 func (s *Service) ReadDistanceSales(ctx context.Context, _ *billingv1.ReadDistanceSalesRequest) (*billingv1.ReadDistanceSalesResponse, error) {
 	q, now := s.store.Queries(), s.now()
-	seller, set, err := s.sellerNow(ctx, q, now)
+	seller, set, err := asked(ctx, q, now)
 	if err != nil {
 		return nil, s.fail(ctx, "read who sells", err)
 	}
@@ -44,12 +46,35 @@ func (s *Service) ReadDistanceSales(ctx context.Context, _ *billingv1.ReadDistan
 	return out, nil
 }
 
-// sellerNow is who sells, with what holds for all bills.
-func (s *Service) sellerNow(ctx context.Context, q *db.Queries, now time.Time) (db.Seller, settings, error) {
+// asked is the seller whom somebody of the staff looks at, with what holds for all of its bills.
+func asked(ctx context.Context, q *db.Queries, now time.Time) (db.Seller, settings, error) {
+	return withSettings(ctx, q, now, func() (db.Seller, error) { return sellers.Asked(ctx, q) })
+}
+
+// sellerOf is the same of whoever sells to a customer; with uuid.Nil, to somebody at the address of a brand.
+func sellerOf(ctx context.Context, q *db.Queries, customer uuid.UUID, now time.Time) (db.Seller, settings, error) {
+	return withSettings(ctx, q, now, func() (db.Seller, error) { return sellers.Of(ctx, q, customer) })
+}
+
+// sellerWith is the same of one by its ID, which a bill has, or a brand.
+func sellerWith(ctx context.Context, q *db.Queries, id uuid.UUID, now time.Time) (db.Seller, settings, error) {
+	return withSettings(ctx, q, now, func() (db.Seller, error) { return sellers.ByID(ctx, q, id) })
+}
+
+// askedOf is the ID of whoever sells to a customer, or without one of the seller whom somebody of the
+// staff looks at.
+func askedOf(ctx context.Context, q *db.Queries, customer *uuid.UUID) (uuid.UUID, error) {
+	if customer == nil {
+		return sellers.AskedID(ctx, q)
+	}
+	return sellers.IDOf(ctx, q, *customer)
+}
+
+func withSettings(ctx context.Context, q *db.Queries, now time.Time, who func() (db.Seller, error)) (db.Seller, settings, error) {
 	if err := form.Open(ctx, q); err != nil {
 		return db.Seller{}, settings{}, err
 	}
-	seller, err := q.GetSeller(ctx)
+	seller, err := who()
 	if store.IsNotFound(err) {
 		return seller, settings{}, errNoSeller
 	}
@@ -58,6 +83,32 @@ func (s *Service) sellerNow(ctx context.Context, q *db.Queries, now time.Time) (
 	}
 	set, err := readSettings(ctx, q, seller, now)
 	return seller, set, err
+}
+
+// each does something for every seller, one after the other. What fails for one is not in the way of the
+// next. Where nothing is sold, it does nothing.
+func (s *Service) each(ctx context.Context, do func(context.Context, db.Seller, settings) error) error {
+	q := s.store.Queries()
+	if err := form.Open(ctx, q); errors.Is(err, form.ErrClosed) {
+		return nil
+	} else if err != nil {
+		return err
+	}
+	all, err := q.ListSellers(ctx)
+	if err != nil {
+		return err
+	}
+	var failed []error
+	for _, seller := range all {
+		set, err := readSettings(ctx, q, seller, s.now())
+		if err == nil {
+			err = do(ctx, seller, set)
+		}
+		if err != nil {
+			failed = append(failed, err)
+		}
+	}
+	return errors.Join(failed...)
 }
 
 // parseTime reads the first and the last day of a time.
@@ -78,10 +129,10 @@ func quarter(d time.Time) (first, last time.Time) {
 	return first, first.AddDate(0, 3, -1)
 }
 
-// crossBorder reads the bills whose tax may belong to a time, ready to be worked out. The
+// crossBorder reads the bills of a seller whose tax may belong to a time, ready to be worked out. The
 // kinds are those of their taxes.
-func crossBorder(ctx context.Context, q *db.Queries, first, last time.Time) ([]db.CrossBorderBillsRow, map[uuid.UUID]*billed, map[uuid.UUID]map[int32]db.TaxesOfBillsRow, error) {
-	rows, err := q.CrossBorderBills(ctx, db.CrossBorderBillsParams{First: first, Last: last})
+func crossBorder(ctx context.Context, q *db.Queries, seller uuid.UUID, first, last time.Time) ([]db.CrossBorderBillsRow, map[uuid.UUID]*billed, map[uuid.UUID]map[int32]db.TaxesOfBillsRow, error) {
+	rows, err := q.CrossBorderBills(ctx, db.CrossBorderBillsParams{SellerID: seller, First: first, Last: last})
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -164,12 +215,12 @@ func (s *Service) ReadFigures(ctx context.Context, req *billingv1.ReadFiguresReq
 		return nil, err
 	}
 	q, now := s.store.Queries(), s.now()
-	seller, set, err := s.sellerNow(ctx, q, now)
+	seller, set, err := asked(ctx, q, now)
 	if err != nil {
 		return nil, s.fail(ctx, "read who sells", err)
 	}
 	out := &billingv1.ReadFiguresResponse{Preliminary: !last.Before(dayOf(set, seller, now))}
-	rows, bills, kinds, err := crossBorder(ctx, q, first, last)
+	rows, bills, kinds, err := crossBorder(ctx, q, seller.ID, first, last)
 	if err != nil {
 		return nil, s.fail(ctx, "read the bills to other countries", err)
 	}
@@ -224,7 +275,7 @@ func (s *Service) ReadFigures(ctx context.Context, req *billingv1.ReadFiguresReq
 	slices.SortFunc(out.GetFirms(), func(a, b *billingv1.ForeignFirm) int { return cmp.Compare(a.GetTaxNumber(), b.GetTaxNumber()) })
 	out.Missing = missing.missing
 
-	all, err := q.SalesByTax(ctx, db.SalesByTaxParams{First: first, Last: last})
+	all, err := q.SalesByTax(ctx, db.SalesByTaxParams{SellerID: seller.ID, First: first, Last: last})
 	if err != nil {
 		return nil, s.fail(ctx, "add up the bills", err)
 	}

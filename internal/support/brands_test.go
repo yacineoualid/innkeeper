@@ -22,7 +22,7 @@ import (
 // email of theirs says nothing of which it is from, and a ticket does.
 func TestOneAddressTwoBrands(t *testing.T) {
 	p := newPost(t)
-	brand := p.one(`INSERT INTO brands (name, host, created_at, updated_at) VALUES ('Blue', 'panel.blue.example', now(), now()) RETURNING id`)
+	brand := p.one(`INSERT INTO brands (seller_id, name, host, created_at, updated_at) VALUES ((SELECT seller_id FROM brands WHERE host IS NULL), 'Blue', 'panel.blue.example', now(), now()) RETURNING id`)
 	anna := p.person("Anna", "")
 	p.joins(anna, p.customer("Tulips"), auth.CustomerOwner)
 	bikes := p.one(`INSERT INTO organizations (name, kind, brand_id) VALUES ('Bikes', 'customer', $1) RETURNING id`, brand)
@@ -69,7 +69,7 @@ func TestTicketsOfABrand(t *testing.T) {
 		s, err := brands.SellerFor(ctx, q, db.Seller{LegalName: "Ada Hosting", Email: "hello@ada.example"}, of)
 		return suspend.Host{Name: cmp.Or(s.TradeName, s.LegalName), Email: s.Email, Language: "en"}, err
 	}
-	blue := p.one(`INSERT INTO brands (name, host, email, created_at, updated_at) VALUES ('Blue', 'panel.blue.example', 'hello@blue.example', now(), now()) RETURNING id`)
+	blue := p.one(`INSERT INTO brands (seller_id, name, host, email, created_at, updated_at) VALUES ((SELECT seller_id FROM brands WHERE host IS NULL), 'Blue', 'panel.blue.example', 'hello@blue.example', now(), now()) RETURNING id`)
 	bikes := p.one(`INSERT INTO organizations (name, kind, brand_id) VALUES ('Bikes', 'customer', $1) RETURNING id`, blue)
 	bert := who{id: p.one(`INSERT INTO users (email, name, webauthn_handle, email_confirmed_at, brand_id) VALUES ('bert@example.org', 'Bert', 'bert', now(), $1) RETURNING id`, blue)}
 	bert.ctx = brands.With(auth.WithPrincipal(t.Context(), &auth.Principal{UserID: bert.id, Name: "Bert", Email: "bert@example.org"}), brands.Brand{ID: blue})

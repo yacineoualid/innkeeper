@@ -24,6 +24,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
 	"github.com/yacineoualid/innkeeper/internal/sales/period"
 	"github.com/yacineoualid/innkeeper/internal/sales/voucher"
+	"github.com/yacineoualid/innkeeper/internal/sellers"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -313,7 +314,7 @@ func (s *Service) renew(ctx context.Context, customer uuid.UUID) (id uuid.UUID, 
 		return id, "", nil
 	}
 	if err == nil {
-		err = s.freshRates(ctx, currency)
+		err = s.freshRates(ctx, customer, currency)
 	}
 	if err != nil {
 		return id, "", err
@@ -431,13 +432,13 @@ func (s *Service) Run(ctx context.Context) {
 }
 
 // Round bills customers for what is due and takes the money, writes about what is late, removes
-// projects whose product has ended, and writes down what comes in. What fails does not keep the
-// rest from it.
+// projects whose product has ended, and writes down what comes in: for each seller, by its own
+// settings. What fails does not keep the rest from it.
 func (s *Service) Round(ctx context.Context) error {
 	var failed []error
 	for _, step := range []struct {
 		what string
-		do   func(context.Context) error
+		do   func(context.Context, db.Seller, settings) error
 	}{
 		{"bill what is due", s.renewAll},
 		{"take what is due", s.takeDue},
@@ -445,7 +446,7 @@ func (s *Service) Round(ctx context.Context) error {
 		{"remove projects whose product has ended", s.removeEnded},
 		{"write down what comes in each month", s.markIncome},
 	} {
-		if err := step.do(ctx); err != nil {
+		if err := s.each(ctx, step.do); err != nil {
 			failed = append(failed, fmt.Errorf("%s: %w", step.what, err))
 		}
 	}
@@ -460,30 +461,23 @@ func (s *Service) Wake() {
 	}
 }
 
-// renewAll ends what was to end before today, and bills all customers for whom something is
-// due. One with whom that fails does not keep the others from it.
-func (s *Service) renewAll(ctx context.Context) error {
+// renewAll ends what was to end before today, and bills all customers of a seller for whom something
+// is due. One with whom that fails does not keep the others from it.
+func (s *Service) renewAll(ctx context.Context, seller db.Seller, set settings) error {
 	q, now := s.store.Queries(), s.now()
-	seller, set, err := s.sellerNow(ctx, q, now)
-	if connect.CodeOf(err) == connect.CodeFailedPrecondition || connect.CodeOf(err) == connect.CodeNotFound {
-		return nil // nothing is sold here
-	}
-	if err != nil {
-		return err
-	}
 	today := dayOf(set, seller, now)
-	customers, err := q.CustomersToEnd(ctx, today)
+	customers, err := q.CustomersToEnd(ctx, db.CustomersToEndParams{SellerID: seller.ID, Today: today})
 	if err != nil {
 		return err
 	}
 	if set.automatic {
-		bill, err := q.CustomersToBill(ctx, db.CustomersToBillParams{Before: today.AddDate(0, 0, set.lead), DomainsBefore: today.AddDate(0, 0, domainAhead)})
+		bill, err := q.CustomersToBill(ctx, db.CustomersToBillParams{SellerID: seller.ID, Before: today.AddDate(0, 0, set.lead), DomainsBefore: today.AddDate(0, 0, domainAhead)})
 		if err != nil {
 			return err
 		}
 		customers = append(customers, bill...)
 	}
-	remind, err := q.CustomersToRemind(ctx, db.CustomersToRemindParams{Soon: today.AddDate(0, 0, set.remindDays), DomainsSoon: today.AddDate(0, 0, domainAhead+domainRemind), Short: set.remindShort, LongAgo: now.Add(-remindAgain)})
+	remind, err := q.CustomersToRemind(ctx, db.CustomersToRemindParams{SellerID: seller.ID, Soon: today.AddDate(0, 0, set.remindDays), DomainsSoon: today.AddDate(0, 0, domainAhead+domainRemind), Short: set.remindShort, LongAgo: now.Add(-remindAgain)})
 	if err != nil {
 		return err
 	}
@@ -496,16 +490,16 @@ func (s *Service) renewAll(ctx context.Context) error {
 			continue
 		}
 		done[c] = true
-		if err := s.renewOrSay(ctx, c, set.automatic); err != nil {
+		if err := s.renewOrSay(ctx, seller.ID, c, set.automatic); err != nil {
 			return err
 		}
 	}
-	return s.tellProblems(ctx)
+	return s.tellProblems(ctx, seller.ID)
 }
 
 // renewOrSay ends what is due to end, and is renew where bills come by themselves. It writes
 // down why something could not be done. Its error is one about the database.
-func (s *Service) renewOrSay(ctx context.Context, customer uuid.UUID, automatic bool) error {
+func (s *Service) renewOrSay(ctx context.Context, seller, customer uuid.UUID, automatic bool) error {
 	q := s.store.Queries()
 	err := s.endDue(ctx, customer)
 	if err == nil && automatic {
@@ -527,14 +521,14 @@ func (s *Service) renewOrSay(ctx context.Context, customer uuid.UUID, automatic 
 	} else {
 		s.log.ErrorContext(ctx, "bill a customer, or end what they have", "customer", customer, "error", err)
 	}
-	return q.SetBillingProblem(ctx, db.SetBillingProblemParams{CustomerID: customer, Problem: problem, Now: s.now()})
+	return q.SetBillingProblem(ctx, db.SetBillingProblemParams{SellerID: seller, CustomerID: customer, Problem: problem, Now: s.now()})
 }
 
-// tellProblems writes to the staff about customers who could not be billed, once for each
-// reason.
-func (s *Service) tellProblems(ctx context.Context) error {
+// tellProblems writes to the staff about customers of a seller who could not be billed, once for
+// each reason.
+func (s *Service) tellProblems(ctx context.Context, seller uuid.UUID) error {
 	return s.tx(ctx, func(tx pgx.Tx, q *db.Queries) error {
-		all, err := q.ListBillingProblems(ctx)
+		all, err := q.ListBillingProblems(ctx, seller)
 		if err != nil {
 			return err
 		}
@@ -559,7 +553,7 @@ func (s *Service) tellProblems(ctx context.Context) error {
 		if err := s.tell(ctx, tx, q, subject, b.String()); err != nil {
 			return err
 		}
-		return q.ToldBillingProblems(ctx, s.now())
+		return q.ToldBillingProblems(ctx, db.ToldBillingProblemsParams{SellerID: seller, Now: s.now()})
 	})
 }
 
@@ -600,11 +594,11 @@ func (s *Service) SetAutomaticBilling(ctx context.Context, req *billingv1.SetAut
 	}
 	if req.GetAutomatic() {
 		// Then money is taken by itself, too. After a backup, some of it was paid already.
-		if r, err := gateway(ctx, s.store.Queries()); err == nil && r.PaymentService.MissedSince != nil {
-			if err := s.ask(ctx, false); err != nil {
+		if r, err := askedGateway(ctx, s.store.Queries()); err == nil && r.PaymentService.MissedSince != nil {
+			if err := s.ask(ctx, r.PaymentService, false); err != nil {
 				s.log.WarnContext(ctx, "ask the payment service what was paid since the backup", "error", err)
 			}
-			if r, err = gateway(ctx, s.store.Queries()); err == nil && r.PaymentService.MissedSince != nil {
+			if r, err = askedGateway(ctx, s.store.Queries()); err == nil && r.PaymentService.MissedSince != nil {
 				return nil, errMissed
 			}
 		}
@@ -614,7 +608,7 @@ func (s *Service) SetAutomaticBilling(ctx context.Context, req *billingv1.SetAut
 		if err := form.KeepOpen(ctx, q); err != nil {
 			return err
 		}
-		seller, err := q.GetSeller(ctx)
+		seller, err := sellers.Asked(ctx, q)
 		if store.IsNotFound(err) {
 			return errNoSeller
 		}
@@ -724,7 +718,13 @@ func (s *Service) ReadRenewals(ctx context.Context, req *billingv1.ReadRenewalsR
 		only = &id
 	}
 	q, now := s.store.Queries(), s.now()
-	seller, set, err := s.sellerNow(ctx, q, now)
+	who := asked
+	if only != nil {
+		who = func(ctx context.Context, q *db.Queries, now time.Time) (db.Seller, settings, error) {
+			return sellerOf(ctx, q, *only, now)
+		}
+	}
+	seller, set, err := who(ctx, q, now)
 	if err != nil {
 		return nil, s.fail(ctx, "read what will be billed", err)
 	}
@@ -733,7 +733,7 @@ func (s *Service) ReadRenewals(ctx context.Context, req *billingv1.ReadRenewalsR
 	if set.restored != nil {
 		out.RestoredFrom = timestamppb.New(*set.restored)
 	}
-	subs, err := q.LivingSubscriptions(ctx, only)
+	subs, err := q.LivingSubscriptions(ctx, db.LivingSubscriptionsParams{SellerID: &seller.ID, CustomerID: only})
 	if err != nil {
 		return nil, s.fail(ctx, "read what customers have", err)
 	}
@@ -770,7 +770,7 @@ func (s *Service) ReadRenewals(ctx context.Context, req *billingv1.ReadRenewalsR
 	if err := s.coming(ctx, q, subs, set, today, now, out); err != nil {
 		return nil, s.fail(ctx, "work out what will be billed", err)
 	}
-	problems, err := q.ListBillingProblems(ctx)
+	problems, err := q.ListBillingProblems(ctx, seller.ID)
 	if err != nil {
 		return nil, s.fail(ctx, "read who could not be billed", err)
 	}

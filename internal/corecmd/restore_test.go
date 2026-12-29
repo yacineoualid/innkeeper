@@ -204,7 +204,7 @@ func TestLoadCopy(t *testing.T) {
 	if err := st.Migrate(ctx, log); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.Pool().Exec(ctx, `WITH s AS (INSERT INTO sellers (legal_name, address_lines, city, country, currency, created_at, updated_at) VALUES ('Ada', '{A street}', 'Berlin', 'DE', 'EUR', now(), now()) RETURNING id)
+	if _, err := st.Pool().Exec(ctx, `WITH s AS (UPDATE sellers SET (legal_name, address_lines, city, country, currency, created_at, updated_at) = ROW('Ada', '{A street}', 'Berlin', 'DE', 'EUR', now(), now()) RETURNING id)
 		INSERT INTO billing_settings (seller_id, due_days, footer, automatic, updated_at) SELECT id, 14, '', true, now() FROM s`); err != nil {
 		t.Fatal(err)
 	}

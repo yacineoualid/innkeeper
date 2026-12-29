@@ -53,7 +53,7 @@ func TestTooMuch(t *testing.T) {
 	want("with sites and an app", "3 sites, and the plan has 1; 1 container app, and the plan has none")
 
 	// An extra for more sites stays with the project.
-	extra := one(`INSERT INTO products (kind, name, shelf, created_at, updated_at) VALUES ('extra', 'More sites', 'on_sale', now(), now()) RETURNING id`)
+	extra := one(`INSERT INTO products (seller_id, kind, name, shelf, created_at, updated_at) VALUES ((SELECT seller_id FROM brands WHERE host IS NULL), 'extra', 'More sites', 'on_sale', now(), now()) RETURNING id`)
 	price := one(`INSERT INTO product_prices (product_id, currency, period, amount, setup, tax_included, created_at) VALUES ($1, 'EUR', 'month', 100, 0, true, now()) RETURNING id`, extra)
 	exec(`INSERT INTO product_extras (product_id, kind, more) VALUES ($1, 'sites', 2)`, extra)
 	exec(`INSERT INTO subscriptions (customer_id, product_id, price_id, account_id, started_at) VALUES ($1, $2, $3, $4, now())`, customer, extra, price, project)

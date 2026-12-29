@@ -40,7 +40,7 @@ func one(t *testing.T, st *store.Store, sql string, args ...any) uuid.UUID {
 func TestCheck(t *testing.T) {
 	invoice := uuid.New()
 	good := func() Movement {
-		return Movement{Key: "issue:1", Kind: Issued, At: now, Entries: []Entry{
+		return Movement{Key: "issue:1", Kind: Issued, Seller: uuid.New(), At: now, Entries: []Entry{
 			{Receivable, &invoice, euros(t, 500)}, {Income, nil, euros(t, -420)}, {Tax, nil, euros(t, -80)},
 		}}
 	}
@@ -61,6 +61,7 @@ func TestCheck(t *testing.T) {
 		"income for an invoice":  func(m *Movement) { m.Entries[1].Invoice = &invoice },
 		"no key":                 func(m *Movement) { m.Key = "" },
 		"no time":                func(m *Movement) { m.At = time.Time{} },
+		"no seller":              func(m *Movement) { m.Seller = uuid.Nil },
 	} {
 		m := good()
 		change(&m)
@@ -73,17 +74,18 @@ func TestCheck(t *testing.T) {
 func TestPost(t *testing.T) {
 	st := storetest.New(t)
 	customer := one(t, st, `INSERT INTO organizations (name, kind) VALUES ('Annas Bakery', 'customer') RETURNING id`)
-	received := Movement{Key: "payment:1", Kind: Received, Customer: customer, At: now, Entries: []Entry{Debit(Bank, euros(t, 500)), {Credit, nil, euros(t, -500)}}}
+	seller := one(t, st, `SELECT seller_id FROM brands WHERE host IS NULL`)
+	received := Movement{Key: "payment:1", Kind: Received, Seller: seller, Customer: customer, At: now, Entries: []Entry{Debit(Bank, euros(t, 500)), {Credit, nil, euros(t, -500)}}}
 	for i, want := range []error{nil, ErrDone} {
 		if err := st.Tx(t.Context(), func(q *db.Queries) error { return Post(t.Context(), q, received, now) }); !errors.Is(err, want) || err != nil && want == nil {
 			t.Fatalf("time %d: %v", i+1, err)
 		}
 	}
-	credit, err := st.Queries().CreditOfCustomer(t.Context(), customer)
+	credit, err := st.Queries().CreditOfCustomer(t.Context(), db.CreditOfCustomerParams{SellerID: seller, CustomerID: customer})
 	if err != nil || len(credit) != 1 || credit[0].Credit != 500 || credit[0].Currency != "EUR" {
 		t.Errorf("they have %v, %v", credit, err)
 	}
-	totals, err := st.Queries().LedgerTotals(t.Context())
+	totals, err := st.Queries().LedgerTotals(t.Context(), seller)
 	if err != nil || len(totals) != 2 || totals[0].Total+totals[1].Total != 0 {
 		t.Errorf("all together: %v, %v", totals, err)
 	}
@@ -104,7 +106,7 @@ func inTx(ctx context.Context, st *store.Store, statements ...string) error {
 }
 
 const (
-	aMovement = `INSERT INTO ledger_movements (key, kind, happened_at, created_at) VALUES ('payment:1', 'received', now(), now())`
+	aMovement = `INSERT INTO ledger_movements (seller_id, key, kind, happened_at, created_at) VALUES ((SELECT seller_id FROM brands WHERE host IS NULL), 'payment:1', 'received', now(), now())`
 	sides     = `INSERT INTO ledger_entries (movement_id, account, currency, amount) SELECT id, a.account, a.currency, a.amount FROM ledger_movements, (VALUES `
 )
 
@@ -148,7 +150,7 @@ func TestDatabaseRefuses(t *testing.T) {
 func TestCustomerGoes(t *testing.T) {
 	st := storetest.New(t)
 	customer := one(t, st, `INSERT INTO organizations (name, kind) VALUES ('Annas Bakery', 'customer') RETURNING id`)
-	m := Movement{Key: "payment:1", Kind: Received, Customer: customer, At: now, Entries: []Entry{Debit(Bank, euros(t, 500)), {Credit, nil, euros(t, -500)}}}
+	m := Movement{Key: "payment:1", Kind: Received, Seller: one(t, st, `SELECT seller_id FROM brands WHERE host IS NULL`), Customer: customer, At: now, Entries: []Entry{Debit(Bank, euros(t, 500)), {Credit, nil, euros(t, -500)}}}
 	if err := st.Tx(t.Context(), func(q *db.Queries) error { return Post(t.Context(), q, m, now) }); err != nil {
 		t.Fatal(err)
 	}

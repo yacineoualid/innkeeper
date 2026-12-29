@@ -28,11 +28,11 @@ func (q *Queries) BookBankEntry(ctx context.Context, arg BookBankEntryParams) er
 }
 
 const countOpenBankEntries = `-- name: CountOpenBankEntries :one
-SELECT count(*) FROM bank_entries WHERE state = 'open'
+SELECT count(*) FROM bank_entries WHERE seller_id = $1 AND state = 'open'
 `
 
-func (q *Queries) CountOpenBankEntries(ctx context.Context) (int64, error) {
-	row := q.db.QueryRow(ctx, countOpenBankEntries)
+func (q *Queries) CountOpenBankEntries(ctx context.Context, sellerID uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countOpenBankEntries, sellerID)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -41,8 +41,13 @@ func (q *Queries) CountOpenBankEntries(ctx context.Context) (int64, error) {
 const customersOfAccounts = `-- name: CustomersOfAccounts :many
 SELECT DISTINCT b.payer_account, b.customer_id::uuid AS customer_id, o.name AS customer_name
 FROM bank_entries b JOIN organizations o ON o.id = b.customer_id
-WHERE b.state = 'booked' AND b.payer_account = ANY ($1::text[]) AND b.payer_account <> ''
+WHERE b.seller_id = $1 AND b.state = 'booked' AND b.payer_account = ANY ($2::text[]) AND b.payer_account <> ''
 `
+
+type CustomersOfAccountsParams struct {
+	SellerID uuid.UUID
+	Accounts []string
+}
 
 type CustomersOfAccountsRow struct {
 	PayerAccount string
@@ -51,8 +56,8 @@ type CustomersOfAccountsRow struct {
 }
 
 // For whom some accounts paid before.
-func (q *Queries) CustomersOfAccounts(ctx context.Context, accounts []string) ([]CustomersOfAccountsRow, error) {
-	rows, err := q.db.Query(ctx, customersOfAccounts, accounts)
+func (q *Queries) CustomersOfAccounts(ctx context.Context, arg CustomersOfAccountsParams) ([]CustomersOfAccountsRow, error) {
+	rows, err := q.db.Query(ctx, customersOfAccounts, arg.SellerID, arg.Accounts)
 	if err != nil {
 		return nil, err
 	}
@@ -135,8 +140,13 @@ const invoicesInTransfers = `-- name: InvoicesInTransfers :many
 SELECT i.id, i.number::text AS number, i.reference, i.currency, i.customer_id::uuid AS customer_id, o.name AS customer_name,
     coalesce((SELECT sum(e.amount) FROM ledger_entries e WHERE e.account = 'receivable' AND e.invoice_id = i.id), 0)::bigint AS owed
 FROM invoices i JOIN organizations o ON o.id = i.customer_id
-WHERE i.kind = 'invoice' AND i.reference <> '' AND substr(i.reference, 5) = ANY ($1::text[])
+WHERE i.seller_id = $1 AND i.kind = 'invoice' AND i.reference <> '' AND substr(i.reference, 5) = ANY ($2::text[])
 `
+
+type InvoicesInTransfersParams struct {
+	SellerID uuid.UUID
+	Words    []string
+}
 
 type InvoicesInTransfersRow struct {
 	ID           uuid.UUID
@@ -149,8 +159,8 @@ type InvoicesInTransfersRow struct {
 }
 
 // The bills whose numbers, or references, stand in transfers.
-func (q *Queries) InvoicesInTransfers(ctx context.Context, words []string) ([]InvoicesInTransfersRow, error) {
-	rows, err := q.db.Query(ctx, invoicesInTransfers, words)
+func (q *Queries) InvoicesInTransfers(ctx context.Context, arg InvoicesInTransfersParams) ([]InvoicesInTransfersRow, error) {
+	rows, err := q.db.Query(ctx, invoicesInTransfers, arg.SellerID, arg.Words)
 	if err != nil {
 		return nil, err
 	}
@@ -181,7 +191,7 @@ const invoicesOwed = `-- name: InvoicesOwed :many
 SELECT i.id, i.number::text AS number, i.reference, i.currency, i.customer_id::uuid AS customer_id, o.name AS customer_name,
     coalesce(i.parties->'buyer'->>'name', '')::text AS buyer_name, sum(e.amount)::bigint AS owed
 FROM ledger_entries e JOIN invoices i ON i.id = e.invoice_id JOIN organizations o ON o.id = i.customer_id
-WHERE e.account = 'receivable'
+WHERE i.seller_id = $1 AND e.account = 'receivable'
 GROUP BY i.id, o.name HAVING sum(e.amount) > 0
 ORDER BY i.due_at, i.id
 `
@@ -198,8 +208,8 @@ type InvoicesOwedRow struct {
 }
 
 // All bills that are not paid, the oldest first.
-func (q *Queries) InvoicesOwed(ctx context.Context) ([]InvoicesOwedRow, error) {
-	rows, err := q.db.Query(ctx, invoicesOwed)
+func (q *Queries) InvoicesOwed(ctx context.Context, sellerID uuid.UUID) ([]InvoicesOwedRow, error) {
+	rows, err := q.db.Query(ctx, invoicesOwed, sellerID)
 	if err != nil {
 		return nil, err
 	}
@@ -228,11 +238,16 @@ func (q *Queries) InvoicesOwed(ctx context.Context) ([]InvoicesOwedRow, error) {
 }
 
 const listOpenBankEntries = `-- name: ListOpenBankEntries :many
-SELECT id, seller_id, key, booked_on, currency, amount, payer, payer_account, reference, text, state, movement_id, customer_id, loaded_at, loaded_by, payout_service, payout_id FROM bank_entries WHERE state = 'open' ORDER BY booked_on, id LIMIT $1
+SELECT id, seller_id, key, booked_on, currency, amount, payer, payer_account, reference, text, state, movement_id, customer_id, loaded_at, loaded_by, payout_service, payout_id FROM bank_entries WHERE seller_id = $1 AND state = 'open' ORDER BY booked_on, id LIMIT $2
 `
 
-func (q *Queries) ListOpenBankEntries(ctx context.Context, most int32) ([]BankEntry, error) {
-	rows, err := q.db.Query(ctx, listOpenBankEntries, most)
+type ListOpenBankEntriesParams struct {
+	SellerID uuid.UUID
+	Most     int32
+}
+
+func (q *Queries) ListOpenBankEntries(ctx context.Context, arg ListOpenBankEntriesParams) ([]BankEntry, error) {
+	rows, err := q.db.Query(ctx, listOpenBankEntries, arg.SellerID, arg.Most)
 	if err != nil {
 		return nil, err
 	}
@@ -333,11 +348,16 @@ func (q *Queries) SaveBankTable(ctx context.Context, arg SaveBankTableParams) er
 }
 
 const setAsideBankEntries = `-- name: SetAsideBankEntries :execrows
-UPDATE bank_entries SET state = 'other', payer = '', payer_account = '', reference = '', text = '' WHERE id = ANY ($1::uuid[]) AND state = 'open'
+UPDATE bank_entries SET state = 'other', payer = '', payer_account = '', reference = '', text = '' WHERE seller_id = $1 AND id = ANY ($2::uuid[]) AND state = 'open'
 `
 
-func (q *Queries) SetAsideBankEntries(ctx context.Context, ids []uuid.UUID) (int64, error) {
-	result, err := q.db.Exec(ctx, setAsideBankEntries, ids)
+type SetAsideBankEntriesParams struct {
+	SellerID uuid.UUID
+	Ids      []uuid.UUID
+}
+
+func (q *Queries) SetAsideBankEntries(ctx context.Context, arg SetAsideBankEntriesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setAsideBankEntries, arg.SellerID, arg.Ids)
 	if err != nil {
 		return 0, err
 	}

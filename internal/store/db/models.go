@@ -285,6 +285,7 @@ type BillingProblem struct {
 	Problem    string
 	Since      time.Time
 	ToldAt     *time.Time
+	SellerID   uuid.UUID
 }
 
 type BillingSetting struct {
@@ -330,6 +331,7 @@ type Brand struct {
 	NameServers   []string
 	ShopOpen      bool
 	ResellerID    *uuid.UUID
+	SellerID      uuid.UUID
 }
 
 type BrandPicture struct {
@@ -421,6 +423,7 @@ type Cancellation struct {
 	ClosedAt       *time.Time
 	ClosedBy       *uuid.UUID
 	BrandID        uuid.UUID
+	SellerID       uuid.UUID
 }
 
 type CertificateAuthority struct {
@@ -912,6 +915,7 @@ type IncomeEnd struct {
 	CustomerID     uuid.UUID
 	EndedAt        time.Time
 	How            string
+	SellerID       uuid.UUID
 }
 
 type IncomeMark struct {
@@ -923,12 +927,14 @@ type IncomeMark struct {
 	Amount         int64
 	Unpaid         bool
 	Ends           bool
+	SellerID       uuid.UUID
 }
 
 type IncomeMonth struct {
-	Month   time.Time
-	TakenOn time.Time
-	TakenAt time.Time
+	Month    time.Time
+	TakenOn  time.Time
+	TakenAt  time.Time
+	SellerID uuid.UUID
 }
 
 type Installation struct {
@@ -1127,6 +1133,7 @@ type LedgerMovement struct {
 	CreatedBy  *uuid.UUID
 	Note       string
 	UndoesID   *uuid.UUID
+	SellerID   uuid.UUID
 }
 
 type LeftOut struct {
@@ -1328,13 +1335,13 @@ type NameServerCopy struct {
 }
 
 type NewSite struct {
-	ID        bool
 	Domain    string
 	LeadsHere bool
 	Found     []string
 	Problem   string
 	LookedAt  *time.Time
 	UpdatedAt time.Time
+	SellerID  uuid.UUID
 }
 
 type News struct {
@@ -1513,6 +1520,7 @@ type Order struct {
 	MoneyBack      string
 	MoneyProblem   string
 	BrandID        uuid.UUID
+	SellerID       uuid.UUID
 }
 
 type OrderDomain struct {
@@ -1707,6 +1715,7 @@ type Product struct {
 	ByHand         bool
 	Language       string
 	ResellerPlanID *uuid.UUID
+	SellerID       uuid.UUID
 }
 
 type ProductExtra struct {
@@ -2420,6 +2429,7 @@ type Term struct {
 	CreatedAt time.Time
 	RetiredAt *time.Time
 	Role      string
+	SellerID  uuid.UUID
 }
 
 type TermVersion struct {
@@ -2547,6 +2557,7 @@ type Unwelcome struct {
 	CreatedAt   time.Time
 	CreatedBy   *uuid.UUID
 	EndsAt      *time.Time
+	SellerID    uuid.UUID
 }
 
 type Update struct {
@@ -2623,6 +2634,7 @@ type Voucher struct {
 	CreatedAt    time.Time
 	CreatedBy    *uuid.UUID
 	StoppedAt    *time.Time
+	SellerID     uuid.UUID
 }
 
 type WatchdogStatus struct {
@@ -2685,6 +2697,7 @@ type Withdrawal struct {
 	ClosedAt       *time.Time
 	ClosedBy       *uuid.UUID
 	BrandID        uuid.UUID
+	SellerID       uuid.UUID
 }
 
 type Zone struct {

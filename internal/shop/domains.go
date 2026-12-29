@@ -43,6 +43,9 @@ func (s *Service) FindDomains(ctx context.Context, req *shopv1.FindDomainsReques
 	if err != nil {
 		return nil, s.fail(ctx, "read who looks for a domain", err)
 	}
+	if ctx, err = s.theirs(ctx, q, c); err != nil {
+		return nil, s.fail(ctx, "read who sells to them", err)
+	}
 	at, err := s.at(ctx, q)
 	if err != nil {
 		return nil, s.shut(ctx, c.language, err)
@@ -69,7 +72,7 @@ func (s *Service) find(ctx context.Context, q *db.Queries, at place, language st
 	if err := s.mayLook(ctx, language); err != nil {
 		return nil, err
 	}
-	all, err := s.cfg.Domains.Sold(ctx, q, at.staff)
+	all, err := s.cfg.Domains.Sold(ctx, q, at.seller.ID, at.staff)
 	if err != nil {
 		return nil, err
 	}
@@ -107,6 +110,9 @@ func (s *Service) LookAtMove(ctx context.Context, req *shopv1.LookAtMoveRequest)
 	if err != nil {
 		return nil, s.fail(ctx, "read who moves a domain", err)
 	}
+	if ctx, err = s.theirs(ctx, q, c); err != nil {
+		return nil, s.fail(ctx, "read who sells to them", err)
+	}
 	at, err := s.at(ctx, q)
 	if err != nil {
 		return nil, s.shut(ctx, c.language, err)
@@ -116,7 +122,7 @@ func (s *Service) LookAtMove(ctx context.Context, req *shopv1.LookAtMoveRequest)
 	}
 	entered := domains.ReadName(req.GetName())
 	name := entered.Label + "." + entered.Ending
-	w, err := s.cfg.Domains.LookAtMove(ctx, q, c.org.ID, at.staff, name, func() error { return s.mayLook(ctx, c.language) })
+	w, err := s.cfg.Domains.LookAtMove(ctx, q, at.seller.ID, c.org.ID, at.staff, name, func() error { return s.mayLook(ctx, c.language) })
 	if err != nil {
 		return nil, s.fail(ctx, "look at a domain that is to move here", domains.Say(c.language, name, err))
 	}
@@ -161,7 +167,7 @@ func (s *Service) FindNames(ctx context.Context, req *shopv1.FindNamesRequest) (
 	if err != nil {
 		return nil, s.shut(ctx, req.GetLanguage(), err)
 	}
-	language, err := reads(ctx, q, req.GetLanguage())
+	language, err := reads(ctx, q, at.seller.ID, req.GetLanguage())
 	if err != nil {
 		return nil, s.fail(ctx, "read the usual language", err)
 	}
@@ -185,7 +191,7 @@ func (s *Service) sellsDomains(ctx context.Context, q *db.Queries, at place) (bo
 	if s.cfg.Domains == nil {
 		return false, nil
 	}
-	all, err := s.cfg.Domains.Sold(ctx, q, at.staff)
+	all, err := s.cfg.Domains.Sold(ctx, q, at.seller.ID, at.staff)
 	if err != nil || len(all) == 0 {
 		return false, err
 	}
@@ -199,7 +205,7 @@ func (s *Service) ListDomainPrices(ctx context.Context, req *shopv1.ListDomainPr
 	if err != nil {
 		return nil, s.shut(ctx, req.GetLanguage(), err)
 	}
-	language, err := reads(ctx, q, req.GetLanguage())
+	language, err := reads(ctx, q, at.seller.ID, req.GetLanguage())
 	if err != nil {
 		return nil, s.fail(ctx, "read the usual language", err)
 	}
@@ -209,7 +215,7 @@ func (s *Service) ListDomainPrices(ctx context.Context, req *shopv1.ListDomainPr
 	} else if !sold {
 		return out, nil
 	}
-	all, err := s.cfg.Domains.Sold(ctx, q, at.staff)
+	all, err := s.cfg.Domains.Sold(ctx, q, at.seller.ID, at.staff)
 	if err != nil {
 		return nil, s.fail(ctx, "read the endings", err)
 	}
@@ -271,7 +277,7 @@ func (s *Service) known(ctx context.Context, q *db.Queries, at place, c own) (*d
 	if s.cfg.Domains == nil {
 		return nil, nil
 	}
-	all, err := s.cfg.Domains.Sold(ctx, q, at.staff)
+	all, err := s.cfg.Domains.Sold(ctx, q, at.seller.ID, at.staff)
 	if err != nil || len(all) == 0 {
 		return nil, err
 	}
@@ -298,7 +304,7 @@ func (s *Service) wants(ctx context.Context, q *db.Queries, at place, language s
 	if s.cfg.Domains == nil || wish.GetName() == "" || period.Period(row.ProductPrice.Period) != period.Year {
 		return nil, notSold.in(language)
 	}
-	w, err := s.cfg.Domains.Want(ctx, q, at.staff, wish.GetName(), wish.GetMove(), func() error { return s.mayLook(ctx, language) })
+	w, err := s.cfg.Domains.Want(ctx, q, at.seller.ID, at.staff, wish.GetName(), wish.GetMove(), func() error { return s.mayLook(ctx, language) })
 	if err != nil {
 		return nil, domains.Say(language, wish.GetName(), err)
 	}
@@ -331,7 +337,7 @@ func (s *Service) goAlong(ctx context.Context, q *db.Queries, out *quote, wish *
 	if !sold || !site {
 		return no(noneWith.in(language))
 	}
-	w, err := s.cfg.Domains.Want(ctx, q, out.at.staff, wish.GetName(), false, func() error { return s.mayLook(ctx, language) })
+	w, err := s.cfg.Domains.Want(ctx, q, out.at.seller.ID, out.at.staff, wish.GetName(), false, func() error { return s.mayLook(ctx, language) })
 	if err != nil {
 		return no(domains.Say(language, wish.GetName(), err))
 	}

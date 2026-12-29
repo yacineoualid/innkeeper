@@ -134,7 +134,7 @@ func (h catalogHandler) InstallCatalogApp(ctx context.Context, req *hostingv1.In
 			return connect.NewError(connect.CodeFailedPrecondition,
 				"an app named "+name+" was removed from this project and its data was kept, which a new installation cannot open: choose another name")
 		}
-		preview, err := newPreview(ctx, q)
+		preview, err := newPreview(ctx, q, a.CustomerID)
 		if err != nil {
 			return err
 		}

@@ -15,8 +15,13 @@ import (
 const billedByMonth = `-- name: BilledByMonth :many
 SELECT date_trunc('month', i.issued_on)::date AS month, i.currency,
     coalesce(sum(i.net) FILTER (WHERE i.kind = 'invoice'), 0)::bigint AS billed, coalesce(sum(i.net) FILTER (WHERE i.kind = 'credit_note'), 0)::bigint AS credited
-FROM invoices i WHERE i.issued_on >= $1::date GROUP BY 1, 2 ORDER BY 1, 2
+FROM invoices i WHERE i.seller_id = $1 AND i.issued_on >= $2::date GROUP BY 1, 2 ORDER BY 1, 2
 `
+
+type BilledByMonthParams struct {
+	SellerID uuid.UUID
+	Since    time.Time
+}
 
 type BilledByMonthRow struct {
 	Month    time.Time
@@ -25,8 +30,8 @@ type BilledByMonthRow struct {
 	Credited int64
 }
 
-func (q *Queries) BilledByMonth(ctx context.Context, since time.Time) ([]BilledByMonthRow, error) {
-	rows, err := q.db.Query(ctx, billedByMonth, since)
+func (q *Queries) BilledByMonth(ctx context.Context, arg BilledByMonthParams) ([]BilledByMonthRow, error) {
+	rows, err := q.db.Query(ctx, billedByMonth, arg.SellerID, arg.Since)
 	if err != nil {
 		return nil, err
 	}
@@ -51,21 +56,31 @@ func (q *Queries) BilledByMonth(ctx context.Context, since time.Time) ([]BilledB
 }
 
 const clearIncomeMonth = `-- name: ClearIncomeMonth :exec
-DELETE FROM income_marks WHERE month = $1::date
+DELETE FROM income_marks WHERE seller_id = $1 AND month = $2::date
 `
 
-func (q *Queries) ClearIncomeMonth(ctx context.Context, month time.Time) error {
-	_, err := q.db.Exec(ctx, clearIncomeMonth, month)
+type ClearIncomeMonthParams struct {
+	SellerID uuid.UUID
+	Month    time.Time
+}
+
+func (q *Queries) ClearIncomeMonth(ctx context.Context, arg ClearIncomeMonthParams) error {
+	_, err := q.db.Exec(ctx, clearIncomeMonth, arg.SellerID, arg.Month)
 	return err
 }
 
 const customersBefore = `-- name: CustomersBefore :many
-SELECT DISTINCT customer_id FROM income_marks WHERE month < $1::date
+SELECT DISTINCT customer_id FROM income_marks WHERE seller_id = $1 AND month < $2::date
 `
 
+type CustomersBeforeParams struct {
+	SellerID uuid.UUID
+	Before   time.Time
+}
+
 // Who paid something in a month before one.
-func (q *Queries) CustomersBefore(ctx context.Context, before time.Time) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, customersBefore, before)
+func (q *Queries) CustomersBefore(ctx context.Context, arg CustomersBeforeParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, customersBefore, arg.SellerID, arg.Before)
 	if err != nil {
 		return nil, err
 	}
@@ -85,32 +100,32 @@ func (q *Queries) CustomersBefore(ctx context.Context, before time.Time) ([]uuid
 }
 
 const incomeEnded = `-- name: IncomeEnded :exec
-INSERT INTO income_ends (subscription_id, customer_id, ended_at, how) VALUES ($1, $2, $3, $4)
+INSERT INTO income_ends (seller_id, subscription_id, customer_id, ended_at, how)
+SELECT p.seller_id, s.id, s.customer_id, $1, $2 FROM subscriptions s JOIN products p ON p.id = s.product_id WHERE s.id = $3
 `
 
 type IncomeEndedParams struct {
-	SubscriptionID uuid.UUID
-	CustomerID     uuid.UUID
 	Now            time.Time
 	How            string
+	SubscriptionID uuid.UUID
 }
 
 func (q *Queries) IncomeEnded(ctx context.Context, arg IncomeEndedParams) error {
-	_, err := q.db.Exec(ctx, incomeEnded,
-		arg.SubscriptionID,
-		arg.CustomerID,
-		arg.Now,
-		arg.How,
-	)
+	_, err := q.db.Exec(ctx, incomeEnded, arg.Now, arg.How, arg.SubscriptionID)
 	return err
 }
 
 const incomeEnds = `-- name: IncomeEnds :many
-SELECT subscription_id, customer_id, ended_at, how FROM income_ends WHERE ended_at > $1 ORDER BY ended_at, subscription_id
+SELECT subscription_id, customer_id, ended_at, how, seller_id FROM income_ends WHERE seller_id = $1 AND ended_at > $2 ORDER BY ended_at, subscription_id
 `
 
-func (q *Queries) IncomeEnds(ctx context.Context, since time.Time) ([]IncomeEnd, error) {
-	rows, err := q.db.Query(ctx, incomeEnds, since)
+type IncomeEndsParams struct {
+	SellerID uuid.UUID
+	Since    time.Time
+}
+
+func (q *Queries) IncomeEnds(ctx context.Context, arg IncomeEndsParams) ([]IncomeEnd, error) {
+	rows, err := q.db.Query(ctx, incomeEnds, arg.SellerID, arg.Since)
 	if err != nil {
 		return nil, err
 	}
@@ -123,6 +138,7 @@ func (q *Queries) IncomeEnds(ctx context.Context, since time.Time) ([]IncomeEnd,
 			&i.CustomerID,
 			&i.EndedAt,
 			&i.How,
+			&i.SellerID,
 		); err != nil {
 			return nil, err
 		}
@@ -135,27 +151,28 @@ func (q *Queries) IncomeEnds(ctx context.Context, since time.Time) ([]IncomeEnd,
 }
 
 const incomeKnownSince = `-- name: IncomeKnownSince :one
-SELECT month FROM income_months ORDER BY month LIMIT 1
+SELECT month FROM income_months WHERE seller_id = $1 ORDER BY month LIMIT 1
 `
 
-func (q *Queries) IncomeKnownSince(ctx context.Context) (time.Time, error) {
-	row := q.db.QueryRow(ctx, incomeKnownSince)
+func (q *Queries) IncomeKnownSince(ctx context.Context, sellerID uuid.UUID) (time.Time, error) {
+	row := q.db.QueryRow(ctx, incomeKnownSince, sellerID)
 	var month time.Time
 	err := row.Scan(&month)
 	return month, err
 }
 
 const incomeMonths = `-- name: IncomeMonths :many
-SELECT month, taken_on, taken_at FROM income_months WHERE month < $1::date ORDER BY month DESC LIMIT $2
+SELECT month, taken_on, taken_at, seller_id FROM income_months WHERE seller_id = $1 AND month < $2::date ORDER BY month DESC LIMIT $3
 `
 
 type IncomeMonthsParams struct {
-	Before time.Time
-	Most   int32
+	SellerID uuid.UUID
+	Before   time.Time
+	Most     int32
 }
 
 func (q *Queries) IncomeMonths(ctx context.Context, arg IncomeMonthsParams) ([]IncomeMonth, error) {
-	rows, err := q.db.Query(ctx, incomeMonths, arg.Before, arg.Most)
+	rows, err := q.db.Query(ctx, incomeMonths, arg.SellerID, arg.Before, arg.Most)
 	if err != nil {
 		return nil, err
 	}
@@ -163,7 +180,12 @@ func (q *Queries) IncomeMonths(ctx context.Context, arg IncomeMonthsParams) ([]I
 	items := []IncomeMonth{}
 	for rows.Next() {
 		var i IncomeMonth
-		if err := rows.Scan(&i.Month, &i.TakenOn, &i.TakenAt); err != nil {
+		if err := rows.Scan(
+			&i.Month,
+			&i.TakenOn,
+			&i.TakenAt,
+			&i.SellerID,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -176,13 +198,14 @@ func (q *Queries) IncomeMonths(ctx context.Context, arg IncomeMonthsParams) ([]I
 
 const incomeOfMonths = `-- name: IncomeOfMonths :many
 SELECT month, customer_id, currency, sum(amount)::bigint AS amount FROM income_marks
-WHERE month >= $1::date AND month < $2::date
+WHERE seller_id = $1 AND month >= $2::date AND month < $3::date
 GROUP BY month, customer_id, currency ORDER BY month, customer_id, currency
 `
 
 type IncomeOfMonthsParams struct {
-	Since  time.Time
-	Before time.Time
+	SellerID uuid.UUID
+	Since    time.Time
+	Before   time.Time
 }
 
 type IncomeOfMonthsRow struct {
@@ -194,7 +217,7 @@ type IncomeOfMonthsRow struct {
 
 // What each customer paid in each month since one.
 func (q *Queries) IncomeOfMonths(ctx context.Context, arg IncomeOfMonthsParams) ([]IncomeOfMonthsRow, error) {
-	rows, err := q.db.Query(ctx, incomeOfMonths, arg.Since, arg.Before)
+	rows, err := q.db.Query(ctx, incomeOfMonths, arg.SellerID, arg.Since, arg.Before)
 	if err != nil {
 		return nil, err
 	}
@@ -220,25 +243,31 @@ func (q *Queries) IncomeOfMonths(ctx context.Context, arg IncomeOfMonthsParams) 
 
 const incomeTakenOn = `-- name: IncomeTakenOn :one
 
-SELECT EXISTS (SELECT 1 FROM income_months WHERE taken_on = $1::date)::boolean
+SELECT EXISTS (SELECT 1 FROM income_months WHERE seller_id = $1 AND taken_on = $2::date)::boolean
 `
+
+type IncomeTakenOnParams struct {
+	SellerID uuid.UUID
+	Today    time.Time
+}
 
 // SPDX-License-Identifier: AGPL-3.0-only
 // The numbers of sales (ADR-0058).
 // Whether it was written down on a day already.
-func (q *Queries) IncomeTakenOn(ctx context.Context, today time.Time) (bool, error) {
-	row := q.db.QueryRow(ctx, incomeTakenOn, today)
+func (q *Queries) IncomeTakenOn(ctx context.Context, arg IncomeTakenOnParams) (bool, error) {
+	row := q.db.QueryRow(ctx, incomeTakenOn, arg.SellerID, arg.Today)
 	var column_1 bool
 	err := row.Scan(&column_1)
 	return column_1, err
 }
 
 const markIncome = `-- name: MarkIncome :exec
-INSERT INTO income_marks (month, subscription_id, customer_id, product_id, currency, amount, unpaid, ends)
-SELECT $1::date, unnest($2::uuid[]), unnest($3::uuid[]), unnest($4::uuid[]), unnest($5::text[]), unnest($6::bigint[]), unnest($7::boolean[]), unnest($8::boolean[])
+INSERT INTO income_marks (seller_id, month, subscription_id, customer_id, product_id, currency, amount, unpaid, ends)
+SELECT $1, $2::date, unnest($3::uuid[]), unnest($4::uuid[]), unnest($5::uuid[]), unnest($6::text[]), unnest($7::bigint[]), unnest($8::boolean[]), unnest($9::boolean[])
 `
 
 type MarkIncomeParams struct {
+	SellerID      uuid.UUID
 	Month         time.Time
 	Subscriptions []uuid.UUID
 	Customers     []uuid.UUID
@@ -251,6 +280,7 @@ type MarkIncomeParams struct {
 
 func (q *Queries) MarkIncome(ctx context.Context, arg MarkIncomeParams) error {
 	_, err := q.db.Exec(ctx, markIncome,
+		arg.SellerID,
 		arg.Month,
 		arg.Subscriptions,
 		arg.Customers,
@@ -269,9 +299,14 @@ SELECT date_trunc('month', m.happened_at AT TIME ZONE 'UTC')::date AS month, e.c
     coalesce(-sum(e.amount) FILTER (WHERE m.kind <> 'settled' AND e.amount < 0), 0)::bigint AS returned,
     coalesce(sum(e.amount) FILTER (WHERE e.account = 'fees'), 0)::bigint AS fees
 FROM ledger_entries e JOIN ledger_movements m ON m.id = e.movement_id
-WHERE e.account IN ('bank', 'cash', 'gateway', 'fees') AND m.happened_at >= $1::timestamptz
+WHERE m.seller_id = $1 AND e.account IN ('bank', 'cash', 'gateway', 'fees') AND m.happened_at >= $2::timestamptz
 GROUP BY 1, 2 ORDER BY 1, 2
 `
+
+type MoneyByMonthParams struct {
+	SellerID uuid.UUID
+	Since    time.Time
+}
 
 type MoneyByMonthRow struct {
 	Month    time.Time
@@ -281,10 +316,10 @@ type MoneyByMonthRow struct {
 	Fees     int64
 }
 
-// What came to the host's accounts and what went from them, with tax, and what payment services
+// What came to a seller's accounts and what went from them, with tax, and what payment services
 // kept. Their fees and payouts are settled among these accounts, and are no money of customers.
-func (q *Queries) MoneyByMonth(ctx context.Context, since time.Time) ([]MoneyByMonthRow, error) {
-	rows, err := q.db.Query(ctx, moneyByMonth, since)
+func (q *Queries) MoneyByMonth(ctx context.Context, arg MoneyByMonthParams) ([]MoneyByMonthRow, error) {
+	rows, err := q.db.Query(ctx, moneyByMonth, arg.SellerID, arg.Since)
 	if err != nil {
 		return nil, err
 	}
@@ -312,7 +347,7 @@ func (q *Queries) MoneyByMonth(ctx context.Context, since time.Time) ([]MoneyByM
 const owedBills = `-- name: OwedBills :many
 SELECT i.currency, i.customer_id, i.due_on::date AS due_on, sum(l.amount)::bigint AS owed
 FROM ledger_entries l JOIN invoices i ON i.id = l.invoice_id AND i.kind = 'invoice'
-WHERE l.account = 'receivable' GROUP BY i.id HAVING sum(l.amount) > 0 ORDER BY i.currency, i.due_on
+WHERE i.seller_id = $1 AND l.account = 'receivable' GROUP BY i.id HAVING sum(l.amount) > 0 ORDER BY i.currency, i.due_on
 `
 
 type OwedBillsRow struct {
@@ -323,8 +358,8 @@ type OwedBillsRow struct {
 }
 
 // What is owed for each bill that is not paid.
-func (q *Queries) OwedBills(ctx context.Context) ([]OwedBillsRow, error) {
-	rows, err := q.db.Query(ctx, owedBills)
+func (q *Queries) OwedBills(ctx context.Context, sellerID uuid.UUID) ([]OwedBillsRow, error) {
+	rows, err := q.db.Query(ctx, owedBills, sellerID)
 	if err != nil {
 		return nil, err
 	}
@@ -401,18 +436,24 @@ func (q *Queries) SayWhyItEnds(ctx context.Context, arg SayWhyItEndsParams) (int
 }
 
 const startIncomeMonth = `-- name: StartIncomeMonth :exec
-INSERT INTO income_months (month, taken_on, taken_at) VALUES ($1::date, $2::date, $3)
-ON CONFLICT (month) DO UPDATE SET taken_on = excluded.taken_on, taken_at = excluded.taken_at
+INSERT INTO income_months (seller_id, month, taken_on, taken_at) VALUES ($1, $2::date, $3::date, $4)
+ON CONFLICT (seller_id, month) DO UPDATE SET taken_on = excluded.taken_on, taken_at = excluded.taken_at
 `
 
 type StartIncomeMonthParams struct {
-	Month time.Time
-	Today time.Time
-	Now   time.Time
+	SellerID uuid.UUID
+	Month    time.Time
+	Today    time.Time
+	Now      time.Time
 }
 
 func (q *Queries) StartIncomeMonth(ctx context.Context, arg StartIncomeMonthParams) error {
-	_, err := q.db.Exec(ctx, startIncomeMonth, arg.Month, arg.Today, arg.Now)
+	_, err := q.db.Exec(ctx, startIncomeMonth,
+		arg.SellerID,
+		arg.Month,
+		arg.Today,
+		arg.Now,
+	)
 	return err
 }
 
@@ -448,13 +489,18 @@ func (q *Queries) WhatProductsAre(ctx context.Context, ids []uuid.UUID) ([]WhatP
 const wordsOfLeaving = `-- name: WordsOfLeaving :many
 SELECT coalesce(s.ending_at, s.started_at)::timestamptz AS at, s.customer_id, o.name AS customer_name, p.name AS product_name, s.ending_why AS words
 FROM subscriptions s JOIN organizations o ON o.id = s.customer_id JOIN products p ON p.id = s.product_id
-WHERE s.ending_why <> '' AND s.ending_at >= $1::timestamptz
+WHERE p.seller_id = $1 AND s.ending_why <> '' AND s.ending_at >= $2::timestamptz
 UNION ALL
 SELECT c.received_at, coalesce(c.customer_id, '00000000-0000-0000-0000-000000000000')::uuid, coalesce(o.name, c.name), c.what, c.reason
 FROM cancellations c LEFT JOIN organizations o ON o.id = c.customer_id
-WHERE c.reason <> '' AND c.state IN ('entered', 'closed') AND c.received_at >= $1::timestamptz
+WHERE c.seller_id = $1 AND c.reason <> '' AND c.state IN ('entered', 'closed') AND c.received_at >= $2::timestamptz
 ORDER BY at DESC, customer_name LIMIT 50
 `
+
+type WordsOfLeavingParams struct {
+	SellerID uuid.UUID
+	Since    time.Time
+}
 
 type WordsOfLeavingRow struct {
 	At           time.Time
@@ -466,8 +512,8 @@ type WordsOfLeavingRow struct {
 
 // What people wrote when they ended something, the newest first: in the panel, and on the page
 // that needs no sign-in.
-func (q *Queries) WordsOfLeaving(ctx context.Context, since time.Time) ([]WordsOfLeavingRow, error) {
-	rows, err := q.db.Query(ctx, wordsOfLeaving, since)
+func (q *Queries) WordsOfLeaving(ctx context.Context, arg WordsOfLeavingParams) ([]WordsOfLeavingRow, error) {
+	rows, err := q.db.Query(ctx, wordsOfLeaving, arg.SellerID, arg.Since)
 	if err != nil {
 		return nil, err
 	}

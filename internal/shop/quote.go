@@ -80,7 +80,7 @@ func (s *Service) Quote(ctx context.Context, req *shopv1.QuoteRequest) (*shopv1.
 // button. c is set for a customer who orders something more, and wish for one who orders a domain.
 func (s *Service) quote(ctx context.Context, q *db.Queries, at place, req *shopv1.QuoteRequest, buyer db.Buyer, c *own, wish *shopv1.DomainWish) (quote, error) {
 	out := quote{at: at, own: c}
-	language, err := reads(ctx, q, req.GetLanguage())
+	language, err := reads(ctx, q, at.seller.ID, req.GetLanguage())
 	if err != nil {
 		return out, err
 	}
@@ -257,7 +257,7 @@ func (s *Service) sums(q *quote) {
 // consents fills in what has to be ticked, and the texts that it is about.
 func (s *Service) consents(ctx context.Context, db *db.Queries, q *quote) error {
 	w, p := wordsIn(q.prospect.Language), q.prospect
-	shown, all, err := s.texts(ctx, db, p.Language)
+	shown, all, err := s.texts(ctx, db, q.at.seller.ID, p.Language)
 	if err != nil {
 		return err
 	}
@@ -327,7 +327,7 @@ func (n quote) laters() string {
 
 // ways fills in how it can be paid.
 func (s *Service) ways(ctx context.Context, db *db.Queries, q *quote) error {
-	service, err := billing.ShopService(ctx, db, q.at.staff)
+	service, err := billing.ShopService(ctx, db, q.at.seller.ID, q.at.staff)
 	switch {
 	case billing.NoGateway(err):
 	case err != nil:

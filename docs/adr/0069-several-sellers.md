@@ -44,8 +44,9 @@ WHMCS has one seller for an installation, and [says itself](https://requests.whm
 
 6. **There is no more *the* seller.** The function that returned it goes. Code says whose it means: of this customer, of this bill, at this address, or the one that a request names. Whatever does not say it does not compile.
 7. **Every row knows its seller, or leads to exactly one**, and the database refuses what mixes two: a subscription of one firm for a customer of another, a payment of one for a bill of another.
+   *(Added while building: an account at Stripe is one firm's. A second one cannot connect it, as all that moves there would be in the books of both.)*
 8. **A test reads all queries.** One that returns many rows about money names the seller, or stands in a list with the reason why not. Whoever writes a new one hears of it.
-9. **A year with two sellers.** The [test year](0058-the-numbers-the-exit-check-of-p3-and-v0.3.md) runs with two firms in one installation, day by day beside each other. In the end, each has to have the same bills, books and numbers, to the cent, as when it lives alone.
+9. **Two sellers side by side, and each of them alone.** Two made-up firms live through the same months in one installation, with the same customers, products and vouchers by name. In the end, each has to read the same as when it lives alone: bills, books, numbers, letters, the bank, Stripe. *(Changed while building: these months follow a script, and not chance as those of the [test year](0058-the-numbers-the-exit-check-of-p3-and-v0.3.md) do. What happens has to be the same both times, or nothing can be compared.)*
 
 ### The second firm of a host
 

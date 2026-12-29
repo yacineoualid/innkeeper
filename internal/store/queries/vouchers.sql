@@ -2,21 +2,22 @@
 
 -- name: ListVouchers :many
 -- The newest first, and then those that are over.
-SELECT * FROM vouchers ORDER BY stopped_at IS NOT NULL, created_at DESC, id;
+SELECT * FROM vouchers WHERE seller_id = @seller_id ORDER BY stopped_at IS NOT NULL, created_at DESC, id;
 
 -- name: InsertVoucher :one
-INSERT INTO vouchers (code, kind, percent, amount, currency, periods, only_products, only_periods, new_only, most_uses, holds_from, holds_to, note, created_at, created_by)
-VALUES (@code, @kind, @percent, @amount, sqlc.narg('currency'), @periods, @only_products::uuid[], @only_periods::text[], @new_only, @most_uses, sqlc.narg('holds_from')::date, sqlc.narg('holds_to')::date, @note, @now, @by::uuid)
+INSERT INTO vouchers (seller_id, code, kind, percent, amount, currency, periods, only_products, only_periods, new_only, most_uses, holds_from, holds_to, note, created_at, created_by)
+VALUES (@seller_id, @code, @kind, @percent, @amount, sqlc.narg('currency'), @periods, @only_products::uuid[], @only_periods::text[], @new_only, @most_uses, sqlc.narg('holds_from')::date, sqlc.narg('holds_to')::date, @note, @now, @by::uuid)
 RETURNING *;
 
 -- name: LockVoucher :one
 SELECT * FROM vouchers WHERE id = @id FOR UPDATE;
 
 -- name: VoucherOfCode :one
-SELECT * FROM vouchers WHERE code = @code;
+-- Of whoever sells a product.
+SELECT * FROM vouchers WHERE seller_id = (SELECT p.seller_id FROM products p WHERE p.id = @product_id) AND code = @code;
 
 -- name: LockVoucherOfCode :one
-SELECT * FROM vouchers WHERE code = @code FOR UPDATE;
+SELECT * FROM vouchers WHERE seller_id = (SELECT p.seller_id FROM products p WHERE p.id = @product_id) AND code = @code FOR UPDATE;
 
 -- name: StopVoucher :exec
 UPDATE vouchers SET stopped_at = @now::timestamptz WHERE id = @id AND stopped_at IS NULL;

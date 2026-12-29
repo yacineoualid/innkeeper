@@ -215,7 +215,7 @@ func (s *Service) RefuseOrder(ctx context.Context, req *shopv1.RefuseOrderReques
 			if value == "" {
 				return nil, form.Invalid("this is not known of the order")
 			}
-			if _, err := s.saveUnwelcome(ctx, q, by, kind, value, reason, o.Number, false); err != nil {
+			if _, err := s.saveUnwelcome(ctx, q, o.SellerID, by, kind, value, reason, o.Number, false); err != nil {
 				return nil, err
 			}
 		}
@@ -363,15 +363,15 @@ func (s *Service) RefundFailed(ctx context.Context, ref uuid.UUID, problem strin
 }
 
 // tendReviews reminds the staff of orders that wait, and refuses those of which nobody took care.
-func (s *Service) tendReviews(ctx context.Context, q *db.Queries, held bool) error {
+func (s *Service) tendReviews(ctx context.Context, q *db.Queries, held []uuid.UUID) error {
 	var failed []error
-	if !held {
+	waiting, err := q.OrdersInReview(ctx)
+	if err != nil {
+		return err
+	}
+	for _, o := range waiting {
 		// After a restore, one of them may have been decided in the meantime: somebody has to look.
-		waiting, err := q.OrdersInReview(ctx)
-		if err != nil {
-			return err
-		}
-		for _, o := range waiting {
+		if !slices.Contains(held, o.SellerID) {
 			failed = append(failed, s.tendReview(ctx, o))
 		}
 	}
