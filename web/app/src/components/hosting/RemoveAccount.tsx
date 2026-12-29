@@ -7,6 +7,7 @@ import { Button, ChoiceGroup, Notice } from "@innkeeper/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
+import { useSide } from "../../lib/side.tsx";
 import { StepUpCancelled } from "../../lib/stepup.ts";
 import { useStepUp } from "../StepUp.tsx";
 
@@ -56,7 +57,9 @@ export function RemoveAccount({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const serverGone = account.state === AccountState.SERVER_REMOVED;
-  const choose = backedUp && !serverGone;
+  // Whoever looks after somebody else's customers takes no backups away.
+  const { staff } = useSide();
+  const choose = staff && backedUp && !serverGone;
 
   async function remove() {
     setBusy(true);
@@ -87,8 +90,10 @@ export function RemoveAccount({
             ? `The server of ${account.name} was removed, so nothing on it changes. The account is removed from Innkeeper and its name can be used again.`
             : `Removing ${account.name} deletes its Linux user and its home directory on ${account.nodeName || "its server"}, with every file in it, and its databases and container apps.`}
           {!serverGone &&
+            staff &&
             !backedUp &&
             " There is no place for backups, so nothing of it can be brought back."}
+          {!staff && " Its backups stay for 30 days: until then, you can put it back."}
         </p>
         {account.soldIn && (
           <p>

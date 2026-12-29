@@ -10,18 +10,21 @@ import { useEffect, useState } from "react";
 import { removedInterval } from "../../lib/backups.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
+import { useSide } from "../../lib/side.tsx";
 import { StepUpCancelled } from "../../lib/stepup.ts";
 import { useStepUp } from "../StepUp.tsx";
 
 /** The removed projects that can still be put back; nothing if there are none. */
 export function RemovedProjects({ canManage }: { canManage: boolean }) {
+  const { resellerId } = useSide();
   const { data, error, refetch } = useQuery(
     BackupService.method.listRemovedProjects,
-    {},
+    { resellerId },
     { refetchInterval: (query) => removedInterval(query.state.data?.projects ?? []) },
   );
   // What leaves the list of accounts, which refreshes often, is in this one.
-  const accounts = useQuery(HostingService.method.listAccounts, {}).data?.accounts ?? [];
+  const accounts =
+    useQuery(HostingService.method.listAccounts, { resellerId }).data?.accounts ?? [];
   const there = accounts.map((a) => `${a.id} ${a.state}`).join();
   // biome-ignore lint/correctness/useExhaustiveDependencies: it is what the refresh is for
   useEffect(() => {
@@ -48,6 +51,7 @@ export function RemovedProjects({ canManage }: { canManage: boolean }) {
 }
 
 function Removed({ project: p, canManage }: { project: RemovedProject; canManage: boolean }) {
+  const { staff } = useSide();
   const transport = useTransport();
   const queries = useQueryClient();
   const stepUp = useStepUp();
@@ -77,7 +81,8 @@ function Removed({ project: p, canManage }: { project: RemovedProject; canManage
         <div className="min-w-0">
           <p className="font-medium break-words">{p.name}</p>
           <p className="text-xs text-fg-muted">
-            Removed from {p.server} {formatTime(p.removedAt)}
+            Removed {p.server && `from ${p.server} `}
+            {formatTime(p.removedAt)}
             {!deleting && ` · Its backups are deleted ${formatTime(p.keptUntil)}`}
           </p>
         </div>
@@ -93,13 +98,15 @@ function Removed({ project: p, canManage }: { project: RemovedProject; canManage
             >
               Put it back
             </Button>
-            <Button
-              disabled={busy !== undefined}
-              aria-label={`Delete the backups of ${p.name}`}
-              onClick={() => setAsking(true)}
-            >
-              Delete its backups
-            </Button>
+            {staff && (
+              <Button
+                disabled={busy !== undefined}
+                aria-label={`Delete the backups of ${p.name}`}
+                onClick={() => setAsking(true)}
+              >
+                Delete its backups
+              </Button>
+            )}
           </div>
         )}
       </div>

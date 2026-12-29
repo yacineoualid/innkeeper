@@ -8,12 +8,16 @@ import { Link } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { describePlan } from "../../lib/plans.ts";
+import { useSide } from "../../lib/side.tsx";
 import { useHasPlans } from "../plans/PlanChoice.tsx";
 
 /** How many projects of which plan a customer may make itself (ADR-0035). */
 export function Places({ customer, canManage }: { customer: Customer; canManage: boolean }) {
   const hasPlans = useHasPlans();
-  const plans = useQuery(PlanService.method.listPlans, {}, { enabled: hasPlans });
+  const side = useSide();
+  // The plans of whoever looks after them.
+  const { resellerId } = customer;
+  const plans = useQuery(PlanService.method.listPlans, { resellerId }, { enabled: hasPlans });
   const places = useQuery(
     PlaceService.method.listPlaces,
     { customerId: customer.id },
@@ -26,17 +30,23 @@ export function Places({ customer, canManage }: { customer: Customer; canManage:
   return (
     <Card
       title="Places for projects"
-      description={`How many projects of each plan the owners of ${customer.name} can make themselves, besides those that come with a product. A project that goes leaves its place free.`}
+      description={`How many projects of each plan the owners of ${customer.name} can make themselves${resellerId === "" ? ", besides those that come with a product" : ""}. A project that goes leaves its place free.`}
     >
       {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
       {(plans.isPending || places.isPending) && !error && <p className="text-fg-muted">Loading…</p>}
       {plans.data && places.data && plans.data.plans.length === 0 && (
         <p className="text-sm text-fg-muted">
-          There are no plans yet.{" "}
-          <Link to="/console/plans" className="font-medium underline">
-            Make them
-          </Link>{" "}
-          first.
+          {side.resellerId === resellerId ? (
+            <>
+              There are no plans yet.{" "}
+              <Link to="/console/plans" className="font-medium underline">
+                Make them
+              </Link>{" "}
+              first.
+            </>
+          ) : (
+            "The reseller who looks after them has no plans yet."
+          )}
         </p>
       )}
       {plans.data && places.data && plans.data.plans.length > 0 && (

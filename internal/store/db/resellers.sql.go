@@ -57,6 +57,25 @@ func (q *Queries) DeleteResellerPlan(ctx context.Context, id uuid.UUID) error {
 	return err
 }
 
+const freeCustomerName = `-- name: FreeCustomerName :one
+SELECT n.name::text FROM (SELECT $1::text AS name, 1 AS i UNION ALL SELECT $1::text || ' (' || i || ')', i FROM generate_series(2, 1000) i) n
+WHERE NOT EXISTS (SELECT 1 FROM organizations o WHERE o.kind = 'customer' AND o.reseller_id = $2::uuid AND lower(o.name) = lower(n.name))
+ORDER BY n.i LIMIT 1
+`
+
+type FreeCustomerNameParams struct {
+	Name       string
+	ResellerID uuid.UUID
+}
+
+// The name for a customer of a reseller's, with a number if somebody has it already.
+func (q *Queries) FreeCustomerName(ctx context.Context, arg FreeCustomerNameParams) (string, error) {
+	row := q.db.QueryRow(ctx, freeCustomerName, arg.Name, arg.ResellerID)
+	var n_name string
+	err := row.Scan(&n_name)
+	return n_name, err
+}
+
 const getReseller = `-- name: GetReseller :one
 
 SELECT r.organization_id, r.since, o.name, o.brand_id FROM resellers r JOIN organizations o ON o.id = r.organization_id WHERE r.organization_id = $1
@@ -361,6 +380,32 @@ func (q *Queries) NumbersOfReseller(ctx context.Context, id uuid.UUID) (NumbersO
 		&i.Promised,
 		&i.Endless,
 		&i.Used,
+	)
+	return i, err
+}
+
+const projectToGive = `-- name: ProjectToGive :one
+SELECT a.id, a.name, a.customer_id, coalesce((SELECT d.name FROM site_domains d JOIN sites s ON s.id = d.site_id
+    WHERE s.account_id = a.id AND s.removed_at IS NULL AND d.is_primary ORDER BY s.created_at, s.id LIMIT 1), a.name)::text AS called
+FROM hosting_accounts a WHERE a.id = $1 AND a.removed_at IS NULL FOR UPDATE OF a
+`
+
+type ProjectToGiveRow struct {
+	ID         uuid.UUID
+	Name       string
+	CustomerID *uuid.UUID
+	Called     string
+}
+
+// A project, and what a customer who is made for it is called.
+func (q *Queries) ProjectToGive(ctx context.Context, id uuid.UUID) (ProjectToGiveRow, error) {
+	row := q.db.QueryRow(ctx, projectToGive, id)
+	var i ProjectToGiveRow
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.CustomerID,
+		&i.Called,
 	)
 	return i, err
 }

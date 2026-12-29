@@ -4,6 +4,7 @@ import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
 import {
   type Account,
+  type Limit,
   LimitKind,
   type Plan,
   PlanService,
@@ -25,6 +26,8 @@ import {
   shareKinds,
   withoutExtras,
 } from "../../lib/plans.ts";
+import { useReseller } from "../../lib/resellers.ts";
+import { useSide } from "../../lib/side.tsx";
 import { LimitField, PlanFields } from "../plans/PlanFields.tsx";
 
 /** A form that gives a project a plan with exceptions, or limits of its own. */
@@ -40,21 +43,26 @@ export function ProjectLimits({
   onDone: () => void;
   onChange: () => Promise<unknown>;
 }) {
-  const plans = useQuery(PlanService.method.listPlans, {}, { enabled: hasPlans });
+  // Those of whoever looks after its customer, who may be a reseller.
+  const side = useSide();
+  const resellerId = side.resellerId || account.resellerId;
+  const plans = useQuery(PlanService.method.listPlans, { resellerId }, { enabled: hasPlans });
+  const may = useReseller(resellerId);
   // As it is now, and not as it was when somebody looked last.
   const limits = useQuery(
     PlanService.method.readProjectLimits,
     { projectId: account.id },
     { gcTime: 0, refetchOnWindowFocus: false },
   );
-  const error = plans.error ?? limits.error;
+  const error = plans.error ?? limits.error ?? may.error;
   return (
     <div className="rounded-md border border-line p-3">
       {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
-      {(plans.data || !hasPlans) && limits.data?.limits ? (
+      {(plans.data || !hasPlans) && limits.data?.limits && (resellerId === "" || may.data) ? (
         <Editor
           account={account}
           plans={hasPlans ? (plans.data?.plans ?? []) : undefined}
+          ceiling={may.data?.largest ?? []}
           now={limits.data.limits}
           onDone={onDone}
           onChange={onChange}
@@ -69,6 +77,7 @@ export function ProjectLimits({
 function Editor({
   account,
   plans,
+  ceiling,
   now,
   onDone,
   onChange,
@@ -76,6 +85,8 @@ function Editor({
   account: Account;
   /** Undefined where there are none. */
   plans: Plan[] | undefined;
+  /** The largest project that a reseller can make; empty for the host's customers. */
+  ceiling: Limit[];
   now: Read;
   onDone: () => void;
   onChange: () => Promise<unknown>;
@@ -150,11 +161,12 @@ function Editor({
         </SelectField>
       )}
       {plan ? (
-        <Exceptions plan={plan} draft={exceptions} onChange={setExceptions} />
+        <Exceptions plan={plan} ceiling={ceiling} draft={exceptions} onChange={setExceptions} />
       ) : (
         <PlanFields
           legend={plans ? `What ${account.name} may have` : `New limits for ${account.name}`}
           kinds={plans ? limitKinds : shareKinds}
+          ceiling={ceiling}
           draft={all}
           onChange={setAll}
         />
@@ -166,7 +178,7 @@ function Editor({
         </p>
       )}
       <p className="text-xs text-fg-muted">
-        What the project has already stays, also if it is more. {account.nodeName || "The server"}{" "}
+        What the project has already stays, also if it is more. {account.nodeName || "Its server"}{" "}
         applies the new limits as soon as it gets them.
       </p>
       {error && <Notice tone="danger">{error}</Notice>}
@@ -185,10 +197,12 @@ function Editor({
 /** What is different for this one project than its plan says. */
 function Exceptions({
   plan,
+  ceiling,
   draft,
   onChange,
 }: {
   plan: Plan;
+  ceiling: Limit[];
   draft: PlanDraft;
   onChange: (draft: PlanDraft) => void;
 }) {
@@ -207,6 +221,7 @@ function Exceptions({
             <LimitField
               info={info}
               plan={describeLimit(saysOf(info.kind))}
+              ceiling={ceiling.find((l) => l.kind === info.kind)}
               value={draft[info.kind] ?? ""}
               onChange={(value) => onChange({ ...draft, [info.kind]: value })}
             />

@@ -44,6 +44,9 @@ const (
 	// ResellerServiceGiveCustomersProcedure is the procedure name of the ResellerService's
 	// GiveCustomers RPC.
 	ResellerServiceGiveCustomersProcedure = "/innkeeper.reseller.v1.ResellerService/GiveCustomers"
+	// ResellerServiceGiveToResellerProcedure is the procedure name of the ResellerService's
+	// GiveToReseller RPC.
+	ResellerServiceGiveToResellerProcedure = "/innkeeper.reseller.v1.ResellerService/GiveToReseller"
 	// ResellerServiceListResellerPlansProcedure is the procedure name of the ResellerService's
 	// ListResellerPlans RPC.
 	ResellerServiceListResellerPlansProcedure = "/innkeeper.reseller.v1.ResellerService/ListResellerPlans"
@@ -100,6 +103,13 @@ var (
 			Procedure:  ResellerServiceGiveCustomersProcedure,
 		}
 	})
+	resellerServiceGiveToResellerSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_reseller_v1_reseller_proto.Services().ByName("ResellerService").Methods().ByName("GiveToReseller"),
+			Procedure:  ResellerServiceGiveToResellerProcedure,
+		}
+	})
 	resellerServiceListResellerPlansSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType:       connect.StreamTypeUnary,
@@ -145,6 +155,11 @@ type ResellerServiceClient interface {
 	// BrandService.GiveCustomer. Their projects keep what their plans said as limits of their own, as
 	// far as the largest project of the reseller goes.
 	GiveCustomers(context.Context, *v1.GiveCustomersRequest) (*v1.GiveCustomersResponse, error)
+	// GiveToReseller has a reseller look after projects that no customer has, such as those of a reseller
+	// on the server that they came from. Each gets a customer of its own, with the project's main domain
+	// as its name, or the project's name, and nobody in it: whoever they are, the reseller invites them.
+	// Each is given or not for itself, and the answer says why not.
+	GiveToReseller(context.Context, *v1.GiveToResellerRequest) (*v1.GiveToResellerResponse, error)
 	// ListResellerPlans returns the plans for resellers, by name.
 	ListResellerPlans(context.Context, *v1.ListResellerPlansRequest) (*v1.ListResellerPlansResponse, error)
 	// SaveResellerPlan adds a plan for resellers, or changes one, and with it at once all resellers who
@@ -181,6 +196,11 @@ type ResellerServiceHandler interface {
 	// BrandService.GiveCustomer. Their projects keep what their plans said as limits of their own, as
 	// far as the largest project of the reseller goes.
 	GiveCustomers(context.Context, *v1.GiveCustomersRequest) (*v1.GiveCustomersResponse, error)
+	// GiveToReseller has a reseller look after projects that no customer has, such as those of a reseller
+	// on the server that they came from. Each gets a customer of its own, with the project's main domain
+	// as its name, or the project's name, and nobody in it: whoever they are, the reseller invites them.
+	// Each is given or not for itself, and the answer says why not.
+	GiveToReseller(context.Context, *v1.GiveToResellerRequest) (*v1.GiveToResellerResponse, error)
 	// ListResellerPlans returns the plans for resellers, by name.
 	ListResellerPlans(context.Context, *v1.ListResellerPlansRequest) (*v1.ListResellerPlansResponse, error)
 	// SaveResellerPlan adds a plan for resellers, or changes one, and with it at once all resellers who
@@ -201,6 +221,7 @@ func RegisterResellerServiceHandler(server *connect.Server, svc ResellerServiceH
 		connect.Method{Spec: resellerServiceEndResellerSpec(), Handler: adapter.endReseller},
 		connect.Method{Spec: resellerServiceSetResellerPlanSpec(), Handler: adapter.setResellerPlan},
 		connect.Method{Spec: resellerServiceGiveCustomersSpec(), Handler: adapter.giveCustomers},
+		connect.Method{Spec: resellerServiceGiveToResellerSpec(), Handler: adapter.giveToReseller},
 		connect.Method{Spec: resellerServiceListResellerPlansSpec(), Handler: adapter.listResellerPlans},
 		connect.Method{Spec: resellerServiceSaveResellerPlanSpec(), Handler: adapter.saveResellerPlan},
 		connect.Method{Spec: resellerServiceRemoveResellerPlanSpec(), Handler: adapter.removeResellerPlan},
@@ -232,6 +253,10 @@ func (UnimplementedResellerServiceHandler) SetResellerPlan(context.Context, *v1.
 
 func (UnimplementedResellerServiceHandler) GiveCustomers(context.Context, *v1.GiveCustomersRequest) (*v1.GiveCustomersResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.reseller.v1.ResellerService.GiveCustomers is not implemented")
+}
+
+func (UnimplementedResellerServiceHandler) GiveToReseller(context.Context, *v1.GiveToResellerRequest) (*v1.GiveToResellerResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.reseller.v1.ResellerService.GiveToReseller is not implemented")
 }
 
 func (UnimplementedResellerServiceHandler) ListResellerPlans(context.Context, *v1.ListResellerPlansRequest) (*v1.ListResellerPlansResponse, error) {
@@ -293,6 +318,14 @@ func (c *resellerServiceClient) SetResellerPlan(ctx context.Context, req *v1.Set
 func (c *resellerServiceClient) GiveCustomers(ctx context.Context, req *v1.GiveCustomersRequest) (*v1.GiveCustomersResponse, error) {
 	var res v1.GiveCustomersResponse
 	if err := c.client.CallUnary(ctx, resellerServiceGiveCustomersSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *resellerServiceClient) GiveToReseller(ctx context.Context, req *v1.GiveToResellerRequest) (*v1.GiveToResellerResponse, error) {
+	var res v1.GiveToResellerResponse
+	if err := c.client.CallUnary(ctx, resellerServiceGiveToResellerSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -390,6 +423,18 @@ func (h resellerServiceHandler) giveCustomers(ctx context.Context, _ connect.Spe
 		return err
 	}
 	res, err := h.svc.GiveCustomers(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h resellerServiceHandler) giveToReseller(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GiveToResellerRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GiveToReseller(ctx, &req)
 	if err != nil {
 		return err
 	}

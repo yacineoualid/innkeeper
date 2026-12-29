@@ -9,14 +9,21 @@ import { useEffect } from "react";
 import { AdviceCard } from "../../components/advice/AdviceList.tsx";
 import { BackupHealth } from "../../components/backups/BackupHealth.tsx";
 import { AlertsCard } from "../../components/monitor/Alerts.tsx";
+import { ResellerOverview } from "../../components/resellers/ResellerOverview.tsx";
 import { Checklist } from "../../components/setup/Checklist.tsx";
 import { UpdateNotice } from "../../components/updates/Updates.tsx";
 import { can, Permission, useCurrentUser } from "../../lib/session.ts";
 import { useInstallation } from "../../lib/setup.ts";
+import { useSide } from "../../lib/side.tsx";
 
 export const Route = createFileRoute("/console/")({ component: Overview });
 
 function Overview() {
+  const { resellerId } = useSide();
+  return resellerId === "" ? <HostOverview /> : <ResellerOverview />;
+}
+
+function HostOverview() {
   const me = useCurrentUser().data;
   const installation = useInstallation().data;
   const navigate = useNavigate();

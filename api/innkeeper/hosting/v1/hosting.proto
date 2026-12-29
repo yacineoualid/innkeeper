@@ -264,6 +264,9 @@ message Account {
   Suspension suspension = 22;
   // The program of the host's that sells it, such as "WHMCS"; empty for none (ADR-0065).
   string sold_in = 23 [(innkeeper.options.v1.staff_only) = true];
+  // The reseller who looks after its customer, with their name; empty for the host (ADR-0068).
+  string reseller_id = 24 [(innkeeper.options.v1.staff_only) = true];
+  string reseller_name = 25 [(innkeeper.options.v1.staff_only) = true];
 }
 
 // Server is a web server that can take new accounts.

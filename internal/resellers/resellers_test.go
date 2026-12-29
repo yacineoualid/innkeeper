@@ -18,6 +18,7 @@ import (
 	resellerv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/reseller/v1"
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/brands"
+	"github.com/yacineoualid/innkeeper/internal/customers"
 	"github.com/yacineoualid/innkeeper/internal/plans"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
@@ -56,7 +57,7 @@ func newHarness(t *testing.T) *harness {
 			}
 		}
 		return nil
-	}}, slog.New(slog.DiscardHandler))
+	}, Move: customers.New(h.st, customers.Config{}, slog.New(slog.DiscardHandler)).Move}, slog.New(slog.DiscardHandler))
 	olive := h.one(`INSERT INTO users (email, name, webauthn_handle) VALUES ('olive@example.com', 'Olive', 'o') RETURNING id`)
 	h.ctx = auth.WithPrincipal(t.Context(), &auth.Principal{UserID: olive, Role: auth.RoleOwner})
 	h.plan = h.resellerPlan("Much", h.hostPlan("Large", 100<<30), nil, nil, nil, false)

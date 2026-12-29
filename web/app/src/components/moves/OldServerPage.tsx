@@ -39,6 +39,7 @@ import { useAction } from "../domains/useAction.ts";
 import { CopyField } from "../panel/CopyField.tsx";
 import { useHasPlans } from "../plans/PlanChoice.tsx";
 import { OldAccounts } from "./OldAccounts.tsx";
+import { OldResellers } from "./OldResellers.tsx";
 import { nobodyNeeds, StillNeeded, SwitchesHeld } from "./StillNeeded.tsx";
 
 /** An old server: how it is connected, what it has, and how that comes here (ADR-0063). */
@@ -88,6 +89,7 @@ export function OldServerPage({ id }: { id: string }) {
         <>
           <Packages data={data} onChange={refetch} />
           <OldAccounts data={data} onChange={refetch} />
+          <OldResellers data={data} />
           <StillNeeded data={data} onChange={refetch} />
         </>
       )}

@@ -34,6 +34,7 @@ import { Route as ConsoleJobsRouteImport } from './routes/console/jobs'
 import { Route as ConsolePlansRouteImport } from './routes/console/plans'
 import { Route as ConsoleProgramsRouteImport } from './routes/console/programs'
 import { Route as ConsoleReportsRouteImport } from './routes/console/reports'
+import { Route as ConsoleResellersRouteImport } from './routes/console/resellers'
 import { Route as ConsoleServersRouteImport } from './routes/console/servers'
 import { Route as ConsoleSettingsRouteImport } from './routes/console/settings'
 import { Route as ConsoleSetupRouteImport } from './routes/console/setup'
@@ -194,6 +195,11 @@ const ConsoleProgramsRoute = ConsoleProgramsRouteImport.update({
 const ConsoleReportsRoute = ConsoleReportsRouteImport.update({
   id: '/reports',
   path: '/reports',
+  getParentRoute: () => ConsoleRouteRoute,
+} as any)
+const ConsoleResellersRoute = ConsoleResellersRouteImport.update({
+  id: '/resellers',
+  path: '/resellers',
   getParentRoute: () => ConsoleRouteRoute,
 } as any)
 const ConsoleServersRoute = ConsoleServersRouteImport.update({
@@ -411,6 +417,7 @@ export interface FileRoutesByFullPath {
   '/console/plans': typeof ConsolePlansRoute
   '/console/programs': typeof ConsoleProgramsRoute
   '/console/reports': typeof ConsoleReportsRoute
+  '/console/resellers': typeof ConsoleResellersRoute
   '/console/servers': typeof ConsoleServersRoute
   '/console/settings': typeof ConsoleSettingsRoute
   '/console/setup': typeof ConsoleSetupRoute
@@ -472,6 +479,7 @@ export interface FileRoutesByTo {
   '/console/plans': typeof ConsolePlansRoute
   '/console/programs': typeof ConsoleProgramsRoute
   '/console/reports': typeof ConsoleReportsRoute
+  '/console/resellers': typeof ConsoleResellersRoute
   '/console/servers': typeof ConsoleServersRoute
   '/console/settings': typeof ConsoleSettingsRoute
   '/console/setup': typeof ConsoleSetupRoute
@@ -536,6 +544,7 @@ export interface FileRoutesById {
   '/console/plans': typeof ConsolePlansRoute
   '/console/programs': typeof ConsoleProgramsRoute
   '/console/reports': typeof ConsoleReportsRoute
+  '/console/resellers': typeof ConsoleResellersRoute
   '/console/servers': typeof ConsoleServersRoute
   '/console/settings': typeof ConsoleSettingsRoute
   '/console/setup': typeof ConsoleSetupRoute
@@ -601,6 +610,7 @@ export interface FileRouteTypes {
     | '/console/plans'
     | '/console/programs'
     | '/console/reports'
+    | '/console/resellers'
     | '/console/servers'
     | '/console/settings'
     | '/console/setup'
@@ -662,6 +672,7 @@ export interface FileRouteTypes {
     | '/console/plans'
     | '/console/programs'
     | '/console/reports'
+    | '/console/resellers'
     | '/console/servers'
     | '/console/settings'
     | '/console/setup'
@@ -725,6 +736,7 @@ export interface FileRouteTypes {
     | '/console/plans'
     | '/console/programs'
     | '/console/reports'
+    | '/console/resellers'
     | '/console/servers'
     | '/console/settings'
     | '/console/setup'
@@ -955,6 +967,13 @@ declare module '@tanstack/react-router' {
       path: '/reports'
       fullPath: '/console/reports'
       preLoaderRoute: typeof ConsoleReportsRouteImport
+      parentRoute: typeof ConsoleRouteRoute
+    }
+    '/console/resellers': {
+      id: '/console/resellers'
+      path: '/resellers'
+      fullPath: '/console/resellers'
+      preLoaderRoute: typeof ConsoleResellersRouteImport
       parentRoute: typeof ConsoleRouteRoute
     }
     '/console/servers': {
@@ -1225,6 +1244,7 @@ interface ConsoleRouteRouteChildren {
   ConsolePlansRoute: typeof ConsolePlansRoute
   ConsoleProgramsRoute: typeof ConsoleProgramsRoute
   ConsoleReportsRoute: typeof ConsoleReportsRoute
+  ConsoleResellersRoute: typeof ConsoleResellersRoute
   ConsoleServersRoute: typeof ConsoleServersRoute
   ConsoleSettingsRoute: typeof ConsoleSettingsRoute
   ConsoleSetupRoute: typeof ConsoleSetupRoute
@@ -1261,6 +1281,7 @@ const ConsoleRouteRouteChildren: ConsoleRouteRouteChildren = {
   ConsolePlansRoute: ConsolePlansRoute,
   ConsoleProgramsRoute: ConsoleProgramsRoute,
   ConsoleReportsRoute: ConsoleReportsRoute,
+  ConsoleResellersRoute: ConsoleResellersRoute,
   ConsoleServersRoute: ConsoleServersRoute,
   ConsoleSettingsRoute: ConsoleSettingsRoute,
   ConsoleSetupRoute: ConsoleSetupRoute,

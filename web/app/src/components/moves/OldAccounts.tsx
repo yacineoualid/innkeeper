@@ -36,6 +36,7 @@ import {
   type Sorting,
   shortWords,
 } from "../../lib/oldServers.ts";
+import { named } from "../../lib/resellers.ts";
 import { can, Permission, useCurrentUser } from "../../lib/session.ts";
 import { canSwitch, switchTrouble, switchWaits } from "../../lib/switches.ts";
 import { useAction } from "../domains/useAction.ts";
@@ -468,7 +469,7 @@ function Bring({
             onChange={(e) => setCustomerId(e.target.value)}
           >
             <option value="">Nobody yet</option>
-            {data?.customers.map((c) => (
+            {named(data?.customers ?? []).map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
               </option>

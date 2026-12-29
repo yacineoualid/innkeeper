@@ -2,7 +2,7 @@
 
 import { createClient } from "@connectrpc/connect";
 import { useTransport } from "@connectrpc/connect-query";
-import { type Excess, type Plan, PlanService } from "@innkeeper/api";
+import { type Excess, type Limit, type Plan, PlanService } from "@innkeeper/api";
 import { Button, Field, Notice } from "@innkeeper/ui";
 import { type FormEvent, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
@@ -16,22 +16,32 @@ import {
   planLimits,
   starterPlans,
 } from "../../lib/plans.ts";
+import { within } from "../../lib/resellers.ts";
 import { PlanFields } from "./PlanFields.tsx";
 
-/** Every kind is in the draft of a plan, so that nothing is left out unseen. */
-const whole = (draft: PlanDraft): PlanDraft => ({
+/**
+ * Every kind is in the draft of a plan, so that nothing is left out unseen. A reseller's plan has no
+ * more of anything than the largest project that they can make.
+ */
+const whole = (limits: Limit[], ceiling: Limit[]): PlanDraft => ({
   ...Object.fromEntries(limitKinds.map((k) => [k.kind, k.choice ? "yes" : ""])),
-  ...draft,
+  ...planDraft(within(limits, ceiling)),
 });
 
 /** A form that makes a plan, or changes one. */
 export function PlanEditor({
   plan,
+  resellerId = "",
+  ceiling = [],
   onDone,
   onCancel,
 }: {
   /** The plan to change; undefined for a new one. */
   plan?: Plan;
+  /** Whose plan it is to be; empty for the host's. */
+  resellerId?: string;
+  /** The largest project that this reseller can make. */
+  ceiling?: Limit[];
   onDone: () => Promise<unknown>;
   onCancel?: () => void;
 }) {
@@ -39,7 +49,7 @@ export function PlanEditor({
   const [name, setName] = useState(plan?.name ?? "");
   const [description, setDescription] = useState(plan?.description ?? "");
   const [draft, setDraft] = useState(() =>
-    whole(planDraft(plan?.limits ?? starterPlans[0]?.limits ?? [])),
+    whole(plan?.limits ?? starterPlans[0]?.limits ?? [], ceiling),
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -57,7 +67,7 @@ export function PlanEditor({
     setError(undefined);
     try {
       if (!plan) {
-        await client.createPlan({ name, description, limits: parsed.limits });
+        await client.createPlan({ name, description, limits: parsed.limits, resellerId });
       } else {
         if (plan.projects > 0 && !excesses) {
           const over = (await client.previewPlan({ id: plan.id, limits: parsed.limits })).excesses;
@@ -103,6 +113,7 @@ export function PlanEditor({
       </div>
       <PlanFields
         legend="What a project with this plan may have"
+        ceiling={ceiling}
         draft={draft}
         onChange={(d) => {
           setDraft(d);

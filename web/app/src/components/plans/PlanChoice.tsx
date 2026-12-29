@@ -5,8 +5,9 @@ import { type Plan, PlanService } from "@innkeeper/api";
 import { SelectField } from "@innkeeper/ui";
 import { useState } from "react";
 import { describePlan } from "../../lib/plans.ts";
-import { can, Permission, useCurrentUser } from "../../lib/session.ts";
+import { Permission } from "../../lib/session.ts";
 import { Feature, useInstallation } from "../../lib/setup.ts";
+import { useSide } from "../../lib/side.tsx";
 
 /** Whether this installation has plans: a personal server has none (ADR-0035). */
 export const useHasPlans = () =>
@@ -14,12 +15,13 @@ export const useHasPlans = () =>
 
 /**
  * The plan for a new project: the smallest one until somebody chooses, or the one that was chosen
- * before; "" is none.
+ * before; "" is none. The plans are those of the host, or of a reseller: whoever looks after the
+ * customer who gets the project.
  */
-export function usePlanChoice(before?: string) {
-  const me = useCurrentUser().data;
-  const enabled = useHasPlans() && can(me, Permission.PlansRead);
-  const { data } = useQuery(PlanService.method.listPlans, {}, { enabled });
+export function usePlanChoice(before?: string, resellerId = "") {
+  const side = useSide();
+  const enabled = useHasPlans() && side.can(Permission.PlansRead);
+  const { data } = useQuery(PlanService.method.listPlans, { resellerId }, { enabled });
   const plans = data?.plans ?? [];
   const [chosen, choose] = useState(before);
   const planId = chosen ?? plans[0]?.id ?? "";
@@ -36,8 +38,8 @@ export function PlanChoice({
   plans: Plan[];
   plan: Plan | undefined;
   choose: (id: string) => void;
-  /** What a project without a plan has. */
-  without: string;
+  /** What a project without a plan has; undefined where it needs one. */
+  without?: string;
 }) {
   if (plans.length === 0) return null;
   return (
@@ -52,7 +54,7 @@ export function PlanChoice({
           {p.name}
         </option>
       ))}
-      <option value="">Limits of its own</option>
+      {without && <option value="">Limits of its own</option>}
     </SelectField>
   );
 }

@@ -11,6 +11,8 @@ import { type FormEvent, useId, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatDate } from "../../lib/format.ts";
 import { checkName, describeLimits, describeState } from "../../lib/hosting.ts";
+import { named } from "../../lib/resellers.ts";
+import { useSide } from "../../lib/side.tsx";
 import { StepUpCancelled } from "../../lib/stepup.ts";
 import { CustomerAccount } from "../billing/CustomerAccount.tsx";
 import { CustomerWarnings } from "../billing/FraudWarnings.tsx";
@@ -19,6 +21,7 @@ import { Looks } from "../people/Looks.tsx";
 import { People } from "../people/People.tsx";
 import { PlanChoice, usePlanChoice } from "../plans/PlanChoice.tsx";
 import { Programs } from "../programs/Programs.tsx";
+import { CustomerReseller } from "../resellers/CustomerReseller.tsx";
 import { useStepUp } from "../StepUp.tsx";
 import { CustomerBuyer } from "../sales/CustomerBuyer.tsx";
 import { CustomerProducts } from "../sales/CustomerProducts.tsx";
@@ -44,7 +47,10 @@ export function CustomerPage({
   canManageBrands: boolean;
   myId: string | undefined;
 }) {
-  const { data, error, isPending, refetch } = useQuery(CustomerService.method.listCustomers);
+  const side = useSide();
+  const { data, error, isPending, refetch } = useQuery(CustomerService.method.listCustomers, {
+    resellerId: side.resellerId,
+  });
   const back = (
     <Link
       to="/console/customers"
@@ -64,14 +70,16 @@ export function CustomerPage({
       </div>
     );
   }
+  // The host sells to its own customers, and not to those of a reseller.
+  const ours = side.staff && customer.resellerId === "";
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
         {back}
         <h1 className="text-2xl font-semibold break-words">{customer.name}</h1>
       </div>
-      <CustomerWarnings customerId={id} />
-      {customer.newUntil && (
+      {ours && <CustomerWarnings customerId={id} />}
+      {side.staff && customer.newUntil && (
         <Newcomer
           customer={customer}
           until={customer.newUntil}
@@ -96,29 +104,44 @@ export function CustomerPage({
       )}
       <Projects
         customer={customer}
-        others={data.customers.filter((c) => c.id !== id)}
+        others={named(data.customers).filter((c) => c.id !== id)}
+        mayBeHosts={side.staff}
         canMove={canManage}
         canCreate={canManageProjects}
         onChange={refetch}
       />
-      <CustomerProducts customer={customer} />
-      <CustomerAccount customer={customer} />
-      <CustomerBuyer customer={customer} />
-      <CustomerTerms customer={customer} />
+      {ours && (
+        <>
+          <CustomerProducts customer={customer} />
+          <CustomerAccount customer={customer} />
+          <CustomerBuyer customer={customer} />
+          <CustomerTerms customer={customer} />
+        </>
+      )}
       <Places customer={customer} canManage={canManage} />
-      <CustomerBrand customer={customer} canManage={canManageBrands} onChange={refetch} />
+      {side.staff && (
+        <CustomerReseller
+          customer={customer}
+          all={data.customers}
+          canManage={canManage}
+          onChange={refetch}
+        />
+      )}
+      {ours && <CustomerBrand customer={customer} canManage={canManageBrands} onChange={refetch} />}
       <LookAs customer={customer} />
       {canManagePeople && (
         <Looks
           customerId={id}
-          title="Who of the staff looked"
+          title={side.staff ? "Who of the staff looked" : "Who looked"}
           intro={`The owners of ${customer.name} read the same on their page People.`}
         />
       )}
       {canManage && (
         <>
           <Rename customer={customer} onChange={refetch} />
-          {!customer.newUntil && <LookCloser customer={customer} onChange={refetch} />}
+          {side.staff && !customer.newUntil && (
+            <LookCloser customer={customer} onChange={refetch} />
+          )}
           <Remove customer={customer} />
         </>
       )}
@@ -219,17 +242,23 @@ function LookCloser({
 function Projects({
   customer,
   others,
+  mayBeHosts,
   canMove,
   canCreate,
   onChange,
 }: {
   customer: Customer;
   others: Customer[];
+  /** A project can go to the host itself. */
+  mayBeHosts: boolean;
   canMove: boolean;
   canCreate: boolean;
   onChange: () => Promise<unknown>;
 }) {
-  const { data, error, isPending, refetch } = useQuery(HostingService.method.listAccounts);
+  const { resellerId } = useSide();
+  const { data, error, isPending, refetch } = useQuery(HostingService.method.listAccounts, {
+    resellerId,
+  });
   const changed = () => Promise.all([refetch(), onChange()]);
   const theirs = data?.accounts.filter((a) => a.customerId === customer.id) ?? [];
   const elsewhere = data?.accounts.filter((a) => a.customerId !== customer.id) ?? [];
@@ -246,6 +275,7 @@ function Projects({
                 key={p.id}
                 project={p}
                 others={others}
+                mayBeHosts={mayBeHosts}
                 canMove={canMove}
                 onMoved={changed}
               />
@@ -288,11 +318,13 @@ function useMove(onMoved: () => Promise<unknown>) {
 function ProjectItem({
   project,
   others,
+  mayBeHosts,
   canMove,
   onMoved,
 }: {
   project: Account;
   others: Customer[];
+  mayBeHosts: boolean;
   canMove: boolean;
   onMoved: () => Promise<unknown>;
 }) {
@@ -318,7 +350,7 @@ function ProjectItem({
         </div>
         <div className="flex items-center gap-3">
           <Badge tone={tone}>{label}</Badge>
-          {canMove && !moving && (
+          {canMove && !moving && (mayBeHosts || others.length > 0) && (
             <Button onClick={() => setMoving(true)} aria-label={`Move ${project.name}`}>
               Move
             </Button>
@@ -335,7 +367,7 @@ function ProjectItem({
           }}
         >
           <SelectField label="To" value={to} onChange={(e) => setTo(e.target.value)}>
-            <option value="">Your own projects</option>
+            <option value="">{mayBeHosts ? "Your own projects" : "Choose one"}</option>
             {others.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
@@ -345,7 +377,7 @@ function ProjectItem({
           <MoveWarning />
           {error && <Notice tone="danger">{error}</Notice>}
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" variant="primary" busy={busy}>
+            <Button type="submit" variant="primary" busy={busy} disabled={!mayBeHosts && to === ""}>
               Move {project.name}
             </Button>
             <Button onClick={() => setMoving(false)} disabled={busy}>
@@ -419,7 +451,8 @@ function NewProject({
 }) {
   const transport = useTransport();
   const hint = useId();
-  const choice = usePlanChoice();
+  const side = useSide();
+  const choice = usePlanChoice(undefined, customer.resellerId);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -450,6 +483,18 @@ function NewProject({
     }
   }
 
+  // The staff can make one without a plan, and nobody else.
+  if (!side.staff && choice.plans.length === 0) {
+    return (
+      <p className="border-t border-line pt-4 text-sm text-fg-muted">
+        For a new project,{" "}
+        <Link to="/console/plans" className="font-medium underline">
+          make a plan
+        </Link>{" "}
+        first: it says what the project may have.
+      </p>
+    );
+  }
   return (
     <form onSubmit={create} noValidate className="flex flex-col gap-3 border-t border-line pt-4">
       <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
@@ -470,7 +515,10 @@ function NewProject({
       <p id={hint} className="text-xs text-fg-muted">
         3 to 16 lowercase letters and digits, starting with a letter. It cannot be changed later.
       </p>
-      <PlanChoice {...choice} without="The usual limits, which you can change afterwards." />
+      <PlanChoice
+        {...choice}
+        without={side.staff ? "The usual limits, which you can change afterwards." : undefined}
+      />
       {error && <Notice tone="danger">{error}</Notice>}
     </form>
   );

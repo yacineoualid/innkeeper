@@ -3,7 +3,8 @@
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { GetCurrentUserResponseSchema, GetInstallationResponseSchema } from "@innkeeper/api";
 import { describe, expect, it } from "vitest";
-import { consoleNav, panelNav } from "./nav.ts";
+import { consoleNav, panelNav, resellerNav } from "./nav.ts";
+import { homeOf } from "./session.ts";
 
 const finished = create(GetInstallationResponseSchema, { setupFinished: true });
 
@@ -154,5 +155,48 @@ describe("panelNav", () => {
     expect(items([], looks, false, { offered: true, tickets: 1, answered: 1 })).toEqual([
       "Projects",
     ]);
+  });
+});
+
+describe("a reseller's sections", () => {
+  const rosa = create(GetCurrentUserResponseSchema, {
+    customers: [{ customerId: "agency", name: "Rosas Agency", reseller: true }],
+  });
+  const names = (items: { label: string }[]) => items.map((i) => i.label);
+  const side = (...may: string[]) => ({
+    resellerId: "agency",
+    name: "Rosas Agency",
+    staff: false,
+    can: (p: string) => may.includes(p),
+  });
+
+  it("are what is theirs, and nothing of the host's", () => {
+    expect(names(resellerNav(side("customers.read", "projects.read", "plans.read")))).toEqual([
+      "Overview",
+      "Customers",
+      "Projects",
+      "Plans",
+      "What is your own",
+      "Your account",
+    ]);
+    expect(names(resellerNav(side()))).toEqual(["Overview", "What is your own", "Your account"]);
+  });
+
+  it("are one click from the panel, but not for whoever looks as a customer", () => {
+    expect(names(panelNav(rosa, finished))).toContain("Your customers");
+    const looks = create(GetCurrentUserResponseSchema, {
+      customers: rosa.customers,
+      look: { customerName: "x" },
+    });
+    expect(names(panelNav(looks, finished))).not.toContain("Your customers");
+  });
+
+  it("are where they start", () => {
+    expect(homeOf(rosa)).toBe("/console");
+    expect(
+      homeOf(create(GetCurrentUserResponseSchema, { customers: rosa.customers, look: {} })),
+    ).toBe("/panel");
+    const anna = create(GetCurrentUserResponseSchema, { customers: [{ customerId: "bakery" }] });
+    expect(homeOf(anna)).toBe("/panel");
   });
 });

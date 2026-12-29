@@ -160,3 +160,16 @@ export const packageWords = (p: OldPackage) =>
     most(p.mailboxes, "mailbox", "mailboxes"),
     most(p.databases, "database", "databases"),
   ].join(", ");
+
+/** The resellers of the old server with the accounts that were theirs, the largest first. */
+export function formerResellers(accounts: OldAccount[]) {
+  const by = new Map<string, OldAccount[]>();
+  for (const a of accounts) {
+    // An account that owns itself is no reseller for that.
+    if (a.owner === "" || a.owner === "root" || a.owner === a.user) continue;
+    by.set(a.owner, [...(by.get(a.owner) ?? []), a]);
+  }
+  return [...by]
+    .map(([name, theirs]) => ({ name, accounts: theirs }))
+    .sort((a, b) => b.accounts.length - a.accounts.length || a.name.localeCompare(b.name));
+}

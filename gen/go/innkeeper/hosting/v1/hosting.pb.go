@@ -723,7 +723,10 @@ type Account struct {
 	// Set while it is suspended, from the moment that somebody asked for that.
 	Suspension *Suspension `protobuf:"bytes,22,opt,name=suspension,proto3" json:"suspension,omitempty"`
 	// The program of the host's that sells it, such as "WHMCS"; empty for none (ADR-0065).
-	SoldIn        string `protobuf:"bytes,23,opt,name=sold_in,json=soldIn,proto3" json:"sold_in,omitempty"`
+	SoldIn string `protobuf:"bytes,23,opt,name=sold_in,json=soldIn,proto3" json:"sold_in,omitempty"`
+	// The reseller who looks after its customer, with their name; empty for the host (ADR-0068).
+	ResellerId    string `protobuf:"bytes,24,opt,name=reseller_id,json=resellerId,proto3" json:"reseller_id,omitempty"`
+	ResellerName  string `protobuf:"bytes,25,opt,name=reseller_name,json=resellerName,proto3" json:"reseller_name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -915,6 +918,20 @@ func (x *Account) GetSuspension() *Suspension {
 func (x *Account) GetSoldIn() string {
 	if x != nil {
 		return x.SoldIn
+	}
+	return ""
+}
+
+func (x *Account) GetResellerId() string {
+	if x != nil {
+		return x.ResellerId
+	}
+	return ""
+}
+
+func (x *Account) GetResellerName() string {
+	if x != nil {
+		return x.ResellerName
 	}
 	return ""
 }
@@ -1803,7 +1820,7 @@ const file_innkeeper_hosting_v1_hosting_proto_rawDesc = "" +
 	"\x05basis\x18\x02 \x01(\tR\x05basis\x12\x18\n" +
 	"\abecause\x18\x03 \x01(\tR\abecause\x12;\n" +
 	"\x05found\x18\x04 \x01(\x0e2%.innkeeper.hosting.v1.SuspensionFoundR\x05found\x12\x19\n" +
-	"\bfor_good\x18\x05 \x01(\bR\aforGood\"\xed\x06\n" +
+	"\bfor_good\x18\x05 \x01(\bR\aforGood\"\xbf\a\n" +
 	"\aAccount\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x10\n" +
@@ -1833,7 +1850,10 @@ const file_innkeeper_hosting_v1_hosting_proto_rawDesc = "" +
 	"\n" +
 	"suspension\x18\x16 \x01(\v2 .innkeeper.hosting.v1.SuspensionR\n" +
 	"suspension\x12\x1d\n" +
-	"\asold_in\x18\x17 \x01(\tB\x04\xa0\xf4\x18\x01R\x06soldIn\"\xa6\x01\n" +
+	"\asold_in\x18\x17 \x01(\tB\x04\xa0\xf4\x18\x01R\x06soldIn\x12%\n" +
+	"\vreseller_id\x18\x18 \x01(\tB\x04\xa0\xf4\x18\x01R\n" +
+	"resellerId\x12)\n" +
+	"\rreseller_name\x18\x19 \x01(\tB\x04\xa0\xf4\x18\x01R\fresellerName\"\xa6\x01\n" +
 	"\x06Server\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
