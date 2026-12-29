@@ -417,7 +417,10 @@ type Brought struct {
 	Have    uint64                 `protobuf:"varint,3,opt,name=have,proto3" json:"have,omitempty"`
 	BegunAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=begun_at,json=begunAt,proto3" json:"begun_at,omitempty"`
 	// When it is deleted by itself; not set while the project is filled from it.
-	DeletedOn     *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=deleted_on,json=deletedOn,proto3" json:"deleted_on,omitempty"`
+	DeletedOn *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=deleted_on,json=deletedOn,proto3" json:"deleted_on,omitempty"`
+	// It is being deleted: that day has come, or somebody asked for it. Then it is gone in a moment, unless its
+	// server is away.
+	Going         bool `protobuf:"varint,6,opt,name=going,proto3" json:"going,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -485,6 +488,13 @@ func (x *Brought) GetDeletedOn() *timestamppb.Timestamp {
 		return x.DeletedOn
 	}
 	return nil
+}
+
+func (x *Brought) GetGoing() bool {
+	if x != nil {
+		return x.Going
+	}
+	return false
 }
 
 type BeginUploadRequest struct {
@@ -1543,14 +1553,15 @@ const file_innkeeper_moves_v1_bring_proto_rawDesc = "" +
 	"comparison\x18\x11 \x01(\v2\x1e.innkeeper.moves.v1.ComparisonR\n" +
 	"comparison\x12G\n" +
 	"\x0ecompared_sites\x18\x12 \x03(\v2 .innkeeper.moves.v1.ComparedSiteR\rcomparedSites\x127\n" +
-	"\topened_at\x18\x13 \x01(\v2\x1a.google.protobuf.TimestampR\bopenedAt\"\xb7\x01\n" +
+	"\topened_at\x18\x13 \x01(\v2\x1a.google.protobuf.TimestampR\bopenedAt\"\xcd\x01\n" +
 	"\aBrought\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04size\x18\x02 \x01(\x04R\x04size\x12\x12\n" +
 	"\x04have\x18\x03 \x01(\x04R\x04have\x125\n" +
 	"\bbegun_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\abegunAt\x129\n" +
 	"\n" +
-	"deleted_on\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tdeletedOn\"\x7f\n" +
+	"deleted_on\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tdeletedOn\x12\x14\n" +
+	"\x05going\x18\x06 \x01(\bR\x05going\"\x7f\n" +
 	"\x12BeginUploadRequest\x12#\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\tprojectId\x12\x12\n" +
