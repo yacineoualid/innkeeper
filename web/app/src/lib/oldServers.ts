@@ -9,6 +9,7 @@ import {
   OldServerTrouble,
 } from "@innkeeper/api";
 import type { Tone } from "@innkeeper/ui";
+import { worseHere } from "./comparisons.ts";
 
 /** What there is to say of an old server first. */
 export function describeOldServer(s: OldServer): { label: string; tone: Tone } {
@@ -58,10 +59,10 @@ export const oldServerGoesOn = (s: OldServer | undefined) =>
   s !== undefined && (s.looking || (under(s) > 0 && !s.paused));
 
 /** What the accounts are filtered by. */
-export type Shown = "all" | "there" | "coming" | "decide" | "here" | "live";
+export type Shown = "all" | "there" | "coming" | "decide" | "here" | "live" | "worse";
 
 /** Where an account is, by its move. */
-export function shownAs(a: OldAccount): Exclude<Shown, "all"> {
+export function shownAs(a: OldAccount): Exclude<Shown, "all" | "worse"> {
   const m = a.move;
   switch (m?.state) {
     case MoveState.LOOKED:
@@ -80,6 +81,10 @@ export function shownAs(a: OldAccount): Exclude<Shown, "all"> {
       return "there";
   }
 }
+
+/** Whether an account is shown when somebody asks for these. */
+export const isShown = (a: OldAccount, shown: Shown) =>
+  shown === "all" || (shown === "worse" ? worseHere(a.move) : shownAs(a) === shown);
 
 /** Whether an account can be put into the queue. */
 export const canCome = (a: OldAccount) =>
@@ -101,9 +106,7 @@ export function find(
   const wanted = words.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const text = (a: OldAccount) =>
     [a.user, a.domain, ...a.domains, a.package, a.owner].join(" ").toLowerCase();
-  const out = accounts.filter(
-    (a) => (shown === "all" || shownAs(a) === shown) && wanted.every((w) => text(a).includes(w)),
-  );
+  const out = accounts.filter((a) => isShown(a, shown) && wanted.every((w) => text(a).includes(w)));
   if (by === "size") return out.sort((a, b) => Number(b.bytes - a.bytes));
   if (by === "domain") return out.sort((a, b) => a.domain.localeCompare(b.domain));
   return out.sort((a, b) => a.user.localeCompare(b.user));

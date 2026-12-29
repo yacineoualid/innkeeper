@@ -135,6 +135,7 @@ func New(cfg Config, log *slog.Logger) *Agent {
 			accts.restores = newRestores(accts.backups, web, procs, apps)
 			accts.old = newOldServers(cfg.StateDir)
 			accts.moves = newMoves(accts.restores, accts.old, cfg.StateDir)
+			accts.compares = newComparisons(accts.old)
 		}
 		fw, disks := newFirewall(), newQuotas()
 		mailer := newMail(cfg.StateDir)
@@ -143,7 +144,7 @@ func New(cfg Config, log *slog.Logger) *Agent {
 		accts.changed, accts.forgetMail, accts.closePHP = disks.changed, mailer.server.Forget, web.web.CloseSockets
 		if accts.restores != nil {
 			if s, ok := mailer.server.(*mailserver.Server); ok {
-				accts.restores.mailbox = s.Return
+				accts.restores.mailbox, accts.compares.count = s.Return, s.Count
 				accts.moves.image, accts.moves.fetching = mailer.fetches.image, mailer.fetches.goesOn
 				mailer.fetches.moving = accts.moves.goesOn
 			}

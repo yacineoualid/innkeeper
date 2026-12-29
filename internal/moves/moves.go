@@ -184,6 +184,9 @@ func (s *Service) ListMoves(ctx context.Context, _ *movesv1.ListMovesRequest) (*
 			OldServerId: idOf(r.OldServerID), OldServerHost: r.OldServerHost, Again: r.Again, FetchedAt: timeOf(r.FetchedAt),
 		})
 	}
+	if err := s.comparisons(ctx, out.GetMoves()...); err != nil {
+		return nil, s.fail(ctx, "list how moves compare", err)
+	}
 	return out, nil
 }
 
@@ -309,7 +312,11 @@ func (s *Service) one(ctx context.Context, id uuid.UUID) (*movesv1.Move, error) 
 	if err != nil {
 		return nil, s.fail(ctx, "read a move", err)
 	}
-	return moveMessage(r), nil
+	m := moveMessage(r)
+	if err := s.comparisons(ctx, m); err != nil {
+		return nil, s.fail(ctx, "read how a move compares", err)
+	}
+	return m, nil
 }
 
 func moveMessage(r db.GetMoveRow) *movesv1.Move {
@@ -458,6 +465,9 @@ func (s *Service) GetMove(ctx context.Context, req *movesv1.GetMoveRequest) (*mo
 	}
 	out := &movesv1.GetMoveResponse{Move: moveMessage(r)}
 	if r.Move.State != stateLooked || r.Move.AccountID != nil {
+		if err := errors.Join(s.comparisons(ctx, out.GetMove()), s.found(ctx, r.Move.ID, out)); err != nil {
+			return nil, s.fail(ctx, "read how a move compares", err)
+		}
 		return out, s.kept(ctx, r.Move, out)
 	}
 	chose := req.GetChoices()

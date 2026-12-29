@@ -54,6 +54,19 @@ What Innkeeper runs on the old server has the lowest priority, so its sites go f
 
 All projects are closed to visitors, and their jobs stopped. Each site has a link on its card that opens it for you alone. **What came of it** says what you should look at, as [with an archive](moving-here.md#4-read-what-came-of-it).
 
+**Innkeeper compares them, too**, once each account is here, and whenever you choose **Compare**. It opens the first page of each site and up to ten that it links to, on both servers, and counts the messages in each mailbox. Each site gets a word:
+
+| | |
+|---|---|
+| **The same** | Pages say the same, and nothing is missing. Numbers in them may differ |
+| **Different** | Some text or a title is another one. News, prices and counters change all the time, so look for yourself. **Fetch what has changed** often settles it |
+| **Worse here** | A page shows an error, a message of PHP or much less text than there, or pictures, styles or scripts are missing. Mend that before visitors come. If it is as it should be, choose **It is all right** |
+| **Not there either** | The old server does not show the page, so there is nothing to compare |
+
+Open a page in the list to see both sides next to each other. In the list of accounts, **Show: Worse here** finds what is left to do.
+
+Nothing is changed for this. Innkeeper only reads, as a visitor does, and leaves out links that sign out, buy or delete something. What is behind a sign-in or a form, it does not see: try your customers' most important shops yourself.
+
 ## 5. Fetch what has changed
 
 Choose accounts, and then **Fetch what has changed**. Or let it happen each night. It takes minutes where the first time took hours, as only what is new comes.
@@ -88,9 +101,11 @@ It reads. The only thing that it writes is a folder of its own beside the homes,
 | `getent passwd`, `df` | Where a home is, and how much space there is |
 | `mktemp`, `find`, `rm` | The folder of its own |
 | `pkgacct --skiphomedir` | An account without its files |
-| `find`, `tar`, `rsync` | A home and its mail. They run **as the account's own user**, and not as root, so that no customer can lead them to files of others |
+| `find`, `tar`, `rsync` | A home and its mail, and how many messages there are. They run **as the account's own user**, and not as root, so that no customer can lead them to files of others |
 
 Each command is in the journal of the new server: `journalctl -u innkeeperd | grep "on an old server"`.
+
+To [compare](#4-look-at-them) sites, it also asks the old web server for some of their pages. They are in the logs over there as `Innkeeper-Check`.
 
 ## When something does not work
 

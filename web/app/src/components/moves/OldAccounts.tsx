@@ -5,6 +5,7 @@ import { useQuery, useTransport } from "@connectrpc/connect-query";
 import {
   CustomerService,
   type GetOldServerResponse,
+  MoveService,
   type OldAccount,
   OldAccountNoteKind,
   OldServerService,
@@ -21,21 +22,23 @@ import {
 } from "@innkeeper/ui";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
+import { canCompare, compares } from "../../lib/comparisons.ts";
 import { formatTime } from "../../lib/format.ts";
 import { formatBytes } from "../../lib/nodes.ts";
 import {
   canCome,
   canFetch,
   find,
+  isShown,
   type Shown,
   type Sorting,
   shortWords,
-  shownAs,
 } from "../../lib/oldServers.ts";
 import { can, Permission, useCurrentUser } from "../../lib/session.ts";
 import { useAction } from "../domains/useAction.ts";
 import { TimeZones } from "../panel/TimeZones.tsx";
 import { useHasPlans } from "../plans/PlanChoice.tsx";
+import { ComparisonBadge } from "./ComparisonCard.tsx";
 import { State } from "./MoveList.tsx";
 
 const filters: { value: Shown; label: string }[] = [
@@ -45,6 +48,7 @@ const filters: { value: Shown; label: string }[] = [
   { value: "decide", label: "Wait for you" },
   { value: "here", label: "Here, not live" },
   { value: "live", label: "Live" },
+  { value: "worse", label: "Worse here" },
 ];
 
 /** How many rows are shown before somebody asks for more. */
@@ -58,7 +62,9 @@ export function OldAccounts({
   data: GetOldServerResponse;
   onChange: () => Promise<unknown>;
 }) {
-  const client = createClient(OldServerService, useTransport());
+  const transport = useTransport();
+  const client = createClient(OldServerService, transport);
+  const moves = createClient(MoveService, transport);
   const { busy, error, run } = useAction(onChange);
   const [words, setWords] = useState("");
   const [shown, setShown] = useState<Shown>("all");
@@ -72,7 +78,9 @@ export function OldAccounts({
   const picked = data.accounts.filter((a) => chosen.has(a.user));
   const come = picked.filter(canCome);
   const fetch = picked.filter(canFetch);
-  const open = found.filter((a) => canCome(a) || canFetch(a));
+  const compare = picked.filter((a) => canCompare(a.move));
+  const canBeChosen = (a: OldAccount) => canCome(a) || canFetch(a) || canCompare(a.move);
+  const open = found.filter(canBeChosen);
   const all = open.length > 0 && open.every((a) => chosen.has(a.user));
   const undecided = [
     ...new Set(
@@ -121,11 +129,7 @@ export function OldAccounts({
           >
             {filters.map((f) => (
               <option key={f.value} value={f.value}>
-                {f.label} (
-                {f.value === "all"
-                  ? data.accounts.length
-                  : data.accounts.filter((a) => shownAs(a) === f.value).length}
-                )
+                {f.label} ({data.accounts.filter((a) => isShown(a, f.value)).length})
               </option>
             ))}
           </SelectField>
@@ -180,6 +184,18 @@ export function OldAccounts({
           >
             Fetch what has changed{fetch.length > 0 ? ` for ${fetch.length}` : ""}
           </Button>
+          <Button
+            disabled={compare.length === 0}
+            busy={busy === "compare"}
+            onClick={async () => {
+              const ok = await run("compare", () =>
+                moves.compareMoves({ ids: compare.map((a) => a.move?.id ?? "") }),
+              );
+              if (ok) done("They are compared, a few at a time.");
+            }}
+          >
+            Compare{compare.length > 0 ? ` ${compare.length}` : ""}
+          </Button>
         </div>
         {error && <Notice tone="danger">{error}</Notice>}
         {told && <Notice tone="success">{told}</Notice>}
@@ -192,6 +208,7 @@ export function OldAccounts({
                 key={a.user}
                 account={a}
                 checked={chosen.has(a.user)}
+                disabled={!canBeChosen(a)}
                 onCheck={(on) => choose([a.user], on)}
               />
             ))}
@@ -210,10 +227,12 @@ export function OldAccounts({
 function Row({
   account: a,
   checked,
+  disabled,
   onCheck,
 }: {
   account: OldAccount;
   checked: boolean;
+  disabled: boolean;
   onCheck: (on: boolean) => void;
 }) {
   const m = a.move;
@@ -225,7 +244,7 @@ function Row({
           type="checkbox"
           aria-label={`Choose ${a.user}`}
           checked={checked}
-          disabled={!canCome(a) && !canFetch(a)}
+          disabled={disabled}
           onChange={(e) => onCheck(e.target.checked)}
           className="mt-1 size-4 shrink-0 accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-60"
         />
@@ -267,6 +286,7 @@ function Row({
       {m && (
         <div className="flex flex-col items-start gap-1 sm:items-end">
           <span className="flex flex-wrap items-center gap-2">
+            <ComparisonBadge move={m} />
             <State move={m} />
             <Link
               to="/console/moves/$moveId"
@@ -279,7 +299,7 @@ function Row({
           </span>
           <span className="text-xs text-fg-muted">
             {[
-              shortWords(m),
+              shortWords(m) || (compares(m.comparison) ? "is being compared" : ""),
               m.bytesRead > 0n ? formatBytes(m.bytesRead) : "",
               shortWords(m) === "" && m.fetchedAt ? `as of ${formatTime(m.fetchedAt)}` : "",
             ]

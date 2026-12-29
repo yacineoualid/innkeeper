@@ -270,6 +270,8 @@ const actions: Record<string, string> = {
   "moves.tried_again": "Move tried again",
   "moves.given_up": "Move given up",
   "moves.went_live": "Moved project went live",
+  "moves.compared": "Moved projects to be compared with the old server",
+  "moves.comparison_accepted": "What is worse on this server accepted",
   "moves.old_server_connected": "Old server connected",
   "moves.old_server_confirmed": "Old server's key compared",
   "moves.old_server_changed": "Old server changed",

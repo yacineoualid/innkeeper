@@ -123,6 +123,17 @@ func usable(a netip.Addr) bool {
 	return a.IsValid() && !a.IsLoopback() && !a.IsUnspecified() && !a.IsMulticast() && !a.IsLinkLocalUnicast()
 }
 
+// Beside returns the address at which an account's sites answer: its own, as the old server
+// says it, or the one at which we reach that server. A server behind another address knows
+// only its private one.
+func Beside(own string, server netip.Addr) netip.Addr {
+	a, err := netip.ParseAddr(own)
+	if err != nil || !usable(a) || a.IsPrivate() && !server.IsPrivate() {
+		return server
+	}
+	return a.Unmap()
+}
+
 // Reacher reaches old servers.
 type Reacher struct {
 	// Dial connects; nil means the system's own way. Resolve looks addresses up.
@@ -338,6 +349,12 @@ func (r Reacher) Connect(ctx context.Context, s Server, private []byte) (*Conn, 
 	conn := &Conn{client: ssh.NewClient(sc, chans, reqs), log: r.Log, host: s.Host, done: make(chan struct{})}
 	go conn.alive()
 	return conn, nil
+}
+
+// Address is where the old server was reached.
+func (c *Conn) Address() netip.Addr {
+	a, _ := netip.ParseAddrPort(c.client.RemoteAddr().String())
+	return a.Addr().Unmap()
 }
 
 // alive ends a connection whose other side is gone.

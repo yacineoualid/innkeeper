@@ -454,7 +454,13 @@ func (s oldServers) accounts(ctx context.Context, q *db.Queries, o db.OldServer,
 		}
 		out[i] = m
 	}
-	return out, nil
+	var here []*movesv1.Move
+	for _, m := range out {
+		if m.GetMove() != nil {
+			here = append(here, m.GetMove())
+		}
+	}
+	return out, s.comparisons(ctx, here...)
 }
 
 // notes say what will make trouble with an account that is not here yet. Its list says

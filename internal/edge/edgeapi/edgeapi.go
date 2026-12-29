@@ -42,6 +42,9 @@ const OpenPath = "/.innkeeper/open"
 // each line, or nothing for all of them.
 const CachePath = "/.innkeeper/cache"
 
+// CompareHeader is in the server's own requests for a site that may be closed.
+const CompareHeader = "Innkeeper-Compare"
+
 // Settings are the edge's settings that come from the control plane.
 type Settings struct {
 	// ACMEEmail is the contact email for the ACME certificate authority.

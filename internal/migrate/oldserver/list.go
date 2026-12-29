@@ -75,4 +75,7 @@ type Panel interface {
 	List(ctx context.Context, c Runner) (*List, error)
 	// Pack brings an account's archive here, without its home. Open reads what it leaves.
 	Pack(ctx context.Context, c Runner, k Packing) error
+	// CountMail says how many messages an account's mailboxes have, by their folders below
+	// its mail, such as example.com/info.
+	CountMail(ctx context.Context, c Runner, name string) (map[string]int64, error)
 }

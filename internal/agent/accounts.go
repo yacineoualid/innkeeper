@@ -118,6 +118,8 @@ type accounts struct {
 	restores *restores
 	moves    *moves
 	old      *oldServers
+	// compares compare projects with the accounts that they came from.
+	compares *comparisons
 	// checks look for harmful files (ADR-0041); nil for none.
 	checks *fileChecks
 	// objects are the node's, and requeue has one looked at again (useDesired,
@@ -188,6 +190,9 @@ func (a *accounts) background(ctx context.Context) {
 	if a.old != nil {
 		a.old.begin(ctx)
 	}
+	if a.compares != nil {
+		a.compares.begin(ctx)
+	}
 	if a.checks != nil {
 		wg.Go(func() { a.checks.background(ctx) })
 	}
@@ -227,6 +232,11 @@ func (a *accounts) answer(ctx context.Context, req *agentv1.AgentRequest) (*agen
 	}
 	if a.old != nil {
 		if resp, ok := a.old.answer(ctx, req); ok {
+			return resp, true
+		}
+	}
+	if a.compares != nil {
+		if resp, ok := a.compares.answer(req); ok { //nolint:contextcheck // as is a comparison
 			return resp, true
 		}
 	}

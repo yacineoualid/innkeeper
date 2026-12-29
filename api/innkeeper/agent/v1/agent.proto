@@ -723,6 +723,8 @@ message AgentRequest {
     StartOldServerListRequest start_old_server_list = 76;
     ReadOldServerListRequest read_old_server_list = 77;
     ForgetOldServerRequest forget_old_server = 78;
+    StartComparisonRequest start_comparison = 79;
+    ReadComparisonRequest read_comparison = 80;
   }
 }
 
@@ -799,6 +801,8 @@ message AgentResponse {
     StartOldServerListResponse start_old_server_list = 76;
     ReadOldServerListResponse read_old_server_list = 77;
     ForgetOldServerResponse forget_old_server = 78;
+    StartComparisonResponse start_comparison = 79;
+    ReadComparisonResponse read_comparison = 80;
   }
 }
 
@@ -3344,3 +3348,49 @@ message ForgetOldServerRequest {
 }
 
 message ForgetOldServerResponse {}
+
+// StartComparisonRequest asks to compare the sites and the mailboxes of a project with those
+// of the account that it came from (ADR-0064). Both servers are only read. A comparison ends
+// with the agent.
+message StartComparisonRequest {
+  // The comparison's, a UUID.
+  string id = 1;
+  // The project's.
+  string account = 2;
+  repeated ComparisonSite sites = 3;
+  // Where the old server has the account's sites. With from, it may be empty: then they are
+  // where the old server is. Without, it has to be a public address.
+  string old_address = 4;
+  // The account of a running server, for its mailboxes; not set for one from an archive.
+  OldAccount from = 5;
+  // The mailboxes, with their addresses.
+  repeated MoveMailbox mailboxes = 6;
+}
+
+// ComparisonSite is a site that both servers have.
+message ComparisonSite {
+  // The name that is asked for.
+  string host = 1;
+  // All its names, so that the pages of others are left alone.
+  repeated string names = 2;
+}
+
+message StartComparisonResponse {}
+
+// ReadComparisonRequest asks for what came of it. The answer is NOT_FOUND if the server does
+// not know it: it keeps the latest ones.
+message ReadComparisonRequest {
+  string id = 1;
+}
+
+message ReadComparisonResponse {
+  bool done = 1;
+  // Why nothing could be compared, for people.
+  string problem = 2;
+  OldServerTrouble trouble = 3;
+  // How many of the sites are done.
+  uint32 sites = 4;
+  // The result of internal/migrate/comparison, as JSON, compressed with gzip. It is there once
+  // all is done.
+  bytes result = 5;
+}
