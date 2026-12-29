@@ -139,6 +139,8 @@ func (s *Server) DropTemporaryUser(ctx context.Context, name string) error {
 	if _, ok := database.TemporaryExpiry(name); !ok {
 		return fmt.Errorf("%q is not a temporary user", name)
 	}
+	s.rights.Lock()
+	defer s.rights.Unlock()
 	_, err := s.sql(ctx, "DROP USER IF EXISTS "+account(name, "localhost")+";\n")
 	return err
 }
