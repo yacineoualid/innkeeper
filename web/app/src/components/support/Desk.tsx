@@ -28,20 +28,23 @@ import { LifeBuoy } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
+import { Feature, useInstallation } from "../../lib/setup.ts";
+import { useSide } from "../../lib/side.tsx";
 import { deskStates, topicLabels, topics } from "../../lib/support.ts";
 import { FirstLookLine } from "../ai/FirstLook.tsx";
 import { SetAside } from "./SetAside.tsx";
 import { Together } from "./Together.tsx";
 
-type Shown = "open" | "mine" | "answered" | "closed" | "all" | "aside";
+type Shown = "open" | "mine" | "answered" | "closed" | "all" | "aside" | "resellers";
 
-const filters: Record<Shown, { state: TicketState; mine: boolean }> = {
+const filters: Record<Shown, { state: TicketState; mine: boolean; ofResellers?: boolean }> = {
   open: { state: TicketState.OPEN, mine: false },
   mine: { state: TicketState.UNSPECIFIED, mine: true },
   answered: { state: TicketState.ANSWERED, mine: false },
   closed: { state: TicketState.CLOSED, mine: false },
   all: { state: TicketState.UNSPECIFIED, mine: false },
   aside: { state: TicketState.UNSPECIFIED, mine: false },
+  resellers: { state: TicketState.UNSPECIFIED, mine: false, ofResellers: true },
 };
 
 const nothing: Record<Shown, string> = {
@@ -51,10 +54,14 @@ const nothing: Record<Shown, string> = {
   closed: "None is closed",
   all: "Nobody has asked anything yet",
   aside: "",
+  resellers: "Nobody has asked a reseller anything yet",
 };
 
-/** What customers have asked, for the staff (ADR-0054). */
+/** What customers have asked, for the staff (ADR-0054), or for the people of a reseller (ADR-0068). */
 export function Desk({ canAnswer }: { canAnswer: boolean }) {
+  const { resellerId, staff } = useSide();
+  const resellers =
+    (useInstallation().data?.features.includes(Feature.Resellers) ?? false) && staff;
   const [shown, setShown] = useState<Shown>("open");
   const [topic, setTopic] = useState(TicketTopic.UNSPECIFIED);
   const [words, setWords] = useState("");
@@ -65,12 +72,12 @@ export function Desk({ canAnswer }: { canAnswer: boolean }) {
   const [chosen, setChosen] = useState<Ticket[]>();
   const counts = useQuery(
     DeskService.method.countTickets,
-    {},
+    { resellerId },
     { refetchInterval: 60_000, retry: false },
   ).data;
   const { data, error, isPending, refetch } = useQuery(
     DeskService.method.listTickets,
-    { ...filters[shown], topic, text, page },
+    { ...filters[shown], topic, text, page, resellerId },
     { refetchInterval: 30_000, placeholderData: keepPreviousData, enabled: shown !== "aside" },
   );
   const tickets = data?.tickets ?? [];
@@ -89,7 +96,7 @@ export function Desk({ canAnswer }: { canAnswer: boolean }) {
         actions={
           canAnswer && (
             <div className="flex flex-wrap gap-3">
-              {!chosen && shown !== "aside" && (
+              {!chosen && shown !== "aside" && shown !== "resellers" && (
                 <Button onClick={() => setChosen([])}>Answer several…</Button>
               )}
               {!writes && <Button onClick={() => setWrites(true)}>Write to a customer…</Button>}
@@ -110,10 +117,15 @@ export function Desk({ canAnswer }: { canAnswer: boolean }) {
               { value: "answered", label: "Answered" },
               { value: "closed", label: "Closed" },
               { value: "all", label: "All" },
-              {
-                value: "aside",
-                label: counts?.aside ? `Set aside (${counts.aside})` : "Set aside",
-              },
+              ...(staff
+                ? [
+                    {
+                      value: "aside" as const,
+                      label: counts?.aside ? `Set aside (${counts.aside})` : "Set aside",
+                    },
+                  ]
+                : []),
+              ...(resellers ? [{ value: "resellers" as const, label: "With resellers" }] : []),
             ]}
           />
           {shown === "aside" ? (
@@ -153,7 +165,13 @@ export function Desk({ canAnswer }: { canAnswer: boolean }) {
                 </SelectField>
                 <Button type="submit">Find</Button>
               </form>
-              {chosen && (
+              {shown === "resellers" && (
+                <p className="text-sm text-fg-muted">
+                  What the customers of resellers ask, the resellers answer. You read it, and nobody
+                  waits for you here.
+                </p>
+              )}
+              {chosen && shown !== "resellers" && (
                 <Together tickets={chosen} onDone={refetch} onCancel={() => setChosen(undefined)} />
               )}
               {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
@@ -172,7 +190,9 @@ export function Desk({ canAnswer }: { canAnswer: boolean }) {
                     <Item
                       key={t.id}
                       ticket={t}
-                      chosen={chosen?.some((c) => c.id === t.id)}
+                      chosen={
+                        t.resellerId === resellerId ? chosen?.some((c) => c.id === t.id) : undefined
+                      }
                       onChoose={(yes) =>
                         setChosen((all = []) => [
                           ...all.filter((c) => c.id !== t.id),
@@ -211,7 +231,8 @@ function Item({
   chosen: boolean | undefined;
   onChoose: (chosen: boolean) => void;
 }) {
-  const state = deskStates[t.state];
+  const { staff } = useSide();
+  const state = deskState(t, staff);
   return (
     <li className="flex flex-col gap-1 py-3 text-sm">
       {chosen !== undefined && (
@@ -237,6 +258,7 @@ function Item({
           topicLabels[t.topic],
           t.about,
           t.state === TicketState.OPEN ? `waits since ${formatTime(t.since)}` : formatTime(t.since),
+          staff && t.resellerName && `with ${t.resellerName}`,
           t.takenBy && `${t.takenBy} looks after it`,
         ]
           .filter(Boolean)
@@ -244,6 +266,13 @@ function Item({
       </p>
     </li>
   );
+}
+
+/** For whom a ticket waits: what a reseller answers does not wait for the staff. */
+export function deskState(t: Ticket, staff: boolean) {
+  const state = deskStates[t.state];
+  if (!staff || t.resellerId === "" || t.state !== TicketState.OPEN) return state;
+  return { label: "Waits for the reseller", tone: "neutral" as const };
 }
 
 /** Whose a ticket is, in short. */
@@ -259,8 +288,13 @@ function Write({ onCancel }: { onCancel: () => void }) {
   const client = createClient(DeskService, useTransport());
   const queries = useQueryClient();
   const navigate = useNavigate();
-  const customers = useQuery(CustomerService.method.listCustomers).data?.customers ?? [];
-  const accounts = useQuery(HostingService.method.listAccounts).data?.accounts ?? [];
+  const { resellerId } = useSide();
+  // To those of a reseller, the reseller writes.
+  const customers = (
+    useQuery(CustomerService.method.listCustomers, { resellerId }).data?.customers ?? []
+  ).filter((c) => c.resellerId === "" || c.resellerId === resellerId);
+  const accounts =
+    useQuery(HostingService.method.listAccounts, { resellerId }).data?.accounts ?? [];
   const [customerId, setCustomerId] = useState("");
   const [projectId, setProjectId] = useState("");
   const [topic, setTopic] = useState(TicketTopic.TROUBLE);

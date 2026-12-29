@@ -1961,11 +1961,12 @@ type Restore struct {
 }
 
 type SavedAnswer struct {
-	ID        uuid.UUID
-	Name      string
-	Language  string
-	Body      string
-	UpdatedAt time.Time
+	ID         uuid.UUID
+	Name       string
+	Language   string
+	Body       string
+	UpdatedAt  time.Time
+	ResellerID *uuid.UUID
 }
 
 type Seller struct {
@@ -2450,6 +2451,8 @@ type Ticket struct {
 	HelpedWhy     string
 	MailboxID     *uuid.UUID
 	JoinedInto    *uuid.UUID
+	ResellerID    *uuid.UUID
+	PassedFrom    *uuid.UUID
 }
 
 type TicketDraft struct {
@@ -2491,6 +2494,7 @@ type TicketMessage struct {
 	TooLarge     bool
 	SecretSealed []byte
 	HadSecret    bool
+	NotedBy      *uuid.UUID
 }
 
 type TicketPerson struct {

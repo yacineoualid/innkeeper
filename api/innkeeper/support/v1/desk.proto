@@ -9,12 +9,14 @@ import "innkeeper/options/v1/options.proto";
 import "innkeeper/support/v1/files.proto";
 import "innkeeper/support/v1/help.proto";
 
-// DeskService is where the staff answer (ADR-0054).
+// DeskService is where the staff answer (ADR-0054), and the people of a reseller what the reseller's customers
+// ask (ADR-0068). What resellers answer, the staff read, and do not answer.
 service DeskService {
   // ListTickets returns the tickets, by what comes first.
   rpc ListTickets(ListTicketsRequest) returns (ListTicketsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "support.read";
+    option (innkeeper.options.v1.resellers) = true;
     option (innkeeper.options.v1.program) = {
       area: "tickets"
       get: "/tickets"
@@ -25,12 +27,14 @@ service DeskService {
   rpc CountTickets(CountTicketsRequest) returns (CountTicketsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "support.read";
+    option (innkeeper.options.v1.resellers) = true;
   }
 
   // ReadTicket returns a ticket with all that was written.
   rpc ReadTicket(ReadTicketRequest) returns (ReadTicketResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "support.read";
+    option (innkeeper.options.v1.resellers) = true;
     option (innkeeper.options.v1.program) = {
       area: "tickets"
       get: "/tickets/{id}"
@@ -40,6 +44,7 @@ service DeskService {
   // WriteTicket begins a ticket for a customer, such as after a call.
   rpc WriteTicket(WriteTicketRequest) returns (WriteTicketResponse) {
     option (innkeeper.options.v1.permission) = "support.answer";
+    option (innkeeper.options.v1.resellers) = true;
     option (innkeeper.options.v1.program) = {
       area: "tickets"
       post: "/tickets"
@@ -50,6 +55,7 @@ service DeskService {
   // last read the ticket.
   rpc AnswerTicket(AnswerTicketRequest) returns (AnswerTicketResponse) {
     option (innkeeper.options.v1.permission) = "support.answer";
+    option (innkeeper.options.v1.resellers) = true;
     option (innkeeper.options.v1.program) = {
       area: "tickets"
       post: "/tickets/{id}/answers"
@@ -59,11 +65,13 @@ service DeskService {
   // ReadTicketSecret returns something secret that came with a message. The audit log says who read it.
   rpc ReadTicketSecret(ReadTicketSecretRequest) returns (ReadTicketSecretResponse) {
     option (innkeeper.options.v1.permission) = "support.answer";
+    option (innkeeper.options.v1.resellers) = true;
   }
 
   // NoteTicket writes something down in a ticket that only the staff read.
   rpc NoteTicket(NoteTicketRequest) returns (NoteTicketResponse) {
     option (innkeeper.options.v1.permission) = "support.answer";
+    option (innkeeper.options.v1.resellers) = true;
     option (innkeeper.options.v1.program) = {
       area: "tickets"
       post: "/tickets/{id}/notes"
@@ -73,25 +81,29 @@ service DeskService {
   // KeepAnswer keeps an answer that somebody has begun, so that others see that.
   rpc KeepAnswer(KeepAnswerRequest) returns (KeepAnswerResponse) {
     option (innkeeper.options.v1.permission) = "support.answer";
+    option (innkeeper.options.v1.resellers) = true;
   }
 
   // TakeTicket says who of the staff looks after a ticket.
   rpc TakeTicket(TakeTicketRequest) returns (TakeTicketResponse) {
     option (innkeeper.options.v1.permission) = "support.answer";
+    option (innkeeper.options.v1.resellers) = true;
   }
 
   // ChangeTicket says what a ticket is about, and whether it is on top.
   rpc ChangeTicket(ChangeTicketRequest) returns (ChangeTicketResponse) {
     option (innkeeper.options.v1.permission) = "support.answer";
+    option (innkeeper.options.v1.resellers) = true;
     option (innkeeper.options.v1.program) = {
       area: "tickets"
       patch: "/tickets/{id}"
     };
   }
 
-  // CloseTicket closes a ticket, or has it wait for the host again.
+  // CloseTicket closes a ticket, or has it wait for whoever answers again.
   rpc CloseTicket(CloseTicketRequest) returns (CloseTicketResponse) {
     option (innkeeper.options.v1.permission) = "support.answer";
+    option (innkeeper.options.v1.resellers) = true;
     option (innkeeper.options.v1.program) = {
       area: "tickets"
       put: "/tickets/{id}/closed"
@@ -107,14 +119,24 @@ service DeskService {
   // AddTicketWriter has the answers go to an address, too, and shows the customer what came from it.
   rpc AddTicketWriter(AddTicketWriterRequest) returns (AddTicketWriterResponse) {
     option (innkeeper.options.v1.permission) = "support.answer";
+    option (innkeeper.options.v1.resellers) = true;
   }
 
   rpc RemoveTicketWriter(RemoveTicketWriterRequest) returns (RemoveTicketWriterResponse) {
     option (innkeeper.options.v1.permission) = "support.answer";
+    option (innkeeper.options.v1.resellers) = true;
+  }
+
+  // PassTicketOn asks the host about a ticket that the caller answers for a reseller. It makes one between the
+  // two, with the reseller as the customer. Whoever asked the first one does not hear of that.
+  rpc PassTicketOn(PassTicketOnRequest) returns (PassTicketOnResponse) {
+    option (innkeeper.options.v1.permission) = "support.answer";
+    option (innkeeper.options.v1.resellers) = true;
   }
 
   rpc DeleteTicket(DeleteTicketRequest) returns (DeleteTicketResponse) {
     option (innkeeper.options.v1.permission) = "support.answer";
+    option (innkeeper.options.v1.resellers) = true;
     option (innkeeper.options.v1.step_up) = true;
   }
 
@@ -159,7 +181,11 @@ message Ticket {
   bool unsure = 19;
   // For AnswerTogether.
   string last_message_id = 20;
-  FirstLook first_look = 21;
+  // For the staff alone: what their model says does not go to resellers.
+  FirstLook first_look = 21 [(innkeeper.options.v1.staff_only) = true];
+  // Whose people answer it, if it is not the host's staff: the reseller's who looks after the customer.
+  string reseller_id = 22;
+  string reseller_name = 23;
 }
 
 // FirstLook is what a language model says of a new ticket (ADR-0056, decision 13). It decides nothing.
@@ -182,14 +208,14 @@ message SetTicketCustomerRequest {
 message SetTicketCustomerResponse {}
 
 message AddTicketWriterRequest {
-  string id = 1;
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_TICKET];
   string address = 2;
 }
 
 message AddTicketWriterResponse {}
 
 message RemoveTicketWriterRequest {
-  string id = 1;
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_TICKET];
   string address = 2;
 }
 
@@ -201,11 +227,16 @@ message ListTicketsRequest {
   TicketTopic topic = 2;
   // Only those that the caller looks after.
   bool mine = 3;
-  string customer_id = 4;
+  string customer_id = 4 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
   // A number, or words in the subject and the texts.
   string text = 5;
   // From 0, with 50 on each.
   uint32 page = 6;
+  // Those that this reseller's people answer. A reseller's people have to name it, or a customer of theirs.
+  string reseller_id = 7 [(innkeeper.options.v1.names) = NAMES_RESELLER];
+  // Those that resellers answer, for the staff. Without this, a reseller or a customer, the staff get those
+  // that they answer themselves.
+  bool of_resellers = 8;
 }
 
 message ListTicketsResponse {
@@ -213,10 +244,13 @@ message ListTicketsResponse {
   bool more = 2;
 }
 
-message CountTicketsRequest {}
+message CountTicketsRequest {
+  // Those that this reseller's people answer; empty for the host's.
+  string reseller_id = 1 [(innkeeper.options.v1.names) = NAMES_RESELLER];
+}
 
 message CountTicketsResponse {
-  // Those that wait for the host.
+  // Those that wait for the host, or for the reseller.
   uint32 open = 1;
   // And of those, the ones that the caller looks after.
   uint32 mine = 2;
@@ -225,7 +259,7 @@ message CountTicketsResponse {
 }
 
 message ReadTicketRequest {
-  string id = 1;
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_TICKET];
 }
 
 message ReadTicketResponse {
@@ -246,6 +280,24 @@ message ReadTicketResponse {
   bool emails = 10;
   // Whose it may be, if nobody knows: customers with whom somebody is who has the address of a writer.
   repeated TicketGuess guesses = 11;
+  // Who can look after it, if a reseller's people answer it. The host's staff are in TeamService.
+  repeated TicketTaker takers = 12;
+  // With which tickets the reseller asked the host about this one.
+  repeated PassedTicket passed_on = 13;
+  // About which one a reseller asks here, if they still answer that.
+  TicketName passed_from = 14;
+}
+
+message TicketTaker {
+  string user_id = 1;
+  string name = 2;
+}
+
+message PassedTicket {
+  string id = 1;
+  string number = 2;
+  // As the reseller sees it: answered, if it waits for them.
+  TicketState state = 3;
 }
 
 message TicketGuess {
@@ -306,12 +358,12 @@ message TicketDraft {
 }
 
 message WriteTicketRequest {
-  string customer_id = 1;
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
   TicketTopic topic = 2;
   string subject = 3;
   string text = 4;
-  string project_id = 5;
-  repeated string file_ids = 6;
+  string project_id = 5 [(innkeeper.options.v1.names) = NAMES_PROJECT];
+  repeated string file_ids = 6 [(innkeeper.options.v1.names) = NAMES_PART];
 }
 
 message WriteTicketResponse {
@@ -319,27 +371,27 @@ message WriteTicketResponse {
 }
 
 message AnswerTicketRequest {
-  string id = 1;
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_TICKET];
   string text = 2;
   // The last message that the caller has seen.
-  string seen_id = 3;
+  string seen_id = 3 [(innkeeper.options.v1.names) = NAMES_PART];
   // Closes it with the answer.
   bool close = 4;
   // Files that the caller has added, with TicketFileService.
-  repeated string file_ids = 5;
+  repeated string file_ids = 5 [(innkeeper.options.v1.names) = NAMES_PART];
 }
 
 message AnswerTicketResponse {}
 
 message NoteTicketRequest {
-  string id = 1;
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_TICKET];
   string text = 2;
 }
 
 message NoteTicketResponse {}
 
 message KeepAnswerRequest {
-  string id = 1;
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_TICKET];
   // Empty for none.
   string text = 2;
 }
@@ -347,15 +399,15 @@ message KeepAnswerRequest {
 message KeepAnswerResponse {}
 
 message TakeTicketRequest {
-  string id = 1;
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_TICKET];
   // Empty for nobody.
-  string user_id = 2;
+  string user_id = 2 [(innkeeper.options.v1.names) = NAMES_PART];
 }
 
 message TakeTicketResponse {}
 
 message ChangeTicketRequest {
-  string id = 1;
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_TICKET];
   TicketTopic topic = 2;
   bool on_top = 3;
 }
@@ -363,15 +415,29 @@ message ChangeTicketRequest {
 message ChangeTicketResponse {}
 
 message CloseTicketRequest {
-  string id = 1;
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_TICKET];
   // Whether it is closed; otherwise it waits for the host again.
   bool closed = 2;
 }
 
 message CloseTicketResponse {}
 
-message DeleteTicketRequest {
+message PassTicketOnRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_TICKET];
+  TicketTopic topic = 2;
+  string subject = 3;
+  string text = 4;
+  repeated string file_ids = 5 [(innkeeper.options.v1.names) = NAMES_PART];
+}
+
+message PassTicketOnResponse {
+  // Of the new one, which the reseller's people read in their panel.
   string id = 1;
+  string number = 2;
+}
+
+message DeleteTicketRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_TICKET];
 }
 
 message DeleteTicketResponse {}
@@ -394,7 +460,7 @@ message ReadDeskSettingsResponse {
 }
 
 message ReadTicketSecretRequest {
-  string message_id = 1;
+  string message_id = 1 [(innkeeper.options.v1.names) = NAMES_TICKET_MESSAGE];
 }
 
 message ReadTicketSecretResponse {

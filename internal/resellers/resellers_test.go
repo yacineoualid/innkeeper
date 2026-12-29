@@ -157,12 +157,22 @@ func TestReseller(t *testing.T) {
 		h.wants("one that is none", err, connect.CodeNotFound, "no customer")
 	}
 
+	// What they wait for goes along (TestCustomerGoes in the package support has the rest).
+	ticket := h.one(`INSERT INTO tickets (number, thread, customer_id, topic, subject, state, since, language, created_at, changed_at) VALUES ('T-1', 'x', $1, 'other', 'S', 'open', now(), 'en', now(), now()) RETURNING id`, bakery)
+	answers := func(want string) {
+		t.Helper()
+		if got := h.text(`SELECT coalesce(o.name, 'the host') FROM tickets t LEFT JOIN organizations o ON o.id = t.reseller_id WHERE t.id = $1`, ticket); got != want {
+			t.Errorf("%s answers their ticket, want %s", got, want)
+		}
+	}
+	answers("the host")
 	if got := h.give(agency, bakery, cafe, uuid.NewString()); strings.Join(got, "; ") != "Bakery: ; Cafe: ; : no customer has this ID" {
 		t.Errorf("%q", got)
 	}
 	if h.whose(bakery) != "Agency" || h.whose(cafe) != "Agency" || len(h.moved) != 0 {
 		t.Errorf("%s, %s, %q", h.whose(bakery), h.whose(cafe), h.moved)
 	}
+	answers("Agency")
 	if got := h.text(`SELECT action || ' ' || (details->>'name') || ' to ' || (details->>'to') FROM audit_events ORDER BY id DESC LIMIT 1`); got != "resellers.customer_given Cafe to Agency" {
 		t.Error(got)
 	}
@@ -191,9 +201,11 @@ func TestReseller(t *testing.T) {
 	if got := h.give(other, bakery); h.whose(bakery) != "Other agency" {
 		t.Errorf("%q", got)
 	}
+	answers("Other agency")
 	if got := h.give("", cafe, bakery); h.whose(cafe) != "the host" || h.whose(bakery) != "the host" {
 		t.Errorf("%q", got)
 	}
+	answers("the host")
 	for _, id := range []string{agency, other} {
 		if _, err := h.s.EndReseller(h.ctx, &resellerv1.EndResellerRequest{Id: id}); err != nil {
 			t.Error(err)

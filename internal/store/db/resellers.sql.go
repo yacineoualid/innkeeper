@@ -393,6 +393,37 @@ func (q *Queries) NumbersOfReseller(ctx context.Context, id uuid.UUID) (NumbersO
 	return i, err
 }
 
+const peopleOfReseller = `-- name: PeopleOfReseller :many
+SELECT u.id, u.name, m.role FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.organization_id = $1 AND u.disabled_at IS NULL ORDER BY u.name, u.id
+`
+
+type PeopleOfResellerRow struct {
+	ID   uuid.UUID
+	Name string
+	Role string
+}
+
+// Who works there, and as what.
+func (q *Queries) PeopleOfReseller(ctx context.Context, resellerID uuid.UUID) ([]PeopleOfResellerRow, error) {
+	rows, err := q.db.Query(ctx, peopleOfReseller, resellerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PeopleOfResellerRow{}
+	for rows.Next() {
+		var i PeopleOfResellerRow
+		if err := rows.Scan(&i.ID, &i.Name, &i.Role); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const projectToGive = `-- name: ProjectToGive :one
 SELECT a.id, a.name, a.customer_id, coalesce((SELECT d.name FROM site_domains d JOIN sites s ON s.id = d.site_id
     WHERE s.account_id = a.id AND s.removed_at IS NULL AND d.is_primary ORDER BY s.created_at, s.id LIMIT 1), a.name)::text AS called

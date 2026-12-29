@@ -135,6 +135,10 @@ const (
 	Names_NAMES_PLAN Names = 21
 	// A brand. Those of the host are for the staff, and a reseller's for the reseller's people.
 	Names_NAMES_BRAND Names = 22
+	// A ticket, and a message in one. They are for whoever answers there: the host's staff, or the people
+	// of the reseller who looks after the customer.
+	Names_NAMES_TICKET         Names = 23
+	Names_NAMES_TICKET_MESSAGE Names = 24
 )
 
 // Enum value maps for Names.
@@ -163,31 +167,35 @@ var (
 		20: "NAMES_RESELLER",
 		21: "NAMES_PLAN",
 		22: "NAMES_BRAND",
+		23: "NAMES_TICKET",
+		24: "NAMES_TICKET_MESSAGE",
 	}
 	Names_value = map[string]int32{
-		"NAMES_UNSPECIFIED":   0,
-		"NAMES_PROJECT":       1,
-		"NAMES_SITE":          2,
-		"NAMES_PROCESS":       3,
-		"NAMES_CONTAINER_APP": 4,
-		"NAMES_DATABASE":      5,
-		"NAMES_DATABASE_USER": 6,
-		"NAMES_SSH_KEY":       7,
-		"NAMES_BACKUP":        8,
-		"NAMES_OWN":           9,
-		"NAMES_PART":          10,
-		"NAMES_PUBLIC":        11,
-		"NAMES_STAFF":         12,
-		"NAMES_CUSTOMER":      13,
-		"NAMES_INVITATION":    14,
-		"NAMES_ZONE":          15,
-		"NAMES_MAIL_DOMAIN":   16,
-		"NAMES_MAILBOX":       17,
-		"NAMES_PROGRAM":       18,
-		"NAMES_FTP_ACCOUNT":   19,
-		"NAMES_RESELLER":      20,
-		"NAMES_PLAN":          21,
-		"NAMES_BRAND":         22,
+		"NAMES_UNSPECIFIED":    0,
+		"NAMES_PROJECT":        1,
+		"NAMES_SITE":           2,
+		"NAMES_PROCESS":        3,
+		"NAMES_CONTAINER_APP":  4,
+		"NAMES_DATABASE":       5,
+		"NAMES_DATABASE_USER":  6,
+		"NAMES_SSH_KEY":        7,
+		"NAMES_BACKUP":         8,
+		"NAMES_OWN":            9,
+		"NAMES_PART":           10,
+		"NAMES_PUBLIC":         11,
+		"NAMES_STAFF":          12,
+		"NAMES_CUSTOMER":       13,
+		"NAMES_INVITATION":     14,
+		"NAMES_ZONE":           15,
+		"NAMES_MAIL_DOMAIN":    16,
+		"NAMES_MAILBOX":        17,
+		"NAMES_PROGRAM":        18,
+		"NAMES_FTP_ACCOUNT":    19,
+		"NAMES_RESELLER":       20,
+		"NAMES_PLAN":           21,
+		"NAMES_BRAND":          22,
+		"NAMES_TICKET":         23,
+		"NAMES_TICKET_MESSAGE": 24,
 	}
 )
 
@@ -581,7 +589,7 @@ const file_innkeeper_options_v1_options_proto_rawDesc = "" +
 	"\x12ACCESS_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10ACCESS_SIGNED_IN\x10\x01\x12\x11\n" +
 	"\rACCESS_PUBLIC\x10\x02\x12\x0f\n" +
-	"\vACCESS_NODE\x10\x03*\xc4\x03\n" +
+	"\vACCESS_NODE\x10\x03*\xf0\x03\n" +
 	"\x05Names\x12\x15\n" +
 	"\x11NAMES_UNSPECIFIED\x10\x00\x12\x11\n" +
 	"\rNAMES_PROJECT\x10\x01\x12\x0e\n" +
@@ -610,7 +618,9 @@ const file_innkeeper_options_v1_options_proto_rawDesc = "" +
 	"\x0eNAMES_RESELLER\x10\x14\x12\x0e\n" +
 	"\n" +
 	"NAMES_PLAN\x10\x15\x12\x0f\n" +
-	"\vNAMES_BRAND\x10\x16:V\n" +
+	"\vNAMES_BRAND\x10\x16\x12\x10\n" +
+	"\fNAMES_TICKET\x10\x17\x12\x18\n" +
+	"\x14NAMES_TICKET_MESSAGE\x10\x18:V\n" +
 	"\x06access\x12\x1e.google.protobuf.MethodOptions\x18\xb9\x8e\x03 \x01(\x0e2\x1c.innkeeper.options.v1.AccessR\x06access:@\n" +
 	"\n" +
 	"permission\x12\x1e.google.protobuf.MethodOptions\x18\xba\x8e\x03 \x01(\tR\n" +

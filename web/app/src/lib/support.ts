@@ -9,8 +9,9 @@ import {
   TicketTopic,
 } from "@innkeeper/api";
 import type { Tone } from "@innkeeper/ui";
-import { can, isStaff, Permission, useCurrentUser } from "./session.ts";
+import { isStaff, Permission, useCurrentUser } from "./session.ts";
 import { Feature, useInstallation } from "./setup.ts";
+import type { Side } from "./side.tsx";
 
 /** What a ticket can be about (ADR-0054). */
 export const topicLabels: Record<TicketTopic, string> = {
@@ -53,15 +54,18 @@ export function useHelp() {
   ).data;
 }
 
-/** How many tickets wait for the host, for the menu of those who answer them. */
-export function useWaitingTickets(me: GetCurrentUserResponse | undefined) {
+/** How many tickets wait for the host or for a reseller, for the menu of those who answer them. */
+export function useWaitingTickets(me: GetCurrentUserResponse | undefined, side: Side) {
   const installation = useInstallation().data;
   return useQuery(
     DeskService.method.countTickets,
-    {},
+    { resellerId: side.resellerId },
     {
       enabled:
-        can(me, Permission.SupportRead) && !!installation?.features.includes(Feature.Support),
+        !!me &&
+        (side.resellerId !== "" || isStaff(me)) &&
+        side.can(Permission.SupportRead) &&
+        !!installation?.features.includes(Feature.Support),
       refetchInterval: 60_000,
       retry: false,
     },

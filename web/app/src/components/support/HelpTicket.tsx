@@ -59,6 +59,19 @@ export function HelpTicket({ id }: { id: string }) {
             .filter(Boolean)
             .join(", ")}
         </p>
+        {data.passedFrom && (
+          <p className="text-sm">
+            You ask your host here about{" "}
+            <Link
+              to="/console/support/$ticketId"
+              params={{ ticketId: data.passedFrom.id }}
+              className="underline underline-offset-4"
+            >
+              {data.passedFrom.number}
+            </Link>
+            , from a customer of yours. They do not read this.
+          </p>
+        )}
         {data.follows && (
           <p className="text-sm">
             It goes on from{" "}

@@ -22,6 +22,7 @@ import (
 	supportv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/support/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/plans"
 	"github.com/yacineoualid/innkeeper/internal/sales"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
 	"github.com/yacineoualid/innkeeper/internal/store"
@@ -80,7 +81,7 @@ func (s *Service) ReadBeside(ctx context.Context, req *supportv1.ReadBesideReque
 		if err := s.projectsBeside(ctx, q, rows[0].Ticket, out); err != nil || rows[0].Ticket.CustomerID == nil {
 			return err
 		}
-		return s.customerBeside(ctx, q, *rows[0].Ticket.CustomerID, p.Can(auth.PermBillingRead), out)
+		return s.customerBeside(ctx, q, *rows[0].Ticket.CustomerID, p, out)
 	})
 	if err != nil {
 		return nil, s.fail(ctx, "read what is known about whoever asks", err)
@@ -90,7 +91,7 @@ func (s *Service) ReadBeside(ctx context.Context, req *supportv1.ReadBesideReque
 
 // othersOf adds the other tickets of a customer, or from the address of whoever wrote.
 func (s *Service) othersOf(ctx context.Context, q *db.Queries, r db.ListTicketsRow, out *supportv1.ReadBesideResponse) error {
-	p := db.ListTicketsParams{CustomerID: r.Ticket.CustomerID, Newest: true, Most: mostOthers + 1}
+	p := db.ListTicketsParams{CustomerID: r.Ticket.CustomerID, ResellerID: r.Ticket.ResellerID, Newest: true, Most: mostOthers + 1}
 	if p.CustomerID == nil {
 		if r.Writer == "" {
 			return nil
@@ -135,6 +136,8 @@ func (s *Service) projectsBeside(ctx context.Context, q *db.Queries, t db.Ticket
 		m := &supportv1.BesideTrouble{Project: x.Project, Text: text, BeganAt: timestamppb.New(x.BeganAt), EndedAt: optionalTime(x.EndedAt)}
 		if x.ProjectID != uuid.Nil {
 			m.ProjectId = x.ProjectID.String()
+		} else if plans.Held(ctx) {
+			m.Text = "The server that these projects are on has trouble. Your host has heard of it." // more is not theirs to know
 		}
 		out.Troubles = append(out.Troubles, m)
 	}
@@ -226,8 +229,9 @@ func troubleOf(runs []*agentv1.ProcessRun) *supportv1.BesideTrouble {
 	return &supportv1.BesideTrouble{Text: text, BeganAt: last.GetStartedAt(), EndedAt: cmp.Or(last.GetEndedAt(), last.GetStartedAt())}
 }
 
-// customerBeside adds what is known of the customer. Sums are only for those who may see bills.
-func (s *Service) customerBeside(ctx context.Context, q *db.Queries, id uuid.UUID, sums bool, out *supportv1.ReadBesideResponse) error {
+// customerBeside adds what is known of the customer. Sums are only for those who may see bills, and that there
+// are any only for the staff.
+func (s *Service) customerBeside(ctx context.Context, q *db.Queries, id uuid.UUID, p *auth.Principal, out *supportv1.ReadBesideResponse) error {
 	c, err := q.GetCustomer(ctx, id)
 	if err != nil {
 		return err
@@ -241,6 +245,9 @@ func (s *Service) customerBeside(ctx context.Context, q *db.Queries, id uuid.UUI
 		out.Domains = append(out.Domains, &supportv1.BesideDomain{Id: d.ID.String(), Name: d.Name, ExpiresAt: optionalTime(d.EndsAt)})
 		out.MoreDomains = uint32(d.Total) - uint32(len(domains)) //nolint:gosec // counted
 	}
+	if plans.Held(ctx) {
+		return nil
+	}
 	today, err := sales.Today(ctx, q, s.cfg.Now())
 	if err != nil {
 		return err
@@ -251,7 +258,7 @@ func (s *Service) customerBeside(ctx context.Context, q *db.Queries, id uuid.UUI
 	}
 	for _, b := range late {
 		m := &supportv1.BesideBill{Id: b.ID.String(), Number: b.Number, DueOn: timestamppb.New(b.DueOn)}
-		if sums {
+		if p.Can(auth.PermBillingRead) {
 			m.Owed = form.Message(b.Owed, b.Currency)
 		}
 		out.LateBills = append(out.LateBills, m)
@@ -444,6 +451,10 @@ func (s *Service) ListSavedAnswers(ctx context.Context, req *supportv1.ListSaved
 		return nil, err
 	}
 	q, language := s.store.Queries(), "en"
+	of, err := parseID(req.GetResellerId())
+	if err != nil {
+		return nil, err
+	}
 	if req.GetTicketId() != "" {
 		at, err := ticketID(req.GetTicketId())
 		if err != nil {
@@ -457,8 +468,11 @@ func (s *Service) ListSavedAnswers(ctx context.Context, req *supportv1.ListSaved
 			return nil, s.fail(ctx, "read a ticket", err)
 		}
 		language = rows[0].Ticket.Language
+		if plans.Held(ctx) {
+			of = rows[0].Ticket.ResellerID
+		}
 	}
-	rows, err := q.ListSavedAnswers(ctx, language)
+	rows, err := q.ListSavedAnswers(ctx, db.ListSavedAnswersParams{Language: language, ResellerID: of})
 	if err != nil {
 		return nil, s.fail(ctx, "list the saved answers", err)
 	}
@@ -491,16 +505,20 @@ func (s *Service) SaveSavedAnswer(ctx context.Context, req *supportv1.SaveSavedA
 	if err != nil {
 		return nil, err
 	}
+	of, err := parseID(req.GetResellerId())
+	if err != nil {
+		return nil, err
+	}
 	out, q, now := &supportv1.SaveSavedAnswerResponse{Id: a.GetId()}, s.store.Queries(), s.cfg.Now()
 	if a.GetId() == "" {
-		id, ierr := q.AddSavedAnswer(ctx, db.AddSavedAnswerParams{Name: name, Language: a.GetLanguage(), Body: body, Now: now})
+		id, ierr := q.AddSavedAnswer(ctx, db.AddSavedAnswerParams{Name: name, Language: a.GetLanguage(), Body: body, ResellerID: of, Now: now})
 		out.Id, err = id.String(), ierr
 	} else {
 		id, perr := uuid.Parse(a.GetId())
 		if perr != nil {
 			return nil, errNoAnswer
 		}
-		n, cerr := q.ChangeSavedAnswer(ctx, db.ChangeSavedAnswerParams{ID: id, Name: name, Language: a.GetLanguage(), Body: body, Now: now})
+		n, cerr := q.ChangeSavedAnswer(ctx, db.ChangeSavedAnswerParams{ID: id, ResellerID: of, Name: name, Language: a.GetLanguage(), Body: body, Now: now})
 		if err = cerr; err == nil && n == 0 {
 			err = errNoAnswer
 		}
@@ -520,7 +538,11 @@ func (s *Service) DeleteSavedAnswer(ctx context.Context, req *supportv1.DeleteSa
 	if err != nil {
 		return nil, errNoAnswer
 	}
-	n, err := s.store.Queries().DeleteSavedAnswer(ctx, id)
+	of, err := parseID(req.GetResellerId())
+	if err != nil {
+		return nil, err
+	}
+	n, err := s.store.Queries().DeleteSavedAnswer(ctx, db.DeleteSavedAnswerParams{ID: id, ResellerID: of})
 	if err == nil && n == 0 {
 		err = errNoAnswer
 	}

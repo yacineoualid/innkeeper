@@ -30,6 +30,17 @@ func (h *hotel) agencies() (rosas, carls, pits, danas things) {
 	hosts := plan("berts largest", nil)
 	blue := h.one(`INSERT INTO brands (name, host, created_at, updated_at) VALUES ('Berts Blue', 'panel.blue.example', now(), now()) RETURNING id`)
 	much := h.one(`INSERT INTO reseller_plans (name, largest_id, created_at, updated_at) VALUES ('Much', $1, now(), now()) RETURNING id`, hosts)
+	ticket := func(own things, name, customer string, of *uuid.UUID) {
+		id := h.one(`INSERT INTO tickets (number, thread, customer_id, topic, subject, state, since, language, created_at, changed_at, reseller_id) VALUES ($1, $1, $2, 'other', $1, 'open', now(), 'en', now(), now(), $3) RETURNING id`, "T-"+name, customer, of)
+		own[optionsv1.Names_NAMES_TICKET] = id.String()
+		message := h.one(`INSERT INTO ticket_messages (ticket_id, kind, name, body, at) VALUES ($1, 'customer', $2, 'Please help', now()) RETURNING id`, id, name)
+		sealed, err := h.keyring.Seal([]byte("hunter2"), []byte("ticket secret "+message.String()))
+		if err != nil {
+			h.t.Fatal(err)
+		}
+		h.one(`UPDATE ticket_messages SET had_secret = true, secret_sealed = $2 WHERE id = $1 RETURNING id`, message, sealed)
+		own[optionsv1.Names_NAMES_TICKET_MESSAGE] = message.String()
+	}
 	agency := func(name string, roles map[uuid.UUID]string) (things, uuid.UUID) {
 		org := h.organization("customer", name+"s agency", roles)
 		h.one(`INSERT INTO resellers (organization_id, plan_id, since) VALUES ($1, $2, now()) RETURNING organization_id`, org, much)
@@ -37,6 +48,7 @@ func (h *hotel) agencies() (rosas, carls, pits, danas things) {
 		own[optionsv1.Names_NAMES_RESELLER] = org.String()
 		own[optionsv1.Names_NAMES_PLAN] = hosts.String()
 		own[optionsv1.Names_NAMES_BRAND] = blue.String()
+		ticket(own, name, org.String(), nil)
 		return own, org
 	}
 	customer := func(name string, of uuid.UUID) things {
@@ -46,6 +58,7 @@ func (h *hotel) agencies() (rosas, carls, pits, danas things) {
 		theirs[optionsv1.Names_NAMES_RESELLER] = of.String()
 		theirs[optionsv1.Names_NAMES_PLAN] = plan(name+"s plan", &of).String()
 		theirs[optionsv1.Names_NAMES_BRAND] = h.one(`INSERT INTO brands (name, host, reseller_id, created_at, updated_at) VALUES ($1, $2, $3, now(), now()) RETURNING id`, name+"s hosting", "panel."+name+".example", of).String()
+		ticket(theirs, name, org.String(), &of)
 		return theirs
 	}
 	rosas, rosa := agency("rosa", map[uuid.UUID]string{h.person("rosa"): auth.CustomerOwner, h.person("max"): auth.CustomerMember, h.person("lea"): auth.CustomerReadOnly})
@@ -80,8 +93,8 @@ func (m method) kinds(t things) []things {
 // TestResellers calls every method as the people of a reseller: with the things of their customer, as
 // far as their role goes; and with those of others, which do not exist for them.
 func TestResellers(t *testing.T) {
-	read := []string{auth.PermHostingRead, auth.PermProjectsRead, auth.PermCustomersRead, auth.PermPeopleRead, auth.PermPlansRead}
-	work := append([]string{auth.PermHostingManage, auth.PermBackupsTake, auth.PermProjectsManage, auth.PermProjectsMake, auth.PermCustomersManage}, read...)
+	read := []string{auth.PermHostingRead, auth.PermProjectsRead, auth.PermCustomersRead, auth.PermPeopleRead, auth.PermPlansRead, auth.PermSupportRead}
+	work := append([]string{auth.PermHostingManage, auth.PermBackupsTake, auth.PermProjectsManage, auth.PermProjectsMake, auth.PermCustomersManage, auth.PermSupportAnswer}, read...)
 	for who, may := range map[string][]string{"rosa": append([]string{auth.PermPeopleManage, auth.PermPlansManage, auth.PermBrandsManage}, work...), "max": work, "lea": read} {
 		t.Run(who, func(t *testing.T) {
 			t.Parallel()
@@ -90,8 +103,11 @@ func TestResellers(t *testing.T) {
 			ms := contract()
 			// What reads goes first, and what removes things last: others need them.
 			removes := func(m method) int {
-				if strings.HasPrefix(m.name(), "Remove") {
+				switch {
+				case m.name() == "DeleteTicket":
 					return 1
+				case strings.HasPrefix(m.name(), "Remove") && m.name() != "RemoveTicketWriter":
+					return 2
 				}
 				return 0
 			}
@@ -166,7 +182,7 @@ func TestResellers(t *testing.T) {
 				}
 			}
 			// The numbers only grow: a method that is skipped by mistake shows here.
-			if least := map[string]int{"rosa": 180, "max": 170, "lea": 45}[who]; let < least || closed < 250 {
+			if least := map[string]int{"rosa": 220, "max": 200, "lea": 55}[who]; let < least || closed < 250 {
 				t.Errorf("only %d methods let %s in, and %d were for the staff", let, who, closed)
 			}
 			t.Logf("%d let them in, %d are for the staff", let, closed)

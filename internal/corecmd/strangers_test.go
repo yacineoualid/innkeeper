@@ -73,6 +73,7 @@ var scoped = []optionsv1.Names{
 	optionsv1.Names_NAMES_DATABASE, optionsv1.Names_NAMES_DATABASE_USER, optionsv1.Names_NAMES_SSH_KEY, optionsv1.Names_NAMES_BACKUP,
 	optionsv1.Names_NAMES_CUSTOMER, optionsv1.Names_NAMES_INVITATION, optionsv1.Names_NAMES_ZONE, optionsv1.Names_NAMES_MAIL_DOMAIN, optionsv1.Names_NAMES_MAILBOX,
 	optionsv1.Names_NAMES_PROGRAM, optionsv1.Names_NAMES_FTP_ACCOUNT, optionsv1.Names_NAMES_RESELLER, optionsv1.Names_NAMES_PLAN, optionsv1.Names_NAMES_BRAND,
+	optionsv1.Names_NAMES_TICKET, optionsv1.Names_NAMES_TICKET_MESSAGE,
 }
 
 // about reports whether a method is about a project or something in one, or
@@ -196,6 +197,7 @@ type hotel struct {
 	routes map[string]http.Handler
 	// node and place are where projects and their backups are.
 	node, place uuid.UUID
+	keyring     *secrets.Keyring
 }
 
 func (h *hotel) one(sql string, args ...any) uuid.UUID {
@@ -343,6 +345,7 @@ func newHotel(t *testing.T) (h *hotel, annas, berts, berts2 things) {
 	h = &hotel{t: t, st: storetest.New(t), sessions: map[string]string{}, looks: map[string]string{}, keys: map[string]string{}}
 	kek := bytes.Repeat([]byte{7}, secrets.KeySize)
 	keyring, err := secrets.NewKeyring(kek)
+	h.keyring = keyring
 	if err != nil {
 		t.Fatal(err)
 	}

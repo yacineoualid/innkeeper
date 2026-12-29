@@ -88,6 +88,8 @@ type Config struct {
 	// Tell has an email sent to those of the staff who want to hear of something: to one of
 	// them, or with uuid.Nil to all. It reports whether anybody did.
 	Tell func(ctx context.Context, tx pgx.Tx, q *db.Queries, to uuid.UUID, k notices.Kind, subject, text string) (bool, error)
+	// TellReseller is Tell for the people of a reseller who answer tickets.
+	TellReseller func(ctx context.Context, tx pgx.Tx, q *db.Queries, reseller, to uuid.UUID, k notices.Kind, subject, text string) (bool, error)
 	// Publish adds an event to a transaction.
 	Publish func(ctx context.Context, tx pgx.Tx, e jobs.Event) error
 	// Sender is the address that emails from here are from. Empty if there are none.
@@ -411,15 +413,21 @@ func (s *Service) sendAnswer(ctx context.Context, tx pgx.Tx, q *db.Queries, tick
 	return nil
 }
 
-// tellStaff writes to the staff about something new in a ticket: to whoever looks after it, or
-// else to all who want to hear of its topic.
+// tellStaff writes to those who answer a ticket about something new in it, who are the staff or a
+// reseller's people: to whoever looks after it, or else to all who want to hear of its topic.
 func (s *Service) tellStaff(ctx context.Context, tx pgx.Tx, q *db.Queries, n news) error {
 	subject, text := staffNotice(n, s.cfg.PublicURL)
+	tell := s.cfg.Tell
+	if of := n.ticket.ResellerID; of != nil {
+		tell = func(ctx context.Context, tx pgx.Tx, q *db.Queries, to uuid.UUID, k notices.Kind, subject, text string) (bool, error) {
+			return s.cfg.TellReseller(ctx, tx, q, *of, to, k, subject, text)
+		}
+	}
 	if n.ticket.TakenBy != nil {
-		if told, err := s.cfg.Tell(ctx, tx, q, *n.ticket.TakenBy, notices.TicketsMine, subject, text); err != nil || told {
+		if told, err := tell(ctx, tx, q, *n.ticket.TakenBy, notices.TicketsMine, subject, text); err != nil || told {
 			return err
 		}
 	}
-	_, err := s.cfg.Tell(ctx, tx, q, uuid.Nil, aboutTopic[n.ticket.Topic], subject, text)
+	_, err := tell(ctx, tx, q, uuid.Nil, aboutTopic[n.ticket.Topic], subject, text)
 	return err
 }

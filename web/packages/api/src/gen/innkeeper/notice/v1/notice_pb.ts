@@ -230,7 +230,7 @@ export enum NoticeKind {
 
   /**
    * Somebody asks for help (ADR-0054): because something does not work, about bills and contracts,
-   * or about something else. Only for the staff.
+   * or about something else. Only for those who answer: the staff, and the people of a reseller.
    *
    * @generated from enum value: NOTICE_KIND_TICKETS_TROUBLE = 10;
    */
@@ -247,7 +247,7 @@ export enum NoticeKind {
   TICKETS_OTHER = 12,
 
   /**
-   * Something new in a ticket that one looks after. Only for the staff.
+   * Something new in a ticket that one looks after. Only for those who answer.
    *
    * @generated from enum value: NOTICE_KIND_TICKETS_MINE = 13;
    */

@@ -18,9 +18,9 @@ import { errorMessage } from "../../lib/errors.ts";
 import { formatDate, formatTime } from "../../lib/format.ts";
 import { enterLook, type LookWay } from "../../lib/look.ts";
 import { moneyText } from "../../lib/money.ts";
-import { deskStates } from "../../lib/support.ts";
+import { useSide } from "../../lib/side.tsx";
 import { useAction } from "../domains/useAction.ts";
-import { whoOf } from "./Desk.tsx";
+import { deskState, whoOf } from "./Desk.tsx";
 
 /** How many of the other tickets are shown. The rest is there to be joined. */
 const shownOthers = 5;
@@ -50,6 +50,7 @@ export function Beside({
   beforeLook?: () => Promise<void>;
   onEnter?: (look: Look, customerId: string, way: LookWay) => void;
 }) {
+  const { staff } = useSide();
   const { data, error } = useBeside(t.id);
   if (error) return <Notice tone="danger">{errorMessage(error)}</Notice>;
   if (!data || (!t.customerId && !data.others.length && !data.projects.length)) return null;
@@ -128,7 +129,7 @@ export function Beside({
               >
                 {o.subject}
               </Link>
-              <Badge tone={deskStates[o.state].tone}>{deskStates[o.state].label}</Badge>
+              <Badge tone={deskState(o, staff).tone}>{deskState(o, staff).label}</Badge>
             </li>
           ))}
         </Part>

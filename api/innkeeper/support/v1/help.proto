@@ -140,6 +140,8 @@ message ReadMyTicketResponse {
   repeated MyMessage messages = 2;
   // The one before it, if the caller may read that.
   TicketName follows = 3;
+  // The one about which the caller's people ask here, as a reseller (ADR-0068).
+  TicketName passed_from = 4;
 }
 
 message TicketName {

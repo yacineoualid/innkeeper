@@ -6,31 +6,32 @@ import { Desk } from "../../components/support/Desk.tsx";
 import { DeskSettings } from "../../components/support/DeskSettings.tsx";
 import { Mailboxes } from "../../components/support/Mailboxes.tsx";
 import { SavedAnswers } from "../../components/support/Saved.tsx";
-import { can, Permission, useCurrentUser } from "../../lib/session.ts";
+import { Permission } from "../../lib/session.ts";
+import { useSide } from "../../lib/side.tsx";
 
 export const Route = createFileRoute("/console/support/")({ component: SupportPage });
 
 /** The support desk. */
 function SupportPage() {
-  const me = useCurrentUser().data;
+  const { can, staff } = useSide();
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold">Support</h1>
         <p className="text-fg-muted">
           What your customers ask, and what you answer.{" "}
-          {can(me, Permission.SupportRead) && (
+          {staff && can(Permission.SupportRead) && (
             <Link to="/console/support/numbers" className="underline underline-offset-4">
               How it goes, in numbers
             </Link>
           )}
         </p>
       </div>
-      {can(me, Permission.SupportRead) ? (
+      {can(Permission.SupportRead) ? (
         <>
-          <Desk canAnswer={can(me, Permission.SupportAnswer)} />
-          {can(me, Permission.SupportAnswer) && <SavedAnswers />}
-          {can(me, Permission.SettingsManage) && (
+          <Desk canAnswer={can(Permission.SupportAnswer)} />
+          {can(Permission.SupportAnswer) && <SavedAnswers />}
+          {can(Permission.SettingsManage) && (
             <>
               <Mailboxes />
               <DeskSettings />

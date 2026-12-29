@@ -25,12 +25,16 @@ SELECT i.id, i.number::text AS number FROM invoices i WHERE i.customer_id = @cus
 SELECT count(*) FROM tickets WHERE asked_by = @user_id::uuid AND created_at > @since;
 
 -- name: InsertTicket :one
-INSERT INTO tickets (number, thread, customer_id, asked_by, topic, subject, project_id, domain_id, invoice_id, about, state, since, language, created_at, changed_at, follows, first_answer_at, taken_by, mailbox_id)
-VALUES (@number, @thread, sqlc.narg('customer_id'), sqlc.narg('asked_by'), @topic, @subject, sqlc.narg('project_id'), sqlc.narg('domain_id'), sqlc.narg('invoice_id'), @about, @state, @now, @language, @now, @now, sqlc.narg('follows'), sqlc.narg('first_answer_at'), sqlc.narg('taken_by'), sqlc.narg('mailbox_id'))
+-- It is for whoever looks after the customer.
+INSERT INTO tickets (number, thread, customer_id, asked_by, topic, subject, project_id, domain_id, invoice_id, about, state, since, language, created_at, changed_at, follows, first_answer_at, taken_by, mailbox_id, passed_from, reseller_id)
+VALUES (@number, @thread, sqlc.narg('customer_id'), sqlc.narg('asked_by'), @topic, @subject, sqlc.narg('project_id'), sqlc.narg('domain_id'), sqlc.narg('invoice_id'), @about, @state, @now, @language, @now, @now, sqlc.narg('follows'), sqlc.narg('first_answer_at'), sqlc.narg('taken_by'), sqlc.narg('mailbox_id'), sqlc.narg('passed_from'),
+    (SELECT o.reseller_id FROM organizations o WHERE o.id = sqlc.narg('customer_id')::uuid))
 RETURNING *;
 
 -- name: InsertTicketMessage :one
-INSERT INTO ticket_messages (ticket_id, kind, user_id, name, body, at) VALUES (@ticket_id, @kind, sqlc.narg('user_id'), @name, @body, @now) RETURNING id;
+-- A note is for those who answer the ticket now.
+INSERT INTO ticket_messages (ticket_id, kind, user_id, name, body, at, noted_by)
+SELECT t.id, @kind::text, sqlc.narg('user_id')::uuid, @name, @body, @now, CASE WHEN @kind = 'note' THEN t.reseller_id END FROM tickets t WHERE t.id = @ticket_id RETURNING id;
 
 -- name: AddTicketPerson :exec
 INSERT INTO ticket_people (ticket_id, user_id) VALUES (@ticket_id, @user_id) ON CONFLICT DO NOTHING;
@@ -63,13 +67,17 @@ SELECT * FROM tickets WHERE id = @id FOR UPDATE;
 SELECT EXISTS (SELECT 1 FROM ticket_readers WHERE ticket_id = @ticket_id AND user_id = @user_id)::boolean;
 
 -- name: TicketMessages :many
-SELECT * FROM ticket_messages WHERE ticket_id = @ticket_id ORDER BY position;
+-- Notes are read where they were written: not by whoever has got the customer since.
+SELECT m.* FROM ticket_messages m JOIN tickets t ON t.id = m.ticket_id
+WHERE m.ticket_id = @ticket_id AND (m.kind <> 'note' OR t.reseller_id IS NULL OR m.noted_by = t.reseller_id) ORDER BY m.position;
 
 -- name: WholeEmailsOf :many
 SELECT message_id::uuid FROM support_email_texts WHERE ticket_id = @ticket_id::uuid AND raw IS NOT NULL;
 
 -- name: LastTicketMessage :one
-SELECT * FROM ticket_messages WHERE ticket_id = @ticket_id ORDER BY position DESC LIMIT 1;
+-- Of those that TicketMessages has.
+SELECT m.* FROM ticket_messages m JOIN tickets t ON t.id = m.ticket_id
+WHERE m.ticket_id = @ticket_id AND (m.kind <> 'note' OR t.reseller_id IS NULL OR m.noted_by = t.reseller_id) ORDER BY m.position DESC LIMIT 1;
 
 -- name: SetTicketState :exec
 -- Since when it waits begins anew only if it waited for somebody else before.
@@ -82,10 +90,10 @@ WHERE id = @id;
 -- name: SetTicketChanged :exec
 UPDATE tickets SET changed_at = @now::timestamptz WHERE id = @id;
 
--- name: SetTicketTaken :execrows
+-- name: SetTicketTaken :exec
 UPDATE tickets SET taken_by = sqlc.narg('user_id') WHERE id = @id;
 
--- name: ChangeTicket :execrows
+-- name: ChangeTicket :exec
 UPDATE tickets SET topic = @topic, on_top = @on_top WHERE id = @id;
 
 -- name: RateTicket :exec
@@ -98,9 +106,10 @@ DELETE FROM tickets WHERE id = @id RETURNING *;
 -- Those that wait for the host: first what somebody has put on top and whose site is down now, then
 -- whoever waits longest. All others by their last change.
 SELECT sqlc.embed(t), COALESCE(o.name, '')::text AS customer_name, COALESCE(u.name, '')::text AS asked_by_name, COALESCE(k.name, '')::text AS taken_by_name, d.down, COALESCE(w.name, '')::text AS writer_name, COALESCE(w.email, '')::text AS writer, EXISTS (SELECT 1 FROM ticket_messages m WHERE m.ticket_id = t.id AND m.hidden)::boolean AS unsure,
-    COALESCE((SELECT m.id FROM ticket_messages m WHERE m.ticket_id = t.id ORDER BY m.position DESC LIMIT 1), t.id)::uuid AS last_message,
+    COALESCE((SELECT m.id FROM ticket_messages m WHERE m.ticket_id = t.id AND (m.kind <> 'note' OR t.reseller_id IS NULL OR m.noted_by = t.reseller_id) ORDER BY m.position DESC LIMIT 1), t.id)::uuid AS last_message,
+    COALESCE(ro.name, '')::text AS reseller_name,
     COALESCE(l.line, '')::text AS look_line, COALESCE(l.language, '')::text AS look_language, COALESCE(l.topic, '')::text AS look_topic, COALESCE(l.urgent, '')::text AS look_urgent
-FROM tickets t LEFT JOIN organizations o ON o.id = t.customer_id LEFT JOIN users u ON u.id = t.asked_by LEFT JOIN users k ON k.id = t.taken_by LEFT JOIN ai_first_looks l ON l.ticket_id = t.id
+FROM tickets t LEFT JOIN organizations o ON o.id = t.customer_id LEFT JOIN users u ON u.id = t.asked_by LEFT JOIN users k ON k.id = t.taken_by LEFT JOIN organizations ro ON ro.id = t.reseller_id LEFT JOIN ai_first_looks l ON l.ticket_id = t.id
 CROSS JOIN LATERAL (SELECT (t.state <> 'closed' AND EXISTS (
     SELECT 1 FROM alerts a JOIN sites s ON s.id = a.site_id JOIN hosting_accounts h ON h.id = s.account_id
     WHERE a.kind = 'site' AND a.ended_at IS NULL AND (h.id = t.project_id OR t.project_id IS NULL AND h.customer_id = t.customer_id)))::boolean AS down) d
@@ -109,15 +118,44 @@ WHERE (@state::text = '' OR t.state = @state) AND (@topic::text = '' OR t.topic 
     AND (sqlc.narg('taken_by')::uuid IS NULL OR t.taken_by = sqlc.narg('taken_by'))
     AND (sqlc.narg('customer_id')::uuid IS NULL OR t.customer_id = sqlc.narg('customer_id'))
     AND (sqlc.narg('id')::uuid IS NULL AND t.joined_into IS NULL OR t.id = sqlc.narg('id'))
+    -- With whom: all, the host, all resellers, or one of them.
+    AND (@desk::text = '' OR @desk = 'host' AND t.reseller_id IS NULL OR @desk = 'resellers' AND t.reseller_id IS NOT NULL)
+    AND (sqlc.narg('reseller_id')::uuid IS NULL OR t.reseller_id = sqlc.narg('reseller_id'))
     AND (@writer::text = '' OR EXISTS (SELECT 1 FROM ticket_writers x WHERE x.ticket_id = t.id AND x.email = @writer))
     AND (@words::text = '' OR t.number = upper(@words) OR strpos(lower(t.subject), lower(@words)) > 0 OR strpos(lower(COALESCE(o.name, '')), lower(@words)) > 0
         OR EXISTS (SELECT 1 FROM ticket_writers x WHERE x.ticket_id = t.id AND x.email = lower(@words))
-        OR EXISTS (SELECT 1 FROM ticket_messages m WHERE m.ticket_id = t.id AND to_tsvector('simple', m.body) @@ websearch_to_tsquery('simple', @words)))
+        OR EXISTS (SELECT 1 FROM ticket_messages m WHERE m.ticket_id = t.id AND (m.kind <> 'note' OR t.reseller_id IS NULL OR m.noted_by = t.reseller_id) AND to_tsvector('simple', m.body) @@ websearch_to_tsquery('simple', @words)))
 ORDER BY NOT @newest::boolean AND t.state <> 'open', CASE WHEN t.state = 'open' AND NOT @newest::boolean THEN NOT (t.on_top OR d.down) END, CASE WHEN t.state = 'open' AND NOT @newest::boolean THEN t.since END, t.changed_at DESC, t.id
 LIMIT @most::int OFFSET @skip::int;
 
 -- name: CountOpenTickets :one
-SELECT count(*) AS open, count(*) FILTER (WHERE taken_by = @user_id::uuid) AS mine FROM tickets WHERE state = 'open';
+-- Those that wait for the host, or for a reseller.
+SELECT count(*) AS open, count(*) FILTER (WHERE taken_by = @user_id::uuid) AS mine FROM tickets WHERE state = 'open' AND reseller_id IS NOT DISTINCT FROM sqlc.narg('reseller_id')::uuid;
+
+-- name: TicketReseller :one
+-- Whose people answer a ticket, or the one that it was joined into; NULL for the host.
+SELECT w.reseller_id FROM tickets t JOIN tickets w ON w.id = COALESCE(t.joined_into, t.id) WHERE t.id = @id;
+
+-- name: ResellerOfMessage :one
+SELECT t.reseller_id FROM ticket_messages m JOIN tickets t ON t.id = m.ticket_id WHERE m.id = @id;
+
+-- name: TicketsGoAlong :many
+-- What is not closed goes to whoever looks after the customer now. What somebody had begun there stays behind.
+WITH gone AS (
+    UPDATE tickets t SET reseller_id = o.reseller_id, taken_by = NULL, on_top = false FROM organizations o
+    WHERE o.id = t.customer_id AND t.customer_id = @customer_id::uuid AND (t.state <> 'closed' OR t.id = sqlc.narg('id')::uuid) AND t.reseller_id IS DISTINCT FROM o.reseller_id RETURNING t.id
+), begun AS (
+    DELETE FROM ticket_drafts d USING gone WHERE d.ticket_id = gone.id
+)
+SELECT id FROM gone;
+
+-- name: PassedOn :many
+-- With which tickets a reseller asked the host about one.
+SELECT p.id, p.number, p.state FROM tickets p JOIN tickets t ON t.id = p.passed_from WHERE t.id = @id AND p.customer_id = t.reseller_id ORDER BY p.created_at;
+
+-- name: PassedFrom :one
+-- About which one a reseller asks, as long as they answer it.
+SELECT t.id, t.number FROM tickets p JOIN tickets t ON t.id = p.passed_from WHERE p.id = @id AND t.reseller_id = p.customer_id;
 
 -- name: TicketPeople :many
 -- To whom the answers go, and whether they may read the ticket still.
@@ -125,7 +163,8 @@ SELECT u.id, u.name, u.email, (u.email_confirmed_at IS NOT NULL)::boolean AS con
 FROM ticket_people p JOIN users u ON u.id = p.user_id WHERE p.ticket_id = @ticket_id ORDER BY u.email;
 
 -- name: TicketsAfter :many
-SELECT id, number FROM tickets WHERE follows = @id::uuid ORDER BY created_at;
+-- Where the same people answer.
+SELECT a.id, a.number FROM tickets a JOIN tickets t ON t.id = a.follows WHERE t.id = @id::uuid AND (a.reseller_id IS NOT DISTINCT FROM t.reseller_id OR t.reseller_id IS NULL) ORDER BY a.created_at;
 
 -- name: SaveTicketDraft :exec
 INSERT INTO ticket_drafts (ticket_id, user_id, body, updated_at) VALUES (@ticket_id, @user_id, @body, @now)
@@ -158,7 +197,8 @@ SELECT * FROM support_mailboxes WHERE address = @address FOR UPDATE;
 -- name: AnswersGoTo :one
 -- The mailbox by which a ticket came, or else the one for its topic, or else any: of those that
 -- the customers of a brand write to, its own before one that is for all.
-SELECT m.address FROM support_mailboxes m WHERE m.brand_id IS NULL OR m.brand_id = @brand_id::uuid
+-- Customers of a reseller who has a brand do not read the host's.
+SELECT m.address FROM support_mailboxes m WHERE m.brand_id = @brand_id::uuid OR m.brand_id IS NULL AND NOT EXISTS (SELECT 1 FROM brands b WHERE b.id = @brand_id AND b.reseller_id IS NOT NULL)
 ORDER BY m.id IS DISTINCT FROM sqlc.narg('id')::uuid, m.brand_id IS NULL, m.topic <> @topic, m.address LIMIT 1;
 
 -- name: BrandOfTicket :one
@@ -289,7 +329,7 @@ VALUES (@ticket_id, 'customer', sqlc.narg('user_id'), @name, @body, @now, @sende
 
 -- name: InsertTicketRemark :exec
 -- Something that Innkeeper has to say to the staff.
-INSERT INTO ticket_messages (ticket_id, kind, name, body, at) VALUES (@ticket_id, 'note', 'Innkeeper', @body, @now);
+INSERT INTO ticket_messages (ticket_id, kind, name, body, at, noted_by) SELECT t.id, 'note', 'Innkeeper', @body, @now, t.reseller_id FROM tickets t WHERE t.id = @ticket_id;
 
 -- name: AddTicketWriter :exec
 INSERT INTO ticket_writers (ticket_id, email, name, added_at) VALUES (@ticket_id, @email, @name, @now) ON CONFLICT DO NOTHING;
@@ -297,7 +337,7 @@ INSERT INTO ticket_writers (ticket_id, email, name, added_at) VALUES (@ticket_id
 -- name: TicketWriters :many
 SELECT * FROM ticket_writers WHERE ticket_id = @ticket_id ORDER BY added_at, email;
 
--- name: RemoveTicketWriter :execrows
+-- name: RemoveTicketWriter :exec
 DELETE FROM ticket_writers WHERE ticket_id = @ticket_id AND email = @email;
 
 -- name: ShowMessagesOf :exec
@@ -306,6 +346,9 @@ UPDATE ticket_messages SET hidden = false WHERE ticket_id = @ticket_id AND sende
 
 -- name: SetTicketOwner :exec
 UPDATE tickets SET customer_id = @customer_id::uuid, language = @language WHERE id = @id;
+
+-- name: FirstTicketMessage :one
+SELECT * FROM ticket_messages WHERE ticket_id = @ticket_id AND kind <> 'note' ORDER BY position LIMIT 1;
 
 -- name: WritersToPeople :many
 -- Writers who are with the customer now read the ticket in their panel.
@@ -379,6 +422,7 @@ SELECT name, size, state, content FROM ticket_files WHERE message_id = @message_
 -- One's own that is not sent yet, or one in a message that one may read. The staff read all that was sent.
 SELECT f.state, f.content, f.picture, f.picture_type FROM ticket_files f LEFT JOIN ticket_messages m ON m.id = f.message_id
 WHERE f.id = @id AND (f.message_id IS NULL AND f.user_id = @user_id::uuid OR m.id IS NOT NULL AND (@staff::boolean
+    OR EXISTS (SELECT 1 FROM tickets t JOIN memberships b ON b.organization_id = t.reseller_id WHERE t.id = m.ticket_id AND b.user_id = @user_id::uuid)
     OR m.kind <> 'note' AND NOT m.hidden AND EXISTS (SELECT 1 FROM ticket_readers r WHERE r.ticket_id = m.ticket_id AND r.user_id = @user_id::uuid)));
 
 -- name: WaitingTicketFiles :many
@@ -404,7 +448,7 @@ SELECT (COALESCE((SELECT sum(octet_length(content) + COALESCE(octet_length(pictu
 UPDATE ticket_messages SET secret_sealed = @sealed, had_secret = true WHERE id = @id;
 
 -- name: TicketSecret :one
-SELECT m.secret_sealed, t.id AS ticket_id, t.number FROM ticket_messages m JOIN tickets t ON t.id = m.ticket_id WHERE m.id = @id AND m.secret_sealed IS NOT NULL;
+SELECT m.secret_sealed, t.id AS ticket_id, t.number, t.reseller_id FROM ticket_messages m JOIN tickets t ON t.id = m.ticket_id WHERE m.id = @id AND m.secret_sealed IS NOT NULL;
 
 -- name: BesideProjects :many
 -- A customer's projects, or the one alone that a ticket is about. That one comes first.
@@ -432,16 +476,16 @@ SELECT x.project_id::uuid AS project_id, x.project::text AS project, x.kind::tex
 SELECT id, name, ends_at, count(*) OVER () AS total FROM domains WHERE customer_id = @customer_id::uuid AND state NOT IN ('back', 'lost', 'ended') ORDER BY name LIMIT @most::int;
 
 -- name: ListSavedAnswers :many
-SELECT * FROM saved_answers ORDER BY language <> @language::text, lower(name), language;
+SELECT * FROM saved_answers WHERE reseller_id IS NOT DISTINCT FROM sqlc.narg('reseller_id')::uuid ORDER BY language <> @language::text, lower(name), language;
 
 -- name: AddSavedAnswer :one
-INSERT INTO saved_answers (name, language, body, updated_at) VALUES (@name, @language, @body, @now) RETURNING id;
+INSERT INTO saved_answers (name, language, body, updated_at, reseller_id) VALUES (@name, @language, @body, @now, sqlc.narg('reseller_id')) RETURNING id;
 
 -- name: ChangeSavedAnswer :execrows
-UPDATE saved_answers SET name = @name, language = @language, body = @body, updated_at = @now WHERE id = @id;
+UPDATE saved_answers SET name = @name, language = @language, body = @body, updated_at = @now WHERE id = @id AND reseller_id IS NOT DISTINCT FROM sqlc.narg('reseller_id')::uuid;
 
 -- name: DeleteSavedAnswer :execrows
-DELETE FROM saved_answers WHERE id = @id;
+DELETE FROM saved_answers WHERE id = @id AND reseller_id IS NOT DISTINCT FROM sqlc.narg('reseller_id')::uuid;
 
 -- name: GetTicket :one
 -- Of one that was joined into another one, that one.

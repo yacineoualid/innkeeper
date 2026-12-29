@@ -232,13 +232,13 @@ var resellerPermissions = map[string][]string{
 	CustomerOwner: {
 		PermHostingRead, PermHostingManage, PermBackupsTake, PermProjectsRead, PermProjectsManage, PermProjectsMake,
 		PermCustomersRead, PermCustomersManage, PermPeopleRead, PermPeopleManage, PermPlansRead, PermPlansManage,
-		PermBrandsManage,
+		PermBrandsManage, PermSupportRead, PermSupportAnswer,
 	},
 	CustomerMember: {
 		PermHostingRead, PermHostingManage, PermBackupsTake, PermProjectsRead, PermProjectsManage, PermProjectsMake,
-		PermCustomersRead, PermCustomersManage, PermPeopleRead, PermPlansRead,
+		PermCustomersRead, PermCustomersManage, PermPeopleRead, PermPlansRead, PermSupportRead, PermSupportAnswer,
 	},
-	CustomerReadOnly: {PermHostingRead, PermProjectsRead, PermCustomersRead, PermPeopleRead, PermPlansRead},
+	CustomerReadOnly: {PermHostingRead, PermProjectsRead, PermCustomersRead, PermPeopleRead, PermPlansRead, PermSupportRead},
 }
 
 // ResellerPermissions returns what a role in a reseller grants with its customers.

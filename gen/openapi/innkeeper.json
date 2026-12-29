@@ -9996,6 +9996,22 @@
        "format": "int64",
        "minimum": 0
       }
+     },
+     {
+      "name": "resellerId",
+      "in": "query",
+      "description": "Those that this reseller's people answer. A reseller's people have to name it, or a customer of theirs.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "ofResellers",
+      "in": "query",
+      "description": "Those that resellers answer, for the staff. Without this, a reseller or a customer, the staff get those that they answer themselves.",
+      "schema": {
+       "type": "boolean"
+      }
      }
     ],
     "responses": {
@@ -10191,11 +10207,29 @@
             "$ref": "#/components/schemas/TicketMessage"
            }
           },
+          "passedFrom": {
+           "$ref": "#/components/schemas/TicketName",
+           "description": "About which one a reseller asks here, if they still answer that."
+          },
+          "passedOn": {
+           "type": "array",
+           "description": "With which tickets the reseller asked the host about this one.",
+           "items": {
+            "$ref": "#/components/schemas/PassedTicket"
+           }
+          },
           "people": {
            "type": "array",
            "description": "To whom an answer goes.",
            "items": {
             "$ref": "#/components/schemas/TicketPerson"
+           }
+          },
+          "takers": {
+           "type": "array",
+           "description": "Who can look after it, if a reseller's people answer it. The host's staff are in TeamService.",
+           "items": {
+            "$ref": "#/components/schemas/TicketTaker"
            }
           },
           "ticket": {
@@ -10383,7 +10417,7 @@
     "tags": [
      "Tickets"
     ],
-    "summary": "Closes a ticket, or has it wait for the host again",
+    "summary": "Closes a ticket, or has it wait for whoever answers again",
     "x-innkeeper-needs": {
      "area": "tickets",
      "level": "see and change",
@@ -15079,6 +15113,21 @@
      }
     }
    },
+   "PassedTicket": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "number": {
+      "type": "string"
+     },
+     "state": {
+      "$ref": "#/components/schemas/TicketState",
+      "description": "As the reseller sees it: answered, if it waits for them."
+     }
+    }
+   },
    "PathRoute": {
     "type": "object",
     "description": "PathRoute sends a path prefix of a site to a web app or a container app. The path reaches the app as it is.",
@@ -17647,7 +17696,8 @@
       "description": "A site of the project, or of the customer, is down at this moment."
      },
      "firstLook": {
-      "$ref": "#/components/schemas/FirstLook"
+      "$ref": "#/components/schemas/FirstLook",
+      "description": "For the staff alone: what their model says does not go to resellers. Only programs of the host get this."
      },
      "id": {
       "type": "string"
@@ -17664,6 +17714,13 @@
       "description": "Somebody has put it on top."
      },
      "projectId": {
+      "type": "string"
+     },
+     "resellerId": {
+      "type": "string",
+      "description": "Whose people answer it, if it is not the host's staff: the reseller's who looks after the customer."
+     },
+     "resellerName": {
       "type": "string"
      },
      "sender": {
@@ -17882,6 +17939,17 @@
      "TICKET_STATE_ANSWERED",
      "TICKET_STATE_CLOSED"
     ]
+   },
+   "TicketTaker": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "userId": {
+      "type": "string"
+     }
+    }
    },
    "TicketTopic": {
     "type": "string",

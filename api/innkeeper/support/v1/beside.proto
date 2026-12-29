@@ -15,6 +15,7 @@ service BesideService {
   rpc ReadBeside(ReadBesideRequest) returns (ReadBesideResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "support.read";
+    option (innkeeper.options.v1.resellers) = true;
   }
 
   // ReadBesideJobs returns which scheduled jobs failed in the last day. It asks the projects' servers, so
@@ -22,37 +23,43 @@ service BesideService {
   rpc ReadBesideJobs(ReadBesideJobsRequest) returns (ReadBesideJobsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "support.read";
+    option (innkeeper.options.v1.resellers) = true;
   }
 
   // JoinTickets puts all of a ticket into another one of the same customer. Its number and its links
   // lead there afterwards. That cannot be undone.
   rpc JoinTickets(JoinTicketsRequest) returns (JoinTicketsResponse) {
     option (innkeeper.options.v1.permission) = "support.answer";
+    option (innkeeper.options.v1.resellers) = true;
   }
 
   // AnswerTogether gives the same answer in several tickets. Each gets it as its own. Those in which
   // somebody has written meanwhile get none.
   rpc AnswerTogether(AnswerTogetherRequest) returns (AnswerTogetherResponse) {
     option (innkeeper.options.v1.permission) = "support.answer";
+    option (innkeeper.options.v1.resellers) = true;
   }
 
   rpc ListSavedAnswers(ListSavedAnswersRequest) returns (ListSavedAnswersResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "support.read";
+    option (innkeeper.options.v1.resellers) = true;
   }
 
   // SaveSavedAnswer adds one, or changes one that has an ID.
   rpc SaveSavedAnswer(SaveSavedAnswerRequest) returns (SaveSavedAnswerResponse) {
     option (innkeeper.options.v1.permission) = "support.answer";
+    option (innkeeper.options.v1.resellers) = true;
   }
 
   rpc DeleteSavedAnswer(DeleteSavedAnswerRequest) returns (DeleteSavedAnswerResponse) {
     option (innkeeper.options.v1.permission) = "support.answer";
+    option (innkeeper.options.v1.resellers) = true;
   }
 }
 
 message ReadBesideRequest {
-  string ticket_id = 1;
+  string ticket_id = 1 [(innkeeper.options.v1.names) = NAMES_TICKET];
 }
 
 message ReadBesideResponse {
@@ -74,7 +81,7 @@ message ReadBesideResponse {
 }
 
 message ReadBesideJobsRequest {
-  string ticket_id = 1;
+  string ticket_id = 1 [(innkeeper.options.v1.names) = NAMES_TICKET];
 }
 
 message ReadBesideJobsResponse {
@@ -123,16 +130,16 @@ message BesideBill {
 
 message JoinTicketsRequest {
   // The one that goes away.
-  string from_id = 1;
-  string into_id = 2;
+  string from_id = 1 [(innkeeper.options.v1.names) = NAMES_TICKET];
+  string into_id = 2 [(innkeeper.options.v1.names) = NAMES_TICKET];
 }
 
 message JoinTicketsResponse {}
 
 message TicketSeen {
-  string ticket_id = 1;
+  string ticket_id = 1 [(innkeeper.options.v1.names) = NAMES_TICKET];
   // The last message that the caller has seen.
-  string seen_id = 2;
+  string seen_id = 2 [(innkeeper.options.v1.names) = NAMES_PART];
 }
 
 message AnswerTogetherRequest {
@@ -152,7 +159,7 @@ message AnswerTogetherResponse {
 // SavedAnswer is one that the staff write often. These words are replaced: {name} by whoever asked,
 // {customer}, {number} by the ticket's, and {project}.
 message SavedAnswer {
-  string id = 1;
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_PART];
   string name = 2;
   // "en" or "de".
   string language = 3;
@@ -161,7 +168,9 @@ message SavedAnswer {
 
 message ListSavedAnswersRequest {
   // Fills in the words for this ticket. Empty for the answers as they were saved.
-  string ticket_id = 1;
+  string ticket_id = 1 [(innkeeper.options.v1.names) = NAMES_TICKET];
+  // Whose answers; empty for those of whoever answers the ticket, or for the host's.
+  string reseller_id = 2 [(innkeeper.options.v1.names) = NAMES_RESELLER];
 }
 
 message ListSavedAnswersResponse {
@@ -170,6 +179,8 @@ message ListSavedAnswersResponse {
 
 message SaveSavedAnswerRequest {
   SavedAnswer answer = 1;
+  // Whose it is; empty for the host's.
+  string reseller_id = 2 [(innkeeper.options.v1.names) = NAMES_RESELLER];
 }
 
 message SaveSavedAnswerResponse {
@@ -177,7 +188,8 @@ message SaveSavedAnswerResponse {
 }
 
 message DeleteSavedAnswerRequest {
-  string id = 1;
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_PART];
+  string reseller_id = 2 [(innkeeper.options.v1.names) = NAMES_RESELLER];
 }
 
 message DeleteSavedAnswerResponse {}

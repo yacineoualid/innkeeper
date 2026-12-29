@@ -110,11 +110,18 @@ func staffNotice(n news, url string) (subject, text string) {
 	if n.customer != "" && n.customer != n.name {
 		who = fmt.Sprintf("%s of %s", n.name, n.customer)
 	}
-	subject = fmt.Sprintf("Innkeeper: %s asks: %s", who, t.Subject)
+	from := "Innkeeper: "
+	if t.ResellerID != nil {
+		from = "" // they know their host by another name
+	}
+	subject = fmt.Sprintf("%s%s asks: %s", from, who, t.Subject)
 	first := fmt.Sprintf("%s has asked for help. The ticket has the number %s.", who, t.Number)
 	if !n.isNew {
-		subject = fmt.Sprintf("Innkeeper: %s has answered: %s", who, t.Subject)
+		subject = fmt.Sprintf("%s%s has answered: %s", from, who, t.Subject)
 		first = fmt.Sprintf("%s has written something in the ticket %s.", who, t.Number)
+	}
+	if t.PassedFrom != nil {
+		first += " It is about something that a customer of theirs has asked."
 	}
 	if n.sender != "" {
 		first += fmt.Sprintf(" It came by email from %s.", n.sender)

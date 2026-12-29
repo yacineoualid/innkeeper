@@ -530,6 +530,9 @@ func (s *Service) ReadTicketSecret(ctx context.Context, req *supportv1.ReadTicke
 		if err != nil {
 			return err
 		}
+		if err := answers(ctx, db.Ticket{ResellerID: r.ResellerID}); err != nil {
+			return err
+		}
 		secret, err := s.cfg.Keyring.Open(r.SecretSealed, secretAAD(id))
 		if err != nil {
 			return fmt.Errorf("open what is secret: %w", err)

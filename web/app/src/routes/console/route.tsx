@@ -11,7 +11,7 @@ import { UserMenu } from "../../components/UserMenu.tsx";
 import { useAi } from "../../lib/ai.ts";
 import { consoleNav, resellerNav } from "../../lib/nav.ts";
 import { can, isStaff, Permission, useCurrentUser } from "../../lib/session.ts";
-import { useInstallation } from "../../lib/setup.ts";
+import { Feature, useInstallation } from "../../lib/setup.ts";
 import { resellersOf, SideProvider, useSide } from "../../lib/side.tsx";
 import { useWaitingTickets } from "../../lib/support.ts";
 
@@ -35,7 +35,7 @@ function Frame() {
   const path = useLocation({ select: (l) => l.pathname });
   const user = useCurrentUser().data;
   const ai = useAi(user);
-  const tickets = useWaitingTickets(user);
+  const tickets = useWaitingTickets(user, side);
   return (
     <SignedIn area="/console">
       {(me) =>
@@ -43,7 +43,11 @@ function Frame() {
           <StepUpProvider>
             <AreaShell
               area="Your customers"
-              nav={resellerNav(side)}
+              nav={resellerNav(
+                side,
+                installation.data?.features.includes(Feature.Support),
+                tickets,
+              )}
               account={<UserMenu user={me.user} accountPage="/console/account" />}
               brief
             >

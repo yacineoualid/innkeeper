@@ -53,7 +53,7 @@ SELECT (CASE WHEN $1::boolean THEN $2::date ELSE date_trunc('month', t.created_a
 FROM tickets t
 JOIN LATERAL (SELECT m.kind, m.sender FROM ticket_messages m WHERE m.ticket_id = t.id ORDER BY m.position LIMIT 1) f ON true
 LEFT JOIN LATERAL (SELECT max(m.at) AS at FROM ticket_messages m WHERE m.ticket_id = t.id AND m.kind = 'staff') l ON true
-WHERE t.created_at >= $2::date
+WHERE t.created_at >= $2::date AND t.reseller_id IS NULL
 GROUP BY 1 ORDER BY 1
 `
 
@@ -83,7 +83,7 @@ type SupportByMonthRow struct {
 // How the support desk does, for the team and not for each person (ADR-0058).
 // Tickets by the month in which they began, or all as one, which is in the month since which they
 // are read. The first message says who began it. One that was joined into another has no messages any
-// more, so it is not among them.
+// more, so it is not among them, and neither is what a reseller answers.
 func (q *Queries) SupportByMonth(ctx context.Context, arg SupportByMonthParams) ([]SupportByMonthRow, error) {
 	rows, err := q.db.Query(ctx, supportByMonth, arg.Whole, arg.Since)
 	if err != nil {

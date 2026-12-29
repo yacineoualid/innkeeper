@@ -98,3 +98,7 @@ SELECT * FROM organizations WHERE reseller_id = @reseller_id::uuid ORDER BY lowe
 
 -- name: SetResellerOfCustomer :exec
 UPDATE organizations SET reseller_id = sqlc.narg('reseller_id') WHERE id = @id;
+
+-- name: PeopleOfReseller :many
+-- Who works there, and as what.
+SELECT u.id, u.name, m.role FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.organization_id = @reseller_id AND u.disabled_at IS NULL ORDER BY u.name, u.id;

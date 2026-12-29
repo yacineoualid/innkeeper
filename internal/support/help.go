@@ -180,6 +180,15 @@ func (s *Service) ReadMyTicket(ctx context.Context, req *supportv1.ReadMyTicketR
 			Files: files[m.ID], LeftOut: m.LeftOut, HadSecret: m.HadSecret, SecretThere: m.SecretSealed != nil,
 		})
 	}
+	if r.Ticket.PassedFrom != nil {
+		from, err := q.PassedFrom(ctx, id)
+		if err != nil && !store.IsNotFound(err) {
+			return nil, s.fail(ctx, "read about which ticket a reseller asks", err)
+		}
+		if err == nil {
+			out.PassedFrom = &supportv1.TicketName{Id: from.ID.String(), Number: from.Number}
+		}
+	}
 	if r.Ticket.Follows != nil {
 		before, err := q.MyTicket(ctx, db.MyTicketParams{ID: *r.Ticket.Follows, UserID: p.UserID})
 		if err != nil && !store.IsNotFound(err) {
@@ -416,6 +425,9 @@ func (s *Service) AnswerMyTicket(ctx context.Context, req *supportv1.AnswerMyTic
 			}}
 			t, err = s.asked(ctx, tx, q, a, p)
 			out.Id = t.ID.String()
+			return err
+		}
+		if err := arrives(ctx, q, &t); err != nil {
 			return err
 		}
 		out.Id = t.ID.String()

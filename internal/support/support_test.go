@@ -83,6 +83,10 @@ func newHarness(t *testing.T) *harness {
 			h.told = append(h.told, fmt.Sprintf("%s %s\n%s\n%s", h.names[to], k, subject, text))
 			return true, nil
 		},
+		TellReseller: func(_ context.Context, _ pgx.Tx, _ *db.Queries, reseller, to uuid.UUID, k notices.Kind, subject, text string) (bool, error) {
+			h.told = append(h.told, fmt.Sprintf("%s: %s %s\n%s\n%s", h.names[reseller], h.names[to], k, subject, text))
+			return true, nil
+		},
 		Publish: func(_ context.Context, _ pgx.Tx, e jobs.Event) error {
 			h.mu.Lock()
 			defer h.mu.Unlock()
