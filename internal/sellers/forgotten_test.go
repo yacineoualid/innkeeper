@@ -129,6 +129,8 @@ var ofAll = map[string]string{
 	"AnyShopOpen": "of the servers",
 	// A map by the ID of a product, for whoever has these IDs.
 	"ProductWordsIn": "by product",
+	// Of one product, or one voucher.
+	"OrderedWith": "by one of two",
 }
 
 // TestQueriesNameTheSeller: a query about money says whose, or is about something that is one seller's.
@@ -136,8 +138,9 @@ func TestQueriesNameTheSeller(t *testing.T) {
 	about := regexp.MustCompile(`\b(?:FROM|JOIN|UPDATE|INTO)\s+(?:` + strings.Join(aboutMoney, "|") + `)\b`)
 	comment := regexp.MustCompile(`--[^\n]*`)
 	// One row, or those of a thing whose ID is there: a bill, a customer, an account with Stripe. What is
-	// inserted names such a thing, too, or else its column would be empty.
-	named := regexp.MustCompile(`\b\w*(?:id|key|token|number|link_hash|name)\s*=\s*(?:@|sqlc\.n?arg|\$\d|ANY)|\bINSERT INTO\b`)
+	// inserted names such a thing, too, or else its column would be empty. An ID that can be left out names
+	// nothing.
+	named := regexp.MustCompile(`\b\w*(?:id|key|token|number|link_hash|name)\s*=\s*(?:@|\$\d|ANY)|\bINSERT INTO\b`)
 	files, err := filepath.Glob(filepath.Join(root, "internal/store/queries/*.sql"))
 	if err != nil || len(files) < 60 {
 		t.Fatalf("%d files, %v", len(files), err)

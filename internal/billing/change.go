@@ -140,7 +140,7 @@ func (s *Service) choice(ctx context.Context, q *db.Queries, h having, r db.Livi
 // targets are what something can become: other hosting for hosting, another plan for a reseller, and for
 // the rest another period of the same.
 func targets(ctx context.Context, q *db.Queries, h having, r db.LivingSubscriptionsRow, staff bool) ([]target, error) {
-	ask := db.PricesToChangeToParams{Currency: r.ProductPrice.Currency, Kind: r.Kind, Shelves: []string{"on_sale"}}
+	ask := db.PricesToChangeToParams{SellerID: h.deal.Seller.ID, Currency: r.ProductPrice.Currency, Kind: r.Kind, Shelves: []string{"on_sale"}}
 	if staff {
 		ask.Shelves = append(ask.Shelves, "on_request")
 	}

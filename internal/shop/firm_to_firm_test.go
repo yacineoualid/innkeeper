@@ -55,9 +55,23 @@ func TestFromFirmToFirm(t *testing.T) {
 		return n
 	}
 
+	// What they have can become something of the same firm, and nothing of the other.
+	can, err := h.billing.ListChoices(one.ctx, &billingv1.ListChoicesRequest{CustomerId: zoe.id, SubscriptionId: one.contract("Zoe")})
+	h.ok("list what it can become", err)
+	if len(can.GetChoices()) == 0 {
+		t.Error("it can become nothing")
+	}
+	for _, c := range can.GetChoices() {
+		if of := h.one(`SELECT p.seller_id FROM product_prices c JOIN products p ON p.id = c.product_id WHERE c.id = $1`, c.GetPrice().GetId()); of != one.id {
+			t.Errorf("it can become %s of another firm", c.GetProductName())
+		}
+	}
+	_, err = h.billing.ChangeSubscription(one.ctx, &billingv1.ChangeSubscriptionRequest{CustomerId: zoe.id, SubscriptionId: one.contract("Zoe"), PriceId: two.yearly, AtOnce: true})
+	h.code("have it become something of the other firm", err, connect.CodeFailedPrecondition, "")
+
 	h.code("go with a product", goes(two.at.ID), connect.CodeFailedPrecondition, "still has a product")
 	h.pass(5)
-	_, err := h.billing.EndSubscription(one.ctx, &billingv1.EndSubscriptionRequest{CustomerId: zoe.id, SubscriptionId: one.contract("Zoe"), KeepProject: true})
+	_, err = h.billing.EndSubscription(one.ctx, &billingv1.EndSubscriptionRequest{CustomerId: zoe.id, SubscriptionId: one.contract("Zoe"), KeepProject: true})
 	h.ok("end what they have", err)
 	if credit() <= 0 {
 		t.Fatalf("their credit is %d after what they had ended early", credit())
