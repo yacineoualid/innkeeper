@@ -11,13 +11,100 @@ import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { NewPasskeys } from "../../brand/v1/brand_pb";
 import { file_innkeeper_brand_v1_brand } from "../../brand/v1/brand_pb";
 import { file_innkeeper_options_v1_options } from "../../options/v1/options_pb";
+import type { Limit } from "../../plan/v1/plan_pb";
+import { file_innkeeper_plan_v1_plan } from "../../plan/v1/plan_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file innkeeper/reseller/v1/reseller.proto.
  */
 export const file_innkeeper_reseller_v1_reseller: GenFile = /*@__PURE__*/
-  fileDesc("CiRpbm5rZWVwZXIvcmVzZWxsZXIvdjEvcmVzZWxsZXIucHJvdG8SFWlubmtlZXBlci5yZXNlbGxlci52MSJ0CghSZXNlbGxlchIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEikKBXNpbmNlGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIRCgljdXN0b21lcnMYBCABKAUSEAoIcHJvamVjdHMYBSABKAUiFgoUTGlzdFJlc2VsbGVyc1JlcXVlc3QiSwoVTGlzdFJlc2VsbGVyc1Jlc3BvbnNlEjIKCXJlc2VsbGVycxgBIAMoCzIfLmlubmtlZXBlci5yZXNlbGxlci52MS5SZXNlbGxlciIwChNNYWtlUmVzZWxsZXJSZXF1ZXN0EhkKC2N1c3RvbWVyX2lkGAEgASgJQgSY9BgNIkkKFE1ha2VSZXNlbGxlclJlc3BvbnNlEjEKCHJlc2VsbGVyGAEgASgLMh8uaW5ua2VlcGVyLnJlc2VsbGVyLnYxLlJlc2VsbGVyIiYKEkVuZFJlc2VsbGVyUmVxdWVzdBIQCgJpZBgBIAEoCUIEmPQYFCIVChNFbmRSZXNlbGxlclJlc3BvbnNlIk0KFEdpdmVDdXN0b21lcnNSZXF1ZXN0EhoKDGN1c3RvbWVyX2lkcxgBIAMoCUIEmPQYDRIZCgtyZXNlbGxlcl9pZBgCIAEoCUIEmPQYFCJQChVHaXZlQ3VzdG9tZXJzUmVzcG9uc2USNwoJY3VzdG9tZXJzGAEgAygLMiQuaW5ua2VlcGVyLnJlc2VsbGVyLnYxLkdpdmVuQ3VzdG9tZXIicQoNR2l2ZW5DdXN0b21lchIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEg8KB3Byb2JsZW0YAyABKAkSNQoMbmV3X3Bhc3NrZXlzGAQgASgLMh8uaW5ua2VlcGVyLmJyYW5kLnYxLk5ld1Bhc3NrZXlzMqAECg9SZXNlbGxlclNlcnZpY2USgQEKDUxpc3RSZXNlbGxlcnMSKy5pbm5rZWVwZXIucmVzZWxsZXIudjEuTGlzdFJlc2VsbGVyc1JlcXVlc3QaLC5pbm5rZWVwZXIucmVzZWxsZXIudjEuTGlzdFJlc2VsbGVyc1Jlc3BvbnNlIhWQAgHS8xgOY3VzdG9tZXJzLnJlYWQSgQEKDE1ha2VSZXNlbGxlchIqLmlubmtlZXBlci5yZXNlbGxlci52MS5NYWtlUmVzZWxsZXJSZXF1ZXN0GisuaW5ua2VlcGVyLnJlc2VsbGVyLnYxLk1ha2VSZXNlbGxlclJlc3BvbnNlIhjS8xgQY3VzdG9tZXJzLm1hbmFnZdjzGAESfgoLRW5kUmVzZWxsZXISKS5pbm5rZWVwZXIucmVzZWxsZXIudjEuRW5kUmVzZWxsZXJSZXF1ZXN0GiouaW5ua2VlcGVyLnJlc2VsbGVyLnYxLkVuZFJlc2VsbGVyUmVzcG9uc2UiGNLzGBBjdXN0b21lcnMubWFuYWdl2PMYARKEAQoNR2l2ZUN1c3RvbWVycxIrLmlubmtlZXBlci5yZXNlbGxlci52MS5HaXZlQ3VzdG9tZXJzUmVxdWVzdBosLmlubmtlZXBlci5yZXNlbGxlci52MS5HaXZlQ3VzdG9tZXJzUmVzcG9uc2UiGNLzGBBjdXN0b21lcnMubWFuYWdl2PMYAULrAQoZY29tLmlubmtlZXBlci5yZXNlbGxlci52MUINUmVzZWxsZXJQcm90b1ABWklnaXRodWIuY29tL3lhY2luZW91YWxpZC9pbm5rZWVwZXIvZ2VuL2dvL2lubmtlZXBlci9yZXNlbGxlci92MTtyZXNlbGxlcnYxogIDSVJYqgIVSW5ua2VlcGVyLlJlc2VsbGVyLlYxygIVSW5ua2VlcGVyXFJlc2VsbGVyXFYx4gIhSW5ua2VlcGVyXFJlc2VsbGVyXFYxXEdQQk1ldGFkYXRh6gIXSW5ua2VlcGVyOjpSZXNlbGxlcjo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_innkeeper_brand_v1_brand, file_innkeeper_options_v1_options]);
+  fileDesc("CiRpbm5rZWVwZXIvcmVzZWxsZXIvdjEvcmVzZWxsZXIucHJvdG8SFWlubmtlZXBlci5yZXNlbGxlci52MSKfAgoMUmVzZWxsZXJQbGFuEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSFgoJY3VzdG9tZXJzGAQgASgNSACIAQESFQoIcHJvamVjdHMYBSABKA1IAYgBARIXCgpkaXNrX2J5dGVzGAYgASgESAKIAQESFAoMcHJvbWlzZV9tb3JlGAcgASgIEhcKD2xhcmdlc3RfcGxhbl9pZBgIIAEoCRIZChFsYXJnZXN0X3BsYW5fbmFtZRgJIAEoCRIRCglvd25fYnJhbmQYCiABKAgSEQoJcmVzZWxsZXJzGAsgASgNQgwKCl9jdXN0b21lcnNCCwoJX3Byb2plY3RzQg0KC19kaXNrX2J5dGVzIvMBCghSZXNlbGxlchIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEikKBXNpbmNlGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIRCgljdXN0b21lcnMYBCABKAUSEAoIcHJvamVjdHMYBSABKAUSFgoOcHJvbWlzZWRfYnl0ZXMYBiABKAQSEgoKdXNlZF9ieXRlcxgHIAEoBBIeChZwcm9qZWN0c193aXRob3V0X2xpbWl0GAggASgFEjEKBHBsYW4YCSABKAsyIy5pbm5rZWVwZXIucmVzZWxsZXIudjEuUmVzZWxsZXJQbGFuIicKE1JlYWRSZXNlbGxlclJlcXVlc3QSEAoCaWQYASABKAlCBJj0GBQidAoUUmVhZFJlc2VsbGVyUmVzcG9uc2USMQoIcmVzZWxsZXIYASABKAsyHy5pbm5rZWVwZXIucmVzZWxsZXIudjEuUmVzZWxsZXISKQoHbGFyZ2VzdBgCIAMoCzIYLmlubmtlZXBlci5wbGFuLnYxLkxpbWl0IkEKFlNldFJlc2VsbGVyUGxhblJlcXVlc3QSEAoCaWQYASABKAlCBJj0GBQSFQoHcGxhbl9pZBgCIAEoCUIEmPQYDCJMChdTZXRSZXNlbGxlclBsYW5SZXNwb25zZRIxCghyZXNlbGxlchgBIAEoCzIfLmlubmtlZXBlci5yZXNlbGxlci52MS5SZXNlbGxlciIaChhMaXN0UmVzZWxsZXJQbGFuc1JlcXVlc3QiTwoZTGlzdFJlc2VsbGVyUGxhbnNSZXNwb25zZRIyCgVwbGFucxgBIAMoCzIjLmlubmtlZXBlci5yZXNlbGxlci52MS5SZXNlbGxlclBsYW4iTAoXU2F2ZVJlc2VsbGVyUGxhblJlcXVlc3QSMQoEcGxhbhgBIAEoCzIjLmlubmtlZXBlci5yZXNlbGxlci52MS5SZXNlbGxlclBsYW4iTQoYU2F2ZVJlc2VsbGVyUGxhblJlc3BvbnNlEjEKBHBsYW4YASABKAsyIy5pbm5rZWVwZXIucmVzZWxsZXIudjEuUmVzZWxsZXJQbGFuIi0KGVJlbW92ZVJlc2VsbGVyUGxhblJlcXVlc3QSEAoCaWQYASABKAlCBJj0GAwiHAoaUmVtb3ZlUmVzZWxsZXJQbGFuUmVzcG9uc2UiFgoUTGlzdFJlc2VsbGVyc1JlcXVlc3QiSwoVTGlzdFJlc2VsbGVyc1Jlc3BvbnNlEjIKCXJlc2VsbGVycxgBIAMoCzIfLmlubmtlZXBlci5yZXNlbGxlci52MS5SZXNlbGxlciJHChNNYWtlUmVzZWxsZXJSZXF1ZXN0EhkKC2N1c3RvbWVyX2lkGAEgASgJQgSY9BgNEhUKB3BsYW5faWQYAiABKAlCBJj0GAwiSQoUTWFrZVJlc2VsbGVyUmVzcG9uc2USMQoIcmVzZWxsZXIYASABKAsyHy5pbm5rZWVwZXIucmVzZWxsZXIudjEuUmVzZWxsZXIiJgoSRW5kUmVzZWxsZXJSZXF1ZXN0EhAKAmlkGAEgASgJQgSY9BgUIhUKE0VuZFJlc2VsbGVyUmVzcG9uc2UiTQoUR2l2ZUN1c3RvbWVyc1JlcXVlc3QSGgoMY3VzdG9tZXJfaWRzGAEgAygJQgSY9BgNEhkKC3Jlc2VsbGVyX2lkGAIgASgJQgSY9BgUIlAKFUdpdmVDdXN0b21lcnNSZXNwb25zZRI3CgljdXN0b21lcnMYASADKAsyJC5pbm5rZWVwZXIucmVzZWxsZXIudjEuR2l2ZW5DdXN0b21lciJxCg1HaXZlbkN1c3RvbWVyEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDwoHcHJvYmxlbRgDIAEoCRI1CgxuZXdfcGFzc2tleXMYBCABKAsyHy5pbm5rZWVwZXIuYnJhbmQudjEuTmV3UGFzc2tleXMy0AkKD1Jlc2VsbGVyU2VydmljZRKBAQoNTGlzdFJlc2VsbGVycxIrLmlubmtlZXBlci5yZXNlbGxlci52MS5MaXN0UmVzZWxsZXJzUmVxdWVzdBosLmlubmtlZXBlci5yZXNlbGxlci52MS5MaXN0UmVzZWxsZXJzUmVzcG9uc2UiFZACAdLzGA5jdXN0b21lcnMucmVhZBKCAQoMUmVhZFJlc2VsbGVyEiouaW5ua2VlcGVyLnJlc2VsbGVyLnYxLlJlYWRSZXNlbGxlclJlcXVlc3QaKy5pbm5rZWVwZXIucmVzZWxsZXIudjEuUmVhZFJlc2VsbGVyUmVzcG9uc2UiGZACAdLzGA5jdXN0b21lcnMucmVhZPDzGAESgQEKDE1ha2VSZXNlbGxlchIqLmlubmtlZXBlci5yZXNlbGxlci52MS5NYWtlUmVzZWxsZXJSZXF1ZXN0GisuaW5ua2VlcGVyLnJlc2VsbGVyLnYxLk1ha2VSZXNlbGxlclJlc3BvbnNlIhjS8xgQY3VzdG9tZXJzLm1hbmFnZdjzGAESfgoLRW5kUmVzZWxsZXISKS5pbm5rZWVwZXIucmVzZWxsZXIudjEuRW5kUmVzZWxsZXJSZXF1ZXN0GiouaW5ua2VlcGVyLnJlc2VsbGVyLnYxLkVuZFJlc2VsbGVyUmVzcG9uc2UiGNLzGBBjdXN0b21lcnMubWFuYWdl2PMYARKGAQoPU2V0UmVzZWxsZXJQbGFuEi0uaW5ua2VlcGVyLnJlc2VsbGVyLnYxLlNldFJlc2VsbGVyUGxhblJlcXVlc3QaLi5pbm5rZWVwZXIucmVzZWxsZXIudjEuU2V0UmVzZWxsZXJQbGFuUmVzcG9uc2UiFNLzGBBjdXN0b21lcnMubWFuYWdlEoQBCg1HaXZlQ3VzdG9tZXJzEisuaW5ua2VlcGVyLnJlc2VsbGVyLnYxLkdpdmVDdXN0b21lcnNSZXF1ZXN0GiwuaW5ua2VlcGVyLnJlc2VsbGVyLnYxLkdpdmVDdXN0b21lcnNSZXNwb25zZSIY0vMYEGN1c3RvbWVycy5tYW5hZ2XY8xgBEokBChFMaXN0UmVzZWxsZXJQbGFucxIvLmlubmtlZXBlci5yZXNlbGxlci52MS5MaXN0UmVzZWxsZXJQbGFuc1JlcXVlc3QaMC5pbm5rZWVwZXIucmVzZWxsZXIudjEuTGlzdFJlc2VsbGVyUGxhbnNSZXNwb25zZSIRkAIB0vMYCnBsYW5zLnJlYWQShQEKEFNhdmVSZXNlbGxlclBsYW4SLi5pbm5rZWVwZXIucmVzZWxsZXIudjEuU2F2ZVJlc2VsbGVyUGxhblJlcXVlc3QaLy5pbm5rZWVwZXIucmVzZWxsZXIudjEuU2F2ZVJlc2VsbGVyUGxhblJlc3BvbnNlIhDS8xgMcGxhbnMubWFuYWdlEosBChJSZW1vdmVSZXNlbGxlclBsYW4SMC5pbm5rZWVwZXIucmVzZWxsZXIudjEuUmVtb3ZlUmVzZWxsZXJQbGFuUmVxdWVzdBoxLmlubmtlZXBlci5yZXNlbGxlci52MS5SZW1vdmVSZXNlbGxlclBsYW5SZXNwb25zZSIQ0vMYDHBsYW5zLm1hbmFnZULrAQoZY29tLmlubmtlZXBlci5yZXNlbGxlci52MUINUmVzZWxsZXJQcm90b1ABWklnaXRodWIuY29tL3lhY2luZW91YWxpZC9pbm5rZWVwZXIvZ2VuL2dvL2lubmtlZXBlci9yZXNlbGxlci92MTtyZXNlbGxlcnYxogIDSVJYqgIVSW5ua2VlcGVyLlJlc2VsbGVyLlYxygIVSW5ua2VlcGVyXFJlc2VsbGVyXFYx4gIhSW5ua2VlcGVyXFJlc2VsbGVyXFYxXEdQQk1ldGFkYXRh6gIXSW5ua2VlcGVyOjpSZXNlbGxlcjo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_innkeeper_brand_v1_brand, file_innkeeper_options_v1_options, file_innkeeper_plan_v1_plan]);
+
+/**
+ * ResellerPlan is how much a reseller may have (ADR-0068, decision 9).
+ *
+ * @generated from message innkeeper.reseller.v1.ResellerPlan
+ */
+export type ResellerPlan = Message<"innkeeper.reseller.v1.ResellerPlan"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * 1 to 60 characters.
+   *
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * At most 200 characters, for the reseller to read.
+   *
+   * @generated from field: string description = 3;
+   */
+  description: string;
+
+  /**
+   * How many customers, how many projects, and how many bytes on the disk these projects have
+   * together. Unset is no limit.
+   *
+   * @generated from field: optional uint32 customers = 4;
+   */
+  customers?: number | undefined;
+
+  /**
+   * @generated from field: optional uint32 projects = 5;
+   */
+  projects?: number | undefined;
+
+  /**
+   * @generated from field: optional uint64 disk_bytes = 6;
+   */
+  diskBytes?: bigint | undefined;
+
+  /**
+   * They may promise more disk space than that, as long as their customers do not use it. Otherwise
+   * what all projects may use has to fit into it.
+   *
+   * @generated from field: bool promise_more = 7;
+   */
+  promiseMore: boolean;
+
+  /**
+   * The host's plan than which no project gets more, of anything.
+   *
+   * @generated from field: string largest_plan_id = 8;
+   */
+  largestPlanId: string;
+
+  /**
+   * @generated from field: string largest_plan_name = 9;
+   */
+  largestPlanName: string;
+
+  /**
+   * They may have a name of their own.
+   *
+   * @generated from field: bool own_brand = 10;
+   */
+  ownBrand: boolean;
+
+  /**
+   * How many resellers have it.
+   *
+   * @generated from field: uint32 resellers = 11;
+   */
+  resellers: number;
+};
+
+/**
+ * Describes the message innkeeper.reseller.v1.ResellerPlan.
+ * Use `create(ResellerPlanSchema)` to create a new message.
+ */
+export const ResellerPlanSchema: GenMessage<ResellerPlan> = /*@__PURE__*/
+  messageDesc(file_innkeeper_reseller_v1_reseller, 0);
 
 /**
  * Reseller is a customer who has customers.
@@ -53,6 +140,32 @@ export type Reseller = Message<"innkeeper.reseller.v1.Reseller"> & {
    * @generated from field: int32 projects = 5;
    */
   projects: number;
+
+  /**
+   * How much disk space these may use together, and how much they use, as it was measured last.
+   * Those without a limit count nothing in the first, and are counted here.
+   *
+   * @generated from field: uint64 promised_bytes = 6;
+   */
+  promisedBytes: bigint;
+
+  /**
+   * @generated from field: uint64 used_bytes = 7;
+   */
+  usedBytes: bigint;
+
+  /**
+   * @generated from field: int32 projects_without_limit = 8;
+   */
+  projectsWithoutLimit: number;
+
+  /**
+   * What they may have. Unset for one who has no plan yet, who can add nothing. For the reseller's
+   * people, without its ID and that of the largest plan.
+   *
+   * @generated from field: innkeeper.reseller.v1.ResellerPlan plan = 9;
+   */
+  plan?: ResellerPlan | undefined;
 };
 
 /**
@@ -60,7 +173,183 @@ export type Reseller = Message<"innkeeper.reseller.v1.Reseller"> & {
  * Use `create(ResellerSchema)` to create a new message.
  */
 export const ResellerSchema: GenMessage<Reseller> = /*@__PURE__*/
-  messageDesc(file_innkeeper_reseller_v1_reseller, 0);
+  messageDesc(file_innkeeper_reseller_v1_reseller, 1);
+
+/**
+ * @generated from message innkeeper.reseller.v1.ReadResellerRequest
+ */
+export type ReadResellerRequest = Message<"innkeeper.reseller.v1.ReadResellerRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message innkeeper.reseller.v1.ReadResellerRequest.
+ * Use `create(ReadResellerRequestSchema)` to create a new message.
+ */
+export const ReadResellerRequestSchema: GenMessage<ReadResellerRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_reseller_v1_reseller, 2);
+
+/**
+ * @generated from message innkeeper.reseller.v1.ReadResellerResponse
+ */
+export type ReadResellerResponse = Message<"innkeeper.reseller.v1.ReadResellerResponse"> & {
+  /**
+   * @generated from field: innkeeper.reseller.v1.Reseller reseller = 1;
+   */
+  reseller?: Reseller | undefined;
+
+  /**
+   * The largest project that they can make: each kind once.
+   *
+   * @generated from field: repeated innkeeper.plan.v1.Limit largest = 2;
+   */
+  largest: Limit[];
+};
+
+/**
+ * Describes the message innkeeper.reseller.v1.ReadResellerResponse.
+ * Use `create(ReadResellerResponseSchema)` to create a new message.
+ */
+export const ReadResellerResponseSchema: GenMessage<ReadResellerResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_reseller_v1_reseller, 3);
+
+/**
+ * @generated from message innkeeper.reseller.v1.SetResellerPlanRequest
+ */
+export type SetResellerPlanRequest = Message<"innkeeper.reseller.v1.SetResellerPlanRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string plan_id = 2;
+   */
+  planId: string;
+};
+
+/**
+ * Describes the message innkeeper.reseller.v1.SetResellerPlanRequest.
+ * Use `create(SetResellerPlanRequestSchema)` to create a new message.
+ */
+export const SetResellerPlanRequestSchema: GenMessage<SetResellerPlanRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_reseller_v1_reseller, 4);
+
+/**
+ * @generated from message innkeeper.reseller.v1.SetResellerPlanResponse
+ */
+export type SetResellerPlanResponse = Message<"innkeeper.reseller.v1.SetResellerPlanResponse"> & {
+  /**
+   * @generated from field: innkeeper.reseller.v1.Reseller reseller = 1;
+   */
+  reseller?: Reseller | undefined;
+};
+
+/**
+ * Describes the message innkeeper.reseller.v1.SetResellerPlanResponse.
+ * Use `create(SetResellerPlanResponseSchema)` to create a new message.
+ */
+export const SetResellerPlanResponseSchema: GenMessage<SetResellerPlanResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_reseller_v1_reseller, 5);
+
+/**
+ * @generated from message innkeeper.reseller.v1.ListResellerPlansRequest
+ */
+export type ListResellerPlansRequest = Message<"innkeeper.reseller.v1.ListResellerPlansRequest"> & {
+};
+
+/**
+ * Describes the message innkeeper.reseller.v1.ListResellerPlansRequest.
+ * Use `create(ListResellerPlansRequestSchema)` to create a new message.
+ */
+export const ListResellerPlansRequestSchema: GenMessage<ListResellerPlansRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_reseller_v1_reseller, 6);
+
+/**
+ * @generated from message innkeeper.reseller.v1.ListResellerPlansResponse
+ */
+export type ListResellerPlansResponse = Message<"innkeeper.reseller.v1.ListResellerPlansResponse"> & {
+  /**
+   * @generated from field: repeated innkeeper.reseller.v1.ResellerPlan plans = 1;
+   */
+  plans: ResellerPlan[];
+};
+
+/**
+ * Describes the message innkeeper.reseller.v1.ListResellerPlansResponse.
+ * Use `create(ListResellerPlansResponseSchema)` to create a new message.
+ */
+export const ListResellerPlansResponseSchema: GenMessage<ListResellerPlansResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_reseller_v1_reseller, 7);
+
+/**
+ * @generated from message innkeeper.reseller.v1.SaveResellerPlanRequest
+ */
+export type SaveResellerPlanRequest = Message<"innkeeper.reseller.v1.SaveResellerPlanRequest"> & {
+  /**
+   * With an empty ID it is a new one.
+   *
+   * @generated from field: innkeeper.reseller.v1.ResellerPlan plan = 1;
+   */
+  plan?: ResellerPlan | undefined;
+};
+
+/**
+ * Describes the message innkeeper.reseller.v1.SaveResellerPlanRequest.
+ * Use `create(SaveResellerPlanRequestSchema)` to create a new message.
+ */
+export const SaveResellerPlanRequestSchema: GenMessage<SaveResellerPlanRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_reseller_v1_reseller, 8);
+
+/**
+ * @generated from message innkeeper.reseller.v1.SaveResellerPlanResponse
+ */
+export type SaveResellerPlanResponse = Message<"innkeeper.reseller.v1.SaveResellerPlanResponse"> & {
+  /**
+   * @generated from field: innkeeper.reseller.v1.ResellerPlan plan = 1;
+   */
+  plan?: ResellerPlan | undefined;
+};
+
+/**
+ * Describes the message innkeeper.reseller.v1.SaveResellerPlanResponse.
+ * Use `create(SaveResellerPlanResponseSchema)` to create a new message.
+ */
+export const SaveResellerPlanResponseSchema: GenMessage<SaveResellerPlanResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_reseller_v1_reseller, 9);
+
+/**
+ * @generated from message innkeeper.reseller.v1.RemoveResellerPlanRequest
+ */
+export type RemoveResellerPlanRequest = Message<"innkeeper.reseller.v1.RemoveResellerPlanRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message innkeeper.reseller.v1.RemoveResellerPlanRequest.
+ * Use `create(RemoveResellerPlanRequestSchema)` to create a new message.
+ */
+export const RemoveResellerPlanRequestSchema: GenMessage<RemoveResellerPlanRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_reseller_v1_reseller, 10);
+
+/**
+ * @generated from message innkeeper.reseller.v1.RemoveResellerPlanResponse
+ */
+export type RemoveResellerPlanResponse = Message<"innkeeper.reseller.v1.RemoveResellerPlanResponse"> & {
+};
+
+/**
+ * Describes the message innkeeper.reseller.v1.RemoveResellerPlanResponse.
+ * Use `create(RemoveResellerPlanResponseSchema)` to create a new message.
+ */
+export const RemoveResellerPlanResponseSchema: GenMessage<RemoveResellerPlanResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_reseller_v1_reseller, 11);
 
 /**
  * @generated from message innkeeper.reseller.v1.ListResellersRequest
@@ -73,7 +362,7 @@ export type ListResellersRequest = Message<"innkeeper.reseller.v1.ListResellersR
  * Use `create(ListResellersRequestSchema)` to create a new message.
  */
 export const ListResellersRequestSchema: GenMessage<ListResellersRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_reseller_v1_reseller, 1);
+  messageDesc(file_innkeeper_reseller_v1_reseller, 12);
 
 /**
  * @generated from message innkeeper.reseller.v1.ListResellersResponse
@@ -90,7 +379,7 @@ export type ListResellersResponse = Message<"innkeeper.reseller.v1.ListResellers
  * Use `create(ListResellersResponseSchema)` to create a new message.
  */
 export const ListResellersResponseSchema: GenMessage<ListResellersResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_reseller_v1_reseller, 2);
+  messageDesc(file_innkeeper_reseller_v1_reseller, 13);
 
 /**
  * @generated from message innkeeper.reseller.v1.MakeResellerRequest
@@ -100,6 +389,13 @@ export type MakeResellerRequest = Message<"innkeeper.reseller.v1.MakeResellerReq
    * @generated from field: string customer_id = 1;
    */
   customerId: string;
+
+  /**
+   * How much they may have.
+   *
+   * @generated from field: string plan_id = 2;
+   */
+  planId: string;
 };
 
 /**
@@ -107,7 +403,7 @@ export type MakeResellerRequest = Message<"innkeeper.reseller.v1.MakeResellerReq
  * Use `create(MakeResellerRequestSchema)` to create a new message.
  */
 export const MakeResellerRequestSchema: GenMessage<MakeResellerRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_reseller_v1_reseller, 3);
+  messageDesc(file_innkeeper_reseller_v1_reseller, 14);
 
 /**
  * @generated from message innkeeper.reseller.v1.MakeResellerResponse
@@ -124,7 +420,7 @@ export type MakeResellerResponse = Message<"innkeeper.reseller.v1.MakeResellerRe
  * Use `create(MakeResellerResponseSchema)` to create a new message.
  */
 export const MakeResellerResponseSchema: GenMessage<MakeResellerResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_reseller_v1_reseller, 4);
+  messageDesc(file_innkeeper_reseller_v1_reseller, 15);
 
 /**
  * @generated from message innkeeper.reseller.v1.EndResellerRequest
@@ -141,7 +437,7 @@ export type EndResellerRequest = Message<"innkeeper.reseller.v1.EndResellerReque
  * Use `create(EndResellerRequestSchema)` to create a new message.
  */
 export const EndResellerRequestSchema: GenMessage<EndResellerRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_reseller_v1_reseller, 5);
+  messageDesc(file_innkeeper_reseller_v1_reseller, 16);
 
 /**
  * @generated from message innkeeper.reseller.v1.EndResellerResponse
@@ -154,7 +450,7 @@ export type EndResellerResponse = Message<"innkeeper.reseller.v1.EndResellerResp
  * Use `create(EndResellerResponseSchema)` to create a new message.
  */
 export const EndResellerResponseSchema: GenMessage<EndResellerResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_reseller_v1_reseller, 6);
+  messageDesc(file_innkeeper_reseller_v1_reseller, 17);
 
 /**
  * @generated from message innkeeper.reseller.v1.GiveCustomersRequest
@@ -180,7 +476,7 @@ export type GiveCustomersRequest = Message<"innkeeper.reseller.v1.GiveCustomersR
  * Use `create(GiveCustomersRequestSchema)` to create a new message.
  */
 export const GiveCustomersRequestSchema: GenMessage<GiveCustomersRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_reseller_v1_reseller, 7);
+  messageDesc(file_innkeeper_reseller_v1_reseller, 18);
 
 /**
  * @generated from message innkeeper.reseller.v1.GiveCustomersResponse
@@ -199,7 +495,7 @@ export type GiveCustomersResponse = Message<"innkeeper.reseller.v1.GiveCustomers
  * Use `create(GiveCustomersResponseSchema)` to create a new message.
  */
 export const GiveCustomersResponseSchema: GenMessage<GiveCustomersResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_reseller_v1_reseller, 8);
+  messageDesc(file_innkeeper_reseller_v1_reseller, 19);
 
 /**
  * @generated from message innkeeper.reseller.v1.GivenCustomer
@@ -235,11 +531,11 @@ export type GivenCustomer = Message<"innkeeper.reseller.v1.GivenCustomer"> & {
  * Use `create(GivenCustomerSchema)` to create a new message.
  */
 export const GivenCustomerSchema: GenMessage<GivenCustomer> = /*@__PURE__*/
-  messageDesc(file_innkeeper_reseller_v1_reseller, 9);
+  messageDesc(file_innkeeper_reseller_v1_reseller, 20);
 
 /**
- * ResellerService is about customers who have customers (ADR-0068): who is one, and whose a customer
- * is. It is for the staff.
+ * ResellerService is about customers who have customers (ADR-0068): who is one, what they may have,
+ * and whose a customer is. It is for the staff, but for ReadReseller.
  *
  * @generated from service innkeeper.reseller.v1.ResellerService
  */
@@ -255,8 +551,18 @@ export const ResellerService: GenService<{
     output: typeof ListResellersResponseSchema;
   },
   /**
-   * MakeReseller lets a customer of the host's have customers. FailedPrecondition for one that a
-   * reseller looks after: there is one level.
+   * ReadReseller returns what a reseller may have, and what they have of it.
+   *
+   * @generated from rpc innkeeper.reseller.v1.ResellerService.ReadReseller
+   */
+  readReseller: {
+    methodKind: "unary";
+    input: typeof ReadResellerRequestSchema;
+    output: typeof ReadResellerResponseSchema;
+  },
+  /**
+   * MakeReseller lets a customer of the host's have customers, as much as a plan for resellers says.
+   * FailedPrecondition for one that a reseller looks after: there is one level.
    *
    * @generated from rpc innkeeper.reseller.v1.ResellerService.MakeReseller
    */
@@ -277,10 +583,22 @@ export const ResellerService: GenService<{
     output: typeof EndResellerResponseSchema;
   },
   /**
+   * SetResellerPlan gives a reseller another plan. What they have already stays, also if it is more
+   * than that says.
+   *
+   * @generated from rpc innkeeper.reseller.v1.ResellerService.SetResellerPlan
+   */
+  setResellerPlan: {
+    methodKind: "unary";
+    input: typeof SetResellerPlanRequestSchema;
+    output: typeof SetResellerPlanResponseSchema;
+  },
+  /**
    * GiveCustomers has a reseller look after customers from now on, or the host. Each is given or not
    * for itself, and the answer says why not: a customer who has products, orders or bills here stays
    * with whoever sells these. If another brand comes with it, its people need new passkeys, as with
-   * BrandService.GiveCustomer.
+   * BrandService.GiveCustomer. Their projects keep what their plans said as limits of their own, as
+   * far as the largest project of the reseller goes.
    *
    * @generated from rpc innkeeper.reseller.v1.ResellerService.GiveCustomers
    */
@@ -288,6 +606,37 @@ export const ResellerService: GenService<{
     methodKind: "unary";
     input: typeof GiveCustomersRequestSchema;
     output: typeof GiveCustomersResponseSchema;
+  },
+  /**
+   * ListResellerPlans returns the plans for resellers, by name.
+   *
+   * @generated from rpc innkeeper.reseller.v1.ResellerService.ListResellerPlans
+   */
+  listResellerPlans: {
+    methodKind: "unary";
+    input: typeof ListResellerPlansRequestSchema;
+    output: typeof ListResellerPlansResponseSchema;
+  },
+  /**
+   * SaveResellerPlan adds a plan for resellers, or changes one, and with it at once all resellers who
+   * have it. What they have already stays.
+   *
+   * @generated from rpc innkeeper.reseller.v1.ResellerService.SaveResellerPlan
+   */
+  saveResellerPlan: {
+    methodKind: "unary";
+    input: typeof SaveResellerPlanRequestSchema;
+    output: typeof SaveResellerPlanResponseSchema;
+  },
+  /**
+   * RemoveResellerPlan removes one. FailedPrecondition if a reseller has it.
+   *
+   * @generated from rpc innkeeper.reseller.v1.ResellerService.RemoveResellerPlan
+   */
+  removeResellerPlan: {
+    methodKind: "unary";
+    input: typeof RemoveResellerPlanRequestSchema;
+    output: typeof RemoveResellerPlanResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_innkeeper_reseller_v1_reseller, 0);

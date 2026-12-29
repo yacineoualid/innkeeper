@@ -134,6 +134,8 @@ const (
 	SuspensionKind_SUSPENSION_KIND_FRAUD SuspensionKind = 4
 	// The program in which it was sold says so (ADR-0065). It goes on once that says so.
 	SuspensionKind_SUSPENSION_KIND_ELSEWHERE SuspensionKind = 5
+	// The reseller who looks after the customer wrote why (ADR-0068). It goes on once they say so.
+	SuspensionKind_SUSPENSION_KIND_RESELLER SuspensionKind = 6
 )
 
 // Enum value maps for SuspensionKind.
@@ -145,6 +147,7 @@ var (
 		3: "SUSPENSION_KIND_ENDED",
 		4: "SUSPENSION_KIND_FRAUD",
 		5: "SUSPENSION_KIND_ELSEWHERE",
+		6: "SUSPENSION_KIND_RESELLER",
 	}
 	SuspensionKind_value = map[string]int32{
 		"SUSPENSION_KIND_UNSPECIFIED": 0,
@@ -153,6 +156,7 @@ var (
 		"SUSPENSION_KIND_ENDED":       3,
 		"SUSPENSION_KIND_FRAUD":       4,
 		"SUSPENSION_KIND_ELSEWHERE":   5,
+		"SUSPENSION_KIND_RESELLER":    6,
 	}
 )
 
@@ -1003,9 +1007,11 @@ func (x *Server) GetMemoryBytes() uint64 {
 	return 0
 }
 
-// ListAccountsRequest has no fields.
 type ListAccountsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The projects of this reseller's customers. Empty for all that the caller sees: the staff all, and
+	// others those of their own customers and those that they are let into.
+	ResellerId    string `protobuf:"bytes,1,opt,name=reseller_id,json=resellerId,proto3" json:"reseller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1038,6 +1044,13 @@ func (x *ListAccountsRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use ListAccountsRequest.ProtoReflect.Descriptor instead.
 func (*ListAccountsRequest) Descriptor() ([]byte, []int) {
 	return file_innkeeper_hosting_v1_hosting_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *ListAccountsRequest) GetResellerId() string {
+	if x != nil {
+		return x.ResellerId
+	}
+	return ""
 }
 
 // ListAccountsResponse holds the accounts.
@@ -1124,7 +1137,8 @@ type CreateAccountRequest struct {
 	Limits *Limits `protobuf:"bytes,3,opt,name=limits,proto3" json:"limits,omitempty"`
 	// The customer that gets it; empty for the host's own.
 	CustomerId string `protobuf:"bytes,4,opt,name=customer_id,json=customerId,proto3" json:"customer_id,omitempty"`
-	// Its plan (innkeeper.plan.v1), instead of limits; empty for none.
+	// Its plan (innkeeper.plan.v1), instead of limits; empty for none. It is one of whoever looks after
+	// the customer. The people of a reseller have to give one, and no server.
 	PlanId        string `protobuf:"bytes,5,opt,name=plan_id,json=planId,proto3" json:"plan_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1826,8 +1840,10 @@ const file_innkeeper_hosting_v1_hosting_proto_rawDesc = "" +
 	"\x06online\x18\x03 \x01(\bR\x06online\x12\x1a\n" +
 	"\baccounts\x18\x04 \x01(\x05R\baccounts\x12!\n" +
 	"\fdisk_limited\x18\x05 \x01(\bR\vdiskLimited\x12!\n" +
-	"\fmemory_bytes\x18\x06 \x01(\x04R\vmemoryBytes\"\x15\n" +
-	"\x13ListAccountsRequest\"\xf7\x01\n" +
+	"\fmemory_bytes\x18\x06 \x01(\x04R\vmemoryBytes\"<\n" +
+	"\x13ListAccountsRequest\x12%\n" +
+	"\vreseller_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x14R\n" +
+	"resellerId\"\xf7\x01\n" +
 	"\x14ListAccountsResponse\x129\n" +
 	"\baccounts\x18\x01 \x03(\v2\x1d.innkeeper.hosting.v1.AccountR\baccounts\x12<\n" +
 	"\aservers\x18\x02 \x03(\v2\x1c.innkeeper.hosting.v1.ServerB\x04\xa0\xf4\x18\x01R\aservers\x12I\n" +
@@ -1839,7 +1855,7 @@ const file_innkeeper_hosting_v1_hosting_proto_rawDesc = "" +
 	"\x06limits\x18\x03 \x01(\v2\x1c.innkeeper.hosting.v1.LimitsR\x06limits\x12%\n" +
 	"\vcustomer_id\x18\x04 \x01(\tB\x04\x98\xf4\x18\rR\n" +
 	"customerId\x12\x1d\n" +
-	"\aplan_id\x18\x05 \x01(\tB\x04\x98\xf4\x18\fR\x06planId\"P\n" +
+	"\aplan_id\x18\x05 \x01(\tB\x04\x98\xf4\x18\x15R\x06planId\"P\n" +
 	"\x15CreateAccountResponse\x127\n" +
 	"\aaccount\x18\x01 \x01(\v2\x1d.innkeeper.hosting.v1.AccountR\aaccount\"b\n" +
 	"\x14UpdateAccountRequest\x12\x14\n" +
@@ -1882,14 +1898,15 @@ const file_innkeeper_hosting_v1_hosting_proto_rawDesc = "" +
 	"\x17ACCOUNT_STATE_RESTORING\x10\t\x12\x1e\n" +
 	"\x1aACCOUNT_STATE_DATA_MISSING\x10\n" +
 	"\x12\x1b\n" +
-	"\x17ACCOUNT_STATE_SUSPENDED\x10\v*\xbd\x01\n" +
+	"\x17ACCOUNT_STATE_SUSPENDED\x10\v*\xdb\x01\n" +
 	"\x0eSuspensionKind\x12\x1f\n" +
 	"\x1bSUSPENSION_KIND_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15SUSPENSION_KIND_STAFF\x10\x01\x12\x1a\n" +
 	"\x16SUSPENSION_KIND_UNPAID\x10\x02\x12\x19\n" +
 	"\x15SUSPENSION_KIND_ENDED\x10\x03\x12\x19\n" +
 	"\x15SUSPENSION_KIND_FRAUD\x10\x04\x12\x1d\n" +
-	"\x19SUSPENSION_KIND_ELSEWHERE\x10\x05*\xad\x01\n" +
+	"\x19SUSPENSION_KIND_ELSEWHERE\x10\x05\x12\x1c\n" +
+	"\x18SUSPENSION_KIND_RESELLER\x10\x06*\xad\x01\n" +
 	"\x10SuspensionGround\x12!\n" +
 	"\x1dSUSPENSION_GROUND_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dSUSPENSION_GROUND_BROKEN_INTO\x10\x01\x12\x19\n" +
@@ -1900,22 +1917,22 @@ const file_innkeeper_hosting_v1_hosting_proto_rawDesc = "" +
 	"\x1cSUSPENSION_FOUND_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19SUSPENSION_FOUND_REPORTED\x10\x01\x12\x1b\n" +
 	"\x17SUSPENSION_FOUND_LOOKED\x10\x02\x12\x1c\n" +
-	"\x18SUSPENSION_FOUND_PROGRAM\x10\x032\xf6\b\n" +
+	"\x18SUSPENSION_FOUND_PROGRAM\x10\x032\x8a\t\n" +
 	"\x0eHostingService\x12\x97\x01\n" +
 	"\fListAccounts\x12).innkeeper.hosting.v1.ListAccountsRequest\x1a*.innkeeper.hosting.v1.ListAccountsResponse\"0\xd2\xf3\x18\fhosting.read\xe0\xf3\x18\x01\xea\xf3\x18\x15\n" +
-	"\bprojects\x12\t/projects\x90\x02\x01\x12\x96\x01\n" +
-	"\rCreateAccount\x12*.innkeeper.hosting.v1.CreateAccountRequest\x1a+.innkeeper.hosting.v1.CreateAccountResponse\",\xd2\xf3\x18\x0fprojects.manage\xea\xf3\x18\x15\n" +
-	"\bprojects\x1a\t/projects\x12\x9b\x01\n" +
+	"\bprojects\x12\t/projects\x90\x02\x01\x12\x9a\x01\n" +
+	"\rCreateAccount\x12*.innkeeper.hosting.v1.CreateAccountRequest\x1a+.innkeeper.hosting.v1.CreateAccountResponse\"0\xd2\xf3\x18\x0fprojects.manage\xea\xf3\x18\x15\n" +
+	"\bprojects\x1a\t/projects\xf0\xf3\x18\x01\x12\x9b\x01\n" +
 	"\rUpdateAccount\x12*.innkeeper.hosting.v1.UpdateAccountRequest\x1a+.innkeeper.hosting.v1.UpdateAccountResponse\"1\xd2\xf3\x18\x0fprojects.manage\xea\xf3\x18\x1a\n" +
-	"\bprojects*\x0e/projects/{id}\x12\x9f\x01\n" +
-	"\rRemoveAccount\x12*.innkeeper.hosting.v1.RemoveAccountRequest\x1a+.innkeeper.hosting.v1.RemoveAccountResponse\"5\xd2\xf3\x18\x0fprojects.manage\xd8\xf3\x18\x01\xea\xf3\x18\x1a\n" +
-	"\bprojects2\x0e/projects/{id}\x12\x9a\x01\n" +
-	"\vKeepAccount\x12(.innkeeper.hosting.v1.KeepAccountRequest\x1a).innkeeper.hosting.v1.KeepAccountResponse\"6\xd2\xf3\x18\x0fprojects.manage\xea\xf3\x18\x1f\n" +
-	"\bprojects\x1a\x13/projects/{id}/keep\x12\xaa\x01\n" +
-	"\x0eSuspendAccount\x12+.innkeeper.hosting.v1.SuspendAccountRequest\x1a,.innkeeper.hosting.v1.SuspendAccountResponse\"=\xd2\xf3\x18\x0fprojects.manage\xd8\xf3\x18\x01\xea\xf3\x18\"\n" +
-	"\bprojects\x1a\x16/projects/{id}/suspend\x12\xa6\x01\n" +
-	"\rResumeAccount\x12*.innkeeper.hosting.v1.ResumeAccountRequest\x1a+.innkeeper.hosting.v1.ResumeAccountResponse\"<\xd2\xf3\x18\x0fprojects.manage\xd8\xf3\x18\x01\xea\xf3\x18!\n" +
-	"\bprojects\x1a\x15/projects/{id}/resumeB\xe3\x01\n" +
+	"\bprojects*\x0e/projects/{id}\x12\xa3\x01\n" +
+	"\rRemoveAccount\x12*.innkeeper.hosting.v1.RemoveAccountRequest\x1a+.innkeeper.hosting.v1.RemoveAccountResponse\"9\xd2\xf3\x18\x0fprojects.manage\xd8\xf3\x18\x01\xea\xf3\x18\x1a\n" +
+	"\bprojects2\x0e/projects/{id}\xf0\xf3\x18\x01\x12\x9e\x01\n" +
+	"\vKeepAccount\x12(.innkeeper.hosting.v1.KeepAccountRequest\x1a).innkeeper.hosting.v1.KeepAccountResponse\":\xd2\xf3\x18\x0fprojects.manage\xea\xf3\x18\x1f\n" +
+	"\bprojects\x1a\x13/projects/{id}/keep\xf0\xf3\x18\x01\x12\xae\x01\n" +
+	"\x0eSuspendAccount\x12+.innkeeper.hosting.v1.SuspendAccountRequest\x1a,.innkeeper.hosting.v1.SuspendAccountResponse\"A\xd2\xf3\x18\x0fprojects.manage\xd8\xf3\x18\x01\xea\xf3\x18\"\n" +
+	"\bprojects\x1a\x16/projects/{id}/suspend\xf0\xf3\x18\x01\x12\xaa\x01\n" +
+	"\rResumeAccount\x12*.innkeeper.hosting.v1.ResumeAccountRequest\x1a+.innkeeper.hosting.v1.ResumeAccountResponse\"@\xd2\xf3\x18\x0fprojects.manage\xd8\xf3\x18\x01\xea\xf3\x18!\n" +
+	"\bprojects\x1a\x15/projects/{id}/resume\xf0\xf3\x18\x01B\xe3\x01\n" +
 	"\x18com.innkeeper.hosting.v1B\fHostingProtoP\x01ZGgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1;hostingv1\xa2\x02\x03IHX\xaa\x02\x14Innkeeper.Hosting.V1\xca\x02\x14Innkeeper\\Hosting\\V1\xe2\x02 Innkeeper\\Hosting\\V1\\GPBMetadata\xea\x02\x16Innkeeper::Hosting::V1b\x06proto3"
 
 var (

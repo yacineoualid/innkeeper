@@ -2,10 +2,11 @@
 -- Plans, and what projects may have (ADR-0035).
 
 -- name: ListPlans :many
--- With how many projects have each, removed ones left out. A zero ID is all.
+-- With how many projects have each, removed ones left out. One of anybody's, or with a zero ID all of
+-- a reseller's, or of the host's.
 SELECT sqlc.embed(p), (SELECT count(*) FROM hosting_accounts a WHERE a.plan_id = p.id AND a.removed_at IS NULL)::integer AS projects
 FROM plans p
-WHERE @id::uuid = '00000000-0000-0000-0000-000000000000' OR p.id = @id
+WHERE @id::uuid = '00000000-0000-0000-0000-000000000000' AND p.reseller_id IS NOT DISTINCT FROM sqlc.narg('reseller_id')::uuid OR p.id = @id
 ORDER BY (SELECT l.most FROM plan_limits l WHERE l.plan_id = p.id AND l.kind = 'memory'), lower(p.name);
 
 -- name: ListPlanLimits :many
@@ -15,7 +16,7 @@ SELECT * FROM plan_limits WHERE plan_id = ANY (@plan_ids::uuid[]);
 SELECT * FROM plans WHERE id = @id FOR UPDATE;
 
 -- name: InsertPlan :one
-INSERT INTO plans (name, description, created_at, updated_at) VALUES (@name, @description, @now, @now)
+INSERT INTO plans (name, description, reseller_id, created_at, updated_at) VALUES (@name, @description, sqlc.narg('reseller_id'), @now, @now)
 RETURNING *;
 
 -- name: UpdatePlan :exec
@@ -48,6 +49,35 @@ SELECT a.id, l.kind, l.most, false
 FROM hosting_accounts a JOIN plan_limits l ON l.plan_id = a.plan_id
 WHERE a.id = ANY (@account_ids)
     AND NOT EXISTS (SELECT 1 FROM project_limits o WHERE o.account_id = a.id AND o.kind = l.kind);
+
+-- name: CeilingsOfProjects :many
+-- What projects of resellers' customers can have at the most: the largest that the reseller may make.
+-- NULL is no limit, and a kind that is not there is as in any plan that does not speak of it.
+SELECT a.id AS account_id, l.kind, l.most
+FROM hosting_accounts a JOIN organizations c ON c.id = a.customer_id
+JOIN resellers r ON r.organization_id = c.reseller_id
+JOIN reseller_plans p ON p.id = r.plan_id
+JOIN plan_limits l ON l.plan_id = p.largest_id
+WHERE a.id = ANY (@account_ids::uuid[]);
+
+-- name: ProjectsUnderPlan :many
+-- Those that get no more than a plan has, as it is the largest that their resellers may make.
+SELECT a.id FROM hosting_accounts a JOIN organizations c ON c.id = a.customer_id
+JOIN resellers r ON r.organization_id = c.reseller_id JOIN reseller_plans p ON p.id = r.plan_id
+WHERE p.largest_id = @plan_id AND a.removed_at IS NULL ORDER BY a.id FOR UPDATE OF a;
+
+-- name: ProjectsUnderResellerPlan :many
+SELECT a.id FROM hosting_accounts a JOIN organizations c ON c.id = a.customer_id
+JOIN resellers r ON r.organization_id = c.reseller_id
+WHERE r.plan_id = @plan_id::uuid AND a.removed_at IS NULL ORDER BY a.id FOR UPDATE OF a;
+
+-- name: ProjectsOfReseller :many
+SELECT a.id FROM hosting_accounts a JOIN organizations c ON c.id = a.customer_id
+WHERE c.reseller_id = @reseller_id::uuid AND a.removed_at IS NULL ORDER BY a.id FOR UPDATE OF a;
+
+-- name: AllProjectsOfCustomer :many
+-- With those that are removed and can come back.
+SELECT * FROM hosting_accounts WHERE customer_id = @customer_id::uuid ORDER BY id FOR UPDATE;
 
 -- name: UsedByProjects :many
 -- What projects have of what is counted. Redirects to a site's own domain do

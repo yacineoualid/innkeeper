@@ -48,6 +48,9 @@ type Access interface {
 	// staff, in the customer, which may be the one that has the project, in the
 	// reseller who looks after that customer, or in the project itself.
 	May(ctx context.Context, p *Principal, in Scope, permission string) (bool, error)
+	// ResellerOf is who looks after a project's customer, or a customer; Nil for the host. Of a
+	// reseller's customers all together, it is the reseller.
+	ResellerOf(ctx context.Context, in Scope) (uuid.UUID, error)
 	// Suspended reports whether a project is suspended (ADR-0044). May says no to
 	// those who are not on the staff, but for seeing it.
 	Suspended(ctx context.Context, in Scope) (bool, error)
@@ -109,6 +112,9 @@ func (StaffOnly) ScopeOf(context.Context, optionsv1.Names, uuid.UUID) (Scope, bo
 func (StaffOnly) May(_ context.Context, p *Principal, _ Scope, permission string) (bool, error) {
 	return p.Can(permission), nil
 }
+
+// ResellerOf implements Access: there are none.
+func (StaffOnly) ResellerOf(context.Context, Scope) (uuid.UUID, error) { return uuid.Nil, nil }
 
 // Suspended implements Access: staff can do everything in any project.
 func (StaffOnly) Suspended(context.Context, Scope) (bool, error) { return false, nil }
@@ -218,7 +224,8 @@ func checkNames(md protoreflect.MessageDescriptor, own bool) error {
 
 // inProject checks a request of somebody who is not let in by a role on the
 // staff: all that it names is in one project, or of one customer, where they
-// have the method's permission.
+// have the method's permission. A method that is open to resellers can name
+// several things, if they are all of one reseller's where they have it.
 func (r Rule) inScope(ctx context.Context, a Access, p *Principal, m proto.Message) error {
 	// What is not theirs does not exist, for whoever cannot see all projects.
 	refused := errNotYours
@@ -226,6 +233,7 @@ func (r Rule) inScope(ctx context.Context, a Access, p *Principal, m proto.Messa
 		refused = errNotRole
 	}
 	var scope Scope
+	var more []Scope
 	own := false
 	for _, n := range namedIn(m.ProtoReflect(), nil) {
 		switch n.kind {
@@ -243,10 +251,24 @@ func (r Rule) inScope(ctx context.Context, a Access, p *Principal, m proto.Messa
 		if err != nil {
 			return err
 		}
-		if !ok || scope != (Scope{}) && of != scope {
+		switch {
+		case !ok:
+			return refused
+		case scope == (Scope{}):
+			scope = of
+		case of == scope:
+		case !r.Resellers:
+			return refused
+		default:
+			more = append(more, of)
+		}
+	}
+	for _, other := range more {
+		if ok, err := r.together(ctx, a, p, scope, other); err != nil {
+			return err
+		} else if !ok {
 			return refused
 		}
-		scope = of
 	}
 	if scope == (Scope{}) {
 		if own || r.Own {
@@ -273,6 +295,21 @@ func (r Rule) inScope(ctx context.Context, a Access, p *Principal, m proto.Messa
 		return errStopped
 	}
 	return errNotRole
+}
+
+// together reports whether two things that a request names are of one reseller's, and p has the
+// method's permission with both. Otherwise somebody who is with two resellers could mix what is of
+// one with what is of the other.
+func (r Rule) together(ctx context.Context, acc Access, p *Principal, a, b Scope) (bool, error) {
+	of, err := acc.ResellerOf(ctx, a)
+	if err != nil || of == uuid.Nil {
+		return false, err
+	}
+	other, err := acc.ResellerOf(ctx, b)
+	if err != nil || other != of {
+		return false, err
+	}
+	return acc.May(ctx, p, b, r.Permission)
 }
 
 // projectChecks checks the calls of those who are not let in by a role on the

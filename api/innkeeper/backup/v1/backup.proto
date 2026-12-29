@@ -79,6 +79,7 @@ service BackupService {
   rpc ListRemovedProjects(ListRemovedProjectsRequest) returns (ListRemovedProjectsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "projects.read";
+    option (innkeeper.options.v1.resellers) = true;
   }
   // RestoreProject brings a removed project back on its server, as it was, with
   // the data of its newest backup; or tries that again for one whose data could
@@ -87,11 +88,13 @@ service BackupService {
   // the project cannot come back, such as when another one has its name.
   rpc RestoreProject(RestoreProjectRequest) returns (RestoreProjectResponse) {
     option (innkeeper.options.v1.permission) = "projects.manage";
+    option (innkeeper.options.v1.resellers) = true;
   }
   // ReleaseProject opens a project's sites and has it run although its data
   // could not all be put back.
   rpc ReleaseProject(ReleaseProjectRequest) returns (ReleaseProjectResponse) {
     option (innkeeper.options.v1.permission) = "projects.manage";
+    option (innkeeper.options.v1.resellers) = true;
   }
   // DeleteRemovedProject deletes the backups of a removed project now, rather
   // than 30 days after it was removed. Nothing of it can be brought back then.
@@ -160,7 +163,10 @@ message ListBackupsResponse {
   repeated BackupProblem problems = 8;
 }
 
-message ListRemovedProjectsRequest {}
+message ListRemovedProjectsRequest {
+  // Those of this reseller's customers. The staff can leave it empty, for all.
+  string reseller_id = 1 [(innkeeper.options.v1.names) = NAMES_RESELLER];
+}
 
 message ListRemovedProjectsResponse {
   repeated RemovedProject projects = 1;
@@ -172,7 +178,7 @@ message RemovedProject {
   string account_id = 1;
   string name = 2;
   // The server that it was on, and comes back on.
-  string server = 3;
+  string server = 3 [(innkeeper.options.v1.staff_only) = true];
   google.protobuf.Timestamp removed_at = 4;
   // When its backups are deleted.
   google.protobuf.Timestamp kept_until = 5;
@@ -182,7 +188,7 @@ message RemovedProject {
   // What that backup lacks, as sentences.
   string backup_problem = 7;
   // Where it is, as BackupPlace.name.
-  string place = 8;
+  string place = 8 [(innkeeper.options.v1.staff_only) = true];
   // Why it cannot come back now, as sentences; empty if it can.
   string obstacle = 9;
   // Why its backups could not be deleted yet; it is tried again.

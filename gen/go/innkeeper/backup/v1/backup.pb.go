@@ -539,7 +539,9 @@ func (x *ListBackupsResponse) GetProblems() []*BackupProblem {
 }
 
 type ListRemovedProjectsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Those of this reseller's customers. The staff can leave it empty, for all.
+	ResellerId    string `protobuf:"bytes,1,opt,name=reseller_id,json=resellerId,proto3" json:"reseller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -572,6 +574,13 @@ func (x *ListRemovedProjectsRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use ListRemovedProjectsRequest.ProtoReflect.Descriptor instead.
 func (*ListRemovedProjectsRequest) Descriptor() ([]byte, []int) {
 	return file_innkeeper_backup_v1_backup_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *ListRemovedProjectsRequest) GetResellerId() string {
+	if x != nil {
+		return x.ResellerId
+	}
+	return ""
 }
 
 type ListRemovedProjectsResponse struct {
@@ -3533,22 +3542,24 @@ const file_innkeeper_backup_v1_backup_proto_rawDesc = "" +
 	"\fstored_bytes\x18\x05 \x01(\x04R\vstoredBytes\x12\x16\n" +
 	"\x06damage\x18\x06 \x01(\tR\x06damage\x128\n" +
 	"\brestores\x18\a \x03(\v2\x1c.innkeeper.backup.v1.RestoreR\brestores\x12>\n" +
-	"\bproblems\x18\b \x03(\v2\".innkeeper.backup.v1.BackupProblemR\bproblems\"\x1c\n" +
-	"\x1aListRemovedProjectsRequest\"^\n" +
+	"\bproblems\x18\b \x03(\v2\".innkeeper.backup.v1.BackupProblemR\bproblems\"C\n" +
+	"\x1aListRemovedProjectsRequest\x12%\n" +
+	"\vreseller_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x14R\n" +
+	"resellerId\"^\n" +
 	"\x1bListRemovedProjectsResponse\x12?\n" +
-	"\bprojects\x18\x01 \x03(\v2#.innkeeper.backup.v1.RemovedProjectR\bprojects\"\xfd\x02\n" +
+	"\bprojects\x18\x01 \x03(\v2#.innkeeper.backup.v1.RemovedProjectR\bprojects\"\x89\x03\n" +
 	"\x0eRemovedProject\x12\x1d\n" +
 	"\n" +
 	"account_id\x18\x01 \x01(\tR\taccountId\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
-	"\x06server\x18\x03 \x01(\tR\x06server\x129\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1c\n" +
+	"\x06server\x18\x03 \x01(\tB\x04\xa0\xf4\x18\x01R\x06server\x129\n" +
 	"\n" +
 	"removed_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tremovedAt\x129\n" +
 	"\n" +
 	"kept_until\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tkeptUntil\x127\n" +
 	"\tbackup_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\bbackupAt\x12%\n" +
-	"\x0ebackup_problem\x18\a \x01(\tR\rbackupProblem\x12\x14\n" +
-	"\x05place\x18\b \x01(\tR\x05place\x12\x1a\n" +
+	"\x0ebackup_problem\x18\a \x01(\tR\rbackupProblem\x12\x1a\n" +
+	"\x05place\x18\b \x01(\tB\x04\xa0\xf4\x18\x01R\x05place\x12\x1a\n" +
 	"\bobstacle\x18\t \x01(\tR\bobstacle\x12\x18\n" +
 	"\aproblem\x18\n" +
 	" \x01(\tR\aproblem\"<\n" +
@@ -3769,7 +3780,7 @@ const file_innkeeper_backup_v1_backup_proto_rawDesc = "" +
 	"\x15RESTORE_STATE_RUNNING\x10\x03\x12\x1b\n" +
 	"\x17RESTORE_STATE_SUCCEEDED\x10\x04\x12\x1c\n" +
 	"\x18RESTORE_STATE_INCOMPLETE\x10\x05\x12\x18\n" +
-	"\x14RESTORE_STATE_FAILED\x10\x062\xb3\x14\n" +
+	"\x14RESTORE_STATE_FAILED\x10\x062\xc1\x14\n" +
 	"\rBackupService\x12\xa2\x01\n" +
 	"\vListBackups\x12'.innkeeper.backup.v1.ListBackupsRequest\x1a(.innkeeper.backup.v1.ListBackupsResponse\"@\xd2\xf3\x18\fhosting.read\xea\xf3\x18)\n" +
 	"\abackups\x12\x1e/projects/{account_id}/backups\x90\x02\x01\x12\xa1\x01\n" +
@@ -3782,10 +3793,10 @@ const file_innkeeper_backup_v1_backup_proto_rawDesc = "" +
 	"\x17ListBackupContainerApps\x123.innkeeper.backup.v1.ListBackupContainerAppsRequest\x1a4.innkeeper.backup.v1.ListBackupContainerAppsResponse\"\x13\xd2\xf3\x18\fbackups.take\x90\x02\x01\x12\x8d\x01\n" +
 	"\x13ListBackupMailboxes\x12/.innkeeper.backup.v1.ListBackupMailboxesRequest\x1a0.innkeeper.backup.v1.ListBackupMailboxesResponse\"\x13\xd2\xf3\x18\fbackups.take\x90\x02\x01\x12\x8d\x01\n" +
 	"\x14CreateBackupDownload\x120.innkeeper.backup.v1.CreateBackupDownloadRequest\x1a1.innkeeper.backup.v1.CreateBackupDownloadResponse\"\x10\xd2\xf3\x18\fbackups.take\x12z\n" +
-	"\rRestoreBackup\x12).innkeeper.backup.v1.RestoreBackupRequest\x1a*.innkeeper.backup.v1.RestoreBackupResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x8e\x01\n" +
-	"\x13ListRemovedProjects\x12/.innkeeper.backup.v1.ListRemovedProjectsRequest\x1a0.innkeeper.backup.v1.ListRemovedProjectsResponse\"\x14\xd2\xf3\x18\rprojects.read\x90\x02\x01\x12~\n" +
-	"\x0eRestoreProject\x12*.innkeeper.backup.v1.RestoreProjectRequest\x1a+.innkeeper.backup.v1.RestoreProjectResponse\"\x13\xd2\xf3\x18\x0fprojects.manage\x12~\n" +
-	"\x0eReleaseProject\x12*.innkeeper.backup.v1.ReleaseProjectRequest\x1a+.innkeeper.backup.v1.ReleaseProjectResponse\"\x13\xd2\xf3\x18\x0fprojects.manage\x12\x94\x01\n" +
+	"\rRestoreBackup\x12).innkeeper.backup.v1.RestoreBackupRequest\x1a*.innkeeper.backup.v1.RestoreBackupResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x92\x01\n" +
+	"\x13ListRemovedProjects\x12/.innkeeper.backup.v1.ListRemovedProjectsRequest\x1a0.innkeeper.backup.v1.ListRemovedProjectsResponse\"\x18\xd2\xf3\x18\rprojects.read\xf0\xf3\x18\x01\x90\x02\x01\x12\x82\x01\n" +
+	"\x0eRestoreProject\x12*.innkeeper.backup.v1.RestoreProjectRequest\x1a+.innkeeper.backup.v1.RestoreProjectResponse\"\x17\xd2\xf3\x18\x0fprojects.manage\xf0\xf3\x18\x01\x12\x82\x01\n" +
+	"\x0eReleaseProject\x12*.innkeeper.backup.v1.ReleaseProjectRequest\x1a+.innkeeper.backup.v1.ReleaseProjectResponse\"\x17\xd2\xf3\x18\x0fprojects.manage\xf0\xf3\x18\x01\x12\x94\x01\n" +
 	"\x14DeleteRemovedProject\x120.innkeeper.backup.v1.DeleteRemovedProjectRequest\x1a1.innkeeper.backup.v1.DeleteRemovedProjectResponse\"\x17\xd2\xf3\x18\x0fprojects.manage\xd8\xf3\x18\x01\x12\xa9\x01\n" +
 	"\x12ListBackupProblems\x12..innkeeper.backup.v1.ListBackupProblemsRequest\x1a/.innkeeper.backup.v1.ListBackupProblemsResponse\"2\xd2\xf3\x18\rprojects.read\xea\xf3\x18\x1a\n" +
 	"\x06alerts\x12\x10/backup-problems\x90\x02\x01\x12y\n" +

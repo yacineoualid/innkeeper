@@ -155,8 +155,9 @@ func OfPlan(ctx context.Context, q *db.Queries, id uuid.UUID) (db.Plan, Limits, 
 	return p, l[id], err
 }
 
-func (s *Service) list(ctx context.Context, q *db.Queries, id uuid.UUID) ([]*planv1.Plan, error) {
-	rows, err := q.ListPlans(ctx, id)
+// list returns one plan, or with a zero ID those of a reseller, or of the host.
+func (s *Service) list(ctx context.Context, q *db.Queries, id uuid.UUID, of *uuid.UUID) ([]*planv1.Plan, error) {
+	rows, err := q.ListPlans(ctx, db.ListPlansParams{ID: id, ResellerID: of})
 	if err != nil {
 		return nil, err
 	}
@@ -173,7 +174,7 @@ func (s *Service) list(ctx context.Context, q *db.Queries, id uuid.UUID) ([]*pla
 		out[i] = &planv1.Plan{
 			Id: r.Plan.ID.String(), Name: r.Plan.Name, Description: r.Plan.Description, Limits: limits[r.Plan.ID].Messages(),
 			Projects:  uint32(r.Projects), //nolint:gosec // a count
-			CreatedAt: timestamppb.New(r.Plan.CreatedAt), UpdatedAt: timestamppb.New(r.Plan.UpdatedAt),
+			CreatedAt: timestamppb.New(r.Plan.CreatedAt), UpdatedAt: timestamppb.New(r.Plan.UpdatedAt), ResellerId: textOf(r.Plan.ResellerID),
 		}
 	}
 	return out, nil
@@ -181,7 +182,7 @@ func (s *Service) list(ctx context.Context, q *db.Queries, id uuid.UUID) ([]*pla
 
 // one is a plan as the contract has it, after a change.
 func (s *Service) one(ctx context.Context, id uuid.UUID) (*planv1.Plan, error) {
-	out, err := s.list(ctx, s.store.Queries(), id)
+	out, err := s.list(ctx, s.store.Queries(), id, nil)
 	if err != nil {
 		return nil, s.fail(ctx, "read a plan", err)
 	}
@@ -192,8 +193,12 @@ func (s *Service) one(ctx context.Context, id uuid.UUID) (*planv1.Plan, error) {
 }
 
 // ListPlans implements the PlanService.
-func (s *Service) ListPlans(ctx context.Context, _ *planv1.ListPlansRequest) (*planv1.ListPlansResponse, error) {
-	out, err := s.list(ctx, s.store.Queries(), uuid.Nil)
+func (s *Service) ListPlans(ctx context.Context, req *planv1.ListPlansRequest) (*planv1.ListPlansResponse, error) {
+	of, err := resellerOf(ctx, s.store.Queries(), req.GetResellerId())
+	if err != nil {
+		return nil, s.fail(ctx, "list the plans", err)
+	}
+	out, err := s.list(ctx, s.store.Queries(), uuid.Nil, of)
 	if err != nil {
 		return nil, s.fail(ctx, "list the plans", err)
 	}
@@ -250,7 +255,14 @@ func (s *Service) CreatePlan(ctx context.Context, req *planv1.CreatePlanRequest)
 	now := s.cfg.Now()
 	var id uuid.UUID
 	err = s.store.Tx(ctx, func(q *db.Queries) error {
-		p, err := q.InsertPlan(ctx, db.InsertPlanParams{Name: name, Description: description, Now: now})
+		of, err := resellerOf(ctx, q, req.GetResellerId())
+		if err != nil {
+			return err
+		}
+		if err := within(ctx, q, of, limits); err != nil {
+			return err
+		}
+		p, err := q.InsertPlan(ctx, db.InsertPlanParams{Name: name, Description: description, ResellerID: of, Now: now})
 		if store.IsUniqueViolation(err) {
 			return errNameTaken
 		}
@@ -297,6 +309,9 @@ func (s *Service) UpdatePlan(ctx context.Context, req *planv1.UpdatePlanRequest)
 		if err != nil {
 			return err
 		}
+		if err := within(ctx, q, before.ResellerID, limits); err != nil {
+			return err
+		}
 		err = q.UpdatePlan(ctx, db.UpdatePlanParams{ID: id, Name: name, Description: description, Now: now})
 		if store.IsUniqueViolation(err) {
 			return errNameTaken
@@ -306,10 +321,21 @@ func (s *Service) UpdatePlan(ctx context.Context, req *planv1.UpdatePlanRequest)
 		}
 		changed := differing(old, limits)
 		if len(changed) > 0 {
-			if err := savePlanLimits(ctx, q, id, limits); err != nil {
-				return err
-			}
-			if err := s.applyToAll(ctx, tx, q, id, now); err != nil {
+			err := WithRoom(ctx, q, before.ResellerID, func() error {
+				if err := savePlanLimits(ctx, q, id, limits); err != nil {
+					return err
+				}
+				if err := s.applyToAll(ctx, tx, q, id, now); err != nil {
+					return err
+				}
+				// Projects of resellers' customers may get less, or more again.
+				under, err := q.ProjectsUnderPlan(ctx, id)
+				if err != nil {
+					return err
+				}
+				return s.ApplyTo(ctx, tx, q, under, now)
+			})
+			if err != nil {
 				return err
 			}
 		}
@@ -391,7 +417,7 @@ func (s *Service) PreviewPlan(ctx context.Context, req *planv1.PreviewPlanReques
 		for _, r := range has {
 			own := maps.Clone(now[r.AccountID].base)
 			maps.DeleteFunc(own, func(k Kind, _ *uint64) bool { return !now[r.AccountID].own[k] })
-			may, uses := limits.with(own).and(now[r.AccountID].extras), used(r)
+			may, uses := limits.with(own).and(now[r.AccountID].extras).Within(now[r.AccountID].ceiling), used(r)
 			for _, rl := range rules {
 				if most, limited := may.Most(rl.kind); limited && uses[rl.kind] > most {
 					out.Excesses = append(out.Excesses, &planv1.Excess{
@@ -427,6 +453,14 @@ func (s *Service) RemovePlan(ctx context.Context, req *planv1.RemovePlanRequest)
 		products, err := q.NamesOfProductsWithPlan(ctx, &id)
 		if err != nil {
 			return err
+		}
+		largest, err := q.ResellerPlansWithLargest(ctx, id)
+		if err != nil {
+			return err
+		}
+		if len(largest) > 0 {
+			return connect.NewError(connect.CodeFailedPrecondition,
+				"it is the largest project that resellers can make with "+strings.Join(largest, ", ")+": choose another one there first")
 		}
 		if len(products) > 0 {
 			return connect.NewError(connect.CodeFailedPrecondition,
@@ -507,7 +541,7 @@ func (s *Service) project(ctx context.Context, id uuid.UUID) (*planv1.ProjectLim
 	}
 	out := &planv1.ProjectLimits{}
 	if a.PlanID != nil {
-		plans, err := q.ListPlans(ctx, *a.PlanID)
+		plans, err := q.ListPlans(ctx, db.ListPlansParams{ID: *a.PlanID})
 		if err != nil {
 			return nil, s.fail(ctx, "read a project's plan", err)
 		}
@@ -528,7 +562,7 @@ func (s *Service) project(ctx context.Context, id uuid.UUID) (*planv1.ProjectLim
 	for _, r := range rules {
 		m := &planv1.ProjectLimit{Kind: r.message, Most: limits[id].Limits[r.kind], Own: limits[id].own[r.kind]}
 		later := limits[id].later[r.kind]
-		if base, limited := limits[id].base.Most(r.kind); limited {
+		if base, limited := limits[id].base.Most(r.kind); limited && later != nil && *later > base {
 			m.Extra = *later - base
 		}
 		if m.Most != nil && (later == nil || *later != *m.Most) {
@@ -581,14 +615,65 @@ func (s *Service) SetProjectLimits(ctx context.Context, req *planv1.SetProjectLi
 // Set gives a project a plan, or none, and limits of its own, has its server
 // know, and records who did it. No user is Innkeeper itself.
 func (s *Service) Set(ctx context.Context, tx pgx.Tx, q *db.Queries, user uuid.UUID, ip netip.Addr, project uuid.UUID, plan *uuid.UUID, own Limits, now time.Time) error {
-	planName := ""
+	var p db.Plan
 	if plan != nil {
-		p, _, err := OfPlan(ctx, q, *plan)
+		var err error
+		if p, _, err = OfPlan(ctx, q, *plan); err != nil {
+			return err
+		}
+	}
+	// Whose customer it is, before anything of it is locked.
+	a, err := q.GetHostingAccount(ctx, project)
+	if store.IsNotFound(err) {
+		return errNoProject
+	}
+	if err != nil {
+		return err
+	}
+	var org *db.Organization
+	if a.CustomerID != nil {
+		c, err := q.GetCustomer(ctx, *a.CustomerID)
 		if err != nil {
 			return err
 		}
-		planName = p.Name
+		org = &c
 	}
+	if plan != nil {
+		if err := SameSide(p, org); err != nil {
+			return err
+		}
+	}
+	var of *uuid.UUID
+	if org != nil {
+		of = org.ResellerID
+	}
+	if Held(ctx) {
+		asked := own
+		if plan != nil {
+			asked = own.said() // the plan is within it already
+		}
+		if err := within(ctx, q, of, asked); err != nil {
+			return err
+		}
+	}
+	return WithRoom(ctx, q, of, func() error { return s.set(ctx, tx, q, user, ip, project, plan, p.Name, own, now) })
+}
+
+// said are the exceptions from a plan, so that what is left out is not taken for no limit.
+func (l Limits) said() Limits {
+	out := maps.Clone(l)
+	for _, r := range rules {
+		if _, said := l[r.kind]; !said {
+			if out == nil {
+				out = Limits{}
+			}
+			out[r.kind] = number(0)
+		}
+	}
+	return out
+}
+
+func (s *Service) set(ctx context.Context, tx pgx.Tx, q *db.Queries, user uuid.UUID, ip netip.Addr, project uuid.UUID, plan *uuid.UUID, planName string, own Limits, now time.Time) error {
 	a, err := q.LockHostingAccount(ctx, project)
 	if store.IsNotFound(err) || err == nil && a.RemovedAt != nil {
 		return errNoProject

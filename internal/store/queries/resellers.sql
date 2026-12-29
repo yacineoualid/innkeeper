@@ -17,14 +17,57 @@ SELECT r.organization_id, r.since, o.name FROM resellers r JOIN organizations o 
 SELECT coalesce((SELECT a.name FROM elsewhere_services e JOIN hosting_accounts a ON a.id = e.project_id WHERE a.customer_id = @customer_id::uuid ORDER BY a.name LIMIT 1), '')::text;
 
 -- name: ListResellers :many
-SELECT r.organization_id AS id, r.since, o.name,
-    (SELECT count(*) FROM organizations c WHERE c.reseller_id = o.id)::integer AS customers,
-    (SELECT count(*) FROM hosting_accounts a JOIN organizations c ON c.id = a.customer_id WHERE c.reseller_id = o.id AND a.removed_at IS NULL)::integer AS projects
-FROM resellers r JOIN organizations o ON o.id = r.organization_id
+SELECT r.organization_id FROM resellers r JOIN organizations o ON o.id = r.organization_id
 ORDER BY lower(o.name), o.id;
 
 -- name: InsertReseller :exec
-INSERT INTO resellers (organization_id, since) VALUES (@id, @now);
+INSERT INTO resellers (organization_id, plan_id, since) VALUES (@id, @plan_id::uuid, @now);
+
+-- name: SetPlanOfReseller :exec
+UPDATE resellers SET plan_id = @plan_id::uuid WHERE organization_id = @id;
+
+-- name: LockResellerToCount :one
+-- One who gets no more customers and projects until the end of the transaction.
+SELECT organization_id FROM resellers WHERE organization_id = @id FOR UPDATE;
+
+-- name: NumbersOfReseller :one
+-- What a reseller has, and what they may have. Of a project that has no limit on its disk space,
+-- nothing is promised.
+SELECT r.since, r.plan_id, sqlc.embed(o),
+    (SELECT count(*) FROM organizations c WHERE c.reseller_id = o.id) AS customers,
+    (SELECT count(*) FROM hosting_accounts a JOIN organizations c ON c.id = a.customer_id WHERE c.reseller_id = o.id AND a.removed_at IS NULL) AS projects,
+    coalesce((SELECT sum(a.disk_bytes) FROM hosting_accounts a JOIN organizations c ON c.id = a.customer_id WHERE c.reseller_id = o.id AND a.removed_at IS NULL), 0)::bigint AS promised,
+    (SELECT count(*) FROM hosting_accounts a JOIN organizations c ON c.id = a.customer_id WHERE c.reseller_id = o.id AND a.removed_at IS NULL AND a.disk_bytes = 0) AS endless,
+    coalesce((SELECT sum(m.disk_used) FROM hosting_accounts a JOIN organizations c ON c.id = a.customer_id
+        CROSS JOIN LATERAL (SELECT s.disk_used FROM project_samples s WHERE s.account_id = a.id AND s.minutes = 1 ORDER BY s.at DESC LIMIT 1) m
+        WHERE c.reseller_id = o.id AND a.removed_at IS NULL AND m.disk_used > 0), 0)::bigint AS used
+FROM resellers r JOIN organizations o ON o.id = r.organization_id WHERE r.organization_id = @id;
+
+-- name: ListResellerPlans :many
+-- One, or with a zero ID all.
+SELECT sqlc.embed(p), l.name AS largest_name, (SELECT count(*) FROM resellers r WHERE r.plan_id = p.id)::integer AS resellers
+FROM reseller_plans p JOIN plans l ON l.id = p.largest_id
+WHERE @id::uuid = '00000000-0000-0000-0000-000000000000' OR p.id = @id
+ORDER BY lower(p.name);
+
+-- name: LockResellerPlan :one
+SELECT * FROM reseller_plans WHERE id = @id FOR UPDATE;
+
+-- name: InsertResellerPlan :one
+INSERT INTO reseller_plans (name, description, most_customers, most_projects, disk_bytes, promise_more, largest_id, own_brand, created_at, updated_at)
+VALUES (@name, @description, sqlc.narg('most_customers'), sqlc.narg('most_projects'), sqlc.narg('disk_bytes'), @promise_more, @largest_id, @own_brand, @now, @now)
+RETURNING id;
+
+-- name: UpdateResellerPlan :exec
+UPDATE reseller_plans SET name = @name, description = @description, most_customers = sqlc.narg('most_customers'), most_projects = sqlc.narg('most_projects'),
+    disk_bytes = sqlc.narg('disk_bytes'), promise_more = @promise_more, largest_id = @largest_id, own_brand = @own_brand, updated_at = @now
+WHERE id = @id;
+
+-- name: DeleteResellerPlan :exec
+DELETE FROM reseller_plans WHERE id = @id;
+
+-- name: ResellerPlansWithLargest :many
+SELECT name FROM reseller_plans WHERE largest_id = @plan_id ORDER BY lower(name);
 
 -- name: DeleteReseller :execrows
 DELETE FROM resellers WHERE organization_id = @id;

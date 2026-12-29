@@ -180,7 +180,11 @@ func (s *Service) SaveDraft(ctx context.Context, req *billingv1.SaveDraftRequest
 	var id uuid.UUID
 	now := s.now()
 	err = s.asking(ctx, func(ctx context.Context, _ pgx.Tx, q *db.Queries) error {
-		if _, err := lock(ctx, q, customer); err != nil {
+		org, err := lock(ctx, q, customer)
+		if err != nil {
+			return err
+		}
+		if err := sales.SoldByUs(org); err != nil {
 			return err
 		}
 		if err := checkSubscriptions(ctx, q, customer, lines); err != nil {

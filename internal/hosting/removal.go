@@ -41,6 +41,11 @@ var errLeaving = connect.NewError(connect.CodeFailedPrecondition,
 	"the project is about to be removed, once its last backup is made: keep the project first")
 
 // A key gets lost now and then. So whoever has it must not be able to take what brings a project back.
+var (
+	errBackupStays = connect.NewError(connect.CodePermissionDenied, "a project that you remove is backed up a last time, and its backups stay for 30 days")
+	errHostsStop   = connect.NewError(connect.CodeFailedPrecondition, "your host has suspended this project: until they let it go on, nobody can remove it")
+)
+
 var errOnlyPeople = connect.NewError(connect.CodePermissionDenied,
 	"a program can remove a project, and not its backups or the last one of them: only people do that")
 
@@ -57,8 +62,19 @@ func (h handler) RemoveAccount(ctx context.Context, req *hostingv1.RemoveAccount
 	if p.Program != nil && (req.GetDeleteBackups() || req.GetSkipLastBackup()) {
 		return nil, errOnlyPeople
 	}
+	if plans.Held(ctx) && (req.GetDeleteBackups() || req.GetSkipLastBackup()) {
+		return nil, errBackupStays
+	}
 	ip, waits := auth.PeerAddr(ctx), false
 	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+		if plans.Held(ctx) {
+			// What the staff suspended may have to be looked at first.
+			if stopped, err := q.SuspendedByHost(ctx, id); err != nil {
+				return err
+			} else if stopped {
+				return errHostsStop
+			}
+		}
 		waits, err = s.remove(ctx, tx, q, id, req, p.UserID, ip, s.cfg.Now())
 		return err
 	})

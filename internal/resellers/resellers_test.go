@@ -18,6 +18,7 @@ import (
 	resellerv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/reseller/v1"
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/brands"
+	"github.com/yacineoualid/innkeeper/internal/plans"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 	"github.com/yacineoualid/innkeeper/internal/store/storetest"
@@ -31,6 +32,9 @@ type harness struct {
 	// moved are the customers who got another brand.
 	mu    sync.Mutex
 	moved []string
+	// plan is a plan for resellers, and applied are the projects that learnt what they may have.
+	plan    string
+	applied []uuid.UUID
 }
 
 func newHarness(t *testing.T) *harness {
@@ -44,9 +48,18 @@ func newHarness(t *testing.T) *harness {
 		defer h.mu.Unlock()
 		h.moved = append(h.moved, org.Name)
 		return &brandv1.NewPasskeys{Emailed: 1}, q.SetBrandOfCustomer(ctx, db.SetBrandOfCustomerParams{ID: org.ID, BrandID: to})
+	}, Apply: func(ctx context.Context, _ pgx.Tx, q *db.Queries, projects []uuid.UUID, now time.Time) error {
+		for _, id := range projects {
+			h.applied = append(h.applied, id)
+			if err := plans.Apply(ctx, q, id, now); err != nil {
+				return err
+			}
+		}
+		return nil
 	}}, slog.New(slog.DiscardHandler))
 	olive := h.one(`INSERT INTO users (email, name, webauthn_handle) VALUES ('olive@example.com', 'Olive', 'o') RETURNING id`)
 	h.ctx = auth.WithPrincipal(t.Context(), &auth.Principal{UserID: olive, Role: auth.RoleOwner})
+	h.plan = h.resellerPlan("Much", h.hostPlan("Large", 100<<30), nil, nil, nil, false)
 	return h
 }
 
@@ -68,6 +81,25 @@ func (h *harness) text(sql string, args ...any) string {
 	return s
 }
 
+// hostPlan is one of the host's, with a disk of so many bytes.
+func (h *harness) hostPlan(name string, disk int64) string {
+	h.t.Helper()
+	id := h.one(`INSERT INTO plans (name, created_at, updated_at) VALUES ($1, now(), now()) RETURNING id`, name)
+	for kind, most := range map[string]int64{"cpu": 200, "memory": 4 << 30, "processes": 500, "disk_space": disk, "sites": 5} {
+		h.one(`INSERT INTO plan_limits (plan_id, kind, most) VALUES ($1, $2, $3) RETURNING plan_id`, id, kind, most)
+	}
+	return id.String()
+}
+
+func (h *harness) resellerPlan(name, largest string, customers, projects *uint32, disk *uint64, more bool) string {
+	h.t.Helper()
+	res, err := h.s.SaveResellerPlan(h.ctx, &resellerv1.SaveResellerPlanRequest{Plan: &resellerv1.ResellerPlan{Name: name, LargestPlanId: largest, Customers: customers, Projects: projects, DiskBytes: disk, PromiseMore: more}})
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	return res.GetPlan().GetId()
+}
+
 func (h *harness) customer(name string) string {
 	h.t.Helper()
 	return h.one(`INSERT INTO organizations (name, kind) VALUES ($1, 'customer') RETURNING id`, name).String()
@@ -76,7 +108,7 @@ func (h *harness) customer(name string) string {
 func (h *harness) reseller(name string) string {
 	h.t.Helper()
 	id := h.customer(name)
-	if _, err := h.s.MakeReseller(h.ctx, &resellerv1.MakeResellerRequest{CustomerId: id}); err != nil {
+	if _, err := h.s.MakeReseller(h.ctx, &resellerv1.MakeResellerRequest{CustomerId: id, PlanId: h.plan}); err != nil {
 		h.t.Fatal(err)
 	}
 	return id
@@ -113,14 +145,14 @@ func (h *harness) wants(what string, err error, code connect.Code, says string) 
 func TestReseller(t *testing.T) {
 	h := newHarness(t)
 	agency, bakery, cafe := h.customer("Agency"), h.customer("Bakery"), h.customer("Cafe")
-	made, err := h.s.MakeReseller(h.ctx, &resellerv1.MakeResellerRequest{CustomerId: agency})
+	made, err := h.s.MakeReseller(h.ctx, &resellerv1.MakeResellerRequest{CustomerId: agency, PlanId: h.plan})
 	if err != nil || made.GetReseller().GetName() != "Agency" || made.GetReseller().GetId() != agency {
 		t.Fatalf("%v, %v", made, err)
 	}
-	_, err = h.s.MakeReseller(h.ctx, &resellerv1.MakeResellerRequest{CustomerId: agency})
+	_, err = h.s.MakeReseller(h.ctx, &resellerv1.MakeResellerRequest{CustomerId: agency, PlanId: h.plan})
 	h.wants("again", err, connect.CodeAlreadyExists, "already")
 	for _, id := range []string{"x", uuid.NewString()} {
-		_, err = h.s.MakeReseller(h.ctx, &resellerv1.MakeResellerRequest{CustomerId: id})
+		_, err = h.s.MakeReseller(h.ctx, &resellerv1.MakeResellerRequest{CustomerId: id, PlanId: h.plan})
 		h.wants("one that is none", err, connect.CodeNotFound, "no customer")
 	}
 
@@ -139,7 +171,7 @@ func TestReseller(t *testing.T) {
 	}
 
 	// There is one level, from both sides.
-	_, err = h.s.MakeReseller(h.ctx, &resellerv1.MakeResellerRequest{CustomerId: bakery})
+	_, err = h.s.MakeReseller(h.ctx, &resellerv1.MakeResellerRequest{CustomerId: bakery, PlanId: h.plan})
 	h.wants("a customer of a reseller", err, connect.CodeFailedPrecondition, "only your own customers")
 	other := h.reseller("Other agency")
 	if got := h.give(agency, other); !strings.Contains(got[0], "cannot have a reseller") || h.whose(other) != "the host" {

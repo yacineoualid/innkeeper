@@ -45,7 +45,8 @@ extend google.protobuf.MethodOptions {
   // That the people of a reseller may call the method about their customers, with the permission from
   // their role there (ADR-0068). It is for methods whose permission no customer has: without this,
   // such a method is for staff only. What customers may do in their own projects, a reseller's people
-  // may do in those of their customers anyway.
+  // may do in those of their customers anyway. Such a method can name several things of one reseller,
+  // such as a customer and a plan.
   bool resellers = 51006;
 }
 
@@ -108,6 +109,8 @@ enum Names {
   // A reseller: a customer who has customers (ADR-0068). The request is about these, such as a list
   // of them, and not about the reseller's own projects.
   NAMES_RESELLER = 20;
+  // A plan. Those of the host are for the staff, and a reseller's for the reseller's people.
+  NAMES_PLAN = 21;
 }
 
 extend google.protobuf.FieldOptions {

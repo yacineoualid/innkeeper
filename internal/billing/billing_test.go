@@ -359,6 +359,12 @@ func TestDraftsRefused(t *testing.T) {
 	h.code("two currencies", err, connect.CodeInvalidArgument, "one currency")
 	_, err = h.s.SaveDraft(h.ctx, &billingv1.SaveDraftRequest{CustomerId: h.anna.String()})
 	h.code("nothing", err, connect.CodeInvalidArgument, "1 to 100 lines")
+	// A reseller's customers get their bills from the reseller.
+	agency, resold := h.customer("Agency"), h.customer("Resold")
+	h.exec(`INSERT INTO resellers (organization_id, since) VALUES ($1, now())`, agency)
+	h.exec(`UPDATE organizations SET reseller_id = $1 WHERE id = $2`, agency, resold)
+	_, err = h.s.SaveDraft(h.ctx, &billingv1.SaveDraftRequest{CustomerId: resold.String(), Lines: []*billingv1.InvoiceLine{line("x", 1)}})
+	h.code("a reseller's customer", err, connect.CodeFailedPrecondition, "a reseller looks after Resold")
 	theirs := line("Hosting", 500)
 	theirs.SubscriptionId = uuid.NewString()
 	_, err = h.s.SaveDraft(h.ctx, &billingv1.SaveDraftRequest{CustomerId: h.anna.String(), Lines: []*billingv1.InvoiceLine{theirs}})

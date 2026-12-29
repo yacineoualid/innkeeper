@@ -5546,7 +5546,7 @@
     "tags": [
      "Projects"
     ],
-    "summary": "Returns the plans, the one with the least memory first",
+    "summary": "Returns the plans of the host, or of a reseller, the one with the least memory first",
     "x-innkeeper-needs": {
      "area": "projects",
      "level": "see",
@@ -5554,6 +5554,16 @@
       "host"
      ]
     },
+    "parameters": [
+     {
+      "name": "resellerId",
+      "in": "query",
+      "description": "Those of this reseller; empty for the host's own, which only the staff see.",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
     "responses": {
      "200": {
       "content": {
@@ -5652,6 +5662,16 @@
       "project"
      ]
     },
+    "parameters": [
+     {
+      "name": "resellerId",
+      "in": "query",
+      "description": "The projects of this reseller's customers. Empty for all that the caller sees: the staff all, and others those of their own customers and those that they are let into.",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
     "responses": {
      "200": {
       "content": {
@@ -5745,7 +5765,7 @@
          },
          "planId": {
           "type": "string",
-          "description": "Its plan (innkeeper.plan.v1), instead of limits; empty for none."
+          "description": "Its plan (innkeeper.plan.v1), instead of limits; empty for none. It is one of whoever looks after the customer. The people of a reseller have to give one, and no server."
          }
         }
        }
@@ -15363,6 +15383,10 @@
       "description": "How many projects have it.",
       "minimum": 0
      },
+     "resellerId": {
+      "type": "string",
+      "description": "The reseller whose plan it is; empty for the host's."
+     },
      "updatedAt": {
       "type": "string",
       "format": "date-time"
@@ -17447,14 +17471,15 @@
    },
    "SuspensionKind": {
     "type": "string",
-    "description": "SuspensionKind is what a reason is about.\n\n- SUSPENSION_KIND_STAFF: The staff wrote why.\n- SUSPENSION_KIND_UNPAID: A bill is not paid. It goes on with the payment.\n- SUSPENSION_KIND_ENDED: Its product has ended.\n- SUSPENSION_KIND_FRAUD: A bank says that the owner of the card did not pay. It goes on once the staff say so under Sales.\n- SUSPENSION_KIND_ELSEWHERE: The program in which it was sold says so. It goes on once that says so.",
+    "description": "SuspensionKind is what a reason is about.\n\n- SUSPENSION_KIND_STAFF: The staff wrote why.\n- SUSPENSION_KIND_UNPAID: A bill is not paid. It goes on with the payment.\n- SUSPENSION_KIND_ENDED: Its product has ended.\n- SUSPENSION_KIND_FRAUD: A bank says that the owner of the card did not pay. It goes on once the staff say so under Sales.\n- SUSPENSION_KIND_ELSEWHERE: The program in which it was sold says so. It goes on once that says so.\n- SUSPENSION_KIND_RESELLER: The reseller who looks after the customer wrote why. It goes on once they say so.",
     "enum": [
      "SUSPENSION_KIND_UNSPECIFIED",
      "SUSPENSION_KIND_STAFF",
      "SUSPENSION_KIND_UNPAID",
      "SUSPENSION_KIND_ENDED",
      "SUSPENSION_KIND_FRAUD",
-     "SUSPENSION_KIND_ELSEWHERE"
+     "SUSPENSION_KIND_ELSEWHERE",
+     "SUSPENSION_KIND_RESELLER"
     ]
    },
    "SuspensionReason": {

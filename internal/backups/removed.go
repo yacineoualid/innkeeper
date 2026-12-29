@@ -21,6 +21,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
+	"github.com/yacineoualid/innkeeper/internal/plans"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -168,8 +169,16 @@ func (s *Service) obstacle(r db.RemovedProjectsRow) string {
 }
 
 // ListRemovedProjects returns the removed projects whose backups are kept.
-func (s *Service) ListRemovedProjects(ctx context.Context, _ *backupv1.ListRemovedProjectsRequest) (*backupv1.ListRemovedProjectsResponse, error) {
-	rows, err := s.store.Queries().RemovedProjects(ctx, uuid.Nil)
+func (s *Service) ListRemovedProjects(ctx context.Context, req *backupv1.ListRemovedProjectsRequest) (*backupv1.ListRemovedProjectsResponse, error) {
+	var of *uuid.UUID
+	if req.GetResellerId() != "" {
+		id, err := uuid.Parse(req.GetResellerId())
+		if err != nil {
+			return nil, connect.NewError(connect.CodeNotFound, "no reseller has this ID")
+		}
+		of = &id
+	}
+	rows, err := s.store.Queries().RemovedProjects(ctx, db.RemovedProjectsParams{ResellerID: of})
 	if err != nil {
 		return nil, s.fail(ctx, "list removed projects", err)
 	}
@@ -197,7 +206,7 @@ func (s *Service) RestoreProject(ctx context.Context, req *backupv1.RestoreProje
 	}
 	ip, now := auth.PeerAddr(ctx), s.cfg.Now()
 	var leftOut string
-	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+	restore := func(tx pgx.Tx, q *db.Queries) error {
 		a, err := q.LockHostingAccount(ctx, id)
 		if store.IsNotFound(err) {
 			return errNotKept
@@ -209,7 +218,7 @@ func (s *Service) RestoreProject(ctx context.Context, req *backupv1.RestoreProje
 			return connect.NewError(connect.CodeFailedPrecondition, "the project is there: put parts of its backups back under Backups")
 		}
 		if a.RemovedAt != nil {
-			rows, err := q.RemovedProjects(ctx, id)
+			rows, err := q.RemovedProjects(ctx, db.RemovedProjectsParams{ID: id})
 			if err != nil {
 				return err
 			}
@@ -254,6 +263,14 @@ func (s *Service) RestoreProject(ctx context.Context, req *backupv1.RestoreProje
 			Details: map[string]string{"name": a.Name, "backup": b.ID.String(), "restore": made.ID.String()},
 		})
 		return err
+	}
+	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+		// It counts again for the reseller who looks after its customer.
+		reseller, err := q.ResellerOf(ctx, db.ResellerOfParams{ProjectID: id})
+		if err != nil && !store.IsNotFound(err) {
+			return err
+		}
+		return plans.WithRoom(ctx, q, reseller, func() error { return restore(tx, q) })
 	})
 	if err != nil {
 		return nil, s.fail(ctx, "restore a project", err)

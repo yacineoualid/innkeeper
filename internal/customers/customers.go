@@ -26,6 +26,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/identity"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
+	"github.com/yacineoualid/innkeeper/internal/plans"
 	"github.com/yacineoualid/innkeeper/internal/setup"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
@@ -202,7 +203,7 @@ func (s *Service) CreateCustomer(ctx context.Context, req *customerv1.CreateCust
 		}
 	}
 	out := &customerv1.CreateCustomerResponse{}
-	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+	add := func(tx pgx.Tx, q *db.Queries) error {
 		details := map[string]string{"name": name}
 		if of != nil {
 			r, err := q.LockReseller(ctx, *of)
@@ -240,6 +241,16 @@ func (s *Service) CreateCustomer(ctx context.Context, req *customerv1.CreateCust
 		out.Customer = &customerv1.Customer{Id: org.ID.String(), Name: name, CreatedAt: timestamppb.New(org.CreatedAt), BrandId: brand.String(), ResellerId: req.GetResellerId()}
 		out.Invitation, out.Url, err = s.invite(ctx, tx, q, by, place{org: org}, req.GetOwnerEmail(), auth.CustomerOwner)
 		return err
+	}
+	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+		if of != nil {
+			if _, err := q.GetReseller(ctx, *of); store.IsNotFound(err) {
+				return errNoReseller
+			} else if err != nil {
+				return err
+			}
+		}
+		return plans.WithRoom(ctx, q, of, func() error { return add(tx, q) })
 	})
 	if err != nil {
 		return nil, s.fail(ctx, "add a customer", err)
@@ -361,6 +372,14 @@ func WhatIsLeft(ctx context.Context, q *db.Queries, customer uuid.UUID) (Left, e
 // Close closes a customer of whom nothing is left. Whoever calls it has locked it. Its bills stay,
 // as the law wants it (ADR-0047).
 func Close(ctx context.Context, q *db.Queries, customer uuid.UUID) error {
+	// A removed project that comes back is the host's then, who has other plans than a reseller.
+	if of, err := plans.Reseller(ctx, q, &customer); err != nil {
+		return err
+	} else if of != nil {
+		if _, err := plans.GoesTo(ctx, q, customer); err != nil {
+			return err
+		}
+	}
 	if err := errors.Join(q.DeleteDraftsOfCustomer(ctx, customer), q.LetGoOfRemovedProjects(ctx, &customer), q.ForgetWhoOrdered(ctx, customer)); err != nil {
 		return err
 	}
@@ -377,6 +396,9 @@ func (s *Service) MoveProject(ctx context.Context, req *customerv1.MoveProjectRe
 	project, err := uuid.Parse(req.GetProjectId())
 	if err != nil {
 		return nil, errNoProject
+	}
+	if req.GetCustomerId() == "" && plans.Held(ctx) {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "choose the customer who gets the project")
 	}
 	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		// The customer first, as RemoveCustomer has it.
@@ -429,6 +451,17 @@ func (s *Service) Move(ctx context.Context, tx pgx.Tx, q *db.Queries, by *auth.P
 		details["from"] = org.Name
 	}
 	now := s.cfg.Now()
+	was, err := plans.Reseller(ctx, q, a.CustomerID)
+	if err != nil {
+		return err
+	}
+	// Whoever else looks after it has other plans, and did not suspend it.
+	otherSide := to == nil && was != nil || to != nil && ((was == nil) != (to.ResellerID == nil) || was != nil && *was != *to.ResellerID)
+	if otherSide {
+		if err := errors.Join(plans.Detach(ctx, q, a.ID), OtherSide(ctx, q, []uuid.UUID{a.ID}, to == nil || to.ResellerID == nil)); err != nil {
+			return err
+		}
+	}
 	if err := q.SetProjectCustomer(ctx, db.SetProjectCustomerParams{ID: a.ID, CustomerID: customer, Now: now}); err != nil {
 		return err
 	}
@@ -451,11 +484,20 @@ func (s *Service) Move(ctx context.Context, tx pgx.Tx, q *db.Queries, by *auth.P
 	if s.cfg.Events == nil {
 		return nil
 	}
-	// One of them may be new, and the other not (ADR-0052).
+	// One of them may be new, and the other not (ADR-0052). And who looks after it now may give it less.
 	if err := s.projectChanged(ctx, tx, q, a.ID); err != nil {
 		return err
 	}
 	return s.cfg.Events.Publish(ctx, tx, jobs.Event{Type: EventProjectMoved, Subject: a.ID.String()})
+}
+
+// OtherSide has projects that a reseller suspended stay so when they go to the host: then it is the
+// staff who let them go on. With another reseller, it is that one.
+func OtherSide(ctx context.Context, q *db.Queries, projects []uuid.UUID, toHost bool) error {
+	if !toHost {
+		return nil
+	}
+	return errors.Join(q.ResellersReasonsToStaff(ctx, projects), q.ForgetResellersReasons(ctx, projects))
 }
 
 func lockCustomer(ctx context.Context, q *db.Queries, id string) (db.Organization, error) {

@@ -156,7 +156,9 @@ type CustomerServiceClient interface {
 	// EndLook ends a look of the caller's own. Call it without the header.
 	EndLook(context.Context, *v1.EndLookRequest) (*v1.EndLookResponse, error)
 	// MoveProject gives a project to a customer, or to the host. Whoever was let
-	// into this one project only is not any longer. SSH keys stay.
+	// into this one project only is not any longer. SSH keys stay. If somebody else looks after the
+	// new customer, what its plan said stays as limits of its own. A reseller's people can move it
+	// among their customers.
 	MoveProject(context.Context, *v1.MoveProjectRequest) (*v1.MoveProjectResponse, error)
 }
 
@@ -190,7 +192,9 @@ type CustomerServiceHandler interface {
 	// EndLook ends a look of the caller's own. Call it without the header.
 	EndLook(context.Context, *v1.EndLookRequest) (*v1.EndLookResponse, error)
 	// MoveProject gives a project to a customer, or to the host. Whoever was let
-	// into this one project only is not any longer. SSH keys stay.
+	// into this one project only is not any longer. SSH keys stay. If somebody else looks after the
+	// new customer, what its plan said stays as limits of its own. A reseller's people can move it
+	// among their customers.
 	MoveProject(context.Context, *v1.MoveProjectRequest) (*v1.MoveProjectResponse, error)
 }
 

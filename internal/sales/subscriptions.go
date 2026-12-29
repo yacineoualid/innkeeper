@@ -343,6 +343,9 @@ func (s *Service) StartSubscription(ctx context.Context, req *salesv1.StartSubsc
 		if err != nil {
 			return err
 		}
+		if err := SoldByUs(org); err != nil {
+			return err
+		}
 		if err := oneCurrency(ctx, q, org, price); err != nil {
 			return err
 		}
@@ -485,6 +488,9 @@ func (s *Service) StartGiven(ctx context.Context, q *db.Queries, by form.Caller,
 		return uuid.Nil, errNoCustomer
 	}
 	if err != nil {
+		return uuid.Nil, err
+	}
+	if err := SoldByUs(org); err != nil {
 		return uuid.Nil, err
 	}
 	if err := oneCurrency(ctx, q, org, price); err != nil {
@@ -770,4 +776,13 @@ func (s *Service) Replace(ctx context.Context, tx pgx.Tx, q *db.Queries, sub db.
 		}
 	}
 	return made, all, nil
+}
+
+// SoldByUs says no to selling something to the customer of a reseller: they buy from that one, and
+// have no plans, bills and domains of the host's (ADR-0068).
+func SoldByUs(org db.Organization) error {
+	if org.ResellerID == nil {
+		return nil
+	}
+	return connect.NewError(connect.CodeFailedPrecondition, "a reseller looks after "+org.Name+", and sells to them: sell to the reseller, or take the customer over first")
 }

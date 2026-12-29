@@ -22,6 +22,9 @@ type Kind string
 const (
 	// Staff is for what the staff wrote.
 	Staff Kind = "staff"
+	// Reseller is for what the reseller wrote who looks after the customer (ADR-0068). Only they take
+	// it away.
+	Reseller Kind = "reseller"
 	// Fraud is for a bank that says that the owner of the card did not pay (ADR-0052). It ends
 	// once the staff say that all is well.
 	Fraud Kind = "fraud"

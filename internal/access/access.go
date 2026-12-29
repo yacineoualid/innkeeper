@@ -64,6 +64,13 @@ func (s *Service) ScopeOf(ctx context.Context, kind optionsv1.Names, id uuid.UUI
 	case optionsv1.Names_NAMES_RESELLER:
 		_, err = q.GetReseller(ctx, id)
 		scope = auth.OfReseller(id)
+	case optionsv1.Names_NAMES_PLAN:
+		var of *uuid.UUID
+		if of, err = q.ResellerOfPlan(ctx, id); of != nil {
+			scope = auth.OfReseller(*of)
+		} else if err == nil {
+			return scope, false, nil // the host's
+		}
 	case optionsv1.Names_NAMES_PROGRAM:
 		var customer *uuid.UUID
 		if customer, err = q.ProgramScope(ctx, id); customer != nil {
@@ -143,21 +150,33 @@ func (s *Service) May(ctx context.Context, p *auth.Principal, in auth.Scope, per
 		return false, err
 	}
 	for _, r := range rows {
-		if r.Suspended && !auth.WhileSuspended(permission, r.ByStaff) {
-			continue
-		}
-		can := auth.GuestCan
+		can, goesOn := auth.GuestCan, auth.WhileSuspended
 		switch r.InWhat {
 		case "customer":
 			can = auth.CustomerCan
 		case "reseller":
-			can = auth.ResellerCan
+			can, goesOn = auth.ResellerCan, auth.ResellerWhileSuspended
 		}
-		if can(r.Role, permission) {
+		if can(r.Role, permission) && (!r.Suspended || goesOn(permission, r.ByStaff)) {
 			return true, nil
 		}
 	}
 	return false, nil
+}
+
+// ResellerOf implements auth.Access.
+func (s *Service) ResellerOf(ctx context.Context, in auth.Scope) (uuid.UUID, error) {
+	if in.Reseller != uuid.Nil {
+		return in.Reseller, nil
+	}
+	of, err := s.store.Queries().ResellerOf(ctx, db.ResellerOfParams{ProjectID: in.Project, CustomerID: in.Customer})
+	if store.IsNotFound(err) || err == nil && of == nil {
+		return uuid.Nil, nil
+	}
+	if err != nil {
+		return uuid.Nil, err
+	}
+	return *of, nil
 }
 
 // Suspended implements auth.Access.

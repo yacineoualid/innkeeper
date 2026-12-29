@@ -221,6 +221,12 @@ func (s *Service) ProjectChanged(ctx context.Context, tx pgx.Tx, project uuid.UU
 	return s.events.Publish(ctx, tx, jobs.Event{Type: EventAccountChanged, Subject: project.String()})
 }
 
+// ApplyLimits has projects, and their servers, learn what they may have by now, as plans.Service.ApplyTo
+// does: what a reseller can give them may have changed (ADR-0068).
+func (s *Service) ApplyLimits(ctx context.Context, tx pgx.Tx, q *db.Queries, projects []uuid.UUID, now time.Time) error {
+	return s.plans.ApplyTo(ctx, tx, q, projects, now)
+}
+
 // Register adds innkeeper.hosting.v1.HostingService and what belongs to it to
 // the web API server.
 // The interceptor in package auth checks before every call whether its caller
@@ -678,10 +684,11 @@ func stringOf(s *string) string {
 func permissionsIn(r db.ListHostingAccountsRow, p *auth.Principal) []string {
 	var out []string
 	for _, perm := range []string{
-		auth.PermHostingRead, auth.PermHostingManage, auth.PermBackupsTake, auth.PermProjectsMake, auth.PermPeopleRead, auth.PermPeopleManage, auth.PermBillingRead, auth.PermBillingManage, auth.PermTermsAgree, auth.PermProgramsManage,
+		auth.PermHostingRead, auth.PermHostingManage, auth.PermBackupsTake, auth.PermProjectsMake, auth.PermProjectsManage, auth.PermPeopleRead, auth.PermPeopleManage, auth.PermBillingRead, auth.PermBillingManage, auth.PermTermsAgree, auth.PermProgramsManage,
 	} {
 		theirs := p.CanThere(perm) || auth.CustomerCan(r.CustomerRole, perm) || auth.GuestCan(r.GuestRole, perm)
-		if p.Can(perm) || theirs && (r.SuspendedAt == nil || auth.WhileSuspended(perm, r.SuspendedByStaff)) {
+		if p.Can(perm) || theirs && (r.SuspendedAt == nil || auth.WhileSuspended(perm, r.SuspendedByStaff)) ||
+			auth.ResellerCan(r.ResellerRole, perm) && (!r.SuspendedByOthers || auth.ResellerWhileSuspended(perm, r.SuspendedByHost)) {
 			out = append(out, perm)
 		}
 	}

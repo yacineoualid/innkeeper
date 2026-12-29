@@ -18,6 +18,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/hosting/suspend"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
+	"github.com/yacineoualid/innkeeper/internal/plans"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -56,6 +57,12 @@ var errStillUnpaid = connect.NewError(connect.CodeFailedPrecondition,
 var errStillElsewhere = connect.NewError(connect.CodeFailedPrecondition,
 	"the program in which this project was sold has suspended it: let it go on there. If that cannot be, take the project from the program first, under Programs")
 
+var errStillReseller = connect.NewError(connect.CodeFailedPrecondition,
+	"the reseller who looks after this customer has suspended the project: they let it go on. If that cannot be, take the customer from them first")
+
+var errStillHost = connect.NewError(connect.CodeFailedPrecondition,
+	"you have not suspended this project, but your host has: ask them to let it go on")
+
 var errStillWarned = connect.NewError(connect.CodeFailedPrecondition,
 	"this project is suspended because a bank warned that the card was stolen. Decide about that first, under Sales, Ways to pay")
 
@@ -74,11 +81,15 @@ func (s *Service) stopOrGoOn(ctx context.Context, project string, why suspend.Wh
 	ip, now, stop := auth.PeerAddr(ctx), s.cfg.Now(), why.Text != ""
 	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		told, unpaid = false, false
+		kind := suspend.Staff
+		if plans.Held(ctx) {
+			kind = suspend.Reseller
+		}
 		if stop {
-			told, err = s.SuspendFor(ctx, tx, q, id, why, p.UserID, ip, silent, now)
+			told, err = s.suspendFor(ctx, tx, q, id, kind, why, p.UserID, ip, silent, now)
 			return err
 		}
-		told, unpaid, err = s.goOn(ctx, tx, q, id, p.UserID, ip, silent, now)
+		told, unpaid, err = s.goOn(ctx, tx, q, id, kind, p.UserID, ip, silent, now)
 		return err
 	})
 	if err != nil {
@@ -108,15 +119,20 @@ func (s *Service) reasonsOf(ctx context.Context, q *db.Queries, id uuid.UUID) (a
 // SuspendFor suspends a project for what the staff say, in a transaction. For one that is
 // suspended already, it changes the reason. It reports whether the owners hear of it.
 func (s *Service) SuspendFor(ctx context.Context, tx pgx.Tx, q *db.Queries, id uuid.UUID, why suspend.Why, by uuid.UUID, ip netip.Addr, silent bool, now time.Time) (told bool, err error) {
+	return s.suspendFor(ctx, tx, q, id, suspend.Staff, why, by, ip, silent, now)
+}
+
+// suspendFor is SuspendFor, also for a reseller, whose reason stands beside that of the staff.
+func (s *Service) suspendFor(ctx context.Context, tx pgx.Tx, q *db.Queries, id uuid.UUID, kind suspend.Kind, why suspend.Why, by uuid.UUID, ip netip.Addr, silent bool, now time.Time) (told bool, err error) {
 	_, reasons, err := s.reasonsOf(ctx, q, id)
 	if err != nil {
 		return false, err
 	}
-	was, again := reasons[suspend.Staff] // for another reason
+	was, again := reasons[kind] // for another reason
 	if again && was.Reason == why.Text && was.Ground == string(why.Ground) && was.Basis == why.Basis && was.Because == why.Because && was.Found == string(why.Found) && was.ForGood == why.ForGood {
 		return false, nil // it is so already
 	}
-	a, err := s.change(ctx, tx, q, id, suspend.Staff, why, &by, &ip, now)
+	a, err := s.change(ctx, tx, q, id, kind, why, &by, &ip, now)
 	if err != nil {
 		return false, err
 	}
@@ -129,10 +145,24 @@ func (s *Service) SuspendFor(ctx context.Context, tx pgx.Tx, q *db.Queries, id u
 	})
 }
 
-func (s *Service) goOn(ctx context.Context, tx pgx.Tx, q *db.Queries, id, by uuid.UUID, ip netip.Addr, silent bool, now time.Time) (told, unpaid bool, err error) {
+func (s *Service) goOn(ctx context.Context, tx pgx.Tx, q *db.Queries, id uuid.UUID, kind suspend.Kind, by uuid.UUID, ip netip.Addr, silent bool, now time.Time) (told, unpaid bool, err error) {
 	a, reasons, err := s.reasonsOf(ctx, q, id)
 	if err != nil || len(reasons) == 0 {
 		return false, false, err // it runs already
+	}
+	resellers := reasons[suspend.Reseller].Reason != ""
+	if kind == suspend.Reseller {
+		if !resellers {
+			return false, false, errStillHost
+		}
+		if a, err = s.change(ctx, tx, q, id, kind, suspend.Why{}, &by, &ip, now); err != nil || len(reasons) > 1 || silent {
+			return false, false, err
+		}
+		told, err = s.tellOwners(ctx, tx, q, a, suspend.Letter.GoesOn)
+		return told, false, err
+	}
+	if resellers && len(reasons) == 1 {
+		return false, false, errStillReseller
 	}
 	if reasons[suspend.Fraud].Reason != "" && a.CustomerID != nil {
 		if waits, err := q.WarningWaits(ctx, *a.CustomerID); err != nil {
@@ -157,7 +187,7 @@ func (s *Service) goOn(ctx context.Context, tx pgx.Tx, q *db.Queries, id, by uui
 			return false, false, err
 		}
 	}
-	if unpaid || elsewhere || silent {
+	if unpaid || elsewhere || resellers || silent {
 		return false, unpaid, nil // nothing is new for them, or they are not to hear of it
 	}
 	told, err = s.tellOwners(ctx, tx, q, a, suspend.Letter.GoesOn)
@@ -255,4 +285,5 @@ func suspensionOf(rows []db.ListSuspensionsRow) *hostingv1.Suspension {
 var suspensionKinds = map[suspend.Kind]hostingv1.SuspensionKind{
 	suspend.Staff: hostingv1.SuspensionKind_SUSPENSION_KIND_STAFF, suspend.Unpaid: hostingv1.SuspensionKind_SUSPENSION_KIND_UNPAID, suspend.Ended: hostingv1.SuspensionKind_SUSPENSION_KIND_ENDED,
 	suspend.Fraud: hostingv1.SuspensionKind_SUSPENSION_KIND_FRAUD, suspend.Elsewhere: hostingv1.SuspensionKind_SUSPENSION_KIND_ELSEWHERE,
+	suspend.Reseller: hostingv1.SuspensionKind_SUSPENSION_KIND_RESELLER,
 }

@@ -50,6 +50,9 @@ func (s *Service) ofCustomer(ctx context.Context, q *db.Queries, id string) (own
 	if out.language, err = sales.LanguageOf(ctx, q, customer); err != nil {
 		return out, nil, err
 	}
+	if out.org.ResellerID != nil {
+		return out, &notFromUs, nil // before their details: they need none here
+	}
 	row, err := q.GetBuyer(ctx, customer)
 	if store.IsNotFound(err) || err == nil && row.Buyer.Email == "" {
 		return out, &noDetails, nil
@@ -58,12 +61,16 @@ func (s *Service) ofCustomer(ctx context.Context, q *db.Queries, id string) (own
 		return out, nil, err
 	}
 	out.buyer = row.Buyer
-	why, err := s.waits(ctx, q, customer)
+	why, err := s.waits(ctx, q, out.org)
 	return out, why, err
 }
 
 // waits says why a customer cannot order something more now; nil if they can.
-func (s *Service) waits(ctx context.Context, q *db.Queries, customer uuid.UUID) (*problem, error) {
+func (s *Service) waits(ctx context.Context, q *db.Queries, org db.Organization) (*problem, error) {
+	customer := org.ID
+	if org.ResellerID != nil {
+		return &notFromUs, nil
+	}
 	if held, err := q.HeldAfterRestore(ctx); err != nil || held {
 		return &numbersWait, err
 	}
@@ -241,7 +248,7 @@ func (s *Service) customerOf(ctx context.Context, q *db.Queries, o db.Order) (db
 	if err != nil {
 		return org, err
 	}
-	why, err := s.waits(ctx, q, org.ID)
+	why, err := s.waits(ctx, q, org)
 	if err != nil {
 		return org, err
 	}

@@ -101,9 +101,10 @@ var (
 
 // PlanServiceClient is a client for the innkeeper.plan.v1.PlanService service.
 type PlanServiceClient interface {
-	// ListPlans returns the plans, the one with the least memory first.
+	// ListPlans returns the plans of the host, or of a reseller, the one with the least memory first.
 	ListPlans(context.Context, *v1.ListPlansRequest) (*v1.ListPlansResponse, error)
-	// CreatePlan adds a plan. AlreadyExists if one has its name.
+	// CreatePlan adds a plan. AlreadyExists if one has its name. A reseller's cannot have more of
+	// anything than the largest project that they may make (ADR-0068).
 	CreatePlan(context.Context, *v1.CreatePlanRequest) (*v1.CreatePlanResponse, error)
 	// UpdatePlan changes a plan, and with it at once all projects that have it.
 	// What they have already stays, also if it is more than the plan allows.
@@ -129,9 +130,10 @@ func NewPlanServiceClient(client *connect.Client) PlanServiceClient {
 
 // PlanServiceHandler is an implementation of the innkeeper.plan.v1.PlanService service.
 type PlanServiceHandler interface {
-	// ListPlans returns the plans, the one with the least memory first.
+	// ListPlans returns the plans of the host, or of a reseller, the one with the least memory first.
 	ListPlans(context.Context, *v1.ListPlansRequest) (*v1.ListPlansResponse, error)
-	// CreatePlan adds a plan. AlreadyExists if one has its name.
+	// CreatePlan adds a plan. AlreadyExists if one has its name. A reseller's cannot have more of
+	// anything than the largest project that they may make (ADR-0068).
 	CreatePlan(context.Context, *v1.CreatePlanRequest) (*v1.CreatePlanResponse, error)
 	// UpdatePlan changes a plan, and with it at once all projects that have it.
 	// What they have already stays, also if it is more than the plan allows.

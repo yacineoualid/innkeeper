@@ -116,6 +116,7 @@ func (h placeHandler) SetPlaces(ctx context.Context, req *hostingv1.SetPlacesReq
 	err = h.s.store.Tx(ctx, func(q *db.Queries) error {
 		// The plans first and then the customer, as when a project is made.
 		names := map[uuid.UUID]string{}
+		var chosen []db.Plan
 		ids := make([]uuid.UUID, 0, len(want))
 		for id := range want {
 			ids = append(ids, id)
@@ -126,7 +127,7 @@ func (h placeHandler) SetPlaces(ctx context.Context, req *hostingv1.SetPlacesReq
 			if err != nil {
 				return err
 			}
-			names[id] = pl.Name
+			names[id], chosen = pl.Name, append(chosen, pl)
 		}
 		org, err := q.LockCustomer(ctx, customer)
 		if store.IsNotFound(err) {
@@ -134,6 +135,11 @@ func (h placeHandler) SetPlaces(ctx context.Context, req *hostingv1.SetPlacesReq
 		}
 		if err != nil {
 			return err
+		}
+		for _, pl := range chosen {
+			if err := plans.SameSide(pl, &org); err != nil {
+				return err
+			}
 		}
 		details := map[string]string{"name": org.Name}
 		old, err := q.ListPlaces(ctx, customer)

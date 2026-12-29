@@ -12,33 +12,39 @@ import "innkeeper/options/v1/options.proto";
 // named set of limits. A project has a plan, with exceptions of its own, or
 // else limits of its own alone.
 service PlanService {
-  // ListPlans returns the plans, the one with the least memory first.
+  // ListPlans returns the plans of the host, or of a reseller, the one with the least memory first.
   rpc ListPlans(ListPlansRequest) returns (ListPlansResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "plans.read";
+    option (innkeeper.options.v1.resellers) = true;
     option (innkeeper.options.v1.program) = {
       area: "projects"
       get: "/plans"
     };
   }
-  // CreatePlan adds a plan. AlreadyExists if one has its name.
+  // CreatePlan adds a plan. AlreadyExists if one has its name. A reseller's cannot have more of
+  // anything than the largest project that they may make (ADR-0068).
   rpc CreatePlan(CreatePlanRequest) returns (CreatePlanResponse) {
     option (innkeeper.options.v1.permission) = "plans.manage";
+    option (innkeeper.options.v1.resellers) = true;
   }
   // UpdatePlan changes a plan, and with it at once all projects that have it.
   // What they have already stays, also if it is more than the plan allows.
   rpc UpdatePlan(UpdatePlanRequest) returns (UpdatePlanResponse) {
     option (innkeeper.options.v1.permission) = "plans.manage";
+    option (innkeeper.options.v1.resellers) = true;
   }
   // PreviewPlan returns which projects have more than a plan would allow with
   // these limits. It changes nothing.
   rpc PreviewPlan(PreviewPlanRequest) returns (PreviewPlanResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "plans.read";
+    option (innkeeper.options.v1.resellers) = true;
   }
   // RemovePlan removes a plan. FailedPrecondition if projects have it.
   rpc RemovePlan(RemovePlanRequest) returns (RemovePlanResponse) {
     option (innkeeper.options.v1.permission) = "plans.manage";
+    option (innkeeper.options.v1.resellers) = true;
   }
   // ReadProjectLimits returns a project's plan, its limits, and what it has of
   // each.
@@ -54,6 +60,7 @@ service PlanService {
   // own. It replaces what the project had.
   rpc SetProjectLimits(SetProjectLimitsRequest) returns (SetProjectLimitsResponse) {
     option (innkeeper.options.v1.permission) = "projects.manage";
+    option (innkeeper.options.v1.resellers) = true;
     option (innkeeper.options.v1.program) = {
       area: "projects"
       put: "/projects/{project_id}/limits"
@@ -129,9 +136,14 @@ message Plan {
   uint32 projects = 5;
   google.protobuf.Timestamp created_at = 6;
   google.protobuf.Timestamp updated_at = 7;
+  // The reseller whose plan it is; empty for the host's.
+  string reseller_id = 8;
 }
 
-message ListPlansRequest {}
+message ListPlansRequest {
+  // Those of this reseller; empty for the host's own, which only the staff see.
+  string reseller_id = 1 [(innkeeper.options.v1.names) = NAMES_RESELLER];
+}
 
 message ListPlansResponse {
   repeated Plan plans = 1;
@@ -144,6 +156,8 @@ message CreatePlanRequest {
   string description = 2;
   // A kind that is left out has no limit.
   repeated Limit limits = 3;
+  // The reseller whose plan it is to be; empty for the host's.
+  string reseller_id = 4 [(innkeeper.options.v1.names) = NAMES_RESELLER];
 }
 
 message CreatePlanResponse {
@@ -151,7 +165,7 @@ message CreatePlanResponse {
 }
 
 message UpdatePlanRequest {
-  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_PLAN];
   string name = 2;
   string description = 3;
   // All of them: a kind that is left out has no limit.
@@ -163,7 +177,7 @@ message UpdatePlanResponse {
 }
 
 message PreviewPlanRequest {
-  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_PLAN];
   repeated Limit limits = 2;
 }
 
@@ -182,7 +196,7 @@ message PreviewPlanResponse {
 }
 
 message RemovePlanRequest {
-  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_PLAN];
 }
 
 message RemovePlanResponse {}
@@ -263,7 +277,7 @@ message ReadProjectLimitsResponse {
 message SetProjectLimitsRequest {
   string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
   // Empty for none.
-  string plan_id = 2 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string plan_id = 2 [(innkeeper.options.v1.names) = NAMES_PLAN];
   // With a plan, the exceptions; without, all limits: a kind that is left out
   // then has none.
   repeated Limit limits = 3;

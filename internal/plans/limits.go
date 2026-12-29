@@ -338,6 +338,57 @@ type projectLimits struct {
 	// the project may have then.
 	newUntil *time.Time
 	later    Limits
+	// ceiling is what the reseller who looks after the customer can give a project at the most
+	// (ADR-0068); empty for a customer of the host's. later has it already.
+	ceiling Limits
+}
+
+// Within returns the limits with no more of anything than others have.
+func (l Limits) Within(ceiling Limits) Limits {
+	out := maps.Clone(l)
+	if out == nil {
+		out = Limits{}
+	}
+	for k := range ceiling {
+		if most, limited := ceiling.Most(k); limited {
+			if has, limited := l.Most(k); !limited || has > most {
+				out[k] = number(most)
+			}
+		}
+	}
+	return out
+}
+
+// Above says of what the limits have more than others, for people; empty if of nothing.
+func (l Limits) Above(ceiling Limits) string {
+	for _, r := range rules {
+		most, limited := ceiling.Most(r.kind)
+		if has, some := l.Most(r.kind); !limited || some && has <= most {
+			continue
+		}
+		if r.most == 0 {
+			return r.name + " cannot be on"
+		}
+		return r.name + " can be at most " + r.amount(most)
+	}
+	return ""
+}
+
+// amount is a number of a kind, for people.
+func (r rule) amount(n uint64) string {
+	switch {
+	case r.most == 0 || n == 0 && r.none:
+		return "none"
+	case r.kind == CPU:
+		return fmt.Sprintf("%d%% of one core", n)
+	case r.kind == Memory, r.kind == DiskSpace:
+		return fmt.Sprintf("%.4g GiB", float64(n)/(1<<30))
+	case r.kind == DiskSpeed:
+		return fmt.Sprintf("%d MB a second", n/1e6)
+	case r.kind == NetworkSpeed:
+		return fmt.Sprintf("%d Mbit a second", n/1e6)
+	}
+	return fmt.Sprint(n)
 }
 
 // NewMailRecipients is to how many recipients an hour all mailboxes and programs of a new
@@ -380,7 +431,7 @@ func limitsOf(ctx context.Context, q *db.Queries, projects []uuid.UUID) (map[uui
 	}
 	out := make(map[uuid.UUID]projectLimits, len(projects))
 	for _, id := range projects {
-		out[id] = projectLimits{base: Limits{}, own: map[Kind]bool{}, extras: Extras{}}
+		out[id] = projectLimits{base: Limits{}, own: map[Kind]bool{}, extras: Extras{}, ceiling: Limits{}}
 	}
 	for _, r := range rows {
 		out[r.AccountID].base[Kind(r.Kind)] = loaded(r.Most)
@@ -395,6 +446,22 @@ func limitsOf(ctx context.Context, q *db.Queries, projects []uuid.UUID) (map[uui
 	for _, e := range extras {
 		out[e.AccountID].extras[Kind(e.Kind)] = uint64(e.More) //nolint:gosec // more than zero, says the database
 	}
+	ceilings, err := q.CeilingsOfProjects(ctx, projects)
+	if err != nil {
+		return nil, fmt.Errorf("read what resellers may give projects: %w", err)
+	}
+	for _, c := range ceilings {
+		var most *uint64
+		if c.Most.Valid {
+			most = number(uint64(c.Most.Int64)) //nolint:gosec // never negative, says the database
+		}
+		out[c.AccountID].ceiling[Kind(c.Kind)] = most
+	}
+	for _, l := range out {
+		if len(l.ceiling) > 0 {
+			l.ceiling.full()
+		}
+	}
 	news, err := q.NewUntilOfProjects(ctx, projects)
 	if err != nil {
 		return nil, fmt.Errorf("read whose customers are new: %w", err)
@@ -404,7 +471,7 @@ func limitsOf(ctx context.Context, q *db.Queries, projects []uuid.UUID) (map[uui
 		until[n.ID] = n.NewUntil
 	}
 	for id, l := range out {
-		l.later = l.base.full().and(l.extras)
+		l.later = l.base.full().and(l.extras).Within(l.ceiling)
 		l.Limits = l.later
 		if at, ok := until[id]; ok {
 			l.Limits, l.newUntil = l.later.ofNew(), &at
@@ -480,7 +547,7 @@ func TooMuch(ctx context.Context, q *db.Queries, project, plan uuid.UUID) ([]str
 	if err != nil || len(rows) != 1 {
 		return nil, fmt.Errorf("read what a project has: %d rows, %w", len(rows), err)
 	}
-	l, has := l.full().and(now[project].extras), used(rows[0])
+	l, has := l.full().and(now[project].extras).Within(now[project].ceiling), used(rows[0])
 	// Domains with DNS or mail here count each for itself.
 	has[Domains] = max(has[Domains], uint64(rows[0].Zones), uint64(rows[0].MailDomains)) //nolint:gosec // counts
 	var out []string
@@ -574,6 +641,16 @@ func Save(ctx context.Context, q *db.Queries, project uuid.UUID, plan *uuid.UUID
 		}
 	}
 	return nil
+}
+
+// Detach has a project keep what its plan says as limits of its own, for when it goes to somebody who
+// has other plans. It changes nothing of what the project may have.
+func Detach(ctx context.Context, q *db.Queries, project uuid.UUID) error {
+	l, err := limitsOf(ctx, q, []uuid.UUID{project})
+	if err != nil {
+		return err
+	}
+	return Save(ctx, q, project, nil, l[project].base)
 }
 
 // Apply writes what comes of a project's plan and its own limits where the rest

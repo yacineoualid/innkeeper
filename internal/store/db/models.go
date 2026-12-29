@@ -1636,6 +1636,7 @@ type Plan struct {
 	Description string
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
+	ResellerID  *uuid.UUID
 }
 
 type PlanLimit struct {
@@ -1921,6 +1922,21 @@ type ReportedProject struct {
 type Reseller struct {
 	OrganizationID uuid.UUID
 	Since          time.Time
+	PlanID         *uuid.UUID
+}
+
+type ResellerPlan struct {
+	ID            uuid.UUID
+	Name          string
+	Description   string
+	MostCustomers pgtype.Int4
+	MostProjects  pgtype.Int4
+	DiskBytes     pgtype.Int8
+	PromiseMore   bool
+	LargestID     uuid.UUID
+	OwnBrand      bool
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
 }
 
 type Restore struct {
