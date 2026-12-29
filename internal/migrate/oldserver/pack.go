@@ -468,15 +468,24 @@ func (m *most) Write(p []byte) (int, error) {
 	return m.w.Write(p)
 }
 
+// Archives are the names that the archive has in a folder that Pack filled: one of them.
+var Archives = []string{archivePacked, archivePlain}
+
+// ReadHome returns what Pack found out about the account's home.
+func ReadHome(dir string) (*Home, error) {
+	b, err := os.ReadFile(filepath.Join(dir, homeFacts)) //nolint:gosec // the caller's folder
+	if err != nil {
+		return nil, err
+	}
+	h := &Home{}
+	return h, json.Unmarshal(b, h)
+}
+
 // Open opens what Pack left in a folder, as an archive of the account. The caller closes
 // it.
 func Open(dir string) (*cpmove.Archive, *Home, error) {
-	b, err := os.ReadFile(filepath.Join(dir, homeFacts)) //nolint:gosec // the caller's folder
+	h, err := ReadHome(dir)
 	if err != nil {
-		return nil, nil, err
-	}
-	h := &Home{}
-	if err := json.Unmarshal(b, h); err != nil {
 		return nil, nil, err
 	}
 	a, err := cpmove.Open(filepath.Join(dir, archivePacked))

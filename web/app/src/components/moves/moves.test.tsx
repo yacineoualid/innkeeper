@@ -277,6 +277,10 @@ describe("MovePage", () => {
               { name: "anna_shop", found: true },
               { name: "anna_old", files: ["public_html/old.php"] },
             ],
+            names: [
+              { from: "old_blog", to: "anna_blog" },
+              { from: "anna_x", to: "anna_y", count: 7n, files: ["a.php", "b.php"] },
+            ],
             mailboxes: [
               { address: "info@example.com", messages: 1200n, bytes: 5000n },
               { address: "bert@example.com", messages: 3n, bytes: 5000n },
@@ -298,6 +302,14 @@ describe("MovePage", () => {
     expect(screen.getByText("One database is here whole.")).toBeInTheDocument();
     expect(screen.getByText(/It has 1 table here, and 2 in the archive/)).toBeInTheDocument();
     expect(screen.getByText(/public_html\/old.php/)).toBeInTheDocument();
+    expect(screen.getByText("Change these names in the settings of the sites")).toBeInTheDocument();
+    expect(screen.getByText("old_blog").closest("li")).toHaveTextContent(
+      "old_blog is anna_blog here",
+    );
+    expect(screen.getByText("One name was changed in the settings of the sites")).toBeVisible();
+    expect(
+      screen.getByText("anna_x is anna_y now, in a.php, b.php and 5 more files"),
+    ).toBeInTheDocument();
     expect(
       screen.getByText("2 mailboxes have what is in the archive: 1,203 messages."),
     ).toBeInTheDocument();

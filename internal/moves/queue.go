@@ -3,6 +3,7 @@
 package moves
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -262,11 +263,16 @@ func (s *Service) nextOrder(m db.Move, got *agentv1.MoveResult) ([]byte, error) 
 	if err != nil {
 		return nil, err
 	}
-	found := map[string]bool{}
+	found := map[string]string{}
 	for _, p := range got.GetPasswords() {
-		found[p.GetUser()] = p.GetVerifier() != ""
+		found[p.GetUser()] = p.GetVerifier()
 	}
-	req.Passwords = slices.DeleteFunc(req.GetPasswords(), func(p *agentv1.MovePassword) bool { return found[p.GetUser()] })
+	req.Passwords = slices.DeleteFunc(req.GetPasswords(), func(p *agentv1.MovePassword) bool { return found[p.GetUser()] != "" })
+	for _, n := range req.GetNames() {
+		if n.GetUser() {
+			n.Verifier = cmp.Or(n.GetVerifier(), found[n.GetFrom()])
+		}
+	}
 	for _, b := range req.GetMailboxes() {
 		b.Rules = ""
 	}

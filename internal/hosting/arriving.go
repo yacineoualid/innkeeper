@@ -330,7 +330,7 @@ func (r *arriving) databases(ctx context.Context) error {
 		if x.Engine == database.MariaDB {
 			forUsers[x.Name] = id
 		}
-		r.say(plan.Databases, x.From, plan.New, "%s", strings.TrimSpace("It comes with its data. "+renamed(x.From, x.Name)))
+		r.say(plan.Databases, x.From, plan.New, "%s", strings.TrimSpace("It comes with its data. "+r.plan.Renamed(x.Engine, x.From, x.Name, len(r.plan.Users) > 0)))
 	}
 	for _, h := range r.had.Databases {
 		if here[plan.Thing(plan.Part(h.Engine), h.Name)] && !slices.ContainsFunc(r.plan.Databases, func(x plan.Database) bool { return same(h, x) }) {
@@ -338,13 +338,6 @@ func (r *arriving) databases(ctx context.Context) error {
 		}
 	}
 	return r.users(ctx, forUsers)
-}
-
-func renamed(from, name string) string {
-	if from == name {
-		return ""
-	}
-	return "It is " + name + " here: change that in the settings of its site."
 }
 
 func (r *arriving) users(ctx context.Context, databases map[string]uuid.UUID) error {
@@ -386,7 +379,7 @@ func (r *arriving) users(ctx context.Context, databases map[string]uuid.UUID) er
 			case x.Verifier == "":
 				why = "Its password cannot be taken over, so it has a new one."
 			}
-			r.say(plan.Users, x.From, plan.New, "%s", strings.TrimSpace(why+" "+renamed(x.From, x.Name)))
+			r.say(plan.Users, x.From, plan.New, "%s", strings.TrimSpace(why+" "+r.plan.Renamed(database.MariaDB, x.From, x.Name, x.Hash != nil || x.Verifier != "")))
 		}
 	}
 	for _, h := range r.had.Users {

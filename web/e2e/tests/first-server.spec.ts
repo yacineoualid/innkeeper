@@ -4087,13 +4087,19 @@ test("keeps what a hostile archive has in its own project", async () => {
   await page.getByRole("button", { name: "Look into it: cpmove-sly.tar.gz" }).click();
   await expect(page.getByText("This archive cannot be taken")).toBeVisible({ timeout: 60_000 });
   await page.getByRole("button", { name: "Not now" }).click();
-  for (const archive of [name, other, "sly"]) {
+  // ADR-0066: one that takes minutes, so that what reads it can be looked at.
+  await page.getByRole("button", { name: "Look into it: cpmove-slow.tar.gz" }).click();
+  await expect(page.getByText("The server reads the archive").first()).toBeVisible();
+  systemCheck("move-reader", name, arriving.uid);
+  await page.goto("/console/moves");
+  for (const archive of ["slow", name, other, "sly"]) {
     const remove = page.getByRole("button", { name: `Delete cpmove-${archive}.tar.gz` });
     await remove.click();
     await page.getByRole("button", { name: "Delete it" }).click();
     await confirmIfAsked(() => expect(remove).toHaveCount(0, { timeout: 2_000 }), 30_000);
   }
   await expect(page.getByText("No archives there").first()).toBeVisible();
+  systemCheck("move-unread", name, arriving.uid);
   await removeMoved(name, arriving.uid);
   await removeMoved(other, theirs);
 });

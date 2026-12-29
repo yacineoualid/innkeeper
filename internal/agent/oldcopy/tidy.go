@@ -147,6 +147,38 @@ func Tidy(dir, from, here string, settings func(name string, content []byte) err
 	return t, err
 }
 
+// Renaming says which names change in which files, by their paths from the home.
+type Renaming struct {
+	Names map[string]string `json:"names"`
+	Files [][]byte          `json:"files"`
+}
+
+// Rename changes names in files with a site's settings. It runs as the project, in its cage.
+func Rename(dir string, r Renaming) error {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = root.Close() }()
+	for _, f := range r.Files {
+		name := string(f)
+		fi, err := root.Lstat(name)
+		if err != nil || !fi.Mode().IsRegular() || fi.Size() > maxRead {
+			continue // it is another file by now
+		}
+		content, err := read(root, name)
+		if err != nil {
+			continue
+		}
+		if with, found := landing.Rename(content, r.Names); len(found) > 0 {
+			if err := replace(root, name, with, fi); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 func read(root *os.Root, name string) ([]byte, error) {
 	f, err := root.OpenFile(name, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if err != nil {

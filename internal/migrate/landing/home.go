@@ -27,8 +27,9 @@ type Home struct {
 	Out *tar.Writer
 	// Old is where the home was, such as /home2/anna, and New where it is here.
 	Old, New string
-	// Settings is told of files that may have a site's settings, if it is set.
-	Settings func(name string, content []byte)
+	// Settings is told of files that may have a site's settings, if it is set, and returns
+	// what they have here.
+	Settings func(name string, content []byte) []byte
 
 	// Rewritten counts the .htaccess files with other paths than before.
 	Rewritten int
@@ -190,10 +191,10 @@ func (h *Home) file(name string, out *tar.Header, r io.Reader) error {
 			h.Rewritten++
 			content = with
 		}
-		out.Size = int64(len(content))
 	} else {
-		h.Settings(name, content)
+		content = h.Settings(name, content)
 	}
+	out.Size = int64(len(content))
 	if err := h.Out.WriteHeader(out); err != nil {
 		return err
 	}

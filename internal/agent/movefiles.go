@@ -18,6 +18,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
+	"github.com/yacineoualid/innkeeper/internal/agent/archives"
 	"github.com/yacineoualid/innkeeper/internal/agent/backup"
 	"github.com/yacineoualid/innkeeper/internal/agent/dump"
 	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
@@ -42,6 +43,8 @@ type moveJob struct {
 	home   *landing.Home
 	wanted []*wantedPassword
 	tries  int
+	// names are those that are other ones here, in files with settings.
+	names map[string]string
 	// filled are the mailboxes that get something, and boxes those that get messages,
 	// by their folders in the archive.
 	filled []*moveMailbox
@@ -51,12 +54,18 @@ type moveJob struct {
 	seen  map[*agentv1.MoveDatabase]bool
 }
 
+// wantedPassword is a user of a database whose password is to be found in files. It is
+// known by a hash, or, only to find the files with a site's settings, as MariaDB keeps it.
 type wantedPassword struct {
-	user  string
-	hash  *mysqlpass.Hash
-	found *agentv1.MovedPassword
+	user string
+	hash *mysqlpass.Hash
+	// verifier is empty with a hash, until it is found.
+	verifier string
+	found    *agentv1.MovedPassword
 	// tried are the texts that were tested against the hash.
 	tried map[string]bool
+	// is the password, once a file had it.
+	is string
 }
 
 // A try takes about half a millisecond, as MySQL made it slow on purpose. So there is an end to
@@ -108,14 +117,14 @@ func (m *moves) run(ctx context.Context, g *moving, q *agentv1.StartMoveRequest,
 	if err := j.readyMail(ctx); err != nil {
 		return err
 	}
-	a, err := cpmove.Open(p)
+	a, err := j.m.archives.Entries(ctx, archives.Place{Path: p}, j.m.lim)
 	if err != nil {
 		return err
 	}
 	defer a.Close()
-	j.reads(a)
+	j.reads(a.Archive)
 	j.wantPasswords()
-	err = j.bring(ctx, a)
+	err = j.bring(ctx, a.Archive)
 	j.removeHidden()
 	if ctx.Err() != nil {
 		return ctx.Err()
@@ -145,6 +154,19 @@ func (j *moveJob) wantPasswords() {
 		if err == nil {
 			j.wanted = append(j.wanted, &wantedPassword{user: w.GetUser(), hash: h, found: found, tried: map[string]bool{}})
 		}
+	}
+	j.names = map[string]string{}
+	for _, n := range j.q.GetNames() {
+		if n.GetFrom() != n.GetTo() {
+			j.names[n.GetFrom()] = n.GetTo()
+		}
+		if n.GetUser() && n.GetVerifier() != "" {
+			j.wanted = append(j.wanted, &wantedPassword{user: n.GetFrom(), verifier: n.GetVerifier(), found: &agentv1.MovedPassword{Verifier: n.GetVerifier()}})
+		}
+	}
+	if len(j.names) == 0 {
+		// Then nobody asks which files have a known password.
+		j.names, j.wanted = nil, slices.DeleteFunc(j.wanted, func(w *wantedPassword) bool { return w.hash == nil })
 	}
 }
 
@@ -391,38 +413,81 @@ func (j *moveJob) loadDump(ctx context.Context, engine, name string, r io.Reader
 }
 
 // settings looks for the passwords of database users in a file that may have a
-// site's settings.
-func (j *moveJob) settings(name string, content []byte) {
+// site's settings. If it has one, the names in it that are other ones here change, and
+// what it returns is another content.
+func (j *moveJob) settings(name string, content []byte) []byte {
+	has := false
 	for _, w := range j.wanted {
-		if w.found.GetVerifier() != "" {
+		if w.found.GetVerifier() != "" && len(j.names) == 0 || !bytes.Contains(content, []byte(w.user)) {
 			continue
 		}
-		if !bytes.Contains(content, []byte(w.user)) {
+		known := w.found.GetVerifier() != ""
+		switch {
+		case j.passwordIn(w, content):
+			// A password that is a name itself would change with it.
+			if _, is := j.names[w.is]; !is {
+				has = true
+			}
+			if !known {
+				w.found.Files = []string{shown(name)}
+			}
+		case !known && len(w.found.GetFiles()) < examples:
+			w.found.Files = append(w.found.Files, shown(name))
+		}
+	}
+	if !has || len(j.names) == 0 {
+		return content
+	}
+	with, found := landing.Rename(content, j.names)
+	for _, from := range found {
+		i := slices.IndexFunc(j.res.GetNames(), func(n *agentv1.MovedName) bool { return n.GetFrom() == from })
+		if i < 0 {
+			i = len(j.res.GetNames())
+			j.res.Names = append(j.res.Names, &agentv1.MovedName{From: from})
+		}
+		n := j.res.GetNames()[i]
+		if n.Count++; len(n.GetFiles()) < examples {
+			n.Files = append(n.Files, shown(name))
+		}
+	}
+	return with
+}
+
+// examples is how many files are named.
+const examples = 5
+
+func shown(name string) string { return strings.ToValidUTF8(name, "?") }
+
+// passwordIn reports whether a file has the password of a user that it names.
+func (j *moveJob) passwordIn(w *wantedPassword, content []byte) bool {
+	for _, t := range mysqlpass.Candidates(content, w.user) {
+		if w.is != "" {
+			if t == w.is {
+				return true
+			}
 			continue
 		}
-		for _, t := range mysqlpass.Candidates(content, w.user) {
+		if w.hash != nil { // which takes long
 			if w.tried[t] {
 				continue
 			}
 			if len(w.tried) >= maxTries || j.tries >= maxAllTries {
-				break
+				return false
 			}
 			w.tried[t] = true
 			j.tries++
 			if !w.hash.Is(t) {
 				continue
 			}
-			v, err := database.Verifier(database.MariaDB, t)
-			if err != nil {
-				continue
-			}
-			w.found.Verifier, w.found.Files = v, []string{strings.ToValidUTF8(name, "?")}
-			break
 		}
-		if w.found.GetVerifier() == "" && len(w.found.GetFiles()) < 5 {
-			w.found.Files = append(w.found.Files, strings.ToValidUTF8(name, "?"))
+		v, err := database.Verifier(database.MariaDB, t)
+		if err != nil || w.hash == nil && v != w.verifier {
+			continue
 		}
+		w.is, w.found.Verifier = t, v
+		return true
 	}
+	return false
 }
 
 // passwordsFolder lets the web server read the passwords of folders that cPanel

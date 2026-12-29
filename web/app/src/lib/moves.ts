@@ -6,6 +6,7 @@ import {
   type MoveDatabaseReport,
   type MoveLine,
   type MoveMailboxReport,
+  type MoveNameReport,
   MoveNews,
   MovePart,
   type MoveReport,
@@ -200,6 +201,16 @@ export const mailboxWords = (m: MoveMailboxReport) =>
     .join(" ");
 
 /** The report as a text to keep, with the list that it came from. */
+/** What is said of a name that no file with settings had beside a password. */
+const BY_HAND =
+  "No settings were found that have it with a password. Change it where a site uses it.";
+
+/** The files with settings that have a new name of a database now. */
+export function nameFiles(n: Pick<MoveNameReport, "count" | "files">): string {
+  const more = Number(n.count) - n.files.length;
+  return `${n.files.join(", ")}${more > 0 ? ` and ${count(more, "more file", "more files")}` : ""}`;
+}
+
 export function reportText(
   r: Pick<GetMoveResponse, "move" | "lines" | "report" | "changes">,
 ): string {
@@ -226,6 +237,11 @@ export function reportText(
         u.found
           ? `Database user ${u.name}: it has its old password.`
           : `Database user ${u.name}: it has a new password. ${u.files.length > 0 ? `These files name it: ${u.files.join(", ")}` : "No file names it."}`,
+      );
+    }
+    for (const n of r.report.names) {
+      out.push(
+        `${n.from} is ${n.to} here. ${n.count > 0n ? `The settings have that: ${nameFiles(n)}` : BY_HAND}`,
       );
     }
     for (const b of r.report.mailboxes) out.push(`Mailbox ${b.address}: ${mailboxWords(b)}`);

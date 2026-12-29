@@ -6,13 +6,15 @@
 # project has cPanel.
 #
 #   move.sh move-plant NAME UID DOMAIN OTHER OTHERS-DOMAIN
-#       puts three archives into the server's folder: of the account NAME, of OTHER, whose owner wants
-#       what NAME has, and of "sly", which writes through a link
+#       puts four archives into the server's folder: of the account NAME, of OTHER, whose owner wants
+#       what NAME has, of "sly", which writes through a link, and of "slow", which takes minutes to read
 #   move.sh move-closed NAME UID DOMAIN    all is there, and nobody sees it yet: sites and jobs wait
 #   move.sh move-mail NAME UID DOMAIN      its mailboxes, with the old passwords, before the DNS changes
 #   move.sh move-live NAME UID DOMAIN      its sites, database, certificate, SSH key, job and DNS
 #   move.sh move-hostile OTHER UID OTHERS-DOMAIN NAME DOMAIN
 #       the other account got nothing but its own
+#   move.sh move-reader NAME UID           what reads "slow" just now has nothing else (ADR-0066)
+#   move.sh move-unread NAME UID           nothing reads any more, and nothing is left of that
 #   move.sh move-secrets NAME UID          what is secret in the archives is written nowhere
 #   move.sh move-gone NAME UID             the projects are gone, and with them all that came along
 #
@@ -40,7 +42,7 @@ has() {
 	if [[ $2 == *"$3"* ]]; then ok "$1: $3"; else fail "$1: got '${2:0:400}', want '$3' in it"; fi
 }
 usage() {
-	sed -n '8,19p' "$0" >&2
+	sed -n '8,21p' "$0" >&2
 	exit 2
 }
 [[ $EUID -eq 0 ]] || {
@@ -78,6 +80,9 @@ caged() {
 	(cd / && setpriv --reuid="$uid" --regid="$uid" --clear-groups env -i PATH=/usr/bin:/bin "HOME=/home/$name" /usr/libexec/innkeeper/ik-cage -- "$@" 2>&1)
 }
 
+# own_archive: what /archive on the server is, if there is one
+own_archive() { (find /archive -printf '%p %T@ %s\n' 2>&1 || true) | sha256sum; }
+
 # mail USER ACTION...: a mail program signs in with the password that everybody has in the archives
 mail() {
 	local user=$1
@@ -95,6 +100,7 @@ move-plant)
 		exit 1
 	}
 	install -d -m 0700 "$work"
+	own_archive >"$work/own-archive"
 	[[ -d $arrivals ]] || fail "$arrivals is not there"
 	expect "the folder for archives" "$(stat -c '%U %a' "$arrivals")" "root 700"
 	[[ -f $work/key ]] || ssh-keygen -q -t ed25519 -N '' -C "$name@laptop" -f "$work/key"
@@ -110,6 +116,7 @@ move-plant)
 	"$cpmove" account "$arrivals/cpmove-$name.tar.gz" "$name" "$domain" "$work/key.pub" "$dump"
 	"$cpmove" hostile "$arrivals/cpmove-$other.tar.gz" "$other" "$others" "$name" "$domain" "$mark"
 	"$cpmove" unsafe "$arrivals/cpmove-sly.tar.gz" sly ik-moved
+	"$cpmove" slow "$arrivals/cpmove-slow.tar.gz" slow 40
 	# The authorities that signed the certificates in the archives.
 	for x in "$name $domain" "$name second-$domain" "$name blog.$domain" "$other $others" "$other $domain"; do
 		read -r from of <<<"$x"
@@ -118,7 +125,7 @@ move-plant)
 		tar -xzOf "$arrivals/cpmove-$from.tar.gz" "cpmove-$from/apache_tls/$of" | tac | sed '/BEGIN CERTIFICATE/q' | tac >"$to"
 	done
 	cp "$work/$domain.ca" "$work/www.$domain.ca"
-	ok "three archives lie in $arrivals"
+	ok "four archives lie in $arrivals"
 	;;
 move-closed)
 	(($# == 4)) || usage
@@ -239,6 +246,47 @@ move-hostile)
 	expect "whose the files are that are not the project's" "$(find "/home/$name" -xdev ! -uid "$uid" -printf '%P %u\n' | head -5 | paste -sd' ')" ""
 	expect "keys that came along" "$(core_sql "SELECT COUNT(*) FROM ssh_keys k JOIN hosting_accounts a ON a.id = k.account_id WHERE a.name = '$name'")" 0
 	expect "what is left of the unpacking" "$(find "/home/$name" -maxdepth 1 -name '.innkeeper-*' | paste -sd' ')" ""
+	;;
+move-reader)
+	(($# == 3)) || usage
+	unit='' pid=0
+	for _ in $(seq 1 30); do
+		unit=$(systemctl list-units --plain --no-legend 'innkeeper-archive-*' | awk '{print $1; exit}')
+		if [[ -n $unit ]]; then pid=$(systemctl show -p MainPID --value "$unit"); fi
+		[[ $pid != 0 ]] && break
+		sleep 1
+	done
+	[[ $pid != 0 ]] || {
+		fail "nothing reads the archive"
+		exit 1
+	}
+	status() { awk -v k="$1:" '$1 == k {print $2}' "/proc/$pid/status"; }
+	run=$(status Uid)
+	if ((run >= 61184 && run <= 65519)); then ok "a user that systemd made up reads it: $run"; else fail "user $run reads it"; fi
+	expect "what it may do beyond any user (0x4: read files whoever owns them)" "$(status CapEff) $(status CapBnd) $(status NoNewPrivs)" "0000000000000004 0000000000000004 1"
+	expect "calls go through a filter" "$(status Seccomp)" 2
+	expect "its networks" "$(nsenter -t "$pid" -n ip -br link | awk '{print $1}' | paste -sd' ')" lo
+	# With the slash, as find does not follow the link itself. In run/host, systemd says which system
+	# this is.
+	in_view() { find "/proc/$pid/root/" \( -path "/proc/$pid/root/proc" -o -path "/proc/$pid/root/dev" -o -path "/proc/$pid/root/sys" -o -path "/proc/$pid/root/run/host" \) -prune -o "$@" -printf '/%P\n' 2>/dev/null | sort | head -20 | paste -sd' '; }
+	expect "the files that it sees" "$(in_view -type f)" "/archive/file /usr/bin/innkeeperd"
+	expect "where it can write, but for its own /run, /tmp and /var/tmp" "$(in_view ! -type l \( -uid "$run" -o -perm -0002 \) | sed -E 's#(^| )(/run|/tmp|/var/tmp)( |$)#\1\3#g; s#(^| )(/run|/tmp|/var/tmp)( |$)#\1\3#g' | tr -d ' ')" ""
+	expect "its memory and processor" "$(systemctl show -p MemoryMax -p CPUQuotaPerSecUSec --value "$unit" | sort | paste -sd' ')" "1073741824 1s"
+	reads=$(find "/proc/$(systemctl show -p MainPID --value innkeeperd.service)/fd" -lname "$arrivals/*" -printf '%l\n' 2>/dev/null | paste -sd' ')
+	expect "archives that the agent has open itself" "$reads" ""
+	;;
+move-unread)
+	(($# == 3)) || usage
+	for _ in $(seq 1 30); do
+		left=$(systemctl list-units --all --plain --no-legend 'innkeeper-archive-*' | awk '{print $1}' | paste -sd' ')
+		[[ -z $left ]] && break
+		sleep 1
+	done
+	expect "readings that go on" "$left" ""
+	# systemd makes the places for a view by itself: in our folder, and not in the server's root.
+	expect "the server's own /archive" "$(own_archive)" "$(cat "$work/own-archive")"
+	expect "what is left of them" "$(find /run/innkeeper/archives -mindepth 1 2>/dev/null | paste -sd' ')" ""
+	expect "archives that a program has open" "$(find /proc/[0-9]*/fd -lname "$arrivals/*" -printf '%p ' 2>/dev/null || true)" ""
 	;;
 move-secrets)
 	(($# == 3)) || usage

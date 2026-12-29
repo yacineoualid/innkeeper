@@ -20,6 +20,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/agent/mailserver"
 	"github.com/yacineoualid/innkeeper/internal/agent/oldcopy"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
+	"github.com/yacineoualid/innkeeper/internal/hosting/database"
 	"github.com/yacineoualid/innkeeper/internal/hosting/post"
 	"github.com/yacineoualid/innkeeper/internal/hosting/site"
 	"github.com/yacineoualid/innkeeper/internal/migrate/cpmove"
@@ -51,6 +52,10 @@ func (c hereCopier) tidy(_ context.Context, _ uint32, acct, from string, users [
 		}
 		return nil
 	})
+}
+
+func (c hereCopier) rename(_ context.Context, _ uint32, acct string, r oldcopy.Renaming) error {
+	return oldcopy.Rename(c.home(acct), r)
 }
 
 // sourceBed is a server with a project, alice, that is held, and an old one with the account
@@ -295,6 +300,36 @@ func TestMoveAgain(t *testing.T) {
 	if !strings.Contains(res.GetProblem(), "it is live") || b.read("home/alice/public_html/index.php") != "live" {
 		t.Errorf("%q, and the page is %q", res.GetProblem(), b.read("home/alice/public_html/index.php"))
 	}
+}
+
+// The names are right again each time that the files come.
+func TestSourceNames(t *testing.T) {
+	b := newSourceBed(t, anna())
+	b.look(listTwo)
+	q := b.ask()
+	q.Names = newNames()
+	config := func(what string) {
+		t.Helper()
+		if got := b.read("home/alice/public_html/config.php"); !strings.Contains(got, "'DB_NAME', 'alice_shop'") || strings.Contains(got, "anna_shop") {
+			t.Errorf("%s, config.php is %s", what, got)
+		}
+	}
+	res := b.move(q)
+	if res.GetProblem() != "" || len(res.GetNames()) != 1 || res.GetNames()[0].GetCount() != 1 {
+		t.Fatal(res)
+	}
+	config("at first")
+	acct := b.objects[account.Kind][0].GetAccount()
+	acct.Held, acct.Arriving = false, true
+	b.objects[site.Kind] = nil
+	b.look(thirdID)
+	// The control plane knows the password by now.
+	verifier, _ := database.Verifier(database.MariaDB, "it's secret")
+	q.Again, q.Passwords, q.Names[2].Verifier = true, nil, verifier
+	if res := b.next(q, secondID); res.GetProblem() != "" || len(res.GetNames()) != 1 || len(res.GetPasswords()) != 0 {
+		t.Fatal(res)
+	}
+	config("the second time")
 }
 
 // Mail that came to the old server in the last minutes comes into a project that is live

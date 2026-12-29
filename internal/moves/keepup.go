@@ -151,6 +151,14 @@ func (s *Service) orderAgain(m db.Move, now *plan.Plan, got hosting.Arrived) ([]
 		}
 	}
 	o, req := s.order(m, &what, got.Boxes)
+	// All of them, as files that come again have the old names.
+	known := map[string]string{}
+	for _, n := range asked.GetNames() {
+		if n.GetUser() && !slices.ContainsFunc(what.Users, func(u plan.User) bool { return u.From == n.GetFrom() }) {
+			known[n.GetFrom()] = n.GetVerifier()
+		}
+	}
+	o.naming(req, now, known)
 	if !m.Again { // the first time did not end well, so nobody has read of them
 		o.New = append(before.New, o.New...)
 	}

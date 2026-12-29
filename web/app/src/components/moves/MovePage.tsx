@@ -46,6 +46,7 @@ import {
   describeWord,
   goesOn,
   mailboxWords,
+  nameFiles,
   partName,
   reportText,
 } from "../../lib/moves.ts";
@@ -661,6 +662,8 @@ function Report({
   const same = r.databases.filter((d) => d.same);
   const loaded = r.databases.length - broken.length - same.length;
   const changed = r.users.filter((u) => !u.found);
+  const byHand = r.names.filter((n) => n.count === 0n);
+  const settled = r.names.filter((n) => n.count > 0n);
   const filled = r.mailboxes.filter((m) => !m.problem);
   const lacking = r.mailboxes.filter((m) => m.problem);
   const messages = filled.reduce((n, m) => n + m.messages, 0n);
@@ -729,6 +732,36 @@ function Report({
               ))}
             </ul>
           </Notice>
+        )}
+        {byHand.length > 0 && (
+          <Notice tone="warning" title="Change these names in the settings of the sites">
+            <p>
+              Names of databases begin with the project's name. No file was found that has these
+              with their password.
+            </p>
+            <ul className="mt-1 list-disc ps-5">
+              {byHand.map((n) => (
+                <li key={`${n.from}/${n.to}`} className="break-words">
+                  <strong>{n.from}</strong> is <strong>{n.to}</strong> here
+                </li>
+              ))}
+            </ul>
+          </Notice>
+        )}
+        {settled.length > 0 && (
+          <details>
+            <summary className="cursor-pointer font-medium">
+              {settled.length === 1 ? "One name was" : `${settled.length} names were`} changed in
+              the settings of the sites
+            </summary>
+            <ul className="mt-2 flex list-disc flex-col gap-1 ps-5">
+              {settled.map((n) => (
+                <li key={`${n.from}/${n.to}`} className="break-words">
+                  {n.from} is {n.to} now, in {nameFiles(n)}
+                </li>
+              ))}
+            </ul>
+          </details>
         )}
         {filled.length > 0 && (
           <p>

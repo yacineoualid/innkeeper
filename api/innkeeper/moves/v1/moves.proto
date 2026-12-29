@@ -284,6 +284,18 @@ message MoveReport {
   // The certificates that did not come along after all.
   repeated MoveCertificateReport certificates = 9;
   repeated MoveMailboxReport mailboxes = 10;
+  // Databases and their users that have another name here than in the account.
+  repeated MoveNameReport names = 11;
+}
+
+message MoveNameReport {
+  // Its name there, and here.
+  string from = 1;
+  string to = 2;
+  // In how many files with a site's settings that was changed, and the first of them, as
+  // paths from the home. 0 means that somebody has to do it.
+  uint64 count = 3;
+  repeated string files = 4;
 }
 
 message MoveMailboxReport {

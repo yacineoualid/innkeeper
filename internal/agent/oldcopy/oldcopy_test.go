@@ -454,3 +454,28 @@ func TestTidy(t *testing.T) {
 		t.Error("nothing is taken for a result")
 	}
 }
+
+func TestRename(t *testing.T) {
+	dir := t.TempDir()
+	b := &bed{t: t}
+	b.write(dir, map[string]string{"public_html/config.php": "'anna_shop'", "public_html/caf\xe9.php": "'anna_shop'", "public_html/not-named.php": "'anna_shop'"})
+	outside := filepath.Join(t.TempDir(), "outside.php")
+	at := time.Unix(1_600_000_000, 0)
+	config := filepath.Join(dir, "public_html/config.php")
+	if err := errors.Join(os.WriteFile(outside, []byte("'anna_shop'"), 0o600), os.Symlink(outside, filepath.Join(dir, "link.php")), os.Chtimes(config, at, at), os.Chmod(config, 0o640)); err != nil { //nolint:gosec // a test's own
+		t.Fatal(err)
+	}
+	if err := Rename(dir, Renaming{Names: map[string]string{"anna_shop": "alice_shop"}, Files: [][]byte{
+		[]byte("public_html/config.php"), []byte("public_html/caf\xe9.php"), []byte("link.php"), []byte("gone.php"), []byte("public_html"), []byte("../outside.php"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]string{config: "'alice_shop'", filepath.Join(dir, "public_html/caf\xe9.php"): "'alice_shop'", filepath.Join(dir, "public_html/not-named.php"): "'anna_shop'", outside: "'anna_shop'"} {
+		if b, err := os.ReadFile(name); err != nil || string(b) != want { //nolint:gosec // as above
+			t.Errorf("%q is %q, %v", name, b, err)
+		}
+	}
+	if fi, err := os.Stat(config); err != nil || !fi.ModTime().Equal(at) || fi.Mode() != 0o640 {
+		t.Errorf("%v, %v", fi, err)
+	}
+}

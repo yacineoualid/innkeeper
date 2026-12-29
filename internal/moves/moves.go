@@ -548,6 +548,36 @@ type order struct {
 	Users map[string]string `json:"users,omitempty"`
 	// New are the users whose password cannot be found.
 	New []string `json:"new,omitempty"`
+	// Names are those of databases and users that are other ones here.
+	Names []renamed `json:"names,omitempty"`
+}
+
+type renamed struct {
+	From string `json:"from"`
+	To   string `json:"to"`
+}
+
+// naming adds the names of an account that change on its way here. known are passwords of
+// users that were found the times before.
+func (o *order) naming(req *agentv1.StartMoveRequest, what *plan.Plan, known map[string]string) {
+	o.Names, req.Names = nil, nil
+	changes := false
+	for _, n := range what.Names() {
+		if r := (renamed{n.From, n.To}); n.From != n.To && !slices.Contains(o.Names, r) {
+			o.Names = append(o.Names, r)
+		}
+		changes = changes || n.From != n.To && !n.ByHand
+		to := n.To
+		if n.ByHand {
+			to = n.From // but its password may be in the settings of a site
+		}
+		if to != n.From || n.User {
+			req.Names = append(req.Names, &agentv1.MoveName{From: n.From, To: to, User: n.User, Verifier: cmp.Or(n.Verifier, known[n.From])})
+		}
+	}
+	if !changes {
+		req.Names = nil
+	}
 }
 
 // StartMove implements movesv1connect.MoveServiceHandler.
@@ -670,6 +700,7 @@ func (s *Service) order(m db.Move, what *plan.Plan, boxes []hosting.LandedBox) (
 			o.New = append(o.New, u.Name)
 		}
 	}
+	o.naming(req, what, nil)
 	return o, req
 }
 

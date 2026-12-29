@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -21,6 +22,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
+	"github.com/yacineoualid/innkeeper/internal/agent/archives"
 	"github.com/yacineoualid/innkeeper/internal/agent/backup"
 	"github.com/yacineoualid/innkeeper/internal/agent/dump"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
@@ -79,7 +81,7 @@ func (b *moveBed) again() {
 	b.restart()
 	b.r.sites.edge = b.edge
 	b.m = newMoves(b.r, newOldServers(b.root+"/var/lib/innkeeper/agent"), b.root+"/var/lib/innkeeper/agent")
-	b.m.ctx = b.t.Context()
+	b.m.ctx, b.m.archives.Run = b.t.Context(), archives.Here
 	b.m.unpack = func(ctx context.Context, _ uint32, dir string, archive io.Reader) (backup.Unpacked, error) {
 		if err := errors.Join(b.tick(), ctx.Err()); err != nil {
 			return backup.Unpacked{}, err
@@ -149,6 +151,134 @@ func (b *moveBed) wantMoved(res *agentv1.MoveResult) {
 	var st unix.Stat_t
 	if err := unix.Stat(b.root+"/home/alice/.htpasswds/public_html/admin/passwd", &st); err != nil || int(st.Gid) != b.web || st.Mode&0o777 != 0o640 {
 		b.t.Errorf("the passwords of a folder: group %d, mode %o, %v", st.Gid, st.Mode, err)
+	}
+}
+
+// TestLookEnds: whoever deletes an archive, or looks into it anew, ends what reads it.
+func TestLookEnds(t *testing.T) {
+	b := newMoveBed(t, anna())
+	began, ended := make(chan struct{}, 2), make(chan struct{}, 2)
+	b.m.archives.Run = func(ctx context.Context, _ []archives.View, _ []string, _ *os.File) error {
+		began <- struct{}{}
+		<-ctx.Done()
+		ended <- struct{}{}
+		return ctx.Err()
+	}
+	wait := func(what string, c chan struct{}) {
+		t.Helper()
+		select {
+		case <-c:
+		case <-time.After(20 * time.Second):
+			t.Fatal(what)
+		}
+	}
+	look := func(id string) {
+		t.Helper()
+		resp, _ := b.m.answer(&agentv1.AgentRequest{Body: &agentv1.AgentRequest_StartLook{StartLook: &agentv1.StartLookRequest{Id: id, Name: "cpmove-anna.tar.gz"}}})
+		if resp.GetError() != nil {
+			t.Fatal(resp.GetError())
+		}
+		wait("nothing reads", began)
+	}
+	look(moveID)
+	look("11111111-7a47-4d0f-9a5e-2f1f0a7d5c21")
+	wait("the first look goes on", ended)
+	resp, _ := b.m.answer(&agentv1.AgentRequest{Body: &agentv1.AgentRequest_DeleteArrival{DeleteArrival: &agentv1.DeleteArrivalRequest{Name: "cpmove-anna.tar.gz"}}})
+	if resp.GetError() != nil {
+		t.Fatal(resp.GetError())
+	}
+	wait("the second look goes on", ended)
+}
+
+// newNames are what changes when anna becomes alice.
+func newNames() []*agentv1.MoveName {
+	verifier, _ := database.Verifier(database.MariaDB, "nowhere")
+	return []*agentv1.MoveName{
+		{From: "anna_shop", To: "alice_shop"},
+		{From: "anna_old", To: "alice_old"},
+		{From: "anna_shop", To: "alice_shop", User: true},
+		{From: "anna_old", To: "alice_old", User: true, Verifier: verifier},
+	}
+}
+
+// TestNamesInSettings: names change in files that have a user with its password, and in no
+// others.
+func TestNamesInSettings(t *testing.T) {
+	native := func(p string) string {
+		v, err := database.Verifier(database.MariaDB, p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	j := &moveJob{res: &agentv1.MoveResult{}, q: &agentv1.StartMoveRequest{
+		Passwords: []*agentv1.MovePassword{{User: "anna_shop", Hash: []byte(mysqlpass.Make("it's secret", "12345678901234567890"))}},
+		Names: []*agentv1.MoveName{
+			{From: "anna_shop", To: "alice_shop"},
+			{From: "anna_blog", To: "alice_blog"},
+			{From: "anna_same", To: "alice_same"},
+			{From: "anna_shop", To: "alice_shop", User: true},
+			{From: "anna_blog", To: "alice_blog", User: true, Verifier: native("b l o g")},
+			{From: "anna_same", To: "alice_same", User: true, Verifier: native("anna_same")},
+			{From: "anna_lost", To: "alice_lost", User: true},
+			{From: "stats", To: "stats", User: true, Verifier: native("s")},
+		},
+	}}
+	j.wantPasswords()
+	for i, c := range []struct{ name, in, want string }{
+		{"a.php", "$u = 'anna_shop'; $p = 'wrong'; $d = 'anna_blog';", ""},
+		{"b.php", `$u = 'anna_shop'; $p = 'it\'s secret'; $d = 'anna_blog'; $x = 'anna_shop2';`, `$u = 'alice_shop'; $p = 'it\'s secret'; $d = 'alice_blog'; $x = 'anna_shop2';`},
+		{"c.env", "DB_USERNAME=anna_blog\nDB_PASSWORD=\"b l o g\"\nDB_DATABASE=anna_blog\n", "DB_USERNAME=alice_blog\nDB_PASSWORD=\"b l o g\"\nDB_DATABASE=alice_blog\n"},
+		{"d.php", "// anna_blog and anna_shop, by hand", ""},
+		// The password would change with the name.
+		{"e.php", "$u = 'anna_same'; $p = 'anna_same';", ""},
+		{"f.php", "'anna_lost', 'anything'", ""},
+		// A second file with a password that was found before.
+		{"g.php", `['user' => "anna_shop", 'pass' => "it's secret", 'db' => "anna_shop"]`, `['user' => "alice_shop", 'pass' => "it's secret", 'db' => "alice_shop"]`},
+		// A user that keeps its name, with a database that does not.
+		{"h.ini", "user = stats\npass = s\ndb = anna_blog\n", "user = stats\npass = s\ndb = alice_blog\n"},
+	} {
+		if c.want == "" {
+			c.want = c.in
+		}
+		if got := j.settings(c.name, []byte(c.in)); string(got) != c.want {
+			t.Errorf("%d: %s became %s", i, c.in, got)
+		}
+	}
+	names := map[string]string{}
+	for _, n := range j.res.GetNames() {
+		names[n.GetFrom()] = fmt.Sprint(n.GetCount(), n.GetFiles())
+	}
+	if want := map[string]string{"anna_shop": "2 [b.php g.php]", "anna_blog": "3 [b.php c.env h.ini]"}; !maps.Equal(names, want) {
+		t.Errorf("%v", names)
+	}
+	if p := j.res.GetPasswords(); len(p) != 1 || p[0].GetVerifier() != native("it's secret") || !slices.Equal(p[0].GetFiles(), []string{"b.php"}) {
+		t.Errorf("%v", p)
+	}
+	// Where no name changes, nothing does, and known passwords are not looked for.
+	j = &moveJob{res: &agentv1.MoveResult{}, q: &agentv1.StartMoveRequest{Names: []*agentv1.MoveName{{From: "stats", To: "stats", User: true, Verifier: native("s")}}}}
+	j.wantPasswords()
+	if got := j.settings("h.ini", []byte("user = stats\npass = s\n")); string(got) != "user = stats\npass = s\n" || len(j.wanted) != 0 {
+		t.Errorf("%s, with %d wanted", got, len(j.wanted))
+	}
+}
+
+// TestMoveNames: a site finds its database under the new name.
+func TestMoveNames(t *testing.T) {
+	b := newMoveBed(t, anna())
+	b.file("home/alice/.innkeeper/kept", "kept", 0o600)
+	q := b.ask()
+	q.Names = newNames()
+	res := b.move(q)
+	b.wantMoved(res)
+	if got := b.read("home/alice/public_html/config.php"); !strings.Contains(got, "'DB_NAME', 'alice_shop'") || strings.Contains(got, "anna_shop") {
+		t.Errorf("config.php is %s", got)
+	}
+	if got := b.read("home/alice/public_html/other.php"); !strings.Contains(got, "anna_old") {
+		t.Errorf("other.php, which has no password, is %s", got)
+	}
+	if n := res.GetNames(); len(n) != 1 || n[0].GetFrom() != "anna_shop" || n[0].GetCount() != 1 || !slices.Equal(n[0].GetFiles(), []string{"public_html/config.php"}) {
+		t.Errorf("%v", n)
 	}
 }
 

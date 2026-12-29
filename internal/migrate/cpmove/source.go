@@ -126,6 +126,25 @@ func (a *Archive) Close() {
 	}
 }
 
+// From returns an archive whose entries come from src, as a program of its own reads its
+// files. size is that of its files, count is how much of them was read, and end closes it.
+func From(src Source, size int64, count *atomic.Int64, end func()) *Archive {
+	return &Archive{Source: src, Size: size, count: count, close: end}
+}
+
+// Files are the files that an archive at name consists of, in their order: itself, or all
+// its parts. For a folder, there are none.
+func Files(name string) ([]string, error) {
+	st, err := os.Stat(name)
+	if err != nil || st.IsDir() {
+		return nil, err
+	}
+	if PartOf(name) != "" {
+		return parts(name)
+	}
+	return []string{name}, nil
+}
+
 // Kind says how an archive is stored.
 type Kind string
 
@@ -151,13 +170,9 @@ func Open(name string) (*Archive, error) {
 		}
 		return &Archive{Source: src, Kind: KindFolder, count: &src.count, close: src.close}, nil
 	}
-	names := []string{name}
-	split := false
-	if PartOf(name) != "" {
-		if names, err = parts(name); err != nil {
-			return nil, err
-		}
-		split = true
+	names, err := Files(name)
+	if err != nil {
+		return nil, err
 	}
 	files := make([]*os.File, 0, len(names))
 	closeAll := func() {
@@ -185,7 +200,7 @@ func Open(name string) (*Archive, error) {
 		return nil, err
 	}
 	a.close, a.Size, a.count = closeAll, size, read
-	if split {
+	if PartOf(name) != "" {
 		a.Parts = len(names)
 	}
 	return a, nil

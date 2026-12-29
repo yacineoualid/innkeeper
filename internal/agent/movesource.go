@@ -24,6 +24,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
+	"github.com/yacineoualid/innkeeper/internal/agent/archives"
 	"github.com/yacineoualid/innkeeper/internal/agent/dump"
 	"github.com/yacineoualid/innkeeper/internal/agent/mailfetch"
 	"github.com/yacineoualid/innkeeper/internal/agent/oldcopy"
@@ -50,6 +51,7 @@ type copier interface {
 	files(uid uint32) oldcopy.Program
 	mail(ctx context.Context, uid uint32, image string) oldcopy.Program
 	tidy(ctx context.Context, uid uint32, acct, from string, users []string, settings func(name string, content []byte)) (oldcopy.Tidied, error)
+	rename(ctx context.Context, uid uint32, acct string, r oldcopy.Renaming) error
 }
 
 // cageCopier runs it in the project's cage, and for mail in the sandbox of fetches.
@@ -77,6 +79,17 @@ func (c cageCopier) tidy(ctx context.Context, uid uint32, acct, from string, use
 		return err
 	})
 	return out, err
+}
+
+func (c cageCopier) rename(ctx context.Context, uid uint32, acct string, r oldcopy.Renaming) error {
+	task, err := json.Marshal(r)
+	if err != nil {
+		return err
+	}
+	argv := oldcopy.RenameCommand(account.Home(acct))
+	//nolint:contextcheck // it is stopped when ctx ends
+	sh := inCage(c.systemd, uid, "innkeeper-move-"+randomHex(6), "TERM=dumb", append([]string{"--"}, argv...)...)
+	return runUnpack(ctx, sh, bytes.NewReader(task), &bytes.Buffer{})
 }
 
 const (
@@ -112,24 +125,24 @@ func (m *moves) checkOld(q *agentv1.OldAccount, name string) error {
 	return errors.Join(err, oldserver.CheckAccount(q.GetUser()))
 }
 
-// pack has an account packed on its server, and opens what came. The one before stays
-// until then.
-func (m *moves) pack(ctx context.Context, l *look, q *agentv1.OldAccount) (*cpmove.Archive, error) {
+// pack has an account packed on its server, and says where what came lies. The one before
+// stays until then.
+func (m *moves) pack(ctx context.Context, l *look, q *agentv1.OldAccount) (at archives.Place, err error) {
 	select {
 	case m.packing <- struct{}{}:
 		defer func() { <-m.packing }()
 	case <-ctx.Done():
-		return nil, ctx.Err()
+		return at, ctx.Err()
 	}
 	c, err := m.old.connect(ctx, q.GetServer())
 	if err != nil {
-		return nil, err
+		return at, err
 	}
 	defer func() { _ = c.Close() }()
 	dir := m.packedDir(q)
 	next := dir + ".next"
 	if err := errors.Join(os.RemoveAll(next), os.MkdirAll(next, 0o700)); err != nil {
-		return nil, err
+		return at, err
 	}
 	defer func() { _ = os.RemoveAll(next) }()
 	busy, done := m.old.workFolders()
@@ -140,7 +153,7 @@ func (m *moves) pack(ctx context.Context, l *look, q *agentv1.OldAccount) (*cpmo
 		l.at, l.came = stage, n
 	}})
 	if err != nil {
-		return nil, err
+		return at, err
 	}
 	m.mu.Lock()
 	for _, g := range m.going {
@@ -153,17 +166,17 @@ func (m *moves) pack(ctx context.Context, l *look, q *agentv1.OldAccount) (*cpmo
 	}
 	m.mu.Unlock()
 	if err != nil {
-		return nil, err
+		return at, err
 	}
-	a, home, err := oldserver.Open(dir)
+	home, err := oldserver.ReadHome(dir)
 	if err != nil {
-		return nil, err
+		return at, err
 	}
 	l.notes = home.Notes
 	if n := int64(len(home.Closed)) + home.ClosedMore; n > 0 {
 		l.notes = append(l.notes, fmt.Sprintf("%d files or folders do not come along: the account's own user cannot read them, such as %s.", n, strings.ToValidUTF8(home.Closed[0], "?")))
 	}
-	return a, nil
+	return archives.Place{Path: dir, Packed: true}, nil
 }
 
 // deletePacked removes what a look fetched, and ends one that goes on.
@@ -178,11 +191,7 @@ func (m *moves) deletePacked(q *agentv1.OldAccount) *agentv1.AgentResponse {
 			return refusal(agentv1.AgentError_CODE_BUSY, "it is being moved here")
 		}
 	}
-	for _, l := range m.looks {
-		if l.name == packedName(q) && !l.done {
-			l.cancel()
-		}
-	}
+	m.endLooks(packedName(q))
 	if err := os.RemoveAll(m.packedDir(q)); err != nil {
 		return refusal(agentv1.AgentError_CODE_FAILED, oneLine(err))
 	}
@@ -251,11 +260,10 @@ func (j *moveJob) fromServer(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("what is known of the moves before cannot be read: %w", err)
 	}
-	a, home, err := oldserver.Open(dir)
+	home, err := oldserver.ReadHome(dir)
 	if err != nil {
 		return fmt.Errorf("what came of the account cannot be read: %w. Look into it again", err)
 	}
-	defer a.Close()
 	if !st.Began && !j.q.GetAgain() {
 		if err := j.room(); err != nil {
 			return err
@@ -265,7 +273,7 @@ func (j *moveJob) fromServer(ctx context.Context) error {
 	if err := j.keepOldState(st); err != nil {
 		return err
 	}
-	if err := j.loadDatabases(ctx, a, dir, st); err != nil {
+	if err := j.loadDatabases(ctx, dir, st); err != nil {
 		return err
 	}
 	if err := j.may(); err != nil {
@@ -307,7 +315,7 @@ func (j *moveJob) mailAlone(ctx context.Context) error {
 
 // loadDatabases loads the dumps of the archive. When this is done again, those that are
 // the same as the last time are left alone.
-func (j *moveJob) loadDatabases(ctx context.Context, a *cpmove.Archive, dir string, st oldState) error {
+func (j *moveJob) loadDatabases(ctx context.Context, dir string, st oldState) error {
 	hashes, err := j.dumps(ctx, dir)
 	if err != nil {
 		return err
@@ -332,7 +340,12 @@ func (j *moveJob) loadDatabases(ctx context.Context, a *cpmove.Archive, dir stri
 		return err
 	}
 	j.wantPasswords()
-	j.reads(a)
+	a, err := j.m.archives.Entries(ctx, archives.Place{Path: dir, Packed: true}, j.m.lim)
+	if err != nil {
+		return err
+	}
+	defer a.Close()
+	j.reads(a.Archive)
 	err = a.Walk(j.m.lim, func(rel string, h *tar.Header, r io.Reader) error { return j.entry(ctx, rel, h, r) })
 	j.reads(nil)
 	if ctx.Err() != nil {
@@ -357,7 +370,7 @@ func (j *moveJob) loadDatabases(ctx context.Context, a *cpmove.Archive, dir stri
 
 // dumps are the hashes of the dumps that come along.
 func (j *moveJob) dumps(ctx context.Context, dir string) (map[string]string, error) {
-	a, _, err := oldserver.Open(dir)
+	a, err := j.m.archives.Entries(ctx, archives.Place{Path: dir, Packed: true}, j.m.lim)
 	if err != nil {
 		return nil, err
 	}
@@ -508,9 +521,19 @@ func (j *moveJob) copyFiles(ctx context.Context, l *oldLine, home *oldserver.Hom
 	for _, w := range j.wanted {
 		users = append(users, w.user)
 	}
-	t, err := j.m.copier.tidy(ctx, j.uid, j.acct, j.q.GetOldHome(), users, j.settings)
+	to := oldcopy.Renaming{Names: j.names}
+	t, err := j.m.copier.tidy(ctx, j.uid, j.acct, j.q.GetOldHome(), users, func(name string, content []byte) {
+		if with := j.settings(name, content); !bytes.Equal(with, content) {
+			to.Files = append(to.Files, []byte(name))
+		}
+	})
 	if err != nil {
 		return fmt.Errorf("the files could not be looked through: %w", err)
+	}
+	if len(to.Files) > 0 {
+		if err := j.m.copier.rename(ctx, j.uid, j.acct, to); err != nil {
+			return fmt.Errorf("the names of databases could not be changed in the settings of the sites: %w", err)
+		}
 	}
 	j.res.Files, j.res.Folders, j.res.Links, j.res.Bytes = t.Files, t.Folders, t.Links, t.Bytes
 	j.res.Rewritten = uint32(min(t.Rewritten, 1<<30)) //nolint:gosec // bounded
