@@ -88,7 +88,7 @@ export async function publishTexts(page: Page) {
 }
 
 /** Opens the shop, which has all that it needs, or all but an address of the panel. */
-export async function openTheShop(page: Page, force?: () => void) {
+export async function openTheShop(page: Page, force?: () => void, ofReseller = false) {
   // The server gets ready for sites that nobody made yet, if it is not. If a source of packages
   // fails, it tries again.
   const server = page.getByRole("listitem").filter({ hasText: "A server that is ready" });
@@ -102,6 +102,8 @@ export async function openTheShop(page: Page, force?: () => void) {
           : "It is closed. All is there that it needs.",
       ),
     ).toBeVisible({ timeout: 5_000 });
+    // For a reseller, that is up to the host.
+    if (ofReseller) return expect(server).toHaveCount(0);
     await expect(server.getByText("Done", { exact: true })).toBeVisible({ timeout: 1_000 });
   }).toPass({ timeout: 10 * 60_000, intervals: [2_000] });
   if (!force) {

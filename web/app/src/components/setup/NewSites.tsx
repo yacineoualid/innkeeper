@@ -11,10 +11,17 @@ import { formatTime, sentence } from "../../lib/format.ts";
 import { Feature, useInstallation } from "../../lib/setup.ts";
 
 /** The domains below which new sites have their first address, one for each firm that sells here. */
-export function NewSites({ canManage }: { canManage: boolean }) {
+export function NewSites({
+  canManage,
+  ofReseller = false,
+}: {
+  canManage: boolean;
+  /** It is inside ForFirm with the firm of a reseller, who has one domain. */
+  ofReseller?: boolean;
+}) {
   const sells = useInstallation().data?.features.includes(Feature.Commerce) ?? false;
-  const { firms } = useFirms(sells);
-  if (firms.length === 0) return <NewSitesOf canManage={canManage} />;
+  const { firms } = useFirms(sells && !ofReseller);
+  if (firms.length === 0) return <NewSitesOf canManage={canManage} ofReseller={ofReseller} />;
   return firms.map((f) => (
     <ForFirm key={f.id} id={f.id}>
       <NewSitesOf canManage={canManage} of={firmName(f)} />
@@ -23,7 +30,15 @@ export function NewSites({ canManage }: { canManage: boolean }) {
 }
 
 /** The domain below which new sites have their first address (ADR-0051, decision 22). */
-function NewSitesOf({ canManage, of }: { canManage: boolean; of?: string }) {
+function NewSitesOf({
+  canManage,
+  of,
+  ofReseller,
+}: {
+  canManage: boolean;
+  of?: string;
+  ofReseller?: boolean;
+}) {
   const { data, error, refetch } = useQuery(SiteAddressService.method.getNewSiteDomain, {});
   return (
     <Card
@@ -32,7 +47,12 @@ function NewSitesOf({ canManage, of }: { canManage: boolean; of?: string }) {
     >
       {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
       {data && (
-        <Domain domain={data.domain} canManage={canManage} onChange={async () => void refetch()} />
+        <Domain
+          domain={data.domain}
+          canManage={canManage}
+          first={ofReseller}
+          onChange={async () => void refetch()}
+        />
       )}
     </Card>
   );
@@ -41,10 +61,13 @@ function NewSitesOf({ canManage, of }: { canManage: boolean; of?: string }) {
 function Domain({
   domain: d,
   canManage,
+  first,
   onChange,
 }: {
   domain?: NewSiteDomain;
   canManage: boolean;
+  /** It has to lead here before it can be entered. */
+  first?: boolean;
   onChange: () => Promise<void>;
 }) {
   const transport = useTransport();
@@ -101,7 +124,7 @@ function Domain({
         >
           <Field
             label="Domain"
-            hint="Best one that is used for nothing else: what strangers put on their sites falls back on it. Empty for none. Sites that are there keep their address."
+            hint={`Best one that is used for nothing else: what strangers put on their sites falls back on it.${first ? " It has to lead here already, with all names below it." : ""} Empty for none. Sites that are there keep their address.`}
             placeholder="sites.example.com"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}

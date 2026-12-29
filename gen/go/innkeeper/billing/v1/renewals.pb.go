@@ -865,13 +865,13 @@ const file_innkeeper_billing_v1_renewals_proto_rawDesc = "" +
 	"\x0fBillNowResponse\x12\x1d\n" +
 	"\n" +
 	"invoice_id\x18\x01 \x01(\tR\tinvoiceId\x12%\n" +
-	"\x0einvoice_number\x18\x02 \x01(\tR\rinvoiceNumber2\xf9\x03\n" +
-	"\x0eRenewalService\x12x\n" +
-	"\fReadRenewals\x12).innkeeper.billing.v1.ReadRenewalsRequest\x1a*.innkeeper.billing.v1.ReadRenewalsResponse\"\x11\xd2\xf3\x18\n" +
-	"sales.read\x90\x02\x01\x12\x8c\x01\n" +
-	"\x13SetAutomaticBilling\x120.innkeeper.billing.v1.SetAutomaticBillingRequest\x1a1.innkeeper.billing.v1.SetAutomaticBillingResponse\"\x10\xd2\xf3\x18\fsales.manage\x12t\n" +
-	"\vSetBilledTo\x12(.innkeeper.billing.v1.SetBilledToRequest\x1a).innkeeper.billing.v1.SetBilledToResponse\"\x10\xd2\xf3\x18\fsales.manage\x12h\n" +
-	"\aBillNow\x12$.innkeeper.billing.v1.BillNowRequest\x1a%.innkeeper.billing.v1.BillNowResponse\"\x10\xd2\xf3\x18\fsales.manageB\xe4\x01\n" +
+	"\x0einvoice_number\x18\x02 \x01(\tR\rinvoiceNumber2\x89\x04\n" +
+	"\x0eRenewalService\x12|\n" +
+	"\fReadRenewals\x12).innkeeper.billing.v1.ReadRenewalsRequest\x1a*.innkeeper.billing.v1.ReadRenewalsResponse\"\x15\xd2\xf3\x18\n" +
+	"sales.read\xf0\xf3\x18\x01\x90\x02\x01\x12\x90\x01\n" +
+	"\x13SetAutomaticBilling\x120.innkeeper.billing.v1.SetAutomaticBillingRequest\x1a1.innkeeper.billing.v1.SetAutomaticBillingResponse\"\x14\xd2\xf3\x18\fsales.manage\xf0\xf3\x18\x01\x12x\n" +
+	"\vSetBilledTo\x12(.innkeeper.billing.v1.SetBilledToRequest\x1a).innkeeper.billing.v1.SetBilledToResponse\"\x14\xd2\xf3\x18\fsales.manage\xf0\xf3\x18\x01\x12l\n" +
+	"\aBillNow\x12$.innkeeper.billing.v1.BillNowRequest\x1a%.innkeeper.billing.v1.BillNowResponse\"\x14\xd2\xf3\x18\fsales.manage\xf0\xf3\x18\x01B\xe4\x01\n" +
 	"\x18com.innkeeper.billing.v1B\rRenewalsProtoP\x01ZGgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/billing/v1;billingv1\xa2\x02\x03IBX\xaa\x02\x14Innkeeper.Billing.V1\xca\x02\x14Innkeeper\\Billing\\V1\xe2\x02 Innkeeper\\Billing\\V1\\GPBMetadata\xea\x02\x16Innkeeper::Billing::V1b\x06proto3"
 
 var (

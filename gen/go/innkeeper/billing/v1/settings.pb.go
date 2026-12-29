@@ -496,11 +496,11 @@ const file_innkeeper_billing_v1_settings_proto_rawDesc = "" +
 	"\bsettings\x18\x01 \x01(\v2%.innkeeper.billing.v1.BillingSettingsR\bsettings\x12!\n" +
 	"\tseller_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"`\n" +
 	"\x1bSaveBillingSettingsResponse\x12A\n" +
-	"\bsettings\x18\x01 \x01(\v2%.innkeeper.billing.v1.BillingSettingsR\bsettings2\xb7\x02\n" +
-	"\x16BillingSettingsService\x12\x8d\x01\n" +
-	"\x13ReadBillingSettings\x120.innkeeper.billing.v1.ReadBillingSettingsRequest\x1a1.innkeeper.billing.v1.ReadBillingSettingsResponse\"\x11\xd2\xf3\x18\n" +
-	"sales.read\x90\x02\x01\x12\x8c\x01\n" +
-	"\x13SaveBillingSettings\x120.innkeeper.billing.v1.SaveBillingSettingsRequest\x1a1.innkeeper.billing.v1.SaveBillingSettingsResponse\"\x10\xd2\xf3\x18\fsales.manageB\xe4\x01\n" +
+	"\bsettings\x18\x01 \x01(\v2%.innkeeper.billing.v1.BillingSettingsR\bsettings2\xbf\x02\n" +
+	"\x16BillingSettingsService\x12\x91\x01\n" +
+	"\x13ReadBillingSettings\x120.innkeeper.billing.v1.ReadBillingSettingsRequest\x1a1.innkeeper.billing.v1.ReadBillingSettingsResponse\"\x15\xd2\xf3\x18\n" +
+	"sales.read\xf0\xf3\x18\x01\x90\x02\x01\x12\x90\x01\n" +
+	"\x13SaveBillingSettings\x120.innkeeper.billing.v1.SaveBillingSettingsRequest\x1a1.innkeeper.billing.v1.SaveBillingSettingsResponse\"\x14\xd2\xf3\x18\fsales.manage\xf0\xf3\x18\x01B\xe4\x01\n" +
 	"\x18com.innkeeper.billing.v1B\rSettingsProtoP\x01ZGgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/billing/v1;billingv1\xa2\x02\x03IBX\xaa\x02\x14Innkeeper.Billing.V1\xca\x02\x14Innkeeper\\Billing\\V1\xe2\x02 Innkeeper\\Billing\\V1\\GPBMetadata\xea\x02\x16Innkeeper::Billing::V1b\x06proto3"
 
 var (

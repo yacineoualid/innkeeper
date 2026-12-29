@@ -192,6 +192,7 @@ type AuditEvent struct {
 	Details     []byte
 	PrevHash    []byte
 	Hash        []byte
+	SellerID    *uuid.UUID
 }
 
 type Backup struct {
@@ -811,6 +812,7 @@ type Happening struct {
 	SubjectID  uuid.UUID
 	CustomerID *uuid.UUID
 	ProjectID  *uuid.UUID
+	SellerID   *uuid.UUID
 }
 
 type HelpPage struct {
@@ -1954,6 +1956,7 @@ type ResellerPlan struct {
 	OwnBrand      bool
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
+	Sells         bool
 }
 
 type ResellerStop struct {
@@ -2013,6 +2016,7 @@ type Seller struct {
 	Currency     string
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
+	ResellerID   *uuid.UUID
 }
 
 type SellerTax struct {

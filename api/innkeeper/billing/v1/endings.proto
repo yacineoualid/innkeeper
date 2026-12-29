@@ -34,6 +34,7 @@ service EndingService {
   // choice.
   rpc EndSubscription(EndSubscriptionRequest) returns (EndSubscriptionResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.resellers) = true;
     option (innkeeper.options.v1.program) = {
       area: "products"
       post: "/customers/{customer_id}/subscriptions/{subscription_id}/end"
@@ -44,25 +45,30 @@ service EndingService {
   rpc ListEndings(ListEndingsRequest) returns (ListEndingsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "sales.read";
+    option (innkeeper.options.v1.resellers) = true;
   }
   // SaveEndingRules says when consumers can leave.
   rpc SaveEndingRules(SaveEndingRulesRequest) returns (SaveEndingRulesResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.resellers) = true;
   }
   // ListEnded returns the projects whose product has ended, and when each is removed.
   rpc ListEnded(ListEndedRequest) returns (ListEndedResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "sales.read";
+    option (innkeeper.options.v1.resellers) = true;
   }
   // SaveRemoval says whether projects whose product has ended are removed by themselves, and
   // after how many days. Their owners are written to a week before, and a last backup is kept
   // for 30 days.
   rpc SaveRemoval(SaveRemovalRequest) returns (SaveRemovalResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.resellers) = true;
   }
   // KeepEnded keeps a project whose product has ended until a day at least.
   rpc KeepEnded(KeepEndedRequest) returns (KeepEndedResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.resellers) = true;
   }
 }
 

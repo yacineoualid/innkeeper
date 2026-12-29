@@ -13,27 +13,33 @@ import (
 )
 
 const allNewSites = `-- name: AllNewSites :many
-SELECT domain, leads_here, found, problem, looked_at, updated_at, seller_id FROM new_sites ORDER BY domain
+SELECT n.domain, n.leads_here, n.found, n.problem, n.looked_at, n.updated_at, n.seller_id, s.reseller_id FROM new_sites n JOIN sellers s ON s.id = n.seller_id ORDER BY n.domain
 `
 
-// Those of all sellers: nobody else can have a name below one of them.
-func (q *Queries) AllNewSites(ctx context.Context) ([]NewSite, error) {
+type AllNewSitesRow struct {
+	NewSite    NewSite
+	ResellerID *uuid.UUID
+}
+
+// Those of all sellers, with the reseller who is one: nobody else can have a name below one of them.
+func (q *Queries) AllNewSites(ctx context.Context) ([]AllNewSitesRow, error) {
 	rows, err := q.db.Query(ctx, allNewSites)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []NewSite{}
+	items := []AllNewSitesRow{}
 	for rows.Next() {
-		var i NewSite
+		var i AllNewSitesRow
 		if err := rows.Scan(
-			&i.Domain,
-			&i.LeadsHere,
-			&i.Found,
-			&i.Problem,
-			&i.LookedAt,
-			&i.UpdatedAt,
-			&i.SellerID,
+			&i.NewSite.Domain,
+			&i.NewSite.LeadsHere,
+			&i.NewSite.Found,
+			&i.NewSite.Problem,
+			&i.NewSite.LookedAt,
+			&i.NewSite.UpdatedAt,
+			&i.NewSite.SellerID,
+			&i.ResellerID,
 		); err != nil {
 			return nil, err
 		}
@@ -105,13 +111,13 @@ func (q *Queries) HostTaken(ctx context.Context, name string) (bool, error) {
 }
 
 const newSitesHaveZone = `-- name: NewSitesHaveZone :one
-SELECT coalesce((SELECT o.leads = 'used' AND oa.customer_id IS NULL FROM new_sites n
+SELECT coalesce((SELECT o.leads = 'used' AND oa.customer_id IS NOT DISTINCT FROM (SELECT s.reseller_id FROM sellers s WHERE s.id = n.seller_id) FROM new_sites n
     JOIN zones o ON o.removed_at IS NULL AND right('.' || n.domain, length(o.name) + 1) = '.' || o.name
     JOIN hosting_accounts oa ON oa.id = o.account_id
     WHERE n.seller_id = $1 ORDER BY length(o.name) DESC LIMIT 1), false)::boolean
 `
 
-// Whether the DNS of the domain for new sites is here, and the host's.
+// Whether the DNS of the domain for new sites is here, and that of whoever sells: the host, or a reseller.
 func (q *Queries) NewSitesHaveZone(ctx context.Context, sellerID uuid.UUID) (bool, error) {
 	row := q.db.QueryRow(ctx, newSitesHaveZone, sellerID)
 	var column_1 bool

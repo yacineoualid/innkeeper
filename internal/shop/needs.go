@@ -5,6 +5,7 @@ package shop
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"net/netip"
 	"net/url"
@@ -21,6 +22,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/billing/paper"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
+	"github.com/yacineoualid/innkeeper/internal/plans"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
 	"github.com/yacineoualid/innkeeper/internal/sales/withdrawal"
 	"github.com/yacineoualid/innkeeper/internal/sellers"
@@ -154,8 +156,47 @@ func (n *needing) products(ctx context.Context) error {
 			words = ""
 		}
 	}
+	if words == "" {
+		if words, err = n.room(ctx, rows); err != nil {
+			return err
+		}
+	}
 	n.must(shopv1.NeedKind_NEED_KIND_PRODUCT, words)
 	return nil
+}
+
+// room says why a reseller has no room for anything of what is on sale; empty if there is some.
+func (n *needing) room(ctx context.Context, rows []db.ListProductsRow) (string, error) {
+	if n.who == nil || n.who.ResellerID == nil {
+		return "", nil
+	}
+	has, err := plans.NumbersOf(ctx, n.q, *n.who.ResellerID, false)
+	if store.IsNotFound(err) {
+		return "", nil // whether they may sell at all, others see to
+	}
+	if err != nil {
+		return "", err
+	}
+	why := ""
+	for _, r := range rows {
+		if r.Product.Shelf != "on_sale" || r.Product.PlanID == nil {
+			continue
+		}
+		l, err := plans.LimitsOfPlans(ctx, n.q, *r.Product.PlanID)
+		if err != nil {
+			return "", err
+		}
+		full := has.RoomToSell(l[*r.Product.PlanID], true)
+		if full == nil {
+			return "", nil
+		}
+		var known *connect.Error
+		if !errors.As(full, &known) {
+			return "", full
+		}
+		why = "You have no room for what is on sale: " + known.Message() + "."
+	}
+	return why, nil
 }
 
 func countOf[T any](all []T, is func(T) bool) (n int) {
@@ -247,12 +288,12 @@ func (s *Service) shopAt(ctx context.Context, q *db.Queries, seller uuid.UUID) (
 	if err != nil {
 		return "", "", err
 	}
-	missing = "This firm sells at no brand yet."
+	missing = "This firm sells at no brand."
 	for _, b := range all {
-		if b.Seller != seller || b.OfReseller {
+		if b.Seller != seller || !b.Sells {
 			continue
 		}
-		if b.IsFirst() || b.ShopOpen {
+		if b.IsFirst() || b.ShopOpen || b.OfReseller {
 			return b.URL, "", nil
 		}
 		missing = "The shop is closed at the address of " + b.Name + ": open it there, under Brands."
@@ -333,6 +374,9 @@ func (n *needing) advice(ctx context.Context) error {
 		words = ""
 	}
 	n.advise(shopv1.NeedKind_NEED_KIND_SITE_ADDRESSES, words)
+	if n.who != nil && n.who.ResellerID != nil {
+		return nil // the backups are the host's
+	}
 	place, err := n.cfg.HasPlace(ctx, n.q)
 	if err != nil {
 		return err
@@ -368,7 +412,11 @@ func (s *Service) ReadShop(ctx context.Context, _ *shopv1.ReadShopRequest) (*sho
 	if err != nil {
 		return nil, s.fail(ctx, "read the settings of the shop", err)
 	}
-	if s.cfg.Hosting != nil && slices.ContainsFunc(all, func(n *shopv1.Need) bool {
+	host, err := hosts(ctx, q, seller)
+	if err != nil {
+		return nil, s.fail(ctx, "read whose shop it is", err)
+	}
+	if host && s.cfg.Hosting != nil && slices.ContainsFunc(all, func(n *shopv1.Need) bool {
 		return n.GetKind() == shopv1.NeedKind_NEED_KIND_PRODUCT && n.GetMet()
 	}) {
 		words, err := s.cfg.Hosting.PrepareForSites(ctx)
@@ -392,6 +440,12 @@ func (s *Service) ReadShop(ctx context.Context, _ *shopv1.ReadShopRequest) (*sho
 	return &shopv1.ReadShopResponse{
 		Needs: all, Ready: ready(all), Settings: set, Url: at, LookedAt: uint32(looked.LookedAt), LookedAtAccepted: uint32(looked.Accepted), //nolint:gosec // counted
 	}, nil
+}
+
+// hosts reports whether a firm is one of the host's, who looks after the servers.
+func hosts(ctx context.Context, q *db.Queries, seller uuid.UUID) (bool, error) {
+	f, err := q.GetSellerByID(ctx, seller)
+	return err == nil && f.ResellerID == nil, err
 }
 
 // countLooked is how far back the page counts the orders that waited for the staff.
@@ -440,6 +494,9 @@ func (s *Service) SetShop(ctx context.Context, req *shopv1.SetShopRequest) (*sho
 			return err
 		}
 		if want.GetOpen() && !was.GetOpen() {
+			if err := sellers.New(ctx, q, seller); err != nil {
+				return err
+			}
 			all, err := s.needs(ctx, q)
 			if err != nil {
 				return err

@@ -1638,7 +1638,7 @@ const file_innkeeper_billing_v1_endings_proto_rawDesc = "" +
 	"\x15ENDED_WAIT_NO_BACKUPS\x10\x01\x12\x14\n" +
 	"\x10ENDED_WAIT_STAFF\x10\x02\x12\x15\n" +
 	"\x11ENDED_WAIT_NOBODY\x10\x03\x12\x1c\n" +
-	"\x18ENDED_WAIT_BACKUP_FAILED\x10\x042\x96\n" +
+	"\x18ENDED_WAIT_BACKUP_FAILED\x10\x042\xae\n" +
 	"\n" +
 	"\rEndingService\x12t\n" +
 	"\n" +
@@ -1646,16 +1646,16 @@ const file_innkeeper_billing_v1_endings_proto_rawDesc = "" +
 	"\n" +
 	"PlanEnding\x12'.innkeeper.billing.v1.PlanEndingRequest\x1a(.innkeeper.billing.v1.PlanEndingResponse\"\x12\xd2\xf3\x18\x0ebilling.manage\x12\x7f\n" +
 	"\x0eTakeBackEnding\x12+.innkeeper.billing.v1.TakeBackEndingRequest\x1a,.innkeeper.billing.v1.TakeBackEndingResponse\"\x12\xd2\xf3\x18\x0ebilling.manage\x12y\n" +
-	"\fSayWhyItEnds\x12).innkeeper.billing.v1.SayWhyItEndsRequest\x1a*.innkeeper.billing.v1.SayWhyItEndsResponse\"\x12\xd2\xf3\x18\x0ebilling.manage\x12\xcc\x01\n" +
-	"\x0fEndSubscription\x12,.innkeeper.billing.v1.EndSubscriptionRequest\x1a-.innkeeper.billing.v1.EndSubscriptionResponse\"\\\xd2\xf3\x18\fsales.manage\xea\xf3\x18H\n" +
-	"\bproducts\x1a</customers/{customer_id}/subscriptions/{subscription_id}/end\x12u\n" +
-	"\vListEndings\x12(.innkeeper.billing.v1.ListEndingsRequest\x1a).innkeeper.billing.v1.ListEndingsResponse\"\x11\xd2\xf3\x18\n" +
-	"sales.read\x90\x02\x01\x12\x80\x01\n" +
-	"\x0fSaveEndingRules\x12,.innkeeper.billing.v1.SaveEndingRulesRequest\x1a-.innkeeper.billing.v1.SaveEndingRulesResponse\"\x10\xd2\xf3\x18\fsales.manage\x12o\n" +
-	"\tListEnded\x12&.innkeeper.billing.v1.ListEndedRequest\x1a'.innkeeper.billing.v1.ListEndedResponse\"\x11\xd2\xf3\x18\n" +
-	"sales.read\x90\x02\x01\x12t\n" +
-	"\vSaveRemoval\x12(.innkeeper.billing.v1.SaveRemovalRequest\x1a).innkeeper.billing.v1.SaveRemovalResponse\"\x10\xd2\xf3\x18\fsales.manage\x12n\n" +
-	"\tKeepEnded\x12&.innkeeper.billing.v1.KeepEndedRequest\x1a'.innkeeper.billing.v1.KeepEndedResponse\"\x10\xd2\xf3\x18\fsales.manageB\xe3\x01\n" +
+	"\fSayWhyItEnds\x12).innkeeper.billing.v1.SayWhyItEndsRequest\x1a*.innkeeper.billing.v1.SayWhyItEndsResponse\"\x12\xd2\xf3\x18\x0ebilling.manage\x12\xd0\x01\n" +
+	"\x0fEndSubscription\x12,.innkeeper.billing.v1.EndSubscriptionRequest\x1a-.innkeeper.billing.v1.EndSubscriptionResponse\"`\xd2\xf3\x18\fsales.manage\xea\xf3\x18H\n" +
+	"\bproducts\x1a</customers/{customer_id}/subscriptions/{subscription_id}/end\xf0\xf3\x18\x01\x12y\n" +
+	"\vListEndings\x12(.innkeeper.billing.v1.ListEndingsRequest\x1a).innkeeper.billing.v1.ListEndingsResponse\"\x15\xd2\xf3\x18\n" +
+	"sales.read\xf0\xf3\x18\x01\x90\x02\x01\x12\x84\x01\n" +
+	"\x0fSaveEndingRules\x12,.innkeeper.billing.v1.SaveEndingRulesRequest\x1a-.innkeeper.billing.v1.SaveEndingRulesResponse\"\x14\xd2\xf3\x18\fsales.manage\xf0\xf3\x18\x01\x12s\n" +
+	"\tListEnded\x12&.innkeeper.billing.v1.ListEndedRequest\x1a'.innkeeper.billing.v1.ListEndedResponse\"\x15\xd2\xf3\x18\n" +
+	"sales.read\xf0\xf3\x18\x01\x90\x02\x01\x12x\n" +
+	"\vSaveRemoval\x12(.innkeeper.billing.v1.SaveRemovalRequest\x1a).innkeeper.billing.v1.SaveRemovalResponse\"\x14\xd2\xf3\x18\fsales.manage\xf0\xf3\x18\x01\x12r\n" +
+	"\tKeepEnded\x12&.innkeeper.billing.v1.KeepEndedRequest\x1a'.innkeeper.billing.v1.KeepEndedResponse\"\x14\xd2\xf3\x18\fsales.manage\xf0\xf3\x18\x01B\xe3\x01\n" +
 	"\x18com.innkeeper.billing.v1B\fEndingsProtoP\x01ZGgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/billing/v1;billingv1\xa2\x02\x03IBX\xaa\x02\x14Innkeeper.Billing.V1\xca\x02\x14Innkeeper\\Billing\\V1\xe2\x02 Innkeeper\\Billing\\V1\\GPBMetadata\xea\x02\x16Innkeeper::Billing::V1b\x06proto3"
 
 var (

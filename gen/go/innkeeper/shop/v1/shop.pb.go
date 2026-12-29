@@ -993,7 +993,9 @@ type Reselling struct {
 	// Customers know the panel by a name of the reseller's own.
 	OwnBrand bool `protobuf:"varint,4,opt,name=own_brand,json=ownBrand,proto3" json:"own_brand,omitempty"`
 	// The largest project that they can make.
-	Largest       []*v11.Limit `protobuf:"bytes,5,rep,name=largest,proto3" json:"largest,omitempty"`
+	Largest []*v11.Limit `protobuf:"bytes,5,rep,name=largest,proto3" json:"largest,omitempty"`
+	// They can sell to their customers here, as a firm of their own.
+	Sells         bool `protobuf:"varint,6,opt,name=sells,proto3" json:"sells,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1061,6 +1063,13 @@ func (x *Reselling) GetLargest() []*v11.Limit {
 		return x.Largest
 	}
 	return nil
+}
+
+func (x *Reselling) GetSells() bool {
+	if x != nil {
+		return x.Sells
+	}
+	return false
 }
 
 // Offer is what something costs for a period.
@@ -2640,14 +2649,15 @@ const file_innkeeper_shop_v1_shop_proto_rawDesc = "" +
 	"word_press\x18\b \x01(\bR\twordPress\x12\x14\n" +
 	"\x05bring\x18\t \x01(\bR\x05bring\x12:\n" +
 	"\treselling\x18\n" +
-	" \x01(\v2\x1c.innkeeper.shop.v1.ResellingR\treselling\"\xee\x01\n" +
+	" \x01(\v2\x1c.innkeeper.shop.v1.ResellingR\treselling\"\x84\x02\n" +
 	"\tReselling\x12!\n" +
 	"\tcustomers\x18\x01 \x01(\rH\x00R\tcustomers\x88\x01\x01\x12\x1f\n" +
 	"\bprojects\x18\x02 \x01(\rH\x01R\bprojects\x88\x01\x01\x12\"\n" +
 	"\n" +
 	"disk_bytes\x18\x03 \x01(\x04H\x02R\tdiskBytes\x88\x01\x01\x12\x1b\n" +
 	"\town_brand\x18\x04 \x01(\bR\bownBrand\x122\n" +
-	"\alargest\x18\x05 \x03(\v2\x18.innkeeper.plan.v1.LimitR\alargestB\f\n" +
+	"\alargest\x18\x05 \x03(\v2\x18.innkeeper.plan.v1.LimitR\alargest\x12\x14\n" +
+	"\x05sells\x18\x06 \x01(\bR\x05sellsB\f\n" +
 	"\n" +
 	"_customersB\v\n" +
 	"\t_projectsB\r\n" +

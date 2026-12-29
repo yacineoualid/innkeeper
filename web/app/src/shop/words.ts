@@ -666,6 +666,7 @@ const reselling = {
     disk: (size?: string) => (size ? `${size} of space for all together` : "Space without a limit"),
     each: (what: string) => `The largest project: ${what}`,
     name: "Your customers know the panel by your name",
+    sells: "A shop of your own, with bills in your name",
   },
   de: {
     customers: (n?: number) =>
@@ -684,6 +685,7 @@ const reselling = {
       size ? `${size} Speicherplatz für alle zusammen` : "Speicherplatz ohne Grenze",
     each: (what: string) => `Das größte Projekt: ${what}`,
     name: "Ihre Kunden sehen das Panel unter Ihrem Namen",
+    sells: "Ein eigener Shop, mit Rechnungen in Ihrem Namen",
   },
 };
 
@@ -704,5 +706,6 @@ export function whatResellersGet(language: Language, r: Reselling): string[] {
     ),
     ...(each ? [w.each(each)] : []),
     ...(r.ownBrand ? [w.name] : []),
+    ...(r.sells ? [w.sells] : []),
   ];
 }

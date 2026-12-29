@@ -16,6 +16,7 @@ service ProductService {
   rpc ListProducts(ListProductsRequest) returns (ListProductsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "sales.read";
+    option (innkeeper.options.v1.resellers) = true;
     option (innkeeper.options.v1.program) = {
       area: "products"
       get: "/products"
@@ -24,26 +25,31 @@ service ProductService {
   // CreateProduct adds a product with its prices. AlreadyExists if one has its name.
   rpc CreateProduct(CreateProductRequest) returns (CreateProductResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.resellers) = true;
   }
   // UpdateProduct changes all of a product but its kind and its prices.
   rpc UpdateProduct(UpdateProductRequest) returns (UpdateProductResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.resellers) = true;
   }
   // SetPrices says what a product costs from now on. A price that is another one gets a
   // successor, and one that is left out is no longer offered. Whoever has the product
   // keeps the price at which they took it.
   rpc SetPrices(SetPricesRequest) returns (SetPricesResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.resellers) = true;
   }
   // ListPrices returns all prices that a product ever had, the newest first.
   rpc ListPrices(ListPricesRequest) returns (ListPricesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "sales.read";
+    option (innkeeper.options.v1.resellers) = true;
   }
   // RemoveProduct removes a product that nobody has or had. FailedPrecondition for any
   // other: retire it.
   rpc RemoveProduct(RemoveProductRequest) returns (RemoveProductResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.resellers) = true;
   }
 }
 
@@ -165,7 +171,7 @@ message ProductDetails {
   string description = 2;
   Shelf shelf = 3;
   // For hosting, and only for that. It stays as long as somebody has the product.
-  string plan_id = 4 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string plan_id = 4 [(innkeeper.options.v1.names) = NAMES_PLAN];
   // For an extra, and only for that: at least one. Not every kind can be more: SSH is
   // there or not. A change holds for all who have it, at once, as that of a plan does.
   repeated innkeeper.plan.v1.Limit extras = 5;
@@ -174,6 +180,7 @@ message ProductDetails {
   // At most one for each other language. What is missing is shown as above.
   repeated ProductWords words = 7;
   // For reselling, and only for that: a plan for resellers. It stays as long as somebody has the product.
+  // Only the host sells it.
   string reseller_plan_id = 8 [(innkeeper.options.v1.names) = NAMES_STAFF];
 }
 

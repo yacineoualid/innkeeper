@@ -12,36 +12,6 @@ import (
 	"github.com/google/uuid"
 )
 
-const allSellers = `-- name: AllSellers :many
-SELECT s.id, coalesce(nullif(s.trade_name, ''), s.legal_name)::text AS name FROM sellers s ORDER BY s.created_at, s.id
-`
-
-type AllSellersRow struct {
-	ID   uuid.UUID
-	Name string
-}
-
-// The same with the first one also if nobody has said who that is, and with where they sell.
-func (q *Queries) AllSellers(ctx context.Context) ([]AllSellersRow, error) {
-	rows, err := q.db.Query(ctx, allSellers)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []AllSellersRow{}
-	for rows.Next() {
-		var i AllSellersRow
-		if err := rows.Scan(&i.ID, &i.Name); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const brandForBill = `-- name: BrandForBill :one
 SELECT coalesce((SELECT b.id FROM brands b JOIN organizations o ON o.brand_id = b.id WHERE o.id = $1::uuid AND b.seller_id = $2),
     (SELECT b.id FROM brands b WHERE b.seller_id = $2 AND b.removed_at IS NULL ORDER BY b.host IS NOT NULL, b.created_at, b.id LIMIT 1),
@@ -134,6 +104,44 @@ func (q *Queries) FeeIsPaid(ctx context.Context, id uuid.UUID) error {
 	return err
 }
 
+const firmsWith = `-- name: FirmsWith :many
+SELECT s.id, m.organization_id AS reseller_id, m.role FROM sellers s JOIN memberships m ON m.organization_id = s.reseller_id AND m.user_id = $1
+WHERE s.id = seller_of_customer($2::uuid) OR EXISTS (SELECT 1 FROM invoices i WHERE i.customer_id = $2::uuid AND i.seller_id = s.id)
+`
+
+type FirmsWithParams struct {
+	UserID     uuid.UUID
+	CustomerID uuid.UUID
+}
+
+type FirmsWithRow struct {
+	ID         uuid.UUID
+	ResellerID uuid.UUID
+	Role       string
+}
+
+// The firms of resellers in which somebody works, and with which a customer has to do: they buy from it, or
+// have bills of it.
+func (q *Queries) FirmsWith(ctx context.Context, arg FirmsWithParams) ([]FirmsWithRow, error) {
+	rows, err := q.db.Query(ctx, firmsWith, arg.UserID, arg.CustomerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []FirmsWithRow{}
+	for rows.Next() {
+		var i FirmsWithRow
+		if err := rows.Scan(&i.ID, &i.ResellerID, &i.Role); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const forgetBuyer = `-- name: ForgetBuyer :exec
 WITH a AS (DELETE FROM buyers WHERE buyers.customer_id = $1::uuid), b AS (DELETE FROM left_out WHERE left_out.customer_id = $1::uuid),
     c AS (DELETE FROM keep_links WHERE keep_links.customer_id = $1::uuid AND done_at IS NULL)
@@ -148,7 +156,7 @@ func (q *Queries) ForgetBuyer(ctx context.Context, customerID uuid.UUID) error {
 
 const getSellerByID = `-- name: GetSellerByID :one
 
-SELECT id, legal_name, trade_name, address_lines, postcode, city, region, country, email, phone, tax_number, registration, bank_holder, bank_number, bank_code, bank_name, currency, created_at, updated_at FROM sellers WHERE id = $1
+SELECT id, legal_name, trade_name, address_lines, postcode, city, region, country, email, phone, tax_number, registration, bank_holder, bank_number, bank_code, bank_name, currency, created_at, updated_at, reseller_id FROM sellers WHERE id = $1
 `
 
 // SPDX-License-Identifier: AGPL-3.0-only
@@ -176,8 +184,85 @@ func (q *Queries) GetSellerByID(ctx context.Context, id uuid.UUID) (Seller, erro
 		&i.Currency,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ResellerID,
 	)
 	return i, err
+}
+
+const hostSellerNames = `-- name: HostSellerNames :many
+SELECT s.id, coalesce(nullif(s.trade_name, ''), s.legal_name)::text AS name FROM sellers s WHERE s.reseller_id IS NULL ORDER BY s.created_at, s.id
+`
+
+type HostSellerNamesRow struct {
+	ID   uuid.UUID
+	Name string
+}
+
+// The firms of the host, with the first one also if nobody has said who that is.
+func (q *Queries) HostSellerNames(ctx context.Context) ([]HostSellerNamesRow, error) {
+	rows, err := q.db.Query(ctx, hostSellerNames)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []HostSellerNamesRow{}
+	for rows.Next() {
+		var i HostSellerNamesRow
+		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const hostSellers = `-- name: HostSellers :many
+SELECT id, legal_name, trade_name, address_lines, postcode, city, region, country, email, phone, tax_number, registration, bank_holder, bank_number, bank_code, bank_name, currency, created_at, updated_at, reseller_id FROM sellers WHERE legal_name <> '' AND reseller_id IS NULL ORDER BY created_at, id
+`
+
+// The same without those of resellers.
+func (q *Queries) HostSellers(ctx context.Context) ([]Seller, error) {
+	rows, err := q.db.Query(ctx, hostSellers)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Seller{}
+	for rows.Next() {
+		var i Seller
+		if err := rows.Scan(
+			&i.ID,
+			&i.LegalName,
+			&i.TradeName,
+			&i.AddressLines,
+			&i.Postcode,
+			&i.City,
+			&i.Region,
+			&i.Country,
+			&i.Email,
+			&i.Phone,
+			&i.TaxNumber,
+			&i.Registration,
+			&i.BankHolder,
+			&i.BankNumber,
+			&i.BankCode,
+			&i.BankName,
+			&i.Currency,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.ResellerID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const insertPrice = `-- name: InsertPrice :exec
@@ -334,12 +419,50 @@ func (q *Queries) InsertProductWords(ctx context.Context, arg InsertProductWords
 	return err
 }
 
+const insertResellersSeller = `-- name: InsertResellersSeller :one
+INSERT INTO sellers (legal_name, address_lines, city, country, currency, reseller_id, created_at, updated_at) VALUES ('', '{}', '', '', '', $1::uuid, $2, $2) RETURNING id, legal_name, trade_name, address_lines, postcode, city, region, country, email, phone, tax_number, registration, bank_holder, bank_number, bank_code, bank_name, currency, created_at, updated_at, reseller_id
+`
+
+type InsertResellersSellerParams struct {
+	ResellerID uuid.UUID
+	Now        time.Time
+}
+
+// Without a name until its owners say who they are, as the first one is.
+func (q *Queries) InsertResellersSeller(ctx context.Context, arg InsertResellersSellerParams) (Seller, error) {
+	row := q.db.QueryRow(ctx, insertResellersSeller, arg.ResellerID, arg.Now)
+	var i Seller
+	err := row.Scan(
+		&i.ID,
+		&i.LegalName,
+		&i.TradeName,
+		&i.AddressLines,
+		&i.Postcode,
+		&i.City,
+		&i.Region,
+		&i.Country,
+		&i.Email,
+		&i.Phone,
+		&i.TaxNumber,
+		&i.Registration,
+		&i.BankHolder,
+		&i.BankNumber,
+		&i.BankCode,
+		&i.BankName,
+		&i.Currency,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.ResellerID,
+	)
+	return i, err
+}
+
 const insertSeller = `-- name: InsertSeller :one
 INSERT INTO sellers (legal_name, trade_name, address_lines, postcode, city, region, country, email, phone, tax_number, registration,
     bank_holder, bank_number, bank_code, bank_name, currency, created_at, updated_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
     $12, $13, $14, $15, $16, $17, $17)
-RETURNING id, legal_name, trade_name, address_lines, postcode, city, region, country, email, phone, tax_number, registration, bank_holder, bank_number, bank_code, bank_name, currency, created_at, updated_at
+RETURNING id, legal_name, trade_name, address_lines, postcode, city, region, country, email, phone, tax_number, registration, bank_holder, bank_number, bank_code, bank_name, currency, created_at, updated_at, reseller_id
 `
 
 type InsertSellerParams struct {
@@ -403,6 +526,7 @@ func (q *Queries) InsertSeller(ctx context.Context, arg InsertSellerParams) (Sel
 		&i.Currency,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ResellerID,
 	)
 	return i, err
 }
@@ -586,10 +710,10 @@ func (q *Queries) ListProducts(ctx context.Context, arg ListProductsParams) ([]L
 }
 
 const listSellers = `-- name: ListSellers :many
-SELECT id, legal_name, trade_name, address_lines, postcode, city, region, country, email, phone, tax_number, registration, bank_holder, bank_number, bank_code, bank_name, currency, created_at, updated_at FROM sellers WHERE legal_name <> '' ORDER BY created_at, id
+SELECT id, legal_name, trade_name, address_lines, postcode, city, region, country, email, phone, tax_number, registration, bank_holder, bank_number, bank_code, bank_name, currency, created_at, updated_at, reseller_id FROM sellers WHERE legal_name <> '' ORDER BY created_at, id
 `
 
-// All of whom somebody has said who they are, the first one first.
+// All of whom somebody has said who they are, those of resellers among them, the first one first.
 func (q *Queries) ListSellers(ctx context.Context) ([]Seller, error) {
 	rows, err := q.db.Query(ctx, listSellers)
 	if err != nil {
@@ -619,6 +743,7 @@ func (q *Queries) ListSellers(ctx context.Context) ([]Seller, error) {
 			&i.Currency,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.ResellerID,
 		); err != nil {
 			return nil, err
 		}
@@ -688,7 +813,7 @@ func (q *Queries) LockProduct(ctx context.Context, id uuid.UUID) (Product, error
 }
 
 const lockSeller = `-- name: LockSeller :one
-SELECT id, legal_name, trade_name, address_lines, postcode, city, region, country, email, phone, tax_number, registration, bank_holder, bank_number, bank_code, bank_name, currency, created_at, updated_at FROM sellers WHERE id = $1 FOR UPDATE
+SELECT id, legal_name, trade_name, address_lines, postcode, city, region, country, email, phone, tax_number, registration, bank_holder, bank_number, bank_code, bank_name, currency, created_at, updated_at, reseller_id FROM sellers WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockSeller(ctx context.Context, id uuid.UUID) (Seller, error) {
@@ -714,7 +839,26 @@ func (q *Queries) LockSeller(ctx context.Context, id uuid.UUID) (Seller, error) 
 		&i.Currency,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ResellerID,
 	)
+	return i, err
+}
+
+const mayResellerSell = `-- name: MayResellerSell :one
+SELECT (coalesce(p.sells, false) AND NOT EXISTS (SELECT 1 FROM reseller_stops x WHERE x.reseller_id = r.organization_id))::boolean AS may, coalesce(p.sells, false)::boolean AS in_plan
+FROM resellers r LEFT JOIN reseller_plans p ON p.id = r.plan_id WHERE r.organization_id = $1
+`
+
+type MayResellerSellRow struct {
+	May    bool
+	InPlan bool
+}
+
+// Whether the host lets a reseller sell here: it is in their plan, and nothing stops them.
+func (q *Queries) MayResellerSell(ctx context.Context, resellerID uuid.UUID) (MayResellerSellRow, error) {
+	row := q.db.QueryRow(ctx, mayResellerSell, resellerID)
+	var i MayResellerSellRow
+	err := row.Scan(&i.May, &i.InPlan)
 	return i, err
 }
 
@@ -822,8 +966,25 @@ func (q *Queries) ProductWordsIn(ctx context.Context, language string) ([]Produc
 	return items, nil
 }
 
+const roleInFirm = `-- name: RoleInFirm :one
+SELECT m.role FROM sellers s JOIN memberships m ON m.organization_id = s.reseller_id AND m.user_id = $1 WHERE s.reseller_id = $2::uuid
+`
+
+type RoleInFirmParams struct {
+	UserID     uuid.UUID
+	ResellerID uuid.UUID
+}
+
+// What somebody is in the reseller who sells here as a firm, also if that one is none any more.
+func (q *Queries) RoleInFirm(ctx context.Context, arg RoleInFirmParams) (string, error) {
+	row := q.db.QueryRow(ctx, roleInFirm, arg.UserID, arg.ResellerID)
+	var role string
+	err := row.Scan(&role)
+	return role, err
+}
+
 const sellerOfBrand = `-- name: SellerOfBrand :one
-SELECT s.id, s.legal_name, s.trade_name, s.address_lines, s.postcode, s.city, s.region, s.country, s.email, s.phone, s.tax_number, s.registration, s.bank_holder, s.bank_number, s.bank_code, s.bank_name, s.currency, s.created_at, s.updated_at FROM brands b JOIN sellers s ON s.id = b.seller_id WHERE b.id = $1
+SELECT s.id, s.legal_name, s.trade_name, s.address_lines, s.postcode, s.city, s.region, s.country, s.email, s.phone, s.tax_number, s.registration, s.bank_holder, s.bank_number, s.bank_code, s.bank_name, s.currency, s.created_at, s.updated_at, s.reseller_id FROM brands b JOIN sellers s ON s.id = b.seller_id WHERE b.id = $1
 `
 
 func (q *Queries) SellerOfBrand(ctx context.Context, brandID uuid.UUID) (Seller, error) {
@@ -849,12 +1010,13 @@ func (q *Queries) SellerOfBrand(ctx context.Context, brandID uuid.UUID) (Seller,
 		&i.Currency,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ResellerID,
 	)
 	return i, err
 }
 
 const sellerOfCustomer = `-- name: SellerOfCustomer :one
-SELECT s.id, s.legal_name, s.trade_name, s.address_lines, s.postcode, s.city, s.region, s.country, s.email, s.phone, s.tax_number, s.registration, s.bank_holder, s.bank_number, s.bank_code, s.bank_name, s.currency, s.created_at, s.updated_at FROM organizations o JOIN brands b ON b.id = o.brand_id JOIN sellers s ON s.id = b.seller_id WHERE o.id = $1
+SELECT s.id, s.legal_name, s.trade_name, s.address_lines, s.postcode, s.city, s.region, s.country, s.email, s.phone, s.tax_number, s.registration, s.bank_holder, s.bank_number, s.bank_code, s.bank_name, s.currency, s.created_at, s.updated_at, s.reseller_id FROM organizations o JOIN brands b ON b.id = o.brand_id JOIN sellers s ON s.id = b.seller_id WHERE o.id = $1
 `
 
 // Whom a customer buys from: that is up to their brand.
@@ -881,12 +1043,46 @@ func (q *Queries) SellerOfCustomer(ctx context.Context, customerID uuid.UUID) (S
 		&i.Currency,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ResellerID,
+	)
+	return i, err
+}
+
+const sellerOfReseller = `-- name: SellerOfReseller :one
+SELECT id, legal_name, trade_name, address_lines, postcode, city, region, country, email, phone, tax_number, registration, bank_holder, bank_number, bank_code, bank_name, currency, created_at, updated_at, reseller_id FROM sellers WHERE reseller_id = $1::uuid
+`
+
+// The firm as which a reseller sells here, or sold.
+func (q *Queries) SellerOfReseller(ctx context.Context, resellerID uuid.UUID) (Seller, error) {
+	row := q.db.QueryRow(ctx, sellerOfReseller, resellerID)
+	var i Seller
+	err := row.Scan(
+		&i.ID,
+		&i.LegalName,
+		&i.TradeName,
+		&i.AddressLines,
+		&i.Postcode,
+		&i.City,
+		&i.Region,
+		&i.Country,
+		&i.Email,
+		&i.Phone,
+		&i.TaxNumber,
+		&i.Registration,
+		&i.BankHolder,
+		&i.BankNumber,
+		&i.BankCode,
+		&i.BankName,
+		&i.Currency,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.ResellerID,
 	)
 	return i, err
 }
 
 const setBrandSeller = `-- name: SetBrandSeller :exec
-UPDATE brands SET seller_id = $1, shop_open = true, updated_at = $2 WHERE id = $3
+UPDATE brands SET seller_id = $1, shop_open = reseller_id IS NULL, updated_at = $2 WHERE id = $3
 `
 
 type SetBrandSellerParams struct {
@@ -895,7 +1091,7 @@ type SetBrandSellerParams struct {
 	ID       uuid.UUID
 }
 
-// The shop there is open as soon as that of the firm is.
+// The shop there is open as soon as that of the firm is. A reseller has one brand, and says it once.
 func (q *Queries) SetBrandSeller(ctx context.Context, arg SetBrandSellerParams) error {
 	_, err := q.db.Exec(ctx, setBrandSeller, arg.SellerID, arg.Now, arg.ID)
 	return err
@@ -953,7 +1149,7 @@ UPDATE sellers SET legal_name = $1, trade_name = $2, address_lines = $3, postcod
     bank_holder = $12, bank_number = $13, bank_code = $14, bank_name = $15, currency = $16,
     updated_at = $17
 WHERE id = $18
-RETURNING id, legal_name, trade_name, address_lines, postcode, city, region, country, email, phone, tax_number, registration, bank_holder, bank_number, bank_code, bank_name, currency, created_at, updated_at
+RETURNING id, legal_name, trade_name, address_lines, postcode, city, region, country, email, phone, tax_number, registration, bank_holder, bank_number, bank_code, bank_name, currency, created_at, updated_at, reseller_id
 `
 
 type UpdateSellerParams struct {
@@ -1019,6 +1215,7 @@ func (q *Queries) UpdateSeller(ctx context.Context, arg UpdateSellerParams) (Sel
 		&i.Currency,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ResellerID,
 	)
 	return i, err
 }

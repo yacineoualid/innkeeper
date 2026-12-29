@@ -25,8 +25,7 @@ func (m method) sells() bool {
 
 // ofNobody are the methods about sales that name no firm, and why.
 var ofNobody = map[string]string{
-	"ListSellers":    "all firms",
-	"ListCurrencies": "the same for everybody",
+	"ListSellers": "all firms",
 }
 
 // ofFirst are services about what only the first firm does.
@@ -55,7 +54,7 @@ func TestSalesNameAFirm(t *testing.T) {
 // firm adds one of everything that a firm has. Each of its things says its name.
 func (h *hotel) firm(name string, seller, brand uuid.UUID) things {
 	h.t.Helper()
-	customer := h.one(`INSERT INTO organizations (name, kind, brand_id) VALUES ($1, 'customer', $2) RETURNING id`, name+" customer", brand)
+	customer := h.one(`INSERT INTO organizations (name, kind, brand_id, reseller_id) VALUES ($1, 'customer', $2, (SELECT reseller_id FROM brands WHERE id = $2)) RETURNING id`, name+" customer", brand)
 	project := h.one(`INSERT INTO hosting_accounts (name, node_id, cpu_percent, memory_bytes, processes, created_at, updated_at, customer_id)
 		VALUES ($1, $2, 100, 1073741824, 100, now(), now(), $3) RETURNING id`, strings.ToLower(name)+"site", h.node, customer)
 	product := h.one(`INSERT INTO products (seller_id, kind, name, shelf, created_at, updated_at) VALUES ($1, 'other', $2, 'on_sale', now(), now()) RETURNING id`, seller, name+" product")
@@ -84,7 +83,10 @@ func (h *hotel) firm(name string, seller, brand uuid.UUID) things {
 		optionsv1.Names_NAMES_WITHDRAWAL: h.one(`INSERT INTO withdrawals (seller_id, brand_id, received_at, how, name, contract, email, language, state)
 			VALUES ($1, $2, now(), 'page', $3, 'hosting', 'x@customers.example', 'en', 'open') RETURNING id`, seller, brand, name+" withdraws").String(),
 		optionsv1.Names_NAMES_PRICE_CHANGE: h.one(`INSERT INTO price_changes (from_price_id, to_price_id, starts_on, created_at) VALUES ($1, $2, current_date + 60, now()) RETURNING id`, first, second).String(),
-		optionsv1.Names_NAMES_UNWELCOME:    h.one(`INSERT INTO unwelcome (seller_id, kind, value, reason, created_at) VALUES ($1, 'email', 'x@bad.example', $2, now()) RETURNING id`, seller, name+" reason").String(),
+		optionsv1.Names_NAMES_MOVEMENT: h.one(`WITH m AS (INSERT INTO ledger_movements (seller_id, kind, customer_id, happened_at, created_at, note, key) VALUES ($1, 'received', $2, now(), now(), $3, $3) RETURNING id),
+			e AS (INSERT INTO ledger_entries (movement_id, account, currency, amount) SELECT m.id, x.account, 'EUR', x.amount FROM m, (VALUES ('bank', 100), ('cash', -100)) x (account, amount)) SELECT id FROM m`,
+			seller, customer, name+" payment").String(),
+		optionsv1.Names_NAMES_UNWELCOME: h.one(`INSERT INTO unwelcome (seller_id, kind, value, reason, created_at) VALUES ($1, 'email', 'x@bad.example', $2, now()) RETURNING id`, seller, name+" reason").String(),
 	}
 }
 
@@ -195,7 +197,7 @@ func TestSalesOfAFirm(t *testing.T) {
 	acc := h.all.access
 	for n, id := range blue {
 		of, err := acc.SellersOf(t.Context(), n, []uuid.UUID{uuid.MustParse(id), uuid.New()})
-		if err != nil || len(of) != 1 || of[0].String() != blue[optionsv1.Names_NAMES_SELLER] {
+		if err != nil || len(of) != 1 || of[0].ID.String() != blue[optionsv1.Names_NAMES_SELLER] {
 			t.Errorf("%s is of %v, %v", n, of, err)
 		}
 	}

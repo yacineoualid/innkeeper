@@ -123,8 +123,6 @@ var ofAll = map[string]string{
 	// Only the first seller has domains.
 	"ForgetCodes": "domains", "DomainsToTend": "domains", "NextDomain": "domains", "DomainsToMoveTo": "domains", "DomainsNoticed": "domains",
 	"ToldOfNoticed": "domains", "DomainsWithOtherKeys": "domains", "PlaceDomainEndings": "domains",
-	// No two of them can have one name.
-	"AllNewSites": "one name for each",
 	// The servers get ready for new sites, whoever sells these.
 	"AnyShopOpen": "of the servers",
 	// A map by the ID of a product, for whoever has these IDs.

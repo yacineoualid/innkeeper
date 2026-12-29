@@ -984,11 +984,11 @@ const file_innkeeper_billing_v1_numbers_proto_rawDesc = "" +
 	"\x12LEAVING_WAY_UNPAID\x10\x03\x12\x14\n" +
 	"\x10LEAVING_WAY_HOST\x10\x04\x12\x16\n" +
 	"\x12LEAVING_WAY_STOLEN\x10\x05\x12\x14\n" +
-	"\x10LEAVING_WAY_GONE\x10\x062\x9d\x01\n" +
-	"\x0eNumbersService\x12\x8a\x01\n" +
-	"\vReadNumbers\x12(.innkeeper.billing.v1.ReadNumbersRequest\x1a).innkeeper.billing.v1.ReadNumbersResponse\"&\xd2\xf3\x18\n" +
+	"\x10LEAVING_WAY_GONE\x10\x062\xa1\x01\n" +
+	"\x0eNumbersService\x12\x8e\x01\n" +
+	"\vReadNumbers\x12(.innkeeper.billing.v1.ReadNumbersRequest\x1a).innkeeper.billing.v1.ReadNumbersResponse\"*\xd2\xf3\x18\n" +
 	"sales.read\xea\xf3\x18\x11\n" +
-	"\x05bills\x12\b/numbers\x90\x02\x01B\xe3\x01\n" +
+	"\x05bills\x12\b/numbers\xf0\xf3\x18\x01\x90\x02\x01B\xe3\x01\n" +
 	"\x18com.innkeeper.billing.v1B\fNumbersProtoP\x01ZGgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/billing/v1;billingv1\xa2\x02\x03IBX\xaa\x02\x14Innkeeper.Billing.V1\xca\x02\x14Innkeeper\\Billing\\V1\xe2\x02 Innkeeper\\Billing\\V1\\GPBMetadata\xea\x02\x16Innkeeper::Billing::V1b\x06proto3"
 
 var (

@@ -204,6 +204,12 @@ func (h authHandler) GetCurrentUser(ctx context.Context, _ *identityv1.GetCurren
 		if c.Reseller {
 			m.Reseller, m.ResellerPermissions, m.ResellerStopped = true, auth.ResellerPermissions(c.Role, c.Stopped), c.Stopped
 		}
+		// What is about money is so only for one who sells here, or did. The books outlive the reseller.
+		if c.FirmID == uuid.Nil {
+			m.ResellerPermissions = slices.DeleteFunc(m.ResellerPermissions, auth.AboutMoney)
+		} else if m.FirmId = c.FirmID.String(); !c.Reseller {
+			m.ResellerPermissions = slices.DeleteFunc(auth.ResellerPermissions(c.Role, false), func(p string) bool { return !auth.AboutMoney(p) })
+		}
 		out.Customers = append(out.Customers, m)
 	}
 	if out.Guest, err = q.IsGuest(ctx, p.UserID); err != nil {

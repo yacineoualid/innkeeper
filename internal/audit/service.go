@@ -89,6 +89,11 @@ func eventMessage(r db.ListAuditEventsNewestFirstRow) *auditv1.AuditEvent {
 	if r.ActorIp != nil {
 		e.ActorIp = r.ActorIp.String()
 	}
+	if r.OfReseller {
+		// What it says is between them and their customers.
+		e.Reseller = r.ResellerName
+		return e
+	}
 	// Details are a JSON object of strings (see Event). Anything else is
 	// left out rather than failing the whole page.
 	var details map[string]string

@@ -64,11 +64,18 @@ export function isStaff(me: GetCurrentUserResponse | undefined): boolean {
 }
 
 /**
+ * Whether a customer has something to look after in the console: a reseller does, and whoever was one and sold
+ * here still has the books, which their owners read.
+ */
+export const resells = (c: GetCurrentUserResponse["customers"][number]) =>
+  c.reseller || (c.firmId !== "" && c.resellerPermissions.length > 0);
+
+/**
  * Where somebody starts: staff in the console, and a reseller's people with what is theirs of it
  * (ADR-0068). Everybody else is in the panel, and so is whoever looks as a customer.
  */
 export function homeOf(me: GetCurrentUserResponse | undefined) {
-  const reseller = !me?.look && me?.customers.some((c) => c.reseller);
+  const reseller = !me?.look && me?.customers.some(resells);
   return isStaff(me) || reseller ? "/console" : "/panel";
 }
 

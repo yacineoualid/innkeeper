@@ -25,10 +25,12 @@ service CancellationService {
   rpc ListCancellations(ListCancellationsRequest) returns (ListCancellationsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "sales.read";
+    option (innkeeper.options.v1.resellers) = true;
   }
   // CloseCancellation takes one off that list, once somebody dealt with it.
   rpc CloseCancellation(CloseCancellationRequest) returns (CloseCancellationResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.resellers) = true;
   }
 }
 

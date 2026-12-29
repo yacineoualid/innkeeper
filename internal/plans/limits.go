@@ -658,6 +658,15 @@ func Detach(ctx context.Context, q *db.Queries, project uuid.UUID) error {
 	return Save(ctx, q, project, nil, l[project].base)
 }
 
+// DetachAll is Detach with what a project has more by extras, which end together with its plan.
+func DetachAll(ctx context.Context, q *db.Queries, project uuid.UUID) error {
+	l, err := limitsOf(ctx, q, []uuid.UUID{project})
+	if err != nil {
+		return err
+	}
+	return Save(ctx, q, project, nil, l[project].base.and(l[project].extras))
+}
+
 // Apply writes what comes of a project's plan and its own limits where the rest
 // of Innkeeper reads it, and counts that as a change for its server.
 func Apply(ctx context.Context, q *db.Queries, project uuid.UUID, now time.Time) error {

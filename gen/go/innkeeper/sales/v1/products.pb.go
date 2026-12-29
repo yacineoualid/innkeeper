@@ -685,6 +685,7 @@ type ProductDetails struct {
 	// At most one for each other language. What is missing is shown as above.
 	Words []*ProductWords `protobuf:"bytes,7,rep,name=words,proto3" json:"words,omitempty"`
 	// For reselling, and only for that: a plan for resellers. It stays as long as somebody has the product.
+	// Only the host sells it.
 	ResellerPlanId string `protobuf:"bytes,8,opt,name=reseller_plan_id,json=resellerPlanId,proto3" json:"reseller_plan_id,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
@@ -1371,7 +1372,7 @@ const file_innkeeper_sales_v1_products_proto_rawDesc = "" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12/\n" +
 	"\x05shelf\x18\x03 \x01(\x0e2\x19.innkeeper.sales.v1.ShelfR\x05shelf\x12\x1d\n" +
-	"\aplan_id\x18\x04 \x01(\tB\x04\x98\xf4\x18\fR\x06planId\x120\n" +
+	"\aplan_id\x18\x04 \x01(\tB\x04\x98\xf4\x18\x15R\x06planId\x120\n" +
 	"\x06extras\x18\x05 \x03(\v2\x18.innkeeper.plan.v1.LimitR\x06extras\x12\x17\n" +
 	"\aby_hand\x18\x06 \x01(\bR\x06byHand\x126\n" +
 	"\x05words\x18\a \x03(\v2 .innkeeper.sales.v1.ProductWordsR\x05words\x12.\n" +
@@ -1428,18 +1429,18 @@ const file_innkeeper_sales_v1_products_proto_rawDesc = "" +
 	"\x10PERIOD_HALF_YEAR\x10\x04\x12\x0f\n" +
 	"\vPERIOD_YEAR\x10\x05\x12\x14\n" +
 	"\x10PERIOD_TWO_YEARS\x10\x06\x12\x16\n" +
-	"\x12PERIOD_THREE_YEARS\x10\a2\xe4\x05\n" +
-	"\x0eProductService\x12\x8d\x01\n" +
-	"\fListProducts\x12'.innkeeper.sales.v1.ListProductsRequest\x1a(.innkeeper.sales.v1.ListProductsResponse\"*\xd2\xf3\x18\n" +
+	"\x12PERIOD_THREE_YEARS\x10\a2\xfc\x05\n" +
+	"\x0eProductService\x12\x91\x01\n" +
+	"\fListProducts\x12'.innkeeper.sales.v1.ListProductsRequest\x1a(.innkeeper.sales.v1.ListProductsResponse\".\xd2\xf3\x18\n" +
 	"sales.read\xea\xf3\x18\x15\n" +
-	"\bproducts\x12\t/products\x90\x02\x01\x12v\n" +
-	"\rCreateProduct\x12(.innkeeper.sales.v1.CreateProductRequest\x1a).innkeeper.sales.v1.CreateProductResponse\"\x10\xd2\xf3\x18\fsales.manage\x12v\n" +
-	"\rUpdateProduct\x12(.innkeeper.sales.v1.UpdateProductRequest\x1a).innkeeper.sales.v1.UpdateProductResponse\"\x10\xd2\xf3\x18\fsales.manage\x12j\n" +
-	"\tSetPrices\x12$.innkeeper.sales.v1.SetPricesRequest\x1a%.innkeeper.sales.v1.SetPricesResponse\"\x10\xd2\xf3\x18\fsales.manage\x12n\n" +
+	"\bproducts\x12\t/products\xf0\xf3\x18\x01\x90\x02\x01\x12z\n" +
+	"\rCreateProduct\x12(.innkeeper.sales.v1.CreateProductRequest\x1a).innkeeper.sales.v1.CreateProductResponse\"\x14\xd2\xf3\x18\fsales.manage\xf0\xf3\x18\x01\x12z\n" +
+	"\rUpdateProduct\x12(.innkeeper.sales.v1.UpdateProductRequest\x1a).innkeeper.sales.v1.UpdateProductResponse\"\x14\xd2\xf3\x18\fsales.manage\xf0\xf3\x18\x01\x12n\n" +
+	"\tSetPrices\x12$.innkeeper.sales.v1.SetPricesRequest\x1a%.innkeeper.sales.v1.SetPricesResponse\"\x14\xd2\xf3\x18\fsales.manage\xf0\xf3\x18\x01\x12r\n" +
 	"\n" +
-	"ListPrices\x12%.innkeeper.sales.v1.ListPricesRequest\x1a&.innkeeper.sales.v1.ListPricesResponse\"\x11\xd2\xf3\x18\n" +
-	"sales.read\x90\x02\x01\x12v\n" +
-	"\rRemoveProduct\x12(.innkeeper.sales.v1.RemoveProductRequest\x1a).innkeeper.sales.v1.RemoveProductResponse\"\x10\xd2\xf3\x18\fsales.manageB\xd6\x01\n" +
+	"ListPrices\x12%.innkeeper.sales.v1.ListPricesRequest\x1a&.innkeeper.sales.v1.ListPricesResponse\"\x15\xd2\xf3\x18\n" +
+	"sales.read\xf0\xf3\x18\x01\x90\x02\x01\x12z\n" +
+	"\rRemoveProduct\x12(.innkeeper.sales.v1.RemoveProductRequest\x1a).innkeeper.sales.v1.RemoveProductResponse\"\x14\xd2\xf3\x18\fsales.manage\xf0\xf3\x18\x01B\xd6\x01\n" +
 	"\x16com.innkeeper.sales.v1B\rProductsProtoP\x01ZCgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1;salesv1\xa2\x02\x03ISX\xaa\x02\x12Innkeeper.Sales.V1\xca\x02\x12Innkeeper\\Sales\\V1\xe2\x02\x1eInnkeeper\\Sales\\V1\\GPBMetadata\xea\x02\x14Innkeeper::Sales::V1b\x06proto3"
 
 var (

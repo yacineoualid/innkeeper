@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -44,8 +45,16 @@ var errShut = errors.New("the shop is closed")
 type place struct {
 	seller db.Seller
 	set    db.ShopSetting
-	// staff says that a member of the staff looks at it who may change sales.
+	// staff says that somebody looks at it who may change it: of the staff, or a reseller whose shop it is.
 	staff bool
+	// numbers are what the reseller has and may have whose shop it is; nil for one of the host's.
+	numbers *plans.Numbers
+}
+
+// hasRoom reports whether a project with some limits can be made for whoever orders it: nobody pays for what
+// cannot be made (ADR-0069, decision 15).
+func (p place) hasRoom(l plans.Limits, newcomer bool) bool {
+	return p.numbers == nil || p.numbers.RoomToSell(l, newcomer) == nil
 }
 
 func (p place) host() string { return cmp.Or(p.seller.TradeName, p.seller.LegalName) }
@@ -59,28 +68,60 @@ func (s *Service) at(ctx context.Context, q *db.Queries) (place, error) {
 	}
 	var out place
 	var err error
+	here := brands.Here(ctx)
 	if out.seller, err = sellers.Here(ctx, q); store.IsNotFound(err) {
 		return out, errShut
 	} else if err != nil {
 		return out, err
 	}
 	// By the name under which whoever looks knows them.
-	if out.seller, err = brands.Seller(ctx, q, out.seller, brands.Here(ctx).ID); err != nil {
+	if out.seller, err = brands.Seller(ctx, q, out.seller, here.ID); err != nil {
 		return out, err
+	}
+	if here.OfReseller && !here.Sells {
+		return out, errShut // it is their name, and nobody sells under it
+	}
+	if of := out.seller.ResellerID; of != nil {
+		if err := sellers.New(ctx, q, out.seller); connect.CodeOf(err) == connect.CodeFailedPrecondition {
+			return out, errShut
+		} else if err != nil {
+			return out, err
+		}
+		n, err := plans.NumbersOf(ctx, q, *of, false)
+		if err != nil {
+			return out, err
+		}
+		out.numbers = &n
 	}
 	if out.set, err = q.GetShopSettings(ctx, out.seller.ID); err != nil && !store.IsNotFound(err) {
 		return out, err
 	}
-	if here := brands.Here(ctx); !here.IsFirst() && !here.ShopOpen {
+	if !here.IsFirst() && !here.OfReseller && !here.ShopOpen {
 		out.set.Open = false // nobody has opened it there
 	}
-	if p, ok := auth.PrincipalFrom(ctx); ok && p.Can(auth.PermSalesManage) {
-		out.staff = true
+	if out.staff, err = keeps(ctx, q, out.seller); err != nil {
+		return out, err
 	}
 	if !out.set.Open && !out.staff {
 		return out, errShut
 	}
 	return out, nil
+}
+
+// keeps reports whether whoever looks may change the shop of a firm, and so sees it before it opens.
+func keeps(ctx context.Context, q *db.Queries, seller db.Seller) (bool, error) {
+	p, ok := auth.PrincipalFrom(ctx)
+	if !ok || p.Look != nil {
+		return false, nil
+	}
+	if seller.ResellerID == nil {
+		return p.Can(auth.PermSalesManage), nil
+	}
+	role, err := q.RoleInFirm(ctx, db.RoleInFirmParams{ResellerID: *seller.ResellerID, UserID: p.UserID})
+	if store.IsNotFound(err) {
+		return false, nil
+	}
+	return auth.ResellerCan(role, auth.PermSalesManage), err
 }
 
 // shut is the answer if the shop cannot be opened, for whoever stands before it.
@@ -104,7 +145,7 @@ func (s *Service) ReadShopfront(ctx context.Context, req *shopv1.ReadShopfrontRe
 	q := s.store.Queries()
 	at, err := s.at(ctx, q)
 	if errors.Is(err, errShut) {
-		none, withdraw := brands.Here(ctx).OfReseller, false
+		none, withdraw := brands.Here(ctx).OfReseller && !brands.Here(ctx).Sells, false
 		if !none {
 			if withdraw, err = s.cfg.Billing.Withdraws(ctx, q); err != nil {
 				return nil, s.fail(ctx, "see whether people withdraw here", err)
@@ -218,6 +259,9 @@ func (s *Service) front(ctx context.Context, q *db.Queries, at place, wanted str
 	}
 	for _, r := range rows {
 		p := r.Product
+		if p.PlanID != nil && !at.hasRoom(limits[*p.PlanID], buyer.CustomerID == uuid.Nil) {
+			continue
+		}
 		g := &shopv1.Goods{ProductId: p.ID.String(), Kind: goods[p.Kind], Name: in.Name(p.ID, p.Name), Description: in.Description(p.ID, p.Description)}
 		if p.PlanID != nil {
 			g.Limits = limits[*p.PlanID].Messages()
@@ -259,7 +303,7 @@ func reselling(ctx context.Context, q *db.Queries, plan uuid.UUID) (*shopv1.Rese
 		return nil, fmt.Errorf("read a plan for resellers: %d of them, %w", len(rows), err)
 	}
 	p := rows[0].ResellerPlan
-	out := &shopv1.Reselling{OwnBrand: p.OwnBrand}
+	out := &shopv1.Reselling{OwnBrand: p.OwnBrand, Sells: p.Sells}
 	if n := uint32(p.MostCustomers.Int32); p.MostCustomers.Valid { //nolint:gosec // more than zero, says the database
 		out.Customers = &n
 	}

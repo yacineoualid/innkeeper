@@ -227,12 +227,14 @@ var guestRoles = []Role{
 
 // resellerPermissions are what a role in a reseller grants with the reseller's customers, and in
 // their projects (ADR-0068). The roles are those of a customer, as a reseller is one: in the
-// reseller's own projects they grant what they grant everywhere.
+// reseller's own projects they grant what they grant everywhere. What is about money counts only for a
+// reseller who sells here, for their own firm (ADR-0069), and the settings are those of that firm.
 var resellerPermissions = map[string][]string{
 	CustomerOwner: {
 		PermHostingRead, PermHostingManage, PermBackupsTake, PermProjectsRead, PermProjectsManage, PermProjectsMake,
 		PermCustomersRead, PermCustomersManage, PermPeopleRead, PermPeopleManage, PermPlansRead, PermPlansManage,
 		PermBrandsManage, PermSupportRead, PermSupportAnswer,
+		PermSalesRead, PermSalesManage, PermBillingRead, PermBillingManage, PermSettingsRead, PermSettingsManage,
 	},
 	CustomerMember: {
 		PermHostingRead, PermHostingManage, PermBackupsTake, PermProjectsRead, PermProjectsManage, PermProjectsMake,
@@ -249,10 +251,14 @@ func ResellerPermissions(role string, stopped bool) []string {
 
 // ResellerWhileStopped reports whether a reseller's people keep permission p while the host has stopped
 // them, such as for a bill (ADR-0068, decision 14): they see all, and nobody who asks for help is left
-// alone, but nothing changes.
+// alone, but nothing changes. If they sell here, their customers have contracts and bills that go on
+// (ADR-0069, decision 18): so they still look after these, and sell nothing new, which sellers.New sees to.
 func ResellerWhileStopped(p string) bool {
+	if AboutMoney(p) {
+		return true
+	}
 	switch p {
-	case PermHostingRead, PermProjectsRead, PermCustomersRead, PermPeopleRead, PermPlansRead, PermSupportRead, PermSupportAnswer:
+	case PermSettingsRead, PermHostingRead, PermProjectsRead, PermCustomersRead, PermPeopleRead, PermPlansRead, PermSupportRead, PermSupportAnswer:
 		return true
 	}
 	return false
@@ -287,6 +293,9 @@ func CustomerCan(role, p string) bool { return has(customerRoles, role, p) }
 func ForBuyers(p string) bool {
 	return p == PermBillingRead || p == PermBillingManage || p == PermTermsAgree
 }
+
+// AboutMoney reports whether permission p is about what is sold here, or bought.
+func AboutMoney(p string) bool { return p == PermSalesRead || p == PermSalesManage || ForBuyers(p) }
 
 // GuestCan reports whether a role in one project grants permission p there.
 func GuestCan(role, p string) bool { return has(guestRoles, role, p) }

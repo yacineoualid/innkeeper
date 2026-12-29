@@ -30,6 +30,7 @@ import { errorMessage } from "../../lib/errors.ts";
 import { formatDate } from "../../lib/format.ts";
 import { amountExample, parseAmount } from "../../lib/money.ts";
 import { periods } from "../../lib/sales.ts";
+import { useSide } from "../../lib/side.tsx";
 import { isOver, offText, parsePercent } from "../../lib/vouchers.ts";
 
 type Sold = Pick<Product, "id" | "name" | "prices">;
@@ -40,7 +41,12 @@ export function VouchersPage({ canManage }: { canManage: boolean }) {
   // Domains are not among the products, and a voucher can make their first year cheaper.
   const products: Sold[] = [
     ...(useQuery(ProductService.method.listProducts).data?.products ?? []),
-    ...(useQuery(TldService.method.listTlds, {}).data?.tlds.map((t) => ({
+    // Only the host sells them.
+    ...(useQuery(
+      TldService.method.listTlds,
+      {},
+      { enabled: useSide().resellerId === "" },
+    ).data?.tlds.map((t) => ({
       id: t.id,
       name: `Domains with .${t.name}`,
       prices: t.prices,

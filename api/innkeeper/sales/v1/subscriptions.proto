@@ -30,6 +30,7 @@ service SubscriptionService {
   // being prepared or retired, and in another currency than the one in which they pay.
   rpc StartSubscription(StartSubscriptionRequest) returns (StartSubscriptionResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.resellers) = true;
     option (innkeeper.options.v1.program) = {
       area: "products"
       post: "/customers/{customer_id}/subscriptions"
@@ -39,6 +40,7 @@ service SubscriptionService {
   // product's again.
   rpc AgreePrice(AgreePriceRequest) returns (AgreePriceResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.resellers) = true;
     option (innkeeper.options.v1.program) = {
       area: "products"
       put: "/subscriptions/{subscription_id}/price"

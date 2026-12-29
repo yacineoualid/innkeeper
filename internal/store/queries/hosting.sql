@@ -91,6 +91,15 @@ UPDATE suspensions s SET kind = 'staff' WHERE s.kind = 'reseller' AND s.account_
 -- Those of projects that the staff have suspended, too.
 DELETE FROM suspensions WHERE kind = 'reseller' AND account_id = ANY (@account_ids::uuid[]);
 
+-- name: WarningsToReseller :exec
+-- What a bank said of the card with which somebody paid their reseller is no matter of the next one's Stripe:
+-- it stays as a reason of whoever looks after them, first as the reseller's.
+UPDATE suspensions s SET kind = 'reseller' WHERE s.kind = 'fraud' AND s.account_id = ANY (@account_ids::uuid[])
+    AND NOT EXISTS (SELECT 1 FROM suspensions o WHERE o.account_id = s.account_id AND o.kind = 'reseller');
+
+-- name: ForgetWarnings :exec
+DELETE FROM suspensions WHERE kind = 'fraud' AND account_id = ANY (@account_ids::uuid[]);
+
 -- name: CustomerOwes :one
 -- Whether one of a customer's projects is suspended because a bill is not paid, or they are stopped as a reseller for that, or a product
 -- ended for that, and the bill is still open.

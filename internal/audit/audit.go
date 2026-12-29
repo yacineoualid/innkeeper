@@ -17,10 +17,12 @@ import (
 	"fmt"
 	"hash"
 	"net/netip"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
 
+	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -115,6 +117,8 @@ const (
 	ActionPlanRemoved             = "plans.removed"
 	ActionSellerSaved             = "sales.seller_saved"
 	ActionSellerAdded             = "sales.seller_added"
+	// ActionSellerBegins is for a reseller who sells to their customers here from now on.
+	ActionSellerBegins            = "sales.seller_begins"
 	ActionSellerBrand             = "sales.seller_brand"
 	ActionProductCreated          = "sales.product_created"
 	ActionProductUpdated          = "sales.product_updated"
@@ -437,9 +441,15 @@ var genesis = make([]byte, sha256.Size)
 
 // Append adds e to the log through q, which should belong to the transaction
 // that makes the change e describes. It returns the new event's ID.
+//
+// An event about sales says of which firm: what a reseller sells is not for the host to read (ADR-0069).
 func Append(ctx context.Context, q *db.Queries, now time.Time, e Event) (int64, error) {
 	if e.Action == "" {
 		return 0, errors.New("audit event without an action")
+	}
+	seller, err := sellerOf(ctx, q, e)
+	if err != nil {
+		return 0, fmt.Errorf("find out of whose sales an audit event is: %w", err)
 	}
 	if err := q.LockAuditLog(ctx); err != nil {
 		return 0, fmt.Errorf("lock audit log: %w", err)
@@ -480,11 +490,40 @@ func Append(ctx context.Context, q *db.Queries, now time.Time, e Event) (int64, 
 		Details:     details,
 		PrevHash:    prev,
 		Hash:        r.hash(prev),
+		SellerID:    seller,
 	})
 	if err != nil {
 		return 0, fmt.Errorf("write audit event: %w", err)
 	}
 	return id, nil
+}
+
+// sold are the kinds of targets of events about sales, as the query SellersOf has them.
+var sold = map[string]string{
+	"seller": "seller", "customer": "customer", "product": "product", "invoice": "invoice", "order": "order", "voucher": "voucher", "terms": "terms",
+	"tax_rate": "tax_rate", "price_change": "price_change", "cancellation": "cancellation", "withdrawal": "withdrawal", "unwelcome": "unwelcome",
+	"payment_service": "payment_service", "hosting_account": "project", "subscription": "subscription",
+}
+
+// sellerOf is the firm of whose sales an event is: the one that the call is about, or else that of its target.
+// Nil for all others, and for what is not there any more.
+func sellerOf(ctx context.Context, q *db.Queries, e Event) (*uuid.UUID, error) {
+	if !strings.HasPrefix(e.Action, "sales.") && !strings.HasPrefix(e.Action, "billing.") && !strings.HasPrefix(e.Action, "shop.") {
+		return nil, nil //nolint:nilnil // it is about something else, which is no error
+	}
+	if id, ok := auth.SellerFrom(ctx); ok {
+		return &id, nil
+	}
+	id, err := uuid.Parse(e.TargetID)
+	kind := sold[e.TargetType]
+	if err != nil || kind == "" {
+		return nil, nil //nolint:nilnil,nilerr // as above
+	}
+	rows, err := q.SellersOf(ctx, db.SellersOfParams{Kind: kind, Ids: []uuid.UUID{id}})
+	if err != nil || len(rows) == 0 {
+		return nil, err
+	}
+	return &rows[0].SellerID, nil
 }
 
 // BrokenChainError reports the first event whose hash does not match.

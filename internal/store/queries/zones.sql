@@ -245,7 +245,7 @@ SELECT DISTINCT ON (w.name COLLATE "C") w.name::text AS name, w.zone_id::uuid AS
         SELECT o.id, o.leads, oa.customer_id FROM zones o JOIN hosting_accounts oa ON oa.id = o.account_id
         WHERE o.removed_at IS NULL AND right('.' || n.domain, length(o.name) + 1) = '.' || o.name
         ORDER BY length(o.name) DESC LIMIT 1
-    ) z ON z.leads = 'used' AND z.customer_id IS NULL
+    ) z ON z.leads = 'used' AND z.customer_id IS NOT DISTINCT FROM (SELECT s.reseller_id FROM sellers s WHERE s.id = n.seller_id)
     WHERE n.leads_here
 ) w
 ORDER BY w.name COLLATE "C", w.zone_id;

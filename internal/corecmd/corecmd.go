@@ -70,6 +70,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/reports"
 	"github.com/yacineoualid/innkeeper/internal/resellers"
 	"github.com/yacineoualid/innkeeper/internal/sales"
+	"github.com/yacineoualid/innkeeper/internal/sales/form"
 	"github.com/yacineoualid/innkeeper/internal/secrets"
 	"github.com/yacineoualid/innkeeper/internal/sellers"
 	"github.com/yacineoualid/innkeeper/internal/setup"
@@ -584,14 +585,17 @@ func newServices(ctx context.Context, o options, st *store.Store, book *brands.B
 	}, log)
 	brandSvc := brands.New(book, brands.Config{Goes: sellers.Goes, Events: runner, Domains: hostingSvc, Emails: noticeSvc.Emails, SendBackIn: backInSvc.Ask, Keyring: keyring, SendTest: noticeSvc.SendTestOf})
 	setupSvc := setup.New(st, keyring, setup.Config{PublicURL: o.publicURL, Events: runner, TryBackups: backupSvc.TryPlace, SendTestEmail: noticeSvc.SendTest, TryWatchdog: monitor.CallWatchdog}, log)
+	var billingSvc *billing.Service
 	resellerSvc := resellers.New(st, resellers.Config{
+		TakeOver: func(ctx context.Context, tx pgx.Tx, q *db.Queries, org db.Organization, projects []uuid.UUID, brand uuid.UUID, by form.Caller) error {
+			return billingSvc.TakeOver(ctx, tx, q, org, projects, brand, by)
+		},
 		Brand: brandSvc.Give, Apply: hostingSvc.ApplyLimits, Move: customerSvc.Move, Suspend: hostingSvc.Suspend, PublicURL: o.publicURL,
 		Tell: func(ctx context.Context, tx pgx.Tx, q *db.Queries, subject, text string) error {
 			_, err := noticeSvc.Send(ctx, tx, q, nil, notices.Billing, subject, text)
 			return err
 		},
 	}, log)
-	var billingSvc *billing.Service
 	salesSvc := sales.New(st, sales.Config{
 		Access: accessSvc, ProjectChanged: hostingSvc.ProjectChanged, Tell: noticeSvc.Tell, PublicURL: o.publicURL, Publish: runner.Publish, VIES: &vies.Client{URL: o.viesURL},
 		Renew: func() { billingSvc.Wake() }, Suspend: hostingSvc.Suspend, Resellers: resellerSvc, Brands: book,
@@ -607,6 +611,9 @@ func newServices(ctx context.Context, o options, st *store.Store, book *brands.B
 		Keyring: keyring, StripeURL: o.stripeURL, Rates: &ecb.Client{URL: o.ecbURL}, Emails: noticeSvc.Emails, Send: noticeSvc.Deliver, Publish: runner.Publish, PublicURL: o.publicURL, Brands: book,
 		Tell: func(ctx context.Context, tx pgx.Tx, q *db.Queries, subject, text string) (bool, error) {
 			return noticeSvc.Send(ctx, tx, q, nil, notices.Billing, subject, text)
+		},
+		TellReseller: func(ctx context.Context, tx pgx.Tx, q *db.Queries, reseller uuid.UUID, subject, text string) (bool, error) {
+			return noticeSvc.SendToReseller(ctx, tx, q, reseller, uuid.Nil, notices.Billing, subject, text)
 		},
 	}, log)
 	domainSvc := domains.New(st, domains.Config{

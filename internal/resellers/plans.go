@@ -34,13 +34,14 @@ const (
 var (
 	errNoPlan    = connect.NewError(connect.CodeNotFound, "no plan for resellers has this ID")
 	errNameTaken = connect.NewError(connect.CodeAlreadyExists, "another plan for resellers has this name")
+	errNoName    = connect.NewError(connect.CodeInvalidArgument, "whoever sells here needs a name of their own: tick that, too")
 	errLargest   = connect.NewError(connect.CodeInvalidArgument, "choose one of your plans for the largest project that they can make")
 )
 
 func planMessage(r db.ListResellerPlansRow) *resellerv1.ResellerPlan {
 	p := r.ResellerPlan
 	out := &resellerv1.ResellerPlan{
-		Id: p.ID.String(), Name: p.Name, Description: p.Description, PromiseMore: p.PromiseMore, OwnBrand: p.OwnBrand,
+		Id: p.ID.String(), Name: p.Name, Description: p.Description, PromiseMore: p.PromiseMore, OwnBrand: p.OwnBrand, Sells: p.Sells,
 		LargestPlanId: p.LargestID.String(), LargestPlanName: r.LargestName, Resellers: uint32(r.Resellers), //nolint:gosec // a count
 	}
 	if p.MostCustomers.Valid {
@@ -136,6 +137,9 @@ func (s *Service) SaveResellerPlan(ctx context.Context, req *resellerv1.SaveRese
 	if err != nil {
 		return nil, err
 	}
+	if in.GetSells() && !in.GetOwnBrand() {
+		return nil, errNoName
+	}
 	largest, err := uuid.Parse(in.GetLargestPlanId())
 	if err != nil {
 		return nil, errLargest
@@ -150,7 +154,7 @@ func (s *Service) SaveResellerPlan(ctx context.Context, req *resellerv1.SaveRese
 			return err
 		}
 		var id uuid.UUID
-		action, details := audit.ActionResellerPlanSaved, map[string]string{"name": name, "largest": host.Name}
+		action, details := audit.ActionResellerPlanSaved, map[string]string{"name": name, "largest": host.Name, "sells": strconv.FormatBool(in.GetSells())}
 		for what, n := range map[string]pgtype.Int8{"customers": {Int64: int64(customers.Int32), Valid: customers.Valid}, "projects": {Int64: int64(projects.Int32), Valid: projects.Valid}, "disk_bytes": disk} {
 			if n.Valid {
 				details[what] = strconv.FormatInt(n.Int64, 10)
@@ -158,7 +162,7 @@ func (s *Service) SaveResellerPlan(ctx context.Context, req *resellerv1.SaveRese
 		}
 		if in.GetId() == "" {
 			id, err = q.InsertResellerPlan(ctx, db.InsertResellerPlanParams{
-				Name: name, Description: description, MostCustomers: customers, MostProjects: projects, DiskBytes: disk, PromiseMore: in.GetPromiseMore(), LargestID: largest, OwnBrand: in.GetOwnBrand(), Now: now,
+				Name: name, Description: description, MostCustomers: customers, MostProjects: projects, DiskBytes: disk, PromiseMore: in.GetPromiseMore(), LargestID: largest, OwnBrand: in.GetOwnBrand(), Sells: in.GetSells(), Now: now,
 			})
 		} else {
 			was, lerr := lockPlan(ctx, q, in.GetId())
@@ -167,7 +171,7 @@ func (s *Service) SaveResellerPlan(ctx context.Context, req *resellerv1.SaveRese
 			}
 			id, details["old_name"] = was.ID, was.Name
 			err = q.UpdateResellerPlan(ctx, db.UpdateResellerPlanParams{
-				ID: id, Name: name, Description: description, MostCustomers: customers, MostProjects: projects, DiskBytes: disk, PromiseMore: in.GetPromiseMore(), LargestID: largest, OwnBrand: in.GetOwnBrand(), Now: now,
+				ID: id, Name: name, Description: description, MostCustomers: customers, MostProjects: projects, DiskBytes: disk, PromiseMore: in.GetPromiseMore(), LargestID: largest, OwnBrand: in.GetOwnBrand(), Sells: in.GetSells(), Now: now,
 			})
 			if err == nil && was.LargestID != largest {
 				var under []uuid.UUID

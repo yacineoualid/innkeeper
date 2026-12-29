@@ -23,7 +23,14 @@ import { OrdersToDecide } from "./OrdersToDecide.tsx";
 import { UnwelcomeList } from "./UnwelcomeList.tsx";
 
 /** What a shop needs before people can order for themselves (ADR-0051, decision 1). */
-export function ShopPage({ canManage }: { canManage: boolean }) {
+export function ShopPage({
+  canManage,
+  ofReseller = false,
+}: {
+  canManage: boolean;
+  /** It is that of a reseller, for whom some of it is up to their host. */
+  ofReseller?: boolean;
+}) {
   const { data, error, isPending, refetch } = useQuery(OrderService.method.readShop);
   const orders = useQuery(OrderService.method.listOrders);
   const all = orders.data?.orders ?? [];
@@ -51,12 +58,12 @@ export function ShopPage({ canManage }: { canManage: boolean }) {
       <Orders orders={all.filter((o) => o.state !== OrderState.REVIEW)} />
       {must.length > 0 && (
         <Card title="What a shop needs">
-          <Needs label="What a shop needs" needs={must} />
+          <Needs label="What a shop needs" needs={must} ofReseller={ofReseller} />
         </Card>
       )}
       {advice.length > 0 && (
         <Card title="Better with it" description="A shop can open without these.">
-          <Needs label="Better with it" needs={advice} />
+          <Needs label="Better with it" needs={advice} ofReseller={ofReseller} />
         </Card>
       )}
       <UnwelcomeList canManage={canManage} />
@@ -290,11 +297,19 @@ function OrderItem({ order: o }: { order: Order }) {
   );
 }
 
-function Needs({ label, needs }: { label: string; needs: Need[] }) {
+function Needs({
+  label,
+  needs,
+  ofReseller,
+}: {
+  label: string;
+  needs: Need[];
+  ofReseller: boolean;
+}) {
   return (
     <ul aria-label={label} className="divide-y divide-line">
       {needs.map((n) => (
-        <Item key={n.kind} need={n} />
+        <Item key={n.kind} need={n} ofReseller={ofReseller} />
       ))}
     </ul>
   );
@@ -303,8 +318,8 @@ function Needs({ label, needs }: { label: string; needs: Need[] }) {
 const linkClasses =
   "font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
-function Item({ need }: { need: Need }) {
-  const about = needAbout(need);
+function Item({ need, ofReseller }: { need: Need; ofReseller: boolean }) {
+  const about = needAbout(need, ofReseller);
   // One that this page does not know, and that is there, says nothing to anybody.
   if (!about && need.met) return null;
   return (
@@ -315,7 +330,9 @@ function Item({ need }: { need: Need }) {
         {about && !need.met && (
           <p className="text-sm break-words">
             {need.missing}{" "}
-            {"section" in about.to ? (
+            {!about.to ? (
+              about.fix
+            ) : "section" in about.to ? (
               <Link
                 to="/console/sales/{-$section}"
                 params={{ section: about.to.section === "products" ? undefined : about.to.section }}

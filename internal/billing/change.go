@@ -259,6 +259,15 @@ func (s *Service) ChangeSubscription(ctx context.Context, req *billingv1.ChangeS
 		if err != nil {
 			return err
 		}
+		if of := h.deal.Seller.ResellerID; of != nil && r.Kind == "hosting" && to.product.PlanID != nil {
+			was, err := q.GetPriceOfProduct(ctx, r.Subscription.PriceID)
+			if err != nil {
+				return err
+			}
+			if err := plans.Grows(ctx, q, *of, *was.Product.PlanID, *to.product.PlanID); err != nil {
+				return err
+			}
+		}
 		if len(c.GetTooMuch()) > 0 && !req.GetAtOnce() {
 			who := "the project " + r.ProjectName + " has"
 			if r.Kind == sales.KindReselling {

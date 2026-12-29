@@ -8,12 +8,15 @@ SELECT b.id, b.host, b.email, b.leads_here, b.found, b.problem, b.looked_at, b.c
     coalesce(nullif(b.name, ''), CASE WHEN b.host IS NULL THEN (SELECT coalesce(nullif(s.trade_name, ''), s.legal_name) FROM sellers s WHERE s.id = b.seller_id) END, '')::text AS name,
     b.name AS own_name,
     (SELECT count(*) FROM organizations o WHERE o.brand_id = b.id AND o.kind = 'customer')::integer AS customers,
-    (SELECT count(*) FROM users u WHERE u.brand_id = b.id AND NOT u.program)::integer AS people
+    (SELECT count(*) FROM users u WHERE u.brand_id = b.id AND NOT u.program)::integer AS people,
+    EXISTS (SELECT 1 FROM sellers s WHERE s.reseller_id = b.reseller_id)::boolean AS sells
 FROM brands b WHERE b.removed_at IS NULL ORDER BY b.host IS NOT NULL, lower(b.name), b.id;
 
 -- name: KnownBrands :many
 -- The same, with what every page needs to know.
 SELECT b.id, b.host, b.email, b.color, b.says_innkeeper, b.shop_open, b.reseller_id, b.seller_id,
+    -- At that of a reseller, nobody sells before they do so themselves.
+    (b.reseller_id IS NOT DISTINCT FROM (SELECT s.reseller_id FROM sellers s WHERE s.id = b.seller_id))::boolean AS sells,
     coalesce(nullif(b.name, ''), CASE WHEN b.host IS NULL THEN (SELECT coalesce(nullif(s.trade_name, ''), s.legal_name) FROM sellers s WHERE s.id = b.seller_id) END, '')::text AS name
 FROM brands b WHERE b.removed_at IS NULL ORDER BY b.host IS NOT NULL, lower(b.name), b.id;
 
@@ -33,6 +36,13 @@ SELECT content FROM brand_pictures WHERE id = @id;
 
 -- name: SetLook :exec
 UPDATE brands SET color = @color, says_innkeeper = @says_innkeeper, updated_at = @now WHERE id = @id;
+
+-- name: BrandOfReseller :one
+SELECT id FROM brands WHERE reseller_id = @reseller_id::uuid AND removed_at IS NULL;
+
+-- name: BrandSells :one
+-- Whether somebody sells at a brand: at that of a reseller, only they do.
+SELECT (b.reseller_id IS NOT DISTINCT FROM s.reseller_id)::boolean FROM brands b JOIN sellers s ON s.id = b.seller_id WHERE b.id = @id AND b.removed_at IS NULL;
 
 -- name: BrandEntered :one
 -- What somebody entered for how its people know who hosts them. Empty for that of the seller.

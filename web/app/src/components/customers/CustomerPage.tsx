@@ -13,6 +13,7 @@ import { ForFirm } from "../../lib/firm.tsx";
 import { formatDate } from "../../lib/format.ts";
 import { checkName, describeLimits, describeState } from "../../lib/hosting.ts";
 import { named } from "../../lib/resellers.ts";
+import { Permission } from "../../lib/session.ts";
 import { useSide } from "../../lib/side.tsx";
 import { StepUpCancelled } from "../../lib/stepup.ts";
 import { CustomerAccount } from "../billing/CustomerAccount.tsx";
@@ -71,16 +72,18 @@ export function CustomerPage({
       </div>
     );
   }
-  // The host sells to its own customers, and not to those of a reseller.
-  const ours = side.staff && customer.resellerId === "";
+  // The host sells to its own customers, and not to those of a reseller. A reseller may do so here, too.
+  const hosts = side.staff && customer.resellerId === "";
+  const sells = hosts || (side.firmId !== "" && side.can(Permission.SalesRead));
+  const firm = hosts ? customer.sellerId : side.firmId;
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
         {back}
         <h1 className="text-2xl font-semibold break-words">{customer.name}</h1>
       </div>
-      {ours && (
-        <ForFirm id={customer.sellerId}>
+      {sells && (
+        <ForFirm id={firm} resellerId={side.resellerId}>
           <CustomerWarnings customerId={id} />
         </ForFirm>
       )}
@@ -115,9 +118,9 @@ export function CustomerPage({
         canCreate={canManageProjects}
         onChange={refetch}
       />
-      {ours && (
+      {sells && (
         // What they can have is up to the firm from which they buy.
-        <ForFirm id={customer.sellerId}>
+        <ForFirm id={firm} resellerId={side.resellerId}>
           <CustomerProducts customer={customer} />
           <CustomerAccount customer={customer} />
           <CustomerBuyer customer={customer} />
@@ -133,7 +136,9 @@ export function CustomerPage({
           onChange={refetch}
         />
       )}
-      {ours && <CustomerBrand customer={customer} canManage={canManageBrands} onChange={refetch} />}
+      {hosts && (
+        <CustomerBrand customer={customer} canManage={canManageBrands} onChange={refetch} />
+      )}
       <LookAs customer={customer} />
       {canManagePeople && (
         <Looks

@@ -182,6 +182,8 @@ message Reselling {
   bool own_brand = 4;
   // The largest project that they can make.
   repeated innkeeper.plan.v1.Limit largest = 5;
+  // They can sell to their customers here, as a firm of their own.
+  bool sells = 6;
 }
 
 // SiteBegins is how a new site begins.

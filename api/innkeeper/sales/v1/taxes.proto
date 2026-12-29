@@ -16,25 +16,30 @@ service TaxService {
   rpc ReadTaxes(ReadTaxesRequest) returns (ReadTaxesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "sales.read";
+    option (innkeeper.options.v1.resellers) = true;
   }
   // SaveTaxes says how the seller stands with the tax office. It holds for what is billed
   // from then on.
   rpc SaveTaxes(SaveTaxesRequest) returns (SaveTaxesResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.resellers) = true;
   }
   // AddTaxRate enters a rate, which goes before one that comes with Innkeeper. AlreadyExists
   // if the place has one from the same day on.
   rpc AddTaxRate(AddTaxRateRequest) returns (AddTaxRateResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.resellers) = true;
   }
   // RemoveTaxRate takes a rate back. The one before it holds again, if there is one.
   rpc RemoveTaxRate(RemoveTaxRateRequest) returns (RemoveTaxRateResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.resellers) = true;
   }
   // TryTax says how a sale to somebody would be taxed, and changes nothing.
   rpc TryTax(TryTaxRequest) returns (TryTaxResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "sales.read";
+    option (innkeeper.options.v1.resellers) = true;
   }
 }
 

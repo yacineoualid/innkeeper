@@ -701,4 +701,36 @@ func TestReseller(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Errorf("Lea chooses: %v", err)
 	}
+
+	// Of their sales, only their owners hear, once there are any (ADR-0069, decision 19).
+	billing := func(name string, wanted bool) error {
+		_, err := h.svc.SetNoticeChoice(as(name), &noticev1.SetNoticeChoiceRequest{CustomerId: agency.String(), Kind: noticev1.NoticeKind_NOTICE_KIND_BILLING, Wanted: wanted})
+		return err
+	}
+	if got := send(uuid.Nil, Billing); got != "" || connect.CodeOf(billing("rosa", false)) != connect.CodeNotFound {
+		t.Errorf("without a firm, sales are told to %q", got)
+	}
+	one(`INSERT INTO sellers (legal_name, address_lines, city, country, currency, reseller_id, created_at, updated_at) VALUES ('Agency', '{x}', 'Dublin', 'IE', 'EUR', $1, now(), now()) RETURNING id`, agency)
+	if got := send(uuid.Nil, Billing); got != "rosa" || connect.CodeOf(billing("max", true)) != connect.CodeNotFound {
+		t.Errorf("sales are told to %q", got)
+	}
+	for name, want := range map[string]int{"rosa": 10, "max": 9} {
+		res, err := h.svc.ListNoticeChoices(as(name), &noticev1.ListNoticeChoicesRequest{})
+		if err != nil || len(res.GetPlaces()[0].GetChoices()) != want {
+			t.Errorf("%s: %v, %v", name, res, err)
+		}
+	}
+	// They have books once they are no reseller any more, too, and money may still come.
+	if _, err := h.st.Pool().Exec(bg, `DELETE FROM resellers`); err != nil {
+		t.Fatal(err)
+	}
+	if got := send(uuid.Nil, Billing); got != "rosa" {
+		t.Errorf("of a former reseller, sales are told to %q", got)
+	}
+	if err := billing("rosa", false); err != nil {
+		t.Fatal(err)
+	}
+	if got := send(uuid.Nil, Billing); got != "" {
+		t.Errorf("sales are told to %q, who does not want it", got)
+	}
 }

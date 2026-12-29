@@ -11,7 +11,9 @@ import (
 
 	salesv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
+	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/brands"
+	"github.com/yacineoualid/innkeeper/internal/plans"
 	"github.com/yacineoualid/innkeeper/internal/sellers"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
@@ -30,6 +32,9 @@ var (
 	errManyFirms    = connect.NewError(connect.CodeResourceExhausted, "50 firms sell here already")
 	errFirstUnsaid  = connect.NewError(connect.CodeFailedPrecondition, "say first who sells here now, under Sales, Seller")
 	errSameFirmName = connect.NewError(connect.CodeAlreadyExists, "another firm that sells here has this name")
+	errNoReseller   = connect.NewError(connect.CodeNotFound, "no reseller has this ID")
+	errNoOwnBrand   = connect.NewError(connect.CodeFailedPrecondition, "you need a name of your own first, under Name and look: your customers buy from you, and not from your host")
+	errOnlyThey     = connect.NewError(connect.CodePermissionDenied, "only the reseller can say so: it is their name on the bills")
 )
 
 // ListSellers implements the SellerService.
@@ -38,7 +43,7 @@ func (s *Service) ListSellers(ctx context.Context, _ *salesv1.ListSellersRequest
 	if err := open(ctx, q); err != nil {
 		return nil, s.fail(ctx, "list who sells", err)
 	}
-	all, err := q.AllSellers(ctx)
+	all, err := q.HostSellerNames(ctx)
 	if err != nil {
 		return nil, s.fail(ctx, "list who sells", err)
 	}
@@ -89,7 +94,7 @@ func (s *Service) AddSeller(ctx context.Context, req *salesv1.AddSellerRequest) 
 		} else if err != nil {
 			return err
 		}
-		all, err := q.ListSellers(ctx)
+		all, err := q.HostSellers(ctx)
 		if err != nil {
 			return err
 		}
@@ -155,6 +160,73 @@ func (s *Service) GiveBrand(ctx context.Context, req *salesv1.GiveBrandRequest) 
 	}
 	s.reloadBrands(ctx)
 	return &salesv1.GiveBrandResponse{}, nil
+}
+
+// BeginToSell implements the SellerService.
+func (s *Service) BeginToSell(ctx context.Context, req *salesv1.BeginToSellRequest) (*salesv1.BeginToSellResponse, error) {
+	by, err := callerOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	reseller, err := uuid.Parse(req.GetResellerId())
+	if err != nil {
+		return nil, errNoReseller
+	}
+	if !plans.Held(ctx) {
+		return nil, errOnlyThey
+	}
+	var id uuid.UUID
+	now := s.cfg.Now()
+	err = s.store.Tx(ctx, func(q *db.Queries) error {
+		if err := keepOpen(ctx, q); err != nil {
+			return err
+		}
+		if have, err := q.SellerOfReseller(ctx, reseller); err == nil {
+			id = have.ID
+			return nil
+		} else if !store.IsNotFound(err) {
+			return err
+		}
+		if may, err := q.MayResellerSell(ctx, reseller); store.IsNotFound(err) {
+			return errNoReseller
+		} else if err != nil {
+			return err
+		} else if !may.InPlan {
+			return sellers.ErrNotInPlan
+		} else if !may.May {
+			return auth.ErrResellerStopped
+		}
+		at, err := q.BrandOfReseller(ctx, reseller)
+		if store.IsNotFound(err) {
+			return errNoOwnBrand
+		}
+		if err != nil {
+			return err
+		}
+		brand, err := q.LockBrand(ctx, at)
+		if err != nil {
+			return err
+		}
+		// Nobody gets customers meanwhile, and nobody else begins.
+		r, err := q.LockResellerToEnd(ctx, reseller)
+		if err != nil {
+			return err
+		}
+		firm, err := q.InsertResellersSeller(ctx, db.InsertResellersSellerParams{ResellerID: reseller, Now: now})
+		if err != nil {
+			return err
+		}
+		id = firm.ID
+		if err := sellers.GiveBrand(ctx, q, brand, id, now); err != nil {
+			return err
+		}
+		return s.record(ctx, q, by, audit.ActionSellerBegins, "seller", id, now, map[string]string{"reseller": r.Name, "brand": brand.Name})
+	})
+	if err != nil {
+		return nil, s.fail(ctx, "have a reseller sell here", err)
+	}
+	s.reloadBrands(ctx)
+	return &salesv1.BeginToSellResponse{SellerId: id.String()}, nil
 }
 
 // giveBrand has a firm sell at a brand from now on. It returns the brand as it was.

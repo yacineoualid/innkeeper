@@ -1209,17 +1209,17 @@ const file_innkeeper_sales_v1_taxes_proto_rawDesc = "" +
 	"\x1eTAX_CAUTION_NEEDS_REGISTRATION\x10\x02\x12\x1a\n" +
 	"\x16TAX_CAUTION_NOT_PROVEN\x10\x03\x12\x17\n" +
 	"\x13TAX_CAUTION_UNKNOWN\x10\x04\x12\x19\n" +
-	"\x15TAX_CAUTION_OWN_RULES\x10\x052\xb0\x04\n" +
+	"\x15TAX_CAUTION_OWN_RULES\x10\x052\xc4\x04\n" +
 	"\n" +
-	"TaxService\x12k\n" +
-	"\tReadTaxes\x12$.innkeeper.sales.v1.ReadTaxesRequest\x1a%.innkeeper.sales.v1.ReadTaxesResponse\"\x11\xd2\xf3\x18\n" +
-	"sales.read\x90\x02\x01\x12j\n" +
-	"\tSaveTaxes\x12$.innkeeper.sales.v1.SaveTaxesRequest\x1a%.innkeeper.sales.v1.SaveTaxesResponse\"\x10\xd2\xf3\x18\fsales.manage\x12m\n" +
+	"TaxService\x12o\n" +
+	"\tReadTaxes\x12$.innkeeper.sales.v1.ReadTaxesRequest\x1a%.innkeeper.sales.v1.ReadTaxesResponse\"\x15\xd2\xf3\x18\n" +
+	"sales.read\xf0\xf3\x18\x01\x90\x02\x01\x12n\n" +
+	"\tSaveTaxes\x12$.innkeeper.sales.v1.SaveTaxesRequest\x1a%.innkeeper.sales.v1.SaveTaxesResponse\"\x14\xd2\xf3\x18\fsales.manage\xf0\xf3\x18\x01\x12q\n" +
 	"\n" +
-	"AddTaxRate\x12%.innkeeper.sales.v1.AddTaxRateRequest\x1a&.innkeeper.sales.v1.AddTaxRateResponse\"\x10\xd2\xf3\x18\fsales.manage\x12v\n" +
-	"\rRemoveTaxRate\x12(.innkeeper.sales.v1.RemoveTaxRateRequest\x1a).innkeeper.sales.v1.RemoveTaxRateResponse\"\x10\xd2\xf3\x18\fsales.manage\x12b\n" +
-	"\x06TryTax\x12!.innkeeper.sales.v1.TryTaxRequest\x1a\".innkeeper.sales.v1.TryTaxResponse\"\x11\xd2\xf3\x18\n" +
-	"sales.read\x90\x02\x01B\xd3\x01\n" +
+	"AddTaxRate\x12%.innkeeper.sales.v1.AddTaxRateRequest\x1a&.innkeeper.sales.v1.AddTaxRateResponse\"\x14\xd2\xf3\x18\fsales.manage\xf0\xf3\x18\x01\x12z\n" +
+	"\rRemoveTaxRate\x12(.innkeeper.sales.v1.RemoveTaxRateRequest\x1a).innkeeper.sales.v1.RemoveTaxRateResponse\"\x14\xd2\xf3\x18\fsales.manage\xf0\xf3\x18\x01\x12f\n" +
+	"\x06TryTax\x12!.innkeeper.sales.v1.TryTaxRequest\x1a\".innkeeper.sales.v1.TryTaxResponse\"\x15\xd2\xf3\x18\n" +
+	"sales.read\xf0\xf3\x18\x01\x90\x02\x01B\xd3\x01\n" +
 	"\x16com.innkeeper.sales.v1B\n" +
 	"TaxesProtoP\x01ZCgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1;salesv1\xa2\x02\x03ISX\xaa\x02\x12Innkeeper.Sales.V1\xca\x02\x12Innkeeper\\Sales\\V1\xe2\x02\x1eInnkeeper\\Sales\\V1\\GPBMetadata\xea\x02\x14Innkeeper::Sales::V1b\x06proto3"
 

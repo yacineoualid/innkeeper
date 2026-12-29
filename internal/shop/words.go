@@ -72,6 +72,7 @@ func (p problem) words(language string) string {
 var (
 	isClosed   = problem{connect.CodeFailedPrecondition, "this shop is closed", "dieser Shop ist geschlossen"}
 	notSold    = problem{connect.CodeFailedPrecondition, "this is not on sale any more. Choose again", "das wird nicht mehr verkauft. Bitte wählen Sie neu"}
+	soldOut    = problem{connect.CodeFailedPrecondition, "this is sold out at the moment. Write to us, or choose something else", "das ist gerade ausverkauft. Schreiben Sie uns, oder wählen Sie etwas anderes"}
 	noText     = problem{connect.CodeNotFound, "there is no such text", "diesen Text gibt es nicht"}
 	freeFirst  = problem{connect.CodeFailedPrecondition, "what costs nothing at the beginning cannot be ordered here yet. Write to us", "was am Anfang nichts kostet, kann hier noch nicht bestellt werden. Bitte schreiben Sie uns"}
 	nobodyPays = problem{connect.CodeFailedPrecondition, "nobody can pay here now. Try again later, or write to us", "hier kann gerade niemand bezahlen. Versuchen Sie es später noch einmal, oder schreiben Sie uns"}

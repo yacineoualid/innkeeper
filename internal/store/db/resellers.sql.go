@@ -57,6 +57,25 @@ func (q *Queries) DeleteResellerPlan(ctx context.Context, id uuid.UUID) error {
 	return err
 }
 
+const firmOfReseller = `-- name: FirmOfReseller :one
+SELECT s.id, coalesce(nullif(s.trade_name, ''), s.legal_name)::text AS name, coalesce((SELECT o.open FROM shop_settings o WHERE o.seller_id = s.id), false)::boolean AS shop_open
+FROM sellers s WHERE s.reseller_id = $1::uuid
+`
+
+type FirmOfResellerRow struct {
+	ID       uuid.UUID
+	Name     string
+	ShopOpen bool
+}
+
+// The firm as which a reseller sells here, and whether its shop is open; none for one who does not.
+func (q *Queries) FirmOfReseller(ctx context.Context, resellerID uuid.UUID) (FirmOfResellerRow, error) {
+	row := q.db.QueryRow(ctx, firmOfReseller, resellerID)
+	var i FirmOfResellerRow
+	err := row.Scan(&i.ID, &i.Name, &i.ShopOpen)
+	return i, err
+}
+
 const freeCustomerName = `-- name: FreeCustomerName :one
 SELECT n.name::text FROM (SELECT $1::text AS name, 1 AS i UNION ALL SELECT $1::text || ' (' || i || ')', i FROM generate_series(2, 1000) i) n
 WHERE NOT EXISTS (SELECT 1 FROM organizations o WHERE o.kind = 'customer' AND o.reseller_id = $2::uuid AND lower(o.name) = lower(n.name))
@@ -123,8 +142,8 @@ func (q *Queries) InsertReseller(ctx context.Context, arg InsertResellerParams) 
 }
 
 const insertResellerPlan = `-- name: InsertResellerPlan :one
-INSERT INTO reseller_plans (name, description, most_customers, most_projects, disk_bytes, promise_more, largest_id, own_brand, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)
+INSERT INTO reseller_plans (name, description, most_customers, most_projects, disk_bytes, promise_more, largest_id, own_brand, sells, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10)
 RETURNING id
 `
 
@@ -137,6 +156,7 @@ type InsertResellerPlanParams struct {
 	PromiseMore   bool
 	LargestID     uuid.UUID
 	OwnBrand      bool
+	Sells         bool
 	Now           time.Time
 }
 
@@ -150,6 +170,7 @@ func (q *Queries) InsertResellerPlan(ctx context.Context, arg InsertResellerPlan
 		arg.PromiseMore,
 		arg.LargestID,
 		arg.OwnBrand,
+		arg.Sells,
 		arg.Now,
 	)
 	var id uuid.UUID
@@ -158,7 +179,7 @@ func (q *Queries) InsertResellerPlan(ctx context.Context, arg InsertResellerPlan
 }
 
 const keepResellerPlan = `-- name: KeepResellerPlan :one
-SELECT id, name, description, most_customers, most_projects, disk_bytes, promise_more, largest_id, own_brand, created_at, updated_at FROM reseller_plans WHERE id = $1 FOR SHARE
+SELECT id, name, description, most_customers, most_projects, disk_bytes, promise_more, largest_id, own_brand, created_at, updated_at, sells FROM reseller_plans WHERE id = $1 FOR SHARE
 `
 
 // One that stays as it is until the end of the transaction. Whoever holds a customer besides, holds them first.
@@ -177,8 +198,24 @@ func (q *Queries) KeepResellerPlan(ctx context.Context, id uuid.UUID) (ResellerP
 		&i.OwnBrand,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Sells,
 	)
 	return i, err
+}
+
+const leaveBrandToHost = `-- name: LeaveBrandToHost :exec
+UPDATE brands SET reseller_id = NULL, seller_id = (SELECT b.seller_id FROM brands b WHERE b.host IS NULL), updated_at = $1 WHERE reseller_id = $2::uuid
+`
+
+type LeaveBrandToHostParams struct {
+	Now time.Time
+	ID  uuid.UUID
+}
+
+// That of a reseller who is none any more. The first firm of the host sells there from now on, if it opens a shop.
+func (q *Queries) LeaveBrandToHost(ctx context.Context, arg LeaveBrandToHostParams) error {
+	_, err := q.db.Exec(ctx, leaveBrandToHost, arg.Now, arg.ID)
+	return err
 }
 
 const letResellerGoOn = `-- name: LetResellerGoOn :execrows
@@ -199,7 +236,7 @@ func (q *Queries) LetResellerGoOn(ctx context.Context, arg LetResellerGoOnParams
 }
 
 const listResellerPlans = `-- name: ListResellerPlans :many
-SELECT p.id, p.name, p.description, p.most_customers, p.most_projects, p.disk_bytes, p.promise_more, p.largest_id, p.own_brand, p.created_at, p.updated_at, l.name AS largest_name, (SELECT count(*) FROM resellers r WHERE r.plan_id = p.id)::integer AS resellers
+SELECT p.id, p.name, p.description, p.most_customers, p.most_projects, p.disk_bytes, p.promise_more, p.largest_id, p.own_brand, p.created_at, p.updated_at, p.sells, l.name AS largest_name, (SELECT count(*) FROM resellers r WHERE r.plan_id = p.id)::integer AS resellers
 FROM reseller_plans p JOIN plans l ON l.id = p.largest_id
 WHERE $1::uuid = '00000000-0000-0000-0000-000000000000' OR p.id = $1
 ORDER BY lower(p.name)
@@ -233,6 +270,7 @@ func (q *Queries) ListResellerPlans(ctx context.Context, id uuid.UUID) ([]ListRe
 			&i.ResellerPlan.OwnBrand,
 			&i.ResellerPlan.CreatedAt,
 			&i.ResellerPlan.UpdatedAt,
+			&i.ResellerPlan.Sells,
 			&i.LargestName,
 			&i.Resellers,
 		); err != nil {
@@ -372,7 +410,7 @@ func (q *Queries) LockReseller(ctx context.Context, id uuid.UUID) (LockResellerR
 }
 
 const lockResellerPlan = `-- name: LockResellerPlan :one
-SELECT id, name, description, most_customers, most_projects, disk_bytes, promise_more, largest_id, own_brand, created_at, updated_at FROM reseller_plans WHERE id = $1 FOR UPDATE
+SELECT id, name, description, most_customers, most_projects, disk_bytes, promise_more, largest_id, own_brand, created_at, updated_at, sells FROM reseller_plans WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockResellerPlan(ctx context.Context, id uuid.UUID) (ResellerPlan, error) {
@@ -390,6 +428,7 @@ func (q *Queries) LockResellerPlan(ctx context.Context, id uuid.UUID) (ResellerP
 		&i.OwnBrand,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Sells,
 	)
 	return i, err
 }
@@ -424,6 +463,16 @@ func (q *Queries) LockResellerToEnd(ctx context.Context, id uuid.UUID) (LockRese
 }
 
 const numbersOfReseller = `-- name: NumbersOfReseller :one
+WITH waits AS (
+    SELECT s.id, false AS newcomer, (SELECT l.most FROM plan_limits l WHERE l.plan_id = p.plan_id AND l.kind = 'disk_space') AS disk
+    FROM subscriptions s JOIN organizations c ON c.id = s.customer_id JOIN products p ON p.id = s.product_id
+    WHERE c.reseller_id = $1 AND s.ended_at IS NULL AND p.plan_id IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM hosting_accounts a WHERE a.subscription_id = s.id AND a.removed_at IS NULL)
+    UNION ALL
+    SELECT x.id, NOT EXISTS (SELECT 1 FROM organizations c WHERE c.id = x.customer_id), (SELECT l.most FROM plan_limits l WHERE l.plan_id = p.plan_id AND l.kind = 'disk_space')
+    FROM orders x JOIN sellers f ON f.id = x.seller_id JOIN products p ON p.id = x.product_id
+    WHERE f.reseller_id = $1 AND x.state IN ('moving', 'review') AND p.plan_id IS NOT NULL
+)
 SELECT r.since, r.plan_id, o.id, o.name, o.kind, o.created_at, o.email_recovery, o.new_until, o.brand_id, o.reseller_id,
     (SELECT count(*) FROM organizations c WHERE c.reseller_id = o.id) AS customers,
     (SELECT count(*) FROM hosting_accounts a JOIN organizations c ON c.id = a.customer_id WHERE c.reseller_id = o.id AND a.removed_at IS NULL) AS projects,
@@ -436,26 +485,33 @@ SELECT r.since, r.plan_id, o.id, o.name, o.kind, o.created_at, o.email_recovery,
         WHERE c.reseller_id = o.id AND a.removed_at IS NULL AND a.suspended_at IS NULL AND t.removed_at IS NULL) AS sites,
     (SELECT count(*) FROM suspensions u JOIN hosting_accounts a ON a.id = u.account_id JOIN organizations c ON c.id = a.customer_id
         WHERE c.reseller_id = o.id AND a.removed_at IS NULL AND u.kind = 'above') AS above,
+    (SELECT count(*) FROM waits) AS waiting, (SELECT count(*) FROM waits WHERE newcomer) AS waiting_customers,
+    coalesce((SELECT sum(w.disk) FROM waits w), 0)::bigint AS waiting_bytes, (SELECT count(*) FROM waits w WHERE coalesce(w.disk, 0) = 0) AS waiting_endless,
     EXISTS (SELECT 1 FROM reseller_stops x WHERE x.reseller_id = o.id)::boolean AS stopped
 FROM resellers r JOIN organizations o ON o.id = r.organization_id WHERE r.organization_id = $1
 `
 
 type NumbersOfResellerRow struct {
-	Since        time.Time
-	PlanID       *uuid.UUID
-	Organization Organization
-	Customers    int64
-	Projects     int64
-	Promised     int64
-	Endless      int64
-	Used         int64
-	Sites        int64
-	Above        int64
-	Stopped      bool
+	Since            time.Time
+	PlanID           *uuid.UUID
+	Organization     Organization
+	Customers        int64
+	Projects         int64
+	Promised         int64
+	Endless          int64
+	Used             int64
+	Sites            int64
+	Above            int64
+	Waiting          int64
+	WaitingCustomers int64
+	WaitingBytes     int64
+	WaitingEndless   int64
+	Stopped          bool
 }
 
 // What a reseller has, and what they may have. Of a project that has no limit on its disk space,
-// nothing is promised.
+// nothing is promised. What waits is sold already, and has no project yet: the place that comes with a product,
+// and an order that is paid and not accepted.
 func (q *Queries) NumbersOfReseller(ctx context.Context, id uuid.UUID) (NumbersOfResellerRow, error) {
 	row := q.db.QueryRow(ctx, numbersOfReseller, id)
 	var i NumbersOfResellerRow
@@ -477,6 +533,10 @@ func (q *Queries) NumbersOfReseller(ctx context.Context, id uuid.UUID) (NumbersO
 		&i.Used,
 		&i.Sites,
 		&i.Above,
+		&i.Waiting,
+		&i.WaitingCustomers,
+		&i.WaitingBytes,
+		&i.WaitingEndless,
 		&i.Stopped,
 	)
 	return i, err
@@ -642,6 +702,18 @@ func (q *Queries) ResellerPlansWithLargest(ctx context.Context, planID uuid.UUID
 	return items, nil
 }
 
+const sellsToSomebody = `-- name: SellsToSomebody :one
+SELECT EXISTS (SELECT 1 FROM orders o JOIN sellers s ON s.id = o.seller_id WHERE s.reseller_id = $1::uuid AND o.state IN ('open', 'moving', 'review', 'waiting'))::boolean
+`
+
+// Whether somebody is ordering from a reseller, who becomes their customer once the money is here.
+func (q *Queries) SellsToSomebody(ctx context.Context, id uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, sellsToSomebody, id)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const setPlanOfReseller = `-- name: SetPlanOfReseller :exec
 UPDATE resellers SET plan_id = $1::uuid WHERE organization_id = $2
 `
@@ -710,8 +782,8 @@ func (q *Queries) StopReseller(ctx context.Context, arg StopResellerParams) erro
 
 const updateResellerPlan = `-- name: UpdateResellerPlan :exec
 UPDATE reseller_plans SET name = $1, description = $2, most_customers = $3, most_projects = $4,
-    disk_bytes = $5, promise_more = $6, largest_id = $7, own_brand = $8, updated_at = $9
-WHERE id = $10
+    disk_bytes = $5, promise_more = $6, largest_id = $7, own_brand = $8, sells = $9, updated_at = $10
+WHERE id = $11
 `
 
 type UpdateResellerPlanParams struct {
@@ -723,6 +795,7 @@ type UpdateResellerPlanParams struct {
 	PromiseMore   bool
 	LargestID     uuid.UUID
 	OwnBrand      bool
+	Sells         bool
 	Now           time.Time
 	ID            uuid.UUID
 }
@@ -737,6 +810,7 @@ func (q *Queries) UpdateResellerPlan(ctx context.Context, arg UpdateResellerPlan
 		arg.PromiseMore,
 		arg.LargestID,
 		arg.OwnBrand,
+		arg.Sells,
 		arg.Now,
 		arg.ID,
 	)

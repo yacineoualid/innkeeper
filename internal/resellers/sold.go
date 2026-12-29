@@ -112,8 +112,12 @@ func (s *Service) Unsell(ctx context.Context, tx pgx.Tx, q *db.Queries, w Sold, 
 	if err != nil {
 		return 0, err
 	}
-	if n == 0 {
-		if _, err := q.DeleteReseller(ctx, r.OrganizationID); err != nil {
+	selling, err := q.SellsToSomebody(ctx, r.OrganizationID)
+	if err != nil {
+		return 0, err
+	}
+	if n == 0 && !selling {
+		if err := noMore(ctx, q, r.OrganizationID, now); err != nil {
 			return 0, err
 		}
 		_, err := audit.Append(ctx, q, now, audit.Event{Action: audit.ActionResellerEnded, ActorUserID: w.By, ActorIP: w.IP, TargetType: "customer", TargetID: r.OrganizationID.String(), Details: map[string]string{"name": r.Name}})
@@ -126,7 +130,10 @@ func (s *Service) Unsell(ctx context.Context, tx pgx.Tx, q *db.Queries, w Sold, 
 		return n, err
 	}
 	has := fmt.Sprintf("%d customers", n)
-	if n == 1 {
+	switch n {
+	case 0:
+		has = "somebody who is ordering from them"
+	case 1:
 		has = "a customer"
 	}
 	return n, s.cfg.Tell(ctx, tx, q, "Innkeeper: "+r.Name+" is no reseller any more, and still has "+has,

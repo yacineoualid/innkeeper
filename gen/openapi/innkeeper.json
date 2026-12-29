@@ -14100,7 +14100,7 @@
    },
    "LateWait": {
     "type": "string",
-    "description": "LateWait is why nothing happens for now.\n\n- LATE_WAIT_MOVING: The money is on its way.\n- LATE_WAIT_DISPUTED: The customer has their bank look at a payment for it.\n- LATE_WAIT_MORE_TIME: The staff gave more time.\n- LATE_WAIT_LEFT_OUT: The staff leave the customer out.\n- LATE_WAIT_OLD_BOOKS: Nothing is suspended, as the books do not know the transfers of the last days.\n- LATE_WAIT_NO_ANSWER: Nothing is suspended, as the payment service gave no answer for a day.\n- LATE_WAIT_TRANSFER: Nothing is suspended, as a transfer of that sum came of which nobody said whose it is.\n- LATE_WAIT_OTHER_BILL: What it is for is suspended for another bill already. Once that is paid, it goes on from where it was.",
+    "description": "LateWait is why nothing happens for now.\n\n- LATE_WAIT_MOVING: The money is on its way.\n- LATE_WAIT_DISPUTED: The customer has their bank look at a payment for it.\n- LATE_WAIT_MORE_TIME: The staff gave more time.\n- LATE_WAIT_LEFT_OUT: The staff leave the customer out.\n- LATE_WAIT_OLD_BOOKS: Nothing is suspended, as the books do not know the transfers of the last days.\n- LATE_WAIT_NO_ANSWER: Nothing is suspended, as the payment service gave no answer for a day.\n- LATE_WAIT_TRANSFER: Nothing is suspended, as a transfer of that sum came of which nobody said whose it is.\n- LATE_WAIT_OTHER_BILL: What it is for is suspended for another bill already. Once that is paid, it goes on from where it was.\n- LATE_WAIT_GONE: Somebody else looks after the customer by now, since a reseller has given them away or has gone: Innkeeper neither writes to them for the old one, nor suspends anything.",
     "enum": [
      "LATE_WAIT_UNSPECIFIED",
      "LATE_WAIT_MOVING",
@@ -14110,7 +14110,8 @@
      "LATE_WAIT_OLD_BOOKS",
      "LATE_WAIT_NO_ANSWER",
      "LATE_WAIT_TRANSFER",
-     "LATE_WAIT_OTHER_BILL"
+     "LATE_WAIT_OTHER_BILL",
+     "LATE_WAIT_GONE"
     ]
    },
    "LeavingWay": {

@@ -49,7 +49,18 @@ SELECT organization_id FROM resellers WHERE organization_id = @id FOR UPDATE;
 
 -- name: NumbersOfReseller :one
 -- What a reseller has, and what they may have. Of a project that has no limit on its disk space,
--- nothing is promised.
+-- nothing is promised. What waits is sold already, and has no project yet: the place that comes with a product,
+-- and an order that is paid and not accepted.
+WITH waits AS (
+    SELECT s.id, false AS newcomer, (SELECT l.most FROM plan_limits l WHERE l.plan_id = p.plan_id AND l.kind = 'disk_space') AS disk
+    FROM subscriptions s JOIN organizations c ON c.id = s.customer_id JOIN products p ON p.id = s.product_id
+    WHERE c.reseller_id = @id AND s.ended_at IS NULL AND p.plan_id IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM hosting_accounts a WHERE a.subscription_id = s.id AND a.removed_at IS NULL)
+    UNION ALL
+    SELECT x.id, NOT EXISTS (SELECT 1 FROM organizations c WHERE c.id = x.customer_id), (SELECT l.most FROM plan_limits l WHERE l.plan_id = p.plan_id AND l.kind = 'disk_space')
+    FROM orders x JOIN sellers f ON f.id = x.seller_id JOIN products p ON p.id = x.product_id
+    WHERE f.reseller_id = @id AND x.state IN ('moving', 'review') AND p.plan_id IS NOT NULL
+)
 SELECT r.since, r.plan_id, sqlc.embed(o),
     (SELECT count(*) FROM organizations c WHERE c.reseller_id = o.id) AS customers,
     (SELECT count(*) FROM hosting_accounts a JOIN organizations c ON c.id = a.customer_id WHERE c.reseller_id = o.id AND a.removed_at IS NULL) AS projects,
@@ -62,6 +73,8 @@ SELECT r.since, r.plan_id, sqlc.embed(o),
         WHERE c.reseller_id = o.id AND a.removed_at IS NULL AND a.suspended_at IS NULL AND t.removed_at IS NULL) AS sites,
     (SELECT count(*) FROM suspensions u JOIN hosting_accounts a ON a.id = u.account_id JOIN organizations c ON c.id = a.customer_id
         WHERE c.reseller_id = o.id AND a.removed_at IS NULL AND u.kind = 'above') AS above,
+    (SELECT count(*) FROM waits) AS waiting, (SELECT count(*) FROM waits WHERE newcomer) AS waiting_customers,
+    coalesce((SELECT sum(w.disk) FROM waits w), 0)::bigint AS waiting_bytes, (SELECT count(*) FROM waits w WHERE coalesce(w.disk, 0) = 0) AS waiting_endless,
     EXISTS (SELECT 1 FROM reseller_stops x WHERE x.reseller_id = o.id)::boolean AS stopped
 FROM resellers r JOIN organizations o ON o.id = r.organization_id WHERE r.organization_id = @id;
 
@@ -80,13 +93,13 @@ SELECT * FROM reseller_plans WHERE id = @id FOR UPDATE;
 SELECT * FROM reseller_plans WHERE id = @id FOR SHARE;
 
 -- name: InsertResellerPlan :one
-INSERT INTO reseller_plans (name, description, most_customers, most_projects, disk_bytes, promise_more, largest_id, own_brand, created_at, updated_at)
-VALUES (@name, @description, sqlc.narg('most_customers'), sqlc.narg('most_projects'), sqlc.narg('disk_bytes'), @promise_more, @largest_id, @own_brand, @now, @now)
+INSERT INTO reseller_plans (name, description, most_customers, most_projects, disk_bytes, promise_more, largest_id, own_brand, sells, created_at, updated_at)
+VALUES (@name, @description, sqlc.narg('most_customers'), sqlc.narg('most_projects'), sqlc.narg('disk_bytes'), @promise_more, @largest_id, @own_brand, @sells, @now, @now)
 RETURNING id;
 
 -- name: UpdateResellerPlan :exec
 UPDATE reseller_plans SET name = @name, description = @description, most_customers = sqlc.narg('most_customers'), most_projects = sqlc.narg('most_projects'),
-    disk_bytes = sqlc.narg('disk_bytes'), promise_more = @promise_more, largest_id = @largest_id, own_brand = @own_brand, updated_at = @now
+    disk_bytes = sqlc.narg('disk_bytes'), promise_more = @promise_more, largest_id = @largest_id, own_brand = @own_brand, sells = @sells, updated_at = @now
 WHERE id = @id;
 
 -- name: DeleteResellerPlan :exec
@@ -95,8 +108,21 @@ DELETE FROM reseller_plans WHERE id = @id;
 -- name: ResellerPlansWithLargest :many
 SELECT name FROM reseller_plans WHERE largest_id = @plan_id ORDER BY lower(name);
 
+-- name: LeaveBrandToHost :exec
+-- That of a reseller who is none any more. The first firm of the host sells there from now on, if it opens a shop.
+UPDATE brands SET reseller_id = NULL, seller_id = (SELECT b.seller_id FROM brands b WHERE b.host IS NULL), updated_at = @now WHERE reseller_id = @id::uuid;
+
+-- name: SellsToSomebody :one
+-- Whether somebody is ordering from a reseller, who becomes their customer once the money is here.
+SELECT EXISTS (SELECT 1 FROM orders o JOIN sellers s ON s.id = o.seller_id WHERE s.reseller_id = @id::uuid AND o.state IN ('open', 'moving', 'review', 'waiting'))::boolean;
+
 -- name: DeleteReseller :execrows
 DELETE FROM resellers WHERE organization_id = @id;
+
+-- name: FirmOfReseller :one
+-- The firm as which a reseller sells here, and whether its shop is open; none for one who does not.
+SELECT s.id, coalesce(nullif(s.trade_name, ''), s.legal_name)::text AS name, coalesce((SELECT o.open FROM shop_settings o WHERE o.seller_id = s.id), false)::boolean AS shop_open
+FROM sellers s WHERE s.reseller_id = @reseller_id::uuid;
 
 -- name: CustomersOfReseller :one
 SELECT count(*) FROM organizations WHERE reseller_id = @id::uuid;

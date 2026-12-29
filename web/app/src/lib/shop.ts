@@ -7,7 +7,10 @@ import type { SalesSection } from "./sales.ts";
 type About = {
   label: string;
   why: string;
-  to: { section: SalesSection } | { page: "/console/settings" | "/console/servers" };
+  /** Nowhere, if it is up to somebody else. */
+  to?:
+    | { section: SalesSection }
+    | { page: "/console/settings" | "/console/servers" | "/console/brands" };
   fix: string;
 };
 
@@ -125,8 +128,20 @@ const about: Record<number, About> = {
   },
 };
 
+/** What is up to somebody else if a reseller sells, or is elsewhere (ADR-0069). */
+const ofReseller: Record<number, Pick<About, "to" | "fix">> = {
+  [NeedKind.EMAIL]: { fix: "That is up to your host: ask them." },
+  [NeedKind.SERVER]: { fix: "That is up to your host: ask them." },
+  [NeedKind.ADDRESS]: { to: { page: "/console/brands" }, fix: "Name and look" },
+  [NeedKind.SITE_ADDRESSES]: { fix: "Enter one below." },
+};
+
 /** One that a newer control plane knows, and this page does not, has only its own words. */
-export const needAbout = (need: Need): About | undefined => about[need.kind];
+export const needAbout = (need: Need, reseller = false): About | undefined => {
+  const known = about[need.kind];
+  const theirs = ofReseller[need.kind];
+  return known && reseller && theirs ? { ...known, to: undefined, ...theirs } : known;
+};
 
 /** What each of the host's texts can be, in the order of the form. */
 export const termsRoles = [

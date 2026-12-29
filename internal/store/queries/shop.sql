@@ -111,8 +111,8 @@ SELECT o.id, o.seller_id, o.accepted_at,
 FROM orders o JOIN invoices i ON i.id = o.invoice_id WHERE o.state = 'waiting' ORDER BY o.accepted_at, o.id;
 
 -- name: WaitsForTransfer :one
--- Whether what a customer ordered is not paid yet, because they pay by transfer.
-SELECT EXISTS (SELECT 1 FROM orders WHERE customer_id = @customer_id AND state = 'waiting');
+-- Whether what a customer ordered from the firm that sells to them is not paid yet, because they pay by transfer.
+SELECT EXISTS (SELECT 1 FROM orders WHERE customer_id = @customer_id AND state = 'waiting' AND seller_id = seller_of_customer(@customer_id));
 
 -- name: OrdersToForget :many
 SELECT * FROM orders WHERE state = 'dropped' AND ended_at < @before::timestamptz ORDER BY ended_at LIMIT 200;
@@ -151,8 +151,10 @@ SELECT EXISTS (
 )::boolean;
 
 -- name: InsertOrderedCustomer :one
--- A customer whose ID was made up when they ordered. No row if another one has the name.
-INSERT INTO organizations (id, name, kind, brand_id, created_at, new_until) VALUES (@id, @name, 'customer', @brand_id, @now, @new_until::timestamptz) ON CONFLICT DO NOTHING RETURNING *;
+-- A customer whose ID was made up when they ordered. No row if another one has the name. At the brand of a
+-- reseller, they are the customer of that one.
+INSERT INTO organizations (id, name, kind, brand_id, reseller_id, created_at, new_until)
+VALUES (@id, @name, 'customer', @brand_id, (SELECT b.reseller_id FROM brands b WHERE b.id = @brand_id), @now, @new_until::timestamptz) ON CONFLICT DO NOTHING RETURNING *;
 
 -- name: InsertOrderedAgreement :exec
 INSERT INTO agreements (version_id, customer_id, customer_name, user_name, user_email, agreed_at, ip)

@@ -31,6 +31,7 @@ export function describeResellerPlan(p: ResellerPlan): string {
       : `${size(p.diskBytes)} of disk space together${p.promiseMore ? ", and more may be promised" : ""}`,
     ...(p.largestPlanName ? [`no project above ${p.largestPlanName}`] : []),
     ...(p.ownBrand ? ["a name of their own"] : []),
+    ...(p.sells ? ["and they may sell here"] : []),
   ].join(" · ");
 }
 
@@ -56,6 +57,8 @@ export function resellerNumbers(r: Reseller): { label: string; has: string; full
     r.projectsWithoutLimit > 0
       ? `, and ${count(r.projectsWithoutLimit, "project has", "projects have")} no limit`
       : "";
+  const waits =
+    r.waiting > 0 ? `, and ${count(r.waiting, "one", "ones")} sold and not made yet` : "";
   return [
     {
       label: "Customers",
@@ -64,8 +67,8 @@ export function resellerNumbers(r: Reseller): { label: string; has: string; full
     },
     {
       label: "Projects",
-      has: of(r.projects, p?.projects),
-      full: p?.projects !== undefined && r.projects >= p.projects,
+      has: of(r.projects, p?.projects) + waits,
+      full: p?.projects !== undefined && r.projects + r.waiting >= p.projects,
     },
     {
       label: "Disk space promised",

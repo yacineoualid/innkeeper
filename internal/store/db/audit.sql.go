@@ -15,9 +15,9 @@ import (
 
 const insertAuditEvent = `-- name: InsertAuditEvent :one
 INSERT INTO audit_events (
-    occurred_at, actor_user_id, actor_ip, action, target_type, target_id, details, prev_hash, hash
+    occurred_at, actor_user_id, actor_ip, action, target_type, target_id, details, prev_hash, hash, seller_id
 ) VALUES (
-    $1, $2, $3, $4, $5, $6, $7, $8, $9
+    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10
 )
 RETURNING id
 `
@@ -32,6 +32,7 @@ type InsertAuditEventParams struct {
 	Details     []byte
 	PrevHash    []byte
 	Hash        []byte
+	SellerID    *uuid.UUID
 }
 
 func (q *Queries) InsertAuditEvent(ctx context.Context, arg InsertAuditEventParams) (int64, error) {
@@ -45,6 +46,7 @@ func (q *Queries) InsertAuditEvent(ctx context.Context, arg InsertAuditEventPara
 		arg.Details,
 		arg.PrevHash,
 		arg.Hash,
+		arg.SellerID,
 	)
 	var id int64
 	err := row.Scan(&id)
@@ -63,7 +65,7 @@ func (q *Queries) LastAuditHash(ctx context.Context) ([]byte, error) {
 }
 
 const listAuditEvents = `-- name: ListAuditEvents :many
-SELECT id, occurred_at, actor_user_id, actor_ip, action, target_type, target_id, details, prev_hash, hash FROM audit_events WHERE id > $1 ORDER BY id LIMIT $2
+SELECT id, occurred_at, actor_user_id, actor_ip, action, target_type, target_id, details, prev_hash, hash, seller_id FROM audit_events WHERE id > $1 ORDER BY id LIMIT $2
 `
 
 type ListAuditEventsParams struct {
@@ -91,6 +93,7 @@ func (q *Queries) ListAuditEvents(ctx context.Context, arg ListAuditEventsParams
 			&i.Details,
 			&i.PrevHash,
 			&i.Hash,
+			&i.SellerID,
 		); err != nil {
 			return nil, err
 		}
@@ -106,9 +109,12 @@ const listAuditEventsNewestFirst = `-- name: ListAuditEventsNewestFirst :many
 SELECT
     e.id, e.occurred_at, e.actor_user_id, e.actor_ip, e.action,
     e.target_type, e.target_id, e.details,
-    u.name AS actor_name, u.email AS actor_email, coalesce(u.program, false)::boolean AS actor_is_program
+    u.name AS actor_name, u.email AS actor_email, coalesce(u.program, false)::boolean AS actor_is_program,
+    (s.reseller_id IS NOT NULL)::boolean AS of_reseller, coalesce(r.name, '')::text AS reseller_name
 FROM audit_events e
 LEFT JOIN users u ON u.id = e.actor_user_id
+LEFT JOIN sellers s ON s.id = e.seller_id
+LEFT JOIN organizations r ON r.id = s.reseller_id
 WHERE ($1::bigint = 0 OR e.id < $1::bigint)
 ORDER BY e.id DESC
 LIMIT $2
@@ -131,10 +137,12 @@ type ListAuditEventsNewestFirstRow struct {
 	ActorName      *string
 	ActorEmail     *string
 	ActorIsProgram bool
+	OfReseller     bool
+	ResellerName   string
 }
 
 // A page of events older than before_id (0 for the newest), with the actor's
-// current name and email address.
+// current name and email address, and the reseller of whose sales one is.
 func (q *Queries) ListAuditEventsNewestFirst(ctx context.Context, arg ListAuditEventsNewestFirstParams) ([]ListAuditEventsNewestFirstRow, error) {
 	rows, err := q.db.Query(ctx, listAuditEventsNewestFirst, arg.BeforeID, arg.MaxCount)
 	if err != nil {
@@ -156,6 +164,8 @@ func (q *Queries) ListAuditEventsNewestFirst(ctx context.Context, arg ListAuditE
 			&i.ActorName,
 			&i.ActorEmail,
 			&i.ActorIsProgram,
+			&i.OfReseller,
+			&i.ResellerName,
 		); err != nil {
 			return nil, err
 		}

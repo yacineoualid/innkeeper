@@ -20,6 +20,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/billing/paper"
 	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/domains"
+	"github.com/yacineoualid/innkeeper/internal/plans"
 	"github.com/yacineoualid/innkeeper/internal/sales"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
 	"github.com/yacineoualid/innkeeper/internal/sales/period"
@@ -95,6 +96,15 @@ func (s *Service) quote(ctx context.Context, q *db.Queries, at place, req *shopv
 		out.domain, row, until = &back, price, &day
 	} else if row, err = s.offered(ctx, q, at.seller.ID, language, req.GetPriceId(), c != nil); err != nil {
 		return out, err
+	}
+	if row.Product.PlanID != nil && at.numbers != nil {
+		l, err := plans.LimitsOfPlans(ctx, q, *row.Product.PlanID)
+		if err != nil {
+			return out, err
+		}
+		if !at.hasRoom(l[*row.Product.PlanID], c == nil) {
+			return out, soldOut.in(language)
+		}
 	}
 	if row.Product.Kind == sales.KindReselling && c != nil {
 		if err := s.cfg.Sales.MayResell(ctx, q, row.Product, c.org); connect.CodeOf(err) == connect.CodeFailedPrecondition {

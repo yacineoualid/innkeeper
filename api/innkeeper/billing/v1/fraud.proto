@@ -15,17 +15,20 @@ service FraudService {
   rpc ListFraudWarnings(ListFraudWarningsRequest) returns (ListFraudWarningsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "sales.read";
+    option (innkeeper.options.v1.resellers) = true;
   }
   // LetWarnedGoOn says that all is well with a customer: what was suspended for the warnings goes
   // on, and they get an email if it was.
   rpc LetWarnedGoOn(LetWarnedGoOnRequest) returns (LetWarnedGoOnResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.resellers) = true;
   }
   // EndWarned gives a customer all the money back that they paid online, takes their bills back,
   // and ends all that they have. Their projects stay suspended. FailedPrecondition if nothing of
   // theirs is suspended for a warning.
   rpc EndWarned(EndWarnedRequest) returns (EndWarnedResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.resellers) = true;
   }
 }
 

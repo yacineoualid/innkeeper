@@ -30,6 +30,7 @@ import (
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/billing/v1/billingv1connect"
 	salesv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1"
 	shopv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/shop/v1"
+	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/ledger/ledgertest"
 	"github.com/yacineoualid/innkeeper/internal/mailer"
@@ -56,7 +57,11 @@ type firm struct {
 	account            *stripetest.Server
 	id                 uuid.UUID
 	at                 brands.Brand
-	ctx                context.Context //nolint:containedctx // of its staff, for the calls of a test
+	// reseller is who sells as this firm, if that is not the host.
+	reseller uuid.UUID
+	// sold is whether it is one of a reseller's.
+	resold bool
+	ctx    context.Context //nolint:containedctx // of its staff, for the calls of a test
 	// customersIn is the country of most of its customers, and street where they live.
 	customersIn, street string
 	// product is what it sells, with its prices.
@@ -79,6 +84,12 @@ func red() *firm {
 			Currency: "EUR", Email: "hello@red.example", Phone: "+49 30 123456", TaxNumber: "DE123456788", Bank: &salesv1.BankAccount{Number: "DE89370400440532013000"},
 		},
 	}
+}
+
+// resold is a firm of a reseller, in every other way the same.
+func resold(f *firm) *firm {
+	f.resold = true
+	return f
 }
 
 func blue() *firm {
@@ -104,11 +115,24 @@ func (f *firm) settles(h *openShop, first bool) {
 	if first {
 		f.id, f.at = h.one(`SELECT seller_id FROM brands WHERE host IS NULL`), brands.Brand{}
 	} else {
-		f.id = h.one(`INSERT INTO sellers (legal_name, address_lines, city, country, currency, created_at, updated_at) VALUES ($1, '{x}', 'x', $2, $3, now(), now()) RETURNING id`, f.seller.GetLegalName(), f.seller.GetAddress().GetCountry(), f.seller.GetCurrency())
-		f.at = brands.Brand{Seller: f.id, Name: f.seller.GetTradeName(), URL: "https://panel.blue.example", Host: "panel.blue.example", Email: f.seller.GetEmail(), ShopOpen: true}
-		f.at.ID = h.one(`INSERT INTO brands (seller_id, name, host, email, shop_open, created_at, updated_at) VALUES ($1, $2, $3, $4, true, now(), now()) RETURNING id`, f.id, f.at.Name, f.at.Host, f.at.Email)
+		var of *uuid.UUID
+		if f.resold {
+			f.reseller = h.one(`INSERT INTO organizations (name, kind) VALUES ($1, 'customer') RETURNING id`, f.name+"s agency")
+			plan := h.one(`INSERT INTO reseller_plans (name, largest_id, own_brand, sells, created_at, updated_at) SELECT 'Sells', id, true, true, now(), now() FROM plans WHERE reseller_id IS NULL LIMIT 1 RETURNING id`)
+			h.one(`INSERT INTO resellers (organization_id, plan_id, since) VALUES ($1, $2, now()) RETURNING organization_id`, f.reseller, plan)
+			of = &f.reseller
+		}
+		f.id = h.one(`INSERT INTO sellers (legal_name, address_lines, city, country, currency, reseller_id, created_at, updated_at) VALUES ($1, '{x}', 'x', $2, $3, $4, now(), now()) RETURNING id`, f.seller.GetLegalName(), f.seller.GetAddress().GetCountry(), f.seller.GetCurrency(), of)
+		f.at = brands.Brand{Seller: f.id, Name: f.seller.GetTradeName(), URL: "https://panel.blue.example", Host: "panel.blue.example", Email: f.seller.GetEmail(), ShopOpen: !f.resold, OfReseller: f.resold, Sells: true}
+		f.at.ID = h.one(`INSERT INTO brands (seller_id, name, host, email, shop_open, reseller_id, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, now(), now()) RETURNING id`, f.id, f.at.Name, f.at.Host, f.at.Email, f.at.ShopOpen, of)
 	}
 	f.ctx = sellers.Ask(h.ctx, f.id)
+	if f.resold {
+		// Its owner looks after it, and not the staff.
+		id := h.one(`INSERT INTO users (email, name, webauthn_handle) VALUES ('owner@blue.example', 'Ada', '\x01') RETURNING id`)
+		h.one(`INSERT INTO memberships (user_id, organization_id, role) VALUES ($1, $2, 'owner') RETURNING user_id`, id, f.reseller)
+		f.ctx = sellers.Ask(auth.WithPrincipal(h.ctx, &auth.Principal{UserID: id, Email: "owner@blue.example", Name: "Ada", RecentlyVerified: true}), f.id)
+	}
 	_, err := h.sales.SaveSeller(f.ctx, &salesv1.SaveSellerRequest{Seller: f.seller})
 	h.ok("save the seller", err)
 	_, err = h.sales.SaveTaxes(f.ctx, &salesv1.SaveTaxesRequest{Settings: &salesv1.TaxSettings{Status: salesv1.TaxStatus_TAX_STATUS_REGISTERED, OneStop: f.oneStop}})
@@ -126,7 +150,7 @@ func (f *firm) settles(h *openShop, first bool) {
 		_, err := h.sales.CreateTerms(f.ctx, &salesv1.CreateTermsRequest{Name: name, Role: role, Version: &salesv1.NewVersion{Body: name + " of " + f.seller.GetTradeName()}})
 		h.ok("add "+name, err)
 	}
-	plan := h.one(`INSERT INTO plans (name, created_at, updated_at) VALUES ($1, now(), now()) RETURNING id`, f.name)
+	plan := h.one(`INSERT INTO plans (name, reseller_id, created_at, updated_at) VALUES ($1, $2, now(), now()) RETURNING id`, f.name, f.of())
 	made, err := h.sales.CreateProduct(f.ctx, &salesv1.CreateProductRequest{
 		Kind: salesv1.ProductKind_PRODUCT_KIND_HOSTING, Details: &salesv1.ProductDetails{Name: "Small hosting", Shelf: salesv1.Shelf_SHELF_ON_SALE, PlanId: plan.String()},
 		Prices: []*salesv1.NewPrice{
@@ -158,6 +182,14 @@ func (f *firm) settles(h *openShop, first bool) {
 		_, err = h.sales.AddTaxRate(f.ctx, &salesv1.AddTaxRateRequest{Rate: &salesv1.TaxRate{Country: "FR", Name: "VAT", Rate: 1350, HoldsFrom: timestamppb.New(h.now.Truncate(24 * time.Hour))}})
 		h.ok("enter a rate", err)
 	}
+}
+
+// of is the reseller who sells as this firm; nil for the host.
+func (f *firm) of() *uuid.UUID {
+	if !f.resold {
+		return nil
+	}
+	return &f.reseller
 }
 
 // numbers says how papers are numbered, and which numbers come next.
@@ -589,8 +621,8 @@ func (f *firm) all() map[string]string {
 }
 
 // lived has firms live side by side in one installation for some months, and returns what each of them reads
-// then, and what the staff were told.
-func lived(t *testing.T, firms ...*firm) (all []map[string]string, told []string) {
+// then, what the staff were told, and what a reseller among them was.
+func lived(t *testing.T, firms ...*firm) (all []map[string]string, told, theirs []string) {
 	t.Helper()
 	h := newServices(t)
 	h.valid = true
@@ -647,30 +679,39 @@ func lived(t *testing.T, firms ...*firm) (all []map[string]string, told []string
 		h.texts[i] = plain(s)
 	}
 	slices.Sort(h.texts)
-	return all, h.texts
+	for _, s := range h.theirs {
+		if i := slices.IndexFunc(firms, func(f *firm) bool { return f.resold && f.reseller == s.to }); i < 0 {
+			t.Errorf("an email about sales to nobody's reseller: %s", s.text)
+		}
+		theirs = append(theirs, plain(s.text))
+	}
+	slices.Sort(theirs)
+	return all, h.texts, theirs
 }
 
 // TestTwoFirms: two firms in one installation end up with the same bills, books, numbers and letters as if each
-// were alone. Whatever forgets to ask whose something is shows up here.
+// were alone, also if one of them is a reseller. Whatever forgets to ask whose something is shows up here.
 func TestTwoFirms(t *testing.T) {
 	worlds := []struct {
 		name  string
 		firms []*firm
 		all   []map[string]string
 		told  []string
-	}{{name: "Red", firms: []*firm{red()}}, {name: "Blue", firms: []*firm{blue()}}, {name: "both", firms: []*firm{red(), blue()}}}
+		// theirs is what the reseller was told.
+		theirs []string
+	}{{name: "Red", firms: []*firm{red()}}, {name: "Blue", firms: []*firm{blue()}}, {name: "both", firms: []*firm{red(), blue()}}, {name: "with a reseller", firms: []*firm{red(), resold(blue())}}}
 	if !t.Run("live", func(t *testing.T) {
 		for i := range worlds {
 			w := &worlds[i]
 			t.Run(w.name, func(t *testing.T) {
 				t.Parallel()
-				w.all, w.told = lived(t, w.firms...)
+				w.all, w.told, w.theirs = lived(t, w.firms...)
 			})
 		}
 	}) {
 		return
 	}
-	both, told := worlds[2].all, worlds[2].told
+	told := worlds[2].told
 	toldAlone := slices.Concat(worlds[0].told, worlds[1].told)
 	for i, alone := range worlds[:2] {
 		name := alone.name
@@ -678,9 +719,30 @@ func TestTwoFirms(t *testing.T) {
 			if len(want) < 20 && !slices.Contains([]string{"changes of prices", "warnings of banks"}, page) {
 				t.Errorf("%s: of %s, there is nothing to compare: %s", name, page, want)
 			}
-			if got := both[i][page]; got != want {
-				t.Errorf("%s reads something else about %s than when it is alone:\n%s", name, page, differs(want, got))
+			for _, w := range worlds[2:] {
+				got, want := w.all[i][page], want
+				if w.firms[i].resold {
+					want = hostsAdvice.ReplaceAllString(want, "") // a reseller has no servers and backups
+				} else if w.firms[1].resold && page == "terms" {
+					want = regexp.MustCompile(`("customers": +)10`).ReplaceAllString(want, "${1}11") // the reseller is one, too
+				}
+				if got != want {
+					t.Errorf("%s, %s, reads something else about %s than when it is alone:\n%s", name, w.name, page, differs(want, got))
+				}
 			}
+		}
+	}
+	// What is about the sales of a reseller, only they hear, and the host as much as when it is alone.
+	resells := worlds[3]
+	for i, text := range resells.theirs {
+		if strings.Contains(text, "/console/sales") && !strings.Contains(text, "?firm=ID") {
+			t.Errorf("a letter to the reseller leads to no firm:\n%s", text)
+		}
+		resells.theirs[i] = strings.ReplaceAll(text, "?firm=ID", "")
+	}
+	for who, l := range map[string][2][]string{"the reseller": {worlds[1].told, resells.theirs}, "the host": {worlds[0].told, resells.told}} {
+		if want, got := strings.Join(l[0], "\n"), strings.Join(l[1], "\n"); got != want {
+			t.Errorf("%s hears something else:\n%s", who, differs(want, got))
 		}
 	}
 	// Where there are two, each letter to the staff says which it is about, and leads to its pages.
@@ -703,6 +765,9 @@ func TestTwoFirms(t *testing.T) {
 		t.Errorf("the staff hear something else:\n%s", differs(want, got))
 	}
 }
+
+// hostsAdvice is what a shop needs that is up to whoever has the servers.
+var hostsAdvice = regexp.MustCompile(`(?s),\s*\{\s*"kind":\s*"NEED_KIND_(BACKUPS|PREPARED)".*?\}`)
 
 // differs shows the first lines that are not the same.
 func differs(want, got string) string {

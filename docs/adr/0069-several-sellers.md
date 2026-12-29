@@ -61,12 +61,17 @@ WHMCS has one seller for an installation, and [says itself](https://requests.whm
 
 13. **A plan for resellers says whether they may sell here.** They need a name of their own for it (Q3): address, sender and bill have to be theirs.
 14. **Their owners get *Sales* in the console**, with the same pages, for their one firm. Members and readers do not see money.
+    *(As built: an owner of the reseller begins it, with their passkey, as they are a seller before the law from then on. The host cannot do it for them.)*
 15. **They sell hosting with their own plans**, within what the host lets them have. If that is used up, a product with a project is not on offer, and nobody pays for what cannot be made.
+    *(As built: what is sold and not made yet counts as if it were there. So does the difference if a customer takes a larger plan.)*
 16. **They connect their own account with Stripe, and their own bank.** The host never holds their money, and sees no key.
 17. **New sites need a domain of theirs** for their first address, as those of the host would name the host.
+    *(As built: until they have entered one, new sites are at `sslip.io`, as with a host who has none. The domain has to lead here before it is taken, and nobody else here may have it or what is above it.)*
 18. **The host does not see their sales** (Q2): no price, no bill, no customer's debt. It sees whether they sell, and can stop it. Then their shop closes, as nothing new can be made. **What runs, runs on**: bills of their customers still come, as these still have their websites.
+    *(Added while building: the host does read that a website stands still for a bill, with its number, as somebody will ask why it is down. In the audit log, it reads who did what kind of thing, and nothing of what it was about.)*
 19. **What the staff hear of today, they hear of**: an order that waits, a card service that refuses its key, a cancellation. The emails go to the reseller's owners.
 20. **If a reseller goes**, the host takes their customers over (Q4): the reseller's contracts end on that day, the websites go on without one, and the host gives them products of its own. The reseller can read and export their books after that, as the law wants them kept.
+    *(As built: that is a choice of its own, and without it whoever has a contract stays. Nothing is written in the reseller's name, so there are no credit notes: what is open is between those two. Nothing of a project stands still for a bill of somebody who does not look after it any more, and no reminders go out. A customer whose firm has books cannot be removed.)*
 
 ### Programs of theirs
 

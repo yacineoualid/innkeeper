@@ -46,7 +46,7 @@ func (s *Service) MayBePanel(ctx context.Context, q *db.Queries, host string) er
 		return err
 	}
 	for _, n := range made {
-		if d := n.Domain; host == d || strings.HasSuffix(host, "."+d) || strings.HasSuffix(d, "."+host) {
+		if d := n.NewSite.Domain; host == d || strings.HasSuffix(host, "."+d) || strings.HasSuffix(d, "."+host) {
 			return invalid("names below " + d + " are made up for new sites: choose another")
 		}
 	}

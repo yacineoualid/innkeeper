@@ -158,6 +158,9 @@ message CustomerRole {
   // The host has stopped the reseller: for now they see all, answer tickets, and change nothing. Why, is
   // in ReadReseller.
   bool reseller_stopped = 7;
+  // The firm as which the customer sells here, as a reseller (ADR-0069); empty for none. Whoever is no
+  // reseller any more still has its books.
+  string firm_id = 8;
 }
 
 // BeginVerificationRequest has no fields.

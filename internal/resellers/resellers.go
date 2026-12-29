@@ -24,6 +24,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/customers"
 	"github.com/yacineoualid/innkeeper/internal/hosting/suspend"
 	"github.com/yacineoualid/innkeeper/internal/plans"
+	"github.com/yacineoualid/innkeeper/internal/sales/form"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -41,6 +42,9 @@ type Config struct {
 	Apply func(ctx context.Context, tx pgx.Tx, q *db.Queries, projects []uuid.UUID, now time.Time) error
 	// Move gives a project to a customer, whom the transaction holds, as customers.Service.Move does.
 	Move func(ctx context.Context, tx pgx.Tx, q *db.Queries, by *auth.Principal, project uuid.UUID, to *db.Organization) error
+	// TakeOver ends what a customer has from the reseller who sells to them, whose projects are these, as they go
+	// to somebody else, at another brand. billing.Service.TakeOver does so.
+	TakeOver func(ctx context.Context, tx pgx.Tx, q *db.Queries, org db.Organization, projects []uuid.UUID, brand uuid.UUID, by form.Caller) error
 	// Suspend gives a project a reason to be suspended, or without a text takes it away, as
 	// hosting.Service.Suspend does.
 	Suspend func(ctx context.Context, tx pgx.Tx, q *db.Queries, project uuid.UUID, kind suspend.Kind, reason string, by *uuid.UUID, now time.Time) (bool, error)
@@ -78,6 +82,7 @@ var (
 	errIsOne      = connect.NewError(connect.CodeAlreadyExists, "this customer is a reseller already")
 	errHasThem    = connect.NewError(connect.CodeFailedPrecondition, "this reseller still has customers: give them to somebody else first")
 	errTooMany    = connect.NewError(connect.CodeInvalidArgument, "choose between 1 and 200 customers")
+	errOrdering   = connect.NewError(connect.CodeFailedPrecondition, "somebody is ordering from this reseller, and would be their customer: stop the reseller, and try it again tomorrow")
 	errManyTheirs = connect.NewError(connect.CodeInvalidArgument, "choose between 1 and 200 projects")
 	errNoProject  = connect.NewError(connect.CodeNotFound, "no project has this ID, or it was removed")
 )
@@ -148,7 +153,12 @@ func (s *Service) read(ctx context.Context, q *db.Queries, id uuid.UUID) (*resel
 		Id: r.Organization.ID.String(), Name: r.Organization.Name, Since: timestamppb.New(r.Since),
 		Customers: int32(r.Customers), Projects: int32(r.Projects), ProjectsWithoutLimit: int32(r.Endless), //nolint:gosec // counts
 		PromisedBytes: uint64(r.Promised), UsedBytes: uint64(r.Used), //nolint:gosec // never negative
-		Sites: int32(r.Sites), Suspended: int32(r.Above), //nolint:gosec // counts
+		Sites: int32(r.Sites), Suspended: int32(r.Above), Waiting: int32(r.Waiting), //nolint:gosec // counts
+	}
+	if f, err := q.FirmOfReseller(ctx, id); err == nil {
+		out.Firm = &resellerv1.ResellerFirm{SellerId: f.ID.String(), Name: f.Name, ShopOpen: f.ShopOpen && r.PlanID != nil && n.Plan.Sells && !r.Stopped}
+	} else if !store.IsNotFound(err) {
+		return nil, err
 	}
 	if out.Stops, err = s.stopsOf(ctx, q, id); err != nil {
 		return nil, err
@@ -333,7 +343,12 @@ func (s *Service) EndReseller(ctx context.Context, req *resellerv1.EndResellerRe
 		} else if n > 0 {
 			return errHasThem
 		}
-		if _, err := q.DeleteReseller(ctx, id); err != nil {
+		if selling, err := q.SellsToSomebody(ctx, id); err != nil {
+			return err
+		} else if selling {
+			return errOrdering
+		}
+		if err := noMore(ctx, q, id, s.cfg.Now()); err != nil {
 			return err
 		}
 		return s.record(ctx, q, by, audit.ActionResellerEnded, "customer", id, map[string]string{"name": r.Name})
@@ -342,6 +357,16 @@ func (s *Service) EndReseller(ctx context.Context, req *resellerv1.EndResellerRe
 		return nil, s.fail(ctx, "take back that a customer is a reseller", err)
 	}
 	return &resellerv1.EndResellerResponse{}, nil
+}
+
+// noMore takes back that somebody is a reseller, who has no customers. Their brand is the host's from now on.
+// If they sold here, their firm stays theirs with its books, as the law wants these kept (ADR-0069).
+func noMore(ctx context.Context, q *db.Queries, reseller uuid.UUID, now time.Time) error {
+	if err := q.LeaveBrandToHost(ctx, db.LeaveBrandToHostParams{ID: reseller, Now: now}); err != nil {
+		return err
+	}
+	_, err := q.DeleteReseller(ctx, reseller)
+	return err
 }
 
 // GiveCustomers implements the ResellerService. Each customer has a transaction of its own: one who
@@ -374,7 +399,7 @@ func (s *Service) GiveCustomers(ctx context.Context, req *resellerv1.GiveCustome
 		if err != nil {
 			err = errNoCustomer
 		} else {
-			err = s.give(ctx, by, id, to, one)
+			err = s.give(ctx, by, id, to, req.GetEndContracts(), one)
 		}
 		var known *connect.Error
 		switch {
@@ -388,7 +413,7 @@ func (s *Service) GiveCustomers(ctx context.Context, req *resellerv1.GiveCustome
 	return out, nil
 }
 
-func (s *Service) give(ctx context.Context, by caller, id uuid.UUID, to *uuid.UUID, out *resellerv1.GivenCustomer) error {
+func (s *Service) give(ctx context.Context, by caller, id uuid.UUID, to *uuid.UUID, ends bool, out *resellerv1.GivenCustomer) error {
 	return s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		details := map[string]string{}
 		var brand uuid.UUID
@@ -413,7 +438,8 @@ func (s *Service) give(ctx context.Context, by caller, id uuid.UUID, to *uuid.UU
 		if to == nil && org.ResellerID == nil || to != nil && org.ResellerID != nil && *org.ResellerID == *to {
 			return nil // they have them already
 		}
-		if err := mayGo(ctx, q, org); err != nil {
+		sold, err := mayGo(ctx, q, org, ends)
+		if err != nil {
 			return err
 		}
 		if org.ResellerID != nil {
@@ -434,6 +460,13 @@ func (s *Service) give(ctx context.Context, by caller, id uuid.UUID, to *uuid.UU
 		projects, err := plans.GoesTo(ctx, q, id)
 		if err != nil {
 			return err
+		}
+		// Nor have they a contract with that one.
+		if sold && s.cfg.TakeOver != nil {
+			if err := s.cfg.TakeOver(ctx, tx, q, org, projects, brand, form.Caller{User: by.UserID, IP: by.ip}); err != nil {
+				return err
+			}
+			details["contracts"] = "ended"
 		}
 		if err := errors.Join(q.DeletePlaces(ctx, id), customers.OtherSide(ctx, q, projects, to == nil)); err != nil {
 			return err
@@ -467,16 +500,27 @@ func (s *Service) give(ctx context.Context, by caller, id uuid.UUID, to *uuid.UU
 }
 
 // mayGo says whether a customer can go to somebody else. What they have from whoever sells to them
-// now is a contract with that one, and a contract does not change sides.
-func mayGo(ctx context.Context, q *db.Queries, org db.Organization) error {
+// now is a contract with that one, and a contract does not change sides. If that is a reseller, it can end
+// with it (ADR-0069, decision 20). It returns whether something of a reseller's ends.
+func mayGo(ctx context.Context, q *db.Queries, org db.Organization, ends bool) (bool, error) {
 	if _, err := q.GetReseller(ctx, org.ID); err == nil {
-		return connect.NewError(connect.CodeFailedPrecondition, "a reseller cannot have a reseller")
+		return false, connect.NewError(connect.CodeFailedPrecondition, "a reseller cannot have a reseller")
 	} else if !store.IsNotFound(err) {
-		return err
+		return false, err
 	}
 	left, err := customers.WhatIsLeft(ctx, q, org.ID)
 	if err != nil {
-		return err
+		return false, err
+	}
+	if org.ResellerID != nil && len(left.Products)+len(left.Orders) > 0 || org.ResellerID != nil && left.Bills {
+		switch _, err := q.FirmOfReseller(ctx, *org.ResellerID); {
+		case err != nil && !store.IsNotFound(err):
+			return false, err
+		case err == nil && ends:
+			return true, nil
+		case err == nil:
+			return false, connect.NewError(connect.CodeFailedPrecondition, "they have a contract with their reseller, or something is still to be paid: say that this ends today, or have the reseller end it")
+		}
 	}
 	has := ""
 	switch {
@@ -489,14 +533,14 @@ func mayGo(ctx context.Context, q *db.Queries, org db.Organization) error {
 	default:
 		sold, err := q.CustomerSoldElsewhere(ctx, org.ID)
 		if err != nil {
-			return err
+			return false, err
 		}
 		if sold != "" {
 			has = "their project " + sold + " is sold in another program: take it back from that first, under Programs"
 		}
 	}
 	if has != "" {
-		return connect.NewError(connect.CodeFailedPrecondition, has)
+		return false, connect.NewError(connect.CodeFailedPrecondition, has)
 	}
-	return nil
+	return false, nil
 }

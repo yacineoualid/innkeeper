@@ -39,8 +39,8 @@ Until 1.0, there is no promise that these stay as they are. The [release notes](
 | **A try with real registrars** | Do not [sell domains](admin/selling-domains.md) to real customers yet. Hosting, with domains that they have already, is fine |
 | **PayPal outside Europe, and other payment services than Stripe** | Transfers, and payments that you write down |
 | **Paying by use**, such as traffic | A price for each month or year |
-| **A role for one firm alone**, where [several sell](admin/several-firms.md), and domains from another one than the first | All of your staff see all firms. The first one sells the domains |
-| **A shop, bills and texts of their own for [resellers](admin/resellers.md)** | They bill their customers elsewhere, and link their terms and their imprint on their own website |
+| **A role for one firm alone**, where [several sell](admin/several-firms.md), and domains from another one than the first | All of your staff see all firms of yours. The first one sells the domains, and no reseller sells any |
+| **Keys for programs of [resellers](admin/resellers.md)**, such as a billing program of their own | They [sell here](admin/resellers-who-sell.md), or make the projects by hand |
 
 **Mail needs a server that may send it.** Its address needs a name that leads back to it, and a hoster who lets port 25 out. New addresses are distrusted for weeks, whatever one does. A [relay](admin/mail.md#through-a-relay) is the way round that.
 

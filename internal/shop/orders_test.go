@@ -21,6 +21,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	billingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/billing/v1"
+	brandv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/brand/v1"
 	salesv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1"
 	shopv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/shop/v1"
 	"github.com/yacineoualid/innkeeper/internal/access"
@@ -36,7 +37,9 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/pay/stripe/stripetest"
 	"github.com/yacineoualid/innkeeper/internal/resellers"
 	"github.com/yacineoualid/innkeeper/internal/sales"
+	"github.com/yacineoualid/innkeeper/internal/sales/form"
 	"github.com/yacineoualid/innkeeper/internal/secrets"
+	"github.com/yacineoualid/innkeeper/internal/sellers"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 	"github.com/yacineoualid/innkeeper/internal/tax/ecb"
 	"github.com/yacineoualid/innkeeper/internal/tax/vies"
@@ -71,12 +74,21 @@ type openShop struct {
 	lastTold string
 	// texts are all of them, with their subjects.
 	texts []string
+	// theirs is what resellers heard of their sales.
+	theirs    []toldTo
+	resellers *resellers.Service
 
 	small, yearly string // prices
 	// logged is what went wrong, for whoever has to find out why.
 	logged bytes.Buffer
 	// valid is what the made-up tax office says of a VAT number.
 	valid bool
+}
+
+// toldTo is what somebody was told.
+type toldTo struct {
+	to   uuid.UUID
+	text string
 }
 
 func newShop(t *testing.T) *openShop {
@@ -127,6 +139,15 @@ func newServices(t *testing.T) *openShop {
 	}
 	resell := resellers.New(h.st, resellers.Config{
 		Now: clock, Suspend: stop, PublicURL: "https://panel.example.com",
+		TakeOver: func(ctx context.Context, tx pgx.Tx, q *db.Queries, org db.Organization, projects []uuid.UUID, brand uuid.UUID, by form.Caller) error {
+			return h.billing.TakeOver(ctx, tx, q, org, projects, brand, by)
+		},
+		Brand: func(ctx context.Context, _ pgx.Tx, q *db.Queries, org db.Organization, to uuid.UUID) (*brandv1.NewPasskeys, error) {
+			if err := sellers.Goes(ctx, q, org, to, h.now); err != nil {
+				return nil, err
+			}
+			return nil, q.SetBrandOfCustomer(ctx, db.SetBrandOfCustomerParams{ID: org.ID, BrandID: to})
+		},
 		Apply: func(context.Context, pgx.Tx, *db.Queries, []uuid.UUID, time.Time) error { return nil },
 		Tell: func(_ context.Context, _ pgx.Tx, _ *db.Queries, subject, text string) error {
 			h.mu.Lock()
@@ -135,6 +156,7 @@ func newServices(t *testing.T) *openShop {
 			return nil
 		},
 	}, log)
+	h.resellers = resell
 	h.sales = sales.New(h.st, sales.Config{Resellers: resell, Now: clock, Access: access.New(h.st, nil), PublicURL: "https://panel.example.com", Publish: publish, Suspend: stop, Renew: func() {}, ProjectChanged: func(context.Context, pgx.Tx, uuid.UUID) error { return nil }, VIES: &vies.Client{URL: office.URL}}, log)
 	h.billing = billing.New(h.st, billing.Config{
 		Resellers: resell,
@@ -144,6 +166,12 @@ func newServices(t *testing.T) *openShop {
 			h.mu.Lock()
 			defer h.mu.Unlock()
 			h.told, h.lastTold, h.texts = append(h.told, subject), text, append(h.texts, subject+"\n\n"+text)
+			return true, nil
+		},
+		TellReseller: func(_ context.Context, _ pgx.Tx, _ *db.Queries, reseller uuid.UUID, subject, text string) (bool, error) {
+			h.mu.Lock()
+			defer h.mu.Unlock()
+			h.theirs = append(h.theirs, toldTo{reseller, subject + "\n\n" + text})
 			return true, nil
 		},
 		// Whoever ordered has no account yet.

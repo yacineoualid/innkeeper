@@ -19,7 +19,9 @@ ORDER BY a.name;
 SELECT d.id, d.name FROM domains d WHERE d.customer_id = @customer_id::uuid AND d.state NOT IN ('back', 'lost', 'ended') ORDER BY d.name;
 
 -- name: BillsToAskAbout :many
-SELECT i.id, i.number::text AS number FROM invoices i WHERE i.customer_id = @customer_id::uuid AND i.number IS NOT NULL ORDER BY i.issued_on DESC, i.number DESC LIMIT 24;
+-- Those of whoever answers them: the host, or the reseller who sells to them.
+SELECT i.id, i.number::text AS number FROM invoices i JOIN sellers f ON f.id = i.seller_id JOIN organizations o ON o.id = i.customer_id
+WHERE i.customer_id = @customer_id::uuid AND i.number IS NOT NULL AND f.reseller_id IS NOT DISTINCT FROM o.reseller_id ORDER BY i.issued_on DESC, i.number DESC LIMIT 24;
 
 -- name: CountAsked :one
 SELECT count(*) FROM tickets WHERE asked_by = @user_id::uuid AND created_at > @since;

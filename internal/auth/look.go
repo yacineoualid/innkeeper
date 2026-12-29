@@ -28,6 +28,8 @@ type Look struct {
 	Project      uuid.UUID
 	CustomerName string
 	EndsAt       time.Time
+	// Staff says that a member of the staff looks, and not one of the reseller who looks after them.
+	Staff bool
 }
 
 // Can reports whether a look allows something in the customer and in its
@@ -74,7 +76,10 @@ func (c Checks) looking(ctx context.Context, procedure string, p *Principal, rea
 		c.Log.ErrorContext(ctx, "could not find a look at a customer's panel", "procedure", procedure, "error", err)
 		return nil, connect.NewError(connect.CodeUnavailable, "your access could not be checked; try again")
 	}
-	if look != nil && !p.Can(PermCustomersRead) {
+	if look != nil {
+		look.Staff = p.Can(PermCustomersRead)
+	}
+	if look != nil && !look.Staff {
 		// One of a reseller's people, as long as the customer is theirs.
 		may := false
 		if c.Access != nil {

@@ -688,7 +688,8 @@ func (q *Queries) InsertOrderedAttempt(ctx context.Context, arg InsertOrderedAtt
 }
 
 const insertOrderedCustomer = `-- name: InsertOrderedCustomer :one
-INSERT INTO organizations (id, name, kind, brand_id, created_at, new_until) VALUES ($1, $2, 'customer', $3, $4, $5::timestamptz) ON CONFLICT DO NOTHING RETURNING id, name, kind, created_at, email_recovery, new_until, brand_id, reseller_id
+INSERT INTO organizations (id, name, kind, brand_id, reseller_id, created_at, new_until)
+VALUES ($1, $2, 'customer', $3, (SELECT b.reseller_id FROM brands b WHERE b.id = $3), $4, $5::timestamptz) ON CONFLICT DO NOTHING RETURNING id, name, kind, created_at, email_recovery, new_until, brand_id, reseller_id
 `
 
 type InsertOrderedCustomerParams struct {
@@ -699,7 +700,8 @@ type InsertOrderedCustomerParams struct {
 	NewUntil time.Time
 }
 
-// A customer whose ID was made up when they ordered. No row if another one has the name.
+// A customer whose ID was made up when they ordered. No row if another one has the name. At the brand of a
+// reseller, they are the customer of that one.
 func (q *Queries) InsertOrderedCustomer(ctx context.Context, arg InsertOrderedCustomerParams) (Organization, error) {
 	row := q.db.QueryRow(ctx, insertOrderedCustomer,
 		arg.ID,
@@ -1971,10 +1973,10 @@ func (q *Queries) WaitingOrders(ctx context.Context) ([]WaitingOrdersRow, error)
 }
 
 const waitsForTransfer = `-- name: WaitsForTransfer :one
-SELECT EXISTS (SELECT 1 FROM orders WHERE customer_id = $1 AND state = 'waiting')
+SELECT EXISTS (SELECT 1 FROM orders WHERE customer_id = $1 AND state = 'waiting' AND seller_id = seller_of_customer($1))
 `
 
-// Whether what a customer ordered is not paid yet, because they pay by transfer.
+// Whether what a customer ordered from the firm that sells to them is not paid yet, because they pay by transfer.
 func (q *Queries) WaitsForTransfer(ctx context.Context, customerID uuid.UUID) (bool, error) {
 	row := q.db.QueryRow(ctx, waitsForTransfer, customerID)
 	var exists bool

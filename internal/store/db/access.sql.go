@@ -12,21 +12,22 @@ import (
 	"github.com/google/uuid"
 )
 
-const buysFromHost = `-- name: BuysFromHost :one
-SELECT (o.reseller_id IS NULL OR EXISTS (SELECT 1 FROM subscriptions s WHERE s.customer_id = o.id) OR EXISTS (SELECT 1 FROM invoices i WHERE i.customer_id = o.id))::boolean AS buys
+const buysHere = `-- name: BuysHere :one
+SELECT (o.reseller_id IS NOT DISTINCT FROM (SELECT s.reseller_id FROM sellers s WHERE s.id = seller_of_customer(o.id))
+    OR EXISTS (SELECT 1 FROM subscriptions s WHERE s.customer_id = o.id) OR EXISTS (SELECT 1 FROM invoices i WHERE i.customer_id = o.id))::boolean AS buys
 FROM organizations o
 WHERE o.kind = 'customer' AND (o.id = $1::uuid OR o.id = (SELECT a.customer_id FROM hosting_accounts a WHERE a.id = $2::uuid))
 `
 
-type BuysFromHostParams struct {
+type BuysHereParams struct {
 	CustomerID uuid.UUID
 	ProjectID  uuid.UUID
 }
 
-// Whether a customer, or the one who has a project, has to do with what the host sells: all of the host's
-// own, and those of a reseller who bought something before.
-func (q *Queries) BuysFromHost(ctx context.Context, arg BuysFromHostParams) (bool, error) {
-	row := q.db.QueryRow(ctx, buysFromHost, arg.CustomerID, arg.ProjectID)
+// Whether somebody sells to a customer here, or to the one who has a project: the host to all of its own, and a
+// reseller who does so to theirs. Whoever bought something before still sees it.
+func (q *Queries) BuysHere(ctx context.Context, arg BuysHereParams) (bool, error) {
+	row := q.db.QueryRow(ctx, buysHere, arg.CustomerID, arg.ProjectID)
 	var buys bool
 	err := row.Scan(&buys)
 	return buys, err
@@ -295,7 +296,7 @@ func (q *Queries) RolesInProject(ctx context.Context, arg RolesInProjectParams) 
 }
 
 const sellersOf = `-- name: SellersOf :many
-SELECT DISTINCT x.seller_id FROM (
+SELECT DISTINCT x.seller_id, f.reseller_id FROM (
     SELECT t.id AS seller_id FROM sellers t WHERE $1::text = 'seller' AND t.id = ANY($2::uuid[])
     UNION ALL
     SELECT b.seller_id FROM organizations t JOIN brands b ON b.id = t.brand_id WHERE $1 = 'customer' AND t.kind = 'customer' AND t.id = ANY($2)
@@ -327,7 +328,11 @@ SELECT DISTINCT x.seller_id FROM (
     SELECT p.seller_id FROM price_changes t JOIN product_prices f ON f.id = t.from_price_id JOIN products p ON p.id = f.product_id WHERE $1 = 'price_change' AND t.id = ANY($2)
     UNION ALL
     SELECT t.seller_id FROM unwelcome t WHERE $1 = 'unwelcome' AND t.id = ANY($2)
-) x
+    UNION ALL
+    SELECT t.seller_id FROM payment_services t WHERE $1 = 'payment_service' AND t.id = ANY($2)
+    UNION ALL
+    SELECT t.seller_id FROM ledger_movements t WHERE $1 = 'movement' AND t.id = ANY($2)
+) x JOIN sellers f ON f.id = x.seller_id
 `
 
 type SellersOfParams struct {
@@ -335,20 +340,25 @@ type SellersOfParams struct {
 	Ids  []uuid.UUID
 }
 
-// The firms to which some things of a kind belong (ADR-0069).
-func (q *Queries) SellersOf(ctx context.Context, arg SellersOfParams) ([]uuid.UUID, error) {
+type SellersOfRow struct {
+	SellerID   uuid.UUID
+	ResellerID *uuid.UUID
+}
+
+// The firms to which some things of a kind belong, and whose these are: NULL for the host's (ADR-0069).
+func (q *Queries) SellersOf(ctx context.Context, arg SellersOfParams) ([]SellersOfRow, error) {
 	rows, err := q.db.Query(ctx, sellersOf, arg.Kind, arg.Ids)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []SellersOfRow{}
 	for rows.Next() {
-		var seller_id uuid.UUID
-		if err := rows.Scan(&seller_id); err != nil {
+		var i SellersOfRow
+		if err := rows.Scan(&i.SellerID, &i.ResellerID); err != nil {
 			return nil, err
 		}
-		items = append(items, seller_id)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

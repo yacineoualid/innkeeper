@@ -19,7 +19,7 @@ import (
 var _ noticev1connect.NoticeServiceHandler = (*Service)(nil)
 
 // choices are the kinds that people can choose, in the order that they see: a
-// customer's people the first five, and a reseller's also those about tickets, which are the last.
+// customer's people the first five, and a reseller's also those about sales and tickets, which are the last.
 var choices = []struct {
 	kind Kind
 	name noticev1.NoticeKind
@@ -41,11 +41,11 @@ var choices = []struct {
 
 const (
 	customersChoices = 5
-	ticketChoices    = 4
+	resellersChoices = 5
 )
 
 // forCustomers are the choices of a customer's people.
-var forCustomers = slices.Concat(choices[:customersChoices], choices[len(choices)-ticketChoices:])
+var forCustomers = slices.Concat(choices[:customersChoices], choices[len(choices)-resellersChoices:])
 
 // Register adds the service to the web API's server.
 func (s *Service) Register(server *connect.Server) {
@@ -137,7 +137,7 @@ func (s *Service) SetNoticeChoice(ctx context.Context, req *noticev1.SetNoticeCh
 		if err != nil {
 			return err
 		}
-		if len(rows) == 0 || !(Person{Role: rows[0].Role, Customer: customer, Reseller: rows[0].Reseller}).hears(kind) {
+		if len(rows) == 0 || !(Person{Role: rows[0].Role, Customer: customer, Reseller: rows[0].Reseller, Sells: rows[0].Sells}).hears(kind) {
 			return connect.NewError(connect.CodeNotFound, "you get no such emails: they go to those whom they are about")
 		}
 		return q.SetNoticeChoice(ctx, db.SetNoticeChoiceParams{

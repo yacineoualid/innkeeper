@@ -17,7 +17,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/sales/v1/seller.proto.
  */
 export const file_innkeeper_sales_v1_seller: GenFile = /*@__PURE__*/
-  fileDesc("Ch9pbm5rZWVwZXIvc2FsZXMvdjEvc2VsbGVyLnByb3RvEhJpbm5rZWVwZXIuc2FsZXMudjEiXwoNUG9zdGFsQWRkcmVzcxINCgVsaW5lcxgBIAMoCRIQCghwb3N0Y29kZRgCIAEoCRIMCgRjaXR5GAMgASgJEg4KBnJlZ2lvbhgEIAEoCRIPCgdjb3VudHJ5GAUgASgJIlMKC0JhbmtBY2NvdW50Eg4KBmhvbGRlchgBIAEoCRIOCgZudW1iZXIYAiABKAkSEQoJYmFua19jb2RlGAMgASgJEhEKCWJhbmtfbmFtZRgEIAEoCSKvAgoGU2VsbGVyEhAKAmlkGAEgASgJQgSY9BgZEhIKCmxlZ2FsX25hbWUYAiABKAkSEgoKdHJhZGVfbmFtZRgDIAEoCRIyCgdhZGRyZXNzGAQgASgLMiEuaW5ua2VlcGVyLnNhbGVzLnYxLlBvc3RhbEFkZHJlc3MSDQoFZW1haWwYBSABKAkSDQoFcGhvbmUYBiABKAkSEgoKdGF4X251bWJlchgHIAEoCRIUCgxyZWdpc3RyYXRpb24YCCABKAkSLQoEYmFuaxgJIAEoCzIfLmlubmtlZXBlci5zYWxlcy52MS5CYW5rQWNjb3VudBIQCghjdXJyZW5jeRgKIAEoCRIuCgp1cGRhdGVkX2F0GAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJoCgtTZWxsaW5nRmlybRIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEg0KBWZpcnN0GAMgASgIEjAKBmJyYW5kcxgEIAMoCzIgLmlubmtlZXBlci5zYWxlcy52MS5TZWxsaW5nQnJhbmQiNQoMU2VsbGluZ0JyYW5kEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSCwoDdXJsGAMgASgJIhQKEkxpc3RTZWxsZXJzUmVxdWVzdCJHChNMaXN0U2VsbGVyc1Jlc3BvbnNlEjAKB3NlbGxlcnMYASADKAsyHy5pbm5rZWVwZXIuc2FsZXMudjEuU2VsbGluZ0Zpcm0iVgoQQWRkU2VsbGVyUmVxdWVzdBIqCgZzZWxsZXIYASABKAsyGi5pbm5rZWVwZXIuc2FsZXMudjEuU2VsbGVyEhYKCGJyYW5kX2lkGAIgASgJQgSY9BgMIj8KEUFkZFNlbGxlclJlc3BvbnNlEioKBnNlbGxlchgBIAEoCzIaLmlubmtlZXBlci5zYWxlcy52MS5TZWxsZXIiQwoQR2l2ZUJyYW5kUmVxdWVzdBIWCghicmFuZF9pZBgBIAEoCUIEmPQYDBIXCglzZWxsZXJfaWQYAiABKAlCBJj0GBkiEwoRR2l2ZUJyYW5kUmVzcG9uc2UiLAoRUmVhZFNlbGxlclJlcXVlc3QSFwoJc2VsbGVyX2lkGAEgASgJQgSY9BgZIkAKElJlYWRTZWxsZXJSZXNwb25zZRIqCgZzZWxsZXIYASABKAsyGi5pbm5rZWVwZXIuc2FsZXMudjEuU2VsbGVyIlgKEVNhdmVTZWxsZXJSZXF1ZXN0EioKBnNlbGxlchgBIAEoCzIaLmlubmtlZXBlci5zYWxlcy52MS5TZWxsZXISFwoJc2VsbGVyX2lkGAIgASgJQgSY9BgZIkAKElNhdmVTZWxsZXJSZXNwb25zZRIqCgZzZWxsZXIYASABKAsyGi5pbm5rZWVwZXIuc2FsZXMudjEuU2VsbGVyIhcKFUxpc3RDdXJyZW5jaWVzUmVxdWVzdCJKChZMaXN0Q3VycmVuY2llc1Jlc3BvbnNlEjAKCmN1cnJlbmNpZXMYASADKAsyHC5pbm5rZWVwZXIuc2FsZXMudjEuQ3VycmVuY3kywQUKDVNlbGxlclNlcnZpY2UScQoLTGlzdFNlbGxlcnMSJi5pbm5rZWVwZXIuc2FsZXMudjEuTGlzdFNlbGxlcnNSZXF1ZXN0GicuaW5ua2VlcGVyLnNhbGVzLnYxLkxpc3RTZWxsZXJzUmVzcG9uc2UiEZACAdLzGApzYWxlcy5yZWFkEm4KCUFkZFNlbGxlchIkLmlubmtlZXBlci5zYWxlcy52MS5BZGRTZWxsZXJSZXF1ZXN0GiUuaW5ua2VlcGVyLnNhbGVzLnYxLkFkZFNlbGxlclJlc3BvbnNlIhTS8xgMc2FsZXMubWFuYWdl2PMYARJuCglHaXZlQnJhbmQSJC5pbm5rZWVwZXIuc2FsZXMudjEuR2l2ZUJyYW5kUmVxdWVzdBolLmlubmtlZXBlci5zYWxlcy52MS5HaXZlQnJhbmRSZXNwb25zZSIU0vMYDHNhbGVzLm1hbmFnZdjzGAESbgoKUmVhZFNlbGxlchIlLmlubmtlZXBlci5zYWxlcy52MS5SZWFkU2VsbGVyUmVxdWVzdBomLmlubmtlZXBlci5zYWxlcy52MS5SZWFkU2VsbGVyUmVzcG9uc2UiEZACAdLzGApzYWxlcy5yZWFkEnEKClNhdmVTZWxsZXISJS5pbm5rZWVwZXIuc2FsZXMudjEuU2F2ZVNlbGxlclJlcXVlc3QaJi5pbm5rZWVwZXIuc2FsZXMudjEuU2F2ZVNlbGxlclJlc3BvbnNlIhTS8xgMc2FsZXMubWFuYWdl2PMYARJ6Cg5MaXN0Q3VycmVuY2llcxIpLmlubmtlZXBlci5zYWxlcy52MS5MaXN0Q3VycmVuY2llc1JlcXVlc3QaKi5pbm5rZWVwZXIuc2FsZXMudjEuTGlzdEN1cnJlbmNpZXNSZXNwb25zZSIRkAIB0vMYCnNhbGVzLnJlYWRC1AEKFmNvbS5pbm5rZWVwZXIuc2FsZXMudjFCC1NlbGxlclByb3RvUAFaQ2dpdGh1Yi5jb20veWFjaW5lb3VhbGlkL2lubmtlZXBlci9nZW4vZ28vaW5ua2VlcGVyL3NhbGVzL3YxO3NhbGVzdjGiAgNJU1iqAhJJbm5rZWVwZXIuU2FsZXMuVjHKAhJJbm5rZWVwZXJcU2FsZXNcVjHiAh5Jbm5rZWVwZXJcU2FsZXNcVjFcR1BCTWV0YWRhdGHqAhRJbm5rZWVwZXI6OlNhbGVzOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options, file_innkeeper_sales_v1_money]);
+  fileDesc("Ch9pbm5rZWVwZXIvc2FsZXMvdjEvc2VsbGVyLnByb3RvEhJpbm5rZWVwZXIuc2FsZXMudjEiXwoNUG9zdGFsQWRkcmVzcxINCgVsaW5lcxgBIAMoCRIQCghwb3N0Y29kZRgCIAEoCRIMCgRjaXR5GAMgASgJEg4KBnJlZ2lvbhgEIAEoCRIPCgdjb3VudHJ5GAUgASgJIlMKC0JhbmtBY2NvdW50Eg4KBmhvbGRlchgBIAEoCRIOCgZudW1iZXIYAiABKAkSEQoJYmFua19jb2RlGAMgASgJEhEKCWJhbmtfbmFtZRgEIAEoCSKvAgoGU2VsbGVyEhAKAmlkGAEgASgJQgSY9BgZEhIKCmxlZ2FsX25hbWUYAiABKAkSEgoKdHJhZGVfbmFtZRgDIAEoCRIyCgdhZGRyZXNzGAQgASgLMiEuaW5ua2VlcGVyLnNhbGVzLnYxLlBvc3RhbEFkZHJlc3MSDQoFZW1haWwYBSABKAkSDQoFcGhvbmUYBiABKAkSEgoKdGF4X251bWJlchgHIAEoCRIUCgxyZWdpc3RyYXRpb24YCCABKAkSLQoEYmFuaxgJIAEoCzIfLmlubmtlZXBlci5zYWxlcy52MS5CYW5rQWNjb3VudBIQCghjdXJyZW5jeRgKIAEoCRIuCgp1cGRhdGVkX2F0GAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJoCgtTZWxsaW5nRmlybRIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEg0KBWZpcnN0GAMgASgIEjAKBmJyYW5kcxgEIAMoCzIgLmlubmtlZXBlci5zYWxlcy52MS5TZWxsaW5nQnJhbmQiNQoMU2VsbGluZ0JyYW5kEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSCwoDdXJsGAMgASgJIhQKEkxpc3RTZWxsZXJzUmVxdWVzdCJHChNMaXN0U2VsbGVyc1Jlc3BvbnNlEjAKB3NlbGxlcnMYASADKAsyHy5pbm5rZWVwZXIuc2FsZXMudjEuU2VsbGluZ0Zpcm0iVgoQQWRkU2VsbGVyUmVxdWVzdBIqCgZzZWxsZXIYASABKAsyGi5pbm5rZWVwZXIuc2FsZXMudjEuU2VsbGVyEhYKCGJyYW5kX2lkGAIgASgJQgSY9BgMIj8KEUFkZFNlbGxlclJlc3BvbnNlEioKBnNlbGxlchgBIAEoCzIaLmlubmtlZXBlci5zYWxlcy52MS5TZWxsZXIiQwoQR2l2ZUJyYW5kUmVxdWVzdBIWCghicmFuZF9pZBgBIAEoCUIEmPQYDBIXCglzZWxsZXJfaWQYAiABKAlCBJj0GBkiEwoRR2l2ZUJyYW5kUmVzcG9uc2UiLwoSQmVnaW5Ub1NlbGxSZXF1ZXN0EhkKC3Jlc2VsbGVyX2lkGAEgASgJQgSY9BgUIigKE0JlZ2luVG9TZWxsUmVzcG9uc2USEQoJc2VsbGVyX2lkGAEgASgJIiwKEVJlYWRTZWxsZXJSZXF1ZXN0EhcKCXNlbGxlcl9pZBgBIAEoCUIEmPQYGSJAChJSZWFkU2VsbGVyUmVzcG9uc2USKgoGc2VsbGVyGAEgASgLMhouaW5ua2VlcGVyLnNhbGVzLnYxLlNlbGxlciJYChFTYXZlU2VsbGVyUmVxdWVzdBIqCgZzZWxsZXIYASABKAsyGi5pbm5rZWVwZXIuc2FsZXMudjEuU2VsbGVyEhcKCXNlbGxlcl9pZBgCIAEoCUIEmPQYGSJAChJTYXZlU2VsbGVyUmVzcG9uc2USKgoGc2VsbGVyGAEgASgLMhouaW5ua2VlcGVyLnNhbGVzLnYxLlNlbGxlciIwChVMaXN0Q3VycmVuY2llc1JlcXVlc3QSFwoJc2VsbGVyX2lkGAEgASgJQgSY9BgZIkoKFkxpc3RDdXJyZW5jaWVzUmVzcG9uc2USMAoKY3VycmVuY2llcxgBIAMoCzIcLmlubmtlZXBlci5zYWxlcy52MS5DdXJyZW5jeTLIBgoNU2VsbGVyU2VydmljZRJxCgtMaXN0U2VsbGVycxImLmlubmtlZXBlci5zYWxlcy52MS5MaXN0U2VsbGVyc1JlcXVlc3QaJy5pbm5rZWVwZXIuc2FsZXMudjEuTGlzdFNlbGxlcnNSZXNwb25zZSIRkAIB0vMYCnNhbGVzLnJlYWQSbgoJQWRkU2VsbGVyEiQuaW5ua2VlcGVyLnNhbGVzLnYxLkFkZFNlbGxlclJlcXVlc3QaJS5pbm5rZWVwZXIuc2FsZXMudjEuQWRkU2VsbGVyUmVzcG9uc2UiFNLzGAxzYWxlcy5tYW5hZ2XY8xgBEm4KCUdpdmVCcmFuZBIkLmlubmtlZXBlci5zYWxlcy52MS5HaXZlQnJhbmRSZXF1ZXN0GiUuaW5ua2VlcGVyLnNhbGVzLnYxLkdpdmVCcmFuZFJlc3BvbnNlIhTS8xgMc2FsZXMubWFuYWdl2PMYARJ5CgtCZWdpblRvU2VsbBImLmlubmtlZXBlci5zYWxlcy52MS5CZWdpblRvU2VsbFJlcXVlc3QaJy5pbm5rZWVwZXIuc2FsZXMudjEuQmVnaW5Ub1NlbGxSZXNwb25zZSIZ0vMYDWJyYW5kcy5tYW5hZ2XY8xgB8PMYARJyCgpSZWFkU2VsbGVyEiUuaW5ua2VlcGVyLnNhbGVzLnYxLlJlYWRTZWxsZXJSZXF1ZXN0GiYuaW5ua2VlcGVyLnNhbGVzLnYxLlJlYWRTZWxsZXJSZXNwb25zZSIVkAIB0vMYCnNhbGVzLnJlYWTw8xgBEnUKClNhdmVTZWxsZXISJS5pbm5rZWVwZXIuc2FsZXMudjEuU2F2ZVNlbGxlclJlcXVlc3QaJi5pbm5rZWVwZXIuc2FsZXMudjEuU2F2ZVNlbGxlclJlc3BvbnNlIhjS8xgMc2FsZXMubWFuYWdl2PMYAfDzGAESfgoOTGlzdEN1cnJlbmNpZXMSKS5pbm5rZWVwZXIuc2FsZXMudjEuTGlzdEN1cnJlbmNpZXNSZXF1ZXN0GiouaW5ua2VlcGVyLnNhbGVzLnYxLkxpc3RDdXJyZW5jaWVzUmVzcG9uc2UiFZACAdLzGApzYWxlcy5yZWFk8PMYAULUAQoWY29tLmlubmtlZXBlci5zYWxlcy52MUILU2VsbGVyUHJvdG9QAVpDZ2l0aHViLmNvbS95YWNpbmVvdWFsaWQvaW5ua2VlcGVyL2dlbi9nby9pbm5rZWVwZXIvc2FsZXMvdjE7c2FsZXN2MaICA0lTWKoCEklubmtlZXBlci5TYWxlcy5WMcoCEklubmtlZXBlclxTYWxlc1xWMeICHklubmtlZXBlclxTYWxlc1xWMVxHUEJNZXRhZGF0YeoCFElubmtlZXBlcjo6U2FsZXM6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options, file_innkeeper_sales_v1_money]);
 
 /**
  * PostalAddress is one in parts, as invoices need it.
@@ -365,6 +365,42 @@ export const GiveBrandResponseSchema: GenMessage<GiveBrandResponse> = /*@__PURE_
   messageDesc(file_innkeeper_sales_v1_seller, 10);
 
 /**
+ * @generated from message innkeeper.sales.v1.BeginToSellRequest
+ */
+export type BeginToSellRequest = Message<"innkeeper.sales.v1.BeginToSellRequest"> & {
+  /**
+   * @generated from field: string reseller_id = 1;
+   */
+  resellerId: string;
+};
+
+/**
+ * Describes the message innkeeper.sales.v1.BeginToSellRequest.
+ * Use `create(BeginToSellRequestSchema)` to create a new message.
+ */
+export const BeginToSellRequestSchema: GenMessage<BeginToSellRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_sales_v1_seller, 11);
+
+/**
+ * @generated from message innkeeper.sales.v1.BeginToSellResponse
+ */
+export type BeginToSellResponse = Message<"innkeeper.sales.v1.BeginToSellResponse"> & {
+  /**
+   * The firm that they are here from now on. Nothing is known of it yet.
+   *
+   * @generated from field: string seller_id = 1;
+   */
+  sellerId: string;
+};
+
+/**
+ * Describes the message innkeeper.sales.v1.BeginToSellResponse.
+ * Use `create(BeginToSellResponseSchema)` to create a new message.
+ */
+export const BeginToSellResponseSchema: GenMessage<BeginToSellResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_sales_v1_seller, 12);
+
+/**
  * @generated from message innkeeper.sales.v1.ReadSellerRequest
  */
 export type ReadSellerRequest = Message<"innkeeper.sales.v1.ReadSellerRequest"> & {
@@ -381,7 +417,7 @@ export type ReadSellerRequest = Message<"innkeeper.sales.v1.ReadSellerRequest"> 
  * Use `create(ReadSellerRequestSchema)` to create a new message.
  */
 export const ReadSellerRequestSchema: GenMessage<ReadSellerRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_sales_v1_seller, 11);
+  messageDesc(file_innkeeper_sales_v1_seller, 13);
 
 /**
  * @generated from message innkeeper.sales.v1.ReadSellerResponse
@@ -401,7 +437,7 @@ export type ReadSellerResponse = Message<"innkeeper.sales.v1.ReadSellerResponse"
  * Use `create(ReadSellerResponseSchema)` to create a new message.
  */
 export const ReadSellerResponseSchema: GenMessage<ReadSellerResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_sales_v1_seller, 12);
+  messageDesc(file_innkeeper_sales_v1_seller, 14);
 
 /**
  * @generated from message innkeeper.sales.v1.SaveSellerRequest
@@ -427,7 +463,7 @@ export type SaveSellerRequest = Message<"innkeeper.sales.v1.SaveSellerRequest"> 
  * Use `create(SaveSellerRequestSchema)` to create a new message.
  */
 export const SaveSellerRequestSchema: GenMessage<SaveSellerRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_sales_v1_seller, 13);
+  messageDesc(file_innkeeper_sales_v1_seller, 15);
 
 /**
  * @generated from message innkeeper.sales.v1.SaveSellerResponse
@@ -444,12 +480,18 @@ export type SaveSellerResponse = Message<"innkeeper.sales.v1.SaveSellerResponse"
  * Use `create(SaveSellerResponseSchema)` to create a new message.
  */
 export const SaveSellerResponseSchema: GenMessage<SaveSellerResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_sales_v1_seller, 14);
+  messageDesc(file_innkeeper_sales_v1_seller, 16);
 
 /**
  * @generated from message innkeeper.sales.v1.ListCurrenciesRequest
  */
 export type ListCurrenciesRequest = Message<"innkeeper.sales.v1.ListCurrenciesRequest"> & {
+  /**
+   * Who asks; empty for the first firm of the host. The answer is the same for all.
+   *
+   * @generated from field: string seller_id = 1;
+   */
+  sellerId: string;
 };
 
 /**
@@ -457,7 +499,7 @@ export type ListCurrenciesRequest = Message<"innkeeper.sales.v1.ListCurrenciesRe
  * Use `create(ListCurrenciesRequestSchema)` to create a new message.
  */
 export const ListCurrenciesRequestSchema: GenMessage<ListCurrenciesRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_sales_v1_seller, 15);
+  messageDesc(file_innkeeper_sales_v1_seller, 17);
 
 /**
  * @generated from message innkeeper.sales.v1.ListCurrenciesResponse
@@ -474,7 +516,7 @@ export type ListCurrenciesResponse = Message<"innkeeper.sales.v1.ListCurrenciesR
  * Use `create(ListCurrenciesResponseSchema)` to create a new message.
  */
 export const ListCurrenciesResponseSchema: GenMessage<ListCurrenciesResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_sales_v1_seller, 16);
+  messageDesc(file_innkeeper_sales_v1_seller, 18);
 
 /**
  * SellerService is about who sells: the business behind the installation, as its
@@ -517,6 +559,18 @@ export const SellerService: GenService<{
     methodKind: "unary";
     input: typeof GiveBrandRequestSchema;
     output: typeof GiveBrandResponseSchema;
+  },
+  /**
+   * BeginToSell has a reseller sell to their customers here, as a firm of their own (ADR-0069): at their brand,
+   * under their name, and on their bills. Only the reseller's own people can say so. FailedPrecondition if the host
+   * does not let them, or if they have no brand yet. For one who sells already, it changes nothing.
+   *
+   * @generated from rpc innkeeper.sales.v1.SellerService.BeginToSell
+   */
+  beginToSell: {
+    methodKind: "unary";
+    input: typeof BeginToSellRequestSchema;
+    output: typeof BeginToSellResponseSchema;
   },
   /**
    * ReadSeller returns the seller, or what the setup knows of it as long as nobody

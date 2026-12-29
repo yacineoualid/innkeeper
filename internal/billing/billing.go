@@ -67,6 +67,8 @@ type Config struct {
 	Send   func(ctx context.Context, brand uuid.UUID, m mailer.Email) error
 	// Tell has an email sent to those of the staff who do the billing. Nil for none.
 	Tell func(ctx context.Context, tx pgx.Tx, q *db.Queries, subject, text string) (bool, error)
+	// TellReseller is that for a reseller who sells here: it goes to their owners. Nil for none.
+	TellReseller func(ctx context.Context, tx pgx.Tx, q *db.Queries, reseller uuid.UUID, subject, text string) (bool, error)
 	// TellCustomer has an email sent to a customer's owners. Nil for none.
 	TellCustomer func(ctx context.Context, tx pgx.Tx, q *db.Queries, customer uuid.UUID, subject, text string) (bool, error)
 	// Publish adds a job to a transaction.
