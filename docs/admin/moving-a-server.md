@@ -121,6 +121,8 @@ The page of the account says for how long visitors read *One moment*, when the l
 - **The names are your own**, such as `ns1.host.example`: once all domains are here, give these names the address of this server where your own domain is registered. All of them follow at once, and no customer has to do anything. For that, [the name servers here](domains.md) have to be set up before the accounts come.
 - **They are not**: each customer has to enter others. The letter says which.
 
+If you sold the accounts in WHMCS, it can go on selling them, and nobody has to order anew: [give them to it](whmcs.md#accounts-that-came-from-cpanel). Do that before you end anything there.
+
 ### Go back
 
 **Go back** has the old server serve an account again: its sites, jobs, mail and DNS records are what they were at the switch. The project here closes. It works for as long as the old account is there. For up to five minutes, some visitors still come here, and read that the site is closed.

@@ -54,6 +54,24 @@ jobs:
           go-version-file: go.mod
       - name: Vet
         run: go vet ./...
+      - name: Get the versions of PHP that WHMCS supports
+        # For the tests of the module (integrations/whmcs), each as a program on the path. Pinned by
+        # digest, and updated by hand: see "System Requirements" in the documentation of WHMCS.
+        run: |
+          mkdir -p "$RUNNER_TEMP/php"
+          while read -r version digest; do
+            printf '#!/bin/sh\nexec docker run --rm -i --network host -v "%s:%s:ro" -v /tmp:/tmp:ro -w "$PWD" php@sha256:%s php "$@"\n' \
+              "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE" "$digest" >"$RUNNER_TEMP/php/php$version"
+            chmod +x "$RUNNER_TEMP/php/php$version"
+            # Without the list, which docker would read to its end.
+            "$RUNNER_TEMP/php/php$version" --version </dev/null | head -1
+          done <<'VERSIONS'
+          8.2 c920cf7866c427c21c203fb0e7b1b7996554761bd1c34e5ea646054723df2abb
+          8.3 19b402dd653a148ab6f93d2d7e001d17dab084563d6236c357539e105947e6be
+          8.4 d651ca5519da2540f5c7c90488f6e6296a8a768abe6d379a6f53b73d5c413b89
+          VERSIONS
+          echo "$RUNNER_TEMP/php" >>"$GITHUB_PATH"
+          echo "INNKEEPER_TEST_PHPS=php8.2 php8.3 php8.4" >>"$GITHUB_ENV"
       - name: Test
         run: go test -race ./...
       - name: Lint

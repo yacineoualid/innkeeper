@@ -6,9 +6,9 @@
 #   packaging/release/assemble.sh VERSION OUT_DIR IN_DIR...
 #
 # copies the twelve packages of VERSION, the program ik as a file of its own,
-# the SBOM and the release.json from the IN_DIRs, and install.sh and
-# setup.example.yaml from the source tree, into OUT_DIR, then writes SHA256SUMS
-# there. It stops if a file is missing, is there twice or
+# the SBOM and the release.json from the IN_DIRs, and install.sh,
+# setup.example.yaml and the module for WHMCS from the source tree, into OUT_DIR,
+# then writes SHA256SUMS there. It stops if a file is missing, is there twice or
 # has another version. The release workflow signs SHA256SUMS afterwards.
 
 set -euo pipefail
@@ -27,7 +27,8 @@ version=$1
 out=$2
 shift 2
 inputs=("$@")
-install_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")/../install" && pwd)
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+install_dir=$(cd "$here/../install" && pwd)
 
 # nFPM writes a pre-release version such as 0.2.0-rc.1 as 0.2.0~rc.1.
 deb_version=${version/-/\~}
@@ -74,6 +75,7 @@ files+=("$description")
 files+=("$install_dir/install.sh" "$install_dir/setup.example.yaml")
 
 cp -- "${files[@]}" "$out/"
+"$here/whmcs.sh" "$version" "$out"
 cd -- "$out"
 names=(*)
 sha256sum -- "${names[@]}" >SHA256SUMS

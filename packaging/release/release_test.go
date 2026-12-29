@@ -7,7 +7,11 @@
 package release_test
 
 import (
+	"archive/zip"
+	"bytes"
 	"errors"
+	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -261,7 +265,7 @@ func TestAssemble(t *testing.T) {
 		got = append(got, e.Name())
 	}
 	want := append(packages("0.2.0~rc.1", "0.2.0~rc.1"),
-		"ik-0.2.0-rc.1-linux-amd64", "ik-0.2.0-rc.1-linux-arm64", "innkeeper-0.2.0-rc.1.spdx.json", "install.sh", "release.json", "setup.example.yaml", "SHA256SUMS")
+		"ik-0.2.0-rc.1-linux-amd64", "ik-0.2.0-rc.1-linux-arm64", "innkeeper-0.2.0-rc.1.spdx.json", "innkeeper-whmcs-0.2.0-rc.1.zip", "install.sh", "release.json", "setup.example.yaml", "SHA256SUMS")
 	slices.Sort(got)
 	slices.Sort(want)
 	if !slices.Equal(got, want) {
@@ -293,6 +297,53 @@ func TestAssemble(t *testing.T) {
 	}
 	if copied, _ := os.ReadFile(filepath.Join(out, "install.sh")); string(copied) != string(script) {
 		t.Error("install.sh is not a copy of packaging/install/install.sh")
+	}
+}
+
+// TestModuleForWHMCS: the module is where WHMCS looks for it once somebody unpacks the file there,
+// says which version it is, and is the same file whoever packs it.
+func TestModuleForWHMCS(t *testing.T) {
+	pack := func(version string) (string, error) {
+		out := t.TempDir()
+		msg, err := exec.Command("bash", "whmcs.sh", version, out).CombinedOutput()
+		if err != nil {
+			return "", fmt.Errorf("%w: %s", err, msg)
+		}
+		return filepath.Join(out, "innkeeper-whmcs-"+version+".zip"), nil
+	}
+	first, err := pack("0.4.0-rc.1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := pack("0.4.0-rc.1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, _ := os.ReadFile(first)
+	if b, _ := os.ReadFile(second); len(a) == 0 || !bytes.Equal(a, b) {
+		t.Error("two files of the same version differ")
+	}
+	z, err := zip.OpenReader(first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = z.Close() }()
+	var names []string
+	for _, f := range z.File {
+		names = append(names, strings.TrimPrefix(f.Name, "modules/servers/innkeeper/"))
+	}
+	if want := []string{"LICENSE", "clientarea.tpl", "innkeeper.php", "whmcs.json"}; !slices.Equal(names, want) {
+		t.Errorf("it has %v, want %v", names, want)
+	}
+	in, err := z.Open("modules/servers/innkeeper/innkeeper.php")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b, err := io.ReadAll(in); err != nil || !strings.Contains(string(b), "INNKEEPER_MODULE_VERSION = '0.4.0-rc.1';") {
+		t.Errorf("it does not say its version: %v", err)
+	}
+	if _, err := pack("0.4'"); err == nil {
+		t.Error("it packs any version")
 	}
 }
 

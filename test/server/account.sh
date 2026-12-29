@@ -25,6 +25,7 @@
 #   account.sh source-plant|source-let|source-fingerprint|source-later|source-here|source-changed|source-traps|source-live|source-visitors|source-tied|source-stays|source-led|source-orders|source-back|source-older|source-forgotten|source-gone NAME UID ...  accounts of a running server with cPanel: see source.sh
 #   account.sh fetch-plant|fetch-same|fetch-changes|fetch-used|fetch-added|fetch-other|fetch-other-same|fetch-closed|fetch-gone NAME UID ...  mail that comes from other servers: see fetch.sh
 #   account.sh ftp-off|ftp-programs|ftp-reads|ftp-attacks|ftp-busy|ftp-ended|ftp-refused|ftp-old|ftp-outside|ftp-guess|ftp-secrets NAME UID ...  FTP with encryption: see ftp.sh
+#   account.sh whmcs-start|whmcs-order|whmcs-name|whmcs-click|whmcs-paid|whmcs-uses|whmcs-given|whmcs-attacks|whmcs-end|whmcs-over NAME UID ...  the module for WHMCS: see whmcs.sh
 #   account.sh programs-listen|programs-heard|programs-host|programs-project|programs-attacks|programs-over NAME UID ...  programs of others, and webhooks: see programs.sh
 #   account.sh rules-visits|rules-page|rules-told|rules-refused|rules-excepted|rules-off NAME UID SITE DOMAIN ...  its rules and the filter for attacks: see rules.sh
 #   account.sh laravel|catalogue-attacks NAME UID SITE ...  Laravel from the catalogue, and attacks on what installs apps: see laravel.sh
@@ -67,7 +68,7 @@ expect() {
 	if [[ $2 == "$3" ]]; then ok "$1: $2"; else fail "$1: got '$2', want '$3'"; fi
 }
 usage() {
-	sed -n '7,36p' "$0" >&2
+	sed -n '7,37p' "$0" >&2
 	exit 2
 }
 
@@ -279,6 +280,9 @@ ftp-off | ftp-programs | ftp-reads | ftp-attacks | ftp-busy | ftp-ended | ftp-re
 	;;
 programs-listen | programs-heard | programs-host | programs-project | programs-attacks | programs-over)
 	exec bash "$(dirname "$0")/programs.sh" "$@"
+	;;
+whmcs-start | whmcs-order | whmcs-name | whmcs-click | whmcs-paid | whmcs-uses | whmcs-given | whmcs-attacks | whmcs-end | whmcs-over)
+	exec bash "$(dirname "$0")/whmcs.sh" "$@"
 	;;
 assistant-plant | assistant-kept | assistant-worker | assistant-desk | assistant-forgotten)
 	exec bash "$(dirname "$0")/assistant.sh" "$@"

@@ -101,6 +101,7 @@ Hosts who sell with it, and what they find. That makes it a beta. Then moving ac
 | [Bring a whole cPanel server here](docs/admin/moving-a-server.md) | Connect it once; its accounts come in a queue, with what changes there. Then switch them over, at night if you like, without losing an order or an email |
 | [Moving here from cPanel](docs/admin/moving-here.md) | An account becomes a project: look, move, go live |
 | [cPanel archives](docs/admin/cpanel-archives.md) | What `ik` can tell of an account that is to move |
+| [Sell in WHMCS what runs here](docs/admin/whmcs.md) | A module for WHMCS: orders become projects, and a click there opens the panel |
 | [Helping Innkeeper to read them](docs/admin/cpanel-form.md) | For hosts with cPanel: a report about their archives that names nobody |
 | [The same for WHMCS](docs/admin/whmcs-form.md) | For hosts with WHMCS, once they are asked |
 
