@@ -16,6 +16,7 @@ export interface WantedHook {
 export function HookForm({
   types,
   hook,
+  mayBeInside,
   busy,
   error,
   onSave,
@@ -24,6 +25,8 @@ export function HookForm({
   types: EventType[];
   /** The one to change; none for a new one. */
   hook?: Hook;
+  /** It can be a machine in the network of the server: that is for the host alone. */
+  mayBeInside: boolean;
   busy: boolean;
   error: string | undefined;
   onSave: (wanted: WantedHook) => void;
@@ -98,12 +101,14 @@ export function HookForm({
           ))}
         </div>
       )}
-      <Checkbox
-        label="It may be a machine in a private network"
-        hint="Such as 192.168.1.20. Without this, only addresses on the internet are called."
-        checked={inside}
-        onChange={(e) => setInside(e.target.checked)}
-      />
+      {mayBeInside && (
+        <Checkbox
+          label="It may be a machine in a private network"
+          hint="Such as 192.168.1.20. Without this, only addresses on the internet are called."
+          checked={inside}
+          onChange={(e) => setInside(e.target.checked)}
+        />
+      )}
       {error && <Notice tone="danger">{error}</Notice>}
       <div className="flex flex-wrap gap-2">
         <PrimaryButton busy={busy} disabled={busy || nothing}>

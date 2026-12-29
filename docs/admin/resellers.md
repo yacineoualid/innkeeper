@@ -44,13 +44,16 @@ They sign in as before, and find **Your customers** beside their own projects: t
 | Add customers and projects, change them, suspend them, answer tickets | yes | yes | no |
 | Plans, the people of their customers, the name and look | yes | no | no |
 | Sales, [if they sell here](resellers-who-sell.md) | yes | no | no |
+| [Programs](programs.md#your-resellers-programs) and webhooks | yes | no | no |
 
 - **Plans** are theirs. They make as many as they like, each at most as large as you allow.
 - **They suspend** a project as you do, and only they let it go on. If you have suspended one, only you do. Both can be so at the same time.
 - **They can look as one of their customers.** Their customer sees who did, as with you.
 - **Many domains at once**: a [new address, or another record](domains.md#the-same-change-in-many-domains), in all that they tick.
 
-They never see your servers, your other customers, your plans, your sales, or the audit log. Reports about a website below them come to you, as you are the one with the server. Domains that you register, moves from other servers, and keys for programs are not for resellers yet.
+They never see your servers, your other customers, your plans, your sales, or the audit log. Reports about a website below them come to you, as you are the one with the server. Domains that you register, and moves from other servers, are not for resellers yet.
+
+**Their programs** can work with Innkeeper as yours do, such as [a WHMCS of their own](whmcs.md#for-a-reseller). They reach the reseller's customers alone ([more](programs.md#your-resellers-programs)).
 
 **You see and can do everything**, also with their customers. On the page **Customers**, each has the name of whoever looks after them.
 

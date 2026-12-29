@@ -73,7 +73,21 @@ var scoped = []optionsv1.Names{
 	optionsv1.Names_NAMES_DATABASE, optionsv1.Names_NAMES_DATABASE_USER, optionsv1.Names_NAMES_SSH_KEY, optionsv1.Names_NAMES_BACKUP,
 	optionsv1.Names_NAMES_CUSTOMER, optionsv1.Names_NAMES_INVITATION, optionsv1.Names_NAMES_ZONE, optionsv1.Names_NAMES_MAIL_DOMAIN, optionsv1.Names_NAMES_MAILBOX,
 	optionsv1.Names_NAMES_PROGRAM, optionsv1.Names_NAMES_FTP_ACCOUNT, optionsv1.Names_NAMES_RESELLER, optionsv1.Names_NAMES_PLAN, optionsv1.Names_NAMES_BRAND,
-	optionsv1.Names_NAMES_TICKET, optionsv1.Names_NAMES_TICKET_MESSAGE,
+	optionsv1.Names_NAMES_TICKET, optionsv1.Names_NAMES_TICKET_MESSAGE, optionsv1.Names_NAMES_HOOK, optionsv1.Names_NAMES_DELIVERY,
+}
+
+// forResellersAlone reports whether a method is about something that nobody has but the host and resellers, such as a
+// webhook, although a customer's owner has its permission.
+func (m method) forResellersAlone() bool {
+	has := func(n optionsv1.Names) bool { return slices.Contains(m.names, n) }
+	others := func(n optionsv1.Names) bool { return n != optionsv1.Names_NAMES_RESELLER && slices.Contains(scoped, n) }
+	switch {
+	case !m.forAll || m.rule.Own:
+		return false
+	case has(optionsv1.Names_NAMES_HOOK), has(optionsv1.Names_NAMES_DELIVERY), has(optionsv1.Names_NAMES_PROGRAM) && has(optionsv1.Names_NAMES_PROJECT):
+		return true
+	}
+	return has(optionsv1.Names_NAMES_RESELLER) && !slices.ContainsFunc(m.names, others)
 }
 
 // about reports whether a method is about a project or something in one, or
@@ -266,8 +280,23 @@ func (h *hotel) project(name string, node, customer, place uuid.UUID) things {
 	t[optionsv1.Names_NAMES_MAILBOX] = h.one(`INSERT INTO mailboxes (domain_id, name, size_bytes, created_at) VALUES ($1, 'anna', 1073741824, now()) RETURNING id`, m).String()
 	program := h.one(`INSERT INTO users (email, name, webauthn_handle, program) VALUES ($1, 'Robot', $2, true) RETURNING id`, name+"@program.invalid", []byte("program-"+name))
 	t[optionsv1.Names_NAMES_PROGRAM] = h.one(`INSERT INTO programs (id, customer_id, may, created_at) VALUES ($1, $2, '{}', now()) RETURNING id`, program, customer).String()
+	h.webhook(t, name, nil)
 	h.one(`INSERT INTO alerts (kind, subject, node_id, account_id, grave, summary, began_at) VALUES ('project', $1, $2, $3, true, 'it is full', now()) RETURNING id`, name, node, p)
 	return t
+}
+
+// webhook adds one of a reseller's, or with nil of the host's, and something that was sent there.
+func (h *hotel) webhook(t things, name string, reseller *uuid.UUID) {
+	h.t.Helper()
+	id := uuid.New()
+	sealed, err := h.keyring.Seal(bytes.Repeat([]byte{3}, 32), []byte("webhook secret "+id.String()))
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	// Nothing answers there, and nothing is asked: it is this machine.
+	h.one(`INSERT INTO hooks (id, name, url, secret, reseller_id, created_at) VALUES ($1, $2, 'https://127.0.0.1:1/', $3, $4, now()) RETURNING id`, id, name+"s webhook", sealed, reseller)
+	t[optionsv1.Names_NAMES_HOOK] = id.String()
+	t[optionsv1.Names_NAMES_DELIVERY] = h.one(`INSERT INTO hook_deliveries (hook_id, created_at, state, problem) VALUES ($1, now(), 'failed', 'x') RETURNING id`, id).String()
 }
 
 type answer struct {
@@ -429,6 +458,10 @@ func TestStrangers(t *testing.T) {
 			about++
 			gone := h.call("anna", m, request(t, m, m.ways(nothing())[0]))
 			for who, th := range map[string]things{"anna": berts, "nobody": berts, "gus": berts2} {
+				if m.forResellersAlone() {
+					th = maps.Clone(th)
+					th[optionsv1.Names_NAMES_RESELLER] = uuid.NewString()
+				}
 				for _, way := range m.ways(th) {
 					a := h.call(who, m, request(t, m, way))
 					if a.code != "not_found" || a.message != notYours {
@@ -499,7 +532,7 @@ func suspendedProject(t *testing.T, kind string) {
 	slices.SortStableFunc(ms, func(a, b method) int { return strings.Compare(b.rule.Permission, a.rule.Permission) })
 	refused, read := 0, 0
 	for _, m := range ms {
-		if !m.forAll || !m.about() {
+		if !m.forAll || !m.about() || m.forResellersAlone() {
 			continue
 		}
 		for _, way := range m.ways(berts) {
@@ -571,6 +604,12 @@ func TestOneIsLetIn(t *testing.T) {
 			})
 			for _, m := range ms {
 				if !m.forAll {
+					continue
+				}
+				if m.forResellersAlone() {
+					if a := h.call(who, m, request(t, m, berts)); !a.refused() {
+						t.Errorf("%s, for resellers, = %+v", m.name(), a)
+					}
 					continue
 				}
 				for _, way := range m.ways(berts) {
@@ -697,6 +736,10 @@ func TestLook(t *testing.T) {
 		}
 		switch {
 		case m.rule.Permission == "":
+		case m.forResellersAlone():
+			if !a.refused() {
+				t.Errorf("%s, for resellers, = %+v", m.name(), a)
+			}
 		case m.rule.Permission != auth.PermHostingRead:
 			if a.code != "permission_denied" || a.message != notRole {
 				t.Errorf("%s = %+v, want that the role does not allow it", m.name(), a)

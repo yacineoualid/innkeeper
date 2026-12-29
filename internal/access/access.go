@@ -113,9 +113,23 @@ func (s *Service) ScopeOf(ctx context.Context, kind optionsv1.Names, id uuid.UUI
 			return scope, false, nil // the host's staff answer it
 		}
 	case optionsv1.Names_NAMES_PROGRAM:
-		var customer *uuid.UUID
-		if customer, err = q.ProgramScope(ctx, id); customer != nil {
-			scope = auth.InCustomer(*customer)
+		var of db.ProgramScopeRow
+		switch of, err = q.ProgramScope(ctx, id); {
+		case of.OfReseller:
+			scope = auth.OfReseller(*of.CustomerID)
+		case of.CustomerID != nil:
+			scope = auth.InCustomer(*of.CustomerID)
+		case err == nil:
+			return scope, false, nil // the host's
+		}
+	case optionsv1.Names_NAMES_HOOK, optionsv1.Names_NAMES_DELIVERY:
+		who := q.ResellerOfHook
+		if kind == optionsv1.Names_NAMES_DELIVERY {
+			who = q.ResellerOfDelivery
+		}
+		var of *uuid.UUID
+		if of, err = who(ctx, id); of != nil {
+			scope = auth.OfReseller(*of)
 		} else if err == nil {
 			return scope, false, nil // the host's
 		}

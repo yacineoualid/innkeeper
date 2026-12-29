@@ -36,7 +36,7 @@ const books = create(HookSchema, {
   workedAt: when,
 });
 
-function show(hooks: Hook[]) {
+function show(hooks: Hook[], resellerId?: string) {
   const calls: [string, unknown][] = [];
   const heard =
     <T,>(name: string, answer: T) =>
@@ -57,7 +57,7 @@ function show(hooks: Hook[]) {
   });
   renderWithApi(
     <StepUpProvider>
-      <Hooks />
+      <Hooks resellerId={resellerId} />
     </StepUpProvider>,
     createRouterTransport(({ service }) => {
       service(HookService, {
@@ -101,6 +101,22 @@ describe("webhooks", () => {
     ]);
     fireEvent.click(screen.getByRole("button", { name: "I have it" }));
     expect(screen.queryByLabelText("Secret")).toBeNull();
+  });
+
+  it("calls only the internet for a reseller", async () => {
+    const calls = show([books], "agency");
+    fireEvent.click(await screen.findByRole("button", { name: "Change…: Books" }));
+    expect(screen.queryByLabelText("It may be a machine in a private network")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(screen.getByRole("button", { name: "Make a webhook…" }));
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Shop" } });
+    fireEvent.change(screen.getByLabelText("Address"), {
+      target: { value: "https://shop.example.com/in" },
+    });
+    expect(screen.queryByLabelText("It may be a machine in a private network")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Make it, with a secret" }));
+    expect(await screen.findByLabelText("Secret")).toBeVisible();
+    expect(calls[0]).toMatchObject(["create", { resellerId: "agency", inside: false }]);
   });
 
   it("asks for everything if nobody chooses", async () => {

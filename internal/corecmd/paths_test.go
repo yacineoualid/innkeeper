@@ -252,7 +252,7 @@ func TestEveryPath(t *testing.T) {
 			as = strings.ReplaceAll(as, "{"+string(f.Name())+"}", id)
 			path = strings.ReplaceAll(path, "{"+string(f.Name())+"}", "{"+f.JSONName()+"}")
 		}
-		area, level, _, _ := auth.Needs(m.desc)
+		area, level, _ := auth.Needs(m.desc)
 		if got := h.path("nothing", verb, as, ""); got.status != http.StatusForbidden || !strings.Contains(got.body, `it needs \"`+level.String()+`\" for `+area.Name) {
 			t.Errorf("%s %s: %d %.200s", verb, as, got.status, got.body)
 		}

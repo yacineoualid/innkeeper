@@ -17,6 +17,7 @@ service EventService {
   rpc ReadEvents(ReadEventsRequest) returns (ReadEventsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "customers.read";
+    option (innkeeper.options.v1.resellers) = true;
     option (innkeeper.options.v1.program) = {
       area: "events"
       get: "/events"
@@ -28,48 +29,48 @@ service EventService {
 service HookService {
   rpc ListHooks(ListHooksRequest) returns (ListHooksResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
-    option (innkeeper.options.v1.permission) = "staff.manage";
+    option (innkeeper.options.v1.permission) = "programs.manage";
   }
   // CreateHook adds an address, and returns the secret with which it can tell that
   // it was Innkeeper that called.
   rpc CreateHook(CreateHookRequest) returns (CreateHookResponse) {
-    option (innkeeper.options.v1.permission) = "staff.manage";
+    option (innkeeper.options.v1.permission) = "programs.manage";
     option (innkeeper.options.v1.step_up) = true;
   }
   rpc ChangeHook(ChangeHookRequest) returns (ChangeHookResponse) {
-    option (innkeeper.options.v1.permission) = "staff.manage";
+    option (innkeeper.options.v1.permission) = "programs.manage";
     option (innkeeper.options.v1.step_up) = true;
   }
   // NewHookSecret gives it another secret. For a day, the old one counts, too.
   rpc NewHookSecret(NewHookSecretRequest) returns (NewHookSecretResponse) {
-    option (innkeeper.options.v1.permission) = "staff.manage";
+    option (innkeeper.options.v1.permission) = "programs.manage";
     option (innkeeper.options.v1.step_up) = true;
   }
   // StopHook sends nothing more there until somebody lets it go on.
   rpc StopHook(StopHookRequest) returns (StopHookResponse) {
-    option (innkeeper.options.v1.permission) = "staff.manage";
+    option (innkeeper.options.v1.permission) = "programs.manage";
   }
   // LetHookGoOn is the way back, also if Innkeeper stopped it. What still waited
   // goes out. What happened in between does not.
   rpc LetHookGoOn(LetHookGoOnRequest) returns (LetHookGoOnResponse) {
-    option (innkeeper.options.v1.permission) = "staff.manage";
+    option (innkeeper.options.v1.permission) = "programs.manage";
   }
   rpc RemoveHook(RemoveHookRequest) returns (RemoveHookResponse) {
-    option (innkeeper.options.v1.permission) = "staff.manage";
+    option (innkeeper.options.v1.permission) = "programs.manage";
   }
   // ListDeliveries returns what was sent to an address in the last 30 days, the
   // newest first.
   rpc ListDeliveries(ListDeliveriesRequest) returns (ListDeliveriesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
-    option (innkeeper.options.v1.permission) = "staff.manage";
+    option (innkeeper.options.v1.permission) = "programs.manage";
   }
   // TryHook sends an event that says that it is a trial, and waits for the answer.
   rpc TryHook(TryHookRequest) returns (TryHookResponse) {
-    option (innkeeper.options.v1.permission) = "staff.manage";
+    option (innkeeper.options.v1.permission) = "programs.manage";
   }
   // SendAgain sends one more time what was sent before, and waits for the answer.
   rpc SendAgain(SendAgainRequest) returns (SendAgainResponse) {
-    option (innkeeper.options.v1.permission) = "staff.manage";
+    option (innkeeper.options.v1.permission) = "programs.manage";
   }
 }
 
@@ -109,6 +110,9 @@ message ReadEventsRequest {
   string after = 1 [(innkeeper.options.v1.names) = NAMES_PART];
   // How many at most: up to 1000, and 100 if you do not say.
   uint32 most = 2;
+  // Only what the customers of this reseller have to do with, and what they sell. Empty for the host. For a
+  // reseller's program, it is the reseller without that.
+  string reseller_id = 3 [(innkeeper.options.v1.names) = NAMES_RESELLER];
 }
 
 message ReadEventsResponse {
@@ -162,7 +166,10 @@ enum HookStop {
   HOOK_STOP_GONE = 3;
 }
 
-message ListHooksRequest {}
+message ListHooksRequest {
+  // Whose; empty for the host's.
+  string reseller_id = 1 [(innkeeper.options.v1.names) = NAMES_RESELLER];
+}
 
 message ListHooksResponse {
   repeated Hook hooks = 1;
@@ -177,7 +184,10 @@ message CreateHookRequest {
   // With https.
   string url = 2;
   repeated string types = 3;
+  // Only for one of the host's.
   bool inside = 4;
+  // Whose; empty for the host's.
+  string reseller_id = 5 [(innkeeper.options.v1.names) = NAMES_RESELLER];
 }
 
 message CreateHookResponse {
@@ -187,7 +197,7 @@ message CreateHookResponse {
 }
 
 message ChangeHookRequest {
-  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_HOOK];
   string name = 2;
   string url = 3;
   repeated string types = 4;
@@ -199,7 +209,7 @@ message ChangeHookResponse {
 }
 
 message NewHookSecretRequest {
-  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_HOOK];
 }
 
 message NewHookSecretResponse {
@@ -209,7 +219,7 @@ message NewHookSecretResponse {
 }
 
 message StopHookRequest {
-  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_HOOK];
 }
 
 message StopHookResponse {
@@ -217,7 +227,7 @@ message StopHookResponse {
 }
 
 message LetHookGoOnRequest {
-  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_HOOK];
 }
 
 message LetHookGoOnResponse {
@@ -225,7 +235,7 @@ message LetHookGoOnResponse {
 }
 
 message RemoveHookRequest {
-  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_HOOK];
 }
 
 message RemoveHookResponse {}
@@ -260,7 +270,7 @@ message Delivery {
 }
 
 message ListDeliveriesRequest {
-  string hook_id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string hook_id = 1 [(innkeeper.options.v1.names) = NAMES_HOOK];
   // Only what did not arrive.
   bool only_failed = 2;
   // Begins at 0.
@@ -273,7 +283,7 @@ message ListDeliveriesResponse {
 }
 
 message TryHookRequest {
-  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_HOOK];
 }
 
 message TryHookResponse {
@@ -282,7 +292,7 @@ message TryHookResponse {
 
 message SendAgainRequest {
   // Of the delivery.
-  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_DELIVERY];
 }
 
 message SendAgainResponse {

@@ -46,12 +46,12 @@ FROM resellers r LEFT JOIN reseller_plans p ON p.id = r.plan_id WHERE r.organiza
 -- name: FirmsWith :many
 -- The firms of resellers in which somebody works, and with which a customer has to do: they buy from it, or
 -- have bills of it.
-SELECT s.id, m.organization_id AS reseller_id, m.role FROM sellers s JOIN memberships m ON m.organization_id = s.reseller_id AND m.user_id = @user_id
+SELECT s.id, m.reseller_id, m.role FROM sellers s JOIN people_of_resellers m ON m.reseller_id = s.reseller_id AND m.user_id = @user_id
 WHERE s.id = seller_of_customer(@customer_id::uuid) OR EXISTS (SELECT 1 FROM invoices i WHERE i.customer_id = @customer_id::uuid AND i.seller_id = s.id);
 
 -- name: RoleInFirm :one
 -- What somebody is in the reseller who sells here as a firm, also if that one is none any more.
-SELECT m.role FROM sellers s JOIN memberships m ON m.organization_id = s.reseller_id AND m.user_id = @user_id WHERE s.reseller_id = @reseller_id::uuid;
+SELECT m.role FROM sellers s JOIN people_of_resellers m ON m.reseller_id = s.reseller_id AND m.user_id = @user_id WHERE s.reseller_id = @reseller_id::uuid;
 
 -- name: StillBuys :one
 -- What keeps a customer with the firm from which they buy; empty for nothing.

@@ -44,7 +44,7 @@ UNION ALL
 SELECT m.role, 'reseller' AS in_what, EXISTS (SELECT 1 FROM suspensions s WHERE s.account_id = a.id AND s.kind <> 'reseller')::boolean AS suspended,
     EXISTS (SELECT 1 FROM suspensions s WHERE s.account_id = a.id AND s.kind IN ('staff', 'fraud'))::boolean AS by_staff FROM hosting_accounts a
 JOIN organizations c ON c.id = a.customer_id
-JOIN memberships m ON m.organization_id = c.reseller_id AND m.user_id = @user_id
+JOIN people_of_resellers m ON m.reseller_id = c.reseller_id AND m.user_id = @user_id
 WHERE a.id = @account_id;
 
 -- name: ResellerIsStopped :one
@@ -58,12 +58,12 @@ SELECT EXISTS (SELECT 1 FROM suspensions WHERE account_id = @account_id AND kind
 -- name: RolesInCustomer :one
 -- What somebody is in a customer, and in the reseller who looks after it; empty for nothing.
 SELECT coalesce((SELECT m.role FROM memberships m WHERE m.organization_id = o.id AND m.user_id = @user_id), '')::text AS in_customer,
-    coalesce((SELECT m.role FROM memberships m WHERE m.organization_id = o.reseller_id AND m.user_id = @user_id), '')::text AS in_reseller
+    coalesce((SELECT m.role FROM people_of_resellers m WHERE m.reseller_id = o.reseller_id AND m.user_id = @user_id), '')::text AS in_reseller
 FROM organizations o WHERE o.id = @customer_id AND o.kind = 'customer';
 
 -- name: RoleInReseller :one
-SELECT m.role FROM memberships m JOIN resellers r ON r.organization_id = m.organization_id
-WHERE m.organization_id = @reseller_id AND m.user_id = @user_id;
+SELECT m.role FROM people_of_resellers m JOIN resellers r ON r.organization_id = m.reseller_id
+WHERE m.reseller_id = @reseller_id AND m.user_id = @user_id;
 
 -- name: SuspendedByHost :one
 -- As before, for the reseller: their own reason does not hold them up.
@@ -81,6 +81,12 @@ SELECT (o.reseller_id IS NOT DISTINCT FROM (SELECT s.reseller_id FROM sellers s 
     OR EXISTS (SELECT 1 FROM subscriptions s WHERE s.customer_id = o.id) OR EXISTS (SELECT 1 FROM invoices i WHERE i.customer_id = o.id))::boolean AS buys
 FROM organizations o
 WHERE o.kind = 'customer' AND (o.id = @customer_id::uuid OR o.id = (SELECT a.customer_id FROM hosting_accounts a WHERE a.id = @project_id::uuid));
+
+-- name: ResellerOfHook :one
+SELECT reseller_id FROM hooks WHERE id = @id;
+
+-- name: ResellerOfDelivery :one
+SELECT k.reseller_id FROM hook_deliveries d JOIN hooks k ON k.id = d.hook_id WHERE d.id = @id;
 
 -- name: ResellerOfPlan :one
 SELECT reseller_id FROM plans WHERE id = @id;

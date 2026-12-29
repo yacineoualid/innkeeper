@@ -92,7 +92,9 @@ func SellerFrom(ctx context.Context) (uuid.UUID, bool) {
 }
 
 // ofSeller reports whether things of a kind belong to one firm, or are one.
-func ofSeller(kind optionsv1.Names) bool { return kind >= optionsv1.Names_NAMES_SELLER }
+func ofSeller(kind optionsv1.Names) bool {
+	return kind >= optionsv1.Names_NAMES_SELLER && kind <= optionsv1.Names_NAMES_MOVEMENT
+}
 
 // ofBuyer reports whether they belong to somebody who buys from one. Whoever changes a site does not ask who
 // sells it, so that these count for methods about sales alone.

@@ -49,6 +49,8 @@ On the page of a customer, choose **Take them over…**, or tick several on the 
 - nobody writes a bill or a credit note in the reseller's name. What was still to be paid, or was paid for a time to come, is between those two;
 - each customer gets one email: that you look after them from now on, what has ended, and that you will say what it costs. **Do that**, as nobody bills them until you give them a product of yours.
 
+**If the reseller sells in a program of their own**, such as [WHMCS](whmcs.md#for-a-reseller), it is the same: tick it, and what that program sold here is yours to look after. It finds nothing of these customers any more.
+
 If they knew the panel by the name of the reseller, they [need new passkeys](brands.md#give-a-customer-another-brand).
 
 **Whoever has no customers any more can stop being a reseller.** Their firm stays, as the law wants its books kept for years. Their owners still sign in, find **What you sold**, and can take the books along. So such a customer cannot be removed.
@@ -88,4 +90,4 @@ The guide [Your first sale](first-sale.md) is written for hosts. Steps 3 to 7 ar
 - **If your host takes a customer over**, what they had from you ends on that day. Their bills stay in your books. If they have paid you for a time to come, give that back: open the bill, and **take a part of it back**. They do not find you in their panel any more, so write to them yourself.
 - **If you give it up**, you still sign in, and find your bills and books under **What you sold**. Keep them for as long as your country says.
 
-Programs with keys of your own, such as another billing program, come with a later version.
+**Programs of yours** can work with it: one for the books that fetches your bills, or a billing program that you have already. See [Your resellers' programs](programs.md#your-resellers-programs).

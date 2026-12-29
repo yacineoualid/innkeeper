@@ -46,8 +46,11 @@ export interface Call extends Operation {
   path: string;
 }
 
+/** Whose program is to call something. */
+export type Whose = "host" | "reseller" | "customer";
+
 /** The calls by area, in the order of their paths, as far as they are for somebody and fit a search. */
-export function callsOf(doc: Document, whose: "host" | "customer", search = "") {
+export function callsOf(doc: Document, whose: Whose, search = "") {
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
   const all = Object.entries(doc.paths).flatMap(([path, verbs]) =>
     Object.entries(verbs).map(([verb, o]): Call => ({ ...o, verb: verb.toUpperCase(), path })),

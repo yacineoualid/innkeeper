@@ -12,17 +12,22 @@ UPDATE happenings h SET n = new.n FROM (
 ) new WHERE h.seq = new.seq RETURNING h.n;
 
 -- name: DeliverHappenings :execrows
--- Each address that wants to hear of them gets what has these numbers. What resellers sell is not for the host.
+-- Each address that wants to hear of them gets what has these numbers. What resellers sell is not for the host, and
+-- a reseller hears of what is theirs.
 INSERT INTO hook_deliveries (hook_id, happening_id, created_at, next_at)
 SELECT k.id, h.id, @now, @now::timestamptz FROM hooks k JOIN happenings h ON k.kinds = '{}' OR h.kind = ANY (k.kinds)
 WHERE k.stopped_at IS NULL AND h.n = ANY (@numbers::bigint[])
-    AND NOT EXISTS (SELECT 1 FROM sellers s WHERE s.id = h.seller_id AND s.reseller_id IS NOT NULL);
+    AND CASE WHEN k.reseller_id IS NULL THEN NOT EXISTS (SELECT 1 FROM sellers s WHERE s.id = h.seller_id AND s.reseller_id IS NOT NULL)
+        ELSE h.reseller_id = k.reseller_id AND (SELECT s.customers FROM program_settings s) END;
 
 -- name: GetHappening :one
 SELECT * FROM happenings WHERE id = @id AND n IS NOT NULL;
 
 -- name: ListHappenings :many
-SELECT * FROM happenings h WHERE h.n > @after::bigint AND NOT EXISTS (SELECT 1 FROM sellers s WHERE s.id = h.seller_id AND s.reseller_id IS NOT NULL)
+-- Those of the host, or of a reseller.
+SELECT * FROM happenings h WHERE h.n > @after::bigint
+    AND CASE WHEN sqlc.narg('reseller_id')::uuid IS NULL THEN NOT EXISTS (SELECT 1 FROM sellers s WHERE s.id = h.seller_id AND s.reseller_id IS NOT NULL)
+        ELSE h.reseller_id = sqlc.narg('reseller_id') END
 ORDER BY h.n LIMIT @most;
 
 -- name: ForgetHappenings :exec
@@ -33,10 +38,10 @@ DELETE FROM happenings WHERE at < @before::timestamptz AND n < (SELECT max(n) FR
 DELETE FROM hook_deliveries WHERE happening_id IS NULL AND created_at < @before;
 
 -- name: InsertHook :one
-INSERT INTO hooks (id, name, url, kinds, inside, secret, created_by, created_at) VALUES (@id, @name, @url, @kinds, @inside, @secret, @created_by, @now) RETURNING *;
+INSERT INTO hooks (id, name, url, kinds, inside, reseller_id, secret, created_by, created_at) VALUES (@id, @name, @url, @kinds, @inside, sqlc.narg('reseller_id'), @secret, @created_by, @now) RETURNING *;
 
 -- name: CountHooks :one
-SELECT count(*) FROM hooks;
+SELECT count(*) FROM hooks WHERE reseller_id IS NOT DISTINCT FROM sqlc.narg('reseller_id')::uuid;
 
 -- name: GetHook :one
 SELECT * FROM hooks WHERE id = @id;
@@ -45,10 +50,12 @@ SELECT * FROM hooks WHERE id = @id;
 SELECT * FROM hooks WHERE id = @id FOR UPDATE;
 
 -- name: ListHooks :many
+-- Those of the host or of a reseller, or one.
 SELECT sqlc.embed(k), coalesce(u.name, '')::text AS maker,
     (SELECT count(*) FROM hook_deliveries d WHERE d.hook_id = k.id AND d.state = 'waits') AS waiting,
     (SELECT count(*) FROM hook_deliveries d WHERE d.hook_id = k.id AND d.state = 'failed' AND d.happening_id IS NOT NULL) AS failed
-FROM hooks k LEFT JOIN users u ON u.id = k.created_by ORDER BY lower(k.name);
+FROM hooks k LEFT JOIN users u ON u.id = k.created_by
+WHERE CASE WHEN sqlc.narg('id')::uuid IS NOT NULL THEN k.id = sqlc.narg('id') ELSE k.reseller_id IS NOT DISTINCT FROM sqlc.narg('reseller_id')::uuid END ORDER BY lower(k.name);
 
 -- name: ChangeHook :exec
 -- Another address may well work: it gets its next try at once.
@@ -67,6 +74,9 @@ UPDATE hooks SET stopped_at = NULL, stopped_for = '', failing_since = NULL, fail
 
 -- name: RemoveHook :exec
 DELETE FROM hooks WHERE id = @id;
+
+-- name: RemoveHooksOfReseller :exec
+DELETE FROM hooks WHERE reseller_id = @reseller_id::uuid;
 
 -- name: HooksWithWork :many
 SELECT k.id FROM hooks k WHERE k.stopped_at IS NULL AND (k.pause_until IS NULL OR k.pause_until <= @now::timestamptz)

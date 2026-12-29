@@ -130,8 +130,10 @@ message ProgramOfOthers {
 }
 
 message ListProgramsRequest {
-  // Empty for the host's programs.
+  // Those of a customer, for what is their own. Empty for the host's programs.
   string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  // Those of a reseller, for what they look after here.
+  string reseller_id = 2 [(innkeeper.options.v1.names) = NAMES_RESELLER];
 }
 
 message ListProgramsResponse {
@@ -162,7 +164,7 @@ message KeyLife {
 }
 
 message CreateProgramRequest {
-  // Empty for one of the host's.
+  // Whose it is, for what is their own. Empty for one of the host's.
   string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
   string name = 2;
   repeated May may = 3;
@@ -170,6 +172,9 @@ message CreateProgramRequest {
   string project_id = 4 [(innkeeper.options.v1.names) = NAMES_PART];
   repeated string only_from = 5;
   KeyLife key_life = 6;
+  // The reseller whose it is, for what they look after here (ADR-0069): it does with their customers what
+  // their owners can, as far as it is ticked.
+  string reseller_id = 7 [(innkeeper.options.v1.names) = NAMES_RESELLER];
 }
 
 message CreateProgramResponse {

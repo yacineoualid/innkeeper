@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: AGPL-3.0-only
--- What a program of the host's sells of what runs here (ADR-0065).
+-- What a program of the host's, or of a reseller's, sells of what runs here (ADR-0065, ADR-0069).
 
 -- name: ElsewhereServices :many
 -- The projects that a program looks after and that are there, or one of them: with what they
@@ -68,7 +68,7 @@ UPDATE users u SET email = @email, email_confirmed_at = NULL WHERE u.id = @id AN
 SELECT EXISTS (SELECT 1 FROM memberships WHERE organization_id = @organization_id AND user_id = @user_id);
 
 -- name: CustomerNameTaken :one
-SELECT EXISTS (SELECT 1 FROM organizations WHERE kind = 'customer' AND lower(name) = lower(@name::text));
+SELECT EXISTS (SELECT 1 FROM organizations WHERE kind = 'customer' AND reseller_id IS NOT DISTINCT FROM sqlc.narg('reseller_id')::uuid AND lower(name) = lower(@name::text));
 
 -- name: OwnerOfCustomer :one
 -- The person with an address who is an owner of a customer.
@@ -115,13 +115,12 @@ LEFT JOIN organizations o ON o.id = a.customer_id
 WHERE e.program_id = @program_id ORDER BY a.name;
 
 -- name: ListFreeProjects :many
--- Projects that no program looks after and nobody pays for here. Those of resellers' customers are
--- not the host's to sell.
+-- Projects of the host's customers, or of a reseller's, that no program looks after and nobody pays for here.
 SELECT a.id, a.name, COALESCE(o.name, '')::text AS customer_name,
     COALESCE((SELECT d.name FROM site_domains d JOIN sites s ON s.id = d.site_id WHERE s.account_id = a.id AND s.removed_at IS NULL AND d.is_primary ORDER BY s.created_at, s.id LIMIT 1), '')::text AS domain,
     COALESCE((SELECT v.host FROM moves m JOIN old_servers v ON v.id = m.old_server_id WHERE m.account_id = a.id ORDER BY m.created_at DESC LIMIT 1), '')::text AS old_server
 FROM hosting_accounts a LEFT JOIN organizations o ON o.id = a.customer_id
-WHERE a.removed_at IS NULL AND a.leaving_since IS NULL AND a.subscription_id IS NULL AND o.reseller_id IS NULL
+WHERE a.removed_at IS NULL AND a.leaving_since IS NULL AND a.subscription_id IS NULL AND o.reseller_id IS NOT DISTINCT FROM sqlc.narg('reseller_id')::uuid
     AND NOT EXISTS (SELECT 1 FROM elsewhere_services e WHERE e.project_id = a.id)
 ORDER BY a.name;
 
@@ -130,22 +129,44 @@ ORDER BY a.name;
 INSERT INTO elsewhere_services (project_id, program_id, created_at, given_at, given_by)
 SELECT a.id, @program_id, @now::timestamptz, @now, @given_by::uuid FROM hosting_accounts a
 WHERE a.id = ANY (@projects::uuid[]) AND a.removed_at IS NULL AND a.leaving_since IS NULL AND a.subscription_id IS NULL
-    AND NOT EXISTS (SELECT 1 FROM organizations o WHERE o.id = a.customer_id AND o.reseller_id IS NOT NULL)
+    AND (SELECT o.reseller_id FROM organizations o WHERE o.id = a.customer_id) IS NOT DISTINCT FROM sqlc.narg('reseller_id')::uuid
 ON CONFLICT (project_id) DO NOTHING RETURNING project_id;
 
 -- name: TakeElsewhere :execrows
 DELETE FROM elsewhere_services WHERE project_id = @project_id AND program_id = @program_id;
 
 -- name: KeepSuspended :exec
--- What a program suspended stays so when it does not look after it any more, for the staff to
--- decide. A nil project is all of the program's.
+-- What a program suspended stays so when it does not look after it any more, for whoever has the program to
+-- decide: the staff, or the reseller. A nil project is all of the program's.
 WITH gone AS (
     DELETE FROM suspensions s USING elsewhere_services e
     WHERE e.program_id = @program_id AND s.account_id = e.project_id AND s.kind = 'elsewhere' AND (sqlc.narg('project_id')::uuid IS NULL OR e.project_id = sqlc.narg('project_id'))
     RETURNING s.account_id, s.at, s.by, s.reason
 )
-INSERT INTO suspensions (account_id, kind, at, by, reason) SELECT account_id, 'staff', at, by, reason FROM gone
+INSERT INTO suspensions (account_id, kind, at, by, reason)
+SELECT account_id, CASE WHEN (SELECT p.of_reseller FROM programs p WHERE p.id = @program_id) THEN 'reseller' ELSE 'staff' END, at, by, reason FROM gone
 ON CONFLICT (account_id, kind) DO NOTHING;
+
+-- name: LeavePrograms :exec
+-- Projects that go to somebody else, whose programs these are not. What one of them suspended stays so, for whoever
+-- looks after it then: staff, or reseller.
+WITH gone AS (
+    DELETE FROM elsewhere_services e WHERE e.project_id = ANY (@projects::uuid[]) RETURNING e.project_id
+), reasons AS (
+    DELETE FROM suspensions s USING gone g WHERE s.account_id = g.project_id AND s.kind = 'elsewhere' RETURNING s.account_id, s.at, s.by, s.reason
+)
+INSERT INTO suspensions (account_id, kind, at, by, reason) SELECT account_id, @becomes::text, at, by, reason FROM reasons
+ON CONFLICT (account_id, kind) DO NOTHING;
+
+-- name: ForgetClient :exec
+-- A customer who goes to somebody else is no client of these programs any more, and whoever came from there has to
+-- sign in again.
+WITH links AS (
+    DELETE FROM sign_in_links l USING memberships m WHERE m.organization_id = @customer_id::uuid AND m.user_id = l.user_id
+), sessions AS (
+    UPDATE sessions s SET revoked_at = @now::timestamptz FROM memberships m WHERE m.organization_id = @customer_id AND m.user_id = s.user_id AND s.program_id IS NOT NULL AND s.revoked_at IS NULL
+)
+DELETE FROM elsewhere_clients c WHERE c.customer_id = @customer_id;
 
 -- name: ForgetElsewhere :exec
 DELETE FROM elsewhere_services WHERE program_id = @program_id;

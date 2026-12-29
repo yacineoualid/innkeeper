@@ -105,7 +105,7 @@ func (q *Queries) FeeIsPaid(ctx context.Context, id uuid.UUID) error {
 }
 
 const firmsWith = `-- name: FirmsWith :many
-SELECT s.id, m.organization_id AS reseller_id, m.role FROM sellers s JOIN memberships m ON m.organization_id = s.reseller_id AND m.user_id = $1
+SELECT s.id, m.reseller_id, m.role FROM sellers s JOIN people_of_resellers m ON m.reseller_id = s.reseller_id AND m.user_id = $1
 WHERE s.id = seller_of_customer($2::uuid) OR EXISTS (SELECT 1 FROM invoices i WHERE i.customer_id = $2::uuid AND i.seller_id = s.id)
 `
 
@@ -967,7 +967,7 @@ func (q *Queries) ProductWordsIn(ctx context.Context, language string) ([]Produc
 }
 
 const roleInFirm = `-- name: RoleInFirm :one
-SELECT m.role FROM sellers s JOIN memberships m ON m.organization_id = s.reseller_id AND m.user_id = $1 WHERE s.reseller_id = $2::uuid
+SELECT m.role FROM sellers s JOIN people_of_resellers m ON m.reseller_id = s.reseller_id AND m.user_id = $1 WHERE s.reseller_id = $2::uuid
 `
 
 type RoleInFirmParams struct {

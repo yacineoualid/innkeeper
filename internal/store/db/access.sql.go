@@ -185,6 +185,28 @@ func (q *Queries) ResellerOf(ctx context.Context, arg ResellerOfParams) (*uuid.U
 	return reseller_id, err
 }
 
+const resellerOfDelivery = `-- name: ResellerOfDelivery :one
+SELECT k.reseller_id FROM hook_deliveries d JOIN hooks k ON k.id = d.hook_id WHERE d.id = $1
+`
+
+func (q *Queries) ResellerOfDelivery(ctx context.Context, id uuid.UUID) (*uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, resellerOfDelivery, id)
+	var reseller_id *uuid.UUID
+	err := row.Scan(&reseller_id)
+	return reseller_id, err
+}
+
+const resellerOfHook = `-- name: ResellerOfHook :one
+SELECT reseller_id FROM hooks WHERE id = $1
+`
+
+func (q *Queries) ResellerOfHook(ctx context.Context, id uuid.UUID) (*uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, resellerOfHook, id)
+	var reseller_id *uuid.UUID
+	err := row.Scan(&reseller_id)
+	return reseller_id, err
+}
+
 const resellerOfPlan = `-- name: ResellerOfPlan :one
 SELECT reseller_id FROM plans WHERE id = $1
 `
@@ -197,8 +219,8 @@ func (q *Queries) ResellerOfPlan(ctx context.Context, id uuid.UUID) (*uuid.UUID,
 }
 
 const roleInReseller = `-- name: RoleInReseller :one
-SELECT m.role FROM memberships m JOIN resellers r ON r.organization_id = m.organization_id
-WHERE m.organization_id = $1 AND m.user_id = $2
+SELECT m.role FROM people_of_resellers m JOIN resellers r ON r.organization_id = m.reseller_id
+WHERE m.reseller_id = $1 AND m.user_id = $2
 `
 
 type RoleInResellerParams struct {
@@ -215,7 +237,7 @@ func (q *Queries) RoleInReseller(ctx context.Context, arg RoleInResellerParams) 
 
 const rolesInCustomer = `-- name: RolesInCustomer :one
 SELECT coalesce((SELECT m.role FROM memberships m WHERE m.organization_id = o.id AND m.user_id = $1), '')::text AS in_customer,
-    coalesce((SELECT m.role FROM memberships m WHERE m.organization_id = o.reseller_id AND m.user_id = $1), '')::text AS in_reseller
+    coalesce((SELECT m.role FROM people_of_resellers m WHERE m.reseller_id = o.reseller_id AND m.user_id = $1), '')::text AS in_reseller
 FROM organizations o WHERE o.id = $2 AND o.kind = 'customer'
 `
 
@@ -251,7 +273,7 @@ UNION ALL
 SELECT m.role, 'reseller' AS in_what, EXISTS (SELECT 1 FROM suspensions s WHERE s.account_id = a.id AND s.kind <> 'reseller')::boolean AS suspended,
     EXISTS (SELECT 1 FROM suspensions s WHERE s.account_id = a.id AND s.kind IN ('staff', 'fraud'))::boolean AS by_staff FROM hosting_accounts a
 JOIN organizations c ON c.id = a.customer_id
-JOIN memberships m ON m.organization_id = c.reseller_id AND m.user_id = $1
+JOIN people_of_resellers m ON m.reseller_id = c.reseller_id AND m.user_id = $1
 WHERE a.id = $2
 `
 

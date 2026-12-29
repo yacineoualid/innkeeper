@@ -132,7 +132,10 @@ func (s *Service) byKey(ctx context.Context, key string) (*auth.Principal, error
 		return nil, err
 	}
 	p := &auth.Principal{UserID: r.ID, Name: r.Name, Program: &auth.Program{Key: r.KeyID, May: map[string]auth.Level{}}}
-	if r.CustomerID != nil {
+	switch {
+	case r.OfReseller:
+		p.Program.Reseller, p.Program.Firm = *r.CustomerID, r.FirmID
+	case r.CustomerID != nil:
 		p.Program.Customer = *r.CustomerID
 	}
 	if r.ProjectID != nil {
@@ -196,6 +199,55 @@ func (s *Service) record(ctx context.Context, q *db.Queries, p *auth.Principal, 
 	return err
 }
 
+// whose says for whom programs are: for the host, with a customer for what is their own, or for what a reseller
+// looks after here.
+type whose struct {
+	customer   *uuid.UUID
+	ofReseller bool
+}
+
+func (w whose) where(project bool) auth.Where {
+	if w.ofReseller {
+		return auth.ForReseller
+	}
+	return auth.WhereOf(w.customer != nil, project)
+}
+
+func whoseIs(p db.Program) whose { return whose{p.CustomerID, p.OfReseller} }
+
+// whoseOf reads for whom the programs of a request are.
+func whoseOf(ctx context.Context, q *db.Queries, req interface {
+	GetCustomerId() string
+	GetResellerId() string
+},
+) (whose, error) {
+	if req.GetResellerId() == "" {
+		c, err := customerOf(ctx, q, req.GetCustomerId())
+		return whose{c, false}, err
+	}
+	if req.GetCustomerId() != "" {
+		return whose{}, connect.NewError(connect.CodeInvalidArgument, "say either a customer or a reseller")
+	}
+	r, err := uuid.Parse(req.GetResellerId())
+	if err == nil {
+		_, err = q.GetReseller(ctx, r)
+	}
+	if err != nil && (store.IsNotFound(err) || r == uuid.Nil) {
+		return whose{}, connect.NewError(connect.CodeNotFound, "no reseller has this ID")
+	}
+	return whose{&r, true}, err
+}
+
+// above reports whether somebody looks after a program from outside: the staff those of all others, and a reseller
+// those of their customers.
+func above(ctx context.Context, q *db.Queries, by *auth.Principal, p db.Program) (bool, error) {
+	if p.CustomerID == nil || by.Role != "" {
+		return p.CustomerID != nil, nil
+	}
+	r, err := q.RolesInCustomer(ctx, db.RolesInCustomerParams{CustomerID: *p.CustomerID, UserID: by.UserID})
+	return err == nil && r.InCustomer == "", err
+}
+
 // customerOf reads the ID of a customer in a request; nil for the host.
 func customerOf(ctx context.Context, q *db.Queries, id string) (*uuid.UUID, error) {
 	if id == "" {
@@ -213,19 +265,20 @@ func customerOf(ctx context.Context, q *db.Queries, id string) (*uuid.UUID, erro
 
 // ListPrograms implements the ProgramService.
 func (s *Service) ListPrograms(ctx context.Context, req *programv1.ListProgramsRequest) (*programv1.ListProgramsResponse, error) {
-	out, err := s.list(ctx, req.GetCustomerId())
+	out, err := s.list(ctx, req)
 	if err != nil {
 		return nil, s.fail(ctx, "list programs", err)
 	}
 	return out, nil
 }
 
-func (s *Service) list(ctx context.Context, of string) (*programv1.ListProgramsResponse, error) {
+func (s *Service) list(ctx context.Context, req *programv1.ListProgramsRequest) (*programv1.ListProgramsResponse, error) {
 	q := s.store.Queries()
-	customer, err := customerOf(ctx, q, of)
+	of, err := whoseOf(ctx, q, req)
 	if err != nil {
 		return nil, err
 	}
+	customer := of.customer
 	if _, err := caller(ctx, customer); err != nil {
 		return nil, err
 	}
@@ -236,15 +289,18 @@ func (s *Service) list(ctx context.Context, of string) (*programv1.ListProgramsR
 	if out.CustomersCan, err = q.CustomersHavePrograms(ctx); err != nil {
 		return nil, err
 	}
-	if out.Programs, err = s.messages(ctx, q, db.ListProgramsParams{CustomerID: customer, Now: s.cfg.Now()}); err != nil {
+	if out.Programs, err = s.messages(ctx, q, db.ListProgramsParams{CustomerID: customer, OfReseller: of.ofReseller, Now: s.cfg.Now()}); err != nil {
 		return nil, err
 	}
 	inProject := map[string]auth.Level{}
 	for _, a := range auth.ProgramAreas(auth.ForProject) {
 		inProject[a.ID] = a.Most
 	}
-	for _, a := range auth.ProgramAreas(auth.WhereOf(customer != nil, false)) {
+	for _, a := range auth.ProgramAreas(of.where(false)) {
 		out.Areas = append(out.Areas, &programv1.Area{Id: a.ID, Name: a.Name, About: a.About, All: a.All, Most: programv1.Level(a.Most), MostInProject: programv1.Level(inProject[a.ID])}) //nolint:gosec // one of three
+	}
+	if of.ofReseller {
+		return out, nil // one is for all of their customers
 	}
 	projects, err := q.ProjectsForPrograms(ctx, customer)
 	for _, p := range projects {
@@ -280,7 +336,7 @@ func (s *Service) messages(ctx context.Context, q *db.Queries, which db.ListProg
 		if err := json.Unmarshal(r.Program.May, &may); err != nil {
 			return nil, err
 		}
-		for _, a := range auth.ProgramAreas(auth.WhereOf(r.Program.CustomerID != nil, r.Program.ProjectID != nil)) {
+		for _, a := range auth.ProgramAreas(whoseIs(r.Program).where(r.Program.ProjectID != nil)) {
 			if l := may[a.ID]; l > 0 {
 				p.May = append(p.May, &programv1.May{Area: a.ID, Level: programv1.Level(l)}) //nolint:gosec // one of three
 			}
@@ -423,10 +479,11 @@ func (s *Service) CreateProgram(ctx context.Context, req *programv1.CreateProgra
 }
 
 func (s *Service) create(ctx context.Context, tx pgx.Tx, q *db.Queries, req *programv1.CreateProgramRequest) (*programv1.CreateProgramResponse, error) {
-	customer, err := customerOf(ctx, q, req.GetCustomerId())
+	of, err := whoseOf(ctx, q, req)
 	if err != nil {
 		return nil, err
 	}
+	customer := of.customer
 	by, err := caller(ctx, customer)
 	if err != nil {
 		return nil, err
@@ -455,7 +512,7 @@ func (s *Service) create(ctx context.Context, tx pgx.Tx, q *db.Queries, req *pro
 	if customer != nil {
 		most = mostOfCustomer
 	}
-	if n, err := q.CountPrograms(ctx, customer); err != nil {
+	if n, err := q.CountPrograms(ctx, db.CountProgramsParams{CustomerID: customer, OfReseller: of.ofReseller}); err != nil {
 		return nil, err
 	} else if n >= most {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Sprintf("there are %d programs already: remove one that nobody uses", most))
@@ -465,8 +522,11 @@ func (s *Service) create(ctx context.Context, tx pgx.Tx, q *db.Queries, req *pro
 	} else if taken {
 		return nil, errTaken
 	}
-	new := db.InsertProgramParams{ID: uuid.New(), CustomerID: customer, MadeBy: &by.UserID, Now: s.cfg.Now()}
+	new := db.InsertProgramParams{ID: uuid.New(), CustomerID: customer, OfReseller: of.ofReseller, MadeBy: &by.UserID, Now: s.cfg.Now()}
 	projectName := ""
+	if req.GetProjectId() != "" && of.ofReseller {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "it is for all of your customers: for one project, make one of theirs, on the customer's page")
+	}
 	if req.GetProjectId() != "" {
 		projects, err := q.ProjectsForPrograms(ctx, customer)
 		if err != nil {
@@ -478,7 +538,7 @@ func (s *Service) create(ctx context.Context, tx pgx.Tx, q *db.Queries, req *pro
 		}
 		new.ProjectID, projectName = &projects[i].ID, projects[i].Name
 	}
-	if new.May, err = ticked(req.GetMay(), auth.ProgramAreas(auth.WhereOf(customer != nil, new.ProjectID != nil))); err != nil {
+	if new.May, err = ticked(req.GetMay(), auth.ProgramAreas(of.where(new.ProjectID != nil))); err != nil {
 		return nil, err
 	}
 	from, err := networks(req.GetOnlyFrom())
@@ -505,7 +565,7 @@ func (s *Service) create(ctx context.Context, tx pgx.Tx, q *db.Queries, req *pro
 	if err := s.record(ctx, q, by, audit.ActionProgramCreated, new.ID, details); err != nil {
 		return nil, err
 	}
-	_, err = s.cfg.Tell(ctx, tx, q, customer, "A key for the program “"+name+"”", s.newKeyText(by.Name, out.Program, customer != nil))
+	_, err = s.cfg.Tell(ctx, tx, q, customer, "A key for the program “"+name+"”", s.newKeyText(by.Name, out.Program, of))
 	return out, err
 }
 
@@ -548,7 +608,7 @@ func (s *Service) ChangeProgram(ctx context.Context, req *programv1.ChangeProgra
 		} else if taken {
 			return errTaken
 		}
-		may, err := ticked(req.GetMay(), auth.ProgramAreas(auth.WhereOf(r.Program.CustomerID != nil, r.Program.ProjectID != nil)))
+		may, err := ticked(req.GetMay(), auth.ProgramAreas(whoseIs(r.Program).where(r.Program.ProjectID != nil)))
 		if err != nil {
 			return err
 		}
@@ -586,7 +646,7 @@ func (s *Service) AddKey(ctx context.Context, req *programv1.AddKeyRequest) (*pr
 		if err := s.record(ctx, q, by, audit.ActionProgramKeyAdded, r.Program.ID, map[string]string{"name": r.Name}); err != nil {
 			return err
 		}
-		_, err = s.cfg.Tell(ctx, tx, q, r.Program.CustomerID, "A key for the program “"+r.Name+"”", s.newKeyText(by.Name, out.Program, r.Program.CustomerID != nil))
+		_, err = s.cfg.Tell(ctx, tx, q, r.Program.CustomerID, "A key for the program “"+r.Name+"”", s.newKeyText(by.Name, out.Program, whoseIs(r.Program)))
 		return err
 	})
 }
@@ -612,12 +672,15 @@ func (s *Service) EndKey(ctx context.Context, req *programv1.EndKeyRequest) (*pr
 // StopProgram implements the ProgramService.
 func (s *Service) StopProgram(ctx context.Context, req *programv1.StopProgramRequest) (*programv1.StopProgramResponse, error) {
 	return &programv1.StopProgramResponse{}, s.change(ctx, "stop a program", req.GetId(), func(_ pgx.Tx, q *db.Queries, by *auth.Principal, r db.LockProgramRow) error {
-		byHost := by.Role != "" && r.Program.CustomerID != nil
+		byHost, err := above(ctx, q, by, r.Program)
+		if err != nil {
+			return err
+		}
 		if r.Program.StoppedAt != nil && (r.Program.StoppedByHost || !byHost) {
 			return nil
 		}
 		now := s.cfg.Now()
-		if err := q.SetProgramStopped(ctx, db.SetProgramStoppedParams{ID: r.Program.ID, StoppedAt: &now, ByHost: byHost}); err != nil {
+		if err := q.SetProgramStopped(ctx, db.SetProgramStoppedParams{ID: r.Program.ID, StoppedAt: &now, ByHost: byHost, ByReseller: byHost && by.Role == ""}); err != nil {
 			return err
 		}
 		if err := q.EndSessionsOfProgram(ctx, db.EndSessionsOfProgramParams{ProgramID: &r.Program.ID, Now: now}); err != nil {
@@ -630,10 +693,12 @@ func (s *Service) StopProgram(ctx context.Context, req *programv1.StopProgramReq
 // LetProgramGoOn implements the ProgramService.
 func (s *Service) LetProgramGoOn(ctx context.Context, req *programv1.LetProgramGoOnRequest) (*programv1.LetProgramGoOnResponse, error) {
 	return &programv1.LetProgramGoOnResponse{}, s.change(ctx, "let a program go on", req.GetId(), func(_ pgx.Tx, q *db.Queries, by *auth.Principal, r db.LockProgramRow) error {
-		switch {
-		case r.Program.StoppedAt == nil:
+		if r.Program.StoppedAt == nil {
 			return nil
-		case r.Program.StoppedByHost && by.Role == "":
+		}
+		if outside, err := above(ctx, q, by, r.Program); err != nil {
+			return err
+		} else if r.Program.StoppedByHost && by.Role == "" && (!outside || !r.Program.StoppedByReseller) {
 			return errByHost
 		}
 		if err := q.SetProgramStopped(ctx, db.SetProgramStoppedParams{ID: r.Program.ID}); err != nil {
@@ -646,25 +711,43 @@ func (s *Service) LetProgramGoOn(ctx context.Context, req *programv1.LetProgramG
 // RemoveProgram implements the ProgramService.
 func (s *Service) RemoveProgram(ctx context.Context, req *programv1.RemoveProgramRequest) (*programv1.RemoveProgramResponse, error) {
 	return &programv1.RemoveProgramResponse{}, s.change(ctx, "remove a program", req.GetId(), func(_ pgx.Tx, q *db.Queries, by *auth.Principal, r db.LockProgramRow) error {
-		now := s.cfg.Now()
-		if err := q.EndProgramKeys(ctx, db.EndProgramKeysParams{ProgramID: r.Program.ID, Now: now}); err != nil {
-			return err
-		}
-		if err := q.RemoveProgram(ctx, db.RemoveProgramParams{ID: r.Program.ID, Now: now}); err != nil {
-			return err
-		}
-		if err := q.EndSessionsOfProgram(ctx, db.EndSessionsOfProgramParams{ProgramID: &r.Program.ID, Now: now}); err != nil {
-			return err
-		}
-		// What it sold is the host's to look after again (ADR-0065).
-		if err := q.KeepSuspended(ctx, db.KeepSuspendedParams{ProgramID: r.Program.ID}); err != nil {
-			return err
-		}
-		if err := q.ForgetElsewhere(ctx, r.Program.ID); err != nil {
+		if err := remove(ctx, q, r.Program.ID, s.cfg.Now()); err != nil {
 			return err
 		}
 		return s.record(ctx, q, by, audit.ActionProgramRemoved, r.Program.ID, map[string]string{"name": r.Name})
 	})
+}
+
+func remove(ctx context.Context, q *db.Queries, program uuid.UUID, now time.Time) error {
+	if err := q.EndProgramKeys(ctx, db.EndProgramKeysParams{ProgramID: program, Now: now}); err != nil {
+		return err
+	}
+	if err := q.RemoveProgram(ctx, db.RemoveProgramParams{ID: program, Now: now}); err != nil {
+		return err
+	}
+	if err := q.EndSessionsOfProgram(ctx, db.EndSessionsOfProgramParams{ProgramID: &program, Now: now}); err != nil {
+		return err
+	}
+	// What it sold is for whoever had it to look after again (ADR-0065).
+	if err := q.KeepSuspended(ctx, db.KeepSuspendedParams{ProgramID: program}); err != nil {
+		return err
+	}
+	return q.ForgetElsewhere(ctx, program)
+}
+
+// OfNobody removes the programs and the webhooks with which somebody looked after their customers who is no
+// reseller any more.
+func OfNobody(ctx context.Context, q *db.Queries, reseller uuid.UUID, now time.Time) error {
+	all, err := q.ProgramsOfReseller(ctx, reseller)
+	if err != nil {
+		return err
+	}
+	for _, p := range all {
+		if err := remove(ctx, q, p.ID, now); err != nil {
+			return err
+		}
+	}
+	return q.RemoveHooksOfReseller(ctx, reseller)
 }
 
 // SetCustomersPrograms implements the ProgramService.

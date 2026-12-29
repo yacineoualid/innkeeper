@@ -52,6 +52,9 @@ type Program struct {
 	// Customer is whose it is; uuid.Nil for the host's. Project is the only one that it is for;
 	// uuid.Nil for all.
 	Customer, Project uuid.UUID
+	// Reseller is whose it is if it is for what a reseller looks after here (ADR-0069). It does there what
+	// their owners can, as far as it is ticked. Firm is the one as which they sell, if they do.
+	Reseller, Firm uuid.UUID
 	// May is how much it may do, by area.
 	May map[string]Level
 	// From are the networks from which its keys work; none for all.
@@ -59,16 +62,19 @@ type Program struct {
 }
 
 // OfHost reports whether it is one of the host's that is for all of it.
-func (p *Program) OfHost() bool { return p.Customer == uuid.Nil && p.Project == uuid.Nil }
+func (p *Program) OfHost() bool {
+	return p.Customer == uuid.Nil && p.Project == uuid.Nil && p.Reseller == uuid.Nil
+}
 
 // Place is where somebody sees and does things who does not do so by a role of their own: whoever
 // looks at a customer's panel, and a program of a customer's, or for one project. With a project, it
-// is only that one, as long as it is the customer's; uuid.Nil is the host.
+// is only that one, as long as it is the customer's; uuid.Nil is the host. The program of a reseller has the role
+// of their owners.
 func (p *Principal) Place() (customer, project uuid.UUID, ok bool) {
 	switch {
 	case p.Look != nil:
 		return p.Look.Customer, p.Look.Project, true
-	case p.Program != nil && !p.Program.OfHost():
+	case p.Program != nil && !p.Program.OfHost() && p.Program.Reseller == uuid.Nil:
 		return p.Program.Customer, p.Program.Project, true
 	}
 	return uuid.Nil, uuid.Nil, false
@@ -120,7 +126,7 @@ func (c Checks) program(ctx context.Context, procedure string, r Rule, md protor
 	}
 	switch where := p.Program.Where(); {
 	case where == ForHost || r.isFor(where, md):
-	case r.isFor(ForCustomer, md):
+	case where == ForProject && r.isFor(ForCustomer, md):
 		return errOneProject
 	default:
 		return errHostsOnly
@@ -136,12 +142,17 @@ var levelNames = map[Level]string{See: "see", Change: "see and change", All: "al
 
 func (l Level) String() string { return levelNames[l] }
 
-// Needs says what has to be ticked for a program that calls a method, and for which programs it is:
-// for one of a customer's, and for one of a single project.
-func Needs(md protoreflect.MethodDescriptor) (a Area, l Level, customers, project bool) {
+// Needs says what has to be ticked for a program that calls a method, and for which programs it is besides those
+// of the host.
+func Needs(md protoreflect.MethodDescriptor) (a Area, l Level, also []Where) {
 	r := RuleOf(md)
 	a, _ = areaByID(ProgramOf(md).GetArea())
-	return a, r.level(md), r.isFor(ForCustomer, md), r.isFor(ForProject, md)
+	for _, w := range []Where{ForReseller, ForCustomer, ForProject} {
+		if r.isFor(w, md) {
+			also = append(also, w)
+		}
+	}
+	return a, r.level(md), also
 }
 
 // level is how much a program has to be allowed to for a method.
@@ -196,15 +207,22 @@ func areaByID(id string) (Area, bool) {
 // Where says for what a program is.
 type Where int
 
-// A program is for all that the host has, for a customer, or for a single project of either.
+// A program is for all that the host has, for what a customer has, for a single project of either, or for what a
+// reseller looks after.
 const (
 	ForHost Where = iota
 	ForCustomer
 	ForProject
+	ForReseller
 )
 
 // Where says for what the program is.
-func (p *Program) Where() Where { return WhereOf(p.Customer != uuid.Nil, p.Project != uuid.Nil) }
+func (p *Program) Where() Where {
+	if p.Reseller != uuid.Nil {
+		return ForReseller
+	}
+	return WhereOf(p.Customer != uuid.Nil, p.Project != uuid.Nil)
+}
 
 // WhereOf says for what a program is that is a customer's, or for one project.
 func WhereOf(customers, project bool) Where {
@@ -232,6 +250,10 @@ func (r Rule) isFor(w Where, md protoreflect.MethodDescriptor) bool {
 	}
 	if w == ForHost {
 		return true
+	}
+	if w == ForReseller {
+		// What their people can call: about their customers, and about what is their own as a reseller.
+		return r.forOthers() && forResellers(r.Permission)
 	}
 	if !slices.Contains(customersPrograms, r.Permission) {
 		return false

@@ -3,15 +3,17 @@
 import { Notice } from "@innkeeper/ui";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Hooks } from "../../components/programs/Hooks.tsx";
-import { can, Permission, useCurrentUser } from "../../lib/session.ts";
+import { Permission, useCurrentUser } from "../../lib/session.ts";
+import { useSide } from "../../lib/side.tsx";
 
 export const Route = createFileRoute("/console/programs_/webhooks")({ component: HooksPage });
 
 /** Programs that are told what happened (ADR-0057). */
 function HooksPage() {
   const me = useCurrentUser().data;
-  if (me && !can(me, Permission.StaffManage))
-    return <Notice tone="warning">Only owners look after the host's programs.</Notice>;
+  const { can, resellerId, staff } = useSide();
+  if (me && !can(staff ? Permission.StaffManage : Permission.ProgramsManage))
+    return <Notice tone="warning">Only owners look after programs.</Notice>;
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
@@ -24,7 +26,7 @@ function HooksPage() {
           paid. They can also ask for the last 30 days, at the path /events.
         </p>
       </div>
-      {me && <Hooks />}
+      {me && <Hooks resellerId={resellerId} />}
     </div>
   );
 }

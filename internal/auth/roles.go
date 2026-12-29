@@ -233,7 +233,7 @@ var resellerPermissions = map[string][]string{
 	CustomerOwner: {
 		PermHostingRead, PermHostingManage, PermBackupsTake, PermProjectsRead, PermProjectsManage, PermProjectsMake,
 		PermCustomersRead, PermCustomersManage, PermPeopleRead, PermPeopleManage, PermPlansRead, PermPlansManage,
-		PermBrandsManage, PermSupportRead, PermSupportAnswer,
+		PermBrandsManage, PermSupportRead, PermSupportAnswer, PermProgramsManage,
 		PermSalesRead, PermSalesManage, PermBillingRead, PermBillingManage, PermSettingsRead, PermSettingsManage,
 	},
 	CustomerMember: {
@@ -253,12 +253,13 @@ func ResellerPermissions(role string, stopped bool) []string {
 // them, such as for a bill (ADR-0068, decision 14): they see all, and nobody who asks for help is left
 // alone, but nothing changes. If they sell here, their customers have contracts and bills that go on
 // (ADR-0069, decision 18): so they still look after these, and sell nothing new, which sellers.New sees to.
+// Keys can be ended at any time, and one that is made meanwhile does no more than they can.
 func ResellerWhileStopped(p string) bool {
 	if AboutMoney(p) {
 		return true
 	}
 	switch p {
-	case PermSettingsRead, PermHostingRead, PermProjectsRead, PermCustomersRead, PermPeopleRead, PermPlansRead, PermSupportRead, PermSupportAnswer:
+	case PermSettingsRead, PermHostingRead, PermProjectsRead, PermCustomersRead, PermPeopleRead, PermPlansRead, PermSupportRead, PermSupportAnswer, PermProgramsManage:
 		return true
 	}
 	return false
@@ -310,9 +311,10 @@ func WhileSuspended(p string, byStaff bool) bool {
 
 // ResellerWhileSuspended is WhileSuspended for the people of the reseller who looks after the project's
 // customer, if somebody else than they suspended it. They work in it no more than the customer does,
-// and look after it as before: they see who has it, and can suspend it for reasons of their own.
+// and look after it as before: they see who has it, say which program sells it, and can suspend it for reasons of
+// their own.
 func ResellerWhileSuspended(p string, byStaff bool) bool {
-	return WhileSuspended(p, byStaff) || !forCustomers(p)
+	return WhileSuspended(p, byStaff) || !forCustomers(p) || p == PermProgramsManage
 }
 
 func has(roles []Role, id, p string) bool {

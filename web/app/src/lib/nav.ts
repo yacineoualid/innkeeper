@@ -104,6 +104,9 @@ export function resellerNav(
     ...(side.can(Permission.BrandsManage)
       ? [{ label: "Name and look", to: "/console/brands" }]
       : []),
+    ...(side.can(Permission.ProgramsManage)
+      ? [{ label: "Programs", to: "/console/programs" }]
+      : []),
     { label: "What is your own", to: "/panel" },
     { label: "Your account", to: "/console/account" },
   ];

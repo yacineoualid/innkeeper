@@ -2,6 +2,7 @@
 
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Interface } from "../../components/programs/Interface.tsx";
+import { useSide } from "../../lib/side.tsx";
 
 export const Route = createFileRoute("/console/programs_/interface")({ component: InterfacePage });
 
@@ -15,7 +16,7 @@ function InterfacePage() {
         </Link>
         <h1 className="text-2xl font-semibold">What programs can call</h1>
       </div>
-      <Interface whose="host" />
+      <Interface whose={useSide().staff ? "host" : "reseller"} />
     </div>
   );
 }

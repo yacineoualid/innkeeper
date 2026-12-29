@@ -22,15 +22,15 @@ const lookEvery = time.Hour
 var levels = map[programv1.Level]string{programv1.Level_LEVEL_SEE: "see", programv1.Level_LEVEL_CHANGE: "see and change", programv1.Level_LEVEL_ALL: "all"}
 
 // page is where people look after programs.
-func (s *Service) page(customers bool) string {
-	if customers {
+func (s *Service) page(of whose) string {
+	if of.customer != nil && !of.ofReseller {
 		return strings.TrimRight(s.cfg.PublicURL, "/") + "/panel/programs"
 	}
 	return strings.TrimRight(s.cfg.PublicURL, "/") + "/console/programs"
 }
 
 // newKeyText is what the owners read once there is a new key.
-func (s *Service) newKeyText(by string, p *programv1.ProgramOfOthers, customers bool) string {
+func (s *Service) newKeyText(by string, p *programv1.ProgramOfOthers, of whose) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s has made a key for the program “%s”. Whoever has it can do this, without a passkey:\n\n", by, p.GetName())
 	names := map[string]string{}
@@ -49,15 +49,15 @@ func (s *Service) newKeyText(by string, p *programv1.ProgramOfOthers, customers 
 	if len(p.GetOnlyFrom()) > 0 {
 		fmt.Fprintf(&b, "\nOnly from %s.\n", strings.Join(p.GetOnlyFrom(), ", "))
 	}
-	fmt.Fprintf(&b, "\nIf nobody of you wanted that, stop the program here, and look who has access: %s\n", s.page(customers))
+	fmt.Fprintf(&b, "\nIf nobody of you wanted that, stop the program here, and look who has access: %s\n", s.page(of))
 	return b.String()
 }
 
 // endingText is what they read before a key ends.
-func (s *Service) endingText(name, ending string, ends time.Time, customers bool) string {
+func (s *Service) endingText(name, ending string, ends time.Time, of whose) string {
 	return fmt.Sprintf("The key of the program “%s” that ends in %s is good until %s. After that, the program can do nothing.\n\n"+
 		"A program can have two keys at a time. So make a new one, give it to the program, and then end the old one: %s\n\n"+
-		"If nobody uses the program any more, there is nothing to do.\n", name, ending, ends.UTC().Format("2 January 2006, 15:04 UTC"), s.page(customers))
+		"If nobody uses the program any more, there is nothing to do.\n", name, ending, ends.UTC().Format("2 January 2006, 15:04 UTC"), s.page(of))
 }
 
 // Run tells the owners of keys that end soon, and forgets old answers, until ctx ends.
@@ -95,7 +95,7 @@ func (s *Service) tellOfEnds(ctx context.Context) error {
 					continue
 				}
 				done[k.ProgramKey.ID] = true
-				text := s.endingText(k.Name, k.ProgramKey.Ending, *k.ProgramKey.EndsAt, k.CustomerID != nil)
+				text := s.endingText(k.Name, k.ProgramKey.Ending, *k.ProgramKey.EndsAt, whose{k.CustomerID, k.OfReseller})
 				if _, err := s.cfg.Tell(ctx, tx, q, k.CustomerID, "A key of the program “"+k.Name+"” ends soon", text); err != nil {
 					return err
 				}

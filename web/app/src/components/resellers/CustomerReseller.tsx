@@ -78,7 +78,7 @@ function HasReseller({
         {canManage &&
           (asking ? (
             <div className="flex flex-col gap-3">
-              <GivingMeans fromReseller={by.name} ends={ends} onEnds={firm ? setEnds : undefined} />
+              <GivingMeans fromReseller={by.name} ends={ends} onEnds={setEnds} />
               <div className="flex flex-wrap gap-2">
                 <Button
                   variant="primary"

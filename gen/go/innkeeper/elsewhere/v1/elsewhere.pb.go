@@ -1576,17 +1576,17 @@ const file_innkeeper_elsewhere_v1_elsewhere_proto_rawDesc = "" +
 	"\x06number\x18\x03 \x01(\tR\x06number\x12#\n" +
 	"\rclient_number\x18\x04 \x01(\tR\fclientNumber\x12#\n" +
 	"\rcustomer_name\x18\x05 \x01(\tR\fcustomerName\x125\n" +
-	"\bgiven_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\agivenAt\"\x82\x01\n" +
+	"\bgiven_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\agivenAt\"\x88\x01\n" +
 	"\vFreeProject\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
 	"\x06domain\x18\x03 \x01(\tR\x06domain\x12#\n" +
-	"\rcustomer_name\x18\x04 \x01(\tR\fcustomerName\x12\x12\n" +
-	"\x04from\x18\x05 \x01(\tR\x04from\"a\n" +
+	"\rcustomer_name\x18\x04 \x01(\tR\fcustomerName\x12\x18\n" +
+	"\x04from\x18\x05 \x01(\tB\x04\xa0\xf4\x18\x01R\x04from\"a\n" +
 	"\x13GiveProjectsRequest\x12#\n" +
 	"\n" +
 	"program_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x12R\tprogramId\x12%\n" +
-	"\vproject_ids\x18\x02 \x03(\tB\x04\x98\xf4\x18\fR\n" +
+	"\vproject_ids\x18\x02 \x03(\tB\x04\x98\xf4\x18\x01R\n" +
 	"projectIds\",\n" +
 	"\x14GiveProjectsResponse\x12\x14\n" +
 	"\x05given\x18\x01 \x01(\rR\x05given\"^\n" +
@@ -1594,29 +1594,29 @@ const file_innkeeper_elsewhere_v1_elsewhere_proto_rawDesc = "" +
 	"\n" +
 	"program_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x12R\tprogramId\x12#\n" +
 	"\n" +
-	"project_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\fR\tprojectId\"\x15\n" +
-	"\x13TakeProjectResponse2\xb4\f\n" +
-	"\x10ElsewhereService\x12\x9c\x01\n" +
-	"\aProvide\x12&.innkeeper.elsewhere.v1.ProvideRequest\x1a'.innkeeper.elsewhere.v1.ProvideResponse\"@\xd2\xf3\x18\x0fprojects.manage\xea\xf3\x18)\n" +
-	"\telsewhere\"\x1c/elsewhere/services/{number}\x12\xa3\x01\n" +
-	"\fListServices\x12+.innkeeper.elsewhere.v1.ListServicesRequest\x1a,.innkeeper.elsewhere.v1.ListServicesResponse\"8\xd2\xf3\x18\rprojects.read\xea\xf3\x18 \n" +
-	"\telsewhere\x12\x13/elsewhere/services\x90\x02\x01\x12\xa6\x01\n" +
+	"project_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\x01R\tprojectId\"\x15\n" +
+	"\x13TakeProjectResponse2\xf6\f\n" +
+	"\x10ElsewhereService\x12\xa4\x01\n" +
+	"\aProvide\x12&.innkeeper.elsewhere.v1.ProvideRequest\x1a'.innkeeper.elsewhere.v1.ProvideResponse\"H\xd2\xf3\x18\x0fprojects.manage\xe0\xf3\x18\x01\xea\xf3\x18)\n" +
+	"\telsewhere\"\x1c/elsewhere/services/{number}\xf0\xf3\x18\x01\x12\xab\x01\n" +
+	"\fListServices\x12+.innkeeper.elsewhere.v1.ListServicesRequest\x1a,.innkeeper.elsewhere.v1.ListServicesResponse\"@\xd2\xf3\x18\rprojects.read\xe0\xf3\x18\x01\xea\xf3\x18 \n" +
+	"\telsewhere\x12\x13/elsewhere/services\xf0\xf3\x18\x01\x90\x02\x01\x12\xae\x01\n" +
 	"\n" +
-	"GetService\x12).innkeeper.elsewhere.v1.GetServiceRequest\x1a*.innkeeper.elsewhere.v1.GetServiceResponse\"A\xd2\xf3\x18\rprojects.read\xea\xf3\x18)\n" +
-	"\telsewhere\x12\x1c/elsewhere/services/{number}\x90\x02\x01\x12\xb9\x01\n" +
-	"\x0eSuspendService\x12-.innkeeper.elsewhere.v1.SuspendServiceRequest\x1a..innkeeper.elsewhere.v1.SuspendServiceResponse\"H\xd2\xf3\x18\x0fprojects.manage\xea\xf3\x181\n" +
-	"\telsewhere\x1a$/elsewhere/services/{number}/suspend\x12\xb5\x01\n" +
-	"\rResumeService\x12,.innkeeper.elsewhere.v1.ResumeServiceRequest\x1a-.innkeeper.elsewhere.v1.ResumeServiceResponse\"G\xd2\xf3\x18\x0fprojects.manage\xea\xf3\x180\n" +
-	"\telsewhere\x1a#/elsewhere/services/{number}/resume\x12\xad\x01\n" +
+	"GetService\x12).innkeeper.elsewhere.v1.GetServiceRequest\x1a*.innkeeper.elsewhere.v1.GetServiceResponse\"I\xd2\xf3\x18\rprojects.read\xe0\xf3\x18\x01\xea\xf3\x18)\n" +
+	"\telsewhere\x12\x1c/elsewhere/services/{number}\xf0\xf3\x18\x01\x90\x02\x01\x12\xc1\x01\n" +
+	"\x0eSuspendService\x12-.innkeeper.elsewhere.v1.SuspendServiceRequest\x1a..innkeeper.elsewhere.v1.SuspendServiceResponse\"P\xd2\xf3\x18\x0fprojects.manage\xe0\xf3\x18\x01\xea\xf3\x181\n" +
+	"\telsewhere\x1a$/elsewhere/services/{number}/suspend\xf0\xf3\x18\x01\x12\xbd\x01\n" +
+	"\rResumeService\x12,.innkeeper.elsewhere.v1.ResumeServiceRequest\x1a-.innkeeper.elsewhere.v1.ResumeServiceResponse\"O\xd2\xf3\x18\x0fprojects.manage\xe0\xf3\x18\x01\xea\xf3\x180\n" +
+	"\telsewhere\x1a#/elsewhere/services/{number}/resume\xf0\xf3\x18\x01\x12\xb5\x01\n" +
 	"\n" +
-	"EndService\x12).innkeeper.elsewhere.v1.EndServiceRequest\x1a*.innkeeper.elsewhere.v1.EndServiceResponse\"H\xd2\xf3\x18\x0fprojects.manage\xd8\xf3\x18\x01\xea\xf3\x18-\n" +
-	"\telsewhere\x1a /elsewhere/services/{number}/end\x12\x9e\x01\n" +
-	"\x05LetIn\x12$.innkeeper.elsewhere.v1.LetInRequest\x1a%.innkeeper.elsewhere.v1.LetInResponse\"H\xd2\xf3\x18\x0fprojects.manage\xea\xf3\x181\n" +
+	"EndService\x12).innkeeper.elsewhere.v1.EndServiceRequest\x1a*.innkeeper.elsewhere.v1.EndServiceResponse\"P\xd2\xf3\x18\x0fprojects.manage\xd8\xf3\x18\x01\xe0\xf3\x18\x01\xea\xf3\x18-\n" +
+	"\telsewhere\x1a /elsewhere/services/{number}/end\xf0\xf3\x18\x01\x12\xa6\x01\n" +
+	"\x05LetIn\x12$.innkeeper.elsewhere.v1.LetInRequest\x1a%.innkeeper.elsewhere.v1.LetInResponse\"P\xd2\xf3\x18\x0fprojects.manage\xe0\xf3\x18\x01\xea\xf3\x181\n" +
 	"\n" +
-	"letting_in\x1a#/elsewhere/services/{number}/let-in\x12r\n" +
-	"\bListSold\x12'.innkeeper.elsewhere.v1.ListSoldRequest\x1a(.innkeeper.elsewhere.v1.ListSoldResponse\"\x13\xd2\xf3\x18\fstaff.manage\x90\x02\x01\x12\x7f\n" +
-	"\fGiveProjects\x12+.innkeeper.elsewhere.v1.GiveProjectsRequest\x1a,.innkeeper.elsewhere.v1.GiveProjectsResponse\"\x14\xd2\xf3\x18\fstaff.manage\xd8\xf3\x18\x01\x12x\n" +
-	"\vTakeProject\x12*.innkeeper.elsewhere.v1.TakeProjectRequest\x1a+.innkeeper.elsewhere.v1.TakeProjectResponse\"\x10\xd2\xf3\x18\fstaff.manageB\xf3\x01\n" +
+	"letting_in\x1a#/elsewhere/services/{number}/let-in\xf0\xf3\x18\x01\x12u\n" +
+	"\bListSold\x12'.innkeeper.elsewhere.v1.ListSoldRequest\x1a(.innkeeper.elsewhere.v1.ListSoldResponse\"\x16\xd2\xf3\x18\x0fprograms.manage\x90\x02\x01\x12\x82\x01\n" +
+	"\fGiveProjects\x12+.innkeeper.elsewhere.v1.GiveProjectsRequest\x1a,.innkeeper.elsewhere.v1.GiveProjectsResponse\"\x17\xd2\xf3\x18\x0fprograms.manage\xd8\xf3\x18\x01\x12{\n" +
+	"\vTakeProject\x12*.innkeeper.elsewhere.v1.TakeProjectRequest\x1a+.innkeeper.elsewhere.v1.TakeProjectResponse\"\x13\xd2\xf3\x18\x0fprograms.manageB\xf3\x01\n" +
 	"\x1acom.innkeeper.elsewhere.v1B\x0eElsewhereProtoP\x01ZKgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/elsewhere/v1;elsewherev1\xa2\x02\x03IEX\xaa\x02\x16Innkeeper.Elsewhere.V1\xca\x02\x16Innkeeper\\Elsewhere\\V1\xe2\x02\"Innkeeper\\Elsewhere\\V1\\GPBMetadata\xea\x02\x18Innkeeper::Elsewhere::V1b\x06proto3"
 
 var (

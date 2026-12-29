@@ -26,14 +26,19 @@ interface Made {
   key: string;
 }
 
-/** Programs of others and their keys (ADR-0057): a customer's, or without one the host's. */
+/**
+ * Programs of others and their keys (ADR-0057): a customer's, for what is their own, those of a reseller for what
+ * they look after (ADR-0069), or without either the host's.
+ */
 export function Programs({
   customerId = "",
+  resellerId = "",
   title,
   intro,
   own = false,
 }: {
   customerId?: string;
+  resellerId?: string;
   /** Whether a customer's owner looks, and not the staff. */
   own?: boolean;
   title: string;
@@ -42,7 +47,9 @@ export function Programs({
   const transport = useTransport();
   const { data, error, isPending, refetch } = useQuery(ProgramService.method.listPrograms, {
     customerId,
+    resellerId,
   });
+  const ofOthers = customerId !== "" || resellerId !== "";
   const { busy, error: failed, run } = useAction(refetch);
   const [making, setMaking] = useState(false);
   const [made, setMade] = useState<Made>();
@@ -71,14 +78,14 @@ export function Programs({
                 key={p.id}
                 program={p}
                 data={data}
-                ofCustomer={customerId !== ""}
+                ofOthers={ofOthers}
                 onChange={refetch}
                 onMade={setMade}
               />
             ))}
           </ul>
         )}
-        {data && customerId !== "" && !data.customersCan ? (
+        {data && ofOthers && !data.customersCan ? (
           <Notice tone="info">
             {data.programs.length > 0
               ? "Your host has turned off programs for its customers. Those that are here do nothing."
@@ -96,6 +103,7 @@ export function Programs({
                 void run("make", async () => {
                   const res = await createClient(ProgramService, transport).createProgram({
                     customerId,
+                    resellerId,
                     name: w.name,
                     projectId: w.projectId,
                     may: w.may,
@@ -151,13 +159,14 @@ function NewKey({ made, url, onDone }: { made: Made; url: string; onDone: () => 
 function Item({
   program: p,
   data,
-  ofCustomer,
+  ofOthers,
   onChange,
   onMade,
 }: {
   program: ProgramOfOthers;
   data: ListProgramsResponse;
-  ofCustomer: boolean;
+  /** Not the host's. */
+  ofOthers: boolean;
   onChange: () => Promise<unknown>;
   onMade: (made: Made) => void;
 }) {
@@ -198,7 +207,7 @@ function Item({
             {p.name}
             {p.stoppedAt && (
               <Badge tone="warning">
-                {p.stoppedByHost && ofCustomer ? "Stopped by the host" : "Stopped"}
+                {p.stoppedByHost && ofOthers ? "Stopped by the host" : "Stopped"}
               </Badge>
             )}
           </p>
@@ -370,7 +379,7 @@ export function CustomersPrograms() {
       <div className="flex flex-col gap-3">
         <Switch
           label="Your customers can make programs, too"
-          hint="Their owners do, for their own projects and bills and nothing else. You see and stop them on the customer's page. Turned off, those that they have do nothing."
+          hint="Their owners do, for their own projects and bills and nothing else, and resellers for what they look after. You see and stop them on the customer's page. Turned off, those that they have do nothing."
           checked={data.customersCan}
           disabled={busy !== ""}
           onChange={(can) =>

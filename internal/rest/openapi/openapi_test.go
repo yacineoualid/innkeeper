@@ -111,7 +111,7 @@ func TestGone(t *testing.T) {
 			s.Enum = slices.DeleteFunc(s.Enum, func(v string) bool { return v == "SITE_KIND_APP" })
 		},
 		"GET " + sites + " needs all for sites now, and not see for sites": func(d *Document) { d.Paths[sites]["get"].Needs.Level = "all" },
-		"GET " + sites + " is not for programs of a project any more":      func(d *Document) { d.Paths[sites]["get"].Needs.For = []string{"host", "customer"} },
+		"GET " + sites + " is not for programs of a project any more":      func(d *Document) { d.Paths[sites]["get"].Needs.For = []string{"host", "reseller", "customer"} },
 		"DELETE " + record + " has no data in its query any more": func(d *Document) {
 			o := d.Paths[record]["delete"]
 			o.Parameters = slices.DeleteFunc(o.Parameters, func(p Parameter) bool { return p.Name == "data" })

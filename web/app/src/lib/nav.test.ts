@@ -186,6 +186,7 @@ describe("a reseller's sections", () => {
     ]);
     expect(names(resellerNav(side()))).toEqual(["Overview", "What is your own", "Your account"]);
     expect(names(resellerNav(side("brands.manage")))).toContain("Name and look");
+    expect(names(resellerNav(side("programs.manage")))).toContain("Programs");
     expect(names(resellerNav(side("support.read")))).not.toContain("Support");
     expect(resellerNav(side("support.read"), true, 2)).toContainEqual(
       expect.objectContaining({ label: "Support", waits: 2 }),

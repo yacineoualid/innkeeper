@@ -23,7 +23,6 @@ export function GivingMeans({
   fromReseller?: string;
   /** What they have from that one ends. */
   ends?: boolean;
-  /** Undefined if that one sells nothing here. */
   onEnds?: (ends: boolean) => void;
 }) {
   return (
@@ -39,7 +38,7 @@ export function GivingMeans({
       {onEnds && (
         <Checkbox
           label={`End what they have from ${fromReseller}`}
-          hint="Only if they are not looked after any more. It ends today, and their websites go on without it. Innkeeper writes no bill and gives nothing back for it: what is still to be paid, or was paid for later, is between them and their reseller. They get an email that you look after them now."
+          hint="Only if they are not looked after any more. What was sold to them here, or in a program of the reseller such as WHMCS, ends here today, and their websites go on without it. Innkeeper writes no bill and gives nothing back: what is still to be paid, or was paid for later, is between them and their reseller. They get an email that you look after them now."
           checked={ends}
           onChange={(e) => onEnds(e.target.checked)}
         />

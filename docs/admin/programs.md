@@ -123,9 +123,24 @@ A customer's owners can make programs, too, on their page **Programs**. Those se
 
 You see them on the customer's page, and can stop them. What you have stopped, only you let go on. **Your customers can make programs, too** on your page **Programs** turns all of it off, and on again.
 
+## Your resellers' programs
+
+A [reseller's](resellers.md) owners make programs for **what they look after here**, on the page **Programs** of their console ([ADR-0069](../adr/0069-several-sellers.md)). Such a program does with their customers what these owners can, as far as it is ticked, and nothing of yours exists for it. So a reseller can
+
+- sell in **a WHMCS of their own** what runs on your server, with [the same module](whmcs.md#for-a-reseller) that you have;
+- have a program for their books read their bills, if they [sell here](resellers-who-sell.md).
+
+**It never goes further than its reseller.** It makes projects with their plans, within the customers, projects and disk space that you let them have. If you stop them, it changes nothing any more, and still reads. Once they are no reseller, it is gone, and does not come back with them.
+
+You see these programs on the reseller's page, under **Programs for their customers**, and can stop them. What you have stopped, only you let go on. The switch for your customers' programs is for these, too.
+
+A call that could say whose something is, and does not, is about the reseller: `/customers` is the list of their customers, and `/bills` that of their bills. A program that was written for a host needs no change.
+
+**A program for what they have themselves**, as your customer, is another one. They make it in the panel, as all customers do.
+
 ## Limits
 
-- 50 programs of the host's, and 20 for each customer.
+- 50 programs of the host's, and 20 for each customer. A reseller has 20 more for what they look after.
 - 200 calls at once, and then 20 each second for each program.
 - 4 MB for what is sent with a call.
 

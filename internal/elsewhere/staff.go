@@ -18,8 +18,8 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
 
-// What the staff give to a program: projects that were here before it sold them, such as those
-// that came from cPanel (ADR-0065, decision 15).
+// What the staff give to a program, or a reseller to theirs: projects that were here before it sold them, such as
+// those that came from cPanel (ADR-0065, decision 15).
 
 // ListSold implements the ElsewhereService.
 func (s *Service) ListSold(ctx context.Context, req *elsewherev1.ListSoldRequest) (*elsewherev1.ListSoldResponse, error) {
@@ -28,11 +28,24 @@ func (s *Service) ListSold(ctx context.Context, req *elsewherev1.ListSoldRequest
 		return nil, errNoProgram
 	}
 	q := s.store.Queries()
+	by, err := keeper(ctx)
+	if err != nil {
+		return nil, err
+	}
+	of, err := q.ProgramScope(ctx, id)
+	if store.IsNotFound(err) || err == nil && !of.OfReseller && of.CustomerID != nil {
+		return nil, errNoProgram
+	} else if err != nil {
+		return nil, s.fail(ctx, "find a program", err)
+	}
+	if err := by.may(of.CustomerID); err != nil {
+		return nil, err
+	}
 	sold, err := q.ListSoldElsewhere(ctx, id)
 	if err != nil {
 		return nil, s.fail(ctx, "list what a program looks after", err)
 	}
-	free, err := q.ListFreeProjects(ctx)
+	free, err := q.ListFreeProjects(ctx, of.CustomerID)
 	if err != nil {
 		return nil, s.fail(ctx, "list the projects that no program looks after", err)
 	}
@@ -53,27 +66,39 @@ func (s *Service) ListSold(ctx context.Context, req *elsewherev1.ListSoldRequest
 	return out, nil
 }
 
-// person is a caller of the staff.
-func staff(ctx context.Context) (caller, error) {
+// keeper is whoever calls to look after a program.
+func keeper(ctx context.Context) (caller, error) {
 	p, ok := auth.PrincipalFrom(ctx)
 	if !ok {
 		return caller{}, connect.NewError(connect.CodeUnauthenticated, "sign in to continue")
 	}
-	return caller{p, auth.PeerAddr(ctx)}, nil
+	return caller{Principal: p, ip: auth.PeerAddr(ctx)}, nil
 }
 
-// locked returns a program of the host's, with its lock.
-func locked(ctx context.Context, q *db.Queries, id uuid.UUID) (db.LockProgramRow, error) {
+// may says no to whoever does not look after the programs of the host; reseller is nil for these. That somebody
+// does for a reseller was checked before the call came here.
+func (c caller) may(reseller *uuid.UUID) error {
+	if reseller == nil && !c.Can(auth.PermStaffManage) {
+		return errOwnerOnly
+	}
+	return nil
+}
+
+// locked returns a program that can sell what runs here, with its lock: one of the host's, or of a reseller's.
+func locked(ctx context.Context, q *db.Queries, by caller, id uuid.UUID) (db.LockProgramRow, error) {
 	r, err := q.LockProgram(ctx, id)
-	if store.IsNotFound(err) || err == nil && (r.Program.CustomerID != nil || r.Program.ProjectID != nil) {
+	if store.IsNotFound(err) || err == nil && (r.Program.CustomerID != nil && !r.Program.OfReseller || r.Program.ProjectID != nil) {
 		return r, errNoProgram
 	}
-	return r, err
+	if err != nil {
+		return r, err
+	}
+	return r, by.may(r.Program.CustomerID)
 }
 
 // GiveProjects implements the ElsewhereService.
 func (s *Service) GiveProjects(ctx context.Context, req *elsewherev1.GiveProjectsRequest) (*elsewherev1.GiveProjectsResponse, error) {
-	by, err := staff(ctx)
+	by, err := keeper(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -92,7 +117,7 @@ func (s *Service) GiveProjects(ctx context.Context, req *elsewherev1.GiveProject
 	}
 	out := &elsewherev1.GiveProjectsResponse{}
 	err = s.store.TxPgx(ctx, func(_ pgx.Tx, q *db.Queries) error {
-		r, err := locked(ctx, q, id)
+		r, err := locked(ctx, q, by, id)
 		if err != nil {
 			return err
 		}
@@ -104,7 +129,7 @@ func (s *Service) GiveProjects(ctx context.Context, req *elsewherev1.GiveProject
 			return errNotFor
 		}
 		now := s.cfg.Now()
-		given, err := q.GiveElsewhere(ctx, db.GiveElsewhereParams{ProgramID: id, Now: &now, GivenBy: by.UserID, Projects: projects})
+		given, err := q.GiveElsewhere(ctx, db.GiveElsewhereParams{ProgramID: id, ResellerID: r.Program.CustomerID, Now: &now, GivenBy: by.UserID, Projects: projects})
 		if err != nil {
 			return err
 		}
@@ -128,7 +153,7 @@ func (s *Service) GiveProjects(ctx context.Context, req *elsewherev1.GiveProject
 
 // TakeProject implements the ElsewhereService.
 func (s *Service) TakeProject(ctx context.Context, req *elsewherev1.TakeProjectRequest) (*elsewherev1.TakeProjectResponse, error) {
-	by, err := staff(ctx)
+	by, err := keeper(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -141,7 +166,7 @@ func (s *Service) TakeProject(ctx context.Context, req *elsewherev1.TakeProjectR
 		return nil, errNoProject
 	}
 	err = s.store.TxPgx(ctx, func(_ pgx.Tx, q *db.Queries) error {
-		r, err := locked(ctx, q, id)
+		r, err := locked(ctx, q, by, id)
 		if err != nil {
 			return err
 		}
