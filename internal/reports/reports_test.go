@@ -59,7 +59,7 @@ func newHarness(t *testing.T) *harness {
 	h.s = New(h.st, Config{
 		Hosting: h, PublicURL: "https://panel.example.com", Now: func() time.Time { return h.now },
 		Emails: func(context.Context, *db.Queries) (bool, error) { return h.relay, nil },
-		Send:   func(_ context.Context, m mailer.Email) error { h.sent = append(h.sent, m); return nil },
+		Send:   func(_ context.Context, _ uuid.UUID, m mailer.Email) error { h.sent = append(h.sent, m); return nil },
 		Tell: func(_ context.Context, _ pgx.Tx, _ *db.Queries, subject, text string) (bool, error) {
 			h.staff = append(h.staff, subject+"\n"+text)
 			return true, nil

@@ -92,7 +92,7 @@ func newHarness(t *testing.T) *harness {
 		Keyring: keyring, StripeURL: service.URL,
 		Now: clock, Rates: &ecb.Client{URL: bank.URL}, PublicURL: "https://panel.example.com",
 		Emails: func(context.Context, *db.Queries) (bool, error) { return h.relay, nil },
-		Send: func(_ context.Context, m mailer.Email) error {
+		Send: func(_ context.Context, _ uuid.UUID, m mailer.Email) error {
 			if h.refuse == nil {
 				h.sent = append(h.sent, m)
 			}

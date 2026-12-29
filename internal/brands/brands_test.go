@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	brandv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/brand/v1"
+	hostingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1"
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
@@ -63,6 +64,14 @@ func (h *harness) PanelLeads(_ context.Context, host string, want []netip.Addr) 
 		return false, nil, "nobody has a record for it", nil
 	}
 	return to == want[0].String(), []string{to}, "", nil
+}
+
+func (h *harness) LookAtNames(_ context.Context, _ *db.Queries, names []string) ([]*hostingv1.NameServer, error) {
+	var out []*hostingv1.NameServer
+	for _, n := range names {
+		out = append(out, &hostingv1.NameServer{Name: n, Addresses: []string{"203.0.113.5"}, LeadsThere: h.leads[n] == "203.0.113.5"})
+	}
+	return out, nil
 }
 
 func newHarness(t *testing.T) *harness {
@@ -395,5 +404,50 @@ func TestWhoseBrand(t *testing.T) {
 	}
 	if b := brands.Here(t.Context()); !b.IsFirst() || b.ID != brands.First {
 		t.Errorf("where nobody says it: %v", b)
+	}
+}
+
+// TestNamesOfNameServers: a brand gets names only if they lead to the servers here. Otherwise its
+// customers' domains would be gone.
+func TestNamesOfNameServers(t *testing.T) {
+	h := newHarness(t)
+	id := h.create("Blue", "panel.blue.example").GetId()
+	h.events = nil
+	set := func(names ...string) ([]string, error) {
+		r, err := h.s.SetNameServers(h.staff, &brandv1.SetNameServersRequest{Id: id, Names: names})
+		return r.GetBrand().GetNameServers(), err
+	}
+	h.leads["ns1.blue.example"] = "203.0.113.5"
+	for _, bad := range [][]string{{"ns1.blue.example"}, {"ns1.blue.example", "ns1.blue.example."}, {"ns1", "ns2"}, {"blue.example", "ns1.blue.example"}, {"ns1.blue.example", "x y.blue.example"}} {
+		if _, err := set(bad...); connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Errorf("%q: %v", bad, err)
+		}
+	}
+	if _, err := set("ns1.blue.example", "ns2.blue.example"); connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "ns2.blue.example does not lead to 203.0.113.5 yet") {
+		t.Errorf("one that leads nowhere: %v", err)
+	}
+	h.leads["ns2.blue.example"] = "203.0.113.5"
+	if got, err := set(" NS1.blue.example ", "ns2.blue.example", ""); err != nil || !slices.Equal(got, []string{"ns1.blue.example", "ns2.blue.example"}) || !slices.Equal(h.events, []string{brands.EventChanged + " " + id}) {
+		t.Errorf("%v, %v, %v", got, err, h.events)
+	}
+	if got, err := set(); err != nil || len(got) != 0 || len(h.events) != 2 {
+		t.Errorf("without: %v, %v, %v", got, err, h.events)
+	}
+	if _, err := h.s.SetNameServers(h.staff, &brandv1.SetNameServersRequest{Id: brands.First.String(), Names: []string{"ns1.blue.example", "ns2.blue.example"}}); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Errorf("of the first: %v", err)
+	}
+}
+
+// TestPanelWithoutAName: where nobody comes to the panel by a name, the edge does not serve it, and
+// would not serve that of a brand either.
+func TestPanelWithoutAName(t *testing.T) {
+	h := newHarness(t)
+	for at, fine := range map[string]bool{"https://192.0.2.1:8443": false, "https://192.0.2.1": false, "https://host1.example.com:8443": false, "https://localhost": false, "https://panel.192-0-2-1.sslip.io": true, "https://panel.example.com/": true} {
+		s := brands.New(brands.NewBook(h.st, at, slog.New(slog.DiscardHandler)), brands.Config{Events: h, Domains: h})
+		h.exec(`UPDATE brands SET removed_at = now() WHERE host IS NOT NULL`)
+		_, err := s.CreateBrand(h.staff, &brandv1.CreateBrandRequest{Name: "Blue", Host: "panel.blue.example"})
+		if fine != (err == nil) || err != nil && !strings.Contains(err.Error(), "--domain") {
+			t.Errorf("at %s: %v", at, err)
+		}
 	}
 }

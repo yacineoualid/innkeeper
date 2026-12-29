@@ -54,7 +54,7 @@ type Config struct {
 	// Emails reports whether there is a relay for emails, and Send sends one,
 	// as notices.Service does.
 	Emails func(ctx context.Context, q *db.Queries) (bool, error)
-	Send   func(ctx context.Context, to, subject, text string) error
+	Send   func(ctx context.Context, brand uuid.UUID, to, subject, text string) error
 	// SendBackIn has an email with a way back in sent to somebody, as
 	// identity.BackIn.Ask does.
 	SendBackIn func(ctx context.Context, tx pgx.Tx, q *db.Queries, user uuid.UUID, by *uuid.UUID, from *netip.Addr) error

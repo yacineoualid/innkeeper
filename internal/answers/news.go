@@ -20,6 +20,7 @@ import (
 	answersv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/answers/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
@@ -57,7 +58,7 @@ func (s *Service) ListNews(ctx context.Context, req *answersv1.ListNewsRequest) 
 
 // newsFor asks for the news that whoever calls may read.
 func newsFor(ctx context.Context, language string, now time.Time) db.ListNewsParams {
-	out := db.ListNewsParams{Language: language, Now: now, Most: mostNews}
+	out := db.ListNewsParams{BrandID: brands.Here(ctx).ID, Language: language, Now: now, Most: mostNews}
 	if p, ok := auth.PrincipalFrom(ctx); ok {
 		out.UserID, out.Staff = p.UserID, p.Role != "" || p.Look != nil
 	}
@@ -94,7 +95,7 @@ func (s *Service) ListWrittenNews(ctx context.Context, _ *answersv1.ListWrittenN
 	for _, r := range rows {
 		n := &answersv1.WrittenNews{
 			Id: r.ID.String(), Readers: readers[r.Readers], ShownFrom: stamp(r.ShownFrom), ShownUntil: stamp(r.ShownUntil), Email: r.Email, State: stateOf(r, now),
-			EmailedAt: stamp(r.EmailedAt), EmailedCustomers: uint32(r.EmailedCustomers), //nolint:gosec // it counts
+			EmailedAt: stamp(r.EmailedAt), EmailedCustomers: uint32(r.EmailedCustomers), BrandIds: brands.Texts(r.Brands), //nolint:gosec // it counts
 		}
 		if r.NodeID != nil {
 			n.ServerId = r.NodeID.String()
@@ -158,6 +159,10 @@ func (s *Service) SaveNews(ctx context.Context, req *answersv1.SaveNewsRequest) 
 	}
 	out := &answersv1.SaveNewsResponse{Id: n.GetId()}
 	err = s.store.Tx(ctx, func(q *db.Queries) error {
+		of, err := brands.Chosen(ctx, q, n.GetBrandIds())
+		if err != nil {
+			return err
+		}
 		var was db.News
 		if out.Id != "" {
 			id, err := uuid.Parse(out.Id)
@@ -175,11 +180,11 @@ func (s *Service) SaveNews(ctx context.Context, req *answersv1.SaveNewsRequest) 
 		}
 		id := was.ID
 		if out.Id == "" {
-			if id, err = q.AddNews(ctx, db.AddNewsParams{Readers: next.Readers, NodeID: next.NodeID, ShownFrom: next.ShownFrom, ShownUntil: next.ShownUntil, Email: next.Email, Now: now}); err != nil {
+			if id, err = q.AddNews(ctx, db.AddNewsParams{Brands: of, Readers: next.Readers, NodeID: next.NodeID, ShownFrom: next.ShownFrom, ShownUntil: next.ShownUntil, Email: next.Email, Now: now}); err != nil {
 				return err
 			}
 			out.Id = id.String()
-		} else if err := q.ChangeNews(ctx, db.ChangeNewsParams{ID: id, Readers: next.Readers, NodeID: next.NodeID, ShownFrom: next.ShownFrom, ShownUntil: next.ShownUntil, Email: next.Email, Now: now}); err != nil {
+		} else if err := q.ChangeNews(ctx, db.ChangeNewsParams{ID: id, Brands: of, Readers: next.Readers, NodeID: next.NodeID, ShownFrom: next.ShownFrom, ShownUntil: next.ShownUntil, Email: next.Email, Now: now}); err != nil {
 			return err
 		}
 		languages := make([]string, len(texts))
@@ -377,9 +382,9 @@ func (s *Service) emailNews(ctx context.Context) error {
 			}
 			letters := make([]letter, len(texts))
 			for i, t := range texts {
-				letters[i] = letter{t.Language, t.Title, s.plain(t.Body) + "\n\n" + alsoThere[t.Language] + s.cfg.PublicURL + "/panel/news"}
+				letters[i] = letter{t.Language, t.Title, plain(t.Body, s.cfg.PublicURL) + "\n\n" + alsoThere[t.Language] + s.cfg.PublicURL + "/panel/news"}
 			}
-			told, err := s.tellCustomers(ctx, tx, q, []uuid.UUID{n.NodeID}, letters)
+			told, err := s.tellCustomers(ctx, tx, q, []uuid.UUID{n.NodeID}, n.Brands, letters, "")
 			if err != nil {
 				return err
 			}
@@ -405,9 +410,11 @@ var alsoThere = map[string]string{"en": "You also find this in your panel: ", "d
 type letter struct{ language, subject, text string }
 
 // tellCustomers writes to the owners of each customer with a project on one of some servers, in their
-// language if there is a letter in it. It returns to how many customers it wrote.
-func (s *Service) tellCustomers(ctx context.Context, tx pgx.Tx, q *db.Queries, servers []uuid.UUID, letters []letter) (int32, error) {
-	customers, err := q.CustomersOnServers(ctx, servers)
+// language if there is a letter in it. It returns to how many customers it wrote. If the letter leads to a
+// page that has the name of the first brand, the customers of another one get the address of their own. of
+// are the brands whose customers get it; none for all.
+func (s *Service) tellCustomers(ctx context.Context, tx pgx.Tx, q *db.Queries, servers, of []uuid.UUID, letters []letter, page string) (int32, error) {
+	customers, err := q.CustomersOnServers(ctx, db.CustomersOnServersParams{NodeIds: servers, BrandIds: of})
 	if err != nil {
 		return 0, err
 	}
@@ -418,6 +425,15 @@ func (s *Service) tellCustomers(ctx context.Context, tx pgx.Tx, q *db.Queries, s
 			return 0, err
 		}
 		l := letters[max(0, slices.IndexFunc(letters, func(l letter) bool { return l.language == h.Language }))]
+		if page != "" {
+			brand, err := brands.Of(ctx, q, c)
+			if err != nil {
+				return 0, err
+			}
+			if brand != brands.First {
+				l.text = strings.ReplaceAll(l.text, page, ownStatusURL(s.cfg.PublicURL))
+			}
+		}
 		ok, err := s.cfg.Tell(ctx, tx, q, c, l.subject, l.text+"\n")
 		if err != nil {
 			return 0, err
@@ -434,13 +450,13 @@ var (
 	linked  = regexp.MustCompile(`\[([^\]\n]+)\]\(([^)\s]+)\)`)
 )
 
-// plain makes a text for emails and the feed of one with marks.
-func (s *Service) plain(text string) string {
+// plain makes a text for emails and the feed of one with marks. Its links lead to the panel at an address.
+func plain(text, panel string) string {
 	text = heading.ReplaceAllString(picture.ReplaceAllString(text, ""), "")
 	text = linked.ReplaceAllStringFunc(text, func(m string) string {
 		p := linked.FindStringSubmatch(m)
 		if strings.HasPrefix(p[2], "/") {
-			p[2] = s.cfg.PublicURL + p[2]
+			p[2] = panel + p[2]
 		}
 		return p[1] + " (" + p[2] + ")"
 	})
@@ -485,13 +501,13 @@ func (s *Service) serveFeed(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Whoever is signed in gets no more here: such a program keeps it for others.
-	rows, err := q.ListNews(ctx, db.ListNewsParams{Language: language, Now: now, Most: mostNews})
+	rows, err := q.ListNews(ctx, db.ListNewsParams{BrandID: brands.Here(ctx).ID, Language: language, Now: now, Most: mostNews})
 	if err != nil {
 		s.log.ErrorContext(ctx, "could not serve the news", "error", err)
 		http.Error(w, "something went wrong", http.StatusInternalServerError)
 		return
 	}
-	here := s.cfg.PublicURL + "/store/news"
+	here := brands.Address(ctx, s.cfg.PublicURL) + "/store/news"
 	feed := atomFeed{
 		ID: here + ".xml?language=" + language, Title: strings.TrimSpace(host.Name + " " + feedNames[language]), Author: host.Name,
 		Links: []atomLink{{"self", here + ".xml?language=" + language}, {"alternate", here + "?language=" + language}},
@@ -503,7 +519,7 @@ func (s *Service) serveFeed(w http.ResponseWriter, r *http.Request) {
 	for _, n := range rows {
 		feed.Entries = append(feed.Entries, atomEntry{
 			ID: "urn:uuid:" + n.ID.String(), Title: n.Title, Published: n.ShownFrom.UTC().Format(time.RFC3339), Updated: later(n.ShownFrom, n.ChangedAt).UTC().Format(time.RFC3339),
-			Link: atomLink{"alternate", here + "?language=" + language}, Content: s.plain(n.Body),
+			Link: atomLink{"alternate", here + "?language=" + language}, Content: plain(n.Body, brands.Address(ctx, s.cfg.PublicURL)),
 		})
 		newest = later(newest, later(n.ShownFrom, n.ChangedAt))
 	}

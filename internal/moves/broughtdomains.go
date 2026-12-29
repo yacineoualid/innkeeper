@@ -94,7 +94,7 @@ func (s bringing) broughtDomains(ctx context.Context, q *db.Queries, m db.Move) 
 		return nil, err
 	}
 	out := &movesv1.ListBroughtDomainsResponse{LookedAt: timestamppb.New(s.cfg.Now())}
-	if out.OurNameServers, err = hosting.NameServersOf(ctx, q); err != nil {
+	if out.OurNameServers, err = hosting.NameServersOf(ctx, q, *m.AccountID); err != nil {
 		return nil, err
 	}
 	var zones []string

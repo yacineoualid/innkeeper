@@ -67,11 +67,15 @@ type madeUpHost struct {
 
 const madeUpKey = "257 3 13 mdsswUyr3DPW132mOi8V9xESWE8jTo0dxCjjnopKl+GqJxpVXckHAeF+KkxLbxILfDLUT0rAK9iUzy1L53eKGQ=="
 
-func (m *madeUpHost) NameServers(context.Context, *db.Queries) ([]string, error) {
+func (m *madeUpHost) NameServers(context.Context, *db.Queries, uuid.UUID) ([]string, error) {
 	if m.nameless {
 		return nil, nil
 	}
 	return []string{"ns1.ada.example", "ns2.ada.example"}, nil
+}
+
+func (m *madeUpHost) OwnNameServers(ctx context.Context, q *db.Queries) ([]string, error) {
+	return m.NameServers(ctx, q, uuid.Nil)
 }
 
 func (m *madeUpHost) MayRegister(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, string) error {

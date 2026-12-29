@@ -331,6 +331,8 @@ const actions: Record<string, string> = {
   "customers.known": "Customer is no longer new",
   "customers.new_again": "Customer treated as new",
   "customers.project_moved": "Project moved to another customer",
+  "brands.name_servers_changed": "Changed the name servers of a brand",
+  "brands.sender_changed": "Changed the emails of a brand",
   "customers.brand_changed": "Customer given another brand",
   "brands.created": "Brand added",
   "brands.changed": "Brand changed",

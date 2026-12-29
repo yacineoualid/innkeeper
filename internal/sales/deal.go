@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 	"github.com/yacineoualid/innkeeper/internal/tax"
 )
@@ -48,6 +49,11 @@ func ReadDeal(ctx context.Context, q *db.Queries, customer uuid.UUID, on time.Ti
 // DealWith is ReadDeal for somebody who is no customer yet, or whose details are not known.
 func DealWith(ctx context.Context, q *db.Queries, customer uuid.UUID, buys *db.Buyer, on time.Time) (Deal, error) {
 	t, err := readTaxes(ctx, q)
+	if err != nil {
+		return Deal{}, err
+	}
+	// As they know who sells: whoever is no customer yet is at the address of a brand.
+	t.seller, err = brands.SellerFor(ctx, q, t.seller, customer)
 	if err != nil {
 		return Deal{}, err
 	}

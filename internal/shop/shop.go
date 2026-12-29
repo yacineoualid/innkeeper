@@ -39,7 +39,7 @@ type Config struct {
 	Customers *customers.Service
 	// Publish adds a job to a transaction, and Send sends an email.
 	Publish func(ctx context.Context, tx pgx.Tx, e jobs.Event) error
-	Send    func(ctx context.Context, m mailer.Email) error
+	Send    func(ctx context.Context, brand uuid.UUID, m mailer.Email) error
 	// Emails reports whether Innkeeper can write emails, and HasPlace whether there is a place
 	// for backups.
 	Emails   func(ctx context.Context, q *db.Queries) (bool, error)

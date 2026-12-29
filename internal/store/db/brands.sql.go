@@ -12,14 +12,58 @@ import (
 	"github.com/google/uuid"
 )
 
+const allBrandIDs = `-- name: AllBrandIDs :many
+SELECT id FROM brands
+`
+
+// Those that were taken away, too.
+func (q *Queries) AllBrandIDs(ctx context.Context) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, allBrandIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const brandEntered = `-- name: BrandEntered :one
+SELECT name, email FROM brands WHERE id = $1 AND removed_at IS NULL
+`
+
+type BrandEnteredRow struct {
+	Name  string
+	Email string
+}
+
+// What somebody entered for how its people know who hosts them. Empty for that of the seller.
+func (q *Queries) BrandEntered(ctx context.Context, id uuid.UUID) (BrandEnteredRow, error) {
+	row := q.db.QueryRow(ctx, brandEntered, id)
+	var i BrandEnteredRow
+	err := row.Scan(&i.Name, &i.Email)
+	return i, err
+}
+
 const brandHasPeople = `-- name: BrandHasPeople :one
 SELECT (EXISTS (SELECT 1 FROM organizations o WHERE o.brand_id = $1) OR EXISTS (SELECT 1 FROM users u WHERE u.brand_id = $1))::boolean AS people,
-    EXISTS (SELECT 1 FROM orders o WHERE o.brand_id = $1 AND o.state IN ('open', 'moving', 'review')) AS ordering
+    EXISTS (SELECT 1 FROM orders o WHERE o.brand_id = $1 AND o.state IN ('open', 'moving', 'review')) AS ordering,
+    EXISTS (SELECT 1 FROM support_mailboxes m WHERE m.brand_id = $1) AS mailboxes
 `
 
 type BrandHasPeopleRow struct {
-	People   bool
-	Ordering bool
+	People    bool
+	Ordering  bool
+	Mailboxes bool
 }
 
 // Whether anybody belongs to it, with a customer or without; and whether somebody is ordering at
@@ -27,7 +71,7 @@ type BrandHasPeopleRow struct {
 func (q *Queries) BrandHasPeople(ctx context.Context, id uuid.UUID) (BrandHasPeopleRow, error) {
 	row := q.db.QueryRow(ctx, brandHasPeople, id)
 	var i BrandHasPeopleRow
-	err := row.Scan(&i.People, &i.Ordering)
+	err := row.Scan(&i.People, &i.Ordering, &i.Mailboxes)
 	return i, err
 }
 
@@ -85,6 +129,36 @@ func (q *Queries) BrandLookedAt(ctx context.Context, arg BrandLookedAtParams) (i
 	return result.RowsAffected(), nil
 }
 
+const brandNameServers = `-- name: BrandNameServers :many
+SELECT id, name_servers FROM brands WHERE name_servers <> '{}' AND removed_at IS NULL ORDER BY id
+`
+
+type BrandNameServersRow struct {
+	ID          uuid.UUID
+	NameServers []string
+}
+
+// The names under which the people of brands know the name servers here, where they have others.
+func (q *Queries) BrandNameServers(ctx context.Context) ([]BrandNameServersRow, error) {
+	rows, err := q.db.Query(ctx, brandNameServers)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []BrandNameServersRow{}
+	for rows.Next() {
+		var i BrandNameServersRow
+		if err := rows.Scan(&i.ID, &i.NameServers); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const brandOfCustomer = `-- name: BrandOfCustomer :one
 SELECT brand_id FROM organizations WHERE id = $1
 `
@@ -105,6 +179,82 @@ func (q *Queries) BrandOfUser(ctx context.Context, id uuid.UUID) (uuid.UUID, err
 	var brand_id uuid.UUID
 	err := row.Scan(&brand_id)
 	return brand_id, err
+}
+
+const brandSenders = `-- name: BrandSenders :many
+SELECT brand_id, address, host, port, username, password_sealed, sent_at, problem, failed_at, updated_at FROM brand_senders
+`
+
+func (q *Queries) BrandSenders(ctx context.Context) ([]BrandSender, error) {
+	rows, err := q.db.Query(ctx, brandSenders)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []BrandSender{}
+	for rows.Next() {
+		var i BrandSender
+		if err := rows.Scan(
+			&i.BrandID,
+			&i.Address,
+			&i.Host,
+			&i.Port,
+			&i.Username,
+			&i.PasswordSealed,
+			&i.SentAt,
+			&i.Problem,
+			&i.FailedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const brandsWhoseEmailsFail = `-- name: BrandsWhoseEmailsFail :many
+SELECT b.name, s.problem FROM brand_senders s JOIN brands b ON b.id = s.brand_id WHERE s.problem <> '' AND b.removed_at IS NULL ORDER BY lower(b.name), b.id
+`
+
+type BrandsWhoseEmailsFailRow struct {
+	Name    string
+	Problem string
+}
+
+func (q *Queries) BrandsWhoseEmailsFail(ctx context.Context) ([]BrandsWhoseEmailsFailRow, error) {
+	rows, err := q.db.Query(ctx, brandsWhoseEmailsFail)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []BrandsWhoseEmailsFailRow{}
+	for rows.Next() {
+		var i BrandsWhoseEmailsFailRow
+		if err := rows.Scan(&i.Name, &i.Problem); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const deleteBrandSender = `-- name: DeleteBrandSender :execrows
+DELETE FROM brand_senders WHERE brand_id = $1
+`
+
+func (q *Queries) DeleteBrandSender(ctx context.Context, brandID uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteBrandSender, brandID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const deletePicture = `-- name: DeletePicture :execrows
@@ -136,6 +286,43 @@ type EndSessionsOfParams struct {
 func (q *Queries) EndSessionsOf(ctx context.Context, arg EndSessionsOfParams) error {
 	_, err := q.db.Exec(ctx, endSessionsOf, arg.Now, arg.Users)
 	return err
+}
+
+const failedForBrand = `-- name: FailedForBrand :exec
+UPDATE brand_senders SET problem = $1, failed_at = $2::timestamptz WHERE brand_id = $3
+`
+
+type FailedForBrandParams struct {
+	Problem string
+	Now     time.Time
+	BrandID uuid.UUID
+}
+
+func (q *Queries) FailedForBrand(ctx context.Context, arg FailedForBrandParams) error {
+	_, err := q.db.Exec(ctx, failedForBrand, arg.Problem, arg.Now, arg.BrandID)
+	return err
+}
+
+const getBrandSender = `-- name: GetBrandSender :one
+SELECT brand_id, address, host, port, username, password_sealed, sent_at, problem, failed_at, updated_at FROM brand_senders WHERE brand_id = $1
+`
+
+func (q *Queries) GetBrandSender(ctx context.Context, brandID uuid.UUID) (BrandSender, error) {
+	row := q.db.QueryRow(ctx, getBrandSender, brandID)
+	var i BrandSender
+	err := row.Scan(
+		&i.BrandID,
+		&i.Address,
+		&i.Host,
+		&i.Port,
+		&i.Username,
+		&i.PasswordSealed,
+		&i.SentAt,
+		&i.Problem,
+		&i.FailedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }
 
 const getPicture = `-- name: GetPicture :one
@@ -200,7 +387,7 @@ func (q *Queries) InsertBrand(ctx context.Context, arg InsertBrandParams) (uuid.
 }
 
 const knownBrands = `-- name: KnownBrands :many
-SELECT b.id, b.host, b.email, b.color, b.says_innkeeper,
+SELECT b.id, b.host, b.email, b.color, b.says_innkeeper, b.shop_open,
     coalesce(nullif(b.name, ''), CASE WHEN b.host IS NULL THEN (SELECT coalesce(nullif(s.trade_name, ''), s.legal_name) FROM sellers s ORDER BY s.created_at, s.id LIMIT 1) END, '')::text AS name
 FROM brands b WHERE b.removed_at IS NULL ORDER BY b.host IS NOT NULL, lower(b.name), b.id
 `
@@ -211,6 +398,7 @@ type KnownBrandsRow struct {
 	Email         string
 	Color         string
 	SaysInnkeeper bool
+	ShopOpen      bool
 	Name          string
 }
 
@@ -230,6 +418,7 @@ func (q *Queries) KnownBrands(ctx context.Context) ([]KnownBrandsRow, error) {
 			&i.Email,
 			&i.Color,
 			&i.SaysInnkeeper,
+			&i.ShopOpen,
 			&i.Name,
 		); err != nil {
 			return nil, err
@@ -244,7 +433,7 @@ func (q *Queries) KnownBrands(ctx context.Context) ([]KnownBrandsRow, error) {
 
 const listBrands = `-- name: ListBrands :many
 
-SELECT b.id, b.host, b.email, b.leads_here, b.found, b.problem, b.looked_at, b.created_at, b.updated_at,
+SELECT b.id, b.host, b.email, b.leads_here, b.found, b.problem, b.looked_at, b.created_at, b.updated_at, b.name_servers, b.shop_open,
     coalesce(nullif(b.name, ''), CASE WHEN b.host IS NULL THEN (SELECT coalesce(nullif(s.trade_name, ''), s.legal_name) FROM sellers s ORDER BY s.created_at, s.id LIMIT 1) END, '')::text AS name,
     b.name AS own_name,
     (SELECT count(*) FROM organizations o WHERE o.brand_id = b.id AND o.kind = 'customer')::integer AS customers,
@@ -253,19 +442,21 @@ FROM brands b WHERE b.removed_at IS NULL ORDER BY b.host IS NOT NULL, lower(b.na
 `
 
 type ListBrandsRow struct {
-	ID        uuid.UUID
-	Host      *string
-	Email     string
-	LeadsHere bool
-	Found     []string
-	Problem   string
-	LookedAt  *time.Time
-	CreatedAt time.Time
-	UpdatedAt time.Time
-	Name      string
-	OwnName   string
-	Customers int32
-	People    int32
+	ID          uuid.UUID
+	Host        *string
+	Email       string
+	LeadsHere   bool
+	Found       []string
+	Problem     string
+	LookedAt    *time.Time
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+	NameServers []string
+	ShopOpen    bool
+	Name        string
+	OwnName     string
+	Customers   int32
+	People      int32
 }
 
 // SPDX-License-Identifier: AGPL-3.0-only
@@ -290,6 +481,8 @@ func (q *Queries) ListBrands(ctx context.Context) ([]ListBrandsRow, error) {
 			&i.LookedAt,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.NameServers,
+			&i.ShopOpen,
 			&i.Name,
 			&i.OwnName,
 			&i.Customers,
@@ -306,7 +499,7 @@ func (q *Queries) ListBrands(ctx context.Context) ([]ListBrandsRow, error) {
 }
 
 const lockBrand = `-- name: LockBrand :one
-SELECT id, name, host, email, leads_here, found, problem, looked_at, created_at, updated_at, removed_at, color, says_innkeeper FROM brands WHERE id = $1 AND removed_at IS NULL FOR UPDATE
+SELECT id, name, host, email, leads_here, found, problem, looked_at, created_at, updated_at, removed_at, color, says_innkeeper, name_servers, shop_open FROM brands WHERE id = $1 AND removed_at IS NULL FOR UPDATE
 `
 
 func (q *Queries) LockBrand(ctx context.Context, id uuid.UUID) (Brand, error) {
@@ -326,8 +519,22 @@ func (q *Queries) LockBrand(ctx context.Context, id uuid.UUID) (Brand, error) {
 		&i.RemovedAt,
 		&i.Color,
 		&i.SaysInnkeeper,
+		&i.NameServers,
+		&i.ShopOpen,
 	)
 	return i, err
+}
+
+const panelOfProject = `-- name: PanelOfProject :one
+SELECT coalesce((SELECT b.host FROM organizations o JOIN brands b ON b.id = o.brand_id WHERE o.id = a.customer_id), '')::text FROM hosting_accounts a WHERE a.id = $1
+`
+
+// The host name of the panel that a project's customer knows; empty for the first one's.
+func (q *Queries) PanelOfProject(ctx context.Context, id uuid.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, panelOfProject, id)
+	var column_1 string
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const peopleOfBrand = `-- name: PeopleOfBrand :many
@@ -468,6 +675,35 @@ func (q *Queries) RemoveBrand(ctx context.Context, arg RemoveBrandParams) error 
 	return err
 }
 
+const sentForBrand = `-- name: SentForBrand :exec
+UPDATE brand_senders SET sent_at = $1::timestamptz, problem = '', failed_at = NULL WHERE brand_id = $2
+`
+
+type SentForBrandParams struct {
+	Now     time.Time
+	BrandID uuid.UUID
+}
+
+func (q *Queries) SentForBrand(ctx context.Context, arg SentForBrandParams) error {
+	_, err := q.db.Exec(ctx, sentForBrand, arg.Now, arg.BrandID)
+	return err
+}
+
+const setBrandNameServers = `-- name: SetBrandNameServers :exec
+UPDATE brands SET name_servers = $1::text[], updated_at = $2 WHERE id = $3
+`
+
+type SetBrandNameServersParams struct {
+	Names []string
+	Now   time.Time
+	ID    uuid.UUID
+}
+
+func (q *Queries) SetBrandNameServers(ctx context.Context, arg SetBrandNameServersParams) error {
+	_, err := q.db.Exec(ctx, setBrandNameServers, arg.Names, arg.Now, arg.ID)
+	return err
+}
+
 const setBrandOfCustomer = `-- name: SetBrandOfCustomer :exec
 UPDATE organizations SET brand_id = $1 WHERE id = $2 AND kind = 'customer'
 `
@@ -493,6 +729,52 @@ type SetBrandOfUserParams struct {
 
 func (q *Queries) SetBrandOfUser(ctx context.Context, arg SetBrandOfUserParams) error {
 	_, err := q.db.Exec(ctx, setBrandOfUser, arg.BrandID, arg.ID)
+	return err
+}
+
+const setBrandSender = `-- name: SetBrandSender :exec
+INSERT INTO brand_senders (brand_id, address, host, port, username, password_sealed, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
+ON CONFLICT (brand_id) DO UPDATE SET address = excluded.address, host = excluded.host, port = excluded.port, username = excluded.username,
+    password_sealed = excluded.password_sealed, sent_at = NULL, problem = '', failed_at = NULL, updated_at = excluded.updated_at
+`
+
+type SetBrandSenderParams struct {
+	BrandID        uuid.UUID
+	Address        string
+	Host           string
+	Port           int32
+	Username       string
+	PasswordSealed []byte
+	Now            time.Time
+}
+
+// What came of the emails before says nothing of the next.
+func (q *Queries) SetBrandSender(ctx context.Context, arg SetBrandSenderParams) error {
+	_, err := q.db.Exec(ctx, setBrandSender,
+		arg.BrandID,
+		arg.Address,
+		arg.Host,
+		arg.Port,
+		arg.Username,
+		arg.PasswordSealed,
+		arg.Now,
+	)
+	return err
+}
+
+const setBrandShop = `-- name: SetBrandShop :exec
+UPDATE brands SET shop_open = $1, updated_at = $2 WHERE id = $3
+`
+
+type SetBrandShopParams struct {
+	Open bool
+	Now  time.Time
+	ID   uuid.UUID
+}
+
+func (q *Queries) SetBrandShop(ctx context.Context, arg SetBrandShopParams) error {
+	_, err := q.db.Exec(ctx, setBrandShop, arg.Open, arg.Now, arg.ID)
 	return err
 }
 
@@ -559,6 +841,39 @@ func (q *Queries) SetPicture(ctx context.Context, arg SetPictureParams) (uuid.UU
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
+}
+
+const touchSuspendedOfBrand = `-- name: TouchSuspendedOfBrand :many
+UPDATE hosting_accounts SET generation = generation + 1, updated_at = $1
+WHERE suspended_at IS NOT NULL AND removed_at IS NULL
+    AND customer_id IN (SELECT o.id FROM organizations o WHERE o.id = $2::uuid OR o.brand_id = $2::uuid AND o.kind = 'customer')
+RETURNING id
+`
+
+type TouchSuspendedOfBrandParams struct {
+	Now time.Time
+	Of  uuid.UUID
+}
+
+// The suspended projects of a brand's customers, or of one customer: their sites say where the panel is.
+func (q *Queries) TouchSuspendedOfBrand(ctx context.Context, arg TouchSuspendedOfBrandParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, touchSuspendedOfBrand, arg.Now, arg.Of)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const updateBrand = `-- name: UpdateBrand :exec

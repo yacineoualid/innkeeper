@@ -19,6 +19,7 @@ import (
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/billing/v1/billingv1connect"
 	salesv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/mailer"
 	"github.com/yacineoualid/innkeeper/internal/money"
@@ -52,7 +53,7 @@ type Config struct {
 	// Emails reports whether there is a relay, and Send sends an email, for a job: its error
 	// ends the job if trying again cannot help. Nil for no emails at all.
 	Emails func(ctx context.Context, q *db.Queries) (bool, error)
-	Send   func(ctx context.Context, m mailer.Email) error
+	Send   func(ctx context.Context, brand uuid.UUID, m mailer.Email) error
 	// Tell has an email sent to those of the staff who do the billing. Nil for none.
 	Tell func(ctx context.Context, tx pgx.Tx, q *db.Queries, subject, text string) (bool, error)
 	// TellCustomer has an email sent to a customer's owners. Nil for none.
@@ -61,6 +62,8 @@ type Config struct {
 	Publish func(ctx context.Context, tx pgx.Tx, e jobs.Event) error
 	// PublicURL is the panel's address, for the links in emails.
 	PublicURL string
+	// Brands are the names under which the host is known, each with an address.
+	Brands *brands.Book
 	// Ordered sees to a payment for an order of the shop, and reports whether it is for one that
 	// is no bill yet. Nil for no shop.
 	Ordered func(ctx context.Context, payment pay.Payment) (bool, error)
@@ -117,6 +120,9 @@ var (
 func New(st *store.Store, cfg Config, log *slog.Logger) *Service {
 	if cfg.Now == nil {
 		cfg.Now = time.Now
+	}
+	if cfg.Brands == nil {
+		cfg.Brands = brands.NewBook(st, cfg.PublicURL, log)
 	}
 	if cfg.Rates == nil {
 		cfg.Rates = &ecb.Client{}

@@ -3,13 +3,16 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
-import { MailboxService, type SupportMailbox, TicketTopic } from "@innkeeper/api";
+import { type Brand, MailboxService, type SupportMailbox, TicketTopic } from "@innkeeper/api";
 import { Badge, Button, Card, Field, Notice, SelectField } from "@innkeeper/ui";
 import { type FormEvent, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
 import { topicLabels, topics } from "../../lib/support.ts";
+import { useBrands } from "../brands/CustomerBrand.tsx";
 import { useAction } from "../domains/useAction.ts";
+
+const every = "every";
 
 /** How long the email with which a mailbox is tried out may take. */
 const patience = 10 * 60_000;
@@ -27,6 +30,7 @@ export function Mailboxes() {
   );
   const [connects, setConnects] = useState(false);
   const [said, setSaid] = useState<string>();
+  const brands = useBrands();
   if (error) return <Notice tone="danger">{errorMessage(error)}</Notice>;
   if (!data) return null;
   return (
@@ -49,13 +53,20 @@ export function Mailboxes() {
         {data.mailboxes.length > 0 && (
           <ul aria-label="Mailboxes" className="divide-y divide-line">
             {data.mailboxes.map((m) => (
-              <Mailbox key={m.id} mailbox={m} emails={data.emails} onChange={refetch} />
+              <Mailbox
+                key={m.id}
+                mailbox={m}
+                brands={brands}
+                emails={data.emails}
+                onChange={refetch}
+              />
             ))}
           </ul>
         )}
         {said && <Notice tone="success">{said}</Notice>}
         {connects && (
           <Connect
+            brands={brands}
             onCancel={() => setConnects(false)}
             onDone={async (before) => {
               setConnects(false);
@@ -86,12 +97,17 @@ function stateOf(m: SupportMailbox): {
     : { tone: "info", label: "Being tried out" };
 }
 
+/** What a brand is called, for the staff. */
+const called = (b?: Brand) => b?.name || "Your own";
+
 function Mailbox({
   mailbox: m,
+  brands,
   emails,
   onChange,
 }: {
   mailbox: SupportMailbox;
+  brands?: Brand[];
   emails: boolean;
   onChange: () => Promise<unknown>;
 }) {
@@ -108,6 +124,13 @@ function Mailbox({
       <p className="break-words text-fg-muted">
         {`${topicLabels[m.topic]}, ${m.username} at ${m.host}:${m.port}, last read on ${formatTime(m.visitedAt)}`}
       </p>
+      {brands && (
+        <p className="break-words text-fg-muted">
+          {m.brandId
+            ? `For the customers of ${called(brands.find((b) => b.id === m.brandId))}`
+            : "For the customers of every brand, who see this address"}
+        </p>
+      )}
       {m.problem && (
         <Notice tone="danger">
           {m.problem} It is so since {formatTime(m.problemSince)}. Innkeeper goes on trying.
@@ -163,9 +186,11 @@ function Mailbox({
 }
 
 function Connect({
+  brands,
   onCancel,
   onDone,
 }: {
+  brands?: Brand[];
   onCancel: () => void;
   onDone: (before: number) => Promise<void>;
 }) {
@@ -177,6 +202,8 @@ function Connect({
   const [port, setPort] = useState("995");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  // The first one, unless somebody says another; "every" for all.
+  const [brand, setBrand] = useState("");
   const connect = (event: FormEvent) => {
     event.preventDefault();
     let before = 0;
@@ -190,6 +217,8 @@ function Connect({
           port: Number(port) || 0,
           username,
           password,
+          brandId: brand === every ? "" : brand,
+          everyBrand: brand === every,
         });
         before = res.before;
       },
@@ -223,6 +252,21 @@ function Connect({
             </option>
           ))}
         </SelectField>
+        {brands && (
+          <SelectField
+            label="Whose customers write to it"
+            hint="They see its address in what they get from you."
+            value={brand}
+            onChange={(e) => setBrand(e.target.value)}
+          >
+            {brands.map((b) => (
+              <option key={b.id} value={b.first ? "" : b.id}>
+                {called(b)}
+              </option>
+            ))}
+            <option value={every}>Those of every brand</option>
+          </SelectField>
+        )}
         <Field
           label="Server for POP3"
           required

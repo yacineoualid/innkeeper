@@ -24,6 +24,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/billing/paper"
+	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/identity"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/mailer"
@@ -326,8 +327,8 @@ func sumsOf(ctx context.Context, q *db.Queries, all []back) (sums, error) {
 }
 
 // withdrawalPage returns who sells here, or false if nobody does, or if no law asks for it.
-func (s *Service) withdrawalPage(ctx context.Context, q *db.Queries) (db.Seller, settings, bool, error) {
-	seller, set, ok, err := s.cancelPage(ctx, q)
+func (s *Service) withdrawalPage(ctx context.Context, q *db.Queries, brand uuid.UUID) (db.Seller, settings, bool, error) {
+	seller, set, ok, err := s.cancelPage(ctx, q, brand)
 	if err != nil || !ok || withdrawal.Applies(seller.Country) {
 		return seller, set, ok, err
 	}
@@ -338,14 +339,14 @@ func (s *Service) withdrawalPage(ctx context.Context, q *db.Queries) (db.Seller,
 
 // Withdraws reports whether the page to withdraw is offered, for the shop.
 func (s *Service) Withdraws(ctx context.Context, q *db.Queries) (bool, error) {
-	_, _, ok, err := s.withdrawalPage(ctx, q)
+	_, _, ok, err := s.withdrawalPage(ctx, q, brands.First)
 	return ok, err
 }
 
 // LastToWithdraw is the last day on which somebody can withdraw from an order that was accepted
 // then, or false if they cannot.
 func (s *Service) LastToWithdraw(ctx context.Context, q *db.Queries, country string, firm bool, accepted time.Time) (time.Time, bool, error) {
-	seller, set, ok, err := s.withdrawalPage(ctx, q)
+	seller, set, ok, err := s.withdrawalPage(ctx, q, brands.First)
 	if err != nil || !ok || firm || !withdrawal.Applies(country) {
 		return time.Time{}, false, err
 	}
@@ -354,7 +355,7 @@ func (s *Service) LastToWithdraw(ctx context.Context, q *db.Queries, country str
 
 // ReadWithdrawalPage implements the WithdrawalService.
 func (s *Service) ReadWithdrawalPage(ctx context.Context, _ *billingv1.ReadWithdrawalPageRequest) (*billingv1.ReadWithdrawalPageResponse, error) {
-	seller, set, ok, err := s.withdrawalPage(ctx, s.store.Queries())
+	seller, set, ok, err := s.withdrawalPage(ctx, s.store.Queries(), brands.Here(ctx).ID)
 	if err != nil {
 		return nil, s.fail(ctx, "see whether people withdraw here", err)
 	}
@@ -385,7 +386,8 @@ func (s *Service) Withdraw(ctx context.Context, req *billingv1.WithdrawRequest) 
 		return nil, form.Invalid("enter an email address, such as name@example.com, for the receipt")
 	}
 	q := s.store.Queries()
-	seller, set, ok, err := s.withdrawalPage(ctx, q)
+	row.BrandID = brands.Here(ctx).ID
+	seller, set, ok, err := s.withdrawalPage(ctx, q, row.BrandID)
 	if err != nil {
 		return nil, s.fail(ctx, "take a withdrawal", err)
 	}
@@ -914,7 +916,7 @@ func (s *Service) WithdrawFrom(ctx context.Context, req *billingv1.WithdrawFromR
 		if came != nil {
 			w = *came // it has its receipt already
 		} else {
-			if w, err = q.InsertWithdrawal(ctx, db.InsertWithdrawalParams{Now: h.now, How: inPanel, ByUser: &by.User, Name: who.Name, Contract: contract, Email: who.Email, Language: languageOf(h.deal, h.set)}); err != nil {
+			if w, err = q.InsertWithdrawal(ctx, db.InsertWithdrawalParams{BrandID: h.org.BrandID, Now: h.now, How: inPanel, ByUser: &by.User, Name: who.Name, Contract: contract, Email: who.Email, Language: languageOf(h.deal, h.set)}); err != nil {
 				return err
 			}
 			if err := s.cfg.Publish(ctx, tx, jobs.Event{Type: eventWithdrawal, Subject: w.ID.String()}); err != nil {
@@ -1069,7 +1071,7 @@ func (s *Service) receiptOf(ctx context.Context, id uuid.UUID) error {
 	if err != nil {
 		return err
 	}
-	seller, set, ok, err := s.cancelPage(ctx, q)
+	seller, set, ok, err := s.cancelPage(ctx, q, w.BrandID)
 	if err != nil {
 		return err
 	}
@@ -1078,7 +1080,7 @@ func (s *Service) receiptOf(ctx context.Context, id uuid.UUID) error {
 	}
 	m := mailer.Email{To: w.Email, From: hostName(seller), ReplyTo: seller.Email}
 	m.Subject, m.Text = declared(w, seller, set).Receipt()
-	err = s.cfg.Send(ctx, m)
+	err = s.cfg.Send(ctx, w.BrandID, m)
 	done := db.ReceiptOfWithdrawalParams{ID: id}
 	var why *mailer.Error
 	switch {

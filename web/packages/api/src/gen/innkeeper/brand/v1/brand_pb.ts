@@ -8,6 +8,8 @@ import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobu
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
+import type { NameServer } from "../../hosting/v1/name_servers_pb";
+import { file_innkeeper_hosting_v1_name_servers } from "../../hosting/v1/name_servers_pb";
 import type { DnsRecord } from "../../hosting/v1/sites_pb";
 import { file_innkeeper_hosting_v1_sites } from "../../hosting/v1/sites_pb";
 import { file_innkeeper_options_v1_options } from "../../options/v1/options_pb";
@@ -17,7 +19,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/brand/v1/brand.proto.
  */
 export const file_innkeeper_brand_v1_brand: GenFile = /*@__PURE__*/
-  fileDesc("Ch5pbm5rZWVwZXIvYnJhbmQvdjEvYnJhbmQucHJvdG8SEmlubmtlZXBlci5icmFuZC52MSKAAwoFQnJhbmQSCgoCaWQYASABKAkSDQoFZmlyc3QYAiABKAgSDAoEbmFtZRgDIAEoCRIUCgxuYW1lX2VudGVyZWQYBCABKAgSDAoEaG9zdBgFIAEoCRILCgN1cmwYBiABKAkSDQoFZW1haWwYByABKAkSEQoJY3VzdG9tZXJzGAggASgFEg4KBnBlb3BsZRgJIAEoBRIuCgpjcmVhdGVkX2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBISCgpsZWFkc19oZXJlGAsgASgIEg0KBWZvdW5kGAwgAygJEg8KB3Byb2JsZW0YDSABKAkSLQoJbG9va2VkX2F0GA4gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIwCgdyZWNvcmRzGA8gAygLMh8uaW5ua2VlcGVyLmhvc3RpbmcudjEuRG5zUmVjb3JkEiYKBGZhY2UYECABKAsyGC5pbm5rZWVwZXIuYnJhbmQudjEuRmFjZSLVAQoERmFjZRIMCgRuYW1lGAEgASgJEg0KBWNvbG9yGAIgASgJEhIKCnN0eWxlc2hlZXQYAyABKAkSKQoEbG9nbxgEIAEoCzIbLmlubmtlZXBlci5icmFuZC52MS5QaWN0dXJlEi4KCWxvZ29fZGFyaxgFIAEoCzIbLmlubmtlZXBlci5icmFuZC52MS5QaWN0dXJlEikKBGljb24YBiABKAsyGy5pbm5rZWVwZXIuYnJhbmQudjEuUGljdHVyZRIWCg5zYXlzX2lubmtlZXBlchgHIAEoCCI1CgdQaWN0dXJlEgsKA3VybBgBIAEoCRINCgV3aWR0aBgCIAEoDRIOCgZoZWlnaHQYAyABKA0ijAEKBkNvbG9ycxIPCgdwcmltYXJ5GAEgASgJEhUKDXByaW1hcnlfaG92ZXIYAiABKAkSEgoKb25fcHJpbWFyeRgDIAEoCRIUCgxwcmltYXJ5X3RleHQYBCABKAkSDgoGYWNjZW50GAUgASgJEhEKCW9uX2FjY2VudBgGIAEoCRINCgVmb2N1cxgHIAEoCSIzCgtOZXdQYXNza2V5cxIPCgdlbWFpbGVkGAEgASgFEhMKC25vdF9yZWFjaGVkGAIgAygJIhMKEUxpc3RCcmFuZHNSZXF1ZXN0Ij8KEkxpc3RCcmFuZHNSZXNwb25zZRIpCgZicmFuZHMYASADKAsyGS5pbm5rZWVwZXIuYnJhbmQudjEuQnJhbmQiPwoSQ3JlYXRlQnJhbmRSZXF1ZXN0EgwKBG5hbWUYASABKAkSDAoEaG9zdBgCIAEoCRINCgVlbWFpbBgDIAEoCSI/ChNDcmVhdGVCcmFuZFJlc3BvbnNlEigKBWJyYW5kGAEgASgLMhkuaW5ua2VlcGVyLmJyYW5kLnYxLkJyYW5kIlEKEkNoYW5nZUJyYW5kUmVxdWVzdBIQCgJpZBgBIAEoCUIEmPQYDBIMCgRuYW1lGAIgASgJEgwKBGhvc3QYAyABKAkSDQoFZW1haWwYBCABKAkidgoTQ2hhbmdlQnJhbmRSZXNwb25zZRIoCgVicmFuZBgBIAEoCzIZLmlubmtlZXBlci5icmFuZC52MS5CcmFuZBI1CgxuZXdfcGFzc2tleXMYAiABKAsyHy5pbm5rZWVwZXIuYnJhbmQudjEuTmV3UGFzc2tleXMiJgoSUmVtb3ZlQnJhbmRSZXF1ZXN0EhAKAmlkGAEgASgJQgSY9BgMIhUKE1JlbW92ZUJyYW5kUmVzcG9uc2UiIAoPVHJ5Q29sb3JSZXF1ZXN0Eg0KBWNvbG9yGAEgASgJIosBChBUcnlDb2xvclJlc3BvbnNlEg0KBWNvbG9yGAEgASgJEikKBWxpZ2h0GAIgASgLMhouaW5ua2VlcGVyLmJyYW5kLnYxLkNvbG9ycxIoCgRkYXJrGAMgASgLMhouaW5ua2VlcGVyLmJyYW5kLnYxLkNvbG9ycxITCgtuZWFyX2RhbmdlchgEIAEoCCJJCg5TZXRMb29rUmVxdWVzdBIQCgJpZBgBIAEoCUIEmPQYDBINCgVjb2xvchgCIAEoCRIWCg5zYXlzX2lubmtlZXBlchgDIAEoCCI7Cg9TZXRMb29rUmVzcG9uc2USKAoFYnJhbmQYASABKAsyGS5pbm5rZWVwZXIuYnJhbmQudjEuQnJhbmQiZQoRU2V0UGljdHVyZVJlcXVlc3QSEAoCaWQYASABKAlCBJj0GAwSLQoEa2luZBgCIAEoDjIfLmlubmtlZXBlci5icmFuZC52MS5QaWN0dXJlS2luZBIPCgdjb250ZW50GAMgASgMIj4KElNldFBpY3R1cmVSZXNwb25zZRIoCgVicmFuZBgBIAEoCzIZLmlubmtlZXBlci5icmFuZC52MS5CcmFuZCImChJMb29rQXRCcmFuZFJlcXVlc3QSEAoCaWQYASABKAlCBJj0GAwiPwoTTG9va0F0QnJhbmRSZXNwb25zZRIoCgVicmFuZBgBIAEoCzIZLmlubmtlZXBlci5icmFuZC52MS5CcmFuZCJIChNHaXZlQ3VzdG9tZXJSZXF1ZXN0EhkKC2N1c3RvbWVyX2lkGAEgASgJQgSY9BgNEhYKCGJyYW5kX2lkGAIgASgJQgSY9BgMIk0KFEdpdmVDdXN0b21lclJlc3BvbnNlEjUKDG5ld19wYXNza2V5cxgBIAEoCzIfLmlubmtlZXBlci5icmFuZC52MS5OZXdQYXNza2V5cyp1CgtQaWN0dXJlS2luZBIcChhQSUNUVVJFX0tJTkRfVU5TUEVDSUZJRUQQABIVChFQSUNUVVJFX0tJTkRfTE9HTxABEhoKFlBJQ1RVUkVfS0lORF9MT0dPX0RBUksQAhIVChFQSUNUVVJFX0tJTkRfSUNPThADMpgICgxCcmFuZFNlcnZpY2UScgoKTGlzdEJyYW5kcxIlLmlubmtlZXBlci5icmFuZC52MS5MaXN0QnJhbmRzUmVxdWVzdBomLmlubmtlZXBlci5icmFuZC52MS5MaXN0QnJhbmRzUmVzcG9uc2UiFZACAdLzGA5jdXN0b21lcnMucmVhZBJ1CgtDcmVhdGVCcmFuZBImLmlubmtlZXBlci5icmFuZC52MS5DcmVhdGVCcmFuZFJlcXVlc3QaJy5pbm5rZWVwZXIuYnJhbmQudjEuQ3JlYXRlQnJhbmRSZXNwb25zZSIV0vMYDWJyYW5kcy5tYW5hZ2XY8xgBEnUKC0NoYW5nZUJyYW5kEiYuaW5ua2VlcGVyLmJyYW5kLnYxLkNoYW5nZUJyYW5kUmVxdWVzdBonLmlubmtlZXBlci5icmFuZC52MS5DaGFuZ2VCcmFuZFJlc3BvbnNlIhXS8xgNYnJhbmRzLm1hbmFnZdjzGAESdQoLUmVtb3ZlQnJhbmQSJi5pbm5rZWVwZXIuYnJhbmQudjEuUmVtb3ZlQnJhbmRSZXF1ZXN0GicuaW5ua2VlcGVyLmJyYW5kLnYxLlJlbW92ZUJyYW5kUmVzcG9uc2UiFdLzGA1icmFuZHMubWFuYWdl2PMYARJrCghUcnlDb2xvchIjLmlubmtlZXBlci5icmFuZC52MS5UcnlDb2xvclJlcXVlc3QaJC5pbm5rZWVwZXIuYnJhbmQudjEuVHJ5Q29sb3JSZXNwb25zZSIUkAIB0vMYDWJyYW5kcy5tYW5hZ2USZQoHU2V0TG9vaxIiLmlubmtlZXBlci5icmFuZC52MS5TZXRMb29rUmVxdWVzdBojLmlubmtlZXBlci5icmFuZC52MS5TZXRMb29rUmVzcG9uc2UiEdLzGA1icmFuZHMubWFuYWdlEm4KClNldFBpY3R1cmUSJS5pbm5rZWVwZXIuYnJhbmQudjEuU2V0UGljdHVyZVJlcXVlc3QaJi5pbm5rZWVwZXIuYnJhbmQudjEuU2V0UGljdHVyZVJlc3BvbnNlIhHS8xgNYnJhbmRzLm1hbmFnZRJxCgtMb29rQXRCcmFuZBImLmlubmtlZXBlci5icmFuZC52MS5Mb29rQXRCcmFuZFJlcXVlc3QaJy5pbm5rZWVwZXIuYnJhbmQudjEuTG9va0F0QnJhbmRSZXNwb25zZSIR0vMYDWJyYW5kcy5tYW5hZ2USeAoMR2l2ZUN1c3RvbWVyEicuaW5ua2VlcGVyLmJyYW5kLnYxLkdpdmVDdXN0b21lclJlcXVlc3QaKC5pbm5rZWVwZXIuYnJhbmQudjEuR2l2ZUN1c3RvbWVyUmVzcG9uc2UiFdLzGA1icmFuZHMubWFuYWdl2PMYAULTAQoWY29tLmlubmtlZXBlci5icmFuZC52MUIKQnJhbmRQcm90b1ABWkNnaXRodWIuY29tL3lhY2luZW91YWxpZC9pbm5rZWVwZXIvZ2VuL2dvL2lubmtlZXBlci9icmFuZC92MTticmFuZHYxogIDSUJYqgISSW5ua2VlcGVyLkJyYW5kLlYxygISSW5ua2VlcGVyXEJyYW5kXFYx4gIeSW5ua2VlcGVyXEJyYW5kXFYxXEdQQk1ldGFkYXRh6gIUSW5ua2VlcGVyOjpCcmFuZDo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_innkeeper_hosting_v1_sites, file_innkeeper_options_v1_options]);
+  fileDesc("Ch5pbm5rZWVwZXIvYnJhbmQvdjEvYnJhbmQucHJvdG8SEmlubmtlZXBlci5icmFuZC52MSLVAwoFQnJhbmQSCgoCaWQYASABKAkSDQoFZmlyc3QYAiABKAgSDAoEbmFtZRgDIAEoCRIUCgxuYW1lX2VudGVyZWQYBCABKAgSDAoEaG9zdBgFIAEoCRILCgN1cmwYBiABKAkSDQoFZW1haWwYByABKAkSEQoJY3VzdG9tZXJzGAggASgFEg4KBnBlb3BsZRgJIAEoBRIuCgpjcmVhdGVkX2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBISCgpsZWFkc19oZXJlGAsgASgIEg0KBWZvdW5kGAwgAygJEg8KB3Byb2JsZW0YDSABKAkSLQoJbG9va2VkX2F0GA4gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIwCgdyZWNvcmRzGA8gAygLMh8uaW5ua2VlcGVyLmhvc3RpbmcudjEuRG5zUmVjb3JkEiYKBGZhY2UYECABKAsyGC5pbm5rZWVwZXIuYnJhbmQudjEuRmFjZRIqCgZzZW5kZXIYESABKAsyGi5pbm5rZWVwZXIuYnJhbmQudjEuU2VuZGVyEhQKDG5hbWVfc2VydmVycxgSIAMoCRIRCglzaG9wX29wZW4YEyABKAgixgEKBlNlbmRlchIPCgdhZGRyZXNzGAEgASgJEgwKBGhvc3QYAiABKAkSDAoEcG9ydBgDIAEoDRIMCgR1c2VyGAQgASgJEhQKDGhhc19wYXNzd29yZBgFIAEoCBIrCgdzZW50X2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIPCgdwcm9ibGVtGAcgASgJEi0KCWZhaWxlZF9hdBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAi1QEKBEZhY2USDAoEbmFtZRgBIAEoCRINCgVjb2xvchgCIAEoCRISCgpzdHlsZXNoZWV0GAMgASgJEikKBGxvZ28YBCABKAsyGy5pbm5rZWVwZXIuYnJhbmQudjEuUGljdHVyZRIuCglsb2dvX2RhcmsYBSABKAsyGy5pbm5rZWVwZXIuYnJhbmQudjEuUGljdHVyZRIpCgRpY29uGAYgASgLMhsuaW5ua2VlcGVyLmJyYW5kLnYxLlBpY3R1cmUSFgoOc2F5c19pbm5rZWVwZXIYByABKAgiNQoHUGljdHVyZRILCgN1cmwYASABKAkSDQoFd2lkdGgYAiABKA0SDgoGaGVpZ2h0GAMgASgNIowBCgZDb2xvcnMSDwoHcHJpbWFyeRgBIAEoCRIVCg1wcmltYXJ5X2hvdmVyGAIgASgJEhIKCm9uX3ByaW1hcnkYAyABKAkSFAoMcHJpbWFyeV90ZXh0GAQgASgJEg4KBmFjY2VudBgFIAEoCRIRCglvbl9hY2NlbnQYBiABKAkSDQoFZm9jdXMYByABKAkiMwoLTmV3UGFzc2tleXMSDwoHZW1haWxlZBgBIAEoBRITCgtub3RfcmVhY2hlZBgCIAMoCSITChFMaXN0QnJhbmRzUmVxdWVzdCI/ChJMaXN0QnJhbmRzUmVzcG9uc2USKQoGYnJhbmRzGAEgAygLMhkuaW5ua2VlcGVyLmJyYW5kLnYxLkJyYW5kIj8KEkNyZWF0ZUJyYW5kUmVxdWVzdBIMCgRuYW1lGAEgASgJEgwKBGhvc3QYAiABKAkSDQoFZW1haWwYAyABKAkiPwoTQ3JlYXRlQnJhbmRSZXNwb25zZRIoCgVicmFuZBgBIAEoCzIZLmlubmtlZXBlci5icmFuZC52MS5CcmFuZCJRChJDaGFuZ2VCcmFuZFJlcXVlc3QSEAoCaWQYASABKAlCBJj0GAwSDAoEbmFtZRgCIAEoCRIMCgRob3N0GAMgASgJEg0KBWVtYWlsGAQgASgJInYKE0NoYW5nZUJyYW5kUmVzcG9uc2USKAoFYnJhbmQYASABKAsyGS5pbm5rZWVwZXIuYnJhbmQudjEuQnJhbmQSNQoMbmV3X3Bhc3NrZXlzGAIgASgLMh8uaW5ua2VlcGVyLmJyYW5kLnYxLk5ld1Bhc3NrZXlzIiYKElJlbW92ZUJyYW5kUmVxdWVzdBIQCgJpZBgBIAEoCUIEmPQYDCIVChNSZW1vdmVCcmFuZFJlc3BvbnNlIiAKD1RyeUNvbG9yUmVxdWVzdBINCgVjb2xvchgBIAEoCSKLAQoQVHJ5Q29sb3JSZXNwb25zZRINCgVjb2xvchgBIAEoCRIpCgVsaWdodBgCIAEoCzIaLmlubmtlZXBlci5icmFuZC52MS5Db2xvcnMSKAoEZGFyaxgDIAEoCzIaLmlubmtlZXBlci5icmFuZC52MS5Db2xvcnMSEwoLbmVhcl9kYW5nZXIYBCABKAgiSQoOU2V0TG9va1JlcXVlc3QSEAoCaWQYASABKAlCBJj0GAwSDQoFY29sb3IYAiABKAkSFgoOc2F5c19pbm5rZWVwZXIYAyABKAgiOwoPU2V0TG9va1Jlc3BvbnNlEigKBWJyYW5kGAEgASgLMhkuaW5ua2VlcGVyLmJyYW5kLnYxLkJyYW5kImUKEVNldFBpY3R1cmVSZXF1ZXN0EhAKAmlkGAEgASgJQgSY9BgMEi0KBGtpbmQYAiABKA4yHy5pbm5rZWVwZXIuYnJhbmQudjEuUGljdHVyZUtpbmQSDwoHY29udGVudBgDIAEoDCI+ChJTZXRQaWN0dXJlUmVzcG9uc2USKAoFYnJhbmQYASABKAsyGS5pbm5rZWVwZXIuYnJhbmQudjEuQnJhbmQiYgoQU2V0U2VuZGVyUmVxdWVzdBIQCgJpZBgBIAEoCUIEmPQYDBIqCgZzZW5kZXIYAiABKAsyGi5pbm5rZWVwZXIuYnJhbmQudjEuU2VuZGVyEhAKCHBhc3N3b3JkGAMgASgJIj0KEVNldFNlbmRlclJlc3BvbnNlEigKBWJyYW5kGAEgASgLMhkuaW5ua2VlcGVyLmJyYW5kLnYxLkJyYW5kIikKGExvb2tBdE5hbWVTZXJ2ZXJzUmVxdWVzdBINCgVuYW1lcxgBIAMoCSJMChlMb29rQXROYW1lU2VydmVyc1Jlc3BvbnNlEi8KBW5hbWVzGAEgAygLMiAuaW5ua2VlcGVyLmhvc3RpbmcudjEuTmFtZVNlcnZlciI4ChVTZXROYW1lU2VydmVyc1JlcXVlc3QSEAoCaWQYASABKAlCBJj0GAwSDQoFbmFtZXMYAiADKAkiQgoWU2V0TmFtZVNlcnZlcnNSZXNwb25zZRIoCgVicmFuZBgBIAEoCzIZLmlubmtlZXBlci5icmFuZC52MS5CcmFuZCIxCg9PcGVuU2hvcFJlcXVlc3QSEAoCaWQYASABKAlCBJj0GAwSDAoEb3BlbhgCIAEoCCI8ChBPcGVuU2hvcFJlc3BvbnNlEigKBWJyYW5kGAEgASgLMhkuaW5ua2VlcGVyLmJyYW5kLnYxLkJyYW5kIiMKD1NlbmRUZXN0UmVxdWVzdBIQCgJpZBgBIAEoCUIEmPQYDCIjChBTZW5kVGVzdFJlc3BvbnNlEg8KB2FkZHJlc3MYASABKAkiJgoSTG9va0F0QnJhbmRSZXF1ZXN0EhAKAmlkGAEgASgJQgSY9BgMIj8KE0xvb2tBdEJyYW5kUmVzcG9uc2USKAoFYnJhbmQYASABKAsyGS5pbm5rZWVwZXIuYnJhbmQudjEuQnJhbmQiSAoTR2l2ZUN1c3RvbWVyUmVxdWVzdBIZCgtjdXN0b21lcl9pZBgBIAEoCUIEmPQYDRIWCghicmFuZF9pZBgCIAEoCUIEmPQYDCJNChRHaXZlQ3VzdG9tZXJSZXNwb25zZRI1CgxuZXdfcGFzc2tleXMYASABKAsyHy5pbm5rZWVwZXIuYnJhbmQudjEuTmV3UGFzc2tleXMqdQoLUGljdHVyZUtpbmQSHAoYUElDVFVSRV9LSU5EX1VOU1BFQ0lGSUVEEAASFQoRUElDVFVSRV9LSU5EX0xPR08QARIaChZQSUNUVVJFX0tJTkRfTE9HT19EQVJLEAISFQoRUElDVFVSRV9LSU5EX0lDT04QAzLjDAoMQnJhbmRTZXJ2aWNlEnIKCkxpc3RCcmFuZHMSJS5pbm5rZWVwZXIuYnJhbmQudjEuTGlzdEJyYW5kc1JlcXVlc3QaJi5pbm5rZWVwZXIuYnJhbmQudjEuTGlzdEJyYW5kc1Jlc3BvbnNlIhWQAgHS8xgOY3VzdG9tZXJzLnJlYWQSdQoLQ3JlYXRlQnJhbmQSJi5pbm5rZWVwZXIuYnJhbmQudjEuQ3JlYXRlQnJhbmRSZXF1ZXN0GicuaW5ua2VlcGVyLmJyYW5kLnYxLkNyZWF0ZUJyYW5kUmVzcG9uc2UiFdLzGA1icmFuZHMubWFuYWdl2PMYARJ1CgtDaGFuZ2VCcmFuZBImLmlubmtlZXBlci5icmFuZC52MS5DaGFuZ2VCcmFuZFJlcXVlc3QaJy5pbm5rZWVwZXIuYnJhbmQudjEuQ2hhbmdlQnJhbmRSZXNwb25zZSIV0vMYDWJyYW5kcy5tYW5hZ2XY8xgBEnUKC1JlbW92ZUJyYW5kEiYuaW5ua2VlcGVyLmJyYW5kLnYxLlJlbW92ZUJyYW5kUmVxdWVzdBonLmlubmtlZXBlci5icmFuZC52MS5SZW1vdmVCcmFuZFJlc3BvbnNlIhXS8xgNYnJhbmRzLm1hbmFnZdjzGAESawoIVHJ5Q29sb3ISIy5pbm5rZWVwZXIuYnJhbmQudjEuVHJ5Q29sb3JSZXF1ZXN0GiQuaW5ua2VlcGVyLmJyYW5kLnYxLlRyeUNvbG9yUmVzcG9uc2UiFJACAdLzGA1icmFuZHMubWFuYWdlEmUKB1NldExvb2sSIi5pbm5rZWVwZXIuYnJhbmQudjEuU2V0TG9va1JlcXVlc3QaIy5pbm5rZWVwZXIuYnJhbmQudjEuU2V0TG9va1Jlc3BvbnNlIhHS8xgNYnJhbmRzLm1hbmFnZRJuCgpTZXRQaWN0dXJlEiUuaW5ua2VlcGVyLmJyYW5kLnYxLlNldFBpY3R1cmVSZXF1ZXN0GiYuaW5ua2VlcGVyLmJyYW5kLnYxLlNldFBpY3R1cmVSZXNwb25zZSIR0vMYDWJyYW5kcy5tYW5hZ2USbwoJU2V0U2VuZGVyEiQuaW5ua2VlcGVyLmJyYW5kLnYxLlNldFNlbmRlclJlcXVlc3QaJS5pbm5rZWVwZXIuYnJhbmQudjEuU2V0U2VuZGVyUmVzcG9uc2UiFdLzGA1icmFuZHMubWFuYWdl2PMYARKDAQoRTG9va0F0TmFtZVNlcnZlcnMSLC5pbm5rZWVwZXIuYnJhbmQudjEuTG9va0F0TmFtZVNlcnZlcnNSZXF1ZXN0Gi0uaW5ua2VlcGVyLmJyYW5kLnYxLkxvb2tBdE5hbWVTZXJ2ZXJzUmVzcG9uc2UiEdLzGA1icmFuZHMubWFuYWdlEn4KDlNldE5hbWVTZXJ2ZXJzEikuaW5ua2VlcGVyLmJyYW5kLnYxLlNldE5hbWVTZXJ2ZXJzUmVxdWVzdBoqLmlubmtlZXBlci5icmFuZC52MS5TZXROYW1lU2VydmVyc1Jlc3BvbnNlIhXS8xgNYnJhbmRzLm1hbmFnZdjzGAESaAoIT3BlblNob3ASIy5pbm5rZWVwZXIuYnJhbmQudjEuT3BlblNob3BSZXF1ZXN0GiQuaW5ua2VlcGVyLmJyYW5kLnYxLk9wZW5TaG9wUmVzcG9uc2UiEdLzGA1icmFuZHMubWFuYWdlEmgKCFNlbmRUZXN0EiMuaW5ua2VlcGVyLmJyYW5kLnYxLlNlbmRUZXN0UmVxdWVzdBokLmlubmtlZXBlci5icmFuZC52MS5TZW5kVGVzdFJlc3BvbnNlIhHS8xgNYnJhbmRzLm1hbmFnZRJxCgtMb29rQXRCcmFuZBImLmlubmtlZXBlci5icmFuZC52MS5Mb29rQXRCcmFuZFJlcXVlc3QaJy5pbm5rZWVwZXIuYnJhbmQudjEuTG9va0F0QnJhbmRSZXNwb25zZSIR0vMYDWJyYW5kcy5tYW5hZ2USeAoMR2l2ZUN1c3RvbWVyEicuaW5ua2VlcGVyLmJyYW5kLnYxLkdpdmVDdXN0b21lclJlcXVlc3QaKC5pbm5rZWVwZXIuYnJhbmQudjEuR2l2ZUN1c3RvbWVyUmVzcG9uc2UiFdLzGA1icmFuZHMubWFuYWdl2PMYAULTAQoWY29tLmlubmtlZXBlci5icmFuZC52MUIKQnJhbmRQcm90b1ABWkNnaXRodWIuY29tL3lhY2luZW91YWxpZC9pbm5rZWVwZXIvZ2VuL2dvL2lubmtlZXBlci9icmFuZC92MTticmFuZHYxogIDSUJYqgISSW5ua2VlcGVyLkJyYW5kLlYxygISSW5ua2VlcGVyXEJyYW5kXFYx4gIeSW5ua2VlcGVyXEJyYW5kXFYxXEdQQk1ldGFkYXRh6gIUSW5ua2VlcGVyOjpCcmFuZDo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_innkeeper_hosting_v1_name_servers, file_innkeeper_hosting_v1_sites, file_innkeeper_options_v1_options]);
 
 /**
  * Brand is one of them.
@@ -122,6 +124,27 @@ export type Brand = Message<"innkeeper.brand.v1.Brand"> & {
    * @generated from field: innkeeper.brand.v1.Face face = 16;
    */
   face?: Face | undefined;
+
+  /**
+   * Not set if its emails come from the address of the installation. Never set for the first one.
+   *
+   * @generated from field: innkeeper.brand.v1.Sender sender = 17;
+   */
+  sender?: Sender | undefined;
+
+  /**
+   * The names by which its customers know the name servers here; empty for those of the installation.
+   *
+   * @generated from field: repeated string name_servers = 18;
+   */
+  nameServers: string[];
+
+  /**
+   * Whether the shop is open at its address while it is open at all. Always so for the first one.
+   *
+   * @generated from field: bool shop_open = 19;
+   */
+  shopOpen: boolean;
 };
 
 /**
@@ -130,6 +153,74 @@ export type Brand = Message<"innkeeper.brand.v1.Brand"> & {
  */
 export const BrandSchema: GenMessage<Brand> = /*@__PURE__*/
   messageDesc(file_innkeeper_brand_v1_brand, 0);
+
+/**
+ * Sender is from where the emails of a brand come.
+ *
+ * @generated from message innkeeper.brand.v1.Sender
+ */
+export type Sender = Message<"innkeeper.brand.v1.Sender"> & {
+  /**
+   * The address that they are from, which the relay must allow.
+   *
+   * @generated from field: string address = 1;
+   */
+  address: string;
+
+  /**
+   * The relay's host name; empty for that of the installation.
+   *
+   * @generated from field: string host = 2;
+   */
+  host: string;
+
+  /**
+   * 587 when unset. On a port that ends in 465, TLS begins at once; on any other, with STARTTLS.
+   *
+   * @generated from field: uint32 port = 3;
+   */
+  port: number;
+
+  /**
+   * Empty for a relay that asks for none.
+   *
+   * @generated from field: string user = 4;
+   */
+  user: string;
+
+  /**
+   * Whether there is a password. Nobody can read it.
+   *
+   * @generated from field: bool has_password = 5;
+   */
+  hasPassword: boolean;
+
+  /**
+   * When the relay last took one; not set if it never did.
+   *
+   * @generated from field: google.protobuf.Timestamp sent_at = 6;
+   */
+  sentAt?: Timestamp | undefined;
+
+  /**
+   * Why one could not be sent, as a sentence, and when; empty if they are sent since.
+   *
+   * @generated from field: string problem = 7;
+   */
+  problem: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp failed_at = 8;
+   */
+  failedAt?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message innkeeper.brand.v1.Sender.
+ * Use `create(SenderSchema)` to create a new message.
+ */
+export const SenderSchema: GenMessage<Sender> = /*@__PURE__*/
+  messageDesc(file_innkeeper_brand_v1_brand, 1);
 
 /**
  * Face is how the pages of a brand look. Each page has it as JSON from its first moment, in the
@@ -192,7 +283,7 @@ export type Face = Message<"innkeeper.brand.v1.Face"> & {
  * Use `create(FaceSchema)` to create a new message.
  */
 export const FaceSchema: GenMessage<Face> = /*@__PURE__*/
-  messageDesc(file_innkeeper_brand_v1_brand, 1);
+  messageDesc(file_innkeeper_brand_v1_brand, 2);
 
 /**
  * @generated from message innkeeper.brand.v1.Picture
@@ -219,7 +310,7 @@ export type Picture = Message<"innkeeper.brand.v1.Picture"> & {
  * Use `create(PictureSchema)` to create a new message.
  */
 export const PictureSchema: GenMessage<Picture> = /*@__PURE__*/
-  messageDesc(file_innkeeper_brand_v1_brand, 2);
+  messageDesc(file_innkeeper_brand_v1_brand, 3);
 
 /**
  * Colors are those that are made of one, for a light ground or for a dark one, as "#RRGGBB".
@@ -270,7 +361,7 @@ export type Colors = Message<"innkeeper.brand.v1.Colors"> & {
  * Use `create(ColorsSchema)` to create a new message.
  */
 export const ColorsSchema: GenMessage<Colors> = /*@__PURE__*/
-  messageDesc(file_innkeeper_brand_v1_brand, 3);
+  messageDesc(file_innkeeper_brand_v1_brand, 4);
 
 /**
  * NewPasskeys says how it goes on for people whose passkeys do not work any more.
@@ -299,7 +390,7 @@ export type NewPasskeys = Message<"innkeeper.brand.v1.NewPasskeys"> & {
  * Use `create(NewPasskeysSchema)` to create a new message.
  */
 export const NewPasskeysSchema: GenMessage<NewPasskeys> = /*@__PURE__*/
-  messageDesc(file_innkeeper_brand_v1_brand, 4);
+  messageDesc(file_innkeeper_brand_v1_brand, 5);
 
 /**
  * @generated from message innkeeper.brand.v1.ListBrandsRequest
@@ -312,7 +403,7 @@ export type ListBrandsRequest = Message<"innkeeper.brand.v1.ListBrandsRequest"> 
  * Use `create(ListBrandsRequestSchema)` to create a new message.
  */
 export const ListBrandsRequestSchema: GenMessage<ListBrandsRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_brand_v1_brand, 5);
+  messageDesc(file_innkeeper_brand_v1_brand, 6);
 
 /**
  * @generated from message innkeeper.brand.v1.ListBrandsResponse
@@ -329,7 +420,7 @@ export type ListBrandsResponse = Message<"innkeeper.brand.v1.ListBrandsResponse"
  * Use `create(ListBrandsResponseSchema)` to create a new message.
  */
 export const ListBrandsResponseSchema: GenMessage<ListBrandsResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_brand_v1_brand, 6);
+  messageDesc(file_innkeeper_brand_v1_brand, 7);
 
 /**
  * @generated from message innkeeper.brand.v1.CreateBrandRequest
@@ -358,7 +449,7 @@ export type CreateBrandRequest = Message<"innkeeper.brand.v1.CreateBrandRequest"
  * Use `create(CreateBrandRequestSchema)` to create a new message.
  */
 export const CreateBrandRequestSchema: GenMessage<CreateBrandRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_brand_v1_brand, 7);
+  messageDesc(file_innkeeper_brand_v1_brand, 8);
 
 /**
  * @generated from message innkeeper.brand.v1.CreateBrandResponse
@@ -375,7 +466,7 @@ export type CreateBrandResponse = Message<"innkeeper.brand.v1.CreateBrandRespons
  * Use `create(CreateBrandResponseSchema)` to create a new message.
  */
 export const CreateBrandResponseSchema: GenMessage<CreateBrandResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_brand_v1_brand, 8);
+  messageDesc(file_innkeeper_brand_v1_brand, 9);
 
 /**
  * @generated from message innkeeper.brand.v1.ChangeBrandRequest
@@ -411,7 +502,7 @@ export type ChangeBrandRequest = Message<"innkeeper.brand.v1.ChangeBrandRequest"
  * Use `create(ChangeBrandRequestSchema)` to create a new message.
  */
 export const ChangeBrandRequestSchema: GenMessage<ChangeBrandRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_brand_v1_brand, 9);
+  messageDesc(file_innkeeper_brand_v1_brand, 10);
 
 /**
  * @generated from message innkeeper.brand.v1.ChangeBrandResponse
@@ -435,7 +526,7 @@ export type ChangeBrandResponse = Message<"innkeeper.brand.v1.ChangeBrandRespons
  * Use `create(ChangeBrandResponseSchema)` to create a new message.
  */
 export const ChangeBrandResponseSchema: GenMessage<ChangeBrandResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_brand_v1_brand, 10);
+  messageDesc(file_innkeeper_brand_v1_brand, 11);
 
 /**
  * @generated from message innkeeper.brand.v1.RemoveBrandRequest
@@ -452,7 +543,7 @@ export type RemoveBrandRequest = Message<"innkeeper.brand.v1.RemoveBrandRequest"
  * Use `create(RemoveBrandRequestSchema)` to create a new message.
  */
 export const RemoveBrandRequestSchema: GenMessage<RemoveBrandRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_brand_v1_brand, 11);
+  messageDesc(file_innkeeper_brand_v1_brand, 12);
 
 /**
  * @generated from message innkeeper.brand.v1.RemoveBrandResponse
@@ -465,7 +556,7 @@ export type RemoveBrandResponse = Message<"innkeeper.brand.v1.RemoveBrandRespons
  * Use `create(RemoveBrandResponseSchema)` to create a new message.
  */
 export const RemoveBrandResponseSchema: GenMessage<RemoveBrandResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_brand_v1_brand, 12);
+  messageDesc(file_innkeeper_brand_v1_brand, 13);
 
 /**
  * @generated from message innkeeper.brand.v1.TryColorRequest
@@ -484,7 +575,7 @@ export type TryColorRequest = Message<"innkeeper.brand.v1.TryColorRequest"> & {
  * Use `create(TryColorRequestSchema)` to create a new message.
  */
 export const TryColorRequestSchema: GenMessage<TryColorRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_brand_v1_brand, 13);
+  messageDesc(file_innkeeper_brand_v1_brand, 14);
 
 /**
  * @generated from message innkeeper.brand.v1.TryColorResponse
@@ -520,7 +611,7 @@ export type TryColorResponse = Message<"innkeeper.brand.v1.TryColorResponse"> & 
  * Use `create(TryColorResponseSchema)` to create a new message.
  */
 export const TryColorResponseSchema: GenMessage<TryColorResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_brand_v1_brand, 14);
+  messageDesc(file_innkeeper_brand_v1_brand, 15);
 
 /**
  * @generated from message innkeeper.brand.v1.SetLookRequest
@@ -549,7 +640,7 @@ export type SetLookRequest = Message<"innkeeper.brand.v1.SetLookRequest"> & {
  * Use `create(SetLookRequestSchema)` to create a new message.
  */
 export const SetLookRequestSchema: GenMessage<SetLookRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_brand_v1_brand, 15);
+  messageDesc(file_innkeeper_brand_v1_brand, 16);
 
 /**
  * @generated from message innkeeper.brand.v1.SetLookResponse
@@ -566,7 +657,7 @@ export type SetLookResponse = Message<"innkeeper.brand.v1.SetLookResponse"> & {
  * Use `create(SetLookResponseSchema)` to create a new message.
  */
 export const SetLookResponseSchema: GenMessage<SetLookResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_brand_v1_brand, 16);
+  messageDesc(file_innkeeper_brand_v1_brand, 17);
 
 /**
  * @generated from message innkeeper.brand.v1.SetPictureRequest
@@ -595,7 +686,7 @@ export type SetPictureRequest = Message<"innkeeper.brand.v1.SetPictureRequest"> 
  * Use `create(SetPictureRequestSchema)` to create a new message.
  */
 export const SetPictureRequestSchema: GenMessage<SetPictureRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_brand_v1_brand, 17);
+  messageDesc(file_innkeeper_brand_v1_brand, 18);
 
 /**
  * @generated from message innkeeper.brand.v1.SetPictureResponse
@@ -612,7 +703,209 @@ export type SetPictureResponse = Message<"innkeeper.brand.v1.SetPictureResponse"
  * Use `create(SetPictureResponseSchema)` to create a new message.
  */
 export const SetPictureResponseSchema: GenMessage<SetPictureResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_brand_v1_brand, 18);
+  messageDesc(file_innkeeper_brand_v1_brand, 19);
+
+/**
+ * @generated from message innkeeper.brand.v1.SetSenderRequest
+ */
+export type SetSenderRequest = Message<"innkeeper.brand.v1.SetSenderRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * Its address empty to have the emails come from that of the installation again. What came of
+   * them is not read.
+   *
+   * @generated from field: innkeeper.brand.v1.Sender sender = 2;
+   */
+  sender?: Sender | undefined;
+
+  /**
+   * Empty to keep the one that is there, which works for the same relay and user alone.
+   *
+   * @generated from field: string password = 3;
+   */
+  password: string;
+};
+
+/**
+ * Describes the message innkeeper.brand.v1.SetSenderRequest.
+ * Use `create(SetSenderRequestSchema)` to create a new message.
+ */
+export const SetSenderRequestSchema: GenMessage<SetSenderRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_brand_v1_brand, 20);
+
+/**
+ * @generated from message innkeeper.brand.v1.SetSenderResponse
+ */
+export type SetSenderResponse = Message<"innkeeper.brand.v1.SetSenderResponse"> & {
+  /**
+   * @generated from field: innkeeper.brand.v1.Brand brand = 1;
+   */
+  brand?: Brand | undefined;
+};
+
+/**
+ * Describes the message innkeeper.brand.v1.SetSenderResponse.
+ * Use `create(SetSenderResponseSchema)` to create a new message.
+ */
+export const SetSenderResponseSchema: GenMessage<SetSenderResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_brand_v1_brand, 21);
+
+/**
+ * @generated from message innkeeper.brand.v1.LookAtNameServersRequest
+ */
+export type LookAtNameServersRequest = Message<"innkeeper.brand.v1.LookAtNameServersRequest"> & {
+  /**
+   * At least two, such as "ns1.example.net". Each stands for the server at the same place: those here
+   * first, and then those elsewhere that copy the zones.
+   *
+   * @generated from field: repeated string names = 1;
+   */
+  names: string[];
+};
+
+/**
+ * Describes the message innkeeper.brand.v1.LookAtNameServersRequest.
+ * Use `create(LookAtNameServersRequestSchema)` to create a new message.
+ */
+export const LookAtNameServersRequestSchema: GenMessage<LookAtNameServersRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_brand_v1_brand, 22);
+
+/**
+ * @generated from message innkeeper.brand.v1.LookAtNameServersResponse
+ */
+export type LookAtNameServersResponse = Message<"innkeeper.brand.v1.LookAtNameServersResponse"> & {
+  /**
+   * @generated from field: repeated innkeeper.hosting.v1.NameServer names = 1;
+   */
+  names: NameServer[];
+};
+
+/**
+ * Describes the message innkeeper.brand.v1.LookAtNameServersResponse.
+ * Use `create(LookAtNameServersResponseSchema)` to create a new message.
+ */
+export const LookAtNameServersResponseSchema: GenMessage<LookAtNameServersResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_brand_v1_brand, 23);
+
+/**
+ * @generated from message innkeeper.brand.v1.SetNameServersRequest
+ */
+export type SetNameServersRequest = Message<"innkeeper.brand.v1.SetNameServersRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * Empty for those of the installation.
+   *
+   * @generated from field: repeated string names = 2;
+   */
+  names: string[];
+};
+
+/**
+ * Describes the message innkeeper.brand.v1.SetNameServersRequest.
+ * Use `create(SetNameServersRequestSchema)` to create a new message.
+ */
+export const SetNameServersRequestSchema: GenMessage<SetNameServersRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_brand_v1_brand, 24);
+
+/**
+ * @generated from message innkeeper.brand.v1.SetNameServersResponse
+ */
+export type SetNameServersResponse = Message<"innkeeper.brand.v1.SetNameServersResponse"> & {
+  /**
+   * @generated from field: innkeeper.brand.v1.Brand brand = 1;
+   */
+  brand?: Brand | undefined;
+};
+
+/**
+ * Describes the message innkeeper.brand.v1.SetNameServersResponse.
+ * Use `create(SetNameServersResponseSchema)` to create a new message.
+ */
+export const SetNameServersResponseSchema: GenMessage<SetNameServersResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_brand_v1_brand, 25);
+
+/**
+ * @generated from message innkeeper.brand.v1.OpenShopRequest
+ */
+export type OpenShopRequest = Message<"innkeeper.brand.v1.OpenShopRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: bool open = 2;
+   */
+  open: boolean;
+};
+
+/**
+ * Describes the message innkeeper.brand.v1.OpenShopRequest.
+ * Use `create(OpenShopRequestSchema)` to create a new message.
+ */
+export const OpenShopRequestSchema: GenMessage<OpenShopRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_brand_v1_brand, 26);
+
+/**
+ * @generated from message innkeeper.brand.v1.OpenShopResponse
+ */
+export type OpenShopResponse = Message<"innkeeper.brand.v1.OpenShopResponse"> & {
+  /**
+   * @generated from field: innkeeper.brand.v1.Brand brand = 1;
+   */
+  brand?: Brand | undefined;
+};
+
+/**
+ * Describes the message innkeeper.brand.v1.OpenShopResponse.
+ * Use `create(OpenShopResponseSchema)` to create a new message.
+ */
+export const OpenShopResponseSchema: GenMessage<OpenShopResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_brand_v1_brand, 27);
+
+/**
+ * @generated from message innkeeper.brand.v1.SendTestRequest
+ */
+export type SendTestRequest = Message<"innkeeper.brand.v1.SendTestRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message innkeeper.brand.v1.SendTestRequest.
+ * Use `create(SendTestRequestSchema)` to create a new message.
+ */
+export const SendTestRequestSchema: GenMessage<SendTestRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_brand_v1_brand, 28);
+
+/**
+ * @generated from message innkeeper.brand.v1.SendTestResponse
+ */
+export type SendTestResponse = Message<"innkeeper.brand.v1.SendTestResponse"> & {
+  /**
+   * Where it went.
+   *
+   * @generated from field: string address = 1;
+   */
+  address: string;
+};
+
+/**
+ * Describes the message innkeeper.brand.v1.SendTestResponse.
+ * Use `create(SendTestResponseSchema)` to create a new message.
+ */
+export const SendTestResponseSchema: GenMessage<SendTestResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_brand_v1_brand, 29);
 
 /**
  * @generated from message innkeeper.brand.v1.LookAtBrandRequest
@@ -629,7 +922,7 @@ export type LookAtBrandRequest = Message<"innkeeper.brand.v1.LookAtBrandRequest"
  * Use `create(LookAtBrandRequestSchema)` to create a new message.
  */
 export const LookAtBrandRequestSchema: GenMessage<LookAtBrandRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_brand_v1_brand, 19);
+  messageDesc(file_innkeeper_brand_v1_brand, 30);
 
 /**
  * @generated from message innkeeper.brand.v1.LookAtBrandResponse
@@ -646,7 +939,7 @@ export type LookAtBrandResponse = Message<"innkeeper.brand.v1.LookAtBrandRespons
  * Use `create(LookAtBrandResponseSchema)` to create a new message.
  */
 export const LookAtBrandResponseSchema: GenMessage<LookAtBrandResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_brand_v1_brand, 20);
+  messageDesc(file_innkeeper_brand_v1_brand, 31);
 
 /**
  * @generated from message innkeeper.brand.v1.GiveCustomerRequest
@@ -668,7 +961,7 @@ export type GiveCustomerRequest = Message<"innkeeper.brand.v1.GiveCustomerReques
  * Use `create(GiveCustomerRequestSchema)` to create a new message.
  */
 export const GiveCustomerRequestSchema: GenMessage<GiveCustomerRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_brand_v1_brand, 21);
+  messageDesc(file_innkeeper_brand_v1_brand, 32);
 
 /**
  * @generated from message innkeeper.brand.v1.GiveCustomerResponse
@@ -685,7 +978,7 @@ export type GiveCustomerResponse = Message<"innkeeper.brand.v1.GiveCustomerRespo
  * Use `create(GiveCustomerResponseSchema)` to create a new message.
  */
 export const GiveCustomerResponseSchema: GenMessage<GiveCustomerResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_brand_v1_brand, 22);
+  messageDesc(file_innkeeper_brand_v1_brand, 33);
 
 /**
  * @generated from enum innkeeper.brand.v1.PictureKind
@@ -797,6 +1090,62 @@ export const BrandService: GenService<{
     methodKind: "unary";
     input: typeof SetPictureRequestSchema;
     output: typeof SetPictureResponseSchema;
+  },
+  /**
+   * SetSender says from which address the emails of a brand come, and through which relay. Whoever
+   * has the relay can read them, and there are links in them that let people in.
+   *
+   * @generated from rpc innkeeper.brand.v1.BrandService.SetSender
+   */
+  setSender: {
+    methodKind: "unary";
+    input: typeof SetSenderRequestSchema;
+    output: typeof SetSenderResponseSchema;
+  },
+  /**
+   * LookAtNameServers looks whether names lead to the name servers here, before a brand gets them.
+   * FailedPrecondition if there are none here.
+   *
+   * @generated from rpc innkeeper.brand.v1.BrandService.LookAtNameServers
+   */
+  lookAtNameServers: {
+    methodKind: "unary";
+    input: typeof LookAtNameServersRequestSchema;
+    output: typeof LookAtNameServersResponseSchema;
+  },
+  /**
+   * SetNameServers gives the name servers here names of a brand's own, or takes them away. All of its
+   * customers' domains whose DNS is here say them from then on. FailedPrecondition as long as one of
+   * them does not lead there: whoever looked for such a domain would find nothing.
+   *
+   * @generated from rpc innkeeper.brand.v1.BrandService.SetNameServers
+   */
+  setNameServers: {
+    methodKind: "unary";
+    input: typeof SetNameServersRequestSchema;
+    output: typeof SetNameServersResponseSchema;
+  },
+  /**
+   * OpenShop has the shop open at a brand's address, too, or closes it there. The first one's is open
+   * whenever the shop is.
+   *
+   * @generated from rpc innkeeper.brand.v1.BrandService.OpenShop
+   */
+  openShop: {
+    methodKind: "unary";
+    input: typeof OpenShopRequestSchema;
+    output: typeof OpenShopResponseSchema;
+  },
+  /**
+   * SendTest sends an email to the caller's own address, as one that the customers of a brand get.
+   * FailedPrecondition says why it could not be sent.
+   *
+   * @generated from rpc innkeeper.brand.v1.BrandService.SendTest
+   */
+  sendTest: {
+    methodKind: "unary";
+    input: typeof SendTestRequestSchema;
+    output: typeof SendTestResponseSchema;
   },
   /**
    * LookAtBrand looks at once where a brand's address leads. Innkeeper looks every ten minutes

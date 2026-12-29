@@ -7,8 +7,10 @@ import (
 	"crypto/rand"
 	"errors"
 	"net/netip"
+	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -26,6 +28,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/brands/look"
 	"github.com/yacineoualid/innkeeper/internal/hosting/site"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
+	"github.com/yacineoualid/innkeeper/internal/secrets"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -51,6 +54,9 @@ type Domains interface {
 	PanelAddresses(ctx context.Context, q *db.Queries) ([]netip.Addr, error)
 	// PanelLeads looks where a name leads. The problem is why nobody knows; it is empty otherwise.
 	PanelLeads(ctx context.Context, host string, want []netip.Addr) (leads bool, found []string, problem string, err error)
+	// LookAtNames says to which of the name servers here each name has to lead, and whether it does.
+	// Its error is for people.
+	LookAtNames(ctx context.Context, q *db.Queries, names []string) ([]*hostingv1.NameServer, error)
 }
 
 // Config configures the service.
@@ -62,6 +68,10 @@ type Config struct {
 	Domains Domains
 	// Emails reports whether there is a relay for emails, as notices.Service does.
 	Emails func(ctx context.Context, q *db.Queries) (bool, error)
+	// Keyring seals the passwords of relays.
+	Keyring *secrets.Keyring
+	// SendTest sends a test email to an address, as one of a brand. Its error is for people.
+	SendTest func(ctx context.Context, at Brand, address string) error
 	// SendBackIn has an email with a way in sent to somebody, as identity.BackIn.Ask does.
 	SendBackIn func(ctx context.Context, tx pgx.Tx, q *db.Queries, user uuid.UUID, by *uuid.UUID, from *netip.Addr) error
 }
@@ -70,6 +80,8 @@ type Config struct {
 type Service struct {
 	*Book
 	cfg Config
+	// sending says that a test email is on its way.
+	sending atomic.Bool
 }
 
 var _ brandv1connect.BrandServiceHandler = (*Service)(nil)
@@ -95,6 +107,8 @@ var (
 	errFirstHost  = connect.NewError(connect.CodeInvalidArgument, "the address of the first brand comes from the installer: the guide says how to change it")
 	errPeople     = connect.NewError(connect.CodeFailedPrecondition, "it has customers, or people with an account: give them another brand first")
 	errOrdering   = connect.NewError(connect.CodeFailedPrecondition, "somebody is ordering at its address: see to the orders that wait, and try it again tomorrow")
+	errMailboxes  = connect.NewError(connect.CodeFailedPrecondition, "its customers write to a mailbox of the support: disconnect that first, or give it to another brand")
+	errNoName     = connect.NewError(connect.CodeFailedPrecondition, "your own panel has no name yet, such as panel.example.com, and so no other one can have any: run the installer again on the server with --domain")
 	errTooMany    = connect.NewError(connect.CodeResourceExhausted, "there are 1,000 brands already")
 )
 
@@ -185,12 +199,19 @@ func (s *Service) messages(ctx context.Context, q *db.Queries) ([]*brandv1.Brand
 	if err != nil {
 		return nil, err
 	}
+	senders, err := q.BrandSenders(ctx)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]*brandv1.Brand, len(rows))
 	for i, r := range rows {
 		b := s.brand(r.ID, r.Name, r.Host, r.Email)
 		out[i] = &brandv1.Brand{
 			Id: r.ID.String(), First: b.IsFirst(), Name: r.Name, NameEntered: r.OwnName != "", Host: b.Host, Url: b.URL, Email: r.Email, Customers: r.Customers, People: r.People,
-			CreatedAt: timestamppb.New(r.CreatedAt), LeadsHere: r.LeadsHere || b.IsFirst(), Found: r.Found, Problem: r.Problem, Face: Pick(known, r.ID).Face(),
+			CreatedAt: timestamppb.New(r.CreatedAt), LeadsHere: r.LeadsHere || b.IsFirst(), Found: r.Found, Problem: r.Problem, Face: Pick(known, r.ID).Face(), NameServers: r.NameServers, ShopOpen: r.ShopOpen || b.IsFirst(),
+		}
+		if n := slices.IndexFunc(senders, func(x db.BrandSender) bool { return x.BrandID == r.ID }); n >= 0 {
+			out[i].Sender = senderMessage(senders[n])
 		}
 		if r.LookedAt != nil {
 			out[i].LookedAt = timestamppb.New(*r.LookedAt)
@@ -235,6 +256,9 @@ func (s *Service) CreateBrand(ctx context.Context, req *brandv1.CreateBrandReque
 		if err != nil {
 			return nil, err
 		}
+	}
+	if !s.named() {
+		return nil, errNoName
 	}
 	var id uuid.UUID
 	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
@@ -434,6 +458,11 @@ func (s *Service) RemoveBrand(ctx context.Context, req *brandv1.RemoveBrandReque
 			return errPeople
 		} else if has.Ordering {
 			return errOrdering
+		} else if has.Mailboxes {
+			return errMailboxes
+		}
+		if _, err := q.DeleteBrandSender(ctx, id); err != nil {
+			return err
 		}
 		if err := q.RemoveBrand(ctx, db.RemoveBrandParams{ID: id, Now: s.cfg.Now()}); err != nil {
 			return err
@@ -519,6 +548,20 @@ func (s *Service) SetLook(ctx context.Context, req *brandv1.SetLookRequest) (*br
 			q.SetLook(ctx, db.SetLookParams{ID: b.ID, Color: color, SaysInnkeeper: req.GetSaysInnkeeper(), Now: s.cfg.Now()})
 	})
 	return &brandv1.SetLookResponse{Brand: b}, err
+}
+
+// OpenShop implements the BrandService.
+func (s *Service) OpenShop(ctx context.Context, req *brandv1.OpenShopRequest) (*brandv1.OpenShopResponse, error) {
+	b, err := s.restyle(ctx, req.GetId(), func(q *db.Queries, b db.Brand) (map[string]string, error) {
+		if b.ID == First {
+			return nil, connect.NewError(connect.CodeInvalidArgument, "the shop itself is opened under Sales")
+		}
+		if b.ShopOpen == req.GetOpen() {
+			return nil, nil //nolint:nilnil // nothing to write down
+		}
+		return map[string]string{"open": strconv.FormatBool(req.GetOpen())}, q.SetBrandShop(ctx, db.SetBrandShopParams{ID: b.ID, Open: req.GetOpen(), Now: s.cfg.Now()})
+	})
+	return &brandv1.OpenShopResponse{Brand: b}, err
 }
 
 // SetPicture implements the BrandService.

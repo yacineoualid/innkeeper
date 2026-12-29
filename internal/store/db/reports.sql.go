@@ -77,7 +77,7 @@ func (q *Queries) DecideReport(ctx context.Context, arg DecideReportParams) erro
 }
 
 const decidedReports = `-- name: DecidedReports :many
-SELECT r.id, r.number, r.received_at, r.kind, r.addresses, r.not_here, r.why, r.name, r.email, r.language, r.work, r.postal, r.phone, r.signature, r.told_at, r.outcome, r.note, r.decided_at, r.decided_by, COALESCE(u.name, '')::text AS by_name FROM reports r LEFT JOIN users u ON u.id = r.decided_by
+SELECT r.id, r.number, r.received_at, r.kind, r.addresses, r.not_here, r.why, r.name, r.email, r.language, r.work, r.postal, r.phone, r.signature, r.told_at, r.outcome, r.note, r.decided_at, r.decided_by, r.brand_id, COALESCE(u.name, '')::text AS by_name FROM reports r LEFT JOIN users u ON u.id = r.decided_by
 WHERE r.decided_at > $1::timestamptz ORDER BY r.decided_at DESC LIMIT 200
 `
 
@@ -115,6 +115,7 @@ func (q *Queries) DecidedReports(ctx context.Context, since time.Time) ([]Decide
 			&i.Report.Note,
 			&i.Report.DecidedAt,
 			&i.Report.DecidedBy,
+			&i.Report.BrandID,
 			&i.ByName,
 		); err != nil {
 			return nil, err
@@ -147,7 +148,7 @@ func (q *Queries) ForgetReporters(ctx context.Context, before time.Time) error {
 }
 
 const getReport = `-- name: GetReport :one
-SELECT id, number, received_at, kind, addresses, not_here, why, name, email, language, work, postal, phone, signature, told_at, outcome, note, decided_at, decided_by FROM reports WHERE id = $1
+SELECT id, number, received_at, kind, addresses, not_here, why, name, email, language, work, postal, phone, signature, told_at, outcome, note, decided_at, decided_by, brand_id FROM reports WHERE id = $1
 `
 
 func (q *Queries) GetReport(ctx context.Context, id uuid.UUID) (Report, error) {
@@ -173,6 +174,7 @@ func (q *Queries) GetReport(ctx context.Context, id uuid.UUID) (Report, error) {
 		&i.Note,
 		&i.DecidedAt,
 		&i.DecidedBy,
+		&i.BrandID,
 	)
 	return i, err
 }
@@ -200,8 +202,8 @@ func (q *Queries) GetReportContacts(ctx context.Context) (ReportContact, error) 
 
 const insertReport = `-- name: InsertReport :one
 
-INSERT INTO reports (number, received_at, kind, addresses, not_here, why, name, email, language, work, postal, phone, signature)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+INSERT INTO reports (number, received_at, kind, addresses, not_here, why, name, email, language, work, postal, phone, signature, brand_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
 RETURNING id
 `
 
@@ -219,6 +221,7 @@ type InsertReportParams struct {
 	Postal    string
 	Phone     string
 	Signature string
+	BrandID   uuid.UUID
 }
 
 // SPDX-License-Identifier: AGPL-3.0-only
@@ -238,6 +241,7 @@ func (q *Queries) InsertReport(ctx context.Context, arg InsertReportParams) (uui
 		arg.Postal,
 		arg.Phone,
 		arg.Signature,
+		arg.BrandID,
 	)
 	var id uuid.UUID
 	err := row.Scan(&id)
@@ -245,7 +249,7 @@ func (q *Queries) InsertReport(ctx context.Context, arg InsertReportParams) (uui
 }
 
 const lockReport = `-- name: LockReport :one
-SELECT id, number, received_at, kind, addresses, not_here, why, name, email, language, work, postal, phone, signature, told_at, outcome, note, decided_at, decided_by FROM reports WHERE id = $1 FOR UPDATE
+SELECT id, number, received_at, kind, addresses, not_here, why, name, email, language, work, postal, phone, signature, told_at, outcome, note, decided_at, decided_by, brand_id FROM reports WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockReport(ctx context.Context, id uuid.UUID) (Report, error) {
@@ -271,6 +275,7 @@ func (q *Queries) LockReport(ctx context.Context, id uuid.UUID) (Report, error) 
 		&i.Note,
 		&i.DecidedAt,
 		&i.DecidedBy,
+		&i.BrandID,
 	)
 	return i, err
 }
@@ -461,7 +466,7 @@ func (q *Queries) SetReportsTold(ctx context.Context, arg SetReportsToldParams) 
 }
 
 const untoldReports = `-- name: UntoldReports :many
-SELECT id, number, received_at, kind, addresses, not_here, why, name, email, language, work, postal, phone, signature, told_at, outcome, note, decided_at, decided_by FROM reports WHERE told_at IS NULL ORDER BY received_at LIMIT 100 FOR UPDATE SKIP LOCKED
+SELECT id, number, received_at, kind, addresses, not_here, why, name, email, language, work, postal, phone, signature, told_at, outcome, note, decided_at, decided_by, brand_id FROM reports WHERE told_at IS NULL ORDER BY received_at LIMIT 100 FOR UPDATE SKIP LOCKED
 `
 
 func (q *Queries) UntoldReports(ctx context.Context) ([]Report, error) {
@@ -493,6 +498,7 @@ func (q *Queries) UntoldReports(ctx context.Context) ([]Report, error) {
 			&i.Note,
 			&i.DecidedAt,
 			&i.DecidedBy,
+			&i.BrandID,
 		); err != nil {
 			return nil, err
 		}
@@ -505,7 +511,7 @@ func (q *Queries) UntoldReports(ctx context.Context) ([]Report, error) {
 }
 
 const waitingReports = `-- name: WaitingReports :many
-SELECT id, number, received_at, kind, addresses, not_here, why, name, email, language, work, postal, phone, signature, told_at, outcome, note, decided_at, decided_by FROM reports WHERE outcome = ''
+SELECT id, number, received_at, kind, addresses, not_here, why, name, email, language, work, postal, phone, signature, told_at, outcome, note, decided_at, decided_by, brand_id FROM reports WHERE outcome = ''
 ORDER BY CASE kind WHEN 'child_abuse' THEN 0 WHEN 'false_page' THEN 1 WHEN 'harmful_files' THEN 2 ELSE 3 END, received_at LIMIT 200
 `
 
@@ -539,6 +545,7 @@ func (q *Queries) WaitingReports(ctx context.Context) ([]Report, error) {
 			&i.Note,
 			&i.DecidedAt,
 			&i.DecidedBy,
+			&i.BrandID,
 		); err != nil {
 			return nil, err
 		}

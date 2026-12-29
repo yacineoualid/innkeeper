@@ -246,13 +246,15 @@ func (s *Service) serversOf(ctx context.Context, name string, e Ends, resolve fu
 	return place, d.Servers
 }
 
-// NameServersOf are the names of the installation's name servers; none if it has none.
-func NameServersOf(ctx context.Context, q *db.Queries) ([]string, error) {
-	by, err := readOwnServers(ctx, q)
-	if errors.Is(err, errNoNameServers) {
-		return nil, nil
+// NameServersOf are the names of the installation's name servers, as whoever has a project knows them;
+// none if it has none.
+func NameServersOf(ctx context.Context, q *db.Queries, project uuid.UUID) ([]string, error) {
+	about, err := aboutServers(ctx, q)
+	if err != nil || len(about.names) == 0 {
+		return nil, err
 	}
-	return by.names, err
+	brand, err := q.BrandOfProject(ctx, project)
+	return about.forBrand(brand).all(), err
 }
 
 // MailKeys are the records with the keys that sign the mail of a project's domains, by the

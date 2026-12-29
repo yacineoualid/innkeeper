@@ -65,10 +65,10 @@ A passkey belongs to a domain, and works nowhere else. There is a way to share o
 
 18. **Emails**: the name and the address to answer to are the brand's, and all links lead to its address. One place sees to it, through which every email goes, and not each text. So one that somebody forgets cannot name another.
 19. **The sender** is an address of the brand's, through the relay that is there or one of its own (Q4). *Send a test* shows whether it is taken. Without a sender, the brand's name comes with the address of the first.
-20. **Name servers**: a brand can have names of its own, such as `ns1.example.net`, for the same servers. The zones of its customers have them, and so have the domains that they register. The page shows the address that each name has to lead to, and looks whether it does. A domain counts as led here by any of our names.
+20. **Name servers**: a brand can have names of its own, such as `ns1.example.net`, for the same servers. The zones of its customers have them, and so have the domains that they register. The page shows the address that each name has to lead to, and looks whether it does: only then are the names used, as otherwise the domains would be gone. A domain counts as led here by any of our names.
 21. **The page for suspended projects** leads to the brand's page for reports. The status page is at each brand's address, with its name. The copy in the bucket (ADR-0055) is that of the first.
-22. **News and help pages** are for all brands, or for those that one chooses. So are the mailboxes that tickets come from.
-23. **The shop of another brand** is closed until somebody opens it, and then sells what is on sale, in the name of the brand. Who sells is on the bill, as the law wants it, and is the same for all until slice 11.
+22. **News and help pages** are for all brands, or for those that one chooses. A mailbox that tickets come from is one brand's, or for all if somebody says so: customers see its address in every answer.
+23. **The shop of another brand** is closed until somebody opens it, and then sells what is on sale, in the name of the brand. A bill has the brand's name at the top, as a trade name, and below it who sells, as the law wants it. That is the same for all until slice 11.
 
 ### What is not hidden
 

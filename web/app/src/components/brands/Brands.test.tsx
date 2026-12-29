@@ -11,12 +11,15 @@ import {
   CustomerSchema,
   GiveCustomerResponseSchema,
   ListBrandsResponseSchema,
+  LookAtNameServersResponseSchema,
   PictureKind,
+  SetupService,
   TryColorResponseSchema,
 } from "@innkeeper/api";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it } from "vitest";
+import { Feature } from "../../lib/setup.ts";
 import { StepUpProvider } from "../StepUp.tsx";
 import { expectAccessible, renderWithApi, signedIn } from "../test-utils.tsx";
 import { Brands } from "./Brands.tsx";
@@ -61,11 +64,12 @@ const colors = {
   focus: "#0B5FFF",
 };
 
-function server(calls: unknown[], brands: Init[] = [own, blue]) {
+function server(calls: unknown[], brands: Init[] = [own, blue], features: string[] = []) {
   let all: Brand[] = brands.map((b) => create(BrandSchema, b));
   const one = (id: string) => all.find((b) => b.id === id) as Brand;
   return createRouterTransport(({ service }) => {
     signedIn(service);
+    service(SetupService, { getInstallation: () => ({ setupFinished: true, features }) });
     service(BrandService, {
       listBrands: () => create(ListBrandsResponseSchema, { brands: all }),
       createBrand: (r) => {
@@ -109,6 +113,40 @@ function server(calls: unknown[], brands: Init[] = [own, blue]) {
         calls.push(["picture", r.id, r.kind, r.content.length]);
         return { brand: one(r.id) };
       },
+      setSender: (r) => {
+        const s = r.sender;
+        calls.push(["sender", r.id, s?.address, s?.host, s?.port, s?.user, r.password]);
+        if (s?.host === "relay.thief.example")
+          throw new ConnectError("enter the password again", Code.InvalidArgument);
+        const sender = s?.address ? { ...s, hasPassword: r.password !== "" } : undefined;
+        all = all.map((b) => (b.id === r.id ? create(BrandSchema, { ...b, sender }) : b));
+        return { brand: one(r.id) };
+      },
+      lookAtNameServers: (r) => {
+        calls.push(["names", ...r.names]);
+        return create(LookAtNameServersResponseSchema, {
+          names: r.names.map((name, i) => {
+            const found = i === 0 || calls.length > 1 ? ["203.0.113.5"] : [];
+            return { name, addresses: ["203.0.113.5"], found, leadsThere: found.length > 0 };
+          }),
+        });
+      },
+      setNameServers: (r) => {
+        calls.push(["servers", r.id, ...r.names]);
+        all = all.map((b) =>
+          b.id === r.id ? create(BrandSchema, { ...b, nameServers: r.names }) : b,
+        );
+        return { brand: one(r.id) };
+      },
+      openShop: (r) => {
+        calls.push(["shop", r.id, r.open]);
+        all = all.map((b) => (b.id === r.id ? { ...b, shopOpen: r.open } : b));
+        return { brand: one(r.id) };
+      },
+      sendTest: (r) => {
+        calls.push(["test", r.id]);
+        return { address: "olive@example.com" };
+      },
       giveCustomer: (r) => {
         calls.push(["give", r.customerId, r.brandId]);
         return create(GiveCustomerResponseSchema, { newPasskeys: { emailed: 2 } });
@@ -141,6 +179,114 @@ describe("Brands", () => {
     fireEvent.click(second.getByRole("button", { name: "Look again" }));
     expect(await screen.findByText("Leads here")).toBeVisible();
     expect(calls).toEqual([["look", "b1"]]);
+  });
+
+  it("says from where its emails come, and tries that out", async () => {
+    const calls: unknown[] = [];
+    const { container } = show(<Brands />, server(calls));
+    expect((await item("Your own")).queryByRole("button", { name: /emails/ })).toBeNull();
+    const second = await item("Blue Hosting");
+    expect(
+      second.getByText("Its emails have its name, and the address that yours come from."),
+    ).toBeVisible();
+    fireEvent.click(second.getByRole("button", { name: "Change the emails of Blue Hosting" }));
+    const form = within(second.getByRole("form", { name: "Emails of Blue Hosting" }));
+    fireEvent.change(form.getByLabelText("Its emails are from"), {
+      target: { value: "panel@blue.example" },
+    });
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    expect(
+      await second.findByText("Its emails come from panel@blue.example, through your relay."),
+    ).toBeVisible();
+    fireEvent.click(await form.findByRole("button", { name: "Send a test" }));
+    expect(await form.findByText(/The relay took an email to olive@example.com/)).toBeVisible();
+
+    fireEvent.click(form.getByLabelText("It has a relay of its own"));
+    fireEvent.change(form.getByLabelText("Relay"), { target: { value: "relay.thief.example" } });
+    fireEvent.change(form.getByLabelText("User name"), { target: { value: "blue" } });
+    await expectAccessible(container);
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    expect(await form.findByText("Enter the password again.")).toBeVisible();
+    fireEvent.change(form.getByLabelText("Relay"), { target: { value: "smtp.blue.example" } });
+    fireEvent.change(form.getByLabelText("Password"), { target: { value: "h1dden" } });
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    expect(
+      await second.findByText(
+        "Its emails come from panel@blue.example, through smtp.blue.example.",
+      ),
+    ).toBeVisible();
+    await waitFor(() => expect(form.getByLabelText("Password")).toHaveValue(""));
+    expect(calls).toEqual([
+      ["sender", "b1", "panel@blue.example", "", 0, "", ""],
+      ["test", "b1"],
+      ["sender", "b1", "panel@blue.example", "relay.thief.example", 587, "blue", ""],
+      ["sender", "b1", "panel@blue.example", "smtp.blue.example", 587, "blue", "h1dden"],
+    ]);
+  });
+
+  it("gives the name servers names of its own, once they lead here", async () => {
+    const calls: unknown[] = [];
+    const { container } = show(<Brands />, server(calls));
+    expect((await item("Your own")).queryByRole("button", { name: /name servers/ })).toBeNull();
+    const second = await item("Blue Hosting");
+    expect(second.getByText("Its name servers have your names.")).toBeVisible();
+    fireEvent.click(
+      second.getByRole("button", { name: "Change the name servers of Blue Hosting" }),
+    );
+    const form = within(second.getByRole("form", { name: "Name servers of Blue Hosting" }));
+    fireEvent.change(form.getByLabelText("Names of the name servers"), {
+      target: { value: "ns1.blue.example, ns2.blue.example\n" },
+    });
+    fireEvent.click(form.getByRole("button", { name: "Look where they lead" }));
+    expect(await form.findByText("Does not lead there")).toBeVisible();
+    expect(form.queryByRole("button", { name: "Use them" })).toBeNull();
+    await expectAccessible(container);
+    fireEvent.click(form.getByRole("button", { name: "Look again" }));
+    fireEvent.click(await form.findByRole("button", { name: "Use them" }));
+    expect(
+      await second.findByText("Its name servers are ns1.blue.example and ns2.blue.example."),
+    ).toBeVisible();
+    fireEvent.click(
+      second.getByRole("button", { name: "Change the name servers of Blue Hosting" }),
+    );
+    fireEvent.click(second.getByRole("button", { name: "Use your own names" }));
+    expect(await second.findByText("Its name servers have your names.")).toBeVisible();
+    const names = ["ns1.blue.example", "ns2.blue.example"];
+    expect(calls).toEqual([
+      ["names", ...names],
+      ["names", ...names],
+      ["servers", "b1", ...names],
+      ["servers", "b1"],
+    ]);
+  });
+
+  it("opens the shop at its address, if there is something to sell", async () => {
+    const calls: unknown[] = [];
+    show(<Brands />, server(calls));
+    const second = await item("Blue Hosting");
+    expect(second.queryByText(/shop/)).toBeNull();
+    cleanup();
+    show(<Brands />, server(calls, [own, blue], [Feature.Commerce]));
+    const sells = await item("Blue Hosting");
+    expect(await sells.findByText("Its shop is closed.")).toBeVisible();
+    fireEvent.click(sells.getByRole("button", { name: "Open the shop of Blue Hosting" }));
+    expect(await sells.findByText("Its shop is open while yours is.")).toBeVisible();
+    fireEvent.click(sells.getByRole("button", { name: "Close the shop of Blue Hosting" }));
+    expect(await sells.findByText("Its shop is closed.")).toBeVisible();
+    expect(calls).toEqual([
+      ["shop", "b1", true],
+      ["shop", "b1", false],
+    ]);
+  });
+
+  it("says why its emails do not go out", async () => {
+    const sender = {
+      address: "panel@blue.example",
+      problem: "relay.example.com does not take it.",
+    };
+    show(<Brands />, server([], [own, { ...blue, sender }]));
+    expect(await screen.findByText("Its emails do not go out")).toBeVisible();
+    expect(screen.getByText(/relay.example.com does not take it\. The last one/)).toBeVisible();
   });
 
   it("adds one", async () => {

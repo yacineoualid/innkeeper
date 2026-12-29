@@ -3,7 +3,7 @@
 
 -- name: ListBrands :many
 -- The first one first. Its name is that of the seller if nobody gave it one.
-SELECT b.id, b.host, b.email, b.leads_here, b.found, b.problem, b.looked_at, b.created_at, b.updated_at,
+SELECT b.id, b.host, b.email, b.leads_here, b.found, b.problem, b.looked_at, b.created_at, b.updated_at, b.name_servers, b.shop_open,
     coalesce(nullif(b.name, ''), CASE WHEN b.host IS NULL THEN (SELECT coalesce(nullif(s.trade_name, ''), s.legal_name) FROM sellers s ORDER BY s.created_at, s.id LIMIT 1) END, '')::text AS name,
     b.name AS own_name,
     (SELECT count(*) FROM organizations o WHERE o.brand_id = b.id AND o.kind = 'customer')::integer AS customers,
@@ -12,7 +12,7 @@ FROM brands b WHERE b.removed_at IS NULL ORDER BY b.host IS NOT NULL, lower(b.na
 
 -- name: KnownBrands :many
 -- The same, with what every page needs to know.
-SELECT b.id, b.host, b.email, b.color, b.says_innkeeper,
+SELECT b.id, b.host, b.email, b.color, b.says_innkeeper, b.shop_open,
     coalesce(nullif(b.name, ''), CASE WHEN b.host IS NULL THEN (SELECT coalesce(nullif(s.trade_name, ''), s.legal_name) FROM sellers s ORDER BY s.created_at, s.id LIMIT 1) END, '')::text AS name
 FROM brands b WHERE b.removed_at IS NULL ORDER BY b.host IS NOT NULL, lower(b.name), b.id;
 
@@ -32,6 +32,45 @@ SELECT content FROM brand_pictures WHERE id = @id;
 
 -- name: SetLook :exec
 UPDATE brands SET color = @color, says_innkeeper = @says_innkeeper, updated_at = @now WHERE id = @id;
+
+-- name: BrandEntered :one
+-- What somebody entered for how its people know who hosts them. Empty for that of the seller.
+SELECT name, email FROM brands WHERE id = @id AND removed_at IS NULL;
+
+-- name: BrandNameServers :many
+-- The names under which the people of brands know the name servers here, where they have others.
+SELECT id, name_servers FROM brands WHERE name_servers <> '{}' AND removed_at IS NULL ORDER BY id;
+
+-- name: SetBrandNameServers :exec
+UPDATE brands SET name_servers = @names::text[], updated_at = @now WHERE id = @id;
+
+-- name: SetBrandShop :exec
+UPDATE brands SET shop_open = @open, updated_at = @now WHERE id = @id;
+
+-- name: GetBrandSender :one
+SELECT * FROM brand_senders WHERE brand_id = @brand_id;
+
+-- name: BrandSenders :many
+SELECT * FROM brand_senders;
+
+-- name: BrandsWhoseEmailsFail :many
+SELECT b.name, s.problem FROM brand_senders s JOIN brands b ON b.id = s.brand_id WHERE s.problem <> '' AND b.removed_at IS NULL ORDER BY lower(b.name), b.id;
+
+-- name: SetBrandSender :exec
+-- What came of the emails before says nothing of the next.
+INSERT INTO brand_senders (brand_id, address, host, port, username, password_sealed, updated_at)
+VALUES (@brand_id, @address, @host, @port, @username, @password_sealed, @now)
+ON CONFLICT (brand_id) DO UPDATE SET address = excluded.address, host = excluded.host, port = excluded.port, username = excluded.username,
+    password_sealed = excluded.password_sealed, sent_at = NULL, problem = '', failed_at = NULL, updated_at = excluded.updated_at;
+
+-- name: DeleteBrandSender :execrows
+DELETE FROM brand_senders WHERE brand_id = @brand_id;
+
+-- name: SentForBrand :exec
+UPDATE brand_senders SET sent_at = @now::timestamptz, problem = '', failed_at = NULL WHERE brand_id = @brand_id;
+
+-- name: FailedForBrand :exec
+UPDATE brand_senders SET problem = @problem, failed_at = @now::timestamptz WHERE brand_id = @brand_id;
 
 -- name: SetColorOfHost :exec
 -- The colour that somebody chose in the wizard is that of the first brand.
@@ -68,10 +107,22 @@ UPDATE brands SET removed_at = @now::timestamptz, updated_at = @now WHERE id = @
 -- Whether anybody belongs to it, with a customer or without; and whether somebody is ordering at
 -- its address, who becomes a customer once the money is here.
 SELECT (EXISTS (SELECT 1 FROM organizations o WHERE o.brand_id = @id) OR EXISTS (SELECT 1 FROM users u WHERE u.brand_id = @id))::boolean AS people,
-    EXISTS (SELECT 1 FROM orders o WHERE o.brand_id = @id AND o.state IN ('open', 'moving', 'review')) AS ordering;
+    EXISTS (SELECT 1 FROM orders o WHERE o.brand_id = @id AND o.state IN ('open', 'moving', 'review')) AS ordering,
+    EXISTS (SELECT 1 FROM support_mailboxes m WHERE m.brand_id = @id) AS mailboxes;
 
 -- name: BrandOfCustomer :one
 SELECT brand_id FROM organizations WHERE id = @id;
+
+-- name: PanelOfProject :one
+-- The host name of the panel that a project's customer knows; empty for the first one's.
+SELECT coalesce((SELECT b.host FROM organizations o JOIN brands b ON b.id = o.brand_id WHERE o.id = a.customer_id), '')::text FROM hosting_accounts a WHERE a.id = @id;
+
+-- name: TouchSuspendedOfBrand :many
+-- The suspended projects of a brand's customers, or of one customer: their sites say where the panel is.
+UPDATE hosting_accounts SET generation = generation + 1, updated_at = @now
+WHERE suspended_at IS NOT NULL AND removed_at IS NULL
+    AND customer_id IN (SELECT o.id FROM organizations o WHERE o.id = @of::uuid OR o.brand_id = @of::uuid AND o.kind = 'customer')
+RETURNING id;
 
 -- name: BrandOfUser :one
 SELECT brand_id FROM users WHERE id = @id;
@@ -109,3 +160,7 @@ WITH roles AS (
     DELETE FROM memberships m WHERE m.user_id = @from_user AND m.organization_id = @customer_id::uuid
 )
 DELETE FROM project_members p USING hosting_accounts a WHERE a.id = p.account_id AND p.user_id = @from_user AND a.customer_id = @customer_id::uuid;
+
+-- name: AllBrandIDs :many
+-- Those that were taken away, too.
+SELECT id FROM brands;

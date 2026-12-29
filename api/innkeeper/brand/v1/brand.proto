@@ -5,6 +5,7 @@ syntax = "proto3";
 package innkeeper.brand.v1;
 
 import "google/protobuf/timestamp.proto";
+import "innkeeper/hosting/v1/name_servers.proto";
 import "innkeeper/hosting/v1/sites.proto";
 import "innkeeper/options/v1/options.proto";
 
@@ -45,6 +46,34 @@ service BrandService {
   // SetPicture gives a brand a logo or an icon, or takes it away. Innkeeper writes the picture
   // anew, so that nothing else that was in the file reaches a browser.
   rpc SetPicture(SetPictureRequest) returns (SetPictureResponse) {
+    option (innkeeper.options.v1.permission) = "brands.manage";
+  }
+  // SetSender says from which address the emails of a brand come, and through which relay. Whoever
+  // has the relay can read them, and there are links in them that let people in.
+  rpc SetSender(SetSenderRequest) returns (SetSenderResponse) {
+    option (innkeeper.options.v1.permission) = "brands.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // LookAtNameServers looks whether names lead to the name servers here, before a brand gets them.
+  // FailedPrecondition if there are none here.
+  rpc LookAtNameServers(LookAtNameServersRequest) returns (LookAtNameServersResponse) {
+    option (innkeeper.options.v1.permission) = "brands.manage";
+  }
+  // SetNameServers gives the name servers here names of a brand's own, or takes them away. All of its
+  // customers' domains whose DNS is here say them from then on. FailedPrecondition as long as one of
+  // them does not lead there: whoever looked for such a domain would find nothing.
+  rpc SetNameServers(SetNameServersRequest) returns (SetNameServersResponse) {
+    option (innkeeper.options.v1.permission) = "brands.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // OpenShop has the shop open at a brand's address, too, or closes it there. The first one's is open
+  // whenever the shop is.
+  rpc OpenShop(OpenShopRequest) returns (OpenShopResponse) {
+    option (innkeeper.options.v1.permission) = "brands.manage";
+  }
+  // SendTest sends an email to the caller's own address, as one that the customers of a brand get.
+  // FailedPrecondition says why it could not be sent.
+  rpc SendTest(SendTestRequest) returns (SendTestResponse) {
     option (innkeeper.options.v1.permission) = "brands.manage";
   }
   // LookAtBrand looks at once where a brand's address leads. Innkeeper looks every ten minutes
@@ -88,6 +117,31 @@ message Brand {
   // The records to enter where the DNS of its domain is.
   repeated innkeeper.hosting.v1.DnsRecord records = 15;
   Face face = 16;
+  // Not set if its emails come from the address of the installation. Never set for the first one.
+  Sender sender = 17;
+  // The names by which its customers know the name servers here; empty for those of the installation.
+  repeated string name_servers = 18;
+  // Whether the shop is open at its address while it is open at all. Always so for the first one.
+  bool shop_open = 19;
+}
+
+// Sender is from where the emails of a brand come.
+message Sender {
+  // The address that they are from, which the relay must allow.
+  string address = 1;
+  // The relay's host name; empty for that of the installation.
+  string host = 2;
+  // 587 when unset. On a port that ends in 465, TLS begins at once; on any other, with STARTTLS.
+  uint32 port = 3;
+  // Empty for a relay that asks for none.
+  string user = 4;
+  // Whether there is a password. Nobody can read it.
+  bool has_password = 5;
+  // When the relay last took one; not set if it never did.
+  google.protobuf.Timestamp sent_at = 6;
+  // Why one could not be sent, as a sentence, and when; empty if they are sent since.
+  string problem = 7;
+  google.protobuf.Timestamp failed_at = 8;
 }
 
 // Face is how the pages of a brand look. Each page has it as JSON from its first moment, in the
@@ -215,6 +269,57 @@ message SetPictureRequest {
 
 message SetPictureResponse {
   Brand brand = 1;
+}
+
+message SetSenderRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  // Its address empty to have the emails come from that of the installation again. What came of
+  // them is not read.
+  Sender sender = 2;
+  // Empty to keep the one that is there, which works for the same relay and user alone.
+  string password = 3;
+}
+
+message SetSenderResponse {
+  Brand brand = 1;
+}
+
+message LookAtNameServersRequest {
+  // At least two, such as "ns1.example.net". Each stands for the server at the same place: those here
+  // first, and then those elsewhere that copy the zones.
+  repeated string names = 1;
+}
+
+message LookAtNameServersResponse {
+  repeated innkeeper.hosting.v1.NameServer names = 1;
+}
+
+message SetNameServersRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  // Empty for those of the installation.
+  repeated string names = 2;
+}
+
+message SetNameServersResponse {
+  Brand brand = 1;
+}
+
+message OpenShopRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  bool open = 2;
+}
+
+message OpenShopResponse {
+  Brand brand = 1;
+}
+
+message SendTestRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+}
+
+message SendTestResponse {
+  // Where it went.
+  string address = 1;
 }
 
 message LookAtBrandRequest {

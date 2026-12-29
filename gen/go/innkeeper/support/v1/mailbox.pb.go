@@ -96,8 +96,11 @@ type SupportMailbox struct {
 	Problem      string                 `protobuf:"bytes,8,opt,name=problem,proto3" json:"problem,omitempty"`
 	ProblemSince *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=problem_since,json=problemSince,proto3" json:"problem_since,omitempty"`
 	// When the email left with which it is tried out, and when it came. Unset if it did not.
-	TrialSentAt   *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=trial_sent_at,json=trialSentAt,proto3" json:"trial_sent_at,omitempty"`
-	TrialCameAt   *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=trial_came_at,json=trialCameAt,proto3" json:"trial_came_at,omitempty"`
+	TrialSentAt *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=trial_sent_at,json=trialSentAt,proto3" json:"trial_sent_at,omitempty"`
+	TrialCameAt *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=trial_came_at,json=trialCameAt,proto3" json:"trial_came_at,omitempty"`
+	// The brand whose customers write to it, and see its address in what they get (ADR-0067). Empty
+	// if those of every brand do.
+	BrandId       string `protobuf:"bytes,12,opt,name=brand_id,json=brandId,proto3" json:"brand_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -209,6 +212,13 @@ func (x *SupportMailbox) GetTrialCameAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *SupportMailbox) GetBrandId() string {
+	if x != nil {
+		return x.BrandId
+	}
+	return ""
+}
+
 type ListSupportMailboxesRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -306,8 +316,12 @@ type ConnectSupportMailboxRequest struct {
 	// 995 if it is not set.
 	Port uint32 `protobuf:"varint,4,opt,name=port,proto3" json:"port,omitempty"`
 	// The address if it is empty.
-	Username      string `protobuf:"bytes,5,opt,name=username,proto3" json:"username,omitempty"`
-	Password      string `protobuf:"bytes,6,opt,name=password,proto3" json:"password,omitempty"`
+	Username string `protobuf:"bytes,5,opt,name=username,proto3" json:"username,omitempty"`
+	Password string `protobuf:"bytes,6,opt,name=password,proto3" json:"password,omitempty"`
+	// The brand whose customers write to it: the first one if it is empty. Those of every brand do if
+	// it says so: then its address should name none of them.
+	BrandId       string `protobuf:"bytes,7,opt,name=brand_id,json=brandId,proto3" json:"brand_id,omitempty"`
+	EveryBrand    bool   `protobuf:"varint,8,opt,name=every_brand,json=everyBrand,proto3" json:"every_brand,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -382,6 +396,20 @@ func (x *ConnectSupportMailboxRequest) GetPassword() string {
 		return x.Password
 	}
 	return ""
+}
+
+func (x *ConnectSupportMailboxRequest) GetBrandId() string {
+	if x != nil {
+		return x.BrandId
+	}
+	return ""
+}
+
+func (x *ConnectSupportMailboxRequest) GetEveryBrand() bool {
+	if x != nil {
+		return x.EveryBrand
+	}
+	return false
 }
 
 type ConnectSupportMailboxResponse struct {
@@ -1288,7 +1316,7 @@ var File_innkeeper_support_v1_mailbox_proto protoreflect.FileDescriptor
 
 const file_innkeeper_support_v1_mailbox_proto_rawDesc = "" +
 	"\n" +
-	"\"innkeeper/support/v1/mailbox.proto\x12\x14innkeeper.support.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1finnkeeper/support/v1/help.proto\"\xcd\x03\n" +
+	"\"innkeeper/support/v1/mailbox.proto\x12\x14innkeeper.support.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1finnkeeper/support/v1/help.proto\"\xe8\x03\n" +
 	"\x0eSupportMailbox\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
 	"\aaddress\x18\x02 \x01(\tR\aaddress\x127\n" +
@@ -1302,18 +1330,22 @@ const file_innkeeper_support_v1_mailbox_proto_rawDesc = "" +
 	"\rproblem_since\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\fproblemSince\x12>\n" +
 	"\rtrial_sent_at\x18\n" +
 	" \x01(\v2\x1a.google.protobuf.TimestampR\vtrialSentAt\x12>\n" +
-	"\rtrial_came_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\vtrialCameAt\"\x1d\n" +
+	"\rtrial_came_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\vtrialCameAt\x12\x19\n" +
+	"\bbrand_id\x18\f \x01(\tR\abrandId\"\x1d\n" +
 	"\x1bListSupportMailboxesRequest\"z\n" +
 	"\x1cListSupportMailboxesResponse\x12B\n" +
 	"\tmailboxes\x18\x01 \x03(\v2$.innkeeper.support.v1.SupportMailboxR\tmailboxes\x12\x16\n" +
-	"\x06emails\x18\x02 \x01(\bR\x06emails\"\xd1\x01\n" +
+	"\x06emails\x18\x02 \x01(\bR\x06emails\"\x8d\x02\n" +
 	"\x1cConnectSupportMailboxRequest\x12\x18\n" +
 	"\aaddress\x18\x01 \x01(\tR\aaddress\x127\n" +
 	"\x05topic\x18\x02 \x01(\x0e2!.innkeeper.support.v1.TicketTopicR\x05topic\x12\x12\n" +
 	"\x04host\x18\x03 \x01(\tR\x04host\x12\x12\n" +
 	"\x04port\x18\x04 \x01(\rR\x04port\x12\x1a\n" +
 	"\busername\x18\x05 \x01(\tR\busername\x12\x1a\n" +
-	"\bpassword\x18\x06 \x01(\tR\bpassword\"G\n" +
+	"\bpassword\x18\x06 \x01(\tR\bpassword\x12\x19\n" +
+	"\bbrand_id\x18\a \x01(\tR\abrandId\x12\x1f\n" +
+	"\vevery_brand\x18\b \x01(\bR\n" +
+	"everyBrand\"G\n" +
 	"\x1dConnectSupportMailboxResponse\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06before\x18\x02 \x01(\rR\x06before\"*\n" +

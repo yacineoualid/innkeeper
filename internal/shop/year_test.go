@@ -3,6 +3,7 @@
 package shop
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"math/rand/v2"
@@ -19,7 +20,9 @@ import (
 	billingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/billing/v1"
 	salesv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1"
 	shopv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/shop/v1"
+	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/ledger/ledgertest"
+	"github.com/yacineoualid/innkeeper/internal/mailer"
 	"github.com/yacineoualid/innkeeper/internal/pay/stripe/stripetest"
 	"github.com/yacineoualid/innkeeper/internal/registrar/registrartest"
 )
@@ -41,6 +44,10 @@ type year struct {
 	debits   map[string]time.Time
 	// said is what the numbers said of the months that are over.
 	said map[string]string
+	// blue is a second brand, at whose address half of them order (ADR-0067), and letters how many
+	// went out in its name.
+	blue    brands.Brand
+	letters int
 }
 
 type guest struct {
@@ -49,6 +56,8 @@ type guest struct {
 	ctx  context.Context //nolint:containedctx // for the calls of a test
 	// honest ones pay by transfer what their card did not.
 	honest bool
+	// at is the brand at whose address they are.
+	at brands.Brand
 }
 
 func newYear(t *testing.T, seed uint64) *year {
@@ -63,6 +72,10 @@ func newYear(t *testing.T, seed uint64) *year {
 	y.world, _ = withDomains(y.openShop)
 	y.world.SetBalance(10_000_000)
 	y.valid = true
+	y.sells("DE", func(s *salesv1.Seller) { s.TradeName = "Red Hosting" })
+	y.blue = brands.Brand{Name: "Blue", URL: "https://panel.blue.example", Host: "panel.blue.example", Email: "hello@blue.example", ShopOpen: true}
+	y.blue.ID = y.one(`INSERT INTO brands (name, host, email, created_at, updated_at) VALUES ($1, $2, $3, now(), now()) RETURNING id`, y.blue.Name, y.blue.Host, y.blue.Email)
+	y.sees = y.reads
 	_, err := y.billing.SaveLateRules(y.ctx, &billingv1.SaveLateRulesRequest{Rules: &billingv1.LateRules{On: true, FirstLetterDays: 3, SuspendDays: 14, EndDays: 45}})
 	y.ok("have letters go out", err)
 	_, err = y.billing.SaveRemoval(y.ctx, &billingv1.SaveRemovalRequest{Remove: true, RemoveDays: 30})
@@ -70,6 +83,30 @@ func newYear(t *testing.T, seed uint64) *year {
 	_, err = y.sales.CreateVoucher(y.ctx, &salesv1.CreateVoucherRequest{Voucher: &salesv1.Voucher{Code: "welcome", Kind: salesv1.VoucherKind_VOUCHER_KIND_PERCENT, Percent: 5000, Periods: 3}})
 	y.ok("make a voucher", err)
 	return y
+}
+
+// reads is what somebody sees who gets an email. Whoever is with one brand reads nothing of another.
+func (y *year) reads(brand uuid.UUID, m mailer.Email) {
+	theirs, other := []string{"Red Hosting", "hello@example.com"}, []string{"Blue", "blue.example"}
+	if strings.HasPrefix(m.To, "blue") {
+		theirs, other = []string{"Blue", "hello@blue.example"}, []string{"Red Hosting", "hello@example.com"}
+		if len(m.Files) == 0 {
+			// Who sells is on the bill, and is whom a bank asks for.
+			other = append(other, "Ada Hosting")
+		}
+		y.letters++
+	}
+	if want := strings.HasPrefix(m.To, "blue"); want != (brand == y.blue.ID) {
+		y.t.Errorf("an email to %s is one of the brand %s: %s", m.To, brand, m.Subject)
+	}
+	if m.From != theirs[0] || m.ReplyTo != theirs[1] {
+		y.t.Errorf("%s hears from %q, and answers go to %q: %s", m.To, m.From, m.ReplyTo, m.Subject)
+	}
+	for _, w := range other {
+		if strings.Contains(m.Subject+"\n"+m.Text, w) {
+			y.t.Errorf("%s reads %q:\n%s\n\n%s", m.To, w, m.Subject, m.Text)
+		}
+	}
 }
 
 func (y *year) says(format string, args ...any) {
@@ -100,6 +137,10 @@ func (y *year) arrives() {
 	y.t.Helper()
 	y.names++
 	g := &guest{name: "Guest" + strconv.Itoa(y.names), honest: y.chance(70)}
+	if y.chance(50) {
+		g.name, g.at = "Blue"+strconv.Itoa(y.names), y.blue
+	}
+	y.at = g.at
 	b := anna()
 	b.Name, b.Email = g.name, strings.ToLower(g.name)+"@example.com"
 	switch {
@@ -172,6 +213,7 @@ func (y *year) arrives() {
 	}
 	y.ok("make the site", y.s.MakeSites(y.t.Context()))
 	g.ctx, g.id = y.owner(token, b.GetEmail())
+	g.ctx = brands.With(g.ctx, g.at)
 	y.guests = append(y.guests, g)
 }
 
@@ -246,7 +288,7 @@ func (y *year) does(g *guest) {
 		_, err = y.s.OrderAgain(g.ctx, &shopv1.OrderAgainRequest{CustomerId: g.id, Key: uuid.NewString(), PriceId: found[i].GetPriceId(), Gross: q.GetQuote().GetGross(), Facts: q.GetQuote().GetFacts(), Consents: q.GetQuote().GetConsents(), Wish: wish})
 		y.may(who("orders "+name), err)
 	case n < 58:
-		_, err := y.billing.WithdrawFrom(y.ctx, &billingv1.WithdrawFromRequest{CustomerId: g.id, SubscriptionId: sub})
+		_, err := y.billing.WithdrawFrom(g.ctx, &billingv1.WithdrawFromRequest{CustomerId: g.id, SubscriptionId: sub})
 		y.may(who("withdraws"), err)
 	case n < 70:
 		y.keeps(g, brokeLater)
@@ -275,16 +317,19 @@ func (y *year) keeps(g *guest, card string) {
 	if !y.may(g.name+" wants to enter another card", err) {
 		return
 	}
-	token := strings.TrimPrefix(r.GetUrl(), "https://panel.example.com/pay/")
-	p, err := y.billing.ReadPayPage(y.stranger(), &billingv1.ReadPayPageRequest{Token: token})
+	token, there := strings.CutPrefix(r.GetUrl(), cmp.Or(g.at.URL, "https://panel.example.com")+"/pay/")
+	if !there {
+		y.t.Errorf("%s pays at %s", g.name, r.GetUrl())
+	}
+	p, err := y.billing.ReadPayPage(g.ctx, &billingv1.ReadPayPageRequest{Token: token})
 	y.ok("read the page for paying", err)
-	_, err = y.billing.StartPaying(y.stranger(), &billingv1.StartPayingRequest{Token: token, Keep: true, KeepText: p.GetKeepText()})
+	_, err = y.billing.StartPaying(g.ctx, &billingv1.StartPayingRequest{Token: token, Keep: true, KeepText: p.GetKeepText()})
 	if !y.may(g.name+" begins to enter it", err) {
 		return
 	}
 	all := y.stripe.Setups()
 	y.ok("enter it", y.stripe.SetUp(all[len(all)-1], card, true))
-	_, err = y.billing.FinishPaying(y.stranger(), &billingv1.FinishPayingRequest{Token: token})
+	_, err = y.billing.FinishPaying(g.ctx, &billingv1.FinishPayingRequest{Token: token})
 	y.ok("keep it", err)
 	y.says("%s keeps the card %s", g.name, card)
 }
@@ -586,6 +631,9 @@ func TestAYear(t *testing.T) {
 				y.count(`SELECT count(*) FROM subscriptions`), y.tells(`SELECT coalesce(string_agg(x.how || ' ' || x.n, ', ' ORDER BY x.how), 'not') FROM (SELECT how, count(*) AS n FROM income_ends GROUP BY how) x`))
 			y.calms()
 			y.foresees()
+			if y.letters < 10 {
+				t.Errorf("only %d emails went out for the second brand", y.letters)
+			}
 		})
 	}
 }

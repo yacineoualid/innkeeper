@@ -20,6 +20,7 @@ import (
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
+	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/hosting/site"
 	"github.com/yacineoualid/innkeeper/internal/hosting/zone"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
@@ -40,8 +41,9 @@ var (
 	errNoSuchSite  = connect.NewError(connect.CodeNotFound, "the project has no such site")
 )
 
-// NameServers are the names of the installation's own name servers. None if it has none.
-func (s *Service) NameServers(ctx context.Context, q *db.Queries) ([]string, error) {
+// NameServers are the names of the installation's own name servers, as a customer knows them. None if
+// it has none.
+func (s *Service) NameServers(ctx context.Context, q *db.Queries, customer uuid.UUID) ([]string, error) {
 	names, err := setup.NameServers(ctx, q)
 	if err != nil || len(names) == 0 {
 		return nil, err
@@ -50,7 +52,29 @@ func (s *Service) NameServers(ctx context.Context, q *db.Queries) ([]string, err
 	if err != nil || len(servers) == 0 {
 		return nil, err
 	}
+	brand, err := brands.Of(ctx, q, customer)
+	if err != nil {
+		return nil, err
+	}
+	all, err := q.BrandNameServers(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, b := range all {
+		if b.ID == brand {
+			return b.NameServers, nil
+		}
+	}
 	return names, nil
+}
+
+// OwnNameServers are all names by which anybody knows the name servers here.
+func (s *Service) OwnNameServers(ctx context.Context, q *db.Queries) ([]string, error) {
+	by, err := readOwnServers(ctx, q)
+	if errors.Is(err, errNoNameServers) {
+		return nil, nil
+	}
+	return by.names, err
 }
 
 // MayRegister says why a domain cannot come to a customer's project, or to one of its sites, before
@@ -156,7 +180,7 @@ func (s *Service) mayRegisterZone(ctx context.Context, q *db.Queries, a db.Hosti
 	if here {
 		return nil
 	}
-	if names, err := s.NameServers(ctx, q); err != nil {
+	if names, err := s.NameServers(ctx, q, uuid.Nil); err != nil {
 		return err
 	} else if len(names) == 0 {
 		return errNoNameServers

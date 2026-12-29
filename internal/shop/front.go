@@ -16,6 +16,7 @@ import (
 	shopv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/shop/v1"
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/billing/paper"
+	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/hosting"
 	"github.com/yacineoualid/innkeeper/internal/money"
 	"github.com/yacineoualid/innkeeper/internal/plans"
@@ -61,8 +62,15 @@ func (s *Service) at(ctx context.Context, q *db.Queries) (place, error) {
 	} else if err != nil {
 		return out, err
 	}
+	// By the name under which whoever looks knows them.
+	if out.seller, err = brands.Seller(ctx, q, out.seller, brands.Here(ctx).ID); err != nil {
+		return out, err
+	}
 	if out.set, err = q.GetShopSettings(ctx, out.seller.ID); err != nil && !store.IsNotFound(err) {
 		return out, err
+	}
+	if here := brands.Here(ctx); !here.IsFirst() && !here.ShopOpen {
+		out.set.Open = false // nobody has opened it there
 	}
 	if p, ok := auth.PrincipalFrom(ctx); ok && p.Can(auth.PermSalesManage) {
 		out.staff = true
@@ -98,11 +106,11 @@ func (s *Service) ReadShopfront(ctx context.Context, req *shopv1.ReadShopfrontRe
 		if err != nil {
 			return nil, s.fail(ctx, "see whether people withdraw here", err)
 		}
-		pages, err := q.AreThereHelpPages(ctx)
+		pages, err := q.AreThereHelpPages(ctx, brands.Here(ctx).ID)
 		if err != nil {
 			return nil, s.fail(ctx, "see whether there are help pages", err)
 		}
-		news, err := q.IsThereNews(ctx, s.cfg.Now())
+		news, err := q.IsThereNews(ctx, db.IsThereNewsParams{BrandID: brands.Here(ctx).ID, Now: s.cfg.Now()})
 		if err != nil {
 			return nil, s.fail(ctx, "see whether there is news", err)
 		}
@@ -151,16 +159,16 @@ func (s *Service) front(ctx context.Context, q *db.Queries, at place, wanted str
 			return nil, err
 		}
 	}
-	if out.HelpPages, err = q.AreThereHelpPages(ctx); err != nil {
+	if out.HelpPages, err = q.AreThereHelpPages(ctx, brands.Here(ctx).ID); err != nil {
 		return nil, err
 	}
-	if out.News, err = q.IsThereNews(ctx, s.cfg.Now()); err != nil {
+	if out.News, err = q.IsThereNews(ctx, db.IsThereNewsParams{BrandID: brands.Here(ctx).ID, Now: s.cfg.Now()}); err != nil {
 		return nil, err
 	}
 	if out.StatusUrl, err = s.statusURL(ctx, q); err != nil {
 		return nil, err
 	}
-	out.HelpEmail, err = q.AnswersGoTo(ctx, db.AnswersGoToParams{Topic: "other"})
+	out.HelpEmail, err = q.AnswersGoTo(ctx, db.AnswersGoToParams{BrandID: brands.Here(ctx).ID, Topic: "other"})
 	if store.IsNotFound(err) {
 		out.HelpEmail, err = at.seller.Email, nil
 	}

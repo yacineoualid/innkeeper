@@ -13,10 +13,21 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const brandOfProject = `-- name: BrandOfProject :one
+SELECT coalesce(o.brand_id, '00000000-0000-4000-8000-000000000001')::uuid FROM hosting_accounts a LEFT JOIN organizations o ON o.id = a.customer_id WHERE a.id = $1
+`
+
+func (q *Queries) BrandOfProject(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, brandOfProject, id)
+	var column_1 uuid.UUID
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const changeZone = `-- name: ChangeZone :one
 UPDATE zones SET version = $1, serial = GREATEST(serial + 1, $2), generation = generation + 1, updated_at = $3
 WHERE id = $4 AND removed_at IS NULL
-RETURNING id, account_id, name, version, serial, generation, created_by, created_at, updated_at, removed_at, deleted_at, leads, found_servers, found_signers, looked_at, signing, signers_seen_at
+RETURNING id, account_id, name, version, serial, generation, created_by, created_at, updated_at, removed_at, deleted_at, leads, found_servers, found_signers, looked_at, signing, signers_seen_at, names_of
 `
 
 type ChangeZoneParams struct {
@@ -53,6 +64,7 @@ func (q *Queries) ChangeZone(ctx context.Context, arg ChangeZoneParams) (Zone, e
 		&i.LookedAt,
 		&i.Signing,
 		&i.SignersSeenAt,
+		&i.NamesOf,
 	)
 	return i, err
 }
@@ -254,7 +266,7 @@ func (q *Queries) GetNameServerCopy(ctx context.Context, id uuid.UUID) (NameServ
 }
 
 const getZone = `-- name: GetZone :one
-SELECT id, account_id, name, version, serial, generation, created_by, created_at, updated_at, removed_at, deleted_at, leads, found_servers, found_signers, looked_at, signing, signers_seen_at FROM zones WHERE id = $1
+SELECT id, account_id, name, version, serial, generation, created_by, created_at, updated_at, removed_at, deleted_at, leads, found_servers, found_signers, looked_at, signing, signers_seen_at, names_of FROM zones WHERE id = $1
 `
 
 func (q *Queries) GetZone(ctx context.Context, id uuid.UUID) (Zone, error) {
@@ -278,6 +290,7 @@ func (q *Queries) GetZone(ctx context.Context, id uuid.UUID) (Zone, error) {
 		&i.LookedAt,
 		&i.Signing,
 		&i.SignersSeenAt,
+		&i.NamesOf,
 	)
 	return i, err
 }
@@ -352,8 +365,10 @@ func (q *Queries) InsertNameServerCopy(ctx context.Context, arg InsertNameServer
 }
 
 const insertZone = `-- name: InsertZone :one
-INSERT INTO zones (account_id, name, serial, created_by, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $5)
-RETURNING id, account_id, name, version, serial, generation, created_by, created_at, updated_at, removed_at, deleted_at, leads, found_servers, found_signers, looked_at, signing, signers_seen_at
+INSERT INTO zones (account_id, name, serial, created_by, created_at, updated_at, names_of) VALUES ($1, $2, $3, $4, $5, $5,
+    coalesce((SELECT b.id FROM hosting_accounts a JOIN organizations o ON o.id = a.customer_id JOIN brands b ON b.id = o.brand_id WHERE a.id = $1 AND b.name_servers <> '{}'),
+        '00000000-0000-4000-8000-000000000001'))
+RETURNING id, account_id, name, version, serial, generation, created_by, created_at, updated_at, removed_at, deleted_at, leads, found_servers, found_signers, looked_at, signing, signers_seen_at, names_of
 `
 
 type InsertZoneParams struct {
@@ -391,6 +406,7 @@ func (q *Queries) InsertZone(ctx context.Context, arg InsertZoneParams) (Zone, e
 		&i.LookedAt,
 		&i.Signing,
 		&i.SignersSeenAt,
+		&i.NamesOf,
 	)
 	return i, err
 }
@@ -558,7 +574,7 @@ func (q *Queries) ListZoneVersions(ctx context.Context, zoneID uuid.UUID) ([]Lis
 
 const listZones = `-- name: ListZones :many
 
-SELECT z.id, z.account_id, z.name, z.version, z.serial, z.generation, z.created_by, z.created_at, z.updated_at, z.removed_at, z.deleted_at, z.leads, z.found_servers, z.found_signers, z.looked_at, z.signing, z.signers_seen_at, COALESCE((SELECT k.dnskey FROM zone_keys k WHERE k.zone_id = z.id), '')::text AS dnskey, jsonb_array_length(v.records)::integer AS records,
+SELECT z.id, z.account_id, z.name, z.version, z.serial, z.generation, z.created_by, z.created_at, z.updated_at, z.removed_at, z.deleted_at, z.leads, z.found_servers, z.found_signers, z.looked_at, z.signing, z.signers_seen_at, z.names_of, COALESCE((SELECT k.dnskey FROM zone_keys k WHERE k.zone_id = z.id), '')::text AS dnskey, jsonb_array_length(v.records)::integer AS records,
     (SELECT count(*) FROM nodes n WHERE n.removed_at IS NULL AND 'dns' = ANY (n.roles))::integer AS servers,
     (SELECT count(*) FROM node_objects o JOIN nodes n ON n.id = o.node_id AND n.removed_at IS NULL
         WHERE o.kind = 'zone' AND o.object_id = z.id AND NOT o.deleted AND o.generation >= z.generation
@@ -614,6 +630,7 @@ func (q *Queries) ListZones(ctx context.Context, arg ListZonesParams) ([]ListZon
 			&i.Zone.LookedAt,
 			&i.Zone.Signing,
 			&i.Zone.SignersSeenAt,
+			&i.Zone.NamesOf,
 			&i.Dnskey,
 			&i.Records,
 			&i.Servers,
@@ -631,7 +648,7 @@ func (q *Queries) ListZones(ctx context.Context, arg ListZonesParams) ([]ListZon
 }
 
 const lockZone = `-- name: LockZone :one
-SELECT id, account_id, name, version, serial, generation, created_by, created_at, updated_at, removed_at, deleted_at, leads, found_servers, found_signers, looked_at, signing, signers_seen_at FROM zones WHERE id = $1 FOR UPDATE
+SELECT id, account_id, name, version, serial, generation, created_by, created_at, updated_at, removed_at, deleted_at, leads, found_servers, found_signers, looked_at, signing, signers_seen_at, names_of FROM zones WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockZone(ctx context.Context, id uuid.UUID) (Zone, error) {
@@ -655,6 +672,7 @@ func (q *Queries) LockZone(ctx context.Context, id uuid.UUID) (Zone, error) {
 		&i.LookedAt,
 		&i.Signing,
 		&i.SignersSeenAt,
+		&i.NamesOf,
 	)
 	return i, err
 }
@@ -834,7 +852,7 @@ func (q *Queries) RemoveAccountZones(ctx context.Context, arg RemoveAccountZones
 const removeZone = `-- name: RemoveZone :one
 UPDATE zones SET removed_at = $1::timestamptz, updated_at = $1, generation = generation + 1
 WHERE id = $2 AND removed_at IS NULL
-RETURNING id, account_id, name, version, serial, generation, created_by, created_at, updated_at, removed_at, deleted_at, leads, found_servers, found_signers, looked_at, signing, signers_seen_at
+RETURNING id, account_id, name, version, serial, generation, created_by, created_at, updated_at, removed_at, deleted_at, leads, found_servers, found_signers, looked_at, signing, signers_seen_at, names_of
 `
 
 type RemoveZoneParams struct {
@@ -863,6 +881,7 @@ func (q *Queries) RemoveZone(ctx context.Context, arg RemoveZoneParams) (Zone, e
 		&i.LookedAt,
 		&i.Signing,
 		&i.SignersSeenAt,
+		&i.NamesOf,
 	)
 	return i, err
 }
@@ -908,6 +927,41 @@ func (q *Queries) RemovedZones(ctx context.Context, arg RemovedZonesParams) ([]R
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const renameServersOfZones = `-- name: RenameServersOfZones :many
+UPDATE zones SET names_of = w.brand, serial = GREATEST(serial + 1, $1), generation = generation + 1, updated_at = $2
+FROM (SELECT z.id, coalesce(b.id, '00000000-0000-4000-8000-000000000001') AS brand FROM zones z JOIN hosting_accounts a ON a.id = z.account_id
+    LEFT JOIN organizations o ON o.id = a.customer_id LEFT JOIN brands b ON b.id = o.brand_id AND b.name_servers <> '{}' WHERE z.removed_at IS NULL) w
+WHERE w.id = zones.id AND zones.names_of <> w.brand
+RETURNING zones.id
+`
+
+type RenameServersOfZonesParams struct {
+	Serial int64
+	Now    time.Time
+}
+
+// Those whose customers know the name servers by other names than when the zone got its version: they
+// are with another brand, or their project is another's.
+func (q *Queries) RenameServersOfZones(ctx context.Context, arg RenameServersOfZonesParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, renameServersOfZones, arg.Serial, arg.Now)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -977,7 +1031,7 @@ func (q *Queries) SetNodeAddresses(ctx context.Context, arg SetNodeAddressesPara
 const setZoneSigning = `-- name: SetZoneSigning :one
 UPDATE zones SET signing = $1, serial = GREATEST(serial + 1, $2), generation = generation + 1, updated_at = $3
 WHERE id = $4 AND removed_at IS NULL
-RETURNING id, account_id, name, version, serial, generation, created_by, created_at, updated_at, removed_at, deleted_at, leads, found_servers, found_signers, looked_at, signing, signers_seen_at
+RETURNING id, account_id, name, version, serial, generation, created_by, created_at, updated_at, removed_at, deleted_at, leads, found_servers, found_signers, looked_at, signing, signers_seen_at, names_of
 `
 
 type SetZoneSigningParams struct {
@@ -1013,6 +1067,7 @@ func (q *Queries) SetZoneSigning(ctx context.Context, arg SetZoneSigningParams) 
 		&i.LookedAt,
 		&i.Signing,
 		&i.SignersSeenAt,
+		&i.NamesOf,
 	)
 	return i, err
 }
@@ -1382,7 +1437,7 @@ func (q *Queries) ZoneLookedAt(ctx context.Context, arg ZoneLookedAtParams) (int
 }
 
 const zoneNamed = `-- name: ZoneNamed :one
-SELECT id, account_id, name, version, serial, generation, created_by, created_at, updated_at, removed_at, deleted_at, leads, found_servers, found_signers, looked_at, signing, signers_seen_at FROM zones WHERE name = $1 AND removed_at IS NULL
+SELECT id, account_id, name, version, serial, generation, created_by, created_at, updated_at, removed_at, deleted_at, leads, found_servers, found_signers, looked_at, signing, signers_seen_at, names_of FROM zones WHERE name = $1 AND removed_at IS NULL
 `
 
 func (q *Queries) ZoneNamed(ctx context.Context, name string) (Zone, error) {
@@ -1406,6 +1461,7 @@ func (q *Queries) ZoneNamed(ctx context.Context, name string) (Zone, error) {
 		&i.LookedAt,
 		&i.Signing,
 		&i.SignersSeenAt,
+		&i.NamesOf,
 	)
 	return i, err
 }
@@ -1413,7 +1469,7 @@ func (q *Queries) ZoneNamed(ctx context.Context, name string) (Zone, error) {
 const zoneOtherwise = `-- name: ZoneOtherwise :one
 UPDATE zones SET serial = GREATEST(serial + 1, $1), generation = generation + 1, updated_at = $2
 WHERE id = $3 AND removed_at IS NULL
-RETURNING id, account_id, name, version, serial, generation, created_by, created_at, updated_at, removed_at, deleted_at, leads, found_servers, found_signers, looked_at, signing, signers_seen_at
+RETURNING id, account_id, name, version, serial, generation, created_by, created_at, updated_at, removed_at, deleted_at, leads, found_servers, found_signers, looked_at, signing, signers_seen_at, names_of
 `
 
 type ZoneOtherwiseParams struct {
@@ -1444,6 +1500,7 @@ func (q *Queries) ZoneOtherwise(ctx context.Context, arg ZoneOtherwiseParams) (Z
 		&i.LookedAt,
 		&i.Signing,
 		&i.SignersSeenAt,
+		&i.NamesOf,
 	)
 	return i, err
 }

@@ -12403,7 +12403,11 @@ type AccountSpec struct {
 	// It comes from another server, and nobody has let visitors in yet (ADR-0063). Until this
 	// is unset, its files and databases may be fetched again from there, which overwrites
 	// those here.
-	Arriving      bool `protobuf:"varint,11,opt,name=arriving,proto3" json:"arriving,omitempty"`
+	Arriving bool `protobuf:"varint,11,opt,name=arriving,proto3" json:"arriving,omitempty"`
+	// The host name of the panel that its customer knows, where the page that its sites show leads
+	// whoever has something to report. Only for one that is suspended, and whose customer belongs to a
+	// brand (ADR-0067); empty for the panel that the edge knows by itself.
+	Panel         string `protobuf:"bytes,12,opt,name=panel,proto3" json:"panel,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -12513,6 +12517,13 @@ func (x *AccountSpec) GetArriving() bool {
 		return x.Arriving
 	}
 	return false
+}
+
+func (x *AccountSpec) GetPanel() string {
+	if x != nil {
+		return x.Panel
+	}
+	return ""
 }
 
 // FtpAccountSpec is a login for FTP.
@@ -26161,7 +26172,7 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04type\x18\x02 \x01(\tR\x04type\x12\x10\n" +
 	"\x03ttl\x18\x03 \x01(\rR\x03ttl\x12\x1a\n" +
-	"\bcontents\x18\x04 \x03(\tR\bcontents\"\x90\x03\n" +
+	"\bcontents\x18\x04 \x03(\tR\bcontents\"\xa6\x03\n" +
 	"\vAccountSpec\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x10\n" +
 	"\x03uid\x18\x02 \x01(\rR\x03uid\x129\n" +
@@ -26175,7 +26186,8 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\bold_home\x18\t \x01(\tR\aoldHome\x12E\n" +
 	"\fftp_accounts\x18\n" +
 	" \x03(\v2\".innkeeper.agent.v1.FtpAccountSpecR\vftpAccounts\x12\x1a\n" +
-	"\barriving\x18\v \x01(\bR\barriving\"\x90\x01\n" +
+	"\barriving\x18\v \x01(\bR\barriving\x12\x14\n" +
+	"\x05panel\x18\f \x01(\tR\x05panel\"\x90\x01\n" +
 	"\x0eFtpAccountSpec\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05login\x18\x02 \x01(\tR\x05login\x12\x16\n" +

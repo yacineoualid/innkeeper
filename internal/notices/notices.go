@@ -8,6 +8,7 @@
 package notices
 
 import (
+	"cmp"
 	"context"
 	"crypto/x509"
 	"errors"
@@ -22,6 +23,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/hosting/suspend"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/mailer"
@@ -51,8 +53,10 @@ type Config struct {
 	Events  Publisher
 	// PublicURL is the panel's address, for links and the test email.
 	PublicURL string
-	// Host is who hosts a customer, whose name their emails come from, or with uuid.Nil anybody.
-	// Nil for nobody whom people know.
+	// Brands are the names under which the host is known (ADR-0067).
+	Brands *brands.Book
+	// Host is who hosts a customer, whose name their emails come from, or with uuid.Nil whoever is
+	// at the address of a brand. Nil for nobody whom people know.
 	Host func(ctx context.Context, q *db.Queries, customer uuid.UUID) (suspend.Host, error)
 	// Now is the clock.
 	Now func() time.Time
@@ -72,6 +76,9 @@ type Service struct {
 func New(st *store.Store, cfg Config, log *slog.Logger) *Service {
 	if cfg.Now == nil {
 		cfg.Now = time.Now
+	}
+	if cfg.Brands == nil {
+		cfg.Brands = brands.NewBook(st, cfg.PublicURL, log)
 	}
 	return &Service{store: st, cfg: cfg, log: log}
 }
@@ -328,12 +335,17 @@ func (s *Service) deliver(ctx context.Context, e jobs.Event) error {
 		return err // it was taken out of the settings
 	}
 	m := mailer.Email{To: to[0].Email, Subject: e.Data["subject"], Text: e.Data["text"], At: e.At}
+	at := brands.Brand{ID: brands.First}
 	if customer != nil {
+		if at, err = s.cfg.Brands.OfCustomer(ctx, q, *customer); err != nil {
+			return err
+		}
 		if err := s.fromHost(ctx, q, *customer, &m); err != nil {
 			return err
 		}
+		s.dress(at, &m)
 	}
-	err = s.send(ctx, r, m)
+	err = s.send(ctx, q, r, at, m)
 	var why *mailer.Error
 	if errors.As(err, &why) && why.Final {
 		return jobs.GiveUp(err)
@@ -359,16 +371,40 @@ func (s *Service) fromHost(ctx context.Context, q *db.Queries, customer uuid.UUI
 	return nil
 }
 
-// send sends an email, and writes down what came of it.
-func (s *Service) send(ctx context.Context, r mailer.Relay, m mailer.Email) error {
+// dress has an email be one of a brand: it comes from its name, and all links lead to its address
+// (ADR-0067, decision 18). Whoever writes an email need not think of that, and nobody can forget it.
+func (s *Service) dress(at brands.Brand, m *mailer.Email) {
+	if at.IsFirst() {
+		return
+	}
+	m.From = at.Name
+	m.ReplyTo = cmp.Or(m.ReplyTo, at.Email)
+	if s.cfg.PublicURL != "" {
+		first := strings.TrimRight(s.cfg.PublicURL, "/")
+		m.Subject, m.Text = strings.ReplaceAll(m.Subject, first, at.URL), strings.ReplaceAll(m.Text, first, at.URL)
+	}
+}
+
+// send sends an email from the address of a brand, or by the relay of the installation if it has none,
+// and writes down what came of it.
+func (s *Service) send(ctx context.Context, q *db.Queries, main mailer.Relay, at brands.Brand, m mailer.Email) error {
+	r, own, err := brands.Relay(ctx, q, s.cfg.Keyring, main, at.ID)
+	if err != nil {
+		return err
+	}
 	r.Roots = s.cfg.Roots
-	err := r.Send(ctx, m)
-	q, now := s.store.Queries(), s.cfg.Now()
+	err = r.Send(ctx, m)
+	now := s.cfg.Now()
 	if err == nil {
 		s.log.InfoContext(ctx, "an email was sent", "to", m.To, "subject", m.Subject, "relay", r.Host)
 		// It is on its way whatever happens here: trying again would send it
 		// twice.
-		if err := q.SetEmailSent(context.WithoutCancel(ctx), db.SetEmailSentParams{Address: m.To, Now: now}); err != nil {
+		if own {
+			err = q.SentForBrand(context.WithoutCancel(ctx), db.SentForBrandParams{BrandID: at.ID, Now: now})
+		} else {
+			err = q.SetEmailSent(context.WithoutCancel(ctx), db.SetEmailSentParams{Address: m.To, Now: now})
+		}
+		if err != nil {
 			s.log.ErrorContext(ctx, "write down that an email was sent", "error", err)
 		}
 		return nil
@@ -378,6 +414,12 @@ func (s *Service) send(ctx context.Context, r mailer.Relay, m mailer.Email) erro
 		return err
 	}
 	s.log.WarnContext(ctx, "an email could not be sent", "to", m.To, "subject", m.Subject, "relay", r.Host, "problem", why.Reason)
+	if own && why.Address != "" {
+		return err // nothing is wrong with the relay
+	}
+	if own {
+		return errors.Join(err, q.FailedForBrand(ctx, db.FailedForBrandParams{BrandID: at.ID, Problem: why.Reason, Now: now}))
+	}
 	return errors.Join(err, q.SetEmailFailed(ctx, db.SetEmailFailedParams{Problem: why.Reason, RefusedAddress: why.Address, Now: now}))
 }
 
@@ -388,14 +430,14 @@ func (s *Service) Emails(ctx context.Context, q *db.Queries) (bool, error) {
 }
 
 // SendTo sends an email to an address, now, for a job: its error ends the job
-// if trying again cannot help. If there is no relay any longer, it fails. It comes from who hosts
-// here, if people know them.
-func (s *Service) SendTo(ctx context.Context, to, subject, text string) error {
-	return s.Deliver(ctx, mailer.Email{To: to, Subject: subject, Text: text})
+// if trying again cannot help. If there is no relay any longer, it fails. It comes from the brand
+// that whoever gets it belongs to.
+func (s *Service) SendTo(ctx context.Context, brand uuid.UUID, to, subject, text string) error {
+	return s.Deliver(ctx, brand, mailer.Email{To: to, Subject: subject, Text: text})
 }
 
-// Deliver is SendTo for an email with more to it, which may say itself who it is from.
-func (s *Service) Deliver(ctx context.Context, m mailer.Email) error {
+// Deliver is SendTo for an email with more to it, which may say itself where answers go.
+func (s *Service) Deliver(ctx context.Context, brand uuid.UUID, m mailer.Email) error {
 	q := s.store.Queries()
 	r, ok, err := setup.Relay(ctx, q, s.cfg.Keyring)
 	if err != nil {
@@ -404,13 +446,18 @@ func (s *Service) Deliver(ctx context.Context, m mailer.Email) error {
 	if !ok {
 		return jobs.GiveUp(&mailer.Error{Reason: "there is no email relay in the settings any longer", Final: true})
 	}
+	at, err := s.cfg.Brands.Get(ctx, q, brand)
+	if err != nil {
+		return err
+	}
 	if m.From == "" {
-		if err := s.fromHost(ctx, q, uuid.Nil, &m); err != nil {
+		if err := s.fromHost(brands.With(ctx, at), q, uuid.Nil, &m); err != nil {
 			return err
 		}
 	}
+	s.dress(at, &m)
 	m.At = s.cfg.Now()
-	err = s.send(ctx, r, m)
+	err = s.send(ctx, q, r, at, m)
 	var why *mailer.Error
 	if errors.As(err, &why) && why.Final {
 		return jobs.GiveUp(err)
@@ -420,17 +467,36 @@ func (s *Service) Deliver(ctx context.Context, m mailer.Email) error {
 
 // SendTest sends a test email to an address, now. Its error is for people.
 func (s *Service) SendTest(ctx context.Context, address string) error {
-	r, ok, err := setup.Relay(ctx, s.store.Queries(), s.cfg.Keyring)
+	return s.sendTest(ctx, brands.Brand{ID: brands.First}, mailer.Email{
+		To: address, Subject: "Innkeeper: a test email",
+		Text: fmt.Sprintf("This email shows that Innkeeper at %s can write to you.\n\nIt writes to owners and system administrators when something is wrong, such as a failed backup, a full disk or a site that is down.\n", s.cfg.PublicURL),
+	})
+}
+
+// SendTestOf is SendTest for a brand, as one that its customers get.
+func (s *Service) SendTestOf(ctx context.Context, at brands.Brand, address string) error {
+	m := mailer.Email{
+		To: address, Subject: at.Name + ": a test email",
+		Text: fmt.Sprintf("This is how emails from %s arrive. Links in them lead to %s.\n\nAn answer to this email goes where the answers of customers go.\n", at.Name, at.URL),
+	}
+	if err := s.fromHost(brands.With(ctx, at), s.store.Queries(), uuid.Nil, &m); err != nil {
+		return err
+	}
+	s.dress(at, &m)
+	return s.sendTest(ctx, at, m)
+}
+
+func (s *Service) sendTest(ctx context.Context, at brands.Brand, m mailer.Email) error {
+	q := s.store.Queries()
+	r, ok, err := setup.Relay(ctx, q, s.cfg.Keyring)
 	if err != nil {
 		return err
 	}
 	if !ok {
 		return connect.NewError(connect.CodeFailedPrecondition, "there is no email relay in the settings yet: add one, and save it")
 	}
-	err = s.send(ctx, r, mailer.Email{
-		To: address, Subject: "Innkeeper: a test email", At: s.cfg.Now(),
-		Text: fmt.Sprintf("This email shows that Innkeeper at %s can write to you.\n\nIt writes to owners and system administrators when something is wrong, such as a failed backup, a full disk or a site that is down.\n", s.cfg.PublicURL),
-	})
+	m.At = s.cfg.Now()
+	err = s.send(ctx, q, r, at, m)
 	var why *mailer.Error
 	if errors.As(err, &why) {
 		return connect.NewError(connect.CodeFailedPrecondition, why.Reason)

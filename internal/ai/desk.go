@@ -311,7 +311,7 @@ func (s *Service) deskTicket(ctx context.Context, q *db.Queries, id uuid.UUID) (
 			return nil, err
 		}
 	}
-	addresses, err := s.cfg.Addresses(ctx, q)
+	addresses, err := s.cfg.Addresses(ctx, q, t.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -454,7 +454,7 @@ func (d *deskTicket) helpPages(input []byte) (string, func(ctx context.Context) 
 	}
 	words := cut(strings.TrimSpace(in.Words), 200)
 	return title + " about " + words, func(ctx context.Context) (string, error) {
-		pages, err := d.s.cfg.HelpPages(ctx, words, d.row.Ticket.Language, d.row.Ticket.CustomerID != nil, mostPages)
+		pages, err := d.s.cfg.HelpPages(ctx, d.row.Ticket.ID, words, d.row.Ticket.Language, d.row.Ticket.CustomerID != nil, mostPages)
 		if err != nil {
 			return "", err
 		}

@@ -184,6 +184,9 @@ type Route struct {
 	// Suspended has the host, its paths included, say that the site is not available, as
 	// its project is suspended (ADR-0044). It has a Lock besides, which no key opens.
 	Suspended bool `json:"suspended,omitempty"`
+	// Panel, with Suspended, is the host name of the panel that its customer knows, where one can
+	// report something (ADR-0067). Empty for the one in the edge's own settings file.
+	Panel string `json:"panel,omitempty"`
 	// Unlisted has search engines told not to list what they find at this host (ADR-0051).
 	Unlisted bool `json:"unlisted,omitempty"`
 	// FreeSignIns leaves out the limit on failed sign-ins to a WordPress
@@ -273,7 +276,7 @@ type PathRoute struct {
 // Equal reports whether two routes say the same, owners by their value.
 func (r Route) Equal(o Route) bool {
 	return r.Host == o.Host && r.Backend == o.Backend && sameOwner(r.Owner, o.Owner) && r.Home == o.Home &&
-		r.Root == o.Root && r.Redirect == o.Redirect && r.Lock == o.Lock && r.Suspended == o.Suspended && r.Unlisted == o.Unlisted && r.FreeSignIns == o.FreeSignIns && r.Webmail == o.Webmail && sameCache(r.Cache, o.Cache) && samePlaces(r.Places, o.Places) && sameMail(r.Mail, o.Mail) && sameRules(r.Rules, o.Rules) && slices.Equal(r.Via, o.Via) && slices.EqualFunc(r.Paths, o.Paths, func(a, b PathRoute) bool {
+		r.Root == o.Root && r.Redirect == o.Redirect && r.Lock == o.Lock && r.Suspended == o.Suspended && r.Panel == o.Panel && r.Unlisted == o.Unlisted && r.FreeSignIns == o.FreeSignIns && r.Webmail == o.Webmail && sameCache(r.Cache, o.Cache) && samePlaces(r.Places, o.Places) && sameMail(r.Mail, o.Mail) && sameRules(r.Rules, o.Rules) && slices.Equal(r.Via, o.Via) && slices.EqualFunc(r.Paths, o.Paths, func(a, b PathRoute) bool {
 		return a.Prefix == b.Prefix && a.Backend == b.Backend && sameOwner(a.Owner, b.Owner)
 	})
 }

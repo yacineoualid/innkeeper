@@ -2,8 +2,8 @@
 -- Reports of what is wrong with something that is hosted here (ADR-0052, decisions 21 to 25).
 
 -- name: InsertReport :one
-INSERT INTO reports (number, received_at, kind, addresses, not_here, why, name, email, language, work, postal, phone, signature)
-VALUES (@number, @now, @kind, @addresses, @not_here, @why, @name, @email, @language, @work, @postal, @phone, @signature)
+INSERT INTO reports (number, received_at, kind, addresses, not_here, why, name, email, language, work, postal, phone, signature, brand_id)
+VALUES (@number, @now, @kind, @addresses, @not_here, @why, @name, @email, @language, @work, @postal, @phone, @signature, @brand_id)
 RETURNING id;
 
 -- name: AddReportedProject :exec

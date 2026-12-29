@@ -13,8 +13,8 @@ import (
 )
 
 const addNews = `-- name: AddNews :one
-INSERT INTO news (readers, node_id, shown_from, shown_until, email, created_at, changed_at)
-VALUES ($1, $2, $3, $4, $5, $6::timestamptz, $6::timestamptz) RETURNING id
+INSERT INTO news (readers, node_id, shown_from, shown_until, email, created_at, changed_at, brands)
+VALUES ($1, $2, $3, $4, $5, $6::timestamptz, $6::timestamptz, $7::uuid[]) RETURNING id
 `
 
 type AddNewsParams struct {
@@ -24,6 +24,7 @@ type AddNewsParams struct {
 	ShownUntil *time.Time
 	Email      bool
 	Now        time.Time
+	Brands     []uuid.UUID
 }
 
 func (q *Queries) AddNews(ctx context.Context, arg AddNewsParams) (uuid.UUID, error) {
@@ -34,6 +35,7 @@ func (q *Queries) AddNews(ctx context.Context, arg AddNewsParams) (uuid.UUID, er
 		arg.ShownUntil,
 		arg.Email,
 		arg.Now,
+		arg.Brands,
 	)
 	var id uuid.UUID
 	err := row.Scan(&id)
@@ -41,8 +43,8 @@ func (q *Queries) AddNews(ctx context.Context, arg AddNewsParams) (uuid.UUID, er
 }
 
 const changeNews = `-- name: ChangeNews :exec
-UPDATE news SET readers = $1, node_id = $2, shown_from = $3, shown_until = $4, email = $5, changed_at = $6
-WHERE id = $7
+UPDATE news SET readers = $1, node_id = $2, shown_from = $3, shown_until = $4, email = $5, changed_at = $6, brands = $7::uuid[]
+WHERE id = $8
 `
 
 type ChangeNewsParams struct {
@@ -52,6 +54,7 @@ type ChangeNewsParams struct {
 	ShownUntil *time.Time
 	Email      bool
 	Now        time.Time
+	Brands     []uuid.UUID
 	ID         uuid.UUID
 }
 
@@ -63,18 +66,26 @@ func (q *Queries) ChangeNews(ctx context.Context, arg ChangeNewsParams) error {
 		arg.ShownUntil,
 		arg.Email,
 		arg.Now,
+		arg.Brands,
 		arg.ID,
 	)
 	return err
 }
 
 const customersOnServers = `-- name: CustomersOnServers :many
-SELECT DISTINCT a.customer_id::uuid AS id FROM hosting_accounts a WHERE a.node_id = ANY ($1::uuid[]) AND a.removed_at IS NULL AND a.customer_id IS NOT NULL ORDER BY 1
+SELECT DISTINCT a.customer_id::uuid AS id FROM hosting_accounts a JOIN organizations o ON o.id = a.customer_id
+WHERE a.node_id = ANY ($1::uuid[]) AND a.removed_at IS NULL AND ($2::uuid[] = '{}' OR o.brand_id = ANY ($2::uuid[])) ORDER BY 1
 `
 
-// Those who have a project on one of some servers.
-func (q *Queries) CustomersOnServers(ctx context.Context, nodeIds []uuid.UUID) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, customersOnServers, nodeIds)
+type CustomersOnServersParams struct {
+	NodeIds  []uuid.UUID
+	BrandIds []uuid.UUID
+}
+
+// Those who have a project on one of some servers, and belong to one of some brands, or to any if there
+// are none.
+func (q *Queries) CustomersOnServers(ctx context.Context, arg CustomersOnServersParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, customersOnServers, arg.NodeIds, arg.BrandIds)
 	if err != nil {
 		return nil, err
 	}
@@ -117,12 +128,17 @@ func (q *Queries) DeleteOtherNewsTexts(ctx context.Context, arg DeleteOtherNewsT
 }
 
 const isThereNews = `-- name: IsThereNews :one
-SELECT EXISTS (SELECT 1 FROM news WHERE readers = 'everybody' AND shown_from <= $1::timestamptz AND (shown_until IS NULL OR shown_until > $1::timestamptz))::boolean
+SELECT EXISTS (SELECT 1 FROM news WHERE readers = 'everybody' AND shown_from <= $1::timestamptz AND (shown_until IS NULL OR shown_until > $1::timestamptz) AND (brands = '{}' OR $2::uuid = ANY (brands)))::boolean
 `
 
+type IsThereNewsParams struct {
+	Now     time.Time
+	BrandID uuid.UUID
+}
+
 // Whether a stranger finds some.
-func (q *Queries) IsThereNews(ctx context.Context, now time.Time) (bool, error) {
-	row := q.db.QueryRow(ctx, isThereNews, now)
+func (q *Queries) IsThereNews(ctx context.Context, arg IsThereNewsParams) (bool, error) {
+	row := q.db.QueryRow(ctx, isThereNews, arg.Now, arg.BrandID)
 	var column_1 bool
 	err := row.Scan(&column_1)
 	return column_1, err
@@ -136,11 +152,12 @@ FROM news n
 JOIN LATERAL (SELECT x.language, x.title, x.body FROM news_texts x WHERE x.news_id = n.id ORDER BY x.language <> $2::text LIMIT 1) t ON true
 LEFT JOIN users u ON u.id = $3::uuid
 WHERE n.shown_from <= $4::timestamptz AND (n.shown_until IS NULL OR n.shown_until > $4::timestamptz)
+    AND ($1::boolean OR (n.brands = '{}' OR $5::uuid = ANY (n.brands)))
     AND (n.readers = 'everybody' OR $1::boolean OR n.readers = 'customers' AND u.id IS NOT NULL
         OR n.readers = 'server' AND EXISTS (SELECT 1 FROM hosting_accounts a WHERE a.node_id = n.node_id AND a.removed_at IS NULL
             AND (EXISTS (SELECT 1 FROM memberships m WHERE m.organization_id = a.customer_id AND m.user_id = u.id)
                 OR EXISTS (SELECT 1 FROM project_members p WHERE p.account_id = a.id AND p.user_id = u.id))))
-ORDER BY n.shown_from DESC, n.id LIMIT $5::int
+ORDER BY n.shown_from DESC, n.id LIMIT $6::int
 `
 
 type ListNewsParams struct {
@@ -148,6 +165,7 @@ type ListNewsParams struct {
 	Language string
 	UserID   uuid.UUID
 	Now      time.Time
+	BrandID  uuid.UUID
 	Most     int32
 }
 
@@ -171,6 +189,7 @@ func (q *Queries) ListNews(ctx context.Context, arg ListNewsParams) ([]ListNewsR
 		arg.Language,
 		arg.UserID,
 		arg.Now,
+		arg.BrandID,
 		arg.Most,
 	)
 	if err != nil {
@@ -262,7 +281,7 @@ func (q *Queries) ListNewsTexts(ctx context.Context) ([]NewsText, error) {
 }
 
 const listWrittenNews = `-- name: ListWrittenNews :many
-SELECT id, readers, node_id, shown_from, shown_until, email, emailed_at, emailed_customers, created_at, changed_at FROM news ORDER BY shown_from DESC NULLS FIRST, created_at DESC
+SELECT id, readers, node_id, shown_from, shown_until, email, emailed_at, emailed_customers, created_at, changed_at, brands FROM news ORDER BY shown_from DESC NULLS FIRST, created_at DESC
 `
 
 func (q *Queries) ListWrittenNews(ctx context.Context) ([]News, error) {
@@ -285,6 +304,7 @@ func (q *Queries) ListWrittenNews(ctx context.Context) ([]News, error) {
 			&i.EmailedCustomers,
 			&i.CreatedAt,
 			&i.ChangedAt,
+			&i.Brands,
 		); err != nil {
 			return nil, err
 		}
@@ -297,7 +317,7 @@ func (q *Queries) ListWrittenNews(ctx context.Context) ([]News, error) {
 }
 
 const lockNews = `-- name: LockNews :one
-SELECT id, readers, node_id, shown_from, shown_until, email, emailed_at, emailed_customers, created_at, changed_at FROM news WHERE id = $1 FOR UPDATE
+SELECT id, readers, node_id, shown_from, shown_until, email, emailed_at, emailed_customers, created_at, changed_at, brands FROM news WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockNews(ctx context.Context, id uuid.UUID) (News, error) {
@@ -314,6 +334,7 @@ func (q *Queries) LockNews(ctx context.Context, id uuid.UUID) (News, error) {
 		&i.EmailedCustomers,
 		&i.CreatedAt,
 		&i.ChangedAt,
+		&i.Brands,
 	)
 	return i, err
 }
@@ -333,7 +354,7 @@ func (q *Queries) MarkNewsRead(ctx context.Context, arg MarkNewsReadParams) erro
 }
 
 const nextNewsToEmail = `-- name: NextNewsToEmail :one
-SELECT n.id, n.node_id::uuid AS node_id FROM news n
+SELECT n.id, n.node_id::uuid AS node_id, n.brands FROM news n
 WHERE n.email AND n.emailed_at IS NULL AND n.shown_from <= $1::timestamptz AND n.shown_from > $2::timestamptz AND (n.shown_until IS NULL OR n.shown_until > $1::timestamptz)
 ORDER BY n.shown_from LIMIT 1 FOR UPDATE SKIP LOCKED
 `
@@ -346,13 +367,14 @@ type NextNewsToEmailParams struct {
 type NextNewsToEmailRow struct {
 	ID     uuid.UUID
 	NodeID uuid.UUID
+	Brands []uuid.UUID
 }
 
 // News that is shown and has to go out by email. If nobody could send it for a day, it is not news.
 func (q *Queries) NextNewsToEmail(ctx context.Context, arg NextNewsToEmailParams) (NextNewsToEmailRow, error) {
 	row := q.db.QueryRow(ctx, nextNewsToEmail, arg.Now, arg.NotBefore)
 	var i NextNewsToEmailRow
-	err := row.Scan(&i.ID, &i.NodeID)
+	err := row.Scan(&i.ID, &i.NodeID, &i.Brands)
 	return i, err
 }
 

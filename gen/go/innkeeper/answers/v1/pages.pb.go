@@ -510,7 +510,9 @@ type WrittenPage struct {
 	Helped      uint32                 `protobuf:"varint,6,opt,name=helped,proto3" json:"helped,omitempty"`
 	NotHelped   uint32                 `protobuf:"varint,7,opt,name=not_helped,json=notHelped,proto3" json:"not_helped,omitempty"`
 	// Whether it is as Innkeeper brought it.
-	AsBrought     bool `protobuf:"varint,8,opt,name=as_brought,json=asBrought,proto3" json:"as_brought,omitempty"`
+	AsBrought bool `protobuf:"varint,8,opt,name=as_brought,json=asBrought,proto3" json:"as_brought,omitempty"`
+	// The brands whose people find it, in all of its languages (ADR-0067). Empty for all.
+	BrandIds      []string `protobuf:"bytes,9,rep,name=brand_ids,json=brandIds,proto3" json:"brand_ids,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -599,6 +601,13 @@ func (x *WrittenPage) GetAsBrought() bool {
 		return x.AsBrought
 	}
 	return false
+}
+
+func (x *WrittenPage) GetBrandIds() []string {
+	if x != nil {
+		return x.BrandIds
+	}
+	return nil
 }
 
 type ListWrittenPagesRequest struct {
@@ -789,6 +798,8 @@ type SavePageRequest struct {
 	Title         string      `protobuf:"bytes,5,opt,name=title,proto3" json:"title,omitempty"`
 	Text          string      `protobuf:"bytes,6,opt,name=text,proto3" json:"text,omitempty"`
 	CustomersOnly bool        `protobuf:"varint,7,opt,name=customers_only,json=customersOnly,proto3" json:"customers_only,omitempty"`
+	// The brands whose people are to find it, in all of its languages; empty for all.
+	BrandIds      []string `protobuf:"bytes,8,rep,name=brand_ids,json=brandIds,proto3" json:"brand_ids,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -870,6 +881,13 @@ func (x *SavePageRequest) GetCustomersOnly() bool {
 		return x.CustomersOnly
 	}
 	return false
+}
+
+func (x *SavePageRequest) GetBrandIds() []string {
+	if x != nil {
+		return x.BrandIds
+	}
+	return nil
 }
 
 type SavePageResponse struct {
@@ -1442,7 +1460,7 @@ const file_innkeeper_answers_v1_pages_proto_rawDesc = "" +
 	"\x04slug\x18\x01 \x01(\tR\x04slug\x12\x1a\n" +
 	"\blanguage\x18\x02 \x01(\tR\blanguage\x12\x16\n" +
 	"\x06helped\x18\x03 \x01(\bR\x06helped\"\x1c\n" +
-	"\x1aSayWhetherItHelpedResponse\"\xb7\x02\n" +
+	"\x1aSayWhetherItHelpedResponse\"\xd4\x02\n" +
 	"\vWrittenPage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x124\n" +
 	"\x04page\x18\x02 \x01(\v2 .innkeeper.answers.v1.PageInListR\x04page\x12=\n" +
@@ -1454,7 +1472,8 @@ const file_innkeeper_answers_v1_pages_proto_rawDesc = "" +
 	"\n" +
 	"not_helped\x18\a \x01(\rR\tnotHelped\x12\x1d\n" +
 	"\n" +
-	"as_brought\x18\b \x01(\bR\tasBrought\"\x19\n" +
+	"as_brought\x18\b \x01(\bR\tasBrought\x12\x1b\n" +
+	"\tbrand_ids\x18\t \x03(\tR\bbrandIds\"\x19\n" +
 	"\x17ListWrittenPagesRequest\"S\n" +
 	"\x18ListWrittenPagesResponse\x127\n" +
 	"\x05pages\x18\x01 \x03(\v2!.innkeeper.answers.v1.WrittenPageR\x05pages\"(\n" +
@@ -1462,7 +1481,7 @@ const file_innkeeper_answers_v1_pages_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"d\n" +
 	"\x17ReadWrittenPageResponse\x125\n" +
 	"\x04page\x18\x01 \x01(\v2!.innkeeper.answers.v1.WrittenPageR\x04page\x12\x12\n" +
-	"\x04text\x18\x02 \x01(\tR\x04text\"\xdf\x01\n" +
+	"\x04text\x18\x02 \x01(\tR\x04text\"\xfc\x01\n" +
 	"\x0fSavePageRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04slug\x18\x02 \x01(\tR\x04slug\x12\x1a\n" +
@@ -1470,7 +1489,8 @@ const file_innkeeper_answers_v1_pages_proto_rawDesc = "" +
 	"\asubject\x18\x04 \x01(\x0e2!.innkeeper.answers.v1.PageSubjectR\asubject\x12\x14\n" +
 	"\x05title\x18\x05 \x01(\tR\x05title\x12\x12\n" +
 	"\x04text\x18\x06 \x01(\tR\x04text\x12%\n" +
-	"\x0ecustomers_only\x18\a \x01(\bR\rcustomersOnly\"\"\n" +
+	"\x0ecustomers_only\x18\a \x01(\bR\rcustomersOnly\x12\x1b\n" +
+	"\tbrand_ids\x18\b \x03(\tR\bbrandIds\"\"\n" +
 	"\x10SavePageResponse\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"B\n" +
 	"\x12PublishPageRequest\x12\x0e\n" +

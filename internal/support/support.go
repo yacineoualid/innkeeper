@@ -22,6 +22,7 @@ import (
 	supportv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/support/v1"
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/support/v1/supportv1connect"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/hosting/suspend"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/mailer"
@@ -83,7 +84,7 @@ type Config struct {
 	// Emails says whether there is a relay for emails.
 	Emails func(ctx context.Context, q *db.Queries) (bool, error)
 	// Send sends one.
-	Send func(ctx context.Context, m mailer.Email) error
+	Send func(ctx context.Context, brand uuid.UUID, m mailer.Email) error
 	// Tell has an email sent to those of the staff who want to hear of something: to one of
 	// them, or with uuid.Nil to all. It reports whether anybody did.
 	Tell func(ctx context.Context, tx pgx.Tx, q *db.Queries, to uuid.UUID, k notices.Kind, subject, text string) (bool, error)
@@ -283,7 +284,7 @@ func (s *Service) deliver(ctx context.Context, e jobs.Event) error {
 		if r.data()[dataPerson] != e.Data[dataPerson] || r.data()[dataAddress] != e.Data[dataAddress] {
 			continue
 		}
-		h, address, err := s.from(ctx, q, row.Ticket)
+		brand, h, address, err := s.from(ctx, q, row.Ticket)
 		if err != nil {
 			return err
 		}
@@ -295,7 +296,7 @@ func (s *Service) deliver(ctx context.Context, e jobs.Event) error {
 			return jobs.Again(scanEvery)
 		}
 		subject, text := answered(row.Ticket, row.TicketMessage, h.Name, s.cfg.PublicURL, r.person != uuid.Nil, address != "", more)
-		return s.cfg.Send(ctx, mailer.Email{To: r.email, From: h.Name, ReplyTo: cmp.Or(address, h.Email), Subject: subject, Text: text, Thread: row.Ticket.Thread, Person: true, Files: files})
+		return s.cfg.Send(ctx, brand, mailer.Email{To: r.email, From: h.Name, ReplyTo: cmp.Or(address, h.Email), Subject: subject, Text: text, Thread: row.Ticket.Thread, Person: true, Files: files})
 	}
 	return nil // they take no part any more
 }
@@ -332,18 +333,22 @@ func (s *Service) reached(ctx context.Context, q *db.Queries, ticket uuid.UUID) 
 	return out, err
 }
 
-// from is who writes to a customer, and the address at which their answers arrive here. That is empty if
-// there is no mailbox.
-func (s *Service) from(ctx context.Context, q *db.Queries, t db.Ticket) (suspend.Host, string, error) {
-	h, err := s.host(ctx, q, t.CustomerID)
+// from is who writes to a customer, in the name of which brand, and the address at which their answers
+// arrive here. That is empty if there is no mailbox.
+func (s *Service) from(ctx context.Context, q *db.Queries, t db.Ticket) (uuid.UUID, suspend.Host, string, error) {
+	brand, err := q.BrandOfTicket(ctx, t.ID)
 	if err != nil {
-		return h, "", err
+		return brand, suspend.Host{}, "", err
 	}
-	address, err := q.AnswersGoTo(ctx, db.AnswersGoToParams{ID: t.MailboxID, Topic: t.Topic})
+	h, err := s.host(brands.With(ctx, brands.Brand{ID: brand}), q, t.CustomerID)
+	if err != nil {
+		return brand, h, "", err
+	}
+	address, err := q.AnswersGoTo(ctx, db.AnswersGoToParams{BrandID: brand, ID: t.MailboxID, Topic: t.Topic})
 	if store.IsNotFound(err) {
-		return h, "", nil
+		return brand, h, "", nil
 	}
-	return h, address, err
+	return brand, h, address, err
 }
 
 // sendReceived tells whoever wrote an email that it is here.
@@ -358,12 +363,12 @@ func (s *Service) sendReceived(ctx context.Context, e jobs.Event) error {
 		return err
 	}
 	t := rows[0].Ticket
-	h, address, err := s.from(ctx, q, t)
+	brand, h, address, err := s.from(ctx, q, t)
 	if err != nil {
 		return err
 	}
 	subject, text := received(t, h.Name)
-	return s.cfg.Send(ctx, mailer.Email{To: e.Data[dataAddress], From: h.Name, ReplyTo: cmp.Or(address, h.Email), Subject: subject, Text: text, Thread: t.Thread})
+	return s.cfg.Send(ctx, brand, mailer.Email{To: e.Data[dataAddress], From: h.Name, ReplyTo: cmp.Or(address, h.Email), Subject: subject, Text: text, Thread: t.Thread})
 }
 
 func (s *Service) handle(ctx context.Context, e jobs.Event) error {

@@ -24,6 +24,7 @@ import (
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/report/v1/reportv1connect"
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/hosting/suspend"
 	"github.com/yacineoualid/innkeeper/internal/identity"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
@@ -86,7 +87,7 @@ type Config struct {
 	// Emails says whether there is a relay for emails; nil for none.
 	Emails func(ctx context.Context, q *db.Queries) (bool, error)
 	// Send sends one to somebody who may not be known here.
-	Send func(ctx context.Context, m mailer.Email) error
+	Send func(ctx context.Context, brand uuid.UUID, m mailer.Email) error
 	// Tell has an email sent to those of the staff who look after reports.
 	Tell func(ctx context.Context, tx pgx.Tx, q *db.Queries, subject, text string) (bool, error)
 	// Publish adds an event to a transaction.
@@ -151,7 +152,7 @@ var errNotOffered = connect.NewError(connect.CodeFailedPrecondition, "nobody but
 
 // ReadReportPage implements the ReportPageService.
 func (s *Service) ReadReportPage(ctx context.Context, _ *reportv1.ReadReportPageRequest) (*reportv1.ReadReportPageResponse, error) {
-	h, err := hostOf(ctx, s.store.Queries())
+	h, err := hostOf(ctx, s.store.Queries(), brands.Here(ctx).ID)
 	if err != nil {
 		return nil, s.fail(ctx, "see who hosts here", err)
 	}
@@ -223,7 +224,7 @@ func read(req *reportv1.SendReportRequest, usa bool) (db.InsertReportParams, err
 // SendReport implements the ReportPageService.
 func (s *Service) SendReport(ctx context.Context, req *reportv1.SendReportRequest) (*reportv1.SendReportResponse, error) {
 	q := s.store.Queries()
-	h, err := hostOf(ctx, q)
+	h, err := hostOf(ctx, q, brands.Here(ctx).ID)
 	if err != nil {
 		return nil, s.fail(ctx, "take a report", err)
 	}
@@ -246,7 +247,7 @@ func (s *Service) SendReport(ctx context.Context, req *reportv1.SendReportReques
 		}
 		return nil, connect.NewError(connect.CodeResourceExhausted, text)
 	}
-	row.Now, row.Number = now, newNumber()
+	row.Now, row.Number, row.BrandID = now, newNumber(), brands.Here(ctx).ID
 	projects, notHere, err := find(ctx, q, row.Addresses)
 	if err != nil {
 		return nil, s.fail(ctx, "find whose the reported addresses are", err)
@@ -388,7 +389,7 @@ func (s *Service) answer(ctx context.Context, e jobs.Event) error {
 	if err != nil {
 		return err
 	}
-	h, err := hostOf(ctx, q)
+	h, err := hostOf(ctx, q, r.BrandID)
 	if err != nil {
 		return err
 	}
@@ -400,5 +401,5 @@ func (s *Service) answer(ctx context.Context, e jobs.Event) error {
 	if e.Type == eventDecided {
 		subject, text = decided(r, h)
 	}
-	return s.cfg.Send(ctx, mailer.Email{To: r.Email, From: h.name, ReplyTo: h.shown().GetCustomersEmail(), Subject: subject, Text: text})
+	return s.cfg.Send(ctx, r.BrandID, mailer.Email{To: r.Email, From: h.name, ReplyTo: h.shown().GetCustomersEmail(), Subject: subject, Text: text})
 }

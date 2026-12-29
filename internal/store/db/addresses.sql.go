@@ -137,7 +137,7 @@ func (q *Queries) InsertAddressRequest(ctx context.Context, arg InsertAddressReq
 
 const invitationToConfirm = `-- name: InvitationToConfirm :one
 SELECT i.id, i.email, i.accepted_by, i.expires_at, coalesce(d.number, '')::text AS order_number, coalesce(d.language, '')::text AS order_language,
-    coalesce((SELECT CASE WHEN s.trade_name <> '' THEN s.trade_name ELSE s.legal_name END FROM sellers s ORDER BY s.created_at, s.id LIMIT 1), '')::text AS host
+    coalesce((SELECT CASE WHEN b.name <> '' THEN b.name ELSE (SELECT coalesce(nullif(s.trade_name, ''), s.legal_name) FROM sellers s ORDER BY s.created_at, s.id LIMIT 1) END FROM brands b WHERE b.id = u.brand_id), '')::text AS host
 FROM invitations i JOIN users u ON u.id = i.accepted_by
 LEFT JOIN orders d ON d.customer_id = i.organization_id AND i.role = 'owner' AND i.invited_by IS NULL
 WHERE i.token_hash = $1 AND u.brand_id = $2 AND i.proves AND i.revoked_at IS NULL AND i.expires_at > $3::timestamptz

@@ -67,6 +67,8 @@ const (
 	ActionCustomerNew             = "customers.new_again"
 	ActionCustomerCreated         = "customers.created"
 	ActionCustomerBrand           = "customers.brand_changed"
+	ActionBrandSender             = "brands.sender_changed"
+	ActionBrandNameServers        = "brands.name_servers_changed"
 	ActionBrandCreated            = "brands.created"
 	ActionBrandChanged            = "brands.changed"
 	ActionBrandRemoved            = "brands.removed"

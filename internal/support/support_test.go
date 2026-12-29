@@ -47,9 +47,11 @@ type harness struct {
 	deaf   map[uuid.UUID]bool
 	events []jobs.Event
 	sent   []mailer.Email
-	told   []string
-	node   uuid.UUID
-	names  map[uuid.UUID]string
+	// brand is the one of the last email.
+	brand uuid.UUID
+	told  []string
+	node  uuid.UUID
+	names map[uuid.UUID]string
 	// mu is for the mailboxes, of which several are looked into at once.
 	mu      sync.Mutex
 	scanner *scanner
@@ -68,7 +70,10 @@ func newHarness(t *testing.T) *harness {
 			return suspend.Host{Name: "Ada Hosting", Email: "hello@ada.example", Language: "en"}, nil
 		},
 		Emails: func(context.Context, *db.Queries) (bool, error) { return h.relay, nil },
-		Send:   func(_ context.Context, m mailer.Email) error { h.sent = append(h.sent, m); return nil },
+		Send: func(_ context.Context, brand uuid.UUID, m mailer.Email) error {
+			h.sent, h.brand = append(h.sent, m), brand
+			return nil
+		},
 		Tell: func(_ context.Context, _ pgx.Tx, _ *db.Queries, to uuid.UUID, k notices.Kind, subject, text string) (bool, error) {
 			if h.deaf[to] {
 				return false, nil

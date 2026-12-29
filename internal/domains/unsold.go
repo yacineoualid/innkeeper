@@ -318,7 +318,7 @@ func (s *Service) whereItLeads(ctx context.Context, q *db.Queries, customer uuid
 	if s.cfg.Hosting == nil {
 		return nil
 	}
-	ours, err := s.cfg.Hosting.NameServers(ctx, q)
+	ours, err := s.cfg.Hosting.OwnNameServers(ctx, q)
 	if err != nil || !slices.ContainsFunc(at.NameServers, func(n string) bool { return slices.Contains(ours, n) }) {
 		return err
 	}

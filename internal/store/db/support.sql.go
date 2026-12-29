@@ -160,8 +160,8 @@ func (q *Queries) AddSupportEmailsBefore(ctx context.Context, arg AddSupportEmai
 }
 
 const addSupportMailbox = `-- name: AddSupportMailbox :exec
-INSERT INTO support_mailboxes (id, address, topic, host, port, username, password_sealed, trial, visited_at, created_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, '', $8, $8)
+INSERT INTO support_mailboxes (id, address, topic, host, port, username, password_sealed, trial, visited_at, created_at, brand_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, '', $8, $8, $9)
 `
 
 type AddSupportMailboxParams struct {
@@ -173,6 +173,7 @@ type AddSupportMailboxParams struct {
 	Username       string
 	PasswordSealed []byte
 	Now            time.Time
+	BrandID        *uuid.UUID
 }
 
 func (q *Queries) AddSupportMailbox(ctx context.Context, arg AddSupportMailboxParams) error {
@@ -185,6 +186,7 @@ func (q *Queries) AddSupportMailbox(ctx context.Context, arg AddSupportMailboxPa
 		arg.Username,
 		arg.PasswordSealed,
 		arg.Now,
+		arg.BrandID,
 	)
 	return err
 }
@@ -274,17 +276,20 @@ func (q *Queries) AddToTicketFile(ctx context.Context, arg AddToTicketFileParams
 }
 
 const answersGoTo = `-- name: AnswersGoTo :one
-SELECT m.address FROM support_mailboxes m ORDER BY m.id IS DISTINCT FROM $1::uuid, m.topic <> $2, m.address LIMIT 1
+SELECT m.address FROM support_mailboxes m WHERE m.brand_id IS NULL OR m.brand_id = $1::uuid
+ORDER BY m.id IS DISTINCT FROM $2::uuid, m.brand_id IS NULL, m.topic <> $3, m.address LIMIT 1
 `
 
 type AnswersGoToParams struct {
-	ID    *uuid.UUID
-	Topic string
+	BrandID uuid.UUID
+	ID      *uuid.UUID
+	Topic   string
 }
 
-// The mailbox by which a ticket came, or else the one for its topic, or else any.
+// The mailbox by which a ticket came, or else the one for its topic, or else any: of those that
+// the customers of a brand write to, its own before one that is for all.
 func (q *Queries) AnswersGoTo(ctx context.Context, arg AnswersGoToParams) (string, error) {
-	row := q.db.QueryRow(ctx, answersGoTo, arg.ID, arg.Topic)
+	row := q.db.QueryRow(ctx, answersGoTo, arg.BrandID, arg.ID, arg.Topic)
 	var address string
 	err := row.Scan(&address)
 	return address, err
@@ -520,6 +525,19 @@ func (q *Queries) BillsToAskAbout(ctx context.Context, customerID uuid.UUID) ([]
 	return items, nil
 }
 
+const brandOfTicket = `-- name: BrandOfTicket :one
+SELECT coalesce(o.brand_id, m.brand_id, '00000000-0000-4000-8000-000000000001')::uuid FROM tickets t
+LEFT JOIN organizations o ON o.id = t.customer_id LEFT JOIN support_mailboxes m ON m.id = t.mailbox_id WHERE t.id = $1
+`
+
+// That of its customer. As long as it has none, that of the mailbox by which it came, or the first.
+func (q *Queries) BrandOfTicket(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, brandOfTicket, id)
+	var column_1 uuid.UUID
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const changeSavedAnswer = `-- name: ChangeSavedAnswer :execrows
 UPDATE saved_answers SET name = $1, language = $2, body = $3, updated_at = $4 WHERE id = $5
 `
@@ -547,11 +565,12 @@ func (q *Queries) ChangeSavedAnswer(ctx context.Context, arg ChangeSavedAnswerPa
 }
 
 const changeSupportMailbox = `-- name: ChangeSupportMailbox :exec
-UPDATE support_mailboxes SET topic = $1, port = $2, password_sealed = $3, visited_at = $4::timestamptz, problem = '', problem_since = NULL, problem_told = false WHERE id = $5
+UPDATE support_mailboxes SET topic = $1, brand_id = $2, port = $3, password_sealed = $4, visited_at = $5::timestamptz, problem = '', problem_since = NULL, problem_told = false WHERE id = $6
 `
 
 type ChangeSupportMailboxParams struct {
 	Topic          string
+	BrandID        *uuid.UUID
 	Port           int32
 	PasswordSealed []byte
 	Now            time.Time
@@ -561,6 +580,7 @@ type ChangeSupportMailboxParams struct {
 func (q *Queries) ChangeSupportMailbox(ctx context.Context, arg ChangeSupportMailboxParams) error {
 	_, err := q.db.Exec(ctx, changeSupportMailbox,
 		arg.Topic,
+		arg.BrandID,
 		arg.Port,
 		arg.PasswordSealed,
 		arg.Now,
@@ -1039,7 +1059,7 @@ func (q *Queries) GetSetAside(ctx context.Context, id uuid.UUID) (GetSetAsideRow
 }
 
 const getSupportMailbox = `-- name: GetSupportMailbox :one
-SELECT id, address, topic, host, port, username, password_sealed, trial, trial_sent_at, trial_came_at, visited_at, problem, problem_since, problem_told, created_at FROM support_mailboxes WHERE id = $1
+SELECT id, address, topic, host, port, username, password_sealed, trial, trial_sent_at, trial_came_at, visited_at, problem, problem_since, problem_told, created_at, brand_id FROM support_mailboxes WHERE id = $1
 `
 
 func (q *Queries) GetSupportMailbox(ctx context.Context, id uuid.UUID) (SupportMailbox, error) {
@@ -1061,6 +1081,7 @@ func (q *Queries) GetSupportMailbox(ctx context.Context, id uuid.UUID) (SupportM
 		&i.ProblemSince,
 		&i.ProblemTold,
 		&i.CreatedAt,
+		&i.BrandID,
 	)
 	return i, err
 }
@@ -1551,7 +1572,7 @@ func (q *Queries) ListSetAside(ctx context.Context, arg ListSetAsideParams) ([]L
 }
 
 const listSupportMailboxes = `-- name: ListSupportMailboxes :many
-SELECT id, address, topic, host, port, username, password_sealed, trial, trial_sent_at, trial_came_at, visited_at, problem, problem_since, problem_told, created_at FROM support_mailboxes ORDER BY address
+SELECT id, address, topic, host, port, username, password_sealed, trial, trial_sent_at, trial_came_at, visited_at, problem, problem_since, problem_told, created_at, brand_id FROM support_mailboxes ORDER BY address
 `
 
 func (q *Queries) ListSupportMailboxes(ctx context.Context) ([]SupportMailbox, error) {
@@ -1579,6 +1600,7 @@ func (q *Queries) ListSupportMailboxes(ctx context.Context) ([]SupportMailbox, e
 			&i.ProblemSince,
 			&i.ProblemTold,
 			&i.CreatedAt,
+			&i.BrandID,
 		); err != nil {
 			return nil, err
 		}
@@ -2598,7 +2620,7 @@ func (q *Queries) SupportEmailsOf(ctx context.Context, mailboxID uuid.UUID) ([]S
 }
 
 const supportMailboxAt = `-- name: SupportMailboxAt :one
-SELECT id, address, topic, host, port, username, password_sealed, trial, trial_sent_at, trial_came_at, visited_at, problem, problem_since, problem_told, created_at FROM support_mailboxes WHERE address = $1 FOR UPDATE
+SELECT id, address, topic, host, port, username, password_sealed, trial, trial_sent_at, trial_came_at, visited_at, problem, problem_since, problem_told, created_at, brand_id FROM support_mailboxes WHERE address = $1 FOR UPDATE
 `
 
 func (q *Queries) SupportMailboxAt(ctx context.Context, address string) (SupportMailbox, error) {
@@ -2620,6 +2642,7 @@ func (q *Queries) SupportMailboxAt(ctx context.Context, address string) (Support
 		&i.ProblemSince,
 		&i.ProblemTold,
 		&i.CreatedAt,
+		&i.BrandID,
 	)
 	return i, err
 }

@@ -3,6 +3,7 @@
 package edge
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -126,7 +127,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 			return serveMail(w, r, s.mail)
 		}
 		if s.suspended {
-			serveSuspended(w, r, h.app.Panel)
+			serveSuspended(w, r, cmp.Or(s.panel, h.app.Panel))
 			return nil
 		}
 		if s.redirect == "" {

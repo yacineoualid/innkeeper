@@ -67,7 +67,9 @@ type Config struct {
 
 // Hosting is what a domain needs here; *hosting.Service does it.
 type Hosting interface {
-	NameServers(ctx context.Context, q *db.Queries) ([]string, error)
+	NameServers(ctx context.Context, q *db.Queries, customer uuid.UUID) ([]string, error)
+	// OwnNameServers are all names by which anybody knows them.
+	OwnNameServers(ctx context.Context, q *db.Queries) ([]string, error)
 	MayRegister(ctx context.Context, customer, project, site uuid.UUID, name string) error
 	MayHave(ctx context.Context, q *db.Queries, customer uuid.UUID, name string) error
 	MayBring(ctx context.Context, customer, project, site uuid.UUID, name string) error

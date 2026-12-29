@@ -8,10 +8,13 @@ import { Plus } from "lucide-react";
 import { useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime, sentence } from "../../lib/format.ts";
+import { Feature, useInstallation } from "../../lib/setup.ts";
 import { StepUpCancelled } from "../../lib/stepup.ts";
 import { useStepUp } from "../StepUp.tsx";
+import { BrandEmails, sentFrom } from "./BrandEmails.tsx";
 import { BrandForm } from "./BrandForm.tsx";
 import { BrandLook } from "./BrandLook.tsx";
+import { BrandNameServers } from "./BrandNameServers.tsx";
 
 /** How the host looks to its customers, under one name or several (ADR-0067). */
 export function Brands() {
@@ -94,7 +97,8 @@ function OneBrand({
   const transport = useTransport();
   const stepUp = useStepUp();
   const client = createClient(BrandService, transport);
-  const [open, setOpen] = useState<"names" | "look" | "remove">();
+  const sells = useInstallation().data?.features.includes(Feature.Commerce) ?? false;
+  const [open, setOpen] = useState<"names" | "look" | "emails" | "servers" | "remove">();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const called = b.name || "Your own";
@@ -138,6 +142,24 @@ function OneBrand({
           </span>
         </div>
         {b.email && <p className="text-sm break-words">Customers write to {b.email}.</p>}
+        {!b.first && (
+          <ul className="flex flex-col gap-1 text-sm break-words">
+            <li>{sentFrom(b)}</li>
+            <li>
+              {b.nameServers.length > 0
+                ? `Its name servers are ${b.nameServers.join(" and ")}.`
+                : "Its name servers have your names."}
+            </li>
+            {sells && (
+              <li>{b.shopOpen ? "Its shop is open while yours is." : "Its shop is closed."}</li>
+            )}
+          </ul>
+        )}
+        {b.sender?.problem && (
+          <Notice tone="danger" title="Its emails do not go out">
+            {b.sender.problem} The last one failed {formatTime(b.sender.failedAt)}.
+          </Notice>
+        )}
         {!b.first && !b.leadsHere && <Records brand={b} />}
         {b.problem && <Notice tone="warning">{sentence(b.problem)}</Notice>}
         {open === "names" ? (
@@ -151,6 +173,14 @@ function OneBrand({
           />
         ) : open === "look" ? (
           <BrandLook brand={b} onChange={() => onChange()} onClose={() => setOpen(undefined)} />
+        ) : open === "emails" ? (
+          <BrandEmails brand={b} onChange={() => onChange()} onClose={() => setOpen(undefined)} />
+        ) : open === "servers" ? (
+          <BrandNameServers
+            brand={b}
+            onChange={() => onChange()}
+            onClose={() => setOpen(undefined)}
+          />
         ) : open === "remove" ? (
           <Notice tone="warning" title={`Remove ${called}?`}>
             <div className="flex flex-col gap-3">
@@ -177,6 +207,31 @@ function OneBrand({
             <Button aria-label={`Change the look of ${called}`} onClick={() => setOpen("look")}>
               Colour and logo
             </Button>
+            {!b.first && (
+              <Button
+                aria-label={`Change the emails of ${called}`}
+                onClick={() => setOpen("emails")}
+              >
+                Emails
+              </Button>
+            )}
+            {!b.first && (
+              <Button
+                aria-label={`Change the name servers of ${called}`}
+                onClick={() => setOpen("servers")}
+              >
+                Name servers
+              </Button>
+            )}
+            {!b.first && sells && (
+              <Button
+                aria-label={`${b.shopOpen ? "Close" : "Open"} the shop of ${called}`}
+                busy={busy}
+                onClick={() => void run(() => client.openShop({ id: b.id, open: !b.shopOpen }))}
+              >
+                {b.shopOpen ? "Close its shop" : "Open its shop"}
+              </Button>
+            )}
             {!b.first && !b.leadsHere && (
               <Button busy={busy} onClick={() => void run(() => client.lookAtBrand({ id: b.id }))}>
                 Look again

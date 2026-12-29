@@ -261,7 +261,7 @@ func (b *BackIn) addressEmail(ctx context.Context, e jobs.Event, id uuid.UUID) e
 		if err != nil {
 			return err
 		}
-		return b.mail.Send(ctx, e.Data[AddressBefore], w.changedSubject, fmt.Sprintf(w.changed, at.URL, u.Email))
+		return b.mail.Send(ctx, at.ID, e.Data[AddressBefore], w.changedSubject, fmt.Sprintf(w.changed, at.URL, u.Email))
 	}
 	r, err := q.GetAddressRequest(ctx, id)
 	if store.IsNotFound(err) || err == nil && b.now().Sub(r.CreatedAt) >= recoveryLate {
@@ -280,13 +280,13 @@ func (b *BackIn) addressEmail(ctx context.Context, e jobs.Event, id uuid.UUID) e
 	}
 	url := at.URL
 	if r.Taken {
-		return b.mail.Send(ctx, r.Email, w.subject, fmt.Sprintf(w.taken, url))
+		return b.mail.Send(ctx, at.ID, r.Email, w.subject, fmt.Sprintf(w.taken, url))
 	}
 	token, hash := NewToken()
 	if err := q.SetAddressToken(ctx, db.SetAddressTokenParams{ID: id, TokenHash: hash}); err != nil {
 		return err
 	}
-	return b.mail.Send(ctx, r.Email, w.subject, fmt.Sprintf(w.link, url, r.CreatedAt.Add(AddressLinkTTL).UTC().Format("2006-01-02, 15:04 UTC"), url+"/confirm?language="+w.language+"#token="+token))
+	return b.mail.Send(ctx, at.ID, r.Email, w.subject, fmt.Sprintf(w.link, url, r.CreatedAt.Add(AddressLinkTTL).UTC().Format("2006-01-02, 15:04 UTC"), url+"/confirm?language="+w.language+"#token="+token))
 }
 
 // wordsFor are the words for somebody: in the language of their bills, if they get any.

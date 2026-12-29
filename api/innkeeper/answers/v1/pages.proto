@@ -145,6 +145,8 @@ message WrittenPage {
   uint32 not_helped = 7;
   // Whether it is as Innkeeper brought it.
   bool as_brought = 8;
+  // The brands whose people find it, in all of its languages (ADR-0067). Empty for all.
+  repeated string brand_ids = 9;
 }
 
 message ListWrittenPagesRequest {}
@@ -173,6 +175,8 @@ message SavePageRequest {
   string title = 5;
   string text = 6;
   bool customers_only = 7;
+  // The brands whose people are to find it, in all of its languages; empty for all.
+  repeated string brand_ids = 8;
 }
 
 message SavePageResponse {

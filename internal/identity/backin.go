@@ -55,7 +55,7 @@ type Mail struct {
 	}
 	// Emails reports whether there is a relay for emails, and Send sends one.
 	Emails func(ctx context.Context, q *db.Queries) (bool, error)
-	Send   func(ctx context.Context, to, subject, text string) error
+	Send   func(ctx context.Context, brand uuid.UUID, to, subject, text string) error
 }
 
 // BackIn lets people back in who have lost their passkeys, with a link sent to
@@ -203,7 +203,7 @@ func (b *BackIn) deliver(ctx context.Context, e jobs.Event) error {
 		if err != nil {
 			return err
 		}
-		return b.mail.Send(ctx, u.Email, "Your account was opened with a recovery link", b.recovered(e, at.URL))
+		return b.mail.Send(ctx, at.ID, u.Email, "Your account was opened with a recovery link", b.recovered(e, at.URL))
 	}
 	r, err := q.GetRecoveryRequest(ctx, id)
 	if store.IsNotFound(err) || err == nil && b.now().Sub(r.CreatedAt) >= recoveryLate {
@@ -216,7 +216,7 @@ func (b *BackIn) deliver(ctx context.Context, e jobs.Event) error {
 	if err != nil {
 		return err
 	}
-	return b.mail.Send(ctx, r.Email, "A way back into your account", text)
+	return b.mail.Send(ctx, r.BrandID, r.Email, "A way back into your account", text)
 }
 
 // wayBack writes what somebody gets who has lost their passkeys: a link, or

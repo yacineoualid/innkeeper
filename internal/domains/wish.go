@@ -356,7 +356,7 @@ func (s *Service) LeadsHere(ctx context.Context, q *db.Queries) (bool, error) {
 	if s.cfg.Hosting == nil {
 		return false, nil
 	}
-	names, err := s.cfg.Hosting.NameServers(ctx, q)
+	names, err := s.cfg.Hosting.NameServers(ctx, q, uuid.Nil)
 	return len(names) > 0, err
 }
 

@@ -72,6 +72,18 @@ func suspendedAccounts(objects func(kind string) []*agentv1.DesiredObject) map[s
 	return accountsThat(objects, (*agentv1.AccountSpec).GetSuspended)
 }
 
+// panelsOf are the panels that the customers of suspended accounts know, by the account, where that is not
+// the one that the edge knows by itself.
+func panelsOf(objects func(kind string) []*agentv1.DesiredObject) map[string]string {
+	out := map[string]string{}
+	for _, o := range objects(account.Kind) {
+		if a := o.GetAccount(); a.GetPanel() != "" && !o.GetDeleted() {
+			out[a.GetName()] = a.GetPanel()
+		}
+	}
+	return out
+}
+
 // whyResting is what an account waits for, as a code and in words.
 func whyResting(objects func(kind string) []*agentv1.DesiredObject, acct string) (reason, message string) {
 	if heldAccounts(objects)[acct] {

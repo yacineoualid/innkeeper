@@ -312,7 +312,7 @@ func (s *Service) register(ctx context.Context, d db.Domain) (step, error) {
 		if err != nil || !ready {
 			return wait, err
 		}
-		if servers, err = s.cfg.Hosting.NameServers(ctx, q); err != nil {
+		if servers, err = s.cfg.Hosting.NameServers(ctx, q, d.CustomerID); err != nil {
 			return step{}, err
 		} else if len(servers) == 0 {
 			return step{next: askLater, stuck: true, problem: "this installation has no name servers any more: their names are entered in Settings, under Server identity"}, nil

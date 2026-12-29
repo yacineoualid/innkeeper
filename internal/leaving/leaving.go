@@ -22,6 +22,7 @@ import (
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/identity/v1/identityv1connect"
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/customers"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/mailer"
@@ -37,6 +38,7 @@ const (
 	eventDeleted = "leaving.deleted"
 	dataEmail    = "email"
 	dataLanguage = "language"
+	dataBrand    = "brand"
 )
 
 // Config configures the service.
@@ -45,7 +47,7 @@ type Config struct {
 	PublicURL string
 	// Emails says whether there is a relay for emails, and Send sends one.
 	Emails func(ctx context.Context, q *db.Queries) (bool, error)
-	Send   func(ctx context.Context, m mailer.Email) error
+	Send   func(ctx context.Context, brand uuid.UUID, m mailer.Email) error
 	// RemoveKeys removes SSH keys from their projects, as hosting.Service.RemoveKeys does.
 	RemoveKeys func(ctx context.Context, tx pgx.Tx, q *db.Queries, keys []uuid.UUID, by uuid.UUID, ip *netip.Addr) error
 	// Publish adds an event to a transaction.
@@ -89,7 +91,7 @@ func (s *Service) ReadMyData(ctx context.Context, _ *identityv1.ReadMyDataReques
 	for _, r := range rows {
 		all[r.About] = append(all[r.About], r.Content)
 	}
-	raw, err := json.Marshal(map[string]any{"from": s.cfg.PublicURL, "made_at": s.cfg.Now().UTC().Format(time.RFC3339), "kept_about_you": all})
+	raw, err := json.Marshal(map[string]any{"from": brands.Address(ctx, s.cfg.PublicURL), "made_at": s.cfg.Now().UTC().Format(time.RFC3339), "kept_about_you": all})
 	if err != nil {
 		return nil, form.Fail(ctx, s.log, "write what is kept about somebody", err)
 	}
@@ -257,7 +259,7 @@ func (s *Service) DeleteAccount(ctx context.Context, req *identityv1.DeleteAccou
 		if emails, err := s.cfg.Emails(ctx, q); err != nil || !emails {
 			return err
 		}
-		return s.cfg.Publish(ctx, tx, jobs.Event{Type: eventDeleted, Subject: p.UserID.String(), Data: map[string]string{dataEmail: p.Email, dataLanguage: language}})
+		return s.cfg.Publish(ctx, tx, jobs.Event{Type: eventDeleted, Subject: p.UserID.String(), Data: map[string]string{dataEmail: p.Email, dataLanguage: language, dataBrand: brands.Here(ctx).ID.String()}})
 	})
 	if err != nil {
 		return nil, form.Fail(ctx, s.log, "delete an account", err)
@@ -273,7 +275,12 @@ func (s *Service) Subscribers() []jobs.Subscriber {
 		if !ok {
 			w = gone["en"]
 		}
-		return s.cfg.Send(ctx, mailer.Email{To: e.Data[dataEmail], Subject: w[0], Text: strings.ReplaceAll(w[1], "{panel}", s.cfg.PublicURL)})
+		// Their account is gone, and one from before an update says nothing: then it was the first.
+		brand, err := uuid.Parse(e.Data[dataBrand])
+		if err != nil {
+			brand = brands.First
+		}
+		return s.cfg.Send(ctx, brand, mailer.Email{To: e.Data[dataEmail], Subject: w[0], Text: strings.ReplaceAll(w[1], "{panel}", s.cfg.PublicURL)})
 	}}}
 }
 

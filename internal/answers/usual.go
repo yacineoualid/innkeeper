@@ -11,6 +11,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/google/uuid"
+
 	answersv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/answers/v1"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -95,7 +97,7 @@ func (s *Service) TakeUsualPages(ctx context.Context, req *answersv1.TakeUsualPa
 				if slices.ContainsFunc(rows, func(r db.ListWrittenPagesRow) bool { return r.Slug == p.slug && r.Language == language }) {
 					continue
 				}
-				if _, err := q.AddHelpPage(ctx, db.AddHelpPageParams{Slug: p.slug, Language: language, Subject: p.subject, Title: t.title, Body: t.body, AsBrought: true, Now: now}); err != nil {
+				if _, err := q.AddHelpPage(ctx, db.AddHelpPageParams{Slug: p.slug, Language: language, Subject: p.subject, Title: t.title, Body: t.body, AsBrought: true, Brands: []uuid.UUID{}, Now: now}); err != nil {
 					return err
 				}
 				out.Made++

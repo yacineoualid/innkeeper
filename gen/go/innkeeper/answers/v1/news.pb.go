@@ -487,8 +487,10 @@ type WrittenNews struct {
 	// Output only: when the emails went out, and to how many customers. Unset if they did not.
 	EmailedAt        *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=emailed_at,json=emailedAt,proto3" json:"emailed_at,omitempty"`
 	EmailedCustomers uint32                 `protobuf:"varint,10,opt,name=emailed_customers,json=emailedCustomers,proto3" json:"emailed_customers,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// The brands whose people read it, and get it by email (ADR-0067). Empty for all.
+	BrandIds      []string `protobuf:"bytes,11,rep,name=brand_ids,json=brandIds,proto3" json:"brand_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *WrittenNews) Reset() {
@@ -589,6 +591,13 @@ func (x *WrittenNews) GetEmailedCustomers() uint32 {
 		return x.EmailedCustomers
 	}
 	return 0
+}
+
+func (x *WrittenNews) GetBrandIds() []string {
+	if x != nil {
+		return x.BrandIds
+	}
+	return nil
 }
 
 type ListWrittenNewsRequest struct {
@@ -963,7 +972,7 @@ const file_innkeeper_answers_v1_news_proto_rawDesc = "" +
 	"\bNewsText\x12\x1a\n" +
 	"\blanguage\x18\x01 \x01(\tR\blanguage\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x12\n" +
-	"\x04text\x18\x03 \x01(\tR\x04text\"\xda\x03\n" +
+	"\x04text\x18\x03 \x01(\tR\x04text\"\xf7\x03\n" +
 	"\vWrittenNews\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12;\n" +
 	"\areaders\x18\x02 \x01(\x0e2!.innkeeper.answers.v1.NewsReadersR\areaders\x12\x1b\n" +
@@ -978,7 +987,8 @@ const file_innkeeper_answers_v1_news_proto_rawDesc = "" +
 	"\n" +
 	"emailed_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\temailedAt\x12+\n" +
 	"\x11emailed_customers\x18\n" +
-	" \x01(\rR\x10emailedCustomers\"\x18\n" +
+	" \x01(\rR\x10emailedCustomers\x12\x1b\n" +
+	"\tbrand_ids\x18\v \x03(\tR\bbrandIds\"\x18\n" +
 	"\x16ListWrittenNewsRequest\"N\n" +
 	"\n" +
 	"NewsServer\x12\x0e\n" +

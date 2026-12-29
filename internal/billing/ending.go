@@ -19,6 +19,7 @@ import (
 	billingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/billing/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/billing/paper"
+	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/mailer"
 	"github.com/yacineoualid/innkeeper/internal/sales"
@@ -351,7 +352,14 @@ func (s *Service) toBuyer(ctx context.Context, customer uuid.UUID, subject, text
 	if err != nil {
 		return err
 	}
-	return s.cfg.Send(ctx, mailer.Email{To: b.Buyer.Email, From: hostName(seller), ReplyTo: seller.Email, Subject: subject, Text: text})
+	brand, err := brands.Of(ctx, q, customer)
+	if err == nil {
+		seller, err = brands.Seller(ctx, q, seller, brand)
+	}
+	if err != nil {
+		return err
+	}
+	return s.cfg.Send(ctx, brand, mailer.Email{To: b.Buyer.Email, From: hostName(seller), ReplyTo: seller.Email, Subject: subject, Text: text})
 }
 
 // ending is what follows if something ends on a day.

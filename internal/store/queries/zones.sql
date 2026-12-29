@@ -24,7 +24,9 @@ SELECT * FROM zones WHERE name = @name AND removed_at IS NULL;
 SELECT * FROM zones WHERE id = @id FOR UPDATE;
 
 -- name: InsertZone :one
-INSERT INTO zones (account_id, name, serial, created_by, created_at, updated_at) VALUES (@account_id, @name, @serial, @created_by, @now, @now)
+INSERT INTO zones (account_id, name, serial, created_by, created_at, updated_at, names_of) VALUES (@account_id, @name, @serial, @created_by, @now, @now,
+    coalesce((SELECT b.id FROM hosting_accounts a JOIN organizations o ON o.id = a.customer_id JOIN brands b ON b.id = o.brand_id WHERE a.id = @account_id AND b.name_servers <> '{}'),
+        '00000000-0000-4000-8000-000000000001'))
 RETURNING *;
 
 -- name: InsertZoneVersion :exec
@@ -54,6 +56,18 @@ RETURNING *;
 UPDATE zones SET serial = GREATEST(serial + 1, @serial), generation = generation + 1, updated_at = @now
 WHERE removed_at IS NULL
 RETURNING id;
+
+-- name: BrandOfProject :one
+SELECT coalesce(o.brand_id, '00000000-0000-4000-8000-000000000001')::uuid FROM hosting_accounts a LEFT JOIN organizations o ON o.id = a.customer_id WHERE a.id = @id;
+
+-- name: RenameServersOfZones :many
+-- Those whose customers know the name servers by other names than when the zone got its version: they
+-- are with another brand, or their project is another's.
+UPDATE zones SET names_of = w.brand, serial = GREATEST(serial + 1, @serial), generation = generation + 1, updated_at = @now
+FROM (SELECT z.id, coalesce(b.id, '00000000-0000-4000-8000-000000000001') AS brand FROM zones z JOIN hosting_accounts a ON a.id = z.account_id
+    LEFT JOIN organizations o ON o.id = a.customer_id LEFT JOIN brands b ON b.id = o.brand_id AND b.name_servers <> '{}' WHERE z.removed_at IS NULL) w
+WHERE w.id = zones.id AND zones.names_of <> w.brand
+RETURNING zones.id;
 
 -- name: RemoveZone :one
 UPDATE zones SET removed_at = @now::timestamptz, updated_at = @now, generation = generation + 1

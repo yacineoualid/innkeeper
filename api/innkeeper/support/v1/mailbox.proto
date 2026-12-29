@@ -81,6 +81,9 @@ message SupportMailbox {
   // When the email left with which it is tried out, and when it came. Unset if it did not.
   google.protobuf.Timestamp trial_sent_at = 10;
   google.protobuf.Timestamp trial_came_at = 11;
+  // The brand whose customers write to it, and see its address in what they get (ADR-0067). Empty
+  // if those of every brand do.
+  string brand_id = 12;
 }
 
 message ListSupportMailboxesRequest {}
@@ -100,6 +103,10 @@ message ConnectSupportMailboxRequest {
   // The address if it is empty.
   string username = 5;
   string password = 6;
+  // The brand whose customers write to it: the first one if it is empty. Those of every brand do if
+  // it says so: then its address should name none of them.
+  string brand_id = 7;
+  bool every_brand = 8;
 }
 
 message ConnectSupportMailboxResponse {

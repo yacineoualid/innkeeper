@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/yacineoualid/innkeeper/internal/billing/paper"
+	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/identity"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/mailer"
@@ -69,6 +70,9 @@ func (s *Service) letter(ctx context.Context, e jobs.Event) error {
 	if err != nil {
 		return err
 	}
+	if seller, err = brands.Seller(ctx, q, seller, o.BrandID); err != nil {
+		return err
+	}
 	host, w := cmp.Or(seller.TradeName, seller.LegalName), wordsIn(o.Language).mail
 	m := mailer.Email{To: to, From: host, ReplyTo: seller.Email}
 	switch e.Type {
@@ -105,7 +109,7 @@ func (s *Service) letter(ctx context.Context, e jobs.Event) error {
 		m.Subject, m.Text = fmt.Sprintf(w.bouncedSubject, o.Number), paragraphs(fmt.Sprintf(w.bounced, o.Number))
 	}
 	m.Text += "\n" + host + "\n"
-	if err := s.cfg.Send(ctx, m); err != nil {
+	if err := s.cfg.Send(ctx, o.BrandID, m); err != nil {
 		return err
 	}
 	// It is on its way whatever happens here.
