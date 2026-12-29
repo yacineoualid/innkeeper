@@ -65,13 +65,13 @@ service OrderService {
 }
 
 message AcceptOrderRequest {
-  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_ORDER];
 }
 
 message AcceptOrderResponse {}
 
 message RefuseOrderRequest {
-  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_ORDER];
   // Take nothing from them any more: by any of these that the order has.
   repeated UnwelcomeKind unwelcome = 2;
   // Why, for the staff. Whoever ordered does not read it.
@@ -109,7 +109,10 @@ message Unwelcome {
   google.protobuf.Timestamp ends_at = 8;
 }
 
-message ListUnwelcomeRequest {}
+message ListUnwelcomeRequest {
+  // Whose; empty for the first firm of the host.
+  string seller_id = 1 [(innkeeper.options.v1.names) = NAMES_SELLER];
+}
 
 message ListUnwelcomeResponse {
   repeated Unwelcome unwelcome = 1;
@@ -121,6 +124,8 @@ message AddUnwelcomeRequest {
   string reason = 3;
   // For good, and not for a year.
   bool for_good = 4;
+  // Whose; empty for the first firm of the host.
+  string seller_id = 5 [(innkeeper.options.v1.names) = NAMES_SELLER];
 }
 
 message AddUnwelcomeResponse {
@@ -128,12 +133,15 @@ message AddUnwelcomeResponse {
 }
 
 message RemoveUnwelcomeRequest {
-  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_UNWELCOME];
 }
 
 message RemoveUnwelcomeResponse {}
 
-message ReadShopRequest {}
+message ReadShopRequest {
+  // Whose; empty for the first firm of the host.
+  string seller_id = 1 [(innkeeper.options.v1.names) = NAMES_SELLER];
+}
 
 message ReadShopResponse {
   // In the order in which somebody would see to them.
@@ -141,7 +149,7 @@ message ReadShopResponse {
   // All is there that nobody can do without.
   bool ready = 2;
   ShopSettings settings = 3;
-  // Where the shop is.
+  // Where the shop is; empty for that of a firm that sells at no brand.
   string url = 4;
   // Of the orders of the last 90 days that waited for the staff: how many there were, and how
   // many of them were accepted.
@@ -170,13 +178,18 @@ message ShopSettings {
 
 message SetShopRequest {
   ShopSettings settings = 1;
+  // Whose; empty for the first firm of the host.
+  string seller_id = 2 [(innkeeper.options.v1.names) = NAMES_SELLER];
 }
 
 message SetShopResponse {
   ShopSettings settings = 1;
 }
 
-message ListOrdersRequest {}
+message ListOrdersRequest {
+  // Whose; empty for the first firm of the host.
+  string seller_id = 1 [(innkeeper.options.v1.names) = NAMES_SELLER];
+}
 
 message ListOrdersResponse {
   // Up to 200.

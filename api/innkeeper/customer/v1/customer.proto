@@ -182,6 +182,8 @@ message Customer {
   // Whether it is a reseller itself, and how many customers it has then.
   bool reseller = 10;
   int32 customers = 11;
+  // The firm that it buys from: the one that sells at its brand (ADR-0069).
+  string seller_id = 12;
 }
 
 message SetCustomerKnownRequest {

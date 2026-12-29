@@ -54,7 +54,7 @@ enum VoucherKind {
 }
 
 message Voucher {
-  string id = 1;
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_VOUCHER];
   // Capital letters, digits and hyphens.
   string code = 2;
   VoucherKind kind = 3;
@@ -64,7 +64,7 @@ message Voucher {
   // For how many periods, from the first one on. 0 for as long as they have it.
   uint32 periods = 6;
   // What it can be used for. Empty for everything.
-  repeated string product_ids = 7;
+  repeated string product_ids = 7 [(innkeeper.options.v1.names) = NAMES_PRODUCT];
   repeated Period only_periods = 8;
   // Only for whoever has never had anything here.
   bool new_only = 9;
@@ -80,7 +80,10 @@ message Voucher {
   google.protobuf.Timestamp stopped_at = 16;
 }
 
-message ListVouchersRequest {}
+message ListVouchersRequest {
+  // Whose; empty for the first firm of the host.
+  string seller_id = 1 [(innkeeper.options.v1.names) = NAMES_SELLER];
+}
 
 message ListVouchersResponse {
   repeated Voucher vouchers = 1;
@@ -89,6 +92,8 @@ message ListVouchersResponse {
 message CreateVoucherRequest {
   // Its ID, its uses and its times are ignored.
   Voucher voucher = 1;
+  // Whose; empty for the first firm of the host.
+  string seller_id = 2 [(innkeeper.options.v1.names) = NAMES_SELLER];
 }
 
 message CreateVoucherResponse {
@@ -96,7 +101,7 @@ message CreateVoucherResponse {
 }
 
 message StopVoucherRequest {
-  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_VOUCHER];
 }
 
 message StopVoucherResponse {}

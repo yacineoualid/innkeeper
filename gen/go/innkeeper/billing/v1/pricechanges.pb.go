@@ -170,7 +170,9 @@ func (x *StartPriceChangeResponse) GetLeftOut() uint32 {
 }
 
 type ListPriceChangesRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Whose; empty for the first firm of the host.
+	SellerId      string `protobuf:"bytes,1,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -203,6 +205,13 @@ func (x *ListPriceChangesRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use ListPriceChangesRequest.ProtoReflect.Descriptor instead.
 func (*ListPriceChangesRequest) Descriptor() ([]byte, []int) {
 	return file_innkeeper_billing_v1_pricechanges_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *ListPriceChangesRequest) GetSellerId() string {
+	if x != nil {
+		return x.SellerId
+	}
+	return ""
 }
 
 // NoAgreement is somebody who said no, or nothing yet.
@@ -642,7 +651,9 @@ type SaveRemindersRequest struct {
 	// Before a period of half a year or more begins: 0 for never, up to 90.
 	Days uint32 `protobuf:"varint,1,opt,name=days,proto3" json:"days,omitempty"`
 	// Consumers hear of their shorter things twice a year.
-	Short         bool `protobuf:"varint,2,opt,name=short,proto3" json:"short,omitempty"`
+	Short bool `protobuf:"varint,2,opt,name=short,proto3" json:"short,omitempty"`
+	// Whose; empty for the first firm of the host.
+	SellerId      string `protobuf:"bytes,3,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -691,6 +702,13 @@ func (x *SaveRemindersRequest) GetShort() bool {
 	return false
 }
 
+func (x *SaveRemindersRequest) GetSellerId() string {
+	if x != nil {
+		return x.SellerId
+	}
+	return ""
+}
+
 type SaveRemindersResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -733,16 +751,17 @@ const file_innkeeper_billing_v1_pricechanges_proto_rawDesc = "" +
 	"\n" +
 	"'innkeeper/billing/v1/pricechanges.proto\x12\x14innkeeper.billing.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\x1a!innkeeper/sales/v1/products.proto\"\xce\x01\n" +
 	"\x17StartPriceChangeRequest\x12(\n" +
-	"\rfrom_price_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\vfromPriceId\x12$\n" +
-	"\vto_price_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\fR\ttoPriceId\x127\n" +
+	"\rfrom_price_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x1bR\vfromPriceId\x12$\n" +
+	"\vto_price_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\x1bR\ttoPriceId\x127\n" +
 	"\tstarts_on\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\bstartsOn\x12\x10\n" +
 	"\x03ask\x18\x04 \x01(\bR\x03ask\x12\x18\n" +
 	"\apreview\x18\x05 \x01(\bR\apreview\"_\n" +
 	"\x18StartPriceChangeResponse\x12\x14\n" +
 	"\x05asked\x18\x01 \x01(\rR\x05asked\x12\x12\n" +
 	"\x04told\x18\x02 \x01(\rR\x04told\x12\x19\n" +
-	"\bleft_out\x18\x03 \x01(\rR\aleftOut\"\x19\n" +
-	"\x17ListPriceChangesRequest\"\x98\x01\n" +
+	"\bleft_out\x18\x03 \x01(\rR\aleftOut\"<\n" +
+	"\x17ListPriceChangesRequest\x12!\n" +
+	"\tseller_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"\x98\x01\n" +
 	"\vNoAgreement\x12'\n" +
 	"\x0fsubscription_id\x18\x01 \x01(\tR\x0esubscriptionId\x12\x1f\n" +
 	"\vcustomer_id\x18\x02 \x01(\tR\n" +
@@ -768,7 +787,7 @@ const file_innkeeper_billing_v1_pricechanges_proto_rawDesc = "" +
 	"\x18ListPriceChangesResponse\x12;\n" +
 	"\achanges\x18\x01 \x03(\v2!.innkeeper.billing.v1.PriceChangeR\achanges\".\n" +
 	"\x16StopPriceChangeRequest\x12\x14\n" +
-	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\x02id\"\x19\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18%R\x02id\"\x19\n" +
 	"\x17StopPriceChangeResponse\"\x86\x01\n" +
 	"\x18AnswerPriceChangeRequest\x12%\n" +
 	"\vcustomer_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\rR\n" +
@@ -776,10 +795,11 @@ const file_innkeeper_billing_v1_pricechanges_proto_rawDesc = "" +
 	"\x0fsubscription_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\n" +
 	"R\x0esubscriptionId\x12\x14\n" +
 	"\x05agree\x18\x03 \x01(\bR\x05agree\"\x1b\n" +
-	"\x19AnswerPriceChangeResponse\"@\n" +
+	"\x19AnswerPriceChangeResponse\"c\n" +
 	"\x14SaveRemindersRequest\x12\x12\n" +
 	"\x04days\x18\x01 \x01(\rR\x04days\x12\x14\n" +
-	"\x05short\x18\x02 \x01(\bR\x05short\"\x17\n" +
+	"\x05short\x18\x02 \x01(\bR\x05short\x12!\n" +
+	"\tseller_id\x18\x03 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"\x17\n" +
 	"\x15SaveRemindersResponse2\xab\x05\n" +
 	"\x12PriceChangeService\x12\x83\x01\n" +
 	"\x10StartPriceChange\x12-.innkeeper.billing.v1.StartPriceChangeRequest\x1a..innkeeper.billing.v1.StartPriceChangeResponse\"\x10\xd2\xf3\x18\fsales.manage\x12\x84\x01\n" +

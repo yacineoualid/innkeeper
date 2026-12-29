@@ -411,7 +411,7 @@ func (s *Service) noteProblem(ctx context.Context, p db.PaymentService, err erro
 		if err != nil || n == 0 {
 			return err
 		}
-		return s.tell(ctx, tx, q, "Nobody can pay by card", "Stripe does not take the key any more that Innkeeper has. Your customers can pay by bank transfer alone until you make a new key at Stripe and enter it here: "+s.cfg.PublicURL+"/console/sales/ways-to-pay\n")
+		return s.tell(ctx, tx, q, p.SellerID, "Nobody can pay by card", "Stripe does not take the key any more that Innkeeper has. Your customers can pay by bank transfer alone until you make a new key at Stripe and enter it here: "+s.cfg.PublicURL+"/console/sales/ways-to-pay\n")
 	})
 }
 
@@ -442,6 +442,9 @@ func (s *Service) SetTrialCustomer(ctx context.Context, req *billingv1.SetTrialC
 		if customer != nil {
 			org, err := lock(ctx, q, *customer)
 			if err != nil {
+				return err
+			}
+			if err := sellers.Theirs(ctx, q, p.PaymentService.SellerID, org); err != nil {
 				return err
 			}
 			details["customer"] = org.Name

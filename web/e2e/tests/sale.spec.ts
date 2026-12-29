@@ -11,6 +11,7 @@ import {
   numberOf,
   openTheShop,
   order,
+  orderByTransfer,
   orderNoSite,
   publishTexts,
   sayWhoSells,
@@ -67,6 +68,15 @@ const carl = {
   project: "carlscoffee",
   domains: ["coffee.iktest", "beans.iktest"],
 };
+/** Another firm of the host, and who buys from it. */
+const green = {
+  name: "Green Island Hosting",
+  legal: "Green Island Hosting Ltd",
+  host: "panel.green.iktest",
+  email: "hello@green.example",
+  iban: "IE29AIBK93115212345678",
+};
+const ina = { name: "Ina Example", email: "ina@isles.example" };
 /** How long a sale may take, from the click on the button to a website that answers. */
 const mostSeconds = 60;
 /** The scripts on the server want a project's name. What they do before there is one has none. */
@@ -560,6 +570,114 @@ test("somebody buys a plan for resellers, and has customers under a name of thei
   systemCheck("reseller-site", ...theirs, site);
 });
 
+test("another firm sells beside it, with goods, bills and books of its own", async ({
+  browser,
+}) => {
+  if (!sold) return test.skip(true, "nothing was sold");
+  test.setTimeout(20 * 60_000);
+  const first = new URL(settings.baseURL).host;
+  await brandOfGreen();
+
+  // It is added where the first one says who it is, and Sales is about the new one from then on.
+  await page.goto("/console/sales/seller");
+  await page.getByRole("button", { name: "Add another firm…" }).click();
+  const form = page.getByRole("form", { name: "Another firm" });
+  await form.getByLabel("Legal name").fill(green.legal);
+  await form.getByLabel("Name that people know").fill(green.name);
+  await form.getByLabel("Street and number").fill("1 Market Street");
+  await form.getByLabel("City").fill("Dublin");
+  await form.getByLabel("Country").selectOption({ label: "Ireland" });
+  await form.getByLabel(/^IBAN/).fill(green.iban);
+  await form.getByLabel("Currency").selectOption("EUR");
+  await form.getByLabel("The brand at which it sells").selectOption({ label: green.name });
+  await confirmed(
+    page,
+    () => form.getByRole("button", { name: "Add this firm" }).click(),
+    page.getByLabel("Firm", { exact: true }),
+  );
+  const shown = page.getByLabel("Firm", { exact: true }).locator("option:checked");
+  await expect(shown).toHaveText(green.name);
+
+  // It begins with nothing of the first one, and can call all as that does.
+  await page.goto("/console/sales");
+  await expect(shown).toHaveText(green.name);
+  await expect(page.getByText("No products yet")).toBeVisible();
+  const sections = page.getByRole("navigation", { name: "Sections of sales" });
+  await expect(sections.getByRole("link", { name: "Domains" })).toHaveCount(0);
+  await newProduct([[1, "Each month", "9.90"]]);
+  await sayWhoSells(page, { email: green.email, phone: "+353 1 555 0100" });
+  await publishTexts(page);
+  await page.goto("/console/sales/renewals");
+  await page.getByRole("button", { name: "Turn them on" }).click();
+  await expect(page.getByText(/^They are on\./)).toBeVisible();
+  await openTheShop(page);
+  await expect(page.getByRole("link", { name: `https://${green.host}/store` })).toBeVisible();
+
+  // Somebody finds it, and orders by transfer: this firm has no Stripe.
+  const buys = await stranger(browser, `https://${green.host}`);
+  await buys.goto("/store?language=en");
+  await expect(buys.getByRole("main")).toContainText("€9.90");
+  await expect(buys.getByRole("main")).not.toContainText("€6.50");
+  expect(await buys.content()).not.toContain(host.name);
+  await orderByTransfer(buys, { ...ina, product, begins: "Empty", domain: "" });
+  await expect(
+    buys.getByRole("heading", { name: "Thank you. Now send the money, please" }),
+  ).toBeVisible();
+  const ordered = await numberOf(buys);
+  await expect(buys.getByText(green.iban.replace(/(.{4})(?=.)/g, "$1 "))).toBeVisible();
+
+  // The bill is the first one of this firm, with the number that the first one of the other has.
+  await page.goto("/console/sales/bills");
+  const bills = page.getByRole("list", { name: "Bills" }).getByRole("listitem");
+  await expect(bills).toHaveCount(1);
+  await expect(bills).toContainText(ina.name);
+  const number = (await bills.getByRole("link").textContent()) ?? "none";
+  expect(number).toMatch(/-0001$/);
+  const choice = page.getByLabel("Firm", { exact: true });
+  await choice.selectOption({ index: 0 });
+  await expect(bills.filter({ hasText: number })).toHaveCount(1);
+  await expect(bills.filter({ hasText: ina.name })).toHaveCount(0);
+  await expect(bills.filter({ hasText: tilda.name }).first()).toBeVisible();
+
+  // The money comes, and is written down with whoever it is for.
+  await choice.selectOption({ label: green.name });
+  await bills.getByRole("link").click();
+  await page.getByRole("link", { name: "The customer" }).click();
+  await page.getByRole("button", { name: "Write a payment down…" }).click();
+  await page.getByRole("button", { name: "Write it down" }).click();
+  await expect(page.getByText("They owe nothing.").first()).toBeVisible();
+  await expect(page.getByText(`and buys from ${green.name}.`)).toBeVisible();
+  // A transfer takes days, so her page does not look every few seconds.
+  await expect(async () => {
+    await buys.reload();
+    await expect(buys.getByRole("link", { name: "Open your site" })).toBeVisible({
+      timeout: 3_000,
+    });
+  }).toPass({ timeout: 3 * 60_000 });
+  systemCheck(
+    ...["mail", ...nobody, ina.email, `Your order ${ordered} at ${green.name}`],
+    ...[`From: ${green.name} <panel@innkeeper.test>`, "Price: €9.90 a month"],
+  );
+  for (const path of ["/", "/store", "/withdraw", "/cancel", "/sign-in"]) {
+    await buys.goto(path);
+    await expect(buys.locator("main")).toBeVisible();
+    await buys.waitForLoadState("networkidle");
+    for (const words of [first, host.name]) {
+      expect(await buys.content(), `${path} of ${green.name}`).not.toContain(words);
+    }
+  }
+
+  // She cannot go to the other firm as long as she has something.
+  const brand = page.getByLabel("Give them another");
+  await brand.selectOption({ label: host.name });
+  await expect(page.getByText(`They buy from ${host.name} there`)).toBeVisible();
+  await confirmed(
+    page,
+    () => page.getByRole("button", { name: "Give them this brand" }).click(),
+    page.getByText(/still has a product\./),
+  );
+});
+
 /** The link in the invitation that somebody got by email. */
 const invitationOf = (email: string) =>
   /https:\S+\/invite#token=[\w-]+/.exec(
@@ -804,6 +922,26 @@ async function addBrand() {
   await expect(card.getByText("Its shop is open while yours is.")).toBeVisible();
 }
 
+/** A third brand, for another firm: a name and an address, and nothing more. */
+async function brandOfGreen() {
+  await page.goto("/console/brands");
+  await page.getByRole("button", { name: "Add a brand" }).click();
+  const names = page.getByRole("form", { name: "Another brand" });
+  await names.getByLabel("Name", { exact: true }).fill(green.name);
+  await names.getByLabel("Address of its panel").fill(green.host);
+  await names.getByLabel("Where its customers write to").fill(green.email);
+  await names.getByRole("button", { name: "Add it" }).click();
+  const card = page
+    .getByRole("list", { name: "Brands" })
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("heading", { name: green.name }) });
+  systemCheck("dns-says", ...nobody, green.host, "A", settings.publicIPv4);
+  await expect(async () => {
+    await card.getByRole("button", { name: "Look again" }).click();
+    await expect(card.getByText("Leads here", { exact: true })).toBeVisible({ timeout: 3_000 });
+  }).toPass({ timeout: 90_000 });
+}
+
 /** Words in the uploaded files that no visitor may get. */
 const planted = "drawn-at-home-by-Ada";
 /** A picture as a browser makes it, with words of ours behind it. */
@@ -849,13 +987,18 @@ async function planAndProduct() {
   await page.getByRole("button", { name: "Start with Small, Medium, Large" }).click();
   await expect(page.getByRole("list", { name: "Plans" }).getByRole("listitem")).toHaveCount(3);
   await page.goto("/console/sales");
+  await newProduct([
+    [1, "Each month", "6.50"],
+    [2, "Each year", "65"],
+  ]);
+}
+
+/** Puts hosting on sale, at these prices. */
+async function newProduct(prices: [number, string, string][]) {
   const form = page.getByRole("form", { name: "New product" });
   await form.getByLabel("Name", { exact: true }).fill(product);
   await form.getByLabel("Plan").selectOption({ label: "Small" });
-  for (const [n, paid, amount] of [
-    [1, "Each month", "6.50"],
-    [2, "Each year", "65"],
-  ] as const) {
+  for (const [n, paid, amount] of prices) {
     await form.getByRole("button", { name: "Add a price" }).click();
     const price = form.getByRole("group", { name: `Price ${n}` });
     await price.getByLabel("Currency").selectOption("EUR");

@@ -45,7 +45,10 @@ message NewSiteDomain {
   uint32 sites = 8;
 }
 
-message GetNewSiteDomainRequest {}
+message GetNewSiteDomainRequest {
+  // The firm for whose customers it is; empty for the first one of the host (ADR-0069).
+  string seller_id = 1 [(innkeeper.options.v1.names) = NAMES_SELLER];
+}
 
 message GetNewSiteDomainResponse {
   NewSiteDomain domain = 1;
@@ -54,13 +57,18 @@ message GetNewSiteDomainResponse {
 message SetNewSiteDomainRequest {
   // Empty for none.
   string domain = 1;
+  // The firm for whose customers it is; empty for the first one of the host.
+  string seller_id = 2 [(innkeeper.options.v1.names) = NAMES_SELLER];
 }
 
 message SetNewSiteDomainResponse {
   NewSiteDomain domain = 1;
 }
 
-message LookAtNewSiteDomainRequest {}
+message LookAtNewSiteDomainRequest {
+  // The firm for whose customers it is; empty for the first one of the host.
+  string seller_id = 1 [(innkeeper.options.v1.names) = NAMES_SELLER];
+}
 
 message LookAtNewSiteDomainResponse {
   NewSiteDomain domain = 1;

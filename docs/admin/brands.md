@@ -52,7 +52,7 @@ If the names lie below the domain that they serve, the registry has to know thei
 
 It is closed until you click **Open its shop**. Then it sells what is on sale with you, and is open while yours is. Its customers order from the brand, and belong to it from then on.
 
-**You are still the one who sells.** A bill has the brand's name at the top, and below it your firm with address and tax number, as the law wants it. A second firm that sells for itself, with prices, taxes and books of its own, comes with a later version.
+**You are still the one who sells.** A bill has the brand's name at the top, and below it your firm with address and tax number, as the law wants it. If another firm is to sell there, with prices, taxes and books of its own, see [Several firms](several-firms.md).
 
 ### Help, news, and the support
 

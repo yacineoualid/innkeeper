@@ -114,7 +114,10 @@ message Terms {
   TermsRole role = 5;
 }
 
-message ListTermsRequest {}
+message ListTermsRequest {
+  // Whose; empty for the first firm of the host.
+  string seller_id = 1 [(innkeeper.options.v1.names) = NAMES_SELLER];
+}
 
 message ListTermsResponse {
   repeated Terms terms = 1;
@@ -143,6 +146,8 @@ message CreateTermsRequest {
   NewVersion version = 2;
   // Unset for something else.
   TermsRole role = 3;
+  // Whose; empty for the first firm of the host.
+  string seller_id = 4 [(innkeeper.options.v1.names) = NAMES_SELLER];
 }
 
 message CreateTermsResponse {
@@ -150,7 +155,7 @@ message CreateTermsResponse {
 }
 
 message AddTermsVersionRequest {
-  string terms_id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string terms_id = 1 [(innkeeper.options.v1.names) = NAMES_TERMS];
   NewVersion version = 2;
 }
 
@@ -159,7 +164,7 @@ message AddTermsVersionResponse {
 }
 
 message RetireTermsRequest {
-  string terms_id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string terms_id = 1 [(innkeeper.options.v1.names) = NAMES_TERMS];
 }
 
 message RetireTermsResponse {}
@@ -180,7 +185,7 @@ message ReadTermsVersionResponse {
 }
 
 message SetTermsRoleRequest {
-  string terms_id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string terms_id = 1 [(innkeeper.options.v1.names) = NAMES_TERMS];
   TermsRole role = 2;
 }
 
@@ -190,6 +195,8 @@ message SetTermsRoleResponse {
 
 message DraftTermsRequest {
   TermsRole role = 1;
+  // Whose; empty for the first firm of the host.
+  string seller_id = 2 [(innkeeper.options.v1.names) = NAMES_SELLER];
 }
 
 message DraftTermsResponse {

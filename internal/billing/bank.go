@@ -361,6 +361,9 @@ func (s *Service) bookEntry(ctx context.Context, b *billingv1.BankBooking, by fo
 		if err != nil {
 			return err
 		}
+		if err := sellers.Theirs(ctx, q, e.SellerID, org); err != nil {
+			return err
+		}
 		all := map[string]string{"customer": org.Name, "amount": amount(e.Amount, e.Currency).String(), "method": string(ledger.Bank), "on": e.BookedOn.Format(time.DateOnly), "from": "the bank's file"}
 		if first != nil {
 			i, err := payable(ctx, q, e.SellerID, customer, *first, e.Currency)

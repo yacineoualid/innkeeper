@@ -21,7 +21,6 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/money"
 	"github.com/yacineoualid/innkeeper/internal/pay"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
-	"github.com/yacineoualid/innkeeper/internal/sellers"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -45,7 +44,7 @@ func (s *Service) ListGiveBacks(ctx context.Context, req *billingv1.ListGiveBack
 		return nil, errNoCustomer
 	}
 	q := s.store.Queries()
-	seller, err := sellers.IDOf(ctx, q, customer)
+	seller, err := accountWith(ctx, q, customer)
 	if err != nil {
 		return nil, s.fail(ctx, "read who sells", err)
 	}
@@ -96,7 +95,7 @@ func (s *Service) GiveBack(ctx context.Context, req *billingv1.GiveBackRequest) 
 		if r, err = q.GetRefund(ctx, id); err == nil || !store.IsNotFound(err) {
 			return err // it was sent twice
 		}
-		seller, err := sellers.IDOf(ctx, q, customer)
+		seller, err := accountWith(ctx, q, customer)
 		if err != nil {
 			return err
 		}
@@ -248,7 +247,7 @@ func (s *Service) settleRefund(ctx context.Context, seen db.GatewayRefund, made 
 		if made.ID == "" {
 			return nil // whoever asked for it hears it at once
 		}
-		return s.tell(ctx, tx, q, "Money that was given back came back", fmt.Sprintf("You gave %s back to %s, and their bank did not take it: %s. It is their credit again. Ask them how they want to have it: %s/console/customers/%s\n", sum, org.Name, made.Problem, s.cfg.PublicURL, org.ID))
+		return s.tell(ctx, tx, q, left.SellerID, "Money that was given back came back", fmt.Sprintf("You gave %s back to %s, and their bank did not take it: %s. It is their credit again. Ask them how they want to have it: %s/console/customers/%s\n", sum, org.Name, made.Problem, s.cfg.PublicURL, org.ID))
 	})
 }
 
@@ -308,7 +307,7 @@ func (s *Service) lookAtRefund(ctx context.Context, service pay.Service, p db.Pa
 		if err != nil || credit >= 0 {
 			return err
 		}
-		return s.tell(ctx, tx, q, "Money was given back without a credit note", fmt.Sprintf("Somebody gave %s back to %s at Stripe. They had no such credit, so they owe %s now. If they do not have to pay for something any more, take its bill back: %s/console/customers/%s\n", made.Amount, org.Name, amount(-credit, made.Amount.Currency()), s.cfg.PublicURL, org.ID))
+		return s.tell(ctx, tx, q, p.SellerID, "Money was given back without a credit note", fmt.Sprintf("Somebody gave %s back to %s at Stripe. They had no such credit, so they owe %s now. If they do not have to pay for something any more, take its bill back: %s/console/customers/%s\n", made.Amount, org.Name, amount(-credit, made.Amount.Currency()), s.cfg.PublicURL, org.ID))
 	})
 }
 
@@ -416,7 +415,7 @@ func (s *Service) lookAtDispute(ctx context.Context, service pay.Service, p db.P
 			return err
 		}
 		subject, text := disputeLetter(org, *i.Number, d, stopped, s.cfg.PublicURL)
-		return s.tell(ctx, tx, q, subject, text)
+		return s.tell(ctx, tx, q, i.SellerID, subject, text)
 	})
 }
 

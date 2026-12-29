@@ -196,7 +196,9 @@ func (x *BillingSettings) GetTimeZone() string {
 }
 
 type ReadBillingSettingsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Whose; empty for the first firm of the host.
+	SellerId      string `protobuf:"bytes,1,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -229,6 +231,13 @@ func (x *ReadBillingSettingsRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use ReadBillingSettingsRequest.ProtoReflect.Descriptor instead.
 func (*ReadBillingSettingsRequest) Descriptor() ([]byte, []int) {
 	return file_innkeeper_billing_v1_settings_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *ReadBillingSettingsRequest) GetSellerId() string {
+	if x != nil {
+		return x.SellerId
+	}
+	return ""
 }
 
 type ReadBillingSettingsResponse struct {
@@ -358,8 +367,10 @@ func (x *CountryRule) GetSource() string {
 }
 
 type SaveBillingSettingsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Settings      *BillingSettings       `protobuf:"bytes,1,opt,name=settings,proto3" json:"settings,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Settings *BillingSettings       `protobuf:"bytes,1,opt,name=settings,proto3" json:"settings,omitempty"`
+	// Whose; empty for the first firm of the host.
+	SellerId      string `protobuf:"bytes,2,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -399,6 +410,13 @@ func (x *SaveBillingSettingsRequest) GetSettings() *BillingSettings {
 		return x.Settings
 	}
 	return nil
+}
+
+func (x *SaveBillingSettingsRequest) GetSellerId() string {
+	if x != nil {
+		return x.SellerId
+	}
+	return ""
 }
 
 type SaveBillingSettingsResponse struct {
@@ -463,8 +481,9 @@ const file_innkeeper_billing_v1_settings_proto_rawDesc = "" +
 	"\n" +
 	"updated_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12\x1a\n" +
 	"\blanguage\x18\x06 \x01(\tR\blanguage\x12\x1b\n" +
-	"\ttime_zone\x18\a \x01(\tR\btimeZone\"\x1c\n" +
-	"\x1aReadBillingSettingsRequest\"\x97\x01\n" +
+	"\ttime_zone\x18\a \x01(\tR\btimeZone\"?\n" +
+	"\x1aReadBillingSettingsRequest\x12!\n" +
+	"\tseller_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"\x97\x01\n" +
 	"\x1bReadBillingSettingsResponse\x12A\n" +
 	"\bsettings\x18\x01 \x01(\v2%.innkeeper.billing.v1.BillingSettingsR\bsettings\x125\n" +
 	"\x04rule\x18\x02 \x01(\v2!.innkeeper.billing.v1.CountryRuleR\x04rule\"k\n" +
@@ -472,9 +491,10 @@ const file_innkeeper_billing_v1_settings_proto_rawDesc = "" +
 	"\acountry\x18\x01 \x01(\tR\acountry\x12\x16\n" +
 	"\x06enough\x18\x02 \x01(\bR\x06enough\x12\x12\n" +
 	"\x04text\x18\x03 \x01(\tR\x04text\x12\x16\n" +
-	"\x06source\x18\x04 \x01(\tR\x06source\"_\n" +
+	"\x06source\x18\x04 \x01(\tR\x06source\"\x82\x01\n" +
 	"\x1aSaveBillingSettingsRequest\x12A\n" +
-	"\bsettings\x18\x01 \x01(\v2%.innkeeper.billing.v1.BillingSettingsR\bsettings\"`\n" +
+	"\bsettings\x18\x01 \x01(\v2%.innkeeper.billing.v1.BillingSettingsR\bsettings\x12!\n" +
+	"\tseller_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"`\n" +
 	"\x1bSaveBillingSettingsResponse\x12A\n" +
 	"\bsettings\x18\x01 \x01(\v2%.innkeeper.billing.v1.BillingSettingsR\bsettings2\xb7\x02\n" +
 	"\x16BillingSettingsService\x12\x8d\x01\n" +

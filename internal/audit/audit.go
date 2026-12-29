@@ -114,6 +114,8 @@ const (
 	ActionPlanUpdated             = "plans.updated"
 	ActionPlanRemoved             = "plans.removed"
 	ActionSellerSaved             = "sales.seller_saved"
+	ActionSellerAdded             = "sales.seller_added"
+	ActionSellerBrand             = "sales.seller_brand"
 	ActionProductCreated          = "sales.product_created"
 	ActionProductUpdated          = "sales.product_updated"
 	ActionProductRemoved          = "sales.product_removed"

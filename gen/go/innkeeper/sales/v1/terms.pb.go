@@ -352,7 +352,9 @@ func (x *Terms) GetRole() TermsRole {
 }
 
 type ListTermsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Whose; empty for the first firm of the host.
+	SellerId      string `protobuf:"bytes,1,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -385,6 +387,13 @@ func (x *ListTermsRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use ListTermsRequest.ProtoReflect.Descriptor instead.
 func (*ListTermsRequest) Descriptor() ([]byte, []int) {
 	return file_innkeeper_sales_v1_terms_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *ListTermsRequest) GetSellerId() string {
+	if x != nil {
+		return x.SellerId
+	}
+	return ""
 }
 
 type ListTermsResponse struct {
@@ -529,7 +538,9 @@ type CreateTermsRequest struct {
 	Name    string      `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	Version *NewVersion `protobuf:"bytes,2,opt,name=version,proto3" json:"version,omitempty"`
 	// Unset for something else.
-	Role          TermsRole `protobuf:"varint,3,opt,name=role,proto3,enum=innkeeper.sales.v1.TermsRole" json:"role,omitempty"`
+	Role TermsRole `protobuf:"varint,3,opt,name=role,proto3,enum=innkeeper.sales.v1.TermsRole" json:"role,omitempty"`
+	// Whose; empty for the first firm of the host.
+	SellerId      string `protobuf:"bytes,4,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -583,6 +594,13 @@ func (x *CreateTermsRequest) GetRole() TermsRole {
 		return x.Role
 	}
 	return TermsRole_TERMS_ROLE_UNSPECIFIED
+}
+
+func (x *CreateTermsRequest) GetSellerId() string {
+	if x != nil {
+		return x.SellerId
+	}
+	return ""
 }
 
 type CreateTermsResponse struct {
@@ -1032,8 +1050,10 @@ func (x *SetTermsRoleResponse) GetTerms() *Terms {
 }
 
 type DraftTermsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Role          TermsRole              `protobuf:"varint,1,opt,name=role,proto3,enum=innkeeper.sales.v1.TermsRole" json:"role,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Role  TermsRole              `protobuf:"varint,1,opt,name=role,proto3,enum=innkeeper.sales.v1.TermsRole" json:"role,omitempty"`
+	// Whose; empty for the first firm of the host.
+	SellerId      string `protobuf:"bytes,2,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1073,6 +1093,13 @@ func (x *DraftTermsRequest) GetRole() TermsRole {
 		return x.Role
 	}
 	return TermsRole_TERMS_ROLE_UNSPECIFIED
+}
+
+func (x *DraftTermsRequest) GetSellerId() string {
+	if x != nil {
+		return x.SellerId
+	}
+	return ""
 }
 
 type DraftTermsResponse struct {
@@ -1495,8 +1522,9 @@ const file_innkeeper_sales_v1_terms_proto_rawDesc = "" +
 	"\bversions\x18\x03 \x03(\v2 .innkeeper.sales.v1.TermsVersionR\bversions\x129\n" +
 	"\n" +
 	"retired_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tretiredAt\x121\n" +
-	"\x04role\x18\x05 \x01(\x0e2\x1d.innkeeper.sales.v1.TermsRoleR\x04role\"\x12\n" +
-	"\x10ListTermsRequest\"~\n" +
+	"\x04role\x18\x05 \x01(\x0e2\x1d.innkeeper.sales.v1.TermsRoleR\x04role\"5\n" +
+	"\x10ListTermsRequest\x12!\n" +
+	"\tseller_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"~\n" +
 	"\x11ListTermsResponse\x12/\n" +
 	"\x05terms\x18\x01 \x03(\v2\x19.innkeeper.sales.v1.TermsR\x05terms\x12\x1c\n" +
 	"\tcustomers\x18\x02 \x01(\rR\tcustomers\x12\x1a\n" +
@@ -1507,20 +1535,21 @@ const file_innkeeper_sales_v1_terms_proto_rawDesc = "" +
 	"\n" +
 	"holds_from\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\tholdsFrom\x12\x12\n" +
 	"\x04asks\x18\x03 \x01(\bR\x04asks\x124\n" +
-	"\x05words\x18\x04 \x03(\v2\x1e.innkeeper.sales.v1.TermsWordsR\x05words\"\x95\x01\n" +
+	"\x05words\x18\x04 \x03(\v2\x1e.innkeeper.sales.v1.TermsWordsR\x05words\"\xb8\x01\n" +
 	"\x12CreateTermsRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x128\n" +
 	"\aversion\x18\x02 \x01(\v2\x1e.innkeeper.sales.v1.NewVersionR\aversion\x121\n" +
-	"\x04role\x18\x03 \x01(\x0e2\x1d.innkeeper.sales.v1.TermsRoleR\x04role\"F\n" +
+	"\x04role\x18\x03 \x01(\x0e2\x1d.innkeeper.sales.v1.TermsRoleR\x04role\x12!\n" +
+	"\tseller_id\x18\x04 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"F\n" +
 	"\x13CreateTermsResponse\x12/\n" +
 	"\x05terms\x18\x01 \x01(\v2\x19.innkeeper.sales.v1.TermsR\x05terms\"s\n" +
 	"\x16AddTermsVersionRequest\x12\x1f\n" +
-	"\bterms_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\atermsId\x128\n" +
+	"\bterms_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x1dR\atermsId\x128\n" +
 	"\aversion\x18\x02 \x01(\v2\x1e.innkeeper.sales.v1.NewVersionR\aversion\"J\n" +
 	"\x17AddTermsVersionResponse\x12/\n" +
 	"\x05terms\x18\x01 \x01(\v2\x19.innkeeper.sales.v1.TermsR\x05terms\"5\n" +
 	"\x12RetireTermsRequest\x12\x1f\n" +
-	"\bterms_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\atermsId\"\x15\n" +
+	"\bterms_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x1dR\atermsId\"\x15\n" +
 	"\x13RetireTermsResponse\">\n" +
 	"\x17ReadTermsVersionRequest\x12#\n" +
 	"\n" +
@@ -1534,12 +1563,13 @@ const file_innkeeper_sales_v1_terms_proto_rawDesc = "" +
 	"\x05words\x18\x05 \x03(\v2\x1e.innkeeper.sales.v1.TermsWordsR\x05words\x12\x1a\n" +
 	"\blanguage\x18\x06 \x01(\tR\blanguage\"i\n" +
 	"\x13SetTermsRoleRequest\x12\x1f\n" +
-	"\bterms_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\atermsId\x121\n" +
+	"\bterms_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x1dR\atermsId\x121\n" +
 	"\x04role\x18\x02 \x01(\x0e2\x1d.innkeeper.sales.v1.TermsRoleR\x04role\"G\n" +
 	"\x14SetTermsRoleResponse\x12/\n" +
-	"\x05terms\x18\x01 \x01(\v2\x19.innkeeper.sales.v1.TermsR\x05terms\"F\n" +
+	"\x05terms\x18\x01 \x01(\v2\x19.innkeeper.sales.v1.TermsR\x05terms\"i\n" +
 	"\x11DraftTermsRequest\x121\n" +
-	"\x04role\x18\x01 \x01(\x0e2\x1d.innkeeper.sales.v1.TermsRoleR\x04role\"J\n" +
+	"\x04role\x18\x01 \x01(\x0e2\x1d.innkeeper.sales.v1.TermsRoleR\x04role\x12!\n" +
+	"\tseller_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"J\n" +
 	"\x12DraftTermsResponse\x124\n" +
 	"\x05words\x18\x01 \x03(\v2\x1e.innkeeper.sales.v1.TermsWordsR\x05words\">\n" +
 	"\x15ListAgreementsRequest\x12%\n" +

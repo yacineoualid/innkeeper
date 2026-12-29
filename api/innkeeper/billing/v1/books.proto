@@ -36,7 +36,10 @@ service BooksService {
   }
 }
 
-message ReadDistanceSalesRequest {}
+message ReadDistanceSalesRequest {
+  // Whose; empty for the first firm of the host.
+  string seller_id = 1 [(innkeeper.options.v1.names) = NAMES_SELLER];
+}
 
 message ReadDistanceSalesResponse {
   // Whether the limit is one for this seller: it is for those in the EU.
@@ -55,6 +58,8 @@ message ReadFiguresRequest {
   // Up to a year.
   google.protobuf.Timestamp first = 1;
   google.protobuf.Timestamp last = 2;
+  // Whose; empty for the first firm of the host.
+  string seller_id = 3 [(innkeeper.options.v1.names) = NAMES_SELLER];
 }
 
 // ForeignTax is what is due to another country of the EU.
@@ -106,6 +111,8 @@ message ExportBooksRequest {
   google.protobuf.Timestamp last = 2;
   // With the papers, and not the tables alone.
   bool papers = 3;
+  // Whose; empty for the first firm of the host.
+  string seller_id = 4 [(innkeeper.options.v1.names) = NAMES_SELLER];
 }
 
 message ExportBooksResponse {

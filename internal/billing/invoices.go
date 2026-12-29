@@ -521,6 +521,7 @@ func invoiceMessage(r db.ListInvoicesRow, now time.Time) *billingv1.Invoice {
 	out := &billingv1.Invoice{
 		Id: i.ID.String(), Kind: billingv1.InvoiceKind_INVOICE_KIND_INVOICE, Net: units(i.Net, i.Currency), Tax: units(i.Tax, i.Currency), Gross: units(i.Gross, i.Currency), Owed: units(r.Owed, i.Currency),
 		CustomerName: r.CustomerName, CorrectsNumber: r.CorrectsNumber, Reference: i.Reference, Credited: r.Credited, Language: i.Language,
+		SellerId: i.SellerID.String(), SellerName: r.SellerName,
 	}
 	if i.Kind == kindCreditNote {
 		out.Kind = billingv1.InvoiceKind_INVOICE_KIND_CREDIT_NOTE
@@ -559,17 +560,8 @@ func staff(ctx context.Context) bool {
 	return ok && p.Role != "" && p.Look == nil
 }
 
-// seenBy says of whom somebody sees what a customer had: a customer's people see all of it, also from a firm
-// that they bought from before, and whoever sells to them only their own. Nil is for all.
-func seenBy(ctx context.Context, q *db.Queries, customer uuid.UUID) (*uuid.UUID, error) {
-	if !staff(ctx) {
-		return nil, nil
-	}
-	id, err := sellers.IDOf(ctx, q, customer)
-	return &id, err
-}
-
-// ListInvoices implements the InvoiceService.
+// ListInvoices implements the InvoiceService. It has all bills of a customer, also those of a firm from which
+// they do not buy any more.
 func (s *Service) ListInvoices(ctx context.Context, req *billingv1.ListInvoicesRequest) (*billingv1.ListInvoicesResponse, error) {
 	customer, err := uuid.Parse(req.GetCustomerId())
 	if err != nil {
@@ -579,11 +571,7 @@ func (s *Service) ListInvoices(ctx context.Context, req *billingv1.ListInvoicesR
 	if err := form.Open(ctx, q); err != nil {
 		return nil, s.fail(ctx, "list bills", err)
 	}
-	whose, err := seenBy(ctx, q, customer)
-	if err != nil {
-		return nil, s.fail(ctx, "read who sells", err)
-	}
-	rows, err := q.ListInvoices(ctx, db.ListInvoicesParams{SellerID: whose, CustomerID: &customer, Drafts: staff(ctx), Now: now, Most: 1000})
+	rows, err := q.ListInvoices(ctx, db.ListInvoicesParams{SellerID: nil, CustomerID: &customer, Drafts: staff(ctx), Now: now, Most: 1000})
 	if err != nil {
 		return nil, s.fail(ctx, "list bills", err)
 	}

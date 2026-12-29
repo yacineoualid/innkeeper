@@ -186,6 +186,7 @@ describe("Places", () => {
     owners: [],
     brandId: "",
     resellerId: "",
+    sellerId: "",
     reseller: false,
     customers: 0,
   };

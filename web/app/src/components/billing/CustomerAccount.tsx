@@ -17,6 +17,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { movementNames } from "../../lib/billing.ts";
 import { errorMessage } from "../../lib/errors.ts";
+import { ForFirm } from "../../lib/firm.tsx";
 import { formatDate } from "../../lib/format.ts";
 import { moneyText } from "../../lib/money.ts";
 import { can, Permission, useCurrentUser } from "../../lib/session.ts";
@@ -59,8 +60,29 @@ export function BalanceText({ balances, own }: { balances: Balance[]; own?: bool
   ));
 }
 
-/** A customer's bills and payments, for the staff (ADR-0047). */
+/**
+ * A customer's bills and payments, for the staff (ADR-0047). They can have bought from another firm here
+ * before (ADR-0069), with which something is still open.
+ */
 export function CustomerAccount({ customer }: { customer: Customer }) {
+  const [other, setOther] = useState("");
+  return (
+    <ForFirm key={other} id={other}>
+      <AccountWithFirm customer={customer} other={other} onOther={setOther} />
+    </ForFirm>
+  );
+}
+
+function AccountWithFirm({
+  customer,
+  other,
+  onOther,
+}: {
+  customer: Customer;
+  /** The firm of which this is the account, if they do not buy from it now. */
+  other: string;
+  onOther: (id: string) => void;
+}) {
   const sells = useInstallation().data?.features.includes(Feature.Commerce) ?? false;
   const me = useCurrentUser().data;
   const enabled = sells && can(me, Permission.BillingRead);
@@ -85,10 +107,24 @@ export function CustomerAccount({ customer }: { customer: Customer }) {
       <Card title="Bills and payments">
         <div className="flex flex-col gap-4">
           {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
+          {other !== "" && (
+            <Notice tone="info" title="With a firm from which they do not buy any more">
+              <Button onClick={() => onOther("")}>Back to their account now</Button>
+            </Notice>
+          )}
           {account.data && <BalanceText balances={balances} />}
+          {other === "" &&
+            account.data?.others.map((o) => (
+              <Notice key={o.sellerId} tone="warning" title={`With ${o.sellerName}, from before`}>
+                <div className="flex flex-col items-start gap-3">
+                  <BalanceText balances={o.balances} />
+                  <Button onClick={() => onOther(o.sellerId)}>Look at that account</Button>
+                </div>
+              </Notice>
+            ))}
           {canManage && !doing && (
             <div className="flex flex-wrap gap-2">
-              <Button onClick={() => setDoing("bill")}>New bill…</Button>
+              {other === "" && <Button onClick={() => setDoing("bill")}>New bill…</Button>}
               <Button onClick={() => setDoing("payment")}>Write a payment down…</Button>
               {credit && <Button onClick={() => setDoing("refund")}>Pay credit out…</Button>}
             </div>
@@ -143,12 +179,14 @@ export function CustomerAccount({ customer }: { customer: Customer }) {
           )}
         </div>
       </Card>
-      <PaysWith
-        customerId={customer.id}
-        title="How their bills are paid"
-        canManage={canManage}
-        staff
-      />
+      {other === "" && (
+        <PaysWith
+          customerId={customer.id}
+          title="How their bills are paid"
+          canManage={canManage}
+          staff
+        />
+      )}
     </>
   );
 }

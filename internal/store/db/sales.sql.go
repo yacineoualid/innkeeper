@@ -12,6 +12,54 @@ import (
 	"github.com/google/uuid"
 )
 
+const allSellers = `-- name: AllSellers :many
+SELECT s.id, coalesce(nullif(s.trade_name, ''), s.legal_name)::text AS name FROM sellers s ORDER BY s.created_at, s.id
+`
+
+type AllSellersRow struct {
+	ID   uuid.UUID
+	Name string
+}
+
+// The same with the first one also if nobody has said who that is, and with where they sell.
+func (q *Queries) AllSellers(ctx context.Context) ([]AllSellersRow, error) {
+	rows, err := q.db.Query(ctx, allSellers)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AllSellersRow{}
+	for rows.Next() {
+		var i AllSellersRow
+		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const buysFrom = `-- name: BuysFrom :one
+SELECT (b.seller_id = $1 OR EXISTS (SELECT 1 FROM invoices i WHERE i.customer_id = o.id AND i.seller_id = $1))::boolean
+FROM organizations o JOIN brands b ON b.id = o.brand_id WHERE o.id = $2
+`
+
+type BuysFromParams struct {
+	SellerID   uuid.UUID
+	CustomerID uuid.UUID
+}
+
+// Whether a customer buys from a firm, or has bills of it from before.
+func (q *Queries) BuysFrom(ctx context.Context, arg BuysFromParams) (bool, error) {
+	row := q.db.QueryRow(ctx, buysFrom, arg.SellerID, arg.CustomerID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const deleteProduct = `-- name: DeleteProduct :exec
 DELETE FROM products WHERE id = $1
 `
@@ -63,6 +111,18 @@ FROM product_prices f WHERE s.id = $1 AND NOT s.fresh AND f.id = s.price_id AND 
 // The fee was on the first bill. From now on, the contract has the same price as all others.
 func (q *Queries) FeeIsPaid(ctx context.Context, id uuid.UUID) error {
 	_, err := q.db.Exec(ctx, feeIsPaid, id)
+	return err
+}
+
+const forgetBuyer = `-- name: ForgetBuyer :exec
+WITH a AS (DELETE FROM buyers WHERE buyers.customer_id = $1::uuid), b AS (DELETE FROM left_out WHERE left_out.customer_id = $1::uuid),
+    c AS (DELETE FROM keep_links WHERE keep_links.customer_id = $1::uuid AND done_at IS NULL)
+DELETE FROM billing_problems WHERE billing_problems.customer_id = $1::uuid
+`
+
+// What a customer entered for their bills, and what the firm noted about them.
+func (q *Queries) ForgetBuyer(ctx context.Context, customerID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, forgetBuyer, customerID)
 	return err
 }
 
@@ -550,6 +610,39 @@ func (q *Queries) ListSellers(ctx context.Context) ([]Seller, error) {
 	return items, nil
 }
 
+const lockCustomersOfBrand = `-- name: LockCustomersOfBrand :many
+SELECT id, name, kind, created_at, email_recovery, new_until, brand_id, reseller_id FROM organizations WHERE brand_id = $1 AND kind = 'customer' ORDER BY id FOR UPDATE
+`
+
+func (q *Queries) LockCustomersOfBrand(ctx context.Context, brandID uuid.UUID) ([]Organization, error) {
+	rows, err := q.db.Query(ctx, lockCustomersOfBrand, brandID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Organization{}
+	for rows.Next() {
+		var i Organization
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Kind,
+			&i.CreatedAt,
+			&i.EmailRecovery,
+			&i.NewUntil,
+			&i.BrandID,
+			&i.ResellerID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockProduct = `-- name: LockProduct :one
 SELECT id, kind, name, description, shelf, plan_id, created_at, updated_at, by_hand, language, reseller_plan_id, seller_id FROM products WHERE id = $1 FOR UPDATE
 `
@@ -627,6 +720,17 @@ func (q *Queries) NamesOfProductsWithPlan(ctx context.Context, planID *uuid.UUID
 		return nil, err
 	}
 	return items, nil
+}
+
+const orderingAtBrand = `-- name: OrderingAtBrand :one
+SELECT EXISTS (SELECT 1 FROM orders WHERE brand_id = $1 AND state IN ('open', 'moving', 'review', 'waiting'))::boolean
+`
+
+func (q *Queries) OrderingAtBrand(ctx context.Context, brandID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, orderingAtBrand, brandID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const priceWithFee = `-- name: PriceWithFee :one
@@ -759,6 +863,39 @@ func (q *Queries) SellerOfCustomer(ctx context.Context, customerID uuid.UUID) (S
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const setBrandSeller = `-- name: SetBrandSeller :exec
+UPDATE brands SET seller_id = $1, shop_open = true, updated_at = $2 WHERE id = $3
+`
+
+type SetBrandSellerParams struct {
+	SellerID uuid.UUID
+	Now      time.Time
+	ID       uuid.UUID
+}
+
+// The shop there is open as soon as that of the firm is.
+func (q *Queries) SetBrandSeller(ctx context.Context, arg SetBrandSellerParams) error {
+	_, err := q.db.Exec(ctx, setBrandSeller, arg.SellerID, arg.Now, arg.ID)
+	return err
+}
+
+const stillBuys = `-- name: StillBuys :one
+SELECT (CASE
+    WHEN EXISTS (SELECT 1 FROM subscriptions s WHERE s.customer_id = $1::uuid AND s.ended_at IS NULL) THEN 'product'
+    WHEN EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = $1::uuid AND o.state IN ('open', 'moving', 'review', 'waiting')) THEN 'order'
+    WHEN EXISTS (SELECT 1 FROM ledger_entries e WHERE e.customer_id = $1::uuid AND e.account IN ('receivable', 'credit')
+        GROUP BY e.account, e.currency, e.invoice_id HAVING sum(e.amount) <> 0) THEN 'money'
+    ELSE '' END)::text AS what
+`
+
+// What keeps a customer with the firm from which they buy; empty for nothing.
+func (q *Queries) StillBuys(ctx context.Context, customerID uuid.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, stillBuys, customerID)
+	var what string
+	err := row.Scan(&what)
+	return what, err
 }
 
 const updateProduct = `-- name: UpdateProduct :exec

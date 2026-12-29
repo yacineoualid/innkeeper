@@ -86,7 +86,7 @@ func (s *Service) goOn(ctx context.Context, o db.Order, payment pay.Payment) err
 		if err := s.cfg.Publish(ctx, tx, jobs.Event{Type: eventReview, Subject: o.ID.String()}); err != nil {
 			return err
 		}
-		return s.cfg.Billing.Tell(ctx, tx, q, "The order "+o.Number+" waits for you", s.aboutReview(o, signs, "Somebody ordered and paid, and something about it is strange. Nothing was made yet."))
+		return s.cfg.Billing.Tell(ctx, tx, q, o.SellerID, "The order "+o.Number+" waits for you", s.aboutReview(o, signs, "Somebody ordered and paid, and something about it is strange. Nothing was made yet."))
 	})
 }
 
@@ -111,7 +111,7 @@ func (s *Service) Warned(ctx context.Context, payment pay.Payment) (bool, error)
 		if err := q.SignOrder(ctx, db.SignOrderParams{ID: o.ID, Signs: signs}); err != nil {
 			return err
 		}
-		return s.cfg.Billing.Tell(ctx, tx, q, "Refuse the order "+o.Number, s.aboutReview(o, signs, "A bank warns of the card with which an order was paid that waits for you."))
+		return s.cfg.Billing.Tell(ctx, tx, q, o.SellerID, "Refuse the order "+o.Number, s.aboutReview(o, signs, "A bank warns of the card with which an order was paid that waits for you."))
 	})
 }
 
@@ -344,7 +344,7 @@ func (s *Service) notBack(ctx context.Context, o db.Order, problem string) error
 		if o.PaymentID != nil {
 			payment = *o.PaymentID
 		}
-		return s.cfg.Billing.Tell(ctx, tx, q, "The money of the order "+o.Number+" did not go back", fmt.Sprintf(
+		return s.cfg.Billing.Tell(ctx, tx, q, o.SellerID, "The money of the order "+o.Number+" did not go back", fmt.Sprintf(
 			"You did not accept the order %s, and Stripe could not give the money back: %s. Look at the payment %s at Stripe, and ask whoever ordered how they want to have it: %s/console/sales/shop\n", o.Number, problem, payment, s.cfg.PublicURL))
 	})
 }
@@ -409,7 +409,7 @@ func (s *Service) tendReview(ctx context.Context, o db.Order) error {
 			if err != nil {
 				return nil, err
 			}
-			return nil, s.cfg.Billing.Tell(ctx, tx, q, "The order "+o.Number+" is over", "Nobody looked at the order "+o.Number+" for a week. So its money goes back, and whoever ordered hears that you did not accept it.\n")
+			return nil, s.cfg.Billing.Tell(ctx, tx, q, o.SellerID, "The order "+o.Number+" is over", "Nobody looked at the order "+o.Number+" for a week. So its money goes back, and whoever ordered hears that you did not accept it.\n")
 		})
 		if err != nil && !errors.Is(err, errDecided) {
 			return err
@@ -420,7 +420,7 @@ func (s *Service) tendReview(ctx context.Context, o db.Order) error {
 			if err := q.RemindedOfOrder(ctx, db.RemindedOfOrderParams{ID: o.ID, Now: s.now()}); err != nil {
 				return err
 			}
-			return s.cfg.Billing.Tell(ctx, tx, q, "The order "+o.Number+" still waits for you", s.aboutReview(o, o.Signs, "Somebody ordered and paid a day ago, and waits for your answer."))
+			return s.cfg.Billing.Tell(ctx, tx, q, o.SellerID, "The order "+o.Number+" still waits for you", s.aboutReview(o, o.Signs, "Somebody ordered and paid a day ago, and waits for your answer."))
 		})
 	}
 	return nil

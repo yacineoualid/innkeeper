@@ -19,7 +19,7 @@ var none = map[string]string{ //nolint:gosec // questions about money, and no se
 		+ coalesce((SELECT sum(CASE kind WHEN 'invoice' THEN tax ELSE -tax END) FROM invoices WHERE number IS NOT NULL), 0)`,
 	"no bill is paid twice":           `SELECT count(*) FROM (SELECT invoice_id FROM ledger_entries WHERE invoice_id IS NOT NULL GROUP BY invoice_id HAVING sum(amount) < 0) x`,
 	"no bill is owed more than it is": `SELECT count(*) FROM (SELECT e.invoice_id FROM ledger_entries e JOIN invoices i ON i.id = e.invoice_id GROUP BY e.invoice_id, i.gross HAVING sum(e.amount) > i.gross) x`,
-	"nobody has credit beside an open bill": `SELECT count(*) FROM (SELECT customer_id FROM ledger_entries GROUP BY customer_id
+	"nobody has credit beside an open bill": `SELECT count(*) FROM (SELECT e.customer_id FROM ledger_entries e JOIN ledger_movements m ON m.id = e.movement_id GROUP BY e.customer_id, m.seller_id
 		HAVING sum(amount) FILTER (WHERE account = 'credit') < 0 AND sum(amount) FILTER (WHERE account = 'receivable') > 0) x`,
 	"no more is taken back than was billed": `SELECT count(*) FROM (SELECT i.id FROM invoices i JOIN invoices n ON n.corrects_id = i.id GROUP BY i.id HAVING sum(n.net) > i.net OR sum(n.tax) > i.tax) x`,
 	"the lines are the net":                 `SELECT count(*) FROM (SELECT i.id FROM invoices i JOIN invoice_lines l ON l.invoice_id = i.id GROUP BY i.id HAVING sum(l.net) <> i.net) x`,

@@ -141,9 +141,9 @@ message ListSubscriptionsResponse {
 
 message StartSubscriptionRequest {
   string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
-  string product_id = 2 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string product_id = 2 [(innkeeper.options.v1.names) = NAMES_PRODUCT];
   // One of the product's that is offered now.
-  string price_id = 3 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string price_id = 3 [(innkeeper.options.v1.names) = NAMES_PRICE];
   // Another amount for this customer, in the price's currency. Unset for none.
   Money agreed = 4;
   // Of an extra: the project that gets more. Of hosting: a project that is there, to
@@ -162,7 +162,7 @@ message StartSubscriptionResponse {
 }
 
 message AgreePriceRequest {
-  string subscription_id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string subscription_id = 1 [(innkeeper.options.v1.names) = NAMES_SUBSCRIPTION];
   // In the price's currency. Unset for the product's price again.
   Money agreed = 2;
 }

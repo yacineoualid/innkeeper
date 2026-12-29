@@ -74,6 +74,9 @@ type Config struct {
 	SendTest func(ctx context.Context, at Brand, address string) error
 	// SendBackIn has an email with a way in sent to somebody, as identity.BackIn.Ask does.
 	SendBackIn func(ctx context.Context, tx pgx.Tx, q *db.Queries, user uuid.UUID, by *uuid.UUID, from *netip.Addr) error
+	// Goes has a customer, whom the transaction has locked, buy from whoever sells at another brand, as
+	// sellers.Goes does. Without it, nobody goes from one firm to another.
+	Goes func(ctx context.Context, q *db.Queries, customer db.Organization, to uuid.UUID, now time.Time) error
 	// Moves limits how often a reseller's people choose another address, as each time an email goes to
 	// all their customers. Nil is three at once, and one more a day.
 	Moves *auth.Limiter
@@ -822,6 +825,13 @@ func (s *Service) Give(ctx context.Context, tx pgx.Tx, q *db.Queries, org db.Org
 	brands, err := s.All(ctx, q)
 	if err != nil {
 		return nil, err
+	}
+	if s.cfg.Goes != nil {
+		if err := s.cfg.Goes(ctx, q, org, to, s.cfg.Now()); err != nil {
+			return nil, err
+		}
+	} else if Pick(brands, org.BrandID).Seller != Pick(brands, to).Seller {
+		return nil, errors.New("nobody can say whether a customer can go to another firm")
 	}
 	people, err := q.PeopleOfBrandMove(ctx, db.PeopleOfBrandMoveParams{CustomerID: org.ID, BrandID: to})
 	if err != nil {

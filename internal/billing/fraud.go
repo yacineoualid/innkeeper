@@ -89,7 +89,7 @@ func (s *Service) lookAtWarning(ctx context.Context, service pay.Service, p db.P
 			return err
 		}
 		subject, text := warnedLetter(org, *i.Number, amount(a.Amount, a.Currency).String(), w.Reason, stopped, s.cfg.PublicURL)
-		return s.tell(ctx, tx, q, subject, text)
+		return s.tell(ctx, tx, q, i.SellerID, subject, text)
 	})
 }
 

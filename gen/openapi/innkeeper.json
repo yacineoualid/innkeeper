@@ -1096,6 +1096,14 @@
       "schema": {
        "type": "string"
       }
+     },
+     {
+      "name": "sellerId",
+      "in": "query",
+      "description": "Whose; empty for the first firm of the host.",
+      "schema": {
+       "type": "string"
+      }
      }
     ],
     "responses": {
@@ -1916,6 +1924,14 @@
       "schema": {
        "type": "string"
       }
+     },
+     {
+      "name": "sellerId",
+      "in": "query",
+      "description": "With which firm; empty for the one from which they buy now.",
+      "schema": {
+       "type": "string"
+      }
      }
     ],
     "responses": {
@@ -1936,6 +1952,13 @@
            "type": "array",
            "items": {
             "$ref": "#/components/schemas/Movement"
+           }
+          },
+          "others": {
+           "type": "array",
+           "description": "Other firms here with which something is open, such as money that is still theirs from before.",
+           "items": {
+            "$ref": "#/components/schemas/OtherAccount"
            }
           }
          }
@@ -2856,6 +2879,10 @@
           "type": "string",
           "format": "date-time",
           "description": "The day on which the money was there, at midnight in UTC. Unset for today."
+         },
+         "sellerId": {
+          "type": "string",
+          "description": "With which firm; empty for the one from which they buy now."
          }
         }
        }
@@ -4532,6 +4559,14 @@
        "type": "string",
        "format": "date-time"
       }
+     },
+     {
+      "name": "sellerId",
+      "in": "query",
+      "description": "Whose; empty for the first firm of the host.",
+      "schema": {
+       "type": "string"
+      }
      }
     ],
     "responses": {
@@ -4616,6 +4651,14 @@
       "name": "customerId",
       "in": "query",
       "description": "Empty for all customers.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "sellerId",
+      "in": "query",
+      "description": "Without a customer: whose. Empty for the first firm of the host.",
       "schema": {
        "type": "string"
       }
@@ -5200,6 +5243,16 @@
       "host"
      ]
     },
+    "parameters": [
+     {
+      "name": "sellerId",
+      "in": "query",
+      "description": "Whose; empty for the first firm of the host.",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
     "responses": {
      "200": {
       "content": {
@@ -5317,6 +5370,16 @@
       "host"
      ]
     },
+    "parameters": [
+     {
+      "name": "sellerId",
+      "in": "query",
+      "description": "Whose; empty for the first firm of the host.",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
     "responses": {
      "200": {
       "content": {
@@ -5610,6 +5673,16 @@
       "host"
      ]
     },
+    "parameters": [
+     {
+      "name": "sellerId",
+      "in": "query",
+      "description": "Whose; empty for the first firm of the host.",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
     "responses": {
      "200": {
       "content": {
@@ -10566,6 +10639,16 @@
       "host"
      ]
     },
+    "parameters": [
+     {
+      "name": "sellerId",
+      "in": "query",
+      "description": "Whose; empty for the first firm of the host.",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
     "responses": {
      "200": {
       "content": {
@@ -10627,6 +10710,10 @@
        "schema": {
         "type": "object",
         "properties": {
+         "sellerId": {
+          "type": "string",
+          "description": "Whose; empty for the first firm of the host."
+         },
          "voucher": {
           "$ref": "#/components/schemas/Voucher",
           "description": "Its ID, its uses and its times are ignored."
@@ -12529,6 +12616,10 @@
      "resellerId": {
       "type": "string",
       "description": "The reseller who looks after it; empty for the host."
+     },
+     "sellerId": {
+      "type": "string",
+      "description": "The firm that it buys from: the one that sells at its brand."
      }
     }
    },
@@ -13585,6 +13676,13 @@
      "reference": {
       "type": "string",
       "description": "For the transfer."
+     },
+     "sellerId": {
+      "type": "string",
+      "description": "The firm whose bill it is, and what people know it by. A customer can have some from a firm that they do not buy from any more."
+     },
+     "sellerName": {
+      "type": "string"
      },
      "state": {
       "$ref": "#/components/schemas/InvoiceState"
@@ -15058,6 +15156,24 @@
      "ORDER_STATE_REVIEW",
      "ORDER_STATE_REFUSED"
     ]
+   },
+   "OtherAccount": {
+    "type": "object",
+    "description": "OtherAccount is how a customer stands with a firm from which they do not buy any more.",
+    "properties": {
+     "balances": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Balance"
+      }
+     },
+     "sellerId": {
+      "type": "string"
+     },
+     "sellerName": {
+      "type": "string"
+     }
+    }
    },
    "OwedByAge": {
     "type": "object",

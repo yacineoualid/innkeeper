@@ -218,7 +218,7 @@ func (s *Service) tellBlocked(ctx context.Context, seller db.Seller, set setting
 	}
 	b.WriteString("\nAfter that, it goes on by itself.\n\n" + s.cfg.PublicURL + "/console/sales/not-paid\n")
 	return s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
-		if err := s.tell(ctx, tx, q, "Innkeeper: nobody is suspended, as the books may be old", b.String()); err != nil {
+		if err := s.tell(ctx, tx, q, seller.ID, "Innkeeper: nobody is suspended, as the books may be old", b.String()); err != nil {
 			return err
 		}
 		return q.ToldOldBooks(ctx, db.ToldOldBooksParams{SellerID: seller.ID, Today: today})
@@ -273,7 +273,7 @@ func (s *Service) tellWeek(ctx context.Context, seller db.Seller, set settings, 
 	return s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		if b.Len() > 0 {
 			text := b.String() + "Who needs more time, or should be left out, you say here:\n\n" + s.cfg.PublicURL + "/console/sales/not-paid\n" + s.cfg.PublicURL + "/console/sales/renewals\n"
-			if err := s.tell(ctx, tx, q, "Innkeeper: what will be suspended, ended or removed this week", text); err != nil {
+			if err := s.tell(ctx, tx, q, seller.ID, "Innkeeper: what will be suspended, ended or removed this week", text); err != nil {
 				return err
 			}
 		}

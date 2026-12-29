@@ -27,7 +27,9 @@ const (
 )
 
 type ReadDistanceSalesRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Whose; empty for the first firm of the host.
+	SellerId      string `protobuf:"bytes,1,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -60,6 +62,13 @@ func (x *ReadDistanceSalesRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use ReadDistanceSalesRequest.ProtoReflect.Descriptor instead.
 func (*ReadDistanceSalesRequest) Descriptor() ([]byte, []int) {
 	return file_innkeeper_billing_v1_books_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *ReadDistanceSalesRequest) GetSellerId() string {
+	if x != nil {
+		return x.SellerId
+	}
+	return ""
 }
 
 type ReadDistanceSalesResponse struct {
@@ -153,8 +162,10 @@ func (x *ReadDistanceSalesResponse) GetMissing() []string {
 type ReadFiguresRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Up to a year.
-	First         *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=first,proto3" json:"first,omitempty"`
-	Last          *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=last,proto3" json:"last,omitempty"`
+	First *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=first,proto3" json:"first,omitempty"`
+	Last  *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=last,proto3" json:"last,omitempty"`
+	// Whose; empty for the first firm of the host.
+	SellerId      string `protobuf:"bytes,3,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -201,6 +212,13 @@ func (x *ReadFiguresRequest) GetLast() *timestamppb.Timestamp {
 		return x.Last
 	}
 	return nil
+}
+
+func (x *ReadFiguresRequest) GetSellerId() string {
+	if x != nil {
+		return x.SellerId
+	}
+	return ""
 }
 
 // ForeignTax is what is due to another country of the EU.
@@ -517,7 +535,9 @@ type ExportBooksRequest struct {
 	First *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=first,proto3" json:"first,omitempty"`
 	Last  *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=last,proto3" json:"last,omitempty"`
 	// With the papers, and not the tables alone.
-	Papers        bool `protobuf:"varint,3,opt,name=papers,proto3" json:"papers,omitempty"`
+	Papers bool `protobuf:"varint,3,opt,name=papers,proto3" json:"papers,omitempty"`
+	// Whose; empty for the first firm of the host.
+	SellerId      string `protobuf:"bytes,4,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -573,6 +593,13 @@ func (x *ExportBooksRequest) GetPapers() bool {
 	return false
 }
 
+func (x *ExportBooksRequest) GetSellerId() string {
+	if x != nil {
+		return x.SellerId
+	}
+	return ""
+}
+
 type ExportBooksResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The next part of the file.
@@ -622,18 +649,20 @@ var File_innkeeper_billing_v1_books_proto protoreflect.FileDescriptor
 
 const file_innkeeper_billing_v1_books_proto_rawDesc = "" +
 	"\n" +
-	" innkeeper/billing/v1/books.proto\x12\x14innkeeper.billing.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1einnkeeper/sales/v1/money.proto\x1a\x1einnkeeper/sales/v1/taxes.proto\"\x1a\n" +
-	"\x18ReadDistanceSalesRequest\"\x8b\x02\n" +
+	" innkeeper/billing/v1/books.proto\x12\x14innkeeper.billing.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1einnkeeper/sales/v1/money.proto\x1a\x1einnkeeper/sales/v1/taxes.proto\"=\n" +
+	"\x18ReadDistanceSalesRequest\x12!\n" +
+	"\tseller_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"\x8b\x02\n" +
 	"\x19ReadDistanceSalesResponse\x12\x18\n" +
 	"\aapplies\x18\x01 \x01(\bR\aapplies\x12/\n" +
 	"\x05limit\x18\x02 \x01(\v2\x19.innkeeper.sales.v1.MoneyR\x05limit\x126\n" +
 	"\tthis_year\x18\x03 \x01(\v2\x19.innkeeper.sales.v1.MoneyR\bthisYear\x126\n" +
 	"\tlast_year\x18\x04 \x01(\v2\x19.innkeeper.sales.v1.MoneyR\blastYear\x12\x19\n" +
 	"\bone_stop\x18\x05 \x01(\bR\aoneStop\x12\x18\n" +
-	"\amissing\x18\x06 \x03(\tR\amissing\"v\n" +
+	"\amissing\x18\x06 \x03(\tR\amissing\"\x99\x01\n" +
 	"\x12ReadFiguresRequest\x120\n" +
 	"\x05first\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x05first\x12.\n" +
-	"\x04last\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x04last\"\xec\x01\n" +
+	"\x04last\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x04last\x12!\n" +
+	"\tseller_id\x18\x03 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"\xec\x01\n" +
 	"\n" +
 	"ForeignTax\x12\x18\n" +
 	"\acountry\x18\x01 \x01(\tR\acountry\x12\x12\n" +
@@ -661,11 +690,12 @@ const file_innkeeper_billing_v1_books_proto_rawDesc = "" +
 	"\x05firms\x18\x03 \x03(\v2!.innkeeper.billing.v1.ForeignFirmR\x05firms\x126\n" +
 	"\x05sales\x18\x04 \x03(\v2 .innkeeper.billing.v1.TaxedSalesR\x05sales\x12 \n" +
 	"\vpreliminary\x18\x05 \x01(\bR\vpreliminary\x12\x18\n" +
-	"\amissing\x18\x06 \x03(\tR\amissing\"\x8e\x01\n" +
+	"\amissing\x18\x06 \x03(\tR\amissing\"\xb1\x01\n" +
 	"\x12ExportBooksRequest\x120\n" +
 	"\x05first\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x05first\x12.\n" +
 	"\x04last\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x04last\x12\x16\n" +
-	"\x06papers\x18\x03 \x01(\bR\x06papers\")\n" +
+	"\x06papers\x18\x03 \x01(\bR\x06papers\x12!\n" +
+	"\tseller_id\x18\x04 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\")\n" +
 	"\x13ExportBooksResponse\x12\x12\n" +
 	"\x04part\x18\x01 \x01(\fR\x04part2\x9e\x03\n" +
 	"\fBooksService\x12\x87\x01\n" +

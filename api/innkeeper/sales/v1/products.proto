@@ -136,7 +136,10 @@ message Product {
   string reseller_plan_name = 17;
 }
 
-message ListProductsRequest {}
+message ListProductsRequest {
+  // Whose; empty for the first firm of the host.
+  string seller_id = 1 [(innkeeper.options.v1.names) = NAMES_SELLER];
+}
 
 message ListProductsResponse {
   repeated Product products = 1;
@@ -189,6 +192,8 @@ message CreateProductRequest {
   ProductDetails details = 2;
   // One for each currency and period at most. A product on sale has one.
   repeated NewPrice prices = 3;
+  // Whose; empty for the first firm of the host.
+  string seller_id = 4 [(innkeeper.options.v1.names) = NAMES_SELLER];
 }
 
 message CreateProductResponse {
@@ -196,7 +201,7 @@ message CreateProductResponse {
 }
 
 message UpdateProductRequest {
-  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_PRODUCT];
   ProductDetails details = 2;
 }
 
@@ -205,7 +210,7 @@ message UpdateProductResponse {
 }
 
 message SetPricesRequest {
-  string product_id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string product_id = 1 [(innkeeper.options.v1.names) = NAMES_PRODUCT];
   // All that are to be offered.
   repeated NewPrice prices = 2;
 }
@@ -215,7 +220,7 @@ message SetPricesResponse {
 }
 
 message ListPricesRequest {
-  string product_id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string product_id = 1 [(innkeeper.options.v1.names) = NAMES_PRODUCT];
 }
 
 message ListPricesResponse {
@@ -223,7 +228,7 @@ message ListPricesResponse {
 }
 
 message RemoveProductRequest {
-  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_PRODUCT];
 }
 
 message RemoveProductResponse {}

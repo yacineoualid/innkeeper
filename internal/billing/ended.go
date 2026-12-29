@@ -123,7 +123,7 @@ func (s *Service) endLate(ctx context.Context, customer, invoice uuid.UUID) erro
 		if owed > 0 {
 			text += amount(owed, l.Currency).String() + " are still owed for the time until today. If you do not expect them any more, give the bill up on its page:\n\n"
 		}
-		return s.tell(ctx, tx, q, "Innkeeper: a contract of "+org.Name+" has ended, as nobody paid", text+s.cfg.PublicURL+"/console/bills/"+customer.String()+"/"+invoice.String()+"\n")
+		return s.tell(ctx, tx, q, h.deal.Seller.ID, "Innkeeper: a contract of "+org.Name+" has ended, as nobody paid", text+s.cfg.PublicURL+"/console/bills/"+customer.String()+"/"+invoice.String()+"\n")
 	})
 }
 
@@ -199,7 +199,7 @@ func (s *Service) removeEnded(ctx context.Context, seller db.Seller, set setting
 		var err error
 		switch {
 		case e.wait == billingv1.EndedWait_ENDED_WAIT_BACKUP_FAILED && e.AskedOn != nil:
-			err = s.notRemoved(ctx, e)
+			err = s.notRemoved(ctx, seller.ID, e)
 		case e.wait != billingv1.EndedWait_ENDED_WAIT_UNSPECIFIED || e.on.After(today):
 			continue
 		case e.remove:
@@ -278,12 +278,12 @@ func (s *Service) removeOne(ctx context.Context, e ended, today time.Time) error
 }
 
 // notRemoved writes to the staff that the last backup of a project did not work, once.
-func (s *Service) notRemoved(ctx context.Context, e ended) error {
+func (s *Service) notRemoved(ctx context.Context, seller uuid.UUID, e ended) error {
 	return s.tx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		if err := q.AskedRemoval(ctx, db.AskedRemovalParams{AccountID: e.ID}); err != nil {
 			return err
 		}
-		return s.tell(ctx, tx, q, "Innkeeper: the project "+e.Name+" was not removed", "The product of the project "+e.Name+" of "+e.CustomerName+" has ended, and it was to be removed. Its last backup did not work, so it stays:\n\n  "+e.RemovalProblem+
+		return s.tell(ctx, tx, q, seller, "Innkeeper: the project "+e.Name+" was not removed", "The product of the project "+e.Name+" of "+e.CustomerName+" has ended, and it was to be removed. Its last backup did not work, so it stays:\n\n  "+e.RemovalProblem+
 			"\n\nInnkeeper does not try again. Look at its backups, and remove it yourself:\n\n"+s.cfg.PublicURL+"/console/hosting\n")
 	})
 }

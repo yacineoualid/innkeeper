@@ -711,7 +711,9 @@ func (*EndSubscriptionResponse) Descriptor() ([]byte, []int) {
 }
 
 type ListEndedRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Whose; empty for the first firm of the host.
+	SellerId      string `protobuf:"bytes,1,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -744,6 +746,13 @@ func (x *ListEndedRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use ListEndedRequest.ProtoReflect.Descriptor instead.
 func (*ListEndedRequest) Descriptor() ([]byte, []int) {
 	return file_innkeeper_billing_v1_endings_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *ListEndedRequest) GetSellerId() string {
+	if x != nil {
+		return x.SellerId
+	}
+	return ""
 }
 
 // EndedProject is one whose product has ended. It is suspended.
@@ -933,7 +942,9 @@ type SaveRemovalRequest struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	Remove bool                   `protobuf:"varint,1,opt,name=remove,proto3" json:"remove,omitempty"`
 	// 7 to 365.
-	RemoveDays    uint32 `protobuf:"varint,2,opt,name=remove_days,json=removeDays,proto3" json:"remove_days,omitempty"`
+	RemoveDays uint32 `protobuf:"varint,2,opt,name=remove_days,json=removeDays,proto3" json:"remove_days,omitempty"`
+	// Whose; empty for the first firm of the host.
+	SellerId      string `protobuf:"bytes,3,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -980,6 +991,13 @@ func (x *SaveRemovalRequest) GetRemoveDays() uint32 {
 		return x.RemoveDays
 	}
 	return 0
+}
+
+func (x *SaveRemovalRequest) GetSellerId() string {
+	if x != nil {
+		return x.SellerId
+	}
+	return ""
 }
 
 type SaveRemovalResponse struct {
@@ -1108,7 +1126,9 @@ func (*KeepEndedResponse) Descriptor() ([]byte, []int) {
 }
 
 type ListEndingsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Whose; empty for the first firm of the host.
+	SellerId      string `protobuf:"bytes,1,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1141,6 +1161,13 @@ func (x *ListEndingsRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use ListEndingsRequest.ProtoReflect.Descriptor instead.
 func (*ListEndingsRequest) Descriptor() ([]byte, []int) {
 	return file_innkeeper_billing_v1_endings_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *ListEndingsRequest) GetSellerId() string {
+	if x != nil {
+		return x.SellerId
+	}
+	return ""
 }
 
 // Ending is something that ends.
@@ -1387,9 +1414,11 @@ func (x *ListEndingsResponse) GetAllBack() bool {
 }
 
 type SaveEndingRulesRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	LeaveEarly    bool                   `protobuf:"varint,1,opt,name=leave_early,json=leaveEarly,proto3" json:"leave_early,omitempty"`
-	AllBack       bool                   `protobuf:"varint,2,opt,name=all_back,json=allBack,proto3" json:"all_back,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	LeaveEarly bool                   `protobuf:"varint,1,opt,name=leave_early,json=leaveEarly,proto3" json:"leave_early,omitempty"`
+	AllBack    bool                   `protobuf:"varint,2,opt,name=all_back,json=allBack,proto3" json:"all_back,omitempty"`
+	// Whose; empty for the first firm of the host.
+	SellerId      string `protobuf:"bytes,3,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1436,6 +1465,13 @@ func (x *SaveEndingRulesRequest) GetAllBack() bool {
 		return x.AllBack
 	}
 	return false
+}
+
+func (x *SaveEndingRulesRequest) GetSellerId() string {
+	if x != nil {
+		return x.SellerId
+	}
+	return ""
 }
 
 type SaveEndingRulesResponse struct {
@@ -1526,8 +1562,9 @@ const file_innkeeper_billing_v1_endings_proto_rawDesc = "" +
 	"\fkeep_project\x18\x04 \x01(\bR\vkeepProject\x12\x1d\n" +
 	"\n" +
 	"keep_money\x18\x05 \x01(\bR\tkeepMoney\"\x19\n" +
-	"\x17EndSubscriptionResponse\"\x12\n" +
-	"\x10ListEndedRequest\"\xb6\x03\n" +
+	"\x17EndSubscriptionResponse\"5\n" +
+	"\x10ListEndedRequest\x12!\n" +
+	"\tseller_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"\xb6\x03\n" +
 	"\fEndedProject\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x12\n" +
@@ -1547,18 +1584,20 @@ const file_innkeeper_billing_v1_endings_proto_rawDesc = "" +
 	"\bprojects\x18\x01 \x03(\v2\".innkeeper.billing.v1.EndedProjectR\bprojects\x12\x16\n" +
 	"\x06remove\x18\x02 \x01(\bR\x06remove\x12\x1f\n" +
 	"\vremove_days\x18\x03 \x01(\rR\n" +
-	"removeDays\"M\n" +
+	"removeDays\"p\n" +
 	"\x12SaveRemovalRequest\x12\x16\n" +
 	"\x06remove\x18\x01 \x01(\bR\x06remove\x12\x1f\n" +
 	"\vremove_days\x18\x02 \x01(\rR\n" +
-	"removeDays\"\x15\n" +
+	"removeDays\x12!\n" +
+	"\tseller_id\x18\x03 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"\x15\n" +
 	"\x13SaveRemovalResponse\"i\n" +
 	"\x10KeepEndedRequest\x12#\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\tprojectId\x120\n" +
+	"project_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\tprojectId\x120\n" +
 	"\x05until\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x05until\"\x13\n" +
-	"\x11KeepEndedResponse\"\x14\n" +
-	"\x12ListEndingsRequest\"\xd7\x02\n" +
+	"\x11KeepEndedResponse\"7\n" +
+	"\x12ListEndingsRequest\x12!\n" +
+	"\tseller_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"\xd7\x02\n" +
 	"\x06Ending\x12'\n" +
 	"\x0fsubscription_id\x18\x01 \x01(\tR\x0esubscriptionId\x12\x1f\n" +
 	"\vcustomer_id\x18\x02 \x01(\tR\n" +
@@ -1582,11 +1621,12 @@ const file_innkeeper_billing_v1_endings_proto_rawDesc = "" +
 	"money_back\x18\x02 \x03(\v2\x1f.innkeeper.billing.v1.MoneyBackR\tmoneyBack\x12\x1f\n" +
 	"\vleave_early\x18\x03 \x01(\bR\n" +
 	"leaveEarly\x12\x19\n" +
-	"\ball_back\x18\x04 \x01(\bR\aallBack\"T\n" +
+	"\ball_back\x18\x04 \x01(\bR\aallBack\"w\n" +
 	"\x16SaveEndingRulesRequest\x12\x1f\n" +
 	"\vleave_early\x18\x01 \x01(\bR\n" +
 	"leaveEarly\x12\x19\n" +
-	"\ball_back\x18\x02 \x01(\bR\aallBack\"\x19\n" +
+	"\ball_back\x18\x02 \x01(\bR\aallBack\x12!\n" +
+	"\tseller_id\x18\x03 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"\x19\n" +
 	"\x17SaveEndingRulesResponse*Y\n" +
 	"\n" +
 	"EndingRule\x12\x1b\n" +

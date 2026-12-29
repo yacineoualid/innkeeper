@@ -20,6 +20,8 @@ export function InvoiceTable({
   area: "console" | "panel";
   withCustomer?: boolean;
 }) {
+  // Somebody can have bought from two firms, one after the other (ADR-0069).
+  const several = new Set(invoices.map((i) => i.sellerId)).size > 1;
   return (
     <ul aria-label={label} className="divide-y divide-line">
       {invoices.map((i) => {
@@ -46,6 +48,7 @@ export function InvoiceTable({
               </p>
               <p className="text-sm break-words text-fg-muted">
                 {withCustomer && `${i.customerName}${i.customerId ? "" : " (gone)"} · `}
+                {several && `${i.sellerName} · `}
                 {i.issuedOn && `${formatDate(i.issuedOn)} · `}
                 {owedText(i)}
               </p>

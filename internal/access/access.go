@@ -7,6 +7,7 @@ package access
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/google/uuid"
@@ -31,6 +32,27 @@ var kinds = map[optionsv1.Names]string{
 	optionsv1.Names_NAMES_MAIL_DOMAIN:   "mail_domain",
 	optionsv1.Names_NAMES_MAILBOX:       "mailbox",
 	optionsv1.Names_NAMES_FTP_ACCOUNT:   "ftp_account",
+}
+
+// sold are the kinds of things that belong to one firm which sells, or to somebody who buys from one, as the
+// query SellersOf has them.
+var sold = map[optionsv1.Names]string{
+	optionsv1.Names_NAMES_SELLER:       "seller",
+	optionsv1.Names_NAMES_CUSTOMER:     "customer",
+	optionsv1.Names_NAMES_PROJECT:      "project",
+	optionsv1.Names_NAMES_PRODUCT:      "product",
+	optionsv1.Names_NAMES_PRICE:        "price",
+	optionsv1.Names_NAMES_VOUCHER:      "voucher",
+	optionsv1.Names_NAMES_TERMS:        "terms",
+	optionsv1.Names_NAMES_TAX_RATE:     "tax_rate",
+	optionsv1.Names_NAMES_SUBSCRIPTION: "subscription",
+	optionsv1.Names_NAMES_INVOICE:      "invoice",
+	optionsv1.Names_NAMES_BANK_ENTRY:   "bank_entry",
+	optionsv1.Names_NAMES_ORDER:        "order",
+	optionsv1.Names_NAMES_CANCELLATION: "cancellation",
+	optionsv1.Names_NAMES_WITHDRAWAL:   "withdrawal",
+	optionsv1.Names_NAMES_PRICE_CHANGE: "price_change",
+	optionsv1.Names_NAMES_UNWELCOME:    "unwelcome",
 }
 
 // Service is the auth.Access of the installation.
@@ -253,6 +275,15 @@ func (s *Service) ResellerOf(ctx context.Context, in auth.Scope) (uuid.UUID, err
 		return uuid.Nil, err
 	}
 	return *of, nil
+}
+
+// SellersOf implements auth.Access.
+func (s *Service) SellersOf(ctx context.Context, kind optionsv1.Names, ids []uuid.UUID) ([]uuid.UUID, error) {
+	k, ok := sold[kind]
+	if !ok {
+		return nil, fmt.Errorf("nobody knows to whom a thing of the kind %s belongs", kind)
+	}
+	return s.store.Queries().SellersOf(ctx, db.SellersOfParams{Kind: k, Ids: ids})
 }
 
 // Suspended implements auth.Access.

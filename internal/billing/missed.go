@@ -18,6 +18,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/ledger"
 	"github.com/yacineoualid/innkeeper/internal/pay"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
+	"github.com/yacineoualid/innkeeper/internal/sellers"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -164,11 +165,11 @@ func (s *Service) lose(ctx context.Context, p db.PaymentService, payment pay.Pay
 		}
 		page := s.cfg.PublicURL + "/console/sales/ways-to-pay\n"
 		if _, err := q.GetCustomer(ctx, payment.Ref.Customer); store.IsNotFound(err) {
-			return s.tell(ctx, tx, q, "A payment of a customer who is gone", fmt.Sprintf("Stripe has a payment of %s for %s, of somebody who became a customer after the backup from which Innkeeper was put back. That can be an order in the shop: then this is its number, and what was made for it is gone, too. Their name and address are with the payment at Stripe. Make them a customer again, with the product and the bill, and then say whose payment it is. Or give the money back at Stripe, and write to them: %s", payment.Received, payment.Number, page))
+			return s.tell(ctx, tx, q, p.SellerID, "A payment of a customer who is gone", fmt.Sprintf("Stripe has a payment of %s for %s, of somebody who became a customer after the backup from which Innkeeper was put back. That can be an order in the shop: then this is its number, and what was made for it is gone, too. Their name and address are with the payment at Stripe. Make them a customer again, with the product and the bill, and then say whose payment it is. Or give the money back at Stripe, and write to them: %s", payment.Received, payment.Number, page))
 		} else if err != nil {
 			return err
 		}
-		return s.tell(ctx, tx, q, "A payment for a bill that is gone", fmt.Sprintf("Stripe has a payment of %s for the bill %s, which was written after the backup from which Innkeeper was put back. Write the bill again, and then say whose payment it is: %s", payment.Received, payment.Number, page))
+		return s.tell(ctx, tx, q, p.SellerID, "A payment for a bill that is gone", fmt.Sprintf("Stripe has a payment of %s for the bill %s, which was written after the backup from which Innkeeper was put back. Write the bill again, and then say whose payment it is: %s", payment.Received, payment.Number, page))
 	})
 }
 
@@ -236,6 +237,9 @@ func (s *Service) PlaceLostPayment(ctx context.Context, req *billingv1.PlaceLost
 		}
 		p, err := q.PaymentServiceOf(ctx, service)
 		if err != nil {
+			return err
+		}
+		if err := sellers.Theirs(ctx, q, p.SellerID, org); err != nil {
 			return err
 		}
 		if first != nil {

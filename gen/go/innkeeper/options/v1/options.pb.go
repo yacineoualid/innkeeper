@@ -139,6 +139,28 @@ const (
 	// of the reseller who looks after the customer.
 	Names_NAMES_TICKET         Names = 23
 	Names_NAMES_TICKET_MESSAGE Names = 24
+	// A firm that sells here (ADR-0069). A request about what is sold names one, or something of one, or
+	// a customer, who buys from one. Without any of these, it is about the first firm of the host.
+	Names_NAMES_SELLER Names = 25
+	// What belongs to one firm that sells.
+	Names_NAMES_PRODUCT  Names = 26
+	Names_NAMES_PRICE    Names = 27
+	Names_NAMES_VOUCHER  Names = 28
+	Names_NAMES_TERMS    Names = 29
+	Names_NAMES_TAX_RATE Names = 30
+	// A product that a customer has.
+	Names_NAMES_SUBSCRIPTION Names = 31
+	// A bill, or a credit note.
+	Names_NAMES_INVOICE Names = 32
+	// Money that the bank says has come.
+	Names_NAMES_BANK_ENTRY Names = 33
+	// An order in the shop.
+	Names_NAMES_ORDER        Names = 34
+	Names_NAMES_CANCELLATION Names = 35
+	Names_NAMES_WITHDRAWAL   Names = 36
+	Names_NAMES_PRICE_CHANGE Names = 37
+	// Somebody whom a firm does not want as a customer.
+	Names_NAMES_UNWELCOME Names = 38
 )
 
 // Enum value maps for Names.
@@ -169,6 +191,20 @@ var (
 		22: "NAMES_BRAND",
 		23: "NAMES_TICKET",
 		24: "NAMES_TICKET_MESSAGE",
+		25: "NAMES_SELLER",
+		26: "NAMES_PRODUCT",
+		27: "NAMES_PRICE",
+		28: "NAMES_VOUCHER",
+		29: "NAMES_TERMS",
+		30: "NAMES_TAX_RATE",
+		31: "NAMES_SUBSCRIPTION",
+		32: "NAMES_INVOICE",
+		33: "NAMES_BANK_ENTRY",
+		34: "NAMES_ORDER",
+		35: "NAMES_CANCELLATION",
+		36: "NAMES_WITHDRAWAL",
+		37: "NAMES_PRICE_CHANGE",
+		38: "NAMES_UNWELCOME",
 	}
 	Names_value = map[string]int32{
 		"NAMES_UNSPECIFIED":    0,
@@ -196,6 +232,20 @@ var (
 		"NAMES_BRAND":          22,
 		"NAMES_TICKET":         23,
 		"NAMES_TICKET_MESSAGE": 24,
+		"NAMES_SELLER":         25,
+		"NAMES_PRODUCT":        26,
+		"NAMES_PRICE":          27,
+		"NAMES_VOUCHER":        28,
+		"NAMES_TERMS":          29,
+		"NAMES_TAX_RATE":       30,
+		"NAMES_SUBSCRIPTION":   31,
+		"NAMES_INVOICE":        32,
+		"NAMES_BANK_ENTRY":     33,
+		"NAMES_ORDER":          34,
+		"NAMES_CANCELLATION":   35,
+		"NAMES_WITHDRAWAL":     36,
+		"NAMES_PRICE_CHANGE":   37,
+		"NAMES_UNWELCOME":      38,
 	}
 )
 
@@ -589,7 +639,7 @@ const file_innkeeper_options_v1_options_proto_rawDesc = "" +
 	"\x12ACCESS_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10ACCESS_SIGNED_IN\x10\x01\x12\x11\n" +
 	"\rACCESS_PUBLIC\x10\x02\x12\x0f\n" +
-	"\vACCESS_NODE\x10\x03*\xf0\x03\n" +
+	"\vACCESS_NODE\x10\x03*\x8b\x06\n" +
 	"\x05Names\x12\x15\n" +
 	"\x11NAMES_UNSPECIFIED\x10\x00\x12\x11\n" +
 	"\rNAMES_PROJECT\x10\x01\x12\x0e\n" +
@@ -620,7 +670,21 @@ const file_innkeeper_options_v1_options_proto_rawDesc = "" +
 	"NAMES_PLAN\x10\x15\x12\x0f\n" +
 	"\vNAMES_BRAND\x10\x16\x12\x10\n" +
 	"\fNAMES_TICKET\x10\x17\x12\x18\n" +
-	"\x14NAMES_TICKET_MESSAGE\x10\x18:V\n" +
+	"\x14NAMES_TICKET_MESSAGE\x10\x18\x12\x10\n" +
+	"\fNAMES_SELLER\x10\x19\x12\x11\n" +
+	"\rNAMES_PRODUCT\x10\x1a\x12\x0f\n" +
+	"\vNAMES_PRICE\x10\x1b\x12\x11\n" +
+	"\rNAMES_VOUCHER\x10\x1c\x12\x0f\n" +
+	"\vNAMES_TERMS\x10\x1d\x12\x12\n" +
+	"\x0eNAMES_TAX_RATE\x10\x1e\x12\x16\n" +
+	"\x12NAMES_SUBSCRIPTION\x10\x1f\x12\x11\n" +
+	"\rNAMES_INVOICE\x10 \x12\x14\n" +
+	"\x10NAMES_BANK_ENTRY\x10!\x12\x0f\n" +
+	"\vNAMES_ORDER\x10\"\x12\x16\n" +
+	"\x12NAMES_CANCELLATION\x10#\x12\x14\n" +
+	"\x10NAMES_WITHDRAWAL\x10$\x12\x16\n" +
+	"\x12NAMES_PRICE_CHANGE\x10%\x12\x13\n" +
+	"\x0fNAMES_UNWELCOME\x10&:V\n" +
 	"\x06access\x12\x1e.google.protobuf.MethodOptions\x18\xb9\x8e\x03 \x01(\x0e2\x1c.innkeeper.options.v1.AccessR\x06access:@\n" +
 	"\n" +
 	"permission\x12\x1e.google.protobuf.MethodOptions\x18\xba\x8e\x03 \x01(\tR\n" +

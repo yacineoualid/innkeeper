@@ -95,7 +95,9 @@ func (LeavingWay) EnumDescriptor() ([]byte, []int) {
 }
 
 type ReadNumbersRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Whose; empty for the first firm of the host.
+	SellerId      string `protobuf:"bytes,1,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -128,6 +130,13 @@ func (x *ReadNumbersRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use ReadNumbersRequest.ProtoReflect.Descriptor instead.
 func (*ReadNumbersRequest) Descriptor() ([]byte, []int) {
 	return file_innkeeper_billing_v1_numbers_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *ReadNumbersRequest) GetSellerId() string {
+	if x != nil {
+		return x.SellerId
+	}
+	return ""
 }
 
 type ReadNumbersResponse struct {
@@ -898,8 +907,9 @@ var File_innkeeper_billing_v1_numbers_proto protoreflect.FileDescriptor
 
 const file_innkeeper_billing_v1_numbers_proto_rawDesc = "" +
 	"\n" +
-	"\"innkeeper/billing/v1/numbers.proto\x12\x14innkeeper.billing.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1einnkeeper/sales/v1/money.proto\"\x14\n" +
-	"\x12ReadNumbersRequest\"\xed\x01\n" +
+	"\"innkeeper/billing/v1/numbers.proto\x12\x14innkeeper.billing.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1einnkeeper/sales/v1/money.proto\"7\n" +
+	"\x12ReadNumbersRequest\x12!\n" +
+	"\tseller_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"\xed\x01\n" +
 	"\x13ReadNumbersResponse\x12E\n" +
 	"\n" +
 	"currencies\x18\x01 \x03(\v2%.innkeeper.billing.v1.CurrencyNumbersR\n" +

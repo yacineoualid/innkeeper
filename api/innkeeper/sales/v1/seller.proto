@@ -9,9 +9,28 @@ import "innkeeper/options/v1/options.proto";
 import "innkeeper/sales/v1/money.proto";
 
 // SellerService is about who sells: the business behind the installation, as its
-// invoices will name it (ADR-0045, decisions 5 and 6). FailedPrecondition where nothing
-// is sold, as on a personal server.
+// invoices will name it (ADR-0045, decisions 5 and 6), and other firms that sell on the same
+// server (ADR-0069). FailedPrecondition where nothing is sold, as on a personal server.
 service SellerService {
+  // ListSellers returns the firms of the host that sell here, the first one first.
+  rpc ListSellers(ListSellersRequest) returns (ListSellersResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "sales.read";
+  }
+  // AddSeller adds a firm, which sells at a brand from now on. FailedPrecondition says what is in the
+  // way, as for GiveBrand.
+  rpc AddSeller(AddSellerRequest) returns (AddSellerResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // GiveBrand has another firm sell at a brand. Contracts do not go from firm to firm, so
+  // FailedPrecondition as long as somebody there has a product, a domain or an order, or money is owed.
+  // What its customers entered for their bills is forgotten, and asked anew. Not for the first brand,
+  // where the first firm sells.
+  rpc GiveBrand(GiveBrandRequest) returns (GiveBrandResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
   // ReadSeller returns the seller, or what the setup knows of it as long as nobody
   // saved it.
   rpc ReadSeller(ReadSellerRequest) returns (ReadSellerResponse) {
@@ -60,7 +79,7 @@ message BankAccount {
 // Seller is a business that sells.
 message Seller {
   // Empty as long as nobody saved it.
-  string id = 1;
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_SELLER];
   string legal_name = 2;
   // What people know it by, if that is another name.
   string trade_name = 3;
@@ -80,7 +99,50 @@ message Seller {
   google.protobuf.Timestamp updated_at = 11;
 }
 
-message ReadSellerRequest {}
+// SellingFirm is one of the firms that sell here.
+message SellingFirm {
+  string id = 1;
+  // What people know it by; empty as long as nobody has said who the first one is.
+  string name = 2;
+  // Whether it is the first one, which is there from the start. Only that one sells domains.
+  bool first = 3;
+  // The brands at which it sells; none for one that sells nothing any more.
+  repeated SellingBrand brands = 4;
+}
+
+message SellingBrand {
+  string id = 1;
+  string name = 2;
+  // The address of its panel, and of its shop.
+  string url = 3;
+}
+
+message ListSellersRequest {}
+
+message ListSellersResponse {
+  repeated SellingFirm sellers = 1;
+}
+
+message AddSellerRequest {
+  Seller seller = 1;
+  string brand_id = 2 [(innkeeper.options.v1.names) = NAMES_STAFF];
+}
+
+message AddSellerResponse {
+  Seller seller = 1;
+}
+
+message GiveBrandRequest {
+  string brand_id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string seller_id = 2 [(innkeeper.options.v1.names) = NAMES_SELLER];
+}
+
+message GiveBrandResponse {}
+
+message ReadSellerRequest {
+  // Whose; empty for the first firm of the host.
+  string seller_id = 1 [(innkeeper.options.v1.names) = NAMES_SELLER];
+}
 
 message ReadSellerResponse {
   // Without an ID, it is what the setup asked: it has the whole address in its lines,
@@ -89,8 +151,10 @@ message ReadSellerResponse {
 }
 
 message SaveSellerRequest {
-  // The ID is not needed: there is one seller.
+  // Its ID says whose, too.
   Seller seller = 1;
+  // Whose; empty for the first firm of the host.
+  string seller_id = 2 [(innkeeper.options.v1.names) = NAMES_SELLER];
 }
 
 message SaveSellerResponse {

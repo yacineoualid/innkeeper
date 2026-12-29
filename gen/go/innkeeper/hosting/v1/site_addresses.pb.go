@@ -133,7 +133,9 @@ func (x *NewSiteDomain) GetSites() uint32 {
 }
 
 type GetNewSiteDomainRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The firm for whose customers it is; empty for the first one of the host (ADR-0069).
+	SellerId      string `protobuf:"bytes,1,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -166,6 +168,13 @@ func (x *GetNewSiteDomainRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use GetNewSiteDomainRequest.ProtoReflect.Descriptor instead.
 func (*GetNewSiteDomainRequest) Descriptor() ([]byte, []int) {
 	return file_innkeeper_hosting_v1_site_addresses_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *GetNewSiteDomainRequest) GetSellerId() string {
+	if x != nil {
+		return x.SellerId
+	}
+	return ""
 }
 
 type GetNewSiteDomainResponse struct {
@@ -215,7 +224,9 @@ func (x *GetNewSiteDomainResponse) GetDomain() *NewSiteDomain {
 type SetNewSiteDomainRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Empty for none.
-	Domain        string `protobuf:"bytes,1,opt,name=domain,proto3" json:"domain,omitempty"`
+	Domain string `protobuf:"bytes,1,opt,name=domain,proto3" json:"domain,omitempty"`
+	// The firm for whose customers it is; empty for the first one of the host.
+	SellerId      string `protobuf:"bytes,2,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -253,6 +264,13 @@ func (*SetNewSiteDomainRequest) Descriptor() ([]byte, []int) {
 func (x *SetNewSiteDomainRequest) GetDomain() string {
 	if x != nil {
 		return x.Domain
+	}
+	return ""
+}
+
+func (x *SetNewSiteDomainRequest) GetSellerId() string {
+	if x != nil {
+		return x.SellerId
 	}
 	return ""
 }
@@ -302,7 +320,9 @@ func (x *SetNewSiteDomainResponse) GetDomain() *NewSiteDomain {
 }
 
 type LookAtNewSiteDomainRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The firm for whose customers it is; empty for the first one of the host.
+	SellerId      string `protobuf:"bytes,1,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -335,6 +355,13 @@ func (x *LookAtNewSiteDomainRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use LookAtNewSiteDomainRequest.ProtoReflect.Descriptor instead.
 func (*LookAtNewSiteDomainRequest) Descriptor() ([]byte, []int) {
 	return file_innkeeper_hosting_v1_site_addresses_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *LookAtNewSiteDomainRequest) GetSellerId() string {
+	if x != nil {
+		return x.SellerId
+	}
+	return ""
 }
 
 type LookAtNewSiteDomainResponse struct {
@@ -395,15 +422,18 @@ const file_innkeeper_hosting_v1_site_addresses_proto_rawDesc = "" +
 	"\arecords\x18\x05 \x03(\v2\x1f.innkeeper.hosting.v1.DnsRecordR\arecords\x127\n" +
 	"\tlooked_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\blookedAt\x12'\n" +
 	"\x0fone_certificate\x18\a \x01(\bR\x0eoneCertificate\x12\x14\n" +
-	"\x05sites\x18\b \x01(\rR\x05sites\"\x19\n" +
-	"\x17GetNewSiteDomainRequest\"W\n" +
+	"\x05sites\x18\b \x01(\rR\x05sites\"<\n" +
+	"\x17GetNewSiteDomainRequest\x12!\n" +
+	"\tseller_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"W\n" +
 	"\x18GetNewSiteDomainResponse\x12;\n" +
-	"\x06domain\x18\x01 \x01(\v2#.innkeeper.hosting.v1.NewSiteDomainR\x06domain\"1\n" +
+	"\x06domain\x18\x01 \x01(\v2#.innkeeper.hosting.v1.NewSiteDomainR\x06domain\"T\n" +
 	"\x17SetNewSiteDomainRequest\x12\x16\n" +
-	"\x06domain\x18\x01 \x01(\tR\x06domain\"W\n" +
+	"\x06domain\x18\x01 \x01(\tR\x06domain\x12!\n" +
+	"\tseller_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"W\n" +
 	"\x18SetNewSiteDomainResponse\x12;\n" +
-	"\x06domain\x18\x01 \x01(\v2#.innkeeper.hosting.v1.NewSiteDomainR\x06domain\"\x1c\n" +
-	"\x1aLookAtNewSiteDomainRequest\"Z\n" +
+	"\x06domain\x18\x01 \x01(\v2#.innkeeper.hosting.v1.NewSiteDomainR\x06domain\"?\n" +
+	"\x1aLookAtNewSiteDomainRequest\x12!\n" +
+	"\tseller_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"Z\n" +
 	"\x1bLookAtNewSiteDomainResponse\x12;\n" +
 	"\x06domain\x18\x01 \x01(\v2#.innkeeper.hosting.v1.NewSiteDomainR\x06domain2\xb9\x03\n" +
 	"\x12SiteAddressService\x12\x87\x01\n" +

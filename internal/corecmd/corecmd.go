@@ -582,7 +582,7 @@ func newServices(ctx context.Context, o options, st *store.Store, book *brands.B
 		Events: runner, Access: accessSvc, InvitationURL: identity.InvitationURL(book), Face: book.FaceFor,
 		Emails: noticeSvc.Emails, Send: noticeSvc.SendTo, SendBackIn: backInSvc.Ask, RemoveKeys: hostingSvc.RemoveKeys, ProjectChanged: hostingSvc.ProjectChanged,
 	}, log)
-	brandSvc := brands.New(book, brands.Config{Events: runner, Domains: hostingSvc, Emails: noticeSvc.Emails, SendBackIn: backInSvc.Ask, Keyring: keyring, SendTest: noticeSvc.SendTestOf})
+	brandSvc := brands.New(book, brands.Config{Goes: sellers.Goes, Events: runner, Domains: hostingSvc, Emails: noticeSvc.Emails, SendBackIn: backInSvc.Ask, Keyring: keyring, SendTest: noticeSvc.SendTestOf})
 	setupSvc := setup.New(st, keyring, setup.Config{PublicURL: o.publicURL, Events: runner, TryBackups: backupSvc.TryPlace, SendTestEmail: noticeSvc.SendTest, TryWatchdog: monitor.CallWatchdog}, log)
 	resellerSvc := resellers.New(st, resellers.Config{
 		Brand: brandSvc.Give, Apply: hostingSvc.ApplyLimits, Move: customerSvc.Move, Suspend: hostingSvc.Suspend, PublicURL: o.publicURL,
@@ -594,7 +594,7 @@ func newServices(ctx context.Context, o options, st *store.Store, book *brands.B
 	var billingSvc *billing.Service
 	salesSvc := sales.New(st, sales.Config{
 		Access: accessSvc, ProjectChanged: hostingSvc.ProjectChanged, Tell: noticeSvc.Tell, PublicURL: o.publicURL, Publish: runner.Publish, VIES: &vies.Client{URL: o.viesURL},
-		Renew: func() { billingSvc.Wake() }, Suspend: hostingSvc.Suspend, Resellers: resellerSvc,
+		Renew: func() { billingSvc.Wake() }, Suspend: hostingSvc.Suspend, Resellers: resellerSvc, Brands: book,
 	}, log)
 	var shopSvc *shop.Service
 	billingSvc = billing.New(st, billing.Config{

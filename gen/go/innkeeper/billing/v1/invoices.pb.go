@@ -722,7 +722,11 @@ type Invoice struct {
 	// ISO 639-1, such as "en".
 	Language string `protobuf:"bytes,17,opt,name=language,proto3" json:"language,omitempty"`
 	// What is owed is on its way since then, through the payment service. Unset if not.
-	MovingSince   *timestamppb.Timestamp `protobuf:"bytes,18,opt,name=moving_since,json=movingSince,proto3" json:"moving_since,omitempty"`
+	MovingSince *timestamppb.Timestamp `protobuf:"bytes,18,opt,name=moving_since,json=movingSince,proto3" json:"moving_since,omitempty"`
+	// The firm whose bill it is, and what people know it by (ADR-0069). A customer can have some from a
+	// firm that they do not buy from any more.
+	SellerId      string `protobuf:"bytes,19,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
+	SellerName    string `protobuf:"bytes,20,opt,name=seller_name,json=sellerName,proto3" json:"seller_name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -881,6 +885,20 @@ func (x *Invoice) GetMovingSince() *timestamppb.Timestamp {
 		return x.MovingSince
 	}
 	return nil
+}
+
+func (x *Invoice) GetSellerId() string {
+	if x != nil {
+		return x.SellerId
+	}
+	return ""
+}
+
+func (x *Invoice) GetSellerName() string {
+	if x != nil {
+		return x.SellerName
+	}
+	return ""
 }
 
 // InvoiceDetails is an invoice with all that is on it.
@@ -1789,7 +1807,9 @@ type ListAllInvoicesRequest struct {
 	// A part of a number, or of a customer's name.
 	Search string `protobuf:"bytes,2,opt,name=search,proto3" json:"search,omitempty"`
 	// The last ID of the page before; empty for the first.
-	After         string `protobuf:"bytes,3,opt,name=after,proto3" json:"after,omitempty"`
+	After string `protobuf:"bytes,3,opt,name=after,proto3" json:"after,omitempty"`
+	// Whose; empty for the first firm of the host.
+	SellerId      string `protobuf:"bytes,4,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1841,6 +1861,13 @@ func (x *ListAllInvoicesRequest) GetSearch() string {
 func (x *ListAllInvoicesRequest) GetAfter() string {
 	if x != nil {
 		return x.After
+	}
+	return ""
+}
+
+func (x *ListAllInvoicesRequest) GetSellerId() string {
+	if x != nil {
+		return x.SellerId
 	}
 	return ""
 }
@@ -2594,7 +2621,7 @@ const file_innkeeper_billing_v1_invoices_proto_rawDesc = "" +
 	"\x06seller\x18\x01 \x01(\v2\x1b.innkeeper.billing.v1.PartyR\x06seller\x121\n" +
 	"\x05buyer\x18\x02 \x01(\v2\x1b.innkeeper.billing.v1.PartyR\x05buyer\x12\x1f\n" +
 	"\vexempt_note\x18\x03 \x01(\tR\n" +
-	"exemptNote\"\xed\x05\n" +
+	"exemptNote\"\xab\x06\n" +
 	"\aInvoice\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x125\n" +
 	"\x04kind\x18\x02 \x01(\x0e2!.innkeeper.billing.v1.InvoiceKindR\x04kind\x128\n" +
@@ -2616,7 +2643,10 @@ const file_innkeeper_billing_v1_invoices_proto_rawDesc = "" +
 	"\treference\x18\x0f \x01(\tR\treference\x12\x1a\n" +
 	"\bcredited\x18\x10 \x01(\bR\bcredited\x12\x1a\n" +
 	"\blanguage\x18\x11 \x01(\tR\blanguage\x12=\n" +
-	"\fmoving_since\x18\x12 \x01(\v2\x1a.google.protobuf.TimestampR\vmovingSince\"\xea\x06\n" +
+	"\fmoving_since\x18\x12 \x01(\v2\x1a.google.protobuf.TimestampR\vmovingSince\x12\x1b\n" +
+	"\tseller_id\x18\x13 \x01(\tR\bsellerId\x12\x1f\n" +
+	"\vseller_name\x18\x14 \x01(\tR\n" +
+	"sellerName\"\xea\x06\n" +
 	"\x0eInvoiceDetails\x127\n" +
 	"\ainvoice\x18\x01 \x01(\v2\x1d.innkeeper.billing.v1.InvoiceR\ainvoice\x127\n" +
 	"\x05lines\x18\x02 \x03(\v2!.innkeeper.billing.v1.InvoiceLineR\x05lines\x126\n" +
@@ -2678,7 +2708,7 @@ const file_innkeeper_billing_v1_invoices_proto_rawDesc = "" +
 	"\x05paper\x18\x01 \x01(\v2\x1b.innkeeper.billing.v1.PaperR\x05paper\"u\n" +
 	"\x13ReadAnyPaperRequest\x12#\n" +
 	"\n" +
-	"invoice_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\tinvoiceId\x129\n" +
+	"invoice_id\x18\x01 \x01(\tB\x04\x98\xf4\x18 R\tinvoiceId\x129\n" +
 	"\x06format\x18\x02 \x01(\x0e2!.innkeeper.billing.v1.PaperFormatR\x06format\"I\n" +
 	"\x14ReadAnyPaperResponse\x121\n" +
 	"\x05paper\x18\x01 \x01(\v2\x1b.innkeeper.billing.v1.PaperR\x05paper\"`\n" +
@@ -2693,11 +2723,12 @@ const file_innkeeper_billing_v1_invoices_proto_rawDesc = "" +
 	"\vcustomer_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\rR\n" +
 	"customerId\"Q\n" +
 	"\x14ListInvoicesResponse\x129\n" +
-	"\binvoices\x18\x01 \x03(\v2\x1d.innkeeper.billing.v1.InvoiceR\binvoices\"\x86\x01\n" +
+	"\binvoices\x18\x01 \x03(\v2\x1d.innkeeper.billing.v1.InvoiceR\binvoices\"\xa9\x01\n" +
 	"\x16ListAllInvoicesRequest\x128\n" +
 	"\x05state\x18\x01 \x01(\x0e2\".innkeeper.billing.v1.InvoiceStateR\x05state\x12\x16\n" +
 	"\x06search\x18\x02 \x01(\tR\x06search\x12\x1a\n" +
-	"\x05after\x18\x03 \x01(\tB\x04\x98\xf4\x18\fR\x05after\"h\n" +
+	"\x05after\x18\x03 \x01(\tB\x04\x98\xf4\x18 R\x05after\x12!\n" +
+	"\tseller_id\x18\x04 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"h\n" +
 	"\x17ListAllInvoicesResponse\x129\n" +
 	"\binvoices\x18\x01 \x03(\v2\x1d.innkeeper.billing.v1.InvoiceR\binvoices\x12\x12\n" +
 	"\x04more\x18\x02 \x01(\bR\x04more\"`\n" +
@@ -2711,7 +2742,7 @@ const file_innkeeper_billing_v1_invoices_proto_rawDesc = "" +
 	"\adetails\x18\x01 \x01(\v2$.innkeeper.billing.v1.InvoiceDetailsR\adetails\"<\n" +
 	"\x15ReadAnyInvoiceRequest\x12#\n" +
 	"\n" +
-	"invoice_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\tinvoiceId\"X\n" +
+	"invoice_id\x18\x01 \x01(\tB\x04\x98\xf4\x18 R\tinvoiceId\"X\n" +
 	"\x16ReadAnyInvoiceResponse\x12>\n" +
 	"\adetails\x18\x01 \x01(\v2$.innkeeper.billing.v1.InvoiceDetailsR\adetails\"\xab\x01\n" +
 	"\x10SaveDraftRequest\x12%\n" +

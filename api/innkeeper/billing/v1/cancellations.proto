@@ -70,7 +70,10 @@ message CancelResponse {
   bool emailed = 3;
 }
 
-message ListCancellationsRequest {}
+message ListCancellationsRequest {
+  // Whose; empty for the first firm of the host.
+  string seller_id = 1 [(innkeeper.options.v1.names) = NAMES_SELLER];
+}
 
 // Cancellation is one that the staff have to look at.
 message Cancellation {
@@ -99,7 +102,7 @@ message ListCancellationsResponse {
 }
 
 message CloseCancellationRequest {
-  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_CANCELLATION];
 }
 
 message CloseCancellationResponse {}

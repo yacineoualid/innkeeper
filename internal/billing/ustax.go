@@ -226,7 +226,7 @@ func (s *Service) tellTaxes(ctx context.Context, p db.PaymentService) error {
 		for _, r := range refused {
 			text += "- " + r + "\n"
 		}
-		return s.tell(ctx, tx, q, "A bill is missing in the tax report at Stripe", text+"\n"+s.cfg.PublicURL+"/console/sales/taxes\n")
+		return s.tell(ctx, tx, q, p.SellerID, "A bill is missing in the tax report at Stripe", text+"\n"+s.cfg.PublicURL+"/console/sales/taxes\n")
 	})
 }
 

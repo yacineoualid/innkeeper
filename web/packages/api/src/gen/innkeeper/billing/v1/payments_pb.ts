@@ -19,7 +19,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/billing/v1/payments.proto.
  */
 export const file_innkeeper_billing_v1_payments: GenFile = /*@__PURE__*/
-  fileDesc("CiNpbm5rZWVwZXIvYmlsbGluZy92MS9wYXltZW50cy5wcm90bxIUaW5ua2VlcGVyLmJpbGxpbmcudjEizwIKCE1vdmVtZW50EgoKAmlkGAEgASgJEjAKBGtpbmQYAiABKA4yIi5pbm5rZWVwZXIuYmlsbGluZy52MS5Nb3ZlbWVudEtpbmQSJgoCYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEikKBmFtb3VudBgEIAEoCzIZLmlubmtlZXBlci5zYWxlcy52MS5Nb25leRISCgppbnZvaWNlX2lkGAUgASgJEhYKDmludm9pY2VfbnVtYmVyGAYgASgJEjMKBm1ldGhvZBgHIAEoDjIjLmlubmtlZXBlci5iaWxsaW5nLnYxLlBheW1lbnRNZXRob2QSEgoEbm90ZRgIIAEoCUIEoPQYARIQCgJieRgJIAEoCUIEoPQYARISCgp0YWtlbl9iYWNrGAogASgIEhcKCWZyb21fYmFuaxgLIAEoCEIEoPQYASIvChJSZWFkQWNjb3VudFJlcXVlc3QSGQoLY3VzdG9tZXJfaWQYASABKAlCBJj0GA0iiQEKB0JhbGFuY2USJwoEb3dlZBgBIAEoCzIZLmlubmtlZXBlci5zYWxlcy52MS5Nb25leRIqCgdvdmVyZHVlGAIgASgLMhkuaW5ua2VlcGVyLnNhbGVzLnYxLk1vbmV5EikKBmNyZWRpdBgDIAEoCzIZLmlubmtlZXBlci5zYWxlcy52MS5Nb25leSJ5ChNSZWFkQWNjb3VudFJlc3BvbnNlEi8KCGJhbGFuY2VzGAEgAygLMh0uaW5ua2VlcGVyLmJpbGxpbmcudjEuQmFsYW5jZRIxCgltb3ZlbWVudHMYAiADKAsyHi5pbm5rZWVwZXIuYmlsbGluZy52MS5Nb3ZlbWVudCL3AQoUUmVjb3JkUGF5bWVudFJlcXVlc3QSGQoLY3VzdG9tZXJfaWQYASABKAlCBJj0GA0SKQoGYW1vdW50GAIgASgLMhkuaW5ua2VlcGVyLnNhbGVzLnYxLk1vbmV5EjMKBm1ldGhvZBgDIAEoDjIjLmlubmtlZXBlci5iaWxsaW5nLnYxLlBheW1lbnRNZXRob2QSLwoLcmVjZWl2ZWRfb24YBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhgKCmludm9pY2VfaWQYBSABKAlCBJj0GAoSDAoEbm90ZRgGIAEoCRILCgNrZXkYByABKAkiFwoVUmVjb3JkUGF5bWVudFJlc3BvbnNlIm0KFlRha2VCYWNrUGF5bWVudFJlcXVlc3QSGQoLY3VzdG9tZXJfaWQYASABKAlCBJj0GA0SGQoLbW92ZW1lbnRfaWQYAiABKAlCBJj0GAoSCwoDd2h5GAMgASgJEhAKCHB1dF9iYWNrGAQgASgIIhkKF1Rha2VCYWNrUGF5bWVudFJlc3BvbnNlItgBChNSZWNvcmRSZWZ1bmRSZXF1ZXN0EhkKC2N1c3RvbWVyX2lkGAEgASgJQgSY9BgNEikKBmFtb3VudBgCIAEoCzIZLmlubmtlZXBlci5zYWxlcy52MS5Nb25leRIzCgZtZXRob2QYAyABKA4yIy5pbm5rZWVwZXIuYmlsbGluZy52MS5QYXltZW50TWV0aG9kEisKB3BhaWRfb24YBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEgwKBG5vdGUYBSABKAkSCwoDa2V5GAYgASgJIhYKFFJlY29yZFJlZnVuZFJlc3BvbnNlIjEKFExpc3RHaXZlQmFja3NSZXF1ZXN0EhkKC2N1c3RvbWVyX2lkGAEgASgJQgSY9BgNItwBCg1PbmxpbmVQYXltZW50EgoKAmlkGAEgASgJEisKB3BhaWRfYXQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhYKDmludm9pY2VfbnVtYmVyGAMgASgJEikKBmFtb3VudBgEIAEoCzIZLmlubmtlZXBlci5zYWxlcy52MS5Nb25leRInCgRsZWZ0GAUgASgLMhkuaW5ua2VlcGVyLnNhbGVzLnYxLk1vbmV5EiYKA3dheRgGIAEoCzIZLmlubmtlZXBlci5iaWxsaW5nLnYxLldheSJOChVMaXN0R2l2ZUJhY2tzUmVzcG9uc2USNQoIcGF5bWVudHMYASADKAsyIy5pbm5rZWVwZXIuYmlsbGluZy52MS5PbmxpbmVQYXltZW50In4KD0dpdmVCYWNrUmVxdWVzdBIZCgtjdXN0b21lcl9pZBgBIAEoCUIEmPQYDRIYCgpwYXltZW50X2lkGAIgASgJQgSY9BgKEikKBmFtb3VudBgDIAEoCzIZLmlubmtlZXBlci5zYWxlcy52MS5Nb25leRILCgNrZXkYBCABKAkiIQoQR2l2ZUJhY2tSZXNwb25zZRINCgVsYXRlchgBIAEoCCJTCg9Xcml0ZU9mZlJlcXVlc3QSGQoLY3VzdG9tZXJfaWQYASABKAlCBJj0GA0SGAoKaW52b2ljZV9pZBgCIAEoCUIEmPQYChILCgN3aHkYAyABKAkiEgoQV3JpdGVPZmZSZXNwb25zZSqAAQoNUGF5bWVudE1ldGhvZBIeChpQQVlNRU5UX01FVEhPRF9VTlNQRUNJRklFRBAAEhsKF1BBWU1FTlRfTUVUSE9EX1RSQU5TRkVSEAESFwoTUEFZTUVOVF9NRVRIT0RfQ0FTSBACEhkKFVBBWU1FTlRfTUVUSE9EX09OTElORRADKvMBCgxNb3ZlbWVudEtpbmQSHQoZTU9WRU1FTlRfS0lORF9VTlNQRUNJRklFRBAAEhgKFE1PVkVNRU5UX0tJTkRfSVNTVUVEEAESGgoWTU9WRU1FTlRfS0lORF9DUkVESVRFRBACEhoKFk1PVkVNRU5UX0tJTkRfUkVDRUlWRUQQAxIZChVNT1ZFTUVOVF9LSU5EX0FQUExJRUQQBBIaChZNT1ZFTUVOVF9LSU5EX1JFRlVOREVEEAUSHQoZTU9WRU1FTlRfS0lORF9XUklUVEVOX09GRhAGEhwKGE1PVkVNRU5UX0tJTkRfVEFLRU5fQkFDSxAHMrUHCg5QYXltZW50U2VydmljZRKkAQoLUmVhZEFjY291bnQSKC5pbm5rZWVwZXIuYmlsbGluZy52MS5SZWFkQWNjb3VudFJlcXVlc3QaKS5pbm5rZWVwZXIuYmlsbGluZy52MS5SZWFkQWNjb3VudFJlc3BvbnNlIkCQAgHS8xgMYmlsbGluZy5yZWFk6vMYKQoFYmlsbHMSIC9jdXN0b21lcnMve2N1c3RvbWVyX2lkfS9hY2NvdW50EqgBCg1SZWNvcmRQYXltZW50EiouaW5ua2VlcGVyLmJpbGxpbmcudjEuUmVjb3JkUGF5bWVudFJlcXVlc3QaKy5pbm5rZWVwZXIuYmlsbGluZy52MS5SZWNvcmRQYXltZW50UmVzcG9uc2UiPtLzGAxzYWxlcy5tYW5hZ2Xq8xgqCgViaWxscxohL2N1c3RvbWVycy97Y3VzdG9tZXJfaWR9L3BheW1lbnRzEoABCg9UYWtlQmFja1BheW1lbnQSLC5pbm5rZWVwZXIuYmlsbGluZy52MS5UYWtlQmFja1BheW1lbnRSZXF1ZXN0Gi0uaW5ua2VlcGVyLmJpbGxpbmcudjEuVGFrZUJhY2tQYXltZW50UmVzcG9uc2UiENLzGAxzYWxlcy5tYW5hZ2USdwoMUmVjb3JkUmVmdW5kEikuaW5ua2VlcGVyLmJpbGxpbmcudjEuUmVjb3JkUmVmdW5kUmVxdWVzdBoqLmlubmtlZXBlci5iaWxsaW5nLnYxLlJlY29yZFJlZnVuZFJlc3BvbnNlIhDS8xgMc2FsZXMubWFuYWdlEnsKDUxpc3RHaXZlQmFja3MSKi5pbm5rZWVwZXIuYmlsbGluZy52MS5MaXN0R2l2ZUJhY2tzUmVxdWVzdBorLmlubmtlZXBlci5iaWxsaW5nLnYxLkxpc3RHaXZlQmFja3NSZXNwb25zZSIRkAIB0vMYCnNhbGVzLnJlYWQSawoIR2l2ZUJhY2sSJS5pbm5rZWVwZXIuYmlsbGluZy52MS5HaXZlQmFja1JlcXVlc3QaJi5pbm5rZWVwZXIuYmlsbGluZy52MS5HaXZlQmFja1Jlc3BvbnNlIhDS8xgMc2FsZXMubWFuYWdlEmsKCFdyaXRlT2ZmEiUuaW5ua2VlcGVyLmJpbGxpbmcudjEuV3JpdGVPZmZSZXF1ZXN0GiYuaW5ua2VlcGVyLmJpbGxpbmcudjEuV3JpdGVPZmZSZXNwb25zZSIQ0vMYDHNhbGVzLm1hbmFnZULkAQoYY29tLmlubmtlZXBlci5iaWxsaW5nLnYxQg1QYXltZW50c1Byb3RvUAFaR2dpdGh1Yi5jb20veWFjaW5lb3VhbGlkL2lubmtlZXBlci9nZW4vZ28vaW5ua2VlcGVyL2JpbGxpbmcvdjE7YmlsbGluZ3YxogIDSUJYqgIUSW5ua2VlcGVyLkJpbGxpbmcuVjHKAhRJbm5rZWVwZXJcQmlsbGluZ1xWMeICIElubmtlZXBlclxCaWxsaW5nXFYxXEdQQk1ldGFkYXRh6gIWSW5ua2VlcGVyOjpCaWxsaW5nOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp, file_innkeeper_billing_v1_ways, file_innkeeper_options_v1_options, file_innkeeper_sales_v1_money]);
+  fileDesc("CiNpbm5rZWVwZXIvYmlsbGluZy92MS9wYXltZW50cy5wcm90bxIUaW5ua2VlcGVyLmJpbGxpbmcudjEizwIKCE1vdmVtZW50EgoKAmlkGAEgASgJEjAKBGtpbmQYAiABKA4yIi5pbm5rZWVwZXIuYmlsbGluZy52MS5Nb3ZlbWVudEtpbmQSJgoCYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEikKBmFtb3VudBgEIAEoCzIZLmlubmtlZXBlci5zYWxlcy52MS5Nb25leRISCgppbnZvaWNlX2lkGAUgASgJEhYKDmludm9pY2VfbnVtYmVyGAYgASgJEjMKBm1ldGhvZBgHIAEoDjIjLmlubmtlZXBlci5iaWxsaW5nLnYxLlBheW1lbnRNZXRob2QSEgoEbm90ZRgIIAEoCUIEoPQYARIQCgJieRgJIAEoCUIEoPQYARISCgp0YWtlbl9iYWNrGAogASgIEhcKCWZyb21fYmFuaxgLIAEoCEIEoPQYASJIChJSZWFkQWNjb3VudFJlcXVlc3QSGQoLY3VzdG9tZXJfaWQYASABKAlCBJj0GA0SFwoJc2VsbGVyX2lkGAIgASgJQgSY9BgZIokBCgdCYWxhbmNlEicKBG93ZWQYASABKAsyGS5pbm5rZWVwZXIuc2FsZXMudjEuTW9uZXkSKgoHb3ZlcmR1ZRgCIAEoCzIZLmlubmtlZXBlci5zYWxlcy52MS5Nb25leRIpCgZjcmVkaXQYAyABKAsyGS5pbm5rZWVwZXIuc2FsZXMudjEuTW9uZXkirQEKE1JlYWRBY2NvdW50UmVzcG9uc2USLwoIYmFsYW5jZXMYASADKAsyHS5pbm5rZWVwZXIuYmlsbGluZy52MS5CYWxhbmNlEjEKCW1vdmVtZW50cxgCIAMoCzIeLmlubmtlZXBlci5iaWxsaW5nLnYxLk1vdmVtZW50EjIKBm90aGVycxgDIAMoCzIiLmlubmtlZXBlci5iaWxsaW5nLnYxLk90aGVyQWNjb3VudCJnCgxPdGhlckFjY291bnQSEQoJc2VsbGVyX2lkGAEgASgJEhMKC3NlbGxlcl9uYW1lGAIgASgJEi8KCGJhbGFuY2VzGAMgAygLMh0uaW5ua2VlcGVyLmJpbGxpbmcudjEuQmFsYW5jZSKQAgoUUmVjb3JkUGF5bWVudFJlcXVlc3QSGQoLY3VzdG9tZXJfaWQYASABKAlCBJj0GA0SKQoGYW1vdW50GAIgASgLMhkuaW5ua2VlcGVyLnNhbGVzLnYxLk1vbmV5EjMKBm1ldGhvZBgDIAEoDjIjLmlubmtlZXBlci5iaWxsaW5nLnYxLlBheW1lbnRNZXRob2QSLwoLcmVjZWl2ZWRfb24YBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhgKCmludm9pY2VfaWQYBSABKAlCBJj0GAoSDAoEbm90ZRgGIAEoCRILCgNrZXkYByABKAkSFwoJc2VsbGVyX2lkGAggASgJQgSY9BgZIhcKFVJlY29yZFBheW1lbnRSZXNwb25zZSJtChZUYWtlQmFja1BheW1lbnRSZXF1ZXN0EhkKC2N1c3RvbWVyX2lkGAEgASgJQgSY9BgNEhkKC21vdmVtZW50X2lkGAIgASgJQgSY9BgKEgsKA3doeRgDIAEoCRIQCghwdXRfYmFjaxgEIAEoCCIZChdUYWtlQmFja1BheW1lbnRSZXNwb25zZSLxAQoTUmVjb3JkUmVmdW5kUmVxdWVzdBIZCgtjdXN0b21lcl9pZBgBIAEoCUIEmPQYDRIpCgZhbW91bnQYAiABKAsyGS5pbm5rZWVwZXIuc2FsZXMudjEuTW9uZXkSMwoGbWV0aG9kGAMgASgOMiMuaW5ua2VlcGVyLmJpbGxpbmcudjEuUGF5bWVudE1ldGhvZBIrCgdwYWlkX29uGAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIMCgRub3RlGAUgASgJEgsKA2tleRgGIAEoCRIXCglzZWxsZXJfaWQYByABKAlCBJj0GBkiFgoUUmVjb3JkUmVmdW5kUmVzcG9uc2UiSgoUTGlzdEdpdmVCYWNrc1JlcXVlc3QSGQoLY3VzdG9tZXJfaWQYASABKAlCBJj0GA0SFwoJc2VsbGVyX2lkGAIgASgJQgSY9BgZItwBCg1PbmxpbmVQYXltZW50EgoKAmlkGAEgASgJEisKB3BhaWRfYXQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhYKDmludm9pY2VfbnVtYmVyGAMgASgJEikKBmFtb3VudBgEIAEoCzIZLmlubmtlZXBlci5zYWxlcy52MS5Nb25leRInCgRsZWZ0GAUgASgLMhkuaW5ua2VlcGVyLnNhbGVzLnYxLk1vbmV5EiYKA3dheRgGIAEoCzIZLmlubmtlZXBlci5iaWxsaW5nLnYxLldheSJOChVMaXN0R2l2ZUJhY2tzUmVzcG9uc2USNQoIcGF5bWVudHMYASADKAsyIy5pbm5rZWVwZXIuYmlsbGluZy52MS5PbmxpbmVQYXltZW50IpcBCg9HaXZlQmFja1JlcXVlc3QSGQoLY3VzdG9tZXJfaWQYASABKAlCBJj0GA0SGAoKcGF5bWVudF9pZBgCIAEoCUIEmPQYChIpCgZhbW91bnQYAyABKAsyGS5pbm5rZWVwZXIuc2FsZXMudjEuTW9uZXkSCwoDa2V5GAQgASgJEhcKCXNlbGxlcl9pZBgFIAEoCUIEmPQYGSIhChBHaXZlQmFja1Jlc3BvbnNlEg0KBWxhdGVyGAEgASgIIlMKD1dyaXRlT2ZmUmVxdWVzdBIZCgtjdXN0b21lcl9pZBgBIAEoCUIEmPQYDRIYCgppbnZvaWNlX2lkGAIgASgJQgSY9BgKEgsKA3doeRgDIAEoCSISChBXcml0ZU9mZlJlc3BvbnNlKoABCg1QYXltZW50TWV0aG9kEh4KGlBBWU1FTlRfTUVUSE9EX1VOU1BFQ0lGSUVEEAASGwoXUEFZTUVOVF9NRVRIT0RfVFJBTlNGRVIQARIXChNQQVlNRU5UX01FVEhPRF9DQVNIEAISGQoVUEFZTUVOVF9NRVRIT0RfT05MSU5FEAMq8wEKDE1vdmVtZW50S2luZBIdChlNT1ZFTUVOVF9LSU5EX1VOU1BFQ0lGSUVEEAASGAoUTU9WRU1FTlRfS0lORF9JU1NVRUQQARIaChZNT1ZFTUVOVF9LSU5EX0NSRURJVEVEEAISGgoWTU9WRU1FTlRfS0lORF9SRUNFSVZFRBADEhkKFU1PVkVNRU5UX0tJTkRfQVBQTElFRBAEEhoKFk1PVkVNRU5UX0tJTkRfUkVGVU5ERUQQBRIdChlNT1ZFTUVOVF9LSU5EX1dSSVRURU5fT0ZGEAYSHAoYTU9WRU1FTlRfS0lORF9UQUtFTl9CQUNLEAcytQcKDlBheW1lbnRTZXJ2aWNlEqQBCgtSZWFkQWNjb3VudBIoLmlubmtlZXBlci5iaWxsaW5nLnYxLlJlYWRBY2NvdW50UmVxdWVzdBopLmlubmtlZXBlci5iaWxsaW5nLnYxLlJlYWRBY2NvdW50UmVzcG9uc2UiQJACAdLzGAxiaWxsaW5nLnJlYWTq8xgpCgViaWxscxIgL2N1c3RvbWVycy97Y3VzdG9tZXJfaWR9L2FjY291bnQSqAEKDVJlY29yZFBheW1lbnQSKi5pbm5rZWVwZXIuYmlsbGluZy52MS5SZWNvcmRQYXltZW50UmVxdWVzdBorLmlubmtlZXBlci5iaWxsaW5nLnYxLlJlY29yZFBheW1lbnRSZXNwb25zZSI+0vMYDHNhbGVzLm1hbmFnZerzGCoKBWJpbGxzGiEvY3VzdG9tZXJzL3tjdXN0b21lcl9pZH0vcGF5bWVudHMSgAEKD1Rha2VCYWNrUGF5bWVudBIsLmlubmtlZXBlci5iaWxsaW5nLnYxLlRha2VCYWNrUGF5bWVudFJlcXVlc3QaLS5pbm5rZWVwZXIuYmlsbGluZy52MS5UYWtlQmFja1BheW1lbnRSZXNwb25zZSIQ0vMYDHNhbGVzLm1hbmFnZRJ3CgxSZWNvcmRSZWZ1bmQSKS5pbm5rZWVwZXIuYmlsbGluZy52MS5SZWNvcmRSZWZ1bmRSZXF1ZXN0GiouaW5ua2VlcGVyLmJpbGxpbmcudjEuUmVjb3JkUmVmdW5kUmVzcG9uc2UiENLzGAxzYWxlcy5tYW5hZ2USewoNTGlzdEdpdmVCYWNrcxIqLmlubmtlZXBlci5iaWxsaW5nLnYxLkxpc3RHaXZlQmFja3NSZXF1ZXN0GisuaW5ua2VlcGVyLmJpbGxpbmcudjEuTGlzdEdpdmVCYWNrc1Jlc3BvbnNlIhGQAgHS8xgKc2FsZXMucmVhZBJrCghHaXZlQmFjaxIlLmlubmtlZXBlci5iaWxsaW5nLnYxLkdpdmVCYWNrUmVxdWVzdBomLmlubmtlZXBlci5iaWxsaW5nLnYxLkdpdmVCYWNrUmVzcG9uc2UiENLzGAxzYWxlcy5tYW5hZ2USawoIV3JpdGVPZmYSJS5pbm5rZWVwZXIuYmlsbGluZy52MS5Xcml0ZU9mZlJlcXVlc3QaJi5pbm5rZWVwZXIuYmlsbGluZy52MS5Xcml0ZU9mZlJlc3BvbnNlIhDS8xgMc2FsZXMubWFuYWdlQuQBChhjb20uaW5ua2VlcGVyLmJpbGxpbmcudjFCDVBheW1lbnRzUHJvdG9QAVpHZ2l0aHViLmNvbS95YWNpbmVvdWFsaWQvaW5ua2VlcGVyL2dlbi9nby9pbm5rZWVwZXIvYmlsbGluZy92MTtiaWxsaW5ndjGiAgNJQliqAhRJbm5rZWVwZXIuQmlsbGluZy5WMcoCFElubmtlZXBlclxCaWxsaW5nXFYx4gIgSW5ua2VlcGVyXEJpbGxpbmdcVjFcR1BCTWV0YWRhdGHqAhZJbm5rZWVwZXI6OkJpbGxpbmc6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_innkeeper_billing_v1_ways, file_innkeeper_options_v1_options, file_innkeeper_sales_v1_money]);
 
 /**
  * Movement is something that happened on a customer's account.
@@ -109,6 +109,13 @@ export type ReadAccountRequest = Message<"innkeeper.billing.v1.ReadAccountReques
    * @generated from field: string customer_id = 1;
    */
   customerId: string;
+
+  /**
+   * With which firm; empty for the one from which they buy now.
+   *
+   * @generated from field: string seller_id = 2;
+   */
+  sellerId: string;
 };
 
 /**
@@ -166,6 +173,14 @@ export type ReadAccountResponse = Message<"innkeeper.billing.v1.ReadAccountRespo
    * @generated from field: repeated innkeeper.billing.v1.Movement movements = 2;
    */
   movements: Movement[];
+
+  /**
+   * Other firms here with which something is open, such as money that is still theirs from before
+   * (ADR-0069).
+   *
+   * @generated from field: repeated innkeeper.billing.v1.OtherAccount others = 3;
+   */
+  others: OtherAccount[];
 };
 
 /**
@@ -174,6 +189,35 @@ export type ReadAccountResponse = Message<"innkeeper.billing.v1.ReadAccountRespo
  */
 export const ReadAccountResponseSchema: GenMessage<ReadAccountResponse> = /*@__PURE__*/
   messageDesc(file_innkeeper_billing_v1_payments, 3);
+
+/**
+ * OtherAccount is how a customer stands with a firm from which they do not buy any more.
+ *
+ * @generated from message innkeeper.billing.v1.OtherAccount
+ */
+export type OtherAccount = Message<"innkeeper.billing.v1.OtherAccount"> & {
+  /**
+   * @generated from field: string seller_id = 1;
+   */
+  sellerId: string;
+
+  /**
+   * @generated from field: string seller_name = 2;
+   */
+  sellerName: string;
+
+  /**
+   * @generated from field: repeated innkeeper.billing.v1.Balance balances = 3;
+   */
+  balances: Balance[];
+};
+
+/**
+ * Describes the message innkeeper.billing.v1.OtherAccount.
+ * Use `create(OtherAccountSchema)` to create a new message.
+ */
+export const OtherAccountSchema: GenMessage<OtherAccount> = /*@__PURE__*/
+  messageDesc(file_innkeeper_billing_v1_payments, 4);
 
 /**
  * @generated from message innkeeper.billing.v1.RecordPaymentRequest
@@ -222,6 +266,13 @@ export type RecordPaymentRequest = Message<"innkeeper.billing.v1.RecordPaymentRe
    * @generated from field: string key = 7;
    */
   key: string;
+
+  /**
+   * With which firm; empty for the one from which they buy now.
+   *
+   * @generated from field: string seller_id = 8;
+   */
+  sellerId: string;
 };
 
 /**
@@ -229,7 +280,7 @@ export type RecordPaymentRequest = Message<"innkeeper.billing.v1.RecordPaymentRe
  * Use `create(RecordPaymentRequestSchema)` to create a new message.
  */
 export const RecordPaymentRequestSchema: GenMessage<RecordPaymentRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_payments, 4);
+  messageDesc(file_innkeeper_billing_v1_payments, 5);
 
 /**
  * @generated from message innkeeper.billing.v1.RecordPaymentResponse
@@ -242,7 +293,7 @@ export type RecordPaymentResponse = Message<"innkeeper.billing.v1.RecordPaymentR
  * Use `create(RecordPaymentResponseSchema)` to create a new message.
  */
 export const RecordPaymentResponseSchema: GenMessage<RecordPaymentResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_payments, 5);
+  messageDesc(file_innkeeper_billing_v1_payments, 6);
 
 /**
  * @generated from message innkeeper.billing.v1.TakeBackPaymentRequest
@@ -281,7 +332,7 @@ export type TakeBackPaymentRequest = Message<"innkeeper.billing.v1.TakeBackPayme
  * Use `create(TakeBackPaymentRequestSchema)` to create a new message.
  */
 export const TakeBackPaymentRequestSchema: GenMessage<TakeBackPaymentRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_payments, 6);
+  messageDesc(file_innkeeper_billing_v1_payments, 7);
 
 /**
  * @generated from message innkeeper.billing.v1.TakeBackPaymentResponse
@@ -294,7 +345,7 @@ export type TakeBackPaymentResponse = Message<"innkeeper.billing.v1.TakeBackPaym
  * Use `create(TakeBackPaymentResponseSchema)` to create a new message.
  */
 export const TakeBackPaymentResponseSchema: GenMessage<TakeBackPaymentResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_payments, 7);
+  messageDesc(file_innkeeper_billing_v1_payments, 8);
 
 /**
  * @generated from message innkeeper.billing.v1.RecordRefundRequest
@@ -331,6 +382,13 @@ export type RecordRefundRequest = Message<"innkeeper.billing.v1.RecordRefundRequ
    * @generated from field: string key = 6;
    */
   key: string;
+
+  /**
+   * With which firm; empty for the one from which they buy now.
+   *
+   * @generated from field: string seller_id = 7;
+   */
+  sellerId: string;
 };
 
 /**
@@ -338,7 +396,7 @@ export type RecordRefundRequest = Message<"innkeeper.billing.v1.RecordRefundRequ
  * Use `create(RecordRefundRequestSchema)` to create a new message.
  */
 export const RecordRefundRequestSchema: GenMessage<RecordRefundRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_payments, 8);
+  messageDesc(file_innkeeper_billing_v1_payments, 9);
 
 /**
  * @generated from message innkeeper.billing.v1.RecordRefundResponse
@@ -351,7 +409,7 @@ export type RecordRefundResponse = Message<"innkeeper.billing.v1.RecordRefundRes
  * Use `create(RecordRefundResponseSchema)` to create a new message.
  */
 export const RecordRefundResponseSchema: GenMessage<RecordRefundResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_payments, 9);
+  messageDesc(file_innkeeper_billing_v1_payments, 10);
 
 /**
  * @generated from message innkeeper.billing.v1.ListGiveBacksRequest
@@ -361,6 +419,13 @@ export type ListGiveBacksRequest = Message<"innkeeper.billing.v1.ListGiveBacksRe
    * @generated from field: string customer_id = 1;
    */
   customerId: string;
+
+  /**
+   * With which firm; empty for the one from which they buy now.
+   *
+   * @generated from field: string seller_id = 2;
+   */
+  sellerId: string;
 };
 
 /**
@@ -368,7 +433,7 @@ export type ListGiveBacksRequest = Message<"innkeeper.billing.v1.ListGiveBacksRe
  * Use `create(ListGiveBacksRequestSchema)` to create a new message.
  */
 export const ListGiveBacksRequestSchema: GenMessage<ListGiveBacksRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_payments, 10);
+  messageDesc(file_innkeeper_billing_v1_payments, 11);
 
 /**
  * OnlinePayment is one that came through the payment service.
@@ -416,7 +481,7 @@ export type OnlinePayment = Message<"innkeeper.billing.v1.OnlinePayment"> & {
  * Use `create(OnlinePaymentSchema)` to create a new message.
  */
 export const OnlinePaymentSchema: GenMessage<OnlinePayment> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_payments, 11);
+  messageDesc(file_innkeeper_billing_v1_payments, 12);
 
 /**
  * @generated from message innkeeper.billing.v1.ListGiveBacksResponse
@@ -433,7 +498,7 @@ export type ListGiveBacksResponse = Message<"innkeeper.billing.v1.ListGiveBacksR
  * Use `create(ListGiveBacksResponseSchema)` to create a new message.
  */
 export const ListGiveBacksResponseSchema: GenMessage<ListGiveBacksResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_payments, 12);
+  messageDesc(file_innkeeper_billing_v1_payments, 13);
 
 /**
  * @generated from message innkeeper.billing.v1.GiveBackRequest
@@ -462,6 +527,13 @@ export type GiveBackRequest = Message<"innkeeper.billing.v1.GiveBackRequest"> & 
    * @generated from field: string key = 4;
    */
   key: string;
+
+  /**
+   * With which firm; empty for the one from which they buy now.
+   *
+   * @generated from field: string seller_id = 5;
+   */
+  sellerId: string;
 };
 
 /**
@@ -469,7 +541,7 @@ export type GiveBackRequest = Message<"innkeeper.billing.v1.GiveBackRequest"> & 
  * Use `create(GiveBackRequestSchema)` to create a new message.
  */
 export const GiveBackRequestSchema: GenMessage<GiveBackRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_payments, 13);
+  messageDesc(file_innkeeper_billing_v1_payments, 14);
 
 /**
  * @generated from message innkeeper.billing.v1.GiveBackResponse
@@ -488,7 +560,7 @@ export type GiveBackResponse = Message<"innkeeper.billing.v1.GiveBackResponse"> 
  * Use `create(GiveBackResponseSchema)` to create a new message.
  */
 export const GiveBackResponseSchema: GenMessage<GiveBackResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_payments, 14);
+  messageDesc(file_innkeeper_billing_v1_payments, 15);
 
 /**
  * @generated from message innkeeper.billing.v1.WriteOffRequest
@@ -517,7 +589,7 @@ export type WriteOffRequest = Message<"innkeeper.billing.v1.WriteOffRequest"> & 
  * Use `create(WriteOffRequestSchema)` to create a new message.
  */
 export const WriteOffRequestSchema: GenMessage<WriteOffRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_payments, 15);
+  messageDesc(file_innkeeper_billing_v1_payments, 16);
 
 /**
  * @generated from message innkeeper.billing.v1.WriteOffResponse
@@ -530,7 +602,7 @@ export type WriteOffResponse = Message<"innkeeper.billing.v1.WriteOffResponse"> 
  * Use `create(WriteOffResponseSchema)` to create a new message.
  */
 export const WriteOffResponseSchema: GenMessage<WriteOffResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_payments, 16);
+  messageDesc(file_innkeeper_billing_v1_payments, 17);
 
 /**
  * PaymentMethod is how money came or went.

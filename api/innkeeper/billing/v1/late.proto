@@ -157,7 +157,9 @@ message LeftOut {
 
 message ListLateRequest {
   // Empty for all customers.
-  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  // Without a customer: whose. Empty for the first firm of the host.
+  string seller_id = 2 [(innkeeper.options.v1.names) = NAMES_SELLER];
 }
 
 message ListLateResponse {
@@ -179,13 +181,15 @@ message ListLateResponse {
 message SaveLateRulesRequest {
   // What it says about since is not read.
   LateRules rules = 1;
+  // Whose; empty for the first firm of the host.
+  string seller_id = 2 [(innkeeper.options.v1.names) = NAMES_SELLER];
 }
 
 message SaveLateRulesResponse {}
 
 message GiveMoreTimeRequest {
-  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
-  string invoice_id = 2 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  string invoice_id = 2 [(innkeeper.options.v1.names) = NAMES_INVOICE];
   // The last day on which they can pay it. Unset to take it back.
   google.protobuf.Timestamp until = 3;
   // For the staff, up to 300 characters.
@@ -195,18 +199,21 @@ message GiveMoreTimeRequest {
 message GiveMoreTimeResponse {}
 
 message RemindNowRequest {
-  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
-  string invoice_id = 2 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  string invoice_id = 2 [(innkeeper.options.v1.names) = NAMES_INVOICE];
 }
 
 message RemindNowResponse {}
 
-message SayTransfersBookedRequest {}
+message SayTransfersBookedRequest {
+  // Whose; empty for the first firm of the host.
+  string seller_id = 1 [(innkeeper.options.v1.names) = NAMES_SELLER];
+}
 
 message SayTransfersBookedResponse {}
 
 message LeaveOutRequest {
-  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
   // Why, for the staff, up to 300 characters. Empty to take it back.
   string why = 2;
 }

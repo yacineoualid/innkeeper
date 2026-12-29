@@ -113,16 +113,18 @@ function OpenOrClosed({
             : `It is closed. ${missing === 1 ? "One thing is" : `${missing} things are`} missing before it can open.`}
         </Notice>
       )}
-      <p className="text-sm">
-        It is at{" "}
-        <a href={shop.url} target="_blank" rel="noreferrer" className={linkClasses}>
-          {shop.url}
-        </a>
-        .{" "}
-        {!open &&
-          canManage &&
-          "As long as it is closed, you can try it out there, and others cannot. The customer and the bill of such an order are real."}
-      </p>
+      {shop.url && (
+        <p className="text-sm">
+          It is at{" "}
+          <a href={shop.url} target="_blank" rel="noreferrer" className={linkClasses}>
+            {shop.url}
+          </a>
+          .{" "}
+          {!open &&
+            canManage &&
+            "As long as it is closed, you can try it out there, and others cannot. The customer and the bill of such an order are real."}
+        </p>
+      )}
       {canManage && (
         <>
           <Switch

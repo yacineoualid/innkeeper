@@ -302,7 +302,9 @@ func (x *CancelResponse) GetEmailed() bool {
 }
 
 type ListCancellationsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Whose; empty for the first firm of the host.
+	SellerId      string `protobuf:"bytes,1,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -335,6 +337,13 @@ func (x *ListCancellationsRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use ListCancellationsRequest.ProtoReflect.Descriptor instead.
 func (*ListCancellationsRequest) Descriptor() ([]byte, []int) {
 	return file_innkeeper_billing_v1_cancellations_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *ListCancellationsRequest) GetSellerId() string {
+	if x != nil {
+		return x.SellerId
+	}
+	return ""
 }
 
 // Cancellation is one that the staff have to look at.
@@ -639,8 +648,9 @@ const file_innkeeper_billing_v1_cancellations_proto_rawDesc = "" +
 	"\vreceived_at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"receivedAt\x12\x12\n" +
 	"\x04text\x18\x02 \x01(\tR\x04text\x12\x18\n" +
-	"\aemailed\x18\x03 \x01(\bR\aemailed\"\x1a\n" +
-	"\x18ListCancellationsRequest\"\xe5\x03\n" +
+	"\aemailed\x18\x03 \x01(\bR\aemailed\"=\n" +
+	"\x18ListCancellationsRequest\x12!\n" +
+	"\tseller_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"\xe5\x03\n" +
 	"\fCancellation\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12;\n" +
 	"\vreceived_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
@@ -663,7 +673,7 @@ const file_innkeeper_billing_v1_cancellations_proto_rawDesc = "" +
 	"\x19ListCancellationsResponse\x12H\n" +
 	"\rcancellations\x18\x01 \x03(\v2\".innkeeper.billing.v1.CancellationR\rcancellations\"0\n" +
 	"\x18CloseCancellationRequest\x12\x14\n" +
-	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\x02id\"\x1b\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18#R\x02id\"\x1b\n" +
 	"\x19CloseCancellationResponse2\x8c\x04\n" +
 	"\x13CancellationService\x12\x86\x01\n" +
 	"\x14ReadCancellationPage\x121.innkeeper.billing.v1.ReadCancellationPageRequest\x1a2.innkeeper.billing.v1.ReadCancellationPageResponse\"\a\xc8\xf3\x18\x02\x90\x02\x01\x12Y\n" +

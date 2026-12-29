@@ -9,6 +9,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useId, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
+import { ForFirm } from "../../lib/firm.tsx";
 import { formatDate } from "../../lib/format.ts";
 import { checkName, describeLimits, describeState } from "../../lib/hosting.ts";
 import { named } from "../../lib/resellers.ts";
@@ -78,7 +79,11 @@ export function CustomerPage({
         {back}
         <h1 className="text-2xl font-semibold break-words">{customer.name}</h1>
       </div>
-      {ours && <CustomerWarnings customerId={id} />}
+      {ours && (
+        <ForFirm id={customer.sellerId}>
+          <CustomerWarnings customerId={id} />
+        </ForFirm>
+      )}
       {side.staff && customer.newUntil && (
         <Newcomer
           customer={customer}
@@ -111,12 +116,13 @@ export function CustomerPage({
         onChange={refetch}
       />
       {ours && (
-        <>
+        // What they can have is up to the firm from which they buy.
+        <ForFirm id={customer.sellerId}>
           <CustomerProducts customer={customer} />
           <CustomerAccount customer={customer} />
           <CustomerBuyer customer={customer} />
           <CustomerTerms customer={customer} />
-        </>
+        </ForFirm>
       )}
       <Places customer={customer} canManage={canManage} />
       {side.staff && (

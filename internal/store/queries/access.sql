@@ -101,3 +101,39 @@ WHERE s.id = @id AND s.revoked_at IS NULL AND s.expires_at > @now AND u.disabled
 SELECT l.id, l.customer_id, l.project_id, l.ends_at, o.name AS customer_name
 FROM customer_looks l JOIN organizations o ON o.id = l.customer_id
 WHERE l.id = @id AND l.user_id = @user_id AND l.session_id = @session_id AND l.ended_at IS NULL AND l.ends_at > @now::timestamptz;
+
+-- name: SellersOf :many
+-- The firms to which some things of a kind belong (ADR-0069).
+SELECT DISTINCT x.seller_id FROM (
+    SELECT t.id AS seller_id FROM sellers t WHERE @kind::text = 'seller' AND t.id = ANY(@ids::uuid[])
+    UNION ALL
+    SELECT b.seller_id FROM organizations t JOIN brands b ON b.id = t.brand_id WHERE @kind = 'customer' AND t.kind = 'customer' AND t.id = ANY(@ids)
+    UNION ALL
+    SELECT b.seller_id FROM hosting_accounts t JOIN organizations o ON o.id = t.customer_id JOIN brands b ON b.id = o.brand_id WHERE @kind = 'project' AND t.id = ANY(@ids)
+    UNION ALL
+    SELECT t.seller_id FROM products t WHERE @kind = 'product' AND t.id = ANY(@ids)
+    UNION ALL
+    SELECT p.seller_id FROM product_prices t JOIN products p ON p.id = t.product_id WHERE @kind = 'price' AND t.id = ANY(@ids)
+    UNION ALL
+    SELECT t.seller_id FROM vouchers t WHERE @kind = 'voucher' AND t.id = ANY(@ids)
+    UNION ALL
+    SELECT t.seller_id FROM terms t WHERE @kind = 'terms' AND t.id = ANY(@ids)
+    UNION ALL
+    SELECT t.seller_id FROM tax_rates t WHERE @kind = 'tax_rate' AND t.id = ANY(@ids)
+    UNION ALL
+    SELECT p.seller_id FROM subscriptions t JOIN products p ON p.id = t.product_id WHERE @kind = 'subscription' AND t.id = ANY(@ids)
+    UNION ALL
+    SELECT t.seller_id FROM invoices t WHERE @kind = 'invoice' AND t.id = ANY(@ids)
+    UNION ALL
+    SELECT t.seller_id FROM bank_entries t WHERE @kind = 'bank_entry' AND t.id = ANY(@ids)
+    UNION ALL
+    SELECT t.seller_id FROM orders t WHERE @kind = 'order' AND t.id = ANY(@ids)
+    UNION ALL
+    SELECT t.seller_id FROM cancellations t WHERE @kind = 'cancellation' AND t.id = ANY(@ids)
+    UNION ALL
+    SELECT t.seller_id FROM withdrawals t WHERE @kind = 'withdrawal' AND t.id = ANY(@ids)
+    UNION ALL
+    SELECT p.seller_id FROM price_changes t JOIN product_prices f ON f.id = t.from_price_id JOIN products p ON p.id = f.product_id WHERE @kind = 'price_change' AND t.id = ANY(@ids)
+    UNION ALL
+    SELECT t.seller_id FROM unwelcome t WHERE @kind = 'unwelcome' AND t.id = ANY(@ids)
+) x;

@@ -51,6 +51,9 @@ type Access interface {
 	// ResellerOf is who looks after a project's customer, or a customer; Nil for the host. Of a
 	// reseller's customers all together, it is the reseller.
 	ResellerOf(ctx context.Context, in Scope) (uuid.UUID, error)
+	// SellersOf returns the firms to which some things of a kind belong, each once (ADR-0069). What does not
+	// exist, and what belongs to nobody who sells, is left out.
+	SellersOf(ctx context.Context, kind optionsv1.Names, ids []uuid.UUID) ([]uuid.UUID, error)
 	// Suspended reports whether a project is suspended (ADR-0044). May says no to
 	// those who are not on the staff, but for seeing it.
 	Suspended(ctx context.Context, in Scope) (bool, error)
@@ -118,6 +121,11 @@ func (StaffOnly) May(_ context.Context, p *Principal, _ Scope, permission string
 
 // ResellerOf implements Access: there are none.
 func (StaffOnly) ResellerOf(context.Context, Scope) (uuid.UUID, error) { return uuid.Nil, nil }
+
+// SellersOf implements Access: nobody sells anything.
+func (StaffOnly) SellersOf(context.Context, optionsv1.Names, []uuid.UUID) ([]uuid.UUID, error) {
+	return nil, nil
+}
 
 // Suspended implements Access: staff can do everything in any project.
 func (StaffOnly) Suspended(context.Context, Scope) (bool, error) { return false, nil }
@@ -339,8 +347,8 @@ type projectChecks struct {
 	log    *slog.Logger
 	// What the contract says of a type of message does not change: requests
 	// that cannot be checked, requests about something that the caller has open,
-	// and answers with fields for staff.
-	unchecked, open, staff sync.Map
+	// answers with fields for staff, and, by the method, requests that say whose sales they are about.
+	unchecked, open, staff, selling sync.Map
 }
 
 // remember returns what f says of a type of message, which it is asked once.

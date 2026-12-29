@@ -26,6 +26,12 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
+	// SellerServiceListSellersProcedure is the procedure name of the SellerService's ListSellers RPC.
+	SellerServiceListSellersProcedure = "/innkeeper.sales.v1.SellerService/ListSellers"
+	// SellerServiceAddSellerProcedure is the procedure name of the SellerService's AddSeller RPC.
+	SellerServiceAddSellerProcedure = "/innkeeper.sales.v1.SellerService/AddSeller"
+	// SellerServiceGiveBrandProcedure is the procedure name of the SellerService's GiveBrand RPC.
+	SellerServiceGiveBrandProcedure = "/innkeeper.sales.v1.SellerService/GiveBrand"
 	// SellerServiceReadSellerProcedure is the procedure name of the SellerService's ReadSeller RPC.
 	SellerServiceReadSellerProcedure = "/innkeeper.sales.v1.SellerService/ReadSeller"
 	// SellerServiceSaveSellerProcedure is the procedure name of the SellerService's SaveSeller RPC.
@@ -36,6 +42,28 @@ const (
 )
 
 var (
+	sellerServiceListSellersSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_sales_v1_seller_proto.Services().ByName("SellerService").Methods().ByName("ListSellers"),
+			Procedure:        SellerServiceListSellersProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
+	sellerServiceAddSellerSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_sales_v1_seller_proto.Services().ByName("SellerService").Methods().ByName("AddSeller"),
+			Procedure:  SellerServiceAddSellerProcedure,
+		}
+	})
+	sellerServiceGiveBrandSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_sales_v1_seller_proto.Services().ByName("SellerService").Methods().ByName("GiveBrand"),
+			Procedure:  SellerServiceGiveBrandProcedure,
+		}
+	})
 	sellerServiceReadSellerSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType:       connect.StreamTypeUnary,
@@ -63,6 +91,16 @@ var (
 
 // SellerServiceClient is a client for the innkeeper.sales.v1.SellerService service.
 type SellerServiceClient interface {
+	// ListSellers returns the firms of the host that sell here, the first one first.
+	ListSellers(context.Context, *v1.ListSellersRequest) (*v1.ListSellersResponse, error)
+	// AddSeller adds a firm, which sells at a brand from now on. FailedPrecondition says what is in the
+	// way, as for GiveBrand.
+	AddSeller(context.Context, *v1.AddSellerRequest) (*v1.AddSellerResponse, error)
+	// GiveBrand has another firm sell at a brand. Contracts do not go from firm to firm, so
+	// FailedPrecondition as long as somebody there has a product, a domain or an order, or money is owed.
+	// What its customers entered for their bills is forgotten, and asked anew. Not for the first brand,
+	// where the first firm sells.
+	GiveBrand(context.Context, *v1.GiveBrandRequest) (*v1.GiveBrandResponse, error)
 	// ReadSeller returns the seller, or what the setup knows of it as long as nobody
 	// saved it.
 	ReadSeller(context.Context, *v1.ReadSellerRequest) (*v1.ReadSellerResponse, error)
@@ -81,6 +119,16 @@ func NewSellerServiceClient(client *connect.Client) SellerServiceClient {
 
 // SellerServiceHandler is an implementation of the innkeeper.sales.v1.SellerService service.
 type SellerServiceHandler interface {
+	// ListSellers returns the firms of the host that sell here, the first one first.
+	ListSellers(context.Context, *v1.ListSellersRequest) (*v1.ListSellersResponse, error)
+	// AddSeller adds a firm, which sells at a brand from now on. FailedPrecondition says what is in the
+	// way, as for GiveBrand.
+	AddSeller(context.Context, *v1.AddSellerRequest) (*v1.AddSellerResponse, error)
+	// GiveBrand has another firm sell at a brand. Contracts do not go from firm to firm, so
+	// FailedPrecondition as long as somebody there has a product, a domain or an order, or money is owed.
+	// What its customers entered for their bills is forgotten, and asked anew. Not for the first brand,
+	// where the first firm sells.
+	GiveBrand(context.Context, *v1.GiveBrandRequest) (*v1.GiveBrandResponse, error)
 	// ReadSeller returns the seller, or what the setup knows of it as long as nobody
 	// saved it.
 	ReadSeller(context.Context, *v1.ReadSellerRequest) (*v1.ReadSellerResponse, error)
@@ -96,6 +144,9 @@ type SellerServiceHandler interface {
 func RegisterSellerServiceHandler(server *connect.Server, svc SellerServiceHandler) {
 	adapter := sellerServiceHandler{svc: svc}
 	server.Register(
+		connect.Method{Spec: sellerServiceListSellersSpec(), Handler: adapter.listSellers},
+		connect.Method{Spec: sellerServiceAddSellerSpec(), Handler: adapter.addSeller},
+		connect.Method{Spec: sellerServiceGiveBrandSpec(), Handler: adapter.giveBrand},
 		connect.Method{Spec: sellerServiceReadSellerSpec(), Handler: adapter.readSeller},
 		connect.Method{Spec: sellerServiceSaveSellerSpec(), Handler: adapter.saveSeller},
 		connect.Method{Spec: sellerServiceListCurrenciesSpec(), Handler: adapter.listCurrencies},
@@ -104,6 +155,18 @@ func RegisterSellerServiceHandler(server *connect.Server, svc SellerServiceHandl
 
 // UnimplementedSellerServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedSellerServiceHandler struct{}
+
+func (UnimplementedSellerServiceHandler) ListSellers(context.Context, *v1.ListSellersRequest) (*v1.ListSellersResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.sales.v1.SellerService.ListSellers is not implemented")
+}
+
+func (UnimplementedSellerServiceHandler) AddSeller(context.Context, *v1.AddSellerRequest) (*v1.AddSellerResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.sales.v1.SellerService.AddSeller is not implemented")
+}
+
+func (UnimplementedSellerServiceHandler) GiveBrand(context.Context, *v1.GiveBrandRequest) (*v1.GiveBrandResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.sales.v1.SellerService.GiveBrand is not implemented")
+}
 
 func (UnimplementedSellerServiceHandler) ReadSeller(context.Context, *v1.ReadSellerRequest) (*v1.ReadSellerResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.sales.v1.SellerService.ReadSeller is not implemented")
@@ -119,6 +182,30 @@ func (UnimplementedSellerServiceHandler) ListCurrencies(context.Context, *v1.Lis
 
 type sellerServiceClient struct {
 	client *connect.Client
+}
+
+func (c *sellerServiceClient) ListSellers(ctx context.Context, req *v1.ListSellersRequest) (*v1.ListSellersResponse, error) {
+	var res v1.ListSellersResponse
+	if err := c.client.CallUnary(ctx, sellerServiceListSellersSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *sellerServiceClient) AddSeller(ctx context.Context, req *v1.AddSellerRequest) (*v1.AddSellerResponse, error) {
+	var res v1.AddSellerResponse
+	if err := c.client.CallUnary(ctx, sellerServiceAddSellerSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *sellerServiceClient) GiveBrand(ctx context.Context, req *v1.GiveBrandRequest) (*v1.GiveBrandResponse, error) {
+	var res v1.GiveBrandResponse
+	if err := c.client.CallUnary(ctx, sellerServiceGiveBrandSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
 }
 
 func (c *sellerServiceClient) ReadSeller(ctx context.Context, req *v1.ReadSellerRequest) (*v1.ReadSellerResponse, error) {
@@ -146,6 +233,42 @@ func (c *sellerServiceClient) ListCurrencies(ctx context.Context, req *v1.ListCu
 }
 
 type sellerServiceHandler struct{ svc SellerServiceHandler }
+
+func (h sellerServiceHandler) listSellers(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListSellersRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListSellers(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h sellerServiceHandler) addSeller(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.AddSellerRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.AddSeller(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h sellerServiceHandler) giveBrand(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GiveBrandRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GiveBrand(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
 
 func (h sellerServiceHandler) readSeller(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
 	var req v1.ReadSellerRequest

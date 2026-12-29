@@ -597,7 +597,9 @@ func (x *Unwelcome) GetEndsAt() *timestamppb.Timestamp {
 }
 
 type ListUnwelcomeRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Whose; empty for the first firm of the host.
+	SellerId      string `protobuf:"bytes,1,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -630,6 +632,13 @@ func (x *ListUnwelcomeRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use ListUnwelcomeRequest.ProtoReflect.Descriptor instead.
 func (*ListUnwelcomeRequest) Descriptor() ([]byte, []int) {
 	return file_innkeeper_shop_v1_orders_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *ListUnwelcomeRequest) GetSellerId() string {
+	if x != nil {
+		return x.SellerId
+	}
+	return ""
 }
 
 type ListUnwelcomeResponse struct {
@@ -682,7 +691,9 @@ type AddUnwelcomeRequest struct {
 	Value  string                 `protobuf:"bytes,2,opt,name=value,proto3" json:"value,omitempty"`
 	Reason string                 `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
 	// For good, and not for a year.
-	ForGood       bool `protobuf:"varint,4,opt,name=for_good,json=forGood,proto3" json:"for_good,omitempty"`
+	ForGood bool `protobuf:"varint,4,opt,name=for_good,json=forGood,proto3" json:"for_good,omitempty"`
+	// Whose; empty for the first firm of the host.
+	SellerId      string `protobuf:"bytes,5,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -743,6 +754,13 @@ func (x *AddUnwelcomeRequest) GetForGood() bool {
 		return x.ForGood
 	}
 	return false
+}
+
+func (x *AddUnwelcomeRequest) GetSellerId() string {
+	if x != nil {
+		return x.SellerId
+	}
+	return ""
 }
 
 type AddUnwelcomeResponse struct {
@@ -870,7 +888,9 @@ func (*RemoveUnwelcomeResponse) Descriptor() ([]byte, []int) {
 }
 
 type ReadShopRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Whose; empty for the first firm of the host.
+	SellerId      string `protobuf:"bytes,1,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -905,6 +925,13 @@ func (*ReadShopRequest) Descriptor() ([]byte, []int) {
 	return file_innkeeper_shop_v1_orders_proto_rawDescGZIP(), []int{11}
 }
 
+func (x *ReadShopRequest) GetSellerId() string {
+	if x != nil {
+		return x.SellerId
+	}
+	return ""
+}
+
 type ReadShopResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// In the order in which somebody would see to them.
@@ -912,7 +939,7 @@ type ReadShopResponse struct {
 	// All is there that nobody can do without.
 	Ready    bool          `protobuf:"varint,2,opt,name=ready,proto3" json:"ready,omitempty"`
 	Settings *ShopSettings `protobuf:"bytes,3,opt,name=settings,proto3" json:"settings,omitempty"`
-	// Where the shop is.
+	// Where the shop is; empty for that of a firm that sells at no brand.
 	Url string `protobuf:"bytes,4,opt,name=url,proto3" json:"url,omitempty"`
 	// Of the orders of the last 90 days that waited for the staff: how many there were, and how
 	// many of them were accepted.
@@ -1058,8 +1085,10 @@ func (x *ShopSettings) GetLooks() ShopLooks {
 }
 
 type SetShopRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Settings      *ShopSettings          `protobuf:"bytes,1,opt,name=settings,proto3" json:"settings,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Settings *ShopSettings          `protobuf:"bytes,1,opt,name=settings,proto3" json:"settings,omitempty"`
+	// Whose; empty for the first firm of the host.
+	SellerId      string `protobuf:"bytes,2,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1099,6 +1128,13 @@ func (x *SetShopRequest) GetSettings() *ShopSettings {
 		return x.Settings
 	}
 	return nil
+}
+
+func (x *SetShopRequest) GetSellerId() string {
+	if x != nil {
+		return x.SellerId
+	}
+	return ""
 }
 
 type SetShopResponse struct {
@@ -1146,7 +1182,9 @@ func (x *SetShopResponse) GetSettings() *ShopSettings {
 }
 
 type ListOrdersRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Whose; empty for the first firm of the host.
+	SellerId      string `protobuf:"bytes,1,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1179,6 +1217,13 @@ func (x *ListOrdersRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use ListOrdersRequest.ProtoReflect.Descriptor instead.
 func (*ListOrdersRequest) Descriptor() ([]byte, []int) {
 	return file_innkeeper_shop_v1_orders_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *ListOrdersRequest) GetSellerId() string {
+	if x != nil {
+		return x.SellerId
+	}
+	return ""
 }
 
 type ListOrdersResponse struct {
@@ -1583,10 +1628,10 @@ const file_innkeeper_shop_v1_orders_proto_rawDesc = "" +
 	"\n" +
 	"\x1einnkeeper/shop/v1/orders.proto\x12\x11innkeeper.shop.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1einnkeeper/sales/v1/money.proto\x1a\x1cinnkeeper/shop/v1/shop.proto\"*\n" +
 	"\x12AcceptOrderRequest\x12\x14\n" +
-	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\x02id\"\x15\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\"R\x02id\"\x15\n" +
 	"\x13AcceptOrderResponse\"\x82\x01\n" +
 	"\x12RefuseOrderRequest\x12\x14\n" +
-	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\x02id\x12>\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\"R\x02id\x12>\n" +
 	"\tunwelcome\x18\x02 \x03(\x0e2 .innkeeper.shop.v1.UnwelcomeKindR\tunwelcome\x12\x16\n" +
 	"\x06reason\x18\x03 \x01(\tR\x06reason\"+\n" +
 	"\x13RefuseOrderResponse\x12\x14\n" +
@@ -1601,21 +1646,24 @@ const file_innkeeper_shop_v1_orders_proto_rawDesc = "" +
 	"created_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x1d\n" +
 	"\n" +
 	"created_by\x18\a \x01(\tR\tcreatedBy\x123\n" +
-	"\aends_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\x06endsAt\"\x16\n" +
-	"\x14ListUnwelcomeRequest\"S\n" +
+	"\aends_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\x06endsAt\"9\n" +
+	"\x14ListUnwelcomeRequest\x12!\n" +
+	"\tseller_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"S\n" +
 	"\x15ListUnwelcomeResponse\x12:\n" +
-	"\tunwelcome\x18\x01 \x03(\v2\x1c.innkeeper.shop.v1.UnwelcomeR\tunwelcome\"\x94\x01\n" +
+	"\tunwelcome\x18\x01 \x03(\v2\x1c.innkeeper.shop.v1.UnwelcomeR\tunwelcome\"\xb7\x01\n" +
 	"\x13AddUnwelcomeRequest\x124\n" +
 	"\x04kind\x18\x01 \x01(\x0e2 .innkeeper.shop.v1.UnwelcomeKindR\x04kind\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value\x12\x16\n" +
 	"\x06reason\x18\x03 \x01(\tR\x06reason\x12\x19\n" +
-	"\bfor_good\x18\x04 \x01(\bR\aforGood\"R\n" +
+	"\bfor_good\x18\x04 \x01(\bR\aforGood\x12!\n" +
+	"\tseller_id\x18\x05 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"R\n" +
 	"\x14AddUnwelcomeResponse\x12:\n" +
 	"\tunwelcome\x18\x01 \x01(\v2\x1c.innkeeper.shop.v1.UnwelcomeR\tunwelcome\".\n" +
 	"\x16RemoveUnwelcomeRequest\x12\x14\n" +
-	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\x02id\"\x19\n" +
-	"\x17RemoveUnwelcomeResponse\"\x11\n" +
-	"\x0fReadShopRequest\"\xf1\x01\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18&R\x02id\"\x19\n" +
+	"\x17RemoveUnwelcomeResponse\"4\n" +
+	"\x0fReadShopRequest\x12!\n" +
+	"\tseller_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"\xf1\x01\n" +
 	"\x10ReadShopResponse\x12-\n" +
 	"\x05needs\x18\x01 \x03(\v2\x17.innkeeper.shop.v1.NeedR\x05needs\x12\x14\n" +
 	"\x05ready\x18\x02 \x01(\bR\x05ready\x12;\n" +
@@ -1626,12 +1674,14 @@ const file_innkeeper_shop_v1_orders_proto_rawDesc = "" +
 	"\fShopSettings\x12\x12\n" +
 	"\x04open\x18\x01 \x01(\bR\x04open\x12&\n" +
 	"\x0fwait_for_debits\x18\x02 \x01(\bR\rwaitForDebits\x122\n" +
-	"\x05looks\x18\x03 \x01(\x0e2\x1c.innkeeper.shop.v1.ShopLooksR\x05looks\"M\n" +
+	"\x05looks\x18\x03 \x01(\x0e2\x1c.innkeeper.shop.v1.ShopLooksR\x05looks\"p\n" +
 	"\x0eSetShopRequest\x12;\n" +
-	"\bsettings\x18\x01 \x01(\v2\x1f.innkeeper.shop.v1.ShopSettingsR\bsettings\"N\n" +
+	"\bsettings\x18\x01 \x01(\v2\x1f.innkeeper.shop.v1.ShopSettingsR\bsettings\x12!\n" +
+	"\tseller_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"N\n" +
 	"\x0fSetShopResponse\x12;\n" +
-	"\bsettings\x18\x01 \x01(\v2\x1f.innkeeper.shop.v1.ShopSettingsR\bsettings\"\x13\n" +
-	"\x11ListOrdersRequest\"F\n" +
+	"\bsettings\x18\x01 \x01(\v2\x1f.innkeeper.shop.v1.ShopSettingsR\bsettings\"6\n" +
+	"\x11ListOrdersRequest\x12!\n" +
+	"\tseller_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"F\n" +
 	"\x12ListOrdersResponse\x120\n" +
 	"\x06orders\x18\x01 \x03(\v2\x18.innkeeper.shop.v1.OrderR\x06orders\"\x9d\b\n" +
 	"\x05Order\x12\x0e\n" +

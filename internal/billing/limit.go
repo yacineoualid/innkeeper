@@ -14,6 +14,7 @@ import (
 
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/sales"
+	"github.com/yacineoualid/innkeeper/internal/sellers"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 	"github.com/yacineoualid/innkeeper/internal/tax"
@@ -152,7 +153,7 @@ func (s *Service) passLimit(ctx context.Context, tx pgx.Tx, q *db.Queries, deal 
 		}); err != nil {
 			return t, err
 		}
-		if err := s.tell(ctx, tx, q, "Innkeeper: consumers in the EU pay the tax of their own country now",
+		if err := s.tell(ctx, tx, q, deal.Seller.ID, "Innkeeper: consumers in the EU pay the tax of their own country now",
 			"Your sales to consumers in other countries of the EU went over 10,000 euros in a year. From this sale on, Innkeeper charges them the VAT of their own country, as the law wants it. Prices with tax in them stay the same for them.\n\n"+
 				"Register for the One-Stop-Shop of your tax office now, if you have not: until the tenth day of the next month. There you pay the VAT of all these countries at once, each quarter. Innkeeper has the figures for it:\n\n"+s.cfg.PublicURL+"/console/sales/books\n"); err != nil {
 			return t, err
@@ -162,14 +163,19 @@ func (s *Service) passLimit(ctx context.Context, tx pgx.Tx, q *db.Queries, deal 
 		if n, err := q.SetLimitTold(ctx, db.SetLimitToldParams{SellerID: deal.Seller.ID, Year: int32(today.Year()), Now: now}); err != nil || n == 0 { //nolint:gosec // a year
 			return t, err
 		}
-		return t, s.tell(ctx, tx, q, "Innkeeper: the limit for sales to other countries of the EU is near",
+		return t, s.tell(ctx, tx, q, deal.Seller.ID, "Innkeeper: the limit for sales to other countries of the EU is near",
 			"This year, you sold for "+amount(this+sale, euro).String()+" to consumers in other countries of the EU. With the sale that goes over 10,000 euros, they pay the VAT of their own country, and Innkeeper charges it from then on.\n\n"+
 				"Register for the One-Stop-Shop of your tax office in time. There you pay the VAT of all these countries at once. If you are not sure, ask your tax adviser.\n\n"+s.cfg.PublicURL+"/console/sales/books\n")
 	}
 	return t, nil
 }
 
-func (s *Service) tell(ctx context.Context, tx pgx.Tx, q *db.Queries, subject, text string) error {
-	_, err := s.cfg.Tell(ctx, tx, q, subject, text)
+// tell writes to those who look after the bills of a firm that sells here.
+func (s *Service) tell(ctx context.Context, tx pgx.Tx, q *db.Queries, seller uuid.UUID, subject, text string) error {
+	subject, text, err := sellers.ToStaff(ctx, q, seller, subject, text)
+	if err != nil {
+		return err
+	}
+	_, err = s.cfg.Tell(ctx, tx, q, subject, text)
 	return err
 }

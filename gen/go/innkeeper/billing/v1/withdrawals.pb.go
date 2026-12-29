@@ -772,7 +772,9 @@ func (*RefuseWithdrawalResponse) Descriptor() ([]byte, []int) {
 }
 
 type ListWithdrawalsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Whose; empty for the first firm of the host.
+	SellerId      string `protobuf:"bytes,1,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -805,6 +807,13 @@ func (x *ListWithdrawalsRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use ListWithdrawalsRequest.ProtoReflect.Descriptor instead.
 func (*ListWithdrawalsRequest) Descriptor() ([]byte, []int) {
 	return file_innkeeper_billing_v1_withdrawals_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *ListWithdrawalsRequest) GetSellerId() string {
+	if x != nil {
+		return x.SellerId
+	}
+	return ""
 }
 
 // Withdrawal is one that the staff have to look at.
@@ -1142,8 +1151,9 @@ const file_innkeeper_billing_v1_withdrawals_proto_rawDesc = "" +
 	"customerId\x12\x14\n" +
 	"\x02id\x18\x02 \x01(\tB\x04\x98\xf4\x18\n" +
 	"R\x02id\"\x1a\n" +
-	"\x18RefuseWithdrawalResponse\"\x18\n" +
-	"\x16ListWithdrawalsRequest\"\xc8\x03\n" +
+	"\x18RefuseWithdrawalResponse\";\n" +
+	"\x16ListWithdrawalsRequest\x12!\n" +
+	"\tseller_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"\xc8\x03\n" +
 	"\n" +
 	"Withdrawal\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12;\n" +
@@ -1167,7 +1177,7 @@ const file_innkeeper_billing_v1_withdrawals_proto_rawDesc = "" +
 	"\x17ListWithdrawalsResponse\x12B\n" +
 	"\vwithdrawals\x18\x01 \x03(\v2 .innkeeper.billing.v1.WithdrawalR\vwithdrawals\".\n" +
 	"\x16CloseWithdrawalRequest\x12\x14\n" +
-	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\x02id\"\x19\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18$R\x02id\"\x19\n" +
 	"\x17CloseWithdrawalResponse2\xf7\x06\n" +
 	"\x11WithdrawalService\x12\x80\x01\n" +
 	"\x12ReadWithdrawalPage\x12/.innkeeper.billing.v1.ReadWithdrawalPageRequest\x1a0.innkeeper.billing.v1.ReadWithdrawalPageResponse\"\a\xc8\xf3\x18\x02\x90\x02\x01\x12_\n" +

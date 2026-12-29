@@ -353,6 +353,9 @@ func (s *Service) StartSubscription(ctx context.Context, req *salesv1.StartSubsc
 		if err := SoldByUs(org); err != nil {
 			return err
 		}
+		if err := buysThere(ctx, q, org, p); err != nil {
+			return err
+		}
 		if err := oneCurrency(ctx, q, org, price); err != nil {
 			return err
 		}
@@ -503,6 +506,9 @@ func (s *Service) StartGiven(ctx context.Context, q *db.Queries, by form.Caller,
 		return uuid.Nil, err
 	}
 	if err := SoldByUs(org); err != nil {
+		return uuid.Nil, err
+	}
+	if err := buysThere(ctx, q, org, p); err != nil {
 		return uuid.Nil, err
 	}
 	if err := oneCurrency(ctx, q, org, price); err != nil {
@@ -815,6 +821,15 @@ func (s *Service) MayResell(ctx context.Context, q *db.Queries, p db.Product, or
 		return connect.NewError(connect.CodeUnimplemented, "nobody can be a reseller here")
 	}
 	return s.cfg.Resellers.MaySell(ctx, q, org)
+}
+
+// buysThere says no to a product of another firm than the one from which a customer buys (ADR-0069).
+func buysThere(ctx context.Context, q *db.Queries, org db.Organization, p db.Product) error {
+	from, err := sellers.IDOf(ctx, q, org.ID)
+	if err != nil || from == p.SellerID {
+		return err
+	}
+	return connect.NewError(connect.CodeFailedPrecondition, org.Name+" buys from another firm here, and not from the one that sells "+p.Name)
 }
 
 // SoldByUs says no to selling something to the customer of a reseller: they buy from that one, and

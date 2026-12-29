@@ -236,6 +236,10 @@ message Invoice {
   string language = 17;
   // What is owed is on its way since then, through the payment service. Unset if not.
   google.protobuf.Timestamp moving_since = 18;
+  // The firm whose bill it is, and what people know it by (ADR-0069). A customer can have some from a
+  // firm that they do not buy from any more.
+  string seller_id = 19;
+  string seller_name = 20;
 }
 
 // InvoiceDetails is an invoice with all that is on it.
@@ -357,7 +361,7 @@ message ReadPaperResponse {
 }
 
 message ReadAnyPaperRequest {
-  string invoice_id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string invoice_id = 1 [(innkeeper.options.v1.names) = NAMES_INVOICE];
   PaperFormat format = 2;
 }
 
@@ -386,7 +390,9 @@ message ListAllInvoicesRequest {
   // A part of a number, or of a customer's name.
   string search = 2;
   // The last ID of the page before; empty for the first.
-  string after = 3 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string after = 3 [(innkeeper.options.v1.names) = NAMES_INVOICE];
+  // Whose; empty for the first firm of the host.
+  string seller_id = 4 [(innkeeper.options.v1.names) = NAMES_SELLER];
 }
 
 message ListAllInvoicesResponse {
@@ -405,7 +411,7 @@ message ReadInvoiceResponse {
 }
 
 message ReadAnyInvoiceRequest {
-  string invoice_id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string invoice_id = 1 [(innkeeper.options.v1.names) = NAMES_INVOICE];
 }
 
 message ReadAnyInvoiceResponse {

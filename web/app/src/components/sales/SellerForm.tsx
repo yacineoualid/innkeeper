@@ -13,7 +13,7 @@ import {
   SellerService,
 } from "@innkeeper/api";
 import { Button, Card, Field, Notice, SelectField, TextArea } from "@innkeeper/ui";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, type ReactNode, useState } from "react";
 import { countries } from "../../lib/countries.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
@@ -21,7 +21,14 @@ import { StepUpCancelled } from "../../lib/stepup.ts";
 import { useStepUp } from "../StepUp.tsx";
 
 /** Who sells: the business that invoices will name (ADR-0045, decision 5). */
-export function SellerForm({ canManage }: { canManage: boolean }) {
+export function SellerForm({
+  canManage,
+  onSaved,
+}: {
+  canManage: boolean;
+  onSaved?: () => Promise<unknown>;
+}) {
+  const transport = useTransport();
   const seller = useQuery(SellerService.method.readSeller);
   const currencies = useQuery(SellerService.method.listCurrencies);
   const error = seller.error ?? currencies.error;
@@ -32,38 +39,71 @@ export function SellerForm({ canManage }: { canManage: boolean }) {
       {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
       {!error && !(known && currencies.data) && <p className="text-fg-muted">Loading…</p>}
       {known && currencies.data && (
-        <Fields
+        <SellerFields
           // Once saved, it begins anew with what the server made of it.
           key={known.updatedAt ? timestampMs(known.updatedAt) : 0}
+          label="Who sells"
+          button="Save who sells"
           seller={known}
           currencies={currencies.data.currencies}
           canManage={canManage}
           saved={saved}
-          onSaved={async (now) => {
-            setSaved(now);
-            if (now) await seller.refetch();
+          onEdit={() => setSaved(false)}
+          save={async (wanted) => {
+            await createClient(SellerService, transport).saveSeller({ seller: wanted });
           }}
+          onSaved={async () => {
+            setSaved(true);
+            await Promise.all([seller.refetch(), onSaved?.()]);
+          }}
+          above={
+            known.id === "" ? (
+              <Notice tone="info">
+                This is what the setup asked. Put the postcode and the city into their own fields,
+                look through the rest, and save it.
+              </Notice>
+            ) : (
+              <p className="text-sm text-fg-muted">
+                Saved {formatTime(known.updatedAt)}. An invoice keeps what was right on its day.
+              </p>
+            )
+          }
         />
       )}
     </Card>
   );
 }
 
-function Fields({
+/** All that a bill says of a firm. */
+export function SellerFields({
+  label,
+  button,
   seller,
   currencies,
   canManage,
-  saved,
+  saved = false,
+  above,
+  below,
+  save,
+  onEdit,
   onSaved,
+  onCancel,
 }: {
+  label: string;
+  button: string;
   seller: Seller;
   currencies: Currency[];
   canManage: boolean;
   /** It is as somebody saved it just now. */
-  saved: boolean;
-  onSaved: (now: boolean) => Promise<unknown>;
+  saved?: boolean;
+  /** What stands before the fields, and what else there is to choose. */
+  above?: ReactNode;
+  below?: ReactNode;
+  save: (wanted: Seller) => Promise<void>;
+  onEdit?: () => void;
+  onSaved: () => Promise<unknown>;
+  onCancel?: () => void;
 }) {
-  const transport = useTransport();
   const stepUp = useStepUp();
   const [draft, setDraft] = useState(() =>
     create(SellerSchema, {
@@ -79,19 +119,18 @@ function Fields({
   const address = draft.address ?? create(PostalAddressSchema);
   const bank = draft.bank ?? create(BankAccountSchema);
   function set(change: Partial<Seller>) {
-    if (saved) void onSaved(false);
+    if (saved) onEdit?.();
     setDraft((d) => create(SellerSchema, { ...d, ...change }));
   }
 
-  async function save(event: FormEvent) {
+  async function submit(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
     setError(undefined);
     try {
-      const client = createClient(SellerService, transport);
       const wanted = { ...draft, address: { ...address, lines: lines.split("\n") } };
-      await stepUp(() => client.saveSeller({ seller: wanted }));
-      await onSaved(true);
+      await stepUp(() => save(wanted));
+      await onSaved();
     } catch (e) {
       if (!(e instanceof StepUpCancelled)) setError(errorMessage(e));
     } finally {
@@ -100,19 +139,10 @@ function Fields({
   }
 
   return (
-    <form onSubmit={save} noValidate aria-label="Who sells">
+    <form onSubmit={submit} noValidate aria-label={label}>
       <fieldset disabled={!canManage} className="flex flex-col gap-5">
-        <legend className="sr-only">Who sells</legend>
-        {seller.id === "" ? (
-          <Notice tone="info">
-            This is what the setup asked. Put the postcode and the city into their own fields, look
-            through the rest, and save it.
-          </Notice>
-        ) : (
-          <p className="text-sm text-fg-muted">
-            Saved {formatTime(seller.updatedAt)}. An invoice keeps what was right on its day.
-          </p>
-        )}
+        <legend className="sr-only">{label}</legend>
+        {above}
         <div className="grid items-start gap-3 sm:grid-cols-2">
           <Field
             label="Legal name"
@@ -254,13 +284,19 @@ function Fields({
             ))}
           </SelectField>
         </div>
+        {below}
         {error && <Notice tone="danger">{error}</Notice>}
         {saved && <Notice tone="success">Saved.</Notice>}
         {canManage && (
-          <div>
+          <div className="flex flex-wrap gap-2">
             <Button type="submit" variant="primary" busy={busy}>
-              Save who sells
+              {button}
             </Button>
+            {onCancel && (
+              <Button disabled={busy} onClick={onCancel}>
+                Cancel
+              </Button>
+            )}
           </div>
         )}
       </fieldset>

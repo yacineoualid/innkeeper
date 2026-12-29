@@ -195,6 +195,7 @@ type hotel struct {
 	keys map[string]string
 	// routes are what there is beside the API.
 	routes map[string]http.Handler
+	all    *services
 	// node and place are where projects and their backups are.
 	node, place uuid.UUID
 	keyring     *secrets.Keyring
@@ -354,7 +355,7 @@ func newHotel(t *testing.T) (h *hotel, annas, berts, berts2 things) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h.routes = all.routes()
+	h.routes, h.all = all.routes(), all
 	people, err := identity.New(h.st, identity.Config{PublicURL: o.publicURL}, log)
 	if err != nil {
 		t.Fatal(err)

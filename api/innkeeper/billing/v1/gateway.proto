@@ -60,7 +60,10 @@ service GatewayService {
   }
 }
 
-message ReadGatewayRequest {}
+message ReadGatewayRequest {
+  // Whose; empty for the first firm of the host.
+  string seller_id = 1 [(innkeeper.options.v1.names) = NAMES_SELLER];
+}
 
 // Gateway is an account with a payment service. Nobody can read the secret key again.
 message Gateway {
@@ -159,30 +162,43 @@ message ConnectGatewayRequest {
   string public_key = 2;
   // A restricted one, such as "rk_live_…".
   string secret_key = 3;
+  // Whose; empty for the first firm of the host.
+  string seller_id = 4 [(innkeeper.options.v1.names) = NAMES_SELLER];
 }
 
 message ConnectGatewayResponse {
   Gateway gateway = 1;
 }
 
-message CheckGatewayRequest {}
+message CheckGatewayRequest {
+  // Whose; empty for the first firm of the host.
+  string seller_id = 1 [(innkeeper.options.v1.names) = NAMES_SELLER];
+}
 
 message CheckGatewayResponse {
   Gateway gateway = 1;
 }
 
-message AskGatewayRequest {}
+message AskGatewayRequest {
+  // Whose; empty for the first firm of the host.
+  string seller_id = 1 [(innkeeper.options.v1.names) = NAMES_SELLER];
+}
 
 message AskGatewayResponse {}
 
 message SetTrialCustomerRequest {
   // Empty for nobody.
-  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  // Without a customer: whose. Empty for the first firm of the host.
+  string seller_id = 2 [(innkeeper.options.v1.names) = NAMES_SELLER];
 }
 
 message SetTrialCustomerResponse {}
 
-message ReadGatewayMoneyRequest {}
+message ReadGatewayMoneyRequest {
+  // Whose; empty for the first firm of the host.
+  string seller_id = 1 [(innkeeper.options.v1.names) = NAMES_SELLER];
+}
 
 // GatewayBalance is what the service has in a currency.
 message GatewayBalance {
@@ -256,21 +272,29 @@ message ReadGatewayMoneyResponse {
 
 message SetUsTaxesRequest {
   bool on = 1;
+  // Whose; empty for the first firm of the host.
+  string seller_id = 2 [(innkeeper.options.v1.names) = NAMES_SELLER];
 }
 
 message SetUsTaxesResponse {}
 
 message PlaceLostPaymentRequest {
   // The service's name for it.
-  string payment_id = 1;
+  string payment_id = 1 [(innkeeper.options.v1.names) = NAMES_PART];
   // Empty for nobody: then it is off the list, and in no account.
-  string customer_id = 2 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string customer_id = 2 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
   // Empty for the bills that are due first.
-  string invoice_id = 3 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string invoice_id = 3 [(innkeeper.options.v1.names) = NAMES_INVOICE];
+  // Whose payment service it is; empty for that of whoever sells to the customer, and without one for
+  // that of the first firm of the host.
+  string seller_id = 4 [(innkeeper.options.v1.names) = NAMES_SELLER];
 }
 
 message PlaceLostPaymentResponse {}
 
-message DisconnectGatewayRequest {}
+message DisconnectGatewayRequest {
+  // Whose; empty for the first firm of the host.
+  string seller_id = 1 [(innkeeper.options.v1.names) = NAMES_SELLER];
+}
 
 message DisconnectGatewayResponse {}

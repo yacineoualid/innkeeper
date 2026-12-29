@@ -16,6 +16,7 @@ import (
 
 	billingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/billing/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
+	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/ledger"
 	"github.com/yacineoualid/innkeeper/internal/money"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
@@ -69,35 +70,24 @@ func (s *Service) ReadAccount(ctx context.Context, req *billingv1.ReadAccountReq
 	if err := form.Open(ctx, q); err != nil {
 		return nil, s.fail(ctx, "read an account", err)
 	}
-	out := &billingv1.ReadAccountResponse{}
-	seller, err := sellers.IDOf(ctx, q, customer)
+	seller, err := accountWith(ctx, q, customer)
 	if err != nil {
 		return nil, s.fail(ctx, "read who sells", err)
 	}
-	owed, err := q.OwedByCustomer(ctx, db.OwedByCustomerParams{SellerID: &seller, CustomerID: customer, Now: now})
-	if err != nil {
-		return nil, s.fail(ctx, "read what a customer owes", err)
+	out := &billingv1.ReadAccountResponse{}
+	if out.Balances, err = standing(ctx, q, seller, customer, now); err != nil {
+		return nil, s.fail(ctx, "read how a customer stands", err)
 	}
-	credit, err := q.CreditOfCustomer(ctx, db.CreditOfCustomerParams{SellerID: seller, CustomerID: customer})
+	others, err := q.OpenWithOthers(ctx, db.OpenWithOthersParams{SellerID: seller, CustomerID: customer})
 	if err != nil {
-		return nil, s.fail(ctx, "read a customer's credit", err)
+		return nil, s.fail(ctx, "read with whom else something is open", err)
 	}
-	byCurrency := map[string]*billingv1.Balance{}
-	balance := func(currency string) *billingv1.Balance {
-		b := byCurrency[currency]
-		if b == nil {
-			b = &billingv1.Balance{Owed: units(0, currency), Overdue: units(0, currency), Credit: units(0, currency)}
-			byCurrency[currency] = b
-			out.Balances = append(out.Balances, b)
+	for _, o := range others {
+		one := &billingv1.OtherAccount{SellerId: o.ID.String(), SellerName: o.Name}
+		if one.Balances, err = standing(ctx, q, o.ID, customer, now); err != nil {
+			return nil, s.fail(ctx, "read how a customer stands with another firm", err)
 		}
-		return b
-	}
-	for _, o := range owed {
-		b := balance(o.Currency)
-		b.Owed, b.Overdue = units(o.Owed, o.Currency), units(o.Overdue, o.Currency)
-	}
-	for _, c := range credit {
-		balance(c.Currency).Credit = units(c.Credit, c.Currency)
+		out.Others = append(out.Others, one)
 	}
 	moved, err := q.ListMovements(ctx, db.ListMovementsParams{SellerID: &seller, CustomerID: customer})
 	if err != nil {
@@ -119,6 +109,45 @@ func (s *Service) ReadAccount(ctx context.Context, req *billingv1.ReadAccountReq
 			one.InvoiceId, one.InvoiceNumber = m.InvoiceID.String(), numbers[m.InvoiceID]
 		}
 		out.Movements = append(out.Movements, one)
+	}
+	return out, nil
+}
+
+// accountWith is the firm whose account with a customer a call is about: the one that it names, or the one from
+// which they buy.
+func accountWith(ctx context.Context, q *db.Queries, customer uuid.UUID) (uuid.UUID, error) {
+	if id, ok := auth.SellerFrom(ctx); ok {
+		return id, nil
+	}
+	return sellers.IDOf(ctx, q, customer)
+}
+
+// standing is how a customer stands with a firm, one for each currency that they had something in.
+func standing(ctx context.Context, q *db.Queries, seller, customer uuid.UUID, now time.Time) (out []*billingv1.Balance, err error) {
+	owed, err := q.OwedByCustomer(ctx, db.OwedByCustomerParams{SellerID: &seller, CustomerID: customer, Now: now})
+	if err != nil {
+		return nil, err
+	}
+	credit, err := q.CreditOfCustomer(ctx, db.CreditOfCustomerParams{SellerID: seller, CustomerID: customer})
+	if err != nil {
+		return nil, err
+	}
+	byCurrency := map[string]*billingv1.Balance{}
+	balance := func(currency string) *billingv1.Balance {
+		b := byCurrency[currency]
+		if b == nil {
+			b = &billingv1.Balance{Owed: units(0, currency), Overdue: units(0, currency), Credit: units(0, currency)}
+			byCurrency[currency] = b
+			out = append(out, b)
+		}
+		return b
+	}
+	for _, o := range owed {
+		b := balance(o.Currency)
+		b.Owed, b.Overdue = units(o.Owed, o.Currency), units(o.Overdue, o.Currency)
+	}
+	for _, c := range credit {
+		balance(c.Currency).Credit = units(c.Credit, c.Currency)
 	}
 	return out, nil
 }
@@ -192,8 +221,11 @@ func (s *Service) RecordPayment(ctx context.Context, req *billingv1.RecordPaymen
 		if err != nil {
 			return err
 		}
-		seller, err := sellers.IDOf(ctx, q, customer)
+		seller, err := accountWith(ctx, q, customer)
 		if err != nil {
+			return err
+		}
+		if err := sellers.Theirs(ctx, q, seller, org); err != nil {
 			return err
 		}
 		all := map[string]string{"customer": org.Name, "amount": p.amount.String(), "method": string(p.where), "on": p.at.Format(time.DateOnly)}
@@ -375,8 +407,11 @@ func (s *Service) RecordRefund(ctx context.Context, req *billingv1.RecordRefundR
 		if err != nil {
 			return err
 		}
-		seller, err := sellers.IDOf(ctx, q, customer)
+		seller, err := accountWith(ctx, q, customer)
 		if err != nil {
+			return err
+		}
+		if err := sellers.Theirs(ctx, q, seller, org); err != nil {
 			return err
 		}
 		m := ledger.Movement{

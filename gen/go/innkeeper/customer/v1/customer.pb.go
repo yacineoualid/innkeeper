@@ -136,8 +136,10 @@ type Customer struct {
 	// The reseller who looks after it; empty for the host.
 	ResellerId string `protobuf:"bytes,9,opt,name=reseller_id,json=resellerId,proto3" json:"reseller_id,omitempty"`
 	// Whether it is a reseller itself, and how many customers it has then.
-	Reseller      bool  `protobuf:"varint,10,opt,name=reseller,proto3" json:"reseller,omitempty"`
-	Customers     int32 `protobuf:"varint,11,opt,name=customers,proto3" json:"customers,omitempty"`
+	Reseller  bool  `protobuf:"varint,10,opt,name=reseller,proto3" json:"reseller,omitempty"`
+	Customers int32 `protobuf:"varint,11,opt,name=customers,proto3" json:"customers,omitempty"`
+	// The firm that it buys from: the one that sells at its brand (ADR-0069).
+	SellerId      string `protobuf:"bytes,12,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -247,6 +249,13 @@ func (x *Customer) GetCustomers() int32 {
 		return x.Customers
 	}
 	return 0
+}
+
+func (x *Customer) GetSellerId() string {
+	if x != nil {
+		return x.SellerId
+	}
+	return ""
 }
 
 type SetCustomerKnownRequest struct {
@@ -2259,7 +2268,7 @@ const file_innkeeper_customer_v1_customer_proto_rawDesc = "" +
 	"\x06reason\x18\x03 \x01(\tR\x06reason\x125\n" +
 	"\bbegan_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\abeganAt\x123\n" +
 	"\aends_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x06endsAt\x12,\n" +
-	"\x04face\x18\x06 \x01(\v2\x18.innkeeper.brand.v1.FaceR\x04face\"\xe4\x02\n" +
+	"\x04face\x18\x06 \x01(\v2\x18.innkeeper.brand.v1.FaceR\x04face\"\x81\x03\n" +
 	"\bCustomer\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x129\n" +
@@ -2274,7 +2283,8 @@ const file_innkeeper_customer_v1_customer_proto_rawDesc = "" +
 	"resellerId\x12\x1a\n" +
 	"\breseller\x18\n" +
 	" \x01(\bR\breseller\x12\x1c\n" +
-	"\tcustomers\x18\v \x01(\x05R\tcustomers\"E\n" +
+	"\tcustomers\x18\v \x01(\x05R\tcustomers\x12\x1b\n" +
+	"\tseller_id\x18\f \x01(\tR\bsellerId\"E\n" +
 	"\x17SetCustomerKnownRequest\x12\x14\n" +
 	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\rR\x02id\x12\x14\n" +
 	"\x05known\x18\x02 \x01(\bR\x05known\"W\n" +
