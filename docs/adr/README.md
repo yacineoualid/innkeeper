@@ -64,6 +64,11 @@ Each significant technical choice is recorded here as a short ADR, so the reason
 | [0058](0058-the-numbers-the-exit-check-of-p3-and-v0.3.md) | The numbers, the exit check of P3, and v0.3 | Proposed (accepted with its merge) |
 | [0059](0059-what-is-in-real-archives.md) | What is in real archives: reports of the form, without names | Proposed |
 | [0060](0060-an-account-becomes-a-project.md) | An account becomes a project: the list, files in their places, databases, certificates, going live | Proposed |
+| [0061](0061-its-mail.md) | Its mail: mailboxes with their passwords, from archives and from any server | Proposed |
+| [0062](0062-ftp.md) | FTP with encryption | Proposed |
+| [0063](0063-from-a-running-server.md) | From a running server: a key, a queue, and what changes meanwhile | Proposed |
+| [0064](0064-the-switch.md) | The switch: comparing, the pause, leading on, the records, back again | Proposed |
+| [0065](0065-behind-whmcs.md) | Behind WHMCS: a small door for a program that sells what runs here | Proposed |
 
 ## Process
 
