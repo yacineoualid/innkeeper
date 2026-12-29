@@ -72,7 +72,8 @@ within() {
 phps() {
 	local p
 	for p in /usr/bin/php8.[2-4] /opt/remi/php8[2-4]/root/usr/bin/php; do
-		if [[ -x $p ]] && "$p" -m | grep -qx curl; then echo "$p"; fi
+		# Not with a pipe: grep -q leaves at the first match, and PHP fails if it still writes then.
+		if [[ -x $p ]] && "$p" -r 'exit(extension_loaded("curl") ? 0 : 1);'; then echo "$p"; fi
 	done
 }
 php=$(phps | tail -1)
