@@ -83,7 +83,8 @@ func (q *Queries) CountInvitations(ctx context.Context, arg CountInvitationsPara
 }
 
 const customersOf = `-- name: CustomersOf :many
-SELECT o.id, o.name, m.role, EXISTS (SELECT 1 FROM resellers r WHERE r.organization_id = o.id)::boolean AS reseller FROM memberships m
+SELECT o.id, o.name, m.role, EXISTS (SELECT 1 FROM resellers r WHERE r.organization_id = o.id)::boolean AS reseller,
+    EXISTS (SELECT 1 FROM reseller_stops s WHERE s.reseller_id = o.id)::boolean AS stopped FROM memberships m
 JOIN organizations o ON o.id = m.organization_id AND o.kind = 'customer'
 WHERE m.user_id = $1
 ORDER BY lower(o.name)
@@ -94,6 +95,7 @@ type CustomersOfRow struct {
 	Name     string
 	Role     string
 	Reseller bool
+	Stopped  bool
 }
 
 // The customers that a person is in.
@@ -111,6 +113,7 @@ func (q *Queries) CustomersOf(ctx context.Context, userID uuid.UUID) ([]Customer
 			&i.Name,
 			&i.Role,
 			&i.Reseller,
+			&i.Stopped,
 		); err != nil {
 			return nil, err
 		}

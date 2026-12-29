@@ -381,7 +381,7 @@ func (q *Queries) ListHostingAccounts(ctx context.Context, arg ListHostingAccoun
 
 const listSuspensions = `-- name: ListSuspensions :many
 SELECT s.account_id, s.kind, s.at, s.by, s.reason, s.ground, s.basis, s.because, s.found, s.for_good, COALESCE(u.name, '')::text AS by_name FROM suspensions s LEFT JOIN users u ON u.id = s.by
-WHERE s.account_id = ANY ($1::uuid[]) ORDER BY s.account_id, array_position(ARRAY['staff', 'reseller', 'fraud', 'elsewhere', 'unpaid', 'ended'], s.kind)
+WHERE s.account_id = ANY ($1::uuid[]) ORDER BY s.account_id, array_position(ARRAY['staff', 'above', 'reseller', 'fraud', 'elsewhere', 'unpaid', 'ended'], s.kind)
 `
 
 type ListSuspensionsRow struct {

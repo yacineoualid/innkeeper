@@ -385,6 +385,14 @@ func TestSuspendingFromTwoSides(t *testing.T) {
 	}
 	says(t, "the reseller lets go what the host stopped", goOn(a.rosa), connect.CodeFailedPrecondition, "your host has")
 	stop(a.rosa, "And a bill is open.")
+	// What stands still because of the reseller, only the staff let go on.
+	if err := a.svc.store.TxPgx(t.Context(), func(tx pgx.Tx, q *db.Queries) error {
+		_, err := a.svc.Suspend(t.Context(), tx, q, uuid.MustParse(shop), suspend.Above, "Ask your provider.", nil, time.Now())
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	is("because of the reseller", hosts, hostingv1.SuspensionKind_SUSPENSION_KIND_ABOVE, resellers)
 	if err := goOn(a.owner); err != nil {
 		t.Fatal(err)
 	}

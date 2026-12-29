@@ -158,10 +158,21 @@ func (s *Service) May(ctx context.Context, p *auth.Principal, in auth.Scope, per
 		if store.IsNotFound(err) {
 			return false, nil
 		}
-		return err == nil && auth.ResellerCan(role, permission), err
+		if err != nil || !auth.ResellerCan(role, permission) {
+			return false, err
+		}
+		return s.notStopped(ctx, in, permission)
 	case in.Customer != uuid.Nil:
 		r, err := q.RolesInCustomer(ctx, db.RolesInCustomerParams{CustomerID: in.Customer, UserID: p.UserID})
-		return err == nil && (auth.CustomerCan(r.InCustomer, permission) || auth.ResellerCan(r.InReseller, permission)), err
+		switch {
+		case err != nil:
+			return false, err
+		case auth.CustomerCan(r.InCustomer, permission):
+			return true, nil
+		case !auth.ResellerCan(r.InReseller, permission):
+			return false, nil
+		}
+		return s.notStopped(ctx, in, permission)
 	}
 	rows, err := q.RolesInProject(ctx, db.RolesInProjectParams{UserID: p.UserID, AccountID: in.Project})
 	if err != nil {
@@ -175,11 +186,50 @@ func (s *Service) May(ctx context.Context, p *auth.Principal, in auth.Scope, per
 		case "reseller":
 			can, goesOn = auth.ResellerCan, auth.ResellerWhileSuspended
 		}
-		if can(r.Role, permission) && (!r.Suspended || goesOn(permission, r.ByStaff)) {
-			return true, nil
+		if !can(r.Role, permission) || r.Suspended && !goesOn(permission, r.ByStaff) {
+			continue
 		}
+		if r.InWhat == "reseller" {
+			if ok, err := s.notStopped(ctx, in, permission); err != nil {
+				return false, err
+			} else if !ok {
+				continue
+			}
+		}
+		return true, nil
 	}
 	return false, nil
+}
+
+// notStopped reports whether the reseller of a scope may do something now: whether the host has not stopped
+// them, or lets them do it all the same.
+func (s *Service) notStopped(ctx context.Context, in auth.Scope, permission string) (bool, error) {
+	if auth.ResellerWhileStopped(permission) {
+		return true, nil
+	}
+	of, err := s.ResellerOf(ctx, in)
+	if err != nil || of == uuid.Nil {
+		return false, err
+	}
+	stopped, err := s.store.Queries().ResellerIsStopped(ctx, of)
+	return err == nil && !stopped, err
+}
+
+// Stopped implements auth.Access.
+func (s *Service) Stopped(ctx context.Context, p *auth.Principal, in auth.Scope, permission string) (bool, error) {
+	of, err := s.ResellerOf(ctx, in)
+	if err != nil || of == uuid.Nil {
+		return false, err
+	}
+	q := s.store.Queries()
+	role, err := q.RoleInReseller(ctx, db.RoleInResellerParams{ResellerID: of, UserID: p.UserID})
+	if store.IsNotFound(err) || err == nil && !auth.ResellerCan(role, permission) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return q.ResellerIsStopped(ctx, of)
 }
 
 // ResellerOf implements auth.Access.

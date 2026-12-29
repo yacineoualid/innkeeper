@@ -198,7 +198,7 @@ func (h authHandler) GetCurrentUser(ctx context.Context, _ *identityv1.GetCurren
 	for _, c := range in {
 		m := customerRole(c.ID, c.Name, c.Role)
 		if c.Reseller {
-			m.Reseller, m.ResellerPermissions = true, auth.ResellerPermissions(c.Role)
+			m.Reseller, m.ResellerPermissions, m.ResellerStopped = true, auth.ResellerPermissions(c.Role, c.Stopped), c.Stopped
 		}
 		out.Customers = append(out.Customers, m)
 	}

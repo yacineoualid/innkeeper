@@ -316,7 +316,8 @@ export function Suspended({ account }: { account: Account }) {
             {r.by && (
               <p className="mt-1 text-xs">
                 By {r.by}
-                {r.kind === SuspensionKind.RESELLER && ", for the reseller"}.
+                {r.kind === SuspensionKind.RESELLER && ", for the reseller"}
+                {r.kind === SuspensionKind.ABOVE && ", because of the reseller"}.
               </p>
             )}
           </div>

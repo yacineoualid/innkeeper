@@ -1940,6 +1940,14 @@ type ResellerPlan struct {
 	UpdatedAt     time.Time
 }
 
+type ResellerStop struct {
+	ResellerID uuid.UUID
+	Kind       string
+	At         time.Time
+	By         *uuid.UUID
+	Reason     string
+}
+
 type Restore struct {
 	ID        uuid.UUID
 	AccountID uuid.UUID

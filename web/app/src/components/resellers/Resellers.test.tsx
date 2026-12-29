@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { type ConnectRouter, createRouterTransport } from "@connectrpc/connect";
 import {
   AccountSchema,
@@ -51,6 +52,9 @@ import {
   ResellerPlanSchema,
   ResellerSchema,
   ResellerService,
+  type ResellerStop,
+  ResellerStopKind,
+  ResellerStopSchema,
   type ResumeAccountRequest,
   ResumeAccountResponseSchema,
   type SaveResellerPlanRequest,
@@ -81,6 +85,7 @@ import { expectAccessible, renderWithApi, signedIn } from "../test-utils.tsx";
 import { ResellerOverview } from "./ResellerOverview.tsx";
 import { ResellerPlans } from "./ResellerPlans.tsx";
 import { Resellers } from "./Resellers.tsx";
+import { StopReseller, Stops } from "./StopReseller.tsx";
 
 const GiB = 1024n ** 3n;
 
@@ -172,6 +177,7 @@ type Asked = {
   removed: RemoveAccountRequest[];
   moved: MoveProjectRequest[];
   brands: CreateBrandRequest[];
+  stopped: string[];
 };
 
 function show(
@@ -184,6 +190,7 @@ function show(
     problem = "",
     ownBrand = false,
     brands = [],
+    stops = [],
   }: {
     me?: MessageInitShape<typeof GetCurrentUserResponseSchema>;
     accounts?: (typeof shop)[];
@@ -192,6 +199,7 @@ function show(
     problem?: string;
     ownBrand?: boolean;
     brands?: Brand[];
+    stops?: ResellerStop[];
   } = {},
 ) {
   const asked: Asked = {
@@ -210,6 +218,7 @@ function show(
     removed: [],
     moved: [],
     brands: [],
+    stopped: [],
   };
   const services = ({ service }: ConnectRouter) => {
     signedIn(service, me);
@@ -290,7 +299,7 @@ function show(
     service(ResellerService, {
       readReseller: () => {
         const plan = create(ResellerPlanSchema, { ...agencyPlan, ownBrand });
-        const reseller = create(ResellerSchema, { ...agency, plan });
+        const reseller = create(ResellerSchema, { ...agency, plan, stops });
         return create(ReadResellerResponseSchema, { reseller, largest: medium });
       },
       listResellers: () => create(ListResellersResponseSchema, { resellers: [agency] }),
@@ -306,6 +315,22 @@ function show(
       setResellerPlan: (req) => {
         asked.set.push(req);
         return create(SetResellerPlanResponseSchema, {});
+      },
+      stopReseller: ({ id, reason }) => {
+        asked.stopped.push(`${id}: ${reason}`);
+        return {};
+      },
+      letResellerGoOn: ({ id }) => {
+        asked.stopped.push(`${id} goes on`);
+        return {};
+      },
+      suspendTheirProjects: ({ id, reason }) => {
+        asked.stopped.push(`below ${id}: ${reason}`);
+        return {};
+      },
+      letTheirProjectsGoOn: ({ id }) => {
+        asked.stopped.push(`below ${id} goes on`);
+        return {};
       },
       endReseller: ({ id }) => {
         asked.ended.push(id);
@@ -656,6 +681,80 @@ describe("resellers of an old server", () => {
       />,
     );
     expect(view.container).not.toHaveTextContent("Resellers over there");
+  });
+});
+
+describe("a reseller who is stopped", () => {
+  const stop = create(ResellerStopSchema, {
+    kind: ResellerStopKind.UNPAID,
+    at: timestampFromDate(new Date("2027-01-04T10:00:00Z")),
+    reason: "The bill 2026-7 is not paid.",
+  });
+
+  it("reads why, and that the sites go on", async () => {
+    const { view } = show(<ResellerOverview />, { me: rosa, stops: [stop] });
+    expect(await screen.findByText("The bill 2026-7 is not paid.")).toBeVisible();
+    expect(screen.getByText(/answer tickets, and change nothing/)).toBeVisible();
+    expect(screen.getByText(/sites of your customers are not touched/)).toBeVisible();
+    await expectAccessible(view.container);
+  });
+
+  it("reads that projects are suspended because of them", async () => {
+    show(
+      <Stops staff={false} reseller={create(ResellerSchema, { stops: [stop], suspended: 1 })} />,
+    );
+    expect(await screen.findByText(/suspended 1 project of your customers/)).toBeVisible();
+    expect(screen.queryByText(/not touched/)).toBeNull();
+  });
+
+  it("is stopped by the staff, with a reason", async () => {
+    const { asked } = show(<StopReseller reseller={agency} onChange={async () => undefined} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Stop them…" }));
+    const form = screen.getByRole("form", { name: "Stop Rosas Agency" });
+    expect(form).toHaveTextContent("The projects of their customers go on.");
+    const button = within(form).getByRole("button", { name: "Stop Rosas Agency" });
+    expect(button).toBeDisabled();
+    fireEvent.change(within(form).getByLabelText("Why"), { target: { value: "Call us." } });
+    fireEvent.click(button);
+    await waitFor(() => expect(asked.stopped).toEqual(["agency: Call us."]));
+    // As long as nobody stopped them, their customers are no matter.
+    expect(screen.queryByRole("button", { name: /Suspend the projects/ })).toBeNull();
+  });
+
+  it("has the projects of all customers suspended with one click, which says how many sites", async () => {
+    const reseller = create(ResellerSchema, {
+      ...agency,
+      customers: 12,
+      projects: 15,
+      sites: 23,
+      stops: [stop],
+    });
+    const { asked, view } = show(
+      <StopReseller reseller={reseller} onChange={async () => undefined} />,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: /Suspend the projects of their/ }));
+    const form = screen.getByRole("form", { name: "Suspend the projects below Rosas Agency" });
+    expect(form).toHaveTextContent("This stops 23 sites of 12 customers");
+    await expectAccessible(view.container);
+    fireEvent.change(within(form).getByLabelText("Why"), { target: { value: "Ask Rosa." } });
+    fireEvent.click(within(form).getByRole("button", { name: "Suspend 15 projects" }));
+    await waitFor(() => expect(asked.stopped).toEqual(["below agency: Ask Rosa."]));
+  });
+
+  it("goes on, and so do the projects", async () => {
+    const reseller = create(ResellerSchema, {
+      ...agency,
+      projects: 15,
+      suspended: 15,
+      stops: [{ ...stop, kind: ResellerStopKind.STAFF, by: "Olive" }],
+    });
+    const { asked } = show(<StopReseller reseller={reseller} onChange={async () => undefined} />);
+    expect(await screen.findByText(/by Olive/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: /Suspend the projects/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Let these projects go on" }));
+    await waitFor(() => expect(asked.stopped).toEqual(["below agency goes on"]));
+    fireEvent.click(screen.getByRole("button", { name: "Let them go on" }));
+    await waitFor(() => expect(asked.stopped).toContain("agency goes on"));
   });
 });
 

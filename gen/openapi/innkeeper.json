@@ -17528,7 +17528,7 @@
    },
    "SuspensionKind": {
     "type": "string",
-    "description": "SuspensionKind is what a reason is about.\n\n- SUSPENSION_KIND_STAFF: The staff wrote why.\n- SUSPENSION_KIND_UNPAID: A bill is not paid. It goes on with the payment.\n- SUSPENSION_KIND_ENDED: Its product has ended.\n- SUSPENSION_KIND_FRAUD: A bank says that the owner of the card did not pay. It goes on once the staff say so under Sales.\n- SUSPENSION_KIND_ELSEWHERE: The program in which it was sold says so. It goes on once that says so.\n- SUSPENSION_KIND_RESELLER: The reseller who looks after the customer wrote why. It goes on once they say so.",
+    "description": "SuspensionKind is what a reason is about.\n\n- SUSPENSION_KIND_STAFF: The staff wrote why.\n- SUSPENSION_KIND_UNPAID: A bill is not paid. It goes on with the payment.\n- SUSPENSION_KIND_ENDED: Its product has ended.\n- SUSPENSION_KIND_FRAUD: A bank says that the owner of the card did not pay. It goes on once the staff say so under Sales.\n- SUSPENSION_KIND_ELSEWHERE: The program in which it was sold says so. It goes on once that says so.\n- SUSPENSION_KIND_RESELLER: The reseller who looks after the customer wrote why. It goes on once they say so.\n- SUSPENSION_KIND_ABOVE: It stands still because of the reseller who looks after the customer, such as one who does not pay. The staff wrote why.",
     "enum": [
      "SUSPENSION_KIND_UNSPECIFIED",
      "SUSPENSION_KIND_STAFF",
@@ -17536,7 +17536,8 @@
      "SUSPENSION_KIND_ENDED",
      "SUSPENSION_KIND_FRAUD",
      "SUSPENSION_KIND_ELSEWHERE",
-     "SUSPENSION_KIND_RESELLER"
+     "SUSPENSION_KIND_RESELLER",
+     "SUSPENSION_KIND_ABOVE"
     ]
    },
    "SuspensionReason": {

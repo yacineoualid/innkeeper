@@ -13,6 +13,7 @@ import { StepUpCancelled } from "../../lib/stepup.ts";
 import { useStepUp } from "../StepUp.tsx";
 import { Given, GivingMeans, useGive } from "./GiveCustomers.tsx";
 import { Numbers } from "./Numbers.tsx";
+import { StopReseller, Stops } from "./StopReseller.tsx";
 
 /**
  * On a customer's page for the staff: who looks after them, or whom they look after (ADR-0068).
@@ -305,6 +306,17 @@ function IsReseller({
           </form>
         )}
         {error && <Notice tone="danger">{error}</Notice>}
+        {may.data?.reseller &&
+          (canManage ? (
+            <div className="border-t border-line pt-4">
+              <StopReseller
+                reseller={may.data.reseller}
+                onChange={() => Promise.all([may.refetch(), onChange()])}
+              />
+            </div>
+          ) : (
+            <Stops reseller={may.data.reseller} staff />
+          ))}
         {canManage && (
           <div className="flex flex-col gap-3 border-t border-line pt-4">
             {customer.customers > 0 ? (

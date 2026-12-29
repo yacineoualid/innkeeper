@@ -179,7 +179,7 @@ func (s *Service) goOn(ctx context.Context, tx pgx.Tx, q *db.Queries, id uuid.UU
 	case elsewhere && (len(reasons) == 1 || unpaid && len(reasons) == 2):
 		return false, false, errStillElsewhere
 	}
-	for _, k := range []suspend.Kind{suspend.Staff, suspend.Fraud, suspend.Ended} {
+	for _, k := range []suspend.Kind{suspend.Staff, suspend.Above, suspend.Fraud, suspend.Ended} {
 		if reasons[k].Reason == "" {
 			continue
 		}
@@ -285,5 +285,5 @@ func suspensionOf(rows []db.ListSuspensionsRow) *hostingv1.Suspension {
 var suspensionKinds = map[suspend.Kind]hostingv1.SuspensionKind{
 	suspend.Staff: hostingv1.SuspensionKind_SUSPENSION_KIND_STAFF, suspend.Unpaid: hostingv1.SuspensionKind_SUSPENSION_KIND_UNPAID, suspend.Ended: hostingv1.SuspensionKind_SUSPENSION_KIND_ENDED,
 	suspend.Fraud: hostingv1.SuspensionKind_SUSPENSION_KIND_FRAUD, suspend.Elsewhere: hostingv1.SuspensionKind_SUSPENSION_KIND_ELSEWHERE,
-	suspend.Reseller: hostingv1.SuspensionKind_SUSPENSION_KIND_RESELLER,
+	suspend.Reseller: hostingv1.SuspensionKind_SUSPENSION_KIND_RESELLER, suspend.Above: hostingv1.SuspensionKind_SUSPENSION_KIND_ABOVE,
 }

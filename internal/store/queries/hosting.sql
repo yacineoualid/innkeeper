@@ -79,7 +79,7 @@ DELETE FROM suspensions WHERE account_id = @account_id AND kind = @kind;
 -- name: ListSuspensions :many
 -- Why projects are suspended, what people should read first at the top.
 SELECT sqlc.embed(s), COALESCE(u.name, '')::text AS by_name FROM suspensions s LEFT JOIN users u ON u.id = s.by
-WHERE s.account_id = ANY (@account_ids::uuid[]) ORDER BY s.account_id, array_position(ARRAY['staff', 'reseller', 'fraud', 'elsewhere', 'unpaid', 'ended'], s.kind);
+WHERE s.account_id = ANY (@account_ids::uuid[]) ORDER BY s.account_id, array_position(ARRAY['staff', 'above', 'reseller', 'fraud', 'elsewhere', 'unpaid', 'ended'], s.kind);
 
 -- name: ResellersReasonsToStaff :exec
 -- Projects that come from a reseller to the host stay suspended for what the reseller wrote, and it

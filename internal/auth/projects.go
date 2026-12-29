@@ -54,6 +54,9 @@ type Access interface {
 	// Suspended reports whether a project is suspended (ADR-0044). May says no to
 	// those who are not on the staff, but for seeing it.
 	Suspended(ctx context.Context, in Scope) (bool, error)
+	// Stopped reports whether a permission is kept from p only because the host has stopped the reseller
+	// for whom they work (ADR-0068). May says no then.
+	Stopped(ctx context.Context, p *Principal, in Scope, permission string) (bool, error)
 	// Still reports whether what p has open somewhere may go on: p's session is
 	// still good, and May as of now.
 	Still(ctx context.Context, p *Principal, in Scope, permission string) (bool, error)
@@ -119,6 +122,9 @@ func (StaffOnly) ResellerOf(context.Context, Scope) (uuid.UUID, error) { return 
 // Suspended implements Access: staff can do everything in any project.
 func (StaffOnly) Suspended(context.Context, Scope) (bool, error) { return false, nil }
 
+// Stopped implements Access: nobody is.
+func (StaffOnly) Stopped(context.Context, *Principal, Scope, string) (bool, error) { return false, nil }
+
 // Still implements Access.
 func (StaffOnly) Still(_ context.Context, p *Principal, _ Scope, permission string) (bool, error) {
 	return p.Can(permission), nil
@@ -127,7 +133,9 @@ func (StaffOnly) Still(_ context.Context, p *Principal, _ Scope, permission stri
 var (
 	errNotYours = connect.NewError(connect.CodeNotFound, "there is no such thing, or it is not yours")
 	errNotRole  = connect.NewError(connect.CodePermissionDenied, "your role does not allow this")
-	errStopped  = connect.NewError(connect.CodeFailedPrecondition, "the project is suspended: until your host lets it go on, you can look at it and change nothing")
+	// ErrResellerStopped is for the people of a reseller whom the host has stopped.
+	ErrResellerStopped = connect.NewError(connect.CodeFailedPrecondition, "your host has stopped this for now: you can look at everything and answer tickets, and change nothing. The overview says why")
+	errStopped         = connect.NewError(connect.CodeFailedPrecondition, "the project is suspended: until your host lets it go on, you can look at it and change nothing")
 )
 
 // named is a thing that a request names.
@@ -266,9 +274,16 @@ func (r Rule) inScope(ctx context.Context, a Access, p *Principal, m proto.Messa
 	for _, other := range more {
 		if ok, err := r.together(ctx, a, p, scope, other); err != nil {
 			return err
-		} else if !ok {
-			return refused
+		} else if ok {
+			continue
 		}
+		// p works for the reseller of the other one, whom the host has stopped.
+		if stopped, err := a.Stopped(ctx, p, other, r.Permission); err != nil {
+			return err
+		} else if stopped {
+			return ErrResellerStopped
+		}
+		return refused
 	}
 	if scope == (Scope{}) {
 		if own || r.Own {
@@ -288,6 +303,11 @@ func (r Rule) inScope(ctx context.Context, a Access, p *Principal, m proto.Messa
 		return err
 	} else if !ok {
 		return refused
+	}
+	if stopped, err := a.Stopped(ctx, p, scope, r.Permission); err != nil {
+		return err
+	} else if stopped {
+		return ErrResellerStopped
 	}
 	if stopped, err := a.Suspended(ctx, scope); err != nil {
 		return err

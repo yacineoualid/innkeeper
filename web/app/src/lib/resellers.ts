@@ -14,6 +14,7 @@ import { formatBytes } from "./nodes.ts";
 
 const count = (n: number, one: string, many: string) =>
   `${n.toLocaleString("en")} ${n === 1 ? one : many}`;
+export const howMany = count;
 
 /** A size without a fraction where it has none, such as "10 GiB". */
 export const size = (bytes: bigint) => formatBytes(bytes).replace(".0 ", " ");

@@ -2,11 +2,12 @@
 
 import { useQuery } from "@connectrpc/connect-query";
 import { ResellerService } from "@innkeeper/api";
-import { Card, EmptyState, Notice } from "@innkeeper/ui";
+import { Badge, Card, EmptyState, Notice } from "@innkeeper/ui";
 import { Link } from "@tanstack/react-router";
 import { Store } from "lucide-react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatDate } from "../../lib/format.ts";
+import { howMany } from "../../lib/resellers.ts";
 import { Numbers } from "./Numbers.tsx";
 
 /** The resellers, with what they have of what they may have, for the staff (ADR-0068). */
@@ -40,6 +41,16 @@ export function Resellers() {
                   {r.plan ? `Plan ${r.plan.name}` : "No plan yet"}
                   {r.since && ` · since ${formatDate(r.since)}`}
                 </p>
+                {(r.stops.length > 0 || r.suspended > 0) && (
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {r.stops.length > 0 && <Badge tone="warning">Stopped</Badge>}
+                    {r.suspended > 0 && (
+                      <Badge tone="danger">
+                        {howMany(r.suspended, "project", "projects")} below suspended
+                      </Badge>
+                    )}
+                  </div>
+                )}
               </div>
               <div className="text-sm">
                 <Numbers reseller={r} />

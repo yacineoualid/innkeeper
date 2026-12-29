@@ -112,6 +112,9 @@ func WithRoom(ctx context.Context, q *db.Queries, reseller *uuid.UUID, do func()
 	if err != nil {
 		return err
 	}
+	if Held(ctx) && before.Row.Stopped {
+		return forThem(ctx, q, *reseller, auth.ErrResellerStopped)
+	}
 	if err := do(); err != nil || !Held(ctx) {
 		return err
 	}
@@ -120,15 +123,21 @@ func WithRoom(ctx context.Context, q *db.Queries, reseller *uuid.UUID, do func()
 		return err
 	}
 	if err := after.Room(before); err != nil {
-		p, _ := auth.PrincipalFrom(ctx)
-		if _, lookup := q.RoleInReseller(ctx, db.RoleInResellerParams{ResellerID: *reseller, UserID: p.UserID}); store.IsNotFound(lookup) {
-			return errHostFull // what the reseller has is not for their customers to know
-		} else if lookup != nil {
-			return lookup
-		}
-		return err
+		return forThem(ctx, q, *reseller, err)
 	}
 	return nil
+}
+
+// forThem is why a reseller has no room, for the reseller's own people. What the reseller has is not for
+// their customers to know.
+func forThem(ctx context.Context, q *db.Queries, reseller uuid.UUID, why error) error {
+	p, _ := auth.PrincipalFrom(ctx)
+	if _, err := q.RoleInReseller(ctx, db.RoleInResellerParams{ResellerID: reseller, UserID: p.UserID}); store.IsNotFound(err) {
+		return errHostFull
+	} else if err != nil {
+		return err
+	}
+	return why
 }
 
 var errHostFull = connect.NewError(connect.CodeResourceExhausted, "your host has no room for this at the moment: ask them")

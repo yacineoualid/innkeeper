@@ -14,6 +14,8 @@ export interface Side {
   staff: boolean;
   /** What they may do for the customers whom they look after. */
   can: (permission: PermissionName) => boolean;
+  /** Whether the host has stopped the reseller: then they change nothing (ADR-0068, decision 14). */
+  stopped: boolean;
 }
 
 /** The resellers whose people somebody is one of. Whoever looks as a customer is only that. */
@@ -49,6 +51,7 @@ export function useSide(): Side & { choose: (id: string) => void } {
       // Nobody else sees the console.
       staff: true,
       can: (permission) => can(me, permission),
+      stopped: false,
       choose,
     };
   }
@@ -57,6 +60,7 @@ export function useSide(): Side & { choose: (id: string) => void } {
     name: reseller.name,
     staff: false,
     can: (permission) => reseller.resellerPermissions.includes(permission),
+    stopped: reseller.resellerStopped,
     choose,
   };
 }

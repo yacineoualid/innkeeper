@@ -47,6 +47,9 @@ JOIN organizations c ON c.id = a.customer_id
 JOIN memberships m ON m.organization_id = c.reseller_id AND m.user_id = @user_id
 WHERE a.id = @account_id;
 
+-- name: ResellerIsStopped :one
+SELECT EXISTS (SELECT 1 FROM reseller_stops WHERE reseller_id = @reseller_id)::boolean;
+
 -- name: SuspendedByStaff :one
 -- Whether the staff, or the reseller who looks after its customer, have a reason of their own to keep
 -- a project suspended, or a bank warned them of its customer.
