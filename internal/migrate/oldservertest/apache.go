@@ -3,11 +3,14 @@
 package oldservertest
 
 import (
+	"fmt"
+	"math/rand/v2"
 	"net"
 	"os"
 	"os/exec"
 	"os/user"
 	"path/filepath"
+	"strconv"
 	"testing"
 	"time"
 )
@@ -86,12 +89,22 @@ func (w *World) StartWeb(t testing.TB) {
 	}
 }
 
+// free returns an address at which nobody listens, for a server that starts later. Its port is
+// below those that the kernel hands out: one of them could be a connection's by then.
 func free(t testing.TB) string {
 	t.Helper()
-	l, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
+	first := 32768
+	if b, err := os.ReadFile("/proc/sys/net/ipv4/ip_local_port_range"); err == nil {
+		_, _ = fmt.Sscan(string(b), &first)
 	}
-	defer func() { _ = l.Close() }()
-	return l.Addr().String()
+	first = max(first, 12_000)
+	for range 100 {
+		address := net.JoinHostPort("127.0.0.1", strconv.Itoa(first-1-rand.IntN(10_000))) //nolint:gosec // nothing here is secret
+		if l, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", address); err == nil {
+			_ = l.Close()
+			return address
+		}
+	}
+	t.Fatal("no port is free")
+	return ""
 }
