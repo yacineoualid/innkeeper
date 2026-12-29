@@ -440,3 +440,11 @@ func (s *Service) Connected() int {
 	defer s.conns.mu.Unlock()
 	return len(s.conns.conns)
 }
+
+// IsConnected reports whether the agent of a server is connected now.
+func (s *Service) IsConnected(node uuid.UUID) bool {
+	s.conns.mu.Lock()
+	defer s.conns.mu.Unlock()
+	_, there := s.conns.conns[node]
+	return there
+}
