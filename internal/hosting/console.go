@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"net/netip"
+	"slices"
 	"strconv"
 	"time"
 
@@ -112,6 +113,24 @@ func (h handler) ListAccounts(ctx context.Context, req *hostingv1.ListAccountsRe
 // projectsOf is ListAccounts for somebody who is not on the staff: the
 // projects that they are let into, and nothing about the servers.
 func (s *Service) projectsOf(ctx context.Context, q *db.Queries, p *auth.Principal, of *uuid.UUID) (*hostingv1.ListAccountsResponse, error) {
+	rows, err := projectsSeenBy(ctx, q, p, of)
+	if err != nil {
+		return nil, s.fail(ctx, "list somebody's projects", err)
+	}
+	why, err := suspensionsOf(ctx, q, rows)
+	if err != nil {
+		return nil, s.fail(ctx, "read why projects are suspended", err)
+	}
+	res := &hostingv1.ListAccountsResponse{Accounts: make([]*hostingv1.Account, len(rows))}
+	for i, r := range rows {
+		res.Accounts[i] = accountMessage(r, p, why[r.ID])
+	}
+	return res, nil
+}
+
+// projectsSeenBy are the projects of somebody who is not of the staff: those of their customers, and those
+// that they are let into, or those below a reseller.
+func projectsSeenBy(ctx context.Context, q *db.Queries, p *auth.Principal, of *uuid.UUID) ([]db.ListHostingAccountsRow, error) {
 	// Those of a reseller's customers, if that was asked: whether they may was checked before.
 	params := db.ListHostingAccountsParams{Person: p.UserID, OnlyTheirs: of == nil, ResellerID: of}
 	customer, project, placed := p.Place()
@@ -123,21 +142,12 @@ func (s *Service) projectsOf(ctx context.Context, q *db.Queries, p *auth.Princip
 		}
 	}
 	rows, err := q.ListHostingAccounts(ctx, params)
-	if err != nil {
-		return nil, s.fail(ctx, "list somebody's projects", err)
+	if err != nil || !placed || project == uuid.Nil {
+		return rows, err
 	}
-	why, err := suspensionsOf(ctx, q, rows)
-	if err != nil {
-		return nil, s.fail(ctx, "read why projects are suspended", err)
-	}
-	res := &hostingv1.ListAccountsResponse{Accounts: make([]*hostingv1.Account, 0, len(rows))}
-	for _, r := range rows {
-		if placed && project != uuid.Nil && (r.CustomerID == nil && customer != uuid.Nil || r.CustomerID != nil && *r.CustomerID != customer) {
-			continue // it is somebody else's by now
-		}
-		res.Accounts = append(res.Accounts, accountMessage(r, p, why[r.ID]))
-	}
-	return res, nil
+	return slices.DeleteFunc(rows, func(r db.ListHostingAccountsRow) bool {
+		return r.CustomerID == nil && customer != uuid.Nil || r.CustomerID != nil && *r.CustomerID != customer // it is somebody else's by now
+	}), nil
 }
 
 func (h handler) CreateAccount(ctx context.Context, req *hostingv1.CreateAccountRequest) (*hostingv1.CreateAccountResponse, error) {

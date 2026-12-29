@@ -20,6 +20,17 @@ service ZoneService {
       get: "/projects/{project_id}/zones"
     };
   }
+  // ListAllZones returns the zones of all projects that the caller sees, by name. It is for whoever has
+  // many, and changes the same in several of them (ADR-0068, decision 23).
+  rpc ListAllZones(ListAllZonesRequest) returns (ListAllZonesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+    option (innkeeper.options.v1.own) = true;
+    option (innkeeper.options.v1.program) = {
+      area: "dns"
+      get: "/zones"
+    };
+  }
   // GetZone returns a zone with its records.
   rpc GetZone(GetZoneRequest) returns (GetZoneResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
@@ -87,6 +98,15 @@ service ZoneService {
     option (innkeeper.options.v1.program) = {
       area: "dns"
       delete: "/zones/{zone_id}/records"
+    };
+  }
+  // ChangeRecords changes one thing in a zone, whatever else is in it, so that the same request fits
+  // many zones. With try, it only says what would change.
+  rpc ChangeRecords(ChangeRecordsRequest) returns (ChangeRecordsResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "dns"
+      post: "/zones/{zone_id}/change"
     };
   }
   // ListZoneVersions returns the versions that are kept, the newest first.
@@ -433,6 +453,75 @@ message RemoveRecordResponse {
   Zone zone = 1;
   // How many there were.
   uint32 removed = 2;
+}
+
+message ListAllZonesRequest {
+  // Those of the customers of this reseller. Empty for all that the caller sees.
+  string reseller_id = 1 [(innkeeper.options.v1.names) = NAMES_RESELLER];
+}
+
+message ListAllZonesResponse {
+  repeated ZoneOfProject zones = 1;
+}
+
+// ZoneOfProject is a zone, and whose it is.
+message ZoneOfProject {
+  string id = 1;
+  string name = 2;
+  // The newest version's number.
+  uint32 version = 3;
+  uint32 records = 4;
+  ZoneUse use = 5;
+  // Where the domain itself leads, by its own records: IPv4 addresses first.
+  repeated string addresses = 6;
+  string project_id = 7;
+  string project_name = 8;
+  // Empty for a project of nobody.
+  string customer_id = 9;
+  string customer_name = 10;
+  // The caller may change it.
+  bool can_change = 11;
+}
+
+message ChangeRecordsRequest {
+  string zone_id = 1 [(innkeeper.options.v1.names) = NAMES_ZONE];
+  oneof change {
+    // Another address in the place of one, wherever it stands.
+    NewAddress address = 2;
+    // The only record of its name and type from then on. Without a ttl, it gets that of the one before.
+    Record set = 3;
+    // One beside those that are there. If it is there already, nothing changes.
+    Record add = 4;
+    // Records that go. If there are none, nothing changes.
+    RecordsToRemove remove = 5;
+    // The version that a change made. All is as before it. Aborted if somebody has changed the zone since.
+    uint32 take_back = 6;
+  }
+  // Nothing is saved.
+  bool try = 7;
+}
+
+// NewAddress is for a server that moves. It is about A and AAAA records, and about the texts that say who
+// may send mail for a domain (SPF).
+message NewAddress {
+  string from = 1;
+  // Of the same kind: IPv4 for IPv4, or IPv6 for IPv6.
+  string to = 2;
+}
+
+message RecordsToRemove {
+  // As in RemoveRecordRequest.
+  string name = 1;
+  string type = 2;
+  // Empty for all of that name and type.
+  string data = 3;
+}
+
+message ChangeRecordsResponse {
+  Zone zone = 1;
+  // What was taken out, and what came in its place. Both are empty if nothing changed.
+  repeated Record gone = 2;
+  repeated Record come = 3;
 }
 
 message ListZoneVersionsRequest {

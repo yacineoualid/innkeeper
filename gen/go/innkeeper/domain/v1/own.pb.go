@@ -262,9 +262,11 @@ type OwnDomain struct {
 	// When it goes back to its registry, as they withdrew from it. Unset if it does not.
 	GoesBackAt *timestamppb.Timestamp `protobuf:"bytes,29,opt,name=goes_back_at,json=goesBackAt,proto3" json:"goes_back_at,omitempty"`
 	// It moves here from another registrar. Unset for any other, and once it is here.
-	Move          *DomainMove `protobuf:"bytes,30,opt,name=move,proto3" json:"move,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Move *DomainMove `protobuf:"bytes,30,opt,name=move,proto3" json:"move,omitempty"`
+	// Its contract (innkeeper.sales.v1.Subscription), which can be ended. Empty if it has ended.
+	SubscriptionId string `protobuf:"bytes,31,opt,name=subscription_id,json=subscriptionId,proto3" json:"subscription_id,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *OwnDomain) Reset() {
@@ -505,6 +507,13 @@ func (x *OwnDomain) GetMove() *DomainMove {
 		return x.Move
 	}
 	return nil
+}
+
+func (x *OwnDomain) GetSubscriptionId() string {
+	if x != nil {
+		return x.SubscriptionId
+	}
+	return ""
 }
 
 type ListOwnDomainsRequest struct {
@@ -1460,7 +1469,7 @@ const file_innkeeper_domain_v1_own_proto_rawDesc = "" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12!\n" +
 	"\fproject_name\x18\x02 \x01(\tR\vprojectName\x12!\n" +
-	"\fname_servers\x18\x03 \x03(\tR\vnameServers\"\x8c\v\n" +
+	"\fname_servers\x18\x03 \x03(\tR\vnameServers\"\xb5\v\n" +
 	"\tOwnDomain\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x129\n" +
@@ -1498,7 +1507,8 @@ const file_innkeeper_domain_v1_own_proto_rawDesc = "" +
 	"comes_back\x18\x1c \x01(\bR\tcomesBack\x12<\n" +
 	"\fgoes_back_at\x18\x1d \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"goesBackAt\x123\n" +
-	"\x04move\x18\x1e \x01(\v2\x1f.innkeeper.domain.v1.DomainMoveR\x04move\">\n" +
+	"\x04move\x18\x1e \x01(\v2\x1f.innkeeper.domain.v1.DomainMoveR\x04move\x12'\n" +
+	"\x0fsubscription_id\x18\x1f \x01(\tR\x0esubscriptionId\">\n" +
 	"\x15ListOwnDomainsRequest\x12%\n" +
 	"\vcustomer_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\rR\n" +
 	"customerId\"R\n" +

@@ -10722,6 +10722,65 @@
     }
    }
   },
+  "/zones": {
+   "get": {
+    "operationId": "listAllZones",
+    "tags": [
+     "DNS"
+    ],
+    "summary": "Returns the zones of all projects that the caller sees, by name",
+    "description": "It is for whoever has many, and changes the same in several of them.",
+    "x-innkeeper-needs": {
+     "area": "dns",
+     "level": "see",
+     "for": [
+      "host",
+      "customer",
+      "project"
+     ]
+    },
+    "parameters": [
+     {
+      "name": "resellerId",
+      "in": "query",
+      "description": "Those of the customers of this reseller. Empty for all that the caller sees.",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "zones": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/ZoneOfProject"
+           }
+          }
+         }
+        }
+       }
+      },
+      "description": "It was done."
+     },
+     "default": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      },
+      "description": "It was not done."
+     }
+    }
+   }
+  },
   "/zones/{zoneId}": {
    "delete": {
     "operationId": "removeZone",
@@ -10837,6 +10896,120 @@
            "description": "Records that Innkeeper adds by itself, for the sites whose domains are in the zone. They follow the sites, and are in no version.",
            "items": {
             "$ref": "#/components/schemas/SiteRecord"
+           }
+          },
+          "zone": {
+           "$ref": "#/components/schemas/Zone"
+          }
+         }
+        }
+       }
+      },
+      "description": "It was done."
+     },
+     "default": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      },
+      "description": "It was not done."
+     }
+    }
+   }
+  },
+  "/zones/{zoneId}/change": {
+   "post": {
+    "operationId": "changeRecords",
+    "tags": [
+     "DNS"
+    ],
+    "summary": "Changes one thing in a zone, whatever else is in it, so that the same request fits many zones",
+    "description": "With try, it only says what would change.",
+    "x-innkeeper-needs": {
+     "area": "dns",
+     "level": "see and change",
+     "for": [
+      "host",
+      "customer",
+      "project"
+     ]
+    },
+    "parameters": [
+     {
+      "name": "zoneId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "description": "A text of your choice, a new one for each call. If the same comes again within a day, nothing is done twice, and the answer is that of the first.",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "add": {
+          "$ref": "#/components/schemas/Record",
+          "description": "One beside those that are there. If it is there already, nothing changes."
+         },
+         "address": {
+          "$ref": "#/components/schemas/NewAddress",
+          "description": "Another address in the place of one, wherever it stands."
+         },
+         "remove": {
+          "$ref": "#/components/schemas/RecordsToRemove",
+          "description": "Records that go. If there are none, nothing changes."
+         },
+         "set": {
+          "$ref": "#/components/schemas/Record",
+          "description": "The only record of its name and type from then on. Without a ttl, it gets that of the one before."
+         },
+         "takeBack": {
+          "type": "integer",
+          "format": "int64",
+          "description": "The version that a change made. All is as before it. aborted if somebody has changed the zone since.",
+          "minimum": 0
+         },
+         "try": {
+          "type": "boolean",
+          "description": "Nothing is saved."
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "come": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Record"
+           }
+          },
+          "gone": {
+           "type": "array",
+           "description": "What was taken out, and what came in its place. Both are empty if nothing changed.",
+           "items": {
+            "$ref": "#/components/schemas/Record"
            }
           },
           "zone": {
@@ -14496,6 +14669,19 @@
      }
     }
    },
+   "NewAddress": {
+    "type": "object",
+    "description": "NewAddress is for a server that moves. It is about A and AAAA records, and about the texts that say who may send mail for a domain (SPF).",
+    "properties": {
+     "from": {
+      "type": "string"
+     },
+     "to": {
+      "type": "string",
+      "description": "Of the same kind: IPv4 for IPv4, or IPv6 for IPv6."
+     }
+    }
+   },
    "Node": {
     "type": "object",
     "description": "Node is a server in the installation.",
@@ -15011,6 +15197,10 @@
       "type": "string",
       "format": "date-time",
       "description": "Until then, a move can be refused, as the domain is new. Unset if that is over, or if its registry has no such rule."
+     },
+     "subscriptionId": {
+      "type": "string",
+      "description": "Its contract (innkeeper.sales.v1.Subscription), which can be ended. Empty if it has ended."
      },
      "to": {
       "$ref": "#/components/schemas/DomainTarget",
@@ -16109,6 +16299,22 @@
      "type": {
       "type": "string",
       "description": "Such as \"A\" or \"MX\"."
+     }
+    }
+   },
+   "RecordsToRemove": {
+    "type": "object",
+    "properties": {
+     "data": {
+      "type": "string",
+      "description": "Empty for all of that name and type."
+     },
+     "name": {
+      "type": "string",
+      "description": "As in RemoveRecordRequest."
+     },
+     "type": {
+      "type": "string"
      }
     }
    },
@@ -18481,6 +18687,56 @@
       "type": "integer",
       "format": "int64",
       "description": "The newest version's number; the first is 1.",
+      "minimum": 0
+     }
+    }
+   },
+   "ZoneOfProject": {
+    "type": "object",
+    "description": "ZoneOfProject is a zone, and whose it is.",
+    "properties": {
+     "addresses": {
+      "type": "array",
+      "description": "Where the domain itself leads, by its own records: IPv4 addresses first.",
+      "items": {
+       "type": "string"
+      }
+     },
+     "canChange": {
+      "type": "boolean",
+      "description": "The caller may change it."
+     },
+     "customerId": {
+      "type": "string",
+      "description": "Empty for a project of nobody."
+     },
+     "customerName": {
+      "type": "string"
+     },
+     "id": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "projectId": {
+      "type": "string"
+     },
+     "projectName": {
+      "type": "string"
+     },
+     "records": {
+      "type": "integer",
+      "format": "int64",
+      "minimum": 0
+     },
+     "use": {
+      "$ref": "#/components/schemas/ZoneUse"
+     },
+     "version": {
+      "type": "integer",
+      "format": "int64",
+      "description": "The newest version's number.",
       "minimum": 0
      }
     }

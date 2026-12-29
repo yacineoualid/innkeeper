@@ -161,6 +161,8 @@ message OwnDomain {
   google.protobuf.Timestamp goes_back_at = 29;
   // It moves here from another registrar. Unset for any other, and once it is here.
   DomainMove move = 30;
+  // Its contract (innkeeper.sales.v1.Subscription), which can be ended. Empty if it has ended.
+  string subscription_id = 31;
 }
 
 message ListOwnDomainsRequest {

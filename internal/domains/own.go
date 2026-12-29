@@ -171,6 +171,9 @@ func (s *Service) ownMessage(r db.DomainsOfCustomerRow, c contract) *domainv1.Ow
 		return m
 	}
 	if c.ID == d.ID {
+		if c.ContractEndedAt == nil {
+			m.SubscriptionId = d.SubscriptionID.String()
+		}
 		m.Renewal, _ = decide(c.ContractsOfDomainsRow, c.unpaid, now)
 		switch {
 		case m.GetRenewal() == domainv1.DomainRenewal_DOMAIN_RENEWAL_ENDS:

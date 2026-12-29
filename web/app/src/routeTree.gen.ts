@@ -29,6 +29,7 @@ import { Route as ConsoleAskRouteImport } from './routes/console/ask'
 import { Route as ConsoleAuditRouteImport } from './routes/console/audit'
 import { Route as ConsoleBrandsRouteImport } from './routes/console/brands'
 import { Route as ConsoleCustomersRouteImport } from './routes/console/customers'
+import { Route as ConsoleDomainsRouteImport } from './routes/console/domains'
 import { Route as ConsoleGuardRouteImport } from './routes/console/guard'
 import { Route as ConsoleJobsRouteImport } from './routes/console/jobs'
 import { Route as ConsolePlansRouteImport } from './routes/console/plans'
@@ -42,6 +43,7 @@ import { Route as ConsoleStaffRouteImport } from './routes/console/staff'
 import { Route as ConsoleUpdatesRouteImport } from './routes/console/updates'
 import { Route as PanelIndexRouteImport } from './routes/panel/index'
 import { Route as PanelAccountRouteImport } from './routes/panel/account'
+import { Route as PanelDnsRouteImport } from './routes/panel/dns'
 import { Route as PanelNewsRouteImport } from './routes/panel/news'
 import { Route as PanelOrderRouteImport } from './routes/panel/order'
 import { Route as PanelPeopleRouteImport } from './routes/panel/people'
@@ -172,6 +174,11 @@ const ConsoleCustomersRoute = ConsoleCustomersRouteImport.update({
   path: '/customers',
   getParentRoute: () => ConsoleRouteRoute,
 } as any)
+const ConsoleDomainsRoute = ConsoleDomainsRouteImport.update({
+  id: '/domains',
+  path: '/domains',
+  getParentRoute: () => ConsoleRouteRoute,
+} as any)
 const ConsoleGuardRoute = ConsoleGuardRouteImport.update({
   id: '/guard',
   path: '/guard',
@@ -235,6 +242,11 @@ const PanelIndexRoute = PanelIndexRouteImport.update({
 const PanelAccountRoute = PanelAccountRouteImport.update({
   id: '/account',
   path: '/account',
+  getParentRoute: () => PanelRouteRoute,
+} as any)
+const PanelDnsRoute = PanelDnsRouteImport.update({
+  id: '/dns',
+  path: '/dns',
   getParentRoute: () => PanelRouteRoute,
 } as any)
 const PanelNewsRoute = PanelNewsRouteImport.update({
@@ -412,6 +424,7 @@ export interface FileRoutesByFullPath {
   '/console/audit': typeof ConsoleAuditRoute
   '/console/brands': typeof ConsoleBrandsRoute
   '/console/customers': typeof ConsoleCustomersRoute
+  '/console/domains': typeof ConsoleDomainsRoute
   '/console/guard': typeof ConsoleGuardRoute
   '/console/jobs': typeof ConsoleJobsRoute
   '/console/plans': typeof ConsolePlansRoute
@@ -424,6 +437,7 @@ export interface FileRoutesByFullPath {
   '/console/staff': typeof ConsoleStaffRoute
   '/console/updates': typeof ConsoleUpdatesRoute
   '/panel/account': typeof PanelAccountRoute
+  '/panel/dns': typeof PanelDnsRoute
   '/panel/news': typeof PanelNewsRoute
   '/panel/order': typeof PanelOrderRoute
   '/panel/people': typeof PanelPeopleRoute
@@ -474,6 +488,7 @@ export interface FileRoutesByTo {
   '/console/audit': typeof ConsoleAuditRoute
   '/console/brands': typeof ConsoleBrandsRoute
   '/console/customers': typeof ConsoleCustomersRoute
+  '/console/domains': typeof ConsoleDomainsRoute
   '/console/guard': typeof ConsoleGuardRoute
   '/console/jobs': typeof ConsoleJobsRoute
   '/console/plans': typeof ConsolePlansRoute
@@ -486,6 +501,7 @@ export interface FileRoutesByTo {
   '/console/staff': typeof ConsoleStaffRoute
   '/console/updates': typeof ConsoleUpdatesRoute
   '/panel/account': typeof PanelAccountRoute
+  '/panel/dns': typeof PanelDnsRoute
   '/panel/news': typeof PanelNewsRoute
   '/panel/order': typeof PanelOrderRoute
   '/panel/people': typeof PanelPeopleRoute
@@ -539,6 +555,7 @@ export interface FileRoutesById {
   '/console/audit': typeof ConsoleAuditRoute
   '/console/brands': typeof ConsoleBrandsRoute
   '/console/customers': typeof ConsoleCustomersRoute
+  '/console/domains': typeof ConsoleDomainsRoute
   '/console/guard': typeof ConsoleGuardRoute
   '/console/jobs': typeof ConsoleJobsRoute
   '/console/plans': typeof ConsolePlansRoute
@@ -551,6 +568,7 @@ export interface FileRoutesById {
   '/console/staff': typeof ConsoleStaffRoute
   '/console/updates': typeof ConsoleUpdatesRoute
   '/panel/account': typeof PanelAccountRoute
+  '/panel/dns': typeof PanelDnsRoute
   '/panel/news': typeof PanelNewsRoute
   '/panel/order': typeof PanelOrderRoute
   '/panel/people': typeof PanelPeopleRoute
@@ -605,6 +623,7 @@ export interface FileRouteTypes {
     | '/console/audit'
     | '/console/brands'
     | '/console/customers'
+    | '/console/domains'
     | '/console/guard'
     | '/console/jobs'
     | '/console/plans'
@@ -617,6 +636,7 @@ export interface FileRouteTypes {
     | '/console/staff'
     | '/console/updates'
     | '/panel/account'
+    | '/panel/dns'
     | '/panel/news'
     | '/panel/order'
     | '/panel/people'
@@ -667,6 +687,7 @@ export interface FileRouteTypes {
     | '/console/audit'
     | '/console/brands'
     | '/console/customers'
+    | '/console/domains'
     | '/console/guard'
     | '/console/jobs'
     | '/console/plans'
@@ -679,6 +700,7 @@ export interface FileRouteTypes {
     | '/console/staff'
     | '/console/updates'
     | '/panel/account'
+    | '/panel/dns'
     | '/panel/news'
     | '/panel/order'
     | '/panel/people'
@@ -731,6 +753,7 @@ export interface FileRouteTypes {
     | '/console/audit'
     | '/console/brands'
     | '/console/customers'
+    | '/console/domains'
     | '/console/guard'
     | '/console/jobs'
     | '/console/plans'
@@ -743,6 +766,7 @@ export interface FileRouteTypes {
     | '/console/staff'
     | '/console/updates'
     | '/panel/account'
+    | '/panel/dns'
     | '/panel/news'
     | '/panel/order'
     | '/panel/people'
@@ -934,6 +958,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ConsoleCustomersRouteImport
       parentRoute: typeof ConsoleRouteRoute
     }
+    '/console/domains': {
+      id: '/console/domains'
+      path: '/domains'
+      fullPath: '/console/domains'
+      preLoaderRoute: typeof ConsoleDomainsRouteImport
+      parentRoute: typeof ConsoleRouteRoute
+    }
     '/console/guard': {
       id: '/console/guard'
       path: '/guard'
@@ -1023,6 +1054,13 @@ declare module '@tanstack/react-router' {
       path: '/account'
       fullPath: '/panel/account'
       preLoaderRoute: typeof PanelAccountRouteImport
+      parentRoute: typeof PanelRouteRoute
+    }
+    '/panel/dns': {
+      id: '/panel/dns'
+      path: '/dns'
+      fullPath: '/panel/dns'
+      preLoaderRoute: typeof PanelDnsRouteImport
       parentRoute: typeof PanelRouteRoute
     }
     '/panel/news': {
@@ -1239,6 +1277,7 @@ interface ConsoleRouteRouteChildren {
   ConsoleAuditRoute: typeof ConsoleAuditRoute
   ConsoleBrandsRoute: typeof ConsoleBrandsRoute
   ConsoleCustomersRoute: typeof ConsoleCustomersRoute
+  ConsoleDomainsRoute: typeof ConsoleDomainsRoute
   ConsoleGuardRoute: typeof ConsoleGuardRoute
   ConsoleJobsRoute: typeof ConsoleJobsRoute
   ConsolePlansRoute: typeof ConsolePlansRoute
@@ -1276,6 +1315,7 @@ const ConsoleRouteRouteChildren: ConsoleRouteRouteChildren = {
   ConsoleAuditRoute: ConsoleAuditRoute,
   ConsoleBrandsRoute: ConsoleBrandsRoute,
   ConsoleCustomersRoute: ConsoleCustomersRoute,
+  ConsoleDomainsRoute: ConsoleDomainsRoute,
   ConsoleGuardRoute: ConsoleGuardRoute,
   ConsoleJobsRoute: ConsoleJobsRoute,
   ConsolePlansRoute: ConsolePlansRoute,
@@ -1313,6 +1353,7 @@ const ConsoleRouteRouteWithChildren = ConsoleRouteRoute._addFileChildren(
 
 interface PanelRouteRouteChildren {
   PanelAccountRoute: typeof PanelAccountRoute
+  PanelDnsRoute: typeof PanelDnsRoute
   PanelNewsRoute: typeof PanelNewsRoute
   PanelOrderRoute: typeof PanelOrderRoute
   PanelPeopleRoute: typeof PanelPeopleRoute
@@ -1331,6 +1372,7 @@ interface PanelRouteRouteChildren {
 
 const PanelRouteRouteChildren: PanelRouteRouteChildren = {
   PanelAccountRoute: PanelAccountRoute,
+  PanelDnsRoute: PanelDnsRoute,
   PanelNewsRoute: PanelNewsRoute,
   PanelOrderRoute: PanelOrderRoute,
   PanelPeopleRoute: PanelPeopleRoute,

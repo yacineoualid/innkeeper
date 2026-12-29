@@ -75,6 +75,29 @@ A site whose domain is in one of these domains needs no records: Innkeeper adds 
 
 If the domain already has an `A`, `AAAA` or `CNAME` record for the name, that one stays, such as one from the old provider while you still move the site. The domain's page then says that the name leads elsewhere. **Lead it here** takes the old record away, once you save.
 
+## The same change in many domains
+
+**Domains** in the console lists all domains whose DNS is here, of all projects. Your customers find theirs under *Domains → a page of its own*, and a reseller has one with the domains of their customers.
+
+1. Find them: by name, project or customer, or by the address to which they lead. Tick those that you mean, or all that are shown.
+2. Say what changes:
+
+   | What | What it does |
+   |---|---|
+   | **Another address** | Puts a new address in the place of an old one, wherever it stands: in `A` and `AAAA` records, and in the text that says who may send mail for the domain (SPF). A network such as `ip4:192.0.2.0/24` stays as it is. For a server that moves |
+   | **Set a record** | The record is the only one of its name and type from then on |
+   | **Add a record** | It comes beside those that are there |
+   | **Take a record out** | All of a name and type, or the one of them that says something |
+
+3. **See what changes.** The page shows for each domain which records go and which come, and in which nothing changes. If the change does not fit somewhere, such as beside a `CNAME`, it says so. Nothing is saved yet.
+4. **Change** them. Each domain gets a version of its own, with your name in its history.
+
+**Take it back** brings all of them back to what they were, as long as you are on the page. After that, each has the version before in its **History**. A domain that somebody has changed since then stays as it is, and the page says so.
+
+Keep the page open until it is done: it goes from domain to domain. If you leave it, those that it did not reach are as before.
+
+Records that Innkeeper adds for sites need none of that. They follow the server's address by themselves.
+
 ## All names below a domain
 
 A site can answer on `*.example.com`, so on every name below `example.com` that no other site has. Some apps and networks of WordPress sites want that.

@@ -283,6 +283,16 @@ You reach the same page from your own list, with **Holder and more**. What you c
 
 **DNSSEC follows by itself**: if somebody turns the signatures of the DNS off, or removes the DNS, Innkeeper takes the key from the registry. If they turn it on again, it brings the new one.
 
+### Several at once
+
+Whoever has two domains or more finds **Change several at once…** below the list. They tick the domains, and then
+
+- have them lead to other name servers, or to a project here,
+- lock or unlock them,
+- say that they are not renewed, or that they are after all.
+
+It goes from domain to domain, as each has to be asked for at the registrar. The page says for which ones it worked, and why it did not for the others. Those stay ticked, so that they can try again.
+
 ## What stays yours to do
 
 - **Answer your registrar.** If somebody complains about a domain of a customer of yours, such as for false pages or spam, the registrar writes to you and expects an answer soon. [Reports](reports.md) that reach you by yourself are in the console.

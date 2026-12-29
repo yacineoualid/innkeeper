@@ -14,6 +14,11 @@ FROM zones z JOIN zone_versions v ON v.zone_id = z.id AND v.number = z.version
 WHERE z.removed_at IS NULL AND (z.account_id = @account_id::uuid OR z.id = @id::uuid)
 ORDER BY z.name;
 
+-- name: ZonesOfProjects :many
+-- With the records of the newest version, by name.
+SELECT sqlc.embed(z), v.records FROM zones z JOIN zone_versions v ON v.zone_id = z.id AND v.number = z.version
+WHERE z.removed_at IS NULL AND z.account_id = ANY (@account_ids::uuid[]) ORDER BY z.name;
+
 -- name: GetZone :one
 SELECT * FROM zones WHERE id = @id;
 

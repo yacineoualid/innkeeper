@@ -28,6 +28,8 @@ const (
 const (
 	// ZoneServiceListZonesProcedure is the procedure name of the ZoneService's ListZones RPC.
 	ZoneServiceListZonesProcedure = "/innkeeper.hosting.v1.ZoneService/ListZones"
+	// ZoneServiceListAllZonesProcedure is the procedure name of the ZoneService's ListAllZones RPC.
+	ZoneServiceListAllZonesProcedure = "/innkeeper.hosting.v1.ZoneService/ListAllZones"
 	// ZoneServiceGetZoneProcedure is the procedure name of the ZoneService's GetZone RPC.
 	ZoneServiceGetZoneProcedure = "/innkeeper.hosting.v1.ZoneService/GetZone"
 	// ZoneServiceFindRecordsProcedure is the procedure name of the ZoneService's FindRecords RPC.
@@ -46,6 +48,8 @@ const (
 	ZoneServiceAddRecordProcedure = "/innkeeper.hosting.v1.ZoneService/AddRecord"
 	// ZoneServiceRemoveRecordProcedure is the procedure name of the ZoneService's RemoveRecord RPC.
 	ZoneServiceRemoveRecordProcedure = "/innkeeper.hosting.v1.ZoneService/RemoveRecord"
+	// ZoneServiceChangeRecordsProcedure is the procedure name of the ZoneService's ChangeRecords RPC.
+	ZoneServiceChangeRecordsProcedure = "/innkeeper.hosting.v1.ZoneService/ChangeRecords"
 	// ZoneServiceListZoneVersionsProcedure is the procedure name of the ZoneService's ListZoneVersions
 	// RPC.
 	ZoneServiceListZoneVersionsProcedure = "/innkeeper.hosting.v1.ZoneService/ListZoneVersions"
@@ -67,6 +71,14 @@ var (
 			StreamType:       connect.StreamTypeUnary,
 			Schema:           v1.File_innkeeper_hosting_v1_zones_proto.Services().ByName("ZoneService").Methods().ByName("ListZones"),
 			Procedure:        ZoneServiceListZonesProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
+	zoneServiceListAllZonesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_hosting_v1_zones_proto.Services().ByName("ZoneService").Methods().ByName("ListAllZones"),
+			Procedure:        ZoneServiceListAllZonesProcedure,
 			IdempotencyLevel: connect.IdempotencyNoSideEffects,
 		}
 	})
@@ -136,6 +148,13 @@ var (
 			Procedure:  ZoneServiceRemoveRecordProcedure,
 		}
 	})
+	zoneServiceChangeRecordsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_hosting_v1_zones_proto.Services().ByName("ZoneService").Methods().ByName("ChangeRecords"),
+			Procedure:  ZoneServiceChangeRecordsProcedure,
+		}
+	})
 	zoneServiceListZoneVersionsSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType:       connect.StreamTypeUnary,
@@ -186,6 +205,9 @@ var (
 type ZoneServiceClient interface {
 	// ListZones returns a project's zones, by name.
 	ListZones(context.Context, *v1.ListZonesRequest) (*v1.ListZonesResponse, error)
+	// ListAllZones returns the zones of all projects that the caller sees, by name. It is for whoever has
+	// many, and changes the same in several of them (ADR-0068, decision 23).
+	ListAllZones(context.Context, *v1.ListAllZonesRequest) (*v1.ListAllZonesResponse, error)
 	// GetZone returns a zone with its records.
 	GetZone(context.Context, *v1.GetZoneRequest) (*v1.GetZoneResponse, error)
 	// FindRecords asks a domain's present name servers for its records, at the
@@ -214,6 +236,9 @@ type ZoneServiceClient interface {
 	// RemoveRecord takes records out of a zone: all of a name and a type, or only
 	// the one with that data. If there is none, nothing changes.
 	RemoveRecord(context.Context, *v1.RemoveRecordRequest) (*v1.RemoveRecordResponse, error)
+	// ChangeRecords changes one thing in a zone, whatever else is in it, so that the same request fits
+	// many zones. With try, it only says what would change.
+	ChangeRecords(context.Context, *v1.ChangeRecordsRequest) (*v1.ChangeRecordsResponse, error)
 	// ListZoneVersions returns the versions that are kept, the newest first.
 	ListZoneVersions(context.Context, *v1.ListZoneVersionsRequest) (*v1.ListZoneVersionsResponse, error)
 	// GetZoneVersion returns the records of a version.
@@ -244,6 +269,9 @@ func NewZoneServiceClient(client *connect.Client) ZoneServiceClient {
 type ZoneServiceHandler interface {
 	// ListZones returns a project's zones, by name.
 	ListZones(context.Context, *v1.ListZonesRequest) (*v1.ListZonesResponse, error)
+	// ListAllZones returns the zones of all projects that the caller sees, by name. It is for whoever has
+	// many, and changes the same in several of them (ADR-0068, decision 23).
+	ListAllZones(context.Context, *v1.ListAllZonesRequest) (*v1.ListAllZonesResponse, error)
 	// GetZone returns a zone with its records.
 	GetZone(context.Context, *v1.GetZoneRequest) (*v1.GetZoneResponse, error)
 	// FindRecords asks a domain's present name servers for its records, at the
@@ -272,6 +300,9 @@ type ZoneServiceHandler interface {
 	// RemoveRecord takes records out of a zone: all of a name and a type, or only
 	// the one with that data. If there is none, nothing changes.
 	RemoveRecord(context.Context, *v1.RemoveRecordRequest) (*v1.RemoveRecordResponse, error)
+	// ChangeRecords changes one thing in a zone, whatever else is in it, so that the same request fits
+	// many zones. With try, it only says what would change.
+	ChangeRecords(context.Context, *v1.ChangeRecordsRequest) (*v1.ChangeRecordsResponse, error)
 	// ListZoneVersions returns the versions that are kept, the newest first.
 	ListZoneVersions(context.Context, *v1.ListZoneVersionsRequest) (*v1.ListZoneVersionsResponse, error)
 	// GetZoneVersion returns the records of a version.
@@ -298,6 +329,7 @@ func RegisterZoneServiceHandler(server *connect.Server, svc ZoneServiceHandler) 
 	adapter := zoneServiceHandler{svc: svc}
 	server.Register(
 		connect.Method{Spec: zoneServiceListZonesSpec(), Handler: adapter.listZones},
+		connect.Method{Spec: zoneServiceListAllZonesSpec(), Handler: adapter.listAllZones},
 		connect.Method{Spec: zoneServiceGetZoneSpec(), Handler: adapter.getZone},
 		connect.Method{Spec: zoneServiceFindRecordsSpec(), Handler: adapter.findRecords},
 		connect.Method{Spec: zoneServiceReadZoneFileSpec(), Handler: adapter.readZoneFile},
@@ -307,6 +339,7 @@ func RegisterZoneServiceHandler(server *connect.Server, svc ZoneServiceHandler) 
 		connect.Method{Spec: zoneServiceSaveRecordsSpec(), Handler: adapter.saveRecords},
 		connect.Method{Spec: zoneServiceAddRecordSpec(), Handler: adapter.addRecord},
 		connect.Method{Spec: zoneServiceRemoveRecordSpec(), Handler: adapter.removeRecord},
+		connect.Method{Spec: zoneServiceChangeRecordsSpec(), Handler: adapter.changeRecords},
 		connect.Method{Spec: zoneServiceListZoneVersionsSpec(), Handler: adapter.listZoneVersions},
 		connect.Method{Spec: zoneServiceGetZoneVersionSpec(), Handler: adapter.getZoneVersion},
 		connect.Method{Spec: zoneServiceSignZoneSpec(), Handler: adapter.signZone},
@@ -321,6 +354,10 @@ type UnimplementedZoneServiceHandler struct{}
 
 func (UnimplementedZoneServiceHandler) ListZones(context.Context, *v1.ListZonesRequest) (*v1.ListZonesResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.ZoneService.ListZones is not implemented")
+}
+
+func (UnimplementedZoneServiceHandler) ListAllZones(context.Context, *v1.ListAllZonesRequest) (*v1.ListAllZonesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.ZoneService.ListAllZones is not implemented")
 }
 
 func (UnimplementedZoneServiceHandler) GetZone(context.Context, *v1.GetZoneRequest) (*v1.GetZoneResponse, error) {
@@ -359,6 +396,10 @@ func (UnimplementedZoneServiceHandler) RemoveRecord(context.Context, *v1.RemoveR
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.ZoneService.RemoveRecord is not implemented")
 }
 
+func (UnimplementedZoneServiceHandler) ChangeRecords(context.Context, *v1.ChangeRecordsRequest) (*v1.ChangeRecordsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.ZoneService.ChangeRecords is not implemented")
+}
+
 func (UnimplementedZoneServiceHandler) ListZoneVersions(context.Context, *v1.ListZoneVersionsRequest) (*v1.ListZoneVersionsResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.ZoneService.ListZoneVersions is not implemented")
 }
@@ -390,6 +431,14 @@ type zoneServiceClient struct {
 func (c *zoneServiceClient) ListZones(ctx context.Context, req *v1.ListZonesRequest) (*v1.ListZonesResponse, error) {
 	var res v1.ListZonesResponse
 	if err := c.client.CallUnary(ctx, zoneServiceListZonesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *zoneServiceClient) ListAllZones(ctx context.Context, req *v1.ListAllZonesRequest) (*v1.ListAllZonesResponse, error) {
+	var res v1.ListAllZonesResponse
+	if err := c.client.CallUnary(ctx, zoneServiceListAllZonesSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -467,6 +516,14 @@ func (c *zoneServiceClient) RemoveRecord(ctx context.Context, req *v1.RemoveReco
 	return &res, nil
 }
 
+func (c *zoneServiceClient) ChangeRecords(ctx context.Context, req *v1.ChangeRecordsRequest) (*v1.ChangeRecordsResponse, error) {
+	var res v1.ChangeRecordsResponse
+	if err := c.client.CallUnary(ctx, zoneServiceChangeRecordsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
 func (c *zoneServiceClient) ListZoneVersions(ctx context.Context, req *v1.ListZoneVersionsRequest) (*v1.ListZoneVersionsResponse, error) {
 	var res v1.ListZoneVersionsResponse
 	if err := c.client.CallUnary(ctx, zoneServiceListZoneVersionsSpec(), req, &res); err != nil {
@@ -523,6 +580,18 @@ func (h zoneServiceHandler) listZones(ctx context.Context, _ connect.Spec, strea
 		return err
 	}
 	res, err := h.svc.ListZones(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h zoneServiceHandler) listAllZones(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListAllZonesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListAllZones(ctx, &req)
 	if err != nil {
 		return err
 	}
@@ -631,6 +700,18 @@ func (h zoneServiceHandler) removeRecord(ctx context.Context, _ connect.Spec, st
 		return err
 	}
 	res, err := h.svc.RemoveRecord(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h zoneServiceHandler) changeRecords(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ChangeRecordsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ChangeRecords(ctx, &req)
 	if err != nil {
 		return err
 	}

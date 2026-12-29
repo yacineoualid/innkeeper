@@ -38,6 +38,7 @@ export function consoleNav(
       ? [
           { label: "Projects", to: "/panel" },
           { label: "Hosting accounts", to: "/console/accounts" },
+          { label: "Domains", to: "/console/domains" },
         ]
       : []),
     ...(can(me, Permission.NodesManage) ? [{ label: "Moves", to: "/console/moves" }] : []),
@@ -87,7 +88,12 @@ export function resellerNav(
     ...(side.can(Permission.CustomersRead)
       ? [{ label: "Customers", to: "/console/customers" }]
       : []),
-    ...(side.can(Permission.ProjectsRead) ? [{ label: "Projects", to: "/console/accounts" }] : []),
+    ...(side.can(Permission.ProjectsRead)
+      ? [
+          { label: "Projects", to: "/console/accounts" },
+          { label: "Domains", to: "/console/domains" },
+        ]
+      : []),
     ...(side.can(Permission.PlansRead) ? [{ label: "Plans", to: "/console/plans" }] : []),
     ...(support && side.can(Permission.SupportRead)
       ? [{ label: "Support", to: "/console/support", sections: true, waits: tickets }]

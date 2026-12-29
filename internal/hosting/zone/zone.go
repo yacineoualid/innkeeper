@@ -98,7 +98,7 @@ func Check(domain string, in []Record) ([]Record, []Problem) {
 			all.types[r.Name] = map[string]int{}
 		}
 		all.types[r.Name][r.Type]++
-		if _, ok := all.spf[r.Name]; !ok && isSPF(r) {
+		if _, ok := all.spf[r.Name]; !ok && IsSPF(r) {
 			all.spf[r.Name] = i
 		}
 		// Those of one name and type are remembered together, so they have one
@@ -122,7 +122,8 @@ func Check(domain string, in []Record) ([]Record, []Problem) {
 	return out, nil
 }
 
-func isSPF(r Record) bool {
+// IsSPF reports whether a record says who may send mail for a domain.
+func IsSPF(r Record) bool {
 	return r.Type == "TXT" && (r.Data == "v=spf1" || strings.HasPrefix(r.Data, "v=spf1 "))
 }
 
@@ -145,7 +146,7 @@ func (z zoneOf) fits(r Record, index int) error {
 		return fmt.Errorf("%s is a CNAME, so it cannot have other records", Full(z.domain, r.Name))
 	case r.Type == "CNAME" && here["CNAME"] > 1:
 		return fmt.Errorf("%s can be a CNAME for one name only", Full(z.domain, r.Name))
-	case isSPF(r) && z.spf[r.Name] != index:
+	case IsSPF(r) && z.spf[r.Name] != index:
 		return errors.New("there can be only one SPF record for a name: put both into one")
 	case r.Type == "NS" && len(here) > 1:
 		return fmt.Errorf("%s has name servers of its own, so its other records belong there", Full(z.domain, r.Name))

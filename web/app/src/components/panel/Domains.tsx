@@ -94,6 +94,16 @@ export function Domains({ projectId, canManage }: { projectId: string; canManage
             ))}
           </ul>
         )}
+        {zones.length > 1 && canManage && (
+          <p className="text-sm">
+            <Link
+              to={staff ? "/console/domains" : "/panel/dns"}
+              className="underline underline-offset-4"
+            >
+              Change the same in several domains
+            </Link>
+          </p>
+        )}
         {ready && canManage && !adding && (
           <RemovedLately
             removed={data.removed.map((z) => ({
