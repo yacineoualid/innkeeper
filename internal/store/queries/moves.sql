@@ -6,10 +6,11 @@ VALUES (@node_id, @arrival, 'looking', @created_by, @now)
 RETURNING *;
 
 -- name: GetMove :one
-SELECT sqlc.embed(m), n.name AS node_name, COALESCE(a.name, '') AS project_name, (a.removed_at IS NOT NULL)::boolean AS project_removed
+SELECT sqlc.embed(m), n.name AS node_name, COALESCE(a.name, '') AS project_name, (a.removed_at IS NOT NULL)::boolean AS project_removed, COALESCE(o.host, '') AS old_server_host
 FROM moves m
 JOIN nodes n ON n.id = m.node_id
 LEFT JOIN hosting_accounts a ON a.id = m.account_id
+LEFT JOIN old_servers o ON o.id = m.old_server_id
 WHERE m.id = @id;
 
 -- name: LockMove :one
@@ -18,9 +19,11 @@ SELECT * FROM moves WHERE id = @id FOR UPDATE;
 -- name: ListMoves :many
 -- Without what archives hold, which may be large. The latest first.
 SELECT m.id, m.node_id, m.arrival, m.state, m.problem, m.at, m.bytes_read, m.bytes, m.account_name, m.domain, m.account_id,
-    m.created_at, m.started_at, m.ended_at, m.live_at, COALESCE(a.name, '') AS project_name, (a.removed_at IS NOT NULL)::boolean AS project_removed
+    m.created_at, m.started_at, m.ended_at, m.live_at, COALESCE(a.name, '') AS project_name, (a.removed_at IS NOT NULL)::boolean AS project_removed,
+    m.old_server_id, m.again, m.fetched_at, COALESCE(o.host, '') AS old_server_host
 FROM moves m
 LEFT JOIN hosting_accounts a ON a.id = m.account_id
+LEFT JOIN old_servers o ON o.id = m.old_server_id
 ORDER BY m.created_at DESC, m.id
 LIMIT @most;
 
@@ -29,15 +32,15 @@ LIMIT @most;
 SELECT sqlc.embed(m), COALESCE(a.name, '') AS project_name
 FROM moves m
 LEFT JOIN hosting_accounts a ON a.id = m.account_id
-WHERE m.state IN ('looking', 'moving')
-ORDER BY COALESCE(m.started_at, m.created_at), m.id;
+WHERE m.state IN ('looking', 'moving') OR m.state = 'looked' AND m.by_itself
+ORDER BY COALESCE(m.started_at, m.created_at), m.old_user, m.id;
 
 -- name: ForgetLook :exec
 -- What nobody began to move makes room for another look.
-DELETE FROM moves WHERE node_id = @node_id AND arrival = @arrival AND state IN ('looking', 'looked', 'unusable');
+DELETE FROM moves WHERE node_id = @node_id AND arrival = @arrival AND old_user = '' AND state IN ('looking', 'looked', 'unusable');
 
 -- name: DeleteLook :execrows
-DELETE FROM moves WHERE id = @id AND state IN ('looking', 'looked', 'unusable');
+DELETE FROM moves WHERE id = @id AND state IN ('waiting', 'looking', 'looked', 'unusable') AND account_id IS NULL;
 
 -- name: AskedMove :exec
 UPDATE moves SET asked_at = @now WHERE id = @id AND state IN ('looking', 'moving');
@@ -46,7 +49,8 @@ UPDATE moves SET asked_at = @now WHERE id = @id AND state IN ('looking', 'moving
 UPDATE moves SET at = @at, bytes_read = @bytes_read, bytes = @bytes WHERE id = @id AND attempt = @attempt AND state IN ('looking', 'moving');
 
 -- name: FinishLook :execrows
-UPDATE moves SET state = @state, problem = @problem, manifest = @manifest, contents_sealed = @contents_sealed, account_name = @account_name, domain = @domain,
+UPDATE moves SET state = @state, problem = @problem, manifest = @manifest, contents_sealed = @contents_sealed,
+    account_name = COALESCE(NULLIF(@account_name::text, ''), account_name), domain = COALESCE(NULLIF(@domain::text, ''), domain),
     bytes = @bytes, bytes_read = @bytes, at = ''
 WHERE id = @id AND attempt = @attempt AND state = 'looking';
 
@@ -61,15 +65,17 @@ UPDATE moves SET state = 'moving', problem = '', attempt = gen_random_uuid(), as
 WHERE id = @id AND state = 'failed';
 
 -- name: FinishMove :execrows
-UPDATE moves SET state = @state, problem = @problem, result = @result, at = '', ended_at = @now,
-    order_sealed = CASE WHEN @state = 'failed' THEN order_sealed END
-WHERE id = @id AND attempt = @attempt AND state = 'moving';
+-- An archive has given all that it has. Of a running server's account, the order is needed
+-- again.
+UPDATE moves SET state = @state::text, problem = @problem, result = @result, at = '', ended_at = @now::timestamptz, by_itself = false,
+    fetched_at = CASE WHEN @state::text = 'moved' THEN @now::timestamptz END, order_sealed = @order_sealed
+WHERE id = @id AND attempt = @attempt AND state IN ('looking', 'moving');
 
 -- name: MoveLive :exec
-UPDATE moves SET state = 'live', live_at = @now WHERE id = @id;
+UPDATE moves SET state = 'live', live_at = @now, again = false, by_itself = false, order_sealed = NULL WHERE id = @id;
 
 -- name: GiveUpMove :exec
-UPDATE moves SET state = 'given_up', order_sealed = NULL, ended_at = COALESCE(ended_at, @now) WHERE id = @id;
+UPDATE moves SET state = 'given_up', again = false, order_sealed = NULL, contents_sealed = NULL, ended_at = COALESCE(ended_at, @now) WHERE id = @id;
 
 -- name: MoveOfProject :one
 SELECT id, state FROM moves WHERE account_id = @account_id AND state <> 'given_up';

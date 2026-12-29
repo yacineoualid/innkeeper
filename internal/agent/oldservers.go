@@ -34,6 +34,8 @@ type oldServers struct {
 	lists []*listing      // the latest last
 	// work are the folders on old servers in which something of ours goes on.
 	work map[string]bool
+	// paces are how fast what is on each of them may come.
+	paces map[string]*pace
 }
 
 const (
@@ -55,7 +57,7 @@ type listing struct {
 
 func newOldServers(stateDir string) *oldServers {
 	return &oldServers{
-		dir: filepath.Join(stateDir, oldServersDir), reach: oldserver.Reacher{Log: slog.Default()}, panel: oldserver.CPanel{}, log: slog.Default(), work: map[string]bool{},
+		dir: filepath.Join(stateDir, oldServersDir), reach: oldserver.Reacher{Log: slog.Default()}, panel: oldserver.CPanel{}, log: slog.Default(), work: map[string]bool{}, paces: map[string]*pace{},
 	}
 }
 
@@ -184,7 +186,53 @@ func (o *oldServers) connect(ctx context.Context, q *agentv1.OldServer) (*oldser
 	if err != nil {
 		return nil, err
 	}
-	return o.reach.Connect(ctx, s, private)
+	reach := o.reach
+	reach.Came = o.pace(q).came
+	return reach.Connect(ctx, s, private)
+}
+
+// pace is that of an old server, with the speed that was asked for last.
+func (o *oldServers) pace(q *agentv1.OldServer) *pace {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	p := o.paces[q.GetId()]
+	if p == nil {
+		p = &pace{}
+		o.paces[q.GetId()] = p
+	}
+	p.set(q.GetBytesPerSecond())
+	return p
+}
+
+// pace holds all connections to a server to one speed.
+type pace struct {
+	mu        sync.Mutex
+	perSecond uint64 // 0 for as fast as it goes
+	// next is when what came so far should have come.
+	next time.Time
+}
+
+func (p *pace) set(perSecond uint64) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.perSecond = perSecond
+}
+
+// came waits after so many bytes, if they came too fast.
+func (p *pace) came(n int) {
+	p.mu.Lock()
+	if p.perSecond == 0 || n <= 0 {
+		p.mu.Unlock()
+		return
+	}
+	now := time.Now()
+	if p.next.Before(now) {
+		p.next = now
+	}
+	p.next = p.next.Add(time.Duration(float64(n) / float64(p.perSecond) * float64(time.Second)))
+	wait := p.next.Sub(now)
+	p.mu.Unlock()
+	time.Sleep(min(wait, 10*time.Second))
 }
 
 func (o *oldServers) start(q *agentv1.StartOldServerListRequest) *agentv1.AgentResponse {
@@ -279,6 +327,7 @@ func (o *oldServers) forget(id string) *agentv1.AgentResponse {
 		}
 		return l.server == id
 	})
+	delete(o.paces, id)
 	if err := errors.Join(os.RemoveAll(o.keyFile(id)), os.RemoveAll(o.folder(id))); err != nil {
 		return refusal(agentv1.AgentError_CODE_FAILED, oneLine(err))
 	}

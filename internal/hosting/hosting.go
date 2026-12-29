@@ -394,7 +394,7 @@ func accountSpec(ctx context.Context, q *db.Queries, a db.HostingAccount) (*agen
 	n := func(k plans.Kind) uint64 { most, _ := may.Most(k); return most }
 	return &agentv1.DesiredObject{Spec: &agentv1.DesiredObject_Account{Account: &agentv1.AccountSpec{
 		SshKeys: accountSSHKeys(keys), FtpAccounts: accountFTP(ftps), OldHome: a.OldHome,
-		Held: a.Held, Suspended: a.SuspendedAt != nil, Closely: isNew, OfCustomer: a.CustomerID != nil,
+		Held: a.Held, Arriving: a.Arriving, Suspended: a.SuspendedAt != nil, Closely: isNew, OfCustomer: a.CustomerID != nil,
 		Name: a.Name,
 		Uid:  uint32(a.Uid), //nolint:gosec // from the reserved range, checked by the database sequence
 		Limits: &agentv1.AccountLimits{

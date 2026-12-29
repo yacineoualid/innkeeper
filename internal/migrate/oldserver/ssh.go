@@ -130,6 +130,20 @@ type Reacher struct {
 	Resolve func(ctx context.Context, host string) ([]netip.Addr, error)
 	// Log is told of each command that runs there; nil for nobody.
 	Log *slog.Logger
+	// Came is told of what comes over a connection, and may take its time; nil for nobody.
+	Came func(bytes int)
+}
+
+// paced tells of what comes.
+type paced struct {
+	net.Conn
+	came func(int)
+}
+
+func (p paced) Read(b []byte) (int, error) {
+	n, err := p.Conn.Read(b)
+	p.came(n)
+	return n, err
 }
 
 // connect connects. An address of the older kind goes first, always: the line with our
@@ -286,6 +300,9 @@ func (r Reacher) Connect(ctx context.Context, s Server, private []byte) (*Conn, 
 	c, err := r.connect(knock, s)
 	if err != nil {
 		return nil, err
+	}
+	if r.Came != nil {
+		c = paced{c, r.Came}
 	}
 	stop := context.AfterFunc(knock, func() { _ = c.Close() })
 	other, same := false, false

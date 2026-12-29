@@ -24,6 +24,7 @@ const states: Record<MoveState, { label: string; tone: Tone }> = {
   [MoveState.MOVED]: { label: "Here, not live", tone: "warning" },
   [MoveState.LIVE]: { label: "Live", tone: "success" },
   [MoveState.GIVEN_UP]: { label: "Given up", tone: "neutral" },
+  [MoveState.WAITING]: { label: "In the queue", tone: "neutral" },
 };
 
 export const describeMove = (state: MoveState) => states[state] ?? states[MoveState.UNSPECIFIED];

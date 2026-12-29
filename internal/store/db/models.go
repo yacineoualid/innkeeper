@@ -818,6 +818,7 @@ type HostingAccount struct {
 	SubscriptionID *uuid.UUID
 	EndedWith      *uuid.UUID
 	OldHome        string
+	Arriving       bool
 }
 
 type IncomeEnd struct {
@@ -1192,6 +1193,13 @@ type Move struct {
 	StartedAt      *time.Time
 	EndedAt        *time.Time
 	LiveAt         *time.Time
+	OldServerID    *uuid.UUID
+	OldUser        string
+	ByItself       bool
+	Again          bool
+	AgainResult    []byte
+	TurnAt         *time.Time
+	FetchedAt      *time.Time
 }
 
 type NameServerCopy struct {
@@ -1300,6 +1308,38 @@ type NoticeChoice struct {
 	OrganizationID uuid.UUID
 	Kind           string
 	Wanted         bool
+}
+
+type OldServer struct {
+	ID                 uuid.UUID
+	NodeID             uuid.UUID
+	Host               string
+	Port               int32
+	PublicKey          string
+	FromAddress        string
+	HostKey            string
+	Software           string
+	ConfirmedAt        *time.Time
+	Problem            string
+	Trouble            string
+	AtOnce             int32
+	MegabytesPerSecond int32
+	Paused             bool
+	Nightly            bool
+	NightAt            *time.Time
+	WaitUntil          *time.Time
+	Look               *uuid.UUID
+	LookAskedAt        *time.Time
+	LookedAt           *time.Time
+	List               []byte
+	CreatedBy          *uuid.UUID
+	CreatedAt          time.Time
+}
+
+type OldServerPackage struct {
+	OldServerID uuid.UUID
+	Name        string
+	PlanID      *uuid.UUID
 }
 
 type Order struct {

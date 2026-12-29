@@ -492,7 +492,8 @@ func loadCopy(ctx context.Context, o options, stdout, stderr io.Writer) int {
 const freshCopy = 15 * time.Minute
 
 // holdBilling turns automatic billing off in a database that was put back from an older
-// copy. It would send the bills since then again.
+// copy. It would send the bills since then again. Nor is anything fetched from old servers
+// by itself any more: projects may have gone live since.
 func holdBilling(ctx context.Context, o options) (bool, error) {
 	info, err := os.Stat(o.copyFile)
 	if err != nil || time.Since(info.ModTime()) < freshCopy {
@@ -503,6 +504,9 @@ func holdBilling(ctx context.Context, o options) (bool, error) {
 		return false, err
 	}
 	defer st.Close()
+	if err := st.Queries().HoldMoves(ctx); err != nil && !store.IsUnknownToSchema(err) {
+		return false, err
+	}
 	held, err := billing.Hold(ctx, st.Queries(), info.ModTime())
 	if store.IsUnknownToSchema(err) {
 		return false, nil // it is from before there were bills

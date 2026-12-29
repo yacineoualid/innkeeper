@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -283,4 +284,35 @@ func (p endedPanel) List(ctx context.Context, _ oldserver.Runner) (*oldserver.Li
 	close(p.began)
 	<-ctx.Done()
 	return nil, ctx.Err()
+}
+
+// TestPace holds all that comes from one server to one speed.
+func TestPace(t *testing.T) {
+	b := newOldBed(t)
+	s := &agentv1.OldServer{Id: oldID, BytesPerSecond: 1_000_000}
+	p := b.o.pace(s)
+	if b.o.pace(s) != p || b.o.pace(&agentv1.OldServer{Id: otherOld}) == p {
+		t.Error("each connection has a pace of its own, or two servers have one")
+	}
+	b.o.pace(s)
+	began := time.Now()
+	var wg sync.WaitGroup
+	for range 4 {
+		wg.Go(func() {
+			for range 5 {
+				p.came(10_000)
+			}
+		})
+	}
+	wg.Wait()
+	if took := time.Since(began); took < 180*time.Millisecond || took > 5*time.Second {
+		t.Errorf("200 KB at 1 MB a second took %v", took)
+	}
+	s.BytesPerSecond = 0
+	b.o.pace(s)
+	began = time.Now()
+	p.came(1 << 30)
+	if took := time.Since(began); took > time.Second {
+		t.Errorf("without a limit, it took %v", took)
+	}
 }

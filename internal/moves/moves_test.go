@@ -56,6 +56,8 @@ type bed struct {
 	result *agentv1.MoveResult
 	refuse *agentv1.AgentError
 	filled int
+	// old is what the made-up old server is like (oldservers_test.go).
+	old oldBed
 }
 
 func newBed(t *testing.T) *bed {
@@ -115,6 +117,9 @@ func no(code agentv1.AgentError_Code, why string) *agentv1.AgentResponse {
 func (b *bed) agent(_ context.Context, node uuid.UUID, req *agentv1.AgentRequest, _ time.Duration) (*agentv1.AgentResponse, error) {
 	if b.off || node != b.node {
 		return nil, nodes.ErrOffline
+	}
+	if resp := b.oldAgent(req); resp != nil {
+		return resp, nil
 	}
 	switch {
 	case req.GetListArrivals() != nil:

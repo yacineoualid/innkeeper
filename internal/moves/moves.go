@@ -38,6 +38,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/migrate/cpmove"
 	"github.com/yacineoualid/innkeeper/internal/migrate/plan"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
+	"github.com/yacineoualid/innkeeper/internal/plans"
 	"github.com/yacineoualid/innkeeper/internal/secrets"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
@@ -54,8 +55,9 @@ type Config struct {
 	// Filled is called when a project has got its data, so that it is backed up;
 	// nil for nobody.
 	Filled func()
-	// Now is the clock; nil means the server's.
-	Now func() time.Time
+	// Now is the clock, and Location where its nights are; nil means the server's.
+	Now      func() time.Time
+	Location *time.Location
 }
 
 // Service moves accounts.
@@ -64,6 +66,8 @@ type Service struct {
 	cfg   Config
 	log   *slog.Logger
 	wake  chan struct{}
+	// plans makes plans for the packages of old servers.
+	plans *plans.Service
 }
 
 // New returns the service. Run follows the moves.
@@ -71,16 +75,21 @@ func New(st *store.Store, cfg Config, log *slog.Logger) *Service {
 	if cfg.Now == nil {
 		cfg.Now = time.Now
 	}
-	return &Service{store: st, cfg: cfg, log: log, wake: make(chan struct{}, 1)}
+	if cfg.Location == nil {
+		cfg.Location = time.Local
+	}
+	return &Service{store: st, cfg: cfg, log: log, wake: make(chan struct{}, 1), plans: plans.New(st, plans.Config{Now: cfg.Now}, log)}
 }
 
 // Register adds the service to the web API server.
 func (s *Service) Register(server *connect.Server) {
 	movesv1connect.RegisterMoveServiceHandler(server, s)
+	movesv1connect.RegisterOldServerServiceHandler(server, oldServers{s})
 }
 
 // The states of a move, as the database has them.
 const (
+	stateWaiting  = "waiting"
 	stateLooking  = "looking"
 	stateLooked   = "looked"
 	stateUnusable = "unusable"
@@ -92,6 +101,7 @@ const (
 )
 
 var stateMessages = map[string]movesv1.MoveState{
+	stateWaiting: movesv1.MoveState_MOVE_STATE_WAITING,
 	stateLooking: movesv1.MoveState_MOVE_STATE_LOOKING, stateLooked: movesv1.MoveState_MOVE_STATE_LOOKED, stateUnusable: movesv1.MoveState_MOVE_STATE_UNUSABLE,
 	stateMoving: movesv1.MoveState_MOVE_STATE_MOVING, stateFailed: movesv1.MoveState_MOVE_STATE_FAILED, stateMoved: movesv1.MoveState_MOVE_STATE_MOVED,
 	stateLive: movesv1.MoveState_MOVE_STATE_LIVE, stateGivenUp: movesv1.MoveState_MOVE_STATE_GIVEN_UP,
@@ -171,6 +181,7 @@ func (s *Service) ListMoves(ctx context.Context, _ *movesv1.ListMovesRequest) (*
 			Id: r.ID.String(), NodeId: r.NodeID.String(), Archive: r.Arrival, State: stateMessages[r.State], Problem: r.Problem, AccountName: r.AccountName, Domain: r.Domain,
 			ProjectId: idOf(r.AccountID), ProjectName: r.ProjectName, ProjectRemoved: r.ProjectRemoved, BytesRead: uint64(r.BytesRead), Bytes: uint64(r.Bytes), At: r.At, //nolint:gosec // never negative
 			CreatedAt: timestamppb.New(r.CreatedAt), StartedAt: timeOf(r.StartedAt), EndedAt: timeOf(r.EndedAt), LiveAt: timeOf(r.LiveAt),
+			OldServerId: idOf(r.OldServerID), OldServerHost: r.OldServerHost, Again: r.Again, FetchedAt: timeOf(r.FetchedAt),
 		})
 	}
 	return out, nil
@@ -307,6 +318,7 @@ func moveMessage(r db.GetMoveRow) *movesv1.Move {
 		Id: m.ID.String(), NodeId: m.NodeID.String(), Archive: m.Arrival, State: stateMessages[m.State], Problem: m.Problem, AccountName: m.AccountName, Domain: m.Domain,
 		ProjectId: idOf(m.AccountID), ProjectName: r.ProjectName, ProjectRemoved: r.ProjectRemoved, BytesRead: uint64(m.BytesRead), Bytes: uint64(m.Bytes), At: m.At, //nolint:gosec // never negative
 		CreatedAt: timestamppb.New(m.CreatedAt), StartedAt: timeOf(m.StartedAt), EndedAt: timeOf(m.EndedAt), LiveAt: timeOf(m.LiveAt),
+		OldServerId: idOf(m.OldServerID), OldServerHost: r.OldServerHost, Again: m.Again, FetchedAt: timeOf(m.FetchedAt),
 	}
 }
 
@@ -441,10 +453,18 @@ func (s *Service) GetMove(ctx context.Context, req *movesv1.GetMoveRequest) (*mo
 		return nil, s.fail(ctx, "read a move", err)
 	}
 	out := &movesv1.GetMoveResponse{Move: moveMessage(r)}
-	if r.Move.State != stateLooked {
+	if r.Move.State != stateLooked || r.Move.AccountID != nil {
 		return out, s.kept(ctx, r.Move, out)
 	}
-	c, err := choices(req.GetChoices())
+	chose := req.GetChoices()
+	if chose == nil {
+		// What was chosen for it in the queue.
+		chose = &movesv1.MoveChoices{}
+		if err := protojson.Unmarshal(r.Move.Choices, chose); err != nil {
+			return nil, s.fail(ctx, "read the choices of a move", err)
+		}
+	}
+	c, err := choices(chose)
 	if err != nil {
 		return nil, err
 	}
@@ -476,6 +496,10 @@ func (s *Service) kept(ctx context.Context, m db.Move, out *movesv1.GetMoveRespo
 	if len(m.Result) > 0 && err == nil {
 		out.Report = &movesv1.MoveReport{}
 		err = protojson.Unmarshal(m.Result, out.GetReport())
+	}
+	if len(m.AgainResult) > 0 && err == nil {
+		out.AgainReport = &movesv1.MoveReport{}
+		err = protojson.Unmarshal(m.AgainResult, out.GetAgainReport())
 	}
 	if err != nil {
 		return s.fail(ctx, "read what is written down of a move", err)
@@ -516,7 +540,7 @@ func (s *Service) StartMove(ctx context.Context, req *movesv1.StartMoveRequest) 
 		if err != nil {
 			return err
 		}
-		if m.State != stateLooked {
+		if m.State != stateLooked || m.AccountID != nil {
 			return connect.NewError(connect.CodeFailedPrecondition, "the list of this archive is not there, or it was moved already")
 		}
 		a, err := s.archived(m)
@@ -527,28 +551,8 @@ func (s *Service) StartMove(ctx context.Context, req *movesv1.StartMoveRequest) 
 		if err != nil {
 			return err
 		}
-		if landed, err = s.cfg.Projects.Land(ctx, tx, q, hosting.Landing{Node: m.NodeID, Customer: c.customer, Plan: c.plan, What: what, By: p.UserID, IP: ip}); err != nil {
-			return err
-		}
-		c.message.ProjectName = what.Project
-		row := db.BeginMoveParams{ID: id, AccountID: &landed.Project.ID, Sites: landed.Sites, Jobs: landed.Jobs, Now: &now}
-		if row.OrderSealed, err = s.order(m, what, landed.Boxes); err != nil {
-			return err
-		}
-		list := &movesv1.GetMoveResponse{}
-		for _, l := range what.Lines {
-			list.Lines = append(list.Lines, &movesv1.MoveLine{Part: partMessages[l.Part], Name: l.Name, Word: wordMessages[l.Word], Text: l.Why})
-		}
-		if row.Lines, err = protojson.Marshal(list); err != nil {
-			return err
-		}
-		if row.Choices, err = protojson.Marshal(c.message); err != nil {
-			return err
-		}
-		if err := q.BeginMove(ctx, row); err != nil {
-			return err
-		}
-		return s.happened(ctx, q, m, audit.ActionMoveStarted, landed.Project.Name, p, ip, now)
+		landed, err = s.begin(ctx, tx, q, m, c, what, p.UserID, ip, now)
+		return err
 	})
 	if err != nil {
 		return nil, s.fail(ctx, "start a move", err)
@@ -562,9 +566,36 @@ func (s *Service) StartMove(ctx context.Context, req *movesv1.StartMoveRequest) 
 	return &movesv1.StartMoveResponse{Move: m}, nil
 }
 
-func (s *Service) happened(ctx context.Context, q *db.Queries, m db.Move, action, project string, p *auth.Principal, ip netip.Addr, now time.Time) error {
+// begin makes the project of a move whose list is there, and has its server asked.
+func (s *Service) begin(ctx context.Context, tx pgx.Tx, q *db.Queries, m db.Move, c chosen, what *plan.Plan, by uuid.UUID, ip netip.Addr, now time.Time) (hosting.Landed, error) {
+	landed, err := s.cfg.Projects.Land(ctx, tx, q, hosting.Landing{Node: m.NodeID, Customer: c.customer, Plan: c.plan, What: what, By: by, IP: ip, Arriving: m.OldUser != ""})
+	if err != nil {
+		return landed, err
+	}
+	c.message.ProjectName = what.Project
+	row := db.BeginMoveParams{ID: m.ID, AccountID: &landed.Project.ID, Sites: landed.Sites, Jobs: landed.Jobs, Now: &now}
+	if row.OrderSealed, err = s.order(m, what, landed.Boxes); err != nil {
+		return landed, err
+	}
+	list := &movesv1.GetMoveResponse{}
+	for _, l := range what.Lines {
+		list.Lines = append(list.Lines, &movesv1.MoveLine{Part: partMessages[l.Part], Name: l.Name, Word: wordMessages[l.Word], Text: l.Why})
+	}
+	if row.Lines, err = protojson.Marshal(list); err != nil {
+		return landed, err
+	}
+	if row.Choices, err = protojson.Marshal(c.message); err != nil {
+		return landed, err
+	}
+	if err := q.BeginMove(ctx, row); err != nil {
+		return landed, err
+	}
+	return landed, s.happened(ctx, q, m, audit.ActionMoveStarted, landed.Project.Name, by, ip, now)
+}
+
+func (s *Service) happened(ctx context.Context, q *db.Queries, m db.Move, action, project string, by uuid.UUID, ip netip.Addr, now time.Time) error {
 	_, err := audit.Append(ctx, q, now, audit.Event{
-		Action: action, ActorUserID: &p.UserID, ActorIP: &ip, TargetType: "move", TargetID: m.ID.String(),
+		Action: action, ActorUserID: &by, ActorIP: &ip, TargetType: "move", TargetID: m.ID.String(),
 		Details: map[string]string{"archive": m.Arrival, "account": m.AccountName, "project": project},
 	})
 	return err
@@ -581,6 +612,9 @@ func lockMove(ctx context.Context, q *db.Queries, id uuid.UUID) (db.Move, error)
 // order writes what the server is to do, sealed: it has hashes of passwords.
 func (s *Service) order(m db.Move, what *plan.Plan, boxes []hosting.LandedBox) ([]byte, error) {
 	req := &agentv1.StartMoveRequest{Name: m.Arrival, Account: what.Project, OldHome: what.OldHome, Bytes: what.Bytes, Certificates: what.Certificates}
+	if m.OldUser != "" {
+		req.Name = "" // see ofServer
+	}
 	for _, d := range what.Databases {
 		req.Databases = append(req.Databases, &agentv1.MoveDatabase{Engine: d.Engine, Name: d.From, To: d.Name})
 	}
@@ -599,6 +633,10 @@ func (s *Service) order(m db.Move, what *plan.Plan, boxes []hosting.LandedBox) (
 			o.New = append(o.New, u.Name)
 		}
 	}
+	return s.sealOrder(m.ID, o, req)
+}
+
+func (s *Service) sealOrder(move uuid.UUID, o order, req *agentv1.StartMoveRequest) ([]byte, error) {
 	var err error
 	if o.Request, err = protojson.Marshal(req); err != nil {
 		return nil, err
@@ -610,7 +648,7 @@ func (s *Service) order(m db.Move, what *plan.Plan, boxes []hosting.LandedBox) (
 	if s.cfg.Keyring == nil {
 		return nil, errors.New("no key-encryption key to seal secrets with")
 	}
-	return s.cfg.Keyring.Seal(b, contentsAAD(m.ID))
+	return s.cfg.Keyring.Seal(b, contentsAAD(move))
 }
 
 func (s *Service) readOrder(m db.Move) (order, *agentv1.StartMoveRequest, error) {
@@ -665,7 +703,7 @@ func (s *Service) change(ctx context.Context, raw, what, action, wrong string, s
 		if err := do(tx, q, locked, a, p, ip, now); err != nil {
 			return err
 		}
-		return s.happened(ctx, q, locked, action, a.Name, p, ip, now)
+		return s.happened(ctx, q, locked, action, a.Name, p.UserID, ip, now)
 	})
 	if err != nil {
 		return s.fail(ctx, what, err)
@@ -683,6 +721,9 @@ func (s *Service) TryAgain(ctx context.Context, req *movesv1.TryAgainRequest) (*
 				return connect.NewError(connect.CodeFailedPrecondition, "its project was removed: give the move up, and look into the archive again")
 			}
 			id = m.ID
+			if m.OldServerID != nil {
+				return q.QueueMoveAgain(ctx, m.ID)
+			}
 			return q.MoveAgain(ctx, db.MoveAgainParams{ID: m.ID, Now: &now})
 		})
 	if err != nil {
@@ -697,9 +738,11 @@ func (s *Service) TryAgain(ctx context.Context, req *movesv1.TryAgainRequest) (*
 
 // GiveUp implements movesv1connect.MoveServiceHandler.
 func (s *Service) GiveUp(ctx context.Context, req *movesv1.GiveUpRequest) (*movesv1.GiveUpResponse, error) {
+	var gone db.Move
 	err := s.change(ctx, req.GetId(), "give a move up", audit.ActionMoveGivenUp, "a move that is live is not given up: remove the project instead",
-		[]string{stateLooking, stateLooked, stateUnusable, stateMoving, stateFailed, stateMoved},
+		[]string{stateWaiting, stateLooking, stateLooked, stateUnusable, stateMoving, stateFailed, stateMoved},
 		func(tx pgx.Tx, q *db.Queries, m db.Move, a db.HostingAccount, p *auth.Principal, ip netip.Addr, now time.Time) error {
+			gone = m
 			if m.AccountID == nil {
 				_, err := q.DeleteLook(ctx, m.ID)
 				return err
@@ -714,18 +757,26 @@ func (s *Service) GiveUp(ctx context.Context, req *movesv1.GiveUpRequest) (*move
 	if err != nil {
 		return nil, err
 	}
+	s.deletePacked(ctx, gone)
 	return &movesv1.GiveUpResponse{}, nil
 }
 
 // GoLive implements movesv1connect.MoveServiceHandler.
 func (s *Service) GoLive(ctx context.Context, req *movesv1.GoLiveRequest) (*movesv1.GoLiveResponse, error) {
 	var id uuid.UUID
-	err := s.change(ctx, req.GetId(), "have a project go live", audit.ActionMoveLive, "only an account that is here whole can go live", []string{stateMoved},
+	err := s.change(ctx, req.GetId(), "have a project go live", audit.ActionMoveLive, "only an account that is here whole can go live, and not while its changes are fetched", []string{stateMoved, stateWaiting},
 		func(tx pgx.Tx, q *db.Queries, m db.Move, a db.HostingAccount, p *auth.Principal, ip netip.Addr, now time.Time) error {
+			if m.State == stateWaiting && !m.Again {
+				return connect.NewError(connect.CodeFailedPrecondition, "only an account that is here whole can go live")
+			}
 			if a.RemovedAt != nil {
 				return connect.NewError(connect.CodeFailedPrecondition, "its project was removed")
 			}
 			id = m.ID
+			// From now on, what people do here is worth more than what is over there.
+			if err := s.cfg.Projects.EndArriving(ctx, tx, q, a.ID); err != nil {
+				return err
+			}
 			if err := s.cfg.Projects.GoLive(ctx, tx, q, hosting.Landed{Project: a, Sites: m.Sites, Jobs: m.Jobs}, p.UserID, ip); err != nil {
 				return err
 			}
