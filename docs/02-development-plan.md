@@ -285,7 +285,7 @@ The 1.0 release aims lower on cluster size (50 nodes and 10,000 accounts, see §
 | Databases offered | **MariaDB 11.4 LTS** (default), MySQL 8.4 LTS (option), **PostgreSQL 17**, **Valkey** (Redis-compatible, per account) | Covers WordPress, Laravel and modern apps |
 | Mail | **Postfix**, **Dovecot**, **Rspamd** (spam, DKIM, ARC, rate limits), **ClamAV**, **Roundcube** webmail, **Radicale** (CalDAV and CardDAV) | Proven parts; Rspamd replaces SpamAssassin and OpenDKIM; the Dovecot proxy allows sharding |
 | DNS | **PowerDNS Authoritative** (LMDB backend), zones pushed through its API | DNSSEC online signing, ALIAS records, fast and scriptable |
-| FTP, SFTP | **OpenSSH** for SFTP ([ADR-0024](adr/0024-ssh-files-and-terminal.md)), and a small program of our own for FTP with encryption ([D7 of P4](p4-plan.md#decisions)) | Each file goes through the project's cage, so the kernel decides what may be reached. WebDAV waits until somebody asks |
+| FTP, SFTP | **OpenSSH** for SFTP ([ADR-0024](adr/0024-ssh-files-and-terminal.md)), and a small program of our own for FTP with encryption ([ADR-0062](adr/0062-ftp.md)) | Each file goes through the project's cage, so the kernel decides what may be reached. WebDAV waits until somebody asks |
 | Backups | **restic**, one repository per account; **mariabackup** and **pgBackRest** for database nodes | Encrypted, deduplicated, incremental; works with S3-compatible storage, SFTP and REST server |
 | Firewall | **nftables** through its native API | Per-account egress rules, cluster-wide bans |
 | Filesystem cage | **bubblewrap** plus systemd sandboxing | Mature namespace tooling (used by Flatpak) instead of a kernel module |

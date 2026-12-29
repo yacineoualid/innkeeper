@@ -11,7 +11,7 @@ Maps every group in the [feature inventory](01-feature-inventory-whm-cpanel-whmc
 | ID | Group | Innkeeper module | Milestone | Status and notes |
 |---|---|---|---|---|
 | CP-1 | Email | §7.8 Email | P2 (import of mailboxes P4; MTA-STS and BIMI P7) | *Better*: Rspamd, filters in webmail, reports about DMARC and encryption, senders stopped by themselves. BoxTrapper: *Replaced* by the spam filter; nobody is made to wait ([ADR-0038](adr/0038-spam-and-trust.md)). Mailing lists: *Plugin* (Post). Calendars, contacts for phones and shared folders: once somebody asks ([ADR-0037](adr/0037-mailboxes.md)). GnuPG: Roundcube encryption plugin (P7) |
-| CP-2 | Files | §7.10 Files, §7.11 Backups, §7.6 Git | P1 (FTP P4, WebDAV once somebody asks, Git pipelines P6) | *Better*: resumable uploads, restore from backup on any file, treemap. Basic Git clone and deploy in P1. Anonymous FTP: *Dropped* |
+| CP-2 | Files | §7.10 Files, §7.11 Backups, §7.6 Git | P1, and FTP with encryption in P4 (WebDAV once somebody asks, Git pipelines P6) | *Better*: resumable uploads, restore from backup on any file, treemap. Basic Git clone and deploy in P1. Anonymous FTP: *Dropped* |
 | CP-3 | Databases | §7.7 Databases | P1 | *Better*: SSO to phpMyAdmin and Adminer, slow-query viewer, copy to staging or preview |
 | CP-4 | Domains | §7.4 Web, §7.9 DNS | P1 (zone editor P2) | *Better*: change history and undo in the zone editor, provider templates. Dynamic DNS: P7. Website builder: *Plugin* (Post) |
 | CP-5 | Metrics | §7.4 logs and analytics, §7.3 resource usage, §7.13 uptime | P1 (per-account resource usage P2) | *Replaced*: AWStats and Webalizer replaced by built-in analytics. Resource usage needs no CloudLinux |

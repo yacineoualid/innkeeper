@@ -23,6 +23,7 @@
 #   account.sh assistant-plant|assistant-kept|assistant-worker|assistant-desk|assistant-forgotten NAME UID SITE DOMAIN ...  what an AI gets to see: see assistant.sh
 #   account.sh move-plant|move-closed|move-mail|move-live|move-hostile|move-secrets|move-gone NAME UID ...  accounts of cPanel that become projects: see move.sh
 #   account.sh fetch-plant|fetch-same|fetch-changes|fetch-used|fetch-added|fetch-other|fetch-other-same|fetch-closed|fetch-gone NAME UID ...  mail that comes from other servers: see fetch.sh
+#   account.sh ftp-off|ftp-programs|ftp-reads|ftp-attacks|ftp-busy|ftp-ended|ftp-refused|ftp-old|ftp-outside|ftp-guess|ftp-secrets NAME UID ...  FTP with encryption: see ftp.sh
 #   account.sh programs-listen|programs-heard|programs-host|programs-project|programs-attacks|programs-over NAME UID ...  programs of others, and webhooks: see programs.sh
 #   account.sh rules-visits|rules-page|rules-told|rules-refused|rules-excepted|rules-off NAME UID SITE DOMAIN ...  its rules and the filter for attacks: see rules.sh
 #   account.sh laravel|catalogue-attacks NAME UID SITE ...  Laravel from the catalogue, and attacks on what installs apps: see laravel.sh
@@ -268,6 +269,9 @@ move-plant | move-closed | move-mail | move-live | move-hostile | move-secrets |
 	;;
 fetch-plant | fetch-same | fetch-changes | fetch-used | fetch-added | fetch-other | fetch-other-same | fetch-closed | fetch-gone)
 	exec bash "$(dirname "$0")/fetch.sh" "$@"
+	;;
+ftp-off | ftp-programs | ftp-reads | ftp-attacks | ftp-busy | ftp-ended | ftp-refused | ftp-old | ftp-outside | ftp-guess | ftp-secrets)
+	exec bash "$(dirname "$0")/ftp.sh" "$@"
 	;;
 programs-listen | programs-heard | programs-host | programs-project | programs-attacks | programs-over)
 	exec bash "$(dirname "$0")/programs.sh" "$@"

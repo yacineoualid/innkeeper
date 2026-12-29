@@ -14,6 +14,7 @@ Innkeeper closes a server to the outside, but for the ports that it needs and th
 | 8444, TCP | The other servers' agents | On the main server, while there are other servers or an open [join token](servers.md) |
 | 53, UDP and TCP | The [name server](domains.md) of your projects' domains | On servers with the role *DNS*, from the first domain on |
 | 25, 465, 587, 993 and 995, TCP | [Mail](mail.md) of your projects' domains: from other servers, and for mail programs | From the first domain with mail on |
+| 21, 990 and 30000 to 30099, TCP | [FTP](ftp.md) with encryption, and the files that go through it | While FTP is on for the server |
 | What you add | | |
 
 Everything else from outside gets no answer. Answers to what the server itself began come in, so updates, downloads and emails work as before. The server also answers `ping`.

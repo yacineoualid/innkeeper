@@ -24,7 +24,7 @@ Keys belong to the project, not to the person who added them, so keys for machin
 
 ## Connecting
 
-The section shows the command to connect, such as `ssh alice@203.0.113.10`, with `-p` when the server's SSH port is not 22. The project's name is its user on the server, and the host is the server's public IPv4 address from the settings. SFTP clients, such as FileZilla, use the same host, port, user and key. There are no passwords.
+The section shows the command to connect, such as `ssh alice@203.0.113.10`, with `-p` when the server's SSH port is not 22. The project's name is its user on the server, and the host is the server's public IPv4 address from the settings. SFTP clients, such as FileZilla, use the same host, port, user and key. There are no passwords. For programs that only know FTP, there is [FTP with encryption](ftp.md).
 
 The section also lists the server's host key fingerprints, such as `ED25519 SHA256:…`. The first time you connect, your client shows one of them: check that it matches before you accept it.
 

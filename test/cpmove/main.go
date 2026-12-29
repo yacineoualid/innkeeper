@@ -77,6 +77,7 @@ func account(name string, rest []string) (cpmovetest.Account, error) {
 	a.MySQL8 = true
 	a.Databases = []cpmovetest.Database{{Name: "shop", Password: "it's a secret of " + name, Rows: 500}, {Name: "Old-1", Password: "nobody knows " + name, Rows: 3}}
 	a.Mailboxes = []cpmovetest.Mailbox{{Name: "info", Messages: 3}, {Name: "bert", Messages: 1, Quota: 300 << 20}}
+	a.FTP = []string{"web"}
 	a.Forwards = map[string]string{"*": name, "info@" + domain: "copies@away.iktest", "sales@" + domain: "info@" + domain + ", \"|/usr/bin/php " + a.Home + "/ticket.php\""}
 	// The first message is in a second folder, too, as Dovecot copies them.
 	a.Same = map[string]string{"homedir/mail/" + domain + "/info/.Archive/cur/1700000200.M1P1.source:2,S": a.Message("info", 0)}
