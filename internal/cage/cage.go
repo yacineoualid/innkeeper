@@ -55,6 +55,11 @@ type Options struct {
 	// Dir is the folder the command starts in: the home, or a folder in it.
 	// Empty means the home.
 	Dir string
+	// Only is a folder in the home, as an absolute path, to be shown instead of
+	// the home (ADR-0062): nothing else of it is there, and the command starts in
+	// it. ReadOnly shows it without the right to write.
+	Only     string
+	ReadOnly bool
 	// Root is the host's file system root, "/" when empty. Tests set it.
 	Root string
 }
@@ -63,9 +68,20 @@ type Options struct {
 // and so on, whose content is in Files: the caller passes them to
 // bubblewrap as extra files, in order. Args end with "--" and Command.
 type Plan struct {
-	Args    []string
+	Args []string
+	// Folder is the one to be opened and passed as file descriptor 3, if it is not
+	// empty: that of Options.Only. Files then begin with 4.
+	Folder  string
 	Files   [][]byte
 	Command []string
+}
+
+// firstFile is the file descriptor of the first of Files.
+func (p *Plan) firstFile() int {
+	if p.Folder != "" {
+		return 4
+	}
+	return 3
 }
 
 // Options returns the arguments before "--" and the command.
@@ -127,10 +143,13 @@ func Build(a Account, cmd []string, o Options) (*Plan, error) {
 	if root == "" {
 		root = "/"
 	}
-	p := &Plan{}
+	if o.Only != "" && (!InHome(a, o.Only) || o.Only == a.Home || o.Dir != "") {
+		return nil, fmt.Errorf("cage: %q is not a folder in the home %s", o.Only, a.Home)
+	}
+	p := &Plan{Folder: o.Only}
 	file := func(content []byte) string {
 		p.Files = append(p.Files, content)
-		return strconv.Itoa(2 + len(p.Files))
+		return strconv.Itoa(p.firstFile() - 1 + len(p.Files))
 	}
 	add := func(args ...string) { p.Args = append(p.Args, args...) }
 
@@ -193,14 +212,24 @@ func Build(a Account, cmd []string, o Options) (*Plan, error) {
 
 	// The account's home and nothing else under its parent.
 	add("--tmpfs", path.Dir(a.Home))
-	add("--bind", a.Home, a.Home)
-	if a.OldHome != "" {
+	dir := a.Home
+	bind := "--bind"
+	if o.ReadOnly {
+		bind = "--ro-bind"
+	}
+	if o.Only != "" {
+		// By its handle: a path could have become a link to elsewhere by now.
+		add(bind, "/proc/self/fd/3", o.Only)
+		dir = o.Only
+	} else {
+		add(bind, a.Home, a.Home)
+	}
+	if a.OldHome != "" && o.Only == "" {
 		if path.Dir(a.OldHome) != path.Dir(a.Home) {
 			add("--tmpfs", path.Dir(a.OldHome))
 		}
-		add("--bind", a.Home, a.OldHome)
+		add(bind, a.Home, a.OldHome)
 	}
-	dir := a.Home
 	if o.Dir != "" {
 		if !InHome(a, o.Dir) {
 			return nil, fmt.Errorf("cage: the folder %q is not in the home %s", o.Dir, a.Home)
@@ -231,6 +260,11 @@ func Build(a Account, cmd []string, o Options) (*Plan, error) {
 	add("--seccomp", file(Filter()))
 	if len(cmd) == 0 {
 		cmd = []string{a.Shell, "-l"}
+	}
+	if o.Only != "" {
+		// bubblewrap passes the handle on. Through it, the command could walk out of
+		// the folder, as /proc/self/fd/3/.. is outside of the cage.
+		cmd = append([]string{"/bin/sh", "-c", `exec "$@" 3<&-`, "sh"}, cmd...)
 	}
 	add("--")
 	add(cmd...)

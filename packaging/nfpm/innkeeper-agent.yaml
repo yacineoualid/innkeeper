@@ -82,6 +82,19 @@ contents:
     dst: /usr/lib/systemd/system/innkeeper-filter.socket
     file_info:
       mode: 0644
+  # Speaks FTP where the host wants that (ADR-0062): it alone has the library for it.
+  - src: ${BIN_DIR}/ik-ftp
+    dst: /usr/libexec/innkeeper/ik-ftp
+    file_info:
+      mode: 0755
+  - src: packaging/systemd/innkeeper-ftp.service
+    dst: /usr/lib/systemd/system/innkeeper-ftp.service
+    file_info:
+      mode: 0644
+  - src: packaging/systemd/innkeeper-ftp.socket
+    dst: /usr/lib/systemd/system/innkeeper-ftp.socket
+    file_info:
+      mode: 0644
   # The sendmail of the projects' programs.
   - src: ${BIN_DIR}/ik-sendmail
     dst: /usr/libexec/innkeeper/sendmail

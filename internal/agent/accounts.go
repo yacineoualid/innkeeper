@@ -662,7 +662,10 @@ func (a *accounts) dropIn(uid uint32) string {
 // do not swap.
 func dropInContent(l *agentv1.AccountLimits) []byte {
 	var b bytes.Buffer
-	b.WriteString("# Managed by Innkeeper: changes here are overwritten.\n[Slice]\n")
+	b.WriteString("# Managed by Innkeeper: changes here are overwritten.\n")
+	// systemd ends the slices of users who are away. While it does so, nothing can begin
+	// in them: a session or a job that comes right after another would fail.
+	b.WriteString("[Unit]\nStopWhenUnneeded=no\n[Slice]\n")
 	fmt.Fprintf(&b, "CPUQuota=%d%%\n", l.GetCpuPercent())
 	fmt.Fprintf(&b, "MemoryHigh=%d\n", l.GetMemoryMaxBytes()/10*9)
 	fmt.Fprintf(&b, "MemoryMax=%d\n", l.GetMemoryMaxBytes())

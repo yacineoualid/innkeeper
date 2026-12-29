@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# The agent turns it on where the host wants FTP (ADR-0062).
+[Unit]
+Description=Innkeeper FTP with encryption (where programs connect)
+Documentation=https://github.com/yacineoualid/innkeeper
+
+[Socket]
+# 21 is encrypted after AUTH TLS, and 990 from the first byte on.
+ListenStream=21
+ListenStream=990
+Backlog=256
+NoDelay=yes
+KeepAlive=yes
+
+[Install]
+WantedBy=sockets.target

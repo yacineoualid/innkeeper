@@ -675,6 +675,7 @@ Dates to look at: on 14 January 2027, the German Federal Court decides about pag
 - P4 slice 3, fifth pull request: **Fetch mail** beside each mailbox, once or each hour for 14 days, with what came and what went wrong. **Add from a list**: many mailboxes at once from a table that is pasted or loaded, looked at before anything is made, with where to fetch their mail from.
 - P4 slice 3, sixth and last pull request: the [guide](admin/mail.md#mail-from-another-server), the threat note, and the checks on both systems, with an old Dovecot and, on Ubuntu, a Cyrus.
 - P4 slice 4 (FTP) is designed in [ADR-0062](adr/0062-ftp.md), with its questions decided as recommended. A program of its own speaks FTP, always with encryption, and has no rights. The agent checks the password and starts OpenSSH's `sftp-server` in the project's cage, which shows one folder. A trial went well with curl, `lftp` and Python.
+- P4 slice 4, second pull request: **the server's side of FTP**. `ik-ftp` speaks it, always encrypted, and has no rights: the agent checks each password, starts OpenSSH's `sftp-server` in the project's cage, which can show a single folder and show it read-only, and hands its two ends over. It ends connections when a project is suspended or a password changes. Hashes of other servers (SHA-512, SHA-256) are checked in Go. Tried on Ubuntu and AlmaLinux with curl, `lftp` and Python. With TLS 1.3, curl lost the ends of uploads there, so it is TLS 1.2. Nothing in the panel turns it on yet.
 
 ## Next
 

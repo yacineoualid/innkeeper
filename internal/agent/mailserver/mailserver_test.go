@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/yacineoualid/innkeeper/internal/agent/edgecert"
 	"github.com/yacineoualid/innkeeper/internal/agent/sysfile"
 	"github.com/yacineoualid/innkeeper/internal/maild"
 )
@@ -340,19 +341,18 @@ func TestCertificate(t *testing.T) {
 		t.Error("a new certificate where there is none")
 	}
 	// The edge gets one, and later another.
-	other := newServer(t, noble)
+	const edgeCertificates = "/var/lib/innkeeper/edge/caddy/certificates"
 	edge := func(ca, host string, at time.Time) string {
 		t.Helper()
-		other.clock = at
-		p, err := other.make(host)
+		p, err := edgecert.Make(host, at)
 		if err != nil {
 			t.Fatal(err)
 		}
 		dir := filepath.Join(edgeCertificates, ca, host)
-		if err := errors.Join(sysfile.Write(s.path(filepath.Join(dir, host+".crt")), p.cert, 0o600), sysfile.Write(s.path(filepath.Join(dir, host+".key")), p.key, 0o600)); err != nil {
+		if err := errors.Join(sysfile.Write(s.path(filepath.Join(dir, host+".crt")), p.Cert, 0o600), sysfile.Write(s.path(filepath.Join(dir, host+".key")), p.Key, 0o600)); err != nil {
 			t.Fatal(err)
 		}
-		return string(p.cert)
+		return string(p.Cert)
 	}
 	edge("acme", "other.example.net", start)
 	first := edge("acme", want.Host, start)
@@ -381,7 +381,7 @@ func TestCertificate(t *testing.T) {
 	}
 	// Over for good, the server makes its own again.
 	s.clock = start.AddDate(3, 0, 0)
-	if err := s.Ensure(t.Context(), want); !errors.As(err, new(NoCertificateError)) || !ownMaking([]byte(s.read(t, certFile))) {
+	if err := s.Ensure(t.Context(), want); !errors.As(err, new(NoCertificateError)) || !edgecert.Made([]byte(s.read(t, certFile))) {
 		t.Errorf("an old certificate: %v", err)
 	}
 }
