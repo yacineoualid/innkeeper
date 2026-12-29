@@ -55,11 +55,16 @@ for x in "${@:4}"; do [[ $x =~ ^[a-z0-9]+@[a-z0-9.-]+$ ]] || usage; done
 
 core_sql() { (cd / && runuser -u innkeeper -- psql -d innkeeper -X -qAt -v ON_ERROR_STOP=1 -c "$1"); }
 old() { doveadm -c "$work/dovecot.conf" "$@"; }
-# unconfined runs a unit outside of what SELinux has for mail servers: the folders are the check's.
+# unit runs a program in the other network, outside of what SELinux has for mail servers, as the
+# folders are the check's. A shell starts it: nothing unconfined may begin with Dovecot's own file.
 unit() {
-	local label=()
+	local label=() options=()
+	while [[ ${1:-} == -* ]]; do
+		options+=("$1")
+		shift
+	done
 	if command -v getenforce >/dev/null && [[ $(getenforce) != Disabled ]]; then label=(-p SELinuxContext=system_u:system_r:unconfined_service_t:s0); fi
-	systemd-run --quiet --collect "${label[@]}" -p "NetworkNamespacePath=/run/netns/$space" "$@"
+	systemd-run --quiet --collect "${label[@]}" -p "NetworkNamespacePath=/run/netns/$space" "${options[@]}" /bin/sh -c 'exec "$@"' sh "$@"
 }
 # listed ADDRESS [old]: a line for each message: its folder, number, marks, date, size, ID and subject
 listed() {
