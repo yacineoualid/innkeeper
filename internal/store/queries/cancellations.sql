@@ -2,8 +2,8 @@
 -- Cancellations without a sign-in (ADR-0048).
 
 -- name: InsertCancellation :one
-INSERT INTO cancellations (received_at, extraordinary, reason, name, identity, contract, email, wanted_on, language)
-VALUES (@now, @extraordinary, @reason, @name, @identity, @contract, @email, @wanted_on, @language) RETURNING id;
+INSERT INTO cancellations (received_at, extraordinary, reason, name, identity, contract, email, wanted_on, language, brand_id)
+VALUES (@now, @extraordinary, @reason, @name, @identity, @contract, @email, @wanted_on, @language, @brand_id) RETURNING id;
 
 -- name: CountCancellationsOf :one
 -- How many came in for an address since a time.

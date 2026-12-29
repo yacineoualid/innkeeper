@@ -436,6 +436,9 @@ func (s *Service) ReadOrder(ctx context.Context, req *shopv1.ReadOrderRequest) (
 // is.
 func (s *Service) placed(ctx context.Context, q *db.Queries, o db.Order) (*shopv1.PlacedOrder, error) {
 	seller, err := q.GetSeller(ctx)
+	if err == nil {
+		seller, err = brands.Seller(ctx, q, seller, o.BrandID)
+	}
 	if err != nil {
 		return nil, err
 	}

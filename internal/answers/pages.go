@@ -20,6 +20,7 @@ import (
 	answersv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/answers/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
@@ -126,7 +127,7 @@ func (s *Service) ListHelpPages(ctx context.Context, req *answersv1.ListHelpPage
 		out.Pages = append(out.Pages, &answersv1.PageInList{Slug: slug, Language: language, Subject: subjects[subject], Title: title, Begins: begins(body), CustomersOnly: customers})
 	}
 	if strings.TrimSpace(req.GetText()) == "" {
-		rows, err := q.ListHelpPages(ctx, db.ListHelpPagesParams{Language: language, Customer: isCustomer(ctx)})
+		rows, err := q.ListHelpPages(ctx, db.ListHelpPagesParams{BrandID: brands.Here(ctx).ID, Language: language, Customer: isCustomer(ctx)})
 		if err != nil {
 			return nil, s.fail(ctx, "list the help pages", err)
 		}
@@ -142,7 +143,7 @@ func (s *Service) ListHelpPages(ctx context.Context, req *answersv1.ListHelpPage
 	if w == "" {
 		return out, nil
 	}
-	rows, err := q.FindHelpPages(ctx, db.FindHelpPagesParams{Words: w, Language: language, Customer: isCustomer(ctx), Most: mostFound})
+	rows, err := q.FindHelpPages(ctx, db.FindHelpPagesParams{BrandID: brands.Here(ctx).ID, Words: w, Language: language, Customer: isCustomer(ctx), Most: mostFound})
 	if err != nil {
 		return nil, s.fail(ctx, "look through the help pages", err)
 	}
@@ -162,20 +163,20 @@ func (s *Service) FindPages(ctx context.Context, text, language string, customer
 	if w == "" {
 		return nil, nil
 	}
-	rows, err := s.store.Queries().FindHelpPages(ctx, db.FindHelpPagesParams{Words: w, Language: readsAs(language), Customer: customer, Most: int32(min(most, mostFound))}) //nolint:gosec // a few
+	rows, err := s.store.Queries().FindHelpPages(ctx, db.FindHelpPagesParams{BrandID: brands.Here(ctx).ID, Words: w, Language: readsAs(language), Customer: customer, Most: int32(min(most, mostFound))}) //nolint:gosec // a few
 	if err != nil {
 		return nil, err
 	}
 	out := make([]Page, len(rows))
 	for i, r := range rows {
-		out[i] = Page{Title: r.Title, Address: s.cfg.PublicURL + "/store/help/" + r.Slug, Text: picture.ReplaceAllString(r.Body, "")}
+		out[i] = Page{Title: r.Title, Address: brands.Address(ctx, s.cfg.PublicURL) + "/store/help/" + r.Slug, Text: picture.ReplaceAllString(r.Body, "")}
 	}
 	return out, nil
 }
 
 // ReadHelpPage implements the HelpPageService.
 func (s *Service) ReadHelpPage(ctx context.Context, req *answersv1.ReadHelpPageRequest) (*answersv1.ReadHelpPageResponse, error) {
-	r, err := s.store.Queries().ReadHelpPage(ctx, db.ReadHelpPageParams{Slug: req.GetSlug(), Language: readsAs(req.GetLanguage()), Customer: isCustomer(ctx)})
+	r, err := s.store.Queries().ReadHelpPage(ctx, db.ReadHelpPageParams{BrandID: brands.Here(ctx).ID, Slug: req.GetSlug(), Language: readsAs(req.GetLanguage()), Customer: isCustomer(ctx)})
 	if store.IsNotFound(err) {
 		return nil, errNoPage
 	}
@@ -192,7 +193,7 @@ func (s *Service) ReadHelpPage(ctx context.Context, req *answersv1.ReadHelpPageR
 // counted.
 func (s *Service) SayWhetherItHelped(ctx context.Context, req *answersv1.SayWhetherItHelpedRequest) (*answersv1.SayWhetherItHelpedResponse, error) {
 	if ok, _ := s.says.Allow(auth.PeerAddr(ctx)); ok {
-		n, err := s.store.Queries().CountHelped(ctx, db.CountHelpedParams{Slug: req.GetSlug(), Language: req.GetLanguage(), ItHelped: req.GetHelped(), Customer: isCustomer(ctx)})
+		n, err := s.store.Queries().CountHelped(ctx, db.CountHelpedParams{BrandID: brands.Here(ctx).ID, Slug: req.GetSlug(), Language: req.GetLanguage(), ItHelped: req.GetHelped(), Customer: isCustomer(ctx)})
 		if err != nil {
 			return nil, s.fail(ctx, "count whether a page helped", err)
 		}
@@ -206,8 +207,8 @@ func (s *Service) SayWhetherItHelped(ctx context.Context, req *answersv1.SayWhet
 func written(r db.GetWrittenPageRow) *answersv1.WrittenPage {
 	m := &answersv1.WrittenPage{
 		Id: r.ID.String(), ChangedAt: timestamppb.New(r.ChangedAt), AsBrought: r.AsBrought,
-		Page: &answersv1.PageInList{Slug: r.Slug, Language: r.Language, Subject: subjects[r.Subject], Title: r.Title, Begins: begins(r.Body), CustomersOnly: r.CustomersOnly},
-		Read: uint64(r.ReadCount), Helped: uint32(r.Helped), NotHelped: uint32(r.NotHelped), //nolint:gosec // they count up from 0
+		Page:     &answersv1.PageInList{Slug: r.Slug, Language: r.Language, Subject: subjects[r.Subject], Title: r.Title, Begins: begins(r.Body), CustomersOnly: r.CustomersOnly},
+		BrandIds: brands.Texts(r.Brands), Read: uint64(r.ReadCount), Helped: uint32(r.Helped), NotHelped: uint32(r.NotHelped), //nolint:gosec // they count up from 0
 	}
 	if r.PublishedAt != nil {
 		m.PublishedAt = timestamppb.New(*r.PublishedAt)
@@ -281,6 +282,10 @@ func (s *Service) SavePage(ctx context.Context, req *answersv1.SavePageRequest) 
 	}
 	out, now := &answersv1.SavePageResponse{Id: req.GetId()}, s.cfg.Now()
 	err = s.store.Tx(ctx, func(q *db.Queries) error {
+		of, err := brands.Chosen(ctx, q, req.GetBrandIds())
+		if err != nil {
+			return err
+		}
 		if req.GetId() != "" {
 			id, err := uuid.Parse(req.GetId())
 			if err != nil {
@@ -289,6 +294,9 @@ func (s *Service) SavePage(ctx context.Context, req *answersv1.SavePageRequest) 
 			r, err := q.ChangeHelpPage(ctx, db.ChangeHelpPageParams{ID: id, Subject: subject, Title: title, Body: body, CustomersOnly: req.GetCustomersOnly(), Now: now})
 			if store.IsNotFound(err) {
 				return errNoDraft
+			}
+			if err == nil {
+				err = q.SetBrandsOfPage(ctx, db.SetBrandsOfPageParams{Slug: r.Slug, Brands: of})
 			}
 			if err != nil || r.PublishedAt == nil {
 				return err
@@ -308,9 +316,12 @@ func (s *Service) SavePage(ctx context.Context, req *answersv1.SavePageRequest) 
 		} else if !there {
 			return errNoDraft
 		}
-		id, err := q.AddHelpPage(ctx, db.AddHelpPageParams{Slug: slug, Language: req.GetLanguage(), Subject: subject, Title: title, Body: body, CustomersOnly: req.GetCustomersOnly(), Now: now})
+		id, err := q.AddHelpPage(ctx, db.AddHelpPageParams{Slug: slug, Language: req.GetLanguage(), Subject: subject, Title: title, Body: body, CustomersOnly: req.GetCustomersOnly(), Brands: of, Now: now})
+		if err != nil {
+			return err
+		}
 		out.Id = id.String()
-		return err
+		return q.SetBrandsOfPage(ctx, db.SetBrandsOfPageParams{Slug: slug, Brands: of})
 	})
 	if store.IsUniqueViolation(err) {
 		return nil, connect.NewError(connect.CodeAlreadyExists, "this page is there in this language already")
@@ -412,7 +423,7 @@ func (s *Service) servePicture(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p, ok := auth.PrincipalFrom(r.Context())
-	i, err := s.store.Queries().GetHelpPicture(r.Context(), db.GetHelpPictureParams{ID: id, Customer: ok, Writes: ok && p.Can(auth.PermAnswersManage)})
+	i, err := s.store.Queries().GetHelpPicture(r.Context(), db.GetHelpPictureParams{BrandID: brands.Here(r.Context()).ID, ID: id, Customer: ok, Writes: ok && p.Can(auth.PermAnswersManage)})
 	if store.IsNotFound(err) {
 		http.NotFound(w, r)
 		return

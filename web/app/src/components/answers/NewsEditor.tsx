@@ -29,6 +29,7 @@ import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
 import { fromField, toField } from "../../lib/localTime.ts";
 import { Answer } from "../ai/Answer.tsx";
+import { ForBrands, useForBrands } from "../brands/ForBrands.tsx";
 import { useAction } from "../domains/useAction.ts";
 
 const states: Record<NewsState, { label: string; tone: Tone }> = {
@@ -47,6 +48,7 @@ export function NewsEditor() {
   const { data, error, refetch } = useQuery(NewsEditorService.method.listWrittenNews, {});
   const [open, setOpen] = useState<string>();
   const [asked, setAsked] = useState<string>();
+  const forBrands = useForBrands();
   const action = useAction(async () => {
     setOpen(undefined);
     setAsked(undefined);
@@ -95,7 +97,9 @@ export function NewsEditor() {
                   <span className="font-medium break-words">{title}</span>
                   <Badge tone={states[n.state].tone}>{states[n.state].label}</Badge>
                 </div>
-                <p className="break-words text-fg-muted">{about(n, servers)}</p>
+                <p className="break-words text-fg-muted">
+                  {about(n, servers, forBrands(n.brandIds))}
+                </p>
                 <div className="flex flex-wrap gap-2">
                   <Button size="sm" aria-label={`Change ${title}…`} onClick={() => setOpen(n.id)}>
                     Change…
@@ -135,7 +139,7 @@ export function NewsEditor() {
 }
 
 /** For whom news is, when it is shown, and whether it went out by email. */
-function about(n: WrittenNews, servers: NewsServer[]): string {
+function about(n: WrittenNews, servers: NewsServer[], whose?: string): string {
   const server = servers.find((s) => s.id === n.serverId)?.name ?? "a server that is gone";
   const whom = {
     [NewsReaders.UNSPECIFIED]: "",
@@ -145,6 +149,7 @@ function about(n: WrittenNews, servers: NewsServer[]): string {
   }[n.readers];
   return [
     whom,
+    whose,
     n.texts.map((t) => pageLanguages[t.language]).join(" and "),
     n.shownFrom && `from ${formatTime(n.shownFrom)}`,
     n.shownUntil && `until ${formatTime(n.shownUntil)}`,
@@ -192,6 +197,7 @@ function Form({
   const [until, setUntil] = useState(toField(n?.shownUntil));
   const [email, setEmail] = useState(n?.email ?? false);
   const [clean, setClean] = useState(n?.email ?? false);
+  const [brandIds, setBrandIds] = useState(n?.brandIds ?? []);
   const server = servers.find((s) => s.id === whom);
   const sent = n?.emailedAt !== undefined;
   const there = Object.keys(pageLanguages).filter((l) => texts[l]);
@@ -219,6 +225,7 @@ function Form({
           shownFrom: same ? n.shownFrom : when === "at" ? fromField(from) : undefined,
           shownUntil: when === "draft" ? undefined : fromField(until),
           email: byEmail,
+          brandIds,
         },
       }),
     );
@@ -249,6 +256,7 @@ function Form({
               </option>
             ))}
           </SelectField>
+          <ForBrands value={brandIds} onChange={setBrandIds} disabled={sent} />
           {there.map((l) => (
             <fieldset key={l} className="flex flex-col gap-4 rounded-lg border border-line p-4">
               <legend className="px-1 text-sm font-medium">{pageLanguages[l]}</legend>

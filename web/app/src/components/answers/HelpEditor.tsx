@@ -9,6 +9,8 @@ import { BookOpen } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { pageLanguages, pageSubjects } from "../../lib/answers.ts";
 import { errorMessage } from "../../lib/errors.ts";
+import { sentence } from "../../lib/format.ts";
+import { useForBrands } from "../brands/ForBrands.tsx";
 import { useAction } from "../domains/useAction.ts";
 import { FromTicket, type TicketAnswer } from "./FromTicket.tsx";
 import { type Fresh, PageForm } from "./PageForm.tsx";
@@ -106,8 +108,10 @@ function OnePage({
     (l) => !versions.some((v) => v.page?.language === l),
   );
   const [first] = versions;
+  const forBrands = useForBrands();
   if (!first?.page) return null;
   const { slug, subject, customersOnly } = first.page;
+  const whose = forBrands(first.brandIds);
   return (
     <li className="flex flex-col gap-2 py-3 text-sm">
       {versions.map((v) => (
@@ -127,6 +131,7 @@ function OnePage({
               <Badge tone="neutral">Draft</Badge>
             )}
             {v.page?.customersOnly && <Badge tone="neutral">For customers</Badge>}
+            {whose && <Badge tone="neutral">{sentence(whose).replace(/\.$/, "")}</Badge>}
           </div>
           <p className="text-fg-muted">{countsOf(v)}</p>
         </div>
@@ -136,7 +141,9 @@ function OnePage({
           <Button
             size="sm"
             aria-label={`Write it in ${pageLanguages[l]}, too…: ${first.page?.title}`}
-            onClick={() => onOpen({ language: l, slug, subject, customersOnly })}
+            onClick={() =>
+              onOpen({ language: l, slug, subject, customersOnly, brandIds: first.brandIds })
+            }
           >
             Write it in {pageLanguages[l]}, too…
           </Button>

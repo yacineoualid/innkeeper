@@ -126,6 +126,7 @@ func TestClosedSite(t *testing.T) {
 		{Host: "closed.test", Backend: backend, Lock: lockOf(key), Paths: []PathRoute{{Prefix: "/api", Backend: backend}}},
 		{Host: "files.test", Home: filepath.Dir(home), Root: filepath.Base(home), Lock: lockOf("another")},
 		{Host: "suspended.test", Backend: backend, Lock: strings.Repeat("0", 64), Suspended: true, Paths: []PathRoute{{Prefix: "/api", Backend: backend}}},
+		{Host: "suspended-blue.test", Backend: backend, Lock: strings.Repeat("0", 64), Suspended: true, Panel: "panel.blue.test"},
 		{Host: "www.closed.test", Redirect: "closed.test"},
 		{Host: "open.test", Backend: backend},
 	}
@@ -229,6 +230,11 @@ func TestClosedSite(t *testing.T) {
 		if resp.StatusCode != http.StatusServiceUnavailable || !strings.Contains(body, "This site is not available") || resp.Header.Get("Retry-After") == "" || resp.Header.Get("Cache-Control") != "no-store" || resp.Header.Get("X-Robots-Tag") != "" {
 			t.Errorf("suspended, %s: %d %v %.80q", path, resp.StatusCode, resp.Header, body)
 		}
+	}
+
+	// Whoever has something to report finds the panel that its customer knows.
+	if _, body := do(http.MethodGet, "suspended-blue.test", "/", "", ""); !strings.Contains(body, `<a href="https://panel.blue.test/report?address=`) {
+		t.Errorf("the page of a brand's customer leads elsewhere: %s", body)
 	}
 
 	// The page takes the key, and gives the cookie for it.

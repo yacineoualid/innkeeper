@@ -14,6 +14,7 @@ import (
 
 	supportv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/support/v1"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
@@ -101,7 +102,7 @@ func (s *Service) ReadHelp(ctx context.Context, _ *supportv1.ReadHelpRequest) (*
 	if err != nil {
 		return nil, s.fail(ctx, "see who hosts here", err)
 	}
-	if out.Address, err = q.AnswersGoTo(ctx, db.AnswersGoToParams{Topic: "other"}); err != nil && !store.IsNotFound(err) {
+	if out.Address, err = q.AnswersGoTo(ctx, db.AnswersGoToParams{BrandID: brands.Here(ctx).ID, Topic: "other"}); err != nil && !store.IsNotFound(err) {
 		return nil, s.fail(ctx, "see where one can write to", err)
 	}
 	out.Offered, out.Host = set.Offered && len(out.Places) > 0, h.Name

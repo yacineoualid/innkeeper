@@ -124,6 +124,20 @@ func (s *Service) innkeeper(ctx context.Context, q *db.Queries) ([]*advicev1.Adv
 			Why: "Innkeeper sees when a disk fills up, a site is down or a backup fails, and has no way to write to you.", What: "Enter a relay for emails in the settings.", Link: settings,
 		})
 	}
+	failing, err := q.BrandsWhoseEmailsFail(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if len(failing) > 0 {
+		a := &advicev1.Advice{
+			Id: "emails-brand", Grade: now, Title: "Emails of a brand do not go out",
+			Why: "Its customers get no bills, no answers and no way back in.", What: "Look what is wrong with its address or its relay, and send a test.", Link: "/console/brands",
+		}
+		for _, b := range failing {
+			a.Details = append(a.Details, b.Name+": "+b.Problem)
+		}
+		out = append(out, short(a))
+	}
 	watchdog, err := s.cfg.Watchdog(ctx, q)
 	if err != nil {
 		return nil, err

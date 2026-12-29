@@ -21,6 +21,7 @@ import (
 
 	answersv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/answers/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
+	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/bucket"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
@@ -76,11 +77,15 @@ func statusPlaceAAD(id uuid.UUID) []byte {
 func ownStatusURL(publicURL string) string { return publicURL + statusPath }
 
 // StatusURL is where visitors find the status page, or empty if there is none. If a bucket is connected and
-// right, it is the page there, as that one is there when the server is not.
+// right, it is the page there, as that one is there when the server is not. That has the name of the first
+// brand: another one has its own page alone.
 func StatusURL(ctx context.Context, q *db.Queries, publicURL string) (string, error) {
 	set, err := q.GetStatusSettings(ctx)
 	if err != nil || !set.Shown {
 		return "", err
+	}
+	if !brands.Here(ctx).IsFirst() {
+		return ownStatusURL(brands.Address(ctx, publicURL)), nil
 	}
 	p, err := q.GetStatusPlace(ctx)
 	if store.IsNotFound(err) || err == nil && p.LeftOut {

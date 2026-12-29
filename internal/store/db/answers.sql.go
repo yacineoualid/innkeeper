@@ -13,8 +13,8 @@ import (
 )
 
 const addHelpPage = `-- name: AddHelpPage :one
-INSERT INTO help_pages (slug, language, subject, title, body, customers_only, as_brought, changed_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id
+INSERT INTO help_pages (slug, language, subject, title, body, customers_only, as_brought, changed_at, brands)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::uuid[]) RETURNING id
 `
 
 type AddHelpPageParams struct {
@@ -26,6 +26,7 @@ type AddHelpPageParams struct {
 	CustomersOnly bool
 	AsBrought     bool
 	Now           time.Time
+	Brands        []uuid.UUID
 }
 
 func (q *Queries) AddHelpPage(ctx context.Context, arg AddHelpPageParams) (uuid.UUID, error) {
@@ -38,6 +39,7 @@ func (q *Queries) AddHelpPage(ctx context.Context, arg AddHelpPageParams) (uuid.
 		arg.CustomersOnly,
 		arg.AsBrought,
 		arg.Now,
+		arg.Brands,
 	)
 	var id uuid.UUID
 	err := row.Scan(&id)
@@ -62,12 +64,12 @@ func (q *Queries) AddHelpPicture(ctx context.Context, arg AddHelpPictureParams) 
 }
 
 const areThereHelpPages = `-- name: AreThereHelpPages :one
-SELECT EXISTS (SELECT 1 FROM help_pages WHERE published_at IS NOT NULL AND NOT customers_only)::boolean
+SELECT EXISTS (SELECT 1 FROM help_pages WHERE published_at IS NOT NULL AND NOT customers_only AND (brands = '{}' OR $1::uuid = ANY (brands)))::boolean
 `
 
 // Whether a stranger finds some.
-func (q *Queries) AreThereHelpPages(ctx context.Context) (bool, error) {
-	row := q.db.QueryRow(ctx, areThereHelpPages)
+func (q *Queries) AreThereHelpPages(ctx context.Context, brandID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, areThereHelpPages, brandID)
 	var column_1 bool
 	err := row.Scan(&column_1)
 	return column_1, err
@@ -110,7 +112,7 @@ func (q *Queries) ChangeHelpPage(ctx context.Context, arg ChangeHelpPageParams) 
 
 const countHelped = `-- name: CountHelped :execrows
 UPDATE help_pages SET helped = helped + CASE WHEN $1::boolean THEN 1 ELSE 0 END, not_helped = not_helped + CASE WHEN $1::boolean THEN 0 ELSE 1 END
-WHERE slug = $2 AND language = $3 AND published_at IS NOT NULL AND ($4::boolean OR NOT customers_only)
+WHERE slug = $2 AND language = $3 AND published_at IS NOT NULL AND ($4::boolean OR NOT customers_only) AND (brands = '{}' OR $5::uuid = ANY (brands))
 `
 
 type CountHelpedParams struct {
@@ -118,6 +120,7 @@ type CountHelpedParams struct {
 	Slug     string
 	Language string
 	Customer bool
+	BrandID  uuid.UUID
 }
 
 func (q *Queries) CountHelped(ctx context.Context, arg CountHelpedParams) (int64, error) {
@@ -126,6 +129,7 @@ func (q *Queries) CountHelped(ctx context.Context, arg CountHelpedParams) (int64
 		arg.Slug,
 		arg.Language,
 		arg.Customer,
+		arg.BrandID,
 	)
 	if err != nil {
 		return 0, err
@@ -162,15 +166,16 @@ func (q *Queries) DeleteUnusedHelpPictures(ctx context.Context, before time.Time
 const findHelpPages = `-- name: FindHelpPages :many
 SELECT p.slug, p.language, p.subject, p.title, p.body, p.customers_only,
     ts_rank(p.words, CASE p.language WHEN 'de' THEN to_tsquery('german', plain_letters($1::text)) ELSE to_tsquery('english', plain_letters($1::text)) END)::real AS fits
-FROM (SELECT DISTINCT ON (slug) id, slug, language, subject, title, body, customers_only, published_at, changed_at, as_brought, read_count, helped, not_helped, words FROM help_pages h WHERE h.published_at IS NOT NULL AND ($2::boolean OR NOT h.customers_only)
-    ORDER BY h.slug, h.language <> $3::text) p
+FROM (SELECT DISTINCT ON (slug) id, slug, language, subject, title, body, customers_only, published_at, changed_at, as_brought, read_count, helped, not_helped, words, brands FROM help_pages h WHERE h.published_at IS NOT NULL AND ($2::boolean OR NOT h.customers_only) AND (h.brands = '{}' OR $3::uuid = ANY (h.brands))
+    ORDER BY h.slug, h.language <> $4::text) p
 WHERE p.words @@ CASE p.language WHEN 'de' THEN to_tsquery('german', plain_letters($1::text)) ELSE to_tsquery('english', plain_letters($1::text)) END
-ORDER BY fits DESC, p.title LIMIT $4::int
+ORDER BY fits DESC, p.title LIMIT $5::int
 `
 
 type FindHelpPagesParams struct {
 	Words    string
 	Customer bool
+	BrandID  uuid.UUID
 	Language string
 	Most     int32
 }
@@ -191,6 +196,7 @@ func (q *Queries) FindHelpPages(ctx context.Context, arg FindHelpPagesParams) ([
 	rows, err := q.db.Query(ctx, findHelpPages,
 		arg.Words,
 		arg.Customer,
+		arg.BrandID,
 		arg.Language,
 		arg.Most,
 	)
@@ -222,13 +228,14 @@ func (q *Queries) FindHelpPages(ctx context.Context, arg FindHelpPagesParams) ([
 
 const getHelpPicture = `-- name: GetHelpPicture :one
 SELECT kind, content FROM help_pictures i
-WHERE i.id = $1 AND ($2::boolean OR EXISTS (SELECT 1 FROM help_pages p WHERE p.published_at IS NOT NULL AND ($3::boolean OR NOT p.customers_only) AND strpos(p.body, 'picture:' || i.id::text) > 0))
+WHERE i.id = $1 AND ($2::boolean OR EXISTS (SELECT 1 FROM help_pages p WHERE p.published_at IS NOT NULL AND ($3::boolean OR NOT p.customers_only) AND (p.brands = '{}' OR $4::uuid = ANY (p.brands)) AND strpos(p.body, 'picture:' || i.id::text) > 0))
 `
 
 type GetHelpPictureParams struct {
 	ID       uuid.UUID
 	Writes   bool
 	Customer bool
+	BrandID  uuid.UUID
 }
 
 type GetHelpPictureRow struct {
@@ -238,14 +245,19 @@ type GetHelpPictureRow struct {
 
 // One that is on a page that somebody may read. The staff who write the pages see all.
 func (q *Queries) GetHelpPicture(ctx context.Context, arg GetHelpPictureParams) (GetHelpPictureRow, error) {
-	row := q.db.QueryRow(ctx, getHelpPicture, arg.ID, arg.Writes, arg.Customer)
+	row := q.db.QueryRow(ctx, getHelpPicture,
+		arg.ID,
+		arg.Writes,
+		arg.Customer,
+		arg.BrandID,
+	)
 	var i GetHelpPictureRow
 	err := row.Scan(&i.Kind, &i.Content)
 	return i, err
 }
 
 const getWrittenPage = `-- name: GetWrittenPage :one
-SELECT id, slug, language, subject, title, body, customers_only, published_at, changed_at, as_brought, read_count, helped, not_helped FROM help_pages WHERE id = $1
+SELECT id, slug, language, subject, title, body, customers_only, brands, published_at, changed_at, as_brought, read_count, helped, not_helped FROM help_pages WHERE id = $1
 `
 
 type GetWrittenPageRow struct {
@@ -256,6 +268,7 @@ type GetWrittenPageRow struct {
 	Title         string
 	Body          string
 	CustomersOnly bool
+	Brands        []uuid.UUID
 	PublishedAt   *time.Time
 	ChangedAt     time.Time
 	AsBrought     bool
@@ -275,6 +288,7 @@ func (q *Queries) GetWrittenPage(ctx context.Context, id uuid.UUID) (GetWrittenP
 		&i.Title,
 		&i.Body,
 		&i.CustomersOnly,
+		&i.Brands,
 		&i.PublishedAt,
 		&i.ChangedAt,
 		&i.AsBrought,
@@ -299,12 +313,13 @@ func (q *Queries) HelpPageThere(ctx context.Context, slug string) (bool, error) 
 const listHelpPages = `-- name: ListHelpPages :many
 
 SELECT DISTINCT ON (slug) slug, language, subject, title, body, customers_only FROM help_pages
-WHERE published_at IS NOT NULL AND ($1::boolean OR NOT customers_only)
-ORDER BY slug, language <> $2::text
+WHERE published_at IS NOT NULL AND ($1::boolean OR NOT customers_only) AND (brands = '{}' OR $2::uuid = ANY (brands))
+ORDER BY slug, language <> $3::text
 `
 
 type ListHelpPagesParams struct {
 	Customer bool
+	BrandID  uuid.UUID
 	Language string
 }
 
@@ -320,7 +335,7 @@ type ListHelpPagesRow struct {
 // SPDX-License-Identifier: AGPL-3.0-only
 // Those that somebody may read, each in the language that they want or else in the other one.
 func (q *Queries) ListHelpPages(ctx context.Context, arg ListHelpPagesParams) ([]ListHelpPagesRow, error) {
-	rows, err := q.db.Query(ctx, listHelpPages, arg.Customer, arg.Language)
+	rows, err := q.db.Query(ctx, listHelpPages, arg.Customer, arg.BrandID, arg.Language)
 	if err != nil {
 		return nil, err
 	}
@@ -347,7 +362,7 @@ func (q *Queries) ListHelpPages(ctx context.Context, arg ListHelpPagesParams) ([
 }
 
 const listWrittenPages = `-- name: ListWrittenPages :many
-SELECT id, slug, language, subject, title, body, customers_only, published_at, changed_at, as_brought, read_count, helped, not_helped FROM help_pages ORDER BY subject, slug, language <> 'en', language
+SELECT id, slug, language, subject, title, body, customers_only, brands, published_at, changed_at, as_brought, read_count, helped, not_helped FROM help_pages ORDER BY subject, slug, language <> 'en', language
 `
 
 type ListWrittenPagesRow struct {
@@ -358,6 +373,7 @@ type ListWrittenPagesRow struct {
 	Title         string
 	Body          string
 	CustomersOnly bool
+	Brands        []uuid.UUID
 	PublishedAt   *time.Time
 	ChangedAt     time.Time
 	AsBrought     bool
@@ -383,6 +399,7 @@ func (q *Queries) ListWrittenPages(ctx context.Context) ([]ListWrittenPagesRow, 
 			&i.Title,
 			&i.Body,
 			&i.CustomersOnly,
+			&i.Brands,
 			&i.PublishedAt,
 			&i.ChangedAt,
 			&i.AsBrought,
@@ -424,13 +441,14 @@ func (q *Queries) PublishHelpPage(ctx context.Context, arg PublishHelpPageParams
 
 const readHelpPage = `-- name: ReadHelpPage :one
 UPDATE help_pages SET read_count = read_count + 1
-WHERE id = (SELECT h.id FROM help_pages h WHERE h.slug = $1 AND h.published_at IS NOT NULL AND ($2::boolean OR NOT h.customers_only) ORDER BY h.language <> $3::text LIMIT 1)
+WHERE id = (SELECT h.id FROM help_pages h WHERE h.slug = $1 AND h.published_at IS NOT NULL AND ($2::boolean OR NOT h.customers_only) AND (h.brands = '{}' OR $3::uuid = ANY (h.brands)) ORDER BY h.language <> $4::text LIMIT 1)
 RETURNING slug, language, subject, title, body, customers_only, changed_at
 `
 
 type ReadHelpPageParams struct {
 	Slug     string
 	Customer bool
+	BrandID  uuid.UUID
 	Language string
 }
 
@@ -445,7 +463,12 @@ type ReadHelpPageRow struct {
 }
 
 func (q *Queries) ReadHelpPage(ctx context.Context, arg ReadHelpPageParams) (ReadHelpPageRow, error) {
-	row := q.db.QueryRow(ctx, readHelpPage, arg.Slug, arg.Customer, arg.Language)
+	row := q.db.QueryRow(ctx, readHelpPage,
+		arg.Slug,
+		arg.Customer,
+		arg.BrandID,
+		arg.Language,
+	)
 	var i ReadHelpPageRow
 	err := row.Scan(
 		&i.Slug,
@@ -457,4 +480,19 @@ func (q *Queries) ReadHelpPage(ctx context.Context, arg ReadHelpPageParams) (Rea
 		&i.ChangedAt,
 	)
 	return i, err
+}
+
+const setBrandsOfPage = `-- name: SetBrandsOfPage :exec
+UPDATE help_pages SET brands = $1::uuid[] WHERE slug = $2 AND brands <> $1::uuid[]
+`
+
+type SetBrandsOfPageParams struct {
+	Brands []uuid.UUID
+	Slug   string
+}
+
+// For whom a page is, in all of its languages.
+func (q *Queries) SetBrandsOfPage(ctx context.Context, arg SetBrandsOfPageParams) error {
+	_, err := q.db.Exec(ctx, setBrandsOfPage, arg.Brands, arg.Slug)
+	return err
 }

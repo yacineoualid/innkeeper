@@ -1716,7 +1716,7 @@ func (q *Queries) ZoneMail(ctx context.Context, zoneID uuid.UUID) ([]ZoneMailRow
 }
 
 const zoneOfMail = `-- name: ZoneOfMail :one
-SELECT z.id, z.account_id, z.name, z.version, z.serial, z.generation, z.created_by, z.created_at, z.updated_at, z.removed_at, z.deleted_at, z.leads, z.found_servers, z.found_signers, z.looked_at, z.signing, z.signers_seen_at FROM mail_domains d
+SELECT z.id, z.account_id, z.name, z.version, z.serial, z.generation, z.created_by, z.created_at, z.updated_at, z.removed_at, z.deleted_at, z.leads, z.found_servers, z.found_signers, z.looked_at, z.signing, z.signers_seen_at, z.names_of FROM mail_domains d
 JOIN hosting_accounts da ON da.id = d.account_id
 JOIN zones z ON z.removed_at IS NULL AND (d.name = z.name OR right(d.name, length(z.name) + 1) = '.' || z.name)
 JOIN hosting_accounts za ON za.id = z.account_id
@@ -1750,6 +1750,7 @@ func (q *Queries) ZoneOfMail(ctx context.Context, id uuid.UUID) (ZoneOfMailRow, 
 		&i.Zone.LookedAt,
 		&i.Zone.Signing,
 		&i.Zone.SignersSeenAt,
+		&i.Zone.NamesOf,
 	)
 	return i, err
 }

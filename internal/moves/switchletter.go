@@ -156,7 +156,7 @@ func (s *Service) letterOf(ctx context.Context, q *db.Queries, r db.GetMoveRow, 
 		return l, err
 	}
 	if l.changes, l.leaves = elsewhere(f, z, looks); len(l.leaves) > 0 {
-		if l.servers, err = hosting.NameServersOf(ctx, q); err != nil {
+		if l.servers, err = hosting.NameServersOf(ctx, q, *r.Move.AccountID); err != nil {
 			return l, err
 		}
 	}

@@ -5,6 +5,7 @@ package setup
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"net/netip"
 	"os"
@@ -25,6 +26,17 @@ import (
 )
 
 // The relay for the installation's own emails (ADR-0028, decision 10).
+
+// CleanRelay checks a relay for emails that somebody entered elsewhere than in the settings. Its error
+// is for people.
+func CleanRelay(in *setupv1.EmailRelay) (*setupv1.EmailRelay, error) {
+	out, err := cleanEmail(in)
+	var fe *FieldError
+	if errors.As(err, &fe) {
+		return nil, connect.NewError(connect.CodeInvalidArgument, fe.ForPeople())
+	}
+	return out, err
+}
 
 // cleanEmail checks the relay; nil is none.
 func cleanEmail(in *setupv1.EmailRelay) (*setupv1.EmailRelay, error) {

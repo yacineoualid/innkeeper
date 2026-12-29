@@ -156,15 +156,22 @@ SELECT * FROM support_mailboxes WHERE id = @id;
 SELECT * FROM support_mailboxes WHERE address = @address FOR UPDATE;
 
 -- name: AnswersGoTo :one
--- The mailbox by which a ticket came, or else the one for its topic, or else any.
-SELECT m.address FROM support_mailboxes m ORDER BY m.id IS DISTINCT FROM sqlc.narg('id')::uuid, m.topic <> @topic, m.address LIMIT 1;
+-- The mailbox by which a ticket came, or else the one for its topic, or else any: of those that
+-- the customers of a brand write to, its own before one that is for all.
+SELECT m.address FROM support_mailboxes m WHERE m.brand_id IS NULL OR m.brand_id = @brand_id::uuid
+ORDER BY m.id IS DISTINCT FROM sqlc.narg('id')::uuid, m.brand_id IS NULL, m.topic <> @topic, m.address LIMIT 1;
+
+-- name: BrandOfTicket :one
+-- That of its customer. As long as it has none, that of the mailbox by which it came, or the first.
+SELECT coalesce(o.brand_id, m.brand_id, '00000000-0000-4000-8000-000000000001')::uuid FROM tickets t
+LEFT JOIN organizations o ON o.id = t.customer_id LEFT JOIN support_mailboxes m ON m.id = t.mailbox_id WHERE t.id = @id;
 
 -- name: AddSupportMailbox :exec
-INSERT INTO support_mailboxes (id, address, topic, host, port, username, password_sealed, trial, visited_at, created_at)
-VALUES (@id, @address, @topic, @host, @port, @username, @password_sealed, '', @now, @now);
+INSERT INTO support_mailboxes (id, address, topic, host, port, username, password_sealed, trial, visited_at, created_at, brand_id)
+VALUES (@id, @address, @topic, @host, @port, @username, @password_sealed, '', @now, @now, sqlc.narg('brand_id'));
 
 -- name: ChangeSupportMailbox :exec
-UPDATE support_mailboxes SET topic = @topic, port = @port, password_sealed = @password_sealed, visited_at = @now::timestamptz, problem = '', problem_since = NULL, problem_told = false WHERE id = @id;
+UPDATE support_mailboxes SET topic = @topic, brand_id = sqlc.narg('brand_id'), port = @port, password_sealed = @password_sealed, visited_at = @now::timestamptz, problem = '', problem_since = NULL, problem_told = false WHERE id = @id;
 
 -- name: SetMailboxTried :execrows
 UPDATE support_mailboxes SET trial = @trial, trial_sent_at = @now::timestamptz, trial_came_at = NULL WHERE id = @id;

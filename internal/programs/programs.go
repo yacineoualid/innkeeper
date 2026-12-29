@@ -27,6 +27,7 @@ import (
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/program/v1/programv1connect"
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/rest"
 	"github.com/yacineoualid/innkeeper/internal/secrets"
 	"github.com/yacineoualid/innkeeper/internal/store"
@@ -228,7 +229,7 @@ func (s *Service) list(ctx context.Context, of string) (*programv1.ListProgramsR
 	if _, err := caller(ctx, customer); err != nil {
 		return nil, err
 	}
-	out := &programv1.ListProgramsResponse{Most: mostOfHost, Url: strings.TrimRight(s.cfg.PublicURL, "/") + rest.Prefix}
+	out := &programv1.ListProgramsResponse{Most: mostOfHost, Url: brands.Address(ctx, s.cfg.PublicURL) + rest.Prefix}
 	if customer != nil {
 		out.Most = mostOfCustomer
 	}

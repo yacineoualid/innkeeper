@@ -537,7 +537,7 @@ func newServices(ctx context.Context, o options, st *store.Store, book *brands.B
 	}
 	var backupSvc *backups.Service
 	accessSvc := access.New(st, nil)
-	noticeSvc := notices.New(st, notices.Config{Keyring: keyring, Events: runner, PublicURL: o.publicURL, Host: reports.HostFor}, log)
+	noticeSvc := notices.New(st, notices.Config{Keyring: keyring, Events: runner, PublicURL: o.publicURL, Brands: book, Host: reports.HostFor}, log)
 	hostingSvc := hosting.New(st, nodeSvc, runner, hosting.Config{
 		Access:  accessSvc,
 		Keyring: keyring, Catalog: apps, BackedUp: backups.HasPlace, WakeBackups: func() { backupSvc.Wake() },
@@ -578,7 +578,7 @@ func newServices(ctx context.Context, o options, st *store.Store, book *brands.B
 		Events: runner, Access: accessSvc, InvitationURL: identity.InvitationURL(book), Face: book.FaceFor,
 		Emails: noticeSvc.Emails, Send: noticeSvc.SendTo, SendBackIn: backInSvc.Ask, RemoveKeys: hostingSvc.RemoveKeys, ProjectChanged: hostingSvc.ProjectChanged,
 	}, log)
-	brandSvc := brands.New(book, brands.Config{Events: runner, Domains: hostingSvc, Emails: noticeSvc.Emails, SendBackIn: backInSvc.Ask})
+	brandSvc := brands.New(book, brands.Config{Events: runner, Domains: hostingSvc, Emails: noticeSvc.Emails, SendBackIn: backInSvc.Ask, Keyring: keyring, SendTest: noticeSvc.SendTestOf})
 	setupSvc := setup.New(st, keyring, setup.Config{PublicURL: o.publicURL, Events: runner, TryBackups: backupSvc.TryPlace, SendTestEmail: noticeSvc.SendTest, TryWatchdog: monitor.CallWatchdog}, log)
 	var billingSvc *billing.Service
 	salesSvc := sales.New(st, sales.Config{
@@ -593,7 +593,7 @@ func newServices(ctx context.Context, o options, st *store.Store, book *brands.B
 			return shopSvc.RefundFailed(ctx, ref, problem)
 		},
 		Sales: salesSvc, Suspend: hostingSvc.Suspend, HasPlace: backups.HasPlace, Remove: hostingSvc.Leave, TellCustomer: noticeSvc.TellInTheirs,
-		Keyring: keyring, StripeURL: o.stripeURL, Rates: &ecb.Client{URL: o.ecbURL}, Emails: noticeSvc.Emails, Send: noticeSvc.Deliver, Publish: runner.Publish, PublicURL: o.publicURL,
+		Keyring: keyring, StripeURL: o.stripeURL, Rates: &ecb.Client{URL: o.ecbURL}, Emails: noticeSvc.Emails, Send: noticeSvc.Deliver, Publish: runner.Publish, PublicURL: o.publicURL, Brands: book,
 		Tell: func(ctx context.Context, tx pgx.Tx, q *db.Queries, subject, text string) (bool, error) {
 			return noticeSvc.Send(ctx, tx, q, nil, notices.Billing, subject, text)
 		},
@@ -695,10 +695,22 @@ func newServices(ctx context.Context, o options, st *store.Store, book *brands.B
 		},
 	}, log)
 	inside := &core.Inside{}
+	atTicket := func(ctx context.Context, q *db.Queries, ticket uuid.UUID) (context.Context, error) {
+		id, err := q.BrandOfTicket(ctx, ticket)
+		if err != nil {
+			return ctx, err
+		}
+		at, err := book.Get(ctx, q, id)
+		return brands.With(ctx, at), err
+	}
 	aiSvc, err = ai.New(st, ai.Config{
 		Call: inside.Call,
 		Look: customerSvc.LookAt,
-		HelpPages: func(ctx context.Context, words, language string, customer bool, most int) ([]ai.HelpPage, error) {
+		HelpPages: func(ctx context.Context, ticket uuid.UUID, words, language string, customer bool, most int) ([]ai.HelpPage, error) {
+			ctx, err := atTicket(ctx, st.Queries(), ticket)
+			if err != nil {
+				return nil, err
+			}
 			pages, err := answerSvc.FindPages(ctx, words, language, customer, most)
 			out := make([]ai.HelpPage, len(pages))
 			for i, p := range pages {
@@ -706,9 +718,13 @@ func newServices(ctx context.Context, o options, st *store.Store, book *brands.B
 			}
 			return out, err
 		},
-		Addresses: func(ctx context.Context, q *db.Queries) ([]string, error) {
+		Addresses: func(ctx context.Context, q *db.Queries, ticket uuid.UUID) ([]string, error) {
+			ctx, err := atTicket(ctx, q, ticket)
+			if err != nil {
+				return nil, err
+			}
 			status, err := statusURL(ctx, q)
-			return []string{o.publicURL, status}, err
+			return []string{brands.Address(ctx, o.publicURL), status}, err
 		},
 		EndLook: func(ctx context.Context, look string) error {
 			_, err := customerSvc.EndLook(ctx, &customerv1.EndLookRequest{Id: look})

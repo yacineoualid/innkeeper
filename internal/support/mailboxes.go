@@ -20,6 +20,7 @@ import (
 
 	supportv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/support/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
+	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/mailer"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
@@ -38,6 +39,8 @@ var (
 	hostName = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
 )
 
+var errNoBrand = connect.NewError(connect.CodeInvalidArgument, "no brand has this ID")
+
 // readAddress reads an email address without a name.
 func readAddress(raw string) (string, error) {
 	raw = strings.ToLower(strings.TrimSpace(raw))
@@ -51,6 +54,9 @@ func readAddress(raw string) (string, error) {
 func (s *Service) mailboxMessage(m db.SupportMailbox) *supportv1.SupportMailbox {
 	out := &supportv1.SupportMailbox{
 		Id: m.ID.String(), Address: m.Address, Topic: keyOf(topics, m.Topic), Host: m.Host, Port: uint32(m.Port), Username: m.Username, VisitedAt: timestamppb.New(m.VisitedAt), Problem: m.Problem, //nolint:gosec // a port
+	}
+	if m.BrandID != nil {
+		out.BrandId = m.BrandID.String()
 	}
 	for to, t := range map[**timestamppb.Timestamp]*time.Time{&out.ProblemSince: m.ProblemSince, &out.TrialSentAt: m.TrialSentAt, &out.TrialCameAt: m.TrialCameAt} {
 		if t != nil {
@@ -107,6 +113,14 @@ func (s *Service) ConnectSupportMailbox(ctx context.Context, req *supportv1.Conn
 	if a.Password == "" || len(a.Password) > 500 {
 		return nil, form.Invalid("enter the password of the mailbox")
 	}
+	var brand *uuid.UUID
+	if !req.GetEveryBrand() {
+		of, err := uuid.Parse(cmp.Or(req.GetBrandId(), brands.First.String()))
+		if err != nil {
+			return nil, errNoBrand
+		}
+		brand = &of
+	}
 	before, err := lookInto(ctx, a)
 	if err != nil {
 		return nil, s.fail(ctx, "look into a mailbox", err)
@@ -116,6 +130,13 @@ func (s *Service) ConnectSupportMailbox(ctx context.Context, req *supportv1.Conn
 	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		if err := q.LockSupportEmails(ctx); err != nil {
 			return err
+		}
+		if brand != nil {
+			if _, err := q.LockBrand(ctx, *brand); store.IsNotFound(err) {
+				return errNoBrand
+			} else if err != nil {
+				return err
+			}
 		}
 		old, err := q.SupportMailboxAt(ctx, address)
 		if err != nil && !store.IsNotFound(err) {
@@ -134,14 +155,14 @@ func (s *Service) ConnectSupportMailbox(ctx context.Context, req *supportv1.Conn
 			return err
 		}
 		if isNew {
-			if err := q.AddSupportMailbox(ctx, db.AddSupportMailboxParams{ID: id, Address: address, Topic: topic, Host: a.Host, Port: int32(a.Port), Username: a.User, PasswordSealed: sealed, Now: now}); err != nil { //nolint:gosec // a port
+			if err := q.AddSupportMailbox(ctx, db.AddSupportMailboxParams{ID: id, BrandID: brand, Address: address, Topic: topic, Host: a.Host, Port: int32(a.Port), Username: a.User, PasswordSealed: sealed, Now: now}); err != nil { //nolint:gosec // a port
 				return err
 			}
 			if err := q.AddSupportEmailsBefore(ctx, db.AddSupportEmailsBeforeParams{MailboxID: id, Uids: before, Now: now}); err != nil {
 				return err
 			}
 			out.Before = uint32(len(before)) //nolint:gosec // far below that
-		} else if err := q.ChangeSupportMailbox(ctx, db.ChangeSupportMailboxParams{ID: id, Topic: topic, Port: int32(a.Port), PasswordSealed: sealed, Now: now}); err != nil { //nolint:gosec // a port
+		} else if err := q.ChangeSupportMailbox(ctx, db.ChangeSupportMailboxParams{ID: id, BrandID: brand, Topic: topic, Port: int32(a.Port), PasswordSealed: sealed, Now: now}); err != nil { //nolint:gosec // a port
 			return err
 		}
 		if err := s.try(ctx, tx, q, id); err != nil {
@@ -221,7 +242,7 @@ func (s *Service) sendTrial(ctx context.Context, e jobs.Event) error {
 	if err != nil {
 		return err
 	}
-	return s.cfg.Send(ctx, mailer.Email{
+	return s.cfg.Send(ctx, brands.First, mailer.Email{
 		To: box.Address, Subject: "Innkeeper tries out this address: " + box.Trial,
 		Text: "This email shows whether emails to your support arrive in Innkeeper at " + s.cfg.PublicURL + ".\n\nInnkeeper deletes it as soon as it has seen it. If you still find it here after some minutes, Innkeeper does not look into this mailbox.\n",
 	})

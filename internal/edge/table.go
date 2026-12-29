@@ -60,6 +60,8 @@ type site struct {
 	lock []byte
 	// suspended says that its project is, and the site not available.
 	suspended bool
+	// panel is where one can report something then; empty for the edge's own.
+	panel string
 	// unlisted has search engines told not to list the host.
 	unlisted bool
 	// freeSignIns leaves out the limit on failed sign-ins to WordPress.
@@ -226,6 +228,9 @@ func CheckRoutes(routes []Route) error {
 		if r.Suspended && r.Lock == "" {
 			return fmt.Errorf("edge: %s is suspended, and not closed", h)
 		}
+		if p := r.Panel; p != "" && (!r.Suspended || !strings.Contains(p, ".") || strings.ContainsAny(p, "*/ \t:?#@") || strings.ToLower(p) != p) {
+			return fmt.Errorf("edge: %s leads to %q for reports", h, p)
+		}
 		if r.Rules != nil {
 			if r.Redirect != "" || r.Mail != nil {
 				return fmt.Errorf("edge: %s is no site, and has rules", h)
@@ -306,7 +311,7 @@ func (s *site) route(host string) Route {
 	}
 	return Route{
 		Host: host, Backend: s.backend, Owner: s.owner, Home: s.home, Root: s.root, Redirect: s.redirect, Paths: s.paths,
-		Lock: hex.EncodeToString(s.lock), Suspended: s.suspended, Unlisted: s.unlisted, FreeSignIns: s.freeSignIns, Webmail: s.webmail, Cache: s.cache, Places: s.places, Mail: s.mail, Rules: own, Via: s.via,
+		Lock: hex.EncodeToString(s.lock), Suspended: s.suspended, Panel: s.panel, Unlisted: s.unlisted, FreeSignIns: s.freeSignIns, Webmail: s.webmail, Cache: s.cache, Places: s.places, Mail: s.mail, Rules: own, Via: s.via,
 	}
 }
 
@@ -319,7 +324,7 @@ func (t *Table) Replace(routes []Route) {
 	m, projects := make(map[string]*site, len(routes)), map[string]bool{}
 	for _, r := range routes {
 		h := normalise(r.Host)
-		s := &site{backend: r.Backend, owner: r.Owner, home: r.Home, root: r.Root, redirect: r.Redirect, suspended: r.Suspended, unlisted: r.Unlisted, freeSignIns: r.FreeSignIns, webmail: r.Webmail, cache: r.Cache, places: r.Places, mail: r.Mail, rules: newRules(r.Rules), via: r.Via}
+		s := &site{backend: r.Backend, owner: r.Owner, home: r.Home, root: r.Root, redirect: r.Redirect, suspended: r.Suspended, panel: r.Panel, unlisted: r.Unlisted, freeSignIns: r.FreeSignIns, webmail: r.Webmail, cache: r.Cache, places: r.Places, mail: r.Mail, rules: newRules(r.Rules), via: r.Via}
 		if r.Places != nil {
 			projects[r.Places.Project] = true
 		}

@@ -21,6 +21,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/billing/paper"
+	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/identity"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/mailer"
@@ -57,8 +58,11 @@ const (
 var errNoCancellation = connect.NewError(connect.CodeNotFound, "nobody has to look at this cancellation any more")
 
 // cancelPage returns who sells here, or false if nobody does.
-func (s *Service) cancelPage(ctx context.Context, q *db.Queries) (db.Seller, settings, bool, error) {
+func (s *Service) cancelPage(ctx context.Context, q *db.Queries, brand uuid.UUID) (db.Seller, settings, bool, error) {
 	seller, set, err := s.sellerNow(ctx, q, s.now())
+	if err == nil {
+		seller, err = brands.Seller(ctx, q, seller, brand)
+	}
 	if c := connect.CodeOf(err); err != nil && (c == connect.CodeFailedPrecondition || c == connect.CodeNotFound) {
 		return seller, set, false, nil
 	}
@@ -69,7 +73,7 @@ func hostName(s db.Seller) string { return cmp.Or(s.TradeName, s.LegalName) }
 
 // ReadCancellationPage implements the CancellationService.
 func (s *Service) ReadCancellationPage(ctx context.Context, _ *billingv1.ReadCancellationPageRequest) (*billingv1.ReadCancellationPageResponse, error) {
-	seller, set, ok, err := s.cancelPage(ctx, s.store.Queries())
+	seller, set, ok, err := s.cancelPage(ctx, s.store.Queries(), brands.Here(ctx).ID)
 	if err != nil {
 		return nil, s.fail(ctx, "see whether contracts are ended here", err)
 	}
@@ -117,7 +121,8 @@ func (s *Service) Cancel(ctx context.Context, req *billingv1.CancelRequest) (*bi
 		return nil, form.Invalid("enter an email address, such as name@example.com, for the confirmation")
 	}
 	q, now := s.store.Queries(), s.now()
-	seller, set, ok, err := s.cancelPage(ctx, q)
+	row.BrandID = brands.Here(ctx).ID
+	seller, set, ok, err := s.cancelPage(ctx, q, row.BrandID)
 	if err != nil {
 		return nil, s.fail(ctx, "take a cancellation", err)
 	}
@@ -395,7 +400,7 @@ func (s *Service) confirm(ctx context.Context, id uuid.UUID) error {
 	if err != nil {
 		return err
 	}
-	seller, set, ok, err := s.cancelPage(ctx, q)
+	seller, set, ok, err := s.cancelPage(ctx, q, c.BrandID)
 	if err != nil {
 		return err
 	}
@@ -404,7 +409,7 @@ func (s *Service) confirm(ctx context.Context, id uuid.UUID) error {
 	}
 	m := mailer.Email{To: c.Email, From: hostName(seller), ReplyTo: seller.Email}
 	m.Subject, m.Text = receipt(c, seller, set).Email()
-	err = s.cfg.Send(ctx, m)
+	err = s.cfg.Send(ctx, c.BrandID, m)
 	done := db.ConfirmedCancellationParams{ID: id}
 	var why *mailer.Error
 	switch {

@@ -40,6 +40,18 @@ const (
 	BrandServiceSetLookProcedure = "/innkeeper.brand.v1.BrandService/SetLook"
 	// BrandServiceSetPictureProcedure is the procedure name of the BrandService's SetPicture RPC.
 	BrandServiceSetPictureProcedure = "/innkeeper.brand.v1.BrandService/SetPicture"
+	// BrandServiceSetSenderProcedure is the procedure name of the BrandService's SetSender RPC.
+	BrandServiceSetSenderProcedure = "/innkeeper.brand.v1.BrandService/SetSender"
+	// BrandServiceLookAtNameServersProcedure is the procedure name of the BrandService's
+	// LookAtNameServers RPC.
+	BrandServiceLookAtNameServersProcedure = "/innkeeper.brand.v1.BrandService/LookAtNameServers"
+	// BrandServiceSetNameServersProcedure is the procedure name of the BrandService's SetNameServers
+	// RPC.
+	BrandServiceSetNameServersProcedure = "/innkeeper.brand.v1.BrandService/SetNameServers"
+	// BrandServiceOpenShopProcedure is the procedure name of the BrandService's OpenShop RPC.
+	BrandServiceOpenShopProcedure = "/innkeeper.brand.v1.BrandService/OpenShop"
+	// BrandServiceSendTestProcedure is the procedure name of the BrandService's SendTest RPC.
+	BrandServiceSendTestProcedure = "/innkeeper.brand.v1.BrandService/SendTest"
 	// BrandServiceLookAtBrandProcedure is the procedure name of the BrandService's LookAtBrand RPC.
 	BrandServiceLookAtBrandProcedure = "/innkeeper.brand.v1.BrandService/LookAtBrand"
 	// BrandServiceGiveCustomerProcedure is the procedure name of the BrandService's GiveCustomer RPC.
@@ -98,6 +110,41 @@ var (
 			Procedure:  BrandServiceSetPictureProcedure,
 		}
 	})
+	brandServiceSetSenderSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_brand_v1_brand_proto.Services().ByName("BrandService").Methods().ByName("SetSender"),
+			Procedure:  BrandServiceSetSenderProcedure,
+		}
+	})
+	brandServiceLookAtNameServersSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_brand_v1_brand_proto.Services().ByName("BrandService").Methods().ByName("LookAtNameServers"),
+			Procedure:  BrandServiceLookAtNameServersProcedure,
+		}
+	})
+	brandServiceSetNameServersSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_brand_v1_brand_proto.Services().ByName("BrandService").Methods().ByName("SetNameServers"),
+			Procedure:  BrandServiceSetNameServersProcedure,
+		}
+	})
+	brandServiceOpenShopSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_brand_v1_brand_proto.Services().ByName("BrandService").Methods().ByName("OpenShop"),
+			Procedure:  BrandServiceOpenShopProcedure,
+		}
+	})
+	brandServiceSendTestSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_brand_v1_brand_proto.Services().ByName("BrandService").Methods().ByName("SendTest"),
+			Procedure:  BrandServiceSendTestProcedure,
+		}
+	})
 	brandServiceLookAtBrandSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -132,6 +179,22 @@ type BrandServiceClient interface {
 	// SetPicture gives a brand a logo or an icon, or takes it away. Innkeeper writes the picture
 	// anew, so that nothing else that was in the file reaches a browser.
 	SetPicture(context.Context, *v1.SetPictureRequest) (*v1.SetPictureResponse, error)
+	// SetSender says from which address the emails of a brand come, and through which relay. Whoever
+	// has the relay can read them, and there are links in them that let people in.
+	SetSender(context.Context, *v1.SetSenderRequest) (*v1.SetSenderResponse, error)
+	// LookAtNameServers looks whether names lead to the name servers here, before a brand gets them.
+	// FailedPrecondition if there are none here.
+	LookAtNameServers(context.Context, *v1.LookAtNameServersRequest) (*v1.LookAtNameServersResponse, error)
+	// SetNameServers gives the name servers here names of a brand's own, or takes them away. All of its
+	// customers' domains whose DNS is here say them from then on. FailedPrecondition as long as one of
+	// them does not lead there: whoever looked for such a domain would find nothing.
+	SetNameServers(context.Context, *v1.SetNameServersRequest) (*v1.SetNameServersResponse, error)
+	// OpenShop has the shop open at a brand's address, too, or closes it there. The first one's is open
+	// whenever the shop is.
+	OpenShop(context.Context, *v1.OpenShopRequest) (*v1.OpenShopResponse, error)
+	// SendTest sends an email to the caller's own address, as one that the customers of a brand get.
+	// FailedPrecondition says why it could not be sent.
+	SendTest(context.Context, *v1.SendTestRequest) (*v1.SendTestResponse, error)
 	// LookAtBrand looks at once where a brand's address leads. Innkeeper looks every ten minutes
 	// besides.
 	LookAtBrand(context.Context, *v1.LookAtBrandRequest) (*v1.LookAtBrandResponse, error)
@@ -164,6 +227,22 @@ type BrandServiceHandler interface {
 	// SetPicture gives a brand a logo or an icon, or takes it away. Innkeeper writes the picture
 	// anew, so that nothing else that was in the file reaches a browser.
 	SetPicture(context.Context, *v1.SetPictureRequest) (*v1.SetPictureResponse, error)
+	// SetSender says from which address the emails of a brand come, and through which relay. Whoever
+	// has the relay can read them, and there are links in them that let people in.
+	SetSender(context.Context, *v1.SetSenderRequest) (*v1.SetSenderResponse, error)
+	// LookAtNameServers looks whether names lead to the name servers here, before a brand gets them.
+	// FailedPrecondition if there are none here.
+	LookAtNameServers(context.Context, *v1.LookAtNameServersRequest) (*v1.LookAtNameServersResponse, error)
+	// SetNameServers gives the name servers here names of a brand's own, or takes them away. All of its
+	// customers' domains whose DNS is here say them from then on. FailedPrecondition as long as one of
+	// them does not lead there: whoever looked for such a domain would find nothing.
+	SetNameServers(context.Context, *v1.SetNameServersRequest) (*v1.SetNameServersResponse, error)
+	// OpenShop has the shop open at a brand's address, too, or closes it there. The first one's is open
+	// whenever the shop is.
+	OpenShop(context.Context, *v1.OpenShopRequest) (*v1.OpenShopResponse, error)
+	// SendTest sends an email to the caller's own address, as one that the customers of a brand get.
+	// FailedPrecondition says why it could not be sent.
+	SendTest(context.Context, *v1.SendTestRequest) (*v1.SendTestResponse, error)
 	// LookAtBrand looks at once where a brand's address leads. Innkeeper looks every ten minutes
 	// besides.
 	LookAtBrand(context.Context, *v1.LookAtBrandRequest) (*v1.LookAtBrandResponse, error)
@@ -184,6 +263,11 @@ func RegisterBrandServiceHandler(server *connect.Server, svc BrandServiceHandler
 		connect.Method{Spec: brandServiceTryColorSpec(), Handler: adapter.tryColor},
 		connect.Method{Spec: brandServiceSetLookSpec(), Handler: adapter.setLook},
 		connect.Method{Spec: brandServiceSetPictureSpec(), Handler: adapter.setPicture},
+		connect.Method{Spec: brandServiceSetSenderSpec(), Handler: adapter.setSender},
+		connect.Method{Spec: brandServiceLookAtNameServersSpec(), Handler: adapter.lookAtNameServers},
+		connect.Method{Spec: brandServiceSetNameServersSpec(), Handler: adapter.setNameServers},
+		connect.Method{Spec: brandServiceOpenShopSpec(), Handler: adapter.openShop},
+		connect.Method{Spec: brandServiceSendTestSpec(), Handler: adapter.sendTest},
 		connect.Method{Spec: brandServiceLookAtBrandSpec(), Handler: adapter.lookAtBrand},
 		connect.Method{Spec: brandServiceGiveCustomerSpec(), Handler: adapter.giveCustomer},
 	)
@@ -218,6 +302,26 @@ func (UnimplementedBrandServiceHandler) SetLook(context.Context, *v1.SetLookRequ
 
 func (UnimplementedBrandServiceHandler) SetPicture(context.Context, *v1.SetPictureRequest) (*v1.SetPictureResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.brand.v1.BrandService.SetPicture is not implemented")
+}
+
+func (UnimplementedBrandServiceHandler) SetSender(context.Context, *v1.SetSenderRequest) (*v1.SetSenderResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.brand.v1.BrandService.SetSender is not implemented")
+}
+
+func (UnimplementedBrandServiceHandler) LookAtNameServers(context.Context, *v1.LookAtNameServersRequest) (*v1.LookAtNameServersResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.brand.v1.BrandService.LookAtNameServers is not implemented")
+}
+
+func (UnimplementedBrandServiceHandler) SetNameServers(context.Context, *v1.SetNameServersRequest) (*v1.SetNameServersResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.brand.v1.BrandService.SetNameServers is not implemented")
+}
+
+func (UnimplementedBrandServiceHandler) OpenShop(context.Context, *v1.OpenShopRequest) (*v1.OpenShopResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.brand.v1.BrandService.OpenShop is not implemented")
+}
+
+func (UnimplementedBrandServiceHandler) SendTest(context.Context, *v1.SendTestRequest) (*v1.SendTestResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.brand.v1.BrandService.SendTest is not implemented")
 }
 
 func (UnimplementedBrandServiceHandler) LookAtBrand(context.Context, *v1.LookAtBrandRequest) (*v1.LookAtBrandResponse, error) {
@@ -283,6 +387,46 @@ func (c *brandServiceClient) SetLook(ctx context.Context, req *v1.SetLookRequest
 func (c *brandServiceClient) SetPicture(ctx context.Context, req *v1.SetPictureRequest) (*v1.SetPictureResponse, error) {
 	var res v1.SetPictureResponse
 	if err := c.client.CallUnary(ctx, brandServiceSetPictureSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *brandServiceClient) SetSender(ctx context.Context, req *v1.SetSenderRequest) (*v1.SetSenderResponse, error) {
+	var res v1.SetSenderResponse
+	if err := c.client.CallUnary(ctx, brandServiceSetSenderSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *brandServiceClient) LookAtNameServers(ctx context.Context, req *v1.LookAtNameServersRequest) (*v1.LookAtNameServersResponse, error) {
+	var res v1.LookAtNameServersResponse
+	if err := c.client.CallUnary(ctx, brandServiceLookAtNameServersSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *brandServiceClient) SetNameServers(ctx context.Context, req *v1.SetNameServersRequest) (*v1.SetNameServersResponse, error) {
+	var res v1.SetNameServersResponse
+	if err := c.client.CallUnary(ctx, brandServiceSetNameServersSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *brandServiceClient) OpenShop(ctx context.Context, req *v1.OpenShopRequest) (*v1.OpenShopResponse, error) {
+	var res v1.OpenShopResponse
+	if err := c.client.CallUnary(ctx, brandServiceOpenShopSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *brandServiceClient) SendTest(ctx context.Context, req *v1.SendTestRequest) (*v1.SendTestResponse, error) {
+	var res v1.SendTestResponse
+	if err := c.client.CallUnary(ctx, brandServiceSendTestSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -384,6 +528,66 @@ func (h brandServiceHandler) setPicture(ctx context.Context, _ connect.Spec, str
 		return err
 	}
 	res, err := h.svc.SetPicture(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h brandServiceHandler) setSender(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetSenderRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetSender(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h brandServiceHandler) lookAtNameServers(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.LookAtNameServersRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.LookAtNameServers(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h brandServiceHandler) setNameServers(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetNameServersRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetNameServers(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h brandServiceHandler) openShop(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.OpenShopRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.OpenShop(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h brandServiceHandler) sendTest(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SendTestRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SendTest(ctx, &req)
 	if err != nil {
 		return err
 	}

@@ -19,6 +19,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/billing/paper"
 	"github.com/yacineoualid/innkeeper/internal/billing/unpaid"
+	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/pay"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
 	"github.com/yacineoualid/innkeeper/internal/sales/period"
@@ -122,7 +123,11 @@ func (s *Service) AddWay(ctx context.Context, req *billingv1.AddWayRequest) (*bi
 	if err != nil {
 		return nil, s.fail(ctx, "begin to keep a way to pay", err)
 	}
-	return &billingv1.AddWayResponse{Url: s.cfg.PublicURL + "/pay/" + token, ExpiresAt: timestamppb.New(now.Add(linkLasts))}, nil
+	at, err := s.cfg.Brands.OfCustomer(ctx, s.store.Queries(), customer)
+	if err != nil {
+		return nil, s.fail(ctx, "read whose brand it is", err)
+	}
+	return &billingv1.AddWayResponse{Url: at.URL + "/pay/" + token, ExpiresAt: timestamppb.New(now.Add(linkLasts))}, nil
 }
 
 // RemoveWay implements the WayService.
@@ -312,6 +317,9 @@ func (s *Service) wayLetter(ctx context.Context, tx pgx.Tx, q *db.Queries, custo
 // are late and that its words name.
 func (s *Service) keeping(ctx context.Context, q *db.Queries, l db.KeepLink) (*billingv1.ReadPayPageResponse, []uuid.UUID, error) {
 	seller, set, err := s.sellerNow(ctx, q, s.now())
+	if err == nil {
+		seller, err = brands.SellerFor(ctx, q, seller, l.CustomerID)
+	}
 	if err != nil {
 		return nil, nil, err
 	}

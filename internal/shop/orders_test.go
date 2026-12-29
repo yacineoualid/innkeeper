@@ -61,6 +61,8 @@ type openShop struct {
 	mu   sync.Mutex
 	jobs []jobs.Event
 	sent []mailer.Email
+	// sees looks at each email, if a test says so.
+	sees func(brand uuid.UUID, m mailer.Email)
 	// told is what the staff heard: the subjects, and the whole of the last one.
 	told     []string
 	lastTold string
@@ -97,10 +99,13 @@ func newShop(t *testing.T) *openShop {
 		return nil
 	}
 	emails := func(context.Context, *db.Queries) (bool, error) { return true, nil }
-	send := func(_ context.Context, m mailer.Email) error {
+	send := func(_ context.Context, brand uuid.UUID, m mailer.Email) error {
 		h.mu.Lock()
 		defer h.mu.Unlock()
 		h.sent = append(h.sent, m)
+		if h.sees != nil {
+			h.sees(brand, m)
+		}
 		return nil
 	}
 	stop := func(ctx context.Context, _ pgx.Tx, q *db.Queries, id uuid.UUID, kind suspend.Kind, reason string, by *uuid.UUID, now time.Time) (bool, error) {

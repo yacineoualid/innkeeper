@@ -45,7 +45,7 @@ func newHarness(t *testing.T) *harness {
 	h.s = New(h.st, Config{
 		PublicURL: "https://panel.example.com", Now: func() time.Time { return h.now },
 		Emails:  func(context.Context, *db.Queries) (bool, error) { return true, nil },
-		Send:    func(_ context.Context, m mailer.Email) error { h.sent = append(h.sent, m); return nil },
+		Send:    func(_ context.Context, _ uuid.UUID, m mailer.Email) error { h.sent = append(h.sent, m); return nil },
 		Publish: func(_ context.Context, _ pgx.Tx, e jobs.Event) error { h.events = append(h.events, e); return nil },
 		RemoveKeys: func(_ context.Context, _ pgx.Tx, _ *db.Queries, keys []uuid.UUID, _ uuid.UUID, _ *netip.Addr) error {
 			h.gone = append(h.gone, keys...)

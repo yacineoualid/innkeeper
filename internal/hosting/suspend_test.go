@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/yacineoualid/innkeeper/internal/brands"
+	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/store/storetest"
 
 	"connectrpc.com/connect/v2"
@@ -277,6 +279,56 @@ func TestSuspendedStaysNew(t *testing.T) {
 			t.Errorf("%s is new until %v, %v", org.Name, org.NewUntil, err)
 		}
 	}
+}
+
+// TestSuspendedOfABrand: the page of a suspended site leads to the panel that its customer knows, also
+// once that is another (ADR-0067, decision 21).
+func TestSuspendedOfABrand(t *testing.T) {
+	h := newHarness(t)
+	node := h.addNode("main", time.Second, "web").String()
+	var blue uuid.UUID
+	if err := h.st.Pool().QueryRow(bg, `INSERT INTO brands (name, host, created_at, updated_at) VALUES ('Blue', 'panel.blue.example', now(), now()) RETURNING id`).Scan(&blue); err != nil {
+		t.Fatal(err)
+	}
+	bakery := h.customer("Annas Bakery")
+	res, err := h.h.CreateAccount(h.owner, &hostingv1.CreateAccountRequest{Name: "shop", CustomerId: bakery})
+	if err != nil {
+		t.Fatal(err)
+	}
+	shop, own := res.GetAccount(), h.mustCreate("own", "")
+	h.sync()
+	is := func(what, want string) {
+		t.Helper()
+		h.sync()
+		if _, spec := h.object(node, shop.GetId()); spec.GetPanel() != want {
+			t.Errorf("%s: it leads to %q, want %q", what, spec.GetPanel(), want)
+		}
+		if _, spec := h.object(node, own.GetId()); spec.GetPanel() != "" {
+			t.Errorf("%s: the host's own leads to %q", what, spec.GetPanel())
+		}
+	}
+	moves := func(typ string, of uuid.UUID) {
+		t.Helper()
+		if err := h.svc.syncSuspended(bg, jobs.Event{Type: typ, Subject: of.String()}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, id := range []string{shop.GetId(), own.GetId()} {
+		if _, err := h.h.SuspendAccount(h.owner, &hostingv1.SuspendAccountRequest{Id: id, Reason: "It sends spam."}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	is("of the first", "")
+	h.exec(`UPDATE organizations SET brand_id = $1 WHERE id = $2`, blue, bakery)
+	moves(brands.EventCustomer, uuid.MustParse(bakery))
+	is("its customer is with the brand now", "panel.blue.example")
+	h.exec(`UPDATE brands SET host = 'my.blue.example' WHERE id = $1`, blue)
+	moves(brands.EventChanged, blue)
+	is("the brand has another address", "my.blue.example")
+	if _, err := h.h.ResumeAccount(h.owner, &hostingv1.ResumeAccountRequest{Id: shop.GetId()}); err != nil {
+		t.Fatal(err)
+	}
+	is("it goes on", "")
 }
 
 // TestSuspendedForAWarning: whoever decides about a warning of a bank does so in one place, and

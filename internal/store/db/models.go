@@ -327,6 +327,8 @@ type Brand struct {
 	RemovedAt     *time.Time
 	Color         string
 	SaysInnkeeper bool
+	NameServers   []string
+	ShopOpen      bool
 }
 
 type BrandPicture struct {
@@ -337,6 +339,19 @@ type BrandPicture struct {
 	Width     int32
 	Height    int32
 	CreatedAt time.Time
+}
+
+type BrandSender struct {
+	BrandID        uuid.UUID
+	Address        string
+	Host           string
+	Port           int32
+	Username       string
+	PasswordSealed []byte
+	SentAt         *time.Time
+	Problem        string
+	FailedAt       *time.Time
+	UpdatedAt      time.Time
 }
 
 type BringSetting struct {
@@ -404,6 +419,7 @@ type Cancellation struct {
 	Problem        string
 	ClosedAt       *time.Time
 	ClosedBy       *uuid.UUID
+	BrandID        uuid.UUID
 }
 
 type CertificateAuthority struct {
@@ -808,6 +824,7 @@ type HelpPage struct {
 	Helped        int32
 	NotHelped     int32
 	Words         interface{}
+	Brands        []uuid.UUID
 }
 
 type HelpPicture struct {
@@ -1325,6 +1342,7 @@ type News struct {
 	EmailedCustomers int32
 	CreatedAt        time.Time
 	ChangedAt        time.Time
+	Brands           []uuid.UUID
 }
 
 type NewsRead struct {
@@ -1879,6 +1897,7 @@ type Report struct {
 	Note       string
 	DecidedAt  *time.Time
 	DecidedBy  *uuid.UUID
+	BrandID    uuid.UUID
 }
 
 type ReportContact struct {
@@ -2277,6 +2296,7 @@ type SupportMailbox struct {
 	ProblemSince   *time.Time
 	ProblemTold    bool
 	CreatedAt      time.Time
+	BrandID        *uuid.UUID
 }
 
 type SupportRefused struct {
@@ -2622,6 +2642,7 @@ type Withdrawal struct {
 	Problem        string
 	ClosedAt       *time.Time
 	ClosedBy       *uuid.UUID
+	BrandID        uuid.UUID
 }
 
 type Zone struct {
@@ -2642,6 +2663,7 @@ type Zone struct {
 	LookedAt      *time.Time
 	Signing       string
 	SignersSeenAt *time.Time
+	NamesOf       uuid.UUID
 }
 
 type ZoneChallenge struct {

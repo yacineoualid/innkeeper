@@ -3,6 +3,7 @@
 package notices
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"errors"
@@ -17,9 +18,12 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	brandv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/brand/v1"
+	hostingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1"
 	noticev1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/notice/v1"
 	setupv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/setup/v1"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/hosting/suspend"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/mailer"
@@ -139,15 +143,15 @@ func TestFromTheHost(t *testing.T) {
 		}
 	}
 	if err := errors.Join(
-		h.svc.SendTo(bg, "new@example.org", "An invitation", "Words.\n"),
-		h.svc.Deliver(bg, mailer.Email{To: "new@example.org", From: "Somebody", ReplyTo: "somebody@example.org", Subject: "Who says who it is from", Text: "Words.\n"}),
+		h.svc.SendTo(bg, brands.First, "new@example.org", "An invitation", "Words.\n"),
+		h.svc.Deliver(bg, brands.First, mailer.Email{To: "new@example.org", From: "Somebody", ReplyTo: "somebody@example.org", Subject: "Who says who it is from", Text: "Words.\n"}),
 		h.svc.SendTest(bg, "olive@example.org"),
 	); err != nil {
 		t.Fatal(err)
 	}
 	// Without a host whom people know, it is Innkeeper.
 	host = suspend.Host{}
-	if err := h.svc.SendTo(bg, "new@example.org", "Another invitation", "Words.\n"); err != nil {
+	if err := h.svc.SendTo(bg, brands.First, "new@example.org", "Another invitation", "Words.\n"); err != nil {
 		t.Fatal(err)
 	}
 	var got []string
@@ -177,6 +181,190 @@ func TestFromTheHost(t *testing.T) {
 			t.Errorf("text %d: %q", i, text)
 		}
 	}
+}
+
+// TestOfABrand: whatever goes to somebody of a brand comes from it, and leads to its address, whether or
+// not whoever wrote it thought of that (ADR-0067, decision 18). The staff's own does not.
+func TestOfABrand(t *testing.T) {
+	h := newHarness(t)
+	h.saveRelay("s3cret")
+	customer := uuid.MustParse("00000000-0000-0000-0000-0000000000bb")
+	var blue uuid.UUID
+	if err := h.st.Pool().QueryRow(bg, `INSERT INTO brands (name, host, email, created_at, updated_at) VALUES ('Blue', 'panel.blue.example', 'hello@blue.example', now(), now()) RETURNING id`).Scan(&blue); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.st.Pool().Exec(bg, `UPDATE organizations SET brand_id = $1 WHERE id = $2`, blue, customer); err != nil {
+		t.Fatal(err)
+	}
+	h.svc.cfg.Host = func(ctx context.Context, q *db.Queries, of uuid.UUID) (suspend.Host, error) {
+		s, err := brands.SellerFor(ctx, q, db.Seller{LegalName: "Ada Hosting", Email: "hello@ada.example"}, of)
+		return suspend.Host{Name: cmp.Or(s.TradeName, s.LegalName), Email: s.Email}, err
+	}
+	const text = "Look here: https://panel.example.com/panel/news.\n"
+	if err := h.st.TxPgx(bg, func(tx pgx.Tx, q *db.Queries) error {
+		_, err := h.svc.Tell(bg, tx, q, customer, "News", text)
+		_, err2 := h.svc.TellOwners(bg, tx, q, nil, "For the staff", text)
+		return errors.Join(err, err2)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range h.events {
+		if err := h.svc.Subscribers()[0].Handle(bg, e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	all, err := h.svc.cfg.Brands.All(bg, h.st.Queries())
+	if err := errors.Join(err,
+		h.svc.SendTo(bg, blue, "new@example.org", "An invitation", text),
+		h.svc.Deliver(bg, blue, mailer.Email{To: "new@example.org", From: "Ada Hosting", ReplyTo: "tickets@blue.example", Subject: "Forgotten", Text: text}),
+		h.svc.SendTo(bg, brands.First, "new@example.org", "Another invitation", text),
+		h.svc.SendTestOf(bg, brands.Pick(all, blue), "olive@example.org"),
+	); err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, m := range h.relay.Emails() {
+		at := "nowhere"
+		for _, url := range []string{"https://panel.example.com", "https://panel.blue.example"} {
+			if strings.Contains(m.Text, url) {
+				at = strings.TrimPrefix(at+" "+url, "nowhere ")
+			}
+		}
+		got = append(got, m.To+": "+m.Header.Get("Subject")+" | "+m.Header.Get("From")+" | "+m.Header.Get("Reply-To")+" | "+at)
+	}
+	want := []string{
+		`cleo@example.org: News | "Blue" <panel@example.com> | <hello@blue.example> | https://panel.blue.example`,
+		`olive@example.org: For the staff | "Innkeeper" <panel@example.com> |  | https://panel.example.com`,
+		`new@example.org: An invitation | "Blue" <panel@example.com> | <hello@blue.example> | https://panel.blue.example`,
+		`new@example.org: Forgotten | "Blue" <panel@example.com> | <tickets@blue.example> | https://panel.blue.example`,
+		`new@example.org: Another invitation | "Ada Hosting" <panel@example.com> | <hello@ada.example> | https://panel.example.com`,
+		`olive@example.org: Blue: a test email | "Blue" <panel@example.com> | <hello@blue.example> | https://panel.blue.example`,
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("emails\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// TestSenderOfABrand: a brand can have an address and a relay of its own. What came of its emails says
+// nothing of those of the installation.
+func TestSenderOfABrand(t *testing.T) {
+	h := newHarness(t)
+	h.saveRelay("s3cret")
+	staff := brands.New(h.svc.cfg.Brands, brands.Config{Now: func() time.Time { return h.now }, Events: &h.events, Domains: noDomains{}, Keyring: h.svc.cfg.Keyring, SendTest: h.svc.SendTestOf})
+	var olive uuid.UUID
+	if err := h.st.Pool().QueryRow(bg, `SELECT id FROM users WHERE email = 'olive@example.org'`).Scan(&olive); err != nil {
+		t.Fatal(err)
+	}
+	ctx := auth.WithPrincipal(bg, &auth.Principal{UserID: olive, Email: "olive@example.org", Role: auth.RoleOwner})
+	made, err := staff.CreateBrand(ctx, &brandv1.CreateBrandRequest{Name: "Blue", Host: "panel.blue.example"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := made.GetBrand().GetId()
+	set := func(s *brandv1.Sender, password string) (*brandv1.Sender, error) {
+		r, err := staff.SetSender(ctx, &brandv1.SetSenderRequest{Id: id, Sender: s, Password: password})
+		return r.GetBrand().GetSender(), err
+	}
+	test := func() error {
+		_, err := staff.SendTest(ctx, &brandv1.SendTestRequest{Id: id})
+		return err
+	}
+	read := func() *brandv1.Sender {
+		t.Helper()
+		r, err := staff.ListBrands(ctx, &brandv1.ListBrandsRequest{})
+		if err != nil || len(r.GetBrands()) != 2 {
+			t.Fatal(r, err)
+		}
+		return r.GetBrands()[1].GetSender()
+	}
+
+	// By the relay of the installation, from an address of its own.
+	if s, err := set(&brandv1.Sender{Address: "panel@blue.example"}, ""); err != nil || s.GetHost() != "" || s.GetAddress() != "panel@blue.example" {
+		t.Fatalf("%v, %v", s, err)
+	}
+	if err := test(); err != nil {
+		t.Fatal(err)
+	}
+	if got := h.relay.Emails(); len(got) != 1 || got[0].Header.Get("From") != `"Blue" <panel@blue.example>` {
+		t.Fatalf("emails %+v", got)
+	}
+	if !read().GetSentAt().AsTime().Equal(h.now) || h.status().GetSentAt() != nil {
+		t.Errorf("it was sent %v; by the installation %v", read().GetSentAt(), h.status().GetSentAt())
+	}
+
+	// By one of its own, which has another password than that of the installation.
+	other := mailertest.New(t, false)
+	h.svc.cfg.Roots = other.Roots
+	other.Set(func(r *mailertest.How) { r.User, r.Password = "blue", "h1dden" })
+	own := func() *brandv1.Sender {
+		return &brandv1.Sender{Address: "panel@blue.example", Host: "127.0.0.1", Port: uint32(other.Port), User: "blue"} //nolint:gosec // a port
+	}
+	if _, err := set(own(), ""); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Errorf("without a password: %v", err)
+	}
+	if s, err := set(own(), "h1dden"); err != nil || !s.GetHasPassword() || s.GetSentAt() != nil {
+		t.Fatalf("%v, %v", s, err)
+	}
+	if err := test(); err != nil {
+		t.Fatal(err)
+	}
+	if len(h.relay.Emails()) != 1 || len(other.Emails()) != 1 {
+		t.Errorf("%d by the first, %d by its own", len(h.relay.Emails()), len(other.Emails()))
+	}
+	// The password stays for the same relay, and goes to no other.
+	again := own()
+	again.Address = "hello@blue.example"
+	if s, err := set(again, ""); err != nil || !s.GetHasPassword() {
+		t.Errorf("another address: %v, %v", s, err)
+	}
+	again.Host = "relay.thief.example"
+	if _, err := set(again, ""); connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "again") {
+		t.Errorf("another relay: %v", err)
+	}
+	var sealed []byte
+	if err := h.st.Pool().QueryRow(bg, `SELECT password_sealed FROM brand_senders`).Scan(&sealed); err != nil || strings.Contains(string(sealed), "h1dden") {
+		t.Errorf("the password lies open, %v", err)
+	}
+
+	// What is wrong is said there, and nobody's address that is refused is.
+	other.Set(func(r *mailertest.How) { r.Refuse["RCPT"] = "550 5.1.1 Nobody" })
+	if err := test(); err == nil || read().GetProblem() != "" {
+		t.Errorf("a refused address: %v, and it says %q", err, read().GetProblem())
+	}
+	other.Set(func(r *mailertest.How) { delete(r.Refuse, "RCPT"); r.Refuse["MAIL"] = "553 5.7.1 Not yours" })
+	if err := test(); err == nil || !strings.Contains(read().GetProblem(), "does not take emails from hello@blue.example") {
+		t.Errorf("%v, and it says %q", err, read().GetProblem())
+	}
+	if s := h.status(); s.GetProblem() != "" {
+		t.Errorf("of the installation it says %q", s.GetProblem())
+	}
+
+	// And back to that of the installation.
+	if s, err := set(&brandv1.Sender{}, ""); err != nil || s != nil {
+		t.Errorf("without one: %v, %v", s, err)
+	}
+	if _, err := staff.SetSender(ctx, &brandv1.SetSenderRequest{Id: brands.First.String(), Sender: &brandv1.Sender{Address: "a@example.com"}}); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Errorf("of the first: %v", err)
+	}
+	for _, bad := range []*brandv1.Sender{{Address: "nobody"}, {User: "blue"}, {Host: "relay.example.com"}, {Host: "relay.example.com", Address: "a@example.com", Port: 70000}, {Address: "a@example.com\r\nBcc: x@example.com"}} {
+		if _, err := set(bad, "x"); connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Errorf("%v: %v", bad, err)
+		}
+	}
+}
+
+type noDomains struct{}
+
+func (noDomains) LookAtNames(context.Context, *db.Queries, []string) ([]*hostingv1.NameServer, error) {
+	return nil, nil
+}
+func (noDomains) MayBePanel(context.Context, *db.Queries, string) error { return nil }
+func (noDomains) PanelAddresses(context.Context, *db.Queries) ([]netip.Addr, error) {
+	return nil, nil
+}
+
+func (noDomains) PanelLeads(context.Context, string, []netip.Addr) (bool, []string, string, error) {
+	return true, nil, "", nil
 }
 
 func TestNotices(t *testing.T) {

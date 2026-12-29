@@ -4,9 +4,12 @@ import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, createRouterTransport } from "@connectrpc/connect";
 import {
+  type BrandSchema,
+  BrandService,
   type ConnectSupportMailboxRequest,
   CustomerService,
   DeskService,
+  ListBrandsResponseSchema,
   ListSetAsideResponseSchema,
   ListSupportMailboxesResponseSchema,
   MailboxService,
@@ -49,7 +52,7 @@ const box = (more: Box = {}): Box => ({
   ...more,
 });
 
-function boxes(first: Box[], emails = true) {
+function boxes(first: Box[], emails = true, brands: MessageInitShape<typeof BrandSchema>[] = []) {
   let all = first;
   const calls = {
     connected: [] as ConnectSupportMailboxRequest[],
@@ -59,6 +62,9 @@ function boxes(first: Box[], emails = true) {
   const now = { refuse: undefined as ConnectError | undefined };
   const transport = createRouterTransport(({ service }) => {
     signedIn(service);
+    service(BrandService, {
+      listBrands: () => create(ListBrandsResponseSchema, { brands }),
+    });
     service(MailboxService, {
       listSupportMailboxes: () =>
         create(ListSupportMailboxesResponseSchema, { mailboxes: all, emails }),
@@ -123,6 +129,38 @@ describe("the mailboxes of the support", () => {
     });
     expect(screen.getByText("Being tried out")).toBeVisible();
     expect(screen.queryByLabelText("Password")).toBeNull();
+  });
+
+  it("asks whose customers write to one, if there is more than one brand", async () => {
+    const s = boxes(
+      [box({ id: "m0", brandId: "b1" }), box({ id: "m2", address: "all@x.example" })],
+      true,
+      [
+        { id: "b0", first: true, name: "Ada Hosting" },
+        { id: "b1", name: "Blue" },
+      ],
+    );
+    expect(await screen.findByText("For the customers of Blue")).toBeVisible();
+    expect(
+      screen.getByText("For the customers of every brand, who see this address"),
+    ).toBeVisible();
+    for (const [chosen, brandId, everyBrand] of [
+      ["", "", false],
+      ["b1", "b1", false],
+      ["every", "", true],
+    ] as const) {
+      fireEvent.click(await screen.findByRole("button", { name: "Connect a mailbox…" }));
+      for (const [label, value] of [
+        ["Address", "help@x.example"],
+        ["Server for POP3", "pop.x.example"],
+        ["Password", "secret"],
+        ["Whose customers write to it", chosen],
+      ] as const)
+        fireEvent.change(screen.getByLabelText(label), { target: { value } });
+      fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+      await waitFor(() => expect(screen.queryByLabelText("Password")).toBeNull());
+      expect(s.calls.connected.at(-1)).toMatchObject({ brandId, everyBrand });
+    }
   });
 
   it("says how it is with each, and tries and disconnects them", async () => {

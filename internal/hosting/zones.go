@@ -178,6 +178,11 @@ func (h zoneHandler) ListZones(ctx context.Context, req *hostingv1.ListZonesRequ
 	if err != nil {
 		return nil, h.s.fail(ctx, "read the name servers", err)
 	}
+	brand, err := q.BrandOfProject(ctx, project)
+	if err != nil && !store.IsNotFound(err) {
+		return nil, h.s.fail(ctx, "read whose brand a project has", err)
+	}
+	about = about.forBrand(brand)
 	out := &hostingv1.ListZonesResponse{}
 	if len(about.names) > 0 {
 		out.NameServers, out.OneAddress = about.all(), h.s.oneAddress(ctx, about.all())
@@ -840,7 +845,11 @@ func (s *Service) placeZone(ctx context.Context, q *db.Queries, node uuid.UUID, 
 			records = append(records, zone.Record{Name: name, Type: "TXT", TTL: zone.MinTTL, Data: c.Value})
 		}
 	}
-	spec := about.spec(z.Name, records, z.Serial)
+	brand, err := q.BrandOfProject(ctx, z.AccountID)
+	if err != nil {
+		return false, err
+	}
+	spec := about.forBrand(brand).spec(z.Name, records, z.Serial)
 	if spec.Key, err = zoneKey(ctx, q, z); err != nil {
 		return false, err
 	}

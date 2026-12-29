@@ -6,9 +6,13 @@ import (
 	"context"
 	"net/netip"
 	"strings"
+	"sync"
 
 	"connectrpc.com/connect/v2"
 
+	"github.com/google/uuid"
+
+	hostingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1"
 	"github.com/yacineoualid/innkeeper/internal/hosting/site"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
@@ -63,4 +67,33 @@ func (s *Service) MayBePanel(ctx context.Context, q *db.Queries, host string) er
 // PanelAddresses are those of the server that serves the panel.
 func (s *Service) PanelAddresses(ctx context.Context, q *db.Queries) ([]netip.Addr, error) {
 	return publicAddresses(ctx, q)
+}
+
+// LookAtNames says to which of the name servers here each name has to lead, and whether it does: those
+// that are to be the names of a brand.
+func (s *Service) LookAtNames(ctx context.Context, q *db.Queries, names []string) ([]*hostingv1.NameServer, error) {
+	about, err := aboutServers(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	if len(about.names) == 0 || len(about.servers) == 0 {
+		return nil, errNoNameServers
+	}
+	brand := uuid.New() // of nobody yet
+	about.of[brand] = names
+	about = about.forBrand(brand)
+	out := make([]*hostingv1.NameServer, len(names))
+	var wg sync.WaitGroup
+	for i, name := range about.names {
+		m := &hostingv1.NameServer{Name: name}
+		addresses, server := about.at(i)
+		m.Addresses = addressTexts(addresses)
+		if server != nil {
+			m.NodeId, m.NodeName = server.id.String(), server.name
+		}
+		out[i] = m
+		wg.Go(func() { s.lookAtName(ctx, m) })
+	}
+	wg.Wait()
+	return out, nil
 }

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect/v2"
@@ -82,7 +83,11 @@ func (s *Service) payURL(ctx context.Context, q *db.Queries, r db.ListInvoicesRo
 	if store.IsNotFound(err) {
 		return "", nil
 	}
-	return s.cfg.PublicURL + "/pay/" + token, err
+	if err != nil {
+		return "", err
+	}
+	at, err := s.cfg.Brands.OfCustomer(ctx, q, *i.CustomerID)
+	return at.URL + "/pay/" + token, err
 }
 
 // linked is a bill that a link is for, with what is owed for it, or a way to pay that is to
@@ -760,8 +765,8 @@ func (s *Service) ask(ctx context.Context, atOnce bool) error {
 			failed = append(failed, err)
 		}
 	}
-	if host := s.payHost(); host != "" && p.Announced != host {
-		failed = append(failed, s.announce(ctx, service, p))
+	if hosts, err := s.payHosts(ctx, q); err != nil || strings.Join(hosts, " ") != p.Announced {
+		failed = append(failed, err, s.announce(ctx, service, p))
 	}
 	return errors.Join(append(failed, s.forget(ctx), s.tellTaxes(ctx, p), s.readStatement(ctx, service, p, atOnce))...)
 }

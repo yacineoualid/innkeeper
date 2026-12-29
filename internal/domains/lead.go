@@ -42,7 +42,7 @@ func (s *Service) lead(ctx context.Context, d db.Domain, c registrar.Registrar, 
 		if err != nil || !ready {
 			return wait, err
 		}
-		if servers, err = s.cfg.Hosting.NameServers(ctx, s.store.Queries()); err != nil {
+		if servers, err = s.cfg.Hosting.NameServers(ctx, s.store.Queries(), d.CustomerID); err != nil {
 			return step{}, err
 		} else if len(servers) == 0 {
 			return s.staysThere(ctx, d, "there are no name servers here any more")

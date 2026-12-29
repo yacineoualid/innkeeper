@@ -22,8 +22,8 @@ import (
 // owner signs in as an owner of whoever ordered.
 func (h *openShop) owner(token, email string) (ctx context.Context, customer string) {
 	h.t.Helper()
-	id := h.one(`INSERT INTO users (email, name, webauthn_handle, email_confirmed_at) VALUES ($1, 'Anna', $2, now()) RETURNING id`, email, []byte(email))
 	c := h.row(token).CustomerID
+	id := h.one(`INSERT INTO users (email, name, webauthn_handle, email_confirmed_at, brand_id) SELECT $1, 'Anna', $2, now(), brand_id FROM organizations WHERE id = $3 RETURNING id`, email, []byte(email), c)
 	h.exec(`INSERT INTO memberships (user_id, organization_id, role) VALUES ($1, $2, 'owner')`, id, c)
 	return auth.WithPrincipal(h.t.Context(), &auth.Principal{UserID: id, SessionID: uuid.New(), Name: "Anna", Email: email}), c.String()
 }

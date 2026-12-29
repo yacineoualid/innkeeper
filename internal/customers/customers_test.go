@@ -64,7 +64,7 @@ func newHarness(t *testing.T) *harness {
 		Now: func() time.Time { return h.now }, Events: h, Access: access.New(h.st, nil),
 		InvitationURL: identity.InvitationURL(brands.NewBook(h.st, "https://panel.example.com/", slog.New(slog.DiscardHandler))),
 		Emails:        func(context.Context, *db.Queries) (bool, error) { return h.relay, nil },
-		Send: func(_ context.Context, to, subject, text string) error {
+		Send: func(_ context.Context, _ uuid.UUID, to, subject, text string) error {
 			h.sent = append(h.sent, to+"|"+subject+"|"+text)
 			return h.fail
 		},

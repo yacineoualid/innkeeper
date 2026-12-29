@@ -118,6 +118,7 @@ func TestSuspendedSites(t *testing.T) {
 	blog.GetSite().Kind, blog.GetSite().Php = site.KindPHP, &agentv1.PhpSpec{Version: "8.4", MemoryLimitMib: 128, UploadMaxMib: 8, MaxExecutionSeconds: 30}
 	other := siteObject("bob", "shop", 100001, false, &agentv1.SiteDomain{Name: "example.org"})
 	alice := suspendedAlice(100000, true)
+	alice.GetAccount().Panel = "panel.blue.example"
 	s.useDesired(func(kind string) []*agentv1.DesiredObject {
 		return map[string][]*agentv1.DesiredObject{account.Kind: {alice}, site.Kind: {blog, other}}[kind]
 	})
@@ -131,6 +132,10 @@ func TestSuspendedSites(t *testing.T) {
 		want := r.Host == "example.com"
 		if r.Suspended != want || (r.Lock == strings.Repeat("0", 64)) != want {
 			t.Errorf("%s: suspended %t, locked with %q", r.Host, r.Suspended, r.Lock)
+		}
+		// Whoever has something to report finds the panel that its customer knows.
+		if (r.Panel == "panel.blue.example") != want {
+			t.Errorf("%s leads to the panel %q", r.Host, r.Panel)
 		}
 	}
 	alice.GetAccount().Suspended = false

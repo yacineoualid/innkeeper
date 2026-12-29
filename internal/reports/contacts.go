@@ -13,6 +13,7 @@ import (
 
 	reportv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/report/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
+	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/hosting/suspend"
 	"github.com/yacineoualid/innkeeper/internal/identity"
 	"github.com/yacineoualid/innkeeper/internal/sales"
@@ -37,8 +38,8 @@ type host struct {
 	// offered says that somebody else can have something here.
 	offered        bool
 	name, language string
-	// email is that of who sells.
-	email, country string
+	// email is that of who sells, and brand the one that somebody entered for a brand.
+	email, brand, country string
 	// sells says that there is somebody who sells, who has set in which language customers are
 	// written to.
 	sells   bool
@@ -52,7 +53,7 @@ func (h host) usa() bool { return h.country == "US" || h.entered.GetCopyrightAge
 // shown are the contacts that the page has: where nothing was entered, those of who sells.
 func (h host) shown() *reportv1.ReportContacts {
 	out := &reportv1.ReportContacts{
-		CustomersEmail: cmp.Or(h.entered.GetCustomersEmail(), h.email), AuthoritiesLanguages: h.entered.GetAuthoritiesLanguages(), CopyrightAgent: h.entered.GetCopyrightAgent(),
+		CustomersEmail: cmp.Or(h.brand, h.entered.GetCustomersEmail(), h.email), AuthoritiesLanguages: h.entered.GetAuthoritiesLanguages(), CopyrightAgent: h.entered.GetCopyrightAgent(),
 	}
 	out.AuthoritiesEmail = cmp.Or(h.entered.GetAuthoritiesEmail(), out.GetCustomersEmail())
 	if len(out.GetAuthoritiesLanguages()) == 0 {
@@ -64,7 +65,8 @@ func (h host) shown() *reportv1.ReportContacts {
 	return out
 }
 
-func hostOf(ctx context.Context, q *db.Queries) (host, error) {
+// hostOf is the host as the people of a brand know them.
+func hostOf(ctx context.Context, q *db.Queries, brand uuid.UUID) (host, error) {
 	i, err := q.GetInstallation(ctx)
 	if err != nil {
 		return host{}, err
@@ -83,6 +85,11 @@ func hostOf(ctx context.Context, q *db.Queries) (host, error) {
 	default:
 		h.sells, h.name, h.email, h.country = true, cmp.Or(seller.TradeName, seller.LegalName), seller.Email, seller.Country
 	}
+	name, email, err := brands.Entered(ctx, q, brand)
+	if err != nil {
+		return h, err
+	}
+	h.name, h.brand = cmp.Or(name, h.name), email
 	if h.country == "DE" || h.country == "AT" {
 		h.language = "de"
 	} else if l, err := sales.UsualLanguage(ctx, q); err != nil {
@@ -104,9 +111,17 @@ func hostOf(ctx context.Context, q *db.Queries) (host, error) {
 	return h, nil
 }
 
-// HostFor is who hosts a customer, for the letters about suspended projects.
+// HostFor is who hosts a customer, as they know them; with uuid.Nil, for whoever is at the address
+// of a brand.
 func HostFor(ctx context.Context, q *db.Queries, customer uuid.UUID) (suspend.Host, error) {
-	h, err := hostOf(ctx, q)
+	brand := brands.Here(ctx).ID
+	if customer != uuid.Nil {
+		var err error
+		if brand, err = brands.Of(ctx, q, customer); err != nil {
+			return suspend.Host{}, err
+		}
+	}
+	h, err := hostOf(ctx, q, brand)
 	if err != nil {
 		return suspend.Host{}, err
 	}
@@ -119,7 +134,7 @@ func HostFor(ctx context.Context, q *db.Queries, customer uuid.UUID) (suspend.Ho
 
 // ReadReportContacts implements the ReportService.
 func (s *Service) ReadReportContacts(ctx context.Context, _ *reportv1.ReadReportContactsRequest) (*reportv1.ReadReportContactsResponse, error) {
-	h, err := hostOf(ctx, s.store.Queries())
+	h, err := hostOf(ctx, s.store.Queries(), brands.First)
 	if err != nil {
 		return nil, s.fail(ctx, "read where the host is reached", err)
 	}

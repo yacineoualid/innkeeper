@@ -540,7 +540,7 @@ func (s *sites) routes() []edgeapi.Route {
 		return out
 	}
 	resting, suspended, share := restingAccounts(s.objects), suspendedAccounts(s.objects), s.phpShare()
-	absent := map[string]bool{}
+	panels, absent := panelsOf(s.objects), map[string]bool{}
 	if a := s.absent.Load(); a != nil {
 		absent = *a
 	}
@@ -588,6 +588,9 @@ func (s *sites) routes() []edgeapi.Route {
 			if r.Redirect == "" {
 				r.Paths, r.Lock, r.FreeSignIns = paths, hex.EncodeToString(lock), spec.GetUnlimitedSignIns()
 				r.Rules, r.Suspended = rules, suspended[spec.GetAccount()]
+				if r.Suspended {
+					r.Panel = panels[spec.GetAccount()]
+				}
 			}
 			if n := spec.GetPageCacheSeconds(); n > 0 && r.Backend != "" {
 				r.Cache = &edgeapi.Cache{Seconds: int(n), Site: o.GetId(), Account: owner}

@@ -14,6 +14,7 @@ import { type FormEvent, useRef, useState } from "react";
 import { pageLanguages, pageSubjects } from "../../lib/answers.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import { Answer } from "../ai/Answer.tsx";
+import { ForBrands } from "../brands/ForBrands.tsx";
 import { useAction } from "../domains/useAction.ts";
 
 /** What a new page begins with. In another language of one that is there, it has its slug. */
@@ -24,6 +25,7 @@ export interface Fresh {
   title?: string;
   subject?: PageSubject;
   customersOnly?: boolean;
+  brandIds?: string[];
   text?: string;
 }
 
@@ -95,8 +97,9 @@ function Form({
   const [customersOnly, setCustomersOnly] = useState(
     page?.page?.customersOnly ?? fresh?.customersOnly ?? false,
   );
+  const [brandIds, setBrandIds] = useState(page?.brandIds ?? fresh?.brandIds ?? []);
   const [text, setText] = useState(body ?? fresh?.text ?? "");
-  const now = JSON.stringify([title, subject, customersOnly, text]);
+  const now = JSON.stringify([title, subject, customersOnly, brandIds, text]);
   // As it was when it was read or saved the last time.
   const [kept, setKept] = useState(now);
   const [saved, setSaved] = useState(false);
@@ -129,6 +132,7 @@ function Form({
       title,
       text,
       customersOnly,
+      brandIds,
     });
     return res.id;
   }
@@ -279,6 +283,7 @@ function Form({
               checked={customersOnly}
               onChange={(e) => change(setCustomersOnly)(e.target.checked)}
             />
+            <ForBrands value={brandIds} onChange={change(setBrandIds)} />
             {error && <Notice tone="danger">{error}</Notice>}
             {saved && <Notice tone="success">Saved.</Notice>}
             <div className="flex flex-wrap gap-3">

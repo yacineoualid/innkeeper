@@ -51,7 +51,7 @@ func (s *Service) email(ctx context.Context, e jobs.Event) error {
 		return err
 	}
 	subject, text := letter(inv, url)
-	err = s.cfg.Send(ctx, inv.Email, subject, text)
+	err = s.cfg.Send(ctx, inv.BrandID, inv.Email, subject, text)
 	params := db.SetInvitationEmailedParams{ID: id}
 	var why *mailer.Error
 	switch {

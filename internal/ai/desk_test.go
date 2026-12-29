@@ -99,10 +99,10 @@ func newDesk(t *testing.T) *deskHarness {
 		return "a-look", nil
 	}
 	h.svc.cfg.EndLook = func(_ context.Context, look string) error { h.looked = append(h.looked, "ended "+look); return nil }
-	h.svc.cfg.Addresses = func(context.Context, *db.Queries) ([]string, error) {
+	h.svc.cfg.Addresses = func(context.Context, *db.Queries, uuid.UUID) ([]string, error) {
 		return []string{"https://panel.host.example", "https://s3.cloud.example/status/index.html"}, nil
 	}
-	h.svc.cfg.HelpPages = func(_ context.Context, words, language string, customer bool, _ int) ([]HelpPage, error) {
+	h.svc.cfg.HelpPages = func(_ context.Context, _ uuid.UUID, words, language string, customer bool, _ int) ([]HelpPage, error) {
 		h.asked = append(h.asked, fmt.Sprint(words, " ", language, " ", customer))
 		return h.pages, nil
 	}

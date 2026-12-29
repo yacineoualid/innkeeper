@@ -4,6 +4,7 @@ package hosting
 
 import (
 	"encoding/base64"
+	"fmt"
 	"net/netip"
 	"slices"
 	"strings"
@@ -16,7 +17,10 @@ import (
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	hostingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1"
+	"github.com/yacineoualid/innkeeper/internal/brands"
+	"github.com/yacineoualid/innkeeper/internal/customers"
 	"github.com/yacineoualid/innkeeper/internal/hosting/zone"
+	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
 
@@ -135,6 +139,116 @@ func TestNameServers(t *testing.T) {
 	if g := glue(first); !strings.HasSuffix(g, "ns2 A 192.0.2.10, ns2 AAAA 2001:db8::10") {
 		t.Errorf("once the second one is gone: %s", g)
 	}
+}
+
+// TestNameServersOfABrand: the customers of a brand know the same servers by names of its own, and read
+// no others in their zones (ADR-0067, decision 20).
+func TestNameServersOfABrand(t *testing.T) {
+	h := newHarness(t)
+	first, second := h.addNode("main", time.Second, "control", "web", "dns"), h.addNode("second", time.Second, "dns")
+	h.ownAddresses(second, "198.51.100.7")
+	leads := h.withNameServers("ns1.host.example", "ns2.host.example")
+	h.exec(`INSERT INTO name_server_copies (name, addresses, key_name, secret, created_at) VALUES ('ns3.host.example', '{203.0.113.53}', 'k', 's', now())`)
+	var blue uuid.UUID
+	if err := h.st.Pool().QueryRow(bg, `INSERT INTO brands (name, host, created_at, updated_at) VALUES ('Blue', 'panel.blue.example', now(), now()) RETURNING id`).Scan(&blue); err != nil {
+		t.Fatal(err)
+	}
+	names := []string{"a.blue.example", "b.blue.example", "c.blue.example"}
+	h.svc.cfg.Resolver = addressBook{names[0]: "192.0.2.10", names[1]: "192.0.2.10"}
+	q := h.st.Queries()
+	look, err := h.svc.LookAtNames(bg, q, names)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, n := range look {
+		got = append(got, fmt.Sprint(n.GetName(), n.GetAddresses(), n.GetNodeName(), n.GetLeadsThere()))
+	}
+	if want := []string{"a.blue.example[192.0.2.10 2001:db8::10]maintrue", "b.blue.example[198.51.100.7]secondfalse", "c.blue.example[203.0.113.53]false"}; !slices.Equal(got, want) {
+		t.Errorf("the names %v, want %v", got, want)
+	}
+
+	zones := zoneHandler{h.svc}
+	project := func(name, customer string) string {
+		return must[*hostingv1.CreateAccountResponse](h)(h.h.CreateAccount(h.owner, &hostingv1.CreateAccountRequest{Name: name, CustomerId: customer, NodeId: first.String()})).GetAccount().GetId()
+	}
+	create := func(project, name string) string {
+		return must[*hostingv1.CreateZoneResponse](h)(zones.CreateZone(h.owner, &hostingv1.CreateZoneRequest{ProjectId: project, Name: name})).GetZone().GetId()
+	}
+	annas, berts := h.customer("Annas Bakery"), h.customer("Berts Bikes")
+	h.exec(`UPDATE organizations SET brand_id = $1 WHERE id = $2`, blue, berts)
+	anna, bert, own := project("anna", annas), project("bert", berts), project("own", "")
+	tulips, bikes := create(anna, "tulips.example"), create(bert, "bikes.example")
+	theirs := create(own, "blue.example")
+	h.sync()
+	refresh := func(e jobs.Event) {
+		t.Helper()
+		h.now = h.now.Add(time.Minute)
+		if err := h.svc.syncNameServers(bg, e); err != nil {
+			t.Fatal(err)
+		}
+		h.sync()
+	}
+	const hosts, blues = "NS ns1.host.example., ns2.host.example., ns3.host.example.", "NS a.blue.example., b.blue.example., c.blue.example."
+	want := func(what, id, has, not string) {
+		t.Helper()
+		if _, z := h.zoneOn(first, id); !strings.Contains(z, has) || strings.Contains(z, not) {
+			t.Errorf("%s: the zone has\n%s", what, z)
+		}
+	}
+	want("before the brand has names", bikes, hosts, "blue.example")
+	// Zones of others keep their version.
+	h.exec(`UPDATE brands SET name_servers = $1 WHERE id = $2`, names, blue)
+	refresh(jobs.Event{Type: brands.EventChanged, Subject: blue.String()})
+	want("of the brand", bikes, blues, "host.example")
+	want("of the first", tulips, hosts, "blue.example")
+	want("of the host, with the domain of the brand", theirs, hosts, "nothing")
+	for _, l := range []string{"a.blue.example. A 192.0.2.10", "b.blue.example. A 198.51.100.7", "c.blue.example. A 203.0.113.53"} {
+		want("glue", theirs, l, "nothing")
+	}
+	made := create(bert, "wheels.example")
+	h.sync()
+	want("a new one", made, blues, "host.example")
+	for id, n := range map[string][]string{anna: {"ns1.host.example", "ns2.host.example", "ns3.host.example"}, bert: names} {
+		if r := must[*hostingv1.ListZonesResponse](h)(zones.ListZones(h.owner, &hostingv1.ListZonesRequest{ProjectId: id})); !slices.Equal(r.GetNameServers(), n) {
+			t.Errorf("they read %v, want %v", r.GetNameServers(), n)
+		}
+		if r, err := NameServersOf(bg, q, uuid.MustParse(id)); err != nil || !slices.Equal(r, n) {
+			t.Errorf("a letter has %v, %v, want %v", r, err, n)
+		}
+	}
+	if f := must[*hostingv1.WriteZoneFileResponse](h)(zones.WriteZoneFile(h.owner, &hostingv1.WriteZoneFileRequest{ZoneId: bikes})).GetFile(); !strings.Contains(f, "a.blue.example.") || strings.Contains(f, "host.example") {
+		t.Errorf("the file has\n%s", f)
+	}
+	for customer, n := range map[string][]string{annas: {"ns1.host.example", "ns2.host.example"}, berts: names} {
+		if r, err := h.svc.NameServers(bg, q, uuid.MustParse(customer)); err != nil || !slices.Equal(r, n) {
+			t.Errorf("a registry gets %v, %v, want %v", r, err, n)
+		}
+	}
+	// Whichever of our names a domain has, it leads here.
+	for _, server := range []string{"ns2.host.example", "c.blue.example"} {
+		leads["bikes.example"] = []string{server}
+		if _, n, err := h.svc.delegation(bg, q, "bikes.example"); err != nil || n != 1 {
+			t.Errorf("by %s: %d of ours, %v", server, n, err)
+		}
+	}
+
+	// Nothing changes, and there is no new version.
+	was, _ := h.zoneOn(first, bikes)
+	refresh(jobs.Event{Type: brands.EventChanged})
+	if is, _ := h.zoneOn(first, bikes); is.Generation != was.Generation {
+		t.Error("a new version for nothing")
+	}
+	// Customers and projects that are with another brand have its names.
+	h.exec(`UPDATE organizations SET brand_id = $1 WHERE id = $2`, blue, annas)
+	refresh(jobs.Event{Type: brands.EventCustomer, Subject: annas})
+	want("their customer is with the brand now", tulips, blues, "host.example")
+	h.exec(`UPDATE hosting_accounts SET customer_id = NULL WHERE id = $1`, bert)
+	refresh(jobs.Event{Type: customers.EventProjectMoved, Subject: bert})
+	want("the project is the host's now", bikes, hosts, "blue.example")
+	h.exec(`UPDATE brands SET name_servers = '{}' WHERE id = $1`, blue)
+	refresh(jobs.Event{Type: brands.EventChanged, Subject: blue.String()})
+	want("the brand has none any more", tulips, hosts, "blue.example")
 }
 
 // TestCopies: a name server elsewhere copies the zones, with its own key.

@@ -31,6 +31,7 @@ import (
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1/hostingv1connect"
 	nodev1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/node/v1"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/customers"
 	downloads "github.com/yacineoualid/innkeeper/internal/download"
 	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
@@ -251,6 +252,7 @@ func (s *Service) Register(server *connect.Server) {
 func (s *Service) Subscribers() []jobs.Subscriber {
 	return []jobs.Subscriber{
 		{Name: "hosting-sync", Types: []string{EventAccountChanged}, Handle: s.syncAccount},
+		{Name: "suspended-of-brand", Types: []string{brands.EventChanged, brands.EventCustomer}, Handle: s.syncSuspended},
 		{Name: "sites-sync", Types: []string{EventSiteChanged}, Handle: s.syncSite},
 		{Name: "databases-sync", Types: []string{EventDatabaseChanged}, Handle: s.syncDatabase},
 		{Name: "database-users-sync", Types: []string{EventDatabaseUserChanged}, Handle: s.syncDatabaseUser},
@@ -259,7 +261,7 @@ func (s *Service) Subscribers() []jobs.Subscriber {
 		{Name: "laravel-processes", Types: []string{EventInstallationChanged}, Handle: s.makeLaravelProcesses},
 		{Name: "zone-sites", Types: []string{EventSiteChanged, EventAccountChanged, customers.EventProjectMoved}, Handle: s.syncZoneSites},
 		{Name: "zones-sync", Types: []string{EventZoneChanged}, Handle: s.syncZone},
-		{Name: "name-servers", Types: []string{setup.EventChanged}, Handle: s.syncNameServers},
+		{Name: "name-servers", Types: []string{setup.EventChanged, brands.EventChanged, brands.EventCustomer, customers.EventProjectMoved}, Handle: s.syncNameServers},
 		{Name: "mail-sync", Types: []string{EventMailChanged}, Handle: s.syncMail},
 		{Name: "mail-zones", Types: []string{EventMailChanged, setup.EventChanged}, Handle: s.syncMailZones},
 		// Who may send, and what the server is called.
@@ -333,6 +335,22 @@ func (s *Service) syncAccount(ctx context.Context, e jobs.Event) error {
 		s.nodes.Notify(a.NodeID)
 	}
 	return nil
+}
+
+// syncSuspended has the sites of suspended projects lead to the panel that their customers know, once a
+// brand or a customer has another. The event's subject is the one or the other.
+func (s *Service) syncSuspended(ctx context.Context, e jobs.Event) error {
+	id, ok := parseID(e.Subject)
+	if !ok {
+		return nil
+	}
+	return s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+		ids, err := q.TouchSuspendedOfBrand(ctx, db.TouchSuspendedOfBrandParams{Of: id, Now: s.cfg.Now()})
+		if err != nil {
+			return err
+		}
+		return publishAll(ctx, s.events, tx, changed(EventAccountChanged, ids))
+	})
 }
 
 // SyncAccounts has a server learn what it was not told about its accounts, as after an update that
@@ -418,11 +436,17 @@ func accountSpec(ctx context.Context, q *db.Queries, a db.HostingAccount) (*agen
 	if err != nil {
 		return nil, err
 	}
+	panel := ""
+	if a.SuspendedAt != nil {
+		if panel, err = q.PanelOfProject(ctx, a.ID); err != nil {
+			return nil, err
+		}
+	}
 	// Kinds without a column of their own, 0 for no limit.
 	n := func(k plans.Kind) uint64 { most, _ := may.Most(k); return most }
 	return &agentv1.DesiredObject{Spec: &agentv1.DesiredObject_Account{Account: &agentv1.AccountSpec{
 		SshKeys: accountSSHKeys(keys), FtpAccounts: accountFTP(ftps), OldHome: a.OldHome,
-		Held: a.Held, Arriving: a.Arriving, Suspended: a.SuspendedAt != nil, Closely: isNew, OfCustomer: a.CustomerID != nil,
+		Held: a.Held, Arriving: a.Arriving, Suspended: a.SuspendedAt != nil, Panel: panel, Closely: isNew, OfCustomer: a.CustomerID != nil,
 		Name: a.Name,
 		Uid:  uint32(a.Uid), //nolint:gosec // from the reserved range, checked by the database sequence
 		Limits: &agentv1.AccountLimits{

@@ -39,11 +39,15 @@ type noServer struct {
 	has *uuid.UUID
 }
 
-func (n *noServer) NameServers(context.Context, *db.Queries) ([]string, error) {
+func (n *noServer) NameServers(context.Context, *db.Queries, uuid.UUID) ([]string, error) {
 	if n.nameless {
 		return nil, nil
 	}
 	return []string{"ns1.ada.example", "ns2.ada.example"}, nil
+}
+
+func (n *noServer) OwnNameServers(ctx context.Context, q *db.Queries) ([]string, error) {
+	return n.NameServers(ctx, q, uuid.Nil)
 }
 
 func (n *noServer) MayRegister(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, string) error {

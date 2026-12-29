@@ -337,23 +337,46 @@ func (s *Service) readStates(ctx context.Context, service pay.Service, p db.Paym
 
 // announce has the service know the page for paying, without which it shows no Apple Pay there.
 func (s *Service) announce(ctx context.Context, service pay.Service, p db.PaymentService) error {
-	host := s.payHost()
-	if host == "" {
-		return nil
-	}
-	notShown, err := service.Announce(ctx, host)
-	if errors.Is(err, pay.ErrRight) {
-		notShown, err = []string{"Apple Pay and Google Pay: the key lacks the right for it"}, nil
-	}
-	if err != nil {
+	q := s.store.Queries()
+	hosts, err := s.payHosts(ctx, q)
+	if err != nil || len(hosts) == 0 {
 		return err
 	}
-	return s.store.Queries().SetAnnounced(ctx, db.SetAnnouncedParams{ID: p.ID, Host: host, NotShown: nonNil(notShown)})
+	var notShown []string
+	for i, host := range hosts {
+		// One of another brand is told of once; what is said of the first is on the page.
+		if i > 0 && slices.Contains(strings.Fields(p.Announced), host) {
+			continue
+		}
+		not, err := service.Announce(ctx, host)
+		if errors.Is(err, pay.ErrRight) {
+			not, err = []string{"Apple Pay and Google Pay: the key lacks the right for it"}, nil
+		}
+		if err != nil {
+			return err
+		}
+		if i == 0 {
+			notShown = not
+		}
+	}
+	return q.SetAnnounced(ctx, db.SetAnnouncedParams{ID: p.ID, Host: strings.Join(hosts, " "), NotShown: nonNil(notShown)})
 }
 
-// payHost is the host of the page for paying, or nothing if the panel has no name.
-func (s *Service) payHost() string {
-	u, err := url.Parse(s.cfg.PublicURL)
+// payHosts are the hosts of the page for paying: one for each brand that has a name.
+func (s *Service) payHosts(ctx context.Context, q *db.Queries) ([]string, error) {
+	all, err := s.cfg.Brands.All(ctx, q)
+	var out []string
+	for _, b := range all {
+		if host := payHost(b.URL); host != "" {
+			out = append(out, host)
+		}
+	}
+	return out, err
+}
+
+// payHost is the host of the page for paying at an address, or nothing if that has no name.
+func payHost(address string) string {
+	u, err := url.Parse(address)
 	if err != nil || u.Scheme != "https" || !strings.Contains(u.Hostname(), ".") || net.ParseIP(u.Hostname()) != nil {
 		return ""
 	}

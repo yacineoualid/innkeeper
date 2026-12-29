@@ -19,6 +19,7 @@ import (
 	billingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/billing/v1"
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/billing/paper"
+	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/mailer"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
@@ -213,6 +214,16 @@ func (s *Service) deliver(ctx context.Context, e jobs.Event) error {
 	if err != nil {
 		return err
 	}
+	bill, err := q.GetInvoice(ctx, row.InvoiceID)
+	if err != nil {
+		return err
+	}
+	brand := brands.First // of somebody who is gone
+	if bill.CustomerID != nil {
+		if brand, err = brands.Of(ctx, q, *bill.CustomerID); err != nil {
+			return err
+		}
+	}
 	seller := d.GetParties().GetSeller()
 	m := mailer.Email{
 		To: row.Address, From: cmp.Or(seller.GetTradeName(), seller.GetName()), ReplyTo: seller.GetEmail(),
@@ -226,7 +237,7 @@ func (s *Service) deliver(ctx context.Context, e jobs.Event) error {
 	if row.Letter != "" {
 		m.Subject, m.Text = paper.Paper{Details: d}.Late(late)
 	}
-	err = s.cfg.Send(ctx, m)
+	err = s.cfg.Send(ctx, brand, m)
 	set := db.SetInvoiceEmailParams{ID: id}
 	var why *mailer.Error
 	switch {

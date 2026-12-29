@@ -9,6 +9,7 @@ FROM news n
 JOIN LATERAL (SELECT x.language, x.title, x.body FROM news_texts x WHERE x.news_id = n.id ORDER BY x.language <> @language::text LIMIT 1) t ON true
 LEFT JOIN users u ON u.id = @user_id::uuid
 WHERE n.shown_from <= @now::timestamptz AND (n.shown_until IS NULL OR n.shown_until > @now::timestamptz)
+    AND (@staff::boolean OR (n.brands = '{}' OR @brand_id::uuid = ANY (n.brands)))
     AND (n.readers = 'everybody' OR @staff::boolean OR n.readers = 'customers' AND u.id IS NOT NULL
         OR n.readers = 'server' AND EXISTS (SELECT 1 FROM hosting_accounts a WHERE a.node_id = n.node_id AND a.removed_at IS NULL
             AND (EXISTS (SELECT 1 FROM memberships m WHERE m.organization_id = a.customer_id AND m.user_id = u.id)
@@ -17,7 +18,7 @@ ORDER BY n.shown_from DESC, n.id LIMIT @most::int;
 
 -- name: IsThereNews :one
 -- Whether a stranger finds some.
-SELECT EXISTS (SELECT 1 FROM news WHERE readers = 'everybody' AND shown_from <= @now::timestamptz AND (shown_until IS NULL OR shown_until > @now::timestamptz))::boolean;
+SELECT EXISTS (SELECT 1 FROM news WHERE readers = 'everybody' AND shown_from <= @now::timestamptz AND (shown_until IS NULL OR shown_until > @now::timestamptz) AND (brands = '{}' OR @brand_id::uuid = ANY (brands)))::boolean;
 
 -- name: MarkNewsRead :exec
 INSERT INTO news_read (news_id, user_id) SELECT n.id, @user_id::uuid FROM news n WHERE n.id = @id ON CONFLICT DO NOTHING;
@@ -43,11 +44,11 @@ SELECT title FROM news_texts WHERE news_id = @news_id ORDER BY language <> 'en',
 SELECT * FROM news WHERE id = @id FOR UPDATE;
 
 -- name: AddNews :one
-INSERT INTO news (readers, node_id, shown_from, shown_until, email, created_at, changed_at)
-VALUES (@readers, @node_id, @shown_from, @shown_until, @email, @now::timestamptz, @now::timestamptz) RETURNING id;
+INSERT INTO news (readers, node_id, shown_from, shown_until, email, created_at, changed_at, brands)
+VALUES (@readers, @node_id, @shown_from, @shown_until, @email, @now::timestamptz, @now::timestamptz, @brands::uuid[]) RETURNING id;
 
 -- name: ChangeNews :exec
-UPDATE news SET readers = @readers, node_id = @node_id, shown_from = @shown_from, shown_until = @shown_until, email = @email, changed_at = @now
+UPDATE news SET readers = @readers, node_id = @node_id, shown_from = @shown_from, shown_until = @shown_until, email = @email, changed_at = @now, brands = @brands::uuid[]
 WHERE id = @id;
 
 -- name: SetNewsText :exec
@@ -62,7 +63,7 @@ DELETE FROM news WHERE id = @id;
 
 -- name: NextNewsToEmail :one
 -- News that is shown and has to go out by email. If nobody could send it for a day, it is not news.
-SELECT n.id, n.node_id::uuid AS node_id FROM news n
+SELECT n.id, n.node_id::uuid AS node_id, n.brands FROM news n
 WHERE n.email AND n.emailed_at IS NULL AND n.shown_from <= @now::timestamptz AND n.shown_from > @not_before::timestamptz AND (n.shown_until IS NULL OR n.shown_until > @now::timestamptz)
 ORDER BY n.shown_from LIMIT 1 FOR UPDATE SKIP LOCKED;
 
@@ -70,5 +71,7 @@ ORDER BY n.shown_from LIMIT 1 FOR UPDATE SKIP LOCKED;
 UPDATE news SET emailed_at = @now::timestamptz, emailed_customers = @customers WHERE id = @id;
 
 -- name: CustomersOnServers :many
--- Those who have a project on one of some servers.
-SELECT DISTINCT a.customer_id::uuid AS id FROM hosting_accounts a WHERE a.node_id = ANY (@node_ids::uuid[]) AND a.removed_at IS NULL AND a.customer_id IS NOT NULL ORDER BY 1;
+-- Those who have a project on one of some servers, and belong to one of some brands, or to any if there
+-- are none.
+SELECT DISTINCT a.customer_id::uuid AS id FROM hosting_accounts a JOIN organizations o ON o.id = a.customer_id
+WHERE a.node_id = ANY (@node_ids::uuid[]) AND a.removed_at IS NULL AND (@brand_ids::uuid[] = '{}' OR o.brand_id = ANY (@brand_ids::uuid[])) ORDER BY 1;

@@ -49,7 +49,7 @@ func newPost(t *testing.T, st *store.Store, book *brands.Book, clk *clock) *post
 			defer p.mu.Unlock()
 			return p.relay, nil
 		},
-		Send: func(_ context.Context, to, subject, text string) error {
+		Send: func(_ context.Context, _ uuid.UUID, to, subject, text string) error {
 			p.mails = append(p.mails, mail{to, subject, text})
 			return nil
 		},

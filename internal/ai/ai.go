@@ -58,11 +58,11 @@ type Config struct {
 	Look    func(ctx context.Context, customer uuid.UUID, project *uuid.UUID, reason string, atMost time.Duration) (string, error)
 	EndLook func(ctx context.Context, look string) error
 	// HelpPages finds the host's pages of help, the best first. customer says that those are among
-	// them that only customers read.
-	HelpPages func(ctx context.Context, words, language string, customer bool, most int) ([]HelpPage, error)
+	// them that only customers read. They are those of the brand that whoever wrote a ticket knows.
+	HelpPages func(ctx context.Context, ticket uuid.UUID, words, language string, customer bool, most int) ([]HelpPage, error)
 	// Addresses are the host's own, for which nobody has to be warned: of whole machines, such as
-	// https://panel.example.com, and of pages.
-	Addresses func(ctx context.Context, q *db.Queries) ([]string, error)
+	// https://panel.example.com, and of pages: as whoever wrote a ticket knows them.
+	Addresses func(ctx context.Context, q *db.Queries, ticket uuid.UUID) ([]string, error)
 	// Provider makes one; nil means llm.New.
 	Provider func(llm.Config) (llm.Provider, error)
 }

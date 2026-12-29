@@ -118,6 +118,8 @@ message WrittenNews {
   // Output only: when the emails went out, and to how many customers. Unset if they did not.
   google.protobuf.Timestamp emailed_at = 9;
   uint32 emailed_customers = 10;
+  // The brands whose people read it, and get it by email (ADR-0067). Empty for all.
+  repeated string brand_ids = 11;
 }
 
 message ListWrittenNewsRequest {}

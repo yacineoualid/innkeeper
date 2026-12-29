@@ -108,7 +108,7 @@ func (q *Queries) DropWaitingWithdrawal(ctx context.Context, arg DropWaitingWith
 }
 
 const getWithdrawal = `-- name: GetWithdrawal :one
-SELECT id, received_at, how, by_user, name, contract, email, language, state, customer_id, subscription_id, what, stops_at, currency, back, sent, to_send, confirmed_at, problem, closed_at, closed_by FROM withdrawals WHERE id = $1
+SELECT id, received_at, how, by_user, name, contract, email, language, state, customer_id, subscription_id, what, stops_at, currency, back, sent, to_send, confirmed_at, problem, closed_at, closed_by, brand_id FROM withdrawals WHERE id = $1
 `
 
 func (q *Queries) GetWithdrawal(ctx context.Context, id uuid.UUID) (Withdrawal, error) {
@@ -136,6 +136,7 @@ func (q *Queries) GetWithdrawal(ctx context.Context, id uuid.UUID) (Withdrawal, 
 		&i.Problem,
 		&i.ClosedAt,
 		&i.ClosedBy,
+		&i.BrandID,
 	)
 	return i, err
 }
@@ -169,7 +170,7 @@ func (q *Queries) InsertRenewalNotice(ctx context.Context, arg InsertRenewalNoti
 
 const insertWithdrawal = `-- name: InsertWithdrawal :one
 
-INSERT INTO withdrawals (received_at, how, by_user, name, contract, email, language) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id, received_at, how, by_user, name, contract, email, language, state, customer_id, subscription_id, what, stops_at, currency, back, sent, to_send, confirmed_at, problem, closed_at, closed_by
+INSERT INTO withdrawals (received_at, how, by_user, name, contract, email, language, brand_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id, received_at, how, by_user, name, contract, email, language, state, customer_id, subscription_id, what, stops_at, currency, back, sent, to_send, confirmed_at, problem, closed_at, closed_by, brand_id
 `
 
 type InsertWithdrawalParams struct {
@@ -180,6 +181,7 @@ type InsertWithdrawalParams struct {
 	Contract string
 	Email    string
 	Language string
+	BrandID  uuid.UUID
 }
 
 // SPDX-License-Identifier: AGPL-3.0-only
@@ -193,6 +195,7 @@ func (q *Queries) InsertWithdrawal(ctx context.Context, arg InsertWithdrawalPara
 		arg.Contract,
 		arg.Email,
 		arg.Language,
+		arg.BrandID,
 	)
 	var i Withdrawal
 	err := row.Scan(
@@ -217,12 +220,13 @@ func (q *Queries) InsertWithdrawal(ctx context.Context, arg InsertWithdrawalPara
 		&i.Problem,
 		&i.ClosedAt,
 		&i.ClosedBy,
+		&i.BrandID,
 	)
 	return i, err
 }
 
 const listWithdrawals = `-- name: ListWithdrawals :many
-SELECT w.id, w.received_at, w.how, w.by_user, w.name, w.contract, w.email, w.language, w.state, w.customer_id, w.subscription_id, w.what, w.stops_at, w.currency, w.back, w.sent, w.to_send, w.confirmed_at, w.problem, w.closed_at, w.closed_by, coalesce(o.name, '')::text AS customer_name FROM withdrawals w LEFT JOIN organizations o ON o.id = w.customer_id
+SELECT w.id, w.received_at, w.how, w.by_user, w.name, w.contract, w.email, w.language, w.state, w.customer_id, w.subscription_id, w.what, w.stops_at, w.currency, w.back, w.sent, w.to_send, w.confirmed_at, w.problem, w.closed_at, w.closed_by, w.brand_id, coalesce(o.name, '')::text AS customer_name FROM withdrawals w LEFT JOIN organizations o ON o.id = w.customer_id
 WHERE w.state IN ('new', 'open', 'refused') OR w.to_send OR w.problem <> '' AND w.state <> 'closed' ORDER BY w.received_at, w.id LIMIT 200
 `
 
@@ -263,6 +267,7 @@ func (q *Queries) ListWithdrawals(ctx context.Context) ([]ListWithdrawalsRow, er
 			&i.Withdrawal.Problem,
 			&i.Withdrawal.ClosedAt,
 			&i.Withdrawal.ClosedBy,
+			&i.Withdrawal.BrandID,
 			&i.CustomerName,
 		); err != nil {
 			return nil, err
@@ -276,7 +281,7 @@ func (q *Queries) ListWithdrawals(ctx context.Context) ([]ListWithdrawalsRow, er
 }
 
 const lockWithdrawal = `-- name: LockWithdrawal :one
-SELECT id, received_at, how, by_user, name, contract, email, language, state, customer_id, subscription_id, what, stops_at, currency, back, sent, to_send, confirmed_at, problem, closed_at, closed_by FROM withdrawals WHERE id = $1 FOR UPDATE
+SELECT id, received_at, how, by_user, name, contract, email, language, state, customer_id, subscription_id, what, stops_at, currency, back, sent, to_send, confirmed_at, problem, closed_at, closed_by, brand_id FROM withdrawals WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockWithdrawal(ctx context.Context, id uuid.UUID) (Withdrawal, error) {
@@ -304,6 +309,7 @@ func (q *Queries) LockWithdrawal(ctx context.Context, id uuid.UUID) (Withdrawal,
 		&i.Problem,
 		&i.ClosedAt,
 		&i.ClosedBy,
+		&i.BrandID,
 	)
 	return i, err
 }
@@ -555,7 +561,7 @@ func (q *Queries) ToldOfRenewal(ctx context.Context, arg ToldOfRenewalParams) er
 }
 
 const waitingWithdrawals = `-- name: WaitingWithdrawals :many
-SELECT id, received_at, how, by_user, name, contract, email, language, state, customer_id, subscription_id, what, stops_at, currency, back, sent, to_send, confirmed_at, problem, closed_at, closed_by FROM withdrawals WHERE customer_id = $1::uuid AND state = 'waits' ORDER BY stops_at, id
+SELECT id, received_at, how, by_user, name, contract, email, language, state, customer_id, subscription_id, what, stops_at, currency, back, sent, to_send, confirmed_at, problem, closed_at, closed_by, brand_id FROM withdrawals WHERE customer_id = $1::uuid AND state = 'waits' ORDER BY stops_at, id
 `
 
 func (q *Queries) WaitingWithdrawals(ctx context.Context, customerID uuid.UUID) ([]Withdrawal, error) {
@@ -589,6 +595,7 @@ func (q *Queries) WaitingWithdrawals(ctx context.Context, customerID uuid.UUID) 
 			&i.Problem,
 			&i.ClosedAt,
 			&i.ClosedBy,
+			&i.BrandID,
 		); err != nil {
 			return nil, err
 		}

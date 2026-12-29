@@ -2,7 +2,7 @@
 -- Withdrawals within 14 days (ADR-0051).
 
 -- name: InsertWithdrawal :one
-INSERT INTO withdrawals (received_at, how, by_user, name, contract, email, language) VALUES (@now, @how, sqlc.narg('by_user'), @name, @contract, @email, @language) RETURNING *;
+INSERT INTO withdrawals (received_at, how, by_user, name, contract, email, language, brand_id) VALUES (@now, @how, sqlc.narg('by_user'), @name, @contract, @email, @language, @brand_id) RETURNING *;
 
 -- name: CountWithdrawalsOf :one
 SELECT count(*) FROM withdrawals WHERE lower(email) = lower(@email) AND received_at > @since AND how = 'page';

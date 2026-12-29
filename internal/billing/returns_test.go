@@ -327,8 +327,7 @@ func TestAnnounced(t *testing.T) {
 		t.Errorf("still not shown: %q", read().GetNotShown())
 	}
 	for url, want := range map[string]string{"https://panel.example.com": "panel.example.com", "https://192.0.2.1:8443": "", "https://localhost:8443": "", "http://panel.example.com": "", "https://p.example.org:8443/": "p.example.org"} {
-		h.s.cfg.PublicURL = url
-		if got := h.s.payHost(); got != want {
+		if got := payHost(url); got != want {
 			t.Errorf("the page for paying of %s is on %q, not %q", url, got, want)
 		}
 	}

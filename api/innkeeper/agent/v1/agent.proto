@@ -1638,6 +1638,10 @@ message AccountSpec {
   // is unset, its files and databases may be fetched again from there, which overwrites
   // those here.
   bool arriving = 11;
+  // The host name of the panel that its customer knows, where the page that its sites show leads
+  // whoever has something to report. Only for one that is suspended, and whose customer belongs to a
+  // brand (ADR-0067); empty for the panel that the edge knows by itself.
+  string panel = 12;
 }
 
 // FtpAccountSpec is a login for FTP.

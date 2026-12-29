@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"net/netip"
 	"net/url"
 	"strings"
 	"sync/atomic"
@@ -44,6 +45,9 @@ type Brand struct {
 	Color string
 	// SaysInnkeeper has a line at the foot of its pages say what runs them.
 	SaysInnkeeper bool
+	// ShopOpen has the shop open at its address, too, while it is open. Of the first one, it says
+	// nothing: that is where the shop is.
+	ShopOpen bool
 	// Logo is for a light ground, LogoDark for a dark one, and Icon a square; nil without one.
 	Logo, LogoDark, Icon *Picture
 }
@@ -83,6 +87,17 @@ func NewBook(st *store.Store, publicURL string, log *slog.Logger) *Book {
 	return &Book{store: st, url: strings.TrimRight(publicURL, "/"), log: log}
 }
 
+// named says whether the panel of the installation is at a name, where the edge serves it. Without one,
+// the control plane serves it alone, at a port of its own, and there is nobody who could serve others.
+func (b *Book) named() bool {
+	u, err := url.Parse(b.url)
+	if err != nil || u.Scheme != "https" || u.Port() != "" || !strings.Contains(u.Hostname(), ".") {
+		return false
+	}
+	_, err = netip.ParseAddr(u.Hostname())
+	return err != nil
+}
+
 // Reload reads the brands anew, after something of them has changed.
 func (b *Book) Reload(ctx context.Context) error {
 	all, err := b.All(ctx, b.store.Queries())
@@ -112,7 +127,7 @@ func (b *Book) All(ctx context.Context, q *db.Queries) ([]Brand, error) {
 	all := make([]Brand, len(rows))
 	for i, r := range rows {
 		all[i] = b.brand(r.ID, r.Name, r.Host, r.Email)
-		all[i].Color, all[i].SaysInnkeeper = r.Color, r.SaysInnkeeper
+		all[i].Color, all[i].SaysInnkeeper, all[i].ShopOpen = r.Color, r.SaysInnkeeper, r.ShopOpen
 		for _, p := range pictures {
 			if p.BrandID != r.ID {
 				continue

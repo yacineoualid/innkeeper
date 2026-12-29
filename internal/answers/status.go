@@ -20,6 +20,7 @@ import (
 
 	nodev1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/node/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
+	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/setup"
 	"github.com/yacineoualid/innkeeper/internal/statuspage"
 	"github.com/yacineoualid/innkeeper/internal/store"
@@ -322,7 +323,7 @@ func (s *Service) statusPage(ctx context.Context, q *db.Queries, k knownStatus) 
 	if err != nil {
 		return statuspage.Page{}, err
 	}
-	p := statuspage.Page{Watched: watched, Host: host.Name, Panel: s.cfg.PublicURL, Language: readsAs(host.Language), Common: commonParts(k.servers)}
+	p := statuspage.Page{Watched: watched, Host: host.Name, Panel: brands.Address(ctx, s.cfg.PublicURL), Language: readsAs(host.Language), Common: commonParts(k.servers)}
 	for _, v := range k.servers {
 		p.Servers = append(p.Servers, statuspage.Server{ID: v.ID, Name: v.shownAs, Parts: v.parts})
 	}
@@ -351,7 +352,11 @@ func isWatched(ctx context.Context, q *db.Queries) (bool, error) {
 // servedStatus is the page as visitors get it on the panel's address. When something does not work, many
 // ask at once, and it is made only once in a few seconds.
 type servedStatus struct {
-	mu    sync.Mutex
+	mu sync.Mutex
+	of map[uuid.UUID]servedPage // by brand
+}
+
+type servedPage struct {
 	at    time.Time
 	shown bool
 	files statusFiles
@@ -361,7 +366,7 @@ type servedStatus struct {
 func (v *servedStatus) forget() {
 	v.mu.Lock()
 	defer v.mu.Unlock()
-	v.at = time.Time{}
+	v.of = nil
 }
 
 // servedFiles returns the page as it was a few seconds ago at most, and whether there is one.
@@ -369,8 +374,11 @@ func (s *Service) servedFiles(ctx context.Context, now time.Time) (statusFiles, 
 	v := &s.served
 	v.mu.Lock()
 	defer v.mu.Unlock()
-	if since := now.Sub(v.at); !v.at.IsZero() && since >= 0 && since < servedFor {
-		return v.files, v.shown, nil
+	brand := brands.Here(ctx).ID
+	if was, ok := v.of[brand]; ok {
+		if since := now.Sub(was.at); since >= 0 && since < servedFor {
+			return was.files, was.shown, nil
+		}
 	}
 	q := s.store.Queries()
 	k, err := readStatus(ctx, q, now)
@@ -379,12 +387,15 @@ func (s *Service) servedFiles(ctx context.Context, now time.Time) (statusFiles, 
 	}
 	var f statusFiles
 	if k.settings.Shown {
-		if f, err = s.filesOf(ctx, q, k, ownStatusURL(s.cfg.PublicURL), now); err != nil {
+		if f, err = s.filesOf(ctx, q, k, ownStatusURL(brands.Address(ctx, s.cfg.PublicURL)), now); err != nil {
 			return f, false, err
 		}
 	}
-	v.at, v.shown, v.files = now, k.settings.Shown, f
-	return f, v.shown, nil
+	if v.of == nil {
+		v.of = map[uuid.UUID]servedPage{}
+	}
+	v.of[brand] = servedPage{now, k.settings.Shown, f}
+	return f, k.settings.Shown, nil
 }
 
 // serveStatus serves the page and the files beside it.
@@ -510,7 +521,7 @@ func (s *Service) tellOfWork(ctx context.Context, tx pgx.Tx, q *db.Queries, e db
 	if err != nil {
 		return 0, err
 	}
-	return s.tellCustomers(ctx, tx, q, nodes, workLetter(e, words, zone, page, off))
+	return s.tellCustomers(ctx, tx, q, nodes, []uuid.UUID{}, workLetter(e, words, zone, page, off), page)
 }
 
 // emailWork tells of all work that is due.

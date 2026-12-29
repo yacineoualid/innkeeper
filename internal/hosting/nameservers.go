@@ -8,6 +8,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"fmt"
+	"maps"
 	"net/netip"
 	"slices"
 	"strings"
@@ -35,8 +36,12 @@ import (
 // nameServers is what all zones say of the installation's name servers, and who
 // answers for them.
 type nameServers struct {
-	// names are the installation's own, from the setup answers.
-	names   []string
+	// names are the installation's own, from the setup answers, or those of a brand.
+	names []string
+	// of are the names by which the customers of brands know the same servers (ADR-0067), and
+	// theirs says that names are such ones. They stand for the servers elsewhere, too.
+	of      map[uuid.UUID][]string
+	theirs  bool
 	servers []dnsServer
 	// copies are name servers elsewhere that copy the zones.
 	copies []db.NameServerCopy
@@ -70,9 +75,55 @@ func (n nameServers) serverOf(i int) *dnsServer {
 	return &reached[i%len(reached)]
 }
 
+// forBrand returns the name servers as the customers of a brand know them.
+func (n nameServers) forBrand(brand uuid.UUID) nameServers {
+	if names := n.of[brand]; len(n.names) > 0 && len(names) > 0 {
+		n.names, n.theirs = names, true
+	}
+	return n
+}
+
+// at are the addresses to which the name at a place in the list has to lead, and the server here that
+// has them, if it is one here.
+func (n nameServers) at(i int) ([]netip.Addr, *dnsServer) {
+	if !n.theirs {
+		if s := n.serverOf(i); s != nil {
+			return s.addresses, s
+		}
+		return nil, nil
+	}
+	var all []dnsServer
+	for _, s := range n.servers {
+		if len(s.addresses) > 0 {
+			all = append(all, s)
+		}
+	}
+	here := len(all)
+	for _, c := range n.copies {
+		s := dnsServer{name: c.Name}
+		for _, a := range c.Addresses {
+			if ip, err := netip.ParseAddr(a); err == nil {
+				s.addresses = append(s.addresses, ip)
+			}
+		}
+		all = append(all, s)
+	}
+	if len(all) == 0 {
+		return nil, nil
+	}
+	i %= len(all)
+	if i >= here {
+		return all[i].addresses, nil
+	}
+	return all[i].addresses, &all[i]
+}
+
 // all are the names that go to the registrar.
 func (n nameServers) all() []string {
 	out := slices.Clone(n.names)
+	if n.theirs {
+		return out
+	}
 	for _, c := range n.copies {
 		out = append(out, c.Name)
 	}
@@ -110,7 +161,14 @@ func aboutServers(ctx context.Context, q *db.Queries) (nameServers, error) {
 		}
 		out.servers = append(out.servers, s)
 	}
-	out.copies, err = q.NameServerCopies(ctx)
+	if out.copies, err = q.NameServerCopies(ctx); err != nil {
+		return out, err
+	}
+	brands, err := q.BrandNameServers(ctx)
+	out.of = make(map[uuid.UUID][]string, len(brands))
+	for _, b := range brands {
+		out.of[b.ID] = b.NameServers
+	}
 	return out, err
 }
 
@@ -168,6 +226,13 @@ func (n nameServers) told() string {
 	for _, c := range n.copies {
 		fmt.Fprintf(&b, "%s<%s%v ", c.Name, c.KeyName, c.Addresses)
 	}
+	for _, id := range slices.SortedFunc(maps.Keys(n.of), byText) {
+		theirs := n.forBrand(id)
+		for i, name := range theirs.names {
+			addresses, _ := theirs.at(i)
+			fmt.Fprintf(&b, "%s=%v ", name, addresses)
+		}
+	}
 	fmt.Fprintf(&b, "sites=%v", n.addresses)
 	return b.String()
 }
@@ -188,33 +253,53 @@ func (n nameServers) spec(domain string, records []zone.Record, serial int64) *a
 // glue are the addresses of name servers whose names are in the zone itself, such
 // as ns1.example.com for example.com. Without them, nobody finds the domain.
 func (n nameServers) glue(domain string, records []zone.Record) []zone.Record {
+	// The domain of a brand can be a zone of the host's, who knows them by other names.
+	lists := []nameServers{n}
+	for _, id := range slices.SortedFunc(maps.Keys(n.of), byText) {
+		lists = append(lists, n.forBrand(id))
+	}
 	var out []zone.Record
-	for i, name := range n.names {
-		in, ok := zone.Relative(domain, name)
-		s := n.serverOf(i)
-		if !ok || s == nil || slices.ContainsFunc(records, func(r zone.Record) bool { return r.Name == in }) {
-			continue
-		}
-		for _, a := range s.addresses {
-			out = append(out, zone.Record{Name: in, Type: addressType(a), TTL: zone.DefaultTTL, Data: a.String()})
+	for _, l := range lists {
+		for i, name := range l.names {
+			in, ok := zone.Relative(domain, name)
+			named := func(r zone.Record) bool { return r.Name == in }
+			if !ok || slices.ContainsFunc(records, named) || slices.ContainsFunc(out, named) {
+				continue
+			}
+			addresses, _ := l.at(i)
+			for _, a := range addresses {
+				out = append(out, zone.Record{Name: in, Type: addressType(a), TTL: zone.DefaultTTL, Data: a.String()})
+			}
 		}
 	}
 	return out
 }
 
+func byText(a, b uuid.UUID) int { return cmp.Compare(a.String(), b.String()) }
+
 // refreshNameServers gives all zones a new version if what they say of the name
 // servers is not right any more: if a name, a server, an address or a copy
-// elsewhere is another.
+// elsewhere is another, or if their customer knows them by other names.
 func (s *Service) refreshNameServers(ctx context.Context) error {
 	q := s.store.Queries()
 	about, err := aboutServers(ctx, q)
 	if err != nil {
 		return err
 	}
+	now := s.cfg.Now()
+	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+		ids, err := q.RenameServersOfZones(ctx, db.RenameServersOfZonesParams{Serial: serialAt(now), Now: now})
+		if err != nil {
+			return err
+		}
+		return publishAll(ctx, s.events, tx, changed(EventZoneChanged, ids))
+	})
+	if err != nil {
+		return err
+	}
 	if was, err := q.NameServersTold(ctx); err != nil || was == about.told() {
 		return err
 	}
-	now := s.cfg.Now()
 	return s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		if n, err := q.TellNameServers(ctx, about.told()); err != nil || n == 0 {
 			return err // somebody else did it
@@ -227,9 +312,9 @@ func (s *Service) refreshNameServers(ctx context.Context) error {
 	})
 }
 
-// syncNameServers is for new setup answers.
+// syncNameServers is for new setup answers, and for customers and projects that are with another brand.
 func (s *Service) syncNameServers(ctx context.Context, e jobs.Event) error {
-	if !slices.Contains(strings.Split(e.Data["changed"], ","), "identity") {
+	if e.Type == setup.EventChanged && !slices.Contains(strings.Split(e.Data["changed"], ","), "identity") {
 		return nil
 	}
 	return s.refreshNameServers(ctx)
@@ -280,18 +365,7 @@ func (h nameServerHandler) GetNameServers(ctx context.Context, _ *hostingv1.GetN
 			named[s.id] = true
 			m.NodeId, m.NodeName, m.Addresses = s.id.String(), s.name, addressTexts(s.addresses)
 		}
-		c, cancel := context.WithTimeout(ctx, dnsTimeout)
-		found, err := h.s.cfg.Resolver.LookupNetIP(c, "ip", name)
-		cancel()
-		if err == nil {
-			for _, a := range found {
-				m.Found = append(m.Found, a.Unmap().String())
-			}
-			slices.Sort(m.Found)
-		}
-		// Each address that it leads to must be the server's. It need not have all:
-		// many servers have no IPv6 address in the DNS.
-		m.LeadsThere = len(m.Found) > 0 && !slices.ContainsFunc(m.Found, func(a string) bool { return !slices.Contains(m.Addresses, a) })
+		h.s.lookAtName(ctx, m)
 		out.Names = append(out.Names, m)
 	}
 	for _, s := range about.servers {
@@ -309,6 +383,22 @@ func (h nameServerHandler) GetNameServers(ctx context.Context, _ *hostingv1.GetN
 		out.Copies = append(out.Copies, copyMessage(c))
 	}
 	return out, nil
+}
+
+// lookAtName looks where the name of a name server leads.
+func (s *Service) lookAtName(ctx context.Context, m *hostingv1.NameServer) {
+	ctx, cancel := context.WithTimeout(ctx, dnsTimeout)
+	defer cancel()
+	found, err := s.cfg.Resolver.LookupNetIP(ctx, "ip", m.GetName())
+	if err == nil {
+		for _, a := range found {
+			m.Found = append(m.Found, a.Unmap().String())
+		}
+		slices.Sort(m.Found)
+	}
+	// Each address that it leads to must be the server's. It need not have all:
+	// many servers have no IPv6 address in the DNS.
+	m.LeadsThere = len(m.Found) > 0 && !slices.ContainsFunc(m.Found, func(a string) bool { return !slices.Contains(m.Addresses, a) })
 }
 
 func copyMessage(c db.NameServerCopy) *hostingv1.NameServerCopy {
@@ -496,9 +586,13 @@ func readOwnServers(ctx context.Context, q *db.Queries) (ownServers, error) {
 		return ownServers{}, errNoNameServers
 	}
 	out := ownServers{names: about.all()}
+	for _, names := range about.of {
+		out.names = append(out.names, names...)
+	}
 	for _, s := range about.servers {
 		out.addresses = append(out.addresses, s.addresses...)
 	}
+	slices.Sort(out.names[len(about.all()):])
 	slices.SortFunc(out.addresses, func(a, b netip.Addr) int { return cmp.Compare(a.String(), b.String()) })
 	return out, nil
 }
