@@ -272,6 +272,11 @@ func readMailJournal(ctx context.Context, since time.Time, line func(time.Time, 
 
 // answer answers what the control plane asks of the mail server.
 func (m *mail) answer(ctx context.Context, req *agentv1.AgentRequest) (*agentv1.AgentResponse, bool) {
+	if m.fetches != nil {
+		if resp, ok := m.fetches.answer(req); ok { //nolint:contextcheck // a fetch outlives the request
+			return resp, true
+		}
+	}
 	switch {
 	case req.GetListMessages() != nil:
 		return m.listMessages(ctx, req), true

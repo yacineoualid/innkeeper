@@ -47,6 +47,10 @@ func (f *fakeMailServer) Empty(project string) error {
 
 func (f *fakeMailServer) Purge() error { f.purged++; return nil }
 
+func (f *fakeMailServer) ForgetImages(map[string]map[string]bool, func(string) bool) error {
+	return nil
+}
+
 func (f *fakeMailServer) Forget(project string) error {
 	f.forgotten = append(f.forgotten, project)
 	return nil

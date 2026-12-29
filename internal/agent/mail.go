@@ -47,6 +47,8 @@ type mailServer interface {
 	// was put away long ago.
 	Empty(project string) error
 	Purge() error
+	// ForgetImages removes the images of old mailboxes that nobody needs.
+	ForgetImages(boxes map[string]map[string]bool, busy func(box string) bool) error
 	// Forget deletes all mail of a project.
 	Forget(project string) error
 	Count(project, box string) (mailserver.Use, error)
@@ -66,6 +68,8 @@ type mail struct {
 	lists   *listings
 	// used knows when passwords were used; nil in tests without it.
 	used *usedPasswords
+	// fetches bring mail of other servers here; nil in tests without them.
+	fetches *fetches
 	// opener and tickets open mailboxes from the panel.
 	opener  mailOpener
 	tickets ticketer
@@ -111,6 +115,8 @@ func newMail(stateDir string) *mail {
 	m.lists.load()
 	m.used = newUsedPasswords(filepath.Join(stateDir, passwordDaysFile))
 	m.used.passwords = m.passwordsOf
+	m.fetches = newFetches(server)
+	m.fetches.objects = m.desired
 	return m
 }
 
@@ -404,6 +410,9 @@ func (m *mail) background(ctx context.Context) {
 	if m.lists != nil {
 		go m.lists.run(ctx, m.mayBeListedAs)
 	}
+	if m.fetches != nil {
+		m.fetches.begin(ctx)
+	}
 	var counted, purged time.Time
 	for {
 		if sleep(ctx, mailCheckEvery); ctx.Err() != nil {
@@ -419,6 +428,11 @@ func (m *mail) background(ctx context.Context) {
 			purged = m.now()
 			if err := m.server.Purge(); err != nil {
 				m.log.Warn("cannot delete the mail of removed mailboxes", "error", err)
+			}
+			if m.fetches != nil {
+				if err := m.server.ForgetImages(m.fetches.boxes(), m.fetches.goesOn); err != nil {
+					m.log.Warn("cannot delete the images of old mailboxes", "error", err)
+				}
 			}
 		}
 	}

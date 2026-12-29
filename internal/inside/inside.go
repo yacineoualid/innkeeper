@@ -48,6 +48,38 @@ func Tells(a netip.Addr) bool {
 	return slices.ContainsFunc(telling, func(p netip.Prefix) bool { return p.Contains(a) })
 }
 
+var (
+	// nowhere are networks that are not on the internet and in no private network either: for
+	// examples, tests, and for later. The last three wrap an IPv4 address that nobody would see.
+	nowhere = networks("0.0.0.0/8", "192.0.2.0/24", "198.18.0.0/15", "198.51.100.0/24", "203.0.113.0/24", "240.0.0.0/4",
+		"100::/64", "2001:db8::/32", "3fff::/20", "2001::/32", "2002::/16", "64:ff9b:1::/48")
+	// translated is how a server that has only IPv6 reaches IPv4.
+	translated = netip.MustParsePrefix("64:ff9b::/96")
+)
+
+// Nowhere reports whether an address belongs to no network that there is.
+func Nowhere(a netip.Addr) bool {
+	a = a.Unmap().WithZone("")
+	return slices.ContainsFunc(nowhere, func(p netip.Prefix) bool { return p.Contains(a) })
+}
+
+// Reached is the address at which a connection to another one ends: a server with IPv6 alone
+// reaches those of IPv4 by addresses that have them at their end.
+func Reached(a netip.Addr) netip.Addr {
+	a = a.Unmap().WithZone("")
+	if translated.Contains(a) {
+		b := a.As16()
+		return netip.AddrFrom4([4]byte(b[12:]))
+	}
+	return a
+}
+
+// Outside reports whether an address is one of the internet, where anybody may connect.
+func Outside(a netip.Addr) bool {
+	a = Reached(a)
+	return a.IsValid() && !a.IsUnspecified() && !a.IsLoopback() && !a.IsMulticast() && !a.IsLinkLocalUnicast() && !Nowhere(a) && !Tells(a) && !Is(a)
+}
+
 // Parse reads an address or a network.
 func Parse(s string) (netip.Prefix, error) {
 	s = strings.TrimSpace(s)

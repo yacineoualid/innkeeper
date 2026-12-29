@@ -28,6 +28,9 @@ type moveMailbox struct {
 	back *mailserver.Return
 }
 
+// maxNumbers is for the file with the numbers of a folder's messages: a million of them.
+const maxNumbers = 128 << 20
+
 // waitMailbox is for how long a move waits for a mailbox: with the first one, the
 // server installs its mail server.
 const waitMailbox = 15 * time.Minute
@@ -114,6 +117,9 @@ func (j *moveJob) mailEntry(rel string, h *tar.Header, r io.Reader) (taken bool,
 	if link {
 		err = j.sameMessage(b, in, h.Linkname)
 	} else {
+		if strings.HasSuffix("/"+in, "/dovecot-uidlist") {
+			r = mailserver.FurtherOn(io.LimitReader(r, maxNumbers))
+		}
 		err = b.back.Take(in, h.ModTime, r)
 	}
 	if err != nil {
@@ -152,7 +158,11 @@ func (j *moveJob) placeMail(ctx context.Context) error {
 		}
 		var err error
 		if b.res.GetMessages() > 0 {
-			err = b.back.Put(ctx, true)
+			if err = b.back.Put(ctx, true); err == nil {
+				// If nobody uses it until its mail is fetched from the old server, it becomes
+				// what that one is by then.
+				err = b.back.Left()
+			}
 		}
 		if ctx.Err() != nil {
 			return ctx.Err()

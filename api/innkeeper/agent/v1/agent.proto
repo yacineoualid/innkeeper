@@ -697,6 +697,9 @@ message AgentRequest {
     StartMoveRequest start_move = 67;
     ReadMoveRequest read_move = 68;
     DeleteArrivalRequest delete_arrival = 69;
+    StartFetchRequest start_fetch = 70;
+    ReadFetchRequest read_fetch = 71;
+    EndFetchRequest end_fetch = 72;
   }
 }
 
@@ -764,6 +767,9 @@ message AgentResponse {
     StartMoveResponse start_move = 67;
     ReadMoveResponse read_move = 68;
     DeleteArrivalResponse delete_arrival = 69;
+    StartFetchResponse start_fetch = 70;
+    ReadFetchResponse read_fetch = 71;
+    EndFetchResponse end_fetch = 72;
   }
 }
 
@@ -3021,6 +3027,62 @@ message MoveResult {
   repeated MovedCertificate certificates = 10;
   repeated MovedMailbox mailboxes = 11;
 }
+
+// StartFetchRequest has the mail of a mailbox on another server come into one here,
+// over IMAP (ADR-0061). The answer is BUSY while two go on on the node, or one for the
+// project.
+message StartFetchRequest {
+  // The fetch's, a UUID.
+  string id = 1;
+  // The project's, and the ID of its mailbox.
+  string account = 2;
+  string mailbox = 3;
+  // The other server's name, and its port: 993, or 143 for STARTTLS.
+  string host = 4;
+  uint32 port = 5;
+  string user = 6;
+  string password = 7 [debug_redact = true];
+}
+
+message StartFetchResponse {}
+
+// ReadFetchRequest asks how a fetch does. The answer is NOT_FOUND if the node does not
+// know it, as after a restart of the agent.
+message ReadFetchRequest {
+  string id = 1;
+}
+
+message ReadFetchResponse {
+  // What it is at: "fetching", or "placing" once all is here.
+  string at = 1;
+  // How many bytes came over the network so far.
+  uint64 bytes = 2;
+  // Once it is over.
+  FetchResult result = 3;
+}
+
+message FetchResult {
+  // Why it failed; empty if it did not.
+  string problem = 1;
+  // How many messages came into the mailbox, and how large they are.
+  uint64 messages = 2;
+  uint64 bytes = 3;
+  // How many the old mailbox has.
+  uint64 there = 4;
+  // The mailbox is now what the old one is. Otherwise somebody has used it, and only
+  // what is new was added.
+  bool same = 5;
+}
+
+// EndFetchRequest ends what goes on for a mailbox.
+message EndFetchRequest {
+  string account = 1;
+  string mailbox = 2;
+  // Whether nothing is to be fetched any more. What was brought stays.
+  bool forget = 3;
+}
+
+message EndFetchResponse {}
 
 message MovedMailbox {
   string address = 1;

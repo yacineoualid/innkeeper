@@ -262,6 +262,9 @@ func UserID(uid uint32) (uint32, error) {
 	return mailIDs + uid - account.MinUID, nil
 }
 
+// IsMailUser reports whether a user is the one of a project's mail.
+func IsMailUser(id uint32) bool { return id >= mailIDs && id <= mailIDs+account.MaxUID-account.MinUID }
+
 // webmailIDs is where the user IDs begin that projects' webmail has: a program that all
 // the internet reaches gets nothing that is the mail's (ADR-0039, decision 4).
 const webmailIDs = 910_000_000

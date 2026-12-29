@@ -25,33 +25,11 @@ var (
 	errNever  = errors.New("nothing is sent to an address like this one")
 )
 
-func prefixes(all ...string) []netip.Prefix {
-	out := make([]netip.Prefix, len(all))
-	for i, s := range all {
-		out[i] = netip.MustParsePrefix(s)
-	}
-	return out
-}
-
-var (
-	// nowhere are networks that are not on the internet and in no private network either: for
-	// examples, tests, and for later. The last three wrap an IPv4 address that nobody would see.
-	nowhere = prefixes("0.0.0.0/8", "192.0.2.0/24", "198.18.0.0/15", "198.51.100.0/24", "203.0.113.0/24", "240.0.0.0/4",
-		"100::/64", "2001:db8::/32", "3fff::/20", "2001::/32", "2002::/16", "64:ff9b:1::/48")
-	// translated is how a server that has only IPv6 reaches IPv4.
-	translated = netip.MustParsePrefix("64:ff9b::/96")
-)
-
 // reach reports why nothing is sent to an address, or nil. Those of this server are own.
 func reach(to netip.AddrPort, private bool, own []netip.Addr) error {
-	a := to.Addr().Unmap().WithZone("")
-	if translated.Contains(a) {
-		b := a.As16()
-		a = netip.AddrFrom4([4]byte(b[12:]))
-	}
-	in := func(p netip.Prefix) bool { return p.Contains(a) }
+	a := inside.Reached(to.Addr())
 	switch {
-	case !a.IsValid(), a.IsUnspecified(), a.IsMulticast(), a.IsLinkLocalUnicast(), slices.ContainsFunc(nowhere, in), inside.Tells(a):
+	case !a.IsValid(), a.IsUnspecified(), a.IsMulticast(), a.IsLinkLocalUnicast(), inside.Nowhere(a), inside.Tells(a):
 		return errNever
 	case a.IsLoopback():
 		return errHere
