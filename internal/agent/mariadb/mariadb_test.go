@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -432,6 +434,76 @@ func TestLiveServer(t *testing.T) {
 	}
 	if err := s.DropUser(bg, u.Name); err != nil {
 		t.Errorf("dropping a missing user: %v", err)
+	}
+}
+
+// TestRightsTogether: whoever has read what users may do changes it before somebody else reads it.
+func TestRightsTogether(t *testing.T) {
+	const db, name = "alice_shop", "alice_app"
+	verifier, _ := database.Verifier(database.MariaDB, "secret")
+	var reading atomic.Bool
+	s := &Server{SQL: func(_ context.Context, script string) (string, error) {
+		switch {
+		case strings.HasPrefix(script, "SELECT") && strings.Contains(script, "mysql.db"):
+			if !reading.CompareAndSwap(false, true) {
+				t.Error("two read the rights, and both would change them")
+			}
+			time.Sleep(2 * time.Millisecond)
+			return "User\tHost\tDb\tGrant_priv\tSelect_priv\n" + name + "\tlocalhost\talice\\\\_shop\tN\tY\n", nil
+		case strings.Contains(script, "REVOKE ALL PRIVILEGES"):
+			reading.Store(false)
+		}
+		return "", nil
+	}}
+	var wg sync.WaitGroup
+	for range 20 {
+		wg.Go(func() {
+			if err := s.DropDatabase(bg, db); err != nil {
+				t.Error(err)
+			}
+		})
+		wg.Go(func() {
+			if err := s.ApplyUser(bg, database.User{Name: name, Verifier: verifier}); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+}
+
+// TestLiveRights: while a database is put back, its users are applied without rights on it. Both
+// take the same rights away, and neither may trip over the other.
+func TestLiveRights(t *testing.T) {
+	if os.Getenv("INNKEEPER_TEST_MARIADB") == "" {
+		t.Skip("INNKEEPER_TEST_MARIADB is not set: a MariaDB whose root this user is")
+	}
+	s := &Server{Root: "/", OS: noble}
+	const db = "ikrights_shop"
+	verifier, _ := database.Verifier(database.MariaDB, "secret")
+	user := database.User{Name: "ikrights_app", Verifier: verifier, ConnectionLimit: 5, Grants: map[string]string{db: database.PresetAll}}
+	without := user
+	without.Grants = nil
+	t.Cleanup(func() {
+		if err := errors.Join(s.DropUser(bg, user.Name), s.DropDatabase(bg, db)); err != nil {
+			t.Error(err)
+		}
+	})
+	for range 40 {
+		if err := errors.Join(s.ApplyDatabase(bg, db), s.ApplyUser(bg, user)); err != nil {
+			t.Fatal(err)
+		}
+		var wg sync.WaitGroup
+		wg.Go(func() {
+			if err := s.DropDatabase(bg, db); err != nil {
+				t.Errorf("remove the database: %v", err)
+			}
+		})
+		wg.Go(func() {
+			if err := s.ApplyUser(bg, without); err != nil {
+				t.Errorf("apply its user: %v", err)
+			}
+		})
+		wg.Wait()
 	}
 }
 
