@@ -477,6 +477,27 @@ func TestProcessControls(t *testing.T) {
 		t.Errorf("audit %v", d)
 	}
 
+	// What is asked of the server directly does not overtake a change: it would build, run or restart
+	// what was there before.
+	pr, err := procs.liveProcess(h.owner, api.GetId())
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := func(generation int64) {
+		if _, err := h.st.Pool().Exec(bg, `UPDATE node_objects SET observed_generation = $2 WHERE object_id = $1`, pr.ID, generation); err != nil {
+			t.Error(err)
+		}
+	}
+	seen(pr.Generation - 1)
+	if err := procs.awaitGeneration(h.owner, pr, 300*time.Millisecond); code(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "still taking over the last change") {
+		t.Errorf("a change that has not arrived: %v", err)
+	}
+	begun := time.Now()
+	time.AfterFunc(300*time.Millisecond, func() { seen(pr.Generation) })
+	if err := procs.awaitGeneration(h.owner, pr, 10*time.Second); err != nil || time.Since(begun) < 300*time.Millisecond {
+		t.Errorf("a change that arrives: %v after %v", err, time.Since(begun))
+	}
+
 	// Requests to the server: checked first; the test's server has no stream.
 	for name, tc := range map[string]struct {
 		call func() error
