@@ -177,7 +177,7 @@ func (s bringing) read(ctx context.Context, c caller, chose *movesv1.BringChoice
 		}
 	}
 	if b != nil {
-		out.Archive = &movesv1.Brought{Name: b.Name, Size: uint64(b.SizeBytes), Have: uint64(b.CameBytes), BegunAt: timestamppb.New(b.CreatedAt), DeletedOn: timeOf(b.DeleteOn)} //nolint:gosec // never negative
+		out.Archive = &movesv1.Brought{Name: b.Name, Size: uint64(b.SizeBytes), Have: uint64(b.CameBytes), BegunAt: timestamppb.New(b.CreatedAt), DeletedOn: timeOf(b.DeleteOn), Going: b.DeleteOn != nil && !b.DeleteOn.After(c.now)} //nolint:gosec // never negative
 	}
 	if m == nil {
 		return out, nil
