@@ -157,13 +157,15 @@ def resolver(q):
         at = world()[1]
         if name in at: return reply(q, [rr(name, A, at[name])] if typ == A else [])
         return ask(UPSTREAM, q)
-    lead, at, _, _ = world()
+    lead, at, old, _ = world()
+    # A name server can have the name of a brand, whose domain is at the old provider.
+    also = {n: data for n, t, data in old if t == A}
     domain = next((d for d in lead if under(name, d)), None)
     if not domain or typ == DS and name == domain:
         return registry(q)
     for server in lead[domain]:
         try:
-            a = ask(at.get(server) or PROVIDER, q)
+            a = ask(at.get(server) or also.get(server) or PROVIDER, q)
         except OSError:
             continue
         if a[3] & 15 in (0, 3):

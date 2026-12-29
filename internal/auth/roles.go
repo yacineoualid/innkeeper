@@ -282,6 +282,12 @@ func cloneRoles(in []Role) []Role {
 // and in its projects. Unknown roles grant nothing.
 func CustomerCan(role, p string) bool { return has(customerRoles, role, p) }
 
+// ForBuyers reports whether permission p is about what the host sells to a customer. Whoever has never
+// bought from it, and is looked after by a reseller, does not get it from any role (ADR-0068).
+func ForBuyers(p string) bool {
+	return p == PermBillingRead || p == PermBillingManage || p == PermTermsAgree
+}
+
 // GuestCan reports whether a role in one project grants permission p there.
 func GuestCan(role, p string) bool { return has(guestRoles, role, p) }
 

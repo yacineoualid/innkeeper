@@ -40,6 +40,7 @@ Until 1.0, there is no promise that these stay as they are. The [release notes](
 | **PayPal outside Europe, and other payment services than Stripe** | Transfers, and payments that you write down |
 | **Paying by use**, such as traffic | A price for each month or year |
 | **Several firms that sell** on one server. [Several names](admin/brands.md) of one firm are fine | One Innkeeper for each |
+| **A shop, bills and texts of their own for [resellers](admin/resellers.md)** | They bill their customers elsewhere, and link their terms and their imprint on their own website |
 
 **Mail needs a server that may send it.** Its address needs a name that leads back to it, and a hoster who lets port 25 out. New addresses are distrusted for weeks, whatever one does. A [relay](admin/mail.md#through-a-relay) is the way round that.
 

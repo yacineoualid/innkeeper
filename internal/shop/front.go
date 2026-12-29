@@ -103,9 +103,11 @@ func (s *Service) ReadShopfront(ctx context.Context, req *shopv1.ReadShopfrontRe
 	q := s.store.Queries()
 	at, err := s.at(ctx, q)
 	if errors.Is(err, errShut) {
-		withdraw, err := s.cfg.Billing.Withdraws(ctx, q)
-		if err != nil {
-			return nil, s.fail(ctx, "see whether people withdraw here", err)
+		none, withdraw := brands.Here(ctx).OfReseller, false
+		if !none {
+			if withdraw, err = s.cfg.Billing.Withdraws(ctx, q); err != nil {
+				return nil, s.fail(ctx, "see whether people withdraw here", err)
+			}
 		}
 		pages, err := q.AreThereHelpPages(ctx, brands.Here(ctx).ID)
 		if err != nil {
@@ -119,7 +121,7 @@ func (s *Service) ReadShopfront(ctx context.Context, req *shopv1.ReadShopfrontRe
 		if err != nil {
 			return nil, s.fail(ctx, "see where the status page is", err)
 		}
-		return &shopv1.ReadShopfrontResponse{Host: at.host(), Language: req.GetLanguage(), Withdraw: withdraw, HelpPages: pages, News: news, StatusUrl: status}, nil
+		return &shopv1.ReadShopfrontResponse{Host: at.host(), Language: req.GetLanguage(), None: none, Withdraw: withdraw, HelpPages: pages, News: news, StatusUrl: status}, nil
 	}
 	if err != nil {
 		return nil, s.fail(ctx, "open the shop", err)

@@ -90,8 +90,9 @@ export async function accept(
   browser: Browser,
   link: string,
   who: { name: string; email: string },
+  at = settings.baseURL,
 ): Promise<Page> {
-  const context = await browser.newContext({ baseURL: settings.baseURL });
+  const context = await browser.newContext({ baseURL: at });
   const own = await context.newPage();
   await addVirtualAuthenticator(own);
   await own.goto(link);

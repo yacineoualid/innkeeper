@@ -232,12 +232,13 @@ IK_SETUP_URL='https://panel.innkeeper.test/setup#token=…' IK_TRUST='…' IK_HT
 
 ## The exit check of P3
 
-`web/e2e/tests/sale.spec.ts` is the exit check of P3 ([the plan](p3-plan.md), [ADR-0058](adr/0058-the-numbers-the-exit-check-of-p3-and-v0.3.md)), on a new server of its own. It has four parts:
+`web/e2e/tests/sale.spec.ts` is the exit check of P3 ([the plan](p3-plan.md), [ADR-0058](adr/0058-the-numbers-the-exit-check-of-p3-and-v0.3.md)), on a new server of its own. It has five parts:
 
 1. **The first sale**, by the guide [Your first sale](admin/first-sale.md): the setup with a relay and a bucket, a domain for new sites, a plan and a product, who sells, the texts, Stripe, and the shop. Then a stranger orders WordPress in a browser of their own, and pays by card. **Their website has to be there within 60 seconds after the click**, or the check fails. The run's summary has the time of each part.
 2. **A month later.** The customer asks for help in the panel, and has an answer. Their next bill comes by itself, and the bank refuses the card. The project is suspended, they pay with another card, and it goes on.
 3. **The numbers** have to say all that: what comes in, what is suspended, what was billed and paid, and that the answer helped.
 4. **A second brand** ([ADR-0067](adr/0067-several-names.md), `brands.sh`). The host adds one with a colour, a logo, an address for emails, names for the name servers, and a shop. Another stranger orders there, makes a passkey for that address, adds a domain, asks for help, and is suspended. In no page, no email with all its headers, no DNS record and not on the page of the suspended site may the address of the first stand. A session of one address is worth nothing at the other, however the request puts it, and somebody of the staff is a stranger at the second.
+5. **A reseller** ([ADR-0068](adr/0068-resellers.md), `resellers.sh`). A third stranger buys a plan for resellers, takes a name of their own, and makes a plan and a customer. The customer comes in by the invitation, adds two domains and a website, and asks for help. The reseller passes that on to the host, and puts a record into both domains at once, which the name server then says. Everything that the customer sees and gets by email is searched for the host's name. With sessions of both, `reseller-attacks` calls what is not theirs. Then the host stops the reseller, the website goes on, is suspended with one click, and goes on again.
 
 Stripe, the relay, the bucket and the DNS around the server are made up. `server.sh install-seller` starts all but the bucket before it installs. **No clock is changed**: `sale.sh sale-month` writes to the database that the first month is over, and `late.sh` that the bill is some weeks old. What follows from that is real. Innkeeper suspends projects from Monday to Thursday only, so the check does that by hand, as the check may run on any day.
 

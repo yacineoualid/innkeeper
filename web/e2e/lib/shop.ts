@@ -139,6 +139,13 @@ export interface Order {
   card: string;
 }
 
+/** Orders a product that comes without a website, up to the click on the button. */
+export async function orderNoSite(page: Page, o: Omit<Order, "begins" | "domain">) {
+  await page.goto("/store?language=en");
+  await page.getByRole("link", { name: `Order ${o.product}`, exact: true }).click();
+  await fillIn(page, o);
+}
+
 /** Fills in the order page and pays by card, up to the click on the button. */
 export async function place(
   page: Page,
@@ -162,7 +169,7 @@ export async function enterCard(page: Page, number: string) {
 /** Says who orders, enters the card, agrees to all, and clicks on the button. */
 async function fillIn(
   page: Page,
-  o: Omit<Order, "domain">,
+  o: Omit<Order, "begins" | "domain">,
   look?: (page: Page, name: string) => Promise<void>,
 ) {
   await page.getByLabel("Email address").fill(o.email);

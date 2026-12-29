@@ -74,6 +74,13 @@ SELECT EXISTS (SELECT 1 FROM suspensions WHERE account_id = @account_id AND kind
 SELECT o.reseller_id FROM organizations o
 WHERE o.kind = 'customer' AND (o.id = @customer_id::uuid OR o.id = (SELECT a.customer_id FROM hosting_accounts a WHERE a.id = @project_id::uuid));
 
+-- name: BuysFromHost :one
+-- Whether a customer, or the one who has a project, has to do with what the host sells: all of the host's
+-- own, and those of a reseller who bought something before.
+SELECT (o.reseller_id IS NULL OR EXISTS (SELECT 1 FROM subscriptions s WHERE s.customer_id = o.id) OR EXISTS (SELECT 1 FROM invoices i WHERE i.customer_id = o.id))::boolean AS buys
+FROM organizations o
+WHERE o.kind = 'customer' AND (o.id = @customer_id::uuid OR o.id = (SELECT a.customer_id FROM hosting_accounts a WHERE a.id = @project_id::uuid));
+
 -- name: ResellerOfPlan :one
 SELECT reseller_id FROM plans WHERE id = @id;
 

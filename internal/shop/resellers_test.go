@@ -3,6 +3,7 @@
 package shop
 
 import (
+	"context"
 	"slices"
 	"strings"
 	"testing"
@@ -14,6 +15,7 @@ import (
 	billingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/billing/v1"
 	salesv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1"
 	shopv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/shop/v1"
+	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/store"
 )
 
@@ -92,6 +94,39 @@ func TestResellerOrders(t *testing.T) {
 	h.ok("order it in the panel", err)
 	if got := h.resells(first); got != "Reseller 10" {
 		t.Errorf("after the order in the panel, the plan is %q", got)
+	}
+}
+
+// TestNothingIsSoldAtAReseller: at the address of a reseller there is no shop, and nobody ends a contract
+// with the host, who has none with whoever is there.
+func TestNothingIsSoldAtAReseller(t *testing.T) {
+	h := newShop(t)
+	rosa := h.one(`INSERT INTO organizations (name, kind) VALUES ('Rosa', 'customer') RETURNING id`)
+	h.one(`INSERT INTO resellers (organization_id, since) VALUES ($1, now()) RETURNING organization_id`, rosa)
+	at := func(name string, reseller *uuid.UUID) context.Context {
+		host := "panel." + strings.ToLower(name) + ".example"
+		id := h.one(`INSERT INTO brands (name, host, reseller_id, created_at, updated_at) VALUES ($1, $2, $3, now(), now()) RETURNING id`, name, host, reseller)
+		return brands.With(t.Context(), brands.Brand{ID: id, Name: name, Host: host, URL: "https://" + host, OfReseller: reseller != nil})
+	}
+	for name, ctx := range map[string]context.Context{"Blue": at("Blue", nil), "Studio": at("Studio", &rosa)} {
+		none := name == "Studio"
+		front, err := h.s.ReadShopfront(ctx, &shopv1.ReadShopfrontRequest{Language: "en"})
+		h.ok("look at the shop", err)
+		if front.GetOpen() || front.GetNone() != none || front.GetWithdraw() == none || front.GetHost() != name {
+			t.Errorf("at %s, the shop is %v", name, front)
+		}
+		cancel, err := h.billing.ReadCancellationPage(ctx, &billingv1.ReadCancellationPageRequest{})
+		h.ok("read the page to cancel", err)
+		withdraw, err := h.billing.ReadWithdrawalPage(ctx, &billingv1.ReadWithdrawalPageRequest{})
+		h.ok("read the page to withdraw", err)
+		if cancel.GetOffered() == none || withdraw.GetOffered() == none {
+			t.Errorf("at %s: to cancel %v, to withdraw %v", name, cancel, withdraw)
+		}
+		_, cancelled := h.billing.Cancel(ctx, &billingv1.CancelRequest{Name: "Carl", Contract: "Coffee", Email: "carl@example.com", Language: "en"})
+		_, withdrawn := h.billing.Withdraw(ctx, &billingv1.WithdrawRequest{Name: "Carl", Contract: "Coffee", Email: "carl@example.com", Language: "en"})
+		if (cancelled == nil) == none || (withdrawn == nil) == none {
+			t.Errorf("at %s: cancelled %v, withdrawn %v", name, cancelled, withdrawn)
+		}
 	}
 }
 

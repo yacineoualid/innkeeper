@@ -48,6 +48,8 @@ type Brand struct {
 	// ShopOpen has the shop open at its address, too, while it is open. Of the first one, it says
 	// nothing: that is where the shop is.
 	ShopOpen bool
+	// OfReseller is for the name of a reseller (ADR-0068): the host sells nothing at its address.
+	OfReseller bool
 	// Logo is for a light ground, LogoDark for a dark one, and Icon a square; nil without one.
 	Logo, LogoDark, Icon *Picture
 }
@@ -128,6 +130,7 @@ func (b *Book) All(ctx context.Context, q *db.Queries) ([]Brand, error) {
 	for i, r := range rows {
 		all[i] = b.brand(r.ID, r.Name, r.Host, r.Email)
 		all[i].Color, all[i].SaysInnkeeper, all[i].ShopOpen = r.Color, r.SaysInnkeeper, r.ShopOpen
+		all[i].OfReseller = r.ResellerID != nil
 		for _, p := range pictures {
 			if p.BrandID != r.ID {
 				continue

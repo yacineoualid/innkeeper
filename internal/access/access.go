@@ -126,6 +126,14 @@ func (s *Service) May(ctx context.Context, p *auth.Principal, in auth.Scope, per
 		return true, nil
 	}
 	q := s.store.Queries()
+	if auth.ForBuyers(permission) {
+		// The host sells nothing to those whom a reseller looks after (ADR-0068): its terms, and the ways to
+		// pay it, are none of their business.
+		buys, err := q.BuysFromHost(ctx, db.BuysFromHostParams{CustomerID: in.Customer, ProjectID: in.Project})
+		if err != nil && !store.IsNotFound(err) || err == nil && !buys {
+			return false, err
+		}
+	}
 	if customer, project, ok := p.Place(); ok {
 		// Whatever roles of their own they have do not count.
 		if project != uuid.Nil && in.Project != project {

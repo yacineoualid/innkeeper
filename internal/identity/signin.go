@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"time"
 
 	"connectrpc.com/connect/v2"
@@ -197,6 +198,9 @@ func (h authHandler) GetCurrentUser(ctx context.Context, _ *identityv1.GetCurren
 	}
 	for _, c := range in {
 		m := customerRole(c.ID, c.Name, c.Role)
+		if !c.Buys {
+			m.Permissions = slices.DeleteFunc(m.Permissions, auth.ForBuyers)
+		}
 		if c.Reseller {
 			m.Reseller, m.ResellerPermissions, m.ResellerStopped = true, auth.ResellerPermissions(c.Role, c.Stopped), c.Stopped
 		}
