@@ -140,6 +140,8 @@ The design is [ADR-0064](adr/0064-the-switch.md). It is six pull requests after 
 - A reseller's shop, under their own address.
 - Resellers who have a billing program of their own get keys for it, and the module of slice 7.
 
+The design is [ADR-0069](adr/0069-several-sellers.md). It is five pull requests after the design.
+
 *After this slice, a host with resellers can leave WHM.*
 
 ### 12. Reading WHMCS (L)
