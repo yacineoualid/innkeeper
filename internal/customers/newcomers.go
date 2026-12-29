@@ -44,7 +44,7 @@ func (s *Service) SetCustomerKnown(ctx context.Context, req *customerv1.SetCusto
 		if err != nil {
 			return err
 		}
-		out.Name, out.CreatedAt = org.Name, timestamppb.New(org.CreatedAt)
+		out.Name, out.CreatedAt, out.BrandId = org.Name, timestamppb.New(org.CreatedAt), org.BrandID.String()
 		p := db.SetCustomerNewParams{ID: id}
 		if !req.GetKnown() {
 			until := s.cfg.Now().Add(suspend.NewFor)

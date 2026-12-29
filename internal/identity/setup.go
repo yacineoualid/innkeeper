@@ -20,6 +20,7 @@ import (
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/setup/v1/setupv1connect"
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
 
@@ -127,7 +128,11 @@ func (h setupHandler) BeginCreateFirstAdmin(ctx context.Context, req *setupv1.Be
 
 	user := &webauthnUser{handle: make([]byte, 32), email: email, name: name}
 	_, _ = rand.Read(user.handle)
-	creation, session, err := s.webauthn.BeginRegistration(user, registrationOptions...)
+	wa, err := s.webauthn(ctx)
+	if err != nil {
+		return nil, s.internal(ctx, "begin passkey registration", err)
+	}
+	creation, session, err := wa.BeginRegistration(user, registrationOptions...)
 	if err != nil {
 		return nil, s.internal(ctx, "begin passkey registration", err)
 	}
@@ -162,7 +167,11 @@ func (h setupHandler) FinishCreateFirstAdmin(ctx context.Context, req *setupv1.F
 		return nil, err
 	}
 	user := &webauthnUser{handle: c.UserHandle, email: c.UserEmail, name: c.UserName}
-	credential, err := s.webauthn.CreateCredential(user, session, parsed)
+	wa, err := s.webauthn(ctx)
+	if err != nil {
+		return nil, s.internal(ctx, "verify a new passkey", err)
+	}
+	credential, err := wa.CreateCredential(user, session, parsed)
 	if err != nil {
 		s.log.InfoContext(ctx, "passkey registration rejected", "error", describe(err))
 		return nil, connect.NewError(connect.CodePermissionDenied, "the passkey could not be verified; try again")
@@ -197,12 +206,12 @@ func (h setupHandler) FinishCreateFirstAdmin(ctx context.Context, req *setupv1.F
 			return errBadSetupToken
 		}
 		created, err = q.InsertUser(ctx, db.InsertUserParams{
-			Email: c.UserEmail, ConfirmedAt: &now, Name: c.UserName, WebauthnHandle: c.UserHandle, Now: now,
+			BrandID: brands.First, Email: c.UserEmail, ConfirmedAt: &now, Name: c.UserName, WebauthnHandle: c.UserHandle, Now: now,
 		})
 		if err != nil {
 			return err
 		}
-		org, err := q.InsertOrganization(ctx, db.InsertOrganizationParams{Name: "Host", Kind: "host", Now: now})
+		org, err := q.InsertOrganization(ctx, db.InsertOrganizationParams{Name: "Host", Kind: "host", BrandID: brands.First, Now: now})
 		if err != nil {
 			return err
 		}

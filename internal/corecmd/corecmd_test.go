@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
 	"github.com/yacineoualid/innkeeper/internal/pki"
 	"github.com/yacineoualid/innkeeper/internal/secrets"
@@ -133,7 +134,8 @@ func TestRecoveryURL(t *testing.T) {
 	}
 	defer st.Close()
 	if _, err := st.Queries().InsertUser(ctx, db.InsertUserParams{
-		Email: "ada@example.com", Name: "Ada", WebauthnHandle: []byte("handle"), Now: time.Now(),
+		BrandID: brands.First,
+		Email:   "ada@example.com", Name: "Ada", WebauthnHandle: []byte("handle"), Now: time.Now(),
 	}); err != nil {
 		t.Fatal(err)
 	}

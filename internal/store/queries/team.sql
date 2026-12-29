@@ -76,7 +76,7 @@ WHERE id = @id AND organization_id = @organization_id AND account_id IS NULL
 -- name: GetOpenInvitationByToken :one
 SELECT
     i.id, i.organization_id, i.email, i.role, i.expires_at, i.account_id,
-    o.name AS organization_name, o.kind AS organization_kind,
+    o.name AS organization_name, o.kind AS organization_kind, o.brand_id,
     u.name AS inviter_name, a.name AS account_name,
     -- Not so if the link is the one on the page of an order.
     (i.token_hash = @token_hash AND i.proves)::boolean AS proves,
@@ -89,6 +89,7 @@ LEFT JOIN orders d ON d.customer_id = i.organization_id AND i.role = 'owner' AND
 LEFT JOIN hosting_accounts a ON a.id = i.account_id
 LEFT JOIN users u ON u.id = i.invited_by
 WHERE (i.token_hash = @token_hash OR i.page_token_hash = @token_hash)
+    AND o.brand_id = @brand_id
     AND i.accepted_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > @now;
 
 -- name: UseInvitation :one

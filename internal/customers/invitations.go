@@ -43,10 +43,14 @@ func (s *Service) email(ctx context.Context, e jobs.Event) error {
 		return err
 	}
 	token, hash := identity.NewToken()
+	url, err := s.cfg.InvitationURL(ctx, q, inv.BrandID, token)
+	if err != nil {
+		return err
+	}
 	if err := q.RenewInvitationToken(ctx, db.RenewInvitationTokenParams{ID: id, TokenHash: hash}); err != nil {
 		return err
 	}
-	subject, text := letter(inv, s.cfg.InvitationURL(token))
+	subject, text := letter(inv, url)
 	err = s.cfg.Send(ctx, inv.Email, subject, text)
 	params := db.SetInvitationEmailedParams{ID: id}
 	var why *mailer.Error

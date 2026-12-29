@@ -49,7 +49,7 @@ type madeUpHost struct {
 	project uuid.UUID
 }
 
-func (m *madeUpHost) CheckDomain(name string) (string, error) {
+func (m *madeUpHost) CheckDomain(_ context.Context, _ *db.Queries, name string) (string, error) {
 	if !strings.Contains(name, ".") {
 		return "", errors.New("no domain")
 	}

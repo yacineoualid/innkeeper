@@ -70,9 +70,16 @@ UPDATE orders SET ip = NULL WHERE customer_id = @customer_id::uuid;
 -- name: ForgetQuestions :exec
 DELETE FROM ai_questions WHERE user_id = @user_id::uuid;
 
+-- name: AddressOnlyTheirs :one
+-- Somebody's email address, if they have shown that it is theirs and have no account with another brand
+-- (ADR-0067); empty otherwise. What is known only by the address goes with an account if there is one.
+SELECT CASE WHEN u.email_confirmed_at IS NOT NULL
+    AND NOT EXISTS (SELECT 1 FROM users o WHERE o.id <> u.id AND lower(o.email) = lower(u.email) AND o.email_confirmed_at IS NOT NULL) THEN u.email ELSE '' END::text
+FROM users u WHERE u.id = @user_id;
+
 -- name: ForgetNamesInTickets :exec
 -- What they wrote stays with the customer, or with the host.
-UPDATE ticket_messages SET name = '', sender = '' WHERE user_id = @user_id::uuid OR sender = lower(@email::text);
+UPDATE ticket_messages SET name = '', sender = '' WHERE user_id = @user_id::uuid OR @email::text <> '' AND sender = lower(@email::text);
 
 -- name: ForgetElsewhereOf :exec
 -- What a program said of them (ADR-0065).
@@ -82,17 +89,17 @@ UPDATE elsewhere_clients SET email = '' WHERE user_id = @user_id::uuid;
 DELETE FROM ticket_files WHERE user_id = @user_id::uuid AND message_id IS NULL;
 
 -- name: ForgetEmailsToSupport :exec
-DELETE FROM support_email_texts WHERE sender = lower(@email::text);
+DELETE FROM support_email_texts WHERE @email::text <> '' AND sender = lower(@email::text);
 
 -- name: ForgetWriter :exec
-DELETE FROM ticket_writers WHERE email = lower(@email::text);
+DELETE FROM ticket_writers WHERE @email::text <> '' AND email = lower(@email::text);
 
 -- name: ForgetTicketsOf :exec
 -- Those that nobody else reads: a guest asked about a project of the host's own.
 DELETE FROM tickets WHERE asked_by = @user_id::uuid AND customer_id IS NULL;
 
 -- name: ForgetInvitationsOf :exec
-DELETE FROM invitations WHERE accepted_by = @user_id::uuid OR email = @email;
+DELETE FROM invitations WHERE accepted_by = @user_id::uuid OR @email::text <> '' AND email = @email::text;
 
 -- name: DeleteUser :execrows
 DELETE FROM users WHERE id = @id;

@@ -44,17 +44,17 @@ func TestPanel(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	ask := func() (int, string, http.Header) {
+	askAt := func(host string) (int, string, http.Header) {
 		t.Helper()
 		tr := &http.Transport{
-			TLSClientConfig: &tls.Config{ServerName: "panel.test", InsecureSkipVerify: true}, //nolint:gosec // the test CA is not trusted
+			TLSClientConfig: &tls.Config{ServerName: host, InsecureSkipVerify: true}, //nolint:gosec // the test CA is not trusted
 			DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 				var d net.Dialer
 				return d.DialContext(ctx, "tcp", net.JoinHostPort(c.Bind, strconv.Itoa(c.HTTPSPort)))
 			},
 		}
 		defer tr.CloseIdleConnections()
-		req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, "https://panel.test/rpc/x", strings.NewReader("body"))
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, "https://"+host+"/rpc/x", strings.NewReader("body"))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -68,6 +68,7 @@ func TestPanel(t *testing.T) {
 		_ = resp.Body.Close()
 		return resp.StatusCode, string(b), resp.Header
 	}
+	ask := func() (int, string, http.Header) { t.Helper(); return askAt("panel.test") }
 
 	// The control plane starts while the request waits. It sees it once.
 	var calls atomic.Int32
@@ -90,8 +91,36 @@ func TestPanel(t *testing.T) {
 		t.Error("a site leads to the panel")
 	}
 
+	// The address of a brand is as good, before a site that has the same host, and it is gone as
+	// soon as the control plane says so.
+	settings := func(s edgeapi.Settings) {
+		t.Helper()
+		if err := edgeapi.NewClient(c.Control).PutSettings(t.Context(), s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if code, _, _, err := fetch(t, c, "panel.blue.test"); err == nil && code == http.StatusOK {
+		t.Error("the panel is at a name that nobody named")
+	}
+	if err := edgeapi.NewClient(c.Control).PutRoutes(t.Context(), []Route{{Host: "panel.test", Redirect: "site.test"}, {Host: "site.test", Redirect: "elsewhere.test"}, {Host: "panel.blue.test", Redirect: "site.test"}}); err != nil {
+		t.Fatal(err)
+	}
+	settings(edgeapi.Settings{Panels: []string{"panel.blue.test", "panel.red.test"}})
+	for _, host := range []string{"panel.blue.test", "panel.red.test", "panel.test"} {
+		if code, body, _ := askAt(host); code != http.StatusOK || body != host+" /rpc/x body 127.0.0.1" {
+			t.Errorf("at %s: %d %q", host, code, body)
+		}
+	}
+	settings(edgeapi.Settings{Panels: []string{"panel.red.test"}})
+	if _, body, _ := askAt("panel.blue.test"); strings.Contains(body, "/rpc/x body") {
+		t.Errorf("it is served after its brand is gone: %q", body)
+	}
+
 	// It is away: a page that says so and tries again.
 	_ = srv.Close()
+	if code, body, _ := askAt("panel.red.test"); code != http.StatusBadGateway || !strings.Contains(body, "Back in a moment") || strings.Contains(body, "nnkeeper") {
+		t.Errorf("away, at a brand's: %d %q", code, body)
+	}
 	began := time.Now()
 	code, body, header := ask()
 	if code != http.StatusBadGateway || !strings.Contains(body, "Innkeeper does not answer") || header.Get("Retry-After") == "" {

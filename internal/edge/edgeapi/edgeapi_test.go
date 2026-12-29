@@ -36,6 +36,12 @@ func TestSettingsCheck(t *testing.T) {
 		if err := (Settings{Names: strings.Fields(names)}).Check(); (err == nil) != ok {
 			t.Errorf("Check(%q) = %v, want ok %v", names, err, ok)
 		}
+		if err := (Settings{Panels: strings.Fields(names)}).Check(); (err == nil) != ok {
+			t.Errorf("Check(%q) of the panel's = %v, want ok %v", names, err, ok)
+		}
+	}
+	if (Settings{Panels: []string{"panel.example.com"}}).Equal(Settings{}) {
+		t.Error("settings with another address of the panel are the same")
 	}
 	for at, ok := range map[string]bool{"": true, "https://status.example.com/index.html": true, "http://localhost:8443/status/": true, "javascript:alert(1)": false, "ftp://status.example.com/": false, "status.example.com": false, "https://": false} {
 		if err := (Settings{StatusURL: at}).Check(); (err == nil) != ok {

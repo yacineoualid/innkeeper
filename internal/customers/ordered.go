@@ -28,9 +28,9 @@ const (
 )
 
 // Ordered adds the customer that comes of an order (ADR-0051), with the ID that was made up for
-// it, and invites whoever ordered as its owner.
-func (s *Service) Ordered(ctx context.Context, tx pgx.Tx, q *db.Queries, id uuid.UUID, name, city, email, number string, now time.Time) (db.Organization, error) {
-	org, err := insertOrdered(ctx, q, id, name, city, now.Add(suspend.NewFor), now)
+// it, and invites whoever ordered as its owner. It has the brand at whose address they ordered.
+func (s *Service) Ordered(ctx context.Context, tx pgx.Tx, q *db.Queries, id, brand uuid.UUID, name, city, email, number string, now time.Time) (db.Organization, error) {
+	org, err := insertOrdered(ctx, q, id, brand, name, city, now.Add(suspend.NewFor), now)
 	if err != nil {
 		return org, err
 	}
@@ -113,11 +113,15 @@ func (s *Service) PageLink(ctx context.Context, q *db.Queries, customer uuid.UUI
 	if n, err := q.SetPageToken(ctx, db.SetPageTokenParams{ID: inv.ID, TokenHash: hash, Now: now}); err != nil || n == 0 {
 		return "", err
 	}
-	return s.cfg.InvitationURL(token), nil
+	org, err := q.GetCustomer(ctx, customer)
+	if err != nil {
+		return "", err
+	}
+	return s.cfg.InvitationURL(ctx, q, org.BrandID, token)
 }
 
 // insertOrdered finds a name that no other customer has: there is more than one Anna Müller.
-func insertOrdered(ctx context.Context, q *db.Queries, id uuid.UUID, name, city string, newUntil, now time.Time) (db.Organization, error) {
+func insertOrdered(ctx context.Context, q *db.Queries, id, brand uuid.UUID, name, city string, newUntil, now time.Time) (db.Organization, error) {
 	for n := range sameNames {
 		add := ""
 		switch {
@@ -126,7 +130,7 @@ func insertOrdered(ctx context.Context, q *db.Queries, id uuid.UUID, name, city 
 		case n > 1:
 			add = fmt.Sprintf(", %s (%d)", city, n)
 		}
-		org, err := q.InsertOrderedCustomer(ctx, db.InsertOrderedCustomerParams{ID: id, Name: short(name, maxCustomerName-utf8.RuneCountInString(add)) + add, Now: now, NewUntil: newUntil})
+		org, err := q.InsertOrderedCustomer(ctx, db.InsertOrderedCustomerParams{ID: id, BrandID: brand, Name: short(name, maxCustomerName-utf8.RuneCountInString(add)) + add, Now: now, NewUntil: newUntil})
 		if !store.IsNotFound(err) {
 			return org, err
 		}

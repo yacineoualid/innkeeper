@@ -18,8 +18,8 @@ DELETE FROM address_requests WHERE created_at < @before::timestamptz;
 
 -- name: GetAddressRequest :one
 -- One that waits to be sent, with whose it is, and whether the address is another account's.
-SELECT r.id, r.user_id, r.email, r.created_at, u.email AS now_email, u.email_confirmed_at,
-    EXISTS (SELECT 1 FROM users o WHERE lower(o.email) = lower(r.email) AND o.email_confirmed_at IS NOT NULL AND o.id <> r.user_id)::boolean AS taken
+SELECT r.id, r.user_id, r.email, r.created_at, u.email AS now_email, u.email_confirmed_at, u.brand_id,
+    EXISTS (SELECT 1 FROM users o WHERE o.brand_id = u.brand_id AND lower(o.email) = lower(r.email) AND o.email_confirmed_at IS NOT NULL AND o.id <> r.user_id)::boolean AS taken
 FROM address_requests r JOIN users u ON u.id = r.user_id AND u.disabled_at IS NULL
 WHERE r.id = @id AND r.used_at IS NULL;
 
@@ -45,7 +45,7 @@ SELECT i.id, i.email, i.accepted_by, i.expires_at, coalesce(d.number, '')::text 
     coalesce((SELECT CASE WHEN s.trade_name <> '' THEN s.trade_name ELSE s.legal_name END FROM sellers s ORDER BY s.created_at, s.id LIMIT 1), '')::text AS host
 FROM invitations i JOIN users u ON u.id = i.accepted_by
 LEFT JOIN orders d ON d.customer_id = i.organization_id AND i.role = 'owner' AND i.invited_by IS NULL
-WHERE i.token_hash = @token_hash AND i.proves AND i.revoked_at IS NULL AND i.expires_at > @now::timestamptz
+WHERE i.token_hash = @token_hash AND u.brand_id = @brand_id AND i.proves AND i.revoked_at IS NULL AND i.expires_at > @now::timestamptz
     AND u.email_confirmed_at IS NULL AND lower(u.email) = lower(i.email);
 
 -- name: OwnerOfOrder :one
@@ -70,8 +70,8 @@ UPDATE invitations SET page_token_hash = @token_hash
 WHERE id = @id AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > @now::timestamptz;
 
 -- name: PeopleWithEmail :many
--- All accounts that say that an address is theirs.
-SELECT * FROM users WHERE lower(email) = lower(@email) ORDER BY email_confirmed_at NULLS LAST, created_at, id;
+-- All accounts of a brand that say that an address is theirs.
+SELECT * FROM users WHERE brand_id = @brand_id AND lower(email) = lower(@email) ORDER BY email_confirmed_at NULLS LAST, created_at, id;
 
 -- name: LanguageOfUser :one
 -- That of the bills of the first customer of which somebody is an owner.

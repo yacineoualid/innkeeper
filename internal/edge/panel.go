@@ -29,8 +29,19 @@ const (
 	panelRetry = 200 * time.Millisecond
 )
 
-// isPanel reports whether host is the panel's.
-func (a *App) isPanel(host string) bool { return a.Panel != "" && normalise(host) == a.Panel }
+// isPanel reports whether host is the panel's: the one in the edge's own settings file, or that of a
+// brand (ADR-0067), which the control plane names. An edge without the first one serves none.
+func (a *App) isPanel(host string) bool {
+	if a.Panel == "" {
+		return false
+	}
+	host = normalise(host)
+	if host == a.Panel {
+		return true
+	}
+	all := a.sh.panels.Load()
+	return all != nil && (*all)[host]
+}
 
 func (a *App) servePanel(w http.ResponseWriter, r *http.Request, next caddyhttp.Handler) error {
 	caddyhttp.SetVar(r.Context(), VarBackend, "unix/"+a.PanelSocket)
@@ -45,7 +56,11 @@ func (a *App) servePanel(w http.ResponseWriter, r *http.Request, next caddyhttp.
 		if u, err := url.Parse(s.StatusURL); err != nil || a.isPanel(u.Host) {
 			s.StatusURL = "" // it is away, too
 		}
-		awayPage.withStatus(s.StatusURL).serve(w, r, http.StatusBadGateway)
+		page := awayPage
+		if normalise(r.Host) != a.Panel {
+			page = brandAwayPage // whoever comes there does not run the server
+		}
+		page.withStatus(s.StatusURL).serve(w, r, http.StatusBadGateway)
 		return nil
 	}
 	return err

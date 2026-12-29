@@ -11,6 +11,21 @@ import (
 	"github.com/google/uuid"
 )
 
+const addressOnlyTheirs = `-- name: AddressOnlyTheirs :one
+SELECT CASE WHEN u.email_confirmed_at IS NOT NULL
+    AND NOT EXISTS (SELECT 1 FROM users o WHERE o.id <> u.id AND lower(o.email) = lower(u.email) AND o.email_confirmed_at IS NOT NULL) THEN u.email ELSE '' END::text
+FROM users u WHERE u.id = $1
+`
+
+// Somebody's email address, if they have shown that it is theirs and have no account with another brand
+// (ADR-0067); empty otherwise. What is known only by the address goes with an account if there is one.
+func (q *Queries) AddressOnlyTheirs(ctx context.Context, userID uuid.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, addressOnlyTheirs, userID)
+	var column_1 string
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const allKeysAddedBy = `-- name: AllKeysAddedBy :many
 SELECT k.id, k.name, a.name AS project FROM ssh_keys k JOIN hosting_accounts a ON a.id = k.account_id AND a.removed_at IS NULL WHERE k.created_by = $1::uuid ORDER BY a.name, k.name
 `
@@ -65,7 +80,7 @@ func (q *Queries) ForgetElsewhereOf(ctx context.Context, userID uuid.UUID) error
 }
 
 const forgetEmailsToSupport = `-- name: ForgetEmailsToSupport :exec
-DELETE FROM support_email_texts WHERE sender = lower($1::text)
+DELETE FROM support_email_texts WHERE $1::text <> '' AND sender = lower($1::text)
 `
 
 func (q *Queries) ForgetEmailsToSupport(ctx context.Context, email string) error {
@@ -74,7 +89,7 @@ func (q *Queries) ForgetEmailsToSupport(ctx context.Context, email string) error
 }
 
 const forgetInvitationsOf = `-- name: ForgetInvitationsOf :exec
-DELETE FROM invitations WHERE accepted_by = $1::uuid OR email = $2
+DELETE FROM invitations WHERE accepted_by = $1::uuid OR $2::text <> '' AND email = $2::text
 `
 
 type ForgetInvitationsOfParams struct {
@@ -88,7 +103,7 @@ func (q *Queries) ForgetInvitationsOf(ctx context.Context, arg ForgetInvitations
 }
 
 const forgetNamesInTickets = `-- name: ForgetNamesInTickets :exec
-UPDATE ticket_messages SET name = '', sender = '' WHERE user_id = $1::uuid OR sender = lower($2::text)
+UPDATE ticket_messages SET name = '', sender = '' WHERE user_id = $1::uuid OR $2::text <> '' AND sender = lower($2::text)
 `
 
 type ForgetNamesInTicketsParams struct {
@@ -140,7 +155,7 @@ func (q *Queries) ForgetWhoOrdered(ctx context.Context, customerID uuid.UUID) er
 }
 
 const forgetWriter = `-- name: ForgetWriter :exec
-DELETE FROM ticket_writers WHERE email = lower($1::text)
+DELETE FROM ticket_writers WHERE $1::text <> '' AND email = lower($1::text)
 `
 
 func (q *Queries) ForgetWriter(ctx context.Context, email string) error {

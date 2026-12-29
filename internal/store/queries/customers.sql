@@ -2,7 +2,7 @@
 -- Customers, their people, and guests in one project (ADR-0034).
 
 -- name: ListCustomers :many
-SELECT o.id, o.name, o.created_at, o.new_until,
+SELECT o.id, o.name, o.created_at, o.new_until, o.brand_id,
     (SELECT count(*) FROM hosting_accounts a WHERE a.customer_id = o.id AND a.removed_at IS NULL)::integer AS projects,
     (SELECT count(*) FROM memberships m WHERE m.organization_id = o.id)::integer AS people,
     COALESCE((SELECT array_agg(u.name ORDER BY lower(u.name)) FROM memberships m JOIN users u ON u.id = m.user_id
@@ -124,7 +124,7 @@ RETURNING *;
 -- With the order of which it comes, if nobody invited them: in the shop, people do so themselves.
 -- Somebody who was faster, on the page of their order, gets it all the same: the link shows then
 -- that the address is theirs.
-SELECT i.id, i.email, i.role, i.expires_at, i.account_id, o.name AS organization_name, o.kind, u.name AS inviter_name, a.name AS account_name,
+SELECT i.id, i.email, i.role, i.expires_at, i.account_id, o.name AS organization_name, o.kind, o.brand_id, u.name AS inviter_name, a.name AS account_name,
     coalesce(d.number, '')::text AS order_number, coalesce(d.language, '')::text AS order_language,
     coalesce((SELECT CASE WHEN s.trade_name <> '' THEN s.trade_name ELSE s.legal_name END FROM sellers s ORDER BY s.created_at, s.id LIMIT 1), '')::text AS host
 FROM invitations i

@@ -12,6 +12,7 @@ import (
 
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -106,6 +107,7 @@ func (s *Service) Authenticate(ctx context.Context, header *connect.Header) (*au
 	q := s.store.Queries()
 	row, err := q.GetActiveSession(ctx, db.GetActiveSessionParams{
 		TokenHash:  hash,
+		BrandID:    brands.Here(ctx).ID,
 		Now:        now,
 		IdleCutoff: now.Add(-SessionIdleTimeout),
 	})

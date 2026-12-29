@@ -25,6 +25,7 @@ import (
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/elsewhere/v1/elsewherev1connect"
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/hosting"
 	"github.com/yacineoualid/innkeeper/internal/hosting/suspend"
 	"github.com/yacineoualid/innkeeper/internal/identity"
@@ -44,7 +45,7 @@ const (
 
 // Hosting is what the door needs of hosting.Service.
 type Hosting interface {
-	CheckDomain(name string) (string, error)
+	CheckDomain(ctx context.Context, q *db.Queries, name string) (string, error)
 	ClaimForSite(ctx context.Context, customer uuid.UUID, domain string) error
 	MakeSold(ctx context.Context, tx pgx.Tx, q *db.Queries, o hosting.Sold, now time.Time) (hosting.MadeSite, error)
 	NameSold(ctx context.Context, tx pgx.Tx, q *db.Queries, project uuid.UUID, domain string, now time.Time) (leftOut string, err error)
@@ -59,9 +60,10 @@ type Hosting interface {
 type Config struct {
 	// Now is the clock; nil means time.Now.
 	Now func() time.Time
-	// PublicURL is the panel's address.
-	PublicURL string
-	Hosting   Hosting
+	// Brands have the panel's addresses. A new customer gets the brand at whose address the
+	// program calls.
+	Brands  *brands.Book
+	Hosting Hosting
 	// Move gives a project to a customer, as customers.Service.Move does.
 	Move func(ctx context.Context, tx pgx.Tx, q *db.Queries, by *auth.Principal, project uuid.UUID, to *db.Organization) error
 }
@@ -80,7 +82,6 @@ func New(st *store.Store, cfg Config, log *slog.Logger) *Service {
 	if cfg.Now == nil {
 		cfg.Now = time.Now
 	}
-	cfg.PublicURL = strings.TrimRight(cfg.PublicURL, "/")
 	return &Service{store: st, cfg: cfg, log: log}
 }
 
@@ -177,7 +178,7 @@ func (s *Service) find(ctx context.Context, q *db.Queries, by caller, k known) (
 	if !store.IsNotFound(err) || k.userName == "" || k.domain == "" {
 		return project{}, false, ignoreNotFound(err)
 	}
-	domain, err := s.cfg.Hosting.CheckDomain(k.domain)
+	domain, err := s.cfg.Hosting.CheckDomain(ctx, q, k.domain)
 	if err != nil {
 		return project{}, false, nil //nolint:nilerr // no project has it
 	}
@@ -227,13 +228,21 @@ func (s *Service) messages(ctx context.Context, q *db.Queries, by caller, id *uu
 	if err != nil {
 		return nil, err
 	}
+	known, err := s.cfg.Brands.All(ctx, q)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]*elsewherev1.Service, len(rows))
 	for i, r := range rows {
+		brand := brands.First // of a project without a customer
+		if r.BrandID != nil {
+			brand = *r.BrandID
+		}
 		out[i] = &elsewherev1.Service{
 			ClientNumber: r.ClientNumber, ProjectId: r.ProjectID.String(), ProjectName: r.Name, Plan: r.Plan, Domain: r.Domain, Email: r.Email,
 			CreatedAt: timestamppb.New(r.CreatedAt), Suspended: r.SuspendedAt != nil, SuspendedWhy: r.SuspendedWhy, Leaves: r.LeavingSince != nil,
 			DiskBytes: natural(r.DiskUsed), DiskLimitBytes: natural(r.DiskBytes), TrafficBytes: natural(r.Sent),
-			Url: s.cfg.PublicURL + "/panel/projects/" + r.ProjectID.String(),
+			Url: brands.Pick(known, brand).URL + "/panel/projects/" + r.ProjectID.String(),
 		}
 		if r.Number != nil {
 			out[i].Number = *r.Number

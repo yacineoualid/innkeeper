@@ -89,7 +89,9 @@ func (s *Service) MayRegister(ctx context.Context, customer, project, site uuid.
 // MayHave says why a customer cannot be given a domain that is in the host's account at a registrar, for
 // the staff: its name, or one below it, is in a project that is not theirs.
 func (s *Service) MayHave(ctx context.Context, q *db.Queries, customer uuid.UUID, name string) error {
-	if isPublicSuffix(name) || s.cfg.panels(name) || s.cfg.PanelHost != "" && strings.HasSuffix(s.cfg.PanelHost, "."+name) {
+	if ours, err := s.ours(ctx, q, name); err != nil {
+		return err
+	} else if ours {
 		return refused("%s is this installation's own", name)
 	}
 	beside, err := q.DomainsBeside(ctx, db.DomainsBesideParams{Domain: name, Above: []string{}})
@@ -108,6 +110,13 @@ func (s *Service) MayHave(ctx context.Context, q *db.Queries, customer uuid.UUID
 	return nil
 }
 
+// ours reports whether a registered domain can be nobody's here: it has the panel, or anybody can
+// have a name below it.
+func (s *Service) ours(ctx context.Context, q *db.Queries, name string) (bool, error) {
+	host, err := s.cfg.panel(ctx, q, name)
+	return host != "" || isPublicSuffix(name) || s.cfg.abovePanel(name), err
+}
+
 func refused(format string, args ...any) error {
 	return connect.NewError(connect.CodeFailedPrecondition, fmt.Sprintf(format, args...))
 }
@@ -115,7 +124,9 @@ func refused(format string, args ...any) error {
 // mayRegisterZone says why the DNS of a domain that is registered for a project's customer cannot be
 // in the project.
 func (s *Service) mayRegisterZone(ctx context.Context, q *db.Queries, a db.HostingAccount, name string) error {
-	if isPublicSuffix(name) || s.cfg.panels(name) || s.cfg.PanelHost != "" && strings.HasSuffix(s.cfg.PanelHost, "."+name) {
+	if ours, err := s.ours(ctx, q, name); err != nil {
+		return err
+	} else if ours {
 		return refused("%s cannot be a project's", name)
 	}
 	if err := keptForNewSites(ctx, q, a, name); err != nil {

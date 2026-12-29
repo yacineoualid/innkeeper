@@ -14100,7 +14100,11 @@ type EdgeSpec struct {
 	Names []string `protobuf:"bytes,3,rep,name=names,proto3" json:"names,omitempty"`
 	// Where the host says how its servers are (ADR-0055), for the page that visitors
 	// see when a site does not answer. Empty if there is no such page.
-	StatusUrl     string `protobuf:"bytes,4,opt,name=status_url,json=statusUrl,proto3" json:"status_url,omitempty"`
+	StatusUrl string `protobuf:"bytes,4,opt,name=status_url,json=statusUrl,proto3" json:"status_url,omitempty"`
+	// Host names at which the edge of the main server serves the panel, besides the one in its own
+	// settings file: those of brands (ADR-0067). Sorted. The edges of other servers do nothing with
+	// them.
+	Panels        []string `protobuf:"bytes,5,rep,name=panels,proto3" json:"panels,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -14161,6 +14165,13 @@ func (x *EdgeSpec) GetStatusUrl() string {
 		return x.StatusUrl
 	}
 	return ""
+}
+
+func (x *EdgeSpec) GetPanels() []string {
+	if x != nil {
+		return x.Panels
+	}
+	return nil
 }
 
 // SiteSpec is a site on the node (ADR-0020): its files in a hosting
@@ -26253,14 +26264,15 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\x18EndFirewallTrialResponse\"\x16\n" +
 	"\x14ReadListenersRequest\"V\n" +
 	"\x15ReadListenersResponse\x12=\n" +
-	"\tlisteners\x18\x01 \x03(\v2\x1f.innkeeper.firewall.v1.ListenerR\tlisteners\"|\n" +
+	"\tlisteners\x18\x01 \x03(\v2\x1f.innkeeper.firewall.v1.ListenerR\tlisteners\"\x94\x01\n" +
 	"\bEdgeSpec\x12\x1d\n" +
 	"\n" +
 	"acme_email\x18\x01 \x01(\tR\tacmeEmail\x12\x1c\n" +
 	"\twildcards\x18\x02 \x03(\tR\twildcards\x12\x14\n" +
 	"\x05names\x18\x03 \x03(\tR\x05names\x12\x1d\n" +
 	"\n" +
-	"status_url\x18\x04 \x01(\tR\tstatusUrl\"\xba\x04\n" +
+	"status_url\x18\x04 \x01(\tR\tstatusUrl\x12\x16\n" +
+	"\x06panels\x18\x05 \x03(\tR\x06panels\"\xba\x04\n" +
 	"\bSiteSpec\x12\x18\n" +
 	"\aaccount\x18\x01 \x01(\tR\aaccount\x12\x10\n" +
 	"\x03uid\x18\x02 \x01(\rR\x03uid\x12\x12\n" +

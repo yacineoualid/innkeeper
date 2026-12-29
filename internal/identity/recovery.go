@@ -14,6 +14,7 @@ import (
 	identityv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/identity/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -51,7 +52,21 @@ func (s *Service) IssueOwnerRecoveryURL(ctx context.Context) (string, error) {
 // administrator can call it, through `innkeeper-core recovery-url`.
 func (s *Service) IssueRecoveryURL(ctx context.Context, email string) (string, error) {
 	q := s.store.Queries()
-	all, err := q.PeopleWithEmail(ctx, email)
+	var (
+		all []db.User
+		url string
+	)
+	// Whoever runs the server comes before the customers of other brands.
+	known, err := s.brands.All(ctx, q)
+	if err != nil {
+		return "", err
+	}
+	for _, b := range known {
+		if all, err = q.PeopleWithEmail(ctx, db.PeopleWithEmailParams{BrandID: b.ID, Email: email}); err != nil || len(all) > 0 {
+			url = b.URL
+			break
+		}
+	}
 	switch {
 	case err != nil:
 		return "", err
@@ -90,7 +105,7 @@ func (s *Service) IssueRecoveryURL(ctx context.Context, email string) (string, e
 	if err != nil {
 		return "", err
 	}
-	return s.publicURL.String() + recoverPath + token, nil
+	return url + recoverPath + token, nil
 }
 
 // recoverPath is where a recovery link leads. The token is behind the #, which
@@ -106,7 +121,7 @@ func (s *Service) validRecovery(ctx context.Context, token string) (db.GetValidR
 	if !ok {
 		return db.GetValidRecoveryTokenRow{}, nil, errBadRecovery
 	}
-	r, err := s.store.Queries().GetValidRecoveryToken(ctx, db.GetValidRecoveryTokenParams{TokenHash: hash, Now: s.now()})
+	r, err := s.store.Queries().GetValidRecoveryToken(ctx, db.GetValidRecoveryTokenParams{TokenHash: hash, BrandID: brands.Here(ctx).ID, Now: s.now()})
 	if store.IsNotFound(err) {
 		return r, nil, errBadRecovery
 	}

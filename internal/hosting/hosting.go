@@ -96,14 +96,42 @@ type Config struct {
 	Tell func(ctx context.Context, tx pgx.Tx, q *db.Queries, customer uuid.UUID, subject, text string) (bool, error)
 	// PanelHost is the host name of the panel, which no site can have, nor a
 	// name below it: a page there could have browsers ask for the panel's
-	// passkeys (ADR-0030, decision 4). Empty for a panel without a name.
+	// passkeys (ADR-0030, decision 4). Empty for a panel without a name. Those
+	// of other brands are as good (ADR-0067); the database has them.
 	PanelHost string
 }
 
-// panels reports whether a domain is the panel's, or below it.
-func (c Config) panels(domain string) bool {
-	return c.PanelHost != "" && (domain == c.PanelHost || strings.HasSuffix(domain, "."+c.PanelHost))
+// panelHosts are the host names of the panel, one for each brand.
+func (c Config) panelHosts(ctx context.Context, q *db.Queries) ([]string, error) {
+	all, err := q.BrandHosts(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("read the addresses of the brands: %w", err)
+	}
+	if c.PanelHost != "" {
+		all = append([]string{c.PanelHost}, all...)
+	}
+	return all, nil
 }
+
+// panel returns the panel's host name that a domain is, or is below; empty if there is none.
+func (c Config) panel(ctx context.Context, q *db.Queries, domain string) (string, error) {
+	all, err := c.panelHosts(ctx, q)
+	return atOrBelow(all, domain), err
+}
+
+// atOrBelow returns the first of some names that a domain is, or is below.
+func atOrBelow(names []string, domain string) string {
+	for _, n := range names {
+		if domain == n || strings.HasSuffix(domain, "."+n) {
+			return n
+		}
+	}
+	return ""
+}
+
+// abovePanel reports whether the panel of the first brand has a name below a domain. Those of
+// other brands do not count: the domain above may well be that of a customer whose brand it is.
+func (c Config) abovePanel(domain string) bool { return strings.HasSuffix(c.PanelHost, "."+domain) }
 
 // Resolver looks up a host's addresses; *net.Resolver is one.
 type Resolver interface {

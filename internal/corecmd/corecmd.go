@@ -41,6 +41,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/backups"
 	"github.com/yacineoualid/innkeeper/internal/billing"
+	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/core"
 	"github.com/yacineoualid/innkeeper/internal/customers"
 	"github.com/yacineoualid/innkeeper/internal/domains"
@@ -435,7 +436,7 @@ func openIdentity(ctx context.Context, o options, log *slog.Logger) (*store.Stor
 			origins = append(origins, origin)
 		}
 	}
-	svc, err := identity.New(st, identity.Config{PublicURL: o.publicURL, ExtraOrigins: origins}, log)
+	svc, err := identity.New(st, identity.Config{PublicURL: o.publicURL, Brands: brands.NewBook(st, o.publicURL, log), ExtraOrigins: origins}, log)
 	if err != nil {
 		st.Close()
 		return nil, nil, err
@@ -476,6 +477,7 @@ type services struct {
 	guard     *guard.Service
 	access    *access.Service
 	customers *customers.Service
+	brands    *brands.Service
 	backIn    *identity.BackIn
 	notices   *notices.Service
 }
@@ -494,6 +496,7 @@ func (s *services) register(server *connect.Server, st *store.Store, log *slog.L
 	s.guard.Register(server)
 	s.updates.Register(server)
 	s.customers.Register(server)
+	s.brands.Register(server)
 	s.notices.Register(server)
 	s.advice.Register(server)
 	s.sales.Register(server)
@@ -518,7 +521,7 @@ func (s *services) routes() map[string]http.Handler {
 	return routes
 }
 
-func newServices(ctx context.Context, o options, st *store.Store, keyring *secrets.Keyring, log *slog.Logger) (*services, error) {
+func newServices(ctx context.Context, o options, st *store.Store, book *brands.Book, keyring *secrets.Keyring, log *slog.Logger) (*services, error) {
 	runner, err := jobs.New(st, jobs.Config{}, log)
 	if err != nil {
 		return nil, err
@@ -569,11 +572,12 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 			return noticeSvc.SendToStaff(ctx, tx, q, user, notices.Servers, subject, text)
 		},
 	}, log)
-	backInSvc := identity.NewBackIn(st, o.publicURL, identity.Mail{Events: runner, Emails: noticeSvc.Emails, Send: noticeSvc.SendTo}, nil, log)
+	backInSvc := identity.NewBackIn(st, book, identity.Mail{Events: runner, Emails: noticeSvc.Emails, Send: noticeSvc.SendTo}, nil, log)
 	customerSvc := customers.New(st, customers.Config{
-		Events: runner, Access: accessSvc, InvitationURL: identity.InvitationURL(o.publicURL),
+		Events: runner, Access: accessSvc, InvitationURL: identity.InvitationURL(book),
 		Emails: noticeSvc.Emails, Send: noticeSvc.SendTo, SendBackIn: backInSvc.Ask, RemoveKeys: hostingSvc.RemoveKeys, ProjectChanged: hostingSvc.ProjectChanged,
 	}, log)
+	brandSvc := brands.New(book, brands.Config{Events: runner, Domains: hostingSvc, Emails: noticeSvc.Emails, SendBackIn: backInSvc.Ask})
 	setupSvc := setup.New(st, keyring, setup.Config{PublicURL: o.publicURL, Events: runner, TryBackups: backupSvc.TryPlace, SendTestEmail: noticeSvc.SendTest, TryWatchdog: monitor.CallWatchdog}, log)
 	var billingSvc *billing.Service
 	salesSvc := sales.New(st, sales.Config{
@@ -721,10 +725,10 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 		inside: inside,
 		advice: adviceSvc, sales: salesSvc, billing: billingSvc, reports: reportSvc, support: supportSvc, answers: answerSvc, domains: domainSvc, leaving: leavingSvc,
 		shop: shopSvc, programs: programs.New(st, programs.Config{PublicURL: o.publicURL, Keyring: keyring, Tell: noticeSvc.TellOwners}, log),
-		elsewhere: elsewhere.New(st, elsewhere.Config{PublicURL: o.publicURL, Hosting: hostingSvc, Move: customerSvc.Move}, log),
+		elsewhere: elsewhere.New(st, elsewhere.Config{Brands: book, Hosting: hostingSvc, Move: customerSvc.Move}, log),
 		hooks:     hooks.New(st, hooks.Config{PublicURL: o.publicURL, Keyring: keyring, Tell: noticeSvc.TellOwners}, log),
 		jobs:      runner, nodes: nodeSvc, hosting: hostingSvc, backups: backupSvc, moves: moveSvc, setup: setupSvc, monitor: monitorSvc, firewall: firewallSvc, guard: guardSvc, quota: quotaSvc, updates: updateSvc,
-		access: accessSvc, customers: customerSvc, backIn: backInSvc, notices: noticeSvc,
+		access: accessSvc, customers: customerSvc, brands: brandSvc, backIn: backInSvc, notices: noticeSvc,
 	}, nil
 }
 
@@ -793,7 +797,7 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 		log.Warn("created the key-encryption key: back it up with the database; without it, a restored database "+
 			"cannot sign certificates for servers", "key_file", o.keyFile)
 	}
-	all, err := newServices(ctx, o, st, keyring, log)
+	all, err := newServices(ctx, o, st, svc.Brands(), keyring, log)
 	if err != nil {
 		log.Error("cannot start", "error", err)
 		return 1
@@ -811,6 +815,7 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 		Authenticator: all.programs.Beside(svc),
 		Access:        all.access,
 		Looks:         all.access.Look,
+		At:            svc.Brands().At,
 		Routes:        all.routes(),
 		Register: func(server *connect.Server) {
 			svc.Register(server, all.setup)
@@ -847,6 +852,7 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 	background.Go(func() { all.moves.Run(serveCtx) })
 	background.Go(func() { all.moves.Watch(serveCtx) })
 	background.Go(func() { all.customers.Run(serveCtx) })
+	background.Go(func() { all.brands.Run(serveCtx) })
 	background.Go(func() { all.billing.Run(serveCtx) })
 	background.Go(func() { all.billing.RunCancellations(serveCtx) })
 	background.Go(func() { all.reports.Run(serveCtx) })

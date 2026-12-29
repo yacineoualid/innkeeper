@@ -486,8 +486,10 @@ func (s *Service) WhatStands(ctx context.Context, q *db.Queries, to Comer, domai
 	if forMail {
 		use = domainForMail
 	}
-	if s.cfg.panels(domain) {
-		return "It belongs to Innkeeper's own address, " + s.cfg.PanelHost, nil
+	if host, err := s.cfg.panel(ctx, q, domain); err != nil {
+		return "", err
+	} else if host != "" {
+		return "It belongs to the panel's own address, " + host, nil
 	}
 	if customer != nil && isPublicSuffix(domain) {
 		return "Anybody can have a name below it", nil

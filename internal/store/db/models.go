@@ -313,6 +313,20 @@ type BillingSetting struct {
 	AllBack        bool
 }
 
+type Brand struct {
+	ID        uuid.UUID
+	Name      string
+	Host      *string
+	Email     string
+	LeadsHere bool
+	Found     []string
+	Problem   string
+	LookedAt  *time.Time
+	CreatedAt time.Time
+	UpdatedAt time.Time
+	RemovedAt *time.Time
+}
+
 type BringSetting struct {
 	OnlyOne   bool
 	LetIn     bool
@@ -1462,6 +1476,7 @@ type Order struct {
 	Refusals       int32
 	MoneyBack      string
 	MoneyProblem   string
+	BrandID        uuid.UUID
 }
 
 type OrderDomain struct {
@@ -1494,6 +1509,7 @@ type Organization struct {
 	CreatedAt     time.Time
 	EmailRecovery bool
 	NewUntil      *time.Time
+	BrandID       uuid.UUID
 }
 
 type Passkey struct {
@@ -1503,6 +1519,7 @@ type Passkey struct {
 	Credential []byte
 	CreatedAt  time.Time
 	LastUsedAt *time.Time
+	Host       string
 }
 
 type PayLink struct {
@@ -2510,6 +2527,7 @@ type User struct {
 	DisabledAt       *time.Time
 	EmailConfirmedAt *time.Time
 	Program          bool
+	BrandID          uuid.UUID
 }
 
 type Voucher struct {

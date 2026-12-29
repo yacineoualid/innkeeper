@@ -1,0 +1,610 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package brands
+
+import (
+	"context"
+	"crypto/rand"
+	"errors"
+	"net/netip"
+	"strings"
+	"time"
+	"unicode"
+	"unicode/utf8"
+
+	"connectrpc.com/connect/v2"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	brandv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/brand/v1"
+	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/brand/v1/brandv1connect"
+	hostingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1"
+	"github.com/yacineoualid/innkeeper/internal/audit"
+	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/hosting/site"
+	"github.com/yacineoualid/innkeeper/internal/jobs"
+	"github.com/yacineoualid/innkeeper/internal/store"
+	"github.com/yacineoualid/innkeeper/internal/store/db"
+)
+
+// EventChanged is published when a brand is new, gone, or has another address.
+const EventChanged = "brands.changed"
+
+const (
+	maxName = 60
+	// maxBrands is how many there can be. Each is an address for which the edge gets a
+	// certificate.
+	maxBrands = 1000
+	// lookEvery is how often Innkeeper looks where the addresses of brands lead.
+	lookEvery = 10 * time.Minute
+)
+
+// Domains is what the service has to know of the domains here, as hosting.Service does.
+type Domains interface {
+	// MayBePanel refuses a name for a panel that stands in somebody's way. Its error is for
+	// people. The caller is in a transaction.
+	MayBePanel(ctx context.Context, q *db.Queries, host string) error
+	// PanelAddresses are those of the server that serves the panel.
+	PanelAddresses(ctx context.Context, q *db.Queries) ([]netip.Addr, error)
+	// PanelLeads looks where a name leads. The problem is why nobody knows; it is empty otherwise.
+	PanelLeads(ctx context.Context, host string, want []netip.Addr) (leads bool, found []string, problem string, err error)
+}
+
+// Config configures the service.
+type Config struct {
+	Now    func() time.Time
+	Events interface {
+		Publish(ctx context.Context, tx pgx.Tx, e jobs.Event) error
+	}
+	Domains Domains
+	// Emails reports whether there is a relay for emails, as notices.Service does.
+	Emails func(ctx context.Context, q *db.Queries) (bool, error)
+	// SendBackIn has an email with a way in sent to somebody, as identity.BackIn.Ask does.
+	SendBackIn func(ctx context.Context, tx pgx.Tx, q *db.Queries, user uuid.UUID, by *uuid.UUID, from *netip.Addr) error
+}
+
+// Service manages the brands, for the staff.
+type Service struct {
+	*Book
+	cfg Config
+}
+
+var _ brandv1connect.BrandServiceHandler = (*Service)(nil)
+
+// New returns the service for a book.
+func New(book *Book, cfg Config) *Service {
+	if cfg.Now == nil {
+		cfg.Now = time.Now
+	}
+	return &Service{Book: book, cfg: cfg}
+}
+
+// Register adds the service to the web API's server.
+func (s *Service) Register(server *connect.Server) {
+	brandv1connect.RegisterBrandServiceHandler(server, s)
+}
+
+var (
+	errNoBrand    = connect.NewError(connect.CodeNotFound, "no brand has this ID")
+	errNoCustomer = connect.NewError(connect.CodeNotFound, "no customer has this ID")
+	errTaken      = connect.NewError(connect.CodeAlreadyExists, "another brand has this name, or this address")
+	errFirst      = connect.NewError(connect.CodeFailedPrecondition, "the first brand is this installation itself: it stays")
+	errFirstHost  = connect.NewError(connect.CodeInvalidArgument, "the address of the first brand comes from the installer: the guide says how to change it")
+	errPeople     = connect.NewError(connect.CodeFailedPrecondition, "it has customers, or people with an account: give them another brand first")
+	errOrdering   = connect.NewError(connect.CodeFailedPrecondition, "somebody is ordering at its address: see to the orders that wait, and try it again tomorrow")
+	errTooMany    = connect.NewError(connect.CodeResourceExhausted, "there are 1,000 brands already")
+)
+
+func (s *Service) fail(ctx context.Context, doing string, err error) error {
+	var known *connect.Error
+	if errors.As(err, &known) {
+		return err
+	}
+	s.log.ErrorContext(ctx, "could not "+doing, "error", err)
+	return connect.NewError(connect.CodeInternal, "something went wrong; the control plane's log says what")
+}
+
+type caller struct {
+	id uuid.UUID
+	ip netip.Addr
+}
+
+func callerOf(ctx context.Context) (caller, error) {
+	p, ok := auth.PrincipalFrom(ctx)
+	if !ok {
+		return caller{}, connect.NewError(connect.CodeUnauthenticated, "sign in to continue")
+	}
+	return caller{p.UserID, auth.PeerAddr(ctx)}, nil
+}
+
+func (s *Service) record(ctx context.Context, q *db.Queries, by caller, action string, id uuid.UUID, details map[string]string) error {
+	_, err := audit.Append(ctx, q, s.cfg.Now(), audit.Event{
+		Action: action, ActorUserID: &by.id, ActorIP: &by.ip, TargetType: "brand", TargetID: id.String(), Details: details,
+	})
+	return err
+}
+
+// checkName checks what a brand is to be called: it is in the subjects of emails, and in the
+// question that a browser asks for a passkey.
+func checkName(name string, first bool) (string, error) {
+	name = strings.TrimSpace(name)
+	if name == "" && first {
+		return "", nil
+	}
+	if n := utf8.RuneCountInString(name); n == 0 || n > maxName || strings.ContainsFunc(name, unicode.IsControl) {
+		return "", connect.NewError(connect.CodeInvalidArgument, "enter a name of up to 60 characters")
+	}
+	return name, nil
+}
+
+func checkEmail(email string) (string, error) {
+	email = strings.TrimSpace(email)
+	if email == "" {
+		return "", nil
+	}
+	at := strings.LastIndexByte(email, '@')
+	if at < 1 || len(email) > 254 || strings.ContainsAny(email, " \t\r\n<>,;\"") {
+		return "", connect.NewError(connect.CodeInvalidArgument, "enter an email address, such as hello@example.net")
+	}
+	if _, err := site.CleanHost(email[at+1:]); err != nil {
+		return "", connect.NewError(connect.CodeInvalidArgument, "enter an email address, such as hello@example.net")
+	}
+	return email, nil
+}
+
+func checkHost(host string) (string, error) {
+	host, err := site.CleanHost(strings.TrimSpace(host))
+	if err != nil || strings.Count(host, ".") < 1 {
+		return "", connect.NewError(connect.CodeInvalidArgument, "enter a full host name for its panel, such as panel.example.net")
+	}
+	return host, nil
+}
+
+// ListBrands implements the BrandService.
+func (s *Service) ListBrands(ctx context.Context, _ *brandv1.ListBrandsRequest) (*brandv1.ListBrandsResponse, error) {
+	all, err := s.messages(ctx, s.store.Queries())
+	if err != nil {
+		return nil, s.fail(ctx, "list the brands", err)
+	}
+	return &brandv1.ListBrandsResponse{Brands: all}, nil
+}
+
+func (s *Service) messages(ctx context.Context, q *db.Queries) ([]*brandv1.Brand, error) {
+	rows, err := q.ListBrands(ctx)
+	if err != nil {
+		return nil, err
+	}
+	addresses, err := s.cfg.Domains.PanelAddresses(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*brandv1.Brand, len(rows))
+	for i, r := range rows {
+		b := s.brand(r.ID, r.Name, r.Host, r.Email)
+		out[i] = &brandv1.Brand{
+			Id: r.ID.String(), First: b.IsFirst(), Name: r.Name, NameEntered: r.OwnName != "", Host: b.Host, Url: b.URL, Email: r.Email, Customers: r.Customers, People: r.People,
+			CreatedAt: timestamppb.New(r.CreatedAt), LeadsHere: r.LeadsHere || b.IsFirst(), Found: r.Found, Problem: r.Problem,
+		}
+		if r.LookedAt != nil {
+			out[i].LookedAt = timestamppb.New(*r.LookedAt)
+		}
+		if b.IsFirst() {
+			continue
+		}
+		for _, a := range addresses {
+			kind := "A"
+			if a.Is6() {
+				kind = "AAAA"
+			}
+			out[i].Records = append(out[i].Records, &hostingv1.DnsRecord{Name: b.Host, Type: kind, Value: a.String()})
+		}
+	}
+	return out, nil
+}
+
+func (s *Service) message(ctx context.Context, id uuid.UUID) (*brandv1.Brand, error) {
+	all, err := s.messages(ctx, s.store.Queries())
+	if err != nil {
+		return nil, err
+	}
+	for _, b := range all {
+		if b.GetId() == id.String() {
+			return b, nil
+		}
+	}
+	return nil, errNoBrand
+}
+
+// CreateBrand implements the BrandService.
+func (s *Service) CreateBrand(ctx context.Context, req *brandv1.CreateBrandRequest) (*brandv1.CreateBrandResponse, error) {
+	by, err := callerOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	name, err1 := checkName(req.GetName(), false)
+	host, err2 := checkHost(req.GetHost())
+	email, err3 := checkEmail(req.GetEmail())
+	for _, err := range []error{err1, err2, err3} {
+		if err != nil {
+			return nil, err
+		}
+	}
+	var id uuid.UUID
+	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+		if err := q.LockDomains(ctx); err != nil {
+			return err
+		}
+		if there, err := q.ListBrands(ctx); err != nil {
+			return err
+		} else if len(there) >= maxBrands {
+			return errTooMany
+		}
+		if err := s.cfg.Domains.MayBePanel(ctx, q, host); err != nil {
+			return err
+		}
+		var err error
+		if id, err = q.InsertBrand(ctx, db.InsertBrandParams{Name: name, Host: host, Email: email, Now: s.cfg.Now()}); store.IsUniqueViolation(err) {
+			return errTaken
+		} else if err != nil {
+			return err
+		}
+		if err := s.record(ctx, q, by, audit.ActionBrandCreated, id, map[string]string{"name": name, "host": host, "email": email}); err != nil {
+			return err
+		}
+		return s.cfg.Events.Publish(ctx, tx, jobs.Event{Type: EventChanged, Subject: id.String()})
+	})
+	if err != nil {
+		return nil, s.fail(ctx, "add a brand", err)
+	}
+	b, err := s.seen(ctx, id)
+	return &brandv1.CreateBrandResponse{Brand: b}, err
+}
+
+// seen reads the brands anew, looks where the address of one leads, and returns that one. That
+// it could not look is no reason to say that nothing was saved.
+func (s *Service) seen(ctx context.Context, id uuid.UUID) (*brandv1.Brand, error) {
+	err := s.Reload(ctx)
+	if err == nil {
+		if err := s.lookAt(ctx, id); err != nil {
+			s.log.WarnContext(ctx, "could not look where the address of a brand leads", "brand", id, "error", err)
+		}
+	}
+	var b *brandv1.Brand
+	if err == nil {
+		b, err = s.message(ctx, id)
+	}
+	if err != nil {
+		return nil, s.fail(ctx, "read a brand", err)
+	}
+	return b, nil
+}
+
+// ChangeBrand implements the BrandService.
+func (s *Service) ChangeBrand(ctx context.Context, req *brandv1.ChangeBrandRequest) (*brandv1.ChangeBrandResponse, error) {
+	by, err := callerOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	id, err := uuid.Parse(req.GetId())
+	if err != nil {
+		return nil, errNoBrand
+	}
+	first := id == First
+	name, err1 := checkName(req.GetName(), first)
+	email, err2 := checkEmail(req.GetEmail())
+	var host string
+	if !first {
+		host, err = checkHost(req.GetHost())
+	} else if req.GetHost() != "" && !strings.EqualFold(strings.TrimSpace(req.GetHost()), s.brand(First, "", nil, "").Host) {
+		err = errFirstHost
+	}
+	for _, err := range []error{err1, err, err2} {
+		if err != nil {
+			return nil, err
+		}
+	}
+	out := &brandv1.ChangeBrandResponse{}
+	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+		if err := q.LockDomains(ctx); err != nil {
+			return err
+		}
+		old, err := q.LockBrand(ctx, id)
+		if store.IsNotFound(err) {
+			return errNoBrand
+		}
+		if err != nil {
+			return err
+		}
+		p := db.UpdateBrandParams{ID: id, Name: name, Email: email, Now: s.cfg.Now()}
+		was := ""
+		if old.Host != nil {
+			was, p.Host = *old.Host, &host
+		}
+		if was == host && old.Name == name && old.Email == email {
+			return nil
+		}
+		if was != host {
+			if err := s.cfg.Domains.MayBePanel(ctx, q, host); err != nil {
+				return err
+			}
+		}
+		if err := q.UpdateBrand(ctx, p); store.IsUniqueViolation(err) {
+			return errTaken
+		} else if err != nil {
+			return err
+		}
+		details := map[string]string{"name": name, "host": host, "email": email}
+		if was != host {
+			details["host_was"] = was
+			people, err := q.PeopleOfBrand(ctx, id)
+			if err != nil {
+				return err
+			}
+			all := make([]person, len(people))
+			for i, u := range people {
+				all[i] = person{u.ID, u.Email, u.EmailConfirmedAt != nil}
+			}
+			if out.NewPasskeys, err = s.letInAnew(ctx, tx, q, by, all); err != nil {
+				return err
+			}
+		}
+		if err := s.record(ctx, q, by, audit.ActionBrandChanged, id, details); err != nil {
+			return err
+		}
+		return s.cfg.Events.Publish(ctx, tx, jobs.Event{Type: EventChanged, Subject: id.String()})
+	})
+	if err != nil {
+		return nil, s.fail(ctx, "change a brand", err)
+	}
+	out.Brand, err = s.seen(ctx, id)
+	return out, err
+}
+
+type person struct {
+	id        uuid.UUID
+	email     string
+	confirmed bool
+}
+
+// letInAnew ends the sessions of people whose passkeys are for another address, and has a link sent to
+// each of them with which they make a new one.
+func (s *Service) letInAnew(ctx context.Context, tx pgx.Tx, q *db.Queries, by caller, all []person) (*brandv1.NewPasskeys, error) {
+	out := &brandv1.NewPasskeys{}
+	ids := make([]uuid.UUID, len(all))
+	for i, u := range all {
+		ids[i] = u.id
+	}
+	if err := q.EndSessionsOf(ctx, db.EndSessionsOfParams{Users: ids, Now: s.cfg.Now()}); err != nil {
+		return nil, err
+	}
+	can, err := s.cfg.Emails(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	for _, u := range all {
+		if !can || !u.confirmed {
+			out.NotReached = append(out.NotReached, u.email)
+			continue
+		}
+		err := s.cfg.SendBackIn(ctx, tx, q, u.id, &by.id, &by.ip)
+		var known *connect.Error
+		if errors.As(err, &known) { // such as three emails in an hour
+			out.NotReached = append(out.NotReached, u.email)
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		out.Emailed++
+	}
+	return out, nil
+}
+
+// RemoveBrand implements the BrandService.
+func (s *Service) RemoveBrand(ctx context.Context, req *brandv1.RemoveBrandRequest) (*brandv1.RemoveBrandResponse, error) {
+	by, err := callerOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	id, err := uuid.Parse(req.GetId())
+	if err != nil {
+		return nil, errNoBrand
+	}
+	if id == First {
+		return nil, errFirst
+	}
+	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+		old, err := q.LockBrand(ctx, id)
+		if store.IsNotFound(err) {
+			return errNoBrand
+		}
+		if err != nil {
+			return err
+		}
+		if has, err := q.BrandHasPeople(ctx, id); err != nil {
+			return err
+		} else if has.People {
+			return errPeople
+		} else if has.Ordering {
+			return errOrdering
+		}
+		if err := q.RemoveBrand(ctx, db.RemoveBrandParams{ID: id, Now: s.cfg.Now()}); err != nil {
+			return err
+		}
+		if err := s.record(ctx, q, by, audit.ActionBrandRemoved, id, map[string]string{"name": old.Name, "host": *old.Host}); err != nil {
+			return err
+		}
+		return s.cfg.Events.Publish(ctx, tx, jobs.Event{Type: EventChanged, Subject: id.String()})
+	})
+	if err == nil {
+		err = s.Reload(ctx)
+	}
+	if err != nil {
+		return nil, s.fail(ctx, "remove a brand", err)
+	}
+	return &brandv1.RemoveBrandResponse{}, nil
+}
+
+// LookAtBrand implements the BrandService.
+func (s *Service) LookAtBrand(ctx context.Context, req *brandv1.LookAtBrandRequest) (*brandv1.LookAtBrandResponse, error) {
+	id, err := uuid.Parse(req.GetId())
+	if err != nil {
+		return nil, errNoBrand
+	}
+	if err := s.lookAt(ctx, id); err != nil {
+		return nil, s.fail(ctx, "look where the address of a brand leads", err)
+	}
+	b, err := s.message(ctx, id)
+	if err != nil {
+		return nil, s.fail(ctx, "read a brand", err)
+	}
+	return &brandv1.LookAtBrandResponse{Brand: b}, nil
+}
+
+func (s *Service) lookAt(ctx context.Context, id uuid.UUID) error {
+	b, err := s.Get(ctx, s.store.Queries(), id)
+	if err != nil {
+		return err
+	}
+	return s.look(ctx, b)
+}
+
+// look sees where the address of a brand leads. The first one's came from the installer, which
+// looked.
+func (s *Service) look(ctx context.Context, b Brand) error {
+	if b.IsFirst() {
+		return nil
+	}
+	q := s.store.Queries()
+	want, err := s.cfg.Domains.PanelAddresses(ctx, q)
+	if err != nil {
+		return err
+	}
+	leads, found, problem, err := s.cfg.Domains.PanelLeads(ctx, b.Host, want)
+	if err != nil {
+		return err
+	}
+	if found == nil {
+		found = []string{}
+	}
+	_, err = q.BrandLookedAt(ctx, db.BrandLookedAtParams{ID: b.ID, Host: b.Host, LeadsHere: leads, Found: found, Problem: problem, Now: s.cfg.Now()})
+	return err
+}
+
+// Run looks every now and then where the addresses lead, until ctx ends.
+func (s *Service) Run(ctx context.Context) {
+	t := time.NewTicker(lookEvery)
+	defer t.Stop()
+	for {
+		all, err := s.All(ctx, s.store.Queries())
+		if err != nil && ctx.Err() == nil {
+			s.log.WarnContext(ctx, "could not look where the addresses of brands lead", "error", err)
+		}
+		for _, b := range all {
+			if err := s.look(ctx, b); err != nil && ctx.Err() == nil {
+				s.log.WarnContext(ctx, "could not look where the address of a brand leads", "brand", b.Host, "error", err)
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+	}
+}
+
+// GiveCustomer implements the BrandService.
+func (s *Service) GiveCustomer(ctx context.Context, req *brandv1.GiveCustomerRequest) (*brandv1.GiveCustomerResponse, error) {
+	by, err := callerOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	id, err1 := uuid.Parse(req.GetCustomerId())
+	to, err2 := uuid.Parse(req.GetBrandId())
+	if err1 != nil || err2 != nil {
+		return nil, errNoCustomer
+	}
+	out := &brandv1.GiveCustomerResponse{}
+	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+		if _, err := q.LockBrand(ctx, to); store.IsNotFound(err) {
+			return errNoBrand
+		} else if err != nil {
+			return err
+		}
+		org, err := q.LockCustomer(ctx, id)
+		if store.IsNotFound(err) {
+			return errNoCustomer
+		}
+		if err != nil || org.BrandID == to {
+			return err
+		}
+		brands, err := s.All(ctx, q)
+		if err != nil {
+			return err
+		}
+		people, err := q.PeopleOfBrandMove(ctx, db.PeopleOfBrandMoveParams{CustomerID: id, BrandID: to})
+		if err != nil {
+			return err
+		}
+		if err := q.SetBrandOfCustomer(ctx, db.SetBrandOfCustomerParams{ID: id, BrandID: to}); err != nil {
+			return err
+		}
+		all := make([]person, 0, len(people))
+		for _, u := range people {
+			p, err := s.goOver(ctx, q, u, id, to)
+			if err != nil {
+				return err
+			}
+			if p != nil {
+				all = append(all, *p)
+			}
+		}
+		if out.NewPasskeys, err = s.letInAnew(ctx, tx, q, by, all); err != nil {
+			return err
+		}
+		_, err = audit.Append(ctx, q, s.cfg.Now(), audit.Event{
+			Action: audit.ActionCustomerBrand, ActorUserID: &by.id, ActorIP: &by.ip, TargetType: "customer", TargetID: id.String(),
+			Details: map[string]string{"customer": org.Name, "to": Pick(brands, to).Name, "from": Pick(brands, org.BrandID).Name},
+		})
+		if err != nil {
+			return err
+		}
+		return s.cfg.Events.Publish(ctx, tx, jobs.Event{Type: EventCustomer, Subject: id.String()})
+	})
+	if err != nil {
+		return nil, s.fail(ctx, "give a customer another brand", err)
+	}
+	return out, nil
+}
+
+// EventCustomer is published when a customer belongs to another brand. Its subject is the
+// customer's ID.
+const EventCustomer = "brands.customer"
+
+// goOver has one person of a customer go to another brand with it, and returns them if they need a
+// new passkey there. Whoever is with somebody else besides keeps that account, and gets one there.
+func (s *Service) goOver(ctx context.Context, q *db.Queries, u db.PeopleOfBrandMoveRow, customer, to uuid.UUID) (*person, error) {
+	switch {
+	case u.There != nil:
+		// They are there already, with a passkey of their own.
+		return nil, q.HandRolesOver(ctx, db.HandRolesOverParams{FromUser: u.ID, ToUser: *u.There, CustomerID: customer})
+	case !u.Elsewhere:
+		if err := q.SetBrandOfUser(ctx, db.SetBrandOfUserParams{ID: u.ID, BrandID: to}); err != nil {
+			return nil, err
+		}
+		return &person{u.ID, u.Email, u.EmailConfirmedAt != nil}, nil
+	}
+	added, err := q.InsertUser(ctx, db.InsertUserParams{BrandID: to, Email: u.Email, ConfirmedAt: u.EmailConfirmedAt, Name: u.Name, WebauthnHandle: newHandle(), Now: s.cfg.Now()})
+	if err != nil {
+		return nil, err
+	}
+	return &person{added.ID, added.Email, added.EmailConfirmedAt != nil}, q.HandRolesOver(ctx, db.HandRolesOverParams{FromUser: u.ID, ToUser: added.ID, CustomerID: customer})
+}
+
+// newHandle makes up what passkeys know an account by.
+func newHandle() []byte {
+	b := make([]byte, 32)
+	_, _ = rand.Read(b) // it never fails
+	return b
+}

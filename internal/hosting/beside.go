@@ -61,8 +61,8 @@ func (s *Service) mayHaveDomain(ctx context.Context, q *db.Queries, a db.Hosting
 		if isPublicSuffix(domain) {
 			return false, refuse("anybody can have a name below "+domain+", so it cannot be a project's", &hostingv1.DomainBesideOthers{Domain: domain})
 		}
-		if host := s.cfg.PanelHost; host != "" && strings.HasSuffix(host, "."+domain) {
-			return false, refuse("somebody else here has a name below "+domain, &hostingv1.DomainBesideOthers{Domain: domain, Other: host})
+		if s.cfg.abovePanel(domain) {
+			return false, refuse("somebody else here has a name below "+domain, &hostingv1.DomainBesideOthers{Domain: domain, Other: s.cfg.PanelHost})
 		}
 	}
 	if err := q.LockDomains(ctx); err != nil {

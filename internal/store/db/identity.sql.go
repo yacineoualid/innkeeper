@@ -13,7 +13,7 @@ import (
 )
 
 const countPasskeysForUser = `-- name: CountPasskeysForUser :one
-SELECT count(*) FROM passkeys WHERE user_id = $1
+SELECT count(*) FROM passkeys p JOIN users u ON u.id = p.user_id JOIN brands b ON b.id = u.brand_id AND coalesce(b.host, '') = p.host WHERE p.user_id = $1
 `
 
 func (q *Queries) CountPasskeysForUser(ctx context.Context, userID uuid.UUID) (int64, error) {
@@ -72,7 +72,7 @@ func (q *Queries) DeleteUnusedSetupTokens(ctx context.Context) error {
 }
 
 const getUser = `-- name: GetUser :one
-SELECT id, email, name, webauthn_handle, created_at, disabled_at, email_confirmed_at, program FROM users WHERE id = $1
+SELECT id, email, name, webauthn_handle, created_at, disabled_at, email_confirmed_at, program, brand_id FROM users WHERE id = $1
 `
 
 func (q *Queries) GetUser(ctx context.Context, id uuid.UUID) (User, error) {
@@ -87,17 +87,23 @@ func (q *Queries) GetUser(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.DisabledAt,
 		&i.EmailConfirmedAt,
 		&i.Program,
+		&i.BrandID,
 	)
 	return i, err
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, email, name, webauthn_handle, created_at, disabled_at, email_confirmed_at, program FROM users WHERE lower(email) = lower($1) AND email_confirmed_at IS NOT NULL
+SELECT id, email, name, webauthn_handle, created_at, disabled_at, email_confirmed_at, program, brand_id FROM users WHERE brand_id = $1 AND lower(email) = lower($2) AND email_confirmed_at IS NOT NULL
 `
 
-// Whoever has shown that the address is theirs.
-func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error) {
-	row := q.db.QueryRow(ctx, getUserByEmail, email)
+type GetUserByEmailParams struct {
+	BrandID uuid.UUID
+	Email   string
+}
+
+// Whoever has shown that the address is theirs, of those of a brand.
+func (q *Queries) GetUserByEmail(ctx context.Context, arg GetUserByEmailParams) (User, error) {
+	row := q.db.QueryRow(ctx, getUserByEmail, arg.BrandID, arg.Email)
 	var i User
 	err := row.Scan(
 		&i.ID,
@@ -108,12 +114,13 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 		&i.DisabledAt,
 		&i.EmailConfirmedAt,
 		&i.Program,
+		&i.BrandID,
 	)
 	return i, err
 }
 
 const getUserByWebAuthnHandle = `-- name: GetUserByWebAuthnHandle :one
-SELECT id, email, name, webauthn_handle, created_at, disabled_at, email_confirmed_at, program FROM users WHERE webauthn_handle = $1
+SELECT id, email, name, webauthn_handle, created_at, disabled_at, email_confirmed_at, program, brand_id FROM users WHERE webauthn_handle = $1
 `
 
 func (q *Queries) GetUserByWebAuthnHandle(ctx context.Context, webauthnHandle []byte) (User, error) {
@@ -128,6 +135,7 @@ func (q *Queries) GetUserByWebAuthnHandle(ctx context.Context, webauthnHandle []
 		&i.DisabledAt,
 		&i.EmailConfirmedAt,
 		&i.Program,
+		&i.BrandID,
 	)
 	return i, err
 }
@@ -193,19 +201,25 @@ func (q *Queries) InsertMembership(ctx context.Context, arg InsertMembershipPara
 }
 
 const insertOrganization = `-- name: InsertOrganization :one
-INSERT INTO organizations (name, kind, created_at)
-VALUES ($1, $2, $3)
-RETURNING id, name, kind, created_at, email_recovery, new_until
+INSERT INTO organizations (name, kind, brand_id, created_at)
+VALUES ($1, $2, $3, $4)
+RETURNING id, name, kind, created_at, email_recovery, new_until, brand_id
 `
 
 type InsertOrganizationParams struct {
-	Name string
-	Kind string
-	Now  time.Time
+	Name    string
+	Kind    string
+	BrandID uuid.UUID
+	Now     time.Time
 }
 
 func (q *Queries) InsertOrganization(ctx context.Context, arg InsertOrganizationParams) (Organization, error) {
-	row := q.db.QueryRow(ctx, insertOrganization, arg.Name, arg.Kind, arg.Now)
+	row := q.db.QueryRow(ctx, insertOrganization,
+		arg.Name,
+		arg.Kind,
+		arg.BrandID,
+		arg.Now,
+	)
 	var i Organization
 	err := row.Scan(
 		&i.ID,
@@ -214,14 +228,15 @@ func (q *Queries) InsertOrganization(ctx context.Context, arg InsertOrganization
 		&i.CreatedAt,
 		&i.EmailRecovery,
 		&i.NewUntil,
+		&i.BrandID,
 	)
 	return i, err
 }
 
 const insertPasskey = `-- name: InsertPasskey :one
-INSERT INTO passkeys (id, user_id, name, credential, created_at)
-VALUES ($1, $2, $3, $4, $5)
-RETURNING id, user_id, name, credential, created_at, last_used_at
+INSERT INTO passkeys (id, user_id, name, credential, created_at, host)
+VALUES ($1, $2, $3, $4, $5, (SELECT coalesce(b.host, '') FROM users u JOIN brands b ON b.id = u.brand_id WHERE u.id = $2))
+RETURNING id, user_id, name, credential, created_at, last_used_at, host
 `
 
 type InsertPasskeyParams struct {
@@ -232,6 +247,7 @@ type InsertPasskeyParams struct {
 	Now        time.Time
 }
 
+// It works at the address that the brand of the account has now.
 func (q *Queries) InsertPasskey(ctx context.Context, arg InsertPasskeyParams) (Passkey, error) {
 	row := q.db.QueryRow(ctx, insertPasskey,
 		arg.ID,
@@ -248,6 +264,7 @@ func (q *Queries) InsertPasskey(ctx context.Context, arg InsertPasskeyParams) (P
 		&i.Credential,
 		&i.CreatedAt,
 		&i.LastUsedAt,
+		&i.Host,
 	)
 	return i, err
 }
@@ -269,12 +286,13 @@ func (q *Queries) InsertSetupToken(ctx context.Context, arg InsertSetupTokenPara
 }
 
 const insertUser = `-- name: InsertUser :one
-INSERT INTO users (email, email_confirmed_at, name, webauthn_handle, created_at)
-VALUES ($1, $2, $3, $4, $5)
-RETURNING id, email, name, webauthn_handle, created_at, disabled_at, email_confirmed_at, program
+INSERT INTO users (brand_id, email, email_confirmed_at, name, webauthn_handle, created_at)
+VALUES ($1, $2, $3, $4, $5, $6)
+RETURNING id, email, name, webauthn_handle, created_at, disabled_at, email_confirmed_at, program, brand_id
 `
 
 type InsertUserParams struct {
+	BrandID        uuid.UUID
 	Email          string
 	ConfirmedAt    *time.Time
 	Name           string
@@ -284,6 +302,7 @@ type InsertUserParams struct {
 
 func (q *Queries) InsertUser(ctx context.Context, arg InsertUserParams) (User, error) {
 	row := q.db.QueryRow(ctx, insertUser,
+		arg.BrandID,
 		arg.Email,
 		arg.ConfirmedAt,
 		arg.Name,
@@ -300,6 +319,7 @@ func (q *Queries) InsertUser(ctx context.Context, arg InsertUserParams) (User, e
 		&i.DisabledAt,
 		&i.EmailConfirmedAt,
 		&i.Program,
+		&i.BrandID,
 	)
 	return i, err
 }
@@ -338,9 +358,12 @@ func (q *Queries) KeepNewestSignIns(ctx context.Context, keep int32) error {
 }
 
 const listPasskeysForUser = `-- name: ListPasskeysForUser :many
-SELECT id, user_id, name, credential, created_at, last_used_at FROM passkeys WHERE user_id = $1 ORDER BY created_at, id
+SELECT p.id, p.user_id, p.name, p.credential, p.created_at, p.last_used_at, p.host FROM passkeys p JOIN users u ON u.id = p.user_id JOIN brands b ON b.id = u.brand_id AND coalesce(b.host, '') = p.host
+WHERE p.user_id = $1 ORDER BY p.created_at, p.id
 `
 
+// Those that work: some may be from before the account went to another brand, or the brand to
+// another address.
 func (q *Queries) ListPasskeysForUser(ctx context.Context, userID uuid.UUID) ([]Passkey, error) {
 	rows, err := q.db.Query(ctx, listPasskeysForUser, userID)
 	if err != nil {
@@ -357,6 +380,7 @@ func (q *Queries) ListPasskeysForUser(ctx context.Context, userID uuid.UUID) ([]
 			&i.Credential,
 			&i.CreatedAt,
 			&i.LastUsedAt,
+			&i.Host,
 		); err != nil {
 			return nil, err
 		}

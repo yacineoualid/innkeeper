@@ -22,6 +22,7 @@ import (
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/customer/v1/customerv1connect"
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/identity"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/setup"
@@ -44,9 +45,9 @@ type Config struct {
 	Now    func() time.Time
 	Events Publisher
 	Access auth.Access
-	// InvitationURL returns the address of the invitation page for a token,
-	// as identity.Service.InvitationURL does.
-	InvitationURL func(token string) string
+	// InvitationURL returns the address of the invitation page for a token, at the panel's
+	// address for a brand, as identity.InvitationURL does.
+	InvitationURL func(ctx context.Context, q *db.Queries, brand uuid.UUID, token string) (string, error)
 	// Emails reports whether there is a relay for emails, and Send sends one,
 	// as notices.Service does.
 	Emails func(ctx context.Context, q *db.Queries) (bool, error)
@@ -90,6 +91,7 @@ func (s *Service) Register(server *connect.Server) {
 
 var (
 	errNoCustomer = connect.NewError(connect.CodeNotFound, "no customer has this ID")
+	errNoBrand    = connect.NewError(connect.CodeNotFound, "no brand has this ID")
 	errNoProject  = connect.NewError(connect.CodeNotFound, "no project has this ID, or it is being removed")
 	errNameTaken  = connect.NewError(connect.CodeAlreadyExists, "another customer has this name")
 )
@@ -135,7 +137,7 @@ func (s *Service) ListCustomers(ctx context.Context, _ *customerv1.ListCustomers
 	out := &customerv1.ListCustomersResponse{}
 	for _, r := range rows {
 		out.Customers = append(out.Customers, &customerv1.Customer{
-			Id: r.ID.String(), Name: r.Name, CreatedAt: timestamppb.New(r.CreatedAt), Projects: r.Projects, People: r.People, Owners: r.Owners,
+			Id: r.ID.String(), Name: r.Name, CreatedAt: timestamppb.New(r.CreatedAt), Projects: r.Projects, People: r.People, Owners: r.Owners, BrandId: r.BrandID.String(),
 		})
 		if r.NewUntil != nil {
 			out.Customers[len(out.Customers)-1].NewUntil = timestamppb.New(*r.NewUntil)
@@ -154,8 +156,19 @@ func (s *Service) CreateCustomer(ctx context.Context, req *customerv1.CreateCust
 	if err != nil {
 		return nil, err
 	}
+	brand := brands.First
+	if req.GetBrandId() != "" {
+		if brand, err = uuid.Parse(req.GetBrandId()); err != nil {
+			return nil, errNoBrand
+		}
+	}
 	out := &customerv1.CreateCustomerResponse{}
 	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+		if _, err := q.LockBrand(ctx, brand); store.IsNotFound(err) {
+			return errNoBrand
+		} else if err != nil {
+			return err
+		}
 		profile, err := q.ShareProfile(ctx)
 		if err != nil {
 			return err
@@ -163,7 +176,7 @@ func (s *Service) CreateCustomer(ctx context.Context, req *customerv1.CreateCust
 		if profile == setup.ProfilePersonalServer {
 			return connect.NewError(connect.CodeFailedPrecondition, "this is a personal server: let customers in first, in Settings under Profile")
 		}
-		org, err := q.InsertOrganization(ctx, db.InsertOrganizationParams{Name: name, Kind: "customer", Now: s.cfg.Now()})
+		org, err := q.InsertOrganization(ctx, db.InsertOrganizationParams{Name: name, Kind: "customer", BrandID: brand, Now: s.cfg.Now()})
 		if store.IsUniqueViolation(err) {
 			return errNameTaken
 		}
@@ -173,7 +186,7 @@ func (s *Service) CreateCustomer(ctx context.Context, req *customerv1.CreateCust
 		if err := s.record(ctx, q, by, audit.ActionCustomerCreated, "customer", org.ID, map[string]string{"name": name}); err != nil {
 			return err
 		}
-		out.Customer = &customerv1.Customer{Id: org.ID.String(), Name: name, CreatedAt: timestamppb.New(org.CreatedAt)}
+		out.Customer = &customerv1.Customer{Id: org.ID.String(), Name: name, CreatedAt: timestamppb.New(org.CreatedAt), BrandId: brand.String()}
 		out.Invitation, out.Url, err = s.invite(ctx, tx, q, by, place{org: org}, req.GetOwnerEmail(), auth.CustomerOwner)
 		return err
 	})

@@ -30,6 +30,7 @@ import (
 
 	optionsv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/options/v1"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/core"
 	"github.com/yacineoualid/innkeeper/internal/identity"
 	"github.com/yacineoualid/innkeeper/internal/secrets"
@@ -337,7 +338,7 @@ func newHotel(t *testing.T) (h *hotel, annas, berts, berts2 things) {
 		t.Fatal(err)
 	}
 	o := options{publicURL: "https://panel.example.com", agentAddress: "panel.example.com:8444"}
-	all, err := newServices(t.Context(), o, h.st, keyring, log)
+	all, err := newServices(t.Context(), o, h.st, brands.NewBook(h.st, o.publicURL, log), keyring, log)
 	if err != nil {
 		t.Fatal(err)
 	}

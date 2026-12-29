@@ -295,7 +295,7 @@ func (s *Service) whose(ctx context.Context, tx pgx.Tx, q *db.Queries, o db.Orde
 		}
 		return org, agreeAgain(ctx, q, o, org)
 	}
-	org, err := s.cfg.Customers.Ordered(ctx, tx, q, o.CustomerID, in.GetName(), in.GetAddress().GetCity(), in.GetEmail(), o.Number, now)
+	org, err := s.cfg.Customers.Ordered(ctx, tx, q, o.CustomerID, o.BrandID, in.GetName(), in.GetAddress().GetCity(), in.GetEmail(), o.Number, now)
 	if err != nil {
 		return org, err
 	}

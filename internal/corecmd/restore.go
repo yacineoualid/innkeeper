@@ -30,6 +30,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/agent/runtimes"
 	"github.com/yacineoualid/innkeeper/internal/backups"
 	"github.com/yacineoualid/innkeeper/internal/billing"
+	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/ownbackup"
 	"github.com/yacineoualid/innkeeper/internal/rebuild"
 	"github.com/yacineoualid/innkeeper/internal/secrets"
@@ -368,7 +369,7 @@ func putDatabaseBack(ctx context.Context, o options, log *slog.Logger, order reb
 		return err
 	}
 	defer st.Close()
-	all, err := newServices(ctx, o, st, keyring, log)
+	all, err := newServices(ctx, o, st, brands.NewBook(st, o.publicURL, log), keyring, log)
 	if err != nil {
 		return err
 	}

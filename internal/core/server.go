@@ -55,6 +55,9 @@ type Config struct {
 	Authenticator auth.Authenticator
 	// Access knows whose project is whose. With nil, only staff have projects.
 	Access auth.Access
+	// At returns the context for a request that came to an address of the panel, as the header Host
+	// says: with the brand whose it is (ADR-0067). Nil if there is only one.
+	At func(ctx context.Context, host string) context.Context
 	// Looks finds a look at a customer's panel; nil if nobody can look.
 	Looks func(ctx context.Context, p *auth.Principal, id string) (*auth.Look, error)
 	// Register adds more Connect services, such as sign-in, to the server.
@@ -266,7 +269,17 @@ func newHandler(cfg Config, log *slog.Logger) (http.Handler, error) {
 		}
 		mux.ServeHTTP(w, r)
 	})
-	return securityHeaders(http.NewCrossOriginProtection().Handler(logRequests(log, all))), nil
+	return securityHeaders(http.NewCrossOriginProtection().Handler(logRequests(log, atAddress(cfg.At, all)))), nil
+}
+
+// atAddress has everything that comes after it know at which address of the panel it is.
+func atAddress(at func(ctx context.Context, host string) context.Context, next http.Handler) http.Handler {
+	if at == nil {
+		return next
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		next.ServeHTTP(w, r.WithContext(at(r.Context(), r.Host)))
+	})
 }
 
 func isLoopback(hostport string) bool {

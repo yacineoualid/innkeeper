@@ -11,9 +11,9 @@ ON CONFLICT (seller_id) DO UPDATE SET open = @open, wait_for_debits = @wait_for_
 -- name: InsertOrder :one
 -- A customer who is one already has an ID, and the order one that their page made up. No row if it
 -- is there.
-INSERT INTO orders (id, customer_id, again, by_user, number, product_id, price_id, voucher_id, buyer, language, currency, gross, facts, agreed, ip, service_id, real, keep_text, begins, domain, created_at, looked_at)
+INSERT INTO orders (id, customer_id, again, by_user, number, product_id, price_id, voucher_id, buyer, language, currency, gross, facts, agreed, ip, service_id, real, keep_text, begins, domain, brand_id, created_at, looked_at)
 VALUES (coalesce(sqlc.narg('id')::uuid, gen_random_uuid()), coalesce(sqlc.narg('customer_id')::uuid, gen_random_uuid()), sqlc.narg('customer_id')::uuid IS NOT NULL, sqlc.narg('by_user'),
-    @number, @product_id, @price_id, sqlc.narg('voucher_id'), @buyer, @language, @currency, @gross, @facts::text[], @agreed, sqlc.narg('ip'), sqlc.narg('service_id'), @real, @keep_text, @begins, @domain, @now, @now)
+    @number, @product_id, @price_id, sqlc.narg('voucher_id'), @buyer, @language, @currency, @gross, @facts::text[], @agreed, sqlc.narg('ip'), sqlc.narg('service_id'), @real, @keep_text, @begins, @domain, @brand_id, @now, @now)
 ON CONFLICT (id) DO NOTHING RETURNING *;
 
 -- name: SetOrderedSite :exec
@@ -136,16 +136,17 @@ SELECT count(*)::integer FROM orders WHERE voucher_id = @voucher_id::uuid AND (s
 SELECT EXISTS (SELECT 1 FROM orders WHERE product_id = sqlc.narg('product_id')::uuid OR voucher_id = sqlc.narg('voucher_id')::uuid)::boolean;
 
 -- name: KnownEmail :one
--- Whether somebody with this address has or had something here.
+-- Whether somebody with this address has or had something with a brand. No page of one says that they
+-- are with another.
 SELECT EXISTS (
-    SELECT 1 FROM subscriptions s
-    WHERE s.customer_id IN (SELECT b.customer_id FROM buyers b WHERE lower(b.email) = lower(@email))
-        OR s.customer_id IN (SELECT m.organization_id FROM memberships m JOIN users u ON u.id = m.user_id WHERE lower(u.email) = lower(@email))
+    SELECT 1 FROM subscriptions s JOIN organizations o ON o.id = s.customer_id
+    WHERE o.brand_id = @brand_id AND (s.customer_id IN (SELECT b.customer_id FROM buyers b WHERE lower(b.email) = lower(@email))
+        OR s.customer_id IN (SELECT m.organization_id FROM memberships m JOIN users u ON u.id = m.user_id WHERE lower(u.email) = lower(@email)))
 )::boolean;
 
 -- name: InsertOrderedCustomer :one
 -- A customer whose ID was made up when they ordered. No row if another one has the name.
-INSERT INTO organizations (id, name, kind, created_at, new_until) VALUES (@id, @name, 'customer', @now, @new_until::timestamptz) ON CONFLICT DO NOTHING RETURNING *;
+INSERT INTO organizations (id, name, kind, brand_id, created_at, new_until) VALUES (@id, @name, 'customer', @brand_id, @now, @new_until::timestamptz) ON CONFLICT DO NOTHING RETURNING *;
 
 -- name: InsertOrderedAgreement :exec
 INSERT INTO agreements (version_id, customer_id, customer_name, user_name, user_email, agreed_at, ip)

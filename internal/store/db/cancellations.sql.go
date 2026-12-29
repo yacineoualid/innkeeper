@@ -70,7 +70,8 @@ WHERE o.kind = 'customer' AND (
 ORDER BY o.id
 `
 
-// Those of whom an address is an owner's, or the one for bills.
+// Those of whom an address is an owner's, or the one for bills. Of all brands: whoever ends a contract
+// at the address of another one has ended it, too, and only that address hears of it.
 func (q *Queries) CustomersOfAddress(ctx context.Context, email string) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, customersOfAddress, email)
 	if err != nil {

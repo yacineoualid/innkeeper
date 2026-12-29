@@ -146,7 +146,7 @@ func (q *Queries) ElsewhereProject(ctx context.Context, arg ElsewhereProjectPara
 
 const elsewhereServices = `-- name: ElsewhereServices :many
 
-SELECT e.number, e.client_number, a.id AS project_id, a.name, a.created_at, a.disk_bytes, a.leaving_since, a.suspended_at, a.customer_id,
+SELECT e.number, e.client_number, a.id AS project_id, a.name, a.created_at, a.disk_bytes, a.leaving_since, a.suspended_at, a.customer_id, o.brand_id,
     COALESCE(p.name, '')::text AS plan,
     COALESCE((SELECT d.name FROM site_domains d JOIN sites s ON s.id = d.site_id WHERE s.account_id = a.id AND s.removed_at IS NULL AND d.is_primary ORDER BY s.created_at, s.id LIMIT 1), '')::text AS domain,
     COALESCE((SELECT c.email FROM elsewhere_clients c WHERE c.program_id = e.program_id AND c.number = e.client_number), '')::text AS email,
@@ -158,6 +158,7 @@ SELECT e.number, e.client_number, a.id AS project_id, a.name, a.created_at, a.di
 FROM elsewhere_services e
 JOIN hosting_accounts a ON a.id = e.project_id AND a.removed_at IS NULL
 LEFT JOIN plans p ON p.id = a.plan_id
+LEFT JOIN organizations o ON o.id = a.customer_id
 WHERE e.program_id = $3 AND ($4::uuid IS NULL OR a.id = $4)
 ORDER BY a.name
 `
@@ -179,6 +180,7 @@ type ElsewhereServicesRow struct {
 	LeavingSince *time.Time
 	SuspendedAt  *time.Time
 	CustomerID   *uuid.UUID
+	BrandID      *uuid.UUID
 	Plan         string
 	Domain       string
 	Email        string
@@ -215,6 +217,7 @@ func (q *Queries) ElsewhereServices(ctx context.Context, arg ElsewhereServicesPa
 			&i.LeavingSince,
 			&i.SuspendedAt,
 			&i.CustomerID,
+			&i.BrandID,
 			&i.Plan,
 			&i.Domain,
 			&i.Email,
