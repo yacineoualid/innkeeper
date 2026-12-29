@@ -50,8 +50,9 @@ type bed struct {
 	id    uuid.UUID
 	// archives are what the server has, by name.
 	archives map[string]cpmovetest.Account
-	// off is a server that does not answer, and forget one that begins anew.
-	off, forgets bool
+	// off is a server that does not answer, forgets one that begins anew, behind one that has
+	// not heard of the last changes, and keeps one that is still to remove what nobody wants.
+	off, forgets, behind, keeps bool
 	// looked and moved are what it was asked for; filled is what came of the last
 	// move, nil while it goes on.
 	looks  map[string]string
@@ -226,6 +227,14 @@ func (b *bed) agent(_ context.Context, node uuid.UUID, req *agentv1.AgentRequest
 
 func (b *bed) step() {
 	b.t.Helper()
+	if !b.behind {
+		b.exec(`UPDATE nodes SET acked_revision = desired_revision`)
+	}
+	if !b.behind && !b.keeps {
+		for _, table := range []string{"databases", "database_users", "processes"} {
+			b.exec(`UPDATE ` + table + ` SET deleted_at = now() WHERE removed_at IS NOT NULL AND deleted_at IS NULL`)
+		}
+	}
 	if _, err := b.s.step(b.t.Context()); err != nil {
 		b.t.Fatal(err)
 	}

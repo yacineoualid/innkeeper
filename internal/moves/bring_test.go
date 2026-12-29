@@ -346,7 +346,7 @@ func TestGiveUpBringing(t *testing.T) {
 	b.uploaded()
 	b.filled(nil)
 	b.exec(`INSERT INTO ssh_keys (account_id, name, type, public_key, fingerprint, created_at) SELECT id, 'before', 'ssh-ed25519', '\x01', 'f', now() - interval '1 day' FROM hosting_accounts`)
-	b.asked, b.result = nil, nil
+	b.asked, b.result, b.keeps = nil, nil, true
 	giveUp()
 	giveUp() // twice is once
 	b.is("what is left at once", `SELECT ((SELECT count(*) FROM sites WHERE removed_at IS NULL) + (SELECT count(*) FROM databases WHERE removed_at IS NULL) + (SELECT count(*) FROM database_users WHERE removed_at IS NULL)
@@ -356,7 +356,13 @@ func TestGiveUpBringing(t *testing.T) {
 	if got := b.read(nil).GetState(); got != movesv1.BringState_BRING_STATE_EMPTYING || !b.asked.GetNothing() || b.asked.GetUploaded() != "" {
 		t.Errorf("%v, and the server was asked for %v", got, b.asked)
 	}
+	// It is not done before the names of the databases are free again.
 	b.result = &agentv1.MoveResult{}
+	b.steps(2)
+	if got := b.read(nil).GetState(); got != movesv1.BringState_BRING_STATE_EMPTYING {
+		t.Errorf("%v, and the server still has the databases", got)
+	}
+	b.keeps = false
 	b.steps(2)
 	b.is("the site afterwards", siteAsItWas, before)
 	b.is("held afterwards", `SELECT held::text FROM hosting_accounts`, "false")
@@ -364,7 +370,35 @@ func TestGiveUpBringing(t *testing.T) {
 	if got := b.read(nil); got.GetState() != 0 || got.GetArchive() != nil || len(got.GetInTheWay()) != 0 || len(b.uploads) != 0 {
 		t.Errorf("%v", got)
 	}
+	// Whoever tries again at once: with what the server knew before, it would fill the databases
+	// of the first try, which are about to go.
+	b.behind, b.asked, b.result = true, nil, nil
+	b.uploaded()
+	if _, err := b.s.FillProject(b.tina, &movesv1.FillProjectRequest{ProjectId: b.project}); err != nil {
+		t.Fatal(err)
+	}
+	b.steps(2)
+	if got := b.read(nil); b.asked != nil || got.GetState() != movesv1.BringState_BRING_STATE_FILLING || got.GetAt() != "waiting" {
+		t.Errorf("%v, and the server was asked for %v", got, b.asked)
+	}
+	if got := b.read(nil).GetRefused(); len(got) > 0 && got[0].GetPart() == movesv1.MovePart_MOVE_PART_DATABASES {
+		t.Errorf("it comes without %v", got)
+	}
+	b.behind = false
+	b.steps(1)
+	if b.asked.GetUploaded() == "" {
+		t.Errorf("the server was asked for %v", b.asked)
+	}
+	b.result = &agentv1.MoveResult{}
+	b.steps(1)
+	b.asked, b.result = nil, nil
+	giveUp()
+	b.steps(1)
+	b.result = &agentv1.MoveResult{}
+	b.steps(2)
+
 	// A project without any site gets none afterwards.
+	b.now = b.now.Add(25 * time.Hour) // five archives are the most for a day
 	b.exec(`UPDATE sites SET removed_at = now() WHERE removed_at IS NULL`)
 	b.exec(`DELETE FROM site_domains`)
 	b.result = nil
