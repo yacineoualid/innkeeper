@@ -74,6 +74,9 @@ type Config struct {
 	SendTest func(ctx context.Context, at Brand, address string) error
 	// SendBackIn has an email with a way in sent to somebody, as identity.BackIn.Ask does.
 	SendBackIn func(ctx context.Context, tx pgx.Tx, q *db.Queries, user uuid.UUID, by *uuid.UUID, from *netip.Addr) error
+	// Moves limits how often a reseller's people choose another address, as each time an email goes to
+	// all their customers. Nil is three at once, and one more a day.
+	Moves *auth.Limiter
 }
 
 // Service manages the brands, for the staff.
@@ -90,6 +93,9 @@ var _ brandv1connect.BrandServiceHandler = (*Service)(nil)
 func New(book *Book, cfg Config) *Service {
 	if cfg.Now == nil {
 		cfg.Now = time.Now
+	}
+	if cfg.Moves == nil {
+		cfg.Moves = auth.NewLimiter(3, 24*time.Hour, cfg.Now)
 	}
 	return &Service{Book: book, cfg: cfg}
 }
@@ -179,12 +185,30 @@ func checkHost(host string) (string, error) {
 }
 
 // ListBrands implements the BrandService.
-func (s *Service) ListBrands(ctx context.Context, _ *brandv1.ListBrandsRequest) (*brandv1.ListBrandsResponse, error) {
-	all, err := s.messages(ctx, s.store.Queries())
+func (s *Service) ListBrands(ctx context.Context, req *brandv1.ListBrandsRequest) (*brandv1.ListBrandsResponse, error) {
+	of, err := s.resellerOf(ctx, req.GetResellerId())
 	if err != nil {
 		return nil, s.fail(ctx, "list the brands", err)
 	}
-	return &brandv1.ListBrandsResponse{Brands: all}, nil
+	q := s.store.Queries()
+	all, err := s.messages(ctx, q)
+	if err != nil {
+		return nil, s.fail(ctx, "list the brands", err)
+	}
+	here, err := s.cfg.Domains.PanelAddresses(ctx, q)
+	if err != nil {
+		return nil, s.fail(ctx, "read the addresses of the panel", err)
+	}
+	out := &brandv1.ListBrandsResponse{}
+	for _, a := range here {
+		out.Addresses = append(out.Addresses, a.String())
+	}
+	for _, b := range all {
+		if of == nil || b.GetResellerId() == of.String() {
+			out.Brands = append(out.Brands, b)
+		}
+	}
+	return out, nil
 }
 
 func (s *Service) messages(ctx context.Context, q *db.Queries) ([]*brandv1.Brand, error) {
@@ -209,13 +233,17 @@ func (s *Service) messages(ctx context.Context, q *db.Queries) ([]*brandv1.Brand
 		b := s.brand(r.ID, r.Name, r.Host, r.Email)
 		out[i] = &brandv1.Brand{
 			Id: r.ID.String(), First: b.IsFirst(), Name: r.Name, NameEntered: r.OwnName != "", Host: b.Host, Url: b.URL, Email: r.Email, Customers: r.Customers, People: r.People,
-			CreatedAt: timestamppb.New(r.CreatedAt), LeadsHere: r.LeadsHere || b.IsFirst(), Found: r.Found, Problem: r.Problem, Face: Pick(known, r.ID).Face(), NameServers: r.NameServers, ShopOpen: r.ShopOpen || b.IsFirst(),
+			ResellerName: r.ResellerName,
+			CreatedAt:    timestamppb.New(r.CreatedAt), LeadsHere: r.LeadsHere || b.IsFirst(), Found: r.Found, Problem: r.Problem, Face: Pick(known, r.ID).Face(), NameServers: r.NameServers, ShopOpen: r.ShopOpen || b.IsFirst(),
 		}
 		if n := slices.IndexFunc(senders, func(x db.BrandSender) bool { return x.BrandID == r.ID }); n >= 0 {
 			out[i].Sender = senderMessage(senders[n])
 		}
 		if r.LookedAt != nil {
 			out[i].LookedAt = timestamppb.New(*r.LookedAt)
+		}
+		if r.ResellerID != nil {
+			out[i].ResellerId = r.ResellerID.String()
 		}
 		if b.IsFirst() {
 			continue
@@ -261,6 +289,16 @@ func (s *Service) CreateBrand(ctx context.Context, req *brandv1.CreateBrandReque
 	if !s.named() {
 		return nil, errNoName
 	}
+	of, err := s.resellerOf(ctx, req.GetResellerId())
+	if err != nil {
+		return nil, s.fail(ctx, "add a brand", err)
+	}
+	if of != nil {
+		if err := s.checkResellers(ctx, *of, name, host, email, true); err != nil {
+			return nil, s.fail(ctx, "look where the address of a brand leads", err)
+		}
+	}
+	out := &brandv1.CreateBrandResponse{}
 	var id uuid.UUID
 	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		if err := q.LockDomains(ctx); err != nil {
@@ -270,26 +308,41 @@ func (s *Service) CreateBrand(ctx context.Context, req *brandv1.CreateBrandReque
 			return err
 		} else if len(there) >= maxBrands {
 			return errTooMany
+		} else if of != nil && slices.ContainsFunc(there, func(b db.ListBrandsRow) bool { return b.ResellerID != nil && *b.ResellerID == *of }) {
+			return errHasBrand
 		}
-		if err := s.cfg.Domains.MayBePanel(ctx, q, host); err != nil {
+		details := map[string]string{"name": name, "host": host, "email": email}
+		if of != nil {
+			r, err := mayHaveOne(ctx, q, *of)
+			if err != nil {
+				return err
+			}
+			details["reseller"] = r.Name
+		}
+		if err := s.mayBePanel(ctx, q, host); err != nil {
 			return err
 		}
 		var err error
-		if id, err = q.InsertBrand(ctx, db.InsertBrandParams{Name: name, Host: host, Email: email, Now: s.cfg.Now()}); store.IsUniqueViolation(err) {
+		if id, err = q.InsertBrand(ctx, db.InsertBrandParams{Name: name, Host: host, Email: email, ResellerID: of, Now: s.cfg.Now()}); store.IsUniqueViolation(err) {
 			return errTaken
 		} else if err != nil {
 			return err
 		}
-		if err := s.record(ctx, q, by, audit.ActionBrandCreated, id, map[string]string{"name": name, "host": host, "email": email}); err != nil {
+		if err := s.record(ctx, q, by, audit.ActionBrandCreated, id, details); err != nil {
 			return err
+		}
+		if of != nil {
+			if out.NewPasskeys, err = s.giveAll(ctx, tx, q, *of, id); err != nil {
+				return err
+			}
 		}
 		return s.cfg.Events.Publish(ctx, tx, jobs.Event{Type: EventChanged, Subject: id.String()})
 	})
 	if err != nil {
 		return nil, s.fail(ctx, "add a brand", err)
 	}
-	b, err := s.seen(ctx, id)
-	return &brandv1.CreateBrandResponse{Brand: b}, err
+	out.Brand, err = s.seen(ctx, id)
+	return out, err
 }
 
 // seen reads the brands anew, looks where the address of one leads, and returns that one. That
@@ -335,6 +388,22 @@ func (s *Service) ChangeBrand(ctx context.Context, req *brandv1.ChangeBrandReque
 			return nil, err
 		}
 	}
+	of, err := s.store.Queries().ResellerOfBrand(ctx, id)
+	if store.IsNotFound(err) {
+		return nil, errNoBrand
+	}
+	if err != nil {
+		return nil, s.fail(ctx, "change a brand", err)
+	}
+	if of != nil {
+		now, err := s.Get(ctx, s.store.Queries(), id)
+		if err == nil {
+			err = s.checkResellers(ctx, *of, name, host, email, now.Host != host)
+		}
+		if err != nil {
+			return nil, s.fail(ctx, "look where the address of a brand leads", err)
+		}
+	}
 	out := &brandv1.ChangeBrandResponse{}
 	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		if err := q.LockDomains(ctx); err != nil {
@@ -356,7 +425,7 @@ func (s *Service) ChangeBrand(ctx context.Context, req *brandv1.ChangeBrandReque
 			return nil
 		}
 		if was != host {
-			if err := s.cfg.Domains.MayBePanel(ctx, q, host); err != nil {
+			if err := s.mayBePanel(ctx, q, host); err != nil {
 				return err
 			}
 		}
@@ -453,8 +522,15 @@ func (s *Service) RemoveBrand(ctx context.Context, req *brandv1.RemoveBrandReque
 		if err != nil {
 			return err
 		}
+		if old.ResellerID != nil {
+			if err := s.leave(ctx, tx, q, id, *old.ResellerID); err != nil {
+				return err
+			}
+		}
 		if has, err := q.BrandHasPeople(ctx, id); err != nil {
 			return err
+		} else if has.People && old.ResellerID != nil {
+			return errRemains
 		} else if has.People {
 			return errPeople
 		} else if has.Ordering {
@@ -556,6 +632,9 @@ func (s *Service) OpenShop(ctx context.Context, req *brandv1.OpenShopRequest) (*
 	b, err := s.restyle(ctx, req.GetId(), func(q *db.Queries, b db.Brand) (map[string]string, error) {
 		if b.ID == First {
 			return nil, connect.NewError(connect.CodeInvalidArgument, "the shop itself is opened under Sales")
+		}
+		if b.ResellerID != nil {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, "a reseller sells to their customers themselves: there is no shop of yours at their address")
 		}
 		if b.ShopOpen == req.GetOpen() {
 			return nil, nil //nolint:nilnil // nothing to write down
@@ -692,11 +771,12 @@ func (s *Service) GiveCustomer(ctx context.Context, req *brandv1.GiveCustomerReq
 		if org.ResellerID != nil {
 			return errResellers
 		}
-		// The customers of a reseller know the host by the same name.
+		// The customers of a reseller know the host by the same name, unless the reseller has one.
 		theirs, err := q.LockCustomersOf(ctx, org.ID)
 		if err != nil {
 			return err
 		}
+		theirs = slices.DeleteFunc(theirs, func(c db.Organization) bool { return c.BrandID != org.BrandID })
 		if out.NewPasskeys, err = s.Give(ctx, tx, q, org, to); err != nil {
 			return err
 		}
@@ -728,10 +808,12 @@ func (s *Service) Give(ctx context.Context, tx pgx.Tx, q *db.Queries, org db.Org
 	if err != nil {
 		return nil, err
 	}
-	if _, err := q.LockBrand(ctx, to); store.IsNotFound(err) {
+	if b, err := q.LockBrand(ctx, to); store.IsNotFound(err) {
 		return nil, errNoBrand
 	} else if err != nil || org.BrandID == to {
 		return nil, err
+	} else if b.ResellerID != nil && (org.ResellerID == nil || *org.ResellerID != *b.ResellerID) {
+		return nil, errTheirs
 	}
 	brands, err := s.All(ctx, q)
 	if err != nil {

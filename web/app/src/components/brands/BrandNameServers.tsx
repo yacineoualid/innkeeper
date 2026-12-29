@@ -5,6 +5,7 @@ import { useTransport } from "@connectrpc/connect-query";
 import { type Brand, BrandService, type NameServer } from "@innkeeper/api";
 import { Badge, Button, Notice, TextArea } from "@innkeeper/ui";
 import { type FormEvent, useState } from "react";
+import { useSide } from "../../lib/side.tsx";
 import { useAction } from "../domains/useAction.ts";
 
 /**
@@ -21,6 +22,7 @@ export function BrandNameServers({
   onClose: () => void;
 }) {
   const client = createClient(BrandService, useTransport());
+  const { resellerId, staff } = useSide();
   const { busy, error, run } = useAction(async () => undefined);
   const [text, setText] = useState(b.nameServers.join("\n"));
   const [found, setFound] = useState<NameServer[]>();
@@ -29,7 +31,9 @@ export function BrandNameServers({
 
   function look(event: FormEvent) {
     event.preventDefault();
-    void run("look", async () => setFound((await client.lookAtNameServers({ names })).names));
+    void run("look", async () =>
+      setFound((await client.lookAtNameServers({ names, resellerId })).names),
+    );
   }
 
   const use = (of: string[]) =>
@@ -106,7 +110,7 @@ export function BrandNameServers({
         )}
         {b.nameServers.length > 0 && (
           <Button busy={busy === "none"} onClick={() => use([])}>
-            Use your own names
+            {staff ? "Use your own names" : "Use the names of your host"}
           </Button>
         )}
         <Button disabled={busy !== ""} onClick={onClose}>

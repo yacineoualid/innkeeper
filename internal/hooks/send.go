@@ -31,6 +31,7 @@ import (
 
 	programv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/program/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
+	"github.com/yacineoualid/innkeeper/internal/inside"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 	"github.com/yacineoualid/innkeeper/internal/version"
@@ -276,7 +277,7 @@ func readable(b []byte) string {
 
 // why says for people why nothing came back.
 func why(err error) string {
-	for _, known := range []error{errHere, errInside, errNever} {
+	for _, known := range []error{inside.ErrHere, inside.ErrInside, inside.ErrNever} {
 		if errors.Is(err, known) {
 			text := known.Error()
 			return strings.ToUpper(text[:1]) + text[1:] + "."

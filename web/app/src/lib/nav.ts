@@ -83,6 +83,9 @@ export function resellerNav(side: Side): NavItem[] {
       : []),
     ...(side.can(Permission.ProjectsRead) ? [{ label: "Projects", to: "/console/accounts" }] : []),
     ...(side.can(Permission.PlansRead) ? [{ label: "Plans", to: "/console/plans" }] : []),
+    ...(side.can(Permission.BrandsManage)
+      ? [{ label: "Name and look", to: "/console/brands" }]
+      : []),
     { label: "What is your own", to: "/panel" },
     { label: "Your account", to: "/console/account" },
   ];

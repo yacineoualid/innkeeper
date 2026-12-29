@@ -9,11 +9,12 @@ import { formatTime } from "../../lib/format.ts";
 import { useAction } from "../domains/useAction.ts";
 
 /** From where the emails of a brand come, in a sentence. */
-export function sentFrom({ sender: s }: Brand): string {
-  if (!s) return "Its emails have its name, and the address that yours come from.";
+export function sentFrom({ sender: s }: Brand, staff = true): string {
+  if (!s)
+    return `Its emails have its name, and the address that ${staff ? "yours" : "those of your host"} come from.`;
   return s.host
     ? `Its emails come from ${s.address}, through ${s.host}.`
-    : `Its emails come from ${s.address}, through your relay.`;
+    : `Its emails come from ${s.address}, through ${staff ? "your" : "your host’s"} relay.`;
 }
 
 /** The address and the relay for the emails of a brand (ADR-0067, decision 19). */
@@ -76,13 +77,21 @@ export function BrandEmails({
         label="Its emails are from"
         type="email"
         autoComplete="off"
-        hint="An address that the relay lets you write from. Empty for the one that yours come from, which customers then see."
+        hint={
+          b.resellerId === ""
+            ? "An address that the relay lets you write from. Empty for the one that yours come from, which customers then see."
+            : `An address of the domain of ${b.host}, or any that a relay of its own lets you write from. Empty for the one that the emails of your host come from.`
+        }
         value={address}
         onChange={(e) => setAddress(e.target.value)}
       />
       <Checkbox
         label="It has a relay of its own"
-        hint="For a domain that your relay may not send for. Whoever runs the relay can read what goes through it."
+        hint={
+          b.resellerId === ""
+            ? "For a domain that your relay may not send for. Whoever runs the relay can read what goes through it."
+            : "One on the internet. Whoever runs it can read what goes through it."
+        }
         checked={own}
         onChange={(e) => setOwn(e.target.checked)}
       />

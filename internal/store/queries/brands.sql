@@ -3,7 +3,8 @@
 
 -- name: ListBrands :many
 -- The first one first. Its name is that of the seller if nobody gave it one.
-SELECT b.id, b.host, b.email, b.leads_here, b.found, b.problem, b.looked_at, b.created_at, b.updated_at, b.name_servers, b.shop_open,
+SELECT b.id, b.host, b.email, b.leads_here, b.found, b.problem, b.looked_at, b.created_at, b.updated_at, b.name_servers, b.shop_open, b.reseller_id,
+    coalesce((SELECT o.name FROM organizations o WHERE o.id = b.reseller_id), '')::text AS reseller_name,
     coalesce(nullif(b.name, ''), CASE WHEN b.host IS NULL THEN (SELECT coalesce(nullif(s.trade_name, ''), s.legal_name) FROM sellers s ORDER BY s.created_at, s.id LIMIT 1) END, '')::text AS name,
     b.name AS own_name,
     (SELECT count(*) FROM organizations o WHERE o.brand_id = b.id AND o.kind = 'customer')::integer AS customers,
@@ -12,7 +13,7 @@ FROM brands b WHERE b.removed_at IS NULL ORDER BY b.host IS NOT NULL, lower(b.na
 
 -- name: KnownBrands :many
 -- The same, with what every page needs to know.
-SELECT b.id, b.host, b.email, b.color, b.says_innkeeper, b.shop_open,
+SELECT b.id, b.host, b.email, b.color, b.says_innkeeper, b.shop_open, b.reseller_id,
     coalesce(nullif(b.name, ''), CASE WHEN b.host IS NULL THEN (SELECT coalesce(nullif(s.trade_name, ''), s.legal_name) FROM sellers s ORDER BY s.created_at, s.id LIMIT 1) END, '')::text AS name
 FROM brands b WHERE b.removed_at IS NULL ORDER BY b.host IS NOT NULL, lower(b.name), b.id;
 
@@ -48,7 +49,7 @@ UPDATE brands SET name_servers = @names::text[], updated_at = @now WHERE id = @i
 UPDATE brands SET shop_open = @open, updated_at = @now WHERE id = @id;
 
 -- name: GetBrandSender :one
-SELECT * FROM brand_senders WHERE brand_id = @brand_id;
+SELECT s.*, b.reseller_id FROM brand_senders s JOIN brands b ON b.id = s.brand_id WHERE s.brand_id = @brand_id;
 
 -- name: BrandSenders :many
 SELECT * FROM brand_senders;
@@ -84,7 +85,18 @@ SELECT host::text FROM brands WHERE host IS NOT NULL AND removed_at IS NULL ORDE
 SELECT * FROM brands WHERE id = @id AND removed_at IS NULL FOR UPDATE;
 
 -- name: InsertBrand :one
-INSERT INTO brands (name, host, email, created_at, updated_at) VALUES (@name, @host::text, @email, @now, @now) RETURNING id;
+INSERT INTO brands (name, host, email, reseller_id, created_at, updated_at) VALUES (@name, @host::text, @email, sqlc.narg('reseller_id'), @now, @now) RETURNING id;
+
+-- name: ResellerOfBrand :one
+-- Whose brand it is; NULL for the host's.
+SELECT reseller_id FROM brands WHERE id = @id AND removed_at IS NULL;
+
+-- name: TakeIdlePeopleAlong :exec
+-- Whoever has an account in a brand, and no role any more, goes to another one with the customers who had
+-- it, unless the same address is there already.
+UPDATE users u SET brand_id = @to_brand WHERE u.brand_id = @brand_id AND NOT u.program
+    AND NOT EXISTS (SELECT 1 FROM memberships m WHERE m.user_id = u.id) AND NOT EXISTS (SELECT 1 FROM project_members p WHERE p.user_id = u.id)
+    AND NOT EXISTS (SELECT 1 FROM users o WHERE o.brand_id = @to_brand AND lower(o.email) = lower(u.email));
 
 -- name: UpdateBrand :exec
 UPDATE brands SET name = @name, host = sqlc.narg('host'), email = @email, updated_at = @now WHERE id = @id;

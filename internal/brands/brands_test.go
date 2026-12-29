@@ -40,6 +40,8 @@ type harness struct {
 	leads map[string]string
 	taken string
 	users map[string]uuid.UUID
+	// senders are those for whom links are sent.
+	senders []string
 }
 
 func (h *harness) Publish(_ context.Context, _ pgx.Tx, e jobs.Event) error {
@@ -76,7 +78,7 @@ func (h *harness) LookAtNames(_ context.Context, _ *db.Queries, names []string) 
 
 func newHarness(t *testing.T) *harness {
 	t.Helper()
-	h := &harness{t: t, st: storetest.New(t), now: time.Now().UTC().Truncate(time.Microsecond), relay: true, leads: map[string]string{}, users: map[string]uuid.UUID{}}
+	h := &harness{t: t, st: storetest.New(t), now: time.Now().UTC().Truncate(time.Microsecond), relay: true, leads: map[string]string{}, users: map[string]uuid.UUID{}, senders: []string{"Olive"}}
 	h.s = brands.New(brands.NewBook(h.st, "https://panel.example.com/", slog.New(slog.DiscardHandler)), brands.Config{
 		Now: func() time.Time { return h.now }, Events: h, Domains: h,
 		Emails: func(context.Context, *db.Queries) (bool, error) { return h.relay, nil },
@@ -88,7 +90,7 @@ func newHarness(t *testing.T) *harness {
 			if u.Email == h.full {
 				return connect.NewError(connect.CodeResourceExhausted, "three emails in an hour are enough")
 			}
-			if by == nil || *by != h.users["Olive"] {
+			if by == nil || !slices.ContainsFunc(h.senders, func(name string) bool { return *by == h.users[name] }) {
 				t.Errorf("sent for %v", by)
 			}
 			h.sent = append(h.sent, u.Email)

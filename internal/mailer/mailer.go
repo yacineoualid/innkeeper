@@ -30,6 +30,8 @@ import (
 	"syscall"
 	"time"
 	"unicode"
+
+	"github.com/yacineoualid/innkeeper/internal/inside"
 )
 
 const (
@@ -52,6 +54,9 @@ type Relay struct {
 	Name string
 	// Roots are the certificate authorities to trust; nil means the system's.
 	Roots *x509.CertPool
+	// Control looks at each address before it is connected to, as a net.Dialer's ControlContext does;
+	// nil allows all.
+	Control func(ctx context.Context, network, address string, c syscall.RawConn) error
 }
 
 // Email is an email to one address: plain text, and files with it if there are some.
@@ -101,7 +106,7 @@ func (r Relay) Send(ctx context.Context, m Email) error {
 	if err != nil {
 		return &Error{Reason: "The email could not be written: " + err.Error() + ".", Final: true}
 	}
-	conn, err := (&net.Dialer{Timeout: dialTimeout}).DialContext(ctx, "tcp", net.JoinHostPort(r.Host, strconv.Itoa(r.Port)))
+	conn, err := (&net.Dialer{Timeout: dialTimeout, ControlContext: r.Control}).DialContext(ctx, "tcp", net.JoinHostPort(r.Host, strconv.Itoa(r.Port)))
 	if err != nil {
 		return r.dialError(err)
 	}
@@ -237,6 +242,8 @@ func (r Relay) dialError(err error) *Error {
 	var dns *net.DNSError
 	var timeout net.Error
 	switch {
+	case errors.Is(err, inside.ErrHere), errors.Is(err, inside.ErrInside), errors.Is(err, inside.ErrNever):
+		return &Error{Reason: fmt.Sprintf("%s is not on the internet: enter a relay that anybody can reach.", r.Host), Final: true}
 	case errors.As(err, &dns):
 		return &Error{Reason: fmt.Sprintf("The name %s could not be looked up. Check how it is written.", r.Host)}
 	case errors.Is(err, syscall.ECONNREFUSED):

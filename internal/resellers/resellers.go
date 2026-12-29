@@ -394,10 +394,13 @@ func (s *Service) give(ctx context.Context, by caller, id uuid.UUID, to *uuid.UU
 				return err
 			}
 			details["from"] = was.Name
-		}
-		if to == nil {
-			// The host knows them by the name that they know.
-			brand = org.BrandID
+			if to == nil {
+				// They keep the name by which they know the host, unless it is the reseller's.
+				brand = org.BrandID
+				if brand == was.BrandID {
+					brand = was.OwnBrandID
+				}
+			}
 		}
 		// What one gave them, the other has not.
 		projects, err := plans.GoesTo(ctx, q, id)
@@ -415,6 +418,7 @@ func (s *Service) give(ctx context.Context, by caller, id uuid.UUID, to *uuid.UU
 		if err := s.cfg.Apply(ctx, tx, q, projects, s.cfg.Now()); err != nil {
 			return err
 		}
+		org.ResellerID = to
 		if out.NewPasskeys, err = s.cfg.Brand(ctx, tx, q, org, brand); err != nil {
 			return err
 		}

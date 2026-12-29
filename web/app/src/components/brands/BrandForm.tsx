@@ -12,12 +12,18 @@ import { useStepUp } from "../StepUp.tsx";
 /** What a brand is called, and where it is. */
 export function BrandForm({
   brand,
+  resellerId = "",
+  addresses = [],
   onDone,
   onCancel,
 }: {
   brand?: Brand;
+  /** Whose a new one is to be; empty for the host's. */
+  resellerId?: string;
+  /** Where the address of a reseller's panel has to lead before it is taken. */
+  addresses?: string[];
   onDone: (passkeys?: NewPasskeys) => Promise<void>;
-  onCancel: () => void;
+  onCancel?: () => void;
 }) {
   const transport = useTransport();
   const stepUp = useStepUp();
@@ -26,6 +32,7 @@ export function BrandForm({
   const [email, setEmail] = useState(brand?.email ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const resellers = resellerId !== "" || !!brand?.resellerId;
   const moves =
     !!brand && !brand.first && host.trim().toLowerCase() !== brand.host && brand.people > 0;
 
@@ -42,8 +49,10 @@ export function BrandForm({
         );
         await onDone(newPasskeys);
       } else {
-        await stepUp(() => client.createBrand({ name, host, email }));
-        await onDone();
+        const { newPasskeys } = await stepUp(() =>
+          client.createBrand({ name, host, email, resellerId }),
+        );
+        await onDone(newPasskeys);
       }
     } catch (e) {
       if (!(e instanceof StepUpCancelled)) setError(errorMessage(e));
@@ -54,7 +63,13 @@ export function BrandForm({
   return (
     <form
       onSubmit={save}
-      aria-label={brand ? `Names of ${brand.name || "your own"}` : "Another brand"}
+      aria-label={
+        brand
+          ? `Names of ${brand.name || "your own"}`
+          : resellerId === ""
+            ? "Another brand"
+            : "A name of your own"
+      }
       noValidate
       className="flex flex-col gap-4"
     >
@@ -73,7 +88,7 @@ export function BrandForm({
       {!brand?.first && (
         <Field
           label="Address of its panel"
-          hint="A host name for this alone, such as panel.example.net. Its shop, its help pages and all links in emails are there, too."
+          hint={`A host name for this alone, such as panel.example.net. ${resellers ? "The" : "Its shop, its"} help pages and all links in emails are there, too.`}
           placeholder="panel.example.net"
           autoCapitalize="none"
           autoComplete="off"
@@ -82,9 +97,28 @@ export function BrandForm({
           onChange={(e) => setHost(e.target.value)}
         />
       )}
+      {addresses.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <p className="text-sm">
+            Enter it first where the DNS of its domain is. It has to lead here before your customers
+            go there:
+          </p>
+          <ul aria-label="Records to enter" className="flex flex-col gap-1 font-mono text-sm">
+            {addresses.map((a) => (
+              <li key={a} className="break-all">
+                {host.trim() || "panel.example.net"} {a.includes(":") ? "AAAA" : "A"} {a}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <Field
         label="Where its customers write to"
-        hint="An email address that they see. Empty for the one that you use now."
+        hint={
+          resellers
+            ? "An email address that they see."
+            : "An email address that they see. Empty for the one that you use now."
+        }
         type="email"
         autoComplete="off"
         value={email}
@@ -96,14 +130,22 @@ export function BrandForm({
           {brand.host}. They are signed out, and get an email with a link to make a new passkey.
         </Notice>
       )}
+      {!brand && resellerId !== "" && (
+        <Notice tone="warning" title="Passkeys belong to an address">
+          All your customers go there at once. Each of their people is signed out, and gets an email
+          with a link to make a new passkey. Their projects and sites stay as they are.
+        </Notice>
+      )}
       {error && <Notice tone="danger">{error}</Notice>}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" variant="primary" busy={busy}>
           {brand ? "Save" : "Add it"}
         </Button>
-        <Button disabled={busy} onClick={onCancel}>
-          Cancel
-        </Button>
+        {onCancel && (
+          <Button disabled={busy} onClick={onCancel}>
+            Cancel
+          </Button>
+        )}
       </div>
     </form>
   );

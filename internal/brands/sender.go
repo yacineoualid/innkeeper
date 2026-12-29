@@ -16,6 +16,7 @@ import (
 	setupv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/setup/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/inside"
 	"github.com/yacineoualid/innkeeper/internal/mailer"
 	"github.com/yacineoualid/innkeeper/internal/secrets"
 	"github.com/yacineoualid/innkeeper/internal/setup"
@@ -46,6 +47,10 @@ func Relay(ctx context.Context, q *db.Queries, keyring *secrets.Keyring, main ma
 		return r, true, nil
 	}
 	r.Host, r.Port, r.User, r.Password = row.Host, int(row.Port), row.Username, ""
+	if row.ResellerID != nil {
+		// Whoever entered it does not stand where this server does.
+		r.Control = inside.Control
+	}
 	if row.PasswordSealed != nil {
 		if keyring == nil {
 			return r, true, errors.New("no key-encryption key to open the password of a brand's relay with")
@@ -115,6 +120,11 @@ func (s *Service) SetSender(ctx context.Context, req *brandv1.SetSenderRequest) 
 		}
 		if err != nil {
 			return err
+		}
+		if b.ResellerID != nil {
+			if err := checkSender(*b.Host, row); err != nil {
+				return err
+			}
 		}
 		was, err := q.GetBrandSender(ctx, id)
 		if err != nil && !store.IsNotFound(err) {

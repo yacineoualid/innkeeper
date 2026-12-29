@@ -8,7 +8,9 @@ import { Plus } from "lucide-react";
 import { useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime, sentence } from "../../lib/format.ts";
+import { useReseller } from "../../lib/resellers.ts";
 import { Feature, useInstallation } from "../../lib/setup.ts";
+import { useSide } from "../../lib/side.tsx";
 import { StepUpCancelled } from "../../lib/stepup.ts";
 import { useStepUp } from "../StepUp.tsx";
 import { BrandEmails, sentFrom } from "./BrandEmails.tsx";
@@ -18,15 +20,33 @@ import { BrandNameServers } from "./BrandNameServers.tsx";
 
 /** How the host looks to its customers, under one name or several (ADR-0067). */
 export function Brands() {
-  const { data, error, refetch } = useQuery(BrandService.method.listBrands);
+  const { resellerId } = useSide();
+  const { data, error, refetch } = useQuery(BrandService.method.listBrands, { resellerId });
+  const may = useReseller(resellerId);
   const [adding, setAdding] = useState(false);
   const [changed, setChanged] = useState<NewPasskeys>();
   const reread = async (passkeys?: NewPasskeys) => {
     setChanged(passkeys);
     await refetch();
   };
-  if (error) return <Notice tone="danger">{errorMessage(error)}</Notice>;
-  if (!data) return <p className="text-fg-muted">Loading…</p>;
+  const wrong = error ?? may.error;
+  if (wrong) return <Notice tone="danger">{errorMessage(wrong)}</Notice>;
+  if (!data || (resellerId !== "" && !may.data)) return <p className="text-fg-muted">Loading…</p>;
+  if (resellerId !== "" && data.brands.length === 0) {
+    return may.data?.reseller?.plan?.ownBrand ? (
+      <Card
+        title="A name of your own"
+        description="Your customers know the panel by it, at an address of yours. You sign in where you do now."
+      >
+        <BrandForm resellerId={resellerId} addresses={data.addresses} onDone={reread} />
+      </Card>
+    ) : (
+      <Notice tone="info">
+        Your customers know the panel by the name of your host. A name of your own is not in what
+        you may have: ask your host for it.
+      </Notice>
+    );
+  }
   return (
     <>
       {changed && <Passkeys of={changed} />}
@@ -37,7 +57,7 @@ export function Brands() {
           </li>
         ))}
       </ul>
-      {adding ? (
+      {resellerId !== "" ? null : adding ? (
         <Card title="Another brand">
           <BrandForm
             onDone={async () => {
@@ -98,6 +118,8 @@ function OneBrand({
   const stepUp = useStepUp();
   const client = createClient(BrandService, transport);
   const sells = useInstallation().data?.features.includes(Feature.Commerce) ?? false;
+  const { staff } = useSide();
+  const resellers = b.resellerId !== "";
   const [open, setOpen] = useState<"names" | "look" | "emails" | "servers" | "remove">();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -123,7 +145,9 @@ function OneBrand({
       description={
         b.first
           ? "This installation itself. You and your staff sign in here, and so do customers without another brand."
-          : undefined
+          : staff && resellers
+            ? `Of the reseller ${b.resellerName}: their customers know the panel by it, and nobody else.`
+            : undefined
       }
     >
       <div className="flex flex-col gap-4">
@@ -144,13 +168,13 @@ function OneBrand({
         {b.email && <p className="text-sm break-words">Customers write to {b.email}.</p>}
         {!b.first && (
           <ul className="flex flex-col gap-1 text-sm break-words">
-            <li>{sentFrom(b)}</li>
+            <li>{sentFrom(b, staff)}</li>
             <li>
               {b.nameServers.length > 0
                 ? `Its name servers are ${b.nameServers.join(" and ")}.`
-                : "Its name servers have your names."}
+                : `Its name servers have ${staff ? "your" : "your host’s"} names.`}
             </li>
-            {sells && (
+            {sells && !resellers && (
               <li>{b.shopOpen ? "Its shop is open while yours is." : "Its shop is closed."}</li>
             )}
           </ul>
@@ -184,7 +208,11 @@ function OneBrand({
         ) : open === "remove" ? (
           <Notice tone="warning" title={`Remove ${called}?`}>
             <div className="flex flex-col gap-3">
-              <p>Its address leads nowhere then. That works only once nobody belongs to it.</p>
+              <p>
+                {resellers
+                  ? `Its address leads nowhere then. ${staff ? "The reseller’s" : "Your"} customers know the panel by ${staff ? "your" : "your host’s"} name again: each of their people gets an email with a link to make a new passkey.`
+                  : "Its address leads nowhere then. That works only once nobody belongs to it."}
+              </p>
               <div className="flex flex-wrap gap-2">
                 <Button
                   variant="danger"
@@ -223,7 +251,7 @@ function OneBrand({
                 Name servers
               </Button>
             )}
-            {!b.first && sells && (
+            {!b.first && sells && !resellers && (
               <Button
                 aria-label={`${b.shopOpen ? "Close" : "Open"} the shop of ${called}`}
                 busy={busy}

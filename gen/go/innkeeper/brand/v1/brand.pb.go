@@ -112,7 +112,12 @@ type Brand struct {
 	// The names by which its customers know the name servers here; empty for those of the installation.
 	NameServers []string `protobuf:"bytes,18,rep,name=name_servers,json=nameServers,proto3" json:"name_servers,omitempty"`
 	// Whether the shop is open at its address while it is open at all. Always so for the first one.
-	ShopOpen      bool `protobuf:"varint,19,opt,name=shop_open,json=shopOpen,proto3" json:"shop_open,omitempty"`
+	ShopOpen bool `protobuf:"varint,19,opt,name=shop_open,json=shopOpen,proto3" json:"shop_open,omitempty"`
+	// The reseller whose brand it is; empty for the host's (ADR-0068). The shop of such a brand is closed.
+	// Its emails go out by the relay of the installation only from the domain of its own address, and
+	// otherwise by one on the internet.
+	ResellerId    string `protobuf:"bytes,20,opt,name=reseller_id,json=resellerId,proto3" json:"reseller_id,omitempty"`
+	ResellerName  string `protobuf:"bytes,21,opt,name=reseller_name,json=resellerName,proto3" json:"reseller_name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -278,6 +283,20 @@ func (x *Brand) GetShopOpen() bool {
 		return x.ShopOpen
 	}
 	return false
+}
+
+func (x *Brand) GetResellerId() string {
+	if x != nil {
+		return x.ResellerId
+	}
+	return ""
+}
+
+func (x *Brand) GetResellerName() string {
+	if x != nil {
+		return x.ResellerName
+	}
+	return ""
 }
 
 // Sender is from where the emails of a brand come.
@@ -700,7 +719,9 @@ func (x *NewPasskeys) GetNotReached() []string {
 }
 
 type ListBrandsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// That of this reseller only. The staff can leave it empty, for all.
+	ResellerId    string `protobuf:"bytes,1,opt,name=reseller_id,json=resellerId,proto3" json:"reseller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -735,9 +756,18 @@ func (*ListBrandsRequest) Descriptor() ([]byte, []int) {
 	return file_innkeeper_brand_v1_brand_proto_rawDescGZIP(), []int{6}
 }
 
+func (x *ListBrandsRequest) GetResellerId() string {
+	if x != nil {
+		return x.ResellerId
+	}
+	return ""
+}
+
 type ListBrandsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Brands        []*Brand               `protobuf:"bytes,1,rep,name=brands,proto3" json:"brands,omitempty"`
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Brands []*Brand               `protobuf:"bytes,1,rep,name=brands,proto3" json:"brands,omitempty"`
+	// Where the address of a panel has to lead: those of the server that serves them.
+	Addresses     []string `protobuf:"bytes,2,rep,name=addresses,proto3" json:"addresses,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -779,12 +809,22 @@ func (x *ListBrandsResponse) GetBrands() []*Brand {
 	return nil
 }
 
+func (x *ListBrandsResponse) GetAddresses() []string {
+	if x != nil {
+		return x.Addresses
+	}
+	return nil
+}
+
 type CreateBrandRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 1 to 60 characters, and no other brand's.
-	Name          string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	Host          string `protobuf:"bytes,2,opt,name=host,proto3" json:"host,omitempty"`
-	Email         string `protobuf:"bytes,3,opt,name=email,proto3" json:"email,omitempty"`
+	Name  string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Host  string `protobuf:"bytes,2,opt,name=host,proto3" json:"host,omitempty"`
+	Email string `protobuf:"bytes,3,opt,name=email,proto3" json:"email,omitempty"`
+	// The reseller whose brand it is to be; empty for the host's. All their customers belong to it at
+	// once, so its address has to lead here already. A reseller can have one, if their plan says so.
+	ResellerId    string `protobuf:"bytes,4,opt,name=reseller_id,json=resellerId,proto3" json:"reseller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -840,9 +880,18 @@ func (x *CreateBrandRequest) GetEmail() string {
 	return ""
 }
 
+func (x *CreateBrandRequest) GetResellerId() string {
+	if x != nil {
+		return x.ResellerId
+	}
+	return ""
+}
+
 type CreateBrandResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Brand         *Brand                 `protobuf:"bytes,1,opt,name=brand,proto3" json:"brand,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Brand *Brand                 `protobuf:"bytes,1,opt,name=brand,proto3" json:"brand,omitempty"`
+	// Set for a reseller's: what becomes of the people of their customers.
+	NewPasskeys   *NewPasskeys `protobuf:"bytes,2,opt,name=new_passkeys,json=newPasskeys,proto3" json:"new_passkeys,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -880,6 +929,13 @@ func (*CreateBrandResponse) Descriptor() ([]byte, []int) {
 func (x *CreateBrandResponse) GetBrand() *Brand {
 	if x != nil {
 		return x.Brand
+	}
+	return nil
+}
+
+func (x *CreateBrandResponse) GetNewPasskeys() *NewPasskeys {
+	if x != nil {
+		return x.NewPasskeys
 	}
 	return nil
 }
@@ -1090,7 +1146,9 @@ func (*RemoveBrandResponse) Descriptor() ([]byte, []int) {
 type TryColorRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Such as "#1A5FB4".
-	Color         string `protobuf:"bytes,1,opt,name=color,proto3" json:"color,omitempty"`
+	Color string `protobuf:"bytes,1,opt,name=color,proto3" json:"color,omitempty"`
+	// Who asks: a reseller's people for that reseller. It changes nothing in the answer.
+	ResellerId    string `protobuf:"bytes,2,opt,name=reseller_id,json=resellerId,proto3" json:"reseller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1128,6 +1186,13 @@ func (*TryColorRequest) Descriptor() ([]byte, []int) {
 func (x *TryColorRequest) GetColor() string {
 	if x != nil {
 		return x.Color
+	}
+	return ""
+}
+
+func (x *TryColorRequest) GetResellerId() string {
+	if x != nil {
+		return x.ResellerId
 	}
 	return ""
 }
@@ -1523,7 +1588,9 @@ type LookAtNameServersRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// At least two, such as "ns1.example.net". Each stands for the server at the same place: those here
 	// first, and then those elsewhere that copy the zones.
-	Names         []string `protobuf:"bytes,1,rep,name=names,proto3" json:"names,omitempty"`
+	Names []string `protobuf:"bytes,1,rep,name=names,proto3" json:"names,omitempty"`
+	// Who asks: a reseller's people for that reseller. It changes nothing in the answer.
+	ResellerId    string `protobuf:"bytes,2,opt,name=reseller_id,json=resellerId,proto3" json:"reseller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1563,6 +1630,13 @@ func (x *LookAtNameServersRequest) GetNames() []string {
 		return x.Names
 	}
 	return nil
+}
+
+func (x *LookAtNameServersRequest) GetResellerId() string {
+	if x != nil {
+		return x.ResellerId
+	}
+	return ""
 }
 
 type LookAtNameServersResponse struct {
@@ -2079,7 +2153,7 @@ var File_innkeeper_brand_v1_brand_proto protoreflect.FileDescriptor
 
 const file_innkeeper_brand_v1_brand_proto_rawDesc = "" +
 	"\n" +
-	"\x1einnkeeper/brand/v1/brand.proto\x12\x12innkeeper.brand.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a'innkeeper/hosting/v1/name_servers.proto\x1a innkeeper/hosting/v1/sites.proto\x1a\"innkeeper/options/v1/options.proto\"\xf6\x04\n" +
+	"\x1einnkeeper/brand/v1/brand.proto\x12\x12innkeeper.brand.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a'innkeeper/hosting/v1/name_servers.proto\x1a innkeeper/hosting/v1/sites.proto\x1a\"innkeeper/options/v1/options.proto\"\xc2\x05\n" +
 	"\x05Brand\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05first\x18\x02 \x01(\bR\x05first\x12\x12\n" +
@@ -2102,7 +2176,10 @@ const file_innkeeper_brand_v1_brand_proto_rawDesc = "" +
 	"\x04face\x18\x10 \x01(\v2\x18.innkeeper.brand.v1.FaceR\x04face\x122\n" +
 	"\x06sender\x18\x11 \x01(\v2\x1a.innkeeper.brand.v1.SenderR\x06sender\x12!\n" +
 	"\fname_servers\x18\x12 \x03(\tR\vnameServers\x12\x1b\n" +
-	"\tshop_open\x18\x13 \x01(\bR\bshopOpen\"\x89\x02\n" +
+	"\tshop_open\x18\x13 \x01(\bR\bshopOpen\x12\x1f\n" +
+	"\vreseller_id\x18\x14 \x01(\tR\n" +
+	"resellerId\x12)\n" +
+	"\rreseller_name\x18\x15 \x01(\tB\x04\xa0\xf4\x18\x01R\fresellerName\"\x89\x02\n" +
 	"\x06Sender\x12\x18\n" +
 	"\aaddress\x18\x01 \x01(\tR\aaddress\x12\x12\n" +
 	"\x04host\x18\x02 \x01(\tR\x04host\x12\x12\n" +
@@ -2138,18 +2215,24 @@ const file_innkeeper_brand_v1_brand_proto_rawDesc = "" +
 	"\vNewPasskeys\x12\x18\n" +
 	"\aemailed\x18\x01 \x01(\x05R\aemailed\x12\x1f\n" +
 	"\vnot_reached\x18\x02 \x03(\tR\n" +
-	"notReached\"\x13\n" +
-	"\x11ListBrandsRequest\"G\n" +
+	"notReached\":\n" +
+	"\x11ListBrandsRequest\x12%\n" +
+	"\vreseller_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x14R\n" +
+	"resellerId\"e\n" +
 	"\x12ListBrandsResponse\x121\n" +
-	"\x06brands\x18\x01 \x03(\v2\x19.innkeeper.brand.v1.BrandR\x06brands\"R\n" +
+	"\x06brands\x18\x01 \x03(\v2\x19.innkeeper.brand.v1.BrandR\x06brands\x12\x1c\n" +
+	"\taddresses\x18\x02 \x03(\tR\taddresses\"y\n" +
 	"\x12CreateBrandRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04host\x18\x02 \x01(\tR\x04host\x12\x14\n" +
-	"\x05email\x18\x03 \x01(\tR\x05email\"F\n" +
+	"\x05email\x18\x03 \x01(\tR\x05email\x12%\n" +
+	"\vreseller_id\x18\x04 \x01(\tB\x04\x98\xf4\x18\x14R\n" +
+	"resellerId\"\x8a\x01\n" +
 	"\x13CreateBrandResponse\x12/\n" +
-	"\x05brand\x18\x01 \x01(\v2\x19.innkeeper.brand.v1.BrandR\x05brand\"h\n" +
+	"\x05brand\x18\x01 \x01(\v2\x19.innkeeper.brand.v1.BrandR\x05brand\x12B\n" +
+	"\fnew_passkeys\x18\x02 \x01(\v2\x1f.innkeeper.brand.v1.NewPasskeysR\vnewPasskeys\"h\n" +
 	"\x12ChangeBrandRequest\x12\x14\n" +
-	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\x02id\x12\x12\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x16R\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
 	"\x04host\x18\x03 \x01(\tR\x04host\x12\x14\n" +
 	"\x05email\x18\x04 \x01(\tR\x05email\"\x8a\x01\n" +
@@ -2157,10 +2240,12 @@ const file_innkeeper_brand_v1_brand_proto_rawDesc = "" +
 	"\x05brand\x18\x01 \x01(\v2\x19.innkeeper.brand.v1.BrandR\x05brand\x12B\n" +
 	"\fnew_passkeys\x18\x02 \x01(\v2\x1f.innkeeper.brand.v1.NewPasskeysR\vnewPasskeys\"*\n" +
 	"\x12RemoveBrandRequest\x12\x14\n" +
-	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\x02id\"\x15\n" +
-	"\x13RemoveBrandResponse\"'\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x16R\x02id\"\x15\n" +
+	"\x13RemoveBrandResponse\"N\n" +
 	"\x0fTryColorRequest\x12\x14\n" +
-	"\x05color\x18\x01 \x01(\tR\x05color\"\xab\x01\n" +
+	"\x05color\x18\x01 \x01(\tR\x05color\x12%\n" +
+	"\vreseller_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\x14R\n" +
+	"resellerId\"\xab\x01\n" +
 	"\x10TryColorResponse\x12\x14\n" +
 	"\x05color\x18\x01 \x01(\tR\x05color\x120\n" +
 	"\x05light\x18\x02 \x01(\v2\x1a.innkeeper.brand.v1.ColorsR\x05light\x12.\n" +
@@ -2168,29 +2253,31 @@ const file_innkeeper_brand_v1_brand_proto_rawDesc = "" +
 	"\vnear_danger\x18\x04 \x01(\bR\n" +
 	"nearDanger\"c\n" +
 	"\x0eSetLookRequest\x12\x14\n" +
-	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\x02id\x12\x14\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x16R\x02id\x12\x14\n" +
 	"\x05color\x18\x02 \x01(\tR\x05color\x12%\n" +
 	"\x0esays_innkeeper\x18\x03 \x01(\bR\rsaysInnkeeper\"B\n" +
 	"\x0fSetLookResponse\x12/\n" +
 	"\x05brand\x18\x01 \x01(\v2\x19.innkeeper.brand.v1.BrandR\x05brand\"x\n" +
 	"\x11SetPictureRequest\x12\x14\n" +
-	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\x02id\x123\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x16R\x02id\x123\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x1f.innkeeper.brand.v1.PictureKindR\x04kind\x12\x18\n" +
 	"\acontent\x18\x03 \x01(\fR\acontent\"E\n" +
 	"\x12SetPictureResponse\x12/\n" +
 	"\x05brand\x18\x01 \x01(\v2\x19.innkeeper.brand.v1.BrandR\x05brand\"x\n" +
 	"\x10SetSenderRequest\x12\x14\n" +
-	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\x02id\x122\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x16R\x02id\x122\n" +
 	"\x06sender\x18\x02 \x01(\v2\x1a.innkeeper.brand.v1.SenderR\x06sender\x12\x1a\n" +
 	"\bpassword\x18\x03 \x01(\tR\bpassword\"D\n" +
 	"\x11SetSenderResponse\x12/\n" +
-	"\x05brand\x18\x01 \x01(\v2\x19.innkeeper.brand.v1.BrandR\x05brand\"0\n" +
+	"\x05brand\x18\x01 \x01(\v2\x19.innkeeper.brand.v1.BrandR\x05brand\"W\n" +
 	"\x18LookAtNameServersRequest\x12\x14\n" +
-	"\x05names\x18\x01 \x03(\tR\x05names\"S\n" +
+	"\x05names\x18\x01 \x03(\tR\x05names\x12%\n" +
+	"\vreseller_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\x14R\n" +
+	"resellerId\"S\n" +
 	"\x19LookAtNameServersResponse\x126\n" +
 	"\x05names\x18\x01 \x03(\v2 .innkeeper.hosting.v1.NameServerR\x05names\"C\n" +
 	"\x15SetNameServersRequest\x12\x14\n" +
-	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\x02id\x12\x14\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x16R\x02id\x12\x14\n" +
 	"\x05names\x18\x02 \x03(\tR\x05names\"I\n" +
 	"\x16SetNameServersResponse\x12/\n" +
 	"\x05brand\x18\x01 \x01(\v2\x19.innkeeper.brand.v1.BrandR\x05brand\";\n" +
@@ -2200,11 +2287,11 @@ const file_innkeeper_brand_v1_brand_proto_rawDesc = "" +
 	"\x10OpenShopResponse\x12/\n" +
 	"\x05brand\x18\x01 \x01(\v2\x19.innkeeper.brand.v1.BrandR\x05brand\"'\n" +
 	"\x0fSendTestRequest\x12\x14\n" +
-	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\x02id\",\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x16R\x02id\",\n" +
 	"\x10SendTestResponse\x12\x18\n" +
 	"\aaddress\x18\x01 \x01(\tR\aaddress\"*\n" +
 	"\x12LookAtBrandRequest\x12\x14\n" +
-	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\x02id\"F\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x16R\x02id\"F\n" +
 	"\x13LookAtBrandResponse\x12/\n" +
 	"\x05brand\x18\x01 \x01(\v2\x19.innkeeper.brand.v1.BrandR\x05brand\"]\n" +
 	"\x13GiveCustomerRequest\x12%\n" +
@@ -2217,23 +2304,23 @@ const file_innkeeper_brand_v1_brand_proto_rawDesc = "" +
 	"\x18PICTURE_KIND_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11PICTURE_KIND_LOGO\x10\x01\x12\x1a\n" +
 	"\x16PICTURE_KIND_LOGO_DARK\x10\x02\x12\x15\n" +
-	"\x11PICTURE_KIND_ICON\x10\x032\xe3\f\n" +
-	"\fBrandService\x12r\n" +
+	"\x11PICTURE_KIND_ICON\x10\x032\x94\r\n" +
+	"\fBrandService\x12v\n" +
 	"\n" +
-	"ListBrands\x12%.innkeeper.brand.v1.ListBrandsRequest\x1a&.innkeeper.brand.v1.ListBrandsResponse\"\x15\xd2\xf3\x18\x0ecustomers.read\x90\x02\x01\x12u\n" +
-	"\vCreateBrand\x12&.innkeeper.brand.v1.CreateBrandRequest\x1a'.innkeeper.brand.v1.CreateBrandResponse\"\x15\xd2\xf3\x18\rbrands.manage\xd8\xf3\x18\x01\x12u\n" +
-	"\vChangeBrand\x12&.innkeeper.brand.v1.ChangeBrandRequest\x1a'.innkeeper.brand.v1.ChangeBrandResponse\"\x15\xd2\xf3\x18\rbrands.manage\xd8\xf3\x18\x01\x12u\n" +
-	"\vRemoveBrand\x12&.innkeeper.brand.v1.RemoveBrandRequest\x1a'.innkeeper.brand.v1.RemoveBrandResponse\"\x15\xd2\xf3\x18\rbrands.manage\xd8\xf3\x18\x01\x12k\n" +
-	"\bTryColor\x12#.innkeeper.brand.v1.TryColorRequest\x1a$.innkeeper.brand.v1.TryColorResponse\"\x14\xd2\xf3\x18\rbrands.manage\x90\x02\x01\x12e\n" +
-	"\aSetLook\x12\".innkeeper.brand.v1.SetLookRequest\x1a#.innkeeper.brand.v1.SetLookResponse\"\x11\xd2\xf3\x18\rbrands.manage\x12n\n" +
+	"ListBrands\x12%.innkeeper.brand.v1.ListBrandsRequest\x1a&.innkeeper.brand.v1.ListBrandsResponse\"\x19\xd2\xf3\x18\x0ecustomers.read\xf0\xf3\x18\x01\x90\x02\x01\x12y\n" +
+	"\vCreateBrand\x12&.innkeeper.brand.v1.CreateBrandRequest\x1a'.innkeeper.brand.v1.CreateBrandResponse\"\x19\xd2\xf3\x18\rbrands.manage\xd8\xf3\x18\x01\xf0\xf3\x18\x01\x12y\n" +
+	"\vChangeBrand\x12&.innkeeper.brand.v1.ChangeBrandRequest\x1a'.innkeeper.brand.v1.ChangeBrandResponse\"\x19\xd2\xf3\x18\rbrands.manage\xd8\xf3\x18\x01\xf0\xf3\x18\x01\x12y\n" +
+	"\vRemoveBrand\x12&.innkeeper.brand.v1.RemoveBrandRequest\x1a'.innkeeper.brand.v1.RemoveBrandResponse\"\x19\xd2\xf3\x18\rbrands.manage\xd8\xf3\x18\x01\xf0\xf3\x18\x01\x12o\n" +
+	"\bTryColor\x12#.innkeeper.brand.v1.TryColorRequest\x1a$.innkeeper.brand.v1.TryColorResponse\"\x18\xd2\xf3\x18\rbrands.manage\xf0\xf3\x18\x01\x90\x02\x01\x12i\n" +
+	"\aSetLook\x12\".innkeeper.brand.v1.SetLookRequest\x1a#.innkeeper.brand.v1.SetLookResponse\"\x15\xd2\xf3\x18\rbrands.manage\xf0\xf3\x18\x01\x12r\n" +
 	"\n" +
-	"SetPicture\x12%.innkeeper.brand.v1.SetPictureRequest\x1a&.innkeeper.brand.v1.SetPictureResponse\"\x11\xd2\xf3\x18\rbrands.manage\x12o\n" +
-	"\tSetSender\x12$.innkeeper.brand.v1.SetSenderRequest\x1a%.innkeeper.brand.v1.SetSenderResponse\"\x15\xd2\xf3\x18\rbrands.manage\xd8\xf3\x18\x01\x12\x83\x01\n" +
-	"\x11LookAtNameServers\x12,.innkeeper.brand.v1.LookAtNameServersRequest\x1a-.innkeeper.brand.v1.LookAtNameServersResponse\"\x11\xd2\xf3\x18\rbrands.manage\x12~\n" +
-	"\x0eSetNameServers\x12).innkeeper.brand.v1.SetNameServersRequest\x1a*.innkeeper.brand.v1.SetNameServersResponse\"\x15\xd2\xf3\x18\rbrands.manage\xd8\xf3\x18\x01\x12h\n" +
-	"\bOpenShop\x12#.innkeeper.brand.v1.OpenShopRequest\x1a$.innkeeper.brand.v1.OpenShopResponse\"\x11\xd2\xf3\x18\rbrands.manage\x12h\n" +
-	"\bSendTest\x12#.innkeeper.brand.v1.SendTestRequest\x1a$.innkeeper.brand.v1.SendTestResponse\"\x11\xd2\xf3\x18\rbrands.manage\x12q\n" +
-	"\vLookAtBrand\x12&.innkeeper.brand.v1.LookAtBrandRequest\x1a'.innkeeper.brand.v1.LookAtBrandResponse\"\x11\xd2\xf3\x18\rbrands.manage\x12x\n" +
+	"SetPicture\x12%.innkeeper.brand.v1.SetPictureRequest\x1a&.innkeeper.brand.v1.SetPictureResponse\"\x15\xd2\xf3\x18\rbrands.manage\xf0\xf3\x18\x01\x12s\n" +
+	"\tSetSender\x12$.innkeeper.brand.v1.SetSenderRequest\x1a%.innkeeper.brand.v1.SetSenderResponse\"\x19\xd2\xf3\x18\rbrands.manage\xd8\xf3\x18\x01\xf0\xf3\x18\x01\x12\x87\x01\n" +
+	"\x11LookAtNameServers\x12,.innkeeper.brand.v1.LookAtNameServersRequest\x1a-.innkeeper.brand.v1.LookAtNameServersResponse\"\x15\xd2\xf3\x18\rbrands.manage\xf0\xf3\x18\x01\x12\x82\x01\n" +
+	"\x0eSetNameServers\x12).innkeeper.brand.v1.SetNameServersRequest\x1a*.innkeeper.brand.v1.SetNameServersResponse\"\x19\xd2\xf3\x18\rbrands.manage\xd8\xf3\x18\x01\xf0\xf3\x18\x01\x12h\n" +
+	"\bOpenShop\x12#.innkeeper.brand.v1.OpenShopRequest\x1a$.innkeeper.brand.v1.OpenShopResponse\"\x11\xd2\xf3\x18\rbrands.manage\x12l\n" +
+	"\bSendTest\x12#.innkeeper.brand.v1.SendTestRequest\x1a$.innkeeper.brand.v1.SendTestResponse\"\x15\xd2\xf3\x18\rbrands.manage\xf0\xf3\x18\x01\x12u\n" +
+	"\vLookAtBrand\x12&.innkeeper.brand.v1.LookAtBrandRequest\x1a'.innkeeper.brand.v1.LookAtBrandResponse\"\x15\xd2\xf3\x18\rbrands.manage\xf0\xf3\x18\x01\x12x\n" +
 	"\fGiveCustomer\x12'.innkeeper.brand.v1.GiveCustomerRequest\x1a(.innkeeper.brand.v1.GiveCustomerResponse\"\x15\xd2\xf3\x18\rbrands.manage\xd8\xf3\x18\x01B\xd3\x01\n" +
 	"\x16com.innkeeper.brand.v1B\n" +
 	"BrandProtoP\x01ZCgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/brand/v1;brandv1\xa2\x02\x03IBX\xaa\x02\x12Innkeeper.Brand.V1\xca\x02\x12Innkeeper\\Brand\\V1\xe2\x02\x1eInnkeeper\\Brand\\V1\\GPBMetadata\xea\x02\x14Innkeeper::Brand::V1b\x06proto3"
@@ -2305,53 +2392,54 @@ var file_innkeeper_brand_v1_brand_proto_depIdxs = []int32{
 	4,  // 9: innkeeper.brand.v1.Face.icon:type_name -> innkeeper.brand.v1.Picture
 	1,  // 10: innkeeper.brand.v1.ListBrandsResponse.brands:type_name -> innkeeper.brand.v1.Brand
 	1,  // 11: innkeeper.brand.v1.CreateBrandResponse.brand:type_name -> innkeeper.brand.v1.Brand
-	1,  // 12: innkeeper.brand.v1.ChangeBrandResponse.brand:type_name -> innkeeper.brand.v1.Brand
-	6,  // 13: innkeeper.brand.v1.ChangeBrandResponse.new_passkeys:type_name -> innkeeper.brand.v1.NewPasskeys
-	5,  // 14: innkeeper.brand.v1.TryColorResponse.light:type_name -> innkeeper.brand.v1.Colors
-	5,  // 15: innkeeper.brand.v1.TryColorResponse.dark:type_name -> innkeeper.brand.v1.Colors
-	1,  // 16: innkeeper.brand.v1.SetLookResponse.brand:type_name -> innkeeper.brand.v1.Brand
-	0,  // 17: innkeeper.brand.v1.SetPictureRequest.kind:type_name -> innkeeper.brand.v1.PictureKind
-	1,  // 18: innkeeper.brand.v1.SetPictureResponse.brand:type_name -> innkeeper.brand.v1.Brand
-	2,  // 19: innkeeper.brand.v1.SetSenderRequest.sender:type_name -> innkeeper.brand.v1.Sender
-	1,  // 20: innkeeper.brand.v1.SetSenderResponse.brand:type_name -> innkeeper.brand.v1.Brand
-	37, // 21: innkeeper.brand.v1.LookAtNameServersResponse.names:type_name -> innkeeper.hosting.v1.NameServer
-	1,  // 22: innkeeper.brand.v1.SetNameServersResponse.brand:type_name -> innkeeper.brand.v1.Brand
-	1,  // 23: innkeeper.brand.v1.OpenShopResponse.brand:type_name -> innkeeper.brand.v1.Brand
-	1,  // 24: innkeeper.brand.v1.LookAtBrandResponse.brand:type_name -> innkeeper.brand.v1.Brand
-	6,  // 25: innkeeper.brand.v1.GiveCustomerResponse.new_passkeys:type_name -> innkeeper.brand.v1.NewPasskeys
-	7,  // 26: innkeeper.brand.v1.BrandService.ListBrands:input_type -> innkeeper.brand.v1.ListBrandsRequest
-	9,  // 27: innkeeper.brand.v1.BrandService.CreateBrand:input_type -> innkeeper.brand.v1.CreateBrandRequest
-	11, // 28: innkeeper.brand.v1.BrandService.ChangeBrand:input_type -> innkeeper.brand.v1.ChangeBrandRequest
-	13, // 29: innkeeper.brand.v1.BrandService.RemoveBrand:input_type -> innkeeper.brand.v1.RemoveBrandRequest
-	15, // 30: innkeeper.brand.v1.BrandService.TryColor:input_type -> innkeeper.brand.v1.TryColorRequest
-	17, // 31: innkeeper.brand.v1.BrandService.SetLook:input_type -> innkeeper.brand.v1.SetLookRequest
-	19, // 32: innkeeper.brand.v1.BrandService.SetPicture:input_type -> innkeeper.brand.v1.SetPictureRequest
-	21, // 33: innkeeper.brand.v1.BrandService.SetSender:input_type -> innkeeper.brand.v1.SetSenderRequest
-	23, // 34: innkeeper.brand.v1.BrandService.LookAtNameServers:input_type -> innkeeper.brand.v1.LookAtNameServersRequest
-	25, // 35: innkeeper.brand.v1.BrandService.SetNameServers:input_type -> innkeeper.brand.v1.SetNameServersRequest
-	27, // 36: innkeeper.brand.v1.BrandService.OpenShop:input_type -> innkeeper.brand.v1.OpenShopRequest
-	29, // 37: innkeeper.brand.v1.BrandService.SendTest:input_type -> innkeeper.brand.v1.SendTestRequest
-	31, // 38: innkeeper.brand.v1.BrandService.LookAtBrand:input_type -> innkeeper.brand.v1.LookAtBrandRequest
-	33, // 39: innkeeper.brand.v1.BrandService.GiveCustomer:input_type -> innkeeper.brand.v1.GiveCustomerRequest
-	8,  // 40: innkeeper.brand.v1.BrandService.ListBrands:output_type -> innkeeper.brand.v1.ListBrandsResponse
-	10, // 41: innkeeper.brand.v1.BrandService.CreateBrand:output_type -> innkeeper.brand.v1.CreateBrandResponse
-	12, // 42: innkeeper.brand.v1.BrandService.ChangeBrand:output_type -> innkeeper.brand.v1.ChangeBrandResponse
-	14, // 43: innkeeper.brand.v1.BrandService.RemoveBrand:output_type -> innkeeper.brand.v1.RemoveBrandResponse
-	16, // 44: innkeeper.brand.v1.BrandService.TryColor:output_type -> innkeeper.brand.v1.TryColorResponse
-	18, // 45: innkeeper.brand.v1.BrandService.SetLook:output_type -> innkeeper.brand.v1.SetLookResponse
-	20, // 46: innkeeper.brand.v1.BrandService.SetPicture:output_type -> innkeeper.brand.v1.SetPictureResponse
-	22, // 47: innkeeper.brand.v1.BrandService.SetSender:output_type -> innkeeper.brand.v1.SetSenderResponse
-	24, // 48: innkeeper.brand.v1.BrandService.LookAtNameServers:output_type -> innkeeper.brand.v1.LookAtNameServersResponse
-	26, // 49: innkeeper.brand.v1.BrandService.SetNameServers:output_type -> innkeeper.brand.v1.SetNameServersResponse
-	28, // 50: innkeeper.brand.v1.BrandService.OpenShop:output_type -> innkeeper.brand.v1.OpenShopResponse
-	30, // 51: innkeeper.brand.v1.BrandService.SendTest:output_type -> innkeeper.brand.v1.SendTestResponse
-	32, // 52: innkeeper.brand.v1.BrandService.LookAtBrand:output_type -> innkeeper.brand.v1.LookAtBrandResponse
-	34, // 53: innkeeper.brand.v1.BrandService.GiveCustomer:output_type -> innkeeper.brand.v1.GiveCustomerResponse
-	40, // [40:54] is the sub-list for method output_type
-	26, // [26:40] is the sub-list for method input_type
-	26, // [26:26] is the sub-list for extension type_name
-	26, // [26:26] is the sub-list for extension extendee
-	0,  // [0:26] is the sub-list for field type_name
+	6,  // 12: innkeeper.brand.v1.CreateBrandResponse.new_passkeys:type_name -> innkeeper.brand.v1.NewPasskeys
+	1,  // 13: innkeeper.brand.v1.ChangeBrandResponse.brand:type_name -> innkeeper.brand.v1.Brand
+	6,  // 14: innkeeper.brand.v1.ChangeBrandResponse.new_passkeys:type_name -> innkeeper.brand.v1.NewPasskeys
+	5,  // 15: innkeeper.brand.v1.TryColorResponse.light:type_name -> innkeeper.brand.v1.Colors
+	5,  // 16: innkeeper.brand.v1.TryColorResponse.dark:type_name -> innkeeper.brand.v1.Colors
+	1,  // 17: innkeeper.brand.v1.SetLookResponse.brand:type_name -> innkeeper.brand.v1.Brand
+	0,  // 18: innkeeper.brand.v1.SetPictureRequest.kind:type_name -> innkeeper.brand.v1.PictureKind
+	1,  // 19: innkeeper.brand.v1.SetPictureResponse.brand:type_name -> innkeeper.brand.v1.Brand
+	2,  // 20: innkeeper.brand.v1.SetSenderRequest.sender:type_name -> innkeeper.brand.v1.Sender
+	1,  // 21: innkeeper.brand.v1.SetSenderResponse.brand:type_name -> innkeeper.brand.v1.Brand
+	37, // 22: innkeeper.brand.v1.LookAtNameServersResponse.names:type_name -> innkeeper.hosting.v1.NameServer
+	1,  // 23: innkeeper.brand.v1.SetNameServersResponse.brand:type_name -> innkeeper.brand.v1.Brand
+	1,  // 24: innkeeper.brand.v1.OpenShopResponse.brand:type_name -> innkeeper.brand.v1.Brand
+	1,  // 25: innkeeper.brand.v1.LookAtBrandResponse.brand:type_name -> innkeeper.brand.v1.Brand
+	6,  // 26: innkeeper.brand.v1.GiveCustomerResponse.new_passkeys:type_name -> innkeeper.brand.v1.NewPasskeys
+	7,  // 27: innkeeper.brand.v1.BrandService.ListBrands:input_type -> innkeeper.brand.v1.ListBrandsRequest
+	9,  // 28: innkeeper.brand.v1.BrandService.CreateBrand:input_type -> innkeeper.brand.v1.CreateBrandRequest
+	11, // 29: innkeeper.brand.v1.BrandService.ChangeBrand:input_type -> innkeeper.brand.v1.ChangeBrandRequest
+	13, // 30: innkeeper.brand.v1.BrandService.RemoveBrand:input_type -> innkeeper.brand.v1.RemoveBrandRequest
+	15, // 31: innkeeper.brand.v1.BrandService.TryColor:input_type -> innkeeper.brand.v1.TryColorRequest
+	17, // 32: innkeeper.brand.v1.BrandService.SetLook:input_type -> innkeeper.brand.v1.SetLookRequest
+	19, // 33: innkeeper.brand.v1.BrandService.SetPicture:input_type -> innkeeper.brand.v1.SetPictureRequest
+	21, // 34: innkeeper.brand.v1.BrandService.SetSender:input_type -> innkeeper.brand.v1.SetSenderRequest
+	23, // 35: innkeeper.brand.v1.BrandService.LookAtNameServers:input_type -> innkeeper.brand.v1.LookAtNameServersRequest
+	25, // 36: innkeeper.brand.v1.BrandService.SetNameServers:input_type -> innkeeper.brand.v1.SetNameServersRequest
+	27, // 37: innkeeper.brand.v1.BrandService.OpenShop:input_type -> innkeeper.brand.v1.OpenShopRequest
+	29, // 38: innkeeper.brand.v1.BrandService.SendTest:input_type -> innkeeper.brand.v1.SendTestRequest
+	31, // 39: innkeeper.brand.v1.BrandService.LookAtBrand:input_type -> innkeeper.brand.v1.LookAtBrandRequest
+	33, // 40: innkeeper.brand.v1.BrandService.GiveCustomer:input_type -> innkeeper.brand.v1.GiveCustomerRequest
+	8,  // 41: innkeeper.brand.v1.BrandService.ListBrands:output_type -> innkeeper.brand.v1.ListBrandsResponse
+	10, // 42: innkeeper.brand.v1.BrandService.CreateBrand:output_type -> innkeeper.brand.v1.CreateBrandResponse
+	12, // 43: innkeeper.brand.v1.BrandService.ChangeBrand:output_type -> innkeeper.brand.v1.ChangeBrandResponse
+	14, // 44: innkeeper.brand.v1.BrandService.RemoveBrand:output_type -> innkeeper.brand.v1.RemoveBrandResponse
+	16, // 45: innkeeper.brand.v1.BrandService.TryColor:output_type -> innkeeper.brand.v1.TryColorResponse
+	18, // 46: innkeeper.brand.v1.BrandService.SetLook:output_type -> innkeeper.brand.v1.SetLookResponse
+	20, // 47: innkeeper.brand.v1.BrandService.SetPicture:output_type -> innkeeper.brand.v1.SetPictureResponse
+	22, // 48: innkeeper.brand.v1.BrandService.SetSender:output_type -> innkeeper.brand.v1.SetSenderResponse
+	24, // 49: innkeeper.brand.v1.BrandService.LookAtNameServers:output_type -> innkeeper.brand.v1.LookAtNameServersResponse
+	26, // 50: innkeeper.brand.v1.BrandService.SetNameServers:output_type -> innkeeper.brand.v1.SetNameServersResponse
+	28, // 51: innkeeper.brand.v1.BrandService.OpenShop:output_type -> innkeeper.brand.v1.OpenShopResponse
+	30, // 52: innkeeper.brand.v1.BrandService.SendTest:output_type -> innkeeper.brand.v1.SendTestResponse
+	32, // 53: innkeeper.brand.v1.BrandService.LookAtBrand:output_type -> innkeeper.brand.v1.LookAtBrandResponse
+	34, // 54: innkeeper.brand.v1.BrandService.GiveCustomer:output_type -> innkeeper.brand.v1.GiveCustomerResponse
+	41, // [41:55] is the sub-list for method output_type
+	27, // [27:41] is the sub-list for method input_type
+	27, // [27:27] is the sub-list for extension type_name
+	27, // [27:27] is the sub-list for extension extendee
+	0,  // [0:27] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_brand_v1_brand_proto_init() }

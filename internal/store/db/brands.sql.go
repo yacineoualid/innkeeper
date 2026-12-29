@@ -304,12 +304,26 @@ func (q *Queries) FailedForBrand(ctx context.Context, arg FailedForBrandParams) 
 }
 
 const getBrandSender = `-- name: GetBrandSender :one
-SELECT brand_id, address, host, port, username, password_sealed, sent_at, problem, failed_at, updated_at FROM brand_senders WHERE brand_id = $1
+SELECT s.brand_id, s.address, s.host, s.port, s.username, s.password_sealed, s.sent_at, s.problem, s.failed_at, s.updated_at, b.reseller_id FROM brand_senders s JOIN brands b ON b.id = s.brand_id WHERE s.brand_id = $1
 `
 
-func (q *Queries) GetBrandSender(ctx context.Context, brandID uuid.UUID) (BrandSender, error) {
+type GetBrandSenderRow struct {
+	BrandID        uuid.UUID
+	Address        string
+	Host           string
+	Port           int32
+	Username       string
+	PasswordSealed []byte
+	SentAt         *time.Time
+	Problem        string
+	FailedAt       *time.Time
+	UpdatedAt      time.Time
+	ResellerID     *uuid.UUID
+}
+
+func (q *Queries) GetBrandSender(ctx context.Context, brandID uuid.UUID) (GetBrandSenderRow, error) {
 	row := q.db.QueryRow(ctx, getBrandSender, brandID)
-	var i BrandSender
+	var i GetBrandSenderRow
 	err := row.Scan(
 		&i.BrandID,
 		&i.Address,
@@ -321,6 +335,7 @@ func (q *Queries) GetBrandSender(ctx context.Context, brandID uuid.UUID) (BrandS
 		&i.Problem,
 		&i.FailedAt,
 		&i.UpdatedAt,
+		&i.ResellerID,
 	)
 	return i, err
 }
@@ -364,14 +379,15 @@ func (q *Queries) HandRolesOver(ctx context.Context, arg HandRolesOverParams) er
 }
 
 const insertBrand = `-- name: InsertBrand :one
-INSERT INTO brands (name, host, email, created_at, updated_at) VALUES ($1, $2::text, $3, $4, $4) RETURNING id
+INSERT INTO brands (name, host, email, reseller_id, created_at, updated_at) VALUES ($1, $2::text, $3, $4, $5, $5) RETURNING id
 `
 
 type InsertBrandParams struct {
-	Name  string
-	Host  string
-	Email string
-	Now   time.Time
+	Name       string
+	Host       string
+	Email      string
+	ResellerID *uuid.UUID
+	Now        time.Time
 }
 
 func (q *Queries) InsertBrand(ctx context.Context, arg InsertBrandParams) (uuid.UUID, error) {
@@ -379,6 +395,7 @@ func (q *Queries) InsertBrand(ctx context.Context, arg InsertBrandParams) (uuid.
 		arg.Name,
 		arg.Host,
 		arg.Email,
+		arg.ResellerID,
 		arg.Now,
 	)
 	var id uuid.UUID
@@ -387,7 +404,7 @@ func (q *Queries) InsertBrand(ctx context.Context, arg InsertBrandParams) (uuid.
 }
 
 const knownBrands = `-- name: KnownBrands :many
-SELECT b.id, b.host, b.email, b.color, b.says_innkeeper, b.shop_open,
+SELECT b.id, b.host, b.email, b.color, b.says_innkeeper, b.shop_open, b.reseller_id,
     coalesce(nullif(b.name, ''), CASE WHEN b.host IS NULL THEN (SELECT coalesce(nullif(s.trade_name, ''), s.legal_name) FROM sellers s ORDER BY s.created_at, s.id LIMIT 1) END, '')::text AS name
 FROM brands b WHERE b.removed_at IS NULL ORDER BY b.host IS NOT NULL, lower(b.name), b.id
 `
@@ -399,6 +416,7 @@ type KnownBrandsRow struct {
 	Color         string
 	SaysInnkeeper bool
 	ShopOpen      bool
+	ResellerID    *uuid.UUID
 	Name          string
 }
 
@@ -419,6 +437,7 @@ func (q *Queries) KnownBrands(ctx context.Context) ([]KnownBrandsRow, error) {
 			&i.Color,
 			&i.SaysInnkeeper,
 			&i.ShopOpen,
+			&i.ResellerID,
 			&i.Name,
 		); err != nil {
 			return nil, err
@@ -433,7 +452,8 @@ func (q *Queries) KnownBrands(ctx context.Context) ([]KnownBrandsRow, error) {
 
 const listBrands = `-- name: ListBrands :many
 
-SELECT b.id, b.host, b.email, b.leads_here, b.found, b.problem, b.looked_at, b.created_at, b.updated_at, b.name_servers, b.shop_open,
+SELECT b.id, b.host, b.email, b.leads_here, b.found, b.problem, b.looked_at, b.created_at, b.updated_at, b.name_servers, b.shop_open, b.reseller_id,
+    coalesce((SELECT o.name FROM organizations o WHERE o.id = b.reseller_id), '')::text AS reseller_name,
     coalesce(nullif(b.name, ''), CASE WHEN b.host IS NULL THEN (SELECT coalesce(nullif(s.trade_name, ''), s.legal_name) FROM sellers s ORDER BY s.created_at, s.id LIMIT 1) END, '')::text AS name,
     b.name AS own_name,
     (SELECT count(*) FROM organizations o WHERE o.brand_id = b.id AND o.kind = 'customer')::integer AS customers,
@@ -442,21 +462,23 @@ FROM brands b WHERE b.removed_at IS NULL ORDER BY b.host IS NOT NULL, lower(b.na
 `
 
 type ListBrandsRow struct {
-	ID          uuid.UUID
-	Host        *string
-	Email       string
-	LeadsHere   bool
-	Found       []string
-	Problem     string
-	LookedAt    *time.Time
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
-	NameServers []string
-	ShopOpen    bool
-	Name        string
-	OwnName     string
-	Customers   int32
-	People      int32
+	ID           uuid.UUID
+	Host         *string
+	Email        string
+	LeadsHere    bool
+	Found        []string
+	Problem      string
+	LookedAt     *time.Time
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	NameServers  []string
+	ShopOpen     bool
+	ResellerID   *uuid.UUID
+	ResellerName string
+	Name         string
+	OwnName      string
+	Customers    int32
+	People       int32
 }
 
 // SPDX-License-Identifier: AGPL-3.0-only
@@ -483,6 +505,8 @@ func (q *Queries) ListBrands(ctx context.Context) ([]ListBrandsRow, error) {
 			&i.UpdatedAt,
 			&i.NameServers,
 			&i.ShopOpen,
+			&i.ResellerID,
+			&i.ResellerName,
 			&i.Name,
 			&i.OwnName,
 			&i.Customers,
@@ -499,7 +523,7 @@ func (q *Queries) ListBrands(ctx context.Context) ([]ListBrandsRow, error) {
 }
 
 const lockBrand = `-- name: LockBrand :one
-SELECT id, name, host, email, leads_here, found, problem, looked_at, created_at, updated_at, removed_at, color, says_innkeeper, name_servers, shop_open FROM brands WHERE id = $1 AND removed_at IS NULL FOR UPDATE
+SELECT id, name, host, email, leads_here, found, problem, looked_at, created_at, updated_at, removed_at, color, says_innkeeper, name_servers, shop_open, reseller_id FROM brands WHERE id = $1 AND removed_at IS NULL FOR UPDATE
 `
 
 func (q *Queries) LockBrand(ctx context.Context, id uuid.UUID) (Brand, error) {
@@ -521,6 +545,7 @@ func (q *Queries) LockBrand(ctx context.Context, id uuid.UUID) (Brand, error) {
 		&i.SaysInnkeeper,
 		&i.NameServers,
 		&i.ShopOpen,
+		&i.ResellerID,
 	)
 	return i, err
 }
@@ -673,6 +698,18 @@ type RemoveBrandParams struct {
 func (q *Queries) RemoveBrand(ctx context.Context, arg RemoveBrandParams) error {
 	_, err := q.db.Exec(ctx, removeBrand, arg.Now, arg.ID)
 	return err
+}
+
+const resellerOfBrand = `-- name: ResellerOfBrand :one
+SELECT reseller_id FROM brands WHERE id = $1 AND removed_at IS NULL
+`
+
+// Whose brand it is; NULL for the host's.
+func (q *Queries) ResellerOfBrand(ctx context.Context, id uuid.UUID) (*uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, resellerOfBrand, id)
+	var reseller_id *uuid.UUID
+	err := row.Scan(&reseller_id)
+	return reseller_id, err
 }
 
 const sentForBrand = `-- name: SentForBrand :exec
@@ -841,6 +878,24 @@ func (q *Queries) SetPicture(ctx context.Context, arg SetPictureParams) (uuid.UU
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
+}
+
+const takeIdlePeopleAlong = `-- name: TakeIdlePeopleAlong :exec
+UPDATE users u SET brand_id = $1 WHERE u.brand_id = $2 AND NOT u.program
+    AND NOT EXISTS (SELECT 1 FROM memberships m WHERE m.user_id = u.id) AND NOT EXISTS (SELECT 1 FROM project_members p WHERE p.user_id = u.id)
+    AND NOT EXISTS (SELECT 1 FROM users o WHERE o.brand_id = $1 AND lower(o.email) = lower(u.email))
+`
+
+type TakeIdlePeopleAlongParams struct {
+	ToBrand uuid.UUID
+	BrandID uuid.UUID
+}
+
+// Whoever has an account in a brand, and no role any more, goes to another one with the customers who had
+// it, unless the same address is there already.
+func (q *Queries) TakeIdlePeopleAlong(ctx context.Context, arg TakeIdlePeopleAlongParams) error {
+	_, err := q.db.Exec(ctx, takeIdlePeopleAlong, arg.ToBrand, arg.BrandID)
+	return err
 }
 
 const touchSuspendedOfBrand = `-- name: TouchSuspendedOfBrand :many

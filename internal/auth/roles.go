@@ -232,6 +232,7 @@ var resellerPermissions = map[string][]string{
 	CustomerOwner: {
 		PermHostingRead, PermHostingManage, PermBackupsTake, PermProjectsRead, PermProjectsManage, PermProjectsMake,
 		PermCustomersRead, PermCustomersManage, PermPeopleRead, PermPeopleManage, PermPlansRead, PermPlansManage,
+		PermBrandsManage,
 	},
 	CustomerMember: {
 		PermHostingRead, PermHostingManage, PermBackupsTake, PermProjectsRead, PermProjectsManage, PermProjectsMake,

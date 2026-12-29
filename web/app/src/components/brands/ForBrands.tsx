@@ -2,13 +2,13 @@
 
 import type { Brand } from "@innkeeper/api";
 import { Checkbox } from "@innkeeper/ui";
-import { useBrands } from "./CustomerBrand.tsx";
+import { useAllBrands } from "./CustomerBrand.tsx";
 
 const called = (b?: Brand) => b?.name || "Your own";
 
 /** For which brands something is, in a few words; undefined if there is only one, or if it is for all. */
 export function useForBrands(): (ids: string[]) => string | undefined {
-  const brands = useBrands();
+  const brands = useAllBrands();
   return (ids) =>
     brands && ids.length > 0
       ? `for ${ids.map((id) => (brands.some((b) => b.id === id) ? called(brands.find((b) => b.id === id)) : "a brand that is gone")).join(" and ")}`
@@ -28,7 +28,7 @@ export function ForBrands({
   onChange: (ids: string[]) => void;
   disabled?: boolean;
 }) {
-  const brands = useBrands();
+  const brands = useAllBrands();
   if (!brands) return null;
   // One that was taken away stays in the list until somebody takes it out.
   const gone = value.filter((id) => !brands.some((b) => b.id === id));
