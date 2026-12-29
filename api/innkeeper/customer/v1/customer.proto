@@ -159,6 +159,8 @@ message Customer {
   repeated string owners = 6;
   // Until when it is new. Unset for one whom the host knows.
   google.protobuf.Timestamp new_until = 7;
+  // The brand by which it knows the host (ADR-0067).
+  string brand_id = 8;
 }
 
 message SetCustomerKnownRequest {
@@ -181,6 +183,8 @@ message CreateCustomerRequest {
   string name = 1;
   // The address of its first owner, who gets an invitation.
   string owner_email = 2;
+  // The brand by which it is to know the host; empty for the first.
+  string brand_id = 3 [(innkeeper.options.v1.names) = NAMES_STAFF];
 }
 
 message CreateCustomerResponse {

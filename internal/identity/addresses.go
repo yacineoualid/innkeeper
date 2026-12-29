@@ -15,6 +15,7 @@ import (
 
 	identityv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/identity/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
+	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
@@ -159,7 +160,7 @@ func (s *Service) linkOf(ctx context.Context, q *db.Queries, user uuid.UUID, has
 	if err == nil || !store.IsNotFound(err) {
 		return "", errors.Join(err, errBadAddressLink) // there is a newer one
 	}
-	inv, err := q.InvitationToConfirm(ctx, db.InvitationToConfirmParams{TokenHash: hash, Now: now})
+	inv, err := q.InvitationToConfirm(ctx, db.InvitationToConfirmParams{TokenHash: hash, BrandID: brands.Here(ctx).ID, Now: now})
 	switch {
 	case store.IsNotFound(err):
 		return "", errBadAddressLink
@@ -256,7 +257,11 @@ func (b *BackIn) addressEmail(ctx context.Context, e jobs.Event, id uuid.UUID) e
 		if err != nil {
 			return err
 		}
-		return b.mail.Send(ctx, e.Data[AddressBefore], w.changedSubject, fmt.Sprintf(w.changed, b.url, u.Email))
+		at, err := b.brands.Get(ctx, q, u.BrandID)
+		if err != nil {
+			return err
+		}
+		return b.mail.Send(ctx, e.Data[AddressBefore], w.changedSubject, fmt.Sprintf(w.changed, at.URL, u.Email))
 	}
 	r, err := q.GetAddressRequest(ctx, id)
 	if store.IsNotFound(err) || err == nil && b.now().Sub(r.CreatedAt) >= recoveryLate {
@@ -269,14 +274,19 @@ func (b *BackIn) addressEmail(ctx context.Context, e jobs.Event, id uuid.UUID) e
 	if err != nil {
 		return err
 	}
+	at, err := b.brands.Get(ctx, q, r.BrandID)
+	if err != nil {
+		return err
+	}
+	url := at.URL
 	if r.Taken {
-		return b.mail.Send(ctx, r.Email, w.subject, fmt.Sprintf(w.taken, b.url))
+		return b.mail.Send(ctx, r.Email, w.subject, fmt.Sprintf(w.taken, url))
 	}
 	token, hash := NewToken()
 	if err := q.SetAddressToken(ctx, db.SetAddressTokenParams{ID: id, TokenHash: hash}); err != nil {
 		return err
 	}
-	return b.mail.Send(ctx, r.Email, w.subject, fmt.Sprintf(w.link, b.url, r.CreatedAt.Add(AddressLinkTTL).UTC().Format("2006-01-02, 15:04 UTC"), b.url+"/confirm?language="+w.language+"#token="+token))
+	return b.mail.Send(ctx, r.Email, w.subject, fmt.Sprintf(w.link, url, r.CreatedAt.Add(AddressLinkTTL).UTC().Format("2006-01-02, 15:04 UTC"), url+"/confirm?language="+w.language+"#token="+token))
 }
 
 // wordsFor are the words for somebody: in the language of their bills, if they get any.

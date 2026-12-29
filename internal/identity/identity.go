@@ -5,6 +5,7 @@
 package identity
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -31,6 +32,7 @@ import (
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/setup/v1/setupv1connect"
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/team/v1/teamv1connect"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -91,6 +93,9 @@ type Config struct {
 	// ID, so passkeys work only on that host. It must use HTTPS, except for
 	// localhost.
 	PublicURL string
+	// Brands are the other addresses of the panel, each with accounts and passkeys of its own
+	// (ADR-0067). Nil for none.
+	Brands *brands.Book
 	// ExtraOrigins are other origins allowed to use passkeys, for example the
 	// web development server http://localhost:5173. They must be on the same
 	// host name as PublicURL or one of its subdomains.
@@ -104,9 +109,11 @@ type Service struct {
 	store     *store.Store
 	log       *slog.Logger
 	now       func() time.Time
-	webauthn  *webauthn.WebAuthn
+	brands    *brands.Book
 	publicURL *url.URL
-	cookie    cookieConfig
+	// origins are those from which passkeys of the first address can be used.
+	origins []string
+	cookie  cookieConfig
 	// backIn sends ways back in by email; nil if nothing does.
 	backIn *BackIn
 }
@@ -125,28 +132,54 @@ func New(s *store.Store, cfg Config, log *slog.Logger) (*Service, error) {
 		}
 		origins = append(origins, origin(u))
 	}
+	now := cfg.Now
+	if now == nil {
+		now = time.Now
+	}
+	book := cfg.Brands
+	if book == nil {
+		book = brands.NewBook(s, public.String(), log)
+	}
+	out := &Service{
+		store:     s,
+		log:       log,
+		now:       now,
+		brands:    book,
+		publicURL: public,
+		origins:   origins,
+		cookie:    newCookieConfig(public.Scheme == "https"),
+	}
+	if _, err := out.webauthnAt(brands.Brand{}); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Brands are those that the service knows: whoever changes them has it know of that (Book.Reload).
+func (s *Service) Brands() *brands.Book { return s.brands }
+
+// webauthn is what passkeys are made for and asked with at the address of a request. A passkey
+// belongs to the name of a host, so that each brand has its own.
+func (s *Service) webauthn(ctx context.Context) (*webauthn.WebAuthn, error) {
+	return s.webauthnAt(brands.Here(ctx))
+}
+
+func (s *Service) webauthnAt(b brands.Brand) (*webauthn.WebAuthn, error) {
+	host, origins := s.publicURL.Hostname(), s.origins
+	if !b.IsFirst() {
+		host, origins = b.Host, []string{b.URL}
+	}
 	timeout := webauthn.TimeoutConfig{Enforce: true, Timeout: CeremonyTTL, TimeoutUVD: CeremonyTTL}
 	wa, err := webauthn.New(&webauthn.Config{
-		RPID:          public.Hostname(),
-		RPDisplayName: "Innkeeper",
+		RPID:          host,
+		RPDisplayName: cmp.Or(b.Name, "Innkeeper"),
 		RPOrigins:     origins,
 		Timeouts:      webauthn.TimeoutsConfig{Login: timeout, Registration: timeout},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("configure passkeys: %w", err)
 	}
-	now := cfg.Now
-	if now == nil {
-		now = time.Now
-	}
-	return &Service{
-		store:     s,
-		log:       log,
-		now:       now,
-		webauthn:  wa,
-		publicURL: public,
-		cookie:    newCookieConfig(public.Scheme == "https"),
-	}, nil
+	return wa, nil
 }
 
 // Wizard answers the setup service's methods for the signed-in part of the
@@ -277,7 +310,11 @@ func checkPasskeyName(raw string) (string, error) {
 // the browser.
 func (s *Service) beginRegistration(ctx context.Context, u *webauthnUser, p db.InsertCeremonyParams) (string, string, error) {
 	opts := append(slices.Clone(registrationOptions), exclusions(u))
-	creation, session, err := s.webauthn.BeginRegistration(u, opts...)
+	wa, err := s.webauthn(ctx)
+	if err != nil {
+		return "", "", s.internal(ctx, "begin passkey registration", err)
+	}
+	creation, session, err := wa.BeginRegistration(u, opts...)
 	if err != nil {
 		return "", "", s.internal(ctx, "begin passkey registration", err)
 	}
@@ -295,7 +332,11 @@ func (s *Service) beginRegistration(ctx context.Context, u *webauthnUser, p db.I
 // finishRegistration verifies the browser's answer to a registration
 // ceremony for u and returns the credential to store.
 func (s *Service) finishRegistration(ctx context.Context, u *webauthnUser, session webauthn.SessionData, parsed *protocol.ParsedCredentialCreationData) (*webauthn.Credential, []byte, error) {
-	credential, err := s.webauthn.CreateCredential(u, session, parsed)
+	wa, err := s.webauthn(ctx)
+	if err != nil {
+		return nil, nil, s.internal(ctx, "verify a new passkey", err)
+	}
+	credential, err := wa.CreateCredential(u, session, parsed)
 	if err != nil {
 		s.log.InfoContext(ctx, "passkey registration rejected", "error", describe(err))
 		return nil, nil, connect.NewError(connect.CodePermissionDenied, "the passkey could not be verified; try again")

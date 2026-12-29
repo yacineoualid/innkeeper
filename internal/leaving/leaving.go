@@ -215,13 +215,17 @@ func (s *Service) DeleteAccount(ctx context.Context, req *identityv1.DeleteAccou
 			}
 			closed = append(closed, c.ID.String())
 		}
+		email, err := q.AddressOnlyTheirs(ctx, p.UserID)
+		if err != nil {
+			return err
+		}
 		if err := q.ForgetQuestions(ctx, p.UserID); err != nil {
 			return err
 		}
 		if err := q.ForgetTicketsOf(ctx, p.UserID); err != nil {
 			return err
 		}
-		if err := q.ForgetNamesInTickets(ctx, db.ForgetNamesInTicketsParams{UserID: p.UserID, Email: p.Email}); err != nil {
+		if err := q.ForgetNamesInTickets(ctx, db.ForgetNamesInTicketsParams{UserID: p.UserID, Email: email}); err != nil {
 			return err
 		}
 		if err := q.ForgetElsewhereOf(ctx, p.UserID); err != nil {
@@ -230,13 +234,13 @@ func (s *Service) DeleteAccount(ctx context.Context, req *identityv1.DeleteAccou
 		if err := q.ForgetUnsentFiles(ctx, p.UserID); err != nil {
 			return err
 		}
-		if err := q.ForgetEmailsToSupport(ctx, p.Email); err != nil {
+		if err := q.ForgetEmailsToSupport(ctx, email); err != nil {
 			return err
 		}
-		if err := q.ForgetWriter(ctx, p.Email); err != nil {
+		if err := q.ForgetWriter(ctx, email); err != nil {
 			return err
 		}
-		if err := q.ForgetInvitationsOf(ctx, db.ForgetInvitationsOfParams{UserID: p.UserID, Email: p.Email}); err != nil {
+		if err := q.ForgetInvitationsOf(ctx, db.ForgetInvitationsOfParams{UserID: p.UserID, Email: email}); err != nil {
 			return err
 		}
 		// No name here: the log keeps the number.

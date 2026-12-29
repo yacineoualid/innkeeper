@@ -1854,6 +1854,10 @@ message EdgeSpec {
   // Where the host says how its servers are (ADR-0055), for the page that visitors
   // see when a site does not answer. Empty if there is no such page.
   string status_url = 4;
+  // Host names at which the edge of the main server serves the panel, besides the one in its own
+  // settings file: those of brands (ADR-0067). Sorted. The edges of other servers do nothing with
+  // them.
+  repeated string panels = 5;
 }
 
 // SiteSpec is a site on the node (ADR-0020): its files in a hosting

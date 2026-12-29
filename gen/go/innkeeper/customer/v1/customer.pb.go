@@ -119,7 +119,9 @@ type Customer struct {
 	// Its owners' names; empty while the first has not accepted yet.
 	Owners []string `protobuf:"bytes,6,rep,name=owners,proto3" json:"owners,omitempty"`
 	// Until when it is new. Unset for one whom the host knows.
-	NewUntil      *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=new_until,json=newUntil,proto3" json:"new_until,omitempty"`
+	NewUntil *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=new_until,json=newUntil,proto3" json:"new_until,omitempty"`
+	// The brand by which it knows the host (ADR-0067).
+	BrandId       string `protobuf:"bytes,8,opt,name=brand_id,json=brandId,proto3" json:"brand_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -201,6 +203,13 @@ func (x *Customer) GetNewUntil() *timestamppb.Timestamp {
 		return x.NewUntil
 	}
 	return nil
+}
+
+func (x *Customer) GetBrandId() string {
+	if x != nil {
+		return x.BrandId
+	}
+	return ""
 }
 
 type SetCustomerKnownRequest struct {
@@ -384,7 +393,9 @@ type CreateCustomerRequest struct {
 	// 1 to 100 characters, and no other customer's.
 	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	// The address of its first owner, who gets an invitation.
-	OwnerEmail    string `protobuf:"bytes,2,opt,name=owner_email,json=ownerEmail,proto3" json:"owner_email,omitempty"`
+	OwnerEmail string `protobuf:"bytes,2,opt,name=owner_email,json=ownerEmail,proto3" json:"owner_email,omitempty"`
+	// The brand by which it is to know the host; empty for the first.
+	BrandId       string `protobuf:"bytes,3,opt,name=brand_id,json=brandId,proto3" json:"brand_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -429,6 +440,13 @@ func (x *CreateCustomerRequest) GetName() string {
 func (x *CreateCustomerRequest) GetOwnerEmail() string {
 	if x != nil {
 		return x.OwnerEmail
+	}
+	return ""
+}
+
+func (x *CreateCustomerRequest) GetBrandId() string {
+	if x != nil {
+		return x.BrandId
 	}
 	return ""
 }
@@ -2185,7 +2203,7 @@ const file_innkeeper_customer_v1_customer_proto_rawDesc = "" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
 	"\x06reason\x18\x03 \x01(\tR\x06reason\x125\n" +
 	"\bbegan_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\abeganAt\x123\n" +
-	"\aends_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x06endsAt\"\xee\x01\n" +
+	"\aends_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x06endsAt\"\x89\x02\n" +
 	"\bCustomer\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x129\n" +
@@ -2194,7 +2212,8 @@ const file_innkeeper_customer_v1_customer_proto_rawDesc = "" +
 	"\bprojects\x18\x04 \x01(\x05R\bprojects\x12\x16\n" +
 	"\x06people\x18\x05 \x01(\x05R\x06people\x12\x16\n" +
 	"\x06owners\x18\x06 \x03(\tR\x06owners\x127\n" +
-	"\tnew_until\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\bnewUntil\"E\n" +
+	"\tnew_until\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\bnewUntil\x12\x19\n" +
+	"\bbrand_id\x18\b \x01(\tR\abrandId\"E\n" +
 	"\x17SetCustomerKnownRequest\x12\x14\n" +
 	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\rR\x02id\x12\x14\n" +
 	"\x05known\x18\x02 \x01(\bR\x05known\"W\n" +
@@ -2202,11 +2221,12 @@ const file_innkeeper_customer_v1_customer_proto_rawDesc = "" +
 	"\bcustomer\x18\x01 \x01(\v2\x1f.innkeeper.customer.v1.CustomerR\bcustomer\"\x16\n" +
 	"\x14ListCustomersRequest\"V\n" +
 	"\x15ListCustomersResponse\x12=\n" +
-	"\tcustomers\x18\x01 \x03(\v2\x1f.innkeeper.customer.v1.CustomerR\tcustomers\"L\n" +
+	"\tcustomers\x18\x01 \x03(\v2\x1f.innkeeper.customer.v1.CustomerR\tcustomers\"m\n" +
 	"\x15CreateCustomerRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1f\n" +
 	"\vowner_email\x18\x02 \x01(\tR\n" +
-	"ownerEmail\"\xb0\x01\n" +
+	"ownerEmail\x12\x1f\n" +
+	"\bbrand_id\x18\x03 \x01(\tB\x04\x98\xf4\x18\fR\abrandId\"\xb0\x01\n" +
 	"\x16CreateCustomerResponse\x12;\n" +
 	"\bcustomer\x18\x01 \x01(\v2\x1f.innkeeper.customer.v1.CustomerR\bcustomer\x12G\n" +
 	"\n" +

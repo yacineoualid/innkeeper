@@ -459,28 +459,39 @@ func cut(text string, most int) string {
 	return text
 }
 
+// personAt returns whose address it is, and nil if it is nobody's. Whoever is with two brands has two
+// accounts (ADR-0067): then it is the one that may read the ticket, and without a ticket nobody can say
+// which of them writes.
+func personAt(ctx context.Context, q *db.Queries, address string, ticket *uuid.UUID) (*db.PeopleAtRow, error) {
+	all, err := q.PeopleAt(ctx, db.PeopleAtParams{Email: address, TicketID: ticket})
+	if err != nil {
+		return nil, err
+	}
+	for i := range all {
+		if all[i].Reads || len(all) == 1 {
+			return &all[i], nil
+		}
+	}
+	return nil, nil //nolint:nilnil // nobody, or one of several
+}
+
 // file puts an email into its ticket, or makes one.
 func (s *Service) file(ctx context.Context, tx pgx.Tx, q *db.Queries, box db.SupportMailbox, in arrived, at place) (kept, error) {
 	now := s.cfg.Now()
 	// Who it is, if that is sure. Whoever knows the name of the ticket and has the address of somebody
 	// who takes part is that one, too, as far as the ticket goes.
-	var who *db.PersonAtRow
+	var who *db.PeopleAtRow
 	if in.sure || at.named && at.takesPart {
-		p, err := q.PersonAt(ctx, in.Address)
-		if err != nil && !store.IsNotFound(err) {
-			return kept{}, err
+		var of *uuid.UUID
+		if at.ticket != nil {
+			of = &at.ticket.ID
 		}
-		if err == nil {
-			who = &p
-		}
-	}
-	reads := false
-	if at.ticket != nil && who != nil {
 		var err error
-		if reads, err = q.MayReadTicket(ctx, db.MayReadTicketParams{TicketID: at.ticket.ID, UserID: who.ID}); err != nil {
+		if who, err = personAt(ctx, q, in.Address, of); err != nil {
 			return kept{}, err
 		}
 	}
+	reads := who != nil && who.Reads
 	known := at.takesPart && (in.sure || at.named) || reads
 	t, isNew := at.ticket, false
 	if t == nil || t.State == stateClosed && t.Since.Before(now.Add(-goesOnFor)) {
@@ -509,6 +520,7 @@ func (s *Service) file(ctx context.Context, tx pgx.Tx, q *db.Queries, box db.Sup
 	}
 	if isNew && who != nil {
 		// Of several customers, nobody knows for which one they ask: then they read it in no panel yet.
+		var err error
 		if reads, err = q.MayReadTicket(ctx, db.MayReadTicketParams{TicketID: t.ID, UserID: who.ID}); err != nil {
 			return kept{}, err
 		}
@@ -547,7 +559,7 @@ func (s *Service) file(ctx context.Context, tx pgx.Tx, q *db.Queries, box db.Sup
 }
 
 // fromEmail makes a ticket. before is one that was closed for too long to go on.
-func (s *Service) fromEmail(ctx context.Context, q *db.Queries, box db.SupportMailbox, in arrived, who *db.PersonAtRow, before *db.Ticket) (db.Ticket, error) {
+func (s *Service) fromEmail(ctx context.Context, q *db.Queries, box db.SupportMailbox, in arrived, who *db.PeopleAtRow, before *db.Ticket) (db.Ticket, error) {
 	row := db.InsertTicketParams{Topic: box.Topic, State: stateOpen, Now: s.cfg.Now(), MailboxID: &box.ID}
 	switch {
 	case before != nil:

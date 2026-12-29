@@ -17,6 +17,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/billing"
 	"github.com/yacineoualid/innkeeper/internal/billing/paper"
+	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/domains"
 	"github.com/yacineoualid/innkeeper/internal/sales"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
@@ -192,7 +193,7 @@ func (s *Service) voucher(ctx context.Context, q *db.Queries, language, code str
 	}
 	if !known && email != "" {
 		var err error
-		if known, err = q.KnownEmail(ctx, strings.TrimSpace(email)); err != nil {
+		if known, err = q.KnownEmail(ctx, db.KnownEmailParams{BrandID: brands.Here(ctx).ID, Email: strings.TrimSpace(email)}); err != nil {
 			return db.Voucher{}, "", err
 		}
 	}

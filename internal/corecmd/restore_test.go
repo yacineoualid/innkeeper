@@ -19,6 +19,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/yacineoualid/innkeeper/internal/backups"
+	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/ownbackup"
 	"github.com/yacineoualid/innkeeper/internal/pki"
 	"github.com/yacineoualid/innkeeper/internal/rebuild"
@@ -64,7 +65,7 @@ func TestRestoreDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer st.Close()
-	old, err := newServices(ctx, o, st, keyring, log) // makes the certificate authority
+	old, err := newServices(ctx, o, st, brands.NewBook(st, o.publicURL, log), keyring, log) // makes the certificate authority
 	if err != nil {
 		t.Fatal(err)
 	}

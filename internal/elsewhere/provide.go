@@ -15,6 +15,7 @@ import (
 
 	elsewherev1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/elsewhere/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
+	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/hosting"
 	"github.com/yacineoualid/innkeeper/internal/plans"
 	"github.com/yacineoualid/innkeeper/internal/setup"
@@ -44,7 +45,7 @@ func (s *Service) Provide(ctx context.Context, req *elsewherev1.ProvideRequest) 
 	out := &elsewherev1.ProvideResponse{}
 	domain := ""
 	if req.GetDomain() != "" {
-		if domain, err = s.cfg.Hosting.CheckDomain(req.GetDomain()); err != nil {
+		if domain, err = s.cfg.Hosting.CheckDomain(ctx, s.store.Queries(), req.GetDomain()); err != nil {
 			out.DomainProblem = sentence(err.Error())
 		}
 	}
@@ -234,7 +235,7 @@ func (s *Service) customerOf(ctx context.Context, q *db.Queries, by caller, who 
 			break
 		}
 	}
-	org, err := q.InsertOrganization(ctx, db.InsertOrganizationParams{Name: name, Kind: "customer", Now: s.cfg.Now()})
+	org, err := q.InsertOrganization(ctx, db.InsertOrganizationParams{Name: name, Kind: "customer", BrandID: brands.Here(ctx).ID, Now: s.cfg.Now()})
 	if err != nil {
 		return org, err // somebody else took the name at this moment
 	}

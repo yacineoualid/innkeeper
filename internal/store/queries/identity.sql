@@ -25,8 +25,8 @@ UPDATE setup_tokens SET used_at = @now::timestamptz
 WHERE token_hash = @token_hash AND used_at IS NULL AND expires_at > @now;
 
 -- name: InsertUser :one
-INSERT INTO users (email, email_confirmed_at, name, webauthn_handle, created_at)
-VALUES (@email, sqlc.narg('confirmed_at'), @name, @webauthn_handle, @now)
+INSERT INTO users (brand_id, email, email_confirmed_at, name, webauthn_handle, created_at)
+VALUES (@brand_id, @email, sqlc.narg('confirmed_at'), @name, @webauthn_handle, @now)
 RETURNING *;
 
 -- name: GetUser :one
@@ -36,16 +36,16 @@ SELECT * FROM users WHERE id = @id;
 SELECT * FROM users WHERE webauthn_handle = @webauthn_handle;
 
 -- name: GetUserByEmail :one
--- Whoever has shown that the address is theirs.
-SELECT * FROM users WHERE lower(email) = lower(@email) AND email_confirmed_at IS NOT NULL;
+-- Whoever has shown that the address is theirs, of those of a brand.
+SELECT * FROM users WHERE brand_id = @brand_id AND lower(email) = lower(@email) AND email_confirmed_at IS NOT NULL;
 
 -- name: LockUser :exec
 -- Serialises changes to a user's passkeys.
 SELECT id FROM users WHERE id = @id FOR UPDATE;
 
 -- name: InsertOrganization :one
-INSERT INTO organizations (name, kind, created_at)
-VALUES (@name, @kind, @now)
+INSERT INTO organizations (name, kind, brand_id, created_at)
+VALUES (@name, @kind, @brand_id, @now)
 RETURNING *;
 
 -- name: InsertMembership :exec
@@ -53,15 +53,19 @@ INSERT INTO memberships (user_id, organization_id, role, created_at)
 VALUES (@user_id, @organization_id, @role, @now);
 
 -- name: InsertPasskey :one
-INSERT INTO passkeys (id, user_id, name, credential, created_at)
-VALUES (@id, @user_id, @name, @credential, @now)
+-- It works at the address that the brand of the account has now.
+INSERT INTO passkeys (id, user_id, name, credential, created_at, host)
+VALUES (@id, @user_id, @name, @credential, @now, (SELECT coalesce(b.host, '') FROM users u JOIN brands b ON b.id = u.brand_id WHERE u.id = @user_id))
 RETURNING *;
 
 -- name: ListPasskeysForUser :many
-SELECT * FROM passkeys WHERE user_id = @user_id ORDER BY created_at, id;
+-- Those that work: some may be from before the account went to another brand, or the brand to
+-- another address.
+SELECT p.* FROM passkeys p JOIN users u ON u.id = p.user_id JOIN brands b ON b.id = u.brand_id AND coalesce(b.host, '') = p.host
+WHERE p.user_id = @user_id ORDER BY p.created_at, p.id;
 
 -- name: CountPasskeysForUser :one
-SELECT count(*) FROM passkeys WHERE user_id = @user_id;
+SELECT count(*) FROM passkeys p JOIN users u ON u.id = p.user_id JOIN brands b ON b.id = u.brand_id AND coalesce(b.host, '') = p.host WHERE p.user_id = @user_id;
 
 -- name: RenamePasskey :execrows
 UPDATE passkeys SET name = @name WHERE id = @id AND user_id = @user_id;

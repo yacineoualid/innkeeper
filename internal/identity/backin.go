@@ -9,7 +9,6 @@ import (
 	"log/slog"
 	"net/netip"
 	"regexp"
-	"strings"
 	"time"
 
 	"connectrpc.com/connect/v2"
@@ -18,6 +17,7 @@ import (
 
 	identityv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/identity/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
+	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
@@ -62,28 +62,29 @@ type Mail struct {
 // their address (ADR-0034, decision 16). Staff only learn from it how to get a
 // link on the server: a mailbox must not open all of that.
 type BackIn struct {
-	store *store.Store
-	mail  Mail
-	url   string
-	now   func() time.Time
-	log   *slog.Logger
+	store  *store.Store
+	mail   Mail
+	brands *brands.Book
+	now    func() time.Time
+	log    *slog.Logger
 	// asked are the addresses that people entered. They are looked up later, so
 	// that the answer takes as long for one that is unknown.
 	asked chan asked
 }
 
 type asked struct {
+	brand uuid.UUID
 	email string
 	from  *netip.Addr
 }
 
 // NewBackIn returns the service. Subscribe its Subscribers to the job runner,
-// and have it run. The panel is at publicURL.
-func NewBackIn(st *store.Store, publicURL string, mail Mail, now func() time.Time, log *slog.Logger) *BackIn {
+// and have it run. A link leads to the address of the brand that somebody's account belongs to.
+func NewBackIn(st *store.Store, book *brands.Book, mail Mail, now func() time.Time, log *slog.Logger) *BackIn {
 	if now == nil {
 		now = time.Now
 	}
-	return &BackIn{store: st, mail: mail, url: strings.TrimRight(publicURL, "/"), now: now, log: log, asked: make(chan asked, maxAsked)}
+	return &BackIn{store: st, mail: mail, brands: book, now: now, log: log, asked: make(chan asked, maxAsked)}
 }
 
 // LetBackIn has the service offer ways back in by email. Call it before
@@ -113,7 +114,7 @@ func (b *BackIn) Run(ctx context.Context) {
 func (b *BackIn) lookUp(ctx context.Context, a asked) error {
 	err := b.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		// Whoever only said that the address is theirs comes last, and reads why it does not help.
-		all, err := q.PeopleWithEmail(ctx, a.email)
+		all, err := q.PeopleWithEmail(ctx, db.PeopleWithEmailParams{BrandID: a.brand, Email: a.email})
 		if err != nil || len(all) == 0 || all[0].DisabledAt != nil {
 			return err
 		}
@@ -189,17 +190,21 @@ func (b *BackIn) deliver(ctx context.Context, e jobs.Event) error {
 	if e.Type == eventAddress || e.Type == EventAddressChanged {
 		return b.addressEmail(ctx, e, id)
 	}
+	q := b.store.Queries()
 	if e.Type == eventRecovered {
-		u, err := b.store.Queries().GetUser(ctx, id)
+		u, err := q.GetUser(ctx, id)
 		if store.IsNotFound(err) {
 			return nil
 		}
 		if err != nil {
 			return err
 		}
-		return b.mail.Send(ctx, u.Email, "Your account was opened with a recovery link", b.recovered(e))
+		at, err := b.brands.Get(ctx, q, u.BrandID)
+		if err != nil {
+			return err
+		}
+		return b.mail.Send(ctx, u.Email, "Your account was opened with a recovery link", b.recovered(e, at.URL))
 	}
-	q := b.store.Queries()
 	r, err := q.GetRecoveryRequest(ctx, id)
 	if store.IsNotFound(err) || err == nil && b.now().Sub(r.CreatedAt) >= recoveryLate {
 		return nil
@@ -217,10 +222,15 @@ func (b *BackIn) deliver(ctx context.Context, e jobs.Event) error {
 // wayBack writes what somebody gets who has lost their passkeys: a link, or
 // whom to ask.
 func (b *BackIn) wayBack(ctx context.Context, q *db.Queries, r db.GetRecoveryRequestRow) (string, error) {
-	who, ignore := "Somebody asked for a way back into your account at "+b.url+", because the passkeys are lost.",
+	at, err := b.brands.Get(ctx, q, r.BrandID)
+	if err != nil {
+		return "", err
+	}
+	url := at.URL
+	who, ignore := "Somebody asked for a way back into your account at "+url+", because the passkeys are lost.",
 		"If this was not you, ignore this email: nothing happens.\n"
 	if r.AskedByName != nil {
-		who = PlainName(r.AskedByName) + " sends you a way back into your account at " + b.url + ", because your passkeys are lost."
+		who = PlainName(r.AskedByName) + " sends you a way back into your account at " + url + ", because your passkeys are lost."
 	}
 	if r.EmailConfirmedAt == nil {
 		return who + "\n\nNobody has shown yet that this address belongs to the account, so it does not open it. Write to your host, who can let you back in.\n\n" + ignore, nil
@@ -251,11 +261,11 @@ func (b *BackIn) wayBack(ctx context.Context, q *db.Queries, r db.GetRecoveryReq
 	}
 	return fmt.Sprintf("%s\n\nOpen this link to make a new passkey. It works once, until %s:\n\n%s\n\n"+
 		"Whoever has the link gets into your account: do not pass it on. It signs you out everywhere else.\n\n%s",
-		who, ends.UTC().Format("15:04 UTC"), b.url+recoverPath+token, ignore), nil
+		who, ends.UTC().Format("15:04 UTC"), url+recoverPath+token, ignore), nil
 }
 
 // recovered writes what somebody gets whose account was opened.
-func (b *BackIn) recovered(e jobs.Event) string {
+func (b *BackIn) recovered(e jobs.Event, url string) string {
 	from := ""
 	if ip := e.Data["ip"]; ip != "" {
 		from = ", from the address " + ip
@@ -267,7 +277,7 @@ func (b *BackIn) recovered(e jobs.Event) string {
 		"2. Sign in with a passkey that you still have, or ask for a new link at %s/recover. A new link signs the other one out.\n"+
 		"3. Under Your account, remove the passkeys that are not yours, and end the other sessions.\n"+
 		"4. Tell your host, or whoever runs this server.\n",
-		e.At.UTC().Format("2 January 2006 at 15:04 UTC"), from, b.url, b.url)
+		e.At.UTC().Format("2 January 2006 at 15:04 UTC"), from, url, url)
 }
 
 // linkLike finds what a mail program may make a link of.
@@ -312,7 +322,7 @@ func (h recoveryHandler) RequestRecovery(ctx context.Context, req *identityv1.Re
 	// Whether anybody has the address is looked up later: neither the answer
 	// nor the time it takes says anything of it.
 	select {
-	case h.s.backIn.asked <- asked{email, callerOf(ctx).ip}:
+	case h.s.backIn.asked <- asked{brands.Here(ctx).ID, email, callerOf(ctx).ip}:
 		return &identityv1.RequestRecoveryResponse{}, nil
 	default:
 		return nil, connect.NewError(connect.CodeResourceExhausted, "too many people ask at once: try again in a minute")

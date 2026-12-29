@@ -1825,6 +1825,10 @@
        "schema": {
         "type": "object",
         "properties": {
+         "brandId": {
+          "type": "string",
+          "description": "The brand by which it is to know the host; empty for the first."
+         },
          "name": {
           "type": "string",
           "description": "1 to 100 characters, and no other customer's."
@@ -12228,6 +12232,10 @@
     "type": "object",
     "description": "Customer is an organisation that has projects here, or somebody who does.",
     "properties": {
+     "brandId": {
+      "type": "string",
+      "description": "The brand by which it knows the host."
+     },
      "createdAt": {
       "type": "string",
       "format": "date-time"

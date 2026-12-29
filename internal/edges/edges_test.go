@@ -17,6 +17,7 @@ import (
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	setupv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/setup/v1"
 	"github.com/yacineoualid/innkeeper/internal/answers"
+	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/hosting"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/store"
@@ -168,6 +169,54 @@ func TestStatusURL(t *testing.T) {
 }
 
 // The edge has a certificate for the mail server's name, once there is mail.
+// TestPanels: every edge hears of the addresses of brands, sorted, and of their going.
+func TestPanels(t *testing.T) {
+	st := storetest.New(t)
+	q := st.Queries()
+	edge := addNode(t, q, "main", "control", "edge", "web")
+	n := &notifier{}
+	svc := New(st, n, nil, slog.New(slog.DiscardHandler))
+	handle := svc.Subscribers()
+	sync := func() []string {
+		t.Helper()
+		for _, s := range handle {
+			if slices.Contains(s.Types, brands.EventChanged) {
+				if err := s.Handle(bg, jobs.Event{Type: brands.EventChanged}); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+		row, err := q.GetNodeObject(bg, db.GetNodeObjectParams{NodeID: edge, Kind: Kind, ObjectID: edge})
+		if err != nil {
+			t.Fatal(err)
+		}
+		o := &agentv1.DesiredObject{}
+		if err := proto.Unmarshal(row.Spec, o); err != nil {
+			t.Fatal(err)
+		}
+		return o.GetEdge().GetPanels()
+	}
+	if got := sync(); len(got) != 0 {
+		t.Errorf("without a brand: %q", got)
+	}
+	var red uuid.UUID
+	for _, host := range []string{"panel.red.example", "my.blue.example"} {
+		var err error
+		if red, err = q.InsertBrand(bg, db.InsertBrandParams{Name: host, Host: host, Now: time.Now()}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := sync(); !slices.Equal(got, []string{"my.blue.example", "panel.red.example"}) {
+		t.Errorf("with two: %q", got)
+	}
+	if err := q.RemoveBrand(bg, db.RemoveBrandParams{ID: red, Now: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	if got := sync(); !slices.Equal(got, []string{"panel.red.example"}) || len(n.woken) != 3 {
+		t.Errorf("once one is gone: %q, woken %d times", got, len(n.woken))
+	}
+}
+
 func TestMailHost(t *testing.T) {
 	st := storetest.New(t)
 	q := st.Queries()

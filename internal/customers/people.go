@@ -330,7 +330,7 @@ func (s *Service) invite(ctx context.Context, tx pgx.Tx, q *db.Queries, by calle
 	if !slices.ContainsFunc(at.roles(), func(r auth.Role) bool { return r.ID == role }) {
 		return nil, "", errNoRole
 	}
-	same, err := q.PeopleWithEmail(ctx, email)
+	same, err := q.PeopleWithEmail(ctx, db.PeopleWithEmailParams{BrandID: at.org.BrandID, Email: email})
 	if err != nil {
 		return nil, "", err
 	}
@@ -387,7 +387,7 @@ func (s *Service) invite(ctx context.Context, tx pgx.Tx, q *db.Queries, by calle
 		// the link lets somebody in.
 		err = s.cfg.Events.Publish(ctx, tx, jobs.Event{Type: eventInvitation, Subject: row.ID.String()})
 	} else {
-		url = s.cfg.InvitationURL(token)
+		url, err = s.cfg.InvitationURL(ctx, q, at.org.BrandID, token)
 	}
 	return &customerv1.PersonInvitation{
 		Id: row.ID.String(), Email: email, Role: role, Inviter: by.Name, CreatedAt: timestamppb.New(row.CreatedAt), ExpiresAt: timestamppb.New(row.ExpiresAt),

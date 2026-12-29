@@ -1,0 +1,90 @@
+-- SPDX-License-Identifier: AGPL-3.0-only
+-- Several names (ADR-0067).
+
+-- name: ListBrands :many
+-- The first one first. Its name is that of the seller if nobody gave it one.
+SELECT b.id, b.host, b.email, b.leads_here, b.found, b.problem, b.looked_at, b.created_at, b.updated_at,
+    coalesce(nullif(b.name, ''), CASE WHEN b.host IS NULL THEN (SELECT coalesce(nullif(s.trade_name, ''), s.legal_name) FROM sellers s ORDER BY s.created_at, s.id LIMIT 1) END, '')::text AS name,
+    b.name AS own_name,
+    (SELECT count(*) FROM organizations o WHERE o.brand_id = b.id AND o.kind = 'customer')::integer AS customers,
+    (SELECT count(*) FROM users u WHERE u.brand_id = b.id AND NOT u.program)::integer AS people
+FROM brands b WHERE b.removed_at IS NULL ORDER BY b.host IS NOT NULL, lower(b.name), b.id;
+
+-- name: KnownBrands :many
+-- The same, with what every page needs to know.
+SELECT b.id, b.host, b.email,
+    coalesce(nullif(b.name, ''), CASE WHEN b.host IS NULL THEN (SELECT coalesce(nullif(s.trade_name, ''), s.legal_name) FROM sellers s ORDER BY s.created_at, s.id LIMIT 1) END, '')::text AS name
+FROM brands b WHERE b.removed_at IS NULL ORDER BY b.host IS NOT NULL, lower(b.name), b.id;
+
+-- name: BrandHosts :many
+-- The host names of all panels but the first one's, which comes from the installer. Sorted.
+SELECT host::text FROM brands WHERE host IS NOT NULL AND removed_at IS NULL ORDER BY host COLLATE "C";
+
+-- name: LockBrand :one
+SELECT * FROM brands WHERE id = @id AND removed_at IS NULL FOR UPDATE;
+
+-- name: InsertBrand :one
+INSERT INTO brands (name, host, email, created_at, updated_at) VALUES (@name, @host::text, @email, @now, @now) RETURNING id;
+
+-- name: UpdateBrand :exec
+UPDATE brands SET name = @name, host = sqlc.narg('host'), email = @email, updated_at = @now WHERE id = @id;
+
+-- name: BrandLookedAt :execrows
+-- No row if it has another address meanwhile.
+UPDATE brands SET leads_here = @leads_here, found = @found, problem = @problem, looked_at = @now::timestamptz WHERE id = @id AND host = @host::text AND removed_at IS NULL;
+
+-- name: PeopleOfBrand :many
+-- Those who can sign in, or could.
+SELECT u.id, u.email, u.email_confirmed_at FROM users u WHERE u.brand_id = @brand_id AND u.disabled_at IS NULL AND NOT u.program ORDER BY u.created_at, u.id;
+
+-- name: EndSessionsOf :exec
+UPDATE sessions SET revoked_at = @now::timestamptz WHERE user_id = ANY(@users::uuid[]) AND revoked_at IS NULL;
+
+-- name: RemoveBrand :exec
+UPDATE brands SET removed_at = @now::timestamptz, updated_at = @now WHERE id = @id;
+
+-- name: BrandHasPeople :one
+-- Whether anybody belongs to it, with a customer or without; and whether somebody is ordering at
+-- its address, who becomes a customer once the money is here.
+SELECT (EXISTS (SELECT 1 FROM organizations o WHERE o.brand_id = @id) OR EXISTS (SELECT 1 FROM users u WHERE u.brand_id = @id))::boolean AS people,
+    EXISTS (SELECT 1 FROM orders o WHERE o.brand_id = @id AND o.state IN ('open', 'moving', 'review')) AS ordering;
+
+-- name: BrandOfCustomer :one
+SELECT brand_id FROM organizations WHERE id = @id;
+
+-- name: BrandOfUser :one
+SELECT brand_id FROM users WHERE id = @id;
+
+-- name: SetBrandOfCustomer :exec
+UPDATE organizations SET brand_id = @brand_id WHERE id = @id AND kind = 'customer';
+
+-- name: PeopleOfBrandMove :many
+-- The people of a customer, and the guests in its projects, with whether they have a role anywhere
+-- else; and their account in the brand that they go to, if both have shown that the address is
+-- theirs. Whoever only says so may be anybody.
+SELECT u.id, u.email, u.email_confirmed_at, u.name, there.id AS there,
+    (EXISTS (SELECT 1 FROM memberships m WHERE m.user_id = u.id AND m.organization_id <> @customer_id::uuid)
+        OR EXISTS (SELECT 1 FROM project_members p JOIN hosting_accounts a ON a.id = p.account_id WHERE p.user_id = u.id AND a.customer_id IS DISTINCT FROM @customer_id::uuid))::boolean AS elsewhere
+FROM users u
+LEFT JOIN users there ON there.brand_id = @brand_id AND lower(there.email) = lower(u.email) AND there.email_confirmed_at IS NOT NULL AND u.email_confirmed_at IS NOT NULL
+WHERE EXISTS (SELECT 1 FROM memberships m WHERE m.user_id = u.id AND m.organization_id = @customer_id::uuid)
+    OR EXISTS (SELECT 1 FROM project_members p JOIN hosting_accounts a ON a.id = p.account_id WHERE p.user_id = u.id AND a.customer_id = @customer_id::uuid)
+ORDER BY u.created_at, u.id FOR UPDATE OF u;
+
+-- name: SetBrandOfUser :exec
+UPDATE users SET brand_id = @brand_id WHERE id = @id;
+
+-- name: HandRolesOver :exec
+-- What somebody has with a customer is another account's from now on.
+WITH roles AS (
+    INSERT INTO memberships (user_id, organization_id, role, created_at)
+    SELECT @to_user, m.organization_id, m.role, m.created_at FROM memberships m WHERE m.user_id = @from_user AND m.organization_id = @customer_id::uuid
+    ON CONFLICT DO NOTHING
+), guests AS (
+    INSERT INTO project_members (account_id, user_id, role, created_at)
+    SELECT p.account_id, @to_user, p.role, p.created_at FROM project_members p JOIN hosting_accounts a ON a.id = p.account_id WHERE p.user_id = @from_user AND a.customer_id = @customer_id::uuid
+    ON CONFLICT DO NOTHING
+), gone AS (
+    DELETE FROM memberships m WHERE m.user_id = @from_user AND m.organization_id = @customer_id::uuid
+)
+DELETE FROM project_members p USING hosting_accounts a WHERE a.id = p.account_id AND p.user_id = @from_user AND a.customer_id = @customer_id::uuid;

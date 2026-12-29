@@ -5,7 +5,6 @@ package identity
 import (
 	"context"
 	"strconv"
-	"strings"
 	"time"
 
 	"connectrpc.com/connect/v2"
@@ -15,6 +14,7 @@ import (
 	teamv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/team/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -160,11 +160,13 @@ func (h teamHandler) ListInvitations(ctx context.Context, _ *teamv1.ListInvitati
 	return res, nil
 }
 
-// InvitationURL returns what gives the address of the invitation page for a
-// token, at the panel's address.
-func InvitationURL(publicURL string) func(token string) string {
-	base := strings.TrimRight(publicURL, "/")
-	return func(token string) string { return base + "/invite#token=" + token }
+// InvitationURL returns what gives the address of the invitation page for a token, at the panel's
+// address for a brand.
+func InvitationURL(book *brands.Book) func(ctx context.Context, q *db.Queries, brand uuid.UUID, token string) (string, error) {
+	return func(ctx context.Context, q *db.Queries, brand uuid.UUID, token string) (string, error) {
+		at, err := book.Get(ctx, q, brand)
+		return at.URL + "/invite#token=" + token, err
+	}
 }
 
 func (h teamHandler) CreateInvitation(ctx context.Context, req *teamv1.CreateInvitationRequest) (*teamv1.CreateInvitationResponse, error) {
@@ -189,7 +191,7 @@ func (h teamHandler) CreateInvitation(ctx context.Context, req *teamv1.CreateInv
 		if err != nil {
 			return err
 		}
-		same, err := q.PeopleWithEmail(ctx, email)
+		same, err := q.PeopleWithEmail(ctx, db.PeopleWithEmailParams{BrandID: org.BrandID, Email: email})
 		if err != nil {
 			return err
 		}
@@ -227,12 +229,16 @@ func (h teamHandler) CreateInvitation(ctx context.Context, req *teamv1.CreateInv
 		})
 		return err
 	})
+	var url string
+	if err == nil {
+		url, err = InvitationURL(s.brands)(ctx, s.store.Queries(), brands.First, token)
+	}
 	if err != nil {
 		return nil, s.internal(ctx, "create invitation", err)
 	}
 	return &teamv1.CreateInvitationResponse{
 		Invitation: invitationMessage(inv.ID, inv.Email, inv.Role, inv.CreatedAt, inv.ExpiresAt, &p.UserID, &p.Email, &p.Name),
-		Url:        InvitationURL(s.publicURL.String())(token),
+		Url:        url,
 	}, nil
 }
 

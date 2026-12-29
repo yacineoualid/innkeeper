@@ -14,7 +14,8 @@ VALUES (@token_hash, @user_id, @now::timestamptz, @now, @expires_at, @user_agent
 SELECT * FROM sessions WHERE id = @id;
 
 -- name: GetActiveSession :one
--- Also returns the user's role in the host organisation, or '' if none.
+-- Also returns the user's role in the host organisation, or '' if none. One of another brand is
+-- worth nothing at this address.
 SELECT
     s.id, s.user_id, s.created_at, s.last_seen_at, s.verified_at, s.expires_at, s.came_from,
     u.email, u.name,
@@ -26,6 +27,7 @@ SELECT
 FROM sessions s
 JOIN users u ON u.id = s.user_id
 WHERE s.token_hash = @token_hash
+    AND u.brand_id = @brand_id
     AND s.revoked_at IS NULL
     AND s.expires_at > @now
     AND s.last_seen_at > @idle_cutoff

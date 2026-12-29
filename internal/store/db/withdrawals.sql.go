@@ -327,7 +327,7 @@ WITH RECURSIVE became AS (
     UNION
     SELECT b.order_id, n.id FROM became b JOIN subscriptions n ON n.follows_id = b.id
 )
-SELECT o.id, o.number, o.token, o.state, o.problem, o.customer_id, o.invoice_id, o.attempt_id, o.subscription_id, o.product_id, o.price_id, o.voucher_id, o.buyer, o.language, o.currency, o.gross, o.facts, o.agreed, o.ip, o.service_id, o.real, o.payer_id, o.payment_id, o.keep_text, o.refusal, o.created_at, o.looked_at, o.accepted_at, o.ended_at, o.confirmed_at, o.begins, o.domain, o.domain_left_out, o.at_domain, o.site_id, o.paid_at, o.site_ready_at, o.site_problem, o.site_told_at, o.site_next_at, o.again, o.by_user, o.charge_id, o.card_id, o.signs, o.review_since, o.reminded_at, o.decided_by, o.refusals, o.money_back, o.money_problem, s.id AS living, (SELECT array_agg(c.id) FROM became c WHERE c.order_id = o.id)::uuid[] AS chain
+SELECT o.id, o.number, o.token, o.state, o.problem, o.customer_id, o.invoice_id, o.attempt_id, o.subscription_id, o.product_id, o.price_id, o.voucher_id, o.buyer, o.language, o.currency, o.gross, o.facts, o.agreed, o.ip, o.service_id, o.real, o.payer_id, o.payment_id, o.keep_text, o.refusal, o.created_at, o.looked_at, o.accepted_at, o.ended_at, o.confirmed_at, o.begins, o.domain, o.domain_left_out, o.at_domain, o.site_id, o.paid_at, o.site_ready_at, o.site_problem, o.site_told_at, o.site_next_at, o.again, o.by_user, o.charge_id, o.card_id, o.signs, o.review_since, o.reminded_at, o.decided_by, o.refusals, o.money_back, o.money_problem, o.brand_id, s.id AS living, (SELECT array_agg(c.id) FROM became c WHERE c.order_id = o.id)::uuid[] AS chain
 FROM orders o JOIN became b ON b.order_id = o.id JOIN subscriptions s ON s.id = b.id AND s.ended_at IS NULL
 ORDER BY o.accepted_at, o.id
 `
@@ -406,6 +406,7 @@ func (q *Queries) OrdersToWithdraw(ctx context.Context, arg OrdersToWithdrawPara
 			&i.Order.Refusals,
 			&i.Order.MoneyBack,
 			&i.Order.MoneyProblem,
+			&i.Order.BrandID,
 			&i.Living,
 			&i.Chain,
 		); err != nil {

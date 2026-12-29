@@ -19,6 +19,7 @@ import (
 	identityv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/identity/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -41,7 +42,7 @@ func (s *Service) openInvitation(ctx context.Context, q *db.Queries, token strin
 	if !ok {
 		return db.GetOpenInvitationByTokenRow{}, nil, errBadInvitation
 	}
-	inv, err := q.GetOpenInvitationByToken(ctx, db.GetOpenInvitationByTokenParams{TokenHash: hash, Now: s.now()})
+	inv, err := q.GetOpenInvitationByToken(ctx, db.GetOpenInvitationByTokenParams{TokenHash: hash, BrandID: brands.Here(ctx).ID, Now: s.now()})
 	if store.IsNotFound(err) {
 		return inv, nil, errBadInvitation
 	}
@@ -51,7 +52,7 @@ func (s *Service) openInvitation(ctx context.Context, q *db.Queries, token strin
 // accountExists reports whether the email address is somebody's who has shown it. Whoever only
 // said so may be anybody.
 func accountExists(ctx context.Context, q *db.Queries, email string) (bool, error) {
-	_, err := q.GetUserByEmail(ctx, email)
+	_, err := q.GetUserByEmail(ctx, db.GetUserByEmailParams{BrandID: brands.Here(ctx).ID, Email: email})
 	if store.IsNotFound(err) {
 		return false, nil
 	}
@@ -138,7 +139,7 @@ func (s *Service) toConfirm(ctx context.Context, q *db.Queries, token string) (*
 	if !ok {
 		return nil, nil
 	}
-	inv, err := q.InvitationToConfirm(ctx, db.InvitationToConfirmParams{TokenHash: hash, Now: s.now()})
+	inv, err := q.InvitationToConfirm(ctx, db.InvitationToConfirmParams{TokenHash: hash, BrandID: brands.Here(ctx).ID, Now: s.now()})
 	if store.IsNotFound(err) {
 		return nil, nil
 	}
@@ -210,7 +211,7 @@ func (h invitationHandler) FinishAcceptInvitation(ctx context.Context, req *iden
 		cookie  *http.Cookie
 	)
 	err = s.store.Tx(ctx, func(q *db.Queries) error {
-		open, err := q.GetOpenInvitationByToken(ctx, db.GetOpenInvitationByTokenParams{TokenHash: c.TokenHash, Now: now})
+		open, err := q.GetOpenInvitationByToken(ctx, db.GetOpenInvitationByTokenParams{TokenHash: c.TokenHash, BrandID: brands.Here(ctx).ID, Now: now})
 		if store.IsNotFound(err) {
 			return errBadInvitation
 		}
@@ -222,7 +223,7 @@ func (h invitationHandler) FinishAcceptInvitation(ctx context.Context, req *iden
 			confirmed = &now
 		}
 		created, err = q.InsertUser(ctx, db.InsertUserParams{
-			Email: c.UserEmail, ConfirmedAt: confirmed, Name: c.UserName, WebauthnHandle: c.UserHandle, Now: now,
+			BrandID: open.BrandID, Email: c.UserEmail, ConfirmedAt: confirmed, Name: c.UserName, WebauthnHandle: c.UserHandle, Now: now,
 		})
 		if store.IsUniqueViolation(err) {
 			return errAccountExists

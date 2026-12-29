@@ -169,6 +169,7 @@ var (
 	limitedPage   = newPage("limited.html")
 	busyPage      = newPage("busy.html")
 	awayPage      = newPage("away.html")
+	brandAwayPage = newPage("away-brand.html")
 
 	// For the edge's own errors, where a site has no page of its own.
 	notFoundPage  = newPage("notfound.html")

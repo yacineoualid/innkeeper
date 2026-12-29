@@ -68,15 +68,21 @@ type Settings struct {
 	// StatusURL is where the host says how its servers are, for the page that
 	// visitors see when a site does not answer. It may be empty.
 	StatusURL string `json:"status_url,omitempty"`
+	// Panels are host names of the panel besides the one in the edge's own settings file: those
+	// of brands (ADR-0067). An edge that serves no panel does nothing with them. Sorted.
+	Panels []string `json:"panels,omitempty"`
 }
 
 // Equal reports whether two settings are the same.
 func (s Settings) Equal(o Settings) bool {
-	return s.ACMEEmail == o.ACMEEmail && slices.Equal(s.Wildcards, o.Wildcards) && slices.Equal(s.Names, o.Names) && s.StatusURL == o.StatusURL
+	return s.ACMEEmail == o.ACMEEmail && slices.Equal(s.Wildcards, o.Wildcards) && slices.Equal(s.Names, o.Names) && s.StatusURL == o.StatusURL && slices.Equal(s.Panels, o.Panels)
 }
 
-// maxWildcards is how many of them there can be.
-const maxWildcards = 1000
+// maxWildcards is how many of them there can be, and maxPanels how many host names of the panel.
+const (
+	maxWildcards = 1000
+	maxPanels    = 1000
+)
 
 // Challenge is a TXT record that the certificate authority wants to see before it
 // gives out a certificate for all names below a domain.
@@ -106,6 +112,14 @@ func (s Settings) Check() error {
 	for i, n := range s.Names {
 		if !strings.Contains(n, ".") || strings.ContainsAny(n, "*/ \t:") || strings.ToLower(n) != n || i > 0 && s.Names[i-1] >= n || i > 10 {
 			return fmt.Errorf("edge: %q is not a name of the server, or not at its place", n)
+		}
+	}
+	if len(s.Panels) > maxPanels {
+		return fmt.Errorf("edge: %d host names of the panel are more than %d", len(s.Panels), maxPanels)
+	}
+	for i, n := range s.Panels {
+		if !strings.Contains(n, ".") || strings.ContainsAny(n, "*/ \t:") || strings.ToLower(n) != n || i > 0 && s.Panels[i-1] >= n {
+			return fmt.Errorf("edge: %q is not a host name of the panel, or not at its place", n)
 		}
 	}
 	if u, err := url.Parse(s.StatusURL); s.StatusURL != "" && (err != nil || u.Scheme != "https" && u.Scheme != "http" || u.Host == "") {

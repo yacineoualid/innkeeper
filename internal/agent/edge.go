@@ -95,7 +95,7 @@ func (e *edge) Apply(ctx context.Context, obj *agentv1.DesiredObject) Result {
 	if spec == nil {
 		return failed("BadSpec", "the object has no edge spec")
 	}
-	s := edgeapi.Settings{ACMEEmail: spec.GetAcmeEmail(), Wildcards: spec.GetWildcards(), Names: spec.GetNames(), StatusURL: spec.GetStatusUrl()}
+	s := edgeapi.Settings{ACMEEmail: spec.GetAcmeEmail(), Wildcards: spec.GetWildcards(), Names: spec.GetNames(), StatusURL: spec.GetStatusUrl(), Panels: spec.GetPanels()}
 	if err := s.Check(); err != nil {
 		return failed("BadSpec", err.Error())
 	}

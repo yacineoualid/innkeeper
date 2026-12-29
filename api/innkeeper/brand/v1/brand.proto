@@ -1,0 +1,140 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.brand.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/hosting/v1/sites.proto";
+import "innkeeper/options/v1/options.proto";
+
+// BrandService is for the staff: how the host looks to some of its customers (ADR-0067). Every
+// customer belongs to one brand, and so does every account of a person. The first brand is the
+// installation itself.
+service BrandService {
+  // ListBrands returns the brands, the first one first.
+  rpc ListBrands(ListBrandsRequest) returns (ListBrandsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "customers.read";
+  }
+  // CreateBrand adds a brand. Its address is served as soon as it leads here.
+  rpc CreateBrand(CreateBrandRequest) returns (CreateBrandResponse) {
+    option (innkeeper.options.v1.permission) = "brands.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // ChangeBrand changes what a brand is called and where it is. Passkeys belong to an address: if
+  // that changes, its people get a link to make a new one.
+  rpc ChangeBrand(ChangeBrandRequest) returns (ChangeBrandResponse) {
+    option (innkeeper.options.v1.permission) = "brands.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // RemoveBrand removes a brand that nobody belongs to. FailedPrecondition otherwise.
+  rpc RemoveBrand(RemoveBrandRequest) returns (RemoveBrandResponse) {
+    option (innkeeper.options.v1.permission) = "brands.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // LookAtBrand looks at once where a brand's address leads. Innkeeper looks every ten minutes
+  // besides.
+  rpc LookAtBrand(LookAtBrandRequest) returns (LookAtBrandResponse) {
+    option (innkeeper.options.v1.permission) = "brands.manage";
+  }
+  // GiveCustomer gives a customer another brand, with its people. Their passkeys belong to the
+  // old address, so that they get a link to make a new one.
+  rpc GiveCustomer(GiveCustomerRequest) returns (GiveCustomerResponse) {
+    option (innkeeper.options.v1.permission) = "brands.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+}
+
+// Brand is one of them.
+message Brand {
+  string id = 1;
+  // Whether it is the installation itself, whose address comes from the installer.
+  bool first = 2;
+  // What customers know the host by. Of the first one, it is that of the seller unless somebody
+  // entered another; empty if there is no seller either.
+  string name = 3;
+  // Whether somebody entered the name.
+  bool name_entered = 4;
+  // The host name of its panel, such as "panel.example.net", and the address with it.
+  string host = 5;
+  string url = 6;
+  // Where its customers write to; empty for where those of the first one do.
+  string email = 7;
+  // How many customers it has, and how many people have an account.
+  int32 customers = 8;
+  int32 people = 9;
+  google.protobuf.Timestamp created_at = 10;
+  // Whether its address leads here, as it was seen last, and the addresses that were found. Always
+  // so for the first one. The problem is why nobody knows.
+  bool leads_here = 11;
+  repeated string found = 12;
+  string problem = 13;
+  google.protobuf.Timestamp looked_at = 14;
+  // The records to enter where the DNS of its domain is.
+  repeated innkeeper.hosting.v1.DnsRecord records = 15;
+}
+
+// NewPasskeys says how it goes on for people whose passkeys do not work any more.
+message NewPasskeys {
+  // How many get an email with a link, with which they make a new one.
+  int32 emailed = 1;
+  // The addresses of those who do not: nobody has shown that the address is theirs, or no emails
+  // can be sent. Whoever is root on the server can make a link for them.
+  repeated string not_reached = 2;
+}
+
+message ListBrandsRequest {}
+
+message ListBrandsResponse {
+  repeated Brand brands = 1;
+}
+
+message CreateBrandRequest {
+  // 1 to 60 characters, and no other brand's.
+  string name = 1;
+  string host = 2;
+  string email = 3;
+}
+
+message CreateBrandResponse {
+  Brand brand = 1;
+}
+
+message ChangeBrandRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  // Empty for the first one to have that of the seller.
+  string name = 2;
+  // Empty for the first one, whose address does not change here.
+  string host = 3;
+  string email = 4;
+}
+
+message ChangeBrandResponse {
+  Brand brand = 1;
+  // Set if the address changed.
+  NewPasskeys new_passkeys = 2;
+}
+
+message RemoveBrandRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+}
+
+message RemoveBrandResponse {}
+
+message LookAtBrandRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+}
+
+message LookAtBrandResponse {
+  Brand brand = 1;
+}
+
+message GiveCustomerRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  string brand_id = 2 [(innkeeper.options.v1.names) = NAMES_STAFF];
+}
+
+message GiveCustomerResponse {
+  NewPasskeys new_passkeys = 1;
+}

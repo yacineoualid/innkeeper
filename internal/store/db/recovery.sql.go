@@ -88,7 +88,7 @@ func (q *Queries) DeleteUnusedRecoveryTokens(ctx context.Context, userID uuid.UU
 }
 
 const getRecoveryRequest = `-- name: GetRecoveryRequest :one
-SELECT r.user_id, r.created_at, u.email, u.email_confirmed_at, a.name AS asked_by_name
+SELECT r.user_id, r.created_at, u.email, u.email_confirmed_at, u.brand_id, a.name AS asked_by_name
 FROM recovery_requests r
 JOIN users u ON u.id = r.user_id AND u.disabled_at IS NULL
 LEFT JOIN users a ON a.id = r.asked_by
@@ -100,6 +100,7 @@ type GetRecoveryRequestRow struct {
 	CreatedAt        time.Time
 	Email            string
 	EmailConfirmedAt *time.Time
+	BrandID          uuid.UUID
 	AskedByName      *string
 }
 
@@ -111,6 +112,7 @@ func (q *Queries) GetRecoveryRequest(ctx context.Context, id uuid.UUID) (GetReco
 		&i.CreatedAt,
 		&i.Email,
 		&i.EmailConfirmedAt,
+		&i.BrandID,
 		&i.AskedByName,
 	)
 	return i, err
@@ -121,7 +123,8 @@ SELECT r.user_id, r.expires_at, u.email, u.name
 FROM recovery_tokens r
 JOIN users u ON u.id = r.user_id
 WHERE r.token_hash = $1
-    AND r.used_at IS NULL AND r.expires_at > $2
+    AND u.brand_id = $2
+    AND r.used_at IS NULL AND r.expires_at > $3
     AND u.disabled_at IS NULL
     AND NOT (r.emailed AND EXISTS (
         SELECT 1 FROM memberships m JOIN organizations o ON o.id = m.organization_id AND o.kind = 'host' WHERE m.user_id = r.user_id))
@@ -129,6 +132,7 @@ WHERE r.token_hash = $1
 
 type GetValidRecoveryTokenParams struct {
 	TokenHash []byte
+	BrandID   uuid.UUID
 	Now       time.Time
 }
 
@@ -139,9 +143,10 @@ type GetValidRecoveryTokenRow struct {
 	Name      string
 }
 
-// One that came by email is worth nothing to somebody who is on the staff now.
+// One that came by email is worth nothing to somebody who is on the staff now. A link is for the
+// address of the brand that the account belongs to.
 func (q *Queries) GetValidRecoveryToken(ctx context.Context, arg GetValidRecoveryTokenParams) (GetValidRecoveryTokenRow, error) {
-	row := q.db.QueryRow(ctx, getValidRecoveryToken, arg.TokenHash, arg.Now)
+	row := q.db.QueryRow(ctx, getValidRecoveryToken, arg.TokenHash, arg.BrandID, arg.Now)
 	var i GetValidRecoveryTokenRow
 	err := row.Scan(
 		&i.UserID,

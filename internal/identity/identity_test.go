@@ -101,7 +101,7 @@ func newHarness(t *testing.T) *harness {
 	if err != nil {
 		t.Fatal(err)
 	}
-	post := newPost(t, s, clk)
+	post := newPost(t, s, svc.Brands(), clk)
 	svc.LetBackIn(post.backIn)
 	wrong := &atomic.Int32{}
 	srv, err := core.New(core.Config{
@@ -115,6 +115,7 @@ func newHarness(t *testing.T) *harness {
 			}
 		}},
 		Authenticator: svc,
+		At:            svc.Brands().At,
 		// Tests make many anonymous calls from one address; core's tests
 		// cover the default limit.
 		PublicLimiter: auth.NewLimiter(1_000_000, time.Nanosecond, nil),
@@ -137,11 +138,32 @@ func (h *harness) browser() *browser {
 	if err != nil {
 		h.t.Fatal(err)
 	}
+	return h.browserAt("", jar)
+}
+
+// atHost has requests say that they are for a host.
+type atHost struct {
+	http.RoundTripper
+	host string
+}
+
+func (a atHost) RoundTrip(r *http.Request) (*http.Response, error) {
+	r = r.Clone(r.Context())
+	r.Host = a.host
+	return a.RoundTripper.RoundTrip(r)
+}
+
+// browserAt is a browser at a host of the panel; empty for that of the test server.
+func (h *harness) browserAt(host string, jar http.CookieJar) *browser {
+	h.t.Helper()
 	// ts.Client returns one shared client: copy it, so that each browser
 	// keeps its own cookies.
 	shared := *h.ts.Client()
 	client := &shared
 	client.Jar = jar
+	if host != "" {
+		client.Transport = atHost{client.Transport, host}
+	}
 	c := connect.NewClient(connecthttp.NewTransport(client, h.ts.URL+core.RPCPrefix))
 	return &browser{
 		setup:    setupv1connect.NewSetupServiceClient(c),

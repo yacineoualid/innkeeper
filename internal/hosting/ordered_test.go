@@ -192,7 +192,7 @@ func TestOrderedDomain(t *testing.T) {
 	h := newOrdering(t)
 	h.svc.cfg.PanelHost = "panel.host.example"
 	for name, want := range map[string]string{" WWW.Annas-Bakery.de. ": "annas-bakery.de", "shop.example.co.uk": "shop.example.co.uk", "de": "", "co.uk": "", "x y.de": "", "panel.host.example": "", "*.annas.de": "", "a.sslip.io": ""} {
-		if got, err := h.svc.CheckDomain(name); got != want || (err == nil) != (want != "") {
+		if got, err := h.svc.CheckDomain(t.Context(), h.st.Queries(), name); got != want || (err == nil) != (want != "") {
 			t.Errorf("%q: %q, %v", name, got, err)
 		}
 	}

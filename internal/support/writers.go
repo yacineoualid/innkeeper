@@ -91,18 +91,16 @@ func (s *Service) AddTicketWriter(ctx context.Context, req *supportv1.AddTicketW
 			return err
 		}
 		// Somebody who reads the ticket in their panel stays one with an account.
-		p, err := q.PersonAt(ctx, address)
-		if err != nil && !store.IsNotFound(err) {
+		p, err := personAt(ctx, q, address, &t.ID)
+		if err != nil {
 			return err
 		}
-		if err == nil {
-			reads, err := q.MayReadTicket(ctx, db.MayReadTicketParams{TicketID: t.ID, UserID: p.ID})
-			if err != nil {
-				return err
-			}
-			if reads {
+		name := ""
+		if p != nil {
+			if p.Reads {
 				return q.AddTicketPerson(ctx, db.AddTicketPersonParams{TicketID: t.ID, UserID: p.ID})
 			}
+			name = p.Name
 		}
 		writers, err := q.TicketWriters(ctx, t.ID)
 		if err != nil {
@@ -111,7 +109,7 @@ func (s *Service) AddTicketWriter(ctx context.Context, req *supportv1.AddTicketW
 		if len(writers) >= maxWriters {
 			return connect.NewError(connect.CodeResourceExhausted, "ten addresses in a ticket are the most")
 		}
-		return q.AddTicketWriter(ctx, db.AddTicketWriterParams{TicketID: t.ID, Email: address, Name: p.Name, Now: s.cfg.Now()})
+		return q.AddTicketWriter(ctx, db.AddTicketWriterParams{TicketID: t.ID, Email: address, Name: name, Now: s.cfg.Now()})
 	})
 	if err != nil {
 		return nil, s.fail(ctx, "add an address to a ticket", err)

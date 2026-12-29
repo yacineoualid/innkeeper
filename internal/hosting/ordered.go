@@ -69,13 +69,18 @@ type MadeSite struct {
 
 // CheckDomain says what is wrong with a domain that somebody enters for a new site, and returns
 // it as it is written.
-func (s *Service) CheckDomain(name string) (string, error) {
+func (s *Service) CheckDomain(ctx context.Context, q *db.Queries, name string) (string, error) {
 	d, err := site.CleanDomain(name)
 	if err != nil {
 		return "", err
 	}
 	d = strings.TrimPrefix(d, "www.")
-	if s.cfg.panels(d) || isPublicSuffix(d) {
+	host, err := s.cfg.panel(ctx, q, d)
+	if err != nil {
+		s.log.ErrorContext(ctx, "could not check a domain", "error", err)
+		return "", errors.New("nobody can say just now whether this domain is free: try it again in a minute")
+	}
+	if host != "" || isPublicSuffix(d) {
 		return "", errors.New("this domain cannot be a site's")
 	}
 	return d, nil

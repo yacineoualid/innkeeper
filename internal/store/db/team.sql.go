@@ -66,7 +66,7 @@ func (q *Queries) FirstMemberWithRole(ctx context.Context, role string) (string,
 
 const getHostOrganization = `-- name: GetHostOrganization :one
 
-SELECT id, name, kind, created_at, email_recovery, new_until FROM organizations WHERE kind = 'host'
+SELECT id, name, kind, created_at, email_recovery, new_until, brand_id FROM organizations WHERE kind = 'host'
 `
 
 // SPDX-License-Identifier: AGPL-3.0-only
@@ -80,6 +80,7 @@ func (q *Queries) GetHostOrganization(ctx context.Context) (Organization, error)
 		&i.CreatedAt,
 		&i.EmailRecovery,
 		&i.NewUntil,
+		&i.BrandID,
 	)
 	return i, err
 }
@@ -122,7 +123,7 @@ func (q *Queries) GetMember(ctx context.Context, arg GetMemberParams) (GetMember
 const getOpenInvitationByToken = `-- name: GetOpenInvitationByToken :one
 SELECT
     i.id, i.organization_id, i.email, i.role, i.expires_at, i.account_id,
-    o.name AS organization_name, o.kind AS organization_kind,
+    o.name AS organization_name, o.kind AS organization_kind, o.brand_id,
     u.name AS inviter_name, a.name AS account_name,
     -- Not so if the link is the one on the page of an order.
     (i.token_hash = $1 AND i.proves)::boolean AS proves,
@@ -135,11 +136,13 @@ LEFT JOIN orders d ON d.customer_id = i.organization_id AND i.role = 'owner' AND
 LEFT JOIN hosting_accounts a ON a.id = i.account_id
 LEFT JOIN users u ON u.id = i.invited_by
 WHERE (i.token_hash = $1 OR i.page_token_hash = $1)
-    AND i.accepted_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > $2
+    AND o.brand_id = $2
+    AND i.accepted_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > $3
 `
 
 type GetOpenInvitationByTokenParams struct {
 	TokenHash []byte
+	BrandID   uuid.UUID
 	Now       time.Time
 }
 
@@ -152,6 +155,7 @@ type GetOpenInvitationByTokenRow struct {
 	AccountID        *uuid.UUID
 	OrganizationName string
 	OrganizationKind string
+	BrandID          uuid.UUID
 	InviterName      *string
 	AccountName      *string
 	Proves           bool
@@ -162,7 +166,7 @@ type GetOpenInvitationByTokenRow struct {
 }
 
 func (q *Queries) GetOpenInvitationByToken(ctx context.Context, arg GetOpenInvitationByTokenParams) (GetOpenInvitationByTokenRow, error) {
-	row := q.db.QueryRow(ctx, getOpenInvitationByToken, arg.TokenHash, arg.Now)
+	row := q.db.QueryRow(ctx, getOpenInvitationByToken, arg.TokenHash, arg.BrandID, arg.Now)
 	var i GetOpenInvitationByTokenRow
 	err := row.Scan(
 		&i.ID,
@@ -173,6 +177,7 @@ func (q *Queries) GetOpenInvitationByToken(ctx context.Context, arg GetOpenInvit
 		&i.AccountID,
 		&i.OrganizationName,
 		&i.OrganizationKind,
+		&i.BrandID,
 		&i.InviterName,
 		&i.AccountName,
 		&i.Proves,

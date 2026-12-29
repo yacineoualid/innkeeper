@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"net"
+	"net/netip"
 	"slices"
 	"strings"
 	"time"
@@ -65,7 +66,7 @@ func (h siteAddressHandler) SetNewSiteDomain(ctx context.Context, req *hostingv1
 	domain := ""
 	if strings.TrimSpace(req.GetDomain()) != "" {
 		var err error
-		if domain, err = h.s.checkNewSites(strings.TrimPrefix(strings.TrimSpace(req.GetDomain()), "*.")); err != nil {
+		if domain, err = h.s.checkNewSites(ctx, strings.TrimPrefix(strings.TrimSpace(req.GetDomain()), "*.")); err != nil {
 			return nil, err
 		}
 	}
@@ -111,7 +112,7 @@ func (h siteAddressHandler) SetNewSiteDomain(ctx context.Context, req *hostingv1
 }
 
 // checkNewSites checks a domain below which new sites are to be.
-func (s *Service) checkNewSites(name string) (string, error) {
+func (s *Service) checkNewSites(ctx context.Context, name string) (string, error) {
 	invalid := func(text string) error { return connect.NewError(connect.CodeInvalidArgument, text) }
 	d, err := site.CleanDomain(name)
 	switch {
@@ -121,9 +122,15 @@ func (s *Service) checkNewSites(name string) (string, error) {
 		return "", invalid("this domain is too long: a name has to fit before it")
 	case isPublicSuffix(d):
 		return "", invalid("anybody can have a name below " + d + ": enter a domain of yours, such as sites.example.com")
-	case s.cfg.panels(d):
-		return "", invalid("a page below " + s.cfg.PanelHost + " could have browsers ask for the panel's passkeys: choose another domain")
-	case strings.HasSuffix(s.cfg.PanelHost, "."+d):
+	}
+	hosts, err := s.cfg.panelHosts(ctx, s.store.Queries())
+	if err != nil {
+		return "", err
+	}
+	if h := atOrBelow(hosts, d); h != "" {
+		return "", invalid("a page below " + h + " could have browsers ask for the panel's passkeys: choose another domain")
+	}
+	if slices.ContainsFunc(hosts, func(h string) bool { return strings.HasSuffix(h, "."+d) }) {
 		return "", invalid("your panel has a name below " + d + ": choose another domain, best one that is used for nothing else")
 	}
 	return d, nil
@@ -254,29 +261,14 @@ func (s *Service) lookAtNewSites(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	// A name that nobody has asked for: one that was not there is remembered on the way.
-	ask, cancel := context.WithTimeout(ctx, dnsTimeout)
-	defer cancel()
-	found, err := s.cfg.Resolver.LookupNetIP(ask, "ip", "innkeeper-looks-"+strings.ToLower(rand.Text())+"."+n.Domain)
 	p := db.NewSitesLookedAtParams{Domain: n.Domain, LeadsHere: n.LeadsHere, Found: []string{}, Now: s.cfg.Now()}
-	var dns *net.DNSError
-	switch {
-	case errors.As(err, &dns) && dns.IsNotFound:
-		p.LeadsHere = false
-	case err != nil:
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		p.Problem = "the lookup failed: " + err.Error()
-	default:
-		p.LeadsHere = len(found) > 0
-		for _, a := range found {
-			p.Found = append(p.Found, a.Unmap().String())
-			if !slices.Contains(want, a.Unmap()) {
-				p.LeadsHere = false
-			}
-		}
-		slices.Sort(p.Found)
+	// A name that nobody has asked for: one that was not there is remembered on the way.
+	leads, found, problem, err := s.PanelLeads(ctx, "innkeeper-looks-"+strings.ToLower(rand.Text())+"."+n.Domain, want)
+	if err != nil {
+		return err
+	}
+	if p.Problem = problem; problem == "" {
+		p.LeadsHere, p.Found = leads, found
 	}
 	return s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		if same, err := q.NewSitesLookedAt(ctx, p); err != nil || same == 0 || p.LeadsHere == n.LeadsHere {
@@ -284,6 +276,34 @@ func (s *Service) lookAtNewSites(ctx context.Context) error {
 		}
 		return s.events.Publish(ctx, tx, jobs.Event{Type: EventNewSitesChanged})
 	})
+}
+
+// PanelLeads looks where a name leads: whether to nothing but the wanted addresses, and which were
+// found. The problem is why nobody knows, such as a name server that is silent for a moment.
+func (s *Service) PanelLeads(ctx context.Context, host string, want []netip.Addr) (leads bool, found []string, problem string, err error) {
+	ask, cancel := context.WithTimeout(ctx, dnsTimeout)
+	defer cancel()
+	got, err := s.cfg.Resolver.LookupNetIP(ask, "ip", host)
+	found = []string{}
+	var dns *net.DNSError
+	switch {
+	case errors.As(err, &dns) && dns.IsNotFound:
+		return false, found, "", nil
+	case err != nil:
+		if ctx.Err() != nil {
+			return false, found, "", ctx.Err()
+		}
+		return false, found, "the lookup failed: " + err.Error(), nil
+	}
+	leads = len(got) > 0
+	for _, a := range got {
+		found = append(found, a.Unmap().String())
+		if !slices.Contains(want, a.Unmap()) {
+			leads = false
+		}
+	}
+	slices.Sort(found)
+	return leads, found, "", nil
 }
 
 // watchNewSites looks every now and then, until ctx ends.

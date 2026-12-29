@@ -1998,21 +1998,41 @@ func (q *Queries) OwnersAt(ctx context.Context, email string) ([]OwnersAtRow, er
 	return items, nil
 }
 
-const personAt = `-- name: PersonAt :one
-SELECT id, name FROM users WHERE lower(email) = $1 AND email_confirmed_at IS NOT NULL AND disabled_at IS NULL
+const peopleAt = `-- name: PeopleAt :many
+SELECT u.id, u.name, EXISTS (SELECT 1 FROM ticket_readers r WHERE r.ticket_id = $1::uuid AND r.user_id = u.id) AS reads
+FROM users u WHERE lower(u.email) = $2 AND u.email_confirmed_at IS NOT NULL AND u.disabled_at IS NULL ORDER BY u.created_at, u.id
 `
 
-type PersonAtRow struct {
-	ID   uuid.UUID
-	Name string
+type PeopleAtParams struct {
+	TicketID *uuid.UUID
+	Email    string
 }
 
-// Whose confirmed address it is.
-func (q *Queries) PersonAt(ctx context.Context, email string) (PersonAtRow, error) {
-	row := q.db.QueryRow(ctx, personAt, email)
-	var i PersonAtRow
-	err := row.Scan(&i.ID, &i.Name)
-	return i, err
+type PeopleAtRow struct {
+	ID    uuid.UUID
+	Name  string
+	Reads bool
+}
+
+// Whose confirmed address it is, one for each brand, and whether they may read a ticket.
+func (q *Queries) PeopleAt(ctx context.Context, arg PeopleAtParams) ([]PeopleAtRow, error) {
+	rows, err := q.db.Query(ctx, peopleAt, arg.TicketID, arg.Email)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PeopleAtRow{}
+	for rows.Next() {
+		var i PeopleAtRow
+		if err := rows.Scan(&i.ID, &i.Name, &i.Reads); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const projectsToAskAbout = `-- name: ProjectsToAskAbout :many

@@ -271,9 +271,10 @@ SELECT * FROM tickets WHERE number = @number FOR UPDATE;
 SELECT (EXISTS (SELECT 1 FROM ticket_people p JOIN users u ON u.id = p.user_id JOIN ticket_readers r ON r.ticket_id = p.ticket_id AND r.user_id = p.user_id WHERE p.ticket_id = @ticket_id AND lower(u.email) = @email AND u.email_confirmed_at IS NOT NULL AND u.disabled_at IS NULL)
     OR EXISTS (SELECT 1 FROM ticket_writers w WHERE w.ticket_id = @ticket_id AND w.email = @email))::boolean;
 
--- name: PersonAt :one
--- Whose confirmed address it is.
-SELECT id, name FROM users WHERE lower(email) = @email AND email_confirmed_at IS NOT NULL AND disabled_at IS NULL;
+-- name: PeopleAt :many
+-- Whose confirmed address it is, one for each brand, and whether they may read a ticket.
+SELECT u.id, u.name, EXISTS (SELECT 1 FROM ticket_readers r WHERE r.ticket_id = sqlc.narg('ticket_id')::uuid AND r.user_id = u.id) AS reads
+FROM users u WHERE lower(u.email) = @email AND u.email_confirmed_at IS NOT NULL AND u.disabled_at IS NULL ORDER BY u.created_at, u.id;
 
 -- name: InsertTicketEmail :one
 INSERT INTO ticket_messages (ticket_id, kind, user_id, name, body, at, sender, sure, hidden, quoted, too_large)

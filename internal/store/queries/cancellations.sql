@@ -19,7 +19,8 @@ SELECT * FROM cancellations WHERE id = @id FOR UPDATE;
 SELECT * FROM cancellations WHERE id = @id;
 
 -- name: CustomersOfAddress :many
--- Those of whom an address is an owner's, or the one for bills.
+-- Those of whom an address is an owner's, or the one for bills. Of all brands: whoever ends a contract
+-- at the address of another one has ended it, too, and only that address hears of it.
 SELECT o.id FROM organizations o
 WHERE o.kind = 'customer' AND (
     EXISTS (SELECT 1 FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.organization_id = o.id AND m.role = 'owner' AND lower(u.email) = lower(@email))

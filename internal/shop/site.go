@@ -74,7 +74,7 @@ func (s *Service) wish(ctx context.Context, q *db.Queries, req *shopv1.PlaceOrde
 	if strings.TrimSpace(req.GetDomain()) == "" || n.along != nil {
 		return begins, "", nil
 	}
-	if domain, err = s.cfg.Hosting.CheckDomain(req.GetDomain()); err != nil {
+	if domain, err = s.cfg.Hosting.CheckDomain(ctx, q, req.GetDomain()); err != nil {
 		return "", "", noDomain.in(n.prospect.Language)
 	}
 	return begins, domain, nil

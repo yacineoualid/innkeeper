@@ -19,6 +19,7 @@ import (
 	identityv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/identity/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -35,7 +36,11 @@ type authHandler struct{ s *Service }
 
 func (h authHandler) BeginSignIn(ctx context.Context, _ *identityv1.BeginSignInRequest) (*identityv1.BeginSignInResponse, error) {
 	s := h.s
-	assertion, session, err := s.webauthn.BeginDiscoverableLogin(webauthn.WithUserVerification(protocol.VerificationRequired))
+	wa, err := s.webauthn(ctx)
+	if err != nil {
+		return nil, s.internal(ctx, "begin passkey sign-in", err)
+	}
+	assertion, session, err := wa.BeginDiscoverableLogin(webauthn.WithUserVerification(protocol.VerificationRequired))
 	if err != nil {
 		return nil, s.internal(ctx, "begin passkey sign-in", err)
 	}
@@ -80,6 +85,9 @@ func (h authHandler) FinishSignIn(ctx context.Context, req *identityv1.FinishSig
 			}
 			return nil, err
 		}
+		if u.BrandID != brands.Here(ctx).ID {
+			return nil, errors.New("their account is another brand's")
+		}
 		found = &u
 		creds, err := s.credentials(ctx, q, u)
 		if err != nil {
@@ -88,7 +96,11 @@ func (h authHandler) FinishSignIn(ctx context.Context, req *identityv1.FinishSig
 		}
 		return &webauthnUser{id: u.ID, handle: u.WebauthnHandle, email: u.Email, name: u.Name, credentials: creds}, nil
 	}
-	_, credential, err := s.webauthn.ValidatePasskeyLogin(handler, session, parsed)
+	wa, err := s.webauthn(ctx)
+	if err != nil {
+		return nil, s.internal(ctx, "check a passkey", err)
+	}
+	_, credential, err := wa.ValidatePasskeyLogin(handler, session, parsed)
 	from := callerOf(ctx)
 	switch {
 	case lookupErr != nil:
@@ -228,6 +240,9 @@ func (h authHandler) EnterByLink(ctx context.Context, req *identityv1.EnterByLin
 		u, err := q.GetUser(ctx, l.UserID)
 		if err != nil {
 			return err
+		}
+		if u.BrandID != brands.Here(ctx).ID {
+			return errBadLink("sign-in")
 		}
 		out.User, out.ProjectId = userMessage(u.ID.String(), u.Email, u.Name), l.ProjectID.String()
 		if there != nil && there.UserID == l.UserID {

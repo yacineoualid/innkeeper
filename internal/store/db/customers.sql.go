@@ -196,7 +196,7 @@ func (q *Queries) EndLook(ctx context.Context, arg EndLookParams) (uuid.UUID, er
 }
 
 const getCustomer = `-- name: GetCustomer :one
-SELECT id, name, kind, created_at, email_recovery, new_until FROM organizations WHERE id = $1 AND kind = 'customer'
+SELECT id, name, kind, created_at, email_recovery, new_until, brand_id FROM organizations WHERE id = $1 AND kind = 'customer'
 `
 
 func (q *Queries) GetCustomer(ctx context.Context, id uuid.UUID) (Organization, error) {
@@ -209,6 +209,7 @@ func (q *Queries) GetCustomer(ctx context.Context, id uuid.UUID) (Organization, 
 		&i.CreatedAt,
 		&i.EmailRecovery,
 		&i.NewUntil,
+		&i.BrandID,
 	)
 	return i, err
 }
@@ -366,7 +367,7 @@ func (q *Queries) InvitationScope(ctx context.Context, id uuid.UUID) (Invitation
 }
 
 const invitationToEmail = `-- name: InvitationToEmail :one
-SELECT i.id, i.email, i.role, i.expires_at, i.account_id, o.name AS organization_name, o.kind, u.name AS inviter_name, a.name AS account_name,
+SELECT i.id, i.email, i.role, i.expires_at, i.account_id, o.name AS organization_name, o.kind, o.brand_id, u.name AS inviter_name, a.name AS account_name,
     coalesce(d.number, '')::text AS order_number, coalesce(d.language, '')::text AS order_language,
     coalesce((SELECT CASE WHEN s.trade_name <> '' THEN s.trade_name ELSE s.legal_name END FROM sellers s ORDER BY s.created_at, s.id LIMIT 1), '')::text AS host
 FROM invitations i
@@ -392,6 +393,7 @@ type InvitationToEmailRow struct {
 	AccountID        *uuid.UUID
 	OrganizationName string
 	Kind             string
+	BrandID          uuid.UUID
 	InviterName      *string
 	AccountName      *string
 	OrderNumber      string
@@ -413,6 +415,7 @@ func (q *Queries) InvitationToEmail(ctx context.Context, arg InvitationToEmailPa
 		&i.AccountID,
 		&i.OrganizationName,
 		&i.Kind,
+		&i.BrandID,
 		&i.InviterName,
 		&i.AccountName,
 		&i.OrderNumber,
@@ -497,7 +500,7 @@ func (q *Queries) LetGoOfRemovedProjects(ctx context.Context, id *uuid.UUID) err
 
 const listCustomers = `-- name: ListCustomers :many
 
-SELECT o.id, o.name, o.created_at, o.new_until,
+SELECT o.id, o.name, o.created_at, o.new_until, o.brand_id,
     (SELECT count(*) FROM hosting_accounts a WHERE a.customer_id = o.id AND a.removed_at IS NULL)::integer AS projects,
     (SELECT count(*) FROM memberships m WHERE m.organization_id = o.id)::integer AS people,
     COALESCE((SELECT array_agg(u.name ORDER BY lower(u.name)) FROM memberships m JOIN users u ON u.id = m.user_id
@@ -512,6 +515,7 @@ type ListCustomersRow struct {
 	Name      string
 	CreatedAt time.Time
 	NewUntil  *time.Time
+	BrandID   uuid.UUID
 	Projects  int32
 	People    int32
 	Owners    []string
@@ -533,6 +537,7 @@ func (q *Queries) ListCustomers(ctx context.Context) ([]ListCustomersRow, error)
 			&i.Name,
 			&i.CreatedAt,
 			&i.NewUntil,
+			&i.BrandID,
 			&i.Projects,
 			&i.People,
 			&i.Owners,
@@ -707,7 +712,7 @@ func (q *Queries) LiveProjectsOfCustomer(ctx context.Context, customerID *uuid.U
 }
 
 const lockCustomer = `-- name: LockCustomer :one
-SELECT id, name, kind, created_at, email_recovery, new_until FROM organizations WHERE id = $1 AND kind = 'customer' FOR UPDATE
+SELECT id, name, kind, created_at, email_recovery, new_until, brand_id FROM organizations WHERE id = $1 AND kind = 'customer' FOR UPDATE
 `
 
 func (q *Queries) LockCustomer(ctx context.Context, id uuid.UUID) (Organization, error) {
@@ -720,12 +725,13 @@ func (q *Queries) LockCustomer(ctx context.Context, id uuid.UUID) (Organization,
 		&i.CreatedAt,
 		&i.EmailRecovery,
 		&i.NewUntil,
+		&i.BrandID,
 	)
 	return i, err
 }
 
 const lockGrownUp = `-- name: LockGrownUp :many
-SELECT id, name, kind, created_at, email_recovery, new_until FROM organizations WHERE new_until <= $1::timestamptz ORDER BY new_until, id LIMIT 100 FOR UPDATE SKIP LOCKED
+SELECT id, name, kind, created_at, email_recovery, new_until, brand_id FROM organizations WHERE new_until <= $1::timestamptz ORDER BY new_until, id LIMIT 100 FOR UPDATE SKIP LOCKED
 `
 
 // Those who have been here long enough.
@@ -745,6 +751,7 @@ func (q *Queries) LockGrownUp(ctx context.Context, now time.Time) ([]Organizatio
 			&i.CreatedAt,
 			&i.EmailRecovery,
 			&i.NewUntil,
+			&i.BrandID,
 		); err != nil {
 			return nil, err
 		}

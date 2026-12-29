@@ -4,7 +4,7 @@
 -- name: ElsewhereServices :many
 -- The projects that a program looks after and that are there, or one of them: with what they
 -- use, and why they are suspended. The address is the one that the program itself told.
-SELECT e.number, e.client_number, a.id AS project_id, a.name, a.created_at, a.disk_bytes, a.leaving_since, a.suspended_at, a.customer_id,
+SELECT e.number, e.client_number, a.id AS project_id, a.name, a.created_at, a.disk_bytes, a.leaving_since, a.suspended_at, a.customer_id, o.brand_id,
     COALESCE(p.name, '')::text AS plan,
     COALESCE((SELECT d.name FROM site_domains d JOIN sites s ON s.id = d.site_id WHERE s.account_id = a.id AND s.removed_at IS NULL AND d.is_primary ORDER BY s.created_at, s.id LIMIT 1), '')::text AS domain,
     COALESCE((SELECT c.email FROM elsewhere_clients c WHERE c.program_id = e.program_id AND c.number = e.client_number), '')::text AS email,
@@ -16,6 +16,7 @@ SELECT e.number, e.client_number, a.id AS project_id, a.name, a.created_at, a.di
 FROM elsewhere_services e
 JOIN hosting_accounts a ON a.id = e.project_id AND a.removed_at IS NULL
 LEFT JOIN plans p ON p.id = a.plan_id
+LEFT JOIN organizations o ON o.id = a.customer_id
 WHERE e.program_id = @program_id AND (sqlc.narg('project_id')::uuid IS NULL OR a.id = sqlc.narg('project_id'))
 ORDER BY a.name;
 

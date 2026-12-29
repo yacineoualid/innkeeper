@@ -20,6 +20,7 @@ import (
 	salesv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1"
 	shopv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/shop/v1"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/customers"
 	"github.com/yacineoualid/innkeeper/internal/domains"
 	"github.com/yacineoualid/innkeeper/internal/pay"
@@ -200,7 +201,7 @@ func (s *Service) write(ctx context.Context, req *shopv1.PlaceOrderRequest, n qu
 	}
 	p := db.InsertOrderParams{
 		Number: newNumber(), ProductID: n.product.ID, PriceID: n.prospect.Price.ID, Buyer: buyer, Language: n.prospect.Language, Currency: n.offer.First.Gross.Currency(), Gross: n.offer.First.Gross.Units(),
-		Facts: n.out.GetFacts(), Agreed: all, Begins: begins, Domain: domain, Now: s.now(), Real: true,
+		Facts: n.out.GetFacts(), Agreed: all, Begins: begins, Domain: domain, BrandID: brands.Here(ctx).ID, Now: s.now(), Real: true,
 	}
 	if ip := auth.PeerAddr(ctx); ip.IsValid() {
 		p.Ip = &ip

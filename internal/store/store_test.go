@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 	"github.com/yacineoualid/innkeeper/internal/store/storetest"
@@ -67,7 +68,8 @@ func TestTxRollsBackOnError(t *testing.T) {
 
 	err := s.Tx(ctx, func(q *db.Queries) error {
 		if _, err := q.InsertUser(ctx, db.InsertUserParams{
-			Email: "someone@example.com", Name: "Someone", WebauthnHandle: []byte("handle"), Now: time.Now(),
+			BrandID: brands.First,
+			Email:   "someone@example.com", Name: "Someone", WebauthnHandle: []byte("handle"), Now: time.Now(),
 		}); err != nil {
 			return err
 		}

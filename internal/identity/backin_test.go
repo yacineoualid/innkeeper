@@ -18,6 +18,7 @@ import (
 
 	identityv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/identity/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
+	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/identity"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/store"
@@ -39,9 +40,9 @@ type post struct {
 
 type mail struct{ to, subject, text string }
 
-func newPost(t *testing.T, st *store.Store, clk *clock) *post {
+func newPost(t *testing.T, st *store.Store, book *brands.Book, clk *clock) *post {
 	p := &post{t: t, store: st, clock: clk}
-	p.backIn = identity.NewBackIn(st, publicURL, identity.Mail{
+	p.backIn = identity.NewBackIn(st, book, identity.Mail{
 		Events: p,
 		Emails: func(context.Context, *db.Queries) (bool, error) {
 			p.mu.Lock()

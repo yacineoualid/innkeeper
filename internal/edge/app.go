@@ -153,6 +153,9 @@ type shared struct {
 	// saved reports whether the settings came from the control plane, so
 	// that they replace the ones Run started with.
 	saved bool
+	// panels are the host names of the panel that came with the settings. Every request asks for
+	// them.
+	panels atomic.Pointer[map[string]bool]
 	// apply makes Caddy use new settings; Run sets it. Without it the
 	// settings cannot change.
 	apply func(edgeapi.Settings) error
@@ -197,6 +200,7 @@ func newShared(control, state, settingsFile string) (*shared, error) {
 			return nil, err
 		}
 		sh.settings, sh.saved = s, ok
+		sh.setPanels(s)
 	}
 	return sh, nil
 }
@@ -262,11 +266,13 @@ func (sh *shared) putSettings(s edgeapi.Settings) error {
 			return err
 		}
 	}
-	// Where the status page is, only our own pages have to know.
+	// Where the status page is, only our own pages have to know, and the names of the panel are asked
+	// for with each request.
 	same := sh.settings
-	same.StatusURL = s.StatusURL
+	same.StatusURL, same.Panels = s.StatusURL, s.Panels
 	if sh.saved && s.Equal(same) {
 		sh.settings = s
+		sh.setPanels(s)
 		return nil
 	}
 	if err := sh.apply(s); err != nil {
@@ -280,7 +286,16 @@ func (sh *shared) putSettings(s edgeapi.Settings) error {
 		return err
 	}
 	sh.settings, sh.saved = s, true
+	sh.setPanels(s)
 	return nil
+}
+
+func (sh *shared) setPanels(s edgeapi.Settings) {
+	all := make(map[string]bool, len(s.Panels))
+	for _, h := range s.Panels {
+		all[h] = true
+	}
+	sh.panels.Store(&all)
 }
 
 // readState reads a saved routing table. A missing file is an empty table.

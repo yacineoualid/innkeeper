@@ -460,10 +460,14 @@ func (s *Service) domainsAgain(ctx context.Context, q *db.Queries, account uuid.
 	if err != nil {
 		return nil, err
 	}
+	panels, err := s.cfg.panelHosts(ctx, q)
+	if err != nil {
+		return nil, err
+	}
 	bySite := map[uuid.UUID][]db.RemovedSiteDomainsRow{}
 	lost := map[string]bool{}
 	for _, r := range rows {
-		r.Taken = r.Taken || s.cfg.panels(r.Name)
+		r.Taken = r.Taken || atOrBelow(panels, r.Name) != ""
 		if _, back := sites[r.SiteID]; back {
 			bySite[r.SiteID] = append(bySite[r.SiteID], r)
 			lost[r.Name] = r.Taken

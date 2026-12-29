@@ -84,8 +84,8 @@ func (q *Queries) DeleteOldAddressRequests(ctx context.Context, before time.Time
 }
 
 const getAddressRequest = `-- name: GetAddressRequest :one
-SELECT r.id, r.user_id, r.email, r.created_at, u.email AS now_email, u.email_confirmed_at,
-    EXISTS (SELECT 1 FROM users o WHERE lower(o.email) = lower(r.email) AND o.email_confirmed_at IS NOT NULL AND o.id <> r.user_id)::boolean AS taken
+SELECT r.id, r.user_id, r.email, r.created_at, u.email AS now_email, u.email_confirmed_at, u.brand_id,
+    EXISTS (SELECT 1 FROM users o WHERE o.brand_id = u.brand_id AND lower(o.email) = lower(r.email) AND o.email_confirmed_at IS NOT NULL AND o.id <> r.user_id)::boolean AS taken
 FROM address_requests r JOIN users u ON u.id = r.user_id AND u.disabled_at IS NULL
 WHERE r.id = $1 AND r.used_at IS NULL
 `
@@ -97,6 +97,7 @@ type GetAddressRequestRow struct {
 	CreatedAt        time.Time
 	NowEmail         string
 	EmailConfirmedAt *time.Time
+	BrandID          uuid.UUID
 	Taken            bool
 }
 
@@ -111,6 +112,7 @@ func (q *Queries) GetAddressRequest(ctx context.Context, id uuid.UUID) (GetAddre
 		&i.CreatedAt,
 		&i.NowEmail,
 		&i.EmailConfirmedAt,
+		&i.BrandID,
 		&i.Taken,
 	)
 	return i, err
@@ -138,12 +140,13 @@ SELECT i.id, i.email, i.accepted_by, i.expires_at, coalesce(d.number, '')::text 
     coalesce((SELECT CASE WHEN s.trade_name <> '' THEN s.trade_name ELSE s.legal_name END FROM sellers s ORDER BY s.created_at, s.id LIMIT 1), '')::text AS host
 FROM invitations i JOIN users u ON u.id = i.accepted_by
 LEFT JOIN orders d ON d.customer_id = i.organization_id AND i.role = 'owner' AND i.invited_by IS NULL
-WHERE i.token_hash = $1 AND i.proves AND i.revoked_at IS NULL AND i.expires_at > $2::timestamptz
+WHERE i.token_hash = $1 AND u.brand_id = $2 AND i.proves AND i.revoked_at IS NULL AND i.expires_at > $3::timestamptz
     AND u.email_confirmed_at IS NULL AND lower(u.email) = lower(i.email)
 `
 
 type InvitationToConfirmParams struct {
 	TokenHash []byte
+	BrandID   uuid.UUID
 	Now       time.Time
 }
 
@@ -160,7 +163,7 @@ type InvitationToConfirmRow struct {
 // An invitation that somebody accepted on the page of their order. The link in the email then
 // shows that the address is theirs.
 func (q *Queries) InvitationToConfirm(ctx context.Context, arg InvitationToConfirmParams) (InvitationToConfirmRow, error) {
-	row := q.db.QueryRow(ctx, invitationToConfirm, arg.TokenHash, arg.Now)
+	row := q.db.QueryRow(ctx, invitationToConfirm, arg.TokenHash, arg.BrandID, arg.Now)
 	var i InvitationToConfirmRow
 	err := row.Scan(
 		&i.ID,
@@ -213,12 +216,17 @@ func (q *Queries) OwnerOfOrder(ctx context.Context, arg OwnerOfOrderParams) (Own
 }
 
 const peopleWithEmail = `-- name: PeopleWithEmail :many
-SELECT id, email, name, webauthn_handle, created_at, disabled_at, email_confirmed_at, program FROM users WHERE lower(email) = lower($1) ORDER BY email_confirmed_at NULLS LAST, created_at, id
+SELECT id, email, name, webauthn_handle, created_at, disabled_at, email_confirmed_at, program, brand_id FROM users WHERE brand_id = $1 AND lower(email) = lower($2) ORDER BY email_confirmed_at NULLS LAST, created_at, id
 `
 
-// All accounts that say that an address is theirs.
-func (q *Queries) PeopleWithEmail(ctx context.Context, email string) ([]User, error) {
-	rows, err := q.db.Query(ctx, peopleWithEmail, email)
+type PeopleWithEmailParams struct {
+	BrandID uuid.UUID
+	Email   string
+}
+
+// All accounts of a brand that say that an address is theirs.
+func (q *Queries) PeopleWithEmail(ctx context.Context, arg PeopleWithEmailParams) ([]User, error) {
+	rows, err := q.db.Query(ctx, peopleWithEmail, arg.BrandID, arg.Email)
 	if err != nil {
 		return nil, err
 	}
@@ -235,6 +243,7 @@ func (q *Queries) PeopleWithEmail(ctx context.Context, email string) ([]User, er
 			&i.DisabledAt,
 			&i.EmailConfirmedAt,
 			&i.Program,
+			&i.BrandID,
 		); err != nil {
 			return nil, err
 		}

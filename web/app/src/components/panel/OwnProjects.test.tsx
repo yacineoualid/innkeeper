@@ -184,6 +184,7 @@ describe("Places", () => {
     projects: 2,
     people: 1,
     owners: [],
+    brandId: "",
   };
 
   it("sets how many projects a customer may make", async () => {

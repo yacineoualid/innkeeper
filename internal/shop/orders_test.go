@@ -26,6 +26,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/access"
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/billing"
+	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/customers"
 	"github.com/yacineoualid/innkeeper/internal/hosting/suspend"
 	"github.com/yacineoualid/innkeeper/internal/identity"
@@ -51,6 +52,8 @@ const (
 
 // openShop is a shop that is open, with something to sell, and all that an order goes through.
 type openShop struct {
+	// at is the brand at whose address strangers are; the first one unless a test says it.
+	at brands.Brand
 	*harness
 	billing *billing.Service
 	stripe  *stripetest.Server
@@ -122,7 +125,7 @@ func newShop(t *testing.T) *openShop {
 			return h.s.RefundFailed(ctx, ref, problem)
 		},
 	}, log)
-	people := customers.New(h.st, customers.Config{Now: clock, Events: publisher(publish), Access: access.New(h.st, nil), InvitationURL: identity.InvitationURL("https://panel.example.com"), Emails: emails, ProjectChanged: func(context.Context, pgx.Tx, uuid.UUID) error { return nil }}, log)
+	people := customers.New(h.st, customers.Config{Now: clock, Events: publisher(publish), Access: access.New(h.st, nil), InvitationURL: identity.InvitationURL(brands.NewBook(h.st, "https://panel.example.com", log)), Emails: emails, ProjectChanged: func(context.Context, pgx.Tx, uuid.UUID) error { return nil }}, log)
 	h.relay, h.place = true, true
 	h.s = New(h.st, Config{
 		Now: clock, PublicURL: "https://panel.example.com", Emails: h.s.cfg.Emails, HasPlace: h.s.cfg.HasPlace, Sales: h.sales, Billing: h.billing, Customers: people, Publish: publish, Send: send,
@@ -185,7 +188,7 @@ func (h *openShop) set(open, wait bool) {
 }
 
 // stranger is somebody who is not signed in.
-func (h *openShop) stranger() context.Context { return h.t.Context() }
+func (h *openShop) stranger() context.Context { return brands.With(h.t.Context(), h.at) }
 
 func anna() *salesv1.Buyer {
 	return &salesv1.Buyer{Name: "Anna Müller", Email: "anna@example.com", Address: &salesv1.PostalAddress{Lines: []string{"Backstraße 2"}, Postcode: "80331", City: "München", Country: "DE"}}

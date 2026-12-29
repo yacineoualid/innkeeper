@@ -25,14 +25,16 @@ SELECT
 FROM sessions s
 JOIN users u ON u.id = s.user_id
 WHERE s.token_hash = $1
+    AND u.brand_id = $2
     AND s.revoked_at IS NULL
-    AND s.expires_at > $2
-    AND s.last_seen_at > $3
+    AND s.expires_at > $3
+    AND s.last_seen_at > $4
     AND u.disabled_at IS NULL
 `
 
 type GetActiveSessionParams struct {
 	TokenHash  []byte
+	BrandID    uuid.UUID
 	Now        time.Time
 	IdleCutoff time.Time
 }
@@ -50,9 +52,15 @@ type GetActiveSessionRow struct {
 	HostRole   string
 }
 
-// Also returns the user's role in the host organisation, or ” if none.
+// Also returns the user's role in the host organisation, or ” if none. One of another brand is
+// worth nothing at this address.
 func (q *Queries) GetActiveSession(ctx context.Context, arg GetActiveSessionParams) (GetActiveSessionRow, error) {
-	row := q.db.QueryRow(ctx, getActiveSession, arg.TokenHash, arg.Now, arg.IdleCutoff)
+	row := q.db.QueryRow(ctx, getActiveSession,
+		arg.TokenHash,
+		arg.BrandID,
+		arg.Now,
+		arg.IdleCutoff,
+	)
 	var i GetActiveSessionRow
 	err := row.Scan(
 		&i.ID,

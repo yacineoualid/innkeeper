@@ -58,7 +58,7 @@ func (s *Service) person(ctx context.Context, q *db.Queries, by caller, who clie
 		return uuid.Nil, err
 	} else if id == uuid.Nil {
 		// Whoever only said that an address is theirs does not stand in the way of its owner.
-		if taken, err := s.confirmed(ctx, q, who.email, uuid.Nil); err != nil {
+		if taken, err := s.confirmed(ctx, q, org.BrandID, who.email, uuid.Nil); err != nil {
 			return uuid.Nil, err
 		} else if taken {
 			if err := q.SetElsewherePerson(ctx, db.SetElsewherePersonParams{ProgramID: by.UserID, Number: who.number, Email: who.email}); err != nil {
@@ -93,9 +93,9 @@ func (s *Service) person(ctx context.Context, q *db.Queries, by caller, who clie
 	return id, s.record(ctx, q, by, audit.ActionPersonByProgram, "customer", org.ID, map[string]string{"customer": org.Name, "email": who.email, "role": auth.CustomerOwner})
 }
 
-// confirmed reports whether an address is somebody else's, who has shown that.
-func (s *Service) confirmed(ctx context.Context, q *db.Queries, email string, but uuid.UUID) (bool, error) {
-	all, err := q.PeopleWithEmail(ctx, email)
+// confirmed reports whether an address is somebody else's in a brand, who has shown that.
+func (s *Service) confirmed(ctx context.Context, q *db.Queries, brand uuid.UUID, email string, but uuid.UUID) (bool, error) {
+	all, err := q.PeopleWithEmail(ctx, db.PeopleWithEmailParams{BrandID: brand, Email: email})
 	if err != nil {
 		return false, err
 	}
@@ -114,7 +114,7 @@ func (s *Service) add(ctx context.Context, q *db.Queries, by caller, who client,
 	if name == "" {
 		name = org.Name
 	}
-	u, err := q.InsertUser(ctx, db.InsertUserParams{Email: who.email, Name: name, WebauthnHandle: handle, Now: s.cfg.Now()})
+	u, err := q.InsertUser(ctx, db.InsertUserParams{BrandID: org.BrandID, Email: who.email, Name: name, WebauthnHandle: handle, Now: s.cfg.Now()})
 	return u.ID, err
 }
 
@@ -128,7 +128,7 @@ func (s *Service) reach(ctx context.Context, q *db.Queries, by caller, who clien
 	if err != nil || !strings.EqualFold(u.Email, was.Email) {
 		return err
 	}
-	if taken, err := s.confirmed(ctx, q, who.email, id); err != nil || taken {
+	if taken, err := s.confirmed(ctx, q, u.BrandID, who.email, id); err != nil || taken {
 		return err
 	}
 	if n, err := q.ReplaceEmail(ctx, db.ReplaceEmailParams{ID: id, Email: who.email}); err != nil || n == 0 {
@@ -164,7 +164,11 @@ func (s *Service) LetIn(ctx context.Context, req *elsewherev1.LetInRequest) (*el
 		if err := q.InsertSignInLink(ctx, db.InsertSignInLinkParams{TokenHash: hash, UserID: id, ProgramID: by.UserID, ProjectID: p.ID, Now: now, ExpiresAt: ends}); err != nil {
 			return err
 		}
-		out.Url, out.EndsAt = s.cfg.PublicURL+"/enter#token="+token, timestamppb.New(ends)
+		at, err := s.cfg.Brands.Get(ctx, q, org.BrandID)
+		if err != nil {
+			return err
+		}
+		out.Url, out.EndsAt = at.URL+"/enter#token="+token, timestamppb.New(ends)
 		return s.record(ctx, q, by, audit.ActionSignInLink, "user", id, map[string]string{"project": p.Name, "customer": org.Name})
 	})
 	if err != nil {

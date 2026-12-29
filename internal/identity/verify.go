@@ -45,7 +45,11 @@ func (h authHandler) BeginVerification(ctx context.Context, _ *identityv1.BeginV
 	if err != nil {
 		return nil, s.internal(ctx, "load user", err)
 	}
-	assertion, session, err := s.webauthn.BeginLogin(user, webauthn.WithUserVerification(protocol.VerificationRequired))
+	wa, err := s.webauthn(ctx)
+	if err != nil {
+		return nil, s.internal(ctx, "begin passkey verification", err)
+	}
+	assertion, session, err := wa.BeginLogin(user, webauthn.WithUserVerification(protocol.VerificationRequired))
 	if err != nil {
 		return nil, s.internal(ctx, "begin passkey verification", err)
 	}
@@ -87,7 +91,11 @@ func (h authHandler) FinishVerification(ctx context.Context, req *identityv1.Fin
 		return nil, s.internal(ctx, "load user", err)
 	}
 	from := callerOf(ctx)
-	credential, err := s.webauthn.ValidateLogin(user, session, parsed)
+	wa, err := s.webauthn(ctx)
+	if err != nil {
+		return nil, s.internal(ctx, "check a passkey", err)
+	}
+	credential, err := wa.ValidateLogin(user, session, parsed)
 	if err != nil {
 		s.log.InfoContext(ctx, "passkey verification rejected", "error", describe(err))
 		s.recordFailure(ctx, &row, from, "invalid passkey answer to a confirmation")

@@ -206,6 +206,38 @@ func TestDeleteAccount(t *testing.T) {
 	}
 }
 
+// TestDeleteOneAccount: what is known only by an email address goes with an account if somebody has
+// shown that the address is theirs, and has no other account with it.
+func TestDeleteOneAccount(t *testing.T) {
+	h := newHarness(t)
+	brand := h.one(`INSERT INTO brands (name, host, created_at, updated_at) VALUES ('Blue', 'panel.blue.example', now(), now()) RETURNING id`)
+	_, anna := h.person("Anna")
+	there := h.one(`INSERT INTO users (email, name, webauthn_handle, email_confirmed_at, brand_id) VALUES ('anna@example.org', 'Anna', 'there', now(), $1) RETURNING id`, brand)
+	liar := h.one(`INSERT INTO users (email, name, webauthn_handle) VALUES ('anna@example.org', 'Mallory', 'liar') RETURNING id`)
+	ticket := h.one(`INSERT INTO tickets (number, thread, topic, subject, since, language, created_at, changed_at) VALUES ('t', 't', 'other', 's', now(), 'en', now(), now()) RETURNING id`)
+	h.exec(`INSERT INTO ticket_messages (ticket_id, kind, name, sender, sure, body, at) VALUES ($1, 'customer', 'Anna M.', 'anna@example.org', true, 't', now())`, ticket)
+	h.exec(`INSERT INTO ticket_writers (ticket_id, email, name, added_at) VALUES ($1, 'anna@example.org', 'Anna M.', now())`, ticket)
+	left := func() int {
+		return h.count(`SELECT (SELECT count(*) FROM ticket_writers) + (SELECT count(*) FROM ticket_messages WHERE sender <> '' AND name <> '')`)
+	}
+	as := func(id uuid.UUID) context.Context {
+		return auth.WithPrincipal(t.Context(), &auth.Principal{UserID: id, Email: "anna@example.org", Name: "Anna"})
+	}
+	for _, step := range []struct {
+		what string
+		ctx  context.Context
+		want int
+	}{
+		{"somebody who only says that it is theirs", as(liar), 2},
+		{"one of two accounts", anna, 2},
+		{"the last one", as(there), 0},
+	} {
+		if err := h.delete(step.ctx, "anna@example.org"); err != nil || left() != step.want {
+			t.Errorf("%s: %v, %d are left, want %d", step.what, err, left(), step.want)
+		}
+	}
+}
+
 // TestInTheWay has each thing that keeps somebody from deleting their account.
 func TestInTheWay(t *testing.T) {
 	h := newHarness(t)

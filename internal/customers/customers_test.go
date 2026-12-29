@@ -22,6 +22,7 @@ import (
 	customerv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/customer/v1"
 	"github.com/yacineoualid/innkeeper/internal/access"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/identity"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/ledger"
@@ -61,7 +62,7 @@ func newHarness(t *testing.T) *harness {
 	h := &harness{t: t, st: storetest.New(t), now: time.Now().UTC().Truncate(time.Microsecond), people: map[string]*auth.Principal{}}
 	h.s = New(h.st, Config{
 		Now: func() time.Time { return h.now }, Events: h, Access: access.New(h.st, nil),
-		InvitationURL: identity.InvitationURL("https://panel.example.com/"),
+		InvitationURL: identity.InvitationURL(brands.NewBook(h.st, "https://panel.example.com/", slog.New(slog.DiscardHandler))),
 		Emails:        func(context.Context, *db.Queries) (bool, error) { return h.relay, nil },
 		Send: func(_ context.Context, to, subject, text string) error {
 			h.sent = append(h.sent, to+"|"+subject+"|"+text)
@@ -535,7 +536,7 @@ func TestEmails(t *testing.T) {
 		return sum[:]
 	}
 	works := func(hash []byte) bool {
-		_, err := h.st.Queries().GetOpenInvitationByToken(t.Context(), db.GetOpenInvitationByTokenParams{TokenHash: hash, Now: h.now})
+		_, err := h.st.Queries().GetOpenInvitationByToken(t.Context(), db.GetOpenInvitationByTokenParams{TokenHash: hash, BrandID: brands.First, Now: h.now})
 		return err == nil
 	}
 	state := func() *customerv1.PersonInvitation {

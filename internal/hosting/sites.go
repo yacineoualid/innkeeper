@@ -816,8 +816,10 @@ func (h siteHandler) insertDomains(ctx context.Context, tx pgx.Tx, q *db.Queries
 // freeDomain refuses a domain that a site of the project may not have, but for one that
 // another site has: adding it says so. take says that it has to be taken from there.
 func (h siteHandler) freeDomain(ctx context.Context, q *db.Queries, a db.HostingAccount, name string, besideOthers bool) (take bool, err error) {
-	if h.s.cfg.panels(name) {
-		return false, connect.NewError(connect.CodeInvalidArgument, name+" belongs to Innkeeper's own address, "+h.s.cfg.PanelHost+": choose another domain")
+	if host, err := h.s.cfg.panel(ctx, q, name); err != nil {
+		return false, err
+	} else if host != "" {
+		return false, connect.NewError(connect.CodeInvalidArgument, name+" belongs to the panel's own address, "+host+": choose another domain")
 	}
 	if take, err = h.s.mayHaveDomain(ctx, q, a, name, besideOthers, domainForSite); err != nil {
 		return false, err

@@ -8,11 +8,13 @@ INSERT INTO recovery_tokens (token_hash, user_id, created_at, expires_at, emaile
 VALUES (@token_hash, @user_id, @now, @expires_at, @emailed);
 
 -- name: GetValidRecoveryToken :one
--- One that came by email is worth nothing to somebody who is on the staff now.
+-- One that came by email is worth nothing to somebody who is on the staff now. A link is for the
+-- address of the brand that the account belongs to.
 SELECT r.user_id, r.expires_at, u.email, u.name
 FROM recovery_tokens r
 JOIN users u ON u.id = r.user_id
 WHERE r.token_hash = @token_hash
+    AND u.brand_id = @brand_id
     AND r.used_at IS NULL AND r.expires_at > @now
     AND u.disabled_at IS NULL
     AND NOT (r.emailed AND EXISTS (
@@ -33,7 +35,7 @@ SELECT count(*) FROM recovery_requests WHERE user_id = @user_id AND created_at >
 INSERT INTO recovery_requests (user_id, asked_by, created_at) VALUES (@user_id, sqlc.narg('asked_by'), @now) RETURNING id;
 
 -- name: GetRecoveryRequest :one
-SELECT r.user_id, r.created_at, u.email, u.email_confirmed_at, a.name AS asked_by_name
+SELECT r.user_id, r.created_at, u.email, u.email_confirmed_at, u.brand_id, a.name AS asked_by_name
 FROM recovery_requests r
 JOIN users u ON u.id = r.user_id AND u.disabled_at IS NULL
 LEFT JOIN users a ON a.id = r.asked_by

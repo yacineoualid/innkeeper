@@ -33,6 +33,9 @@ const (
 	// and are for staff.
 	PermCustomersRead   = "customers.read"
 	PermCustomersManage = "customers.manage"
+	// PermBrandsManage is changing how the host looks to its customers (ADR-0067). Whoever sees
+	// customers sees the brands.
+	PermBrandsManage = "brands.manage"
 	// PermPlansRead and PermPlansManage are about plans (ADR-0035), and are for
 	// staff. Which project has which plan is about the project.
 	PermPlansRead   = "plans.read"
@@ -79,7 +82,7 @@ const (
 var permissions = []string{
 	PermStaffRead, PermStaffManage, PermAuditRead, PermJobsRead, PermJobsManage, PermNodesRead, PermNodesManage,
 	PermHostingRead, PermHostingManage, PermBackupsTake, PermProjectsRead, PermProjectsManage, PermProjectsMake,
-	PermCustomersRead, PermCustomersManage, PermPlansRead, PermPlansManage, PermSalesRead, PermSalesManage, PermBillingRead, PermBillingManage, PermTermsAgree,
+	PermCustomersRead, PermCustomersManage, PermBrandsManage, PermPlansRead, PermPlansManage, PermSalesRead, PermSalesManage, PermBillingRead, PermBillingManage, PermTermsAgree,
 	PermPeopleRead, PermPeopleManage, PermSettingsRead, PermSettingsManage, PermRecoveryKit, PermAiUse, PermSupportRead, PermSupportAnswer, PermAnswersManage, PermProgramsManage,
 }
 
@@ -112,7 +115,7 @@ var roles = []Role{
 		Permissions: []string{
 			PermStaffRead, PermStaffManage, PermAuditRead, PermJobsRead, PermJobsManage, PermNodesRead, PermNodesManage,
 			PermHostingRead, PermHostingManage, PermBackupsTake, PermProjectsRead, PermProjectsManage, PermProjectsMake,
-			PermCustomersRead, PermCustomersManage, PermPlansRead, PermPlansManage, PermSalesRead, PermSalesManage, PermBillingRead, PermBillingManage,
+			PermCustomersRead, PermCustomersManage, PermBrandsManage, PermPlansRead, PermPlansManage, PermSalesRead, PermSalesManage, PermBillingRead, PermBillingManage,
 			PermPeopleRead, PermPeopleManage, PermSettingsRead, PermSettingsManage, PermRecoveryKit, PermAiUse, PermSupportRead, PermSupportAnswer, PermAnswersManage, PermProgramsManage,
 		},
 	},
@@ -123,7 +126,7 @@ var roles = []Role{
 		Permissions: []string{
 			PermStaffRead, PermAuditRead, PermJobsRead, PermJobsManage, PermNodesRead, PermNodesManage,
 			PermHostingRead, PermHostingManage, PermBackupsTake, PermProjectsRead, PermProjectsManage, PermProjectsMake,
-			PermCustomersRead, PermCustomersManage, PermPlansRead, PermPlansManage, PermPeopleRead, PermPeopleManage,
+			PermCustomersRead, PermCustomersManage, PermBrandsManage, PermPlansRead, PermPlansManage, PermPeopleRead, PermPeopleManage,
 			PermSettingsRead, PermSettingsManage, PermAiUse, PermSupportRead, PermSupportAnswer, PermAnswersManage, PermProgramsManage,
 		},
 	},

@@ -22,6 +22,7 @@ import (
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	"github.com/yacineoualid/innkeeper/internal/answers"
+	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
 	"github.com/yacineoualid/innkeeper/internal/hosting"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
@@ -65,7 +66,7 @@ func (s *Service) Register(nodeSvc *nodes.Service) { nodeSvc.OnConnect(s.Sync) }
 // or when a site may have another name for all below a domain.
 func (s *Service) Subscribers() []jobs.Subscriber {
 	return []jobs.Subscriber{{
-		Name: "edges-sync", Types: []string{setup.EventChanged, hosting.EventSiteChanged, hosting.EventZoneLeads, hosting.EventMailChanged, hosting.EventFTPChanged, hosting.EventNewSitesChanged, answers.EventStatusMoved}, Handle: s.syncAll,
+		Name: "edges-sync", Types: []string{setup.EventChanged, hosting.EventSiteChanged, hosting.EventZoneLeads, hosting.EventMailChanged, hosting.EventFTPChanged, hosting.EventNewSitesChanged, answers.EventStatusMoved, brands.EventChanged}, Handle: s.syncAll,
 	}}
 }
 
@@ -130,6 +131,9 @@ func (s *Service) Sync(ctx context.Context, nodeID uuid.UUID) error {
 			if spec.StatusUrl, err = s.status(ctx, q); err != nil {
 				return fmt.Errorf("see where the status page is: %w", err)
 			}
+		}
+		if spec.Panels, err = q.BrandHosts(ctx); err != nil {
+			return err
 		}
 		want := &agentv1.DesiredObject{Spec: &agentv1.DesiredObject_Edge{Edge: spec}}
 		changed, err = put(ctx, q, nodeID, slices.Contains(n.Roles, role), want)
