@@ -1,6 +1,6 @@
 # Bring the accounts of a running cPanel server here
 
-You have a server with cPanel, with a dozen or some hundred accounts, and want them all here. Innkeeper connects to it, brings the accounts one after the other, and fetches what has changed as often as you like, until the day on which you switch over. Meanwhile the old server goes on, and its customers notice nothing. The design is in [ADR-0063](../adr/0063-from-a-running-server.md).
+You have a server with cPanel, with a dozen or some hundred accounts, and want them all here. Innkeeper connects to it, brings the accounts one after the other, and fetches what has changed as often as you like. Then it switches them over, at night if you like: a visitor reads *One moment* for a minute or two, and nobody loses an order or an email. The design is in [ADR-0063](../adr/0063-from-a-running-server.md) and [ADR-0064](../adr/0064-the-switch.md).
 
 For a single account, or if you only have a backup, [an archive](moving-here.md) is enough. That guide also says what becomes of each part of an account. It is the same here.
 
@@ -78,17 +78,78 @@ Choose accounts, and then **Fetch what has changed**. Or let it happen each nigh
 - **What was removed there stays here.** The page says so. Look at SSH keys and FTP accounts above all: here, they still let somebody in.
 - **What cannot come is said with the reason**, and tried again the next time.
 
-## 6. Go live, one by one
+## 6. Switch over
 
-On the page of a move, choose **Fetch what has changed** a last time, and then **Go live**. The rest is as [with an archive](moving-here.md#5-go-live): stop the jobs on the old server, and change the DNS.
+Now the visitors come. A switch takes an account's visitors, mail and DNS from the old server to its project here, and nothing that somebody writes meanwhile is lost ([ADR-0064](../adr/0064-the-switch.md)). Begin with one account that you know. Then do the others, one after the other or all in one night.
 
-**From then on, no file and no database is fetched for this project any more.** Otherwise the old server would overwrite what its customers do here.
+### What happens
 
-## 7. Forget the old server
+1. What has changed is fetched, while the old sites go on.
+2. **The old sites show *One moment***, usually for a minute or two. The old jobs stop.
+3. The last copy is made, and the sites here have to answer.
+4. **The project opens here.** From now on, only what people do here counts.
+5. The old server leads whoever still comes there on to here: visitors and mail both.
+6. The DNS records on the old server that led there lead here. All others stay as they are, and so do those for cPanel's own pages.
 
-When all accounts are here, choose **Forget this server**. The key is deleted. Projects stay as they are. Then take the line out of `/root/.ssh/authorized_keys` on the old server, too.
+**If something does not work before the project is open, the old sites go on by themselves**, with their jobs. The page says why. Nothing is deleted on the old server, ever.
 
-Keep the old server for some weeks, until you are sure.
+### A day before: Get ready
+
+On the page of an account, **Show what changes in its DNS** lists each record that would change, and changes nothing.
+
+**Get ready** has others remember these records for five minutes only, instead of hours. The page says by when everybody has noticed. You can leave it out: the old server leads everybody here, however long they remember its address.
+
+### Switch over
+
+On the page of an account, choose **Switch … over**. For many, choose them in the list of the old server, and then **Switch … accounts over**. Both ask when:
+
+- **Now**. You see each step.
+- **At a time**, such as at night. You get an email about what became of it.
+
+They go one after the other. **After three in a row that did not work, the others wait for you**, as something is wrong with more than one account then.
+
+An account stays as it is if something is in the way, such as a site that is worse here than there. The page says what. Look at it, and accept it if it is all right.
+
+### Afterwards
+
+The page of the account says for how long visitors read *One moment*, when the last one came by way of the old server, and where each domain leads.
+
+**If the DNS of a domain is with somebody else, only its owner can change it.** Nobody has to hurry, as the old server leads everybody here. But it has to be done before you switch that server off. Choose **Read the letter**: it says which records are in the DNS now, and what they shall be, in English or German. Change it as you like, and send it, or copy it if the project has no customer. If something still leads to the old server a week later, a second letter goes out by itself.
+
+**Domains with the old server's name servers** need others before it is gone:
+
+- **The names are your own**, such as `ns1.host.example`: once all domains are here, give these names the address of this server where your own domain is registered. All of them follow at once, and no customer has to do anything. For that, [the name servers here](domains.md) have to be set up before the accounts come.
+- **They are not**: each customer has to enter others. The letter says which.
+
+### Go back
+
+**Go back** has the old server serve an account again: its sites, jobs, mail and DNS records are what they were at the switch. The project here closes. It works for as long as the old account is there. For up to five minutes, some visitors still come here, and read that the site is closed.
+
+**What was written here since stays here, and the old server does not get it.** Innkeeper says before which files, databases and mailboxes that is. An order that was taken here has to be entered over there by hand.
+
+If you switch over again later, it asks before it overwrites these things.
+
+### Or go live by hand
+
+If you would rather change the DNS yourself, choose **Go live** instead. The sites open here, the jobs run, and nothing changes on the old server. The rest is as [with an archive](moving-here.md#5-go-live): stop the jobs over there, and change the DNS.
+
+**From then on, or from the switch on, no file and no database is fetched for this project any more.** Otherwise the old server would overwrite what its customers do here.
+
+## 7. Switch the old server off
+
+On the old server's page, **Who still needs this server** counts:
+
+- accounts that are not live here,
+- domains whose site or mail still leads there, with a button that writes to the customers who have not been told yet,
+- domains that have its name servers.
+
+When it says **Nobody, as far as Innkeeper can see**, wait some days more. Then look for what is on it besides accounts, such as your own website, a WHMCS, backups, or a program of yours. Innkeeper does not know about these.
+
+Then choose **Forget this server**. The key is deleted, and projects stay as they are. Take the line out of `/root/.ssh/authorized_keys` on the old server, too.
+
+> **Do not forget it too early.** The old server goes on leading visitors here without us. But Innkeeper cannot go back to it any more, and no longer looks where the domains lead.
+
+Keep the old server, or a backup of it, for some weeks after that.
 
 ## What Innkeeper does on the old server
 
@@ -108,7 +169,7 @@ Until you switch an account over, it reads. The only thing that it writes is a f
 | Command | What for |
 |---|---|
 | `whmapi1 listips`, `parse_dns_zone`, `hostname -f` | Which addresses and names the server has, and the records of the account's domains. This only reads |
-| `whmapi1 mass_edit_dns_zone` | One record at a time, if it leads to the old server |
+| `whmapi1 mass_edit_dns_zone` | One record at a time, if it leads to the old server. **Get ready** uses it, too |
 | `mkdir`, `tee`, `mv`, `rm` | The file `innkeeper.conf` in `/etc/apache2/conf.d/userdata/std/2_4/ACCOUNT/` and in `ssl/2_4/ACCOUNT/`. It shows *One moment* to visitors, or leads them on |
 | `/usr/local/cpanel/scripts/rebuildhttpdconf`, `restartsrv_httpd --graceful` | The web server reads it. Requests that are under way end as usual |
 | `crontab -u ACCOUNT` | Each line gets `#innkeeper#` before it, so that no job runs on both servers |
@@ -129,6 +190,10 @@ To [compare](#4-look-at-them) sites, it also asks the old web server for some of
 | **No room here** | Make room, or take accounts out of the queue. Then choose **Let it go on** |
 | **"…make 2 GB free…"** | The old server is nearly full. Innkeeper leaves 1 GB there free, whatever happens |
 | **Files are missing** | The report counts files that the account's own user cannot read. Often root made them. Give them to the account on the old server with `chown`, and fetch again |
+| **Switch did not work** | The old site goes on as it was, and the page says why. Often a site here has an error: a program that is tied to the old server, for example. Mend it here, or on the old server and fetch again. Then switch over again |
+| **Not led on** | The project is open here, but the old server does not lead visitors on: its sites show *One moment*. Records are changed all the same. Choose **Try that again**, or **Go back** |
+| **The old site is back by itself** | Its pause ended, as our server could not reach it for ten minutes. Nothing was opened here. Switch over again |
+| **A job does not run on the old server after going back** | Look for `#innkeeper#` in the account's crontab there, and take it out |
 | **It broke off** | Choose **Try it again** on the page of the move. Files that are here already do not come again |
 
 After [Innkeeper itself came back from a backup](recovery.md), nothing is fetched into projects that were here by then: the backup may not know that one of them is live since.

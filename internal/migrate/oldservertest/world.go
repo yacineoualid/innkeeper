@@ -243,6 +243,14 @@ func write(name string, h *tar.Header, target string, r io.Reader) error {
 	return errors.Join(os.WriteFile(name, content, 0o644), os.Chtimes(name, h.ModTime, h.ModTime)) //nolint:gosec // others read it, too
 }
 
+// first is the account whose address is the server's own, too.
+func (w *World) first() cpmovetest.Account {
+	if len(w.Accounts) == 0 {
+		return cpmovetest.Account{}
+	}
+	return w.Accounts[0]
+}
+
 // UID is the number that the account at i has there.
 func UID(i int) int { return 5001 + i }
 
@@ -274,7 +282,7 @@ func (w *World) answers() map[string]any {
 		f := map[string]any{
 			"user": a.User, "domain": a.Domain, "plan": cmp.Or(a.Plan, "undefined"), "owner": cmp.Or(a.Owner, "root"), "email": cmp.Or(a.Contact, "*unknown*"),
 			"diskused": fmt.Sprintf("%dM", bytes>>20+1), "disklimit": "unlimited", "inodesused": files, "inodeslimit": "unlimited", "partition": strings.TrimPrefix(part, "/"),
-			"suspended": 0, "suspendreason": "not suspended", "suspendtime": 0, "is_locked": 0, "mailbox_format": "maildir", "ip": cpmovetest.IP, "ipv6": []any{},
+			"suspended": 0, "suspendreason": "not suspended", "suspendtime": 0, "is_locked": 0, "mailbox_format": "maildir", "ip": w.ip(a), "ipv6": []any{},
 			"shell": "/usr/local/cpanel/bin/noshell", "uid": "1001", "startdate": a.Since.Format("06 Jan 02 15:04"), "unix_startdate": a.Since.Unix(), "child_nodes": []any{},
 			"theme": "jupiter", "temporary": 0, "outgoing_mail_suspended": 0, "maxsql": "unlimited", "maxaddons": "*unknown*",
 		}
@@ -336,7 +344,7 @@ func (w *World) answers() map[string]any {
 	return map[string]any{
 		"listaccts": map[string]any{"acct": accounts}, "listpkgs": map[string]any{"pkg": sold},
 		"php_get_vhost_versions": map[string]any{"versions": versions}, "get_domain_info": map[string]any{"domains": domains},
-		"listips": map[string]any{"ip": []any{map[string]any{"ip": "10.0.0.7", "public_ip": cpmovetest.IP, "mainaddr": 1, "active": 1, "dedicated": 0, "used": 1, "if": "eth0", "netmask": "255.255.255.0"}}},
+		"listips": map[string]any{"ip": []any{map[string]any{"ip": "10.0.0.7", "public_ip": w.ip(w.first()), "mainaddr": 1, "active": 1, "dedicated": 0, "used": 1, "if": "eth0", "netmask": "255.255.255.0"}}},
 	}
 }
 

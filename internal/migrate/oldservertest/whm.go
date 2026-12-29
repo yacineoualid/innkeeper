@@ -387,7 +387,7 @@ func (w *World) ip(a cpmovetest.Account) string {
 	if ip, ok := w.Fields[a.User]["ip"].(string); ok {
 		return ip
 	}
-	return cpmovetest.IP
+	return cmp.Or(a.IP, cpmovetest.IP)
 }
 
 // zoneOf is a zone as cPanel makes them, with a record that somebody added.

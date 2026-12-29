@@ -558,7 +558,8 @@ func (w *switching) pause(ctx context.Context) (bool, error) {
 	if got.GetProblem() != "" {
 		return true, w.fail(ctx, "The old site could not be paused. "+sentence(got.GetProblem()))
 	}
-	if err := w.paused(ctx, w.sw.AskedAt.Add(pauseFor)); err != nil {
+	// Visitors have read it since our server began with it: it waits for what was under way.
+	if err := w.s.store.Queries().SwitchPaused(ctx, db.SwitchPausedParams{MoveID: w.m.ID, Now: *w.sw.AskedAt, Until: w.sw.AskedAt.Add(pauseFor)}); err != nil {
 		return false, err
 	}
 	return true, w.next(ctx, stepCopy)
@@ -628,6 +629,21 @@ func (w *switching) lastCopy(ctx context.Context) (bool, error) {
 // answer.
 func (w *switching) check(ctx context.Context) (bool, error) {
 	q := w.s.store.Queries()
+	if w.sw.AskedAt == nil {
+		// The project was held for the copy. Its sites answer once our server has opened them
+		// for us again.
+		n, err := q.ProjectToCome(ctx, w.a.ID)
+		if err != nil {
+			return false, err
+		}
+		if n > 0 && w.sw.StepAt != nil && w.now.Sub(*w.sw.StepAt) < settleFor {
+			over, err := w.hold(ctx)
+			if err == nil && over != "" {
+				err = w.fail(ctx, over)
+			}
+			return over != "", err
+		}
+	}
 	f, err := w.s.facts(ctx, q, w.m)
 	if err != nil {
 		return false, err

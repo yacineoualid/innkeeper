@@ -54,6 +54,14 @@ func TestZones(t *testing.T) {
 	if err != nil || fmt.Sprint(names) != "{[192.0.2.7 10.0.0.7] [old.example]}" {
 		t.Fatalf("%v %v", names, err)
 	}
+	// It cannot find out its whole name.
+	p.server.Refuse(func(command string) bool {
+		return strings.HasSuffix(command, "-f") || strings.HasSuffix(command, "'-f'")
+	})
+	if names, err := c.Names(t.Context(), p.conn); err != nil || fmt.Sprint(names) != "{[192.0.2.7 10.0.0.7] [old.example]}" {
+		t.Errorf("without -f: %v %v", names, err)
+	}
+	p.server.Refuse(nil)
 	zones, err := c.Zones(t.Context(), p.conn, []string{"carla.example", "blog.carla.example", "second.example"})
 	if err != nil || len(zones) != 2 || zones[0].Name != "carla.example" || zones[0].Serial != 2026122901 || len(zones[0].Records) != 14 {
 		t.Fatalf("%v %+v", err, zones)
@@ -62,11 +70,11 @@ func TestZones(t *testing.T) {
 	to := target("carla.example")
 	changes := zones[0].Changes(to)
 	same(t, "changes", shown(changes),
-		"carla.example 14400 A 192.0.2.7 => carla.example 14400 A 203.0.113.5",
-		"ftp.carla.example 14400 A 192.0.2.7 => ftp.carla.example 14400 A 203.0.113.5",
-		"webmail.carla.example 14400 A 192.0.2.7 => webmail.carla.example 14400 A 203.0.113.5",
-		"autodiscover.carla.example 14400 A 192.0.2.7 => autodiscover.carla.example 14400 A 203.0.113.5",
-		"carla.example 14400 TXT v=spf1 ip4:192.0.2.7 +a +mx ~all => carla.example 14400 TXT v=spf1 ip4:203.0.113.5 ip4:192.0.2.7 +a +mx ~all",
+		"carla.example 14400 A 192.0.2.7 => carla.example 300 A 203.0.113.5",
+		"ftp.carla.example 14400 A 192.0.2.7 => ftp.carla.example 300 A 203.0.113.5",
+		"webmail.carla.example 14400 A 192.0.2.7 => webmail.carla.example 300 A 203.0.113.5",
+		"autodiscover.carla.example 14400 A 192.0.2.7 => autodiscover.carla.example 300 A 203.0.113.5",
+		"carla.example 14400 TXT v=spf1 ip4:192.0.2.7 +a +mx ~all => carla.example 300 TXT v=spf1 ip4:203.0.113.5 ip4:192.0.2.7 +a +mx ~all",
 	)
 	// The day before, others are to remember them for a short time only.
 	short := oldserver.Short(changes)
@@ -164,25 +172,25 @@ func TestChanges(t *testing.T) {
 		{
 			name: "mail to the server's own name", to: target("a.example"),
 			records: []oldserver.Record{r("a.example", "MX", "5", "OLD.example."), r("a.example", "MX", "50", "backup.example.")},
-			want:    []string{"a.example 3600 MX 5 OLD.example. => a.example 3600 MX 5 mail.new.example."},
+			want:    []string{"a.example 3600 MX 5 OLD.example. => a.example 300 MX 5 mail.new.example."},
 		},
 		{
 			name: "mail elsewhere, whose names stay as they are", to: target(),
 			records: []oldserver.Record{r("a.example", "A", "192.0.2.7"), r("mail.a.example", "A", "192.0.2.7"), r("a.example", "MX", "10", "mx.google.example."), r("a.example", "TXT", "v=spf1 include:_spf.google.example ~all")},
-			want:    []string{"a.example 3600 A 192.0.2.7 => a.example 3600 A 203.0.113.5"},
+			want:    []string{"a.example 3600 A 192.0.2.7 => a.example 300 A 203.0.113.5"},
 		},
 		{
 			name: "mail that stays on the old server gets a name that still leads there", to: target(),
 			records: []oldserver.Record{r("a.example", "A", "192.0.2.7"), r("a.example", "MX", "0", "a.example.")},
 			want: []string{
-				"a.example 3600 A 192.0.2.7 => a.example 3600 A 203.0.113.5", "a.example 3600 MX 0 a.example. => a.example 3600 MX 0 mail.a.example.",
+				"a.example 3600 A 192.0.2.7 => a.example 300 A 203.0.113.5", "a.example 3600 MX 0 a.example. => a.example 300 MX 0 mail.a.example.",
 				"- => mail.a.example 300 A 192.0.2.7",
 			},
 		},
 		{
 			name: "and one that followed the domain no longer does", to: target(),
 			records: []oldserver.Record{r("a.example", "A", "192.0.2.7"), r("mail.a.example", "CNAME", "a.example."), r("www.a.example", "CNAME", "a.example."), r("a.example", "MX", "0", "mail.a.example.")},
-			want:    []string{"a.example 3600 A 192.0.2.7 => a.example 3600 A 203.0.113.5", "mail.a.example 3600 CNAME a.example. => mail.a.example 3600 A 192.0.2.7"},
+			want:    []string{"a.example 3600 A 192.0.2.7 => a.example 300 A 203.0.113.5", "mail.a.example 3600 CNAME a.example. => mail.a.example 300 A 192.0.2.7"},
 		},
 		{
 			name: "IPv6, which we do not have", to: target("a.example"),
@@ -192,12 +200,12 @@ func TestChanges(t *testing.T) {
 		{
 			name: "a long SPF record", to: target("a.example"),
 			records: []oldserver.Record{r("a.example", "TXT", spf), r("sub.a.example", "TXT", "v=spf1 -all"), r("a.example", "TXT", "v=spf10 x")},
-			want:    []string{"a.example 3600 TXT " + spf + " => a.example 3600 TXT " + long("v=spf1 ip4:203.0.113.5 "+spf[7:])},
+			want:    []string{"a.example 3600 TXT " + spf + " => a.example 300 TXT " + long("v=spf1 ip4:203.0.113.5 "+spf[7:])},
 		},
 		{
 			name: "mail elsewhere, and the sites send mail, too", to: with(target(), "include:relay.example"),
 			records: []oldserver.Record{r("a.example", "TXT", "v=spf1 +a ip4:192.0.2.0/24 ip4:192.0.2.7 include:_spf.google.example ~all")},
-			want:    []string{"a.example 3600 TXT v=spf1 +a ip4:192.0.2.0/24 ip4:192.0.2.7 include:_spf.google.example ~all => a.example 3600 TXT v=spf1 ip4:203.0.113.5 include:relay.example +a ip4:192.0.2.0/24 ip4:192.0.2.7 include:_spf.google.example ~all"},
+			want:    []string{"a.example 3600 TXT v=spf1 +a ip4:192.0.2.0/24 ip4:192.0.2.7 include:_spf.google.example ~all => a.example 300 TXT v=spf1 ip4:203.0.113.5 include:relay.example +a ip4:192.0.2.0/24 ip4:192.0.2.7 include:_spf.google.example ~all"},
 		},
 		{
 			name: "the key that signs its mail here", to: with(target("a.example"), "", r("ik1._domainkey.a.example", "TXT", "k1"), r("ik2._domainkey.a.example", "TXT", "k2"), r("ik1._domainkey.b.example", "TXT", "k3")),

@@ -3,8 +3,9 @@
 #
 # A made-up old server with cPanel (ADR-0063), for the browser test of the server checks
 # (docs/testing.md); account.sh runs it as root. It is a copy of this system in a network
-# namespace: with an SSH server, homes, and programs with the names of cPanel's that answer
-# as its public documentation says (test/cpmove makes them). Nobody of the project has cPanel.
+# namespace: with an SSH server, a web server with PHP, homes, and programs with the names of
+# cPanel's that answer as its public documentation says (test/cpmove makes them). Nobody of the
+# project has cPanel. The last ones are about the switch (ADR-0064).
 #
 #   source.sh source-plant NAME 0 DOMAIN [NAME DOMAIN]...   starts old.iktest with these accounts. The
 #       homes of all but the first have traps
@@ -15,6 +16,15 @@
 #   source.sh source-changed NAME UID DOMAIN     so is what changed there since
 #   source.sh source-traps NAME UID DOMAIN OTHER the traps in its home got it nothing
 #   source.sh source-live NAME UID DOMAIN  its sites and its job, once it is live
+#   source.sh source-visitors NAME 0 DOMAIN      from now on, somebody orders something five times a
+#       second over there, and one writes an email while the site is moving
+#   source.sh source-tied NAME 0 DOMAIN    its first page only works on the old server from now on
+#   source.sh source-stays NAME UID DOMAIN       the old server serves it as ever, and nobody sees it here
+#   source.sh source-led NAME UID DOMAIN panel|rules   the old server leads its visitors and mail here, by
+#       cPanel's own way or by rules, its records lead here, and its jobs run here alone
+#   source.sh source-orders NAME UID DOMAIN      no order was lost, and none came to the old server afterwards
+#   source.sh source-back NAME UID DOMAIN  all is there again as it was
+#   source.sh source-older NAME 0          this cPanel knows no way of its own to lead visitors on
 #   source.sh source-forgotten NAME UID    nothing is left of the way there, nor of what was packed
 #   source.sh source-gone NAME UID         ends the old server
 #
@@ -27,6 +37,10 @@ ip=11.22.44.44
 host=old.iktest
 top=/var/lib/ik-server-checks/source
 root=$top/root
+panel=$root/usr/local/cpanel/made-up
+# The new server's address, as setup has it (setup.yaml), and that of a visitor.
+new=192.0.2.10
+visitor=11.22.44.50
 here=$(dirname "$(readlink -f "$0")")
 agent=/var/lib/innkeeper/agent
 failures=0
@@ -44,7 +58,7 @@ has() {
 	if [[ $2 == *"$3"* ]]; then ok "$1: $3"; else fail "$1: got '${2:0:400}', want '$3' in it"; fi
 }
 usage() {
-	sed -n '10,20p' "$0" >&2
+	sed -n '11,31p' "$0" >&2
 	exit 2
 }
 [[ $EUID -eq 0 ]] || {
@@ -95,11 +109,75 @@ same() {
 	expect "whose the files are that are not the project's" "$(find "/home/$name" -xdev ! -uid "$uid" -printf '%P %u\n' | head -5 | paste -sd' ')" ""
 }
 # homes: every file over there, with when it was written. That of a folder changes with what is in it.
-homes() { (cd "$root" && find home home2 ! -type d -printf '%P %y %U %m %s %T@ %l\n' | sort); }
-
+# Orders are the visitors', and so is the email that comes while a site is moving.
+homes() { (cd "$root" && find home home2 ! -type d ! -name orders.txt ! -name '*.minutes,*' -printf '%P %y %U %m %s %T@ %l\n' | sort); }
+there() { ip netns exec "$space" "$@"; }
+# old DOMAIN PATH [CURL...]: what a visitor gets who still comes to the old server, and the status
+old() {
+	there curl -sk --noproxy '*' --interface "$visitor" --max-time 20 -w ' %{http_code}' --resolve "$1:443:$ip" --resolve "$1:80:$ip" "${@:3}" "https://$1$2" | tr '\n' ' '
+}
+# crontab_there: the account's jobs over there
+crontab_there() { chroot "$root" crontab -u "$name" -l 2>/dev/null | grep -v -e '^# ' -e '^$' || true; }
+# zone DOMAIN: its records over there, one on a line
+zone() {
+	python3 -I - "$panel/zones/$1.json" <<-'P'
+		import json, sys
+		for r in json.load(open(sys.argv[1]))["Records"]:
+		    if not r.get("gone") and r["record_type"] != "SOA": print(r["dname"].rstrip("."), r["ttl"], r["record_type"], *r["data"])
+	P
+}
+# mail_here FROM TO: gives this server a message as the old one would. It comes from far away.
+mail_here() {
+	there python3 -I "$here/postworld.py" write "$ip" "$new" "$1" "$2" 2>&1
+}
+# web: starts the old web server, and PHP for each account
+web() {
+	local fpm='' x user conf=$root/run/made-up-fpm.conf
+	for x in /usr/sbin/php-fpm8* /opt/remi/php8*/root/usr/sbin/php-fpm; do if [[ -x $x ]]; then fpm=$x; fi; done
+	[[ -n $fpm ]] || {
+		fail "this system has no PHP for the old server"
+		exit 1
+	}
+	user=www-data
+	if ! id -u www-data >/dev/null 2>&1; then user=apache; fi
+	printf '[global]\nerror_log=/run/made-up-fpm.log\ndaemonize=no\n' >"$conf"
+	while (($# > 1)); do
+		x=$(awk -F: -v n="$1" '$1 == n {print $3}' "$root/etc/passwd")
+		printf '[%s]\nuser=%s\ngroup=%s\nlisten=/run/made-up-php-%s.sock\nlisten.owner=%s\npm=static\npm.max_children=3\n' "$1" "$x" "$x" "$1" "$user" >>"$conf"
+		shift 2
+	done
+	# cPanel's Apache has HTTPS. AlmaLinux has that in a package of its own, which Innkeeper does not
+	# need. Only the copy gets it, as a file: the packages' database does not bear being written in an
+	# overlay.
+	if [[ -d $root/usr/lib64/httpd/modules && ! -e $root/usr/lib64/httpd/modules/mod_ssl.so ]]; then
+		mkdir -p "$top/ssl/root"
+		if dnf install -yq --downloadonly --downloaddir="$top/ssl" mod_ssl >"$top/ssl.log" 2>&1 &&
+			rpm --root "$top/ssl/root" -i --nodeps --noscripts --notriggers "$top"/ssl/mod_ssl-*.rpm >>"$top/ssl.log" 2>&1; then
+			cp "$top/ssl/root/usr/lib64/httpd/modules/mod_ssl.so" "$root/usr/lib64/httpd/modules/"
+		else
+			fail "no HTTPS for the old server: $(tail -3 "$top/ssl.log")"
+		fi
+		[[ ! -e /usr/lib64/httpd/modules/mod_ssl.so ]] || fail "the server itself got it, too"
+	fi
+	# Copies: on AlmaLinux, the files' own labels would have them in the domains of the real ones.
+	cp "$fpm" "$panel/fpm"
+	service ik-source-php /usr/local/cpanel/made-up/fpm -y /run/made-up-fpm.conf
+	# shellcheck disable=SC2016 # for that shell
+	service ik-source-web /bin/sh -c '/usr/local/cpanel/scripts/rebuildhttpdconf && exec "$(sed -n "s/.*\"Program\": \"\(.*\)\",/\1/p" /usr/local/cpanel/made-up/web.json)" -DFOREGROUND -f /etc/apache2/conf/httpd.conf'
+}
+# service UNIT COMMAND...: runs something on the old server
+service() {
+	local label=()
+	if command -v getenforce >/dev/null && [[ $(getenforce) != Disabled ]]; then label=(-p SELinuxContext=system_u:system_r:unconfined_service_t:s0); fi
+	# Without /sys, it does not see SELinux. Otherwise sshd wants to have each session in the domain
+	# of whoever signs in, which only the system's own sshd may.
+	# shellcheck disable=SC2016 # for that shell
+	systemd-run --quiet --collect --unit="$1" "${label[@]}" -p MountAPIVFS=no -p "NetworkNamespacePath=/run/netns/$space" -p "RootDirectory=$root" \
+		/usr/bin/unshare --uts /bin/sh -c 'hostname "$0" && exec "$@"' "$host" "${@:2}"
+}
 
 end() {
-	systemctl stop ik-source-sshd 2>/dev/null || true
+	systemctl stop ik-source-visitors ik-source-sshd ik-source-web ik-source-php 2>/dev/null || true
 	umount -R "$root" 2>/dev/null || true
 	umount "$top" 2>/dev/null || true
 	ip netns del "$space" 2>/dev/null || true
@@ -124,6 +202,7 @@ copy() {
 	for d in run home; do mount -t tmpfs -o size=4g,mode=755 ik-source "$root/$d"; done
 	mount -t tmpfs -o mode=1777 ik-source "$root/tmp"
 	mkdir -p "$root/run/sshd" "$root/home2"
+	printf '127.0.0.1 localhost\n%s %s\n' "$ip" "$host" >"$root/etc/hosts"
 }
 network() {
 	ip netns add "$space"
@@ -133,6 +212,10 @@ network() {
 	ip -n "$space" addr add "$ip/24" dev eth0
 	ip -n "$space" link set eth0 up
 	ip -n "$space" link set lo up
+	ip -n "$space" addr add "$visitor/24" dev eth0
+	ip -n "$space" route add default via 11.22.44.1
+	# The address at which the internet reaches this server, if nothing else gave it that one.
+	if [[ -z $(ip -o addr show to "$new/32") ]]; then ip addr add "$new/32" dev ik-source0; fi
 	printf '%s %s\n' "$ip" "$host" >>/etc/hosts
 }
 
@@ -145,7 +228,7 @@ source-plant)
 	}
 	end
 	copy
-	"$cpmove" server "$root" now "$name" "${@:4}"
+	"$cpmove" server "$root" "$ip" now "$name" "${@:4}"
 	homes >"$top/before"
 	rm -rf "$root/root/.ssh"
 	install -d -m 0700 "$root/root/.ssh"
@@ -164,12 +247,24 @@ source-plant)
 	C
 	echo 'echo "Welcome to the old server"' >"$root/root/.bashrc" # some hosts have that
 	network
-	label=()
-	if command -v getenforce >/dev/null && [[ $(getenforce) != Disabled ]]; then label=(-p SELinuxContext=system_u:system_r:unconfined_service_t:s0); fi
-	# Without /sys, it does not see SELinux. Otherwise sshd wants to have each session in the domain
-	# of whoever signs in, which only the system's own sshd may.
-	systemd-run --quiet --collect --unit=ik-source-sshd "${label[@]}" -p MountAPIVFS=no -p "NetworkNamespacePath=/run/netns/$space" -p "RootDirectory=$root" \
-		/bin/sh -c 'exec /usr/sbin/sshd -D -e -f /etc/ssh/old.conf'
+	# Some images of a system have no cron. This is enough of one, as nothing runs jobs over there.
+	[[ -x $root/usr/bin/crontab ]] || {
+		cat >"$root/usr/bin/crontab" <<-'C'
+			#!/bin/sh
+			f=/var/spool/crontab-$2
+			case $3 in
+			-l) cat "$f" 2>/dev/null || { echo "no crontab for $2" >&2; exit 1; } ;;
+			-) cat >"$f" ;;
+			*) cat "$3" >"$f" ;;
+			esac
+		C
+		chmod 755 "$root/usr/bin/crontab"
+	}
+	for a in "$name" "${@:5}"; do
+		[[ $a == *.* ]] || chroot "$root" crontab -u "$a" "/usr/local/cpanel/made-up/accounts/cpmove-$a/cron/$a"
+	done
+	web "$name" "${@:4}"
+	service ik-source-sshd /bin/sh -c 'exec /usr/sbin/sshd -D -e -f /etc/ssh/old.conf'
 	for _ in $(seq 50); do
 		if timeout 1 bash -c "exec 3<>/dev/tcp/$ip/22" 2>/dev/null; then break; fi
 		sleep 0.2
@@ -178,6 +273,13 @@ source-plant)
 		journalctl -u ik-source-sshd --no-pager | tail -20 >&2
 		exit 1
 	}
+	for _ in $(seq 50); do
+		out=$(old "$4" /where.php || true)
+		[[ $out == *" 200" ]] && break
+		sleep 0.2
+	done
+	expect "what the old server's site says" "$out" "there $visitor  200"
+	((failures == 0)) || journalctl -u ik-source-web -u ik-source-php --no-pager | tail -30 >&2
 	echo "$host"
 	;;
 source-let)
@@ -191,7 +293,9 @@ source-fingerprint)
 	;;
 source-later)
 	(($# >= 4)) || usage
-	"$cpmove" server "$root" later "$name" "${@:4}"
+	"$cpmove" server "$root" "$ip" later "$name" "${@:4}"
+	chroot "$root" /usr/local/cpanel/scripts/rebuildhttpdconf
+	chroot "$root" /usr/local/cpanel/scripts/restartsrv_httpd --graceful
 	homes >"$top/before"
 	;;
 source-here)
@@ -255,12 +359,107 @@ source-live)
 	done
 	expect "its job, with PHP" "$(head -1 "/home/$name/cron.log" 2>/dev/null)" "8 token-of-$name"
 	;;
+source-visitors)
+	(($# == 4)) || usage
+	rm -f "$top/visitors" "$top/visitors.stop"
+	service=(-p "NetworkNamespacePath=/run/netns/$space")
+	systemd-run --quiet --collect --unit=ik-source-visitors "${service[@]}" \
+		python3 -I "$here/visitors.py" "$ip" "$4" "$top/visitors" "$root/home2/$name/mail/$4/info" "$(stat -c %u "$root/home2/$name")"
+	for _ in $(seq 50); do
+		if [[ $(grep -c ' 200 there$' "$top/visitors" 2>/dev/null) -ge 3 ]]; then break; fi
+		sleep 0.2
+	done
+	expect "the first orders" "$(head -3 "$top/visitors" | cut -d' ' -f1,3- | paste -sd,)" "1 200 there,2 200 there,3 200 there"
+	;;
+source-tied)
+	(($# == 4)) || usage
+	page=$root/home2/$name/public_html/index.php
+	{ echo "<?php if (!is_dir('/usr/local/cpanel')) { http_response_code(500); exit('No licence for this server'); } ?>"; cat "$page"; } >"$page.new"
+	chown --reference="$page" "$page.new"
+	mv "$page.new" "$page"
+	homes >"$top/before"
+	has "https://$4/ over there" "$(old "$4" /)" "PHP 8</p> 200"
+	;;
+source-stays)
+	(($# == 4)) || usage
+	domain=$4
+	has "https://$domain/ on the old server" "$(old "$domain" /)" "PHP 8</p> 200"
+	expect "where that ran" "$(old "$domain" /where.php)" "there $visitor  200"
+	expect "its jobs that stand still over there" "$(crontab_there | grep -c '^#' || true)" 0
+	expect "its jobs over there" "$(crontab_there | grep -c '^[*@]' || true)" 2
+	expect "its address in the DNS" "$(zone "$domain" | awk -v d="$domain" '$1 == d && $3 == "A" {print $4}')" "$ip"
+	expect "rules of ours over there" "$(find "$root/etc/apache2/conf.d/userdata" -path "*/$name/*" -type f 2>/dev/null | wc -l)" 0
+	has "https://$domain/ is closed to visitors here" "$(awaited "$domain" / 503)" " 503"
+	;;
+source-led)
+	(($# == 5)) || usage
+	domain=$4
+	for d in "$domain" "blog.$domain"; do
+		has "https://$d/ by way of the old server" "$(old "$d" /)" "PHP 8</p> 200"
+	done
+	# The visitor's own address, not the old server's.
+	expect "where that ran, and who came" "$(old "$domain" /where.php)" "here $visitor  200"
+	# A name may have no certificate over there, so nobody is sent to HTTPS.
+	expect "without encryption" "$(there curl -s --noproxy '*' --interface "$visitor" --max-time 20 --resolve "$domain:80:$ip" "http://$domain/where.php")" "here $visitor"
+	rules=$(find "$root/etc/apache2/conf.d/userdata" -path "*/$name/*" -type f 2>/dev/null | wc -l)
+	if [[ $5 == rules ]]; then expect "files with rules" "$rules" 2; else expect "files with rules" "$rules" 0; fi
+	expect "its jobs over there that still run" "$(crontab_there | grep -vc '^#innkeeper#' || true)" 0
+	runs() { grep -c . "/home/$name/cron.log" 2>/dev/null || true; }
+	before=$(runs)
+	for _ in $(seq 1 90); do
+		[[ $(runs) -gt $before ]] && break
+		sleep 1
+	done
+	if [[ $(runs) -gt $before ]]; then ok "its job runs here"; else fail "its job does not run here"; fi
+	z=$(zone "$domain")
+	has "its address in the DNS over there" "$z" "$domain 300 A $new"
+	has "its panel's address there" "$z" "cpanel.$domain 14400 A $ip"
+	has "who may send its mail" "$z" "$domain 300 TXT v=spf1 ip4:$new ip4:$ip +a +mx ~all"
+	expect "what else led there" "$(awk -v ip="$ip" '$4 == ip && $1 !~ /^cpanel\./' <<<"$z")" ""
+	if [[ $5 == panel ]]; then
+		is=$(mail "info@$domain" count INBOX)
+		junk=$(mail "info@$domain" count Junk)
+		# The checks of mail closed them in the system's firewall when they were done.
+		bash "$here/post.sh" post-ports "$name" "$uid" open
+		received="Received: from mx.far.iktest ([198.18.53.80]:4711 helo=mx.far.iktest) by old.iktest with esmtps (Exim 4.98) id 1abcde-000000-00; Tue, 29 Dec 2026 06:00:00 +0000"
+		expect "a message that the old server passes on" "$(printf '%s\nFrom: <x@far.iktest>\nTo: <info@%s>\nSubject: hello\n\nHello.\n' "$received" "$domain" | mail_here x@far.iktest "info@$domain")" taken
+		expect "one that is spam is not sent back" "$(printf '%s\nFrom: <x@far.iktest>\nTo: <info@%s>\nSubject: test\n\nXJS*C4JDBQADN1.NSBN3*2IDNEN*GTUBE-STANDARD-ANTI-UBE-TEST-EMAIL*C.34X\n' "$received" "$domain" | mail_here x@far.iktest "info@$domain")" taken
+		for _ in $(seq 1 30); do
+			[[ $(mail "info@$domain" count Junk) == "$((junk + 1))" && $(mail "info@$domain" count INBOX) == "$((is + 1))" ]] && break
+			sleep 1
+		done
+		expect "messages in the inbox, and in Junk" "$(mail "info@$domain" count INBOX) $(mail "info@$domain" count Junk)" "$((is + 1)) $((junk + 1))"
+		bash "$here/post.sh" post-ports "$name" "$uid" close
+	fi
+	;;
+source-orders)
+	(($# == 4)) || usage
+	touch "$top/visitors.stop"
+	for _ in $(seq 100); do
+		systemctl is-active -q ik-source-visitors || break
+		sleep 0.2
+	done
+	expect "what visitors read, one after the other" "$(cut -d' ' -f3- "$top/visitors" | uniq | paste -sd,)" "200 there,503 moving,200 here"
+	printf '      they read that for %s seconds\n' "$(awk '$4 == "moving" {if (!a) a = $2; b = $2} END {printf "%.0f", b - a}' "$top/visitors")"
+	expect "orders that are lost, or here twice" "$(diff <(awk '$3 == 200 {print $1}' "$top/visitors") "/home/$name/orders.txt" | head -5 | paste -sd';')" ""
+	expect "orders that came to the old server alone" "$(sort "$root/home2/$name/orders.txt" | comm -23 - <(sort "/home/$name/orders.txt") | wc -l)" 0
+	has "the email of these minutes" "$(mail "info@$4" read INBOX "In these minutes" | tail -3)" "while the site was moving"
+	;;
+source-back)
+	(($# == 4)) || usage
+	bash "$here/source.sh" source-stays "$name" "$uid" "$4" || failures=1
+	expect "where its mail goes over there" "$(chroot "$root" /usr/sbin/exim -bt "info@$4" | grep -c manualmx || true)" 0
+	;;
+source-older)
+	sed -i 's/"OldPanel": false/"OldPanel": true/' "$panel/web.json"
+	expect "this cPanel is an older one" "$(grep -c '"OldPanel": true' "$panel/web.json")" 1
+	;;
 source-forgotten)
 	expect "keys for old servers" "$(find "$agent/old-servers" -type f 2>/dev/null | wc -l)" 0
 	expect "what is left of accounts that were packed" "$(find "$agent" \( -name 'account.tar*' -o -name home.tar -o -name home.json \) 2>/dev/null | paste -sd' ')" ""
 	expect "folders of ours over there" "$(find "$root/home" "$root/home2" "$root/tmp" "$root/root" -maxdepth 1 -name 'innkeeper-????????-????????' | paste -sd' ')" ""
 	expect "what is different in the homes over there" "$(homes | diff "$top/before" - | head -5 | paste -sd';')" ""
-	expect "what cPanel was asked for" "$(awk '{print ($1 == "whmapi1" ? $NF : $1)}' "$root/usr/local/cpanel/made-up/asked" | sort -u | paste -sd' ')" "get_domain_info listaccts listpkgs php_get_vhost_versions pkgacct"
+	expect "what cPanel was asked for" "$(awk '$1 != "whmapi1" {print $1; next} {for (i = 2; i <= NF; i++) if ($i !~ /^-/) {print $i; break}}' "$panel/asked" | sort -u | paste -sd' ')" "get_domain_info listaccts listips listpkgs mass_edit_dns_zone parse_dns_zone php_get_vhost_versions pkgacct set_manual_mx_redirects set_service_proxy_backends unset_all_service_proxy_backends unset_manual_mx_redirects"
 	for secret in "it's a secret of $name" "nobody knows $name" "token-of-$name" "says $name"; do
 		out=$(grep -rlF --exclude=desired.json -- "$secret" /var/lib/innkeeper/moves "$agent" 2>/dev/null | paste -sd' ') || true
 		expect "files of the server with '$secret'" "$out" ""
