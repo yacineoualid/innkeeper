@@ -11,8 +11,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -439,6 +441,57 @@ func TestNeighbours(t *testing.T) {
 	keep(false)
 	count(0)
 	ask(false)
+}
+
+// The kernel stops looking through a program when a signal comes, and Go sends many to itself.
+func TestLoadUnderSignals(t *testing.T) {
+	s := newSlices(t)
+	dir, err := os.Open(filepath.Join(s.root, "system.slice"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = dir.Close() }()
+	code, err := assemble(program(first, 7))
+	if err != nil {
+		t.Fatal(err)
+	}
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	process, thread := unix.Getpid(), unix.Gettid()
+	var over atomic.Bool
+	defer over.Store(true)
+	for range 2 {
+		go func() {
+			for !over.Load() {
+				_ = unix.Tgkill(process, thread, unix.SIGURG)
+			}
+		}()
+	}
+	for range 20 {
+		if err := attach(dir, "iktest_signals", code); err != nil {
+			t.Fatal(err)
+		}
+	}
+	over.Store(true)
+	have, err := attached(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := len(have["iktest_signals"]); n != 20 {
+		t.Errorf("%d of 20 are there: %v", n, have)
+	}
+	for _, ids := range have {
+		for _, id := range ids {
+			if err := detach(dir, id); err != nil {
+				t.Error(err)
+			}
+		}
+	}
+	// Signals reach the thread again.
+	var now unix.Sigset_t
+	if err := unix.PthreadSigmask(unix.SIG_BLOCK, nil, &now); err != nil || now.Val[0]&(1<<(unix.SIGURG-1)) != 0 {
+		t.Errorf("signals are still held back: %x, %v", now.Val[0], err)
+	}
 }
 
 func TestKeepWhereItCannotBe(t *testing.T) {
