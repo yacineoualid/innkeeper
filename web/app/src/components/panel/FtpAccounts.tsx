@@ -166,8 +166,8 @@ function FtpPasswordNotice({
     <Notice tone="info" title={`The password for ${made.login}`}>
       <div className="flex flex-col gap-3">
         <p>
-          It is shown only now: Innkeeper keeps only what it is checked against. If it is lost, make
-          another one.
+          It is shown only now: we keep only what it is checked against. If it is lost, make another
+          one.
         </p>
         {settings.connection?.host && (
           <CopyField caption="Server" label="Server" value={settings.connection.host} />
@@ -316,7 +316,7 @@ function PasswordChoice({
     <>
       <Checkbox
         label="Type a password of your own"
-        hint="Otherwise Innkeeper makes one that nobody guesses, and shows it once."
+        hint="Otherwise we make one that nobody guesses, and show it once."
         checked={own}
         onChange={(e) => onOwn(e.target.checked)}
       />
@@ -352,7 +352,7 @@ function AccountPassword({
     e.preventDefault();
     setError(undefined);
     if (own && !password) {
-      setError("Enter the password, or let Innkeeper make one.");
+      setError("Enter the password, or let us make one.");
       return;
     }
     setBusy(true);
@@ -566,7 +566,7 @@ function NewAccount({
       return;
     }
     if (own && !password) {
-      setError("Enter the password, or let Innkeeper make one.");
+      setError("Enter the password, or let us make one.");
       return;
     }
     setBusy(true);

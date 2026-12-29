@@ -3,13 +3,14 @@
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
 import { type CreateCustomerResponse, type Customer, CustomerService } from "@innkeeper/api";
-import { Button, Card, EmptyState, Field, Notice } from "@innkeeper/ui";
+import { Button, Card, EmptyState, Field, Notice, SelectField } from "@innkeeper/ui";
 import { Link } from "@tanstack/react-router";
 import { Plus, Users } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatDate } from "../../lib/format.ts";
 import { StepUpCancelled } from "../../lib/stepup.ts";
+import { useBrands } from "../brands/CustomerBrand.tsx";
 import { Invited } from "../people/People.tsx";
 import { useStepUp } from "../StepUp.tsx";
 
@@ -67,6 +68,8 @@ function NewCustomer({ onCreated }: { onCreated: () => Promise<unknown> }) {
   const stepUp = useStepUp();
   const [name, setName] = useState("");
   const [ownerEmail, setOwnerEmail] = useState("");
+  const brands = useBrands();
+  const [brandId, setBrandId] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [created, setCreated] = useState<CreateCustomerResponse>();
@@ -78,7 +81,7 @@ function NewCustomer({ onCreated }: { onCreated: () => Promise<unknown> }) {
     setCreated(undefined);
     try {
       const customers = createClient(CustomerService, transport);
-      setCreated(await stepUp(() => customers.createCustomer({ name, ownerEmail })));
+      setCreated(await stepUp(() => customers.createCustomer({ name, ownerEmail, brandId })));
       setName("");
       setOwnerEmail("");
       await onCreated();
@@ -118,6 +121,20 @@ function NewCustomer({ onCreated }: { onCreated: () => Promise<unknown> }) {
             value={ownerEmail}
             onChange={(e) => setOwnerEmail(e.target.value)}
           />
+          {brands && (
+            <SelectField
+              label="Brand"
+              hint="How they know you, and where they sign in."
+              value={brandId}
+              onChange={(e) => setBrandId(e.target.value)}
+            >
+              {brands.map((b) => (
+                <option key={b.id} value={b.first ? "" : b.id}>
+                  {b.name || "Your own"}
+                </option>
+              ))}
+            </SelectField>
+          )}
           {error && <Notice tone="danger">{error}</Notice>}
           <div>
             <Button type="submit" variant="primary" busy={busy}>

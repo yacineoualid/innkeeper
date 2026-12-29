@@ -113,7 +113,7 @@ func CheckName(name string) (string, error) {
 	case !nameForm.MatchString(name):
 		return "", errors.New("use letters from a to z, digits, and . - _ between them")
 	case name == mailreport.Name:
-		return "", errors.New(name + " is for other providers' reports, which Innkeeper reads: choose another name")
+		return "", errors.New(name + " is for other providers' reports, which we read: choose another name")
 	}
 	return name, nil
 }

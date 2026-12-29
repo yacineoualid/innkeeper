@@ -14,6 +14,7 @@ import { checkName, describeLimits, describeState } from "../../lib/hosting.ts";
 import { StepUpCancelled } from "../../lib/stepup.ts";
 import { CustomerAccount } from "../billing/CustomerAccount.tsx";
 import { CustomerWarnings } from "../billing/FraudWarnings.tsx";
+import { CustomerBrand } from "../brands/CustomerBrand.tsx";
 import { Looks } from "../people/Looks.tsx";
 import { People } from "../people/People.tsx";
 import { PlanChoice, usePlanChoice } from "../plans/PlanChoice.tsx";
@@ -32,6 +33,7 @@ export function CustomerPage({
   canManagePeople,
   canManagePrograms,
   canManageProjects,
+  canManageBrands,
   myId,
 }: {
   id: string;
@@ -39,6 +41,7 @@ export function CustomerPage({
   canManagePeople: boolean;
   canManagePrograms: boolean;
   canManageProjects: boolean;
+  canManageBrands: boolean;
   myId: string | undefined;
 }) {
   const { data, error, isPending, refetch } = useQuery(CustomerService.method.listCustomers);
@@ -103,6 +106,7 @@ export function CustomerPage({
       <CustomerBuyer customer={customer} />
       <CustomerTerms customer={customer} />
       <Places customer={customer} canManage={canManage} />
+      <CustomerBrand customer={customer} canManage={canManageBrands} onChange={refetch} />
       <LookAs customer={customer} />
       {canManagePeople && (
         <Looks

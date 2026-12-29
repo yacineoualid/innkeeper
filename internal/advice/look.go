@@ -378,7 +378,7 @@ func wordPressAdvice(project uuid.UUID, r *agentv1.FileCheckReport) []*advicev1.
 				"Nobody gives out these any more, and nobody closes their holes.", "Remove them in WordPress, and take others that do the same.", name)
 		case Older(i.GetVersion(), i.GetNewest()):
 			entry("wordpress-updates", i.GetRoot(), soon, "The WordPress of "+where+" has updates",
-				"Most sites that are broken into fall to a hole for which there was an update.", "Install them with the button on the project's page Sites. Innkeeper puts the old state back if the site does not work then.", name+" → "+i.GetNewest())
+				"Most sites that are broken into fall to a hole for which there was an update.", "Install them with the button on the project's page Sites. The old state is put back if the site does not work then.", name+" → "+i.GetNewest())
 		}
 	}
 	return out

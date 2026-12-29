@@ -501,7 +501,7 @@ func checkRestoreFile(p string, inPlace bool) error {
 	case p == "" || p == "sites":
 		return errors.New("choose single sites or folders to put back in place, or put them beside what is there")
 	case first == ".innkeeper":
-		return errors.New("what is in .innkeeper is Innkeeper's own, and is not put back in place")
+		return errors.New("what is in .innkeeper is the server's own, and is not put back in place")
 	}
 	return nil
 }

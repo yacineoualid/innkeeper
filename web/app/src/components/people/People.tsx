@@ -205,9 +205,8 @@ function PersonItem({
         <Notice tone="warning">
           <div className="flex flex-col gap-3">
             <p>
-              {user.name} loses access at once, and what they have open closes. Innkeeper cannot
-              take back what they know: change the passwords of databases and of WordPress that they
-              used.
+              {user.name} loses access at once, and what they have open closes. Nobody can take back
+              what they know: change the passwords of databases and of WordPress that they used.
             </p>
             {person.sshKeys.length > 0 && (
               <fieldset className="flex flex-col gap-2">

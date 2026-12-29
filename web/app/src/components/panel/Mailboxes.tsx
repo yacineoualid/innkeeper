@@ -140,7 +140,7 @@ function PasswordFields({
       />
       <Checkbox
         label="Type a password of your own"
-        hint="Otherwise Innkeeper makes one that nobody guesses, and shows it once."
+        hint="Otherwise we make one that nobody guesses, and show it once."
         checked={own}
         onChange={(e) => onOwn(e.target.checked)}
       />
@@ -193,7 +193,7 @@ function NewMailbox({
     setError(undefined);
     if (found.name || "error" in bytes) return;
     if (own && !password) {
-      setError("Enter the password, or let Innkeeper make one.");
+      setError("Enter the password, or let us make one.");
       return;
     }
     setBusy(true);
@@ -683,8 +683,8 @@ export function PasswordNotice({
     <Notice tone="info" title={`The password for ${made.address}`}>
       <div className="flex flex-col gap-3">
         <p>
-          It is shown only now: Innkeeper keeps only what it is checked against. Enter it in the
-          mail program, or give it to whoever has the mailbox. If it is lost, add another one.
+          It is shown only now: we keep only what it is checked against. Enter it in the mail
+          program, or give it to whoever has the mailbox. If it is lost, add another one.
         </p>
         <CopyField caption="User name and address" label="Address" value={made.address} />
         <CopyField caption="Password" label="Password" value={made.password} />

@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"net/netip"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -22,6 +23,7 @@ import (
 	hostingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/brands/look"
 	"github.com/yacineoualid/innkeeper/internal/hosting/site"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/store"
@@ -179,12 +181,16 @@ func (s *Service) messages(ctx context.Context, q *db.Queries) ([]*brandv1.Brand
 	if err != nil {
 		return nil, err
 	}
+	known, err := s.All(ctx, q)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]*brandv1.Brand, len(rows))
 	for i, r := range rows {
 		b := s.brand(r.ID, r.Name, r.Host, r.Email)
 		out[i] = &brandv1.Brand{
 			Id: r.ID.String(), First: b.IsFirst(), Name: r.Name, NameEntered: r.OwnName != "", Host: b.Host, Url: b.URL, Email: r.Email, Customers: r.Customers, People: r.People,
-			CreatedAt: timestamppb.New(r.CreatedAt), LeadsHere: r.LeadsHere || b.IsFirst(), Found: r.Found, Problem: r.Problem,
+			CreatedAt: timestamppb.New(r.CreatedAt), LeadsHere: r.LeadsHere || b.IsFirst(), Found: r.Found, Problem: r.Problem, Face: Pick(known, r.ID).Face(),
 		}
 		if r.LookedAt != nil {
 			out[i].LookedAt = timestamppb.New(*r.LookedAt)
@@ -444,6 +450,115 @@ func (s *Service) RemoveBrand(ctx context.Context, req *brandv1.RemoveBrandReque
 		return nil, s.fail(ctx, "remove a brand", err)
 	}
 	return &brandv1.RemoveBrandResponse{}, nil
+}
+
+// TryColor implements the BrandService.
+func (*Service) TryColor(_ context.Context, req *brandv1.TryColorRequest) (*brandv1.TryColorResponse, error) {
+	l, err := look.Of(req.GetColor())
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error())
+	}
+	of := func(c look.Colours) *brandv1.Colors {
+		return &brandv1.Colors{Primary: c.Primary, PrimaryHover: c.PrimaryHover, OnPrimary: c.OnPrimary, PrimaryText: c.PrimaryText, Accent: c.Accent, OnAccent: c.OnAccent, Focus: c.Focus}
+	}
+	return &brandv1.TryColorResponse{Color: l.Colour, Light: of(l.Light), Dark: of(l.Dark), NearDanger: l.NearDanger}, nil
+}
+
+// restyle changes something of how a brand looks, and returns the brand as it is then.
+func (s *Service) restyle(ctx context.Context, id string, change func(q *db.Queries, b db.Brand) (map[string]string, error)) (*brandv1.Brand, error) {
+	by, err := callerOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	brand, err := uuid.Parse(id)
+	if err != nil {
+		return nil, errNoBrand
+	}
+	err = s.store.Tx(ctx, func(q *db.Queries) error {
+		b, err := q.LockBrand(ctx, brand)
+		if store.IsNotFound(err) {
+			return errNoBrand
+		}
+		if err != nil {
+			return err
+		}
+		details, err := change(q, b)
+		if err != nil || details == nil {
+			return err
+		}
+		return s.record(ctx, q, by, audit.ActionBrandChanged, brand, details)
+	})
+	if err == nil {
+		err = s.Reload(ctx)
+	}
+	var out *brandv1.Brand
+	if err == nil {
+		out, err = s.message(ctx, brand)
+	}
+	if err != nil {
+		return nil, s.fail(ctx, "change how a brand looks", err)
+	}
+	return out, nil
+}
+
+// SetLook implements the BrandService.
+func (s *Service) SetLook(ctx context.Context, req *brandv1.SetLookRequest) (*brandv1.SetLookResponse, error) {
+	color := ""
+	if strings.TrimSpace(req.GetColor()) != "" {
+		l, err := look.Of(req.GetColor())
+		if err != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, err.Error())
+		}
+		color = l.Colour
+	}
+	b, err := s.restyle(ctx, req.GetId(), func(q *db.Queries, b db.Brand) (map[string]string, error) {
+		if b.Color == color && b.SaysInnkeeper == req.GetSaysInnkeeper() {
+			return nil, nil //nolint:nilnil // nothing to write down
+		}
+		return map[string]string{"color": color, "says_innkeeper": strconv.FormatBool(req.GetSaysInnkeeper())},
+			q.SetLook(ctx, db.SetLookParams{ID: b.ID, Color: color, SaysInnkeeper: req.GetSaysInnkeeper(), Now: s.cfg.Now()})
+	})
+	return &brandv1.SetLookResponse{Brand: b}, err
+}
+
+// SetPicture implements the BrandService.
+func (s *Service) SetPicture(ctx context.Context, req *brandv1.SetPictureRequest) (*brandv1.SetPictureResponse, error) {
+	kind := map[brandv1.PictureKind]string{
+		brandv1.PictureKind_PICTURE_KIND_LOGO: kindLogo, brandv1.PictureKind_PICTURE_KIND_LOGO_DARK: kindLogoDark, brandv1.PictureKind_PICTURE_KIND_ICON: kindIcon,
+	}[req.GetKind()]
+	if kind == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "say which picture it is")
+	}
+	p := db.SetPictureParams{Kind: kind, Now: s.cfg.Now()}
+	if len(req.GetContent()) > 0 {
+		content, width, height, err := written(kind, req.GetContent())
+		if err != nil {
+			return nil, s.fail(ctx, "write a picture", err)
+		}
+		p.Content, p.Width, p.Height = content, int32(width), int32(height) //nolint:gosec // at most 960
+	}
+	b, err := s.restyle(ctx, req.GetId(), func(q *db.Queries, b db.Brand) (map[string]string, error) {
+		if p.Content == nil {
+			n, err := q.DeletePicture(ctx, db.DeletePictureParams{BrandID: b.ID, Kind: kind})
+			if err != nil || n == 0 {
+				return nil, err
+			}
+			return map[string]string{"picture": kind, "is": "gone"}, nil
+		}
+		p.BrandID = b.ID
+		_, err := q.SetPicture(ctx, p)
+		return map[string]string{"picture": kind, "is": "new"}, err
+	})
+	return &brandv1.SetPictureResponse{Brand: b}, err
+}
+
+// FaceFor is how the panel looks to a customer.
+func (b *Book) FaceFor(ctx context.Context, q *db.Queries, customer uuid.UUID) (*brandv1.Face, error) {
+	at, err := b.OfCustomer(ctx, q, customer)
+	if err != nil {
+		return nil, err
+	}
+	return at.Face(), nil
 }
 
 // LookAtBrand implements the BrandService.

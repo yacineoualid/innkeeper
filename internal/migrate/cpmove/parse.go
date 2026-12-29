@@ -53,7 +53,7 @@ func (s *scanner) finish() (*Manifest, error) {
 		}
 	}
 	if len(unknown) > 0 {
-		s.warn("the archive has items that Innkeeper does not know: %s", strings.Join(clipList(unknown, 10), ", "))
+		s.warn("the archive has items that we do not know: %s", strings.Join(clipList(unknown, 10), ", "))
 	}
 	m.Warnings = s.warnings
 	if s.dropped > 0 {

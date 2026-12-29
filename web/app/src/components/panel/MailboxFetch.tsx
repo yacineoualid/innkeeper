@@ -88,8 +88,8 @@ function Fetching({
     <div className="flex flex-col gap-3 rounded-md border border-line p-4">
       <p>
         {f.hourly ? "What is new is fetched each hour" : "It can be fetched again"} until{" "}
-        {formatTime(f.forgetAt)}, from {f.username} at {f.host}. Then Innkeeper forgets the password
-        for it. What came stays in any case.
+        {formatTime(f.forgetAt)}, from {f.username} at {f.host}. Then we forget the password for it.
+        What came stays in any case.
       </p>
       {error && <Notice tone="danger">{error}</Notice>}
       <div className="flex flex-wrap gap-2">
@@ -226,7 +226,7 @@ function FetchForm({
       )}
       <Checkbox
         label="Fetch what is new each hour, for 14 days"
-        hint="For the days in which mail still arrives at the old server. Innkeeper keeps the password for that long, encrypted."
+        hint="For the days in which mail still arrives at the old server. We keep the password for that long, encrypted."
         checked={hourly}
         onChange={(e) => setHourly(e.target.checked)}
       />

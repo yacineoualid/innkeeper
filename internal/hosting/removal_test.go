@@ -367,7 +367,7 @@ func TestRemovedProjectWhosePlaceIsTaken(t *testing.T) {
 		t.Errorf("with its name taken: %v", err)
 	}
 	h.removeNode(node)
-	if _, err := h.revive(bob); code(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "server was removed") {
+	if _, err := h.revive(bob); code(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "server is not here any more") {
 		t.Errorf("without its server: %v", err)
 	}
 }

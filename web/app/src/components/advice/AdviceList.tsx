@@ -150,7 +150,7 @@ export function ProjectAdviceCard({
         name="Advice for the project"
         advice={data?.advice}
         error={error}
-        none="Nothing. All that Innkeeper looks at in this project is as it should be."
+        none="Nothing. All that we look at in this project is as it should be."
         inProject
         canPutAway={() => canManage}
         putAway={async (a, reason) => {

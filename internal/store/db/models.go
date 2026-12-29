@@ -314,17 +314,29 @@ type BillingSetting struct {
 }
 
 type Brand struct {
+	ID            uuid.UUID
+	Name          string
+	Host          *string
+	Email         string
+	LeadsHere     bool
+	Found         []string
+	Problem       string
+	LookedAt      *time.Time
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+	RemovedAt     *time.Time
+	Color         string
+	SaysInnkeeper bool
+}
+
+type BrandPicture struct {
 	ID        uuid.UUID
-	Name      string
-	Host      *string
-	Email     string
-	LeadsHere bool
-	Found     []string
-	Problem   string
-	LookedAt  *time.Time
+	BrandID   uuid.UUID
+	Kind      string
+	Content   []byte
+	Width     int32
+	Height    int32
 	CreatedAt time.Time
-	UpdatedAt time.Time
-	RemovedAt *time.Time
 }
 
 type BringSetting struct {

@@ -12,9 +12,30 @@ FROM brands b WHERE b.removed_at IS NULL ORDER BY b.host IS NOT NULL, lower(b.na
 
 -- name: KnownBrands :many
 -- The same, with what every page needs to know.
-SELECT b.id, b.host, b.email,
+SELECT b.id, b.host, b.email, b.color, b.says_innkeeper,
     coalesce(nullif(b.name, ''), CASE WHEN b.host IS NULL THEN (SELECT coalesce(nullif(s.trade_name, ''), s.legal_name) FROM sellers s ORDER BY s.created_at, s.id LIMIT 1) END, '')::text AS name
 FROM brands b WHERE b.removed_at IS NULL ORDER BY b.host IS NOT NULL, lower(b.name), b.id;
+
+-- name: PicturesOfBrands :many
+SELECT id, brand_id, kind, width, height FROM brand_pictures;
+
+-- name: SetPicture :one
+-- In the place of the one that was there, and with another ID.
+INSERT INTO brand_pictures (brand_id, kind, content, width, height, created_at) VALUES (@brand_id, @kind, @content, @width, @height, @now)
+ON CONFLICT (brand_id, kind) DO UPDATE SET id = excluded.id, content = excluded.content, width = excluded.width, height = excluded.height, created_at = excluded.created_at RETURNING id;
+
+-- name: DeletePicture :execrows
+DELETE FROM brand_pictures WHERE brand_id = @brand_id AND kind = @kind;
+
+-- name: GetPicture :one
+SELECT content FROM brand_pictures WHERE id = @id;
+
+-- name: SetLook :exec
+UPDATE brands SET color = @color, says_innkeeper = @says_innkeeper, updated_at = @now WHERE id = @id;
+
+-- name: SetColorOfHost :exec
+-- The colour that somebody chose in the wizard is that of the first brand.
+UPDATE brands SET color = upper(@color::text), updated_at = @now WHERE host IS NULL;
 
 -- name: BrandHosts :many
 -- The host names of all panels but the first one's, which comes from the installer. Sorted.

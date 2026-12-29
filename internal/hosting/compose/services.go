@@ -297,7 +297,7 @@ func (s *service) ports() {
 	}
 	for _, p := range s.in.Ports {
 		if p.Published != "" || p.HostIP != "" {
-			s.ignore("ports", "the server's own ports are not opened: Innkeeper gives each of the service's ports one on the server's loopback")
+			s.ignore("ports", "the server's own ports are not opened: each of the service's ports gets one on the server's loopback")
 		}
 		add("ports", p.Target, p.Protocol)
 	}
@@ -377,7 +377,7 @@ func (s *service) mounts(p *types.Project) {
 			m.Kind, m.Source = "folder", folder
 			if b := v.Bind; b != nil {
 				if b.SELinux != "" {
-					s.ignore("volumes", "Innkeeper sets SELinux's labels itself")
+					s.ignore("volumes", "SELinux's labels are set here")
 				}
 				if b.Propagation != "" && b.Propagation != types.PropagationRPrivate && b.Propagation != types.PropagationPrivate || b.Recursive != "" {
 					s.refuse("volumes", "propagation and recursive are not offered")
@@ -583,7 +583,7 @@ func (s *service) restart() {
 			policy = p.Condition
 		}
 		if p.Delay != nil || p.Window != nil || p.MaxAttempts != nil {
-			s.ignore(key, "Innkeeper decides how often, and how soon, a service that fails is started again")
+			s.ignore(key, "how often, and how soon, a service that fails is started again is decided here")
 		}
 	}
 	name, retries, _ := strings.Cut(policy, ":")
@@ -597,7 +597,7 @@ func (s *service) restart() {
 	case "on-failure":
 		s.out.Restart = name
 		if retries != "" && key == "restart" {
-			s.ignore(key, "Innkeeper decides how often a service that fails is started again")
+			s.ignore(key, "how often a service that fails is started again is decided here")
 		}
 	default:
 		s.refuse(key, strconv.Quote(policy)+" is not a restart policy, such as unless-stopped")
@@ -657,7 +657,7 @@ func (s *service) namespaces() {
 	}
 	for _, n := range slices.Sorted(maps.Keys(s.in.Networks)) {
 		if c := s.in.Networks[n]; c != nil && (c.Ipv4Address != "" || c.Ipv6Address != "" || c.MacAddress != "") {
-			s.ignore("networks", "Innkeeper chooses the containers' addresses")
+			s.ignore("networks", "the containers get their addresses here")
 		}
 	}
 }

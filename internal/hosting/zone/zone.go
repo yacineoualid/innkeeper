@@ -222,7 +222,7 @@ func clean(domain string, r Record) (Record, error) {
 		return r, fmt.Errorf("the TTL must be from %d seconds to %d, which is a week", MinTTL, MaxTTL)
 	}
 	if r.Type == "NS" && r.Name == Top {
-		return r, errors.New("the domain's own name servers are Innkeeper's to set")
+		return r, errors.New("the domain's own name servers are set here by themselves")
 	}
 	if r.Type == "TXT" {
 		r.Data, err = cleanText(r.Data)

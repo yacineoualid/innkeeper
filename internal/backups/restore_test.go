@@ -241,7 +241,7 @@ func TestRestoreThatCannotBe(t *testing.T) {
 		"out of the home":    {false, []*backupv1.RestoreItem{file("../bob")}, "not valid"},
 		"the home in place":  {true, []*backupv1.RestoreItem{file("")}, "choose single sites"},
 		"sites in place":     {true, []*backupv1.RestoreItem{file("sites/")}, "choose single sites"},
-		"Innkeeper's own":    {true, []*backupv1.RestoreItem{file(".innkeeper/x")}, "Innkeeper's own"},
+		"what is ours":       {true, []*backupv1.RestoreItem{file(".innkeeper/x")}, "the server's own"},
 		"one in the other":   {false, []*backupv1.RestoreItem{file("a/b"), file("a")}, "one in the other"},
 		"a database twice":   {false, []*backupv1.RestoreItem{dbItem("alice_shop"), dbItem("alice_shop")}, "cannot be put back"},
 		"another's database": {false, []*backupv1.RestoreItem{dbItem("bob_shop")}, "cannot be put back"},

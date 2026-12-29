@@ -23,12 +23,12 @@ var hostLike = regexp.MustCompile(`^[A-Za-z0-9.-]+(?::[0-9]{1,5})?$`)
 // program from outside, that of the payment service. So it has rules of its own: the browser
 // runs nothing but ours and theirs, and can call nothing here but the service for paying. The
 // panel, with its sites and files, is out of reach.
-func newPayPage(assets fs.FS, from pay.Sources) http.Handler {
+func newPayPage(assets fs.FS, from pay.Sources, page Page) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		withService(w.Header(), r.Host, billingv1connect.PayServiceName, from)
 		w.Header().Set("X-Robots-Tag", "noindex")
 		w.Header().Set("Cache-Control", "no-store") // the address is worth something
-		http.ServeFileFS(w, r, assets, "pay.html")
+		servePage(w, r, assets, "pay.html", page)
 	})
 }
 
@@ -45,7 +45,7 @@ func withService(h http.Header, host, service string, from pay.Sources) {
 // newShopPage serves the shop (ADR-0051, decision 8), a page of its own for the same reasons.
 // Only the page for ordering runs the payment service's program. The rest of the shop has
 // nothing from outside.
-func newShopPage(assets fs.FS, from pay.Sources) http.Handler {
+func newShopPage(assets fs.FS, from pay.Sources, page Page) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch h := w.Header(); {
 		case strings.HasPrefix(r.URL.Path, "/store/order/"):
@@ -63,7 +63,7 @@ func newShopPage(assets fs.FS, from pay.Sources) http.Handler {
 		if strings.HasPrefix(r.URL.Path, "/store/done/") {
 			h.Set("Cache-Control", "no-store") // the address is worth something
 		}
-		http.ServeFileFS(w, r, assets, "shop.html")
+		servePage(w, r, assets, "shop.html", page)
 	})
 }
 

@@ -10,6 +10,7 @@ import {
 } from "@innkeeper/api";
 import { Button, Checkbox, Notice } from "@innkeeper/ui";
 import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { HostName } from "../components/Logo.tsx";
 import { ThemeToggle } from "../components/ThemeToggle.tsx";
 import { errorMessage } from "../lib/errors.ts";
 import { moneyText } from "../lib/money.ts";
@@ -173,7 +174,9 @@ function Frame({ host, title, children }: { host?: string; title: string; childr
   return (
     <div className="flex min-h-dvh flex-col px-4 py-6">
       <header className="mx-auto flex w-full max-w-md items-center justify-between gap-4">
-        <span className="min-w-0 font-semibold break-words">{host}</span>
+        <span className="min-w-0 font-semibold break-words">
+          <HostName>{host}</HostName>
+        </span>
         <ThemeToggle />
       </header>
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-8">

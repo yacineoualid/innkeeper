@@ -21,6 +21,8 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/yacineoualid/innkeeper/internal/jobs"
+	"github.com/yacineoualid/innkeeper/internal/setup"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -38,6 +40,18 @@ type Brand struct {
 	URL, Host string
 	// Email is where its customers write to; empty if it is where those of the first one do.
 	Email string
+	// Color is the one from which its look is made; empty for our own.
+	Color string
+	// SaysInnkeeper has a line at the foot of its pages say what runs them.
+	SaysInnkeeper bool
+	// Logo is for a light ground, LogoDark for a dark one, and Icon a square; nil without one.
+	Logo, LogoDark, Icon *Picture
+}
+
+// Picture is one that Innkeeper has written.
+type Picture struct {
+	ID            uuid.UUID
+	Width, Height int
 }
 
 // IsFirst reports whether it is the installation itself.
@@ -79,15 +93,40 @@ func (b *Book) Reload(ctx context.Context) error {
 	return nil
 }
 
+// Subscribers have the brands read anew when the wizard, or an unattended installation, chose a
+// colour.
+func (b *Book) Subscribers() []jobs.Subscriber {
+	return []jobs.Subscriber{{Name: "brands-reload", Types: []string{setup.EventChanged}, Handle: func(ctx context.Context, _ jobs.Event) error { return b.Reload(ctx) }}}
+}
+
 // All returns the brands as they are now, the first one first.
 func (b *Book) All(ctx context.Context, q *db.Queries) ([]Brand, error) {
 	rows, err := q.KnownBrands(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("read the brands: %w", err)
 	}
+	pictures, err := q.PicturesOfBrands(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("read the pictures of the brands: %w", err)
+	}
 	all := make([]Brand, len(rows))
 	for i, r := range rows {
 		all[i] = b.brand(r.ID, r.Name, r.Host, r.Email)
+		all[i].Color, all[i].SaysInnkeeper = r.Color, r.SaysInnkeeper
+		for _, p := range pictures {
+			if p.BrandID != r.ID {
+				continue
+			}
+			it := &Picture{p.ID, int(p.Width), int(p.Height)}
+			switch p.Kind {
+			case kindLogo:
+				all[i].Logo = it
+			case kindLogoDark:
+				all[i].LogoDark = it
+			case kindIcon:
+				all[i].Icon = it
+			}
+		}
 	}
 	return all, nil
 }

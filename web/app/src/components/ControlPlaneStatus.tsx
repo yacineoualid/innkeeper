@@ -5,19 +5,19 @@ import { SystemService } from "@innkeeper/api";
 
 /**
  * One line that says whether the control plane answers, and its version. In
- * brief, for customers, it says only whether Innkeeper answers.
+ * brief, for customers, it says only whether the panel answers.
  */
 export function ControlPlaneStatus({ brief = false }: { brief?: boolean }) {
   const { data, error, isPending } = useQuery(SystemService.method.getVersion);
 
   let dot = "bg-line-strong";
-  let text = brief ? "Innkeeper" : "Checking the control plane…";
+  let text = brief ? "One moment…" : "Checking the control plane…";
   if (error) {
     dot = "bg-danger";
-    text = brief ? "Innkeeper does not answer" : "Control plane unreachable";
+    text = brief ? "The panel does not answer" : "Control plane unreachable";
   } else if (!isPending && data) {
     dot = "bg-success";
-    if (!brief) text = `Control plane ${data.version} · ${data.platform}`;
+    text = brief ? "The panel is up" : `Control plane ${data.version} · ${data.platform}`;
   }
 
   return (

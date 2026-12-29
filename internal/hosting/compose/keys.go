@@ -27,10 +27,10 @@ func refuse(msg string) rule { return rule{refused, msg} }
 
 const (
 	namespaces = "a container cannot share the server's namespaces, or another container's"
-	hooks      = "Innkeeper runs no commands around a service's start and stop: use a service of its own, with depends_on"
+	hooks      = "no commands run around a service's start and stop: use a service of its own, with depends_on"
 	cpu        = "the project's CPU limit applies to all its containers together"
 	devices    = "containers cannot use the server's devices"
-	ownFile    = "Innkeeper opens no file that the Compose file names"
+	ownFile    = "no file that the Compose file names is opened"
 )
 
 // topKeys are the rules of the file's top level.
@@ -39,11 +39,11 @@ var topKeys = map[string]rule{
 	"volumes":  used,
 	"configs":  used,
 	"networks": used,
-	"name":     without("the app's name in Innkeeper is used"),
+	"name":     without("the app's name here is used"),
 	"include":  refuse(ownFile + ": put everything in this one"),
 	"secrets":  refuse("use a secret variable of the app in the service's environment instead"),
-	"models":   refuse("Innkeeper runs no models"),
-	"jobs":     refuse("Innkeeper runs services only: use a scheduled job of the project"),
+	"models":   refuse("no models run here"),
+	"jobs":     refuse("only services run here: use a scheduled job of the project"),
 }
 
 // serviceKeys are the rules of a service's keys.
@@ -83,7 +83,7 @@ var serviceKeys = map[string]rule{
 	"cgroup":            used,
 	"userns_mode":       used,
 
-	"container_name":     without("Innkeeper names the containers"),
+	"container_name":     without("the containers get their names here"),
 	"labels":             without("nothing on the server reads containers' labels"),
 	"label_file":         without("nothing on the server reads containers' labels"),
 	"annotations":        without("nothing on the server reads containers' annotations"),
@@ -115,15 +115,15 @@ var serviceKeys = map[string]rule{
 	"dns_opt":            without("the server's name servers are used"),
 	"dns_search":         without("the server's name servers are used"),
 	"domainname":         without("services find each other by their names"),
-	"mac_address":        without("Innkeeper chooses the containers' addresses"),
+	"mac_address":        without("the containers get their addresses here"),
 
-	"build":               refuse("Innkeeper runs images and builds none: remove it, and give an image built elsewhere"),
+	"build":               refuse("images run here and are not built: remove it, and give an image built elsewhere"),
 	"env_file":            refuse(ownFile + ": put the variables in environment, with the app's variables for their values"),
 	"extends":             refuse(ownFile + ", and repeats no service: write the service out"),
 	"secrets":             refuse("use a secret variable of the app in environment instead"),
 	"privileged":          refuse("a container never gets the server's own rights"),
 	"cap_add":             refuse("containers have Podman's usual capabilities, and get no others"),
-	"security_opt":        refuse("Innkeeper sets the containers' security itself"),
+	"security_opt":        refuse("the containers' security is set here"),
 	"sysctls":             refuse("kernel settings cannot be changed"),
 	"devices":             refuse(devices),
 	"device_cgroup_rules": refuse(devices),
@@ -140,7 +140,7 @@ var serviceKeys = map[string]rule{
 	"credential_spec":     refuse("it is for Windows"),
 	"storage_opt":         refuse("not offered"),
 	"provider":            refuse("not offered"),
-	"models":              refuse("Innkeeper runs no models"),
+	"models":              refuse("no models run here"),
 	"pre_start":           refuse(hooks),
 	"post_start":          refuse(hooks),
 	"pre_stop":            refuse(hooks),
@@ -164,10 +164,10 @@ var deployKeys = map[string]rule{
 var (
 	volumeKeys = map[string]rule{
 		"driver":      used,
-		"driver_opts": refuse("a volume is a folder that Innkeeper makes, and takes no options"),
+		"driver_opts": refuse("a volume is a folder that is made here, and takes no options"),
 		"external":    refuse("an app has volumes of its own only"),
 		"labels":      without("nothing on the server reads volumes' labels"),
-		"name":        without("Innkeeper names the volumes, and keeps each app's apart"),
+		"name":        without("the volumes get their names here, and each app's are kept apart"),
 	}
 	networkKeys = map[string]rule{
 		"external": refuse("an app cannot join a network from outside it"),
@@ -193,7 +193,7 @@ func (r *reader) apply(service, prefix string, part map[string]any, rules map[st
 		}
 		rule, ok := rules[k]
 		if !ok {
-			rule = refuse("this version of Innkeeper does not know it")
+			rule = refuse("it is not known here yet")
 		}
 		if rule != used {
 			r.find(rule.kind, service, prefix+k, rule.msg)
@@ -227,7 +227,7 @@ func (r *reader) checkTop(dict map[string]any) {
 			if part, ok := v.(map[string]any); ok {
 				r.apply("", section+"."+name+".", part, rules)
 				if d, _ := part["driver"].(string); d != "" && d != "local" {
-					r.refuse("", section+"."+name+".driver", "a volume is a folder that Innkeeper makes")
+					r.refuse("", section+"."+name+".driver", "a volume is a folder that is made here")
 				}
 			}
 		}

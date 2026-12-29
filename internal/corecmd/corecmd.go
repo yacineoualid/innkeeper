@@ -518,6 +518,7 @@ func (s *services) routes() map[string]http.Handler {
 	routes := s.hosting.Routes()
 	maps.Copy(routes, s.backups.Routes())
 	maps.Copy(routes, s.answers.Routes())
+	maps.Copy(routes, s.brands.Routes())
 	return routes
 }
 
@@ -574,7 +575,7 @@ func newServices(ctx context.Context, o options, st *store.Store, book *brands.B
 	}, log)
 	backInSvc := identity.NewBackIn(st, book, identity.Mail{Events: runner, Emails: noticeSvc.Emails, Send: noticeSvc.SendTo}, nil, log)
 	customerSvc := customers.New(st, customers.Config{
-		Events: runner, Access: accessSvc, InvitationURL: identity.InvitationURL(book),
+		Events: runner, Access: accessSvc, InvitationURL: identity.InvitationURL(book), Face: book.FaceFor,
 		Emails: noticeSvc.Emails, Send: noticeSvc.SendTo, SendBackIn: backInSvc.Ask, RemoveKeys: hostingSvc.RemoveKeys, ProjectChanged: hostingSvc.ProjectChanged,
 	}, log)
 	brandSvc := brands.New(book, brands.Config{Events: runner, Domains: hostingSvc, Emails: noticeSvc.Emails, SendBackIn: backInSvc.Ask})
@@ -645,7 +646,7 @@ func newServices(ctx context.Context, o options, st *store.Store, book *brands.B
 		},
 	}, log)
 	leavingSvc := leaving.New(st, leaving.Config{PublicURL: o.publicURL, RemoveKeys: hostingSvc.RemoveKeys, Emails: noticeSvc.Emails, Send: noticeSvc.Deliver, Publish: runner.Publish}, log)
-	if err := runner.Subscribe(slices.Concat(supportSvc.Subscribers(), reportSvc.Subscribers(), leavingSvc.Subscribers(), shopSvc.Subscribers(), hostingSvc.Subscribers(), edgeSvc.Subscribers(), noticeSvc.Subscribers(), customerSvc.Subscribers(), backInSvc.Subscribers(), salesSvc.Subscribers(), billingSvc.Subscribers())...); err != nil {
+	if err := runner.Subscribe(slices.Concat(supportSvc.Subscribers(), reportSvc.Subscribers(), leavingSvc.Subscribers(), shopSvc.Subscribers(), hostingSvc.Subscribers(), edgeSvc.Subscribers(), noticeSvc.Subscribers(), customerSvc.Subscribers(), backInSvc.Subscribers(), salesSvc.Subscribers(), billingSvc.Subscribers(), book.Subscribers())...); err != nil {
 		return nil, err
 	}
 	monitorSvc := monitor.New(st, monitor.Config{
@@ -816,6 +817,7 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 		Access:        all.access,
 		Looks:         all.access.Look,
 		At:            svc.Brands().At,
+		Page:          svc.Brands().Page,
 		Routes:        all.routes(),
 		Register: func(server *connect.Server) {
 			svc.Register(server, all.setup)

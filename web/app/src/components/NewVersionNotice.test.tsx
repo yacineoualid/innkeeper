@@ -36,7 +36,7 @@ describe("NewVersionNotice", () => {
     expect(container).toBeEmptyDOMElement();
     version = "0.3.0";
     await act(() => client.getUpdates({}));
-    expect(screen.getByText("Innkeeper was updated")).toBeVisible();
+    expect(screen.getByText("The panel was updated")).toBeVisible();
     expect(screen.getByRole("button", { name: "Load this page again" })).toBeVisible();
     await expectAccessible(container);
   });

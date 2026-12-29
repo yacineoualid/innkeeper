@@ -69,7 +69,7 @@ func TestCheckOne(t *testing.T) {
 		{"@", "SRV", "0 5 sip.example.com", Record{}, "three numbers"},
 		{"_443._tcp", "TLSA", "3 1 1 abcd", Record{}, "64 hexadecimal"},
 		{"host", "SSHFP", "4 2 abcd", Record{}, "64 for 2"},
-		{"@", "NS", "ns1.example.net", Record{}, "Innkeeper's to set"},
+		{"@", "NS", "ns1.example.net", Record{}, "are set here by themselves"},
 	} {
 		got, bad := Check("example.com", []Record{{Name: tt.name, Type: tt.typ, Data: tt.data}})
 		if tt.problem != "" {

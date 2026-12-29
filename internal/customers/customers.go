@@ -18,6 +18,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	brandv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/brand/v1"
 	customerv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/customer/v1"
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/customer/v1/customerv1connect"
 	"github.com/yacineoualid/innkeeper/internal/audit"
@@ -48,6 +49,8 @@ type Config struct {
 	// InvitationURL returns the address of the invitation page for a token, at the panel's
 	// address for a brand, as identity.InvitationURL does.
 	InvitationURL func(ctx context.Context, q *db.Queries, brand uuid.UUID, token string) (string, error)
+	// Face is how the panel looks to a customer, as brands.Book.FaceFor says; nil for as always.
+	Face func(ctx context.Context, q *db.Queries, customer uuid.UUID) (*brandv1.Face, error)
 	// Emails reports whether there is a relay for emails, and Send sends one,
 	// as notices.Service does.
 	Emails func(ctx context.Context, q *db.Queries) (bool, error)

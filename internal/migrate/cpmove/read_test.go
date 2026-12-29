@@ -166,7 +166,7 @@ func TestReadSampleFields(t *testing.T) {
 	for _, w := range []string{
 		"dnszones/example.org.db has no SOA record",
 		"1 mailboxes in homedir/mail have no mail account",
-		"the archive has items that Innkeeper does not know: newthing",
+		"the archive has items that we do not know: newthing",
 	} {
 		if !hasWarning(m, w) {
 			t.Errorf("no warning %q in %q", w, m.Warnings)

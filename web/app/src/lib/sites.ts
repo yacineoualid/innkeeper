@@ -46,7 +46,7 @@ const states: Record<SiteState, { label: string; tone: Tone; detail: string }> =
   [SiteState.WAITING]: {
     label: "Waiting",
     tone: "neutral",
-    detail: "Innkeeper is about to send the site to its server.",
+    detail: "The site is about to be sent to its server.",
   },
   [SiteState.APPLYING]: {
     label: "Applying",

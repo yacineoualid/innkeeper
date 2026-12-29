@@ -139,8 +139,8 @@ function RemoveDomain({
                 : `Its ${boxes} mailboxes go, with all mail in them.`}
             </strong>
           )}{" "}
-          Its addresses and the records that Innkeeper keeps for its mail go, too. Sites with this
-          domain stay as they are.
+          Its addresses and the records that we keep for its mail go, too. Sites with this domain
+          stay as they are.
         </p>
         {asking ? (
           <>

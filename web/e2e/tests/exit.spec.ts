@@ -234,7 +234,7 @@ test("updates are installed from the console, and go back if they fail", async (
     timeout: 5 * 60_000,
   });
   await expect(page.getByText("Newest version", { exact: true })).toBeVisible();
-  await expect(other.getByText("Innkeeper was updated")).toBeVisible({ timeout: 60_000 });
+  await expect(other.getByText("The panel was updated")).toBeVisible({ timeout: 60_000 });
   await other.close();
   onServer("check", "99.0.1");
   await allAnswer();

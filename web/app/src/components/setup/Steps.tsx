@@ -809,7 +809,7 @@ function KeepField({
   );
 }
 
-function BusinessStep({ answers, update }: StepProps) {
+function BusinessStep({ answers, update, setup }: StepProps) {
   const biz = answers.business;
   if (!biz) return null;
   const set = (change: (b: NonNullable<SetupAnswers["business"]>) => void) =>
@@ -927,16 +927,19 @@ function BusinessStep({ answers, update }: StepProps) {
           hint="Where customers order, such as example.com. Optional."
           autoComplete="off"
         />
-        <Field
-          label="Brand colour"
-          type="color"
-          value={biz.brandColor || "#000000"}
-          onChange={(e) =>
-            set((b) => {
-              b.brandColor = e.target.value;
-            })
-          }
-        />
+        {/* After setup, the page Brands has it, with the logo. */}
+        {!setup.finishedAt && (
+          <Field
+            label="Brand colour"
+            type="color"
+            value={biz.brandColor || "#000000"}
+            onChange={(e) =>
+              set((b) => {
+                b.brandColor = e.target.value;
+              })
+            }
+          />
+        )}
       </div>
     </div>
   );

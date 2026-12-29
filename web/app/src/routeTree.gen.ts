@@ -27,6 +27,7 @@ import { Route as ConsoleAccountsRouteImport } from './routes/console/accounts'
 import { Route as ConsoleAdviceRouteImport } from './routes/console/advice'
 import { Route as ConsoleAskRouteImport } from './routes/console/ask'
 import { Route as ConsoleAuditRouteImport } from './routes/console/audit'
+import { Route as ConsoleBrandsRouteImport } from './routes/console/brands'
 import { Route as ConsoleCustomersRouteImport } from './routes/console/customers'
 import { Route as ConsoleGuardRouteImport } from './routes/console/guard'
 import { Route as ConsoleJobsRouteImport } from './routes/console/jobs'
@@ -158,6 +159,11 @@ const ConsoleAskRoute = ConsoleAskRouteImport.update({
 const ConsoleAuditRoute = ConsoleAuditRouteImport.update({
   id: '/audit',
   path: '/audit',
+  getParentRoute: () => ConsoleRouteRoute,
+} as any)
+const ConsoleBrandsRoute = ConsoleBrandsRouteImport.update({
+  id: '/brands',
+  path: '/brands',
   getParentRoute: () => ConsoleRouteRoute,
 } as any)
 const ConsoleCustomersRoute = ConsoleCustomersRouteImport.update({
@@ -398,6 +404,7 @@ export interface FileRoutesByFullPath {
   '/console/advice': typeof ConsoleAdviceRoute
   '/console/ask': typeof ConsoleAskRoute
   '/console/audit': typeof ConsoleAuditRoute
+  '/console/brands': typeof ConsoleBrandsRoute
   '/console/customers': typeof ConsoleCustomersRoute
   '/console/guard': typeof ConsoleGuardRoute
   '/console/jobs': typeof ConsoleJobsRoute
@@ -458,6 +465,7 @@ export interface FileRoutesByTo {
   '/console/advice': typeof ConsoleAdviceRoute
   '/console/ask': typeof ConsoleAskRoute
   '/console/audit': typeof ConsoleAuditRoute
+  '/console/brands': typeof ConsoleBrandsRoute
   '/console/customers': typeof ConsoleCustomersRoute
   '/console/guard': typeof ConsoleGuardRoute
   '/console/jobs': typeof ConsoleJobsRoute
@@ -521,6 +529,7 @@ export interface FileRoutesById {
   '/console/advice': typeof ConsoleAdviceRoute
   '/console/ask': typeof ConsoleAskRoute
   '/console/audit': typeof ConsoleAuditRoute
+  '/console/brands': typeof ConsoleBrandsRoute
   '/console/customers': typeof ConsoleCustomersRoute
   '/console/guard': typeof ConsoleGuardRoute
   '/console/jobs': typeof ConsoleJobsRoute
@@ -585,6 +594,7 @@ export interface FileRouteTypes {
     | '/console/advice'
     | '/console/ask'
     | '/console/audit'
+    | '/console/brands'
     | '/console/customers'
     | '/console/guard'
     | '/console/jobs'
@@ -645,6 +655,7 @@ export interface FileRouteTypes {
     | '/console/advice'
     | '/console/ask'
     | '/console/audit'
+    | '/console/brands'
     | '/console/customers'
     | '/console/guard'
     | '/console/jobs'
@@ -707,6 +718,7 @@ export interface FileRouteTypes {
     | '/console/advice'
     | '/console/ask'
     | '/console/audit'
+    | '/console/brands'
     | '/console/customers'
     | '/console/guard'
     | '/console/jobs'
@@ -894,6 +906,13 @@ declare module '@tanstack/react-router' {
       path: '/audit'
       fullPath: '/console/audit'
       preLoaderRoute: typeof ConsoleAuditRouteImport
+      parentRoute: typeof ConsoleRouteRoute
+    }
+    '/console/brands': {
+      id: '/console/brands'
+      path: '/brands'
+      fullPath: '/console/brands'
+      preLoaderRoute: typeof ConsoleBrandsRouteImport
       parentRoute: typeof ConsoleRouteRoute
     }
     '/console/customers': {
@@ -1199,6 +1218,7 @@ interface ConsoleRouteRouteChildren {
   ConsoleAdviceRoute: typeof ConsoleAdviceRoute
   ConsoleAskRoute: typeof ConsoleAskRoute
   ConsoleAuditRoute: typeof ConsoleAuditRoute
+  ConsoleBrandsRoute: typeof ConsoleBrandsRoute
   ConsoleCustomersRoute: typeof ConsoleCustomersRoute
   ConsoleGuardRoute: typeof ConsoleGuardRoute
   ConsoleJobsRoute: typeof ConsoleJobsRoute
@@ -1234,6 +1254,7 @@ const ConsoleRouteRouteChildren: ConsoleRouteRouteChildren = {
   ConsoleAdviceRoute: ConsoleAdviceRoute,
   ConsoleAskRoute: ConsoleAskRoute,
   ConsoleAuditRoute: ConsoleAuditRoute,
+  ConsoleBrandsRoute: ConsoleBrandsRoute,
   ConsoleCustomersRoute: ConsoleCustomersRoute,
   ConsoleGuardRoute: ConsoleGuardRoute,
   ConsoleJobsRoute: ConsoleJobsRoute,

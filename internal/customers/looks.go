@@ -55,6 +55,12 @@ func (s *Service) BeginLook(ctx context.Context, req *customerv1.BeginLookReques
 		return nil, err
 	}
 	out, err := s.look(ctx, by, req.GetCustomerId(), nil, reason, lookFor)
+	if err == nil && s.cfg.Face != nil {
+		var id uuid.UUID
+		if id, err = uuid.Parse(req.GetCustomerId()); err == nil {
+			out.Face, err = s.cfg.Face(ctx, s.store.Queries(), id)
+		}
+	}
 	if err != nil {
 		return nil, s.fail(ctx, "begin to look as a customer", err)
 	}

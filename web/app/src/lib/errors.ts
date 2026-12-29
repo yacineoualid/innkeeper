@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { Code, ConnectError } from "@connectrpc/connect";
+import { isOurs } from "./brand.ts";
 import { sentence } from "./format.ts";
 import { describePasskeyError } from "./webauthn.ts";
 
@@ -16,7 +17,7 @@ export function errorMessage(error: unknown): string {
       error.code === Code.Unknown ||
       (error.code === Code.Unavailable && /^(HTTP \d+)?$/.test(error.rawMessage));
     if (silent) {
-      return "Innkeeper did not answer. Try again in a moment. If that does not help, its server is down, or innkeeper-core does not run.";
+      return `The panel did not answer. Try again in a moment. If that does not help, its server is down${isOurs(location.pathname) ? ", or innkeeper-core does not run" : ""}.`;
     }
     return sentence(error.rawMessage);
   }

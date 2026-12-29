@@ -319,7 +319,7 @@ func checkItems(account string, items []*backupv1.RestoreItem, inPlace bool, exi
 				return bad("choose single sites or folders to put back in place, or put them beside what is there")
 			}
 			if first, _, _ := strings.Cut(p, "/"); inPlace && first == ".innkeeper" {
-				return bad("what is in .innkeeper is Innkeeper's own, and is not put back in place")
+				return bad("what is in .innkeeper is the server's own, and is not put back in place")
 			}
 			for _, f := range files {
 				if f == p || f == "" || p == "" || strings.HasPrefix(p, f+"/") || strings.HasPrefix(f, p+"/") {

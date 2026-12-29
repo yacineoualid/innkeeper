@@ -331,6 +331,7 @@ describe("a project's plan", () => {
           canManagePeople
           canManagePrograms={false}
           canManageProjects
+          canManageBrands
           myId="u1"
         />
       </StepUpProvider>,

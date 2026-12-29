@@ -114,9 +114,9 @@ func (s *Service) problems(ctx context.Context, q *db.Queries, p *place, account
 			}
 		}
 		if r.Gone > 0 {
-			what := "One backup that should be there is not, and Innkeeper did not delete it."
+			what := "One backup that should be there is not, and we did not delete it."
 			if r.Gone > 1 {
-				what = fmt.Sprintf("%d backups that should be there are not, and Innkeeper did not delete them.", r.Gone)
+				what = fmt.Sprintf("%d backups that should be there are not, and we did not delete them.", r.Gone)
 			}
 			add(backupv1.BackupProblemKind_BACKUP_PROBLEM_KIND_GONE, what, r.GoneAt)
 		}

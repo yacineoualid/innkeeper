@@ -253,7 +253,7 @@ func TestKeyAtTheDoor(t *testing.T) {
 			t.Errorf("%s: %d %.200s", name, status, body)
 		}
 	}
-	// Beside the API there is nothing for it.
+	// Beside the API there is nothing for it, but what anybody can read.
 	for route := range h.routes {
 		_, path, _ := strings.Cut(route, " ")
 		for _, a := range []string{"Bearer " + key, "Bearer ikp_x"} {
@@ -267,7 +267,7 @@ func TestKeyAtTheDoor(t *testing.T) {
 				t.Fatal(err)
 			}
 			_ = res.Body.Close()
-			if res.StatusCode >= 500 || res.StatusCode == http.StatusOK && !strings.HasPrefix(path, "/store/") {
+			if res.StatusCode >= 500 || res.StatusCode == http.StatusOK && !strings.HasPrefix(path, "/store/") && !strings.HasPrefix(path, "/brand/") {
 				t.Errorf("%s with a key: %d", path, res.StatusCode)
 			}
 		}

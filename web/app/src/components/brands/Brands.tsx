@@ -1,0 +1,221 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { createClient } from "@connectrpc/connect";
+import { useQuery, useTransport } from "@connectrpc/connect-query";
+import { type Brand, BrandService, type NewPasskeys } from "@innkeeper/api";
+import { Badge, Button, Card, Notice } from "@innkeeper/ui";
+import { Plus } from "lucide-react";
+import { useState } from "react";
+import { errorMessage } from "../../lib/errors.ts";
+import { formatTime, sentence } from "../../lib/format.ts";
+import { StepUpCancelled } from "../../lib/stepup.ts";
+import { useStepUp } from "../StepUp.tsx";
+import { BrandForm } from "./BrandForm.tsx";
+import { BrandLook } from "./BrandLook.tsx";
+
+/** How the host looks to its customers, under one name or several (ADR-0067). */
+export function Brands() {
+  const { data, error, refetch } = useQuery(BrandService.method.listBrands);
+  const [adding, setAdding] = useState(false);
+  const [changed, setChanged] = useState<NewPasskeys>();
+  const reread = async (passkeys?: NewPasskeys) => {
+    setChanged(passkeys);
+    await refetch();
+  };
+  if (error) return <Notice tone="danger">{errorMessage(error)}</Notice>;
+  if (!data) return <p className="text-fg-muted">Loading…</p>;
+  return (
+    <>
+      {changed && <Passkeys of={changed} />}
+      <ul aria-label="Brands" className="flex flex-col gap-6">
+        {data.brands.map((b) => (
+          <li key={b.id}>
+            <OneBrand brand={b} onChange={reread} />
+          </li>
+        ))}
+      </ul>
+      {adding ? (
+        <Card title="Another brand">
+          <BrandForm
+            onDone={async () => {
+              setAdding(false);
+              await reread();
+            }}
+            onCancel={() => setAdding(false)}
+          />
+        </Card>
+      ) : (
+        <div>
+          <Button onClick={() => setAdding(true)}>
+            <Plus aria-hidden size={16} />
+            Add a brand
+          </Button>
+        </div>
+      )}
+    </>
+  );
+}
+
+const people = (n: number) => (n === 1 ? "One person" : `${n} people`);
+
+/** How it goes on for people whose passkeys work no longer. */
+export function Passkeys({ of: p }: { of: NewPasskeys }) {
+  if (p.emailed === 0 && p.notReached.length === 0) return null;
+  return (
+    <Notice tone={p.notReached.length > 0 ? "warning" : "success"} title="New passkeys">
+      <div className="flex flex-col gap-2">
+        {p.emailed > 0 && (
+          <p>
+            {people(p.emailed)} {p.emailed === 1 ? "gets" : "get"} an email now, with a link to make
+            a passkey at the new address.
+          </p>
+        )}
+        {p.notReached.length > 0 && (
+          <p className="break-words">
+            {p.notReached.join(", ")}: nobody has shown that{" "}
+            {p.notReached.length === 1 ? "this" : "these"}{" "}
+            {p.notReached.length === 1 ? "address is" : "addresses are"} theirs, or no emails can be
+            sent. Run <code>innkeeper-core recovery-url --email ADDRESS</code> on the server for a
+            link, and give it to them.
+          </p>
+        )}
+      </div>
+    </Notice>
+  );
+}
+
+function OneBrand({
+  brand: b,
+  onChange,
+}: {
+  brand: Brand;
+  onChange: (passkeys?: NewPasskeys) => Promise<void>;
+}) {
+  const transport = useTransport();
+  const stepUp = useStepUp();
+  const client = createClient(BrandService, transport);
+  const [open, setOpen] = useState<"names" | "look" | "remove">();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const called = b.name || "Your own";
+
+  async function run(what: () => Promise<unknown>) {
+    setBusy(true);
+    setError(undefined);
+    try {
+      await what();
+      setOpen(undefined);
+      await onChange();
+    } catch (e) {
+      if (!(e instanceof StepUpCancelled)) setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card
+      title={called}
+      description={
+        b.first
+          ? "This installation itself. You and your staff sign in here, and so do customers without another brand."
+          : undefined
+      }
+    >
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <a href={b.url} className="font-medium break-all underline underline-offset-4">
+            {b.host || b.url}
+          </a>
+          {!b.first && (
+            <Badge tone={b.leadsHere ? "success" : "warning"}>
+              {b.leadsHere ? "Leads here" : "Does not lead here"}
+            </Badge>
+          )}
+          <span className="text-sm text-fg-muted">
+            {b.customers === 1 ? "One customer" : `${b.customers} customers`} ·{" "}
+            {people(b.people).toLowerCase()} with an account
+          </span>
+        </div>
+        {b.email && <p className="text-sm break-words">Customers write to {b.email}.</p>}
+        {!b.first && !b.leadsHere && <Records brand={b} />}
+        {b.problem && <Notice tone="warning">{sentence(b.problem)}</Notice>}
+        {open === "names" ? (
+          <BrandForm
+            brand={b}
+            onDone={async (passkeys) => {
+              setOpen(undefined);
+              await onChange(passkeys);
+            }}
+            onCancel={() => setOpen(undefined)}
+          />
+        ) : open === "look" ? (
+          <BrandLook brand={b} onChange={() => onChange()} onClose={() => setOpen(undefined)} />
+        ) : open === "remove" ? (
+          <Notice tone="warning" title={`Remove ${called}?`}>
+            <div className="flex flex-col gap-3">
+              <p>Its address leads nowhere then. That works only once nobody belongs to it.</p>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="danger"
+                  busy={busy}
+                  onClick={() => void run(() => stepUp(() => client.removeBrand({ id: b.id })))}
+                >
+                  Remove {called}
+                </Button>
+                <Button disabled={busy} onClick={() => setOpen(undefined)}>
+                  Keep it
+                </Button>
+              </div>
+            </div>
+          </Notice>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            <Button aria-label={`Change the names of ${called}`} onClick={() => setOpen("names")}>
+              Name and address
+            </Button>
+            <Button aria-label={`Change the look of ${called}`} onClick={() => setOpen("look")}>
+              Colour and logo
+            </Button>
+            {!b.first && !b.leadsHere && (
+              <Button busy={busy} onClick={() => void run(() => client.lookAtBrand({ id: b.id }))}>
+                Look again
+              </Button>
+            )}
+            {!b.first && (
+              <Button
+                variant="ghost"
+                aria-label={`Remove ${called}`}
+                onClick={() => setOpen("remove")}
+              >
+                Remove
+              </Button>
+            )}
+          </div>
+        )}
+        {error && <Notice tone="danger">{error}</Notice>}
+      </div>
+    </Card>
+  );
+}
+
+/** What to enter where the DNS of its domain is. */
+function Records({ brand: b }: { brand: Brand }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <p>
+        {b.found.length > 0 && `It leads to ${b.found.join(" and ")} now. `}
+        Enter {b.records.length > 1 ? "these" : "this"} where the DNS of its domain is. The first
+        visitor gets it a certificate.
+      </p>
+      <ul aria-label="Records to enter" className="flex flex-col gap-1 font-mono text-sm">
+        {b.records.map((r) => (
+          <li key={r.type} className="break-all">
+            {r.name} {r.type} {r.value}
+          </li>
+        ))}
+      </ul>
+      {b.lookedAt && <p className="text-sm text-fg-muted">Looked at {formatTime(b.lookedAt)}.</p>}
+    </div>
+  );
+}

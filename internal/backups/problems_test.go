@@ -430,10 +430,10 @@ func TestBackupsAreGone(t *testing.T) {
 	if got := gone(); !slices.Equal(got, []string{"false", "true", "true"}) {
 		t.Errorf("gone: %v", got)
 	}
-	h.wantProblems("alice gone 2 backups that should be there are not, and Innkeeper did not delete them.")
+	h.wantProblems("alice gone 2 backups that should be there are not, and we did not delete them.")
 	h.now = h.now.Add(time.Minute)
 	h.step()
-	if n := len(o.emails); n != 1 || !strings.Contains(o.emails[0][1], "Earlier backups are gone, as was found on 10 June 2026 at 16:01 CEST. 2 backups that should be there are not, and Innkeeper did not delete them. If nobody did so by hand, somebody else has the key") {
+	if n := len(o.emails); n != 1 || !strings.Contains(o.emails[0][1], "Earlier backups are gone, as was found on 10 June 2026 at 16:01 CEST. 2 backups that should be there are not, and we did not delete them. If nobody did so by hand, somebody else has the key") {
 		t.Errorf("%d emails: %q", n, o.emails)
 	}
 	// They cannot be used, and are listed until they come back.
@@ -448,7 +448,7 @@ func TestBackupsAreGone(t *testing.T) {
 	h.wantProblems("")
 	// One that does not come back is told for a week, and listed for a month.
 	made("s6", []string{"s3", "s4", "s5", "s6"}, nil)
-	h.wantProblems("alice gone One backup that should be there is not, and Innkeeper did not delete it.")
+	h.wantProblems("alice gone One backup that should be there is not, and we did not delete it.")
 	if _, err := h.svc.SetNightlyBackups(h.owner, &backupv1.SetNightlyBackupsRequest{AccountId: p}); err != nil {
 		t.Fatal(err)
 	}

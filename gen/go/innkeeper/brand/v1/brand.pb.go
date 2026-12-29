@@ -26,6 +26,58 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type PictureKind int32
+
+const (
+	PictureKind_PICTURE_KIND_UNSPECIFIED PictureKind = 0
+	PictureKind_PICTURE_KIND_LOGO        PictureKind = 1
+	PictureKind_PICTURE_KIND_LOGO_DARK   PictureKind = 2
+	PictureKind_PICTURE_KIND_ICON        PictureKind = 3
+)
+
+// Enum value maps for PictureKind.
+var (
+	PictureKind_name = map[int32]string{
+		0: "PICTURE_KIND_UNSPECIFIED",
+		1: "PICTURE_KIND_LOGO",
+		2: "PICTURE_KIND_LOGO_DARK",
+		3: "PICTURE_KIND_ICON",
+	}
+	PictureKind_value = map[string]int32{
+		"PICTURE_KIND_UNSPECIFIED": 0,
+		"PICTURE_KIND_LOGO":        1,
+		"PICTURE_KIND_LOGO_DARK":   2,
+		"PICTURE_KIND_ICON":        3,
+	}
+)
+
+func (x PictureKind) Enum() *PictureKind {
+	p := new(PictureKind)
+	*p = x
+	return p
+}
+
+func (x PictureKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (PictureKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_innkeeper_brand_v1_brand_proto_enumTypes[0].Descriptor()
+}
+
+func (PictureKind) Type() protoreflect.EnumType {
+	return &file_innkeeper_brand_v1_brand_proto_enumTypes[0]
+}
+
+func (x PictureKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use PictureKind.Descriptor instead.
+func (PictureKind) EnumDescriptor() ([]byte, []int) {
+	return file_innkeeper_brand_v1_brand_proto_rawDescGZIP(), []int{0}
+}
+
 // Brand is one of them.
 type Brand struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -54,6 +106,7 @@ type Brand struct {
 	LookedAt  *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=looked_at,json=lookedAt,proto3" json:"looked_at,omitempty"`
 	// The records to enter where the DNS of its domain is.
 	Records       []*v1.DnsRecord `protobuf:"bytes,15,rep,name=records,proto3" json:"records,omitempty"`
+	Face          *Face           `protobuf:"bytes,16,opt,name=face,proto3" json:"face,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -193,6 +246,268 @@ func (x *Brand) GetRecords() []*v1.DnsRecord {
 	return nil
 }
 
+func (x *Brand) GetFace() *Face {
+	if x != nil {
+		return x.Face
+	}
+	return nil
+}
+
+// Face is how the pages of a brand look. Each page has it as JSON from its first moment, in the
+// element <meta name="ik-brand">.
+type Face struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Empty if nobody has said who the host is: then the pages have the name and the logo of
+	// Innkeeper.
+	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// The colour from which all others are made, such as "#1A5FB4"; empty for those of Innkeeper.
+	Color string `protobuf:"bytes,2,opt,name=color,proto3" json:"color,omitempty"`
+	// The address of the stylesheet that is made of the colour; empty without one.
+	Stylesheet string `protobuf:"bytes,3,opt,name=stylesheet,proto3" json:"stylesheet,omitempty"`
+	// For a light ground, and for a dark one, where the other is taken if there is none.
+	Logo     *Picture `protobuf:"bytes,4,opt,name=logo,proto3" json:"logo,omitempty"`
+	LogoDark *Picture `protobuf:"bytes,5,opt,name=logo_dark,json=logoDark,proto3" json:"logo_dark,omitempty"`
+	// As a square. Without one, it is the first letter of the name on the colour.
+	Icon *Picture `protobuf:"bytes,6,opt,name=icon,proto3" json:"icon,omitempty"`
+	// Whether a line at the foot of the pages says that Innkeeper runs them.
+	SaysInnkeeper bool `protobuf:"varint,7,opt,name=says_innkeeper,json=saysInnkeeper,proto3" json:"says_innkeeper,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Face) Reset() {
+	*x = Face{}
+	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Face) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Face) ProtoMessage() {}
+
+func (x *Face) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Face.ProtoReflect.Descriptor instead.
+func (*Face) Descriptor() ([]byte, []int) {
+	return file_innkeeper_brand_v1_brand_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *Face) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *Face) GetColor() string {
+	if x != nil {
+		return x.Color
+	}
+	return ""
+}
+
+func (x *Face) GetStylesheet() string {
+	if x != nil {
+		return x.Stylesheet
+	}
+	return ""
+}
+
+func (x *Face) GetLogo() *Picture {
+	if x != nil {
+		return x.Logo
+	}
+	return nil
+}
+
+func (x *Face) GetLogoDark() *Picture {
+	if x != nil {
+		return x.LogoDark
+	}
+	return nil
+}
+
+func (x *Face) GetIcon() *Picture {
+	if x != nil {
+		return x.Icon
+	}
+	return nil
+}
+
+func (x *Face) GetSaysInnkeeper() bool {
+	if x != nil {
+		return x.SaysInnkeeper
+	}
+	return false
+}
+
+type Picture struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Url           string                 `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
+	Width         uint32                 `protobuf:"varint,2,opt,name=width,proto3" json:"width,omitempty"`
+	Height        uint32                 `protobuf:"varint,3,opt,name=height,proto3" json:"height,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Picture) Reset() {
+	*x = Picture{}
+	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Picture) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Picture) ProtoMessage() {}
+
+func (x *Picture) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Picture.ProtoReflect.Descriptor instead.
+func (*Picture) Descriptor() ([]byte, []int) {
+	return file_innkeeper_brand_v1_brand_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *Picture) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+func (x *Picture) GetWidth() uint32 {
+	if x != nil {
+		return x.Width
+	}
+	return 0
+}
+
+func (x *Picture) GetHeight() uint32 {
+	if x != nil {
+		return x.Height
+	}
+	return 0
+}
+
+// Colors are those that are made of one, for a light ground or for a dark one, as "#RRGGBB".
+type Colors struct {
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	Primary      string                 `protobuf:"bytes,1,opt,name=primary,proto3" json:"primary,omitempty"`
+	PrimaryHover string                 `protobuf:"bytes,2,opt,name=primary_hover,json=primaryHover,proto3" json:"primary_hover,omitempty"`
+	OnPrimary    string                 `protobuf:"bytes,3,opt,name=on_primary,json=onPrimary,proto3" json:"on_primary,omitempty"`
+	// For links, and other words on the page itself.
+	PrimaryText   string `protobuf:"bytes,4,opt,name=primary_text,json=primaryText,proto3" json:"primary_text,omitempty"`
+	Accent        string `protobuf:"bytes,5,opt,name=accent,proto3" json:"accent,omitempty"`
+	OnAccent      string `protobuf:"bytes,6,opt,name=on_accent,json=onAccent,proto3" json:"on_accent,omitempty"`
+	Focus         string `protobuf:"bytes,7,opt,name=focus,proto3" json:"focus,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Colors) Reset() {
+	*x = Colors{}
+	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Colors) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Colors) ProtoMessage() {}
+
+func (x *Colors) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Colors.ProtoReflect.Descriptor instead.
+func (*Colors) Descriptor() ([]byte, []int) {
+	return file_innkeeper_brand_v1_brand_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *Colors) GetPrimary() string {
+	if x != nil {
+		return x.Primary
+	}
+	return ""
+}
+
+func (x *Colors) GetPrimaryHover() string {
+	if x != nil {
+		return x.PrimaryHover
+	}
+	return ""
+}
+
+func (x *Colors) GetOnPrimary() string {
+	if x != nil {
+		return x.OnPrimary
+	}
+	return ""
+}
+
+func (x *Colors) GetPrimaryText() string {
+	if x != nil {
+		return x.PrimaryText
+	}
+	return ""
+}
+
+func (x *Colors) GetAccent() string {
+	if x != nil {
+		return x.Accent
+	}
+	return ""
+}
+
+func (x *Colors) GetOnAccent() string {
+	if x != nil {
+		return x.OnAccent
+	}
+	return ""
+}
+
+func (x *Colors) GetFocus() string {
+	if x != nil {
+		return x.Focus
+	}
+	return ""
+}
+
 // NewPasskeys says how it goes on for people whose passkeys do not work any more.
 type NewPasskeys struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -207,7 +522,7 @@ type NewPasskeys struct {
 
 func (x *NewPasskeys) Reset() {
 	*x = NewPasskeys{}
-	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[1]
+	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -219,7 +534,7 @@ func (x *NewPasskeys) String() string {
 func (*NewPasskeys) ProtoMessage() {}
 
 func (x *NewPasskeys) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[1]
+	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -232,7 +547,7 @@ func (x *NewPasskeys) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NewPasskeys.ProtoReflect.Descriptor instead.
 func (*NewPasskeys) Descriptor() ([]byte, []int) {
-	return file_innkeeper_brand_v1_brand_proto_rawDescGZIP(), []int{1}
+	return file_innkeeper_brand_v1_brand_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *NewPasskeys) GetEmailed() int32 {
@@ -257,7 +572,7 @@ type ListBrandsRequest struct {
 
 func (x *ListBrandsRequest) Reset() {
 	*x = ListBrandsRequest{}
-	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[2]
+	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -269,7 +584,7 @@ func (x *ListBrandsRequest) String() string {
 func (*ListBrandsRequest) ProtoMessage() {}
 
 func (x *ListBrandsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[2]
+	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -282,7 +597,7 @@ func (x *ListBrandsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBrandsRequest.ProtoReflect.Descriptor instead.
 func (*ListBrandsRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_brand_v1_brand_proto_rawDescGZIP(), []int{2}
+	return file_innkeeper_brand_v1_brand_proto_rawDescGZIP(), []int{5}
 }
 
 type ListBrandsResponse struct {
@@ -294,7 +609,7 @@ type ListBrandsResponse struct {
 
 func (x *ListBrandsResponse) Reset() {
 	*x = ListBrandsResponse{}
-	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[3]
+	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -306,7 +621,7 @@ func (x *ListBrandsResponse) String() string {
 func (*ListBrandsResponse) ProtoMessage() {}
 
 func (x *ListBrandsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[3]
+	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -319,7 +634,7 @@ func (x *ListBrandsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBrandsResponse.ProtoReflect.Descriptor instead.
 func (*ListBrandsResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_brand_v1_brand_proto_rawDescGZIP(), []int{3}
+	return file_innkeeper_brand_v1_brand_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ListBrandsResponse) GetBrands() []*Brand {
@@ -341,7 +656,7 @@ type CreateBrandRequest struct {
 
 func (x *CreateBrandRequest) Reset() {
 	*x = CreateBrandRequest{}
-	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[4]
+	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -353,7 +668,7 @@ func (x *CreateBrandRequest) String() string {
 func (*CreateBrandRequest) ProtoMessage() {}
 
 func (x *CreateBrandRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[4]
+	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -366,7 +681,7 @@ func (x *CreateBrandRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateBrandRequest.ProtoReflect.Descriptor instead.
 func (*CreateBrandRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_brand_v1_brand_proto_rawDescGZIP(), []int{4}
+	return file_innkeeper_brand_v1_brand_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *CreateBrandRequest) GetName() string {
@@ -399,7 +714,7 @@ type CreateBrandResponse struct {
 
 func (x *CreateBrandResponse) Reset() {
 	*x = CreateBrandResponse{}
-	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[5]
+	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -411,7 +726,7 @@ func (x *CreateBrandResponse) String() string {
 func (*CreateBrandResponse) ProtoMessage() {}
 
 func (x *CreateBrandResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[5]
+	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -424,7 +739,7 @@ func (x *CreateBrandResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateBrandResponse.ProtoReflect.Descriptor instead.
 func (*CreateBrandResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_brand_v1_brand_proto_rawDescGZIP(), []int{5}
+	return file_innkeeper_brand_v1_brand_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *CreateBrandResponse) GetBrand() *Brand {
@@ -448,7 +763,7 @@ type ChangeBrandRequest struct {
 
 func (x *ChangeBrandRequest) Reset() {
 	*x = ChangeBrandRequest{}
-	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[6]
+	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -460,7 +775,7 @@ func (x *ChangeBrandRequest) String() string {
 func (*ChangeBrandRequest) ProtoMessage() {}
 
 func (x *ChangeBrandRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[6]
+	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -473,7 +788,7 @@ func (x *ChangeBrandRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangeBrandRequest.ProtoReflect.Descriptor instead.
 func (*ChangeBrandRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_brand_v1_brand_proto_rawDescGZIP(), []int{6}
+	return file_innkeeper_brand_v1_brand_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ChangeBrandRequest) GetId() string {
@@ -515,7 +830,7 @@ type ChangeBrandResponse struct {
 
 func (x *ChangeBrandResponse) Reset() {
 	*x = ChangeBrandResponse{}
-	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[7]
+	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -527,7 +842,7 @@ func (x *ChangeBrandResponse) String() string {
 func (*ChangeBrandResponse) ProtoMessage() {}
 
 func (x *ChangeBrandResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[7]
+	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -540,7 +855,7 @@ func (x *ChangeBrandResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangeBrandResponse.ProtoReflect.Descriptor instead.
 func (*ChangeBrandResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_brand_v1_brand_proto_rawDescGZIP(), []int{7}
+	return file_innkeeper_brand_v1_brand_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ChangeBrandResponse) GetBrand() *Brand {
@@ -566,7 +881,7 @@ type RemoveBrandRequest struct {
 
 func (x *RemoveBrandRequest) Reset() {
 	*x = RemoveBrandRequest{}
-	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[8]
+	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -578,7 +893,7 @@ func (x *RemoveBrandRequest) String() string {
 func (*RemoveBrandRequest) ProtoMessage() {}
 
 func (x *RemoveBrandRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[8]
+	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -591,7 +906,7 @@ func (x *RemoveBrandRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveBrandRequest.ProtoReflect.Descriptor instead.
 func (*RemoveBrandRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_brand_v1_brand_proto_rawDescGZIP(), []int{8}
+	return file_innkeeper_brand_v1_brand_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *RemoveBrandRequest) GetId() string {
@@ -609,7 +924,7 @@ type RemoveBrandResponse struct {
 
 func (x *RemoveBrandResponse) Reset() {
 	*x = RemoveBrandResponse{}
-	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[9]
+	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -621,7 +936,7 @@ func (x *RemoveBrandResponse) String() string {
 func (*RemoveBrandResponse) ProtoMessage() {}
 
 func (x *RemoveBrandResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[9]
+	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -634,7 +949,332 @@ func (x *RemoveBrandResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveBrandResponse.ProtoReflect.Descriptor instead.
 func (*RemoveBrandResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_brand_v1_brand_proto_rawDescGZIP(), []int{9}
+	return file_innkeeper_brand_v1_brand_proto_rawDescGZIP(), []int{12}
+}
+
+type TryColorRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Such as "#1A5FB4".
+	Color         string `protobuf:"bytes,1,opt,name=color,proto3" json:"color,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TryColorRequest) Reset() {
+	*x = TryColorRequest{}
+	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TryColorRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TryColorRequest) ProtoMessage() {}
+
+func (x *TryColorRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TryColorRequest.ProtoReflect.Descriptor instead.
+func (*TryColorRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_brand_v1_brand_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *TryColorRequest) GetColor() string {
+	if x != nil {
+		return x.Color
+	}
+	return ""
+}
+
+type TryColorResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The colour as it is kept.
+	Color string  `protobuf:"bytes,1,opt,name=color,proto3" json:"color,omitempty"`
+	Light *Colors `protobuf:"bytes,2,opt,name=light,proto3" json:"light,omitempty"`
+	Dark  *Colors `protobuf:"bytes,3,opt,name=dark,proto3" json:"dark,omitempty"`
+	// Whether it is hard to tell from the red of what deletes.
+	NearDanger    bool `protobuf:"varint,4,opt,name=near_danger,json=nearDanger,proto3" json:"near_danger,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TryColorResponse) Reset() {
+	*x = TryColorResponse{}
+	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TryColorResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TryColorResponse) ProtoMessage() {}
+
+func (x *TryColorResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TryColorResponse.ProtoReflect.Descriptor instead.
+func (*TryColorResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_brand_v1_brand_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *TryColorResponse) GetColor() string {
+	if x != nil {
+		return x.Color
+	}
+	return ""
+}
+
+func (x *TryColorResponse) GetLight() *Colors {
+	if x != nil {
+		return x.Light
+	}
+	return nil
+}
+
+func (x *TryColorResponse) GetDark() *Colors {
+	if x != nil {
+		return x.Dark
+	}
+	return nil
+}
+
+func (x *TryColorResponse) GetNearDanger() bool {
+	if x != nil {
+		return x.NearDanger
+	}
+	return false
+}
+
+type SetLookRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Empty for the colours of Innkeeper.
+	Color         string `protobuf:"bytes,2,opt,name=color,proto3" json:"color,omitempty"`
+	SaysInnkeeper bool   `protobuf:"varint,3,opt,name=says_innkeeper,json=saysInnkeeper,proto3" json:"says_innkeeper,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetLookRequest) Reset() {
+	*x = SetLookRequest{}
+	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetLookRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetLookRequest) ProtoMessage() {}
+
+func (x *SetLookRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetLookRequest.ProtoReflect.Descriptor instead.
+func (*SetLookRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_brand_v1_brand_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *SetLookRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *SetLookRequest) GetColor() string {
+	if x != nil {
+		return x.Color
+	}
+	return ""
+}
+
+func (x *SetLookRequest) GetSaysInnkeeper() bool {
+	if x != nil {
+		return x.SaysInnkeeper
+	}
+	return false
+}
+
+type SetLookResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Brand         *Brand                 `protobuf:"bytes,1,opt,name=brand,proto3" json:"brand,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetLookResponse) Reset() {
+	*x = SetLookResponse{}
+	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetLookResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetLookResponse) ProtoMessage() {}
+
+func (x *SetLookResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetLookResponse.ProtoReflect.Descriptor instead.
+func (*SetLookResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_brand_v1_brand_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *SetLookResponse) GetBrand() *Brand {
+	if x != nil {
+		return x.Brand
+	}
+	return nil
+}
+
+type SetPictureRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Kind  PictureKind            `protobuf:"varint,2,opt,name=kind,proto3,enum=innkeeper.brand.v1.PictureKind" json:"kind,omitempty"`
+	// A PNG or a JPEG of at most 1 MB; empty to take away the one that is there.
+	Content       []byte `protobuf:"bytes,3,opt,name=content,proto3" json:"content,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetPictureRequest) Reset() {
+	*x = SetPictureRequest{}
+	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetPictureRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetPictureRequest) ProtoMessage() {}
+
+func (x *SetPictureRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetPictureRequest.ProtoReflect.Descriptor instead.
+func (*SetPictureRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_brand_v1_brand_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *SetPictureRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *SetPictureRequest) GetKind() PictureKind {
+	if x != nil {
+		return x.Kind
+	}
+	return PictureKind_PICTURE_KIND_UNSPECIFIED
+}
+
+func (x *SetPictureRequest) GetContent() []byte {
+	if x != nil {
+		return x.Content
+	}
+	return nil
+}
+
+type SetPictureResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Brand         *Brand                 `protobuf:"bytes,1,opt,name=brand,proto3" json:"brand,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetPictureResponse) Reset() {
+	*x = SetPictureResponse{}
+	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetPictureResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetPictureResponse) ProtoMessage() {}
+
+func (x *SetPictureResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetPictureResponse.ProtoReflect.Descriptor instead.
+func (*SetPictureResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_brand_v1_brand_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *SetPictureResponse) GetBrand() *Brand {
+	if x != nil {
+		return x.Brand
+	}
+	return nil
 }
 
 type LookAtBrandRequest struct {
@@ -646,7 +1286,7 @@ type LookAtBrandRequest struct {
 
 func (x *LookAtBrandRequest) Reset() {
 	*x = LookAtBrandRequest{}
-	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[10]
+	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -658,7 +1298,7 @@ func (x *LookAtBrandRequest) String() string {
 func (*LookAtBrandRequest) ProtoMessage() {}
 
 func (x *LookAtBrandRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[10]
+	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -671,7 +1311,7 @@ func (x *LookAtBrandRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LookAtBrandRequest.ProtoReflect.Descriptor instead.
 func (*LookAtBrandRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_brand_v1_brand_proto_rawDescGZIP(), []int{10}
+	return file_innkeeper_brand_v1_brand_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *LookAtBrandRequest) GetId() string {
@@ -690,7 +1330,7 @@ type LookAtBrandResponse struct {
 
 func (x *LookAtBrandResponse) Reset() {
 	*x = LookAtBrandResponse{}
-	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[11]
+	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -702,7 +1342,7 @@ func (x *LookAtBrandResponse) String() string {
 func (*LookAtBrandResponse) ProtoMessage() {}
 
 func (x *LookAtBrandResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[11]
+	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -715,7 +1355,7 @@ func (x *LookAtBrandResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LookAtBrandResponse.ProtoReflect.Descriptor instead.
 func (*LookAtBrandResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_brand_v1_brand_proto_rawDescGZIP(), []int{11}
+	return file_innkeeper_brand_v1_brand_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *LookAtBrandResponse) GetBrand() *Brand {
@@ -735,7 +1375,7 @@ type GiveCustomerRequest struct {
 
 func (x *GiveCustomerRequest) Reset() {
 	*x = GiveCustomerRequest{}
-	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[12]
+	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -747,7 +1387,7 @@ func (x *GiveCustomerRequest) String() string {
 func (*GiveCustomerRequest) ProtoMessage() {}
 
 func (x *GiveCustomerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[12]
+	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -760,7 +1400,7 @@ func (x *GiveCustomerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GiveCustomerRequest.ProtoReflect.Descriptor instead.
 func (*GiveCustomerRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_brand_v1_brand_proto_rawDescGZIP(), []int{12}
+	return file_innkeeper_brand_v1_brand_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *GiveCustomerRequest) GetCustomerId() string {
@@ -786,7 +1426,7 @@ type GiveCustomerResponse struct {
 
 func (x *GiveCustomerResponse) Reset() {
 	*x = GiveCustomerResponse{}
-	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[13]
+	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -798,7 +1438,7 @@ func (x *GiveCustomerResponse) String() string {
 func (*GiveCustomerResponse) ProtoMessage() {}
 
 func (x *GiveCustomerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[13]
+	mi := &file_innkeeper_brand_v1_brand_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -811,7 +1451,7 @@ func (x *GiveCustomerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GiveCustomerResponse.ProtoReflect.Descriptor instead.
 func (*GiveCustomerResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_brand_v1_brand_proto_rawDescGZIP(), []int{13}
+	return file_innkeeper_brand_v1_brand_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *GiveCustomerResponse) GetNewPasskeys() *NewPasskeys {
@@ -825,7 +1465,7 @@ var File_innkeeper_brand_v1_brand_proto protoreflect.FileDescriptor
 
 const file_innkeeper_brand_v1_brand_proto_rawDesc = "" +
 	"\n" +
-	"\x1einnkeeper/brand/v1/brand.proto\x12\x12innkeeper.brand.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a innkeeper/hosting/v1/sites.proto\x1a\"innkeeper/options/v1/options.proto\"\xd4\x03\n" +
+	"\x1einnkeeper/brand/v1/brand.proto\x12\x12innkeeper.brand.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a innkeeper/hosting/v1/sites.proto\x1a\"innkeeper/options/v1/options.proto\"\x82\x04\n" +
 	"\x05Brand\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05first\x18\x02 \x01(\bR\x05first\x12\x12\n" +
@@ -844,7 +1484,31 @@ const file_innkeeper_brand_v1_brand_proto_rawDesc = "" +
 	"\x05found\x18\f \x03(\tR\x05found\x12\x18\n" +
 	"\aproblem\x18\r \x01(\tR\aproblem\x127\n" +
 	"\tlooked_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\blookedAt\x129\n" +
-	"\arecords\x18\x0f \x03(\v2\x1f.innkeeper.hosting.v1.DnsRecordR\arecords\"H\n" +
+	"\arecords\x18\x0f \x03(\v2\x1f.innkeeper.hosting.v1.DnsRecordR\arecords\x12,\n" +
+	"\x04face\x18\x10 \x01(\v2\x18.innkeeper.brand.v1.FaceR\x04face\"\x93\x02\n" +
+	"\x04Face\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
+	"\x05color\x18\x02 \x01(\tR\x05color\x12\x1e\n" +
+	"\n" +
+	"stylesheet\x18\x03 \x01(\tR\n" +
+	"stylesheet\x12/\n" +
+	"\x04logo\x18\x04 \x01(\v2\x1b.innkeeper.brand.v1.PictureR\x04logo\x128\n" +
+	"\tlogo_dark\x18\x05 \x01(\v2\x1b.innkeeper.brand.v1.PictureR\blogoDark\x12/\n" +
+	"\x04icon\x18\x06 \x01(\v2\x1b.innkeeper.brand.v1.PictureR\x04icon\x12%\n" +
+	"\x0esays_innkeeper\x18\a \x01(\bR\rsaysInnkeeper\"I\n" +
+	"\aPicture\x12\x10\n" +
+	"\x03url\x18\x01 \x01(\tR\x03url\x12\x14\n" +
+	"\x05width\x18\x02 \x01(\rR\x05width\x12\x16\n" +
+	"\x06height\x18\x03 \x01(\rR\x06height\"\xd4\x01\n" +
+	"\x06Colors\x12\x18\n" +
+	"\aprimary\x18\x01 \x01(\tR\aprimary\x12#\n" +
+	"\rprimary_hover\x18\x02 \x01(\tR\fprimaryHover\x12\x1d\n" +
+	"\n" +
+	"on_primary\x18\x03 \x01(\tR\tonPrimary\x12!\n" +
+	"\fprimary_text\x18\x04 \x01(\tR\vprimaryText\x12\x16\n" +
+	"\x06accent\x18\x05 \x01(\tR\x06accent\x12\x1b\n" +
+	"\ton_accent\x18\x06 \x01(\tR\bonAccent\x12\x14\n" +
+	"\x05focus\x18\a \x01(\tR\x05focus\"H\n" +
 	"\vNewPasskeys\x12\x18\n" +
 	"\aemailed\x18\x01 \x01(\x05R\aemailed\x12\x1f\n" +
 	"\vnot_reached\x18\x02 \x03(\tR\n" +
@@ -868,7 +1532,27 @@ const file_innkeeper_brand_v1_brand_proto_rawDesc = "" +
 	"\fnew_passkeys\x18\x02 \x01(\v2\x1f.innkeeper.brand.v1.NewPasskeysR\vnewPasskeys\"*\n" +
 	"\x12RemoveBrandRequest\x12\x14\n" +
 	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\x02id\"\x15\n" +
-	"\x13RemoveBrandResponse\"*\n" +
+	"\x13RemoveBrandResponse\"'\n" +
+	"\x0fTryColorRequest\x12\x14\n" +
+	"\x05color\x18\x01 \x01(\tR\x05color\"\xab\x01\n" +
+	"\x10TryColorResponse\x12\x14\n" +
+	"\x05color\x18\x01 \x01(\tR\x05color\x120\n" +
+	"\x05light\x18\x02 \x01(\v2\x1a.innkeeper.brand.v1.ColorsR\x05light\x12.\n" +
+	"\x04dark\x18\x03 \x01(\v2\x1a.innkeeper.brand.v1.ColorsR\x04dark\x12\x1f\n" +
+	"\vnear_danger\x18\x04 \x01(\bR\n" +
+	"nearDanger\"c\n" +
+	"\x0eSetLookRequest\x12\x14\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\x02id\x12\x14\n" +
+	"\x05color\x18\x02 \x01(\tR\x05color\x12%\n" +
+	"\x0esays_innkeeper\x18\x03 \x01(\bR\rsaysInnkeeper\"B\n" +
+	"\x0fSetLookResponse\x12/\n" +
+	"\x05brand\x18\x01 \x01(\v2\x19.innkeeper.brand.v1.BrandR\x05brand\"x\n" +
+	"\x11SetPictureRequest\x12\x14\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\x02id\x123\n" +
+	"\x04kind\x18\x02 \x01(\x0e2\x1f.innkeeper.brand.v1.PictureKindR\x04kind\x12\x18\n" +
+	"\acontent\x18\x03 \x01(\fR\acontent\"E\n" +
+	"\x12SetPictureResponse\x12/\n" +
+	"\x05brand\x18\x01 \x01(\v2\x19.innkeeper.brand.v1.BrandR\x05brand\"*\n" +
 	"\x12LookAtBrandRequest\x12\x14\n" +
 	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\x02id\"F\n" +
 	"\x13LookAtBrandResponse\x12/\n" +
@@ -878,13 +1562,22 @@ const file_innkeeper_brand_v1_brand_proto_rawDesc = "" +
 	"customerId\x12\x1f\n" +
 	"\bbrand_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\fR\abrandId\"Z\n" +
 	"\x14GiveCustomerResponse\x12B\n" +
-	"\fnew_passkeys\x18\x01 \x01(\v2\x1f.innkeeper.brand.v1.NewPasskeysR\vnewPasskeys2\xd4\x05\n" +
+	"\fnew_passkeys\x18\x01 \x01(\v2\x1f.innkeeper.brand.v1.NewPasskeysR\vnewPasskeys*u\n" +
+	"\vPictureKind\x12\x1c\n" +
+	"\x18PICTURE_KIND_UNSPECIFIED\x10\x00\x12\x15\n" +
+	"\x11PICTURE_KIND_LOGO\x10\x01\x12\x1a\n" +
+	"\x16PICTURE_KIND_LOGO_DARK\x10\x02\x12\x15\n" +
+	"\x11PICTURE_KIND_ICON\x10\x032\x98\b\n" +
 	"\fBrandService\x12r\n" +
 	"\n" +
 	"ListBrands\x12%.innkeeper.brand.v1.ListBrandsRequest\x1a&.innkeeper.brand.v1.ListBrandsResponse\"\x15\xd2\xf3\x18\x0ecustomers.read\x90\x02\x01\x12u\n" +
 	"\vCreateBrand\x12&.innkeeper.brand.v1.CreateBrandRequest\x1a'.innkeeper.brand.v1.CreateBrandResponse\"\x15\xd2\xf3\x18\rbrands.manage\xd8\xf3\x18\x01\x12u\n" +
 	"\vChangeBrand\x12&.innkeeper.brand.v1.ChangeBrandRequest\x1a'.innkeeper.brand.v1.ChangeBrandResponse\"\x15\xd2\xf3\x18\rbrands.manage\xd8\xf3\x18\x01\x12u\n" +
-	"\vRemoveBrand\x12&.innkeeper.brand.v1.RemoveBrandRequest\x1a'.innkeeper.brand.v1.RemoveBrandResponse\"\x15\xd2\xf3\x18\rbrands.manage\xd8\xf3\x18\x01\x12q\n" +
+	"\vRemoveBrand\x12&.innkeeper.brand.v1.RemoveBrandRequest\x1a'.innkeeper.brand.v1.RemoveBrandResponse\"\x15\xd2\xf3\x18\rbrands.manage\xd8\xf3\x18\x01\x12k\n" +
+	"\bTryColor\x12#.innkeeper.brand.v1.TryColorRequest\x1a$.innkeeper.brand.v1.TryColorResponse\"\x14\xd2\xf3\x18\rbrands.manage\x90\x02\x01\x12e\n" +
+	"\aSetLook\x12\".innkeeper.brand.v1.SetLookRequest\x1a#.innkeeper.brand.v1.SetLookResponse\"\x11\xd2\xf3\x18\rbrands.manage\x12n\n" +
+	"\n" +
+	"SetPicture\x12%.innkeeper.brand.v1.SetPictureRequest\x1a&.innkeeper.brand.v1.SetPictureResponse\"\x11\xd2\xf3\x18\rbrands.manage\x12q\n" +
 	"\vLookAtBrand\x12&.innkeeper.brand.v1.LookAtBrandRequest\x1a'.innkeeper.brand.v1.LookAtBrandResponse\"\x11\xd2\xf3\x18\rbrands.manage\x12x\n" +
 	"\fGiveCustomer\x12'.innkeeper.brand.v1.GiveCustomerRequest\x1a(.innkeeper.brand.v1.GiveCustomerResponse\"\x15\xd2\xf3\x18\rbrands.manage\xd8\xf3\x18\x01B\xd3\x01\n" +
 	"\x16com.innkeeper.brand.v1B\n" +
@@ -902,52 +1595,78 @@ func file_innkeeper_brand_v1_brand_proto_rawDescGZIP() []byte {
 	return file_innkeeper_brand_v1_brand_proto_rawDescData
 }
 
-var file_innkeeper_brand_v1_brand_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
+var file_innkeeper_brand_v1_brand_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_innkeeper_brand_v1_brand_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
 var file_innkeeper_brand_v1_brand_proto_goTypes = []any{
-	(*Brand)(nil),                 // 0: innkeeper.brand.v1.Brand
-	(*NewPasskeys)(nil),           // 1: innkeeper.brand.v1.NewPasskeys
-	(*ListBrandsRequest)(nil),     // 2: innkeeper.brand.v1.ListBrandsRequest
-	(*ListBrandsResponse)(nil),    // 3: innkeeper.brand.v1.ListBrandsResponse
-	(*CreateBrandRequest)(nil),    // 4: innkeeper.brand.v1.CreateBrandRequest
-	(*CreateBrandResponse)(nil),   // 5: innkeeper.brand.v1.CreateBrandResponse
-	(*ChangeBrandRequest)(nil),    // 6: innkeeper.brand.v1.ChangeBrandRequest
-	(*ChangeBrandResponse)(nil),   // 7: innkeeper.brand.v1.ChangeBrandResponse
-	(*RemoveBrandRequest)(nil),    // 8: innkeeper.brand.v1.RemoveBrandRequest
-	(*RemoveBrandResponse)(nil),   // 9: innkeeper.brand.v1.RemoveBrandResponse
-	(*LookAtBrandRequest)(nil),    // 10: innkeeper.brand.v1.LookAtBrandRequest
-	(*LookAtBrandResponse)(nil),   // 11: innkeeper.brand.v1.LookAtBrandResponse
-	(*GiveCustomerRequest)(nil),   // 12: innkeeper.brand.v1.GiveCustomerRequest
-	(*GiveCustomerResponse)(nil),  // 13: innkeeper.brand.v1.GiveCustomerResponse
-	(*timestamppb.Timestamp)(nil), // 14: google.protobuf.Timestamp
-	(*v1.DnsRecord)(nil),          // 15: innkeeper.hosting.v1.DnsRecord
+	(PictureKind)(0),              // 0: innkeeper.brand.v1.PictureKind
+	(*Brand)(nil),                 // 1: innkeeper.brand.v1.Brand
+	(*Face)(nil),                  // 2: innkeeper.brand.v1.Face
+	(*Picture)(nil),               // 3: innkeeper.brand.v1.Picture
+	(*Colors)(nil),                // 4: innkeeper.brand.v1.Colors
+	(*NewPasskeys)(nil),           // 5: innkeeper.brand.v1.NewPasskeys
+	(*ListBrandsRequest)(nil),     // 6: innkeeper.brand.v1.ListBrandsRequest
+	(*ListBrandsResponse)(nil),    // 7: innkeeper.brand.v1.ListBrandsResponse
+	(*CreateBrandRequest)(nil),    // 8: innkeeper.brand.v1.CreateBrandRequest
+	(*CreateBrandResponse)(nil),   // 9: innkeeper.brand.v1.CreateBrandResponse
+	(*ChangeBrandRequest)(nil),    // 10: innkeeper.brand.v1.ChangeBrandRequest
+	(*ChangeBrandResponse)(nil),   // 11: innkeeper.brand.v1.ChangeBrandResponse
+	(*RemoveBrandRequest)(nil),    // 12: innkeeper.brand.v1.RemoveBrandRequest
+	(*RemoveBrandResponse)(nil),   // 13: innkeeper.brand.v1.RemoveBrandResponse
+	(*TryColorRequest)(nil),       // 14: innkeeper.brand.v1.TryColorRequest
+	(*TryColorResponse)(nil),      // 15: innkeeper.brand.v1.TryColorResponse
+	(*SetLookRequest)(nil),        // 16: innkeeper.brand.v1.SetLookRequest
+	(*SetLookResponse)(nil),       // 17: innkeeper.brand.v1.SetLookResponse
+	(*SetPictureRequest)(nil),     // 18: innkeeper.brand.v1.SetPictureRequest
+	(*SetPictureResponse)(nil),    // 19: innkeeper.brand.v1.SetPictureResponse
+	(*LookAtBrandRequest)(nil),    // 20: innkeeper.brand.v1.LookAtBrandRequest
+	(*LookAtBrandResponse)(nil),   // 21: innkeeper.brand.v1.LookAtBrandResponse
+	(*GiveCustomerRequest)(nil),   // 22: innkeeper.brand.v1.GiveCustomerRequest
+	(*GiveCustomerResponse)(nil),  // 23: innkeeper.brand.v1.GiveCustomerResponse
+	(*timestamppb.Timestamp)(nil), // 24: google.protobuf.Timestamp
+	(*v1.DnsRecord)(nil),          // 25: innkeeper.hosting.v1.DnsRecord
 }
 var file_innkeeper_brand_v1_brand_proto_depIdxs = []int32{
-	14, // 0: innkeeper.brand.v1.Brand.created_at:type_name -> google.protobuf.Timestamp
-	14, // 1: innkeeper.brand.v1.Brand.looked_at:type_name -> google.protobuf.Timestamp
-	15, // 2: innkeeper.brand.v1.Brand.records:type_name -> innkeeper.hosting.v1.DnsRecord
-	0,  // 3: innkeeper.brand.v1.ListBrandsResponse.brands:type_name -> innkeeper.brand.v1.Brand
-	0,  // 4: innkeeper.brand.v1.CreateBrandResponse.brand:type_name -> innkeeper.brand.v1.Brand
-	0,  // 5: innkeeper.brand.v1.ChangeBrandResponse.brand:type_name -> innkeeper.brand.v1.Brand
-	1,  // 6: innkeeper.brand.v1.ChangeBrandResponse.new_passkeys:type_name -> innkeeper.brand.v1.NewPasskeys
-	0,  // 7: innkeeper.brand.v1.LookAtBrandResponse.brand:type_name -> innkeeper.brand.v1.Brand
-	1,  // 8: innkeeper.brand.v1.GiveCustomerResponse.new_passkeys:type_name -> innkeeper.brand.v1.NewPasskeys
-	2,  // 9: innkeeper.brand.v1.BrandService.ListBrands:input_type -> innkeeper.brand.v1.ListBrandsRequest
-	4,  // 10: innkeeper.brand.v1.BrandService.CreateBrand:input_type -> innkeeper.brand.v1.CreateBrandRequest
-	6,  // 11: innkeeper.brand.v1.BrandService.ChangeBrand:input_type -> innkeeper.brand.v1.ChangeBrandRequest
-	8,  // 12: innkeeper.brand.v1.BrandService.RemoveBrand:input_type -> innkeeper.brand.v1.RemoveBrandRequest
-	10, // 13: innkeeper.brand.v1.BrandService.LookAtBrand:input_type -> innkeeper.brand.v1.LookAtBrandRequest
-	12, // 14: innkeeper.brand.v1.BrandService.GiveCustomer:input_type -> innkeeper.brand.v1.GiveCustomerRequest
-	3,  // 15: innkeeper.brand.v1.BrandService.ListBrands:output_type -> innkeeper.brand.v1.ListBrandsResponse
-	5,  // 16: innkeeper.brand.v1.BrandService.CreateBrand:output_type -> innkeeper.brand.v1.CreateBrandResponse
-	7,  // 17: innkeeper.brand.v1.BrandService.ChangeBrand:output_type -> innkeeper.brand.v1.ChangeBrandResponse
-	9,  // 18: innkeeper.brand.v1.BrandService.RemoveBrand:output_type -> innkeeper.brand.v1.RemoveBrandResponse
-	11, // 19: innkeeper.brand.v1.BrandService.LookAtBrand:output_type -> innkeeper.brand.v1.LookAtBrandResponse
-	13, // 20: innkeeper.brand.v1.BrandService.GiveCustomer:output_type -> innkeeper.brand.v1.GiveCustomerResponse
-	15, // [15:21] is the sub-list for method output_type
-	9,  // [9:15] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	24, // 0: innkeeper.brand.v1.Brand.created_at:type_name -> google.protobuf.Timestamp
+	24, // 1: innkeeper.brand.v1.Brand.looked_at:type_name -> google.protobuf.Timestamp
+	25, // 2: innkeeper.brand.v1.Brand.records:type_name -> innkeeper.hosting.v1.DnsRecord
+	2,  // 3: innkeeper.brand.v1.Brand.face:type_name -> innkeeper.brand.v1.Face
+	3,  // 4: innkeeper.brand.v1.Face.logo:type_name -> innkeeper.brand.v1.Picture
+	3,  // 5: innkeeper.brand.v1.Face.logo_dark:type_name -> innkeeper.brand.v1.Picture
+	3,  // 6: innkeeper.brand.v1.Face.icon:type_name -> innkeeper.brand.v1.Picture
+	1,  // 7: innkeeper.brand.v1.ListBrandsResponse.brands:type_name -> innkeeper.brand.v1.Brand
+	1,  // 8: innkeeper.brand.v1.CreateBrandResponse.brand:type_name -> innkeeper.brand.v1.Brand
+	1,  // 9: innkeeper.brand.v1.ChangeBrandResponse.brand:type_name -> innkeeper.brand.v1.Brand
+	5,  // 10: innkeeper.brand.v1.ChangeBrandResponse.new_passkeys:type_name -> innkeeper.brand.v1.NewPasskeys
+	4,  // 11: innkeeper.brand.v1.TryColorResponse.light:type_name -> innkeeper.brand.v1.Colors
+	4,  // 12: innkeeper.brand.v1.TryColorResponse.dark:type_name -> innkeeper.brand.v1.Colors
+	1,  // 13: innkeeper.brand.v1.SetLookResponse.brand:type_name -> innkeeper.brand.v1.Brand
+	0,  // 14: innkeeper.brand.v1.SetPictureRequest.kind:type_name -> innkeeper.brand.v1.PictureKind
+	1,  // 15: innkeeper.brand.v1.SetPictureResponse.brand:type_name -> innkeeper.brand.v1.Brand
+	1,  // 16: innkeeper.brand.v1.LookAtBrandResponse.brand:type_name -> innkeeper.brand.v1.Brand
+	5,  // 17: innkeeper.brand.v1.GiveCustomerResponse.new_passkeys:type_name -> innkeeper.brand.v1.NewPasskeys
+	6,  // 18: innkeeper.brand.v1.BrandService.ListBrands:input_type -> innkeeper.brand.v1.ListBrandsRequest
+	8,  // 19: innkeeper.brand.v1.BrandService.CreateBrand:input_type -> innkeeper.brand.v1.CreateBrandRequest
+	10, // 20: innkeeper.brand.v1.BrandService.ChangeBrand:input_type -> innkeeper.brand.v1.ChangeBrandRequest
+	12, // 21: innkeeper.brand.v1.BrandService.RemoveBrand:input_type -> innkeeper.brand.v1.RemoveBrandRequest
+	14, // 22: innkeeper.brand.v1.BrandService.TryColor:input_type -> innkeeper.brand.v1.TryColorRequest
+	16, // 23: innkeeper.brand.v1.BrandService.SetLook:input_type -> innkeeper.brand.v1.SetLookRequest
+	18, // 24: innkeeper.brand.v1.BrandService.SetPicture:input_type -> innkeeper.brand.v1.SetPictureRequest
+	20, // 25: innkeeper.brand.v1.BrandService.LookAtBrand:input_type -> innkeeper.brand.v1.LookAtBrandRequest
+	22, // 26: innkeeper.brand.v1.BrandService.GiveCustomer:input_type -> innkeeper.brand.v1.GiveCustomerRequest
+	7,  // 27: innkeeper.brand.v1.BrandService.ListBrands:output_type -> innkeeper.brand.v1.ListBrandsResponse
+	9,  // 28: innkeeper.brand.v1.BrandService.CreateBrand:output_type -> innkeeper.brand.v1.CreateBrandResponse
+	11, // 29: innkeeper.brand.v1.BrandService.ChangeBrand:output_type -> innkeeper.brand.v1.ChangeBrandResponse
+	13, // 30: innkeeper.brand.v1.BrandService.RemoveBrand:output_type -> innkeeper.brand.v1.RemoveBrandResponse
+	15, // 31: innkeeper.brand.v1.BrandService.TryColor:output_type -> innkeeper.brand.v1.TryColorResponse
+	17, // 32: innkeeper.brand.v1.BrandService.SetLook:output_type -> innkeeper.brand.v1.SetLookResponse
+	19, // 33: innkeeper.brand.v1.BrandService.SetPicture:output_type -> innkeeper.brand.v1.SetPictureResponse
+	21, // 34: innkeeper.brand.v1.BrandService.LookAtBrand:output_type -> innkeeper.brand.v1.LookAtBrandResponse
+	23, // 35: innkeeper.brand.v1.BrandService.GiveCustomer:output_type -> innkeeper.brand.v1.GiveCustomerResponse
+	27, // [27:36] is the sub-list for method output_type
+	18, // [18:27] is the sub-list for method input_type
+	18, // [18:18] is the sub-list for extension type_name
+	18, // [18:18] is the sub-list for extension extendee
+	0,  // [0:18] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_brand_v1_brand_proto_init() }
@@ -960,13 +1679,14 @@ func file_innkeeper_brand_v1_brand_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_brand_v1_brand_proto_rawDesc), len(file_innkeeper_brand_v1_brand_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   14,
+			NumEnums:      1,
+			NumMessages:   23,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_innkeeper_brand_v1_brand_proto_goTypes,
 		DependencyIndexes: file_innkeeper_brand_v1_brand_proto_depIdxs,
+		EnumInfos:         file_innkeeper_brand_v1_brand_proto_enumTypes,
 		MessageInfos:      file_innkeeper_brand_v1_brand_proto_msgTypes,
 	}.Build()
 	File_innkeeper_brand_v1_brand_proto = out.File

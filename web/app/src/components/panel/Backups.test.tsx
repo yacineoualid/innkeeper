@@ -100,7 +100,7 @@ describe("Backups", () => {
           problems: [
             {
               kind: BackupProblemKind.GONE,
-              detail: "One backup that should be there is not, and Innkeeper did not delete it.",
+              detail: "One backup that should be there is not, and we did not delete it.",
             },
           ],
         }),

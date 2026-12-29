@@ -83,8 +83,8 @@ export function Domains({ projectId, canManage }: { projectId: string; canManage
         )}
         {ready && zones.length === 0 && !adding && (
           <EmptyState icon={<Network size={28} />} title="No domains yet">
-            Add a domain here first, and only then tell its registrar. Innkeeper looks for the
-            records that it has now, so that its sites and mail go on.
+            Add a domain here first, and only then tell its registrar. We look for the records that
+            it has now, so that its sites and mail go on.
           </EmptyState>
         )}
         {zones.length > 0 && (
@@ -335,8 +335,8 @@ function Findings({ found, count }: { found: FindRecordsResponse; count: number 
         <p>
           Its DNS is at <span className="break-all">{found.nameServers.join(", ")}</span> now.{" "}
           {count > 0
-            ? "These are the records that Innkeeper found there. "
-            : "Innkeeper found no records there. "}
+            ? "These are the records that we found there. "
+            : "We found no records there. "}
           <strong className="font-medium">There may be more</strong>, as nobody can ask for all of
           them: compare them with the list at your present provider, or take over a zone file from
           there. Adding the domain here changes nothing for anybody yet.

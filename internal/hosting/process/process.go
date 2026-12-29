@@ -115,7 +115,7 @@ func CheckVariable(name, value string) error {
 		return errors.New("a name has letters, digits and underscores, and does not start with a digit")
 	}
 	if slices.Contains(reserved, name) || strings.HasPrefix(name, "INNKEEPER_") {
-		return fmt.Errorf("%s is set by Innkeeper", name)
+		return fmt.Errorf("%s is set by the server itself", name)
 	}
 	if len(value) > MaxValue {
 		return errors.New("a value is at most 32 KiB")
