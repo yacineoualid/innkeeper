@@ -1454,6 +1454,10 @@ async function renewByEmail(name: string, address: string) {
   await give.getByLabel("Product").selectOption({ label: small });
   await expect(give.getByLabel("Bill it now, and before each new period")).toBeChecked();
   await give.getByRole("button", { name: `Give it to ${name}` }).click();
+  // Loading the page anew would cut it off.
+  await expect(
+    page.getByRole("list", { name: "What they have" }).getByText(small).first(),
+  ).toBeVisible();
   await expect(async () => {
     await page.reload();
     await expect(page.getByText("They owe €6.50.")).toBeVisible({ timeout: 2_000 });
@@ -4875,6 +4879,7 @@ test("suspends what is not paid for, lets it go on with the payment, and ends it
   await details.getByLabel("Email address for bills").fill(debtor.bills);
   await details.getByLabel("Language of bills").selectOption("en");
   await details.getByRole("button", { name: "Save billing details" }).click();
+  await expect(details).toHaveCount(0);
   await expect(page.getByText("Schuldenweg 5")).toBeVisible();
 
   // They get hosting, and with it a bill. They make a project with a site, and back it up.
@@ -4882,6 +4887,10 @@ test("suspends what is not paid for, lets it go on with the payment, and ends it
   const has = page.getByRole("list", { name: "What they have" });
   await give.getByLabel("Product").selectOption({ label: small });
   await give.getByRole("button", { name: `Give it to ${name}` }).click();
+  // Loading the page anew would cut it off.
+  await expect(
+    page.getByRole("list", { name: "What they have" }).getByText(small).first(),
+  ).toBeVisible();
   await expect(async () => {
     await page.reload();
     await expect(page.getByText("They owe €6.50.")).toBeVisible({ timeout: 2_000 });
@@ -5706,7 +5715,7 @@ test("runs what somebody sells in WHMCS, and lets its client in with a click", a
   await expect(client.getByText("Came from WHMCS")).toBeVisible();
   await client.getByRole("button", { name: "Account: John O'Neill" }).click();
   await client.getByRole("menuitem", { name: "Sign out" }).click();
-  await client.goto("/sign-in");
+  await expect(client).toHaveURL(/\/sign-in/);
   await client.getByRole("button", { name: "Sign in with a passkey" }).click();
   await expect(client.getByRole("list", { name: "Projects" }).getByRole("link")).toHaveText([
     project,

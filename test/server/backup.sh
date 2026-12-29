@@ -620,7 +620,9 @@ backup-gone)
 	;;
 backup-deleted)
 	(($# == 4)) || usage
-	line="SELECT DISTINCT b.account_id FROM backups b JOIN hosting_accounts a ON a.id = b.account_id WHERE a.removed_at IS NULL AND b.state = 'succeeded'"
+	# Also of those that are gone, such as what WHMCS has ended, as long as they can come back.
+	line="SELECT DISTINCT b.account_id FROM backups b JOIN hosting_accounts a ON a.id = b.account_id JOIN backup_repositories r ON r.id = b.repository_id
+		JOIN backup_places p ON p.id = r.place_id WHERE p.directory = '${4//\'/}' AND b.gone_at IS NULL AND b.state = 'succeeded' AND (a.removed_at IS NULL OR a.kept_until IS NOT NULL)"
 	expect "the projects with backups in $4" "$(find "$4/projects" -mindepth 1 -maxdepth 1 -printf '%f\n' | sort | xargs)" "$(cd / && runuser -u postgres -- psql -X -q -At -d innkeeper -c "$line" | sort | xargs)"
 	expect "backups of Innkeeper itself" "$(find "$4/control-plane" -mindepth 2 -maxdepth 2 -name config | wc -l)" 1
 	if [[ -f $4/.innkeeper-backups ]]; then ok "$4 has its marker"; else fail "$4 has no marker"; fi
