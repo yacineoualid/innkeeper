@@ -92,8 +92,19 @@ func (s *Server) DropDatabase(ctx context.Context, name string) error {
 		return err
 	}
 	defer unlock()
+	if err := s.revokeAll(ctx, name); err != nil {
+		return err
+	}
+	_, err = s.sql(ctx, "DROP DATABASE IF EXISTS "+ident(name)+";\nDROP USER IF EXISTS "+ownerOf(name)+";\n")
+	return err
+}
+
+// revokeAll takes every user's grants on a database.
+func (s *Server) revokeAll(ctx context.Context, name string) error {
+	s.rights.Lock()
+	defer s.rights.Unlock()
 	rows, err := s.query(ctx, "SELECT User, Host, Grant_priv FROM mysql.db WHERE Db = "+literal(pattern(name))+";\n")
-	if err != nil {
+	if err != nil || len(rows) == 0 {
 		return err
 	}
 	var script strings.Builder
@@ -104,7 +115,6 @@ func (s *Server) DropDatabase(ctx context.Context, name string) error {
 			script.WriteString("REVOKE GRANT OPTION" + on)
 		}
 	}
-	script.WriteString("DROP DATABASE IF EXISTS " + ident(name) + ";\nDROP USER IF EXISTS " + ownerOf(name) + ";\n")
 	_, err = s.sql(ctx, script.String())
 	return err
 }
@@ -129,6 +139,8 @@ func (s *Server) ApplyUser(ctx context.Context, u database.User) error {
 			return err
 		}
 	}
+	s.rights.Lock()
+	defer s.rights.Unlock()
 	current, err := s.query(ctx, "SELECT Host, JSON_VALUE(Priv, '$.plugin') AS plugin, "+
 		"JSON_VALUE(Priv, '$.authentication_string') AS auth, "+
 		"JSON_VALUE(Priv, '$.max_user_connections') AS conns FROM mysql.global_priv WHERE User = "+literal(u.Name)+";\n")
@@ -256,6 +268,8 @@ func (s *Server) DropUser(ctx context.Context, name string) error {
 	if err := checkName(name); err != nil {
 		return err
 	}
+	s.rights.Lock()
+	defer s.rights.Unlock()
 	rows, err := s.query(ctx, "SELECT Host FROM mysql.global_priv WHERE User = "+literal(name)+";\n")
 	if err != nil {
 		return err
@@ -389,7 +403,10 @@ func (s *Server) DropExpiredTemporaryUsers(ctx context.Context, now time.Time) (
 		// Once before they go, so that a site's view does not stop for a
 		// moment, and once after, for what they made meanwhile.
 		_ = s.adopt(ctx, dbs)
-		if _, err := s.sql(ctx, script.String()); err != nil {
+		s.rights.Lock()
+		_, err = s.sql(ctx, script.String())
+		s.rights.Unlock()
+		if err != nil {
 			return 0, err
 		}
 	}

@@ -194,6 +194,9 @@ type Server struct {
 	// owners are held, by database, while its owner is changed or used. Loading
 	// a large database takes long, and must not hold up the others.
 	owners locks
+	// rights is held from reading what users may do until that is changed. MariaDB refuses to
+	// take away what somebody else has just taken away.
+	rights sync.Mutex
 	// adopted says that every database was looked through for what temporary
 	// users left. Only the sweep of temporary users uses it.
 	adopted bool
