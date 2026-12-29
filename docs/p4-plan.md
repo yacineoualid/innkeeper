@@ -100,6 +100,8 @@ The design is [ADR-0063](adr/0063-from-a-running-server.md). It is six pull requ
 
 ### 6. The switch (L)
 
+The design is [ADR-0064](adr/0064-the-switch.md). It is six pull requests after the design.
+
 - **Before and after**: Innkeeper fetches pages of each site from the old and from the new server, with the same name, and compares them: the answer, the title, the text, pictures that are missing, errors of PHP. What differs is shown side by side to a person. It tries a sign-in to a mailbox and compares how many messages there are. This is the comparison that the exit counts.
 - The last copy, with a short pause for what writes, so that no order in a shop is lost.
 - **The records** are changed where the zone is. The time that others remember them is made short a day before. If the zone is elsewhere, the customer gets a letter that says what to enter.
