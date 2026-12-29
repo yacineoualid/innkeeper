@@ -60,7 +60,7 @@ UPDATE moves SET state = 'moving', giving_up = true, problem = '', attempt = gen
 WHERE id = @id;
 
 -- name: SetHadDomain :exec
-UPDATE moves SET had_domain = @had_domain WHERE id = @id;
+UPDATE moves SET had_domain = sqlc.narg('had_domain') WHERE id = @id;
 
 -- name: BroughtGoing :one
 -- What a server is at for the moves from archives: those of the staff, and those that customers
@@ -83,8 +83,8 @@ SELECT
     (SELECT count(*) FROM ftp_accounts f WHERE f.account_id = @account_id)::integer AS ftp_accounts;
 
 -- name: FirstSiteOf :one
--- The main domain of a project's only site; empty if it has none.
-SELECT COALESCE((SELECT d.name FROM site_domains d JOIN sites s ON s.id = d.site_id WHERE s.account_id = @account_id AND s.removed_at IS NULL AND d.redirect_to IS NULL
+-- Whether a project has a site, and the main domain of the only one; empty if that has none.
+SELECT EXISTS (SELECT 1 FROM sites s WHERE s.account_id = @account_id AND s.removed_at IS NULL) AS there, COALESCE((SELECT d.name FROM site_domains d JOIN sites s ON s.id = d.site_id WHERE s.account_id = @account_id AND s.removed_at IS NULL AND d.redirect_to IS NULL
     ORDER BY d.is_primary DESC, d.name LIMIT 1), '')::text AS domain;
 
 -- name: DeleteFtpAccountsOf :exec

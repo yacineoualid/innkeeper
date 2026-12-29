@@ -1248,7 +1248,7 @@ type Move struct {
 	BroughtID      *uuid.UUID
 	IntoID         *uuid.UUID
 	GivingUp       bool
-	HadDomain      string
+	HadDomain      *string
 }
 
 type MoveComparison struct {
