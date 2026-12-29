@@ -45,7 +45,7 @@ A home with 20,000 small files and one of 1 GB, on Ubuntu 24.04, from an `sshd` 
 1. **One way in: SSH as root, with a key.** Nothing else is needed: no token for WHM, no second port (Q1).
 2. **The key is made on the new server**, for this one old server, and never leaves it. The console shows a line for `/root/.ssh/authorized_keys` there. With `restrict` and `from=`, the key works from the new server's address alone, and opens no tunnels. Whoever takes the line out ends it.
 3. **The old server shows who it is first.** The console shows the fingerprint of its host key, and the command that shows it over there. Somebody compares them and confirms. If the key ever changes, Innkeeper connects no more, and says why.
-4. **What Innkeeper runs there is a short list**, in one file of the code and in the guide: `whmapi1` with four functions that read, `pkgacct`, `tar` for some small files of a home, `rsync` that reads, `df`, and making and removing one folder of its own. All of it runs with the lowest priority. Each command is in the journal here.
+4. **What Innkeeper runs there is a short list**, in one file of the code and in the guide: `whmapi1` with four functions that read, `cat` of two files with versions, `pkgacct`, `tar` for some small files of a home, `rsync` that reads, `df`, and making and removing one folder of its own. All of it runs with the lowest priority. Each command is in the journal here.
 5. **It changes nothing else.** The folder of its own is where the accounts' homes are, and only root can look into it. In it are the archives without homes, which have the databases, for as long as they take to be fetched.
 
 ### What is there
