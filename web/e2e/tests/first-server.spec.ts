@@ -6654,7 +6654,11 @@ test("removes the account while its process runs, with its backups", async () =>
       });
     }
   }
-  await expect(page.getByRole("list", { name: "Removed projects" })).toHaveCount(0, {
-    timeout: 60_000,
-  });
+  // Others may be there still: those that WHMCS has ended are kept for 30 days.
+  await expect(
+    page
+      .getByRole("list", { name: "Removed projects" })
+      .getByRole("listitem")
+      .filter({ hasText: account }),
+  ).toHaveCount(0, { timeout: 60_000 });
 });
