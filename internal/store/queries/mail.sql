@@ -107,6 +107,10 @@ SELECT count(*) FROM mail_passwords WHERE mailbox_id = @mailbox_id;
 -- name: InsertMailPassword :exec
 INSERT INTO mail_passwords (mailbox_id, name, hash, created_by, created_at) VALUES (@mailbox_id, @name, @hash, @created_by, @now);
 
+-- name: SetMailPassword :exec
+-- One that came along is another one on the old server now.
+UPDATE mail_passwords SET hash = @hash WHERE id = @id;
+
 -- name: DeleteMailPassword :one
 DELETE FROM mail_passwords WHERE id = @id AND mailbox_id = @mailbox_id RETURNING name;
 

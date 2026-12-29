@@ -1200,6 +1200,8 @@ type Move struct {
 	AgainResult    []byte
 	TurnAt         *time.Time
 	FetchedAt      *time.Time
+	HadSealed      []byte
+	Changes        []byte
 }
 
 type NameServerCopy struct {

@@ -45,7 +45,7 @@ func (p *maker) zones() {
 		case !p.hasDomain(z.Domain):
 			p.line(DNS, Stays, z.Domain, "The domain does not come along.")
 			continue
-		case p.f.ZoneTaken != nil && p.f.ZoneTaken(z.Domain):
+		case p.f.ZoneTaken != nil && p.f.ZoneTaken(z.Domain) && !p.f.Had.hasZone(z.Domain):
 			p.line(DNS, Stays, z.Domain, "Its DNS is here already, and stays as it is.")
 			continue
 		}

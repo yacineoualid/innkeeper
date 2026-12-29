@@ -32,7 +32,7 @@ var assignment = regexp.MustCompile(`^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$`)
 // jobs reads the crontab.
 func (p *maker) jobs() {
 	zoneName := cmp.Or(p.choices.TimeZone, "UTC")
-	taken := map[string]bool{}
+	taken, before := p.f.Had.jobNames()
 	number := 0
 	for l := range strings.SplitSeq(p.c.Cron, "\n") {
 		l = strings.TrimSpace(l)
@@ -77,7 +77,11 @@ func (p *maker) jobs() {
 			p.line(Jobs, Stays, label, "A project can have %d jobs, apps and workers.", process.MaxPerProject)
 			continue
 		}
-		j.Name = jobName(j.Command, taken)
+		if same := before[j.Same()]; len(same) > 0 {
+			j.Name, before[j.Same()] = same[0], same[1:]
+		} else {
+			j.Name = jobName(j.Command, taken)
+		}
 		taken[j.Name] = true
 		p.Jobs = append(p.Jobs, j)
 		word, with := Comes, ""

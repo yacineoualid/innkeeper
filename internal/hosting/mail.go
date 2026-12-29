@@ -367,7 +367,7 @@ func (h mailHandler) AddMailDomain(ctx context.Context, req *hostingv1.AddMailDo
 		if err := s.claimed(ctx, q, a, name, domainForMail, now); err != nil {
 			return err
 		}
-		return h.insertDomain(ctx, tx, q, a, id, name, key, p.UserID, ip, now)
+		return h.insertDomain(ctx, tx, q, a, id, name, key, &p.UserID, ip, now)
 	})
 	if err != nil {
 		return nil, s.fail(ctx, "add a domain with mail", err)
@@ -386,13 +386,13 @@ func (h mailHandler) AddMailDomain(ctx context.Context, req *hostingv1.AddMailDo
 
 // insertDomain adds a domain with mail to a project that is locked. The caller knows
 // that the project may have it.
-func (h mailHandler) insertDomain(ctx context.Context, tx pgx.Tx, q *db.Queries, a db.HostingAccount, id uuid.UUID, name string, key post.Key, by uuid.UUID, ip netip.Addr, now time.Time) error {
+func (h mailHandler) insertDomain(ctx context.Context, tx pgx.Tx, q *db.Queries, a db.HostingAccount, id uuid.UUID, name string, key post.Key, by *uuid.UUID, ip netip.Addr, now time.Time) error {
 	sealed, err := containerHandler(h).seal(key.Private, domainKeyAAD(id, key.Selector))
 	if err != nil {
 		return fmt.Errorf("seal a domain's key: %w", err)
 	}
 	_, err = q.InsertMailDomain(ctx, db.InsertMailDomainParams{
-		ID: id, AccountID: a.ID, Name: name, Selector: key.Selector, PublicKey: key.Record, PrivateKey: sealed, CreatedBy: &by, Now: now,
+		ID: id, AccountID: a.ID, Name: name, Selector: key.Selector, PublicKey: key.Record, PrivateKey: sealed, CreatedBy: by, Now: now,
 	})
 	if store.IsUniqueViolation(err) {
 		return connect.NewError(connect.CodeAlreadyExists, name+" has mail here already")
@@ -401,7 +401,7 @@ func (h mailHandler) insertDomain(ctx context.Context, tx pgx.Tx, q *db.Queries,
 		return err
 	}
 	if _, err := audit.Append(ctx, q, now, audit.Event{
-		Action: audit.ActionMailDomainAdded, ActorUserID: &by, ActorIP: &ip, TargetType: "mail_domain", TargetID: id.String(),
+		Action: audit.ActionMailDomainAdded, ActorUserID: by, ActorIP: &ip, TargetType: "mail_domain", TargetID: id.String(),
 		Details: map[string]string{"domain": name, "project": a.Name},
 	}); err != nil {
 		return err

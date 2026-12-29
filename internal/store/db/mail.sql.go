@@ -1600,6 +1600,21 @@ func (q *Queries) SetMailFetchProgress(ctx context.Context, arg SetMailFetchProg
 	return err
 }
 
+const setMailPassword = `-- name: SetMailPassword :exec
+UPDATE mail_passwords SET hash = $1 WHERE id = $2
+`
+
+type SetMailPasswordParams struct {
+	Hash string
+	ID   uuid.UUID
+}
+
+// One that came along is another one on the old server now.
+func (q *Queries) SetMailPassword(ctx context.Context, arg SetMailPasswordParams) error {
+	_, err := q.db.Exec(ctx, setMailPassword, arg.Hash, arg.ID)
+	return err
+}
+
 const setMailRest = `-- name: SetMailRest :exec
 UPDATE mail_domains SET rest = $1, generation = generation + 1, updated_at = $2 WHERE id = $3
 `

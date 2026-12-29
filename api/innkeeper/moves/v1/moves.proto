@@ -184,6 +184,9 @@ message GetMoveResponse {
   MoveReport report = 5;
   // What came of fetching the changes the last time.
   MoveReport again_report = 6;
+  // What was made, changed or removed on the old server since the account came here, the
+  // latest first. Of each thing, only the last change is there.
+  repeated MoveChange changes = 7;
 }
 
 enum MovePart {
@@ -214,6 +217,28 @@ enum MoveWord {
 }
 
 // MoveLine says what becomes of a part of the account.
+// What became of something on the old server since the account came here.
+enum MoveNews {
+  MOVE_NEWS_UNSPECIFIED = 0;
+  // It is new there, and is here now, too.
+  MOVE_NEWS_NEW = 1;
+  // It was changed there.
+  MOVE_NEWS_CHANGED = 2;
+  // It is no longer there, and still here.
+  MOVE_NEWS_GONE = 3;
+  // It is there, and cannot come along.
+  MOVE_NEWS_REFUSED = 4;
+}
+
+message MoveChange {
+  MovePart part = 1;
+  string name = 2;
+  MoveNews news = 3;
+  // What it is, or why it does not come along, or what to do.
+  string text = 4;
+  google.protobuf.Timestamp noticed_at = 5;
+}
+
 message MoveLine {
   MovePart part = 1;
   string name = 2;

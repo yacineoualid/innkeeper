@@ -9,6 +9,7 @@ import (
 	"net/netip"
 	"slices"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
@@ -94,73 +95,70 @@ func (s *Service) Land(ctx context.Context, tx pgx.Tx, q *db.Queries, l Landing)
 		return out, err
 	}
 	out.Project = a
-	sites := siteHandler{s}
+	d := lander{s: s, a: a, by: &l.By, ip: l.IP, now: now}
 	for _, x := range w.Sites {
-		n := newSite{name: x.Name, kind: site.KindPHP, phpVersion: x.PHP, folder: site.CleanFolder(x.Name, x.Folder), locked: true, by: &l.By, ip: &l.IP, now: now}
-		for i, d := range x.Domains {
-			// Nothing redirects by itself: a site that wants its www name redirects
-			// there, and the two would go in circles.
-			n.domains = append(n.domains, newDomain{name: d, primary: i == 0})
-		}
-		made, err := sites.insert(ctx, tx, q, a, n)
+		id, err := d.site(ctx, tx, q, x)
 		if err != nil {
 			return out, err
 		}
-		out.Sites = append(out.Sites, made.ID)
+		out.Sites = append(out.Sites, id)
 	}
-	if err := s.landDatabases(ctx, tx, q, a, l); err != nil {
-		return out, err
-	}
-	if len(w.Jobs) > 0 {
-		if err := plans.Take(ctx, q, a.ID, map[plans.Kind]int{plans.Jobs: len(w.Jobs)}); err != nil {
+	databases := map[string]uuid.UUID{}
+	for _, x := range w.Databases {
+		if databases[x.Name], err = d.database(ctx, tx, q, x); err != nil {
 			return out, err
 		}
 	}
-	for _, j := range w.Jobs {
-		st := settings{command: j.Command, runtimeKind: "none", schedule: j.Schedule, timeZone: j.TimeZone, timeLimit: process.DefaultTimeLimit}
-		if j.PHP != "" {
-			st.runtimeKind, st.runtimeVersion = "php", j.PHP
+	for _, x := range w.Users {
+		if err := d.user(ctx, tx, q, x, databases); err != nil {
+			return out, err
 		}
-		made, err := s.insertProcess(ctx, tx, q, a, newProcess{name: j.Name, kind: process.KindScheduled, settings: st, by: &l.By, ip: &l.IP, now: now})
+	}
+	for _, x := range w.Jobs {
+		id, err := d.job(ctx, tx, q, x)
 		if err != nil {
 			return out, err
 		}
-		if err := q.StopNewProcess(ctx, made.ID); err != nil {
-			return out, err
-		}
-		out.Jobs = append(out.Jobs, made.ID)
+		out.Jobs = append(out.Jobs, id)
 	}
-	for _, k := range w.Keys {
-		added, err := q.InsertSshKey(ctx, db.InsertSshKeyParams{AccountID: a.ID, Name: k.Name, Type: k.Type, PublicKey: k.Blob, Fingerprint: k.Fingerprint, CreatedBy: &l.By, Now: now})
-		if err != nil {
-			return out, err
-		}
-		if _, err := audit.Append(ctx, q, now, audit.Event{
-			Action: audit.ActionSSHKeyAdded, ActorUserID: &l.By, ActorIP: &l.IP, TargetType: "ssh_key", TargetID: added.ID.String(),
-			Details: map[string]string{"project": a.Name, "name": k.Name, "type": k.Type, "fingerprint": k.Fingerprint},
-		}); err != nil {
+	for _, x := range w.Keys {
+		if err := d.key(ctx, q, x); err != nil {
 			return out, err
 		}
 	}
-	for _, z := range w.Zones {
-		if _, err := s.insertZone(ctx, tx, q, a, z.Domain, z.Records, false, &l.By, &l.IP, now); err != nil {
+	for _, x := range w.Zones {
+		if _, err := s.insertZone(ctx, tx, q, a, x.Domain, x.Records, false, d.by, &d.ip, now); err != nil {
 			return out, err
 		}
 	}
 	if len(w.Zones) > 0 {
 		s.zoneIsNew()
 	}
-	if out.Boxes, err = s.landMail(ctx, tx, q, a, l); err != nil {
-		return out, err
-	}
-	for _, x := range w.FTP {
-		f, err := q.InsertFtpAccount(ctx, db.InsertFtpAccountParams{AccountID: a.ID, Login: x.Login, Folder: x.Folder, Hash: x.Hash, CreatedBy: &l.By, Now: now})
+	for _, x := range w.Mail {
+		id, err := d.mailDomain(ctx, tx, q, x)
 		if err != nil {
 			return out, err
 		}
-		e := ftpEvent(audit.ActionFTPAccountCreated, f)
-		e.ActorUserID, e.ActorIP, e.Details["project"] = &l.By, &l.IP, a.Name
-		if _, err := audit.Append(ctx, q, now, e); err != nil {
+		for _, b := range x.Boxes {
+			made, err := d.mailbox(ctx, q, id, x.Name, b)
+			if err != nil {
+				return out, err
+			}
+			out.Boxes = append(out.Boxes, made)
+		}
+		for _, to := range x.Addresses {
+			if err := d.address(ctx, q, id, x.Name, to); err != nil {
+				return out, err
+			}
+		}
+		if x.Rest != "" {
+			if err := q.SetMailRest(ctx, db.SetMailRestParams{ID: id, Rest: x.Rest, Now: now}); err != nil {
+				return out, err
+			}
+		}
+	}
+	for _, x := range w.FTP {
+		if err := d.ftp(ctx, q, x); err != nil {
 			return out, err
 		}
 	}
@@ -172,120 +170,159 @@ func (s *Service) Land(ctx context.Context, tx pgx.Tx, q *db.Queries, l Landing)
 	return out, nil
 }
 
-// landMail makes the domains with mail, their mailboxes and their addresses.
-func (s *Service) landMail(ctx context.Context, tx pgx.Tx, q *db.Queries, a db.HostingAccount, l Landing) ([]LandedBox, error) {
-	h, now := mailHandler{s}, s.cfg.Now()
-	var boxes []LandedBox
-	total := 0
-	for _, d := range l.What.Mail {
-		total += len(d.Boxes)
-	}
-	if total == 0 && len(l.What.Mail) == 0 {
-		return nil, nil
-	}
-	if err := plans.Take(ctx, q, a.ID, map[plans.Kind]int{plans.MailDomains: len(l.What.Mail), plans.Mailboxes: total}); err != nil {
-		return nil, err
-	}
-	written := func(action, kind, id string, details map[string]string) error {
-		details["project"] = a.Name
-		_, err := audit.Append(ctx, q, now, audit.Event{Action: action, ActorUserID: &l.By, ActorIP: &l.IP, TargetType: kind, TargetID: id, Details: details})
-		return err
-	}
-	for _, d := range l.What.Mail {
-		key := d.Key
-		if key == nil {
-			k, err := post.NewKey(now)
-			if err != nil {
-				return nil, err
-			}
-			key = &k
-		}
-		id := uuid.New()
-		if err := h.insertDomain(ctx, tx, q, a, id, d.Name, *key, l.By, l.IP, now); err != nil {
-			return nil, err
-		}
-		for _, b := range d.Boxes {
-			made, err := q.InsertMailbox(ctx, db.InsertMailboxParams{DomainID: id, Name: b.Name, SizeBytes: int64(b.Size), CreatedBy: &l.By, Now: now}) //nolint:gosec // bounded by the plan package
-			if err != nil {
-				return nil, err
-			}
-			address := b.Name + "@" + d.Name
-			boxes = append(boxes, LandedBox{ID: made.ID, Address: address, Mailbox: b})
-			if b.Hash != "" {
-				if err := q.InsertMailPassword(ctx, db.InsertMailPasswordParams{MailboxID: made.ID, Name: plan.OldPassword, Hash: b.Hash, CreatedBy: &l.By, Now: now}); err != nil {
-					return nil, err
-				}
-			}
-			if err := written(audit.ActionMailboxCreated, "mailbox", made.ID.String(), map[string]string{"address": address}); err != nil {
-				return nil, err
-			}
-		}
-		for _, x := range d.Addresses {
-			if _, err := q.SaveMailAddress(ctx, db.SaveMailAddressParams{DomainID: id, Name: x.Name, LeadsTo: x.To, CreatedBy: &l.By, Now: now}); err != nil {
-				return nil, err
-			}
-			if err := written(audit.ActionMailAddressSaved, "mail_domain", id.String(), map[string]string{"address": x.Name + "@" + d.Name, "to": strings.Join(x.To, ", ")}); err != nil {
-				return nil, err
-			}
-		}
-		if d.Rest != "" {
-			if err := q.SetMailRest(ctx, db.SetMailRestParams{ID: id, Rest: d.Rest, Now: now}); err != nil {
-				return nil, err
-			}
-		}
-	}
-	return boxes, nil
+// lander makes in a project what an account has, one thing after the other, each through
+// the door that the panel uses, with its limit and its event in the audit log.
+type lander struct {
+	s *Service
+	a db.HostingAccount
+	// by is who wanted the move; nil if they are no longer here.
+	by  *uuid.UUID
+	ip  netip.Addr
+	now time.Time
 }
 
-// landDatabases makes the databases, and the users with the passwords that are
-// known. The others get one that nobody knows, until KeepPassword.
-func (s *Service) landDatabases(ctx context.Context, tx pgx.Tx, q *db.Queries, a db.HostingAccount, l Landing) error {
-	now := s.cfg.Now()
-	ids := map[string]uuid.UUID{}
-	var events []jobs.Event
-	for _, d := range l.What.Databases {
-		made, err := insertDatabase(ctx, q, a, d.Engine, d.Name, &l.By, now)
-		if err != nil {
-			return err
-		}
-		ids[d.Name] = made.ID
-		if _, err := audit.Append(ctx, q, now, audit.Event{
-			Action: audit.ActionDatabaseCreated, ActorUserID: &l.By, ActorIP: &l.IP, TargetType: "database", TargetID: made.ID.String(),
-			Details: map[string]string{"name": d.Name, "engine": d.Engine, "project": a.Name},
-		}); err != nil {
-			return err
-		}
-		events = append(events, jobs.Event{Type: EventDatabaseChanged, Subject: made.ID.String()})
+func (d lander) written(ctx context.Context, q *db.Queries, action, kind string, id uuid.UUID, details map[string]string) error {
+	details["project"] = d.a.Name
+	_, err := audit.Append(ctx, q, d.now, audit.Event{Action: action, ActorUserID: d.by, ActorIP: &d.ip, TargetType: kind, TargetID: id.String(), Details: details})
+	return err
+}
+
+func (d lander) site(ctx context.Context, tx pgx.Tx, q *db.Queries, x plan.Site) (uuid.UUID, error) {
+	n := newSite{name: x.Name, kind: site.KindPHP, phpVersion: x.PHP, folder: site.CleanFolder(x.Name, x.Folder), locked: true, by: d.by, ip: &d.ip, now: d.now}
+	for i, name := range x.Domains {
+		// Nothing redirects by itself: a site that wants its www name redirects
+		// there, and the two would go in circles.
+		n.domains = append(n.domains, newDomain{name: name, primary: i == 0})
 	}
-	for _, u := range l.What.Users {
-		verifier := u.Verifier
-		if verifier == "" {
-			var err error
-			if verifier, err = database.Verifier(database.MariaDB, database.GeneratePassword()); err != nil {
-				return err
-			}
-		}
-		made, err := insertUser(ctx, q, a, database.MariaDB, u.Name, verifier, &l.By, now)
-		if err != nil {
-			return err
-		}
-		var grants []grantRow
-		for name, preset := range u.Grants {
-			grants = append(grants, grantRow{database: ids[name], name: name, preset: preset})
-		}
-		slices.SortFunc(grants, func(a, b grantRow) int { return strings.Compare(a.name, b.name) })
-		if err := insertGrants(ctx, q, made.ID, grants); err != nil {
-			return err
-		}
-		if _, err := audit.Append(ctx, q, now, audit.Event{
-			Action: audit.ActionDatabaseUserCreated, ActorUserID: &l.By, ActorIP: &l.IP, TargetType: "database_user", TargetID: made.ID.String(),
-			Details: map[string]string{"name": u.Name, "engine": database.MariaDB, "project": a.Name, "grants": grantDetails(grants)},
-		}); err != nil {
-			return err
-		}
-		events = append(events, jobs.Event{Type: EventDatabaseUserChanged, Subject: made.ID.String()})
+	made, err := siteHandler{d.s}.insert(ctx, tx, q, d.a, n)
+	return made.ID, err
+}
+
+func (d lander) job(ctx context.Context, tx pgx.Tx, q *db.Queries, j plan.Job) (uuid.UUID, error) {
+	if err := plans.Take(ctx, q, d.a.ID, map[plans.Kind]int{plans.Jobs: 1}); err != nil {
+		return uuid.Nil, err
 	}
-	return publishAll(ctx, s.events, tx, events)
+	st := settings{command: j.Command, runtimeKind: "none", schedule: j.Schedule, timeZone: j.TimeZone, timeLimit: process.DefaultTimeLimit}
+	if j.PHP != "" {
+		st.runtimeKind, st.runtimeVersion = "php", j.PHP
+	}
+	made, err := d.s.insertProcess(ctx, tx, q, d.a, newProcess{name: j.Name, kind: process.KindScheduled, settings: st, by: d.by, ip: &d.ip, now: d.now})
+	if err != nil {
+		return uuid.Nil, err
+	}
+	return made.ID, q.StopNewProcess(ctx, made.ID)
+}
+
+func (d lander) key(ctx context.Context, q *db.Queries, k plan.Key) error {
+	added, err := q.InsertSshKey(ctx, db.InsertSshKeyParams{AccountID: d.a.ID, Name: k.Name, Type: k.Type, PublicKey: k.Blob, Fingerprint: k.Fingerprint, CreatedBy: d.by, Now: d.now})
+	if err != nil {
+		return err
+	}
+	return d.written(ctx, q, audit.ActionSSHKeyAdded, "ssh_key", added.ID, map[string]string{"name": k.Name, "type": k.Type, "fingerprint": k.Fingerprint})
+}
+
+func (d lander) ftp(ctx context.Context, q *db.Queries, x plan.FTPLogin) error {
+	f, err := q.InsertFtpAccount(ctx, db.InsertFtpAccountParams{AccountID: d.a.ID, Login: x.Login, Folder: x.Folder, Hash: x.Hash, CreatedBy: d.by, Now: d.now})
+	if err != nil {
+		return err
+	}
+	return d.ftpWritten(ctx, q, audit.ActionFTPAccountCreated, f)
+}
+
+func (d lander) ftpWritten(ctx context.Context, q *db.Queries, action string, f db.FtpAccount) error {
+	e := ftpEvent(action, f)
+	e.ActorUserID, e.ActorIP, e.Details["project"] = d.by, &d.ip, d.a.Name
+	_, err := audit.Append(ctx, q, d.now, e)
+	return err
+}
+
+// mailDomain makes a domain with mail, and nothing in it.
+func (d lander) mailDomain(ctx context.Context, tx pgx.Tx, q *db.Queries, x plan.MailDomain) (uuid.UUID, error) {
+	id := uuid.New()
+	if err := plans.Take(ctx, q, d.a.ID, map[plans.Kind]int{plans.MailDomains: 1}); err != nil {
+		return id, err
+	}
+	key := x.Key
+	if key == nil {
+		k, err := post.NewKey(d.now)
+		if err != nil {
+			return id, err
+		}
+		key = &k
+	}
+	return id, mailHandler{d.s}.insertDomain(ctx, tx, q, d.a, id, x.Name, *key, d.by, d.ip, d.now)
+}
+
+func (d lander) mailbox(ctx context.Context, q *db.Queries, domain uuid.UUID, in string, b plan.Mailbox) (LandedBox, error) {
+	out := LandedBox{Address: b.Name + "@" + in, Mailbox: b}
+	if err := plans.Take(ctx, q, d.a.ID, map[plans.Kind]int{plans.Mailboxes: 1}); err != nil {
+		return out, err
+	}
+	made, err := q.InsertMailbox(ctx, db.InsertMailboxParams{DomainID: domain, Name: b.Name, SizeBytes: int64(b.Size), CreatedBy: d.by, Now: d.now}) //nolint:gosec // bounded by the plan package
+	if err != nil {
+		return out, err
+	}
+	out.ID = made.ID
+	if b.Hash != "" {
+		if err := q.InsertMailPassword(ctx, db.InsertMailPasswordParams{MailboxID: made.ID, Name: plan.OldPassword, Hash: b.Hash, CreatedBy: d.by, Now: d.now}); err != nil {
+			return out, err
+		}
+	}
+	return out, d.written(ctx, q, audit.ActionMailboxCreated, "mailbox", made.ID, map[string]string{"address": out.Address})
+}
+
+func (d lander) address(ctx context.Context, q *db.Queries, domain uuid.UUID, in string, x plan.MailAddress) error {
+	if _, err := q.SaveMailAddress(ctx, db.SaveMailAddressParams{DomainID: domain, Name: x.Name, LeadsTo: x.To, CreatedBy: d.by, Now: d.now}); err != nil {
+		return err
+	}
+	return d.written(ctx, q, audit.ActionMailAddressSaved, "mail_domain", domain, map[string]string{"address": x.Name + "@" + in, "to": strings.Join(x.To, ", ")})
+}
+
+func (d lander) database(ctx context.Context, tx pgx.Tx, q *db.Queries, x plan.Database) (uuid.UUID, error) {
+	made, err := insertDatabase(ctx, q, d.a, x.Engine, x.Name, d.by, d.now)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if err := d.written(ctx, q, audit.ActionDatabaseCreated, "database", made.ID, map[string]string{"name": x.Name, "engine": x.Engine}); err != nil {
+		return uuid.Nil, err
+	}
+	return made.ID, d.s.events.Publish(ctx, tx, jobs.Event{Type: EventDatabaseChanged, Subject: made.ID.String()})
+}
+
+// user makes a database user. One whose password is not known gets one that nobody
+// knows, until KeepPassword.
+func (d lander) user(ctx context.Context, tx pgx.Tx, q *db.Queries, u plan.User, databases map[string]uuid.UUID) error {
+	verifier := u.Verifier
+	if verifier == "" {
+		var err error
+		if verifier, err = database.Verifier(database.MariaDB, database.GeneratePassword()); err != nil {
+			return err
+		}
+	}
+	made, err := insertUser(ctx, q, d.a, database.MariaDB, u.Name, verifier, d.by, d.now)
+	if err != nil {
+		return err
+	}
+	grants := grantsOf(u, databases)
+	if err := insertGrants(ctx, q, made.ID, grants); err != nil {
+		return err
+	}
+	if err := d.written(ctx, q, audit.ActionDatabaseUserCreated, "database_user", made.ID, map[string]string{"name": u.Name, "engine": database.MariaDB, "grants": grantDetails(grants)}); err != nil {
+		return err
+	}
+	return d.s.events.Publish(ctx, tx, jobs.Event{Type: EventDatabaseUserChanged, Subject: made.ID.String()})
+}
+
+// grantsOf are a user's rights to those databases that are here.
+func grantsOf(u plan.User, databases map[string]uuid.UUID) []grantRow {
+	var grants []grantRow
+	for name, preset := range u.Grants {
+		if id, here := databases[name]; here {
+			grants = append(grants, grantRow{database: id, name: name, preset: preset})
+		}
+	}
+	slices.SortFunc(grants, func(a, b grantRow) int { return strings.Compare(a.name, b.name) })
+	return grants
 }
 
 // KeepPassword gives a MariaDB user the password that it had on its old server,
