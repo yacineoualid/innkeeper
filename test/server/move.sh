@@ -80,6 +80,9 @@ caged() {
 	(cd / && setpriv --reuid="$uid" --regid="$uid" --clear-groups env -i PATH=/usr/bin:/bin "HOME=/home/$name" /usr/libexec/innkeeper/ik-cage -- "$@" 2>&1)
 }
 
+# own_archive: what /archive on the server is, if there is one
+own_archive() { (find /archive -printf '%p %T@ %s\n' 2>&1 || true) | sha256sum; }
+
 # mail USER ACTION...: a mail program signs in with the password that everybody has in the archives
 mail() {
 	local user=$1
@@ -97,7 +100,7 @@ move-plant)
 		exit 1
 	}
 	install -d -m 0700 "$work"
-	find /archive -printf '%p %T@ %s\n' 2>&1 | sha256sum >"$work/own-archive"
+	own_archive >"$work/own-archive"
 	[[ -d $arrivals ]] || fail "$arrivals is not there"
 	expect "the folder for archives" "$(stat -c '%U %a' "$arrivals")" "root 700"
 	[[ -f $work/key ]] || ssh-keygen -q -t ed25519 -N '' -C "$name@laptop" -f "$work/key"
@@ -281,7 +284,7 @@ move-unread)
 	done
 	expect "readings that go on" "$left" ""
 	# systemd makes the places for a view by itself: in our folder, and not in the server's root.
-	expect "the server's own /archive" "$(find /archive -printf '%p %T@ %s\n' 2>&1 | sha256sum)" "$(cat "$work/own-archive")"
+	expect "the server's own /archive" "$(own_archive)" "$(cat "$work/own-archive")"
 	expect "what is left of them" "$(find /run/innkeeper/archives -mindepth 1 2>/dev/null | paste -sd' ')" ""
 	expect "archives that a program has open" "$(find /proc/[0-9]*/fd -lname "$arrivals/*" -printf '%p ' 2>/dev/null || true)" ""
 	;;
