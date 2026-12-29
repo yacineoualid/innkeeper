@@ -261,7 +261,7 @@ func TestSyncMovedSite(t *testing.T) {
 		t.Errorf("the rule for its label in %q", run.cmds)
 	}
 	svc := read(t, root, "etc/systemd/system/innkeeper-php-anna-84.service")
-	if !strings.Contains(svc, "\nBindPaths=/home/anna /home/anna:/home2/annas ") {
+	if !strings.Contains(svc, "\nBindPaths=/home/anna /home/anna:/home2/annas ") || !strings.Contains(svc, "\nTemporaryFileSystem=/run/innkeeper:ro /home2:ro\n") {
 		t.Errorf("service: %s", svc)
 	}
 	conf := read(t, root, "etc/httpd/innkeeper/sites/anna-shop.conf")

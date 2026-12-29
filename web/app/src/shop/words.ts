@@ -41,6 +41,8 @@ export interface ShopWords {
   wordPressHint: string;
   empty: string;
   emptyHint: string;
+  bring: string;
+  bringHint: string;
   domain: string;
   domainHint: string;
   badDomain: string;
@@ -113,6 +115,8 @@ export interface ShopWords {
   ready: string;
   open: string;
   readyText: (wordPress: boolean) => string;
+  /** For those who bring the website that they have. */
+  toBring: Record<"ready" | "text" | "domain" | "go", string>;
   domainNext: (domain: string) => string;
   domainThen: (wordPress: boolean) => string;
   domainProof: string;
@@ -174,6 +178,8 @@ export const shopWords: Record<Language, ShopWords> = {
     wordPressHint: "Installed and ready to write in.",
     empty: "Empty",
     emptyHint: "For your own files, or another program.",
+    bring: "With the website that I have",
+    bringHint: "You bring it from your old host, with its databases and mailboxes.",
     domain: "Your domain, if you have one",
     domainHint:
       "Such as example.com. Without one, we give your site an address. You can add yours later.",
@@ -307,6 +313,13 @@ export const shopWords: Record<Language, ShopWords> = {
       wordPress
         ? "WordPress is in it already. You sign in to it from your panel: the way there is in our email."
         : "It has a page that says that it is new. How to put your own files there is in your panel: the way there is in our email.",
+    toBring: {
+      ready: "The place for your site is ready",
+      text: "Now bring your site here. The page for that is in your panel: the way there is in our email.",
+      domain:
+        "Leave your domain as it is for now: your old site goes on. Once your site is here, that page says what to change.",
+      go: "Bring your site here",
+    },
     domainNext: (domain) => `To have it at ${domain}, enter this where the DNS of the domain is:`,
     domainThen: (wordPress) =>
       wordPress
@@ -371,6 +384,9 @@ export const shopWords: Record<Language, ShopWords> = {
     wordPressHint: "Fertig eingerichtet, Sie können gleich schreiben.",
     empty: "Leer",
     emptyHint: "Für eigene Dateien oder ein anderes Programm.",
+    bring: "Mit meiner bisherigen Website",
+    bringHint:
+      "Sie bringen sie von Ihrem bisherigen Anbieter mit, samt Datenbanken und Postfächern.",
     domain: "Ihre Domain, falls Sie eine haben",
     domainHint:
       "Zum Beispiel example.com. Ohne Domain bekommt Ihre Website eine Adresse von uns. Sie können Ihre auch später eintragen.",
@@ -511,6 +527,13 @@ export const shopWords: Record<Language, ShopWords> = {
       wordPress
         ? "WordPress ist schon darin. Sie melden sich dort von Ihrem Kundenbereich aus an: Der Weg dorthin steht in unserer E-Mail."
         : "Sie zeigt eine Seite, auf der steht, dass sie neu ist. Wie Sie eigene Dateien hinbringen, steht in Ihrem Kundenbereich: Der Weg dorthin steht in unserer E-Mail.",
+    toBring: {
+      ready: "Der Platz für Ihre Website ist bereit",
+      text: "Bringen Sie Ihre Website jetzt her. Die Seite dafür ist in Ihrem Kundenbereich: Der Weg dorthin steht in unserer E-Mail.",
+      domain:
+        "Lassen Sie Ihre Domain vorerst, wie sie ist: Ihre bisherige Website läuft weiter. Sobald Ihre Website hier ist, steht auf dieser Seite, was zu ändern ist.",
+      go: "Website herbringen",
+    },
     domainNext: (domain) =>
       `Damit sie unter ${domain} erreichbar ist, tragen Sie das dort ein, wo die DNS-Einträge der Domain sind:`,
     domainThen: (wordPress) =>

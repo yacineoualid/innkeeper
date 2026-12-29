@@ -131,7 +131,11 @@ export function DonePage({
         {order.gross && `, ${moneyText(order.gross, language)}`}
       </p>
       {order.state === OrderState.ACCEPTED && order.site && (
-        <Site site={order.site} language={language} />
+        <Site
+          site={order.site}
+          signsIn={order.account === OrderAccount.THERE}
+          language={language}
+        />
       )}
       {order.state === OrderState.ACCEPTED && order.registers && (
         <Registers
@@ -402,7 +406,16 @@ const madeSteps: [Step, SiteStep][] = [
 ];
 
 /** What is made for them, step by step, and then where it is. */
-function Site({ site: s, language }: { site: OrderedSite; language: Language }) {
+function Site({
+  site: s,
+  signsIn,
+  language,
+}: {
+  site: OrderedSite;
+  /** They have an account, so that the panel lets them in. */
+  signsIn: boolean;
+  language: Language;
+}) {
   const w = shopWords[language];
   const wordPress = s.begins === SiteBegins.WORD_PRESS;
   if (s.step !== SiteStep.READY) {
@@ -425,6 +438,30 @@ function Site({ site: s, language }: { site: OrderedSite; language: Language }) 
         <p role="status" className="text-fg-muted">
           {s.late ? w.late : w.closeIt}
         </p>
+      </section>
+    );
+  }
+  if (s.begins === SiteBegins.BRING) {
+    return (
+      <section
+        aria-label={w.toBring.ready}
+        className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-6"
+      >
+        <div role="status" className="flex flex-col gap-1">
+          <h2 className="text-lg font-semibold">{w.toBring.ready}</h2>
+          <p>{w.toBring.text}</p>
+        </div>
+        {signsIn && (
+          <p>
+            <a
+              href={`/panel/projects/${s.projectId}/bring`}
+              className={buttonClasses({ variant: "primary" })}
+            >
+              {w.toBring.go}
+            </a>
+          </p>
+        )}
+        <p className="text-sm">{w.toBring.domain}</p>
       </section>
     );
   }

@@ -566,7 +566,7 @@ UMask=0022
 ProtectSystem=strict
 ProtectHome=tmpfs
 BindPaths=/home/` + p.account + p.atOldHome() + ` ` + temp + `:/tmp ` + temp + `:/var/tmp
-TemporaryFileSystem=/run/innkeeper:ro
+TemporaryFileSystem=/run/innkeeper:ro` + p.aroundOldHome() + `
 BindReadOnlyPaths=` + poolSockDir + `
 PrivateUsers=yes
 ProtectProc=invisible
@@ -592,6 +592,18 @@ func (p pool) atOldHome() string {
 		return ""
 	}
 	return " /home/" + p.account + ":" + p.oldHome
+}
+
+// aroundOldHome covers the folder that the old place is in, such as /home2, with an empty one. systemd
+// makes a place to mount at where there is none: without this on the server's own disk, where it
+// stays, and where the PHP of every customer reads the names of those who came from elsewhere.
+// /home is covered already.
+func (p pool) aroundOldHome() string {
+	dir := path.Dir(p.oldHome)
+	if p.oldHome == "" || dir == "/home" {
+		return ""
+	}
+	return " " + dir + ":ro"
 }
 
 // toolsServiceUnit runs the tools' PHP-FPM master as their own user, who

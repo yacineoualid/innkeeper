@@ -50,6 +50,7 @@ type letters struct {
 	reviewSubject, review, reviewThen                                           string
 	refusedSubject, refused, refusedAsk, moneyBack, cancelledSubject, cancelled string
 	// The site is there: at which address, and what a domain still needs.
+	bringSubject, bring, bringDomain                                                                   string
 	readySubject, ready, readyWordPress, domain, domainWait, domainMove, domainProof, domainNot, panel string
 }
 
@@ -141,6 +142,8 @@ var in = map[string]words{
 			moneyBack:        "All of your money goes back to the card or account with which you paid. Banks take up to ten days for that.",
 			refusedAsk:       "If you think that this is a mistake, write to %s.",
 			cancelledSubject: "Your order %s is cancelled", cancelled: "You cancelled your order %s before we accepted it. So there is no contract, and nothing was made.",
+			bringSubject: "Now bring your site here", bring: "The place for your site is ready. Now bring your site here:\n%s",
+			bringDomain:  "Leave your domain as it is for now: your old site goes on, and nobody notices. Once your site is here, that page says what to change.",
 			readySubject: "Your site is there", ready: "Your site is online:\n%s",
 			readyWordPress: "WordPress is in it already. You sign in to it from your panel, without a password.",
 			domain:         "To have it at %s, enter this where the DNS of the domain is:\n%s\n\n%s",
@@ -198,6 +201,8 @@ var in = map[string]words{
 			moneyBack:        "Ihr ganzes Geld geht zurück auf die Karte oder das Konto, mit dem Sie bezahlt haben. Banken brauchen dafür bis zu zehn Tage.",
 			refusedAsk:       "Falls Sie das für einen Irrtum halten, schreiben Sie an %s.",
 			cancelledSubject: "Ihre Bestellung %s ist storniert", cancelled: "Sie haben Ihre Bestellung %s storniert, bevor wir sie angenommen haben. Es gibt also keinen Vertrag, und es wurde nichts eingerichtet.",
+			bringSubject: "Jetzt können Sie Ihre Website herbringen", bring: "Der Platz für Ihre Website ist bereit. Bringen Sie sie jetzt her:\n%s",
+			bringDomain:  "Lassen Sie Ihre Domain vorerst, wie sie ist: Ihre bisherige Website läuft weiter, und niemand merkt etwas. Sobald Ihre Website hier ist, steht auf dieser Seite, was zu ändern ist.",
 			readySubject: "Ihre Website ist da", ready: "Ihre Website ist online:\n%s",
 			readyWordPress: "WordPress ist schon darin. Sie melden sich dort von Ihrem Kundenbereich aus an, ohne Passwort.",
 			domain:         "Damit sie unter %s erreichbar ist, tragen Sie das dort ein, wo die DNS-Einträge der Domain sind:\n%s\n\n%s",

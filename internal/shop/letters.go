@@ -93,6 +93,9 @@ func (s *Service) letter(ctx context.Context, e jobs.Event) error {
 		m.Subject, m.Text = fmt.Sprintf(w.paidSubject, o.Number), paragraphs(w.paid, fmt.Sprintf(w.look, s.pageOf(o)))
 	case eventReady:
 		m.Subject = w.readySubject
+		if o.Begins == beginsBrings {
+			m.Subject = w.bringSubject
+		}
 		if m.Text, err = s.readyText(ctx, q, o, w); err != nil || m.Text == "" {
 			return err
 		}

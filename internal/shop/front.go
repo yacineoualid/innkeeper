@@ -200,12 +200,17 @@ func (s *Service) front(ctx context.Context, q *db.Queries, at place, wanted str
 	if err != nil {
 		return nil, err
 	}
+	brings, err := hosting.CustomersBring(ctx, q)
+	if err != nil {
+		return nil, err
+	}
 	for _, r := range rows {
 		p := r.Product
 		g := &shopv1.Goods{ProductId: p.ID.String(), Kind: goods[p.Kind], Name: in.Name(p.ID, p.Name), Description: in.Description(p.ID, p.Description)}
 		if p.PlanID != nil {
 			g.Limits = limits[*p.PlanID].Messages()
 			g.Site, g.WordPress = hosting.PlanAllows(limits[*p.PlanID])
+			g.Bring = g.GetSite() && brings
 		}
 		for _, one := range prices {
 			if one.ProductID != p.ID || one.Currency != at.seller.Currency {

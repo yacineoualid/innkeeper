@@ -70,7 +70,7 @@ Who attacks: a customer who uploads an archive, or someone who controls the sour
 
 | Threat | Mitigation | Test |
 |---|---|---|
-| Somebody puts an archive of theirs into the folder | Only root can write or read there. Customers cannot upload one yet | `move.sh` (`move-plant`: the folder is root's, with mode 700) |
+| Somebody puts an archive of theirs into the folder | Only root can write or read there. What customers upload lies in [another one](#when-customers-bring-archives) | `move.sh` (`move-plant`: the folder is root's, with mode 700) |
 | Somebody without the right for it brings accounts here | All of it needs `nodes.manage`, which owners and administrators have. No key of a program can have it | `TestStrangers` and the tests beside it in `internal/corecmd`, which go through every method |
 | A file is written outside the home, or as another user | The unpacker runs in the project's cage, and opens every path below its folder only (`os.Root`). The folder is a new, hidden one in the home. Set-ID bits, devices and pipes are left out | `TestUnpackForeign`, `TestMoveFails`, `move.sh` (`move-hostile`) |
 | A link leads out of the home | Links are taken over as links. The edge and Apache do not follow one that leads out ([ADR-0017](../adr/0017-web-server-file-access.md)), and the agent never opens one | `move.sh` (`move-hostile`: links to `/etc/passwd` and to another project's home) |
@@ -93,6 +93,25 @@ Who attacks: a customer who uploads an archive, or someone who controls the sour
 | Changing names of databases in the settings of a site breaks something else in it | Only whole names that begin with the account's change, only in files that have a database user with its password, and never where the password is such a name itself. The report lists the files, and the names that were not found | `TestNamesInSettings`, `TestRename`, `TestNames` |
 | A huge archive fills the disk or the memory | Nothing is unpacked twice, and nothing outside the project, whose disk limit holds. The room is looked at before. Metadata has the limits above | `TestMoveFails` |
 | Two moves at once, or a restart in between, mix things up | One move at a time on each server, and one for each project. One that was cut short begins anew, with an empty project | `TestMoveGoesOn`, `TestMoveFails` |
+
+## When customers bring archives
+
+A customer uploads the archive of their old host, and it fills an empty project of theirs ([guide](../admin/moving-here.md#8-customers-bring-their-sites-themselves), [ADR-0066](../adr/0066-bringing-ones-own-site.md)). All of the above holds. What is new: whoever wrote the archive may be anybody who has ordered here, and nobody of the staff looks at it.
+
+| Threat | Mitigation | Test |
+|---|---|---|
+| Somebody fills or empties the project of another customer | Every call names a project, and needs the right to remove it there. Guests and programs do not have it | `TestStrangers` and the tests beside it in `internal/corecmd` |
+| Somebody puts another archive in the place of one that was looked into | It lies where only root gets at it, not in the project. After the last part, nothing can be written to it any more | `TestUpload`, `move.sh` (`bring-here`) |
+| The name of a file leads somewhere else | The file is called by an ID that the control plane makes. Its name is only shown | `TestUpload` |
+| Uploads fill the disk | At most what the plan has in space, and 50 GB. A tenth of the disk stays free. One archive at a time for each customer, and five in a day. One that nothing comes of goes after 14 days | `TestUpload`, `TestBringingBounds` |
+| Many bring large archives at the same time, and the server has time for nothing else | One look and one project at a time on each server. What reads has one processor and 1 GB of memory | `TestStaffFirst` |
+| An archive has more than the project may have, or what a plan does not allow | It goes through the doors of the panel, with the limits of that project. What a door refuses stays behind, and the page says so | `TestBringingBounds`, `TestBring` |
+| An archive says that the old site is at an address inside, such as that of the control plane or of the cloud's metadata, and we fetch it from there | Nobody asks the archive. Innkeeper asks the DNS where the domain leads, and the agent connects to public addresses only | `TestBring`, and `TestComparisonsOfArchives` in `internal/agent` |
+| Somebody tries domains, to learn who is a customer here | They read that somebody has it, and not who. Whoever adds a domain to a site reads the same. Five archives in a day bound how many they can try | `TestBroughtDomains` |
+| Somebody claims a domain by bringing an archive that has it | It counts as if they had entered it: it is theirs once it leads here. One that leads here already needs a [proof](threat-note-strangers.md) | `TestBring`, `TestLeftDomain` |
+| An upload takes all calls that a person has, or somebody uses its way for more calls | Its parts do not count as calls. Each has to name an upload that is open in that project | `TestBring`, `TestStrangers` |
+| The PHP of one customer reads the names that others had on their old server | A home at an old place, such as `/home2/anna`, is shown in the sandbox of its own project only, below an empty folder of that. Nothing of it is on the server's disk | `TestSyncMovedSite`, `move.sh` (`bring-emptied`) |
+| The passwords in an archive lie around | It is deleted seven days after going live, or at once with a click | `TestBring`, `move.sh` (`bring-gone`) |
 
 ## From a running server
 

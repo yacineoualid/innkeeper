@@ -3,11 +3,12 @@
 // Command cpmove makes up archives of cPanel accounts, for the server checks
 // (docs/testing.md). Nobody of the project has cPanel (ADR-0059).
 //
-//	cpmove account FILE NAME DOMAIN [SSH-KEY-FILE] [POSTGRESQL-DUMP]
+//	cpmove account FILE NAME DOMAIN [SSH-KEY-FILE] [POSTGRESQL-DUMP] [MEGABYTES]
 //	    an account as hosts have them, whose home was /home2/NAME: a site that
 //	    needs its database and has paths in its settings, a second domain in a
 //	    folder of its own, a subdomain inside the first, a folder with a password,
-//	    old programs, a job, an SSH key, mail, and a database of PostgreSQL
+//	    old programs, a job, an SSH key, mail, and a database of PostgreSQL. With MEGABYTES,
+//	    it has a file of that size that no program makes smaller
 //	cpmove hostile FILE NAME DOMAIN OTHER OTHERS-DOMAIN MARK
 //	    an account whose owner wants what is the server's, and what OTHER has.
 //	    What it does where it should not makes files that begin with MARK
@@ -27,6 +28,7 @@ import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
+	"crypto/rand"
 	"crypto/sha1" //nolint:gosec // one of Apache's own kinds of hash for passwords
 	"encoding/base64"
 	"errors"
@@ -62,7 +64,7 @@ func run(args []string) error {
 	var a cpmovetest.Account
 	var more []tar.Header
 	switch {
-	case kind == "account" && len(rest) <= 3:
+	case kind == "account" && len(rest) <= 4:
 		var err error
 		if a, err = account(name, rest); err != nil {
 			return err
@@ -168,6 +170,15 @@ func account(name string, rest []string) (cpmovetest.Account, error) {
 			return a, err
 		}
 		a.Files["psql/"+name+"_stats.tar"] = string(dump)
+	}
+	if len(rest) > 3 {
+		n, err := strconv.Atoi(rest[3])
+		if err != nil {
+			return a, err
+		}
+		large := make([]byte, n<<20)
+		_, _ = rand.Read(large) // it never fails
+		a.Files["homedir/large.bin"] = string(large)
 	}
 	return a, nil
 }

@@ -38,6 +38,8 @@ const (
 	SiteBegins_SITE_BEGINS_WORD_PRESS  SiteBegins = 1
 	// With a page that says that it is there.
 	SiteBegins_SITE_BEGINS_EMPTY SiteBegins = 2
+	// Empty, too, until they bring the website that they have somewhere else.
+	SiteBegins_SITE_BEGINS_BRING SiteBegins = 3
 )
 
 // Enum value maps for SiteBegins.
@@ -46,11 +48,13 @@ var (
 		0: "SITE_BEGINS_UNSPECIFIED",
 		1: "SITE_BEGINS_WORD_PRESS",
 		2: "SITE_BEGINS_EMPTY",
+		3: "SITE_BEGINS_BRING",
 	}
 	SiteBegins_value = map[string]int32{
 		"SITE_BEGINS_UNSPECIFIED": 0,
 		"SITE_BEGINS_WORD_PRESS":  1,
 		"SITE_BEGINS_EMPTY":       2,
+		"SITE_BEGINS_BRING":       3,
 	}
 )
 
@@ -860,8 +864,10 @@ type Goods struct {
 	Limits []*v11.Limit `protobuf:"bytes,5,rep,name=limits,proto3" json:"limits,omitempty"`
 	Offers []*Offer     `protobuf:"bytes,6,rep,name=offers,proto3" json:"offers,omitempty"`
 	// Its order makes a site, and that can begin with WordPress.
-	Site          bool `protobuf:"varint,7,opt,name=site,proto3" json:"site,omitempty"`
-	WordPress     bool `protobuf:"varint,8,opt,name=word_press,json=wordPress,proto3" json:"word_press,omitempty"`
+	Site      bool `protobuf:"varint,7,opt,name=site,proto3" json:"site,omitempty"`
+	WordPress bool `protobuf:"varint,8,opt,name=word_press,json=wordPress,proto3" json:"word_press,omitempty"`
+	// They can bring a website that they have somewhere else (ADR-0066).
+	Bring         bool `protobuf:"varint,9,opt,name=bring,proto3" json:"bring,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -948,6 +954,13 @@ func (x *Goods) GetSite() bool {
 func (x *Goods) GetWordPress() bool {
 	if x != nil {
 		return x.WordPress
+	}
+	return false
+}
+
+func (x *Goods) GetBring() bool {
+	if x != nil {
+		return x.Bring
 	}
 	return false
 }
@@ -2308,7 +2321,9 @@ type OrderedSite struct {
 	// The site did not get the domain. The staff know why.
 	DomainLeftOut bool `protobuf:"varint,6,opt,name=domain_left_out,json=domainLeftOut,proto3" json:"domain_left_out,omitempty"`
 	// It takes longer than usual. The staff know of it.
-	Late          bool `protobuf:"varint,7,opt,name=late,proto3" json:"late,omitempty"`
+	Late bool `protobuf:"varint,7,opt,name=late,proto3" json:"late,omitempty"`
+	// Once it is ready, and they bring their website: the project for it.
+	ProjectId     string `protobuf:"bytes,8,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2390,6 +2405,13 @@ func (x *OrderedSite) GetLate() bool {
 		return x.Late
 	}
 	return false
+}
+
+func (x *OrderedSite) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
 }
 
 type DomainRecord struct {
@@ -2496,7 +2518,7 @@ const file_innkeeper_shop_v1_shop_proto_rawDesc = "" +
 	"\x18ListDomainPricesResponse\x126\n" +
 	"\x06prices\x18\x01 \x03(\v2\x1e.innkeeper.shop.v1.DomainPriceR\x06prices\x12\x1d\n" +
 	"\n" +
-	"rights_url\x18\x02 \x01(\tR\trightsUrl\"\xa8\x02\n" +
+	"rights_url\x18\x02 \x01(\tR\trightsUrl\"\xbe\x02\n" +
 	"\x05Goods\x12\x1d\n" +
 	"\n" +
 	"product_id\x18\x01 \x01(\tR\tproductId\x123\n" +
@@ -2507,7 +2529,8 @@ const file_innkeeper_shop_v1_shop_proto_rawDesc = "" +
 	"\x06offers\x18\x06 \x03(\v2\x18.innkeeper.shop.v1.OfferR\x06offers\x12\x12\n" +
 	"\x04site\x18\a \x01(\bR\x04site\x12\x1d\n" +
 	"\n" +
-	"word_press\x18\b \x01(\bR\twordPress\"\xef\x01\n" +
+	"word_press\x18\b \x01(\bR\twordPress\x12\x14\n" +
+	"\x05bring\x18\t \x01(\bR\x05bring\"\xef\x01\n" +
 	"\x05Offer\x12\x19\n" +
 	"\bprice_id\x18\x01 \x01(\tR\apriceId\x122\n" +
 	"\x06period\x18\x02 \x01(\x0e2\x1a.innkeeper.sales.v1.PeriodR\x06period\x12-\n" +
@@ -2617,7 +2640,7 @@ const file_innkeeper_shop_v1_shop_proto_rawDesc = "" +
 	"\x12OpenAccountRequest\x12\x14\n" +
 	"\x05token\x18\x01 \x01(\tR\x05token\"'\n" +
 	"\x13OpenAccountResponse\x12\x10\n" +
-	"\x03url\x18\x01 \x01(\tR\x03url\"\x9e\x02\n" +
+	"\x03url\x18\x01 \x01(\tR\x03url\"\xbd\x02\n" +
 	"\vOrderedSite\x125\n" +
 	"\x06begins\x18\x01 \x01(\x0e2\x1d.innkeeper.shop.v1.SiteBeginsR\x06begins\x12/\n" +
 	"\x04step\x18\x02 \x01(\x0e2\x1b.innkeeper.shop.v1.SiteStepR\x04step\x12\x18\n" +
@@ -2625,16 +2648,19 @@ const file_innkeeper_shop_v1_shop_proto_rawDesc = "" +
 	"\x06domain\x18\x04 \x01(\tR\x06domain\x129\n" +
 	"\arecords\x18\x05 \x03(\v2\x1f.innkeeper.shop.v1.DomainRecordR\arecords\x12&\n" +
 	"\x0fdomain_left_out\x18\x06 \x01(\bR\rdomainLeftOut\x12\x12\n" +
-	"\x04late\x18\a \x01(\bR\x04late\"L\n" +
+	"\x04late\x18\a \x01(\bR\x04late\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\b \x01(\tR\tprojectId\"L\n" +
 	"\fDomainRecord\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04type\x18\x02 \x01(\tR\x04type\x12\x14\n" +
-	"\x05value\x18\x03 \x01(\tR\x05value*\\\n" +
+	"\x05value\x18\x03 \x01(\tR\x05value*s\n" +
 	"\n" +
 	"SiteBegins\x12\x1b\n" +
 	"\x17SITE_BEGINS_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16SITE_BEGINS_WORD_PRESS\x10\x01\x12\x15\n" +
-	"\x11SITE_BEGINS_EMPTY\x10\x02*\x8e\x01\n" +
+	"\x11SITE_BEGINS_EMPTY\x10\x02\x12\x15\n" +
+	"\x11SITE_BEGINS_BRING\x10\x03*\x8e\x01\n" +
 	"\vConsentKind\x12\x1c\n" +
 	"\x18CONSENT_KIND_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12CONSENT_KIND_TERMS\x10\x01\x12\x16\n" +

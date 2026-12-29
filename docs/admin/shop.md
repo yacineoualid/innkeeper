@@ -49,7 +49,7 @@ For example: `https://panel.example.com/store/order/PRODUCT?language=en&period=y
 
 - **The products that are on sale**, with what is in them, the price, the fee at the beginning, and what a longer period costs by the month. Prices have the tax that a consumer in your country pays, except in countries where shops show prices without it.
 - **One page to order**: how often it is paid, how their site begins, who they are, how they pay, and the sum. No account and no password. Somebody who orders for a firm enters its name and VAT number, and the sum follows [the taxes](taxes.md) of who they are and where.
-- **How their site begins**: with WordPress, or empty. WordPress is offered if the [plan](plans.md) has room for it.
+- **How their site begins**: with WordPress, with the website that they have, or empty. WordPress is offered if the [plan](plans.md) has room for it. The second is for those who come from a host with cPanel: they [bring their site themselves](moving-here.md#8-customers-bring-their-sites-themselves), if you let them.
 - **Their domain**: one that they have, a new one if you [sell domains](selling-domains.md#in-the-shop-together-with-hosting), or none for now.
 - **Right above the button**, all that they agree to: what it is, what it costs now and later, that it renews by itself, and how it ends. The law of the EU wants it there, with a button that says *Order with obligation to pay*.
 - **Your texts** at the foot of each page, and a way to [cancel](renewals.md) and to [withdraw](#withdrawing).
@@ -80,6 +80,8 @@ After the order, the page shows what is being made, step by step: their place on
 | **WordPress** | In the language of the order, with the newest version. They sign in to it from their panel, and get no password for it |
 | **The address** | One [below your domain](setup-and-settings.md#addresses-for-new-sites), until theirs leads here |
 | **Their domain** | If it leads to the server already, they have to [show that it is theirs](customers.md#whose-domain-it-is): the page and the email have the record for it. If not, the page and the email say what they have to enter in the DNS of their domain. An empty site answers there as soon as that is done. WordPress has its address in its content, so they move it with one click [in the panel](wordpress.md) |
+
+**Whoever brings a website** gets an empty site at first. The page and the email then lead to the page of the project where they bring it, and say to leave the domain as it is until the site is here.
 
 A domain that another project has already is left out, and you hear of it: the site is there without it.
 
