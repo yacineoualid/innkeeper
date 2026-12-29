@@ -364,6 +364,18 @@ func TestGiveUpBringing(t *testing.T) {
 	if got := b.read(nil); got.GetState() != 0 || got.GetArchive() != nil || len(got.GetInTheWay()) != 0 || len(b.uploads) != 0 {
 		t.Errorf("%v", got)
 	}
+	// A project without any site gets none afterwards.
+	b.exec(`UPDATE sites SET removed_at = now() WHERE removed_at IS NULL`)
+	b.exec(`DELETE FROM site_domains`)
+	b.result = nil
+	b.uploaded()
+	b.filled(nil)
+	b.asked, b.result = nil, nil
+	giveUp()
+	b.steps(1)
+	b.result = &agentv1.MoveResult{}
+	b.steps(2)
+	b.is("sites of a project that had none", `SELECT count(*)::text FROM sites WHERE removed_at IS NULL`, "0")
 	// So it can begin anew.
 	b.result = nil
 	b.uploaded()

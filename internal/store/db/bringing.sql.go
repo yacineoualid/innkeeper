@@ -259,16 +259,21 @@ func (q *Queries) DropBroughtLook(ctx context.Context, broughtID *uuid.UUID) (in
 }
 
 const firstSiteOf = `-- name: FirstSiteOf :one
-SELECT COALESCE((SELECT d.name FROM site_domains d JOIN sites s ON s.id = d.site_id WHERE s.account_id = $1 AND s.removed_at IS NULL AND d.redirect_to IS NULL
+SELECT EXISTS (SELECT 1 FROM sites s WHERE s.account_id = $1 AND s.removed_at IS NULL) AS there, COALESCE((SELECT d.name FROM site_domains d JOIN sites s ON s.id = d.site_id WHERE s.account_id = $1 AND s.removed_at IS NULL AND d.redirect_to IS NULL
     ORDER BY d.is_primary DESC, d.name LIMIT 1), '')::text AS domain
 `
 
-// The main domain of a project's only site; empty if it has none.
-func (q *Queries) FirstSiteOf(ctx context.Context, accountID uuid.UUID) (string, error) {
+type FirstSiteOfRow struct {
+	There  bool
+	Domain string
+}
+
+// Whether a project has a site, and the main domain of the only one; empty if that has none.
+func (q *Queries) FirstSiteOf(ctx context.Context, accountID uuid.UUID) (FirstSiteOfRow, error) {
 	row := q.db.QueryRow(ctx, firstSiteOf, accountID)
-	var domain string
-	err := row.Scan(&domain)
-	return domain, err
+	var i FirstSiteOfRow
+	err := row.Scan(&i.There, &i.Domain)
+	return i, err
 }
 
 const forgetBrought = `-- name: ForgetBrought :exec
@@ -481,7 +486,7 @@ UPDATE moves SET had_domain = $1 WHERE id = $2
 `
 
 type SetHadDomainParams struct {
-	HadDomain string
+	HadDomain *string
 	ID        uuid.UUID
 }
 

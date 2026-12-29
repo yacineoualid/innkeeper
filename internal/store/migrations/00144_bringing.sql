@@ -33,8 +33,9 @@ ALTER TABLE moves
     ADD COLUMN into_id uuid REFERENCES hosting_accounts ON DELETE CASCADE,
     -- Somebody gave it up, and the project is being emptied.
     ADD COLUMN giving_up boolean NOT NULL DEFAULT false,
-    -- The domain of the site that the project had before, for that case.
-    ADD COLUMN had_domain text NOT NULL DEFAULT '';
+    -- For that case, the domain of the site that the project had before: empty for one without a
+    -- domain, and NULL if there was no site.
+    ADD COLUMN had_domain text;
 CREATE UNIQUE INDEX moves_brought ON moves (brought_id) WHERE brought_id IS NOT NULL;
 
 -- Whether they may. Without a row, they may.

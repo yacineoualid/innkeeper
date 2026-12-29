@@ -110,31 +110,35 @@ func (s *Service) ClaimFor(ctx context.Context, a db.HostingAccount, what *plan.
 
 // Fill makes in an empty project what an account has. The project is held until
 // ReleaseProject, as the data is still to come. hadDomain is what the site was called that gave
-// way. What a door refuses is in Changes, and does not hold up the rest.
-func (s *Service) Fill(ctx context.Context, tx pgx.Tx, q *db.Queries, f Filling) (out Arrived, hadDomain string, err error) {
+// way: empty for one without a domain, and nil if there was no site. What a door refuses is in Changes, and does not hold up the rest.
+func (s *Service) Fill(ctx context.Context, tx pgx.Tx, q *db.Queries, f Filling) (out Arrived, hadDomain *string, err error) {
 	w, a, now := f.What, f.Project, s.cfg.Now()
 	if err := w.Check(); err != nil {
-		return out, "", connect.NewError(connect.CodeFailedPrecondition, err.Error())
+		return out, nil, connect.NewError(connect.CodeFailedPrecondition, err.Error())
 	}
 	if err := account.CheckOldHome(a.Name, w.OldHome); err != nil {
-		return out, "", connect.NewError(connect.CodeInvalidArgument, err.Error())
+		return out, nil, connect.NewError(connect.CodeInvalidArgument, err.Error())
 	}
 	way, err := InTheWay(ctx, q, a.ID)
 	if err != nil {
-		return out, "", err
+		return out, nil, err
 	}
 	if len(way) > 0 {
-		return out, "", ErrInTheWay(way)
+		return out, nil, ErrInTheWay(way)
 	}
-	if hadDomain, err = q.FirstSiteOf(ctx, a.ID); err != nil {
-		return out, "", err
+	first, err := q.FirstSiteOf(ctx, a.ID)
+	if err != nil {
+		return out, nil, err
+	}
+	if first.There {
+		hadDomain = &first.Domain
 	}
 	if err := s.removeSites(ctx, tx, q, a.ID, f.By, f.IP, now); err != nil {
-		return out, "", err
+		return out, nil, err
 	}
 	// Before anything of it is there, so that its server never sees it without.
 	if err := s.HoldProject(ctx, q, a.ID); err != nil {
-		return out, "", err
+		return out, nil, err
 	}
 	// It is not known here whether it was suspended there, and nobody's business.
 	what := *w
@@ -226,16 +230,16 @@ func (s *Service) Unfill(ctx context.Context, tx pgx.Tx, q *db.Queries, f Fillin
 }
 
 // Renew lets a project go that was emptied, with a site as it began with, for the domain that it
-// had.
-func (s *Service) Renew(ctx context.Context, tx pgx.Tx, q *db.Queries, a db.HostingAccount, domain string) error {
+// had. Without one, it had no site, and gets none.
+func (s *Service) Renew(ctx context.Context, tx pgx.Tx, q *db.Queries, a db.HostingAccount, domain *string) error {
 	now := s.cfg.Now()
-	if _, err := s.ReleaseProject(ctx, tx, q, a.ID); err != nil {
+	if _, err := s.ReleaseProject(ctx, tx, q, a.ID); err != nil || domain == nil {
 		return err
 	}
 	var domains []newDomain
-	if domain != "" {
+	if *domain != "" {
 		var err error
-		if domains, _, err = s.orderedDomains(ctx, q, a, domain, true); err != nil {
+		if domains, _, err = s.orderedDomains(ctx, q, a, *domain, true); err != nil {
 			return err
 		}
 	}
