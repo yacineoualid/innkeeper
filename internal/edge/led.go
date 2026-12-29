@@ -3,6 +3,7 @@
 package edge
 
 import (
+	"net"
 	"net/http"
 	"net/netip"
 	"slices"
@@ -16,6 +17,23 @@ import (
 
 // forwardedFor is where a server that passes a request on writes whom it has it from.
 const forwardedFor = "X-Forwarded-For"
+
+// leads reports whether an old server passes a request on, for a site that it leads here.
+func (h *Handler) leads(r *http.Request) bool {
+	_, s := h.app.sh.table.lookup(r.Host)
+	if s == nil {
+		return false
+	}
+	_, led := ledBy(r, s.via)
+	return led
+}
+
+func withoutPort(host string) string {
+	if name, _, err := net.SplitHostPort(host); err == nil {
+		return name
+	}
+	return host
+}
 
 // ledBy returns the request as its visitor made it, if one of these addresses of an old server
 // passed it on; led is false for any other. Only the last entry counts, which the old server

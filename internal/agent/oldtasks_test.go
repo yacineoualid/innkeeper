@@ -4,6 +4,7 @@ package agent
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -18,6 +19,7 @@ import (
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
+	"github.com/yacineoualid/innkeeper/internal/migrate/comparison"
 	"github.com/yacineoualid/innkeeper/internal/migrate/cpmovetest"
 	"github.com/yacineoualid/innkeeper/internal/migrate/oldserver"
 	"github.com/yacineoualid/innkeeper/internal/migrate/oldservertest"
@@ -30,31 +32,40 @@ type taskBed struct {
 	w  *oldservertest.World
 	at *agentv1.OldServer
 	n  int
-	// away has our web server show somebody else's.
-	away bool
+	// away has our web server show somebody else's, and broken is a site with an error.
+	away   bool
+	broken string
 }
 
 func newTaskBed(t *testing.T, web oldservertest.Web) *taskBed {
 	t.Helper()
 	b := &taskBed{}
 	answer := func(host, question string) string { return "answer of " + host + " to " + question }
-	now := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == edgeapi.HerePath && !b.away {
+	new := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == edgeapi.HerePath && !b.away:
 			_, _ = io.WriteString(w, answer(r.Host, r.URL.Query().Get(edgeapi.HereQuestion)))
-			return
+		case r.Header.Get(edgeapi.CompareHeader) != "" && r.Host == b.broken:
+			w.WriteHeader(http.StatusBadGateway)
+		default:
+			_, _ = io.WriteString(w, "the new server")
 		}
-		_, _ = io.WriteString(w, "the new server")
-	}))
-	t.Cleanup(now.Close)
-	port := now.Listener.Addr().(*net.TCPAddr).Port //nolint:forcetypeassert // it is TCP
-	web.Port = port
+	})
+	secure, plain := httptest.NewTLSServer(new), httptest.NewServer(new)
+	t.Cleanup(secure.Close)
+	t.Cleanup(plain.Close)
+	ports := [2]uint16{netip.MustParseAddrPort(secure.Listener.Addr().String()).Port(), netip.MustParseAddrPort(plain.Listener.Addr().String()).Port()}
+	web.Port, web.PlainPort = int(ports[0]), int(ports[1])
 	b.w = &oldservertest.World{Dir: t.TempDir(), Accounts: []cpmovetest.Account{anna()}, Web: web}
 	b.w.Apache(t)
 	b.oldBed = newOldBedOf(t, b.w)
 	b.w.StartWeb(t)
 	b.at = b.connected()
 	b.o = newOldTasks(b.oldBed.o)
-	b.o.web, b.o.port, b.o.settle, b.o.patience = [2]string{portOf(t, b.w.Web.HTTPS), portOf(t, b.w.Web.HTTP)}, uint16(port), 0, 5*time.Second //nolint:gosec // a port
+	b.o.web, b.o.ports, b.o.settle, b.o.patience = [2]string{portOf(t, b.w.Web.HTTPS), portOf(t, b.w.Web.HTTP)}, ports, 0, 5*time.Second
+	b.o.ours = func(context.Context) (comparison.Server, func(string) bool, error) {
+		return comparison.Server{HTTPS: secure.Listener.Addr().String(), Header: map[string]string{edgeapi.CompareHeader: "1"}, Name: func(string) string { return "example.com" }}, nil, nil
+	}
 	b.o.here = func(_ context.Context, host, question string) (string, error) { return answer(host, question), nil }
 	b.o.begin(t.Context())
 	return b
@@ -161,6 +172,41 @@ func TestOldTasks(t *testing.T) {
 		return nil
 	}); err != nil {
 		t.Errorf("the old site is not back: %s", b.sees())
+	}
+}
+
+// The last copy is worth something only if nobody could write over there meanwhile, and the
+// old site ends only if the new one works.
+func TestOldTasksPauseHolds(t *testing.T) {
+	b := newTaskBed(t, oldservertest.Web{})
+	b.o.patience = time.Second
+	still := func(answer ...string) string {
+		q := pauseOf(time.Hour)
+		q.GetPause().Still, q.GetPause().Answer = true, answer
+		return b.do(q).GetProblem()
+	}
+	cron := filepath.Join(b.w.Dir, "var/spool/cron/anna")
+	if err := errors.Join(os.MkdirAll(filepath.Dir(cron), 0o755), os.WriteFile(cron, []byte("#innkeeper# * * * * * x\n"), 0o600)); err != nil { //nolint:gosec // a test's own
+		t.Fatal(err)
+	}
+	if got := still(); !strings.Contains(got, "the pause on the old server had ended") {
+		t.Errorf("without a pause: %q", got)
+	}
+	if c, _ := os.ReadFile(cron); string(c) != "* * * * * x\n" || strings.Contains(b.sees(), oldserver.PausedMark) { //nolint:gosec // as above
+		t.Errorf("the account does not go on: %q", c)
+	}
+	if got := b.do(pauseOf(time.Hour)); got.GetProblem() != "" {
+		t.Fatal(got.GetProblem())
+	}
+	if got := still("example.com", "example.net"); got != "" {
+		t.Error(got)
+	}
+	b.broken = "example.net"
+	if got := still("example.com", "example.net"); got != "example.net has an error on this server: it answers with 502." {
+		t.Errorf("%q", got)
+	}
+	if !strings.Contains(b.sees(), oldserver.PausedMark) {
+		t.Error("the pause is over")
 	}
 }
 

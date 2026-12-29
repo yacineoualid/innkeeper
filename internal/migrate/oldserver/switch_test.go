@@ -31,7 +31,7 @@ type switching struct {
 	w      *oldservertest.World
 	server *oldservertest.Server
 	conn   *oldserver.Conn
-	to     netip.AddrPort
+	to     oldserver.Here
 }
 
 func newSwitching(t *testing.T, web oldservertest.Web) *switching {
@@ -41,16 +41,19 @@ func newSwitching(t *testing.T, web oldservertest.Web) *switching {
 		User: "shop", Domain: "shop.example", Addons: []string{"second.example"}, Subs: []string{"blog"}, Owner: "root", PHP: "ea-php82", Contact: "x@else.example",
 	}
 	other := cpmovetest.Account{User: "other", Domain: "other.example", Owner: "root", PHP: "ea-php82", Contact: "x@else.example"}
-	now := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	new := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == oldserver.HerePath {
 			_, _ = io.WriteString(w, "here")
 			return
 		}
-		_, _ = fmt.Fprintf(w, "the new server: %s %s %s for %s", r.Method, r.Host, r.RequestURI, r.Header.Get("X-Forwarded-For"))
-	}))
-	t.Cleanup(now.Close)
-	s.to = netip.MustParseAddrPort(now.Listener.Addr().String())
-	web.Port = int(s.to.Port())
+		_, _ = fmt.Fprintf(w, "the new server: %s %s %s for %s, encrypted: %t", r.Method, r.Host, r.RequestURI, r.Header.Get("X-Forwarded-For"), r.TLS != nil)
+	})
+	secure, plain := httptest.NewTLSServer(new), httptest.NewServer(new)
+	t.Cleanup(secure.Close)
+	t.Cleanup(plain.Close)
+	at443, at80 := netip.MustParseAddrPort(secure.Listener.Addr().String()), netip.MustParseAddrPort(plain.Listener.Addr().String())
+	s.to = oldserver.Here{Address: at443.Addr(), HTTPS: at443.Port(), HTTP: at80.Port()}
+	web.Port, web.PlainPort = int(at443.Port()), int(at80.Port())
 	s.w = &oldservertest.World{Dir: t.TempDir(), Accounts: []cpmovetest.Account{shop, other}, Web: web}
 	s.w.Apache(t)
 	if err := s.w.Plant(); err != nil {
@@ -214,8 +217,8 @@ func TestLeadWeb(t *testing.T) {
 				t.Fatalf("%q, %v", way, err)
 			}
 			for host := range allSites {
-				s.sees("https://"+host+"/a%2Fb/?x=%20", "200 the new server: GET "+host+" /a%2Fb/?x=%20 for 127.0.0.1")
-				s.sees("http://"+host+"/", "200 the new server: GET "+host+" / for 127.0.0.1")
+				s.sees("https://"+host+"/a%2Fb/?x=%20", "200 the new server: GET "+host+" /a%2Fb/?x=%20 for 127.0.0.1, encrypted: true")
+				s.sees("http://"+host+"/", "200 the new server: GET "+host+" / for 127.0.0.1, encrypted: false")
 			}
 			close(over)
 			if n := <-old; n > 0 {

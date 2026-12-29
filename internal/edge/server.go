@@ -212,6 +212,21 @@ func CaddyConfig(c Config) ([]byte, error) {
 	if err := c.check(); err != nil {
 		return nil, err
 	}
+	listen := func(port int) []string { return []string{net.JoinHostPort(c.Bind, strconv.Itoa(port))} }
+	routes := func(plain bool) []any {
+		return []any{map[string]any{
+			"handle": []any{
+				map[string]any{"handler": "innkeeper_route", "max_hold": c.MaxHold.String(), "max_wait": c.MaxWait.String(), "plain": plain},
+				map[string]any{
+					"handler":           "reverse_proxy",
+					"dynamic_upstreams": map[string]any{"source": "innkeeper"},
+					// A backend that does not compress is close by, and the edge
+					// does it (compressor).
+					"transport": map[string]any{"protocol": "innkeeper", "compression": false},
+				},
+			},
+		}}
+	}
 	apps := map[string]any{
 		"innkeeper": map[string]any{
 			"control": c.Control, "state": c.State, "settings": c.Settings, "storage": c.Storage,
@@ -223,21 +238,14 @@ func CaddyConfig(c Config) ([]byte, error) {
 			"grace_period": gracePeriod.String(),
 			"servers": map[string]any{
 				"edge": map[string]any{
-					"listen": []string{net.JoinHostPort(c.Bind, strconv.Itoa(c.HTTPSPort))},
-					"routes": []any{map[string]any{
-						"handle": []any{
-							map[string]any{"handler": "innkeeper_route", "max_hold": c.MaxHold.String(), "max_wait": c.MaxWait.String()},
-							map[string]any{
-								"handler":           "reverse_proxy",
-								"dynamic_upstreams": map[string]any{"source": "innkeeper"},
-								// A backend that does not compress is close by, and the edge
-								// does it (compressor).
-								"transport": map[string]any{"protocol": "innkeeper", "compression": false},
-							},
-						},
-					}},
+					"listen":                  listen(c.HTTPSPort),
+					"routes":                  routes(false),
 					"tls_connection_policies": []any{map[string]any{}},
+					// The other server does that.
+					"automatic_https": map[string]any{"disable_redirects": true},
 				},
+				// It answers challenges for certificates, too, before anything else.
+				"plain": map[string]any{"listen": listen(c.HTTPPort), "routes": routes(true)},
 			},
 		},
 		"tls": c.tls(),

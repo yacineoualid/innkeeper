@@ -154,4 +154,5 @@ UPDATE hosting_accounts SET led_from = @led_from::inet[], updated_at = @now WHER
 UPDATE sites SET generation = generation + 1, updated_at = @now WHERE account_id = @account_id AND removed_at IS NULL RETURNING id;
 
 -- name: PlaceMailDomainsAgain :many
-UPDATE mail_domains SET generation = generation + 1, updated_at = @now WHERE account_id = @account_id AND removed_at IS NULL RETURNING id;
+-- Those that are named are led on.
+UPDATE mail_domains SET led = name = ANY (@led::text[]), generation = generation + 1, updated_at = @now WHERE account_id = @account_id AND removed_at IS NULL RETURNING id;

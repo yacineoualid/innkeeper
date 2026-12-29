@@ -780,7 +780,9 @@ type Move struct {
 	// When its data was fetched last.
 	FetchedAt *timestamppb.Timestamp `protobuf:"bytes,21,opt,name=fetched_at,json=fetchedAt,proto3" json:"fetched_at,omitempty"`
 	// How it compares with the account that it came from; not set if nobody compared.
-	Comparison    *Comparison `protobuf:"bytes,22,opt,name=comparison,proto3" json:"comparison,omitempty"`
+	Comparison *Comparison `protobuf:"bytes,22,opt,name=comparison,proto3" json:"comparison,omitempty"`
+	// How far its switch is (SwitchService); not set if nobody ever wanted one.
+	Switch        *Switch `protobuf:"bytes,23,opt,name=switch,proto3" json:"switch,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -965,6 +967,13 @@ func (x *Move) GetFetchedAt() *timestamppb.Timestamp {
 func (x *Move) GetComparison() *Comparison {
 	if x != nil {
 		return x.Comparison
+	}
+	return nil
+}
+
+func (x *Move) GetSwitch() *Switch {
+	if x != nil {
+		return x.Switch
 	}
 	return nil
 }
@@ -3011,7 +3020,7 @@ var File_innkeeper_moves_v1_moves_proto protoreflect.FileDescriptor
 
 const file_innkeeper_moves_v1_moves_proto_rawDesc = "" +
 	"\n" +
-	"\x1einnkeeper/moves/v1/moves.proto\x12\x12innkeeper.moves.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\"\x12\n" +
+	"\x1einnkeeper/moves/v1/moves.proto\x12\x12innkeeper.moves.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a!innkeeper/moves/v1/switches.proto\x1a\"innkeeper/options/v1/options.proto\"\x12\n" +
 	"\x10ListMovesRequest\"\x7f\n" +
 	"\x11ListMovesResponse\x12:\n" +
 	"\afolders\x18\x01 \x03(\v2 .innkeeper.moves.v1.ServerFolderR\afolders\x12.\n" +
@@ -3029,7 +3038,7 @@ const file_innkeeper_moves_v1_moves_proto_rawDesc = "" +
 	"\vmodified_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"modifiedAt\x12\x16\n" +
 	"\x06folder\x18\x04 \x01(\bR\x06folder\x12\x14\n" +
-	"\x05parts\x18\x05 \x01(\rR\x05parts\"\xc2\x06\n" +
+	"\x05parts\x18\x05 \x01(\rR\x05parts\"\xf6\x06\n" +
 	"\x04Move\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\anode_id\x18\x02 \x01(\tR\x06nodeId\x12\x18\n" +
@@ -3060,7 +3069,8 @@ const file_innkeeper_moves_v1_moves_proto_rawDesc = "" +
 	"fetched_at\x18\x15 \x01(\v2\x1a.google.protobuf.TimestampR\tfetchedAt\x12>\n" +
 	"\n" +
 	"comparison\x18\x16 \x01(\v2\x1e.innkeeper.moves.v1.ComparisonR\n" +
-	"comparison\"K\n" +
+	"comparison\x122\n" +
+	"\x06switch\x18\x17 \x01(\v2\x1a.innkeeper.moves.v1.SwitchR\x06switch\"K\n" +
 	"\x16LookIntoArchiveRequest\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x18\n" +
 	"\aarchive\x18\x02 \x01(\tR\aarchive\"G\n" +
@@ -3341,6 +3351,7 @@ var file_innkeeper_moves_v1_moves_proto_goTypes = []any{
 	(*PageSide)(nil),                 // 42: innkeeper.moves.v1.PageSide
 	(*ComparedMailbox)(nil),          // 43: innkeeper.moves.v1.ComparedMailbox
 	(*timestamppb.Timestamp)(nil),    // 44: google.protobuf.Timestamp
+	(*Switch)(nil),                   // 45: innkeeper.moves.v1.Switch
 }
 var file_innkeeper_moves_v1_moves_proto_depIdxs = []int32{
 	9,  // 0: innkeeper.moves.v1.ListMovesResponse.folders:type_name -> innkeeper.moves.v1.ServerFolder
@@ -3354,65 +3365,66 @@ var file_innkeeper_moves_v1_moves_proto_depIdxs = []int32{
 	44, // 8: innkeeper.moves.v1.Move.live_at:type_name -> google.protobuf.Timestamp
 	44, // 9: innkeeper.moves.v1.Move.fetched_at:type_name -> google.protobuf.Timestamp
 	39, // 10: innkeeper.moves.v1.Move.comparison:type_name -> innkeeper.moves.v1.Comparison
-	11, // 11: innkeeper.moves.v1.LookIntoArchiveResponse.move:type_name -> innkeeper.moves.v1.Move
-	14, // 12: innkeeper.moves.v1.GetMoveRequest.choices:type_name -> innkeeper.moves.v1.MoveChoices
-	11, // 13: innkeeper.moves.v1.GetMoveResponse.move:type_name -> innkeeper.moves.v1.Move
-	14, // 14: innkeeper.moves.v1.GetMoveResponse.choices:type_name -> innkeeper.moves.v1.MoveChoices
-	18, // 15: innkeeper.moves.v1.GetMoveResponse.lines:type_name -> innkeeper.moves.v1.MoveLine
-	19, // 16: innkeeper.moves.v1.GetMoveResponse.report:type_name -> innkeeper.moves.v1.MoveReport
-	19, // 17: innkeeper.moves.v1.GetMoveResponse.again_report:type_name -> innkeeper.moves.v1.MoveReport
-	17, // 18: innkeeper.moves.v1.GetMoveResponse.changes:type_name -> innkeeper.moves.v1.MoveChange
-	40, // 19: innkeeper.moves.v1.GetMoveResponse.compared_sites:type_name -> innkeeper.moves.v1.ComparedSite
-	43, // 20: innkeeper.moves.v1.GetMoveResponse.compared_mailboxes:type_name -> innkeeper.moves.v1.ComparedMailbox
-	1,  // 21: innkeeper.moves.v1.MoveChange.part:type_name -> innkeeper.moves.v1.MovePart
-	3,  // 22: innkeeper.moves.v1.MoveChange.news:type_name -> innkeeper.moves.v1.MoveNews
-	44, // 23: innkeeper.moves.v1.MoveChange.noticed_at:type_name -> google.protobuf.Timestamp
-	1,  // 24: innkeeper.moves.v1.MoveLine.part:type_name -> innkeeper.moves.v1.MovePart
-	2,  // 25: innkeeper.moves.v1.MoveLine.word:type_name -> innkeeper.moves.v1.MoveWord
-	21, // 26: innkeeper.moves.v1.MoveReport.left_out:type_name -> innkeeper.moves.v1.MoveLeftOut
-	22, // 27: innkeeper.moves.v1.MoveReport.databases:type_name -> innkeeper.moves.v1.MoveDatabaseReport
-	23, // 28: innkeeper.moves.v1.MoveReport.users:type_name -> innkeeper.moves.v1.MoveUserReport
-	24, // 29: innkeeper.moves.v1.MoveReport.certificates:type_name -> innkeeper.moves.v1.MoveCertificateReport
-	20, // 30: innkeeper.moves.v1.MoveReport.mailboxes:type_name -> innkeeper.moves.v1.MoveMailboxReport
-	14, // 31: innkeeper.moves.v1.StartMoveRequest.choices:type_name -> innkeeper.moves.v1.MoveChoices
-	11, // 32: innkeeper.moves.v1.StartMoveResponse.move:type_name -> innkeeper.moves.v1.Move
-	11, // 33: innkeeper.moves.v1.TryAgainResponse.move:type_name -> innkeeper.moves.v1.Move
-	11, // 34: innkeeper.moves.v1.GoLiveResponse.move:type_name -> innkeeper.moves.v1.Move
-	4,  // 35: innkeeper.moves.v1.Comparison.state:type_name -> innkeeper.moves.v1.ComparisonState
-	5,  // 36: innkeeper.moves.v1.Comparison.word:type_name -> innkeeper.moves.v1.ComparisonWord
-	44, // 37: innkeeper.moves.v1.Comparison.ended_at:type_name -> google.protobuf.Timestamp
-	44, // 38: innkeeper.moves.v1.Comparison.accepted_at:type_name -> google.protobuf.Timestamp
-	5,  // 39: innkeeper.moves.v1.ComparedSite.word:type_name -> innkeeper.moves.v1.ComparisonWord
-	41, // 40: innkeeper.moves.v1.ComparedSite.pages:type_name -> innkeeper.moves.v1.ComparedPage
-	5,  // 41: innkeeper.moves.v1.ComparedPage.word:type_name -> innkeeper.moves.v1.ComparisonWord
-	6,  // 42: innkeeper.moves.v1.ComparedPage.differences:type_name -> innkeeper.moves.v1.PageDifference
-	42, // 43: innkeeper.moves.v1.ComparedPage.old:type_name -> innkeeper.moves.v1.PageSide
-	42, // 44: innkeeper.moves.v1.ComparedPage.here:type_name -> innkeeper.moves.v1.PageSide
-	7,  // 45: innkeeper.moves.v1.MoveService.ListMoves:input_type -> innkeeper.moves.v1.ListMovesRequest
-	12, // 46: innkeeper.moves.v1.MoveService.LookIntoArchive:input_type -> innkeeper.moves.v1.LookIntoArchiveRequest
-	15, // 47: innkeeper.moves.v1.MoveService.GetMove:input_type -> innkeeper.moves.v1.GetMoveRequest
-	25, // 48: innkeeper.moves.v1.MoveService.StartMove:input_type -> innkeeper.moves.v1.StartMoveRequest
-	27, // 49: innkeeper.moves.v1.MoveService.TryAgain:input_type -> innkeeper.moves.v1.TryAgainRequest
-	29, // 50: innkeeper.moves.v1.MoveService.GiveUp:input_type -> innkeeper.moves.v1.GiveUpRequest
-	31, // 51: innkeeper.moves.v1.MoveService.GoLive:input_type -> innkeeper.moves.v1.GoLiveRequest
-	33, // 52: innkeeper.moves.v1.MoveService.DeleteArchive:input_type -> innkeeper.moves.v1.DeleteArchiveRequest
-	35, // 53: innkeeper.moves.v1.MoveService.CompareMoves:input_type -> innkeeper.moves.v1.CompareMovesRequest
-	37, // 54: innkeeper.moves.v1.MoveService.AcceptComparison:input_type -> innkeeper.moves.v1.AcceptComparisonRequest
-	8,  // 55: innkeeper.moves.v1.MoveService.ListMoves:output_type -> innkeeper.moves.v1.ListMovesResponse
-	13, // 56: innkeeper.moves.v1.MoveService.LookIntoArchive:output_type -> innkeeper.moves.v1.LookIntoArchiveResponse
-	16, // 57: innkeeper.moves.v1.MoveService.GetMove:output_type -> innkeeper.moves.v1.GetMoveResponse
-	26, // 58: innkeeper.moves.v1.MoveService.StartMove:output_type -> innkeeper.moves.v1.StartMoveResponse
-	28, // 59: innkeeper.moves.v1.MoveService.TryAgain:output_type -> innkeeper.moves.v1.TryAgainResponse
-	30, // 60: innkeeper.moves.v1.MoveService.GiveUp:output_type -> innkeeper.moves.v1.GiveUpResponse
-	32, // 61: innkeeper.moves.v1.MoveService.GoLive:output_type -> innkeeper.moves.v1.GoLiveResponse
-	34, // 62: innkeeper.moves.v1.MoveService.DeleteArchive:output_type -> innkeeper.moves.v1.DeleteArchiveResponse
-	36, // 63: innkeeper.moves.v1.MoveService.CompareMoves:output_type -> innkeeper.moves.v1.CompareMovesResponse
-	38, // 64: innkeeper.moves.v1.MoveService.AcceptComparison:output_type -> innkeeper.moves.v1.AcceptComparisonResponse
-	55, // [55:65] is the sub-list for method output_type
-	45, // [45:55] is the sub-list for method input_type
-	45, // [45:45] is the sub-list for extension type_name
-	45, // [45:45] is the sub-list for extension extendee
-	0,  // [0:45] is the sub-list for field type_name
+	45, // 11: innkeeper.moves.v1.Move.switch:type_name -> innkeeper.moves.v1.Switch
+	11, // 12: innkeeper.moves.v1.LookIntoArchiveResponse.move:type_name -> innkeeper.moves.v1.Move
+	14, // 13: innkeeper.moves.v1.GetMoveRequest.choices:type_name -> innkeeper.moves.v1.MoveChoices
+	11, // 14: innkeeper.moves.v1.GetMoveResponse.move:type_name -> innkeeper.moves.v1.Move
+	14, // 15: innkeeper.moves.v1.GetMoveResponse.choices:type_name -> innkeeper.moves.v1.MoveChoices
+	18, // 16: innkeeper.moves.v1.GetMoveResponse.lines:type_name -> innkeeper.moves.v1.MoveLine
+	19, // 17: innkeeper.moves.v1.GetMoveResponse.report:type_name -> innkeeper.moves.v1.MoveReport
+	19, // 18: innkeeper.moves.v1.GetMoveResponse.again_report:type_name -> innkeeper.moves.v1.MoveReport
+	17, // 19: innkeeper.moves.v1.GetMoveResponse.changes:type_name -> innkeeper.moves.v1.MoveChange
+	40, // 20: innkeeper.moves.v1.GetMoveResponse.compared_sites:type_name -> innkeeper.moves.v1.ComparedSite
+	43, // 21: innkeeper.moves.v1.GetMoveResponse.compared_mailboxes:type_name -> innkeeper.moves.v1.ComparedMailbox
+	1,  // 22: innkeeper.moves.v1.MoveChange.part:type_name -> innkeeper.moves.v1.MovePart
+	3,  // 23: innkeeper.moves.v1.MoveChange.news:type_name -> innkeeper.moves.v1.MoveNews
+	44, // 24: innkeeper.moves.v1.MoveChange.noticed_at:type_name -> google.protobuf.Timestamp
+	1,  // 25: innkeeper.moves.v1.MoveLine.part:type_name -> innkeeper.moves.v1.MovePart
+	2,  // 26: innkeeper.moves.v1.MoveLine.word:type_name -> innkeeper.moves.v1.MoveWord
+	21, // 27: innkeeper.moves.v1.MoveReport.left_out:type_name -> innkeeper.moves.v1.MoveLeftOut
+	22, // 28: innkeeper.moves.v1.MoveReport.databases:type_name -> innkeeper.moves.v1.MoveDatabaseReport
+	23, // 29: innkeeper.moves.v1.MoveReport.users:type_name -> innkeeper.moves.v1.MoveUserReport
+	24, // 30: innkeeper.moves.v1.MoveReport.certificates:type_name -> innkeeper.moves.v1.MoveCertificateReport
+	20, // 31: innkeeper.moves.v1.MoveReport.mailboxes:type_name -> innkeeper.moves.v1.MoveMailboxReport
+	14, // 32: innkeeper.moves.v1.StartMoveRequest.choices:type_name -> innkeeper.moves.v1.MoveChoices
+	11, // 33: innkeeper.moves.v1.StartMoveResponse.move:type_name -> innkeeper.moves.v1.Move
+	11, // 34: innkeeper.moves.v1.TryAgainResponse.move:type_name -> innkeeper.moves.v1.Move
+	11, // 35: innkeeper.moves.v1.GoLiveResponse.move:type_name -> innkeeper.moves.v1.Move
+	4,  // 36: innkeeper.moves.v1.Comparison.state:type_name -> innkeeper.moves.v1.ComparisonState
+	5,  // 37: innkeeper.moves.v1.Comparison.word:type_name -> innkeeper.moves.v1.ComparisonWord
+	44, // 38: innkeeper.moves.v1.Comparison.ended_at:type_name -> google.protobuf.Timestamp
+	44, // 39: innkeeper.moves.v1.Comparison.accepted_at:type_name -> google.protobuf.Timestamp
+	5,  // 40: innkeeper.moves.v1.ComparedSite.word:type_name -> innkeeper.moves.v1.ComparisonWord
+	41, // 41: innkeeper.moves.v1.ComparedSite.pages:type_name -> innkeeper.moves.v1.ComparedPage
+	5,  // 42: innkeeper.moves.v1.ComparedPage.word:type_name -> innkeeper.moves.v1.ComparisonWord
+	6,  // 43: innkeeper.moves.v1.ComparedPage.differences:type_name -> innkeeper.moves.v1.PageDifference
+	42, // 44: innkeeper.moves.v1.ComparedPage.old:type_name -> innkeeper.moves.v1.PageSide
+	42, // 45: innkeeper.moves.v1.ComparedPage.here:type_name -> innkeeper.moves.v1.PageSide
+	7,  // 46: innkeeper.moves.v1.MoveService.ListMoves:input_type -> innkeeper.moves.v1.ListMovesRequest
+	12, // 47: innkeeper.moves.v1.MoveService.LookIntoArchive:input_type -> innkeeper.moves.v1.LookIntoArchiveRequest
+	15, // 48: innkeeper.moves.v1.MoveService.GetMove:input_type -> innkeeper.moves.v1.GetMoveRequest
+	25, // 49: innkeeper.moves.v1.MoveService.StartMove:input_type -> innkeeper.moves.v1.StartMoveRequest
+	27, // 50: innkeeper.moves.v1.MoveService.TryAgain:input_type -> innkeeper.moves.v1.TryAgainRequest
+	29, // 51: innkeeper.moves.v1.MoveService.GiveUp:input_type -> innkeeper.moves.v1.GiveUpRequest
+	31, // 52: innkeeper.moves.v1.MoveService.GoLive:input_type -> innkeeper.moves.v1.GoLiveRequest
+	33, // 53: innkeeper.moves.v1.MoveService.DeleteArchive:input_type -> innkeeper.moves.v1.DeleteArchiveRequest
+	35, // 54: innkeeper.moves.v1.MoveService.CompareMoves:input_type -> innkeeper.moves.v1.CompareMovesRequest
+	37, // 55: innkeeper.moves.v1.MoveService.AcceptComparison:input_type -> innkeeper.moves.v1.AcceptComparisonRequest
+	8,  // 56: innkeeper.moves.v1.MoveService.ListMoves:output_type -> innkeeper.moves.v1.ListMovesResponse
+	13, // 57: innkeeper.moves.v1.MoveService.LookIntoArchive:output_type -> innkeeper.moves.v1.LookIntoArchiveResponse
+	16, // 58: innkeeper.moves.v1.MoveService.GetMove:output_type -> innkeeper.moves.v1.GetMoveResponse
+	26, // 59: innkeeper.moves.v1.MoveService.StartMove:output_type -> innkeeper.moves.v1.StartMoveResponse
+	28, // 60: innkeeper.moves.v1.MoveService.TryAgain:output_type -> innkeeper.moves.v1.TryAgainResponse
+	30, // 61: innkeeper.moves.v1.MoveService.GiveUp:output_type -> innkeeper.moves.v1.GiveUpResponse
+	32, // 62: innkeeper.moves.v1.MoveService.GoLive:output_type -> innkeeper.moves.v1.GoLiveResponse
+	34, // 63: innkeeper.moves.v1.MoveService.DeleteArchive:output_type -> innkeeper.moves.v1.DeleteArchiveResponse
+	36, // 64: innkeeper.moves.v1.MoveService.CompareMoves:output_type -> innkeeper.moves.v1.CompareMovesResponse
+	38, // 65: innkeeper.moves.v1.MoveService.AcceptComparison:output_type -> innkeeper.moves.v1.AcceptComparisonResponse
+	56, // [56:66] is the sub-list for method output_type
+	46, // [46:56] is the sub-list for method input_type
+	46, // [46:46] is the sub-list for extension type_name
+	46, // [46:46] is the sub-list for extension extendee
+	0,  // [0:46] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_moves_v1_moves_proto_init() }
@@ -3420,6 +3432,7 @@ func file_innkeeper_moves_v1_moves_proto_init() {
 	if File_innkeeper_moves_v1_moves_proto != nil {
 		return
 	}
+	file_innkeeper_moves_v1_switches_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

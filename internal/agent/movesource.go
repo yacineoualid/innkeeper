@@ -223,6 +223,8 @@ func (j *moveJob) keepOldState(st oldState) error {
 // may have let visitors in.
 func (j *moveJob) may() error {
 	switch {
+	case j.q.GetMailOnly():
+		// What comes is added to what is there.
 	case !j.q.GetAgain() && !heldAccounts(j.m.restores.objects)[j.acct]:
 		return errors.New("the project is no longer held")
 	case j.q.GetAgain() && !arrivingAccounts(j.m.restores.objects)[j.acct]:
@@ -241,6 +243,9 @@ func (j *moveJob) fromServer(ctx context.Context) error {
 	j.m.mu.Lock()
 	j.g.from = packedName(j.q.GetFrom())
 	j.m.mu.Unlock()
+	if j.q.GetMailOnly() {
+		return j.mailAlone(ctx)
+	}
 	dir := j.m.packedDir(j.q.GetFrom())
 	st, err := j.oldState()
 	if err != nil {
@@ -283,6 +288,21 @@ func (j *moveJob) fromServer(ctx context.Context) error {
 		j.log.Error("remove what was fetched of an account", "account", j.acct, "error", err)
 	}
 	return nil
+}
+
+// mailAlone brings what is new in the mailboxes, and nothing else.
+func (j *moveJob) mailAlone(ctx context.Context) error {
+	l := &oldLine{j: j}
+	defer l.close()
+	var err error
+	if l.c, err = j.m.old.connect(ctx, j.q.GetFrom().GetServer()); err != nil {
+		return err
+	}
+	home, err := j.m.old.panel.MailHome(ctx, l.c, j.q.GetFrom().GetUser())
+	if err != nil {
+		return err
+	}
+	return j.copyMail(ctx, l, home)
 }
 
 // loadDatabases loads the dumps of the archive. When this is done again, those that are

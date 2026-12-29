@@ -3058,6 +3058,9 @@ message StartMoveRequest {
   // what they are over there by now, databases are loaded if their dump is another one, and
   // mailboxes get what is new.
   bool again = 11;
+  // Only the mailboxes get what is new, from an account that has been here before. The
+  // project may be live: what comes is added to what it has (ADR-0064).
+  bool mail_only = 12;
 }
 
 message MoveMailbox {
@@ -3443,6 +3446,12 @@ message ChangeOldZones {
 message PauseOldAccount {
   // For how long, from now on.
   uint32 seconds = 1;
+  // It is to be paused already. If that had ended, visitors may have written something over
+  // there since: then nothing is paused again, and it is an error.
+  bool still = 2;
+  // Sites that have to answer on this server, too, although they are closed to visitors.
+  // Otherwise it is an error, and the pause goes on.
+  repeated string answer = 3;
 }
 
 // LeadOldAccount has the old server lead visitors and mail on to this one. Until it is sure

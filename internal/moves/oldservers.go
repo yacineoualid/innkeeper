@@ -108,7 +108,7 @@ func (s oldServers) messages(ctx context.Context, rows []db.ListOldServersRow) (
 		m := &movesv1.OldServer{
 			Id: o.ID.String(), NodeId: o.NodeID.String(), NodeName: r.NodeName, Host: o.Host, Port: uint32(o.Port), KeyLine: keyLine(o, ipv4, ipv6), Software: o.Software, //nolint:gosec // a port
 			ConfirmedAt: timeOf(o.ConfirmedAt), Trouble: troubleMessages[o.Trouble], Problem: o.Problem, Looking: o.Look != nil, LookedAt: timeOf(o.LookedAt),
-			AtOnce: uint32(o.AtOnce), MegabytesPerSecond: uint32(o.MegabytesPerSecond), Paused: o.Paused, Nightly: o.Nightly, //nolint:gosec // checked by the table
+			AtOnce: uint32(o.AtOnce), MegabytesPerSecond: uint32(o.MegabytesPerSecond), Paused: o.Paused, Nightly: o.Nightly, SwitchesHeld: o.SwitchesHeld, //nolint:gosec // checked by the table
 		}
 		m.Fingerprint, m.KeyKind = fingerprint(o.HostKey)
 		l, err := readList(o)
@@ -460,7 +460,7 @@ func (s oldServers) accounts(ctx context.Context, q *db.Queries, o db.OldServer,
 			here = append(here, m.GetMove())
 		}
 	}
-	return out, s.comparisons(ctx, here...)
+	return out, errors.Join(s.comparisons(ctx, here...), s.switchesOf(ctx, here...))
 }
 
 // notes say what will make trouble with an account that is not here yet. Its list says
@@ -802,8 +802,17 @@ func (s oldServers) FetchChanges(ctx context.Context, req *movesv1.FetchChangesR
 	}
 	out := &movesv1.FetchChangesResponse{}
 	_, err := s.change(ctx, req.GetId(), "fetch what has changed", func(_ pgx.Tx, q *db.Queries, o db.OldServer, p *auth.Principal, ip netip.Addr, now time.Time) error {
+		if !req.GetOverwrite() {
+			were, err := q.WereLive(ctx, db.WereLiveParams{OldServerID: &o.ID, Users: req.GetUsers()})
+			if err != nil {
+				return err
+			}
+			if len(were) > 0 {
+				return precondition("the projects of these accounts were live here before somebody went back: %s. What was written here since would be overwritten", some(were))
+			}
+		}
 		var err error
-		if out.Users, err = q.QueueChanges(ctx, db.QueueChangesParams{OldServerID: &o.ID, Users: req.GetUsers(), Before: now.Add(time.Minute)}); err != nil {
+		if out.Users, err = q.QueueChanges(ctx, db.QueueChangesParams{OldServerID: &o.ID, Users: req.GetUsers(), Before: now.Add(time.Minute), Overwrite: req.GetOverwrite()}); err != nil {
 			return err
 		}
 		if len(out.GetUsers()) == 0 {
@@ -826,6 +835,13 @@ func (s oldServers) ForgetOldServer(ctx context.Context, req *movesv1.ForgetOldS
 			return r.State == stateLooking || r.State == stateMoving || r.State == stateLooked && r.ByItself
 		}) {
 			err = precondition("accounts are on their way from there: wait for them, or give them up")
+		}
+		if err != nil {
+			return err
+		}
+		runs, err := q.SwitchesOfServerRun(ctx, id)
+		if err == nil && runs {
+			err = precondition("an account of it is being switched over: wait for that")
 		}
 		return err
 	}
@@ -851,6 +867,16 @@ func (s oldServers) ForgetOldServer(ctx context.Context, req *movesv1.ForgetOldS
 		}
 		for _, id := range projects {
 			if err := s.cfg.Projects.EndArriving(ctx, tx, q, id); err != nil {
+				return err
+			}
+		}
+		// From now on, nobody comes by way of it.
+		led, err := q.LedProjects(ctx, &o.ID)
+		if err != nil {
+			return err
+		}
+		for _, id := range led {
+			if err := s.cfg.Projects.LeadFrom(ctx, tx, q, id, nil, nil); err != nil {
 				return err
 			}
 		}

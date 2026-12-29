@@ -1087,6 +1087,7 @@ type MailDomain struct {
 	RemovedAt    *time.Time
 	DeletedAt    *time.Time
 	RefuseFakes  bool
+	Led          bool
 }
 
 type MailFetch struct {
@@ -1354,6 +1355,8 @@ type OldServer struct {
 	List               []byte
 	CreatedBy          *uuid.UUID
 	CreatedAt          time.Time
+	SwitchesFailed     int32
+	SwitchesHeld       bool
 }
 
 type OldServerPackage struct {
@@ -2213,6 +2216,38 @@ type Suspension struct {
 	Because   string
 	Found     string
 	ForGood   bool
+}
+
+type Switch struct {
+	MoveID         uuid.UUID
+	OldServerID    uuid.UUID
+	Job            string
+	State          string
+	Problem        string
+	Notes          []string
+	WantedBy       *uuid.UUID
+	WantedAt       time.Time
+	NotBefore      *time.Time
+	Cancelled      bool
+	Step           string
+	StepAt         *time.Time
+	Task           uuid.UUID
+	AskedAt        *time.Time
+	Renewal        uuid.UUID
+	RenewalAskedAt *time.Time
+	PausedAt       *time.Time
+	PausedUntil    *time.Time
+	UnpausedAt     *time.Time
+	KnownProblems  []string
+	Zones          []byte
+	ZonesAt        *time.Time
+	ReadyAt        *time.Time
+	NoticedAt      *time.Time
+	Changes        []byte
+	Led            []byte
+	Here           bool
+	SwitchedAt     *time.Time
+	BackAt         *time.Time
 }
 
 type TaxRate struct {

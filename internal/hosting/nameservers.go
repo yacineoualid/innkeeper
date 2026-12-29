@@ -133,6 +133,27 @@ func reachedAt(ipv4, ipv6 string, own []netip.Addr, inside bool) []netip.Addr {
 	return out
 }
 
+// AddressesOf are the addresses at which the internet reaches a server.
+func AddressesOf(ctx context.Context, q *db.Queries, node uuid.UUID) ([]netip.Addr, error) {
+	main, err := publicAddresses(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	n, err := q.GetNode(ctx, node)
+	if err != nil || slices.Contains(n.Roles, "control") {
+		return main, err
+	}
+	facts := &nodev1.NodeFacts{}
+	_ = protojson.UnmarshalOptions{DiscardUnknown: true}.Unmarshal(n.Facts, facts) // as nodes does
+	var own []netip.Addr
+	for _, a := range facts.GetAddresses() {
+		if ip, err := netip.ParseAddr(a); err == nil {
+			own = append(own, ip)
+		}
+	}
+	return reachedAt(n.PublicIpv4, n.PublicIpv6, own, slices.ContainsFunc(main, netip.Addr.IsPrivate)), nil
+}
+
 // told is all that zones say of the name servers, in one line. If it is another
 // one than the last time, every zone needs a new version.
 func (n nameServers) told() string {

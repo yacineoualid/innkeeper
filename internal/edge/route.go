@@ -44,6 +44,10 @@ type Handler struct {
 	// MaxWait is how long a request may wait for a place with Apache
 	// (default 10s).
 	MaxWait caddy.Duration `json:"max_wait,omitempty"`
+	// Plain is for the port without encryption: it sends everybody to HTTPS, but for
+	// visitors whom an old server leads here (ADR-0064). Over there, a site may have no
+	// certificate, and they would come to a page that warns them.
+	Plain bool `json:"plain,omitempty"`
 
 	app      *App
 	compress *compressor
@@ -76,6 +80,12 @@ func (h *Handler) Provision(ctx caddy.Context) error {
 }
 
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyhttp.Handler) (err error) {
+	if h.Plain && !h.leads(r) {
+		w.Header().Set("Connection", "close")
+		w.Header().Set("Location", "https://"+withoutPort(r.Host)+r.URL.RequestURI())
+		w.WriteHeader(http.StatusPermanentRedirect)
+		return nil
+	}
 	if h.app.isPanel(r.Host) {
 		return h.compress.serve(w, r, func(w http.ResponseWriter, r *http.Request) error { return h.app.servePanel(w, r, next) })
 	}

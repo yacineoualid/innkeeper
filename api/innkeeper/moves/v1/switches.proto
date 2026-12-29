@@ -1,0 +1,248 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.moves.v1;
+
+import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+
+// SwitchService switches accounts of running servers over to their projects here (ADR-0064):
+// the old site shows that it is moving, the last copy is made, the project opens, and the old
+// server leads visitors and mail on. All accounts are named by their moves. It is for owners
+// and administrators, and what changes something on the old server needs a passkey.
+service SwitchService {
+  // GetSwitch says what a switch of an account would change on its old server, what is in the
+  // way, and what came of one.
+  rpc GetSwitch(GetSwitchRequest) returns (GetSwitchResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "nodes.manage";
+  }
+  // ReadRecords reads the DNS records of accounts on their old server, to know what a switch
+  // would change. Nothing is changed.
+  rpc ReadRecords(ReadRecordsRequest) returns (ReadRecordsResponse) {
+    option (innkeeper.options.v1.permission) = "nodes.manage";
+  }
+  // GetReady has others remember the records that a switch will change for five minutes only,
+  // on the old server. It is best done a day before.
+  rpc GetReady(GetReadyRequest) returns (GetReadyResponse) {
+    option (innkeeper.options.v1.permission) = "nodes.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // SwitchOver switches accounts over, one after the other, now or at a time. Those that
+  // something is in the way of are returned with the reason, and are left as they are.
+  rpc SwitchOver(SwitchOverRequest) returns (SwitchOverResponse) {
+    option (innkeeper.options.v1.permission) = "nodes.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // CancelSwitches takes back what waits. One that is under way ends, and its old site goes
+  // on, unless its project is open already.
+  rpc CancelSwitches(CancelSwitchesRequest) returns (CancelSwitchesResponse) {
+    option (innkeeper.options.v1.permission) = "nodes.manage";
+  }
+  // LeadAgain does again what did not work after the project was opened: the old server is to
+  // lead on, the records are changed, and the last mail is fetched.
+  rpc LeadAgain(LeadAgainRequest) returns (LeadAgainResponse) {
+    option (innkeeper.options.v1.permission) = "nodes.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // GoBack has the old server serve the account again, as it was at the switch. What was
+  // written here since stays here, and the project is closed to visitors.
+  rpc GoBack(GoBackRequest) returns (GoBackResponse) {
+    option (innkeeper.options.v1.permission) = "nodes.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // GoOnWithSwitches lets the rest of an old server's accounts go on, after three in a row
+  // could not be switched over.
+  rpc GoOnWithSwitches(GoOnWithSwitchesRequest) returns (GoOnWithSwitchesResponse) {
+    option (innkeeper.options.v1.permission) = "nodes.manage";
+  }
+}
+
+// SwitchJob is what is wanted for an account.
+enum SwitchJob {
+  SWITCH_JOB_UNSPECIFIED = 0;
+  // Its records are read.
+  SWITCH_JOB_READ = 1;
+  // They are shortened, a day before.
+  SWITCH_JOB_READY = 2;
+  SWITCH_JOB_SWITCH = 3;
+  // What did not work after the project was opened is done again.
+  SWITCH_JOB_LEAD = 4;
+  SWITCH_JOB_BACK = 5;
+}
+
+enum SwitchState {
+  SWITCH_STATE_UNSPECIFIED = 0;
+  // It waits for its turn, or for its time.
+  SWITCH_STATE_WAITING = 1;
+  SWITCH_STATE_RUNNING = 2;
+  SWITCH_STATE_DONE = 3;
+  SWITCH_STATE_FAILED = 4;
+}
+
+enum SwitchStep {
+  SWITCH_STEP_UNSPECIFIED = 0;
+  // The records are read on the old server.
+  SWITCH_STEP_READ = 1;
+  SWITCH_STEP_SHORTEN = 2;
+  // What has changed there is fetched, while its sites go on.
+  SWITCH_STEP_CHANGES = 3;
+  // The old sites show that they are moving, and the jobs stop.
+  SWITCH_STEP_PAUSE = 4;
+  SWITCH_STEP_LAST_COPY = 5;
+  // The sites here have to answer.
+  SWITCH_STEP_CHECK = 6;
+  SWITCH_STEP_OPEN = 7;
+  SWITCH_STEP_LEAD = 8;
+  SWITCH_STEP_RECORDS = 9;
+  // Mail that came to the old server meanwhile is fetched.
+  SWITCH_STEP_LAST_MAIL = 10;
+  // It did not work: the old sites go on.
+  SWITCH_STEP_FREE = 11;
+  SWITCH_STEP_CLOSE = 12;
+  SWITCH_STEP_RECORDS_BACK = 13;
+}
+
+// Switch is how far the switch of an account is.
+message Switch {
+  SwitchJob job = 1;
+  SwitchState state = 2;
+  SwitchStep step = 3;
+  // Why it failed, as sentences.
+  string problem = 4;
+  // What could not be done although the rest was, as sentences.
+  repeated string notes = 5;
+  // It does not begin before this.
+  google.protobuf.Timestamp not_before = 6;
+  // Visitors of the account are to come here: the project was opened by a switch.
+  bool here = 7;
+  // The old server leads visitors on. Without that, its sites still show that they are moving.
+  bool led = 8;
+  google.protobuf.Timestamp switched_at = 9;
+  // How long visitors read that the site is moving, the last time.
+  google.protobuf.Duration paused = 10;
+  // When somebody went back the last time.
+  google.protobuf.Timestamp back_at = 11;
+  // When the records were read, when they were shortened, and from when on everybody has
+  // noticed that.
+  google.protobuf.Timestamp read_at = 12;
+  google.protobuf.Timestamp ready_at = 13;
+  google.protobuf.Timestamp noticed_at = 14;
+}
+
+message GetSwitchRequest {
+  // The move's.
+  string id = 1;
+}
+
+message GetSwitchResponse {
+  // Not set if nothing was ever wanted.
+  Switch switch = 1;
+  repeated SwitchObstacle obstacles = 2;
+  // What would change on the old server's name server, or has changed there.
+  repeated SwitchRecord records = 3;
+  // The domains that have no zone on the old server: their DNS is elsewhere.
+  repeated string elsewhere = 4;
+  repeated SwitchSite sites = 5;
+}
+
+enum SwitchObstacleKind {
+  SWITCH_OBSTACLE_KIND_UNSPECIFIED = 0;
+  // A site is worse here, and nobody has said that it is all right.
+  SWITCH_OBSTACLE_KIND_WORSE = 1;
+  SWITCH_OBSTACLE_KIND_NOT_COMPARED = 2;
+  SWITCH_OBSTACLE_KIND_NO_CERTIFICATE = 3;
+  // Something could not be fetched the last time.
+  SWITCH_OBSTACLE_KIND_NOT_FETCHED = 4;
+  SWITCH_OBSTACLE_KIND_LONG_AGO = 5;
+  SWITCH_OBSTACLE_KIND_SUSPENDED = 6;
+  // Nobody knows at which address the internet reaches this server.
+  SWITCH_OBSTACLE_KIND_NO_ADDRESS = 7;
+  // The project was live before. What was written here since would be overwritten.
+  SWITCH_OBSTACLE_KIND_WAS_LIVE = 8;
+}
+
+message SwitchObstacle {
+  SwitchObstacleKind kind = 1;
+  // Nothing is switched over with it. The others are only to be known.
+  bool stops = 2;
+  string text = 3;
+}
+
+message SwitchRecord {
+  string name = 1;
+  string type = 2;
+  // Empty for a record that is added, or taken out.
+  string before = 3;
+  string after = 4;
+}
+
+message SwitchSite {
+  string site_id = 1;
+  string name = 2;
+  // When the last visitor came by way of the old server; not set for none.
+  google.protobuf.Timestamp led_at = 3;
+}
+
+message ReadRecordsRequest {
+  repeated string ids = 1;
+}
+
+message ReadRecordsResponse {
+  repeated string ids = 1;
+}
+
+message GetReadyRequest {
+  repeated string ids = 1;
+}
+
+message GetReadyResponse {
+  repeated string ids = 1;
+}
+
+message SwitchOverRequest {
+  repeated string ids = 1;
+  // Not set for now.
+  google.protobuf.Timestamp not_before = 2;
+  // Also those whose project was live before: what was written here since is overwritten.
+  bool overwrite = 3;
+}
+
+message SwitchOverResponse {
+  repeated string ids = 1;
+  repeated SwitchHeld held = 2;
+}
+
+// SwitchHeld is an account that cannot be switched over.
+message SwitchHeld {
+  string id = 1;
+  string why = 2;
+}
+
+message CancelSwitchesRequest {
+  repeated string ids = 1;
+}
+
+message CancelSwitchesResponse {
+  repeated string ids = 1;
+}
+
+message LeadAgainRequest {
+  string id = 1;
+}
+
+message LeadAgainResponse {}
+
+message GoBackRequest {
+  string id = 1;
+}
+
+message GoBackResponse {}
+
+message GoOnWithSwitchesRequest {
+  string old_server_id = 1;
+}
+
+message GoOnWithSwitchesResponse {}

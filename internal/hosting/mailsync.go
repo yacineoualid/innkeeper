@@ -435,7 +435,7 @@ func (s *Service) mailDomainSpec(ctx context.Context, q *db.Queries, node, id uu
 	spec := &agentv1.MailDomainSpec{
 		Name: d.Name, Account: a.Name, Uid: uint32(a.Uid), Rest: d.Rest, //nolint:gosec // in the range of projects
 		// An old server brings the mail before the domain leads here (ADR-0064).
-		Receives: d.Leads == mailHere || len(a.LedFrom) > 0, LedFrom: addressTexts(a.LedFrom),
+		Receives: d.Leads == mailHere || d.Led, LedFrom: addressTexts(a.LedFrom),
 		Selector: d.Selector, Key: &agentv1.SealedValue{Sealed: d.PrivateKey, Aad: domainKeyAAD(d.ID, d.Selector)},
 	}
 	one := []uuid.UUID{id}

@@ -297,6 +297,49 @@ func TestMoveAgain(t *testing.T) {
 	}
 }
 
+// Mail that came to the old server in the last minutes comes into a project that is live
+// already, and touches nothing else (ADR-0064).
+func TestMoveMailOnly(t *testing.T) {
+	b := newSourceBed(t, anna())
+	b.look(listOne)
+	if res := b.move(b.ask()); res.GetProblem() != "" {
+		t.Fatal(res.GetProblem())
+	}
+	acct := b.objects[account.Kind][0].GetAccount()
+	q := &agentv1.StartMoveRequest{Id: secondID, Account: "alice", From: b.from(), Again: true, MailOnly: true, Mailboxes: []*agentv1.MoveMailbox{{Name: "example.com/info", To: "now-2", Address: "info@example.com"}, {Name: "example.com/carl", To: "now-3", Address: "carl@example.com"}}}
+	if e := b.start(q); e.GetCode() != agentv1.AgentError_CODE_BUSY {
+		t.Errorf("into a project that is held: %v", e)
+	}
+	acct.Held = false
+	b.file("home/alice/public_html/index.php", "live", 0o600)
+	a := b.anna
+	a.Mailboxes = []cpmovetest.Mailbox{{Name: "info", Messages: 4}}
+	a.Files["homedir/public_html/index.php"] = "old"
+	b.old.server.World.Accounts = []cpmovetest.Account{a}
+	if err := b.old.server.World.Plant(); err != nil {
+		t.Fatal(err)
+	}
+	b.restoreBed.m.calls = nil
+	res := b.next(q, secondID)
+	if m := res.GetMailboxes(); res.GetProblem() != "" || len(m) != 2 || m[0].GetProblem() != "" || m[0].GetMessages() != 5 || m[0].GetNew() != 2 || m[1].GetProblem() != "" {
+		t.Errorf("%v", res)
+	}
+	if b.read("home/alice/public_html/index.php") != "live" || len(b.restoreBed.m.calls) != 0 || res.GetFiles() != 0 {
+		t.Errorf("more than mail came: %q, %v", b.restoreBed.m.calls, res)
+	}
+	for name, change := range map[string]func(*agentv1.StartMoveRequest){
+		"a first time":   func(q *agentv1.StartMoveRequest) { q.Again = false },
+		"databases, too": func(q *agentv1.StartMoveRequest) { q.Databases = b.ask().GetDatabases() },
+		"an old home":    func(q *agentv1.StartMoveRequest) { q.OldHome = "/home2/anna" },
+	} {
+		bad := &agentv1.StartMoveRequest{Id: thirdID, Account: "alice", From: b.from(), Again: true, MailOnly: true}
+		change(bad)
+		if e := b.start(bad); e.GetCode() != agentv1.AgentError_CODE_INVALID {
+			t.Errorf("%s: %v", name, e)
+		}
+	}
+}
+
 // TestMoveFromServerBreaksOff goes on where it was.
 func TestMoveFromServerBreaksOff(t *testing.T) {
 	a := anna()

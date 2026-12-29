@@ -82,6 +82,9 @@ type Panel interface {
 	// CountMail says how many messages an account's mailboxes have, by their folders below
 	// its mail, such as example.com/info.
 	CountMail(ctx context.Context, c Runner, name string) (map[string]int64, error)
+	// MailHome says where an account's home is, and which mailboxes are in it. The rest is
+	// left out.
+	MailHome(ctx context.Context, c Runner, name string) (*Home, error)
 
 	// Names says by which addresses and names the server is known, and Zones reads the DNS
 	// zones that it has of some domains.
@@ -99,7 +102,7 @@ type Panel interface {
 	StartJobs(ctx context.Context, c Runner, name string) error
 	// LeadWeb leads the visitors of an account that is paused on to an address, and returns
 	// how. If there says that they do not get there, it goes on being paused, for so long.
-	LeadWeb(ctx context.Context, c Runner, name string, to netip.AddrPort, pause time.Duration, there func(context.Context) error) (way string, err error)
+	LeadWeb(ctx context.Context, c Runner, name string, to Here, pause time.Duration, there func(context.Context) error) (way string, err error)
 	// LeadMail does the same with the mail of domains.
 	LeadMail(ctx context.Context, c Runner, domains []string, to netip.Addr) (led map[string]string, problems []string, err error)
 	// Free ends all that, with the pause, and starts the jobs again.

@@ -132,6 +132,9 @@ message OldServer {
   bool nightly = 21;
   // How many of its accounts are in each state.
   repeated OldServerCount counts = 22;
+  // Three accounts in a row could not be switched over: the others wait for a person
+  // (SwitchService).
+  bool switches_held = 23;
 }
 
 message OldServerCount {
@@ -310,6 +313,9 @@ message BringAccountsResponse {
 message FetchChangesRequest {
   string id = 1;
   repeated string users = 2;
+  // Also for projects that were live here before somebody went back: what was written here
+  // since is overwritten.
+  bool overwrite = 3;
 }
 
 message FetchChangesResponse {

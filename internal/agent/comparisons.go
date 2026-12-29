@@ -149,6 +149,30 @@ func (c *comparisons) start(q *agentv1.StartComparisonRequest) *agentv1.AgentRes
 	return started
 }
 
+// ours is our own web server, as somebody who may see closed sites asks it. has reports
+// whether it has a certificate for a name.
+func (c *comparisons) ours(ctx context.Context) (s comparison.Server, has func(host string) bool, err error) {
+	certs, err := c.certificates(ctx)
+	if err != nil {
+		return s, nil, fmt.Errorf("this server's web server does not answer: %w", err)
+	}
+	has = edgeapi.HaveCertificate(certs)
+	// A site without one is greeted by another name that has one, and asked for all the same.
+	other := ""
+	for _, k := range certs {
+		if !strings.HasPrefix(k.Host, "*") {
+			other = k.Host
+			break
+		}
+	}
+	return comparison.Server{HTTPS: c.edge, Header: map[string]string{edgeapi.CompareHeader: "1"}, Name: func(host string) string {
+		if !has(host) && other != "" {
+			return other
+		}
+		return host
+	}}, has, nil
+}
+
 func (c *comparisons) read(id string) *agentv1.AgentResponse {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -193,26 +217,11 @@ func (c *comparisons) run(ctx context.Context, q *agentv1.StartComparisonRequest
 	if out.MailProblem == "" && q.GetFrom() != nil {
 		out.Mailboxes = c.mailboxes(q, counted)
 	}
-	certs, err := c.certificates(ctx)
+	now, has, err := c.ours(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("this server's web server does not answer: %w", err)
-	}
-	has := edgeapi.HaveCertificate(certs)
-	// A site without one is greeted by another name that has one, and asked for all the same.
-	other := ""
-	for _, k := range certs {
-		if !strings.HasPrefix(k.Host, "*") {
-			other = k.Host
-			break
-		}
+		return nil, err
 	}
 	old := comparison.Server{HTTPS: net.JoinHostPort(at.String(), c.web[0]), HTTP: net.JoinHostPort(at.String(), c.web[1])}
-	now := comparison.Server{HTTPS: c.edge, Header: map[string]string{edgeapi.CompareHeader: "1"}, Name: func(host string) string {
-		if !has(host) && other != "" {
-			return other
-		}
-		return host
-	}}
 	for _, s := range q.GetSites() {
 		one := comparison.Compare(ctx, old, now, s.GetHost(), s.GetNames())
 		if ctx.Err() != nil {
