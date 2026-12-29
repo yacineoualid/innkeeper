@@ -70,6 +70,7 @@ Each significant technical choice is recorded here as a short ADR, so the reason
 | [0064](0064-the-switch.md) | The switch: comparing, the pause, leading on, the records, back again | Proposed |
 | [0065](0065-behind-whmcs.md) | Behind WHMCS: a small door for a program that sells what runs here | Proposed |
 | [0066](0066-bringing-ones-own-site.md) | Bringing one's own site: a customer's own backup, into an empty project | Proposed |
+| [0067](0067-several-names.md) | Several names: brands with an address, people and a look of their own | Proposed |
 
 ## Process
 
