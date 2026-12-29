@@ -142,6 +142,8 @@ The design is [ADR-0064](adr/0064-the-switch.md). It is six pull requests after 
 
 The design is [ADR-0069](adr/0069-several-sellers.md). It is five pull requests after the design.
 
+*Built.* There is a [threat note](security/threat-note-several-sellers.md), and two guides: [several firms](admin/several-firms.md), and [resellers who sell](admin/resellers-who-sell.md).
+
 *After this slice, a host with resellers can leave WHM.*
 
 ### 12. Reading WHMCS (L)

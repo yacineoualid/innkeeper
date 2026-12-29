@@ -53,3 +53,5 @@ Programs with a key name the firm in `seller_id`. Without it, a call is about th
 ## If a firm stops
 
 Have another one sell at its brand, under **Sales → Seller → Other firms**. The firm stays in the choice, as you have to keep its books for years. It cannot be removed.
+
+The threats and what is done about them are in the [threat note](../security/threat-note-several-sellers.md).

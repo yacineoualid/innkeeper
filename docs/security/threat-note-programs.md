@@ -1,6 +1,6 @@
 # Threat note: programs of others
 
-**Date**: 2026-12-28. **Covers**: keys for programs, the paths below `/api/v1`, the list of what happened, and webhooks ([ADR-0057](../adr/0057-for-other-programs.md)).
+**Date**: 2026-12-28. **Covers**: keys for programs, the paths below `/api/v1`, the list of what happened, and webhooks ([ADR-0057](../adr/0057-for-other-programs.md)). Those of resellers are in [several sellers](threat-note-several-sellers.md#programs-of-a-reseller).
 
 A key is a password that people put into other programs. Sooner or later one of them lies in a repository, a log or a ticket. No passkey stands behind it. So the question is not whether a key gets lost, but **what somebody can do with it then**, and how soon the owners see it.
 
