@@ -782,7 +782,12 @@ type Move struct {
 	// How it compares with the account that it came from; not set if nobody compared.
 	Comparison *Comparison `protobuf:"bytes,22,opt,name=comparison,proto3" json:"comparison,omitempty"`
 	// How far its switch is (SwitchService); not set if nobody ever wanted one.
-	Switch        *Switch `protobuf:"bytes,23,opt,name=switch,proto3" json:"switch,omitempty"`
+	Switch *Switch `protobuf:"bytes,23,opt,name=switch,proto3" json:"switch,omitempty"`
+	// A customer brought it, for a project of theirs (BringService): archive is the name of
+	// their file, and project_id is there from the beginning.
+	Brought bool `protobuf:"varint,24,opt,name=brought,proto3" json:"brought,omitempty"`
+	// It was given up, and the project is being emptied.
+	GivingUp      bool `protobuf:"varint,25,opt,name=giving_up,json=givingUp,proto3" json:"giving_up,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -976,6 +981,20 @@ func (x *Move) GetSwitch() *Switch {
 		return x.Switch
 	}
 	return nil
+}
+
+func (x *Move) GetBrought() bool {
+	if x != nil {
+		return x.Brought
+	}
+	return false
+}
+
+func (x *Move) GetGivingUp() bool {
+	if x != nil {
+		return x.GivingUp
+	}
+	return false
 }
 
 type LookIntoArchiveRequest struct {
@@ -3118,7 +3137,7 @@ const file_innkeeper_moves_v1_moves_proto_rawDesc = "" +
 	"\vmodified_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"modifiedAt\x12\x16\n" +
 	"\x06folder\x18\x04 \x01(\bR\x06folder\x12\x14\n" +
-	"\x05parts\x18\x05 \x01(\rR\x05parts\"\xf6\x06\n" +
+	"\x05parts\x18\x05 \x01(\rR\x05parts\"\xad\a\n" +
 	"\x04Move\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\anode_id\x18\x02 \x01(\tR\x06nodeId\x12\x18\n" +
@@ -3150,7 +3169,9 @@ const file_innkeeper_moves_v1_moves_proto_rawDesc = "" +
 	"\n" +
 	"comparison\x18\x16 \x01(\v2\x1e.innkeeper.moves.v1.ComparisonR\n" +
 	"comparison\x122\n" +
-	"\x06switch\x18\x17 \x01(\v2\x1a.innkeeper.moves.v1.SwitchR\x06switch\"K\n" +
+	"\x06switch\x18\x17 \x01(\v2\x1a.innkeeper.moves.v1.SwitchR\x06switch\x12\x18\n" +
+	"\abrought\x18\x18 \x01(\bR\abrought\x12\x1b\n" +
+	"\tgiving_up\x18\x19 \x01(\bR\bgivingUp\"K\n" +
 	"\x16LookIntoArchiveRequest\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x18\n" +
 	"\aarchive\x18\x02 \x01(\tR\aarchive\"G\n" +

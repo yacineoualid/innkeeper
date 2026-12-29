@@ -876,6 +876,9 @@ SELECT oid::regclass::text FROM t ORDER BY 1`)
 		if table == "mail_fetches" {
 			continue // with somebody's password for another server, and over within weeks: nothing is fetched by itself after a restore
 		}
+		if table == "brought_archives" {
+			continue // an archive on its way into the project, which stays for some weeks at most
+		}
 		if table == "moves" || table == "move_comparisons" || table == "switches" {
 			continue // the staff's: how the project came here. What it has is in its own tables
 		}

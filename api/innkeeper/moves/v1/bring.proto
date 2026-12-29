@@ -1,0 +1,254 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.moves.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/moves/v1/moves.proto";
+import "innkeeper/moves/v1/switches.proto";
+import "innkeeper/options/v1/options.proto";
+
+// BringService is for customers who bring their site themselves (ADR-0066). They upload the
+// backup that cPanel makes of an account, for an empty project of theirs. They read what
+// becomes of each part, have the project filled, look at their sites, and open them. It is
+// for whoever may remove the project, as all that is in it goes first.
+service BringService {
+  // ReadBringing says whether a project can be filled, and how far that is.
+  rpc ReadBringing(ReadBringingRequest) returns (ReadBringingResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "projects.make";
+  }
+  // BeginUpload begins to upload an archive, or goes on with the same file. It fails with
+  // FailedPrecondition if the project has something that is in the way, or another archive.
+  rpc BeginUpload(BeginUploadRequest) returns (BeginUploadResponse) {
+    option (innkeeper.options.v1.permission) = "projects.make";
+  }
+  // UploadPart sends the next part. With the last one, the server begins to look into the
+  // archive. If offset is not where the server is, nothing is written, and the answer says
+  // where to go on.
+  rpc UploadPart(UploadPartRequest) returns (UploadPartResponse) {
+    option (innkeeper.options.v1.permission) = "projects.make";
+  }
+  // FillProject empties the project, and has the server fill it from the archive. It fails
+  // with FailedPrecondition if something is still to be decided.
+  rpc FillProject(FillProjectRequest) returns (FillProjectResponse) {
+    option (innkeeper.options.v1.permission) = "projects.make";
+  }
+  // FillAgain begins anew after it broke off.
+  rpc FillAgain(FillAgainRequest) returns (FillAgainResponse) {
+    option (innkeeper.options.v1.permission) = "projects.make";
+  }
+  // OpenProject opens the sites to visitors, and starts the jobs.
+  rpc OpenProject(OpenProjectRequest) returns (OpenProjectResponse) {
+    option (innkeeper.options.v1.permission) = "projects.make";
+  }
+  // GiveUpBringing deletes the archive. If the project was filled from it and is not open
+  // yet, it is emptied, and begins again as it was.
+  rpc GiveUpBringing(GiveUpBringingRequest) returns (GiveUpBringingResponse) {
+    option (innkeeper.options.v1.permission) = "projects.make";
+  }
+  // ListBroughtDomains says where the domains lead that came, and what has to change in
+  // their DNS so that they lead here. It asks the DNS, which takes some seconds, and
+  // remembers the answer for a while.
+  rpc ListBroughtDomains(ListBroughtDomainsRequest) returns (ListBroughtDomainsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "projects.make";
+  }
+
+  // ReadBringSettings says whether customers may do this. For the staff.
+  rpc ReadBringSettings(ReadBringSettingsRequest) returns (ReadBringSettingsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "settings.read";
+  }
+  rpc SetBringSettings(SetBringSettingsRequest) returns (SetBringSettingsResponse) {
+    option (innkeeper.options.v1.permission) = "settings.manage";
+  }
+}
+
+message ReadBringingRequest {
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
+  // For the list, before the project is filled.
+  BringChoices choices = 2;
+}
+
+message BringChoices {
+  // Domains that do not come along.
+  repeated string leave_out = 1;
+  // The time zone of the jobs' times, such as Europe/Paris; empty for UTC.
+  string time_zone = 2;
+}
+
+message ReadBringingResponse {
+  // Why nothing can be brought here, as a sentence; empty if it can. An archive that is there
+  // stays until it is given up.
+  string not_possible = 1;
+  // What is in the project and has to go before, such as "2 databases". Empty if it is empty,
+  // or once it was filled.
+  repeated string in_the_way = 2;
+  // The largest archive that the project can take, in bytes.
+  uint64 most_bytes = 3;
+  // What was uploaded; not set if nothing is there.
+  Brought archive = 4;
+  // How far it is; not set before the archive is whole.
+  BringState state = 5;
+  // Why it is unusable or broke off, as sentences.
+  string problem = 6;
+  // The account's name in the archive, and its main domain.
+  string account_name = 7;
+  string domain = 8;
+  // What the server is at, how much of the archive it read, and how large that is.
+  string at = 9;
+  uint64 bytes_read = 10;
+  uint64 bytes = 11;
+  // What becomes of each part, for these choices. Once the project was filled, as it was then.
+  BringChoices choices = 12;
+  repeated MoveLine lines = 13;
+  // Something is still to be decided: a line says "decide".
+  bool undecided = 14;
+  // What came of it, and what did not come after all, with the reason.
+  MoveReport report = 15;
+  repeated MoveChange refused = 16;
+  // How the sites compare with those that the domains still lead to; not set if nobody
+  // compared.
+  Comparison comparison = 17;
+  repeated ComparedSite compared_sites = 18;
+  google.protobuf.Timestamp opened_at = 19;
+}
+
+message Brought {
+  // As the file is called.
+  string name = 1;
+  uint64 size = 2;
+  uint64 have = 3;
+  google.protobuf.Timestamp begun_at = 4;
+  // When it is deleted by itself; not set while the project is filled from it.
+  google.protobuf.Timestamp deleted_on = 5;
+}
+
+enum BringState {
+  BRING_STATE_UNSPECIFIED = 0;
+  // The server reads the archive.
+  BRING_STATE_LOOKING = 1;
+  // The list is there.
+  BRING_STATE_LOOKED = 2;
+  // The archive cannot be taken.
+  BRING_STATE_UNUSABLE = 3;
+  // It waits until the server has time, or is being filled.
+  BRING_STATE_FILLING = 4;
+  // That broke off.
+  BRING_STATE_FAILED = 5;
+  // All is there. The sites are closed to visitors, and the jobs stopped.
+  BRING_STATE_FILLED = 6;
+  BRING_STATE_OPEN = 7;
+  // Somebody gave it up, and the project is being emptied.
+  BRING_STATE_EMPTYING = 8;
+}
+
+message BeginUploadRequest {
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
+  // The file's name and size.
+  string name = 2;
+  uint64 size = 3;
+  // SHA-256 of its first MiB, or of all of it if it is shorter.
+  bytes beginning = 4;
+}
+
+message BeginUploadResponse {
+  // Where to go on: how much of this file is there.
+  uint64 have = 1;
+  string upload_id = 2;
+}
+
+message UploadPartRequest {
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
+  uint64 offset = 2;
+  // At most 1 MiB.
+  bytes data = 3;
+  // From BeginUpload. Parts of an upload do not count as calls of a person, as there are
+  // thousands of them.
+  string upload_id = 4 [(innkeeper.options.v1.names) = NAMES_OWN];
+}
+
+message UploadPartResponse {
+  uint64 have = 1;
+}
+
+message FillProjectRequest {
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
+  BringChoices choices = 2;
+}
+
+message FillProjectResponse {}
+
+message FillAgainRequest {
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
+}
+
+message FillAgainResponse {}
+
+message OpenProjectRequest {
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
+}
+
+message OpenProjectResponse {}
+
+message GiveUpBringingRequest {
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
+}
+
+message GiveUpBringingResponse {}
+
+message ListBroughtDomainsRequest {
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
+  // Ask the DNS again, although it was asked a minute ago or more.
+  bool again = 2;
+}
+
+message ListBroughtDomainsResponse {
+  repeated BroughtDomain domains = 1;
+  google.protobuf.Timestamp looked_at = 2;
+  // The host's name servers; empty if domains cannot have their DNS here.
+  repeated string our_name_servers = 3;
+}
+
+message BroughtDomain {
+  string name = 1;
+  // Where its visitors go, and its mail if it has mail here. "Old" is where the domain led
+  // before, whoever that is.
+  DomainPlace web = 2;
+  bool has_mail = 3;
+  DomainPlace mail = 4;
+  // Whose name servers it has, and their names.
+  DomainPlace servers = 5;
+  repeated string name_servers = 6;
+  // Its records are here already, so that it can have our name servers.
+  bool zone_here = 7;
+  // What has to change where its DNS is now. Empty if nothing has to, or nobody could read
+  // its records.
+  repeated BroughtRecord records = 8;
+}
+
+message BroughtRecord {
+  string type = 1;
+  // Whole, such as www.example.com.
+  string name = 2;
+  // What it says now; empty for one that is to be added.
+  string before = 3;
+  // What it has to say; empty for one that is to be deleted.
+  string after = 4;
+}
+
+message ReadBringSettingsRequest {}
+
+message ReadBringSettingsResponse {
+  // Whether customers may bring their sites themselves. They may, unless somebody turned it
+  // off.
+  bool customers = 1;
+}
+
+message SetBringSettingsRequest {
+  bool customers = 1;
+}
+
+message SetBringSettingsResponse {}

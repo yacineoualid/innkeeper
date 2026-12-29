@@ -322,6 +322,8 @@ const (
 	ActionMoveGivenUp                = "moves.given_up"
 	ActionMoveLive                   = "moves.went_live"
 	ActionMoveCompared               = "moves.compared"
+	ActionArchiveBrought             = "moves.archive_brought"
+	ActionBringSettingsChanged       = "moves.bring_settings_changed"
 	ActionComparisonAccepted         = "moves.comparison_accepted"
 	ActionSwitchWanted               = "moves.switch_wanted"
 	ActionSwitchCancelled            = "moves.switch_cancelled"

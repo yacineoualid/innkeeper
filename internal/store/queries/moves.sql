@@ -6,11 +6,13 @@ VALUES (@node_id, @arrival, 'looking', @created_by, @now)
 RETURNING *;
 
 -- name: GetMove :one
-SELECT sqlc.embed(m), n.name AS node_name, COALESCE(a.name, '') AS project_name, (a.removed_at IS NOT NULL)::boolean AS project_removed, COALESCE(o.host, '') AS old_server_host
+SELECT sqlc.embed(m), n.name AS node_name, COALESCE(a.name, '') AS project_name, (a.removed_at IS NOT NULL)::boolean AS project_removed, COALESCE(o.host, '') AS old_server_host,
+    COALESCE(b.name, '')::text AS brought_name
 FROM moves m
 JOIN nodes n ON n.id = m.node_id
-LEFT JOIN hosting_accounts a ON a.id = m.account_id
+LEFT JOIN hosting_accounts a ON a.id = COALESCE(m.account_id, m.into_id)
 LEFT JOIN old_servers o ON o.id = m.old_server_id
+LEFT JOIN brought_archives b ON b.id = m.brought_id
 WHERE m.id = @id;
 
 -- name: LockMove :one
@@ -20,10 +22,11 @@ SELECT * FROM moves WHERE id = @id FOR UPDATE;
 -- Without what archives hold, which may be large. The latest first.
 SELECT m.id, m.node_id, m.arrival, m.state, m.problem, m.at, m.bytes_read, m.bytes, m.account_name, m.domain, m.account_id,
     m.created_at, m.started_at, m.ended_at, m.live_at, COALESCE(a.name, '') AS project_name, (a.removed_at IS NOT NULL)::boolean AS project_removed,
-    m.old_server_id, m.again, m.fetched_at, COALESCE(o.host, '') AS old_server_host
+    m.old_server_id, m.again, m.fetched_at, COALESCE(o.host, '') AS old_server_host, m.into_id, m.giving_up, COALESCE(b.name, '')::text AS brought_name
 FROM moves m
-LEFT JOIN hosting_accounts a ON a.id = m.account_id
+LEFT JOIN hosting_accounts a ON a.id = COALESCE(m.account_id, m.into_id)
 LEFT JOIN old_servers o ON o.id = m.old_server_id
+LEFT JOIN brought_archives b ON b.id = m.brought_id
 ORDER BY m.created_at DESC, m.id
 LIMIT @most;
 
@@ -76,6 +79,9 @@ UPDATE moves SET state = 'live', live_at = @now, again = false, by_itself = fals
 
 -- name: GiveUpMove :exec
 UPDATE moves SET state = 'given_up', again = false, order_sealed = NULL, contents_sealed = NULL, had_sealed = NULL, ended_at = COALESCE(ended_at, @now) WHERE id = @id;
+
+-- name: SetMoveChanges :exec
+UPDATE moves SET changes = @changes WHERE id = @id;
 
 -- name: MoveOfProject :one
 SELECT id, state FROM moves WHERE account_id = @account_id AND state <> 'given_up';

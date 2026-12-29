@@ -96,12 +96,6 @@ func (s *Service) lookAt(ctx context.Context, id uuid.UUID) error {
 		return err
 	}
 	ends := hosting.Ends{MailHost: f.mailHost, Old: z.Names.Addresses, OldHosts: z.Names.Hosts}
-	if f.v4.IsValid() {
-		ends.Here = append(ends.Here, f.v4)
-	}
-	if f.v6.IsValid() {
-		ends.Here = append(ends.Here, f.v6)
-	}
 	names := f.domains()
 	before := map[string]hosting.DomainLook{}
 	if sw.DomainsAt != nil { // otherwise somebody wants to know all of it now
@@ -113,19 +107,9 @@ func (s *Service) lookAt(ctx context.Context, id uuid.UUID) error {
 			before[d.Name] = d
 		}
 	}
-	out := make([]hosting.DomainLook, len(names))
-	slots := make(chan struct{}, domainsAtOnce)
-	var wg sync.WaitGroup
-	for i, n := range names {
-		wg.Go(func() {
-			slots <- struct{}{}
-			defer func() { <-slots }()
-			out[i] = s.cfg.Projects.LookAtDomain(ctx, n, f.hosts, slices.Contains(f.mail, n), ends, before[n])
-		})
-	}
-	wg.Wait()
-	if ctx.Err() != nil {
-		return ctx.Err()
+	out, err := s.lookAtAll(ctx, f, names, ends, before)
+	if err != nil {
+		return err
 	}
 	b, err := json.Marshal(out)
 	if err != nil {
@@ -139,6 +123,29 @@ func (s *Service) lookAt(ctx context.Context, id uuid.UUID) error {
 		what = letterNameServers
 	}
 	return q.SwitchDomains(ctx, db.SwitchDomainsParams{MoveID: id, Domains: b, LetterFor: what, Now: s.cfg.Now()})
+}
+
+// lookAtAll looks where some domains lead, some of them at a time. before is what was found the
+// last time.
+func (s *Service) lookAtAll(ctx context.Context, f facts, names []string, ends hosting.Ends, before map[string]hosting.DomainLook) ([]hosting.DomainLook, error) {
+	if f.v4.IsValid() {
+		ends.Here = append(ends.Here, f.v4)
+	}
+	if f.v6.IsValid() {
+		ends.Here = append(ends.Here, f.v6)
+	}
+	out := make([]hosting.DomainLook, len(names))
+	slots := make(chan struct{}, domainsAtOnce)
+	var wg sync.WaitGroup
+	for i, n := range names {
+		wg.Go(func() {
+			slots <- struct{}{}
+			defer func() { <-slots }()
+			out[i] = s.cfg.Projects.LookAtDomain(ctx, n, f.hosts, slices.Contains(f.mail, n), ends, before[n])
+		})
+	}
+	wg.Wait()
+	return out, ctx.Err()
 }
 
 // domains are those of an account that somebody registered, or could have.
@@ -278,15 +285,20 @@ func elsewhere(f facts, z zoned, looks []hosting.DomainLook) (changes map[string
 			leaves = append(leaves, d.Name)
 			continue
 		}
-		zone := oldserver.Zone{Name: d.Name}
-		for _, r := range d.Found {
-			zone.Records = append(zone.Records, oldserver.Record{Name: r.Name, Type: r.Type, TTL: r.TTL, Data: r.Data})
-		}
-		// The keys of its mail are looked for by nobody here: they are only named if its mail
-		// comes here.
-		if c := zone.Changes(f.target(z.Names, z.mailHere(f))); len(c) > 0 {
+		if c := changesIn(f, z, d); len(c) > 0 {
 			changes[d.Name] = c
 		}
 	}
 	return changes, leaves
+}
+
+// changesIn are those in the DNS of one domain, by the records that were found.
+func changesIn(f facts, z zoned, d hosting.DomainLook) []oldserver.Change {
+	zone := oldserver.Zone{Name: d.Name}
+	for _, r := range d.Found {
+		zone.Records = append(zone.Records, oldserver.Record{Name: r.Name, Type: r.Type, TTL: r.TTL, Data: r.Data})
+	}
+	// The keys of its mail are looked for by nobody here: they are only named if its mail
+	// comes here.
+	return zone.Changes(f.target(z.Names, z.mailHere(f)))
 }

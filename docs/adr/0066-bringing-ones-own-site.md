@@ -41,7 +41,7 @@ Two things can be in the way over there, says the same page. The old host can ha
 ### Into which project
 
 8. **Into the empty project that they have** (Q1). It stays the same project: with its customer, its plan, what they bought, its people, the order's page, and the number that another program has for it. What the archive has is made in it through the doors of the panel, as slice 5 does with what is new on a running server: what a door refuses is said, and does not hold up the rest.
-9. **Empty** is a project without databases, mailboxes, apps, jobs and DNS of its own. A site that shows nothing but our first page may be there, and gives way. For all others the page says what is in the way. What lies in the project's folder is deleted first, and the button says so.
+9. **Empty** is a project without databases, domains with mail, apps, jobs and FTP accounts, and with one site at most, which gives way. For all others the page says what is in the way. The DNS of a domain and keys for SSH may be there already, and stay. What lies in the project's folder is deleted first, and the button says so.
 10. **We change the names in the settings ourselves.** On a cPanel server, the names of databases and their users begin with the account's name, here with the project's: `anna_shop` becomes `bakery_shop`. That stands in the settings of every site. Since slice 2, a move looks for the files that have a database user with its password. In these files, and in no others, the old names become the new ones, as whole words. The report lists the files. The staff's moves get that, too, wherever a project has another name than the account had.
 11. **Giving it up** empties the project again, and the site that it began with is back.
 
@@ -49,14 +49,14 @@ Two things can be in the way over there, says the same page. The old host can ha
 
 12. **The host decides** whether customers can do it: *Settings → Customers bring their sites*. It is on where customers are let in (Q2).
 13. **Whoever may remove the project** may do it, as it replaces all that is there. Guests of the project and programs cannot.
-14. One archive at a time for each customer, five looks a day, and two moves of customers at a time for each server. The staff's moves go first. All of it runs with the lowest priority.
+14. One archive at a time for each customer, and five in a day. A server reads one archive of a customer and fills one project from one at a time, so one of its two places for moves stays free for the staff, and theirs go first where more than one of them waits. All of it runs with the lowest priority.
 15. **Domains** count as if the customer had entered them. Theirs still leads to the old host, so it is open, and is theirs once it leads here. One that leads here already needs the proof. One that somebody else has stays behind, and the list says so.
 
 ### Safety
 
 16. **Archives are read by a process that has nothing**, like the one that looks for harmful files ([ADR-0041](0041-harmful-files-and-advice.md)): a user of its own, no network, no files but that archive, 1 GB of memory, one processor, and a limit for its time. That goes for the look and for the move. For the move it hands on a plain row of entries, a name and the bytes, and never the archive's own form. The agent checks each of them again, as it does today. The staff's archives take the same way: there is only one.
 17. **The comparison asks where the domain leads**, as the public DNS says, and never the address in the archive. It connects only to public addresses that are not ours, and follows no redirect elsewhere.
-18. **What an archive must not bring for a customer**, although it may for the staff: a zone, unless their plan has DNS here; keys for SSH, unless their plan has SSH; mail, FTP and jobs only as many as the plan has. The list says what stays behind.
+18. **What an archive brings must fit the project**, with its plan and with what somebody gave it beyond that: no keys without SSH, and sites, domains, databases, mailboxes and jobs only as many as it may have. The list says what stays behind. It does not say who has a domain that is here already: only that somebody has it.
 19. The staff see all moves of customers on **Moves**, and can give one up. The audit log has who did it.
 
 ### In the shop
@@ -75,9 +75,9 @@ Two things can be in the way over there, says the same page. The old host can ha
 
 ## How
 
-- **Agent**: `UploadArrival` (offset, bytes, finish) into `arrivals/customers/ID`, and `innkeeperd archive`, which the agent starts through `systemd-run` with the limits of `innkeeper-scan@.service`, a user that systemd makes up for each run, and an empty root folder with a view of the archive alone, which can only be read. (Not `TemporaryFileSystem=/`, as the others have it: with `DynamicUser`, systemd leaves the server's root in its place, without a word. The first version had that, and only the lab showed it. So the program also looks by itself whether it sees more than it should, and does not begin then.) It writes to a pipe: the list of the look, or the entries for the move. Archives in parts and in folders work as before, since the view has all of it, and so do accounts that were packed on a running server.
-- **Control plane**: `BringService` (`innkeeper.moves.v1`), whose methods name a project, so that the wall between customers holds as for all others. Table `arrivals` (customer, project, size, came, hash of the beginning); `moves` get `by_customer`.
-- **Filling a project that is there** is `hosting.KeepUp` of slice 5, with an account that had nothing before.
+- **Agent**: `UploadArchive` (offset, bytes) into a folder of its own, `uploads/ID`, and `innkeeperd archive`, which the agent starts through `systemd-run` with the limits of `innkeeper-scan@.service`, a user that systemd makes up for each run, and an empty root folder with a view of the archive alone, which can only be read. (Not `TemporaryFileSystem=/`, as the others have it: with `DynamicUser`, systemd leaves the server's root in its place, without a word. The first version had that, and only the lab showed it. So the program also looks by itself whether it sees more than it should, and does not begin then.) It writes to a pipe: the list of the look, or the entries for the move. Archives in parts and in folders work as before, since the view has all of it, and so do accounts that were packed on a running server.
+- **Control plane**: `BringService` (`innkeeper.moves.v1`), whose methods name a project, so that the wall between customers holds as for all others. Tables `brought_archives` (customer, project, size, how much came, the hash of the beginning, when it is deleted) and `bring_settings`; `moves` know the archive and the project that it is for. What is written with the last part is a move like any other, and goes the same steps.
+- **Filling a project that is there** is `hosting.KeepUp` of slice 5, with an account that had nothing before. Giving it up is a move that brings nothing: the server empties the folder, and then the first site is made again.
 - **Names in settings files**: `landing.Rename`, whole names only, and only in files where the search for passwords has found a user with its password. A name that is there in another way, such as in a program that puts it together, is not found: then the site cannot reach its database, the comparison says so, and the report names the database.
 - **Tests**: every method as a stranger; an upload that is cut, resumed with another file, too long; a look that asks for more memory, forks, and opens a connection; an archive whose address is `127.0.0.1` or the cloud's metadata; a project that is no longer empty when the move begins.
 

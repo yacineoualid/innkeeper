@@ -467,10 +467,21 @@ func (s *Service) NoMailOn(ctx context.Context, q *db.Queries, node uuid.UUID) (
 	return why, err
 }
 
-// WhatStands is why a domain of an account cannot come into a project of a
-// customer, nil for the host's own, as a sentence without its dot; empty if
-// nothing stands in the way. For its mail, it is another question than for a site.
-func (s *Service) WhatStands(ctx context.Context, q *db.Queries, customer *uuid.UUID, domain string, forMail bool) (string, error) {
+// Comer is where the domains of an account are to come.
+type Comer struct {
+	// Customer is whose project it is; nil for the host's own.
+	Customer *uuid.UUID
+	// Project is the one that is filled, whose own site gives way; empty for a new one.
+	Project string
+	// Quiet says that the customer reads it, who is not told what others here have.
+	Quiet bool
+}
+
+// WhatStands is why a domain of an account cannot come into a project, as a sentence without
+// its dot; empty if nothing stands in the way. For its mail, it is another question than for a
+// site.
+func (s *Service) WhatStands(ctx context.Context, q *db.Queries, to Comer, domain string, forMail bool) (string, error) {
+	customer := to.Customer
 	use := domainForSite
 	if forMail {
 		use = domainForMail
@@ -486,8 +497,21 @@ func (s *Service) WhatStands(ctx context.Context, q *db.Queries, customer *uuid.
 		return "", err
 	}
 	for _, b := range beside {
+		if b.Project == to.Project && !b.Removed {
+			continue
+		}
+		has := b.Name == domain && !b.Removed && b.Kind == use
+		if to.Quiet {
+			switch own := sameOwner(customer, b.CustomerID); {
+			case has && own:
+				return "Your project " + b.Project + " has it: take it from there first", nil
+			case !own:
+				return "Somebody else here has it, or a name beside it: ask your host if it is yours", nil
+			}
+			continue
+		}
 		switch {
-		case b.Name == domain && !b.Removed && b.Kind == use:
+		case has:
 			return "The project " + b.Project + " has it", nil
 		case sameOwner(customer, b.CustomerID):
 		case b.Above:
@@ -516,14 +540,7 @@ func (s *Service) PlanFacts(ctx context.Context, q *db.Queries, id *uuid.UUID, f
 	if err != nil {
 		return err
 	}
-	f.PlanName, f.Limits, f.NoSSH = p.Name, map[plan.Part]uint64{}, !l.Allows(plans.SSH)
-	for part, kind := range map[plan.Part]plans.Kind{
-		plan.Sites: plans.Sites, plan.DNS: plans.Domains, plan.Databases: plans.Databases, plan.Jobs: plans.Jobs, plan.Mail: plans.Mailboxes, plan.MailDomains: plans.MailDomains,
-	} {
-		if most, limited := l.Most(kind); limited {
-			f.Limits[part] = most
-		}
-	}
-	f.Disk, _ = l.Most(plans.DiskSpace)
+	f.PlanName = p.Name
+	limitFacts(l, f)
 	return nil
 }

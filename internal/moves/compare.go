@@ -233,6 +233,21 @@ func (s *Service) startComparison(ctx context.Context, r db.OpenComparisonsRow) 
 		return err
 	}
 	ask.From = from
+	if m.BroughtID != nil {
+		// Whoever wrote the archive could have us go anywhere.
+		at, here, err := s.cfg.Projects.LeadsTo(ctx, m.NodeID, m.Domain)
+		switch {
+		case err != nil:
+			return errors.Join(err, fail("The DNS did not say where the domain leads."))
+		case here:
+			return fail("The domain leads here already, so there is no old site to compare with.")
+		}
+		i := slices.IndexFunc(at, netip.Addr.Is4)
+		if i < 0 {
+			return fail("The domain leads nowhere, so there is no old site to compare with.")
+		}
+		ask.OldAddress = at[i].String()
+	}
 	names, err := q.ComparedSites(ctx, m.Sites)
 	if err != nil {
 		return err

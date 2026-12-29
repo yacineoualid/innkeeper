@@ -98,6 +98,8 @@ type Facts struct {
 	NoSSH    bool
 	// FTPOn says that this server has FTP.
 	FTPOn bool
+	// Customer says that a customer reads the list, for a project of theirs that is there.
+	Customer bool
 	// Had is what the project has of the account already; nil the first time. Then names
 	// stay as they are, and limits are for whoever makes what is new.
 	Had *Had
@@ -384,6 +386,9 @@ func (p *maker) mayHave(name string) (Word, string) {
 func (p *maker) elsewhere(what string) string {
 	if p.f.Had != nil {
 		return ". It comes along once it is free there."
+	}
+	if p.f.Customer {
+		return ". Or leave " + what + " out."
 	}
 	return ". Leave " + what + " out, or take it from there first."
 }
@@ -776,11 +781,22 @@ func (p *maker) limits() {
 		{Mail, boxes, "mailbox", "mailboxes"},
 	} {
 		if most, limited := p.f.Limits[x.part]; limited && uint64(x.has) > most { //nolint:gosec // a count
-			p.line(Account, Decide, p.f.PlanName, "The plan has room for %s, and the account has %d. Choose a larger plan.", counted(int(min(most, 1<<30)), x.one, x.many), x.has)
+			larger := "Choose a larger plan."
+			switch {
+			case p.f.Customer && (x.part == Sites || x.part == DNS):
+				larger = "Leave out what you no longer need, or ask your host for a larger one."
+			case p.f.Customer:
+				larger = "Ask your host for a larger one."
+			}
+			p.line(Account, Decide, p.f.PlanName, "The plan has room for %s, and the account has %d. %s", counted(int(min(most, 1<<30)), x.one, x.many), x.has, larger)
 		}
 	}
 	if p.f.Disk > 0 && p.Bytes > p.f.Disk {
-		p.line(Account, Decide, p.f.PlanName, "The plan has %d MB of disk space, and the account takes %d MB. Choose a larger plan.", p.f.Disk>>20, p.Bytes>>20)
+		larger := "Choose a larger plan."
+		if p.f.Customer {
+			larger = "Ask your host for a larger one."
+		}
+		p.line(Account, Decide, p.f.PlanName, "The plan has %d MB of disk space, and the account takes %d MB. %s", p.f.Disk>>20, p.Bytes>>20, larger)
 	}
 }
 

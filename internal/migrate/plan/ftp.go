@@ -71,6 +71,10 @@ func (p *maker) ftp() {
 		p.line(FTP, word, a.Login, "%s", why)
 	}
 	if len(p.FTP) > 0 && !p.f.FTPOn {
-		p.line(FTP, Changes, counted(len(p.FTP), "FTP account", "FTP accounts"), "FTP is off on this server, so nobody can sign in with FTP programs until you turn it on, on the server's page.")
+		why := "FTP is off on this server, so nobody can sign in with FTP programs until you turn it on, on the server's page."
+		if p.f.Customer {
+			why = "Your host does not offer FTP, so nobody can sign in with FTP programs. Use the files in the panel, or SFTP with a key."
+		}
+		p.line(FTP, Changes, counted(len(p.FTP), "FTP account", "FTP accounts"), "%s", why)
 	}
 }

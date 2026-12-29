@@ -313,6 +313,28 @@ type BillingSetting struct {
 	AllBack        bool
 }
 
+type BringSetting struct {
+	OnlyOne   bool
+	LetIn     bool
+	UpdatedBy *uuid.UUID
+	UpdatedAt time.Time
+}
+
+type BroughtArchive struct {
+	ID         uuid.UUID
+	AccountID  uuid.UUID
+	CustomerID *uuid.UUID
+	NodeID     uuid.UUID
+	Name       string
+	SizeBytes  int64
+	Beginning  []byte
+	CameBytes  int64
+	CreatedBy  *uuid.UUID
+	CreatedAt  time.Time
+	DeleteOn   *time.Time
+	GoneAt     *time.Time
+}
+
 type Buyer struct {
 	CustomerID    uuid.UUID
 	Firm          bool
@@ -1223,6 +1245,10 @@ type Move struct {
 	FetchedAt      *time.Time
 	HadSealed      []byte
 	Changes        []byte
+	BroughtID      *uuid.UUID
+	IntoID         *uuid.UUID
+	GivingUp       bool
+	HadDomain      *string
 }
 
 type MoveComparison struct {

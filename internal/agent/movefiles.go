@@ -100,7 +100,20 @@ func (m *moves) run(ctx context.Context, g *moving, q *agentv1.StartMoveRequest,
 	if !heldAccounts(m.restores.objects)[acct] {
 		return errors.New("the project is no longer held")
 	}
-	p, err := m.path(q.GetName())
+	if q.GetNothing() {
+		if err := j.empty(); err != nil {
+			return fmt.Errorf("empty the project's home: %w", err)
+		}
+		// The messages are copies of what the old server has. Put aside, as those of a mailbox
+		// that somebody removed, they would take the room of whoever tries it again.
+		if m.forgetMail != nil {
+			if err := m.forgetMail(acct); err != nil {
+				return fmt.Errorf("empty the project's mailboxes: %w", err)
+			}
+		}
+		return nil
+	}
+	p, err := m.at(q.GetName(), q.GetUploaded())
 	if err != nil {
 		return err
 	}

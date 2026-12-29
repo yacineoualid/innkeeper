@@ -54,6 +54,7 @@ type moves struct {
 	lim           cpmove.Limits
 	// archives reads archives, where that does no harm.
 	archives *archives.Reader
+	uploads  *uploads
 	// unpack writes a home into a folder, as the project in its cage.
 	unpack func(ctx context.Context, uid uint32, dir string, archive io.Reader) (backup.Unpacked, error)
 	log    *slog.Logger
@@ -73,6 +74,8 @@ type moves struct {
 	// fetched in another way; nil without a mail server.
 	image    func(box mailserver.Mailbox) (mailImage, error)
 	fetching func(box string) bool
+	// forgetMail deletes all mail of a project; nil without a mail server.
+	forgetMail func(project string) error
 
 	mu     sync.Mutex
 	ctx    context.Context // of the background, for looks; nil before it
@@ -138,7 +141,7 @@ type moveState struct {
 
 func newMoves(r *restores, old *oldServers, stateDir string) *moves {
 	m := &moves{
-		archives: &archives.Reader{Root: r.host.Root}, restores: r, folder: filepath.Join(stateDir, arrivalsDir), state: filepath.Join(r.host.Root, movesDir),
+		archives: &archives.Reader{Root: r.host.Root}, uploads: &uploads{folder: filepath.Join(stateDir, uploadsDir), space: spaceOf}, restores: r, folder: filepath.Join(stateDir, arrivalsDir), state: filepath.Join(r.host.Root, movesDir),
 		unpack: unpackForeignInCage(systemdManager{root: "/"}), log: r.log, wake: make(chan struct{}, 1), looking: make(chan struct{}, 2), waitMailbox: waitMailbox,
 		packing: make(chan struct{}, maxFromServers), copier: cageCopier{systemd: systemdManager{root: "/"}}, waits: copyWaits, going: map[string]*moving{},
 	}
@@ -154,7 +157,12 @@ func (m *moves) answer(req *agentv1.AgentRequest) (*agentv1.AgentResponse, bool)
 		if from := req.GetDeleteArrival().GetFrom(); from != nil {
 			return m.deletePacked(from), true
 		}
+		if id := req.GetDeleteArrival().GetUploaded(); id != "" {
+			return m.deleteUploaded(id), true
+		}
 		return m.deleteArrival(req.GetDeleteArrival().GetName()), true
+	case req.GetUploadArchive() != nil:
+		return m.uploads.take(req.GetUploadArchive()), true
 	case req.GetStartLook() != nil:
 		return m.startLook(req.GetStartLook()), true
 	case req.GetReadLook() != nil:
@@ -279,6 +287,38 @@ func (m *moves) deleteArrival(name string) *agentv1.AgentResponse {
 	return &agentv1.AgentResponse{Result: &agentv1.AgentResponse_DeleteArrival{DeleteArrival: &agentv1.DeleteArrivalResponse{}}}
 }
 
+// uploadedPrefix begins the names of looks at archives that customers uploaded. No other
+// archive is called so.
+const uploadedPrefix = "uploaded/"
+
+// at is where an archive lies that is not one of a running server.
+func (m *moves) at(name, uploaded string) (string, error) {
+	switch {
+	case uploaded == "":
+		return m.path(name)
+	case name != "":
+		return "", errors.New("an archive has a name, or was uploaded")
+	}
+	return m.uploads.whole(uploaded)
+}
+
+// deleteUploaded deletes what a customer uploaded, and ends what reads it.
+func (m *moves) deleteUploaded(id string) *agentv1.AgentResponse {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.load()
+	for acct, st := range m.states {
+		if q, err := m.asked(acct); !st.Ended && err == nil && q.GetUploaded() == id {
+			return refusal(agentv1.AgentError_CODE_BUSY, "it is being moved here")
+		}
+	}
+	m.endLooks(uploadedPrefix + id)
+	if err := m.uploads.remove(id); err != nil {
+		return refusal(agentv1.AgentError_CODE_FAILED, oneLine(err))
+	}
+	return &agentv1.AgentResponse{Result: &agentv1.AgentResponse_DeleteArrival{DeleteArrival: &agentv1.DeleteArrivalResponse{}}}
+}
+
 // endLooks ends the looks into an archive that go on. m.mu is held.
 func (m *moves) endLooks(name string) {
 	for _, l := range m.looks {
@@ -301,9 +341,12 @@ func (m *moves) startLook(q *agentv1.StartLookRequest) *agentv1.AgentResponse {
 		name = packedName(q.GetFrom())
 		find = func(ctx context.Context, l *look) (archives.Place, error) { return m.pack(ctx, l, q.GetFrom()) }
 	} else {
-		p, err := m.path(name)
+		p, err := m.at(name, q.GetUploaded())
 		if err != nil {
 			return refusal(agentv1.AgentError_CODE_NOT_FOUND, err.Error())
+		}
+		if q.GetUploaded() != "" {
+			name = uploadedPrefix + q.GetUploaded()
 		}
 		find = func(context.Context, *look) (archives.Place, error) { return archives.Place{Path: p}, nil }
 	}
@@ -489,6 +532,9 @@ func (m *moves) check(q *agentv1.StartMoveRequest) error {
 	} else if q.GetAgain() {
 		return errors.New("an archive is read once")
 	}
+	if q.GetNothing() && (q.GetFrom() != nil || q.GetName()+q.GetUploaded() != "" || len(q.GetDatabases())+len(q.GetMailboxes()) > 0) {
+		return errors.New("a project is emptied, or filled")
+	}
 	if q.GetMailOnly() && (!q.GetAgain() || q.GetOldHome() != "" || len(q.GetDatabases())+len(q.GetPasswords())+len(q.GetCertificates()) > 0) {
 		return errors.New("only the mail of an account that has been here is fetched alone")
 	}
@@ -509,8 +555,8 @@ func (m *moves) start(q *agentv1.StartMoveRequest) *agentv1.AgentResponse {
 	if err := m.check(q); err != nil {
 		return refusal(agentv1.AgentError_CODE_INVALID, err.Error())
 	}
-	if q.GetFrom() == nil {
-		if _, err := m.path(q.GetName()); err != nil {
+	if q.GetFrom() == nil && !q.GetNothing() {
+		if _, err := m.at(q.GetName(), q.GetUploaded()); err != nil {
 			return refusal(agentv1.AgentError_CODE_NOT_FOUND, err.Error())
 		}
 	}

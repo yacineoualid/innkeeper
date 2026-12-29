@@ -50,8 +50,9 @@ type bed struct {
 	id    uuid.UUID
 	// archives are what the server has, by name.
 	archives map[string]cpmovetest.Account
-	// off is a server that does not answer, and forget one that begins anew.
-	off, forgets bool
+	// off is a server that does not answer, forgets one that begins anew, behind one that has
+	// not heard of the last changes, and keeps one that is still to remove what nobody wants.
+	off, forgets, behind, keeps bool
 	// looked and moved are what it was asked for; filled is what came of the last
 	// move, nil while it goes on.
 	looks  map[string]string
@@ -70,11 +71,13 @@ type bed struct {
 	letters  []string
 	language string
 	noEmails bool
+	// uploads are what customers sent, by its ID (bring_test.go).
+	uploads map[string][]byte
 }
 
 func newBed(t *testing.T) *bed {
 	t.Helper()
-	b := &bed{t: t, st: storetest.New(t), now: time.Now().UTC().Truncate(time.Microsecond), node: uuid.New(), looks: map[string]string{}, archives: map[string]cpmovetest.Account{}}
+	b := &bed{t: t, st: storetest.New(t), now: time.Now().UTC().Truncate(time.Microsecond), node: uuid.New(), looks: map[string]string{}, archives: map[string]cpmovetest.Account{}, uploads: map[string][]byte{}}
 	kek := make([]byte, secrets.KeySize)
 	_, _ = rand.Read(kek)
 	keyring, err := secrets.NewKeyring(kek)
@@ -154,6 +157,9 @@ func (b *bed) agent(_ context.Context, node uuid.UUID, req *agentv1.AgentRequest
 	if resp := b.taskAgent(req); resp != nil {
 		return resp, nil
 	}
+	if resp := b.bringAgent(req); resp != nil {
+		return resp, nil
+	}
 	switch {
 	case req.GetListArrivals() != nil:
 		out := &agentv1.ListArrivalsResponse{Folder: "/var/lib/innkeeper/agent/arrivals"}
@@ -221,6 +227,14 @@ func (b *bed) agent(_ context.Context, node uuid.UUID, req *agentv1.AgentRequest
 
 func (b *bed) step() {
 	b.t.Helper()
+	if !b.behind {
+		b.exec(`UPDATE nodes SET acked_revision = desired_revision`)
+	}
+	if !b.behind && !b.keeps {
+		for _, table := range []string{"databases", "database_users", "processes"} {
+			b.exec(`UPDATE ` + table + ` SET deleted_at = now() WHERE removed_at IS NOT NULL AND deleted_at IS NULL`)
+		}
+	}
 	if _, err := b.s.step(b.t.Context()); err != nil {
 		b.t.Fatal(err)
 	}
