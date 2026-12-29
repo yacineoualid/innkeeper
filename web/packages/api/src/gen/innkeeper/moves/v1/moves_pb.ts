@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/moves/v1/moves.proto.
  */
 export const file_innkeeper_moves_v1_moves: GenFile = /*@__PURE__*/
-  fileDesc("Ch5pbm5rZWVwZXIvbW92ZXMvdjEvbW92ZXMucHJvdG8SEmlubmtlZXBlci5tb3Zlcy52MSISChBMaXN0TW92ZXNSZXF1ZXN0Im8KEUxpc3RNb3Zlc1Jlc3BvbnNlEjEKB2ZvbGRlcnMYASADKAsyIC5pbm5rZWVwZXIubW92ZXMudjEuU2VydmVyRm9sZGVyEicKBW1vdmVzGAIgAygLMhguaW5ua2VlcGVyLm1vdmVzLnYxLk1vdmUikAEKDFNlcnZlckZvbGRlchIPCgdub2RlX2lkGAEgASgJEhEKCW5vZGVfbmFtZRgCIAEoCRIOCgZmb2xkZXIYAyABKAkSLQoIYXJjaGl2ZXMYBCADKAsyGy5pbm5rZWVwZXIubW92ZXMudjEuQXJjaGl2ZRIMCgRtb3JlGAUgASgIEg8KB3Byb2JsZW0YBiABKAkidgoHQXJjaGl2ZRIMCgRuYW1lGAEgASgJEg0KBWJ5dGVzGAIgASgEEi8KC21vZGlmaWVkX2F0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIOCgZmb2xkZXIYBCABKAgSDQoFcGFydHMYBSABKA0itQQKBE1vdmUSCgoCaWQYASABKAkSDwoHbm9kZV9pZBgCIAEoCRIPCgdhcmNoaXZlGAMgASgJEiwKBXN0YXRlGAQgASgOMh0uaW5ua2VlcGVyLm1vdmVzLnYxLk1vdmVTdGF0ZRIPCgdwcm9ibGVtGAUgASgJEhQKDGFjY291bnRfbmFtZRgGIAEoCRIOCgZkb21haW4YByABKAkSEgoKcHJvamVjdF9pZBgIIAEoCRIUCgxwcm9qZWN0X25hbWUYCSABKAkSFwoPcHJvamVjdF9yZW1vdmVkGAogASgIEhIKCmJ5dGVzX3JlYWQYCyABKAQSDQoFYnl0ZXMYDCABKAQSCgoCYXQYDSABKAkSLgoKY3JlYXRlZF9hdBgOIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKc3RhcnRlZF9hdBgPIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLAoIZW5kZWRfYXQYECABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEisKB2xpdmVfYXQYESABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhUKDW9sZF9zZXJ2ZXJfaWQYEiABKAkSFwoPb2xkX3NlcnZlcl9ob3N0GBMgASgJEg0KBWFnYWluGBQgASgIEi4KCmZldGNoZWRfYXQYFSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIjoKFkxvb2tJbnRvQXJjaGl2ZVJlcXVlc3QSDwoHbm9kZV9pZBgBIAEoCRIPCgdhcmNoaXZlGAIgASgJIkEKF0xvb2tJbnRvQXJjaGl2ZVJlc3BvbnNlEiYKBG1vdmUYASABKAsyGC5pbm5rZWVwZXIubW92ZXMudjEuTW92ZSJvCgtNb3ZlQ2hvaWNlcxIUCgxwcm9qZWN0X25hbWUYASABKAkSEwoLY3VzdG9tZXJfaWQYAiABKAkSDwoHcGxhbl9pZBgDIAEoCRIRCglsZWF2ZV9vdXQYBCADKAkSEQoJdGltZV96b25lGAUgASgJIk4KDkdldE1vdmVSZXF1ZXN0EgoKAmlkGAEgASgJEjAKB2Nob2ljZXMYAiABKAsyHy5pbm5rZWVwZXIubW92ZXMudjEuTW92ZUNob2ljZXMiwgIKD0dldE1vdmVSZXNwb25zZRImCgRtb3ZlGAEgASgLMhguaW5ua2VlcGVyLm1vdmVzLnYxLk1vdmUSMAoHY2hvaWNlcxgCIAEoCzIfLmlubmtlZXBlci5tb3Zlcy52MS5Nb3ZlQ2hvaWNlcxIrCgVsaW5lcxgDIAMoCzIcLmlubmtlZXBlci5tb3Zlcy52MS5Nb3ZlTGluZRIRCgl1bmRlY2lkZWQYBCABKAgSLgoGcmVwb3J0GAUgASgLMh4uaW5ua2VlcGVyLm1vdmVzLnYxLk1vdmVSZXBvcnQSNAoMYWdhaW5fcmVwb3J0GAYgASgLMh4uaW5ua2VlcGVyLm1vdmVzLnYxLk1vdmVSZXBvcnQSLwoHY2hhbmdlcxgHIAMoCzIeLmlubmtlZXBlci5tb3Zlcy52MS5Nb3ZlQ2hhbmdlIrABCgpNb3ZlQ2hhbmdlEioKBHBhcnQYASABKA4yHC5pbm5rZWVwZXIubW92ZXMudjEuTW92ZVBhcnQSDAoEbmFtZRgCIAEoCRIqCgRuZXdzGAMgASgOMhwuaW5ua2VlcGVyLm1vdmVzLnYxLk1vdmVOZXdzEgwKBHRleHQYBCABKAkSLgoKbm90aWNlZF9hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAifgoITW92ZUxpbmUSKgoEcGFydBgBIAEoDjIcLmlubmtlZXBlci5tb3Zlcy52MS5Nb3ZlUGFydBIMCgRuYW1lGAIgASgJEioKBHdvcmQYAyABKA4yHC5pbm5rZWVwZXIubW92ZXMudjEuTW92ZVdvcmQSDAoEdGV4dBgEIAEoCSL5AgoKTW92ZVJlcG9ydBINCgVmaWxlcxgBIAEoBBIPCgdmb2xkZXJzGAIgASgEEg0KBWxpbmtzGAMgASgEEg0KBWJ5dGVzGAQgASgEEhEKCXJld3JpdHRlbhgFIAEoDRIxCghsZWZ0X291dBgGIAMoCzIfLmlubmtlZXBlci5tb3Zlcy52MS5Nb3ZlTGVmdE91dBI5CglkYXRhYmFzZXMYByADKAsyJi5pbm5rZWVwZXIubW92ZXMudjEuTW92ZURhdGFiYXNlUmVwb3J0EjEKBXVzZXJzGAggAygLMiIuaW5ua2VlcGVyLm1vdmVzLnYxLk1vdmVVc2VyUmVwb3J0Ej8KDGNlcnRpZmljYXRlcxgJIAMoCzIpLmlubmtlZXBlci5tb3Zlcy52MS5Nb3ZlQ2VydGlmaWNhdGVSZXBvcnQSOAoJbWFpbGJveGVzGAogAygLMiUuaW5ua2VlcGVyLm1vdmVzLnYxLk1vdmVNYWlsYm94UmVwb3J0ImwKEU1vdmVNYWlsYm94UmVwb3J0Eg8KB2FkZHJlc3MYASABKAkSEAoIbWVzc2FnZXMYAiABKAQSDQoFYnl0ZXMYAyABKAQSDwoHcHJvYmxlbRgEIAEoCRIUCgxuZXdfbWVzc2FnZXMYBSABKAQiPgoLTW92ZUxlZnRPdXQSDgoGcmVhc29uGAEgASgJEg0KBWNvdW50GAIgASgEEhAKCGV4YW1wbGVzGAMgAygJIqcBChJNb3ZlRGF0YWJhc2VSZXBvcnQSDgoGZW5naW5lGAEgASgJEgwKBG5hbWUYAiABKAkSDwoHcHJvYmxlbRgDIAEoCRIXCg9leHBlY3RlZF90YWJsZXMYBCABKA0SDgoGdGFibGVzGAUgASgNEg4KBmZhaWxlZBgGIAEoDRIOCgZlcnJvcnMYByADKAkSCwoDY3V0GAggASgIEgwKBHNhbWUYCSABKAgiPAoOTW92ZVVzZXJSZXBvcnQSDAoEbmFtZRgBIAEoCRINCgVmb3VuZBgCIAEoCBINCgVmaWxlcxgDIAMoCSI4ChVNb3ZlQ2VydGlmaWNhdGVSZXBvcnQSDgoGZG9tYWluGAEgASgJEg8KB3Byb2JsZW0YAiABKAkiUAoQU3RhcnRNb3ZlUmVxdWVzdBIKCgJpZBgBIAEoCRIwCgdjaG9pY2VzGAIgASgLMh8uaW5ua2VlcGVyLm1vdmVzLnYxLk1vdmVDaG9pY2VzIjsKEVN0YXJ0TW92ZVJlc3BvbnNlEiYKBG1vdmUYASABKAsyGC5pbm5rZWVwZXIubW92ZXMudjEuTW92ZSIdCg9UcnlBZ2FpblJlcXVlc3QSCgoCaWQYASABKAkiOgoQVHJ5QWdhaW5SZXNwb25zZRImCgRtb3ZlGAEgASgLMhguaW5ua2VlcGVyLm1vdmVzLnYxLk1vdmUiGwoNR2l2ZVVwUmVxdWVzdBIKCgJpZBgBIAEoCSIQCg5HaXZlVXBSZXNwb25zZSIbCg1Hb0xpdmVSZXF1ZXN0EgoKAmlkGAEgASgJIjgKDkdvTGl2ZVJlc3BvbnNlEiYKBG1vdmUYASABKAsyGC5pbm5rZWVwZXIubW92ZXMudjEuTW92ZSI4ChREZWxldGVBcmNoaXZlUmVxdWVzdBIPCgdub2RlX2lkGAEgASgJEg8KB2FyY2hpdmUYAiABKAkiFwoVRGVsZXRlQXJjaGl2ZVJlc3BvbnNlKvkBCglNb3ZlU3RhdGUSGgoWTU9WRV9TVEFURV9VTlNQRUNJRklFRBAAEhYKEk1PVkVfU1RBVEVfTE9PS0lORxABEhUKEU1PVkVfU1RBVEVfTE9PS0VEEAISFwoTTU9WRV9TVEFURV9VTlVTQUJMRRADEhUKEU1PVkVfU1RBVEVfTU9WSU5HEAQSFQoRTU9WRV9TVEFURV9GQUlMRUQQBRIUChBNT1ZFX1NUQVRFX01PVkVEEAYSEwoPTU9WRV9TVEFURV9MSVZFEAcSFwoTTU9WRV9TVEFURV9HSVZFTl9VUBAIEhYKEk1PVkVfU1RBVEVfV0FJVElORxAJKqcCCghNb3ZlUGFydBIZChVNT1ZFX1BBUlRfVU5TUEVDSUZJRUQQABIVChFNT1ZFX1BBUlRfQUNDT1VOVBABEhMKD01PVkVfUEFSVF9GSUxFUxACEhMKD01PVkVfUEFSVF9TSVRFUxADEhcKE01PVkVfUEFSVF9EQVRBQkFTRVMQBBITCg9NT1ZFX1BBUlRfVVNFUlMQBRISCg5NT1ZFX1BBUlRfSk9CUxAGEhIKDk1PVkVfUEFSVF9LRVlTEAcSGgoWTU9WRV9QQVJUX0NFUlRJRklDQVRFUxAIEhEKDU1PVkVfUEFSVF9ETlMQCRISCg5NT1ZFX1BBUlRfTUFJTBAKEhEKDU1PVkVfUEFSVF9GVFAQCxITCg9NT1ZFX1BBUlRfT1RIRVIQDCp8CghNb3ZlV29yZBIZChVNT1ZFX1dPUkRfVU5TUEVDSUZJRUQQABITCg9NT1ZFX1dPUkRfQ09NRVMQARIVChFNT1ZFX1dPUkRfQ0hBTkdFUxACEhMKD01PVkVfV09SRF9TVEFZUxADEhQKEE1PVkVfV09SRF9ERUNJREUQBCp6CghNb3ZlTmV3cxIZChVNT1ZFX05FV1NfVU5TUEVDSUZJRUQQABIRCg1NT1ZFX05FV1NfTkVXEAESFQoRTU9WRV9ORVdTX0NIQU5HRUQQAhISCg5NT1ZFX05FV1NfR09ORRADEhUKEU1PVkVfTkVXU19SRUZVU0VEEAQy9gYKC01vdmVTZXJ2aWNlEm0KCUxpc3RNb3ZlcxIkLmlubmtlZXBlci5tb3Zlcy52MS5MaXN0TW92ZXNSZXF1ZXN0GiUuaW5ua2VlcGVyLm1vdmVzLnYxLkxpc3RNb3Zlc1Jlc3BvbnNlIhOQAgHS8xgMbm9kZXMubWFuYWdlEnwKD0xvb2tJbnRvQXJjaGl2ZRIqLmlubmtlZXBlci5tb3Zlcy52MS5Mb29rSW50b0FyY2hpdmVSZXF1ZXN0GisuaW5ua2VlcGVyLm1vdmVzLnYxLkxvb2tJbnRvQXJjaGl2ZVJlc3BvbnNlIhDS8xgMbm9kZXMubWFuYWdlEmcKB0dldE1vdmUSIi5pbm5rZWVwZXIubW92ZXMudjEuR2V0TW92ZVJlcXVlc3QaIy5pbm5rZWVwZXIubW92ZXMudjEuR2V0TW92ZVJlc3BvbnNlIhOQAgHS8xgMbm9kZXMubWFuYWdlEmoKCVN0YXJ0TW92ZRIkLmlubmtlZXBlci5tb3Zlcy52MS5TdGFydE1vdmVSZXF1ZXN0GiUuaW5ua2VlcGVyLm1vdmVzLnYxLlN0YXJ0TW92ZVJlc3BvbnNlIhDS8xgMbm9kZXMubWFuYWdlEmcKCFRyeUFnYWluEiMuaW5ua2VlcGVyLm1vdmVzLnYxLlRyeUFnYWluUmVxdWVzdBokLmlubmtlZXBlci5tb3Zlcy52MS5UcnlBZ2FpblJlc3BvbnNlIhDS8xgMbm9kZXMubWFuYWdlEmEKBkdpdmVVcBIhLmlubmtlZXBlci5tb3Zlcy52MS5HaXZlVXBSZXF1ZXN0GiIuaW5ua2VlcGVyLm1vdmVzLnYxLkdpdmVVcFJlc3BvbnNlIhDS8xgMbm9kZXMubWFuYWdlEmEKBkdvTGl2ZRIhLmlubmtlZXBlci5tb3Zlcy52MS5Hb0xpdmVSZXF1ZXN0GiIuaW5ua2VlcGVyLm1vdmVzLnYxLkdvTGl2ZVJlc3BvbnNlIhDS8xgMbm9kZXMubWFuYWdlEnYKDURlbGV0ZUFyY2hpdmUSKC5pbm5rZWVwZXIubW92ZXMudjEuRGVsZXRlQXJjaGl2ZVJlcXVlc3QaKS5pbm5rZWVwZXIubW92ZXMudjEuRGVsZXRlQXJjaGl2ZVJlc3BvbnNlIhDS8xgMbm9kZXMubWFuYWdlQtMBChZjb20uaW5ua2VlcGVyLm1vdmVzLnYxQgpNb3Zlc1Byb3RvUAFaQ2dpdGh1Yi5jb20veWFjaW5lb3VhbGlkL2lubmtlZXBlci9nZW4vZ28vaW5ua2VlcGVyL21vdmVzL3YxO21vdmVzdjGiAgNJTViqAhJJbm5rZWVwZXIuTW92ZXMuVjHKAhJJbm5rZWVwZXJcTW92ZXNcVjHiAh5Jbm5rZWVwZXJcTW92ZXNcVjFcR1BCTWV0YWRhdGHqAhRJbm5rZWVwZXI6Ok1vdmVzOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options]);
+  fileDesc("Ch5pbm5rZWVwZXIvbW92ZXMvdjEvbW92ZXMucHJvdG8SEmlubmtlZXBlci5tb3Zlcy52MSISChBMaXN0TW92ZXNSZXF1ZXN0Im8KEUxpc3RNb3Zlc1Jlc3BvbnNlEjEKB2ZvbGRlcnMYASADKAsyIC5pbm5rZWVwZXIubW92ZXMudjEuU2VydmVyRm9sZGVyEicKBW1vdmVzGAIgAygLMhguaW5ua2VlcGVyLm1vdmVzLnYxLk1vdmUikAEKDFNlcnZlckZvbGRlchIPCgdub2RlX2lkGAEgASgJEhEKCW5vZGVfbmFtZRgCIAEoCRIOCgZmb2xkZXIYAyABKAkSLQoIYXJjaGl2ZXMYBCADKAsyGy5pbm5rZWVwZXIubW92ZXMudjEuQXJjaGl2ZRIMCgRtb3JlGAUgASgIEg8KB3Byb2JsZW0YBiABKAkidgoHQXJjaGl2ZRIMCgRuYW1lGAEgASgJEg0KBWJ5dGVzGAIgASgEEi8KC21vZGlmaWVkX2F0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIOCgZmb2xkZXIYBCABKAgSDQoFcGFydHMYBSABKA0i6QQKBE1vdmUSCgoCaWQYASABKAkSDwoHbm9kZV9pZBgCIAEoCRIPCgdhcmNoaXZlGAMgASgJEiwKBXN0YXRlGAQgASgOMh0uaW5ua2VlcGVyLm1vdmVzLnYxLk1vdmVTdGF0ZRIPCgdwcm9ibGVtGAUgASgJEhQKDGFjY291bnRfbmFtZRgGIAEoCRIOCgZkb21haW4YByABKAkSEgoKcHJvamVjdF9pZBgIIAEoCRIUCgxwcm9qZWN0X25hbWUYCSABKAkSFwoPcHJvamVjdF9yZW1vdmVkGAogASgIEhIKCmJ5dGVzX3JlYWQYCyABKAQSDQoFYnl0ZXMYDCABKAQSCgoCYXQYDSABKAkSLgoKY3JlYXRlZF9hdBgOIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKc3RhcnRlZF9hdBgPIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLAoIZW5kZWRfYXQYECABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEisKB2xpdmVfYXQYESABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhUKDW9sZF9zZXJ2ZXJfaWQYEiABKAkSFwoPb2xkX3NlcnZlcl9ob3N0GBMgASgJEg0KBWFnYWluGBQgASgIEi4KCmZldGNoZWRfYXQYFSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjIKCmNvbXBhcmlzb24YFiABKAsyHi5pbm5rZWVwZXIubW92ZXMudjEuQ29tcGFyaXNvbiI6ChZMb29rSW50b0FyY2hpdmVSZXF1ZXN0Eg8KB25vZGVfaWQYASABKAkSDwoHYXJjaGl2ZRgCIAEoCSJBChdMb29rSW50b0FyY2hpdmVSZXNwb25zZRImCgRtb3ZlGAEgASgLMhguaW5ua2VlcGVyLm1vdmVzLnYxLk1vdmUibwoLTW92ZUNob2ljZXMSFAoMcHJvamVjdF9uYW1lGAEgASgJEhMKC2N1c3RvbWVyX2lkGAIgASgJEg8KB3BsYW5faWQYAyABKAkSEQoJbGVhdmVfb3V0GAQgAygJEhEKCXRpbWVfem9uZRgFIAEoCSJOCg5HZXRNb3ZlUmVxdWVzdBIKCgJpZBgBIAEoCRIwCgdjaG9pY2VzGAIgASgLMh8uaW5ua2VlcGVyLm1vdmVzLnYxLk1vdmVDaG9pY2VzItMDCg9HZXRNb3ZlUmVzcG9uc2USJgoEbW92ZRgBIAEoCzIYLmlubmtlZXBlci5tb3Zlcy52MS5Nb3ZlEjAKB2Nob2ljZXMYAiABKAsyHy5pbm5rZWVwZXIubW92ZXMudjEuTW92ZUNob2ljZXMSKwoFbGluZXMYAyADKAsyHC5pbm5rZWVwZXIubW92ZXMudjEuTW92ZUxpbmUSEQoJdW5kZWNpZGVkGAQgASgIEi4KBnJlcG9ydBgFIAEoCzIeLmlubmtlZXBlci5tb3Zlcy52MS5Nb3ZlUmVwb3J0EjQKDGFnYWluX3JlcG9ydBgGIAEoCzIeLmlubmtlZXBlci5tb3Zlcy52MS5Nb3ZlUmVwb3J0Ei8KB2NoYW5nZXMYByADKAsyHi5pbm5rZWVwZXIubW92ZXMudjEuTW92ZUNoYW5nZRI4Cg5jb21wYXJlZF9zaXRlcxgIIAMoCzIgLmlubmtlZXBlci5tb3Zlcy52MS5Db21wYXJlZFNpdGUSPwoSY29tcGFyZWRfbWFpbGJveGVzGAkgAygLMiMuaW5ua2VlcGVyLm1vdmVzLnYxLkNvbXBhcmVkTWFpbGJveBIUCgxtYWlsX3Byb2JsZW0YCiABKAkisAEKCk1vdmVDaGFuZ2USKgoEcGFydBgBIAEoDjIcLmlubmtlZXBlci5tb3Zlcy52MS5Nb3ZlUGFydBIMCgRuYW1lGAIgASgJEioKBG5ld3MYAyABKA4yHC5pbm5rZWVwZXIubW92ZXMudjEuTW92ZU5ld3MSDAoEdGV4dBgEIAEoCRIuCgpub3RpY2VkX2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJ+CghNb3ZlTGluZRIqCgRwYXJ0GAEgASgOMhwuaW5ua2VlcGVyLm1vdmVzLnYxLk1vdmVQYXJ0EgwKBG5hbWUYAiABKAkSKgoEd29yZBgDIAEoDjIcLmlubmtlZXBlci5tb3Zlcy52MS5Nb3ZlV29yZBIMCgR0ZXh0GAQgASgJIvkCCgpNb3ZlUmVwb3J0Eg0KBWZpbGVzGAEgASgEEg8KB2ZvbGRlcnMYAiABKAQSDQoFbGlua3MYAyABKAQSDQoFYnl0ZXMYBCABKAQSEQoJcmV3cml0dGVuGAUgASgNEjEKCGxlZnRfb3V0GAYgAygLMh8uaW5ua2VlcGVyLm1vdmVzLnYxLk1vdmVMZWZ0T3V0EjkKCWRhdGFiYXNlcxgHIAMoCzImLmlubmtlZXBlci5tb3Zlcy52MS5Nb3ZlRGF0YWJhc2VSZXBvcnQSMQoFdXNlcnMYCCADKAsyIi5pbm5rZWVwZXIubW92ZXMudjEuTW92ZVVzZXJSZXBvcnQSPwoMY2VydGlmaWNhdGVzGAkgAygLMikuaW5ua2VlcGVyLm1vdmVzLnYxLk1vdmVDZXJ0aWZpY2F0ZVJlcG9ydBI4CgltYWlsYm94ZXMYCiADKAsyJS5pbm5rZWVwZXIubW92ZXMudjEuTW92ZU1haWxib3hSZXBvcnQibAoRTW92ZU1haWxib3hSZXBvcnQSDwoHYWRkcmVzcxgBIAEoCRIQCghtZXNzYWdlcxgCIAEoBBINCgVieXRlcxgDIAEoBBIPCgdwcm9ibGVtGAQgASgJEhQKDG5ld19tZXNzYWdlcxgFIAEoBCI+CgtNb3ZlTGVmdE91dBIOCgZyZWFzb24YASABKAkSDQoFY291bnQYAiABKAQSEAoIZXhhbXBsZXMYAyADKAkipwEKEk1vdmVEYXRhYmFzZVJlcG9ydBIOCgZlbmdpbmUYASABKAkSDAoEbmFtZRgCIAEoCRIPCgdwcm9ibGVtGAMgASgJEhcKD2V4cGVjdGVkX3RhYmxlcxgEIAEoDRIOCgZ0YWJsZXMYBSABKA0SDgoGZmFpbGVkGAYgASgNEg4KBmVycm9ycxgHIAMoCRILCgNjdXQYCCABKAgSDAoEc2FtZRgJIAEoCCI8Cg5Nb3ZlVXNlclJlcG9ydBIMCgRuYW1lGAEgASgJEg0KBWZvdW5kGAIgASgIEg0KBWZpbGVzGAMgAygJIjgKFU1vdmVDZXJ0aWZpY2F0ZVJlcG9ydBIOCgZkb21haW4YASABKAkSDwoHcHJvYmxlbRgCIAEoCSJQChBTdGFydE1vdmVSZXF1ZXN0EgoKAmlkGAEgASgJEjAKB2Nob2ljZXMYAiABKAsyHy5pbm5rZWVwZXIubW92ZXMudjEuTW92ZUNob2ljZXMiOwoRU3RhcnRNb3ZlUmVzcG9uc2USJgoEbW92ZRgBIAEoCzIYLmlubmtlZXBlci5tb3Zlcy52MS5Nb3ZlIh0KD1RyeUFnYWluUmVxdWVzdBIKCgJpZBgBIAEoCSI6ChBUcnlBZ2FpblJlc3BvbnNlEiYKBG1vdmUYASABKAsyGC5pbm5rZWVwZXIubW92ZXMudjEuTW92ZSIbCg1HaXZlVXBSZXF1ZXN0EgoKAmlkGAEgASgJIhAKDkdpdmVVcFJlc3BvbnNlIhsKDUdvTGl2ZVJlcXVlc3QSCgoCaWQYASABKAkiOAoOR29MaXZlUmVzcG9uc2USJgoEbW92ZRgBIAEoCzIYLmlubmtlZXBlci5tb3Zlcy52MS5Nb3ZlIjgKFERlbGV0ZUFyY2hpdmVSZXF1ZXN0Eg8KB25vZGVfaWQYASABKAkSDwoHYXJjaGl2ZRgCIAEoCSIXChVEZWxldGVBcmNoaXZlUmVzcG9uc2UiIgoTQ29tcGFyZU1vdmVzUmVxdWVzdBILCgNpZHMYASADKAkiIwoUQ29tcGFyZU1vdmVzUmVzcG9uc2USCwoDaWRzGAEgAygJIiUKF0FjY2VwdENvbXBhcmlzb25SZXF1ZXN0EgoKAmlkGAEgASgJIhoKGEFjY2VwdENvbXBhcmlzb25SZXNwb25zZSKaAgoKQ29tcGFyaXNvbhIyCgVzdGF0ZRgBIAEoDjIjLmlubmtlZXBlci5tb3Zlcy52MS5Db21wYXJpc29uU3RhdGUSDwoHcHJvYmxlbRgCIAEoCRINCgVzaXRlcxgDIAEoDRISCgpzaXRlc19kb25lGAQgASgNEjAKBHdvcmQYBSABKA4yIi5pbm5rZWVwZXIubW92ZXMudjEuQ29tcGFyaXNvbldvcmQSLAoIZW5kZWRfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi8KC2FjY2VwdGVkX2F0GAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBITCgthY2NlcHRlZF9ieRgIIAEoCSKXAQoMQ29tcGFyZWRTaXRlEgwKBGhvc3QYASABKAkSMAoEd29yZBgCIAEoDjIiLmlubmtlZXBlci5tb3Zlcy52MS5Db21wYXJpc29uV29yZBIWCg5ub19jZXJ0aWZpY2F0ZRgDIAEoCBIvCgVwYWdlcxgEIAMoCzIgLmlubmtlZXBlci5tb3Zlcy52MS5Db21wYXJlZFBhZ2UihQIKDENvbXBhcmVkUGFnZRIMCgRwYXRoGAEgASgJEjAKBHdvcmQYAiABKA4yIi5pbm5rZWVwZXIubW92ZXMudjEuQ29tcGFyaXNvbldvcmQSNwoLZGlmZmVyZW5jZXMYAyADKA4yIi5pbm5rZWVwZXIubW92ZXMudjEuUGFnZURpZmZlcmVuY2USKQoDb2xkGAQgASgLMhwuaW5ua2VlcGVyLm1vdmVzLnYxLlBhZ2VTaWRlEioKBGhlcmUYBSABKAsyHC5pbm5rZWVwZXIubW92ZXMudjEuUGFnZVNpZGUSDwoHbWlzc2luZxgGIAMoCRIUCgxtaXNzaW5nX21vcmUYByABKA0icAoIUGFnZVNpZGUSDgoGc3RhdHVzGAEgASgNEg8KB3Byb2JsZW0YAiABKAkSCgoCdG8YAyABKAkSDQoFdGl0bGUYBCABKAkSDQoFd29yZHMYBSABKA0SDAoEb25seRgGIAMoCRILCgNwaHAYByADKAkiWwoPQ29tcGFyZWRNYWlsYm94Eg8KB2FkZHJlc3MYASABKAkSFAoMb2xkX21lc3NhZ2VzGAIgASgEEhAKCG1lc3NhZ2VzGAMgASgEEg8KB3Byb2JsZW0YBCABKAkq+QEKCU1vdmVTdGF0ZRIaChZNT1ZFX1NUQVRFX1VOU1BFQ0lGSUVEEAASFgoSTU9WRV9TVEFURV9MT09LSU5HEAESFQoRTU9WRV9TVEFURV9MT09LRUQQAhIXChNNT1ZFX1NUQVRFX1VOVVNBQkxFEAMSFQoRTU9WRV9TVEFURV9NT1ZJTkcQBBIVChFNT1ZFX1NUQVRFX0ZBSUxFRBAFEhQKEE1PVkVfU1RBVEVfTU9WRUQQBhITCg9NT1ZFX1NUQVRFX0xJVkUQBxIXChNNT1ZFX1NUQVRFX0dJVkVOX1VQEAgSFgoSTU9WRV9TVEFURV9XQUlUSU5HEAkqpwIKCE1vdmVQYXJ0EhkKFU1PVkVfUEFSVF9VTlNQRUNJRklFRBAAEhUKEU1PVkVfUEFSVF9BQ0NPVU5UEAESEwoPTU9WRV9QQVJUX0ZJTEVTEAISEwoPTU9WRV9QQVJUX1NJVEVTEAMSFwoTTU9WRV9QQVJUX0RBVEFCQVNFUxAEEhMKD01PVkVfUEFSVF9VU0VSUxAFEhIKDk1PVkVfUEFSVF9KT0JTEAYSEgoOTU9WRV9QQVJUX0tFWVMQBxIaChZNT1ZFX1BBUlRfQ0VSVElGSUNBVEVTEAgSEQoNTU9WRV9QQVJUX0ROUxAJEhIKDk1PVkVfUEFSVF9NQUlMEAoSEQoNTU9WRV9QQVJUX0ZUUBALEhMKD01PVkVfUEFSVF9PVEhFUhAMKnwKCE1vdmVXb3JkEhkKFU1PVkVfV09SRF9VTlNQRUNJRklFRBAAEhMKD01PVkVfV09SRF9DT01FUxABEhUKEU1PVkVfV09SRF9DSEFOR0VTEAISEwoPTU9WRV9XT1JEX1NUQVlTEAMSFAoQTU9WRV9XT1JEX0RFQ0lERRAEKnoKCE1vdmVOZXdzEhkKFU1PVkVfTkVXU19VTlNQRUNJRklFRBAAEhEKDU1PVkVfTkVXU19ORVcQARIVChFNT1ZFX05FV1NfQ0hBTkdFRBACEhIKDk1PVkVfTkVXU19HT05FEAMSFQoRTU9WRV9ORVdTX1JFRlVTRUQQBCqtAQoPQ29tcGFyaXNvblN0YXRlEiAKHENPTVBBUklTT05fU1RBVEVfVU5TUEVDSUZJRUQQABIcChhDT01QQVJJU09OX1NUQVRFX1dBSVRJTkcQARIeChpDT01QQVJJU09OX1NUQVRFX0NPTVBBUklORxACEh0KGUNPTVBBUklTT05fU1RBVEVfQ09NUEFSRUQQAxIbChdDT01QQVJJU09OX1NUQVRFX0ZBSUxFRBAEKqIBCg5Db21wYXJpc29uV29yZBIfChtDT01QQVJJU09OX1dPUkRfVU5TUEVDSUZJRUQQABIbChdDT01QQVJJU09OX1dPUkRfVU5LTk9XThABEhgKFENPTVBBUklTT05fV09SRF9TQU1FEAISHQoZQ09NUEFSSVNPTl9XT1JEX0RJRkZFUkVOVBADEhkKFUNPTVBBUklTT05fV09SRF9XT1JTRRAEKowCCg5QYWdlRGlmZmVyZW5jZRIfChtQQUdFX0RJRkZFUkVOQ0VfVU5TUEVDSUZJRUQQABIdChlQQUdFX0RJRkZFUkVOQ0VfTk9fQU5TV0VSEAESFwoTUEFHRV9ESUZGRVJFTkNFX1BIUBACEhkKFVBBR0VfRElGRkVSRU5DRV9QQVJUUxADEh0KGVBBR0VfRElGRkVSRU5DRV9MRVNTX1RFWFQQBBIWChJQQUdFX0RJRkZFUkVOQ0VfVE8QBRIZChVQQUdFX0RJRkZFUkVOQ0VfVElUTEUQBhIYChRQQUdFX0RJRkZFUkVOQ0VfVEVYVBAHEhoKFlBBR0VfRElGRkVSRU5DRV9CRVRURVIQCDLsCAoLTW92ZVNlcnZpY2USbQoJTGlzdE1vdmVzEiQuaW5ua2VlcGVyLm1vdmVzLnYxLkxpc3RNb3Zlc1JlcXVlc3QaJS5pbm5rZWVwZXIubW92ZXMudjEuTGlzdE1vdmVzUmVzcG9uc2UiE5ACAdLzGAxub2Rlcy5tYW5hZ2USfAoPTG9va0ludG9BcmNoaXZlEiouaW5ua2VlcGVyLm1vdmVzLnYxLkxvb2tJbnRvQXJjaGl2ZVJlcXVlc3QaKy5pbm5rZWVwZXIubW92ZXMudjEuTG9va0ludG9BcmNoaXZlUmVzcG9uc2UiENLzGAxub2Rlcy5tYW5hZ2USZwoHR2V0TW92ZRIiLmlubmtlZXBlci5tb3Zlcy52MS5HZXRNb3ZlUmVxdWVzdBojLmlubmtlZXBlci5tb3Zlcy52MS5HZXRNb3ZlUmVzcG9uc2UiE5ACAdLzGAxub2Rlcy5tYW5hZ2USagoJU3RhcnRNb3ZlEiQuaW5ua2VlcGVyLm1vdmVzLnYxLlN0YXJ0TW92ZVJlcXVlc3QaJS5pbm5rZWVwZXIubW92ZXMudjEuU3RhcnRNb3ZlUmVzcG9uc2UiENLzGAxub2Rlcy5tYW5hZ2USZwoIVHJ5QWdhaW4SIy5pbm5rZWVwZXIubW92ZXMudjEuVHJ5QWdhaW5SZXF1ZXN0GiQuaW5ua2VlcGVyLm1vdmVzLnYxLlRyeUFnYWluUmVzcG9uc2UiENLzGAxub2Rlcy5tYW5hZ2USYQoGR2l2ZVVwEiEuaW5ua2VlcGVyLm1vdmVzLnYxLkdpdmVVcFJlcXVlc3QaIi5pbm5rZWVwZXIubW92ZXMudjEuR2l2ZVVwUmVzcG9uc2UiENLzGAxub2Rlcy5tYW5hZ2USYQoGR29MaXZlEiEuaW5ua2VlcGVyLm1vdmVzLnYxLkdvTGl2ZVJlcXVlc3QaIi5pbm5rZWVwZXIubW92ZXMudjEuR29MaXZlUmVzcG9uc2UiENLzGAxub2Rlcy5tYW5hZ2USdgoNRGVsZXRlQXJjaGl2ZRIoLmlubmtlZXBlci5tb3Zlcy52MS5EZWxldGVBcmNoaXZlUmVxdWVzdBopLmlubmtlZXBlci5tb3Zlcy52MS5EZWxldGVBcmNoaXZlUmVzcG9uc2UiENLzGAxub2Rlcy5tYW5hZ2UScwoMQ29tcGFyZU1vdmVzEicuaW5ua2VlcGVyLm1vdmVzLnYxLkNvbXBhcmVNb3Zlc1JlcXVlc3QaKC5pbm5rZWVwZXIubW92ZXMudjEuQ29tcGFyZU1vdmVzUmVzcG9uc2UiENLzGAxub2Rlcy5tYW5hZ2USfwoQQWNjZXB0Q29tcGFyaXNvbhIrLmlubmtlZXBlci5tb3Zlcy52MS5BY2NlcHRDb21wYXJpc29uUmVxdWVzdBosLmlubmtlZXBlci5tb3Zlcy52MS5BY2NlcHRDb21wYXJpc29uUmVzcG9uc2UiENLzGAxub2Rlcy5tYW5hZ2VC0wEKFmNvbS5pbm5rZWVwZXIubW92ZXMudjFCCk1vdmVzUHJvdG9QAVpDZ2l0aHViLmNvbS95YWNpbmVvdWFsaWQvaW5ua2VlcGVyL2dlbi9nby9pbm5rZWVwZXIvbW92ZXMvdjE7bW92ZXN2MaICA0lNWKoCEklubmtlZXBlci5Nb3Zlcy5WMcoCEklubmtlZXBlclxNb3Zlc1xWMeICHklubmtlZXBlclxNb3Zlc1xWMVxHUEJNZXRhZGF0YeoCFElubmtlZXBlcjo6TW92ZXM6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options]);
 
 /**
  * @generated from message innkeeper.moves.v1.ListMovesRequest
@@ -272,6 +272,13 @@ export type Move = Message<"innkeeper.moves.v1.Move"> & {
    * @generated from field: google.protobuf.Timestamp fetched_at = 21;
    */
   fetchedAt?: Timestamp | undefined;
+
+  /**
+   * How it compares with the account that it came from; not set if nobody compared.
+   *
+   * @generated from field: innkeeper.moves.v1.Comparison comparison = 22;
+   */
+  comparison?: Comparison | undefined;
 };
 
 /**
@@ -443,6 +450,23 @@ export type GetMoveResponse = Message<"innkeeper.moves.v1.GetMoveResponse"> & {
    * @generated from field: repeated innkeeper.moves.v1.MoveChange changes = 7;
    */
   changes: MoveChange[];
+
+  /**
+   * What the last comparison found, and why the mailboxes were not compared.
+   *
+   * @generated from field: repeated innkeeper.moves.v1.ComparedSite compared_sites = 8;
+   */
+  comparedSites: ComparedSite[];
+
+  /**
+   * @generated from field: repeated innkeeper.moves.v1.ComparedMailbox compared_mailboxes = 9;
+   */
+  comparedMailboxes: ComparedMailbox[];
+
+  /**
+   * @generated from field: string mail_problem = 10;
+   */
+  mailProblem: string;
 };
 
 /**
@@ -962,6 +986,320 @@ export const DeleteArchiveResponseSchema: GenMessage<DeleteArchiveResponse> = /*
   messageDesc(file_innkeeper_moves_v1_moves, 27);
 
 /**
+ * @generated from message innkeeper.moves.v1.CompareMovesRequest
+ */
+export type CompareMovesRequest = Message<"innkeeper.moves.v1.CompareMovesRequest"> & {
+  /**
+   * The IDs of moves, at most 1,000.
+   *
+   * @generated from field: repeated string ids = 1;
+   */
+  ids: string[];
+};
+
+/**
+ * Describes the message innkeeper.moves.v1.CompareMovesRequest.
+ * Use `create(CompareMovesRequestSchema)` to create a new message.
+ */
+export const CompareMovesRequestSchema: GenMessage<CompareMovesRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_moves_v1_moves, 28);
+
+/**
+ * @generated from message innkeeper.moves.v1.CompareMovesResponse
+ */
+export type CompareMovesResponse = Message<"innkeeper.moves.v1.CompareMovesResponse"> & {
+  /**
+   * Those that are compared now, or wait for it.
+   *
+   * @generated from field: repeated string ids = 1;
+   */
+  ids: string[];
+};
+
+/**
+ * Describes the message innkeeper.moves.v1.CompareMovesResponse.
+ * Use `create(CompareMovesResponseSchema)` to create a new message.
+ */
+export const CompareMovesResponseSchema: GenMessage<CompareMovesResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_moves_v1_moves, 29);
+
+/**
+ * @generated from message innkeeper.moves.v1.AcceptComparisonRequest
+ */
+export type AcceptComparisonRequest = Message<"innkeeper.moves.v1.AcceptComparisonRequest"> & {
+  /**
+   * The move's.
+   *
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message innkeeper.moves.v1.AcceptComparisonRequest.
+ * Use `create(AcceptComparisonRequestSchema)` to create a new message.
+ */
+export const AcceptComparisonRequestSchema: GenMessage<AcceptComparisonRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_moves_v1_moves, 30);
+
+/**
+ * @generated from message innkeeper.moves.v1.AcceptComparisonResponse
+ */
+export type AcceptComparisonResponse = Message<"innkeeper.moves.v1.AcceptComparisonResponse"> & {
+};
+
+/**
+ * Describes the message innkeeper.moves.v1.AcceptComparisonResponse.
+ * Use `create(AcceptComparisonResponseSchema)` to create a new message.
+ */
+export const AcceptComparisonResponseSchema: GenMessage<AcceptComparisonResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_moves_v1_moves, 31);
+
+/**
+ * Comparison is how a project compares with the account that it came from.
+ *
+ * @generated from message innkeeper.moves.v1.Comparison
+ */
+export type Comparison = Message<"innkeeper.moves.v1.Comparison"> & {
+  /**
+   * @generated from field: innkeeper.moves.v1.ComparisonState state = 1;
+   */
+  state: ComparisonState;
+
+  /**
+   * Why it failed, for people.
+   *
+   * @generated from field: string problem = 2;
+   */
+  problem: string;
+
+  /**
+   * How many sites there are, and how many are done.
+   *
+   * @generated from field: uint32 sites = 3;
+   */
+  sites: number;
+
+  /**
+   * @generated from field: uint32 sites_done = 4;
+   */
+  sitesDone: number;
+
+  /**
+   * What came of the last one that ended, for the worst site, and when that was; both empty
+   * before the first.
+   *
+   * @generated from field: innkeeper.moves.v1.ComparisonWord word = 5;
+   */
+  word: ComparisonWord;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp ended_at = 6;
+   */
+  endedAt?: Timestamp | undefined;
+
+  /**
+   * Somebody looked at what is worse here, and says that it is all right.
+   *
+   * @generated from field: google.protobuf.Timestamp accepted_at = 7;
+   */
+  acceptedAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: string accepted_by = 8;
+   */
+  acceptedBy: string;
+};
+
+/**
+ * Describes the message innkeeper.moves.v1.Comparison.
+ * Use `create(ComparisonSchema)` to create a new message.
+ */
+export const ComparisonSchema: GenMessage<Comparison> = /*@__PURE__*/
+  messageDesc(file_innkeeper_moves_v1_moves, 32);
+
+/**
+ * ComparedSite is a site on both servers.
+ *
+ * @generated from message innkeeper.moves.v1.ComparedSite
+ */
+export type ComparedSite = Message<"innkeeper.moves.v1.ComparedSite"> & {
+  /**
+   * @generated from field: string host = 1;
+   */
+  host: string;
+
+  /**
+   * @generated from field: innkeeper.moves.v1.ComparisonWord word = 2;
+   */
+  word: ComparisonWord;
+
+  /**
+   * There is no certificate here yet for its name.
+   *
+   * @generated from field: bool no_certificate = 3;
+   */
+  noCertificate: boolean;
+
+  /**
+   * @generated from field: repeated innkeeper.moves.v1.ComparedPage pages = 4;
+   */
+  pages: ComparedPage[];
+};
+
+/**
+ * Describes the message innkeeper.moves.v1.ComparedSite.
+ * Use `create(ComparedSiteSchema)` to create a new message.
+ */
+export const ComparedSiteSchema: GenMessage<ComparedSite> = /*@__PURE__*/
+  messageDesc(file_innkeeper_moves_v1_moves, 33);
+
+/**
+ * @generated from message innkeeper.moves.v1.ComparedPage
+ */
+export type ComparedPage = Message<"innkeeper.moves.v1.ComparedPage"> & {
+  /**
+   * Its address without the server's name, such as /about.
+   *
+   * @generated from field: string path = 1;
+   */
+  path: string;
+
+  /**
+   * @generated from field: innkeeper.moves.v1.ComparisonWord word = 2;
+   */
+  word: ComparisonWord;
+
+  /**
+   * @generated from field: repeated innkeeper.moves.v1.PageDifference differences = 3;
+   */
+  differences: PageDifference[];
+
+  /**
+   * @generated from field: innkeeper.moves.v1.PageSide old = 4;
+   */
+  old?: PageSide | undefined;
+
+  /**
+   * @generated from field: innkeeper.moves.v1.PageSide here = 5;
+   */
+  here?: PageSide | undefined;
+
+  /**
+   * Pictures, styles and scripts that are not there here, and how many more.
+   *
+   * @generated from field: repeated string missing = 6;
+   */
+  missing: string[];
+
+  /**
+   * @generated from field: uint32 missing_more = 7;
+   */
+  missingMore: number;
+};
+
+/**
+ * Describes the message innkeeper.moves.v1.ComparedPage.
+ * Use `create(ComparedPageSchema)` to create a new message.
+ */
+export const ComparedPageSchema: GenMessage<ComparedPage> = /*@__PURE__*/
+  messageDesc(file_innkeeper_moves_v1_moves, 34);
+
+/**
+ * PageSide is what one server showed of a page. All of it is text from a site, and may be
+ * anybody's.
+ *
+ * @generated from message innkeeper.moves.v1.PageSide
+ */
+export type PageSide = Message<"innkeeper.moves.v1.PageSide"> & {
+  /**
+   * The status of the answer, and 0 if there was none. Then problem says why.
+   *
+   * @generated from field: uint32 status = 1;
+   */
+  status: number;
+
+  /**
+   * @generated from field: string problem = 2;
+   */
+  problem: string;
+
+  /**
+   * Where visitors end up, if that is another address.
+   *
+   * @generated from field: string to = 3;
+   */
+  to: string;
+
+  /**
+   * @generated from field: string title = 4;
+   */
+  title: string;
+
+  /**
+   * @generated from field: uint32 words = 5;
+   */
+  words: number;
+
+  /**
+   * Some lines that the other server does not show.
+   *
+   * @generated from field: repeated string only = 6;
+   */
+  only: string[];
+
+  /**
+   * Messages of PHP in the page.
+   *
+   * @generated from field: repeated string php = 7;
+   */
+  php: string[];
+};
+
+/**
+ * Describes the message innkeeper.moves.v1.PageSide.
+ * Use `create(PageSideSchema)` to create a new message.
+ */
+export const PageSideSchema: GenMessage<PageSide> = /*@__PURE__*/
+  messageDesc(file_innkeeper_moves_v1_moves, 35);
+
+/**
+ * ComparedMailbox is how many messages a mailbox has on both servers.
+ *
+ * @generated from message innkeeper.moves.v1.ComparedMailbox
+ */
+export type ComparedMailbox = Message<"innkeeper.moves.v1.ComparedMailbox"> & {
+  /**
+   * @generated from field: string address = 1;
+   */
+  address: string;
+
+  /**
+   * @generated from field: uint64 old_messages = 2;
+   */
+  oldMessages: bigint;
+
+  /**
+   * @generated from field: uint64 messages = 3;
+   */
+  messages: bigint;
+
+  /**
+   * Why nobody knows, for people.
+   *
+   * @generated from field: string problem = 4;
+   */
+  problem: string;
+};
+
+/**
+ * Describes the message innkeeper.moves.v1.ComparedMailbox.
+ * Use `create(ComparedMailboxSchema)` to create a new message.
+ */
+export const ComparedMailboxSchema: GenMessage<ComparedMailbox> = /*@__PURE__*/
+  messageDesc(file_innkeeper_moves_v1_moves, 36);
+
+/**
  * @generated from enum innkeeper.moves.v1.MoveState
  */
 export enum MoveState {
@@ -1204,6 +1542,158 @@ export const MoveNewsSchema: GenEnum<MoveNews> = /*@__PURE__*/
   enumDesc(file_innkeeper_moves_v1_moves, 3);
 
 /**
+ * @generated from enum innkeeper.moves.v1.ComparisonState
+ */
+export enum ComparisonState {
+  /**
+   * @generated from enum value: COMPARISON_STATE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * It waits for its turn, or until its sites are there.
+   *
+   * @generated from enum value: COMPARISON_STATE_WAITING = 1;
+   */
+  WAITING = 1,
+
+  /**
+   * @generated from enum value: COMPARISON_STATE_COMPARING = 2;
+   */
+  COMPARING = 2,
+
+  /**
+   * @generated from enum value: COMPARISON_STATE_COMPARED = 3;
+   */
+  COMPARED = 3,
+
+  /**
+   * Nothing could be compared.
+   *
+   * @generated from enum value: COMPARISON_STATE_FAILED = 4;
+   */
+  FAILED = 4,
+}
+
+/**
+ * Describes the enum innkeeper.moves.v1.ComparisonState.
+ */
+export const ComparisonStateSchema: GenEnum<ComparisonState> = /*@__PURE__*/
+  enumDesc(file_innkeeper_moves_v1_moves, 4);
+
+/**
+ * ComparisonWord is what is to be said of a page, a site or a project, from good to bad.
+ *
+ * @generated from enum innkeeper.moves.v1.ComparisonWord
+ */
+export enum ComparisonWord {
+  /**
+   * @generated from enum value: COMPARISON_WORD_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * The old server does not show it either.
+   *
+   * @generated from enum value: COMPARISON_WORD_UNKNOWN = 1;
+   */
+  UNKNOWN = 1,
+
+  /**
+   * @generated from enum value: COMPARISON_WORD_SAME = 2;
+   */
+  SAME = 2,
+
+  /**
+   * Somebody has to look. News and prices change.
+   *
+   * @generated from enum value: COMPARISON_WORD_DIFFERENT = 3;
+   */
+  DIFFERENT = 3,
+
+  /**
+   * Something is broken or missing here.
+   *
+   * @generated from enum value: COMPARISON_WORD_WORSE = 4;
+   */
+  WORSE = 4,
+}
+
+/**
+ * Describes the enum innkeeper.moves.v1.ComparisonWord.
+ */
+export const ComparisonWordSchema: GenEnum<ComparisonWord> = /*@__PURE__*/
+  enumDesc(file_innkeeper_moves_v1_moves, 5);
+
+/**
+ * @generated from enum innkeeper.moves.v1.PageDifference
+ */
+export enum PageDifference {
+  /**
+   * @generated from enum value: PAGE_DIFFERENCE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * Nobody answers here, or with an error.
+   *
+   * @generated from enum value: PAGE_DIFFERENCE_NO_ANSWER = 1;
+   */
+  NO_ANSWER = 1,
+
+  /**
+   * A message of PHP stands in the page here.
+   *
+   * @generated from enum value: PAGE_DIFFERENCE_PHP = 2;
+   */
+  PHP = 2,
+
+  /**
+   * Pictures, styles or scripts are missing here.
+   *
+   * @generated from enum value: PAGE_DIFFERENCE_PARTS = 3;
+   */
+  PARTS = 3,
+
+  /**
+   * Not even half of the text is there.
+   *
+   * @generated from enum value: PAGE_DIFFERENCE_LESS_TEXT = 4;
+   */
+  LESS_TEXT = 4,
+
+  /**
+   * Visitors end up at another address.
+   *
+   * @generated from enum value: PAGE_DIFFERENCE_TO = 5;
+   */
+  TO = 5,
+
+  /**
+   * @generated from enum value: PAGE_DIFFERENCE_TITLE = 6;
+   */
+  TITLE = 6,
+
+  /**
+   * @generated from enum value: PAGE_DIFFERENCE_TEXT = 7;
+   */
+  TEXT = 7,
+
+  /**
+   * It works here, and not on the old server.
+   *
+   * @generated from enum value: PAGE_DIFFERENCE_BETTER = 8;
+   */
+  BETTER = 8,
+}
+
+/**
+ * Describes the enum innkeeper.moves.v1.PageDifference.
+ */
+export const PageDifferenceSchema: GenEnum<PageDifference> = /*@__PURE__*/
+  enumDesc(file_innkeeper_moves_v1_moves, 6);
+
+/**
  * MoveService brings the accounts of other servers here (ADR-0060): their
  * archives lie in a folder of a server. First comes a look, which changes
  * nothing and gives a list of what becomes of each part. Then the account becomes
@@ -1299,6 +1789,29 @@ export const MoveService: GenService<{
     methodKind: "unary";
     input: typeof DeleteArchiveRequestSchema;
     output: typeof DeleteArchiveResponseSchema;
+  },
+  /**
+   * CompareMoves compares the sites and the mailboxes of projects with those of the accounts
+   * that they came from, one after the other (ADR-0064). Both servers are only read. Those that
+   * are not here yet, or are compared just now, are left as they are.
+   *
+   * @generated from rpc innkeeper.moves.v1.MoveService.CompareMoves
+   */
+  compareMoves: {
+    methodKind: "unary";
+    input: typeof CompareMovesRequestSchema;
+    output: typeof CompareMovesResponseSchema;
+  },
+  /**
+   * AcceptComparison says that somebody looked at what is worse here, and that it is all right.
+   * It holds until the next comparison.
+   *
+   * @generated from rpc innkeeper.moves.v1.MoveService.AcceptComparison
+   */
+  acceptComparison: {
+    methodKind: "unary";
+    input: typeof AcceptComparisonRequestSchema;
+    output: typeof AcceptComparisonResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_innkeeper_moves_v1_moves, 0);

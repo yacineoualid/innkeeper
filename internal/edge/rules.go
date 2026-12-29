@@ -226,7 +226,7 @@ func (h *Handler) admit(w http.ResponseWriter, r *http.Request, t *Table, s *rul
 	return false, nil
 }
 
-// isServer reports whether a request is a check of the server's own (package visit), which
+// isServer reports whether a request is a check of the server's own (packages visit and comparison), which
 // comes from root on this machine. The projects' programs come over loopback, too.
 func (h *Handler) isServer(r *http.Request) bool {
 	if visitor(r) {
@@ -239,6 +239,14 @@ func (h *Handler) isServer(r *http.Request) bool {
 	}
 	uid, err := h.owner(near, far)
 	return err == nil && uid == 0
+}
+
+// compares reports whether the server itself asks, to compare a site that is closed with
+// that of the old server (ADR-0064). Nobody else gets in with the header.
+func (h *Handler) compares(r *http.Request) bool {
+	asked := r.Header.Get(edgeapi.CompareHeader) != ""
+	r.Header.Del(edgeapi.CompareHeader)
+	return asked && h.isServer(r)
 }
 
 // shaped is an answer with the headers of a site's rules.

@@ -70,7 +70,8 @@ func (s *Service) step(ctx context.Context) (bool, error) {
 			errs = append(errs, s.stepMove(ctx, r.Move, r.ProjectName))
 		}
 	}
-	return waiting || len(open) > 0, errors.Join(errs...)
+	compares, err := s.stepComparisons(ctx)
+	return waiting || compares || len(open) > 0, errors.Join(append(errs, err)...)
 }
 
 // ask asks for something, and reports an answer that says no. A server that is
@@ -263,7 +264,11 @@ func (s *Service) finish(ctx context.Context, m db.Move, got *agentv1.MoveResult
 				}
 			}
 		}
-		filled, err = s.cfg.Projects.ReleaseProject(ctx, tx, q, a.ID)
+		if filled, err = s.cfg.Projects.ReleaseProject(ctx, tx, q, a.ID); err != nil || m.Again {
+			return err
+		}
+		// Now somebody wants to know whether it is as it was.
+		_, err = q.QueueComparisons(ctx, db.QueueComparisonsParams{Ids: []uuid.UUID{m.ID}, Now: now})
 		return err
 	})
 	if err != nil {

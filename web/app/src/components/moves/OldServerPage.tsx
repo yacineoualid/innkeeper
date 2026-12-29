@@ -24,6 +24,7 @@ import {
 import { useNavigate } from "@tanstack/react-router";
 import { RefreshCw } from "lucide-react";
 import { useState } from "react";
+import { compares } from "../../lib/comparisons.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
 import { formatBytes } from "../../lib/nodes.ts";
@@ -39,7 +40,12 @@ export function OldServerPage({ id }: { id: string }) {
     OldServerService.method.getOldServer,
     { id },
     {
-      refetchInterval: (query) => (oldServerGoesOn(query.state.data?.server) ? 2_000 : 30_000),
+      refetchInterval: (query) =>
+        oldServerGoesOn(query.state.data?.server)
+          ? 2_000
+          : query.state.data?.accounts.some((a) => compares(a.move?.comparison))
+            ? 5_000
+            : 30_000,
     },
   );
   const s = data?.server;

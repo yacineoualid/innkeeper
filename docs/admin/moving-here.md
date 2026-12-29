@@ -60,6 +60,8 @@ Choose **Move anna here**. Innkeeper makes the project, and its server fills it.
 
 **Save as a text** gives you the report with the whole list, such as for the customer.
 
+**Innkeeper compares the sites**, too, with those on the old server, as long as they still are at the address that is in the archive. The page says for each whether it is the same, different, or [worse here](moving-a-server.md#4-look-at-them).
+
 ## 5. Go live
 
 Until now, the sites are closed to visitors, and the jobs do not run. So a newsletter does not go out twice, once from each server.

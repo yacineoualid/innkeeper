@@ -112,7 +112,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 			if r.URL.Path == edgeapi.OpenPath {
 				return serveOpen(w, r, s.lock)
 			}
-			if !s.admits(r) {
+			if !s.admits(r) && !h.compares(r) {
 				serveClosed(w, r)
 				return nil
 			}

@@ -58,6 +58,8 @@ type bed struct {
 	filled int
 	// old is what the made-up old server is like (oldservers_test.go).
 	old oldBed
+	// both is what the server says of comparisons (compare_test.go).
+	both bothBed
 }
 
 func newBed(t *testing.T) *bed {
@@ -119,6 +121,9 @@ func (b *bed) agent(_ context.Context, node uuid.UUID, req *agentv1.AgentRequest
 		return nil, nodes.ErrOffline
 	}
 	if resp := b.oldAgent(req); resp != nil {
+		return resp, nil
+	}
+	if resp := b.compareAgent(req); resp != nil {
 		return resp, nil
 	}
 	switch {

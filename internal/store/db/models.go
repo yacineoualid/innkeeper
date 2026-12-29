@@ -1204,6 +1204,23 @@ type Move struct {
 	Changes        []byte
 }
 
+type MoveComparison struct {
+	MoveID     uuid.UUID
+	State      string
+	Problem    string
+	Attempt    uuid.UUID
+	Tries      int32
+	AskedAt    *time.Time
+	Sites      int32
+	SitesDone  int32
+	CreatedAt  time.Time
+	Word       string
+	Result     []byte
+	EndedAt    *time.Time
+	AcceptedAt *time.Time
+	AcceptedBy *uuid.UUID
+}
+
 type NameServerCopy struct {
 	ID        uuid.UUID
 	Name      string

@@ -315,6 +315,8 @@ const (
 	ActionMoveTriedAgain             = "moves.tried_again"
 	ActionMoveGivenUp                = "moves.given_up"
 	ActionMoveLive                   = "moves.went_live"
+	ActionMoveCompared               = "moves.compared"
+	ActionComparisonAccepted         = "moves.comparison_accepted"
 	ActionOldServerConnected         = "moves.old_server_connected"
 	ActionOldServerConfirmed         = "moves.old_server_confirmed"
 	ActionOldServerChanged           = "moves.old_server_changed"

@@ -89,3 +89,59 @@ UPDATE hosting_accounts SET old_home = @old_home, updated_at = @now WHERE id = @
 -- name: StopNewProcess :exec
 -- One that is to wait, before its server heard of it.
 UPDATE processes SET stopped = true WHERE id = @id;
+
+-- name: QueueComparisons :many
+-- Projects that are here are compared, once their turn comes. What came of the last time
+-- stays until then.
+INSERT INTO move_comparisons (move_id, created_at)
+SELECT m.id, @now::timestamptz FROM moves m JOIN hosting_accounts a ON a.id = m.account_id
+WHERE m.id = ANY (@ids::uuid[]) AND a.removed_at IS NULL AND (m.state IN ('moved', 'live') OR m.state = 'waiting' AND m.again)
+ON CONFLICT (move_id) DO UPDATE SET state = 'waiting', problem = '', attempt = gen_random_uuid(), tries = 0, asked_at = NULL, sites_done = 0, created_at = @now::timestamptz
+    WHERE move_comparisons.state IN ('compared', 'failed')
+RETURNING move_id;
+
+-- name: OpenComparisons :many
+-- Those that go on, and those that wait. Of a server that does not say that all sites are
+-- there, nothing is compared for a while.
+SELECT sqlc.embed(c), sqlc.embed(m), a.name AS project_name,
+    (SELECT count(*) FROM sites s LEFT JOIN node_objects o ON o.node_id = m.node_id AND o.kind = 'site' AND o.object_id = s.id AND NOT o.deleted
+        WHERE s.id = ANY (m.sites) AND s.removed_at IS NULL AND COALESCE(o.observed_generation < s.generation, true))::integer AS sites_to_come
+FROM move_comparisons c
+JOIN moves m ON m.id = c.move_id
+JOIN hosting_accounts a ON a.id = m.account_id
+WHERE c.state IN ('waiting', 'comparing')
+ORDER BY c.state, c.created_at, c.move_id;
+
+-- name: BeginComparison :exec
+UPDATE move_comparisons SET state = 'comparing', attempt = @attempt, tries = tries + 1, asked_at = @now, sites = @sites, sites_done = 0 WHERE move_id = @move_id AND state = 'waiting';
+
+-- name: SetComparisonProgress :exec
+UPDATE move_comparisons SET sites_done = @sites_done WHERE move_id = @move_id AND attempt = @attempt;
+
+-- name: ComparisonAgain :exec
+UPDATE move_comparisons SET state = 'waiting' WHERE move_id = @move_id AND attempt = @attempt AND state = 'comparing';
+
+-- name: FinishComparison :exec
+UPDATE move_comparisons SET state = 'compared', problem = '', word = @word, result = @result, ended_at = @now, accepted_at = NULL, accepted_by = NULL, sites_done = sites
+WHERE move_id = @move_id AND attempt = @attempt AND state = 'comparing';
+
+-- name: FailComparison :exec
+UPDATE move_comparisons SET state = 'failed', problem = @problem WHERE move_id = @move_id AND attempt = @attempt AND state IN ('waiting', 'comparing');
+
+-- name: AcceptComparison :execrows
+UPDATE move_comparisons SET accepted_at = @now, accepted_by = @accepted_by WHERE move_id = @move_id AND word = 'worse' AND accepted_at IS NULL;
+
+-- name: ListComparisons :many
+-- Without what they found, which may be large.
+SELECT c.move_id, c.state, c.problem, c.sites, c.sites_done, c.created_at, c.word, c.ended_at, c.accepted_at, COALESCE(u.name, '')::text AS accepted_by
+FROM move_comparisons c LEFT JOIN users u ON u.id = c.accepted_by
+WHERE c.move_id = ANY (@ids::uuid[]);
+
+-- name: ComparisonResult :one
+SELECT result FROM move_comparisons WHERE move_id = @move_id;
+
+-- name: ComparedSites :many
+-- The sites that came with an account, with all their names, the main one first.
+SELECT s.id, d.name AS domain FROM sites s JOIN site_domains d ON d.site_id = s.id
+WHERE s.id = ANY (@ids::uuid[]) AND s.removed_at IS NULL
+ORDER BY s.name, s.id, d.is_primary DESC, d.name;

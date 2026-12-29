@@ -54,6 +54,19 @@ service MoveService {
   rpc DeleteArchive(DeleteArchiveRequest) returns (DeleteArchiveResponse) {
     option (innkeeper.options.v1.permission) = "nodes.manage";
   }
+
+  // CompareMoves compares the sites and the mailboxes of projects with those of the accounts
+  // that they came from, one after the other (ADR-0064). Both servers are only read. Those that
+  // are not here yet, or are compared just now, are left as they are.
+  rpc CompareMoves(CompareMovesRequest) returns (CompareMovesResponse) {
+    option (innkeeper.options.v1.permission) = "nodes.manage";
+  }
+
+  // AcceptComparison says that somebody looked at what is worse here, and that it is all right.
+  // It holds until the next comparison.
+  rpc AcceptComparison(AcceptComparisonRequest) returns (AcceptComparisonResponse) {
+    option (innkeeper.options.v1.permission) = "nodes.manage";
+  }
 }
 
 message ListMovesRequest {}
@@ -141,6 +154,8 @@ message Move {
   bool again = 20;
   // When its data was fetched last.
   google.protobuf.Timestamp fetched_at = 21;
+  // How it compares with the account that it came from; not set if nobody compared.
+  Comparison comparison = 22;
 }
 
 message LookIntoArchiveRequest {
@@ -187,6 +202,10 @@ message GetMoveResponse {
   // What was made, changed or removed on the old server since the account came here, the
   // latest first. Of each thing, only the last change is there.
   repeated MoveChange changes = 7;
+  // What the last comparison found, and why the mailboxes were not compared.
+  repeated ComparedSite compared_sites = 8;
+  repeated ComparedMailbox compared_mailboxes = 9;
+  string mail_problem = 10;
 }
 
 enum MovePart {
@@ -350,3 +369,123 @@ message DeleteArchiveRequest {
 }
 
 message DeleteArchiveResponse {}
+
+message CompareMovesRequest {
+  // The IDs of moves, at most 1,000.
+  repeated string ids = 1;
+}
+
+message CompareMovesResponse {
+  // Those that are compared now, or wait for it.
+  repeated string ids = 1;
+}
+
+message AcceptComparisonRequest {
+  // The move's.
+  string id = 1;
+}
+
+message AcceptComparisonResponse {}
+
+enum ComparisonState {
+  COMPARISON_STATE_UNSPECIFIED = 0;
+  // It waits for its turn, or until its sites are there.
+  COMPARISON_STATE_WAITING = 1;
+  COMPARISON_STATE_COMPARING = 2;
+  COMPARISON_STATE_COMPARED = 3;
+  // Nothing could be compared.
+  COMPARISON_STATE_FAILED = 4;
+}
+
+// ComparisonWord is what is to be said of a page, a site or a project, from good to bad.
+enum ComparisonWord {
+  COMPARISON_WORD_UNSPECIFIED = 0;
+  // The old server does not show it either.
+  COMPARISON_WORD_UNKNOWN = 1;
+  COMPARISON_WORD_SAME = 2;
+  // Somebody has to look. News and prices change.
+  COMPARISON_WORD_DIFFERENT = 3;
+  // Something is broken or missing here.
+  COMPARISON_WORD_WORSE = 4;
+}
+
+// Comparison is how a project compares with the account that it came from.
+message Comparison {
+  ComparisonState state = 1;
+  // Why it failed, for people.
+  string problem = 2;
+  // How many sites there are, and how many are done.
+  uint32 sites = 3;
+  uint32 sites_done = 4;
+  // What came of the last one that ended, for the worst site, and when that was; both empty
+  // before the first.
+  ComparisonWord word = 5;
+  google.protobuf.Timestamp ended_at = 6;
+  // Somebody looked at what is worse here, and says that it is all right.
+  google.protobuf.Timestamp accepted_at = 7;
+  string accepted_by = 8;
+}
+
+// ComparedSite is a site on both servers.
+message ComparedSite {
+  string host = 1;
+  ComparisonWord word = 2;
+  // There is no certificate here yet for its name.
+  bool no_certificate = 3;
+  repeated ComparedPage pages = 4;
+}
+
+message ComparedPage {
+  // Its address without the server's name, such as /about.
+  string path = 1;
+  ComparisonWord word = 2;
+  repeated PageDifference differences = 3;
+  PageSide old = 4;
+  PageSide here = 5;
+  // Pictures, styles and scripts that are not there here, and how many more.
+  repeated string missing = 6;
+  uint32 missing_more = 7;
+}
+
+enum PageDifference {
+  PAGE_DIFFERENCE_UNSPECIFIED = 0;
+  // Nobody answers here, or with an error.
+  PAGE_DIFFERENCE_NO_ANSWER = 1;
+  // A message of PHP stands in the page here.
+  PAGE_DIFFERENCE_PHP = 2;
+  // Pictures, styles or scripts are missing here.
+  PAGE_DIFFERENCE_PARTS = 3;
+  // Not even half of the text is there.
+  PAGE_DIFFERENCE_LESS_TEXT = 4;
+  // Visitors end up at another address.
+  PAGE_DIFFERENCE_TO = 5;
+  PAGE_DIFFERENCE_TITLE = 6;
+  PAGE_DIFFERENCE_TEXT = 7;
+  // It works here, and not on the old server.
+  PAGE_DIFFERENCE_BETTER = 8;
+}
+
+// PageSide is what one server showed of a page. All of it is text from a site, and may be
+// anybody's.
+message PageSide {
+  // The status of the answer, and 0 if there was none. Then problem says why.
+  uint32 status = 1;
+  string problem = 2;
+  // Where visitors end up, if that is another address.
+  string to = 3;
+  string title = 4;
+  uint32 words = 5;
+  // Some lines that the other server does not show.
+  repeated string only = 6;
+  // Messages of PHP in the page.
+  repeated string php = 7;
+}
+
+// ComparedMailbox is how many messages a mailbox has on both servers.
+message ComparedMailbox {
+  string address = 1;
+  uint64 old_messages = 2;
+  uint64 messages = 3;
+  // Why nobody knows, for people.
+  string problem = 4;
+}

@@ -43,6 +43,11 @@ const (
 	MoveServiceGoLiveProcedure = "/innkeeper.moves.v1.MoveService/GoLive"
 	// MoveServiceDeleteArchiveProcedure is the procedure name of the MoveService's DeleteArchive RPC.
 	MoveServiceDeleteArchiveProcedure = "/innkeeper.moves.v1.MoveService/DeleteArchive"
+	// MoveServiceCompareMovesProcedure is the procedure name of the MoveService's CompareMoves RPC.
+	MoveServiceCompareMovesProcedure = "/innkeeper.moves.v1.MoveService/CompareMoves"
+	// MoveServiceAcceptComparisonProcedure is the procedure name of the MoveService's AcceptComparison
+	// RPC.
+	MoveServiceAcceptComparisonProcedure = "/innkeeper.moves.v1.MoveService/AcceptComparison"
 )
 
 var (
@@ -104,6 +109,20 @@ var (
 			Procedure:  MoveServiceDeleteArchiveProcedure,
 		}
 	})
+	moveServiceCompareMovesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_moves_v1_moves_proto.Services().ByName("MoveService").Methods().ByName("CompareMoves"),
+			Procedure:  MoveServiceCompareMovesProcedure,
+		}
+	})
+	moveServiceAcceptComparisonSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_moves_v1_moves_proto.Services().ByName("MoveService").Methods().ByName("AcceptComparison"),
+			Procedure:  MoveServiceAcceptComparisonProcedure,
+		}
+	})
 )
 
 // MoveServiceClient is a client for the innkeeper.moves.v1.MoveService service.
@@ -131,6 +150,13 @@ type MoveServiceClient interface {
 	// DeleteArchive deletes an archive from a server's folder. It fails with
 	// FailedPrecondition while it is being moved.
 	DeleteArchive(context.Context, *v1.DeleteArchiveRequest) (*v1.DeleteArchiveResponse, error)
+	// CompareMoves compares the sites and the mailboxes of projects with those of the accounts
+	// that they came from, one after the other (ADR-0064). Both servers are only read. Those that
+	// are not here yet, or are compared just now, are left as they are.
+	CompareMoves(context.Context, *v1.CompareMovesRequest) (*v1.CompareMovesResponse, error)
+	// AcceptComparison says that somebody looked at what is worse here, and that it is all right.
+	// It holds until the next comparison.
+	AcceptComparison(context.Context, *v1.AcceptComparisonRequest) (*v1.AcceptComparisonResponse, error)
 }
 
 // NewMoveServiceClient constructs a client for the innkeeper.moves.v1.MoveService service. Multiple
@@ -164,6 +190,13 @@ type MoveServiceHandler interface {
 	// DeleteArchive deletes an archive from a server's folder. It fails with
 	// FailedPrecondition while it is being moved.
 	DeleteArchive(context.Context, *v1.DeleteArchiveRequest) (*v1.DeleteArchiveResponse, error)
+	// CompareMoves compares the sites and the mailboxes of projects with those of the accounts
+	// that they came from, one after the other (ADR-0064). Both servers are only read. Those that
+	// are not here yet, or are compared just now, are left as they are.
+	CompareMoves(context.Context, *v1.CompareMovesRequest) (*v1.CompareMovesResponse, error)
+	// AcceptComparison says that somebody looked at what is worse here, and that it is all right.
+	// It holds until the next comparison.
+	AcceptComparison(context.Context, *v1.AcceptComparisonRequest) (*v1.AcceptComparisonResponse, error)
 }
 
 // RegisterMoveServiceHandler registers svc as the innkeeper.moves.v1.MoveService implementation on
@@ -179,6 +212,8 @@ func RegisterMoveServiceHandler(server *connect.Server, svc MoveServiceHandler) 
 		connect.Method{Spec: moveServiceGiveUpSpec(), Handler: adapter.giveUp},
 		connect.Method{Spec: moveServiceGoLiveSpec(), Handler: adapter.goLive},
 		connect.Method{Spec: moveServiceDeleteArchiveSpec(), Handler: adapter.deleteArchive},
+		connect.Method{Spec: moveServiceCompareMovesSpec(), Handler: adapter.compareMoves},
+		connect.Method{Spec: moveServiceAcceptComparisonSpec(), Handler: adapter.acceptComparison},
 	)
 }
 
@@ -215,6 +250,14 @@ func (UnimplementedMoveServiceHandler) GoLive(context.Context, *v1.GoLiveRequest
 
 func (UnimplementedMoveServiceHandler) DeleteArchive(context.Context, *v1.DeleteArchiveRequest) (*v1.DeleteArchiveResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.moves.v1.MoveService.DeleteArchive is not implemented")
+}
+
+func (UnimplementedMoveServiceHandler) CompareMoves(context.Context, *v1.CompareMovesRequest) (*v1.CompareMovesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.moves.v1.MoveService.CompareMoves is not implemented")
+}
+
+func (UnimplementedMoveServiceHandler) AcceptComparison(context.Context, *v1.AcceptComparisonRequest) (*v1.AcceptComparisonResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.moves.v1.MoveService.AcceptComparison is not implemented")
 }
 
 type moveServiceClient struct {
@@ -280,6 +323,22 @@ func (c *moveServiceClient) GoLive(ctx context.Context, req *v1.GoLiveRequest) (
 func (c *moveServiceClient) DeleteArchive(ctx context.Context, req *v1.DeleteArchiveRequest) (*v1.DeleteArchiveResponse, error) {
 	var res v1.DeleteArchiveResponse
 	if err := c.client.CallUnary(ctx, moveServiceDeleteArchiveSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *moveServiceClient) CompareMoves(ctx context.Context, req *v1.CompareMovesRequest) (*v1.CompareMovesResponse, error) {
+	var res v1.CompareMovesResponse
+	if err := c.client.CallUnary(ctx, moveServiceCompareMovesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *moveServiceClient) AcceptComparison(ctx context.Context, req *v1.AcceptComparisonRequest) (*v1.AcceptComparisonResponse, error) {
+	var res v1.AcceptComparisonResponse
+	if err := c.client.CallUnary(ctx, moveServiceAcceptComparisonSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -377,6 +436,30 @@ func (h moveServiceHandler) deleteArchive(ctx context.Context, _ connect.Spec, s
 		return err
 	}
 	res, err := h.svc.DeleteArchive(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h moveServiceHandler) compareMoves(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.CompareMovesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CompareMoves(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h moveServiceHandler) acceptComparison(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.AcceptComparisonRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.AcceptComparison(ctx, &req)
 	if err != nil {
 		return err
 	}

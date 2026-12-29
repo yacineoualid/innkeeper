@@ -12,6 +12,24 @@ import (
 	"github.com/google/uuid"
 )
 
+const acceptComparison = `-- name: AcceptComparison :execrows
+UPDATE move_comparisons SET accepted_at = $1, accepted_by = $2 WHERE move_id = $3 AND word = 'worse' AND accepted_at IS NULL
+`
+
+type AcceptComparisonParams struct {
+	Now        *time.Time
+	AcceptedBy *uuid.UUID
+	MoveID     uuid.UUID
+}
+
+func (q *Queries) AcceptComparison(ctx context.Context, arg AcceptComparisonParams) (int64, error) {
+	result, err := q.db.Exec(ctx, acceptComparison, arg.Now, arg.AcceptedBy, arg.MoveID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const askedMove = `-- name: AskedMove :exec
 UPDATE moves SET asked_at = $1 WHERE id = $2 AND state IN ('looking', 'moving')
 `
@@ -23,6 +41,27 @@ type AskedMoveParams struct {
 
 func (q *Queries) AskedMove(ctx context.Context, arg AskedMoveParams) error {
 	_, err := q.db.Exec(ctx, askedMove, arg.Now, arg.ID)
+	return err
+}
+
+const beginComparison = `-- name: BeginComparison :exec
+UPDATE move_comparisons SET state = 'comparing', attempt = $1, tries = tries + 1, asked_at = $2, sites = $3, sites_done = 0 WHERE move_id = $4 AND state = 'waiting'
+`
+
+type BeginComparisonParams struct {
+	Attempt uuid.UUID
+	Now     *time.Time
+	Sites   int32
+	MoveID  uuid.UUID
+}
+
+func (q *Queries) BeginComparison(ctx context.Context, arg BeginComparisonParams) error {
+	_, err := q.db.Exec(ctx, beginComparison,
+		arg.Attempt,
+		arg.Now,
+		arg.Sites,
+		arg.MoveID,
+	)
 	return err
 }
 
@@ -60,6 +99,63 @@ func (q *Queries) BeginMove(ctx context.Context, arg BeginMoveParams) error {
 	return err
 }
 
+const comparedSites = `-- name: ComparedSites :many
+SELECT s.id, d.name AS domain FROM sites s JOIN site_domains d ON d.site_id = s.id
+WHERE s.id = ANY ($1::uuid[]) AND s.removed_at IS NULL
+ORDER BY s.name, s.id, d.is_primary DESC, d.name
+`
+
+type ComparedSitesRow struct {
+	ID     uuid.UUID
+	Domain string
+}
+
+// The sites that came with an account, with all their names, the main one first.
+func (q *Queries) ComparedSites(ctx context.Context, ids []uuid.UUID) ([]ComparedSitesRow, error) {
+	rows, err := q.db.Query(ctx, comparedSites, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ComparedSitesRow{}
+	for rows.Next() {
+		var i ComparedSitesRow
+		if err := rows.Scan(&i.ID, &i.Domain); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const comparisonAgain = `-- name: ComparisonAgain :exec
+UPDATE move_comparisons SET state = 'waiting' WHERE move_id = $1 AND attempt = $2 AND state = 'comparing'
+`
+
+type ComparisonAgainParams struct {
+	MoveID  uuid.UUID
+	Attempt uuid.UUID
+}
+
+func (q *Queries) ComparisonAgain(ctx context.Context, arg ComparisonAgainParams) error {
+	_, err := q.db.Exec(ctx, comparisonAgain, arg.MoveID, arg.Attempt)
+	return err
+}
+
+const comparisonResult = `-- name: ComparisonResult :one
+SELECT result FROM move_comparisons WHERE move_id = $1
+`
+
+func (q *Queries) ComparisonResult(ctx context.Context, moveID uuid.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, comparisonResult, moveID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const deleteLook = `-- name: DeleteLook :execrows
 DELETE FROM moves WHERE id = $1 AND state IN ('waiting', 'looking', 'looked', 'unusable') AND account_id IS NULL
 `
@@ -70,6 +166,45 @@ func (q *Queries) DeleteLook(ctx context.Context, id uuid.UUID) (int64, error) {
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const failComparison = `-- name: FailComparison :exec
+UPDATE move_comparisons SET state = 'failed', problem = $1 WHERE move_id = $2 AND attempt = $3 AND state IN ('waiting', 'comparing')
+`
+
+type FailComparisonParams struct {
+	Problem string
+	MoveID  uuid.UUID
+	Attempt uuid.UUID
+}
+
+func (q *Queries) FailComparison(ctx context.Context, arg FailComparisonParams) error {
+	_, err := q.db.Exec(ctx, failComparison, arg.Problem, arg.MoveID, arg.Attempt)
+	return err
+}
+
+const finishComparison = `-- name: FinishComparison :exec
+UPDATE move_comparisons SET state = 'compared', problem = '', word = $1, result = $2, ended_at = $3, accepted_at = NULL, accepted_by = NULL, sites_done = sites
+WHERE move_id = $4 AND attempt = $5 AND state = 'comparing'
+`
+
+type FinishComparisonParams struct {
+	Word    string
+	Result  []byte
+	Now     *time.Time
+	MoveID  uuid.UUID
+	Attempt uuid.UUID
+}
+
+func (q *Queries) FinishComparison(ctx context.Context, arg FinishComparisonParams) error {
+	_, err := q.db.Exec(ctx, finishComparison,
+		arg.Word,
+		arg.Result,
+		arg.Now,
+		arg.MoveID,
+		arg.Attempt,
+	)
+	return err
 }
 
 const finishLook = `-- name: FinishLook :execrows
@@ -299,6 +434,57 @@ func (q *Queries) InsertMove(ctx context.Context, arg InsertMoveParams) (Move, e
 	return i, err
 }
 
+const listComparisons = `-- name: ListComparisons :many
+SELECT c.move_id, c.state, c.problem, c.sites, c.sites_done, c.created_at, c.word, c.ended_at, c.accepted_at, COALESCE(u.name, '')::text AS accepted_by
+FROM move_comparisons c LEFT JOIN users u ON u.id = c.accepted_by
+WHERE c.move_id = ANY ($1::uuid[])
+`
+
+type ListComparisonsRow struct {
+	MoveID     uuid.UUID
+	State      string
+	Problem    string
+	Sites      int32
+	SitesDone  int32
+	CreatedAt  time.Time
+	Word       string
+	EndedAt    *time.Time
+	AcceptedAt *time.Time
+	AcceptedBy string
+}
+
+// Without what they found, which may be large.
+func (q *Queries) ListComparisons(ctx context.Context, ids []uuid.UUID) ([]ListComparisonsRow, error) {
+	rows, err := q.db.Query(ctx, listComparisons, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListComparisonsRow{}
+	for rows.Next() {
+		var i ListComparisonsRow
+		if err := rows.Scan(
+			&i.MoveID,
+			&i.State,
+			&i.Problem,
+			&i.Sites,
+			&i.SitesDone,
+			&i.CreatedAt,
+			&i.Word,
+			&i.EndedAt,
+			&i.AcceptedAt,
+			&i.AcceptedBy,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listMoves = `-- name: ListMoves :many
 SELECT m.id, m.node_id, m.arrival, m.state, m.problem, m.at, m.bytes_read, m.bytes, m.account_name, m.domain, m.account_id,
     m.created_at, m.started_at, m.ended_at, m.live_at, COALESCE(a.name, '') AS project_name, (a.removed_at IS NOT NULL)::boolean AS project_removed,
@@ -469,6 +655,98 @@ func (q *Queries) MoveOfProject(ctx context.Context, accountID *uuid.UUID) (Move
 	return i, err
 }
 
+const openComparisons = `-- name: OpenComparisons :many
+SELECT c.move_id, c.state, c.problem, c.attempt, c.tries, c.asked_at, c.sites, c.sites_done, c.created_at, c.word, c.result, c.ended_at, c.accepted_at, c.accepted_by, m.id, m.node_id, m.arrival, m.state, m.problem, m.attempt, m.asked_at, m.at, m.bytes_read, m.bytes, m.account_name, m.domain, m.manifest, m.contents_sealed, m.order_sealed, m.choices, m.lines, m.result, m.account_id, m.sites, m.jobs, m.created_by, m.created_at, m.started_at, m.ended_at, m.live_at, m.old_server_id, m.old_user, m.by_itself, m.again, m.again_result, m.turn_at, m.fetched_at, m.had_sealed, m.changes, a.name AS project_name,
+    (SELECT count(*) FROM sites s LEFT JOIN node_objects o ON o.node_id = m.node_id AND o.kind = 'site' AND o.object_id = s.id AND NOT o.deleted
+        WHERE s.id = ANY (m.sites) AND s.removed_at IS NULL AND COALESCE(o.observed_generation < s.generation, true))::integer AS sites_to_come
+FROM move_comparisons c
+JOIN moves m ON m.id = c.move_id
+JOIN hosting_accounts a ON a.id = m.account_id
+WHERE c.state IN ('waiting', 'comparing')
+ORDER BY c.state, c.created_at, c.move_id
+`
+
+type OpenComparisonsRow struct {
+	MoveComparison MoveComparison
+	Move           Move
+	ProjectName    string
+	SitesToCome    int32
+}
+
+// Those that go on, and those that wait. Of a server that does not say that all sites are
+// there, nothing is compared for a while.
+func (q *Queries) OpenComparisons(ctx context.Context) ([]OpenComparisonsRow, error) {
+	rows, err := q.db.Query(ctx, openComparisons)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []OpenComparisonsRow{}
+	for rows.Next() {
+		var i OpenComparisonsRow
+		if err := rows.Scan(
+			&i.MoveComparison.MoveID,
+			&i.MoveComparison.State,
+			&i.MoveComparison.Problem,
+			&i.MoveComparison.Attempt,
+			&i.MoveComparison.Tries,
+			&i.MoveComparison.AskedAt,
+			&i.MoveComparison.Sites,
+			&i.MoveComparison.SitesDone,
+			&i.MoveComparison.CreatedAt,
+			&i.MoveComparison.Word,
+			&i.MoveComparison.Result,
+			&i.MoveComparison.EndedAt,
+			&i.MoveComparison.AcceptedAt,
+			&i.MoveComparison.AcceptedBy,
+			&i.Move.ID,
+			&i.Move.NodeID,
+			&i.Move.Arrival,
+			&i.Move.State,
+			&i.Move.Problem,
+			&i.Move.Attempt,
+			&i.Move.AskedAt,
+			&i.Move.At,
+			&i.Move.BytesRead,
+			&i.Move.Bytes,
+			&i.Move.AccountName,
+			&i.Move.Domain,
+			&i.Move.Manifest,
+			&i.Move.ContentsSealed,
+			&i.Move.OrderSealed,
+			&i.Move.Choices,
+			&i.Move.Lines,
+			&i.Move.Result,
+			&i.Move.AccountID,
+			&i.Move.Sites,
+			&i.Move.Jobs,
+			&i.Move.CreatedBy,
+			&i.Move.CreatedAt,
+			&i.Move.StartedAt,
+			&i.Move.EndedAt,
+			&i.Move.LiveAt,
+			&i.Move.OldServerID,
+			&i.Move.OldUser,
+			&i.Move.ByItself,
+			&i.Move.Again,
+			&i.Move.AgainResult,
+			&i.Move.TurnAt,
+			&i.Move.FetchedAt,
+			&i.Move.HadSealed,
+			&i.Move.Changes,
+			&i.ProjectName,
+			&i.SitesToCome,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const openMoves = `-- name: OpenMoves :many
 SELECT m.id, m.node_id, m.arrival, m.state, m.problem, m.attempt, m.asked_at, m.at, m.bytes_read, m.bytes, m.account_name, m.domain, m.manifest, m.contents_sealed, m.order_sealed, m.choices, m.lines, m.result, m.account_id, m.sites, m.jobs, m.created_by, m.created_at, m.started_at, m.ended_at, m.live_at, m.old_server_id, m.old_user, m.by_itself, m.again, m.again_result, m.turn_at, m.fetched_at, m.had_sealed, m.changes, COALESCE(a.name, '') AS project_name
 FROM moves m
@@ -538,6 +816,57 @@ func (q *Queries) OpenMoves(ctx context.Context) ([]OpenMovesRow, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const queueComparisons = `-- name: QueueComparisons :many
+INSERT INTO move_comparisons (move_id, created_at)
+SELECT m.id, $1::timestamptz FROM moves m JOIN hosting_accounts a ON a.id = m.account_id
+WHERE m.id = ANY ($2::uuid[]) AND a.removed_at IS NULL AND (m.state IN ('moved', 'live') OR m.state = 'waiting' AND m.again)
+ON CONFLICT (move_id) DO UPDATE SET state = 'waiting', problem = '', attempt = gen_random_uuid(), tries = 0, asked_at = NULL, sites_done = 0, created_at = $1::timestamptz
+    WHERE move_comparisons.state IN ('compared', 'failed')
+RETURNING move_id
+`
+
+type QueueComparisonsParams struct {
+	Now time.Time
+	Ids []uuid.UUID
+}
+
+// Projects that are here are compared, once their turn comes. What came of the last time
+// stays until then.
+func (q *Queries) QueueComparisons(ctx context.Context, arg QueueComparisonsParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, queueComparisons, arg.Now, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var move_id uuid.UUID
+		if err := rows.Scan(&move_id); err != nil {
+			return nil, err
+		}
+		items = append(items, move_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const setComparisonProgress = `-- name: SetComparisonProgress :exec
+UPDATE move_comparisons SET sites_done = $1 WHERE move_id = $2 AND attempt = $3
+`
+
+type SetComparisonProgressParams struct {
+	SitesDone int32
+	MoveID    uuid.UUID
+	Attempt   uuid.UUID
+}
+
+func (q *Queries) SetComparisonProgress(ctx context.Context, arg SetComparisonProgressParams) error {
+	_, err := q.db.Exec(ctx, setComparisonProgress, arg.SitesDone, arg.MoveID, arg.Attempt)
+	return err
 }
 
 const setHomeBefore = `-- name: SetHomeBefore :one

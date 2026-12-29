@@ -138,6 +138,7 @@ func TestClosedSite(t *testing.T) {
 		t.Errorf("the table as read back: %+v, %v", got, err)
 	}
 
+	compared := false
 	do := func(method, host, path, cookie, body string) (answer, string) {
 		t.Helper()
 		tr := &http.Transport{
@@ -155,6 +156,9 @@ func TestClosedSite(t *testing.T) {
 		}
 		if cookie != "" {
 			req.Header.Set("Cookie", cookie)
+		}
+		if compared {
+			req.Header.Set(edgeapi.CompareHeader, "1")
 		}
 		cl := &http.Client{Transport: tr, Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 		resp, err := cl.Do(req)
@@ -176,6 +180,16 @@ func TestClosedSite(t *testing.T) {
 	}
 	jar := func(value string) string { return keyCookie + "=" + value }
 
+	// The server itself gets in to compare the site, if it says so. No other user does.
+	compared = true
+	resp, body := do(http.MethodGet, "closed.test", "/x", "", "")
+	if want := "app GET /x cookies "; os.Getuid() == 0 && (resp.StatusCode != http.StatusOK || body != want) {
+		t.Errorf("the server itself: %d %q", resp.StatusCode, body)
+	} else if os.Getuid() != 0 {
+		closed("somebody who says that they are the server", resp, body)
+	}
+	compared = false
+
 	// Without the key nothing of the site answers: no path, method or kind.
 	for _, path := range []string{"/", "/ghost", "/api/users", "/.innkeeper/", "/.innkeeper/open/", "/.innkeeper//open", "/x/../.innkeeper/other"} {
 		resp, body := do(http.MethodGet, "closed.test", path, "", "")
@@ -189,7 +203,7 @@ func TestClosedSite(t *testing.T) {
 		resp, body := do(http.MethodGet, "closed.test", "/", cookie, "")
 		closed("with "+cookie, resp, body)
 	}
-	resp, body := do(http.MethodGet, "files.test", "/", jar(key), "")
+	resp, body = do(http.MethodGet, "files.test", "/", jar(key), "")
 	closed("another site's key", resp, body)
 
 	// A suspended one says so, whatever it is asked, and has no page that opens it.

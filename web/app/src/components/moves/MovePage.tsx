@@ -33,6 +33,7 @@ import { keepPreviousData } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Download } from "lucide-react";
 import { useState } from "react";
+import { compares } from "../../lib/comparisons.ts";
 import { useDebounced } from "../../lib/debounce.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
@@ -54,6 +55,7 @@ import { can, Permission, useCurrentUser } from "../../lib/session.ts";
 import { useAction } from "../domains/useAction.ts";
 import { TimeZones } from "../panel/TimeZones.tsx";
 import { PlanChoice, useHasPlans, usePlanChoice } from "../plans/PlanChoice.tsx";
+import { ComparisonCard } from "./ComparisonCard.tsx";
 import { State } from "./MoveList.tsx";
 
 /** An account of another server, and how it becomes a project here (ADR-0060). */
@@ -97,7 +99,10 @@ function Chosen({ id, before }: { id: string; before: MoveChoices | undefined })
     { id, choices },
     {
       placeholderData: keepPreviousData,
-      refetchInterval: (query) => (goesOn(query.state.data?.move) ? 2_000 : false),
+      refetchInterval: (query) => {
+        const m = query.state.data?.move;
+        return goesOn(m) ? 2_000 : compares(m?.comparison) ? 3_000 : false;
+      },
     },
   );
   // With a name or a time zone that is none, there is no new list: the last one stays.
@@ -162,6 +167,7 @@ function Chosen({ id, before }: { id: string; before: MoveChoices | undefined })
           />
         </Card>
       )}
+      <ComparisonCard id={id} data={data} onChange={refetch} />
       {data.changes.length > 0 && <Changes changes={data.changes} />}
       {data.againReport && (
         <Report data={data} report={data.againReport} title="What came the last time" again />

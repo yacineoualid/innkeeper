@@ -524,3 +524,28 @@ func Sender(name, from, word string) (Command, error) {
 
 // SenderTimeout is for how many seconds nothing may come.
 const SenderTimeout = 900
+
+// CountMail implements Panel. It is find, as the account's own user.
+func (CPanel) CountMail(ctx context.Context, c Runner, name string) (map[string]int64, error) {
+	home, err := homeOf(ctx, c, name)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]int64{}
+	r := &records{left: 1 << 40, one: func(s string) error {
+		box, in := cpmove.InMail(s)
+		if _, ok := out[box]; !ok && len(out) == maxMailbox {
+			return nil
+		}
+		var m cpmove.MailCount
+		m.Add(in, 0)
+		out[box] += m.Messages
+		return nil
+	}}
+	err = c.Run(ctx, Command{Argv: asUser(name, "find", home+"/mail", "-type", "f", "(", "-path", "*/cur/*", "-o", "-path", "*/new/*", ")", "-printf", `%P\0`)}, nil, r)
+	var failed *FailedError
+	if errors.As(err, &failed) && failed.Status == 1 {
+		err = nil // there is no mail, or something went meanwhile
+	}
+	return out, err
+}
