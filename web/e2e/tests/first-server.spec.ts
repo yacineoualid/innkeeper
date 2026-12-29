@@ -141,6 +141,8 @@ const arriving = {
   other: "e2emallet",
   others: "mallet.iktest",
 };
+/** An FTP account of the project; the password is there once it has one. */
+const ftp = { login: `camera@${account}`, password: "" };
 /** What post.sh is asked of the mailbox. */
 const mailbox = () => [account, uid, moved.domain, mail.box, mail.password] as const;
 const app = { name: "api", site: "app", domain: "app.innkeeper.test", prefix: "/api" };
@@ -3761,6 +3763,100 @@ test("keeps the name server from floods and from the project, and mends it", asy
   systemCheck("dns-lost", account, uid, moved.domain);
 });
 
+/** The password that the FTP card shows once, for a login. */
+async function ftpPassword(login: string): Promise<string> {
+  await expect(card("FTP").getByLabel("User name", { exact: true })).toHaveValue(login, {
+    timeout: 30_000,
+  });
+  const password = await card("FTP").getByLabel("Password", { exact: true }).inputValue();
+  expect(password).toMatch(/^[a-z0-9]{5}(-[a-z0-9]{5}){3}$/);
+  await card("FTP").getByRole("button", { name: "Done" }).click();
+  return password;
+}
+
+// ADR-0062. It stays on until the firewall and the bans were looked at.
+test("lets programs bring files over FTP, once the server has it", async () => {
+  test.skip(!canCheckSystem || siteState !== "Ready", "IK_SYSTEM_CHECK is not set, or no edge");
+  test.setTimeout(12 * 60_000);
+  systemCheck("ftp-off", account, uid);
+  await openProject("Files and access");
+  await card("FTP").getByRole("link", { name: "Turn it on" }).click();
+  await card("FTP")
+    .getByRole("switch", { name: /Let projects have FTP accounts/ })
+    .click();
+  await stepUpIfAsked();
+  await expect(card("FTP").getByText("host1.example.com", { exact: true })).toBeVisible({
+    timeout: 60_000,
+  });
+  await expectAccessible(page, "FTP on a server");
+
+  await openProject("Files and access");
+  const make = async (name: string, fill: (form: Locator) => Promise<void>) => {
+    await card("FTP").getByRole("button", { name: "Add an FTP account" }).click();
+    const form = page.getByRole("form", { name: "New FTP account" });
+    await form.getByLabel("Name", { exact: true }).fill(name);
+    await fill(form);
+    await form.getByRole("button", { name: "Create the account" }).click();
+    await stepUpIfAsked();
+    return ftpPassword(`${name}@${account}`);
+  };
+  const folder = `sites/${phpSite.name}/public`;
+  const camera = await make("camera", async (form) => {
+    await form.getByLabel("What it sees").selectOption({ label: "Another folder" });
+    await form.getByLabel("Folder", { exact: true }).fill("uploads/camera");
+  });
+  const reader = await make("reader", async (form) => {
+    await form
+      .getByLabel("What it sees")
+      .selectOption({ label: `The site ${phpSite.name} (${folder})` });
+    await form.getByLabel("Only read").check();
+  });
+  await expectAccessible(page, "the FTP accounts of a project");
+  const other = await ensureAccount(victim.account);
+  expect(other).not.toBe("");
+  systemCheck("ftp-programs", account, uid, ftp.login, camera, "uploads/camera");
+  systemCheck("ftp-reads", account, uid, `reader@${account}`, reader, folder);
+  systemCheck(
+    "ftp-attacks",
+    ...[account, uid, ftp.login, camera, "uploads/camera", victim.account, `reader@${account}`],
+  );
+
+  // Somebody uploads a film. Who it is can be seen, and ended.
+  systemCheck("ftp-busy", account, uid, ftp.login, camera);
+  await openProject("Files and access");
+  const connections = card("FTP").getByRole("list", { name: "FTP connections" });
+  await expect(connections).toContainText(`${ftp.login} from 127.0.0.1`, { timeout: 30_000 });
+  await expect(connections).toContainText("Uploads /film.mp4", { timeout: 30_000 });
+  await connections
+    .getByRole("button", { name: `End the connection of ${ftp.login} from 127.0.0.1` })
+    .click();
+  await expect(card("FTP").getByText("Nobody is connected.")).toBeVisible({ timeout: 30_000 });
+  systemCheck("ftp-ended", account, uid);
+
+  // Another password ends it, too, and the old one no longer lets in.
+  systemCheck("ftp-busy", account, uid, ftp.login, camera);
+  await card("FTP")
+    .getByRole("button", { name: `Password of ${ftp.login}` })
+    .click();
+  await page
+    .getByRole("form", { name: `New password for ${ftp.login}` })
+    .getByRole("button", { name: "Set a new password" })
+    .click();
+  await stepUpIfAsked();
+  ftp.password = await ftpPassword(ftp.login);
+  expect(ftp.password).not.toBe(camera);
+  systemCheck("ftp-ended", account, uid);
+  systemCheck("ftp-refused", account, uid, ftp.login, camera);
+  systemCheck("ftp-secrets", account, uid, camera, reader, ftp.password);
+  await expect(async () => {
+    await page.reload();
+    await expect(card("FTP").getByRole("listitem").filter({ hasText: ftp.login })).toContainText(
+      /last used on/,
+      { timeout: 5_000 },
+    );
+  }).toPass({ timeout: 120_000 });
+});
+
 /** Looks into an archive, and has its account come here with the choices of decide. */
 async function moveHere(name: string, decide?: () => Promise<void>) {
   await page.goto("/console/moves");
@@ -3812,6 +3908,9 @@ test("brings an account of cPanel here, which goes live when somebody says so", 
     const post = page.getByRole("region", { name: "Mail" });
     await expect(post.getByText("5 messages, with its password.")).toBeVisible();
     await expect(post.getByText(/It also led to a program/)).toBeVisible();
+    await expect(
+      page.getByRole("region", { name: "FTP", exact: true }).getByText("It has its password."),
+    ).toHaveCount(2);
     await expect(
       page.getByRole("region", { name: "Scheduled jobs" }).getByText(/@reboot is not a schedule/),
     ).toBeVisible();
@@ -5871,6 +5970,10 @@ test("closes the server to the outside, and goes back if nobody keeps it", async
   }
   if ((await state("On").count()) === 0) await turnOn();
   systemCheck("outside-reach", account, uid, "22,80,443", "4711,8444,3306,5432");
+  if (ftp.password) {
+    systemCheck("outside-reach", account, uid, "21,990", "");
+    systemCheck("ftp-outside", account, uid, ftp.login, ftp.password);
+  }
 
   // Opening a port is kept at once.
   await firewall.getByRole("button", { name: "Open a port" }).click();
@@ -5965,6 +6068,27 @@ test("bans who fails to sign in, and nobody who did nothing", async () => {
     timeout: 60_000,
   });
   banned(guest, "no", "1");
+
+  // Programs with an old password have more patience, and end up there, too.
+  if (ftp.password) {
+    systemCheck("ftp-guess", account, uid, stranger, "40");
+    banned(stranger, "yes", "30");
+    systemCheck("outside-reach", account, uid, "80,443", "21,22,990");
+    systemCheck("guard-unban", account, uid, stranger);
+    banned(stranger, "no", "60");
+    // Nobody needs FTP any more: its ports close, and nothing of it runs on.
+    await page.goto("/console/servers");
+    await page.getByRole("list", { name: "Servers" }).getByRole("link").first().click();
+    await card("FTP")
+      .getByRole("switch", { name: /Let projects have FTP accounts/ })
+      .click();
+    await stepUpIfAsked();
+    await expect(card("FTP").getByText(/nobody can use them while it is off/)).toBeVisible({
+      timeout: 30_000,
+    });
+    systemCheck("ftp-off", account, uid);
+    systemCheck("outside-reach", account, uid, "22,80,443", "21,990");
+  }
 
   // The edge slows down whoever guesses WordPress's passwords.
   systemCheck("wordpress-guess", account, uid, press.domain);

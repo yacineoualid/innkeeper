@@ -83,6 +83,7 @@ Hosts who sell with it, and what they find. That makes it a beta. Then moving ac
 | [Domains and DNS](docs/admin/domains.md) | Your own name servers, a domain's records, `*.` certificates and DNSSEC |
 | [Email](docs/admin/mail.md) | Mailboxes, addresses that lead to others, what sites send, and how to move a domain's mail here |
 | [SSH, files and the terminal](docs/admin/ssh-and-files.md) | A project's SSH keys, SFTP, the file manager and the terminal |
+| [FTP](docs/admin/ftp.md) | FTP with encryption, for programs and devices that know nothing else |
 | [Backups](docs/admin/backups.md) | Where they go, what is in them, putting things back, removing a project |
 | [Recovery](docs/admin/recovery.md) | Innkeeper's own backup, the recovery kit, and a server that is lost |
 | [Monitoring](docs/admin/monitoring.md) | Charts, alerts, and how sites are checked |

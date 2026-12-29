@@ -1,10 +1,8 @@
 # Move accounts here from cPanel
 
-An account of cPanel becomes a project: its websites, mail, databases, scheduled jobs, SSH keys, certificates and DNS. The old server does not notice, and goes on working until you change the DNS. The design is in [ADR-0060](../adr/0060-an-account-becomes-a-project.md), and for mail in [ADR-0061](../adr/0061-its-mail.md).
+An account of cPanel becomes a project: its websites, mail, databases, scheduled jobs, SSH keys, FTP logins, certificates and DNS. The old server does not notice, and goes on working until you change the DNS. The design is in [ADR-0060](../adr/0060-an-account-becomes-a-project.md), and for mail in [ADR-0061](../adr/0061-its-mail.md).
 
 > **This is new.** Nobody has moved a real account with it yet, only [made-up ones](../testing.md). Look at each site before it goes live. And please send us [a report of the form of your archives](cpanel-form.md), which names nobody: it shows us what we have not thought of.
-
-FTP logins do not come along yet. They come with one of the next versions.
 
 You need the role owner or administrator on the [staff](staff-and-roles.md).
 
@@ -114,6 +112,7 @@ On **Moves**, choose **Delete** beside the archive. The project stays. Keep the 
 | **Connections from outside** | Databases take none. Use a [tunnel over SSH](ssh-and-files.md) |
 | **Jobs** | Commands with cPanel's paths of PHP are changed. What a job prints is in its journal, and is not sent by email |
 | **SSH keys** | They come along, but for those that may only do some things, as keys here cannot say that |
+| **FTP logins** | They become [FTP accounts](ftp.md) with their folders, also the account's own. Passwords come along if the old server kept them as SHA-512, SHA-256 or bcrypt. A login of a domain that stays behind gets the project's name, such as `web@anna`. **FTP has to be on**: the list says so if it is off. Programs need the new server's name, or one that leads to it |
 | **A suspended account** | becomes a [suspended](suspending.md) project |
 | **Old messages in another form** | A few servers keep mail as *mdbox*. Then the mailboxes come empty. [Fetch their mail](mail.md#mail-from-another-server) from the old server |
 | **Calendars, contacts and mailing lists** | There are none here. Save them in cPanel first |

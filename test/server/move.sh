@@ -201,6 +201,11 @@ move-live)
 		sleep 1
 	done
 	expect "its job, with PHP" "$(head -1 "/home/$name/cron.log" 2>/dev/null)" "8 token-of-$name"
+	# Its FTP programs go on with the logins that they have, where the server has FTP.
+	if [[ -f /etc/innkeeper/ftp/settings.json ]]; then
+		"$(dirname "$0")/ftp.sh" ftp-old "$name" "$uid" "$name" . || failures=$((failures + 1))
+		"$(dirname "$0")/ftp.sh" ftp-old "$name" "$uid" "web@$domain" public_html/web || failures=$((failures + 1))
+	fi
 	;;
 move-hostile)
 	(($# == 6)) || usage
