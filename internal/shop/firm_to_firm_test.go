@@ -11,6 +11,7 @@ import (
 
 	billingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/billing/v1"
 	salesv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1"
+	shopv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/shop/v1"
 	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/ledger/ledgertest"
 	"github.com/yacineoualid/innkeeper/internal/sellers"
@@ -54,6 +55,18 @@ func TestFromFirmToFirm(t *testing.T) {
 		}
 		return n
 	}
+
+	// No shop sells what the other one does, to nobody, though everybody can read its prices there.
+	for _, f := range []*firm{one, two} {
+		other := two
+		if f == two {
+			other = one
+		}
+		_, err := h.s.Quote(brands.With(t.Context(), f.at), &shopv1.QuoteRequest{PriceId: other.small, Language: "en"})
+		h.code("ask "+f.name+" for a price of "+other.name, err, connect.CodeFailedPrecondition, "not on sale")
+	}
+	_, err := h.s.QuoteAgain(zoe.ctx, &shopv1.QuoteAgainRequest{CustomerId: zoe.id, PriceId: two.small})
+	h.code("ask for more, of the other firm", err, connect.CodeFailedPrecondition, "not on sale")
 
 	// What they have can become something of the same firm, and nothing of the other.
 	can, err := h.billing.ListChoices(one.ctx, &billingv1.ListChoicesRequest{CustomerId: zoe.id, SubscriptionId: one.contract("Zoe")})

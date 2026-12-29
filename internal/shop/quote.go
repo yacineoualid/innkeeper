@@ -93,7 +93,7 @@ func (s *Service) quote(ctx context.Context, q *db.Queries, at place, req *shopv
 			return out, domains.Say(language, back.Name, err)
 		}
 		out.domain, row, until = &back, price, &day
-	} else if row, err = s.offered(ctx, q, language, req.GetPriceId(), c != nil); err != nil {
+	} else if row, err = s.offered(ctx, q, at.seller.ID, language, req.GetPriceId(), c != nil); err != nil {
 		return out, err
 	}
 	if row.Product.Kind == sales.KindReselling && c != nil {
@@ -155,15 +155,15 @@ func (s *Service) quote(ctx context.Context, q *db.Queries, at place, req *shopv
 	return out, s.ways(ctx, q, &out)
 }
 
-// offered finds a price that somebody can order at. again says that they are a customer already.
-func (s *Service) offered(ctx context.Context, q *db.Queries, language, price string, again bool) (db.GetPriceOfProductRow, error) {
+// offered finds a price that somebody can order at, of the firm whose shop it is. again says that they are a customer already.
+func (s *Service) offered(ctx context.Context, q *db.Queries, seller uuid.UUID, language, price string, again bool) (db.GetPriceOfProductRow, error) {
 	id, err := uuid.Parse(price)
 	if err != nil {
 		return db.GetPriceOfProductRow{}, notSold.in(language)
 	}
 	row, err := q.GetPriceOfProduct(ctx, id)
 	known := goods[row.Product.Kind] != salesv1.ProductKind_PRODUCT_KIND_UNSPECIFIED || row.Product.Kind == kindDomain && again
-	if store.IsNotFound(err) || err == nil && (row.ProductPrice.EndedAt != nil || row.Product.Shelf != "on_sale" || !known) {
+	if store.IsNotFound(err) || err == nil && (row.Product.SellerID != seller || row.ProductPrice.EndedAt != nil || row.Product.Shelf != "on_sale" || !known) {
 		return row, notSold.in(language)
 	}
 	return row, err
