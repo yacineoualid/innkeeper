@@ -89,7 +89,9 @@ The design is [ADR-0062](adr/0062-ftp.md). It is three pull requests after the d
 
 ### 5. From a running server (L)
 
-- Connected with a key for WHM's interface and SSH: which accounts there are, their size, their PHP, which packages, who belongs to which reseller, and **what will make trouble**.
+The design is [ADR-0063](adr/0063-from-a-running-server.md). It is six pull requests after the design.
+
+- Connected with a key over SSH: which accounts there are, their size, their PHP, which packages, who belongs to which reseller, and **what will make trouble**.
 - **Packages become plans**: Innkeeper proposes one for each, and the host decides once.
 - **Many at once**, in a queue, with a limit so that the old server does not suffer, and a report for each.
 - The first copy runs for days if it has to, while the old server goes on. After that, only what has changed is fetched, as often as one likes.
