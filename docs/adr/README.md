@@ -71,6 +71,7 @@ Each significant technical choice is recorded here as a short ADR, so the reason
 | [0065](0065-behind-whmcs.md) | Behind WHMCS: a small door for a program that sells what runs here | Proposed |
 | [0066](0066-bringing-ones-own-site.md) | Bringing one's own site: a customer's own backup, into an empty project | Proposed |
 | [0067](0067-several-names.md) | Several names: brands with an address, people and a look of their own | Proposed |
+| [0068](0068-resellers.md) | Resellers: customers who have customers, with a plan, a name and tickets of their own | Proposed |
 
 ## Process
 
