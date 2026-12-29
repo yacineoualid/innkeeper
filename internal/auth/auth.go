@@ -47,6 +47,8 @@ type Principal struct {
 	// RecentlyVerified is true if the user used a passkey on this session
 	// recently enough for step-up methods.
 	RecentlyVerified bool
+	// CameFrom is the program with whose link the session began; empty for all others.
+	CameFrom string
 	// Look is set while a member of the staff looks at the panel as a customer
 	// sees it. Then Role is empty.
 	Look *Look

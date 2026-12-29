@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"time"
 
 	"connectrpc.com/connect/v2"
 	"github.com/go-webauthn/webauthn/protocol"
@@ -173,6 +174,11 @@ func (h authHandler) GetCurrentUser(ctx context.Context, _ *identityv1.GetCurren
 		return nil, h.s.internal(ctx, "read an account", err)
 	}
 	out.EmailConfirmed = u.EmailConfirmedAt != nil
+	n, err := q.CountPasskeysForUser(ctx, p.UserID)
+	if err != nil {
+		return nil, h.s.internal(ctx, "count somebody's passkeys", err)
+	}
+	out.HasPasskey, out.CameFrom = n > 0, p.CameFrom
 	in, err := q.CustomersOf(ctx, p.UserID)
 	if err != nil {
 		return nil, h.s.internal(ctx, "read somebody's customers", err)
@@ -182,6 +188,78 @@ func (h authHandler) GetCurrentUser(ctx context.Context, _ *identityv1.GetCurren
 	}
 	if out.Guest, err = q.IsGuest(ctx, p.UserID); err != nil {
 		return nil, h.s.internal(ctx, "read whether somebody is a guest", err)
+	}
+	return out, nil
+}
+
+// errSomebodyElse ends the transaction of EnterByLink, so that the link is still good.
+var errSomebodyElse = errors.New("somebody else is signed in")
+
+// EnterByLink implements the AuthService. The link is a program's, which vouches for whoever
+// comes with it (ADR-0065).
+func (h authHandler) EnterByLink(ctx context.Context, req *identityv1.EnterByLinkRequest) (*identityv1.EnterByLinkResponse, error) {
+	s := h.s
+	hash, ok := hashToken(req.GetToken())
+	if !ok {
+		return nil, errBadLink("sign-in")
+	}
+	now, from := s.now(), callerOf(ctx)
+	there, _ := auth.PrincipalFrom(ctx)
+	out := &identityv1.EnterByLinkResponse{}
+	var cookie *http.Cookie
+	err := s.store.Tx(ctx, func(q *db.Queries) error {
+		l, err := q.UseSignInLink(ctx, db.UseSignInLinkParams{TokenHash: hash, Now: now})
+		if store.IsNotFound(err) {
+			return errBadLink("sign-in")
+		}
+		if err != nil {
+			return err
+		}
+		if there != nil && there.UserID != l.UserID && !req.GetInstead() {
+			out.SignedInAs = there.Name
+			return errSomebodyElse
+		}
+		// They may have got a role somewhere else since the link was made.
+		if ok, err := q.OnlyElsewhere(ctx, db.OnlyElsewhereParams{UserID: l.UserID, CustomerID: l.CustomerID, ProgramID: l.ProgramID}); err != nil {
+			return err
+		} else if !ok {
+			return errBadLink("sign-in")
+		}
+		u, err := q.GetUser(ctx, l.UserID)
+		if err != nil {
+			return err
+		}
+		out.User, out.ProjectId = userMessage(u.ID.String(), u.Email, u.Name), l.ProjectID.String()
+		if there != nil && there.UserID == l.UserID {
+			return nil // they may even have shown a passkey
+		}
+		if there != nil {
+			if err := q.RevokeSession(ctx, db.RevokeSessionParams{Now: now, ID: there.SessionID}); err != nil {
+				return err
+			}
+		}
+		token, tokenHash := NewToken()
+		if err := q.InsertLinkSession(ctx, db.InsertLinkSessionParams{
+			TokenHash: tokenHash, UserID: u.ID, Now: now, ExpiresAt: now.Add(LinkSessionLifetime), UserAgent: from.userAgent, IpAddress: from.ip,
+			ProgramID: l.ProgramID, CameFrom: l.ProgramName,
+		}); err != nil {
+			return err
+		}
+		cookie = s.cookie.build(token, int(LinkSessionLifetime/time.Second))
+		_, err = audit.Append(ctx, q, now, audit.Event{
+			Action: audit.ActionSignIn, ActorUserID: &u.ID, ActorIP: from.ip, TargetType: "user", TargetID: u.ID.String(),
+			Details: map[string]string{"method": "link", "program": l.ProgramName},
+		})
+		return err
+	})
+	if errors.Is(err, errSomebodyElse) {
+		return out, nil
+	}
+	if err != nil {
+		return nil, s.internal(ctx, "let somebody in with a link", err)
+	}
+	if cookie != nil {
+		setCookie(ctx, cookie)
 	}
 	return out, nil
 }

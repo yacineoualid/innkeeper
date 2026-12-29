@@ -8,13 +8,16 @@ import { KeyRound, Plus } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
+import { useCurrentUser } from "../../lib/session.ts";
 import { StepUpCancelled } from "../../lib/stepup.ts";
 import { createPasskey, passkeysSupported } from "../../lib/webauthn.ts";
 import { useStepUp } from "../StepUp.tsx";
+import { FirstPasskeyNotice } from "./FirstPasskey.tsx";
 
 /** The signed-in user's passkeys: list, add, rename and remove. */
 export function PasskeyList() {
   const { data, error, isPending, refetch } = useQuery(AccountService.method.listPasskeys);
+  const { data: me } = useCurrentUser();
   const passkeys = data?.passkeys ?? [];
 
   return (
@@ -38,7 +41,11 @@ export function PasskeyList() {
             ))}
           </ul>
         )}
-        <AddPasskey onAdded={() => void refetch()} />
+        {data && passkeys.length === 0 && me?.cameFrom ? (
+          <FirstPasskeyNotice cameFrom={me.cameFrom} />
+        ) : (
+          <AddPasskey onAdded={() => void refetch()} />
+        )}
       </div>
     </Card>
   );

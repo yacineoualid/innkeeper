@@ -164,6 +164,8 @@ enum SuspensionKind {
   // A bank says that the owner of the card did not pay (ADR-0052). It goes on once the staff say
   // so under Sales.
   SUSPENSION_KIND_FRAUD = 4;
+  // The program in which it was sold says so (ADR-0065). It goes on once that says so.
+  SUSPENSION_KIND_ELSEWHERE = 5;
 }
 
 // SuspensionReason is one of the reasons for which an account is suspended.
@@ -253,6 +255,8 @@ message Account {
   repeated innkeeper.plan.v1.LimitKind reached = 21;
   // Set while it is suspended, from the moment that somebody asked for that.
   Suspension suspension = 22;
+  // The program of the host's that sells it, such as "WHMCS"; empty for none (ADR-0065).
+  string sold_in = 23 [(innkeeper.options.v1.staff_only) = true];
 }
 
 // Server is a web server that can take new accounts.

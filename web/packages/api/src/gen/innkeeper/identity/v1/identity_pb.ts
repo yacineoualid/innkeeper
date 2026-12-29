@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/identity/v1/identity.proto.
  */
 export const file_innkeeper_identity_v1_identity: GenFile = /*@__PURE__*/
-  fileDesc("CiRpbm5rZWVwZXIvaWRlbnRpdHkvdjEvaWRlbnRpdHkucHJvdG8SFWlubmtlZXBlci5pZGVudGl0eS52MSIvCgRVc2VyEgoKAmlkGAEgASgJEg0KBWVtYWlsGAIgASgJEgwKBG5hbWUYAyABKAkiFAoSQmVnaW5TaWduSW5SZXF1ZXN0IkgKE0JlZ2luU2lnbkluUmVzcG9uc2USEwoLY2VyZW1vbnlfaWQYASABKAkSHAoUcmVxdWVzdF9vcHRpb25zX2pzb24YAiABKAkiQwoTRmluaXNoU2lnbkluUmVxdWVzdBITCgtjZXJlbW9ueV9pZBgBIAEoCRIXCg9jcmVkZW50aWFsX2pzb24YAiABKAkiQQoURmluaXNoU2lnbkluUmVzcG9uc2USKQoEdXNlchgBIAEoCzIbLmlubmtlZXBlci5pZGVudGl0eS52MS5Vc2VyIhAKDlNpZ25PdXRSZXF1ZXN0IhEKD1NpZ25PdXRSZXNwb25zZSIXChVHZXRDdXJyZW50VXNlclJlcXVlc3Qi+AEKFkdldEN1cnJlbnRVc2VyUmVzcG9uc2USKQoEdXNlchgBIAEoCzIbLmlubmtlZXBlci5pZGVudGl0eS52MS5Vc2VyEgwKBHJvbGUYAiABKAkSEwoLcGVybWlzc2lvbnMYAyADKAkSNgoJY3VzdG9tZXJzGAQgAygLMiMuaW5ua2VlcGVyLmlkZW50aXR5LnYxLkN1c3RvbWVyUm9sZRINCgVndWVzdBgFIAEoCBIwCgRsb29rGAYgASgLMiIuaW5ua2VlcGVyLmlkZW50aXR5LnYxLkN1cnJlbnRMb29rEhcKD2VtYWlsX2NvbmZpcm1lZBgHIAEoCCJyCgtDdXJyZW50TG9vaxIKCgJpZBgBIAEoCRITCgtjdXN0b21lcl9pZBgCIAEoCRIVCg1jdXN0b21lcl9uYW1lGAMgASgJEisKB2VuZHNfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIlQKDEN1c3RvbWVyUm9sZRITCgtjdXN0b21lcl9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEgwKBHJvbGUYAyABKAkSEwoLcGVybWlzc2lvbnMYBCADKAkiGgoYQmVnaW5WZXJpZmljYXRpb25SZXF1ZXN0Ik4KGUJlZ2luVmVyaWZpY2F0aW9uUmVzcG9uc2USEwoLY2VyZW1vbnlfaWQYASABKAkSHAoUcmVxdWVzdF9vcHRpb25zX2pzb24YAiABKAkiSQoZRmluaXNoVmVyaWZpY2F0aW9uUmVxdWVzdBITCgtjZXJlbW9ueV9pZBgBIAEoCRIXCg9jcmVkZW50aWFsX2pzb24YAiABKAkiHAoaRmluaXNoVmVyaWZpY2F0aW9uUmVzcG9uc2UyvwUKC0F1dGhTZXJ2aWNlEmoKC0JlZ2luU2lnbkluEikuaW5ua2VlcGVyLmlkZW50aXR5LnYxLkJlZ2luU2lnbkluUmVxdWVzdBoqLmlubmtlZXBlci5pZGVudGl0eS52MS5CZWdpblNpZ25JblJlc3BvbnNlIgTI8xgCEm0KDEZpbmlzaFNpZ25JbhIqLmlubmtlZXBlci5pZGVudGl0eS52MS5GaW5pc2hTaWduSW5SZXF1ZXN0GisuaW5ua2VlcGVyLmlkZW50aXR5LnYxLkZpbmlzaFNpZ25JblJlc3BvbnNlIgTI8xgCEl4KB1NpZ25PdXQSJS5pbm5rZWVwZXIuaWRlbnRpdHkudjEuU2lnbk91dFJlcXVlc3QaJi5pbm5rZWVwZXIuaWRlbnRpdHkudjEuU2lnbk91dFJlc3BvbnNlIgTI8xgCEnYKDkdldEN1cnJlbnRVc2VyEiwuaW5ua2VlcGVyLmlkZW50aXR5LnYxLkdldEN1cnJlbnRVc2VyUmVxdWVzdBotLmlubmtlZXBlci5pZGVudGl0eS52MS5HZXRDdXJyZW50VXNlclJlc3BvbnNlIgeQAgHI8xgBEnwKEUJlZ2luVmVyaWZpY2F0aW9uEi8uaW5ua2VlcGVyLmlkZW50aXR5LnYxLkJlZ2luVmVyaWZpY2F0aW9uUmVxdWVzdBowLmlubmtlZXBlci5pZGVudGl0eS52MS5CZWdpblZlcmlmaWNhdGlvblJlc3BvbnNlIgTI8xgBEn8KEkZpbmlzaFZlcmlmaWNhdGlvbhIwLmlubmtlZXBlci5pZGVudGl0eS52MS5GaW5pc2hWZXJpZmljYXRpb25SZXF1ZXN0GjEuaW5ua2VlcGVyLmlkZW50aXR5LnYxLkZpbmlzaFZlcmlmaWNhdGlvblJlc3BvbnNlIgTI8xgBQusBChljb20uaW5ua2VlcGVyLmlkZW50aXR5LnYxQg1JZGVudGl0eVByb3RvUAFaSWdpdGh1Yi5jb20veWFjaW5lb3VhbGlkL2lubmtlZXBlci9nZW4vZ28vaW5ua2VlcGVyL2lkZW50aXR5L3YxO2lkZW50aXR5djGiAgNJSViqAhVJbm5rZWVwZXIuSWRlbnRpdHkuVjHKAhVJbm5rZWVwZXJcSWRlbnRpdHlcVjHiAiFJbm5rZWVwZXJcSWRlbnRpdHlcVjFcR1BCTWV0YWRhdGHqAhdJbm5rZWVwZXI6OklkZW50aXR5OjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options]);
+  fileDesc("CiRpbm5rZWVwZXIvaWRlbnRpdHkvdjEvaWRlbnRpdHkucHJvdG8SFWlubmtlZXBlci5pZGVudGl0eS52MSIvCgRVc2VyEgoKAmlkGAEgASgJEg0KBWVtYWlsGAIgASgJEgwKBG5hbWUYAyABKAkiFAoSQmVnaW5TaWduSW5SZXF1ZXN0IkgKE0JlZ2luU2lnbkluUmVzcG9uc2USEwoLY2VyZW1vbnlfaWQYASABKAkSHAoUcmVxdWVzdF9vcHRpb25zX2pzb24YAiABKAkiQwoTRmluaXNoU2lnbkluUmVxdWVzdBITCgtjZXJlbW9ueV9pZBgBIAEoCRIXCg9jcmVkZW50aWFsX2pzb24YAiABKAkiQQoURmluaXNoU2lnbkluUmVzcG9uc2USKQoEdXNlchgBIAEoCzIbLmlubmtlZXBlci5pZGVudGl0eS52MS5Vc2VyIhAKDlNpZ25PdXRSZXF1ZXN0IhEKD1NpZ25PdXRSZXNwb25zZSIXChVHZXRDdXJyZW50VXNlclJlcXVlc3QioAIKFkdldEN1cnJlbnRVc2VyUmVzcG9uc2USKQoEdXNlchgBIAEoCzIbLmlubmtlZXBlci5pZGVudGl0eS52MS5Vc2VyEgwKBHJvbGUYAiABKAkSEwoLcGVybWlzc2lvbnMYAyADKAkSNgoJY3VzdG9tZXJzGAQgAygLMiMuaW5ua2VlcGVyLmlkZW50aXR5LnYxLkN1c3RvbWVyUm9sZRINCgVndWVzdBgFIAEoCBIwCgRsb29rGAYgASgLMiIuaW5ua2VlcGVyLmlkZW50aXR5LnYxLkN1cnJlbnRMb29rEhcKD2VtYWlsX2NvbmZpcm1lZBgHIAEoCBIRCgljYW1lX2Zyb20YCCABKAkSEwoLaGFzX3Bhc3NrZXkYCSABKAgiNAoSRW50ZXJCeUxpbmtSZXF1ZXN0Eg0KBXRva2VuGAEgASgJEg8KB2luc3RlYWQYAiABKAgiagoTRW50ZXJCeUxpbmtSZXNwb25zZRIpCgR1c2VyGAEgASgLMhsuaW5ua2VlcGVyLmlkZW50aXR5LnYxLlVzZXISEgoKcHJvamVjdF9pZBgCIAEoCRIUCgxzaWduZWRfaW5fYXMYAyABKAkicgoLQ3VycmVudExvb2sSCgoCaWQYASABKAkSEwoLY3VzdG9tZXJfaWQYAiABKAkSFQoNY3VzdG9tZXJfbmFtZRgDIAEoCRIrCgdlbmRzX2F0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJUCgxDdXN0b21lclJvbGUSEwoLY3VzdG9tZXJfaWQYASABKAkSDAoEbmFtZRgCIAEoCRIMCgRyb2xlGAMgASgJEhMKC3Blcm1pc3Npb25zGAQgAygJIhoKGEJlZ2luVmVyaWZpY2F0aW9uUmVxdWVzdCJOChlCZWdpblZlcmlmaWNhdGlvblJlc3BvbnNlEhMKC2NlcmVtb255X2lkGAEgASgJEhwKFHJlcXVlc3Rfb3B0aW9uc19qc29uGAIgASgJIkkKGUZpbmlzaFZlcmlmaWNhdGlvblJlcXVlc3QSEwoLY2VyZW1vbnlfaWQYASABKAkSFwoPY3JlZGVudGlhbF9qc29uGAIgASgJIhwKGkZpbmlzaFZlcmlmaWNhdGlvblJlc3BvbnNlMqsGCgtBdXRoU2VydmljZRJqCgtCZWdpblNpZ25JbhIpLmlubmtlZXBlci5pZGVudGl0eS52MS5CZWdpblNpZ25JblJlcXVlc3QaKi5pbm5rZWVwZXIuaWRlbnRpdHkudjEuQmVnaW5TaWduSW5SZXNwb25zZSIEyPMYAhJtCgxGaW5pc2hTaWduSW4SKi5pbm5rZWVwZXIuaWRlbnRpdHkudjEuRmluaXNoU2lnbkluUmVxdWVzdBorLmlubmtlZXBlci5pZGVudGl0eS52MS5GaW5pc2hTaWduSW5SZXNwb25zZSIEyPMYAhJqCgtFbnRlckJ5TGluaxIpLmlubmtlZXBlci5pZGVudGl0eS52MS5FbnRlckJ5TGlua1JlcXVlc3QaKi5pbm5rZWVwZXIuaWRlbnRpdHkudjEuRW50ZXJCeUxpbmtSZXNwb25zZSIEyPMYAhJeCgdTaWduT3V0EiUuaW5ua2VlcGVyLmlkZW50aXR5LnYxLlNpZ25PdXRSZXF1ZXN0GiYuaW5ua2VlcGVyLmlkZW50aXR5LnYxLlNpZ25PdXRSZXNwb25zZSIEyPMYAhJ2Cg5HZXRDdXJyZW50VXNlchIsLmlubmtlZXBlci5pZGVudGl0eS52MS5HZXRDdXJyZW50VXNlclJlcXVlc3QaLS5pbm5rZWVwZXIuaWRlbnRpdHkudjEuR2V0Q3VycmVudFVzZXJSZXNwb25zZSIHkAIByPMYARJ8ChFCZWdpblZlcmlmaWNhdGlvbhIvLmlubmtlZXBlci5pZGVudGl0eS52MS5CZWdpblZlcmlmaWNhdGlvblJlcXVlc3QaMC5pbm5rZWVwZXIuaWRlbnRpdHkudjEuQmVnaW5WZXJpZmljYXRpb25SZXNwb25zZSIEyPMYARJ/ChJGaW5pc2hWZXJpZmljYXRpb24SMC5pbm5rZWVwZXIuaWRlbnRpdHkudjEuRmluaXNoVmVyaWZpY2F0aW9uUmVxdWVzdBoxLmlubmtlZXBlci5pZGVudGl0eS52MS5GaW5pc2hWZXJpZmljYXRpb25SZXNwb25zZSIEyPMYAULrAQoZY29tLmlubmtlZXBlci5pZGVudGl0eS52MUINSWRlbnRpdHlQcm90b1ABWklnaXRodWIuY29tL3lhY2luZW91YWxpZC9pbm5rZWVwZXIvZ2VuL2dvL2lubmtlZXBlci9pZGVudGl0eS92MTtpZGVudGl0eXYxogIDSUlYqgIVSW5ua2VlcGVyLklkZW50aXR5LlYxygIVSW5ua2VlcGVyXElkZW50aXR5XFYx4gIhSW5ua2VlcGVyXElkZW50aXR5XFYxXEdQQk1ldGFkYXRh6gIXSW5ua2VlcGVyOjpJZGVudGl0eTo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options]);
 
 /**
  * User is a person who can sign in.
@@ -245,6 +245,20 @@ export type GetCurrentUserResponse = Message<"innkeeper.identity.v1.GetCurrentUs
    * @generated from field: bool email_confirmed = 7;
    */
   emailConfirmed: boolean;
+
+  /**
+   * The program with whose link this session began, such as "WHMCS"; empty for all others.
+   *
+   * @generated from field: string came_from = 8;
+   */
+  cameFrom: string;
+
+  /**
+   * Whether the user has a passkey. Without one, nothing sensitive can be done.
+   *
+   * @generated from field: bool has_passkey = 9;
+   */
+  hasPasskey: boolean;
 };
 
 /**
@@ -253,6 +267,65 @@ export type GetCurrentUserResponse = Message<"innkeeper.identity.v1.GetCurrentUs
  */
 export const GetCurrentUserResponseSchema: GenMessage<GetCurrentUserResponse> = /*@__PURE__*/
   messageDesc(file_innkeeper_identity_v1_identity, 8);
+
+/**
+ * @generated from message innkeeper.identity.v1.EnterByLinkRequest
+ */
+export type EnterByLinkRequest = Message<"innkeeper.identity.v1.EnterByLinkRequest"> & {
+  /**
+   * What stands behind the # of the link.
+   *
+   * @generated from field: string token = 1;
+   */
+  token: string;
+
+  /**
+   * Go on although somebody else is signed in in this browser. They are signed out.
+   *
+   * @generated from field: bool instead = 2;
+   */
+  instead: boolean;
+};
+
+/**
+ * Describes the message innkeeper.identity.v1.EnterByLinkRequest.
+ * Use `create(EnterByLinkRequestSchema)` to create a new message.
+ */
+export const EnterByLinkRequestSchema: GenMessage<EnterByLinkRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_identity_v1_identity, 9);
+
+/**
+ * @generated from message innkeeper.identity.v1.EnterByLinkResponse
+ */
+export type EnterByLinkResponse = Message<"innkeeper.identity.v1.EnterByLinkResponse"> & {
+  /**
+   * Empty if somebody else is signed in: then nothing happened, and the link is still good.
+   *
+   * @generated from field: innkeeper.identity.v1.User user = 1;
+   */
+  user?: User | undefined;
+
+  /**
+   * The project that they came for.
+   *
+   * @generated from field: string project_id = 2;
+   */
+  projectId: string;
+
+  /**
+   * Who else is signed in in this browser.
+   *
+   * @generated from field: string signed_in_as = 3;
+   */
+  signedInAs: string;
+};
+
+/**
+ * Describes the message innkeeper.identity.v1.EnterByLinkResponse.
+ * Use `create(EnterByLinkResponseSchema)` to create a new message.
+ */
+export const EnterByLinkResponseSchema: GenMessage<EnterByLinkResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_identity_v1_identity, 10);
 
 /**
  * CurrentLook is a look at a customer's panel that the call belongs to.
@@ -286,7 +359,7 @@ export type CurrentLook = Message<"innkeeper.identity.v1.CurrentLook"> & {
  * Use `create(CurrentLookSchema)` to create a new message.
  */
 export const CurrentLookSchema: GenMessage<CurrentLook> = /*@__PURE__*/
-  messageDesc(file_innkeeper_identity_v1_identity, 9);
+  messageDesc(file_innkeeper_identity_v1_identity, 11);
 
 /**
  * CustomerRole is a customer that somebody is in.
@@ -324,7 +397,7 @@ export type CustomerRole = Message<"innkeeper.identity.v1.CustomerRole"> & {
  * Use `create(CustomerRoleSchema)` to create a new message.
  */
 export const CustomerRoleSchema: GenMessage<CustomerRole> = /*@__PURE__*/
-  messageDesc(file_innkeeper_identity_v1_identity, 10);
+  messageDesc(file_innkeeper_identity_v1_identity, 12);
 
 /**
  * BeginVerificationRequest has no fields.
@@ -339,7 +412,7 @@ export type BeginVerificationRequest = Message<"innkeeper.identity.v1.BeginVerif
  * Use `create(BeginVerificationRequestSchema)` to create a new message.
  */
 export const BeginVerificationRequestSchema: GenMessage<BeginVerificationRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_identity_v1_identity, 11);
+  messageDesc(file_innkeeper_identity_v1_identity, 13);
 
 /**
  * BeginVerificationResponse holds what the browser needs to ask for a passkey.
@@ -367,7 +440,7 @@ export type BeginVerificationResponse = Message<"innkeeper.identity.v1.BeginVeri
  * Use `create(BeginVerificationResponseSchema)` to create a new message.
  */
 export const BeginVerificationResponseSchema: GenMessage<BeginVerificationResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_identity_v1_identity, 12);
+  messageDesc(file_innkeeper_identity_v1_identity, 14);
 
 /**
  * FinishVerificationRequest carries the passkey's answer.
@@ -396,7 +469,7 @@ export type FinishVerificationRequest = Message<"innkeeper.identity.v1.FinishVer
  * Use `create(FinishVerificationRequestSchema)` to create a new message.
  */
 export const FinishVerificationRequestSchema: GenMessage<FinishVerificationRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_identity_v1_identity, 13);
+  messageDesc(file_innkeeper_identity_v1_identity, 15);
 
 /**
  * FinishVerificationResponse has no fields.
@@ -411,7 +484,7 @@ export type FinishVerificationResponse = Message<"innkeeper.identity.v1.FinishVe
  * Use `create(FinishVerificationResponseSchema)` to create a new message.
  */
 export const FinishVerificationResponseSchema: GenMessage<FinishVerificationResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_identity_v1_identity, 14);
+  messageDesc(file_innkeeper_identity_v1_identity, 16);
 
 /**
  * AuthService signs people in and out with passkeys. A successful sign-in
@@ -441,6 +514,18 @@ export const AuthService: GenService<{
     methodKind: "unary";
     input: typeof FinishSignInRequestSchema;
     output: typeof FinishSignInResponseSchema;
+  },
+  /**
+   * EnterByLink starts a session with a link that a program of the host's got for somebody, such
+   * as WHMCS (ADR-0065). It works once, for a minute. What is sensitive still asks for a passkey.
+   * Whoever is signed in already as this person stays so.
+   *
+   * @generated from rpc innkeeper.identity.v1.AuthService.EnterByLink
+   */
+  enterByLink: {
+    methodKind: "unary";
+    input: typeof EnterByLinkRequestSchema;
+    output: typeof EnterByLinkResponseSchema;
   },
   /**
    * SignOut ends the current session, if there is one, and clears the cookie.

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { ConnectError, createClient, type Transport } from "@connectrpc/connect";
-import { AuthService, StepUpRequiredSchema } from "@innkeeper/api";
-import { getPasskey } from "./webauthn.ts";
+import { AccountService, AuthService, StepUpRequiredSchema } from "@innkeeper/api";
+import { createPasskey, getPasskey } from "./webauthn.ts";
 
 /**
  * Whether error means that the action needs a passkey used in the last few
@@ -19,6 +19,17 @@ export async function confirmWithPasskey(transport: Transport): Promise<void> {
   const begin = await auth.beginVerification({});
   const credentialJson = await getPasskey(begin.requestOptionsJson);
   await auth.finishVerification({ ceremonyId: begin.ceremonyId, credentialJson });
+}
+
+/**
+ * Makes the first passkey of somebody who came with a link of a program (ADR-0065). They have used
+ * it with that, so that they need not confirm once more.
+ */
+export async function makeFirstPasskey(transport: Transport): Promise<void> {
+  const account = createClient(AccountService, transport);
+  const begin = await account.beginFirstPasskey({});
+  const credentialJson = await createPasskey(begin.creationOptionsJson);
+  await account.finishAddPasskey({ ceremonyId: begin.ceremonyId, credentialJson });
 }
 
 /** Raised when someone closes the passkey confirmation without confirming. */

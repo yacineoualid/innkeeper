@@ -132,6 +132,8 @@ const (
 	// A bank says that the owner of the card did not pay (ADR-0052). It goes on once the staff say
 	// so under Sales.
 	SuspensionKind_SUSPENSION_KIND_FRAUD SuspensionKind = 4
+	// The program in which it was sold says so (ADR-0065). It goes on once that says so.
+	SuspensionKind_SUSPENSION_KIND_ELSEWHERE SuspensionKind = 5
 )
 
 // Enum value maps for SuspensionKind.
@@ -142,6 +144,7 @@ var (
 		2: "SUSPENSION_KIND_UNPAID",
 		3: "SUSPENSION_KIND_ENDED",
 		4: "SUSPENSION_KIND_FRAUD",
+		5: "SUSPENSION_KIND_ELSEWHERE",
 	}
 	SuspensionKind_value = map[string]int32{
 		"SUSPENSION_KIND_UNSPECIFIED": 0,
@@ -149,6 +152,7 @@ var (
 		"SUSPENSION_KIND_UNPAID":      2,
 		"SUSPENSION_KIND_ENDED":       3,
 		"SUSPENSION_KIND_FRAUD":       4,
+		"SUSPENSION_KIND_ELSEWHERE":   5,
 	}
 )
 
@@ -713,7 +717,9 @@ type Account struct {
 	// The limits that it reached in the last day, for the staff's list.
 	Reached []v1.LimitKind `protobuf:"varint,21,rep,packed,name=reached,proto3,enum=innkeeper.plan.v1.LimitKind" json:"reached,omitempty"`
 	// Set while it is suspended, from the moment that somebody asked for that.
-	Suspension    *Suspension `protobuf:"bytes,22,opt,name=suspension,proto3" json:"suspension,omitempty"`
+	Suspension *Suspension `protobuf:"bytes,22,opt,name=suspension,proto3" json:"suspension,omitempty"`
+	// The program of the host's that sells it, such as "WHMCS"; empty for none (ADR-0065).
+	SoldIn        string `protobuf:"bytes,23,opt,name=sold_in,json=soldIn,proto3" json:"sold_in,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -900,6 +906,13 @@ func (x *Account) GetSuspension() *Suspension {
 		return x.Suspension
 	}
 	return nil
+}
+
+func (x *Account) GetSoldIn() string {
+	if x != nil {
+		return x.SoldIn
+	}
+	return ""
 }
 
 // Server is a web server that can take new accounts.
@@ -1776,7 +1789,7 @@ const file_innkeeper_hosting_v1_hosting_proto_rawDesc = "" +
 	"\x05basis\x18\x02 \x01(\tR\x05basis\x12\x18\n" +
 	"\abecause\x18\x03 \x01(\tR\abecause\x12;\n" +
 	"\x05found\x18\x04 \x01(\x0e2%.innkeeper.hosting.v1.SuspensionFoundR\x05found\x12\x19\n" +
-	"\bfor_good\x18\x05 \x01(\bR\aforGood\"\xce\x06\n" +
+	"\bfor_good\x18\x05 \x01(\bR\aforGood\"\xed\x06\n" +
 	"\aAccount\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x10\n" +
@@ -1805,7 +1818,8 @@ const file_innkeeper_hosting_v1_hosting_proto_rawDesc = "" +
 	"\areached\x18\x15 \x03(\x0e2\x1c.innkeeper.plan.v1.LimitKindR\areached\x12@\n" +
 	"\n" +
 	"suspension\x18\x16 \x01(\v2 .innkeeper.hosting.v1.SuspensionR\n" +
-	"suspension\"\xa6\x01\n" +
+	"suspension\x12\x1d\n" +
+	"\asold_in\x18\x17 \x01(\tB\x04\xa0\xf4\x18\x01R\x06soldIn\"\xa6\x01\n" +
 	"\x06Server\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
@@ -1868,13 +1882,14 @@ const file_innkeeper_hosting_v1_hosting_proto_rawDesc = "" +
 	"\x17ACCOUNT_STATE_RESTORING\x10\t\x12\x1e\n" +
 	"\x1aACCOUNT_STATE_DATA_MISSING\x10\n" +
 	"\x12\x1b\n" +
-	"\x17ACCOUNT_STATE_SUSPENDED\x10\v*\x9e\x01\n" +
+	"\x17ACCOUNT_STATE_SUSPENDED\x10\v*\xbd\x01\n" +
 	"\x0eSuspensionKind\x12\x1f\n" +
 	"\x1bSUSPENSION_KIND_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15SUSPENSION_KIND_STAFF\x10\x01\x12\x1a\n" +
 	"\x16SUSPENSION_KIND_UNPAID\x10\x02\x12\x19\n" +
 	"\x15SUSPENSION_KIND_ENDED\x10\x03\x12\x19\n" +
-	"\x15SUSPENSION_KIND_FRAUD\x10\x04*\xad\x01\n" +
+	"\x15SUSPENSION_KIND_FRAUD\x10\x04\x12\x1d\n" +
+	"\x19SUSPENSION_KIND_ELSEWHERE\x10\x05*\xad\x01\n" +
 	"\x10SuspensionGround\x12!\n" +
 	"\x1dSUSPENSION_GROUND_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dSUSPENSION_GROUND_BROKEN_INTO\x10\x01\x12\x19\n" +

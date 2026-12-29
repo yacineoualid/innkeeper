@@ -20,6 +20,12 @@ service AuthService {
   rpc FinishSignIn(FinishSignInRequest) returns (FinishSignInResponse) {
     option (innkeeper.options.v1.access) = ACCESS_PUBLIC;
   }
+  // EnterByLink starts a session with a link that a program of the host's got for somebody, such
+  // as WHMCS (ADR-0065). It works once, for a minute. What is sensitive still asks for a passkey.
+  // Whoever is signed in already as this person stays so.
+  rpc EnterByLink(EnterByLinkRequest) returns (EnterByLinkResponse) {
+    option (innkeeper.options.v1.access) = ACCESS_PUBLIC;
+  }
   // SignOut ends the current session, if there is one, and clears the cookie.
   rpc SignOut(SignOutRequest) returns (SignOutResponse) {
     option (innkeeper.options.v1.access) = ACCESS_PUBLIC;
@@ -107,6 +113,26 @@ message GetCurrentUserResponse {
   // Whether the user has shown that the email address is theirs. Until then, nobody gets back in
   // with it.
   bool email_confirmed = 7;
+  // The program with whose link this session began, such as "WHMCS"; empty for all others.
+  string came_from = 8;
+  // Whether the user has a passkey. Without one, nothing sensitive can be done.
+  bool has_passkey = 9;
+}
+
+message EnterByLinkRequest {
+  // What stands behind the # of the link.
+  string token = 1;
+  // Go on although somebody else is signed in in this browser. They are signed out.
+  bool instead = 2;
+}
+
+message EnterByLinkResponse {
+  // Empty if somebody else is signed in: then nothing happened, and the link is still good.
+  User user = 1;
+  // The project that they came for.
+  string project_id = 2;
+  // Who else is signed in in this browser.
+  string signed_in_as = 3;
 }
 
 // CurrentLook is a look at a customer's panel that the call belongs to.

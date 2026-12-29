@@ -180,6 +180,8 @@ var areas = []Area{
 	{ID: "tickets", Name: "Tickets", About: "What customers asked, and the answers. Never what they sent as a secret"},
 	{ID: "alerts", Name: "Alerts and advice", About: "What is wrong now, and what is not as it should be"},
 	{ID: "servers", Name: "Servers", About: "How the servers are, mail that waits, and who is kept out"},
+	{ID: "elsewhere", Name: "Sold in another program", About: "For a program such as WHMCS: makes, suspends and changes what is sold there. It reaches only that, and what you give to it", All: "end what is sold there"},
+	{ID: "letting_in", Name: "Letting customers in", About: "Opens the panel here as a customer, without a passkey, with all that they see there. Only for customers who have nothing here but what is sold there"},
 	{ID: "events", Name: "What happened", About: "That something happened, such as a new customer or a payment: with IDs, and nothing of people"},
 }
 

@@ -92,6 +92,18 @@ func (q *Queries) CleanupSetupTokens(ctx context.Context, before time.Time) (int
 	return result.RowsAffected(), nil
 }
 
+const cleanupSignInLinks = `-- name: CleanupSignInLinks :execrows
+DELETE FROM sign_in_links WHERE expires_at < $1::timestamptz
+`
+
+func (q *Queries) CleanupSignInLinks(ctx context.Context, before time.Time) (int64, error) {
+	result, err := q.db.Exec(ctx, cleanupSignInLinks, before)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const cleanupZones = `-- name: CleanupZones :execrows
 DELETE FROM zones z USING hosting_accounts a
 WHERE a.id = z.account_id AND z.deleted_at IS NOT NULL AND z.removed_at < $1::timestamptz AND a.kept_until IS NULL

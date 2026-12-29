@@ -3,6 +3,7 @@
 import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError, createRouterTransport } from "@connectrpc/connect";
 import {
+  AccountService,
   AuthService,
   BeginVerificationResponseSchema,
   FinishVerificationResponseSchema,
@@ -14,7 +15,13 @@ import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { StepUpCancelled } from "../lib/stepup.ts";
 import { StepUpProvider, useStepUp } from "./StepUp.tsx";
-import { fakeAssertion, fakePasskeys, renderWithApi } from "./test-utils.tsx";
+import {
+  expectAccessible,
+  fakeAssertion,
+  fakePasskeys,
+  fakeRegistration,
+  renderWithApi,
+} from "./test-utils.tsx";
 
 const stepUpError = () =>
   new ConnectError("confirm it is you", Code.PermissionDenied, undefined, [
@@ -85,6 +92,41 @@ describe("StepUpProvider", () => {
     expect(action).toHaveBeenCalledTimes(2);
     expect(finish).toHaveBeenCalledWith(expect.objectContaining({ ceremonyId: "v1" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("lets somebody make their first passkey who came from a program without one", async () => {
+    const credentials = fakePasskeys();
+    credentials.create.mockResolvedValue(fakeRegistration());
+    const finish = vi.fn();
+    let hasPasskey = false;
+    const action = vi.fn().mockRejectedValueOnce(stepUpError()).mockResolvedValueOnce("done");
+    renderWithApi(
+      <StepUpProvider>
+        <Harness action={action} />
+      </StepUpProvider>,
+      createRouterTransport(({ service }) => {
+        service(AuthService, { getCurrentUser: () => ({ cameFrom: "WHMCS", hasPasskey }) });
+        service(AccountService, {
+          beginFirstPasskey: () => ({
+            ceremonyId: "f1",
+            creationOptionsJson: JSON.stringify({ challenge: "AQID", user: { id: "AQID" } }),
+          }),
+          finishAddPasskey: (req) => {
+            finish(req.ceremonyId);
+            hasPasskey = true;
+            return {};
+          },
+        });
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Run" }));
+    const dialog = await screen.findByRole("dialog", { name: "Make a passkey first" });
+    await expectAccessible();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Make your passkey" }));
+    expect(await screen.findByText("Outcome: done")).toBeInTheDocument();
+    expect(finish).toHaveBeenCalledExactlyOnceWith("f1");
+    expect(credentials.get).not.toHaveBeenCalled();
+    expect(action).toHaveBeenCalledTimes(2);
   });
 
   it("opens above the dialog that led to it", async () => {

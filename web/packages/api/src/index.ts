@@ -31,6 +31,7 @@ export * from "./gen/innkeeper/domain/v1/holder_pb.ts";
 export * from "./gen/innkeeper/domain/v1/own_pb.ts";
 export * from "./gen/innkeeper/domain/v1/registrars_pb.ts";
 export * from "./gen/innkeeper/domain/v1/tlds_pb.ts";
+export * from "./gen/innkeeper/elsewhere/v1/elsewhere_pb.ts";
 export * from "./gen/innkeeper/firewall/v1/firewall_pb.ts";
 export * from "./gen/innkeeper/guard/v1/guard_pb.ts";
 export * from "./gen/innkeeper/hosting/v1/catalog_pb.ts";

@@ -53,6 +53,10 @@
    "description": "Mailboxes and addresses, and what became of messages. Never what is in them."
   },
   {
+   "name": "Letting customers in",
+   "description": "Opens the panel here as a customer, without a passkey, with all that they see there. Only for customers who have nothing here but what is sold there."
+  },
+  {
    "name": "Products and orders",
    "description": "What is sold, who has what, vouchers, and orders."
   },
@@ -71,6 +75,10 @@
   {
    "name": "Sold domains",
    "description": "Domains that customers have through you, and what they cost."
+  },
+  {
+   "name": "Sold in another program",
+   "description": "For a program such as WHMCS: makes, suspends and changes what is sold there. It reaches only that, and what you give to it."
   },
   {
    "name": "Tickets",
@@ -3855,6 +3863,530 @@
       }
      }
     ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      },
+      "description": "It was done."
+     },
+     "default": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      },
+      "description": "It was not done."
+     }
+    }
+   }
+  },
+  "/elsewhere/services": {
+   "get": {
+    "operationId": "listServices",
+    "tags": [
+     "Sold in another program"
+    ],
+    "summary": "Returns all projects that the program looks after, with what they use",
+    "description": "One that was given to it, and that it has not asked for yet, has no number.",
+    "x-innkeeper-needs": {
+     "area": "elsewhere",
+     "level": "see",
+     "for": [
+      "host"
+     ]
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "services": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Service"
+           }
+          }
+         }
+        }
+       }
+      },
+      "description": "It was done."
+     },
+     "default": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      },
+      "description": "It was not done."
+     }
+    }
+   }
+  },
+  "/elsewhere/services/{number}": {
+   "get": {
+    "operationId": "getService",
+    "tags": [
+     "Sold in another program"
+    ],
+    "summary": "Returns one of them",
+    "description": "not_found if it has no project.",
+    "x-innkeeper-needs": {
+     "area": "elsewhere",
+     "level": "see",
+     "for": [
+      "host"
+     ]
+    },
+    "parameters": [
+     {
+      "name": "number",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "userName",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "domain",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "domainProblem": {
+           "type": "string",
+           "description": "Why its site is not served under a domain, as a sentence; empty if it is."
+          },
+          "service": {
+           "$ref": "#/components/schemas/Service"
+          }
+         }
+        }
+       }
+      },
+      "description": "It was done."
+     },
+     "default": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      },
+      "description": "It was not done."
+     }
+    }
+   },
+   "put": {
+    "operationId": "provide",
+    "tags": [
+     "Sold in another program"
+    ],
+    "summary": "Makes the project of a service: with its plan, a site for the domain, and a customer for the client, if these are not there yet",
+    "description": "If the project is there, it gets the plan. Whoever hears no answer asks again: nothing is made twice.",
+    "x-innkeeper-needs": {
+     "area": "elsewhere",
+     "level": "see and change",
+     "for": [
+      "host"
+     ]
+    },
+    "parameters": [
+     {
+      "name": "number",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "description": "A text of your choice, a new one for each call. If the same comes again within a day, nothing is done twice, and the answer is that of the first.",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "client": {
+          "$ref": "#/components/schemas/Client"
+         },
+         "domain": {
+          "type": "string",
+          "description": "For the first site. Empty for none yet."
+         },
+         "plan": {
+          "type": "string",
+          "description": "The plan's name."
+         },
+         "userName": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "domainProblem": {
+           "type": "string",
+           "description": "Why the site could not get the domain, as a sentence. The project is there all the same."
+          },
+          "made": {
+           "type": "boolean",
+           "description": "The project was not there before."
+          },
+          "service": {
+           "$ref": "#/components/schemas/Service"
+          }
+         }
+        }
+       }
+      },
+      "description": "It was done."
+     },
+     "default": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      },
+      "description": "It was not done."
+     }
+    }
+   }
+  },
+  "/elsewhere/services/{number}/end": {
+   "post": {
+    "operationId": "endService",
+    "tags": [
+     "Sold in another program"
+    ],
+    "summary": "Removes the project, after a last backup if there is a place for backups",
+    "description": "The staff can bring it back for 30 days. One that is gone already is no error.",
+    "x-innkeeper-needs": {
+     "area": "elsewhere",
+     "level": "all",
+     "for": [
+      "host"
+     ]
+    },
+    "parameters": [
+     {
+      "name": "number",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "description": "A text of your choice, a new one for each call. If the same comes again within a day, nothing is done twice, and the answer is that of the first.",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "known": {
+          "$ref": "#/components/schemas/Known"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "waits": {
+           "type": "boolean",
+           "description": "Its last backup is made first."
+          }
+         }
+        }
+       }
+      },
+      "description": "It was done."
+     },
+     "default": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      },
+      "description": "It was not done."
+     }
+    }
+   }
+  },
+  "/elsewhere/services/{number}/let-in": {
+   "post": {
+    "operationId": "letIn",
+    "tags": [
+     "Letting customers in"
+    ],
+    "summary": "Returns an address that lets the client into the panel, once and for a minute, without a passkey",
+    "description": "What is sensitive still asks for one there. permission_denied for somebody of the staff, or who has other customers here: they sign in with their passkey.",
+    "x-innkeeper-needs": {
+     "area": "letting_in",
+     "level": "see and change",
+     "for": [
+      "host"
+     ]
+    },
+    "parameters": [
+     {
+      "name": "number",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "description": "A text of your choice, a new one for each call. If the same comes again within a day, nothing is done twice, and the answer is that of the first.",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "client": {
+          "$ref": "#/components/schemas/Client"
+         },
+         "known": {
+          "$ref": "#/components/schemas/Known"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "endsAt": {
+           "type": "string",
+           "format": "date-time"
+          },
+          "url": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      },
+      "description": "It was done."
+     },
+     "default": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      },
+      "description": "It was not done."
+     }
+    }
+   }
+  },
+  "/elsewhere/services/{number}/resume": {
+   "post": {
+    "operationId": "resumeService",
+    "tags": [
+     "Sold in another program"
+    ],
+    "summary": "Takes the program's reason away",
+    "description": "The project stays closed if there is another one, such as the staff's: stillSuspended says so.",
+    "x-innkeeper-needs": {
+     "area": "elsewhere",
+     "level": "see and change",
+     "for": [
+      "host"
+     ]
+    },
+    "parameters": [
+     {
+      "name": "number",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "description": "A text of your choice, a new one for each call. If the same comes again within a day, nothing is done twice, and the answer is that of the first.",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "known": {
+          "$ref": "#/components/schemas/Known"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "stillSuspended": {
+           "type": "string",
+           "description": "Why it is still suspended, for people; empty if it goes on."
+          }
+         }
+        }
+       }
+      },
+      "description": "It was done."
+     },
+     "default": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      },
+      "description": "It was not done."
+     }
+    }
+   }
+  },
+  "/elsewhere/services/{number}/suspend": {
+   "post": {
+    "operationId": "suspendService",
+    "tags": [
+     "Sold in another program"
+    ],
+    "summary": "Closes the project, for a reason of the program's own",
+    "description": "The customer's owners hear nothing of it from here.",
+    "x-innkeeper-needs": {
+     "area": "elsewhere",
+     "level": "see and change",
+     "for": [
+      "host"
+     ]
+    },
+    "parameters": [
+     {
+      "name": "number",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "description": "A text of your choice, a new one for each call. If the same comes again within a day, nothing is done twice, and the answer is that of the first.",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "known": {
+          "$ref": "#/components/schemas/Known"
+         },
+         "reason": {
+          "type": "string",
+          "description": "For people, such as \"The bill of 1 December is not paid.\" The customer reads it in the panel."
+         }
+        }
+       }
+      }
+     }
+    },
     "responses": {
      "200": {
       "content": {
@@ -10788,6 +11320,10 @@
       "type": "string",
       "description": "Why it was not removed when that was last asked for: what was wrong with its last backup, as sentences. Empty otherwise."
      },
+     "soldIn": {
+      "type": "string",
+      "description": "The program of the host's that sells it, such as \"WHMCS\"; empty for none. Only programs of the host get this."
+     },
      "state": {
       "$ref": "#/components/schemas/AccountState"
      },
@@ -11391,6 +11927,23 @@
       "type": "integer",
       "format": "int64",
       "minimum": 0
+     }
+    }
+   },
+   "Client": {
+    "type": "object",
+    "description": "Client is who bought a service, as the program knows them. If the program gives a service to another client, the project goes to that one's customer.",
+    "properties": {
+     "email": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string",
+      "description": "A company or a person."
+     },
+     "number": {
+      "type": "string",
+      "description": "The program's number for them. It never changes there."
      }
     }
    },
@@ -12971,6 +13524,19 @@
      },
      "tax": {
       "$ref": "#/components/schemas/Tax"
+     }
+    }
+   },
+   "Known": {
+    "type": "object",
+    "description": "Known is what the program knows of a service besides its number. It is needed the first time, for a project that the staff gave to it.",
+    "properties": {
+     "domain": {
+      "type": "string"
+     },
+     "userName": {
+      "type": "string",
+      "description": "The user name there, which is the project's name here."
      }
     }
    },
@@ -15826,6 +16392,68 @@
      }
     }
    },
+   "Service": {
+    "type": "object",
+    "description": "Service is a project that a program sold.",
+    "properties": {
+     "clientNumber": {
+      "type": "string"
+     },
+     "createdAt": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "diskBytes": {
+      "type": "string",
+      "format": "int64"
+     },
+     "diskLimitBytes": {
+      "type": "string",
+      "format": "int64"
+     },
+     "domain": {
+      "type": "string",
+      "description": "The first site's main domain, or empty."
+     },
+     "email": {
+      "type": "string",
+      "description": "Of the client, as the program told it last."
+     },
+     "leaves": {
+      "type": "boolean",
+      "description": "It is about to be removed, once its last backup is made."
+     },
+     "number": {
+      "type": "string",
+      "description": "The program's number for it. Empty for one that was given to it, and that it has not asked for yet."
+     },
+     "plan": {
+      "type": "string"
+     },
+     "projectId": {
+      "type": "string"
+     },
+     "projectName": {
+      "type": "string"
+     },
+     "suspended": {
+      "type": "boolean"
+     },
+     "suspendedWhy": {
+      "type": "string",
+      "description": "Why, for whoever reads it in the program: also reasons that are not its own."
+     },
+     "trafficBytes": {
+      "type": "string",
+      "format": "int64",
+      "description": "What its sites sent to visitors since the month began."
+     },
+     "url": {
+      "type": "string",
+      "description": "The panel's page of the project."
+     }
+    }
+   },
    "ServiceState": {
     "type": "object",
     "properties": {
@@ -16784,13 +17412,14 @@
    },
    "SuspensionKind": {
     "type": "string",
-    "description": "SuspensionKind is what a reason is about.\n\n- SUSPENSION_KIND_STAFF: The staff wrote why.\n- SUSPENSION_KIND_UNPAID: A bill is not paid. It goes on with the payment.\n- SUSPENSION_KIND_ENDED: Its product has ended.\n- SUSPENSION_KIND_FRAUD: A bank says that the owner of the card did not pay. It goes on once the staff say so under Sales.",
+    "description": "SuspensionKind is what a reason is about.\n\n- SUSPENSION_KIND_STAFF: The staff wrote why.\n- SUSPENSION_KIND_UNPAID: A bill is not paid. It goes on with the payment.\n- SUSPENSION_KIND_ENDED: Its product has ended.\n- SUSPENSION_KIND_FRAUD: A bank says that the owner of the card did not pay. It goes on once the staff say so under Sales.\n- SUSPENSION_KIND_ELSEWHERE: The program in which it was sold says so. It goes on once that says so.",
     "enum": [
      "SUSPENSION_KIND_UNSPECIFIED",
      "SUSPENSION_KIND_STAFF",
      "SUSPENSION_KIND_UNPAID",
      "SUSPENSION_KIND_ENDED",
-     "SUSPENSION_KIND_FRAUD"
+     "SUSPENSION_KIND_FRAUD",
+     "SUSPENSION_KIND_ELSEWHERE"
     ]
    },
    "SuspensionReason": {

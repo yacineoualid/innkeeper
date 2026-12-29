@@ -22,6 +22,8 @@ var (
 		"you have the most passkeys allowed (20); remove one before adding another")
 	errLastPasskey = connect.NewError(connect.CodeFailedPrecondition,
 		"you cannot remove your only passkey; add another one first")
+	errNoFirstPasskey = connect.NewError(connect.CodeFailedPrecondition,
+		"you can make your first passkey within an hour after you came here: open the panel once more from where you came")
 	errPasskeyNotFound = connect.NewError(connect.CodeNotFound, "no such passkey")
 	errSessionNotFound = connect.NewError(connect.CodeNotFound, "no such session, or it has already ended")
 	errCurrentSession  = connect.NewError(connect.CodeFailedPrecondition, "to end this session, sign out")
@@ -84,6 +86,36 @@ func (h accountHandler) BeginAddPasskey(ctx context.Context, _ *identityv1.Begin
 	return &identityv1.BeginAddPasskeyResponse{CeremonyId: id, CreationOptionsJson: options}, nil
 }
 
+// BeginFirstPasskey implements the AccountService: whoever sent them here vouches for them, as an
+// invitation does.
+func (h accountHandler) BeginFirstPasskey(ctx context.Context, _ *identityv1.BeginFirstPasskeyRequest) (*identityv1.BeginFirstPasskeyResponse, error) {
+	s := h.s
+	p, err := principal(ctx)
+	if err != nil {
+		return nil, err
+	}
+	q := s.store.Queries()
+	session, err := q.GetSession(ctx, p.SessionID)
+	if store.IsNotFound(err) || err == nil && (session.CameFrom == "" || s.now().Sub(session.CreatedAt) > firstPasskeyWithin) {
+		return nil, errNoFirstPasskey
+	}
+	if err != nil {
+		return nil, s.internal(ctx, "read a session", err)
+	}
+	user, _, err := s.loadUser(ctx, q, p.UserID)
+	if err != nil {
+		return nil, s.internal(ctx, "load user", err)
+	}
+	if len(user.credentials) > 0 {
+		return nil, errNoFirstPasskey
+	}
+	id, options, err := s.beginRegistration(ctx, user, db.InsertCeremonyParams{Kind: kindAddPasskey, UserID: &p.UserID})
+	if err != nil {
+		return nil, err
+	}
+	return &identityv1.BeginFirstPasskeyResponse{CeremonyId: id, CreationOptionsJson: options}, nil
+}
+
 func (h accountHandler) FinishAddPasskey(ctx context.Context, req *identityv1.FinishAddPasskeyRequest) (*identityv1.FinishAddPasskeyResponse, error) {
 	s := h.s
 	p, err := principal(ctx)
@@ -130,6 +162,12 @@ func (h accountHandler) FinishAddPasskey(ctx context.Context, req *identityv1.Fi
 		}
 		if n >= MaxPasskeys {
 			return errTooManyPasskeys
+		}
+		if n == 0 {
+			// It is the first one, and they have just used it.
+			if err := q.VerifySession(ctx, db.VerifySessionParams{Now: now, ID: p.SessionID}); err != nil {
+				return err
+			}
 		}
 		added, err = q.InsertPasskey(ctx, db.InsertPasskeyParams{
 			ID: credential.ID, UserID: p.UserID, Name: name, Credential: stored, Now: now,
@@ -245,6 +283,7 @@ func (h accountHandler) ListSessions(ctx context.Context, _ *identityv1.ListSess
 			ExpiresAt:  timestamppb.New(r.ExpiresAt),
 			UserAgent:  r.UserAgent,
 			Current:    r.ID == p.SessionID,
+			CameFrom:   r.CameFrom,
 		}
 		if r.IpAddress != nil {
 			m.IpAddress = r.IpAddress.String()

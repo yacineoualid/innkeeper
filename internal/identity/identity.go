@@ -55,6 +55,13 @@ const (
 	InvitationTTL = 7 * 24 * time.Hour
 	// RecoveryTokenTTL is how long a recovery link stays valid.
 	RecoveryTokenTTL = time.Hour
+	// LinkSessionLifetime ends a session that began with the link of a program. Whoever has it
+	// showed no passkey, and gets the next one with a click.
+	LinkSessionLifetime = 24 * time.Hour
+	// SignInLinkTTL is how long a link stays valid that a program got for somebody.
+	SignInLinkTTL = time.Minute
+	// firstPasskeyWithin is how long whoever came with one can make a first passkey.
+	firstPasskeyWithin = time.Hour
 	// MaxPasskeys caps the passkeys of one user.
 	MaxPasskeys = 20
 

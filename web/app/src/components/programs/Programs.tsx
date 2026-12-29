@@ -14,10 +14,11 @@ import { KeyRound } from "lucide-react";
 import { useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
-import { troubles, whatItMay } from "../../lib/programs.ts";
+import { soldElsewhere, troubles, whatItMay } from "../../lib/programs.ts";
 import { useAction } from "../domains/useAction.ts";
 import { CopyField } from "../panel/CopyField.tsx";
 import { lifeOf, lives, ProgramForm } from "./ProgramForm.tsx";
+import { Sold } from "./Sold.tsx";
 
 /** A key that was made just now. Nobody can read it again. */
 interface Made {
@@ -163,6 +164,7 @@ function Item({
   const programs = createClient(ProgramService, useTransport());
   const { busy, error, run } = useAction(onChange);
   const [open, setOpen] = useState<"change" | "key" | "remove">();
+  const [sells, setSells] = useState(false);
   const [life, setLife] = useState("365");
   const wrong = troubles(p, new Date());
   const another = p.keys.length === 0 ? "Make a key…" : "Make a second key…";
@@ -208,6 +210,15 @@ function Item({
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          {p.may.some((m) => m.area === soldElsewhere) && (
+            <Button
+              aria-expanded={sells}
+              aria-label={`What it sells: ${p.name}`}
+              onClick={() => setSells(!sells)}
+            >
+              What it sells
+            </Button>
+          )}
           <Button aria-label={`Change…: ${p.name}`} onClick={() => setOpen("change")}>
             Change…
           </Button>
@@ -237,6 +248,7 @@ function Item({
           ))}
         </Notice>
       )}
+      {sells && <Sold program={p} />}
       {p.keys.length > 0 && (
         <ul aria-label={`Keys of ${p.name}`} className="flex flex-col gap-2">
           {p.keys.map((k) => (
@@ -290,7 +302,11 @@ function Item({
       {open === "remove" && (
         <Notice tone="warning">
           <div className="flex flex-col gap-3">
-            <p>Its keys end at once, and for good. The audit log keeps what it did.</p>
+            <p>
+              Its keys end at once, and for good. The audit log keeps what it did.
+              {p.may.some((m) => m.area === soldElsewhere) &&
+                " The projects that it sells stay as they are, and you look after them again."}
+            </p>
             <div className="flex flex-wrap gap-2">
               <Button
                 variant="danger"

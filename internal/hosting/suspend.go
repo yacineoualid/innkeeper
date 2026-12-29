@@ -53,6 +53,9 @@ func (h handler) ResumeAccount(ctx context.Context, req *hostingv1.ResumeAccount
 var errStillUnpaid = connect.NewError(connect.CodeFailedPrecondition,
 	"this project is suspended because a bill is not paid, and goes on by itself with the payment. To let it go on without that, give the customer more time under Sales, Not paid")
 
+var errStillElsewhere = connect.NewError(connect.CodeFailedPrecondition,
+	"the program in which this project was sold has suspended it: let it go on there. If that cannot be, take the project from the program first, under Programs")
+
 var errStillWarned = connect.NewError(connect.CodeFailedPrecondition,
 	"this project is suspended because a bank warned that the card was stolen. Decide about that first, under Sales, Ways to pay")
 
@@ -139,8 +142,12 @@ func (s *Service) goOn(ctx context.Context, tx pgx.Tx, q *db.Queries, id, by uui
 		}
 	}
 	unpaid = reasons[suspend.Unpaid].Reason != ""
-	if unpaid && len(reasons) == 1 {
+	elsewhere := reasons[suspend.Elsewhere].Reason != ""
+	switch {
+	case unpaid && len(reasons) == 1:
 		return false, false, errStillUnpaid
+	case elsewhere && (len(reasons) == 1 || unpaid && len(reasons) == 2):
+		return false, false, errStillElsewhere
 	}
 	for _, k := range []suspend.Kind{suspend.Staff, suspend.Fraud, suspend.Ended} {
 		if reasons[k].Reason == "" {
@@ -150,7 +157,7 @@ func (s *Service) goOn(ctx context.Context, tx pgx.Tx, q *db.Queries, id, by uui
 			return false, false, err
 		}
 	}
-	if unpaid || silent {
+	if unpaid || elsewhere || silent {
 		return false, unpaid, nil // nothing is new for them, or they are not to hear of it
 	}
 	told, err = s.tellOwners(ctx, tx, q, a, suspend.Letter.GoesOn)
@@ -247,5 +254,5 @@ func suspensionOf(rows []db.ListSuspensionsRow) *hostingv1.Suspension {
 
 var suspensionKinds = map[suspend.Kind]hostingv1.SuspensionKind{
 	suspend.Staff: hostingv1.SuspensionKind_SUSPENSION_KIND_STAFF, suspend.Unpaid: hostingv1.SuspensionKind_SUSPENSION_KIND_UNPAID, suspend.Ended: hostingv1.SuspensionKind_SUSPENSION_KIND_ENDED,
-	suspend.Fraud: hostingv1.SuspensionKind_SUSPENSION_KIND_FRAUD,
+	suspend.Fraud: hostingv1.SuspensionKind_SUSPENSION_KIND_FRAUD, suspend.Elsewhere: hostingv1.SuspensionKind_SUSPENSION_KIND_ELSEWHERE,
 }

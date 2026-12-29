@@ -19,6 +19,11 @@ service AccountService {
     option (innkeeper.options.v1.access) = ACCESS_SIGNED_IN;
     option (innkeeper.options.v1.step_up) = true;
   }
+  // BeginFirstPasskey is the same for somebody who has none yet, and came with the link of a
+  // program within the last hour (see AuthService.EnterByLink). FinishAddPasskey ends it.
+  rpc BeginFirstPasskey(BeginFirstPasskeyRequest) returns (BeginFirstPasskeyResponse) {
+    option (innkeeper.options.v1.access) = ACCESS_SIGNED_IN;
+  }
   // FinishAddPasskey checks the new passkey and stores it.
   rpc FinishAddPasskey(FinishAddPasskeyRequest) returns (FinishAddPasskeyResponse) {
     option (innkeeper.options.v1.access) = ACCESS_SIGNED_IN;
@@ -169,6 +174,17 @@ message Session {
   string ip_address = 6;
   // Whether this is the session making the call.
   bool current = 7;
+  // The program with whose link it began; empty for one that began with a passkey.
+  string came_from = 8;
+}
+
+message BeginFirstPasskeyRequest {}
+
+message BeginFirstPasskeyResponse {
+  // Names this registration when finishing it.
+  string ceremony_id = 1;
+  // WebAuthn PublicKeyCredentialCreationOptions, as JSON.
+  string creation_options_json = 2;
 }
 
 // ListSessionsRequest has no fields.

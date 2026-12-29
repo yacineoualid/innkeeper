@@ -867,6 +867,9 @@ SELECT oid::regclass::text FROM t ORDER BY 1`)
 		if strings.HasPrefix(table, "program") {
 			continue // the customer's, or the host's: a key that was ended does not come back with a backup
 		}
+		if strings.HasPrefix(table, "elsewhere_") || table == "sign_in_links" || table == "sessions" {
+			continue // of a program, by way of which its people came in: in a backup of the project, they would read that
+		}
 		if table == "reported_projects" {
 			continue // the staff's: the customer does not read what was reported, and when
 		}

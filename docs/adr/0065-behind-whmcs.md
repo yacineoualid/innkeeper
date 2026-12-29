@@ -43,9 +43,9 @@ Programs have keys, paths and areas ([ADR-0057](0057-for-other-programs.md)): th
 ### Letting customers in
 
 10. **A click in WHMCS opens the panel** (Q2). Innkeeper gives the module an address that works once, and for a minute.
-11. **It lets in who comes from WHMCS, and nobody else.** The person has the client's email address, and is an owner of that customer alone. If the address belongs to somebody on the staff, or to somebody who has other customers here, the link is refused: they sign in with their passkey. Otherwise whoever has the key of WHMCS could change an email address there, and be the host.
+11. **It lets in who comes from WHMCS, and nobody else.** The person has the client's email address, and is an owner of that customer alone. If the address belongs to somebody on the staff, or to somebody who has other customers here, the link is refused: they sign in with their passkey. Otherwise whoever has the key of WHMCS could change an email address there, and be the host. For the same reason it opens no customer who has something here that the program does not look after.
 12. **What is sensitive still asks for a passkey**, such as removing something for good, or new keys. Whoever has none can make their first one, as the panel offers from then on. After that, they can come without WHMCS.
-13. **Each such sign-in is in the audit log**, with the program's name. A host who does not want it leaves the area out, and then the button leads to the page where people sign in.
+13. **Each such sign-in is in the audit log**, with the program's name, and ends after a day. When the host stops the program, all of them end at once. A host who does not want it leaves the area out, and then the button leads to the page where people sign in.
 14. **No email from us at the beginning.** WHMCS writes its own welcome. The guide has a text for it, as the usual one names a password, and here there is none.
 
 ### Accounts that moved here
@@ -101,6 +101,6 @@ Programs have keys, paths and areas ([ADR-0057](0057-for-other-programs.md)): th
 ## Consequences
 
 - A host can move one server at a time, with one place to order and pay.
-- There are two programs that know who a customer is. A new email address in WHMCS comes here with the next call. One that somebody changes here stays here.
+- There are two programs that know who a customer is. A new email address in WHMCS comes here with the next call, as long as the person has no passkey here. Whoever has one looks after their address themselves: with the address, one gets back in, so a stolen key must not change it.
 - WHMCS decides whether a project is there. If somebody removes one here, WHMCS goes on billing for it. Its *Server Sync* shows that, and the console says before that it is sold there.
 - We promise that a program of others can work with ours, without being able to try it. The first host who uses it will find something.

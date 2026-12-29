@@ -22,6 +22,9 @@ WHERE accepted_at < @before::timestamptz OR revoked_at < @before OR expires_at <
 -- name: CleanupRecoveryTokens :execrows
 DELETE FROM recovery_tokens WHERE used_at < @before::timestamptz OR expires_at < @before;
 
+-- name: CleanupSignInLinks :execrows
+DELETE FROM sign_in_links WHERE expires_at < @before::timestamptz;
+
 -- name: CleanupZones :execrows
 -- Zones that were removed long ago and are on no server any more. Those of a
 -- removed project stay for as long as it can come back.

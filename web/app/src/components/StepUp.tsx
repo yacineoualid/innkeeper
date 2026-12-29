@@ -2,10 +2,17 @@
 
 import { useTransport } from "@connectrpc/connect-query";
 import { Button, Dialog, Notice } from "@innkeeper/ui";
+import { useQueryClient } from "@tanstack/react-query";
 import { KeyRound } from "lucide-react";
 import { createContext, type ReactNode, useCallback, useContext, useRef, useState } from "react";
 import { errorMessage } from "../lib/errors.ts";
-import { confirmWithPasskey, isStepUpRequired, StepUpCancelled } from "../lib/stepup.ts";
+import { useCurrentUser } from "../lib/session.ts";
+import {
+  confirmWithPasskey,
+  isStepUpRequired,
+  makeFirstPasskey,
+  StepUpCancelled,
+} from "../lib/stepup.ts";
 
 type RunWithStepUp = <T>(action: () => Promise<T>) => Promise<T>;
 
@@ -24,6 +31,7 @@ interface Pending {
  */
 export function StepUpProvider({ children }: { children: ReactNode }) {
   const transport = useTransport();
+  const queries = useQueryClient();
   const [pending, setPending] = useState<Pending | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -38,11 +46,12 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  async function confirm() {
+  async function confirm(first: boolean) {
     setBusy(true);
     setError(undefined);
     try {
-      await confirmWithPasskey(transport);
+      await (first ? makeFirstPasskey(transport) : confirmWithPasskey(transport));
+      if (first) void queries.invalidateQueries();
       pending?.resolve();
       setPending(null);
     } catch (e) {
@@ -82,25 +91,32 @@ function StepUpDialog({
 }: {
   busy: boolean;
   error?: string;
-  onConfirm: () => void;
+  /** first is for somebody who has no passkey yet, and makes one. */
+  onConfirm: (first: boolean) => void;
   onCancel: () => void;
 }) {
   const confirmRef = useRef<HTMLButtonElement>(null);
+  const { data: me } = useCurrentUser();
+  const first = !!me && me.cameFrom !== "" && !me.hasPasskey;
   return (
     <Dialog
       open
       initialFocus={confirmRef}
       onOpenChange={(open) => !open && !busy && onCancel()}
-      title="Confirm it is you"
-      description="This change needs your passkey. Use it to confirm, then the change goes ahead."
+      title={first ? "Make a passkey first" : "Confirm it is you"}
+      description={
+        first
+          ? "This change needs a passkey, and you have none yet. Your device keeps it: there is no password to remember. Once it is made, the change goes ahead."
+          : "This change needs your passkey. Use it to confirm, then the change goes ahead."
+      }
       footer={
         <>
           <Button onClick={onCancel} disabled={busy}>
             Cancel
           </Button>
-          <Button ref={confirmRef} variant="primary" busy={busy} onClick={onConfirm}>
+          <Button ref={confirmRef} variant="primary" busy={busy} onClick={() => onConfirm(first)}>
             {!busy && <KeyRound aria-hidden size={14} />}
-            Use passkey
+            {first ? "Make your passkey" : "Use passkey"}
           </Button>
         </>
       }

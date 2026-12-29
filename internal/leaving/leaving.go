@@ -224,6 +224,9 @@ func (s *Service) DeleteAccount(ctx context.Context, req *identityv1.DeleteAccou
 		if err := q.ForgetNamesInTickets(ctx, db.ForgetNamesInTicketsParams{UserID: p.UserID, Email: p.Email}); err != nil {
 			return err
 		}
+		if err := q.ForgetElsewhereOf(ctx, p.UserID); err != nil {
+			return err
+		}
 		if err := q.ForgetUnsentFiles(ctx, p.UserID); err != nil {
 			return err
 		}

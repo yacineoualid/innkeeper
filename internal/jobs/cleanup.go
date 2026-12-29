@@ -37,6 +37,7 @@ type CleanupResult struct {
 	SetupTokens    int64 `json:"setup_tokens"`
 	Invitations    int64 `json:"invitations"`
 	RecoveryTokens int64 `json:"recovery_tokens"`
+	SignInLinks    int64 `json:"sign_in_links"`
 	JoinTokens     int64 `json:"join_tokens"`
 	Zones          int64 `json:"zones"`
 }
@@ -63,6 +64,9 @@ func Cleanup(ctx context.Context, st *store.Store, now time.Time) (CleanupResult
 		if r.RecoveryTokens, err = q.CleanupRecoveryTokens(ctx, before); err != nil {
 			return err
 		}
+		if r.SignInLinks, err = q.CleanupSignInLinks(ctx, before); err != nil {
+			return err
+		}
 		if r.JoinTokens, err = q.CleanupJoinTokens(ctx, before); err != nil {
 			return err
 		}
@@ -87,7 +91,7 @@ func (w *cleanupWorker) Work(ctx context.Context, _ *river.Job[CleanupArgs]) err
 	}
 	w.runner.log.InfoContext(ctx, "housekeeping done",
 		"ceremonies", r.Ceremonies, "sessions", r.Sessions, "setup_tokens", r.SetupTokens,
-		"invitations", r.Invitations, "recovery_tokens", r.RecoveryTokens, "join_tokens", r.JoinTokens, "zones", r.Zones)
+		"invitations", r.Invitations, "recovery_tokens", r.RecoveryTokens, "sign_in_links", r.SignInLinks, "join_tokens", r.JoinTokens, "zones", r.Zones)
 	// The Jobs page shows what each run removed.
 	return river.RecordOutput(ctx, r)
 }

@@ -5,10 +5,18 @@ INSERT INTO sessions (token_hash, user_id, created_at, last_seen_at, verified_at
 VALUES (@token_hash, @user_id, @now, @now, @now, @expires_at, @user_agent, @ip_address)
 RETURNING id;
 
+-- name: InsertLinkSession :exec
+-- One that began with a link of a program: nobody has shown a passkey.
+INSERT INTO sessions (token_hash, user_id, created_at, last_seen_at, expires_at, user_agent, ip_address, program_id, came_from)
+VALUES (@token_hash, @user_id, @now::timestamptz, @now, @expires_at, @user_agent, @ip_address, @program_id::uuid, @came_from);
+
+-- name: GetSession :one
+SELECT * FROM sessions WHERE id = @id;
+
 -- name: GetActiveSession :one
 -- Also returns the user's role in the host organisation, or '' if none.
 SELECT
-    s.id, s.user_id, s.created_at, s.last_seen_at, s.verified_at, s.expires_at,
+    s.id, s.user_id, s.created_at, s.last_seen_at, s.verified_at, s.expires_at, s.came_from,
     u.email, u.name,
     coalesce((
         SELECT m.role FROM memberships m
@@ -30,7 +38,7 @@ UPDATE sessions SET last_seen_at = @now WHERE id = @id;
 UPDATE sessions SET revoked_at = @now::timestamptz WHERE id = @id AND revoked_at IS NULL;
 
 -- name: VerifySession :exec
-UPDATE sessions SET verified_at = @now WHERE id = @id;
+UPDATE sessions SET verified_at = @now::timestamptz WHERE id = @id;
 
 -- name: ListActiveSessionsForUser :many
 SELECT * FROM sessions

@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/netip"
 	"slices"
 	"strconv"
 	"strings"
@@ -124,11 +125,21 @@ func (s *Service) MakeOrdered(ctx context.Context, tx pgx.Tx, q *db.Queries, o O
 		out.Project = *place.ProjectID
 		return out, ErrNoPlace
 	}
-	name, err := orderedName(ctx, q, o.Domain)
-	if err != nil {
+	if out, err = s.makeWithSite(ctx, tx, q, newProject{plan: &place.Plan.ID, customer: &o.Customer, subscription: &o.Subscription}, o, nil, nil, now); err != nil {
 		return out, err
 	}
-	a, err := s.insertProject(ctx, tx, q, newProject{name: name, plan: &place.Plan.ID, customer: &o.Customer, subscription: &o.Subscription}, nil, nil, now)
+	s.log.InfoContext(ctx, "an order made a project", "account", out.Project, "site", out.Site)
+	return out, nil
+}
+
+// makeWithSite makes a project, whose name comes from its domain, and a first site in it.
+func (s *Service) makeWithSite(ctx context.Context, tx pgx.Tx, q *db.Queries, n newProject, o Ordered, by *uuid.UUID, ip *netip.Addr, now time.Time) (MadeSite, error) {
+	var out MadeSite
+	var err error
+	if n.name, err = orderedName(ctx, q, o.Domain); err != nil {
+		return out, err
+	}
+	a, err := s.insertProject(ctx, tx, q, n, by, ip, now)
 	if err != nil {
 		return out, err
 	}
@@ -156,7 +167,6 @@ func (s *Service) MakeOrdered(ctx context.Context, tx pgx.Tx, q *db.Queries, o O
 		}
 	}
 	out.Site = st.ID
-	s.log.InfoContext(ctx, "an order made a project", "account", a.ID, "name", a.Name, "site", st.ID)
 	return out, nil
 }
 

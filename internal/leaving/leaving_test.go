@@ -337,11 +337,11 @@ func TestMyDataHasEveryTable(t *testing.T) {
 			"mail_addresses", "mail_domains", "mail_passwords", "mailboxes", "processes", "registry_logins", "restores", "sites", "suspensions", "zone_keys", "zone_versions", "zones", "ended_projects",
 		},
 		"the host's own, which only says who of the staff did it": {
-			"advice_put_away", "hooks", "join_tokens", "mail_let_go", "name_server_copies", "payment_services", "price_changes", "recovery_key", "registrars", "term_versions", "unwelcome", "update_runs", "vouchers", "left_out", "customer_places", "moves", "move_comparisons", "switches", "old_servers",
+			"advice_put_away", "hooks", "join_tokens", "mail_let_go", "name_server_copies", "payment_services", "price_changes", "recovery_key", "registrars", "term_versions", "unwelcome", "update_runs", "vouchers", "left_out", "customer_places", "moves", "move_comparisons", "switches", "old_servers", "elsewhere_services",
 		},
 		"who gets the answers in a ticket, and what the staff have begun to answer, or a model for them: the ticket itself is there": {"ticket_people", "ticket_drafts", "ai_drafts"},
 		"buttons for an hour, from questions that are there":                                                                         {"ai_proposals"},
-		"over within hours": {"database_tool_sessions", "mailbox_openings", "webauthn_ceremonies", "recovery_tokens", "keep_links"},
+		"over within hours": {"database_tool_sessions", "mailbox_openings", "webauthn_ceremonies", "recovery_tokens", "keep_links", "sign_in_links"},
 		"where the mail of a project's mailbox comes from, with a password for 14 days, and over 30 days after that": {"mail_fetches"},
 		"about a bill or a payment that is there already": {
 			"bank_entries", "billing_problems", "fraud_warnings", "gateway_refunds", "late_bills", "ledger_entries", "ledger_movements", "lost_payments", "notices", "payers", "price_offers",

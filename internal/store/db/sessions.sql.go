@@ -15,7 +15,7 @@ import (
 
 const getActiveSession = `-- name: GetActiveSession :one
 SELECT
-    s.id, s.user_id, s.created_at, s.last_seen_at, s.verified_at, s.expires_at,
+    s.id, s.user_id, s.created_at, s.last_seen_at, s.verified_at, s.expires_at, s.came_from,
     u.email, u.name,
     coalesce((
         SELECT m.role FROM memberships m
@@ -42,8 +42,9 @@ type GetActiveSessionRow struct {
 	UserID     uuid.UUID
 	CreatedAt  time.Time
 	LastSeenAt time.Time
-	VerifiedAt time.Time
+	VerifiedAt *time.Time
 	ExpiresAt  time.Time
+	CameFrom   string
 	Email      string
 	Name       string
 	HostRole   string
@@ -60,11 +61,67 @@ func (q *Queries) GetActiveSession(ctx context.Context, arg GetActiveSessionPara
 		&i.LastSeenAt,
 		&i.VerifiedAt,
 		&i.ExpiresAt,
+		&i.CameFrom,
 		&i.Email,
 		&i.Name,
 		&i.HostRole,
 	)
 	return i, err
+}
+
+const getSession = `-- name: GetSession :one
+SELECT token_hash, id, user_id, created_at, last_seen_at, expires_at, revoked_at, user_agent, ip_address, verified_at, program_id, came_from FROM sessions WHERE id = $1
+`
+
+func (q *Queries) GetSession(ctx context.Context, id uuid.UUID) (Session, error) {
+	row := q.db.QueryRow(ctx, getSession, id)
+	var i Session
+	err := row.Scan(
+		&i.TokenHash,
+		&i.ID,
+		&i.UserID,
+		&i.CreatedAt,
+		&i.LastSeenAt,
+		&i.ExpiresAt,
+		&i.RevokedAt,
+		&i.UserAgent,
+		&i.IpAddress,
+		&i.VerifiedAt,
+		&i.ProgramID,
+		&i.CameFrom,
+	)
+	return i, err
+}
+
+const insertLinkSession = `-- name: InsertLinkSession :exec
+INSERT INTO sessions (token_hash, user_id, created_at, last_seen_at, expires_at, user_agent, ip_address, program_id, came_from)
+VALUES ($1, $2, $3::timestamptz, $3, $4, $5, $6, $7::uuid, $8)
+`
+
+type InsertLinkSessionParams struct {
+	TokenHash []byte
+	UserID    uuid.UUID
+	Now       time.Time
+	ExpiresAt time.Time
+	UserAgent string
+	IpAddress *netip.Addr
+	ProgramID uuid.UUID
+	CameFrom  string
+}
+
+// One that began with a link of a program: nobody has shown a passkey.
+func (q *Queries) InsertLinkSession(ctx context.Context, arg InsertLinkSessionParams) error {
+	_, err := q.db.Exec(ctx, insertLinkSession,
+		arg.TokenHash,
+		arg.UserID,
+		arg.Now,
+		arg.ExpiresAt,
+		arg.UserAgent,
+		arg.IpAddress,
+		arg.ProgramID,
+		arg.CameFrom,
+	)
+	return err
 }
 
 const insertSession = `-- name: InsertSession :one
@@ -99,7 +156,7 @@ func (q *Queries) InsertSession(ctx context.Context, arg InsertSessionParams) (u
 }
 
 const listActiveSessionsForUser = `-- name: ListActiveSessionsForUser :many
-SELECT token_hash, id, user_id, created_at, last_seen_at, expires_at, revoked_at, user_agent, ip_address, verified_at FROM sessions
+SELECT token_hash, id, user_id, created_at, last_seen_at, expires_at, revoked_at, user_agent, ip_address, verified_at, program_id, came_from FROM sessions
 WHERE user_id = $1
     AND revoked_at IS NULL
     AND expires_at > $2
@@ -133,6 +190,8 @@ func (q *Queries) ListActiveSessionsForUser(ctx context.Context, arg ListActiveS
 			&i.UserAgent,
 			&i.IpAddress,
 			&i.VerifiedAt,
+			&i.ProgramID,
+			&i.CameFrom,
 		); err != nil {
 			return nil, err
 		}
@@ -229,7 +288,7 @@ func (q *Queries) TouchSession(ctx context.Context, arg TouchSessionParams) erro
 }
 
 const verifySession = `-- name: VerifySession :exec
-UPDATE sessions SET verified_at = $1 WHERE id = $2
+UPDATE sessions SET verified_at = $1::timestamptz WHERE id = $2
 `
 
 type VerifySessionParams struct {
