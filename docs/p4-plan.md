@@ -81,6 +81,8 @@ The design is [ADR-0061](adr/0061-its-mail.md). It is five pull requests after t
 
 ### 4. FTP (M)
 
+The design is [ADR-0062](adr/0062-ftp.md). It is three pull requests after the design.
+
 - Encrypted FTP as in D7: accounts with a password of their own and one folder, who is connected, and a click that ends it. Off until the host turns it on; then the ports are opened, too.
 - The accounts of an archive come along with their passwords.
 - It comes before the great move. Otherwise somebody would have to make each account by hand afterwards.

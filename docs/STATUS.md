@@ -674,6 +674,7 @@ Dates to look at: on 14 January 2027, the German Federal Court decides about pag
 - P4 slice 3, fourth pull request: **the server's side of fetching mail from another server over IMAP**. Dovecot makes an image of the old mailbox in a sandbox without a network, and our code brings what is new into the mailbox: exactly, with all numbers, as long as nobody has used it here, and after that only additions. Tried with Dovecot on Ubuntu and AlmaLinux, and with Cyrus.
 - P4 slice 3, fifth pull request: **Fetch mail** beside each mailbox, once or each hour for 14 days, with what came and what went wrong. **Add from a list**: many mailboxes at once from a table that is pasted or loaded, looked at before anything is made, with where to fetch their mail from.
 - P4 slice 3, sixth and last pull request: the [guide](admin/mail.md#mail-from-another-server), the threat note, and the checks on both systems, with an old Dovecot and, on Ubuntu, a Cyrus.
+- P4 slice 4 (FTP) is designed in [ADR-0062](adr/0062-ftp.md), with its questions decided as recommended. A program of its own speaks FTP, always with encryption, and has no rights. The agent checks the password and starts OpenSSH's `sftp-server` in the project's cage, which shows one folder. A trial went well with curl, `lftp` and Python.
 
 ## Next
 
