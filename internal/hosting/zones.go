@@ -504,27 +504,7 @@ func oneName(domain, name string) (string, error) {
 // AddRecord adds one, beside those that are there.
 func (h zoneHandler) AddRecord(ctx context.Context, req *hostingv1.AddRecordRequest) (*hostingv1.AddRecordResponse, error) {
 	z, err := h.changeRecords(ctx, req.GetZoneId(), 0, func(z db.Zone, before []zone.Record) ([]zone.Record, error) {
-		if _, err := oneName(z.Name, req.GetRecord().GetName()); err != nil {
-			return nil, err
-		}
-		// By itself first: what is wrong with it is said of it, and not of the 40th.
-		one, err := checkRecords(z.Name, []*hostingv1.Record{req.GetRecord()})
-		if err != nil {
-			return nil, err
-		}
-		all := make([]*hostingv1.Record, 0, len(before)+1)
-		for _, r := range before {
-			if r.Name == one[0].Name && r.Type == one[0].Type {
-				if req.GetRecord().GetTtl() == 0 {
-					one[0].TTL = r.TTL
-				}
-				if r.Data == one[0].Data {
-					continue // it is there, and only for how long others remember it can be new
-				}
-			}
-			all = append(all, &hostingv1.Record{Name: r.Name, Type: r.Type, Ttl: r.TTL, Data: r.Data})
-		}
-		return checkRecords(z.Name, append(all, &hostingv1.Record{Name: one[0].Name, Type: one[0].Type, Ttl: one[0].TTL, Data: one[0].Data}))
+		return withRecord(z.Name, before, req.GetRecord(), false)
 	})
 	if err != nil {
 		return nil, err
@@ -538,28 +518,9 @@ func (h zoneHandler) RemoveRecord(ctx context.Context, req *hostingv1.RemoveReco
 		return nil, connect.NewError(connect.CodeInvalidArgument, "say of which name and type: the domain itself is @")
 	}
 	out := &hostingv1.RemoveRecordResponse{}
-	z, err := h.changeRecords(ctx, req.GetZoneId(), 0, func(z db.Zone, before []zone.Record) ([]zone.Record, error) {
-		name, err := oneName(z.Name, req.GetName())
-		if err != nil {
-			return nil, err
-		}
-		wanted := zone.Record{Name: name, Type: strings.ToUpper(strings.TrimSpace(req.GetType()))}
-		if req.GetData() != "" {
-			one, err := checkRecords(z.Name, []*hostingv1.Record{{Name: req.GetName(), Type: req.GetType(), Data: req.GetData()}})
-			if err != nil {
-				return nil, err
-			}
-			wanted.Data = one[0].Data
-		}
-		var after []zone.Record
-		for _, r := range before {
-			if r.Name == wanted.Name && r.Type == wanted.Type && (wanted.Data == "" || r.Data == wanted.Data) {
-				out.Removed++
-				continue
-			}
-			after = append(after, r)
-		}
-		return after, nil
+	z, err := h.changeRecords(ctx, req.GetZoneId(), 0, func(z db.Zone, before []zone.Record) (after []zone.Record, err error) {
+		after, out.Removed, err = withoutRecords(z.Name, before, req.GetName(), req.GetType(), req.GetData())
+		return after, err
 	})
 	if err != nil {
 		return nil, err

@@ -10,10 +10,12 @@ import {
   OwnDomainService,
   OwnDomainState,
 } from "@innkeeper/api";
-import { Badge, buttonClasses, Card, Notice, type Tone } from "@innkeeper/ui";
+import { Badge, Button, buttonClasses, Card, Notice, type Tone } from "@innkeeper/ui";
 import { Link } from "@tanstack/react-router";
+import { useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatDate, sentence } from "../../lib/format.ts";
+import { ManyOwn, those } from "./ManyOwn.tsx";
 import { isMoving, targetText } from "./target.ts";
 
 /** How often a list is read again while something is on its way. */
@@ -30,11 +32,13 @@ export function OwnDomains({
   /** Whether they may order something. */
   canManage: boolean;
 }) {
-  const { data, error, isPending } = useQuery(
+  const [many, setMany] = useState(false);
+  const { data, error, isPending, refetch } = useQuery(
     OwnDomainService.method.listOwnDomains,
     { customerId },
     { refetchInterval: (q) => (q.state.data?.domains.some(isMoving) ? AGAIN : false) },
   );
+  const several = those(data?.domains ?? []);
   const goods = useQuery(AgainService.method.listGoods, { customerId }, { enabled: canManage });
   return (
     <Card title={title}>
@@ -52,6 +56,19 @@ export function OwnDomains({
               <Item key={d.id} customerId={customerId} domain={d} />
             ))}
           </ul>
+        )}
+        {canManage && several.length > 1 && many && (
+          <ManyOwn
+            customerId={customerId}
+            domains={several}
+            onDone={refetch}
+            onClose={() => setMany(false)}
+          />
+        )}
+        {canManage && several.length > 1 && !many && (
+          <div>
+            <Button onClick={() => setMany(true)}>Change several at once…</Button>
+          </div>
         )}
         {goods.data?.domains && (
           <p>

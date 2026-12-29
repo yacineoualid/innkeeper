@@ -46,6 +46,7 @@ describe("consoleNav", () => {
       "Updates",
       "Projects",
       "Hosting accounts",
+      "Domains",
       "Your account",
     ]);
     expect(links(["settings.read"])).toEqual(["Overview", "Your account", "Settings"]);
@@ -176,6 +177,7 @@ describe("a reseller's sections", () => {
       "Overview",
       "Customers",
       "Projects",
+      "Domains",
       "Plans",
       "What is your own",
       "Your account",

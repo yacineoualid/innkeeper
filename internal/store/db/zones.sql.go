@@ -1589,6 +1589,57 @@ func (q *Queries) ZonesLeftOut(ctx context.Context, arg ZonesLeftOutParams) ([]s
 	return items, nil
 }
 
+const zonesOfProjects = `-- name: ZonesOfProjects :many
+SELECT z.id, z.account_id, z.name, z.version, z.serial, z.generation, z.created_by, z.created_at, z.updated_at, z.removed_at, z.deleted_at, z.leads, z.found_servers, z.found_signers, z.looked_at, z.signing, z.signers_seen_at, z.names_of, v.records FROM zones z JOIN zone_versions v ON v.zone_id = z.id AND v.number = z.version
+WHERE z.removed_at IS NULL AND z.account_id = ANY ($1::uuid[]) ORDER BY z.name
+`
+
+type ZonesOfProjectsRow struct {
+	Zone    Zone
+	Records []byte
+}
+
+// With the records of the newest version, by name.
+func (q *Queries) ZonesOfProjects(ctx context.Context, accountIds []uuid.UUID) ([]ZonesOfProjectsRow, error) {
+	rows, err := q.db.Query(ctx, zonesOfProjects, accountIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ZonesOfProjectsRow{}
+	for rows.Next() {
+		var i ZonesOfProjectsRow
+		if err := rows.Scan(
+			&i.Zone.ID,
+			&i.Zone.AccountID,
+			&i.Zone.Name,
+			&i.Zone.Version,
+			&i.Zone.Serial,
+			&i.Zone.Generation,
+			&i.Zone.CreatedBy,
+			&i.Zone.CreatedAt,
+			&i.Zone.UpdatedAt,
+			&i.Zone.RemovedAt,
+			&i.Zone.DeletedAt,
+			&i.Zone.Leads,
+			&i.Zone.FoundServers,
+			&i.Zone.FoundSigners,
+			&i.Zone.LookedAt,
+			&i.Zone.Signing,
+			&i.Zone.SignersSeenAt,
+			&i.Zone.NamesOf,
+			&i.Records,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const zonesOfSites = `-- name: ZonesOfSites :many
 SELECT z.id FROM zones z WHERE z.removed_at IS NULL AND (
     z.account_id = $1::uuid
