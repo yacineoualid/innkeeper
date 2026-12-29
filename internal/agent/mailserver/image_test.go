@@ -245,6 +245,21 @@ func TestBringFromAnother(t *testing.T) {
 	}
 }
 
+// A first try elsewhere that brought nothing does not count.
+func TestBringAfterAWrongServer(t *testing.T) {
+	b := newImageBed(t)
+	b.put(inBox+"cur/1.a.h,S=5,W=6:2,", "one\r\n")
+	i := b.open()
+	if err := errors.Join(i.Left(), i.From("anna at wrong.example"), i.From("anna at old.example")); err != nil {
+		t.Fatal(err)
+	}
+	b.put(inImage+"cur/5.b.h,S=5,W=6:2,S", "two\r\n")
+	b.put(inImage+"dovecot-uidlist", "3 V1700000000 N9 Gabc\n8 :5.b.h,S=5,W=6\n")
+	if got := b.bring(); !got.Same || got.Messages != 1 || strings.Contains(b.has(), "1.a.h") {
+		t.Errorf("%+v, the mailbox has %s", got, b.has())
+	}
+}
+
 func TestBringWithoutRoom(t *testing.T) {
 	b := newImageBed(t)
 	b.old()

@@ -16,6 +16,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"math/big"
 	"net"
 	"net/netip"
@@ -24,6 +25,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -141,6 +143,12 @@ func newBed(t *testing.T, o *old, doveadm string) *bed {
 			return []netip.Addr{netip.MustParseAddr("9.9.9.9")}, nil
 		},
 		Run: func(ctx context.Context, _ string, task []byte, way, image string, _ uint32) error {
+			// Its user is not the agent's.
+			for name, mode := range map[string]fs.FileMode{way: 0o711, filepath.Join(way, wayName): 0o666} {
+				if fi, err := os.Stat(name); err != nil || fi.Mode().Perm() != mode {
+					t.Errorf("%s: %v, %v", name, fi.Mode(), err)
+				}
+			}
 			in := &caged{image: image, way: way, tmp: t.TempDir(), dovecot: program}
 			if err := in.read(bytes.NewReader(task)); err != nil {
 				return err
@@ -168,6 +176,7 @@ f = socket.create_connection(("127.0.0.1", int(sys.argv[1])), 10).makefile("rw",
 print(f.readline().strip()); f.write("x1 NOOP\r\n"); f.flush(); print(f.readline().strip())' "$port" > "$(dirname "$0")/image/heard"`
 
 func TestFetch(t *testing.T) {
+	defer syscall.Umask(syscall.Umask(0o077)) // as the agent's unit has it
 	for _, port := range []uint16{post.PortTLS, post.PortSTARTTLS} {
 		o := newOld(t)
 		b := newBed(t, o, talk)
@@ -219,6 +228,13 @@ func TestFetchFails(t *testing.T) {
 		{"nobody there", func(_ *old, b *bed) {
 			b.Dial = func(context.Context, netip.AddrPort) (net.Conn, error) { return nil, errors.New("refused") }
 		}, "old.example does not answer at port 993"},
+		{"hangs up at once", func(_ *old, b *bed) {
+			b.Dial = func(context.Context, netip.AddrPort) (net.Conn, error) {
+				ours, theirs := net.Pipe()
+				_ = theirs.Close()
+				return ours, nil
+			}
+		}, "old.example ended the connection before it was encrypted"},
 		{"another port", func(_ *old, b *bed) { b.task.Port = 22 }, "the port has to be 993, or 143"},
 		{"a name with an address", func(_ *old, b *bed) { b.task.Host = "[::1]:993" }, "the server's name is not valid"},
 		{"a password over two lines", func(_ *old, b *bed) { b.task.Password = "a\r\nx LOGOUT" }, "the password is not valid"},

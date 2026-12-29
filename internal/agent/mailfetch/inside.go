@@ -268,6 +268,10 @@ func (in *caged) encrypt(ctx context.Context, raw net.Conn) (net.Conn, error) {
 		if errors.As(err, &bad) {
 			return nil, fmt.Errorf("the certificate of %s does not fit: %w. Use the name that the certificate has", in.task.Host, bad.Err)
 		}
+		var op *net.OpError
+		if errors.Is(err, io.EOF) || errors.As(err, &op) {
+			return nil, fmt.Errorf("%s ended the connection before it was encrypted", in.task.Host)
+		}
 		return nil, fmt.Errorf("%s does not speak TLS as it should: %w", in.task.Host, err)
 	}
 	return c, nil

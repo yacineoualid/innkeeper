@@ -242,7 +242,8 @@ func sentenceOf(s string) string {
 	if s = strings.TrimSpace(s); s != "" && !strings.HasSuffix(s, ".") && !strings.HasSuffix(s, "…") {
 		s += "."
 	}
-	if s != "" {
+	// A server's name begins as it is.
+	if first, _, _ := strings.Cut(s, " "); first != "" && !strings.Contains(strings.TrimRight(first, ".:,"), ".") {
 		s = strings.ToUpper(s[:1]) + s[1:]
 	}
 	return s

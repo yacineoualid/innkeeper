@@ -80,10 +80,14 @@ func (i *Image) From(source string) error {
 		return err
 	}
 	if m.From != "" {
+		left := m.Left
+		if len(m.Brought) > 0 {
+			left = "" // what came from there stays
+		}
 		if err := errors.Join(i.Forget(), i.folder(path.Join(i.dir, imageDir))); err != nil {
 			return err
 		}
-		m = remembered{}
+		m = remembered{Left: left}
 	}
 	m.From = source
 	return i.keep(i.dir, m)
