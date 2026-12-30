@@ -22,7 +22,7 @@ SELECT * FROM moves WHERE id = @id FOR UPDATE;
 -- Without what archives hold, which may be large. The latest first.
 SELECT m.id, m.node_id, m.arrival, m.state, m.problem, m.at, m.bytes_read, m.bytes, m.account_name, m.domain, m.account_id,
     m.created_at, m.started_at, m.ended_at, m.live_at, COALESCE(a.name, '') AS project_name, (a.removed_at IS NOT NULL)::boolean AS project_removed,
-    m.old_server_id, m.again, m.fetched_at, COALESCE(o.host, '') AS old_server_host, m.into_id, m.giving_up, COALESCE(b.name, '')::text AS brought_name
+    m.old_server_id, m.again, m.by_itself, m.fetched_at, COALESCE(o.host, '') AS old_server_host, m.into_id, m.giving_up, COALESCE(b.name, '')::text AS brought_name
 FROM moves m
 LEFT JOIN hosting_accounts a ON a.id = COALESCE(m.account_id, m.into_id)
 LEFT JOIN old_servers o ON o.id = m.old_server_id

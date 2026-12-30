@@ -121,6 +121,15 @@ var stateMessages = map[string]movesv1.MoveState{
 	stateLive: movesv1.MoveState_MOVE_STATE_LIVE, stateGivenUp: movesv1.MoveState_MOVE_STATE_GIVEN_UP,
 }
 
+// stateOf is what a page says of a move. One that was looked into, and goes on by itself, waits for nobody, although it is a
+// moment until it does.
+func stateOf(state string, byItself bool) movesv1.MoveState {
+	if state == stateLooked && byItself {
+		state = stateLooking
+	}
+	return stateMessages[state]
+}
+
 var (
 	errNoMove   = connect.NewError(connect.CodeNotFound, "there is no such move")
 	errNoServer = connect.NewError(connect.CodeNotFound, "there is no such server, or it has no websites")
@@ -192,7 +201,7 @@ func (s *Service) ListMoves(ctx context.Context, _ *movesv1.ListMovesRequest) (*
 	slices.SortFunc(out.GetFolders(), func(a, b *movesv1.ServerFolder) int { return cmp.Compare(a.GetNodeName(), b.GetNodeName()) })
 	for _, r := range rows {
 		out.Moves = append(out.Moves, &movesv1.Move{
-			Id: r.ID.String(), NodeId: r.NodeID.String(), Archive: r.Arrival, State: stateMessages[r.State], Problem: r.Problem, AccountName: r.AccountName, Domain: r.Domain,
+			Id: r.ID.String(), NodeId: r.NodeID.String(), Archive: r.Arrival, State: stateOf(r.State, r.ByItself), Problem: r.Problem, AccountName: r.AccountName, Domain: r.Domain,
 			ProjectId: idOf(r.AccountID), ProjectName: r.ProjectName, ProjectRemoved: r.ProjectRemoved, BytesRead: uint64(r.BytesRead), Bytes: uint64(r.Bytes), At: r.At, //nolint:gosec // never negative
 			CreatedAt: timestamppb.New(r.CreatedAt), StartedAt: timeOf(r.StartedAt), EndedAt: timeOf(r.EndedAt), LiveAt: timeOf(r.LiveAt),
 			OldServerId: idOf(r.OldServerID), OldServerHost: r.OldServerHost, Again: r.Again, FetchedAt: timeOf(r.FetchedAt), GivingUp: r.GivingUp,
@@ -339,7 +348,7 @@ func (s *Service) one(ctx context.Context, id uuid.UUID) (*movesv1.Move, error) 
 func moveMessage(r db.GetMoveRow) *movesv1.Move {
 	m := r.Move
 	out := &movesv1.Move{
-		Id: m.ID.String(), NodeId: m.NodeID.String(), Archive: m.Arrival, State: stateMessages[m.State], Problem: m.Problem, AccountName: m.AccountName, Domain: m.Domain,
+		Id: m.ID.String(), NodeId: m.NodeID.String(), Archive: m.Arrival, State: stateOf(m.State, m.ByItself), Problem: m.Problem, AccountName: m.AccountName, Domain: m.Domain,
 		ProjectId: idOf(m.AccountID), ProjectName: r.ProjectName, ProjectRemoved: r.ProjectRemoved, BytesRead: uint64(m.BytesRead), Bytes: uint64(m.Bytes), At: m.At, //nolint:gosec // never negative
 		CreatedAt: timestamppb.New(m.CreatedAt), StartedAt: timeOf(m.StartedAt), EndedAt: timeOf(m.EndedAt), LiveAt: timeOf(m.LiveAt),
 		OldServerId: idOf(m.OldServerID), OldServerHost: r.OldServerHost, Again: m.Again, FetchedAt: timeOf(m.FetchedAt), GivingUp: m.GivingUp,
