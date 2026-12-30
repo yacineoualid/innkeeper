@@ -135,6 +135,7 @@ func TestWhmcsForm(t *testing.T) {
 		t.Fatal(err)
 	}
 	h := whmcstest.MakeUp(rand.New(rand.NewSource(1)), "9.0.11", time.Date(2026, 12, 28, 0, 0, 0, 0, time.UTC), 30) //nolint:gosec // made-up names
+	h.Clients[0].First, h.Clients[0].Company = "=1+1\x1b[2J", ""
 	if err := errors.Join(h.Write(f, whmcstest.MySQLDump), f.Close()); err != nil {
 		t.Fatal(err)
 	}
@@ -152,6 +153,31 @@ func TestWhmcsForm(t *testing.T) {
 	}
 	if code, _, errOut := run(t, "whmcs", "form", out); code != 1 || !strings.Contains(errOut, "not a dump of a database") {
 		t.Errorf("exit %d, %q for a file that is no dump", code, errOut)
+	}
+	sums := filepath.Join(dir, "sums.csv")
+	code, stdout, errOut := run(t, "whmcs", "sums", "-csv", sums, in)
+	if code != 0 || errOut != "" {
+		t.Fatalf("exit %d, stderr %q", code, errOut)
+	}
+	for _, want := range []string{
+		", version 9.0.11, of 28 December 2026.\n", " bills come out as they are, to the cent\n", "\n  Taxes are added to the prices, and are rounded for each line.\n", "\nEUR, ", "\n  the next 12 months ",
+	} {
+		if !strings.Contains(stdout, want) {
+			t.Errorf("no %q in\n%s", want, stdout)
+		}
+	}
+	if strings.Contains(stdout, "\x1b") {
+		t.Error("a name moves the cursor")
+	}
+	b, err = os.ReadFile(sums) //nolint:gosec // our own file
+	if err != nil {
+		t.Fatal(err)
+	}
+	if list := string(b); !strings.HasPrefix(list, "client,name,currency,open bills,owed,credit,next 12 months\n1,'=1+1?[2J ") || strings.Count(list, "\n") < 20 {
+		t.Errorf("the list is %.400s", list)
+	}
+	if code, _, errOut := run(t, "whmcs", "sums", "-csv", sums, in); code != 1 || !strings.Contains(errOut, "file exists") {
+		t.Errorf("exit %d, %q for a list that is there", code, errOut)
 	}
 	if code, _, _ := run(t, "whmcs"); code != 2 {
 		t.Errorf("exit %d without a command", code)
