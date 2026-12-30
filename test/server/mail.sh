@@ -13,6 +13,9 @@
 #       the relay got one email with SUBJECT to ADDRESS, and it has each TEXT;
 #       the relay's password is nowhere in the open. account.sh runs it, and
 #       NAME and UID are for account.sh only
+#   mail.sh mail-line NAME UID ADDRESS TEXT TEXT
+#       an email to ADDRESS has a line with both texts, whatever its subject says: news of
+#       the same five minutes is in one email, and what is new and wrong comes first
 #
 # The browser test has the relay's host, port, user and password, too.
 set -euo pipefail
@@ -32,7 +35,7 @@ fail() {
 	failures=$((failures + 1))
 }
 usage() {
-	sed -n '7,17p' "$0" >&2
+	sed -n '7,20p' "$0" >&2
 	exit 2
 }
 
@@ -104,6 +107,21 @@ check_mail() {
 	if [[ $f == 0 ]]; then ok "nor in the database"; else fail "the relay's password is in the database, in $f lines"; fi
 }
 
+# check_line ADDRESS TEXT TEXT
+check_line() {
+	local f line
+	for _ in $(seq 60); do
+		for f in "$state"/emails/*.txt; do
+			if [[ ! -f $f ]] || ! grep -qxF "To: $1" "$f"; then continue; fi
+			line=$(grep -F -- "$2" "$f" | grep -F -- "$3" | head -n 1) || continue
+			ok "$1 got '$(sed -n 's/^Subject: //p' "$f" | head -n 1)', with '$line'"
+			return
+		done
+		sleep 1
+	done
+	fail "no email to $1 has a line with '$2' and '$3'; they are: $(grep -hE '^(To|Subject): |^- ' "$state"/emails/*.txt | paste -sd' ')"
+}
+
 case ${1:-} in
 relay)
 	(($# == 1)) || usage
@@ -112,6 +130,10 @@ relay)
 mail)
 	(($# >= 5)) || usage
 	check_mail "${@:4}"
+	;;
+mail-line)
+	(($# == 6)) || usage
+	check_line "${@:4}"
 	;;
 *) usage ;;
 esac
