@@ -51,6 +51,11 @@ type Handler interface {
 	Row(t *Table, values []Value) error
 }
 
+// Remarker is a Handler that also wants the remarks which take a whole line.
+type Remarker interface {
+	Remark(line string)
+}
+
 // maxValue is the longest single value that is read. A longer one means that
 // something is wrong.
 const maxValue = 64 << 20
@@ -193,8 +198,11 @@ func (d *dumpReader) space() error {
 }
 
 func (d *dumpReader) line() error {
-	for {
-		_, err := d.r.ReadSlice('\n')
+	for first := true; ; first = false {
+		b, err := d.r.ReadSlice('\n')
+		if h, ok := d.h.(Remarker); ok && first && len(b) < 200 {
+			h.Remark(string(bytes.TrimSpace(b)))
+		}
 		if !errors.Is(err, bufio.ErrBufferFull) {
 			return err
 		}

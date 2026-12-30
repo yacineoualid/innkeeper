@@ -34,7 +34,7 @@ Usage:
 Commands:
   version   Print the version of ik and of the control plane
   cpmove    Look into cPanel account archives, offline
-  whmcs     Say in which form a WHMCS database is, offline
+  whmcs     Look into a WHMCS database: the sums, and its form, offline
   help      Show this help
 
 Run "ik <command> -h" for the flags of a command.

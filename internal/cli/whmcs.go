@@ -15,25 +15,37 @@ import (
 )
 
 const whmcsUsage = `Usage:
+  ik whmcs sums [-all] [-csv FILE] DUMP
   ik whmcs form [-o FILE] DUMP
 
-Reads a dump of a WHMCS database and writes a report about its form: which
-tables and columns there are, what kind of value stands there, and whether the
-sums fit together. The report names nobody, and has no sums and no numbers but
-rough ones. Please read it before you send it on.
+Reads a dump of a WHMCS database, which is the file that mysqldump, phpMyAdmin or
+WHMCS itself writes, also as .gz or .zip, or - for the standard input. None of it
+is run, and no database is needed. Never send the dump itself, or
+configuration.php, to anybody.
 
-DUMP is the file that mysqldump, phpMyAdmin or WHMCS itself writes, also as .gz
-or .zip, or - for the standard input. None of it is run, and no database is
-needed. Never send the dump itself, or configuration.php, to anybody.
+sums is for yourself. It says what your clients owe, what credit they have, and
+what WHMCS will bill in the next twelve months. It also says how far you can
+believe that: it works out the bills of the last twelve months anew, and compares.
+
+  -csv FILE   write the sums of each client to a new file
+  -all        show all that does not agree, and not only the first ones
+
+form is for us, once we ask you for it. It says which tables and columns there are,
+what kind of value stands there, and whether the sums fit together. It names
+nobody, and has no sums and no numbers but rough ones. Please read it before you
+send it on.
 
   -o FILE   write the report to a new file, not to the screen
 
 The program only reads. It makes no connection and starts no other program.
 To be sure of that, start it without a network:
-  unshare -n ik whmcs form DUMP
+  unshare -n ik whmcs sums DUMP
 `
 
 func whmcsCmd(args []string, stdout, stderr io.Writer) int {
+	if len(args) > 0 && args[0] == "sums" {
+		return whmcsSums(args[1:], stdout, stderr)
+	}
 	if len(args) == 0 || args[0] != "form" {
 		if len(args) > 0 && (args[0] == "-h" || args[0] == "-help" || args[0] == "--help" || args[0] == "help") {
 			fmt.Fprint(stdout, whmcsUsage)
