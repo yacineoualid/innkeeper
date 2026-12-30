@@ -218,7 +218,7 @@ Multi-step business processes (order → payment → provision → welcome email
 | Role | Runs | Scales by |
 |---|---|---|
 | **control** | innkeeper-core, PostgreSQL, metrics and logs stores | One instance in 1.0; after 1.0, 3 replicas with PostgreSQL HA (Patroni) or an external managed PostgreSQL |
-| **edge** | Innkeeper Edge (Caddy-based): TLS, HTTP/3, WAF, cache, routing, suspension pages, request holding | Add edge nodes; public IPs float between them (VRRP) or use anycast/BGP |
+| **edge** | Innkeeper Edge (Caddy-based): TLS, HTTP/3, WAF, cache, routing, suspension pages, request holding | Add edge nodes; the DNS names all of them ([P5](p5-plan.md#11-front-servers-m)) |
 | **web** | Apache httpd or NGINX origin, PHP-FPM pools, app processes, rootless containers, cron, SSH and SFTP | Add web nodes; accounts are placed and balanced |
 | **database** | MariaDB or MySQL, PostgreSQL, optional Valkey | Add database nodes; databases are placed per account; replicas for HA |
 | **mail-mx** | Postfix inbound, Rspamd, ClamAV | Add MX nodes behind DNS MX priorities |
@@ -231,12 +231,14 @@ Multi-step business processes (order → payment → provision → welcome email
 
 On a single server, every role runs on one node.
 
+**With several servers, each one is whole at first** ([D3 of P5](p5-plan.md#decisions), decided on 2026-12-30): a project is on one of them, with its files, databases, mail and apps. The roles `edge`, `dns` and `backup` can be on servers of their own. Those for databases and mailboxes alone come once a host needs them.
+
 ### 4.5 Networking
 
-- **Private overlay**: Innkeeper sets up an encrypted **WireGuard mesh** between nodes automatically, so east-west traffic (edge to web, web to database, mail sync) stays private even across providers and data centres. Existing private networks can be used instead.
-- **Stable public endpoints**: public IPs (shared and dedicated) live on **edge** nodes, not on web nodes. Edges route by SNI and Host to whichever web node currently runs the site. That is what lets an account move between nodes **without changing its IP or DNS**.
+- **Between servers**: encrypted connections of our own, with the certificate that each server got when it joined ([D4 of P5](p5-plan.md#decisions)). They carry requests of visitors, sign-ins, and the copy of a move, and what may be asked is a short list. A network of all servers with WireGuard was planned here. It would put whoever breaks into one of them before every door of the others.
+- **Addresses stay**: every edge knows where each project is, and passes on what is not its own ([D5 of P5](p5-plan.md#decisions)). So an account moves between nodes **without its domains having to change at once**. Whoever wants it can have **edge** nodes in front that all domains lead to.
 - **Real client IP** reaches the origin through the PROXY protocol and trusted forwarding headers.
-- **SSH and SFTP** go through the access gateway, which authenticates the user and proxies to the right node, so hostnames and credentials survive migrations. **IMAP and POP3** go through a Dovecot proxy. **SMTP submission** goes through the mail-out role.
+- **Sign-ins survive a move**: the old server knows where a project has gone, and leads SSH, SFTP, FTP and mail programs on to it, so that nobody has to change a setting ([slice 9 of P5](p5-plan.md#9-sign-ins-and-mail-follow-l)). Dovecot can do that for mailboxes; for SSH and SFTP it is a small program of our own.
 - **Outbound IPs**: per-node by default; dedicated outbound IPs for mail per account on mail-out nodes.
 - **IPv6** everywhere, with per-account IPv6 addresses optional.
 
@@ -245,8 +247,8 @@ On a single server, every role runs on one node.
 | Data | Store |
 |---|---|
 | Business data, specs, jobs, audit log, AI retrieval index (pgvector) | PostgreSQL |
-| Metrics (hosts, services, per-account resources, business KPIs) | VictoriaMetrics |
-| Logs (access, error, mail, audit export) | VictoriaLogs |
+| Metrics (hosts, services, per-account resources, business KPIs) | PostgreSQL ([ADR-0029](adr/0029-monitoring-firewall-and-guard.md)); VictoriaMetrics when that is not enough |
+| Logs (access, error, mail, audit export) | On each server; the panel asks for them. VictoriaLogs when that is not enough |
 | Secrets (database passwords, API keys, gateway tokens) | PostgreSQL, encrypted with envelope encryption; the key-encryption key is in a file or TPM, or in an external KMS (OpenBao or HashiCorp Vault transit) |
 | Uploaded files (ticket attachments, invoices PDF, downloads) | Local storage or S3-compatible object storage |
 | Account files | Local XFS or ext4 with project quotas on the web node |
@@ -289,7 +291,7 @@ The 1.0 release aims lower on cluster size (50 nodes and 10,000 accounts, see §
 | Backups | **restic**, one repository per account; **mariabackup** and **pgBackRest** for database nodes | Encrypted, deduplicated, incremental; works with S3-compatible storage, SFTP and REST server |
 | Firewall | **nftables** through its native API | Per-account egress rules, cluster-wide bans |
 | Filesystem cage | **bubblewrap** plus systemd sandboxing | Mature namespace tooling (used by Flatpak) instead of a kernel module |
-| Observability | **VictoriaMetrics**, **VictoriaLogs**, **OpenTelemetry** | Small footprint, PromQL-compatible |
+| Observability | PostgreSQL and the servers' own logs; **VictoriaMetrics**, **VictoriaLogs**, **OpenTelemetry** when these are not enough | One program less on a small server; small footprint, PromQL-compatible |
 | Frontend | **TypeScript**, **React**, **Vite**, **TanStack Router and Query**, **Tailwind CSS**, **Radix UI** primitives, generated Connect client | Fast, typed, accessible components |
 | Storefront | Until 1.0: a section of the main web app with pre-rendered product pages, a headless Storefront API and an embeddable checkout. After 1.0: server-rendered React (React Router framework mode) with theme packages | SEO, themes, and embedding into WordPress or any site |
 | Packaging | deb and rpm built with **nFPM**, signed apt and dnf repositories, **cosign** signatures, SBOMs | Native updates through the OS package manager |
@@ -358,7 +360,7 @@ Each module lists what it must match from the [inventory](01-feature-inventory-w
   - *Filters*: role, free capacity, labels (region, tier, "NVMe"), OS and runtime availability, plan constraints, anti-affinity (for example, keep a reseller's accounts spread out).
   - *Scores*: weighted headroom of CPU, RAM, disk and IO based on p95 usage (not configured limits), account count, node health, admin-set weights.
   - *Strategies per plan*: **spread** (least loaded), **pack** (fill until a threshold, like WHMCS "fill until full"), **pinned** (a fixed node or node group).
-- **Rebalancer**: detects imbalance and hot spots, proposes migrations, and in automatic mode runs them within maintenance windows and limits (for example, at most 2 at a time).
+- **Rebalancer**: detects imbalance and hot spots, and proposes migrations that a person starts ([D8 of P5](p5-plan.md#decisions)). An automatic mode, within maintenance windows and limits, comes once many moves have gone well at real hosts.
 - **Maintenance mode / drain**: move every account off a node with one action before hardware work.
 - Node health checks, capacity forecasting ("web-03 runs out of disk in about 23 days"), cost per node, and **margin per node** (revenue of the accounts on it minus its cost) in commercial mode.
 
@@ -552,8 +554,8 @@ sequenceDiagram
 ```
 
 - **Files**: incremental sync (rsync-style, or snapshots with `zfs send` or `btrfs send` where the node uses those filesystems).
-- **Databases**: usually not moved, because they live on database nodes. When they must move: replication-based copy with catch-up, then a cutover inside the same hold window.
-- **Mail**: mailboxes on mail-store nodes move with `dsync`, then the Dovecot proxy routing switches.
+- **Databases** move with their project ([D3 of P5](p5-plan.md#decisions)): copied while the site goes on, and cut over inside the hold window. How they follow is measured first ([slice 1](p5-plan.md#1-what-has-to-be-proven-first-m)).
+- **Mail**: mailboxes are copied with `doveadm sync`, and the old server leads mail and sign-ins on.
 - **Containers and apps**: volumes synced like files, images pulled on the target before cutover.
 - **Safety**: preflight checks (capacity, versions, runtimes), automatic rollback if health checks fail, and a configurable maximum hold time; if the delta does not converge (a very write-heavy site), the admin can schedule the move or accept a short maintenance page.
 - **Triggers**: manual, plan upgrade ("upgrade to Business" can move the account to a premium node pool), node drain, rebalancer policy, sustained resource saturation.
@@ -1048,11 +1050,15 @@ In slices, with what comes later: [P4 plan](p4-plan.md). They are built. What is
 
 **P5 · Cluster and live migration (v0.5)**
 
-- Joining nodes, roles, WireGuard mesh, edge nodes with floating IPs, access gateway, Dovecot proxy, database, mail, DNS and backup nodes.
-- Placement scheduler, rebalancer, node drain.
+In slices, with what comes later: [P5 plan](p5-plan.md).
+
+- Servers that reach each other over connections of our own, groups of servers, and places that customers can choose.
+- A lost server: its projects come back on the others, from backups of every hour, which can be on a server of one's own.
+- Every edge knows where each project is; sign-ins and mail follow a move; front servers for whoever wants them.
+- Placement by the room that there is, proposals for evening out, emptying a server.
 - Live migration with automatic rollback; plan upgrades that move accounts.
 - Profile available: **Commercial shared**.
-- **Exit**: a 5-node test cluster with 2,000 accounts; 100 live migrations in a row with no failed requests under load; losing any non-control node loses no data.
+- **Exit**: a 5-node test cluster with 2,000 accounts; 100 live migrations in a row with no failed requests under load; if any non-control node is lost, its projects are back on the others, and no more than the last hour is missing ([D6 of P5](p5-plan.md#decisions)).
 
 **P6 · DevOps (v0.6)**
 

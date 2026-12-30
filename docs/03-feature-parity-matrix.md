@@ -33,7 +33,7 @@ Maps every group in the [feature inventory](01-feature-inventory-whm-cpanel-whmc
 | WHM-6 | Resellers | §7.21 Resellers | P4 | *Better*: white-label panel domain, own catalogue and billing |
 | WHM-7 | Service Configuration | Infrastructure → role settings | P1–P2 | *Better*: managed per role and per node. FTP server choice: *Dropped* |
 | WHM-8 | Locales | §7.25 Localisation | P0 (framework), P7 (first 8 languages) | *Better*: community translations in Weblate, RTL support |
-| WHM-9 | Backup | §7.11 Backups | P1 (backup nodes P5) | *Better*: per-account encrypted repositories, self-service granular restore, verification, `cpmove` export |
+| WHM-9 | Backup | §7.11 Backups | P1 (hourly, and backup nodes, P5) | *Better*: per-account encrypted repositories, self-service granular restore, verification, `cpmove` export |
 | WHM-10 | Clusters | §4 Architecture, §7.2 Cluster | P5 | *Better*: one control plane for all roles instead of separate WHM instances |
 | WHM-11 | Reboot, Restart Services, Server Status | §7.13 Monitoring, node actions | P1 | *Match*, plus automatic service recovery |
 | WHM-12 | Account Information | Admin console → Services | P2 | *Match*: search, those that are suspended, at their limits or not in order. Saved views: P7 |
@@ -43,8 +43,8 @@ Maps every group in the [feature inventory](01-feature-inventory-whm-cpanel-whmc
 | WHM-16 | Themes and branding | §7.25 Theming, §7.21 White-label | P3 (the host's name in the shop, the bills and the emails), P4 (colours and a logo, for the host and for each reseller) | *Better*: per brand and per reseller |
 | WHM-17 | Packages and Feature Manager | Plans and plan features (§7.16, §7.3) | P2 | *Better*: plans include isolation limits and app, container and preview quotas |
 | WHM-18 | DNS Functions | §7.9 DNS | P2 (vanity nameservers P4, DNS nodes P5, other providers' DNS P7) | *Better*: DNSSEC, history with undo, templates, vanity nameservers per reseller |
-| WHM-19 | SQL Services | §7.7 Databases | P1 (database nodes P5, guided upgrades P7) | *Better*: databases placed on database nodes by the scheduler |
-| WHM-20 | IP Functions | §4.5 Networking, IP pools | P1 (floating edge IPs P5) | *Better*: IPs live on edges, so accounts keep them when they move |
+| WHM-19 | SQL Services | §7.7 Databases | P1 (guided upgrades P7; database nodes once a host needs them) | *Better*: a project's databases are beside it, and move with it ([D3 of P5](p5-plan.md#decisions)) |
+| WHM-20 | IP Functions | §4.5 Networking, IP pools | P1 (front servers P5) | *Better*: every edge passes on to where the project is, so nothing has to change when it moves |
 | WHM-21 | Software | §5 runtime providers, §7.4 stack profiles, §7.26 | P1 | *Replaced*: EasyApache becomes stack profiles and runtime selectors. Perl and PEAR installers: *Dropped* |
 | WHM-22 | Email (server-wide) | §7.8 Email | P2 | *Better*: searchable delivery log, abuse detection |
 | WHM-23 | System Health | §7.13 Monitoring, §7.3 Isolation | P1–P2 | *Replaced*: cgroups make the Background Process Killer unnecessary |

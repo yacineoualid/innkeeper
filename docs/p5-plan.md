@@ -1,12 +1,12 @@
 # P5 · More than one server: the plan in slices
 
-**Status**: proposed. The nine decisions below are the owner's.
+**Status**: accepted. The owner took the recommendations D1 to D9 on 2026-12-30.
 
 After P4 a host can live from Innkeeper, and bring everything along. But all of it is on one server, or on several that know nothing of each other. A second server can join today and hold projects, with a front door of its own. Then a new project goes to the first server in the list unless the staff chooses, no project can move, and if a server dies, its projects are [made again by hand](admin/recovery.md). P5 changes that. The [development plan](02-development-plan.md#113-milestone-contents-and-exit-criteria) sets its scope and its exit:
 
 > **Exit**: a 5-node test cluster with 2,000 accounts; 100 live migrations in a row with no failed requests under load; losing any non-control node loses no data.
 
-We propose to say the last part otherwise ([D6](#decisions)): *if a server is lost, its projects are back on the others, and no more than the last hour is missing.*
+The last part is said otherwise now ([D6](#decisions)): *if a server is lost, its projects are back on the others, and no more than the last hour is missing.*
 
 The rules are those of the plans before: vertical slices, in order, each with its design first, its guide, its threat note where it is sensitive, and its checks on Ubuntu and AlmaLinux. Four are added:
 
@@ -30,14 +30,14 @@ What is tied to one server: databases, mailboxes and apps are only reached from 
 
 ## Decisions
 
-| # | Question | Recommended |
+| # | Question | Decided as recommended |
 |---|---|---|
 | D1 | **When do we begin?** (a) With slice 1 at once, as it only measures. With the others once P2 to P4 are in `main`. (b) With all at once, on top of the pile. (c) After the first hosts have lived with `v0.3` for some months. | **(a)**. Slice 1 touches nothing of the product, and tells us whether the rest can be kept. With (b) there is more to show, and the release comes later ([risks](#risks)). (c) is right for the later slices: whoever has two servers will tell us what they miss. |
 | D2 | **What comes first?** (a) Surviving the loss of a server, then moving. (b) Moving first. | **(a)**. A second server doubles the chance that one of them breaks, so it has to help on that day. It is also the smaller half: a project that can be put back elsewhere from its backup is half a move. |
 | D3 | **How are the servers arranged?** (a) Every server is whole. A project is on one of them, with its files, databases, mail and apps. (b) As the development plan has it: servers for websites, others for databases, others for mailboxes. | **(a)**. Those who come to us have a handful of servers, and not hundreds. If one of five whole servers fails, a fifth of the customers notice. If the one for databases fails, all do. A page of WordPress asks its database [fewer than 50 times if it is well kept, and hundreds of times if not](https://www.kualo.com/knowledgebase/wordpress-optimisation/understanding-and-reducing-database-query-load-in-wordpress), and with (b) each question goes over the network. The price of (a): no project can be larger than a server. The roles stay in the settings, so mailboxes or databases of their own can come once somebody needs them. |
 | D4 | **How do servers talk to each other?** (a) With encrypted connections of our own, and the certificate that each server got when it joined. (b) WireGuard, as the development plan has it. | **(a)**. With whole servers there is little to say: requests of visitors, sign-ins, and the copy of a move. (b) joins the *networks*: whoever breaks into one server then stands before every door of the others. It also needs a part of the kernel that Red Hat calls [an unsupported preview](https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/9/html/9.4_release_notes/technology-previews) in version 9, and AlmaLinux is made from that. With (a), a server that is removed is locked out by the list that is there. |
 | D5 | **Where do visitors arrive?** (a) At the server that has the project. After a move, the old one leads on until the DNS has followed. (b) Always at front servers, which only pass on. | **(a)**, with (b) for whoever wants it (slice 11). It needs no more machines, and visitors do not go a longer way. As every server can lead on, no address has to change for a move. |
-| D6 | **How much may be lost with a server?** (a) At most an hour, for the plans that say so, and a day for the others. (b) Nothing: everything is written to two servers at once. (c) A day, as now. | **(a)**. (b) makes every order in a shop wait for a second server, and needs twice the disks, for files, mail and two kinds of databases, each in its own way. That is a product of its own. An hour looks within reach, and slice 1 measures it. It changes the exit, so it is the owner's to say. |
+| D6 | **How much may be lost with a server?** (a) At most an hour, for the plans that say so, and a day for the others. (b) Nothing: everything is written to two servers at once. (c) A day, as now. | **(a)**. (b) makes every order in a shop wait for a second server, and needs twice the disks, for files, mail and two kinds of databases, each in its own way. That is a product of its own. An hour looks within reach, and slice 1 measures it. It changes the exit, so it was the owner's to say. |
 | D7 | **Where do backups go?** (a) To a bucket, as now, or to a server of one's own that takes new ones and never deletes on request. (b) Only to a bucket. | **(a)**. We refused backups to another server, as [whoever breaks in here would have the key to there](adr/0043-the-exit-check-of-p2-and-v0.2.md). [restic's own server](https://github.com/restic/rest-server) has a mode that solves this: it lets nobody delete or change what is there. Old backups are then cleared away by the backup server itself. |
 | D8 | **Who decides that a project moves?** (a) Innkeeper proposes, and a person clicks. By itself it moves one only if a customer buys a plan that lives on other servers, and at night. (b) It evens out by itself. | **(a)**. A move that nobody asked for, and that goes wrong, costs more trust than a server that is a little fuller. Once hundreds have gone well at real hosts, (b) is a small step. |
 | D9 | **May customers choose the place?** (a) Yes, if the host gives places a name, such as *Germany* and *USA*. Nothing goes to another place unless they ask. (b) Only the staff knows of places. | **(a)**. For many it is the first question, for their visitors or for the law. It costs a line in the shop. |
@@ -149,9 +149,9 @@ Enhance [has this](https://enhance.com/docs/server-management/disaster-recovery.
 
 *After this slice, a host can grow.*
 
-## What this changes in the development plan
+## What this changed in the development plan
 
-| There | Here | Why |
+| Before | Now | Why |
 |---|---|---|
 | A private network of all servers, with WireGuard | Encrypted connections of our own | D4 |
 | Servers for databases, mailboxes and the front door | Whole servers. The front door as a choice | D3, D5 |
