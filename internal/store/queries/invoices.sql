@@ -85,6 +85,8 @@ WHERE (sqlc.narg('seller_id')::uuid IS NULL OR i.seller_id = sqlc.narg('seller_i
     AND (sqlc.narg('id')::uuid IS NULL OR i.id = sqlc.narg('id'))
     AND (sqlc.narg('corrects_id')::uuid IS NULL OR i.corrects_id = sqlc.narg('corrects_id'))
     AND (@drafts::boolean OR i.number IS NOT NULL)
+    -- What was open when somebody came, and went back again, is nobody's any more.
+    AND (sqlc.narg('id') IS NOT NULL OR i.kind <> 'opening' OR NOT EXISTS (SELECT 1 FROM ledger_movements m JOIN ledger_movements u ON u.undoes_id = m.id WHERE m.key = 'opening:' || i.id::text))
     AND (@search::text = '' OR i.number ILIKE '%' || @search || '%' OR o.name ILIKE '%' || @search || '%')
     AND (@state::text = ''
         OR @state = 'draft' AND i.number IS NULL

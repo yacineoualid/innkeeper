@@ -108,9 +108,9 @@ ORDER BY s.started_at, s.id;
 -- name: BringSubscription :one
 -- What a customer had elsewhere goes on here: since when it was theirs, and up to which day it is billed.
 INSERT INTO subscriptions (customer_id, product_id, price_id, agreed_amount, agreed_by, agreed_at, started_at, started_by, billed_to, anchor, fresh,
-    ends_on, ending_at, ending_by, ending_how, reminded_for, reminded_at)
+    ends_on, ending_at, ending_by, ending_how, reminded_for, reminded_at, called)
 VALUES (@customer_id, @product_id, @price_id, @agreed_amount, @agreed_by, @agreed_at, @started_at, @by, @billed_to, @anchor, @fresh,
-    @ends_on, @ending_at, @ending_by, @ending_how, @reminded_for, @reminded_at)
+    @ends_on, @ending_at, @ending_by, @ending_how, @reminded_for, @reminded_at, @called)
 RETURNING *;
 
 -- name: PriceLike :one

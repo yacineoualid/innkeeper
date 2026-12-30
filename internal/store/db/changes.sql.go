@@ -56,7 +56,7 @@ const insertFollower = `-- name: InsertFollower :one
 INSERT INTO subscriptions (customer_id, product_id, price_id, account_id, started_at, started_by, follows_id, contract_since, billed_to, anchor, fresh, coterm_to)
 SELECT s.customer_id, $1, $2, s.account_id, $3, $4, s.id, coalesce(s.contract_since, s.started_at), $5, $6, $7, $8
 FROM subscriptions s WHERE s.id = $9::uuid
-RETURNING id, customer_id, product_id, price_id, agreed_amount, agreed_by, agreed_at, account_id, started_at, started_by, ended_at, ended_by, billed_to, anchor, fresh, ends_on, ending_at, ending_by, ending_how, ends_with, keep_project, keep_money, follows_id, contract_since, coterm_to, becomes_price_id, taken_back, reminded_for, reminded_at, voucher_id, voucher_left, ending_why
+RETURNING id, customer_id, product_id, price_id, agreed_amount, agreed_by, agreed_at, account_id, started_at, started_by, ended_at, ended_by, billed_to, anchor, fresh, ends_on, ending_at, ending_by, ending_how, ends_with, keep_project, keep_money, follows_id, contract_since, coterm_to, becomes_price_id, taken_back, reminded_for, reminded_at, voucher_id, voucher_left, ending_why, called
 `
 
 type InsertFollowerParams struct {
@@ -120,6 +120,7 @@ func (q *Queries) InsertFollower(ctx context.Context, arg InsertFollowerParams) 
 		&i.VoucherID,
 		&i.VoucherLeft,
 		&i.EndingWhy,
+		&i.Called,
 	)
 	return i, err
 }

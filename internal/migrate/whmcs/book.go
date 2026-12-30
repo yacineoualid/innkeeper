@@ -57,6 +57,7 @@ type Book struct {
 	Settled  bool
 	Renewing []Renewal
 	Summed   []Sum
+	Owing    []Owing
 }
 
 // Missing is a table that is not there, or one of its columns.
@@ -205,6 +206,7 @@ type Invoice struct {
 type Line struct {
 	Kind   string // as WHMCS calls it, such as Hosting; Other for a word that is not known
 	For    int64
+	Text   string `json:",omitempty"` // what stands there; empty if the database has too many of them
 	Amount Amount
 	Taxed  bool
 	Due    time.Time
@@ -217,6 +219,7 @@ const (
 	mostKept   = 1_000_000 // of what is kept whole
 	mostText   = 300       // letters of a name
 	allTexts   = 256 << 20 // bytes of all names together
+	lineTexts  = 128 << 20 // until then, the texts of lines are kept
 	mostCopies = 5         // of a client's bills
 )
 
@@ -734,7 +737,11 @@ func (r *reader) line() error {
 		r.unknown("kind of a line: " + kind)
 		kind = "Other"
 	}
-	r.lines = append(r.lines, loneLine{id, Line{Kind: kind, For: r.number("relid"), Amount: r.amount("amount"), Taxed: r.yes("taxed"), Due: r.day("duedate")}})
+	text := ""
+	if r.texts < lineTexts {
+		text = r.text("description")
+	}
+	r.lines = append(r.lines, loneLine{id, Line{Kind: kind, For: r.number("relid"), Text: text, Amount: r.amount("amount"), Taxed: r.yes("taxed"), Due: r.day("duedate")}})
 	return nil
 }
 

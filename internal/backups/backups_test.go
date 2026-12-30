@@ -880,7 +880,7 @@ SELECT oid::regclass::text FROM t ORDER BY 1`)
 		if table == "brought_archives" {
 			continue // an archive on its way into the project, which stays for some weeks at most
 		}
-		if table == "moves" || table == "move_comparisons" || table == "switches" {
+		if table == "moves" || table == "move_comparisons" || table == "switches" || table == "old_moved" {
 			continue // the staff's: how the project came here. What it has is in its own tables
 		}
 		n++

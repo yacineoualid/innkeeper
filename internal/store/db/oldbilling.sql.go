@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const addOldSaid = `-- name: AddOldSaid :exec
@@ -37,6 +38,35 @@ func (q *Queries) AddOldSaid(ctx context.Context, arg AddOldSaidParams) error {
 		arg.Gone,
 	)
 	return err
+}
+
+const askOldClient = `-- name: AskOldClient :execrows
+INSERT INTO old_clients (seller_id, client, state, asked_at, asked_by, brand_id) VALUES ($1, $2, 'waiting', $3, $4, $5)
+ON CONFLICT (seller_id, client) DO UPDATE SET state = 'waiting', problem = '', asked_at = $3, asked_by = $4, brand_id = $5, came_at = NULL, customer_id = NULL, made_customer = false, made_buyer = false
+WHERE old_clients.state IN ('not', 'back')
+`
+
+type AskOldClientParams struct {
+	SellerID uuid.UUID
+	Client   int64
+	Now      time.Time
+	By       *uuid.UUID
+	BrandID  uuid.UUID
+}
+
+// One who is here already, or waits, is not asked again.
+func (q *Queries) AskOldClient(ctx context.Context, arg AskOldClientParams) (int64, error) {
+	result, err := q.db.Exec(ctx, askOldClient,
+		arg.SellerID,
+		arg.Client,
+		arg.Now,
+		arg.By,
+		arg.BrandID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const beginOldBilling = `-- name: BeginOldBilling :exec
@@ -110,6 +140,81 @@ func (q *Queries) BeginToReadOldBilling(ctx context.Context, arg BeginToReadOldB
 	return result.RowsAffected(), nil
 }
 
+const brandOfSeller = `-- name: BrandOfSeller :many
+SELECT id, name, coalesce(host, '')::text AS host FROM brands WHERE seller_id = $1 AND removed_at IS NULL ORDER BY host IS NOT NULL, lower(name), id
+`
+
+type BrandOfSellerRow struct {
+	ID   uuid.UUID
+	Name string
+	Host string
+}
+
+// The brands at which a firm sells, the host's first one first.
+func (q *Queries) BrandOfSeller(ctx context.Context, sellerID uuid.UUID) ([]BrandOfSellerRow, error) {
+	rows, err := q.db.Query(ctx, brandOfSeller, sellerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []BrandOfSellerRow{}
+	for rows.Next() {
+		var i BrandOfSellerRow
+		if err := rows.Scan(&i.ID, &i.Name, &i.Host); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const countOldClients = `-- name: CountOldClients :many
+SELECT state, count(*)::integer AS clients FROM old_clients WHERE seller_id = $1 GROUP BY state
+`
+
+type CountOldClientsRow struct {
+	State   string
+	Clients int32
+}
+
+func (q *Queries) CountOldClients(ctx context.Context, sellerID uuid.UUID) ([]CountOldClientsRow, error) {
+	rows, err := q.db.Query(ctx, countOldClients, sellerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CountOldClientsRow{}
+	for rows.Next() {
+		var i CountOldClientsRow
+		if err := rows.Scan(&i.State, &i.Clients); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const deleteBuyer = `-- name: DeleteBuyer :exec
+DELETE FROM buyers WHERE customer_id = $1 AND updated_at <= $2::timestamptz
+`
+
+type DeleteBuyerParams struct {
+	CustomerID uuid.UUID
+	Since      time.Time
+}
+
+// Billing details that were brought along, unless somebody has changed them since.
+func (q *Queries) DeleteBuyer(ctx context.Context, arg DeleteBuyerParams) error {
+	_, err := q.db.Exec(ctx, deleteBuyer, arg.CustomerID, arg.Since)
+	return err
+}
+
 const deleteOldBilling = `-- name: DeleteOldBilling :execrows
 DELETE FROM old_billings WHERE seller_id = $1
 `
@@ -120,6 +225,48 @@ func (q *Queries) DeleteOldBilling(ctx context.Context, sellerID uuid.UUID) (int
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const deleteSubscription = `-- name: DeleteSubscription :execrows
+DELETE FROM subscriptions WHERE id = $1 AND ended_at IS NULL
+`
+
+// One that was brought along, and goes back. What it has here is gone with it.
+func (q *Queries) DeleteSubscription(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteSubscription, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const elsewhereOfProject = `-- name: ElsewhereOfProject :one
+SELECT e.project_id, e.program_id, e.number, e.client_number, e.created_at, e.given_at, e.given_by, s.at AS stopped_at, coalesce(s.reason, '')::text AS stopped_for
+FROM elsewhere_services e LEFT JOIN suspensions s ON s.account_id = e.project_id AND s.kind = 'elsewhere' WHERE e.project_id = $1
+`
+
+type ElsewhereOfProjectRow struct {
+	ElsewhereService ElsewhereService
+	StoppedAt        *time.Time
+	StoppedFor       string
+}
+
+// The program that looks after a project, and since when the project is suspended for it.
+func (q *Queries) ElsewhereOfProject(ctx context.Context, projectID uuid.UUID) (ElsewhereOfProjectRow, error) {
+	row := q.db.QueryRow(ctx, elsewhereOfProject, projectID)
+	var i ElsewhereOfProjectRow
+	err := row.Scan(
+		&i.ElsewhereService.ProjectID,
+		&i.ElsewhereService.ProgramID,
+		&i.ElsewhereService.Number,
+		&i.ElsewhereService.ClientNumber,
+		&i.ElsewhereService.CreatedAt,
+		&i.ElsewhereService.GivenAt,
+		&i.ElsewhereService.GivenBy,
+		&i.StoppedAt,
+		&i.StoppedFor,
+	)
+	return i, err
 }
 
 const endOldAsking = `-- name: EndOldAsking :exec
@@ -135,6 +282,20 @@ type EndOldAskingParams struct {
 // It is done, or stopped for a reason. The key goes either way.
 func (q *Queries) EndOldAsking(ctx context.Context, arg EndOldAskingParams) error {
 	_, err := q.db.Exec(ctx, endOldAsking, arg.Now, arg.Problem, arg.SellerID)
+	return err
+}
+
+const forgetOldMoved = `-- name: ForgetOldMoved :exec
+DELETE FROM old_moved WHERE seller_id = $1 AND client = $2
+`
+
+type ForgetOldMovedParams struct {
+	SellerID uuid.UUID
+	Client   int64
+}
+
+func (q *Queries) ForgetOldMoved(ctx context.Context, arg ForgetOldMovedParams) error {
+	_, err := q.db.Exec(ctx, forgetOldMoved, arg.SellerID, arg.Client)
 	return err
 }
 
@@ -159,7 +320,7 @@ func (q *Queries) ForgetOldWords(ctx context.Context, sellerID uuid.UUID) error 
 
 const getOldBilling = `-- name: GetOldBilling :one
 
-SELECT seller_id, program, file_name, file_size, file_beginning, file_at, file_by, reading_since, problem, book, read_at, read_by, answers, used_at FROM old_billings WHERE seller_id = $1
+SELECT seller_id, program, file_name, file_size, file_beginning, file_at, file_by, reading_since, problem, book, read_at, read_by, answers, used_at, sent_at FROM old_billings WHERE seller_id = $1
 `
 
 // SPDX-License-Identifier: AGPL-3.0-only
@@ -181,6 +342,29 @@ func (q *Queries) GetOldBilling(ctx context.Context, sellerID uuid.UUID) (OldBil
 		&i.ReadBy,
 		&i.Answers,
 		&i.UsedAt,
+		&i.SentAt,
+	)
+	return i, err
+}
+
+const getOldMove = `-- name: GetOldMove :one
+SELECT m.seller_id, m.program, m.stopped_at, m.stopped_by, coalesce(u.name, '')::text AS stopped_by_name FROM old_moves m LEFT JOIN users u ON u.id = m.stopped_by WHERE m.seller_id = $1
+`
+
+type GetOldMoveRow struct {
+	OldMove       OldMove
+	StoppedByName string
+}
+
+func (q *Queries) GetOldMove(ctx context.Context, sellerID uuid.UUID) (GetOldMoveRow, error) {
+	row := q.db.QueryRow(ctx, getOldMove, sellerID)
+	var i GetOldMoveRow
+	err := row.Scan(
+		&i.OldMove.SellerID,
+		&i.OldMove.Program,
+		&i.OldMove.StoppedAt,
+		&i.OldMove.StoppedBy,
+		&i.StoppedByName,
 	)
 	return i, err
 }
@@ -203,6 +387,229 @@ func (q *Queries) GetOldWords(ctx context.Context, sellerID uuid.UUID) (OldWord,
 		&i.Problem,
 	)
 	return i, err
+}
+
+const giveBackElsewhere = `-- name: GiveBackElsewhere :execrows
+INSERT INTO elsewhere_services (project_id, program_id, number, client_number, created_at, given_at, given_by)
+SELECT $1, p.id, $2, $3, $4, $5, u.id FROM programs p LEFT JOIN users u ON u.id = $6::uuid WHERE p.id = $7
+ON CONFLICT (project_id) DO NOTHING
+`
+
+type GiveBackElsewhereParams struct {
+	ProjectID    uuid.UUID
+	Number       *string
+	ClientNumber string
+	CreatedAt    time.Time
+	GivenAt      *time.Time
+	GivenBy      *uuid.UUID
+	ProgramID    uuid.UUID
+}
+
+// None if the program is gone.
+func (q *Queries) GiveBackElsewhere(ctx context.Context, arg GiveBackElsewhereParams) (int64, error) {
+	result, err := q.db.Exec(ctx, giveBackElsewhere,
+		arg.ProjectID,
+		arg.Number,
+		arg.ClientNumber,
+		arg.CreatedAt,
+		arg.GivenAt,
+		arg.GivenBy,
+		arg.ProgramID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const happenedSinceCame = `-- name: HappenedSinceCame :one
+SELECT
+    EXISTS (SELECT 1 FROM invoices i WHERE i.customer_id = $1::uuid AND i.kind <> 'opening' AND i.created_at >= $2::timestamptz)::boolean AS billed,
+    EXISTS (SELECT 1 FROM tickets t WHERE t.customer_id = $1::uuid AND t.created_at >= $2)::boolean AS wrote,
+    EXISTS (SELECT 1 FROM memberships m WHERE m.organization_id = $1::uuid AND m.created_at >= $2)::boolean AS came_in,
+    EXISTS (SELECT 1 FROM subscriptions s WHERE s.customer_id = $1::uuid AND (s.ended_at >= $2 OR s.follows_id = ANY ($3::uuid[])
+        OR s.started_at >= $2 AND NOT s.id = ANY ($3::uuid[])))::boolean AS changed,
+    EXISTS (SELECT 1 FROM payment_attempts a JOIN invoices i ON i.id = a.invoice_id WHERE i.customer_id = $1::uuid AND a.created_at >= $2 AND a.state IN ('open', 'moving'))::boolean AS paying,
+    EXISTS (SELECT 1 FROM organizations o WHERE o.reseller_id = $1::uuid)::boolean AS has_customers
+`
+
+type HappenedSinceCameParams struct {
+	CustomerID uuid.UUID
+	Since      time.Time
+	Brought    []uuid.UUID
+}
+
+type HappenedSinceCameRow struct {
+	Billed       bool
+	Wrote        bool
+	CameIn       bool
+	Changed      bool
+	Paying       bool
+	HasCustomers bool
+}
+
+// What has happened with a customer since they came, so that they cannot go back.
+func (q *Queries) HappenedSinceCame(ctx context.Context, arg HappenedSinceCameParams) (HappenedSinceCameRow, error) {
+	row := q.db.QueryRow(ctx, happenedSinceCame, arg.CustomerID, arg.Since, arg.Brought)
+	var i HappenedSinceCameRow
+	err := row.Scan(
+		&i.Billed,
+		&i.Wrote,
+		&i.CameIn,
+		&i.Changed,
+		&i.Paying,
+		&i.HasCustomers,
+	)
+	return i, err
+}
+
+const insertOldMoved = `-- name: InsertOldMoved :exec
+INSERT INTO old_moved (seller_id, client, kind, number, subscription_id, invoice_id, was) VALUES ($1, $2, $3, $4, $5, $6, $7)
+`
+
+type InsertOldMovedParams struct {
+	SellerID       uuid.UUID
+	Client         int64
+	Kind           string
+	Number         string
+	SubscriptionID *uuid.UUID
+	InvoiceID      *uuid.UUID
+	Was            []byte
+}
+
+func (q *Queries) InsertOldMoved(ctx context.Context, arg InsertOldMovedParams) error {
+	_, err := q.db.Exec(ctx, insertOldMoved,
+		arg.SellerID,
+		arg.Client,
+		arg.Kind,
+		arg.Number,
+		arg.SubscriptionID,
+		arg.InvoiceID,
+		arg.Was,
+	)
+	return err
+}
+
+const listOldMoved = `-- name: ListOldMoved :many
+SELECT seller_id, client, kind, number, subscription_id, invoice_id, was FROM old_moved WHERE seller_id = $1 AND client = $2 ORDER BY kind, number
+`
+
+type ListOldMovedParams struct {
+	SellerID uuid.UUID
+	Client   int64
+}
+
+func (q *Queries) ListOldMoved(ctx context.Context, arg ListOldMovedParams) ([]OldMoved, error) {
+	rows, err := q.db.Query(ctx, listOldMoved, arg.SellerID, arg.Client)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []OldMoved{}
+	for rows.Next() {
+		var i OldMoved
+		if err := rows.Scan(
+			&i.SellerID,
+			&i.Client,
+			&i.Kind,
+			&i.Number,
+			&i.SubscriptionID,
+			&i.InvoiceID,
+			&i.Was,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listOldMovers = `-- name: ListOldMovers :many
+SELECT c.seller_id, c.client, c.state, c.problem, c.asked_at, c.asked_by, c.brand_id, c.customer_id, c.came_at, c.made_customer, c.made_buyer, coalesce(o.name, '')::text AS customer_name FROM old_clients c LEFT JOIN organizations o ON o.id = c.customer_id
+WHERE c.seller_id = $1 AND ($2::text = '' OR c.state = $2) AND c.client > $3 ORDER BY c.client LIMIT $4
+`
+
+type ListOldMoversParams struct {
+	SellerID uuid.UUID
+	State    string
+	After    int64
+	Most     int32
+}
+
+type ListOldMoversRow struct {
+	OldClient    OldClient
+	CustomerName string
+}
+
+// Those who were asked to come, by what became of it.
+func (q *Queries) ListOldMovers(ctx context.Context, arg ListOldMoversParams) ([]ListOldMoversRow, error) {
+	rows, err := q.db.Query(ctx, listOldMovers,
+		arg.SellerID,
+		arg.State,
+		arg.After,
+		arg.Most,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListOldMoversRow{}
+	for rows.Next() {
+		var i ListOldMoversRow
+		if err := rows.Scan(
+			&i.OldClient.SellerID,
+			&i.OldClient.Client,
+			&i.OldClient.State,
+			&i.OldClient.Problem,
+			&i.OldClient.AskedAt,
+			&i.OldClient.AskedBy,
+			&i.OldClient.BrandID,
+			&i.OldClient.CustomerID,
+			&i.OldClient.CameAt,
+			&i.OldClient.MadeCustomer,
+			&i.OldClient.MadeBuyer,
+			&i.CustomerName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listOldProducts = `-- name: ListOldProducts :many
+SELECT p.key, p.product_id FROM old_products p WHERE p.seller_id = $1
+`
+
+type ListOldProductsRow struct {
+	Key       string
+	ProductID uuid.UUID
+}
+
+func (q *Queries) ListOldProducts(ctx context.Context, sellerID uuid.UUID) ([]ListOldProductsRow, error) {
+	rows, err := q.db.Query(ctx, listOldProducts, sellerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListOldProductsRow{}
+	for rows.Next() {
+		var i ListOldProductsRow
+		if err := rows.Scan(&i.Key, &i.ProductID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listOldSaid = `-- name: ListOldSaid :many
@@ -244,7 +651,7 @@ func (q *Queries) ListOldSaid(ctx context.Context, sellerID uuid.UUID) ([]ListOl
 }
 
 const lockOldBilling = `-- name: LockOldBilling :one
-SELECT seller_id, program, file_name, file_size, file_beginning, file_at, file_by, reading_since, problem, book, read_at, read_by, answers, used_at FROM old_billings WHERE seller_id = $1 FOR UPDATE
+SELECT seller_id, program, file_name, file_size, file_beginning, file_at, file_by, reading_since, problem, book, read_at, read_by, answers, used_at, sent_at FROM old_billings WHERE seller_id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockOldBilling(ctx context.Context, sellerID uuid.UUID) (OldBilling, error) {
@@ -265,6 +672,51 @@ func (q *Queries) LockOldBilling(ctx context.Context, sellerID uuid.UUID) (OldBi
 		&i.ReadBy,
 		&i.Answers,
 		&i.UsedAt,
+		&i.SentAt,
+	)
+	return i, err
+}
+
+const lockOldClient = `-- name: LockOldClient :one
+SELECT seller_id, client, state, problem, asked_at, asked_by, brand_id, customer_id, came_at, made_customer, made_buyer FROM old_clients WHERE seller_id = $1 AND client = $2 FOR UPDATE
+`
+
+type LockOldClientParams struct {
+	SellerID uuid.UUID
+	Client   int64
+}
+
+func (q *Queries) LockOldClient(ctx context.Context, arg LockOldClientParams) (OldClient, error) {
+	row := q.db.QueryRow(ctx, lockOldClient, arg.SellerID, arg.Client)
+	var i OldClient
+	err := row.Scan(
+		&i.SellerID,
+		&i.Client,
+		&i.State,
+		&i.Problem,
+		&i.AskedAt,
+		&i.AskedBy,
+		&i.BrandID,
+		&i.CustomerID,
+		&i.CameAt,
+		&i.MadeCustomer,
+		&i.MadeBuyer,
+	)
+	return i, err
+}
+
+const lockOldMove = `-- name: LockOldMove :one
+INSERT INTO old_moves (seller_id) VALUES ($1) ON CONFLICT (seller_id) DO UPDATE SET program = old_moves.program RETURNING seller_id, program, stopped_at, stopped_by
+`
+
+func (q *Queries) LockOldMove(ctx context.Context, sellerID uuid.UUID) (OldMove, error) {
+	row := q.db.QueryRow(ctx, lockOldMove, sellerID)
+	var i OldMove
+	err := row.Scan(
+		&i.SellerID,
+		&i.Program,
+		&i.StoppedAt,
+		&i.StoppedBy,
 	)
 	return i, err
 }
@@ -287,6 +739,33 @@ func (q *Queries) LockOldWords(ctx context.Context, sellerID uuid.UUID) (OldWord
 		&i.Problem,
 	)
 	return i, err
+}
+
+const nextOldClient = `-- name: NextOldClient :one
+SELECT seller_id, client FROM old_clients WHERE state = 'waiting' ORDER BY asked_at, client LIMIT 1
+`
+
+type NextOldClientRow struct {
+	SellerID uuid.UUID
+	Client   int64
+}
+
+func (q *Queries) NextOldClient(ctx context.Context) (NextOldClientRow, error) {
+	row := q.db.QueryRow(ctx, nextOldClient)
+	var i NextOldClientRow
+	err := row.Scan(&i.SellerID, &i.Client)
+	return i, err
+}
+
+const notStoppedAnyMore = `-- name: NotStoppedAnyMore :exec
+WITH gone AS (DELETE FROM late_projects p USING invoices i WHERE i.id = p.invoice_id AND i.kind = 'opening' AND i.customer_id = $1::uuid)
+DELETE FROM late_bills l USING invoices i WHERE i.id = l.invoice_id AND i.kind = 'opening' AND i.customer_id = $1::uuid
+`
+
+// Nothing is suspended any more for what a customer has brought along, as they go back. Nobody is written to.
+func (q *Queries) NotStoppedAnyMore(ctx context.Context, customerID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, notStoppedAnyMore, customerID)
+	return err
 }
 
 const oldBillingClients = `-- name: OldBillingClients :many
@@ -321,17 +800,28 @@ func (q *Queries) OldBillingClients(ctx context.Context) ([]OldBillingClientsRow
 }
 
 const oldBillingCustomers = `-- name: OldBillingCustomers :many
-SELECT o.id, o.name, (b.seller_id = $1::uuid)::boolean AS theirs, coalesce(w.emails, '{}')::text[] AS emails
-FROM organizations o JOIN brands b ON b.id = o.brand_id
+SELECT o.id, o.name, (b.seller_id = $1::uuid)::boolean AS theirs, coalesce(w.emails, '{}')::text[] AS emails,
+    -- In which they pay for what they have, and their billing details for the tax office, if they have any.
+    coalesce((SELECT c.currency FROM subscriptions s JOIN product_prices c ON c.id = s.price_id WHERE s.customer_id = o.id AND s.ended_at IS NULL LIMIT 1), '')::text AS currency,
+    y.country, y.region, y.postcode, y.firm, y.tax_number, y.number_state, EXISTS (SELECT 1 FROM resellers r WHERE r.organization_id = o.id)::boolean AS resells
+FROM organizations o JOIN brands b ON b.id = o.brand_id LEFT JOIN buyers y ON y.customer_id = o.id
 LEFT JOIN (SELECT m.organization_id, array_agg(lower(u.email)) AS emails FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.role = 'owner' AND NOT u.program GROUP BY 1) w ON w.organization_id = o.id
 WHERE o.kind = 'customer' AND o.reseller_id IS NULL ORDER BY lower(o.name), o.id
 `
 
 type OldBillingCustomersRow struct {
-	ID     uuid.UUID
-	Name   string
-	Theirs bool
-	Emails []string
+	ID          uuid.UUID
+	Name        string
+	Theirs      bool
+	Emails      []string
+	Currency    string
+	Country     *string
+	Region      *string
+	Postcode    *string
+	Firm        pgtype.Bool
+	TaxNumber   *string
+	NumberState *string
+	Resells     bool
 }
 
 // The host's customers, with the addresses of their owners, and whether they buy from the firm that is asked for.
@@ -349,6 +839,14 @@ func (q *Queries) OldBillingCustomers(ctx context.Context, sellerID uuid.UUID) (
 			&i.Name,
 			&i.Theirs,
 			&i.Emails,
+			&i.Currency,
+			&i.Country,
+			&i.Region,
+			&i.Postcode,
+			&i.Firm,
+			&i.TaxNumber,
+			&i.NumberState,
+			&i.Resells,
 		); err != nil {
 			return nil, err
 		}
@@ -473,13 +971,15 @@ func (q *Queries) OldBillingPlans(ctx context.Context) ([]OldBillingPlansRow, er
 }
 
 const oldBillingProducts = `-- name: OldBillingProducts :many
-SELECT id, name, kind FROM products WHERE seller_id = $1 AND shelf <> 'retired' ORDER BY lower(name)
+SELECT id, name, kind, plan_id, reseller_plan_id FROM products WHERE seller_id = $1 AND shelf <> 'retired' ORDER BY lower(name)
 `
 
 type OldBillingProductsRow struct {
-	ID   uuid.UUID
-	Name string
-	Kind string
+	ID             uuid.UUID
+	Name           string
+	Kind           string
+	PlanID         *uuid.UUID
+	ResellerPlanID *uuid.UUID
 }
 
 func (q *Queries) OldBillingProducts(ctx context.Context, sellerID uuid.UUID) ([]OldBillingProductsRow, error) {
@@ -491,7 +991,13 @@ func (q *Queries) OldBillingProducts(ctx context.Context, sellerID uuid.UUID) ([
 	items := []OldBillingProductsRow{}
 	for rows.Next() {
 		var i OldBillingProductsRow
-		if err := rows.Scan(&i.ID, &i.Name, &i.Kind); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Kind,
+			&i.PlanID,
+			&i.ResellerPlanID,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -503,7 +1009,7 @@ func (q *Queries) OldBillingProducts(ctx context.Context, sellerID uuid.UUID) ([
 }
 
 const oldBillingProjects = `-- name: OldBillingProjects :many
-SELECT a.id, a.name, a.customer_id, coalesce(w.domains, '{}')::text[] AS domains, coalesce(k.account_name, '')::text AS account
+SELECT a.id, a.name, a.customer_id, coalesce(w.domains, '{}')::text[] AS domains, coalesce(k.account_name, '')::text AS account, (a.subscription_id IS NOT NULL)::boolean AS sold
 FROM hosting_accounts a LEFT JOIN organizations o ON o.id = a.customer_id
 LEFT JOIN (SELECT s.account_id, array_agg(d.name) AS domains FROM site_domains d JOIN sites s ON s.id = d.site_id GROUP BY 1) w ON w.account_id = a.id
 LEFT JOIN (SELECT DISTINCT ON (m.account_id) m.account_id, m.account_name FROM moves m WHERE m.account_id IS NOT NULL ORDER BY m.account_id, m.created_at DESC) k ON k.account_id = a.id
@@ -516,6 +1022,7 @@ type OldBillingProjectsRow struct {
 	CustomerID *uuid.UUID
 	Domains    []string
 	Account    string
+	Sold       bool
 }
 
 // The projects of the host and of its customers, with all of their domains, and the name that they had on an old server.
@@ -534,6 +1041,7 @@ func (q *Queries) OldBillingProjects(ctx context.Context) ([]OldBillingProjectsR
 			&i.CustomerID,
 			&i.Domains,
 			&i.Account,
+			&i.Sold,
 		); err != nil {
 			return nil, err
 		}
@@ -719,6 +1227,108 @@ func (q *Queries) OldBillingsToForget(ctx context.Context, arg OldBillingsToForg
 	return items, nil
 }
 
+const oldClientCame = `-- name: OldClientCame :exec
+UPDATE old_clients SET state = 'here', problem = '', customer_id = $1::uuid, came_at = $2::timestamptz, made_customer = $3, made_buyer = $4 WHERE seller_id = $5 AND client = $6
+`
+
+type OldClientCameParams struct {
+	CustomerID   uuid.UUID
+	Now          time.Time
+	MadeCustomer bool
+	MadeBuyer    bool
+	SellerID     uuid.UUID
+	Client       int64
+}
+
+func (q *Queries) OldClientCame(ctx context.Context, arg OldClientCameParams) error {
+	_, err := q.db.Exec(ctx, oldClientCame,
+		arg.CustomerID,
+		arg.Now,
+		arg.MadeCustomer,
+		arg.MadeBuyer,
+		arg.SellerID,
+		arg.Client,
+	)
+	return err
+}
+
+const oldClientStays = `-- name: OldClientStays :exec
+UPDATE old_clients SET state = 'not', problem = $1 WHERE seller_id = $2 AND client = $3 AND state = 'waiting'
+`
+
+type OldClientStaysParams struct {
+	Problem  string
+	SellerID uuid.UUID
+	Client   int64
+}
+
+// It did not work, and nothing was changed.
+func (q *Queries) OldClientStays(ctx context.Context, arg OldClientStaysParams) error {
+	_, err := q.db.Exec(ctx, oldClientStays, arg.Problem, arg.SellerID, arg.Client)
+	return err
+}
+
+const oldClientWentBack = `-- name: OldClientWentBack :exec
+UPDATE old_clients SET state = 'back', customer_id = NULL, came_at = NULL WHERE seller_id = $1 AND client = $2
+`
+
+type OldClientWentBackParams struct {
+	SellerID uuid.UUID
+	Client   int64
+}
+
+func (q *Queries) OldClientWentBack(ctx context.Context, arg OldClientWentBackParams) error {
+	_, err := q.db.Exec(ctx, oldClientWentBack, arg.SellerID, arg.Client)
+	return err
+}
+
+const oldClientsHere = `-- name: OldClientsHere :many
+SELECT client, customer_id, came_at::timestamptz AS came_at FROM old_clients WHERE seller_id = $1 AND state = 'here'
+`
+
+type OldClientsHereRow struct {
+	Client     int64
+	CustomerID *uuid.UUID
+	CameAt     time.Time
+}
+
+// Clients who are here, and who they are.
+func (q *Queries) OldClientsHere(ctx context.Context, sellerID uuid.UUID) ([]OldClientsHereRow, error) {
+	rows, err := q.db.Query(ctx, oldClientsHere, sellerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []OldClientsHereRow{}
+	for rows.Next() {
+		var i OldClientsHereRow
+		if err := rows.Scan(&i.Client, &i.CustomerID, &i.CameAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const productNameTaken = `-- name: ProductNameTaken :one
+SELECT EXISTS (SELECT 1 FROM products WHERE seller_id = $1 AND lower(name) = lower($2::text))
+`
+
+type ProductNameTakenParams struct {
+	SellerID uuid.UUID
+	Name     string
+}
+
+func (q *Queries) ProductNameTaken(ctx context.Context, arg ProductNameTakenParams) (bool, error) {
+	row := q.db.QueryRow(ctx, productNameTaken, arg.SellerID, arg.Name)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const saveOldAnswers = `-- name: SaveOldAnswers :exec
 UPDATE old_billings SET answers = $1, used_at = $2 WHERE seller_id = $3
 `
@@ -735,7 +1345,7 @@ func (q *Queries) SaveOldAnswers(ctx context.Context, arg SaveOldAnswersParams) 
 }
 
 const saveOldBook = `-- name: SaveOldBook :exec
-UPDATE old_billings SET book = $1, read_at = $2, read_by = file_by, problem = '', file_name = '', file_size = 0, file_beginning = '', file_at = NULL, file_by = NULL, reading_since = NULL, used_at = $2
+UPDATE old_billings SET book = $1, read_at = $2, read_by = file_by, sent_at = file_at, problem = '', file_name = '', file_size = 0, file_beginning = '', file_at = NULL, file_by = NULL, reading_since = NULL, used_at = $2
 WHERE seller_id = $3
 `
 
@@ -763,6 +1373,49 @@ type SetOldBillingProblemParams struct {
 func (q *Queries) SetOldBillingProblem(ctx context.Context, arg SetOldBillingProblemParams) error {
 	_, err := q.db.Exec(ctx, setOldBillingProblem, arg.Problem, arg.SellerID)
 	return err
+}
+
+const setOldProduct = `-- name: SetOldProduct :exec
+INSERT INTO old_products (seller_id, key, product_id) VALUES ($1, $2, $3) ON CONFLICT (seller_id, key) DO UPDATE SET product_id = $3
+`
+
+type SetOldProductParams struct {
+	SellerID  uuid.UUID
+	Key       string
+	ProductID uuid.UUID
+}
+
+func (q *Queries) SetOldProduct(ctx context.Context, arg SetOldProductParams) error {
+	_, err := q.db.Exec(ctx, setOldProduct, arg.SellerID, arg.Key, arg.ProductID)
+	return err
+}
+
+const setOldStopped = `-- name: SetOldStopped :exec
+UPDATE old_moves SET stopped_at = $1::timestamptz, stopped_by = $2::uuid WHERE seller_id = $3
+`
+
+type SetOldStoppedParams struct {
+	Now      *time.Time
+	By       *uuid.UUID
+	SellerID uuid.UUID
+}
+
+func (q *Queries) SetOldStopped(ctx context.Context, arg SetOldStoppedParams) error {
+	_, err := q.db.Exec(ctx, setOldStopped, arg.Now, arg.By, arg.SellerID)
+	return err
+}
+
+const stopOldClients = `-- name: StopOldClients :execrows
+DELETE FROM old_clients WHERE seller_id = $1 AND state = 'waiting'
+`
+
+// Those who wait do not come.
+func (q *Queries) StopOldClients(ctx context.Context, sellerID uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, stopOldClients, sellerID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const useOldBilling = `-- name: UseOldBilling :exec

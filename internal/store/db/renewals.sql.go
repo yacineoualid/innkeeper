@@ -215,7 +215,7 @@ func (q *Queries) ListBillingProblems(ctx context.Context, sellerID uuid.UUID) (
 }
 
 const livingSubscriptions = `-- name: LivingSubscriptions :many
-SELECT s.id, s.customer_id, s.product_id, s.price_id, s.agreed_amount, s.agreed_by, s.agreed_at, s.account_id, s.started_at, s.started_by, s.ended_at, s.ended_by, s.billed_to, s.anchor, s.fresh, s.ends_on, s.ending_at, s.ending_by, s.ending_how, s.ends_with, s.keep_project, s.keep_money, s.follows_id, s.contract_since, s.coterm_to, s.becomes_price_id, s.taken_back, s.reminded_for, s.reminded_at, s.voucher_id, s.voucher_left, s.ending_why, (CASE WHEN d.name IS NULL THEN p.name ELSE 'Domain ' || d.name END)::text AS product_name, p.kind, p.by_hand, c.id, c.product_id, c.currency, c.period, c.amount, c.setup, c.tax_included, c.created_at, c.ended_at, o.name AS customer_name,
+SELECT s.id, s.customer_id, s.product_id, s.price_id, s.agreed_amount, s.agreed_by, s.agreed_at, s.account_id, s.started_at, s.started_by, s.ended_at, s.ended_by, s.billed_to, s.anchor, s.fresh, s.ends_on, s.ending_at, s.ending_by, s.ending_how, s.ends_with, s.keep_project, s.keep_money, s.follows_id, s.contract_since, s.coterm_to, s.becomes_price_id, s.taken_back, s.reminded_for, s.reminded_at, s.voucher_id, s.voucher_left, s.ending_why, s.called, (CASE WHEN s.called <> '' THEN s.called WHEN d.name IS NULL THEN p.name ELSE 'Domain ' || d.name END)::text AS product_name, p.kind, p.by_hand, c.id, c.product_id, c.currency, c.period, c.amount, c.setup, c.tax_included, c.created_at, c.ended_at, o.name AS customer_name,
     coalesce(a.name, '')::text AS project_name, a.id AS project_id, a.subscription_id AS hosting_id,
     -- Another price that they agreed to, or were told of, for periods from a day on.
     r.starts_on AS rise_on, n.amount AS rise_amount, n.tax_included AS rise_tax_included,
@@ -311,6 +311,7 @@ func (q *Queries) LivingSubscriptions(ctx context.Context, arg LivingSubscriptio
 			&i.Subscription.VoucherID,
 			&i.Subscription.VoucherLeft,
 			&i.Subscription.EndingWhy,
+			&i.Subscription.Called,
 			&i.ProductName,
 			&i.Kind,
 			&i.ByHand,

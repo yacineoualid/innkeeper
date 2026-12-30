@@ -54,7 +54,9 @@ export function OneOldClient({
       aria-label={c.name}
       className="flex flex-col gap-4 rounded-md border border-line p-3 text-sm"
     >
-      {canManage && <Who client={c} meant={data.customers} onChange={again} />}
+      {canManage && c.word !== OldWord.MOVED && (
+        <Who client={c} meant={data.customers} onChange={again} />
+      )}
       {data.things.length === 0 ? (
         <p className="text-fg-muted">They have nothing any more.</p>
       ) : (

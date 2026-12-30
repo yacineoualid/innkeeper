@@ -4,6 +4,7 @@ package oldbilling
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"maps"
 	"net/mail"
@@ -13,12 +14,15 @@ import (
 	"strings"
 	"time"
 
+	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
 
 	"github.com/yacineoualid/innkeeper/internal/billing"
 	"github.com/yacineoualid/innkeeper/internal/migrate/whmcs"
 	"github.com/yacineoualid/innkeeper/internal/money"
+	"github.com/yacineoualid/innkeeper/internal/sales"
 	"github.com/yacineoualid/innkeeper/internal/sales/period"
+	"github.com/yacineoualid/innkeeper/internal/store/db"
 	"github.com/yacineoualid/innkeeper/internal/tax"
 )
 
@@ -31,6 +35,7 @@ const (
 	Changed Word = "changed"
 	Behind  Word = "behind" // it stays behind
 	Decide  Word = "decide" // somebody has to decide it
+	Moved   Word = "moved"  // it is here already, by a move
 )
 
 // Reason is why what comes in here is another sum than there.
@@ -78,6 +83,17 @@ type Here struct {
 	Tax func(tax.Buyer) func(byHand bool) tax.Decision
 	// Lead is how many days before a period it is billed.
 	Lead int
+	// Moved are the clients who came already (ADR-0071), and Became the products that somebody's became, by the keys of a
+	// Kind.
+	Moved  map[int64]Came
+	Became map[string]uuid.UUID
+}
+
+// Came is a client who is here.
+type Came struct {
+	// Customer is who they are; nil for one who is gone since.
+	Customer *uuid.UUID
+	At       time.Time
 }
 
 // Customer is somebody who is here already.
@@ -87,6 +103,12 @@ type Customer struct {
 	Emails []string // of the owners, in small letters
 	// Other says that they buy from another firm of the host.
 	Other bool
+	// Currency is the one in which they pay for what they have here; empty for nothing. Buyer is what their billing details
+	// say; nil for none.
+	Currency string
+	Buyer    *tax.Buyer
+	// Resells says that they are a reseller here.
+	Resells bool
 }
 
 // Project is a project of a customer, or of nobody.
@@ -96,6 +118,7 @@ type Project struct {
 	Customer *uuid.UUID
 	Domains  []string
 	Account  string // its name on the old server, if it came from one
+	Sold     bool   // it belongs to something that its customer has here
 }
 
 // Product is something that the firm sells here.
@@ -103,6 +126,8 @@ type Product struct {
 	ID   uuid.UUID
 	Name string
 	Kind string // hosting, extra, reselling, other or domain
+	// Plan is that of hosting, or the one for resellers.
+	Plan *uuid.UUID
 }
 
 // Plan is a plan for projects, or one for resellers.
@@ -212,6 +237,9 @@ type Client struct {
 
 	c       *whmcs.Client
 	nothing bool // they have nothing, owe nothing, and have no credit
+	// contracts are what they would pay for here, and from the things that these are for.
+	contracts []billing.Contract
+	from      []*Thing
 }
 
 // Thing is something that a client has.
@@ -235,8 +263,12 @@ type Thing struct {
 	Asks string
 
 	renewal *whmcs.Renewal
-	again   bool // WHMCS does not bill it, and Innkeeper would, from Next on
-	years   int  // for how many it is billed at a time there, if it is billed each year here
+	// besides says that it would make a reseller of somebody who is one by something else already. They go on paying for it.
+	besides bool
+	// ends is its last day, if somebody has cancelled it.
+	ends  *time.Time
+	again bool // WHMCS does not bill it, and Innkeeper would, from Next on
+	years int  // for how many it is billed at a time there, if it is billed each year here
 }
 
 // yearly is what WHMCS would bill for a year of it.
@@ -274,6 +306,7 @@ type looker struct {
 	byEmail   map[string][]*Customer
 	byDomain  map[string][]*Project
 	renewals  map[thing]*whmcs.Renewal
+	taken     map[uuid.UUID]int64 // customers whom a client became
 	out       *Result
 }
 
@@ -286,7 +319,7 @@ type thing struct {
 func Look(b *whmcs.Book, f *whmcs.Findings, h Here, a Answers) (*Result, error) {
 	l := &looker{
 		b: b, f: f, h: h, a: a, kinds: map[string]*Kind{}, customers: map[uuid.UUID]*Customer{}, projects: map[uuid.UUID]*Project{}, products: map[uuid.UUID]*Product{}, plans: map[uuid.UUID]*Plan{},
-		byEmail: map[string][]*Customer{}, byDomain: map[string][]*Project{}, renewals: map[thing]*whmcs.Renewal{}, out: &Result{Totals: map[string]*Total{}, Open: map[string]int{}},
+		byEmail: map[string][]*Customer{}, byDomain: map[string][]*Project{}, renewals: map[thing]*whmcs.Renewal{}, taken: map[uuid.UUID]int64{}, out: &Result{Totals: map[string]*Total{}, Open: map[string]int{}},
 	}
 	for i := range h.Customers {
 		c := &h.Customers[i]
@@ -307,6 +340,11 @@ func Look(b *whmcs.Book, f *whmcs.Findings, h Here, a Answers) (*Result, error) 
 	}
 	for i := range h.Plans {
 		l.plans[h.Plans[i].ID] = &h.Plans[i]
+	}
+	for n, x := range h.Moved {
+		if x.Customer != nil {
+			l.taken[*x.Customer] = n
+		}
 	}
 	all := b.Renewals()
 	for i := range all {
@@ -348,6 +386,23 @@ func (l *looker) clients() {
 			c.Sum = s
 		}
 	}
+	for _, c := range l.out.Clients {
+		if x, ok := l.h.Moved[c.Number]; ok {
+			c.Word, c.Customer, c.Text = Moved, x.Customer, "They came on "+inWords(x.At)+"."
+		}
+	}
+}
+
+// comes finds a client of whom something is to be worked out; nil for one who is gone, closed, or here already. over says that what
+// they have is over there.
+func (l *looker) comes(id int64) (c *Client, over bool) {
+	switch c = l.client(id); {
+	case c == nil || c.Status == closed:
+		return nil, true
+	case c.Word == Moved:
+		return nil, false
+	}
+	return c, false
 }
 
 func (l *looker) client(id int64) *Client {
@@ -379,6 +434,7 @@ func (l *looker) propose(k *Kind) {
 	} else {
 		k.Answer = l.likely(k)
 	}
+	k.Answer = l.became(k, k.Answer)
 	switch a := k.Answer; {
 	case a.Behind:
 		k.Word, k.Text = Behind, "It stays behind, with whoever has it."
@@ -396,6 +452,17 @@ func (l *looker) propose(k *Kind) {
 			k.Text = "It is for resellers. Which plan do they get here?"
 		}
 	}
+}
+
+// became says that what would be a new product is one that is there already: it was made for the first client who has it.
+func (l *looker) became(k *Kind, a ProductAnswer) ProductAnswer {
+	id, ok := l.h.Became[k.Key]
+	if plan := cmp.Or(a.Plan, a.Reseller); ok && (plan != nil || a.Other) && l.possible(k, ProductAnswer{Product: &id}) {
+		if has := l.products[id].Plan; plan == nil && has == nil || plan != nil && has != nil && *plan == *has {
+			return ProductAnswer{Product: &id}
+		}
+	}
+	return a
 }
 
 // fits says that a client's thing of this kind can become a product here of that one. What hosting has besides is another
@@ -426,6 +493,9 @@ func (l *looker) possible(k *Kind, a ProductAnswer) bool {
 // likely is a product with the same name, or a new one: with the plan that the module names, or the one that was made of
 // cPanel's package.
 func (l *looker) likely(k *Kind) ProductAnswer {
+	if id, ok := l.h.Became[k.Key]; ok && l.possible(k, ProductAnswer{Product: &id}) {
+		return ProductAnswer{Product: &id} // somebody who is here has it already
+	}
 	for i, p := range l.h.Products {
 		if strings.EqualFold(p.Name, k.Name) && k.Name != "" && k.fits(p.Kind) {
 			return ProductAnswer{Product: &l.h.Products[i].ID}
@@ -464,9 +534,12 @@ func goesOn(status string) bool {
 
 func (l *looker) services() {
 	for _, s := range l.b.Services {
-		c := l.client(s.Client)
-		if !goesOn(s.Status) || c == nil || c.Status == closed {
+		c, over := l.comes(s.Client)
+		if !goesOn(s.Status) || over {
 			l.out.Over++
+			continue
+		}
+		if c == nil {
 			continue
 		}
 		p := l.b.Products[s.Product]
@@ -481,6 +554,7 @@ func (l *looker) services() {
 		c.Things = append(c.Things, t)
 		l.price(t)
 		a := l.answer("service", s.ID)
+		gone := l.ending(t, s)
 		switch {
 		case a.Behind:
 			t.Word, t.Text = Behind, "It stays behind."
@@ -488,7 +562,11 @@ func (l *looker) services() {
 			t.Word, t.Text = Decide, "Nobody has accepted the order. Accept or refuse it in WHMCS."
 		case k.Word == Behind:
 			t.Word, t.Text = Behind, k.Name+" stays behind."
+		case gone:
+			t.Word, t.Text = Behind, "They have cancelled it, and it is over. End it in WHMCS."
 		case l.stuck(t, a):
+		case t.ends != nil:
+			t.Word, t.Text = Comes, "It ends on "+inWords(*t.ends)+", as they have cancelled it."
 		default:
 			t.Word, t.Text = Comes, ""
 			if s.Cycle == "Free Account" || s.Amount == 0 {
@@ -499,6 +577,21 @@ func (l *looker) services() {
 			l.project(c, t, a)
 		}
 	}
+}
+
+// ending is about a service that somebody has cancelled: it ends before the next day for which it would be billed. It reports whether that is
+// over.
+func (l *looker) ending(t *Thing, s *whmcs.Service) bool {
+	how := l.b.Ends[s.ID]
+	if how == "" {
+		return false
+	}
+	last := s.NextDue.AddDate(0, 0, -1)
+	if strings.HasPrefix(strings.ToLower(how), "immediate") || s.NextDue.IsZero() || last.Before(l.b.Day) {
+		return true
+	}
+	t.ends, t.Price, t.Next = &last, s.Amount, s.NextDue
+	return false
 }
 
 // price is what a thing costs, and from when on.
@@ -577,9 +670,13 @@ func (l *looker) addons() {
 		}
 	}
 	for _, x := range l.b.Addons {
-		c, s := l.client(x.Client), services[x.Service]
-		if !goesOn(x.Status) || c == nil || s == nil { // that of a closed client is not there either
+		c, over := l.comes(x.Client)
+		s := services[x.Service]
+		if !goesOn(x.Status) || over || c != nil && s == nil { // that of a closed client is not there either
 			l.out.Over++
+			continue
+		}
+		if c == nil {
 			continue
 		}
 		key := "addon:" + number(x.Catalogue)
@@ -604,6 +701,9 @@ func (l *looker) addons() {
 		case s.Status == "Pending":
 			t.Word, t.Text = Decide, "Nobody has accepted the order for its service."
 		case l.stuck(t, a):
+		case s.ends != nil:
+			t.ends, t.Price, t.Next = s.ends, x.Amount, x.NextDue
+			t.Word, t.Text = Comes, "It ends with its service."
 		default:
 			t.Word = Comes
 		}
@@ -612,9 +712,12 @@ func (l *looker) addons() {
 
 func (l *looker) domains() {
 	for _, d := range l.b.Domains {
-		c := l.client(d.Client)
-		if d.Status != "Active" && !strings.HasPrefix(d.Status, "Pending") && !strings.HasPrefix(d.Status, "Grace") && !strings.HasPrefix(d.Status, "Redemption") || c == nil || c.Status == closed {
+		c, over := l.comes(d.Client)
+		if d.Status != "Active" && !strings.HasPrefix(d.Status, "Pending") && !strings.HasPrefix(d.Status, "Grace") && !strings.HasPrefix(d.Status, "Redemption") || over {
 			l.out.Over++
+			continue
+		}
+		if c == nil {
 			continue
 		}
 		t := &Thing{What: "domain", Number: d.ID, Name: d.Name, Domain: d.Name, Status: d.Status, Cycle: cycleOfYears(d.Years), Since: d.Since, renewal: l.renewals[thing{"Domain", d.ID}]}
@@ -707,8 +810,8 @@ func cycleOfYears(n int64) string {
 func (l *looker) items() {
 	for _, i := range l.b.Items {
 		r := l.renewals[thing{"Item", i.ID}]
-		c := l.client(i.Client)
-		if r == nil || c == nil || c.Status == closed {
+		c, _ := l.comes(i.Client)
+		if r == nil || c == nil {
 			continue // it was billed
 		}
 		k := l.kind("item", func() *Kind { return &Kind{What: "item", Name: "Billable items"} })
@@ -767,6 +870,9 @@ func (l *looker) same(c *Client) (*uuid.UUID, string) {
 func (l *looker) who() {
 	owners := map[uuid.UUID][]*Client{}
 	for _, c := range l.out.Clients {
+		if c.Word == Moved {
+			continue
+		}
 		a := l.a.Clients[number(c.Number)]
 		has := slices.ContainsFunc(c.Things, func(t *Thing) bool { return t.Word != Behind })
 		id, how := l.same(c)
@@ -778,9 +884,16 @@ func (l *looker) who() {
 			c.Word, c.Text = Behind, "They have nothing, owe nothing, and have no credit."
 		case id != nil && l.customers[*id].Other:
 			c.Word, c.Text = Decide, l.customers[*id].Name+" buys from another firm of yours. Is this the same customer, or a new one?"
+		case id != nil && l.taken[*id] != 0:
+			c.Word, c.Text = Decide, fmt.Sprintf("Client %d became %s already. Say that this is a new customer, or another one.", l.taken[*id], l.customers[*id].Name)
+		case id != nil && l.customers[*id].Currency != "" && l.customers[*id].Currency != c.Currency:
+			c.Word, c.Text = Decide, fmt.Sprintf("%s pays in %s here, and in %s there. Say that this is a new customer, or another one.", l.customers[*id].Name, l.customers[*id].Currency, c.Currency)
 		case id != nil:
 			c.Word, c.Customer, c.Text = Comes, id, "They are "+l.customers[*id].Name+", who is here. "+how
 			owners[*id] = append(owners[*id], c)
+			if what := lacks(c.c); what != "" && l.customers[*id].Buyer == nil && l.pays(c) {
+				c.Word, c.Text = Decide, l.customers[*id].Name+" has no billing details here, and none can be taken from WHMCS, as "+what+". Correct that there, or enter them here."
+			}
 		case !a.New && len(l.byEmail[c.Email]) > 1:
 			c.Word, c.Text = Decide, "More than one customer has an owner with this email address. Which one is it?"
 		default:
@@ -788,7 +901,7 @@ func (l *looker) who() {
 			if _, err := mail.ParseAddress(c.Email); err != nil {
 				c.Word, c.Text = Decide, "Their email address is none, and nobody could sign in. Correct it in WHMCS."
 			} else if what := lacks(c.c); what != "" && l.pays(c) {
-				c.Word, c.Text = Decide, "No bill can be written to them, as "+what+" is missing. Complete their address in WHMCS."
+				c.Word, c.Text = Decide, "No bill can be written to them, as "+what+". Correct that in WHMCS."
 			}
 		}
 		if _, ok := money.CurrencyOf(c.Currency); !ok && c.Word != Behind {
@@ -810,10 +923,20 @@ func (l *looker) who() {
 		}
 	}
 	for _, c := range l.out.Clients {
+		resells := c.Customer != nil && l.customers[*c.Customer] != nil && l.customers[*c.Customer].Resells
 		for _, t := range c.Things {
-			// A project cannot be a customer's and another one's.
+			// Somebody is a reseller once here, with one plan.
+			if k := l.kinds[t.Kind]; k != nil && k.hosting && k.Type == resellerAccount && t.Word != Behind {
+				if t.besides = resells; resells && t.Word == Comes {
+					t.Word, t.Text = Changed, "They are a reseller by something else already. They go on paying for this one, and it adds nothing to their plan."
+				}
+				resells = true
+			}
+			// A project cannot be a customer's and another one's, nor belong to two products.
 			if t.Project != nil && t.Word != Decide {
-				if p := l.projects[*t.Project]; p.Customer != nil && (c.Customer == nil || *p.Customer != *c.Customer) {
+				if p := l.projects[*t.Project]; p.Sold && t.Word != Behind {
+					t.Word, t.Asks, t.Text = Decide, asksProject, "The project "+p.Name+" belongs to something that its customer has here already. Say which project it is, or none."
+				} else if p.Customer != nil && (c.Customer == nil || *p.Customer != *c.Customer) {
 					name := "somebody else"
 					if x := l.customers[*p.Customer]; x != nil {
 						name = x.Name
@@ -833,17 +956,40 @@ func (l *looker) who() {
 	}
 }
 
-// lacks is what a client's address needs for a bill, and does not have.
+// lacks is why no bill can be written to a client; empty if one can.
 func lacks(c *whmcs.Client) string {
 	switch {
 	case c.Address1 == "" && c.Address2 == "":
-		return "the street"
+		return "the street is missing"
 	case c.City == "":
-		return "the city"
+		return "the city is missing"
 	case !country.MatchString(c.Country):
-		return "the country"
+		return "the country is missing"
+	}
+	if _, err := details(c); err != nil {
+		var said *connect.Error
+		if errors.As(err, &said) {
+			return "their details cannot be taken: " + said.Message()
+		}
+		return "their details cannot be taken"
 	}
 	return ""
+}
+
+// details are a client's billing details, as they are here.
+func details(c *whmcs.Client) (db.Buyer, error) {
+	b := sales.BroughtBuyer{
+		Firm: c.Company != "" || c.TaxID != "", Name: c.Name(), Lines: []string{c.Address1, c.Address2}, Postcode: c.Postcode, City: c.City, Region: c.State, Country: c.Country, Email: c.Email,
+		TaxNumber: c.TaxID, Exempt: c.Exempt, Copies: c.Copies,
+	}
+	// WHMCS calls a language by its English name. In others than these, people get the one of the firm.
+	switch strings.ToLower(c.Language) {
+	case "german":
+		b.Language = "de"
+	case "english":
+		b.Language = "en"
+	}
+	return sales.BuyerOf(b)
 }
 
 var country = regexp.MustCompile(`^[A-Z]{2}$`)
@@ -856,6 +1002,9 @@ func (l *looker) pays(c *Client) bool {
 // buyer is what the tax office would know of a client. If WHMCS takes no tax from a firm with a number, we take its word for
 // the number, until the tax office was asked.
 func buyer(c *whmcs.Client) tax.Buyer {
+	if b, err := details(c); err == nil {
+		return sales.TaxBuyer(b)
+	}
 	return tax.Buyer{At: tax.Place{Country: c.Country, Region: c.State, Postcode: c.Postcode}, Firm: c.Company != "" || c.TaxID != "", Proven: c.Exempt && c.TaxID != ""}
 }
 
@@ -863,17 +1012,17 @@ func buyer(c *whmcs.Client) tax.Buyer {
 func (l *looker) money() error {
 	of := map[thing]*Thing{} // what is billed here
 	for _, c := range l.out.Clients {
-		if c.Word == Behind {
+		if c.Word == Behind || c.Word == Moved {
 			continue
 		}
-		contracts, from, err := l.contracts(c)
-		if err != nil {
+		var err error
+		if c.contracts, c.from, err = l.contracts(c); err != nil {
 			return err
 		}
-		for _, t := range from {
+		for _, t := range c.from {
 			of[thing{t.renewal.Kind, t.renewal.ID}] = t
 		}
-		if err := l.reckon(c, contracts, from); err != nil {
+		if err := l.reckon(c, c.contracts, c.from); err != nil {
 			return err
 		}
 	}
@@ -887,6 +1036,9 @@ func (l *looker) money() error {
 			return t.yearly(), true
 		})
 		for _, c := range l.out.Clients {
+			if c.Word == Moved {
+				continue
+			}
 			var there, parts whmcs.Amount
 			for _, x := range counted[c.Number] {
 				there += x.Gross
@@ -905,7 +1057,7 @@ func (l *looker) money() error {
 		}
 	}
 	for _, c := range l.out.Clients {
-		if c.Word == Behind && c.Sum.Owed == 0 && c.Sum.Credit == 0 && c.Sum.Year == 0 && c.Sum.Held == 0 {
+		if c.Word == Moved || c.Word == Behind && c.Sum.Owed == 0 && c.Sum.Credit == 0 && c.Sum.Year == 0 && c.Sum.Held == 0 {
 			continue
 		}
 		t := l.out.Totals[c.Currency]
@@ -1017,7 +1169,11 @@ func (l *looker) reckon(c *Client, contracts []billing.Contract, from []*Thing) 
 		}
 		return nil
 	}
-	decide := l.h.Tax(buyer(c.c))
+	who := buyer(c.c)
+	if c.Customer != nil && l.customers[*c.Customer].Buyer != nil {
+		who = *l.customers[*c.Customer].Buyer
+	}
+	decide := l.h.Tax(who)
 	bills, err := billing.Foresee(contracts, decide, l.b.Day, l.b.Until(), l.h.Lead)
 	if err != nil {
 		return fmt.Errorf("the bills of client %d: %w", c.Number, err)

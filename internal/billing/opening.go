@@ -6,13 +6,16 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/encoding/protojson"
 
 	"github.com/yacineoualid/innkeeper/internal/billing/paper"
+	"github.com/yacineoualid/innkeeper/internal/hosting/suspend"
 	"github.com/yacineoualid/innkeeper/internal/ledger"
 	"github.com/yacineoualid/innkeeper/internal/money"
 	"github.com/yacineoualid/innkeeper/internal/sales/period"
@@ -194,7 +197,7 @@ func (s *Service) TakeOpeningsBack(ctx context.Context, q *db.Queries, customer,
 		switch {
 		case since.IsZero() || r.CreatedAt.Before(since):
 			continue // it was here before, or is taken back already
-		case r.CreatedAt.After(since):
+		case !strings.HasPrefix(r.Key, "opening:") && !strings.HasPrefix(r.Key, "apply:opening:"):
 			return errMoved
 		}
 		m := of[r.ID]
@@ -211,6 +214,26 @@ func (s *Service) TakeOpeningsBack(ctx context.Context, q *db.Queries, customer,
 		}
 	}
 	return nil
+}
+
+// StoppedFor has a project stay suspended that somebody else has suspended because this bill is not paid: it goes on once it is.
+// Nobody is written to. The customer and the project are held.
+func (s *Service) StoppedFor(ctx context.Context, tx pgx.Tx, q *db.Queries, invoice, project uuid.UUID, now time.Time) error {
+	i, err := q.GetInvoice(ctx, invoice)
+	if err != nil {
+		return err
+	}
+	seller, set, err := sellerWith(ctx, q, i.SellerID, now)
+	if err != nil {
+		return err
+	}
+	if _, err := s.cfg.Suspend(ctx, tx, q, project, suspend.Unpaid, paper.UnpaidReason(i.Language, *i.Number), nil, now); err != nil {
+		return err
+	}
+	if err := q.AddLateProject(ctx, db.AddLateProjectParams{InvoiceID: i.ID, AccountID: project}); err != nil {
+		return err
+	}
+	return q.StoppedBefore(ctx, db.StoppedBeforeParams{InvoiceID: i.ID, Today: dayOf(set, seller, now)})
 }
 
 // AccountOf is what a customer owes and what credit they have with a seller, in a currency.

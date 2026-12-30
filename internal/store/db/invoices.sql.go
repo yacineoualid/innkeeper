@@ -711,6 +711,8 @@ WHERE ($1::uuid IS NULL OR i.seller_id = $1)
     AND ($3::uuid IS NULL OR i.id = $3)
     AND ($4::uuid IS NULL OR i.corrects_id = $4)
     AND ($5::boolean OR i.number IS NOT NULL)
+    -- What was open when somebody came, and went back again, is nobody's any more.
+    AND ($3 IS NOT NULL OR i.kind <> 'opening' OR NOT EXISTS (SELECT 1 FROM ledger_movements m JOIN ledger_movements u ON u.undoes_id = m.id WHERE m.key = 'opening:' || i.id::text))
     AND ($6::text = '' OR i.number ILIKE '%' || $6 || '%' OR o.name ILIKE '%' || $6 || '%')
     AND ($7::text = ''
         OR $7 = 'draft' AND i.number IS NULL

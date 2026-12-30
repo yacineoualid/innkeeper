@@ -103,6 +103,9 @@ func (s *Service) subscriptions(ctx context.Context, q *db.Queries, customer, id
 		if r.DomainName != "" {
 			name = DomainName(r.DomainName)
 		}
+		if r.Subscription.Called != "" {
+			name = r.Subscription.Called
+		}
 		m := &salesv1.Subscription{
 			Id: r.Subscription.ID.String(), ProductName: name, ProductDescription: in.Description(r.Product.ID, r.Product.Description), Kind: valueOf(kinds, r.Product.Kind),
 			PlanName: r.PlanName, ResellerPlanName: r.ResellerPlanName, Extras: more[r.Product.ID].Messages(), StartedAt: timestamppb.New(r.Subscription.StartedAt),

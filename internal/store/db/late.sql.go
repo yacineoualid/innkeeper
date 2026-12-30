@@ -916,6 +916,22 @@ func (q *Queries) SaveRemoval(ctx context.Context, arg SaveRemovalParams) error 
 	return err
 }
 
+const stoppedBefore = `-- name: StoppedBefore :exec
+INSERT INTO late_bills (invoice_id, suspended_on) VALUES ($1, $2::date)
+ON CONFLICT (invoice_id) DO UPDATE SET suspended_on = $2::date, more_until = NULL, more_why = '', more_by = NULL
+`
+
+type StoppedBeforeParams struct {
+	InvoiceID uuid.UUID
+	Today     time.Time
+}
+
+// Its projects are suspended for it already, by another program from which the customer comes.
+func (q *Queries) StoppedBefore(ctx context.Context, arg StoppedBeforeParams) error {
+	_, err := q.db.Exec(ctx, stoppedBefore, arg.InvoiceID, arg.Today)
+	return err
+}
+
 const suspendedForBill = `-- name: SuspendedForBill :exec
 UPDATE late_bills SET suspended_on = $1::date WHERE invoice_id = $2
 `

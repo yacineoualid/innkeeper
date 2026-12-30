@@ -20,7 +20,7 @@ WHERE p.seller_id = @seller_id AND s.ended_at IS NULL AND s.ends_on < @today::da
 
 -- name: ListEndings :many
 -- What ends, the next one first.
-SELECT sqlc.embed(s), (CASE WHEN d.name IS NULL THEN p.name ELSE 'Domain ' || d.name END)::text AS product_name, o.name AS customer_name, coalesce(a.name, '')::text AS project_name, coalesce(u.name, '')::text AS by_name,
+SELECT sqlc.embed(s), (CASE WHEN s.called <> '' THEN s.called WHEN d.name IS NULL THEN p.name ELSE 'Domain ' || d.name END)::text AS product_name, o.name AS customer_name, coalesce(a.name, '')::text AS project_name, coalesce(u.name, '')::text AS by_name,
     coalesce((SELECT n.name FROM product_prices c JOIN products n ON n.id = c.product_id WHERE c.id = s.becomes_price_id), '')::text AS becomes
 FROM subscriptions s
 JOIN products p ON p.id = s.product_id

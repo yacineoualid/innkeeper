@@ -659,6 +659,40 @@ func (s *Service) Set(ctx context.Context, tx pgx.Tx, q *db.Queries, user uuid.U
 	return WithRoom(ctx, q, of, func() error { return s.set(ctx, tx, q, user, ip, project, plan, p.Name, own, now) })
 }
 
+// Had is the plan of a project, and the limits of its own, at one time.
+type Had struct {
+	Plan *uuid.UUID `json:"plan,omitempty"`
+	Own  Limits     `json:"own,omitempty"`
+}
+
+// HadNow is what a project has now, to give it back later.
+func HadNow(ctx context.Context, q *db.Queries, a db.HostingAccount) (Had, error) {
+	all, err := limitsOf(ctx, q, []uuid.UUID{a.ID})
+	if err != nil {
+		return Had{}, err
+	}
+	l, out := all[a.ID], Had{Plan: a.PlanID, Own: Limits{}}
+	for k, most := range l.base {
+		if l.own[k] {
+			out.Own[k] = most
+		}
+	}
+	return out, nil
+}
+
+// GiveBack gives a project the plan and the limits that it had. If that plan is gone, it keeps those that it has.
+func (s *Service) GiveBack(ctx context.Context, tx pgx.Tx, q *db.Queries, user uuid.UUID, ip netip.Addr, project uuid.UUID, had Had, now time.Time) error {
+	if had.Plan != nil {
+		if _, _, err := OfPlan(ctx, q, *had.Plan); err != nil {
+			if errors.Is(err, ErrNoPlan) {
+				return Detach(ctx, q, project)
+			}
+			return err
+		}
+	}
+	return s.Set(ctx, tx, q, user, ip, project, had.Plan, had.Own, now)
+}
+
 // said are the exceptions from a plan, so that what is left out is not taken for no limit.
 func (l Limits) said() Limits {
 	out := maps.Clone(l)

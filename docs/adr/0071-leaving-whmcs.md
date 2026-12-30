@@ -36,7 +36,7 @@ Bills, charges, reminders and suspensions there come from [a job that runs every
 ### Each client in one step
 
 1. **There is no big import.** Each client comes in a step of their own, which is done as a whole or not at all: who they are, their projects, their contracts, what is open, their credit, their card, their old bills. It is one transaction of the database.
-2. **Each step looks at itself before it ends.** With what then stands in the database, and not with what was planned, Innkeeper works out what this customer owes, what credit they have, and what is billed in the coming year, with the code that writes the bills. **If one of the three is not what the try has said, to the cent, the step is undone**, and the client is listed with the difference.
+2. **Each step looks at itself before it ends.** With what then stands in the database, and not with what was planned, Innkeeper works out what this customer owes, what credit they have, and what is billed in the coming year, with the code that writes the bills. **If one of the three is not what the try has said, to the cent, the step is undone**, and the client is listed with the difference. (What WHMCS calls *Collections* or *Payment Pending* is not among what they owe: it stays there until somebody says what came of it.)
 3. **What was done is written down**, by the numbers of WHMCS: client 12 is this customer, service 4711 is that contract. So a move that broke off goes on, and doing it again makes nothing twice. Unlike the try, this stays: the old bills lead there, and the old addresses.
 4. **The host says who comes**: first one, whom they know, then ten, then all. It runs in the background, can be stopped, and nobody else is kept waiting.
 5. **Nobody hears of it.** No customer gets an email because of the move. Programs and webhooks of the host hear of each new customer and contract as always.
@@ -56,7 +56,7 @@ Bills, charges, reminders and suspensions there come from [a job that runs every
 ### Contracts
 
 8. **A contract has the price and the day that the service has there.** It is paid up to the day before the next due date, and began when it began there. So for consumers the first term does not begin anew, and nobody pays a fee for setting up. The product's price in the shop is one thing, and what this customer pays is another ([ADR-0045](0045-products-prices-and-the-seller.md), decision 14).
-9. **What the try proposes and we cannot do is mended there**, and not on the day. A domain that was billed for two or three years at a time is billed each year, for its part of the price. Something that is billed once, on a day to come, is a question. (While building it: no question is needed. A contract for that day gets its bill some days before it, as all others do.) An addon never becomes one of our extras for a project by itself, as these are another thing.
+9. **What the try proposes and we cannot do is mended there**, and not on the day. A domain that was billed for two or three years at a time is billed each year, for its part of the price. Something that is billed once, on a day to come, is a question. (While building it: no question is needed. A contract for that day gets its bill some days before it, as all others do.) An addon never becomes one of our extras for a project by itself, as these are another thing. (Two more while building it: somebody is a reseller only once here, so whoever has two such accounts there goes on paying for both, and the second one adds nothing to their plan. What somebody has cancelled comes with its last day.)
 10. **The project is taken from WHMCS.** What the [module](0065-behind-whmcs.md) has suspended for a bill that is not paid stays suspended for that bill here, and goes on once it is paid. From then on, the module's program can do nothing with it any more.
 
 ### The first bills
@@ -117,7 +117,7 @@ Bills, charges, reminders and suspensions there come from [a job that runs every
 
 ## How
 
-- **`internal/oldbilling`** gets the move: `Carry` for one client, the list of what is ready, the way back. The tables `old_moves` (a firm's day), `old_moved` (a thing there, and what it is here) and `old_bills` (to read).
+- **`internal/oldbilling`** gets the move: `Carry` for one client, the list of what is ready, the way back. The tables `old_moves` (a firm's day), `old_clients` (who came, waits, or went back), `old_moved` (a thing there, and what it is here), `old_products`, and `old_bills` (to read).
 - **`internal/sales`** gets `Bring`: a contract with a price that need not be on offer, and paid up to a day. **`internal/billing`** gets the opening: the kind of paper `opening`, the account and the movement with that name, and the look at a customer's year from what is in the database. Every query about bills says whether it means these as well, and a test reads them all.
 - **`internal/domains`** splits what it does to give a domain: first ask the registrar, then write, so that the second half fits into the client's step.
 - **The last dump** is read by the same process as the try, which also returns the bills with their lines. Its command in the guide gets one more table, for the addresses to which copies of bills go.

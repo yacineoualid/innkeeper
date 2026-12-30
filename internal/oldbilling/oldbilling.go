@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 // Package oldbilling reads the database of another billing program, and says what would become of it here (ADR-0070).
-// It changes nothing: it is a try. WHMCS is the only program that it reads.
+// It changes nothing: it is a try. Then it has the clients come, one after the other (ADR-0071). WHMCS is the only program that
+// it reads.
 package oldbilling
 
 import (
@@ -27,7 +28,10 @@ import (
 	oldbillingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/oldbilling/v1"
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/oldbilling/v1/oldbillingv1connect"
 	"github.com/yacineoualid/innkeeper/internal/audit"
+	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/billing"
 	"github.com/yacineoualid/innkeeper/internal/inside"
+	"github.com/yacineoualid/innkeeper/internal/sales"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
 	"github.com/yacineoualid/innkeeper/internal/secrets"
 	"github.com/yacineoualid/innkeeper/internal/sellers"
@@ -69,6 +73,13 @@ type Config struct {
 	Reach func(to netip.AddrPort, private bool) error
 	Trust *tls.Config
 	Pause time.Duration
+
+	// Sales, Billing, Move and Suspend do what the step of a client consists of (ADR-0071). Move gives a project to a customer, as
+	// customers.Service.Move does, and Suspend a project a reason to stand still, or takes it away.
+	Sales   *sales.Service
+	Billing *billing.Service
+	Move    func(ctx context.Context, tx pgx.Tx, q *db.Queries, by *auth.Principal, project uuid.UUID, to *db.Organization) error
+	Suspend sales.Suspend
 }
 
 // Service answers the methods of the contract innkeeper.oldbilling.v1.
@@ -77,8 +88,8 @@ type Service struct {
 	cfg   Config
 	log   *slog.Logger
 	wake  chan struct{}
-	// wakeAsking is the same for RunAsking.
-	wakeAsking chan struct{}
+	// wakeAsking is the same for RunAsking, and wakeMoving for RunMoving.
+	wakeAsking, wakeMoving chan struct{}
 	// files is held by whoever touches a dump.
 	files sync.Mutex
 	// last is what was unpacked last: a page asks for several things at once.
@@ -109,7 +120,7 @@ func New(st *store.Store, cfg Config, log *slog.Logger) *Service {
 	if cfg.Pause == 0 {
 		cfg.Pause = 2 * time.Second
 	}
-	return &Service{store: st, cfg: cfg, log: log, wake: make(chan struct{}, 1), wakeAsking: make(chan struct{}, 1)}
+	return &Service{store: st, cfg: cfg, log: log, wake: make(chan struct{}, 1), wakeAsking: make(chan struct{}, 1), wakeMoving: make(chan struct{}, 1)}
 }
 
 // Register adds the service to the web API's server.

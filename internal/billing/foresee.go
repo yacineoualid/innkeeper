@@ -3,6 +3,7 @@
 package billing
 
 import (
+	"context"
 	"slices"
 	"time"
 
@@ -52,6 +53,50 @@ func Foresee(contracts []Contract, decide func(byHand bool) tax.Decision, today,
 			ProductPrice: db.ProductPrice{Period: string(c.Period), Amount: c.Price.Units(), Currency: c.Price.Currency(), TaxIncluded: c.TaxIncluded},
 		}
 	}
+	return foresee(subs, at, decide, today, until, lead)
+}
+
+// YearOf is what will be billed for some contracts of a customer from a day on until another one, by what is in the database:
+// for those that somebody has just brought along (ADR-0071). Without taxes that only the payment service knows.
+func YearOf(ctx context.Context, q *db.Queries, customer uuid.UUID, of []uuid.UUID, today, until, now time.Time) (map[string]money.Amount, error) {
+	deal, set, _, err := readDeal(ctx, q, customer, now)
+	if err != nil {
+		return nil, err
+	}
+	all, err := q.LivingSubscriptions(ctx, db.LivingSubscriptionsParams{CustomerID: &customer, SellerID: &deal.Seller.ID})
+	if err != nil {
+		return nil, err
+	}
+	at := map[uuid.UUID]int{}
+	var subs []db.LivingSubscriptionsRow
+	for _, r := range all {
+		if !slices.Contains(of, r.Subscription.ID) {
+			continue
+		}
+		// As if everybody paid on time, and a registrar were asked on the last day.
+		r.Unpaid, r.Kind, r.DomainEnds = false, "other", nil
+		at[r.Subscription.ID] = len(subs)
+		subs = append(subs, r)
+	}
+	bills, err := foresee(subs, at, deal.Tax, today, until, set.lead)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]money.Amount{}
+	for _, b := range bills {
+		currency := b.Total.Gross.Currency()
+		sum, ok := out[currency]
+		if !ok {
+			sum = amount(0, currency)
+		}
+		if out[currency], err = sum.Add(b.Total.Gross); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+func foresee(subs []db.LivingSubscriptionsRow, at map[uuid.UUID]int, decide func(byHand bool) tax.Decision, today, until time.Time, lead int) ([]Foreseen, error) {
 	items, _, err := comes(subs, today, until, lead, "")
 	if err != nil {
 		return nil, err

@@ -3,6 +3,7 @@
 package oldbilling
 
 import (
+	"cmp"
 	"context"
 	"time"
 
@@ -19,20 +20,25 @@ const usualLead = 14
 
 // here reads what is in Innkeeper already, for a firm of the host.
 func here(ctx context.Context, q *db.Queries, seller db.Seller, b *whmcs.Book, now time.Time) (Here, error) {
-	out := Here{Packages: map[string]uuid.UUID{}, Clients: map[string]uuid.UUID{}, Services: map[string]uuid.UUID{}, Domains: map[string]uuid.UUID{}, Accounts: map[string]time.Time{}, Endings: map[string]bool{}, Lead: usualLead}
+	out := Here{Packages: map[string]uuid.UUID{}, Clients: map[string]uuid.UUID{}, Services: map[string]uuid.UUID{}, Domains: map[string]uuid.UUID{}, Accounts: map[string]time.Time{}, Endings: map[string]bool{}, Lead: usualLead, Moved: map[int64]Came{}, Became: map[string]uuid.UUID{}}
 	customers, err := q.OldBillingCustomers(ctx, seller.ID)
 	if err != nil {
 		return out, err
 	}
 	for _, c := range customers {
-		out.Customers = append(out.Customers, Customer{ID: c.ID, Name: c.Name, Emails: c.Emails, Other: !c.Theirs})
+		x := Customer{ID: c.ID, Name: c.Name, Emails: c.Emails, Other: !c.Theirs, Currency: c.Currency, Resells: c.Resells}
+		if c.Country != nil {
+			who := sales.TaxBuyer(db.Buyer{Country: *c.Country, Region: *c.Region, Postcode: *c.Postcode, Firm: c.Firm.Bool, TaxNumber: *c.TaxNumber, NumberState: *c.NumberState})
+			x.Buyer = &who
+		}
+		out.Customers = append(out.Customers, x)
 	}
 	projects, err := q.OldBillingProjects(ctx)
 	if err != nil {
 		return out, err
 	}
 	for _, p := range projects {
-		out.Projects = append(out.Projects, Project{ID: p.ID, Name: p.Name, Customer: p.CustomerID, Domains: p.Domains, Account: p.Account})
+		out.Projects = append(out.Projects, Project{ID: p.ID, Name: p.Name, Customer: p.CustomerID, Domains: p.Domains, Account: p.Account, Sold: p.Sold})
 	}
 	if err := made(ctx, q, b, &out); err != nil {
 		return out, err
@@ -42,7 +48,7 @@ func here(ctx context.Context, q *db.Queries, seller db.Seller, b *whmcs.Book, n
 		return out, err
 	}
 	for _, p := range products {
-		out.Products = append(out.Products, Product{ID: p.ID, Name: p.Name, Kind: p.Kind})
+		out.Products = append(out.Products, Product{ID: p.ID, Name: p.Name, Kind: p.Kind, Plan: cmp.Or(p.PlanID, p.ResellerPlanID)})
 	}
 	plans, err := q.OldBillingPlans(ctx)
 	if err != nil {
@@ -85,6 +91,20 @@ func here(ctx context.Context, q *db.Queries, seller db.Seller, b *whmcs.Book, n
 	}
 	for _, name := range endings {
 		out.Endings[name] = true
+	}
+	clients, err := q.OldClientsHere(ctx, seller.ID)
+	if err != nil {
+		return out, err
+	}
+	for _, c := range clients {
+		out.Moved[c.Client] = Came{Customer: c.CustomerID, At: c.CameAt}
+	}
+	became, err := q.ListOldProducts(ctx, seller.ID)
+	if err != nil {
+		return out, err
+	}
+	for _, p := range became {
+		out.Became[p.Key] = p.ProductID
 	}
 	taxed, err := sales.TaxationOf(ctx, q, seller, now)
 	if err != nil {
