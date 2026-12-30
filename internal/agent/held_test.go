@@ -28,6 +28,38 @@ func heldAlice(uid uint32, held bool) *agentv1.DesiredObject {
 	}}}
 }
 
+// TestReleasedMeanwhile: to set a site up takes seconds. If its project's data comes in just these, the site is not there
+// yet, and nobody has suspended it.
+func TestReleasedMeanwhile(t *testing.T) {
+	for want, rest := range map[string]func(a *agentv1.AccountSpec, is bool){
+		"Restoring": func(a *agentv1.AccountSpec, is bool) { a.Held = is },
+		"Suspended": func(a *agentv1.AccountSpec, is bool) { a.Suspended = is },
+	} {
+		root := t.TempDir()
+		if err := os.MkdirAll(filepath.Join(root, "home/alice"), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		users := newFakeUsers(root)
+		users.groups[account.WebGroup] = Group{Name: account.WebGroup, GID: 990}
+		alice := heldAlice(100000, false)
+		rest(alice.GetAccount(), true)
+		web := &fakeWeb{during: func() { rest(alice.GetAccount(), false) }}
+		s := &sites{edge: &fakeSiteEdge{}, web: web, users: users, root: root, fchown: func(int, int, int) error { return nil }}
+		blog := siteObject("alice", "blog", 100000, false, &agentv1.SiteDomain{Name: "example.com"})
+		blog.GetSite().Kind, blog.GetSite().Php = site.KindPHP, &agentv1.PhpSpec{Version: "8.4", MemoryLimitMib: 128, UploadMaxMib: 8, MaxExecutionSeconds: 30}
+		s.useDesired(func(kind string) []*agentv1.DesiredObject {
+			return map[string][]*agentv1.DesiredObject{account.Kind: {alice}, site.Kind: {blog}}[kind]
+		})
+		if r := s.Apply(t.Context(), blog); r.State != agentv1.ObjectState_OBJECT_STATE_DEGRADED || r.Reason != want || strings.Contains(r.Message, "suspended") != (want == "Suspended") {
+			t.Errorf("%s: %+v", want, r)
+		}
+		web.during = nil
+		if r := s.Apply(t.Context(), blog); r.State != agentv1.ObjectState_OBJECT_STATE_READY {
+			t.Errorf("%s, looked at again: %+v", want, r)
+		}
+	}
+}
+
 // TestHeldSites: a held project's sites are closed, its PHP is not set up, and
 // no page is put where its files will come.
 func TestHeldSites(t *testing.T) {

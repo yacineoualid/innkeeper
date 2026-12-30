@@ -243,12 +243,13 @@ func (p *processes) path(name string) string { return filepath.Join(p.root, name
 // Apply sets a process up and has it run; one of a held or suspended project does not
 // run.
 func (p *processes) Apply(ctx context.Context, obj *agentv1.DesiredObject) Result {
-	if !restingAccounts(p.objects)[obj.GetProcess().GetAccount()] {
+	why := whyResting(p.objects, obj.GetProcess().GetAccount())
+	if why == "" {
 		return p.apply(ctx, obj)
 	}
 	obj = proto.CloneOf(obj)
 	obj.GetProcess().Stopped = true
-	return whileResting(p.apply(ctx, obj), p.objects, obj.GetProcess().GetAccount())
+	return whileResting(p.apply(ctx, obj), why)
 }
 
 func (p *processes) apply(ctx context.Context, obj *agentv1.DesiredObject) Result {
