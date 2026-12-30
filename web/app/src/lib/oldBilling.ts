@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { type Timestamp, timestampDate } from "@bufbuild/protobuf/wkt";
 import {
+  OldCard,
   OldChoiceKind,
   OldOddKind,
   type OldProduct,
@@ -11,6 +13,7 @@ import {
   OldWord,
 } from "@innkeeper/api";
 import type { Tone } from "@innkeeper/ui";
+import { formatDay } from "./format.ts";
 
 /** An amount as another billing program has it, such as "11.90", in words of the reader's. */
 export function oldAmount(text: string, currency: string, locale?: string): string {
@@ -23,6 +26,11 @@ export function oldAmount(text: string, currency: string, locale?: string): stri
   } catch {
     return `${text} ${currency}`.trim(); // no currency that anybody knows
   }
+}
+
+/** A day of the other program's, which is the same one wherever the reader is. */
+export function oldDay(t: Timestamp): string {
+  return formatDay(timestampDate(t).toISOString().slice(0, 10));
 }
 
 /** The same with a plus before what is more. */
@@ -53,6 +61,17 @@ export const oldWords: Record<OldWord, { label: string; tone: Tone }> = {
   [OldWord.BEHIND]: { label: "Stays behind", tone: "neutral" },
   [OldWord.DECIDE]: { label: "To decide", tone: "warning" },
   [OldWord.MOVED]: { label: "Is here", tone: "success" },
+};
+
+/** What became of somebody's card, in a few words; empty as long as nobody has asked. */
+export const oldCards: Record<OldCard, string> = {
+  [OldCard.UNSPECIFIED]: "",
+  [OldCard.KEPT]: "pays with their card",
+  [OldCard.THERE]: "had another way to pay here",
+  [OldCard.NONE]: "has saved no card",
+  [OldCard.ELSEWHERE]: "their card is at another service",
+  [OldCard.GONE]: "their card is gone or has run out",
+  [OldCard.TAKEN]: "another customer pays with their card",
 };
 
 /** Why the bills of a year are another sum here. */

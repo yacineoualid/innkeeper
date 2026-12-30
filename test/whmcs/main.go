@@ -76,15 +76,40 @@ func host(args []string) (*whmcstest.Host, error) {
 	if err != nil || clients < 10 {
 		return nil, errors.New("ten clients are the least")
 	}
-	h := whmcstest.MakeUp(rand.New(rand.NewSource(day.Unix())), "9.0.11", day, clients) //nolint:gosec // made up
-	for i := range h.Services {
-		s := &h.Services[i]
-		if c := &h.Clients[s.Client-1]; s.Status == "Active" && s.Product == 1 && s.Cycle == "Monthly" && c.Status == "Active" {
-			s.User, s.Domain, c.Email = args[2], args[3], args[4]
+	// Each day has another host. In some of them, nobody is like the one who is looked for.
+	for n := range int64(100) {
+		h := whmcstest.MakeUp(rand.New(rand.NewSource(day.Unix()+n)), "9.0.11", day, clients) //nolint:gosec // made up
+		if s := simple(h); s != nil {
+			s.User, s.Domain, h.Clients[s.Client-1].Email = args[2], args[3], args[4]
 			return h, nil
 		}
 	}
-	return nil, errors.New("nobody has the first product")
+	return nil, errors.New("nobody has only the first product, and a bill that is open")
+}
+
+// simple finds the service of a client who has the first product for each month and nothing else, pays in euros, and has a
+// bill that is open.
+func simple(h *whmcstest.Host) *whmcstest.Service {
+	has := map[int]int{}
+	for _, s := range h.Services {
+		has[s.Client]++
+	}
+	for _, x := range h.Extras {
+		has[x.Client]++
+	}
+	for _, d := range h.Domains {
+		has[d.Client]++
+	}
+	for _, i := range h.Items {
+		has[i.Client]++
+	}
+	for i := range h.Services {
+		s := &h.Services[i]
+		if c := h.Clients[s.Client-1]; s.Status == "Active" && s.Product == 1 && s.Cycle == "Monthly" && c.Status == "Active" && c.Currency == 1 && c.Credit == 0 && has[c.ID] == 1 && h.Owed(c.ID) > 0 {
+			return s
+		}
+	}
+	return nil
 }
 
 func hostile(w io.Writer) error {

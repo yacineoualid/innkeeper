@@ -262,9 +262,16 @@ func (s *Service) ListOldClients(ctx context.Context, req *oldbillingv1.ListOldC
 	if len(search) > longestSearch {
 		return nil, form.Invalid("search for something shorter")
 	}
-	v, err := s.look(ctx, s.store.Queries())
+	q := s.store.Queries()
+	v, err := s.look(ctx, q)
 	if err != nil {
 		return nil, s.fail(ctx, "list another program's clients", err)
+	}
+	var ready map[int64]bool
+	if req.GetShown() == oldbillingv1.OldClientsShown_OLD_CLIENTS_SHOWN_READY {
+		if ready, err = v.ready(ctx, q); err != nil {
+			return nil, s.fail(ctx, "list another program's clients", err)
+		}
 	}
 	out := &oldbillingv1.ListOldClientsResponse{}
 	for _, c := range v.result.Clients {
@@ -281,6 +288,10 @@ func (s *Service) ListOldClients(ctx context.Context, req *oldbillingv1.ListOldC
 			if c.Word != Behind {
 				continue
 			}
+		case oldbillingv1.OldClientsShown_OLD_CLIENTS_SHOWN_READY:
+			if !ready[c.Number] {
+				continue
+			}
 		case oldbillingv1.OldClientsShown_OLD_CLIENTS_SHOWN_UNSPECIFIED:
 		}
 		if req.GetReason() != oldbillingv1.OldReason_OLD_REASON_UNSPECIFIED && !slices.ContainsFunc(Sorted(c.By), func(r Reason) bool { return becauses[r] == req.GetReason() }) || !c.fits(search) {
@@ -295,6 +306,21 @@ func (s *Service) ListOldClients(ctx context.Context, req *oldbillingv1.ListOldC
 			continue
 		}
 		out.Clients = append(out.Clients, v.client(c))
+	}
+	return out, nil
+}
+
+// ready are the numbers of those who can come now, and have not been asked to yet.
+func (v *view) ready(ctx context.Context, q *db.Queries) (map[int64]bool, error) {
+	coming, err := q.OldClientsOnTheWay(ctx, v.row.SellerID)
+	if err != nil {
+		return nil, err
+	}
+	out, kinds := map[int64]bool{}, v.kinds()
+	for _, c := range v.result.Clients {
+		if c.unready(kinds) == "" && !slices.Contains(coming, c.Number) {
+			out[c.Number] = true
+		}
 	}
 	return out, nil
 }
@@ -340,7 +366,7 @@ func (s *Service) ReadOldClient(ctx context.Context, req *oldbillingv1.ReadOldCl
 			m.ProjectId, m.ProjectName = t.Project.String(), names[*t.Project]
 		}
 		if t.Asks == asksProject {
-			m.Projects = v.meant(t)
+			m.Projects = v.meant(c, t)
 		}
 		out.Things = append(out.Things, m)
 	}
@@ -348,8 +374,9 @@ func (s *Service) ReadOldClient(ctx context.Context, req *oldbillingv1.ReadOldCl
 	return out, nil
 }
 
-// meant are projects that could belong to a service: those with its domain or its name first, and then those of nobody.
-func (v *view) meant(t *Thing) []*oldbillingv1.OldMeant {
+// meant are projects that could belong to a service of a client: those with its domain or its name first, then those of the customer who they
+// are here, and then those of nobody. What was sold here already is not among them.
+func (v *view) meant(c *Client, t *Thing) []*oldbillingv1.OldMeant {
 	type found struct {
 		p    Project
 		rank int
@@ -357,12 +384,15 @@ func (v *view) meant(t *Thing) []*oldbillingv1.OldMeant {
 	var all []found
 	for _, p := range v.here.Projects {
 		switch {
+		case p.Sold:
 		case t.Domain != "" && slices.Contains(p.Domains, t.Domain):
 			all = append(all, found{p, 0})
 		case t.User != "" && (p.Name == t.User || p.Account == t.User):
 			all = append(all, found{p, 1})
-		case p.Customer == nil:
+		case p.Customer != nil && c.Customer != nil && *p.Customer == *c.Customer:
 			all = append(all, found{p, 2})
+		case p.Customer == nil:
+			all = append(all, found{p, 3})
 		}
 	}
 	slices.SortStableFunc(all, func(a, b found) int { return cmp.Compare(a.rank, b.rank) })

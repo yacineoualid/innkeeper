@@ -27,6 +27,7 @@ import { DraftForm } from "./DraftForm.tsx";
 import { GiveBackForm } from "./GiveBackForm.tsx";
 import { InvoiceTable } from "./InvoiceTable.tsx";
 import { MoneyForm } from "./MoneyForm.tsx";
+import { OldBills } from "./OldBills.tsx";
 import { PaysWith } from "./PaysWith.tsx";
 
 /** How a customer stands, in a sentence for each currency. */
@@ -180,6 +181,7 @@ function AccountWithFirm({
           )}
         </div>
       </Card>
+      {other === "" && <OldBills customerId={customer.id} />}
       {other === "" && (
         <PaysWith
           customerId={customer.id}

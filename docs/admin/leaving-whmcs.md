@@ -1,12 +1,15 @@
 # Leaving WHMCS
 
-Your servers are here, and WHMCS still writes the bills. Before you leave it, you want to know what becomes of each client, and above all of the money. The design is in [ADR-0070](../adr/0070-reading-whmcs.md).
+Your servers are here, and WHMCS still writes the bills. Before you leave it, you want to know what becomes of each client, and above all of the money. Then you want it to happen on one day. The design is in [ADR-0070](../adr/0070-reading-whmcs.md) and [ADR-0071](../adr/0071-leaving-whmcs.md).
 
 If you want to stay with WHMCS, [it can sell what runs here](whmcs.md). Many hosts do that first, and leave it once the last server is moved.
 
 > **This is new, and nobody has tried it with a real WHMCS.** We may not run WHMCS ourselves: its licence forbids that to whoever builds a program like it. What Innkeeper knows about it is from its public manual, and some of it is a guess. So it checks itself on your own data, and tells you how far you can believe it. Please tell us what it says, without names.
 
-Moving over is not built yet. What there is: **a try**. It says what would become of each client and of the money, as often as you like, and changes nothing: neither here nor in WHMCS.
+It goes in two parts:
+
+- **The try** (1 to 5) says what would become of each client and of the money, as often as you like. It changes nothing, neither here nor in WHMCS. Begin with it weeks before.
+- **[The move](#6-the-day-of-the-move)** (6 to 10) takes a day, and most of it is looking. Nobody but you hears of it, until you write to your customers.
 
 If you only want the sums, or if the dump should not leave its server, [a command](#only-the-sums) is enough.
 
@@ -91,6 +94,71 @@ Where the two differ, the reasons are listed, with what each makes, and a button
 
 **Save the list of clients** gives you all of it as a table for a spreadsheet, with both sums for each client.
 
+## 6. The day of the move
+
+Take a morning on which you have time, and nothing is due at a registrar. Before it:
+
+- **All servers are [here](moving-a-server.md).** A client whose site is still on the old server stays with WHMCS until it is.
+- **Everything is decided** (5), or you know what you leave for later. Those of whom something is open stay.
+- **Your account at Stripe is [connected](cards.md)**, if clients pay with cards. It has to be the same account as in WHMCS.
+- **There is an email relay**, or no letter goes out later.
+
+Then open **Sales → From WHMCS** and choose **The move**. The page leads through what comes first:
+
+1. **Stop WHMCS.** Take the line with `cron.php` out of the crontab on its server, and write down what it was. From then on, WHMCS writes no bills, charges no card, renews no domain and suspends nobody. Then turn on its **Maintenance Mode**, under *Configuration → System Settings → General Settings*, so that nobody orders or pays there any more. Innkeeper cannot see either of them, so you say that both are done.
+2. **Read the last database.** Make the dump again, with the same command as in (1), and upload it. Innkeeper takes only one that came after WHMCS was stopped, and that is from that day. So nobody pays there and is missing here.
+
+**From then on, every day counts.** Nobody writes bills, and nobody renews a domain, until its client is here. The page names the domains that end within 30 days. Bring these clients first.
+
+## 7. Who comes
+
+**First one**, whom you know. Innkeeper brings all that they have in one step, or nothing of it: their address, their contracts with the price and the day that they have in WHMCS, their project, what they owe and what credit they have. If their domain is in your account at a registrar, it comes as well. In that same step, Innkeeper adds up what they will be billed in a year, and compares it with WHMCS. If that is not what the try has said, they do not come, and the list says why.
+
+Look at everything on their page under **Customers**. Then bring ten, and then all. It goes on in the background: you can close the page, and stop it at any time.
+
+What is there afterwards:
+
+| | |
+|---|---|
+| **A contract** | It is paid until the day before it is due in WHMCS, and began when it began there. They keep their price, whatever your price list says |
+| **An open bill** | *Open from bill 2026-0815*, with what is still to be paid. It is no new bill: the taxes on it are WHMCS's, and it is in none of our sums for the tax office |
+| **Credit** | It pays what is open first, and the rest their next bill |
+| **What is suspended** for a bill | It stays so, and goes on once that bill is paid here |
+| **Bills from before** | All of them are on the customer's page and in their panel, to read. The papers themselves stay in WHMCS |
+| **A domain that did not come** | The registrar did not answer, or does not know it yet. Innkeeper tries again each hour, and the page says so |
+
+**Nobody is charged and nobody is reminded for what was due before.** Letters about late bills count anew from this day.
+
+### If somebody has to go back
+
+**Take back…** undoes the step: WHMCS has them again. That works as long as nothing has happened here: no bill, no payment, no ticket, no renewed domain, and nobody who has used their invitation. After that, the page says what stands in the way. As soon as nobody is here any more, you can turn the job on WHMCS's server on again, and say so on the page.
+
+## 8. Their cards
+
+WHMCS does not have the cards that your clients saved for Stripe, but two names: that of the client, and that of the card. With these, your account at Stripe can go on charging it. So nobody has to enter their card again.
+
+Make a new key in WHMCS as [above](#ask-whmcs-itself), with a role that is allowed nothing but `GetPayMethods`, and enter it under **Their cards**. Innkeeper asks for all who are here, looks for each card in your account at Stripe, and deletes the key. You can do that again later for whoever came since.
+
+From this day on, the card pays what is due from then on, and nothing from before. The page counts what did not come: cards at another service, cards that WHMCS keeps itself, and those that have run out. These clients read in their letter that they have to enter one.
+
+## 9. The first bills
+
+As long as *Bills that come by themselves* are off, Innkeeper writes none. **Sales → Renewals** shows what will be billed next. Compare some with WHMCS, where you still see the days and prices. Then turn it on.
+
+If you sell here already, they are on. Then the first bills of those who come go out as soon as it is their time.
+
+## 10. Write to your customers
+
+Do this last. The letter says that your customer area is a new one, and that sites, emails, prices and days stay as they are. It says which card came along, what is open, and how they get in. For that, it has an invitation that holds for 14 days, unless they have an account here already. It is in English or German, by their language in WHMCS.
+
+You can add some words of your own. **Read one first**, and then send it to one, or to all. About ten go out each minute, so that nobody takes them for spam: for a thousand customers, that is less than two hours.
+
+The list says who has not come yet. After three days, you can write to these once more.
+
+**There are no passwords any more.** Your customers sign in with a [passkey](customers.md), and some will ask. That is the call to expect in this week.
+
+Keep WHMCS for as long as you have to keep your books: the old papers are there, and the tickets. Nobody needs to reach it but you.
+
 ## Only the sums
 
 Get [`ik`](cpanel-form.md#run-it), which is one file and needs no installation, and run it where the dump is:
@@ -140,4 +208,5 @@ The dump is read by a program of its own, deleted at once, and nothing of it is 
 - A bill that is only there to pay several others at once is left out, or they would count twice.
 - Bills in *Collections* or *Payment Pending* are shown apart.
 - Each price is that of the service, whatever your price list says today. The discount of a client's group comes off.
+- Tickets, help pages, news, quotes and affiliates stay in WHMCS. So do the passwords of your clients.
 - Two currencies are never added.

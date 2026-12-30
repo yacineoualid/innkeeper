@@ -963,6 +963,9 @@ test("programs of the reseller sell and read what is hers, and nothing else", as
   systemCheck("whmcs-over", ...carls, shop);
 });
 
+/** The project of an account that moved here from that host before. */
+const oldies = "oldies";
+
 test("reads the database of a WHMCS, and says what would become of its clients", async () => {
   if (!sold) return test.skip(true, "nobody bought anything");
   test.setTimeout(5 * 60_000);
@@ -973,6 +976,13 @@ test("reads the database of a WHMCS, and says what would become of its clients",
   make("hostile", bad);
   const day = new Date().toISOString().slice(0, 10);
   make("host", good, day, "80", sold.project, sold.site, tilda.email);
+
+  // The account that Tilda has with that host has moved here already: nothing was sold with it.
+  await page.goto("/console/customers");
+  await entry(page, "Customers", tilda.name).getByRole("link").first().click();
+  await page.getByLabel("New project").fill(oldies);
+  await page.getByRole("button", { name: "Create project" }).click();
+  await expect(entry(page, "Projects", oldies)).toBeVisible();
 
   // The page is about the firm that somebody chose last, and Tilda is a customer of the first one.
   await page.goto("/console/sales/whmcs");
@@ -1017,12 +1027,14 @@ test("reads the database of a WHMCS, and says what would become of its clients",
     her.getByText(/^They are .*, who is here\. Their owner has the same email/),
   ).toBeVisible();
   await her.getByRole("button", { name: /^(Open|Decide \d+): / }).click();
-  // It has a free name, which no WHMCS knows. So the host says which project it is.
+  // It is not the project that she has bought here, though that has the same name. So the host says which one it is.
   const service = page.getByRole("listitem").filter({ hasText: sold.site }).last();
   await expect(service.getByText(/^Its account is not here yet/)).toBeVisible();
-  await service.getByLabel(/^Project of /).selectOption({ label: sold.project });
+  const which = service.getByLabel(/^Project of /);
+  await expect(which.getByRole("option", { name: sold.project })).toHaveCount(0);
+  await which.selectOption({ label: oldies });
   await service.getByRole("button", { name: "It is this one" }).click();
-  await expect(service.getByText(`It goes with the project ${sold.project}.`)).toBeVisible();
+  await expect(service.getByText(`It goes with the project ${oldies}.`)).toBeVisible();
   await expectAccessible(page, "one client of a WHMCS");
 
   // WHMCS itself is asked what its clients owe and have. With a wrong secret, it says no.
@@ -1050,9 +1062,123 @@ test("reads the database of a WHMCS, and says what would become of its clients",
   await page.getByRole("button", { name: "Save the list of clients" }).click();
   const list = await readFile(await (await saved).path(), "utf8");
   expect(list.split("\n").filter(Boolean)).toHaveLength(81);
+  oldDump = good;
+});
+
+/** The dump of that WHMCS, once it was read. */
+let oldDump = "";
+
+test("the clients of that WHMCS come here, one of them first", async ({ browser }) => {
+  if (!sold || !oldDump) return test.skip(true, "no WHMCS was read");
+  test.setTimeout(8 * 60_000);
+  await page.goto("/console/sales/whmcs");
+  // Each product has to have its place, before anybody comes.
+  for (const [name, to] of [
+    ["Large", "Medium"],
+    ["Reseller", "Studio"],
+    ["Care", "A new product, something else than hosting"],
+  ] as const) {
+    await page
+      .getByRole("combobox", { name: new RegExp(`^What ${name} \\w+ becomes$`) })
+      .selectOption({ label: to });
+  }
+  await expect(page.getByText(/^It becomes a new product with the plan Medium/)).toBeVisible();
+  await page.getByText("The move", { exact: true }).click();
+  const needs = card(page, "Before anybody comes").getByRole("listitem");
+  const isDone = (n: number) =>
+    expect(needs.nth(n).getByText("Done", { exact: true })).toBeVisible();
+  for (const n of [0, 1, 2, 3]) await isDone(n);
+  await expectAccessible(page, "what comes before the move from a WHMCS");
+
+  // WHMCS is stopped, and only then the last dump is taken.
+  await page.getByLabel(/^The job with cron\.php/).check();
+  await page.getByLabel(/^WHMCS is in maintenance mode/).check();
+  const stopped = page.getByRole("button", { name: "WHMCS is stopped" });
+  await confirmed(page, () => stopped.click(), page.getByText(/^On .*, says Ada Example\./));
+  await expect(needs.nth(5)).toContainText("Send the database once more");
+  await confirmed(
+    page,
+    () => page.getByLabel("Dump of the database").setInputFiles(oldDump),
+    page.getByText(/^It came on /),
+  );
+
+  // First Tilda, who is here already.
+  const who = card(page, "Who comes");
+  const choices = who.getByRole("group", { name: "Clients who can come" }).getByRole("checkbox");
+  const here = page.getByRole("list", { name: "Who is here" }).getByRole("listitem");
+  const bring = async (count: number) => {
+    await who.getByRole("button", { name: "Bring this client…" }).click();
+    const go = page.getByRole("button", { name: "Bring them", exact: true });
+    await confirmed(
+      page,
+      () => go.click(),
+      here.getByText(/^(On the way|Is here)$/).nth(count - 1),
+    );
+    await expect(here.getByText("Is here")).toHaveCount(count, { timeout: 60_000 });
+  };
+  const tildas = async () => {
+    await who.getByLabel("Find a client who can come").fill(tilda.email);
+    await expect(choices).toHaveCount(1);
+    await choices.check();
+  };
+  await tildas();
+  await bring(1);
+  await expectAccessible(page, "the move from a WHMCS");
+
+  // She has what she had there: the contract, what is open, and her bills to read.
+  await here.first().getByRole("link").click();
+  await expect(page.getByRole("heading", { name: tilda.name, level: 1 })).toBeVisible();
+  const old = card(page, "Bills from before");
+  await old
+    .getByRole("button", { name: /^Bill / })
+    .first()
+    .click();
+  await expect(
+    page.getByRole("dialog").getByText(/^This is what the bill said|Written by/),
+  ).toBeVisible();
+  await expectAccessible(page, "a bill from before");
+
+  // She can go back, as long as nothing has happened here. Then she comes again.
+  await page.goto("/console/sales/whmcs");
+  await here.getByRole("button", { name: /^Take back: / }).click();
+  const back = page.getByRole("button", { name: "Take them back" });
+  await confirmed(page, () => back.click(), here.getByText("Went back"));
+  await tildas();
+  await bring(1);
+
+  // Then somebody whom nobody knows here yet.
+  await expect(choices.first()).toBeVisible();
+  const stranger = who
+    .getByRole("group")
+    .getByText(/^Client \d+, \S+@/)
+    .first();
+  const email = /\S+@\S+/.exec((await stranger.textContent()) ?? "")?.[0] ?? "none";
+  await choices.first().check();
+  await bring(2);
+
+  // Both are written to, slowly. She signs in as always, and the stranger is invited.
+  const letters = card(page, "The letter");
+  await letters.getByLabel("What you want to say besides").fill("We are closed on Monday.");
+  await letters.getByRole("button", { name: "Read one first…" }).click();
+  const letter = page.getByRole("dialog");
+  await expect(letter.getByText("We are closed on Monday.")).toBeVisible();
+  await expectAccessible(page, "a letter to whoever came from a WHMCS");
+  await letter.getByRole("button", { name: "Close" }).first().click();
+  const write = letters.getByRole("button", { name: "Write to 2 customers" });
+  await confirmed(page, () => write.click(), letters.getByText(/letters? goe?s? out|with one\./));
+  await expect(letters.getByText("2 customers with one.")).toBeVisible({ timeout: 60_000 });
+  const invited = await accept(browser, invitationOf(email), { name: "Stranger", email });
+  await invited.goto("/panel/bills");
+  await expect(card(invited, "Bills from before")).toBeVisible();
+  await invited.context().close();
+  await page.reload();
+  await expect(here.getByText(/They have a passkey here\./)).toHaveCount(2);
+
+  // What was read can go now. Who is here stays written down.
   await page.getByRole("button", { name: "Delete all of it…" }).click();
   await page.getByRole("button", { name: "Delete it", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "The money" })).toHaveCount(0);
+  await expect(who).toHaveCount(0);
+  await expect(here).toHaveCount(2);
 });
 
 /** The link in the invitation that somebody got by email. */

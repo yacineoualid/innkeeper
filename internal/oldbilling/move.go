@@ -3,6 +3,7 @@
 package oldbilling
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"slices"
@@ -88,7 +89,7 @@ func (s *Service) readMove(ctx context.Context, q *db.Queries) (*oldbillingv1.Re
 		return nil, err
 	}
 	for _, b := range brands {
-		out.Brands = append(out.Brands, &oldbillingv1.OldBrand{Id: b.ID.String(), Name: b.Name, Host: b.Host})
+		out.Brands = append(out.Brands, &oldbillingv1.OldBrand{Id: b.ID.String(), Name: cmp.Or(b.Name, seller.TradeName, seller.LegalName), Host: b.Host})
 	}
 	counts, err := q.CountOldClients(ctx, seller.ID)
 	if err != nil {
@@ -141,15 +142,18 @@ func (s *Service) readMove(ctx context.Context, q *db.Queries) (*oldbillingv1.Re
 	for _, n := range v.unmet(day.OldMove) {
 		need(n.kind, n.why)
 	}
+	ready, err := v.ready(ctx, q)
+	if err != nil {
+		return nil, err
+	}
 	kinds := v.kinds()
+	out.Ready = count(len(ready))
 	before := s.now().AddDate(0, 0, soonDays)
 	for _, c := range v.result.Clients {
 		if c.Word == Moved || c.Word == Behind {
 			continue
 		}
-		if c.unready(kinds) == "" {
-			out.Ready++
-		} else {
+		if c.unready(kinds) != "" {
 			out.Undecided++
 		}
 		for _, t := range c.Things {

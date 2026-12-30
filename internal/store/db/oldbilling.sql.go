@@ -1781,6 +1781,30 @@ func (q *Queries) OldClientsHere(ctx context.Context, sellerID uuid.UUID) ([]Old
 	return items, nil
 }
 
+const oldClientsOnTheWay = `-- name: OldClientsOnTheWay :many
+SELECT client FROM old_clients WHERE seller_id = $1 AND state = 'waiting'
+`
+
+func (q *Queries) OldClientsOnTheWay(ctx context.Context, sellerID uuid.UUID) ([]int64, error) {
+	rows, err := q.db.Query(ctx, oldClientsOnTheWay, sellerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var client int64
+		if err := rows.Scan(&client); err != nil {
+			return nil, err
+		}
+		items = append(items, client)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const oldClientsWithoutCard = `-- name: OldClientsWithoutCard :many
 SELECT client, customer_id::uuid AS customer_id FROM old_clients WHERE seller_id = $1 AND state = 'here' AND customer_id IS NOT NULL AND card = '' ORDER BY client
 `
