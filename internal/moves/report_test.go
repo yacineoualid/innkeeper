@@ -127,6 +127,12 @@ func TestReportWithoutNames(t *testing.T) {
 		t.Errorf("the file is called %s", got.GetFileName())
 	}
 
+	// One that goes on by itself waits for no decision.
+	b.exec(`UPDATE moves SET state = 'looked', by_itself = true WHERE id = $1`, first)
+	if got, err = s.SaveOldServerReport(b.owner, &movesv1.SaveOldServerReportRequest{Id: id}); err != nil || !strings.Contains(got.GetText(), "- being looked into: 1\n") {
+		t.Errorf("while it goes on by itself: %v, %s", err, got.GetText())
+	}
+
 	// A server that says something else of itself.
 	odd, err := reportOf(&oldserver.List{Panel: secret(), Version: secret(), System: "AlmaLinux 8.10 of " + names[len(names)-1]}, nil, time.Now())
 	if err != nil || strings.Contains(odd, names[len(names)-1]) || strings.Contains(odd, names[len(names)-2]) || !strings.Contains(odd, "Another panel") || !strings.Contains(odd, "AlmaLinux 8.10\n") {

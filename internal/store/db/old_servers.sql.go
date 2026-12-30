@@ -759,7 +759,7 @@ func (q *Queries) OldServerMoves(ctx context.Context, oldServerID *uuid.UUID) ([
 }
 
 const oldServerReport = `-- name: OldServerReport :many
-SELECT m.state, m.problem, m.lines, m.result, m.again_result, m.started_at, m.ended_at, m.live_at, m.bytes,
+SELECT (CASE WHEN m.state = 'looked' AND m.by_itself THEN 'looking' ELSE m.state END)::text AS state, m.problem, m.lines, m.result, m.again_result, m.started_at, m.ended_at, m.live_at, m.bytes,
     COALESCE(c.state, '')::text AS compared, COALESCE(c.word, '')::text AS word, c.result AS found, (c.accepted_at IS NOT NULL)::boolean AS accepted,
     COALESCE(w.state, '')::text AS switched, COALESCE(w.here, false)::boolean AS here, COALESCE(w.problem, '')::text AS switch_problem, COALESCE(w.notes, '{}')::text[] AS notes,
     w.paused_at, w.unpaused_at, w.switched_at, w.back_at
@@ -792,7 +792,8 @@ type OldServerReportRow struct {
 	BackAt        *time.Time
 }
 
-// What became of all accounts of an old server, without who they are: for a report that has no names.
+// What became of all accounts of an old server, without who they are: for a report that has no names. One that was looked
+// into, and goes on by itself, waits for no decision.
 func (q *Queries) OldServerReport(ctx context.Context, id *uuid.UUID) ([]OldServerReportRow, error) {
 	rows, err := q.db.Query(ctx, oldServerReport, id)
 	if err != nil {
