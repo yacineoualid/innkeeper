@@ -119,6 +119,21 @@ service OldBillingService {
   rpc StopAskingOldCards(StopAskingOldCardsRequest) returns (StopAskingOldCardsResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
   }
+  // ReadOldLetter returns what a client would be written who is here, without sending it.
+  rpc ReadOldLetter(ReadOldLetterRequest) returns (ReadOldLetterResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+  // WriteToOldClients writes to those who are here where everything is now, with an invitation that holds for 14 days if nobody of
+  // them gets in yet. About ten letters go out each minute.
+  rpc WriteToOldClients(WriteToOldClientsRequest) returns (WriteToOldClientsResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // StopWritingToOldClients keeps the letters that have not gone out yet.
+  rpc StopWritingToOldClients(StopWritingToOldClientsRequest) returns (StopWritingToOldClientsResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
   // TakeOldClientBack undoes the step of a client, as long as nothing has happened here since.
   rpc TakeOldClientBack(TakeOldClientBackRequest) returns (TakeOldClientBackResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
@@ -749,6 +764,29 @@ message ReadOldMoveResponse {
   // Domains that did not come with their clients, and that are tried again.
   repeated OldLate late = 15;
   OldCards cards = 16;
+  OldLetters letters = 17;
+}
+
+// OldLetters is to how many of those who are here somebody has written.
+message OldLetters {
+  uint32 unwritten = 1;
+  // How many letters are about to go out, went out, and did not get through.
+  uint32 waiting = 2;
+  uint32 sent = 3;
+  uint32 failed = 4;
+  // To how many a letter went of whom nobody can get in yet.
+  uint32 silent = 5;
+  // What the host had to say in the last one besides.
+  string note = 6;
+  // Whether there is an email relay, without which no letter goes out.
+  bool can_send = 7;
+}
+
+enum OldLetterState {
+  OLD_LETTER_STATE_UNSPECIFIED = 0;
+  OLD_LETTER_STATE_WAITING = 1;
+  OLD_LETTER_STATE_SENT = 2;
+  OLD_LETTER_STATE_FAILED = 3;
 }
 
 // OldCards is how far it is with the cards of those who are here.
@@ -896,7 +934,55 @@ message OldMover {
   string customer_name = 6;
   google.protobuf.Timestamp came_at = 7;
   OldCard card = 8;
+  OldLetterState letter = 9;
+  // When the last letter went out, and to whom; and why it did not.
+  google.protobuf.Timestamp letter_at = 10;
+  repeated string letter_to = 11;
+  string letter_problem = 12;
+  // An owner of theirs can get in by themselves.
+  bool gets_in = 13;
 }
+
+message ReadOldLetterRequest {
+  string seller_id = 1 [(innkeeper.options.v1.names) = NAMES_SELLER];
+  uint64 number = 2;
+  string note = 3;
+}
+
+message ReadOldLetterResponse {
+  string subject = 1;
+  // With an example in the place of the link.
+  string text = 2;
+  repeated string to = 3;
+}
+
+message WriteToOldClientsRequest {
+  string seller_id = 1 [(innkeeper.options.v1.names) = NAMES_SELLER];
+  // These, or those of a kind.
+  repeated uint64 numbers = 2;
+  OldLetterTo to = 3;
+  // What the host has to say besides, in up to 2000 letters.
+  string note = 4;
+}
+
+enum OldLetterTo {
+  OLD_LETTER_TO_UNSPECIFIED = 0;
+  // All who got none yet.
+  OLD_LETTER_TO_UNWRITTEN = 1;
+  // All who got one three days ago or earlier, and of whom nobody can get in yet.
+  OLD_LETTER_TO_SILENT = 2;
+}
+
+message WriteToOldClientsResponse {
+  // How many letters go out now.
+  uint32 letters = 1;
+}
+
+message StopWritingToOldClientsRequest {
+  string seller_id = 1 [(innkeeper.options.v1.names) = NAMES_SELLER];
+}
+
+message StopWritingToOldClientsResponse {}
 
 message AskOldCardsRequest {
   string seller_id = 1 [(innkeeper.options.v1.names) = NAMES_SELLER];

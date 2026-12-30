@@ -42,7 +42,7 @@ func (q *Queries) AddOldSaid(ctx context.Context, arg AddOldSaidParams) error {
 
 const askOldClient = `-- name: AskOldClient :execrows
 INSERT INTO old_clients (seller_id, client, state, asked_at, asked_by, brand_id, soon) VALUES ($1, $2, 'waiting', $3, $4, $5, $6::date)
-ON CONFLICT (seller_id, client) DO UPDATE SET state = 'waiting', problem = '', asked_at = $3, asked_by = $4, brand_id = $5, soon = $6::date, came_at = NULL, customer_id = NULL, made_customer = false, made_buyer = false, card = '', way_id = NULL
+ON CONFLICT (seller_id, client) DO UPDATE SET state = 'waiting', problem = '', asked_at = $3, asked_by = $4, brand_id = $5, soon = $6::date, came_at = NULL, customer_id = NULL, made_customer = false, made_buyer = false, card = '', way_id = NULL, letter = '', letter_at = NULL, letter_to = '{}', letter_problem = ''
 WHERE old_clients.state IN ('not', 'back')
 `
 
@@ -64,6 +64,39 @@ func (q *Queries) AskOldClient(ctx context.Context, arg AskOldClientParams) (int
 		arg.By,
 		arg.BrandID,
 		arg.Soon,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const askOldLetters = `-- name: AskOldLetters :execrows
+UPDATE old_clients c SET letter = 'waiting', letter_asked_at = $1::timestamptz, letter_asked_by = $2::uuid, letter_problem = ''
+WHERE c.seller_id = $3 AND c.state = 'here' AND c.customer_id IS NOT NULL AND c.letter <> 'waiting' AND (
+    c.client = ANY ($4::bigint[])
+    OR cardinality($4::bigint[]) = 0 AND $5::timestamptz IS NULL AND c.letter IN ('', 'failed')
+    OR cardinality($4::bigint[]) = 0 AND c.letter = 'sent' AND c.letter_at <= $5::timestamptz
+        AND NOT EXISTS (SELECT 1 FROM memberships m JOIN passkeys p ON p.user_id = m.user_id WHERE m.organization_id = c.customer_id AND m.role = 'owner'))
+`
+
+type AskOldLettersParams struct {
+	Now         time.Time
+	By          uuid.UUID
+	SellerID    uuid.UUID
+	Clients     []int64
+	SilentSince *time.Time
+}
+
+// Some of those who are here are written to; or with no numbers, all who got nothing yet, or, with silent_since, all who got it before that,
+// and of whom nobody has come in.
+func (q *Queries) AskOldLetters(ctx context.Context, arg AskOldLettersParams) (int64, error) {
+	result, err := q.db.Exec(ctx, askOldLetters,
+		arg.Now,
+		arg.By,
+		arg.SellerID,
+		arg.Clients,
+		arg.SilentSince,
 	)
 	if err != nil {
 		return 0, err
@@ -286,6 +319,33 @@ func (q *Queries) CountOldClients(ctx context.Context, sellerID uuid.UUID) ([]Co
 	return items, nil
 }
 
+const countOldLetters = `-- name: CountOldLetters :one
+SELECT count(*) FILTER (WHERE letter = '')::integer AS unwritten, count(*) FILTER (WHERE letter = 'waiting')::integer AS waiting, count(*) FILTER (WHERE letter = 'sent')::integer AS sent, count(*) FILTER (WHERE letter = 'failed')::integer AS failed,
+    count(*) FILTER (WHERE letter = 'sent' AND NOT EXISTS (SELECT 1 FROM memberships m JOIN passkeys p ON p.user_id = m.user_id WHERE m.organization_id = c.customer_id AND m.role = 'owner'))::integer AS silent
+FROM old_clients c WHERE c.seller_id = $1 AND c.state = 'here' AND c.customer_id IS NOT NULL
+`
+
+type CountOldLettersRow struct {
+	Unwritten int32
+	Waiting   int32
+	Sent      int32
+	Failed    int32
+	Silent    int32
+}
+
+func (q *Queries) CountOldLetters(ctx context.Context, sellerID uuid.UUID) (CountOldLettersRow, error) {
+	row := q.db.QueryRow(ctx, countOldLetters, sellerID)
+	var i CountOldLettersRow
+	err := row.Scan(
+		&i.Unwritten,
+		&i.Waiting,
+		&i.Sent,
+		&i.Failed,
+		&i.Silent,
+	)
+	return i, err
+}
+
 const deleteBuyer = `-- name: DeleteBuyer :exec
 DELETE FROM buyers WHERE customer_id = $1 AND updated_at <= $2::timestamptz
 `
@@ -322,6 +382,22 @@ DELETE FROM subscriptions WHERE id = $1 AND ended_at IS NULL
 // One that was brought along, and goes back. What it has here is gone with it.
 func (q *Queries) DeleteSubscription(ctx context.Context, id uuid.UUID) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteSubscription, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const dropMadeOwners = `-- name: DropMadeOwners :execrows
+DELETE FROM users u USING memberships m WHERE m.user_id = u.id AND m.organization_id = $1::uuid AND NOT u.program AND u.email_confirmed_at IS NULL
+    AND NOT EXISTS (SELECT 1 FROM passkeys p WHERE p.user_id = u.id) AND EXISTS (SELECT 1 FROM elsewhere_clients e WHERE e.user_id = u.id)
+    AND NOT EXISTS (SELECT 1 FROM memberships o WHERE o.user_id = u.id AND o.organization_id <> $1::uuid)
+    AND NOT EXISTS (SELECT 1 FROM project_members g WHERE g.user_id = u.id)
+`
+
+// People whom a program has made for its client, who never made a passkey, and who have nothing else here: an invitation takes their place.
+func (q *Queries) DropMadeOwners(ctx context.Context, customerID uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, dropMadeOwners, customerID)
 	if err != nil {
 		return 0, err
 	}
@@ -529,8 +605,45 @@ func (q *Queries) GetOldCards(ctx context.Context, sellerID uuid.UUID) (OldCard,
 	return i, err
 }
 
+const getOldClient = `-- name: GetOldClient :one
+SELECT seller_id, client, state, problem, asked_at, asked_by, brand_id, customer_id, came_at, made_customer, made_buyer, soon, card, way_id, letter, letter_asked_at, letter_asked_by, letter_to, letter_at, letter_problem FROM old_clients WHERE seller_id = $1 AND client = $2
+`
+
+type GetOldClientParams struct {
+	SellerID uuid.UUID
+	Client   int64
+}
+
+func (q *Queries) GetOldClient(ctx context.Context, arg GetOldClientParams) (OldClient, error) {
+	row := q.db.QueryRow(ctx, getOldClient, arg.SellerID, arg.Client)
+	var i OldClient
+	err := row.Scan(
+		&i.SellerID,
+		&i.Client,
+		&i.State,
+		&i.Problem,
+		&i.AskedAt,
+		&i.AskedBy,
+		&i.BrandID,
+		&i.CustomerID,
+		&i.CameAt,
+		&i.MadeCustomer,
+		&i.MadeBuyer,
+		&i.Soon,
+		&i.Card,
+		&i.WayID,
+		&i.Letter,
+		&i.LetterAskedAt,
+		&i.LetterAskedBy,
+		&i.LetterTo,
+		&i.LetterAt,
+		&i.LetterProblem,
+	)
+	return i, err
+}
+
 const getOldMove = `-- name: GetOldMove :one
-SELECT m.seller_id, m.program, m.stopped_at, m.stopped_by, coalesce(u.name, '')::text AS stopped_by_name FROM old_moves m LEFT JOIN users u ON u.id = m.stopped_by WHERE m.seller_id = $1
+SELECT m.seller_id, m.program, m.stopped_at, m.stopped_by, m.letter_note, coalesce(u.name, '')::text AS stopped_by_name FROM old_moves m LEFT JOIN users u ON u.id = m.stopped_by WHERE m.seller_id = $1
 `
 
 type GetOldMoveRow struct {
@@ -546,6 +659,7 @@ func (q *Queries) GetOldMove(ctx context.Context, sellerID uuid.UUID) (GetOldMov
 		&i.OldMove.Program,
 		&i.OldMove.StoppedAt,
 		&i.OldMove.StoppedBy,
+		&i.OldMove.LetterNote,
 		&i.StoppedByName,
 	)
 	return i, err
@@ -777,7 +891,10 @@ func (q *Queries) ListOldMoved(ctx context.Context, arg ListOldMovedParams) ([]O
 }
 
 const listOldMovers = `-- name: ListOldMovers :many
-SELECT c.seller_id, c.client, c.state, c.problem, c.asked_at, c.asked_by, c.brand_id, c.customer_id, c.came_at, c.made_customer, c.made_buyer, c.soon, c.card, c.way_id, coalesce(o.name, '')::text AS customer_name FROM old_clients c LEFT JOIN organizations o ON o.id = c.customer_id
+SELECT c.seller_id, c.client, c.state, c.problem, c.asked_at, c.asked_by, c.brand_id, c.customer_id, c.came_at, c.made_customer, c.made_buyer, c.soon, c.card, c.way_id, c.letter, c.letter_asked_at, c.letter_asked_by, c.letter_to, c.letter_at, c.letter_problem, coalesce(o.name, '')::text AS customer_name,
+    -- Whether somebody can get in who is an owner: they have made a passkey.
+    EXISTS (SELECT 1 FROM memberships m JOIN passkeys p ON p.user_id = m.user_id WHERE m.organization_id = c.customer_id AND m.role = 'owner')::boolean AS gets_in
+FROM old_clients c LEFT JOIN organizations o ON o.id = c.customer_id
 WHERE c.seller_id = $1 AND ($2::text = '' OR c.state = $2) AND c.client > $3 ORDER BY c.client LIMIT $4
 `
 
@@ -791,6 +908,7 @@ type ListOldMoversParams struct {
 type ListOldMoversRow struct {
 	OldClient    OldClient
 	CustomerName string
+	GetsIn       bool
 }
 
 // Those who were asked to come, by what became of it.
@@ -823,7 +941,14 @@ func (q *Queries) ListOldMovers(ctx context.Context, arg ListOldMoversParams) ([
 			&i.OldClient.Soon,
 			&i.OldClient.Card,
 			&i.OldClient.WayID,
+			&i.OldClient.Letter,
+			&i.OldClient.LetterAskedAt,
+			&i.OldClient.LetterAskedBy,
+			&i.OldClient.LetterTo,
+			&i.OldClient.LetterAt,
+			&i.OldClient.LetterProblem,
 			&i.CustomerName,
+			&i.GetsIn,
 		); err != nil {
 			return nil, err
 		}
@@ -950,7 +1075,7 @@ func (q *Queries) LockOldCards(ctx context.Context, sellerID uuid.UUID) (OldCard
 }
 
 const lockOldClient = `-- name: LockOldClient :one
-SELECT seller_id, client, state, problem, asked_at, asked_by, brand_id, customer_id, came_at, made_customer, made_buyer, soon, card, way_id FROM old_clients WHERE seller_id = $1 AND client = $2 FOR UPDATE
+SELECT seller_id, client, state, problem, asked_at, asked_by, brand_id, customer_id, came_at, made_customer, made_buyer, soon, card, way_id, letter, letter_asked_at, letter_asked_by, letter_to, letter_at, letter_problem FROM old_clients WHERE seller_id = $1 AND client = $2 FOR UPDATE
 `
 
 type LockOldClientParams struct {
@@ -976,12 +1101,18 @@ func (q *Queries) LockOldClient(ctx context.Context, arg LockOldClientParams) (O
 		&i.Soon,
 		&i.Card,
 		&i.WayID,
+		&i.Letter,
+		&i.LetterAskedAt,
+		&i.LetterAskedBy,
+		&i.LetterTo,
+		&i.LetterAt,
+		&i.LetterProblem,
 	)
 	return i, err
 }
 
 const lockOldMove = `-- name: LockOldMove :one
-INSERT INTO old_moves (seller_id) VALUES ($1) ON CONFLICT (seller_id) DO UPDATE SET program = old_moves.program RETURNING seller_id, program, stopped_at, stopped_by
+INSERT INTO old_moves (seller_id) VALUES ($1) ON CONFLICT (seller_id) DO UPDATE SET program = old_moves.program RETURNING seller_id, program, stopped_at, stopped_by, letter_note
 `
 
 func (q *Queries) LockOldMove(ctx context.Context, sellerID uuid.UUID) (OldMove, error) {
@@ -992,6 +1123,7 @@ func (q *Queries) LockOldMove(ctx context.Context, sellerID uuid.UUID) (OldMove,
 		&i.Program,
 		&i.StoppedAt,
 		&i.StoppedBy,
+		&i.LetterNote,
 	)
 	return i, err
 }
@@ -1029,6 +1161,38 @@ func (q *Queries) NextOldClient(ctx context.Context) (NextOldClientRow, error) {
 	row := q.db.QueryRow(ctx, nextOldClient)
 	var i NextOldClientRow
 	err := row.Scan(&i.SellerID, &i.Client)
+	return i, err
+}
+
+const nextOldLetter = `-- name: NextOldLetter :one
+SELECT seller_id, client, state, problem, asked_at, asked_by, brand_id, customer_id, came_at, made_customer, made_buyer, soon, card, way_id, letter, letter_asked_at, letter_asked_by, letter_to, letter_at, letter_problem FROM old_clients WHERE letter = 'waiting' AND state = 'here' ORDER BY letter_asked_at, client LIMIT 1
+`
+
+func (q *Queries) NextOldLetter(ctx context.Context) (OldClient, error) {
+	row := q.db.QueryRow(ctx, nextOldLetter)
+	var i OldClient
+	err := row.Scan(
+		&i.SellerID,
+		&i.Client,
+		&i.State,
+		&i.Problem,
+		&i.AskedAt,
+		&i.AskedBy,
+		&i.BrandID,
+		&i.CustomerID,
+		&i.CameAt,
+		&i.MadeCustomer,
+		&i.MadeBuyer,
+		&i.Soon,
+		&i.Card,
+		&i.WayID,
+		&i.Letter,
+		&i.LetterAskedAt,
+		&i.LetterAskedBy,
+		&i.LetterTo,
+		&i.LetterAt,
+		&i.LetterProblem,
+	)
 	return i, err
 }
 
@@ -1573,7 +1737,7 @@ func (q *Queries) OldClientStays(ctx context.Context, arg OldClientStaysParams) 
 }
 
 const oldClientWentBack = `-- name: OldClientWentBack :exec
-UPDATE old_clients SET state = 'back', customer_id = NULL, came_at = NULL, card = '', way_id = NULL WHERE seller_id = $1 AND client = $2
+UPDATE old_clients SET state = 'back', customer_id = NULL, came_at = NULL, card = '', way_id = NULL, letter = '', letter_at = NULL, letter_to = '{}', letter_problem = '' WHERE seller_id = $1 AND client = $2
 `
 
 type OldClientWentBackParams struct {
@@ -1738,6 +1902,73 @@ func (q *Queries) OldDomainsWaiting(ctx context.Context, arg OldDomainsWaitingPa
 	return items, nil
 }
 
+const oldLetterFailed = `-- name: OldLetterFailed :exec
+UPDATE old_clients SET letter = 'failed', letter_problem = $1 WHERE seller_id = $2 AND client = $3 AND letter = 'waiting'
+`
+
+type OldLetterFailedParams struct {
+	Problem  string
+	SellerID uuid.UUID
+	Client   int64
+}
+
+func (q *Queries) OldLetterFailed(ctx context.Context, arg OldLetterFailedParams) error {
+	_, err := q.db.Exec(ctx, oldLetterFailed, arg.Problem, arg.SellerID, arg.Client)
+	return err
+}
+
+const oldLetterSent = `-- name: OldLetterSent :exec
+UPDATE old_clients SET letter = 'sent', letter_at = $1::timestamptz, letter_to = $2::text[], letter_problem = '' WHERE seller_id = $3 AND client = $4 AND letter = 'waiting'
+`
+
+type OldLetterSentParams struct {
+	Now       time.Time
+	Addresses []string
+	SellerID  uuid.UUID
+	Client    int64
+}
+
+func (q *Queries) OldLetterSent(ctx context.Context, arg OldLetterSentParams) error {
+	_, err := q.db.Exec(ctx, oldLetterSent,
+		arg.Now,
+		arg.Addresses,
+		arg.SellerID,
+		arg.Client,
+	)
+	return err
+}
+
+const ownersOf = `-- name: OwnersOf :many
+SELECT u.email, EXISTS (SELECT 1 FROM passkeys p WHERE p.user_id = u.id)::boolean AS gets_in FROM memberships m JOIN users u ON u.id = m.user_id
+WHERE m.organization_id = $1 AND m.role = 'owner' AND NOT u.program AND u.disabled_at IS NULL ORDER BY m.created_at, u.id
+`
+
+type OwnersOfRow struct {
+	Email  string
+	GetsIn bool
+}
+
+// The owners of a customer, whose account is open: with whether they have a passkey, so that they get in by themselves.
+func (q *Queries) OwnersOf(ctx context.Context, customerID uuid.UUID) ([]OwnersOfRow, error) {
+	rows, err := q.db.Query(ctx, ownersOf, customerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []OwnersOfRow{}
+	for rows.Next() {
+		var i OwnersOfRow
+		if err := rows.Scan(&i.Email, &i.GetsIn); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const productNameTaken = `-- name: ProductNameTaken :one
 SELECT EXISTS (SELECT 1 FROM products WHERE seller_id = $1 AND lower(name) = lower($2::text))
 `
@@ -1840,6 +2071,20 @@ func (q *Queries) SetOldCard(ctx context.Context, arg SetOldCardParams) error {
 	return err
 }
 
+const setOldLetterNote = `-- name: SetOldLetterNote :exec
+UPDATE old_moves SET letter_note = $1 WHERE seller_id = $2
+`
+
+type SetOldLetterNoteParams struct {
+	Note     string
+	SellerID uuid.UUID
+}
+
+func (q *Queries) SetOldLetterNote(ctx context.Context, arg SetOldLetterNoteParams) error {
+	_, err := q.db.Exec(ctx, setOldLetterNote, arg.Note, arg.SellerID)
+	return err
+}
+
 const setOldProduct = `-- name: SetOldProduct :exec
 INSERT INTO old_products (seller_id, key, product_id) VALUES ($1, $2, $3) ON CONFLICT (seller_id, key) DO UPDATE SET product_id = $3
 `
@@ -1877,6 +2122,18 @@ DELETE FROM old_clients WHERE seller_id = $1 AND state = 'waiting'
 // Those who wait do not come.
 func (q *Queries) StopOldClients(ctx context.Context, sellerID uuid.UUID) (int64, error) {
 	result, err := q.db.Exec(ctx, stopOldClients, sellerID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const stopOldLetters = `-- name: StopOldLetters :execrows
+UPDATE old_clients SET letter = CASE WHEN letter_at IS NULL THEN '' ELSE 'sent' END WHERE seller_id = $1 AND letter = 'waiting'
+`
+
+func (q *Queries) StopOldLetters(ctx context.Context, sellerID uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, stopOldLetters, sellerID)
 	if err != nil {
 		return 0, err
 	}

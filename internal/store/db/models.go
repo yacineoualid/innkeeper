@@ -1485,27 +1485,34 @@ type OldCard struct {
 }
 
 type OldClient struct {
-	SellerID     uuid.UUID
-	Client       int64
-	State        string
-	Problem      string
-	AskedAt      time.Time
-	AskedBy      *uuid.UUID
-	BrandID      uuid.UUID
-	CustomerID   *uuid.UUID
-	CameAt       *time.Time
-	MadeCustomer bool
-	MadeBuyer    bool
-	Soon         *time.Time
-	Card         string
-	WayID        *uuid.UUID
+	SellerID      uuid.UUID
+	Client        int64
+	State         string
+	Problem       string
+	AskedAt       time.Time
+	AskedBy       *uuid.UUID
+	BrandID       uuid.UUID
+	CustomerID    *uuid.UUID
+	CameAt        *time.Time
+	MadeCustomer  bool
+	MadeBuyer     bool
+	Soon          *time.Time
+	Card          string
+	WayID         *uuid.UUID
+	Letter        string
+	LetterAskedAt *time.Time
+	LetterAskedBy *uuid.UUID
+	LetterTo      []string
+	LetterAt      *time.Time
+	LetterProblem string
 }
 
 type OldMove struct {
-	SellerID  uuid.UUID
-	Program   string
-	StoppedAt *time.Time
-	StoppedBy *uuid.UUID
+	SellerID   uuid.UUID
+	Program    string
+	StoppedAt  *time.Time
+	StoppedBy  *uuid.UUID
+	LetterNote string
 }
 
 type OldMoved struct {

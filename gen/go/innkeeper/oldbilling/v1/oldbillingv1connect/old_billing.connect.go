@@ -91,6 +91,15 @@ const (
 	// OldBillingServiceStopAskingOldCardsProcedure is the procedure name of the OldBillingService's
 	// StopAskingOldCards RPC.
 	OldBillingServiceStopAskingOldCardsProcedure = "/innkeeper.oldbilling.v1.OldBillingService/StopAskingOldCards"
+	// OldBillingServiceReadOldLetterProcedure is the procedure name of the OldBillingService's
+	// ReadOldLetter RPC.
+	OldBillingServiceReadOldLetterProcedure = "/innkeeper.oldbilling.v1.OldBillingService/ReadOldLetter"
+	// OldBillingServiceWriteToOldClientsProcedure is the procedure name of the OldBillingService's
+	// WriteToOldClients RPC.
+	OldBillingServiceWriteToOldClientsProcedure = "/innkeeper.oldbilling.v1.OldBillingService/WriteToOldClients"
+	// OldBillingServiceStopWritingToOldClientsProcedure is the procedure name of the
+	// OldBillingService's StopWritingToOldClients RPC.
+	OldBillingServiceStopWritingToOldClientsProcedure = "/innkeeper.oldbilling.v1.OldBillingService/StopWritingToOldClients"
 	// OldBillingServiceTakeOldClientBackProcedure is the procedure name of the OldBillingService's
 	// TakeOldClientBack RPC.
 	OldBillingServiceTakeOldClientBackProcedure = "/innkeeper.oldbilling.v1.OldBillingService/TakeOldClientBack"
@@ -256,6 +265,28 @@ var (
 			Procedure:  OldBillingServiceStopAskingOldCardsProcedure,
 		}
 	})
+	oldBillingServiceReadOldLetterSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_oldbilling_v1_old_billing_proto.Services().ByName("OldBillingService").Methods().ByName("ReadOldLetter"),
+			Procedure:        OldBillingServiceReadOldLetterProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
+	oldBillingServiceWriteToOldClientsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_oldbilling_v1_old_billing_proto.Services().ByName("OldBillingService").Methods().ByName("WriteToOldClients"),
+			Procedure:  OldBillingServiceWriteToOldClientsProcedure,
+		}
+	})
+	oldBillingServiceStopWritingToOldClientsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_oldbilling_v1_old_billing_proto.Services().ByName("OldBillingService").Methods().ByName("StopWritingToOldClients"),
+			Procedure:  OldBillingServiceStopWritingToOldClientsProcedure,
+		}
+	})
 	oldBillingServiceTakeOldClientBackSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -318,6 +349,13 @@ type OldBillingServiceClient interface {
 	AskOldCards(context.Context, *v1.AskOldCardsRequest) (*v1.AskOldCardsResponse, error)
 	// StopAskingOldCards stops that, and forgets the key.
 	StopAskingOldCards(context.Context, *v1.StopAskingOldCardsRequest) (*v1.StopAskingOldCardsResponse, error)
+	// ReadOldLetter returns what a client would be written who is here, without sending it.
+	ReadOldLetter(context.Context, *v1.ReadOldLetterRequest) (*v1.ReadOldLetterResponse, error)
+	// WriteToOldClients writes to those who are here where everything is now, with an invitation that holds for 14 days if nobody of
+	// them gets in yet. About ten letters go out each minute.
+	WriteToOldClients(context.Context, *v1.WriteToOldClientsRequest) (*v1.WriteToOldClientsResponse, error)
+	// StopWritingToOldClients keeps the letters that have not gone out yet.
+	StopWritingToOldClients(context.Context, *v1.StopWritingToOldClientsRequest) (*v1.StopWritingToOldClientsResponse, error)
 	// TakeOldClientBack undoes the step of a client, as long as nothing has happened here since.
 	TakeOldClientBack(context.Context, *v1.TakeOldClientBackRequest) (*v1.TakeOldClientBackResponse, error)
 }
@@ -382,6 +420,13 @@ type OldBillingServiceHandler interface {
 	AskOldCards(context.Context, *v1.AskOldCardsRequest) (*v1.AskOldCardsResponse, error)
 	// StopAskingOldCards stops that, and forgets the key.
 	StopAskingOldCards(context.Context, *v1.StopAskingOldCardsRequest) (*v1.StopAskingOldCardsResponse, error)
+	// ReadOldLetter returns what a client would be written who is here, without sending it.
+	ReadOldLetter(context.Context, *v1.ReadOldLetterRequest) (*v1.ReadOldLetterResponse, error)
+	// WriteToOldClients writes to those who are here where everything is now, with an invitation that holds for 14 days if nobody of
+	// them gets in yet. About ten letters go out each minute.
+	WriteToOldClients(context.Context, *v1.WriteToOldClientsRequest) (*v1.WriteToOldClientsResponse, error)
+	// StopWritingToOldClients keeps the letters that have not gone out yet.
+	StopWritingToOldClients(context.Context, *v1.StopWritingToOldClientsRequest) (*v1.StopWritingToOldClientsResponse, error)
 	// TakeOldClientBack undoes the step of a client, as long as nothing has happened here since.
 	TakeOldClientBack(context.Context, *v1.TakeOldClientBackRequest) (*v1.TakeOldClientBackResponse, error)
 }
@@ -412,6 +457,9 @@ func RegisterOldBillingServiceHandler(server *connect.Server, svc OldBillingServ
 		connect.Method{Spec: oldBillingServiceListOldMoversSpec(), Handler: adapter.listOldMovers},
 		connect.Method{Spec: oldBillingServiceAskOldCardsSpec(), Handler: adapter.askOldCards},
 		connect.Method{Spec: oldBillingServiceStopAskingOldCardsSpec(), Handler: adapter.stopAskingOldCards},
+		connect.Method{Spec: oldBillingServiceReadOldLetterSpec(), Handler: adapter.readOldLetter},
+		connect.Method{Spec: oldBillingServiceWriteToOldClientsSpec(), Handler: adapter.writeToOldClients},
+		connect.Method{Spec: oldBillingServiceStopWritingToOldClientsSpec(), Handler: adapter.stopWritingToOldClients},
 		connect.Method{Spec: oldBillingServiceTakeOldClientBackSpec(), Handler: adapter.takeOldClientBack},
 	)
 }
@@ -501,6 +549,18 @@ func (UnimplementedOldBillingServiceHandler) AskOldCards(context.Context, *v1.As
 
 func (UnimplementedOldBillingServiceHandler) StopAskingOldCards(context.Context, *v1.StopAskingOldCardsRequest) (*v1.StopAskingOldCardsResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.oldbilling.v1.OldBillingService.StopAskingOldCards is not implemented")
+}
+
+func (UnimplementedOldBillingServiceHandler) ReadOldLetter(context.Context, *v1.ReadOldLetterRequest) (*v1.ReadOldLetterResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.oldbilling.v1.OldBillingService.ReadOldLetter is not implemented")
+}
+
+func (UnimplementedOldBillingServiceHandler) WriteToOldClients(context.Context, *v1.WriteToOldClientsRequest) (*v1.WriteToOldClientsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.oldbilling.v1.OldBillingService.WriteToOldClients is not implemented")
+}
+
+func (UnimplementedOldBillingServiceHandler) StopWritingToOldClients(context.Context, *v1.StopWritingToOldClientsRequest) (*v1.StopWritingToOldClientsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.oldbilling.v1.OldBillingService.StopWritingToOldClients is not implemented")
 }
 
 func (UnimplementedOldBillingServiceHandler) TakeOldClientBack(context.Context, *v1.TakeOldClientBackRequest) (*v1.TakeOldClientBackResponse, error) {
@@ -674,6 +734,30 @@ func (c *oldBillingServiceClient) AskOldCards(ctx context.Context, req *v1.AskOl
 func (c *oldBillingServiceClient) StopAskingOldCards(ctx context.Context, req *v1.StopAskingOldCardsRequest) (*v1.StopAskingOldCardsResponse, error) {
 	var res v1.StopAskingOldCardsResponse
 	if err := c.client.CallUnary(ctx, oldBillingServiceStopAskingOldCardsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *oldBillingServiceClient) ReadOldLetter(ctx context.Context, req *v1.ReadOldLetterRequest) (*v1.ReadOldLetterResponse, error) {
+	var res v1.ReadOldLetterResponse
+	if err := c.client.CallUnary(ctx, oldBillingServiceReadOldLetterSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *oldBillingServiceClient) WriteToOldClients(ctx context.Context, req *v1.WriteToOldClientsRequest) (*v1.WriteToOldClientsResponse, error) {
+	var res v1.WriteToOldClientsResponse
+	if err := c.client.CallUnary(ctx, oldBillingServiceWriteToOldClientsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *oldBillingServiceClient) StopWritingToOldClients(ctx context.Context, req *v1.StopWritingToOldClientsRequest) (*v1.StopWritingToOldClientsResponse, error) {
+	var res v1.StopWritingToOldClientsResponse
+	if err := c.client.CallUnary(ctx, oldBillingServiceStopWritingToOldClientsSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -935,6 +1019,42 @@ func (h oldBillingServiceHandler) stopAskingOldCards(ctx context.Context, _ conn
 		return err
 	}
 	res, err := h.svc.StopAskingOldCards(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h oldBillingServiceHandler) readOldLetter(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ReadOldLetterRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ReadOldLetter(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h oldBillingServiceHandler) writeToOldClients(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.WriteToOldClientsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.WriteToOldClients(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h oldBillingServiceHandler) stopWritingToOldClients(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.StopWritingToOldClientsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.StopWritingToOldClients(ctx, &req)
 	if err != nil {
 		return err
 	}
