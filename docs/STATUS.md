@@ -768,7 +768,7 @@ P4 is built. Until real hosts have moved with it, its releases are `v0.4.0-alpha
 6. **P4**, moving accounts from cPanel and WHMCS, and resellers: [its plan](p4-plan.md) is built. Its pull requests come after those of P3, in their order. Then what [`v0.4.0` waits for](#what-v040-waits-for).
 7. **P5**, more than one server: [its plan](p5-plan.md) is accepted (2026-12-30). Slice 1 only measures, and can go on now. The other twelve are built once P2 to P4 are in `main` (D1).
 8. **P6**, from a change to a live site: [its plan](p6-plan.md) is accepted (2026-12-30). It is built once P2 to P4 are in `main`, and before the rest of P5, unless the first hosts come with several servers. So it becomes `v0.5`, and P5 `v0.6`.
-9. **A new interface**, in light and dark: the owner chose its direction on 2026-12-30, and [its plan](ui-plan.md) is proposed. Its nine decisions wait for the owner. It recommends to build it now, on top of P4 and before P6, and to bring it out with `v0.4`.
+9. **A new interface**, in light and dark: [its plan](ui-plan.md) is accepted (2026-12-30). It is built now, on top of P4 and before P6, and comes out with `v0.4`. `v0.1.0` goes out as it is. From the owner it needs people who try it: five who have never run a website and two who run servers, once after its slice 6 and once at the end (D8).
 
 ## Known limitations
 

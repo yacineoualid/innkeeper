@@ -808,6 +808,8 @@ Rules for the UI:
 
 ### 8.2 Interaction principles
 
+Since 2026-12-30 there is a [plan of the new interface](ui-plan.md), with rules of its own. The first is that yellow marks only what needs a person.
+
 - **Task-based navigation** instead of a wall of icons: users pick *what* they want to do ("Add a site", "Create a mailbox"), not which tool to open.
 - **Command palette** (Ctrl/⌘ K) and global search across customers, services, domains, invoices, tickets, nodes and settings.
 - **Live feedback**: every long operation shows real-time progress and can be followed from a jobs tray; nothing is a page reload with a spinner.
@@ -858,7 +860,7 @@ A **service switcher** at the top covers customers with several hosting accounts
 ### 8.4 Design process
 
 1. P0: design tokens, core components and page templates in Storybook; a clickable prototype of the setup wizard, Customer panel home and checkout.
-2. Usability tests with 5–8 people per persona at each phase's beta.
+2. People who try it: five who have never run a website and two who run servers, twice in the [phase of the new interface](ui-plan.md#decisions) (D8), and the pilot hosts.
 3. A UI "definition of done": keyboard path, empty, loading and error states, mobile layout, dark mode, translations, accessibility check.
 
 ---
@@ -969,7 +971,8 @@ The order is chosen for two people:
 
 1. a **personal server** release first, because developers are the widest audience and give fast feedback;
 2. then **shared hosting**, **commerce**, and **migration from cPanel and WHMCS** (the main reason hosts would switch);
-3. then **DevOps** features and **clusters**. P6 comes before P5 since 2026-12-30, as everybody begins with one server ([D1 of P6](p6-plan.md#decisions)).
+3. then a **new interface**, before more pages are built in the old one ([D1 of its plan](ui-plan.md#decisions));
+4. then **DevOps** features and **clusters**. P6 comes before P5 since 2026-12-30, as everybody begins with one server ([D1 of P6](p6-plan.md#decisions)).
 
 | Milestone | Estimate | Release | Goal |
 |---|---|---|---|
@@ -978,11 +981,12 @@ The order is chosen for two people:
 | **P2 · Shared hosting on one server** | 4 months | v0.2 | Isolated accounts, Customer panel, email, DNS, AI copilot |
 | **P3 · Commerce and support** | 5 months | v0.3 beta | Sell and support hosting from one server |
 | **P4 · Migration and resellers** | 3 months | v0.4 | Move from cPanel/WHM and WHMCS |
+| **UI · A new interface** | 2 months | with v0.4 | Every page calm, in light and dark; what needs somebody comes first |
 | **P6 · DevOps** | 3 months | v0.5 | Copies and tried updates for WordPress, Git deploys, previews |
 | **P5 · Cluster and live migration** | 5 months | v0.6 | Many servers, balancing, live moves |
 | **P7 · Hardening and 1.0** | 3 months | **v1.0** | Security audit, scale tests, documentation |
 
-**Total: about 29 months (around 2.5 years) to 1.0.** Writing code is not the bottleneck; the owner's review time and testing on real servers are. The estimates assume a steady amount of review time every week. If contributors join or donations allow hiring, P5 to P7 can partly run in parallel.
+**Total: about 31 months (more than 2.5 years) to 1.0.** Writing code is not the bottleneck; the owner's review time and testing on real servers are. The estimates assume a steady amount of review time every week. If contributors join or donations allow hiring, P5 to P7 can partly run in parallel.
 
 ### 11.3 Milestone contents and exit criteria
 
@@ -1047,6 +1051,17 @@ In slices, with what comes later: [P4 plan](p4-plan.md). They are built. What is
 - FTP with encryption, for the habits and programs that people bring from cPanel ([D7](p4-plan.md#decisions)); mailboxes from other servers and from a list.
 - A module that lets WHMCS make and end projects here, for hosts who move slowly ([D4](p4-plan.md#decisions)), and customers who bring their own site ([D9](p4-plan.md#decisions)).
 - **Exit**: 200 real cPanel accounts from volunteer hosts move with over 99% passing the automated comparison; one real WHMCS database (with permission) reconciles to the cent.
+
+**UI · A new interface (with v0.4)**
+
+In slices, with what comes later: [plan of the new interface](ui-plan.md).
+
+- New colours, sizes and pieces in light and dark; menus in groups, and a bar at the bottom on a phone.
+- One list of what needs somebody, for the staff and for customers, each with the button that settles it.
+- The customer's home and the page of a site with their pictures and page views; a site with two questions.
+- A search that finds and does things.
+- Every other page in the same order, from the setup to the shop.
+- **Exit**: at least four of five people who have never run a website put one online, add a mailbox and bring back an older version of a page, without help, one of them on a phone; and a host settles all that waits for them from their first page.
 
 **P6 · DevOps (v0.5)**
 

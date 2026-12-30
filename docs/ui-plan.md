@@ -1,6 +1,6 @@
 # UI · A new interface: the plan in slices
 
-**Status**: proposed. The decisions D1 to D9 wait for the owner. The owner chose the direction on 2026-12-30, from a [first design](https://claude.ai/artifact/WjJAayVombpUpargW7mPmF) of eight screens and a sheet of building pieces, in light and dark (private to the owner for now).
+**Status**: accepted. The owner took the recommendations D1 to D9 on 2026-12-30, after choosing the direction from a [first design](https://claude.ai/artifact/WjJAayVombpUpargW7mPmF) of eight screens and a sheet of building pieces, in light and dark (private to the owner for now).
 
 Innkeeper can do much by now, and shows all of it at the same time. Every page is a row of cards that look alike, and what is broken stands beside what is well. Whoever runs a business with it has a menu of 24 entries in one list, one of which opens 15 more. A customer with one website begins on a page about "projects". This phase gives every page the same calm look, and puts first what somebody came for.
 
@@ -40,10 +40,10 @@ What the design shows, and what of it is there:
 
 ## Decisions
 
-| # | Question | Recommended |
+| # | Question | Decided as recommended |
 |---|---|---|
 | D1 | **When is it built?** (a) Now, on top of P4, before P6 and the rest of P5. (b) Once P2 to P4 are in `main`. | **(a)**. It needs no server, no host and no lawyer, so it does not stand still while we look for them. And P6 brings many new pages, which are then built once. The price: some 40 more pull requests on a pile of more than 250. If the review of P2 changes a page, the change has to be carried up through pages that look different by then. |
-| D2 | **In which release does it come?** (a) In `v0.4`. `v0.1.0` goes out as it is. (b) In a release of its own, `v0.5`, and P6 and P5 move on by one. | **(a)**. `v0.4.0` [waits for hosts](STATUS.md#what-v040-waits-for) anyway. Those who bring their business then see the new interface first, and no other number changes. If the hosts are faster than we are, `v0.4.0` goes out without it. |
+| D2 | **In which release does it come?** (a) In `v0.4`. `v0.1.0` goes out as it is. (b) In a release of its own, `v0.5`, and P6 and P5 move on by one. | **(a)**. `v0.4.0` [waits for hosts](STATUS.md#what-v040-waits-for) anyway. Those who bring their business then see the new interface first, and no other number changes. If the hosts are faster than we are, `v0.4.0` goes out without it. The pre-releases `v0.4.0-alpha.N` get it slice by slice. |
 | D3 | **All pages at once, or old and new side by side?** (a) The look of everything changes with the first slice, and then the pages, one area after the other. (b) A button with which people go between the old interface and the new one. | **(a)**. Two interfaces are two to mend and to test. Nobody uses the old one yet. |
 | D4 | **How deep does it go?** (a) About 25 screens are drawn, and built as drawn. The others get the frame, the pieces and one of three patterns: a list, one thing, a form. (b) Every screen is drawn. | **(a)**. A page such as *Books* or *Audit log* is opened once a month. What it needs is order, not a drawing. Before each slice, its screens come onto the canvas, and you look at them first. |
 | D5 | **Only the look, or also what the design promises?** (a) Also the one list, the search, page views, pictures of sites, and the forecast for disks. (b) The look alone. | **(a)**. The list and the search are what makes it easier. A new colour on the same 24 entries does not. |
@@ -144,9 +144,9 @@ Sizes as before: **S** is about one pull request, **M** two or three, **L** four
 
 *After this slice, the exit of this phase is reached.*
 
-## What this changes in the development plan
+## What this changed in the development plan
 
-| Before | Then |
+| Before | Now |
 |---|---|
 | No phase for the interface | This one, after P4 and before P6. Two months, as a guess: the others have eleven to fourteen slices and three months each, and this one needs no servers |
 | [§8.4](02-development-plan.md#84-design-process): people try each phase, five to eight of each kind | Seven people, twice, and the pilot hosts besides |
