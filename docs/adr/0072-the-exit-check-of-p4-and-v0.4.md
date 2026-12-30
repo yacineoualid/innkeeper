@@ -27,7 +27,7 @@ We cannot do that ourselves. We may not run either program, and the data of host
 
 2. **The clients in the database have the accounts on the server**: the same user names, domains and packages. `test/whmcs` makes up the clients and what they have, with fourteen months of bills, and `test/cpmove` gives each service its account.
 3. **200 accounts, of all kinds** (Q1): with further domains, parked ones and subdomains; mail with forwards and an address for all else; databases; jobs; FTP; versions of PHP that we do not have; accounts that are suspended. Five of them are resellers with customers of their own, whom WHMCS does not know.
-4. **Some of it is wrong on purpose**, and the check knows what: a domain that two accounts have, a site that only works on the old server, a client who has an account that nobody finds. Innkeeper has to find these, and no others.
+4. **Some of it is wrong on purpose**, and the check knows what: a domain that is here already, a site that only works on the old server, a client who has an account that nobody finds. Innkeeper has to find these, and no others.
 
 ### The check
 
@@ -64,8 +64,8 @@ We cannot do that ourselves. We may not run either program, and the data of host
 
 ## How
 
-- **`test/whmcs move`** makes up the host and writes three files: the dump, the list of accounts for `test/cpmove`, and what the check has to find. The user names and domains end with `.iktest`, so nobody asks the real internet for them.
-- **`test/cpmove host`** plants a server from that list. `source.sh` gets the actions to start it, and to look at all accounts at once, as 200 calls over SSH would take longer than the move.
+- **`internal/migrate/hosttest`** makes up the host from a day and a number of accounts, always the same one. `test/whmcs mover` writes its database and prints what the check has to find, and `serve-mover` answers for its WHMCS. The domains end with `.iktest`, so nobody asks the real internet for them.
+- **`test/cpmove host`** plants the server of the same host. `source.sh` gets the actions to start it, and to look at all accounts at once, as 200 calls over SSH would take longer than the move.
 - **`web/e2e/tests/moving.spec.ts`** is the check, and a job of the server checks of its own, with 4 processors and 12 GB.
 - **`internal/oldbilling`** gets the test of the year, with `internal/billing` as it runs on a server.
 - **The report**: `OldServerService.SaveReport` and `OldBillingService.SaveReport`. A test makes up a host in which each name is a word that nothing else has, and looks for all of them in the report, as for [the form](0059-what-is-in-real-archives.md).

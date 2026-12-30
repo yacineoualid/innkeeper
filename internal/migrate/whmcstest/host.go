@@ -33,6 +33,8 @@ type Rules struct {
 	// CreditBeside says that a bill's total stays as it was when credit is used
 	// for it, as we assume it of 9.0.
 	CreditBeside bool
+	// Resellers is how many services for resellers there are at most; 0 for as many as chance makes.
+	Resellers int
 }
 
 // Currency is one that the host sells in.
@@ -245,7 +247,7 @@ func With(r *rand.Rand, version string, today time.Time, clients int, rules Rule
 	h.Products = []Product{
 		{1, "Small " + word(r, 6), "hostingaccount", "cpanel", word(r, 7), 599, 5990, 0, true},
 		{2, "Large " + word(r, 6), "hostingaccount", "cpanel", word(r, 7), 1499, 14990, 0, true},
-		{3, "Reseller " + word(r, 6), "reselleraccount", "cpanel", word(r, 7), 2999, 29990, 1000, true},
+		{3, "Reseller " + word(r, 6), reseller, "cpanel", word(r, 7), 2999, 29990, 1000, true},
 		{4, "Care " + word(r, 6), "other", "", "", 2500, 0, 0, false},
 	}
 	begin := today.AddDate(0, -14, 0)
@@ -325,12 +327,27 @@ func (h *Host) first(c *Client, begin time.Time, months int) (since, next time.T
 	return next.AddDate(-1, 0, 0), next
 }
 
+const reseller = "reselleraccount"
+
+// sold is how many services of a kind there are already.
+func (h *Host) sold(kind string) (n int) {
+	for _, s := range h.Services {
+		if h.Products[s.Product-1].Kind == kind {
+			n++
+		}
+	}
+	return n
+}
+
 // has gives a client what they have.
 func (h *Host) has(c *Client, begin time.Time) {
 	r := h.chance
 	gateway := pick(r, "stripe", "banktransfer", "paypal")
 	for range 1 + r.Intn(3) {
 		p := h.Products[r.Intn(len(h.Products))]
+		if n := h.Rules.Resellers; n > 0 && p.Kind == reseller && h.sold(reseller) >= n {
+			p = h.Products[0]
+		}
 		s := Service{
 			ID: len(h.Services) + 1, Client: c.ID, Product: p.ID, Domain: word(r, 10) + ".com", User: word(r, 8),
 			Cycle: "Monthly", Price: h.price(c, p.Monthly), Status: "Active", Gateway: gateway,

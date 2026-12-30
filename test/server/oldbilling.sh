@@ -9,6 +9,10 @@
 #                                      its interface for programs answers in a network of its own, at
 #                                      https://billing.iktest:9444. The service of EMAIL has the
 #                                      account NAME and DOMAIN
+#   oldbilling.sh old-mover NAME UID DAY ACCOUNTS
+#                                      so does that of the host who moves with everything (source.sh source-host)
+#   oldbilling.sh old-registered NAME UID DOMAIN ENDS...
+#                                      the host has these domains at the made-up registrar, until such days
 #   oldbilling.sh old-card NAME UID CLIENT
 #                                      the client with that number there has saved a card, which is in the
 #                                      host's account at Stripe (test/stripe)
@@ -32,7 +36,7 @@ fail() {
 	failures=$((failures + 1))
 }
 usage() {
-	sed -n '8,19p' "$0" >&2
+	sed -n '8,23p' "$0" >&2
 	exit 2
 }
 [[ $EUID -eq 0 ]] || {
@@ -44,8 +48,14 @@ action=$1 name=$2
 [[ $name =~ ^[a-z][a-z0-9]*$ && $3 =~ ^[0-9]+$ ]] || usage
 
 case $action in
-old-serve)
-	(($# == 7)) || usage
+old-serve | old-mover)
+	if [[ $action == old-serve ]]; then
+		(($# == 7)) || usage
+		host=(serve 10.88.8.2:9444 "$state/cert.pem" "$state/key.pem" "$4" "$5" "$name" "$6" "$7")
+	else
+		(($# == 5)) || usage
+		host=(serve-mover 10.88.8.2:9444 "$state/cert.pem" "$state/key.pem" "$4" "$5")
+	fi
 	mkdir -p "$state"
 	chmod 700 "$state"
 	ip netns add "$network"
@@ -62,7 +72,7 @@ old-serve)
 	openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj /CN=billing.iktest -keyout "$state/key.pem" -out "$state/request.pem" 2>/dev/null
 	openssl x509 -req -in "$state/request.pem" -CA "$authority/ca.pem" -CAkey "$authority/ca.key" -CAcreateserial -days 30 \
 		-extfile <(printf 'subjectAltName=DNS:billing.iktest\n') -out "$state/cert.pem" 2>/dev/null
-	setsid ip netns exec "$network" "$here/../../dist/tools/whmcs" serve 10.88.8.2:9444 "$state/cert.pem" "$state/key.pem" "$4" "$5" "$name" "$6" "$7" >"$state/log" 2>&1 </dev/null &
+	setsid ip netns exec "$network" "$here/../../dist/tools/whmcs" "${host[@]}" >"$state/log" 2>&1 </dev/null &
 	echo $! >"$state/pid"
 	for _ in {1..40}; do
 		(exec 3<>/dev/tcp/10.88.8.2/9444) 2>/dev/null && break
@@ -70,6 +80,17 @@ old-serve)
 	done
 	got=$(curl -s --noproxy '*' --max-time 10 --cacert "$authority/ca.pem" -d 'action=GetClientsDetails&clientid=1&responsetype=json&identifier=asks&secret=guess' https://billing.iktest:9444/includes/api.php || true)
 	if [[ $got == *'"Authentication Failed"'* ]]; then ok "the made-up WHMCS answers"; else fail "the made-up WHMCS says '$got': $(tail -3 "$state/log")"; fi
+	;;
+old-registered)
+	(($# >= 5 && $# % 2 == 1)) || usage
+	known=0
+	for ((i = 4; i < $#; i += 2)); do
+		until=${*:i+1:1}
+		days=$((($(date -ud "$until" +%s) - $(date -ud "$(date -u +%F)" +%s)) / 86400))
+		got=$(curl -s --noproxy '*' --max-time 10 -o /dev/null -w '%{http_code}' -d "name=${*:i:1}" -d "days=$days" http://127.0.0.1:12121/made-up/there || true)
+		if [[ $got == 200 ]]; then known=$((known + 1)); else fail "${*:i:1} until $until: the made-up registrar says $got"; fi
+	done
+	ok "$known domains are at the registrar"
 	;;
 old-card)
 	(($# == 4)) || usage

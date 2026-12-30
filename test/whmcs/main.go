@@ -11,23 +11,32 @@
 //	    the interface for programs of the same host, which says to "asks" with the secret
 //	    "only-for-clients" what a client owes and what credit they have, and with what they pay.
 //	    A check gives CLIENT a card at Stripe: curl -d client=12 -d customer=cus_… -d card=pm_… .../made-up/card
+//	whmcs mover FILE DAY ACCOUNTS
+//	    a host who moves with everything (internal/migrate/hosttest): the same one as that of
+//	    "cpmove host" with the same DAY and ACCOUNTS. It prints what a check has to know, in JSON
+//	whmcs serve-mover ADDRESS CERTIFICATE KEY DAY ACCOUNTS
+//	    its interface for programs
 //	whmcs hostile FILE
 //	    a small file that unpacks to more than anybody can keep
 package main
 
 import (
 	"compress/gzip"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"math/rand"
 	"net/http"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/yacineoualid/innkeeper/internal/migrate/hosttest"
 	"github.com/yacineoualid/innkeeper/internal/migrate/whmcstest"
 )
 
@@ -51,12 +60,86 @@ func run(args []string) error {
 		if err != nil {
 			return err
 		}
-		s := &http.Server{Addr: args[1], Handler: withCards(h), ReadHeaderTimeout: 10 * time.Second}
-		return s.ListenAndServeTLS(args[2], args[3])
+		return serve(h, args[1:4])
+	case len(args) == 4 && args[0] == "mover":
+		h, err := mover(args[2], args[3])
+		if err != nil {
+			return err
+		}
+		if err := write(args[1], func(w io.Writer) error { return h.Books.Write(w, whmcstest.MySQLDump) }); err != nil {
+			return err
+		}
+		return json.NewEncoder(os.Stdout).Encode(about(h))
+	case len(args) == 6 && args[0] == "serve-mover":
+		h, err := mover(args[4], args[5])
+		if err != nil {
+			return err
+		}
+		return serve(h.Books, args[1:4])
 	case len(args) == 2 && args[0] == "hostile":
 		return write(args[1], hostile)
 	}
 	return errors.New("see the comment in test/whmcs/main.go")
+}
+
+func serve(h *whmcstest.Host, at []string) error {
+	s := &http.Server{Addr: at[0], Handler: withCards(h), ReadHeaderTimeout: 10 * time.Second}
+	return s.ListenAndServeTLS(at[1], at[2])
+}
+
+func mover(day, accounts string) (*hosttest.Host, error) {
+	d, err := time.Parse(time.DateOnly, day)
+	if err != nil {
+		return nil, err
+	}
+	n, err := strconv.Atoi(accounts)
+	if err != nil {
+		return nil, err
+	}
+	return hosttest.New(d, n)
+}
+
+// about is what the check has to know of a host who moves.
+func about(h *hosttest.Host) map[string]any {
+	var domains, resellers []string
+	for _, d := range h.Books.Domains {
+		if d.Status == "Active" {
+			domains = append(domains, d.Name+" "+d.Ends.Format(time.DateOnly))
+		}
+	}
+	suspended, theirs := 0, 0
+	for _, a := range h.Accounts {
+		if a.Suspended {
+			suspended++
+		}
+		if a.Owner == "root" {
+			continue
+		}
+		if theirs++; !slices.Contains(resellers, a.Owner) {
+			resellers = append(resellers, a.Owner)
+		}
+	}
+	// In cents, by the client's number.
+	owes, credit := map[int]int64{}, map[int]int64{}
+	for _, c := range h.Books.Clients {
+		owes[c.ID], credit[c.ID] = h.Books.Owed(c.ID), c.Credit
+	}
+	// Whose the accounts are that own others.
+	whose := map[string]int{}
+	for _, a := range h.Accounts {
+		if a.Service > 0 && slices.Contains(resellers, a.User) {
+			whose[a.User] = h.Books.Services[a.Service-1].Client
+		}
+	}
+	lost := h.Books.Clients[h.Wrong.Lost-1]
+	products := map[string]string{}
+	for _, p := range h.Books.Products {
+		products[p.Name] = p.Kind
+	}
+	return map[string]any{
+		"accounts": len(h.Accounts), "suspended": suspended, "resellers": whose, "resold": theirs, "packages": slices.Sorted(maps.Keys(h.Packages)), "products": products,
+		"clients": len(h.Books.Clients), "owes": owes, "credit": credit, "domains": domains, "wrong": h.Wrong, "lost": map[string]any{"number": lost.ID, "email": lost.Email},
+	}
 }
 
 // withCards is the host's interface for programs, and lets a check give a client a card.

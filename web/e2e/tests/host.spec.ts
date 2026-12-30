@@ -3,6 +3,7 @@
 import { execSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
+import { call, counted } from "../lib/api.ts";
 import { accept, confirmed, firstAdministrator, wizard } from "../lib/newcomer.ts";
 import { card, openSection } from "../lib/panel.ts";
 import { addVirtualAuthenticator } from "../lib/passkey.ts";
@@ -24,29 +25,6 @@ const bad = Math.max(5, Math.round(count / 10));
 /** test/server/crowd.sh on the server. */
 function crowd(...args: (string | number)[]) {
   execSync([settings.crowdCheck, ...args].join(" "), { stdio: "inherit", timeout: 25 * 60_000 });
-}
-
-/** Calls the API as the panel does, in its session. */
-async function call<T>(page: Page, method: string, request: unknown): Promise<T> {
-  return page.evaluate(
-    async ([m, body]) => {
-      const res = await fetch(`/rpc/innkeeper.${m}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: body ?? "{}",
-      });
-      if (!res.ok) throw new Error(`${m}: ${res.status} ${await res.text()}`);
-      return res.json();
-    },
-    [method, JSON.stringify(request)] as const,
-  ) as Promise<T>;
-}
-
-/** How many of the things are in each state. */
-function states(list: { state?: string }[]): Record<string, number> {
-  const out: Record<string, number> = {};
-  for (const x of list) out[x.state ?? "?"] = (out[x.state ?? "?"] ?? 0) + 1;
-  return out;
 }
 
 /** The time that each part took. */
@@ -253,7 +231,10 @@ test(`the server has ${count} projects, ${bad} of which behave badly`, async () 
           "hosting.v1.HostingService/ListAccounts",
           {},
         );
-        return states(list.accounts.filter((a) => a.name.startsWith("crowd")));
+        return counted(
+          list.accounts.filter((a) => a.name.startsWith("crowd")),
+          (a) => a.state ?? "?",
+        );
       },
       { timeout: 15 * 60_000, intervals: [5_000] },
     )
@@ -271,7 +252,7 @@ test(`the server has ${count} projects, ${bad} of which behave badly`, async () 
           );
           all.push(...r.sites);
         }
-        return states(all);
+        return counted(all, (x) => x.state ?? "?");
       },
       { timeout: 10 * 60_000, intervals: [5_000] },
     )

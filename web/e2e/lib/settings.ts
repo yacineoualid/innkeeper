@@ -43,6 +43,10 @@
  *
  * - IK_CROWD_CHECK: how to run test/server/crowd.sh as root on the server.
  * - IK_CROWD: how many projects it gets, 200 by default.
+ *
+ * And for the check of a host who moves with everything:
+ *
+ * - IK_MOVERS: how many accounts it has, 200 by default.
  */
 const setupURL = process.env.IK_SETUP_URL ?? "";
 
@@ -77,4 +81,5 @@ export const settings = {
   updates: (process.env.IK_UPDATES ?? "").trim(),
   crowd: Number(process.env.IK_CROWD || 200),
   crowdCheck: (process.env.IK_CROWD_CHECK ?? "").trim(),
+  movers: Number(process.env.IK_MOVERS || 200),
 };

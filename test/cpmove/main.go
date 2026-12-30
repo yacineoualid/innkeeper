@@ -22,6 +22,11 @@
 //	    system's Apache, with PHP at /run/made-up-php-NAME.sock. With "later" as LATER, it is
 //	    as some days after that: there are new sites, mailboxes and messages, and others are
 //	    gone. The homes of all but the first have links and files that want what is not theirs
+//	cpmove host DIR ADDRESS DAY ACCOUNTS
+//	    the server of a host who moves with everything (ADR-0072): the same one as that of
+//	    "whmcs mover" with the same DAY and ACCOUNTS. It prints a line for each account: its
+//	    user name, its domain, where its home is, whether it is active or suspended, and its
+//	    other domains
 package main
 
 import (
@@ -37,12 +42,14 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
 	"time"
 
 	"github.com/yacineoualid/innkeeper/internal/migrate/cpmovetest"
+	"github.com/yacineoualid/innkeeper/internal/migrate/hosttest"
 	"github.com/yacineoualid/innkeeper/internal/migrate/oldservertest"
 )
 
@@ -59,6 +66,9 @@ func run(args []string) error {
 	}
 	if args[0] == "server" {
 		return server(args[1], args[2], args[3] == "later", args[4:])
+	}
+	if args[0] == "host" && len(args) == 5 {
+		return host(args[1], args[2], args[3], args[4])
 	}
 	kind, file, name, rest := args[0], args[1], args[2], args[3:]
 	var a cpmovetest.Account
@@ -225,7 +235,6 @@ func server(dir, address string, later bool, names []string) error {
 	if err := copySelf(filepath.Join(dir, program)); err != nil {
 		return err
 	}
-	users := map[string]int{}
 	for i := 0; i < len(names); i += 2 {
 		a, err := account(names[i], names[i+1:i+2])
 		if err != nil {
@@ -242,8 +251,24 @@ func server(dir, address string, later bool, names []string) error {
 			a.Files["homedir/public_html/later.txt"] = "came later\n"
 			delete(a.Files, "homedir/public_html/old.phtml")
 		}
-		users[a.User] = oldservertest.UID(len(w.Accounts))
 		w.Accounts = append(w.Accounts, a)
+	}
+	if err := plant(w); err != nil {
+		return err
+	}
+	for _, a := range w.Accounts[1:] {
+		if err := traps(dir, a, w.Accounts[0]); err != nil {
+			return fmt.Errorf("traps for %s: %w", a.User, err)
+		}
+	}
+	return nil
+}
+
+// plant writes the server, with homes that belong to their users.
+func plant(w *oldservertest.World) error {
+	users := map[string]int{}
+	for i, a := range w.Accounts {
+		users[a.User] = oldservertest.UID(i)
 	}
 	w.Own = func(home, user string) error {
 		return filepath.WalkDir(home, func(p string, _ os.DirEntry, err error) error {
@@ -253,15 +278,41 @@ func server(dir, address string, later bool, names []string) error {
 			return os.Lchown(p, users[user], users[user]) //nolint:gosec // a home that this program has just made
 		})
 	}
-	if err := w.Plant(); err != nil {
+	return w.Plant()
+}
+
+// host is the server of a host who moves with everything.
+func host(dir, address, day, accounts string) error {
+	d, err := time.Parse(time.DateOnly, day)
+	if err != nil {
 		return err
 	}
-	for _, a := range w.Accounts[1:] {
-		if err := traps(dir, a, w.Accounts[0]); err != nil {
-			return fmt.Errorf("traps for %s: %w", a.User, err)
-		}
+	n, err := strconv.Atoi(accounts)
+	if err != nil {
+		return err
 	}
-	return nil
+	h, err := hosttest.New(d, n)
+	if err != nil {
+		return err
+	}
+	w := &oldservertest.World{Dir: dir, Rooted: true, Program: program, Packages: h.Packages}
+	if w.Web, err = web(address); err != nil {
+		return err
+	}
+	if err := copySelf(filepath.Join(dir, program)); err != nil {
+		return err
+	}
+	for _, a := range h.Accounts {
+		a.IP = address
+		a.Files["homedir/public_html/where.php"] = where
+		w.Accounts = append(w.Accounts, a.Account)
+		state := "active"
+		if a.Suspended {
+			state = "suspended"
+		}
+		fmt.Println(strings.Join(slices.Concat([]string{a.User, a.Domain, a.Home, state}, a.Addons, a.Parked), " "))
+	}
+	return plant(w)
 }
 
 func copySelf(to string) error {
