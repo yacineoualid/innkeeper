@@ -563,8 +563,8 @@ func TestTheDay(t *testing.T) {
 	h.code("nobody", ask(&oldbillingv1.MoveOldClientsRequest{}), connect.CodeInvalidArgument, "say who comes")
 	h.code("some, and all", ask(&oldbillingv1.MoveOldClientsRequest{All: true, Numbers: []uint64{1}}), connect.CodeInvalidArgument, "say who comes")
 	// There was no bill in the last year, so nobody knows how it reckons.
-	if got := needs(h.day()); got != "KNOWN" {
-		t.Errorf("it needs %s", got)
+	if d := h.day(); needs(d) != "KNOWN" || len(d.GetBrands()) != 1 || d.GetBrands()[0].GetName() != "Ada Hosting GmbH" {
+		t.Errorf("it is %v", d)
 	}
 	h.code("without a look", ask(&oldbillingv1.MoveOldClientsRequest{All: true}), connect.CodeFailedPrecondition, "reckons in this installation. Compare the sums yourself")
 	h.code("a brand that is none", ask(&oldbillingv1.MoveOldClientsRequest{All: true, EvenSo: true, BrandId: uuid.NewString()}), connect.CodeFailedPrecondition, "choose a brand")
@@ -581,7 +581,7 @@ func TestTheDay(t *testing.T) {
 		return err
 	}
 	h.ok("ask", ask(&oldbillingv1.MoveOldClientsRequest{All: true, EvenSo: true}))
-	if d := h.day(); d.GetWaiting() != 1 || d.GetReady() != 1 {
+	if d := h.day(); d.GetWaiting() != 1 || d.GetReady() != 0 {
 		t.Errorf("%v", d)
 	}
 	h.code("ask twice", ask(&oldbillingv1.MoveOldClientsRequest{All: true, EvenSo: true}), connect.CodeFailedPrecondition, "nobody can come now")

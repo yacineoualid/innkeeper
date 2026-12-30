@@ -3,6 +3,7 @@
 import { Notice } from "@innkeeper/ui";
 import { createFileRoute } from "@tanstack/react-router";
 import { Fragment } from "react";
+import { OldBills } from "../../components/billing/OldBills.tsx";
 import { OwnBills } from "../../components/billing/OwnBills.tsx";
 import { PaysWith } from "../../components/billing/PaysWith.tsx";
 import { customersWith, Permission, useCurrentUser } from "../../lib/session.ts";
@@ -37,6 +38,7 @@ function BillsPage() {
             customerId={c.customerId}
             title={customers.length === 1 ? "Your bills" : `Bills of ${c.name}`}
           />
+          <OldBills customerId={c.customerId} own />
         </Fragment>
       ))}
     </div>

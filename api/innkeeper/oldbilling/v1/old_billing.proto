@@ -500,6 +500,8 @@ enum OldClientsShown {
   // Those for whom the two sums differ.
   OLD_CLIENTS_SHOWN_DIFFERENT = 2;
   OLD_CLIENTS_SHOWN_BEHIND = 3;
+  // Those who can come here now.
+  OLD_CLIENTS_SHOWN_READY = 4;
 }
 
 message ListOldClientsRequest {
@@ -745,7 +747,7 @@ message ReadOldMoveResponse {
   google.protobuf.Timestamp sent_at = 3;
   // What has to be done before anybody comes, in this order.
   repeated OldNeed needs = 4;
-  // How many clients could come now, and how many of the others wait for a decision.
+  // How many clients could come now whom nobody has asked to yet, and how many of the others wait for a decision.
   uint32 ready = 5;
   uint32 undecided = 6;
   // How many come as soon as it is their turn, are here, stay as it did not work, and went back.

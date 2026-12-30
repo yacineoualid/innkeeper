@@ -8,10 +8,18 @@ import {
   type OldReason,
   type ReadOldBillingResponse,
 } from "@innkeeper/api";
-import { Button, Card, Dialog, DialogClose, Notice, Spinner } from "@innkeeper/ui";
-import { keepPreviousData } from "@tanstack/react-query";
+import {
+  Button,
+  Card,
+  Dialog,
+  DialogClose,
+  Notice,
+  SegmentedControl,
+  Spinner,
+} from "@innkeeper/ui";
+import { keepPreviousData, useQueryClient } from "@tanstack/react-query";
 import { Upload } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatDate, formatTime } from "../../lib/format.ts";
 import { formatBytes } from "../../lib/nodes.ts";
@@ -21,16 +29,18 @@ import { useAction } from "../domains/useAction.ts";
 import { CopyField } from "../panel/CopyField.tsx";
 import { useStepUp } from "../StepUp.tsx";
 import { OldClients, type Shown } from "./OldClients.tsx";
+import { OldMove } from "./OldMove.tsx";
 import { OldProducts } from "./OldProducts.tsx";
 import { OldSums } from "./OldSums.tsx";
 import { OldTrustCard } from "./OldTrustCard.tsx";
 import { OldWordsCard } from "./OldWordsCard.tsx";
 
 /**
- * What would become of the clients of a WHMCS, and of the money (ADR-0070). It is a try: nothing of it changes
- * anything here, and it can be repeated with a newer dump.
+ * What would become of the clients of a WHMCS, and of the money (ADR-0070), and the day on which they come
+ * (ADR-0071). The try changes nothing here, and can be repeated with a newer dump.
  */
 export function OldBillingPage({ canManage }: { canManage: boolean }) {
+  const queries = useQueryClient();
   const { data, error, isPending, refetch } = useQuery(
     OldBillingService.method.readOldBilling,
     {},
@@ -40,52 +50,102 @@ export function OldBillingPage({ canManage }: { canManage: boolean }) {
         data?.reading || data?.book?.words?.asking ? 2_000 : false,
     },
   );
-  const [shown, setShown] = useState<Shown>({ kind: "all" });
-  const clients = useRef<HTMLDivElement>(null);
+  const { data: day, refetch: readDay } = useQuery(OldBillingService.method.readOldMove, {});
+  // A dump is read in the background, and what the move still needs changes with it.
+  const read = `${data?.reading} ${data?.book?.readAt?.seconds}`;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: again for each dump
+  useEffect(() => void readDay(), [read, readDay]);
+  const [chosen, setChosen] = useState<"try" | "move">();
   if (isPending) return <p className="text-fg-muted">Loading…</p>;
   if (!data) return <Notice tone="danger">{errorMessage(error)}</Notice>;
+  const book = data.book;
+  // What was read goes after a while, and who is here stays.
+  const begun = Boolean(day?.stoppedAt) || (day?.here ?? 0) + (day?.back ?? 0) > 0;
+  const view = !book && !begun ? undefined : (chosen ?? (begun ? "move" : "try"));
+  return (
+    <>
+      {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
+      <Database data={data} canManage={canManage} onChange={() => queries.invalidateQueries()} />
+      {view && (
+        <SegmentedControl
+          legend="What to look at"
+          hideLegend
+          name="old-view"
+          options={[
+            { value: "try", label: "The try" },
+            { value: "move", label: "The move" },
+          ]}
+          value={view}
+          onChange={setChosen}
+        />
+      )}
+      {view === "move" && (
+        <OldMove
+          book={book}
+          from={data.from}
+          canManage={canManage}
+          onTry={() => setChosen("try")}
+        />
+      )}
+      {view === "try" &&
+        (book ? (
+          <Trying book={book} from={data.from} canManage={canManage} onChange={refetch} />
+        ) : (
+          <p className="text-fg-muted text-sm">What was read of WHMCS is deleted.</p>
+        ))}
+    </>
+  );
+}
+
+/** What would become of them all, and what is to be decided before. */
+function Trying({
+  book,
+  from,
+  canManage,
+  onChange,
+}: {
+  book: OldBook;
+  from: string[];
+  canManage: boolean;
+  onChange: () => Promise<unknown>;
+}) {
+  const [shown, setShown] = useState<Shown>({ kind: "all" });
+  const clients = useRef<HTMLDivElement>(null);
   const show = (s: Shown) => {
     setShown(s);
     clients.current?.scrollIntoView?.({ block: "start" });
     clients.current?.focus();
   };
-  const book = data.book;
   return (
     <>
-      {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
-      <Database data={data} canManage={canManage} onChange={refetch} />
-      {book?.trust && (
+      {book.trust && (
         <OldTrustCard
           key={String(book.readAt?.seconds)}
           trust={book.trust}
           unbilled={book.unbilled}
         />
       )}
-      {book && (canManage || book.words) && (
+      {(canManage || book.words) && (
         <OldWordsCard
           words={book.words}
           day={book.day}
-          from={data.from}
+          from={from}
           canManage={canManage}
-          onChange={refetch}
+          onChange={onChange}
         />
       )}
-      {book && (
-        <OldSums book={book} onShow={(reason: OldReason) => show({ kind: "different", reason })} />
-      )}
-      {book && <ToDecide book={book} onShow={() => show({ kind: "decide" })} />}
-      {book && <OldProducts book={book} canManage={canManage} onChange={refetch} />}
-      {book && (
-        <div ref={clients} tabIndex={-1} className="outline-none">
-          <OldClients
-            book={book}
-            shown={shown}
-            onShown={setShown}
-            canManage={canManage}
-            onChange={refetch}
-          />
-        </div>
-      )}
+      <OldSums book={book} onShow={(reason: OldReason) => show({ kind: "different", reason })} />
+      <ToDecide book={book} onShow={() => show({ kind: "decide" })} />
+      <OldProducts book={book} canManage={canManage} onChange={onChange} />
+      <div ref={clients} tabIndex={-1} className="outline-none">
+        <OldClients
+          book={book}
+          shown={shown}
+          onShown={setShown}
+          canManage={canManage}
+          onChange={onChange}
+        />
+      </div>
     </>
   );
 }
@@ -135,7 +195,7 @@ function Database({
   return (
     <Card
       title="From WHMCS"
-      description="See what would become of your clients, and of the money, before you leave WHMCS. This is a try: nothing changes, neither here nor there, and you can do it again with a newer dump."
+      description="See what would become of your clients, and of the money, before you leave WHMCS. The try changes nothing, neither here nor there, and you can do it again with a newer dump. When all is decided, they can move."
     >
       <div className="flex flex-col gap-4">
         {book && (

@@ -159,6 +159,9 @@ UPDATE old_moves SET stopped_at = sqlc.narg('now')::timestamptz, stopped_by = sq
 -- name: CountOldClients :many
 SELECT state, count(*)::integer AS clients FROM old_clients WHERE seller_id = $1 GROUP BY state;
 
+-- name: OldClientsOnTheWay :many
+SELECT client FROM old_clients WHERE seller_id = $1 AND state = 'waiting';
+
 -- name: OldClientsHere :many
 -- Clients who are here, and who they are.
 SELECT client, customer_id, came_at::timestamptz AS came_at FROM old_clients WHERE seller_id = $1 AND state = 'here';

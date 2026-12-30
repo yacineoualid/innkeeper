@@ -133,8 +133,8 @@ Bills, charges, reminders and suspensions there come from [a job that runs every
 5. **Domains, and old bills** from the last dump.
 6. **Cards.**
 7. **The letter.**
-8. **The pages**: the day in the console, old bills in the panel.
-9. Old addresses, the guide, the threat note, the server checks on both systems.
+8. **The pages**: the day in the console, old bills in the panel, and the guide.
+9. Old addresses, the threat note, the server checks on both systems.
 
 ## Not in this slice
 

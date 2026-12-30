@@ -345,6 +345,8 @@ const (
 	// Those for whom the two sums differ.
 	OldClientsShown_OLD_CLIENTS_SHOWN_DIFFERENT OldClientsShown = 2
 	OldClientsShown_OLD_CLIENTS_SHOWN_BEHIND    OldClientsShown = 3
+	// Those who can come here now.
+	OldClientsShown_OLD_CLIENTS_SHOWN_READY OldClientsShown = 4
 )
 
 // Enum value maps for OldClientsShown.
@@ -354,12 +356,14 @@ var (
 		1: "OLD_CLIENTS_SHOWN_TO_DECIDE",
 		2: "OLD_CLIENTS_SHOWN_DIFFERENT",
 		3: "OLD_CLIENTS_SHOWN_BEHIND",
+		4: "OLD_CLIENTS_SHOWN_READY",
 	}
 	OldClientsShown_value = map[string]int32{
 		"OLD_CLIENTS_SHOWN_UNSPECIFIED": 0,
 		"OLD_CLIENTS_SHOWN_TO_DECIDE":   1,
 		"OLD_CLIENTS_SHOWN_DIFFERENT":   2,
 		"OLD_CLIENTS_SHOWN_BEHIND":      3,
+		"OLD_CLIENTS_SHOWN_READY":       4,
 	}
 )
 
@@ -4718,7 +4722,7 @@ type ReadOldMoveResponse struct {
 	SentAt *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=sent_at,json=sentAt,proto3" json:"sent_at,omitempty"`
 	// What has to be done before anybody comes, in this order.
 	Needs []*OldNeed `protobuf:"bytes,4,rep,name=needs,proto3" json:"needs,omitempty"`
-	// How many clients could come now, and how many of the others wait for a decision.
+	// How many clients could come now whom nobody has asked to yet, and how many of the others wait for a decision.
 	Ready     uint32 `protobuf:"varint,5,opt,name=ready,proto3" json:"ready,omitempty"`
 	Undecided uint32 `protobuf:"varint,6,opt,name=undecided,proto3" json:"undecided,omitempty"`
 	// How many come as soon as it is their turn, are here, stay as it did not work, and went back.
@@ -7050,12 +7054,13 @@ const file_innkeeper_oldbilling_v1_old_billing_proto_rawDesc = "" +
 	"\x1cOLD_PRODUCT_KIND_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18OLD_PRODUCT_KIND_PRODUCT\x10\x01\x12\x1a\n" +
 	"\x16OLD_PRODUCT_KIND_ADDON\x10\x02\x12\x1a\n" +
-	"\x16OLD_PRODUCT_KIND_ITEMS\x10\x03*\x94\x01\n" +
+	"\x16OLD_PRODUCT_KIND_ITEMS\x10\x03*\xb1\x01\n" +
 	"\x0fOldClientsShown\x12!\n" +
 	"\x1dOLD_CLIENTS_SHOWN_UNSPECIFIED\x10\x00\x12\x1f\n" +
 	"\x1bOLD_CLIENTS_SHOWN_TO_DECIDE\x10\x01\x12\x1f\n" +
 	"\x1bOLD_CLIENTS_SHOWN_DIFFERENT\x10\x02\x12\x1c\n" +
-	"\x18OLD_CLIENTS_SHOWN_BEHIND\x10\x03*\x98\x01\n" +
+	"\x18OLD_CLIENTS_SHOWN_BEHIND\x10\x03\x12\x1b\n" +
+	"\x17OLD_CLIENTS_SHOWN_READY\x10\x04*\x98\x01\n" +
 	"\fOldThingKind\x12\x1e\n" +
 	"\x1aOLD_THING_KIND_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16OLD_THING_KIND_SERVICE\x10\x01\x12\x18\n" +
