@@ -295,7 +295,7 @@ func (s *Stack) Sync(ctx context.Context, sites []Site, tools *Tools, webmail ..
 			}
 			return fmt.Errorf("the Apache configuration does not pass its check, so the sites' changes were undone: %w", err)
 		}
-		if err := s.Run.Run(ctx, nil, "systemctl", "reload", lay.service); err != nil {
+		if err := s.reload(ctx, lay); err != nil {
 			return err
 		}
 		return todo.Done(reloadApache)
