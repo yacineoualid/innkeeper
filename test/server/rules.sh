@@ -121,12 +121,14 @@ rules_page() {
 }
 
 rules_told() {
-	local _
+	local _ got
+	# The edge hears of the filter a moment after its socket is there. The first question that gets to it starts it.
 	for _ in $(seq 60); do
-		[[ ! -S /run/innkeeper-filter.sock ]] || break
+		got=$(ask "$attack")
+		if systemctl is-active --quiet $filter; then break; fi
 		sleep 1
 	done
-	expect "an attack reaches the site" "$(ask "$attack")" 200
+	expect "an attack reaches the site" "$got" 200
 	expect "the filter runs" "$(systemctl is-active $filter)" active
 }
 

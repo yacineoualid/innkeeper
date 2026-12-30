@@ -466,7 +466,8 @@ func (s *sites) Apply(ctx context.Context, obj *agentv1.DesiredObject) Result {
 	}
 	// A held project's files are still to come: a new site's page among them
 	// would stay.
-	held := restingAccounts(s.objects)[spec.GetAccount()]
+	why := whyResting(s.objects, spec.GetAccount())
+	held := why != ""
 	// An App site has no files: its app answers.
 	if spec.GetKind() != site.KindApp && !held {
 		if err := s.ensureDocumentRoot(spec); err != nil {
@@ -493,7 +494,7 @@ func (s *sites) Apply(ctx context.Context, obj *agentv1.DesiredObject) Result {
 	}
 	s.changed(ctx, obj)
 	if held {
-		return whileResting(ready(), s.objects, spec.GetAccount())
+		return whileResting(ready(), why)
 	}
 	if filterErr != nil && spec.GetRules().GetFilter() != "" {
 		return degraded("AttackFilter", "the site works, and nothing looks for attacks: "+filterErr.Error())
