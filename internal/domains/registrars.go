@@ -263,6 +263,10 @@ func (s *Service) ConnectRegistrar(ctx context.Context, req *domainv1.ConnectReg
 	if err != nil {
 		return nil, s.fail(ctx, "connect the registrar", err)
 	}
+	select {
+	case s.connected <- struct{}{}:
+	default:
+	}
 	r, err := s.store.Queries().GetRegistrar(ctx, id)
 	if err != nil {
 		return nil, s.fail(ctx, "read the registrar", err)
