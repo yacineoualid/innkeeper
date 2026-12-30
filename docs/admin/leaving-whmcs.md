@@ -1,6 +1,6 @@
 # Leaving WHMCS
 
-Your servers are here, and WHMCS still writes the bills. Before you leave it, you want to know what becomes of each client, and above all of the money. Then you want it to happen on one day. The design is in [ADR-0070](../adr/0070-reading-whmcs.md) and [ADR-0071](../adr/0071-leaving-whmcs.md).
+Your servers are here, and WHMCS still writes the bills. (Are they not? Then begin with [the guide for the whole way](moving-your-business.md).) Before you leave it, you want to know what becomes of each client, and above all of the money. Then you want it to happen on one day. The design is in [ADR-0070](../adr/0070-reading-whmcs.md) and [ADR-0071](../adr/0071-leaving-whmcs.md).
 
 If you want to stay with WHMCS, [it can sell what runs here](whmcs.md). Many hosts do that first, and leave it once the last server is moved.
 

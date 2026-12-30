@@ -1037,7 +1037,7 @@ In slices, with what comes later: [P3 plan](p3-plan.md).
 
 **P4 · Migration and resellers (v0.4)**
 
-In slices, with what comes later: [P4 plan](p4-plan.md).
+In slices, with what comes later: [P4 plan](p4-plan.md). They are built. What is left is the exit, for which hosts are needed ([what `v0.4.0` waits for](STATUS.md#what-v040-waits-for)).
 
 - `cpmove` import and the live WHM transfer tool with delta sync, package mapping and before-and-after site checks.
 - WHMCS importer with a dry run and payment-token carry-over.

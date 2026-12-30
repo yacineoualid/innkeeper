@@ -34,8 +34,7 @@ Until 1.0, there is no promise that these stay as they are. The [release notes](
 |---|---|
 | **Projects on more than one server** | Install Innkeeper on each |
 | **Deploying with Git**: a push that builds and publishes | `git pull` in the project's terminal, then **Build and restart** |
-| **Moving from cPanel, tried with real accounts** | It is there, for [one account](admin/moving-here.md) and for [a whole server](admin/moving-a-server.md), and was tried with accounts that we made up. Keep the old server until you have looked at each site |
-| **Leaving WHMCS** | Innkeeper [reads its database](admin/leaving-whmcs.md), and says what would become of your clients and of the money, and moves them over on one day. Nobody has done that with a real WHMCS yet: bring one client whom you know, and look closely. Until then, WHMCS can [make the projects here](admin/whmcs.md) |
+| **Moving from cPanel and WHMCS, tried with a real business** | It is there: [the whole way](admin/moving-your-business.md), or only [one account](admin/moving-here.md), [a server](admin/moving-a-server.md) or [the clients](admin/leaving-whmcs.md). We have moved a host with two hundred accounts, whom we made up. Bring one account and one client whom you know, and look closely. Keep the old server and WHMCS. Until you trust it, WHMCS can [make the projects here](admin/whmcs.md) |
 | **A second mail server** that takes over when the first is off | Others try again for days, so nothing is lost when a server is off for a night |
 | **A try with real registrars** | Do not [sell domains](admin/selling-domains.md) to real customers yet. Hosting, with domains that they have already, is fine |
 | **PayPal outside Europe, and other payment services than Stripe** | Transfers, and payments that you write down |
@@ -59,6 +58,12 @@ From then on:
 - **Your data survives updates**, as before.
 
 Not before 1.0 come security fixes for older releases, and a promise that commands and settings stay as they are.
+
+## And `v0.4`
+
+It brings hosts here who have cPanel and WHMCS, and [resellers](admin/resellers.md). We may not run either of the two programs, and so nobody knows how it goes with a real one. Until hosts have moved with it, there are pre-releases only: `v0.4.0-alpha.1` and so on. `v0.4.0` comes when two hundred accounts of real hosts are here, over 99% of their sites are what they were, and the sums of one real WHMCS came out to the cent ([what it waits for](STATUS.md#what-v040-waits-for)). `v0.3.0` comes first: whoever brings customers here needs what the beta promises.
+
+**You have cPanel or WHMCS, and think about it?** Then you can help before you move. [A small program](admin/cpanel-form.md) tells what is in your archives, and names nobody.
 
 ## Updates
 
