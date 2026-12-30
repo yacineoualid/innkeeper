@@ -224,6 +224,12 @@ func TestCompareWaits(t *testing.T) {
 	if got := state(); got != "waiting" {
 		t.Errorf("while its data is to come: %s", got)
 	}
+	// Nobody has suspended the project, so whatever says that of its site is from before.
+	b.exec(`UPDATE node_objects SET reason = 'Suspended' WHERE kind = 'site'`)
+	b.steps(6)
+	if got := state(); got != "waiting" {
+		t.Errorf("a site that is said to be suspended: %s", got)
+	}
 	b.exec(`UPDATE node_objects SET state = 'ready', reason = '' WHERE kind = 'site'`)
 	b.steps(6)
 	if got := state(); got != "compared" {

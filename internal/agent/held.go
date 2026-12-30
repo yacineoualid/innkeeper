@@ -95,20 +95,28 @@ func panelsOf(objects func(kind string) []*agentv1.DesiredObject) map[string]str
 	return out
 }
 
-// whyResting is what an account waits for, as a code and in words.
-func whyResting(objects func(kind string) []*agentv1.DesiredObject, acct string) (reason, message string) {
-	if heldAccounts(objects)[acct] {
-		return reasonHeld, messageHeld
+// whyResting is what an account waits for, as a code; "" for one that may run.
+func whyResting(objects func(kind string) []*agentv1.DesiredObject, acct string) string {
+	if objects == nil {
+		return ""
 	}
-	return reasonSuspended, messageSuspended
+	for _, o := range objects(account.Kind) {
+		if a := o.GetAccount(); a != nil && !o.GetDeleted() && a.GetName() == acct {
+			return restsFor(a)
+		}
+	}
+	return ""
 }
 
-// whileResting says of something of an account that rests, which is set up but not
-// used, what it waits for.
-func whileResting(r Result, objects func(kind string) []*agentv1.DesiredObject, acct string) Result {
+// whileResting says of something of an account that rests, which is set up but not used, what it waits for. why is from
+// before it was set up: that takes seconds, in which the account may go on. Then all of it is looked at again (lookAgain),
+// and until that has come to this one, nobody may take it for one that is used.
+func whileResting(r Result, why string) Result {
 	if r.State == agentv1.ObjectState_OBJECT_STATE_READY {
-		r.State = agentv1.ObjectState_OBJECT_STATE_DEGRADED
-		r.Reason, r.Message = whyResting(objects, acct)
+		r.State, r.Reason, r.Message = agentv1.ObjectState_OBJECT_STATE_DEGRADED, why, messageHeld
+		if why == reasonSuspended {
+			r.Message = messageSuspended
+		}
 	}
 	return r
 }

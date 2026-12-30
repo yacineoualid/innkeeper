@@ -646,7 +646,7 @@ func (q *Queries) OrganizationName(ctx context.Context, id uuid.UUID) (string, e
 
 const projectToCome = `-- name: ProjectToCome :one
 SELECT (SELECT count(*) FROM sites s LEFT JOIN node_objects o ON o.node_id = a.node_id AND o.kind = 'site' AND o.object_id = s.id AND NOT o.deleted
-        WHERE s.account_id = a.id AND s.removed_at IS NULL AND COALESCE(o.observed_generation < s.generation OR o.reason = 'Restoring', true))
+        WHERE s.account_id = a.id AND s.removed_at IS NULL AND COALESCE(o.observed_generation < s.generation OR o.reason = 'Restoring' OR o.reason = 'Suspended' AND a.suspended_at IS NULL, true))
     + (SELECT count(*) FROM mail_domains d LEFT JOIN node_objects o ON o.node_id = a.node_id AND o.kind = 'mail_domain' AND o.object_id = d.id AND NOT o.deleted
         WHERE d.account_id = a.id AND d.removed_at IS NULL AND COALESCE(o.observed_generation < d.generation, true))
     + (SELECT count(*) FROM node_objects o WHERE o.node_id = a.node_id AND o.kind = 'account' AND o.object_id = a.id AND NOT o.deleted AND COALESCE(o.observed_generation, 0) < a.generation) AS to_come

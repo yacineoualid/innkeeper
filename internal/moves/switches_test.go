@@ -521,6 +521,11 @@ func TestSwitchWaitsForSites(t *testing.T) {
 	if step() != movesv1.SwitchStep_SWITCH_STEP_CHECK || strings.Contains(b.over1(), "answer") {
 		t.Fatalf("%v, %s", step(), b.over1())
 	}
+	b.exec(`UPDATE node_objects SET reason = 'Suspended' WHERE kind = 'site'`) // and nobody has suspended it
+	b.goes(time.Minute)
+	if step() != movesv1.SwitchStep_SWITCH_STEP_CHECK || strings.Contains(b.over1(), "answer") {
+		t.Fatalf("a site that is said to be suspended: %v, %s", step(), b.over1())
+	}
 	b.exec(`UPDATE node_objects SET state = 'ready', reason = '' WHERE kind = 'site'`)
 	b.goes(time.Minute)
 	if got := b.sw(moves[0]).GetSwitch(); !got.GetHere() || got.GetState() != movesv1.SwitchState_SWITCH_STATE_DONE {
