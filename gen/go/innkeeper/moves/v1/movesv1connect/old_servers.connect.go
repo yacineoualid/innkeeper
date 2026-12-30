@@ -58,6 +58,9 @@ const (
 	// OldServerServiceFetchChangesProcedure is the procedure name of the OldServerService's
 	// FetchChanges RPC.
 	OldServerServiceFetchChangesProcedure = "/innkeeper.moves.v1.OldServerService/FetchChanges"
+	// OldServerServiceSaveOldServerReportProcedure is the procedure name of the OldServerService's
+	// SaveOldServerReport RPC.
+	OldServerServiceSaveOldServerReportProcedure = "/innkeeper.moves.v1.OldServerService/SaveOldServerReport"
 	// OldServerServiceForgetOldServerProcedure is the procedure name of the OldServerService's
 	// ForgetOldServer RPC.
 	OldServerServiceForgetOldServerProcedure = "/innkeeper.moves.v1.OldServerService/ForgetOldServer"
@@ -143,6 +146,14 @@ var (
 			Procedure:  OldServerServiceFetchChangesProcedure,
 		}
 	})
+	oldServerServiceSaveOldServerReportSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_moves_v1_old_servers_proto.Services().ByName("OldServerService").Methods().ByName("SaveOldServerReport"),
+			Procedure:        OldServerServiceSaveOldServerReportProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
 	oldServerServiceForgetOldServerSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -183,6 +194,10 @@ type OldServerServiceClient interface {
 	// FetchChanges puts accounts that are here, and not live yet, into the queue again: their
 	// projects get what has changed over there.
 	FetchChanges(context.Context, *v1.FetchChangesRequest) (*v1.FetchChangesResponse, error)
+	// SaveOldServerReport returns a text about how the accounts of an old server came here, for whoever makes Innkeeper
+	// (ADR-0072). It has no names, no domains, no addresses, and nothing that anybody wrote. It goes to the caller, and
+	// to nobody else.
+	SaveOldServerReport(context.Context, *v1.SaveOldServerReportRequest) (*v1.SaveOldServerReportResponse, error)
 	// ForgetOldServer removes the key for an old server. Projects that came from there stay,
 	// and nothing is fetched for them any more. It fails with FailedPrecondition while
 	// something is under way.
@@ -226,6 +241,10 @@ type OldServerServiceHandler interface {
 	// FetchChanges puts accounts that are here, and not live yet, into the queue again: their
 	// projects get what has changed over there.
 	FetchChanges(context.Context, *v1.FetchChangesRequest) (*v1.FetchChangesResponse, error)
+	// SaveOldServerReport returns a text about how the accounts of an old server came here, for whoever makes Innkeeper
+	// (ADR-0072). It has no names, no domains, no addresses, and nothing that anybody wrote. It goes to the caller, and
+	// to nobody else.
+	SaveOldServerReport(context.Context, *v1.SaveOldServerReportRequest) (*v1.SaveOldServerReportResponse, error)
 	// ForgetOldServer removes the key for an old server. Projects that came from there stay,
 	// and nothing is fetched for them any more. It fails with FailedPrecondition while
 	// something is under way.
@@ -248,6 +267,7 @@ func RegisterOldServerServiceHandler(server *connect.Server, svc OldServerServic
 		connect.Method{Spec: oldServerServiceMakePlansSpec(), Handler: adapter.makePlans},
 		connect.Method{Spec: oldServerServiceBringAccountsSpec(), Handler: adapter.bringAccounts},
 		connect.Method{Spec: oldServerServiceFetchChangesSpec(), Handler: adapter.fetchChanges},
+		connect.Method{Spec: oldServerServiceSaveOldServerReportSpec(), Handler: adapter.saveOldServerReport},
 		connect.Method{Spec: oldServerServiceForgetOldServerSpec(), Handler: adapter.forgetOldServer},
 	)
 }
@@ -297,6 +317,10 @@ func (UnimplementedOldServerServiceHandler) BringAccounts(context.Context, *v1.B
 
 func (UnimplementedOldServerServiceHandler) FetchChanges(context.Context, *v1.FetchChangesRequest) (*v1.FetchChangesResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.moves.v1.OldServerService.FetchChanges is not implemented")
+}
+
+func (UnimplementedOldServerServiceHandler) SaveOldServerReport(context.Context, *v1.SaveOldServerReportRequest) (*v1.SaveOldServerReportResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.moves.v1.OldServerService.SaveOldServerReport is not implemented")
 }
 
 func (UnimplementedOldServerServiceHandler) ForgetOldServer(context.Context, *v1.ForgetOldServerRequest) (*v1.ForgetOldServerResponse, error) {
@@ -390,6 +414,14 @@ func (c *oldServerServiceClient) BringAccounts(ctx context.Context, req *v1.Brin
 func (c *oldServerServiceClient) FetchChanges(ctx context.Context, req *v1.FetchChangesRequest) (*v1.FetchChangesResponse, error) {
 	var res v1.FetchChangesResponse
 	if err := c.client.CallUnary(ctx, oldServerServiceFetchChangesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *oldServerServiceClient) SaveOldServerReport(ctx context.Context, req *v1.SaveOldServerReportRequest) (*v1.SaveOldServerReportResponse, error) {
+	var res v1.SaveOldServerReportResponse
+	if err := c.client.CallUnary(ctx, oldServerServiceSaveOldServerReportSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -531,6 +563,18 @@ func (h oldServerServiceHandler) fetchChanges(ctx context.Context, _ connect.Spe
 		return err
 	}
 	res, err := h.svc.FetchChanges(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h oldServerServiceHandler) saveOldServerReport(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SaveOldServerReportRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SaveOldServerReport(ctx, &req)
 	if err != nil {
 		return err
 	}

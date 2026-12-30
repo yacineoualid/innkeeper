@@ -18,6 +18,7 @@ import {
 } from "@innkeeper/api";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import * as files from "../../lib/saveFile.ts";
 import { StepUpProvider } from "../StepUp.tsx";
 import { expectAccessible, renderWithApi, signedIn } from "../test-utils.tsx";
 import { OldBillingPage } from "./OldBillingPage.tsx";
@@ -219,6 +220,10 @@ function show(read: Reading | (() => Reading), { canManage = true, fails = false
         saveOldClients: () => {
           say("save");
           return { fileName: "clients.csv", csv: new Uint8Array([65]) };
+        },
+        saveOldBillingReport: () => {
+          say("report");
+          return { fileName: "whmcs.md", text: "- Clients: 5" };
         },
         forgetOldBilling: () => say("forget"),
         askOldBilling: (r) => {
@@ -461,7 +466,14 @@ describe("the page for whoever leaves WHMCS", () => {
     await screen.findByRole("region", { name: "John Smith" });
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
     expect(screen.queryByRole("switch")).not.toBeInTheDocument();
-    for (const name of [/Read a newer/, /Save the list/, /Delete all/, /behind/, /no project/])
+    for (const name of [
+      /Read a newer/,
+      /Save the list/,
+      /Delete all/,
+      /behind/,
+      /no project/,
+      /report/,
+    ])
       expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
   });
 
@@ -529,6 +541,19 @@ describe("the page for whoever leaves WHMCS", () => {
     const card = section("What WHMCS says itself");
     expect(card.queryByRole("button")).not.toBeInTheDocument();
     expect(card.getByText(/The key is deleted.$/)).toBeInTheDocument();
+  });
+
+  it("writes a report without names", async () => {
+    const save = vi.spyOn(files, "saveText").mockImplementation(() => {});
+    const { calls } = show({ book });
+    fireEvent.click(await screen.findByRole("button", { name: "Write the report" }));
+    expect(await screen.findByRole("region", { name: "The report" })).toHaveTextContent(
+      "- Clients: 5",
+    );
+    expect(calls).toContain("report");
+    fireEvent.click(screen.getByRole("button", { name: "Save it" }));
+    expect(save).toHaveBeenCalledWith("whmcs.md", "- Clients: 5");
+    save.mockRestore();
   });
 
   it("says when nothing is left to decide", async () => {

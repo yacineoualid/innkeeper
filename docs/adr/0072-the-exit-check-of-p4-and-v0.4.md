@@ -68,7 +68,7 @@ We cannot do that ourselves. We may not run either program, and the data of host
 - **`test/cpmove host`** plants the server of the same host. `source.sh` gets the actions to start it, and to look at all accounts at once, as 200 calls over SSH would take longer than the move.
 - **`web/e2e/tests/moving.spec.ts`** is the check, and a job of the server checks of its own, with 4 processors and 12 GB.
 - **`internal/oldbilling`** gets the test of the year, with `internal/billing` as it runs on a server.
-- **The report**: `OldServerService.SaveReport` and `OldBillingService.SaveReport`. A test makes up a host in which each name is a word that nothing else has, and looks for all of them in the report, as for [the form](0059-what-is-in-real-archives.md).
+- **The report**: `OldServerService.SaveOldServerReport` and `OldBillingService.SaveOldBillingReport`. A test makes up a host in which each name is a word that nothing else has, and looks for all of them in the report, as for [the form](0059-what-is-in-real-archives.md).
 
 ## Pull requests
 

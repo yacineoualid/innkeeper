@@ -1747,6 +1747,31 @@ func (q *Queries) OldClientCame(ctx context.Context, arg OldClientCameParams) er
 	return err
 }
 
+const oldClientProblems = `-- name: OldClientProblems :many
+SELECT problem FROM old_clients WHERE seller_id = $1 AND problem <> ''
+`
+
+// Why clients did not come, without who they are.
+func (q *Queries) OldClientProblems(ctx context.Context, sellerID uuid.UUID) ([]string, error) {
+	rows, err := q.db.Query(ctx, oldClientProblems, sellerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var problem string
+		if err := rows.Scan(&problem); err != nil {
+			return nil, err
+		}
+		items = append(items, problem)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const oldClientStays = `-- name: OldClientStays :exec
 UPDATE old_clients SET state = 'not', problem = $1 WHERE seller_id = $2 AND client = $3 AND state = 'waiting'
 `

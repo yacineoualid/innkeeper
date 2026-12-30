@@ -26,6 +26,7 @@ import { formatBytes } from "../../lib/nodes.ts";
 import { saveFile } from "../../lib/saveFile.ts";
 import { sendInParts, useUpload } from "../../lib/upload.ts";
 import { useAction } from "../domains/useAction.ts";
+import { HowItWent } from "../moves/HowItWent.tsx";
 import { CopyField } from "../panel/CopyField.tsx";
 import { useStepUp } from "../StepUp.tsx";
 import { OldClients, type Shown } from "./OldClients.tsx";
@@ -41,6 +42,7 @@ import { OldWordsCard } from "./OldWordsCard.tsx";
  */
 export function OldBillingPage({ canManage }: { canManage: boolean }) {
   const queries = useQueryClient();
+  const client = createClient(OldBillingService, useTransport());
   const { data, error, isPending, refetch } = useQuery(
     OldBillingService.method.readOldBilling,
     {},
@@ -93,6 +95,12 @@ export function OldBillingPage({ canManage }: { canManage: boolean }) {
         ) : (
           <p className="text-fg-muted text-sm">What was read of WHMCS is deleted.</p>
         ))}
+      {view && canManage && (
+        <HowItWent
+          what="no domains, no sums of money"
+          write={() => client.saveOldBillingReport({})}
+        />
+      )}
     </>
   );
 }

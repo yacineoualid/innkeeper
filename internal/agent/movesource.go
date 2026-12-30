@@ -120,7 +120,7 @@ func (m *moves) checkOld(q *agentv1.OldAccount, name string) error {
 	}
 	s, err := serverOf(q.GetServer())
 	if err == nil && s.Key == "" {
-		err = errors.New("nobody has compared the old server's key")
+		err = oldserver.ErrNoKey
 	}
 	return errors.Join(err, oldserver.CheckAccount(q.GetUser()))
 }

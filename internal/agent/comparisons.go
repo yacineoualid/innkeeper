@@ -102,7 +102,7 @@ func (c *comparisons) check(q *agentv1.StartComparisonRequest) error {
 	if from := q.GetFrom(); from != nil {
 		s, err := serverOf(from.GetServer())
 		if err == nil && s.Key == "" {
-			err = errors.New("nobody has compared the old server's key")
+			err = oldserver.ErrNoKey
 		}
 		return errors.Join(err, oldserver.CheckAccount(from.GetUser()))
 	}
@@ -154,7 +154,7 @@ func (c *comparisons) start(q *agentv1.StartComparisonRequest) *agentv1.AgentRes
 func (c *comparisons) ours(ctx context.Context) (s comparison.Server, has func(host string) bool, err error) {
 	certs, err := c.certificates(ctx)
 	if err != nil {
-		return s, nil, fmt.Errorf("this server's web server does not answer: %w", err)
+		return s, nil, oldserver.NothingHere(err)
 	}
 	has = edgeapi.HaveCertificate(certs)
 	// A site without one is greeted by another name that has one, and asked for all the same.
@@ -225,7 +225,7 @@ func (c *comparisons) run(ctx context.Context, q *agentv1.StartComparisonRequest
 	for _, s := range q.GetSites() {
 		one := comparison.Compare(ctx, old, now, s.GetHost(), s.GetNames())
 		if ctx.Err() != nil {
-			return nil, errors.New("it took too long, and was ended")
+			return nil, oldserver.ErrTooLong
 		}
 		one.NoCertificate = !has(s.GetHost())
 		out.Sites = append(out.Sites, one)

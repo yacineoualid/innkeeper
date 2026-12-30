@@ -253,7 +253,7 @@ func (o *oldServers) start(q *agentv1.StartOldServerListRequest) *agentv1.AgentR
 		err = checkID(q.GetId())
 	}
 	if err == nil && strings.TrimSpace(s.Key) == "" {
-		err = errors.New("nobody has compared the old server's key")
+		err = oldserver.ErrNoKey
 	}
 	if err != nil {
 		return refusal(agentv1.AgentError_CODE_INVALID, err.Error())

@@ -28,6 +28,7 @@ import {
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { describeOldServer, find, packageWords, shortWords } from "../../lib/oldServers.ts";
+import * as files from "../../lib/saveFile.ts";
 import { StepUpProvider } from "../StepUp.tsx";
 import { expectAccessible, renderWithApi, signedIn } from "../test-utils.tsx";
 import { MovePage } from "./MovePage.tsx";
@@ -180,6 +181,7 @@ function server(
       makePlans: said("make"),
       bringAccounts: said("bring"),
       fetchChanges: said("changes"),
+      saveOldServerReport: said("report"),
       forgetOldServer: said("forget"),
     });
     service(MoveService, {
@@ -421,6 +423,40 @@ describe("OldServerPage", () => {
     await waitFor(() => expect(plan).toHaveBeenCalledTimes(1));
     expect(plan.mock.calls[0]?.[0]).toMatchObject({ package: "small", planId: "" });
     expect(screen.queryByText("Packages become plans")).not.toBeInTheDocument();
+  });
+
+  it("writes a report without names, which is read before it is saved", async () => {
+    const save = vi.spyOn(files, "saveText").mockImplementation(() => {});
+    const report = vi.fn(() => {
+      if (report.mock.calls.length === 1) throw new ConnectError("it is away", Code.Unavailable);
+      return { fileName: "old-server.md", text: "# How it went\n\n- Accounts: 4" };
+    });
+    const { container } = show(
+      <OldServerPage id="s1" />,
+      server(() => page, { report }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Write the report" }));
+    expect(await screen.findByText(/^It is away/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save it" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Write the report" }));
+    expect(await screen.findByRole("region", { name: "The report" })).toHaveTextContent(
+      "- Accounts: 4",
+    );
+    expect(report.mock.calls.at(-1)).toMatchObject([{ id: "s1" }]);
+    expect(save).not.toHaveBeenCalled();
+    await expectAccessible(container);
+    fireEvent.click(screen.getByRole("button", { name: "Save it" }));
+    expect(save).toHaveBeenCalledWith("old-server.md", "# How it went\n\n- Accounts: 4");
+    save.mockRestore();
+  });
+
+  it("has nothing to report before anybody came", async () => {
+    show(
+      <OldServerPage id="s1" />,
+      server(() => ({ ...page, accounts: page.accounts.slice(0, 2) })),
+    );
+    expect(await screen.findByText("What is there")).toBeInTheDocument();
+    expect(screen.queryByText("How it went, without names")).not.toBeInTheDocument();
   });
 });
 

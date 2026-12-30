@@ -480,5 +480,24 @@ test("their clients come from WHMCS, and owe and have what it says", async () =>
     );
   }
   done("11. The resellers get their customers");
+
+  // What the host can send to whoever makes Innkeeper says how it went, and names nobody (ADR-0072).
+  const names = new Set<string>();
+  for (const a of await accountsNow()) for (const n of [a.user, a.domain]) names.add(n);
+  for (const m of here) names.add(m.customerName ?? "");
+  const words = [...names]
+    .flatMap((n) => n.toLowerCase().split(/[^a-z0-9]+/))
+    .filter((w) => w.length > 4 && w !== "iktest");
+  expect(words.length).toBeGreaterThan(mover.accounts);
+  const without = async () => {
+    await page.getByRole("button", { name: "Write the report" }).click();
+    const text = await page.getByRole("region", { name: "The report" }).innerText();
+    expect(words.filter((w) => text.toLowerCase().includes(w))).toEqual([]);
+    return text;
+  };
+  expect(await without()).toContain(`Accounts: ${mover.accounts}`);
+  await page.goto("/console/sales/whmcs");
+  expect(await without()).toContain(`Clients who are here: ${here.length}`);
+  done("12. Two reports without names");
   report(["", `${mover.accounts} accounts, ${mover.clients} clients: ${here.length} are here.`]);
 });

@@ -89,7 +89,7 @@ func (o *oldTasks) answer(req *agentv1.AgentRequest) (*agentv1.AgentResponse, bo
 func (o *oldTasks) check(q *agentv1.StartOldTaskRequest) error {
 	s, err := serverOf(q.GetFrom().GetServer())
 	if err == nil && s.Key == "" {
-		err = errors.New("nobody has compared the old server's key")
+		err = oldserver.ErrNoKey
 	}
 	if err := errors.Join(err, checkID(q.GetId()), oldserver.CheckAccount(q.GetFrom().GetUser())); err != nil {
 		return err
@@ -263,7 +263,7 @@ func (o *oldTasks) pause(ctx context.Context, c oldserver.Runner, name string, a
 	was := (still || len(q.GetHosts()) > 0) && o.paused(ctx, at, q.GetHosts()) == nil
 	if still && !was {
 		// Its sites are back already. The jobs have to be, too.
-		return errors.Join(errors.New("the pause on the old server had ended, so visitors may have changed something there since"), panel.Free(context.WithoutCancel(ctx), c, name, oldserver.Led{}))
+		return errors.Join(oldserver.ErrPauseEnded, panel.Free(context.WithoutCancel(ctx), c, name, oldserver.Led{}))
 	}
 	if err := panel.Pause(ctx, c, name, last); err != nil {
 		return err
@@ -306,11 +306,11 @@ func (o *oldTasks) answers(ctx context.Context, hosts []string) error {
 	for _, h := range hosts {
 		resp, err := s.Get(ctx, h, "/")
 		if err != nil {
-			return fmt.Errorf("%s does not answer on this server: %w", h, err)
+			return oldserver.SilentHere(h, err)
 		}
 		_ = resp.Body.Close()
 		if resp.StatusCode >= 500 {
-			return fmt.Errorf("%s has an error on this server: it answers with %d", h, resp.StatusCode)
+			return oldserver.WrongHere(h, resp.StatusCode)
 		}
 	}
 	return nil
@@ -350,10 +350,10 @@ func (o *oldTasks) paused(ctx context.Context, at netip.Addr, hosts []string) er
 	for _, h := range hosts {
 		status, body, err := o.ask(ctx, at, h, "/?innkeeper="+randomHex(8))
 		if err != nil {
-			return fmt.Errorf("%s does not answer on the old server: %w", h, err)
+			return oldserver.SilentThere(h, err)
 		}
 		if status != http.StatusServiceUnavailable || !strings.Contains(body, oldserver.PausedMark) {
-			return fmt.Errorf("the old server does not pause %s: visitors still get its pages", h)
+			return oldserver.NotPaused(h)
 		}
 	}
 	return nil
@@ -371,14 +371,14 @@ func (o *oldTasks) there(ctx context.Context, at netip.Addr, hosts []string) (wi
 		question := randomHex(16)
 		want, err := o.here(ctx, h, question)
 		if err != nil {
-			return nil, fmt.Errorf("this server's web server does not answer: %w", err)
+			return nil, oldserver.NothingHere(err)
 		}
 		path := edgeapi.HerePath + "?" + edgeapi.HereQuestion + "=" + question
 		if has == nil || has(h) {
 			if _, body, err := o.ask(ctx, at, h, path); err == nil && body == want {
 				continue
 			}
-			return nil, fmt.Errorf("the old server does not lead visitors of %s to this one", h)
+			return nil, oldserver.NotLed(h)
 		}
 		// Our server does not answer such a visitor while it tries to get a certificate. The old site would, at once, and
 		// nobody may get to that.
@@ -394,7 +394,7 @@ func (o *oldTasks) there(ctx context.Context, at netip.Addr, hosts []string) (wi
 				continue
 			}
 		}
-		return nil, fmt.Errorf("the old server does not lead visitors of %s to this one", h)
+		return nil, oldserver.NotLed(h)
 	}
 	return without, nil
 }
@@ -424,7 +424,7 @@ func (o *oldTasks) lead(ctx context.Context, c oldserver.Runner, name string, at
 		if out.Web, err = o.old.panel.LeadWeb(ctx, c, name, here, pauseAfter, nil); err != nil {
 			return nil, err
 		}
-		out.Problems = append(out.Problems, "The account is suspended on the old server, so whoever still comes there reads that, and is not led here.")
+		out.Problems = append(out.Problems, oldserver.ClosedThere)
 	default:
 		// The project is open here by now. Whatever becomes of what follows, nobody may write
 		// over there any more.
@@ -436,14 +436,14 @@ func (o *oldTasks) lead(ctx context.Context, c oldserver.Runner, name string, at
 			if ctx.Err() != nil {
 				return nil, ctx.Err()
 			}
-			out.Problems = append(out.Problems, "Visitors are not led on, and still see that the site is moving: "+sentences(oneLine(err)))
+			out.Problems = append(out.Problems, oldserver.VisitorsWait(sentences(oneLine(err))))
 		} else if len(without) > 0 {
-			out.Problems = append(out.Problems, "There is no certificate here yet for "+strings.Join(without, ", ")+". Until it comes, whoever asks for that with https:// by way of the old server sees an error.")
+			out.Problems = append(out.Problems, oldserver.NoCertificate(without))
 		}
 	}
 	led, problems, err := o.old.panel.LeadMail(ctx, c, q.GetLead().GetMailDomains(), to)
 	if err != nil {
-		problems = append(problems, "Mail is not led on: "+sentences(oneLine(err)))
+		problems = append(problems, oldserver.MailStays(sentences(oneLine(err))))
 	}
 	out.Mail, out.Problems = led, append(out.Problems, problems...)
 	return packed(out)
