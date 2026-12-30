@@ -606,23 +606,28 @@ func (q *Queries) OldBillingServices(ctx context.Context) ([]OldBillingServicesR
 }
 
 const oldBillingUnsold = `-- name: OldBillingUnsold :many
-SELECT u.name FROM unsold_domains u JOIN registrars r ON r.id = u.registrar_id WHERE r.seller_id = $1 AND r.disconnected_at IS NULL AND NOT u.own
+SELECT u.name, u.ends_at FROM unsold_domains u JOIN registrars r ON r.id = u.registrar_id WHERE r.seller_id = $1 AND r.disconnected_at IS NULL AND NOT u.own
 `
 
+type OldBillingUnsoldRow struct {
+	Name   string
+	EndsAt time.Time
+}
+
 // Domains in an account at a registrar that nobody has here.
-func (q *Queries) OldBillingUnsold(ctx context.Context, sellerID uuid.UUID) ([]string, error) {
+func (q *Queries) OldBillingUnsold(ctx context.Context, sellerID uuid.UUID) ([]OldBillingUnsoldRow, error) {
 	rows, err := q.db.Query(ctx, oldBillingUnsold, sellerID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []string{}
+	items := []OldBillingUnsoldRow{}
 	for rows.Next() {
-		var name string
-		if err := rows.Scan(&name); err != nil {
+		var i OldBillingUnsoldRow
+		if err := rows.Scan(&i.Name, &i.EndsAt); err != nil {
 			return nil, err
 		}
-		items = append(items, name)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

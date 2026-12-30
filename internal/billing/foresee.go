@@ -44,10 +44,13 @@ func Foresee(contracts []Contract, decide func(byHand bool) tax.Decision, today,
 	subs := make([]db.LivingSubscriptionsRow, len(contracts))
 	at := map[uuid.UUID]int{}
 	for i, c := range contracts {
-		id, before := uuid.New(), c.From.AddDate(0, 0, -1)
+		id, before, started := uuid.New(), c.From.AddDate(0, 0, -1), today
+		if c.Period.Months() == 0 && c.From.After(today) {
+			started = c.From // what is billed once is billed as soon as they have it
+		}
 		at[id] = i
 		subs[i] = db.LivingSubscriptionsRow{
-			Subscription: db.Subscription{ID: id, BilledTo: &before, Anchor: pgtype.Int2{Int16: int16(c.From.Day()), Valid: true}, StartedAt: today, Fresh: c.Period.Months() == 0, EndsOn: c.Until}, //nolint:gosec // a day of the month
+			Subscription: db.Subscription{ID: id, BilledTo: &before, Anchor: pgtype.Int2{Int16: int16(c.From.Day()), Valid: true}, StartedAt: started, Fresh: c.Period.Months() == 0, EndsOn: c.Until}, //nolint:gosec // a day of the month
 			Kind:         "other", ByHand: c.ByHand,
 			ProductPrice: db.ProductPrice{Period: string(c.Period), Amount: c.Price.Units(), Currency: c.Price.Currency(), TaxIncluded: c.TaxIncluded},
 		}

@@ -65,6 +65,10 @@ export const oldReasons: Record<OldReason, { label: string; text: string }> = {
     label: "Billed again",
     text: "WHMCS does not bill it any more, and you have said from when on Innkeeper does.",
   },
+  [OldReason.YEARS]: {
+    label: "Billed each year",
+    text: "A domain that WHMCS bills for two or three years at a time is billed each year here, for its part of the price.",
+  },
   [OldReason.DAYS]: {
     label: "The end of a month",
     text: "Whoever began on 31 January renews on 3 March there, and on 28 February here. So there can be a bill more or less within the year.",
@@ -160,8 +164,13 @@ export function choicesFor(
   here: { id: string; name: string; kind: OldChoiceKind }[],
 ) {
   const of = (kind: OldChoiceKind) => here.filter((c) => c.kind === kind);
+  const product = p.forResellers
+    ? OldChoiceKind.RESELLING
+    : p.hosting
+      ? OldChoiceKind.HOSTING
+      : OldChoiceKind.PRODUCT;
   return {
-    products: of(OldChoiceKind.PRODUCT),
+    products: of(product),
     plans: p.hosting && !p.forResellers ? of(OldChoiceKind.PLAN) : [],
     resellerPlans: p.forResellers ? of(OldChoiceKind.RESELLER_PLAN) : [],
   };

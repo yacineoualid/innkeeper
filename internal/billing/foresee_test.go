@@ -40,12 +40,14 @@ func TestForesee(t *testing.T) {
 		gross int64
 		lines []line
 	}{
-		// What is due within the days ahead is billed today, and what is billed once, too.
-		{"2027-01-05", 1190, []line{{3, "2027-04-05"}, {5, "2027-01-10"}}},
+		// What is due within the days ahead is billed today.
+		{"2027-01-05", 357, []line{{5, "2027-01-10"}}},
 		{"2027-01-17", 1192, []line{{0, "2027-01-31"}}},
 		{"2027-02-14", 2385, []line{{0, "2027-02-28"}, {1, "2027-02-28"}}},
 		{"2027-03-14", 1192, []line{{1, "2027-03-28"}}},
 		{"2027-03-17", 1192, []line{{0, "2027-03-31"}}},
+		// What is billed once is billed on its day.
+		{"2027-04-05", 833, []line{{3, "2027-04-05"}}},
 	}
 	if len(bills) != len(want) {
 		t.Fatalf("%d bills: %+v", len(bills), bills)

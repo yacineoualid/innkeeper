@@ -37,10 +37,13 @@ var (
 	words    = map[Word]oldbillingv1.OldWord{Comes: oldbillingv1.OldWord_OLD_WORD_COMES, Changed: oldbillingv1.OldWord_OLD_WORD_CHANGED, Behind: oldbillingv1.OldWord_OLD_WORD_BEHIND, Decide: oldbillingv1.OldWord_OLD_WORD_DECIDE}
 	becauses = map[Reason]oldbillingv1.OldReason{
 		ReasonLeft: oldbillingv1.OldReason_OLD_REASON_LEFT, ReasonAgain: oldbillingv1.OldReason_OLD_REASON_AGAIN, ReasonDays: oldbillingv1.OldReason_OLD_REASON_DAYS, ReasonTax: oldbillingv1.OldReason_OLD_REASON_TAX,
-		ReasonAsked: oldbillingv1.OldReason_OLD_REASON_ASKED, ReasonCents: oldbillingv1.OldReason_OLD_REASON_CENTS,
+		ReasonAsked: oldbillingv1.OldReason_OLD_REASON_ASKED, ReasonCents: oldbillingv1.OldReason_OLD_REASON_CENTS, ReasonYears: oldbillingv1.OldReason_OLD_REASON_YEARS,
 	}
 	productKinds = map[string]oldbillingv1.OldProductKind{"product": oldbillingv1.OldProductKind_OLD_PRODUCT_KIND_PRODUCT, "addon": oldbillingv1.OldProductKind_OLD_PRODUCT_KIND_ADDON, "item": oldbillingv1.OldProductKind_OLD_PRODUCT_KIND_ITEMS}
-	thingKinds   = map[string]oldbillingv1.OldThingKind{
+	choiceKinds  = map[string]oldbillingv1.OldChoiceKind{
+		"other": oldbillingv1.OldChoiceKind_OLD_CHOICE_KIND_PRODUCT, "hosting": oldbillingv1.OldChoiceKind_OLD_CHOICE_KIND_HOSTING, "reselling": oldbillingv1.OldChoiceKind_OLD_CHOICE_KIND_RESELLING,
+	}
+	thingKinds = map[string]oldbillingv1.OldThingKind{
 		"service": oldbillingv1.OldThingKind_OLD_THING_KIND_SERVICE, "addon": oldbillingv1.OldThingKind_OLD_THING_KIND_ADDON, "domain": oldbillingv1.OldThingKind_OLD_THING_KIND_DOMAIN, "item": oldbillingv1.OldThingKind_OLD_THING_KIND_ITEM,
 	}
 	questions = map[string]oldbillingv1.OldQuestion{asksProject: oldbillingv1.OldQuestion_OLD_QUESTION_PROJECT, asksFrom: oldbillingv1.OldQuestion_OLD_QUESTION_FROM}
@@ -181,8 +184,8 @@ func (v *view) book(ctx context.Context, q *db.Queries) (*oldbillingv1.OldBook, 
 		})
 	}
 	for _, p := range v.here.Products {
-		if p.Kind != "domain" {
-			out.Here = append(out.Here, &oldbillingv1.OldChoice{Id: p.ID.String(), Name: p.Name, Kind: oldbillingv1.OldChoiceKind_OLD_CHOICE_KIND_PRODUCT})
+		if kind, ok := choiceKinds[p.Kind]; ok {
+			out.Here = append(out.Here, &oldbillingv1.OldChoice{Id: p.ID.String(), Name: p.Name, Kind: kind})
 		}
 	}
 	for _, p := range v.here.Plans {
@@ -542,7 +545,7 @@ func (s *Service) DecideOldProduct(ctx context.Context, req *oldbillingv1.Decide
 		case *oldbillingv1.OldProductAnswer_ProductId:
 			pick = y.ProductId
 			for _, p := range v.here.Products {
-				if p.ID.String() == pick && p.Kind != "domain" {
+				if p.ID.String() == pick && k.fits(p.Kind) {
 					x.Product = &p.ID
 				}
 			}

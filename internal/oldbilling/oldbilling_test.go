@@ -322,6 +322,14 @@ func TestTry(t *testing.T) {
 	h.code("a plan for resellers for others", err, connect.CodeInvalidArgument, "choose something else")
 	_, err = h.s.DecideOldProduct(h.ctx, &oldbillingv1.DecideOldProductRequest{Key: product("Care").GetKey(), Answer: product("Small").GetAnswer()})
 	h.code("a plan for something else than hosting", err, connect.CodeInvalidArgument, "choose something else")
+	// What a project gets besides its plan is nothing that WHMCS has.
+	extra := h.one(`INSERT INTO products (name, kind, shelf, seller_id, created_at, updated_at) VALUES ('More space', 'extra', 'preparing', $1, now(), now()) RETURNING id`, h.seller)
+	_, err = h.s.DecideOldProduct(h.ctx, &oldbillingv1.DecideOldProductRequest{Key: product("Care").GetKey(), Answer: &oldbillingv1.OldProductAnswer{Answer: &oldbillingv1.OldProductAnswer_ProductId{ProductId: extra.String()}}})
+	h.code("an extra for a project", err, connect.CodeInvalidArgument, "choose something else")
+	if slices.ContainsFunc(h.read().GetBook().GetHere(), func(c *oldbillingv1.OldChoice) bool { return c.GetId() == extra.String() }) {
+		t.Error("an extra for a project is offered")
+	}
+	h.exec(`DELETE FROM products WHERE id = $1`, extra)
 	h.ok("a plan for resellers", answer(&oldbillingv1.OldProductAnswer{Answer: &oldbillingv1.OldProductAnswer_ResellerPlanId{ResellerPlanId: reselling.String()}}))
 	if p = product("Reseller"); p.GetWord() != oldbillingv1.OldWord_OLD_WORD_COMES || !p.GetDecided() || h.read().GetBook().GetOpen().GetProducts() != 0 {
 		t.Errorf("after that: %v", p)
@@ -590,7 +598,7 @@ func TestWhatIsHere(t *testing.T) {
 		h.exec(`INSERT INTO site_domains (name, site_id, is_primary, created_at) VALUES ($1, $2, true, now())`, x.name+".example", h.one(`INSERT INTO sites (account_id, name, kind, created_at, updated_at) VALUES ($1, 'main', 'static', now(), now()) RETURNING id`, id))
 	}
 	registrar := h.one(`INSERT INTO registrars (seller_id, kind, account_id, account_name, trial, username, secret_sealed, currency, balance, checked_at, connected_at) VALUES ($1, 'openprovider', 'a', 'a', false, 'a', 's', 'EUR', 0, now(), now()) RETURNING id`, h.seller)
-	h.exec(`INSERT INTO unsold_domains (registrar_id, name, ends_at, found_at, own) VALUES ($1, 'sold.example', now(), now(), false), ($1, 'hosts.example', now(), now(), true)`, registrar)
+	h.exec(`INSERT INTO unsold_domains (registrar_id, name, ends_at, found_at, own) VALUES ($1, 'sold.example', '2027-05-06 23:59:00Z', now(), false), ($1, 'hosts.example', now(), now(), true)`, registrar)
 	product := func(name, kind, shelf string) uuid.UUID {
 		return h.one(`INSERT INTO products (name, kind, shelf, seller_id, created_at, updated_at) VALUES ($1, $2, $3, $4, now(), now()) RETURNING id`, name, kind, shelf, h.seller)
 	}
@@ -619,6 +627,9 @@ func TestWhatIsHere(t *testing.T) {
 		if !slices.Equal(x[0], x[1]) {
 			t.Errorf("%s are %v, and not %v", what, x[0], x[1])
 		}
+	}
+	if end := got.Accounts["sold.example"]; !end.Equal(time.Date(2027, 5, 6, 0, 0, 0, 0, time.UTC)) {
+		t.Errorf("the year of sold.example ends on %s", end)
 	}
 	if len(got.Plans) != 1 || len(got.Reselling) != 1 || got.Tax == nil {
 		t.Errorf("plans are %v and %v", got.Plans, got.Reselling)

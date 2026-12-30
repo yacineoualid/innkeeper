@@ -110,6 +110,8 @@ enum OldReason {
   OLD_REASON_ASKED = 5;
   // Taxes are rounded in another way.
   OLD_REASON_CENTS = 6;
+  // A domain that is billed for several years at a time there, and each year here.
+  OLD_REASON_YEARS = 7;
 }
 
 message ReadOldBillingRequest {
@@ -205,10 +207,14 @@ message OldChoice {
 
 enum OldChoiceKind {
   OLD_CHOICE_KIND_UNSPECIFIED = 0;
+  // A product that is something else than hosting.
   OLD_CHOICE_KIND_PRODUCT = 1;
   OLD_CHOICE_KIND_PLAN = 2;
   // A plan for resellers.
   OLD_CHOICE_KIND_RESELLER_PLAN = 3;
+  // A product with a plan, and one with a plan for resellers.
+  OLD_CHOICE_KIND_HOSTING = 4;
+  OLD_CHOICE_KIND_RESELLING = 5;
 }
 
 message OldOpen {
