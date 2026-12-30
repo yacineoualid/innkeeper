@@ -17,6 +17,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/yacineoualid/innkeeper/internal/migrate/cpmove"
@@ -45,6 +46,8 @@ type Packing struct {
 	// Busy reports whether such a folder is of another account that is being packed. The
 	// rest is of an agent that was cut short.
 	Busy func(folder string) bool
+	// Folders is for the server: all who pack its accounts have the same one.
+	Folders sync.Locker
 	// To is an empty folder here.
 	To string
 	// At is told what goes on, and how many bytes came.
@@ -172,25 +175,37 @@ func homeOf(ctx context.Context, c Runner, name string) (string, error) {
 	return home, nil
 }
 
-// pack has pkgacct pack everything but the home, and fetches what it makes.
-func (p CPanel) pack(ctx context.Context, c Runner, k Packing, beside string, facts *Home) error {
+// folder makes a folder of our own, and clears those away that nobody works in. Both are one step: a folder that was
+// just made would look like one that was left behind.
+func (p CPanel) folder(ctx context.Context, c Runner, k Packing, beside string) (string, error) {
+	k.Folders.Lock()
+	defer k.Folders.Unlock()
 	if err := p.sweep(ctx, c, k, beside); err != nil {
-		return err
+		return "", err
 	}
 	if free, err := freeAt(ctx, c, beside, false); err != nil {
-		return err
+		return "", err
 	} else if free < 2*leastFree {
-		return ErrFull
+		return "", ErrFull
 	}
 	b, err := output(ctx, c, maxPassed, "mktemp", "-d", beside+"/innkeeper-"+shortID(k.Server)+"-XXXXXXXX")
 	if err != nil {
-		return err
+		return "", err
 	}
 	there := strings.TrimSpace(string(b))
 	if path.Dir(there) != beside || !ours.MatchString(path.Base(there)) {
-		return errors.New("the old server makes no folder for us")
+		return "", errors.New("the old server makes no folder for us")
 	}
 	k.Busy(there) // from now on
+	return there, nil
+}
+
+// pack has pkgacct pack everything but the home, and fetches what it makes.
+func (p CPanel) pack(ctx context.Context, c Runner, k Packing, beside string, facts *Home) error {
+	there, err := p.folder(ctx, c, k, beside)
+	if err != nil {
+		return err
+	}
 	defer func() {
 		// Also if we are told to stop: the folder has the account's databases.
 		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cleanTimeout)
@@ -200,7 +215,7 @@ func (p CPanel) pack(ctx context.Context, c Runner, k Packing, beside string, fa
 	if err := p.pkgacct(ctx, c, k.User, there, beside, facts); err != nil {
 		return err
 	}
-	b, err = output(ctx, c, maxPassed, "find", there, "-mindepth", "1", "-maxdepth", "1", "-type", "f", "-size", "+0", "-printf", `%s %f\0`)
+	b, err := output(ctx, c, maxPassed, "find", there, "-mindepth", "1", "-maxdepth", "1", "-type", "f", "-size", "+0", "-printf", `%s %f\0`)
 	if err != nil {
 		return err
 	}

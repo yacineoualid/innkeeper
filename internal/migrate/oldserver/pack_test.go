@@ -14,6 +14,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -68,7 +69,7 @@ func (p *packing) pack(user string) (string, error) {
 	p.t.Helper()
 	to := p.t.TempDir()
 	return to, oldserver.CPanel{}.Pack(p.t.Context(), p.conn, oldserver.Packing{
-		User: user, Server: serverID, To: to,
+		User: user, Server: serverID, Folders: &sync.Mutex{}, To: to,
 		Busy: func(f string) bool {
 			was := p.busy[f]
 			p.busy[f] = true
@@ -318,9 +319,66 @@ func TestPackStopped(t *testing.T) {
 	p := newPacking(t, carla())
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	err := oldserver.CPanel{}.Pack(ctx, stopped{p.conn, cancel}, oldserver.Packing{User: "carla", Server: serverID, To: t.TempDir(), Busy: func(string) bool { return false }, At: func(string, int64) {}})
+	err := oldserver.CPanel{}.Pack(ctx, stopped{p.conn, cancel}, oldserver.Packing{User: "carla", Server: serverID, Folders: &sync.Mutex{}, To: t.TempDir(), Busy: func(string) bool { return false }, At: func(string, int64) {}})
 	if !errors.Is(err, context.Canceled) {
 		t.Errorf("got %v", err)
+	}
+	if got := p.left(); len(got) > 0 {
+		t.Errorf("left there: %v", got)
+	}
+}
+
+// meets is a runner that waits after it made a folder, until another one has looked for folders or has had the time to.
+type meets struct {
+	oldserver.Runner
+	made   chan struct{}
+	looked chan struct{}
+}
+
+func (m meets) Run(ctx context.Context, c oldserver.Command, in io.Reader, out io.Writer) error {
+	err := m.Runner.Run(ctx, c, in, out)
+	switch {
+	case c.Argv[0] == "mktemp" && m.made != nil:
+		close(m.made)
+		select {
+		case <-m.looked:
+		case <-time.After(500 * time.Millisecond):
+		}
+	case c.Argv[0] == "rm" && m.made == nil:
+		close(m.looked)
+	}
+	return err
+}
+
+// TestPackTogether: a folder that was just made is not taken for one that was left behind.
+func TestPackTogether(t *testing.T) {
+	a, b := carla(), carla()
+	b.User, b.Domain = "berta", "berta.example"
+	p := newPacking(t, a)
+	p.w.Accounts = append(p.w.Accounts, b)
+	if err := p.w.Plant(); err != nil {
+		t.Fatal(err)
+	}
+	var mu, folders sync.Mutex
+	busy := func(f string) bool {
+		mu.Lock()
+		defer mu.Unlock()
+		was := p.busy[f]
+		p.busy[f] = true
+		return was
+	}
+	made, looked := make(chan struct{}), make(chan struct{})
+	pack := func(user string, m meets) error {
+		return oldserver.CPanel{}.Pack(t.Context(), m, oldserver.Packing{User: user, Server: serverID, Folders: &folders, To: t.TempDir(), Busy: busy, At: func(string, int64) {}})
+	}
+	first := make(chan error, 1)
+	go func() { first <- pack("carla", meets{p.conn, made, looked}) }()
+	<-made
+	if err := pack("berta", meets{p.conn, nil, looked}); err != nil {
+		t.Error(err)
+	}
+	if err := <-first; err != nil {
+		t.Error(err)
 	}
 	if got := p.left(); len(got) > 0 {
 		t.Errorf("left there: %v", got)
@@ -348,7 +406,7 @@ func TestPackLeavesRoom(t *testing.T) {
 	p := newPacking(t, carla())
 	for free, want := range map[string]error{"2097151": oldserver.ErrFull, "0": oldserver.ErrFull, "2097152": nil} {
 		n := &nearlyFull{Runner: p.conn, free: free}
-		err := oldserver.CPanel{}.Pack(t.Context(), n, oldserver.Packing{User: "carla", Server: serverID, To: t.TempDir(), Busy: func(string) bool { return false }, At: func(string, int64) {}})
+		err := oldserver.CPanel{}.Pack(t.Context(), n, oldserver.Packing{User: "carla", Server: serverID, Folders: &sync.Mutex{}, To: t.TempDir(), Busy: func(string) bool { return false }, At: func(string, int64) {}})
 		if !errors.Is(err, want) || slices.Contains(n.ran, "pkgacct") != (want == nil) || slices.Contains(n.ran, "mktemp") != (want == nil) {
 			t.Errorf("with %s KiB: %v; it ran %v", free, err, n.ran)
 		}

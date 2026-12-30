@@ -34,6 +34,8 @@ type oldServers struct {
 	lists []*listing      // the latest last
 	// work are the folders on old servers in which something of ours goes on.
 	work map[string]bool
+	// folders are held while one of them is made, by the servers' IDs.
+	folders map[string]*sync.Mutex
 	// paces are how fast what is on each of them may come.
 	paces map[string]*pace
 }
@@ -57,7 +59,7 @@ type listing struct {
 
 func newOldServers(stateDir string) *oldServers {
 	return &oldServers{
-		dir: filepath.Join(stateDir, oldServersDir), reach: oldserver.Reacher{Log: slog.Default()}, panel: oldserver.CPanel{}, log: slog.Default(), work: map[string]bool{}, paces: map[string]*pace{},
+		dir: filepath.Join(stateDir, oldServersDir), reach: oldserver.Reacher{Log: slog.Default()}, panel: oldserver.CPanel{}, log: slog.Default(), work: map[string]bool{}, folders: map[string]*sync.Mutex{}, paces: map[string]*pace{},
 	}
 }
 
@@ -122,6 +124,16 @@ func (o *oldServers) workFolders() (busy func(string) bool, done func()) {
 				delete(o.work, f)
 			}
 		}
+}
+
+// makes is held while a folder of ours is made on a server.
+func (o *oldServers) makes(server string) sync.Locker {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.folders[server] == nil {
+		o.folders[server] = &sync.Mutex{}
+	}
+	return o.folders[server]
 }
 
 // key returns the private key for a server, which is made if make is set.

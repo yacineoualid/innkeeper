@@ -147,7 +147,7 @@ func (m *moves) pack(ctx context.Context, l *look, q *agentv1.OldAccount) (at ar
 	defer func() { _ = os.RemoveAll(next) }()
 	busy, done := m.old.workFolders()
 	defer done()
-	err = m.old.panel.Pack(ctx, c, oldserver.Packing{User: q.GetUser(), Server: q.GetServer().GetId(), Busy: busy, To: next, At: func(stage string, n int64) {
+	err = m.old.panel.Pack(ctx, c, oldserver.Packing{User: q.GetUser(), Server: q.GetServer().GetId(), Busy: busy, Folders: m.old.makes(q.GetServer().GetId()), To: next, At: func(stage string, n int64) {
 		m.mu.Lock()
 		defer m.mu.Unlock()
 		l.at, l.came = stage, n
