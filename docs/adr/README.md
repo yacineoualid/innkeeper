@@ -74,6 +74,7 @@ Each significant technical choice is recorded here as a short ADR, so the reason
 | [0068](0068-resellers.md) | Resellers: customers who have customers, with a plan, a name and tickets of their own | Proposed |
 | [0069](0069-several-sellers.md) | Several sellers: each firm with its own products, bills, books and account with Stripe, also resellers | Proposed |
 | [0070](0070-reading-whmcs.md) | Reading WHMCS: a try that changes nothing, with sums that are proven on the last year | Proposed |
+| [0071](0071-leaving-whmcs.md) | Leaving WHMCS: each client in one step that looks at its own sums, what is open as an opening entry, cards by their names at Stripe, and a way back | Proposed |
 
 ## Process
 
