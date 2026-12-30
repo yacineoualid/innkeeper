@@ -119,6 +119,7 @@ For the owner besides, whenever it suits:
 - `cpmove` archive reader, first part of the spike (ADR-0018, proposed):
   - `internal/migrate/cpmove` reads a cPanel account archive (gzip or plain tar) in one pass, without unpacking it or writing to disk, and returns a manifest: the account, domains with document roots and PHP versions, DNS zones, mailboxes, forwarders, databases, MySQL users and grants, certificates, FTP logins, cron jobs, SSH and DKIM keys, counts for the home directory, and every top-level item marked import, review, ignore or unknown.
   - It refuses archives with entries that could land outside their place (absolute paths, `..`, a second top-level directory, paths beneath a symbolic link, hard links out of the archive), and has limits on entries, size and metadata. It keeps no secret: hashes become the name of their scheme, cron lines a count. `mysql.sql` is read by a small tokenizer, never run.
+  - `ik cpmove form PATH...` makes a report about the form of any number of archives, which names nobody, for hosts to send us ([guide](admin/cpanel-form.md)). Split archives and folders can be read, too. No host has run it yet.
   - `ik cpmove inspect [-json] FILE` prints the report, offline. Admin guide: `docs/admin/cpanel-archives.md`; threat note: `docs/security/threat-note-cpmove.md`.
   - Tested on a hand-made archive for a fictional account, an attack suite (paths, links, devices, limits, a YAML alias bomb, other compressions) and fuzz tests. The formats inside the archive come from cPanel servers as remembered, not from documentation, so the spike ends with real archives.
 - Account isolation spike, prepared (ADR-0005, still proposed), in `spikes/isolation/`:
@@ -447,7 +448,7 @@ For the owner besides, whenever it suits:
   - The page refreshes on a timer (3 seconds while a change is on its way), not live.
 - There is no certificate revocation list: removing a server is the way to cut it off. A stolen server key also stops working at the second renewal after the theft. The CA has no rotation procedure yet (threat note, known gaps).
 - The key-encryption key is a plain file; a TPM or an external KMS comes later.
-- `cpmove` archives: the formats inside an archive are assumed until real archives are read (ADR-0018). Split archives (`.partNNNNN`) are not joined, and zone files are only checked lightly. The import comes in P4.
+- `cpmove` archives: the formats inside an archive are assumed until real archives are read (ADR-0018). Hosts can say how theirs look with `ik cpmove form`. Zone files are only checked lightly. The import comes in P4.
 - Account isolation (ADR-0005): FIFOs inside containers are refused only by Innkeeper's seccomp profile, so projects get containers only through Innkeeper (decision 1). On Ubuntu, `ik-cage` has an AppArmor profile that waives the restriction on user namespaces for the cage; on AlmaLinux, what runs for a project is in `unconfined_service_t` until there is a policy module of Innkeeper's own. CPU timings on more than 2 CPUs are still to do.
 - Web file isolation (ADR-0017): the edge serves static sites through `internal/webfs`, and the server checks attack it with the static-file spike's links, FIFOs and swap races. PHP sites have the `nosymfollow` view and the FIFO filter; NGINX comes with slice 13.
 - Design system:

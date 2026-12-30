@@ -17,17 +17,26 @@ import (
 
 const cpmoveUsage = `Usage:
   ik cpmove inspect [-json] FILE
+  ik cpmove form [-o REPORT] PATH...
 
-Reads a cPanel account archive (cpmove-USER.tar.gz, backup-DATE_USER.tar.gz,
-USER.tar and the like) and describes what it holds and what an import would
-do with each part. It works offline: it neither extracts the archive nor
-contacts the control plane.
+inspect reads a cPanel account archive (cpmove-USER.tar.gz,
+backup-DATE_USER.tar.gz, USER.tar and the like) and describes what it holds and
+what an import would do with each part. FILE can be the first part of a split
+archive, a folder with the account's files, or - for what another program
+unpacks. It works offline: it neither extracts the archive nor contacts the
+control plane.
 
 The report holds no password hash, key or cron line, but it names the
 account's domains, addresses and databases: check it before you share it.
+
+form writes a report that names nobody, about any number of archives: with it,
+Innkeeper learns what cPanel writes. See ik cpmove form -h.
 `
 
 func cpmoveCmd(args []string, stdout, stderr io.Writer) int {
+	if len(args) > 0 && args[0] == "form" {
+		return cpmoveForm(args[1:], stdout, stderr)
+	}
 	if len(args) == 0 || args[0] != "inspect" {
 		if len(args) > 0 && (args[0] == "-h" || args[0] == "-help" || args[0] == "--help" || args[0] == "help") {
 			fmt.Fprint(stdout, cpmoveUsage)
@@ -51,13 +60,13 @@ func cpmoveCmd(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	name := fs.Arg(0)
-	f, err := os.Open(name) //nolint:gosec // the path is the user's own argument
+	a, err := openArchive(name)
 	if err != nil {
 		fmt.Fprintln(stderr, "ik:", err)
 		return 1
 	}
-	defer func() { _ = f.Close() }()
-	m, err := cpmove.Read(f, cpmove.Limits{})
+	defer a.Close()
+	m, err := a.Read(cpmove.Limits{})
 	if err != nil {
 		fmt.Fprintf(stderr, "ik: %s: %v\n", name, err)
 		return 1
@@ -78,6 +87,14 @@ func cpmoveCmd(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
+// openArchive opens a file or a folder, or what comes on the standard input.
+func openArchive(name string) (*cpmove.Archive, error) {
+	if name == "-" {
+		return cpmove.Stream(os.Stdin)
+	}
+	return cpmove.Open(name)
+}
+
 // printManifest writes a manifest as a short report for a person.
 func printManifest(w io.Writer, m *cpmove.Manifest) error {
 	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
@@ -90,8 +107,14 @@ func printManifest(w io.Writer, m *cpmove.Manifest) error {
 		top = "(no top-level directory)"
 	}
 	compression := "tar"
-	if m.Compressed {
+	switch {
+	case m.Compressed:
 		compression = "gzip"
+	case m.Folder:
+		compression = "a folder"
+	}
+	if m.Parts > 0 {
+		compression += fmt.Sprintf(", %d parts", m.Parts)
 	}
 	row("Archive", "%s, %s%s", top, compression, prefix(", ", m.Version))
 

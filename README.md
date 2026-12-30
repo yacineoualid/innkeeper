@@ -56,6 +56,7 @@ Email and DNS hosting, more than one server for projects, moving accounts from c
 | [Servers](docs/admin/servers.md) | Adding servers with join tokens, their status, and removing them |
 | [Background jobs](docs/admin/background-jobs.md) | Seeing, retrying and cancelling the control plane's work |
 | [cPanel archives](docs/admin/cpanel-archives.md) | What `ik` can tell of an account that is to move |
+| [Helping Innkeeper to read them](docs/admin/cpanel-form.md) | For hosts with cPanel: a report about their archives that names nobody |
 
 ## For contributors
 

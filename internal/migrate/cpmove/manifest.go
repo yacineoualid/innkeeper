@@ -26,6 +26,10 @@ type Manifest struct {
 	// "" when the items are at the top of the archive.
 	TopDir     string `json:"top_dir"`
 	Compressed bool   `json:"compressed"`
+	// Folder reports a folder with the items as files, and Parts the number
+	// of files that a split archive was read from.
+	Folder bool `json:"folder,omitempty"`
+	Parts  int  `json:"parts,omitempty"`
 	// Version is the content of the archive's version file, on one line.
 	Version string `json:"version,omitempty"`
 
