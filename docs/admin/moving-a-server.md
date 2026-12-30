@@ -161,6 +161,12 @@ Then choose **Forget this server**. The key is deleted, and projects stay as the
 
 Keep the old server, or a backup of it, for some weeks after that.
 
+### Tell us how it went
+
+Nobody of us has cPanel, so what we know of real servers, we know from hosts who tell us. Under **How it went, without names**, the page of the old server writes a short text for that: how many accounts came, which sites are the same, how long it took, and which sentences Innkeeper said, and how often. Wherever a sentence had a name in it, there is a gap.
+
+It has no names, no domains, no addresses, and nothing that anybody wrote. **Innkeeper sends it nowhere.** Read it, take out what you do not want to tell, and send it to the person who asked you for it. Write the report before you forget the old server, as it goes with it.
+
 ## What Innkeeper does on the old server
 
 Until you switch an account over, it reads. The only thing that it writes is a folder of its own beside the homes, which only root can look into, and it deletes that again. Nothing is installed. These are all commands:

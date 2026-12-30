@@ -38,12 +38,14 @@ import {
 import { useAction } from "../domains/useAction.ts";
 import { CopyField } from "../panel/CopyField.tsx";
 import { useHasPlans } from "../plans/PlanChoice.tsx";
+import { HowItWent } from "./HowItWent.tsx";
 import { OldAccounts } from "./OldAccounts.tsx";
 import { OldResellers } from "./OldResellers.tsx";
 import { nobodyNeeds, StillNeeded, SwitchesHeld } from "./StillNeeded.tsx";
 
 /** An old server: how it is connected, what it has, and how that comes here (ADR-0063). */
 export function OldServerPage({ id }: { id: string }) {
+  const client = createClient(OldServerService, useTransport());
   const { data, error, refetch } = useQuery(
     OldServerService.method.getOldServer,
     { id },
@@ -104,6 +106,12 @@ export function OldServerPage({ id }: { id: string }) {
             />
           )}
         </>
+      )}
+      {data.accounts.some((a) => a.move) && (
+        <HowItWent
+          what="no domains, no addresses"
+          write={() => client.saveOldServerReport({ id: s.id })}
+        />
       )}
       <Forget
         server={s}

@@ -179,3 +179,13 @@ WITH projects AS (UPDATE hosting_accounts SET arriving = false WHERE arriving),
         problem = 'Innkeeper was put back from a backup meanwhile, and does not know how far this had come. Look at the sites on both servers.' WHERE state IN ('waiting', 'running'))
 UPDATE old_servers SET paused = true, nightly = false, wait_until = NULL, look = NULL, look_asked_at = NULL, trouble = '',
     problem = 'Innkeeper was put back from a backup. What has changed on the old server is no longer fetched for the projects that were here by then: they may have gone live since.';
+
+-- name: OldServerReport :many
+-- What became of all accounts of an old server, without who they are: for a report that has no names.
+SELECT m.state, m.problem, m.lines, m.result, m.again_result, m.started_at, m.ended_at, m.live_at, m.bytes,
+    COALESCE(c.state, '')::text AS compared, COALESCE(c.word, '')::text AS word, c.result AS found, (c.accepted_at IS NOT NULL)::boolean AS accepted,
+    COALESCE(w.state, '')::text AS switched, COALESCE(w.here, false)::boolean AS here, COALESCE(w.problem, '')::text AS switch_problem, COALESCE(w.notes, '{}')::text[] AS notes,
+    w.paused_at, w.unpaused_at, w.switched_at, w.back_at
+FROM moves m LEFT JOIN move_comparisons c ON c.move_id = m.id LEFT JOIN switches w ON w.move_id = m.id
+WHERE m.old_server_id = @id AND m.state <> 'given_up'
+ORDER BY m.id;

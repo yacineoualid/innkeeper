@@ -48,6 +48,18 @@ Who attacks: a customer who uploads an archive, or someone who controls the sour
 | A backup kept as a folder has links to other files of the server, which the program would read as root | It never follows a link, and checks that each file is still the one that it looked at | `TestFolderFollowsNoLink` |
 | A crafted or damaged archive stops the program, or keeps it busy | The limits of the reader hold here, too | `TestDamaged` (1,000 archives in each run; 120,000 once by hand), `FuzzDescribe` |
 
+### Of how a move went
+
+On the page of an old server and on that of a WHMCS, the host can save a text about how it went ([ADR-0072](../adr/0072-the-exit-check-of-p4-and-v0.4.md)). It is made of what is in our database, where names stand in nearly every sentence.
+
+| Threat | Mitigation | Test |
+|---|---|---|
+| A name in one of our sentences gets into the report | The sentence itself is never written. Innkeeper looks which text of its own source it was made of, and writes that, with gaps where something was put in. Whatever fits none is counted, and not shown | `TestOf` in `internal/migrate/said`; `TestReportWithoutNames` in `internal/moves` and in `internal/oldbilling`: in a made-up host, each name is a word that nothing else has, and none may be in the report. The exit check of P4 does the same with a host of 200 accounts |
+| The old server or the database says something in a place where a version or the name of a system is expected | Only what looks like one is written, and systems by a list | The same tests |
+| It says what somebody earns | Sizes are given in steps, and sums of money in percent of each other. The currencies are numbered | The same tests |
+| It gets to us, and the host does not know | Nothing sends it. The host reads it on the page, and saves it | By design |
+| Somebody else reads it | It takes the same right as moving accounts, or as managing the sales | `TestStrangers` and the tests beside it in `internal/corecmd` |
+
 ### Of a WHMCS database
 
 `ik whmcs form` does the same with a dump of a WHMCS database ([guide](../admin/whmcs-form.md)). There, every client of the host could write something, and there are more secrets in one file than anywhere else.

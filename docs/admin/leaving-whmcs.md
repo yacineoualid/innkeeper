@@ -218,7 +218,7 @@ The dump is read by a program of its own, deleted at once, and nothing of it is 
 
 **You are the one who answers for it**, as for all else on your server. If you have promised your clients where their data stay, or who works with them, look into that first. Delete the try when you do not need it any more.
 
-**If something does not come out**, we would like to know: which test it is, how many of how many, your version of WHMCS, and how taxes are set there. Please send no names, no bills and no part of the dump.
+**If something does not come out**, we would like to know. Under **How it went, without names**, Innkeeper writes a short text with what helps us: your version of WHMCS, how many of how many agree in each test, how taxes are set, what becomes of clients and products and in which words, and later how the move went. It has no names, no sums of money and nothing that anybody wrote. How far two sums differ, it says in percent. Write one after the try, as the sums of a client are in it only until they come, and one more after the move. **Innkeeper sends it nowhere**: read it, and send it to the person who asked you for it, or don't. Please send no names, no bills and no part of the dump.
 
 ## What it counts, and what not
 

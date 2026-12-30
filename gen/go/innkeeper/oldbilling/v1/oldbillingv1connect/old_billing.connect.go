@@ -67,6 +67,9 @@ const (
 	// OldBillingServiceSaveOldClientsProcedure is the procedure name of the OldBillingService's
 	// SaveOldClients RPC.
 	OldBillingServiceSaveOldClientsProcedure = "/innkeeper.oldbilling.v1.OldBillingService/SaveOldClients"
+	// OldBillingServiceSaveOldBillingReportProcedure is the procedure name of the OldBillingService's
+	// SaveOldBillingReport RPC.
+	OldBillingServiceSaveOldBillingReportProcedure = "/innkeeper.oldbilling.v1.OldBillingService/SaveOldBillingReport"
 	// OldBillingServiceForgetOldBillingProcedure is the procedure name of the OldBillingService's
 	// ForgetOldBilling RPC.
 	OldBillingServiceForgetOldBillingProcedure = "/innkeeper.oldbilling.v1.OldBillingService/ForgetOldBilling"
@@ -207,6 +210,14 @@ var (
 			Procedure:  OldBillingServiceSaveOldClientsProcedure,
 		}
 	})
+	oldBillingServiceSaveOldBillingReportSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_oldbilling_v1_old_billing_proto.Services().ByName("OldBillingService").Methods().ByName("SaveOldBillingReport"),
+			Procedure:        OldBillingServiceSaveOldBillingReportProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
 	oldBillingServiceForgetOldBillingSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -330,6 +341,9 @@ type OldBillingServiceClient interface {
 	SetOldClientsWanted(context.Context, *v1.SetOldClientsWantedRequest) (*v1.SetOldClientsWantedResponse, error)
 	// SaveOldClients returns all clients with their sums as a table for a spreadsheet (CSV).
 	SaveOldClients(context.Context, *v1.SaveOldClientsRequest) (*v1.SaveOldClientsResponse, error)
+	// SaveOldBillingReport returns a text about how the move from another program goes, for whoever makes Innkeeper (ADR-0072). It
+	// has no names, no amounts, and nothing that anybody wrote. It goes to the caller, and to nobody else.
+	SaveOldBillingReport(context.Context, *v1.SaveOldBillingReportRequest) (*v1.SaveOldBillingReportResponse, error)
 	// ForgetOldBilling deletes all that was read and decided.
 	ForgetOldBilling(context.Context, *v1.ForgetOldBillingRequest) (*v1.ForgetOldBillingResponse, error)
 	// ReadOldMove returns how far the day is on which a firm moves here (ADR-0071).
@@ -401,6 +415,9 @@ type OldBillingServiceHandler interface {
 	SetOldClientsWanted(context.Context, *v1.SetOldClientsWantedRequest) (*v1.SetOldClientsWantedResponse, error)
 	// SaveOldClients returns all clients with their sums as a table for a spreadsheet (CSV).
 	SaveOldClients(context.Context, *v1.SaveOldClientsRequest) (*v1.SaveOldClientsResponse, error)
+	// SaveOldBillingReport returns a text about how the move from another program goes, for whoever makes Innkeeper (ADR-0072). It
+	// has no names, no amounts, and nothing that anybody wrote. It goes to the caller, and to nobody else.
+	SaveOldBillingReport(context.Context, *v1.SaveOldBillingReportRequest) (*v1.SaveOldBillingReportResponse, error)
 	// ForgetOldBilling deletes all that was read and decided.
 	ForgetOldBilling(context.Context, *v1.ForgetOldBillingRequest) (*v1.ForgetOldBillingResponse, error)
 	// ReadOldMove returns how far the day is on which a firm moves here (ADR-0071).
@@ -449,6 +466,7 @@ func RegisterOldBillingServiceHandler(server *connect.Server, svc OldBillingServ
 		connect.Method{Spec: oldBillingServiceDecideOldThingSpec(), Handler: adapter.decideOldThing},
 		connect.Method{Spec: oldBillingServiceSetOldClientsWantedSpec(), Handler: adapter.setOldClientsWanted},
 		connect.Method{Spec: oldBillingServiceSaveOldClientsSpec(), Handler: adapter.saveOldClients},
+		connect.Method{Spec: oldBillingServiceSaveOldBillingReportSpec(), Handler: adapter.saveOldBillingReport},
 		connect.Method{Spec: oldBillingServiceForgetOldBillingSpec(), Handler: adapter.forgetOldBilling},
 		connect.Method{Spec: oldBillingServiceReadOldMoveSpec(), Handler: adapter.readOldMove},
 		connect.Method{Spec: oldBillingServiceSayOldStoppedSpec(), Handler: adapter.sayOldStopped},
@@ -517,6 +535,10 @@ func (UnimplementedOldBillingServiceHandler) SetOldClientsWanted(context.Context
 
 func (UnimplementedOldBillingServiceHandler) SaveOldClients(context.Context, *v1.SaveOldClientsRequest) (*v1.SaveOldClientsResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.oldbilling.v1.OldBillingService.SaveOldClients is not implemented")
+}
+
+func (UnimplementedOldBillingServiceHandler) SaveOldBillingReport(context.Context, *v1.SaveOldBillingReportRequest) (*v1.SaveOldBillingReportResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.oldbilling.v1.OldBillingService.SaveOldBillingReport is not implemented")
 }
 
 func (UnimplementedOldBillingServiceHandler) ForgetOldBilling(context.Context, *v1.ForgetOldBillingRequest) (*v1.ForgetOldBillingResponse, error) {
@@ -670,6 +692,14 @@ func (c *oldBillingServiceClient) SetOldClientsWanted(ctx context.Context, req *
 func (c *oldBillingServiceClient) SaveOldClients(ctx context.Context, req *v1.SaveOldClientsRequest) (*v1.SaveOldClientsResponse, error) {
 	var res v1.SaveOldClientsResponse
 	if err := c.client.CallUnary(ctx, oldBillingServiceSaveOldClientsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *oldBillingServiceClient) SaveOldBillingReport(ctx context.Context, req *v1.SaveOldBillingReportRequest) (*v1.SaveOldBillingReportResponse, error) {
+	var res v1.SaveOldBillingReportResponse
+	if err := c.client.CallUnary(ctx, oldBillingServiceSaveOldBillingReportSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -923,6 +953,18 @@ func (h oldBillingServiceHandler) saveOldClients(ctx context.Context, _ connect.
 		return err
 	}
 	res, err := h.svc.SaveOldClients(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h oldBillingServiceHandler) saveOldBillingReport(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SaveOldBillingReportRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SaveOldBillingReport(ctx, &req)
 	if err != nil {
 		return err
 	}

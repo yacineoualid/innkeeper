@@ -756,6 +756,83 @@ func (q *Queries) OldServerMoves(ctx context.Context, oldServerID *uuid.UUID) ([
 	return items, nil
 }
 
+const oldServerReport = `-- name: OldServerReport :many
+SELECT m.state, m.problem, m.lines, m.result, m.again_result, m.started_at, m.ended_at, m.live_at, m.bytes,
+    COALESCE(c.state, '')::text AS compared, COALESCE(c.word, '')::text AS word, c.result AS found, (c.accepted_at IS NOT NULL)::boolean AS accepted,
+    COALESCE(w.state, '')::text AS switched, COALESCE(w.here, false)::boolean AS here, COALESCE(w.problem, '')::text AS switch_problem, COALESCE(w.notes, '{}')::text[] AS notes,
+    w.paused_at, w.unpaused_at, w.switched_at, w.back_at
+FROM moves m LEFT JOIN move_comparisons c ON c.move_id = m.id LEFT JOIN switches w ON w.move_id = m.id
+WHERE m.old_server_id = $1 AND m.state <> 'given_up'
+ORDER BY m.id
+`
+
+type OldServerReportRow struct {
+	State         string
+	Problem       string
+	Lines         []byte
+	Result        []byte
+	AgainResult   []byte
+	StartedAt     *time.Time
+	EndedAt       *time.Time
+	LiveAt        *time.Time
+	Bytes         int64
+	Compared      string
+	Word          string
+	Found         []byte
+	Accepted      bool
+	Switched      string
+	Here          bool
+	SwitchProblem string
+	Notes         []string
+	PausedAt      *time.Time
+	UnpausedAt    *time.Time
+	SwitchedAt    *time.Time
+	BackAt        *time.Time
+}
+
+// What became of all accounts of an old server, without who they are: for a report that has no names.
+func (q *Queries) OldServerReport(ctx context.Context, id *uuid.UUID) ([]OldServerReportRow, error) {
+	rows, err := q.db.Query(ctx, oldServerReport, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []OldServerReportRow{}
+	for rows.Next() {
+		var i OldServerReportRow
+		if err := rows.Scan(
+			&i.State,
+			&i.Problem,
+			&i.Lines,
+			&i.Result,
+			&i.AgainResult,
+			&i.StartedAt,
+			&i.EndedAt,
+			&i.LiveAt,
+			&i.Bytes,
+			&i.Compared,
+			&i.Word,
+			&i.Found,
+			&i.Accepted,
+			&i.Switched,
+			&i.Here,
+			&i.SwitchProblem,
+			&i.Notes,
+			&i.PausedAt,
+			&i.UnpausedAt,
+			&i.SwitchedAt,
+			&i.BackAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const oldServerTrouble = `-- name: OldServerTrouble :exec
 UPDATE old_servers SET problem = $1, trouble = $2, wait_until = $3, paused = paused OR $4::boolean WHERE id = $5
 `
