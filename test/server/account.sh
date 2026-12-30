@@ -43,7 +43,8 @@
 #   account.sh post-world|post-early|post-in|post-full|post-programs|post-signed|post-first|post-forward|post-projects|post-spam|post-spammer|post-freed|post-reports|post-listed|post-webmail|post-arrived|post-settings|post-away|post-suspended|post-resumed|post-end NAME UID ...  the mail server for the projects' domains: see post.sh
 #   account.sh suspended|resumed NAME UID ...  a project that somebody suspended: see suspend.sh
 #   account.sh late-bill|late-stopped|late-runs NAME UID ...  a bill that nobody pays, and its project: see late.sh
-#   account.sh sale-month|sale-due|sale-even|sale-old NAME UID ...  a month passes for what somebody bought, and a database of WHMCS was read: see sale.sh
+#   account.sh sale-month|sale-due|sale-even NAME UID ...  a month passes for what somebody bought: see sale.sh
+#   account.sh old-serve|old-forgotten NAME UID ...  a made-up WHMCS that is to be left: see oldbilling.sh
 #   account.sh brand-pages|brand-pictures|brand-emails|brand-attacks|brand-stopped NAME UID ...  a second brand beside the installation's own: see brands.sh
 #   account.sh reseller-attacks|reseller-held|reseller-site|reseller-sells|reseller-key NAME UID ...  what a reseller, a customer of theirs, and a program of theirs cannot do: see resellers.sh
 #   account.sh names-world|names-old|names-there|names-kept|names-code|names-attacks|names-back NAME UID ...  the domains that are sold: see names.sh
@@ -254,8 +255,11 @@ pay-kept)
 late-bill | late-stopped | late-runs)
 	exec bash "$(dirname "$0")/late.sh" "$@"
 	;;
-sale-month | sale-due | sale-even | sale-old)
+sale-month | sale-due | sale-even)
 	exec bash "$(dirname "$0")/sale.sh" "$@"
+	;;
+old-serve | old-forgotten)
+	exec bash "$(dirname "$0")/oldbilling.sh" "$@"
 	;;
 brand-pages | brand-pictures | brand-emails | brand-attacks | brand-stopped)
 	exec bash "$(dirname "$0")/brands.sh" "$@"

@@ -157,6 +157,7 @@ const (
 	ActionAutomaticBilling        = "billing.automatic_set"
 	ActionOldBillingUploaded      = "old_billing.uploaded"
 	ActionOldBillingDecided       = "old_billing.decided"
+	ActionOldBillingAsked         = "old_billing.asked"
 	ActionOldBillingSaved         = "old_billing.saved"
 	ActionOldBillingForgotten     = "old_billing.forgotten"
 	ActionBilledToSet             = "billing.billed_to_set"

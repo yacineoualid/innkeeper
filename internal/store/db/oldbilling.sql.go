@@ -12,6 +12,33 @@ import (
 	"github.com/google/uuid"
 )
 
+const addOldSaid = `-- name: AddOldSaid :exec
+INSERT INTO old_said (seller_id, client, owed, credit, whole, gone)
+SELECT $1, unnest($2::bigint[]), unnest($3::bigint[]), unnest($4::bigint[]), unnest($5::boolean[]), unnest($6::boolean[])
+ON CONFLICT (seller_id, client) DO NOTHING
+`
+
+type AddOldSaidParams struct {
+	SellerID uuid.UUID
+	Clients  []int64
+	Owed     []int64
+	Credit   []int64
+	Whole    []bool
+	Gone     []bool
+}
+
+func (q *Queries) AddOldSaid(ctx context.Context, arg AddOldSaidParams) error {
+	_, err := q.db.Exec(ctx, addOldSaid,
+		arg.SellerID,
+		arg.Clients,
+		arg.Owed,
+		arg.Credit,
+		arg.Whole,
+		arg.Gone,
+	)
+	return err
+}
+
 const beginOldBilling = `-- name: BeginOldBilling :exec
 INSERT INTO old_billings (seller_id, file_name, file_size, file_beginning, file_at, file_by, used_at)
 VALUES ($1, $2, $3, $4, $5, $6, $5)
@@ -35,6 +62,33 @@ func (q *Queries) BeginOldBilling(ctx context.Context, arg BeginOldBillingParams
 		arg.Beginning,
 		arg.Now,
 		arg.By,
+	)
+	return err
+}
+
+const beginToAskOldBilling = `-- name: BeginToAskOldBilling :exec
+INSERT INTO old_words (seller_id, url, inside, key_sealed, asked_by, asking_since) VALUES ($1, $2, $3, $4, $5, $6)
+ON CONFLICT (seller_id) DO UPDATE SET url = $2, inside = $3, key_sealed = $4, asked_by = $5, asking_since = $6, asked_at = NULL, problem = ''
+`
+
+type BeginToAskOldBillingParams struct {
+	SellerID  uuid.UUID
+	Url       string
+	Inside    bool
+	KeySealed []byte
+	AskedBy   *uuid.UUID
+	Now       *time.Time
+}
+
+// Everybody is asked for again.
+func (q *Queries) BeginToAskOldBilling(ctx context.Context, arg BeginToAskOldBillingParams) error {
+	_, err := q.db.Exec(ctx, beginToAskOldBilling,
+		arg.SellerID,
+		arg.Url,
+		arg.Inside,
+		arg.KeySealed,
+		arg.AskedBy,
+		arg.Now,
 	)
 	return err
 }
@@ -68,6 +122,41 @@ func (q *Queries) DeleteOldBilling(ctx context.Context, sellerID uuid.UUID) (int
 	return result.RowsAffected(), nil
 }
 
+const endOldAsking = `-- name: EndOldAsking :exec
+UPDATE old_words SET asking_since = NULL, key_sealed = NULL, asked_at = $1, problem = $2 WHERE seller_id = $3
+`
+
+type EndOldAskingParams struct {
+	Now      *time.Time
+	Problem  string
+	SellerID uuid.UUID
+}
+
+// It is done, or stopped for a reason. The key goes either way.
+func (q *Queries) EndOldAsking(ctx context.Context, arg EndOldAskingParams) error {
+	_, err := q.db.Exec(ctx, endOldAsking, arg.Now, arg.Problem, arg.SellerID)
+	return err
+}
+
+const forgetOldSaid = `-- name: ForgetOldSaid :exec
+DELETE FROM old_said WHERE seller_id = $1
+`
+
+func (q *Queries) ForgetOldSaid(ctx context.Context, sellerID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, forgetOldSaid, sellerID)
+	return err
+}
+
+const forgetOldWords = `-- name: ForgetOldWords :exec
+DELETE FROM old_words WHERE seller_id = $1
+`
+
+// With a newer database, what was said of the last one is about another day.
+func (q *Queries) ForgetOldWords(ctx context.Context, sellerID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, forgetOldWords, sellerID)
+	return err
+}
+
 const getOldBilling = `-- name: GetOldBilling :one
 
 SELECT seller_id, program, file_name, file_size, file_beginning, file_at, file_by, reading_since, problem, book, read_at, read_by, answers, used_at FROM old_billings WHERE seller_id = $1
@@ -96,6 +185,64 @@ func (q *Queries) GetOldBilling(ctx context.Context, sellerID uuid.UUID) (OldBil
 	return i, err
 }
 
+const getOldWords = `-- name: GetOldWords :one
+SELECT seller_id, url, inside, key_sealed, asked_by, asking_since, asked_at, problem FROM old_words WHERE seller_id = $1
+`
+
+func (q *Queries) GetOldWords(ctx context.Context, sellerID uuid.UUID) (OldWord, error) {
+	row := q.db.QueryRow(ctx, getOldWords, sellerID)
+	var i OldWord
+	err := row.Scan(
+		&i.SellerID,
+		&i.Url,
+		&i.Inside,
+		&i.KeySealed,
+		&i.AskedBy,
+		&i.AskingSince,
+		&i.AskedAt,
+		&i.Problem,
+	)
+	return i, err
+}
+
+const listOldSaid = `-- name: ListOldSaid :many
+SELECT client, owed, credit, whole, gone FROM old_said WHERE seller_id = $1
+`
+
+type ListOldSaidRow struct {
+	Client int64
+	Owed   int64
+	Credit int64
+	Whole  bool
+	Gone   bool
+}
+
+func (q *Queries) ListOldSaid(ctx context.Context, sellerID uuid.UUID) ([]ListOldSaidRow, error) {
+	rows, err := q.db.Query(ctx, listOldSaid, sellerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListOldSaidRow{}
+	for rows.Next() {
+		var i ListOldSaidRow
+		if err := rows.Scan(
+			&i.Client,
+			&i.Owed,
+			&i.Credit,
+			&i.Whole,
+			&i.Gone,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockOldBilling = `-- name: LockOldBilling :one
 SELECT seller_id, program, file_name, file_size, file_beginning, file_at, file_by, reading_since, problem, book, read_at, read_by, answers, used_at FROM old_billings WHERE seller_id = $1 FOR UPDATE
 `
@@ -118,6 +265,26 @@ func (q *Queries) LockOldBilling(ctx context.Context, sellerID uuid.UUID) (OldBi
 		&i.ReadBy,
 		&i.Answers,
 		&i.UsedAt,
+	)
+	return i, err
+}
+
+const lockOldWords = `-- name: LockOldWords :one
+SELECT seller_id, url, inside, key_sealed, asked_by, asking_since, asked_at, problem FROM old_words WHERE seller_id = $1 FOR UPDATE
+`
+
+func (q *Queries) LockOldWords(ctx context.Context, sellerID uuid.UUID) (OldWord, error) {
+	row := q.db.QueryRow(ctx, lockOldWords, sellerID)
+	var i OldWord
+	err := row.Scan(
+		&i.SellerID,
+		&i.Url,
+		&i.Inside,
+		&i.KeySealed,
+		&i.AskedBy,
+		&i.AskingSince,
+		&i.AskedAt,
+		&i.Problem,
 	)
 	return i, err
 }
@@ -487,6 +654,30 @@ func (q *Queries) OldBillingsBeingRead(ctx context.Context) ([]uuid.UUID, error)
 	return items, nil
 }
 
+const oldBillingsToAsk = `-- name: OldBillingsToAsk :many
+SELECT seller_id FROM old_words WHERE asking_since IS NOT NULL ORDER BY asking_since
+`
+
+func (q *Queries) OldBillingsToAsk(ctx context.Context) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, oldBillingsToAsk)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var seller_id uuid.UUID
+		if err := rows.Scan(&seller_id); err != nil {
+			return nil, err
+		}
+		items = append(items, seller_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const oldBillingsToForget = `-- name: OldBillingsToForget :many
 SELECT seller_id, (file_name <> '' AND used_at >= $1::timestamptz)::boolean AS only_file FROM old_billings
 WHERE used_at < $1::timestamptz OR file_name <> '' AND reading_since IS NULL AND file_at < $2::timestamptz
@@ -566,5 +757,19 @@ type SetOldBillingProblemParams struct {
 // The dump could not be read, or did not come. What was read before stays.
 func (q *Queries) SetOldBillingProblem(ctx context.Context, arg SetOldBillingProblemParams) error {
 	_, err := q.db.Exec(ctx, setOldBillingProblem, arg.Problem, arg.SellerID)
+	return err
+}
+
+const useOldBilling = `-- name: UseOldBilling :exec
+UPDATE old_billings SET used_at = $1 WHERE seller_id = $2
+`
+
+type UseOldBillingParams struct {
+	Now      time.Time
+	SellerID uuid.UUID
+}
+
+func (q *Queries) UseOldBilling(ctx context.Context, arg UseOldBillingParams) error {
+	_, err := q.db.Exec(ctx, useOldBilling, arg.Now, arg.SellerID)
 	return err
 }

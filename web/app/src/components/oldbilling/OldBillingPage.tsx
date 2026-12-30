@@ -24,6 +24,7 @@ import { OldClients, type Shown } from "./OldClients.tsx";
 import { OldProducts } from "./OldProducts.tsx";
 import { OldSums } from "./OldSums.tsx";
 import { OldTrustCard } from "./OldTrustCard.tsx";
+import { OldWordsCard } from "./OldWordsCard.tsx";
 
 /**
  * What would become of the clients of a WHMCS, and of the money (ADR-0070). It is a try: nothing of it changes
@@ -35,7 +36,8 @@ export function OldBillingPage({ canManage }: { canManage: boolean }) {
     {},
     {
       placeholderData: keepPreviousData,
-      refetchInterval: (query) => (query.state.data?.reading ? 2_000 : false),
+      refetchInterval: ({ state: { data } }) =>
+        data?.reading || data?.book?.words?.asking ? 2_000 : false,
     },
   );
   const [shown, setShown] = useState<Shown>({ kind: "all" });
@@ -52,7 +54,22 @@ export function OldBillingPage({ canManage }: { canManage: boolean }) {
     <>
       {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
       <Database data={data} canManage={canManage} onChange={refetch} />
-      {book?.trust && <OldTrustCard trust={book.trust} unbilled={book.unbilled} />}
+      {book?.trust && (
+        <OldTrustCard
+          key={String(book.readAt?.seconds)}
+          trust={book.trust}
+          unbilled={book.unbilled}
+        />
+      )}
+      {book && (canManage || book.words) && (
+        <OldWordsCard
+          words={book.words}
+          day={book.day}
+          from={data.from}
+          canManage={canManage}
+          onChange={refetch}
+        />
+      )}
       {book && (
         <OldSums book={book} onShow={(reason: OldReason) => show({ kind: "different", reason })} />
       )}

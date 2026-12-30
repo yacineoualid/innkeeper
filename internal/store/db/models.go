@@ -1454,6 +1454,15 @@ type OldBilling struct {
 	UsedAt        time.Time
 }
 
+type OldSaid struct {
+	SellerID uuid.UUID
+	Client   int64
+	Owed     int64
+	Credit   int64
+	Whole    bool
+	Gone     bool
+}
+
 type OldServer struct {
 	ID                 uuid.UUID
 	NodeID             uuid.UUID
@@ -1486,6 +1495,17 @@ type OldServerPackage struct {
 	OldServerID uuid.UUID
 	Name        string
 	PlanID      *uuid.UUID
+}
+
+type OldWord struct {
+	SellerID    uuid.UUID
+	Url         string
+	Inside      bool
+	KeySealed   []byte
+	AskedBy     *uuid.UUID
+	AskingSince *time.Time
+	AskedAt     *time.Time
+	Problem     string
 }
 
 type Order struct {

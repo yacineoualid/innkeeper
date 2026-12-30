@@ -3,10 +3,13 @@
 // Command whmcs makes up dumps of WHMCS databases, for the browser test of the
 // server checks (docs/testing.md). Nobody of the project has WHMCS (ADR-0070).
 //
-//	whmcs host FILE CLIENTS NAME DOMAIN EMAIL
-//	    a host with so many clients, who has lived for fourteen months until
-//	    today. One client has EMAIL, and a service whose account is NAME and whose
-//	    domain is DOMAIN
+//	whmcs host FILE DAY CLIENTS NAME DOMAIN EMAIL
+//	    a host with so many clients, who has lived for fourteen months until DAY,
+//	    such as 2026-12-30. One client has EMAIL, and a service whose account is NAME
+//	    and whose domain is DOMAIN
+//	whmcs serve ADDRESS CERTIFICATE KEY DAY CLIENTS NAME DOMAIN EMAIL
+//	    the interface for programs of the same host, which says to "asks" with the secret
+//	    "only-for-clients" what a client owes and what credit they have
 //	whmcs hostile FILE
 //	    a small file that unpacks to more than anybody can keep
 package main
@@ -17,6 +20,7 @@ import (
 	"fmt"
 	"io"
 	"math/rand"
+	"net/http"
 	"os"
 	"strconv"
 	"strings"
@@ -34,12 +38,19 @@ func main() {
 
 func run(args []string) error {
 	switch {
-	case len(args) == 6 && args[0] == "host":
-		clients, err := strconv.Atoi(args[2])
-		if err != nil || clients < 10 {
-			return errors.New("ten clients are the least")
+	case len(args) == 7 && args[0] == "host":
+		h, err := host(args[2:])
+		if err != nil {
+			return err
 		}
-		return write(args[1], func(w io.Writer) error { return host(w, clients, args[3], args[4], args[5]) })
+		return write(args[1], func(w io.Writer) error { return h.Write(w, whmcstest.MySQLDump) })
+	case len(args) == 9 && args[0] == "serve":
+		h, err := host(args[4:])
+		if err != nil {
+			return err
+		}
+		s := &http.Server{Addr: args[1], Handler: h.Interface("asks", "only-for-clients"), ReadHeaderTimeout: 10 * time.Second}
+		return s.ListenAndServeTLS(args[2], args[3])
 	case len(args) == 2 && args[0] == "hostile":
 		return write(args[1], hostile)
 	}
@@ -55,17 +66,25 @@ func write(name string, what func(io.Writer) error) error {
 	return errors.Join(what(z), z.Close(), f.Close())
 }
 
-func host(w io.Writer, clients int, name, domain, email string) error {
-	today := time.Now().UTC().Truncate(24 * time.Hour)
-	h := whmcstest.MakeUp(rand.New(rand.NewSource(today.Unix())), "9.0.11", today, clients) //nolint:gosec // made up
+// host is the same one for the same DAY CLIENTS NAME DOMAIN EMAIL.
+func host(args []string) (*whmcstest.Host, error) {
+	day, err := time.Parse(time.DateOnly, args[0])
+	if err != nil {
+		return nil, err
+	}
+	clients, err := strconv.Atoi(args[1])
+	if err != nil || clients < 10 {
+		return nil, errors.New("ten clients are the least")
+	}
+	h := whmcstest.MakeUp(rand.New(rand.NewSource(day.Unix())), "9.0.11", day, clients) //nolint:gosec // made up
 	for i := range h.Services {
 		s := &h.Services[i]
 		if c := &h.Clients[s.Client-1]; s.Status == "Active" && s.Product == 1 && s.Cycle == "Monthly" && c.Status == "Active" {
-			s.User, s.Domain, c.Email = name, domain, email
-			return h.Write(w, whmcstest.MySQLDump)
+			s.User, s.Domain, c.Email = args[2], args[3], args[4]
+			return h, nil
 		}
 	}
-	return errors.New("nobody has the first product")
+	return nil, errors.New("nobody has the first product")
 }
 
 func hostile(w io.Writer) error {

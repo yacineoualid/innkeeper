@@ -44,6 +44,12 @@ const (
 	// OldBillingServiceListOldOddsProcedure is the procedure name of the OldBillingService's
 	// ListOldOdds RPC.
 	OldBillingServiceListOldOddsProcedure = "/innkeeper.oldbilling.v1.OldBillingService/ListOldOdds"
+	// OldBillingServiceAskOldBillingProcedure is the procedure name of the OldBillingService's
+	// AskOldBilling RPC.
+	OldBillingServiceAskOldBillingProcedure = "/innkeeper.oldbilling.v1.OldBillingService/AskOldBilling"
+	// OldBillingServiceStopAskingOldBillingProcedure is the procedure name of the OldBillingService's
+	// StopAskingOldBilling RPC.
+	OldBillingServiceStopAskingOldBillingProcedure = "/innkeeper.oldbilling.v1.OldBillingService/StopAskingOldBilling"
 	// OldBillingServiceDecideOldProductProcedure is the procedure name of the OldBillingService's
 	// DecideOldProduct RPC.
 	OldBillingServiceDecideOldProductProcedure = "/innkeeper.oldbilling.v1.OldBillingService/DecideOldProduct"
@@ -111,6 +117,20 @@ var (
 			IdempotencyLevel: connect.IdempotencyNoSideEffects,
 		}
 	})
+	oldBillingServiceAskOldBillingSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_oldbilling_v1_old_billing_proto.Services().ByName("OldBillingService").Methods().ByName("AskOldBilling"),
+			Procedure:  OldBillingServiceAskOldBillingProcedure,
+		}
+	})
+	oldBillingServiceStopAskingOldBillingSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_oldbilling_v1_old_billing_proto.Services().ByName("OldBillingService").Methods().ByName("StopAskingOldBilling"),
+			Procedure:  OldBillingServiceStopAskingOldBillingProcedure,
+		}
+	})
 	oldBillingServiceDecideOldProductSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -173,6 +193,12 @@ type OldBillingServiceClient interface {
 	// ListOldOdds returns what does not add up in the database, or what clients have and it does not
 	// bill any more.
 	ListOldOdds(context.Context, *v1.ListOldOddsRequest) (*v1.ListOldOddsResponse, error)
+	// AskOldBilling has Innkeeper ask the other program itself, for each client: what do they owe, and what
+	// credit do they have? It takes a key of its interface that needs nothing but that, and forgets it as
+	// soon as all are asked for.
+	AskOldBilling(context.Context, *v1.AskOldBillingRequest) (*v1.AskOldBillingResponse, error)
+	// StopAskingOldBilling stops it, and forgets the key. What was said stays.
+	StopAskingOldBilling(context.Context, *v1.StopAskingOldBillingRequest) (*v1.StopAskingOldBillingResponse, error)
 	// DecideOldProduct says what becomes of a product, an addon or all billable items.
 	DecideOldProduct(context.Context, *v1.DecideOldProductRequest) (*v1.DecideOldProductResponse, error)
 	// DecideOldClient says who a client is here.
@@ -212,6 +238,12 @@ type OldBillingServiceHandler interface {
 	// ListOldOdds returns what does not add up in the database, or what clients have and it does not
 	// bill any more.
 	ListOldOdds(context.Context, *v1.ListOldOddsRequest) (*v1.ListOldOddsResponse, error)
+	// AskOldBilling has Innkeeper ask the other program itself, for each client: what do they owe, and what
+	// credit do they have? It takes a key of its interface that needs nothing but that, and forgets it as
+	// soon as all are asked for.
+	AskOldBilling(context.Context, *v1.AskOldBillingRequest) (*v1.AskOldBillingResponse, error)
+	// StopAskingOldBilling stops it, and forgets the key. What was said stays.
+	StopAskingOldBilling(context.Context, *v1.StopAskingOldBillingRequest) (*v1.StopAskingOldBillingResponse, error)
 	// DecideOldProduct says what becomes of a product, an addon or all billable items.
 	DecideOldProduct(context.Context, *v1.DecideOldProductRequest) (*v1.DecideOldProductResponse, error)
 	// DecideOldClient says who a client is here.
@@ -237,6 +269,8 @@ func RegisterOldBillingServiceHandler(server *connect.Server, svc OldBillingServ
 		connect.Method{Spec: oldBillingServiceListOldClientsSpec(), Handler: adapter.listOldClients},
 		connect.Method{Spec: oldBillingServiceReadOldClientSpec(), Handler: adapter.readOldClient},
 		connect.Method{Spec: oldBillingServiceListOldOddsSpec(), Handler: adapter.listOldOdds},
+		connect.Method{Spec: oldBillingServiceAskOldBillingSpec(), Handler: adapter.askOldBilling},
+		connect.Method{Spec: oldBillingServiceStopAskingOldBillingSpec(), Handler: adapter.stopAskingOldBilling},
 		connect.Method{Spec: oldBillingServiceDecideOldProductSpec(), Handler: adapter.decideOldProduct},
 		connect.Method{Spec: oldBillingServiceDecideOldClientSpec(), Handler: adapter.decideOldClient},
 		connect.Method{Spec: oldBillingServiceDecideOldThingSpec(), Handler: adapter.decideOldThing},
@@ -271,6 +305,14 @@ func (UnimplementedOldBillingServiceHandler) ReadOldClient(context.Context, *v1.
 
 func (UnimplementedOldBillingServiceHandler) ListOldOdds(context.Context, *v1.ListOldOddsRequest) (*v1.ListOldOddsResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.oldbilling.v1.OldBillingService.ListOldOdds is not implemented")
+}
+
+func (UnimplementedOldBillingServiceHandler) AskOldBilling(context.Context, *v1.AskOldBillingRequest) (*v1.AskOldBillingResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.oldbilling.v1.OldBillingService.AskOldBilling is not implemented")
+}
+
+func (UnimplementedOldBillingServiceHandler) StopAskingOldBilling(context.Context, *v1.StopAskingOldBillingRequest) (*v1.StopAskingOldBillingResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.oldbilling.v1.OldBillingService.StopAskingOldBilling is not implemented")
 }
 
 func (UnimplementedOldBillingServiceHandler) DecideOldProduct(context.Context, *v1.DecideOldProductRequest) (*v1.DecideOldProductResponse, error) {
@@ -344,6 +386,22 @@ func (c *oldBillingServiceClient) ReadOldClient(ctx context.Context, req *v1.Rea
 func (c *oldBillingServiceClient) ListOldOdds(ctx context.Context, req *v1.ListOldOddsRequest) (*v1.ListOldOddsResponse, error) {
 	var res v1.ListOldOddsResponse
 	if err := c.client.CallUnary(ctx, oldBillingServiceListOldOddsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *oldBillingServiceClient) AskOldBilling(ctx context.Context, req *v1.AskOldBillingRequest) (*v1.AskOldBillingResponse, error) {
+	var res v1.AskOldBillingResponse
+	if err := c.client.CallUnary(ctx, oldBillingServiceAskOldBillingSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *oldBillingServiceClient) StopAskingOldBilling(ctx context.Context, req *v1.StopAskingOldBillingRequest) (*v1.StopAskingOldBillingResponse, error) {
+	var res v1.StopAskingOldBillingResponse
+	if err := c.client.CallUnary(ctx, oldBillingServiceStopAskingOldBillingSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -465,6 +523,30 @@ func (h oldBillingServiceHandler) listOldOdds(ctx context.Context, _ connect.Spe
 		return err
 	}
 	res, err := h.svc.ListOldOdds(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h oldBillingServiceHandler) askOldBilling(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.AskOldBillingRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.AskOldBilling(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h oldBillingServiceHandler) stopAskingOldBilling(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.StopAskingOldBillingRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.StopAskingOldBilling(ctx, &req)
 	if err != nil {
 		return err
 	}

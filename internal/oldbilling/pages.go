@@ -81,6 +81,9 @@ func (s *Service) ReadOldBilling(ctx context.Context, _ *oldbillingv1.ReadOldBil
 	if err != nil {
 		return nil, s.fail(ctx, "read a database of another program", err)
 	}
+	if out.From, err = from(ctx, q); err != nil {
+		return nil, s.fail(ctx, "read a database of another program", err)
+	}
 	row, err := q.GetOldBilling(ctx, seller.ID)
 	if store.IsNotFound(err) {
 		return out, nil
@@ -147,6 +150,11 @@ func (v *view) book(ctx context.Context, q *db.Queries) (*oldbillingv1.OldBook, 
 		}
 		out.ReadBy = u.Name
 	}
+	o, err := readOwn(ctx, q, v.seller.ID, v.kept)
+	if err != nil {
+		return nil, err
+	}
+	out.Words = o.message(v.kept)
 	for name, n := range b.Rows {
 		out.Others[name] = count(n)
 	}
@@ -435,6 +443,18 @@ func (s *Service) ListOldOdds(ctx context.Context, req *oldbillingv1.ListOldOdds
 				o.Item = r.ID
 			}
 			add(o)
+		}
+		return out, nil
+	}
+	if req.GetKind() == oldbillingv1.OldOddKind_OLD_ODD_KIND_SAID {
+		o, err := readOwn(ctx, q, seller.ID, k)
+		if err != nil {
+			return nil, s.fail(ctx, "list what another program says itself", err)
+		}
+		if o != nil {
+			for _, x := range o.odd {
+				add(x)
+			}
 		}
 		return out, nil
 	}

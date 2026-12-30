@@ -369,7 +369,7 @@ func TestMyDataHasEveryTable(t *testing.T) {
 			"mail_addresses", "mail_domains", "mail_passwords", "mailboxes", "processes", "registry_logins", "restores", "sites", "suspensions", "zone_keys", "zone_versions", "zones", "ended_projects",
 		},
 		"the host's own, which only says who of the staff did it": {
-			"advice_put_away", "hooks", "join_tokens", "mail_let_go", "name_server_copies", "payment_services", "price_changes", "recovery_key", "registrars", "term_versions", "unwelcome", "update_runs", "vouchers", "left_out", "customer_places", "moves", "move_comparisons", "switches", "old_servers", "elsewhere_services", "bring_settings", "reseller_stops", "late_resellers", "old_billings",
+			"advice_put_away", "hooks", "join_tokens", "mail_let_go", "name_server_copies", "payment_services", "price_changes", "recovery_key", "registrars", "term_versions", "unwelcome", "update_runs", "vouchers", "left_out", "customer_places", "moves", "move_comparisons", "switches", "old_servers", "elsewhere_services", "bring_settings", "reseller_stops", "late_resellers", "old_billings", "old_words",
 		},
 		"who gets the answers in a ticket, and what the staff have begun to answer, or a model for them: the ticket itself is there": {"ticket_people", "ticket_drafts", "ai_drafts"},
 		"buttons for an hour, from questions that are there":                                                                         {"ai_proposals"},

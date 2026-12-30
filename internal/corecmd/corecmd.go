@@ -770,7 +770,7 @@ func newServices(ctx context.Context, o options, st *store.Store, book *brands.B
 		advice: adviceSvc, sales: salesSvc, billing: billingSvc, reports: reportSvc, support: supportSvc, answers: answerSvc, domains: domainSvc, leaving: leavingSvc,
 		shop: shopSvc, programs: programs.New(st, programs.Config{PublicURL: o.publicURL, Keyring: keyring, Tell: noticeSvc.TellOwners}, log),
 		elsewhere:  elsewhere.New(st, elsewhere.Config{Brands: book, Hosting: hostingSvc, Move: customerSvc.Move}, log),
-		oldBilling: oldbilling.New(st, oldbilling.Config{Dir: filepath.Join(stateDir(o), "arrivals")}, log),
+		oldBilling: oldbilling.New(st, oldbilling.Config{Dir: filepath.Join(stateDir(o), "arrivals"), Keyring: keyring}, log),
 		hooks:      hooks.New(st, hooks.Config{PublicURL: o.publicURL, Keyring: keyring, Tell: noticeSvc.TellOwners}, log),
 		jobs:       runner, nodes: nodeSvc, hosting: hostingSvc, backups: backupSvc, moves: moveSvc, setup: setupSvc, monitor: monitorSvc, firewall: firewallSvc, guard: guardSvc, quota: quotaSvc, updates: updateSvc,
 		access: accessSvc, customers: customerSvc, brands: brandSvc, resellers: resellerSvc, backIn: backInSvc, notices: noticeSvc,
@@ -921,6 +921,7 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 	background.Go(func() { all.programs.Run(serveCtx) })
 	background.Go(func() { all.hooks.Run(serveCtx) })
 	background.Go(func() { all.oldBilling.Run(serveCtx) })
+	background.Go(func() { all.oldBilling.RunAsking(serveCtx) })
 	background.Go(func() { all.ai.RunFirstLooks(serveCtx) })
 	background.Go(func() { all.updates.RunUpdates(serveCtx) })
 	agentErr := make(chan error, 1)

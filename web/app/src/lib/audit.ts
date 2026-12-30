@@ -118,6 +118,7 @@ const actions: Record<string, string> = {
   "billing.automatic_set": "Automatic billing changed",
   "old_billing.uploaded": "Database of another billing program uploaded",
   "old_billing.decided": "Decided what becomes of another program's clients",
+  "old_billing.asked": "Another billing program asked for its clients",
   "old_billing.saved": "List of another program's clients saved",
   "old_billing.forgotten": "What was read of another billing program deleted",
   "billing.billed_to_set": "Said until when something is billed",
