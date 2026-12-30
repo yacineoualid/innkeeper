@@ -123,6 +123,14 @@ It means the same as [on the page](#3-how-far-can-you-believe-it). `sums.csv` ha
 
 Then delete the dump, if you made it only for this.
 
+## What happens with your clients' data
+
+The dump is read by a program of its own, deleted at once, and nothing of it is sent to anybody, us included. The threats and what is done about them are in the [threat note](../security/threat-note-old-billing.md).
+
+**You are the one who answers for it**, as for all else on your server. If you have promised your clients where their data stay, or who works with them, look into that first. Delete the try when you do not need it any more.
+
+**If something does not come out**, we would like to know: which test it is, how many of how many, your version of WHMCS, and how taxes are set there. Please send no names, no bills and no part of the dump.
+
 ## What it counts, and what not
 
 - What is *Active* counts, and what is suspended for a bill, as it goes on once that is paid. What is suspended for something else, or whose end somebody has asked for, does not.

@@ -34,7 +34,8 @@ Until 1.0, there is no promise that these stay as they are. The [release notes](
 |---|---|
 | **Projects on more than one server** | Install Innkeeper on each |
 | **Deploying with Git**: a push that builds and publishes | `git pull` in the project's terminal, then **Build and restart** |
-| **Moving from cPanel** | Copy files and databases by hand |
+| **Moving from cPanel, tried with real accounts** | It is there, for [one account](admin/moving-here.md) and for [a whole server](admin/moving-a-server.md), and was tried with accounts that we made up. Keep the old server until you have looked at each site |
+| **Leaving WHMCS** | Innkeeper [reads its database](admin/leaving-whmcs.md), and says what would become of your clients and of the money. Until it can move them, keep WHMCS, and let it [make the projects here](admin/whmcs.md) |
 | **A second mail server** that takes over when the first is off | Others try again for days, so nothing is lost when a server is off for a night |
 | **A try with real registrars** | Do not [sell domains](admin/selling-domains.md) to real customers yet. Hosting, with domains that they have already, is fine |
 | **PayPal outside Europe, and other payment services than Stripe** | Transfers, and payments that you write down |
