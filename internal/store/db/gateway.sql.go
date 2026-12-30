@@ -1443,6 +1443,52 @@ func (q *Queries) KeepWithAttempt(ctx context.Context, arg KeepWithAttemptParams
 	return err
 }
 
+const keepsWay = `-- name: KeepsWay :one
+SELECT EXISTS (SELECT 1 FROM ways_to_pay WHERE customer_id = $1::uuid AND removed_at IS NULL)::boolean
+`
+
+// Whether a customer keeps a way to pay, at whichever service.
+func (q *Queries) KeepsWay(ctx context.Context, customerID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, keepsWay, customerID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const leavePayer = `-- name: LeavePayer :exec
+UPDATE payers p SET customer_id = NULL WHERE p.service_id = $1 AND p.customer_id = $2::uuid AND p.payer_id <> $3
+    AND NOT EXISTS (SELECT 1 FROM payers o WHERE o.service_id = $1 AND o.payer_id = $3 AND o.customer_id <> $2::uuid)
+`
+
+type LeavePayerParams struct {
+	ServiceID  uuid.UUID
+	CustomerID uuid.UUID
+	PayerID    string
+}
+
+// The name that a customer had from us, before TakePayer gives them another one: the service forgets it, as nothing is kept for it. It stays
+// if the other one is somebody else's here.
+func (q *Queries) LeavePayer(ctx context.Context, arg LeavePayerParams) error {
+	_, err := q.db.Exec(ctx, leavePayer, arg.ServiceID, arg.CustomerID, arg.PayerID)
+	return err
+}
+
+const leaveWay = `-- name: LeaveWay :exec
+WITH gone AS (DELETE FROM ways_to_pay w WHERE w.id = $2 AND w.customer_id = $1::uuid RETURNING w.service_id)
+DELETE FROM payers p USING gone WHERE p.service_id = gone.service_id AND p.customer_id = $1::uuid
+`
+
+type LeaveWayParams struct {
+	CustomerID uuid.UUID
+	ID         uuid.UUID
+}
+
+// The service hears nothing of it.
+func (q *Queries) LeaveWay(ctx context.Context, arg LeaveWayParams) error {
+	_, err := q.db.Exec(ctx, leaveWay, arg.CustomerID, arg.ID)
+	return err
+}
+
 const listAttempts = `-- name: ListAttempts :many
 SELECT id, service_id, customer_id, invoice_id, currency, amount, real, payment_id, state, moving_since, way_kind, way_brand, way_last4, refusal_code, refusal_text, refusal_next, refused_at, movement_id, problem, created_at, looked_at, finished_at, keep, agreed_text, agreed_at, agreed_ip, by_itself, way_id, taken_at, charge_id, taken_result FROM payment_attempts WHERE invoice_id = $1 ORDER BY created_at DESC, finished_at IS NOT NULL, id LIMIT 50
 `
@@ -2717,6 +2763,26 @@ func (q *Queries) SetWay(ctx context.Context, arg SetWayParams) error {
 		arg.ID,
 	)
 	return err
+}
+
+const takePayer = `-- name: TakePayer :execrows
+INSERT INTO payers (service_id, customer_id, payer_id) VALUES ($1, $2::uuid, $3)
+ON CONFLICT (service_id, payer_id) DO UPDATE SET customer_id = $2::uuid WHERE payers.customer_id IS NULL OR payers.customer_id = $2::uuid
+`
+
+type TakePayerParams struct {
+	ServiceID  uuid.UUID
+	CustomerID uuid.UUID
+	PayerID    string
+}
+
+// A customer is one whom the service has already, by the name that another program has made there. None if it is somebody else's here.
+func (q *Queries) TakePayer(ctx context.Context, arg TakePayerParams) (int64, error) {
+	result, err := q.db.Exec(ctx, takePayer, arg.ServiceID, arg.CustomerID, arg.PayerID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const taxNotReported = `-- name: TaxNotReported :exec

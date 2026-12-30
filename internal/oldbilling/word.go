@@ -69,21 +69,26 @@ func address(s string) (string, error) {
 	return (&url.URL{Scheme: "https", Host: u.Host, Path: strings.TrimRight(path, "/")}).String(), nil
 }
 
+// door reads where a WHMCS is, and a key for it, from what somebody wrote.
+func door(url, identifier, secret string) (at string, plain []byte, err error) {
+	if at, err = address(url); err != nil {
+		return "", nil, err
+	}
+	k := key{Identifier: strings.TrimSpace(identifier), Secret: strings.TrimSpace(secret)}
+	if k.Identifier == "" || k.Secret == "" || len(k.Identifier) > longestKey || len(k.Secret) > longestKey {
+		return "", nil, form.Invalid("write the identifier and the secret that WHMCS has made")
+	}
+	plain, err = json.Marshal(k) //nolint:gosec // whoever calls seals it
+	return at, plain, err
+}
+
 // AskOldBilling implements the OldBillingService.
 func (s *Service) AskOldBilling(ctx context.Context, req *oldbillingv1.AskOldBillingRequest) (*oldbillingv1.AskOldBillingResponse, error) {
 	by, err := form.CallerOf(ctx)
 	if err != nil {
 		return nil, err
 	}
-	at, err := address(req.GetUrl())
-	if err != nil {
-		return nil, err
-	}
-	k := key{Identifier: strings.TrimSpace(req.GetIdentifier()), Secret: strings.TrimSpace(req.GetSecret())}
-	if k.Identifier == "" || k.Secret == "" || len(k.Identifier) > longestKey || len(k.Secret) > longestKey {
-		return nil, form.Invalid("write the identifier and the secret that WHMCS has made")
-	}
-	plain, err := json.Marshal(k) //nolint:gosec // it is sealed below
+	at, plain, err := door(req.GetUrl(), req.GetIdentifier(), req.GetSecret())
 	if err != nil {
 		return nil, s.fail(ctx, "ask another billing program", err)
 	}
@@ -163,7 +168,7 @@ func (s *Service) WakeAsking() {
 // from anything.
 func (s *Service) RunAsking(ctx context.Context) {
 	for {
-		if err := s.AskRound(ctx); err != nil && ctx.Err() == nil {
+		if err := errors.Join(s.AskRound(ctx), s.CardRound(ctx)); err != nil && ctx.Err() == nil {
 			s.log.ErrorContext(ctx, "ask other billing programs", "error", err)
 		}
 		select {
@@ -223,7 +228,7 @@ func (s *Service) askAll(ctx context.Context, seller uuid.UUID) error {
 	rest := waiting(kept, had)
 	first := min(len(rest), 1)
 	for _, some := range slices.Concat(slices.Collect(slices.Chunk(rest[:first], 1)), slices.Collect(slices.Chunk(rest[first:], batch))) {
-		said, why := s.askSome(ctx, door, some)
+		said, why := askSome(ctx, s.cfg.Pause, some, door.Ask)
 		if ctx.Err() != nil {
 			return ctx.Err() // it goes on when the control plane starts again
 		}
@@ -275,18 +280,18 @@ func waiting(kept *Kept, had []db.ListOldSaidRow) []int64 {
 }
 
 // askSome asks for a few clients. What was said comes back also if something goes wrong with one of them.
-func (s *Service) askSome(ctx context.Context, door whmcs.Door, clients []int64) (map[int64]whmcs.Said, error) {
+func askSome[T any](ctx context.Context, pause time.Duration, clients []int64, ask func(context.Context, int64) (T, error)) (map[int64]T, error) {
 	var (
 		wg   sync.WaitGroup
 		mu   sync.Mutex
-		said = map[int64]whmcs.Said{}
+		said = map[int64]T{}
 		why  error
 		next = make(chan int64)
 	)
 	for range atOnce {
 		wg.Go(func() {
 			for id := range next {
-				x, err := s.askOne(ctx, door, id)
+				x, err := askOne(ctx, pause, id, ask)
 				mu.Lock()
 				if err == nil {
 					said[id] = x
@@ -312,17 +317,18 @@ func (s *Service) askSome(ctx context.Context, door whmcs.Door, clients []int64)
 }
 
 // askOne asks for one client, and again after a while if there is no answer.
-func (s *Service) askOne(ctx context.Context, door whmcs.Door, client int64) (whmcs.Said, error) {
+func askOne[T any](ctx context.Context, pause time.Duration, client int64, ask func(context.Context, int64) (T, error)) (T, error) {
 	for try := 1; ; try++ {
-		said, err := door.Ask(ctx, client)
+		said, err := ask(ctx, client)
 		var no whmcs.RefusedError
-		if err == nil || errors.As(err, &no) || errors.Is(err, inside.ErrHere) || errors.Is(err, inside.ErrInside) || errors.Is(err, inside.ErrNever) || try == tries {
+		var ours *connect.Error
+		if err == nil || errors.As(err, &no) || errors.As(err, &ours) || errors.Is(err, inside.ErrHere) || errors.Is(err, inside.ErrInside) || errors.Is(err, inside.ErrNever) || try == tries {
 			return said, err
 		}
 		select {
 		case <-ctx.Done():
 			return said, ctx.Err()
-		case <-time.After(s.cfg.Pause << (2 * (try - 1))):
+		case <-time.After(pause << (2 * (try - 1))):
 		}
 	}
 }
@@ -331,7 +337,10 @@ func (s *Service) askOne(ctx context.Context, door whmcs.Door, client int64) (wh
 func trouble(err error) string {
 	var no whmcs.RefusedError
 	var in *url.Error
+	var ours *connect.Error
 	switch {
+	case errors.As(err, &ours):
+		return sentence(ours.Message())
 	case errors.As(err, &no):
 		return strings.ToUpper(no.Why[:1]) + no.Why[1:] + "."
 	case errors.Is(err, inside.ErrHere):

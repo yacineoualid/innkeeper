@@ -1473,6 +1473,17 @@ type OldBilling struct {
 	SentAt        *time.Time
 }
 
+type OldCard struct {
+	SellerID    uuid.UUID
+	Url         string
+	Inside      bool
+	KeySealed   []byte
+	AskedBy     *uuid.UUID
+	AskingSince *time.Time
+	AskedAt     *time.Time
+	Problem     string
+}
+
 type OldClient struct {
 	SellerID     uuid.UUID
 	Client       int64
@@ -1486,6 +1497,8 @@ type OldClient struct {
 	MadeCustomer bool
 	MadeBuyer    bool
 	Soon         *time.Time
+	Card         string
+	WayID        *uuid.UUID
 }
 
 type OldMove struct {

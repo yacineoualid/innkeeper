@@ -21,7 +21,8 @@ import (
 // mostSaid is the longest answer that is read: one client, with their address and notes.
 const mostSaid = 1 << 20
 
-// Door is WHMCS's interface for programs, and a key for it that needs nothing but GetClientsDetails.
+// Door is WHMCS's interface for programs, and a key for it that needs nothing but GetClientsDetails for Ask, and GetPayMethods for
+// PayMethods.
 type Door struct {
 	// URL is where WHMCS is, such as https://billing.example.com.
 	URL                string
@@ -72,30 +73,117 @@ func (l *loose) UnmarshalJSON(b []byte) error {
 
 // Ask asks for one client. All else that WHMCS tells of them is not read.
 func (d Door) Ask(ctx context.Context, client int64) (Said, error) {
-	form := url.Values{"action": {"GetClientsDetails"}, "clientid": {strconv.FormatInt(client, 10)}, "stats": {"true"}, "responsetype": {"json"}, "identifier": {d.Identifier}, "secret": {d.Secret}}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(d.URL, "/")+"/includes/api.php", strings.NewReader(form.Encode()))
+	status, body, err := d.call(ctx, url.Values{"action": {"GetClientsDetails"}, "clientid": {strconv.FormatInt(client, 10)}, "stats": {"true"}})
 	if err != nil {
 		return Said{}, err
+	}
+	return read(client, status, body)
+}
+
+func (d Door) call(ctx context.Context, form url.Values) (status int, body []byte, err error) {
+	form.Set("responsetype", "json")
+	form.Set("identifier", d.Identifier)
+	form.Set("secret", d.Secret)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(d.URL, "/")+"/includes/api.php", strings.NewReader(form.Encode()))
+	if err != nil {
+		return 0, nil, err
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("User-Agent", "Innkeeper")
 	res, err := d.HTTP.Do(req)
 	if err != nil {
-		return Said{}, err
+		return 0, nil, err
 	}
 	defer res.Body.Close() //nolint:errcheck // it was only read
-	body, err := io.ReadAll(io.LimitReader(res.Body, mostSaid))
+	body, err = io.ReadAll(io.LimitReader(res.Body, mostSaid))
 	if err != nil {
-		return Said{}, err
+		return 0, nil, err
 	}
 	if res.StatusCode >= 500 || res.StatusCode == http.StatusTooManyRequests {
-		return Said{}, fmt.Errorf("it answered with %s", res.Status)
+		return 0, nil, fmt.Errorf("it answered with %s", res.Status)
 	}
 	if res.StatusCode >= 300 && res.StatusCode < 400 {
-		return Said{}, RefusedError{"it sends us somewhere else. Write the address at which it is in the end"}
+		return 0, nil, RefusedError{"it sends us somewhere else. Write the address at which it is in the end"}
 	}
-	return read(client, res.StatusCode, body)
+	return res.StatusCode, bytes.TrimPrefix(body, []byte("\ufeff")), nil
+}
+
+// PayMethod is a way to pay that WHMCS keeps for a client. Of a card at Stripe, it has the two names by which Stripe knows it. It has
+// nothing with which anybody could pay.
+type PayMethod struct {
+	// Card says that it is one, and Gateway is WHMCS's name for the service where it is kept; empty for WHMCS itself.
+	Card    bool
+	Gateway string
+	// Customer and Method are Stripe's names; empty for another service.
+	Customer, Method string
+	Last4            string
+	Month, Year      int // when a card ends; 0 for not known
+}
+
+// PayMethods asks for the ways to pay that WHMCS keeps for a client, in its order. gone says that it does not know the client any more.
+func (d Door) PayMethods(ctx context.Context, client int64) (all []PayMethod, gone bool, err error) {
+	id := strconv.FormatInt(client, 10)
+	status, body, err := d.call(ctx, url.Values{"action": {"GetPayMethods"}, "clientid": {id}})
+	if err != nil {
+		return nil, false, err
+	}
+	type said struct {
+		Type    string `json:"type"`
+		Gateway string `json:"gateway_name"`
+		Last4   loose  `json:"card_last_four"`
+		Ends    string `json:"expiry_date"`
+		Token   string `json:"remote_token"`
+	}
+	var a struct {
+		Result  string          `json:"result"`
+		Message string          `json:"message"`
+		Client  loose           `json:"clientid"`
+		Methods json.RawMessage `json:"paymethods"`
+	}
+	if err := json.Unmarshal(body, &a); err != nil || a.Result == "" {
+		return nil, false, RefusedError{fmt.Sprintf("it does not answer as WHMCS does (HTTP %d). Is this its address?", status)}
+	}
+	if a.Result != "success" {
+		if strings.EqualFold(strings.TrimSpace(a.Message), "Client Not Found") {
+			return nil, true, nil
+		}
+		return nil, false, RefusedError{"WHMCS says: " + words(a.Message)}
+	}
+	if string(a.Client) != id {
+		return nil, false, RefusedError{"it answered about somebody else than was asked for"}
+	}
+	var list []said
+	if err := json.Unmarshal(a.Methods, &list); err != nil {
+		return nil, false, RefusedError{"it does not say how its clients pay as its manual has it"}
+	}
+	for _, x := range list {
+		m := PayMethod{Card: strings.HasSuffix(x.Type, "CreditCard"), Gateway: strings.ToLower(strings.TrimSpace(x.Gateway)), Last4: string(x.Last4)}
+		m.Month, m.Year = ending(x.Ends)
+		var names struct {
+			Customer string `json:"customer"`
+			Method   string `json:"method"`
+		}
+		if json.Unmarshal([]byte(html.UnescapeString(x.Token)), &names) == nil {
+			m.Customer, m.Method = names.Customer, names.Method
+		}
+		all = append(all, m)
+	}
+	return all, false, nil
+}
+
+// ending reads when a card ends, such as 02/27.
+func ending(s string) (month, year int) {
+	m, y, ok := strings.Cut(strings.TrimSpace(s), "/")
+	month, err := strconv.Atoi(m)
+	year, err2 := strconv.Atoi(y)
+	if !ok || err != nil || err2 != nil || month < 1 || month > 12 || year < 0 || year > 9999 {
+		return 0, 0
+	}
+	if year < 100 {
+		year += 2000
+	}
+	return month, year
 }
 
 func read(client int64, status int, body []byte) (Said, error) {
@@ -112,7 +200,6 @@ func read(client int64, status int, body []byte) (Said, error) {
 		} `json:"stats"`
 	}
 	var shape *json.UnmarshalTypeError
-	body = bytes.TrimPrefix(body, []byte("\ufeff"))
 	if err := json.Unmarshal(body, &a); err != nil && !errors.As(err, &shape) || a.Result == "" {
 		return Said{}, RefusedError{fmt.Sprintf("it does not answer as WHMCS does (HTTP %d). Is this its address?", status)}
 	}

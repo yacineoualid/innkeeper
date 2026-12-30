@@ -27,7 +27,15 @@ func Written(cents int64, code string) string {
 	return sign + "$" + s + " " + code
 }
 
-// Interface answers GetClientsDetails as WHMCS's public documentation says, to whoever has the key, and nothing else.
+// Method is a way to pay that a client has saved: Type as in WHMCS's documentation, such as RemoteCreditCard, and Token what the module of
+// a payment service has kept of it.
+type Method struct {
+	Client                    int
+	Type, Gateway, Token      string
+	Last4, Ends, Bank, Called string
+}
+
+// Interface answers GetClientsDetails and GetPayMethods as WHMCS's public documentation says, to whoever has the key, and nothing else.
 func (h *Host) Interface(identifier, secret string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		say := func(status int, a map[string]any) {
@@ -43,13 +51,30 @@ func (h *Host) Interface(identifier, secret string) http.Handler {
 		case r.PostFormValue("identifier") != identifier || r.PostFormValue("secret") != secret:
 			say(http.StatusForbidden, map[string]any{"result": "error", "message": "Authentication Failed"})
 			return
-		case r.PostFormValue("action") != "GetClientsDetails":
+		case r.PostFormValue("action") != "GetClientsDetails" && r.PostFormValue("action") != "GetPayMethods":
 			say(http.StatusForbidden, map[string]any{"result": "error", "message": "Invalid Permissions"})
 			return
 		}
 		id, err := strconv.Atoi(r.PostFormValue("clientid"))
 		if err != nil || id < 1 || id > len(h.Clients) {
 			say(http.StatusOK, map[string]any{"result": "error", "message": "Client Not Found"})
+			return
+		}
+		if r.PostFormValue("action") == "GetPayMethods" {
+			all := []any{}
+			for n, m := range h.Methods {
+				if m.Client != id {
+					continue
+				}
+				x := map[string]any{"id": n + 1, "type": m.Type, "description": m.Called, "gateway_name": m.Gateway, "contact_type": "Client", "contact_id": id, "remote_token": m.Token, "last_updated": "17/05/2019 10:01"}
+				if strings.HasSuffix(m.Type, "CreditCard") {
+					x["card_last_four"], x["expiry_date"], x["start_date"], x["issue_number"], x["card_type"] = m.Last4, m.Ends, "", "", "Visa"
+				} else {
+					x["bank_name"] = m.Bank
+				}
+				all = append(all, x)
+			}
+			say(http.StatusOK, map[string]any{"result": "success", "clientid": strconv.Itoa(id), "paymethods": all})
 			return
 		}
 		c := &h.Clients[id-1]

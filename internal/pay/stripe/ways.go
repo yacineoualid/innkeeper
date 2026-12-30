@@ -103,6 +103,23 @@ func (c *Client) LookKept(ctx context.Context, id string) (pay.Kept, error) {
 	return k.kept(), err
 }
 
+func (m method) name() string { return m.ID }
+
+// WaysOf implements pay.Service.
+func (c *Client) WaysOf(ctx context.Context, payer string) ([]pay.Way, error) {
+	all, err := list[method](ctx, c, path("customers", payer)+"/payment_methods", url.Values{"type": {"card"}})
+	if err != nil {
+		return nil, err
+	}
+	var out []pay.Way
+	for _, m := range all {
+		if m.Customer == payer {
+			out = append(out, *m.way())
+		}
+	}
+	return out, nil
+}
+
 // LookWay implements pay.Service.
 func (c *Client) LookWay(ctx context.Context, id string) (pay.Way, error) {
 	var m method

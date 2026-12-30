@@ -178,3 +178,23 @@ func TestNewCard(t *testing.T) {
 		t.Errorf("the new card: %+v, %v", w, err)
 	}
 }
+
+// TestWaysOf: a customer whom another program has made has cards, and we see these alone.
+func TestWaysOf(t *testing.T) {
+	s, c := there(t)
+	payer, all := s.Existing(true, "4242424242424242", "DE89370400440532013000", "4000000000009235")
+	other, _ := s.Existing(true, "4242424242424242")
+	ways, err := c.WaysOf(t.Context(), payer)
+	if err != nil || len(ways) != 2 || ways[0].ID != all[2] || ways[1].ID != all[0] || ways[0].Last4 != "9235" || ways[1].Kind != "card" || ways[1].Month != 12 || ways[1].Year == 0 {
+		t.Errorf("they have %+v, %v", ways, err)
+	}
+	if ways, err := c.WaysOf(t.Context(), other); err != nil || len(ways) != 1 {
+		t.Errorf("somebody else has %+v, %v", ways, err)
+	}
+	if ways, err := c.WaysOf(t.Context(), aPayer(t, c)); err != nil || len(ways) != 0 {
+		t.Errorf("a new one has %+v, %v", ways, err)
+	}
+	if _, err := c.WaysOf(t.Context(), "cus_none"); !errors.Is(err, pay.ErrGone) {
+		t.Errorf("nobody has %v", err)
+	}
+}
