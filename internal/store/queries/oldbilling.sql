@@ -15,7 +15,7 @@ ON CONFLICT (seller_id) DO UPDATE SET file_name = @name, file_size = @size, file
 UPDATE old_billings SET reading_since = @now, used_at = @now WHERE seller_id = @seller_id AND file_name <> '' AND reading_since IS NULL;
 
 -- name: SaveOldBook :exec
-UPDATE old_billings SET book = @book, read_at = @now, read_by = file_by, problem = '', file_name = '', file_size = 0, file_beginning = '', file_at = NULL, file_by = NULL, reading_since = NULL, used_at = @now
+UPDATE old_billings SET book = @book, read_at = @now, read_by = file_by, sent_at = file_at, problem = '', file_name = '', file_size = 0, file_beginning = '', file_at = NULL, file_by = NULL, reading_since = NULL, used_at = @now
 WHERE seller_id = @seller_id;
 
 -- name: SetOldBillingProblem :exec
@@ -38,14 +38,17 @@ SELECT seller_id FROM old_billings WHERE reading_since IS NOT NULL;
 
 -- name: OldBillingCustomers :many
 -- The host's customers, with the addresses of their owners, and whether they buy from the firm that is asked for.
-SELECT o.id, o.name, (b.seller_id = @seller_id::uuid)::boolean AS theirs, coalesce(w.emails, '{}')::text[] AS emails
-FROM organizations o JOIN brands b ON b.id = o.brand_id
+SELECT o.id, o.name, (b.seller_id = @seller_id::uuid)::boolean AS theirs, coalesce(w.emails, '{}')::text[] AS emails,
+    -- In which they pay for what they have, and their billing details for the tax office, if they have any.
+    coalesce((SELECT c.currency FROM subscriptions s JOIN product_prices c ON c.id = s.price_id WHERE s.customer_id = o.id AND s.ended_at IS NULL LIMIT 1), '')::text AS currency,
+    y.country, y.region, y.postcode, y.firm, y.tax_number, y.number_state, EXISTS (SELECT 1 FROM resellers r WHERE r.organization_id = o.id)::boolean AS resells
+FROM organizations o JOIN brands b ON b.id = o.brand_id LEFT JOIN buyers y ON y.customer_id = o.id
 LEFT JOIN (SELECT m.organization_id, array_agg(lower(u.email)) AS emails FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.role = 'owner' AND NOT u.program GROUP BY 1) w ON w.organization_id = o.id
 WHERE o.kind = 'customer' AND o.reseller_id IS NULL ORDER BY lower(o.name), o.id;
 
 -- name: OldBillingProjects :many
 -- The projects of the host and of its customers, with all of their domains, and the name that they had on an old server.
-SELECT a.id, a.name, a.customer_id, coalesce(w.domains, '{}')::text[] AS domains, coalesce(k.account_name, '')::text AS account
+SELECT a.id, a.name, a.customer_id, coalesce(w.domains, '{}')::text[] AS domains, coalesce(k.account_name, '')::text AS account, (a.subscription_id IS NOT NULL)::boolean AS sold
 FROM hosting_accounts a LEFT JOIN organizations o ON o.id = a.customer_id
 LEFT JOIN (SELECT s.account_id, array_agg(d.name) AS domains FROM site_domains d JOIN sites s ON s.id = d.site_id GROUP BY 1) w ON w.account_id = a.id
 LEFT JOIN (SELECT DISTINCT ON (m.account_id) m.account_id, m.account_name FROM moves m WHERE m.account_id IS NOT NULL ORDER BY m.account_id, m.created_at DESC) k ON k.account_id = a.id
@@ -60,7 +63,7 @@ SELECT s.program_id, s.number::text AS number, s.project_id FROM elsewhere_servi
 WHERE p.customer_id IS NULL AND s.number IS NOT NULL AND a.removed_at IS NULL;
 
 -- name: OldBillingProducts :many
-SELECT id, name, kind FROM products WHERE seller_id = $1 AND shelf <> 'retired' ORDER BY lower(name);
+SELECT id, name, kind, plan_id, reseller_plan_id FROM products WHERE seller_id = $1 AND shelf <> 'retired' ORDER BY lower(name);
 
 -- name: OldBillingPlans :many
 SELECT id, name FROM plans WHERE reseller_id IS NULL ORDER BY lower(name);
@@ -117,3 +120,107 @@ UPDATE old_words SET asking_since = NULL, key_sealed = NULL, asked_at = @now, pr
 
 -- name: UseOldBilling :exec
 UPDATE old_billings SET used_at = @now WHERE seller_id = @seller_id;
+
+-- name: GetOldMove :one
+SELECT sqlc.embed(m), coalesce(u.name, '')::text AS stopped_by_name FROM old_moves m LEFT JOIN users u ON u.id = m.stopped_by WHERE m.seller_id = $1;
+
+-- name: LockOldMove :one
+INSERT INTO old_moves (seller_id) VALUES ($1) ON CONFLICT (seller_id) DO UPDATE SET program = old_moves.program RETURNING *;
+
+-- name: SetOldStopped :exec
+UPDATE old_moves SET stopped_at = sqlc.narg('now')::timestamptz, stopped_by = sqlc.narg('by')::uuid WHERE seller_id = @seller_id;
+
+-- name: CountOldClients :many
+SELECT state, count(*)::integer AS clients FROM old_clients WHERE seller_id = $1 GROUP BY state;
+
+-- name: OldClientsHere :many
+-- Clients who are here, and who they are.
+SELECT client, customer_id, came_at::timestamptz AS came_at FROM old_clients WHERE seller_id = $1 AND state = 'here';
+
+-- name: ListOldMovers :many
+-- Those who were asked to come, by what became of it.
+SELECT sqlc.embed(c), coalesce(o.name, '')::text AS customer_name FROM old_clients c LEFT JOIN organizations o ON o.id = c.customer_id
+WHERE c.seller_id = @seller_id AND (@state::text = '' OR c.state = @state) AND c.client > @after ORDER BY c.client LIMIT @most;
+
+-- name: AskOldClient :execrows
+-- One who is here already, or waits, is not asked again.
+INSERT INTO old_clients (seller_id, client, state, asked_at, asked_by, brand_id) VALUES (@seller_id, @client, 'waiting', @now, @by, @brand_id)
+ON CONFLICT (seller_id, client) DO UPDATE SET state = 'waiting', problem = '', asked_at = @now, asked_by = @by, brand_id = @brand_id, came_at = NULL, customer_id = NULL, made_customer = false, made_buyer = false
+WHERE old_clients.state IN ('not', 'back');
+
+-- name: StopOldClients :execrows
+-- Those who wait do not come.
+DELETE FROM old_clients WHERE seller_id = $1 AND state = 'waiting';
+
+-- name: NextOldClient :one
+SELECT seller_id, client FROM old_clients WHERE state = 'waiting' ORDER BY asked_at, client LIMIT 1;
+
+-- name: LockOldClient :one
+SELECT * FROM old_clients WHERE seller_id = @seller_id AND client = @client FOR UPDATE;
+
+-- name: OldClientCame :exec
+UPDATE old_clients SET state = 'here', problem = '', customer_id = @customer_id::uuid, came_at = @now::timestamptz, made_customer = @made_customer, made_buyer = @made_buyer WHERE seller_id = @seller_id AND client = @client;
+
+-- name: OldClientStays :exec
+-- It did not work, and nothing was changed.
+UPDATE old_clients SET state = 'not', problem = @problem WHERE seller_id = @seller_id AND client = @client AND state = 'waiting';
+
+-- name: OldClientWentBack :exec
+UPDATE old_clients SET state = 'back', customer_id = NULL, came_at = NULL WHERE seller_id = @seller_id AND client = @client;
+
+-- name: InsertOldMoved :exec
+INSERT INTO old_moved (seller_id, client, kind, number, subscription_id, invoice_id, was) VALUES (@seller_id, @client, @kind, @number, sqlc.narg('subscription_id'), sqlc.narg('invoice_id'), sqlc.narg('was'));
+
+-- name: ListOldMoved :many
+SELECT * FROM old_moved WHERE seller_id = @seller_id AND client = @client ORDER BY kind, number;
+
+-- name: ForgetOldMoved :exec
+DELETE FROM old_moved WHERE seller_id = @seller_id AND client = @client;
+
+-- name: ListOldProducts :many
+SELECT p.key, p.product_id FROM old_products p WHERE p.seller_id = $1;
+
+-- name: SetOldProduct :exec
+INSERT INTO old_products (seller_id, key, product_id) VALUES (@seller_id, @key, @product_id) ON CONFLICT (seller_id, key) DO UPDATE SET product_id = @product_id;
+
+-- name: ProductNameTaken :one
+SELECT EXISTS (SELECT 1 FROM products WHERE seller_id = @seller_id AND lower(name) = lower(@name::text));
+
+-- name: ElsewhereOfProject :one
+-- The program that looks after a project, and since when the project is suspended for it.
+SELECT sqlc.embed(e), s.at AS stopped_at, coalesce(s.reason, '')::text AS stopped_for
+FROM elsewhere_services e LEFT JOIN suspensions s ON s.account_id = e.project_id AND s.kind = 'elsewhere' WHERE e.project_id = $1;
+
+-- name: GiveBackElsewhere :execrows
+-- None if the program is gone.
+INSERT INTO elsewhere_services (project_id, program_id, number, client_number, created_at, given_at, given_by)
+SELECT @project_id, p.id, sqlc.narg('number'), @client_number, @created_at, sqlc.narg('given_at'), u.id FROM programs p LEFT JOIN users u ON u.id = sqlc.narg('given_by')::uuid WHERE p.id = @program_id
+ON CONFLICT (project_id) DO NOTHING;
+
+-- name: HappenedSinceCame :one
+-- What has happened with a customer since they came, so that they cannot go back.
+SELECT
+    EXISTS (SELECT 1 FROM invoices i WHERE i.customer_id = @customer_id::uuid AND i.kind <> 'opening' AND i.created_at >= @since::timestamptz)::boolean AS billed,
+    EXISTS (SELECT 1 FROM tickets t WHERE t.customer_id = @customer_id::uuid AND t.created_at >= @since)::boolean AS wrote,
+    EXISTS (SELECT 1 FROM memberships m WHERE m.organization_id = @customer_id::uuid AND m.created_at >= @since)::boolean AS came_in,
+    EXISTS (SELECT 1 FROM subscriptions s WHERE s.customer_id = @customer_id::uuid AND (s.ended_at >= @since OR s.follows_id = ANY (@brought::uuid[])
+        OR s.started_at >= @since AND NOT s.id = ANY (@brought::uuid[])))::boolean AS changed,
+    EXISTS (SELECT 1 FROM payment_attempts a JOIN invoices i ON i.id = a.invoice_id WHERE i.customer_id = @customer_id::uuid AND a.created_at >= @since AND a.state IN ('open', 'moving'))::boolean AS paying,
+    EXISTS (SELECT 1 FROM organizations o WHERE o.reseller_id = @customer_id::uuid)::boolean AS has_customers;
+
+-- name: DeleteSubscription :execrows
+-- One that was brought along, and goes back. What it has here is gone with it.
+DELETE FROM subscriptions WHERE id = @id AND ended_at IS NULL;
+
+-- name: DeleteBuyer :exec
+-- Billing details that were brought along, unless somebody has changed them since.
+DELETE FROM buyers WHERE customer_id = @customer_id AND updated_at <= @since::timestamptz;
+
+-- name: NotStoppedAnyMore :exec
+-- Nothing is suspended any more for what a customer has brought along, as they go back. Nobody is written to.
+WITH gone AS (DELETE FROM late_projects p USING invoices i WHERE i.id = p.invoice_id AND i.kind = 'opening' AND i.customer_id = @customer_id::uuid)
+DELETE FROM late_bills l USING invoices i WHERE i.id = l.invoice_id AND i.kind = 'opening' AND i.customer_id = @customer_id::uuid;
+
+-- name: BrandOfSeller :many
+-- The brands at which a firm sells, the host's first one first.
+SELECT id, name, coalesce(host, '')::text AS host FROM brands WHERE seller_id = $1 AND removed_at IS NULL ORDER BY host IS NOT NULL, lower(name), id;

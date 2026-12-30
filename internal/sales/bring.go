@@ -3,7 +3,10 @@
 package sales
 
 import (
+	"cmp"
 	"context"
+	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -13,6 +16,7 @@ import (
 	salesv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/money"
+	"github.com/yacineoualid/innkeeper/internal/plans"
 	"github.com/yacineoualid/innkeeper/internal/resellers"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
 	"github.com/yacineoualid/innkeeper/internal/sales/period"
@@ -26,6 +30,8 @@ import (
 // Brought is something that a customer had there, and that goes on here.
 type Brought struct {
 	Customer, Product uuid.UUID
+	// Called is what it is called on their bills and pages, if that is not just the product's name.
+	Called string
 	// Price is what they pay for each period, with the tax in it or not. The product need not be offered at that price, nor
 	// in that currency or for that period.
 	Price       money.Amount
@@ -84,7 +90,7 @@ func (s *Service) Bring(ctx context.Context, tx pgx.Tx, q *db.Queries, by form.C
 	p := db.BringSubscriptionParams{
 		CustomerID: org.ID, ProductID: row.ID, PriceID: price.ID, StartedAt: since, By: &by.User, BilledTo: &before, Fresh: once,
 		// Whoever has it was reminded there that it renews, or will be here before the next time.
-		RemindedFor: &b.Next, RemindedAt: &now,
+		RemindedFor: &b.Next, RemindedAt: &now, Called: shorter(b.Called, mostCalled),
 	}
 	p.Anchor.Int16, p.Anchor.Valid = int16(b.Next.Day()), true //nolint:gosec // a day of the month
 	if b.Until != nil {
@@ -94,7 +100,7 @@ func (s *Service) Bring(ctx context.Context, tx pgx.Tx, q *db.Queries, by form.C
 		}
 		p.EndsOn, p.EndingAt, p.EndingBy, p.EndingHow = b.Until, &now, &by.User, &how
 	}
-	all := map[string]string{"customer": org.Name, "product": row.Name, "price": b.Price.String(), "period": string(b.Period), "next": b.Next.Format(time.DateOnly), "from": b.From}
+	all := map[string]string{"customer": org.Name, "product": cmp.Or(p.Called, row.Name), "price": b.Price.String(), "period": string(b.Period), "next": b.Next.Format(time.DateOnly), "from": b.From}
 	if b.Price.Units() != price.Amount {
 		p.AgreedAmount, p.AgreedBy, p.AgreedAt = pgtype.Int8{Int64: b.Price.Units(), Valid: true}, &by.User, &now
 	}
@@ -132,6 +138,95 @@ func (s *Service) Bring(ctx context.Context, tx pgx.Tx, q *db.Queries, by form.C
 	}
 	return made.ID, s.record(ctx, q, by, audit.ActionSubscriptionStarted, "customer", org.ID, now, all)
 }
+
+// mostCalled is how long the name of a customer's own contract can be.
+const mostCalled = 200
+
+func shorter(s string, most int) string {
+	if letters := []rune(s); len(letters) > most {
+		return strings.TrimSpace(string(letters[:most-1])) + "…"
+	}
+	return s
+}
+
+// Unbring takes a contract away again that Bring has made, as if it had not been: nothing may have been billed for it since. The project
+// stays with the customer, with the plan and the limits that it had before. The caller holds the customer.
+func (s *Service) Unbring(ctx context.Context, tx pgx.Tx, q *db.Queries, by form.Caller, org db.Organization, id uuid.UUID, had plans.Had, now time.Time) error {
+	a, err := q.ProjectOfSubscription(ctx, id)
+	switch {
+	case err == nil:
+		if _, err := q.LockHostingAccount(ctx, a.ID); err != nil {
+			return err
+		}
+		if err := q.SetSubscriptionOfProject(ctx, db.SetSubscriptionOfProjectParams{ID: a.ID, Now: now}); err != nil {
+			return err
+		}
+		if err := s.plans.GiveBack(ctx, tx, q, by.User, by.IP, a.ID, had, now); err != nil {
+			return err
+		}
+	case !store.IsNotFound(err):
+		return err
+	}
+	if _, err := s.cfg.Resellers.Unsell(ctx, tx, q, resellers.Sold{Customer: org, Subscription: id, By: &by.User, IP: &by.IP}, now); err != nil {
+		return err
+	}
+	n, err := q.DeleteSubscription(ctx, id)
+	if err == nil && n == 0 {
+		return errNoSubscription
+	}
+	if err != nil {
+		return err
+	}
+	return s.record(ctx, q, by, audit.ActionSubscriptionUnbrought, "customer", org.ID, now, map[string]string{"customer": org.Name})
+}
+
+// MakeFor makes a product for what customers had elsewhere and that has no counterpart here: nobody finds it in the shop. Its name gets a
+// number if there is one with that name. Reselling is a plan for resellers, and plan one for projects; without either, it is something
+// else.
+func (s *Service) MakeFor(ctx context.Context, q *db.Queries, by form.Caller, seller db.Seller, name string, plan, reselling *uuid.UUID, now time.Time) (db.Product, error) {
+	d := details{shelf: "on_request", plan: plan, resellerPlan: reselling}
+	kind := "other"
+	switch {
+	case plan != nil:
+		kind = "hosting"
+	case reselling != nil:
+		kind = KindReselling
+	}
+	name = cmp.Or(shorter(strings.Join(strings.Fields(name), " "), maxProductName-6), "Product")
+	for n := 1; ; n++ {
+		if d.name = name; n > 1 {
+			d.name = fmt.Sprintf("%s (%d)", name, n)
+		}
+		taken, err := q.ProductNameTaken(ctx, db.ProductNameTakenParams{SellerID: seller.ID, Name: d.name})
+		if err != nil {
+			return db.Product{}, err
+		}
+		if !taken {
+			break
+		}
+		if n == mostSameName {
+			return db.Product{}, errNameTaken
+		}
+	}
+	of, err := d.checkPlans(ctx, q, seller)
+	if err != nil {
+		return db.Product{}, err
+	}
+	usual, err := UsualLanguage(ctx, q, seller.ID)
+	if err != nil {
+		return db.Product{}, err
+	}
+	p, err := q.InsertProduct(ctx, db.InsertProductParams{SellerID: seller.ID, Kind: kind, Name: d.name, Language: usual, Shelf: d.shelf, PlanID: plan, ResellerPlanID: reselling, Now: now})
+	if err != nil {
+		return p, err
+	}
+	all := d.log(of)
+	all["kind"] = kind
+	return p, s.record(ctx, q, by, audit.ActionProductCreated, "product", p.ID, now, all)
+}
+
+// mostSameName is how many products can have the same name, but for a number.
+const mostSameName = 1000
 
 // BroughtBuyer is who gets the bills, as another billing program has them.
 type BroughtBuyer struct {

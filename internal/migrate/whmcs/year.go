@@ -5,11 +5,15 @@ package whmcs
 import (
 	"cmp"
 	"slices"
+	"strconv"
 	"time"
 )
 
 // months are the cycles that come again.
 var months = map[string]int{"Monthly": 1, "Quarterly": 3, "Semi-Annually": 6, "Annually": 12, "Biennially": 24, "Triennially": 36}
+
+// MonthsOf is how many months a cycle has; 0 for one that does not come again.
+func MonthsOf(cycle string) int { return months[cycle] }
 
 // Renewal is something that will be billed, once or again and again.
 type Renewal struct {
@@ -56,8 +60,84 @@ func (b *Book) Settle(f *Findings) {
 	if b.Settled {
 		return
 	}
-	b.Renewing, b.Summed = b.renewals(f.Way), b.Sums(f)
+	b.Renewing, b.Summed, b.Owing = b.renewals(f.Way), b.Sums(f), b.owing()
 	b.Settled, b.Invoices, b.Logged = true, nil, nil
+}
+
+// Owing is a bill that is to be paid.
+type Owing struct {
+	ID, Client int64
+	// Number is what stands on it, and its ID if it has none.
+	Number    string
+	Date, Due time.Time
+	// Open is what is still to be paid.
+	Open  Amount
+	Lines []Line
+}
+
+// owing are all of these, the oldest first: what Sum counts as owed.
+func (b *Book) owing() []Owing {
+	var out []Owing
+	for _, i := range b.bills() {
+		if i.Status != "Unpaid" || i.ForOthers() || i.Open() == 0 {
+			continue
+		}
+		number := i.Number
+		if number == "" {
+			number = strconv.FormatInt(i.ID, 10)
+		}
+		out = append(out, Owing{ID: i.ID, Client: i.Client, Number: number, Date: i.Date, Due: i.Due, Open: i.Open(), Lines: i.Lines})
+	}
+	return out
+}
+
+// Until says until which day a line of a bill is for something that renews: the day before the next one. False for what
+// does not, or is gone.
+func (l Line) Until(all []Renewal) (time.Time, bool) {
+	t, ok := l.thing()
+	if !ok || l.Due.IsZero() {
+		return time.Time{}, false
+	}
+	for _, r := range all {
+		if r.Kind == t.kind && r.ID == t.id {
+			next := r.next(l.Due)
+			return next.AddDate(0, 0, -1), !next.IsZero()
+		}
+	}
+	return time.Time{}, false
+}
+
+// About is what a line is for: Hosting, Addon or Domain with its number, or nothing.
+func (l Line) About() (kind string, id int64) {
+	t, _ := l.thing()
+	return t.kind, t.id
+}
+
+// Of is the part of a settled book that is about one client.
+func (b *Book) Of(client int64) *Book {
+	out := *b
+	out.Clients = map[int64]*Client{}
+	if c := b.Clients[client]; c != nil {
+		out.Clients[client] = c
+	}
+	out.Services = only(b.Services, func(s *Service) bool { return s.Client == client })
+	out.Addons = only(b.Addons, func(a *Addon) bool { return a.Client == client })
+	out.Domains = only(b.Domains, func(d *Domain) bool { return d.Client == client })
+	out.Items = only(b.Items, func(i *Item) bool { return i.Client == client })
+	out.Renewing = only(b.Renewing, func(r Renewal) bool { return r.Client == client })
+	out.Summed = only(b.Summed, func(s Sum) bool { return s.Client == client })
+	out.Owing = only(b.Owing, func(o Owing) bool { return o.Client == client })
+	return &out
+}
+
+func only[T any](all []T, want func(T) bool) []T {
+	var out []T
+	for _, x := range all {
+		if want(x) {
+			out = append(out, x)
+		}
+	}
+	return out
 }
 
 // Until is the last day of the time that is looked ahead: a year after the dump.

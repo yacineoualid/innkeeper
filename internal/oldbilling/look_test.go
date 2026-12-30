@@ -85,7 +85,7 @@ func TestBothSums(t *testing.T) {
 		}
 		for i := range h.Clients {
 			if x := &h.Clients[i]; x.Exempt {
-				x.TaxID = "FR12345678901" // or it is a consumer to us
+				x.TaxID = "DE123456789" // or it is a consumer to us
 			}
 		}
 		b, f := readHost(t, h)
@@ -335,13 +335,53 @@ func TestWhatBecomes(t *testing.T) {
 		}, "comes: They become a new customer.; item decide: WHMCS does not bill it: it waits for somebody to bill it. Bill it there, or delete it.; (item Billable items comes: It becomes a new product that is something else than hosting.)", "0.00"},
 		"less than nothing":      {func(b *whmcs.Book, _ *Here, _ *Answers) { b.Services[0].Amount = -100 }, "comes: They become a new customer.; service decide: Its price is an amount below zero.", "0.00"},
 		"half a yen":             {func(b *whmcs.Book, _ *Here, _ *Answers) { b.Clients[1].Currency, b.Services[0].Amount = 2, 1_005_000 }, "comes: They become a new customer.; service decide: Its price is an amount that JPY does not have.", "0.00"},
-		"no street":              {func(b *whmcs.Book, _ *Here, _ *Answers) { b.Clients[1].Address1 = "" }, "decide: No bill can be written to them, as the street is missing. Complete their address in WHMCS.; service comes: It goes with the project shoes.", "142.80"},
-		"no city":                {func(b *whmcs.Book, _ *Here, _ *Answers) { b.Clients[1].City = "" }, "decide: No bill can be written to them, as the city is missing. Complete their address in WHMCS.; service comes: It goes with the project shoes.", "142.80"},
-		"a country that is none": {func(b *whmcs.Book, _ *Here, _ *Answers) { b.Clients[1].Country = "GERMANY" }, "decide: No bill can be written to them, as the country is missing. Complete their address in WHMCS.; service comes: It goes with the project shoes.", "142.80"},
+		"no street":              {func(b *whmcs.Book, _ *Here, _ *Answers) { b.Clients[1].Address1 = "" }, "decide: No bill can be written to them, as the street is missing. Correct that in WHMCS.; service comes: It goes with the project shoes.", "142.80"},
+		"no city":                {func(b *whmcs.Book, _ *Here, _ *Answers) { b.Clients[1].City = "" }, "decide: No bill can be written to them, as the city is missing. Correct that in WHMCS.; service comes: It goes with the project shoes.", "142.80"},
+		"a country that is none": {func(b *whmcs.Book, _ *Here, _ *Answers) { b.Clients[1].Country = "GERMANY" }, "decide: No bill can be written to them, as the country is missing. Correct that in WHMCS.; service comes: It goes with the project shoes.", "142.80"},
 		"no street, and nothing to pay": {func(b *whmcs.Book, _ *Here, _ *Answers) {
 			b.Clients[1].Address1, b.Services[0].Amount, b.Services[0].Cycle = "", 0, "Free Account"
 		}, "comes: They become a new customer.; service comes: It costs nothing, and gets no bill.", "0.00"},
-		"no street, and here already": {func(b *whmcs.Book, h *Here, _ *Answers) { b.Clients[1].Address1, h.Clients["1"] = "", id(1) }, "comes: They are John, who is here. The module for WHMCS made them.; service comes: It goes with the project shoes.", "142.80"},
+		"no street, and here already": {func(b *whmcs.Book, h *Here, _ *Answers) { b.Clients[1].Address1, h.Clients["1"] = "", id(1) }, "decide: John has no billing details here, and none can be taken from WHMCS, as the street is missing. Correct that there, or enter them here.; service comes: It goes with the project shoes.", "142.80"},
+		"no street, and here with one": {func(b *whmcs.Book, h *Here, _ *Answers) {
+			b.Clients[1].Address1, h.Clients["1"], h.Customers[0].Buyer = "", id(1), &tax.Buyer{At: tax.Place{Country: "DE"}}
+		}, "comes: They are John, who is here. The module for WHMCS made them.; service comes: It goes with the project shoes.", "142.80"},
+		"here, and in France": {func(_ *whmcs.Book, h *Here, _ *Answers) {
+			h.Clients["1"], h.Customers[0].Buyer = id(1), &tax.Buyer{At: tax.Place{Country: "FR"}}
+			h.Tax = func(b tax.Buyer) func(bool) tax.Decision {
+				rate := map[string]tax.Rate{"DE": 1900}[b.At.Country]
+				return func(bool) tax.Decision { return tax.Decision{Kind: tax.Own, Country: "DE", Name: "VAT", Rate: rate} }
+			}
+		}, "comes: They are John, who is here. The module for WHMCS made them.; service comes: It goes with the project shoes.", "120.00"},
+		"a street that is a novel": {func(b *whmcs.Book, _ *Here, _ *Answers) { b.Clients[1].Address1 = strings.Repeat("Straße ", 40) }, "decide: No bill can be written to them, as their details cannot be taken: a line of the address has more than 100 characters. Correct that in WHMCS.; service comes: It goes with the project shoes.", "142.80"},
+		"here, and pays in yen":    {func(_ *whmcs.Book, h *Here, _ *Answers) { h.Clients["1"], h.Customers[0].Currency = id(1), "JPY" }, "decide: John pays in JPY here, and in EUR there. Say that this is a new customer, or another one.; service comes: It goes with the project shoes.", "142.80"},
+		"another client is John": {func(_ *whmcs.Book, h *Here, _ *Answers) {
+			h.Clients["1"], h.Moved = id(1), map[int64]Came{2: {Customer: ptr(1), At: next}}
+		}, "decide: Client 2 became John already. Say that this is a new customer, or another one.; service comes: It goes with the project shoes.", "142.80"},
+		"here by a move":              {func(_ *whmcs.Book, h *Here, _ *Answers) { h.Moved = map[int64]Came{1: {Customer: ptr(1), At: next}} }, "moved: They came on 5 January 2027.", "0.00"},
+		"here by a move, and gone":    {func(_ *whmcs.Book, h *Here, _ *Answers) { h.Moved = map[int64]Came{1: {At: next}} }, "moved: They came on 5 January 2027.", "0.00"},
+		"a project that is sold here": {func(_ *whmcs.Book, h *Here, _ *Answers) { h.Projects[0].Sold = true }, "comes: They become a new customer.; service decide project: The project shoes belongs to something that its customer has here already. Say which project it is, or none.", "142.80"},
+		"what others of it became": {func(_ *whmcs.Book, h *Here, _ *Answers) {
+			h.Products, h.Became = []Product{{ID: id(21), Name: "Renamed", Kind: "hosting"}}, map[string]uuid.UUID{"1": id(21)}
+		}, "comes: They become a new customer.; service comes: It goes with the project shoes.; (product Small comes: It becomes Renamed, which is here.)", "142.80"},
+		"what became something that is gone": {func(_ *whmcs.Book, h *Here, _ *Answers) { h.Became = map[string]uuid.UUID{"1": id(21)} }, "comes: They become a new customer.; service comes: It goes with the project shoes.", "142.80"},
+		"two for resellers": {func(b *whmcs.Book, h *Here, a *Answers) {
+			b.Services[0].Product = 3
+			b.Services = append(b.Services, &whmcs.Service{ID: 8, Client: 1, Product: 3, Domain: "shoes.example", User: "shoes", Status: "Active", Cycle: "Monthly", Amount: 100_000, NextDue: next})
+			h.Products, a.Things = []Product{{ID: id(21), Name: "Many", Kind: "reselling"}}, map[string]ThingAnswer{"service:8": {None: true}}
+		}, "comes: They become a new customer.; service comes: It goes with the project shoes.; service changed: They are a reseller by something else already. They go on paying for this one, and it adds nothing to their plan.; (product Many comes: It becomes Many, which is here.)", "285.60"},
+		"one for resellers, who is one": {func(b *whmcs.Book, h *Here, _ *Answers) {
+			b.Services[0].Product, h.Clients["1"], h.Customers[0].Resells = 3, id(1), true
+			h.Products = []Product{{ID: id(21), Name: "Many", Kind: "reselling"}}
+		}, "comes: They are John, who is here. The module for WHMCS made them.; service changed: They are a reseller by something else already. They go on paying for this one, and it adds nothing to their plan.; (product Many comes: It becomes Many, which is here.)", "142.80"},
+		"cancelled": {func(b *whmcs.Book, _ *Here, _ *Answers) {
+			b.Ends = map[int64]string{7: "End of Billing Period"}
+			b.Addons = []*whmcs.Addon{{ID: 3, Client: 1, Service: 7, Name: "Backup", Status: "Active", Cycle: "Monthly", Amount: 10_000, NextDue: next}}
+		}, "comes: They become a new customer.; service comes: It ends on 4 January 2027, as they have cancelled it.; addon comes: It ends with its service.; (addon Backup comes: It becomes a new product that is something else than hosting.)", "0.00"},
+		"cancelled, and over": {func(b *whmcs.Book, _ *Here, _ *Answers) {
+			b.Ends, b.Services[0].NextDue = map[int64]string{7: "End of Billing Period"}, today
+			b.Addons = []*whmcs.Addon{{ID: 3, Client: 1, Service: 7, Name: "Backup", Status: "Active", Cycle: "Monthly", Amount: 10_000, NextDue: next}}
+		}, "behind: They have nothing, owe nothing, and have no credit.; service behind: They have cancelled it, and it is over. End it in WHMCS.; addon behind: It stays behind with its service.; (addon Backup comes: It becomes a new product that is something else than hosting.)", "0.00"},
+		"cancelled at once": {func(b *whmcs.Book, _ *Here, _ *Answers) { b.Ends = map[int64]string{7: "Immediate"} }, "behind: They have nothing, owe nothing, and have no credit.; service behind: They have cancelled it, and it is over. End it in WHMCS.", "0.00"},
 		"an addon like an extra": {func(b *whmcs.Book, h *Here, _ *Answers) {
 			b.Addons = []*whmcs.Addon{{ID: 3, Client: 1, Service: 7, Name: "Backup", Status: "Active", Cycle: "Monthly", Amount: 10_000, NextDue: next}}
 			h.Products = []Product{{ID: id(21), Name: "Backup", Kind: "extra"}}
@@ -360,7 +400,7 @@ func TestWhatBecomes(t *testing.T) {
 		"no street, and owes something": {func(b *whmcs.Book, _ *Here, _ *Answers) {
 			b.Services, b.Clients[1].Address1 = nil, ""
 			b.Invoices[1] = &whmcs.Invoice{ID: 1, Client: 1, Status: "Unpaid", Total: 100}
-		}, "decide: No bill can be written to them, as the street is missing. Complete their address in WHMCS.", "0.00"},
+		}, "decide: No bill can be written to them, as the street is missing. Correct that in WHMCS.", "0.00"},
 		// The registrar knows better than WHMCS when its year ends: too late for a bill in the next twelve months.
 		"a domain that is not billed, of the registrar's year": {func(b *whmcs.Book, h *Here, _ *Answers) {
 			b.Services, b.Domains, h.Accounts["shoes.example"] = nil, domain(time.Time{}), next.AddDate(2, 0, 0)
@@ -424,7 +464,7 @@ func TestWhatBecomes(t *testing.T) {
 		for _, v := range x.By {
 			by += v
 		}
-		if by != x.Here-x.Sum.Year {
+		if x.Word != Moved && by != x.Here-x.Sum.Year {
 			t.Errorf("%s: %s here, %s there, because of %v", name, x.Here, x.Sum.Year, maps.All(x.By))
 		}
 	}
@@ -437,11 +477,13 @@ func TestBuyers(t *testing.T) {
 		c    whmcs.Client
 		want tax.Buyer
 	}{
-		"somebody":                 {whmcs.Client{}, tax.Buyer{At: at}},
-		"a firm":                   {whmcs.Client{Company: "Chaussures"}, tax.Buyer{At: at, Firm: true}},
-		"one with a number":        {whmcs.Client{TaxID: "FR1"}, tax.Buyer{At: at, Firm: true}},
-		"whose number was good":    {whmcs.Client{TaxID: "FR1", Exempt: true}, tax.Buyer{At: at, Firm: true, Proven: true}},
-		"let off without a number": {whmcs.Client{Company: "Croix-Rouge", Exempt: true}, tax.Buyer{At: at, Firm: true}},
+		"somebody":                           {whmcs.Client{}, tax.Buyer{At: at}},
+		"a firm":                             {whmcs.Client{Company: "Chaussures"}, tax.Buyer{At: at, Firm: true}},
+		"one with a number":                  {whmcs.Client{TaxID: "FR1"}, tax.Buyer{At: at, Firm: true}},
+		"whose number was good":              {whmcs.Client{TaxID: "FR1", Exempt: true}, tax.Buyer{At: at, Firm: true, Proven: true}},
+		"let off with a number that is none": {whmcs.Client{Company: "Croix-Rouge", Address1: "1 rue du Pain", City: "Strasbourg", TaxID: "FR1", Exempt: true}, tax.Buyer{At: at, Firm: true}},
+		"let off with a good number":         {whmcs.Client{Company: "Croix-Rouge", Address1: "1 rue du Pain", City: "Strasbourg", TaxID: "FR12345678901", Exempt: true}, tax.Buyer{At: at, Firm: true, Proven: true}},
+		"let off without a number":           {whmcs.Client{Company: "Croix-Rouge", Exempt: true}, tax.Buyer{At: at, Firm: true}},
 	} {
 		c.c.Country, c.c.State, c.c.Postcode = at.Country, at.Region, at.Postcode
 		if got := buyer(&c.c); got != c.want {

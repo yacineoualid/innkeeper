@@ -147,6 +147,11 @@ ORDER BY o.invoice_id, a.name;
 -- name: SuspendedForBill :exec
 UPDATE late_bills SET suspended_on = @today::date WHERE invoice_id = @invoice_id;
 
+-- name: StoppedBefore :exec
+-- Its projects are suspended for it already, by another program from which the customer comes.
+INSERT INTO late_bills (invoice_id, suspended_on) VALUES (@invoice_id, @today::date)
+ON CONFLICT (invoice_id) DO UPDATE SET suspended_on = @today::date, more_until = NULL, more_why = '', more_by = NULL;
+
 -- name: AddLateProject :exec
 INSERT INTO late_projects (invoice_id, account_id) VALUES (@invoice_id, @account_id) ON CONFLICT DO NOTHING;
 

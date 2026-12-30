@@ -23,8 +23,10 @@ import (
 
 	oldbillingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/oldbilling/v1"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/billing"
 	"github.com/yacineoualid/innkeeper/internal/migrate/whmcs"
 	"github.com/yacineoualid/innkeeper/internal/migrate/whmcstest"
+	"github.com/yacineoualid/innkeeper/internal/sales"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 	"github.com/yacineoualid/innkeeper/internal/store/storetest"
@@ -38,6 +40,9 @@ type harness struct {
 	now    time.Time
 	dir    string
 	seller uuid.UUID
+	// Only in a harness of moves.
+	sales   *sales.Service
+	billing *billing.Service
 }
 
 func newHarness(t *testing.T) *harness {

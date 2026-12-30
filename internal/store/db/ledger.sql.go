@@ -292,12 +292,13 @@ func (q *Queries) MovementOfKey(ctx context.Context, arg MovementOfKeyParams) (u
 }
 
 const movementsOfOpening = `-- name: MovementsOfOpening :many
-SELECT m.id, m.kind, m.seller_id, m.note, m.created_at, m.undoes_id, EXISTS (SELECT 1 FROM ledger_movements u WHERE u.undoes_id = m.id)::boolean AS undone, e.account, e.invoice_id, e.currency, e.amount
+SELECT m.id, m.key, m.kind, m.seller_id, m.note, m.created_at, m.undoes_id, EXISTS (SELECT 1 FROM ledger_movements u WHERE u.undoes_id = m.id)::boolean AS undone, e.account, e.invoice_id, e.currency, e.amount
 FROM ledger_movements m JOIN ledger_entries e ON e.movement_id = m.id WHERE m.customer_id = $1::uuid ORDER BY m.created_at, m.id, e.id
 `
 
 type MovementsOfOpeningRow struct {
 	ID        uuid.UUID
+	Key       string
 	Kind      string
 	SellerID  uuid.UUID
 	Note      string
@@ -323,6 +324,7 @@ func (q *Queries) MovementsOfOpening(ctx context.Context, customerID uuid.UUID) 
 		var i MovementsOfOpeningRow
 		if err := rows.Scan(
 			&i.ID,
+			&i.Key,
 			&i.Kind,
 			&i.SellerID,
 			&i.Note,

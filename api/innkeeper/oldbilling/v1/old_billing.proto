@@ -83,6 +83,37 @@ service OldBillingService {
   rpc ForgetOldBilling(ForgetOldBillingRequest) returns (ForgetOldBillingResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
   }
+  // ReadOldMove returns how far the day is on which a firm moves here (ADR-0071).
+  rpc ReadOldMove(ReadOldMoveRequest) returns (ReadOldMoveResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "sales.read";
+  }
+  // SayOldStopped says that the other program writes no bills any more, and charges nobody, or that it does so again.
+  // Innkeeper cannot see that.
+  rpc SayOldStopped(SayOldStoppedRequest) returns (SayOldStoppedResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // MoveOldClients has clients come here: each in one step, which is done as a whole or not at all. It goes on in the
+  // background.
+  rpc MoveOldClients(MoveOldClientsRequest) returns (MoveOldClientsResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // StopMovingOldClients has nobody else come. Whoever is here stays.
+  rpc StopMovingOldClients(StopMovingOldClientsRequest) returns (StopMovingOldClientsResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+  // ListOldMovers returns those who were asked to come, by their numbers, and what became of it.
+  rpc ListOldMovers(ListOldMoversRequest) returns (ListOldMoversResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "sales.read";
+  }
+  // TakeOldClientBack undoes the step of a client, as long as nothing has happened here since.
+  rpc TakeOldClientBack(TakeOldClientBackRequest) returns (TakeOldClientBackResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
 }
 
 // OldWord is what becomes of something.
@@ -94,6 +125,8 @@ enum OldWord {
   OLD_WORD_BEHIND = 3;
   // Somebody has to decide it.
   OLD_WORD_DECIDE = 4;
+  // It is here already, by a move.
+  OLD_WORD_MOVED = 5;
 }
 
 // OldReason is why the bills of a year would be another sum here.
@@ -595,3 +628,133 @@ message ForgetOldBillingRequest {
 }
 
 message ForgetOldBillingResponse {}
+
+message ReadOldMoveRequest {
+  string seller_id = 1 [(innkeeper.options.v1.names) = NAMES_SELLER];
+}
+
+message ReadOldMoveResponse {
+  // Since when the other program writes no bills, and who has said so.
+  google.protobuf.Timestamp stopped_at = 1;
+  string stopped_by = 2;
+  // When the database that was read was sent. Whether that was after the other program was stopped, and it is from
+  // that day, is one of the needs.
+  google.protobuf.Timestamp sent_at = 3;
+  // What has to be done before anybody comes, in this order.
+  repeated OldNeed needs = 4;
+  // How many clients could come now, and how many of the others wait for a decision.
+  uint32 ready = 5;
+  uint32 undecided = 6;
+  // How many come as soon as it is their turn, are here, stay as it did not work, and went back.
+  uint32 waiting = 7;
+  uint32 here = 8;
+  uint32 failed = 9;
+  uint32 back = 10;
+  // The brands at which this firm sells. New customers get one of them.
+  repeated OldBrand brands = 11;
+  // Whether Innkeeper writes this firm's bills by itself.
+  bool renewals_on = 12;
+}
+
+message OldNeed {
+  OldNeedKind kind = 1;
+  bool done = 2;
+  // What is wrong with it, if there is something to say.
+  string text = 3;
+}
+
+enum OldNeedKind {
+  OLD_NEED_KIND_UNSPECIFIED = 0;
+  // The firm has a name and an address for its bills.
+  OLD_NEED_KIND_SELLER = 1;
+  // A database was read, and all that its sums need is in it.
+  OLD_NEED_KIND_READ = 2;
+  // Innkeeper understands how the other program reckons. Without this, somebody has to say that they looked themselves.
+  OLD_NEED_KIND_KNOWN = 3;
+  // Each product has its counterpart.
+  OLD_NEED_KIND_PRODUCTS = 4;
+  // The other program writes no bills any more.
+  OLD_NEED_KIND_STOPPED = 5;
+  // The database is from after that.
+  OLD_NEED_KIND_LAST = 6;
+}
+
+message OldBrand {
+  string id = 1;
+  string name = 2;
+  // Its address; empty for that of the host.
+  string host = 3;
+}
+
+message SayOldStoppedRequest {
+  string seller_id = 1 [(innkeeper.options.v1.names) = NAMES_SELLER];
+  bool stopped = 2;
+}
+
+message SayOldStoppedResponse {}
+
+message MoveOldClientsRequest {
+  string seller_id = 1 [(innkeeper.options.v1.names) = NAMES_SELLER];
+  // These, or all who can come. Those of whom something has to be decided stay.
+  repeated uint64 numbers = 2;
+  bool all = 3;
+  // The brand that new customers get; empty for the first one.
+  string brand_id = 4 [(innkeeper.options.v1.names) = NAMES_PART];
+  // Somebody has looked at the sums themselves, though Innkeeper does not understand how the other program reckons.
+  bool even_so = 5;
+}
+
+message MoveOldClientsResponse {
+  // How many come now.
+  uint32 asked = 1;
+}
+
+message StopMovingOldClientsRequest {
+  string seller_id = 1 [(innkeeper.options.v1.names) = NAMES_SELLER];
+}
+
+message StopMovingOldClientsResponse {
+  // How many do not come.
+  uint32 stopped = 1;
+}
+
+enum OldMoverState {
+  OLD_MOVER_STATE_UNSPECIFIED = 0;
+  OLD_MOVER_STATE_WAITING = 1;
+  OLD_MOVER_STATE_HERE = 2;
+  // It did not work, and nothing was changed.
+  OLD_MOVER_STATE_FAILED = 3;
+  OLD_MOVER_STATE_BACK = 4;
+}
+
+message ListOldMoversRequest {
+  string seller_id = 1 [(innkeeper.options.v1.names) = NAMES_SELLER];
+  // Unspecified for all.
+  OldMoverState state = 2;
+  // The number after which to go on.
+  uint64 after = 3;
+}
+
+message ListOldMoversResponse {
+  repeated OldMover movers = 1;
+  // What to send as after for more; 0 for none.
+  uint64 next = 2;
+}
+
+message OldMover {
+  uint64 number = 1;
+  // As the database that was read calls them. Empty if it is gone.
+  string name = 2;
+  OldMoverState state = 3;
+  string problem = 4;
+  string customer_id = 5;
+  string customer_name = 6;
+  google.protobuf.Timestamp came_at = 7;
+}
+
+message TakeOldClientBackRequest {
+  string seller_id = 1 [(innkeeper.options.v1.names) = NAMES_SELLER];
+  uint64 number = 2;
+}
+
+message TakeOldClientBackResponse {}

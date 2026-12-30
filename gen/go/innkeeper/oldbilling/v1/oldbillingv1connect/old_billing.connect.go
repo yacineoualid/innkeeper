@@ -68,6 +68,24 @@ const (
 	// OldBillingServiceForgetOldBillingProcedure is the procedure name of the OldBillingService's
 	// ForgetOldBilling RPC.
 	OldBillingServiceForgetOldBillingProcedure = "/innkeeper.oldbilling.v1.OldBillingService/ForgetOldBilling"
+	// OldBillingServiceReadOldMoveProcedure is the procedure name of the OldBillingService's
+	// ReadOldMove RPC.
+	OldBillingServiceReadOldMoveProcedure = "/innkeeper.oldbilling.v1.OldBillingService/ReadOldMove"
+	// OldBillingServiceSayOldStoppedProcedure is the procedure name of the OldBillingService's
+	// SayOldStopped RPC.
+	OldBillingServiceSayOldStoppedProcedure = "/innkeeper.oldbilling.v1.OldBillingService/SayOldStopped"
+	// OldBillingServiceMoveOldClientsProcedure is the procedure name of the OldBillingService's
+	// MoveOldClients RPC.
+	OldBillingServiceMoveOldClientsProcedure = "/innkeeper.oldbilling.v1.OldBillingService/MoveOldClients"
+	// OldBillingServiceStopMovingOldClientsProcedure is the procedure name of the OldBillingService's
+	// StopMovingOldClients RPC.
+	OldBillingServiceStopMovingOldClientsProcedure = "/innkeeper.oldbilling.v1.OldBillingService/StopMovingOldClients"
+	// OldBillingServiceListOldMoversProcedure is the procedure name of the OldBillingService's
+	// ListOldMovers RPC.
+	OldBillingServiceListOldMoversProcedure = "/innkeeper.oldbilling.v1.OldBillingService/ListOldMovers"
+	// OldBillingServiceTakeOldClientBackProcedure is the procedure name of the OldBillingService's
+	// TakeOldClientBack RPC.
+	OldBillingServiceTakeOldClientBackProcedure = "/innkeeper.oldbilling.v1.OldBillingService/TakeOldClientBack"
 )
 
 var (
@@ -173,6 +191,50 @@ var (
 			Procedure:  OldBillingServiceForgetOldBillingProcedure,
 		}
 	})
+	oldBillingServiceReadOldMoveSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_oldbilling_v1_old_billing_proto.Services().ByName("OldBillingService").Methods().ByName("ReadOldMove"),
+			Procedure:        OldBillingServiceReadOldMoveProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
+	oldBillingServiceSayOldStoppedSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_oldbilling_v1_old_billing_proto.Services().ByName("OldBillingService").Methods().ByName("SayOldStopped"),
+			Procedure:  OldBillingServiceSayOldStoppedProcedure,
+		}
+	})
+	oldBillingServiceMoveOldClientsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_oldbilling_v1_old_billing_proto.Services().ByName("OldBillingService").Methods().ByName("MoveOldClients"),
+			Procedure:  OldBillingServiceMoveOldClientsProcedure,
+		}
+	})
+	oldBillingServiceStopMovingOldClientsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_oldbilling_v1_old_billing_proto.Services().ByName("OldBillingService").Methods().ByName("StopMovingOldClients"),
+			Procedure:  OldBillingServiceStopMovingOldClientsProcedure,
+		}
+	})
+	oldBillingServiceListOldMoversSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_oldbilling_v1_old_billing_proto.Services().ByName("OldBillingService").Methods().ByName("ListOldMovers"),
+			Procedure:        OldBillingServiceListOldMoversProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
+	oldBillingServiceTakeOldClientBackSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_oldbilling_v1_old_billing_proto.Services().ByName("OldBillingService").Methods().ByName("TakeOldClientBack"),
+			Procedure:  OldBillingServiceTakeOldClientBackProcedure,
+		}
+	})
 )
 
 // OldBillingServiceClient is a client for the innkeeper.oldbilling.v1.OldBillingService service.
@@ -211,6 +273,20 @@ type OldBillingServiceClient interface {
 	SaveOldClients(context.Context, *v1.SaveOldClientsRequest) (*v1.SaveOldClientsResponse, error)
 	// ForgetOldBilling deletes all that was read and decided.
 	ForgetOldBilling(context.Context, *v1.ForgetOldBillingRequest) (*v1.ForgetOldBillingResponse, error)
+	// ReadOldMove returns how far the day is on which a firm moves here (ADR-0071).
+	ReadOldMove(context.Context, *v1.ReadOldMoveRequest) (*v1.ReadOldMoveResponse, error)
+	// SayOldStopped says that the other program writes no bills any more, and charges nobody, or that it does so again.
+	// Innkeeper cannot see that.
+	SayOldStopped(context.Context, *v1.SayOldStoppedRequest) (*v1.SayOldStoppedResponse, error)
+	// MoveOldClients has clients come here: each in one step, which is done as a whole or not at all. It goes on in the
+	// background.
+	MoveOldClients(context.Context, *v1.MoveOldClientsRequest) (*v1.MoveOldClientsResponse, error)
+	// StopMovingOldClients has nobody else come. Whoever is here stays.
+	StopMovingOldClients(context.Context, *v1.StopMovingOldClientsRequest) (*v1.StopMovingOldClientsResponse, error)
+	// ListOldMovers returns those who were asked to come, by their numbers, and what became of it.
+	ListOldMovers(context.Context, *v1.ListOldMoversRequest) (*v1.ListOldMoversResponse, error)
+	// TakeOldClientBack undoes the step of a client, as long as nothing has happened here since.
+	TakeOldClientBack(context.Context, *v1.TakeOldClientBackRequest) (*v1.TakeOldClientBackResponse, error)
 }
 
 // NewOldBillingServiceClient constructs a client for the innkeeper.oldbilling.v1.OldBillingService
@@ -256,6 +332,20 @@ type OldBillingServiceHandler interface {
 	SaveOldClients(context.Context, *v1.SaveOldClientsRequest) (*v1.SaveOldClientsResponse, error)
 	// ForgetOldBilling deletes all that was read and decided.
 	ForgetOldBilling(context.Context, *v1.ForgetOldBillingRequest) (*v1.ForgetOldBillingResponse, error)
+	// ReadOldMove returns how far the day is on which a firm moves here (ADR-0071).
+	ReadOldMove(context.Context, *v1.ReadOldMoveRequest) (*v1.ReadOldMoveResponse, error)
+	// SayOldStopped says that the other program writes no bills any more, and charges nobody, or that it does so again.
+	// Innkeeper cannot see that.
+	SayOldStopped(context.Context, *v1.SayOldStoppedRequest) (*v1.SayOldStoppedResponse, error)
+	// MoveOldClients has clients come here: each in one step, which is done as a whole or not at all. It goes on in the
+	// background.
+	MoveOldClients(context.Context, *v1.MoveOldClientsRequest) (*v1.MoveOldClientsResponse, error)
+	// StopMovingOldClients has nobody else come. Whoever is here stays.
+	StopMovingOldClients(context.Context, *v1.StopMovingOldClientsRequest) (*v1.StopMovingOldClientsResponse, error)
+	// ListOldMovers returns those who were asked to come, by their numbers, and what became of it.
+	ListOldMovers(context.Context, *v1.ListOldMoversRequest) (*v1.ListOldMoversResponse, error)
+	// TakeOldClientBack undoes the step of a client, as long as nothing has happened here since.
+	TakeOldClientBack(context.Context, *v1.TakeOldClientBackRequest) (*v1.TakeOldClientBackResponse, error)
 }
 
 // RegisterOldBillingServiceHandler registers svc as the innkeeper.oldbilling.v1.OldBillingService
@@ -277,6 +367,12 @@ func RegisterOldBillingServiceHandler(server *connect.Server, svc OldBillingServ
 		connect.Method{Spec: oldBillingServiceSetOldClientsWantedSpec(), Handler: adapter.setOldClientsWanted},
 		connect.Method{Spec: oldBillingServiceSaveOldClientsSpec(), Handler: adapter.saveOldClients},
 		connect.Method{Spec: oldBillingServiceForgetOldBillingSpec(), Handler: adapter.forgetOldBilling},
+		connect.Method{Spec: oldBillingServiceReadOldMoveSpec(), Handler: adapter.readOldMove},
+		connect.Method{Spec: oldBillingServiceSayOldStoppedSpec(), Handler: adapter.sayOldStopped},
+		connect.Method{Spec: oldBillingServiceMoveOldClientsSpec(), Handler: adapter.moveOldClients},
+		connect.Method{Spec: oldBillingServiceStopMovingOldClientsSpec(), Handler: adapter.stopMovingOldClients},
+		connect.Method{Spec: oldBillingServiceListOldMoversSpec(), Handler: adapter.listOldMovers},
+		connect.Method{Spec: oldBillingServiceTakeOldClientBackSpec(), Handler: adapter.takeOldClientBack},
 	)
 }
 
@@ -337,6 +433,30 @@ func (UnimplementedOldBillingServiceHandler) SaveOldClients(context.Context, *v1
 
 func (UnimplementedOldBillingServiceHandler) ForgetOldBilling(context.Context, *v1.ForgetOldBillingRequest) (*v1.ForgetOldBillingResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.oldbilling.v1.OldBillingService.ForgetOldBilling is not implemented")
+}
+
+func (UnimplementedOldBillingServiceHandler) ReadOldMove(context.Context, *v1.ReadOldMoveRequest) (*v1.ReadOldMoveResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.oldbilling.v1.OldBillingService.ReadOldMove is not implemented")
+}
+
+func (UnimplementedOldBillingServiceHandler) SayOldStopped(context.Context, *v1.SayOldStoppedRequest) (*v1.SayOldStoppedResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.oldbilling.v1.OldBillingService.SayOldStopped is not implemented")
+}
+
+func (UnimplementedOldBillingServiceHandler) MoveOldClients(context.Context, *v1.MoveOldClientsRequest) (*v1.MoveOldClientsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.oldbilling.v1.OldBillingService.MoveOldClients is not implemented")
+}
+
+func (UnimplementedOldBillingServiceHandler) StopMovingOldClients(context.Context, *v1.StopMovingOldClientsRequest) (*v1.StopMovingOldClientsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.oldbilling.v1.OldBillingService.StopMovingOldClients is not implemented")
+}
+
+func (UnimplementedOldBillingServiceHandler) ListOldMovers(context.Context, *v1.ListOldMoversRequest) (*v1.ListOldMoversResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.oldbilling.v1.OldBillingService.ListOldMovers is not implemented")
+}
+
+func (UnimplementedOldBillingServiceHandler) TakeOldClientBack(context.Context, *v1.TakeOldClientBackRequest) (*v1.TakeOldClientBackResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.oldbilling.v1.OldBillingService.TakeOldClientBack is not implemented")
 }
 
 type oldBillingServiceClient struct {
@@ -450,6 +570,54 @@ func (c *oldBillingServiceClient) SaveOldClients(ctx context.Context, req *v1.Sa
 func (c *oldBillingServiceClient) ForgetOldBilling(ctx context.Context, req *v1.ForgetOldBillingRequest) (*v1.ForgetOldBillingResponse, error) {
 	var res v1.ForgetOldBillingResponse
 	if err := c.client.CallUnary(ctx, oldBillingServiceForgetOldBillingSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *oldBillingServiceClient) ReadOldMove(ctx context.Context, req *v1.ReadOldMoveRequest) (*v1.ReadOldMoveResponse, error) {
+	var res v1.ReadOldMoveResponse
+	if err := c.client.CallUnary(ctx, oldBillingServiceReadOldMoveSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *oldBillingServiceClient) SayOldStopped(ctx context.Context, req *v1.SayOldStoppedRequest) (*v1.SayOldStoppedResponse, error) {
+	var res v1.SayOldStoppedResponse
+	if err := c.client.CallUnary(ctx, oldBillingServiceSayOldStoppedSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *oldBillingServiceClient) MoveOldClients(ctx context.Context, req *v1.MoveOldClientsRequest) (*v1.MoveOldClientsResponse, error) {
+	var res v1.MoveOldClientsResponse
+	if err := c.client.CallUnary(ctx, oldBillingServiceMoveOldClientsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *oldBillingServiceClient) StopMovingOldClients(ctx context.Context, req *v1.StopMovingOldClientsRequest) (*v1.StopMovingOldClientsResponse, error) {
+	var res v1.StopMovingOldClientsResponse
+	if err := c.client.CallUnary(ctx, oldBillingServiceStopMovingOldClientsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *oldBillingServiceClient) ListOldMovers(ctx context.Context, req *v1.ListOldMoversRequest) (*v1.ListOldMoversResponse, error) {
+	var res v1.ListOldMoversResponse
+	if err := c.client.CallUnary(ctx, oldBillingServiceListOldMoversSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *oldBillingServiceClient) TakeOldClientBack(ctx context.Context, req *v1.TakeOldClientBackRequest) (*v1.TakeOldClientBackResponse, error) {
+	var res v1.TakeOldClientBackResponse
+	if err := c.client.CallUnary(ctx, oldBillingServiceTakeOldClientBackSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -619,6 +787,78 @@ func (h oldBillingServiceHandler) forgetOldBilling(ctx context.Context, _ connec
 		return err
 	}
 	res, err := h.svc.ForgetOldBilling(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h oldBillingServiceHandler) readOldMove(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ReadOldMoveRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ReadOldMove(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h oldBillingServiceHandler) sayOldStopped(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SayOldStoppedRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SayOldStopped(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h oldBillingServiceHandler) moveOldClients(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.MoveOldClientsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.MoveOldClients(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h oldBillingServiceHandler) stopMovingOldClients(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.StopMovingOldClientsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.StopMovingOldClients(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h oldBillingServiceHandler) listOldMovers(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListOldMoversRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListOldMovers(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h oldBillingServiceHandler) takeOldClientBack(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.TakeOldClientBackRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.TakeOldClientBack(ctx, &req)
 	if err != nil {
 		return err
 	}

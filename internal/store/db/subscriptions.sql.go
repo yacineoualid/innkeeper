@@ -37,10 +37,10 @@ func (q *Queries) AgreePrice(ctx context.Context, arg AgreePriceParams) error {
 
 const bringSubscription = `-- name: BringSubscription :one
 INSERT INTO subscriptions (customer_id, product_id, price_id, agreed_amount, agreed_by, agreed_at, started_at, started_by, billed_to, anchor, fresh,
-    ends_on, ending_at, ending_by, ending_how, reminded_for, reminded_at)
+    ends_on, ending_at, ending_by, ending_how, reminded_for, reminded_at, called)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
-    $12, $13, $14, $15, $16, $17)
-RETURNING id, customer_id, product_id, price_id, agreed_amount, agreed_by, agreed_at, account_id, started_at, started_by, ended_at, ended_by, billed_to, anchor, fresh, ends_on, ending_at, ending_by, ending_how, ends_with, keep_project, keep_money, follows_id, contract_since, coterm_to, becomes_price_id, taken_back, reminded_for, reminded_at, voucher_id, voucher_left, ending_why
+    $12, $13, $14, $15, $16, $17, $18)
+RETURNING id, customer_id, product_id, price_id, agreed_amount, agreed_by, agreed_at, account_id, started_at, started_by, ended_at, ended_by, billed_to, anchor, fresh, ends_on, ending_at, ending_by, ending_how, ends_with, keep_project, keep_money, follows_id, contract_since, coterm_to, becomes_price_id, taken_back, reminded_for, reminded_at, voucher_id, voucher_left, ending_why, called
 `
 
 type BringSubscriptionParams struct {
@@ -61,6 +61,7 @@ type BringSubscriptionParams struct {
 	EndingHow    *string
 	RemindedFor  *time.Time
 	RemindedAt   *time.Time
+	Called       string
 }
 
 // What a customer had elsewhere goes on here: since when it was theirs, and up to which day it is billed.
@@ -83,6 +84,7 @@ func (q *Queries) BringSubscription(ctx context.Context, arg BringSubscriptionPa
 		arg.EndingHow,
 		arg.RemindedFor,
 		arg.RemindedAt,
+		arg.Called,
 	)
 	var i Subscription
 	err := row.Scan(
@@ -118,6 +120,7 @@ func (q *Queries) BringSubscription(ctx context.Context, arg BringSubscriptionPa
 		&i.VoucherID,
 		&i.VoucherLeft,
 		&i.EndingWhy,
+		&i.Called,
 	)
 	return i, err
 }
@@ -255,7 +258,7 @@ func (q *Queries) GetPrice(ctx context.Context, id uuid.UUID) (ProductPrice, err
 }
 
 const getSubscription = `-- name: GetSubscription :one
-SELECT id, customer_id, product_id, price_id, agreed_amount, agreed_by, agreed_at, account_id, started_at, started_by, ended_at, ended_by, billed_to, anchor, fresh, ends_on, ending_at, ending_by, ending_how, ends_with, keep_project, keep_money, follows_id, contract_since, coterm_to, becomes_price_id, taken_back, reminded_for, reminded_at, voucher_id, voucher_left, ending_why FROM subscriptions WHERE id = $1
+SELECT id, customer_id, product_id, price_id, agreed_amount, agreed_by, agreed_at, account_id, started_at, started_by, ended_at, ended_by, billed_to, anchor, fresh, ends_on, ending_at, ending_by, ending_how, ends_with, keep_project, keep_money, follows_id, contract_since, coterm_to, becomes_price_id, taken_back, reminded_for, reminded_at, voucher_id, voucher_left, ending_why, called FROM subscriptions WHERE id = $1
 `
 
 func (q *Queries) GetSubscription(ctx context.Context, id uuid.UUID) (Subscription, error) {
@@ -294,6 +297,7 @@ func (q *Queries) GetSubscription(ctx context.Context, id uuid.UUID) (Subscripti
 		&i.VoucherID,
 		&i.VoucherLeft,
 		&i.EndingWhy,
+		&i.Called,
 	)
 	return i, err
 }
@@ -301,7 +305,7 @@ func (q *Queries) GetSubscription(ctx context.Context, id uuid.UUID) (Subscripti
 const insertSubscription = `-- name: InsertSubscription :one
 INSERT INTO subscriptions (customer_id, product_id, price_id, agreed_amount, agreed_by, agreed_at, account_id, started_at, started_by)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-RETURNING id, customer_id, product_id, price_id, agreed_amount, agreed_by, agreed_at, account_id, started_at, started_by, ended_at, ended_by, billed_to, anchor, fresh, ends_on, ending_at, ending_by, ending_how, ends_with, keep_project, keep_money, follows_id, contract_since, coterm_to, becomes_price_id, taken_back, reminded_for, reminded_at, voucher_id, voucher_left, ending_why
+RETURNING id, customer_id, product_id, price_id, agreed_amount, agreed_by, agreed_at, account_id, started_at, started_by, ended_at, ended_by, billed_to, anchor, fresh, ends_on, ending_at, ending_by, ending_how, ends_with, keep_project, keep_money, follows_id, contract_since, coterm_to, becomes_price_id, taken_back, reminded_for, reminded_at, voucher_id, voucher_left, ending_why, called
 `
 
 type InsertSubscriptionParams struct {
@@ -362,6 +366,7 @@ func (q *Queries) InsertSubscription(ctx context.Context, arg InsertSubscription
 		&i.VoucherID,
 		&i.VoucherLeft,
 		&i.EndingWhy,
+		&i.Called,
 	)
 	return i, err
 }
@@ -436,7 +441,7 @@ func (q *Queries) ListProductPlaces(ctx context.Context, customerID uuid.UUID) (
 
 const listSubscriptions = `-- name: ListSubscriptions :many
 
-SELECT s.id, s.customer_id, s.product_id, s.price_id, s.agreed_amount, s.agreed_by, s.agreed_at, s.account_id, s.started_at, s.started_by, s.ended_at, s.ended_by, s.billed_to, s.anchor, s.fresh, s.ends_on, s.ending_at, s.ending_by, s.ending_how, s.ends_with, s.keep_project, s.keep_money, s.follows_id, s.contract_since, s.coterm_to, s.becomes_price_id, s.taken_back, s.reminded_for, s.reminded_at, s.voucher_id, s.voucher_left, s.ending_why, p.id, p.kind, p.name, p.description, p.shelf, p.plan_id, p.created_at, p.updated_at, p.by_hand, p.language, p.reseller_plan_id, p.seller_id, c.id, c.product_id, c.currency, c.period, c.amount, c.setup, c.tax_included, c.created_at, c.ended_at, coalesce(l.name, '')::text AS plan_name, coalesce(k.name, '')::text AS reseller_plan_name, u.name AS agreed_by_name, coalesce(d.name, '')::text AS domain_name,
+SELECT s.id, s.customer_id, s.product_id, s.price_id, s.agreed_amount, s.agreed_by, s.agreed_at, s.account_id, s.started_at, s.started_by, s.ended_at, s.ended_by, s.billed_to, s.anchor, s.fresh, s.ends_on, s.ending_at, s.ending_by, s.ending_how, s.ends_with, s.keep_project, s.keep_money, s.follows_id, s.contract_since, s.coterm_to, s.becomes_price_id, s.taken_back, s.reminded_for, s.reminded_at, s.voucher_id, s.voucher_left, s.ending_why, s.called, p.id, p.kind, p.name, p.description, p.shelf, p.plan_id, p.created_at, p.updated_at, p.by_hand, p.language, p.reseller_plan_id, p.seller_id, c.id, c.product_id, c.currency, c.period, c.amount, c.setup, c.tax_included, c.created_at, c.ended_at, coalesce(l.name, '')::text AS plan_name, coalesce(k.name, '')::text AS reseller_plan_name, u.name AS agreed_by_name, coalesce(d.name, '')::text AS domain_name,
     coalesce((SELECT n.name FROM product_prices x JOIN products n ON n.id = x.product_id WHERE x.id = s.becomes_price_id), '')::text AS becomes,
     -- Another price that somebody asks for, or told them of.
     f.state AS offer_state, r.starts_on AS offer_on, n.amount AS offer_amount, n.tax_included AS offer_tax_included,
@@ -532,6 +537,7 @@ func (q *Queries) ListSubscriptions(ctx context.Context, arg ListSubscriptionsPa
 			&i.Subscription.VoucherID,
 			&i.Subscription.VoucherLeft,
 			&i.Subscription.EndingWhy,
+			&i.Subscription.Called,
 			&i.Product.ID,
 			&i.Product.Kind,
 			&i.Product.Name,
@@ -643,7 +649,7 @@ func (q *Queries) LockProjectsWithProduct(ctx context.Context, productID uuid.UU
 }
 
 const lockSubscription = `-- name: LockSubscription :one
-SELECT id, customer_id, product_id, price_id, agreed_amount, agreed_by, agreed_at, account_id, started_at, started_by, ended_at, ended_by, billed_to, anchor, fresh, ends_on, ending_at, ending_by, ending_how, ends_with, keep_project, keep_money, follows_id, contract_since, coterm_to, becomes_price_id, taken_back, reminded_for, reminded_at, voucher_id, voucher_left, ending_why FROM subscriptions WHERE id = $1 FOR UPDATE
+SELECT id, customer_id, product_id, price_id, agreed_amount, agreed_by, agreed_at, account_id, started_at, started_by, ended_at, ended_by, billed_to, anchor, fresh, ends_on, ending_at, ending_by, ending_how, ends_with, keep_project, keep_money, follows_id, contract_since, coterm_to, becomes_price_id, taken_back, reminded_for, reminded_at, voucher_id, voucher_left, ending_why, called FROM subscriptions WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockSubscription(ctx context.Context, id uuid.UUID) (Subscription, error) {
@@ -682,6 +688,7 @@ func (q *Queries) LockSubscription(ctx context.Context, id uuid.UUID) (Subscript
 		&i.VoucherID,
 		&i.VoucherLeft,
 		&i.EndingWhy,
+		&i.Called,
 	)
 	return i, err
 }

@@ -34,7 +34,7 @@ const (
 )
 
 var (
-	words    = map[Word]oldbillingv1.OldWord{Comes: oldbillingv1.OldWord_OLD_WORD_COMES, Changed: oldbillingv1.OldWord_OLD_WORD_CHANGED, Behind: oldbillingv1.OldWord_OLD_WORD_BEHIND, Decide: oldbillingv1.OldWord_OLD_WORD_DECIDE}
+	words    = map[Word]oldbillingv1.OldWord{Comes: oldbillingv1.OldWord_OLD_WORD_COMES, Changed: oldbillingv1.OldWord_OLD_WORD_CHANGED, Behind: oldbillingv1.OldWord_OLD_WORD_BEHIND, Decide: oldbillingv1.OldWord_OLD_WORD_DECIDE, Moved: oldbillingv1.OldWord_OLD_WORD_MOVED}
 	becauses = map[Reason]oldbillingv1.OldReason{
 		ReasonLeft: oldbillingv1.OldReason_OLD_REASON_LEFT, ReasonAgain: oldbillingv1.OldReason_OLD_REASON_AGAIN, ReasonDays: oldbillingv1.OldReason_OLD_REASON_DAYS, ReasonTax: oldbillingv1.OldReason_OLD_REASON_TAX,
 		ReasonAsked: oldbillingv1.OldReason_OLD_REASON_ASKED, ReasonCents: oldbillingv1.OldReason_OLD_REASON_CENTS, ReasonYears: oldbillingv1.OldReason_OLD_REASON_YEARS,
@@ -167,7 +167,7 @@ func (v *view) book(ctx context.Context, q *db.Queries) (*oldbillingv1.OldBook, 
 		}
 	}
 	for _, c := range r.Clients {
-		if c.Word != Behind {
+		if c.Word != Behind && c.Word != Moved {
 			out.Coming++
 		}
 		if c.nothing {

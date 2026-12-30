@@ -1453,6 +1453,44 @@ type OldBilling struct {
 	ReadBy        *uuid.UUID
 	Answers       []byte
 	UsedAt        time.Time
+	SentAt        *time.Time
+}
+
+type OldClient struct {
+	SellerID     uuid.UUID
+	Client       int64
+	State        string
+	Problem      string
+	AskedAt      time.Time
+	AskedBy      *uuid.UUID
+	BrandID      uuid.UUID
+	CustomerID   *uuid.UUID
+	CameAt       *time.Time
+	MadeCustomer bool
+	MadeBuyer    bool
+}
+
+type OldMove struct {
+	SellerID  uuid.UUID
+	Program   string
+	StoppedAt *time.Time
+	StoppedBy *uuid.UUID
+}
+
+type OldMoved struct {
+	SellerID       uuid.UUID
+	Client         int64
+	Kind           string
+	Number         string
+	SubscriptionID *uuid.UUID
+	InvoiceID      *uuid.UUID
+	Was            []byte
+}
+
+type OldProduct struct {
+	SellerID  uuid.UUID
+	Key       string
+	ProductID uuid.UUID
 }
 
 type OldSaid struct {
@@ -2354,6 +2392,7 @@ type Subscription struct {
 	VoucherID      *uuid.UUID
 	VoucherLeft    pgtype.Int4
 	EndingWhy      string
+	Called         string
 }
 
 type SupportEmail struct {

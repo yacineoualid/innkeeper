@@ -52,6 +52,7 @@ export const oldWords: Record<OldWord, { label: string; tone: Tone }> = {
   [OldWord.CHANGED]: { label: "Comes changed", tone: "info" },
   [OldWord.BEHIND]: { label: "Stays behind", tone: "neutral" },
   [OldWord.DECIDE]: { label: "To decide", tone: "warning" },
+  [OldWord.MOVED]: { label: "Is here", tone: "success" },
 };
 
 /** Why the bills of a year are another sum here. */

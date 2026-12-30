@@ -79,5 +79,5 @@ SELECT id FROM ledger_movements WHERE seller_id = @seller_id AND key = @key;
 -- name: MovementsOfOpening :many
 -- All sides of what was booked for a customer, the first ones first: an opening can be taken back as long as nothing
 -- came after it.
-SELECT m.id, m.kind, m.seller_id, m.note, m.created_at, m.undoes_id, EXISTS (SELECT 1 FROM ledger_movements u WHERE u.undoes_id = m.id)::boolean AS undone, e.account, e.invoice_id, e.currency, e.amount
+SELECT m.id, m.key, m.kind, m.seller_id, m.note, m.created_at, m.undoes_id, EXISTS (SELECT 1 FROM ledger_movements u WHERE u.undoes_id = m.id)::boolean AS undone, e.account, e.invoice_id, e.currency, e.amount
 FROM ledger_movements m JOIN ledger_entries e ON e.movement_id = m.id WHERE m.customer_id = @customer_id::uuid ORDER BY m.created_at, m.id, e.id;
