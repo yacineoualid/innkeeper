@@ -179,6 +179,10 @@ The design is [ADR-0072](adr/0072-the-exit-check-of-p4-and-v0.4.md). It is five 
 - **Then for real**, with the volunteer hosts: 200 accounts, over 99% of which pass the comparison, and one WHMCS database that agrees to the cent.
 - What they find is mended before `v0.4.0`.
 
+*Built, but for what only real hosts can do.* [The exit check](testing.md#the-exit-check-of-p4) moves the made-up host, and the year of bills is a [Go test](testing.md#the-year-of-a-made-up-host). [The guide](admin/moving-your-business.md) has the whole way in its order, and at its end a host can save a report without names of how it went. [What `v0.4.0` waits for](STATUS.md#what-v040-waits-for) is in the status.
+
+*After this slice, a host can move here with everything.*
+
 ## What comes later
 
 | What | When |

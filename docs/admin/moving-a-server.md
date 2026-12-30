@@ -2,6 +2,8 @@
 
 You have a server with cPanel, with a dozen or some hundred accounts, and want them all here. Innkeeper connects to it, brings the accounts one after the other, and fetches what has changed as often as you like. Then it switches them over, at night if you like: a visitor reads *One moment* for a minute or two, and nobody loses an order or an email. The design is in [ADR-0063](../adr/0063-from-a-running-server.md) and [ADR-0064](../adr/0064-the-switch.md).
 
+**All of your business comes here, with WHMCS?** Then begin with [the guide for the whole way](moving-your-business.md), which says when each step is due.
+
 For a single account, or if you only have a backup, [an archive](moving-here.md) is enough. That guide also says what becomes of each part of an account. It is the same here.
 
 > **This is new.** Nobody has moved a real server with it yet, only [a made-up one](../testing.md). Begin with one or two accounts that you know, and look at them before you bring the rest. And please send us [a report of the form of your archives](cpanel-form.md), which names nobody.
@@ -106,7 +108,7 @@ On the page of an account, choose **Switch … over**. For many, choose them in 
 - **Now**. You see each step.
 - **At a time**, such as at night. You get an email about what became of it.
 
-As many go at once as [accounts are fetched at once](#3-choose-accounts-and-bring-them), and each takes about half a minute if little has changed. **After three in a row that did not work, the others wait for you**, as something is wrong with more than one account then.
+As many go at once as [accounts are fetched at once](#3-choose-accounts-and-bring-them), and each takes about a minute if little has changed. With five at once, two hundred accounts take some forty minutes. **After three in a row that did not work, the others wait for you**, as something is wrong with more than one account then.
 
 An account stays as it is if something is in the way, such as a site that is worse here than there. The page says what. Look at it, and accept it if it is all right.
 

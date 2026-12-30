@@ -36,15 +36,17 @@ And for those who live from it:
 - **Domains** through Openprovider or OpenSRS, not tried with real ones yet.
 - **A support desk** in the panel and by email, with help pages, news and a status page. A model can draft answers, if you want that.
 - **Numbers**: what comes in each month, who leaves and why, and what is to come.
-- **An interface for other programs**, with keys that can do only what you say, and webhooks.
+- **Resellers**, with customers, plans and a name of their own, who may sell under it as well.
+- **An interface for other programs**, with keys that can do only what you say, and webhooks. A module lets WHMCS sell what runs here.
+- **Moves here from cPanel and WHMCS**: all accounts of a server, with a minute of *One moment* for each, and all clients with what they owe and have. That was tried with a host whom we made up, and with no real one yet.
 
 ## Start here
 
-**[Your first server](docs/admin/first-server.md)** goes from an empty server to four apps with HTTPS and backups in about 15 minutes. **[Your first customer](docs/admin/first-customer.md)** goes on from there, to somebody else's website and mail on their own domain. **[Your first sale](docs/admin/first-sale.md)** goes to a shop in which strangers order hosting, pay, and have a website a minute later.
+**[Your first server](docs/admin/first-server.md)** goes from an empty server to four apps with HTTPS and backups in about 15 minutes. **[Your first customer](docs/admin/first-customer.md)** goes on from there, to somebody else's website and mail on their own domain. **[Your first sale](docs/admin/first-sale.md)** goes to a shop in which strangers order hosting, pay, and have a website a minute later. **[Move your business here](docs/admin/moving-your-business.md)** is for those who have all that already, with cPanel and WHMCS.
 
 ## What comes next
 
-Hosts who sell with it, and what they find. That makes it a beta. Then moving accounts from cPanel, more than one server for projects, and Git deployments. The [development plan](docs/02-development-plan.md) has the order, and the [status](docs/STATUS.md) says where it stands.
+Hosts who sell with it, and what they find. That makes it a beta. Then hosts who come from cPanel and WHMCS, more than one server for projects, and Git deployments. The [development plan](docs/02-development-plan.md) has the order, and the [status](docs/STATUS.md) says where it stands.
 
 ## Guides
 
@@ -102,6 +104,7 @@ Hosts who sell with it, and what they find. That makes it a beta. Then moving ac
 | [Updates](docs/admin/updates.md) | Hearing of a new version of Innkeeper, and installing it |
 | [Servers](docs/admin/servers.md) | Adding servers with join tokens, their status, and removing them |
 | [Background jobs](docs/admin/background-jobs.md) | Seeing, retrying and cancelling the control plane's work |
+| [Move your business here](docs/admin/moving-your-business.md) | From cPanel and WHMCS, with everything: what to do a month before, a week before, in the night and on the morning after |
 | [Bring a whole cPanel server here](docs/admin/moving-a-server.md) | Connect it once; its accounts come in a queue, with what changes there. Then switch them over, at night if you like, without losing an order or an email |
 | [Moving here from cPanel](docs/admin/moving-here.md) | An account becomes a project: look, move, go live |
 | [cPanel archives](docs/admin/cpanel-archives.md) | What `ik` can tell of an account that is to move |
