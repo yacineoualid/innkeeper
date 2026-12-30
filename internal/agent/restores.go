@@ -75,6 +75,8 @@ type restores struct {
 
 	// moving reports whether an account is moved here, or any with "".
 	moving func(acct string) bool
+	// settled reports whether something of an account may run (accounts.isMade); nil for all that have a home.
+	settled func(acct string) bool
 
 	mu     sync.Mutex // taken after backups.mu
 	states map[string]*restoreState
@@ -514,9 +516,13 @@ func overlap(a, b string) bool {
 
 const notMade = "the server has not made the project yet"
 
-// made reports whether a project has its home. The control plane knows of one before the agent has come to it: with a
-// hundred new ones, or while the server installs something for the first of them, that takes minutes.
+// made reports whether a project is made: it has its home, and all else that it needs. The control plane knows of one
+// before the agent has come to it: with a hundred new ones, or while the server installs something for the first of them,
+// that takes minutes.
 func (r *restores) made(acct string) bool {
+	if r.settled != nil && !r.settled(acct) {
+		return false
+	}
 	fi, err := os.Lstat(filepath.Join(r.sites.root, account.Home(acct)))
 	return err == nil && fi.IsDir()
 }

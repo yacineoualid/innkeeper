@@ -797,6 +797,29 @@ func TestAccountsApply(t *testing.T) {
 	}
 }
 
+// TestAccountMade: a project has a home before it has its limits, and nothing of it may run in between.
+func TestAccountMade(t *testing.T) {
+	a, _, sd, _ := testAccounts(t)
+	shop := accountObj("a", "shop", 100000, 1, false)
+	sd.fail = errors.New("connection refused")
+	if r := a.Apply(t.Context(), shop); r.Reason != "SystemdReload" || a.isMade("shop") {
+		t.Errorf("systemd does not hear of it: %+v, and it is made: %v", r, a.isMade("shop"))
+	}
+	if _, err := os.Stat(filepath.Join(a.root, "home/shop")); err != nil {
+		t.Errorf("it has no home: %v", err)
+	}
+	if r := a.Apply(t.Context(), shop); r.State != agentv1.ObjectState_OBJECT_STATE_READY || !a.isMade("shop") || a.isMade("blog") {
+		t.Errorf("then: %+v, and it is made: %v", r, a.isMade("shop"))
+	}
+	if r := a.Delete(t.Context(), shop); r.State != agentv1.ObjectState_OBJECT_STATE_DELETED || a.isMade("shop") {
+		t.Errorf("removed: %+v, and it is made: %v", r, a.isMade("shop"))
+	}
+	sd.running = false
+	if a.Apply(t.Context(), shop); !a.isMade("shop") {
+		t.Error("where no systemd runs, there is nothing to wait for")
+	}
+}
+
 func TestAccountsRefuse(t *testing.T) {
 	a, users, _, _ := testAccounts(t)
 	users.users["taken"] = User{Name: "taken", UID: 1001, GID: 1001, Home: "/home/taken", Shell: "/bin/bash"}
