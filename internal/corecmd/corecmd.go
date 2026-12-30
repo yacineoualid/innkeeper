@@ -772,6 +772,7 @@ func newServices(ctx context.Context, o options, st *store.Store, book *brands.B
 		elsewhere: elsewhere.New(st, elsewhere.Config{Brands: book, Hosting: hostingSvc, Move: customerSvc.Move}, log),
 		oldBilling: oldbilling.New(st, oldbilling.Config{
 			Dir: filepath.Join(stateDir(o), "arrivals"), Keyring: keyring, Sales: salesSvc, Billing: billingSvc, Move: customerSvc.Move, Suspend: hostingSvc.Suspend, Domains: domainSvc,
+			Brands: book, Emails: noticeSvc.Emails, Send: noticeSvc.SendTo, InvitationURL: identity.InvitationURL(book),
 		}, log),
 		hooks: hooks.New(st, hooks.Config{PublicURL: o.publicURL, Keyring: keyring, Tell: noticeSvc.TellOwners}, log),
 		jobs:  runner, nodes: nodeSvc, hosting: hostingSvc, backups: backupSvc, moves: moveSvc, setup: setupSvc, monitor: monitorSvc, firewall: firewallSvc, guard: guardSvc, quota: quotaSvc, updates: updateSvc,
@@ -925,6 +926,7 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 	background.Go(func() { all.oldBilling.Run(serveCtx) })
 	background.Go(func() { all.oldBilling.RunAsking(serveCtx) })
 	background.Go(func() { all.oldBilling.RunMoving(serveCtx) })
+	background.Go(func() { all.oldBilling.RunWriting(serveCtx) })
 	background.Go(func() { all.ai.RunFirstLooks(serveCtx) })
 	background.Go(func() { all.updates.RunUpdates(serveCtx) })
 	agentErr := make(chan error, 1)

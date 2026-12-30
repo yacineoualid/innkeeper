@@ -119,6 +119,9 @@ func (s *Service) readMove(ctx context.Context, q *db.Queries) (*oldbillingv1.Re
 	if out.Cards, err = cardsMessage(ctx, q, seller.ID); err != nil {
 		return nil, err
 	}
+	if out.Letters, err = s.lettersMessage(ctx, q, seller.ID, day.OldMove.LetterNote); err != nil {
+		return nil, err
+	}
 	need := func(kind oldbillingv1.OldNeedKind, problem string) {
 		out.Needs = append(out.Needs, &oldbillingv1.OldNeed{Kind: kind, Done: problem == "", Text: problem})
 	}
@@ -422,6 +425,7 @@ func (s *Service) ListOldMovers(ctx context.Context, req *oldbillingv1.ListOldMo
 		if r.OldClient.CameAt != nil {
 			m.CameAt = timestamppb.New(*r.OldClient.CameAt)
 		}
+		withLetter(m, r)
 		out.Movers = append(out.Movers, m)
 	}
 	return out, nil

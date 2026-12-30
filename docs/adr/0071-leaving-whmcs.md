@@ -82,9 +82,9 @@ Bills, charges, reminders and suspensions there come from [a job that runs every
 
 ### The letter
 
-19. **The host sends it, once they have looked**, to one, to some, or to all. It says in the customer's language where everything is now, whether their card came along, what is open, and that there are no passwords any more. It has an invitation for the first owner that holds for 14 days. A list shows who has not come yet, and they can be written to again.
+19. **The host sends it, once they have looked**, to one, to some, or to all. It says in the customer's language where everything is now, whether their card came along, what is open, and that there are no passwords any more. It has an invitation for the first owner that holds for 14 days. A list shows who has not come yet, and they can be written to again. (While building it: whoever gets in here by themselves already gets the letter without an invitation, as they sign in as always. The host can add some words of its own, and sees a letter before any goes out. Writing again is for whoever got theirs three days ago or earlier; their old link ends with it.)
 20. **Many letters go out slowly**, about ten a minute. A provider of email who sees six thousand at once takes them for spam.
-21. People whom the module had made, and who never signed in, get an invitation like anybody else.
+21. People whom the module had made, and who never signed in, get an invitation like anybody else. (While building it: the account that the module made, and that nobody ever used, goes when the invitation goes out.)
 
 ### Domains
 
@@ -132,8 +132,9 @@ Bills, charges, reminders and suspensions there come from [a job that runs every
 4. **The step of one client**, its look at itself, the memory, and the way back.
 5. **Domains, and old bills** from the last dump.
 6. **Cards.**
-7. **The pages**: the day in the console, old bills in the panel, the letter.
-8. Old addresses, the guide, the threat note, the server checks on both systems.
+7. **The letter.**
+8. **The pages**: the day in the console, old bills in the panel.
+9. Old addresses, the guide, the threat note, the server checks on both systems.
 
 ## Not in this slice
 

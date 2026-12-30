@@ -70,6 +70,7 @@ func newHarness(t *testing.T) *harness {
 			}
 			return parted(out.Bytes())
 		},
+		Emails: func(context.Context, *db.Queries) (bool, error) { return false, nil },
 	}, slog.New(slog.DiscardHandler))
 	h.exec(`UPDATE installation SET profile = 'commercial_shared', setup_finished_at = now()`)
 	h.exec(`UPDATE sellers SET legal_name = 'Ada Hosting GmbH', address_lines = '{Musterstraße 1}', postcode = '10115', city = 'Berlin', country = 'DE', currency = 'EUR'`)

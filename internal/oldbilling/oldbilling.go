@@ -30,6 +30,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/billing"
+	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/domains"
 	"github.com/yacineoualid/innkeeper/internal/inside"
 	"github.com/yacineoualid/innkeeper/internal/sales"
@@ -83,6 +84,14 @@ type Config struct {
 	Move    func(ctx context.Context, tx pgx.Tx, q *db.Queries, by *auth.Principal, project uuid.UUID, to *db.Organization) error
 	Suspend sales.Suspend
 	Domains Domains
+
+	// Brands have the panel's addresses. Emails says whether there is a relay, Send sends an email of a brand's, now, and InvitationURL is where
+	// an invitation leads. LetterPause is how long to wait between two letters; 0 for the usual time.
+	Brands        *brands.Book
+	Emails        func(ctx context.Context, q *db.Queries) (bool, error)
+	Send          func(ctx context.Context, brand uuid.UUID, to, subject, text string) error
+	InvitationURL func(ctx context.Context, q *db.Queries, brand uuid.UUID, token string) (string, error)
+	LetterPause   time.Duration
 }
 
 // Domains is what the step needs of the domains in the host's accounts at registrars.
@@ -98,8 +107,8 @@ type Service struct {
 	cfg   Config
 	log   *slog.Logger
 	wake  chan struct{}
-	// wakeAsking is the same for RunAsking, and wakeMoving for RunMoving.
-	wakeAsking, wakeMoving chan struct{}
+	// wakeAsking is the same for RunAsking, wakeMoving for RunMoving, and wakeWriting for RunWriting.
+	wakeAsking, wakeMoving, wakeWriting chan struct{}
 	// files is held by whoever touches a dump.
 	files sync.Mutex
 	// last is what was unpacked last: a page asks for several things at once.
@@ -130,7 +139,10 @@ func New(st *store.Store, cfg Config, log *slog.Logger) *Service {
 	if cfg.Pause == 0 {
 		cfg.Pause = 2 * time.Second
 	}
-	return &Service{store: st, cfg: cfg, log: log, wake: make(chan struct{}, 1), wakeAsking: make(chan struct{}, 1), wakeMoving: make(chan struct{}, 1)}
+	if cfg.LetterPause == 0 {
+		cfg.LetterPause = 6 * time.Second // about ten a minute
+	}
+	return &Service{store: st, cfg: cfg, log: log, wake: make(chan struct{}, 1), wakeAsking: make(chan struct{}, 1), wakeMoving: make(chan struct{}, 1), wakeWriting: make(chan struct{}, 1)}
 }
 
 // Register adds the service to the web API's server.

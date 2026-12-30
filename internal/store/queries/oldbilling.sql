@@ -165,13 +165,16 @@ SELECT client, customer_id, came_at::timestamptz AS came_at FROM old_clients WHE
 
 -- name: ListOldMovers :many
 -- Those who were asked to come, by what became of it.
-SELECT sqlc.embed(c), coalesce(o.name, '')::text AS customer_name FROM old_clients c LEFT JOIN organizations o ON o.id = c.customer_id
+SELECT sqlc.embed(c), coalesce(o.name, '')::text AS customer_name,
+    -- Whether somebody can get in who is an owner: they have made a passkey.
+    EXISTS (SELECT 1 FROM memberships m JOIN passkeys p ON p.user_id = m.user_id WHERE m.organization_id = c.customer_id AND m.role = 'owner')::boolean AS gets_in
+FROM old_clients c LEFT JOIN organizations o ON o.id = c.customer_id
 WHERE c.seller_id = @seller_id AND (@state::text = '' OR c.state = @state) AND c.client > @after ORDER BY c.client LIMIT @most;
 
 -- name: AskOldClient :execrows
 -- One who is here already, or waits, is not asked again. Those of whom a domain ends soon come first.
 INSERT INTO old_clients (seller_id, client, state, asked_at, asked_by, brand_id, soon) VALUES (@seller_id, @client, 'waiting', @now, @by, @brand_id, sqlc.narg('soon')::date)
-ON CONFLICT (seller_id, client) DO UPDATE SET state = 'waiting', problem = '', asked_at = @now, asked_by = @by, brand_id = @brand_id, soon = sqlc.narg('soon')::date, came_at = NULL, customer_id = NULL, made_customer = false, made_buyer = false, card = '', way_id = NULL
+ON CONFLICT (seller_id, client) DO UPDATE SET state = 'waiting', problem = '', asked_at = @now, asked_by = @by, brand_id = @brand_id, soon = sqlc.narg('soon')::date, came_at = NULL, customer_id = NULL, made_customer = false, made_buyer = false, card = '', way_id = NULL, letter = '', letter_at = NULL, letter_to = '{}', letter_problem = ''
 WHERE old_clients.state IN ('not', 'back');
 
 -- name: StopOldClients :execrows
@@ -180,6 +183,9 @@ DELETE FROM old_clients WHERE seller_id = $1 AND state = 'waiting';
 
 -- name: NextOldClient :one
 SELECT seller_id, client FROM old_clients WHERE state = 'waiting' ORDER BY asked_at, soon, client LIMIT 1;
+
+-- name: GetOldClient :one
+SELECT * FROM old_clients WHERE seller_id = @seller_id AND client = @client;
 
 -- name: LockOldClient :one
 SELECT * FROM old_clients WHERE seller_id = @seller_id AND client = @client FOR UPDATE;
@@ -192,7 +198,7 @@ UPDATE old_clients SET state = 'here', problem = '', customer_id = @customer_id:
 UPDATE old_clients SET state = 'not', problem = @problem WHERE seller_id = @seller_id AND client = @client AND state = 'waiting';
 
 -- name: OldClientWentBack :exec
-UPDATE old_clients SET state = 'back', customer_id = NULL, came_at = NULL, card = '', way_id = NULL WHERE seller_id = @seller_id AND client = @client;
+UPDATE old_clients SET state = 'back', customer_id = NULL, came_at = NULL, card = '', way_id = NULL, letter = '', letter_at = NULL, letter_to = '{}', letter_problem = '' WHERE seller_id = @seller_id AND client = @client;
 
 -- name: InsertOldMoved :exec
 INSERT INTO old_moved (seller_id, client, kind, number, subscription_id, invoice_id, was, name, waits, tried_at) VALUES (@seller_id, @client, @kind, @number, sqlc.narg('subscription_id'), sqlc.narg('invoice_id'), sqlc.narg('was'), @name, @waits, sqlc.narg('tried_at'));
@@ -296,3 +302,45 @@ UPDATE old_clients SET card = @card, way_id = sqlc.narg('way_id') WHERE seller_i
 
 -- name: CountOldCards :many
 SELECT card, count(*)::integer AS clients FROM old_clients WHERE seller_id = $1 AND state = 'here' AND customer_id IS NOT NULL GROUP BY card;
+
+-- name: SetOldLetterNote :exec
+UPDATE old_moves SET letter_note = @note WHERE seller_id = @seller_id;
+
+-- name: AskOldLetters :execrows
+-- Some of those who are here are written to; or with no numbers, all who got nothing yet, or, with silent_since, all who got it before that,
+-- and of whom nobody has come in.
+UPDATE old_clients c SET letter = 'waiting', letter_asked_at = @now::timestamptz, letter_asked_by = @by::uuid, letter_problem = ''
+WHERE c.seller_id = @seller_id AND c.state = 'here' AND c.customer_id IS NOT NULL AND c.letter <> 'waiting' AND (
+    c.client = ANY (@clients::bigint[])
+    OR cardinality(@clients::bigint[]) = 0 AND sqlc.narg('silent_since')::timestamptz IS NULL AND c.letter IN ('', 'failed')
+    OR cardinality(@clients::bigint[]) = 0 AND c.letter = 'sent' AND c.letter_at <= sqlc.narg('silent_since')::timestamptz
+        AND NOT EXISTS (SELECT 1 FROM memberships m JOIN passkeys p ON p.user_id = m.user_id WHERE m.organization_id = c.customer_id AND m.role = 'owner'));
+
+-- name: StopOldLetters :execrows
+UPDATE old_clients SET letter = CASE WHEN letter_at IS NULL THEN '' ELSE 'sent' END WHERE seller_id = $1 AND letter = 'waiting';
+
+-- name: NextOldLetter :one
+SELECT * FROM old_clients WHERE letter = 'waiting' AND state = 'here' ORDER BY letter_asked_at, client LIMIT 1;
+
+-- name: OldLetterSent :exec
+UPDATE old_clients SET letter = 'sent', letter_at = @now::timestamptz, letter_to = @addresses::text[], letter_problem = '' WHERE seller_id = @seller_id AND client = @client AND letter = 'waiting';
+
+-- name: OldLetterFailed :exec
+UPDATE old_clients SET letter = 'failed', letter_problem = @problem WHERE seller_id = @seller_id AND client = @client AND letter = 'waiting';
+
+-- name: CountOldLetters :one
+SELECT count(*) FILTER (WHERE letter = '')::integer AS unwritten, count(*) FILTER (WHERE letter = 'waiting')::integer AS waiting, count(*) FILTER (WHERE letter = 'sent')::integer AS sent, count(*) FILTER (WHERE letter = 'failed')::integer AS failed,
+    count(*) FILTER (WHERE letter = 'sent' AND NOT EXISTS (SELECT 1 FROM memberships m JOIN passkeys p ON p.user_id = m.user_id WHERE m.organization_id = c.customer_id AND m.role = 'owner'))::integer AS silent
+FROM old_clients c WHERE c.seller_id = $1 AND c.state = 'here' AND c.customer_id IS NOT NULL;
+
+-- name: OwnersOf :many
+-- The owners of a customer, whose account is open: with whether they have a passkey, so that they get in by themselves.
+SELECT u.email, EXISTS (SELECT 1 FROM passkeys p WHERE p.user_id = u.id)::boolean AS gets_in FROM memberships m JOIN users u ON u.id = m.user_id
+WHERE m.organization_id = @customer_id AND m.role = 'owner' AND NOT u.program AND u.disabled_at IS NULL ORDER BY m.created_at, u.id;
+
+-- name: DropMadeOwners :execrows
+-- People whom a program has made for its client, who never made a passkey, and who have nothing else here: an invitation takes their place.
+DELETE FROM users u USING memberships m WHERE m.user_id = u.id AND m.organization_id = @customer_id::uuid AND NOT u.program AND u.email_confirmed_at IS NULL
+    AND NOT EXISTS (SELECT 1 FROM passkeys p WHERE p.user_id = u.id) AND EXISTS (SELECT 1 FROM elsewhere_clients e WHERE e.user_id = u.id)
+    AND NOT EXISTS (SELECT 1 FROM memberships o WHERE o.user_id = u.id AND o.organization_id <> @customer_id::uuid)
+    AND NOT EXISTS (SELECT 1 FROM project_members g WHERE g.user_id = u.id);
