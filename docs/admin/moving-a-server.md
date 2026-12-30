@@ -43,7 +43,7 @@ Under **How they come**, you set:
 
 | | |
 |---|---|
-| **Accounts at once** | 1 to 5. More of them make more work for the old server |
+| **Accounts at once** | 1 to 5, for bringing them and for switching them over. More of them make more work for the old server |
 | **Speed** | In megabytes a second, for all of them together. Without a number, it is as fast as it goes |
 | **Pause** | What is under way ends, and nothing new begins |
 | **Fetch what has changed each night** | Between 1 and 5 o'clock, for all projects from there that are not live yet |
@@ -80,7 +80,7 @@ Choose accounts, and then **Fetch what has changed**. Or let it happen each nigh
 
 ## 6. Switch over
 
-Now the visitors come. A switch takes an account's visitors, mail and DNS from the old server to its project here, and nothing that somebody writes meanwhile is lost ([ADR-0064](../adr/0064-the-switch.md)). Begin with one account that you know. Then do the others, one after the other or all in one night.
+Now the visitors come. A switch takes an account's visitors, mail and DNS from the old server to its project here, and nothing that somebody writes meanwhile is lost ([ADR-0064](../adr/0064-the-switch.md)). Begin with one account that you know. Then do the others, a few at a time or all in one night.
 
 ### What happens
 
@@ -106,7 +106,7 @@ On the page of an account, choose **Switch … over**. For many, choose them in 
 - **Now**. You see each step.
 - **At a time**, such as at night. You get an email about what became of it.
 
-They go one after the other. **After three in a row that did not work, the others wait for you**, as something is wrong with more than one account then.
+As many go at once as [accounts are fetched at once](#3-choose-accounts-and-bring-them), and each takes about half a minute if little has changed. **After three in a row that did not work, the others wait for you**, as something is wrong with more than one account then.
 
 An account stays as it is if something is in the way, such as a site that is worse here than there. The page says what. Look at it, and accept it if it is all right.
 

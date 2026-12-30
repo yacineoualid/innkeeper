@@ -106,14 +106,15 @@ func (s *Service) stepSwitches(ctx context.Context) (bool, error) {
 	}
 	var errs []error
 	going := false
-	changing, reading := map[uuid.UUID]bool{}, map[uuid.UUID]int{}
+	// As many accounts of an old server are switched over at once as are fetched from it.
+	changing, reading := map[uuid.UUID]int32{}, map[uuid.UUID]int{}
 	for _, r := range rows {
 		reads := r.Job == jobRead || r.Job == jobReady
 		if r.State == switchWaiting {
 			switch {
 			case r.NotBefore != nil && r.NotBefore.After(now), r.ServerWaits, r.Job == jobSwitch && r.SwitchesHeld:
 				continue
-			case reads && reading[r.OldServerID] >= maxReading, !reads && changing[r.OldServerID]:
+			case reads && reading[r.OldServerID] >= maxReading, !reads && changing[r.OldServerID] >= r.AtOnce:
 				going = true
 				continue
 			}
@@ -126,7 +127,7 @@ func (s *Service) stepSwitches(ctx context.Context) (bool, error) {
 		if going = true; reads {
 			reading[r.OldServerID]++
 		} else {
-			changing[r.OldServerID] = true
+			changing[r.OldServerID]++
 		}
 		errs = append(errs, s.stepSwitch(ctx, r.MoveID))
 	}

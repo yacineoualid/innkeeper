@@ -585,7 +585,7 @@ func (q *Queries) MoveSwitched(ctx context.Context, arg MoveSwitchedParams) erro
 
 const openSwitches = `-- name: OpenSwitches :many
 SELECT w.move_id, w.old_server_id, w.job, w.state, w.not_before,
-    (o.confirmed_at IS NULL OR o.paused OR COALESCE(o.wait_until > $1::timestamptz, false))::boolean AS server_waits, o.switches_held
+    (o.confirmed_at IS NULL OR o.paused OR COALESCE(o.wait_until > $1::timestamptz, false))::boolean AS server_waits, o.switches_held, o.at_once
 FROM switches w JOIN moves m ON m.id = w.move_id JOIN old_servers o ON o.id = w.old_server_id
 WHERE w.state IN ('waiting', 'running')
 ORDER BY w.state, array_position(ARRAY['back', 'lead', 'read', 'ready', 'switch'], w.job), w.not_before NULLS FIRST, w.wanted_at, m.old_user
@@ -599,6 +599,7 @@ type OpenSwitchesRow struct {
 	NotBefore    *time.Time
 	ServerWaits  bool
 	SwitchesHeld bool
+	AtOnce       int32
 }
 
 // Those under way, and those that wait, in the order of their turns: who wants to go back does
@@ -620,6 +621,7 @@ func (q *Queries) OpenSwitches(ctx context.Context, now time.Time) ([]OpenSwitch
 			&i.NotBefore,
 			&i.ServerWaits,
 			&i.SwitchesHeld,
+			&i.AtOnce,
 		); err != nil {
 			return nil, err
 		}

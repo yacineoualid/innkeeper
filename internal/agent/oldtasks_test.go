@@ -4,6 +4,7 @@ package agent
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"io"
 	"net"
@@ -32,9 +33,10 @@ type taskBed struct {
 	w  *oldservertest.World
 	at *agentv1.OldServer
 	n  int
-	// away has our web server show somebody else's, and broken is a site with an error.
-	away   bool
-	broken string
+	// away has our web server show somebody else's, broken is a site with an error, and bare a name without a
+	// certificate.
+	away         bool
+	broken, bare string
 }
 
 func newTaskBed(t *testing.T, web oldservertest.Web) *taskBed {
@@ -51,7 +53,14 @@ func newTaskBed(t *testing.T, web oldservertest.Web) *taskBed {
 			_, _ = io.WriteString(w, "the new server")
 		}
 	})
-	secure, plain := httptest.NewTLSServer(new), httptest.NewServer(new)
+	secure, plain := httptest.NewUnstartedServer(new), httptest.NewServer(new)
+	secure.TLS = &tls.Config{GetConfigForClient: func(h *tls.ClientHelloInfo) (*tls.Config, error) { //nolint:gosec // a test's own
+		if h.ServerName == b.bare {
+			return nil, errors.New("there is no certificate for it")
+		}
+		return nil, nil
+	}}
+	secure.StartTLS()
 	t.Cleanup(secure.Close)
 	t.Cleanup(plain.Close)
 	ports := [2]uint16{netip.MustParseAddrPort(secure.Listener.Addr().String()).Port(), netip.MustParseAddrPort(plain.Listener.Addr().String()).Port()}
@@ -298,6 +307,61 @@ func TestOldTasksSuspended(t *testing.T) {
 		if got := b.do(q); got.GetProblem() != "the old server has no account anna any more." {
 			t.Errorf("%q", got.GetProblem())
 		}
+	}
+}
+
+// A name without a certificate here gets one once somebody asks for it. Its account's other sites do not wait for that.
+func TestOldTasksWithoutCertificate(t *testing.T) {
+	for name, web := range map[string]oldservertest.Web{"by the panel": {}, "by rules": {OldPanel: true}} {
+		t.Run(name, func(t *testing.T) {
+			b := newTaskBed(t, web)
+			b.bare, b.o.patience = "shop.example.com", time.Second
+			if got := b.do(pauseOf(time.Minute)); got.GetProblem() != "" {
+				t.Fatal(got.GetProblem())
+			}
+			var led oldserver.Led
+			got := b.do(leadOf())
+			if err := unpacked(got.GetResult(), &led); err != nil || got.GetProblem() != "" || led.Web == "" || len(led.Problems) != 1 || !strings.HasPrefix(led.Problems[0], "There is no certificate here yet for shop.example.com. ") {
+				t.Fatalf("%v %v %+v", got.GetProblem(), err, led)
+			}
+			if b.sees() != "the new server" {
+				t.Errorf("visitors see %s", b.sees())
+			}
+		})
+	}
+}
+
+// TestOldTasksThere: whoever comes with encryption may have to wait, but nobody may get to the old site.
+func TestOldTasksThere(t *testing.T) {
+	const led, old = "led", "<h1>the old site</h1>"
+	for name, tc := range map[string]struct {
+		status        int // of the old server, with encryption
+		secure, plain string
+		want          string
+	}{
+		"both":                             {200, led, led, ""},
+		"no certificate here":              {500, "Proxy Error", led, "without"},
+		"the old site, with encryption":    {404, old, led, "error"},
+		"its own error, with encryption":   {200, old, led, "error"},
+		"the page of a pause":              {503, oldserver.PausedMark, led, "error"},
+		"an error, and nothing without it": {502, "Proxy Error", old, "error"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			serve := func(status int, body string) http.HandlerFunc {
+				return func(w http.ResponseWriter, _ *http.Request) {
+					w.WriteHeader(status)
+					_, _ = io.WriteString(w, body)
+				}
+			}
+			secure, plain := httptest.NewTLSServer(serve(tc.status, tc.secure)), httptest.NewServer(serve(200, tc.plain))
+			defer secure.Close()
+			defer plain.Close()
+			o := &oldTasks{web: [2]string{portOf(t, secure.Listener.Addr().String()), portOf(t, plain.Listener.Addr().String())}, here: func(context.Context, string, string) (string, error) { return led, nil }}
+			without, err := o.there(t.Context(), loopback, []string{"example.com"})
+			if got := map[bool]string{true: "error"}[err != nil] + map[bool]string{true: "without"}[len(without) > 0]; got != tc.want {
+				t.Errorf("%q: %v, %v", got, without, err)
+			}
+		})
 	}
 }
 

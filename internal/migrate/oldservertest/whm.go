@@ -126,6 +126,18 @@ func refuse(function, why string) error {
 	return json.NewEncoder(os.Stdout).Encode(map[string]any{"metadata": map[string]any{"command": function, "reason": why, "result": 0, "version": 1}})
 }
 
+// alone waits for others of these programs, as several accounts are changed at once.
+func (p *program) alone() (done func(), err error) {
+	f, err := os.OpenFile(p.file("lock"), os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX); err != nil { //nolint:gosec // a descriptor
+		return nil, errors.Join(err, f.Close())
+	}
+	return func() { _ = f.Close() }, nil
+}
+
 func (p *program) whm(args []string) error {
 	var function string
 	is := map[string]string{}
@@ -142,6 +154,11 @@ func (p *program) whm(args []string) error {
 			is[k] = v
 		}
 	}
+	done, err := p.alone()
+	if err != nil {
+		return err
+	}
+	defer done()
 	var web Web
 	if err := p.read("web.json", &web); err != nil {
 		return err

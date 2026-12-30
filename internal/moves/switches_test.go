@@ -628,8 +628,9 @@ func TestSwitchMany(t *testing.T) {
 		t.Errorf("%v, %v", res, err)
 	}
 	b.now = at.AsTime()
+	b.exec(`UPDATE old_servers SET at_once = 2`)
 	b.goes(4 * time.Second)
-	if strings.Contains(b.over1(), "bert") || !strings.Contains(b.over1(), "anna") {
+	if strings.Contains(b.over1(), "carl") || !strings.Contains(b.over1(), "anna") || !strings.Contains(b.over1(), "bert") {
 		t.Errorf("two at once: %s", b.over1())
 	}
 	b.goes(4 * time.Minute)
@@ -640,7 +641,7 @@ func TestSwitchMany(t *testing.T) {
 	}
 	var order []string
 	for _, d := range b.over.did {
-		if u, _, _ := strings.Cut(d, " "); len(order) == 0 || order[len(order)-1] != u {
+		if u, _, _ := strings.Cut(d, " "); !slices.Contains(order, u) {
 			order = append(order, u)
 		}
 	}
@@ -661,6 +662,7 @@ func TestSwitchesAreHeld(t *testing.T) {
 		people = append(people, person(n, n+".example"))
 	}
 	b, s, server, moves := newSwitchBed(t, people...)
+	b.exec(`UPDATE old_servers SET at_once = 1`)
 	b.over.says["pause"] = "no Apache"
 	b.want(&movesv1.SwitchOverRequest{Ids: moves})
 	b.goes(5 * time.Minute)

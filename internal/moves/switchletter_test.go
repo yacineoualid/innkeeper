@@ -245,6 +245,7 @@ func TestSwitchesOfNight(t *testing.T) {
 		people = append(people, person(n, n+".example"))
 	}
 	b, _, server, moves := newSwitchBed(t, people...)
+	b.exec(`UPDATE old_servers SET at_once = 1`)
 	at := timestamppb.New(b.now.Add(time.Hour))
 	b.want(&movesv1.SwitchOverRequest{Ids: moves[:2], NotBefore: at})
 	b.now = at.AsTime()

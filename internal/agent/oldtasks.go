@@ -43,6 +43,8 @@ type oldTasks struct {
 	mu  sync.Mutex
 	ctx context.Context // of the background; nil before it
 	all []*oldTask      // the latest last
+	// restarts are for the old servers, by their IDs: each reads its settings again for one account at a time.
+	restarts map[string]*sync.Mutex
 }
 
 const (
@@ -174,6 +176,37 @@ func (o *oldTasks) run(ctx context.Context, q *agentv1.StartOldTaskRequest) ([]b
 	defer func() { _ = c.Close() }()
 	name, panel := q.GetFrom().GetUser(), o.old.panel
 	at := oldserver.Beside(q.GetOldAddress(), c.Address())
+	return o.runOn(ctx, inTurn{c, o.restartOf(q.GetFrom().GetServer().GetId())}, panel, name, at, q)
+}
+
+// inTurn has only one command at a time restart something on an old server. Several accounts are switched over at once.
+type inTurn struct {
+	oldserver.Runner
+	mu *sync.Mutex
+}
+
+func (t inTurn) Run(ctx context.Context, c oldserver.Command, in io.Reader, out io.Writer) error {
+	if c.Plain {
+		t.mu.Lock()
+		defer t.mu.Unlock()
+	}
+	return t.Runner.Run(ctx, c, in, out)
+}
+
+func (o *oldTasks) restartOf(server string) *sync.Mutex {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.restarts == nil {
+		o.restarts = map[string]*sync.Mutex{}
+	}
+	if o.restarts[server] == nil {
+		o.restarts[server] = &sync.Mutex{}
+	}
+	return o.restarts[server]
+}
+
+func (o *oldTasks) runOn(ctx context.Context, c oldserver.Runner, panel oldserver.Panel, name string, at netip.Addr, q *agentv1.StartOldTaskRequest) ([]byte, error) {
+	var err error
 	switch {
 	case q.GetReadZones() != nil:
 		var out OldZones
@@ -299,8 +332,11 @@ func (o *oldTasks) wait(ctx context.Context, is func() error) error {
 
 // ask asks the old web server for a page of a site, as a visitor would.
 func (o *oldTasks) ask(ctx context.Context, at netip.Addr, host, path string) (int, string, error) {
-	s := comparison.Server{HTTPS: net.JoinHostPort(at.String(), o.web[0]), HTTP: net.JoinHostPort(at.String(), o.web[1])}
-	resp, err := s.Get(ctx, host, path)
+	return o.askBy(ctx, at, host, path, comparison.Server.Get)
+}
+
+func (o *oldTasks) askBy(ctx context.Context, at netip.Addr, host, path string, get func(s comparison.Server, ctx context.Context, host, at string) (*http.Response, error)) (int, string, error) {
+	resp, err := get(comparison.Server{HTTPS: net.JoinHostPort(at.String(), o.web[0]), HTTP: net.JoinHostPort(at.String(), o.web[1])}, ctx, host, path)
 	if err != nil {
 		return 0, "", err
 	}
@@ -323,19 +359,31 @@ func (o *oldTasks) paused(ctx context.Context, at netip.Addr, hosts []string) er
 	return nil
 }
 
-// there reports whether visitors of all sites get to this server by way of the old one.
-func (o *oldTasks) there(ctx context.Context, at netip.Addr, hosts []string) error {
+// there reports whether visitors of all sites get to this server by way of the old one. A name without a certificate here
+// gets one once somebody asks for it, or not at all. Until then, those with encryption see an error of the old server, and
+// all others get here. Such names are returned: for them, the account's other sites do not stay closed.
+func (o *oldTasks) there(ctx context.Context, at netip.Addr, hosts []string) (without []string, err error) {
 	for _, h := range hosts {
 		question := randomHex(16)
 		want, err := o.here(ctx, h, question)
 		if err != nil {
-			return fmt.Errorf("this server's web server does not answer: %w", err)
+			return nil, fmt.Errorf("this server's web server does not answer: %w", err)
 		}
-		if _, body, err := o.ask(ctx, at, h, edgeapi.HerePath+"?"+edgeapi.HereQuestion+"="+question); err != nil || body != want {
-			return fmt.Errorf("the old server does not lead visitors of %s to this one", h)
+		path := edgeapi.HerePath + "?" + edgeapi.HereQuestion + "=" + question
+		status, body, err := o.ask(ctx, at, h, path)
+		if err == nil && body == want {
+			continue
 		}
+		// The old site would answer otherwise, and nobody may get to that.
+		if err == nil && status >= http.StatusInternalServerError && !strings.Contains(body, oldserver.PausedMark) {
+			if _, body, err := o.askBy(ctx, at, h, path, comparison.Server.GetPlain); err == nil && body == want {
+				without = append(without, h)
+				continue
+			}
+		}
+		return nil, fmt.Errorf("the old server does not lead visitors of %s to this one", h)
 	}
-	return nil
+	return without, nil
 }
 
 func (o *oldTasks) lead(ctx context.Context, c oldserver.Runner, name string, at netip.Addr, q *agentv1.StartOldTaskRequest) ([]byte, error) {
@@ -344,8 +392,12 @@ func (o *oldTasks) lead(ctx context.Context, c oldserver.Runner, name string, at
 		return nil, errors.New("this server's address is not valid")
 	}
 	var out oldserver.Led
+	var without []string
 	there := func(ctx context.Context) error {
-		return o.wait(ctx, func() error { return o.there(ctx, at, q.GetHosts()) })
+		return o.wait(ctx, func() (err error) {
+			without, err = o.there(ctx, at, q.GetHosts())
+			return err
+		})
 	}
 	here := oldserver.Here{Address: to, HTTPS: o.ports[0], HTTP: o.ports[1]}
 	closed, err := o.old.panel.Suspended(ctx, c, name)
@@ -372,6 +424,8 @@ func (o *oldTasks) lead(ctx context.Context, c oldserver.Runner, name string, at
 				return nil, ctx.Err()
 			}
 			out.Problems = append(out.Problems, "Visitors are not led on, and still see that the site is moving: "+sentences(oneLine(err)))
+		} else if len(without) > 0 {
+			out.Problems = append(out.Problems, "There is no certificate here yet for "+strings.Join(without, ", ")+". Until it comes, whoever asks for that with https:// by way of the old server sees an error.")
 		}
 	}
 	led, problems, err := o.old.panel.LeadMail(ctx, c, q.GetLead().GetMailDomains(), to)
