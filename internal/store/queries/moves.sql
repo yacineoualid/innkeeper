@@ -111,10 +111,11 @@ RETURNING move_id;
 -- name: OpenComparisons :many
 -- Those that go on, and those that wait. Of a server that does not say that all sites are
 -- there, nothing is compared for a while. One whose data was still to come when the server
--- looked at it last ("Restoring", internal/agent/held.go) may not even have its PHP yet.
+-- looked at it last ("Restoring", internal/agent/held.go) may not even have its PHP yet, nor one that was
+-- suspended then, and is not any more.
 SELECT sqlc.embed(c), sqlc.embed(m), a.name AS project_name, (a.suspended_at IS NOT NULL)::boolean AS suspended,
     (SELECT count(*) FROM sites s LEFT JOIN node_objects o ON o.node_id = m.node_id AND o.kind = 'site' AND o.object_id = s.id AND NOT o.deleted
-        WHERE s.id = ANY (m.sites) AND s.removed_at IS NULL AND COALESCE(o.observed_generation < s.generation OR o.reason = 'Restoring', true))::integer AS sites_to_come
+        WHERE s.id = ANY (m.sites) AND s.removed_at IS NULL AND COALESCE(o.observed_generation < s.generation OR o.reason = 'Restoring' OR o.reason = 'Suspended' AND a.suspended_at IS NULL, true))::integer AS sites_to_come
 FROM move_comparisons c
 JOIN moves m ON m.id = c.move_id
 JOIN hosting_accounts a ON a.id = m.account_id

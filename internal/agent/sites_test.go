@@ -322,6 +322,8 @@ type fakeWeb struct {
 	tools    []*webstack.Tools
 	err      error
 	logDir   string
+	// during is what happens while Apache gets its sites.
+	during func()
 	// relabelled are the homes whose files were labelled again.
 	relabelled []string
 	// webmail is what it was last given to serve.
@@ -339,6 +341,9 @@ func (f *fakeWeb) Ensure(_ context.Context, versions []string) error {
 func (f *fakeWeb) Sync(_ context.Context, sites []webstack.Site, tools *webstack.Tools, webmail ...webstack.Webmail) error {
 	f.tools, f.webmail = append(f.tools, tools), webmail
 	f.synced = append(f.synced, sites)
+	if f.during != nil {
+		f.during()
+	}
 	return f.err
 }
 
