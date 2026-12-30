@@ -50,7 +50,7 @@ Sizes as before: **S** is about one pull request, **M** two or three, **L** four
 
 ### 1. What has to be proven first (M)
 
-It builds nothing. It measures, on two servers that are really apart, and ends in a decision record.
+It builds nothing. It measures, on two servers that are really apart, and ends in a decision record: [ADR-0073](adr/0073-moving-without-a-break.md). The lab has said yes to both numbers. The two rented servers still have to.
 
 - **A site changes its server under load.** This is the run that [ADR-0006](adr/0006-edge.md) still waits for: no request may fail, and none may wait longer than it is held.
 - **A database follows while people write into it.** MariaDB can follow [one database of another server](https://mariadb.com/kb/en/multi-source-replication/) beside its own work. For that, the other has to keep a [log of all changes](https://mariadb.com/kb/en/activating-the-binary-log/), which ours do not today. PostgreSQL can follow, too, but [leaves out](https://www.postgresql.org/docs/16/logical-replication-restrictions.html) counters, large objects and changes to tables. Beside that, we try the simple way: copy everything, then hold the visitors and copy only the tables that have changed. How large can a database be for that, if nobody is to wait longer than five seconds?
@@ -85,7 +85,7 @@ Enhance [has this](https://enhance.com/docs/server-management/disaster-recovery.
 
 ### 5. Backups every hour, and on a server of one's own (M)
 
-- A plan says how often: every night, every six hours, or every hour. Whatever has not changed takes no time.
+- A plan says how often: every night, every six hours, or every hour. A project takes a second or two each time, and [does not stop for it](adr/0073-moving-without-a-break.md#backups-every-hour).
 - **A server for backups** (D7) joins as others do. It holds no projects, and nobody signs in there. It clears old backups away itself, by their age and not by their number. Otherwise, a thief [could make many new ones](https://restic.readthedocs.io/en/stable/060_forget.html#security-considerations-in-append-only-mode) until the good ones are gone.
 - Once a week, Innkeeper puts one project back somewhere for a try, and says whether it is whole.
 
@@ -108,7 +108,7 @@ Enhance [has this](https://enhance.com/docs/server-management/disaster-recovery.
 
 ### 8. Without a failed request (L)
 
-- The databases follow as slice 1 has shown, so that the pause is five seconds at most. That is what the exit asks for.
+- The databases follow [as slice 1 has shown](adr/0073-moving-without-a-break.md#a-database-moves), so that the pause is five seconds at most. Servers get ready for that in the night after a second one has joined. That is what the exit asks for.
 - If a project writes faster than the copy can follow, Innkeeper says so and does not try. A person can choose an hour at night, and a page that says *One moment*.
 - Open connections, such as those of a chat, are ended in order, so that the browser opens them anew.
 - The check: a shop is ordered from without a break, and moved a hundred times. Each order is there once.

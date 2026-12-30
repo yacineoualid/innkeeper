@@ -14,6 +14,10 @@
 # Usage: ./run.sh [hosts]        (default 1000)
 #        KEEP=1 ./run.sh [hosts]  keeps the logs and certificates
 #        SOAK=30m ./run.sh        a longer soak (default 5m)
+#        ORIGIN_B=10.0.0.2:9002 ONLY=cutover ./run.sh 10
+#                                 only the cutover, to an origin on another
+#                                 server, where bin/origin -listen :9002
+#                                 -name B -delay 20ms runs
 set -euo pipefail
 
 hosts=${1:-1000}
@@ -102,8 +106,10 @@ curl --noproxy '*' -fsS --cacert "$work/ca.pem" -o "$work/acme-root.pem" https:/
 # Two origins standing in for two servers; each request takes 20 ms.
 "$bin/origin" -listen 127.0.0.1:9001 -name A -delay 20ms >"$work/origin-a.log" 2>&1 &
 pids+=($!)
-"$bin/origin" -listen 127.0.0.1:9002 -name B -delay 20ms >"$work/origin-b.log" 2>&1 &
-pids+=($!)
+if [ -z "${ORIGIN_B:-}" ]; then
+	"$bin/origin" -listen 127.0.0.1:9002 -name B -delay 20ms >"$work/origin-b.log" 2>&1 &
+	pids+=($!)
+fi
 
 # routes FIRST: the routes of hosts FIRST to hosts-1, all on origin A.
 routes() {
@@ -140,6 +146,14 @@ load() { "$bin/load" "$1" -root "$work/acme-root.pem" "${@:2}"; }
 echo "# Edge spike results"
 echo
 echo "$(date -u +%Y-%m-%dT%H:%MZ), $(nproc) CPUs, $(uname -sr), $hosts hosts"
+
+if [ "${ONLY:-}" = cutover ]; then
+	log "Cutover of one site from A to B under load, B at ${ORIGIN_B:-127.0.0.1:9002}"
+	start_edge "$work/storage" -acme-rate 100000
+	load cutover -c 32 -d 20s -b "${ORIGIN_B:-127.0.0.1:9002}"
+	stop_edge
+	exit 0
+fi
 
 log "CertMagic's default ACME throttle"
 start_edge "$work/storage-throttle"
