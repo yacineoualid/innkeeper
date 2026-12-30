@@ -25,12 +25,15 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/access"
 	"github.com/yacineoualid/innkeeper/internal/billing"
 	"github.com/yacineoualid/innkeeper/internal/customers"
+	"github.com/yacineoualid/innkeeper/internal/domains"
 	"github.com/yacineoualid/innkeeper/internal/hosting/suspend"
 	"github.com/yacineoualid/innkeeper/internal/ledger/ledgertest"
 	"github.com/yacineoualid/innkeeper/internal/migrate/whmcs"
 	"github.com/yacineoualid/innkeeper/internal/migrate/whmcstest"
+	"github.com/yacineoualid/innkeeper/internal/registrar"
 	"github.com/yacineoualid/innkeeper/internal/resellers"
 	"github.com/yacineoualid/innkeeper/internal/sales"
+	"github.com/yacineoualid/innkeeper/internal/sales/form"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
 
@@ -52,6 +55,8 @@ func moves(t *testing.T) *harness {
 		Tell:   func(context.Context, pgx.Tx, *db.Queries, string, string) (bool, error) { return true, nil },
 	}, log)
 	h.s.cfg.Sales, h.s.cfg.Billing, h.s.cfg.Suspend = h.sales, h.billing, stop
+	h.s.cfg.Domains = h
+	h.accounts, h.silent = map[string]time.Time{}, map[string]error{}
 	h.s.cfg.Move = customers.New(h.st, customers.Config{Now: clock, ProjectChanged: nothing}, log).Move
 	return h
 }
@@ -158,8 +163,8 @@ func TestAllCome(t *testing.T) {
 	h.code("go on with WHMCS", err, connect.CodeFailedPrecondition, "take them back first")
 }
 
-// decides answers what is open of a host's things, so that most clients can come: whoever hosts for others gets a plan for it, and domains stay
-// where they are.
+// decides answers what is open of a host's things, so that most clients can come: whoever hosts for others gets a plan for it, and domains are
+// in the host's account.
 func (h *harness) decides(host *whmcstest.Host) {
 	h.t.Helper()
 	reselling := h.one(`INSERT INTO reseller_plans (name, largest_id, created_at, updated_at) SELECT 'Resellers', id, now(), now() FROM plans LIMIT 1 RETURNING id`)
@@ -170,7 +175,9 @@ func (h *harness) decides(host *whmcstest.Host) {
 		}
 	}
 	for _, d := range host.Domains {
-		a.Things["domain:"+number(int64(d.ID))] = ThingAnswer{Behind: true}
+		if d.Status == "Active" {
+			h.has(d.Name, d.Ends, d.Ends)
+		}
 	}
 	for _, s := range host.Services {
 		if p := host.Products[s.Product-1]; p.Kind == resellerAccount {
@@ -211,18 +218,29 @@ func TestTheirYear(t *testing.T) {
 		h.ok("a day", h.billing.Round(h.t.Context()))
 	}
 	ledgertest.Check(t, h.st.Pool(), "after a year")
-	bills := 0
+	// A domain is billed earlier than other things, on a bill of its own if need be: what begins after that year does not count, and each bill can
+	// be a cent more or less.
+	last, bills, registered := today.AddDate(1, 0, 0), 0, 0
 	for _, m := range h.movers(oldbillingv1.OldMoverState_OLD_MOVER_STATE_HERE) {
-		got := h.number(`SELECT coalesce(sum(gross), 0)::integer FROM invoices WHERE kind = 'invoice' AND number IS NOT NULL AND customer_id = $1`, uuid.MustParse(m.GetCustomerId()))
-		if want := says[int64(m.GetNumber())]; whmcs.Amount(got*100) != want { //nolint:gosec // a small number
-			t.Errorf("client %d was billed %d.%02d, and the try has said %s", m.GetNumber(), got/100, got%100, want)
+		customer := uuid.MustParse(m.GetCustomerId())
+		got := h.number(`SELECT coalesce(sum(gross), 0)::integer FROM invoices WHERE kind = 'invoice' AND number IS NOT NULL AND customer_id = $1`, customer)
+		cents := 0
+		if n := h.number(`SELECT count(*) FROM domains WHERE customer_id = $1`, customer); n > 0 {
+			registered += n
+			got = h.number(`SELECT coalesce(sum(round(l.net * (1 + x.rate / 10000.0))), 0)::integer FROM invoices i JOIN invoice_lines l ON l.invoice_id = i.id JOIN invoice_taxes x ON x.invoice_id = i.id AND x.position = l.tax_position
+				WHERE i.kind = 'invoice' AND i.customer_id = $1 AND (l.period_from IS NULL OR l.period_from <= $2)`, customer, last)
+			cents = h.number(`SELECT count(*) FROM invoices i JOIN invoice_lines l ON l.invoice_id = i.id WHERE i.kind = 'invoice' AND i.customer_id = $1`, customer)
+		}
+		want := int(says[int64(m.GetNumber())] / 100) //nolint:gosec // a small number
+		if got > want+cents || got < want-cents {
+			t.Errorf("client %d was billed %d.%02d, and the try has said %d.%02d", m.GetNumber(), got/100, got%100, want/100, want%100)
 		}
 		if got > 0 {
 			bills++
 		}
 	}
-	if bills < 8 {
-		t.Errorf("only %d of them got bills", bills)
+	if bills < 8 || registered < 5 {
+		t.Errorf("only %d of them got bills, and %d have domains", bills, registered)
 	}
 }
 
@@ -243,6 +261,7 @@ func one(t *testing.T, change func(*whmcstest.Host)) (h *harness, project, progr
 	node := h.one(`INSERT INTO nodes (id, name, roles, enrolled_at, cert_serial, cert_expires_at, facts) VALUES (gen_random_uuid(), 'n', '{web}', now(), 's', now(), '{}') RETURNING id`)
 	h.one(`INSERT INTO plans (name, created_at, updated_at) VALUES ($1, now(), now()) RETURNING id`, host.Products[0].Plan)
 	project = h.one(`INSERT INTO hosting_accounts (name, uid, node_id, cpu_percent, memory_bytes, processes, created_at, updated_at) VALUES ('shoes', 100001, $1, 100, 1, 1, now(), now()) RETURNING id`, node)
+	h.exec(`INSERT INTO project_limits (account_id, kind, most) VALUES ($1, 'sites', 3), ($1, 'cpu', 100), ($1, 'memory', 1), ($1, 'processes', 1)`, project)
 	program = h.one(`INSERT INTO users (email, name, webauthn_handle, program) VALUES ('w@program.invalid', 'WHMCS', 'w', true) RETURNING id`)
 	h.exec(`INSERT INTO programs (id, may, created_at) VALUES ($1, '{}', now())`, program)
 	h.exec(`INSERT INTO elsewhere_services (project_id, program_id, number, client_number, created_at) VALUES ($1, $2, '1', '1', '2026-01-05')`, project, program)
@@ -313,7 +332,6 @@ func TestOneComes(t *testing.T) {
 	h.exec(`INSERT INTO elsewhere_clients (program_id, number, customer_id, email, created_at) VALUES ($1, '1', $2, 'john@shoes.example', now())`, program, john)
 	h.exec(`UPDATE hosting_accounts SET customer_id = $1, suspended_at = now(), suspended_for = 'Pay first' WHERE id = $2`, john, project)
 	h.exec(`INSERT INTO suspensions (account_id, kind, at, reason) VALUES ($1, 'elsewhere', now(), 'Pay first')`, project)
-	h.exec(`INSERT INTO project_limits (account_id, kind, most) VALUES ($1, 'sites', 3), ($1, 'cpu', 100), ($1, 'memory', 1), ($1, 'processes', 1)`, project)
 	was := h.all()
 
 	h.comes(1)
@@ -580,6 +598,12 @@ func TestTheDay(t *testing.T) {
 		t.Errorf("%v", d)
 	}
 	h.ok("say it twice", stop(false))
+	was := h.text(`SELECT encode(book, 'base64') FROM old_billings`)
+	h.upload(h.dump(usual(3, 5))) // while it goes on, there are no old bills
+	if n := h.number(`SELECT count(*) FROM old_bills`); n != 0 {
+		t.Errorf("there are %d old bills", n)
+	}
+	h.exec(`UPDATE old_billings SET book = decode($1, 'base64'), read_at = read_at + interval '1 second', sent_at = $2`, was, h.now.Add(-time.Hour))
 	h.ok("stop it", stop(true))
 	if got := needs(h.day()); got != "KNOWN LAST" {
 		t.Errorf("it needs %s", got)
@@ -723,4 +747,38 @@ func TestPlanIsGone(t *testing.T) {
 	if n := h.number(`SELECT count(*) FROM project_limits l JOIN hosting_accounts a ON a.id = l.account_id WHERE a.plan_id IS NULL AND l.kind = 'sites' AND l.most = 7`); n != 1 {
 		t.Error("the project has other limits now")
 	}
+}
+
+// AskFor and HandOver are a registrar who has what h.accounts says, and is silent about what h.silent has.
+func (h *harness) AskFor(_ context.Context, seller uuid.UUID, name string) (domains.There, error) {
+	if err := h.silent[name]; err != nil {
+		return domains.There{}, err
+	}
+	end, ok := h.accounts[name]
+	if !ok || seller != h.seller {
+		return domains.There{}, domains.ErrNotThere
+	}
+	return domains.There{Domain: registrar.Domain{Name: name, State: registrar.StateActive, Ends: end}, Registrar: h.registrar, Holder: []byte("{}")}, nil
+}
+
+func (h *harness) HandOver(ctx context.Context, _ pgx.Tx, q *db.Queries, _ form.Caller, customer, contract uuid.UUID, there domains.There, now time.Time) (uuid.UUID, error) {
+	d, err := q.InsertGivenDomain(ctx, db.InsertGivenDomainParams{Name: there.Name, CustomerID: customer, SubscriptionID: contract, RegistrarID: there.Registrar, Holder: there.Holder, NameServers: []string{}, RegisteredAt: &now, EndsAt: &there.Ends, Now: now})
+	if err != nil {
+		return uuid.Nil, err
+	}
+	return d.ID, q.DropUnsold(ctx, there.Name)
+}
+
+// has has a domain be in the host's account until a day, by the list and by the registrar itself.
+func (h *harness) has(name string, listed, ends time.Time) {
+	h.t.Helper()
+	if h.registrar == uuid.Nil {
+		h.registrar = h.one(`INSERT INTO registrars (seller_id, kind, account_id, trial, username, secret_sealed, currency, balance, checked_at, connected_at) VALUES ($1, 'openprovider', '1', false, 'x', 'x', 'EUR', 0, now(), now()) RETURNING id`, h.seller)
+		for _, ending := range []string{"example", "com", "de", "net"} {
+			p := h.one(`INSERT INTO products (seller_id, name, kind, shelf, created_at, updated_at) VALUES ($1, '.' || $2::text, 'domain', 'on_request', now(), now()) RETURNING id`, h.seller, ending)
+			h.exec(`INSERT INTO domain_endings (name, product_id, registrar_id, place, looked_at) VALUES ($1, $2, $3, 1, now())`, ending, p, h.registrar)
+		}
+	}
+	h.exec(`INSERT INTO unsold_domains (registrar_id, name, ends_at, found_at) VALUES ($1, $2, $3, now()) ON CONFLICT (registrar_id, name) DO UPDATE SET ends_at = $3`, h.registrar, name, listed)
+	h.accounts[name] = ends
 }

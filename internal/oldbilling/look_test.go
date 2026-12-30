@@ -38,7 +38,7 @@ func readHost(t testing.TB, h *whmcstest.Host) (*whmcs.Book, *whmcs.Findings) {
 // hereAs is an Innkeeper that has a project for each service and each domain at a registrar, and takes the taxes that
 // WHMCS takes: 19 percent in Germany, 20 in France, and none elsewhere.
 func hereAs(h *whmcstest.Host) Here {
-	out := Here{Domains: map[string]uuid.UUID{}, Accounts: map[string]time.Time{}, Endings: map[string]bool{"com": true, "de": true, "net": true}, Lead: 14}
+	out := Here{Domains: map[string]uuid.UUID{}, Accounts: map[string]time.Time{}, Endings: map[string]uuid.UUID{"com": id(41), "de": id(42), "net": id(43)}, Lead: 14}
 	for _, s := range h.Services {
 		out.Projects = append(out.Projects, Project{ID: uuid.New(), Name: s.User, Domains: []string{s.Domain}})
 	}
@@ -415,17 +415,25 @@ func TestWhatBecomes(t *testing.T) {
 		}, "comes: They become a new customer.; domain decide: They have paid until 5 January 2028, and at the registrar it ends on 5 January 2027. Renew it there first.", "0.00"},
 		"a domain that was renewed for longer": {func(b *whmcs.Book, h *Here, _ *Answers) {
 			b.Services, b.Domains, h.Accounts["shoes.example"] = nil, domain(next), next.AddDate(2, 0, 0)
-		}, "comes: They become a new customer.; domain comes: They have paid until 5 January 2027, and at the registrar it goes on until 5 January 2029.", "17.85"},
+		}, "comes: They become a new customer.; domain changed: They have paid until 5 January 2027, and at the registrar it goes on until 5 January 2029. Here it is billed from then on.", "0.00"},
 		"a domain with some days between": {func(b *whmcs.Book, h *Here, _ *Answers) {
-			b.Services, b.Domains, h.Accounts["shoes.example"] = nil, domain(next), next.AddDate(0, 0, -60)
+			b.Services, b.Domains, h.Accounts["shoes.example"] = nil, domain(next), next.AddDate(0, 0, -5)
 		}, "comes: They become a new customer.; domain comes: ", "17.85"},
+		"a domain whose next year is billed": {func(b *whmcs.Book, h *Here, _ *Answers) {
+			b.Services, b.Domains, h.Accounts["shoes.example"] = nil, domain(next), next.AddDate(0, 0, 9)
+			b.Invoices[1] = &whmcs.Invoice{ID: 1, Client: 1, Status: "Unpaid", Total: 178_500, Lines: []whmcs.Line{{Kind: "Domain", For: 4, Amount: 150_000, Due: next}}}
+		}, "comes: They become a new customer.; domain comes: ", "0.00"},
+		"a domain that costs nothing": {func(b *whmcs.Book, h *Here, _ *Answers) {
+			b.Services, b.Domains, h.Accounts["shoes.example"] = nil, domain(next), next
+			b.Domains[0].Amount = 0
+		}, "comes: They become a new customer.; domain comes: It costs nothing, and gets no bill.", "0.00"},
 		"whole yen": {func(b *whmcs.Book, _ *Here, _ *Answers) { b.Clients[1].Currency, b.Services[0].Amount = 2, 1_000_000 }, "comes: They become a new customer.; service comes: It goes with the project shoes.", "1428.00"},
 	} {
 		b, f := small()
 		h := Here{
 			Customers: []Customer{{ID: id(1), Name: "John"}, {ID: id(2), Name: "Mary"}}, Plans: []Plan{{ID: id(11), Name: "Starter"}, {ID: id(12), Name: "Large"}},
 			Projects: []Project{{ID: id(31), Name: "shoes", Domains: []string{"shoes.example"}}},
-			Clients:  map[string]uuid.UUID{}, Services: map[string]uuid.UUID{}, Domains: map[string]uuid.UUID{}, Accounts: map[string]time.Time{}, Endings: map[string]bool{"example": true}, Tax: german, Lead: 14,
+			Clients:  map[string]uuid.UUID{}, Services: map[string]uuid.UUID{}, Domains: map[string]uuid.UUID{}, Accounts: map[string]time.Time{}, Endings: map[string]uuid.UUID{"example": id(41)}, Tax: german, Lead: 14,
 		}
 		a := Answers{}
 		c.change(b, &h, &a)

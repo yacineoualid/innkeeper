@@ -4,9 +4,12 @@ package oldbilling
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
+	"io"
 	"log/slog"
 	"maps"
 	"math/rand"
@@ -43,6 +46,10 @@ type harness struct {
 	// Only in a harness of moves.
 	sales   *sales.Service
 	billing *billing.Service
+	// The host's account at a registrar: until when each domain is registered, and for which it does not answer.
+	registrar uuid.UUID
+	accounts  map[string]time.Time
+	silent    map[string]error
 }
 
 func newHarness(t *testing.T) *harness {
@@ -50,13 +57,16 @@ func newHarness(t *testing.T) *harness {
 	h := &harness{t: t, st: storetest.New(t), now: time.Date(2026, 12, 29, 10, 0, 0, 0, time.UTC), dir: filepath.Join(t.TempDir(), "arrivals")}
 	h.s = New(h.st, Config{
 		Dir: h.dir, Now: func() time.Time { return h.now },
-		Read: func(_ context.Context, name string) ([]byte, error) {
+		Read: func(_ context.Context, name string, bills bool) (What, error) {
 			var out bytes.Buffer
-			err := Read(name, &out)
-			if err != nil && !errors.Is(err, os.ErrNotExist) {
-				err = unreadable{err.Error()}
+			err := Read(name, bills, &out)
+			if errors.Is(err, os.ErrNotExist) {
+				return What{}, err
 			}
-			return out.Bytes(), err
+			if err != nil {
+				return What{}, unreadable{err.Error()}
+			}
+			return parted(out.Bytes())
 		},
 	}, slog.New(slog.DiscardHandler))
 	h.exec(`UPDATE installation SET profile = 'commercial_shared', setup_finished_at = now()`)
@@ -545,38 +555,63 @@ func TestReadApart(t *testing.T) {
 	dir := t.TempDir()
 	good, bad := filepath.Join(dir, "good"), filepath.Join(dir, "bad")
 	var out bytes.Buffer
-	if err := usual(5, 40).Write(&out, whmcstest.PHPMyAdmin); err != nil {
+	host := usual(5, 40)
+	if err := host.Write(&out, whmcstest.PHPMyAdmin); err != nil {
 		t.Fatal(err)
 	}
 	if err := errors.Join(os.WriteFile(good, out.Bytes(), 0o600), os.WriteFile(bad, []byte("CREATE TABLE a (b int); INSERT INTO a VALUES (x"), 0o600)); err != nil {
 		t.Fatal(err)
 	}
-	kept, err := ReadApart(t.Context(), good)
+	read, err := ReadApart(t.Context(), good, true)
 	if err != nil {
 		t.Fatal(err)
 	}
-	k, err := unpack(kept)
+	k, err := unpack(read.Kept)
 	if err != nil || len(k.Book.Clients) != 40 || len(k.Book.Invoices) != 0 || !k.Findings.Known || len(k.Book.Renewing) == 0 {
 		t.Errorf("it read %+v, %v", k, err)
 	}
+	// The old bills come only if somebody asks for them.
+	count := func(packed []byte) (n int) {
+		z, err := gzip.NewReader(bytes.NewReader(packed))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for in := json.NewDecoder(z); ; n++ {
+			var b whmcs.OldBill
+			if err := in.Decode(&b); errors.Is(err, io.EOF) {
+				return n
+			} else if err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	without, err := ReadApart(t.Context(), good, false)
+	if err != nil || count(without.Bills) != 0 || count(read.Bills) != len(host.Invoices) {
+		t.Errorf("there are %d old bills, and %d if nobody asks, %v", count(read.Bills), count(without.Bills), err)
+	}
+	for name, all := range map[string][]byte{"nothing": nil, "half of it": append([]byte{0, 0, 0, 0, 0, 0, 0, 9}, 1, 2), "too much": append([]byte{0, 0, 0, 0, 4, 0, 0, 1}, make([]byte, mostKept+1)...)} {
+		if _, err := parted(all); err == nil {
+			t.Errorf("%s is taken for whole", name)
+		}
+	}
 	var u unreadable
-	if _, err = ReadApart(t.Context(), bad); !errors.As(err, &u) || !strings.HasPrefix(u.why, "not a dump of a database") {
+	if _, err = ReadApart(t.Context(), bad, false); !errors.As(err, &u) || !strings.HasPrefix(u.why, "not a dump of a database") {
 		t.Errorf("a damaged one: %v", err)
 	}
-	if _, err = ReadApart(t.Context(), filepath.Join(dir, "none")); err == nil || !strings.Contains(err.Error(), "no such file") {
+	if _, err = ReadApart(t.Context(), filepath.Join(dir, "none"), false); err == nil || !strings.Contains(err.Error(), "no such file") {
 		t.Errorf("one that is not there: %v", err)
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, err = ReadApart(ctx, good); err == nil {
+	if _, err = ReadApart(ctx, good, false); err == nil {
 		t.Error("it is read although everything ends")
 	}
 }
 
 // TestMain is the control plane's command, too, for whoever starts this program with it.
 func TestMain(m *testing.M) {
-	if len(os.Args) == 3 && os.Args[1] == ReadCommand {
-		os.Exit(ReadHere(os.Args[2], os.Stdout, os.Stderr))
+	if len(os.Args) >= 3 && os.Args[1] == ReadCommand {
+		os.Exit(ReadHere(os.Args[2], len(os.Args) == 4 && os.Args[3] == WithBills, os.Stdout, os.Stderr))
 	}
 	os.Exit(m.Run())
 }

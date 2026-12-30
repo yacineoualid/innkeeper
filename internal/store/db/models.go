@@ -1438,6 +1438,23 @@ type NoticeChoice struct {
 	Wanted         bool
 }
 
+type OldBill struct {
+	SellerID uuid.UUID
+	ID       int64
+	Client   int64
+	Number   string
+	IssuedOn time.Time
+	DueOn    *time.Time
+	PaidOn   *time.Time
+	Status   string
+	Currency string
+	Net      int64
+	Tax      int64
+	Total    int64
+	Credit   int64
+	Lines    []byte
+}
+
 type OldBilling struct {
 	SellerID      uuid.UUID
 	Program       string
@@ -1468,6 +1485,7 @@ type OldClient struct {
 	CameAt       *time.Time
 	MadeCustomer bool
 	MadeBuyer    bool
+	Soon         *time.Time
 }
 
 type OldMove struct {
@@ -1485,6 +1503,9 @@ type OldMoved struct {
 	SubscriptionID *uuid.UUID
 	InvoiceID      *uuid.UUID
 	Was            []byte
+	Name           string
+	Waits          string
+	TriedAt        *time.Time
 }
 
 type OldProduct struct {

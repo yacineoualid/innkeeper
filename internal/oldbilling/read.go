@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -28,10 +29,13 @@ type Kept struct {
 const (
 	// ReadCommand is the command of the control plane that reads a dump, in a process of its own.
 	ReadCommand = "read-old-billing"
+	// WithBills has it return the old bills, too.
+	WithBills = "with-bills"
 	// mostUnpacked is how much of a dump is read at most, unpacked.
 	mostUnpacked = 64 << 30
-	// mostKept is what can be kept of it, compressed.
-	mostKept = 64 << 20
+	// mostKept is what can be kept of it, compressed, and mostBills that of the old bills.
+	mostKept  = 64 << 20
+	mostBills = 256 << 20
 	// The process that reads has this much memory and time.
 	readMemory  = 2 << 30
 	readSeconds = 20 * 60
@@ -40,8 +44,9 @@ const (
 // errOversize says that a dump unpacks to more than anybody has.
 var errOversize = errors.New("the dump unpacks to more than 64 GB")
 
-// Read reads the dump of a database, and writes what is kept of it, compressed.
-func Read(name string, out io.Writer) error {
+// Read reads the dump of a database, and writes what is kept of it, compressed: how long that is in eight bytes, a Kept, and, with bills,
+// the old bills for people to read, one after the other.
+func Read(name string, bills bool, out io.Writer) error {
 	in, err := whmcs.Open(name)
 	if err != nil {
 		return err
@@ -52,12 +57,50 @@ func Read(name string, out io.Writer) error {
 		return err
 	}
 	f := b.Find()
+	var old []whmcs.OldBill
+	if bills {
+		old = b.OldBills()
+	}
 	b.Settle(f)
-	z := gzip.NewWriter(out)
+	var kept bytes.Buffer
+	z := gzip.NewWriter(&kept)
 	if err := json.NewEncoder(z).Encode(Kept{b, f}); err != nil {
 		return err
 	}
+	if err := z.Close(); err != nil {
+		return err
+	}
+	if err := binary.Write(out, binary.BigEndian, uint64(kept.Len())); err != nil { //nolint:gosec // never negative
+		return err
+	}
+	if _, err := out.Write(kept.Bytes()); err != nil {
+		return err
+	}
+	z.Reset(out)
+	to := json.NewEncoder(z)
+	for _, x := range old {
+		if err := to.Encode(x); err != nil {
+			return err
+		}
+	}
 	return z.Close()
+}
+
+// What is what Read has written.
+type What struct {
+	// Kept is a Kept, and Bills are the old bills, both compressed.
+	Kept, Bills []byte
+}
+
+func parted(all []byte) (What, error) {
+	if len(all) < 8 || uint64(len(all)-8) < binary.BigEndian.Uint64(all) { //nolint:gosec // never negative
+		return What{}, errors.New("what was read of a dump is not whole")
+	}
+	n := binary.BigEndian.Uint64(all)
+	if n > mostKept {
+		return What{}, unreadable{"what is in this database is more than Innkeeper can keep"}
+	}
+	return What{Kept: all[8 : 8+n], Bills: all[8+n:]}, nil
 }
 
 // bounded is an io.LimitedReader that says when it is over.
@@ -80,14 +123,14 @@ func (b *bounded) Read(p []byte) (int, error) {
 
 // ReadHere is what ReadCommand does: Read, with limits that hold for the whole process. Everybody who was a client
 // could write into the database, so whatever the dump does to this process, it does not do to the panel.
-func ReadHere(name string, stdout, stderr io.Writer) int {
+func ReadHere(name string, bills bool, stdout, stderr io.Writer) int {
 	for what, most := range map[int]uint64{syscall.RLIMIT_DATA: readMemory, syscall.RLIMIT_CPU: readSeconds, syscall.RLIMIT_CORE: 0, syscall.RLIMIT_FSIZE: 0} {
 		if err := syscall.Setrlimit(what, &syscall.Rlimit{Cur: most, Max: most}); err != nil {
 			fmt.Fprintln(stderr, "innkeeper-core: limit the process that reads:", err)
 			return 1
 		}
 	}
-	if err := Read(name, stdout); err != nil {
+	if err := Read(name, bills, stdout); err != nil {
 		if errors.Is(err, whmcs.ErrFormat) || errors.Is(err, whmcs.ErrTooLarge) || errors.Is(err, errOversize) {
 			fmt.Fprintln(stderr, err)
 			return codeUnreadable
@@ -107,43 +150,50 @@ type unreadable struct{ why string }
 func (u unreadable) Error() string { return u.why }
 
 // ReadApart has another process read a dump: this program itself, with ReadCommand.
-func ReadApart(ctx context.Context, name string) ([]byte, error) {
+func ReadApart(ctx context.Context, name string, bills bool) (What, error) {
 	self, err := os.Executable()
 	if err != nil {
-		return nil, err
+		return What{}, err
+	}
+	args := []string{ReadCommand, name}
+	if bills {
+		args = append(args, WithBills)
 	}
 	ctx, cancel := context.WithTimeout(ctx, (readSeconds+60)*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, self, ReadCommand, name) //nolint:gosec // our own program, with a name that we made
+	cmd := exec.CommandContext(ctx, self, args...) //nolint:gosec // our own program, with a name that we made
 	cmd.Env = []string{"GOMAXPROCS=1", "GOMEMLIMIT=1500MiB", "GOTRACEBACK=none"}
 	cmd.Dir = "/"
 	var said bytes.Buffer
 	cmd.Stderr = &tail{&said, 2000}
 	out, err := cmd.StdoutPipe()
 	if err != nil {
-		return nil, err
+		return What{}, err
 	}
 	if err := cmd.Start(); err != nil {
-		return nil, err
+		return What{}, err
 	}
-	kept, err := io.ReadAll(io.LimitReader(out, mostKept+1))
-	if len(kept) > mostKept {
+	kept, err := io.ReadAll(io.LimitReader(out, mostKept+mostBills+1))
+	if len(kept) > mostKept+mostBills {
 		cancel()
 		_ = cmd.Wait()
-		return nil, unreadable{"what is in this database is more than Innkeeper can keep"}
+		return What{}, unreadable{"what is in this database is more than Innkeeper can keep"}
 	}
 	if end := cmd.Wait(); end != nil {
 		var exit *exec.ExitError
 		if errors.As(end, &exit) && exit.ExitCode() == codeUnreadable {
-			return nil, unreadable{strings.TrimSpace(said.String())}
+			return What{}, unreadable{strings.TrimSpace(said.String())}
 		}
 		if ctx.Err() == nil && errors.As(end, &exit) {
 			// It had not enough memory or time, or a fault of ours.
-			return nil, errors.Join(unreadable{"this dump could not be read: it took too much memory or time. Take only the tables that the guide names"}, fmt.Errorf("%w: %s", end, said.String()))
+			return What{}, errors.Join(unreadable{"this dump could not be read: it took too much memory or time. Take only the tables that the guide names"}, fmt.Errorf("%w: %s", end, said.String()))
 		}
-		return nil, errors.Join(end, err)
+		return What{}, errors.Join(end, err)
 	}
-	return kept, err
+	if err != nil {
+		return What{}, err
+	}
+	return parted(kept)
 }
 
 // tail keeps the first bytes that are written, and drops the rest.

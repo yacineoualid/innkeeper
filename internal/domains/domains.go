@@ -73,7 +73,7 @@ type Hosting interface {
 	MayRegister(ctx context.Context, customer, project, site uuid.UUID, name string) error
 	MayHave(ctx context.Context, q *db.Queries, customer uuid.UUID, name string) error
 	MayBring(ctx context.Context, customer, project, site uuid.UUID, name string) error
-	HasZone(ctx context.Context, customer uuid.UUID, name string) (project *uuid.UUID, err error)
+	HasZone(ctx context.Context, q *db.Queries, customer uuid.UUID, name string) (project *uuid.UUID, err error)
 	LeadsNow(ctx context.Context, name string) (servers []string, here, signed bool, err error)
 	RecordsToBring(name string, records []*hostingv1.Record) ([]byte, error)
 	SiteTakesOver(ctx context.Context, tx pgx.Tx, q *db.Queries, zone uuid.UUID, brought []byte) error

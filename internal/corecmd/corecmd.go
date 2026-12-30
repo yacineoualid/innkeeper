@@ -171,9 +171,9 @@ type options struct {
 
 // Run runs innkeeper-core with args and returns the exit code.
 func Run(args []string, stdout, stderr io.Writer) int {
-	if len(args) == 2 && args[0] == oldbilling.ReadCommand {
+	if len(args) >= 2 && args[0] == oldbilling.ReadCommand {
 		// The control plane starts this for itself. It has no settings, and no database.
-		return oldbilling.ReadHere(args[1], stdout, stderr)
+		return oldbilling.ReadHere(args[1], slices.Contains(args[2:], oldbilling.WithBills), stdout, stderr)
 	}
 	sub := "serve"
 	if len(args) > 0 && slices.Contains([]string{"setup-url", "recovery-url", "join-token", "setup-answers", "backup-access", "recovery-kit", "guard", "restore", restoreStep, loadCopyCommand}, args[0]) {
@@ -771,7 +771,7 @@ func newServices(ctx context.Context, o options, st *store.Store, book *brands.B
 		shop: shopSvc, programs: programs.New(st, programs.Config{PublicURL: o.publicURL, Keyring: keyring, Tell: noticeSvc.TellOwners}, log),
 		elsewhere: elsewhere.New(st, elsewhere.Config{Brands: book, Hosting: hostingSvc, Move: customerSvc.Move}, log),
 		oldBilling: oldbilling.New(st, oldbilling.Config{
-			Dir: filepath.Join(stateDir(o), "arrivals"), Keyring: keyring, Sales: salesSvc, Billing: billingSvc, Move: customerSvc.Move, Suspend: hostingSvc.Suspend,
+			Dir: filepath.Join(stateDir(o), "arrivals"), Keyring: keyring, Sales: salesSvc, Billing: billingSvc, Move: customerSvc.Move, Suspend: hostingSvc.Suspend, Domains: domainSvc,
 		}, log),
 		hooks: hooks.New(st, hooks.Config{PublicURL: o.publicURL, Keyring: keyring, Tell: noticeSvc.TellOwners}, log),
 		jobs:  runner, nodes: nodeSvc, hosting: hostingSvc, backups: backupSvc, moves: moveSvc, setup: setupSvc, monitor: monitorSvc, firewall: firewallSvc, guard: guardSvc, quota: quotaSvc, updates: updateSvc,

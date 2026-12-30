@@ -46,8 +46,7 @@ func (s *Service) LeadsNow(ctx context.Context, name string) (servers []string, 
 
 // HasZone says in which project of a customer the DNS of a domain is. Nil for none, or if it is somebody
 // else's.
-func (s *Service) HasZone(ctx context.Context, customer uuid.UUID, name string) (*uuid.UUID, error) {
-	q := s.store.Queries()
+func (s *Service) HasZone(ctx context.Context, q *db.Queries, customer uuid.UUID, name string) (*uuid.UUID, error) {
 	z, err := q.ZoneNamed(ctx, name)
 	if store.IsNotFound(err) {
 		return nil, nil

@@ -64,6 +64,55 @@ func (b *Book) Settle(f *Findings) {
 	b.Settled, b.Invoices, b.Logged = true, nil, nil
 }
 
+// OldBill is a bill to read: what stood on it, and what became of it.
+type OldBill struct {
+	ID, Client      int64
+	Number          string // what stands on it, and its ID if it has none
+	Date, Due, Paid time.Time
+	Status          string // as WHMCS calls it
+	Currency        string
+	// Net is what it was for without taxes, and Total with them. Credit is how much of that was paid with credit.
+	Net, Tax, Total, Credit Amount
+	Lines                   []OldLine
+}
+
+// OldLine is a line of one.
+type OldLine struct {
+	Text   string `json:"text"`
+	Amount Amount `json:"amount"`
+}
+
+// OldBills are all bills that somebody has got, before Settle lets go of them.
+func (b *Book) OldBills() []OldBill {
+	var out []OldBill
+	for _, i := range b.bills() {
+		c := b.Clients[i.Client]
+		if i.Status == "Draft" || c == nil || i.Date.IsZero() {
+			continue
+		}
+		x := OldBill{
+			ID: i.ID, Client: i.Client, Number: i.name(), Date: i.Date, Due: i.Due, Paid: i.Paid, Status: i.Status, Currency: b.CurrencyOf(c),
+			Net: i.Subtotal, Tax: i.Tax.plus(i.Tax2), Total: i.Gross(), Credit: i.Credit, Lines: make([]OldLine, 0, len(i.Lines)),
+		}
+		if i.Status != "Paid" && i.Status != "Refunded" {
+			x.Paid = time.Time{}
+		}
+		for _, l := range i.Lines {
+			x.Lines = append(x.Lines, OldLine{l.Text, l.Amount})
+		}
+		out = append(out, x)
+	}
+	return out
+}
+
+// name is what stands on a bill, and its ID if it has no number.
+func (i *Invoice) name() string {
+	if i.Number == "" {
+		return strconv.FormatInt(i.ID, 10)
+	}
+	return i.Number
+}
+
 // Owing is a bill that is to be paid.
 type Owing struct {
 	ID, Client int64
@@ -82,11 +131,7 @@ func (b *Book) owing() []Owing {
 		if i.Status != "Unpaid" || i.ForOthers() || i.Open() == 0 {
 			continue
 		}
-		number := i.Number
-		if number == "" {
-			number = strconv.FormatInt(i.ID, 10)
-		}
-		out = append(out, Owing{ID: i.ID, Client: i.Client, Number: number, Date: i.Date, Due: i.Due, Open: i.Open(), Lines: i.Lines})
+		out = append(out, Owing{ID: i.ID, Client: i.Client, Number: i.name(), Date: i.Date, Due: i.Due, Open: i.Open(), Lines: i.Lines})
 	}
 	return out
 }

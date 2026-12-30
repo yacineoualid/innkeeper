@@ -20,6 +20,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/billing"
+	"github.com/yacineoualid/innkeeper/internal/domains"
 	"github.com/yacineoualid/innkeeper/internal/hosting/suspend"
 	"github.com/yacineoualid/innkeeper/internal/migrate/whmcs"
 	"github.com/yacineoualid/innkeeper/internal/money"
@@ -58,6 +59,10 @@ type mover struct {
 	subs      map[thing]uuid.UUID // what they have here, by what it is there
 	was       map[uuid.UUID]*wasProject
 	bills     map[int64]uuid.UUID // what is open, by the ID of the bill
+	// registered are their domains, as their registrars have just said, and silent why one did not say it, by the number that the
+	// domain has there.
+	registered map[string]domains.There
+	silent     map[int64]string
 	// owed and credit are what was on their account before.
 	owed, credit money.Amount
 }
@@ -97,11 +102,16 @@ func with(what string, err error) error {
 
 // carry has one client come, in one transaction.
 func (s *Service) carry(ctx context.Context, seller uuid.UUID, client int64) error {
+	registered, silent, err := s.askRegistrars(ctx, seller, client)
+	if err != nil {
+		return err
+	}
 	return s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		if err := form.KeepOpen(ctx, q); err != nil {
 			return err
 		}
-		m := &mover{s: s, tx: tx, q: q, now: s.now(), products: map[string]db.Product{}, subs: map[thing]uuid.UUID{}, was: map[uuid.UUID]*wasProject{}, bills: map[int64]uuid.UUID{}}
+		m := s.mover(tx, q)
+		m.registered, m.silent = registered, silent
 		var err error
 		if m.seller, err = q.GetSellerByID(ctx, seller); err != nil {
 			return err
@@ -135,6 +145,10 @@ func (s *Service) carry(ctx context.Context, seller uuid.UUID, client int64) err
 	})
 }
 
+func (s *Service) mover(tx pgx.Tx, q *db.Queries) *mover {
+	return &mover{s: s, tx: tx, q: q, now: s.now(), products: map[string]db.Product{}, subs: map[thing]uuid.UUID{}, was: map[uuid.UUID]*wasProject{}, bills: map[int64]uuid.UUID{}}
+}
+
 // look works out what becomes of the client now, and sees that nothing is left to decide.
 func (m *mover) look(ctx context.Context, read db.OldBilling) error {
 	kept, answers, _, err := m.s.kept(ctx, m.q, m.seller.ID)
@@ -153,6 +167,7 @@ func (m *mover) look(ctx context.Context, read db.OldBilling) error {
 		return err
 	}
 	m.book = kept.Book.Of(m.row.Client)
+	m.heard(&is, &answers)
 	r, err := Look(m.book, kept.Findings, is, answers)
 	if err != nil {
 		return err
@@ -187,8 +202,6 @@ func (c *Client) unready(kinds map[string]*Kind) string {
 			return cmp.Or(t.Domain, t.Name) + ": " + strings.TrimSuffix(t.Text, ".")
 		case k != nil && k.Word == Decide:
 			return k.Name + ": nobody has said yet what it becomes"
-		case t.What == "domain" && t.renewal != nil:
-			return t.Name + ": domains do not come along yet"
 		}
 	}
 	return ""
@@ -198,6 +211,9 @@ func (c *Client) unready(kinds map[string]*Kind) string {
 const kindBesides = ":besides"
 
 func (t *Thing) becomes() string {
+	if t.What == "domain" {
+		return "domain:" + t.product.String()
+	}
 	if t.besides {
 		return t.Kind + kindBesides
 	}
@@ -208,7 +224,11 @@ func (t *Thing) becomes() string {
 func (m *mover) goods(ctx context.Context) error {
 	need := map[string]ProductAnswer{}
 	for _, t := range m.c.Things {
-		if t.Word == Behind || t.Kind == "" {
+		if t.Word == Behind || t.there {
+			continue
+		}
+		if t.What == "domain" {
+			need[t.becomes()] = ProductAnswer{Product: &t.product}
 			continue
 		}
 		a := m.kinds[t.Kind].Answer
@@ -227,6 +247,9 @@ func (m *mover) goods(ctx context.Context) error {
 	for _, key := range all {
 		of, besides := strings.CutSuffix(key, kindBesides)
 		k, a := m.kinds[of], need[key]
+		if k == nil {
+			k = &Kind{Name: "The ending of a domain"} // it has a product already
+		}
 		var p db.Product
 		var err error
 		if a.Product != nil {
@@ -247,6 +270,9 @@ func (m *mover) goods(ctx context.Context) error {
 			return with(k.Name, err)
 		}
 		m.products[key] = p
+		if m.kinds[of] == nil {
+			continue
+		}
 		if err := m.q.SetOldProduct(ctx, db.SetOldProductParams{SellerID: m.seller.ID, Key: key, ProductID: p.ID}); err != nil {
 			return err
 		}
@@ -391,7 +417,7 @@ func (m *mover) contracts(ctx context.Context) error {
 		}
 	}
 	for _, t := range m.c.Things {
-		if t.Word == Behind || t.What == "domain" {
+		if t.Word == Behind || t.there {
 			continue
 		}
 		x, bills := paid[t]
@@ -410,6 +436,9 @@ func (m *mover) contracts(ctx context.Context) error {
 				p = period.Month
 			}
 			x = billing.Contract{Period: p, Price: price, TaxIncluded: true, From: p.Next(m.book.Day, m.book.Day.Day())}
+			if t.What == "domain" {
+				x.From = t.Next
+			}
 			if t.ends != nil {
 				x.From, x.Until = t.ends.AddDate(0, 0, 1), t.ends
 			}
@@ -419,6 +448,7 @@ func (m *mover) contracts(ctx context.Context) error {
 			Customer: m.org.ID, Product: p.ID, Price: x.Price, Period: x.Period, TaxIncluded: x.TaxIncluded, Since: t.Since, Next: x.From, Until: x.Until, Left: t.ends != nil, From: itsName,
 		}
 		switch {
+		case t.What == "domain":
 		case t.What == "item":
 			b.Called = t.Name
 		case t.Project != nil && p.Kind == "hosting":
@@ -433,6 +463,16 @@ func (m *mover) contracts(ctx context.Context) error {
 			return with(cmp.Or(b.Called, t.Domain, t.Name), err)
 		}
 		m.subs[t.key()] = id
+		if t.What != "domain" {
+			continue
+		}
+		there, ok := m.registered[t.Domain]
+		if !ok {
+			return errAgain
+		}
+		if _, err := m.s.cfg.Domains.HandOver(ctx, m.tx, m.q, m.by, m.org.ID, id, there, m.now); err != nil {
+			return with(t.Domain, err)
+		}
 	}
 	return nil
 }
@@ -608,7 +648,7 @@ func (m *mover) remember(ctx context.Context) error {
 		if !ok {
 			continue
 		}
-		p := db.InsertOldMovedParams{SellerID: m.seller.ID, Client: id, Kind: t.What, Number: number(t.Number), SubscriptionID: &sub}
+		p := db.InsertOldMovedParams{SellerID: m.seller.ID, Client: id, Kind: t.What, Number: number(t.Number), Name: t.Domain, SubscriptionID: &sub}
 		if t.Project != nil && t.Word != Behind {
 			var err error
 			if p.Was, err = json.Marshal(m.was[*t.Project]); err != nil {
@@ -616,6 +656,17 @@ func (m *mover) remember(ctx context.Context) error {
 			}
 		}
 		if err := m.q.InsertOldMoved(ctx, p); err != nil {
+			return err
+		}
+	}
+	for n, why := range m.silent {
+		name := ""
+		for _, d := range m.book.Domains {
+			if d.ID == n {
+				name = d.Name
+			}
+		}
+		if err := m.q.InsertOldMoved(ctx, db.InsertOldMovedParams{SellerID: m.seller.ID, Client: id, Kind: "domain", Number: number(n), Name: name, Waits: why, TriedAt: &m.now}); err != nil {
 			return err
 		}
 	}

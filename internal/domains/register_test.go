@@ -99,7 +99,7 @@ func (m *madeUpHost) MayBring(ctx context.Context, customer, project, site uuid.
 	return m.MayRegister(ctx, customer, project, site, name)
 }
 
-func (m *madeUpHost) HasZone(context.Context, uuid.UUID, string) (*uuid.UUID, error) {
+func (m *madeUpHost) HasZone(context.Context, *db.Queries, uuid.UUID, string) (*uuid.UUID, error) {
 	return m.has, nil
 }
 

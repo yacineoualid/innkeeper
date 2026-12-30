@@ -241,7 +241,7 @@ func (s *Service) LookAtMove(ctx context.Context, q *db.Queries, seller, custome
 		s.log.InfoContext(ctx, "nobody says where a domain leads that is to move here", "error", err)
 		return out, fault(NobodyKnows)
 	}
-	out.Project, err = s.cfg.Hosting.HasZone(ctx, customer, w.Name)
+	out.Project, err = s.cfg.Hosting.HasZone(ctx, s.store.Queries(), customer, w.Name)
 	return out, err
 }
 

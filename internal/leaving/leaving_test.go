@@ -5,6 +5,7 @@ package leaving
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"net/netip"
 	"os"
@@ -319,6 +320,12 @@ func TestMyData(t *testing.T) {
 	whole := h.one(`INSERT INTO tickets (number, thread, customer_id, topic, subject, since, language, created_at, changed_at) VALUES ('T-2', 'y', $1, 'other', 'All of it', now(), 'en', now(), now()) RETURNING id`, club)
 	h.exec(`INSERT INTO tickets (number, thread, customer_id, asked_by, topic, subject, state, since, language, created_at, changed_at, joined_into) VALUES ('T-3', 'z', $1, $2, 'other', 'Joined', 'closed', now(), 'en', now(), now(), $3)`, club, anna, whole)
 	h.exec(`INSERT INTO tickets (number, thread, customer_id, topic, subject, since, language, created_at, changed_at) VALUES ('T-4', 'a', $1, 'other', 'Of others', now(), 'en', now(), now())`, club)
+	// Each came from another billing program, with a bill.
+	h.exec(`INSERT INTO old_moves (seller_id) SELECT id FROM sellers`)
+	for n, customer := range []uuid.UUID{tulips, bikes} {
+		h.exec(`INSERT INTO old_clients (seller_id, client, state, asked_at, brand_id, customer_id, came_at) SELECT s.id, $1, 'here', now(), b.id, $2, now() FROM sellers s, brands b WHERE b.host IS NULL`, n+1, customer)
+		h.exec(`INSERT INTO old_bills (seller_id, id, client, number, issued_on, status, currency, net, tax, total, credit, lines) SELECT id, $1, $1, $2, now(), 'Paid', 'EUR', 100000, 19000, 119000, 0, '[]' FROM sellers`, n+1, fmt.Sprintf("R-%d", n+1))
+	}
 	read := func(ctx context.Context) (string, map[string][]map[string]any) {
 		t.Helper()
 		res, err := h.s.ReadMyData(ctx, nil)
@@ -336,6 +343,7 @@ func TestMyData(t *testing.T) {
 	file, kept := read(as)
 	if kept["account"][0]["email"] != "anna@example.org" || kept["sessions"][0]["ip_address"] != "192.0.2.7" || kept["roles"][0]["in"] != "Tulips" || kept["customers"][0]["name"] != "Tulips" || len(kept["reports"]) != 1 || len(kept["tickets"]) != 2 || kept["tickets"][1]["subject"] != "All of it" || len(kept["tickets"][0]["messages"].([]any)) != 2 || len(kept["what_you_wrote_in_tickets"]) != 1 ||
 		len(kept["questions_to_an_ai"]) != 2 || kept["questions_to_an_ai"][0]["kind"] != "draft" || kept["questions_to_an_ai"][1]["about"] != "Why is it slow?" ||
+		len(kept["bills_from_before"]) != 1 || kept["bills_from_before"][0]["number"] != "R-1" || kept["bills_from_before"][0]["total"] != 11.9 ||
 		len(kept["domains"]) != 2 || kept["domains"][0]["name"] != "roses.example" || kept["domains"][1]["name"] != "tulips.example" {
 		t.Errorf("Anna gets\n%s", file)
 	}

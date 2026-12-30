@@ -193,7 +193,7 @@ type Item struct {
 type Invoice struct {
 	ID, Client          int64
 	Number              string
-	Date, Due           time.Time
+	Date, Due, Paid     time.Time
 	Subtotal, Tax, Tax2 Amount
 	Credit, Total       Amount
 	Rate, Rate2         int64
@@ -716,7 +716,7 @@ func (r *reader) invoice() error {
 		return fmt.Errorf("%w: it has too many bills", ErrTooLarge)
 	}
 	i := &Invoice{
-		ID: r.number("id"), Client: r.number("userid"), Number: r.text("invoicenum"), Date: r.day("date"), Due: r.day("duedate"), Subtotal: r.amount("subtotal"), Tax: r.amount("tax"), Tax2: r.amount("tax2"),
+		ID: r.number("id"), Client: r.number("userid"), Number: r.text("invoicenum"), Date: r.day("date"), Due: r.day("duedate"), Paid: r.day("datepaid"), Subtotal: r.amount("subtotal"), Tax: r.amount("tax"), Tax2: r.amount("tax2"),
 		Credit: r.amount("credit"), Total: r.amount("total"), Rate: r.rate("taxrate"), Rate2: r.rate("taxrate2"), Status: r.known("status of a bill", "status", invoiceStatuses...), Gateway: r.word("paymentmethod"),
 	}
 	r.b.Invoices[i.ID] = i
