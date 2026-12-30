@@ -130,14 +130,27 @@ WantedBy=multi-user.target
 
 // apacheDropIn gives Apache the view as /home, so paths are the same for
 // Apache and for the accounts' PHP-FPM.
+//
+// Each of its processes has two log files open for every site. With the usual
+// limit of 1024 files, it ends at a reload once there are some 500 sites. On
+// Ubuntu, its start script sets a limit of its own, from a variable. And whatever
+// ends it, it starts again: all sites with PHP are behind it.
 const apacheDropIn = `# Written by innkeeper-agent (ADR-0017, ADR-0021).
 [Unit]
 Requires=` + ViewUnit + ` ` + FirewallUnit + `
 After=` + ViewUnit + ` ` + FirewallUnit + `
+StartLimitIntervalSec=0
 
 [Service]
 BindReadOnlyPaths=` + ViewPath + `:/home
+LimitNOFILE=` + apacheFiles + `
+Environment="APACHE_ULIMIT_MAX_FILES=ulimit -n ` + apacheFiles + `"
+Restart=on-failure
+RestartSec=2
 `
+
+// apacheFiles is how many files each of Apache's processes may have open.
+const apacheFiles = "65536"
 
 // firewallRules lets only the edge (and root) connect to Apache's port: an
 // account's process cannot go around the edge or claim to be a visitor.
