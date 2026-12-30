@@ -19,7 +19,7 @@ Innkeeper is an open-source hosting platform that replaces WHM, cPanel and WHMCS
 | `internal/store/` | PostgreSQL: `migrations/` (goose), `queries/` (SQL for sqlc), `db/` (generated, never edit), `storetest/` |
 | `docs/admin/`, `docs/security/` | Admin guides, `first-server.md` first; threat notes for sensitive areas |
 | `docs/alpha.md` | What people may count on now, what is missing, and what the beta will promise: update it when something arrives |
-| `web/` | pnpm workspace: `app` (the one web app: `/console`, `/panel`, `/store`), `e2e` (the browser test and the exit check, Playwright), `packages/tokens`, `packages/api`, `packages/ui` (components and Storybook; see `docs/design-system.md`) |
+| `web/` | pnpm workspace: `app` (the one web app: `/console`, `/panel`, `/store`), `e2e` (the browser test and the exit check, Playwright), `packages/tokens`, `packages/api`, `packages/ui` (components and Storybook; see `docs/design-system.md`). `app/show` has the made-up answers of the show house: a page that changes gets them there |
 | `web/assets*.go` | Embeds `web/app/dist` into `innkeeper-core` when built with `-tags webui` |
 | `packaging/` | nFPM definitions, systemd units, install scripts |
 | `test/server/` | Server checks: scripts that install and check Innkeeper on a real system, run by `.github/workflows/server-checks.yml` (see `docs/testing.md`) |
@@ -40,6 +40,8 @@ make dev-core         # control plane on 127.0.0.1:8443, with the dev database
 make dev-web          # web app with hot reload, proxying /rpc to dev-core
 make dev-setup-url    # a new setup link for the dev web app
 make storybook        # the component catalogue on 127.0.0.1:6006
+make show             # the show house: all pages with made-up answers, on 127.0.0.1:5175
+make show-check       # every page of it in a browser, and the clicks of ten things (docs/testing.md)
 make e2e              # the browser test against an installed Innkeeper (docs/testing.md)
 make exit-check       # the exit check against a new server, with its setup link (docs/testing.md)
 make sale-check       # the one of P3: from an empty server to the first sale, and a month later

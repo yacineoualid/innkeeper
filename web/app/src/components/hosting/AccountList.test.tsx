@@ -167,7 +167,7 @@ describe("AccountList", () => {
   it("changes the limits", async () => {
     const onUpdate = vi.fn();
     renderList(true, onUpdate);
-    fireEvent.click(await screen.findByRole("button", { name: "Change the limits of shop" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Change limits of shop" }));
     const form = await screen.findByRole("form", { name: "Limits of shop" });
     expect(within(form).getByLabelText("Memory (MiB)")).toHaveValue(1024);
     // It has no plans, and says nothing of how many sites there may be.
@@ -228,7 +228,7 @@ describe("AccountList", () => {
     fireEvent.change(screen.getByLabelText("Sort by"), { target: { value: "disk" } });
     expect(names()).toEqual(["shop", "blog"]);
 
-    fireEvent.click(screen.getByRole("button", { name: "Change the limits of blog" }));
+    fireEvent.click(screen.getByRole("button", { name: "Change limits of blog" }));
     const form = await screen.findByRole("form", { name: "Limits of blog" });
     const field = within(form).getByLabelText("Disk space (GiB)");
     expect(field).toHaveValue(10);
@@ -245,7 +245,7 @@ describe("AccountList", () => {
   it("closes the form without a request when nothing changed", async () => {
     const onUpdate = vi.fn();
     renderList(true, onUpdate);
-    fireEvent.click(await screen.findByRole("button", { name: "Change the limits of shop" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Change limits of shop" }));
     fireEvent.click(await screen.findByRole("button", { name: "Save limits" }));
     await waitFor(() => expect(screen.queryByRole("form")).not.toBeInTheDocument());
     expect(onUpdate).not.toHaveBeenCalled();
@@ -303,7 +303,7 @@ describe("AccountList", () => {
     expect(within(li).queryByRole("button", { name: /Change/ })).not.toBeInTheDocument();
     fireEvent.click(within(li).getByRole("button", { name: "Keep leaving" }));
     await waitFor(() => expect(onKeep).toHaveBeenCalledWith("a4"));
-    fireEvent.click(within(li).getByRole("button", { name: "Remove leaving now" }));
+    fireEvent.click(within(li).getByRole("button", { name: "Remove now: leaving" }));
     expect(within(li).getAllByRole("radio")).toHaveLength(2);
     fireEvent.click(within(li).getByRole("button", { name: "Remove leaving" }));
     await waitFor(() => expect(onRemove).toHaveBeenCalledTimes(1));

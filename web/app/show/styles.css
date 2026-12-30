@@ -1,0 +1,5 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+@import "../src/styles.css";
+
+/* Tailwind looks for classes from the show house's own folder on. */
+@source "../src";

@@ -262,7 +262,7 @@ describe("a project's plan", () => {
     );
   const open = async () => {
     expect(await screen.findByText(/^Plan Small: 1 CPU/)).toBeVisible();
-    fireEvent.click(await screen.findByRole("button", { name: "Change the limits of shop" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Change limits of shop" }));
     return within(await screen.findByRole("form", { name: "Limits of shop" }));
   };
 

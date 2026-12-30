@@ -77,6 +77,7 @@ Each significant technical choice is recorded here as a short ADR, so the reason
 | [0071](0071-leaving-whmcs.md) | Leaving WHMCS: each client in one step that looks at its own sums, what is open as an opening entry, cards by their names at Stripe, and a way back | Proposed |
 | [0072](0072-the-exit-check-of-p4-and-v0.4.md) | The exit check of P4: a made-up host with 200 accounts and a WHMCS moves as a whole, and the year of bills after it; a report without names; `v0.4` is an alpha until hosts have moved with it | Proposed |
 | [0073](0073-moving-without-a-break.md) | Moving without a break, and backups every hour: what was measured | Accepted |
+| [0074](0074-a-new-interface.md) | A new interface: a show house, one lamp, and the pieces | Proposed |
 
 ## Process
 

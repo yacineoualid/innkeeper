@@ -485,7 +485,7 @@ function Late({ bill: b, on, canManage, onChange }: PartProps & { bill: LateBill
         <div className="flex flex-wrap gap-2">
           {!waits && !sent && (
             <Button
-              aria-label={`Write about ${b.number} now`}
+              aria-label={`Write now about ${b.number}`}
               busy={busy}
               onClick={() =>
                 void run(async () => {
@@ -516,7 +516,7 @@ function Late({ bill: b, on, canManage, onChange }: PartProps & { bill: LateBill
           )}
           {b.wait !== LateWait.LEFT_OUT && (
             <Button
-              aria-label={`Leave out ${b.customerName}`}
+              aria-label={`Leave this customer out: ${b.customerName}`}
               disabled={busy}
               onClick={() => setDoing("out")}
             >

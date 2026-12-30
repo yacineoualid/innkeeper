@@ -1,15 +1,34 @@
 # Testing
 
-Innkeeper's tests come in six layers. The first two run on every pull request. The others need a real system, so they run in the **server checks** ([ADR-0019](adr/0019-server-checks-on-ci-runners.md)).
+Innkeeper's tests come in seven layers. The first three run on every pull request. The others need a real system, so they run in the **server checks** ([ADR-0019](adr/0019-server-checks-on-ci-runners.md)).
 
 | Layer | Where | How to run it |
 |---|---|---|
 | Unit tests | Go packages, web packages | `make test` |
 | Database tests | Go packages that use `storetest` | `make test` with `INNKEEPER_TEST_DATABASE_URL` set ([CONTRIBUTING](../CONTRIBUTING.md)) |
+| Show house | `web/e2e/show`, with the made-up answers in `web/app/show` | `make show-check`; see [below](#the-show-house) |
 | Real-system tests | `TestRealAccount` in `internal/agent` | as root on a throwaway machine: `sudo INNKEEPER_TEST_SYSTEM=1 go test -run TestRealAccount ./internal/agent` |
 | Disk quotas | `test/server/quotas.sh`, with `TestRealServer` in `internal/agent/quota` | on a virtual machine with a second, empty disk (`test/server/vm.sh`), as they change how it starts |
 | Browser test | `web/e2e/tests/first-server.spec.ts` | against an installed Innkeeper; see [below](#the-browser-test) |
 | Exit check | `web/e2e/tests/exit.spec.ts` | against a new server, also a rented one; see [below](#the-exit-check) |
+
+## The show house
+
+All pages of the console and the panel, as they are, with answers that are made up ([ADR-0074](adr/0074-a-new-interface.md)). They run in the browser alone, without a server.
+
+```bash
+make show
+```
+
+Open http://127.0.0.1:5175/panel for the customer, Anna of *Annas Tulips*, or http://127.0.0.1:5175/console for Jonas, who runs *Nordlicht Hosting*. With `?as=anna` or `?as=jonas`, somebody else comes in. What you change is there until you load the page again. A page that is empty has no answers yet: write them in `web/app/show/answers/`. `window.showUnanswered` has what the page asked for in vain.
+
+```bash
+make show-check
+```
+
+This goes to every page. Nothing may break, axe may find nothing in light and dark, contrast included, and nothing may stand out on a phone of 360 pixels. Then it does ten things that people do often, and counts the clicks, the fields and the pages on the way. `web/e2e/show/tasks.json` has what each took before the new interface, and none may take more. The first time, install the browser as for the [browser test](#on-a-test-server).
+
+**`web/app/src/asks.txt`** has all that the pages can ask Innkeeper for. If you add something, or take it away on purpose, renew it with `corepack pnpm --filter @innkeeper/app test asks -u`, and look at what changed.
 
 ## Server checks
 

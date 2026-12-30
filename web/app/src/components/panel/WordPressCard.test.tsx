@@ -116,7 +116,9 @@ describe("WordPressCard", () => {
     renderWithApi(<WordPressCard site={site} canManage />, transport);
     await screen.findByText(/WordPress could not be read. The project's server is not connected/);
     fail = false;
-    fireEvent.click(screen.getByRole("button", { name: "Read the WordPress of blog again" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Try again to read the WordPress of blog" }),
+    );
     await screen.findByRole("heading", { name: "WordPress 7.1" });
   });
 
@@ -159,14 +161,14 @@ describe("WordPressCard", () => {
         lines: ["Updating plugins."],
       },
     };
-    const update = region.getByRole("button", { name: "Update the WordPress of blog" });
+    const update = region.getByRole("button", { name: /^Update .* of blog$/ });
     expect(update).toHaveTextContent("Update 1 chosen");
     fireEvent.click(update);
     await region.findByText("Updating");
     expect(asked).toContainEqual(["update", false, ["akismet"], [], false]);
     region.getByText("Updating plugins.");
     expect(region.queryByRole("button", { name: /^Sign in/ })).toBeNull();
-    expect(region.getByRole("button", { name: "Check blog for updates" })).toBeDisabled();
+    expect(region.getByRole("button", { name: "Check for updates of blog" })).toBeDisabled();
     await expectAccessible(container);
 
     // Its end brings the new versions, and a way back.
@@ -213,7 +215,7 @@ describe("WordPressCard", () => {
     renderWithApi(<WordPressCard site={site} canManage />, transport);
     const region = within(await card());
     read = { wordpress: { ...wordpress, translations: true } };
-    fireEvent.click(region.getByRole("button", { name: "Check blog for updates" }));
+    fireEvent.click(region.getByRole("button", { name: "Check for updates of blog" }));
     await region.findByText("3 updates");
     expect(asked).toEqual([
       ["read", false],
@@ -242,14 +244,14 @@ describe("WordPressCard", () => {
       target: { value: "bob" },
     });
     region.getByRole("option", { name: "Ada Lovelace (ada)" });
-    fireEvent.click(region.getByRole("button", { name: "Sign in to the WordPress of blog" }));
+    fireEvent.click(region.getByRole("button", { name: /^Sign in( as \S+)? to blog$/ }));
     await waitFor(() => expect(tab.location.href).toBe("https://example.com/.innkeeper/login#T"));
     expect(tab.opener).toBeNull();
     expect(asked).toContainEqual(["sign in", "bob"]);
 
     // A browser that blocks the tab gets a link.
     vi.spyOn(window, "open").mockReturnValue(null);
-    fireEvent.click(region.getByRole("button", { name: "Sign in to the WordPress of blog" }));
+    fireEvent.click(region.getByRole("button", { name: /^Sign in( as \S+)? to blog$/ }));
     expect(await region.findByRole("link", { name: "sign in here" })).toHaveAttribute(
       "href",
       "https://example.com/.innkeeper/login#T",

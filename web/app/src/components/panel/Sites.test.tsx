@@ -879,7 +879,7 @@ describe("Sites", () => {
       renderWithApi(<Sites projectId="a1" canManage />, api({ emptyCache }, [kept]));
       expect(await screen.findByLabelText(/keep pages of shop/i)).toHaveValue("60");
       expect(screen.getByText(/see a change up to a minute later/)).toBeInTheDocument();
-      fireEvent.click(screen.getByRole("button", { name: "Empty the page cache of shop" }));
+      fireEvent.click(screen.getByRole("button", { name: "Empty the cache of shop" }));
       expect(await screen.findByText(/the cache is empty/i)).toBeInTheDocument();
       expect(emptyCache).toHaveBeenCalledWith(expect.objectContaining({ siteId: "s3" }));
     });

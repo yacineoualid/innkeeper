@@ -163,6 +163,30 @@ jobs:
       - name: Build Storybook
         run: pnpm --filter @innkeeper/ui build-storybook
 
+  show-house:
+    name: Show house
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: web/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: Build the pages with made-up answers
+        run: pnpm --filter @innkeeper/app build-show-house
+      - name: Install the browser
+        run: pnpm --filter @innkeeper/e2e exec playwright install --with-deps chromium
+      - name: Check every page, and count what people have to do
+        run: pnpm --filter @innkeeper/e2e show-house
+
   papers:
     name: Papers of bills
     runs-on: ubuntu-24.04

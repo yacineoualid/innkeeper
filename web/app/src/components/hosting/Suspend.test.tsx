@@ -148,7 +148,7 @@ describe("suspending one account", () => {
     expect(within(item).getByText("Suspended")).toBeInTheDocument();
     expect(item).toHaveTextContent(/It gives its visitors harmful files\.\s*Please call us\./);
     expect(item).toHaveTextContent("By Olive Owner.");
-    click("Let bad go on");
+    click("Let it go on: bad");
     click("Let bad go on"); // now in the form
     await waitFor(() => expect(asked).toEqual(["resume a4"]));
   });

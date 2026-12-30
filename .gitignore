@@ -13,6 +13,7 @@ coverage.*
 # Web
 node_modules/
 web/app/dist/
+web/app/dist-show/
 web/packages/ui/dist/
 web/e2e/test-results/
 web/e2e/playwright-report/

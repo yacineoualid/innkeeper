@@ -493,7 +493,7 @@ describe("two sides that can suspend", () => {
   it("lets each side lift only what is theirs", async () => {
     const byReseller = show(<AccountList canManage />, { accounts: stopped(RESELLER) });
     expect(await screen.findByRole("button", { name: "Suspend shop" })).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Let shop go on" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Let it go on: shop" })).toBeNull();
     byReseller.view.unmount();
 
     const byHost = show(<AccountList canManage />, { me: rosa, accounts: stopped(STAFF) });
@@ -504,7 +504,7 @@ describe("two sides that can suspend", () => {
       me: rosa,
       accounts: stopped(STAFF, RESELLER),
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Let shop go on" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Let it go on: shop" }));
     const form = screen.getByRole("form", { name: "Let shop go on" });
     expect(form).toHaveTextContent(
       "Your host has a reason of their own: until they let that go on",

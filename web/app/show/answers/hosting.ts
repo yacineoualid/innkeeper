@@ -1,0 +1,574 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { create, type MessageInitShape } from "@bufbuild/protobuf";
+import { durationFromMs } from "@bufbuild/protobuf/wkt";
+import { Code, ConnectError } from "@connectrpc/connect";
+import {
+  AccountState,
+  AlertKind,
+  type AlertSchema,
+  BackupFileType,
+  BackupKind,
+  BackupService,
+  BackupState,
+  CatalogService,
+  DatabaseEngine,
+  DatabaseService,
+  DatabaseState,
+  FileService,
+  FileType,
+  HostingService,
+  LimitKind,
+  type ListSitesResponse,
+  ListSitesResponseSchema,
+  MailService,
+  MailState,
+  MailUse,
+  MonitorService,
+  PlanService,
+  type Site,
+  SiteKind,
+  SiteSchema,
+  SiteService,
+  SiteState,
+  WordPressService,
+  ZoneService,
+  ZoneState,
+  ZoneUse,
+} from "@innkeeper/api";
+import {
+  ago,
+  type CustomerOfHouse,
+  customers,
+  day,
+  GB,
+  hour,
+  limitsOf,
+  MB,
+  minute,
+  night,
+  planOf,
+  plans,
+  servers,
+  wave,
+} from "../house.ts";
+import { type Made, made } from "../transport.ts";
+import { visitor } from "../visitor.ts";
+import { owner, staff } from "./people.ts";
+
+/** Whose projects the visitor sees. */
+const mine = () => (visitor() === "jonas" ? customers : customers.slice(0, 1));
+
+const account = (c: CustomerOfHouse) => {
+  const plan = planOf(c.plan);
+  return {
+    id: c.project,
+    name: c.project,
+    uid: 20_001 + customers.indexOf(c),
+    home: `/home/${c.project}`,
+    nodeId: c.server,
+    nodeName: c.server,
+    limits: {
+      cpuPercent: plan.cpu,
+      memoryBytes: BigInt(plan.memory) * GB,
+      processes: 200,
+      diskBytes: BigInt(plan.gb) * GB,
+    },
+    state: AccountState.READY,
+    createdAt: ago(c.days * day + 2 * hour),
+    updatedAt: ago(c.days * day),
+    disk: {
+      usedBytes: BigInt(c.usedMb) * MB,
+      files: 41_200n,
+      filesLimit: 1_000_000n,
+      at: ago(12 * minute),
+    },
+    diskLimited: true,
+    customerId: c.id,
+    customerName: c.name,
+    permissions: visitor() === "jonas" ? staff : owner,
+    planId: c.plan,
+    planName: plan.name,
+  };
+};
+
+/** A site with WordPress, at a name of the customer's domain, or at none yet. */
+const site = (
+  c: CustomerOfHouse,
+  name: string,
+  { domain = `${c.id}.example`, days = c.days }: { domain?: string; days?: number } = {},
+): Site =>
+  create(SiteSchema, {
+    id: `${c.project}-${name}`,
+    projectId: c.project,
+    projectName: c.project,
+    name,
+    kind: SiteKind.PHP,
+    domains: domain
+      ? [
+          {
+            name: domain,
+            primary: true,
+            certificateNotAfter: ago(-62 * day),
+            certificateIssuer: "Let's Encrypt",
+            zone: `${c.id}.example`,
+            zoneUsed: true,
+            zoneRecords: true,
+          },
+        ]
+      : [],
+    documentRoot: `/home/${c.project}/sites/${name}/public`,
+    state: SiteState.READY,
+    createdAt: ago(days * day),
+    previewDomain: `${name}-${c.project}.203-0-113-10.sslip.io`,
+    phpVersion: "8.4",
+    phpSettings: { memoryLimitMib: 256, uploadMaxMib: 64, maxExecutionSeconds: 60 },
+    cacheSeconds: 60,
+  });
+
+/** Puts another one there. */
+function add(projectId: string, name: string, domain: string) {
+  const c = customers.find((x) => x.project === projectId);
+  if (!c) throw new ConnectError("There is no such project.", Code.NotFound);
+  const next = site(c, name, { domain, days: 0 });
+  sites.set(projectId, [...(sites.get(projectId) ?? []), next]);
+  return next;
+}
+
+const sites = new Map<string, Site[]>(
+  customers.map((c, i) => [
+    c.project,
+    i === 0
+      ? [site(c, "shop"), site(c, "journal", { domain: `journal.${c.id}.example` })]
+      : c.id === "atelier-nova"
+        ? []
+        : [site(c, "website")],
+  ]),
+);
+
+const sitesOf = (id: string): ListSitesResponse =>
+  create(ListSitesResponseSchema, { sites: sites.get(id) ?? [] });
+
+const allSites = () => [...sites.values()].flat();
+
+/** What is wrong now, on all servers. */
+const alerts: MessageInitShape<typeof AlertSchema>[] = [
+  {
+    id: "a1",
+    kind: AlertKind.SITE,
+    subject: "cafe-lumen.example",
+    summary: "cafe-lumen.example answers with an error (500).",
+    grave: true,
+    beganAt: ago(41 * minute),
+    nodeId: "fra-1",
+    server: "fra-1",
+    accountId: "cafe-lumen",
+    project: "cafe-lumen",
+    siteId: "cafe-lumen-website",
+    site: "website",
+  },
+  {
+    id: "a2",
+    kind: AlertKind.DISK,
+    subject: "/",
+    summary: "The disk of fra-2 is 88% full.",
+    beganAt: ago(9 * hour),
+    nodeId: "fra-2",
+    server: "fra-2",
+  },
+];
+
+const mailboxes = ["hello", "orders", "tom"].map((name, i) => ({
+  id: `m-${name}`,
+  domainId: "d-annas-tulips",
+  address: `${name}@annas-tulips.example`,
+  sizeBytes: 5n * GB,
+  usedBytes: [820n, 1430n, 260n][i] as bigint,
+  messages: [2104, 5120, 640][i] as number,
+}));
+for (const m of mailboxes) m.usedBytes *= MB;
+
+const window_ = (steps: number, step: number) => ({
+  from: ago(steps * step),
+  until: ago(0),
+  step: durationFromMs(step),
+});
+
+export function hosting(): Made[] {
+  return [
+    made(HostingService, {
+      listAccounts: () => ({
+        accounts: mine().map(account),
+        servers:
+          visitor() === "jonas"
+            ? servers.map((s) => ({
+                id: s.id,
+                name: s.id,
+                online: true,
+                accounts: customers.filter((c) => c.server === s.id).length,
+                diskLimited: true,
+                memoryBytes: BigInt(s.memory) * GB,
+              }))
+            : [],
+        defaultLimits: { cpuPercent: 100, memoryBytes: GB, processes: 200 },
+        backedUp: true,
+      }),
+      createAccount: (r) => {
+        const c = customers.find((x) => x.id === r.customerId);
+        const next = {
+          id: r.customerId || r.name,
+          name: c?.name ?? r.name,
+          owner: c?.owner ?? "",
+          email: c?.email ?? "",
+          plan: r.planId || "small",
+          project: r.name,
+          server: r.nodeId || "hel-1",
+          days: 0,
+          usedMb: 0,
+        };
+        if (c) Object.assign(c, next, { id: c.id });
+        else customers.push(next);
+        sites.set(r.name, []);
+        return { account: account(c ?? next) };
+      },
+    }),
+    made(PlanService, {
+      listPlans: () => ({
+        plans: plans.map((p) => ({
+          id: p.id,
+          name: p.name,
+          description: p.description,
+          limits: limitsOf(p),
+          projects: customers.filter((c) => c.plan === p.id).length,
+          createdAt: ago(1300 * day),
+          updatedAt: ago(200 * day),
+        })),
+      }),
+      readProjectLimits: (r) => {
+        const c = customers.find((x) => x.project === r.projectId);
+        if (!c) return {};
+        const plan = planOf(c.plan);
+        const used = new Map([
+          [LimitKind.DISK_SPACE, BigInt(c.usedMb) * MB],
+          [LimitKind.SITES, BigInt(sites.get(c.project)?.length ?? 0)],
+          [LimitKind.MAILBOXES, BigInt(c.id === "annas-tulips" ? mailboxes.length : 1)],
+        ]);
+        return {
+          limits: {
+            planId: plan.id,
+            planName: plan.name,
+            planDescription: plan.description,
+            limits: limitsOf(plan).map((l) => ({ ...l, used: used.get(l.kind) })),
+            month: { since: ago(29 * day), sitesBytes: 38n * GB, programsBytes: GB },
+          },
+        };
+      },
+    }),
+    made(SiteService, {
+      listPhpVersions: () => ({
+        versions: ["8.2", "8.3", "8.4", "8.5"].map((version, i) => ({
+          version,
+          securitySupported: true,
+          securitySupportUntil: ago(-(i + 1) * 365 * day),
+          isDefault: version === "8.4",
+        })),
+      }),
+      listSites: (r) => sitesOf(r.projectId),
+      createSite: (r) => ({ site: add(r.projectId, r.name, "") }),
+    }),
+    made(CatalogService, {
+      listCatalogApps: () => ({
+        apps: [
+          {
+            id: "wordpress",
+            name: "WordPress",
+            summary: "For websites, blogs and shops.",
+            website: "https://wordpress.org/",
+            licence: "GPL-2.0-or-later",
+            revision: 1,
+            diskBytes: 200n * MB,
+            wordpress: {
+              languages: [
+                { code: "en_GB", name: "English (UK)" },
+                { code: "de_DE", name: "Deutsch" },
+              ],
+            },
+          },
+          {
+            id: "laravel",
+            name: "Laravel",
+            summary: "A new app with PHP.",
+            website: "https://laravel.com/",
+            licence: "MIT",
+            revision: 1,
+            diskBytes: 150n * MB,
+            laravel: {},
+          },
+          {
+            id: "ghost",
+            name: "Ghost",
+            summary: "Writing, with newsletters.",
+            website: "https://ghost.org/",
+            licence: "MIT",
+            revision: 2,
+            memoryBytes: 512n * MB,
+            diskBytes: GB,
+          },
+          {
+            id: "umami",
+            name: "Umami",
+            summary: "Counts visitors without cookies.",
+            website: "https://umami.is/",
+            licence: "MIT",
+            revision: 3,
+            memoryBytes: 512n * MB,
+            diskBytes: GB,
+          },
+        ],
+        freeDiskBytes: 15n * GB,
+      }),
+      installCatalogApp: (r) => ({ site: add(r.projectId, r.name, r.domain) }),
+    }),
+    made(WordPressService, {
+      readWordPress: (r) => {
+        const old = !r.siteId.endsWith("journal");
+        return {
+          wordpress: {
+            version: old ? "7.0" : "7.0.1",
+            newVersion: old ? "7.0.1" : "",
+            home: `/home/annas-tulips/sites/${old ? "shop" : "journal"}/public`,
+            plugins: [
+              ...(old
+                ? [
+                    {
+                      name: "woocommerce",
+                      title: "WooCommerce",
+                      version: "11.1",
+                      newVersion: "11.2",
+                      active: true,
+                    },
+                  ]
+                : []),
+              {
+                name: "contact-form-7",
+                title: "Contact Form 7",
+                version: old ? "6.4" : "6.5",
+                newVersion: old ? "6.5" : "",
+                active: true,
+              },
+            ],
+            themes: [{ name: "petal", title: "Petal", version: "2.3", active: true }],
+            administrators: [{ login: "anna", displayName: "Anna Berg" }],
+          },
+        };
+      },
+      signInToWordPress: () => ({
+        url: "https://annas-tulips.example/wp-login.php",
+        ticket: "made-up",
+        expiresAt: ago(-minute),
+      }),
+    }),
+    made(DatabaseService, {
+      listDatabases: (r) => ({
+        databases: (sites.get(r.projectId) ?? []).map((s) => ({
+          id: `db-${s.id}`,
+          projectId: r.projectId,
+          engine: DatabaseEngine.MARIADB,
+          name: `${s.name}`,
+          host: "localhost",
+          port: 3306,
+          state: DatabaseState.READY,
+          createdAt: s.createdAt,
+        })),
+      }),
+      readDatabaseSizes: () => ({
+        sizes: [{ databaseId: "db-annas-tulips-shop", bytes: 310n * MB }],
+      }),
+    }),
+    made(MailService, {
+      listMail: (r) => ({
+        domains: [
+          {
+            id: "d-annas-tulips",
+            projectId: r.projectId,
+            name: "annas-tulips.example",
+            state: MailState.READY,
+            use: MailUse.USED,
+            lookedAt: ago(20 * minute),
+            createdAt: ago(1000 * day),
+          },
+        ],
+        mailboxes: mailboxes.map((m) => ({
+          ...m,
+          countedAt: ago(5 * minute),
+          passwords: [],
+          createdAt: ago(900 * day),
+        })),
+        addresses: [
+          {
+            id: "f1",
+            domainId: "d-annas-tulips",
+            address: "info@annas-tulips.example",
+            to: ["hello@annas-tulips.example"],
+          },
+        ],
+        server: "mail.nordlicht.example",
+        usualSizeBytes: 5n * GB,
+        serverState: MailState.READY,
+        looksForSpam: true,
+        webmail: true,
+        mayOpen: true,
+      }),
+      createMailbox: (r) => {
+        mailboxes.push({
+          id: `m-${r.name}`,
+          domainId: "d-annas-tulips",
+          address: `${r.name}@annas-tulips.example`,
+          sizeBytes: 5n * GB,
+          usedBytes: 0n,
+          messages: 0,
+        });
+        return { mailbox: mailboxes.at(-1), password: "made-up-and-shown-once" };
+      },
+    }),
+    made(ZoneService, {
+      listZones: (r) => {
+        const c = customers.find((x) => x.project === r.projectId);
+        return {
+          zones: c ? [zone(c)] : [],
+          nameServers: ["ns1.nordlicht.example", "ns2.nordlicht.example"],
+        };
+      },
+      listAllZones: () => ({
+        zones: mine().map((c) => ({
+          id: `z-${c.id}`,
+          name: `${c.id}.example`,
+          version: 12,
+          records: 14,
+          use: ZoneUse.USED,
+          addresses: ["203.0.113.10"],
+          projectId: c.project,
+          projectName: c.project,
+          customerId: c.id,
+          customerName: c.name,
+          canChange: true,
+        })),
+      }),
+    }),
+    made(BackupService, {
+      listBackups: () => ({
+        backups: Array.from({ length: 14 }, (_, i) => ({
+          id: `b${i}`,
+          kind: BackupKind.NIGHTLY,
+          state: BackupState.SUCCEEDED,
+          createdAt: night(i),
+          startedAt: night(i),
+          endedAt: night(i),
+          files: 41_200n - BigInt(i * 31),
+          bytes: 4200n * MB,
+          addedBytes: BigInt(18 + ((i * 7) % 23)) * MB,
+          place: "s3.nordlicht.example",
+        })),
+        nightly: true,
+        nextAt: night(-1),
+        storedBytes: 5100n * MB,
+      }),
+      listBackupFiles: (r) => ({
+        files: ({ "": ["logs", "sites"], sites: ["journal", "shop"] }[r.path] ?? []).map(
+          (name) => ({ name, type: BackupFileType.FOLDER, modifiedAt: ago(3 * day) }),
+        ),
+      }),
+      listBackupDatabases: () => ({
+        databases: [
+          { engine: "mariadb", name: "shop" },
+          { engine: "mariadb", name: "journal" },
+        ],
+      }),
+      listBackupMailboxes: () => ({
+        mailboxes: mailboxes.map((m) => ({
+          address: m.address,
+          messages: BigInt(m.messages),
+          bytes: m.usedBytes,
+        })),
+      }),
+      restoreBackup: () => ({}),
+    }),
+    made(FileService, {
+      listFiles: (r) => ({
+        path: r.path,
+        home: "/home/annas-tulips",
+        entries: [
+          { name: "sites", type: FileType.DIRECTORY, mode: 0o755, modified: ago(3 * day) },
+          { name: "logs", type: FileType.DIRECTORY, mode: 0o750, modified: ago(hour) },
+          {
+            name: "notes.txt",
+            type: FileType.FILE,
+            size: 2140n,
+            mode: 0o644,
+            modified: ago(8 * day),
+          },
+        ],
+      }),
+    }),
+    made(MonitorService, {
+      listAlerts: (r) => ({
+        alerts: alerts.filter((a) =>
+          visitor() === "jonas" && !r.accountId ? true : a.accountId === r.accountId,
+        ),
+      }),
+      listSiteTraffic: (r) => ({
+        sites: allSites()
+          .filter((s) => s.projectId === r.accountId)
+          .map((s, i) => ({
+            siteId: s.id,
+            name: s.name,
+            requests: BigInt(4312 - i * 3100),
+            failed: BigInt(i * 2),
+            typicalTime: durationFromMs(410 - i * 120),
+            watched: true,
+            health: { checkedAt: ago(minute), took: durationFromMs(400) },
+            fromCache: BigInt(3020 - i * 2200),
+          })),
+      }),
+      getSiteTraffic: () => ({
+        window: window_(24, hour),
+        points: Array.from({ length: 24 }, (_, i) => ({
+          at: ago((24 - i) * hour),
+          answered: Math.max(0.2, wave(i, 3, 2)),
+          redirected: 0.2,
+          refused: 0.1,
+          failed: 0,
+          sent: 42_000n,
+          typicalTime: durationFromMs(410),
+          slowTime: durationFromMs(1200),
+          fromCache: Math.max(0.1, wave(i, 2, 1.4)),
+        })),
+      }),
+      getProjectMetrics: () => ({
+        window: window_(60, minute),
+        points: Array.from({ length: 60 }, (_, i) => ({
+          at: ago((60 - i) * minute),
+          cpus: Math.max(0.01, wave(i, 0.3, 0.25)),
+          memoryBytes: BigInt(Math.round(wave(i, 620, 90))) * MB,
+          processes: 14,
+          diskRead: 20_000n,
+          diskWritten: 34_000n,
+          diskUsed: 4200n * MB,
+        })),
+      }),
+    }),
+  ];
+}
+
+const zone = (c: CustomerOfHouse) => ({
+  id: `z-${c.id}`,
+  projectId: c.project,
+  name: `${c.id}.example`,
+  version: 12,
+  records: 14,
+  state: ZoneState.READY,
+  createdAt: ago(c.days * day),
+  updatedAt: ago(30 * day),
+  use: ZoneUse.USED,
+  lookedAt: ago(40 * minute),
+});
