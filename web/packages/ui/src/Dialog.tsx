@@ -44,7 +44,7 @@ export function Dialog({
       {trigger && <RadixDialog.Trigger asChild>{trigger}</RadixDialog.Trigger>}
       <RadixDialog.Portal>
         {/* As high as the dialogs, so that a second one covers the first. */}
-        <RadixDialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
+        <RadixDialog.Overlay className="fixed inset-0 z-50 bg-black/45" />
         <RadixDialog.Content
           className="fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[min(32rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-y-auto rounded-xl border border-line bg-raised p-6 text-fg shadow-lg focus:outline-none"
           onOpenAutoFocus={(event) => {
@@ -57,7 +57,7 @@ export function Dialog({
         >
           <div className="flex items-start justify-between gap-4">
             <div>
-              <RadixDialog.Title className="text-lg font-semibold">{title}</RadixDialog.Title>
+              <RadixDialog.Title className="text-xl font-semibold">{title}</RadixDialog.Title>
               {description && (
                 <RadixDialog.Description className="mt-1 text-sm text-fg-muted">
                   {description}
@@ -66,7 +66,7 @@ export function Dialog({
             </div>
             <RadixDialog.Close
               aria-label="Close"
-              className="-m-1 rounded-md p-1 text-fg-muted hover:bg-canvas hover:text-fg focus-visible:outline-2 focus-visible:outline-focus"
+              className="-m-1 rounded-md p-1 text-fg-muted hover:bg-track hover:text-fg focus-visible:outline-2 focus-visible:outline-focus"
             >
               <X aria-hidden size={18} />
             </RadixDialog.Close>

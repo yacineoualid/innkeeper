@@ -9,7 +9,7 @@ import {
   GatewayService,
   type Money,
 } from "@innkeeper/api";
-import { Badge, Button, Card, Notice, type Tone } from "@innkeeper/ui";
+import { Badge, type BadgeTone, Button, Card, Notice } from "@innkeeper/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { errorMessage } from "../../lib/errors.ts";
@@ -111,7 +111,7 @@ const parts: { of: (p: GatewayPayout) => Money | undefined; label: string }[] = 
   { of: (p) => p.elsewhere, label: "Not from Innkeeper" },
 ];
 
-function payoutState(p: GatewayPayout): { label: string; tone: Tone } {
+function payoutState(p: GatewayPayout): { label: string; tone: BadgeTone } {
   if (p.failed) return { label: "Your bank did not take it", tone: "danger" };
   if (p.inBank) return { label: "In your bank's file", tone: "success" };
   return { label: "Sent", tone: "info" };
@@ -144,9 +144,9 @@ function Payout({ payout: p }: { payout: GatewayPayout }) {
   );
 }
 
-const disputeStates: Record<DisputeState, { label: string; tone: Tone }> = {
+const disputeStates: Record<DisputeState, { label: string; tone: BadgeTone }> = {
   [DisputeState.UNSPECIFIED]: { label: "Unknown", tone: "neutral" },
-  [DisputeState.ASKED]: { label: "The bank asks", tone: "warning" },
+  [DisputeState.ASKED]: { label: "The bank asks", tone: "lamp" },
   [DisputeState.OPEN]: { label: "Taken back", tone: "danger" },
   [DisputeState.WAITING]: { label: "You answered", tone: "info" },
   [DisputeState.WON]: { label: "You have it again", tone: "success" },

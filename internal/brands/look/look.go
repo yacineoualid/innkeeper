@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 // Package look makes the colours of a brand from one that somebody gives (ADR-0067, decision 13): the
-// seven roles of the design system that carry a brand, for a light ground and for a dark one. The
-// given colour stays as it is wherever it can be read. Where it cannot, it gets lighter or darker, in
+// six roles of the design system that carry a brand, for a light ground and for a dark one. The lamp
+// is not among them: it means the same with every host (ADR-0074). The given colour stays as it is wherever it can be read. Where it cannot, it gets lighter or darker, in
 // steps that look even to people (OKLCH), until it has the contrast that its role needs.
 package look
 
@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"math"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -18,15 +19,34 @@ import (
 // The grounds that the roles lie on, and the inks of the design system
 // (web/packages/tokens/src/themes.ts; a test compares them).
 const (
-	ink   = "#2D2926"
+	ink   = "#211E1B"
 	white = "#FFFFFF"
 
-	lightCanvas = "#FAF6EF"
-	darkCanvas  = "#2D2926"
-	darkSurface = "#36322E"
-	darkRaised  = "#3E3936"
+	lightCanvas = "#F6F5F4"
+	lightSide   = "#EEECEA"
 
-	danger = "#D3010E"
+	darkCanvas  = "#151311"
+	darkSide    = "#1B1816"
+	darkSurface = "#221E1B"
+	darkRaised  = "#2C2723"
+	darkOpen    = "#352E29"
+
+	danger = "#C5221A"
+)
+
+// ground is what the roles of a theme lie on.
+type ground struct {
+	// under is what buttons lie on: the page, the menu and cards. above is what only words lie on.
+	under, above []string
+	// hover is how much lighter what the pointer is on gets.
+	hover float64
+	// soft and softest are how light what is chosen is, and how strong its colour is at most.
+	soft, softest float64
+}
+
+var (
+	lightGround = ground{[]string{lightCanvas, lightSide, white}, nil, -0.06, 0.945, 0.02}
+	darkGround  = ground{[]string{darkCanvas, darkSide, darkSurface}, []string{darkRaised, darkOpen}, 0.03, 0.29, 0.05}
 )
 
 // What the guidelines for accessible pages ask for (WCAG 2.2, AA).
@@ -42,8 +62,8 @@ type Colours struct {
 	Primary, PrimaryHover, OnPrimary string
 	// PrimaryText is for links, and other words on the page itself.
 	PrimaryText string
-	// Accent is for what is to be seen, such as a number that waits, and OnAccent for words in it.
-	Accent, OnAccent string
+	// PrimarySoft lies behind what is chosen.
+	PrimarySoft string
 	// Focus is around what the keyboard has.
 	Focus string
 }
@@ -83,8 +103,8 @@ func Of(colour string) (Look, error) {
 	}
 	out := Look{Colour: c}
 	of := toLCH(c)
-	light, ok1 := colours(of, []string{lightCanvas, white}, -0.06)
-	dark, ok2 := colours(of, []string{darkCanvas, darkSurface, darkRaised}, 0.06)
+	light, ok1 := colours(of, lightGround)
+	dark, ok2 := colours(of, darkGround)
 	if !ok1 || !ok2 {
 		return Look{}, fmt.Errorf("there is no look for the colour %s", c) // a test tries them all, in steps
 	}
@@ -96,26 +116,22 @@ func Of(colour string) (Look, error) {
 // tooNear is how far apart two colours are that people tell from each other at a glance, in OKLab.
 const tooNear = 0.1
 
-// colours finds the roles for some grounds. step is how much lighter what the pointer is on gets.
-func colours(of lch, grounds []string, step float64) (Colours, bool) {
-	// Buttons lie on the canvas and on cards, and not on what is raised above them.
-	under := grounds[:2]
-	primary, l, ok := of.nearest(func(v string) bool { return wordsOn(v) != "" && onAll(v, under, forEdge) })
+// colours finds the roles for a ground.
+func colours(of lch, on ground) (Colours, bool) {
+	primary, l, ok := of.nearest(func(v string) bool { return wordsOn(v) != "" && onAll(v, on.under, forEdge) })
 	if !ok {
 		return Colours{}, false
 	}
 	words := wordsOn(primary)
-	hover, _, ok1 := lch{l + step, of.c, of.h}.nearest(func(v string) bool { return v != primary && contrast(words, v) >= forText })
-	text, _, ok2 := of.nearest(func(v string) bool { return onAll(v, grounds, forText) })
-	focus, _, ok3 := of.nearest(func(v string) bool { return onAll(v, under, forEdge) })
+	soft := lch{on.soft, min(of.c, on.softest), of.h}.hex()
+	lies := slices.Concat([]string{soft}, on.under, on.above)
+	hover, _, ok1 := lch{l + on.hover, of.c, of.h}.nearest(func(v string) bool { return v != primary && contrast(words, v) >= forText })
+	text, _, ok2 := of.nearest(func(v string) bool { return onAll(v, lies, forText) })
+	focus, _, ok3 := of.nearest(func(v string) bool { return onAll(v, lies[1:], forEdge) })
 	return Colours{
-		Primary: primary, PrimaryHover: hover, OnPrimary: words, PrimaryText: text, Focus: focus,
-		Accent: lch{accentLight, min(of.c, accentStrong), of.h}.hex(), OnAccent: ink,
+		Primary: primary, PrimaryHover: hover, OnPrimary: words, PrimaryText: text, PrimarySoft: soft, Focus: focus,
 	}, ok1 && ok2 && ok3
 }
-
-// An accent is light enough for dark words, and not so strong that it hurts.
-const accentLight, accentStrong = 0.86, 0.12
 
 func wordsOn(ground string) string {
 	for _, words := range []string{white, ink} {
@@ -146,8 +162,7 @@ func (l Look) CSS() string {
 			{"primary-hover", c.PrimaryHover},
 			{"on-primary", c.OnPrimary},
 			{"primary-fg", c.PrimaryText},
-			{"accent", c.Accent},
-			{"on-accent", c.OnAccent},
+			{"primary-soft", c.PrimarySoft},
 			{"focus", c.Focus},
 		} {
 			b.WriteString(indent + "  --ik-" + r[0] + ": " + r[1] + ";\n")

@@ -200,9 +200,9 @@ message Colors {
   string on_primary = 3;
   // For links, and other words on the page itself.
   string primary_text = 4;
-  string accent = 5;
-  string on_accent = 6;
-  string focus = 7;
+  // Behind what is chosen.
+  string primary_soft = 5;
+  string focus = 6;
 }
 
 // NewPasskeys says how it goes on for people whose passkeys do not work any more.

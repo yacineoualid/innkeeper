@@ -59,8 +59,7 @@ const colors = {
   primaryHover: "#004CDB",
   onPrimary: "#FFFFFF",
   primaryText: "#0B5FFF",
-  accent: "#A5CAFF",
-  onAccent: "#2D2926",
+  primarySoft: "#E4EEFC",
   focus: "#0B5FFF",
 };
 

@@ -141,7 +141,7 @@ export function WordPressCard({ site, canManage }: { site: Site; canManage: bool
             !running &&
             !wp.error &&
             (updates.length > 0 ? (
-              <Badge tone="warning">
+              <Badge tone="lamp">
                 {updates.length === 1 ? "1 update" : `${updates.length} updates`}
               </Badge>
             ) : (

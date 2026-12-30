@@ -110,7 +110,7 @@ export function DeskTicket({
           <h1 className="text-2xl font-semibold break-words">{t.subject}</h1>
           <Badge tone={state.tone}>{state.label}</Badge>
           {t.down && <Badge tone="danger">A site is down now</Badge>}
-          {t.onTop && <Badge tone="accent">On top</Badge>}
+          {t.onTop && <Badge tone="info">On top</Badge>}
         </div>
         <p className="break-words text-fg-muted">
           {[t.number, topicLabels[t.topic], `asked on ${formatTime(t.createdAt)}`].join(", ")}

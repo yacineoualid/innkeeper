@@ -10,6 +10,7 @@ import { Notice } from "./Feedback.tsx";
 import { Checkbox, ChoiceGroup, Field, SegmentedControl, Switch, TextArea } from "./Form.tsx";
 import { Meter } from "./Layout.tsx";
 import { Menu, MenuItem, MenuRadioGroup, MenuRadioItem } from "./Menu.tsx";
+import { Door, initials, NeedsYou } from "./Page.tsx";
 
 describe("Button", () => {
   it("is disabled and busy while busy", () => {
@@ -141,7 +142,8 @@ describe("Meter", () => {
     expect(meter).toHaveAttribute("aria-valuenow", "45");
     expect(meter).toHaveAttribute("aria-valuemax", "50");
     expect(meter).toHaveAttribute("aria-valuetext", "45 GB of 50 GB");
-    expect(screen.getByText("45 GB of 50 GB")).toHaveClass("text-warning-fg");
+    expect(screen.getByText("45 GB of 50 GB")).toHaveClass("font-medium", "text-fg");
+    expect(meter.firstElementChild).toHaveClass("bg-lamp");
   });
 
   it("turns red near the limit and caps the bar at the maximum", () => {
@@ -154,6 +156,38 @@ describe("Meter", () => {
     render(<Meter label="Databases" value={3} />);
     expect(screen.queryByRole("meter")).not.toBeInTheDocument();
     expect(screen.getByText("3, unlimited")).toBeInTheDocument();
+  });
+});
+
+describe("NeedsYou", () => {
+  it("is a list with what settles each, and nothing at all with nothing to do", () => {
+    const { container, rerender } = render(
+      <NeedsYou
+        needs={[
+          { id: "a", title: "A bill is late", action: <button type="button">Pay</button> },
+          {
+            id: "b",
+            title: "A site is down",
+            children: "Since 08:31.",
+            action: <a href="#b">Look</a>,
+          },
+        ]}
+      />,
+    );
+    const list = within(screen.getByRole("region", { name: "Needs you" }));
+    expect(list.getAllByRole("listitem")).toHaveLength(2);
+    expect(list.getByRole("button", { name: "Pay" })).toBeInTheDocument();
+    rerender(<NeedsYou needs={[]} />);
+    expect(container).toBeEmptyDOMElement();
+  });
+});
+
+describe("Door", () => {
+  it("has the first letters of a name, and leaves the name itself to the words beside it", () => {
+    const names = ["Annas Tulips", "Café Lumen", "  (the) old inn ", "émile", "42", "→"];
+    expect(names.map(initials)).toEqual(["AT", "CL", "TO", "É", "4", ""]);
+    const { container } = render(<Door name="Annas Tulips" />);
+    expect(container.firstElementChild).toHaveAttribute("aria-hidden", "true");
   });
 });
 

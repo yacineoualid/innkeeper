@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import { cx } from "./cx.ts";
 
 const item =
-  "flex cursor-default select-none items-center gap-2 rounded-md px-2.5 py-1.5 text-sm outline-none data-[disabled]:opacity-60 data-[highlighted]:bg-canvas";
+  "flex cursor-default select-none items-center gap-2.5 rounded-md px-3 py-2 text-sm outline-none data-[disabled]:opacity-60 data-[highlighted]:bg-primary-soft forced-colors:data-[highlighted]:outline-2 pointer-coarse:min-h-11";
 
 /**
  * A menu that opens from a button. Radix handles the arrow keys, typing to
@@ -29,7 +29,7 @@ export function Menu({
         <RadixMenu.Content
           align={align}
           sideOffset={6}
-          className="z-50 min-w-56 rounded-lg border border-line bg-raised p-1 text-fg shadow-lg"
+          className="z-50 min-w-56 rounded-lg border border-line bg-raised p-1.5 text-fg shadow-lg"
         >
           {children}
         </RadixMenu.Content>
@@ -71,7 +71,7 @@ export function MenuItem({
 /** A heading inside a menu. */
 export function MenuLabel({ children }: { children: ReactNode }) {
   return (
-    <RadixMenu.Label className="px-2.5 pt-1.5 pb-1 text-xs font-medium text-fg-muted">
+    <RadixMenu.Label className="px-3 pt-2 pb-1 text-xs font-medium text-fg-muted">
       {children}
     </RadixMenu.Label>
   );
@@ -108,8 +108,8 @@ export function MenuRadioItem({
   children: ReactNode;
 }) {
   return (
-    <RadixMenu.RadioItem value={value} className={cx(item, "ps-8 relative")}>
-      <RadixMenu.ItemIndicator className="absolute start-2.5">
+    <RadixMenu.RadioItem value={value} className={cx(item, "relative ps-9")}>
+      <RadixMenu.ItemIndicator className="absolute start-3">
         <Check aria-hidden size={14} />
       </RadixMenu.ItemIndicator>
       <span className="flex flex-col">

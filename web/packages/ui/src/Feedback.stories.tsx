@@ -47,7 +47,7 @@ export const Badges: Story = {
       <Badge tone="success">Online</Badge>
       <Badge tone="warning">Degraded</Badge>
       <Badge tone="danger">Offline</Badge>
-      <Badge tone="accent">New</Badge>
+      <Badge tone="lamp">Needs you</Badge>
     </div>
   ),
 };

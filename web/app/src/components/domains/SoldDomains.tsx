@@ -250,7 +250,7 @@ function Item({
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="font-medium break-all">{d.name}</span>
         {d.stuck ? (
-          <Badge tone="warning">Needs you</Badge>
+          <Badge tone="lamp">Needs you</Badge>
         ) : d.move ? (
           <Badge tone="info">
             {d.move.needs === MoveNeeds.UNSPECIFIED ? "Moves here" : "Waits for the customer"}

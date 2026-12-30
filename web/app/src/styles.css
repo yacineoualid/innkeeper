@@ -15,6 +15,11 @@
     -webkit-font-smoothing: antialiased;
   }
 
+  /* As wide as there is room for. Browsers make it as wide as its longest line. */
+  fieldset {
+    min-inline-size: 0;
+  }
+
   :focus-visible {
     outline: 2px solid var(--ik-focus);
     outline-offset: 2px;

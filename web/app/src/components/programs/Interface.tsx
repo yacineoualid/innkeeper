@@ -132,7 +132,7 @@ function OneCall({
       className="py-3"
       line={
         <span className="inline-flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <Badge tone={c.verb === "GET" ? "neutral" : c.verb === "DELETE" ? "warning" : "accent"}>
+          <Badge tone={c.verb === "GET" ? "neutral" : c.verb === "DELETE" ? "warning" : "info"}>
             {c.verb}
           </Badge>
           <span className="font-mono text-sm break-all">{c.path}</span>

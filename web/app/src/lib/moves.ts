@@ -13,10 +13,10 @@ import {
   MoveState,
   MoveWord,
 } from "@innkeeper/api";
-import type { Tone } from "@innkeeper/ui";
+import type { BadgeTone } from "@innkeeper/ui";
 import { formatBytes } from "./nodes.ts";
 
-const states: Record<MoveState, { label: string; tone: Tone }> = {
+const states: Record<MoveState, { label: string; tone: BadgeTone }> = {
   [MoveState.UNSPECIFIED]: { label: "Unknown", tone: "neutral" },
   [MoveState.LOOKING]: { label: "Being read", tone: "info" },
   [MoveState.LOOKED]: { label: "Not begun", tone: "neutral" },
@@ -31,14 +31,14 @@ const states: Record<MoveState, { label: string; tone: Tone }> = {
 
 export function describeMove(
   m: Pick<Move, "state"> & Partial<Pick<Move, "again" | "oldServerId">>,
-): { label: string; tone: Tone } {
+): { label: string; tone: BadgeTone } {
   if (m.again) {
     return m.state === MoveState.WAITING
       ? { label: "Waits for changes", tone: "neutral" }
       : { label: "Gets changes", tone: "info" };
   }
   if (m.oldServerId && m.state === MoveState.LOOKED) {
-    return { label: "Waits for you", tone: "warning" };
+    return { label: "Waits for you", tone: "lamp" };
   }
   return states[m.state] ?? states[MoveState.UNSPECIFIED];
 }
@@ -63,7 +63,7 @@ const parts: Record<MovePart, string> = {
   [MovePart.OTHER]: "Other",
 };
 
-const words: Record<MoveWord, { label: string; tone: Tone }> = {
+const words: Record<MoveWord, { label: string; tone: BadgeTone }> = {
   [MoveWord.UNSPECIFIED]: { label: "Unknown", tone: "neutral" },
   [MoveWord.COMES]: { label: "Comes along", tone: "success" },
   [MoveWord.CHANGES]: { label: "Changes", tone: "info" },
@@ -71,7 +71,7 @@ const words: Record<MoveWord, { label: string; tone: Tone }> = {
   [MoveWord.DECIDE]: { label: "Decide", tone: "danger" },
 };
 
-const news: Record<MoveNews, { label: string; tone: Tone }> = {
+const news: Record<MoveNews, { label: string; tone: BadgeTone }> = {
   [MoveNews.UNSPECIFIED]: { label: "Unknown", tone: "neutral" },
   [MoveNews.NEW]: { label: "New", tone: "success" },
   [MoveNews.CHANGED]: { label: "Changed", tone: "info" },

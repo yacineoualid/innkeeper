@@ -40,4 +40,13 @@ export {
   MenuRadioItem,
   MenuSeparator,
 } from "./Menu.tsx";
-export type { Tone } from "./tone.ts";
+export {
+  BigNumber,
+  Door,
+  initials,
+  type Need,
+  NeedsYou,
+  needButton,
+  PageHead,
+} from "./Page.tsx";
+export type { BadgeTone, Tone } from "./tone.ts";

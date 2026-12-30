@@ -400,15 +400,15 @@ function EntryItem({
                   {whose.invoiceNumber ? `${whose.invoiceNumber} of ` : ""}
                   {whose.customerName}
                 </span>
-                {!choice && !e.certain && <Badge tone="warning">Look at it</Badge>}
+                {!choice && !e.certain && <Badge tone="lamp">Look at it</Badge>}
               </>
             ) : payout ? (
               <>
                 <span>What Stripe paid out to you</span>
-                {!e.certain && <Badge tone="warning">Look at it</Badge>}
+                {!e.certain && <Badge tone="lamp">Look at it</Badge>}
               </>
             ) : (
-              <Badge tone="warning">Whose is it?</Badge>
+              <Badge tone="lamp">Whose is it?</Badge>
             )}
           </p>
           {!choice && <p className="text-fg-muted">{matchText(e)}</p>}
