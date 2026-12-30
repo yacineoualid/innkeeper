@@ -155,6 +155,8 @@ The design is [ADR-0070](adr/0070-reading-whmcs.md). It is five pull requests af
 - **The sums**, for each client and currency: what they owe, what credit they have, and what they will be billed in the next twelve months. They have to agree with those of WHMCS, to the cent.
 - Card numbers that WHMCS keeps itself are never read.
 
+*Built.* There is a [threat note](security/threat-note-old-billing.md), and a guide: [leaving WHMCS](admin/leaving-whmcs.md). No real database was read yet.
+
 ### 13. Moving over from WHMCS (L)
 
 - Clients with their contacts, products with their prices, and services with their **own** price and next date, joined to the projects that are here already. Domains, if they are at a registrar that we know. What is open, and credit (D3). Old bills and tickets, to read. Help pages, news and texts, to look through.

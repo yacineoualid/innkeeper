@@ -2,7 +2,7 @@
 
 Your customers order, pay and write tickets in WHMCS, as before. What they buy runs on Innkeeper. A module for WHMCS makes the project for an order, changes its plan, suspends it when a bill is not paid, lets it go on, and ends it. A click in WHMCS opens the panel ([ADR-0065](../adr/0065-behind-whmcs.md)).
 
-So you can move one server here, and leave the shop where it is.
+So you can move one server here, and leave the shop where it is. If you think of leaving WHMCS as well, [see what would become of it](leaving-whmcs.md).
 
 > **Nobody of the project has seen this module in a WHMCS.** Its licence [does not let us](../p4-plan.md#we-must-not-use-cpanel-or-whmcs-to-build-this). We wrote it from [their documentation for developers](https://developers.whmcs.com/provisioning-modules/), and our checks call it as that says. **Try it in a test copy of your WHMCS first**, with an order of your own, and [tell us](https://github.com/yacineoualid/innkeeper/issues) what is not as it is written here.
 

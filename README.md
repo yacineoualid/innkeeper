@@ -106,6 +106,7 @@ Hosts who sell with it, and what they find. That makes it a beta. Then moving ac
 | [Moving here from cPanel](docs/admin/moving-here.md) | An account becomes a project: look, move, go live |
 | [cPanel archives](docs/admin/cpanel-archives.md) | What `ik` can tell of an account that is to move |
 | [Sell in WHMCS what runs here](docs/admin/whmcs.md) | A module for WHMCS: orders become projects, and a click there opens the panel |
+| [Leaving WHMCS](docs/admin/leaving-whmcs.md) | See what would become of each client, and of a year of bills, from a copy of its database. Nothing changes: it is a try |
 | [Leaving WHMCS](docs/admin/leaving-whmcs.md) | What your clients owe, what credit they have, and what comes in the next year: read from a dump of its database |
 | [Helping Innkeeper to read them](docs/admin/cpanel-form.md) | For hosts with cPanel: a report about their archives that names nobody |
 | [The same for WHMCS](docs/admin/whmcs-form.md) | For hosts with WHMCS, once they are asked |
