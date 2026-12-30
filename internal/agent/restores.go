@@ -30,6 +30,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/agent/dump"
 	"github.com/yacineoualid/innkeeper/internal/agent/mailserver"
 	"github.com/yacineoualid/innkeeper/internal/agent/podman"
+	"github.com/yacineoualid/innkeeper/internal/hosting/account"
 	"github.com/yacineoualid/innkeeper/internal/hosting/database"
 	"github.com/yacineoualid/innkeeper/internal/hosting/process"
 )
@@ -74,6 +75,8 @@ type restores struct {
 
 	// moving reports whether an account is moved here, or any with "".
 	moving func(acct string) bool
+	// settled reports whether something of an account may run (accounts.isMade); nil for all that have a home.
+	settled func(acct string) bool
 
 	mu     sync.Mutex // taken after backups.mu
 	states map[string]*restoreState
@@ -511,6 +514,19 @@ func overlap(a, b string) bool {
 	return a == b || a == "" || b == "" || strings.HasPrefix(a, b+"/") || strings.HasPrefix(b, a+"/")
 }
 
+const notMade = "the server has not made the project yet"
+
+// made reports whether a project is made: it has its home, and all else that it needs. The control plane knows of one
+// before the agent has come to it: with a hundred new ones, or while the server installs something for the first of them,
+// that takes minutes.
+func (r *restores) made(acct string) bool {
+	if r.settled != nil && !r.settled(acct) {
+		return false
+	}
+	fi, err := os.Lstat(filepath.Join(r.sites.root, account.Home(acct)))
+	return err == nil && fi.IsDir()
+}
+
 func (r *restores) start(q *agentv1.StartRestoreRequest) *agentv1.AgentResponse {
 	acct := q.GetSource().GetAccount()
 	if u, err := uuid.Parse(q.GetId()); err != nil || u.String() != q.GetId() {
@@ -547,6 +563,9 @@ func (r *restores) start(q *agentv1.StartRestoreRequest) *agentv1.AgentResponse 
 	}
 	if r.backups.goesOnLocked(acct) {
 		return refusal(agentv1.AgentError_CODE_BUSY, "the project is being backed up")
+	}
+	if st.Whole && !r.made(acct) {
+		return refusal(agentv1.AgentError_CODE_BUSY, notMade)
 	}
 	if r.moving != nil && r.moving(acct) {
 		return refusal(agentv1.AgentError_CODE_BUSY, "the project is being moved here")

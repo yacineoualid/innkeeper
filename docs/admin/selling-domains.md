@@ -157,7 +157,7 @@ Innkeeper tries again by itself, every ten minutes to every hour. **Go on now** 
 
 ## Domains that you have already
 
-**In your account, and not in Innkeeper** is a list on the same page. It has each domain at your registrar that no customer has here: those from before Innkeeper, and those that were registered after the last [backup](backups.md) that you put back. Innkeeper looks for them once a day, and at once with **Look now**.
+**In your account, and not in Innkeeper** is a list on the same page. It has each domain at your registrar that no customer has here: those from before Innkeeper, and those that were registered after the last [backup](backups.md) that you put back. Innkeeper looks for them as soon as you have connected the account, then once a day, and at once with **Look now**.
 
 **Give to a customer…** makes one of them a customer's:
 

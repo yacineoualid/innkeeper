@@ -585,7 +585,7 @@ func (q *Queries) MoveSwitched(ctx context.Context, arg MoveSwitchedParams) erro
 
 const openSwitches = `-- name: OpenSwitches :many
 SELECT w.move_id, w.old_server_id, w.job, w.state, w.not_before,
-    (o.confirmed_at IS NULL OR o.paused OR COALESCE(o.wait_until > $1::timestamptz, false))::boolean AS server_waits, o.switches_held
+    (o.confirmed_at IS NULL OR o.paused OR COALESCE(o.wait_until > $1::timestamptz, false))::boolean AS server_waits, o.switches_held, o.at_once
 FROM switches w JOIN moves m ON m.id = w.move_id JOIN old_servers o ON o.id = w.old_server_id
 WHERE w.state IN ('waiting', 'running')
 ORDER BY w.state, array_position(ARRAY['back', 'lead', 'read', 'ready', 'switch'], w.job), w.not_before NULLS FIRST, w.wanted_at, m.old_user
@@ -599,6 +599,7 @@ type OpenSwitchesRow struct {
 	NotBefore    *time.Time
 	ServerWaits  bool
 	SwitchesHeld bool
+	AtOnce       int32
 }
 
 // Those under way, and those that wait, in the order of their turns: who wants to go back does
@@ -620,6 +621,7 @@ func (q *Queries) OpenSwitches(ctx context.Context, now time.Time) ([]OpenSwitch
 			&i.NotBefore,
 			&i.ServerWaits,
 			&i.SwitchesHeld,
+			&i.AtOnce,
 		); err != nil {
 			return nil, err
 		}
@@ -644,7 +646,7 @@ func (q *Queries) OrganizationName(ctx context.Context, id uuid.UUID) (string, e
 
 const projectToCome = `-- name: ProjectToCome :one
 SELECT (SELECT count(*) FROM sites s LEFT JOIN node_objects o ON o.node_id = a.node_id AND o.kind = 'site' AND o.object_id = s.id AND NOT o.deleted
-        WHERE s.account_id = a.id AND s.removed_at IS NULL AND COALESCE(o.observed_generation < s.generation OR o.reason = 'Restoring', true))
+        WHERE s.account_id = a.id AND s.removed_at IS NULL AND COALESCE(o.observed_generation < s.generation OR o.reason = 'Restoring' OR o.reason = 'Suspended' AND a.suspended_at IS NULL, true))
     + (SELECT count(*) FROM mail_domains d LEFT JOIN node_objects o ON o.node_id = a.node_id AND o.kind = 'mail_domain' AND o.object_id = d.id AND NOT o.deleted
         WHERE d.account_id = a.id AND d.removed_at IS NULL AND COALESCE(o.observed_generation < d.generation, true))
     + (SELECT count(*) FROM node_objects o WHERE o.node_id = a.node_id AND o.kind = 'account' AND o.object_id = a.id AND NOT o.deleted AND COALESCE(o.observed_generation, 0) < a.generation) AS to_come

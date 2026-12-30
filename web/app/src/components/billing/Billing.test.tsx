@@ -79,6 +79,8 @@ interface Calls {
   payments: RecordPaymentRequest[];
   back: TakeBackPaymentRequest[];
   settings: SaveBillingSettingsRequest[];
+  /** The account is only there after this. */
+  balance?: Promise<void>;
   after: string[];
   papers: string[];
   sent: number;
@@ -220,8 +222,9 @@ function server(
       },
     });
     service(PaymentService, {
-      readAccount: () =>
-        create(ReadAccountResponseSchema, {
+      readAccount: async () => {
+        await calls.balance;
+        return create(ReadAccountResponseSchema, {
           balances: [{ owed: euro(900n), overdue: euro(900n), credit: euro(0n) }],
           movements: [
             {
@@ -234,7 +237,8 @@ function server(
               by: "Ada",
             },
           ],
-        }),
+        });
+      },
       recordPayment: (req) => {
         calls.payments.push(req);
         return {};
@@ -446,6 +450,21 @@ describe("DraftForm", () => {
 });
 
 describe("CustomerAccount", () => {
+  it("takes a payment only once it knows what is owed, and in which currency", async () => {
+    let come = () => {};
+    const balance = new Promise<void>((resolve) => {
+      come = resolve;
+    });
+    const customer = create(CustomerSchema, { id: "c1", name: "Annas Bakery" });
+    renderWithApi(<CustomerAccount customer={customer} />, server({ ...none(), balance }));
+    const write = await screen.findByRole("button", { name: "Write a payment down…" });
+    expect(write).toBeDisabled();
+    come();
+    await waitFor(() => expect(write).toBeEnabled());
+    fireEvent.click(write);
+    expect(screen.getByLabelText("Amount in EUR")).toHaveValue("9.00");
+  });
+
   it("says what is owed, and takes a payment back with a reason", async () => {
     const calls = none();
     const customer = create(CustomerSchema, { id: "c1", name: "Annas Bakery" });

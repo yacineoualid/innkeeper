@@ -171,6 +171,35 @@ func TestFTP(t *testing.T) {
 	}
 }
 
+// As long as an account is suspended, cPanel locks its passwords. Those of mailboxes and of FTP are there all the same, and
+// those of databases are others.
+func TestSuspended(t *testing.T) {
+	a := anna()
+	plan := func() *Plan {
+		m, c := read(t, a)
+		return Make(m, c, Choices{}, facts())
+	}
+	runs := plan()
+	a.Suspended = true
+	p := plan()
+	if !p.Suspended || p.Mail[0].Boxes[0].Hash != runs.Mail[0].Boxes[0].Hash || len(p.FTP) == 0 || p.FTP[0].Hash != runs.FTP[0].Hash || p.FTP[0].Hash == "" {
+		t.Errorf("%+v, %+v", p.Mail[0].Boxes, p.FTP)
+	}
+	if u := p.Users[0]; u.Verifier != "" || u.Hash != nil || runs.Users[0].Verifier == "" {
+		t.Errorf("%+v", u)
+	}
+	want(t, "users", p.lines(Users), "changes anna_shop: As the account is suspended, cPanel has given it another password")
+
+	// Of an account that runs, somebody has locked one alone, and it stays so.
+	a.Suspended = false
+	a.Files = map[string]string{"homedir/etc/example.com/shadow": "info:*LOCKED*" + strings.TrimPrefix(runs.Mail[0].Boxes[0].Hash, "{CRYPT}") + ":19000::::::\n"}
+	p = plan()
+	if p.Mail[0].Boxes[0].Hash != "" {
+		t.Errorf("a mailbox that is locked by itself: %q", p.Mail[0].Boxes[0].Hash)
+	}
+	want(t, "mail", p.lines(Mail), "Nobody could sign in to it there")
+}
+
 func TestZones(t *testing.T) {
 	m, c := read(t, anna())
 	p := Make(m, c, Choices{}, facts())

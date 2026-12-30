@@ -396,6 +396,64 @@ func TestWorkerLanes(t *testing.T) {
 	}
 }
 
+// TestWorkerNewsFirst: with hundreds of objects, looking at all of them again takes minutes. Whoever has just ordered a site
+// does not wait for that, and the round ends although there is always something new.
+func TestWorkerNewsFirst(t *testing.T) {
+	d, _ := loadDesired(t.TempDir(), uuid.New())
+	var said strings.Builder
+	w := newWorker(d, map[string]Reconciler{account.Kind: &fakeReconciler{}}, time.Hour, time.Minute, slog.New(slog.NewTextHandler(&said, nil)))
+	var all []*agentv1.DesiredObject
+	for i := range 20 {
+		all = append(all, accountObj(fmt.Sprintf("a%02d", i), fmt.Sprintf("acct%d", i), 100000, 1, false))
+	}
+	if _, err := d.apply(&agentv1.DesiredState{Replace: true, Synced: true, Objects: all}); err != nil {
+		t.Fatal(err)
+	}
+	w.lookAgain()
+	news := func(from, to int) {
+		for i := from; i < to; i++ {
+			w.enqueue(key{"site", fmt.Sprintf("s%02d", i)})
+		}
+	}
+	take := func(n int) string {
+		var out []string
+		for range n {
+			k, _, again, ok := w.next()
+			if !ok {
+				return strings.Join(append(out, "nothing"), " ")
+			}
+			if again {
+				k.ID += "*"
+			}
+			out = append(out, k.ID)
+		}
+		return strings.Join(out, " ")
+	}
+	news(0, 9)
+	w.enqueue(key{account.Kind, "a07"})
+	if got, want := take(12), "a07 s00 s01 s02 s03 s04 s05 a00* s06 s07 s08 a01*"; got != want {
+		t.Errorf("took %s, want %s", got, want)
+	}
+	// News that never end.
+	for i := range 17 {
+		if strings.Contains(said.String(), "looked at everything again") {
+			t.Fatalf("over after %d", i)
+		}
+		news(100+i*8, 108+i*8)
+		take(8)
+	}
+	if !strings.Contains(said.String(), "looked at everything again") || !strings.Contains(said.String(), "objects=20") {
+		t.Errorf("it said %q", said.String())
+	}
+	for {
+		if k, _, again, ok := w.next(); !ok {
+			break
+		} else if again {
+			t.Errorf("%v comes once more", k)
+		}
+	}
+}
+
 // TestWorkerManyLanes: only some lanes work at once, and the rest follow.
 func TestWorkerManyLanes(t *testing.T) {
 	d, _ := loadDesired(t.TempDir(), uuid.New())
@@ -739,6 +797,29 @@ func TestAccountsApply(t *testing.T) {
 	}
 }
 
+// TestAccountMade: a project has a home before it has its limits, and nothing of it may run in between.
+func TestAccountMade(t *testing.T) {
+	a, _, sd, _ := testAccounts(t)
+	shop := accountObj("a", "shop", 100000, 1, false)
+	sd.fail = errors.New("connection refused")
+	if r := a.Apply(t.Context(), shop); r.Reason != "SystemdReload" || a.isMade("shop") {
+		t.Errorf("systemd does not hear of it: %+v, and it is made: %v", r, a.isMade("shop"))
+	}
+	if _, err := os.Stat(filepath.Join(a.root, "home/shop")); err != nil {
+		t.Errorf("it has no home: %v", err)
+	}
+	if r := a.Apply(t.Context(), shop); r.State != agentv1.ObjectState_OBJECT_STATE_READY || !a.isMade("shop") || a.isMade("blog") {
+		t.Errorf("then: %+v, and it is made: %v", r, a.isMade("shop"))
+	}
+	if r := a.Delete(t.Context(), shop); r.State != agentv1.ObjectState_OBJECT_STATE_DELETED || a.isMade("shop") {
+		t.Errorf("removed: %+v, and it is made: %v", r, a.isMade("shop"))
+	}
+	sd.running = false
+	if a.Apply(t.Context(), shop); !a.isMade("shop") {
+		t.Error("where no systemd runs, there is nothing to wait for")
+	}
+}
+
 func TestAccountsRefuse(t *testing.T) {
 	a, users, _, _ := testAccounts(t)
 	users.users["taken"] = User{Name: "taken", UID: 1001, GID: 1001, Home: "/home/taken", Shell: "/bin/bash"}
@@ -1004,7 +1085,7 @@ func TestWorkerConnect(t *testing.T) {
 		t.Fatal("the reconciler was not connected")
 	}
 	r.requeue("process", "p1")
-	if k, _, ok := w.next(); !ok || k != (key{Kind: "process", ID: "p1"}) {
+	if k, _, _, ok := w.next(); !ok || k != (key{Kind: "process", ID: "p1"}) {
 		t.Errorf("next = %v, %v", k, ok)
 	}
 }

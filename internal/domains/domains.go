@@ -100,6 +100,8 @@ type Service struct {
 	found answers
 	// woken has the domains looked at that were ordered.
 	woken chan struct{}
+	// connected has the domains listed that are in an account that was just connected.
+	connected chan struct{}
 	// compared is when Innkeeper looked last which domains have to be renewed.
 	compared time.Time
 }
@@ -122,7 +124,7 @@ func New(st *store.Store, cfg Config, log *slog.Logger) *Service {
 	if cfg.Now == nil {
 		cfg.Now = time.Now
 	}
-	return &Service{store: st, cfg: cfg, log: log, clients: map[uuid.UUID]client{}, woken: make(chan struct{}, 1)}
+	return &Service{store: st, cfg: cfg, log: log, clients: map[uuid.UUID]client{}, woken: make(chan struct{}, 1), connected: make(chan struct{}, 1)}
 }
 
 // Register adds the services to the web API's server.
@@ -153,6 +155,12 @@ func (s *Service) Run(ctx context.Context) {
 		select {
 		case <-ctx.Done():
 			return
+		case <-s.connected:
+			// Whoever leaves another program wants to know now which domains are there, and not tomorrow.
+			if err := s.LookAtAll(ctx); err != nil && ctx.Err() == nil {
+				s.log.WarnContext(ctx, "could not look at the domains of a new account", "error", err)
+			}
+			continue
 		case <-time.After(wait):
 		}
 		wait = checkEvery

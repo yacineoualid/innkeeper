@@ -53,7 +53,7 @@ export function SwitchDialog({
       description={
         n === 1
           ? "Its visitors read One moment while the last copy is made, usually for a minute or two. Then it is here."
-          : "They go one after the other. Visitors of each read One moment while its last copy is made, usually for a minute or two."
+          : "A few go at once, as many as accounts are fetched at once. Visitors of each read One moment while its last copy is made, usually for a minute or two."
       }
       open={asking}
       onOpenChange={setAsking}

@@ -462,7 +462,7 @@ describe("the switches of an old server", () => {
     const dialog = await screen.findByRole("dialog", { name: "Switch 2 accounts over?" });
     fireEvent.click(within(dialog).getByRole("button", { name: "Switch over now" }));
     expect(await screen.findByText("bert: A site is worse here.")).toBeVisible();
-    expect(screen.getByText("1 account is switched over, one after the other.")).toBeVisible();
+    expect(screen.getByText("1 account is switched over.")).toBeVisible();
     expect(asked[0]?.ids).toEqual(["m-anna", "m-bert"]);
 
     fireEvent.click(screen.getByRole("button", { name: "Go on with the others" }));

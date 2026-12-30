@@ -142,11 +142,31 @@ type accounts struct {
 
 	mu sync.Mutex
 	// resting are the accounts of which nothing ran when they were last
-	// looked at (held.go).
-	resting map[string]bool
+	// looked at (held.go), and why.
+	resting map[string]string
 	// shares are the limits of each account that others than its slice need, as
 	// they were when it was last applied.
 	shares map[string]accountShare
+	// made are those that were applied since the agent started: their limits are in place.
+	made map[string]bool
+}
+
+// isMade reports whether something of an account may run. It has a home before its slice has our settings. Until then,
+// nothing limits what runs in it, and systemd takes the slice away as soon as nothing does: with it, whatever starts in
+// just that moment.
+func (a *accounts) isMade(acct string) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.made[acct]
+}
+
+func (a *accounts) setMade(acct string, is bool) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.made == nil {
+		a.made = map[string]bool{}
+	}
+	a.made[acct] = is
 }
 
 // accountShare is what an account may have of PHP and of the databases.
@@ -347,7 +367,7 @@ func (a *accounts) apply(ctx context.Context, obj *agentv1.DesiredObject) Result
 		return *bad
 	}
 	// Of a project that is held from the beginning, nothing runs yet.
-	news := a.setResting(spec.GetName(), rests(spec))
+	news := a.setResting(spec.GetName(), restsFor(spec))
 	stops := news && spec.GetSuspended()
 	if stops || news && !rests(spec) {
 		defer a.lookAgain(spec.GetName())
@@ -429,7 +449,7 @@ func (a *accounts) apply(ctx context.Context, obj *agentv1.DesiredObject) Result
 	}
 	if stops {
 		if reason, err := a.endAll(ctx, name, id); err != nil {
-			a.setResting(name, false) // it is tried again
+			a.setResting(name, "") // it is tried again
 			return failed(reason, "the project is suspended, and something of it still runs: "+err.Error())
 		}
 	}
@@ -447,6 +467,7 @@ func (a *accounts) apply(ctx context.Context, obj *agentv1.DesiredObject) Result
 		return failed("SystemError", err.Error())
 	}
 	if !a.systemd.Running() {
+		a.setMade(name, true)
 		return degraded("NoSystemd", "the Linux user is ready, but its limits are not applied: systemd is not running on this server")
 	}
 	if changed || masked || reserved {
@@ -458,6 +479,7 @@ func (a *accounts) apply(ctx context.Context, obj *agentv1.DesiredObject) Result
 			return failed("SystemdReload", err.Error())
 		}
 	}
+	a.setMade(name, true)
 	if err := a.limitOutbound(ctx); err != nil {
 		return degraded("OutboundLimits", "the account is ready, but nothing limits what it sends to other servers: "+err.Error())
 	}
@@ -569,6 +591,7 @@ func (a *accounts) Delete(ctx context.Context, obj *agentv1.DesiredObject) Resul
 	}
 	name, id := spec.GetName(), spec.GetUid()
 	home := account.Home(name)
+	a.setMade(name, false)
 	u, err := a.users.UserByName(name)
 	if err != nil {
 		return failed("SystemError", err.Error())

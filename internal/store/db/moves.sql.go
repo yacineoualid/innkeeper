@@ -501,7 +501,7 @@ func (q *Queries) ListComparisons(ctx context.Context, ids []uuid.UUID) ([]ListC
 const listMoves = `-- name: ListMoves :many
 SELECT m.id, m.node_id, m.arrival, m.state, m.problem, m.at, m.bytes_read, m.bytes, m.account_name, m.domain, m.account_id,
     m.created_at, m.started_at, m.ended_at, m.live_at, COALESCE(a.name, '') AS project_name, (a.removed_at IS NOT NULL)::boolean AS project_removed,
-    m.old_server_id, m.again, m.fetched_at, COALESCE(o.host, '') AS old_server_host, m.into_id, m.giving_up, COALESCE(b.name, '')::text AS brought_name
+    m.old_server_id, m.again, m.by_itself, m.fetched_at, COALESCE(o.host, '') AS old_server_host, m.into_id, m.giving_up, COALESCE(b.name, '')::text AS brought_name
 FROM moves m
 LEFT JOIN hosting_accounts a ON a.id = COALESCE(m.account_id, m.into_id)
 LEFT JOIN old_servers o ON o.id = m.old_server_id
@@ -530,6 +530,7 @@ type ListMovesRow struct {
 	ProjectRemoved bool
 	OldServerID    *uuid.UUID
 	Again          bool
+	ByItself       bool
 	FetchedAt      *time.Time
 	OldServerHost  string
 	IntoID         *uuid.UUID
@@ -567,6 +568,7 @@ func (q *Queries) ListMoves(ctx context.Context, most int32) ([]ListMovesRow, er
 			&i.ProjectRemoved,
 			&i.OldServerID,
 			&i.Again,
+			&i.ByItself,
 			&i.FetchedAt,
 			&i.OldServerHost,
 			&i.IntoID,
@@ -680,9 +682,9 @@ func (q *Queries) MoveOfProject(ctx context.Context, accountID *uuid.UUID) (Move
 }
 
 const openComparisons = `-- name: OpenComparisons :many
-SELECT c.move_id, c.state, c.problem, c.attempt, c.tries, c.asked_at, c.sites, c.sites_done, c.created_at, c.word, c.result, c.ended_at, c.accepted_at, c.accepted_by, m.id, m.node_id, m.arrival, m.state, m.problem, m.attempt, m.asked_at, m.at, m.bytes_read, m.bytes, m.account_name, m.domain, m.manifest, m.contents_sealed, m.order_sealed, m.choices, m.lines, m.result, m.account_id, m.sites, m.jobs, m.created_by, m.created_at, m.started_at, m.ended_at, m.live_at, m.old_server_id, m.old_user, m.by_itself, m.again, m.again_result, m.turn_at, m.fetched_at, m.had_sealed, m.changes, m.brought_id, m.into_id, m.giving_up, m.had_domain, a.name AS project_name,
+SELECT c.move_id, c.state, c.problem, c.attempt, c.tries, c.asked_at, c.sites, c.sites_done, c.created_at, c.word, c.result, c.ended_at, c.accepted_at, c.accepted_by, m.id, m.node_id, m.arrival, m.state, m.problem, m.attempt, m.asked_at, m.at, m.bytes_read, m.bytes, m.account_name, m.domain, m.manifest, m.contents_sealed, m.order_sealed, m.choices, m.lines, m.result, m.account_id, m.sites, m.jobs, m.created_by, m.created_at, m.started_at, m.ended_at, m.live_at, m.old_server_id, m.old_user, m.by_itself, m.again, m.again_result, m.turn_at, m.fetched_at, m.had_sealed, m.changes, m.brought_id, m.into_id, m.giving_up, m.had_domain, a.name AS project_name, (a.suspended_at IS NOT NULL)::boolean AS suspended,
     (SELECT count(*) FROM sites s LEFT JOIN node_objects o ON o.node_id = m.node_id AND o.kind = 'site' AND o.object_id = s.id AND NOT o.deleted
-        WHERE s.id = ANY (m.sites) AND s.removed_at IS NULL AND COALESCE(o.observed_generation < s.generation OR o.reason = 'Restoring', true))::integer AS sites_to_come
+        WHERE s.id = ANY (m.sites) AND s.removed_at IS NULL AND COALESCE(o.observed_generation < s.generation OR o.reason = 'Restoring' OR o.reason = 'Suspended' AND a.suspended_at IS NULL, true))::integer AS sites_to_come
 FROM move_comparisons c
 JOIN moves m ON m.id = c.move_id
 JOIN hosting_accounts a ON a.id = m.account_id
@@ -694,12 +696,14 @@ type OpenComparisonsRow struct {
 	MoveComparison MoveComparison
 	Move           Move
 	ProjectName    string
+	Suspended      bool
 	SitesToCome    int32
 }
 
 // Those that go on, and those that wait. Of a server that does not say that all sites are
 // there, nothing is compared for a while. One whose data was still to come when the server
-// looked at it last ("Restoring", internal/agent/held.go) may not even have its PHP yet.
+// looked at it last ("Restoring", internal/agent/held.go) may not even have its PHP yet, nor one that was
+// suspended then, and is not any more.
 func (q *Queries) OpenComparisons(ctx context.Context) ([]OpenComparisonsRow, error) {
 	rows, err := q.db.Query(ctx, openComparisons)
 	if err != nil {
@@ -764,6 +768,7 @@ func (q *Queries) OpenComparisons(ctx context.Context) ([]OpenComparisonsRow, er
 			&i.Move.GivingUp,
 			&i.Move.HadDomain,
 			&i.ProjectName,
+			&i.Suspended,
 			&i.SitesToCome,
 		); err != nil {
 			return nil, err

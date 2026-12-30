@@ -164,6 +164,12 @@ func TestSwitchLetter(t *testing.T) {
 	// With a customer, who reads German.
 	customer := b.text(`WITH o AS (INSERT INTO organizations (name, kind, created_at) VALUES ('Müller', 'customer', now()) RETURNING id) UPDATE hosting_accounts SET customer_id = (SELECT id FROM o) RETURNING customer_id::text`)
 	b.language = "de"
+	// It says that all of it works here, which is not so as long as the project is suspended.
+	b.exec(`UPDATE hosting_accounts SET suspended_at = now(), suspended_for = 'x'`)
+	if got := send(&movesv1.SendLettersRequest{}); len(got.GetIds()) != 0 || len(got.GetHeld()) != 1 || !strings.Contains(got.GetHeld()[0].GetWhy(), "suspended") || len(b.letters) != 0 {
+		t.Errorf("to somebody who is suspended: %v, %q", got, b.letters)
+	}
+	b.exec(`UPDATE hosting_accounts SET suspended_at = NULL, suspended_for = ''`)
 	if l := letter(); l.GetCustomerName() != "Müller" || l.GetWhyNot() != "" || !strings.HasPrefix(l.GetText(), "Blue Host ist mit Ihrem Projekt anna auf einen neuen Server umgezogen.") || !strings.Contains(l.GetText(), "künftig: 203.0.113.5") {
 		t.Errorf("%v", l)
 	}
@@ -239,6 +245,7 @@ func TestSwitchesOfNight(t *testing.T) {
 		people = append(people, person(n, n+".example"))
 	}
 	b, _, server, moves := newSwitchBed(t, people...)
+	b.exec(`UPDATE old_servers SET at_once = 1`)
 	at := timestamppb.New(b.now.Add(time.Hour))
 	b.want(&movesv1.SwitchOverRequest{Ids: moves[:2], NotBefore: at})
 	b.now = at.AsTime()

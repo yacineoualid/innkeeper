@@ -434,8 +434,11 @@ func (r *arriving) userAgain(ctx context.Context, h, x plan.User, id uuid.UUID, 
 		}
 		r.say(plan.Users, x.From, plan.Changed, "It has rights to %s now.", strings.Join(names, ", "))
 	}
-	if x.Verifier == h.Verifier && bytes.Equal(x.Hash, h.Hash) {
+	switch {
+	case x.Verifier == h.Verifier && bytes.Equal(x.Hash, h.Hash), x.Verifier != "" && x.Verifier == u.Verifier:
 		return nil
+	case r.plan.Suspended && x.Verifier == "" && x.Hash == nil:
+		return nil // cPanel has changed it for as long as the account is suspended
 	}
 	switch {
 	case x.Verifier == "" && x.Hash == nil:

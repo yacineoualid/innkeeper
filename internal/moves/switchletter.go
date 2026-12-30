@@ -194,6 +194,10 @@ func (s *Service) addressee(ctx context.Context, q *db.Queries, project uuid.UUI
 	if name, err = q.OrganizationName(ctx, *a.CustomerID); err != nil {
 		return nil, "", "", err
 	}
+	if a.SuspendedAt != nil {
+		// The letter says that all of it works here already.
+		return a.CustomerID, name, "The project is suspended. Write to them once it goes on.", nil
+	}
 	if s.cfg.Emails == nil {
 		return a.CustomerID, name, "Innkeeper cannot send emails yet.", nil
 	}

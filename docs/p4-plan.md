@@ -173,7 +173,7 @@ The design is [ADR-0071](adr/0071-leaving-whmcs.md). It is eight pull requests a
 
 ### 14. The exit check, and v0.4 (M)
 
-The design is [ADR-0072](adr/0072-the-exit-check-of-p4-and-v0.4.md). It is four pull requests after the design.
+The design is [ADR-0072](adr/0072-the-exit-check-of-p4-and-v0.4.md). It is five pull requests after the design, as the check found things to mend first.
 
 - The way of a host who moves, by the guide, against the made-up cPanel and WHMCS, on both systems: 200 made-up accounts of all kinds, with resellers, and a year of bills.
 - **Then for real**, with the volunteer hosts: 200 accounts, over 99% of which pass the comparison, and one WHMCS database that agrees to the cent.

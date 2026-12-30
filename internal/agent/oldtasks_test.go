@@ -4,6 +4,7 @@ package agent
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"io"
 	"net"
@@ -32,9 +33,11 @@ type taskBed struct {
 	w  *oldservertest.World
 	at *agentv1.OldServer
 	n  int
-	// away has our web server show somebody else's, and broken is a site with an error.
-	away   bool
-	broken string
+	// away has our web server show somebody else's, broken is a site with an error, and bare a name without a
+	// certificate, for which our server tries so long to get one.
+	away         bool
+	broken, bare string
+	gets         time.Duration
 }
 
 func newTaskBed(t *testing.T, web oldservertest.Web) *taskBed {
@@ -51,7 +54,15 @@ func newTaskBed(t *testing.T, web oldservertest.Web) *taskBed {
 			_, _ = io.WriteString(w, "the new server")
 		}
 	})
-	secure, plain := httptest.NewTLSServer(new), httptest.NewServer(new)
+	secure, plain := httptest.NewUnstartedServer(new), httptest.NewServer(new)
+	secure.TLS = &tls.Config{GetConfigForClient: func(h *tls.ClientHelloInfo) (*tls.Config, error) { //nolint:gosec // a test's own
+		if h.ServerName == b.bare {
+			time.Sleep(b.gets)
+			return nil, errors.New("there is no certificate for it")
+		}
+		return nil, nil
+	}}
+	secure.StartTLS()
 	t.Cleanup(secure.Close)
 	t.Cleanup(plain.Close)
 	ports := [2]uint16{netip.MustParseAddrPort(secure.Listener.Addr().String()).Port(), netip.MustParseAddrPort(plain.Listener.Addr().String()).Port()}
@@ -62,9 +73,9 @@ func newTaskBed(t *testing.T, web oldservertest.Web) *taskBed {
 	b.w.StartWeb(t)
 	b.at = b.connected()
 	b.o = newOldTasks(b.oldBed.o)
-	b.o.web, b.o.ports, b.o.settle, b.o.patience = [2]string{portOf(t, b.w.Web.HTTPS), portOf(t, b.w.Web.HTTP)}, ports, 0, 5*time.Second
+	b.o.web, b.o.ports, b.o.settle, b.o.patience, b.o.soon = [2]string{portOf(t, b.w.Web.HTTPS), portOf(t, b.w.Web.HTTP)}, ports, 0, 5*time.Second, time.Second
 	b.o.ours = func(context.Context) (comparison.Server, func(string) bool, error) {
-		return comparison.Server{HTTPS: secure.Listener.Addr().String(), Header: map[string]string{edgeapi.CompareHeader: "1"}, Name: func(string) string { return "example.com" }}, nil, nil
+		return comparison.Server{HTTPS: secure.Listener.Addr().String(), Header: map[string]string{edgeapi.CompareHeader: "1"}, Name: func(string) string { return "example.com" }}, func(h string) bool { return h != b.bare }, nil
 	}
 	b.o.here = func(_ context.Context, host, question string) (string, error) { return answer(host, question), nil }
 	b.o.begin(t.Context())
@@ -224,6 +235,150 @@ func TestOldTasksLeadNowhere(t *testing.T) {
 	}
 	if err := b.o.wait(t.Context(), func() error { return b.o.paused(t.Context(), loopback, []string{"example.com"}) }); err != nil {
 		t.Error(err)
+	}
+}
+
+// The sites of a suspended account are closed over there already, and cPanel shows its own page, whatever we say. Once
+// the account goes on there, nobody may get to the old site.
+func TestOldTasksSuspended(t *testing.T) {
+	b := newTaskBed(t, oldservertest.Web{})
+	b.o.patience = time.Second
+	is := func(suspended bool) {
+		t.Helper()
+		b.w.Accounts[0].Suspended = suspended
+		if err := b.w.Plant(); err != nil {
+			t.Fatal(err)
+		}
+		b.w.StartWeb(t)
+	}
+	awaits := func(what string) {
+		t.Helper()
+		if err := b.o.wait(t.Context(), func() error {
+			if !strings.Contains(b.sees(), what) {
+				return context.DeadlineExceeded
+			}
+			return nil
+		}); err != nil {
+			t.Fatalf("visitors see %s, not %q", b.sees(), what)
+		}
+	}
+	cron := filepath.Join(b.w.Dir, "var/spool/cron/anna")
+	if err := errors.Join(os.MkdirAll(filepath.Dir(cron), 0o755), os.WriteFile(cron, []byte("* * * * * x\n"), 0o600)); err != nil { //nolint:gosec // a test's own
+		t.Fatal(err)
+	}
+	is(true)
+	awaits("suspended")
+	rules := func() int {
+		all, _ := filepath.Glob(filepath.Join(b.w.Dir, "etc/apache2/conf.d/userdata/*/2_4/*/*"))
+		return len(all)
+	}
+	for _, still := range []bool{false, true} {
+		q := pauseOf(time.Hour)
+		q.GetPause().Still = still
+		if got := b.do(q); got.GetProblem() != "" || rules() != 0 {
+			t.Fatalf("%q, %d rules", got.GetProblem(), rules())
+		}
+	}
+	if c, _ := os.ReadFile(cron); string(c) != "#innkeeper# * * * * * x\n" { //nolint:gosec // as above
+		t.Errorf("its jobs: %q", c)
+	}
+	b.broken = "example.net"
+	q := pauseOf(time.Hour)
+	q.GetPause().Answer = []string{"example.net"}
+	if got := b.do(q); got.GetProblem() != "example.net has an error on this server: it answers with 502." {
+		t.Errorf("%q", got.GetProblem())
+	}
+	var led oldserver.Led
+	got := b.do(leadOf("example.com"))
+	if err := unpacked(got.GetResult(), &led); err != nil || got.GetProblem() != "" || led.Web != oldserver.LedByRules || len(led.Mail) != 1 || len(led.Problems) != 1 || !strings.Contains(led.Problems[0], "suspended") {
+		t.Fatalf("%v %v %+v", got.GetProblem(), err, led)
+	}
+	awaits("suspended")
+	is(false)
+	awaits("the new server")
+	if got := b.do(&agentv1.StartOldTaskRequest{Task: &agentv1.StartOldTaskRequest_Free{Free: &agentv1.FreeOldAccount{Led: got.GetResult()}}}); got.GetProblem() != "" || rules() != 0 {
+		t.Errorf("%q, %d rules", got.GetProblem(), rules())
+	}
+	awaits("<h1>example.com</h1>")
+
+	b.w.Accounts[0].User = "bert"
+	if err := b.w.Plant(); err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []*agentv1.StartOldTaskRequest{pauseOf(time.Hour), leadOf("example.com")} {
+		if got := b.do(q); got.GetProblem() != "the old server has no account anna any more." {
+			t.Errorf("%q", got.GetProblem())
+		}
+	}
+}
+
+// A name without a certificate here gets one once somebody asks for it. Its account's other sites do not wait for that.
+func TestOldTasksWithoutCertificate(t *testing.T) {
+	for name, web := range map[string]oldservertest.Web{"by the panel": {}, "by rules": {OldPanel: true}, "while it tries": {}} {
+		t.Run(name, func(t *testing.T) {
+			b := newTaskBed(t, web)
+			b.bare, b.o.patience = "shop.example.com", time.Second
+			if name == "while it tries" {
+				b.gets = 3 * time.Second
+			}
+			if got := b.do(pauseOf(time.Minute)); got.GetProblem() != "" {
+				t.Fatal(got.GetProblem())
+			}
+			var led oldserver.Led
+			got := b.do(leadOf())
+			if err := unpacked(got.GetResult(), &led); err != nil || got.GetProblem() != "" || led.Web == "" || len(led.Problems) != 1 || !strings.HasPrefix(led.Problems[0], "There is no certificate here yet for shop.example.com. ") {
+				t.Fatalf("%v %v %+v", got.GetProblem(), err, led)
+			}
+			if b.sees() != "the new server" {
+				t.Errorf("visitors see %s", b.sees())
+			}
+		})
+	}
+}
+
+// TestOldTasksThere: whoever comes with encryption may have to wait, but nobody may get to the old site.
+func TestOldTasksThere(t *testing.T) {
+	const led, old = "led", "<h1>the old site</h1>"
+	for name, tc := range map[string]struct {
+		has           bool // our server has a certificate for the name
+		status        int  // of the old server, with encryption; 0 for no answer
+		secure, plain string
+		want          string
+	}{
+		"both":                             {true, 200, led, led, ""},
+		"both, with a new certificate":     {false, 200, led, led, ""},
+		"no certificate here":              {false, 500, "Proxy Error", led, "without"},
+		"none, and we still try":           {false, 0, "", led, "without"},
+		"an error, with a certificate":     {true, 500, "Proxy Error", led, "error"},
+		"the old site, with encryption":    {false, 404, old, led, "error"},
+		"its own page, with encryption":    {false, 200, old, led, "error"},
+		"the page of a pause":              {false, 503, oldserver.PausedMark, led, "error"},
+		"an error, and nothing without it": {false, 502, "Proxy Error", old, "error"},
+		"no answer, and nothing without":   {false, 0, "", old, "error"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			serve := func(status int, body string) http.HandlerFunc {
+				return func(w http.ResponseWriter, r *http.Request) {
+					if status == 0 {
+						<-r.Context().Done()
+						return
+					}
+					w.WriteHeader(status)
+					_, _ = io.WriteString(w, body)
+				}
+			}
+			secure, plain := httptest.NewTLSServer(serve(tc.status, tc.secure)), httptest.NewServer(serve(200, tc.plain))
+			defer secure.Close()
+			defer plain.Close()
+			o := &oldTasks{web: [2]string{portOf(t, secure.Listener.Addr().String()), portOf(t, plain.Listener.Addr().String())}, soon: 200 * time.Millisecond, here: func(context.Context, string, string) (string, error) { return led, nil }}
+			o.ours = func(context.Context) (comparison.Server, func(string) bool, error) {
+				return comparison.Server{}, func(string) bool { return tc.has }, nil
+			}
+			without, err := o.there(t.Context(), loopback, []string{"example.com"})
+			if got := map[bool]string{true: "error"}[err != nil] + map[bool]string{true: "without"}[len(without) > 0]; got != tc.want {
+				t.Errorf("%q: %v, %v", got, without, err)
+			}
+		})
 	}
 }
 

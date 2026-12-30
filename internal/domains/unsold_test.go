@@ -294,3 +294,22 @@ func TestDoesNotGive(t *testing.T) {
 		t.Errorf("they got %s", d.Name)
 	}
 }
+
+// TestUnsoldAtOnce: whoever has just connected an account sees what is in it, and does not wait for the night.
+func TestUnsoldAtOnce(t *testing.T) {
+	h := newHarness(t)
+	h.old("ada.com", h.now.AddDate(0, 8, 0))
+	ctx, stop := context.WithCancel(t.Context())
+	over := make(chan struct{})
+	go func() {
+		defer close(over)
+		h.s.Run(ctx)
+	}()
+	defer func() { stop(); <-over }()
+	h.both()
+	for end := time.Now().Add(20 * time.Second); h.unsoldNames() != "ada.com"; time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatalf("after 20 seconds, it knows of %q: %s", h.unsoldNames(), h.logged.String())
+		}
+	}
+}

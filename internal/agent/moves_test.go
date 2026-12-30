@@ -741,3 +741,43 @@ func TestLook(t *testing.T) {
 		t.Error("a way out was taken")
 	}
 }
+
+// TestNotMadeYet: the control plane knows of a project before the agent has made it, and asks again.
+func TestNotMadeYet(t *testing.T) {
+	b := newMoveBed(t, anna())
+	home := b.root + "/home/alice"
+	if err := os.Rename(home, home+".later"); err != nil {
+		t.Fatal(err)
+	}
+	whole := restoreRequest("")
+	whole.Whole = true
+	early := func() []*agentv1.AgentError {
+		return []*agentv1.AgentError{b.start(b.ask()), b.r.start(whole).GetError()}
+	}
+	for n, e := range early() {
+		if e.GetCode() != agentv1.AgentError_CODE_BUSY || e.GetMessage() != notMade {
+			t.Errorf("%d: %v", n, e)
+		}
+	}
+	if err := os.WriteFile(home, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if e := b.start(b.ask()); e.GetCode() != agentv1.AgentError_CODE_BUSY {
+		t.Errorf("with a file in its place: %v", e)
+	}
+	if err := errors.Join(os.Remove(home), os.Rename(home+".later", home)); err != nil {
+		t.Fatal(err)
+	}
+	// It has a home, and its limits are yet to come.
+	made := false
+	b.r.settled = func(acct string) bool { return made && acct == "alice" }
+	for n, e := range early() {
+		if e.GetCode() != agentv1.AgentError_CODE_BUSY || e.GetMessage() != notMade {
+			t.Errorf("%d, without its limits: %v", n, e)
+		}
+	}
+	made = true
+	if res := b.move(b.ask()); res.GetProblem() != "" {
+		t.Errorf("once it is there: %v", res)
+	}
+}

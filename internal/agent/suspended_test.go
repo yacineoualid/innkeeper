@@ -102,6 +102,16 @@ func TestSuspendedAccount(t *testing.T) {
 	if got := looked(); got != all || keys() != 1 || len(kills.killed) != 1 {
 		t.Errorf("it goes on: looked at %q, %d keys, killed %v", got, keys(), kills.killed)
 	}
+
+	// One that came suspended from another server rested before as well, and its sites say what for.
+	alice.GetAccount().Held = true
+	apply(fine)
+	looked()
+	alice.GetAccount().Held, alice.GetAccount().Suspended = false, true
+	apply(fine)
+	if got := looked(); got != all {
+		t.Errorf("its data is there: looked at %q", got)
+	}
 }
 
 // TestSuspendedSites: they say that they are not available, and PHP does not run.

@@ -4,6 +4,7 @@ package moves
 
 import (
 	"bytes"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -394,6 +395,23 @@ func TestQueue(t *testing.T) {
 	if q.GetAccount() != "anna" || q.GetName() != "" || q.GetFrom().GetUser() != "anna" || q.GetFrom().GetServer().GetHostKey() != oneKey || q.GetAgain() || len(q.GetDatabases()) != 1 {
 		t.Errorf("the agent was asked for %v", q)
 	}
+	// Only one that waits for somebody says so: whoever counts how far it is would take it for the end.
+	counts := func() string {
+		var out []string
+		for _, c := range b.server(s, id).GetServer().GetCounts() {
+			out = append(out, fmt.Sprintf("%s %d", strings.ToLower(strings.TrimPrefix(c.GetState().String(), "MOVE_STATE_")), c.GetAccounts()))
+		}
+		slices.Sort(out)
+		return strings.Join(out, ", ")
+	}
+	if got := counts(); got != "looked 1, moving 2, waiting 1" {
+		t.Errorf("counts: %s", got)
+	}
+	b.exec(`UPDATE moves SET by_itself = true WHERE old_user = 'bert'`)
+	if got := b.states(s, id) + "; " + counts(); got != "anna moving, bert looking, carl moving, dora waiting; looking 1, moving 2, waiting 1" {
+		t.Errorf("while it goes on by itself: %s", got)
+	}
+	b.exec(`UPDATE moves SET by_itself = false WHERE old_user = 'bert'`)
 	// Somebody decides about bert, as with an archive.
 	bert := b.server(s, id).GetAccounts()[1].GetMove()
 	list := b.get(bert.GetId(), nil)
@@ -706,7 +724,7 @@ func TestOldNotes(t *testing.T) {
 		{a: oldserver.Account{User: "an_na", Domain: "a.example"}, want: "decide: A project cannot be called an_na: it needs another name."},
 		{a: oldserver.Account{User: "anna", Domain: "a.example", Domains: []string{"b.example", "c.example"}}, name: true, taken: []string{"a.example", "c.example"}, want: "decide: There is a project called anna already: it needs another name.\ndecide: a.example and 1 more of its domains are here already."},
 		{a: oldserver.Account{User: "anna", Domain: "a.example", PHP: []string{"5.6", "8.2"}, Mail: "mdbox", Elsewhere: []string{"mail-7"}, Owner: "reese", Suspended: true}, want: "know: It has sites with PHP 5.6, which is not here. The list says what they get.\n" +
-			"know: Its mail is kept in another way (mdbox): the mailboxes come empty. Fetch their mail with their passwords.\nknow: A part of it, such as its mail, is on another server of cPanel's: mail-7.\nknow: It belongs to the reseller reese.\nknow: It is suspended, and will be so here."},
+			"know: Its mail is kept in another way (mdbox): the mailboxes come empty. Fetch their mail with their passwords.\nknow: A part of it, such as its mail, is on another server of cPanel's: mail-7.\nknow: It belongs to the reseller reese.\nknow: It is suspended, and will be so here. If its customer may come back, let it go on there before you switch it over: until then, cPanel has other passwords for its databases."},
 	} {
 		if got := texts(c.a, c.name, c.taken...); got != c.want {
 			t.Errorf("%+v:\n%s", c.a, got)

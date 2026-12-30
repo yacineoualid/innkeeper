@@ -66,7 +66,7 @@ Apache 2.4.58 as the old server with such a file, a small TLS server as the new 
 
 ### The switch
 
-9. **Switch over** is for one account or for many, now or at a time, such as 02:00. They go one after the other. A list says before what will be changed on the old server.
+9. **Switch over** is for one account or for many, now or at a time, such as 02:00. As many go at once as accounts are fetched at once. *(Changed with the [exit check of P4](0072-the-exit-check-of-p4-and-v0.4.md): they went one after the other, and two hundred took two hours.)* A list says before what will be changed on the old server.
 10. **What happens for each account:**
     1. All that has changed is fetched once more. Visitors notice nothing.
     2. **The pause.** The old site shows *One moment*, and its jobs stop. Innkeeper waits for the requests that are under way, and makes the last copy: databases, files, mail.
@@ -79,9 +79,11 @@ Apache 2.4.58 as the old server with such a file, a small TLS server as the new 
 13. **If anything fails before the site here is open, the old one goes on**, with its jobs, and the page says why. After three such accounts in a row, the rest wait for a person. **Once the site here is open, there is one truth**: if leading on fails, the old site keeps showing *One moment*, and never takes an order again, until somebody tries again or goes back.
 14. **The old server goes on leading** for as long as it stands. So nothing depends on how fast somebody changes their DNS. The page says for each site when the last visitor came that way, and for each domain whether it leads here. That tells when the old server can be switched off.
 
+    *(Added with the [exit check of P4](0072-the-exit-check-of-p4-and-v0.4.md), as it brought two hundred accounts, and some of them were suspended. Before, these could not be switched over, and a customer who paid afterwards would have had a site on neither server.)* **A suspended account is switched over like the others.** cPanel closes its sites itself, so there is no pause to make and none to look at, and nobody waits for sites here to answer. Our rules are written over there all the same: cPanel shows its own page first, but if somebody lets the account go on there, the old site must not come back.
+
 ### How the old server leads on
 
-15. **By cPanel's own way first**, as it knows all about its web server, its mail programs and whatever stands before them. If that is not there, or the check fails, by a file of ours for Apache. If that fails, too, it is said. Visits without encryption come here without it, too, and are not sent to HTTPS: over there, a name may have no certificate. It can get one here that way, before its DNS changes.
+15. **By cPanel's own way first**, as it knows all about its web server, its mail programs and whatever stands before them. If that is not there, or the check fails, by a file of ours for Apache. If that fails, too, it is said. Visits without encryption come here without it, too, and are not sent to HTTPS: over there, a name may have no certificate. It can get one here that way, before its DNS changes. *(Added with the exit check of P4:)* a name that has no certificate here yet does not keep the account's others closed. Whoever asks for it with encryption sees an error of the old server until the certificate comes, and the page of the switch names it.
 16. **Its jobs stay stopped.** Two servers that both send a newsletter or charge a card would be worse than none. Each line of the crontab gets `#innkeeper#` before it, so anybody over there sees what happened, and can undo it by hand.
 17. **Nothing is deleted over there**, and the account is not suspended.
 

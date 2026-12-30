@@ -224,10 +224,45 @@ func TestCompareWaits(t *testing.T) {
 	if got := state(); got != "waiting" {
 		t.Errorf("while its data is to come: %s", got)
 	}
+	// Nobody has suspended the project, so whatever says that of its site is from before.
+	b.exec(`UPDATE node_objects SET reason = 'Suspended' WHERE kind = 'site'`)
+	b.steps(6)
+	if got := state(); got != "waiting" {
+		t.Errorf("a site that is said to be suspended: %s", got)
+	}
 	b.exec(`UPDATE node_objects SET state = 'ready', reason = '' WHERE kind = 'site'`)
 	b.steps(6)
 	if got := state(); got != "compared" {
 		t.Errorf("then: %s", got)
+	}
+}
+
+// The sites of a suspended project are closed here on purpose, which is no fault of the move.
+func TestCompareSuspended(t *testing.T) {
+	carl := person("carl", "carl.example")
+	carl.Suspended = true
+	b, s, id := newOldBed(t, person("bert", "bert.example"), carl)
+	b.confirmed(s, id)
+	b.both.found = &comparison.Result{}
+	ids := b.here(s, id, "bert", "carl")
+	b.reported()
+	b.steps(6)
+	state := func(id string) string {
+		return b.text(`SELECT state || ' ' || problem FROM move_comparisons WHERE move_id::text = $1`, id)
+	}
+	if got := state(ids[0]); got != "compared " {
+		t.Errorf("one that runs: %q", got)
+	}
+	if got := state(ids[1]); got != "failed "+closedHere || len(b.both.asked) != 1 {
+		t.Errorf("a suspended one: %q, asked %d times", got, len(b.both.asked))
+	}
+	b.exec(`UPDATE hosting_accounts SET suspended_at = NULL, suspended_for = '', suspended_by = NULL`)
+	if _, err := b.s.CompareMoves(b.owner, &movesv1.CompareMovesRequest{Ids: ids[1:]}); err != nil {
+		t.Fatal(err)
+	}
+	b.steps(6)
+	if got := state(ids[1]); got != "compared " {
+		t.Errorf("once it goes on: %q", got)
 	}
 }
 

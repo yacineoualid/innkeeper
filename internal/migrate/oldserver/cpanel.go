@@ -258,6 +258,24 @@ var folder = regexp.MustCompile(`^(/[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}){1,4}$`)
 // does, such as alt-php74.
 var phpVersion = regexp.MustCompile(`^(?:ea|alt)-php([0-9])([0-9]{1,2})$`)
 
+// Suspended implements Panel.
+func (p CPanel) Suspended(ctx context.Context, c Runner, name string) (bool, error) {
+	if err := CheckAccount(name); err != nil {
+		return false, err
+	}
+	is, found := false, false
+	err := p.call(ctx, c, []string{"listaccts", "searchtype=user", "searchmethod=exact", "search=" + name, "want=user,suspended"}, "acct", func(f fields) error {
+		if f.text("user") == name {
+			is, found = f.is("suspended"), true
+		}
+		return nil
+	})
+	if err == nil && !found {
+		err = fmt.Errorf("the old server has no account %s any more", name)
+	}
+	return is, err
+}
+
 func (p CPanel) accounts(ctx context.Context, c Runner, l *List) error {
 	seen, odd := map[string]bool{}, 0
 	err := p.ask(ctx, c, "listaccts", "acct", func(f fields) error {

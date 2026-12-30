@@ -33,7 +33,7 @@ Now Innkeeper asks for the accounts. With hundreds of them, that takes some minu
 The list says of each account what will make trouble:
 
 - **To decide**: a project here has the name or a domain already. Such an account waits for you before anything is made.
-- **Good to know**: it uses a version of PHP that is not here, for example, or it is a reseller.
+- **Good to know**: it uses a version of PHP that is not here, for example, it is a reseller, or it is [suspended](#suspended-accounts).
 
 Choose accounts, and then **Bring … here**. They wait in a queue. Two at a time are packed, become projects, and get their databases, files and mail, all by themselves. You can close the page.
 
@@ -43,7 +43,7 @@ Under **How they come**, you set:
 
 | | |
 |---|---|
-| **Accounts at once** | 1 to 5. More of them make more work for the old server |
+| **Accounts at once** | 1 to 5, for bringing them and for switching them over. More of them make more work for the old server |
 | **Speed** | In megabytes a second, for all of them together. Without a number, it is as fast as it goes |
 | **Pause** | What is under way ends, and nothing new begins |
 | **Fetch what has changed each night** | Between 1 and 5 o'clock, for all projects from there that are not live yet |
@@ -80,7 +80,7 @@ Choose accounts, and then **Fetch what has changed**. Or let it happen each nigh
 
 ## 6. Switch over
 
-Now the visitors come. A switch takes an account's visitors, mail and DNS from the old server to its project here, and nothing that somebody writes meanwhile is lost ([ADR-0064](../adr/0064-the-switch.md)). Begin with one account that you know. Then do the others, one after the other or all in one night.
+Now the visitors come. A switch takes an account's visitors, mail and DNS from the old server to its project here, and nothing that somebody writes meanwhile is lost ([ADR-0064](../adr/0064-the-switch.md)). Begin with one account that you know. Then do the others, a few at a time or all in one night.
 
 ### What happens
 
@@ -106,9 +106,17 @@ On the page of an account, choose **Switch … over**. For many, choose them in 
 - **Now**. You see each step.
 - **At a time**, such as at night. You get an email about what became of it.
 
-They go one after the other. **After three in a row that did not work, the others wait for you**, as something is wrong with more than one account then.
+As many go at once as [accounts are fetched at once](#3-choose-accounts-and-bring-them), and each takes about half a minute if little has changed. **After three in a row that did not work, the others wait for you**, as something is wrong with more than one account then.
 
 An account stays as it is if something is in the way, such as a site that is worse here than there. The page says what. Look at it, and accept it if it is all right.
+
+### Suspended accounts
+
+They come as [suspended](suspending.md) projects, and you switch them over with the others. Their customers may pay one day, when the old server is long gone.
+
+- **They are not compared**: their sites are closed here, and on the old server too.
+- **After the switch**, their visitors read here that the site is not available. The old server does not lead them here, as cPanel shows its own page first. That does not matter as long as the account is suspended. If the DNS is somewhere else, it has to be changed before the project goes on. The letter waits until then.
+- **Their databases have other passwords.** cPanel changes them when it suspends an account, says its documentation, and so nobody can tell us the ones that the site knows. If you think that a customer comes back, let the account go on over there, and choose **Fetch what has changed** before the switch. Then the right ones come along. Otherwise give the database's user a new password once the project goes on, and enter it in the site's settings.
 
 ### Afterwards
 
@@ -176,7 +184,7 @@ Until you switch an account over, it reads. The only thing that it writes is a f
 | `/usr/local/cpanel/scripts/rebuildhttpdconf`, `restartsrv_httpd --graceful` | The web server reads it. Requests that are under way end as usual |
 | `crontab -u ACCOUNT` | Each line gets `#innkeeper#` before it, so that no job runs on both servers |
 | `whmapi1 set_service_proxy_backends`, `set_manual_mx_redirects` | cPanel leads the account's visitors and mail on to the new server. The functions with `unset` before their names end that |
-| `exim -bt`, `date` | Where a mail would go, and what time it is there. This only reads |
+| `exim -bt`, `date`, `whmapi1 listaccts` | Where a mail would go, what time it is there, and whether the account is suspended. This only reads |
 
 Each command is in the journal of the new server: `journalctl -u innkeeperd | grep "on an old server"`.
 

@@ -436,9 +436,6 @@ func TestSwitchLastCopy(t *testing.T) {
 				b.t.Fatal(err)
 			}
 		}, cancelledText},
-		{"the project is suspended", func(b *bed) {
-			b.exec(`UPDATE hosting_accounts SET suspended_at = now(), suspended_for = 'x'`)
-		}, "The project is suspended."},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			b, _, _, moves := newSwitchBed(t, busy())
@@ -464,6 +461,50 @@ func TestSwitchLastCopy(t *testing.T) {
 	}
 }
 
+// A suspended project goes with the others: its customer may pay one day, when the old server is gone. Its sites say here
+// that they are not available, so nobody waits for them to answer.
+func TestSwitchSuspended(t *testing.T) {
+	for name, tc := range map[string]struct {
+		before bool
+		want   string
+	}{"suspended before": {true, "suspended"}, "suspended meanwhile": {false, ""}} {
+		t.Run(name, func(t *testing.T) {
+			b, _, _, moves := newSwitchBed(t, busy())
+			suspend := func() {
+				b.exec(`INSERT INTO suspensions (account_id, kind, at, reason) SELECT id, 'staff', now(), 'x' FROM hosting_accounts`)
+				b.exec(`UPDATE hosting_accounts SET suspended_at = now(), suspended_for = 'x'`)
+			}
+			if tc.before {
+				suspend()
+				b.exec(`DELETE FROM move_comparisons`)
+			}
+			var kinds []string
+			for _, o := range b.sw(moves[0]).GetObstacles() {
+				kinds = append(kinds, strings.ToLower(strings.TrimPrefix(o.GetKind().String(), "SWITCH_OBSTACLE_KIND_")))
+				if o.GetStops() {
+					t.Errorf("it stops: %s", o.GetText())
+				}
+			}
+			if got := strings.Join(kinds, " "); got != tc.want {
+				t.Errorf("before: %q", got)
+			}
+			if res := b.want(&movesv1.SwitchOverRequest{Ids: moves}); len(res.GetHeld()) != 0 {
+				t.Fatalf("%v", res)
+			}
+			b.goes(4 * time.Second)
+			if !tc.before {
+				suspend()
+			}
+			b.goes(time.Minute)
+			got := b.sw(moves[0]).GetSwitch()
+			if got.GetState() != movesv1.SwitchState_SWITCH_STATE_DONE || got.GetProblem() != "" || !got.GetHere() || b.project("anna") != liveHere || strings.Contains(b.over1(), "answers") || !strings.Contains(b.over1(), "anna lead 203.0.113.5 anna.example") {
+				t.Errorf("%v; %s; %s", got, b.over1(), b.project("anna"))
+			}
+			b.is("suspended", `SELECT (suspended_at IS NOT NULL)::text FROM hosting_accounts`, "true")
+		})
+	}
+}
+
 // The last copy is there, and our server has yet to open the project for us again, such as
 // because it installs a version of PHP.
 func TestSwitchWaitsForSites(t *testing.T) {
@@ -479,6 +520,11 @@ func TestSwitchWaitsForSites(t *testing.T) {
 	b.goes(4 * time.Minute)
 	if step() != movesv1.SwitchStep_SWITCH_STEP_CHECK || strings.Contains(b.over1(), "answer") {
 		t.Fatalf("%v, %s", step(), b.over1())
+	}
+	b.exec(`UPDATE node_objects SET reason = 'Suspended' WHERE kind = 'site'`) // and nobody has suspended it
+	b.goes(time.Minute)
+	if step() != movesv1.SwitchStep_SWITCH_STEP_CHECK || strings.Contains(b.over1(), "answer") {
+		t.Fatalf("a site that is said to be suspended: %v, %s", step(), b.over1())
 	}
 	b.exec(`UPDATE node_objects SET state = 'ready', reason = '' WHERE kind = 'site'`)
 	b.goes(time.Minute)
@@ -587,8 +633,9 @@ func TestSwitchMany(t *testing.T) {
 		t.Errorf("%v, %v", res, err)
 	}
 	b.now = at.AsTime()
+	b.exec(`UPDATE old_servers SET at_once = 2`)
 	b.goes(4 * time.Second)
-	if strings.Contains(b.over1(), "bert") || !strings.Contains(b.over1(), "anna") {
+	if strings.Contains(b.over1(), "carl") || !strings.Contains(b.over1(), "anna") || !strings.Contains(b.over1(), "bert") {
 		t.Errorf("two at once: %s", b.over1())
 	}
 	b.goes(4 * time.Minute)
@@ -599,7 +646,7 @@ func TestSwitchMany(t *testing.T) {
 	}
 	var order []string
 	for _, d := range b.over.did {
-		if u, _, _ := strings.Cut(d, " "); len(order) == 0 || order[len(order)-1] != u {
+		if u, _, _ := strings.Cut(d, " "); !slices.Contains(order, u) {
 			order = append(order, u)
 		}
 	}
@@ -620,6 +667,7 @@ func TestSwitchesAreHeld(t *testing.T) {
 		people = append(people, person(n, n+".example"))
 	}
 	b, s, server, moves := newSwitchBed(t, people...)
+	b.exec(`UPDATE old_servers SET at_once = 1`)
 	b.over.says["pause"] = "no Apache"
 	b.want(&movesv1.SwitchOverRequest{Ids: moves})
 	b.goes(5 * time.Minute)
@@ -677,10 +725,10 @@ func TestSwitchObstacles(t *testing.T) {
 	b.exec(`UPDATE installation SET answers = '{}'`)
 	b.exec(`UPDATE hosting_accounts SET suspended_at = now(), suspended_for = 'x'`)
 	b.now = b.now.Add(4 * 24 * time.Hour)
-	if got := kinds(); got != "suspended! no_address! worse! long_ago" {
+	if got := kinds(); got != "suspended no_address! worse! long_ago" {
 		t.Errorf("then: %s", got)
 	}
-	if res := b.want(&movesv1.SwitchOverRequest{Ids: moves}); len(res.GetIds()) != 0 || len(res.GetHeld()) != 1 || strings.Count(res.GetHeld()[0].GetWhy(), ".") < 3 {
+	if res := b.want(&movesv1.SwitchOverRequest{Ids: moves}); len(res.GetIds()) != 0 || len(res.GetHeld()) != 1 || strings.Count(res.GetHeld()[0].GetWhy(), ".") < 2 || strings.Contains(res.GetHeld()[0].GetWhy(), "suspended") {
 		t.Errorf("%v", res)
 	}
 	b.exec(`DELETE FROM move_comparisons`)

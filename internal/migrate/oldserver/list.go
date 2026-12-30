@@ -91,6 +91,9 @@ type Panel interface {
 	Names(ctx context.Context, c Runner) (Names, error)
 	Zones(ctx context.Context, c Runner, names []string) ([]Zone, error)
 
+	// Suspended says whether an account is suspended there. Then visitors see that, and nobody signs in.
+	Suspended(ctx context.Context, c Runner, name string) (bool, error)
+
 	// All that follows changes something over there (switch.go).
 
 	// ChangeZones changes records, and says which it could not.
@@ -101,7 +104,8 @@ type Panel interface {
 	StopJobs(ctx context.Context, c Runner, name string) error
 	StartJobs(ctx context.Context, c Runner, name string) error
 	// LeadWeb leads the visitors of an account that is paused on to an address, and returns
-	// how. If there says that they do not get there, it goes on being paused, for so long.
+	// how. If there says that they do not get there, it goes on being paused, for so long. Without
+	// there, they are led on once the account is not suspended any more.
 	LeadWeb(ctx context.Context, c Runner, name string, to Here, pause time.Duration, there func(context.Context) error) (way string, err error)
 	// LeadMail does the same with the mail of domains.
 	LeadMail(ctx context.Context, c Runner, domains []string, to netip.Addr) (led map[string]string, problems []string, err error)

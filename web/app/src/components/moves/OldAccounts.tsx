@@ -242,7 +242,7 @@ export function OldAccounts({
                       ? ""
                       : what.notBefore
                         ? `${n} ${n === 1 ? "account is" : "accounts are"} switched over then.`
-                        : `${n} ${n === 1 ? "account is" : "accounts are"} switched over, one after the other.`,
+                        : `${n} ${n === 1 ? "account is switched over" : "accounts are switched over, a few at a time"}.`,
                   );
                   setHeld(wait);
                   return true;

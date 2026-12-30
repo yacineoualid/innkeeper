@@ -452,7 +452,7 @@ func (s oldServers) accounts(ctx context.Context, q *db.Queries, o db.OldServer,
 		if j := slices.IndexFunc(rows, func(r db.OldServerMovesRow) bool { return r.OldUser == a.User }); j >= 0 {
 			r := rows[j]
 			m.Move = &movesv1.Move{
-				Id: r.ID.String(), NodeId: r.NodeID.String(), Archive: r.Arrival, State: stateMessages[r.State], Problem: r.Problem, AccountName: r.AccountName, Domain: r.Domain,
+				Id: r.ID.String(), NodeId: r.NodeID.String(), Archive: r.Arrival, State: stateOf(r.State, r.ByItself), Problem: r.Problem, AccountName: r.AccountName, Domain: r.Domain,
 				ProjectId: idOf(r.AccountID), ProjectName: r.ProjectName, ProjectRemoved: r.ProjectRemoved, BytesRead: uint64(r.BytesRead), Bytes: uint64(r.Bytes), At: r.At, //nolint:gosec // never negative
 				CreatedAt: timestamppb.New(r.CreatedAt), StartedAt: timeOf(r.StartedAt), EndedAt: timeOf(r.EndedAt), LiveAt: timeOf(r.LiveAt),
 				OldServerId: o.ID.String(), OldServerHost: o.Host, Again: r.Again, FetchedAt: timeOf(r.FetchedAt),
@@ -513,7 +513,7 @@ func notes(a oldserver.Account, nameTaken bool, taken map[string]bool) []*movesv
 		add(know, "It belongs to the reseller %s.", a.Owner)
 	}
 	if a.Suspended {
-		add(know, "It is suspended, and will be so here.")
+		add(know, "It is suspended, and will be so here. If its customer may come back, let it go on there before you switch it over: until then, cPanel has other passwords for its databases.")
 	}
 	return out
 }

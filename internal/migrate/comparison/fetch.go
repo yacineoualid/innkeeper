@@ -197,11 +197,21 @@ func said(ctx context.Context, err error, refused bool) string {
 
 // Get asks a server for one page of a site, once, and returns the answer as it is.
 func (s Server) Get(ctx context.Context, host, at string) (*http.Response, error) {
+	return s.once(ctx, host, at, false)
+}
+
+// GetPlain is Get without encryption.
+func (s Server) GetPlain(ctx context.Context, host, at string) (*http.Response, error) {
+	return s.once(ctx, host, at, true)
+}
+
+func (s Server) once(ctx context.Context, host, at string, plain bool) (*http.Response, error) {
 	u, err := url.Parse("https://" + host + at)
 	if err != nil {
 		return nil, err
 	}
 	o := s.open(func(string) bool { return false })
+	o.plain[host] = plain
 	resp, err := o.ask(ctx, http.MethodGet, u)
 	if err != nil {
 		o.client.CloseIdleConnections()

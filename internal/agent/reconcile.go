@@ -3,10 +3,12 @@
 package agent
 
 import (
+	"cmp"
 	"context"
 	"log/slog"
 	"maps"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -120,8 +122,14 @@ type worker struct {
 	retry       time.Duration
 	log         *slog.Logger
 
-	mu       sync.Mutex
-	due      map[key]bool
+	mu sync.Mutex
+	// due are the objects with something new, and again those that are only looked at once more, as all are now and then.
+	due, again map[key]bool
+	// turns counts what was taken, so that the second ones get a turn now and then as well.
+	turns int
+	// round is when the look at all of them began, and of how many; zero once it is over.
+	round    time.Time
+	inRound  int
 	busy     map[string]bool // the lanes that work
 	statuses map[key]*agentv1.ObjectStatus
 	unsent   map[key]bool
@@ -145,6 +153,7 @@ func newWorker(d *desired, reconcilers map[string]Reconciler, resync, retry time
 		retry:       retry,
 		log:         log,
 		due:         map[key]bool{},
+		again:       map[key]bool{},
 		busy:        map[string]bool{},
 		statuses:    map[key]*agentv1.ObjectStatus{},
 		unsent:      map[key]bool{},
@@ -207,22 +216,26 @@ func (w *worker) connect() {
 func (w *worker) run(ctx context.Context) {
 	var lanes sync.WaitGroup
 	defer lanes.Wait()
-	w.enqueue(w.desired.keys()...)
+	w.lookAgain()
 	ticker := time.NewTicker(w.resync)
 	defer ticker.Stop()
 	for {
 		for {
-			k, lane, ok := w.next()
+			k, lane, again, ok := w.next()
 			if !ok {
 				break
 			}
+			its := ctx
+			if again {
+				its = context.WithValue(ctx, onlyAgain{}, true)
+			}
 			if lane != "" {
 				lanes.Go(func() {
-					w.reconcile(ctx, k)
+					w.reconcile(its, k)
 					w.leave(lane)
 				})
 			} else {
-				w.reconcile(ctx, k)
+				w.reconcile(its, k)
 			}
 			if ctx.Err() != nil {
 				return
@@ -233,9 +246,31 @@ func (w *worker) run(ctx context.Context) {
 			return
 		case <-w.kick:
 		case <-ticker.C:
-			w.enqueue(w.desired.keys()...)
+			w.lookAgain()
 		}
 	}
+}
+
+// onlyAgain marks the context of an object about which nothing is new. A reconciler that sets something up for all of its
+// objects at once may believe for lookedFor that it is as it was: with hundreds of them, it would do the same hundreds of times.
+type onlyAgain struct{}
+
+const lookedFor = 30 * time.Second
+
+func isOnlyAgain(ctx context.Context) bool { is, _ := ctx.Value(onlyAgain{}).(bool); return is }
+
+// lookAgain has all objects looked at once more. What is new goes before them.
+func (w *worker) lookAgain() {
+	keys := w.desired.keys()
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	for _, k := range keys {
+		w.again[k] = true
+	}
+	if w.round.IsZero() {
+		w.round = time.Now()
+	}
+	w.inRound = len(w.again)
 }
 
 // enqueue marks objects to be reconciled.
@@ -254,25 +289,42 @@ func (w *worker) enqueue(keys ...key) {
 	}
 }
 
-// next takes a due object, in a stable order, whose lane is free. It returns
-// the lane that the object is to be reconciled in, beside the others, which
+// everyTurn is how often one that is only looked at again goes before what is new, so that there is an end to the round
+// although there is always something new.
+const everyTurn = 8
+
+// next takes a due object, in a stable order, whose lane is free: first those with something new, and then those that are
+// only looked at again. It returns the lane that the object is to be reconciled in, beside the others, which
 // leave frees again; "" for one that the worker does itself.
-func (w *worker) next() (k key, lane string, ok bool) {
+func (w *worker) next() (k key, lane string, again, ok bool) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	for _, k := range slices.SortedFunc(maps.Keys(w.due), func(a, b key) int { return compare(a.String(), b.String()) }) {
-		name, beside := w.laneOf(k)
-		if name != "" && w.busy[name] || beside && len(w.busy) >= maxLanes {
-			continue // leave wakes the worker
-		}
-		delete(w.due, k)
-		if !beside {
-			return k, "", true
-		}
-		w.busy[name] = true
-		return k, name, true
+	sets := []map[key]bool{w.due, w.again}
+	if w.turns%everyTurn == everyTurn-1 {
+		slices.Reverse(sets)
 	}
-	return key{}, "", false
+	for _, set := range sets {
+		for _, k := range slices.SortedFunc(maps.Keys(set), func(a, b key) int { return cmp.Or(strings.Compare(a.Kind, b.Kind), strings.Compare(a.ID, b.ID)) }) {
+			name, beside := w.laneOf(k)
+			if name != "" && w.busy[name] || beside && len(w.busy) >= maxLanes {
+				continue // leave wakes the worker
+			}
+			w.turns++
+			again := !w.due[k]
+			delete(w.due, k)
+			delete(w.again, k)
+			if len(w.again) == 0 && !w.round.IsZero() {
+				w.log.Info("looked at everything again", "objects", w.inRound, "took", time.Since(w.round).Round(time.Millisecond).String())
+				w.round = time.Time{}
+			}
+			if !beside {
+				return k, "", again, true
+			}
+			w.busy[name] = true
+			return k, name, again, true
+		}
+	}
+	return key{}, "", false, false
 }
 
 func (w *worker) laneOf(k key) (name string, beside bool) {

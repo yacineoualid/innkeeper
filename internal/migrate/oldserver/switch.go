@@ -204,6 +204,13 @@ func (p CPanel) LeadWeb(ctx context.Context, c Runner, name string, to Here, pau
 	if !leadable(to.Address) || to.HTTPS == 0 || to.HTTP == 0 {
 		return "", errors.New("the new server's address is not valid")
 	}
+	if there == nil {
+		plain, secure := leadRules(to)
+		if err := p.rules(ctx, c, name, plain, secure); err != nil {
+			return "", err
+		}
+		return LedByRules, nil
+	}
 	// The site stays paused until it is sure that visitors get to the new server. Otherwise
 	// they would see the old one for some seconds, and write there.
 	if err = p.call(ctx, c, []string{"set_service_proxy_backends", "username=" + name, "general=" + to.Address.String()}, "", nil); err == nil {

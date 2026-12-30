@@ -50,7 +50,18 @@ func accountsThat(objects func(kind string) []*agentv1.DesiredObject, so func(*a
 }
 
 // rests reports whether nothing of an account is to run, for either reason.
-func rests(a *agentv1.AccountSpec) bool { return a.GetHeld() || a.GetSuspended() }
+func rests(a *agentv1.AccountSpec) bool { return restsFor(a) != "" }
+
+// restsFor is the reason, as whyResting says it; "" if the account may run.
+func restsFor(a *agentv1.AccountSpec) string {
+	switch {
+	case a.GetHeld():
+		return reasonHeld
+	case a.GetSuspended():
+		return reasonSuspended
+	}
+	return ""
+}
 
 // restingAccounts are those of the node of which nothing is to run.
 func restingAccounts(objects func(kind string) []*agentv1.DesiredObject) map[string]bool {
@@ -84,20 +95,28 @@ func panelsOf(objects func(kind string) []*agentv1.DesiredObject) map[string]str
 	return out
 }
 
-// whyResting is what an account waits for, as a code and in words.
-func whyResting(objects func(kind string) []*agentv1.DesiredObject, acct string) (reason, message string) {
-	if heldAccounts(objects)[acct] {
-		return reasonHeld, messageHeld
+// whyResting is what an account waits for, as a code; "" for one that may run.
+func whyResting(objects func(kind string) []*agentv1.DesiredObject, acct string) string {
+	if objects == nil {
+		return ""
 	}
-	return reasonSuspended, messageSuspended
+	for _, o := range objects(account.Kind) {
+		if a := o.GetAccount(); a != nil && !o.GetDeleted() && a.GetName() == acct {
+			return restsFor(a)
+		}
+	}
+	return ""
 }
 
-// whileResting says of something of an account that rests, which is set up but not
-// used, what it waits for.
-func whileResting(r Result, objects func(kind string) []*agentv1.DesiredObject, acct string) Result {
+// whileResting says of something of an account that rests, which is set up but not used, what it waits for. why is from
+// before it was set up: that takes seconds, in which the account may go on. Then all of it is looked at again (lookAgain),
+// and until that has come to this one, nobody may take it for one that is used.
+func whileResting(r Result, why string) Result {
 	if r.State == agentv1.ObjectState_OBJECT_STATE_READY {
-		r.State = agentv1.ObjectState_OBJECT_STATE_DEGRADED
-		r.Reason, r.Message = whyResting(objects, acct)
+		r.State, r.Reason, r.Message = agentv1.ObjectState_OBJECT_STATE_DEGRADED, why, messageHeld
+		if why == reasonSuspended {
+			r.Message = messageSuspended
+		}
 	}
 	return r
 }
@@ -131,20 +150,21 @@ func (a *accounts) useRequeue(requeue func(kind, id string)) {
 	}
 }
 
-// setResting notes whether an account rests, and reports whether that is new.
-func (a *accounts) setResting(acct string, now bool) (changed bool) {
+// setResting notes for which reason an account rests, "" for one that does not, and reports whether that is
+// new. The reason matters as well: what is set up for it says what it waits for.
+func (a *accounts) setResting(acct, why string) (changed bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	was := a.resting[acct]
 	if a.resting == nil {
-		a.resting = map[string]bool{}
+		a.resting = map[string]string{}
 	}
-	if now {
-		a.resting[acct] = true
+	if why != "" {
+		a.resting[acct] = why
 	} else {
 		delete(a.resting, acct)
 	}
-	return was != now
+	return was != why
 }
 
 // endAll ends everything that runs as an account, which is removed or was suspended:

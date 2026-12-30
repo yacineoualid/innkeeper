@@ -36,13 +36,15 @@ type oldTasks struct {
 	// of ours.
 	web   [2]string
 	ports [2]uint16
-	// settle is how long requests may take that are under way when a pause begins, and
-	// patience how long the old web server may take to do as it was told.
-	settle, patience time.Duration
+	// settle is how long requests may take that are under way when a pause begins, patience how long the old web
+	// server may take to do as it was told, and soon how long its answer to one that it would answer itself.
+	settle, patience, soon time.Duration
 
 	mu  sync.Mutex
 	ctx context.Context // of the background; nil before it
 	all []*oldTask      // the latest last
+	// restarts are for the old servers, by their IDs: each reads its settings again for one account at a time.
+	restarts map[string]*sync.Mutex
 }
 
 const (
@@ -64,7 +66,7 @@ type oldTask struct {
 }
 
 func newOldTasks(old *oldServers) *oldTasks {
-	return &oldTasks{old: old, here: edgeapi.NewClient(edgeapi.DefaultSocket).Here, web: [2]string{"443", "80"}, ports: [2]uint16{443, 80}, settle: 10 * time.Second, patience: 15 * time.Second}
+	return &oldTasks{old: old, here: edgeapi.NewClient(edgeapi.DefaultSocket).Here, web: [2]string{"443", "80"}, ports: [2]uint16{443, 80}, settle: 10 * time.Second, patience: 15 * time.Second, soon: 3 * time.Second}
 }
 
 // begin lets tasks begin.
@@ -174,6 +176,37 @@ func (o *oldTasks) run(ctx context.Context, q *agentv1.StartOldTaskRequest) ([]b
 	defer func() { _ = c.Close() }()
 	name, panel := q.GetFrom().GetUser(), o.old.panel
 	at := oldserver.Beside(q.GetOldAddress(), c.Address())
+	return o.runOn(ctx, inTurn{c, o.restartOf(q.GetFrom().GetServer().GetId())}, panel, name, at, q)
+}
+
+// inTurn has only one command at a time restart something on an old server. Several accounts are switched over at once.
+type inTurn struct {
+	oldserver.Runner
+	mu *sync.Mutex
+}
+
+func (t inTurn) Run(ctx context.Context, c oldserver.Command, in io.Reader, out io.Writer) error {
+	if c.Plain {
+		t.mu.Lock()
+		defer t.mu.Unlock()
+	}
+	return t.Runner.Run(ctx, c, in, out)
+}
+
+func (o *oldTasks) restartOf(server string) *sync.Mutex {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.restarts == nil {
+		o.restarts = map[string]*sync.Mutex{}
+	}
+	if o.restarts[server] == nil {
+		o.restarts[server] = &sync.Mutex{}
+	}
+	return o.restarts[server]
+}
+
+func (o *oldTasks) runOn(ctx context.Context, c oldserver.Runner, panel oldserver.Panel, name string, at netip.Addr, q *agentv1.StartOldTaskRequest) ([]byte, error) {
+	var err error
 	switch {
 	case q.GetReadZones() != nil:
 		var out OldZones
@@ -216,6 +249,17 @@ func (o *oldTasks) run(ctx context.Context, q *agentv1.StartOldTaskRequest) ([]b
 func (o *oldTasks) pause(ctx context.Context, c oldserver.Runner, name string, at netip.Addr, q *agentv1.StartOldTaskRequest) error {
 	panel, last := o.old.panel, time.Duration(q.GetPause().GetSeconds())*time.Second
 	still := q.GetPause().GetStill()
+	closed, err := panel.Suspended(ctx, c, name)
+	if err != nil {
+		return err
+	}
+	if closed {
+		// Visitors read that it is suspended, whatever rules the account has, and nobody signs in.
+		if err := panel.StopJobs(ctx, c, name); err != nil {
+			return err
+		}
+		return o.awaitAnswers(ctx, q)
+	}
 	was := (still || len(q.GetHosts()) > 0) && o.paused(ctx, at, q.GetHosts()) == nil
 	if still && !was {
 		// Its sites are back already. The jobs have to be, too.
@@ -224,7 +268,7 @@ func (o *oldTasks) pause(ctx context.Context, c oldserver.Runner, name string, a
 	if err := panel.Pause(ctx, c, name, last); err != nil {
 		return err
 	}
-	err := o.wait(ctx, func() error { return o.paused(ctx, at, q.GetHosts()) })
+	err = o.wait(ctx, func() error { return o.paused(ctx, at, q.GetHosts()) })
 	if err == nil {
 		err = panel.StopJobs(ctx, c, name)
 	}
@@ -242,6 +286,11 @@ func (o *oldTasks) pause(ctx context.Context, c oldserver.Runner, name string, a
 		case <-time.After(o.settle):
 		}
 	}
+	return o.awaitAnswers(ctx, q)
+}
+
+// awaitAnswers waits until the sites that have to answer here do.
+func (o *oldTasks) awaitAnswers(ctx context.Context, q *agentv1.StartOldTaskRequest) error {
 	if len(q.GetPause().GetAnswer()) == 0 {
 		return nil
 	}
@@ -283,8 +332,11 @@ func (o *oldTasks) wait(ctx context.Context, is func() error) error {
 
 // ask asks the old web server for a page of a site, as a visitor would.
 func (o *oldTasks) ask(ctx context.Context, at netip.Addr, host, path string) (int, string, error) {
-	s := comparison.Server{HTTPS: net.JoinHostPort(at.String(), o.web[0]), HTTP: net.JoinHostPort(at.String(), o.web[1])}
-	resp, err := s.Get(ctx, host, path)
+	return o.askBy(ctx, at, host, path, comparison.Server.Get)
+}
+
+func (o *oldTasks) askBy(ctx context.Context, at netip.Addr, host, path string, get func(s comparison.Server, ctx context.Context, host, at string) (*http.Response, error)) (int, string, error) {
+	resp, err := get(comparison.Server{HTTPS: net.JoinHostPort(at.String(), o.web[0]), HTTP: net.JoinHostPort(at.String(), o.web[1])}, ctx, host, path)
 	if err != nil {
 		return 0, "", err
 	}
@@ -307,19 +359,44 @@ func (o *oldTasks) paused(ctx context.Context, at netip.Addr, hosts []string) er
 	return nil
 }
 
-// there reports whether visitors of all sites get to this server by way of the old one.
-func (o *oldTasks) there(ctx context.Context, at netip.Addr, hosts []string) error {
+// there reports whether visitors of all sites get to this server by way of the old one. A name without a certificate here
+// gets one once somebody asks for it, or not at all. Until then, those with encryption see an error of the old server, and
+// all others get here. Such names are returned: for them, the account's other sites do not stay closed.
+func (o *oldTasks) there(ctx context.Context, at netip.Addr, hosts []string) (without []string, err error) {
+	_, has, err := o.ours(ctx)
+	if err != nil {
+		return nil, err
+	}
 	for _, h := range hosts {
 		question := randomHex(16)
 		want, err := o.here(ctx, h, question)
 		if err != nil {
-			return fmt.Errorf("this server's web server does not answer: %w", err)
+			return nil, fmt.Errorf("this server's web server does not answer: %w", err)
 		}
-		if _, body, err := o.ask(ctx, at, h, edgeapi.HerePath+"?"+edgeapi.HereQuestion+"="+question); err != nil || body != want {
-			return fmt.Errorf("the old server does not lead visitors of %s to this one", h)
+		path := edgeapi.HerePath + "?" + edgeapi.HereQuestion + "=" + question
+		if has == nil || has(h) {
+			if _, body, err := o.ask(ctx, at, h, path); err == nil && body == want {
+				continue
+			}
+			return nil, fmt.Errorf("the old server does not lead visitors of %s to this one", h)
 		}
+		// Our server does not answer such a visitor while it tries to get a certificate. The old site would, at once, and
+		// nobody may get to that.
+		short, cancel := context.WithTimeout(ctx, o.soon)
+		status, body, err := o.ask(short, at, h, path)
+		cancel()
+		if err == nil && body == want {
+			continue // it has one by now
+		}
+		if err != nil || status >= http.StatusInternalServerError && !strings.Contains(body, oldserver.PausedMark) {
+			if _, body, err := o.askBy(ctx, at, h, path, comparison.Server.GetPlain); err == nil && body == want {
+				without = append(without, h)
+				continue
+			}
+		}
+		return nil, fmt.Errorf("the old server does not lead visitors of %s to this one", h)
 	}
-	return nil
+	return without, nil
 }
 
 func (o *oldTasks) lead(ctx context.Context, c oldserver.Runner, name string, at netip.Addr, q *agentv1.StartOldTaskRequest) ([]byte, error) {
@@ -328,21 +405,40 @@ func (o *oldTasks) lead(ctx context.Context, c oldserver.Runner, name string, at
 		return nil, errors.New("this server's address is not valid")
 	}
 	var out oldserver.Led
+	var without []string
 	there := func(ctx context.Context) error {
-		return o.wait(ctx, func() error { return o.there(ctx, at, q.GetHosts()) })
+		return o.wait(ctx, func() (err error) {
+			without, err = o.there(ctx, at, q.GetHosts())
+			return err
+		})
 	}
-	if len(q.GetHosts()) > 0 {
+	here := oldserver.Here{Address: to, HTTPS: o.ports[0], HTTP: o.ports[1]}
+	closed, err := o.old.panel.Suspended(ctx, c, name)
+	if err != nil {
+		return nil, err
+	}
+	switch {
+	case len(q.GetHosts()) == 0:
+	case closed:
+		// cPanel shows its own page first. If the account goes on there one day, nobody may see the old site.
+		if out.Web, err = o.old.panel.LeadWeb(ctx, c, name, here, pauseAfter, nil); err != nil {
+			return nil, err
+		}
+		out.Problems = append(out.Problems, "The account is suspended on the old server, so whoever still comes there reads that, and is not led here.")
+	default:
 		// The project is open here by now. Whatever becomes of what follows, nobody may write
 		// over there any more.
 		if err := o.old.panel.Pause(ctx, c, name, pauseAfter); err != nil {
 			return nil, err
 		}
-		out.Web, err = o.old.panel.LeadWeb(ctx, c, name, oldserver.Here{Address: to, HTTPS: o.ports[0], HTTP: o.ports[1]}, pauseAfter, there)
+		out.Web, err = o.old.panel.LeadWeb(ctx, c, name, here, pauseAfter, there)
 		if err != nil {
 			if ctx.Err() != nil {
 				return nil, ctx.Err()
 			}
 			out.Problems = append(out.Problems, "Visitors are not led on, and still see that the site is moving: "+sentences(oneLine(err)))
+		} else if len(without) > 0 {
+			out.Problems = append(out.Problems, "There is no certificate here yet for "+strings.Join(without, ", ")+". Until it comes, whoever asks for that with https:// by way of the old server sees an error.")
 		}
 	}
 	led, problems, err := o.old.panel.LeadMail(ctx, c, q.GetLead().GetMailDomains(), to)

@@ -159,18 +159,26 @@ func (h agentHandler) Connect(ctx context.Context, stream agentv1connect.AgentSe
 	wake, requests, release := s.conns.add(id, cancel)
 	defer release()
 
-	msgs := make(chan *agentv1.ConnectRequest)
-	errc := make(chan error, 1)
+	// A server with hundreds of projects has much to report at times, and each report is written down. Somebody who
+	// waits for an answer does not wait for that.
+	msgs := make(chan *agentv1.ConnectRequest, waitingMessages)
+	var ended error // why there are no more messages, once msgs is closed
 	go func() {
+		defer close(msgs)
 		for {
 			m, err := stream.Receive()
 			if err != nil {
-				errc <- err
+				ended = err
 				return
+			}
+			if a := m.GetResponse(); a != nil {
+				s.conns.answer(id, a)
+				continue
 			}
 			select {
 			case msgs <- m:
 			case <-ctx.Done():
+				ended = context.Cause(ctx)
 				return
 			}
 		}
@@ -180,12 +188,13 @@ func (h agentHandler) Connect(ctx context.Context, stream agentv1connect.AgentSe
 	timer := time.NewTimer(helloTimeout)
 	defer timer.Stop()
 	select {
-	case m := <-msgs:
+	case m, ok := <-msgs:
+		if !ok {
+			return endOfStream(ended)
+		}
 		if hello = m.GetHello(); hello == nil {
 			return connect.NewError(connect.CodeInvalidArgument, "the stream must start with a hello")
 		}
-	case err := <-errc:
-		return endOfStream(err)
 	case <-timer.C:
 		return connect.NewError(connect.CodeDeadlineExceeded, "no hello within 30 seconds")
 	case <-ctx.Done():
@@ -235,24 +244,41 @@ func (h agentHandler) Connect(ctx context.Context, stream agentv1connect.AgentSe
 			s.log.WarnContext(ctx, "could not bring the node's desired state up to date", "node", id, "error", err)
 		}
 	}
+	out := &oneSender{to: stream}
 	sync := &syncer{s: s, node: id}
-	if err := sync.catchUp(ctx, stream, hello.GetDesiredRevision()); err != nil {
+	if err := sync.catchUp(ctx, out, hello.GetDesiredRevision()); err != nil {
 		return s.streamFail(ctx, "send desired state", err)
 	}
+	// Requests do not wait either. The stream is not used any more once this returns.
+	unsent, over := make(chan error, 1), make(chan struct{})
+	go func() {
+		defer close(over)
+		if err := sendRequests(ctx, out, requests); err != nil {
+			unsent <- err
+		}
+	}()
+	defer func() {
+		cancel(nil)
+		<-over
+	}()
 
 	quiet := 3 * s.cfg.HeartbeatInterval
 	idle := time.NewTimer(quiet)
 	defer idle.Stop()
 	for {
 		select {
-		case m := <-msgs:
+		case m, ok := <-msgs:
+			if !ok {
+				s.log.InfoContext(ctx, "node disconnected", "node", id)
+				return endOfStream(ended)
+			}
 			n := int64(1)
 			switch msg := m.GetMessage().(type) {
 			case *agentv1.ConnectRequest_Heartbeat:
 				// A heartbeat is also when the stream looks for changes it
 				// was not woken for.
 				if n, err = q.NodeSeen(ctx, db.NodeSeenParams{ID: id, Now: s.cfg.Now()}); err == nil && n > 0 {
-					if err := sync.update(ctx, stream); err != nil {
+					if err := sync.update(ctx, out); err != nil {
 						return s.streamFail(ctx, "send desired state", err)
 					}
 				}
@@ -282,8 +308,6 @@ func (h agentHandler) Connect(ctx context.Context, stream agentv1connect.AgentSe
 				if err := s.signIns(ctx, id, msg.SignIns); err != nil && ctx.Err() == nil {
 					s.log.ErrorContext(ctx, "could not count a node's failed sign-ins", "node", id, "error", err)
 				}
-			case *agentv1.ConnectRequest_Response:
-				s.conns.answer(id, msg.Response)
 			case *agentv1.ConnectRequest_Hello:
 				return connect.NewError(connect.CodeInvalidArgument, "only the first message is a hello")
 			}
@@ -295,16 +319,11 @@ func (h agentHandler) Connect(ctx context.Context, stream agentv1connect.AgentSe
 			}
 			idle.Reset(quiet)
 		case <-wake:
-			if err := sync.update(ctx, stream); err != nil {
+			if err := sync.update(ctx, out); err != nil {
 				return s.streamFail(ctx, "send desired state", err)
 			}
-		case req := <-requests:
-			if err := stream.Send(&agentv1.ConnectResponse{Message: &agentv1.ConnectResponse_Request{Request: req}}); err != nil {
-				return s.streamFail(ctx, "send a request", err)
-			}
-		case err := <-errc:
-			s.log.InfoContext(ctx, "node disconnected", "node", id)
-			return endOfStream(err)
+		case err := <-unsent:
+			return s.streamFail(ctx, "send a request", err)
 		case <-idle.C:
 			s.log.WarnContext(ctx, "node went quiet", "node", id)
 			return connect.NewError(connect.CodeDeadlineExceeded, "no heartbeat for too long")
@@ -316,6 +335,35 @@ func (h agentHandler) Connect(ctx context.Context, stream agentv1connect.AgentSe
 				return ce
 			}
 			return connect.NewError(connect.CodeCanceled, "the stream was closed")
+		}
+	}
+}
+
+// waitingMessages is how many messages of a node may wait. Each is small.
+const waitingMessages = 4096
+
+// oneSender lets several send on a stream, one after the other.
+type oneSender struct {
+	mu sync.Mutex
+	to sender
+}
+
+func (o *oneSender) Send(m *agentv1.ConnectResponse) error {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.to.Send(m)
+}
+
+// sendRequests sends requests until ctx ends, or the stream does, which is an error.
+func sendRequests(ctx context.Context, out sender, requests <-chan *agentv1.AgentRequest) error {
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+		case req := <-requests:
+			if err := out.Send(&agentv1.ConnectResponse{Message: &agentv1.ConnectResponse_Request{Request: req}}); err != nil {
+				return err
+			}
 		}
 	}
 }

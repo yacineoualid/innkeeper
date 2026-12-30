@@ -22,7 +22,7 @@ SELECT * FROM moves WHERE id = @id FOR UPDATE;
 -- Without what archives hold, which may be large. The latest first.
 SELECT m.id, m.node_id, m.arrival, m.state, m.problem, m.at, m.bytes_read, m.bytes, m.account_name, m.domain, m.account_id,
     m.created_at, m.started_at, m.ended_at, m.live_at, COALESCE(a.name, '') AS project_name, (a.removed_at IS NOT NULL)::boolean AS project_removed,
-    m.old_server_id, m.again, m.fetched_at, COALESCE(o.host, '') AS old_server_host, m.into_id, m.giving_up, COALESCE(b.name, '')::text AS brought_name
+    m.old_server_id, m.again, m.by_itself, m.fetched_at, COALESCE(o.host, '') AS old_server_host, m.into_id, m.giving_up, COALESCE(b.name, '')::text AS brought_name
 FROM moves m
 LEFT JOIN hosting_accounts a ON a.id = COALESCE(m.account_id, m.into_id)
 LEFT JOIN old_servers o ON o.id = m.old_server_id
@@ -111,10 +111,11 @@ RETURNING move_id;
 -- name: OpenComparisons :many
 -- Those that go on, and those that wait. Of a server that does not say that all sites are
 -- there, nothing is compared for a while. One whose data was still to come when the server
--- looked at it last ("Restoring", internal/agent/held.go) may not even have its PHP yet.
-SELECT sqlc.embed(c), sqlc.embed(m), a.name AS project_name,
+-- looked at it last ("Restoring", internal/agent/held.go) may not even have its PHP yet, nor one that was
+-- suspended then, and is not any more.
+SELECT sqlc.embed(c), sqlc.embed(m), a.name AS project_name, (a.suspended_at IS NOT NULL)::boolean AS suspended,
     (SELECT count(*) FROM sites s LEFT JOIN node_objects o ON o.node_id = m.node_id AND o.kind = 'site' AND o.object_id = s.id AND NOT o.deleted
-        WHERE s.id = ANY (m.sites) AND s.removed_at IS NULL AND COALESCE(o.observed_generation < s.generation OR o.reason = 'Restoring', true))::integer AS sites_to_come
+        WHERE s.id = ANY (m.sites) AND s.removed_at IS NULL AND COALESCE(o.observed_generation < s.generation OR o.reason = 'Restoring' OR o.reason = 'Suspended' AND a.suspended_at IS NULL, true))::integer AS sites_to_come
 FROM move_comparisons c
 JOIN moves m ON m.id = c.move_id
 JOIN hosting_accounts a ON a.id = m.account_id
