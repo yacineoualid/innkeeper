@@ -238,31 +238,25 @@ function OneBrand({
           </Notice>
         ) : (
           <div className="flex flex-wrap gap-2">
-            <Button aria-label={`Change the names of ${called}`} onClick={() => setOpen("names")}>
+            <Button aria-label={`Name and address of ${called}`} onClick={() => setOpen("names")}>
               Name and address
             </Button>
-            <Button aria-label={`Change the look of ${called}`} onClick={() => setOpen("look")}>
+            <Button aria-label={`Colour and logo of ${called}`} onClick={() => setOpen("look")}>
               Colour and logo
             </Button>
             {!b.first && (
-              <Button
-                aria-label={`Change the emails of ${called}`}
-                onClick={() => setOpen("emails")}
-              >
+              <Button aria-label={`Emails of ${called}`} onClick={() => setOpen("emails")}>
                 Emails
               </Button>
             )}
             {!b.first && (
-              <Button
-                aria-label={`Change the name servers of ${called}`}
-                onClick={() => setOpen("servers")}
-              >
+              <Button aria-label={`Name servers of ${called}`} onClick={() => setOpen("servers")}>
                 Name servers
               </Button>
             )}
             {!b.first && sells && !resellers && (
               <Button
-                aria-label={`${b.shopOpen ? "Close" : "Open"} the shop of ${called}`}
+                aria-label={`${b.shopOpen ? "Close" : "Open"} its shop: ${called}`}
                 busy={busy}
                 onClick={() => void run(() => client.openShop({ id: b.id, open: !b.shopOpen }))}
               >

@@ -1260,12 +1260,12 @@ async function ownName(seller: Page) {
     await expect(seller.getByText("Leads here", { exact: true })).toBeVisible({ timeout: 5_000 });
   }).toPass({ timeout: 90_000 });
 
-  await seller.getByRole("button", { name: `Change the look of ${studio.name}` }).click();
+  await seller.getByRole("button", { name: `Colour and logo of ${studio.name}` }).click();
   const look = seller.getByRole("form", { name: `Colour of ${studio.name}` });
   await look.getByLabel("Colour", { exact: true }).fill(studio.colour);
   await look.getByRole("button", { name: "Save the colour" }).click();
   await expect(look).toHaveCount(0);
-  await seller.getByRole("button", { name: `Change the emails of ${studio.name}` }).click();
+  await seller.getByRole("button", { name: `Emails of ${studio.name}` }).click();
   const emails = seller.getByRole("form", { name: `Emails of ${studio.name}` });
   await emails.getByLabel("Its emails are from").fill(studio.sender);
   await confirmed(
@@ -1274,7 +1274,7 @@ async function ownName(seller: Page) {
     seller.getByText(new RegExp(`Its emails come from ${studio.sender}`)),
   );
   await emails.getByRole("button", { name: "Close" }).click();
-  await seller.getByRole("button", { name: `Change the name servers of ${studio.name}` }).click();
+  await seller.getByRole("button", { name: `Name servers of ${studio.name}` }).click();
   const servers = seller.getByRole("form", { name: `Name servers of ${studio.name}` });
   await servers.getByLabel("Names of the name servers").fill(studio.names.join("\n"));
   await servers.getByRole("button", { name: "Look where they lead" }).click();
@@ -1414,7 +1414,7 @@ async function addBrand() {
     await expect(card.getByText("Leads here", { exact: true })).toBeVisible({ timeout: 3_000 });
   }).toPass({ timeout: 90_000 });
 
-  await card.getByRole("button", { name: `Change the look of ${blue.name}` }).click();
+  await card.getByRole("button", { name: `Colour and logo of ${blue.name}` }).click();
   const look = card.getByRole("form", { name: `Colour of ${blue.name}` });
   await look.getByLabel("Colour", { exact: true }).fill(blue.colour);
   for (const label of ["Logo", "Icon"]) {
@@ -1429,7 +1429,7 @@ async function addBrand() {
   await look.getByRole("button", { name: "Save the colour" }).click();
   await expect(look).toHaveCount(0);
 
-  await card.getByRole("button", { name: `Change the emails of ${blue.name}` }).click();
+  await card.getByRole("button", { name: `Emails of ${blue.name}` }).click();
   const emails = card.getByRole("form", { name: `Emails of ${blue.name}` });
   await emails.getByLabel("Its emails are from").fill(blue.sender);
   await confirmed(
@@ -1441,14 +1441,14 @@ async function addBrand() {
   await expect(emails.getByText("The relay took an email to ada@example.com.")).toBeVisible();
   await emails.getByRole("button", { name: "Close" }).click();
 
-  await card.getByRole("button", { name: `Change the name servers of ${blue.name}` }).click();
+  await card.getByRole("button", { name: `Name servers of ${blue.name}` }).click();
   const servers = card.getByRole("form", { name: `Name servers of ${blue.name}` });
   await servers.getByLabel("Names of the name servers").fill(blue.names.join("\n"));
   await servers.getByRole("button", { name: "Look where they lead" }).click();
   await servers.getByRole("button", { name: "Use them" }).click();
   await expect(card.getByText(`Its name servers are ${blue.names.join(" and ")}.`)).toBeVisible();
 
-  await card.getByRole("button", { name: `Open the shop of ${blue.name}` }).click();
+  await card.getByRole("button", { name: `Open its shop: ${blue.name}` }).click();
   await expect(card.getByText("Its shop is open while yours is.")).toBeVisible();
 }
 

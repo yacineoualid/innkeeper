@@ -118,7 +118,7 @@ export function WordPressCard({ site, canManage }: { site: Site; canManage: bool
       <div className="flex flex-wrap items-center gap-3 text-sm text-fg-muted">
         <p>WordPress could not be read. {errorMessage(problem)}</p>
         <Button
-          aria-label={`Read the WordPress of ${site.name} again`}
+          aria-label={`Try again to read the WordPress of ${site.name}`}
           busy={last.isFetching || read.isFetching}
           onClick={() => void (last.error ? last.refetch() : read.refetch())}
         >
@@ -152,7 +152,7 @@ export function WordPressCard({ site, canManage }: { site: Site; canManage: bool
           <Button
             busy={busy || read.isFetching}
             disabled={running}
-            aria-label={`Check ${site.name} for updates`}
+            aria-label={`Check for updates of ${site.name}`}
             onClick={() =>
               void run(async () => {
                 const now = await client.readWordPress({ siteId: site.id, refresh: true });
@@ -266,6 +266,7 @@ function SignIn({
   // Where the dashboard waits when the browser blocked the new tab.
   const [blocked, setBlocked] = useState<string>();
   const login = administrators.find((a) => a.login === chosen)?.login ?? administrators[0]?.login;
+  const signIn = administrators.length > 1 ? "Sign in" : `Sign in as ${login}`;
   if (login === undefined) return null;
 
   async function open() {
@@ -304,13 +305,9 @@ function SignIn({
             ))}
           </SelectField>
         )}
-        <Button
-          busy={busy}
-          aria-label={`Sign in to the WordPress of ${site.name}`}
-          onClick={() => void open()}
-        >
+        <Button busy={busy} aria-label={`${signIn} to ${site.name}`} onClick={() => void open()}>
           <ExternalLink aria-hidden size={14} />
-          {administrators.length > 1 ? "Sign in" : `Sign in as ${login}`}
+          {signIn}
         </Button>
       </div>
       {blocked && (
@@ -347,6 +344,7 @@ function Updates({
   const updates = wordPressUpdates(wp);
   const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
   const chosen = updates.filter((u) => !left.has(u.id));
+  const update = chosen.length === updates.length ? "Update all" : `Update ${chosen.length} chosen`;
   return (
     <fieldset className="flex flex-col gap-3">
       <legend className="mb-2 text-sm font-medium">Updates of {site.name}</legend>
@@ -374,10 +372,10 @@ function Updates({
         <Button
           busy={busy}
           disabled={chosen.length === 0}
-          aria-label={`Update the WordPress of ${site.name}`}
+          aria-label={`${update} of ${site.name}`}
           onClick={() => onUpdate(updateRequest(chosen))}
         >
-          {chosen.length === updates.length ? "Update all" : `Update ${chosen.length} chosen`}
+          {update}
         </Button>
       </div>
     </fieldset>

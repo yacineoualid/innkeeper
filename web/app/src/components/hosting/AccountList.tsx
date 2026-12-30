@@ -302,7 +302,7 @@ function AccountItem({
               {!serverGone && !leaving && (
                 <Button
                   onClick={() => setMode("edit")}
-                  aria-label={`Change the limits of ${account.name}`}
+                  aria-label={`Change limits of ${account.name}`}
                 >
                   Change limits
                 </Button>
@@ -310,14 +310,14 @@ function AccountItem({
               {!serverGone && (
                 <Button
                   onClick={() => setMode(stopped ? "resume" : "suspend")}
-                  aria-label={stopped ? `Let ${account.name} go on` : `Suspend ${account.name}`}
+                  aria-label={stopped ? `Let it go on: ${account.name}` : `Suspend ${account.name}`}
                 >
                   {stopped ? "Let it go on" : "Suspend"}
                 </Button>
               )}
               <Button
                 onClick={() => setMode("remove")}
-                aria-label={leaving ? `Remove ${account.name} now` : `Remove ${account.name}`}
+                aria-label={leaving ? `Remove now: ${account.name}` : `Remove ${account.name}`}
               >
                 {leaving ? "Remove now" : "Remove"}
               </Button>

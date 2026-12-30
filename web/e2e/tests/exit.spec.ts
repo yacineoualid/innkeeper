@@ -163,7 +163,7 @@ test("disk limits come on with a restart from the console, and hold", async () =
     /: ([\d.]+) ([KMG])iB/.exec((await space.textContent()) ?? "") ?? [];
   const used = Number(amount) / { K: 1024 ** 2, M: 1024, G: 1 }[unit as "K" | "M" | "G"];
   const limit = Math.ceil((used + 0.1) * 4) / 4;
-  await account.getByRole("button", { name: `Change the limits of ${project}` }).click();
+  await account.getByRole("button", { name: `Change limits of ${project}` }).click();
   const form = page.getByRole("form", { name: `Limits of ${project}` });
   await form.getByLabel("Disk space (GiB)").fill(String(limit));
   await form.getByRole("button", { name: "Save limits" }).click();

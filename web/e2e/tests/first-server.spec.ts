@@ -408,7 +408,7 @@ function serviceItem(service: string, app = box.name): Locator {
 async function changeLimits(limits: typeof before) {
   await page.goto("/console/accounts");
   await accountItem()
-    .getByRole("button", { name: `Change the limits of ${account}` })
+    .getByRole("button", { name: `Change limits of ${account}` })
     .click();
   const form = page.getByRole("form", { name: `Limits of ${account}` });
   await fillLimits(form, limits);
@@ -420,7 +420,7 @@ async function changeLimits(limits: typeof before) {
 async function setPlan(plan: string, more?: (form: Locator) => Promise<void>, name = account) {
   await page.goto("/console/accounts");
   await accountItem(name)
-    .getByRole("button", { name: `Change the limits of ${name}` })
+    .getByRole("button", { name: `Change limits of ${name}` })
     .click();
   const form = page.getByRole("form", { name: `Limits of ${name}` });
   await form.getByLabel("Plan", { exact: true }).selectOption({ label: plan });
@@ -2665,7 +2665,7 @@ test("signs in to WordPress from the panel, once", async () => {
     timeout: 90_000,
   });
   const address = await addressOfTab(
-    card.getByRole("button", { name: `Sign in to the WordPress of ${press.name}` }),
+    card.getByRole("button", { name: new RegExp(`^Sign in( as \\S+)? to ${press.name}$`) }),
     press.domain,
     /^https:\/\/[a-z.]+\/\.innkeeper\/login#[A-Za-z0-9_-]{43}$/,
   );
@@ -2704,7 +2704,7 @@ test("moves WordPress, updates it, and puts it back", async () => {
   check("wordpress-moved");
 
   // From the version of before to the newest, and back.
-  const update = card.getByRole("button", { name: `Update the WordPress of ${press.name}` });
+  const update = card.getByRole("button", { name: new RegExp(`^Update .* of ${press.name}$`) });
   await expect(card.getByRole("heading", { name: "WordPress 7.1", exact: true })).toBeVisible({
     timeout: 60_000,
   });
@@ -2742,7 +2742,7 @@ test("keeps WordPress's pages for the next visitors", async () => {
   const item = siteItem(press.name);
   const time = item.getByLabel(`Keep pages of ${press.name} for the next visitors`);
   const save = item.getByRole("button", { name: `Save the page cache of ${press.name}` });
-  const empty = item.getByRole("button", { name: `Empty the page cache of ${press.name}` });
+  const empty = item.getByRole("button", { name: `Empty the cache of ${press.name}` });
   await expect(time).toHaveValue("0");
   await expect(empty).toHaveCount(0);
   await time.selectOption({ label: "For 10 seconds" });
@@ -2819,7 +2819,7 @@ test("follows a site's rules, and refuses what looks like an attack", async () =
   // Whoever writes in the WordPress is refused nothing.
   await page.getByRole("button", { name: "All sites" }).click();
   const signIn = await addressOfTab(
-    wordPress().getByRole("button", { name: `Sign in to the WordPress of ${press.name}` }),
+    wordPress().getByRole("button", { name: new RegExp(`^Sign in( as \\S+)? to ${press.name}$`) }),
     press.domain,
     /^https:\/\/[a-z.]+\/\.innkeeper\/login#[A-Za-z0-9_-]{43}$/,
   );
@@ -5075,7 +5075,7 @@ test("suspends what is not paid for, lets it go on with the payment, and ends it
   await expect(
     page.getByText(/^They are on\. .* within 45 days, the contract ends\.$/),
   ).toBeVisible();
-  await late.getByRole("button", { name: `Write about ${number} now` }).click();
+  await late.getByRole("button", { name: `Write now about ${number}` }).click();
   await expect(late.getByText("The letter is on its way.")).toBeVisible();
   systemCheck(
     "mail",

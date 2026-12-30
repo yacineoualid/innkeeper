@@ -227,8 +227,8 @@ describe("LatePage", () => {
     ).toBeVisible();
     const over = await bill("INV-9");
     expect(over.getByText(/^What it was for ended on January 11, 2027\./)).toBeVisible();
-    expect(over.queryByRole("button", { name: /^Write about|^Give more time/ })).toBeNull();
-    expect(stopped.queryByRole("button", { name: /^Write about/ })).toBeNull();
+    expect(over.queryByRole("button", { name: /^Write now|^Give more time/ })).toBeNull();
+    expect(stopped.queryByRole("button", { name: /^Write now/ })).toBeNull();
     expect(
       (await bill("INV-7")).getByText("Next: old is suspended on January 25, 2027."),
     ).toBeVisible();
@@ -237,7 +237,7 @@ describe("LatePage", () => {
     ).toBeVisible();
     const third = await bill("INV-3");
     expect(third.getByText("The money is on its way.")).toBeVisible();
-    expect(third.queryByRole("button", { name: /^Write about/ })).toBeNull();
+    expect(third.queryByRole("button", { name: /^Write now/ })).toBeNull();
     const last = await bill("INV-4");
     expect(last.getByText(/^All letters went out/)).toBeVisible();
     expect(last.getByText(/did not go out: The address does not exist\./)).toBeVisible();
@@ -248,11 +248,11 @@ describe("LatePage", () => {
     const { calls, transport } = server();
     renderWithApi(<LatePage canManage />, transport);
     const first = await bill("INV-1");
-    fireEvent.click(first.getByRole("button", { name: "Write about INV-1 now" }));
+    fireEvent.click(first.getByRole("button", { name: "Write now about INV-1" }));
     expect(await first.findByText("The letter is on its way.")).toBeVisible();
     expect(first.queryByText(/^Next:/)).toBeNull();
     const last = await bill("INV-4");
-    fireEvent.click(last.getByRole("button", { name: "Write about INV-4 now" }));
+    fireEvent.click(last.getByRole("button", { name: "Write now about INV-4" }));
     expect(await last.findByText("they were written to today", { exact: false })).toBeVisible();
     expect(calls.written).toEqual(["i1", "i4"]);
 
@@ -273,7 +273,7 @@ describe("LatePage", () => {
     await waitFor(() => expect(calls.time).toHaveLength(2));
     expect(calls.time[1]?.until).toBeUndefined();
 
-    fireEvent.click(first.getByRole("button", { name: "Leave out Annas Bakery" }));
+    fireEvent.click(first.getByRole("button", { name: "Leave this customer out: Annas Bakery" }));
     const out = within(first.getByRole("form", { name: "Leave this customer out" }));
     fireEvent.click(out.getByRole("button", { name: "Leave them out" }));
     expect(await out.findByText(/^Say why/)).toBeVisible();

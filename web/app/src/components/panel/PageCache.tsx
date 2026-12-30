@@ -70,7 +70,7 @@ export function PageCache({
         </Button>
         {on && (
           <Button
-            aria-label={`Empty the page cache of ${site.name}`}
+            aria-label={`Empty the cache of ${site.name}`}
             // The server knows of the cache once it has the site as it is now.
             disabled={busy || !serverHasSite(site)}
             onClick={async () => {
