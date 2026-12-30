@@ -9,7 +9,7 @@ The fourteenth and last slice of the [P4 plan](../p4-plan.md#14-the-exit-check-a
 
 - **The two halves have never been of one host.** The accounts on that server are not those of the clients in that database.
 - **Two accounts are not two hundred.** With two, nobody sees what takes too long, what runs out, and what a person has to click a hundred times.
-- **Nobody has looked at what comes after.** The try says what a year of bills will be. Whether Innkeeper then writes these bills, no test has seen.
+- **What comes after was tried with one host only.** A test has the code that writes our bills do so for a year after the move, and compares it with what the try has said. That host has twenty clients, who all pay on time, and one way of reckoning.
 
 P4 is done when this is true ([development plan](../02-development-plan.md)):
 
@@ -42,7 +42,7 @@ We cannot do that ourselves. We may not run either program, and the data of host
 
 ### The year after
 
-7. **A test lives through the year after the move** (Q2). A made-up host with some dozens of clients leaves WHMCS, and then Innkeeper bills them day by day for twelve months, by the same runs as on a server. Each client has to get what WHMCS would have written, to the cent, but for the differences that the try has named. After each month, the ledger has to add up.
+7. **The test of the year after the move gets many hosts** (Q2), each with rules of its own: when bills are written, how taxes are rounded, what is taxed. Their clients pay on time, late or never. Innkeeper bills them day by day for twelve months, by the same runs as on a server. Whoever pays has to get what WHMCS would have written, to the cent, but for the differences that the try has named. Nobody is billed twice for a day, and after each month the ledger has to add up.
 
 ### What hosts tell us
 
