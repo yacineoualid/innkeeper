@@ -974,7 +974,11 @@ test("reads the database of a WHMCS, and says what would become of its clients",
   const day = new Date().toISOString().slice(0, 10);
   make("host", good, day, "80", sold.project, sold.site, tilda.email);
 
+  // The page is about the firm that somebody chose last, and Tilda is a customer of the first one.
   await page.goto("/console/sales/whmcs");
+  const firm = page.getByLabel("Firm", { exact: true });
+  await firm.selectOption({ index: 0 });
+  await expect(firm.locator("option:checked")).toHaveText(host.name);
   await expect(page.getByRole("textbox", { name: "Command" })).toHaveValue(
     /^mysqldump .* tblclients /,
   );
