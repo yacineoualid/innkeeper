@@ -63,6 +63,8 @@ Not before 1.0 come security fixes for older releases, and a promise that comman
 
 It brings hosts here who have cPanel and WHMCS, and [resellers](admin/resellers.md). We may not run either of the two programs, and so nobody knows how it goes with a real one. Until hosts have moved with it, there are pre-releases only: `v0.4.0-alpha.1` and so on. `v0.4.0` comes when two hundred accounts of real hosts are here, over 99% of their sites are what they were, and the sums of one real WHMCS came out to the cent ([what it waits for](STATUS.md#what-v040-waits-for)). `v0.3.0` comes first: whoever brings customers here needs what the beta promises.
 
+It also brings a [new interface](ui-plan.md), slice by slice with its pre-releases.
+
 **You have cPanel or WHMCS, and think about it?** Then you can help before you move. [A small program](admin/cpanel-form.md) tells what is in your archives, and names nobody.
 
 ## Updates

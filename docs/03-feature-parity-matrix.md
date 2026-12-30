@@ -2,7 +2,7 @@
 
 Maps every group in the [feature inventory](01-feature-inventory-whm-cpanel-whmcs.md) to the Innkeeper module (section of the [development plan](02-development-plan.md)) and the milestone in which it ships.
 
-**Milestones** (plan §11): P0 Foundations · P1 Personal server (v0.1) · P2 Shared hosting on one server (v0.2) · P3 Commerce and support (v0.3) · P4 Migration and resellers (v0.4) · P6 DevOps (v0.5) · P5 Cluster and live migration (v0.6) · P7 Hardening and 1.0 · Post = after 1.0.
+**Milestones** (plan §11): P0 Foundations · P1 Personal server (v0.1) · P2 Shared hosting on one server (v0.2) · P3 Commerce and support (v0.3) · P4 Migration and resellers (v0.4) · UI A new interface (with v0.4) · P6 DevOps (v0.5) · P5 Cluster and live migration (v0.6) · P7 Hardening and 1.0 · Post = after 1.0.
 
 **Status words**: *Match* (same capability), *Better* (same capability, redesigned or extended), *Replaced* (a different mechanism covers the need), *Dropped* (deliberately not rebuilt), *Plugin* (through the plugin SDK).
 
@@ -19,7 +19,7 @@ Maps every group in the [feature inventory](01-feature-inventory-whm-cpanel-whmc
 | CP-7 | Software | §7.4 PHP, §7.5 apps and App Catalog | P1 (multi-tenant containers P6) | *Better*: process apps, Docker Compose, App Catalog, WordPress manager. PEAR and Perl module installers: *Replaced* by Composer, pip and npm inside the account cage. Optimize Website: *Replaced* by automatic compression at the edge |
 | CP-8 | Advanced | §7.10 terminal, §7.5 cron, §7.9 DNS checker, §7.4 advanced settings, §7.12 scanner | P1 (virus scanner P2) | *Better*: cron run history, output capture and timeouts |
 | CP-9 | Preferences and account | §7.1 Identity, §7.25 Localisation | P0–P2 (languages P7) | *Better*: one identity for billing and hosting, roles and resource scoping |
-| CP-10 | Shell and cross-cutting | §8 UX, §7.23 API | P1 | *Better*: command palette, global search, task-based navigation. cPanel Store: *Replaced* by the storefront (§7.16, P3) |
+| CP-10 | Shell and cross-cutting | §8 UX, §7.23 API | P1 (menus by task, search and command palette with the [new interface](ui-plan.md)) | *Better*: command palette, global search, task-based navigation. cPanel Store: *Replaced* by the storefront (§7.16, P3) |
 
 ## WHM
 
