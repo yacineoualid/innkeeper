@@ -175,11 +175,13 @@ func id(n byte) uuid.UUID { return uuid.UUID{15: n} }
 
 func ptr(n byte) *uuid.UUID { x := id(n); return &x }
 
+// german takes the same tax of everybody.
+func german(tax.Buyer) func(bool) tax.Decision {
+	return func(bool) tax.Decision { return tax.Decision{Kind: tax.Home, Country: "DE", Name: "VAT", Rate: 1900} }
+}
+
 // TestWhatBecomes goes through what can become of a client, a product, a service, an addon, a domain and an item.
 func TestWhatBecomes(t *testing.T) {
-	german := func(b tax.Buyer) func(bool) tax.Decision {
-		return func(bool) tax.Decision { return tax.Decision{Kind: tax.Home, Country: "DE", Name: "VAT", Rate: 1900} }
-	}
 	next := time.Date(2027, 1, 5, 0, 0, 0, 0, time.UTC)
 	for name, c := range map[string]struct {
 		change func(*whmcs.Book, *Here, *Answers)
@@ -246,6 +248,17 @@ func TestWhatBecomes(t *testing.T) {
 		"two projects": {func(_ *whmcs.Book, h *Here, _ *Answers) {
 			h.Projects = append(h.Projects, Project{ID: id(32), Name: "boots", Account: "shoes", Domains: []string{"shoes.example"}})
 		}, "comes: They become a new customer.; service decide project: More than one project could be meant. Which one is it?", "142.80"},
+		"two services, one project": {func(b *whmcs.Book, _ *Here, _ *Answers) {
+			s := *b.Services[0]
+			s.ID = 8
+			b.Services = append(b.Services, &s)
+		}, "comes: They become a new customer.; service decide project: The project shoes would go to more than one service. Client 1 has it more than once in WHMCS. Say whose it is, and which one the others have, or none.; service decide project: The project shoes would go to more than one service. Client 1 has it more than once in WHMCS. Say whose it is, and which one the others have, or none.", "285.60"},
+		"two services, and one of them has the project": {func(b *whmcs.Book, _ *Here, a *Answers) {
+			s := *b.Services[0]
+			s.ID, a.Things = 8, map[string]ThingAnswer{"service:7": {Project: ptr(31)}}
+			b.Services = append(b.Services, &s)
+		}, "comes: They become a new customer.; service comes: It goes with the project shoes.; service decide project: The project shoes would go to more than one service. Client 1 has it more than once in WHMCS. Say whose it is, and which one the others have, or none.", "285.60"},
+		"a domain without an account": {func(b *whmcs.Book, _ *Here, _ *Answers) { b.Services[0].User = "" }, "comes: They become a new customer.; service decide project: Its account is not here yet. Move it first, or say which project it is.", "142.80"},
 		"the module knows it": {func(_ *whmcs.Book, h *Here, _ *Answers) {
 			h.Projects, h.Services["7"] = append(h.Projects, Project{ID: id(32), Name: "boots"}), id(32)
 		}, "comes: They become a new customer.; service comes: It goes with the project boots.", "142.80"},
