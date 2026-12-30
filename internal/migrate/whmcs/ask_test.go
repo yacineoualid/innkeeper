@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -129,6 +130,63 @@ func TestAgrees(t *testing.T) {
 	} {
 		if got := c.said.Agrees(a(c.owed), a(c.credit)); got != c.want {
 			t.Errorf("%+v, and %s with %s: %v", c.said, c.owed, c.credit, got)
+		}
+	}
+}
+
+// TestPayMethods reads the example of WHMCS's documentation, with names as Stripe has them, and what else can come.
+func TestPayMethods(t *testing.T) {
+	const good = `{"result":"success","clientid":"7","paymethods":[
+		{"id":1,"type":"RemoteCreditCard","description":"Default Card","gateway_name":"stripe","card_last_four":"4242","expiry_date":"02\/25","card_type":"Visa","remote_token":"{\"customer\":\"cus_1\",\"method\":\"pm_1\"}"},
+		{"id":2,"type":"CreditCard","description":"A Second Card Stored Locally","gateway_name":"","card_last_four":4242,"expiry_date":"11\/2022","card_type":"Visa","remote_token":""},
+		{"id":3,"type":"RemoteBankAccount","description":"A Remote Bank Account","gateway_name":"gocardless","bank_name":"","remote_token":"MD123456789"}]}`
+	for name, c := range map[string]struct {
+		status        int
+		body          string
+		want          []PayMethod
+		gone          bool
+		refused, fail string
+	}{
+		"as it is": {200, good, []PayMethod{
+			{Card: true, Gateway: "stripe", Customer: "cus_1", Method: "pm_1", Last4: "4242", Month: 2, Year: 2025}, {Card: true, Last4: "4242", Month: 11, Year: 2022}, {Gateway: "gocardless"},
+		}, false, "", ""},
+		"written for a page": {
+			200, `{"result":"success","clientid":7,"paymethods":[{"type":"RemoteCreditCard","gateway_name":" Stripe ","expiry_date":"soon","remote_token":"{&quot;customer&quot;:&quot;cus_1&quot;,&quot;method&quot;:&quot;card_1&quot;}"}]}`,
+			[]PayMethod{{Card: true, Gateway: "stripe", Customer: "cus_1", Method: "card_1"}},
+			false, "", "",
+		},
+		"none":              {200, `{"result":"success","clientid":7,"paymethods":[]}`, nil, false, "", ""},
+		"gone":              {200, `{"result":"error","message":"Client Not Found"}`, nil, true, "", ""},
+		"without the right": {403, `{"result":"error","message":"Invalid Permissions: API action \"getpaymethods\" is not allowed"}`, nil, false, "WHMCS says: Invalid Permissions", ""},
+		"somebody else":     {200, `{"result":"success","clientid":8,"paymethods":[]}`, nil, false, "somebody else", ""},
+		"another shape":     {200, `{"result":"success","clientid":7,"paymethods":"many"}`, nil, false, "as its manual has it", ""},
+		"a page":            {200, `<html>`, nil, false, "does not answer as WHMCS does (HTTP 200)", ""},
+		"tired":             {503, good, nil, false, "", "503"},
+	} {
+		var asked string
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			b, _ := io.ReadAll(r.Body)
+			asked = string(b)
+			w.WriteHeader(c.status)
+			_, _ = io.WriteString(w, c.body)
+		}))
+		got, gone, err := Door{URL: srv.URL, Identifier: "id", Secret: "s", HTTP: srv.Client()}.PayMethods(t.Context(), 7)
+		srv.Close()
+		if asked != "action=GetPayMethods&clientid=7&identifier=id&responsetype=json&secret=s" {
+			t.Errorf("%s: it asked %s", name, asked)
+		}
+		var no RefusedError
+		switch {
+		case c.refused != "":
+			if !errors.As(err, &no) || !strings.Contains(no.Why, c.refused) {
+				t.Errorf("%s: %v", name, err)
+			}
+		case c.fail != "":
+			if err == nil || errors.As(err, &no) || !strings.Contains(err.Error(), c.fail) {
+				t.Errorf("%s: %v", name, err)
+			}
+		case err != nil || gone != c.gone || !slices.Equal(got, c.want):
+			t.Errorf("%s: %+v, %v, %v", name, got, gone, err)
 		}
 	}
 }

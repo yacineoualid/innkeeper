@@ -111,6 +111,11 @@ func (s *Service) back(ctx context.Context, tx pgx.Tx, q *db.Queries, by form.Ca
 			return err
 		}
 	}
+	if row.WayID != nil {
+		if err := s.cfg.Billing.LeaveWay(ctx, q, org.ID, *row.WayID); err != nil {
+			return err
+		}
+	}
 	if row.MadeBuyer {
 		if err := q.DeleteBuyer(ctx, db.DeleteBuyerParams{CustomerID: org.ID, Since: *row.CameAt}); err != nil {
 			return err

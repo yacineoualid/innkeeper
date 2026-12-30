@@ -386,3 +386,23 @@ SELECT * FROM gateway_entries WHERE service_id = @service_id AND source = @charg
 
 -- name: EntryIsOurs :exec
 UPDATE gateway_entries SET elsewhere = false WHERE service_id = @service_id AND entry_id = @entry_id;
+
+-- name: KeepsWay :one
+-- Whether a customer keeps a way to pay, at whichever service.
+SELECT EXISTS (SELECT 1 FROM ways_to_pay WHERE customer_id = @customer_id::uuid AND removed_at IS NULL)::boolean;
+
+-- name: LeavePayer :exec
+-- The name that a customer had from us, before TakePayer gives them another one: the service forgets it, as nothing is kept for it. It stays
+-- if the other one is somebody else's here.
+UPDATE payers p SET customer_id = NULL WHERE p.service_id = @service_id AND p.customer_id = @customer_id::uuid AND p.payer_id <> @payer_id
+    AND NOT EXISTS (SELECT 1 FROM payers o WHERE o.service_id = @service_id AND o.payer_id = @payer_id AND o.customer_id <> @customer_id::uuid);
+
+-- name: TakePayer :execrows
+-- A customer is one whom the service has already, by the name that another program has made there. None if it is somebody else's here.
+INSERT INTO payers (service_id, customer_id, payer_id) VALUES (@service_id, @customer_id::uuid, @payer_id)
+ON CONFLICT (service_id, payer_id) DO UPDATE SET customer_id = @customer_id::uuid WHERE payers.customer_id IS NULL OR payers.customer_id = @customer_id::uuid;
+
+-- name: LeaveWay :exec
+-- The service hears nothing of it.
+WITH gone AS (DELETE FROM ways_to_pay w WHERE w.id = @id AND w.customer_id = @customer_id::uuid RETURNING w.service_id)
+DELETE FROM payers p USING gone WHERE p.service_id = gone.service_id AND p.customer_id = @customer_id::uuid;

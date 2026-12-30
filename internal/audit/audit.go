@@ -165,6 +165,7 @@ const (
 	ActionOldClientsAsked         = "old_billing.clients_asked"
 	ActionOldClientCame           = "old_billing.client_came"
 	ActionOldClientWentBack       = "old_billing.client_went_back"
+	ActionOldCardsAsked           = "old_billing.cards_asked"
 	ActionBilledToSet             = "billing.billed_to_set"
 	ActionEndingPlanned           = "billing.ending_planned"
 	ActionEndingTakenBack         = "billing.ending_taken_back"

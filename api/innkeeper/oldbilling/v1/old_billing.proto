@@ -109,6 +109,16 @@ service OldBillingService {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "sales.read";
   }
+  // AskOldCards asks the other program with which cards the clients pay who are here, and takes those along that the firm's
+  // account at Stripe has. It goes on in the background, and says what came of it in ReadOldMove.
+  rpc AskOldCards(AskOldCardsRequest) returns (AskOldCardsResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // StopAskingOldCards stops that, and forgets the key.
+  rpc StopAskingOldCards(StopAskingOldCardsRequest) returns (StopAskingOldCardsResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
   // TakeOldClientBack undoes the step of a client, as long as nothing has happened here since.
   rpc TakeOldClientBack(TakeOldClientBackRequest) returns (TakeOldClientBackResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
@@ -738,6 +748,41 @@ message ReadOldMoveResponse {
   uint32 all_soon = 14;
   // Domains that did not come with their clients, and that are tried again.
   repeated OldLate late = 15;
+  OldCards cards = 16;
+}
+
+// OldCards is how far it is with the cards of those who are here.
+message OldCards {
+  // Where the other program is, if it was asked; and whether that may be a private network.
+  string url = 1;
+  bool inside = 2;
+  // Whether it is being asked now, when it was asked to the end, and why it stopped before that.
+  bool asking = 3;
+  google.protobuf.Timestamp asked_at = 4;
+  string problem = 5;
+  // How many are here, and of how many nobody has asked yet.
+  uint32 clients = 6;
+  uint32 unasked = 7;
+  // How many pay with their card here, or with another way that they had here already.
+  uint32 kept = 8;
+  uint32 there = 9;
+  // Whoever has saved none, or has it at another service than Stripe, or had one that Stripe does not have any more, or one that
+  // is that of another customer here.
+  uint32 none = 10;
+  uint32 elsewhere = 11;
+  uint32 gone = 12;
+  uint32 taken = 13;
+}
+
+enum OldCard {
+  // Nobody has asked yet.
+  OLD_CARD_UNSPECIFIED = 0;
+  OLD_CARD_KEPT = 1;
+  OLD_CARD_THERE = 2;
+  OLD_CARD_NONE = 3;
+  OLD_CARD_ELSEWHERE = 4;
+  OLD_CARD_GONE = 5;
+  OLD_CARD_TAKEN = 6;
 }
 
 message OldSoon {
@@ -850,7 +895,25 @@ message OldMover {
   string customer_id = 5;
   string customer_name = 6;
   google.protobuf.Timestamp came_at = 7;
+  OldCard card = 8;
 }
+
+message AskOldCardsRequest {
+  string seller_id = 1 [(innkeeper.options.v1.names) = NAMES_SELLER];
+  // As in AskOldBillingRequest. The key needs the right to GetPayMethods, and no other.
+  string url = 2;
+  string identifier = 3;
+  string secret = 4;
+  bool inside = 5;
+}
+
+message AskOldCardsResponse {}
+
+message StopAskingOldCardsRequest {
+  string seller_id = 1 [(innkeeper.options.v1.names) = NAMES_SELLER];
+}
+
+message StopAskingOldCardsResponse {}
 
 message TakeOldClientBackRequest {
   string seller_id = 1 [(innkeeper.options.v1.names) = NAMES_SELLER];

@@ -103,6 +103,8 @@ type Service interface {
 	// it. once is a name for the try.
 	Keep(ctx context.Context, payer, once string) (Kept, error)
 	LookKept(ctx context.Context, id string) (Kept, error)
+	// WaysOf returns the cards that are kept for a customer, the newest first. ErrGone if the service does not know them.
+	WaysOf(ctx context.Context, payer string) ([]Way, error)
 	// LookWay returns a way that is kept, such as after the bank sent a new card. ErrGone if it
 	// is not kept any more.
 	LookWay(ctx context.Context, id string) (Way, error)

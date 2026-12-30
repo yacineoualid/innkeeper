@@ -566,6 +566,68 @@ func (OldOddKind) EnumDescriptor() ([]byte, []int) {
 	return file_innkeeper_oldbilling_v1_old_billing_proto_rawDescGZIP(), []int{8}
 }
 
+type OldCard int32
+
+const (
+	// Nobody has asked yet.
+	OldCard_OLD_CARD_UNSPECIFIED OldCard = 0
+	OldCard_OLD_CARD_KEPT        OldCard = 1
+	OldCard_OLD_CARD_THERE       OldCard = 2
+	OldCard_OLD_CARD_NONE        OldCard = 3
+	OldCard_OLD_CARD_ELSEWHERE   OldCard = 4
+	OldCard_OLD_CARD_GONE        OldCard = 5
+	OldCard_OLD_CARD_TAKEN       OldCard = 6
+)
+
+// Enum value maps for OldCard.
+var (
+	OldCard_name = map[int32]string{
+		0: "OLD_CARD_UNSPECIFIED",
+		1: "OLD_CARD_KEPT",
+		2: "OLD_CARD_THERE",
+		3: "OLD_CARD_NONE",
+		4: "OLD_CARD_ELSEWHERE",
+		5: "OLD_CARD_GONE",
+		6: "OLD_CARD_TAKEN",
+	}
+	OldCard_value = map[string]int32{
+		"OLD_CARD_UNSPECIFIED": 0,
+		"OLD_CARD_KEPT":        1,
+		"OLD_CARD_THERE":       2,
+		"OLD_CARD_NONE":        3,
+		"OLD_CARD_ELSEWHERE":   4,
+		"OLD_CARD_GONE":        5,
+		"OLD_CARD_TAKEN":       6,
+	}
+)
+
+func (x OldCard) Enum() *OldCard {
+	p := new(OldCard)
+	*p = x
+	return p
+}
+
+func (x OldCard) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (OldCard) Descriptor() protoreflect.EnumDescriptor {
+	return file_innkeeper_oldbilling_v1_old_billing_proto_enumTypes[9].Descriptor()
+}
+
+func (OldCard) Type() protoreflect.EnumType {
+	return &file_innkeeper_oldbilling_v1_old_billing_proto_enumTypes[9]
+}
+
+func (x OldCard) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use OldCard.Descriptor instead.
+func (OldCard) EnumDescriptor() ([]byte, []int) {
+	return file_innkeeper_oldbilling_v1_old_billing_proto_rawDescGZIP(), []int{9}
+}
+
 type OldNeedKind int32
 
 const (
@@ -617,11 +679,11 @@ func (x OldNeedKind) String() string {
 }
 
 func (OldNeedKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_innkeeper_oldbilling_v1_old_billing_proto_enumTypes[9].Descriptor()
+	return file_innkeeper_oldbilling_v1_old_billing_proto_enumTypes[10].Descriptor()
 }
 
 func (OldNeedKind) Type() protoreflect.EnumType {
-	return &file_innkeeper_oldbilling_v1_old_billing_proto_enumTypes[9]
+	return &file_innkeeper_oldbilling_v1_old_billing_proto_enumTypes[10]
 }
 
 func (x OldNeedKind) Number() protoreflect.EnumNumber {
@@ -630,7 +692,7 @@ func (x OldNeedKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use OldNeedKind.Descriptor instead.
 func (OldNeedKind) EnumDescriptor() ([]byte, []int) {
-	return file_innkeeper_oldbilling_v1_old_billing_proto_rawDescGZIP(), []int{9}
+	return file_innkeeper_oldbilling_v1_old_billing_proto_rawDescGZIP(), []int{10}
 }
 
 type OldMoverState int32
@@ -673,11 +735,11 @@ func (x OldMoverState) String() string {
 }
 
 func (OldMoverState) Descriptor() protoreflect.EnumDescriptor {
-	return file_innkeeper_oldbilling_v1_old_billing_proto_enumTypes[10].Descriptor()
+	return file_innkeeper_oldbilling_v1_old_billing_proto_enumTypes[11].Descriptor()
 }
 
 func (OldMoverState) Type() protoreflect.EnumType {
-	return &file_innkeeper_oldbilling_v1_old_billing_proto_enumTypes[10]
+	return &file_innkeeper_oldbilling_v1_old_billing_proto_enumTypes[11]
 }
 
 func (x OldMoverState) Number() protoreflect.EnumNumber {
@@ -686,7 +748,7 @@ func (x OldMoverState) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use OldMoverState.Descriptor instead.
 func (OldMoverState) EnumDescriptor() ([]byte, []int) {
-	return file_innkeeper_oldbilling_v1_old_billing_proto_rawDescGZIP(), []int{10}
+	return file_innkeeper_oldbilling_v1_old_billing_proto_rawDescGZIP(), []int{11}
 }
 
 type ListOldBillsRequest struct {
@@ -4571,6 +4633,7 @@ type ReadOldMoveResponse struct {
 	AllSoon uint32     `protobuf:"varint,14,opt,name=all_soon,json=allSoon,proto3" json:"all_soon,omitempty"`
 	// Domains that did not come with their clients, and that are tried again.
 	Late          []*OldLate `protobuf:"bytes,15,rep,name=late,proto3" json:"late,omitempty"`
+	Cards         *OldCards  `protobuf:"bytes,16,opt,name=cards,proto3" json:"cards,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4710,6 +4773,160 @@ func (x *ReadOldMoveResponse) GetLate() []*OldLate {
 	return nil
 }
 
+func (x *ReadOldMoveResponse) GetCards() *OldCards {
+	if x != nil {
+		return x.Cards
+	}
+	return nil
+}
+
+// OldCards is how far it is with the cards of those who are here.
+type OldCards struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Where the other program is, if it was asked; and whether that may be a private network.
+	Url    string `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
+	Inside bool   `protobuf:"varint,2,opt,name=inside,proto3" json:"inside,omitempty"`
+	// Whether it is being asked now, when it was asked to the end, and why it stopped before that.
+	Asking  bool                   `protobuf:"varint,3,opt,name=asking,proto3" json:"asking,omitempty"`
+	AskedAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=asked_at,json=askedAt,proto3" json:"asked_at,omitempty"`
+	Problem string                 `protobuf:"bytes,5,opt,name=problem,proto3" json:"problem,omitempty"`
+	// How many are here, and of how many nobody has asked yet.
+	Clients uint32 `protobuf:"varint,6,opt,name=clients,proto3" json:"clients,omitempty"`
+	Unasked uint32 `protobuf:"varint,7,opt,name=unasked,proto3" json:"unasked,omitempty"`
+	// How many pay with their card here, or with another way that they had here already.
+	Kept  uint32 `protobuf:"varint,8,opt,name=kept,proto3" json:"kept,omitempty"`
+	There uint32 `protobuf:"varint,9,opt,name=there,proto3" json:"there,omitempty"`
+	// Whoever has saved none, or has it at another service than Stripe, or had one that Stripe does not have any more, or one that
+	// is that of another customer here.
+	None          uint32 `protobuf:"varint,10,opt,name=none,proto3" json:"none,omitempty"`
+	Elsewhere     uint32 `protobuf:"varint,11,opt,name=elsewhere,proto3" json:"elsewhere,omitempty"`
+	Gone          uint32 `protobuf:"varint,12,opt,name=gone,proto3" json:"gone,omitempty"`
+	Taken         uint32 `protobuf:"varint,13,opt,name=taken,proto3" json:"taken,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OldCards) Reset() {
+	*x = OldCards{}
+	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[53]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OldCards) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OldCards) ProtoMessage() {}
+
+func (x *OldCards) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[53]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OldCards.ProtoReflect.Descriptor instead.
+func (*OldCards) Descriptor() ([]byte, []int) {
+	return file_innkeeper_oldbilling_v1_old_billing_proto_rawDescGZIP(), []int{53}
+}
+
+func (x *OldCards) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+func (x *OldCards) GetInside() bool {
+	if x != nil {
+		return x.Inside
+	}
+	return false
+}
+
+func (x *OldCards) GetAsking() bool {
+	if x != nil {
+		return x.Asking
+	}
+	return false
+}
+
+func (x *OldCards) GetAskedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.AskedAt
+	}
+	return nil
+}
+
+func (x *OldCards) GetProblem() string {
+	if x != nil {
+		return x.Problem
+	}
+	return ""
+}
+
+func (x *OldCards) GetClients() uint32 {
+	if x != nil {
+		return x.Clients
+	}
+	return 0
+}
+
+func (x *OldCards) GetUnasked() uint32 {
+	if x != nil {
+		return x.Unasked
+	}
+	return 0
+}
+
+func (x *OldCards) GetKept() uint32 {
+	if x != nil {
+		return x.Kept
+	}
+	return 0
+}
+
+func (x *OldCards) GetThere() uint32 {
+	if x != nil {
+		return x.There
+	}
+	return 0
+}
+
+func (x *OldCards) GetNone() uint32 {
+	if x != nil {
+		return x.None
+	}
+	return 0
+}
+
+func (x *OldCards) GetElsewhere() uint32 {
+	if x != nil {
+		return x.Elsewhere
+	}
+	return 0
+}
+
+func (x *OldCards) GetGone() uint32 {
+	if x != nil {
+		return x.Gone
+	}
+	return 0
+}
+
+func (x *OldCards) GetTaken() uint32 {
+	if x != nil {
+		return x.Taken
+	}
+	return 0
+}
+
 type OldSoon struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Number        uint64                 `protobuf:"varint,1,opt,name=number,proto3" json:"number,omitempty"`
@@ -4722,7 +4939,7 @@ type OldSoon struct {
 
 func (x *OldSoon) Reset() {
 	*x = OldSoon{}
-	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[53]
+	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4734,7 +4951,7 @@ func (x *OldSoon) String() string {
 func (*OldSoon) ProtoMessage() {}
 
 func (x *OldSoon) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[53]
+	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4747,7 +4964,7 @@ func (x *OldSoon) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OldSoon.ProtoReflect.Descriptor instead.
 func (*OldSoon) Descriptor() ([]byte, []int) {
-	return file_innkeeper_oldbilling_v1_old_billing_proto_rawDescGZIP(), []int{53}
+	return file_innkeeper_oldbilling_v1_old_billing_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *OldSoon) GetNumber() uint64 {
@@ -4792,7 +5009,7 @@ type OldLate struct {
 
 func (x *OldLate) Reset() {
 	*x = OldLate{}
-	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[54]
+	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4804,7 +5021,7 @@ func (x *OldLate) String() string {
 func (*OldLate) ProtoMessage() {}
 
 func (x *OldLate) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[54]
+	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4817,7 +5034,7 @@ func (x *OldLate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OldLate.ProtoReflect.Descriptor instead.
 func (*OldLate) Descriptor() ([]byte, []int) {
-	return file_innkeeper_oldbilling_v1_old_billing_proto_rawDescGZIP(), []int{54}
+	return file_innkeeper_oldbilling_v1_old_billing_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *OldLate) GetNumber() uint64 {
@@ -4867,7 +5084,7 @@ type OldNeed struct {
 
 func (x *OldNeed) Reset() {
 	*x = OldNeed{}
-	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[55]
+	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4879,7 +5096,7 @@ func (x *OldNeed) String() string {
 func (*OldNeed) ProtoMessage() {}
 
 func (x *OldNeed) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[55]
+	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4892,7 +5109,7 @@ func (x *OldNeed) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OldNeed.ProtoReflect.Descriptor instead.
 func (*OldNeed) Descriptor() ([]byte, []int) {
-	return file_innkeeper_oldbilling_v1_old_billing_proto_rawDescGZIP(), []int{55}
+	return file_innkeeper_oldbilling_v1_old_billing_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *OldNeed) GetKind() OldNeedKind {
@@ -4928,7 +5145,7 @@ type OldBrand struct {
 
 func (x *OldBrand) Reset() {
 	*x = OldBrand{}
-	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[56]
+	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4940,7 +5157,7 @@ func (x *OldBrand) String() string {
 func (*OldBrand) ProtoMessage() {}
 
 func (x *OldBrand) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[56]
+	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4953,7 +5170,7 @@ func (x *OldBrand) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OldBrand.ProtoReflect.Descriptor instead.
 func (*OldBrand) Descriptor() ([]byte, []int) {
-	return file_innkeeper_oldbilling_v1_old_billing_proto_rawDescGZIP(), []int{56}
+	return file_innkeeper_oldbilling_v1_old_billing_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *OldBrand) GetId() string {
@@ -4987,7 +5204,7 @@ type SayOldStoppedRequest struct {
 
 func (x *SayOldStoppedRequest) Reset() {
 	*x = SayOldStoppedRequest{}
-	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[57]
+	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4999,7 +5216,7 @@ func (x *SayOldStoppedRequest) String() string {
 func (*SayOldStoppedRequest) ProtoMessage() {}
 
 func (x *SayOldStoppedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[57]
+	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5012,7 +5229,7 @@ func (x *SayOldStoppedRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SayOldStoppedRequest.ProtoReflect.Descriptor instead.
 func (*SayOldStoppedRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_oldbilling_v1_old_billing_proto_rawDescGZIP(), []int{57}
+	return file_innkeeper_oldbilling_v1_old_billing_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *SayOldStoppedRequest) GetSellerId() string {
@@ -5037,7 +5254,7 @@ type SayOldStoppedResponse struct {
 
 func (x *SayOldStoppedResponse) Reset() {
 	*x = SayOldStoppedResponse{}
-	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[58]
+	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5049,7 +5266,7 @@ func (x *SayOldStoppedResponse) String() string {
 func (*SayOldStoppedResponse) ProtoMessage() {}
 
 func (x *SayOldStoppedResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[58]
+	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5062,7 +5279,7 @@ func (x *SayOldStoppedResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SayOldStoppedResponse.ProtoReflect.Descriptor instead.
 func (*SayOldStoppedResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_oldbilling_v1_old_billing_proto_rawDescGZIP(), []int{58}
+	return file_innkeeper_oldbilling_v1_old_billing_proto_rawDescGZIP(), []int{59}
 }
 
 type MoveOldClientsRequest struct {
@@ -5081,7 +5298,7 @@ type MoveOldClientsRequest struct {
 
 func (x *MoveOldClientsRequest) Reset() {
 	*x = MoveOldClientsRequest{}
-	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[59]
+	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5093,7 +5310,7 @@ func (x *MoveOldClientsRequest) String() string {
 func (*MoveOldClientsRequest) ProtoMessage() {}
 
 func (x *MoveOldClientsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[59]
+	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5106,7 +5323,7 @@ func (x *MoveOldClientsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MoveOldClientsRequest.ProtoReflect.Descriptor instead.
 func (*MoveOldClientsRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_oldbilling_v1_old_billing_proto_rawDescGZIP(), []int{59}
+	return file_innkeeper_oldbilling_v1_old_billing_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *MoveOldClientsRequest) GetSellerId() string {
@@ -5154,7 +5371,7 @@ type MoveOldClientsResponse struct {
 
 func (x *MoveOldClientsResponse) Reset() {
 	*x = MoveOldClientsResponse{}
-	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[60]
+	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5166,7 +5383,7 @@ func (x *MoveOldClientsResponse) String() string {
 func (*MoveOldClientsResponse) ProtoMessage() {}
 
 func (x *MoveOldClientsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[60]
+	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5179,7 +5396,7 @@ func (x *MoveOldClientsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MoveOldClientsResponse.ProtoReflect.Descriptor instead.
 func (*MoveOldClientsResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_oldbilling_v1_old_billing_proto_rawDescGZIP(), []int{60}
+	return file_innkeeper_oldbilling_v1_old_billing_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *MoveOldClientsResponse) GetAsked() uint32 {
@@ -5198,7 +5415,7 @@ type StopMovingOldClientsRequest struct {
 
 func (x *StopMovingOldClientsRequest) Reset() {
 	*x = StopMovingOldClientsRequest{}
-	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[61]
+	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5210,7 +5427,7 @@ func (x *StopMovingOldClientsRequest) String() string {
 func (*StopMovingOldClientsRequest) ProtoMessage() {}
 
 func (x *StopMovingOldClientsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[61]
+	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5223,7 +5440,7 @@ func (x *StopMovingOldClientsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StopMovingOldClientsRequest.ProtoReflect.Descriptor instead.
 func (*StopMovingOldClientsRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_oldbilling_v1_old_billing_proto_rawDescGZIP(), []int{61}
+	return file_innkeeper_oldbilling_v1_old_billing_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *StopMovingOldClientsRequest) GetSellerId() string {
@@ -5243,7 +5460,7 @@ type StopMovingOldClientsResponse struct {
 
 func (x *StopMovingOldClientsResponse) Reset() {
 	*x = StopMovingOldClientsResponse{}
-	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[62]
+	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5255,7 +5472,7 @@ func (x *StopMovingOldClientsResponse) String() string {
 func (*StopMovingOldClientsResponse) ProtoMessage() {}
 
 func (x *StopMovingOldClientsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[62]
+	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5268,7 +5485,7 @@ func (x *StopMovingOldClientsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StopMovingOldClientsResponse.ProtoReflect.Descriptor instead.
 func (*StopMovingOldClientsResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_oldbilling_v1_old_billing_proto_rawDescGZIP(), []int{62}
+	return file_innkeeper_oldbilling_v1_old_billing_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *StopMovingOldClientsResponse) GetStopped() uint32 {
@@ -5291,7 +5508,7 @@ type ListOldMoversRequest struct {
 
 func (x *ListOldMoversRequest) Reset() {
 	*x = ListOldMoversRequest{}
-	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[63]
+	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5303,7 +5520,7 @@ func (x *ListOldMoversRequest) String() string {
 func (*ListOldMoversRequest) ProtoMessage() {}
 
 func (x *ListOldMoversRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[63]
+	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5316,7 +5533,7 @@ func (x *ListOldMoversRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListOldMoversRequest.ProtoReflect.Descriptor instead.
 func (*ListOldMoversRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_oldbilling_v1_old_billing_proto_rawDescGZIP(), []int{63}
+	return file_innkeeper_oldbilling_v1_old_billing_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *ListOldMoversRequest) GetSellerId() string {
@@ -5351,7 +5568,7 @@ type ListOldMoversResponse struct {
 
 func (x *ListOldMoversResponse) Reset() {
 	*x = ListOldMoversResponse{}
-	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[64]
+	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5363,7 +5580,7 @@ func (x *ListOldMoversResponse) String() string {
 func (*ListOldMoversResponse) ProtoMessage() {}
 
 func (x *ListOldMoversResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[64]
+	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5376,7 +5593,7 @@ func (x *ListOldMoversResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListOldMoversResponse.ProtoReflect.Descriptor instead.
 func (*ListOldMoversResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_oldbilling_v1_old_billing_proto_rawDescGZIP(), []int{64}
+	return file_innkeeper_oldbilling_v1_old_billing_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *ListOldMoversResponse) GetMovers() []*OldMover {
@@ -5403,13 +5620,14 @@ type OldMover struct {
 	CustomerId    string                 `protobuf:"bytes,5,opt,name=customer_id,json=customerId,proto3" json:"customer_id,omitempty"`
 	CustomerName  string                 `protobuf:"bytes,6,opt,name=customer_name,json=customerName,proto3" json:"customer_name,omitempty"`
 	CameAt        *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=came_at,json=cameAt,proto3" json:"came_at,omitempty"`
+	Card          OldCard                `protobuf:"varint,8,opt,name=card,proto3,enum=innkeeper.oldbilling.v1.OldCard" json:"card,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *OldMover) Reset() {
 	*x = OldMover{}
-	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[65]
+	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5421,7 +5639,7 @@ func (x *OldMover) String() string {
 func (*OldMover) ProtoMessage() {}
 
 func (x *OldMover) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[65]
+	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5434,7 +5652,7 @@ func (x *OldMover) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OldMover.ProtoReflect.Descriptor instead.
 func (*OldMover) Descriptor() ([]byte, []int) {
-	return file_innkeeper_oldbilling_v1_old_billing_proto_rawDescGZIP(), []int{65}
+	return file_innkeeper_oldbilling_v1_old_billing_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *OldMover) GetNumber() uint64 {
@@ -5486,6 +5704,206 @@ func (x *OldMover) GetCameAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *OldMover) GetCard() OldCard {
+	if x != nil {
+		return x.Card
+	}
+	return OldCard_OLD_CARD_UNSPECIFIED
+}
+
+type AskOldCardsRequest struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	SellerId string                 `protobuf:"bytes,1,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
+	// As in AskOldBillingRequest. The key needs the right to GetPayMethods, and no other.
+	Url           string `protobuf:"bytes,2,opt,name=url,proto3" json:"url,omitempty"`
+	Identifier    string `protobuf:"bytes,3,opt,name=identifier,proto3" json:"identifier,omitempty"`
+	Secret        string `protobuf:"bytes,4,opt,name=secret,proto3" json:"secret,omitempty"`
+	Inside        bool   `protobuf:"varint,5,opt,name=inside,proto3" json:"inside,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AskOldCardsRequest) Reset() {
+	*x = AskOldCardsRequest{}
+	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[67]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AskOldCardsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AskOldCardsRequest) ProtoMessage() {}
+
+func (x *AskOldCardsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[67]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AskOldCardsRequest.ProtoReflect.Descriptor instead.
+func (*AskOldCardsRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_oldbilling_v1_old_billing_proto_rawDescGZIP(), []int{67}
+}
+
+func (x *AskOldCardsRequest) GetSellerId() string {
+	if x != nil {
+		return x.SellerId
+	}
+	return ""
+}
+
+func (x *AskOldCardsRequest) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+func (x *AskOldCardsRequest) GetIdentifier() string {
+	if x != nil {
+		return x.Identifier
+	}
+	return ""
+}
+
+func (x *AskOldCardsRequest) GetSecret() string {
+	if x != nil {
+		return x.Secret
+	}
+	return ""
+}
+
+func (x *AskOldCardsRequest) GetInside() bool {
+	if x != nil {
+		return x.Inside
+	}
+	return false
+}
+
+type AskOldCardsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AskOldCardsResponse) Reset() {
+	*x = AskOldCardsResponse{}
+	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[68]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AskOldCardsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AskOldCardsResponse) ProtoMessage() {}
+
+func (x *AskOldCardsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[68]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AskOldCardsResponse.ProtoReflect.Descriptor instead.
+func (*AskOldCardsResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_oldbilling_v1_old_billing_proto_rawDescGZIP(), []int{68}
+}
+
+type StopAskingOldCardsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SellerId      string                 `protobuf:"bytes,1,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StopAskingOldCardsRequest) Reset() {
+	*x = StopAskingOldCardsRequest{}
+	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[69]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StopAskingOldCardsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StopAskingOldCardsRequest) ProtoMessage() {}
+
+func (x *StopAskingOldCardsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[69]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StopAskingOldCardsRequest.ProtoReflect.Descriptor instead.
+func (*StopAskingOldCardsRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_oldbilling_v1_old_billing_proto_rawDescGZIP(), []int{69}
+}
+
+func (x *StopAskingOldCardsRequest) GetSellerId() string {
+	if x != nil {
+		return x.SellerId
+	}
+	return ""
+}
+
+type StopAskingOldCardsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StopAskingOldCardsResponse) Reset() {
+	*x = StopAskingOldCardsResponse{}
+	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[70]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StopAskingOldCardsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StopAskingOldCardsResponse) ProtoMessage() {}
+
+func (x *StopAskingOldCardsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[70]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StopAskingOldCardsResponse.ProtoReflect.Descriptor instead.
+func (*StopAskingOldCardsResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_oldbilling_v1_old_billing_proto_rawDescGZIP(), []int{70}
+}
+
 type TakeOldClientBackRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	SellerId      string                 `protobuf:"bytes,1,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
@@ -5496,7 +5914,7 @@ type TakeOldClientBackRequest struct {
 
 func (x *TakeOldClientBackRequest) Reset() {
 	*x = TakeOldClientBackRequest{}
-	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[66]
+	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5508,7 +5926,7 @@ func (x *TakeOldClientBackRequest) String() string {
 func (*TakeOldClientBackRequest) ProtoMessage() {}
 
 func (x *TakeOldClientBackRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[66]
+	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5521,7 +5939,7 @@ func (x *TakeOldClientBackRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TakeOldClientBackRequest.ProtoReflect.Descriptor instead.
 func (*TakeOldClientBackRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_oldbilling_v1_old_billing_proto_rawDescGZIP(), []int{66}
+	return file_innkeeper_oldbilling_v1_old_billing_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *TakeOldClientBackRequest) GetSellerId() string {
@@ -5546,7 +5964,7 @@ type TakeOldClientBackResponse struct {
 
 func (x *TakeOldClientBackResponse) Reset() {
 	*x = TakeOldClientBackResponse{}
-	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[67]
+	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5558,7 +5976,7 @@ func (x *TakeOldClientBackResponse) String() string {
 func (*TakeOldClientBackResponse) ProtoMessage() {}
 
 func (x *TakeOldClientBackResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[67]
+	mi := &file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5571,7 +5989,7 @@ func (x *TakeOldClientBackResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TakeOldClientBackResponse.ProtoReflect.Descriptor instead.
 func (*TakeOldClientBackResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_oldbilling_v1_old_billing_proto_rawDescGZIP(), []int{67}
+	return file_innkeeper_oldbilling_v1_old_billing_proto_rawDescGZIP(), []int{72}
 }
 
 var File_innkeeper_oldbilling_v1_old_billing_proto protoreflect.FileDescriptor
@@ -5890,7 +6308,7 @@ const file_innkeeper_oldbilling_v1_old_billing_proto_rawDesc = "" +
 	"\tseller_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"\x1a\n" +
 	"\x18ForgetOldBillingResponse\"7\n" +
 	"\x12ReadOldMoveRequest\x12!\n" +
-	"\tseller_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"\xcd\x04\n" +
+	"\tseller_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"\x86\x05\n" +
 	"\x13ReadOldMoveResponse\x129\n" +
 	"\n" +
 	"stopped_at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\tstoppedAt\x12\x1d\n" +
@@ -5910,7 +6328,23 @@ const file_innkeeper_oldbilling_v1_old_billing_proto_rawDesc = "" +
 	"renewalsOn\x124\n" +
 	"\x04soon\x18\r \x03(\v2 .innkeeper.oldbilling.v1.OldSoonR\x04soon\x12\x19\n" +
 	"\ball_soon\x18\x0e \x01(\rR\aallSoon\x124\n" +
-	"\x04late\x18\x0f \x03(\v2 .innkeeper.oldbilling.v1.OldLateR\x04late\"\x82\x01\n" +
+	"\x04late\x18\x0f \x03(\v2 .innkeeper.oldbilling.v1.OldLateR\x04late\x127\n" +
+	"\x05cards\x18\x10 \x01(\v2!.innkeeper.oldbilling.v1.OldCardsR\x05cards\"\xd7\x02\n" +
+	"\bOldCards\x12\x10\n" +
+	"\x03url\x18\x01 \x01(\tR\x03url\x12\x16\n" +
+	"\x06inside\x18\x02 \x01(\bR\x06inside\x12\x16\n" +
+	"\x06asking\x18\x03 \x01(\bR\x06asking\x125\n" +
+	"\basked_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\aaskedAt\x12\x18\n" +
+	"\aproblem\x18\x05 \x01(\tR\aproblem\x12\x18\n" +
+	"\aclients\x18\x06 \x01(\rR\aclients\x12\x18\n" +
+	"\aunasked\x18\a \x01(\rR\aunasked\x12\x12\n" +
+	"\x04kept\x18\b \x01(\rR\x04kept\x12\x14\n" +
+	"\x05there\x18\t \x01(\rR\x05there\x12\x12\n" +
+	"\x04none\x18\n" +
+	" \x01(\rR\x04none\x12\x1c\n" +
+	"\telsewhere\x18\v \x01(\rR\telsewhere\x12\x12\n" +
+	"\x04gone\x18\f \x01(\rR\x04gone\x12\x14\n" +
+	"\x05taken\x18\r \x01(\rR\x05taken\"\x82\x01\n" +
 	"\aOldSoon\x12\x16\n" +
 	"\x06number\x18\x01 \x01(\x04R\x06number\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
@@ -5954,7 +6388,7 @@ const file_innkeeper_oldbilling_v1_old_billing_proto_rawDesc = "" +
 	"\x05after\x18\x03 \x01(\x04R\x05after\"f\n" +
 	"\x15ListOldMoversResponse\x129\n" +
 	"\x06movers\x18\x01 \x03(\v2!.innkeeper.oldbilling.v1.OldMoverR\x06movers\x12\x12\n" +
-	"\x04next\x18\x02 \x01(\x04R\x04next\"\x89\x02\n" +
+	"\x04next\x18\x02 \x01(\x04R\x04next\"\xbf\x02\n" +
 	"\bOldMover\x12\x16\n" +
 	"\x06number\x18\x01 \x01(\x04R\x06number\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12<\n" +
@@ -5963,7 +6397,20 @@ const file_innkeeper_oldbilling_v1_old_billing_proto_rawDesc = "" +
 	"\vcustomer_id\x18\x05 \x01(\tR\n" +
 	"customerId\x12#\n" +
 	"\rcustomer_name\x18\x06 \x01(\tR\fcustomerName\x123\n" +
-	"\acame_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\x06cameAt\"U\n" +
+	"\acame_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\x06cameAt\x124\n" +
+	"\x04card\x18\b \x01(\x0e2 .innkeeper.oldbilling.v1.OldCardR\x04card\"\x99\x01\n" +
+	"\x12AskOldCardsRequest\x12!\n" +
+	"\tseller_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\x12\x10\n" +
+	"\x03url\x18\x02 \x01(\tR\x03url\x12\x1e\n" +
+	"\n" +
+	"identifier\x18\x03 \x01(\tR\n" +
+	"identifier\x12\x16\n" +
+	"\x06secret\x18\x04 \x01(\tR\x06secret\x12\x16\n" +
+	"\x06inside\x18\x05 \x01(\bR\x06inside\"\x15\n" +
+	"\x13AskOldCardsResponse\">\n" +
+	"\x19StopAskingOldCardsRequest\x12!\n" +
+	"\tseller_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"\x1c\n" +
+	"\x1aStopAskingOldCardsResponse\"U\n" +
 	"\x18TakeOldClientBackRequest\x12!\n" +
 	"\tseller_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\x12\x16\n" +
 	"\x06number\x18\x02 \x01(\x04R\x06number\"\x1b\n" +
@@ -6029,7 +6476,15 @@ const file_innkeeper_oldbilling_v1_old_billing_proto_rawDesc = "" +
 	"\x11OLD_ODD_KIND_DAYS\x10\x05\x12\x15\n" +
 	"\x11OLD_ODD_KIND_LAST\x10\x06\x12\x19\n" +
 	"\x15OLD_ODD_KIND_UNBILLED\x10\a\x12\x15\n" +
-	"\x11OLD_ODD_KIND_SAID\x10\b*\xc6\x01\n" +
+	"\x11OLD_ODD_KIND_SAID\x10\b*\x9c\x01\n" +
+	"\aOldCard\x12\x18\n" +
+	"\x14OLD_CARD_UNSPECIFIED\x10\x00\x12\x11\n" +
+	"\rOLD_CARD_KEPT\x10\x01\x12\x12\n" +
+	"\x0eOLD_CARD_THERE\x10\x02\x12\x11\n" +
+	"\rOLD_CARD_NONE\x10\x03\x12\x16\n" +
+	"\x12OLD_CARD_ELSEWHERE\x10\x04\x12\x11\n" +
+	"\rOLD_CARD_GONE\x10\x05\x12\x12\n" +
+	"\x0eOLD_CARD_TAKEN\x10\x06*\xc6\x01\n" +
 	"\vOldNeedKind\x12\x1d\n" +
 	"\x19OLD_NEED_KIND_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14OLD_NEED_KIND_SELLER\x10\x01\x12\x16\n" +
@@ -6043,7 +6498,7 @@ const file_innkeeper_oldbilling_v1_old_billing_proto_rawDesc = "" +
 	"\x17OLD_MOVER_STATE_WAITING\x10\x01\x12\x18\n" +
 	"\x14OLD_MOVER_STATE_HERE\x10\x02\x12\x1a\n" +
 	"\x16OLD_MOVER_STATE_FAILED\x10\x03\x12\x18\n" +
-	"\x14OLD_MOVER_STATE_BACK\x10\x042\xfb\x15\n" +
+	"\x14OLD_MOVER_STATE_BACK\x10\x042\x8d\x18\n" +
 	"\x11OldBillingService\x12\x84\x01\n" +
 	"\x0eReadOldBilling\x12..innkeeper.oldbilling.v1.ReadOldBillingRequest\x1a/.innkeeper.oldbilling.v1.ReadOldBillingResponse\"\x11\xd2\xf3\x18\n" +
 	"sales.read\x90\x02\x01\x12\x9c\x01\n" +
@@ -6069,7 +6524,9 @@ const file_innkeeper_oldbilling_v1_old_billing_proto_rawDesc = "" +
 	"\x0eMoveOldClients\x12..innkeeper.oldbilling.v1.MoveOldClientsRequest\x1a/.innkeeper.oldbilling.v1.MoveOldClientsResponse\"\x14\xd2\xf3\x18\fsales.manage\xd8\xf3\x18\x01\x12\x95\x01\n" +
 	"\x14StopMovingOldClients\x124.innkeeper.oldbilling.v1.StopMovingOldClientsRequest\x1a5.innkeeper.oldbilling.v1.StopMovingOldClientsResponse\"\x10\xd2\xf3\x18\fsales.manage\x12\x81\x01\n" +
 	"\rListOldMovers\x12-.innkeeper.oldbilling.v1.ListOldMoversRequest\x1a..innkeeper.oldbilling.v1.ListOldMoversResponse\"\x11\xd2\xf3\x18\n" +
-	"sales.read\x90\x02\x01\x12\x90\x01\n" +
+	"sales.read\x90\x02\x01\x12~\n" +
+	"\vAskOldCards\x12+.innkeeper.oldbilling.v1.AskOldCardsRequest\x1a,.innkeeper.oldbilling.v1.AskOldCardsResponse\"\x14\xd2\xf3\x18\fsales.manage\xd8\xf3\x18\x01\x12\x8f\x01\n" +
+	"\x12StopAskingOldCards\x122.innkeeper.oldbilling.v1.StopAskingOldCardsRequest\x1a3.innkeeper.oldbilling.v1.StopAskingOldCardsResponse\"\x10\xd2\xf3\x18\fsales.manage\x12\x90\x01\n" +
 	"\x11TakeOldClientBack\x121.innkeeper.oldbilling.v1.TakeOldClientBackRequest\x1a2.innkeeper.oldbilling.v1.TakeOldClientBackResponse\"\x14\xd2\xf3\x18\fsales.manage\xd8\xf3\x18\x012\x9c\x02\n" +
 	"\x0fOldBillsService\x12\x84\x01\n" +
 	"\fListOldBills\x12,.innkeeper.oldbilling.v1.ListOldBillsRequest\x1a-.innkeeper.oldbilling.v1.ListOldBillsResponse\"\x17\xd2\xf3\x18\fbilling.read\xf8\xf3\x18\x01\x90\x02\x01\x12\x81\x01\n" +
@@ -6088,8 +6545,8 @@ func file_innkeeper_oldbilling_v1_old_billing_proto_rawDescGZIP() []byte {
 	return file_innkeeper_oldbilling_v1_old_billing_proto_rawDescData
 }
 
-var file_innkeeper_oldbilling_v1_old_billing_proto_enumTypes = make([]protoimpl.EnumInfo, 11)
-var file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes = make([]protoimpl.MessageInfo, 69)
+var file_innkeeper_oldbilling_v1_old_billing_proto_enumTypes = make([]protoimpl.EnumInfo, 12)
+var file_innkeeper_oldbilling_v1_old_billing_proto_msgTypes = make([]protoimpl.MessageInfo, 74)
 var file_innkeeper_oldbilling_v1_old_billing_proto_goTypes = []any{
 	(OldBillState)(0),                     // 0: innkeeper.oldbilling.v1.OldBillState
 	(OldWord)(0),                          // 1: innkeeper.oldbilling.v1.OldWord
@@ -6100,195 +6557,208 @@ var file_innkeeper_oldbilling_v1_old_billing_proto_goTypes = []any{
 	(OldThingKind)(0),                     // 6: innkeeper.oldbilling.v1.OldThingKind
 	(OldQuestion)(0),                      // 7: innkeeper.oldbilling.v1.OldQuestion
 	(OldOddKind)(0),                       // 8: innkeeper.oldbilling.v1.OldOddKind
-	(OldNeedKind)(0),                      // 9: innkeeper.oldbilling.v1.OldNeedKind
-	(OldMoverState)(0),                    // 10: innkeeper.oldbilling.v1.OldMoverState
-	(*ListOldBillsRequest)(nil),           // 11: innkeeper.oldbilling.v1.ListOldBillsRequest
-	(*ListOldBillsResponse)(nil),          // 12: innkeeper.oldbilling.v1.ListOldBillsResponse
-	(*ReadOldBillRequest)(nil),            // 13: innkeeper.oldbilling.v1.ReadOldBillRequest
-	(*ReadOldBillResponse)(nil),           // 14: innkeeper.oldbilling.v1.ReadOldBillResponse
-	(*OldBill)(nil),                       // 15: innkeeper.oldbilling.v1.OldBill
-	(*OldBillLine)(nil),                   // 16: innkeeper.oldbilling.v1.OldBillLine
-	(*ReadOldBillingRequest)(nil),         // 17: innkeeper.oldbilling.v1.ReadOldBillingRequest
-	(*ReadOldBillingResponse)(nil),        // 18: innkeeper.oldbilling.v1.ReadOldBillingResponse
-	(*OldUpload)(nil),                     // 19: innkeeper.oldbilling.v1.OldUpload
-	(*OldBook)(nil),                       // 20: innkeeper.oldbilling.v1.OldBook
-	(*OldWords)(nil),                      // 21: innkeeper.oldbilling.v1.OldWords
-	(*OldChoice)(nil),                     // 22: innkeeper.oldbilling.v1.OldChoice
-	(*OldOpen)(nil),                       // 23: innkeeper.oldbilling.v1.OldOpen
-	(*OldTrust)(nil),                      // 24: innkeeper.oldbilling.v1.OldTrust
-	(*OldUnknown)(nil),                    // 25: innkeeper.oldbilling.v1.OldUnknown
-	(*OldTest)(nil),                       // 26: innkeeper.oldbilling.v1.OldTest
-	(*OldTotal)(nil),                      // 27: innkeeper.oldbilling.v1.OldTotal
-	(*OldDifference)(nil),                 // 28: innkeeper.oldbilling.v1.OldDifference
-	(*OldProduct)(nil),                    // 29: innkeeper.oldbilling.v1.OldProduct
-	(*OldProductAnswer)(nil),              // 30: innkeeper.oldbilling.v1.OldProductAnswer
-	(*BeginOldBillingUploadRequest)(nil),  // 31: innkeeper.oldbilling.v1.BeginOldBillingUploadRequest
-	(*BeginOldBillingUploadResponse)(nil), // 32: innkeeper.oldbilling.v1.BeginOldBillingUploadResponse
-	(*UploadOldBillingPartRequest)(nil),   // 33: innkeeper.oldbilling.v1.UploadOldBillingPartRequest
-	(*UploadOldBillingPartResponse)(nil),  // 34: innkeeper.oldbilling.v1.UploadOldBillingPartResponse
-	(*ListOldClientsRequest)(nil),         // 35: innkeeper.oldbilling.v1.ListOldClientsRequest
-	(*ListOldClientsResponse)(nil),        // 36: innkeeper.oldbilling.v1.ListOldClientsResponse
-	(*OldClient)(nil),                     // 37: innkeeper.oldbilling.v1.OldClient
-	(*ReadOldClientRequest)(nil),          // 38: innkeeper.oldbilling.v1.ReadOldClientRequest
-	(*ReadOldClientResponse)(nil),         // 39: innkeeper.oldbilling.v1.ReadOldClientResponse
-	(*OldMeant)(nil),                      // 40: innkeeper.oldbilling.v1.OldMeant
-	(*OldThing)(nil),                      // 41: innkeeper.oldbilling.v1.OldThing
-	(*OldThingAnswer)(nil),                // 42: innkeeper.oldbilling.v1.OldThingAnswer
-	(*ListOldOddsRequest)(nil),            // 43: innkeeper.oldbilling.v1.ListOldOddsRequest
-	(*ListOldOddsResponse)(nil),           // 44: innkeeper.oldbilling.v1.ListOldOddsResponse
-	(*OldOdd)(nil),                        // 45: innkeeper.oldbilling.v1.OldOdd
-	(*AskOldBillingRequest)(nil),          // 46: innkeeper.oldbilling.v1.AskOldBillingRequest
-	(*AskOldBillingResponse)(nil),         // 47: innkeeper.oldbilling.v1.AskOldBillingResponse
-	(*StopAskingOldBillingRequest)(nil),   // 48: innkeeper.oldbilling.v1.StopAskingOldBillingRequest
-	(*StopAskingOldBillingResponse)(nil),  // 49: innkeeper.oldbilling.v1.StopAskingOldBillingResponse
-	(*DecideOldProductRequest)(nil),       // 50: innkeeper.oldbilling.v1.DecideOldProductRequest
-	(*DecideOldProductResponse)(nil),      // 51: innkeeper.oldbilling.v1.DecideOldProductResponse
-	(*DecideOldClientRequest)(nil),        // 52: innkeeper.oldbilling.v1.DecideOldClientRequest
-	(*DecideOldClientResponse)(nil),       // 53: innkeeper.oldbilling.v1.DecideOldClientResponse
-	(*DecideOldThingRequest)(nil),         // 54: innkeeper.oldbilling.v1.DecideOldThingRequest
-	(*DecideOldThingResponse)(nil),        // 55: innkeeper.oldbilling.v1.DecideOldThingResponse
-	(*SetOldClientsWantedRequest)(nil),    // 56: innkeeper.oldbilling.v1.SetOldClientsWantedRequest
-	(*SetOldClientsWantedResponse)(nil),   // 57: innkeeper.oldbilling.v1.SetOldClientsWantedResponse
-	(*SaveOldClientsRequest)(nil),         // 58: innkeeper.oldbilling.v1.SaveOldClientsRequest
-	(*SaveOldClientsResponse)(nil),        // 59: innkeeper.oldbilling.v1.SaveOldClientsResponse
-	(*ForgetOldBillingRequest)(nil),       // 60: innkeeper.oldbilling.v1.ForgetOldBillingRequest
-	(*ForgetOldBillingResponse)(nil),      // 61: innkeeper.oldbilling.v1.ForgetOldBillingResponse
-	(*ReadOldMoveRequest)(nil),            // 62: innkeeper.oldbilling.v1.ReadOldMoveRequest
-	(*ReadOldMoveResponse)(nil),           // 63: innkeeper.oldbilling.v1.ReadOldMoveResponse
-	(*OldSoon)(nil),                       // 64: innkeeper.oldbilling.v1.OldSoon
-	(*OldLate)(nil),                       // 65: innkeeper.oldbilling.v1.OldLate
-	(*OldNeed)(nil),                       // 66: innkeeper.oldbilling.v1.OldNeed
-	(*OldBrand)(nil),                      // 67: innkeeper.oldbilling.v1.OldBrand
-	(*SayOldStoppedRequest)(nil),          // 68: innkeeper.oldbilling.v1.SayOldStoppedRequest
-	(*SayOldStoppedResponse)(nil),         // 69: innkeeper.oldbilling.v1.SayOldStoppedResponse
-	(*MoveOldClientsRequest)(nil),         // 70: innkeeper.oldbilling.v1.MoveOldClientsRequest
-	(*MoveOldClientsResponse)(nil),        // 71: innkeeper.oldbilling.v1.MoveOldClientsResponse
-	(*StopMovingOldClientsRequest)(nil),   // 72: innkeeper.oldbilling.v1.StopMovingOldClientsRequest
-	(*StopMovingOldClientsResponse)(nil),  // 73: innkeeper.oldbilling.v1.StopMovingOldClientsResponse
-	(*ListOldMoversRequest)(nil),          // 74: innkeeper.oldbilling.v1.ListOldMoversRequest
-	(*ListOldMoversResponse)(nil),         // 75: innkeeper.oldbilling.v1.ListOldMoversResponse
-	(*OldMover)(nil),                      // 76: innkeeper.oldbilling.v1.OldMover
-	(*TakeOldClientBackRequest)(nil),      // 77: innkeeper.oldbilling.v1.TakeOldClientBackRequest
-	(*TakeOldClientBackResponse)(nil),     // 78: innkeeper.oldbilling.v1.TakeOldClientBackResponse
-	nil,                                   // 79: innkeeper.oldbilling.v1.OldBook.OthersEntry
-	(*timestamppb.Timestamp)(nil),         // 80: google.protobuf.Timestamp
+	(OldCard)(0),                          // 9: innkeeper.oldbilling.v1.OldCard
+	(OldNeedKind)(0),                      // 10: innkeeper.oldbilling.v1.OldNeedKind
+	(OldMoverState)(0),                    // 11: innkeeper.oldbilling.v1.OldMoverState
+	(*ListOldBillsRequest)(nil),           // 12: innkeeper.oldbilling.v1.ListOldBillsRequest
+	(*ListOldBillsResponse)(nil),          // 13: innkeeper.oldbilling.v1.ListOldBillsResponse
+	(*ReadOldBillRequest)(nil),            // 14: innkeeper.oldbilling.v1.ReadOldBillRequest
+	(*ReadOldBillResponse)(nil),           // 15: innkeeper.oldbilling.v1.ReadOldBillResponse
+	(*OldBill)(nil),                       // 16: innkeeper.oldbilling.v1.OldBill
+	(*OldBillLine)(nil),                   // 17: innkeeper.oldbilling.v1.OldBillLine
+	(*ReadOldBillingRequest)(nil),         // 18: innkeeper.oldbilling.v1.ReadOldBillingRequest
+	(*ReadOldBillingResponse)(nil),        // 19: innkeeper.oldbilling.v1.ReadOldBillingResponse
+	(*OldUpload)(nil),                     // 20: innkeeper.oldbilling.v1.OldUpload
+	(*OldBook)(nil),                       // 21: innkeeper.oldbilling.v1.OldBook
+	(*OldWords)(nil),                      // 22: innkeeper.oldbilling.v1.OldWords
+	(*OldChoice)(nil),                     // 23: innkeeper.oldbilling.v1.OldChoice
+	(*OldOpen)(nil),                       // 24: innkeeper.oldbilling.v1.OldOpen
+	(*OldTrust)(nil),                      // 25: innkeeper.oldbilling.v1.OldTrust
+	(*OldUnknown)(nil),                    // 26: innkeeper.oldbilling.v1.OldUnknown
+	(*OldTest)(nil),                       // 27: innkeeper.oldbilling.v1.OldTest
+	(*OldTotal)(nil),                      // 28: innkeeper.oldbilling.v1.OldTotal
+	(*OldDifference)(nil),                 // 29: innkeeper.oldbilling.v1.OldDifference
+	(*OldProduct)(nil),                    // 30: innkeeper.oldbilling.v1.OldProduct
+	(*OldProductAnswer)(nil),              // 31: innkeeper.oldbilling.v1.OldProductAnswer
+	(*BeginOldBillingUploadRequest)(nil),  // 32: innkeeper.oldbilling.v1.BeginOldBillingUploadRequest
+	(*BeginOldBillingUploadResponse)(nil), // 33: innkeeper.oldbilling.v1.BeginOldBillingUploadResponse
+	(*UploadOldBillingPartRequest)(nil),   // 34: innkeeper.oldbilling.v1.UploadOldBillingPartRequest
+	(*UploadOldBillingPartResponse)(nil),  // 35: innkeeper.oldbilling.v1.UploadOldBillingPartResponse
+	(*ListOldClientsRequest)(nil),         // 36: innkeeper.oldbilling.v1.ListOldClientsRequest
+	(*ListOldClientsResponse)(nil),        // 37: innkeeper.oldbilling.v1.ListOldClientsResponse
+	(*OldClient)(nil),                     // 38: innkeeper.oldbilling.v1.OldClient
+	(*ReadOldClientRequest)(nil),          // 39: innkeeper.oldbilling.v1.ReadOldClientRequest
+	(*ReadOldClientResponse)(nil),         // 40: innkeeper.oldbilling.v1.ReadOldClientResponse
+	(*OldMeant)(nil),                      // 41: innkeeper.oldbilling.v1.OldMeant
+	(*OldThing)(nil),                      // 42: innkeeper.oldbilling.v1.OldThing
+	(*OldThingAnswer)(nil),                // 43: innkeeper.oldbilling.v1.OldThingAnswer
+	(*ListOldOddsRequest)(nil),            // 44: innkeeper.oldbilling.v1.ListOldOddsRequest
+	(*ListOldOddsResponse)(nil),           // 45: innkeeper.oldbilling.v1.ListOldOddsResponse
+	(*OldOdd)(nil),                        // 46: innkeeper.oldbilling.v1.OldOdd
+	(*AskOldBillingRequest)(nil),          // 47: innkeeper.oldbilling.v1.AskOldBillingRequest
+	(*AskOldBillingResponse)(nil),         // 48: innkeeper.oldbilling.v1.AskOldBillingResponse
+	(*StopAskingOldBillingRequest)(nil),   // 49: innkeeper.oldbilling.v1.StopAskingOldBillingRequest
+	(*StopAskingOldBillingResponse)(nil),  // 50: innkeeper.oldbilling.v1.StopAskingOldBillingResponse
+	(*DecideOldProductRequest)(nil),       // 51: innkeeper.oldbilling.v1.DecideOldProductRequest
+	(*DecideOldProductResponse)(nil),      // 52: innkeeper.oldbilling.v1.DecideOldProductResponse
+	(*DecideOldClientRequest)(nil),        // 53: innkeeper.oldbilling.v1.DecideOldClientRequest
+	(*DecideOldClientResponse)(nil),       // 54: innkeeper.oldbilling.v1.DecideOldClientResponse
+	(*DecideOldThingRequest)(nil),         // 55: innkeeper.oldbilling.v1.DecideOldThingRequest
+	(*DecideOldThingResponse)(nil),        // 56: innkeeper.oldbilling.v1.DecideOldThingResponse
+	(*SetOldClientsWantedRequest)(nil),    // 57: innkeeper.oldbilling.v1.SetOldClientsWantedRequest
+	(*SetOldClientsWantedResponse)(nil),   // 58: innkeeper.oldbilling.v1.SetOldClientsWantedResponse
+	(*SaveOldClientsRequest)(nil),         // 59: innkeeper.oldbilling.v1.SaveOldClientsRequest
+	(*SaveOldClientsResponse)(nil),        // 60: innkeeper.oldbilling.v1.SaveOldClientsResponse
+	(*ForgetOldBillingRequest)(nil),       // 61: innkeeper.oldbilling.v1.ForgetOldBillingRequest
+	(*ForgetOldBillingResponse)(nil),      // 62: innkeeper.oldbilling.v1.ForgetOldBillingResponse
+	(*ReadOldMoveRequest)(nil),            // 63: innkeeper.oldbilling.v1.ReadOldMoveRequest
+	(*ReadOldMoveResponse)(nil),           // 64: innkeeper.oldbilling.v1.ReadOldMoveResponse
+	(*OldCards)(nil),                      // 65: innkeeper.oldbilling.v1.OldCards
+	(*OldSoon)(nil),                       // 66: innkeeper.oldbilling.v1.OldSoon
+	(*OldLate)(nil),                       // 67: innkeeper.oldbilling.v1.OldLate
+	(*OldNeed)(nil),                       // 68: innkeeper.oldbilling.v1.OldNeed
+	(*OldBrand)(nil),                      // 69: innkeeper.oldbilling.v1.OldBrand
+	(*SayOldStoppedRequest)(nil),          // 70: innkeeper.oldbilling.v1.SayOldStoppedRequest
+	(*SayOldStoppedResponse)(nil),         // 71: innkeeper.oldbilling.v1.SayOldStoppedResponse
+	(*MoveOldClientsRequest)(nil),         // 72: innkeeper.oldbilling.v1.MoveOldClientsRequest
+	(*MoveOldClientsResponse)(nil),        // 73: innkeeper.oldbilling.v1.MoveOldClientsResponse
+	(*StopMovingOldClientsRequest)(nil),   // 74: innkeeper.oldbilling.v1.StopMovingOldClientsRequest
+	(*StopMovingOldClientsResponse)(nil),  // 75: innkeeper.oldbilling.v1.StopMovingOldClientsResponse
+	(*ListOldMoversRequest)(nil),          // 76: innkeeper.oldbilling.v1.ListOldMoversRequest
+	(*ListOldMoversResponse)(nil),         // 77: innkeeper.oldbilling.v1.ListOldMoversResponse
+	(*OldMover)(nil),                      // 78: innkeeper.oldbilling.v1.OldMover
+	(*AskOldCardsRequest)(nil),            // 79: innkeeper.oldbilling.v1.AskOldCardsRequest
+	(*AskOldCardsResponse)(nil),           // 80: innkeeper.oldbilling.v1.AskOldCardsResponse
+	(*StopAskingOldCardsRequest)(nil),     // 81: innkeeper.oldbilling.v1.StopAskingOldCardsRequest
+	(*StopAskingOldCardsResponse)(nil),    // 82: innkeeper.oldbilling.v1.StopAskingOldCardsResponse
+	(*TakeOldClientBackRequest)(nil),      // 83: innkeeper.oldbilling.v1.TakeOldClientBackRequest
+	(*TakeOldClientBackResponse)(nil),     // 84: innkeeper.oldbilling.v1.TakeOldClientBackResponse
+	nil,                                   // 85: innkeeper.oldbilling.v1.OldBook.OthersEntry
+	(*timestamppb.Timestamp)(nil),         // 86: google.protobuf.Timestamp
 }
 var file_innkeeper_oldbilling_v1_old_billing_proto_depIdxs = []int32{
-	15, // 0: innkeeper.oldbilling.v1.ListOldBillsResponse.bills:type_name -> innkeeper.oldbilling.v1.OldBill
-	15, // 1: innkeeper.oldbilling.v1.ReadOldBillResponse.bill:type_name -> innkeeper.oldbilling.v1.OldBill
-	16, // 2: innkeeper.oldbilling.v1.ReadOldBillResponse.lines:type_name -> innkeeper.oldbilling.v1.OldBillLine
-	80, // 3: innkeeper.oldbilling.v1.OldBill.issued_on:type_name -> google.protobuf.Timestamp
-	80, // 4: innkeeper.oldbilling.v1.OldBill.due_on:type_name -> google.protobuf.Timestamp
-	80, // 5: innkeeper.oldbilling.v1.OldBill.paid_on:type_name -> google.protobuf.Timestamp
+	16, // 0: innkeeper.oldbilling.v1.ListOldBillsResponse.bills:type_name -> innkeeper.oldbilling.v1.OldBill
+	16, // 1: innkeeper.oldbilling.v1.ReadOldBillResponse.bill:type_name -> innkeeper.oldbilling.v1.OldBill
+	17, // 2: innkeeper.oldbilling.v1.ReadOldBillResponse.lines:type_name -> innkeeper.oldbilling.v1.OldBillLine
+	86, // 3: innkeeper.oldbilling.v1.OldBill.issued_on:type_name -> google.protobuf.Timestamp
+	86, // 4: innkeeper.oldbilling.v1.OldBill.due_on:type_name -> google.protobuf.Timestamp
+	86, // 5: innkeeper.oldbilling.v1.OldBill.paid_on:type_name -> google.protobuf.Timestamp
 	0,  // 6: innkeeper.oldbilling.v1.OldBill.state:type_name -> innkeeper.oldbilling.v1.OldBillState
-	19, // 7: innkeeper.oldbilling.v1.ReadOldBillingResponse.upload:type_name -> innkeeper.oldbilling.v1.OldUpload
-	20, // 8: innkeeper.oldbilling.v1.ReadOldBillingResponse.book:type_name -> innkeeper.oldbilling.v1.OldBook
-	80, // 9: innkeeper.oldbilling.v1.OldBook.read_at:type_name -> google.protobuf.Timestamp
-	80, // 10: innkeeper.oldbilling.v1.OldBook.kept_until:type_name -> google.protobuf.Timestamp
-	80, // 11: innkeeper.oldbilling.v1.OldBook.day:type_name -> google.protobuf.Timestamp
-	24, // 12: innkeeper.oldbilling.v1.OldBook.trust:type_name -> innkeeper.oldbilling.v1.OldTrust
-	27, // 13: innkeeper.oldbilling.v1.OldBook.totals:type_name -> innkeeper.oldbilling.v1.OldTotal
-	29, // 14: innkeeper.oldbilling.v1.OldBook.products:type_name -> innkeeper.oldbilling.v1.OldProduct
-	23, // 15: innkeeper.oldbilling.v1.OldBook.open:type_name -> innkeeper.oldbilling.v1.OldOpen
-	79, // 16: innkeeper.oldbilling.v1.OldBook.others:type_name -> innkeeper.oldbilling.v1.OldBook.OthersEntry
-	22, // 17: innkeeper.oldbilling.v1.OldBook.here:type_name -> innkeeper.oldbilling.v1.OldChoice
-	21, // 18: innkeeper.oldbilling.v1.OldBook.words:type_name -> innkeeper.oldbilling.v1.OldWords
-	26, // 19: innkeeper.oldbilling.v1.OldWords.same:type_name -> innkeeper.oldbilling.v1.OldTest
-	80, // 20: innkeeper.oldbilling.v1.OldWords.asked_at:type_name -> google.protobuf.Timestamp
+	20, // 7: innkeeper.oldbilling.v1.ReadOldBillingResponse.upload:type_name -> innkeeper.oldbilling.v1.OldUpload
+	21, // 8: innkeeper.oldbilling.v1.ReadOldBillingResponse.book:type_name -> innkeeper.oldbilling.v1.OldBook
+	86, // 9: innkeeper.oldbilling.v1.OldBook.read_at:type_name -> google.protobuf.Timestamp
+	86, // 10: innkeeper.oldbilling.v1.OldBook.kept_until:type_name -> google.protobuf.Timestamp
+	86, // 11: innkeeper.oldbilling.v1.OldBook.day:type_name -> google.protobuf.Timestamp
+	25, // 12: innkeeper.oldbilling.v1.OldBook.trust:type_name -> innkeeper.oldbilling.v1.OldTrust
+	28, // 13: innkeeper.oldbilling.v1.OldBook.totals:type_name -> innkeeper.oldbilling.v1.OldTotal
+	30, // 14: innkeeper.oldbilling.v1.OldBook.products:type_name -> innkeeper.oldbilling.v1.OldProduct
+	24, // 15: innkeeper.oldbilling.v1.OldBook.open:type_name -> innkeeper.oldbilling.v1.OldOpen
+	85, // 16: innkeeper.oldbilling.v1.OldBook.others:type_name -> innkeeper.oldbilling.v1.OldBook.OthersEntry
+	23, // 17: innkeeper.oldbilling.v1.OldBook.here:type_name -> innkeeper.oldbilling.v1.OldChoice
+	22, // 18: innkeeper.oldbilling.v1.OldBook.words:type_name -> innkeeper.oldbilling.v1.OldWords
+	27, // 19: innkeeper.oldbilling.v1.OldWords.same:type_name -> innkeeper.oldbilling.v1.OldTest
+	86, // 20: innkeeper.oldbilling.v1.OldWords.asked_at:type_name -> google.protobuf.Timestamp
 	3,  // 21: innkeeper.oldbilling.v1.OldChoice.kind:type_name -> innkeeper.oldbilling.v1.OldChoiceKind
-	25, // 22: innkeeper.oldbilling.v1.OldTrust.unknown:type_name -> innkeeper.oldbilling.v1.OldUnknown
-	26, // 23: innkeeper.oldbilling.v1.OldTrust.bills:type_name -> innkeeper.oldbilling.v1.OldTest
-	26, // 24: innkeeper.oldbilling.v1.OldTrust.paid:type_name -> innkeeper.oldbilling.v1.OldTest
-	26, // 25: innkeeper.oldbilling.v1.OldTrust.credit:type_name -> innkeeper.oldbilling.v1.OldTest
-	26, // 26: innkeeper.oldbilling.v1.OldTrust.again:type_name -> innkeeper.oldbilling.v1.OldTest
-	26, // 27: innkeeper.oldbilling.v1.OldTrust.days:type_name -> innkeeper.oldbilling.v1.OldTest
-	26, // 28: innkeeper.oldbilling.v1.OldTrust.last:type_name -> innkeeper.oldbilling.v1.OldTest
-	28, // 29: innkeeper.oldbilling.v1.OldTotal.differences:type_name -> innkeeper.oldbilling.v1.OldDifference
+	26, // 22: innkeeper.oldbilling.v1.OldTrust.unknown:type_name -> innkeeper.oldbilling.v1.OldUnknown
+	27, // 23: innkeeper.oldbilling.v1.OldTrust.bills:type_name -> innkeeper.oldbilling.v1.OldTest
+	27, // 24: innkeeper.oldbilling.v1.OldTrust.paid:type_name -> innkeeper.oldbilling.v1.OldTest
+	27, // 25: innkeeper.oldbilling.v1.OldTrust.credit:type_name -> innkeeper.oldbilling.v1.OldTest
+	27, // 26: innkeeper.oldbilling.v1.OldTrust.again:type_name -> innkeeper.oldbilling.v1.OldTest
+	27, // 27: innkeeper.oldbilling.v1.OldTrust.days:type_name -> innkeeper.oldbilling.v1.OldTest
+	27, // 28: innkeeper.oldbilling.v1.OldTrust.last:type_name -> innkeeper.oldbilling.v1.OldTest
+	29, // 29: innkeeper.oldbilling.v1.OldTotal.differences:type_name -> innkeeper.oldbilling.v1.OldDifference
 	2,  // 30: innkeeper.oldbilling.v1.OldDifference.reason:type_name -> innkeeper.oldbilling.v1.OldReason
 	4,  // 31: innkeeper.oldbilling.v1.OldProduct.kind:type_name -> innkeeper.oldbilling.v1.OldProductKind
 	1,  // 32: innkeeper.oldbilling.v1.OldProduct.word:type_name -> innkeeper.oldbilling.v1.OldWord
-	30, // 33: innkeeper.oldbilling.v1.OldProduct.answer:type_name -> innkeeper.oldbilling.v1.OldProductAnswer
+	31, // 33: innkeeper.oldbilling.v1.OldProduct.answer:type_name -> innkeeper.oldbilling.v1.OldProductAnswer
 	5,  // 34: innkeeper.oldbilling.v1.ListOldClientsRequest.shown:type_name -> innkeeper.oldbilling.v1.OldClientsShown
 	2,  // 35: innkeeper.oldbilling.v1.ListOldClientsRequest.reason:type_name -> innkeeper.oldbilling.v1.OldReason
-	37, // 36: innkeeper.oldbilling.v1.ListOldClientsResponse.clients:type_name -> innkeeper.oldbilling.v1.OldClient
+	38, // 36: innkeeper.oldbilling.v1.ListOldClientsResponse.clients:type_name -> innkeeper.oldbilling.v1.OldClient
 	1,  // 37: innkeeper.oldbilling.v1.OldClient.word:type_name -> innkeeper.oldbilling.v1.OldWord
-	28, // 38: innkeeper.oldbilling.v1.OldClient.differences:type_name -> innkeeper.oldbilling.v1.OldDifference
-	37, // 39: innkeeper.oldbilling.v1.ReadOldClientResponse.client:type_name -> innkeeper.oldbilling.v1.OldClient
-	41, // 40: innkeeper.oldbilling.v1.ReadOldClientResponse.things:type_name -> innkeeper.oldbilling.v1.OldThing
-	40, // 41: innkeeper.oldbilling.v1.ReadOldClientResponse.customers:type_name -> innkeeper.oldbilling.v1.OldMeant
+	29, // 38: innkeeper.oldbilling.v1.OldClient.differences:type_name -> innkeeper.oldbilling.v1.OldDifference
+	38, // 39: innkeeper.oldbilling.v1.ReadOldClientResponse.client:type_name -> innkeeper.oldbilling.v1.OldClient
+	42, // 40: innkeeper.oldbilling.v1.ReadOldClientResponse.things:type_name -> innkeeper.oldbilling.v1.OldThing
+	41, // 41: innkeeper.oldbilling.v1.ReadOldClientResponse.customers:type_name -> innkeeper.oldbilling.v1.OldMeant
 	6,  // 42: innkeeper.oldbilling.v1.OldThing.kind:type_name -> innkeeper.oldbilling.v1.OldThingKind
 	1,  // 43: innkeeper.oldbilling.v1.OldThing.word:type_name -> innkeeper.oldbilling.v1.OldWord
-	80, // 44: innkeeper.oldbilling.v1.OldThing.next:type_name -> google.protobuf.Timestamp
+	86, // 44: innkeeper.oldbilling.v1.OldThing.next:type_name -> google.protobuf.Timestamp
 	7,  // 45: innkeeper.oldbilling.v1.OldThing.question:type_name -> innkeeper.oldbilling.v1.OldQuestion
-	42, // 46: innkeeper.oldbilling.v1.OldThing.answer:type_name -> innkeeper.oldbilling.v1.OldThingAnswer
-	40, // 47: innkeeper.oldbilling.v1.OldThing.projects:type_name -> innkeeper.oldbilling.v1.OldMeant
-	80, // 48: innkeeper.oldbilling.v1.OldThingAnswer.from:type_name -> google.protobuf.Timestamp
+	43, // 46: innkeeper.oldbilling.v1.OldThing.answer:type_name -> innkeeper.oldbilling.v1.OldThingAnswer
+	41, // 47: innkeeper.oldbilling.v1.OldThing.projects:type_name -> innkeeper.oldbilling.v1.OldMeant
+	86, // 48: innkeeper.oldbilling.v1.OldThingAnswer.from:type_name -> google.protobuf.Timestamp
 	8,  // 49: innkeeper.oldbilling.v1.ListOldOddsRequest.kind:type_name -> innkeeper.oldbilling.v1.OldOddKind
-	45, // 50: innkeeper.oldbilling.v1.ListOldOddsResponse.odds:type_name -> innkeeper.oldbilling.v1.OldOdd
-	30, // 51: innkeeper.oldbilling.v1.DecideOldProductRequest.answer:type_name -> innkeeper.oldbilling.v1.OldProductAnswer
+	46, // 50: innkeeper.oldbilling.v1.ListOldOddsResponse.odds:type_name -> innkeeper.oldbilling.v1.OldOdd
+	31, // 51: innkeeper.oldbilling.v1.DecideOldProductRequest.answer:type_name -> innkeeper.oldbilling.v1.OldProductAnswer
 	6,  // 52: innkeeper.oldbilling.v1.DecideOldThingRequest.kind:type_name -> innkeeper.oldbilling.v1.OldThingKind
-	42, // 53: innkeeper.oldbilling.v1.DecideOldThingRequest.answer:type_name -> innkeeper.oldbilling.v1.OldThingAnswer
-	80, // 54: innkeeper.oldbilling.v1.ReadOldMoveResponse.stopped_at:type_name -> google.protobuf.Timestamp
-	80, // 55: innkeeper.oldbilling.v1.ReadOldMoveResponse.sent_at:type_name -> google.protobuf.Timestamp
-	66, // 56: innkeeper.oldbilling.v1.ReadOldMoveResponse.needs:type_name -> innkeeper.oldbilling.v1.OldNeed
-	67, // 57: innkeeper.oldbilling.v1.ReadOldMoveResponse.brands:type_name -> innkeeper.oldbilling.v1.OldBrand
-	64, // 58: innkeeper.oldbilling.v1.ReadOldMoveResponse.soon:type_name -> innkeeper.oldbilling.v1.OldSoon
-	65, // 59: innkeeper.oldbilling.v1.ReadOldMoveResponse.late:type_name -> innkeeper.oldbilling.v1.OldLate
-	80, // 60: innkeeper.oldbilling.v1.OldSoon.ends_at:type_name -> google.protobuf.Timestamp
-	9,  // 61: innkeeper.oldbilling.v1.OldNeed.kind:type_name -> innkeeper.oldbilling.v1.OldNeedKind
-	10, // 62: innkeeper.oldbilling.v1.ListOldMoversRequest.state:type_name -> innkeeper.oldbilling.v1.OldMoverState
-	76, // 63: innkeeper.oldbilling.v1.ListOldMoversResponse.movers:type_name -> innkeeper.oldbilling.v1.OldMover
-	10, // 64: innkeeper.oldbilling.v1.OldMover.state:type_name -> innkeeper.oldbilling.v1.OldMoverState
-	80, // 65: innkeeper.oldbilling.v1.OldMover.came_at:type_name -> google.protobuf.Timestamp
-	17, // 66: innkeeper.oldbilling.v1.OldBillingService.ReadOldBilling:input_type -> innkeeper.oldbilling.v1.ReadOldBillingRequest
-	31, // 67: innkeeper.oldbilling.v1.OldBillingService.BeginOldBillingUpload:input_type -> innkeeper.oldbilling.v1.BeginOldBillingUploadRequest
-	33, // 68: innkeeper.oldbilling.v1.OldBillingService.UploadOldBillingPart:input_type -> innkeeper.oldbilling.v1.UploadOldBillingPartRequest
-	35, // 69: innkeeper.oldbilling.v1.OldBillingService.ListOldClients:input_type -> innkeeper.oldbilling.v1.ListOldClientsRequest
-	38, // 70: innkeeper.oldbilling.v1.OldBillingService.ReadOldClient:input_type -> innkeeper.oldbilling.v1.ReadOldClientRequest
-	43, // 71: innkeeper.oldbilling.v1.OldBillingService.ListOldOdds:input_type -> innkeeper.oldbilling.v1.ListOldOddsRequest
-	46, // 72: innkeeper.oldbilling.v1.OldBillingService.AskOldBilling:input_type -> innkeeper.oldbilling.v1.AskOldBillingRequest
-	48, // 73: innkeeper.oldbilling.v1.OldBillingService.StopAskingOldBilling:input_type -> innkeeper.oldbilling.v1.StopAskingOldBillingRequest
-	50, // 74: innkeeper.oldbilling.v1.OldBillingService.DecideOldProduct:input_type -> innkeeper.oldbilling.v1.DecideOldProductRequest
-	52, // 75: innkeeper.oldbilling.v1.OldBillingService.DecideOldClient:input_type -> innkeeper.oldbilling.v1.DecideOldClientRequest
-	54, // 76: innkeeper.oldbilling.v1.OldBillingService.DecideOldThing:input_type -> innkeeper.oldbilling.v1.DecideOldThingRequest
-	56, // 77: innkeeper.oldbilling.v1.OldBillingService.SetOldClientsWanted:input_type -> innkeeper.oldbilling.v1.SetOldClientsWantedRequest
-	58, // 78: innkeeper.oldbilling.v1.OldBillingService.SaveOldClients:input_type -> innkeeper.oldbilling.v1.SaveOldClientsRequest
-	60, // 79: innkeeper.oldbilling.v1.OldBillingService.ForgetOldBilling:input_type -> innkeeper.oldbilling.v1.ForgetOldBillingRequest
-	62, // 80: innkeeper.oldbilling.v1.OldBillingService.ReadOldMove:input_type -> innkeeper.oldbilling.v1.ReadOldMoveRequest
-	68, // 81: innkeeper.oldbilling.v1.OldBillingService.SayOldStopped:input_type -> innkeeper.oldbilling.v1.SayOldStoppedRequest
-	70, // 82: innkeeper.oldbilling.v1.OldBillingService.MoveOldClients:input_type -> innkeeper.oldbilling.v1.MoveOldClientsRequest
-	72, // 83: innkeeper.oldbilling.v1.OldBillingService.StopMovingOldClients:input_type -> innkeeper.oldbilling.v1.StopMovingOldClientsRequest
-	74, // 84: innkeeper.oldbilling.v1.OldBillingService.ListOldMovers:input_type -> innkeeper.oldbilling.v1.ListOldMoversRequest
-	77, // 85: innkeeper.oldbilling.v1.OldBillingService.TakeOldClientBack:input_type -> innkeeper.oldbilling.v1.TakeOldClientBackRequest
-	11, // 86: innkeeper.oldbilling.v1.OldBillsService.ListOldBills:input_type -> innkeeper.oldbilling.v1.ListOldBillsRequest
-	13, // 87: innkeeper.oldbilling.v1.OldBillsService.ReadOldBill:input_type -> innkeeper.oldbilling.v1.ReadOldBillRequest
-	18, // 88: innkeeper.oldbilling.v1.OldBillingService.ReadOldBilling:output_type -> innkeeper.oldbilling.v1.ReadOldBillingResponse
-	32, // 89: innkeeper.oldbilling.v1.OldBillingService.BeginOldBillingUpload:output_type -> innkeeper.oldbilling.v1.BeginOldBillingUploadResponse
-	34, // 90: innkeeper.oldbilling.v1.OldBillingService.UploadOldBillingPart:output_type -> innkeeper.oldbilling.v1.UploadOldBillingPartResponse
-	36, // 91: innkeeper.oldbilling.v1.OldBillingService.ListOldClients:output_type -> innkeeper.oldbilling.v1.ListOldClientsResponse
-	39, // 92: innkeeper.oldbilling.v1.OldBillingService.ReadOldClient:output_type -> innkeeper.oldbilling.v1.ReadOldClientResponse
-	44, // 93: innkeeper.oldbilling.v1.OldBillingService.ListOldOdds:output_type -> innkeeper.oldbilling.v1.ListOldOddsResponse
-	47, // 94: innkeeper.oldbilling.v1.OldBillingService.AskOldBilling:output_type -> innkeeper.oldbilling.v1.AskOldBillingResponse
-	49, // 95: innkeeper.oldbilling.v1.OldBillingService.StopAskingOldBilling:output_type -> innkeeper.oldbilling.v1.StopAskingOldBillingResponse
-	51, // 96: innkeeper.oldbilling.v1.OldBillingService.DecideOldProduct:output_type -> innkeeper.oldbilling.v1.DecideOldProductResponse
-	53, // 97: innkeeper.oldbilling.v1.OldBillingService.DecideOldClient:output_type -> innkeeper.oldbilling.v1.DecideOldClientResponse
-	55, // 98: innkeeper.oldbilling.v1.OldBillingService.DecideOldThing:output_type -> innkeeper.oldbilling.v1.DecideOldThingResponse
-	57, // 99: innkeeper.oldbilling.v1.OldBillingService.SetOldClientsWanted:output_type -> innkeeper.oldbilling.v1.SetOldClientsWantedResponse
-	59, // 100: innkeeper.oldbilling.v1.OldBillingService.SaveOldClients:output_type -> innkeeper.oldbilling.v1.SaveOldClientsResponse
-	61, // 101: innkeeper.oldbilling.v1.OldBillingService.ForgetOldBilling:output_type -> innkeeper.oldbilling.v1.ForgetOldBillingResponse
-	63, // 102: innkeeper.oldbilling.v1.OldBillingService.ReadOldMove:output_type -> innkeeper.oldbilling.v1.ReadOldMoveResponse
-	69, // 103: innkeeper.oldbilling.v1.OldBillingService.SayOldStopped:output_type -> innkeeper.oldbilling.v1.SayOldStoppedResponse
-	71, // 104: innkeeper.oldbilling.v1.OldBillingService.MoveOldClients:output_type -> innkeeper.oldbilling.v1.MoveOldClientsResponse
-	73, // 105: innkeeper.oldbilling.v1.OldBillingService.StopMovingOldClients:output_type -> innkeeper.oldbilling.v1.StopMovingOldClientsResponse
-	75, // 106: innkeeper.oldbilling.v1.OldBillingService.ListOldMovers:output_type -> innkeeper.oldbilling.v1.ListOldMoversResponse
-	78, // 107: innkeeper.oldbilling.v1.OldBillingService.TakeOldClientBack:output_type -> innkeeper.oldbilling.v1.TakeOldClientBackResponse
-	12, // 108: innkeeper.oldbilling.v1.OldBillsService.ListOldBills:output_type -> innkeeper.oldbilling.v1.ListOldBillsResponse
-	14, // 109: innkeeper.oldbilling.v1.OldBillsService.ReadOldBill:output_type -> innkeeper.oldbilling.v1.ReadOldBillResponse
-	88, // [88:110] is the sub-list for method output_type
-	66, // [66:88] is the sub-list for method input_type
-	66, // [66:66] is the sub-list for extension type_name
-	66, // [66:66] is the sub-list for extension extendee
-	0,  // [0:66] is the sub-list for field type_name
+	43, // 53: innkeeper.oldbilling.v1.DecideOldThingRequest.answer:type_name -> innkeeper.oldbilling.v1.OldThingAnswer
+	86, // 54: innkeeper.oldbilling.v1.ReadOldMoveResponse.stopped_at:type_name -> google.protobuf.Timestamp
+	86, // 55: innkeeper.oldbilling.v1.ReadOldMoveResponse.sent_at:type_name -> google.protobuf.Timestamp
+	68, // 56: innkeeper.oldbilling.v1.ReadOldMoveResponse.needs:type_name -> innkeeper.oldbilling.v1.OldNeed
+	69, // 57: innkeeper.oldbilling.v1.ReadOldMoveResponse.brands:type_name -> innkeeper.oldbilling.v1.OldBrand
+	66, // 58: innkeeper.oldbilling.v1.ReadOldMoveResponse.soon:type_name -> innkeeper.oldbilling.v1.OldSoon
+	67, // 59: innkeeper.oldbilling.v1.ReadOldMoveResponse.late:type_name -> innkeeper.oldbilling.v1.OldLate
+	65, // 60: innkeeper.oldbilling.v1.ReadOldMoveResponse.cards:type_name -> innkeeper.oldbilling.v1.OldCards
+	86, // 61: innkeeper.oldbilling.v1.OldCards.asked_at:type_name -> google.protobuf.Timestamp
+	86, // 62: innkeeper.oldbilling.v1.OldSoon.ends_at:type_name -> google.protobuf.Timestamp
+	10, // 63: innkeeper.oldbilling.v1.OldNeed.kind:type_name -> innkeeper.oldbilling.v1.OldNeedKind
+	11, // 64: innkeeper.oldbilling.v1.ListOldMoversRequest.state:type_name -> innkeeper.oldbilling.v1.OldMoverState
+	78, // 65: innkeeper.oldbilling.v1.ListOldMoversResponse.movers:type_name -> innkeeper.oldbilling.v1.OldMover
+	11, // 66: innkeeper.oldbilling.v1.OldMover.state:type_name -> innkeeper.oldbilling.v1.OldMoverState
+	86, // 67: innkeeper.oldbilling.v1.OldMover.came_at:type_name -> google.protobuf.Timestamp
+	9,  // 68: innkeeper.oldbilling.v1.OldMover.card:type_name -> innkeeper.oldbilling.v1.OldCard
+	18, // 69: innkeeper.oldbilling.v1.OldBillingService.ReadOldBilling:input_type -> innkeeper.oldbilling.v1.ReadOldBillingRequest
+	32, // 70: innkeeper.oldbilling.v1.OldBillingService.BeginOldBillingUpload:input_type -> innkeeper.oldbilling.v1.BeginOldBillingUploadRequest
+	34, // 71: innkeeper.oldbilling.v1.OldBillingService.UploadOldBillingPart:input_type -> innkeeper.oldbilling.v1.UploadOldBillingPartRequest
+	36, // 72: innkeeper.oldbilling.v1.OldBillingService.ListOldClients:input_type -> innkeeper.oldbilling.v1.ListOldClientsRequest
+	39, // 73: innkeeper.oldbilling.v1.OldBillingService.ReadOldClient:input_type -> innkeeper.oldbilling.v1.ReadOldClientRequest
+	44, // 74: innkeeper.oldbilling.v1.OldBillingService.ListOldOdds:input_type -> innkeeper.oldbilling.v1.ListOldOddsRequest
+	47, // 75: innkeeper.oldbilling.v1.OldBillingService.AskOldBilling:input_type -> innkeeper.oldbilling.v1.AskOldBillingRequest
+	49, // 76: innkeeper.oldbilling.v1.OldBillingService.StopAskingOldBilling:input_type -> innkeeper.oldbilling.v1.StopAskingOldBillingRequest
+	51, // 77: innkeeper.oldbilling.v1.OldBillingService.DecideOldProduct:input_type -> innkeeper.oldbilling.v1.DecideOldProductRequest
+	53, // 78: innkeeper.oldbilling.v1.OldBillingService.DecideOldClient:input_type -> innkeeper.oldbilling.v1.DecideOldClientRequest
+	55, // 79: innkeeper.oldbilling.v1.OldBillingService.DecideOldThing:input_type -> innkeeper.oldbilling.v1.DecideOldThingRequest
+	57, // 80: innkeeper.oldbilling.v1.OldBillingService.SetOldClientsWanted:input_type -> innkeeper.oldbilling.v1.SetOldClientsWantedRequest
+	59, // 81: innkeeper.oldbilling.v1.OldBillingService.SaveOldClients:input_type -> innkeeper.oldbilling.v1.SaveOldClientsRequest
+	61, // 82: innkeeper.oldbilling.v1.OldBillingService.ForgetOldBilling:input_type -> innkeeper.oldbilling.v1.ForgetOldBillingRequest
+	63, // 83: innkeeper.oldbilling.v1.OldBillingService.ReadOldMove:input_type -> innkeeper.oldbilling.v1.ReadOldMoveRequest
+	70, // 84: innkeeper.oldbilling.v1.OldBillingService.SayOldStopped:input_type -> innkeeper.oldbilling.v1.SayOldStoppedRequest
+	72, // 85: innkeeper.oldbilling.v1.OldBillingService.MoveOldClients:input_type -> innkeeper.oldbilling.v1.MoveOldClientsRequest
+	74, // 86: innkeeper.oldbilling.v1.OldBillingService.StopMovingOldClients:input_type -> innkeeper.oldbilling.v1.StopMovingOldClientsRequest
+	76, // 87: innkeeper.oldbilling.v1.OldBillingService.ListOldMovers:input_type -> innkeeper.oldbilling.v1.ListOldMoversRequest
+	79, // 88: innkeeper.oldbilling.v1.OldBillingService.AskOldCards:input_type -> innkeeper.oldbilling.v1.AskOldCardsRequest
+	81, // 89: innkeeper.oldbilling.v1.OldBillingService.StopAskingOldCards:input_type -> innkeeper.oldbilling.v1.StopAskingOldCardsRequest
+	83, // 90: innkeeper.oldbilling.v1.OldBillingService.TakeOldClientBack:input_type -> innkeeper.oldbilling.v1.TakeOldClientBackRequest
+	12, // 91: innkeeper.oldbilling.v1.OldBillsService.ListOldBills:input_type -> innkeeper.oldbilling.v1.ListOldBillsRequest
+	14, // 92: innkeeper.oldbilling.v1.OldBillsService.ReadOldBill:input_type -> innkeeper.oldbilling.v1.ReadOldBillRequest
+	19, // 93: innkeeper.oldbilling.v1.OldBillingService.ReadOldBilling:output_type -> innkeeper.oldbilling.v1.ReadOldBillingResponse
+	33, // 94: innkeeper.oldbilling.v1.OldBillingService.BeginOldBillingUpload:output_type -> innkeeper.oldbilling.v1.BeginOldBillingUploadResponse
+	35, // 95: innkeeper.oldbilling.v1.OldBillingService.UploadOldBillingPart:output_type -> innkeeper.oldbilling.v1.UploadOldBillingPartResponse
+	37, // 96: innkeeper.oldbilling.v1.OldBillingService.ListOldClients:output_type -> innkeeper.oldbilling.v1.ListOldClientsResponse
+	40, // 97: innkeeper.oldbilling.v1.OldBillingService.ReadOldClient:output_type -> innkeeper.oldbilling.v1.ReadOldClientResponse
+	45, // 98: innkeeper.oldbilling.v1.OldBillingService.ListOldOdds:output_type -> innkeeper.oldbilling.v1.ListOldOddsResponse
+	48, // 99: innkeeper.oldbilling.v1.OldBillingService.AskOldBilling:output_type -> innkeeper.oldbilling.v1.AskOldBillingResponse
+	50, // 100: innkeeper.oldbilling.v1.OldBillingService.StopAskingOldBilling:output_type -> innkeeper.oldbilling.v1.StopAskingOldBillingResponse
+	52, // 101: innkeeper.oldbilling.v1.OldBillingService.DecideOldProduct:output_type -> innkeeper.oldbilling.v1.DecideOldProductResponse
+	54, // 102: innkeeper.oldbilling.v1.OldBillingService.DecideOldClient:output_type -> innkeeper.oldbilling.v1.DecideOldClientResponse
+	56, // 103: innkeeper.oldbilling.v1.OldBillingService.DecideOldThing:output_type -> innkeeper.oldbilling.v1.DecideOldThingResponse
+	58, // 104: innkeeper.oldbilling.v1.OldBillingService.SetOldClientsWanted:output_type -> innkeeper.oldbilling.v1.SetOldClientsWantedResponse
+	60, // 105: innkeeper.oldbilling.v1.OldBillingService.SaveOldClients:output_type -> innkeeper.oldbilling.v1.SaveOldClientsResponse
+	62, // 106: innkeeper.oldbilling.v1.OldBillingService.ForgetOldBilling:output_type -> innkeeper.oldbilling.v1.ForgetOldBillingResponse
+	64, // 107: innkeeper.oldbilling.v1.OldBillingService.ReadOldMove:output_type -> innkeeper.oldbilling.v1.ReadOldMoveResponse
+	71, // 108: innkeeper.oldbilling.v1.OldBillingService.SayOldStopped:output_type -> innkeeper.oldbilling.v1.SayOldStoppedResponse
+	73, // 109: innkeeper.oldbilling.v1.OldBillingService.MoveOldClients:output_type -> innkeeper.oldbilling.v1.MoveOldClientsResponse
+	75, // 110: innkeeper.oldbilling.v1.OldBillingService.StopMovingOldClients:output_type -> innkeeper.oldbilling.v1.StopMovingOldClientsResponse
+	77, // 111: innkeeper.oldbilling.v1.OldBillingService.ListOldMovers:output_type -> innkeeper.oldbilling.v1.ListOldMoversResponse
+	80, // 112: innkeeper.oldbilling.v1.OldBillingService.AskOldCards:output_type -> innkeeper.oldbilling.v1.AskOldCardsResponse
+	82, // 113: innkeeper.oldbilling.v1.OldBillingService.StopAskingOldCards:output_type -> innkeeper.oldbilling.v1.StopAskingOldCardsResponse
+	84, // 114: innkeeper.oldbilling.v1.OldBillingService.TakeOldClientBack:output_type -> innkeeper.oldbilling.v1.TakeOldClientBackResponse
+	13, // 115: innkeeper.oldbilling.v1.OldBillsService.ListOldBills:output_type -> innkeeper.oldbilling.v1.ListOldBillsResponse
+	15, // 116: innkeeper.oldbilling.v1.OldBillsService.ReadOldBill:output_type -> innkeeper.oldbilling.v1.ReadOldBillResponse
+	93, // [93:117] is the sub-list for method output_type
+	69, // [69:93] is the sub-list for method input_type
+	69, // [69:69] is the sub-list for extension type_name
+	69, // [69:69] is the sub-list for extension extendee
+	0,  // [0:69] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_oldbilling_v1_old_billing_proto_init() }
@@ -6313,8 +6783,8 @@ func file_innkeeper_oldbilling_v1_old_billing_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_oldbilling_v1_old_billing_proto_rawDesc), len(file_innkeeper_oldbilling_v1_old_billing_proto_rawDesc)),
-			NumEnums:      11,
-			NumMessages:   69,
+			NumEnums:      12,
+			NumMessages:   74,
 			NumExtensions: 0,
 			NumServices:   2,
 		},

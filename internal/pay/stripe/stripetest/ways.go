@@ -3,8 +3,10 @@
 package stripetest
 
 import (
+	"cmp"
 	"net/http"
 	"slices"
+	"strconv"
 )
 
 func (s *Server) ways() {
@@ -32,6 +34,29 @@ func (s *Server) ways() {
 			}
 		}
 		return map[string]any{"id": id, "object": "customer", "deleted": true}, nil
+	})
+	s.handle("GET /v1/customers/{id}/payment_methods", "payment_method_read", false, func(r *request) (any, error) {
+		c := s.customers[r.PathValue("id")]
+		if c == nil || c.Real != r.real {
+			return nil, missing("customer", r.PathValue("id"))
+		}
+		kind := r.str("type")
+		var all []*method
+		for _, m := range s.methods {
+			if m.Customer == c.ID && (kind == "" || m.Type == kind) {
+				all = append(all, m)
+			}
+		}
+		slices.SortFunc(all, func(a, b *method) int { return cmp.Compare(b.ID, a.ID) })
+		limit, _ := strconv.Atoi(r.str("limit"))
+		if after := r.str("starting_after"); after != "" {
+			all = slices.DeleteFunc(all, func(m *method) bool { return m.ID >= after })
+		}
+		more := limit > 0 && len(all) > limit
+		if more {
+			all = all[:limit]
+		}
+		return map[string]any{"object": "list", "data": all, "has_more": more}, nil
 	})
 	s.handle("GET /v1/payment_methods/{id}", "payment_method_read", false, func(r *request) (any, error) {
 		m := s.methods[r.PathValue("id")]
@@ -127,6 +152,24 @@ func (s *Server) SetUp(id, number string, seen bool) error {
 		return err
 	}
 	return s.setUp(i, m, true)
+}
+
+// Existing is a customer whom another program has made in this account, with a card for each number, in this order. It returns Stripe's
+// names for them.
+func (s *Server) Existing(real bool, numbers ...string) (customerID string, cards []string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	c := &customer{ID: s.id("cus"), Object: "customer", Real: real}
+	s.customers[c.ID] = c
+	for _, n := range numbers {
+		m, err := s.methodFor(n, real)
+		if err != nil {
+			panic(err)
+		}
+		m.Customer, m.seen = c.ID, true
+		cards = append(cards, m.ID)
+	}
+	return c.ID, cards
 }
 
 // Setups returns the names of those that somebody can still finish, or finished, the oldest

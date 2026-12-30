@@ -126,6 +126,7 @@ const actions: Record<string, string> = {
   "old_billing.clients_asked": "Clients of another billing program asked to come",
   "old_billing.client_came": "Client of another billing program came",
   "old_billing.client_went_back": "Client of another billing program went back",
+  "old_billing.cards_asked": "Another billing program asked for the cards of its clients",
   "billing.billed_to_set": "Said until when something is billed",
   "billing.ending_planned": "Said that something ends",
   "billing.ending_taken_back": "Let something go on after all",

@@ -42,7 +42,7 @@ func (q *Queries) AddOldSaid(ctx context.Context, arg AddOldSaidParams) error {
 
 const askOldClient = `-- name: AskOldClient :execrows
 INSERT INTO old_clients (seller_id, client, state, asked_at, asked_by, brand_id, soon) VALUES ($1, $2, 'waiting', $3, $4, $5, $6::date)
-ON CONFLICT (seller_id, client) DO UPDATE SET state = 'waiting', problem = '', asked_at = $3, asked_by = $4, brand_id = $5, soon = $6::date, came_at = NULL, customer_id = NULL, made_customer = false, made_buyer = false
+ON CONFLICT (seller_id, client) DO UPDATE SET state = 'waiting', problem = '', asked_at = $3, asked_by = $4, brand_id = $5, soon = $6::date, came_at = NULL, customer_id = NULL, made_customer = false, made_buyer = false, card = '', way_id = NULL
 WHERE old_clients.state IN ('not', 'back')
 `
 
@@ -115,6 +115,34 @@ type BeginToAskOldBillingParams struct {
 // Everybody is asked for again.
 func (q *Queries) BeginToAskOldBilling(ctx context.Context, arg BeginToAskOldBillingParams) error {
 	_, err := q.db.Exec(ctx, beginToAskOldBilling,
+		arg.SellerID,
+		arg.Url,
+		arg.Inside,
+		arg.KeySealed,
+		arg.AskedBy,
+		arg.Now,
+	)
+	return err
+}
+
+const beginToAskOldCards = `-- name: BeginToAskOldCards :exec
+WITH again AS (UPDATE old_clients c SET card = '' WHERE c.seller_id = $1 AND c.card NOT IN ('', 'kept', 'there'))
+INSERT INTO old_cards (seller_id, url, inside, key_sealed, asked_by, asking_since) VALUES ($1, $2, $3, $4, $5, $6)
+ON CONFLICT (seller_id) DO UPDATE SET url = $2, inside = $3, key_sealed = $4, asked_by = $5, asking_since = $6, asked_at = NULL, problem = ''
+`
+
+type BeginToAskOldCardsParams struct {
+	SellerID  uuid.UUID
+	Url       string
+	Inside    bool
+	KeySealed []byte
+	AskedBy   *uuid.UUID
+	Now       *time.Time
+}
+
+// Those for whom nothing came of it are asked for again.
+func (q *Queries) BeginToAskOldCards(ctx context.Context, arg BeginToAskOldCardsParams) error {
+	_, err := q.db.Exec(ctx, beginToAskOldCards,
 		arg.SellerID,
 		arg.Url,
 		arg.Inside,
@@ -198,6 +226,35 @@ func (q *Queries) CountOldBills(ctx context.Context, sellerID uuid.UUID) (int64,
 	var count int64
 	err := row.Scan(&count)
 	return count, err
+}
+
+const countOldCards = `-- name: CountOldCards :many
+SELECT card, count(*)::integer AS clients FROM old_clients WHERE seller_id = $1 AND state = 'here' AND customer_id IS NOT NULL GROUP BY card
+`
+
+type CountOldCardsRow struct {
+	Card    string
+	Clients int32
+}
+
+func (q *Queries) CountOldCards(ctx context.Context, sellerID uuid.UUID) ([]CountOldCardsRow, error) {
+	rows, err := q.db.Query(ctx, countOldCards, sellerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CountOldCardsRow{}
+	for rows.Next() {
+		var i CountOldCardsRow
+		if err := rows.Scan(&i.Card, &i.Clients); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const countOldClients = `-- name: CountOldClients :many
@@ -313,6 +370,22 @@ type EndOldAskingParams struct {
 // It is done, or stopped for a reason. The key goes either way.
 func (q *Queries) EndOldAsking(ctx context.Context, arg EndOldAskingParams) error {
 	_, err := q.db.Exec(ctx, endOldAsking, arg.Now, arg.Problem, arg.SellerID)
+	return err
+}
+
+const endOldCards = `-- name: EndOldCards :exec
+UPDATE old_cards SET asking_since = NULL, key_sealed = NULL, asked_at = $1, problem = $2 WHERE seller_id = $3
+`
+
+type EndOldCardsParams struct {
+	Now      *time.Time
+	Problem  string
+	SellerID uuid.UUID
+}
+
+// It is done, or stopped for a reason. The key goes either way.
+func (q *Queries) EndOldCards(ctx context.Context, arg EndOldCardsParams) error {
+	_, err := q.db.Exec(ctx, endOldCards, arg.Now, arg.Problem, arg.SellerID)
 	return err
 }
 
@@ -432,6 +505,26 @@ func (q *Queries) GetOldBilling(ctx context.Context, sellerID uuid.UUID) (OldBil
 		&i.Answers,
 		&i.UsedAt,
 		&i.SentAt,
+	)
+	return i, err
+}
+
+const getOldCards = `-- name: GetOldCards :one
+SELECT seller_id, url, inside, key_sealed, asked_by, asking_since, asked_at, problem FROM old_cards WHERE seller_id = $1
+`
+
+func (q *Queries) GetOldCards(ctx context.Context, sellerID uuid.UUID) (OldCard, error) {
+	row := q.db.QueryRow(ctx, getOldCards, sellerID)
+	var i OldCard
+	err := row.Scan(
+		&i.SellerID,
+		&i.Url,
+		&i.Inside,
+		&i.KeySealed,
+		&i.AskedBy,
+		&i.AskingSince,
+		&i.AskedAt,
+		&i.Problem,
 	)
 	return i, err
 }
@@ -684,7 +777,7 @@ func (q *Queries) ListOldMoved(ctx context.Context, arg ListOldMovedParams) ([]O
 }
 
 const listOldMovers = `-- name: ListOldMovers :many
-SELECT c.seller_id, c.client, c.state, c.problem, c.asked_at, c.asked_by, c.brand_id, c.customer_id, c.came_at, c.made_customer, c.made_buyer, c.soon, coalesce(o.name, '')::text AS customer_name FROM old_clients c LEFT JOIN organizations o ON o.id = c.customer_id
+SELECT c.seller_id, c.client, c.state, c.problem, c.asked_at, c.asked_by, c.brand_id, c.customer_id, c.came_at, c.made_customer, c.made_buyer, c.soon, c.card, c.way_id, coalesce(o.name, '')::text AS customer_name FROM old_clients c LEFT JOIN organizations o ON o.id = c.customer_id
 WHERE c.seller_id = $1 AND ($2::text = '' OR c.state = $2) AND c.client > $3 ORDER BY c.client LIMIT $4
 `
 
@@ -728,6 +821,8 @@ func (q *Queries) ListOldMovers(ctx context.Context, arg ListOldMoversParams) ([
 			&i.OldClient.MadeCustomer,
 			&i.OldClient.MadeBuyer,
 			&i.OldClient.Soon,
+			&i.OldClient.Card,
+			&i.OldClient.WayID,
 			&i.CustomerName,
 		); err != nil {
 			return nil, err
@@ -834,8 +929,28 @@ func (q *Queries) LockOldBilling(ctx context.Context, sellerID uuid.UUID) (OldBi
 	return i, err
 }
 
+const lockOldCards = `-- name: LockOldCards :one
+SELECT seller_id, url, inside, key_sealed, asked_by, asking_since, asked_at, problem FROM old_cards WHERE seller_id = $1 FOR UPDATE
+`
+
+func (q *Queries) LockOldCards(ctx context.Context, sellerID uuid.UUID) (OldCard, error) {
+	row := q.db.QueryRow(ctx, lockOldCards, sellerID)
+	var i OldCard
+	err := row.Scan(
+		&i.SellerID,
+		&i.Url,
+		&i.Inside,
+		&i.KeySealed,
+		&i.AskedBy,
+		&i.AskingSince,
+		&i.AskedAt,
+		&i.Problem,
+	)
+	return i, err
+}
+
 const lockOldClient = `-- name: LockOldClient :one
-SELECT seller_id, client, state, problem, asked_at, asked_by, brand_id, customer_id, came_at, made_customer, made_buyer, soon FROM old_clients WHERE seller_id = $1 AND client = $2 FOR UPDATE
+SELECT seller_id, client, state, problem, asked_at, asked_by, brand_id, customer_id, came_at, made_customer, made_buyer, soon, card, way_id FROM old_clients WHERE seller_id = $1 AND client = $2 FOR UPDATE
 `
 
 type LockOldClientParams struct {
@@ -859,6 +974,8 @@ func (q *Queries) LockOldClient(ctx context.Context, arg LockOldClientParams) (O
 		&i.MadeCustomer,
 		&i.MadeBuyer,
 		&i.Soon,
+		&i.Card,
+		&i.WayID,
 	)
 	return i, err
 }
@@ -1390,6 +1507,30 @@ func (q *Queries) OldBillingsToForget(ctx context.Context, arg OldBillingsToForg
 	return items, nil
 }
 
+const oldCardsToAsk = `-- name: OldCardsToAsk :many
+SELECT seller_id FROM old_cards WHERE asking_since IS NOT NULL ORDER BY asking_since
+`
+
+func (q *Queries) OldCardsToAsk(ctx context.Context) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, oldCardsToAsk)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var seller_id uuid.UUID
+		if err := rows.Scan(&seller_id); err != nil {
+			return nil, err
+		}
+		items = append(items, seller_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const oldClientCame = `-- name: OldClientCame :exec
 UPDATE old_clients SET state = 'here', problem = '', customer_id = $1::uuid, came_at = $2::timestamptz, made_customer = $3, made_buyer = $4 WHERE seller_id = $5 AND client = $6
 `
@@ -1432,7 +1573,7 @@ func (q *Queries) OldClientStays(ctx context.Context, arg OldClientStaysParams) 
 }
 
 const oldClientWentBack = `-- name: OldClientWentBack :exec
-UPDATE old_clients SET state = 'back', customer_id = NULL, came_at = NULL WHERE seller_id = $1 AND client = $2
+UPDATE old_clients SET state = 'back', customer_id = NULL, came_at = NULL, card = '', way_id = NULL WHERE seller_id = $1 AND client = $2
 `
 
 type OldClientWentBackParams struct {
@@ -1466,6 +1607,36 @@ func (q *Queries) OldClientsHere(ctx context.Context, sellerID uuid.UUID) ([]Old
 	for rows.Next() {
 		var i OldClientsHereRow
 		if err := rows.Scan(&i.Client, &i.CustomerID, &i.CameAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const oldClientsWithoutCard = `-- name: OldClientsWithoutCard :many
+SELECT client, customer_id::uuid AS customer_id FROM old_clients WHERE seller_id = $1 AND state = 'here' AND customer_id IS NOT NULL AND card = '' ORDER BY client
+`
+
+type OldClientsWithoutCardRow struct {
+	Client     int64
+	CustomerID uuid.UUID
+}
+
+// Clients who are here, and for whose card nobody has asked yet.
+func (q *Queries) OldClientsWithoutCard(ctx context.Context, sellerID uuid.UUID) ([]OldClientsWithoutCardRow, error) {
+	rows, err := q.db.Query(ctx, oldClientsWithoutCard, sellerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []OldClientsWithoutCardRow{}
+	for rows.Next() {
+		var i OldClientsWithoutCardRow
+		if err := rows.Scan(&i.Client, &i.CustomerID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -1643,6 +1814,29 @@ type SetOldBillingProblemParams struct {
 // The dump could not be read, or did not come. What was read before stays.
 func (q *Queries) SetOldBillingProblem(ctx context.Context, arg SetOldBillingProblemParams) error {
 	_, err := q.db.Exec(ctx, setOldBillingProblem, arg.Problem, arg.SellerID)
+	return err
+}
+
+const setOldCard = `-- name: SetOldCard :exec
+UPDATE old_clients SET card = $1, way_id = $2 WHERE seller_id = $3 AND client = $4 AND state = 'here' AND customer_id = $5::uuid
+`
+
+type SetOldCardParams struct {
+	Card       string
+	WayID      *uuid.UUID
+	SellerID   uuid.UUID
+	Client     int64
+	CustomerID uuid.UUID
+}
+
+func (q *Queries) SetOldCard(ctx context.Context, arg SetOldCardParams) error {
+	_, err := q.db.Exec(ctx, setOldCard,
+		arg.Card,
+		arg.WayID,
+		arg.SellerID,
+		arg.Client,
+		arg.CustomerID,
+	)
 	return err
 }
 

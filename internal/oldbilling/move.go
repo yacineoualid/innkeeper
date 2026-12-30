@@ -116,6 +116,9 @@ func (s *Service) readMove(ctx context.Context, q *db.Queries) (*oldbillingv1.Re
 	for _, r := range late {
 		out.Late = append(out.Late, &oldbillingv1.OldLate{Number: big(r.Client), Domain: r.Name, CustomerId: r.CustomerID.String(), CustomerName: r.CustomerName, Text: r.Waits})
 	}
+	if out.Cards, err = cardsMessage(ctx, q, seller.ID); err != nil {
+		return nil, err
+	}
 	need := func(kind oldbillingv1.OldNeedKind, problem string) {
 		out.Needs = append(out.Needs, &oldbillingv1.OldNeed{Kind: kind, Done: problem == "", Text: problem})
 	}
@@ -409,7 +412,7 @@ func (s *Service) ListOldMovers(ctx context.Context, req *oldbillingv1.ListOldMo
 			out.Next = out.Movers[i-1].GetNumber()
 			break
 		}
-		m := &oldbillingv1.OldMover{Number: big(r.OldClient.Client), State: moverStates[r.OldClient.State], Problem: r.OldClient.Problem, CustomerName: r.CustomerName}
+		m := &oldbillingv1.OldMover{Number: big(r.OldClient.Client), State: moverStates[r.OldClient.State], Problem: r.OldClient.Problem, CustomerName: r.CustomerName, Card: cardStates[r.OldClient.Card]}
 		if c := names[r.OldClient.Client]; c != nil {
 			m.Name = c.Name()
 		}

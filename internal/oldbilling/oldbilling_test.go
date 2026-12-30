@@ -46,6 +46,8 @@ type harness struct {
 	// Only in a harness of moves.
 	sales   *sales.Service
 	billing *billing.Service
+	with    billing.Config
+	log     *slog.Logger
 	// The host's account at a registrar: until when each domain is registered, and for which it does not answer.
 	registrar uuid.UUID
 	accounts  map[string]time.Time

@@ -78,6 +78,7 @@ Bills, charges, reminders and suspensions there come from [a job that runs every
     - If the card has another name in this account, because Stripe copied it, it is found by the customer's name, its last four digits and when it ends.
     - What is at another service than Stripe, or in WHMCS itself, does not come. The letter tells those customers that they have to enter a card.
     - **Innkeeper never deletes a customer at Stripe whom WHMCS made**, as long as the move can be taken back.
+    - (While building it: the cards are asked for after the step, for all who are here at once, and as often as the host wants. So the key for WHMCS is needed for some minutes only, and a card that does not come keeps nobody. The card is looked for among those that Stripe has for that customer, so one question answers both whether it is there and whether it is theirs. One that has run out does not come.)
 
 ### The letter
 

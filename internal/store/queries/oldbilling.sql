@@ -171,7 +171,7 @@ WHERE c.seller_id = @seller_id AND (@state::text = '' OR c.state = @state) AND c
 -- name: AskOldClient :execrows
 -- One who is here already, or waits, is not asked again. Those of whom a domain ends soon come first.
 INSERT INTO old_clients (seller_id, client, state, asked_at, asked_by, brand_id, soon) VALUES (@seller_id, @client, 'waiting', @now, @by, @brand_id, sqlc.narg('soon')::date)
-ON CONFLICT (seller_id, client) DO UPDATE SET state = 'waiting', problem = '', asked_at = @now, asked_by = @by, brand_id = @brand_id, soon = sqlc.narg('soon')::date, came_at = NULL, customer_id = NULL, made_customer = false, made_buyer = false
+ON CONFLICT (seller_id, client) DO UPDATE SET state = 'waiting', problem = '', asked_at = @now, asked_by = @by, brand_id = @brand_id, soon = sqlc.narg('soon')::date, came_at = NULL, customer_id = NULL, made_customer = false, made_buyer = false, card = '', way_id = NULL
 WHERE old_clients.state IN ('not', 'back');
 
 -- name: StopOldClients :execrows
@@ -192,7 +192,7 @@ UPDATE old_clients SET state = 'here', problem = '', customer_id = @customer_id:
 UPDATE old_clients SET state = 'not', problem = @problem WHERE seller_id = @seller_id AND client = @client AND state = 'waiting';
 
 -- name: OldClientWentBack :exec
-UPDATE old_clients SET state = 'back', customer_id = NULL, came_at = NULL WHERE seller_id = @seller_id AND client = @client;
+UPDATE old_clients SET state = 'back', customer_id = NULL, came_at = NULL, card = '', way_id = NULL WHERE seller_id = @seller_id AND client = @client;
 
 -- name: InsertOldMoved :exec
 INSERT INTO old_moved (seller_id, client, kind, number, subscription_id, invoice_id, was, name, waits, tried_at) VALUES (@seller_id, @client, @kind, @number, sqlc.narg('subscription_id'), sqlc.narg('invoice_id'), sqlc.narg('was'), @name, @waits, sqlc.narg('tried_at'));
@@ -267,3 +267,32 @@ DELETE FROM late_bills l USING invoices i WHERE i.id = l.invoice_id AND i.kind =
 -- name: BrandOfSeller :many
 -- The brands at which a firm sells, the host's first one first.
 SELECT id, name, coalesce(host, '')::text AS host FROM brands WHERE seller_id = $1 AND removed_at IS NULL ORDER BY host IS NOT NULL, lower(name), id;
+
+-- name: BeginToAskOldCards :exec
+-- Those for whom nothing came of it are asked for again.
+WITH again AS (UPDATE old_clients c SET card = '' WHERE c.seller_id = @seller_id AND c.card NOT IN ('', 'kept', 'there'))
+INSERT INTO old_cards (seller_id, url, inside, key_sealed, asked_by, asking_since) VALUES (@seller_id, @url, @inside, @key_sealed, @asked_by, @now)
+ON CONFLICT (seller_id) DO UPDATE SET url = @url, inside = @inside, key_sealed = @key_sealed, asked_by = @asked_by, asking_since = @now, asked_at = NULL, problem = '';
+
+-- name: GetOldCards :one
+SELECT * FROM old_cards WHERE seller_id = $1;
+
+-- name: LockOldCards :one
+SELECT * FROM old_cards WHERE seller_id = $1 FOR UPDATE;
+
+-- name: OldCardsToAsk :many
+SELECT seller_id FROM old_cards WHERE asking_since IS NOT NULL ORDER BY asking_since;
+
+-- name: EndOldCards :exec
+-- It is done, or stopped for a reason. The key goes either way.
+UPDATE old_cards SET asking_since = NULL, key_sealed = NULL, asked_at = @now, problem = @problem WHERE seller_id = @seller_id;
+
+-- name: OldClientsWithoutCard :many
+-- Clients who are here, and for whose card nobody has asked yet.
+SELECT client, customer_id::uuid AS customer_id FROM old_clients WHERE seller_id = $1 AND state = 'here' AND customer_id IS NOT NULL AND card = '' ORDER BY client;
+
+-- name: SetOldCard :exec
+UPDATE old_clients SET card = @card, way_id = sqlc.narg('way_id') WHERE seller_id = @seller_id AND client = @client AND state = 'here' AND customer_id = @customer_id::uuid;
+
+-- name: CountOldCards :many
+SELECT card, count(*)::integer AS clients FROM old_clients WHERE seller_id = $1 AND state = 'here' AND customer_id IS NOT NULL GROUP BY card;

@@ -204,6 +204,7 @@ type Host struct {
 	Money      []Transaction
 	Credits    []Credited
 	Tickets    []Ticket
+	Methods    []Method // only for its interface: they are not in the tables that are read
 
 	chance *rand.Rand
 	billed map[string]bool // what was billed for which day

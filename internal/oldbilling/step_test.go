@@ -49,11 +49,12 @@ func moves(t *testing.T) *harness {
 	nothing := func(context.Context, pgx.Tx, uuid.UUID) error { return nil }
 	re := resellers.New(h.st, resellers.Config{Now: clock, Suspend: stop, Apply: func(context.Context, pgx.Tx, *db.Queries, []uuid.UUID, time.Time) error { return nil }}, log)
 	h.sales = sales.New(h.st, sales.Config{Now: clock, Access: access.New(h.st, nil), ProjectChanged: nothing, Suspend: stop, Resellers: re}, log)
-	h.billing = billing.New(h.st, billing.Config{
+	h.with, h.log = billing.Config{
 		Now: clock, Sales: h.sales, Suspend: stop, Resellers: re, PublicURL: "https://panel.example.com",
 		Emails: func(context.Context, *db.Queries) (bool, error) { return false, nil },
 		Tell:   func(context.Context, pgx.Tx, *db.Queries, string, string) (bool, error) { return true, nil },
-	}, log)
+	}, log
+	h.billing = billing.New(h.st, h.with, log)
 	h.s.cfg.Sales, h.s.cfg.Billing, h.s.cfg.Suspend = h.sales, h.billing, stop
 	h.s.cfg.Domains = h
 	h.accounts, h.silent = map[string]time.Time{}, map[string]error{}
