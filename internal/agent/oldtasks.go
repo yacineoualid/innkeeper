@@ -36,9 +36,9 @@ type oldTasks struct {
 	// of ours.
 	web   [2]string
 	ports [2]uint16
-	// settle is how long requests may take that are under way when a pause begins, and
-	// patience how long the old web server may take to do as it was told.
-	settle, patience time.Duration
+	// settle is how long requests may take that are under way when a pause begins, patience how long the old web
+	// server may take to do as it was told, and soon how long its answer to one that it would answer itself.
+	settle, patience, soon time.Duration
 
 	mu  sync.Mutex
 	ctx context.Context // of the background; nil before it
@@ -66,7 +66,7 @@ type oldTask struct {
 }
 
 func newOldTasks(old *oldServers) *oldTasks {
-	return &oldTasks{old: old, here: edgeapi.NewClient(edgeapi.DefaultSocket).Here, web: [2]string{"443", "80"}, ports: [2]uint16{443, 80}, settle: 10 * time.Second, patience: 15 * time.Second}
+	return &oldTasks{old: old, here: edgeapi.NewClient(edgeapi.DefaultSocket).Here, web: [2]string{"443", "80"}, ports: [2]uint16{443, 80}, settle: 10 * time.Second, patience: 15 * time.Second, soon: 3 * time.Second}
 }
 
 // begin lets tasks begin.
@@ -363,6 +363,10 @@ func (o *oldTasks) paused(ctx context.Context, at netip.Addr, hosts []string) er
 // gets one once somebody asks for it, or not at all. Until then, those with encryption see an error of the old server, and
 // all others get here. Such names are returned: for them, the account's other sites do not stay closed.
 func (o *oldTasks) there(ctx context.Context, at netip.Addr, hosts []string) (without []string, err error) {
+	_, has, err := o.ours(ctx)
+	if err != nil {
+		return nil, err
+	}
 	for _, h := range hosts {
 		question := randomHex(16)
 		want, err := o.here(ctx, h, question)
@@ -370,12 +374,21 @@ func (o *oldTasks) there(ctx context.Context, at netip.Addr, hosts []string) (wi
 			return nil, fmt.Errorf("this server's web server does not answer: %w", err)
 		}
 		path := edgeapi.HerePath + "?" + edgeapi.HereQuestion + "=" + question
-		status, body, err := o.ask(ctx, at, h, path)
-		if err == nil && body == want {
-			continue
+		if has == nil || has(h) {
+			if _, body, err := o.ask(ctx, at, h, path); err == nil && body == want {
+				continue
+			}
+			return nil, fmt.Errorf("the old server does not lead visitors of %s to this one", h)
 		}
-		// The old site would answer otherwise, and nobody may get to that.
-		if err == nil && status >= http.StatusInternalServerError && !strings.Contains(body, oldserver.PausedMark) {
+		// Our server does not answer such a visitor while it tries to get a certificate. The old site would, at once, and
+		// nobody may get to that.
+		short, cancel := context.WithTimeout(ctx, o.soon)
+		status, body, err := o.ask(short, at, h, path)
+		cancel()
+		if err == nil && body == want {
+			continue // it has one by now
+		}
+		if err != nil || status >= http.StatusInternalServerError && !strings.Contains(body, oldserver.PausedMark) {
 			if _, body, err := o.askBy(ctx, at, h, path, comparison.Server.GetPlain); err == nil && body == want {
 				without = append(without, h)
 				continue

@@ -34,9 +34,10 @@ type taskBed struct {
 	at *agentv1.OldServer
 	n  int
 	// away has our web server show somebody else's, broken is a site with an error, and bare a name without a
-	// certificate.
+	// certificate, for which our server tries so long to get one.
 	away         bool
 	broken, bare string
+	gets         time.Duration
 }
 
 func newTaskBed(t *testing.T, web oldservertest.Web) *taskBed {
@@ -56,6 +57,7 @@ func newTaskBed(t *testing.T, web oldservertest.Web) *taskBed {
 	secure, plain := httptest.NewUnstartedServer(new), httptest.NewServer(new)
 	secure.TLS = &tls.Config{GetConfigForClient: func(h *tls.ClientHelloInfo) (*tls.Config, error) { //nolint:gosec // a test's own
 		if h.ServerName == b.bare {
+			time.Sleep(b.gets)
 			return nil, errors.New("there is no certificate for it")
 		}
 		return nil, nil
@@ -71,9 +73,9 @@ func newTaskBed(t *testing.T, web oldservertest.Web) *taskBed {
 	b.w.StartWeb(t)
 	b.at = b.connected()
 	b.o = newOldTasks(b.oldBed.o)
-	b.o.web, b.o.ports, b.o.settle, b.o.patience = [2]string{portOf(t, b.w.Web.HTTPS), portOf(t, b.w.Web.HTTP)}, ports, 0, 5*time.Second
+	b.o.web, b.o.ports, b.o.settle, b.o.patience, b.o.soon = [2]string{portOf(t, b.w.Web.HTTPS), portOf(t, b.w.Web.HTTP)}, ports, 0, 5*time.Second, time.Second
 	b.o.ours = func(context.Context) (comparison.Server, func(string) bool, error) {
-		return comparison.Server{HTTPS: secure.Listener.Addr().String(), Header: map[string]string{edgeapi.CompareHeader: "1"}, Name: func(string) string { return "example.com" }}, nil, nil
+		return comparison.Server{HTTPS: secure.Listener.Addr().String(), Header: map[string]string{edgeapi.CompareHeader: "1"}, Name: func(string) string { return "example.com" }}, func(h string) bool { return h != b.bare }, nil
 	}
 	b.o.here = func(_ context.Context, host, question string) (string, error) { return answer(host, question), nil }
 	b.o.begin(t.Context())
@@ -312,10 +314,13 @@ func TestOldTasksSuspended(t *testing.T) {
 
 // A name without a certificate here gets one once somebody asks for it. Its account's other sites do not wait for that.
 func TestOldTasksWithoutCertificate(t *testing.T) {
-	for name, web := range map[string]oldservertest.Web{"by the panel": {}, "by rules": {OldPanel: true}} {
+	for name, web := range map[string]oldservertest.Web{"by the panel": {}, "by rules": {OldPanel: true}, "while it tries": {}} {
 		t.Run(name, func(t *testing.T) {
 			b := newTaskBed(t, web)
 			b.bare, b.o.patience = "shop.example.com", time.Second
+			if name == "while it tries" {
+				b.gets = 3 * time.Second
+			}
 			if got := b.do(pauseOf(time.Minute)); got.GetProblem() != "" {
 				t.Fatal(got.GetProblem())
 			}
@@ -335,20 +340,29 @@ func TestOldTasksWithoutCertificate(t *testing.T) {
 func TestOldTasksThere(t *testing.T) {
 	const led, old = "led", "<h1>the old site</h1>"
 	for name, tc := range map[string]struct {
-		status        int // of the old server, with encryption
+		has           bool // our server has a certificate for the name
+		status        int  // of the old server, with encryption; 0 for no answer
 		secure, plain string
 		want          string
 	}{
-		"both":                             {200, led, led, ""},
-		"no certificate here":              {500, "Proxy Error", led, "without"},
-		"the old site, with encryption":    {404, old, led, "error"},
-		"its own error, with encryption":   {200, old, led, "error"},
-		"the page of a pause":              {503, oldserver.PausedMark, led, "error"},
-		"an error, and nothing without it": {502, "Proxy Error", old, "error"},
+		"both":                             {true, 200, led, led, ""},
+		"both, with a new certificate":     {false, 200, led, led, ""},
+		"no certificate here":              {false, 500, "Proxy Error", led, "without"},
+		"none, and we still try":           {false, 0, "", led, "without"},
+		"an error, with a certificate":     {true, 500, "Proxy Error", led, "error"},
+		"the old site, with encryption":    {false, 404, old, led, "error"},
+		"its own page, with encryption":    {false, 200, old, led, "error"},
+		"the page of a pause":              {false, 503, oldserver.PausedMark, led, "error"},
+		"an error, and nothing without it": {false, 502, "Proxy Error", old, "error"},
+		"no answer, and nothing without":   {false, 0, "", old, "error"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			serve := func(status int, body string) http.HandlerFunc {
-				return func(w http.ResponseWriter, _ *http.Request) {
+				return func(w http.ResponseWriter, r *http.Request) {
+					if status == 0 {
+						<-r.Context().Done()
+						return
+					}
 					w.WriteHeader(status)
 					_, _ = io.WriteString(w, body)
 				}
@@ -356,7 +370,10 @@ func TestOldTasksThere(t *testing.T) {
 			secure, plain := httptest.NewTLSServer(serve(tc.status, tc.secure)), httptest.NewServer(serve(200, tc.plain))
 			defer secure.Close()
 			defer plain.Close()
-			o := &oldTasks{web: [2]string{portOf(t, secure.Listener.Addr().String()), portOf(t, plain.Listener.Addr().String())}, here: func(context.Context, string, string) (string, error) { return led, nil }}
+			o := &oldTasks{web: [2]string{portOf(t, secure.Listener.Addr().String()), portOf(t, plain.Listener.Addr().String())}, soon: 200 * time.Millisecond, here: func(context.Context, string, string) (string, error) { return led, nil }}
+			o.ours = func(context.Context) (comparison.Server, func(string) bool, error) {
+				return comparison.Server{}, func(string) bool { return tc.has }, nil
+			}
 			without, err := o.there(t.Context(), loopback, []string{"example.com"})
 			if got := map[bool]string{true: "error"}[err != nil] + map[bool]string{true: "without"}[len(without) > 0]; got != tc.want {
 				t.Errorf("%q: %v, %v", got, without, err)
