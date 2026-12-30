@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"maps"
 	"net/mail"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -41,6 +42,8 @@ const (
 	ReasonLeft Reason = "left"
 	// ReasonAgain is what WHMCS does not bill any more, and Innkeeper would.
 	ReasonAgain Reason = "again"
+	// ReasonYears is a domain that is billed for several years at a time there, and each year here.
+	ReasonYears Reason = "years"
 	// ReasonDays is a bill more or less within the year, because of the end of a month.
 	ReasonDays Reason = "days"
 	// ReasonTax is another tax, and ReasonAsked one in the USA, which only the payment service knows.
@@ -50,7 +53,7 @@ const (
 	ReasonCents Reason = "cents"
 )
 
-var reasons = []Reason{ReasonLeft, ReasonAgain, ReasonDays, ReasonTax, ReasonAsked, ReasonCents}
+var reasons = []Reason{ReasonLeft, ReasonAgain, ReasonYears, ReasonDays, ReasonTax, ReasonAsked, ReasonCents}
 
 // Here is what is in Innkeeper already, as far as it matters.
 type Here struct {
@@ -66,9 +69,9 @@ type Here struct {
 	// that they have there.
 	Clients, Services map[string]uuid.UUID
 	// Domains are those that customers have here, with whose they are. Accounts are those in an account at a
-	// registrar that nobody here has.
+	// registrar that nobody here has, with the end of their year there.
 	Domains  map[string]uuid.UUID
-	Accounts map[string]bool
+	Accounts map[string]time.Time
 	// Endings are the endings of domains that are sold here, such as com.
 	Endings map[string]bool
 	// Tax says how something would be taxed for a buyer.
@@ -99,7 +102,7 @@ type Project struct {
 type Product struct {
 	ID   uuid.UUID
 	Name string
-	Kind string // hosting, extra, other or domain
+	Kind string // hosting, extra, reselling, other or domain
 }
 
 // Plan is a plan for projects, or one for resellers.
@@ -226,12 +229,23 @@ type Thing struct {
 	Price   whmcs.Amount // what is billed, after the group's discount
 	Cycle   string
 	Next    time.Time // the first day that is not billed
+	Since   time.Time // when they got it
 	Project *uuid.UUID
 	// Asks is which answer it needs: project or from; empty for none, or one that is about its Kind.
 	Asks string
 
 	renewal *whmcs.Renewal
 	again   bool // WHMCS does not bill it, and Innkeeper would, from Next on
+	years   int  // for how many it is billed at a time there, if it is billed each year here
+}
+
+// yearly is what WHMCS would bill for a year of it.
+func (t *Thing) yearly() whmcs.Renewal {
+	r := *t.renewal
+	if t.years > 1 {
+		r.Months, r.Price, r.Discount = 12, t.Price, 0
+	}
+	return r
 }
 
 // periods are the periods that we have, by their months.
@@ -239,6 +253,9 @@ var periods = map[int]period.Period{1: period.Month, 3: period.Quarter, 6: perio
 
 // closed is the status of a client whom WHMCS bills for nothing any more.
 const closed = "Closed"
+
+// resellerAccount is the kind of a product with which somebody hosts for others.
+const resellerAccount = "reselleraccount"
 
 func number(n int64) string { return strconv.FormatInt(n, 10) }
 
@@ -357,7 +374,7 @@ func (l *looker) kind(key string, make func() *Kind) *Kind {
 // propose says what becomes of a product: what somebody has decided, if that is still possible, and otherwise what
 // is likely.
 func (l *looker) propose(k *Kind) {
-	if a, ok := l.a.Products[k.Key]; ok && l.possible(a) {
+	if a, ok := l.a.Products[k.Key]; ok && l.possible(k, a) {
 		k.Answer, k.Given = a, true
 	} else {
 		k.Answer = l.likely(k)
@@ -375,20 +392,33 @@ func (l *looker) propose(k *Kind) {
 		k.Word, k.Text = Comes, "It becomes a new product that is something else than hosting."
 	default:
 		k.Word, k.Text = Decide, "It is hosting. Which plan does it get here?"
-		if k.Type == "reselleraccount" {
+		if k.Type == resellerAccount {
 			k.Text = "It is for resellers. Which plan do they get here?"
 		}
 	}
 }
 
-func (l *looker) possible(a ProductAnswer) bool {
+// fits says that a client's thing of this kind can become a product here of that one. What hosting has besides is another
+// thing than an addon: nobody but a person can tell what is in it.
+func (k *Kind) fits(kind string) bool {
+	switch {
+	case !k.hosting:
+		return kind == "other"
+	case k.Type == resellerAccount:
+		return kind == "reselling"
+	}
+	return kind == "hosting"
+}
+
+func (l *looker) possible(k *Kind, a ProductAnswer) bool {
 	switch {
 	case a.Product != nil:
-		return l.products[*a.Product] != nil
+		p := l.products[*a.Product]
+		return p != nil && k.fits(p.Kind)
 	case a.Plan != nil:
-		return l.plans[*a.Plan] != nil
+		return k.hosting && l.plans[*a.Plan] != nil
 	case a.Reseller != nil:
-		return slices.ContainsFunc(l.h.Reselling, func(p Plan) bool { return p.ID == *a.Reseller })
+		return k.Type == resellerAccount && slices.ContainsFunc(l.h.Reselling, func(p Plan) bool { return p.ID == *a.Reseller })
 	}
 	return a.Other || a.Behind
 }
@@ -397,14 +427,14 @@ func (l *looker) possible(a ProductAnswer) bool {
 // cPanel's package.
 func (l *looker) likely(k *Kind) ProductAnswer {
 	for i, p := range l.h.Products {
-		if strings.EqualFold(p.Name, k.Name) && k.Name != "" && p.Kind != "domain" && (p.Kind == "hosting") == (k.hosting && k.Type != "reselleraccount") {
+		if strings.EqualFold(p.Name, k.Name) && k.Name != "" && k.fits(p.Kind) {
 			return ProductAnswer{Product: &l.h.Products[i].ID}
 		}
 	}
 	if !k.hosting {
 		return ProductAnswer{Other: true}
 	}
-	if k.Type == "reselleraccount" {
+	if k.Type == resellerAccount {
 		return ProductAnswer{}
 	}
 	for i, p := range l.h.Plans {
@@ -444,10 +474,10 @@ func (l *looker) services() {
 			p = &whmcs.Product{Name: "product " + number(s.Product)}
 		}
 		k := l.kind(number(s.Product), func() *Kind {
-			hosting := (p.Kind == "hostingaccount" || p.Kind == "reselleraccount") && p.Module != ""
+			hosting := (p.Kind == "hostingaccount" || p.Kind == resellerAccount) && p.Module != ""
 			return &Kind{What: "product", Name: p.Name, Type: p.Kind, Module: p.Module, Plan: p.Plan, hosting: hosting}
 		})
-		t := &Thing{What: "service", Number: s.ID, Name: p.Name, Domain: s.Domain, User: s.User, Status: s.Status, Kind: k.Key, Cycle: s.Cycle, renewal: l.renewals[thing{"Hosting", s.ID}]}
+		t := &Thing{What: "service", Number: s.ID, Name: p.Name, Domain: s.Domain, User: s.User, Status: s.Status, Kind: k.Key, Cycle: s.Cycle, Since: s.Since, renewal: l.renewals[thing{"Hosting", s.ID}]}
 		c.Things = append(c.Things, t)
 		l.price(t)
 		a := l.answer("service", s.ID)
@@ -492,7 +522,7 @@ func (l *looker) stuck(t *Thing, a ThingAnswer) bool {
 	}
 	if from, err := time.Parse(time.DateOnly, a.From); err == nil {
 		t.again = true
-		t.Word, t.Text, t.Next = Changed, "WHMCS does not bill it. Here it is billed from "+from.Format("2 January 2006")+" on.", from
+		t.Word, t.Text, t.Next = Changed, "WHMCS does not bill it. Here it is billed from "+inWords(from)+" on.", from
 		return true
 	}
 	t.Word, t.Asks, t.Text = Decide, asksFrom, "WHMCS does not bill it: "+t.renewal.Stuck+". From when on do they pay for it here?"
@@ -557,7 +587,7 @@ func (l *looker) addons() {
 			key = "addon:" + x.Name
 		}
 		k := l.kind(key, func() *Kind { return &Kind{What: "addon", Name: x.Name} })
-		t := &Thing{What: "addon", Number: x.ID, Of: x.Service, Name: x.Name, Status: x.Status, Kind: k.Key, Cycle: x.Cycle, renewal: l.renewals[thing{"Addon", x.ID}]}
+		t := &Thing{What: "addon", Number: x.ID, Of: x.Service, Name: x.Name, Status: x.Status, Kind: k.Key, Cycle: x.Cycle, Since: x.Since, renewal: l.renewals[thing{"Addon", x.ID}]}
 		c.Things = append(c.Things, t)
 		l.price(t)
 		a, of := l.answer("addon", x.ID), l.answer("service", x.Service)
@@ -587,11 +617,13 @@ func (l *looker) domains() {
 			l.out.Over++
 			continue
 		}
-		t := &Thing{What: "domain", Number: d.ID, Name: d.Name, Domain: d.Name, Status: d.Status, Cycle: cycleOfYears(d.Years), renewal: l.renewals[thing{"Domain", d.ID}]}
+		t := &Thing{What: "domain", Number: d.ID, Name: d.Name, Domain: d.Name, Status: d.Status, Cycle: cycleOfYears(d.Years), Since: d.Since, renewal: l.renewals[thing{"Domain", d.ID}]}
 		c.Things = append(c.Things, t)
 		l.price(t)
+		l.perYear(c, t)
 		_, ending, _ := strings.Cut(d.Name, ".")
 		whose, here := l.h.Domains[d.Name]
+		end, known := l.h.Accounts[d.Name]
 		switch {
 		case l.answer("domain", d.ID).Behind:
 			t.Word, t.Text = Behind, "It stays where it is, and they pay for it elsewhere."
@@ -601,7 +633,7 @@ func (l *looker) domains() {
 			t.Word, t.Text = Decide, "Another customer has it here."
 		case d.Status != "Active":
 			t.Word, t.Text = Decide, "It is not theirs yet, or not any more: WHMCS says "+d.Status+"."
-		case !l.h.Accounts[d.Name]:
+		case !known:
 			t.Word, t.Text = Decide, "It is in no account at a registrar that is connected here"+at(d.Registrar)+"."
 		case !l.h.Endings[ending]:
 			t.Word, t.Text = Decide, "Nothing that ends with ."+ending+" is sold here. Give it a price first."
@@ -609,14 +641,48 @@ func (l *looker) domains() {
 			t.Word, t.Text = Changed, "It ends when its year is over, as they do not renew it."
 		case t.renewal != nil && t.renewal.Stuck != "":
 			t.Word, t.Text = Changed, "WHMCS does not bill it: "+t.renewal.Stuck+". Here it is billed again before its year is over."
-			if t.Next, t.again = d.Expires, true; t.Next.Before(l.b.Day) {
+			if t.Next, t.again = d.Expires, true; !end.IsZero() {
+				t.Next = end
+			}
+			if t.Next.Before(l.b.Day) {
 				t.again = false
 				t.Word, t.Text = Decide, "WHMCS does not bill it, and its year seems to be over."
 			}
+		case !end.IsZero() && d.NextDue.After(end.AddDate(0, 0, near)):
+			t.Word, t.Text = Decide, "They have paid until "+inWords(d.NextDue)+", and at the registrar it ends on "+inWords(end)+". Renew it there first."
 		default:
 			t.Word = Comes
+			if !end.IsZero() && !d.NextDue.IsZero() && d.NextDue.Before(end.AddDate(0, 0, -near)) {
+				t.Text = "They have paid until " + inWords(d.NextDue) + ", and at the registrar it goes on until " + inWords(end) + "."
+			}
+			if t.years > 1 {
+				t.Word, t.Text = Changed, join(t.Text, "Here it is billed each year, for its part of the price.")
+			}
 		}
 	}
+}
+
+// near is how many days the end of a domain's year at the registrar and the day to which it is paid can be apart. With more,
+// it is another year.
+const near = 60
+
+func inWords(d time.Time) string { return d.Format("2 January 2006") }
+
+// perYear has a domain billed each year that is billed for two or three of them at a time there: a registrar renews it for
+// one year here.
+func (l *looker) perYear(c *Client, t *Thing) {
+	if t.renewal == nil || t.renewal.Months <= 12 {
+		return
+	}
+	t.years, t.Cycle = t.renewal.Months/12, cycleOfYears(1)
+	per := whmcs.Amount(1)
+	if currency, ok := money.CurrencyOf(c.Currency); ok {
+		for range 4 - currency.Decimals {
+			per *= 10
+		}
+	}
+	n := whmcs.Amount(t.years) * per
+	t.Price = (t.Price + n/2) / n * per
 }
 
 func at(registrar string) string {
@@ -721,6 +787,8 @@ func (l *looker) who() {
 			c.Word, c.Text = Comes, "They become a new customer."
 			if _, err := mail.ParseAddress(c.Email); err != nil {
 				c.Word, c.Text = Decide, "Their email address is none, and nobody could sign in. Correct it in WHMCS."
+			} else if what := lacks(c.c); what != "" && l.pays(c) {
+				c.Word, c.Text = Decide, "No bill can be written to them, as "+what+" is missing. Complete their address in WHMCS."
 			}
 		}
 		if _, ok := money.CurrencyOf(c.Currency); !ok && c.Word != Behind {
@@ -765,6 +833,26 @@ func (l *looker) who() {
 	}
 }
 
+// lacks is what a client's address needs for a bill, and does not have.
+func lacks(c *whmcs.Client) string {
+	switch {
+	case c.Address1 == "" && c.Address2 == "":
+		return "the street"
+	case c.City == "":
+		return "the city"
+	case !country.MatchString(c.Country):
+		return "the country"
+	}
+	return ""
+}
+
+var country = regexp.MustCompile(`^[A-Z]{2}$`)
+
+// pays says that a client gets bills here.
+func (l *looker) pays(c *Client) bool {
+	return c.Sum.Owed != 0 || slices.ContainsFunc(c.Things, func(t *Thing) bool { return t.Word != Behind && t.renewal != nil && t.Price > 0 })
+}
+
 // buyer is what the tax office would know of a client. If WHMCS takes no tax from a firm with a number, we take its word for
 // the number, until the tax office was asked.
 func buyer(c *whmcs.Client) tax.Buyer {
@@ -773,7 +861,7 @@ func buyer(c *whmcs.Client) tax.Buyer {
 
 // money works out what each client would be billed here, and why that is not what WHMCS would bill.
 func (l *looker) money() error {
-	of := map[thing]bool{} // what is billed here
+	of := map[thing]*Thing{} // what is billed here
 	for _, c := range l.out.Clients {
 		if c.Word == Behind {
 			continue
@@ -783,25 +871,36 @@ func (l *looker) money() error {
 			return err
 		}
 		for _, t := range from {
-			of[thing{t.renewal.Kind, t.renewal.ID}] = true
+			of[thing{t.renewal.Kind, t.renewal.ID}] = t
 		}
 		if err := l.reckon(c, contracts, from); err != nil {
 			return err
 		}
 	}
 	if l.f.Known {
-		counted := l.b.YearOf(l.f.Way, func(r whmcs.Renewal) bool { return of[thing{r.Kind, r.ID}] })
+		counted := l.b.YearOf(l.f.Way, func(r whmcs.Renewal) bool { return of[thing{r.Kind, r.ID}] != nil })
+		yearly := l.b.YearWith(l.f.Way, func(r whmcs.Renewal) (whmcs.Renewal, bool) {
+			t := of[thing{r.Kind, r.ID}]
+			if t == nil {
+				return r, false
+			}
+			return t.yearly(), true
+		})
 		for _, c := range l.out.Clients {
-			var there whmcs.Amount
+			var there, parts whmcs.Amount
 			for _, x := range counted[c.Number] {
 				there += x.Gross
+			}
+			for _, x := range yearly[c.Number] {
+				parts += x.Gross
 			}
 			// What is left out comes first, and then the days: until here, By has what our days would cost there.
 			ours, had := c.By[ReasonDays]
 			delete(c.By, ReasonDays)
 			l.because(c, ReasonLeft, there-c.Sum.Year)
+			l.because(c, ReasonYears, parts-there)
 			if had {
-				l.because(c, ReasonDays, ours-there)
+				l.because(c, ReasonDays, ours-parts)
 			}
 		}
 	}
@@ -851,7 +950,7 @@ func (l *looker) contracts(c *Client) ([]billing.Contract, []*Thing, error) {
 		if r == nil || t.Word == Behind || r.Stuck != "" && !t.again {
 			continue
 		}
-		p, regular := periods[r.Months]
+		p, regular := periods[t.yearly().Months]
 		if r.Months == 0 && r.Days == 0 || r.Times == 1 {
 			p, regular = period.Once, true
 		}
@@ -930,7 +1029,7 @@ func (l *looker) reckon(c *Client, contracts []billing.Contract, from []*Thing) 
 		c.Here += amountOf(b.Total.Gross)
 		asked = asked || b.Total.PlusTax
 		for i, n := range b.Of {
-			x := whmcs.Due{Renewal: *from[n].renewal, On: b.Days[i]}
+			x := whmcs.Due{Renewal: from[n].yearly(), On: b.Days[i]}
 			if theirs = append(theirs, x); x.Stuck == "" {
 				still = append(still, x)
 			}

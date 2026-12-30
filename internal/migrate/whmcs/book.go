@@ -124,7 +124,8 @@ type Client struct {
 	Credit                     Amount
 	Exempt, Separate           bool
 	Since                      time.Time
-	Users, Contacts, BillsAlso int // BillsAlso are contacts who get the bills
+	Users, Contacts, BillsAlso int      // BillsAlso are contacts who get the bills
+	Copies                     []string // the email addresses of these, as far as there are not too many
 	Tickets                    int
 }
 
@@ -155,6 +156,7 @@ type Addon struct {
 	Name, Cycle, Status  string
 	Amount               Amount
 	Taxed                bool
+	Since                time.Time
 	NextDue, NextInvoice time.Time
 	Gateway              string
 	Catalogue            int64 // which one of the host's list; 0 for one that was entered by hand
@@ -167,7 +169,7 @@ type Domain struct {
 	Status               string
 	Amount               Amount
 	Years                int64
-	Expires              time.Time
+	Since, Expires       time.Time
 	NextDue, NextInvoice time.Time
 	Gateway              string
 	Leave                bool // it is not to be renewed
@@ -211,10 +213,11 @@ type Line struct {
 // What a database may have at most. A host with fifty thousand clients and ten
 // years of bills has less.
 const (
-	mostRows = 6_000_000 // of one table
-	mostKept = 1_000_000 // of what is kept whole
-	mostText = 300       // letters of a name
-	allTexts = 256 << 20 // bytes of all names together
+	mostRows   = 6_000_000 // of one table
+	mostKept   = 1_000_000 // of what is kept whole
+	mostText   = 300       // letters of a name
+	allTexts   = 256 << 20 // bytes of all names together
+	mostCopies = 5         // of a client's bills
 )
 
 // table says what is read of a table: which columns have to be there, and what
@@ -303,12 +306,18 @@ type reader struct {
 	payments []lonePayment
 	prices   map[int64]map[int64]Prices // of products, until these are known
 	users    map[int64]int
-	contacts map[int64][2]int
+	contacts map[int64]contacts
 	tickets  map[int64]int
 	words    map[string]string // so that a word is kept once, and not a million times
 	texts    int               // bytes of names that are kept
 	latest   time.Time         // of bills and payments
 	said     time.Time         // by the dump
+}
+
+// contacts are those of a client.
+type contacts struct {
+	all, bills int
+	copies     []string
 }
 
 // A line and a payment can come before their bill.
@@ -573,14 +582,17 @@ func (r *reader) client() error {
 
 func (r *reader) contact() error {
 	if r.contacts == nil {
-		r.contacts = map[int64][2]int{}
+		r.contacts = map[int64]contacts{}
 	}
 	if len(r.contacts) < mostKept {
 		id := r.number("userid")
 		n := r.contacts[id]
-		n[0]++
+		n.all++
 		if r.yes("invoiceemails") {
-			n[1]++
+			n.bills++
+			if e := strings.ToLower(r.text("email")); e != "" && len(n.copies) < mostCopies && !slices.Contains(n.copies, e) {
+				n.copies = append(n.copies, e)
+			}
 		}
 		r.contacts[id] = n
 	}
@@ -645,7 +657,7 @@ func (r *reader) addon() error {
 	}
 	r.b.Addons = append(r.b.Addons, &Addon{
 		ID: r.number("id"), Client: r.number("userid"), Service: r.number("hostingid"), Name: r.text("name"), Cycle: r.cycle(), Status: r.known("status of an addon", "status", serviceStatuses...),
-		Amount: r.amount("recurring"), Taxed: r.yes("tax"), NextDue: r.day("nextduedate"), NextInvoice: r.day("nextinvoicedate"), Gateway: r.word("paymentmethod"), Catalogue: r.number("addonid"),
+		Amount: r.amount("recurring"), Taxed: r.yes("tax"), Since: r.day("regdate"), NextDue: r.day("nextduedate"), NextInvoice: r.day("nextinvoicedate"), Gateway: r.word("paymentmethod"), Catalogue: r.number("addonid"),
 	})
 	return nil
 }
@@ -656,7 +668,7 @@ func (r *reader) domain() error {
 	}
 	r.b.Domains = append(r.b.Domains, &Domain{
 		ID: r.number("id"), Client: r.number("userid"), Name: strings.ToLower(r.text("domain")), Registrar: strings.ToLower(r.word("registrar")), Status: r.known("status of a domain", "status", domainStatuses...),
-		Amount: r.amount("recurringamount"), Years: r.number("registrationperiod"), Expires: r.day("expirydate"), NextDue: r.day("nextduedate"), NextInvoice: r.day("nextinvoicedate"),
+		Amount: r.amount("recurringamount"), Years: r.number("registrationperiod"), Since: r.day("registrationdate"), Expires: r.day("expirydate"), NextDue: r.day("nextduedate"), NextInvoice: r.day("nextinvoicedate"),
 		Gateway: r.word("paymentmethod"), Leave: r.yes("donotrenew"),
 	})
 	return nil
@@ -763,7 +775,8 @@ func (r *reader) finish() {
 		}
 	}
 	for id, c := range b.Clients {
-		c.Users, c.Contacts, c.BillsAlso, c.Tickets = r.users[id], r.contacts[id][0], r.contacts[id][1], r.tickets[id]
+		c.Users, c.Contacts, c.BillsAlso, c.Tickets = r.users[id], r.contacts[id].all, r.contacts[id].bills, r.tickets[id]
+		c.Copies = r.contacts[id].copies
 	}
 	for _, l := range r.lines {
 		i := b.Invoices[l.invoice]

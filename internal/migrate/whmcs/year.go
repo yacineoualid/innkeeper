@@ -251,11 +251,20 @@ func (b *Book) Year(w Way) map[int64][]Coming { return b.YearOf(w, func(Renewal)
 
 // YearOf is Year for a part of what clients have.
 func (b *Book) YearOf(w Way, count func(Renewal) bool) map[int64][]Coming {
+	return b.YearWith(w, func(r Renewal) (Renewal, bool) { return r, count(r) })
+}
+
+// YearWith is YearOf, with something changed about what clients have.
+func (b *Book) YearWith(w Way, change func(Renewal) (Renewal, bool)) map[int64][]Coming {
 	last := b.Until()
 	many := map[int64]int{}
 	var all []Due
 	for _, r := range b.renewals(w) {
-		if c := b.Clients[r.Client]; r.Stuck != "" || c == nil || c.Status == "Closed" || !count(r) {
+		if c := b.Clients[r.Client]; r.Stuck != "" || c == nil || c.Status == "Closed" {
+			continue
+		}
+		r, ok := change(r)
+		if !ok {
 			continue
 		}
 		left := r.Times

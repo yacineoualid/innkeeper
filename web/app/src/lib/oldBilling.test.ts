@@ -78,13 +78,15 @@ describe("what a product becomes", () => {
       { id: "1", name: "Small", kind: OldChoiceKind.PLAN },
       { id: "2", name: "Resellers", kind: OldChoiceKind.RESELLER_PLAN },
       { id: "3", name: "Help", kind: OldChoiceKind.PRODUCT },
+      { id: "4", name: "Hosting S", kind: OldChoiceKind.HOSTING },
+      { id: "5", name: "Reselling S", kind: OldChoiceKind.RESELLING },
     ];
     const names = (p: { hosting: boolean; forResellers: boolean }) => {
       const c = choicesFor(p, here);
       return [...c.plans, ...c.resellerPlans, ...c.products].map((x) => x.name);
     };
-    expect(names({ hosting: true, forResellers: false })).toEqual(["Small", "Help"]);
-    expect(names({ hosting: true, forResellers: true })).toEqual(["Resellers", "Help"]);
+    expect(names({ hosting: true, forResellers: false })).toEqual(["Small", "Hosting S"]);
+    expect(names({ hosting: true, forResellers: true })).toEqual(["Resellers", "Reselling S"]);
     expect(names({ hosting: false, forResellers: false })).toEqual(["Help"]);
   });
 });

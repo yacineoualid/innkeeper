@@ -56,7 +56,7 @@ Bills, charges, reminders and suspensions there come from [a job that runs every
 ### Contracts
 
 8. **A contract has the price and the day that the service has there.** It is paid up to the day before the next due date, and began when it began there. So for consumers the first term does not begin anew, and nobody pays a fee for setting up. The product's price in the shop is one thing, and what this customer pays is another ([ADR-0045](0045-products-prices-and-the-seller.md), decision 14).
-9. **What the try proposes and we cannot do is mended there**, and not on the day. A domain that was billed for two or three years at a time is billed each year, for its part of the price. Something that is billed once, on a day to come, is a question. An addon never becomes one of our extras for a project by itself, as these are another thing.
+9. **What the try proposes and we cannot do is mended there**, and not on the day. A domain that was billed for two or three years at a time is billed each year, for its part of the price. Something that is billed once, on a day to come, is a question. (While building it: no question is needed, as a contract that begins on that day is billed on that day.) An addon never becomes one of our extras for a project by itself, as these are another thing.
 10. **The project is taken from WHMCS.** What the [module](0065-behind-whmcs.md) has suspended for a bill that is not paid stays suspended for that bill here, and goes on once it is paid. From then on, the module's program can do nothing with it any more.
 
 ### The first bills

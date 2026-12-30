@@ -478,6 +478,52 @@ func TestNothingSecret(t *testing.T) {
 	}
 }
 
+// TestWhoAndSinceWhen reads who else gets a client's bills, and when things began.
+func TestWhoAndSinceWhen(t *testing.T) {
+	h := usualHost(6, 150)
+	h.Clients[0].Contact = "Books@Shoes.example"
+	b := book(t, h, whmcstest.MySQLDump)
+	copies, since := 0, 0
+	for _, c := range h.Clients {
+		var want []string
+		if c.Contact != "" {
+			want = []string{strings.ToLower(c.Contact)}
+			copies++
+		}
+		if got := b.Clients[int64(c.ID)]; !slices.Equal(got.Copies, want) || got.BillsAlso != len(want) {
+			t.Errorf("bills of client %d go to %v as well, and not to %v", c.ID, got.Copies, want)
+		}
+	}
+	for i, d := range h.Domains {
+		if !b.Domains[i].Since.Equal(d.Since) {
+			t.Errorf("%s is there since %s, and not since %s", d.Name, b.Domains[i].Since, d.Since)
+		}
+		since++
+	}
+	for i, x := range h.Extras {
+		if !b.Addons[i].Since.Equal(x.Since) {
+			t.Errorf("addon %d is there since %s, and not since %s", x.ID, b.Addons[i].Since, x.Since)
+		}
+		since++
+	}
+	if copies < 2 || since < 50 {
+		t.Errorf("only %d contacts, and %d things", copies, since)
+	}
+	// A client who has a hundred of them does not send each bill to a hundred people.
+	var dump strings.Builder
+	dump.WriteString("CREATE TABLE `tblclients` (`id` int, `email` text);\nINSERT INTO `tblclients` VALUES (1,'john@shoes.example');\nCREATE TABLE `tblcontacts` (`userid` int, `email` text, `invoiceemails` int);\n")
+	for i := range 100 {
+		fmt.Fprintf(&dump, "INSERT INTO `tblcontacts` VALUES (1,'%d@shoes.example',1),(1,'%d@shoes.example',1),(1,'no@shoes.example',0),(1,'',1);\n", i, i)
+	}
+	many, err := whmcs.ReadBook(strings.NewReader(dump.String()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := many.Clients[1].Copies; !slices.Equal(got, []string{"0@shoes.example", "1@shoes.example", "2@shoes.example", "3@shoes.example", "4@shoes.example"}) {
+		t.Errorf("a hundred contacts: %v", got)
+	}
+}
+
 // TestDamagedBook damages dumps by chance, and works out all sums: that must end soon, without a
 // panic, whatever comes of it.
 func TestDamagedBook(t *testing.T) {

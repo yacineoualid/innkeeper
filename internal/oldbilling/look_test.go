@@ -38,12 +38,12 @@ func readHost(t testing.TB, h *whmcstest.Host) (*whmcs.Book, *whmcs.Findings) {
 // hereAs is an Innkeeper that has a project for each service and each domain at a registrar, and takes the taxes that
 // WHMCS takes: 19 percent in Germany, 20 in France, and none elsewhere.
 func hereAs(h *whmcstest.Host) Here {
-	out := Here{Domains: map[string]uuid.UUID{}, Accounts: map[string]bool{}, Endings: map[string]bool{"com": true, "de": true, "net": true}, Lead: 14}
+	out := Here{Domains: map[string]uuid.UUID{}, Accounts: map[string]time.Time{}, Endings: map[string]bool{"com": true, "de": true, "net": true}, Lead: 14}
 	for _, s := range h.Services {
 		out.Projects = append(out.Projects, Project{ID: uuid.New(), Name: s.User, Domains: []string{s.Domain}})
 	}
 	for _, d := range h.Domains {
-		out.Accounts[d.Name] = true
+		out.Accounts[d.Name] = time.Time{}
 	}
 	for _, p := range h.Products {
 		if p.Module != "" {
@@ -74,9 +74,9 @@ func TestBothSums(t *testing.T) {
 		only  []Reason
 	}{
 		// We round for the bill, too. So nothing is left but the end of months, and a cent where bills are bundled otherwise.
-		"for the bill":        {whmcstest.Rules{Lead: 14, DomainLead: 14, TaxDomains: true, TaxItems: true}, []Reason{ReasonDays, ReasonCents}},
-		"in it, for the bill": {whmcstest.Rules{Lead: 14, DomainLead: 14, Inclusive: true, TaxDomains: true, TaxItems: true}, []Reason{ReasonDays, ReasonCents}},
-		"for the line":        {whmcstest.Rules{Lead: 14, DomainLead: 14, PerLine: true, TaxDomains: true, TaxItems: true, Continuous: true}, []Reason{ReasonDays, ReasonCents}},
+		"for the bill":        {whmcstest.Rules{Lead: 14, DomainLead: 14, TaxDomains: true, TaxItems: true}, []Reason{ReasonYears, ReasonDays, ReasonCents}},
+		"in it, for the bill": {whmcstest.Rules{Lead: 14, DomainLead: 14, Inclusive: true, TaxDomains: true, TaxItems: true}, []Reason{ReasonYears, ReasonDays, ReasonCents}},
+		"for the line":        {whmcstest.Rules{Lead: 14, DomainLead: 14, PerLine: true, TaxDomains: true, TaxItems: true, Continuous: true}, []Reason{ReasonYears, ReasonDays, ReasonCents}},
 	} {
 		h := hostWith(11, 300, c.rules)
 		h.Taxes = h.Taxes[:2]
@@ -120,6 +120,14 @@ func TestBothSums(t *testing.T) {
 					t.Errorf("%s: client %d differs by %s, and that is no rounding", name, x.Number, a)
 				}
 			}
+			for _, y := range x.Things {
+				if y.What != "item" && y.Since.IsZero() {
+					t.Errorf("%s: nobody knows since when client %d has %s", name, x.Number, y.Name)
+				}
+			}
+			if several := slices.ContainsFunc(x.Things, func(y *Thing) bool { return y.years > 1 && y.Word != Behind }); x.By[ReasonYears] != 0 && !several {
+				t.Errorf("%s: client %d differs by domains of several years, and has none", name, x.Number)
+			}
 			if x.Here-x.Sum.Year != by {
 				t.Errorf("%s: client %d is billed %s here and %s there, and the reasons make %s: %v", name, x.Number, x.Here, x.Sum.Year, by, x.By)
 			}
@@ -155,7 +163,7 @@ func small() (*whmcs.Book, *whmcs.Findings) {
 	b := &whmcs.Book{
 		Day: today, Settings: map[string]string{"TaxEnabled": "on", "TaxDomains": "on"}, Currencies: map[int64]whmcs.Currency{1: {Code: "EUR"}, 2: {Code: "JPY"}, 3: {Code: "XXY"}},
 		Taxes:    []whmcs.TaxRule{{Level: 1, Country: "DE", Rate: 19_000}},
-		Clients:  map[int64]*whmcs.Client{1: {ID: 1, First: "John", Last: "Smith", Email: "John@shoes.example", Status: "Active", Country: "DE", Currency: 1}},
+		Clients:  map[int64]*whmcs.Client{1: {ID: 1, First: "John", Last: "Smith", Email: "John@shoes.example", Status: "Active", Address1: "Hauptstraße 1", City: "Berlin", Country: "DE", Currency: 1}},
 		Products: map[int64]*whmcs.Product{1: {ID: 1, Name: "Small", Kind: "hostingaccount", Module: "cpanel", Plan: "starter", Taxed: true}, 2: {ID: 2, Name: "Help", Kind: "other", Taxed: true}, 3: {ID: 3, Name: "Many", Kind: "reselleraccount", Module: "cpanel", Taxed: true}},
 		Services: []*whmcs.Service{{ID: 7, Client: 1, Product: 1, Domain: "shoes.example", User: "shoes", Status: "Active", Cycle: "Monthly", Amount: 100_000, NextDue: next}},
 		Invoices: map[int64]*whmcs.Invoice{},
@@ -277,7 +285,7 @@ func TestWhatBecomes(t *testing.T) {
 		}, "comes: They become a new customer.; service changed: WHMCS does not bill it. Here it is billed from 1 February 2027 on.; addon changed: WHMCS does not bill it. Here it is billed from 1 February 2027 on.; (addon Backup comes: It becomes a new product that is something else than hosting.)", "154.70"},
 
 		"a domain": {func(b *whmcs.Book, h *Here, _ *Answers) {
-			b.Services, h.Accounts["shoes.example"] = nil, true
+			b.Services, h.Accounts["shoes.example"] = nil, time.Time{}
 			b.Domains = domain(next)
 		}, "comes: They become a new customer.; domain comes: ", "17.85"},
 		"a domain elsewhere": {func(b *whmcs.Book, _ *Here, _ *Answers) { b.Services, b.Domains = nil, domain(next) }, "comes: They become a new customer.; domain decide: It is in no account at a registrar that is connected here: it is at enom.", "17.85"},
@@ -285,7 +293,7 @@ func TestWhatBecomes(t *testing.T) {
 			b.Services, b.Domains, a.Things = nil, domain(next), map[string]ThingAnswer{"domain:4": {Behind: true}}
 		}, "behind: They have nothing, owe nothing, and have no credit.; domain behind: It stays where it is, and they pay for it elsewhere.", "0.00"},
 		"an ending without a price": {func(b *whmcs.Book, h *Here, _ *Answers) {
-			b.Services, h.Accounts["shoes.example"], h.Endings = nil, true, nil
+			b.Services, h.Accounts["shoes.example"], h.Endings = nil, time.Time{}, nil
 			b.Domains = domain(next)
 		}, "comes: They become a new customer.; domain decide: Nothing that ends with .example is sold here. Give it a price first.", "17.85"},
 		"a domain that they have here": {func(b *whmcs.Book, h *Here, _ *Answers) {
@@ -297,19 +305,19 @@ func TestWhatBecomes(t *testing.T) {
 			b.Domains = domain(next)
 		}, "comes: They become a new customer.; domain decide: Another customer has it here.", "17.85"},
 		"a domain on its way": {func(b *whmcs.Book, h *Here, _ *Answers) {
-			b.Services, h.Accounts["shoes.example"], b.Domains = nil, true, domain(next)
+			b.Services, h.Accounts["shoes.example"], b.Domains = nil, time.Time{}, domain(next)
 			b.Domains[0].Status = "Pending Transfer"
 		}, "comes: They become a new customer.; domain decide: It is not theirs yet, or not any more: WHMCS says Pending Transfer.", "0.00"},
 		"a domain that ends": {func(b *whmcs.Book, h *Here, _ *Answers) {
-			b.Services, h.Accounts["shoes.example"], b.Domains = nil, true, domain(next)
+			b.Services, h.Accounts["shoes.example"], b.Domains = nil, time.Time{}, domain(next)
 			b.Domains[0].Leave = true
 		}, "comes: They become a new customer.; domain changed: It ends when its year is over, as they do not renew it.", "0.00"},
 		"a domain that is not billed": {func(b *whmcs.Book, h *Here, _ *Answers) {
-			b.Services, h.Accounts["shoes.example"], b.Domains = nil, true, domain(time.Time{})
+			b.Services, h.Accounts["shoes.example"], b.Domains = nil, time.Time{}, domain(time.Time{})
 			b.Domains[0].Expires = next
 		}, "comes: They become a new customer.; domain changed: WHMCS does not bill it: it has no next due date. Here it is billed again before its year is over.", "17.85"},
 		"a domain that ran out": {func(b *whmcs.Book, h *Here, _ *Answers) {
-			b.Services, h.Accounts["shoes.example"], b.Domains = nil, true, domain(time.Time{})
+			b.Services, h.Accounts["shoes.example"], b.Domains = nil, time.Time{}, domain(time.Time{})
 			b.Domains[0].Expires = today.AddDate(0, 0, -1)
 		}, "comes: They become a new customer.; domain decide: WHMCS does not bill it, and its year seems to be over.", "0.00"},
 
@@ -325,15 +333,59 @@ func TestWhatBecomes(t *testing.T) {
 		"work that waits": {func(b *whmcs.Book, _ *Here, _ *Answers) {
 			b.Services, b.Items = nil, []*whmcs.Item{{ID: 5, Client: 1, Text: "Work", Amount: 500_000}}
 		}, "comes: They become a new customer.; item decide: WHMCS does not bill it: it waits for somebody to bill it. Bill it there, or delete it.; (item Billable items comes: It becomes a new product that is something else than hosting.)", "0.00"},
-		"less than nothing": {func(b *whmcs.Book, _ *Here, _ *Answers) { b.Services[0].Amount = -100 }, "comes: They become a new customer.; service decide: Its price is an amount below zero.", "0.00"},
-		"half a yen":        {func(b *whmcs.Book, _ *Here, _ *Answers) { b.Clients[1].Currency, b.Services[0].Amount = 2, 1_005_000 }, "comes: They become a new customer.; service decide: Its price is an amount that JPY does not have.", "0.00"},
-		"whole yen":         {func(b *whmcs.Book, _ *Here, _ *Answers) { b.Clients[1].Currency, b.Services[0].Amount = 2, 1_000_000 }, "comes: They become a new customer.; service comes: It goes with the project shoes.", "1428.00"},
+		"less than nothing":      {func(b *whmcs.Book, _ *Here, _ *Answers) { b.Services[0].Amount = -100 }, "comes: They become a new customer.; service decide: Its price is an amount below zero.", "0.00"},
+		"half a yen":             {func(b *whmcs.Book, _ *Here, _ *Answers) { b.Clients[1].Currency, b.Services[0].Amount = 2, 1_005_000 }, "comes: They become a new customer.; service decide: Its price is an amount that JPY does not have.", "0.00"},
+		"no street":              {func(b *whmcs.Book, _ *Here, _ *Answers) { b.Clients[1].Address1 = "" }, "decide: No bill can be written to them, as the street is missing. Complete their address in WHMCS.; service comes: It goes with the project shoes.", "142.80"},
+		"no city":                {func(b *whmcs.Book, _ *Here, _ *Answers) { b.Clients[1].City = "" }, "decide: No bill can be written to them, as the city is missing. Complete their address in WHMCS.; service comes: It goes with the project shoes.", "142.80"},
+		"a country that is none": {func(b *whmcs.Book, _ *Here, _ *Answers) { b.Clients[1].Country = "GERMANY" }, "decide: No bill can be written to them, as the country is missing. Complete their address in WHMCS.; service comes: It goes with the project shoes.", "142.80"},
+		"no street, and nothing to pay": {func(b *whmcs.Book, _ *Here, _ *Answers) {
+			b.Clients[1].Address1, b.Services[0].Amount, b.Services[0].Cycle = "", 0, "Free Account"
+		}, "comes: They become a new customer.; service comes: It costs nothing, and gets no bill.", "0.00"},
+		"no street, and here already": {func(b *whmcs.Book, h *Here, _ *Answers) { b.Clients[1].Address1, h.Clients["1"] = "", id(1) }, "comes: They are John, who is here. The module for WHMCS made them.; service comes: It goes with the project shoes.", "142.80"},
+		"an addon like an extra": {func(b *whmcs.Book, h *Here, _ *Answers) {
+			b.Addons = []*whmcs.Addon{{ID: 3, Client: 1, Service: 7, Name: "Backup", Status: "Active", Cycle: "Monthly", Amount: 10_000, NextDue: next}}
+			h.Products = []Product{{ID: id(21), Name: "Backup", Kind: "extra"}}
+		}, "comes: They become a new customer.; service comes: It goes with the project shoes.; addon comes: ; (addon Backup comes: It becomes a new product that is something else than hosting.)", "157.08"},
+		"a product for resellers here": {func(b *whmcs.Book, h *Here, _ *Answers) {
+			b.Services[0].Product = 3
+			h.Products = []Product{{ID: id(20), Name: "MANY", Kind: "hosting"}, {ID: id(21), Name: "Many", Kind: "reselling"}}
+		}, "comes: They become a new customer.; service comes: It goes with the project shoes.; (product Many comes: It becomes Many, which is here.)", "142.80"},
+		"an answer that does not suit": {func(_ *whmcs.Book, h *Here, a *Answers) {
+			h.Products = []Product{{ID: id(21), Name: "Backup", Kind: "extra"}}
+			a.Products = map[string]ProductAnswer{"1": {Product: ptr(21)}}
+		}, "comes: They become a new customer.; service comes: It goes with the project shoes.", "142.80"},
+		"a plan for what is no hosting": {func(b *whmcs.Book, h *Here, a *Answers) {
+			b.Services[0].Product, h.Projects, a.Products = 2, nil, map[string]ProductAnswer{"2": {Plan: ptr(11)}}
+		}, "comes: They become a new customer.; service comes: ; (product Help comes: It becomes a new product that is something else than hosting.)", "142.80"},
+		"no street, and owes something": {func(b *whmcs.Book, _ *Here, _ *Answers) {
+			b.Services, b.Clients[1].Address1 = nil, ""
+			b.Invoices[1] = &whmcs.Invoice{ID: 1, Client: 1, Status: "Unpaid", Total: 100}
+		}, "decide: No bill can be written to them, as the street is missing. Complete their address in WHMCS.", "0.00"},
+		// The registrar knows better than WHMCS when its year ends: too late for a bill in the next twelve months.
+		"a domain that is not billed, of the registrar's year": {func(b *whmcs.Book, h *Here, _ *Answers) {
+			b.Services, b.Domains, h.Accounts["shoes.example"] = nil, domain(time.Time{}), next.AddDate(2, 0, 0)
+			b.Domains[0].Expires = next
+		}, "comes: They become a new customer.; domain changed: WHMCS does not bill it: it has no next due date. Here it is billed again before its year is over.", "0.00"},
+		"a domain for two years": {func(b *whmcs.Book, h *Here, _ *Answers) {
+			b.Services, b.Domains, h.Accounts["shoes.example"] = nil, domain(next), next
+			b.Domains[0].Years, b.Domains[0].Amount = 2, 250_100
+		}, "comes: They become a new customer.; domain changed: Here it is billed each year, for its part of the price.", "14.89"},
+		"a domain that was not renewed there": {func(b *whmcs.Book, h *Here, _ *Answers) {
+			b.Services, b.Domains, h.Accounts["shoes.example"] = nil, domain(next.AddDate(1, 0, 0)), next
+		}, "comes: They become a new customer.; domain decide: They have paid until 5 January 2028, and at the registrar it ends on 5 January 2027. Renew it there first.", "0.00"},
+		"a domain that was renewed for longer": {func(b *whmcs.Book, h *Here, _ *Answers) {
+			b.Services, b.Domains, h.Accounts["shoes.example"] = nil, domain(next), next.AddDate(2, 0, 0)
+		}, "comes: They become a new customer.; domain comes: They have paid until 5 January 2027, and at the registrar it goes on until 5 January 2029.", "17.85"},
+		"a domain with some days between": {func(b *whmcs.Book, h *Here, _ *Answers) {
+			b.Services, b.Domains, h.Accounts["shoes.example"] = nil, domain(next), next.AddDate(0, 0, -60)
+		}, "comes: They become a new customer.; domain comes: ", "17.85"},
+		"whole yen": {func(b *whmcs.Book, _ *Here, _ *Answers) { b.Clients[1].Currency, b.Services[0].Amount = 2, 1_000_000 }, "comes: They become a new customer.; service comes: It goes with the project shoes.", "1428.00"},
 	} {
 		b, f := small()
 		h := Here{
 			Customers: []Customer{{ID: id(1), Name: "John"}, {ID: id(2), Name: "Mary"}}, Plans: []Plan{{ID: id(11), Name: "Starter"}, {ID: id(12), Name: "Large"}},
 			Projects: []Project{{ID: id(31), Name: "shoes", Domains: []string{"shoes.example"}}},
-			Clients:  map[string]uuid.UUID{}, Services: map[string]uuid.UUID{}, Domains: map[string]uuid.UUID{}, Accounts: map[string]bool{}, Endings: map[string]bool{"example": true}, Tax: german, Lead: 14,
+			Clients:  map[string]uuid.UUID{}, Services: map[string]uuid.UUID{}, Domains: map[string]uuid.UUID{}, Accounts: map[string]time.Time{}, Endings: map[string]bool{"example": true}, Tax: german, Lead: 14,
 		}
 		a := Answers{}
 		c.change(b, &h, &a)
@@ -424,6 +476,11 @@ func TestWhyTheyDiffer(t *testing.T) {
 		"the end of January": {func(b *whmcs.Book, _ *Answers) {
 			b.Day, b.Services[0].NextDue = time.Date(2027, 1, 31, 0, 0, 0, 0, time.UTC), time.Date(2027, 1, 31, 0, 0, 0, 0, time.UTC)
 		}, map[Reason]string{ReasonDays: "11.90"}, tax.Decision{Rate: 1900}},
+		// For two years it is 30.00 there, and here 15.00 for the first one.
+		"two years": {func(b *whmcs.Book, _ *Answers) {
+			b.Domains = domain(b.Services[0].NextDue)
+			b.Domains[0].Years, b.Domains[0].Amount, b.Services = 2, 300_000, nil
+		}, map[Reason]string{ReasonYears: "-17.85"}, tax.Decision{Rate: 1900}},
 		"cents": {func(b *whmcs.Book, _ *Answers) {
 			b.Services[0].Amount = 100_200
 			b.Services[0].Cycle = "Annually"

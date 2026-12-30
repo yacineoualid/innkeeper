@@ -71,6 +71,7 @@ Where the two differ, the reasons are listed, with what each makes, and a button
 |---|---|
 | **Another tax** | WHMCS takes another tax than Innkeeper would, or none. One of the two is right. Often a product is not marked as taxed there. Or WHMCS does not know a rule that holds for a customer abroad: [Taxes](taxes.md) |
 | **The end of a month** | Whoever began on 31 January renews on 3 March there, and on 28 February here |
+| **Billed each year** | A domain that WHMCS bills for two or three years at a time is billed each year here, for its part of the price. A registrar renews it for one year |
 | **Rounding** | WHMCS may round the tax of each line, and Innkeeper rounds that of the whole bill |
 | **Left out** | What stays behind, or has a cycle that Innkeeper does not have, such as every two weeks |
 | **Billed again** | What WHMCS does not bill any more, and you have said from when on Innkeeper does |
@@ -83,7 +84,8 @@ Where the two differ, the reasons are listed, with what each makes, and a button
 - **What you sell there**: each product becomes a new one here with one of your [plans](plans.md), one that you sell already, or nothing. Innkeeper proposes the plan with the name of cPanel's package, or the one that it was made into when you [moved the server](moving-a-server.md). You decide once for each product, and everybody keeps their own price.
 - **Clients** are new customers here, unless they are here already. Innkeeper knows them by the [module for WHMCS](whmcs.md), or by the email address of their owner. You can say otherwise for each. Whoever has nothing, owes nothing and has no credit stays behind, unless you want all.
 - **A service goes with its project.** Innkeeper finds that by the module, or by its user name and domain. If there is none, its server has not been moved yet, or it is a service that never had one: then say so.
-- **A domain** has to be in an account at a registrar that you have [connected here](selling-domains.md), and its ending needs a price. Otherwise it stays where it is.
+- **A domain** has to be in an account at a registrar that you have [connected here](selling-domains.md), and its ending needs a price. Otherwise it stays where it is. If somebody has paid for longer than it is registered, renew it at the registrar first: WHMCS has taken the money, and nobody has bought the year.
+- **An address without a street, city or country** gets no bill here. Complete it in WHMCS.
 - **What WHMCS does not bill any more** needs a day from which it is billed here, or costs nothing.
 - **Orders that nobody has accepted** are accepted or refused in WHMCS.
 

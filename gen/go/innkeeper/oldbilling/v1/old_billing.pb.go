@@ -99,6 +99,8 @@ const (
 	OldReason_OLD_REASON_ASKED OldReason = 5
 	// Taxes are rounded in another way.
 	OldReason_OLD_REASON_CENTS OldReason = 6
+	// A domain that is billed for several years at a time there, and each year here.
+	OldReason_OLD_REASON_YEARS OldReason = 7
 )
 
 // Enum value maps for OldReason.
@@ -111,6 +113,7 @@ var (
 		4: "OLD_REASON_TAX",
 		5: "OLD_REASON_ASKED",
 		6: "OLD_REASON_CENTS",
+		7: "OLD_REASON_YEARS",
 	}
 	OldReason_value = map[string]int32{
 		"OLD_REASON_UNSPECIFIED": 0,
@@ -120,6 +123,7 @@ var (
 		"OLD_REASON_TAX":         4,
 		"OLD_REASON_ASKED":       5,
 		"OLD_REASON_CENTS":       6,
+		"OLD_REASON_YEARS":       7,
 	}
 )
 
@@ -154,10 +158,14 @@ type OldChoiceKind int32
 
 const (
 	OldChoiceKind_OLD_CHOICE_KIND_UNSPECIFIED OldChoiceKind = 0
-	OldChoiceKind_OLD_CHOICE_KIND_PRODUCT     OldChoiceKind = 1
-	OldChoiceKind_OLD_CHOICE_KIND_PLAN        OldChoiceKind = 2
+	// A product that is something else than hosting.
+	OldChoiceKind_OLD_CHOICE_KIND_PRODUCT OldChoiceKind = 1
+	OldChoiceKind_OLD_CHOICE_KIND_PLAN    OldChoiceKind = 2
 	// A plan for resellers.
 	OldChoiceKind_OLD_CHOICE_KIND_RESELLER_PLAN OldChoiceKind = 3
+	// A product with a plan, and one with a plan for resellers.
+	OldChoiceKind_OLD_CHOICE_KIND_HOSTING   OldChoiceKind = 4
+	OldChoiceKind_OLD_CHOICE_KIND_RESELLING OldChoiceKind = 5
 )
 
 // Enum value maps for OldChoiceKind.
@@ -167,12 +175,16 @@ var (
 		1: "OLD_CHOICE_KIND_PRODUCT",
 		2: "OLD_CHOICE_KIND_PLAN",
 		3: "OLD_CHOICE_KIND_RESELLER_PLAN",
+		4: "OLD_CHOICE_KIND_HOSTING",
+		5: "OLD_CHOICE_KIND_RESELLING",
 	}
 	OldChoiceKind_value = map[string]int32{
 		"OLD_CHOICE_KIND_UNSPECIFIED":   0,
 		"OLD_CHOICE_KIND_PRODUCT":       1,
 		"OLD_CHOICE_KIND_PLAN":          2,
 		"OLD_CHOICE_KIND_RESELLER_PLAN": 3,
+		"OLD_CHOICE_KIND_HOSTING":       4,
+		"OLD_CHOICE_KIND_RESELLING":     5,
 	}
 )
 
@@ -4186,7 +4198,7 @@ const file_innkeeper_oldbilling_v1_old_billing_proto_rawDesc = "" +
 	"\x0eOLD_WORD_COMES\x10\x01\x12\x14\n" +
 	"\x10OLD_WORD_CHANGED\x10\x02\x12\x13\n" +
 	"\x0fOLD_WORD_BEHIND\x10\x03\x12\x13\n" +
-	"\x0fOLD_WORD_DECIDE\x10\x04*\xa7\x01\n" +
+	"\x0fOLD_WORD_DECIDE\x10\x04*\xbd\x01\n" +
 	"\tOldReason\x12\x1a\n" +
 	"\x16OLD_REASON_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fOLD_REASON_LEFT\x10\x01\x12\x14\n" +
@@ -4194,12 +4206,15 @@ const file_innkeeper_oldbilling_v1_old_billing_proto_rawDesc = "" +
 	"\x0fOLD_REASON_DAYS\x10\x03\x12\x12\n" +
 	"\x0eOLD_REASON_TAX\x10\x04\x12\x14\n" +
 	"\x10OLD_REASON_ASKED\x10\x05\x12\x14\n" +
-	"\x10OLD_REASON_CENTS\x10\x06*\x8a\x01\n" +
+	"\x10OLD_REASON_CENTS\x10\x06\x12\x14\n" +
+	"\x10OLD_REASON_YEARS\x10\a*\xc6\x01\n" +
 	"\rOldChoiceKind\x12\x1f\n" +
 	"\x1bOLD_CHOICE_KIND_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17OLD_CHOICE_KIND_PRODUCT\x10\x01\x12\x18\n" +
 	"\x14OLD_CHOICE_KIND_PLAN\x10\x02\x12!\n" +
-	"\x1dOLD_CHOICE_KIND_RESELLER_PLAN\x10\x03*\x88\x01\n" +
+	"\x1dOLD_CHOICE_KIND_RESELLER_PLAN\x10\x03\x12\x1b\n" +
+	"\x17OLD_CHOICE_KIND_HOSTING\x10\x04\x12\x1d\n" +
+	"\x19OLD_CHOICE_KIND_RESELLING\x10\x05*\x88\x01\n" +
 	"\x0eOldProductKind\x12 \n" +
 	"\x1cOLD_PRODUCT_KIND_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18OLD_PRODUCT_KIND_PRODUCT\x10\x01\x12\x1a\n" +

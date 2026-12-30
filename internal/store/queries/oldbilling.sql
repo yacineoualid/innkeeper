@@ -77,7 +77,7 @@ SELECT name, customer_id FROM domains WHERE state NOT IN ('lost', 'ended');
 
 -- name: OldBillingUnsold :many
 -- Domains in an account at a registrar that nobody has here.
-SELECT u.name FROM unsold_domains u JOIN registrars r ON r.id = u.registrar_id WHERE r.seller_id = $1 AND r.disconnected_at IS NULL AND NOT u.own;
+SELECT u.name, u.ends_at FROM unsold_domains u JOIN registrars r ON r.id = u.registrar_id WHERE r.seller_id = $1 AND r.disconnected_at IS NULL AND NOT u.own;
 
 -- name: OldBillingEndings :many
 SELECT e.name FROM domain_endings e JOIN products p ON p.id = e.product_id WHERE p.seller_id = $1 AND p.shelf <> 'retired';
