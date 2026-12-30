@@ -2,7 +2,7 @@
 
 Maps every group in the [feature inventory](01-feature-inventory-whm-cpanel-whmcs.md) to the Innkeeper module (section of the [development plan](02-development-plan.md)) and the milestone in which it ships.
 
-**Milestones** (plan §11): P0 Foundations · P1 Personal server (v0.1) · P2 Shared hosting on one server (v0.2) · P3 Commerce and support (v0.3) · P4 Migration and resellers (v0.4) · P5 Cluster and live migration (v0.5) · P6 DevOps (v0.6) · P7 Hardening and 1.0 · Post = after 1.0.
+**Milestones** (plan §11): P0 Foundations · P1 Personal server (v0.1) · P2 Shared hosting on one server (v0.2) · P3 Commerce and support (v0.3) · P4 Migration and resellers (v0.4) · P6 DevOps (v0.5) · P5 Cluster and live migration (v0.6) · P7 Hardening and 1.0 · Post = after 1.0.
 
 **Status words**: *Match* (same capability), *Better* (same capability, redesigned or extended), *Replaced* (a different mechanism covers the need), *Dropped* (deliberately not rebuilt), *Plugin* (through the plugin SDK).
 
@@ -58,7 +58,7 @@ Maps every group in the [feature inventory](01-feature-inventory-whm-cpanel-whmc
 | ID | Group | Innkeeper module | Milestone | Status and notes |
 |---|---|---|---|---|
 | WHMCS-1 | Clients, users and contacts | §7.1 Identity, §7.16 wallet | P0–P3 | *Better*: passkeys, one identity, resource-scoped roles |
-| WHMCS-2 | Products, services and catalogue | §7.16 Commerce | P3 (metered usage P6, reseller plans P4) | *Better*: one renewal date for all, plans changed at once with days counted. Free trials: once the shop has shown what they attract. VPS and dedicated server products: provisioning *Plugin* (Post) |
+| WHMCS-2 | Products, services and catalogue | §7.16 Commerce | P3 (metered usage once a host asks, reseller plans P4) | *Better*: one renewal date for all, plans changed at once with days counted. Free trials: once the shop has shown what they attract. VPS and dedicated server products: provisioning *Plugin* (Post) |
 | WHMCS-3 | Ordering and cart | §7.16 Storefront and checkout | P3 (checkout in other pages, abandoned carts P7) | *Better*: one-page checkout, wallets, passkey sign-up, links to a product |
 | WHMCS-4 | Provisioning and servers | §7.2 Cluster (own nodes), provisioning plugins | P3 (one server), P5 (server groups → placement) | *Replaced*: Innkeeper provisions its own nodes natively. For hosts who move slowly, [a module](admin/whmcs.md) lets WHMCS make, suspend and end projects here (P4, [D4](p4-plan.md#decisions)) |
 | WHMCS-5 | MarketConnect | Partner service plugins | P7 (certificates), Post | *Plugin* |

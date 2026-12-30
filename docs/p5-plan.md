@@ -42,7 +42,7 @@ What is tied to one server: databases, mailboxes and apps are only reached from 
 | D8 | **Who decides that a project moves?** (a) Innkeeper proposes, and a person clicks. By itself it moves one only if a customer buys a plan that lives on other servers, and at night. (b) It evens out by itself. | **(a)**. A move that nobody asked for, and that goes wrong, costs more trust than a server that is a little fuller. Once hundreds have gone well at real hosts, (b) is a small step. |
 | D9 | **May customers choose the place?** (a) Yes, if the host gives places a name, such as *Germany* and *USA*. Nothing goes to another place unless they ask. (b) Only the staff knows of places. | **(a)**. For many it is the first question, for their visitors or for the law. It costs a line in the shop. |
 
-Releases are as before: `v0.5.0-alpha.1` and so on, after each slice.
+Releases are as before: `v0.6.0-alpha.1` and so on, after each slice. ([P6](p6-plan.md#decisions) comes first, and is `v0.5`.)
 
 ## The slices
 
@@ -141,11 +141,11 @@ Enhance [has this](https://enhance.com/docs/server-management/disaster-recovery.
 - The numbers stay in PostgreSQL. By what [ADR-0029](adr/0029-monitoring-firewall-and-guard.md) measured, 2,000 projects with two sites each need about 6.4 GB. VictoriaMetrics, which was planned for now, comes when that is not enough.
 - Updates can begin with one group of servers, and go on to the next after some days.
 
-### 13. The exit check, and v0.5 (M)
+### 13. The exit check, and v0.6 (M)
 
 - For each change that touches it: three small servers on one of GitHub's machines, with moves back and forth, and one of the three switched off.
 - **Before the release: five rented servers for a day**, with 2,000 made-up projects. A hundred moves in a row under load, without a failed request. One server is switched off, and its projects are back.
-- What it finds is mended before `v0.5.0`. The guide says how to go from one server to two, and to five.
+- What it finds is mended before `v0.6.0`. The guide says how to go from one server to two, and to five.
 
 *After this slice, a host can grow.*
 

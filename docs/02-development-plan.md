@@ -226,7 +226,7 @@ Multi-step business processes (order → payment → provision → welcome email
 | **mail-out** | Postfix submission and relay with outbound IP pools | Add relays; per-account and per-IP reputation |
 | **dns** | PowerDNS Authoritative | Two or more nodes (ns1, ns2…), optional external secondaries |
 | **backup** | Backup repository server (restic REST server) or a gateway to object storage | Add nodes or use S3-compatible storage |
-| **build** | Rootless BuildKit, buildpacks, preview environment builds | Add runners; jobs are queued |
+| **build** | Builds alone, once a host has some that slow the sites down. Until then they run on the project's own server ([D3 of P6](p6-plan.md#decisions)) | Add runners; jobs are queued |
 | **gateway** | Access gateway: SSH/SFTP proxy that routes by username, FTP proxy, webmail | Add gateways behind the same hostnames |
 
 On a single server, every role runs on one node.
@@ -416,7 +416,7 @@ Each module lists what it must match from the [inventory](01-feature-inventory-w
   - *PHP apps*: WordPress, WooCommerce, Joomla, Drupal, PrestaShop, Laravel and Symfony skeletons, Nextcloud, Matomo, MediaWiki, Moodle and more.
   - *Container apps*: Ghost, n8n, Uptime Kuma, Plausible, Umami, Gitea, Metabase, Directus, Strapi and more.
   - Install, update (with a backup first), clone, delete, auto-update policies.
-- **WordPress manager** (replaces WP Toolkit), built on WP-CLI: inventory of all WordPress sites, core, plugin and theme updates with **smart updates** (update a staging clone, compare screenshots, then apply), staging and sync back, cloning, security hardening, maintenance mode, search and replace, debug toggles, vulnerability alerts from a public feed, magic login.
+- **WordPress manager** (replaces WP Toolkit), built on WP-CLI: inventory of all WordPress sites, core, plugin and theme updates with **smart updates** (update a copy, compare the pages, then apply), staging and sync back, cloning, security hardening, maintenance mode, search and replace, debug toggles, vulnerability alerts from the public CVE list ([D8 of P6](p6-plan.md#decisions)), magic login.
 
 ### 7.6 Git deployments and preview environments
 
@@ -424,8 +424,8 @@ Each module lists what it must match from the [inventory](01-feature-inventory-w
 
 **Design**
 
-- **Sources**: push to a built-in Git remote (`git push innkeeper main`), or connect **GitHub, GitLab, Bitbucket, Gitea or Forgejo** (app or OAuth integration with webhooks).
-- **Build**: on build nodes in rootless, isolated containers; auto-detection (PHP with Composer, Node.js, Python, Go, static site generators) or a Dockerfile; optional `innkeeper.yaml` for build, release and post-deploy commands, health checks and workers; build cache; live build logs.
+- **Sources**: push to a built-in Git remote (`git push innkeeper main`), or connect **GitHub** (an app that each installation makes for itself), **GitLab, Gitea or Forgejo** (webhooks and a key that can only read). Others, such as Bitbucket, by the first way ([D5 of P6](p6-plan.md#decisions)).
+- **Build**: on the project's own server, in its cage and within its limits, with the programs for each kind of app; auto-detection (PHP with Composer, Node.js, Python, Go, static site generators) or a Dockerfile, with Podman; optional `innkeeper.yaml` for build, release and post-deploy commands, health checks and workers; build cache; live build logs.
 - **Deploy** without downtime:
   - PHP and static sites: atomic release directories and a symlink switch, shared persistent folders (for example `uploads/`), release hooks.
   - Apps and containers: start the new version, pass its health check, switch traffic at the edge, drain the old one.
@@ -587,7 +587,7 @@ sequenceDiagram
 
 - Product types: hosting plan, reseller plan, domain, add-on, SSL or partner service (plugin), VPS or dedicated server (provisioning plugin, for example Proxmox), software licence, usage-based app hosting, generic or manual product.
 - Prices per currency and billing cycle, setup fees, **free trials**, configurable options and add-ons, bundles, stock, visibility rules (hidden, invite-only, retired), upgrade and downgrade paths.
-- **Usage-based billing**: agents emit meter events (bandwidth, storage, build minutes, CPU hours for apps, preview environments); they are aggregated, rated against price tiers and included in invoices; caps and alerts prevent bill shock.
+- **Usage-based billing**, once a host asks for it ([D9 of P6](p6-plan.md#decisions)): agents emit meter events (bandwidth, storage, build minutes, CPU hours for apps, preview environments); they are aggregated, rated against price tiers and included in invoices; caps and alerts prevent bill shock.
 
 **Storefront and checkout**
 
@@ -969,7 +969,7 @@ The order is chosen for two people:
 
 1. a **personal server** release first, because developers are the widest audience and give fast feedback;
 2. then **shared hosting**, **commerce**, and **migration from cPanel and WHMCS** (the main reason hosts would switch);
-3. then **clusters** and **DevOps** features.
+3. then **DevOps** features and **clusters**. P6 comes before P5 since 2026-12-30, as everybody begins with one server ([D1 of P6](p6-plan.md#decisions)).
 
 | Milestone | Estimate | Release | Goal |
 |---|---|---|---|
@@ -978,8 +978,8 @@ The order is chosen for two people:
 | **P2 · Shared hosting on one server** | 4 months | v0.2 | Isolated accounts, Customer panel, email, DNS, AI copilot |
 | **P3 · Commerce and support** | 5 months | v0.3 beta | Sell and support hosting from one server |
 | **P4 · Migration and resellers** | 3 months | v0.4 | Move from cPanel/WHM and WHMCS |
-| **P5 · Cluster and live migration** | 5 months | v0.5 | Many servers, decoupled roles, balancing |
-| **P6 · DevOps** | 3 months | v0.6 | Git deploys, preview environments, multi-tenant containers |
+| **P6 · DevOps** | 3 months | v0.5 | Copies and tried updates for WordPress, Git deploys, previews |
+| **P5 · Cluster and live migration** | 5 months | v0.6 | Many servers, balancing, live moves |
 | **P7 · Hardening and 1.0** | 3 months | **v1.0** | Security audit, scale tests, documentation |
 
 **Total: about 29 months (around 2.5 years) to 1.0.** Writing code is not the bottleneck; the owner's review time and testing on real servers are. The estimates assume a steady amount of review time every week. If contributors join or donations allow hiring, P5 to P7 can partly run in parallel.
@@ -1048,9 +1048,20 @@ In slices, with what comes later: [P4 plan](p4-plan.md). They are built. What is
 - A module that lets WHMCS make and end projects here, for hosts who move slowly ([D4](p4-plan.md#decisions)), and customers who bring their own site ([D9](p4-plan.md#decisions)).
 - **Exit**: 200 real cPanel accounts from volunteer hosts move with over 99% passing the automated comparison; one real WHMCS database (with permission) reconciles to the cent.
 
-**P5 · Cluster and live migration (v0.5)**
+**P6 · DevOps (v0.5)**
 
-In slices, with what comes later: [P5 plan](p5-plan.md).
+In slices, with what comes later: [P6 plan](p6-plan.md).
+
+- A copy of a WordPress site and the way back to the live one, updates that are tried on a copy first, and known holes in its plugins.
+- Releases that go live once they answer, without a gap, and can be taken back; from `git push`, GitHub, GitLab and Gitea/Forgejo; built on the project's own server.
+- Previews for proposed changes, as small projects of their own, with a word where the change was proposed; databases that are empty, or copies without names.
+- Containers from source, one copy of an image for all projects, and which registries may be used; Valkey per account; more languages and more apps in the catalogue.
+- Deploying by command, and with a key that can do only that.
+- **Exit**: a push to a branch produces a preview URL in under 2 minutes for reference Next.js, Laravel and Django apps, and merging removes it; an update that breaks a WordPress site is found on its copy, and never reaches the site.
+
+**P5 · Cluster and live migration (v0.6)**
+
+In slices, with what comes later: [P5 plan](p5-plan.md). It comes after P6 ([D1 of P6](p6-plan.md#decisions)), unless the first hosts come with several servers.
 
 - Servers that reach each other over connections of our own, groups of servers, and places that customers can choose.
 - A lost server: its projects come back on the others, from backups of every hour, which can be on a server of one's own.
@@ -1059,13 +1070,6 @@ In slices, with what comes later: [P5 plan](p5-plan.md).
 - Live migration with automatic rollback; plan upgrades that move accounts.
 - Profile available: **Commercial shared**.
 - **Exit**: a 5-node test cluster with 2,000 accounts; 100 live migrations in a row with no failed requests under load; if any non-control node is lost, its projects are back on the others, and no more than the last hour is missing ([D6 of P5](p5-plan.md#decisions)).
-
-**P6 · DevOps (v0.6)**
-
-- Build runners, Git integrations (GitHub, GitLab, Gitea/Forgejo), zero-downtime deploys, rollbacks, preview environments with database cloning and pull-request comments.
-- Multi-tenant container hardening (quotas, registry policies), Valkey per account; paying by use.
-- WordPress smart updates and staging, and known holes in its plugins.
-- **Exit**: a push to a branch produces a preview URL in under 2 minutes for reference Next.js, Laravel and Django apps, and merging removes it.
 
 **P7 · Hardening and 1.0**
 

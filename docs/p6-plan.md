@@ -1,6 +1,6 @@
 # P6 · From a change to a live site: the plan in slices
 
-**Status**: proposed. The nine decisions below are the owner's.
+**Status**: accepted. The owner took the recommendations D1 to D9 on 2026-12-30.
 
 Until now, whoever changes a site with Innkeeper changes the one that visitors see. An update to WordPress is tried on the live site, and put back if the first page breaks. An app is built where it runs, and stands still while it starts. P6 puts a place before that: a copy to try things on, a release that goes live only once it answers, and an address for each change that somebody proposes. The [development plan](02-development-plan.md#113-milestone-contents-and-exit-criteria) sets its scope and its exit:
 
@@ -32,9 +32,9 @@ What is missing: a second copy of a site that belongs to the first, a new versio
 
 ## Decisions
 
-| # | Question | Recommended |
+| # | Question | Decided as recommended |
 |---|---|---|
-| D1 | **P5 or P6 first**, once P2 to P4 are in `main`? (a) P6. (b) P5, as they are numbered. | **(a)**, unless the first hosts come with several servers. Everybody begins with one server, and P6 helps from the first day. P5 helps from the second server on. And a project that moves to another server (P5) has to take its copies and releases along. If they are there already, that is built once. Whichever is done first becomes `v0.5`. |
+| D1 | **P5 or P6 first**, once P2 to P4 are in `main`? (a) P6. (b) P5, as they are numbered. | **(a)**, unless the first hosts come with several servers. Everybody begins with one server, and P6 helps from the first day. P5 helps from the second server on. And a project that moves to another server (P5) has to take its copies and releases along. If they are there already, that is built once. So P6 becomes `v0.5`, and the rest of P5 `v0.6`. |
 | D2 | **What comes first in P6?** (a) WordPress: copies, updates that are tried, known holes. (b) Deploys and previews, as the development plan has it. | **(a)**. By [one count](https://colorlib.com/wp/wordpress-statistics/), 38% of all websites run on WordPress. Those who look after them pay for this today: the updates that are tried on a copy are, for one, [sold for each installation](https://docs.plesk.com/en/wptoolkit/admin-guide-to-wp-toolkit/smart-updates-for-wordpress/). It is also the smaller half, as most parts are there. |
 | D3 | **Where is an app built?** (a) On the project's own server, in its cage, with an allowance of memory for builds. (b) On servers that only build, as the development plan has it. (c) Elsewhere only, such as in GitHub's Actions. | **(a)**. It is fast enough ([measured](#how-long-a-build-takes)), and needs no second server. (b) can come once P5 is there and a host has builds that slow the others down. (c) works besides, for whoever wants it (slice 10). |
 | D4 | **With what?** (a) With the programs that we have already, by the kind of app: npm, Composer, pip. With Podman, if there is a `Dockerfile`. (b) Railpack or buildpacks, which find out by themselves and make an image. | **(a)**. An image of a whole system for each release takes long and fills the disk. [Railpack](https://railpack.com/getting-started) needs a service that its guide starts as a privileged container, and [buildpacks](https://buildpacks.io/docs/for-app-developers/how-to/special-cases/build-on-podman/) want Docker's socket or Podman's. Neither belongs on a server with many customers. What Innkeeper guesses, it shows, and a small file in the code can say it instead. |
@@ -44,7 +44,7 @@ What is missing: a second copy of a site that belongs to the first, a new versio
 | D8 | **How does Innkeeper know of holes in plugins?** (a) From the public CVE list. We make a small list for WordPress from it each day, and sign it as we do our releases. A host with a key of Wordfence's can add that. (b) From Wordfence, Patchstack or WPScan only. | **(a)**. Those three have the best lists, but do not let them be passed on, or want a contract ([why it waited](adr/0041-harmful-files-and-advice.md)). Patchstack and Wordfence also enter what they find into the CVE list, whose [licence](https://spdx.org/licenses/cve-tou.html) allows to copy it. It has the plugin and the versions in a form for programs. Some entries lack the plugin's short name, which we then have to look up. If we stopped making the list, each installation would still have the last one, and say how old it is. |
 | D9 | **Paying by use**, such as traffic or hours of an app, which the development plan has here. (a) Later, once a host asks for it. (b) Now. | **(a)**. It is the riskiest part for the least gain: it goes into bills and books, and nobody has asked. A host can sell more space or more apps [by the piece](admin/products-and-prices.md) since P3. What each project uses is shown already. |
 
-Releases are as before, with alphas after each slice.
+Releases are as before: `v0.5.0-alpha.1` and so on, after each slice.
 
 ### How long a build takes
 
@@ -133,7 +133,7 @@ Sizes as before: **S** is about one pull request, **M** two or three, **L** four
 - `ik deploy`, `ik logs`, `ik env` and `ik preview`, for customers, too. They sign in with their passkey in the browser.
 - **A key that can only deploy** one project, for whoever builds elsewhere. Finished files or an image are handed over, and the rest goes as in slice 4. An example for GitHub's Actions and one for GitLab's.
 
-### 11. The exit check, and the release (M)
+### 11. The exit check, and v0.5 (M)
 
 - A made-up GitHub and GitLab, which answer as their documentation says, on the checks' own machine. A push, a preview in under two minutes for each of the three apps, a merge, and all of it gone. Once by hand with the real ones.
 - A stranger's change that tries to read the live database, the server and the other previews.
@@ -142,9 +142,9 @@ Sizes as before: **S** is about one pull request, **M** two or three, **L** four
 
 *After this slice, both of P6's promises are kept.*
 
-## What this would change in the development plan
+## What this changed in the development plan
 
-| There | Here | Why |
+| Before | Now | Why |
 |---|---|---|
 | Servers that build | The project's own server | D3 |
 | Pictures of pages, compared | What is on them, compared | It is there since P4, and needs no browser on the server |
