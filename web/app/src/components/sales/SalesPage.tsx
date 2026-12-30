@@ -12,6 +12,7 @@ import { LatePage } from "../billing/LatePage.tsx";
 import { NumbersPage } from "../billing/NumbersPage.tsx";
 import { RenewalsPage } from "../billing/RenewalsPage.tsx";
 import { DomainsPage } from "../domains/DomainsPage.tsx";
+import { OldBillingPage } from "../oldbilling/OldBillingPage.tsx";
 import { SectionRow, sectionClasses } from "../SectionRow.tsx";
 import { NewSites } from "../setup/NewSites.tsx";
 import { Firms } from "./Firms.tsx";
@@ -58,7 +59,9 @@ export function SalesPage({
   };
   // Only the first one sells domains.
   const domains = !reseller && (!firm || firm.first);
-  const sections = salesSections.filter((s) => s.id !== "domains" || domains);
+  const sections = salesSections.filter(
+    (s) => (s.id !== "domains" || domains) && (s.id !== "whmcs" || !reseller),
+  );
   if (waits) return <p className="text-fg-muted">Loading…</p>;
   return (
     <div className="flex flex-col gap-6">
@@ -96,6 +99,7 @@ export function SalesPage({
             <Link
               to="/console/sales/{-$section}"
               params={{ section: s.id === "products" ? undefined : s.id }}
+              activeOptions={{ exact: true }}
               aria-current={s.id === current ? "page" : undefined}
               className={sectionClasses(s.id === current)}
             >
@@ -137,6 +141,12 @@ export function SalesPage({
         {current === "taxes" && <TaxesPage canManage={canManage} />}
         {current === "terms" && <TermsList canManage={canManage} />}
         {current === "seller" && <SellerForm canManage={canManage} onSaved={refetch} />}
+        {current === "whmcs" &&
+          (reseller ? (
+            <Notice tone="info">Only your host can do that for now.</Notice>
+          ) : (
+            <OldBillingPage canManage={canManage} />
+          ))}
         {!current && <Notice tone="warning">There is no such section.</Notice>}
       </ForFirm>
       {current === "seller" && canManage && !reseller && (

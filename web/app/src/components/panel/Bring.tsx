@@ -28,7 +28,7 @@ import {
 } from "@innkeeper/ui";
 import { keepPreviousData } from "@tanstack/react-query";
 import { Upload } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import {
   bringGoesOn,
   bringWords,
@@ -40,11 +40,11 @@ import {
 import { compares, describeComparison } from "../../lib/comparisons.ts";
 import { useDebounced } from "../../lib/debounce.ts";
 import { errorMessage } from "../../lib/errors.ts";
-import { UploadCancelled } from "../../lib/files.ts";
 import { formatTime } from "../../lib/format.ts";
 import { partName } from "../../lib/moves.ts";
 import { formatBytes } from "../../lib/nodes.ts";
 import { isStaff, Permission, useCurrentUser } from "../../lib/session.ts";
+import { useUpload } from "../../lib/upload.ts";
 import { useAction } from "../domains/useAction.ts";
 import { ComparedSites } from "../moves/ComparisonCard.tsx";
 import { Lines, Report } from "../moves/MoveReport.tsx";
@@ -223,53 +223,13 @@ export function BringPage({ project }: { project: Account }) {
   );
 }
 
-interface Sending {
-  name: string;
-  size: number;
-  have: number;
-  /** Nobody answers just now. */
-  away: boolean;
-}
-
 /** The upload of an archive, which goes on while somebody looks at another section. */
 function useArchive(projectId: string, onChange: () => Promise<unknown>) {
-  const transport = useTransport();
-  const [sending, setSending] = useState<Sending>();
-  const [error, setError] = useState<string>();
-  const abort = useRef<AbortController>(undefined);
-  useEffect(() => () => abort.current?.abort(), []);
-  const active = sending !== undefined;
-  useEffect(() => {
-    if (!active) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [active]);
-  return {
-    sending,
-    error,
-    setError,
-    async start(file: File) {
-      const stop = new AbortController();
-      abort.current = stop;
-      setError(undefined);
-      setSending({ name: file.name, size: file.size, have: 0, away: false });
-      try {
-        await sendArchive(
-          createClient(BringService, transport),
-          projectId,
-          file,
-          (have, away) => setSending({ name: file.name, size: file.size, have, away }),
-          stop.signal,
-        );
-      } catch (e) {
-        if (!(e instanceof UploadCancelled)) setError(errorMessage(e));
-      }
-      await onChange();
-      setSending(undefined);
-    },
-    stop: () => abort.current?.abort(),
-  };
+  const client = createClient(BringService, useTransport());
+  return useUpload(
+    (file, onProgress, signal) => sendArchive(client, projectId, file, onProgress, signal),
+    onChange,
+  );
 }
 
 const code = "font-medium";

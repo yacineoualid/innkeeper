@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { appendFileSync } from "node:fs";
-import { type Browser, expect, type Page, test } from "@playwright/test";
+import { execFileSync } from "node:child_process";
+import { appendFileSync, mkdtempSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { type Browser, expect, type Locator, type Page, test } from "@playwright/test";
+import { expectAccessible } from "../lib/accessible.ts";
 import { accept, confirmed, firstAdministrator, wizard } from "../lib/newcomer.ts";
 import { card, entry, openSection } from "../lib/panel.ts";
 import { addVirtualAuthenticator } from "../lib/passkey.ts";
@@ -25,7 +31,8 @@ import { canCheckSystem, systemCheck, systemCheckFor } from "../lib/system.ts";
 // on. The numbers have to say all of that. Then the host gets a second brand (ADR-0067), whose
 // customers must find nothing of the first. Then somebody buys a plan for resellers and has
 // customers of their own (ADR-0068), another firm sells beside the first, and at last the reseller
-// does (ADR-0069), here and in a WHMCS of her own. It needs a new server of its own, and its setup link.
+// does (ADR-0069), here and in a WHMCS of her own. In the end, the host reads the database of a
+// WHMCS that is to be left (ADR-0070). It needs a new server of its own, and its setup link.
 // The payment service, the relay, the bucket and the DNS are made up, as in the other checks.
 
 const host = {
@@ -954,6 +961,73 @@ test("programs of the reseller sell and read what is hers, and nothing else", as
   await seller.getByRole("button", { name: "Remove WHMCS", exact: true }).click();
   await expect(seller.getByRole("button", { name: "Remove…: WHMCS" })).toHaveCount(0);
   systemCheck("whmcs-over", ...carls, shop);
+});
+
+test("reads the database of a WHMCS, and says what would become of its clients", async () => {
+  if (!sold) return test.skip(true, "nobody bought anything");
+  test.setTimeout(5 * 60_000);
+  const folder = mkdtempSync(join(tmpdir(), "ik-whmcs-"));
+  const make = (...args: string[]) =>
+    execFileSync(fileURLToPath(new URL("../../../dist/tools/whmcs", import.meta.url)), args);
+  const [bad, good] = [join(folder, "bad.sql.gz"), join(folder, "whmcs.sql.gz")];
+  make("hostile", bad);
+  make("host", good, "80", sold.project, sold.site, tilda.email);
+
+  await page.goto("/console/sales/whmcs");
+  await expect(page.getByRole("textbox", { name: "Command" })).toHaveValue(
+    /^mysqldump .* tblclients /,
+  );
+  // The row has more sections than there is room for, and the open one is in sight.
+  const open = page.locator('nav[aria-label="Sections of sales"] [aria-current="page"]');
+  await expect(open).toHaveText("From WHMCS");
+  await expect(open).toBeInViewport();
+  const dump = page.getByLabel("Dump of the database");
+  const read = (file: string, then: Locator) =>
+    confirmed(page, () => dump.setInputFiles(file), then);
+
+  // Every client could write into that database. The panel is there all the time.
+  await read(bad, page.getByText(/^The database is larger than Innkeeper reads/));
+
+  await read(good, page.getByText(/^Innkeeper understands how your WHMCS reckons/));
+  await expect(page.getByText(/^The database is larger/)).toHaveCount(0);
+  await expectAccessible(page, "what would become of the clients of a WHMCS");
+  const tests = page.getByRole("list", { name: "Tests" });
+  await expect(
+    tests.getByText(/^(\d+) of \1 bills of the last twelve months come out/),
+  ).toBeVisible();
+  const money = page.getByRole("region", { name: "In EUR" });
+  await expect(money.getByText("A year with WHMCS")).toBeVisible();
+  await expect(money.getByText("A year with Innkeeper")).toBeVisible();
+
+  // A product gets a plan, once for all who have it.
+  const small = page.getByRole("combobox", { name: /^What Small \w+ becomes$/ });
+  await small.selectOption({ label: "Small" });
+  await expect(page.getByText("It becomes a new product with the plan Small.")).toBeVisible();
+
+  // Tilda is a customer here already, by her email address.
+  await page.getByRole("searchbox", { name: "Find" }).fill(tilda.email);
+  const her = page.getByRole("list", { name: "Clients", exact: true }).getByRole("listitem");
+  await expect(her).toHaveCount(1);
+  await expect(
+    her.getByText(/^They are .*, who is here\. Their owner has the same email/),
+  ).toBeVisible();
+  await her.getByRole("button", { name: /^(Open|Decide \d+): / }).click();
+  // It has a free name, which no WHMCS knows. So the host says which project it is.
+  const service = page.getByRole("listitem").filter({ hasText: sold.site }).last();
+  await expect(service.getByText(/^Its account is not here yet/)).toBeVisible();
+  await service.getByLabel(/^Project of /).selectOption({ label: sold.project });
+  await service.getByRole("button", { name: "It is this one" }).click();
+  await expect(service.getByText(`It goes with the project ${sold.project}.`)).toBeVisible();
+  await expectAccessible(page, "one client of a WHMCS");
+
+  systemCheck("sale-old", sold.project, sold.uid);
+  const saved = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Save the list of clients" }).click();
+  const list = await readFile(await (await saved).path(), "utf8");
+  expect(list.split("\n").filter(Boolean)).toHaveLength(81);
+  await page.getByRole("button", { name: "Delete all of it…" }).click();
+  await page.getByRole("button", { name: "Delete it", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "The money" })).toHaveCount(0);
 });
 
 /** The link in the invitation that somebody got by email. */

@@ -41,6 +41,7 @@ export const salesSections = [
   { id: "books", label: "Books" },
   { id: "terms", label: "Terms" },
   { id: "seller", label: "Seller" },
+  { id: "whmcs", label: "From WHMCS" },
 ] as const;
 
 export type SalesSection = (typeof salesSections)[number]["id"];

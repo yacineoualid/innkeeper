@@ -18,15 +18,16 @@ import { expect, vi } from "vitest";
 
 /**
  * Renders ui inside a router and the API providers, with transport. An
- * answer stays fresh for as long as in the app (main.tsx).
+ * answer stays fresh for as long as in the app (main.tsx). The page is at an
+ * address, for links that say whether they are the open one.
  */
-export function renderWithApi(ui: ReactNode, transport: Transport) {
+export function renderWithApi(ui: ReactNode, transport: Transport, at = "/") {
   const client = new QueryClient({
     defaultOptions: { queries: { staleTime: 30_000, retry: false } },
   });
   const router = createRouter({
     routeTree: createRootRoute({ component: () => ui }),
-    history: createMemoryHistory({ initialEntries: ["/"] }),
+    history: createMemoryHistory({ initialEntries: [at] }),
   });
   return render(
     <TransportProvider transport={transport}>
