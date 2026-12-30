@@ -211,7 +211,7 @@ func (w Way) reckon(lines []Line, rate, rate2 int64) total {
 }
 
 // way finds out how WHMCS reckons here: of all ways, the one with which the most bills of
-// the last year come out as they are. Where two do equally well, the settings decide.
+// the last year come out as they are. Where two do equally well, older bills decide, and then the settings.
 func (b *Book) way() Way {
 	said := Way{
 		Inclusive: b.Settings["TaxType"] == "Inclusive", Compound: b.setting("TaxL2Compound"), PerLine: true, Continuous: b.setting("ContinuousInvoiceGeneration"),
@@ -219,24 +219,31 @@ func (b *Book) way() Way {
 	}
 	said.DomainLead = b.leadDays("CreateDomainInvoiceDaysBefore", said.Lead)
 	year := b.Day.AddDate(-1, 0, 0)
-	var look []*Invoice
+	var look, older []*Invoice
 	for _, i := range b.Invoices {
-		if i.Date.After(year) && i.Status != "Draft" && i.Rate > 0 && slices.ContainsFunc(i.Lines, func(l Line) bool { return l.Taxed }) {
-			look = append(look, i)
+		if i.Status != "Draft" && i.Rate > 0 && slices.ContainsFunc(i.Lines, func(l Line) bool { return l.Taxed }) {
+			if i.Date.After(year) {
+				look = append(look, i)
+			} else {
+				older = append(older, i)
+			}
 		}
 	}
-	best, most := said, -1
+	best, most, before := said, -1, -1
 	for n := range 8 {
 		w := said
 		w.Inclusive, w.Compound, w.PerLine = said.Inclusive != (n&1 > 0), said.Compound != (n&2 > 0), said.PerLine != (n&4 > 0)
-		good := 0
-		for _, i := range look {
-			if got := i.reckon(w); got.tax == i.Tax && got.tax2 == i.Tax2 && got.gross == i.Gross() {
-				good++
+		good := func(all []*Invoice) (n int) {
+			for _, i := range all {
+				if got := i.reckon(w); got.tax == i.Tax && got.tax2 == i.Tax2 && got.gross == i.Gross() {
+					n++
+				}
 			}
+			return n
 		}
-		if good > most {
-			best, most = w, good
+		// What was long ago says little if the way has changed since. It only counts where the last year says nothing.
+		if a, b := good(look), good(older); a > most || a == most && b > before {
+			best, most, before = w, a, b
 		}
 	}
 	if best.Inclusive != said.Inclusive {

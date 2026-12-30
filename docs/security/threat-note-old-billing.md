@@ -71,7 +71,7 @@ No other file that comes to Innkeeper has so much in it: the names, addresses an
 | Threat | Mitigation | Test |
 |---|---|---|
 | WHMCS and Innkeeper both bill somebody, or nobody does | Nobody comes before the host has said that WHMCS is stopped, and has sent a database from after that. Whoever is here is written down by their number there, and cannot come twice | `TestTheDay`, `TestAllCome` |
-| Somebody is billed something else than there | In the same step, Innkeeper adds up a year from what it has just written, and what is owed and held. If that is not what was read, nothing of the step stays | `TestTheirYear`, `TestNothingIsLeft` |
+| Somebody is billed something else than there | In the same step, Innkeeper adds up a year from what it has just written, and what is owed and held. If that is not what was read, nothing of the step stays | `TestNothingIsLeft`; `TestYearAfter` lets made-up hosts be billed for a year after that |
 | All cards are charged for old bills on the first day | A card pays what is due from the day on which it came. Reminders count anew | `TestOpeningAndCards`, `TestOpeningIsLate` |
 | Old bills are counted as income once more, or get a second paper with taxes | They are an account of their own, and every query about bills says whether it means them | `TestOpening`, `TestQueriesKnowOpenings` |
 | Going back takes away what somebody has done here since | It is refused, with what stands in the way | `TestNobodyGoesBack` |

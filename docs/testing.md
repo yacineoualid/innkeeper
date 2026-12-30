@@ -273,6 +273,12 @@ INNKEEPER_YEARS=1-24 go test ./internal/shop -run TestAYear -timeout 40m
 
 If one fails, its test says what happened in the weeks before. The same number always has the same chances.
 
+`TestYearAfter` in `internal/oldbilling` does the same for hosts who come from a WHMCS ([ADR-0072](adr/0072-the-exit-check-of-p4-and-v0.4.md), decision 7). Each has rules of its own, and clients who pay on time, late or never. They move here, and are billed day by day for a year. Whoever pays gets what WHMCS would have written, but for what the try has named. A host takes about twenty seconds:
+
+```bash
+INNKEEPER_YEARS=1-100 go test ./internal/oldbilling -run TestYearAfter -timeout 40m
+```
+
 ## Two firms side by side
 
 `TestTwoFirms`, beside it, has two made-up firms live through the same five months: each alone in an installation, and then both in one. They have customers with the same email addresses, products and vouchers of the same names, and other prices, days and laws. In the end, each of them has to read the same on every page as when it was alone, and the staff have to hear the same ([ADR-0069](adr/0069-several-sellers.md), decision 9). Whatever forgets to ask whose something is shows up there, as two tests in `internal/sellers` do that read the queries and the calls.
