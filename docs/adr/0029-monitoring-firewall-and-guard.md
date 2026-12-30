@@ -26,7 +26,7 @@ Facts that shape the design (the lab is below):
 
 ### Numbers
 
-1. **They are kept in PostgreSQL for now, not in VictoriaMetrics** (Q1). This changes when ADR-0007's decision 6 takes effect, for numbers and logs: VictoriaMetrics comes when there are many servers (P5), or earlier if the numbers outgrow PostgreSQL. All access goes through one package, so that it can be exchanged.
+1. **They are kept in PostgreSQL for now, not in VictoriaMetrics** (Q1). This changes when ADR-0007's decision 6 takes effect, for numbers and logs: VictoriaMetrics comes when there are many servers (P5), or earlier if the numbers outgrow PostgreSQL. *(Changed with the [plan of P5](../p5-plan.md#12-many-servers-at-a-glance-m) on 2026-12-30: it comes only when they do. 2,000 projects need about 6.4 GB.)* All access goes through one package, so that it can be exchanged.
    - Kept: every minute for 2 days, and every hour for 90 days.
    - In the lab, 100 sites and 50 projects took 160 MB for that, and a chart was read in under a millisecond.
    - They are left out of Innkeeper's own backup, which would grow many times over.
