@@ -362,7 +362,7 @@ SELECT i.id, w.customer_id::uuid AS customer_id, t.tries, t.first_at FROM invoic
 CROSS JOIN LATERAL (
     SELECT count(*)::integer AS tries, coalesce(min(a.taken_at), 'epoch')::timestamptz AS first_at, coalesce((array_agg(a.taken_result ORDER BY a.created_at DESC))[1], '')::text AS result
     FROM payment_attempts a WHERE a.invoice_id = i.id AND a.way_id = w.id AND a.taken_result NOT IN ('', 'cancelled')) t
-WHERE i.seller_id = (SELECT s.seller_id FROM payment_services s WHERE s.id = $1) AND i.kind = 'invoice' AND i.number IS NOT NULL AND i.due_on BETWEEN w.agreed_on AND $2::date
+WHERE i.seller_id = (SELECT s.seller_id FROM payment_services s WHERE s.id = $1) AND i.kind <> 'credit_note' AND i.number IS NOT NULL AND i.due_on BETWEEN w.agreed_on AND $2::date
     AND coalesce((SELECT sum(e.amount) FROM ledger_entries e WHERE e.invoice_id = i.id), 0) > 0
     AND NOT EXISTS (SELECT 1 FROM payment_attempts a WHERE a.invoice_id = i.id AND a.state = 'moving')
     -- Direct debits are not sent in again: the terms of the service do not allow it.

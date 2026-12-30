@@ -104,3 +104,17 @@ JOIN plans l ON l.id = p.plan_id
 LEFT JOIN hosting_accounts a ON a.subscription_id = s.id AND a.removed_at IS NULL
 WHERE s.customer_id = @customer_id AND s.ended_at IS NULL
 ORDER BY s.started_at, s.id;
+
+-- name: BringSubscription :one
+-- What a customer had elsewhere goes on here: since when it was theirs, and up to which day it is billed.
+INSERT INTO subscriptions (customer_id, product_id, price_id, agreed_amount, agreed_by, agreed_at, started_at, started_by, billed_to, anchor, fresh,
+    ends_on, ending_at, ending_by, ending_how, reminded_for, reminded_at)
+VALUES (@customer_id, @product_id, @price_id, @agreed_amount, @agreed_by, @agreed_at, @started_at, @by, @billed_to, @anchor, @fresh,
+    @ends_on, @ending_at, @ending_by, @ending_how, @reminded_for, @reminded_at)
+RETURNING *;
+
+-- name: PriceLike :one
+-- A price of a product with these terms: the one that is offered, or the last one that was. A fee at the beginning only matters
+-- for what is paid once.
+SELECT * FROM product_prices WHERE product_id = @product_id AND currency = @currency AND period = @period AND tax_included = @tax_included AND (setup = 0 OR @period <> 'once')
+ORDER BY ended_at IS NOT NULL, setup > 0, created_at DESC, id LIMIT 1;

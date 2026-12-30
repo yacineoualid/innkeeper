@@ -56,7 +56,7 @@ SELECT i.id, i.customer_id::uuid AS customer_id, o.name AS customer_name, i.numb
     EXISTS (SELECT 1 FROM bank_entries b WHERE b.seller_id = i.seller_id AND b.state = 'open' AND b.currency = i.currency AND b.amount = x.owed AND b.booked_on >= i.issued_on)::boolean AS transfer,
     coalesce(nullif(l.problem, ''), (SELECT e.problem FROM invoice_emails e WHERE e.invoice_id = i.id AND e.letter <> '' ORDER BY e.asked_at DESC, e.sent_at NULLS LAST LIMIT 1), '')::text AS problem
 FROM (SELECT e.invoice_id, sum(e.amount)::bigint AS owed FROM ledger_entries e WHERE e.invoice_id IS NOT NULL GROUP BY e.invoice_id HAVING sum(e.amount) > 0) x
-JOIN invoices i ON i.id = x.invoice_id AND i.seller_id = @seller_id AND i.kind = 'invoice' AND i.due_on < @today::date
+JOIN invoices i ON i.id = x.invoice_id AND i.seller_id = @seller_id AND i.kind <> 'credit_note' AND i.due_on < @today::date
 JOIN organizations o ON o.id = i.customer_id
 LEFT JOIN late_bills l ON l.invoice_id = i.id
 LEFT JOIN left_out f ON f.customer_id = i.customer_id

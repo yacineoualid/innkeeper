@@ -189,7 +189,7 @@ SELECT d.id, d.name, d.state, d.customer_id, d.registrar_id, d.ends_at::timestam
     -- The first bill for it that is not paid.
     coalesce(u.id, '00000000-0000-0000-0000-000000000000')::uuid AS bill_id, coalesce(u.number, '')::text AS bill_number, u.due_on,
     -- The customer owes something else than the next year of this domain, and its time is over.
-    EXISTS (SELECT 1 FROM invoices i WHERE i.customer_id = d.customer_id AND i.kind = 'invoice' AND i.number IS NOT NULL AND i.due_on < @today::date
+    EXISTS (SELECT 1 FROM invoices i WHERE i.customer_id = d.customer_id AND i.kind <> 'credit_note' AND i.number IS NOT NULL AND i.due_on < @today::date
         AND (SELECT coalesce(sum(l.amount), 0) FROM ledger_entries l WHERE l.invoice_id = i.id AND l.account = 'receivable') > 0
         AND NOT EXISTS (SELECT 1 FROM invoice_lines l WHERE l.invoice_id = i.id AND l.subscription_id = s.id AND l.period_from > (d.ends_at AT TIME ZONE 'UTC')::date - 60))::boolean AS owes,
     -- What a year costs at the registrar.
@@ -198,7 +198,7 @@ FROM domains d JOIN subscriptions s ON s.id = d.subscription_id JOIN organizatio
 LEFT JOIN domain_endings e ON e.name = substr(d.name, strpos(d.name, '.') + 1) AND e.registrar_id = d.registrar_id
 LEFT JOIN LATERAL (
     SELECT i.id, i.number, i.due_on, min(l.period_from) AS period_from FROM invoice_lines l JOIN invoices i ON i.id = l.invoice_id
-    WHERE l.subscription_id = s.id AND l.period_from IS NOT NULL AND i.kind = 'invoice' AND i.number IS NOT NULL
+    WHERE l.subscription_id = s.id AND l.period_from IS NOT NULL AND i.kind <> 'credit_note' AND i.number IS NOT NULL
         AND (SELECT coalesce(sum(r.amount), 0) FROM ledger_entries r WHERE r.invoice_id = i.id AND r.account = 'receivable') > 0
     GROUP BY i.id ORDER BY min(l.period_from) LIMIT 1
 ) u ON true

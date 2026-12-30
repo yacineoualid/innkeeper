@@ -85,6 +85,8 @@ message Buyer {
 
   // Of bills and the emails with them: "en" or "de". Empty for the seller's usual one.
   string language = 14;
+  // Who else gets each bill, such as a bookkeeper: five addresses at most. They cannot sign in.
+  repeated string copies = 15;
 }
 
 message ReadBuyerRequest {

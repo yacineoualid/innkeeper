@@ -346,7 +346,7 @@ func (q *Queries) MoneyByMonth(ctx context.Context, arg MoneyByMonthParams) ([]M
 
 const owedBills = `-- name: OwedBills :many
 SELECT i.currency, i.customer_id, i.due_on::date AS due_on, sum(l.amount)::bigint AS owed
-FROM ledger_entries l JOIN invoices i ON i.id = l.invoice_id AND i.kind = 'invoice'
+FROM ledger_entries l JOIN invoices i ON i.id = l.invoice_id AND i.kind <> 'credit_note'
 WHERE i.seller_id = $1 AND l.account = 'receivable' GROUP BY i.id HAVING sum(l.amount) > 0 ORDER BY i.currency, i.due_on
 `
 

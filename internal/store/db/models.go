@@ -401,6 +401,7 @@ type Buyer struct {
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
 	Language      string
+	Copies        []string
 }
 
 type Cancellation struct {

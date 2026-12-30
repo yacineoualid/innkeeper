@@ -467,7 +467,7 @@ func (set settings) tryAgain(t db.TriesOfRow) (time.Time, bool) {
 
 // takes says whether a bill will be paid by itself, on which day and with what.
 func takes(ctx context.Context, q *db.Queries, i db.Invoice, owed int64, set settings, today time.Time) (*time.Time, *billingv1.Way, error) {
-	if !set.automatic || i.CustomerID == nil || i.Kind != kindInvoice || i.DueOn == nil || owed <= 0 {
+	if !set.automatic || i.CustomerID == nil || i.Kind == kindCreditNote || i.DueOn == nil || owed <= 0 {
 		return nil, nil, nil
 	}
 	_, w, err := wayOf(ctx, q, i.SellerID, *i.CustomerID)
@@ -499,7 +499,7 @@ func takes(ctx context.Context, q *db.Queries, i db.Invoice, owed int64, set set
 func (s *Service) takeWith(ctx context.Context, q *db.Queries, customer, id uuid.UUID, asked bool, now time.Time) (db.PaymentAttempt, error) {
 	var none db.PaymentAttempt
 	i, err := q.LockInvoice(ctx, db.LockInvoiceParams{ID: id, CustomerID: customer})
-	if store.IsNotFound(err) || err == nil && (i.Number == nil || i.Kind != kindInvoice) {
+	if store.IsNotFound(err) || err == nil && (i.Number == nil || i.Kind == kindCreditNote) {
 		return none, errNoInvoice
 	}
 	if err != nil {

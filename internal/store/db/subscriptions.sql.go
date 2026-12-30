@@ -35,6 +35,93 @@ func (q *Queries) AgreePrice(ctx context.Context, arg AgreePriceParams) error {
 	return err
 }
 
+const bringSubscription = `-- name: BringSubscription :one
+INSERT INTO subscriptions (customer_id, product_id, price_id, agreed_amount, agreed_by, agreed_at, started_at, started_by, billed_to, anchor, fresh,
+    ends_on, ending_at, ending_by, ending_how, reminded_for, reminded_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
+    $12, $13, $14, $15, $16, $17)
+RETURNING id, customer_id, product_id, price_id, agreed_amount, agreed_by, agreed_at, account_id, started_at, started_by, ended_at, ended_by, billed_to, anchor, fresh, ends_on, ending_at, ending_by, ending_how, ends_with, keep_project, keep_money, follows_id, contract_since, coterm_to, becomes_price_id, taken_back, reminded_for, reminded_at, voucher_id, voucher_left, ending_why
+`
+
+type BringSubscriptionParams struct {
+	CustomerID   uuid.UUID
+	ProductID    uuid.UUID
+	PriceID      uuid.UUID
+	AgreedAmount pgtype.Int8
+	AgreedBy     *uuid.UUID
+	AgreedAt     *time.Time
+	StartedAt    time.Time
+	By           *uuid.UUID
+	BilledTo     *time.Time
+	Anchor       pgtype.Int2
+	Fresh        bool
+	EndsOn       *time.Time
+	EndingAt     *time.Time
+	EndingBy     *uuid.UUID
+	EndingHow    *string
+	RemindedFor  *time.Time
+	RemindedAt   *time.Time
+}
+
+// What a customer had elsewhere goes on here: since when it was theirs, and up to which day it is billed.
+func (q *Queries) BringSubscription(ctx context.Context, arg BringSubscriptionParams) (Subscription, error) {
+	row := q.db.QueryRow(ctx, bringSubscription,
+		arg.CustomerID,
+		arg.ProductID,
+		arg.PriceID,
+		arg.AgreedAmount,
+		arg.AgreedBy,
+		arg.AgreedAt,
+		arg.StartedAt,
+		arg.By,
+		arg.BilledTo,
+		arg.Anchor,
+		arg.Fresh,
+		arg.EndsOn,
+		arg.EndingAt,
+		arg.EndingBy,
+		arg.EndingHow,
+		arg.RemindedFor,
+		arg.RemindedAt,
+	)
+	var i Subscription
+	err := row.Scan(
+		&i.ID,
+		&i.CustomerID,
+		&i.ProductID,
+		&i.PriceID,
+		&i.AgreedAmount,
+		&i.AgreedBy,
+		&i.AgreedAt,
+		&i.AccountID,
+		&i.StartedAt,
+		&i.StartedBy,
+		&i.EndedAt,
+		&i.EndedBy,
+		&i.BilledTo,
+		&i.Anchor,
+		&i.Fresh,
+		&i.EndsOn,
+		&i.EndingAt,
+		&i.EndingBy,
+		&i.EndingHow,
+		&i.EndsWith,
+		&i.KeepProject,
+		&i.KeepMoney,
+		&i.FollowsID,
+		&i.ContractSince,
+		&i.CotermTo,
+		&i.BecomesPriceID,
+		&i.TakenBack,
+		&i.RemindedFor,
+		&i.RemindedAt,
+		&i.VoucherID,
+		&i.VoucherLeft,
+		&i.EndingWhy,
+	)
+	return i, err
+}
+
 const countSubscriptions = `-- name: CountSubscriptions :many
 SELECT product_id, price_id, count(*) FILTER (WHERE ended_at IS NULL)::integer AS living, count(*)::integer AS ever
 FROM subscriptions WHERE product_id = ANY ($1::uuid[]) GROUP BY product_id, price_id
@@ -595,6 +682,42 @@ func (q *Queries) LockSubscription(ctx context.Context, id uuid.UUID) (Subscript
 		&i.VoucherID,
 		&i.VoucherLeft,
 		&i.EndingWhy,
+	)
+	return i, err
+}
+
+const priceLike = `-- name: PriceLike :one
+SELECT id, product_id, currency, period, amount, setup, tax_included, created_at, ended_at FROM product_prices WHERE product_id = $1 AND currency = $2 AND period = $3 AND tax_included = $4 AND (setup = 0 OR $3 <> 'once')
+ORDER BY ended_at IS NOT NULL, setup > 0, created_at DESC, id LIMIT 1
+`
+
+type PriceLikeParams struct {
+	ProductID   uuid.UUID
+	Currency    string
+	Period      string
+	TaxIncluded bool
+}
+
+// A price of a product with these terms: the one that is offered, or the last one that was. A fee at the beginning only matters
+// for what is paid once.
+func (q *Queries) PriceLike(ctx context.Context, arg PriceLikeParams) (ProductPrice, error) {
+	row := q.db.QueryRow(ctx, priceLike,
+		arg.ProductID,
+		arg.Currency,
+		arg.Period,
+		arg.TaxIncluded,
+	)
+	var i ProductPrice
+	err := row.Scan(
+		&i.ID,
+		&i.ProductID,
+		&i.Currency,
+		&i.Period,
+		&i.Amount,
+		&i.Setup,
+		&i.TaxIncluded,
+		&i.CreatedAt,
+		&i.EndedAt,
 	)
 	return i, err
 }

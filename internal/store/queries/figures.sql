@@ -63,7 +63,7 @@ SELECT t.kind, t.country, t.name, t.rate, i.currency,
     sum(CASE i.kind WHEN 'invoice' THEN t.net ELSE -t.net END)::bigint AS net, sum(CASE i.kind WHEN 'invoice' THEN t.tax ELSE -t.tax END)::bigint AS tax,
     count(*) AS papers
 FROM invoices i JOIN invoice_taxes t ON t.invoice_id = i.id
-WHERE i.seller_id = @seller_id AND i.issued_on BETWEEN @first::date AND @last::date
+WHERE i.seller_id = @seller_id AND i.kind <> 'opening' AND i.issued_on BETWEEN @first::date AND @last::date
 GROUP BY t.kind, t.country, t.name, t.rate, i.currency
 ORDER BY t.kind, t.country, t.rate DESC, i.currency;
 
@@ -74,7 +74,7 @@ SELECT i.id, i.number::text AS number, i.kind, i.issued_on::date AS issued_on, i
     coalesce((SELECT min(l.period_from) FROM invoice_lines l WHERE l.invoice_id = i.id)::text, '')::text AS period_from,
     coalesce((SELECT max(l.period_to) FROM invoice_lines l WHERE l.invoice_id = i.id)::text, '')::text AS period_to
 FROM invoices i JOIN invoice_taxes t ON t.invoice_id = i.id LEFT JOIN invoices c ON c.id = i.corrects_id
-WHERE i.seller_id = @seller_id AND i.issued_on BETWEEN @first::date AND @last::date
+WHERE i.seller_id = @seller_id AND i.kind <> 'opening' AND i.issued_on BETWEEN @first::date AND @last::date
 ORDER BY i.issued_at, i.number, t.position;
 
 -- name: BooksOfLedger :many
@@ -89,4 +89,4 @@ WHERE m.seller_id = @seller_id AND (m.happened_at AT TIME ZONE 'UTC')::date BETW
 ORDER BY m.happened_at, m.id, e.id;
 
 -- name: PapersOfTime :many
-SELECT i.id, i.number::text AS number FROM invoices i WHERE i.seller_id = @seller_id AND i.issued_on BETWEEN @first::date AND @last::date ORDER BY i.issued_on, i.number;
+SELECT i.id, i.number::text AS number FROM invoices i WHERE i.seller_id = @seller_id AND i.kind <> 'opening' AND i.issued_on BETWEEN @first::date AND @last::date ORDER BY i.issued_on, i.number;

@@ -38,7 +38,7 @@ func (s *Service) OrderedBuyer(ctx context.Context, in *salesv1.Buyer) (db.Buyer
 	}
 	b := db.Buyer{
 		Firm: p.Firm, Name: p.Name, AddressLines: p.AddressLines, Postcode: p.Postcode, City: p.City, Region: p.Region, Country: p.Country,
-		Email: p.Email, Language: p.Language, TaxNumber: p.TaxNumber, NumberState: p.NumberState,
+		Email: p.Email, Language: p.Language, TaxNumber: p.TaxNumber, NumberState: p.NumberState, Copies: p.Copies,
 	}
 	if b.NumberState == numberAsking {
 		s.askNow(ctx, &b)
@@ -134,7 +134,7 @@ func BuyerFrom(m *salesv1.Buyer) db.Buyer {
 func (s *Service) SaveOrderedBuyer(ctx context.Context, tx pgx.Tx, q *db.Queries, customer uuid.UUID, b db.Buyer, now time.Time) error {
 	if _, err := q.SaveBuyer(ctx, db.SaveBuyerParams{
 		CustomerID: customer, Firm: b.Firm, Name: b.Name, AddressLines: b.AddressLines, Postcode: b.Postcode, City: b.City, Region: b.Region, Country: b.Country,
-		Email: b.Email, Language: b.Language, TaxNumber: b.TaxNumber, NumberState: b.NumberState, Now: now,
+		Email: b.Email, Language: b.Language, TaxNumber: b.TaxNumber, NumberState: b.NumberState, Copies: append([]string{}, b.Copies...), Now: now,
 	}); err != nil {
 		return err
 	}

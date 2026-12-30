@@ -89,9 +89,12 @@ func (s *Service) send(ctx context.Context, tx pgx.Tx, q *db.Queries, i db.Invoi
 		return errNobody
 	}
 	var to []string
-	if b, err := q.GetBuyer(ctx, *i.CustomerID); err == nil && b.Buyer.Email != "" {
-		to = []string{b.Buyer.Email}
-	} else if err != nil && !store.IsNotFound(err) {
+	var copies []string
+	if b, err := q.GetBuyer(ctx, *i.CustomerID); err == nil {
+		if copies = b.Buyer.Copies; b.Buyer.Email != "" {
+			to = []string{b.Buyer.Email}
+		}
+	} else if !store.IsNotFound(err) {
 		return err
 	}
 	if len(to) == 0 {
@@ -104,6 +107,9 @@ func (s *Service) send(ctx context.Context, tx pgx.Tx, q *db.Queries, i db.Invoi
 				to = append(to, p.Email)
 			}
 		}
+	}
+	if letter == "" { // letters about what is late are for the customer alone
+		to = append(to, copies...)
 	}
 	if len(to) == 0 {
 		return errNobody

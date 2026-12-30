@@ -102,6 +102,9 @@ describe("BuyerCard", () => {
     fireEvent.change(form.getByLabelText(/^City/), { target: { value: "Paris" } });
     fireEvent.change(form.getByLabelText("Country"), { target: { value: "FR" } });
     fireEvent.change(form.getByLabelText("Tax number"), { target: { value: "FR12345678901" } });
+    fireEvent.change(form.getByLabelText("Copies of bills go to"), {
+      target: { value: "books@anna.example,two@anna.example ; three@anna.example" },
+    });
     await expectAccessible(container);
     fireEvent.click(form.getByRole("button", { name: "Save billing details" }));
     expect(await screen.findByText("Boulangerie Anna SARL")).toBeVisible();
@@ -110,6 +113,7 @@ describe("BuyerCard", () => {
       buyer: {
         firm: true,
         taxNumber: "FR12345678901",
+        copies: ["books@anna.example", "two@anna.example", "three@anna.example"],
         address: { lines: ["1 rue du Pain", "Cour 2"], city: "Paris", country: "FR" },
       },
     });

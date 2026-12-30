@@ -82,7 +82,7 @@ GROUP BY l.subscription_id;
 -- A bill for a time after a day that was not taken back in full. No row for none.
 SELECT i.number::text AS number, l.period_to::date AS period_to
 FROM invoice_lines l JOIN invoices i ON i.id = l.invoice_id
-WHERE l.subscription_id = @subscription_id::uuid AND i.kind = 'invoice' AND i.number IS NOT NULL AND l.period_to > @day::date
+WHERE l.subscription_id = @subscription_id::uuid AND i.kind <> 'credit_note' AND i.number IS NOT NULL AND l.period_to > @day::date
     AND l.net > coalesce((SELECT sum(b.net) FROM invoice_lines b JOIN invoices c ON c.id = b.invoice_id WHERE c.corrects_id = i.id AND b.credits_line = l.position), 0)
 ORDER BY l.period_to DESC LIMIT 1;
 

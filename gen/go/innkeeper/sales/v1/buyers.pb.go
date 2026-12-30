@@ -114,7 +114,9 @@ type Buyer struct {
 	AcceptedWhy string                 `protobuf:"bytes,12,opt,name=accepted_why,json=acceptedWhy,proto3" json:"accepted_why,omitempty"`
 	UpdatedAt   *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
 	// Of bills and the emails with them: "en" or "de". Empty for the seller's usual one.
-	Language      string `protobuf:"bytes,14,opt,name=language,proto3" json:"language,omitempty"`
+	Language string `protobuf:"bytes,14,opt,name=language,proto3" json:"language,omitempty"`
+	// Who else gets each bill, such as a bookkeeper: five addresses at most. They cannot sign in.
+	Copies        []string `protobuf:"bytes,15,rep,name=copies,proto3" json:"copies,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -245,6 +247,13 @@ func (x *Buyer) GetLanguage() string {
 		return x.Language
 	}
 	return ""
+}
+
+func (x *Buyer) GetCopies() []string {
+	if x != nil {
+		return x.Copies
+	}
+	return nil
 }
 
 type ReadBuyerRequest struct {
@@ -614,7 +623,7 @@ var File_innkeeper_sales_v1_buyers_proto protoreflect.FileDescriptor
 
 const file_innkeeper_sales_v1_buyers_proto_rawDesc = "" +
 	"\n" +
-	"\x1finnkeeper/sales/v1/buyers.proto\x12\x12innkeeper.sales.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1finnkeeper/sales/v1/seller.proto\x1a\x1einnkeeper/sales/v1/taxes.proto\"\xb6\x04\n" +
+	"\x1finnkeeper/sales/v1/buyers.proto\x12\x12innkeeper.sales.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1finnkeeper/sales/v1/seller.proto\x1a\x1einnkeeper/sales/v1/taxes.proto\"\xce\x04\n" +
 	"\x05Buyer\x12\x12\n" +
 	"\x04firm\x18\x01 \x01(\bR\x04firm\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12;\n" +
@@ -634,7 +643,8 @@ const file_innkeeper_sales_v1_buyers_proto_rawDesc = "" +
 	"\faccepted_why\x18\f \x01(\tB\x04\xa0\xf4\x18\x01R\vacceptedWhy\x129\n" +
 	"\n" +
 	"updated_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12\x1a\n" +
-	"\blanguage\x18\x0e \x01(\tR\blanguage\"9\n" +
+	"\blanguage\x18\x0e \x01(\tR\blanguage\x12\x16\n" +
+	"\x06copies\x18\x0f \x03(\tR\x06copies\"9\n" +
 	"\x10ReadBuyerRequest\x12%\n" +
 	"\vcustomer_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\rR\n" +
 	"customerId\"o\n" +

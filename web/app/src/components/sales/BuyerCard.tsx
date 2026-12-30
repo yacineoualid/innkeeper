@@ -132,6 +132,9 @@ function Details({ buyer: b }: { buyer: Buyer }) {
       <p>{[a?.postcode, a?.city, a?.region].filter(Boolean).join(" ")}</p>
       <p>{a && countryName(a.country)}</p>
       {b.email && <p className="mt-1">Bills go to {b.email}.</p>}
+      {b.copies.length > 0 && (
+        <p className="mt-1 break-words">Copies of them go to {b.copies.join(", ")}.</p>
+      )}
       {b.language && <p className="mt-1">They are in {languageName(b.language)}.</p>}
     </div>
   );
@@ -287,6 +290,7 @@ function BuyerForm({
   );
   // As one text: a line that is being written is a line.
   const [lines, setLines] = useState((buyer?.address?.lines ?? []).join("\n"));
+  const [copies, setCopies] = useState((buyer?.copies ?? []).join(", "));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const address = draft.address ?? create(PostalAddressSchema);
@@ -303,6 +307,7 @@ function BuyerForm({
           firm: draft.firm,
           name: draft.name,
           email: draft.email,
+          copies: copies.split(/[\s,;]+/).filter(Boolean),
           language: draft.language,
           taxNumber: draft.firm ? draft.taxNumber : "",
           address: { ...address, lines: lines.split("\n") },
@@ -389,6 +394,12 @@ function BuyerForm({
           type="email"
           value={draft.email}
           onChange={(e) => set({ email: e.target.value })}
+        />
+        <Field
+          label="Copies of bills go to"
+          hint="Such as a bookkeeper. Up to 5 email addresses, with commas between them."
+          value={copies}
+          onChange={(e) => setCopies(e.target.value)}
         />
         <SelectField
           label="Language of bills"

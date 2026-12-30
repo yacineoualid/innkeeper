@@ -87,6 +87,8 @@ enum MovementKind {
   MOVEMENT_KIND_WRITTEN_OFF = 6;
   // A payment was taken back.
   MOVEMENT_KIND_TAKEN_BACK = 7;
+  // What they owed or had in another program, when they came from it.
+  MOVEMENT_KIND_OPENING = 8;
 }
 
 // Movement is something that happened on a customer's account.

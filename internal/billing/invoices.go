@@ -523,8 +523,11 @@ func invoiceMessage(r db.ListInvoicesRow, now time.Time) *billingv1.Invoice {
 		CustomerName: r.CustomerName, CorrectsNumber: r.CorrectsNumber, Reference: i.Reference, Credited: r.Credited, Language: i.Language,
 		SellerId: i.SellerID.String(), SellerName: r.SellerName,
 	}
-	if i.Kind == kindCreditNote {
+	switch i.Kind {
+	case kindCreditNote:
 		out.Kind = billingv1.InvoiceKind_INVOICE_KIND_CREDIT_NOTE
+	case kindOpening:
+		out.Kind = billingv1.InvoiceKind_INVOICE_KIND_OPENING
 	}
 	if i.CustomerID != nil {
 		out.CustomerId = i.CustomerID.String()
@@ -723,7 +726,9 @@ func (s *Service) readDetails(ctx context.Context, q *db.Queries, customer *uuid
 		for _, p := range places {
 			m.Places = append(m.Places, &billingv1.PlaceTax{Place: p.Place, Rate: p.Rate, On: units(p.On.Units(), i.Currency), Amount: units(p.Tax.Units(), i.Currency)})
 		}
-		out.Taxes = append(out.Taxes, m)
+		if i.Kind != kindOpening { // the other program's bill has them
+			out.Taxes = append(out.Taxes, m)
+		}
 	}
 	if i.HomeRateOn != nil && i.HomeTax > 0 {
 		out.HomeTax, out.HomeRate, out.HomeRateOn = units(i.HomeTax, i.HomeCurrency), rateText(i.HomeRate), timestamppb.New(*i.HomeRateOn)

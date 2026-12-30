@@ -43,6 +43,7 @@ const (
 	// whoever asks too often.
 	askAgainAfter = time.Minute
 	maxWhy        = 300
+	mostCopies    = 5
 )
 
 var (
@@ -109,6 +110,19 @@ func parseBuyer(in *salesv1.Buyer) (db.SaveBuyerParams, error) {
 			return out, err
 		}
 	}
+	out.Copies = []string{}
+	for _, c := range in.GetCopies() {
+		c, err := identity.CheckEmail(c)
+		if err != nil {
+			return out, err
+		}
+		if same := func(o string) bool { return strings.EqualFold(o, c) }; !same(out.Email) && !slices.ContainsFunc(out.Copies, same) {
+			out.Copies = append(out.Copies, c)
+		}
+	}
+	if len(out.Copies) > mostCopies {
+		return out, invalid("bills go to %d more addresses at most", mostCopies)
+	}
 	if out.Language = in.GetLanguage(); out.Language != "" && !paper.Known(out.Language) {
 		return out, invalid("bills come in these languages: %s", strings.Join(paper.Languages(), ", "))
 	}
@@ -136,7 +150,7 @@ func buyerMessage(b db.Buyer, acceptedBy *string) *salesv1.Buyer {
 		Firm: b.Firm, Name: b.Name, Email: b.Email, TaxNumber: b.TaxNumber,
 		Address:     &salesv1.PostalAddress{Lines: b.AddressLines, Postcode: b.Postcode, City: b.City, Region: b.Region, Country: b.Country},
 		NumberState: valueOf(numberStates, b.NumberState), NumberName: b.NumberName, NumberAddress: b.NumberAddress, NumberProof: b.NumberProof,
-		AcceptedWhy: b.AcceptedWhy, Language: b.Language, UpdatedAt: timestamppb.New(b.UpdatedAt),
+		AcceptedWhy: b.AcceptedWhy, Language: b.Language, Copies: b.Copies, UpdatedAt: timestamppb.New(b.UpdatedAt),
 	}
 	if b.NumberAt != nil {
 		out.NumberAt = timestamppb.New(*b.NumberAt)
@@ -290,6 +304,7 @@ func buyerDetails(customer string, was, is db.Buyer) map[string]string {
 	add("name", was.Name, is.Name)
 	add("address", address(was), address(is))
 	add("email", was.Email, is.Email)
+	add("copies", strings.Join(was.Copies, ", "), strings.Join(is.Copies, ", "))
 	add("tax_number", was.TaxNumber, is.TaxNumber)
 	return out
 }

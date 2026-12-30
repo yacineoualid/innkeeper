@@ -44,7 +44,7 @@ var (
 		string(ledger.Issued): billingv1.MovementKind_MOVEMENT_KIND_ISSUED, string(ledger.Credited): billingv1.MovementKind_MOVEMENT_KIND_CREDITED,
 		string(ledger.Received): billingv1.MovementKind_MOVEMENT_KIND_RECEIVED, string(ledger.Applied): billingv1.MovementKind_MOVEMENT_KIND_APPLIED,
 		string(ledger.Refunded): billingv1.MovementKind_MOVEMENT_KIND_REFUNDED, string(ledger.Off): billingv1.MovementKind_MOVEMENT_KIND_WRITTEN_OFF,
-		string(ledger.TakenBack): billingv1.MovementKind_MOVEMENT_KIND_TAKEN_BACK,
+		string(ledger.TakenBack): billingv1.MovementKind_MOVEMENT_KIND_TAKEN_BACK, string(ledger.Opening): billingv1.MovementKind_MOVEMENT_KIND_OPENING,
 	}
 )
 
@@ -264,7 +264,7 @@ func (s *Service) RecordPayment(ctx context.Context, req *billingv1.RecordPaymen
 // payable is a bill of a customer's that money in a currency can pay, if a seller got it.
 func payable(ctx context.Context, q *db.Queries, seller, customer, id uuid.UUID, currency string) (db.Invoice, error) {
 	i, err := q.LockInvoice(ctx, db.LockInvoiceParams{ID: id, CustomerID: customer})
-	if store.IsNotFound(err) || err == nil && (i.Number == nil || i.Kind != kindInvoice || i.SellerID != seller) {
+	if store.IsNotFound(err) || err == nil && (i.Number == nil || i.Kind == kindCreditNote || i.SellerID != seller) {
 		return i, errNoInvoice
 	}
 	if err == nil && i.Currency != currency {

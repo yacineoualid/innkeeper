@@ -291,6 +291,59 @@ func (q *Queries) MovementOfKey(ctx context.Context, arg MovementOfKeyParams) (u
 	return id, err
 }
 
+const movementsOfOpening = `-- name: MovementsOfOpening :many
+SELECT m.id, m.kind, m.seller_id, m.note, m.created_at, m.undoes_id, EXISTS (SELECT 1 FROM ledger_movements u WHERE u.undoes_id = m.id)::boolean AS undone, e.account, e.invoice_id, e.currency, e.amount
+FROM ledger_movements m JOIN ledger_entries e ON e.movement_id = m.id WHERE m.customer_id = $1::uuid ORDER BY m.created_at, m.id, e.id
+`
+
+type MovementsOfOpeningRow struct {
+	ID        uuid.UUID
+	Kind      string
+	SellerID  uuid.UUID
+	Note      string
+	CreatedAt time.Time
+	UndoesID  *uuid.UUID
+	Undone    bool
+	Account   string
+	InvoiceID *uuid.UUID
+	Currency  string
+	Amount    int64
+}
+
+// All sides of what was booked for a customer, the first ones first: an opening can be taken back as long as nothing
+// came after it.
+func (q *Queries) MovementsOfOpening(ctx context.Context, customerID uuid.UUID) ([]MovementsOfOpeningRow, error) {
+	rows, err := q.db.Query(ctx, movementsOfOpening, customerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []MovementsOfOpeningRow{}
+	for rows.Next() {
+		var i MovementsOfOpeningRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Kind,
+			&i.SellerID,
+			&i.Note,
+			&i.CreatedAt,
+			&i.UndoesID,
+			&i.Undone,
+			&i.Account,
+			&i.InvoiceID,
+			&i.Currency,
+			&i.Amount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const openWithOthers = `-- name: OpenWithOthers :many
 SELECT s.id, coalesce(nullif(s.trade_name, ''), s.legal_name)::text AS name FROM sellers s
 WHERE s.id <> $1 AND EXISTS (SELECT 1 FROM ledger_entries e JOIN ledger_movements m ON m.id = e.movement_id
