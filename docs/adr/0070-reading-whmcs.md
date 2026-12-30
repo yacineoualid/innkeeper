@@ -34,7 +34,7 @@ The names of tables and columns are not documented, but for some forty tables. T
 
 1. **The host makes a dump and uploads it in the browser** (Q1): *Console → Sales → From WHMCS*. The guide has a command that takes only the tables that are needed. Those with cards, passwords of staff, emails and logs are not among them. A dump of all works as well.
 2. **Innkeeper reads it once, and deletes it** (Q2). It keeps what the list and the sums need: who the clients are, what they have, what is open. Passwords, hashes, card numbers, keys of payment services and the texts of tickets are never taken over from the file into anything. What is not on a list of tables and columns in the code is skipped while reading.
-3. **The dump is hostile**, as each client could write into the database. The reader of ADR-0059 runs none of it. It has limits for the length of a value, the number of rows and the memory that all of it takes.
+3. **The dump is hostile**, as each client could write into the database. The reader of ADR-0059 runs none of it. It has limits for the length of a value, the number of rows and the memory that all of it takes. (While building it: another process of the control plane reads it, which has 2 GB of memory, 20 minutes of processor time, no database, and cannot write a file. Whatever a dump does to it, it does not do to the panel.)
 4. **The try belongs to one firm** of the host ([ADR-0069](0069-several-sellers.md)). One that has WHMCS twice makes two.
 
 ### Knowing what we read
@@ -48,7 +48,7 @@ The names of tables and columns are not documented, but for some forty tables. T
 
 9. **For each client: what they owe, what credit they have, and what will be billed in the twelve months from the day of the dump**, if everybody pays on time. All of it in the client's currency. Two currencies are never added.
 10. **The next twelve months are worked out twice**: by WHMCS's rules, and by ours, with the prices that the services have there. Innkeeper's side uses the code that writes our bills, and no copy of it.
-11. **They differ in some places, and each is named**, with the clients whom it concerns: a tax that we would take and WHMCS does not, or the other way round; a cent, as WHMCS rounds each line; a bill more or less within the year, because of the end of a month; something that has no counterpart here. The page says how much each reason makes.
+11. **They differ in some places, and each is named**, with the clients whom it concerns: a tax that we would take and WHMCS does not, or the other way round; a cent, as WHMCS rounds each line; a bill more or less within the year, because of the end of a month; something that has no counterpart here. The page says how much each reason makes. (While building it: there is one more, for what WHMCS does not bill any more and Innkeeper would. The reasons of each client add up to the difference, to the cent: first what is left behind, then what is billed again, then the days, and what remains is the tax, or how it is rounded.)
 12. **The price stays what it is.** What a service costs there becomes what was agreed with this customer here (ADR-0045, decision 14), whatever the list says today. That holds for discounts of a group as well.
 
 ### What becomes of each
@@ -63,6 +63,7 @@ The names of tables and columns are not documented, but for some forty tables. T
    | A product | One of ours, or a new one (14) |
    | A service | A contract, with its own price and its next day, and the project that belongs to it (15) |
    | An addon | A contract of its own, beside that of its service |
+   | What they have, and WHMCS does not bill any more | Has to be decided: from when on it is billed here, or that it costs nothing |
    | A domain | A domain, if it is in an account at a registrar that is connected here. Otherwise it has to be decided |
    | An open bill, and credit | An opening entry in the ledger ([D3](../p4-plan.md#decisions)) |
    | Bills that are paid, tickets, help pages, news | To read, and to look through, with the next slice. The try counts them |

@@ -1,0 +1,536 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.oldbilling.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+
+// OldBillingService reads the database of another billing program, and says what would become of it
+// here (ADR-0070). It changes nothing: it is a try, which can be repeated. WHMCS is the only program
+// that it reads. Each firm of the host has its own.
+//
+// Numbers of clients, services and the like are those of the other program. Amounts are decimal
+// numbers, such as 11.90, as that program has them. All days are at midnight in UTC.
+service OldBillingService {
+  // ReadOldBilling returns how far it is: what was uploaded, what was read, how far that can be
+  // believed, the sums, and what has to be decided.
+  rpc ReadOldBilling(ReadOldBillingRequest) returns (ReadOldBillingResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "sales.read";
+  }
+  // BeginOldBillingUpload begins to upload a dump of the database, or goes on with the same file.
+  // What was read before stays until the new one is read.
+  rpc BeginOldBillingUpload(BeginOldBillingUploadRequest) returns (BeginOldBillingUploadResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // UploadOldBillingPart sends the next part. With the last one, Innkeeper reads the dump, and deletes
+  // it.
+  rpc UploadOldBillingPart(UploadOldBillingPartRequest) returns (UploadOldBillingPartResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+  // ListOldClients returns the clients, with what would become of each, and both sums.
+  rpc ListOldClients(ListOldClientsRequest) returns (ListOldClientsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "sales.read";
+  }
+  // ReadOldClient returns one client with all that they have.
+  rpc ReadOldClient(ReadOldClientRequest) returns (ReadOldClientResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "sales.read";
+  }
+  // ListOldOdds returns what does not add up in the database, or what clients have and it does not
+  // bill any more.
+  rpc ListOldOdds(ListOldOddsRequest) returns (ListOldOddsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "sales.read";
+  }
+  // DecideOldProduct says what becomes of a product, an addon or all billable items.
+  rpc DecideOldProduct(DecideOldProductRequest) returns (DecideOldProductResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+  // DecideOldClient says who a client is here.
+  rpc DecideOldClient(DecideOldClientRequest) returns (DecideOldClientResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+  // DecideOldThing says what becomes of one thing that a client has.
+  rpc DecideOldThing(DecideOldThingRequest) returns (DecideOldThingResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+  // SetOldClientsWanted says whether clients come who have nothing any more.
+  rpc SetOldClientsWanted(SetOldClientsWantedRequest) returns (SetOldClientsWantedResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+  // SaveOldClients returns all clients with their sums as a table for a spreadsheet (CSV).
+  rpc SaveOldClients(SaveOldClientsRequest) returns (SaveOldClientsResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // ForgetOldBilling deletes all that was read and decided.
+  rpc ForgetOldBilling(ForgetOldBillingRequest) returns (ForgetOldBillingResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+}
+
+// OldWord is what becomes of something.
+enum OldWord {
+  OLD_WORD_UNSPECIFIED = 0;
+  OLD_WORD_COMES = 1;
+  // It comes, and is not the same as there.
+  OLD_WORD_CHANGED = 2;
+  OLD_WORD_BEHIND = 3;
+  // Somebody has to decide it.
+  OLD_WORD_DECIDE = 4;
+}
+
+// OldReason is why the bills of a year would be another sum here.
+enum OldReason {
+  OLD_REASON_UNSPECIFIED = 0;
+  // It stays behind, or has no counterpart here.
+  OLD_REASON_LEFT = 1;
+  // It is not billed there any more, and would be here.
+  OLD_REASON_AGAIN = 2;
+  // A bill more or less in the year, because of the end of a month.
+  OLD_REASON_DAYS = 3;
+  OLD_REASON_TAX = 4;
+  // A tax in the USA, which only the payment service knows.
+  OLD_REASON_ASKED = 5;
+  // Taxes are rounded in another way.
+  OLD_REASON_CENTS = 6;
+}
+
+message ReadOldBillingRequest {
+  // Whose; empty for the first firm of the host.
+  string seller_id = 1 [(innkeeper.options.v1.names) = NAMES_SELLER];
+}
+
+message ReadOldBillingResponse {
+  // Not set if none is under way.
+  OldUpload upload = 1;
+  // Innkeeper reads the dump just now.
+  bool reading = 2;
+  // Why the last dump could not be read; empty if it could.
+  string problem = 3;
+  // Not set as long as nothing was read.
+  OldBook book = 4;
+  // The most that a dump can have, in bytes.
+  uint64 most_bytes = 5;
+}
+
+// OldUpload is a file that is not whole yet.
+message OldUpload {
+  string name = 1;
+  uint64 size = 2;
+  uint64 have = 3;
+}
+
+// OldBook is what was read, and what would become of it.
+message OldBook {
+  google.protobuf.Timestamp read_at = 1;
+  string read_by = 2;
+  // When it goes by itself.
+  google.protobuf.Timestamp kept_until = 3;
+  // Of the other program.
+  string version = 4;
+  // The day of the dump. Guessed says that the dump does not say it, and that it is the day of the latest
+  // bill or payment.
+  google.protobuf.Timestamp day = 5;
+  bool guessed = 6;
+  OldTrust trust = 7;
+  // For each currency for itself.
+  repeated OldTotal totals = 8;
+  uint32 clients = 9;
+  // How many of them come.
+  uint32 coming = 10;
+  // How many clients have nothing, owe nothing and have no credit, and whether they are wanted all the
+  // same.
+  uint32 with_nothing = 11;
+  bool everybody = 12;
+  repeated OldProduct products = 13;
+  // How many things have to be decided, of each kind.
+  OldOpen open = 14;
+  // How many services, addons and domains have ended there.
+  uint32 over = 15;
+  // How many things clients have that are not billed there any more.
+  uint32 unbilled = 16;
+  // What is only counted: tickets, quotes and the like, by the names of their tables.
+  map<string, uint32> others = 17;
+  // What a product can become here.
+  repeated OldChoice here = 18;
+}
+
+// OldChoice is a product or a plan here.
+message OldChoice {
+  string id = 1;
+  string name = 2;
+  OldChoiceKind kind = 3;
+}
+
+enum OldChoiceKind {
+  OLD_CHOICE_KIND_UNSPECIFIED = 0;
+  OLD_CHOICE_KIND_PRODUCT = 1;
+  OLD_CHOICE_KIND_PLAN = 2;
+  // A plan for resellers.
+  OLD_CHOICE_KIND_RESELLER_PLAN = 3;
+}
+
+message OldOpen {
+  uint32 products = 1;
+  uint32 clients = 2;
+  uint32 services = 3;
+  uint32 addons = 4;
+  uint32 domains = 5;
+  uint32 items = 6;
+}
+
+// OldTrust says how far the sums can be believed.
+message OldTrust {
+  // Tables and columns that are not in the dump, and whether the sums need one of them.
+  repeated string missing = 1;
+  bool sums_need_them = 2;
+  // Words that Innkeeper does not know, with how often they are there.
+  repeated OldUnknown unknown = 3;
+  // Bills are the sum of their lines, taxes and credit; paid ones were paid; credit is the sum of its
+  // log.
+  OldTest bills = 4;
+  OldTest paid = 5;
+  OldTest credit = 6;
+  // The bills of the last twelve months, worked out anew; the days on which things renewed; and the last
+  // regular bill of each client, made of what they have today.
+  OldTest again = 7;
+  OldTest days = 8;
+  OldTest last = 9;
+  // Innkeeper understands how the other program reckons. Only then are there sums of what comes.
+  bool known = 10;
+  bool taxes_included = 11;
+  bool tax_on_tax = 12;
+  bool rounded_per_line = 13;
+  bool goes_on_unpaid = 14;
+  // Settings that say something else than the bills.
+  repeated string against = 15;
+  uint32 lone_lines = 16;
+  uint32 lone_payments = 17;
+}
+
+message OldUnknown {
+  string word = 1;
+  uint32 times = 2;
+}
+
+message OldTest {
+  uint32 good = 1;
+  uint32 all = 2;
+}
+
+// OldTotal is the money in one currency.
+message OldTotal {
+  string currency = 1;
+  // How many clients with this currency come.
+  uint32 clients = 2;
+  uint32 bills = 3;
+  string owed = 4;
+  // Of bills that somebody else collects, or whose payment is on its way.
+  string held = 5;
+  string credit = 6;
+  // What would be billed in the twelve months after the dump, there and here. Empty if the other program
+  // is not understood.
+  string year_there = 7;
+  string year_here = 8;
+  // Of how many clients the two are the same.
+  uint32 agree = 9;
+  repeated OldDifference differences = 10;
+}
+
+message OldDifference {
+  OldReason reason = 1;
+  string amount = 2;
+  uint32 clients = 3;
+}
+
+// OldProduct is a product there, an addon, or all billable items.
+message OldProduct {
+  string key = 1;
+  string name = 2;
+  OldProductKind kind = 3;
+  // The module there, and the package that it makes.
+  string module = 4;
+  string package = 5;
+  // How many are there that go on.
+  uint32 count = 6;
+  OldWord word = 7;
+  string text = 8;
+  OldProductAnswer answer = 9;
+  // Somebody has decided it. Otherwise the answer is a proposal, if there is one.
+  bool decided = 10;
+  // Projects can belong to it.
+  bool hosting = 11;
+  bool for_resellers = 12;
+}
+
+enum OldProductKind {
+  OLD_PRODUCT_KIND_UNSPECIFIED = 0;
+  OLD_PRODUCT_KIND_PRODUCT = 1;
+  OLD_PRODUCT_KIND_ADDON = 2;
+  OLD_PRODUCT_KIND_ITEMS = 3;
+}
+
+// OldProductAnswer is what becomes of a product.
+message OldProductAnswer {
+  oneof answer {
+    // This product here, which is among OldBook.here, as the plans are.
+    string product_id = 1 [(innkeeper.options.v1.names) = NAMES_PART];
+    // A new one with this plan, or with this plan for resellers.
+    string plan_id = 2 [(innkeeper.options.v1.names) = NAMES_PART];
+    string reseller_plan_id = 3 [(innkeeper.options.v1.names) = NAMES_PART];
+    // A new one that is something else than hosting.
+    bool other = 4;
+    // None: whoever has it does not have it here.
+    bool behind = 5;
+  }
+}
+
+message BeginOldBillingUploadRequest {
+  string seller_id = 1 [(innkeeper.options.v1.names) = NAMES_SELLER];
+  string name = 2;
+  uint64 size = 3;
+  // SHA-256 of its first MiB, or of all of it if it is shorter.
+  bytes beginning = 4;
+}
+
+message BeginOldBillingUploadResponse {
+  // Where to go on.
+  uint64 have = 1;
+}
+
+message UploadOldBillingPartRequest {
+  string seller_id = 1 [(innkeeper.options.v1.names) = NAMES_SELLER];
+  uint64 offset = 2;
+  // At most 1 MiB.
+  bytes data = 3;
+}
+
+message UploadOldBillingPartResponse {
+  uint64 have = 1;
+}
+
+enum OldClientsShown {
+  // All of them.
+  OLD_CLIENTS_SHOWN_UNSPECIFIED = 0;
+  // Those with something to decide.
+  OLD_CLIENTS_SHOWN_TO_DECIDE = 1;
+  // Those for whom the two sums differ.
+  OLD_CLIENTS_SHOWN_DIFFERENT = 2;
+  OLD_CLIENTS_SHOWN_BEHIND = 3;
+}
+
+message ListOldClientsRequest {
+  string seller_id = 1 [(innkeeper.options.v1.names) = NAMES_SELLER];
+  OldClientsShown shown = 2;
+  // A part of a name, an email address, a domain, or a number.
+  string search = 3;
+  // Only after this number; 0 for the first ones.
+  uint64 after = 4;
+  // Only those whose sums differ for this reason.
+  OldReason reason = 5;
+}
+
+message ListOldClientsResponse {
+  // By their numbers, 50 at most.
+  repeated OldClient clients = 1;
+  // How many there are in all.
+  uint32 all = 2;
+  // Pass as after for the next ones; 0 if there are no more.
+  uint64 next = 3;
+}
+
+// OldClient is a client there.
+message OldClient {
+  uint64 number = 1;
+  string name = 2;
+  string email = 3;
+  // As the other program has it.
+  string status = 4;
+  string currency = 5;
+  OldWord word = 6;
+  string text = 7;
+  // Who they are here, if they are.
+  string customer_id = 8;
+  string customer_name = 9;
+  string owed = 10;
+  string credit = 11;
+  // As in OldTotal.
+  string year_there = 12;
+  string year_here = 13;
+  repeated OldDifference differences = 14;
+  // How many things have to be decided.
+  uint32 open = 15;
+}
+
+message ReadOldClientRequest {
+  string seller_id = 1 [(innkeeper.options.v1.names) = NAMES_SELLER];
+  uint64 number = 2;
+}
+
+message ReadOldClientResponse {
+  OldClient client = 1;
+  repeated OldThing things = 2;
+  // Who else can come in there, and who gets the bills, too.
+  uint32 users = 3;
+  uint32 contacts = 4;
+  uint32 tickets = 5;
+  // Customers whom somebody could mean: those with the same email address, and with a like name.
+  repeated OldMeant customers = 6;
+}
+
+message OldMeant {
+  string id = 1;
+  string name = 2;
+}
+
+// OldThing is something that a client has.
+message OldThing {
+  OldThingKind kind = 1;
+  uint64 number = 2;
+  // Of an addon: the number of its service.
+  uint64 of = 3;
+  string name = 4;
+  string domain = 5;
+  string user_name = 6;
+  string status = 7;
+  OldWord word = 8;
+  string text = 9;
+  // What is billed for a cycle, and the first day that is not billed yet.
+  string price = 10;
+  string cycle = 11;
+  google.protobuf.Timestamp next = 12;
+  string project_id = 13;
+  string project_name = 14;
+  OldQuestion question = 15;
+  // The answer that somebody has given.
+  OldThingAnswer answer = 16;
+  // Projects that could be meant.
+  repeated OldMeant projects = 17;
+}
+
+enum OldThingKind {
+  OLD_THING_KIND_UNSPECIFIED = 0;
+  OLD_THING_KIND_SERVICE = 1;
+  OLD_THING_KIND_ADDON = 2;
+  OLD_THING_KIND_DOMAIN = 3;
+  OLD_THING_KIND_ITEM = 4;
+}
+
+// OldQuestion is what has to be decided for one thing alone.
+enum OldQuestion {
+  OLD_QUESTION_UNSPECIFIED = 0;
+  // Which project belongs to it, or none.
+  OLD_QUESTION_PROJECT = 1;
+  // From when on it is billed here, or never.
+  OLD_QUESTION_FROM = 2;
+}
+
+// OldThingAnswer is what somebody has decided for one thing. Without any of it, there is no answer.
+message OldThingAnswer {
+  // Of a service: a project of the firm's customers, or of nobody.
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PART];
+  bool no_project = 2;
+  bool behind = 3;
+  // Of what is not billed any more: the first day that is, or that it costs nothing.
+  google.protobuf.Timestamp from = 4;
+  bool unbilled = 5;
+}
+
+enum OldOddKind {
+  OLD_ODD_KIND_UNSPECIFIED = 0;
+  OLD_ODD_KIND_BILLS = 1;
+  OLD_ODD_KIND_PAID = 2;
+  OLD_ODD_KIND_CREDIT = 3;
+  OLD_ODD_KIND_AGAIN = 4;
+  OLD_ODD_KIND_DAYS = 5;
+  OLD_ODD_KIND_LAST = 6;
+  // What clients have, and is not billed any more.
+  OLD_ODD_KIND_UNBILLED = 7;
+}
+
+message ListOldOddsRequest {
+  string seller_id = 1 [(innkeeper.options.v1.names) = NAMES_SELLER];
+  OldOddKind kind = 2;
+}
+
+message ListOldOddsResponse {
+  // The first 500.
+  repeated OldOdd odds = 1;
+  uint32 all = 2;
+}
+
+message OldOdd {
+  uint64 client = 1;
+  string client_name = 2;
+  // What it is about; 0 for none of them.
+  uint64 invoice = 3;
+  uint64 service = 4;
+  uint64 addon = 5;
+  uint64 domain = 6;
+  uint64 item = 7;
+  string text = 8;
+  // What stands there, and what we would expect; both empty where it is not about an amount.
+  string is = 9;
+  string should = 10;
+}
+
+message DecideOldProductRequest {
+  string seller_id = 1 [(innkeeper.options.v1.names) = NAMES_SELLER];
+  string key = 2;
+  // Without one, the proposal holds again.
+  OldProductAnswer answer = 3;
+}
+
+message DecideOldProductResponse {}
+
+message DecideOldClientRequest {
+  string seller_id = 1 [(innkeeper.options.v1.names) = NAMES_SELLER];
+  uint64 number = 2;
+  // Without any of these, the proposal holds again.
+  oneof answer {
+    // A customer of the firm.
+    string customer_id = 3 [(innkeeper.options.v1.names) = NAMES_PART];
+    bool new = 4;
+    bool behind = 5;
+  }
+}
+
+message DecideOldClientResponse {}
+
+message DecideOldThingRequest {
+  string seller_id = 1 [(innkeeper.options.v1.names) = NAMES_SELLER];
+  OldThingKind kind = 2;
+  uint64 number = 3;
+  // An empty one takes the answer back.
+  OldThingAnswer answer = 4;
+}
+
+message DecideOldThingResponse {}
+
+message SetOldClientsWantedRequest {
+  string seller_id = 1 [(innkeeper.options.v1.names) = NAMES_SELLER];
+  bool everybody = 2;
+}
+
+message SetOldClientsWantedResponse {}
+
+message SaveOldClientsRequest {
+  string seller_id = 1 [(innkeeper.options.v1.names) = NAMES_SELLER];
+}
+
+message SaveOldClientsResponse {
+  string file_name = 1;
+  bytes csv = 2;
+}
+
+message ForgetOldBillingRequest {
+  string seller_id = 1 [(innkeeper.options.v1.names) = NAMES_SELLER];
+}
+
+message ForgetOldBillingResponse {}

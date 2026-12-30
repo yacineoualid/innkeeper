@@ -149,6 +149,7 @@ type dumpReader struct {
 	h      Handler
 	tables map[string]*Table
 	found  int
+	named  int    // bytes of the names of tables and columns
 	end    string // what ends a statement, if DELIMITER has changed it
 	buf    []byte
 	row    []Value
@@ -428,6 +429,7 @@ func (d *dumpReader) create() error {
 		}
 	}
 	d.tables[name] = t
+	d.named += len(name) + 256
 	d.found++
 	if err := d.h.Table(t); err != nil {
 		return err
@@ -490,6 +492,9 @@ func (d *dumpReader) column(t *Table) (bool, error) {
 		case (w == "," || w == ")") && depth == 0:
 			if !isKey {
 				t.Columns = append(t.Columns, c)
+			}
+			if d.named += len(c.Name) + len(c.Type) + 64; d.named > maxValue {
+				return false, fmt.Errorf("%w: its tables have too many columns", ErrFormat)
 			}
 			return w == ",", nil
 		case depth == 0 && c.Type == "":
@@ -591,6 +596,7 @@ func ordered(t *Table, name string, names []string) *Table {
 
 func (d *dumpReader) values() error {
 	d.row = d.row[:0]
+	size := 0
 	for {
 		if err := d.space(); err != nil {
 			return err
@@ -624,6 +630,9 @@ func (d *dumpReader) values() error {
 		}
 		if d.row = append(d.row, v); len(d.row) > 4096 {
 			return fmt.Errorf("%w: a row has too many values", ErrFormat)
+		}
+		if size += len(v.Text); size > maxValue {
+			return fmt.Errorf("%w: a row is longer than %d MiB", ErrFormat, maxValue>>20)
 		}
 		w, err := d.word()
 		if err != nil {

@@ -63,6 +63,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/moves"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
 	"github.com/yacineoualid/innkeeper/internal/notices"
+	"github.com/yacineoualid/innkeeper/internal/oldbilling"
 	"github.com/yacineoualid/innkeeper/internal/pay"
 	"github.com/yacineoualid/innkeeper/internal/pay/stripe"
 	"github.com/yacineoualid/innkeeper/internal/programs"
@@ -170,6 +171,10 @@ type options struct {
 
 // Run runs innkeeper-core with args and returns the exit code.
 func Run(args []string, stdout, stderr io.Writer) int {
+	if len(args) == 2 && args[0] == oldbilling.ReadCommand {
+		// The control plane starts this for itself. It has no settings, and no database.
+		return oldbilling.ReadHere(args[1], stdout, stderr)
+	}
 	sub := "serve"
 	if len(args) > 0 && slices.Contains([]string{"setup-url", "recovery-url", "join-token", "setup-answers", "backup-access", "recovery-kit", "guard", "restore", restoreStep, loadCopyCommand}, args[0]) {
 		sub, args = args[0], args[1:]
@@ -465,14 +470,16 @@ type services struct {
 	// elsewhere is for those that sell what runs here (ADR-0065).
 	elsewhere *elsewhere.Service
 	hooks     *hooks.Service
-	shop      *shop.Service
-	jobs      *jobs.Runner
-	nodes     *nodes.Service
-	hosting   *hosting.Service
-	backups   *backups.Service
-	moves     *moves.Service
-	setup     *setup.Service
-	monitor   *monitor.Service
+	// oldBilling reads databases of other billing programs (ADR-0070).
+	oldBilling *oldbilling.Service
+	shop       *shop.Service
+	jobs       *jobs.Runner
+	nodes      *nodes.Service
+	hosting    *hosting.Service
+	backups    *backups.Service
+	moves      *moves.Service
+	setup      *setup.Service
+	monitor    *monitor.Service
 
 	firewall  *firewall.Service
 	quota     *quota.Service
@@ -516,6 +523,7 @@ func (s *services) register(server *connect.Server, st *store.Store, log *slog.L
 	s.programs.Register(server)
 	s.elsewhere.Register(server)
 	s.hooks.Register(server)
+	s.oldBilling.Register(server)
 }
 
 // routes are the services' plain HTTP handlers, such as for downloads.
@@ -761,9 +769,10 @@ func newServices(ctx context.Context, o options, st *store.Store, book *brands.B
 		inside: inside,
 		advice: adviceSvc, sales: salesSvc, billing: billingSvc, reports: reportSvc, support: supportSvc, answers: answerSvc, domains: domainSvc, leaving: leavingSvc,
 		shop: shopSvc, programs: programs.New(st, programs.Config{PublicURL: o.publicURL, Keyring: keyring, Tell: noticeSvc.TellOwners}, log),
-		elsewhere: elsewhere.New(st, elsewhere.Config{Brands: book, Hosting: hostingSvc, Move: customerSvc.Move}, log),
-		hooks:     hooks.New(st, hooks.Config{PublicURL: o.publicURL, Keyring: keyring, Tell: noticeSvc.TellOwners}, log),
-		jobs:      runner, nodes: nodeSvc, hosting: hostingSvc, backups: backupSvc, moves: moveSvc, setup: setupSvc, monitor: monitorSvc, firewall: firewallSvc, guard: guardSvc, quota: quotaSvc, updates: updateSvc,
+		elsewhere:  elsewhere.New(st, elsewhere.Config{Brands: book, Hosting: hostingSvc, Move: customerSvc.Move}, log),
+		oldBilling: oldbilling.New(st, oldbilling.Config{Dir: filepath.Join(stateDir(o), "arrivals")}, log),
+		hooks:      hooks.New(st, hooks.Config{PublicURL: o.publicURL, Keyring: keyring, Tell: noticeSvc.TellOwners}, log),
+		jobs:       runner, nodes: nodeSvc, hosting: hostingSvc, backups: backupSvc, moves: moveSvc, setup: setupSvc, monitor: monitorSvc, firewall: firewallSvc, guard: guardSvc, quota: quotaSvc, updates: updateSvc,
 		access: accessSvc, customers: customerSvc, brands: brandSvc, resellers: resellerSvc, backIn: backInSvc, notices: noticeSvc,
 	}, nil
 }
@@ -911,6 +920,7 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 	background.Go(func() { all.ai.Run(serveCtx) })
 	background.Go(func() { all.programs.Run(serveCtx) })
 	background.Go(func() { all.hooks.Run(serveCtx) })
+	background.Go(func() { all.oldBilling.Run(serveCtx) })
 	background.Go(func() { all.ai.RunFirstLooks(serveCtx) })
 	background.Go(func() { all.updates.RunUpdates(serveCtx) })
 	agentErr := make(chan error, 1)

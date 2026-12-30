@@ -28,7 +28,8 @@ type Renewal struct {
 	// Stuck is why WHMCS does not bill it, although the client has it; empty if it does.
 	Stuck string
 
-	joins bool // it goes on the client's next bill, whichever that is
+	// Joins says that it goes on the client's next bill, whichever that is.
+	Joins bool
 }
 
 // next is the day after one, by WHMCS's rules; none if it does not come again.
@@ -50,6 +51,15 @@ func (r Renewal) lines(due time.Time) []Line {
 	return out
 }
 
+// Settle works out what the bills are needed for, and lets go of them: they are most of a book.
+func (b *Book) Settle(f *Findings) {
+	if b.Settled {
+		return
+	}
+	b.Renewing, b.Summed = b.renewals(f.Way), b.Sums(f)
+	b.Settled, b.Invoices, b.Logged = true, nil, nil
+}
+
 // Until is the last day of the time that is looked ahead: a year after the dump.
 func (b *Book) Until() time.Time { return b.Day.AddDate(1, 0, 0) }
 
@@ -67,6 +77,9 @@ const tooOld = 62
 func (b *Book) Renewals() []Renewal { return b.renewals(b.way()) }
 
 func (b *Book) renewals(w Way) []Renewal {
+	if b.Settled {
+		return b.Renewing
+	}
 	statuses := map[billed]string{}
 	taxed := map[thing]bool{}
 	for _, i := range b.bills() {
@@ -128,7 +141,7 @@ func (b *Book) renewals(w Way) []Renewal {
 	}
 	alive := map[int64]*Service{}
 	for _, s := range b.Services {
-		if s.Status != "Active" && s.Status != "Suspended" || b.ends[s.ID] != "" {
+		if s.Status != "Active" && s.Status != "Suspended" || b.Ends[s.ID] != "" {
 			continue
 		}
 		alive[s.ID] = s
@@ -166,7 +179,7 @@ func (b *Book) renewals(w Way) []Renewal {
 		if !ok {
 			continue
 		}
-		if r.joins {
+		if r.Joins {
 			if n, ok := first[i.Client]; ok {
 				r.First, r.Gateway = n.First, n.Gateway
 			} else {
@@ -189,7 +202,7 @@ func (b *Book) waiting(i *Item) (Renewal, bool) {
 		if i.Action == itemNextRun {
 			r.First = b.Day
 		}
-		r.Times, r.joins = 1, i.Action == itemNext
+		r.Times, r.Joins = 1, i.Action == itemNext
 	case itemAgain:
 		if i.Times > 0 && i.Billed >= i.Times {
 			return r, false
@@ -234,7 +247,42 @@ const mostComing = 5_000
 
 // Year are the bills of the twelve months after the dump, if everybody pays on time: for
 // each client, the first one first.
-func (b *Book) Year(w Way) map[int64][]Coming {
+func (b *Book) Year(w Way) map[int64][]Coming { return b.YearOf(w, func(Renewal) bool { return true }) }
+
+// YearOf is Year for a part of what clients have.
+func (b *Book) YearOf(w Way, count func(Renewal) bool) map[int64][]Coming {
+	last := b.Until()
+	many := map[int64]int{}
+	var all []Due
+	for _, r := range b.renewals(w) {
+		if c := b.Clients[r.Client]; r.Stuck != "" || c == nil || c.Status == "Closed" || !count(r) {
+			continue
+		}
+		left := r.Times
+		for on := r.First; !on.After(last) && many[r.Client] < mostComing; {
+			all = append(all, Due{r, on})
+			many[r.Client]++
+			if left--; left == 0 {
+				break
+			}
+			if on = r.next(on); on.IsZero() {
+				break
+			}
+		}
+	}
+	return b.Bills(w, all)
+}
+
+// Due is something that is billed for a day.
+type Due struct {
+	Renewal
+
+	On time.Time
+}
+
+// Bills are the bills that WHMCS would write for all of that: for each client, the first one first. What has the same day
+// and the same way to pay is on one, unless a client wants them apart.
+func (b *Book) Bills(w Way, all []Due) map[int64][]Coming {
 	type day struct {
 		client  int64
 		due     time.Time
@@ -243,34 +291,22 @@ func (b *Book) Year(w Way) map[int64][]Coming {
 		alone   thing
 	}
 	at := map[day]*Coming{}
-	many := map[int64]int{}
-	last := b.Until()
-	for _, r := range b.renewals(w) {
-		c := b.Clients[r.Client]
-		if r.Stuck != "" || c == nil || c.Status == "Closed" {
+	for _, x := range all {
+		c := b.Clients[x.Client]
+		if c == nil {
 			continue
 		}
-		left := r.Times
-		for due := r.First; !due.After(last) && many[r.Client] < mostComing; {
-			k := day{client: r.Client, due: due, gateway: r.Gateway}
-			if r.Kind == "Domain" && w.DomainLead != w.Lead || r.Kind == "Item" && !r.joins {
-				k.kind = r.Kind
-			}
-			if c.Separate || b.Groups[c.Group].Separate {
-				k.alone = thing{r.Kind, r.ID}
-			}
-			if at[k] == nil {
-				at[k] = &Coming{Client: r.Client, Due: due, gateway: r.Gateway}
-			}
-			at[k].Lines = append(at[k].Lines, r.lines(due)...)
-			many[r.Client]++
-			if left--; left == 0 {
-				break
-			}
-			if due = r.next(due); due.IsZero() {
-				break
-			}
+		k := day{client: x.Client, due: x.On, gateway: x.Gateway}
+		if x.Kind == "Domain" && w.DomainLead != w.Lead || x.Kind == "Item" && !x.Joins {
+			k.kind = x.Kind
 		}
+		if c.Separate || b.Groups[c.Group].Separate {
+			k.alone = thing{x.Kind, x.ID}
+		}
+		if at[k] == nil {
+			at[k] = &Coming{Client: x.Client, Due: x.On, gateway: x.Gateway}
+		}
+		at[k].Lines = append(at[k].Lines, x.lines(x.On)...)
 	}
 	out := map[int64][]Coming{}
 	for _, x := range at {
@@ -286,6 +322,9 @@ func (b *Book) Year(w Way) map[int64][]Coming {
 	}
 	return out
 }
+
+// TaxOf are the two rates that hold for a client today, in thousandths of a percent.
+func (b *Book) TaxOf(c *Client) (one, two int64) { return b.rates(c) }
 
 // Sum is what one client owes, has, and will be billed.
 type Sum struct {
@@ -303,6 +342,9 @@ type Sum struct {
 // Sums are those of each client who has any, by their numbers. Without knowing how WHMCS
 // reckons here, there is none of the year.
 func (b *Book) Sums(f *Findings) []Sum {
+	if b.Settled {
+		return b.Summed
+	}
 	all := map[int64]*Sum{}
 	of := func(id int64) *Sum {
 		if all[id] == nil {
