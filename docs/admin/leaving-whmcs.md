@@ -157,7 +157,26 @@ The list says who has not come yet. After three days, you can write to these onc
 
 **There are no passwords any more.** Your customers sign in with a [passkey](customers.md), and some will ask. That is the call to expect in this week.
 
-Keep WHMCS for as long as you have to keep your books: the old papers are there, and the tickets. Nobody needs to reach it but you.
+## 11. The old addresses, and the old WHMCS
+
+Your customers have addresses such as `https://billing.example.com/viewinvoice.php?id=90` in their emails and bookmarks, and your website has some. Your panel knows them:
+
+| What they open | Where they get to |
+|---|---|
+| `/clientarea.php`, and its parts for bills, services and domains | The same in the panel, once they have signed in |
+| `/viewinvoice.php?id=90` | That bill, if it is theirs |
+| `/cart.php?a=add&pid=3` | What the product became here, if it is on sale in your [shop](shop.md), and otherwise the shop |
+| `/supporttickets.php`, `/knowledgebase.php`, `/announcements.php` | *Help* in the panel, your help pages, your news |
+
+It does not matter whether WHMCS was in a folder, such as `/billing/clientarea.php`. To have the old name lead there:
+
+1. Give WHMCS another name first, such as `old.example.com`, and change its *System URL* as its manual says. Then have only your own addresses let in. **Keep it for as long as you have to keep your books**: the old papers are there, and the tickets.
+2. In a project of yours, make a static site with the old name, `billing.example.com`, and have the name lead to this server.
+3. In [its rules](site-rules.md#where-paths-lead), lead `/*` to `https://panel.example.com/*`, for now and not for good. What came after the `?` goes along.
+
+If you do not want that yet, WHMCS can do a part of it: enter the address of your panel as its *Maintenance Mode Redirect URL*. Then everybody gets to the panel, and nobody to the very bill.
+
+Delete the API credentials in WHMCS that you have made for this, and its webhook at Stripe once nobody is to go back.
 
 ## Only the sums
 

@@ -9,7 +9,8 @@
 //	    and whose domain is DOMAIN
 //	whmcs serve ADDRESS CERTIFICATE KEY DAY CLIENTS NAME DOMAIN EMAIL
 //	    the interface for programs of the same host, which says to "asks" with the secret
-//	    "only-for-clients" what a client owes and what credit they have
+//	    "only-for-clients" what a client owes and what credit they have, and with what they pay.
+//	    A check gives CLIENT a card at Stripe: curl -d client=12 -d customer=cus_… -d card=pm_… .../made-up/card
 //	whmcs hostile FILE
 //	    a small file that unpacks to more than anybody can keep
 package main
@@ -24,6 +25,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/yacineoualid/innkeeper/internal/migrate/whmcstest"
@@ -49,12 +51,37 @@ func run(args []string) error {
 		if err != nil {
 			return err
 		}
-		s := &http.Server{Addr: args[1], Handler: h.Interface("asks", "only-for-clients"), ReadHeaderTimeout: 10 * time.Second}
+		s := &http.Server{Addr: args[1], Handler: withCards(h), ReadHeaderTimeout: 10 * time.Second}
 		return s.ListenAndServeTLS(args[2], args[3])
 	case len(args) == 2 && args[0] == "hostile":
 		return write(args[1], hostile)
 	}
 	return errors.New("see the comment in test/whmcs/main.go")
+}
+
+// withCards is the host's interface for programs, and lets a check give a client a card.
+func withCards(h *whmcstest.Host) http.Handler {
+	var one sync.Mutex
+	all, asked := http.NewServeMux(), h.Interface("asks", "only-for-clients")
+	all.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		one.Lock()
+		defer one.Unlock()
+		asked.ServeHTTP(w, r)
+	})
+	all.HandleFunc("POST /made-up/card", func(w http.ResponseWriter, r *http.Request) {
+		client, err := strconv.Atoi(r.FormValue("client"))
+		if err != nil || r.FormValue("customer") == "" || r.FormValue("card") == "" {
+			http.Error(w, "say whose card it is, and which one", http.StatusBadRequest)
+			return
+		}
+		one.Lock()
+		defer one.Unlock()
+		h.Methods = append(h.Methods, whmcstest.Method{
+			Client: client, Type: "RemoteCreditCard", Gateway: "stripe", Last4: "4242", Ends: "12/40", Called: "Visa",
+			Token: fmt.Sprintf(`{"customer":%q,"method":%q}`, r.FormValue("customer"), r.FormValue("card")),
+		})
+	})
+	return all
 }
 
 func write(name string, what func(io.Writer) error) error {

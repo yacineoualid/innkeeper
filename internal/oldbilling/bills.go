@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"strconv"
 	"time"
 
 	"connectrpc.com/connect/v2"
@@ -18,6 +19,7 @@ import (
 	oldbillingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/oldbilling/v1"
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/oldbilling/v1/oldbillingv1connect"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/migrate/whmcs"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
@@ -122,6 +124,19 @@ func (s *Service) ListOldBills(ctx context.Context, req *oldbillingv1.ListOldBil
 
 var errNoOldBill = connect.NewError(connect.CodeNotFound, "there is no such bill from before")
 
+// ProductOf returns the product here that one of WHMCS became, at the address where somebody asks for it. It is empty if nobody can order it.
+func (s *Service) ProductOf(ctx context.Context, there uint64) (string, error) {
+	id, err := s.store.Queries().FormerProduct(ctx, db.FormerProductParams{BrandID: brands.Here(ctx).ID, Key: strconv.FormatUint(there, 10)})
+	if store.IsNotFound(err) {
+		return "", nil
+	}
+	if err != nil {
+		s.log.ErrorContext(ctx, "look for a product of another billing program", "error", err)
+		return "", err
+	}
+	return id.String(), nil
+}
+
 // ReadOldBill implements the OldBillsService.
 func (s *Service) ReadOldBill(ctx context.Context, req *oldbillingv1.ReadOldBillRequest) (*oldbillingv1.ReadOldBillResponse, error) {
 	customer, err := uuid.Parse(req.GetCustomerId())
@@ -145,6 +160,9 @@ func (s *Service) ReadOldBill(ctx context.Context, req *oldbillingv1.ReadOldBill
 			Id: big(b.ID), Number: b.Number, IssuedOn: timestamppb.New(b.IssuedOn), DueOn: dayMessage(b.DueOn), PaidOn: dayMessage(b.PaidOn), State: billStates[b.Status], Currency: b.Currency, Total: whmcs.Amount(b.Total).String(),
 		},
 		Net: whmcs.Amount(b.Net).String(), Tax: whmcs.Amount(b.Tax).String(), Firm: r.Firm,
+	}
+	if r.InvoiceID != nil {
+		out.InvoiceId = r.InvoiceID.String()
 	}
 	if b.Credit != 0 {
 		out.Credit = whmcs.Amount(b.Credit).String()

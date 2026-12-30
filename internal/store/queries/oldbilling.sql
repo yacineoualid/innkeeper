@@ -46,8 +46,10 @@ JOIN old_clients c ON c.seller_id = b.seller_id AND c.client = b.client AND c.st
 WHERE c.customer_id = @customer_id::uuid ORDER BY b.issued_on DESC, b.id DESC LIMIT @most OFFSET @skip;
 
 -- name: GetOldBill :one
-SELECT sqlc.embed(b), s.legal_name AS firm FROM old_bills b JOIN sellers s ON s.id = b.seller_id
+SELECT sqlc.embed(b), s.legal_name AS firm, m.invoice_id FROM old_bills b JOIN sellers s ON s.id = b.seller_id
 JOIN old_clients c ON c.seller_id = b.seller_id AND c.client = b.client AND c.state = 'here'
+-- What was open of it is a bill here.
+LEFT JOIN old_moved m ON m.seller_id = b.seller_id AND m.client = b.client AND m.kind = 'bill' AND m.number = b.id::text
 WHERE c.customer_id = @customer_id::uuid AND b.id = @id ORDER BY b.seller_id LIMIT 1;
 
 -- name: ForgetOldBillsOf :exec
@@ -233,6 +235,11 @@ DELETE FROM old_moved WHERE seller_id = @seller_id AND client = @client;
 
 -- name: ListOldProducts :many
 SELECT p.key, p.product_id FROM old_products p WHERE p.seller_id = $1;
+
+-- name: FormerProduct :one
+-- What a product of the firm that sells at a brand's address became, if anybody can order it.
+SELECT p.id FROM old_products o JOIN products p ON p.id = o.product_id JOIN brands b ON b.seller_id = o.seller_id
+WHERE b.id = @brand_id AND o.key = @key AND p.shelf = 'on_sale';
 
 -- name: SetOldProduct :exec
 INSERT INTO old_products (seller_id, key, product_id) VALUES (@seller_id, @key, @product_id) ON CONFLICT (seller_id, key) DO UPDATE SET product_id = @product_id;

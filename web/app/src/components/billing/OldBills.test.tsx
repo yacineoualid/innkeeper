@@ -10,9 +10,10 @@ import {
   ReadOldBillResponseSchema,
 } from "@innkeeper/api";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { describe, expect, it } from "vitest";
 import { expectAccessible, renderWithApi } from "../test-utils.tsx";
-import { OldBills } from "./OldBills.tsx";
+import { AskedBill, OldBills } from "./OldBills.tsx";
 
 const on = (day: string) => timestampFromDate(new Date(`${day}T00:00:00Z`));
 
@@ -27,10 +28,10 @@ const paid = {
   total: "1190.00",
 };
 
-function show(bills: object[], own = false) {
+function show(bills: object[], own = false, ui?: ReactNode) {
   const calls: string[] = [];
   const view = renderWithApi(
-    <OldBills customerId="c1" own={own} />,
+    ui ?? <OldBills customerId="c1" own={own} />,
     createRouterTransport(({ service }) => {
       service(OldBillsService, {
         listOldBills: (r) => {
@@ -42,7 +43,9 @@ function show(bills: object[], own = false) {
         },
         readOldBill: (r) => {
           calls.push(`read ${r.customerId} ${r.id}`);
-          if (r.id !== 90n) throw new ConnectError("there is no such bill", Code.NotFound);
+          if (r.id === 5n) throw new ConnectError("away", Code.Unavailable);
+          if (r.id !== 90n || r.customerId === "c0")
+            throw new ConnectError("there is no such bill", Code.NotFound);
           return create(ReadOldBillResponseSchema, {
             bill: paid,
             lines: [
@@ -52,6 +55,7 @@ function show(bills: object[], own = false) {
             net: "1000.00",
             tax: "190.00",
             firm: "Ada Hosting",
+            invoiceId: "i1",
           });
         },
       });
@@ -86,6 +90,10 @@ describe("the bills from before", () => {
     expect(d.getByText("Sum").nextSibling).toHaveTextContent("€1,190.00");
     expect(d.queryByText("Paid with credit")).toBeNull();
     expect(d.getByText(/Written by Ada Hosting\. This is what the bill said/)).toBeVisible();
+    expect(d.getByRole("link", { name: "Go to what is to be paid" })).toHaveAttribute(
+      "href",
+      "/panel/bills/c1/i1",
+    );
     fireEvent.click(d.getByRole("button", { name: "Close" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
@@ -101,5 +109,28 @@ describe("the bills from before", () => {
     await waitFor(() => expect(calls).toEqual(["list c1 0"]));
     await waitFor(() => expect(container).toHaveTextContent(""));
     expect(screen.queryByRole("heading")).toBeNull();
+  });
+
+  it("opens the one that an old address names, whichever customer has it", async () => {
+    let closed = 0;
+    const asked = (id: bigint) => (
+      <AskedBill customerIds={["c0", "c1"]} id={id} onClose={() => closed++} />
+    );
+    const found = show([], true, asked(90n));
+    const d = within(await screen.findByRole("dialog"));
+    expect(d.getByRole("heading", { name: "Bill 2025-90" })).toBeVisible();
+    expect(found.calls.slice(0, 2)).toEqual(["read c0 90", "read c1 90"]);
+    fireEvent.click(d.getByRole("button", { name: "Close" }));
+    expect(closed).toBe(1);
+    found.unmount();
+    for (const [id, text] of [
+      [7n, "The bill that you have looked for is not here"],
+      [5n, /away/i],
+    ] as const) {
+      const { unmount } = show([], true, asked(id));
+      expect(await screen.findByText(text)).toBeVisible();
+      expect(screen.queryByRole("dialog")).toBeNull();
+      unmount();
+    }
   });
 });

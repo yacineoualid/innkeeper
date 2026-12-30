@@ -185,6 +185,8 @@ message ReadOldBillResponse {
   string credit = 5;
   // Who wrote it.
   string firm = 6;
+  // The bill here with what was still open of it, as InvoiceService knows it. Empty if nothing was.
+  string invoice_id = 7;
 }
 
 message OldBill {

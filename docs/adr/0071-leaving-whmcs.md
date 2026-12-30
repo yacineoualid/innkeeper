@@ -98,7 +98,7 @@ Bills, charges, reminders and suspensions there come from [a job that runs every
 
 ### Old addresses
 
-26. **The addresses of the client area lead to the new pages.** Whoever opens `/clientarea.php`, `/viewinvoice.php?id=90` or `/cart.php?a=add&pid=3` here gets to the panel, to that bill, or to that product. So the host can take the old name along, such as `billing.example.com`, as the address of their brand. Or they leave it to WHMCS, and enter ours for its maintenance mode.
+26. **The addresses of the client area lead to the new pages.** Whoever opens `/clientarea.php`, `/viewinvoice.php?id=90` or `/cart.php?a=add&pid=3` here gets to the panel, to that bill, or to that product. So the host can take the old name along, such as `billing.example.com`, as the address of their brand. Or they leave it to WHMCS, and enter ours for its maintenance mode. (While building it: the address of a brand cannot be changed on the day, as passkeys belong to it. A site with the old name that leads every path to the panel does the same. So all addresses of a panel know those of WHMCS, in whichever folder it was.)
 27. **WHMCS stays to read**, for the staff. The guide says how to give it another name, and for how long one needs it.
 
 ### Who may

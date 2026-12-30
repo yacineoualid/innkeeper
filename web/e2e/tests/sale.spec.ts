@@ -1057,7 +1057,6 @@ test("reads the database of a WHMCS, and says what would become of its clients",
   );
   await expectAccessible(page, "what WHMCS says itself");
 
-  systemCheck("old-forgotten", sold.project, sold.uid);
   const saved = page.waitForEvent("download");
   await page.getByRole("button", { name: "Save the list of clients" }).click();
   const list = await readFile(await (await saved).path(), "utf8");
@@ -1152,9 +1151,27 @@ test("the clients of that WHMCS come here, one of them first", async ({ browser 
     .getByRole("group")
     .getByText(/^Client \d+, \S+@/)
     .first();
-  const email = /\S+@\S+/.exec((await stranger.textContent()) ?? "")?.[0] ?? "none";
+  const [, number = "0", email = "none"] =
+    /^Client (\d+), (\S+)/.exec((await stranger.textContent()) ?? "") ?? [];
   await choices.first().check();
   await bring(2);
+
+  // The stranger has saved a card with WHMCS, which is at Stripe. She has saved none there.
+  systemCheck("old-card", sold.project, sold.uid, number);
+  const cards = card(page, "Their cards");
+  await cards.getByText("Ask it…", { exact: true }).click();
+  const form = cards.getByRole("form", { name: "Ask WHMCS for cards" });
+  await form.getByLabel("Address of WHMCS").fill("https://billing.iktest:9444");
+  await form.getByLabel("Identifier").fill("asks");
+  await form.getByLabel("Secret").fill("only-for-clients");
+  await form.getByLabel("It may be a machine in a private network").check();
+  await confirmed(
+    page,
+    () => form.getByRole("button", { name: "Ask for their cards" }).click(),
+    cards.getByText("1 pays with their card here."),
+  );
+  await expect(cards.getByText("1 has saved no card.")).toBeVisible();
+  await expectAccessible(page, "the cards of a WHMCS");
 
   // Both are written to, slowly. She signs in as always, and the stranger is invited.
   const letters = card(page, "The letter");
@@ -1167,14 +1184,24 @@ test("the clients of that WHMCS come here, one of them first", async ({ browser 
   const write = letters.getByRole("button", { name: "Write to 2 customers" });
   await confirmed(page, () => write.click(), letters.getByText(/letters? goe?s? out|with one\./));
   await expect(letters.getByText("2 customers with one.")).toBeVisible({ timeout: 60_000 });
+  systemCheck("mail-line", ...nobody, email, "ending in 4242", "came along");
   const invited = await accept(browser, invitationOf(email), { name: "Stranger", email });
-  await invited.goto("/panel/bills");
-  await expect(card(invited, "Bills from before")).toBeVisible();
+  // The addresses of WHMCS lead to what is here now.
+  await invited.goto("/clientarea.php?action=invoices");
+  await expect(invited).toHaveURL(/\/panel\/bills$/);
+  await expect(invited.getByText(/Visa card ending in 4242/)).toBeVisible();
+  const before = card(invited, "Bills from before").getByRole("button", { name: /^Bill / });
+  const bill = (await before.first().textContent()) ?? "";
+  // The address has the number that WHMCS itself has for it, which test/whmcs begins with 1000. Once a bill is paid, another one stands on it.
+  const own = Number(/\d+$/.exec(bill)?.[0]);
+  await invited.goto(`/billing/viewinvoice.php?id=${bill.includes("-") ? own + 999 : own}`);
+  await expect(invited.getByRole("dialog", { name: bill })).toBeVisible();
   await invited.context().close();
   await page.reload();
   await expect(here.getByText(/They have a passkey here\./)).toHaveCount(2);
 
   // What was read can go now. Who is here stays written down.
+  systemCheck("old-forgotten", sold.project, sold.uid);
   await page.getByRole("button", { name: "Delete all of it…" }).click();
   await page.getByRole("button", { name: "Delete it", exact: true }).click();
   await expect(who).toHaveCount(0);

@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { useQuery } from "@connectrpc/connect-query";
+import { Code, ConnectError, createClient } from "@connectrpc/connect";
+import { useQuery, useTransport } from "@connectrpc/connect-query";
 import { type OldBill, OldBillState, OldBillsService } from "@innkeeper/api";
 import { Badge, Button, Card, Dialog, Notice, SkeletonText, type Tone } from "@innkeeper/ui";
-import { keepPreviousData } from "@tanstack/react-query";
+import { keepPreviousData, useQuery as useReactQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { oldAmount, oldDay } from "../../lib/oldBilling.ts";
@@ -87,33 +89,47 @@ export function OldBills({ customerId, own }: { customerId: string; own?: boolea
         )}
       </div>
       {open && (
-        <OneOldBill customerId={customerId} bill={open} onClose={() => setOpen(undefined)} />
+        <OneOldBill
+          customerId={customerId}
+          id={open.id}
+          number={open.number}
+          area={own ? "panel" : "console"}
+          onClose={() => setOpen(undefined)}
+        />
       )}
     </Card>
   );
 }
 
+/** What stood on one of them. */
 function OneOldBill({
   customerId,
-  bill: b,
+  id,
+  number,
+  area,
   onClose,
 }: {
   customerId: string;
-  bill: OldBill;
+  id: bigint;
+  /** What stands on it. */
+  number: string;
+  /** Whose pages the links lead to. */
+  area: "console" | "panel";
   onClose: () => void;
 }) {
-  const { data, error } = useQuery(OldBillsService.method.readOldBill, { customerId, id: b.id });
-  const amount = (text: string) => oldAmount(text, b.currency);
+  const { data, error } = useQuery(OldBillsService.method.readOldBill, { customerId, id });
+  const b = data?.bill;
+  const amount = (text: string) => oldAmount(text, b?.currency ?? "");
   const row = "flex items-baseline justify-between gap-4 py-1.5";
   return (
     <Dialog
       open
       onOpenChange={onClose}
-      title={`Bill ${b.number}`}
+      title={`Bill ${number}`}
       description={[
-        b.issuedOn && `Of ${oldDay(b.issuedOn)}`,
-        b.dueOn && `due on ${oldDay(b.dueOn)}`,
-        b.paidOn && `paid on ${oldDay(b.paidOn)}`,
+        b?.issuedOn && `Of ${oldDay(b.issuedOn)}`,
+        b?.dueOn && `due on ${oldDay(b.dueOn)}`,
+        b?.paidOn && `paid on ${oldDay(b.paidOn)}`,
       ]
         .filter(Boolean)
         .join(", ")}
@@ -147,9 +163,25 @@ function OneOldBill({
             )}
             <div className={`${row} font-medium`}>
               <dt>Sum</dt>
-              <dd className="tabular-nums">{amount(b.total)}</dd>
+              <dd className="tabular-nums">{amount(b?.total ?? "")}</dd>
             </div>
           </dl>
+          {data.invoiceId && (
+            <p>
+              Something was still open of it.{" "}
+              <Link
+                to={
+                  area === "console"
+                    ? "/console/bills/$customerId/$invoiceId"
+                    : "/panel/bills/$customerId/$invoiceId"
+                }
+                params={{ customerId, invoiceId: data.invoiceId }}
+                className="font-medium underline"
+              >
+                {area === "panel" ? "Go to what is to be paid" : "Go to that bill"}
+              </Link>
+            </p>
+          )}
           <p className="text-fg-muted">
             {data.firm && `Written by ${data.firm}. `}This is what the bill said, and no bill
             itself. Whoever needs the paper asks for it.
@@ -158,4 +190,45 @@ function OneOldBill({
       )}
     </Dialog>
   );
+}
+
+/**
+ * Opens the bill that an old address named, such as /viewinvoice.php?id=90, whichever of somebody's customers has it
+ * (ADR-0071, decision 26).
+ */
+export function AskedBill({
+  customerIds,
+  id,
+  onClose,
+}: {
+  customerIds: string[];
+  /** The other program's own number for it. */
+  id: bigint;
+  onClose: () => void;
+}) {
+  const client = createClient(OldBillsService, useTransport());
+  const { data, error, isPending } = useReactQuery({
+    queryKey: ["the bill that an old address named", String(id), ...customerIds],
+    queryFn: async () => {
+      for (const customerId of customerIds) {
+        const { bill } = await client.readOldBill({ customerId, id }).catch((e: unknown) => {
+          if (ConnectError.from(e).code === Code.NotFound) return { bill: undefined };
+          throw e;
+        });
+        if (bill) return { customerId, number: bill.number };
+      }
+      return null;
+    },
+    retry: false,
+  });
+  if (isPending) return null;
+  if (error) return <Notice tone="danger">{errorMessage(error)}</Notice>;
+  if (!data) {
+    return (
+      <Notice tone="warning" title="The bill that you have looked for is not here">
+        All that we have of yours is below. If one is missing, please ask us.
+      </Notice>
+    );
+  }
+  return <OneOldBill {...data} id={id} area="panel" onClose={onClose} />;
 }

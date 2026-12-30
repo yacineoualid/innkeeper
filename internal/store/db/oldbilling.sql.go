@@ -517,9 +517,28 @@ func (q *Queries) ForgetOldWords(ctx context.Context, sellerID uuid.UUID) error 
 	return err
 }
 
+const formerProduct = `-- name: FormerProduct :one
+SELECT p.id FROM old_products o JOIN products p ON p.id = o.product_id JOIN brands b ON b.seller_id = o.seller_id
+WHERE b.id = $1 AND o.key = $2 AND p.shelf = 'on_sale'
+`
+
+type FormerProductParams struct {
+	BrandID uuid.UUID
+	Key     string
+}
+
+// What a product of the firm that sells at a brand's address became, if anybody can order it.
+func (q *Queries) FormerProduct(ctx context.Context, arg FormerProductParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, formerProduct, arg.BrandID, arg.Key)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const getOldBill = `-- name: GetOldBill :one
-SELECT b.seller_id, b.id, b.client, b.number, b.issued_on, b.due_on, b.paid_on, b.status, b.currency, b.net, b.tax, b.total, b.credit, b.lines, s.legal_name AS firm FROM old_bills b JOIN sellers s ON s.id = b.seller_id
+SELECT b.seller_id, b.id, b.client, b.number, b.issued_on, b.due_on, b.paid_on, b.status, b.currency, b.net, b.tax, b.total, b.credit, b.lines, s.legal_name AS firm, m.invoice_id FROM old_bills b JOIN sellers s ON s.id = b.seller_id
 JOIN old_clients c ON c.seller_id = b.seller_id AND c.client = b.client AND c.state = 'here'
+LEFT JOIN old_moved m ON m.seller_id = b.seller_id AND m.client = b.client AND m.kind = 'bill' AND m.number = b.id::text
 WHERE c.customer_id = $1::uuid AND b.id = $2 ORDER BY b.seller_id LIMIT 1
 `
 
@@ -529,10 +548,12 @@ type GetOldBillParams struct {
 }
 
 type GetOldBillRow struct {
-	OldBill OldBill
-	Firm    string
+	OldBill   OldBill
+	Firm      string
+	InvoiceID *uuid.UUID
 }
 
+// What was open of it is a bill here.
 func (q *Queries) GetOldBill(ctx context.Context, arg GetOldBillParams) (GetOldBillRow, error) {
 	row := q.db.QueryRow(ctx, getOldBill, arg.CustomerID, arg.ID)
 	var i GetOldBillRow
@@ -552,6 +573,7 @@ func (q *Queries) GetOldBill(ctx context.Context, arg GetOldBillParams) (GetOldB
 		&i.OldBill.Credit,
 		&i.OldBill.Lines,
 		&i.Firm,
+		&i.InvoiceID,
 	)
 	return i, err
 }

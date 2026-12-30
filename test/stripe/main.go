@@ -11,6 +11,7 @@
 //	curl -X POST http://127.0.0.1:12111/made-up/warn                # a bank says that its card was stolen
 //	curl -d id=du_… -d won=yes http://127.0.0.1:12111/made-up/decide
 //	curl -d x= http://127.0.0.1:12111/made-up/payout               # all goes to the bank
+//	curl -d number=4242424242424242 http://127.0.0.1:12111/made-up/existing    # another program made a customer
 package main
 
 import (
@@ -55,6 +56,10 @@ func main() {
 		id, sum := stripe.Payout()
 		stripe.Reconcile(id)
 		_, _ = fmt.Fprintln(w, id, sum)
+	})
+	all.HandleFunc("POST /made-up/existing", func(w http.ResponseWriter, r *http.Request) {
+		customer, cards := stripe.Existing(r.FormValue("trial") != "yes", r.FormValue("number"))
+		_, _ = fmt.Fprintln(w, customer, cards[0]) //nolint:gosec // names that it has just made up
 	})
 	s := &http.Server{Addr: os.Args[1], Handler: all, ReadHeaderTimeout: 10 * time.Second}
 	fmt.Fprintln(os.Stderr, s.ListenAndServe())
