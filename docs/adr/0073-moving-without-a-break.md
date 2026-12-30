@@ -1,6 +1,6 @@
 # 0073. Moving without a break, and backups every hour: what was measured
 
-- **Status**: Proposed. The two questions below are the owner's
+- **Status**: Accepted. The owner took both recommendations on 2026-12-30. The run on two servers that are really apart is still to come (decision 14)
 - **Date**: 2026-12-30
 
 ## Context
@@ -56,7 +56,7 @@ It was tried in the lab ([`spikes/two-servers`](../../spikes/two-servers/README.
 
 14. The same with a site and a database of 1 GB, between two servers that are really apart, and with 400 projects and a real bucket. If that says something else, this record is changed before slice 5 or slice 8 is designed.
 
-## Questions for the owner
+## Questions for the owner (decided as recommended, 2026-12-30)
 
 | | Question | Options | Recommended |
 |---|---|---|---|
