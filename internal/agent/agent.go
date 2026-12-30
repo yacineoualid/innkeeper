@@ -133,6 +133,7 @@ func New(cfg Config, log *slog.Logger) *Agent {
 				accts.backups.identity = append(accts.backups.identity, filepath.Join(cfg.StateDir, f))
 			}
 			accts.restores = newRestores(accts.backups, web, procs, apps)
+			accts.restores.settled = accts.isMade
 			accts.old = newOldServers(cfg.StateDir)
 			accts.moves = newMoves(accts.restores, accts.old, cfg.StateDir)
 			accts.compares, accts.oldTasks = newComparisons(accts.old), newOldTasks(accts.old)
