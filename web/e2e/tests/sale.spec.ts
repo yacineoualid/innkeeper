@@ -971,7 +971,8 @@ test("reads the database of a WHMCS, and says what would become of its clients",
     execFileSync(fileURLToPath(new URL("../../../dist/tools/whmcs", import.meta.url)), args);
   const [bad, good] = [join(folder, "bad.sql.gz"), join(folder, "whmcs.sql.gz")];
   make("hostile", bad);
-  make("host", good, "80", sold.project, sold.site, tilda.email);
+  const day = new Date().toISOString().slice(0, 10);
+  make("host", good, day, "80", sold.project, sold.site, tilda.email);
 
   await page.goto("/console/sales/whmcs");
   await expect(page.getByRole("textbox", { name: "Command" })).toHaveValue(
@@ -1020,7 +1021,27 @@ test("reads the database of a WHMCS, and says what would become of its clients",
   await expect(service.getByText(`It goes with the project ${sold.project}.`)).toBeVisible();
   await expectAccessible(page, "one client of a WHMCS");
 
-  systemCheck("sale-old", sold.project, sold.uid);
+  // WHMCS itself is asked what its clients owe and have. With a wrong secret, it says no.
+  systemCheck("old-serve", sold.project, sold.uid, day, "80", sold.site, tilda.email);
+  await page.getByText("Ask it…", { exact: true }).click();
+  const form = page.getByRole("form", { name: "Ask WHMCS" });
+  await form.getByLabel("Address of WHMCS").fill("https://billing.iktest:9444/clientarea.php");
+  await form.getByLabel("Identifier").fill("asks");
+  await form.getByLabel("Secret").fill("guess");
+  await form.getByLabel("It may be a machine in a private network").check();
+  const ask = form.getByRole("button", { name: "Ask for each client" });
+  await confirmed(page, () => ask.click(), page.getByText("WHMCS says: Authentication Failed."));
+  await page.getByRole("button", { name: "Ask again…" }).click();
+  await form.getByLabel("Identifier").fill("asks");
+  await form.getByLabel("Secret").fill("only-for-clients");
+  await confirmed(
+    page,
+    () => ask.click(),
+    page.getByText("80 of 80 clients owe and have what WHMCS says"),
+  );
+  await expectAccessible(page, "what WHMCS says itself");
+
+  systemCheck("old-forgotten", sold.project, sold.uid);
   const saved = page.waitForEvent("download");
   await page.getByRole("button", { name: "Save the list of clients" }).click();
   const list = await readFile(await (await saved).path(), "utf8");

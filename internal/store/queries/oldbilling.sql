@@ -81,3 +81,39 @@ SELECT u.name FROM unsold_domains u JOIN registrars r ON r.id = u.registrar_id W
 
 -- name: OldBillingEndings :many
 SELECT e.name FROM domain_endings e JOIN products p ON p.id = e.product_id WHERE p.seller_id = $1 AND p.shelf <> 'retired';
+
+-- name: BeginToAskOldBilling :exec
+-- Everybody is asked for again.
+INSERT INTO old_words (seller_id, url, inside, key_sealed, asked_by, asking_since) VALUES (@seller_id, @url, @inside, @key_sealed, @asked_by, @now)
+ON CONFLICT (seller_id) DO UPDATE SET url = @url, inside = @inside, key_sealed = @key_sealed, asked_by = @asked_by, asking_since = @now, asked_at = NULL, problem = '';
+
+-- name: ForgetOldSaid :exec
+DELETE FROM old_said WHERE seller_id = $1;
+
+-- name: ForgetOldWords :exec
+-- With a newer database, what was said of the last one is about another day.
+DELETE FROM old_words WHERE seller_id = $1;
+
+-- name: GetOldWords :one
+SELECT * FROM old_words WHERE seller_id = $1;
+
+-- name: LockOldWords :one
+SELECT * FROM old_words WHERE seller_id = $1 FOR UPDATE;
+
+-- name: OldBillingsToAsk :many
+SELECT seller_id FROM old_words WHERE asking_since IS NOT NULL ORDER BY asking_since;
+
+-- name: AddOldSaid :exec
+INSERT INTO old_said (seller_id, client, owed, credit, whole, gone)
+SELECT @seller_id, unnest(@clients::bigint[]), unnest(@owed::bigint[]), unnest(@credit::bigint[]), unnest(@whole::boolean[]), unnest(@gone::boolean[])
+ON CONFLICT (seller_id, client) DO NOTHING;
+
+-- name: ListOldSaid :many
+SELECT client, owed, credit, whole, gone FROM old_said WHERE seller_id = $1;
+
+-- name: EndOldAsking :exec
+-- It is done, or stopped for a reason. The key goes either way.
+UPDATE old_words SET asking_since = NULL, key_sealed = NULL, asked_at = @now, problem = @problem WHERE seller_id = @seller_id;
+
+-- name: UseOldBilling :exec
+UPDATE old_billings SET used_at = @now WHERE seller_id = @seller_id;

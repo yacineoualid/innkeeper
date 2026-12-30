@@ -6,10 +6,12 @@ package oldbilling
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"slices"
@@ -25,7 +27,9 @@ import (
 	oldbillingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/oldbilling/v1"
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/oldbilling/v1/oldbillingv1connect"
 	"github.com/yacineoualid/innkeeper/internal/audit"
+	"github.com/yacineoualid/innkeeper/internal/inside"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
+	"github.com/yacineoualid/innkeeper/internal/secrets"
 	"github.com/yacineoualid/innkeeper/internal/sellers"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
@@ -57,6 +61,14 @@ type Config struct {
 	Now func() time.Time
 	// Read reads a dump, and returns what is kept of it; nil means in a process of its own, as ReadApart does.
 	Read func(ctx context.Context, name string) ([]byte, error)
+	// Keyring seals the key of another program for as long as it is asked.
+	Keyring *secrets.Keyring
+	// Reach says what can be asked; nil for what is right for a server on the internet. Trust is whose
+	// certificates count; nil for the system's. Pause is how long to wait before asking again; 0 for the usual one.
+	// Tests have a program of their own.
+	Reach func(to netip.AddrPort, private bool) error
+	Trust *tls.Config
+	Pause time.Duration
 }
 
 // Service answers the methods of the contract innkeeper.oldbilling.v1.
@@ -65,6 +77,8 @@ type Service struct {
 	cfg   Config
 	log   *slog.Logger
 	wake  chan struct{}
+	// wakeAsking is the same for RunAsking.
+	wakeAsking chan struct{}
 	// files is held by whoever touches a dump.
 	files sync.Mutex
 	// last is what was unpacked last: a page asks for several things at once.
@@ -86,7 +100,16 @@ func New(st *store.Store, cfg Config, log *slog.Logger) *Service {
 	if cfg.Read == nil {
 		cfg.Read = ReadApart
 	}
-	return &Service{store: st, cfg: cfg, log: log, wake: make(chan struct{}, 1)}
+	if cfg.Reach == nil {
+		cfg.Reach = inside.Reach
+	}
+	if cfg.Trust == nil {
+		cfg.Trust = &tls.Config{MinVersion: tls.VersionTLS12}
+	}
+	if cfg.Pause == 0 {
+		cfg.Pause = 2 * time.Second
+	}
+	return &Service{store: st, cfg: cfg, log: log, wake: make(chan struct{}, 1), wakeAsking: make(chan struct{}, 1)}
 }
 
 // Register adds the service to the web API's server.
@@ -372,7 +395,15 @@ func (s *Service) read(ctx context.Context, seller uuid.UUID) error {
 		return q.SetOldBillingProblem(ctx, db.SetOldBillingProblemParams{SellerID: seller, Problem: why})
 	}
 	now := s.now()
-	return q.SaveOldBook(ctx, db.SaveOldBookParams{SellerID: seller, Book: kept, Now: &now})
+	return s.tx(ctx, func(q *db.Queries) error {
+		if _, err := q.LockOldBilling(ctx, seller); err != nil && !store.IsNotFound(err) {
+			return err
+		}
+		if err := q.ForgetOldWords(ctx, seller); err != nil {
+			return err
+		}
+		return q.SaveOldBook(ctx, db.SaveOldBookParams{SellerID: seller, Book: kept, Now: &now})
+	})
 }
 
 // kept is what was read for a firm, with the answers that were given.

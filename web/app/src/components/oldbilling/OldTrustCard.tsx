@@ -80,7 +80,7 @@ export function OldTrustCard({ trust: t, unbilled }: { trust: OldTrust; unbilled
   );
 }
 
-function Tested({
+export function Tested({
   kind,
   wrong,
   what,
@@ -113,7 +113,11 @@ function Tested({
 }
 
 function Odds({ kind, what }: { kind: OldOddKind; what: string }) {
-  const { data, error, isPending } = useQuery(OldBillingService.method.listOldOdds, { kind });
+  const { data, error, isPending } = useQuery(
+    OldBillingService.method.listOldOdds,
+    { kind },
+    { staleTime: 0 }, // a newer dump has others
+  );
   if (isPending) return <p className="text-fg-muted">Loading…</p>;
   if (error) return <Notice tone="danger">{errorMessage(error)}</Notice>;
   return (

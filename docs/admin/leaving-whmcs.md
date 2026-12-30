@@ -37,6 +37,26 @@ Look at this before you look at anything else. Innkeeper takes the lines of each
 
 What does not agree has a button **Show them**. That is worth a look, whatever you do with it. A bill that is not the sum of its lines was changed by hand there, or by another program. And **what is not billed by WHMCS any more** is what went under: a domain whose bill somebody cancelled, or a service that was due long ago. That may be right. Or you have been giving something away for a year.
 
+### Ask WHMCS itself
+
+All of that tests the database with itself. If you want to hear it from WHMCS, Innkeeper asks it for each client: what do they owe, and what credit do they have? It takes a key that may do nothing else:
+
+1. In WHMCS, open **Configuration → System Settings → Manage API Credentials**. Under **API Roles**, make a role that is allowed nothing but `GetClientsDetails`.
+2. Under **API Credentials**, make a new one with this role. WHMCS shows an identifier and a secret.
+3. WHMCS answers only addresses that it knows. Add your Innkeeper server's to them, in the **General Settings** under **Security**. The page in Innkeeper says which one that is.
+4. In Innkeeper, open **Ask it…** under *What WHMCS says itself*, and enter the address of WHMCS and the key.
+
+Innkeeper asks for three clients at a time, so a few thousand take some minutes. You can close the page meanwhile. It keeps the two amounts, and nothing else that WHMCS tells of a client. The key is sealed, and **deleted as soon as all are asked for**, or when you stop it. Delete it in WHMCS as well.
+
+**Do it soon after the dump.** What was billed or paid between the two differs, and that says nothing about Innkeeper. If your currency is written without cents, Innkeeper can only compare whole units of what is owed.
+
+| It says | What to do |
+|---|---|
+| *WHMCS says: …* | These are WHMCS's own words. Mostly the key is wrong, its role does not allow `GetClientsDetails`, or this server's address is not among those that may ask |
+| *It does not answer as WHMCS does* | Write the address at which your clients open WHMCS, without what comes after its folder. If a firewall or Cloudflare stands before it, that may answer instead: let this server through |
+| *This is a machine in a private network* | If that is so, tick **It may be a machine in a private network** |
+| *It does not answer: …* | WHMCS is away, or its certificate is not valid. Innkeeper asked four times |
+
 ## 4. The money
 
 For each currency:

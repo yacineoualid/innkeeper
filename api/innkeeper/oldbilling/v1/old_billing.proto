@@ -47,6 +47,17 @@ service OldBillingService {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "sales.read";
   }
+  // AskOldBilling has Innkeeper ask the other program itself, for each client: what do they owe, and what
+  // credit do they have? It takes a key of its interface that needs nothing but that, and forgets it as
+  // soon as all are asked for.
+  rpc AskOldBilling(AskOldBillingRequest) returns (AskOldBillingResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // StopAskingOldBilling stops it, and forgets the key. What was said stays.
+  rpc StopAskingOldBilling(StopAskingOldBillingRequest) returns (StopAskingOldBillingResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
   // DecideOldProduct says what becomes of a product, an addon or all billable items.
   rpc DecideOldProduct(DecideOldProductRequest) returns (DecideOldProductResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
@@ -119,6 +130,8 @@ message ReadOldBillingResponse {
   uint64 most_bytes = 5;
   // The tables that Innkeeper reads: a dump needs no others.
   repeated string tables = 6;
+  // The addresses from which this server asks the other program, which has to let them in.
+  repeated string from = 7;
 }
 
 // OldUpload is a file that is not whole yet.
@@ -161,6 +174,26 @@ message OldBook {
   map<string, uint32> others = 17;
   // What a product can become here.
   repeated OldChoice here = 18;
+  // What the program says itself; not set as long as nobody has asked it.
+  OldWords words = 19;
+}
+
+// OldWords is what the other program says itself of its clients, beside what was read of its database.
+message OldWords {
+  string url = 1;
+  bool inside = 2;
+  // Innkeeper asks just now, or goes on with it soon.
+  bool asking = 3;
+  // How many clients there are, and how many were asked for.
+  uint32 clients = 4;
+  uint32 asked = 5;
+  // Of how many it says the same of both, among those whom it knows.
+  OldTest same = 6;
+  // How many it does not know any more.
+  uint32 gone = 7;
+  // When it ended, and why before all were asked for; empty if they were.
+  google.protobuf.Timestamp asked_at = 8;
+  string problem = 9;
 }
 
 // OldChoice is a product or a plan here.
@@ -454,6 +487,8 @@ enum OldOddKind {
   OLD_ODD_KIND_LAST = 6;
   // What clients have, and is not billed any more.
   OLD_ODD_KIND_UNBILLED = 7;
+  // What the other program says itself, and its database does not.
+  OLD_ODD_KIND_SAID = 8;
 }
 
 message ListOldOddsRequest {
@@ -481,6 +516,24 @@ message OldOdd {
   string is = 9;
   string should = 10;
 }
+
+message AskOldBillingRequest {
+  string seller_id = 1 [(innkeeper.options.v1.names) = NAMES_SELLER];
+  // Where it is, such as https://billing.example.com.
+  string url = 2;
+  string identifier = 3;
+  string secret = 4;
+  // It may be a machine in a private network.
+  bool inside = 5;
+}
+
+message AskOldBillingResponse {}
+
+message StopAskingOldBillingRequest {
+  string seller_id = 1 [(innkeeper.options.v1.names) = NAMES_SELLER];
+}
+
+message StopAskingOldBillingResponse {}
 
 message DecideOldProductRequest {
   string seller_id = 1 [(innkeeper.options.v1.names) = NAMES_SELLER];

@@ -131,6 +131,7 @@ function show(read: Reading | (() => Reading), { canManage = true, fails = false
           create(ReadOldBillingResponseSchema, {
             mostBytes: 4n << 30n,
             tables: ["tblclients", "tblinvoices"],
+            from: ["203.0.113.5"],
             ...(typeof read === "function" ? read() : read),
           }),
         beginOldBillingUpload: (r) => {
@@ -220,6 +221,12 @@ function show(read: Reading | (() => Reading), { canManage = true, fails = false
           return { fileName: "clients.csv", csv: new Uint8Array([65]) };
         },
         forgetOldBilling: () => say("forget"),
+        askOldBilling: (r) => {
+          if (r.url.includes("inside"))
+            throw new ConnectError("write the address", Code.InvalidArgument);
+          return say(`ask ${r.url} ${r.identifier} ${r.secret} ${r.inside}`);
+        },
+        stopAskingOldBilling: () => say("stop"),
       });
     }),
   );
@@ -456,6 +463,72 @@ describe("the page for whoever leaves WHMCS", () => {
     expect(screen.queryByRole("switch")).not.toBeInTheDocument();
     for (const name of [/Read a newer/, /Save the list/, /Delete all/, /behind/, /no project/])
       expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+  });
+
+  it("asks WHMCS itself, with a key", async () => {
+    let words: Book["words"] | undefined;
+    const { calls, container } = show(() => ({ book: { ...book, words } }));
+    fireEvent.click(await screen.findByText("Ask it…"));
+    const form = within(await screen.findByRole("form", { name: "Ask WHMCS" }));
+    expect(form.getByText("203.0.113.5")).toBeInTheDocument();
+    await expectAccessible(container);
+    const write = (label: string, value: string) =>
+      fireEvent.change(form.getByLabelText(label), { target: { value } });
+    write("Address of WHMCS", "https://inside.example");
+    write("Identifier", "id");
+    write("Secret", "s3");
+    fireEvent.click(form.getByRole("button", { name: "Ask for each client" }));
+    expect(await form.findByText(/write the address/i)).toBeInTheDocument();
+    write("Address of WHMCS", "https://billing.example");
+    fireEvent.click(form.getByRole("checkbox"));
+    words = {
+      url: "https://billing.example",
+      asking: true,
+      clients: 60,
+      asked: 31,
+      same: { good: 31, all: 31 },
+    };
+    fireEvent.click(form.getByRole("button", { name: "Ask for each client" }));
+    expect(await screen.findByText(/Asked for 31 of 60 clients/)).toBeInTheDocument();
+    expect(calls).toContain("ask https://billing.example id s3 true");
+    expect(screen.queryByRole("form", { name: "Ask WHMCS" })).not.toBeInTheDocument();
+    words = {
+      ...words,
+      asking: false,
+      asked: 40,
+      gone: 1,
+      same: { good: 38, all: 39 },
+      askedAt: on("2026-12-30"),
+      problem: "Somebody stopped it.",
+    };
+    const card = section("What WHMCS says itself");
+    fireEvent.click(card.getByRole("button", { name: "Stop" }));
+    expect(await card.findByText("It ended after 40 of 60 clients")).toBeInTheDocument();
+    expect(calls).toContain("stop");
+    expect(card.getByText(/^38 of 39 clients owe and have/)).toBeInTheDocument();
+    expect(card.getByText(/^1 client is not there any more/)).toBeInTheDocument();
+    expect(card.getByText(/The key is deleted. The dump is of/)).toBeInTheDocument();
+    fireEvent.click(card.getByRole("button", { name: /^Show them/ }));
+    await waitFor(() => expect(calls).toContain(`odds ${OldOddKind.SAID}`));
+    await expectAccessible(container);
+    fireEvent.click(card.getByRole("button", { name: "Ask again…" }));
+    expect(card.getByLabelText("Address of WHMCS")).toHaveValue("https://billing.example");
+    expect(card.getByLabelText("Secret")).toHaveValue("");
+  });
+
+  it("shows others what WHMCS says, without a key", async () => {
+    const words = {
+      url: "https://b.example",
+      clients: 9,
+      asked: 9,
+      same: { good: 9, all: 9 },
+      askedAt: on("2026-12-30"),
+    };
+    show({ book: { ...book, words } }, { canManage: false });
+    await screen.findByText(/^9 of 9 clients/);
+    const card = section("What WHMCS says itself");
+    expect(card.queryByRole("button")).not.toBeInTheDocument();
+    expect(card.getByText(/The key is deleted.$/)).toBeInTheDocument();
   });
 
   it("says when nothing is left to decide", async () => {
