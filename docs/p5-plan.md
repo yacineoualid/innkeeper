@@ -50,7 +50,7 @@ Sizes as before: **S** is about one pull request, **M** two or three, **L** four
 
 ### 1. What has to be proven first (M)
 
-It builds nothing. It measures, on two servers that are really apart, and ends in a decision record.
+It builds nothing. It measures, on two servers that are really apart, and ends in a decision record: [ADR-0073](adr/0073-moving-without-a-break.md). The lab has said yes to both numbers. The two rented servers still have to.
 
 - **A site changes its server under load.** This is the run that [ADR-0006](adr/0006-edge.md) still waits for: no request may fail, and none may wait longer than it is held.
 - **A database follows while people write into it.** MariaDB can follow [one database of another server](https://mariadb.com/kb/en/multi-source-replication/) beside its own work. For that, the other has to keep a [log of all changes](https://mariadb.com/kb/en/activating-the-binary-log/), which ours do not today. PostgreSQL can follow, too, but [leaves out](https://www.postgresql.org/docs/16/logical-replication-restrictions.html) counters, large objects and changes to tables. Beside that, we try the simple way: copy everything, then hold the visitors and copy only the tables that have changed. How large can a database be for that, if nobody is to wait longer than five seconds?

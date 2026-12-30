@@ -144,6 +144,10 @@ site-0000.test: no answer: tls: internal error; permission refusals 0 -> 1
 - **A host removed from the table.** A certificate already in memory is still used for its handshake, and the routing handler answers 421. After a restart the stored certificate is not loaded for that host (the permission module is asked again), so the handshake is refused. The product should drop the certificate from the cache and from storage when a site is removed.
 - **Replacing the whole table is cheap.** `go test -bench Replace ./edge/` replaces it while lookups run on two other goroutines: 0.3 ms for 1,000 routes, 2.7 ms for 10,000 and 35 ms for 100,000 (24 MB allocated each time). Sending the whole table on every change is fine for a server, and deltas can wait.
 
+### To an origin further away, 2026-12-30
+
+With `ORIGIN_B` and `ONLY=cutover`, and a slow line in between ([`spikes/two-servers`](../two-servers/README.md#the-site)): B was 1 ms, and then 20 ms away. Of 26,552 and 17,539 requests, none failed. The site was held for 122 and 107 ms, and the slowest request that was held took 167 and 177 ms.
+
 ### Still to run on the test servers
 
 - The cutover between two origin **servers** over a real network, with the PROXY protocol, and a real final sync instead of a 100 ms pause.
