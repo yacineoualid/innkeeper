@@ -393,7 +393,7 @@ func Close(ctx context.Context, q *db.Queries, customer uuid.UUID) error {
 			return err
 		}
 	}
-	if err := errors.Join(q.DeleteDraftsOfCustomer(ctx, customer), q.LetGoOfRemovedProjects(ctx, &customer), q.ForgetWhoOrdered(ctx, customer)); err != nil {
+	if err := errors.Join(q.DeleteDraftsOfCustomer(ctx, customer), q.LetGoOfRemovedProjects(ctx, &customer), q.ForgetWhoOrdered(ctx, customer), q.ForgetOldBillsOf(ctx, customer)); err != nil {
 		return err
 	}
 	_, err := q.DeleteCustomer(ctx, customer)

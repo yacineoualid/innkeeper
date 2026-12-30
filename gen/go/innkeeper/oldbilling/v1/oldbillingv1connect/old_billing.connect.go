@@ -16,6 +16,8 @@ import (
 const (
 	// OldBillingServiceName is the fully-qualified name of the OldBillingService service.
 	OldBillingServiceName = "innkeeper.oldbilling.v1.OldBillingService"
+	// OldBillsServiceName is the fully-qualified name of the OldBillsService service.
+	OldBillsServiceName = "innkeeper.oldbilling.v1.OldBillsService"
 )
 
 // These constants are the procedure names of the RPCs defined in this package. They're exposed at
@@ -86,6 +88,12 @@ const (
 	// OldBillingServiceTakeOldClientBackProcedure is the procedure name of the OldBillingService's
 	// TakeOldClientBack RPC.
 	OldBillingServiceTakeOldClientBackProcedure = "/innkeeper.oldbilling.v1.OldBillingService/TakeOldClientBack"
+	// OldBillsServiceListOldBillsProcedure is the procedure name of the OldBillsService's ListOldBills
+	// RPC.
+	OldBillsServiceListOldBillsProcedure = "/innkeeper.oldbilling.v1.OldBillsService/ListOldBills"
+	// OldBillsServiceReadOldBillProcedure is the procedure name of the OldBillsService's ReadOldBill
+	// RPC.
+	OldBillsServiceReadOldBillProcedure = "/innkeeper.oldbilling.v1.OldBillsService/ReadOldBill"
 )
 
 var (
@@ -859,6 +867,115 @@ func (h oldBillingServiceHandler) takeOldClientBack(ctx context.Context, _ conne
 		return err
 	}
 	res, err := h.svc.TakeOldClientBack(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+var (
+	oldBillsServiceListOldBillsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_oldbilling_v1_old_billing_proto.Services().ByName("OldBillsService").Methods().ByName("ListOldBills"),
+			Procedure:        OldBillsServiceListOldBillsProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
+	oldBillsServiceReadOldBillSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_oldbilling_v1_old_billing_proto.Services().ByName("OldBillsService").Methods().ByName("ReadOldBill"),
+			Procedure:        OldBillsServiceReadOldBillProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
+)
+
+// OldBillsServiceClient is a client for the innkeeper.oldbilling.v1.OldBillsService service.
+type OldBillsServiceClient interface {
+	// ListOldBills returns a customer's, the newest first.
+	ListOldBills(context.Context, *v1.ListOldBillsRequest) (*v1.ListOldBillsResponse, error)
+	// ReadOldBill returns one of them with its lines.
+	ReadOldBill(context.Context, *v1.ReadOldBillRequest) (*v1.ReadOldBillResponse, error)
+}
+
+// NewOldBillsServiceClient constructs a client for the innkeeper.oldbilling.v1.OldBillsService
+// service. Multiple service clients may share a single connect.Client.
+func NewOldBillsServiceClient(client *connect.Client) OldBillsServiceClient {
+	return &oldBillsServiceClient{client: client}
+}
+
+// OldBillsServiceHandler is an implementation of the innkeeper.oldbilling.v1.OldBillsService
+// service.
+type OldBillsServiceHandler interface {
+	// ListOldBills returns a customer's, the newest first.
+	ListOldBills(context.Context, *v1.ListOldBillsRequest) (*v1.ListOldBillsResponse, error)
+	// ReadOldBill returns one of them with its lines.
+	ReadOldBill(context.Context, *v1.ReadOldBillRequest) (*v1.ReadOldBillResponse, error)
+}
+
+// RegisterOldBillsServiceHandler registers svc as the innkeeper.oldbilling.v1.OldBillsService
+// implementation on server.
+func RegisterOldBillsServiceHandler(server *connect.Server, svc OldBillsServiceHandler) {
+	adapter := oldBillsServiceHandler{svc: svc}
+	server.Register(
+		connect.Method{Spec: oldBillsServiceListOldBillsSpec(), Handler: adapter.listOldBills},
+		connect.Method{Spec: oldBillsServiceReadOldBillSpec(), Handler: adapter.readOldBill},
+	)
+}
+
+// UnimplementedOldBillsServiceHandler returns CodeUnimplemented from all methods.
+type UnimplementedOldBillsServiceHandler struct{}
+
+func (UnimplementedOldBillsServiceHandler) ListOldBills(context.Context, *v1.ListOldBillsRequest) (*v1.ListOldBillsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.oldbilling.v1.OldBillsService.ListOldBills is not implemented")
+}
+
+func (UnimplementedOldBillsServiceHandler) ReadOldBill(context.Context, *v1.ReadOldBillRequest) (*v1.ReadOldBillResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.oldbilling.v1.OldBillsService.ReadOldBill is not implemented")
+}
+
+type oldBillsServiceClient struct {
+	client *connect.Client
+}
+
+func (c *oldBillsServiceClient) ListOldBills(ctx context.Context, req *v1.ListOldBillsRequest) (*v1.ListOldBillsResponse, error) {
+	var res v1.ListOldBillsResponse
+	if err := c.client.CallUnary(ctx, oldBillsServiceListOldBillsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *oldBillsServiceClient) ReadOldBill(ctx context.Context, req *v1.ReadOldBillRequest) (*v1.ReadOldBillResponse, error) {
+	var res v1.ReadOldBillResponse
+	if err := c.client.CallUnary(ctx, oldBillsServiceReadOldBillSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+type oldBillsServiceHandler struct{ svc OldBillsServiceHandler }
+
+func (h oldBillsServiceHandler) listOldBills(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListOldBillsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListOldBills(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h oldBillsServiceHandler) readOldBill(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ReadOldBillRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ReadOldBill(ctx, &req)
 	if err != nil {
 		return err
 	}

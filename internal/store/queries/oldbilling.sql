@@ -26,7 +26,33 @@ UPDATE old_billings SET problem = @problem, file_name = '', file_size = 0, file_
 UPDATE old_billings SET answers = @answers, used_at = @now WHERE seller_id = @seller_id;
 
 -- name: DeleteOldBilling :execrows
-DELETE FROM old_billings WHERE seller_id = $1;
+-- With the old bills of those who did not come.
+WITH bills AS (DELETE FROM old_bills b WHERE b.seller_id = $1 AND NOT EXISTS (SELECT 1 FROM old_clients c WHERE c.seller_id = b.seller_id AND c.client = b.client AND c.state = 'here'))
+DELETE FROM old_billings o WHERE o.seller_id = $1;
+
+-- name: ForgetOldBills :exec
+DELETE FROM old_bills WHERE seller_id = $1;
+
+-- name: SaveOldBills :copyfrom
+INSERT INTO old_bills (seller_id, id, client, number, issued_on, due_on, paid_on, status, currency, net, tax, total, credit, lines) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14);
+
+-- name: CountOldBills :one
+SELECT count(*) FROM old_bills WHERE seller_id = $1;
+
+-- name: ListOldBills :many
+-- The bills that a customer had with another billing program, the newest first.
+SELECT b.seller_id, b.id, b.number, b.issued_on, b.due_on, b.paid_on, b.status, b.currency, b.total FROM old_bills b
+JOIN old_clients c ON c.seller_id = b.seller_id AND c.client = b.client AND c.state = 'here'
+WHERE c.customer_id = @customer_id::uuid ORDER BY b.issued_on DESC, b.id DESC LIMIT @most OFFSET @skip;
+
+-- name: GetOldBill :one
+SELECT sqlc.embed(b), s.legal_name AS firm FROM old_bills b JOIN sellers s ON s.id = b.seller_id
+JOIN old_clients c ON c.seller_id = b.seller_id AND c.client = b.client AND c.state = 'here'
+WHERE c.customer_id = @customer_id::uuid AND b.id = @id ORDER BY b.seller_id LIMIT 1;
+
+-- name: ForgetOldBillsOf :exec
+-- A customer is gone, and with them what they could read. The papers are where they were written.
+DELETE FROM old_bills b USING old_clients c WHERE c.seller_id = b.seller_id AND c.client = b.client AND c.customer_id = @customer_id::uuid;
 
 -- name: OldBillingsToForget :many
 -- What nobody has used for so long, and uploads that nobody goes on with.
@@ -83,7 +109,7 @@ SELECT name, customer_id FROM domains WHERE state NOT IN ('lost', 'ended');
 SELECT u.name, u.ends_at FROM unsold_domains u JOIN registrars r ON r.id = u.registrar_id WHERE r.seller_id = $1 AND r.disconnected_at IS NULL AND NOT u.own;
 
 -- name: OldBillingEndings :many
-SELECT e.name FROM domain_endings e JOIN products p ON p.id = e.product_id WHERE p.seller_id = $1 AND p.shelf <> 'retired';
+SELECT e.name, e.product_id FROM domain_endings e JOIN products p ON p.id = e.product_id WHERE p.seller_id = $1 AND p.shelf <> 'retired';
 
 -- name: BeginToAskOldBilling :exec
 -- Everybody is asked for again.
@@ -143,9 +169,9 @@ SELECT sqlc.embed(c), coalesce(o.name, '')::text AS customer_name FROM old_clien
 WHERE c.seller_id = @seller_id AND (@state::text = '' OR c.state = @state) AND c.client > @after ORDER BY c.client LIMIT @most;
 
 -- name: AskOldClient :execrows
--- One who is here already, or waits, is not asked again.
-INSERT INTO old_clients (seller_id, client, state, asked_at, asked_by, brand_id) VALUES (@seller_id, @client, 'waiting', @now, @by, @brand_id)
-ON CONFLICT (seller_id, client) DO UPDATE SET state = 'waiting', problem = '', asked_at = @now, asked_by = @by, brand_id = @brand_id, came_at = NULL, customer_id = NULL, made_customer = false, made_buyer = false
+-- One who is here already, or waits, is not asked again. Those of whom a domain ends soon come first.
+INSERT INTO old_clients (seller_id, client, state, asked_at, asked_by, brand_id, soon) VALUES (@seller_id, @client, 'waiting', @now, @by, @brand_id, sqlc.narg('soon')::date)
+ON CONFLICT (seller_id, client) DO UPDATE SET state = 'waiting', problem = '', asked_at = @now, asked_by = @by, brand_id = @brand_id, soon = sqlc.narg('soon')::date, came_at = NULL, customer_id = NULL, made_customer = false, made_buyer = false
 WHERE old_clients.state IN ('not', 'back');
 
 -- name: StopOldClients :execrows
@@ -153,7 +179,7 @@ WHERE old_clients.state IN ('not', 'back');
 DELETE FROM old_clients WHERE seller_id = $1 AND state = 'waiting';
 
 -- name: NextOldClient :one
-SELECT seller_id, client FROM old_clients WHERE state = 'waiting' ORDER BY asked_at, client LIMIT 1;
+SELECT seller_id, client FROM old_clients WHERE state = 'waiting' ORDER BY asked_at, soon, client LIMIT 1;
 
 -- name: LockOldClient :one
 SELECT * FROM old_clients WHERE seller_id = @seller_id AND client = @client FOR UPDATE;
@@ -169,7 +195,23 @@ UPDATE old_clients SET state = 'not', problem = @problem WHERE seller_id = @sell
 UPDATE old_clients SET state = 'back', customer_id = NULL, came_at = NULL WHERE seller_id = @seller_id AND client = @client;
 
 -- name: InsertOldMoved :exec
-INSERT INTO old_moved (seller_id, client, kind, number, subscription_id, invoice_id, was) VALUES (@seller_id, @client, @kind, @number, sqlc.narg('subscription_id'), sqlc.narg('invoice_id'), sqlc.narg('was'));
+INSERT INTO old_moved (seller_id, client, kind, number, subscription_id, invoice_id, was, name, waits, tried_at) VALUES (@seller_id, @client, @kind, @number, sqlc.narg('subscription_id'), sqlc.narg('invoice_id'), sqlc.narg('was'), @name, @waits, sqlc.narg('tried_at'));
+
+-- name: OldDomainsWaiting :many
+-- Domains of clients who are here, and that did not come with them. A nil seller is all.
+SELECT m.seller_id, m.client, m.number, m.name, m.waits, o.id AS customer_id, o.name AS customer_name FROM old_moved m
+JOIN old_clients c ON c.seller_id = m.seller_id AND c.client = m.client JOIN organizations o ON o.id = c.customer_id
+WHERE m.kind = 'domain' AND m.waits <> '' AND c.state = 'here' AND (sqlc.narg('seller_id')::uuid IS NULL OR m.seller_id = sqlc.narg('seller_id')) AND m.tried_at <= @before::timestamptz
+ORDER BY m.tried_at, m.name LIMIT @most;
+
+-- name: OldDomainStays :exec
+UPDATE old_moved SET waits = @waits, tried_at = @now::timestamptz WHERE seller_id = @seller_id AND kind = 'domain' AND number = @number AND waits <> '';
+
+-- name: OldDomainCame :execrows
+UPDATE old_moved SET waits = '', subscription_id = @subscription_id::uuid WHERE seller_id = @seller_id AND kind = 'domain' AND number = @number AND waits <> '';
+
+-- name: ContractOfDomain :one
+SELECT subscription_id FROM domains WHERE name = @name AND customer_id = @customer_id AND state NOT IN ('back', 'lost', 'ended');
 
 -- name: ListOldMoved :many
 SELECT * FROM old_moved WHERE seller_id = @seller_id AND client = @client ORDER BY kind, number;
@@ -206,7 +248,8 @@ SELECT
     EXISTS (SELECT 1 FROM subscriptions s WHERE s.customer_id = @customer_id::uuid AND (s.ended_at >= @since OR s.follows_id = ANY (@brought::uuid[])
         OR s.started_at >= @since AND NOT s.id = ANY (@brought::uuid[])))::boolean AS changed,
     EXISTS (SELECT 1 FROM payment_attempts a JOIN invoices i ON i.id = a.invoice_id WHERE i.customer_id = @customer_id::uuid AND a.created_at >= @since AND a.state IN ('open', 'moving'))::boolean AS paying,
-    EXISTS (SELECT 1 FROM organizations o WHERE o.reseller_id = @customer_id::uuid)::boolean AS has_customers;
+    EXISTS (SELECT 1 FROM organizations o WHERE o.reseller_id = @customer_id::uuid)::boolean AS has_customers,
+    EXISTS (SELECT 1 FROM domains d WHERE d.subscription_id = ANY (@brought::uuid[]) AND (d.state <> 'active' OR d.renewed_from IS NOT NULL OR d.renew_asked_at IS NOT NULL))::boolean AS renewed;
 
 -- name: DeleteSubscription :execrows
 -- One that was brought along, and goes back. What it has here is gone with it.

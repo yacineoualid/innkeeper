@@ -55,6 +55,7 @@ No other file that comes to Innkeeper has so much in it: the names, addresses an
 
 - **We have never seen a real database of WHMCS.** All of the above was tried with hosts that we made up from the public documentation. [The host](../admin/leaving-whmcs.md) sees on the page how far it can be believed, and the first real one needs a careful look.
 - **The process that reads is no cage.** It has limits, and no address of the database, but it belongs to the same user as the control plane. A mistake in the reader that lets somebody run a program would be as bad as one in the panel. It is written in Go, which rules out most of those.
+- **What stands on bills is kept as text**: of open ones always, and of all since the [last database](../adr/0071-leaving-whmcs.md) was sent. Whoever wrote something there that is nobody's business has it here as well. A customer reads only what stands on their own bills, and only once they are here.
 - **What was read is in the backups of the control plane** as well, as long as these are kept. Its names and addresses are not sealed there, as those of all other customers are not.
 - **Whoever uploads a dump may do more than look.** Owners and *Billing* get to see all clients of the old system, also if WHMCS did not let them.
 - **The guide's role cannot be enforced.** A host who enters a key with all rights gets the same answers, and Innkeeper does not notice.

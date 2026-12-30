@@ -177,7 +177,7 @@ func TestMayBring(t *testing.T) {
 	}
 	has := func(customer, name string) string {
 		t.Helper()
-		id, err := h.svc.HasZone(bg, uuid.MustParse(customer), name)
+		id, err := h.svc.HasZone(bg, h.svc.store.Queries(), uuid.MustParse(customer), name)
 		if err != nil {
 			t.Fatal(err)
 		}

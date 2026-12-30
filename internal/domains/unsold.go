@@ -234,86 +234,120 @@ func (s *Service) give(ctx context.Context, by form.Caller, req *domainv1.GiveUn
 	if len(prices) == 0 {
 		return uuid.Nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Sprintf(errNoTld, u.Name, ending))
 	}
-	at, holder, err := s.asItIs(ctx, r, u.Name)
+	there, err := s.asItIs(ctx, r, u.Name)
 	if err != nil {
 		return uuid.Nil, err
 	}
 	now := s.now()
-	since := at.Since
-	if since.IsZero() || since.After(now) {
-		// At least since its year began: nobody has to know it more exactly.
-		if since = at.Ends.AddDate(-1, 0, 0); since.After(now) {
-			since = now
-		}
-	}
-	p := db.InsertGivenDomainParams{Name: u.Name, CustomerID: customer, RegistrarID: r.ID, Holder: holder, NameServers: []string{}, RegisteredAt: &since, EndsAt: &at.Ends, Now: now}
-	if err := s.whereItLeads(ctx, q, customer, at, &p); err != nil {
-		return uuid.Nil, err
-	}
 	var id uuid.UUID
 	err = s.tx(ctx, func(tx pgx.Tx, q *db.Queries) error {
-		var err error
-		if p.SubscriptionID, err = s.cfg.StartGiven(ctx, q, by, sales.Given{Customer: customer, Product: product, Name: u.Name, Price: req.GetPriceId(), Agreed: req.GetAgreed(), Until: at.Ends.UTC()}, now); err != nil {
-			return err
-		}
-		if s.cfg.Hosting != nil {
-			if err := s.cfg.Hosting.MayHave(ctx, q, customer, u.Name); err != nil {
-				return err
-			}
-			if err := s.cfg.Hosting.DomainRegistered(ctx, tx, q, customer, u.Name, now); err != nil {
-				return err
-			}
-		}
-		d, err := q.InsertGivenDomain(ctx, p)
-		if store.IsNotFound(err) {
-			return errNotUnsold
-		}
+		contract, err := s.cfg.StartGiven(ctx, q, by, sales.Given{Customer: customer, Product: product, Name: u.Name, Price: req.GetPriceId(), Agreed: req.GetAgreed(), Until: there.Ends.UTC()}, now)
 		if err != nil {
 			return err
 		}
-		id = d.ID
-		if err := q.DropUnsold(ctx, u.Name); err != nil {
-			return err
-		}
-		if err := by.Record(ctx, q, audit.ActionDomainGiven, "domain", d.ID, now, map[string]string{"domain": d.Name, "until": at.Ends.UTC().Format(time.DateOnly)}); err != nil || !req.GetTell() {
+		if id, err = s.HandOver(ctx, tx, q, by, customer, contract, there, now); err != nil || !req.GetTell() {
 			return err
 		}
 		language, err := s.cfg.LanguageOf(ctx, q, customer)
 		if err != nil {
 			return err
 		}
-		subject, all := wordsIn(language).given(language, d.Name, at.Ends, s.cfg.PublicURL+"/panel/domains/"+customer.String()+"/"+d.ID.String())
+		subject, all := wordsIn(language).given(language, there.Name, there.Ends, s.cfg.PublicURL+"/panel/domains/"+customer.String()+"/"+id.String())
 		_, err = s.cfg.ToCustomer(ctx, tx, q, customer, subject, paragraphs(all...))
 		return err
 	})
 	return id, err
 }
 
+// There is a domain in the host's account at a registrar that nobody has here, as the registrar has just said.
+type There struct {
+	registrar.Domain
+
+	Registrar uuid.UUID
+	Holder    []byte
+}
+
+// ErrNotThere says that a domain is not in an account any more, or that somebody here has it.
+var ErrNotThere = errNotUnsold
+
+// AskFor asks the registrar of a domain that nobody here has how it is, so that a customer can get it. It takes its time, so it is for
+// before a transaction.
+func (s *Service) AskFor(ctx context.Context, seller uuid.UUID, name string) (There, error) {
+	q := s.store.Queries()
+	if err := s.booksHold(ctx, q); err != nil {
+		return There{}, err
+	}
+	r, err := q.RegistrarOfUnsold(ctx, db.RegistrarOfUnsoldParams{SellerID: seller, Name: name})
+	if store.IsNotFound(err) {
+		return There{}, errNotUnsold
+	}
+	if err != nil {
+		return There{}, err
+	}
+	return s.asItIs(ctx, r, name)
+}
+
+// HandOver has a customer have a domain that AskFor has found, by a contract that they have for it. The caller holds the customer.
+func (s *Service) HandOver(ctx context.Context, tx pgx.Tx, q *db.Queries, by form.Caller, customer, contract uuid.UUID, there There, now time.Time) (uuid.UUID, error) {
+	since := there.Since
+	if since.IsZero() || since.After(now) {
+		// At least since its year began: nobody has to know it more exactly.
+		if since = there.Ends.AddDate(-1, 0, 0); since.After(now) {
+			since = now
+		}
+	}
+	p := db.InsertGivenDomainParams{Name: there.Name, CustomerID: customer, SubscriptionID: contract, RegistrarID: there.Registrar, Holder: there.Holder, NameServers: []string{}, RegisteredAt: &since, EndsAt: &there.Ends, Now: now}
+	if err := s.whereItLeads(ctx, q, customer, there.Domain, &p); err != nil {
+		return uuid.Nil, err
+	}
+	if s.cfg.Hosting != nil {
+		if err := s.cfg.Hosting.MayHave(ctx, q, customer, there.Name); err != nil {
+			return uuid.Nil, err
+		}
+		if err := s.cfg.Hosting.DomainRegistered(ctx, tx, q, customer, there.Name, now); err != nil {
+			return uuid.Nil, err
+		}
+	}
+	d, err := q.InsertGivenDomain(ctx, p)
+	if store.IsNotFound(err) {
+		return uuid.Nil, errNotUnsold
+	}
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if err := q.DropUnsold(ctx, there.Name); err != nil {
+		return uuid.Nil, err
+	}
+	return d.ID, by.Record(ctx, q, audit.ActionDomainGiven, "domain", d.ID, now, map[string]string{"domain": d.Name, "until": there.Ends.UTC().Format(time.DateOnly)})
+}
+
 // asItIs asks a registrar how a domain is, and whose. A holder of whom it does not say is empty: the
 // customer enters who it is once they change something.
-func (s *Service) asItIs(ctx context.Context, r db.Registrar, name string) (registrar.Domain, []byte, error) {
+func (s *Service) asItIs(ctx context.Context, r db.Registrar, name string) (There, error) {
 	c, err := s.registrarOf(r)
 	if err != nil {
-		return registrar.Domain{}, nil, err
+		return There{}, err
 	}
 	at, err := c.Look(ctx, name)
+	out := There{Domain: at, Registrar: r.ID}
+	out.Name = name
 	if errors.Is(err, registrar.ErrGone) || err == nil && (at.State != registrar.StateActive || !at.Ends.After(s.now())) {
-		return at, nil, errNotUnsold
+		return out, errNotUnsold
 	}
 	if err != nil {
-		return at, nil, whyNot(r.Kind, err)
+		return out, whyNot(r.Kind, err)
 	}
 	h, err := c.HolderOf(ctx, name)
 	if errors.Is(err, registrar.ErrCannot) || errors.Is(err, registrar.ErrGone) || errors.Is(err, registrar.ErrRefused) {
 		h, err = registrar.Holder{}, nil
 	}
 	if err != nil {
-		return at, nil, whyNot(r.Kind, err)
+		return out, whyNot(r.Kind, err)
 	}
-	holder, err := protojson.Marshal(&domainv1.Holder{
+	out.Holder, err = protojson.Marshal(&domainv1.Holder{
 		FirstName: h.FirstName, LastName: h.LastName, Firm: h.Firm, Street: h.Street, Postcode: h.Postcode, City: h.City, Region: h.Region, Country: h.Country, Email: h.Email, Phone: h.Phone,
 	})
-	return at, holder, err
+	return out, err
 }
 
 // whereItLeads finds the project of a customer to which a domain leads, if its name servers are the
@@ -327,7 +361,7 @@ func (s *Service) whereItLeads(ctx context.Context, q *db.Queries, customer uuid
 	if err != nil || !slices.ContainsFunc(at.NameServers, func(n string) bool { return slices.Contains(ours, n) }) {
 		return err
 	}
-	project, err := s.cfg.Hosting.HasZone(ctx, customer, at.Name)
+	project, err := s.cfg.Hosting.HasZone(ctx, q, customer, at.Name)
 	if err != nil || project == nil {
 		return err
 	}

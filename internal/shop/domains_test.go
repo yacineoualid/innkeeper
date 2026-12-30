@@ -63,7 +63,7 @@ func (n *noServer) MayBring(ctx context.Context, customer, project, site uuid.UU
 	return n.MayRegister(ctx, customer, project, site, name)
 }
 
-func (n *noServer) HasZone(context.Context, uuid.UUID, string) (*uuid.UUID, error) {
+func (n *noServer) HasZone(context.Context, *db.Queries, uuid.UUID, string) (*uuid.UUID, error) {
 	return n.has, nil
 }
 

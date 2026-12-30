@@ -70,7 +70,7 @@ Bills, charges, reminders and suspensions there come from [a job that runs every
 14. **Each open bill comes with its number, its day and what is still to be paid** (D3 of the plan). In the books it is an opening entry: customers owe more, and the other side is *opening*, an account of its own. It is not income, and no tax: both were counted when WHMCS wrote it. So it is in no list for the tax office, and it is not one of our numbers.
 15. **It gets no new paper with taxes on it.** Two bills with the same tax for the same thing can mean that it is owed twice. The customer sees what is open, and of which bill. They pay it like any other. What the host gives back of it is corrected in WHMCS, and written off here.
 16. **Credit is an opening entry, too.** Then it is used for the next bill, as always. (While building it: here nobody has credit beside an open bill, and much relies on that. So it pays what is open at once, the oldest bill first, as soon as both were compared with WHMCS.)
-17. **Old bills are there to read**, for each customer who comes: number, days, lines, sums, and whether it was paid. They are text from WHMCS, no paper, and in none of our sums. The papers themselves stay where they were written.
+17. **Old bills are there to read**, for each customer who comes: number, days, lines, sums, and whether it was paid. They are text from WHMCS, no paper, and in none of our sums. The papers themselves stay where they were written. (While building it: the last database brings those of all clients, and whoever comes finds theirs. Those of whoever stays go with what was read.)
 
 ### Cards
 
@@ -88,7 +88,7 @@ Bills, charges, reminders and suspensions there come from [a job that runs every
 ### Domains
 
 22. **A domain comes if it is in the host's account at a registrar here.** Its year is that of the registrar. If WHMCS has it paid for longer than it is registered, the host has to renew it first: somebody has paid for a year that nobody has bought. If it is registered for longer than it is paid, the list says so.
-23. If the registrar does not answer, the client comes without the domain, and it is tried again. The list has it until then.
+23. If the registrar does not answer, the client comes without the domain, and it is tried again. The list has it until then. (While building it: every hour, and whoever does not want to wait gives it to them under *Sales → Domains*. A domain that costs nothing there costs nothing here, and one that is not to be renewed comes with its last day.)
 
 ### Back again
 
@@ -129,9 +129,10 @@ Bills, charges, reminders and suspensions there come from [a job that runs every
 2. **Mended in the try**: domains of several years, what is billed once, dates of the registrar, copies of bills, and what is not ready.
 3. **The opening in the books**, and contracts that are paid up to a day.
 4. **The step of one client**, its look at itself, the memory, and the way back.
-5. **The last dump and old bills**, domains and cards.
-6. **The pages**: the day in the console, old bills in the panel, the letter.
-7. Old addresses, the guide, the threat note, the server checks on both systems.
+5. **Domains, and old bills** from the last dump.
+6. **Cards.**
+7. **The pages**: the day in the console, old bills in the panel, the letter.
+8. Old addresses, the guide, the threat note, the server checks on both systems.
 
 ## Not in this slice
 

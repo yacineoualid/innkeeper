@@ -30,6 +30,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/billing"
+	"github.com/yacineoualid/innkeeper/internal/domains"
 	"github.com/yacineoualid/innkeeper/internal/inside"
 	"github.com/yacineoualid/innkeeper/internal/sales"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
@@ -63,8 +64,9 @@ type Config struct {
 	Dir string
 	// Now is the clock; nil means time.Now.
 	Now func() time.Time
-	// Read reads a dump, and returns what is kept of it; nil means in a process of its own, as ReadApart does.
-	Read func(ctx context.Context, name string) ([]byte, error)
+	// Read reads a dump, and returns what is kept of it, with the old bills or without; nil means in a process of its own, as
+	// ReadApart does.
+	Read func(ctx context.Context, name string, bills bool) (What, error)
 	// Keyring seals the key of another program for as long as it is asked.
 	Keyring *secrets.Keyring
 	// Reach says what can be asked; nil for what is right for a server on the internet. Trust is whose
@@ -80,6 +82,14 @@ type Config struct {
 	Billing *billing.Service
 	Move    func(ctx context.Context, tx pgx.Tx, q *db.Queries, by *auth.Principal, project uuid.UUID, to *db.Organization) error
 	Suspend sales.Suspend
+	Domains Domains
+}
+
+// Domains is what the step needs of the domains in the host's accounts at registrars.
+type Domains interface {
+	// AskFor asks a registrar how a domain is that nobody here has, and HandOver gives it to a customer, by a contract.
+	AskFor(ctx context.Context, seller uuid.UUID, name string) (domains.There, error)
+	HandOver(ctx context.Context, tx pgx.Tx, q *db.Queries, by form.Caller, customer, contract uuid.UUID, there domains.There, now time.Time) (uuid.UUID, error)
 }
 
 // Service answers the methods of the contract innkeeper.oldbilling.v1.
@@ -126,6 +136,7 @@ func New(st *store.Store, cfg Config, log *slog.Logger) *Service {
 // Register adds the service to the web API's server.
 func (s *Service) Register(server *connect.Server) {
 	oldbillingv1connect.RegisterOldBillingServiceHandler(server, s)
+	oldbillingv1connect.RegisterOldBillsServiceHandler(server, s)
 }
 
 func (s *Service) now() time.Time { return s.cfg.Now().UTC().Truncate(time.Microsecond) }
@@ -381,9 +392,13 @@ func (s *Service) sweep(ctx context.Context, q *db.Queries) error {
 // read reads one dump, keeps what is needed, and deletes it, whatever comes of it.
 func (s *Service) read(ctx context.Context, seller uuid.UUID) error {
 	q := s.store.Queries()
-	kept, err := s.cfg.Read(ctx, s.file(seller))
+	last, err := s.isLast(ctx, q, seller)
+	if err != nil {
+		return err
+	}
+	read, err := s.cfg.Read(ctx, s.file(seller), last)
 	if err == nil {
-		_, err = unpack(kept)
+		_, err = unpack(read.Kept)
 	}
 	if ctx.Err() != nil {
 		return ctx.Err() // it is read when the control plane starts again
@@ -413,8 +428,29 @@ func (s *Service) read(ctx context.Context, seller uuid.UUID) error {
 		if err := q.ForgetOldWords(ctx, seller); err != nil {
 			return err
 		}
-		return q.SaveOldBook(ctx, db.SaveOldBookParams{SellerID: seller, Book: kept, Now: &now})
+		if last {
+			if err := saveBills(ctx, q, seller, read.Bills); err != nil {
+				return err
+			}
+		}
+		return q.SaveOldBook(ctx, db.SaveOldBookParams{SellerID: seller, Book: read.Kept, Now: &now})
 	})
+}
+
+// isLast says that the dump that waits was sent after the other program was stopped: only this one brings the old bills.
+func (s *Service) isLast(ctx context.Context, q *db.Queries, seller uuid.UUID) (bool, error) {
+	day, err := q.GetOldMove(ctx, seller)
+	if store.IsNotFound(err) || err == nil && day.OldMove.StoppedAt == nil {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	row, err := q.GetOldBilling(ctx, seller)
+	if store.IsNotFound(err) {
+		return false, nil
+	}
+	return err == nil && row.FileAt != nil && !row.FileAt.Before(*day.OldMove.StoppedAt), err
 }
 
 // kept is what was read for a firm, with the answers that were given.

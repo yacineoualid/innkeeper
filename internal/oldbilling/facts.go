@@ -20,7 +20,7 @@ const usualLead = 14
 
 // here reads what is in Innkeeper already, for a firm of the host.
 func here(ctx context.Context, q *db.Queries, seller db.Seller, b *whmcs.Book, now time.Time) (Here, error) {
-	out := Here{Packages: map[string]uuid.UUID{}, Clients: map[string]uuid.UUID{}, Services: map[string]uuid.UUID{}, Domains: map[string]uuid.UUID{}, Accounts: map[string]time.Time{}, Endings: map[string]bool{}, Lead: usualLead, Moved: map[int64]Came{}, Became: map[string]uuid.UUID{}}
+	out := Here{Packages: map[string]uuid.UUID{}, Clients: map[string]uuid.UUID{}, Services: map[string]uuid.UUID{}, Domains: map[string]uuid.UUID{}, Accounts: map[string]time.Time{}, Endings: map[string]uuid.UUID{}, Lead: usualLead, Moved: map[int64]Came{}, Became: map[string]uuid.UUID{}}
 	customers, err := q.OldBillingCustomers(ctx, seller.ID)
 	if err != nil {
 		return out, err
@@ -89,8 +89,8 @@ func here(ctx context.Context, q *db.Queries, seller db.Seller, b *whmcs.Book, n
 	if err != nil {
 		return out, err
 	}
-	for _, name := range endings {
-		out.Endings[name] = true
+	for _, e := range endings {
+		out.Endings[e.Name] = e.ProductID
 	}
 	clients, err := q.OldClientsHere(ctx, seller.ID)
 	if err != nil {

@@ -246,6 +246,42 @@ func (q *Queries) LivingNames(ctx context.Context, names []string) ([]string, er
 	return items, nil
 }
 
+const registrarOfUnsold = `-- name: RegistrarOfUnsold :one
+SELECT r.id, r.seller_id, r.kind, r.account_id, r.account_name, r.trial, r.username, r.secret_sealed, r.currency, r.balance, r.checked_at, r.problem, r.problem_since, r.connected_at, r.connected_by, r.disconnected_at, r.listed_at, r.low_told_at FROM unsold_domains u JOIN registrars r ON r.id = u.registrar_id WHERE u.name = $1 AND r.seller_id = $2 AND r.disconnected_at IS NULL AND NOT u.own LIMIT 1
+`
+
+type RegistrarOfUnsoldParams struct {
+	Name     string
+	SellerID uuid.UUID
+}
+
+// The account of a seller in which a domain is that nobody here has, and that is not the host's own.
+func (q *Queries) RegistrarOfUnsold(ctx context.Context, arg RegistrarOfUnsoldParams) (Registrar, error) {
+	row := q.db.QueryRow(ctx, registrarOfUnsold, arg.Name, arg.SellerID)
+	var i Registrar
+	err := row.Scan(
+		&i.ID,
+		&i.SellerID,
+		&i.Kind,
+		&i.AccountID,
+		&i.AccountName,
+		&i.Trial,
+		&i.Username,
+		&i.SecretSealed,
+		&i.Currency,
+		&i.Balance,
+		&i.CheckedAt,
+		&i.Problem,
+		&i.ProblemSince,
+		&i.ConnectedAt,
+		&i.ConnectedBy,
+		&i.DisconnectedAt,
+		&i.ListedAt,
+		&i.LowToldAt,
+	)
+	return i, err
+}
+
 const saveUnsold = `-- name: SaveUnsold :exec
 INSERT INTO unsold_domains (registrar_id, name, ends_at, locked, found_at)
 SELECT $1, unnest($2::text[]), unnest($3::timestamptz[]), unnest($4::boolean[]), $5::timestamptz
@@ -287,4 +323,20 @@ func (q *Queries) SetUnsoldOwn(ctx context.Context, arg SetUnsoldOwnParams) (int
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const unsoldAgain = `-- name: UnsoldAgain :exec
+INSERT INTO unsold_domains (registrar_id, name, ends_at, found_at) SELECT d.registrar_id, d.name, d.ends_at, $1::timestamptz FROM domains d
+WHERE d.subscription_id = $2::uuid AND d.registrar_id IS NOT NULL AND d.ends_at IS NOT NULL ON CONFLICT (registrar_id, name) DO NOTHING
+`
+
+type UnsoldAgainParams struct {
+	Now            time.Time
+	SubscriptionID uuid.UUID
+}
+
+// A domain that somebody has given back who brought it along: it is in the host's account as before.
+func (q *Queries) UnsoldAgain(ctx context.Context, arg UnsoldAgainParams) error {
+	_, err := q.db.Exec(ctx, unsoldAgain, arg.Now, arg.SubscriptionID)
+	return err
 }

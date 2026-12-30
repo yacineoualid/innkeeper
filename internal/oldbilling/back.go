@@ -70,7 +70,7 @@ func (s *Service) back(ctx context.Context, tx pgx.Tx, q *db.Queries, by form.Ca
 	var projects []wasProject
 	hads := map[uuid.UUID]wasProject{}
 	for _, t := range things {
-		if t.Kind == "bill" {
+		if t.Kind == "bill" || t.Waits != "" {
 			continue
 		}
 		if t.SubscriptionID == nil {
@@ -98,6 +98,10 @@ func (s *Service) back(ctx context.Context, tx pgx.Tx, q *db.Queries, by form.Ca
 		return err
 	}
 	for _, id := range subs {
+		// A domain goes with its contract.
+		if err := q.UnsoldAgain(ctx, db.UnsoldAgainParams{SubscriptionID: id, Now: now}); err != nil {
+			return err
+		}
 		if err := s.cfg.Sales.Unbring(ctx, tx, q, by, org, id, hads[id].Had, now); err != nil {
 			return err
 		}
@@ -111,6 +115,13 @@ func (s *Service) back(ctx context.Context, tx pgx.Tx, q *db.Queries, by form.Ca
 		if err := q.DeleteBuyer(ctx, db.DeleteBuyerParams{CustomerID: org.ID, Since: *row.CameAt}); err != nil {
 			return err
 		}
+	}
+	// First of all: what they can come back to is not the customer's any more, who may be gone below.
+	if err := q.ForgetOldMoved(ctx, db.ForgetOldMovedParams{SellerID: seller, Client: client}); err != nil {
+		return err
+	}
+	if err := q.OldClientWentBack(ctx, db.OldClientWentBackParams{SellerID: seller, Client: client}); err != nil {
+		return err
 	}
 	if row.MadeCustomer {
 		left, err := customers.WhatIsLeft(ctx, q, org.ID)
@@ -126,12 +137,6 @@ func (s *Service) back(ctx context.Context, tx pgx.Tx, q *db.Queries, by form.Ca
 		if err := by.Record(ctx, q, audit.ActionCustomerRemoved, "customer", org.ID, now, map[string]string{"name": org.Name}); err != nil {
 			return err
 		}
-	}
-	if err := q.ForgetOldMoved(ctx, db.ForgetOldMovedParams{SellerID: seller, Client: client}); err != nil {
-		return err
-	}
-	if err := q.OldClientWentBack(ctx, db.OldClientWentBackParams{SellerID: seller, Client: client}); err != nil {
-		return err
 	}
 	return by.Record(ctx, q, audit.ActionOldClientWentBack, "customer", org.ID, now, map[string]string{"customer": org.Name, "number": number(client), "to": itsName})
 }
@@ -157,6 +162,7 @@ func since(ctx context.Context, q *db.Queries, org db.Organization, came time.Ti
 		{h.CameIn, "somebody of them has signed in"},
 		{h.Changed, "what they have was changed"},
 		{h.HasCustomers, "they have customers of their own"},
+		{h.Renewed, "a domain was renewed, or is about to be"},
 	} {
 		if x.is {
 			what = append(what, x.text)

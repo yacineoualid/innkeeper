@@ -31,6 +31,15 @@ ORDER BY u.own, u.name, r.kind;
 -- name: GetUnsold :one
 SELECT * FROM unsold_domains WHERE registrar_id = @registrar_id AND name = @name;
 
+-- name: RegistrarOfUnsold :one
+-- The account of a seller in which a domain is that nobody here has, and that is not the host's own.
+SELECT r.* FROM unsold_domains u JOIN registrars r ON r.id = u.registrar_id WHERE u.name = @name AND r.seller_id = @seller_id AND r.disconnected_at IS NULL AND NOT u.own LIMIT 1;
+
+-- name: UnsoldAgain :exec
+-- A domain that somebody has given back who brought it along: it is in the host's account as before.
+INSERT INTO unsold_domains (registrar_id, name, ends_at, found_at) SELECT d.registrar_id, d.name, d.ends_at, @now::timestamptz FROM domains d
+WHERE d.subscription_id = @subscription_id::uuid AND d.registrar_id IS NOT NULL AND d.ends_at IS NOT NULL ON CONFLICT (registrar_id, name) DO NOTHING;
+
 -- name: SetUnsoldOwn :execrows
 UPDATE unsold_domains SET own = @own WHERE registrar_id = @registrar_id AND name = @name;
 

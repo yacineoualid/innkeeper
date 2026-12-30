@@ -77,8 +77,8 @@ type Here struct {
 	// registrar that nobody here has, with the end of their year there.
 	Domains  map[string]uuid.UUID
 	Accounts map[string]time.Time
-	// Endings are the endings of domains that are sold here, such as com.
-	Endings map[string]bool
+	// Endings are the endings of domains that are sold here, such as com, with their products.
+	Endings map[string]uuid.UUID
 	// Tax says how something would be taxed for a buyer.
 	Tax func(tax.Buyer) func(byHand bool) tax.Decision
 	// Lead is how many days before a period it is billed.
@@ -265,6 +265,10 @@ type Thing struct {
 	renewal *whmcs.Renewal
 	// besides says that it would make a reseller of somebody who is one by something else already. They go on paying for it.
 	besides bool
+	// there says that they have this domain here already.
+	there bool
+	// product is what a domain becomes: that of its ending.
+	product uuid.UUID
 	// ends is its last day, if somebody has cancelled it.
 	ends  *time.Time
 	again bool // WHMCS does not bill it, and Innkeeper would, from Next on
@@ -725,22 +729,25 @@ func (l *looker) domains() {
 		l.price(t)
 		l.perYear(c, t)
 		_, ending, _ := strings.Cut(d.Name, ".")
+		t.product = l.h.Endings[ending]
 		whose, here := l.h.Domains[d.Name]
 		end, known := l.h.Accounts[d.Name]
 		switch {
 		case l.answer("domain", d.ID).Behind:
 			t.Word, t.Text = Behind, "It stays where it is, and they pay for it elsewhere."
 		case here && l.is(c, whose):
-			t.Word, t.Text, t.renewal = Comes, "They have it here already.", nil
+			t.Word, t.Text, t.renewal, t.there = Comes, "They have it here already.", nil, true
 		case here:
 			t.Word, t.Text = Decide, "Another customer has it here."
 		case d.Status != "Active":
 			t.Word, t.Text = Decide, "It is not theirs yet, or not any more: WHMCS says "+d.Status+"."
 		case !known:
 			t.Word, t.Text = Decide, "It is in no account at a registrar that is connected here"+at(d.Registrar)+"."
-		case !l.h.Endings[ending]:
+		case l.h.Endings[ending] == uuid.Nil:
 			t.Word, t.Text = Decide, "Nothing that ends with ."+ending+" is sold here. Give it a price first."
 		case d.Leave:
+			last := end.AddDate(0, 0, -1)
+			t.ends, t.Price, t.Next = &last, d.Amount, end
 			t.Word, t.Text = Changed, "It ends when its year is over, as they do not renew it."
 		case t.renewal != nil && t.renewal.Stuck != "":
 			t.Word, t.Text = Changed, "WHMCS does not bill it: "+t.renewal.Stuck+". Here it is billed again before its year is over."
@@ -754,9 +761,15 @@ func (l *looker) domains() {
 		case !end.IsZero() && d.NextDue.After(end.AddDate(0, 0, near)):
 			t.Word, t.Text = Decide, "They have paid until "+inWords(d.NextDue)+", and at the registrar it ends on "+inWords(end)+". Renew it there first."
 		default:
-			t.Word = Comes
+			t.Word, t.Text = Comes, ""
+			if t.renewal == nil {
+				t.Text, t.Next = "It costs nothing, and gets no bill.", end
+			} else if !end.IsZero() {
+				// Its year is that of the registrar. What was billed there already is billed.
+				t.Next = end.AddDate(max(0, t.renewal.First.Year()-d.NextDue.Year()), 0, 0)
+			}
 			if !end.IsZero() && !d.NextDue.IsZero() && d.NextDue.Before(end.AddDate(0, 0, -near)) {
-				t.Text = "They have paid until " + inWords(d.NextDue) + ", and at the registrar it goes on until " + inWords(end) + "."
+				t.Word, t.Text = Changed, "They have paid until "+inWords(d.NextDue)+", and at the registrar it goes on until "+inWords(end)+". Here it is billed from then on."
 			}
 			if t.years > 1 {
 				t.Word, t.Text = Changed, join(t.Text, "Here it is billed each year, for its part of the price.")

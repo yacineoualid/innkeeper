@@ -109,6 +109,13 @@ func (s *Service) readMove(ctx context.Context, q *db.Queries) (*oldbillingv1.Re
 	if out.RenewalsOn, err = q.BillsAutomatically(ctx, seller.ID); err != nil {
 		return nil, err
 	}
+	late, err := q.OldDomainsWaiting(ctx, db.OldDomainsWaitingParams{SellerID: &seller.ID, Before: s.now(), Most: moversOnPage})
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range late {
+		out.Late = append(out.Late, &oldbillingv1.OldLate{Number: big(r.Client), Domain: r.Name, CustomerId: r.CustomerID.String(), CustomerName: r.CustomerName, Text: r.Waits})
+	}
 	need := func(kind oldbillingv1.OldNeedKind, problem string) {
 		out.Needs = append(out.Needs, &oldbillingv1.OldNeed{Kind: kind, Done: problem == "", Text: problem})
 	}
@@ -129,15 +136,25 @@ func (s *Service) readMove(ctx context.Context, q *db.Queries) (*oldbillingv1.Re
 		need(n.kind, n.why)
 	}
 	kinds := v.kinds()
+	before := s.now().AddDate(0, 0, soonDays)
 	for _, c := range v.result.Clients {
-		switch {
-		case c.Word == Moved || c.Word == Behind:
-		case c.unready(kinds) == "":
+		if c.Word == Moved || c.Word == Behind {
+			continue
+		}
+		if c.unready(kinds) == "" {
 			out.Ready++
-		default:
+		} else {
 			out.Undecided++
 		}
+		for _, t := range c.Things {
+			if end, ok := v.here.Accounts[t.Domain]; ok && t.What == "domain" && end.Before(before) {
+				out.Soon = append(out.Soon, &oldbillingv1.OldSoon{Number: big(c.Number), Name: c.Name, Domain: t.Domain, EndsAt: timestamppb.New(end)})
+			}
+		}
 	}
+	slices.SortStableFunc(out.Soon, func(a, b *oldbillingv1.OldSoon) int { return a.GetEndsAt().AsTime().Compare(b.GetEndsAt().AsTime()) })
+	out.AllSoon = count(len(out.Soon))
+	out.Soon = out.Soon[:min(len(out.Soon), mostSoon)]
 	return out, nil
 }
 
@@ -298,7 +315,7 @@ func (s *Service) MoveOldClients(ctx context.Context, req *oldbillingv1.MoveOldC
 				}
 				return connect.NewError(connect.CodeFailedPrecondition, c.Name+" cannot come yet: "+why)
 			}
-			n, err := q.AskOldClient(ctx, db.AskOldClientParams{SellerID: seller.ID, Client: c.Number, Now: now, By: &by.User, BrandID: brand})
+			n, err := q.AskOldClient(ctx, db.AskOldClientParams{SellerID: seller.ID, Client: c.Number, Now: now, By: &by.User, BrandID: brand, Soon: v.firstEnd(c)})
 			if err != nil {
 				return err
 			}
@@ -318,6 +335,17 @@ func (s *Service) MoveOldClients(ctx context.Context, req *oldbillingv1.MoveOldC
 	}
 	s.WakeMoving()
 	return out, nil
+}
+
+// firstEnd is when the first domain of a client ends; nil if they have none.
+func (v *view) firstEnd(c *Client) *time.Time {
+	var first *time.Time
+	for _, t := range c.Things {
+		if end, ok := v.here.Accounts[t.Domain]; ok && t.What == "domain" && t.Word != Behind && (first == nil || end.Before(*first)) {
+			first = &end
+		}
+	}
+	return first
 }
 
 // brand is the one that new customers get: one at which the firm sells.
@@ -408,7 +436,7 @@ func (s *Service) WakeMoving() {
 func (s *Service) RunMoving(ctx context.Context) {
 	for {
 		wait := lookEvery
-		if err := s.MoveRound(ctx); err != nil && ctx.Err() == nil {
+		if err := errors.Join(s.MoveRound(ctx), s.DomainRound(ctx)); err != nil && ctx.Err() == nil {
 			s.log.ErrorContext(ctx, "have clients of other billing programs come", "error", err)
 			wait = restAfter
 		}

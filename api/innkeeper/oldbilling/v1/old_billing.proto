@@ -116,6 +116,84 @@ service OldBillingService {
   }
 }
 
+// OldBillsService has the bills that a customer got from another billing program before they came here, to read (ADR-0071). They
+// are text, no papers, and in none of the sums here.
+service OldBillsService {
+  // ListOldBills returns a customer's, the newest first.
+  rpc ListOldBills(ListOldBillsRequest) returns (ListOldBillsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "billing.read";
+    option (innkeeper.options.v1.former_firms) = true;
+  }
+  // ReadOldBill returns one of them with its lines.
+  rpc ReadOldBill(ReadOldBillRequest) returns (ReadOldBillResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "billing.read";
+    option (innkeeper.options.v1.former_firms) = true;
+  }
+}
+
+message ListOldBillsRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  // How many to leave out, for more than fit on a page.
+  uint32 skip = 2;
+}
+
+message ListOldBillsResponse {
+  repeated OldBill bills = 1;
+  // What to send as skip for more; 0 for none.
+  uint32 next = 2;
+}
+
+message ReadOldBillRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  uint64 id = 2;
+}
+
+message ReadOldBillResponse {
+  OldBill bill = 1;
+  repeated OldBillLine lines = 2;
+  // Amounts are written as numbers in the bill's currency, such as "11.90".
+  string net = 3;
+  string tax = 4;
+  // How much of it was paid with credit; empty for nothing.
+  string credit = 5;
+  // Who wrote it.
+  string firm = 6;
+}
+
+message OldBill {
+  // The other program's own number for it, by which its addresses know it.
+  uint64 id = 1;
+  // What stands on it.
+  string number = 2;
+  google.protobuf.Timestamp issued_on = 3;
+  google.protobuf.Timestamp due_on = 4;
+  google.protobuf.Timestamp paid_on = 5;
+  // What became of it there.
+  OldBillState state = 6;
+  string currency = 7;
+  string total = 8;
+}
+
+message OldBillLine {
+  string text = 1;
+  string amount = 2;
+}
+
+enum OldBillState {
+  OLD_BILL_STATE_UNSPECIFIED = 0;
+  OLD_BILL_STATE_PAID = 1;
+  // It was not paid yet when the customer came. What is open of it is one of their bills here.
+  OLD_BILL_STATE_OPEN = 2;
+  OLD_BILL_STATE_CANCELLED = 3;
+  OLD_BILL_STATE_REFUNDED = 4;
+  // Somebody else collects it.
+  OLD_BILL_STATE_COLLECTED = 5;
+  // The payment was on its way.
+  OLD_BILL_STATE_PENDING = 6;
+}
+
 // OldWord is what becomes of something.
 enum OldWord {
   OLD_WORD_UNSPECIFIED = 0;
@@ -654,6 +732,28 @@ message ReadOldMoveResponse {
   repeated OldBrand brands = 11;
   // Whether Innkeeper writes this firm's bills by itself.
   bool renewals_on = 12;
+  // Domains that end within 30 days, of clients who are not here yet, the first one first. Nobody renews them while neither
+  // program does. How many there are in all.
+  repeated OldSoon soon = 13;
+  uint32 all_soon = 14;
+  // Domains that did not come with their clients, and that are tried again.
+  repeated OldLate late = 15;
+}
+
+message OldSoon {
+  uint64 number = 1;
+  string name = 2;
+  string domain = 3;
+  google.protobuf.Timestamp ends_at = 4;
+}
+
+message OldLate {
+  uint64 number = 1;
+  string domain = 2;
+  string customer_id = 3;
+  string customer_name = 4;
+  // Why it is not here yet.
+  string text = 5;
 }
 
 message OldNeed {
