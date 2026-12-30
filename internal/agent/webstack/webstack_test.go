@@ -143,8 +143,12 @@ func TestEnsureUbuntu(t *testing.T) {
 	if !strings.Contains(read(t, root, "etc/innkeeper/web-firewall.nft"), "tcp dport 8008 ip daddr 127.0.0.0/8 meta skuid != { 0, 998 } reject") {
 		t.Error("the firewall rule")
 	}
-	if !strings.Contains(read(t, root, "etc/systemd/system/apache2.service.d/innkeeper.conf"), "BindReadOnlyPaths=/run/innkeeper/webhome:/home") {
-		t.Error("the drop-in")
+	// Without room for its files, or somebody who starts it again, all sites with PHP end with one reload.
+	dropIn := read(t, root, "etc/systemd/system/apache2.service.d/innkeeper.conf")
+	for _, want := range []string{"BindReadOnlyPaths=/run/innkeeper/webhome:/home\n", "LimitNOFILE=65536\n", "Environment=\"APACHE_ULIMIT_MAX_FILES=ulimit -n 65536\"\n", "Restart=on-failure\n", "StartLimitIntervalSec=0\n"} {
+		if !strings.Contains(dropIn, want) {
+			t.Errorf("the drop-in has no %q: %s", want, dropIn)
+		}
 	}
 	order := []string{
 		"systemctl daemon-reload", "systemctl enable --now " + ViewUnit + " " + FirewallUnit, "systemctl restart " + FirewallUnit,
