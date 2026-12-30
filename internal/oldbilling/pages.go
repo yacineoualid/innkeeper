@@ -76,7 +76,7 @@ func (s *Service) look(ctx context.Context, q *db.Queries) (*view, error) {
 // ReadOldBilling implements the OldBillingService.
 func (s *Service) ReadOldBilling(ctx context.Context, _ *oldbillingv1.ReadOldBillingRequest) (*oldbillingv1.ReadOldBillingResponse, error) {
 	q := s.store.Queries()
-	out := &oldbillingv1.ReadOldBillingResponse{MostBytes: mostBytes}
+	out := &oldbillingv1.ReadOldBillingResponse{MostBytes: mostBytes, Tables: whmcs.Tables()}
 	seller, err := asked(ctx, q)
 	if err != nil {
 		return nil, s.fail(ctx, "read a database of another program", err)

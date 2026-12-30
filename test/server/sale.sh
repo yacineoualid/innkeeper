@@ -13,6 +13,9 @@
 #                                 the bill was written two weeks ago, and is to be paid today
 #   sale.sh sale-even NAME UID    all sides of the ledger are zero together, and what
 #                                 customers owe is what is open on their bills
+#   sale.sh sale-old NAME UID     a database of WHMCS was read (ADR-0070), which test/whmcs has
+#                                 made up: its dump is gone, whoever read it, too, and nothing
+#                                 secret of it is in the database or in the journal
 #
 # Never run it on a server that matters.
 set -euo pipefail
@@ -24,7 +27,7 @@ fail() {
 	exit 1
 }
 usage() {
-	sed -n '9,16p' "$0" >&2
+	sed -n '9,19p' "$0" >&2
 	exit 2
 }
 [[ $EUID -eq 0 ]] || {
@@ -45,6 +48,23 @@ noon() {
 zone=$(noon)
 
 case $action in
+sale-old)
+	(($# == 3)) || usage
+	left=$(find /var/lib/innkeeper/core/arrivals -type f 2>/dev/null | wc -l)
+	if [[ $left == 0 ]]; then ok "no dump lies there"; else fail "$left dumps lie there still"; fi
+	if pgrep -f 'innkeeper-core read-old-billing' >/dev/null; then fail "a dump is still read"; else ok "nobody reads one"; fi
+	everything=$(
+		(cd / && runuser -u innkeeper -- pg_dump -d innkeeper --data-only)
+		(cd / && runuser -u innkeeper -- psql -d innkeeper -X -qAt -c "SELECT encode(book, 'base64') FROM old_billings") | base64 -di | gunzip
+		journalctl -u 'innkeeper-core*' --since -1h -o cat
+	)
+	if [[ $everything == *"\"Renewing\":"* ]]; then ok "what was read is there"; else fail "nothing was read"; fi
+	# The keys, hashes and passwords that every made-up host has, and what a ticket says.
+	# shellcheck disable=SC2016 # the hash begins with a dollar sign
+	for secret in sk_live_nobodyshouldseethis '$2y$10$abcdefghijklmnopq' b3VyIHNlY3JldCBwYXNzd29yZCBoZXJl bm90IGEgcmVhbCBwYXNzd29yZA c2VydmljZSBwYXNzd29yZCBoZXJl 'The password is'; do
+		if [[ $everything == *"$secret"* ]]; then fail "$secret is there"; else ok "no '$secret' anywhere"; fi
+	done
+	;;
 sale-month)
 	(($# == 3)) || usage
 	# Nothing in Innkeeper can change a bill that was issued, so its triggers rest for this.

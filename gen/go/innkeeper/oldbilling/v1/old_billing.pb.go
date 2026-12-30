@@ -538,7 +538,9 @@ type ReadOldBillingResponse struct {
 	// Not set as long as nothing was read.
 	Book *OldBook `protobuf:"bytes,4,opt,name=book,proto3" json:"book,omitempty"`
 	// The most that a dump can have, in bytes.
-	MostBytes     uint64 `protobuf:"varint,5,opt,name=most_bytes,json=mostBytes,proto3" json:"most_bytes,omitempty"`
+	MostBytes uint64 `protobuf:"varint,5,opt,name=most_bytes,json=mostBytes,proto3" json:"most_bytes,omitempty"`
+	// The tables that Innkeeper reads: a dump needs no others.
+	Tables        []string `protobuf:"bytes,6,rep,name=tables,proto3" json:"tables,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -606,6 +608,13 @@ func (x *ReadOldBillingResponse) GetMostBytes() uint64 {
 		return x.MostBytes
 	}
 	return 0
+}
+
+func (x *ReadOldBillingResponse) GetTables() []string {
+	if x != nil {
+		return x.Tables
+	}
+	return nil
 }
 
 // OldUpload is a file that is not whole yet.
@@ -3563,14 +3572,15 @@ const file_innkeeper_oldbilling_v1_old_billing_proto_rawDesc = "" +
 	"\n" +
 	")innkeeper/oldbilling/v1/old_billing.proto\x12\x17innkeeper.oldbilling.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\":\n" +
 	"\x15ReadOldBillingRequest\x12!\n" +
-	"\tseller_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"\xdd\x01\n" +
+	"\tseller_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"\xf5\x01\n" +
 	"\x16ReadOldBillingResponse\x12:\n" +
 	"\x06upload\x18\x01 \x01(\v2\".innkeeper.oldbilling.v1.OldUploadR\x06upload\x12\x18\n" +
 	"\areading\x18\x02 \x01(\bR\areading\x12\x18\n" +
 	"\aproblem\x18\x03 \x01(\tR\aproblem\x124\n" +
 	"\x04book\x18\x04 \x01(\v2 .innkeeper.oldbilling.v1.OldBookR\x04book\x12\x1d\n" +
 	"\n" +
-	"most_bytes\x18\x05 \x01(\x04R\tmostBytes\"G\n" +
+	"most_bytes\x18\x05 \x01(\x04R\tmostBytes\x12\x16\n" +
+	"\x06tables\x18\x06 \x03(\tR\x06tables\"G\n" +
 	"\tOldUpload\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04size\x18\x02 \x01(\x04R\x04size\x12\x12\n" +

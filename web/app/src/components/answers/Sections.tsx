@@ -22,6 +22,7 @@ export function AnswersHead({ current }: { current: keyof typeof sections }) {
           <li key={id}>
             <Link
               to={sections[id].to}
+              activeOptions={{ exact: true }}
               aria-current={id === current ? "page" : undefined}
               className={sectionClasses(id === current)}
             >

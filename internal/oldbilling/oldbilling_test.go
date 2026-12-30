@@ -150,7 +150,7 @@ func usual(seed int64, clients int) *whmcstest.Host {
 // TestUpload brings a database here: in parts, with a break, wrong ones, and what comes of the file.
 func TestUpload(t *testing.T) {
 	h := newHarness(t)
-	if r := h.read(); r.GetBook() != nil || r.GetUpload() != nil || r.GetReading() || r.GetMostBytes() == 0 {
+	if r := h.read(); r.GetBook() != nil || r.GetUpload() != nil || r.GetReading() || r.GetMostBytes() == 0 || !slices.Contains(r.GetTables(), "tblclients") {
 		t.Errorf("at first, there is %v", r)
 	}
 	_, err := h.s.ListOldClients(h.ctx, &oldbillingv1.ListOldClientsRequest{})

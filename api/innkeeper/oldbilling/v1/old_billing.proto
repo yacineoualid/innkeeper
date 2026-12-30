@@ -117,6 +117,8 @@ message ReadOldBillingResponse {
   OldBook book = 4;
   // The most that a dump can have, in bytes.
   uint64 most_bytes = 5;
+  // The tables that Innkeeper reads: a dump needs no others.
+  repeated string tables = 6;
 }
 
 // OldUpload is a file that is not whole yet.

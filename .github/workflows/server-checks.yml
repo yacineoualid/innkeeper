@@ -115,7 +115,7 @@ jobs:
           CGO_ENABLED: "0"
         run: |
           mkdir -p dist/tools
-          go build -trimpath -o dist/tools/ ./spikes/static-files/goserve ./spikes/isolation/iktest ./test/stripe ./test/registrars ./test/cpmove
+          go build -trimpath -o dist/tools/ ./spikes/static-files/goserve ./spikes/isolation/iktest ./test/stripe ./test/registrars ./test/cpmove ./test/whmcs
           go test -c -trimpath -o dist/tools/agent.test ./internal/agent
           go test -c -trimpath -o dist/tools/quota.test ./internal/agent/quota
           go test -c -trimpath -o dist/tools/neighbours.test ./internal/agent/neighbours

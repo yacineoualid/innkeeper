@@ -24,6 +24,7 @@ export function ProjectNav({
             <Link
               to="/panel/projects/$projectId/{-$section}"
               params={sectionParams(projectId, s.id)}
+              activeOptions={{ exact: true }}
               aria-current={s.id === current ? "page" : undefined}
               className={sectionClasses(s.id === current)}
             >
