@@ -74,6 +74,9 @@ func inOrder(ms []method) []method {
 	return ms
 }
 
+// ofHosts are services about sales that resellers do not have, and why.
+var ofHosts = map[string]string{"innkeeper.oldbilling.v1": "hosts first: whoever has it uploads files of some gigabytes (ADR-0070)"}
+
 const (
 	theirSales = "a reseller sells that, or sells to them: what they do is between these two"
 	notSelling = "you do not sell to them here"
@@ -98,7 +101,7 @@ func TestResellerSells(t *testing.T) {
 			}
 		}
 		if !open {
-			if ofNobody[m.name()] == "" && m.name() != "AddSeller" && m.name() != "GiveBrand" && ofFirst[string(m.desc.ParentFile().Package())] == "" {
+			if ofNobody[m.name()] == "" && m.name() != "AddSeller" && m.name() != "GiveBrand" && ofFirst[string(m.desc.ParentFile().Package())] == "" && ofHosts[string(m.desc.ParentFile().Package())] == "" {
 				t.Errorf("%s is for the staff alone: say why", m.name())
 			}
 			continue

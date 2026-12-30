@@ -1437,6 +1437,23 @@ type NoticeChoice struct {
 	Wanted         bool
 }
 
+type OldBilling struct {
+	SellerID      uuid.UUID
+	Program       string
+	FileName      string
+	FileSize      int64
+	FileBeginning []byte
+	FileAt        *time.Time
+	FileBy        *uuid.UUID
+	ReadingSince  *time.Time
+	Problem       string
+	Book          []byte
+	ReadAt        *time.Time
+	ReadBy        *uuid.UUID
+	Answers       []byte
+	UsedAt        time.Time
+}
+
 type OldServer struct {
 	ID                 uuid.UUID
 	NodeID             uuid.UUID

@@ -1,0 +1,140 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package oldbilling
+
+import (
+	"context"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/yacineoualid/innkeeper/internal/migrate/whmcs"
+	"github.com/yacineoualid/innkeeper/internal/sales"
+	"github.com/yacineoualid/innkeeper/internal/store"
+	"github.com/yacineoualid/innkeeper/internal/store/db"
+)
+
+// usualLead is how many days before a period it is billed, as long as nobody has said it.
+const usualLead = 14
+
+// here reads what is in Innkeeper already, for a firm of the host.
+func here(ctx context.Context, q *db.Queries, seller db.Seller, b *whmcs.Book, now time.Time) (Here, error) {
+	out := Here{Packages: map[string]uuid.UUID{}, Clients: map[string]uuid.UUID{}, Services: map[string]uuid.UUID{}, Domains: map[string]uuid.UUID{}, Accounts: map[string]bool{}, Endings: map[string]bool{}, Lead: usualLead}
+	customers, err := q.OldBillingCustomers(ctx, seller.ID)
+	if err != nil {
+		return out, err
+	}
+	for _, c := range customers {
+		out.Customers = append(out.Customers, Customer{ID: c.ID, Name: c.Name, Emails: c.Emails, Other: !c.Theirs})
+	}
+	projects, err := q.OldBillingProjects(ctx)
+	if err != nil {
+		return out, err
+	}
+	for _, p := range projects {
+		out.Projects = append(out.Projects, Project{ID: p.ID, Name: p.Name, Customer: p.CustomerID, Domains: p.Domains, Account: p.Account})
+	}
+	if err := made(ctx, q, b, &out); err != nil {
+		return out, err
+	}
+	products, err := q.OldBillingProducts(ctx, seller.ID)
+	if err != nil {
+		return out, err
+	}
+	for _, p := range products {
+		out.Products = append(out.Products, Product{ID: p.ID, Name: p.Name, Kind: p.Kind})
+	}
+	plans, err := q.OldBillingPlans(ctx)
+	if err != nil {
+		return out, err
+	}
+	for _, p := range plans {
+		out.Plans = append(out.Plans, Plan(p))
+	}
+	reselling, err := q.OldBillingResellerPlans(ctx)
+	if err != nil {
+		return out, err
+	}
+	for _, p := range reselling {
+		out.Reselling = append(out.Reselling, Plan(p))
+	}
+	packages, err := q.OldBillingPackages(ctx)
+	if err != nil {
+		return out, err
+	}
+	for _, p := range packages {
+		out.Packages[p.Name] = *p.PlanID
+	}
+	domains, err := q.OldBillingDomains(ctx)
+	if err != nil {
+		return out, err
+	}
+	for _, d := range domains {
+		out.Domains[d.Name] = d.CustomerID
+	}
+	unsold, err := q.OldBillingUnsold(ctx, seller.ID)
+	if err != nil {
+		return out, err
+	}
+	for _, name := range unsold {
+		out.Accounts[name] = true
+	}
+	endings, err := q.OldBillingEndings(ctx, seller.ID)
+	if err != nil {
+		return out, err
+	}
+	for _, name := range endings {
+		out.Endings[name] = true
+	}
+	taxed, err := sales.TaxationOf(ctx, q, seller, now)
+	if err != nil {
+		return out, err
+	}
+	out.Tax = taxed.For
+	set, err := q.GetBillingSettings(ctx, seller.ID)
+	if err == nil {
+		out.Lead = int(set.LeadDays)
+	} else if !store.IsNotFound(err) {
+		return out, err
+	}
+	return out, nil
+}
+
+// made finds what a program such as the module for WHMCS has made here. If there are several, it is the one that knows the
+// most services of this database.
+func made(ctx context.Context, q *db.Queries, b *whmcs.Book, out *Here) error {
+	services, err := q.OldBillingServices(ctx)
+	if err != nil {
+		return err
+	}
+	there := map[string]bool{}
+	for _, s := range b.Services {
+		there[number(s.ID)] = true
+	}
+	knows, best := map[uuid.UUID]int{}, uuid.Nil
+	for _, s := range services {
+		if there[s.Number] {
+			if knows[s.ProgramID]++; best == uuid.Nil || knows[s.ProgramID] > knows[best] {
+				best = s.ProgramID
+			}
+		}
+	}
+	if best == uuid.Nil {
+		return nil
+	}
+	for _, s := range services {
+		if s.ProgramID == best {
+			out.Services[s.Number] = s.ProjectID
+		}
+	}
+	clients, err := q.OldBillingClients(ctx)
+	if err != nil {
+		return err
+	}
+	for _, c := range clients {
+		if c.ProgramID == best {
+			out.Clients[c.Number] = c.CustomerID
+		}
+	}
+	return nil
+}

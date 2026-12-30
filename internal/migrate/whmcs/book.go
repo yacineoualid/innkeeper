@@ -46,11 +46,17 @@ type Book struct {
 	Items      []*Item
 	Invoices   map[int64]*Invoice
 
-	ends map[int64]string // the services whose end somebody has asked for, and how
-	// logged is the sum of the log of credits for each client.
-	logged map[int64]Amount
-	// lone are lines and payments whose bill is not there.
-	loneLines, lonePayments int
+	// Ends are the services whose end somebody has asked for, and how.
+	Ends map[int64]string
+	// Logged is the sum of the log of credits for each client.
+	Logged map[int64]Amount
+	// Lone are lines and payments whose bill is not there.
+	LoneLines, LonePayments int
+
+	// What Settle has worked out: from then on, the bills are gone.
+	Settled  bool
+	Renewing []Renewal
+	Summed   []Sum
 }
 
 // Missing is a table that is not there, or one of its columns.
@@ -206,8 +212,9 @@ type Line struct {
 // years of bills has less.
 const (
 	mostRows = 6_000_000 // of one table
-	mostKept = 2_000_000 // of what is kept whole
+	mostKept = 1_000_000 // of what is kept whole
 	mostText = 300       // letters of a name
+	allTexts = 256 << 20 // bytes of all names together
 )
 
 // table says what is read of a table: which columns have to be there, and what
@@ -268,7 +275,7 @@ var wantedSettings = []string{
 func ReadBook(in io.Reader) (*Book, error) {
 	b := &Book{
 		Unknown: map[string]int{}, Rows: map[string]int{}, Settings: map[string]string{}, Currencies: map[int64]Currency{}, Groups: map[int64]Group{}, Products: map[int64]*Product{},
-		Clients: map[int64]*Client{}, Invoices: map[int64]*Invoice{}, ends: map[int64]string{}, logged: map[int64]Amount{},
+		Clients: map[int64]*Client{}, Invoices: map[int64]*Invoice{}, Ends: map[int64]string{}, Logged: map[int64]Amount{},
 	}
 	r := &reader{b: b, seen: map[string]map[string]bool{}, rows: map[string]int{}, prices: map[int64]map[int64]Prices{}, words: map[string]string{}}
 	if err := ReadDump(in, r); err != nil {
@@ -299,6 +306,7 @@ type reader struct {
 	contacts map[int64][2]int
 	tickets  map[int64]int
 	words    map[string]string // so that a word is kept once, and not a million times
+	texts    int               // bytes of names that are kept
 	latest   time.Time         // of bills and payments
 	said     time.Time         // by the dump
 }
@@ -352,6 +360,9 @@ func (r *reader) Row(t *Table, values []Value) error {
 	if r.rows[t.Name]++; r.rows[t.Name] > mostRows {
 		return fmt.Errorf("%w: %s has more than %d rows", ErrTooLarge, t.Name, mostRows)
 	}
+	if r.texts > allTexts {
+		return fmt.Errorf("%w: its names take more than %d MiB", ErrTooLarge, allTexts>>20)
+	}
 	if r.t != t {
 		r.t, r.at = t, map[string]int{}
 		for i, c := range t.Columns {
@@ -389,7 +400,8 @@ func (r *reader) text(column string) string {
 	if letters := []rune(s); len(letters) > mostText {
 		s = string(letters[:mostText])
 	}
-	return s
+	r.texts += len(s)
+	return strings.Clone(s)
 }
 
 // word is a value of which there are few, such as a status.
@@ -586,9 +598,9 @@ func (r *reader) user() error {
 }
 
 func (r *reader) credit() error {
-	if len(r.b.logged) < mostKept {
+	if len(r.b.Logged) < mostKept {
 		id := r.number("clientid")
-		r.b.logged[id] = r.b.logged[id].plus(r.amount("amount"))
+		r.b.Logged[id] = r.b.Logged[id].plus(r.amount("amount"))
 	}
 	return nil
 }
@@ -678,8 +690,8 @@ func (r *reader) item() error {
 }
 
 func (r *reader) ending() error {
-	if len(r.b.ends) < mostKept {
-		r.b.ends[r.number("relid")] = r.word("type")
+	if len(r.b.Ends) < mostKept {
+		r.b.Ends[r.number("relid")] = r.word("type")
 	}
 	return nil
 }
@@ -756,7 +768,7 @@ func (r *reader) finish() {
 	for _, l := range r.lines {
 		i := b.Invoices[l.invoice]
 		if i == nil {
-			b.loneLines++
+			b.LoneLines++
 			continue
 		}
 		if l.Due.IsZero() {
@@ -767,7 +779,7 @@ func (r *reader) finish() {
 	for _, p := range r.payments {
 		i := b.Invoices[p.invoice]
 		if i == nil {
-			b.lonePayments++
+			b.LonePayments++
 			continue
 		}
 		i.In, i.Out = i.In.plus(p.in), i.Out.plus(p.out)

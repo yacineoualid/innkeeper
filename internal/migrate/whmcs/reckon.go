@@ -74,7 +74,7 @@ const enough = 95
 
 // Find tests the book.
 func (b *Book) Find() *Findings {
-	f := &Findings{Way: b.way(), LoneLines: b.loneLines, LonePayments: b.lonePayments}
+	f := &Findings{Way: b.way(), LoneLines: b.LoneLines, LonePayments: b.LonePayments}
 	year := b.Day.AddDate(-1, 0, 0)
 	for _, i := range b.bills() {
 		if i.Status == "Draft" {
@@ -96,8 +96,8 @@ func (b *Book) Find() *Findings {
 		}
 	}
 	for _, c := range b.clients() {
-		f.Credit.add(c.Credit == b.logged[c.ID], func() Odd {
-			return Odd{What: "the client's credit is not the sum of its log", Client: c.ID, Is: c.Credit, Should: b.logged[c.ID]}
+		f.Credit.add(c.Credit == b.Logged[c.ID], func() Odd {
+			return Odd{What: "the client's credit is not the sum of its log", Client: c.ID, Is: c.Credit, Should: b.Logged[c.ID]}
 		})
 	}
 	b.days(f, year)
