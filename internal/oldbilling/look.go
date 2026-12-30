@@ -98,9 +98,12 @@ type Came struct {
 
 // Customer is somebody who is here already.
 type Customer struct {
-	ID     uuid.UUID
-	Name   string
-	Emails []string // of the owners, in small letters
+	ID   uuid.UUID
+	Name string
+	// Email is that of the first owner, in small letters, if they have shown that it is theirs. Said are those of all owners, which anybody
+	// can write down who orders something.
+	Email string
+	Said  []string
 	// Other says that they buy from another firm of the host.
 	Other bool
 	// Currency is the one in which they pay for what they have here; empty for nothing. Buyer is what their billing details
@@ -328,8 +331,8 @@ func Look(b *whmcs.Book, f *whmcs.Findings, h Here, a Answers) (*Result, error) 
 	for i := range h.Customers {
 		c := &h.Customers[i]
 		l.customers[c.ID] = c
-		for _, e := range c.Emails {
-			l.byEmail[e] = append(l.byEmail[e], c)
+		if c.Email != "" {
+			l.byEmail[c.Email] = append(l.byEmail[c.Email], c)
 		}
 	}
 	for i := range h.Projects {
@@ -911,6 +914,9 @@ func (l *looker) who() {
 			c.Word, c.Text = Decide, "More than one customer has an owner with this email address. Which one is it?"
 		default:
 			c.Word, c.Text = Comes, "They become a new customer."
+			if i := slices.IndexFunc(l.h.Customers, func(x Customer) bool { return c.Email != "" && slices.Contains(x.Said, c.Email) }); i >= 0 && !a.New {
+				c.Text += " An owner of " + l.h.Customers[i].Name + " has given this email address, too. If they are the same, say so."
+			}
 			if _, err := mail.ParseAddress(c.Email); err != nil {
 				c.Word, c.Text = Decide, "Their email address is none, and nobody could sign in. Correct it in WHMCS."
 			} else if what := lacks(c.c); what != "" && l.pays(c) {

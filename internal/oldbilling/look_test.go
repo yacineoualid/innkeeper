@@ -195,17 +195,18 @@ func TestWhatBecomes(t *testing.T) {
 			b.Services = nil
 			b.Invoices[1] = &whmcs.Invoice{ID: 1, Client: 1, Status: "Unpaid", Total: 100}
 		}, "comes: They become a new customer.", "0.00"},
-		"behind":               {func(_ *whmcs.Book, _ *Here, a *Answers) { a.Clients = map[string]ClientAnswer{"1": {Behind: true}} }, "behind: They stay behind.; service behind: It goes with the project shoes.", "0.00"},
-		"the module made them": {func(_ *whmcs.Book, h *Here, _ *Answers) { h.Clients["1"] = id(1) }, "comes: They are John, who is here. The module for WHMCS made them.; service comes: It goes with the project shoes.", "142.80"},
-		"the same address":     {func(_ *whmcs.Book, h *Here, _ *Answers) { h.Customers[0].Emails = []string{"john@shoes.example"} }, "comes: They are John, who is here. Their owner has the same email address.; service comes: It goes with the project shoes.", "142.80"},
+		"behind":                             {func(_ *whmcs.Book, _ *Here, a *Answers) { a.Clients = map[string]ClientAnswer{"1": {Behind: true}} }, "behind: They stay behind.; service behind: It goes with the project shoes.", "0.00"},
+		"the module made them":               {func(_ *whmcs.Book, h *Here, _ *Answers) { h.Clients["1"] = id(1) }, "comes: They are John, who is here. The module for WHMCS made them.; service comes: It goes with the project shoes.", "142.80"},
+		"an address that somebody only said": {func(_ *whmcs.Book, h *Here, _ *Answers) { h.Customers[0].Said = []string{"john@shoes.example"} }, "comes: They become a new customer. An owner of John has given this email address, too. If they are the same, say so.; service comes: It goes with the project shoes.", "142.80"},
+		"the same address":                   {func(_ *whmcs.Book, h *Here, _ *Answers) { h.Customers[0].Email = "john@shoes.example" }, "comes: They are John, who is here. Their owner has the same email address.; service comes: It goes with the project shoes.", "142.80"},
 		"the same address, but no": {func(_ *whmcs.Book, h *Here, a *Answers) {
-			h.Customers[0].Emails, a.Clients = []string{"john@shoes.example"}, map[string]ClientAnswer{"1": {New: true}}
+			h.Customers[0].Email, a.Clients = "john@shoes.example", map[string]ClientAnswer{"1": {New: true}}
 		}, "comes: They become a new customer.; service comes: It goes with the project shoes.", "142.80"},
 		"two with that address": {func(_ *whmcs.Book, h *Here, _ *Answers) {
-			h.Customers[0].Emails, h.Customers[1].Emails = []string{"john@shoes.example"}, []string{"john@shoes.example"}
+			h.Customers[0].Email, h.Customers[1].Email = "john@shoes.example", "john@shoes.example"
 		}, "decide: More than one customer has an owner with this email address. Which one is it?; service comes: It goes with the project shoes.", "142.80"},
 		"two, and one of them": {func(_ *whmcs.Book, h *Here, a *Answers) {
-			h.Customers[0].Emails, h.Customers[1].Emails = []string{"john@shoes.example"}, []string{"john@shoes.example"}
+			h.Customers[0].Email, h.Customers[1].Email = "john@shoes.example", "john@shoes.example"
 			a.Clients = map[string]ClientAnswer{"1": {Customer: ptr(2)}}
 		}, "comes: They are Mary, who is here. You have said so.; service comes: It goes with the project shoes.", "142.80"},
 		"of another firm": {func(_ *whmcs.Book, h *Here, _ *Answers) { h.Clients["1"], h.Customers[0].Other = id(1), true }, "decide: John buys from another firm of yours. Is this the same customer, or a new one?; service comes: It goes with the project shoes.", "142.80"},
