@@ -145,7 +145,8 @@ func (q *Queries) ConfirmOldServer(ctx context.Context, arg ConfirmOldServerPara
 }
 
 const countOldServerMoves = `-- name: CountOldServerMoves :many
-SELECT m.old_server_id, m.state, count(*) AS n FROM moves m WHERE m.old_server_id IS NOT NULL AND m.state <> 'given_up' GROUP BY m.old_server_id, m.state
+SELECT m.old_server_id, (CASE WHEN m.state = 'looked' AND m.by_itself THEN 'looking' ELSE m.state END)::text AS state, count(*) AS n
+FROM moves m WHERE m.old_server_id IS NOT NULL AND m.state <> 'given_up' GROUP BY 1, 2
 `
 
 type CountOldServerMovesRow struct {
@@ -154,6 +155,7 @@ type CountOldServerMovesRow struct {
 	N           int64
 }
 
+// One that was looked into, and goes on by itself, waits for nobody.
 func (q *Queries) CountOldServerMoves(ctx context.Context) ([]CountOldServerMovesRow, error) {
 	rows, err := q.db.Query(ctx, countOldServerMoves)
 	if err != nil {

@@ -62,7 +62,9 @@ ON CONFLICT (old_server_id, name) DO UPDATE SET plan_id = EXCLUDED.plan_id;
 SELECT id FROM plans WHERE lower(name) = lower(@name);
 
 -- name: CountOldServerMoves :many
-SELECT m.old_server_id, m.state, count(*) AS n FROM moves m WHERE m.old_server_id IS NOT NULL AND m.state <> 'given_up' GROUP BY m.old_server_id, m.state;
+-- One that was looked into, and goes on by itself, waits for nobody.
+SELECT m.old_server_id, (CASE WHEN m.state = 'looked' AND m.by_itself THEN 'looking' ELSE m.state END)::text AS state, count(*) AS n
+FROM moves m WHERE m.old_server_id IS NOT NULL AND m.state <> 'given_up' GROUP BY 1, 2;
 
 -- name: OldServerMoves :many
 -- What became of the accounts of an old server, without what archives hold.
