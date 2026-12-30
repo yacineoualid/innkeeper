@@ -127,7 +127,10 @@ function AccountWithFirm({
           {canManage && !doing && (
             <div className="flex flex-wrap gap-2">
               {other === "" && <Button onClick={() => setDoing("bill")}>New bill…</Button>}
-              <Button onClick={() => setDoing("payment")}>Write a payment down…</Button>
+              {/* The form begins with what is owed, in the currency of the bills. */}
+              <Button disabled={account.isPending} onClick={() => setDoing("payment")}>
+                Write a payment down…
+              </Button>
               {credit && <Button onClick={() => setDoing("refund")}>Pay credit out…</Button>}
             </div>
           )}
