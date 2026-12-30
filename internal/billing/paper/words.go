@@ -35,6 +35,9 @@ type words struct {
 	onNet                                   string // "%s on %s", a tax and its net
 	vat                                     string
 	takesBack                               string // number and date of the bill
+	opening                                 string // before the number of a bill that another program wrote
+	openingIs                               string // that number, and its date
+	mailOpening                             string // that number, its date, and how much
 	reverse, outside                        string
 	sameDay                                 string
 	homeTax                                 string // the tax, the rate, its day
@@ -64,6 +67,8 @@ var languages = map[string]*words{
 		net: "Without tax", total: "Total", back: "Taken back", paid: "Paid from your credit", toPay: "To be paid",
 		onNet: "%s on %s", vat: "VAT",
 		takesBack: "It takes back invoice %s of %s, or a part of it. What was paid for that part is your credit.",
+		opening:   "Open from invoice",
+		openingIs: "This is what is still to be paid of invoice %s of %s, which you have already. It is no new invoice: what it is for, and the taxes, are on that one.",
 		reverse:   "Reverse charge: the customer pays the VAT.",
 		outside:   "Not subject to VAT here: the place of supply is where the customer is.",
 		sameDay:   "Where no days are named, the day of supply is the day of this paper.",
@@ -78,6 +83,7 @@ var languages = map[string]*words{
 		mailInvoice:    "Here is invoice %s of %s for %s.",
 		mailCredit:     "Here is credit note %s of %s for %s. It takes back invoice %s, or a part of it.",
 		mailCreditRest: "What you paid for it is your credit. It pays your next invoice.",
+		mailOpening:    "Of invoice %s of %s, %s are still to be paid. You have that invoice already.",
 		mailAll:        "All your invoices are here: %s",
 		mailPay:        "Or pay it by card and in other ways here: %s",
 		mailPayOnly:    "You can pay it by card and in other ways here: %s",
@@ -94,6 +100,8 @@ var languages = map[string]*words{
 		net: "Nettobetrag", total: "Gesamtbetrag", back: "Korrekturbetrag", paid: "Mit Guthaben bezahlt", toPay: "Zu zahlen",
 		onNet: "%s auf %s", vat: "Umsatzsteuer",
 		takesBack: "Korrektur der Rechnung %s vom %s, ganz oder zum Teil. Was dafür schon bezahlt wurde, ist Ihr Guthaben.",
+		opening:   "Offen aus Rechnung",
+		openingIs: "Das ist noch offen aus der Rechnung %s vom %s, die Sie bereits haben. Dies ist keine neue Rechnung: Leistungen und Steuern stehen auf der alten.",
 		reverse:   "Steuerschuldnerschaft des Leistungsempfängers (reverse charge).",
 		outside:   "Hier nicht steuerbar: Der Ort der Leistung liegt im Land des Kunden.",
 		sameDay:   "Wo kein Zeitraum genannt ist, entspricht das Leistungsdatum dem Datum dieses Belegs.",
@@ -108,6 +116,7 @@ var languages = map[string]*words{
 		mailInvoice:    "anbei erhalten Sie die Rechnung %s vom %s über %s.",
 		mailCredit:     "anbei erhalten Sie die Rechnungskorrektur %s vom %s über %s. Sie korrigiert die Rechnung %s, ganz oder zum Teil.",
 		mailCreditRest: "Was Sie dafür schon bezahlt haben, ist Ihr Guthaben. Es wird mit der nächsten Rechnung verrechnet.",
+		mailOpening:    "aus der Rechnung %s vom %s sind noch %s offen. Die Rechnung selbst haben Sie bereits.",
 		mailAll:        "Alle Ihre Rechnungen finden Sie hier: %s",
 		mailPay:        "Oder bezahlen Sie hier mit Karte und auf anderen Wegen: %s",
 		mailPayOnly:    "Hier können Sie mit Karte und auf anderen Wegen bezahlen: %s",

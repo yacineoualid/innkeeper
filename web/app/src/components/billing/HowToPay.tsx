@@ -37,7 +37,7 @@ export function HowToPay({
     { customerId },
     { enabled: open && d.payUrl !== "" },
   );
-  if (!i || !open || i.kind !== InvoiceKind.INVOICE) return null;
+  if (!i || !open || i.kind === InvoiceKind.CREDIT_NOTE) return null;
   if (i.movingSince) {
     return (
       <Notice tone="info" title="Your payment is on its way">

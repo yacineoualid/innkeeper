@@ -107,6 +107,14 @@ func papers() map[string]paper.Paper {
 	paid.Footer = "Thank you for being our customer.\nWe answer the phone from 9 to 5."
 	out["home"] = paid
 
+	for name, language := range map[string]string{"opening": "en", "offen": "de"} {
+		o := bill("EUR", language, []line{{"Small Hosting - bakery.example (05/12/2026 - 04/01/2027)", 1, 1190, 0, true}, {"Work", 1, 500, 0, false}})
+		i := o.Details.Invoice
+		i.Kind, i.Number, i.Reference, i.IssuedOn, i.DueOn = billingv1.InvoiceKind_INVOICE_KIND_OPENING, "90", "RF7890", on(2026, 12, 6), on(2026, 12, 20)
+		i.Net, i.Gross, i.Owed = &salesv1.Money{Units: 1690, Currency: "EUR"}, &salesv1.Money{Units: 1690, Currency: "EUR"}, &salesv1.Money{Units: 1690, Currency: "EUR"}
+		out[name] = o
+	}
+
 	long := make([]line, 90)
 	var net int64
 	for i := range long {
@@ -137,10 +145,12 @@ func TestPapers(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if len(data) == 0 {
-				t.Error("it has no data")
+			// Whatever has the data of the standard is a bill for a program that reads it, with taxes to be paid.
+			old := p.Details.Invoice.Kind == billingv1.InvoiceKind_INVOICE_KIND_OPENING
+			if (len(data) == 0) != old {
+				t.Errorf("it has %d bytes of data", len(data))
 			}
-			if folder != "" {
+			if folder != "" && !old {
 				for ext, content := range map[string][]byte{".pdf": file, ".xml": data} {
 					if err := os.WriteFile(filepath.Join(folder, name+ext), content, 0o600); err != nil {
 						t.Fatal(err)
@@ -221,6 +231,14 @@ func TestEmail(t *testing.T) {
 	}
 	subject, text = all["korrektur"].Email("")
 	if !strings.HasPrefix(subject, "Rechnungskorrektur CN-2027-0001") || !strings.Contains(text, "korrigiert die Rechnung INV-2027-0001") || strings.Contains(text, "IBAN") {
+		t.Errorf("%s\n%s", subject, text)
+	}
+	subject, text = all["offen"].Email("https://panel.example.com/panel/bills")
+	if subject != "Offen aus Rechnung 90 von Ada Hosting" || !strings.Contains(text, "aus der Rechnung 90 vom 6. Dezember 2026 sind noch 16,90 € offen") || !strings.Contains(text, "RF7890") {
+		t.Errorf("%s\n%s", subject, text)
+	}
+	subject, text = all["opening"].Email("")
+	if subject != "Open from invoice 90 from Ada Hosting" || !strings.Contains(text, "Of invoice 90 of 6 December 2026, €16.90 are still to be paid.") {
 		t.Errorf("%s\n%s", subject, text)
 	}
 	free, text := all["free"].Email("")

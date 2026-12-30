@@ -33,6 +33,9 @@ const (
 	InvoiceKind_INVOICE_KIND_UNSPECIFIED InvoiceKind = 0
 	InvoiceKind_INVOICE_KIND_INVOICE     InvoiceKind = 1
 	InvoiceKind_INVOICE_KIND_CREDIT_NOTE InvoiceKind = 2
+	// What is still to be paid of a bill that another program wrote, before the customer came from it. It has
+	// the number of that bill, and no taxes.
+	InvoiceKind_INVOICE_KIND_OPENING InvoiceKind = 3
 )
 
 // Enum value maps for InvoiceKind.
@@ -41,11 +44,13 @@ var (
 		0: "INVOICE_KIND_UNSPECIFIED",
 		1: "INVOICE_KIND_INVOICE",
 		2: "INVOICE_KIND_CREDIT_NOTE",
+		3: "INVOICE_KIND_OPENING",
 	}
 	InvoiceKind_value = map[string]int32{
 		"INVOICE_KIND_UNSPECIFIED": 0,
 		"INVOICE_KIND_INVOICE":     1,
 		"INVOICE_KIND_CREDIT_NOTE": 2,
+		"INVOICE_KIND_OPENING":     3,
 	}
 )
 
@@ -2781,11 +2786,12 @@ const file_innkeeper_billing_v1_invoices_proto_rawDesc = "" +
 	"\x05lines\x18\x03 \x03(\v2 .innkeeper.billing.v1.CreditLineR\x05lines\x12\x16\n" +
 	"\x06reason\x18\x04 \x01(\tR\x06reason\"W\n" +
 	"\x15CreditInvoiceResponse\x12>\n" +
-	"\adetails\x18\x01 \x01(\v2$.innkeeper.billing.v1.InvoiceDetailsR\adetails*c\n" +
+	"\adetails\x18\x01 \x01(\v2$.innkeeper.billing.v1.InvoiceDetailsR\adetails*}\n" +
 	"\vInvoiceKind\x12\x1c\n" +
 	"\x18INVOICE_KIND_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14INVOICE_KIND_INVOICE\x10\x01\x12\x1c\n" +
-	"\x18INVOICE_KIND_CREDIT_NOTE\x10\x02*\x94\x01\n" +
+	"\x18INVOICE_KIND_CREDIT_NOTE\x10\x02\x12\x18\n" +
+	"\x14INVOICE_KIND_OPENING\x10\x03*\x94\x01\n" +
 	"\fInvoiceState\x12\x1d\n" +
 	"\x19INVOICE_STATE_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13INVOICE_STATE_DRAFT\x10\x01\x12\x16\n" +

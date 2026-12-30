@@ -16,7 +16,7 @@ import (
 const billedBeyond = `-- name: BilledBeyond :one
 SELECT i.number::text AS number, l.period_to::date AS period_to
 FROM invoice_lines l JOIN invoices i ON i.id = l.invoice_id
-WHERE l.subscription_id = $1::uuid AND i.kind = 'invoice' AND i.number IS NOT NULL AND l.period_to > $2::date
+WHERE l.subscription_id = $1::uuid AND i.kind <> 'credit_note' AND i.number IS NOT NULL AND l.period_to > $2::date
     AND l.net > coalesce((SELECT sum(b.net) FROM invoice_lines b JOIN invoices c ON c.id = b.invoice_id WHERE c.corrects_id = i.id AND b.credits_line = l.position), 0)
 ORDER BY l.period_to DESC LIMIT 1
 `

@@ -104,10 +104,12 @@ function server(
   taxes: Taxes = [
     { tax: { country: "DE", name: "VAT", rate: 1900 }, net: euro(1261n), amount: euro(239n) },
   ],
+  kind = InvoiceKind.INVOICE,
 ) {
   const invoice = create(InvoiceSchema, {
     ...open,
     state,
+    kind,
     number: state === InvoiceState.DRAFT ? "" : open.number,
   });
   const details = create(InvoiceDetailsSchema, {
@@ -258,6 +260,22 @@ describe("InvoicePage", () => {
     expect(screen.getByText("RF18539007547034")).toBeVisible();
     expect(screen.getByText("Still owed")).toBeVisible();
     expect(screen.queryByRole("button", { name: /Take it back|Send|payment/ })).toBeNull();
+    await expectAccessible(container);
+  });
+
+  it("says what is open of a bill that another program wrote, and leaves its taxes there", async () => {
+    const { container } = renderWithApi(
+      page(),
+      server(none(), InvoiceState.OPEN, true, [], InvoiceKind.OPENING),
+    );
+    expect(await screen.findByRole("heading", { name: /^Open from bill INV-1/ })).toBeVisible();
+    expect(screen.getByText(/It is no new bill: that one has the taxes/)).toBeVisible();
+    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["What", "Open"]);
+    expect(screen.queryByText(/Without tax|VAT/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Write a payment down…" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Take it back…" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Give it up…" }));
+    expect(screen.getByText(/correct it in the program that wrote it/)).toBeVisible();
     await expectAccessible(container);
   });
 

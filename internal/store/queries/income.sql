@@ -70,7 +70,7 @@ GROUP BY 1, 2 ORDER BY 1, 2;
 -- name: OwedBills :many
 -- What is owed for each bill that is not paid.
 SELECT i.currency, i.customer_id, i.due_on::date AS due_on, sum(l.amount)::bigint AS owed
-FROM ledger_entries l JOIN invoices i ON i.id = l.invoice_id AND i.kind = 'invoice'
+FROM ledger_entries l JOIN invoices i ON i.id = l.invoice_id AND i.kind <> 'credit_note'
 WHERE i.seller_id = @seller_id AND l.account = 'receivable' GROUP BY i.id HAVING sum(l.amount) > 0 ORDER BY i.currency, i.due_on;
 
 -- name: IncomeKnownSince :one

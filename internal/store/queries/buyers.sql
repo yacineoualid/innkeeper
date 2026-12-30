@@ -11,10 +11,10 @@ SELECT * FROM buyers WHERE customer_id = @customer_id FOR UPDATE;
 
 -- name: SaveBuyer :one
 -- What is known of a tax number goes with it: another number begins anew.
-INSERT INTO buyers (customer_id, firm, name, address_lines, postcode, city, region, country, email, language, tax_number, number_state, created_at, updated_at)
-VALUES (@customer_id, @firm, @name, @address_lines, @postcode, @city, @region, @country, @email, @language, @tax_number, @number_state, @now, @now)
+INSERT INTO buyers (customer_id, firm, name, address_lines, postcode, city, region, country, email, language, copies, tax_number, number_state, created_at, updated_at)
+VALUES (@customer_id, @firm, @name, @address_lines, @postcode, @city, @region, @country, @email, @language, @copies, @tax_number, @number_state, @now, @now)
 ON CONFLICT (customer_id) DO UPDATE SET firm = @firm, name = @name, address_lines = @address_lines, postcode = @postcode, city = @city,
-    region = @region, country = @country, email = @email, language = @language, tax_number = @tax_number, number_state = @number_state, updated_at = @now,
+    region = @region, country = @country, email = @email, language = @language, copies = @copies, tax_number = @tax_number, number_state = @number_state, updated_at = @now,
     number_at = CASE WHEN @same_number::boolean THEN buyers.number_at END,
     number_name = CASE WHEN @same_number THEN buyers.number_name ELSE '' END,
     number_address = CASE WHEN @same_number THEN buyers.number_address ELSE '' END,

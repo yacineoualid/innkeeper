@@ -12246,6 +12246,13 @@
      "address": {
       "$ref": "#/components/schemas/PostalAddress"
      },
+     "copies": {
+      "type": "array",
+      "description": "Who else gets each bill, such as a bookkeeper: five addresses at most. They cannot sign in.",
+      "items": {
+       "type": "string"
+      }
+     },
      "email": {
       "type": "string",
       "description": "Where bills go. Empty for the customer's owners."
@@ -13957,11 +13964,12 @@
    },
    "InvoiceKind": {
     "type": "string",
-    "description": "InvoiceKind is what a paper is.",
+    "description": "InvoiceKind is what a paper is.\n\n- INVOICE_KIND_OPENING: What is still to be paid of a bill that another program wrote, before the customer came from it. It has the number of that bill, and no taxes.",
     "enum": [
      "INVOICE_KIND_UNSPECIFIED",
      "INVOICE_KIND_INVOICE",
-     "INVOICE_KIND_CREDIT_NOTE"
+     "INVOICE_KIND_CREDIT_NOTE",
+     "INVOICE_KIND_OPENING"
     ]
    },
    "InvoiceLine": {
@@ -14894,7 +14902,7 @@
    },
    "MovementKind": {
     "type": "string",
-    "description": "MovementKind is what happened.\n\n- MOVEMENT_KIND_ISSUED: A bill was issued.\n- MOVEMENT_KIND_CREDITED: A credit note took one back.\n- MOVEMENT_KIND_APPLIED: Credit was used for a bill.\n- MOVEMENT_KIND_TAKEN_BACK: A payment was taken back.",
+    "description": "MovementKind is what happened.\n\n- MOVEMENT_KIND_ISSUED: A bill was issued.\n- MOVEMENT_KIND_CREDITED: A credit note took one back.\n- MOVEMENT_KIND_APPLIED: Credit was used for a bill.\n- MOVEMENT_KIND_TAKEN_BACK: A payment was taken back.\n- MOVEMENT_KIND_OPENING: What they owed or had in another program, when they came from it.",
     "enum": [
      "MOVEMENT_KIND_UNSPECIFIED",
      "MOVEMENT_KIND_ISSUED",
@@ -14903,7 +14911,8 @@
      "MOVEMENT_KIND_APPLIED",
      "MOVEMENT_KIND_REFUNDED",
      "MOVEMENT_KIND_WRITTEN_OFF",
-     "MOVEMENT_KIND_TAKEN_BACK"
+     "MOVEMENT_KIND_TAKEN_BACK",
+     "MOVEMENT_KIND_OPENING"
     ]
    },
    "NeverBanned": {

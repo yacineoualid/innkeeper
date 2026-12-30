@@ -44,6 +44,8 @@ const (
 	Elsewhere Account = "elsewhere"
 	// WrittenOff is what nobody will pay any more.
 	WrittenOff Account = "written_off"
+	// Opened is the other side of what customers brought along from another billing program.
+	Opened Account = "opening"
 )
 
 // Kind is what happened.
@@ -60,6 +62,8 @@ const (
 	// Settled is what a payment service did with the host's money: a fee, an exchange, or
 	// a payout.
 	Settled Kind = "settled"
+	// Opening is what a customer owed or had in another billing program, when they came from it.
+	Opening Kind = "opening"
 )
 
 // Entry is one side of a movement.

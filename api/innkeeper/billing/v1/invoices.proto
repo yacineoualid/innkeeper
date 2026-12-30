@@ -137,6 +137,9 @@ enum InvoiceKind {
   INVOICE_KIND_UNSPECIFIED = 0;
   INVOICE_KIND_INVOICE = 1;
   INVOICE_KIND_CREDIT_NOTE = 2;
+  // What is still to be paid of a bill that another program wrote, before the customer came from it. It has
+  // the number of that bill, and no taxes.
+  INVOICE_KIND_OPENING = 3;
 }
 
 // InvoiceState is what became of one.

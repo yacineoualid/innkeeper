@@ -190,7 +190,7 @@ func comes(subs []db.LivingSubscriptionsRow, today, before time.Time, lead int, 
 		first, anchor, began := sub.BilledTo.AddDate(0, 0, 1), int(sub.Anchor.Int16), len(items)
 		add := func(l Line) {
 			i := item{sub: r, line: l, begins: first, billOn: first.AddDate(0, 0, -lead-earlierBy(r, first, lead))}
-			if i.billOn.Before(today) || sub.Fresh {
+			if i.billOn.Before(today) || sub.Fresh && p.Months() > 0 {
 				i.billOn = today
 			}
 			if starts := day(sub.StartedAt); i.billOn.Before(starts) {
@@ -222,7 +222,8 @@ func comes(subs []db.LivingSubscriptionsRow, today, before time.Time, lead int, 
 			return &n
 		}
 		if p.Months() == 0 {
-			if sub.Fresh {
+			// What is billed once is billed at once, unless somebody has brought it along for a day to come.
+			if sub.Fresh && !first.After(before) {
 				price, text, err := off(priceOf(r))
 				if err != nil {
 					return nil, nil, err

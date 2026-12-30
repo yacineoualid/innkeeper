@@ -55,6 +55,8 @@ Each bill and each credit note is a PDF, made once and kept as it is. What it lo
 
 **By email** it goes to the address in the customer's billing details, or to their owners. The bill's page says when it went, or what was wrong. **Send it again** does just that. This needs [an email relay](setup-and-settings.md#email-relay) in the settings. Answers go to the email address of the seller.
 
+**Copies** can go to five more addresses, such as a bookkeeper's: they are in the billing details, too. Whoever gets copies gets the bills, and no letters about what is [late](late-bills.md). They cannot sign in.
+
 **In another currency** than that of your country, a bill also says its tax in yours, at the rate that the European Central Bank published last. Innkeeper asks the bank when you issue such a bill. If there is no rate, the bill waits.
 
 Names in Latin, Greek and Cyrillic letters are fine. Others, such as Chinese, are question marks in the PDF for now, and right in the data.
@@ -90,6 +92,14 @@ The same payment is there once, also if it is in two files. What you paid yourse
 Bills in euros, to an account in Europe, have a code. Many banking apps in Europe read it and fill in the transfer, with the reference. Customers see it in the panel, too. There is none for other currencies, and the Swiss QR bill is not there yet.
 
 **All that moved** has everything that happened on the account, and who wrote it down. Nothing in it can be changed, not even in the database.
+
+## Bills from before
+
+A customer who [came from WHMCS](leaving-whmcs.md) can have papers that are called **Open from bill 90**. Bill 90 was written there, and this is what was still to be paid of it on the day of the move. It has the old number and its days, and is paid, reminded of and given up like any other.
+
+It is no new bill. Its taxes are on the one that WHMCS wrote, so it is in no list for the tax office, not among [the numbers](numbers.md) of what you billed, and no credit note can take it back. If the bill was wrong, correct it there, and choose **Give it up…** here.
+
+**If you pay your taxes when the money comes in**, and not when you bill, what is paid here for such a bill counts then. The tax is on the old bill. Ask your tax adviser how they want to have it.
 
 ## A customer who goes
 

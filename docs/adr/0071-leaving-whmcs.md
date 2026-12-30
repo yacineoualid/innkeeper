@@ -56,7 +56,7 @@ Bills, charges, reminders and suspensions there come from [a job that runs every
 ### Contracts
 
 8. **A contract has the price and the day that the service has there.** It is paid up to the day before the next due date, and began when it began there. So for consumers the first term does not begin anew, and nobody pays a fee for setting up. The product's price in the shop is one thing, and what this customer pays is another ([ADR-0045](0045-products-prices-and-the-seller.md), decision 14).
-9. **What the try proposes and we cannot do is mended there**, and not on the day. A domain that was billed for two or three years at a time is billed each year, for its part of the price. Something that is billed once, on a day to come, is a question. (While building it: no question is needed, as a contract that begins on that day is billed on that day.) An addon never becomes one of our extras for a project by itself, as these are another thing.
+9. **What the try proposes and we cannot do is mended there**, and not on the day. A domain that was billed for two or three years at a time is billed each year, for its part of the price. Something that is billed once, on a day to come, is a question. (While building it: no question is needed. A contract for that day gets its bill some days before it, as all others do.) An addon never becomes one of our extras for a project by itself, as these are another thing.
 10. **The project is taken from WHMCS.** What the [module](0065-behind-whmcs.md) has suspended for a bill that is not paid stays suspended for that bill here, and goes on once it is paid. From then on, the module's program can do nothing with it any more.
 
 ### The first bills
@@ -69,7 +69,7 @@ Bills, charges, reminders and suspensions there come from [a job that runs every
 
 14. **Each open bill comes with its number, its day and what is still to be paid** (D3 of the plan). In the books it is an opening entry: customers owe more, and the other side is *opening*, an account of its own. It is not income, and no tax: both were counted when WHMCS wrote it. So it is in no list for the tax office, and it is not one of our numbers.
 15. **It gets no new paper with taxes on it.** Two bills with the same tax for the same thing can mean that it is owed twice. The customer sees what is open, and of which bill. They pay it like any other. What the host gives back of it is corrected in WHMCS, and written off here.
-16. **Credit is an opening entry, too.** Then it is used for the next bill, as always.
+16. **Credit is an opening entry, too.** Then it is used for the next bill, as always. (While building it: here nobody has credit beside an open bill, and much relies on that. So it pays what is open at once, the oldest bill first, as soon as both were compared with WHMCS.)
 17. **Old bills are there to read**, for each customer who comes: number, days, lines, sums, and whether it was paid. They are text from WHMCS, no paper, and in none of our sums. The papers themselves stay where they were written.
 
 ### Cards

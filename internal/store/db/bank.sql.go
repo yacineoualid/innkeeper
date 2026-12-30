@@ -140,7 +140,7 @@ const invoicesInTransfers = `-- name: InvoicesInTransfers :many
 SELECT i.id, i.number::text AS number, i.reference, i.currency, i.customer_id::uuid AS customer_id, o.name AS customer_name,
     coalesce((SELECT sum(e.amount) FROM ledger_entries e WHERE e.account = 'receivable' AND e.invoice_id = i.id), 0)::bigint AS owed
 FROM invoices i JOIN organizations o ON o.id = i.customer_id
-WHERE i.seller_id = $1 AND i.kind = 'invoice' AND i.reference <> '' AND substr(i.reference, 5) = ANY ($2::text[])
+WHERE i.seller_id = $1 AND i.kind <> 'credit_note' AND i.reference <> '' AND substr(i.reference, 5) = ANY ($2::text[])
 `
 
 type InvoicesInTransfersParams struct {

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -137,6 +138,63 @@ func TestBuyer(t *testing.T) {
 	moved.Name = "Somebody Else SARL"
 	if b := h.saveBuyer(customer, moved); b.GetNumberState() != salesv1.NumberState_NUMBER_STATE_ASKING || b.GetNumberProof() != "" || b.GetNumberName() != "" || len(events()) != 1 {
 		t.Errorf("another firm with the number: %v", b)
+	}
+}
+
+// TestCopies: a bookkeeper gets each bill, too.
+func TestCopies(t *testing.T) {
+	h, customer, _, _ := buyers(t)
+	in := french()
+	in.Email, in.Copies = "anna@bakery.example", []string{"Books@bakery.example", "anna@bakery.example", "books@bakery.example ", "two@bakery.example"}
+	if b := h.saveBuyer(customer, in); !slices.Equal(b.GetCopies(), []string{"Books@bakery.example", "two@bakery.example"}) {
+		t.Errorf("copies go to %v", b.GetCopies())
+	}
+	if d := h.audited("sales.buyer_saved"); d["copies"] != "Books@bakery.example, two@bakery.example" {
+		t.Errorf("the audit log has %v", d)
+	}
+	for what, bad := range map[string][]string{"no address": {"books"}, "a crowd": {"1@a.example", "2@a.example", "3@a.example", "4@a.example", "5@a.example", "6@a.example"}} {
+		in.Copies = bad
+		if _, err := h.s.SaveBuyer(h.ctx, &salesv1.SaveBuyerRequest{CustomerId: customer.String(), Buyer: in}); connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Errorf("%s: %v", what, err)
+		}
+	}
+	in.Copies = nil
+	if b := h.saveBuyer(customer, in); len(b.GetCopies()) != 0 {
+		t.Errorf("they still go to %v", b.GetCopies())
+	}
+}
+
+// TestBroughtBuyer: who gets the bills as another program has them.
+func TestBroughtBuyer(t *testing.T) {
+	ok := BroughtBuyer{Firm: true, Name: "Boulangerie Anna SARL", Lines: []string{"1 rue du Pain", ""}, Postcode: "75001", City: "Paris", Country: "FR", Email: "anna@bakery.example", TaxNumber: "FR12345678901", Copies: []string{"books@bakery.example"}}
+	for what, c := range map[string]struct {
+		change func(*BroughtBuyer)
+		number string
+		state  string
+		proven bool
+	}{
+		"exempt for its number":    {func(b *BroughtBuyer) { b.Exempt = true }, "FR12345678901", numberAccepted, true},
+		"not exempt":               {func(*BroughtBuyer) {}, "FR12345678901", numberUnasked, false},
+		"a number that is none":    {func(b *BroughtBuyer) { b.Exempt, b.TaxNumber = true, "12" }, "", numberNone, false},
+		"exempt without a number":  {func(b *BroughtBuyer) { b.Exempt, b.TaxNumber = true, "" }, "", numberNone, false},
+		"a person with one":        {func(b *BroughtBuyer) { b.Firm, b.Exempt = false, true }, "", numberNone, false},
+		"one outside of the union": {func(b *BroughtBuyer) { b.Country, b.TaxNumber, b.Exempt = "CH", "CHE-123.456.789", true }, "CHE-123.456.789", numberAccepted, true},
+	} {
+		b := ok
+		c.change(&b)
+		got, err := BuyerOf(b)
+		if err != nil || got.TaxNumber != c.number || got.NumberState != c.state || TaxBuyer(got).Proven != c.proven || got.City != "Paris" || len(got.AddressLines) != 1 || !slices.Equal(got.Copies, []string{"books@bakery.example"}) {
+			t.Errorf("%s: %+v, %v", what, got, err)
+		}
+	}
+	for what, change := range map[string]func(*BroughtBuyer){
+		"no city": func(b *BroughtBuyer) { b.City = "" }, "no street": func(b *BroughtBuyer) { b.Lines = nil }, "no country": func(b *BroughtBuyer) { b.Country = "" }, "no name": func(b *BroughtBuyer) { b.Name = "" },
+	} {
+		b := ok
+		change(&b)
+		if _, err := BuyerOf(b); err == nil {
+			t.Errorf("%s: it was taken", what)
+		}
 	}
 }
 

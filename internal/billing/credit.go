@@ -28,6 +28,7 @@ import (
 
 var (
 	errNothingLeft = connect.NewError(connect.CodeFailedPrecondition, "all of this bill was taken back already")
+	errNotOurs     = connect.NewError(connect.CodeFailedPrecondition, "another program wrote this bill, and has its taxes: correct it there, and give up here what they need not pay")
 	errNotABill    = connect.NewError(connect.CodeFailedPrecondition, "a credit note is not taken back: write a new bill instead")
 )
 
@@ -228,6 +229,8 @@ func (s *Service) CreditInvoice(ctx context.Context, req *billingv1.CreditInvoic
 		switch {
 		case i.Number == nil:
 			return errDraftHasNone
+		case i.Kind == kindOpening:
+			return errNotOurs
 		case i.Kind != kindInvoice:
 			return errNotABill
 		}

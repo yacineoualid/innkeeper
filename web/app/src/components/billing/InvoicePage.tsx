@@ -107,9 +107,17 @@ const sentenceOf = (text: string) => `${text.charAt(0).toUpperCase()}${text.slic
 function Paper({ details: d }: { details: InvoiceDetails }) {
   const i = d.invoice;
   const credit = i?.kind === InvoiceKind.CREDIT_NOTE;
+  // What another program wrote has its taxes there (ADR-0071).
+  const before = i?.kind === InvoiceKind.OPENING;
   return (
     <Card title={credit ? "What it takes back" : "What it is for"}>
       <div className="flex flex-col gap-5">
+        {before && (
+          <p className="max-w-prose text-sm">
+            This is what was still to be paid of the bill {i.number}, which was written before this
+            panel was there. It is no new bill: that one has the taxes.
+          </p>
+        )}
         <div className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
           <PartyText title="From" party={d.parties?.seller} />
           <PartyText title="To" party={d.parties?.buyer} />
@@ -147,14 +155,18 @@ function Paper({ details: d }: { details: InvoiceDetails }) {
                 <th scope="col" className="py-2 pe-4 text-start font-medium">
                   What
                 </th>
-                <th scope="col" className="py-2 pe-4 text-end font-medium">
-                  How many
-                </th>
-                <th scope="col" className="py-2 pe-4 text-end font-medium">
-                  Tax
-                </th>
+                {!before && (
+                  <>
+                    <th scope="col" className="py-2 pe-4 text-end font-medium">
+                      How many
+                    </th>
+                    <th scope="col" className="py-2 pe-4 text-end font-medium">
+                      Tax
+                    </th>
+                  </>
+                )}
                 <th scope="col" className="py-2 text-end font-medium">
-                  Without tax
+                  {before ? "Open" : "Without tax"}
                 </th>
               </tr>
             </thead>
@@ -170,10 +182,14 @@ function Paper({ details: d }: { details: InvoiceDetails }) {
                       </span>
                     )}
                   </td>
-                  <td className="py-2 pe-4 text-end tabular-nums">{l.quantity}</td>
-                  <td className="py-2 pe-4 text-end tabular-nums">
-                    {lineRate(d.taxes[l.tax - 1])}
-                  </td>
+                  {!before && (
+                    <>
+                      <td className="py-2 pe-4 text-end tabular-nums">{l.quantity}</td>
+                      <td className="py-2 pe-4 text-end tabular-nums">
+                        {lineRate(d.taxes[l.tax - 1])}
+                      </td>
+                    </>
+                  )}
                   <td className="py-2 text-end tabular-nums">{l.net && moneyText(l.net)}</td>
                 </tr>
               ))}
@@ -181,7 +197,7 @@ function Paper({ details: d }: { details: InvoiceDetails }) {
           </table>
         </div>
         <dl className="ms-auto grid grid-cols-[1fr_max-content] gap-x-6 gap-y-1 text-sm">
-          <Sum label="Without tax" amount={i?.net} />
+          {!before && <Sum label="Without tax" amount={i?.net} />}
           {d.taxes.flatMap((t) =>
             t.places.map((p) => (
               <Sum
@@ -345,6 +361,7 @@ function Actions({
   const [why, setWhy] = useState("");
   const i = d.invoice;
   if (!i || i.kind === InvoiceKind.CREDIT_NOTE) return null;
+  const before = i.kind === InvoiceKind.OPENING;
   const isDraft = i.state === InvoiceState.DRAFT;
   const isOpen = i.state === InvoiceState.OPEN || i.state === InvoiceState.OVERDUE;
   const back = d.creditNotes.reduce((sum, n) => sum + (n.gross?.units ?? 0n), 0n);
@@ -390,12 +407,16 @@ function Actions({
               </>
             )}
             {isOpen && <Button onClick={() => setDoing("pay")}>Write a payment down…</Button>}
-            {!isDraft && left > 0n && (
+            {!isDraft && !before && left > 0n && (
               <Button onClick={() => setDoing("credit")}>Take it back…</Button>
             )}
             {isOpen && <Button onClick={() => setDoing("off")}>Give it up…</Button>}
-            {!isDraft && !isOpen && left <= 0n && (
-              <p className="text-sm text-fg-muted">Nothing any more: all of it was taken back.</p>
+            {!isDraft && !isOpen && (before || left <= 0n) && (
+              <p className="text-sm text-fg-muted">
+                {before
+                  ? "Nothing any more: it is settled."
+                  : "Nothing any more: all of it was taken back."}
+              </p>
             )}
           </div>
         )}
@@ -480,6 +501,7 @@ function Actions({
             <p className="text-sm">
               Nobody is asked for {i.owed && moneyText(i.owed)} any more. The bill stays as it is.
               Whether you get the tax back that you paid for it is a question for your tax adviser.
+              {before && " If the bill was wrong, correct it in the program that wrote it."}
             </p>
             <Field
               label="Why"

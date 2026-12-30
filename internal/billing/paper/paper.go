@@ -120,20 +120,35 @@ func (p Paper) Make() (file, data []byte) {
 	if i.GetKind() == billingv1.InvoiceKind_INVOICE_KIND_CREDIT_NOTE {
 		s.paragraph(pdf.Regular, black, fmt.Sprintf(w.takesBack, i.GetCorrectsNumber(), w.on(d.GetCorrectsOn().AsTime())))
 	}
+	if isOpening(i) {
+		s.paragraph(pdf.Regular, black, fmt.Sprintf(w.openingIs, i.GetNumber(), w.on(i.GetIssuedOn().AsTime())))
+	}
 	p.lines(s)
 	p.sums(s)
 	p.notes(s)
 	p.feet(s)
 
-	if usesData(d) {
+	if usesData(d) && !isOpening(i) {
 		data = p.data(w)
 		doc.Invoice(data, level)
 	}
 	return doc.Bytes(), data
 }
 
+// isOpening says that a paper is about what is open of a bill that another program wrote. That one has the taxes: two of
+// them for the same thing could be owed twice.
+func isOpening(i *billingv1.Invoice) bool {
+	return i.GetKind() == billingv1.InvoiceKind_INVOICE_KIND_OPENING
+}
+
+// OfBill says that something is open from a bill of another program.
+func OfBill(language, number string) string { return wordsIn(language).opening + " " + number }
+
 // title is what a paper is, with its number.
 func (w *words) title(i *billingv1.Invoice) string {
+	if isOpening(i) {
+		return w.opening + " " + i.GetNumber()
+	}
 	if i.GetKind() == billingv1.InvoiceKind_INVOICE_KIND_CREDIT_NOTE {
 		return w.creditNote + " " + i.GetNumber()
 	}
@@ -203,12 +218,14 @@ func (w *words) each(l *billingv1.InvoiceLine) string {
 
 // lines writes the table of what is billed.
 func (p Paper) lines(s *sheet) {
-	w := s.w
+	w, whole := s.w, !isOpening(p.Details.GetInvoice())
 	head := func() {
 		s.Text(left, s.y, pdf.Regular, small, gray, w.what)
-		s.TextRight(atQuantity, s.y, pdf.Regular, small, gray, w.quantity)
-		s.TextRight(atEach, s.y, pdf.Regular, small, gray, w.one)
-		s.TextRight(atTax, s.y, pdf.Regular, small, gray, w.tax)
+		if whole {
+			s.TextRight(atQuantity, s.y, pdf.Regular, small, gray, w.quantity)
+			s.TextRight(atEach, s.y, pdf.Regular, small, gray, w.one)
+			s.TextRight(atTax, s.y, pdf.Regular, small, gray, w.tax)
+		}
 		s.TextRight(right, s.y, pdf.Regular, small, gray, w.amount)
 		s.y += 0.5 * line
 		s.Line(left, s.y, right, s.y, 0.6, rule)
@@ -221,9 +238,11 @@ func (p Paper) lines(s *sheet) {
 		text := pdf.Wrap(pdf.Regular, size, atQuantity-left-18*pdf.MM, l.GetDescription())
 		// A line of the table stays on one page, unless it is longer than half of one.
 		s.room(min(float64(len(text)+1)*line, pdf.Height/2))
-		s.TextRight(atQuantity, s.y, pdf.Regular, size, black, w.figure(fmt.Sprint(l.GetQuantity())))
-		s.TextRight(atEach, s.y, pdf.Regular, size, black, w.each(l))
-		s.TextRight(atTax, s.y, pdf.Regular, size, black, w.rateOf(p.Details.GetTaxes()[l.GetTax()-1]))
+		if whole {
+			s.TextRight(atQuantity, s.y, pdf.Regular, size, black, w.figure(fmt.Sprint(l.GetQuantity())))
+			s.TextRight(atEach, s.y, pdf.Regular, size, black, w.each(l))
+			s.TextRight(atTax, s.y, pdf.Regular, size, black, w.rateOf(p.Details.GetTaxes()[l.GetTax()-1]))
+		}
 		s.TextRight(right, s.y, pdf.Regular, size, black, w.figure(plain(l.GetNet())))
 		for _, t := range text {
 			s.room(line)
@@ -258,6 +277,11 @@ func (p Paper) sums(s *sheet) {
 		s.Text(104*pdf.MM, s.y, f, size, color, name)
 		s.TextRight(right, s.y, f, size, black, w.money(m))
 		s.y += 1.2 * line
+	}
+	if isOpening(i) {
+		sum(pdf.Bold, w.toPay, i.GetOwed())
+		s.y += line
+		return
 	}
 	sum(pdf.Regular, w.net, i.GetNet())
 	home := d.GetParties().GetSeller().GetAddress().GetCountry()
@@ -314,7 +338,7 @@ func (p Paper) notes(s *sheet) {
 		say(fmt.Sprintf(w.homeTax, w.money(d.GetHomeTax()), w.figure(d.GetHomeRate()), w.on(d.GetHomeRateOn().AsTime())))
 	}
 	credit := i.GetKind() == billingv1.InvoiceKind_INVOICE_KIND_CREDIT_NOTE
-	if _, _, whole := period(d); !whole && !credit {
+	if _, _, whole := period(d); !whole && !credit && !isOpening(i) {
 		say(w.sameDay)
 	}
 	if !credit {
@@ -462,7 +486,12 @@ func (p Paper) Email(all string) (subject, text string) {
 		kind = w.creditNote
 		fmt.Fprintf(&b, w.mailCredit+"\n\n"+w.mailCreditRest+"\n", i.GetNumber(), w.on(i.GetIssuedOn().AsTime()), w.money(i.GetGross()), i.GetCorrectsNumber())
 	} else {
-		fmt.Fprintf(&b, w.mailInvoice+"\n\n", i.GetNumber(), w.on(i.GetIssuedOn().AsTime()), w.money(i.GetGross()))
+		if isOpening(i) {
+			kind = w.opening
+			fmt.Fprintf(&b, w.mailOpening+"\n\n", i.GetNumber(), w.on(i.GetIssuedOn().AsTime()), w.money(i.GetOwed()))
+		} else {
+			fmt.Fprintf(&b, w.mailInvoice+"\n\n", i.GetNumber(), w.on(i.GetIssuedOn().AsTime()), w.money(i.GetGross()))
+		}
 		rows := w.transfer(d)
 		switch {
 		case i.GetOwed().GetUnits() == 0:

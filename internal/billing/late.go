@@ -857,7 +857,7 @@ func (s *Service) GiveMoreTime(ctx context.Context, req *billingv1.GiveMoreTimeR
 			return err
 		}
 		i, err := q.LockInvoice(ctx, db.LockInvoiceParams{ID: id, CustomerID: customer})
-		if store.IsNotFound(err) || err == nil && (i.Number == nil || i.Kind != kindInvoice) {
+		if store.IsNotFound(err) || err == nil && (i.Number == nil || i.Kind == kindCreditNote) {
 			return errNoInvoice
 		}
 		if err != nil {

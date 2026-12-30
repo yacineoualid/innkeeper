@@ -96,6 +96,8 @@ const (
 	MovementKind_MOVEMENT_KIND_WRITTEN_OFF MovementKind = 6
 	// A payment was taken back.
 	MovementKind_MOVEMENT_KIND_TAKEN_BACK MovementKind = 7
+	// What they owed or had in another program, when they came from it.
+	MovementKind_MOVEMENT_KIND_OPENING MovementKind = 8
 )
 
 // Enum value maps for MovementKind.
@@ -109,6 +111,7 @@ var (
 		5: "MOVEMENT_KIND_REFUNDED",
 		6: "MOVEMENT_KIND_WRITTEN_OFF",
 		7: "MOVEMENT_KIND_TAKEN_BACK",
+		8: "MOVEMENT_KIND_OPENING",
 	}
 	MovementKind_value = map[string]int32{
 		"MOVEMENT_KIND_UNSPECIFIED": 0,
@@ -119,6 +122,7 @@ var (
 		"MOVEMENT_KIND_REFUNDED":    5,
 		"MOVEMENT_KIND_WRITTEN_OFF": 6,
 		"MOVEMENT_KIND_TAKEN_BACK":  7,
+		"MOVEMENT_KIND_OPENING":     8,
 	}
 )
 
@@ -1409,7 +1413,7 @@ const file_innkeeper_billing_v1_payments_proto_rawDesc = "" +
 	"\x1aPAYMENT_METHOD_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17PAYMENT_METHOD_TRANSFER\x10\x01\x12\x17\n" +
 	"\x13PAYMENT_METHOD_CASH\x10\x02\x12\x19\n" +
-	"\x15PAYMENT_METHOD_ONLINE\x10\x03*\xf3\x01\n" +
+	"\x15PAYMENT_METHOD_ONLINE\x10\x03*\x8e\x02\n" +
 	"\fMovementKind\x12\x1d\n" +
 	"\x19MOVEMENT_KIND_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14MOVEMENT_KIND_ISSUED\x10\x01\x12\x1a\n" +
@@ -1418,7 +1422,8 @@ const file_innkeeper_billing_v1_payments_proto_rawDesc = "" +
 	"\x15MOVEMENT_KIND_APPLIED\x10\x04\x12\x1a\n" +
 	"\x16MOVEMENT_KIND_REFUNDED\x10\x05\x12\x1d\n" +
 	"\x19MOVEMENT_KIND_WRITTEN_OFF\x10\x06\x12\x1c\n" +
-	"\x18MOVEMENT_KIND_TAKEN_BACK\x10\a2\xd1\a\n" +
+	"\x18MOVEMENT_KIND_TAKEN_BACK\x10\a\x12\x19\n" +
+	"\x15MOVEMENT_KIND_OPENING\x10\b2\xd1\a\n" +
 	"\x0ePaymentService\x12\xa8\x01\n" +
 	"\vReadAccount\x12(.innkeeper.billing.v1.ReadAccountRequest\x1a).innkeeper.billing.v1.ReadAccountResponse\"D\xd2\xf3\x18\fbilling.read\xea\xf3\x18)\n" +
 	"\x05bills\x12 /customers/{customer_id}/account\xf8\xf3\x18\x01\x90\x02\x01\x12\xac\x01\n" +

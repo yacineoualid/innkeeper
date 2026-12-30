@@ -19,9 +19,10 @@ const moving: { label: string; tone: Tone } = { label: "On its way", tone: "info
 export const stateOf = (i: Invoice): { label: string; tone: Tone } | undefined =>
   i.movingSince ? moving : invoiceStates.find((s) => s.value === i.state);
 
-/** What a paper is called: "Bill INV-2027-0001", "Credit note CN-2027-0001" or "Draft". */
+/** What a paper is called: "Bill INV-2027-0001", "Credit note CN-2027-0001", "Open from bill 90" or "Draft". */
 export function paperName(i: Pick<Invoice, "kind" | "number">): string {
   if (!i.number) return "Draft";
+  if (i.kind === InvoiceKind.OPENING) return `Open from bill ${i.number}`;
   return `${i.kind === InvoiceKind.CREDIT_NOTE ? "Credit note" : "Bill"} ${i.number}`;
 }
 
@@ -50,6 +51,7 @@ export const movementNames: Record<MovementKind, string> = {
   [MovementKind.REFUNDED]: "Paid out",
   [MovementKind.WRITTEN_OFF]: "Given up",
   [MovementKind.TAKEN_BACK]: "Payment taken back",
+  [MovementKind.OPENING]: "From before",
 };
 
 /** A key for a request that must not be done twice, also if it is sent twice. */

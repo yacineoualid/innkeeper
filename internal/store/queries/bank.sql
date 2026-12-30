@@ -30,7 +30,7 @@ UPDATE bank_entries SET state = 'open', movement_id = NULL, customer_id = NULL W
 SELECT i.id, i.number::text AS number, i.reference, i.currency, i.customer_id::uuid AS customer_id, o.name AS customer_name,
     coalesce((SELECT sum(e.amount) FROM ledger_entries e WHERE e.account = 'receivable' AND e.invoice_id = i.id), 0)::bigint AS owed
 FROM invoices i JOIN organizations o ON o.id = i.customer_id
-WHERE i.seller_id = @seller_id AND i.kind = 'invoice' AND i.reference <> '' AND substr(i.reference, 5) = ANY (@words::text[]);
+WHERE i.seller_id = @seller_id AND i.kind <> 'credit_note' AND i.reference <> '' AND substr(i.reference, 5) = ANY (@words::text[]);
 
 -- name: InvoicesOwed :many
 -- All bills that are not paid, the oldest first.
