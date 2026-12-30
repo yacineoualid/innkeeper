@@ -296,7 +296,7 @@ func (a Account) web(f map[string]string) {
 		d := a.Databases[0]
 		f["homedir/public_html/config.php"] = "<?php\ndefine('DB_NAME', '" + a.User + "_" + d.Name + "');\ndefine('DB_USER', '" + a.User + "_" + d.Name +
 			"');\ndefine('DB_PASSWORD', '" + strings.ReplaceAll(d.Password, "'", `\'`) + "');\ndefine('DB_HOST', 'localhost');\ndefine('HOME', '" + a.home() + "/public_html/');\n"
-		f["homedir/public_html/guests.php"] = guests
+		f["homedir/public_html/guests.php"] = Guests
 	}
 }
 
@@ -318,8 +318,8 @@ func page(name string) string {
 	return "<?php echo '<title>" + name + "</title><h1>" + name + "</h1><p>PHP ', PHP_MAJOR_VERSION, '</p>';\n"
 }
 
-// guests reads its settings by an absolute path, as many programs do.
-const guests = `<?php
+// Guests is a page that shows what is in the first database. It reads its settings by an absolute path, as many programs do.
+const Guests = `<?php
 $home = dirname(__FILE__);
 require $home . '/config.php';
 require_once HOME . 'config.php';

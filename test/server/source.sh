@@ -28,6 +28,15 @@
 #   source.sh source-forgotten NAME UID    nothing is left of the way there, nor of what was packed
 #   source.sh source-gone NAME UID         ends the old server
 #
+# The next ones are for a host who moves with everything (ADR-0072). NAME is any account of it.
+#
+#   source.sh source-host NAME 0 DAY ACCOUNTS    starts old.iktest with so many accounts, those of
+#       "whmcs mover" for the same day. It writes down what visitors read there
+#   source.sh source-closed NAME 0 [NAME]...     all sites are here, but those of these, and nobody sees them yet
+#   source.sh source-moved NAME 0 [NAME|DOMAIN]...   all are live here, but for these: visitors read what they
+#       read before, here and by way of the old server. The files are the same, the mailboxes have as many
+#       messages, with their old passwords, and no file over there is another one
+#
 # Never run it on a server that matters.
 set -euo pipefail
 export LC_ALL=C.UTF-8
@@ -58,7 +67,7 @@ has() {
 	if [[ $2 == *"$3"* ]]; then ok "$1: $3"; else fail "$1: got '${2:0:400}', want '$3' in it"; fi
 }
 usage() {
-	sed -n '11,31p' "$0" >&2
+	sed -n '10,38p' "$0" >&2
 	exit 2
 }
 [[ $EUID -eq 0 ]] || {
@@ -132,7 +141,8 @@ mail_here() {
 }
 # web: starts the old web server, and PHP for each account
 web() {
-	local fpm='' x user conf=$root/run/made-up-fpm.conf
+	local fpm='' x user conf=$root/run/made-up-fpm.conf children=static
+	(($# <= 20)) || children=ondemand
 	for x in /usr/sbin/php-fpm8* /opt/remi/php8*/root/usr/sbin/php-fpm; do if [[ -x $x ]]; then fpm=$x; fi; done
 	[[ -n $fpm ]] || {
 		fail "this system has no PHP for the old server"
@@ -143,7 +153,7 @@ web() {
 	printf '[global]\nerror_log=/run/made-up-fpm.log\ndaemonize=no\n' >"$conf"
 	while (($# > 1)); do
 		x=$(awk -F: -v n="$1" '$1 == n {print $3}' "$root/etc/passwd")
-		printf '[%s]\nuser=%s\ngroup=%s\nlisten=/run/made-up-php-%s.sock\nlisten.owner=%s\npm=static\npm.max_children=3\n' "$1" "$x" "$x" "$1" "$user" >>"$conf"
+		printf '[%s]\nuser=%s\ngroup=%s\nlisten=/run/made-up-php-%s.sock\nlisten.owner=%s\npm=%s\npm.max_children=3\npm.process_idle_timeout=5s\n' "$1" "$x" "$x" "$1" "$user" "$children" >>"$conf"
 		shift 2
 	done
 	# cPanel's Apache has HTTPS. AlmaLinux has that in a package of its own, which Innkeeper does not
@@ -219,16 +229,9 @@ network() {
 	printf '%s %s\n' "$ip" "$host" >>/etc/hosts
 }
 
-case $action in
-source-plant)
-	(($# >= 4)) || usage
-	[[ -x $cpmove ]] || {
-		fail "the program that makes accounts up is not in dist/tools"
-		exit 1
-	}
-	end
-	copy
-	"$cpmove" server "$root" "$ip" now "$name" "${@:4}"
+# starts: the old server runs, with the accounts that it has. NAME DOMAIN [NAME DOMAIN]...
+starts() {
+	local a out
 	homes >"$top/before"
 	rm -rf "$root/root/.ssh"
 	install -d -m 0700 "$root/root/.ssh"
@@ -260,10 +263,10 @@ source-plant)
 		C
 		chmod 755 "$root/usr/bin/crontab"
 	}
-	for a in "$name" "${@:5}"; do
-		[[ $a == *.* ]] || chroot "$root" crontab -u "$a" "/usr/local/cpanel/made-up/accounts/cpmove-$a/cron/$a"
+	for a in "$@"; do
+		[[ $a == *.* || ! -f $panel/accounts/cpmove-$a/cron/$a ]] || chroot "$root" crontab -u "$a" "/usr/local/cpanel/made-up/accounts/cpmove-$a/cron/$a"
 	done
-	web "$name" "${@:4}"
+	web "$@"
 	service ik-source-sshd /bin/sh -c 'exec /usr/sbin/sshd -D -e -f /etc/ssh/old.conf'
 	for _ in $(seq 50); do
 		if timeout 1 bash -c "exec 3<>/dev/tcp/$ip/22" 2>/dev/null; then break; fi
@@ -273,14 +276,109 @@ source-plant)
 		journalctl -u ik-source-sshd --no-pager | tail -20 >&2
 		exit 1
 	}
-	for _ in $(seq 50); do
-		out=$(old "$4" /where.php || true)
+	for _ in $(seq 150); do
+		out=$(old "$2" /where.php || true)
 		[[ $out == *" 200" ]] && break
 		sleep 0.2
 	done
 	expect "what the old server's site says" "$out" "there $visitor  200"
 	((failures == 0)) || journalctl -u ik-source-web -u ik-source-php --no-pager | tail -30 >&2
 	echo "$host"
+}
+# all WHAT FOLDER: asks for the pages of all sites, WHERE they are: there, or here. What comes is in a file for each, in FOLDER. Of
+# PHP, only the version may be another one.
+all() {
+	local from=$1 to=$2
+	rm -rf "$to"
+	mkdir -p "$to"
+	export -f old visit there
+	export space visitor ip to from
+	# shellcheck disable=SC2016 # for that shell
+	while read -r _ domain _ state others; do
+		[[ $state == active ]] || continue
+		for d in $domain $others; do printf '%s /\n' "$d"; done
+		printf '%s /guests.php\n%s /page-2.html\n' "$domain" "$domain"
+	done <"$top/accounts" | xargs -P 12 -L 1 bash -c '
+		if [[ $from == there ]]; then out=$(old "$0" "$1"); else out=$(visit "$0" "$1"); fi
+		sed "s/PHP [78]/PHP/" <<<"$out" >"$to/$0${1//\//_}"' || true
+}
+
+# boxes [NAME]...: each mailbox of the accounts that run, but for these, with how many messages it has there, and here
+boxes() {
+	local user domain home state box
+	export -f mail
+	export here
+	# shellcheck disable=SC2016 # for that shell
+	while read -r user domain home state _; do
+		[[ $state == active && " $* " != *" $user "* ]] || continue
+		for box in "$root$home/mail/$domain"/*/; do
+			[[ -d $box/cur ]] || continue
+			printf '%s@%s %s\n' "$(basename "$box")" "$domain" "$(find "$box/cur" "$box/new" -type f | wc -l)"
+		done
+	done <"$top/accounts" | xargs -r -P 8 -L 1 bash -c 'printf "%s %s %s\n" "$0" "$1" "$(mail "$0" count INBOX)"' || true
+}
+
+# leave FOLDER [NAME]...: forgets the pages of these accounts, and those of a domain that is named
+leave() {
+	local d
+	awk -v names=" ${*:2} " '{for (i = 2; i <= NF; i++) if (i != 3 && i != 4 && (index(names, " " $1 " ") || index(names, " " $i " "))) print $i}' "$top/accounts" | while read -r d; do
+		rm -f "$1/$d"_*
+	done
+}
+
+case $action in
+source-plant)
+	(($# >= 4)) || usage
+	[[ -x $cpmove ]] || {
+		fail "the program that makes accounts up is not in dist/tools"
+		exit 1
+	}
+	end
+	copy
+	"$cpmove" server "$root" "$ip" now "$name" "${@:4}"
+	starts "$name" "${@:4}"
+	;;
+source-host)
+	(($# == 5)) || usage
+	end
+	copy
+	"$cpmove" host "$root" "$ip" "$4" "$5" >"$top/accounts"
+	mapfile -t those < <(cut -d' ' -f1,2 "$top/accounts" | tr ' ' '\n')
+	starts "${those[@]}"
+	all there "$top/pages"
+	expect "sites that do not answer over there" "$(grep -L ' 200$' "$top"/pages/*_ | wc -l)" 0
+	expect "accounts over there" "$(wc -l <"$top/accounts")" "$5"
+	homes >"$top/before"
+	;;
+source-closed)
+	all here "$top/closed"
+	leave "$top/closed" "${@:4}"
+	expect "sites that anybody sees" "$(grep -L ' 503$' "$top"/closed/*_ | wc -l)" 0
+	;;
+source-moved)
+	for x in here there; do
+		all "$x" "$top/$x"
+		leave "$top/$x" "${@:4}"
+		leave "$top/pages" "${@:4}"
+		expect "pages that are another one than before, $x" "$(diff -rq "$top/pages" "$top/$x" | head -5 | paste -sd';')" ""
+	done
+	different=
+	while read -r user _ home state _; do
+		[[ $state == active && " ${*:4} " != *" $user "* ]] || continue
+		diff -rq --no-dereference -x .htaccess "$root$home/public_html" "/home/$user/public_html" >/dev/null 2>&1 || different+="$user "
+	done <"$top/accounts"
+	expect "accounts whose files differ" "$different" ""
+	different=
+	while read -r user domain _ state _; do
+		[[ $state == suspended ]] || continue
+		out=$(visit "$domain" / || true)
+		[[ $out == *"is not available"*" 503" ]] || different+="$user "
+	done <"$top/accounts"
+	expect "suspended accounts whose site does not say so here" "$different" ""
+	boxes "${@:4}" >"$top/boxes"
+	expect "mailboxes with another number of messages" "$(awk '$2 != $3' "$top/boxes" | head -5 | paste -sd';')" ""
+	if [[ $(wc -l <"$top/boxes") -ge 5 ]]; then ok "$(wc -l <"$top/boxes") mailboxes with $(awk '{n += $2} END {print n}' "$top/boxes") messages"; else fail "there are only $(wc -l <"$top/boxes") mailboxes"; fi
+	expect "files over there that are not as they were" "$(homes | diff "$top/before" - | head -5 | paste -sd';')" ""
 	;;
 source-let)
 	(($# == 4)) || usage

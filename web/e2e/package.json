@@ -10,6 +10,7 @@
     "exit": "playwright test exit",
     "host": "playwright test host",
     "sale": "playwright test sale",
+    "move": "playwright test moving",
     "typecheck": "tsc -p ."
   },
   "devDependencies": {

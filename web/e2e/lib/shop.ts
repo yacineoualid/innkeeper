@@ -5,7 +5,7 @@ import { confirmed } from "./newcomer.ts";
 import { addVirtualAuthenticator } from "./passkey.ts";
 import { settings } from "./settings.ts";
 
-interface Host {
+export interface Host {
   email: string;
   phone: string;
   /** What the seller's page does not know yet. */

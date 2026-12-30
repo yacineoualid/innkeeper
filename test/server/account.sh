@@ -23,7 +23,7 @@
 #   account.sh assistant-plant|assistant-kept|assistant-worker|assistant-desk|assistant-forgotten NAME UID SITE DOMAIN ...  what an AI gets to see: see assistant.sh
 #   account.sh move-plant|move-closed|move-mail|move-live|move-hostile|move-reader|move-unread|move-secrets|move-gone NAME UID ...  accounts of cPanel that become projects: see move.sh
 #   account.sh bring-key|bring-here|bring-emptied|bring-gone NAME UID ...  one that a customer brings: see move.sh
-#   account.sh source-plant|source-let|source-fingerprint|source-later|source-here|source-changed|source-traps|source-live|source-visitors|source-tied|source-stays|source-led|source-orders|source-back|source-older|source-forgotten|source-gone NAME UID ...  accounts of a running server with cPanel: see source.sh
+#   account.sh source-plant|source-let|source-fingerprint|source-later|source-here|source-changed|source-traps|source-live|source-visitors|source-tied|source-stays|source-led|source-orders|source-back|source-older|source-forgotten|source-gone|source-host|source-closed|source-moved NAME UID ...  accounts of a running server with cPanel: see source.sh
 #   account.sh fetch-plant|fetch-same|fetch-changes|fetch-used|fetch-added|fetch-other|fetch-other-same|fetch-closed|fetch-gone NAME UID ...  mail that comes from other servers: see fetch.sh
 #   account.sh ftp-off|ftp-programs|ftp-reads|ftp-attacks|ftp-busy|ftp-ended|ftp-refused|ftp-old|ftp-outside|ftp-guess|ftp-secrets NAME UID ...  FTP with encryption: see ftp.sh
 #   account.sh whmcs-start|whmcs-order|whmcs-name|whmcs-click|whmcs-paid|whmcs-uses|whmcs-given|whmcs-attacks|whmcs-end|whmcs-over NAME UID ...  the module for WHMCS: see whmcs.sh
@@ -44,7 +44,7 @@
 #   account.sh suspended|resumed NAME UID ...  a project that somebody suspended: see suspend.sh
 #   account.sh late-bill|late-stopped|late-runs NAME UID ...  a bill that nobody pays, and its project: see late.sh
 #   account.sh sale-month|sale-due|sale-even NAME UID ...  a month passes for what somebody bought: see sale.sh
-#   account.sh old-serve|old-card|old-forgotten NAME UID ...  a made-up WHMCS that is to be left: see oldbilling.sh
+#   account.sh old-serve|old-mover|old-registered|old-card|old-forgotten NAME UID ...  a made-up WHMCS that is to be left: see oldbilling.sh
 #   account.sh brand-pages|brand-pictures|brand-emails|brand-attacks|brand-stopped NAME UID ...  a second brand beside the installation's own: see brands.sh
 #   account.sh reseller-attacks|reseller-held|reseller-site|reseller-sells|reseller-key NAME UID ...  what a reseller, a customer of theirs, and a program of theirs cannot do: see resellers.sh
 #   account.sh names-world|names-old|names-there|names-kept|names-code|names-attacks|names-back NAME UID ...  the domains that are sold: see names.sh
@@ -258,7 +258,7 @@ late-bill | late-stopped | late-runs)
 sale-month | sale-due | sale-even)
 	exec bash "$(dirname "$0")/sale.sh" "$@"
 	;;
-old-serve | old-card | old-forgotten)
+old-serve | old-mover | old-registered | old-card | old-forgotten)
 	exec bash "$(dirname "$0")/oldbilling.sh" "$@"
 	;;
 brand-pages | brand-pictures | brand-emails | brand-attacks | brand-stopped)
@@ -282,7 +282,7 @@ shop-open | shop-pages | shop-site | shop-waits | shop-attacks | shop-reports | 
 move-plant | move-closed | move-mail | move-live | move-hostile | move-reader | move-unread | move-secrets | move-gone | bring-key | bring-here | bring-emptied | bring-gone)
 	exec bash "$(dirname "$0")/move.sh" "$@"
 	;;
-source-plant | source-let | source-fingerprint | source-later | source-here | source-changed | source-traps | source-live | source-visitors | source-tied | source-stays | source-led | source-orders | source-back | source-older | source-forgotten | source-gone)
+source-plant | source-let | source-fingerprint | source-later | source-here | source-changed | source-traps | source-live | source-visitors | source-tied | source-stays | source-led | source-orders | source-back | source-older | source-forgotten | source-gone | source-host | source-closed | source-moved)
 	exec bash "$(dirname "$0")/source.sh" "$@"
 	;;
 fetch-plant | fetch-same | fetch-changes | fetch-used | fetch-added | fetch-other | fetch-other-same | fetch-closed | fetch-gone)
