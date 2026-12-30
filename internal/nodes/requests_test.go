@@ -5,7 +5,9 @@ package nodes
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -16,6 +18,7 @@ import (
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1/agentv1connect"
 	nodev1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/node/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
+	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
 
 // nextRequest reads the stream until the control plane sends a request.
@@ -160,4 +163,64 @@ func TestRestartNode(t *testing.T) {
 	if ev.TargetID != n.id.String() || ev.ActorUserID == nil || *ev.ActorUserID != h.ownerID || details["name"] != "web-1" {
 		t.Errorf("audit event %+v %v", ev, details)
 	}
+}
+
+// TestAskWhileReportsWait: a node with hundreds of projects reports much at times, and changes to it hold its row. Whoever
+// has clicked something does not wait for that, and nothing of what was reported gets lost.
+func TestAskWhileReportsWait(t *testing.T) {
+	h := newHarness(t, Config{HeartbeatInterval: 300 * time.Millisecond})
+	n := h.enroll(h.token(nodev1.NodeRole_NODE_ROLE_WEB), "web-1")
+	var ids []uuid.UUID
+	for i := range 40 {
+		ids = append(ids, uuid.New())
+		h.put(n.id, accountObject(ids[i], fmt.Sprintf("a%d", i), 1, false))
+	}
+	stream, _ := h.open(n)
+	held, waits, done := make(chan struct{}), make(chan struct{}), make(chan error, 1)
+	letGo := sync.OnceFunc(func() { close(waits) })
+	defer letGo()
+	go func() {
+		done <- h.st.Tx(bg, func(q *db.Queries) error {
+			_, err := LockNode(bg, q, n.id)
+			close(held)
+			<-waits
+			return err
+		})
+	}()
+	<-held
+	send := func(m *agentv1.ConnectRequest) {
+		t.Helper()
+		if err := stream.Send(m); err != nil {
+			t.Fatal(err)
+		}
+	}
+	send(heartbeat) // it waits for the row
+	for _, id := range ids {
+		send(&agentv1.ConnectRequest{Message: &agentv1.ConnectRequest_ObjectStatus{ObjectStatus: &agentv1.ObjectStatus{
+			Kind: KindAccount, Id: id.String(), Generation: 1, State: agentv1.ObjectState_OBJECT_STATE_READY,
+		}}})
+	}
+	for range 5 { // longer than a node may be quiet
+		waiting := ask(h.svc, n.id, 5*time.Second)
+		req := nextRequest(t, stream)
+		send(&agentv1.ConnectRequest{Message: &agentv1.ConnectRequest_Response{Response: &agentv1.AgentResponse{Id: req.GetId()}}})
+		if got := <-waiting; got.err != nil {
+			t.Fatalf("while the row is held: %v", got.err)
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
+	if err := stream.CloseSend(); err != nil {
+		t.Fatal(err)
+	}
+	letGo()
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "all reports", func() bool {
+		var ready int
+		if err := h.st.Pool().QueryRow(bg, `SELECT count(*) FROM node_objects WHERE state = 'ready'`).Scan(&ready); err != nil {
+			t.Fatal(err)
+		}
+		return ready == len(ids)
+	})
 }
