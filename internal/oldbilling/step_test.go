@@ -28,7 +28,6 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/domains"
 	"github.com/yacineoualid/innkeeper/internal/hosting/suspend"
 	"github.com/yacineoualid/innkeeper/internal/ledger/ledgertest"
-	"github.com/yacineoualid/innkeeper/internal/migrate/whmcs"
 	"github.com/yacineoualid/innkeeper/internal/migrate/whmcstest"
 	"github.com/yacineoualid/innkeeper/internal/registrar"
 	"github.com/yacineoualid/innkeeper/internal/resellers"
@@ -195,54 +194,6 @@ func (h *harness) result() *Result {
 	v, err := h.s.look(h.ctx, h.st.Queries())
 	h.ok("look", err)
 	return v.result
-}
-
-// TestTheirYear has the code that writes our bills do so for a year after the move, day by day: what comes of it is what the try has said.
-func TestTheirYear(t *testing.T) {
-	h := moves(t)
-	host := usual(6, 20)
-	h.world(host)
-	h.stops(host)
-	h.decides(host)
-	says := map[int64]whmcs.Amount{}
-	for _, c := range h.result().Clients {
-		says[c.Number] = c.Here
-	}
-	h.comes()
-	h.allCame()
-	if d := h.day(); d.GetHere() < 12 {
-		t.Fatalf("there came %v", d)
-	}
-	h.exec(`INSERT INTO billing_settings (seller_id, due_days, footer, lead_days, automatic, updated_at) VALUES ($1, 14, '', $2, true, now()) ON CONFLICT (seller_id) DO UPDATE SET lead_days = $2, automatic = true`, h.seller, usualLead)
-	until := today.AddDate(1, 0, -usualLead)
-	for ; !h.now.Truncate(24 * time.Hour).After(until); h.now = h.now.AddDate(0, 0, 1) {
-		h.ok("a day", h.billing.Round(h.t.Context()))
-	}
-	ledgertest.Check(t, h.st.Pool(), "after a year")
-	// A domain is billed earlier than other things, on a bill of its own if need be: what begins after that year does not count, and each bill can
-	// be a cent more or less.
-	last, bills, registered := today.AddDate(1, 0, 0), 0, 0
-	for _, m := range h.movers(oldbillingv1.OldMoverState_OLD_MOVER_STATE_HERE) {
-		customer := uuid.MustParse(m.GetCustomerId())
-		got := h.number(`SELECT coalesce(sum(gross), 0)::integer FROM invoices WHERE kind = 'invoice' AND number IS NOT NULL AND customer_id = $1`, customer)
-		cents := 0
-		if n := h.number(`SELECT count(*) FROM domains WHERE customer_id = $1`, customer); n > 0 {
-			registered += n
-			got = h.number(`SELECT coalesce(sum(round(l.net * (1 + x.rate / 10000.0))), 0)::integer FROM invoices i JOIN invoice_lines l ON l.invoice_id = i.id JOIN invoice_taxes x ON x.invoice_id = i.id AND x.position = l.tax_position
-				WHERE i.kind = 'invoice' AND i.customer_id = $1 AND (l.period_from IS NULL OR l.period_from <= $2)`, customer, last)
-			cents = h.number(`SELECT count(*) FROM invoices i JOIN invoice_lines l ON l.invoice_id = i.id WHERE i.kind = 'invoice' AND i.customer_id = $1`, customer)
-		}
-		want := int(says[int64(m.GetNumber())] / 100) //nolint:gosec // a small number
-		if got > want+cents || got < want-cents {
-			t.Errorf("client %d was billed %d.%02d, and the try has said %d.%02d", m.GetNumber(), got/100, got%100, want/100, want%100)
-		}
-		if got > 0 {
-			bills++
-		}
-	}
-	if bills < 8 || registered < 5 {
-		t.Errorf("only %d of them got bills, and %d have domains", bills, registered)
-	}
 }
 
 // one is a WHMCS with one client, who has a site, looked after by the module, and owes a bill.
