@@ -501,7 +501,7 @@ func (q *Queries) ListComparisons(ctx context.Context, ids []uuid.UUID) ([]ListC
 const listMoves = `-- name: ListMoves :many
 SELECT m.id, m.node_id, m.arrival, m.state, m.problem, m.at, m.bytes_read, m.bytes, m.account_name, m.domain, m.account_id,
     m.created_at, m.started_at, m.ended_at, m.live_at, COALESCE(a.name, '') AS project_name, (a.removed_at IS NOT NULL)::boolean AS project_removed,
-    m.old_server_id, m.again, m.fetched_at, COALESCE(o.host, '') AS old_server_host, m.into_id, m.giving_up, COALESCE(b.name, '')::text AS brought_name
+    m.old_server_id, m.again, m.by_itself, m.fetched_at, COALESCE(o.host, '') AS old_server_host, m.into_id, m.giving_up, COALESCE(b.name, '')::text AS brought_name
 FROM moves m
 LEFT JOIN hosting_accounts a ON a.id = COALESCE(m.account_id, m.into_id)
 LEFT JOIN old_servers o ON o.id = m.old_server_id
@@ -530,6 +530,7 @@ type ListMovesRow struct {
 	ProjectRemoved bool
 	OldServerID    *uuid.UUID
 	Again          bool
+	ByItself       bool
 	FetchedAt      *time.Time
 	OldServerHost  string
 	IntoID         *uuid.UUID
@@ -567,6 +568,7 @@ func (q *Queries) ListMoves(ctx context.Context, most int32) ([]ListMovesRow, er
 			&i.ProjectRemoved,
 			&i.OldServerID,
 			&i.Again,
+			&i.ByItself,
 			&i.FetchedAt,
 			&i.OldServerHost,
 			&i.IntoID,
