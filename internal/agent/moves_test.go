@@ -768,6 +768,15 @@ func TestNotMadeYet(t *testing.T) {
 	if err := errors.Join(os.Remove(home), os.Rename(home+".later", home)); err != nil {
 		t.Fatal(err)
 	}
+	// It has a home, and its limits are yet to come.
+	made := false
+	b.r.settled = func(acct string) bool { return made && acct == "alice" }
+	for n, e := range early() {
+		if e.GetCode() != agentv1.AgentError_CODE_BUSY || e.GetMessage() != notMade {
+			t.Errorf("%d, without its limits: %v", n, e)
+		}
+	}
+	made = true
 	if res := b.move(b.ask()); res.GetProblem() != "" {
 		t.Errorf("once it is there: %v", res)
 	}
