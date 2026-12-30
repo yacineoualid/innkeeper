@@ -159,13 +159,15 @@ The design is [ADR-0070](adr/0070-reading-whmcs.md). It is five pull requests af
 
 ### 13. Moving over from WHMCS (L)
 
-The design is [ADR-0071](adr/0071-leaving-whmcs.md). It is six pull requests after the design. It does less than this in one place: tickets, help pages and news stay in WHMCS, to read.
+The design is [ADR-0071](adr/0071-leaving-whmcs.md). It is eight pull requests after the design. It does less than this in one place: tickets, help pages and news stay in WHMCS, to read.
 
 - Clients with their contacts, products with their prices, and services with their **own** price and next date, joined to the projects that are here already. Domains, if they are at a registrar that we know. What is open, and credit (D3). Old bills and tickets, to read. Help pages, news and texts, to look through.
 - **Saved cards go on working**, if the host keeps their account with Stripe. WHMCS's interface says what leads to them (`GetPayMethods`). A host who changes the account can [copy the cards there](https://docs.stripe.com/get-started/data-migrations/pan-copy-self-serve.md), and gets a list of the new names. Subscriptions at PayPal cannot move: those customers get a letter.
 - **The day**: WHMCS is stopped, read for the last time, and compared; then the customers get their invitation. The first bills are written, and looked at by a person before they go out. Nobody is charged on the first day by itself.
 - Old addresses of the client area lead to the new pages. WHMCS stays, to read.
 - **Back again** is possible until the first bill has gone out.
+
+*Built.* The [threat note](security/threat-note-old-billing.md) and [the guide](admin/leaving-whmcs.md#6-the-day-of-the-move) have it all. No host has left a real WHMCS with it yet.
 
 *After this slice, a host can leave WHMCS.*
 

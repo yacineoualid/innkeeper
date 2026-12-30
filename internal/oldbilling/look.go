@@ -98,9 +98,12 @@ type Came struct {
 
 // Customer is somebody who is here already.
 type Customer struct {
-	ID     uuid.UUID
-	Name   string
-	Emails []string // of the owners, in small letters
+	ID   uuid.UUID
+	Name string
+	// Email is that of the first owner, in small letters, if they have shown that it is theirs. Said are those of all owners, which anybody
+	// can write down who orders something.
+	Email string
+	Said  []string
 	// Other says that they buy from another firm of the host.
 	Other bool
 	// Currency is the one in which they pay for what they have here; empty for nothing. Buyer is what their billing details
@@ -259,6 +262,8 @@ type Thing struct {
 	Next    time.Time // the first day that is not billed
 	Since   time.Time // when they got it
 	Project *uuid.UUID
+	// sure says that the host has named the project, or the module for WHMCS.
+	sure bool
 	// Asks is which answer it needs: project or from; empty for none, or one that is about its Kind.
 	Asks string
 
@@ -328,8 +333,8 @@ func Look(b *whmcs.Book, f *whmcs.Findings, h Here, a Answers) (*Result, error) 
 	for i := range h.Customers {
 		c := &h.Customers[i]
 		l.customers[c.ID] = c
-		for _, e := range c.Emails {
-			l.byEmail[e] = append(l.byEmail[e], c)
+		if c.Email != "" {
+			l.byEmail[c.Email] = append(l.byEmail[c.Email], c)
 		}
 	}
 	for i := range h.Projects {
@@ -634,12 +639,13 @@ func (l *looker) project(c *Client, t *Thing, a ThingAnswer) {
 		t.Text = join(t.Text, "It has no project here.")
 		return
 	case a.Project != nil && l.projects[*a.Project] != nil:
-		found = []*Project{l.projects[*a.Project]}
+		found, t.sure = []*Project{l.projects[*a.Project]}, true
 	case made && l.projects[id] != nil:
-		found = []*Project{l.projects[id]}
+		found, t.sure = []*Project{l.projects[id]}, true
 	default:
+		// Whoever orders writes any domain down. The name of the account is WHMCS's.
 		for _, p := range l.byDomain[t.Domain] {
-			if t.Domain != "" && (t.User == "" || p.Account == t.User || p.Name == t.User) {
+			if t.Domain != "" && t.User != "" && (p.Account == t.User || p.Name == t.User) {
 				found = append(found, p)
 			}
 		}
@@ -911,6 +917,9 @@ func (l *looker) who() {
 			c.Word, c.Text = Decide, "More than one customer has an owner with this email address. Which one is it?"
 		default:
 			c.Word, c.Text = Comes, "They become a new customer."
+			if i := slices.IndexFunc(l.h.Customers, func(x Customer) bool { return c.Email != "" && slices.Contains(x.Said, c.Email) }); i >= 0 && !a.New {
+				c.Text += " An owner of " + l.h.Customers[i].Name + " has given this email address, too. If they are the same, say so."
+			}
 			if _, err := mail.ParseAddress(c.Email); err != nil {
 				c.Word, c.Text = Decide, "Their email address is none, and nobody could sign in. Correct it in WHMCS."
 			} else if what := lacks(c.c); what != "" && l.pays(c) {
@@ -935,6 +944,7 @@ func (l *looker) who() {
 			c.Word, c.Text = Decide, fmt.Sprintf("%d clients would become %s. A customer has one currency and one address for bills: say who is a new one.", len(all), l.customers[id].Name)
 		}
 	}
+	l.once()
 	for _, c := range l.out.Clients {
 		resells := c.Customer != nil && l.customers[*c.Customer] != nil && l.customers[*c.Customer].Resells
 		for _, t := range c.Things {
@@ -965,6 +975,59 @@ func (l *looker) who() {
 		if c.Word == Decide {
 			c.Open++
 			l.out.Open["client"]++
+		}
+	}
+}
+
+// once has the host decide where two services would get the same project, or two clients the same domain. If only one of them has the project from
+// the host or from the module, it is that one's.
+func (l *looker) once() {
+	type claim struct {
+		c *Client
+		t *Thing
+	}
+	projects, domains := map[uuid.UUID][]claim{}, map[string][]claim{}
+	for _, c := range l.out.Clients {
+		for _, t := range c.Things {
+			switch {
+			case t.Word == Behind || c.Word == Moved:
+			case t.Project != nil:
+				projects[*t.Project] = append(projects[*t.Project], claim{c, t})
+			case t.What == "domain" && !t.there:
+				domains[t.Domain] = append(domains[t.Domain], claim{c, t})
+			}
+		}
+	}
+	who := func(all []claim) string {
+		var out []string
+		for _, x := range all {
+			if n := number(x.c.Number); !slices.Contains(out, n) {
+				out = append(out, n)
+			}
+		}
+		if len(out) == 1 {
+			return "Client " + out[0] + " has it more than once"
+		}
+		return "Clients " + strings.Join(out[:len(out)-1], ", ") + " and " + out[len(out)-1] + " have it"
+	}
+	for id, all := range projects {
+		sure := 0
+		for _, x := range all {
+			if x.t.sure {
+				sure++
+			}
+		}
+		for _, x := range all {
+			if len(all) > 1 && (!x.t.sure || sure != 1) {
+				x.t.Word, x.t.Asks, x.t.Text = Decide, asksProject, "The project "+l.projects[id].Name+" would go to more than one service. "+who(all)+" in WHMCS. Say whose it is, and which one the others have, or none."
+			}
+		}
+	}
+	for name, all := range domains {
+		for _, x := range all {
+			if len(all) > 1 {
+				x.t.Word, x.t.Asks, x.t.Text = Decide, "", name+" is there more than once. "+who(all)+" in WHMCS. Say of the wrong one that it stays behind."
+			}
 		}
 	}
 }

@@ -9,6 +9,9 @@
 #                                      its interface for programs answers in a network of its own, at
 #                                      https://billing.iktest:9444. The service of EMAIL has the
 #                                      account NAME and DOMAIN
+#   oldbilling.sh old-card NAME UID CLIENT
+#                                      the client with that number there has saved a card, which is in the
+#                                      host's account at Stripe (test/stripe)
 #   oldbilling.sh old-forgotten NAME UID
 #                                      its dump was read, and is gone, and so is whoever read it.
 #                                      Nothing secret of it, and not the key for the interface, is in
@@ -29,7 +32,7 @@ fail() {
 	failures=$((failures + 1))
 }
 usage() {
-	sed -n '8,16p' "$0" >&2
+	sed -n '8,19p' "$0" >&2
 	exit 2
 }
 [[ $EUID -eq 0 ]] || {
@@ -67,6 +70,13 @@ old-serve)
 	done
 	got=$(curl -s --noproxy '*' --max-time 10 --cacert "$authority/ca.pem" -d 'action=GetClientsDetails&clientid=1&responsetype=json&identifier=asks&secret=guess' https://billing.iktest:9444/includes/api.php || true)
 	if [[ $got == *'"Authentication Failed"'* ]]; then ok "the made-up WHMCS answers"; else fail "the made-up WHMCS says '$got': $(tail -3 "$state/log")"; fi
+	;;
+old-card)
+	(($# == 4)) || usage
+	[[ $4 =~ ^[0-9]+$ ]] || usage
+	read -r customer card < <(curl -fsS --noproxy '*' --max-time 10 -d number=4242424242424242 http://127.0.0.1:12111/made-up/existing) || true
+	got=$(curl -s --noproxy '*' --max-time 10 --cacert "$authority/ca.pem" -o /dev/null -w '%{http_code}' -d "client=$4" -d "customer=${customer:-}" -d "card=${card:-}" https://billing.iktest:9444/made-up/card || true)
+	if [[ ${customer:-} == cus_* && $got == 200 ]]; then ok "client $4 has a card at Stripe"; else fail "the made-up Stripe says '${customer:-nothing} ${card:-}', and WHMCS $got"; fi
 	;;
 old-forgotten)
 	(($# == 3)) || usage

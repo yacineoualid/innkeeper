@@ -1026,7 +1026,9 @@ type ReadOldBillResponse struct {
 	// How much of it was paid with credit; empty for nothing.
 	Credit string `protobuf:"bytes,5,opt,name=credit,proto3" json:"credit,omitempty"`
 	// Who wrote it.
-	Firm          string `protobuf:"bytes,6,opt,name=firm,proto3" json:"firm,omitempty"`
+	Firm string `protobuf:"bytes,6,opt,name=firm,proto3" json:"firm,omitempty"`
+	// The bill here with what was still open of it, as InvoiceService knows it. Empty if nothing was.
+	InvoiceId     string `protobuf:"bytes,7,opt,name=invoice_id,json=invoiceId,proto3" json:"invoice_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1099,6 +1101,13 @@ func (x *ReadOldBillResponse) GetCredit() string {
 func (x *ReadOldBillResponse) GetFirm() string {
 	if x != nil {
 		return x.Firm
+	}
+	return ""
+}
+
+func (x *ReadOldBillResponse) GetInvoiceId() string {
+	if x != nil {
+		return x.InvoiceId
 	}
 	return ""
 }
@@ -6577,14 +6586,16 @@ const file_innkeeper_oldbilling_v1_old_billing_proto_rawDesc = "" +
 	"\x12ReadOldBillRequest\x12%\n" +
 	"\vcustomer_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\rR\n" +
 	"customerId\x12\x0e\n" +
-	"\x02id\x18\x02 \x01(\x04R\x02id\"\xd7\x01\n" +
+	"\x02id\x18\x02 \x01(\x04R\x02id\"\xf6\x01\n" +
 	"\x13ReadOldBillResponse\x124\n" +
 	"\x04bill\x18\x01 \x01(\v2 .innkeeper.oldbilling.v1.OldBillR\x04bill\x12:\n" +
 	"\x05lines\x18\x02 \x03(\v2$.innkeeper.oldbilling.v1.OldBillLineR\x05lines\x12\x10\n" +
 	"\x03net\x18\x03 \x01(\tR\x03net\x12\x10\n" +
 	"\x03tax\x18\x04 \x01(\tR\x03tax\x12\x16\n" +
 	"\x06credit\x18\x05 \x01(\tR\x06credit\x12\x12\n" +
-	"\x04firm\x18\x06 \x01(\tR\x04firm\"\xc1\x02\n" +
+	"\x04firm\x18\x06 \x01(\tR\x04firm\x12\x1d\n" +
+	"\n" +
+	"invoice_id\x18\a \x01(\tR\tinvoiceId\"\xc1\x02\n" +
 	"\aOldBill\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x16\n" +
 	"\x06number\x18\x02 \x01(\tR\x06number\x127\n" +

@@ -871,6 +871,7 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 			all.register(server, st, log)
 		},
 		Inside:       all.inside,
+		Formers:      all.oldBilling.ProductOf,
 		Once:         all.programs,
 		Interceptors: []connect.ServerInterceptor{all.guard.Interceptor(identity.WrongCredential), all.updates.Interceptor()},
 	}, log)

@@ -46,8 +46,10 @@ JOIN old_clients c ON c.seller_id = b.seller_id AND c.client = b.client AND c.st
 WHERE c.customer_id = @customer_id::uuid ORDER BY b.issued_on DESC, b.id DESC LIMIT @most OFFSET @skip;
 
 -- name: GetOldBill :one
-SELECT sqlc.embed(b), s.legal_name AS firm FROM old_bills b JOIN sellers s ON s.id = b.seller_id
+SELECT sqlc.embed(b), s.legal_name AS firm, m.invoice_id FROM old_bills b JOIN sellers s ON s.id = b.seller_id
 JOIN old_clients c ON c.seller_id = b.seller_id AND c.client = b.client AND c.state = 'here'
+-- What was open of it is a bill here.
+LEFT JOIN old_moved m ON m.seller_id = b.seller_id AND m.client = b.client AND m.kind = 'bill' AND m.number = b.id::text
 WHERE c.customer_id = @customer_id::uuid AND b.id = @id ORDER BY b.seller_id LIMIT 1;
 
 -- name: ForgetOldBillsOf :exec
@@ -63,13 +65,16 @@ WHERE used_at < @unused_since::timestamptz OR file_name <> '' AND reading_since 
 SELECT seller_id FROM old_billings WHERE reading_since IS NOT NULL;
 
 -- name: OldBillingCustomers :many
--- The host's customers, with the addresses of their owners, and whether they buy from the firm that is asked for.
-SELECT o.id, o.name, (b.seller_id = @seller_id::uuid)::boolean AS theirs, coalesce(w.emails, '{}')::text[] AS emails,
+-- The host's customers, and whether they buy from the firm that is asked for. The address of the first owner says who they are, once that
+-- person has shown that it is theirs. What others say, and whom somebody has made an owner later, only is a hint.
+SELECT o.id, o.name, (b.seller_id = @seller_id::uuid)::boolean AS theirs, coalesce(f.email, '')::text AS email, coalesce(w.said, '{}')::text[] AS said,
     -- In which they pay for what they have, and their billing details for the tax office, if they have any.
     coalesce((SELECT c.currency FROM subscriptions s JOIN product_prices c ON c.id = s.price_id WHERE s.customer_id = o.id AND s.ended_at IS NULL LIMIT 1), '')::text AS currency,
     y.country, y.region, y.postcode, y.firm, y.tax_number, y.number_state, EXISTS (SELECT 1 FROM resellers r WHERE r.organization_id = o.id)::boolean AS resells
 FROM organizations o JOIN brands b ON b.id = o.brand_id LEFT JOIN buyers y ON y.customer_id = o.id
-LEFT JOIN (SELECT m.organization_id, array_agg(lower(u.email)) AS emails FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.role = 'owner' AND NOT u.program GROUP BY 1) w ON w.organization_id = o.id
+LEFT JOIN (SELECT m.organization_id, array_agg(lower(u.email)) AS said FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.role = 'owner' AND NOT u.program GROUP BY 1) w ON w.organization_id = o.id
+LEFT JOIN (SELECT DISTINCT ON (m.organization_id) m.organization_id, CASE WHEN u.email_confirmed_at IS NOT NULL THEN lower(u.email) END AS email FROM memberships m JOIN users u ON u.id = m.user_id
+    WHERE m.role = 'owner' AND NOT u.program ORDER BY m.organization_id, m.created_at, u.id) f ON f.organization_id = o.id
 WHERE o.kind = 'customer' AND o.reseller_id IS NULL ORDER BY lower(o.name), o.id;
 
 -- name: OldBillingProjects :many
@@ -230,6 +235,11 @@ DELETE FROM old_moved WHERE seller_id = @seller_id AND client = @client;
 
 -- name: ListOldProducts :many
 SELECT p.key, p.product_id FROM old_products p WHERE p.seller_id = $1;
+
+-- name: FormerProduct :one
+-- What a product of the firm that sells at a brand's address became, if anybody can order it.
+SELECT p.id FROM old_products o JOIN products p ON p.id = o.product_id JOIN brands b ON b.seller_id = o.seller_id
+WHERE b.id = @brand_id AND o.key = @key AND p.shelf = 'on_sale';
 
 -- name: SetOldProduct :exec
 INSERT INTO old_products (seller_id, key, product_id) VALUES (@seller_id, @key, @product_id) ON CONFLICT (seller_id, key) DO UPDATE SET product_id = @product_id;

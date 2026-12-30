@@ -3,6 +3,7 @@
 package oldbilling
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -11,6 +12,7 @@ import (
 
 	oldbillingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/oldbilling/v1"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/customers"
 	"github.com/yacineoualid/innkeeper/internal/migrate/whmcstest"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
@@ -132,5 +134,55 @@ func TestBillsOfNobody(t *testing.T) {
 	h.ok("forget what was read", err)
 	if n := h.number(`SELECT count(*) FROM old_bills`); n != 0 {
 		t.Errorf("there are %d bills of nobody", n)
+	}
+}
+
+// TestFormerAddresses: what WHMCS's own addresses name leads to what is here now.
+func TestFormerAddresses(t *testing.T) {
+	h, _, _ := one(t, func(host *whmcstest.Host) {
+		host.Invoices = []whmcstest.Invoice{bill(89, owed, whmcstest.Line{Text: "Advice", Amount: 700}), bill(90, owed, whmcstest.Line{Kind: "Hosting", For: 1, Text: "Small", Amount: 1000, Due: owed})}
+		host.Invoices[0].Status, host.Invoices[0].Paid = "Paid", owed
+		host.Money = append(host.Money, whmcstest.Transaction{Client: 1, Invoice: 89, On: owed, Gateway: "stripe", In: 700})
+	})
+	first := brands.With(t.Context(), brands.Brand{ID: brands.First})
+	product := func(ctx context.Context, n uint64) string {
+		id, err := h.s.ProductOf(ctx, n)
+		h.ok("look for a product", err)
+		return id
+	}
+	if got := product(first, 1); got != "" {
+		t.Errorf("before anybody is here, it is %s", got)
+	}
+	h.comes(1)
+	h.allCame()
+	if got := product(first, 1); got != "" {
+		t.Errorf("nobody can order it, and it is %s", got)
+	}
+	h.exec(`UPDATE products SET shelf = 'on_sale'`)
+	want := h.one(`SELECT product_id FROM old_products WHERE key = '1'`).String()
+	if got := product(first, 1); got != want {
+		t.Errorf("it is %q, and not %s", got, want)
+	}
+	if got := product(first, 77); got != "" {
+		t.Errorf("one that nobody knows is %s", got)
+	}
+	other := h.one(`INSERT INTO sellers (legal_name, address_lines, city, country, currency, created_at, updated_at) VALUES ('Other', '{x}', 'Dublin', 'IE', 'EUR', now(), now()) RETURNING id`)
+	brand := h.one(`INSERT INTO brands (name, host, seller_id, created_at, updated_at) VALUES ('Blue', 'blue.example', $1, now(), now()) RETURNING id`, other)
+	if got := product(brands.With(t.Context(), brands.Brand{ID: brand}), 1); got != "" {
+		t.Errorf("at another firm's address it is %s", got)
+	}
+
+	// The bill that was open is one here, and the other one is only to be read.
+	customer := h.one(`SELECT customer_id FROM old_clients`).String()
+	read := func(id uint64) string {
+		r, err := h.s.ReadOldBill(h.ctx, &oldbillingv1.ReadOldBillRequest{CustomerId: customer, Id: id})
+		h.ok("read an old bill", err)
+		return r.GetInvoiceId()
+	}
+	if got, want := read(90), h.one(`SELECT id FROM invoices WHERE number = 'R-90'`).String(); got != want {
+		t.Errorf("what was open is the bill %q, and not %s", got, want)
+	}
+	if got := read(89); got != "" {
+		t.Errorf("what was paid is the bill %s", got)
 	}
 }

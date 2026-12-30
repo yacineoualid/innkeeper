@@ -90,6 +90,8 @@ type Config struct {
 	Routes map[string]http.Handler
 	// Inside, if set, calls the API from within.
 	Inside *Inside
+	// Formers, if set, knows what the products of a WHMCS became whose addresses lead here now.
+	Formers Formers
 }
 
 // Server is the control plane's HTTP server.
@@ -261,7 +263,7 @@ func newHandler(cfg Config, log *slog.Logger) (http.Handler, error) {
 		mux.Handle("GET /store", shop)
 		mux.Handle("GET /store/{rest...}", shop)
 	}
-	mux.Handle("/", newWebHandler(cfg.WebAssets, cfg.Page))
+	mux.Handle("/", formerly(cfg.Formers, newWebHandler(cfg.WebAssets, cfg.Page)))
 
 	programs := noStore(limitStrangers(cfg.Authenticator, paths))
 	all := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

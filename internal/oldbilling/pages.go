@@ -412,7 +412,7 @@ func (v *view) like(c *Client) []*oldbillingv1.OldMeant {
 			break
 		}
 		there := strings.ToLower(x.Name)
-		if c.Email != "" && slices.Contains(x.Emails, c.Email) || name != "" && (strings.Contains(there, name) || strings.Contains(name, there)) || c.Customer != nil && *c.Customer == x.ID {
+		if c.Email != "" && slices.Contains(x.Said, c.Email) || name != "" && (strings.Contains(there, name) || strings.Contains(name, there)) || c.Customer != nil && *c.Customer == x.ID {
 			out = append(out, &oldbillingv1.OldMeant{Id: x.ID.String(), Name: x.Name})
 		}
 	}

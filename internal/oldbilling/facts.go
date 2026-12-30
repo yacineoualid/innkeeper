@@ -26,7 +26,7 @@ func here(ctx context.Context, q *db.Queries, seller db.Seller, b *whmcs.Book, n
 		return out, err
 	}
 	for _, c := range customers {
-		x := Customer{ID: c.ID, Name: c.Name, Emails: c.Emails, Other: !c.Theirs, Currency: c.Currency, Resells: c.Resells}
+		x := Customer{ID: c.ID, Name: c.Name, Email: c.Email, Said: c.Said, Other: !c.Theirs, Currency: c.Currency, Resells: c.Resells}
 		if c.Country != nil {
 			who := sales.TaxBuyer(db.Buyer{Country: *c.Country, Region: *c.Region, Postcode: *c.Postcode, Firm: c.Firm.Bool, TaxNumber: *c.TaxNumber, NumberState: *c.NumberState})
 			x.Buyer = &who

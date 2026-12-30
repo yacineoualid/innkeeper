@@ -704,7 +704,7 @@ func TestSameProducts(t *testing.T) {
 	for n := int64(1); n <= 9; n++ {
 		a.Things["service:"+number(n)] = ThingAnswer{None: true}
 	}
-	a.Things["service:1"], a.Things["service:7"] = ThingAnswer{Project: &project}, ThingAnswer{Project: &project}
+	a.Things["service:1"] = ThingAnswer{Project: &project}
 	raw, err := json.Marshal(a)
 	h.ok("answers", err)
 	h.exec(`UPDATE old_billings SET answers = $1`, raw)
@@ -721,6 +721,7 @@ func TestSameProducts(t *testing.T) {
 		t.Errorf("their billing details are those of %s now", got)
 	}
 	// The project is John's now, by what he has. Nobody else can come with it.
+	h.exec(`UPDATE old_billings SET answers = jsonb_set(answers, '{things,service:7}', $1)`, `{"project": "`+project.String()+`"}`)
 	c, err := h.s.ReadOldClient(h.ctx, &oldbillingv1.ReadOldClientRequest{Number: 3})
 	h.ok("read the third client", err)
 	if !slices.ContainsFunc(c.GetThings(), func(x *oldbillingv1.OldThing) bool {

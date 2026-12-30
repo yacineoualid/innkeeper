@@ -175,11 +175,13 @@ func id(n byte) uuid.UUID { return uuid.UUID{15: n} }
 
 func ptr(n byte) *uuid.UUID { x := id(n); return &x }
 
+// german takes the same tax of everybody.
+func german(tax.Buyer) func(bool) tax.Decision {
+	return func(bool) tax.Decision { return tax.Decision{Kind: tax.Home, Country: "DE", Name: "VAT", Rate: 1900} }
+}
+
 // TestWhatBecomes goes through what can become of a client, a product, a service, an addon, a domain and an item.
 func TestWhatBecomes(t *testing.T) {
-	german := func(b tax.Buyer) func(bool) tax.Decision {
-		return func(bool) tax.Decision { return tax.Decision{Kind: tax.Home, Country: "DE", Name: "VAT", Rate: 1900} }
-	}
 	next := time.Date(2027, 1, 5, 0, 0, 0, 0, time.UTC)
 	for name, c := range map[string]struct {
 		change func(*whmcs.Book, *Here, *Answers)
@@ -195,17 +197,18 @@ func TestWhatBecomes(t *testing.T) {
 			b.Services = nil
 			b.Invoices[1] = &whmcs.Invoice{ID: 1, Client: 1, Status: "Unpaid", Total: 100}
 		}, "comes: They become a new customer.", "0.00"},
-		"behind":               {func(_ *whmcs.Book, _ *Here, a *Answers) { a.Clients = map[string]ClientAnswer{"1": {Behind: true}} }, "behind: They stay behind.; service behind: It goes with the project shoes.", "0.00"},
-		"the module made them": {func(_ *whmcs.Book, h *Here, _ *Answers) { h.Clients["1"] = id(1) }, "comes: They are John, who is here. The module for WHMCS made them.; service comes: It goes with the project shoes.", "142.80"},
-		"the same address":     {func(_ *whmcs.Book, h *Here, _ *Answers) { h.Customers[0].Emails = []string{"john@shoes.example"} }, "comes: They are John, who is here. Their owner has the same email address.; service comes: It goes with the project shoes.", "142.80"},
+		"behind":                             {func(_ *whmcs.Book, _ *Here, a *Answers) { a.Clients = map[string]ClientAnswer{"1": {Behind: true}} }, "behind: They stay behind.; service behind: It goes with the project shoes.", "0.00"},
+		"the module made them":               {func(_ *whmcs.Book, h *Here, _ *Answers) { h.Clients["1"] = id(1) }, "comes: They are John, who is here. The module for WHMCS made them.; service comes: It goes with the project shoes.", "142.80"},
+		"an address that somebody only said": {func(_ *whmcs.Book, h *Here, _ *Answers) { h.Customers[0].Said = []string{"john@shoes.example"} }, "comes: They become a new customer. An owner of John has given this email address, too. If they are the same, say so.; service comes: It goes with the project shoes.", "142.80"},
+		"the same address":                   {func(_ *whmcs.Book, h *Here, _ *Answers) { h.Customers[0].Email = "john@shoes.example" }, "comes: They are John, who is here. Their owner has the same email address.; service comes: It goes with the project shoes.", "142.80"},
 		"the same address, but no": {func(_ *whmcs.Book, h *Here, a *Answers) {
-			h.Customers[0].Emails, a.Clients = []string{"john@shoes.example"}, map[string]ClientAnswer{"1": {New: true}}
+			h.Customers[0].Email, a.Clients = "john@shoes.example", map[string]ClientAnswer{"1": {New: true}}
 		}, "comes: They become a new customer.; service comes: It goes with the project shoes.", "142.80"},
 		"two with that address": {func(_ *whmcs.Book, h *Here, _ *Answers) {
-			h.Customers[0].Emails, h.Customers[1].Emails = []string{"john@shoes.example"}, []string{"john@shoes.example"}
+			h.Customers[0].Email, h.Customers[1].Email = "john@shoes.example", "john@shoes.example"
 		}, "decide: More than one customer has an owner with this email address. Which one is it?; service comes: It goes with the project shoes.", "142.80"},
 		"two, and one of them": {func(_ *whmcs.Book, h *Here, a *Answers) {
-			h.Customers[0].Emails, h.Customers[1].Emails = []string{"john@shoes.example"}, []string{"john@shoes.example"}
+			h.Customers[0].Email, h.Customers[1].Email = "john@shoes.example", "john@shoes.example"
 			a.Clients = map[string]ClientAnswer{"1": {Customer: ptr(2)}}
 		}, "comes: They are Mary, who is here. You have said so.; service comes: It goes with the project shoes.", "142.80"},
 		"of another firm": {func(_ *whmcs.Book, h *Here, _ *Answers) { h.Clients["1"], h.Customers[0].Other = id(1), true }, "decide: John buys from another firm of yours. Is this the same customer, or a new one?; service comes: It goes with the project shoes.", "142.80"},
@@ -245,6 +248,17 @@ func TestWhatBecomes(t *testing.T) {
 		"two projects": {func(_ *whmcs.Book, h *Here, _ *Answers) {
 			h.Projects = append(h.Projects, Project{ID: id(32), Name: "boots", Account: "shoes", Domains: []string{"shoes.example"}})
 		}, "comes: They become a new customer.; service decide project: More than one project could be meant. Which one is it?", "142.80"},
+		"two services, one project": {func(b *whmcs.Book, _ *Here, _ *Answers) {
+			s := *b.Services[0]
+			s.ID = 8
+			b.Services = append(b.Services, &s)
+		}, "comes: They become a new customer.; service decide project: The project shoes would go to more than one service. Client 1 has it more than once in WHMCS. Say whose it is, and which one the others have, or none.; service decide project: The project shoes would go to more than one service. Client 1 has it more than once in WHMCS. Say whose it is, and which one the others have, or none.", "285.60"},
+		"two services, and one of them has the project": {func(b *whmcs.Book, _ *Here, a *Answers) {
+			s := *b.Services[0]
+			s.ID, a.Things = 8, map[string]ThingAnswer{"service:7": {Project: ptr(31)}}
+			b.Services = append(b.Services, &s)
+		}, "comes: They become a new customer.; service comes: It goes with the project shoes.; service decide project: The project shoes would go to more than one service. Client 1 has it more than once in WHMCS. Say whose it is, and which one the others have, or none.", "285.60"},
+		"a domain without an account": {func(b *whmcs.Book, _ *Here, _ *Answers) { b.Services[0].User = "" }, "comes: They become a new customer.; service decide project: Its account is not here yet. Move it first, or say which project it is.", "142.80"},
 		"the module knows it": {func(_ *whmcs.Book, h *Here, _ *Answers) {
 			h.Projects, h.Services["7"] = append(h.Projects, Project{ID: id(32), Name: "boots"}), id(32)
 		}, "comes: They become a new customer.; service comes: It goes with the project boots.", "142.80"},

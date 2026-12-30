@@ -517,9 +517,28 @@ func (q *Queries) ForgetOldWords(ctx context.Context, sellerID uuid.UUID) error 
 	return err
 }
 
+const formerProduct = `-- name: FormerProduct :one
+SELECT p.id FROM old_products o JOIN products p ON p.id = o.product_id JOIN brands b ON b.seller_id = o.seller_id
+WHERE b.id = $1 AND o.key = $2 AND p.shelf = 'on_sale'
+`
+
+type FormerProductParams struct {
+	BrandID uuid.UUID
+	Key     string
+}
+
+// What a product of the firm that sells at a brand's address became, if anybody can order it.
+func (q *Queries) FormerProduct(ctx context.Context, arg FormerProductParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, formerProduct, arg.BrandID, arg.Key)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const getOldBill = `-- name: GetOldBill :one
-SELECT b.seller_id, b.id, b.client, b.number, b.issued_on, b.due_on, b.paid_on, b.status, b.currency, b.net, b.tax, b.total, b.credit, b.lines, s.legal_name AS firm FROM old_bills b JOIN sellers s ON s.id = b.seller_id
+SELECT b.seller_id, b.id, b.client, b.number, b.issued_on, b.due_on, b.paid_on, b.status, b.currency, b.net, b.tax, b.total, b.credit, b.lines, s.legal_name AS firm, m.invoice_id FROM old_bills b JOIN sellers s ON s.id = b.seller_id
 JOIN old_clients c ON c.seller_id = b.seller_id AND c.client = b.client AND c.state = 'here'
+LEFT JOIN old_moved m ON m.seller_id = b.seller_id AND m.client = b.client AND m.kind = 'bill' AND m.number = b.id::text
 WHERE c.customer_id = $1::uuid AND b.id = $2 ORDER BY b.seller_id LIMIT 1
 `
 
@@ -529,10 +548,12 @@ type GetOldBillParams struct {
 }
 
 type GetOldBillRow struct {
-	OldBill OldBill
-	Firm    string
+	OldBill   OldBill
+	Firm      string
+	InvoiceID *uuid.UUID
 }
 
+// What was open of it is a bill here.
 func (q *Queries) GetOldBill(ctx context.Context, arg GetOldBillParams) (GetOldBillRow, error) {
 	row := q.db.QueryRow(ctx, getOldBill, arg.CustomerID, arg.ID)
 	var i GetOldBillRow
@@ -552,6 +573,7 @@ func (q *Queries) GetOldBill(ctx context.Context, arg GetOldBillParams) (GetOldB
 		&i.OldBill.Credit,
 		&i.OldBill.Lines,
 		&i.Firm,
+		&i.InvoiceID,
 	)
 	return i, err
 }
@@ -1239,12 +1261,14 @@ func (q *Queries) OldBillingClients(ctx context.Context) ([]OldBillingClientsRow
 }
 
 const oldBillingCustomers = `-- name: OldBillingCustomers :many
-SELECT o.id, o.name, (b.seller_id = $1::uuid)::boolean AS theirs, coalesce(w.emails, '{}')::text[] AS emails,
+SELECT o.id, o.name, (b.seller_id = $1::uuid)::boolean AS theirs, coalesce(f.email, '')::text AS email, coalesce(w.said, '{}')::text[] AS said,
     -- In which they pay for what they have, and their billing details for the tax office, if they have any.
     coalesce((SELECT c.currency FROM subscriptions s JOIN product_prices c ON c.id = s.price_id WHERE s.customer_id = o.id AND s.ended_at IS NULL LIMIT 1), '')::text AS currency,
     y.country, y.region, y.postcode, y.firm, y.tax_number, y.number_state, EXISTS (SELECT 1 FROM resellers r WHERE r.organization_id = o.id)::boolean AS resells
 FROM organizations o JOIN brands b ON b.id = o.brand_id LEFT JOIN buyers y ON y.customer_id = o.id
-LEFT JOIN (SELECT m.organization_id, array_agg(lower(u.email)) AS emails FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.role = 'owner' AND NOT u.program GROUP BY 1) w ON w.organization_id = o.id
+LEFT JOIN (SELECT m.organization_id, array_agg(lower(u.email)) AS said FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.role = 'owner' AND NOT u.program GROUP BY 1) w ON w.organization_id = o.id
+LEFT JOIN (SELECT DISTINCT ON (m.organization_id) m.organization_id, CASE WHEN u.email_confirmed_at IS NOT NULL THEN lower(u.email) END AS email FROM memberships m JOIN users u ON u.id = m.user_id
+    WHERE m.role = 'owner' AND NOT u.program ORDER BY m.organization_id, m.created_at, u.id) f ON f.organization_id = o.id
 WHERE o.kind = 'customer' AND o.reseller_id IS NULL ORDER BY lower(o.name), o.id
 `
 
@@ -1252,7 +1276,8 @@ type OldBillingCustomersRow struct {
 	ID          uuid.UUID
 	Name        string
 	Theirs      bool
-	Emails      []string
+	Email       string
+	Said        []string
 	Currency    string
 	Country     *string
 	Region      *string
@@ -1263,7 +1288,8 @@ type OldBillingCustomersRow struct {
 	Resells     bool
 }
 
-// The host's customers, with the addresses of their owners, and whether they buy from the firm that is asked for.
+// The host's customers, and whether they buy from the firm that is asked for. The address of the first owner says who they are, once that
+// person has shown that it is theirs. What others say, and whom somebody has made an owner later, only is a hint.
 func (q *Queries) OldBillingCustomers(ctx context.Context, sellerID uuid.UUID) ([]OldBillingCustomersRow, error) {
 	rows, err := q.db.Query(ctx, oldBillingCustomers, sellerID)
 	if err != nil {
@@ -1277,7 +1303,8 @@ func (q *Queries) OldBillingCustomers(ctx context.Context, sellerID uuid.UUID) (
 			&i.ID,
 			&i.Name,
 			&i.Theirs,
-			&i.Emails,
+			&i.Email,
+			&i.Said,
 			&i.Currency,
 			&i.Country,
 			&i.Region,

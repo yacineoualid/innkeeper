@@ -85,8 +85,8 @@ Where the two differ, the reasons are listed, with what each makes, and a button
 **What has to be decided** gets shorter with each answer. Your answers are kept when you upload a newer dump, so you can begin weeks before you leave.
 
 - **What you sell there**: each product becomes a new one here with one of your [plans](plans.md), one that you sell already, or nothing. Innkeeper proposes the plan with the name of cPanel's package, or the one that it was made into when you [moved the server](moving-a-server.md). You decide once for each product, and everybody keeps their own price.
-- **Clients** are new customers here, unless they are here already. Innkeeper knows them by the [module for WHMCS](whmcs.md), or by the email address of their owner. You can say otherwise for each. Whoever has nothing, owes nothing and has no credit stays behind, unless you want all.
-- **A service goes with its project.** Innkeeper finds that by the module, or by its user name and domain. If there is none, its server has not been moved yet, or it is a service that never had one: then say so.
+- **Clients** are new customers here, unless they are here already. Innkeeper knows them by the [module for WHMCS](whmcs.md), or by the email address of their owner, if that person has shown here that it is theirs. If somebody has only typed it, the page says so, and makes a new customer of the client. You can say otherwise for each. Whoever has nothing, owes nothing and has no credit stays behind, unless you want all.
+- **A service goes with its project.** Innkeeper finds that by the module, or by its user name and domain. If there is none, its server has not been moved yet, or it is a service that never had one: then say so. If two services in WHMCS name the same project, you say whose it is: whoever orders there can write any domain down.
 - **A domain** has to be in an account at a registrar that you have [connected here](selling-domains.md), and its ending needs a price. Otherwise it stays where it is. If somebody has paid for longer than it is registered, renew it at the registrar first: WHMCS has taken the money, and nobody has bought the year.
 - **An address without a street, city or country** gets no bill here. Complete it in WHMCS.
 - **What WHMCS does not bill any more** needs a day from which it is billed here, or costs nothing.
@@ -157,7 +157,26 @@ The list says who has not come yet. After three days, you can write to these onc
 
 **There are no passwords any more.** Your customers sign in with a [passkey](customers.md), and some will ask. That is the call to expect in this week.
 
-Keep WHMCS for as long as you have to keep your books: the old papers are there, and the tickets. Nobody needs to reach it but you.
+## 11. The old addresses, and the old WHMCS
+
+Your customers have addresses such as `https://billing.example.com/viewinvoice.php?id=90` in their emails and bookmarks, and your website has some. Your panel knows them:
+
+| What they open | Where they get to |
+|---|---|
+| `/clientarea.php`, and its parts for bills, services and domains | The same in the panel, once they have signed in |
+| `/viewinvoice.php?id=90` | That bill, if it is theirs |
+| `/cart.php?a=add&pid=3` | What the product became here, if it is on sale in your [shop](shop.md), and otherwise the shop |
+| `/supporttickets.php`, `/knowledgebase.php`, `/announcements.php` | *Help* in the panel, your help pages, your news |
+
+It does not matter whether WHMCS was in a folder, such as `/billing/clientarea.php`. To have the old name lead there:
+
+1. Give WHMCS another name first, such as `old.example.com`, and change its *System URL* as its manual says. Then have only your own addresses let in. **Keep it for as long as you have to keep your books**: the old papers are there, and the tickets.
+2. In a project of yours, make a static site with the old name, `billing.example.com`, and have the name lead to this server.
+3. In [its rules](site-rules.md#where-paths-lead), lead `/*` to `https://panel.example.com/*`, for now and not for good. What came after the `?` goes along.
+
+If you do not want that yet, WHMCS can do a part of it: enter the address of your panel as its *Maintenance Mode Redirect URL*. Then everybody gets to the panel, and nobody to the very bill.
+
+Delete the API credentials in WHMCS that you have made for this, and its webhook at Stripe once nobody is to go back.
 
 ## Only the sums
 
