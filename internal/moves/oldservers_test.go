@@ -4,6 +4,7 @@ package moves
 
 import (
 	"bytes"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -394,6 +395,23 @@ func TestQueue(t *testing.T) {
 	if q.GetAccount() != "anna" || q.GetName() != "" || q.GetFrom().GetUser() != "anna" || q.GetFrom().GetServer().GetHostKey() != oneKey || q.GetAgain() || len(q.GetDatabases()) != 1 {
 		t.Errorf("the agent was asked for %v", q)
 	}
+	// Only one that waits for somebody says so: whoever counts how far it is would take it for the end.
+	counts := func() string {
+		var out []string
+		for _, c := range b.server(s, id).GetServer().GetCounts() {
+			out = append(out, fmt.Sprintf("%s %d", strings.ToLower(strings.TrimPrefix(c.GetState().String(), "MOVE_STATE_")), c.GetAccounts()))
+		}
+		slices.Sort(out)
+		return strings.Join(out, ", ")
+	}
+	if got := counts(); got != "looked 1, moving 2, waiting 1" {
+		t.Errorf("counts: %s", got)
+	}
+	b.exec(`UPDATE moves SET by_itself = true WHERE old_user = 'bert'`)
+	if got := b.states(s, id) + "; " + counts(); got != "anna moving, bert looking, carl moving, dora waiting; looking 1, moving 2, waiting 1" {
+		t.Errorf("while it goes on by itself: %s", got)
+	}
+	b.exec(`UPDATE moves SET by_itself = false WHERE old_user = 'bert'`)
 	// Somebody decides about bert, as with an archive.
 	bert := b.server(s, id).GetAccounts()[1].GetMove()
 	list := b.get(bert.GetId(), nil)
