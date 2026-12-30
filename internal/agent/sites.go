@@ -87,8 +87,10 @@ type sites struct {
 	removed func(ctx context.Context, spec *agentv1.SiteSpec) error
 
 	publishing sync.Mutex
-	// syncing is held while Apache is given the sites, which mail asks for as well.
+	// syncing is held while Apache is given the sites, which mail asks for as well, and synced is when it last
+	// got all of them without a problem.
 	syncing sync.Mutex
+	synced  time.Time
 	// absent are the projects that Apache does not serve, as they were being put back
 	// when it was last given the sites.
 	absent atomic.Pointer[map[string]bool]
@@ -251,12 +253,19 @@ func (s *sites) syncWeb(ctx context.Context) error {
 func (s *sites) syncAll(ctx context.Context) (noWebmail, err error) {
 	s.syncing.Lock()
 	defer s.syncing.Unlock()
+	if since := time.Since(s.synced); isOnlyAgain(ctx) && since >= 0 && since < lookedFor {
+		return nil, nil
+	}
+	s.synced = time.Time{}
 	held := map[string]bool{}
 	if s.objects != nil {
 		held = restingAccounts(s.objects)
 	}
 	if noWebmail, err = s.syncStack(ctx); err == nil {
 		s.absent.Store(&held)
+	}
+	if noWebmail == nil && err == nil {
+		s.synced = time.Now()
 	}
 	return noWebmail, err
 }

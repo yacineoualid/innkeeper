@@ -436,9 +436,6 @@ func TestSwitchLastCopy(t *testing.T) {
 				b.t.Fatal(err)
 			}
 		}, cancelledText},
-		{"the project is suspended", func(b *bed) {
-			b.exec(`UPDATE hosting_accounts SET suspended_at = now(), suspended_for = 'x'`)
-		}, "The project is suspended."},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			b, _, _, moves := newSwitchBed(t, busy())
@@ -460,6 +457,50 @@ func TestSwitchLastCopy(t *testing.T) {
 			if got.GetState() != movesv1.SwitchState_SWITCH_STATE_FAILED || !strings.HasPrefix(got.GetProblem(), tc.says) || !strings.HasSuffix(b.over1(), "anna free") || got.GetHere() || !strings.Contains(b.project("anna"), "arriving closed=2 stopped=2 led= mail=0") || b.over.records("anna.example") != annasRecords {
 				t.Errorf("%v; %s; %s", got, b.over1(), b.project("anna"))
 			}
+		})
+	}
+}
+
+// A suspended project goes with the others: its customer may pay one day, when the old server is gone. Its sites say here
+// that they are not available, so nobody waits for them to answer.
+func TestSwitchSuspended(t *testing.T) {
+	for name, tc := range map[string]struct {
+		before bool
+		want   string
+	}{"suspended before": {true, "suspended"}, "suspended meanwhile": {false, ""}} {
+		t.Run(name, func(t *testing.T) {
+			b, _, _, moves := newSwitchBed(t, busy())
+			suspend := func() {
+				b.exec(`INSERT INTO suspensions (account_id, kind, at, reason) SELECT id, 'staff', now(), 'x' FROM hosting_accounts`)
+				b.exec(`UPDATE hosting_accounts SET suspended_at = now(), suspended_for = 'x'`)
+			}
+			if tc.before {
+				suspend()
+				b.exec(`DELETE FROM move_comparisons`)
+			}
+			var kinds []string
+			for _, o := range b.sw(moves[0]).GetObstacles() {
+				kinds = append(kinds, strings.ToLower(strings.TrimPrefix(o.GetKind().String(), "SWITCH_OBSTACLE_KIND_")))
+				if o.GetStops() {
+					t.Errorf("it stops: %s", o.GetText())
+				}
+			}
+			if got := strings.Join(kinds, " "); got != tc.want {
+				t.Errorf("before: %q", got)
+			}
+			if res := b.want(&movesv1.SwitchOverRequest{Ids: moves}); len(res.GetHeld()) != 0 {
+				t.Fatalf("%v", res)
+			}
+			b.goes(4 * time.Second)
+			if !tc.before {
+				suspend()
+			}
+			b.goes(time.Minute)
+			got := b.sw(moves[0]).GetSwitch()
+			if got.GetState() != movesv1.SwitchState_SWITCH_STATE_DONE || got.GetProblem() != "" || !got.GetHere() || b.project("anna") != liveHere || strings.Contains(b.over1(), "answers") || !strings.Contains(b.over1(), "anna lead 203.0.113.5 anna.example") {
+				t.Errorf("%v; %s; %s", got, b.over1(), b.project("anna"))
+			}
+			b.is("suspended", `SELECT (suspended_at IS NOT NULL)::text FROM hosting_accounts`, "true")
 		})
 	}
 }
@@ -677,10 +718,10 @@ func TestSwitchObstacles(t *testing.T) {
 	b.exec(`UPDATE installation SET answers = '{}'`)
 	b.exec(`UPDATE hosting_accounts SET suspended_at = now(), suspended_for = 'x'`)
 	b.now = b.now.Add(4 * 24 * time.Hour)
-	if got := kinds(); got != "suspended! no_address! worse! long_ago" {
+	if got := kinds(); got != "suspended no_address! worse! long_ago" {
 		t.Errorf("then: %s", got)
 	}
-	if res := b.want(&movesv1.SwitchOverRequest{Ids: moves}); len(res.GetIds()) != 0 || len(res.GetHeld()) != 1 || strings.Count(res.GetHeld()[0].GetWhy(), ".") < 3 {
+	if res := b.want(&movesv1.SwitchOverRequest{Ids: moves}); len(res.GetIds()) != 0 || len(res.GetHeld()) != 1 || strings.Count(res.GetHeld()[0].GetWhy(), ".") < 2 || strings.Contains(res.GetHeld()[0].GetWhy(), "suspended") {
 		t.Errorf("%v", res)
 	}
 	b.exec(`DELETE FROM move_comparisons`)

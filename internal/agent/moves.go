@@ -575,6 +575,8 @@ func (m *moves) start(q *agentv1.StartMoveRequest) *agentv1.AgentResponse {
 			return refusal(agentv1.AgentError_CODE_BUSY, "the server does not know the project yet")
 		}
 		return refusal(agentv1.AgentError_CODE_INVALID, "only a project that is held can be filled")
+	case !m.restores.made(acct):
+		return refusal(agentv1.AgentError_CODE_BUSY, notMade)
 	}
 	started := &agentv1.AgentResponse{Result: &agentv1.AgentResponse_StartMove{StartMove: &agentv1.StartMoveResponse{}}}
 	if m.restores.puts(acct) {

@@ -231,6 +231,35 @@ func TestCompareWaits(t *testing.T) {
 	}
 }
 
+// The sites of a suspended project are closed here on purpose, which is no fault of the move.
+func TestCompareSuspended(t *testing.T) {
+	carl := person("carl", "carl.example")
+	carl.Suspended = true
+	b, s, id := newOldBed(t, person("bert", "bert.example"), carl)
+	b.confirmed(s, id)
+	b.both.found = &comparison.Result{}
+	ids := b.here(s, id, "bert", "carl")
+	b.reported()
+	b.steps(6)
+	state := func(id string) string {
+		return b.text(`SELECT state || ' ' || problem FROM move_comparisons WHERE move_id::text = $1`, id)
+	}
+	if got := state(ids[0]); got != "compared " {
+		t.Errorf("one that runs: %q", got)
+	}
+	if got := state(ids[1]); got != "failed "+closedHere || len(b.both.asked) != 1 {
+		t.Errorf("a suspended one: %q, asked %d times", got, len(b.both.asked))
+	}
+	b.exec(`UPDATE hosting_accounts SET suspended_at = NULL, suspended_for = '', suspended_by = NULL`)
+	if _, err := b.s.CompareMoves(b.owner, &movesv1.CompareMovesRequest{Ids: ids[1:]}); err != nil {
+		t.Fatal(err)
+	}
+	b.steps(6)
+	if got := state(ids[1]); got != "compared " {
+		t.Errorf("once it goes on: %q", got)
+	}
+}
+
 // Three at a time, and one that is not here is not compared.
 func TestCompareMany(t *testing.T) {
 	b, s, id := newOldBed(t, person("anna", "anna.example"), person("bert", "bert.example"), person("carl", "carl.example"), person("dora", "dora.example"), person("emil", "emil.example"))

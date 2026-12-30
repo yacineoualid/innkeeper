@@ -170,8 +170,6 @@ func (w *switching) step(ctx context.Context) (goes bool, err error) {
 			return true, w.fail(ctx, "Its project was removed.")
 		case w.sw.Cancelled:
 			return true, w.fail(ctx, cancelledText)
-		case w.a.SuspendedAt != nil && w.sw.Job == jobSwitch:
-			return true, w.fail(ctx, "The project is suspended.")
 		case w.sw.StepAt != nil && w.now.Sub(*w.sw.StepAt) > w.mostFor():
 			return true, w.fail(ctx, "It took too long: the servers did not say what became of it.")
 		}
@@ -648,9 +646,11 @@ func (w *switching) check(ctx context.Context) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	answer, err := w.s.answered(ctx, q, w.m.ID)
-	if err != nil {
-		return false, err
+	var answer []string
+	if w.a.SuspendedAt == nil { // otherwise its sites say that they are not available
+		if answer, err = w.s.answered(ctx, q, w.m.ID); err != nil {
+			return false, err
+		}
 	}
 	ask := pauseTask(lastPause, true, answer...)
 	ask.Hosts = f.hosts
@@ -697,7 +697,7 @@ func (w *switching) open(ctx context.Context) (bool, error) {
 			return errNothing
 		case sw.Cancelled:
 			over = cancelledText
-		case a.RemovedAt != nil || a.SuspendedAt != nil || m.State != stateMoved || !a.Arriving:
+		case a.RemovedAt != nil || m.State != stateMoved || !a.Arriving:
 			over = "Somebody did something else with the project meanwhile."
 		case sw.PausedUntil == nil || sw.PausedUntil.Sub(w.now) < renewAfter:
 			over = pauseOver

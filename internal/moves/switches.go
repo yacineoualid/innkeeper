@@ -240,6 +240,7 @@ type obstacle struct {
 
 func (s *Service) obstacles(ctx context.Context, q *db.Queries, m db.Move) ([]obstacle, error) {
 	var out []obstacle
+	suspended := false
 	add := func(kind movesv1.SwitchObstacleKind, stops bool, format string, args ...any) {
 		out = append(out, obstacle{kind, stops, fmt.Sprintf(format, args...)})
 	}
@@ -248,8 +249,8 @@ func (s *Service) obstacles(ctx context.Context, q *db.Queries, m db.Move) ([]ob
 		if err != nil {
 			return nil, err
 		}
-		if a.SuspendedAt != nil {
-			add(movesv1.SwitchObstacleKind_SWITCH_OBSTACLE_KIND_SUSPENDED, true, "The project is suspended, so its sites would not open.")
+		if suspended = a.SuspendedAt != nil; suspended {
+			add(movesv1.SwitchObstacleKind_SWITCH_OBSTACLE_KIND_SUSPENDED, false, "The project is suspended. After the switch, its sites say so here, and open once it goes on.")
 		}
 	}
 	addresses, err := hosting.AddressesOf(ctx, q, m.NodeID)
@@ -271,6 +272,8 @@ func (s *Service) obstacles(ctx context.Context, q *db.Queries, m db.Move) ([]ob
 		return nil, err
 	}
 	switch {
+	case suspended && (len(rows) == 0 || rows[0].EndedAt == nil):
+		// Its sites are closed, so there is nothing to compare.
 	case len(rows) == 0 || rows[0].EndedAt == nil:
 		add(movesv1.SwitchObstacleKind_SWITCH_OBSTACLE_KIND_NOT_COMPARED, false, "Nobody has compared the sites here with those of the old server.")
 	case comparison.Word(rows[0].Word) == comparison.Worse && rows[0].AcceptedAt == nil:

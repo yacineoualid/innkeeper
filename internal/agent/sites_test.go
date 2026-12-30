@@ -364,6 +364,67 @@ func (f *fakeWeb) LogFile(account, siteName string, errorLog bool) (string, erro
 	return filepath.Join(f.logDir, account+"-"+siteName, name), nil
 }
 
+// Apache gets all sites at once. When these are only looked at again, once in a while is enough.
+func TestSitesOnlyAgain(t *testing.T) {
+	root := t.TempDir()
+	users := newFakeUsers(root)
+	users.groups[account.WebGroup] = Group{Name: account.WebGroup, GID: 990}
+	web := &fakeWeb{}
+	s := &sites{edge: &fakeSiteEdge{}, web: web, users: users, root: root, fchown: func(int, int, int) error { return nil }}
+	if err := os.MkdirAll(filepath.Join(root, "home", "alice"), 0o710); err != nil {
+		t.Fatal(err)
+	}
+	var all []*agentv1.DesiredObject
+	for _, name := range []string{"blog", "shop", "wiki"} {
+		o := siteObject("alice", name, 100000, false, &agentv1.SiteDomain{Name: name + ".example"})
+		o.GetSite().Kind = site.KindPHP
+		o.GetSite().Php = &agentv1.PhpSpec{Version: "8.4", MemoryLimitMib: 256, UploadMaxMib: 64, MaxExecutionSeconds: 60}
+		all = append(all, o)
+	}
+	s.useDesired(func(kind string) []*agentv1.DesiredObject {
+		if kind == site.Kind {
+			return all
+		}
+		return nil
+	})
+	again := context.WithValue(t.Context(), onlyAgain{}, true)
+	apply := func(ctx context.Context, want int) {
+		t.Helper()
+		for _, o := range all {
+			if r := s.Apply(ctx, o); (r.State == agentv1.ObjectState_OBJECT_STATE_FAILED) != (web.err != nil) {
+				t.Errorf("%+v", r)
+			}
+		}
+		if len(web.synced) != want {
+			t.Errorf("Apache got its sites %d times, want %d", len(web.synced), want)
+		}
+	}
+	apply(again, 1)
+	apply(t.Context(), 4) // something is new about each
+	apply(again, 4)
+	s.synced = time.Now().Add(-lookedFor)
+	apply(again, 5)
+	s.synced = time.Now().Add(time.Hour) // somebody has set the clock back
+	apply(again, 6)
+	// What went wrong is no reason to believe anything.
+	s.synced = time.Time{}
+	web.err = errors.New("Apache does not start")
+	for _, o := range all {
+		s.Apply(again, o)
+	}
+	web.err = nil
+	n := len(web.versions)
+	apply(again, len(web.synced)+1)
+	// Neither is what went well before that.
+	web.err = errors.New("Apache does not start")
+	s.Apply(t.Context(), all[0])
+	web.err = nil
+	apply(again, len(web.synced)+1)
+	if len(web.versions) != n+3 {
+		t.Errorf("installed %d times", len(web.versions)-n)
+	}
+}
+
 // A PHP site gets Apache, its PHP version, a pool and a virtual host, then
 // the edge routes its hosts to Apache (ADR-0021).
 func TestPHPSiteServedByApache(t *testing.T) {

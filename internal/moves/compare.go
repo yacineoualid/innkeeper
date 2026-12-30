@@ -206,6 +206,10 @@ func (s *Service) stepComparisons(ctx context.Context) (bool, error) {
 			errs = append(errs, s.readComparison(ctx, c, node))
 			continue
 		}
+		if r.Suspended {
+			errs = append(errs, s.store.Queries().FailComparison(ctx, db.FailComparisonParams{MoveID: c.MoveID, Attempt: c.Attempt, Problem: closedHere}))
+			continue
+		}
 		if busy[node] >= comparingAtOnce || r.SitesToCome > 0 && s.cfg.Now().Sub(c.CreatedAt) < sitesWait {
 			continue
 		}
@@ -214,6 +218,8 @@ func (s *Service) stepComparisons(ctx context.Context) (bool, error) {
 	}
 	return len(open) > 0, errors.Join(errs...)
 }
+
+const closedHere = "The project is suspended, so its sites are closed here. Compare them once it goes on."
 
 func (s *Service) startComparison(ctx context.Context, r db.OpenComparisonsRow) error {
 	q, c, m := s.store.Queries(), r.MoveComparison, r.Move

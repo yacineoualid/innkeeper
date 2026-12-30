@@ -451,8 +451,9 @@ func (s *scanner) parseMail() {
 			}
 			a := MailAccount{Address: strings.ToLower(local) + "@" + d, PasswordScheme: "none"}
 			if h, ok := hashes[local]; ok {
-				a.PasswordScheme = HashScheme(h[1])
-				s.secrets[a.Address] = []byte(strings.TrimSpace(h[1]))
+				hash := s.unlocked(h[1])
+				a.PasswordScheme = HashScheme(hash)
+				s.secrets[a.Address] = []byte(hash)
 			}
 			if q, ok := quotas[local]; ok {
 				if n, err := strconv.ParseInt(strings.TrimSpace(q[1]), 10, 64); err == nil && n > 0 {
@@ -724,7 +725,8 @@ func (s *scanner) parseFTP() {
 			s.warn("proftpdpasswd has a login that is not valid; it is ignored")
 			continue
 		}
-		a := FTPAccount{Login: login, PasswordScheme: HashScheme(f[1]), Main: login == user}
+		hash := s.unlocked(f[1])
+		a := FTPAccount{Login: login, PasswordScheme: HashScheme(hash), Main: login == user}
 		if rel, ok := relHome(s.m.Account.HomePath, f[5]); ok {
 			a.Home = rel
 		} else {
@@ -732,7 +734,7 @@ func (s *scanner) parseFTP() {
 			continue
 		}
 		if _, twice := s.secrets[ftpSecret+login]; !twice {
-			s.secrets[ftpSecret+login] = []byte(f[1])
+			s.secrets[ftpSecret+login] = []byte(hash)
 		}
 		s.m.FTP = append(s.m.FTP, a)
 	}
@@ -746,6 +748,21 @@ const JobMark = "#innkeeper# "
 
 func running(crontab []byte) []byte {
 	return bytes.TrimPrefix(bytes.ReplaceAll(append([]byte("\n"), crontab...), []byte("\n"+JobMark), []byte("\n")), []byte("\n"))
+}
+
+// unlocked is a password's hash without what cPanel writes before it as long as the whole account is suspended
+// ("What Happens When You Suspend an Account"). In others, somebody has locked just this one.
+func (s *scanner) unlocked(hash string) string {
+	hash = strings.TrimSpace(hash)
+	if !s.m.Account.Suspended {
+		return hash
+	}
+	for _, lock := range []string{"*LOCKED*", "!!"} {
+		if h, ok := strings.CutPrefix(hash, lock); ok && h != "" {
+			return h
+		}
+	}
+	return hash
 }
 
 // isCronJob reports whether a crontab line is a job, not a variable.

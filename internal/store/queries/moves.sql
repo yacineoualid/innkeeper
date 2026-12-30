@@ -112,7 +112,7 @@ RETURNING move_id;
 -- Those that go on, and those that wait. Of a server that does not say that all sites are
 -- there, nothing is compared for a while. One whose data was still to come when the server
 -- looked at it last ("Restoring", internal/agent/held.go) may not even have its PHP yet.
-SELECT sqlc.embed(c), sqlc.embed(m), a.name AS project_name,
+SELECT sqlc.embed(c), sqlc.embed(m), a.name AS project_name, (a.suspended_at IS NOT NULL)::boolean AS suspended,
     (SELECT count(*) FROM sites s LEFT JOIN node_objects o ON o.node_id = m.node_id AND o.kind = 'site' AND o.object_id = s.id AND NOT o.deleted
         WHERE s.id = ANY (m.sites) AND s.removed_at IS NULL AND COALESCE(o.observed_generation < s.generation OR o.reason = 'Restoring', true))::integer AS sites_to_come
 FROM move_comparisons c

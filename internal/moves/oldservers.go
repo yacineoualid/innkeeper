@@ -513,7 +513,7 @@ func notes(a oldserver.Account, nameTaken bool, taken map[string]bool) []*movesv
 		add(know, "It belongs to the reseller %s.", a.Owner)
 	}
 	if a.Suspended {
-		add(know, "It is suspended, and will be so here.")
+		add(know, "It is suspended, and will be so here. If its customer may come back, let it go on there before you switch it over: until then, cPanel has other passwords for its databases.")
 	}
 	return out
 }

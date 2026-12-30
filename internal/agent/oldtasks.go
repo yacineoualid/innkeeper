@@ -216,6 +216,17 @@ func (o *oldTasks) run(ctx context.Context, q *agentv1.StartOldTaskRequest) ([]b
 func (o *oldTasks) pause(ctx context.Context, c oldserver.Runner, name string, at netip.Addr, q *agentv1.StartOldTaskRequest) error {
 	panel, last := o.old.panel, time.Duration(q.GetPause().GetSeconds())*time.Second
 	still := q.GetPause().GetStill()
+	closed, err := panel.Suspended(ctx, c, name)
+	if err != nil {
+		return err
+	}
+	if closed {
+		// Visitors read that it is suspended, whatever rules the account has, and nobody signs in.
+		if err := panel.StopJobs(ctx, c, name); err != nil {
+			return err
+		}
+		return o.awaitAnswers(ctx, q)
+	}
 	was := (still || len(q.GetHosts()) > 0) && o.paused(ctx, at, q.GetHosts()) == nil
 	if still && !was {
 		// Its sites are back already. The jobs have to be, too.
@@ -224,7 +235,7 @@ func (o *oldTasks) pause(ctx context.Context, c oldserver.Runner, name string, a
 	if err := panel.Pause(ctx, c, name, last); err != nil {
 		return err
 	}
-	err := o.wait(ctx, func() error { return o.paused(ctx, at, q.GetHosts()) })
+	err = o.wait(ctx, func() error { return o.paused(ctx, at, q.GetHosts()) })
 	if err == nil {
 		err = panel.StopJobs(ctx, c, name)
 	}
@@ -242,6 +253,11 @@ func (o *oldTasks) pause(ctx context.Context, c oldserver.Runner, name string, a
 		case <-time.After(o.settle):
 		}
 	}
+	return o.awaitAnswers(ctx, q)
+}
+
+// awaitAnswers waits until the sites that have to answer here do.
+func (o *oldTasks) awaitAnswers(ctx context.Context, q *agentv1.StartOldTaskRequest) error {
 	if len(q.GetPause().GetAnswer()) == 0 {
 		return nil
 	}
@@ -331,13 +347,26 @@ func (o *oldTasks) lead(ctx context.Context, c oldserver.Runner, name string, at
 	there := func(ctx context.Context) error {
 		return o.wait(ctx, func() error { return o.there(ctx, at, q.GetHosts()) })
 	}
-	if len(q.GetHosts()) > 0 {
+	here := oldserver.Here{Address: to, HTTPS: o.ports[0], HTTP: o.ports[1]}
+	closed, err := o.old.panel.Suspended(ctx, c, name)
+	if err != nil {
+		return nil, err
+	}
+	switch {
+	case len(q.GetHosts()) == 0:
+	case closed:
+		// cPanel shows its own page first. If the account goes on there one day, nobody may see the old site.
+		if out.Web, err = o.old.panel.LeadWeb(ctx, c, name, here, pauseAfter, nil); err != nil {
+			return nil, err
+		}
+		out.Problems = append(out.Problems, "The account is suspended on the old server, so whoever still comes there reads that, and is not led here.")
+	default:
 		// The project is open here by now. Whatever becomes of what follows, nobody may write
 		// over there any more.
 		if err := o.old.panel.Pause(ctx, c, name, pauseAfter); err != nil {
 			return nil, err
 		}
-		out.Web, err = o.old.panel.LeadWeb(ctx, c, name, oldserver.Here{Address: to, HTTPS: o.ports[0], HTTP: o.ports[1]}, pauseAfter, there)
+		out.Web, err = o.old.panel.LeadWeb(ctx, c, name, here, pauseAfter, there)
 		if err != nil {
 			if ctx.Err() != nil {
 				return nil, ctx.Err()

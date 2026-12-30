@@ -144,7 +144,7 @@ In [the shop](shop.md#what-people-see), they can say so when they order: **With 
 | **Jobs** | Commands with cPanel's paths of PHP are changed. What a job prints is in its journal, and is not sent by email |
 | **SSH keys** | They come along, but for those that may only do some things, as keys here cannot say that |
 | **FTP logins** | They become [FTP accounts](ftp.md) with their folders, also the account's own. Passwords come along if the old server kept them as SHA-512, SHA-256 or bcrypt. A login of a domain that stays behind gets the project's name, such as `web@anna`. **FTP has to be on**: the list says so if it is off. Programs need the new server's name, or one that leads to it |
-| **A suspended account** | becomes a [suspended](suspending.md) project |
+| **A suspended account** | becomes a [suspended](suspending.md) project. Passwords of its mailboxes and FTP accounts come along. Those of its databases do not: cPanel changes them for as long as the account is suspended, says its documentation. So let the account go on there before you make the archive, if its customer may come back |
 | **Old messages in another form** | A few servers keep mail as *mdbox*. Then the mailboxes come empty. [Fetch their mail](mail.md#mail-from-another-server) from the old server |
 | **Calendars, contacts and mailing lists** | There are none here. Save them in cPanel first |
 | **Resellers** | Their account comes along as one project. Their customers' accounts have archives of their own, or come [from the server](moving-a-server.md) |

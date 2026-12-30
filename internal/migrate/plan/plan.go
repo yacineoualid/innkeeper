@@ -570,12 +570,17 @@ func (p *maker) users() {
 		}
 		word, why := Comes, ""
 		note := func(s string) { word, why = Changes, strings.TrimSpace(why+" "+s) }
-		out.Verifier, out.Hash = p.password(*u)
+		if !p.m.Account.Suspended {
+			out.Verifier, out.Hash = p.password(*u)
+		}
 		if out.Name != n {
 			note(p.Renamed(database.MariaDB, n, out.Name, out.Verifier != "" || out.Hash != nil))
 		}
 		switch {
 		case out.Verifier != "":
+		case p.m.Account.Suspended:
+			// "The system changes all of the MySQL users' passwords", says cPanel's documentation.
+			note("As the account is suspended, cPanel has given it another password, so the one that the site knows is not there. It comes along once the account goes on there and what has changed is fetched. Otherwise give it a new one before the site is to run, and enter that in the settings.")
 		case out.Hash != nil:
 			note("Its password is looked for in the settings of the sites, as MariaDB cannot take it over. If it is not found, it gets a new one, and the report says which files name the user.")
 		default:

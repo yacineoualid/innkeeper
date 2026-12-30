@@ -50,7 +50,18 @@ func accountsThat(objects func(kind string) []*agentv1.DesiredObject, so func(*a
 }
 
 // rests reports whether nothing of an account is to run, for either reason.
-func rests(a *agentv1.AccountSpec) bool { return a.GetHeld() || a.GetSuspended() }
+func rests(a *agentv1.AccountSpec) bool { return restsFor(a) != "" }
+
+// restsFor is the reason, as whyResting says it; "" if the account may run.
+func restsFor(a *agentv1.AccountSpec) string {
+	switch {
+	case a.GetHeld():
+		return reasonHeld
+	case a.GetSuspended():
+		return reasonSuspended
+	}
+	return ""
+}
 
 // restingAccounts are those of the node of which nothing is to run.
 func restingAccounts(objects func(kind string) []*agentv1.DesiredObject) map[string]bool {
@@ -131,20 +142,21 @@ func (a *accounts) useRequeue(requeue func(kind, id string)) {
 	}
 }
 
-// setResting notes whether an account rests, and reports whether that is new.
-func (a *accounts) setResting(acct string, now bool) (changed bool) {
+// setResting notes for which reason an account rests, "" for one that does not, and reports whether that is
+// new. The reason matters as well: what is set up for it says what it waits for.
+func (a *accounts) setResting(acct, why string) (changed bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	was := a.resting[acct]
 	if a.resting == nil {
-		a.resting = map[string]bool{}
+		a.resting = map[string]string{}
 	}
-	if now {
-		a.resting[acct] = true
+	if why != "" {
+		a.resting[acct] = why
 	} else {
 		delete(a.resting, acct)
 	}
-	return was != now
+	return was != why
 }
 
 // endAll ends everything that runs as an account, which is removed or was suspended:

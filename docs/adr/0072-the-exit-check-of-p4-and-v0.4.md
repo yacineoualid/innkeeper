@@ -74,9 +74,10 @@ We cannot do that ourselves. We may not run either program, and the data of host
 
 1. This design.
 2. The year after the move.
-3. A host with both halves, and the check on both systems.
-4. The report without names.
-5. The guide, and what `v0.4` is: alpha and beta, the status, the plans.
+3. *(added while building)* What two hundred accounts showed: accounts that the server has not made yet, and suspended ones.
+4. A host with both halves, and the check on both systems.
+5. The report without names.
+6. The guide, and what `v0.4` is: alpha and beta, the status, the plans.
 
 ## Not in this slice
 

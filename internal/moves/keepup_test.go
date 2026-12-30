@@ -306,6 +306,8 @@ func TestKeepUpSettings(t *testing.T) {
 	b.is("records", records, `blog A 198.51.100.2, here A 203.0.113.7, new MX 10 mx.else.example.`)
 	b.is("versions of PHP", `SELECT string_agg(php_version, ' ' ORDER BY name) FROM sites`, "8.3 8.4") // one was changed here, too
 	b.is("suspended", `SELECT kind || ' ' || reason FROM suspensions`, "staff The account was suspended on the server that it comes from.")
+	const password = `SELECT verifier FROM database_users WHERE name = 'anna_shop'`
+	b.is("a password that cPanel has changed meanwhile", password, cpmovetest.HashMySQL("secret"))
 
 	// It goes on there, and then is suspended here for another reason, which is ours.
 	a.Suspended = false
@@ -314,4 +316,26 @@ func TestKeepUpSettings(t *testing.T) {
 		t.Errorf("%q", got)
 	}
 	b.is("suspended", `SELECT count(*)::text FROM suspensions`, "0")
+}
+
+// An account that came suspended has none of its databases' passwords. They come once it goes on there.
+func TestKeepUpAfterSuspension(t *testing.T) {
+	a := busy()
+	a.Suspended = true
+	b, s, id := newOldBed(t, a)
+	b.confirmed(s, id)
+	b.old.results["anna"] = &agentv1.MoveResult{Files: 3}
+	move := b.here(s, id, "anna")[0]
+	const password = `SELECT verifier FROM database_users WHERE name = 'anna_shop'`
+	if got := b.text(password); got == cpmovetest.HashMySQL("secret") || got == "" {
+		t.Errorf("at first: %q", got)
+	}
+	a.Suspended = false
+	b.old.accounts["anna"] = a
+	got := b.fetched(s, id, move)
+	slices.Sort(got)
+	if want := []string{"changed anna_shop: It has another password there, and has it here, too.", "changed suspended: The account goes on there, and so does the project."}; !slices.Equal(got, want) {
+		t.Errorf("%q", got)
+	}
+	b.is("then", password, cpmovetest.HashMySQL("secret"))
 }

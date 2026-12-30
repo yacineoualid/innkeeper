@@ -30,6 +30,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/agent/dump"
 	"github.com/yacineoualid/innkeeper/internal/agent/mailserver"
 	"github.com/yacineoualid/innkeeper/internal/agent/podman"
+	"github.com/yacineoualid/innkeeper/internal/hosting/account"
 	"github.com/yacineoualid/innkeeper/internal/hosting/database"
 	"github.com/yacineoualid/innkeeper/internal/hosting/process"
 )
@@ -511,6 +512,15 @@ func overlap(a, b string) bool {
 	return a == b || a == "" || b == "" || strings.HasPrefix(a, b+"/") || strings.HasPrefix(b, a+"/")
 }
 
+const notMade = "the server has not made the project yet"
+
+// made reports whether a project has its home. The control plane knows of one before the agent has come to it: with a
+// hundred new ones, or while the server installs something for the first of them, that takes minutes.
+func (r *restores) made(acct string) bool {
+	fi, err := os.Lstat(filepath.Join(r.sites.root, account.Home(acct)))
+	return err == nil && fi.IsDir()
+}
+
 func (r *restores) start(q *agentv1.StartRestoreRequest) *agentv1.AgentResponse {
 	acct := q.GetSource().GetAccount()
 	if u, err := uuid.Parse(q.GetId()); err != nil || u.String() != q.GetId() {
@@ -547,6 +557,9 @@ func (r *restores) start(q *agentv1.StartRestoreRequest) *agentv1.AgentResponse 
 	}
 	if r.backups.goesOnLocked(acct) {
 		return refusal(agentv1.AgentError_CODE_BUSY, "the project is being backed up")
+	}
+	if st.Whole && !r.made(acct) {
+		return refusal(agentv1.AgentError_CODE_BUSY, notMade)
 	}
 	if r.moving != nil && r.moving(acct) {
 		return refusal(agentv1.AgentError_CODE_BUSY, "the project is being moved here")

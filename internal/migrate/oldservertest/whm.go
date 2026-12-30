@@ -284,8 +284,8 @@ func (p *program) exim(args []string) error {
 func (p *program) rebuild() error {
 	var web Web
 	var sites []site
-	proxies := map[string]string{}
-	if err := errors.Join(p.read("web.json", &web), p.read("sites.json", &sites), p.read("proxies.json", &proxies)); err != nil {
+	proxies, suspended := map[string]string{}, []string{}
+	if err := errors.Join(p.read("web.json", &web), p.read("sites.json", &sites), p.read("proxies.json", &proxies), p.read("suspended.json", &suspended)); err != nil {
 		return err
 	}
 	if web.Program == "" {
@@ -301,6 +301,11 @@ func (p *program) rebuild() error {
 		}
 	}
 	line("ScriptSock %q\nTypesConfig /etc/mime.types\nDirectoryIndex index.php index.html\nLogFormat \"%%h %%{Host}i %%r %%>s %%{User-agent}i\" short\nCustomLog %q short\n<Directory />\nRequire all granted\nAllowOverride None\n</Directory>", filepath.Join(conf, "cgisock"), filepath.Join(conf, "access.log"))
+	// The page for suspended accounts, to which cPanel leads all of their visitors.
+	page := filepath.Join(conf, "suspendedpage.html")
+	if err := errors.Join(os.MkdirAll(conf, 0o755), os.WriteFile(page, []byte("<title>Account Suspended</title><h1>This Account has been suspended.</h1>\n"), 0o644)); err != nil { //nolint:gosec // as above
+		return err
+	}
 	for _, s := range sites {
 		for _, tls := range []bool{false, true} {
 			listen, kind := web.HTTP, "std"
@@ -315,6 +320,10 @@ func (p *program) rebuild() error {
 				line("SSLEngine on\nSSLCertificateFile %q", p.file("certificates/"+s.Domain+".pem"))
 			}
 			line("%s", strings.NewReplacer("USER", s.User, "DOMAIN", s.Domain, "ROOT", filepath.Join(p.root, s.Root)).Replace(web.More))
+			if slices.Contains(suspended, s.User) {
+				line("Alias /cgi-sys/suspendedpage.cgi %q\nRedirectMatch ^/(?!cgi-sys/) /cgi-sys/suspendedpage.cgi\n</VirtualHost>", page)
+				continue
+			}
 			if to := proxies[s.User]; to != "" && !web.NoProxy {
 				at := "http://" + net.JoinHostPort(to, strconv.Itoa(cmp.Or(web.PlainPort, 80)))
 				if tls {
@@ -359,8 +368,11 @@ func (p *program) restart(graceful bool) error {
 func (w *World) plantWeb() error {
 	p := &program{dir: w.at(answers), root: w.Dir}
 	var sites []site
-	errs := []error{}
+	errs, suspended := []error{}, []string{}
 	for _, a := range w.Accounts {
+		if a.Suspended {
+			suspended = append(suspended, a.User)
+		}
 		add := func(domain, root string, more ...string) {
 			names := append([]string{"www." + domain}, more...)
 			sites = append(sites, site{User: a.User, Domain: domain, Names: names, Root: Home(a) + "/" + root})
@@ -380,7 +392,7 @@ func (w *World) plantWeb() error {
 			}
 		}
 	}
-	return errors.Join(append(errs, p.write("sites.json", sites), p.write("web.json", w.Web))...)
+	return errors.Join(append(errs, p.write("sites.json", sites), p.write("suspended.json", suspended), p.write("web.json", w.Web))...)
 }
 
 func (w *World) ip(a cpmovetest.Account) string {

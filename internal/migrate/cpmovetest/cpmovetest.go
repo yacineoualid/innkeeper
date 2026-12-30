@@ -67,6 +67,8 @@ type Account struct {
 	Jobs      []string
 	FTP       []string // the part before the domain; each has the folder public_html/NAME
 	SSHKeys   []string
+	// Suspended says that nobody signs in to anything of it, as "What Happens When You Suspend an Account" of
+	// cPanel's documentation has it.
 	Suspended bool
 	// Home is where the home was; empty for /home/USER.
 	Home string
@@ -212,9 +214,13 @@ func (a Account) contents() map[string]string {
 	if len(a.Jobs) > 0 {
 		f["cron/"+a.User] = "MAILTO=\"\"\nSHELL=\"/usr/local/cpanel/bin/jailshell\"\n" + strings.Join(a.Jobs, "\n") + "\n"
 	}
-	ftp := fmt.Sprintf("%s:%s:1001:1001::%s:/bin/ftpsh\n%[1]s_logs:%[2]s:1001:1001::/etc/apache2/logs/domlogs/%[1]s:/bin/ftpsh\n", a.User, passwordHash, a.home())
+	hash := passwordHash
+	if a.Suspended {
+		hash = "!!" + hash
+	}
+	ftp := fmt.Sprintf("%s:%s:1001:1001::%s:/bin/ftpsh\n%[1]s_logs:%[2]s:1001:1001::/etc/apache2/logs/domlogs/%[1]s:/bin/ftpsh\n", a.User, hash, a.home())
 	for _, n := range a.FTP {
-		ftp += fmt.Sprintf("%s@%s:%s:1001:1001:%s:%s/public_html/%[1]s:/bin/ftpsh\n", n, a.Domain, passwordHash, a.User, a.home())
+		ftp += fmt.Sprintf("%s@%s:%s:1001:1001:%s:%s/public_html/%[1]s:/bin/ftpsh\n", n, a.Domain, hash, a.User, a.home())
 	}
 	f["proftpdpasswd"] = ftp
 	if len(a.SSHKeys) > 0 {
@@ -386,10 +392,14 @@ func (a Account) Message(box string, n int) string {
 
 func (a Account) mail(f map[string]string) {
 	var passwd, shadow, quota string
+	hash := passwordHash
+	if a.Suspended {
+		hash = "*LOCKED*" + hash
+	}
 	for _, m := range a.Mailboxes {
 		box := "homedir/mail/" + a.Domain + "/" + m.Name
 		passwd += fmt.Sprintf("%s:x:1001:1001::%s/mail/%s/%[1]s:%[2]s\n", m.Name, a.home(), a.Domain)
-		shadow += m.Name + ":" + passwordHash + ":19000::::::\n"
+		shadow += m.Name + ":" + hash + ":19000::::::\n"
 		if m.Quota > 0 {
 			quota += fmt.Sprintf("%s:%d\n", m.Name, m.Quota)
 		}
@@ -430,6 +440,9 @@ func (a Account) mail(f map[string]string) {
 func (a Account) databases(f map[string]string) {
 	sql := ""
 	add := func(user, password string, dbs ...string) {
+		if a.Suspended {
+			password = "nobody knows what it is meanwhile"
+		}
 		if a.MySQL8 {
 			hash := mysqlpass.Make(password, "a'b\\c\n345678901234\x7f6")
 			sql += fmt.Sprintf("CREATE USER '%s'@'localhost' IDENTIFIED WITH 'caching_sha2_password' AS '%s';\n", user,

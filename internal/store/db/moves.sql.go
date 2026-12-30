@@ -680,7 +680,7 @@ func (q *Queries) MoveOfProject(ctx context.Context, accountID *uuid.UUID) (Move
 }
 
 const openComparisons = `-- name: OpenComparisons :many
-SELECT c.move_id, c.state, c.problem, c.attempt, c.tries, c.asked_at, c.sites, c.sites_done, c.created_at, c.word, c.result, c.ended_at, c.accepted_at, c.accepted_by, m.id, m.node_id, m.arrival, m.state, m.problem, m.attempt, m.asked_at, m.at, m.bytes_read, m.bytes, m.account_name, m.domain, m.manifest, m.contents_sealed, m.order_sealed, m.choices, m.lines, m.result, m.account_id, m.sites, m.jobs, m.created_by, m.created_at, m.started_at, m.ended_at, m.live_at, m.old_server_id, m.old_user, m.by_itself, m.again, m.again_result, m.turn_at, m.fetched_at, m.had_sealed, m.changes, m.brought_id, m.into_id, m.giving_up, m.had_domain, a.name AS project_name,
+SELECT c.move_id, c.state, c.problem, c.attempt, c.tries, c.asked_at, c.sites, c.sites_done, c.created_at, c.word, c.result, c.ended_at, c.accepted_at, c.accepted_by, m.id, m.node_id, m.arrival, m.state, m.problem, m.attempt, m.asked_at, m.at, m.bytes_read, m.bytes, m.account_name, m.domain, m.manifest, m.contents_sealed, m.order_sealed, m.choices, m.lines, m.result, m.account_id, m.sites, m.jobs, m.created_by, m.created_at, m.started_at, m.ended_at, m.live_at, m.old_server_id, m.old_user, m.by_itself, m.again, m.again_result, m.turn_at, m.fetched_at, m.had_sealed, m.changes, m.brought_id, m.into_id, m.giving_up, m.had_domain, a.name AS project_name, (a.suspended_at IS NOT NULL)::boolean AS suspended,
     (SELECT count(*) FROM sites s LEFT JOIN node_objects o ON o.node_id = m.node_id AND o.kind = 'site' AND o.object_id = s.id AND NOT o.deleted
         WHERE s.id = ANY (m.sites) AND s.removed_at IS NULL AND COALESCE(o.observed_generation < s.generation OR o.reason = 'Restoring', true))::integer AS sites_to_come
 FROM move_comparisons c
@@ -694,6 +694,7 @@ type OpenComparisonsRow struct {
 	MoveComparison MoveComparison
 	Move           Move
 	ProjectName    string
+	Suspended      bool
 	SitesToCome    int32
 }
 
@@ -764,6 +765,7 @@ func (q *Queries) OpenComparisons(ctx context.Context) ([]OpenComparisonsRow, er
 			&i.Move.GivingUp,
 			&i.Move.HadDomain,
 			&i.ProjectName,
+			&i.Suspended,
 			&i.SitesToCome,
 		); err != nil {
 			return nil, err

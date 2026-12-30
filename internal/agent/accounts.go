@@ -142,8 +142,8 @@ type accounts struct {
 
 	mu sync.Mutex
 	// resting are the accounts of which nothing ran when they were last
-	// looked at (held.go).
-	resting map[string]bool
+	// looked at (held.go), and why.
+	resting map[string]string
 	// shares are the limits of each account that others than its slice need, as
 	// they were when it was last applied.
 	shares map[string]accountShare
@@ -347,7 +347,7 @@ func (a *accounts) apply(ctx context.Context, obj *agentv1.DesiredObject) Result
 		return *bad
 	}
 	// Of a project that is held from the beginning, nothing runs yet.
-	news := a.setResting(spec.GetName(), rests(spec))
+	news := a.setResting(spec.GetName(), restsFor(spec))
 	stops := news && spec.GetSuspended()
 	if stops || news && !rests(spec) {
 		defer a.lookAgain(spec.GetName())
@@ -429,7 +429,7 @@ func (a *accounts) apply(ctx context.Context, obj *agentv1.DesiredObject) Result
 	}
 	if stops {
 		if reason, err := a.endAll(ctx, name, id); err != nil {
-			a.setResting(name, false) // it is tried again
+			a.setResting(name, "") // it is tried again
 			return failed(reason, "the project is suspended, and something of it still runs: "+err.Error())
 		}
 	}

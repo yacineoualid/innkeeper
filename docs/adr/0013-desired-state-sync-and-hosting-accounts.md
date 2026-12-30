@@ -55,7 +55,7 @@ This ADR fixes how desired state is stored per node, how it reaches the agent, h
 
 5. **The agent**
    - It keeps desired state in `desired.json` in its state directory (mode 0600, replaced atomically): the revision, the objects, and whether a reset is under way. It keeps reconciling from this file while the control plane is unreachable (ADR-0003 §5).
-   - One reconciler per kind. Objects are reconciled one at a time: when they change, at start, and every 10 minutes, to repair drift. An object of a kind the agent does not know is reported **failed** (`UnknownKind`).
+   - One reconciler per kind. Objects are reconciled one at a time: when they change, at start, and every 10 minutes, to repair drift. *(Added with the [exit check of P4](0072-the-exit-check-of-p4-and-v0.4.md): with 300 projects, that round took more than two minutes, and a new site waited for its end. What is new goes first now, and one in eight turns is the round's, so that it ends. During it, a reconciler that sets something up for all its objects at once, such as Apache for all sites, believes for half a minute what it has just seen.)* An object of a kind the agent does not know is reported **failed** (`UnknownKind`).
    - The **account reconciler**:
      - checks the name and the UID range again before using them;
      - creates the group and the user with `groupadd` and `useradd`, with fixed IDs, and fixes drift with `usermod`. The shadow tools handle locking, the shadow files and SELinux labels, which writing `/etc/passwd` directly would not;

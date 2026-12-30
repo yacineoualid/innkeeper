@@ -227,6 +227,80 @@ func TestOldTasksLeadNowhere(t *testing.T) {
 	}
 }
 
+// The sites of a suspended account are closed over there already, and cPanel shows its own page, whatever we say. Once
+// the account goes on there, nobody may get to the old site.
+func TestOldTasksSuspended(t *testing.T) {
+	b := newTaskBed(t, oldservertest.Web{})
+	b.o.patience = time.Second
+	is := func(suspended bool) {
+		t.Helper()
+		b.w.Accounts[0].Suspended = suspended
+		if err := b.w.Plant(); err != nil {
+			t.Fatal(err)
+		}
+		b.w.StartWeb(t)
+	}
+	awaits := func(what string) {
+		t.Helper()
+		if err := b.o.wait(t.Context(), func() error {
+			if !strings.Contains(b.sees(), what) {
+				return context.DeadlineExceeded
+			}
+			return nil
+		}); err != nil {
+			t.Fatalf("visitors see %s, not %q", b.sees(), what)
+		}
+	}
+	cron := filepath.Join(b.w.Dir, "var/spool/cron/anna")
+	if err := errors.Join(os.MkdirAll(filepath.Dir(cron), 0o755), os.WriteFile(cron, []byte("* * * * * x\n"), 0o600)); err != nil { //nolint:gosec // a test's own
+		t.Fatal(err)
+	}
+	is(true)
+	awaits("suspended")
+	rules := func() int {
+		all, _ := filepath.Glob(filepath.Join(b.w.Dir, "etc/apache2/conf.d/userdata/*/2_4/*/*"))
+		return len(all)
+	}
+	for _, still := range []bool{false, true} {
+		q := pauseOf(time.Hour)
+		q.GetPause().Still = still
+		if got := b.do(q); got.GetProblem() != "" || rules() != 0 {
+			t.Fatalf("%q, %d rules", got.GetProblem(), rules())
+		}
+	}
+	if c, _ := os.ReadFile(cron); string(c) != "#innkeeper# * * * * * x\n" { //nolint:gosec // as above
+		t.Errorf("its jobs: %q", c)
+	}
+	b.broken = "example.net"
+	q := pauseOf(time.Hour)
+	q.GetPause().Answer = []string{"example.net"}
+	if got := b.do(q); got.GetProblem() != "example.net has an error on this server: it answers with 502." {
+		t.Errorf("%q", got.GetProblem())
+	}
+	var led oldserver.Led
+	got := b.do(leadOf("example.com"))
+	if err := unpacked(got.GetResult(), &led); err != nil || got.GetProblem() != "" || led.Web != oldserver.LedByRules || len(led.Mail) != 1 || len(led.Problems) != 1 || !strings.Contains(led.Problems[0], "suspended") {
+		t.Fatalf("%v %v %+v", got.GetProblem(), err, led)
+	}
+	awaits("suspended")
+	is(false)
+	awaits("the new server")
+	if got := b.do(&agentv1.StartOldTaskRequest{Task: &agentv1.StartOldTaskRequest_Free{Free: &agentv1.FreeOldAccount{Led: got.GetResult()}}}); got.GetProblem() != "" || rules() != 0 {
+		t.Errorf("%q, %d rules", got.GetProblem(), rules())
+	}
+	awaits("<h1>example.com</h1>")
+
+	b.w.Accounts[0].User = "bert"
+	if err := b.w.Plant(); err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []*agentv1.StartOldTaskRequest{pauseOf(time.Hour), leadOf("example.com")} {
+		if got := b.do(q); got.GetProblem() != "the old server has no account anna any more." {
+			t.Errorf("%q", got.GetProblem())
+		}
+	}
+}
+
 // A pause that does not hold is taken back at once.
 func TestOldTasksPauseFails(t *testing.T) {
 	b := newTaskBed(t, oldservertest.Web{})
