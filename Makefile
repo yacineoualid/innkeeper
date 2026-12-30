@@ -118,6 +118,14 @@ web: ## Build the web app into web/app/dist/
 storybook: ## Run Storybook, the component catalogue, on 127.0.0.1:6006
 	cd web && $(PNPM) --filter @innkeeper/ui storybook
 
+.PHONY: show
+show: ## Run the show house, all pages with made-up answers, on 127.0.0.1:5175 (docs/testing.md)
+	cd web && $(PNPM) --filter @innkeeper/app show-house
+
+.PHONY: show-check
+show-check: ## Check every page of the show house in a browser, and count what people have to do
+	cd web && $(PNPM) --filter @innkeeper/app build-show-house && $(PNPM) --filter @innkeeper/e2e show-house
+
 .PHONY: storybook-build
 storybook-build: ## Build Storybook as static files into web/packages/ui/dist/storybook/
 	cd web && $(PNPM) --filter @innkeeper/ui build-storybook

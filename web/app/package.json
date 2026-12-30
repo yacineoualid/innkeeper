@@ -9,6 +9,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "show-house": "vite --config vite.show.config.ts --host 127.0.0.1 --port 5175",
+    "build-show-house": "vite build --config vite.show.config.ts",
     "typecheck": "tsc -p .",
     "test": "vitest run"
   },

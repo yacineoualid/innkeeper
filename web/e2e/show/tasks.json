@@ -1,0 +1,52 @@
+{
+  "Put a new WordPress site online": {
+    "clicks": 4,
+    "fields": 3,
+    "pages": 2
+  },
+  "Add a mailbox": {
+    "clicks": 5,
+    "fields": 1,
+    "pages": 2
+  },
+  "Bring back yesterday's version of a site": {
+    "clicks": 9,
+    "fields": 0,
+    "pages": 2
+  },
+  "Pay with another card": {
+    "clicks": 2,
+    "fields": 0,
+    "pages": 2
+  },
+  "Go to the editor of a site": {
+    "clicks": 3,
+    "fields": 0,
+    "pages": 2
+  },
+  "Ask for help": {
+    "clicks": 3,
+    "fields": 2,
+    "pages": 2
+  },
+  "Answer whoever waits longest": {
+    "clicks": 3,
+    "fields": 1,
+    "pages": 2
+  },
+  "Accept an order that waits": {
+    "clicks": 3,
+    "fields": 0,
+    "pages": 2
+  },
+  "Find whose domain it is, and open their project": {
+    "clicks": 2,
+    "fields": 1,
+    "pages": 2
+  },
+  "Take in a new customer with a project": {
+    "clicks": 4,
+    "fields": 3,
+    "pages": 2
+  }
+}

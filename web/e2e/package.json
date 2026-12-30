@@ -11,6 +11,7 @@
     "host": "playwright test host",
     "sale": "playwright test sale",
     "move": "playwright test moving",
+    "show-house": "playwright test --config playwright.show.config.ts",
     "typecheck": "tsc -p ."
   },
   "devDependencies": {
