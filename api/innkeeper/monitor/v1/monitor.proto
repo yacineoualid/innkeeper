@@ -57,6 +57,22 @@ service MonitorService {
   rpc SetSiteWatched(SetSiteWatchedRequest) returns (SetSiteWatchedResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
   }
+  // ListPageViews returns how often somebody opened a page of each of a project's sites in the last 14 days
+  // (ADR-0077).
+  rpc ListPageViews(ListPageViewsRequest) returns (ListPageViewsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
+  // GetPageViews returns how often somebody opened a page of a site, by day, week or month. Days are those
+  // of the host's time zone.
+  rpc GetPageViews(GetPageViewsRequest) returns (GetPageViewsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+    option (innkeeper.options.v1.program) = {
+      area: "sites"
+      get: "/sites/{site_id}/page-views"
+    };
+  }
   // GetSiteTraffic returns a site's requests over some time.
   rpc GetSiteTraffic(GetSiteTrafficRequest) returns (GetSiteTrafficResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
@@ -274,6 +290,58 @@ message GetSiteTrafficResponse {
   // Oldest first. A step without visitors has a point with zeros, unless the
   // server was not measured.
   repeated SitePoint points = 2;
+}
+
+message ListPageViewsRequest {
+  string account_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
+}
+
+message ListPageViewsResponse {
+  // A site that is not here had none.
+  repeated SitePageViews sites = 1;
+}
+
+// SitePageViews is how often somebody opened a page of a site.
+message SitePageViews {
+  string site_id = 1;
+  // In steps of 24 hours that end now, the oldest first: the last one is the last 24 hours. There are
+  // always 14.
+  repeated uint64 days = 2;
+}
+
+// PageViewSpan is how far back to look, and in which steps.
+enum PageViewSpan {
+  PAGE_VIEW_SPAN_UNSPECIFIED = 0;
+  // 14 days.
+  PAGE_VIEW_SPAN_DAYS = 1;
+  // 13 weeks, which begin on Monday.
+  PAGE_VIEW_SPAN_WEEKS = 2;
+  // 12 months.
+  PAGE_VIEW_SPAN_MONTHS = 3;
+}
+
+message GetPageViewsRequest {
+  string site_id = 1 [(innkeeper.options.v1.names) = NAMES_SITE];
+  // 14 days if not set.
+  PageViewSpan span = 2;
+}
+
+message GetPageViewsResponse {
+  // Oldest first, and each of them, also those without any. The last one is not over yet.
+  repeated PageViewStep steps = 1;
+  uint64 total = 2;
+  // How many more there were than in as many days before, or fewer if it is below 0. Today is in neither, as
+  // it is not over. Not set if they were not counted all that time.
+  optional int64 more = 3;
+  // The day since which they are counted, such as 2026-12-31; empty if there was none yet.
+  string counted_since = 4;
+}
+
+// PageViewStep is a day, a week or a month.
+message PageViewStep {
+  // Its first day, such as 2026-12-18.
+  string from = 1;
+  uint64 views = 2;
 }
 
 // SitePoint is what a site's visitors got in one step.

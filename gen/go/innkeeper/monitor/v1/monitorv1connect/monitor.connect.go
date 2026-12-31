@@ -43,6 +43,12 @@ const (
 	// MonitorServiceSetSiteWatchedProcedure is the procedure name of the MonitorService's
 	// SetSiteWatched RPC.
 	MonitorServiceSetSiteWatchedProcedure = "/innkeeper.monitor.v1.MonitorService/SetSiteWatched"
+	// MonitorServiceListPageViewsProcedure is the procedure name of the MonitorService's ListPageViews
+	// RPC.
+	MonitorServiceListPageViewsProcedure = "/innkeeper.monitor.v1.MonitorService/ListPageViews"
+	// MonitorServiceGetPageViewsProcedure is the procedure name of the MonitorService's GetPageViews
+	// RPC.
+	MonitorServiceGetPageViewsProcedure = "/innkeeper.monitor.v1.MonitorService/GetPageViews"
 	// MonitorServiceGetSiteTrafficProcedure is the procedure name of the MonitorService's
 	// GetSiteTraffic RPC.
 	MonitorServiceGetSiteTrafficProcedure = "/innkeeper.monitor.v1.MonitorService/GetSiteTraffic"
@@ -96,6 +102,22 @@ var (
 			Procedure:  MonitorServiceSetSiteWatchedProcedure,
 		}
 	})
+	monitorServiceListPageViewsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_monitor_v1_monitor_proto.Services().ByName("MonitorService").Methods().ByName("ListPageViews"),
+			Procedure:        MonitorServiceListPageViewsProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
+	monitorServiceGetPageViewsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_monitor_v1_monitor_proto.Services().ByName("MonitorService").Methods().ByName("GetPageViews"),
+			Procedure:        MonitorServiceGetPageViewsProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
 	monitorServiceGetSiteTrafficSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType:       connect.StreamTypeUnary,
@@ -124,6 +146,12 @@ type MonitorServiceClient interface {
 	ForecastDisk(context.Context, *v1.ForecastDiskRequest) (*v1.ForecastDiskResponse, error)
 	// SetSiteWatched turns the checks of a site off, or on again.
 	SetSiteWatched(context.Context, *v1.SetSiteWatchedRequest) (*v1.SetSiteWatchedResponse, error)
+	// ListPageViews returns how often somebody opened a page of each of a project's sites in the last 14 days
+	// (ADR-0077).
+	ListPageViews(context.Context, *v1.ListPageViewsRequest) (*v1.ListPageViewsResponse, error)
+	// GetPageViews returns how often somebody opened a page of a site, by day, week or month. Days are those
+	// of the host's time zone.
+	GetPageViews(context.Context, *v1.GetPageViewsRequest) (*v1.GetPageViewsResponse, error)
 	// GetSiteTraffic returns a site's requests over some time.
 	GetSiteTraffic(context.Context, *v1.GetSiteTrafficRequest) (*v1.GetSiteTrafficResponse, error)
 }
@@ -152,6 +180,12 @@ type MonitorServiceHandler interface {
 	ForecastDisk(context.Context, *v1.ForecastDiskRequest) (*v1.ForecastDiskResponse, error)
 	// SetSiteWatched turns the checks of a site off, or on again.
 	SetSiteWatched(context.Context, *v1.SetSiteWatchedRequest) (*v1.SetSiteWatchedResponse, error)
+	// ListPageViews returns how often somebody opened a page of each of a project's sites in the last 14 days
+	// (ADR-0077).
+	ListPageViews(context.Context, *v1.ListPageViewsRequest) (*v1.ListPageViewsResponse, error)
+	// GetPageViews returns how often somebody opened a page of a site, by day, week or month. Days are those
+	// of the host's time zone.
+	GetPageViews(context.Context, *v1.GetPageViewsRequest) (*v1.GetPageViewsResponse, error)
 	// GetSiteTraffic returns a site's requests over some time.
 	GetSiteTraffic(context.Context, *v1.GetSiteTrafficRequest) (*v1.GetSiteTrafficResponse, error)
 }
@@ -167,6 +201,8 @@ func RegisterMonitorServiceHandler(server *connect.Server, svc MonitorServiceHan
 		connect.Method{Spec: monitorServiceListAlertsSpec(), Handler: adapter.listAlerts},
 		connect.Method{Spec: monitorServiceForecastDiskSpec(), Handler: adapter.forecastDisk},
 		connect.Method{Spec: monitorServiceSetSiteWatchedSpec(), Handler: adapter.setSiteWatched},
+		connect.Method{Spec: monitorServiceListPageViewsSpec(), Handler: adapter.listPageViews},
+		connect.Method{Spec: monitorServiceGetPageViewsSpec(), Handler: adapter.getPageViews},
 		connect.Method{Spec: monitorServiceGetSiteTrafficSpec(), Handler: adapter.getSiteTraffic},
 	)
 }
@@ -196,6 +232,14 @@ func (UnimplementedMonitorServiceHandler) ForecastDisk(context.Context, *v1.Fore
 
 func (UnimplementedMonitorServiceHandler) SetSiteWatched(context.Context, *v1.SetSiteWatchedRequest) (*v1.SetSiteWatchedResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.monitor.v1.MonitorService.SetSiteWatched is not implemented")
+}
+
+func (UnimplementedMonitorServiceHandler) ListPageViews(context.Context, *v1.ListPageViewsRequest) (*v1.ListPageViewsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.monitor.v1.MonitorService.ListPageViews is not implemented")
+}
+
+func (UnimplementedMonitorServiceHandler) GetPageViews(context.Context, *v1.GetPageViewsRequest) (*v1.GetPageViewsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.monitor.v1.MonitorService.GetPageViews is not implemented")
 }
 
 func (UnimplementedMonitorServiceHandler) GetSiteTraffic(context.Context, *v1.GetSiteTrafficRequest) (*v1.GetSiteTrafficResponse, error) {
@@ -249,6 +293,22 @@ func (c *monitorServiceClient) ForecastDisk(ctx context.Context, req *v1.Forecas
 func (c *monitorServiceClient) SetSiteWatched(ctx context.Context, req *v1.SetSiteWatchedRequest) (*v1.SetSiteWatchedResponse, error) {
 	var res v1.SetSiteWatchedResponse
 	if err := c.client.CallUnary(ctx, monitorServiceSetSiteWatchedSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *monitorServiceClient) ListPageViews(ctx context.Context, req *v1.ListPageViewsRequest) (*v1.ListPageViewsResponse, error) {
+	var res v1.ListPageViewsResponse
+	if err := c.client.CallUnary(ctx, monitorServiceListPageViewsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *monitorServiceClient) GetPageViews(ctx context.Context, req *v1.GetPageViewsRequest) (*v1.GetPageViewsResponse, error) {
+	var res v1.GetPageViewsResponse
+	if err := c.client.CallUnary(ctx, monitorServiceGetPageViewsSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -330,6 +390,30 @@ func (h monitorServiceHandler) setSiteWatched(ctx context.Context, _ connect.Spe
 		return err
 	}
 	res, err := h.svc.SetSiteWatched(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h monitorServiceHandler) listPageViews(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListPageViewsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListPageViews(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h monitorServiceHandler) getPageViews(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetPageViewsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetPageViews(ctx, &req)
 	if err != nil {
 		return err
 	}

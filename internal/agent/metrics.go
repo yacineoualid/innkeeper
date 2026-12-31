@@ -250,7 +250,7 @@ func (m *metrics) requests(ctx context.Context) ([]*agentv1.SiteSample, map[stri
 		if t := sum[id]; t.Requests() > 0 {
 			out = append(out, &agentv1.SiteSample{
 				SiteId: id, Answered: t.Answers[edgeapi.AnswerOK], Redirected: t.Answers[edgeapi.AnswerElsewhere],
-				Refused: t.Answers[edgeapi.AnswerRefused], Failed: t.Answers[edgeapi.AnswerFailed], SentBytes: t.Bytes, Times: t.Times[:], Kept: t.Kept, Led: t.Led,
+				Refused: t.Answers[edgeapi.AnswerRefused], Failed: t.Answers[edgeapi.AnswerFailed], SentBytes: t.Bytes, Times: t.Times[:], Kept: t.Kept, Led: t.Led, Views: t.Views,
 			})
 		}
 	}

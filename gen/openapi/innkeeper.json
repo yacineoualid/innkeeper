@@ -9388,6 +9388,88 @@
     }
    }
   },
+  "/sites/{siteId}/page-views": {
+   "get": {
+    "operationId": "getPageViews",
+    "tags": [
+     "Sites"
+    ],
+    "summary": "Returns how often somebody opened a page of a site, by day, week or month",
+    "description": "Days are those of the host's time zone.",
+    "x-innkeeper-needs": {
+     "area": "sites",
+     "level": "see",
+     "for": [
+      "host",
+      "reseller",
+      "customer",
+      "project"
+     ]
+    },
+    "parameters": [
+     {
+      "name": "siteId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "span",
+      "in": "query",
+      "description": "14 days if not set.",
+      "schema": {
+       "$ref": "#/components/schemas/PageViewSpan"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "countedSince": {
+           "type": "string",
+           "description": "The day since which they are counted, such as 2026-12-31; empty if there was none yet."
+          },
+          "more": {
+           "type": "string",
+           "format": "int64",
+           "description": "How many more there were than in as many days before, or fewer if it is below 0. Today is in neither, as it is not over. Not set if they were not counted all that time."
+          },
+          "steps": {
+           "type": "array",
+           "description": "Oldest first, and each of them, also those without any. The last one is not over yet.",
+           "items": {
+            "$ref": "#/components/schemas/PageViewStep"
+           }
+          },
+          "total": {
+           "type": "string",
+           "format": "int64"
+          }
+         }
+        }
+       }
+      },
+      "description": "It was done."
+     },
+     "default": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      },
+      "description": "It was not done."
+     }
+    }
+   }
+  },
   "/sites/{siteId}/path-routes": {
    "post": {
     "operationId": "addPathRoute",
@@ -15506,6 +15588,30 @@
      "OWN_DOMAIN_STATE_GONE",
      "OWN_DOMAIN_STATE_WENT_BACK"
     ]
+   },
+   "PageViewSpan": {
+    "type": "string",
+    "description": "PageViewSpan is how far back to look, and in which steps.\n\n- PAGE_VIEW_SPAN_DAYS: 14 days.\n- PAGE_VIEW_SPAN_WEEKS: 13 weeks, which begin on Monday.\n- PAGE_VIEW_SPAN_MONTHS: 12 months.",
+    "enum": [
+     "PAGE_VIEW_SPAN_UNSPECIFIED",
+     "PAGE_VIEW_SPAN_DAYS",
+     "PAGE_VIEW_SPAN_WEEKS",
+     "PAGE_VIEW_SPAN_MONTHS"
+    ]
+   },
+   "PageViewStep": {
+    "type": "object",
+    "description": "PageViewStep is a day, a week or a month.",
+    "properties": {
+     "from": {
+      "type": "string",
+      "description": "Its first day, such as 2026-12-18."
+     },
+     "views": {
+      "type": "string",
+      "format": "int64"
+     }
+    }
    },
    "Paper": {
     "type": "object",

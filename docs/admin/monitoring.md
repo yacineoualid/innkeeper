@@ -41,6 +41,16 @@ If programs were ended because no memory was left, a notice above the charts say
 - What visitors ask for while a site is [closed](app-catalogue.md) is not counted, nor are requests from programs on the server to `127.0.0.1`.
 - To see which pages failed, open the [site's logs](apache-and-php.md).
 
+### Page views
+
+A page view is a page that somebody opened, and got. The customer's [first pages](../ui-plan.md) say how many there were, and `/sites/{site_id}/page-views` does for [programs](programs.md).
+
+- **The edge counts them too, without cookies and without a word about who came.** There is nothing to put into the pages, and nothing to ask visitors for.
+- The same person counts each time. Pictures and scripts do not count, nor does what is not found, refused, led elsewhere or fails.
+- Robots that say so are left out, such as those of search engines. So are WordPress behind its sign-in, a site that is closed to visitors, and Innkeeper's own look at whether it works.
+- They are kept by the day for two years, in the host's time zone, and by the hour for 90 days.
+- They are other than those of a tool with a script in the page: people who block such scripts are counted here.
+
 The page of a server has the requests to all its sites together.
 
 ## A project
@@ -109,7 +119,7 @@ Innkeeper calls it only while its database works and the rules above are looked 
 
 ## Where the numbers are
 
-In Innkeeper's own database: every minute for 2 days, and every hour for 90 days. With 100 sites and 50 projects that is about 160 MB.
+In Innkeeper's own database: every minute for 2 days, and every hour for 90 days. Page views are kept by the day for two years, too. With 100 sites and 50 projects that is about 160 MB.
 
 - They are **not in Innkeeper's own backup**. A [rebuilt server](recovery.md) begins with empty charts.
 - Whoever may see [servers or projects](staff-and-roles.md) sees their numbers and alerts. Those who may change projects can turn the check of a site off, which is in the audit log.

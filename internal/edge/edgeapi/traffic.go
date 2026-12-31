@@ -69,6 +69,8 @@ type Traffic struct {
 	Kept uint64 `json:"kept,omitempty"`
 	// Led is how many of them went to visitors who came by way of an old server.
 	Led uint64 `json:"led,omitempty"`
+	// Views is how many of them were pages that somebody opened (ADR-0077).
+	Views uint64 `json:"views,omitempty"`
 }
 
 // Since returns what was counted after an earlier count of the same host.
@@ -88,6 +90,7 @@ func (t Traffic) Since(before Traffic) Traffic {
 	t.Bytes -= min(t.Bytes, before.Bytes)
 	t.Kept -= min(t.Kept, before.Kept)
 	t.Led -= min(t.Led, before.Led)
+	t.Views -= min(t.Views, before.Views)
 	return t
 }
 
@@ -102,6 +105,7 @@ func (t Traffic) Add(o Traffic) Traffic {
 	t.Bytes += o.Bytes
 	t.Kept += o.Kept
 	t.Led += o.Led
+	t.Views += o.Views
 	return t
 }
 

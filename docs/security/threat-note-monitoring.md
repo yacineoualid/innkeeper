@@ -15,7 +15,8 @@ This note covers P1's slice 10 ([ADR-0029](../adr/0029-monitoring-firewall-and-g
 
 | Threat | Mitigation | Test |
 |---|---|---|
-| The numbers tell who visited a site, and what they read | The edge counts by host and by kind of answer, in memory. No address, page or browser is in it | `TestTraffic` |
+| The numbers tell who visited a site, and what they read | The edge counts by host and by kind of answer, in memory. No address, page or browser is in it. For [page views](../adr/0077-page-views.md) it looks at the browser's name and at what a request is for, and keeps neither | `TestTraffic`, `TestPageViews` |
+| Somebody makes a site look busier than it is, with a program that calls itself a browser | Nothing hinders that. The numbers are for the customer alone, and nothing is paid or decided by them | |
 | A project makes up numbers, or reads those of others | They come from the kernel's own accounts of each control group, and from the edge, whose control socket only root and `innkeeper` can open. A server's numbers count only for the projects and sites that are on it | `TestMeasure`, `TestRecord`; `guard.sh guard-attacks` |
 | Numbers fill the database: a server that sends too many, or strange ones | Each report is cut to what a server can have, what lies outside the last hour is left out, and values are capped. Minutes go after 2 days and hours after 90 | `TestStrangeNumbers`, `TestCondense` |
 | Strangers fill the edge's memory with made-up hosts | Only hosts in the routing table are counted | `TestTraffic` |

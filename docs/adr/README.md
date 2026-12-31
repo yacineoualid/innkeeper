@@ -80,6 +80,7 @@ Each significant technical choice is recorded here as a short ADR, so the reason
 | [0074](0074-a-new-interface.md) | A new interface: a show house, one lamp, and the pieces | Accepted |
 | [0075](0075-the-menu.md) | The menu: groups, tabs, and the project of a customer | Accepted |
 | [0076](0076-what-needs-you.md) | What needs you: one list for each person | Accepted |
+| [0077](0077-page-views.md) | Page views: how often somebody opened a page, and nothing about who | Accepted |
 
 ## Process
 

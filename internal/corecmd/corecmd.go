@@ -682,6 +682,7 @@ func newServices(ctx context.Context, o options, st *store.Store, book *brands.B
 	monitorSvc := monitor.New(st, monitor.Config{
 		PublicURL: o.publicURL,
 		StatusURL: statusURL,
+		Zone:      hostZone,
 		Post:      noticeSvc,
 		SiteChanged: func(ctx context.Context, tx pgx.Tx, site uuid.UUID) error {
 			return runner.Publish(ctx, tx, jobs.Event{Type: hosting.EventSiteChanged, Subject: site.String()})
