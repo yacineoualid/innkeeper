@@ -25,6 +25,7 @@ export function Aside({
   children: ReactNode;
 }) {
   const opener = useRef<Element>(undefined);
+  const side = useRef<HTMLDivElement>(null);
   const was = useRef(false);
   if (open && !was.current) opener.current = document.activeElement ?? undefined;
   was.current = open;
@@ -33,6 +34,12 @@ export function Aside({
       <RadixDialog.Portal>
         <RadixDialog.Overlay className="fixed inset-0 z-50 bg-black/45 max-sm:hidden" />
         <RadixDialog.Content
+          ref={side}
+          onEscapeKeyDown={(event) => {
+            // A window that has just opened over it does not have the keys for a moment. Escape is meant for that one.
+            const at = document.activeElement?.closest("[role=dialog]");
+            if (at && at !== side.current) event.preventDefault();
+          }}
           // It tells it from a window that asks something: keys for the whole page work here.
           data-aside=""
           className="fixed inset-y-0 end-0 z-50 flex w-full flex-col overflow-y-auto border-line bg-raised text-fg shadow-lg focus:outline-none max-sm:bg-canvas sm:w-[min(30rem,92vw)] sm:border-s"

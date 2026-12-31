@@ -21,6 +21,7 @@ export {
   useWidth,
 } from "./Chart.tsx";
 export { cx } from "./cx.ts";
+export { type DayChoice, Days } from "./Days.tsx";
 export { Dialog, DialogClose } from "./Dialog.tsx";
 export { Badge, EmptyState, Notice, Skeleton, SkeletonText, Spinner } from "./Feedback.tsx";
 export { Finder, FinderField, type FinderGroup, type FinderItem } from "./Finder.tsx";

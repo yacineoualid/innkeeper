@@ -5,6 +5,7 @@ import { ArrowRight, Mail, Smartphone } from "lucide-react";
 import { useState } from "react";
 import { Aside } from "./Aside.tsx";
 import { Button } from "./Button.tsx";
+import { type DayChoice, Days } from "./Days.tsx";
 import { Badge } from "./Feedback.tsx";
 import { Card } from "./Layout.tsx";
 import {
@@ -127,5 +128,23 @@ export const OpenAtTheSide: Story = {
         </Aside>
       </>
     );
+  },
+};
+
+const days: DayChoice[] = ["Today", "Yesterday", "Tue", "Mon", "Sun", "Sat", "Fri"].map(
+  (top, i) => ({
+    id: `d${i}`,
+    top,
+    day: 31 - i,
+    bottom: "Dec",
+    label: `${top}, ${31 - i} December, 02:14`,
+  }),
+);
+
+/** Days, one of which is chosen, such as those of which there are backups. The row scrolls where it has no room. */
+export const WhichDay: Story = {
+  render: function WhichDay() {
+    const [day, setDay] = useState("d1");
+    return <Days legend="Which day" name="story" days={days} value={day} onChange={setDay} />;
   },
 };
