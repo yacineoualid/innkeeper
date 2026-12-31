@@ -478,6 +478,15 @@ func TestFetchChanges(t *testing.T) {
 	if got.GetMove().GetState() != movesv1.MoveState_MOVE_STATE_MOVED || got.GetMove().GetAgain() || got.GetMove().GetProblem() != "The copying broke off." || got.GetReport().GetFiles() != 3 || !got.GetMove().GetFetchedAt().AsTime().Equal(m.GetFetchedAt().AsTime()) {
 		t.Errorf("%v", got)
 	}
+	// They were not the same. Once the changes are here, they are compared anew, unless somebody has accepted it.
+	compared := func(word string, accepted bool) (anew func() bool) {
+		b.exec(`INSERT INTO move_comparisons (move_id, state, word, created_at, accepted_at) VALUES ($1, 'compared', $2, now() - interval '1 day', CASE WHEN $3::boolean THEN now() END)
+			ON CONFLICT (move_id) DO UPDATE SET state = 'compared', word = $2, created_at = EXCLUDED.created_at, accepted_at = EXCLUDED.accepted_at`, m.GetId(), word, accepted)
+		return func() bool {
+			return b.text(`SELECT (created_at = (SELECT fetched_at FROM moves WHERE id = move_id))::text FROM move_comparisons`) == "true"
+		}
+	}
+	anew := compared("different", false)
 	b.old.results["anna"] = &agentv1.MoveResult{Files: 4, Databases: []*agentv1.MovedDatabase{{Engine: "mariadb", Name: "anna_shop", Same: true}}, Mailboxes: []*agentv1.MovedMailbox{{Address: "x@anna.example", Messages: 9, New: 2}}}
 	if err := again(); err != nil {
 		t.Fatal(err)
@@ -493,6 +502,21 @@ func TestFetchChanges(t *testing.T) {
 	}
 	if b.filled != 1 {
 		t.Errorf("filled %d times", b.filled)
+	}
+	if !anew() {
+		t.Error("they were not compared again")
+	}
+	for _, c := range []struct {
+		word     string
+		accepted bool
+	}{{"same", false}, {"worse", true}} {
+		anew = compared(c.word, c.accepted)
+		if err := again(); err != nil {
+			t.Fatal(err)
+		}
+		if b.steps(6); anew() {
+			t.Errorf("compared again, though it was %s, accepted %v", c.word, c.accepted)
+		}
 	}
 
 	// The account is gone over there. The project is not.
