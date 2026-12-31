@@ -592,7 +592,7 @@ func (s *Stack) configure(ctx context.Context, fam family, lay layout) error {
 			return err
 		}
 	case todo.Has(reloadApache):
-		if err := s.Run.Run(ctx, nil, "systemctl", "reload", lay.service); err != nil {
+		if err := s.reload(ctx, lay); err != nil {
 			return err
 		}
 	}
@@ -600,6 +600,11 @@ func (s *Stack) configure(ctx context.Context, fam family, lay layout) error {
 		return err
 	}
 	return s.check(ctx)
+}
+
+// reload has Apache read its configuration again, once that has passed its check. If it does not run, it starts.
+func (s *Stack) reload(ctx context.Context, lay layout) error {
+	return s.Run.Run(ctx, nil, "systemctl", "reload-or-restart", lay.service)
 }
 
 // configureUbuntu sets the port, the modules and the configurations with

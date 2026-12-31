@@ -114,7 +114,7 @@ func TestSyncUbuntu(t *testing.T) {
 		"systemctl daemon-reload",
 		"systemctl enable --now innkeeper-php-alice-84.socket innkeeper-php-bob-83.socket",
 		"systemctl try-restart innkeeper-php-alice-84.service innkeeper-php-bob-83.service",
-		"apache2ctl -t", "systemctl reload apache2.service",
+		"apache2ctl -t", "systemctl reload-or-restart apache2.service",
 	} {
 		if run.index(want) < 0 {
 			t.Errorf("no %q in %q", want, run.cmds)
@@ -137,7 +137,7 @@ func TestSyncUbuntu(t *testing.T) {
 	}
 	more := run.cmds[n:]
 	if !slices.Contains(more, "systemctl disable --now innkeeper-php-alice-84.socket innkeeper-php-alice-84.service") ||
-		!slices.Contains(more, "systemctl reload apache2.service") {
+		!slices.Contains(more, "systemctl reload-or-restart apache2.service") {
 		t.Errorf("removal: %q", more)
 	}
 	for _, f := range []string{
@@ -168,7 +168,7 @@ func TestSyncUbuntu(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(root, "etc/apache2/innkeeper/sites/alice-blog.conf")); !errors.Is(err, os.ErrNotExist) {
 		t.Error("the new virtual host was left")
 	}
-	if slices.Contains(run.cmds[n:], "systemctl reload apache2.service") {
+	if slices.Contains(run.cmds[n:], "systemctl reload-or-restart apache2.service") {
 		t.Error("Apache was reloaded with the refused configuration")
 	}
 }
@@ -199,7 +199,7 @@ func TestSyncRHELSELinux(t *testing.T) {
 		"semanage fcontext -a -t httpd_user_content_t /home/alice/sites/blog/public(/.*)?",
 		"restorecon -R /home/alice/sites/blog/public",
 		"semanage fcontext -a -t httpd_user_content_t /home/alice/sites/blog/storage/app/public(/.*)?",
-		"apachectl -t", "systemctl reload httpd.service",
+		"apachectl -t", "systemctl reload-or-restart httpd.service",
 	} {
 		if run.index(want) < 0 {
 			t.Errorf("no %q in %q", want, run.cmds)
@@ -387,7 +387,7 @@ func TestSyncAfterAFailure(t *testing.T) {
 	alma := OS{ID: "almalinux", IDLike: []string{"rhel"}, VersionID: "9.9"}
 	const socket, service = "innkeeper-php-alice-84.socket", "innkeeper-php-alice-84.service"
 	// Each step after the first file, on both systems.
-	for _, failing := range []string{"systemctl daemon-reload", "systemctl enable --now", "systemctl try-restart", "apachectl -t", "systemctl reload"} {
+	for _, failing := range []string{"systemctl daemon-reload", "systemctl enable --now", "systemctl try-restart", "apachectl -t", "systemctl reload-or-restart"} {
 		s, run, root := newStack(t, alma)
 		touch(t, root, "usr/sbin/httpd", "sys/fs/selinux/enforce", "home/alice/sites/blog/public/index.php")
 		sites := []Site{phpSite("alice", 100000, "blog", "8.4", "example.com")}
@@ -402,7 +402,7 @@ func TestSyncAfterAFailure(t *testing.T) {
 		if err := s.Sync(t.Context(), sites, nil); err != nil {
 			t.Fatalf("%s, again: %v", failing, err)
 		}
-		if again := run.cmds[n:]; !slices.Contains(again, "systemctl reload httpd.service") {
+		if again := run.cmds[n:]; !slices.Contains(again, "systemctl reload-or-restart httpd.service") {
 			t.Errorf("%s failed: Apache never heard of the site: %q", failing, again)
 		}
 		all := strings.Join(run.cmds, "\n")
