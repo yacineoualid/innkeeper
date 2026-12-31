@@ -126,7 +126,7 @@ func TestSiteChecks(t *testing.T) {
 
 // How a site can be shown small is read once a day, when its settings have changed, and an hour after it did not work.
 func TestSiteFaces(t *testing.T) {
-	shop := &agentv1.DesiredObject{Id: "shop", Generation: 1, Spec: &agentv1.DesiredObject_Site{Site: &agentv1.SiteSpec{Account: "alice", Domains: []*agentv1.SiteDomain{
+	shop := &agentv1.DesiredObject{Id: "shop", Generation: 1, Spec: &agentv1.DesiredObject_Site{Site: &agentv1.SiteSpec{Account: "alice", Php: &agentv1.PhpSpec{}, DocumentRoot: "/home/alice/sites/shop/public", Domains: []*agentv1.SiteDomain{
 		{Name: "shop.test"}, {Name: "www.shop.test", RedirectTo: "shop.test"}, {Name: "shop.preview.test"}, {Name: "*.shop.test"},
 	}}}}
 	c := newSiteChecks(func(kind string) []*agentv1.DesiredObject {
@@ -138,6 +138,7 @@ func TestSiteFaces(t *testing.T) {
 	c.certificates = func(context.Context) ([]edgeapi.Certificate, error) {
 		return []edgeapi.Certificate{{Host: "shop.test"}}, nil
 	}
+	c.wordpress = func(root string) bool { return root == "/home/alice/sites/shop/public" }
 	problem, looks, broken := "", 0, false
 	c.ask = func(context.Context, string) (string, error) { return problem, nil }
 	c.look = func(_ context.Context, host string, own func(string) bool) (*visit.Face, error) {
@@ -169,7 +170,7 @@ func TestSiteFaces(t *testing.T) {
 		t.Errorf("looked %d times at one that does not work", n)
 	}
 	problem = ""
-	if n := pass(6 * time.Hour); n != 1 || last.GetPage() != "https://shop.test/" || !last.GetFramed() || last.GetColor() != "#aabbcc" {
+	if n := pass(6 * time.Hour); n != 1 || last.GetPage() != "https://shop.test/" || !last.GetFramed() || last.GetColor() != "#aabbcc" || !last.GetWordpress() {
 		t.Errorf("looked %d times: %v", n, last)
 	}
 	if n := pass(48 * time.Hour); n != 2 {

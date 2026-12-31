@@ -610,21 +610,23 @@ func (q *Queries) RecordSiteCheck(ctx context.Context, arg RecordSiteCheckParams
 }
 
 const recordSiteFace = `-- name: RecordSiteFace :exec
-INSERT INTO site_faces (site_id, looked_at, page, framed, image, icon, color)
-SELECT s.id, $1, $2, $3, $4, $5, $6 FROM sites s JOIN hosting_accounts a ON a.id = s.account_id
-WHERE s.id = $7 AND a.node_id = $8 AND s.removed_at IS NULL
-ON CONFLICT (site_id) DO UPDATE SET looked_at = EXCLUDED.looked_at, page = EXCLUDED.page, framed = EXCLUDED.framed, image = EXCLUDED.image, icon = EXCLUDED.icon, color = EXCLUDED.color
+INSERT INTO site_faces (site_id, looked_at, page, framed, image, icon, color, wordpress)
+SELECT s.id, $1, $2, $3, $4, $5, $6, $7 FROM sites s JOIN hosting_accounts a ON a.id = s.account_id
+WHERE s.id = $8 AND a.node_id = $9 AND s.removed_at IS NULL
+ON CONFLICT (site_id) DO UPDATE SET looked_at = EXCLUDED.looked_at, page = EXCLUDED.page, framed = EXCLUDED.framed, image = EXCLUDED.image, icon = EXCLUDED.icon, color = EXCLUDED.color,
+    wordpress = EXCLUDED.wordpress
 `
 
 type RecordSiteFaceParams struct {
-	At     time.Time
-	Page   string
-	Framed bool
-	Image  string
-	Icon   string
-	Color  string
-	SiteID uuid.UUID
-	NodeID uuid.UUID
+	At        time.Time
+	Page      string
+	Framed    bool
+	Image     string
+	Icon      string
+	Color     string
+	Wordpress bool
+	SiteID    uuid.UUID
+	NodeID    uuid.UUID
 }
 
 // How a site that is on the node which says so can be shown small.
@@ -636,6 +638,7 @@ func (q *Queries) RecordSiteFace(ctx context.Context, arg RecordSiteFaceParams) 
 		arg.Image,
 		arg.Icon,
 		arg.Color,
+		arg.Wordpress,
 		arg.SiteID,
 		arg.NodeID,
 	)
@@ -698,7 +701,9 @@ func (q *Queries) SetWatchdogFailed(ctx context.Context, problem string) error {
 const siteFaces = `-- name: SiteFaces :many
 SELECT s.id, s.name, s.account_id, s.updated_at, s.watched, (s.lock_sha256 IS NOT NULL)::boolean AS locked, a.suspended_at,
     f.looked_at, coalesce(f.page, '')::text AS page, coalesce(f.framed, false)::boolean AS framed, coalesce(f.image, '')::text AS image,
-    coalesce(f.icon, '')::text AS icon, coalesce(f.color, '')::text AS color, coalesce(c.problem, '')::text AS problem
+    coalesce(f.icon, '')::text AS icon, coalesce(f.color, '')::text AS color,
+    (s.kind = 'php' AND coalesce(f.wordpress, EXISTS (SELECT 1 FROM app_installations i WHERE i.site_id = s.id AND i.catalog_app = 'wordpress')))::boolean AS wordpress,
+    coalesce(c.problem, '')::text AS problem
 FROM sites s JOIN hosting_accounts a ON a.id = s.account_id
 LEFT JOIN site_faces f ON f.site_id = s.id LEFT JOIN site_checks c ON c.site_id = s.id
 WHERE s.id = ANY ($1::uuid[]) AND s.removed_at IS NULL
@@ -718,10 +723,12 @@ type SiteFacesRow struct {
 	Image       string
 	Icon        string
 	Color       string
+	Wordpress   bool
 	Problem     string
 }
 
-// How some sites can be shown small, with what is wrong with them now.
+// How some sites can be shown small, with what is wrong with them now. Until its server has looked, one into which
+// WordPress was installed from the catalogue has it.
 func (q *Queries) SiteFaces(ctx context.Context, siteIds []uuid.UUID) ([]SiteFacesRow, error) {
 	rows, err := q.db.Query(ctx, siteFaces, siteIds)
 	if err != nil {
@@ -745,6 +752,7 @@ func (q *Queries) SiteFaces(ctx context.Context, siteIds []uuid.UUID) ([]SiteFac
 			&i.Image,
 			&i.Icon,
 			&i.Color,
+			&i.Wordpress,
 			&i.Problem,
 		); err != nil {
 			return nil, err

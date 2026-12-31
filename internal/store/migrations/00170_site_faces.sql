@@ -14,7 +14,9 @@ CREATE TABLE site_faces (
     -- On the site's own domains; empty if it names none.
     image text NOT NULL,
     icon text NOT NULL,
-    color text NOT NULL CHECK (color = '' OR color ~ '^#[0-9a-f]{6}$')
+    color text NOT NULL CHECK (color = '' OR color ~ '^#[0-9a-f]{6}$'),
+    -- WordPress is in the site's folder.
+    wordpress boolean NOT NULL
 );
 
 -- +goose Down

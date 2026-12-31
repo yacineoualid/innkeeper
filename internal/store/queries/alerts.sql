@@ -17,16 +17,20 @@ WHERE site_checks.checked_at < EXCLUDED.checked_at;
 
 -- name: RecordSiteFace :exec
 -- How a site that is on the node which says so can be shown small.
-INSERT INTO site_faces (site_id, looked_at, page, framed, image, icon, color)
-SELECT s.id, @at, @page, @framed, @image, @icon, @color FROM sites s JOIN hosting_accounts a ON a.id = s.account_id
+INSERT INTO site_faces (site_id, looked_at, page, framed, image, icon, color, wordpress)
+SELECT s.id, @at, @page, @framed, @image, @icon, @color, @wordpress FROM sites s JOIN hosting_accounts a ON a.id = s.account_id
 WHERE s.id = @site_id AND a.node_id = @node_id AND s.removed_at IS NULL
-ON CONFLICT (site_id) DO UPDATE SET looked_at = EXCLUDED.looked_at, page = EXCLUDED.page, framed = EXCLUDED.framed, image = EXCLUDED.image, icon = EXCLUDED.icon, color = EXCLUDED.color;
+ON CONFLICT (site_id) DO UPDATE SET looked_at = EXCLUDED.looked_at, page = EXCLUDED.page, framed = EXCLUDED.framed, image = EXCLUDED.image, icon = EXCLUDED.icon, color = EXCLUDED.color,
+    wordpress = EXCLUDED.wordpress;
 
 -- name: SiteFaces :many
--- How some sites can be shown small, with what is wrong with them now.
+-- How some sites can be shown small, with what is wrong with them now. Until its server has looked, one into which
+-- WordPress was installed from the catalogue has it.
 SELECT s.id, s.name, s.account_id, s.updated_at, s.watched, (s.lock_sha256 IS NOT NULL)::boolean AS locked, a.suspended_at,
     f.looked_at, coalesce(f.page, '')::text AS page, coalesce(f.framed, false)::boolean AS framed, coalesce(f.image, '')::text AS image,
-    coalesce(f.icon, '')::text AS icon, coalesce(f.color, '')::text AS color, coalesce(c.problem, '')::text AS problem
+    coalesce(f.icon, '')::text AS icon, coalesce(f.color, '')::text AS color,
+    (s.kind = 'php' AND coalesce(f.wordpress, EXISTS (SELECT 1 FROM app_installations i WHERE i.site_id = s.id AND i.catalog_app = 'wordpress')))::boolean AS wordpress,
+    coalesce(c.problem, '')::text AS problem
 FROM sites s JOIN hosting_accounts a ON a.id = s.account_id
 LEFT JOIN site_faces f ON f.site_id = s.id LEFT JOIN site_checks c ON c.site_id = s.id
 WHERE s.id = ANY (@site_ids::uuid[]) AND s.removed_at IS NULL;

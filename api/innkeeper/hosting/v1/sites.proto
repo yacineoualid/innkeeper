@@ -387,6 +387,8 @@ message Site {
   SitePicture picture = 24;
   // A colour to know it by, such as #2f6276, on which white can be read.
   string color = 25;
+  // WordPress is in it, as far as is known without asking the site.
+  bool wordpress = 26;
 }
 
 // SitePicture is how a site can be shown small.

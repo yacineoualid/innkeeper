@@ -101,7 +101,7 @@ func TestServePicture(t *testing.T) {
 		p, _ := auth.PrincipalFrom(ctx)
 		return p
 	}
-	h.exec("INSERT INTO site_faces (site_id, looked_at, page, framed, image, icon, color) VALUES ($1, $2, 'https://tulips.example/\"><script>', true, '', '', '#c4314b')", id, h.now.Add(time.Hour))
+	h.exec("INSERT INTO site_faces (site_id, looked_at, page, framed, image, icon, color, wordpress) VALUES ($1, $2, 'https://tulips.example/\"><script>', true, '', '', '#c4314b', false)", id, h.now.Add(time.Hour))
 
 	w := get(of(anna), id.String())
 	policy := w.Header().Get("Content-Security-Policy")

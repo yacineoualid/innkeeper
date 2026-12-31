@@ -140,7 +140,7 @@ func (h siteHandler) list(ctx context.Context, q *db.Queries, account *uuid.UUID
 		out[i].PathRoutes = routesBySite[r.ID]
 		out[i].PreviewDomain = previewOf(r.Preview, r.Name, r.AccountName, ipv4)
 		p := pictureOf(faces[r.ID], namesOfSite(out[i]))
-		out[i].Picture, out[i].Color = p.kind, p.color
+		out[i].Picture, out[i].Color, out[i].Wordpress = p.kind, p.color, faces[r.ID].Wordpress
 		if o, ok := objects[r.ID]; ok {
 			out[i].State, out[i].Reason, out[i].Message = siteState(r.Generation, o)
 		}

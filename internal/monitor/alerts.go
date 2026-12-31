@@ -671,7 +671,7 @@ func (s *Service) recordChecks(ctx context.Context, node uuid.UUID, checks []*ag
 		}
 		if f := c.GetFace(); f != nil {
 			if err := q.RecordSiteFace(ctx, db.RecordSiteFaceParams{
-				SiteID: id, NodeID: node, At: at, Page: faceAddress(f.GetPage()), Framed: f.GetFramed(), Image: faceAddress(f.GetImage()), Icon: faceAddress(f.GetIcon()), Color: faceColor(f.GetColor()),
+				SiteID: id, NodeID: node, At: at, Page: faceAddress(f.GetPage()), Framed: f.GetFramed(), Image: faceAddress(f.GetImage()), Icon: faceAddress(f.GetIcon()), Color: faceColor(f.GetColor()), Wordpress: f.GetWordpress(),
 			}); err != nil {
 				return err
 			}

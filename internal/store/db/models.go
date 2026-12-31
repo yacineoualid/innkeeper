@@ -2304,13 +2304,14 @@ type SiteDomain struct {
 }
 
 type SiteFace struct {
-	SiteID   uuid.UUID
-	LookedAt time.Time
-	Page     string
-	Framed   bool
-	Image    string
-	Icon     string
-	Color    string
+	SiteID    uuid.UUID
+	LookedAt  time.Time
+	Page      string
+	Framed    bool
+	Image     string
+	Icon      string
+	Color     string
+	Wordpress bool
 }
 
 type SitePathRoute struct {

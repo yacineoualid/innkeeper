@@ -1674,7 +1674,9 @@ type SiteFace struct {
 	Image string `protobuf:"bytes,3,opt,name=image,proto3" json:"image,omitempty"`
 	Icon  string `protobuf:"bytes,4,opt,name=icon,proto3" json:"icon,omitempty"`
 	// Such as #2f6276.
-	Color         string `protobuf:"bytes,5,opt,name=color,proto3" json:"color,omitempty"`
+	Color string `protobuf:"bytes,5,opt,name=color,proto3" json:"color,omitempty"`
+	// WordPress is in the site's folder.
+	Wordpress     bool `protobuf:"varint,6,opt,name=wordpress,proto3" json:"wordpress,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1742,6 +1744,13 @@ func (x *SiteFace) GetColor() string {
 		return x.Color
 	}
 	return ""
+}
+
+func (x *SiteFace) GetWordpress() bool {
+	if x != nil {
+		return x.Wordpress
+	}
+	return false
 }
 
 // MetricsSample is what happened on the node in a minute.
@@ -25457,13 +25466,14 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\x02at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\x12-\n" +
 	"\x04took\x18\x03 \x01(\v2\x19.google.protobuf.DurationR\x04took\x12\x18\n" +
 	"\aproblem\x18\x04 \x01(\tR\aproblem\x120\n" +
-	"\x04face\x18\x05 \x01(\v2\x1c.innkeeper.agent.v1.SiteFaceR\x04face\"v\n" +
+	"\x04face\x18\x05 \x01(\v2\x1c.innkeeper.agent.v1.SiteFaceR\x04face\"\x94\x01\n" +
 	"\bSiteFace\x12\x12\n" +
 	"\x04page\x18\x01 \x01(\tR\x04page\x12\x16\n" +
 	"\x06framed\x18\x02 \x01(\bR\x06framed\x12\x14\n" +
 	"\x05image\x18\x03 \x01(\tR\x05image\x12\x12\n" +
 	"\x04icon\x18\x04 \x01(\tR\x04icon\x12\x14\n" +
-	"\x05color\x18\x05 \x01(\tR\x05color\"\xa1\x02\n" +
+	"\x05color\x18\x05 \x01(\tR\x05color\x12\x1c\n" +
+	"\twordpress\x18\x06 \x01(\bR\twordpress\"\xa1\x02\n" +
 	"\rMetricsSample\x12*\n" +
 	"\x02at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\x125\n" +
 	"\bmeasured\x18\x02 \x01(\v2\x19.google.protobuf.DurationR\bmeasured\x128\n" +

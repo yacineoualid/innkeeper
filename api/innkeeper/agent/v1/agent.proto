@@ -139,6 +139,8 @@ message SiteFace {
   string icon = 4;
   // Such as #2f6276.
   string color = 5;
+  // WordPress is in the site's folder.
+  bool wordpress = 6;
 }
 
 // MetricsSample is what happened on the node in a minute.

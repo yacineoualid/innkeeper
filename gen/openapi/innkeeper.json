@@ -17313,6 +17313,10 @@
      },
      "state": {
       "$ref": "#/components/schemas/SiteState"
+     },
+     "wordpress": {
+      "type": "boolean",
+      "description": "WordPress is in it, as far as is known without asking the site."
      }
     }
    },

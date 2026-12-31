@@ -1113,8 +1113,9 @@ func TestSiteFace(t *testing.T) {
 	if f := kept(); f.LookedAt != nil || f.Framed {
 		t.Errorf("before: %+v", f)
 	}
-	say(n, h.now, &agentv1.SiteFace{Page: "https://tulips.example/", Framed: true, Image: "https://tulips.example/og.jpg", Icon: "https://tulips.example/i.png", Color: "#aabbcc"})
-	if f := kept(); f.LookedAt == nil || !f.Framed || f.Page != "https://tulips.example/" || f.Image != "https://tulips.example/og.jpg" || f.Color != "#aabbcc" {
+	say(n, h.now, &agentv1.SiteFace{Page: "https://tulips.example/", Framed: true, Image: "https://tulips.example/og.jpg", Icon: "https://tulips.example/i.png", Color: "#aabbcc", Wordpress: true})
+	if f := kept(); f.LookedAt == nil || !f.Framed || f.Page != "https://tulips.example/" || f.Image != "https://tulips.example/og.jpg" || f.Color != "#aabbcc" || f.Wordpress {
+		// The harness makes static sites: those have no WordPress, whatever their server says.
 		t.Errorf("kept: %+v", f)
 	}
 	say(other, h.now.Add(time.Minute), &agentv1.SiteFace{Page: "https://evil.test/", Framed: true})

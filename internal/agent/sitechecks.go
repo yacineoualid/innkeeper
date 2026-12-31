@@ -5,6 +5,8 @@ package agent
 import (
 	"context"
 	"hash/fnv"
+	"os"
+	"path/filepath"
 	"slices"
 	"sync"
 	"time"
@@ -47,6 +49,8 @@ type siteChecks struct {
 	ask func(ctx context.Context, host string) (problem string, err error)
 	// look reads how a host can be shown small. It follows its first page to the site's own hosts alone.
 	look func(ctx context.Context, host string, own func(string) bool) (*visit.Face, error)
+	// wordpress reports whether WordPress is in a site's folder.
+	wordpress func(root string) bool
 
 	mu   sync.Mutex
 	busy bool
@@ -65,6 +69,10 @@ func newSiteChecks(objects func(kind string) []*agentv1.DesiredObject) *siteChec
 		ask: func(ctx context.Context, host string) (string, error) { return visit.Site(ctx, visit.Address, host) },
 		look: func(ctx context.Context, host string, own func(string) bool) (*visit.Face, error) {
 			return visit.Look(ctx, visit.Address, host, own)
+		},
+		wordpress: func(root string) bool {
+			_, err := os.Lstat(filepath.Join(root, "wp-includes", "version.php"))
+			return err == nil
 		},
 		good: map[string]int{}, looked: map[string]looked{},
 	}
@@ -89,8 +97,8 @@ func (c *siteChecks) reads(id, host string, generation int64, now time.Time) boo
 }
 
 // face reads how a site can be shown small. If that does not work, it is tried again in an hour.
-func (c *siteChecks) face(ctx context.Context, id, host string, own []string, now time.Time) *agentv1.SiteFace {
-	f, err := c.look(ctx, host, func(h string) bool { return slices.Contains(own, h) })
+func (c *siteChecks) face(ctx context.Context, id, host string, is siteNow, now time.Time) *agentv1.SiteFace {
+	f, err := c.look(ctx, host, func(h string) bool { return slices.Contains(is.hosts, h) })
 	if err != nil {
 		c.mu.Lock()
 		defer c.mu.Unlock()
@@ -99,7 +107,7 @@ func (c *siteChecks) face(ctx context.Context, id, host string, own []string, no
 		c.looked[id] = l
 		return nil
 	}
-	return &agentv1.SiteFace{Page: f.Page, Framed: f.Framed, Image: f.Image, Icon: f.Icon, Color: f.Color}
+	return &agentv1.SiteFace{Page: f.Page, Framed: f.Framed, Image: f.Image, Icon: f.Icon, Color: f.Color, Wordpress: is.root != "" && c.wordpress(is.root)}
 }
 
 // check asks the sites whose turn it is in this minute: every fifth minute, and
@@ -189,7 +197,7 @@ func (c *siteChecks) check(ctx context.Context, now time.Time, failing map[strin
 			}
 			c.mu.Unlock()
 			if read {
-				got.Face = c.face(ctx, id, host, specs[id].hosts, now)
+				got.Face = c.face(ctx, id, host, specs[id], now)
 			}
 			c.mu.Lock()
 			defer c.mu.Unlock()
@@ -241,10 +249,15 @@ func (c *siteChecks) due(now time.Time, failing map[string]bool) (out map[string
 type siteNow struct {
 	generation int64
 	hosts      []string
+	// root is the folder of a PHP site.
+	root string
 }
 
 func nowOf(o *agentv1.DesiredObject) siteNow {
 	out := siteNow{generation: o.GetGeneration()}
+	if s := o.GetSite(); s.GetPhp() != nil {
+		out.root = s.GetDocumentRoot()
+	}
 	for _, d := range o.GetSite().GetDomains() {
 		if _, below := site.AllBelow(d.GetName()); !below && d.GetRedirectTo() == "" {
 			out.hosts = append(out.hosts, d.GetName())

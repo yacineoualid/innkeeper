@@ -1151,7 +1151,9 @@ type Site struct {
 	// panel has it, for a frame of the panel's own.
 	Picture SitePicture `protobuf:"varint,24,opt,name=picture,proto3,enum=innkeeper.hosting.v1.SitePicture" json:"picture,omitempty"`
 	// A colour to know it by, such as #2f6276, on which white can be read.
-	Color         string `protobuf:"bytes,25,opt,name=color,proto3" json:"color,omitempty"`
+	Color string `protobuf:"bytes,25,opt,name=color,proto3" json:"color,omitempty"`
+	// WordPress is in it, as far as is known without asking the site.
+	Wordpress     bool `protobuf:"varint,26,opt,name=wordpress,proto3" json:"wordpress,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1359,6 +1361,13 @@ func (x *Site) GetColor() string {
 		return x.Color
 	}
 	return ""
+}
+
+func (x *Site) GetWordpress() bool {
+	if x != nil {
+		return x.Wordpress
+	}
+	return false
 }
 
 // SiteInstallation is an app on its way into a site (ADR-0027, decision 5).
@@ -4582,7 +4591,7 @@ const file_innkeeper_hosting_v1_sites_proto_rawDesc = "" +
 	"\tDnsRecord\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04type\x18\x02 \x01(\tR\x04type\x12\x14\n" +
-	"\x05value\x18\x03 \x01(\tR\x05value\"\xb5\b\n" +
+	"\x05value\x18\x03 \x01(\tR\x05value\"\xd3\b\n" +
 	"\x04Site\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -4614,7 +4623,8 @@ const file_innkeeper_hosting_v1_sites_proto_rawDesc = "" +
 	"\rcache_seconds\x18\x16 \x01(\rR\fcacheSeconds\x12\x16\n" +
 	"\x06folder\x18\x17 \x01(\tR\x06folder\x12;\n" +
 	"\apicture\x18\x18 \x01(\x0e2!.innkeeper.hosting.v1.SitePictureR\apicture\x12\x14\n" +
-	"\x05color\x18\x19 \x01(\tR\x05color\"\xc1\x01\n" +
+	"\x05color\x18\x19 \x01(\tR\x05color\x12\x1c\n" +
+	"\twordpress\x18\x1a \x01(\bR\twordpress\"\xc1\x01\n" +
 	"\x10SiteInstallation\x12\x19\n" +
 	"\bapp_name\x18\x01 \x01(\tR\aappName\x12=\n" +
 	"\x05state\x18\x02 \x01(\x0e2'.innkeeper.hosting.v1.InstallationStateR\x05state\x12\x18\n" +
