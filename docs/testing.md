@@ -28,6 +28,17 @@ make show-check
 
 This goes to every page. Nothing may break, axe may find nothing in light and dark, contrast included, and nothing may stand out on a phone of 360 pixels. Then it does ten things that people do often, and counts the clicks, the fields and the pages on the way. `web/e2e/show/tasks.json` has what each took before the new interface, and none may take more. The first time, install the browser as for the [browser test](#on-a-test-server).
 
+**Pictures, before and after.** On a pull request, CI takes pictures of 19 core pages, light and dark, on a computer and on a phone, from the change and from what it builds on. Those that differ are in the file **pictures** of the run: open `index.html` in it, and they lie side by side. It fails nothing. To do the same here, with another checkout of the repository in `BEFORE`:
+
+```bash
+cd web
+IK_SHOW_APP=BEFORE/web/app IK_PICTURES=/tmp/before corepack pnpm --filter @innkeeper/e2e show-house pictures
+IK_PICTURES=/tmp/after corepack pnpm --filter @innkeeper/e2e show-house pictures
+node e2e/show/compare.ts /tmp/before /tmp/after /tmp/compared
+```
+
+Both need the show house built (`corepack pnpm --filter @innkeeper/app build-show-house`).
+
 **`web/app/src/asks.txt`** has all that the pages can ask Innkeeper for. If you add something, or take it away on purpose, renew it with `corepack pnpm --filter @innkeeper/app test asks -u`, and look at what changed.
 
 ## Server checks
