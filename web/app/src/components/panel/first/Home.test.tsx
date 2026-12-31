@@ -153,6 +153,10 @@ describe("Home", () => {
   it("shows one site, its updates, and what is around it", async () => {
     const { container } = home([site("shop")]);
     expect(await screen.findByRole("heading", { name: "Your site" })).toBeVisible();
+    // Also one is a list: whoever has it read to them hears that there are no more.
+    expect(
+      within(screen.getByRole("list", { name: "Sites" })).getAllByRole("listitem"),
+    ).toHaveLength(1);
     expect(await title()).toHaveTextContent(/^Good /);
     expect(await screen.findByText("Your site is up.")).toBeVisible();
     expect(await screen.findByText("2,300")).toBeVisible();
