@@ -238,7 +238,7 @@ describe("Home", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Edit in WordPress: shop" }));
     await waitFor(() => expect(tab.location.href).toBe("https://shop.example/.innkeeper/login#T"));
     expect(await screen.findByText("An update is there")).toBeVisible();
-    expect(asked.filter(([what]) => what === "read")).toEqual([["read", "s-shop"]]);
+    expect(asked.filter((a) => (a as unknown[])[0] === "read")).toEqual([["read", "s-shop"]]);
     expect(tab.close).not.toHaveBeenCalled();
   });
 
@@ -250,7 +250,7 @@ describe("Home", () => {
     gone.push("anna");
     fireEvent.click(await screen.findByRole("button", { name: "Edit in WordPress: shop" }));
     await waitFor(() => expect(tab.location.href).toBe("https://shop.example/.innkeeper/login#T"));
-    expect(asked.filter(([what]) => what !== "lately")).toEqual([
+    expect(asked.filter((a) => (a as unknown[])[0] !== "lately")).toEqual([
       ["read", "s-shop"],
       ["sign in", "s-shop", "anna"],
       ["read", "s-shop"],
