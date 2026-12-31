@@ -4,7 +4,7 @@ import { execSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import { firstAdministrator, wizard } from "../lib/newcomer.ts";
-import { card, entry, openSection, paste } from "../lib/panel.ts";
+import { card, entry, openSection, paste, works } from "../lib/panel.ts";
 import { addVirtualAuthenticator } from "../lib/passkey.ts";
 import { settings } from "../lib/settings.ts";
 
@@ -429,7 +429,7 @@ async function appSite(page: Page, name: string, app: RegExp) {
   await select.selectOption({ label: option });
   await form.getByRole("button", { name: "Create site" }).click();
   const site = entry(page, "Sites", name);
-  await expect(site.getByText("Ready", { exact: true })).toBeVisible({ timeout: 90_000 });
+  await expect(site.getByText(works)).toBeVisible({ timeout: 90_000 });
   found = domain
     ? `https://${domain}/`
     : ((await site.getByRole("link", { name: /\.sslip\.io$/ }).getAttribute("href")) ?? "");

@@ -2,8 +2,11 @@
 
 import type { Page } from "@playwright/test";
 
-/** Who goes through the show house: Anna has a shop, and Jonas runs the host. */
-export type Visitor = "anna" | "jonas";
+/**
+ * Who goes through the show house: Anna has a shop and a journal, and Jonas runs the host. Of the other customers,
+ * Miriam has one site, Sofia nine, Nora none yet, and that of Luca does not work.
+ */
+export type Visitor = "anna" | "jonas" | "luca" | "miriam" | "nora" | "sofia";
 
 /** It is always the same morning there, so that a page looks the same each time. */
 const morning = new Date("2026-12-30T09:11:00+01:00");
@@ -23,6 +26,22 @@ export const addresses: Record<Visitor, string[]> = {
       "/backups",
       "/security",
       "/bring",
+      "/use",
+      "/lately",
+      ...[
+        "",
+        "/address",
+        "/runs",
+        "/visitors",
+        "/redirects",
+        "/filter",
+        "/answers",
+        "/apps",
+        "/care",
+        "/speed",
+        "/requests",
+        "/logs",
+      ].map((part) => `/sites/shop${part}`),
     ].map((s) => `/panel/projects/annas-tulips${s}`),
     "/panel/products",
     "/panel/domains",
@@ -36,7 +55,13 @@ export const addresses: Record<Visitor, string[]> = {
     "/panel/needs",
     "/panel/dns",
   ],
+  luca: ["/panel", "/panel/projects/cafe-lumen/sites/website"],
+  miriam: ["/panel"],
+  nora: ["/panel"],
+  sofia: ["/panel", "/panel/projects/studio-kern/sites/chor-am-kanal"],
   jonas: [
+    "/panel/projects/annas-tulips",
+    "/panel/projects/annas-tulips/sites/shop",
     "/console",
     "/console/needs",
     "/console/ask",

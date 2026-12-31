@@ -9,7 +9,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { expectAccessible } from "../lib/accessible.ts";
 import { call, counted } from "../lib/api.ts";
 import { confirmed, firstAdministrator, wizard } from "../lib/newcomer.ts";
-import { entry, openSection } from "../lib/panel.ts";
+import { entry, openSection, works } from "../lib/panel.ts";
 import { addVirtualAuthenticator } from "../lib/passkey.ts";
 import { settings } from "../lib/settings.ts";
 import { sayWhoSells } from "../lib/shop.ts";
@@ -144,7 +144,7 @@ async function ownWebsite() {
   await site.getByLabel("Domain", { exact: true }).fill(own.domain);
   await site.getByText("PHP", { exact: true }).click();
   await site.getByRole("button", { name: "Create site" }).click();
-  await expect(entry(page, "Sites", own.site).getByText("Ready", { exact: true })).toBeVisible({
+  await expect(entry(page, "Sites", own.site).getByText(works)).toBeVisible({
     timeout: 8 * 60_000,
   });
 }

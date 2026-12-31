@@ -5,7 +5,7 @@ import { appendFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import { call, counted } from "../lib/api.ts";
 import { accept, confirmed, firstAdministrator, wizard } from "../lib/newcomer.ts";
-import { card, openSection } from "../lib/panel.ts";
+import { card, openedProject, openSection } from "../lib/panel.ts";
 import { addVirtualAuthenticator } from "../lib/passkey.ts";
 import { settings } from "../lib/settings.ts";
 import { canCheckSystem, systemCheck, systemCheckFor } from "../lib/system.ts";
@@ -82,8 +82,8 @@ test("a new server has a customer, with a site and mail on their domain", async 
   const own = await accept(browser, invitation, anna);
   await own.getByLabel("Name", { exact: true }).fill(customer.project);
   await own.getByRole("button", { name: "Create project" }).click();
-  await expect(own.getByRole("heading", { name: customer.project, level: 1 })).toBeVisible();
-  await expect(own.getByText("Ready", { exact: true }).first()).toBeVisible({ timeout: 90_000 });
+  await expect(openedProject(own, customer.project)).toBeVisible();
+  await expect(own.getByText("Your place is ready.")).toBeVisible({ timeout: 90_000 });
   const { accounts } = await call<{ accounts: { name: string; uid: number }[] }>(
     page,
     "hosting.v1.HostingService/ListAccounts",
