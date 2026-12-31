@@ -381,6 +381,7 @@ func TestMyDataHasEveryTable(t *testing.T) {
 		},
 		"who gets the answers in a ticket, and what the staff have begun to answer, or a model for them: the ticket itself is there": {"ticket_people", "ticket_drafts", "ai_drafts"},
 		"buttons for an hour, from questions that are there":                                                                         {"ai_proposals"},
+		"what they do not want to be reminded of for some days":                                                                      {"needs_put_away"},
 		"over within hours": {"database_tool_sessions", "mailbox_openings", "webauthn_ceremonies", "recovery_tokens", "keep_links", "sign_in_links"},
 		"where the mail of a project's mailbox comes from, with a password for 14 days, and over 30 days after that": {"mail_fetches"},
 		"an archive that they uploaded, which is deleted within weeks: what came of it is in the project":            {"brought_archives"},
