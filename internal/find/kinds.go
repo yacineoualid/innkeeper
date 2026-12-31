@@ -16,6 +16,7 @@ import (
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	findv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/find/v1"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/sales/form"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
 
@@ -237,7 +238,7 @@ func bills(ctx context.Context, l looking, f filter) ([]*findv1.Found, error) {
 	digit := slices.ContainsFunc(l.words, func(w string) bool { return strings.ContainsAny(w, "0123456789") })
 	rows, err := l.q.FindBills(ctx, db.FindBillsParams{ByCustomer: !l.w.own(), Numbers: digit || l.w.own() || l.w.customer != nil, Sellers: l.w.sellers, Payers: l.w.payers, CustomerID: l.w.customer, Whole: f.whole, Starts: f.starts, Parts: f.parts, Needed: f.needed, Most: most + 1})
 	return bring(rows, err, func(r db.FindBillsRow) *findv1.Found {
-		out := &findv1.Found{Kind: findv1.FoundKind_FOUND_KIND_BILL, Id: r.ID.String(), Name: r.Number, Fit: uint32(r.Fit), Amount: r.Gross, Currency: r.Currency, State: findv1.FoundState_FOUND_STATE_NOT_PAID} //nolint:gosec // small
+		out := &findv1.Found{Kind: findv1.FoundKind_FOUND_KIND_BILL, Id: r.ID.String(), Name: r.Number, Fit: uint32(r.Fit), Amount: form.Message(r.Gross, r.Currency), State: findv1.FoundState_FOUND_STATE_NOT_PAID} //nolint:gosec // small
 		if r.IssuedAt != nil {
 			out.At = timestamppb.New(*r.IssuedAt)
 		}

@@ -9,13 +9,15 @@ import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import { file_innkeeper_options_v1_options } from "../../options/v1/options_pb";
+import type { Money } from "../../sales/v1/money_pb";
+import { file_innkeeper_sales_v1_money } from "../../sales/v1/money_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file innkeeper/find/v1/find.proto.
  */
 export const file_innkeeper_find_v1_find: GenFile = /*@__PURE__*/
-  fileDesc("Chxpbm5rZWVwZXIvZmluZC92MS9maW5kLnByb3RvEhFpbm5rZWVwZXIuZmluZC52MSKzAwoFRm91bmQSKgoEa2luZBgBIAEoDjIcLmlubmtlZXBlci5maW5kLnYxLkZvdW5kS2luZBIKCgJpZBgCIAEoCRIMCgRuYW1lGAMgASgJEgsKA2ZpdBgEIAEoDRISCgpwcm9qZWN0X2lkGAUgASgJEg8KB3Byb2plY3QYBiABKAkSEwoLY3VzdG9tZXJfaWQYByABKAkSEAoIY3VzdG9tZXIYCCABKAkSLAoFc3RhdGUYCSABKA4yHS5pbm5rZWVwZXIuZmluZC52MS5Gb3VuZFN0YXRlEiYKAmF0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIOCgZkZXRhaWwYCyABKAkSDgoGYW1vdW50GAwgASgDEhAKCGN1cnJlbmN5GA0gASgJEhIKCnVzZWRfYnl0ZXMYDiABKAQSEgoKc2l6ZV9ieXRlcxgPIAEoBBINCgVjb3VudBgQIAEoDRIMCgRwbGFuGBEgASgJEhEKCWRvbWFpbl9pZBgSIAEoCRIrCgdmdWxsX2F0GBMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCLVAQoGSW5zaWRlEg0KBXNpdGVzGAEgASgNEhEKCW1haWxib3hlcxgCIAEoDRISCgptYWlsX2J5dGVzGAMgASgEEg0KBWJpbGxzGAQgASgNEg4KBnVucGFpZBgFIAEoDRIPCgd3YWl0aW5nGAYgASgNEjEKDXdhaXRpbmdfc2luY2UYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjIKCHByb2plY3RzGAggAygLMiAuaW5ua2VlcGVyLmZpbmQudjEuSW5zaWRlUHJvamVjdCI3Cg1JbnNpZGVQcm9qZWN0EgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDAoEcGxhbhgDIAEoCSJSCgtGaW5kUmVxdWVzdBINCgV3b3JkcxgBIAEoCRIZCgtyZXNlbGxlcl9pZBgCIAEoCUIEmPQYFBIZCgtjdXN0b21lcl9pZBgDIAEoCUIEmPQYDSJwCgxGaW5kUmVzcG9uc2USJwoFZm91bmQYASADKAsyGC5pbm5rZWVwZXIuZmluZC52MS5Gb3VuZBIMCgRtb3JlGAIgASgIEikKBmluc2lkZRgDIAEoCzIZLmlubmtlZXBlci5maW5kLnYxLkluc2lkZSrYAgoJRm91bmRLaW5kEhoKFkZPVU5EX0tJTkRfVU5TUEVDSUZJRUQQABIXChNGT1VORF9LSU5EX0NVU1RPTUVSEAESFQoRRk9VTkRfS0lORF9QRVJTT04QAhITCg9GT1VORF9LSU5EX1NJVEUQAxIWChJGT1VORF9LSU5EX1BST0pFQ1QQBBIVChFGT1VORF9LSU5EX0RPTUFJThAFEhYKEkZPVU5EX0tJTkRfTUFJTEJPWBAGEhsKF0ZPVU5EX0tJTkRfTUFJTF9BRERSRVNTEAcSFwoTRk9VTkRfS0lORF9EQVRBQkFTRRAIEhIKDkZPVU5EX0tJTkRfQVBQEAkSFQoRRk9VTkRfS0lORF9USUNLRVQQChITCg9GT1VORF9LSU5EX0JJTEwQCxIVChFGT1VORF9LSU5EX1NFUlZFUhAMEhYKEkZPVU5EX0tJTkRfQUREUkVTUxANKqoDCgpGb3VuZFN0YXRlEhsKF0ZPVU5EX1NUQVRFX1VOU1BFQ0lGSUVEEAASEgoORk9VTkRfU1RBVEVfVVAQARIUChBGT1VORF9TVEFURV9ET1dOEAISFgoSRk9VTkRfU1RBVEVfTE9DS0VEEAMSGQoVRk9VTkRfU1RBVEVfU1VTUEVOREVEEAQSGgoWRk9VTkRfU1RBVEVfTEVBRFNfSEVSRRAFEh8KG0ZPVU5EX1NUQVRFX0xFQURTX0VMU0VXSEVSRRAGEhQKEEZPVU5EX1NUQVRFX1BBSUQQBxIYChRGT1VORF9TVEFURV9OT1RfUEFJRBAIEhcKE0ZPVU5EX1NUQVRFX09WRVJEVUUQCRIbChdGT1VORF9TVEFURV9DUkVESVRfTk9URRAKEhUKEUZPVU5EX1NUQVRFX1dBSVRTEAsSGAoURk9VTkRfU1RBVEVfQU5TV0VSRUQQDBIWChJGT1VORF9TVEFURV9DTE9TRUQQDRIYChRGT1VORF9TVEFURV9TSFVUX09VVBAOEhwKGEZPVU5EX1NUQVRFX05PVF9TSFVUX09VVBAPMl8KC0ZpbmRTZXJ2aWNlElAKBEZpbmQSHi5pbm5rZWVwZXIuZmluZC52MS5GaW5kUmVxdWVzdBofLmlubmtlZXBlci5maW5kLnYxLkZpbmRSZXNwb25zZSIHkAIByPMYAULLAQoVY29tLmlubmtlZXBlci5maW5kLnYxQglGaW5kUHJvdG9QAVpBZ2l0aHViLmNvbS95YWNpbmVvdWFsaWQvaW5ua2VlcGVyL2dlbi9nby9pbm5rZWVwZXIvZmluZC92MTtmaW5kdjGiAgNJRliqAhFJbm5rZWVwZXIuRmluZC5WMcoCEUlubmtlZXBlclxGaW5kXFYx4gIdSW5ua2VlcGVyXEZpbmRcVjFcR1BCTWV0YWRhdGHqAhNJbm5rZWVwZXI6OkZpbmQ6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options]);
+  fileDesc("Chxpbm5rZWVwZXIvZmluZC92MS9maW5kLnByb3RvEhFpbm5rZWVwZXIuZmluZC52MSK8AwoFRm91bmQSKgoEa2luZBgBIAEoDjIcLmlubmtlZXBlci5maW5kLnYxLkZvdW5kS2luZBIKCgJpZBgCIAEoCRIMCgRuYW1lGAMgASgJEgsKA2ZpdBgEIAEoDRISCgpwcm9qZWN0X2lkGAUgASgJEg8KB3Byb2plY3QYBiABKAkSEwoLY3VzdG9tZXJfaWQYByABKAkSEAoIY3VzdG9tZXIYCCABKAkSLAoFc3RhdGUYCSABKA4yHS5pbm5rZWVwZXIuZmluZC52MS5Gb3VuZFN0YXRlEiYKAmF0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIOCgZkZXRhaWwYCyABKAkSKQoGYW1vdW50GAwgASgLMhkuaW5ua2VlcGVyLnNhbGVzLnYxLk1vbmV5EhIKCnVzZWRfYnl0ZXMYDSABKAQSEgoKc2l6ZV9ieXRlcxgOIAEoBBINCgVjb3VudBgPIAEoDRIMCgRwbGFuGBAgASgJEhEKCWRvbWFpbl9pZBgRIAEoCRIrCgdmdWxsX2F0GBIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCLVAQoGSW5zaWRlEg0KBXNpdGVzGAEgASgNEhEKCW1haWxib3hlcxgCIAEoDRISCgptYWlsX2J5dGVzGAMgASgEEg0KBWJpbGxzGAQgASgNEg4KBnVucGFpZBgFIAEoDRIPCgd3YWl0aW5nGAYgASgNEjEKDXdhaXRpbmdfc2luY2UYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjIKCHByb2plY3RzGAggAygLMiAuaW5ua2VlcGVyLmZpbmQudjEuSW5zaWRlUHJvamVjdCI3Cg1JbnNpZGVQcm9qZWN0EgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDAoEcGxhbhgDIAEoCSJSCgtGaW5kUmVxdWVzdBINCgV3b3JkcxgBIAEoCRIZCgtyZXNlbGxlcl9pZBgCIAEoCUIEmPQYFBIZCgtjdXN0b21lcl9pZBgDIAEoCUIEmPQYDSJwCgxGaW5kUmVzcG9uc2USJwoFZm91bmQYASADKAsyGC5pbm5rZWVwZXIuZmluZC52MS5Gb3VuZBIMCgRtb3JlGAIgASgIEikKBmluc2lkZRgDIAEoCzIZLmlubmtlZXBlci5maW5kLnYxLkluc2lkZSrYAgoJRm91bmRLaW5kEhoKFkZPVU5EX0tJTkRfVU5TUEVDSUZJRUQQABIXChNGT1VORF9LSU5EX0NVU1RPTUVSEAESFQoRRk9VTkRfS0lORF9QRVJTT04QAhITCg9GT1VORF9LSU5EX1NJVEUQAxIWChJGT1VORF9LSU5EX1BST0pFQ1QQBBIVChFGT1VORF9LSU5EX0RPTUFJThAFEhYKEkZPVU5EX0tJTkRfTUFJTEJPWBAGEhsKF0ZPVU5EX0tJTkRfTUFJTF9BRERSRVNTEAcSFwoTRk9VTkRfS0lORF9EQVRBQkFTRRAIEhIKDkZPVU5EX0tJTkRfQVBQEAkSFQoRRk9VTkRfS0lORF9USUNLRVQQChITCg9GT1VORF9LSU5EX0JJTEwQCxIVChFGT1VORF9LSU5EX1NFUlZFUhAMEhYKEkZPVU5EX0tJTkRfQUREUkVTUxANKqoDCgpGb3VuZFN0YXRlEhsKF0ZPVU5EX1NUQVRFX1VOU1BFQ0lGSUVEEAASEgoORk9VTkRfU1RBVEVfVVAQARIUChBGT1VORF9TVEFURV9ET1dOEAISFgoSRk9VTkRfU1RBVEVfTE9DS0VEEAMSGQoVRk9VTkRfU1RBVEVfU1VTUEVOREVEEAQSGgoWRk9VTkRfU1RBVEVfTEVBRFNfSEVSRRAFEh8KG0ZPVU5EX1NUQVRFX0xFQURTX0VMU0VXSEVSRRAGEhQKEEZPVU5EX1NUQVRFX1BBSUQQBxIYChRGT1VORF9TVEFURV9OT1RfUEFJRBAIEhcKE0ZPVU5EX1NUQVRFX09WRVJEVUUQCRIbChdGT1VORF9TVEFURV9DUkVESVRfTk9URRAKEhUKEUZPVU5EX1NUQVRFX1dBSVRTEAsSGAoURk9VTkRfU1RBVEVfQU5TV0VSRUQQDBIWChJGT1VORF9TVEFURV9DTE9TRUQQDRIYChRGT1VORF9TVEFURV9TSFVUX09VVBAOEhwKGEZPVU5EX1NUQVRFX05PVF9TSFVUX09VVBAPMl8KC0ZpbmRTZXJ2aWNlElAKBEZpbmQSHi5pbm5rZWVwZXIuZmluZC52MS5GaW5kUmVxdWVzdBofLmlubmtlZXBlci5maW5kLnYxLkZpbmRSZXNwb25zZSIHkAIByPMYAULLAQoVY29tLmlubmtlZXBlci5maW5kLnYxQglGaW5kUHJvdG9QAVpBZ2l0aHViLmNvbS95YWNpbmVvdWFsaWQvaW5ua2VlcGVyL2dlbi9nby9pbm5rZWVwZXIvZmluZC92MTtmaW5kdjGiAgNJRliqAhFJbm5rZWVwZXIuRmluZC5WMcoCEUlubmtlZXBlclxGaW5kXFYx4gIdSW5ua2VlcGVyXEZpbmRcVjFcR1BCTWV0YWRhdGHqAhNJbm5rZWVwZXI6OkZpbmQ6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options, file_innkeeper_sales_v1_money]);
 
 /**
  * Found is something that fits.
@@ -95,54 +97,49 @@ export type Found = Message<"innkeeper.find.v1.Found"> & {
   detail: string;
 
   /**
-   * The amount of a bill, in the currency's smallest unit.
+   * The amount of a bill.
    *
-   * @generated from field: int64 amount = 12;
+   * @generated from field: innkeeper.sales.v1.Money amount = 12;
    */
-  amount: bigint;
-
-  /**
-   * @generated from field: string currency = 13;
-   */
-  currency: string;
+  amount?: Money | undefined;
 
   /**
    * How much of a mailbox is used, and how large it may be, in bytes.
    *
-   * @generated from field: uint64 used_bytes = 14;
+   * @generated from field: uint64 used_bytes = 13;
    */
   usedBytes: bigint;
 
   /**
-   * @generated from field: uint64 size_bytes = 15;
+   * @generated from field: uint64 size_bytes = 14;
    */
   sizeBytes: bigint;
 
   /**
    * How many sites a customer has, how many projects a person is in, or how many passwords somebody guessed.
    *
-   * @generated from field: uint32 count = 16;
+   * @generated from field: uint32 count = 15;
    */
   count: number;
 
   /**
    * The plan of a customer's project, if they have one with a plan.
    *
-   * @generated from field: string plan = 17;
+   * @generated from field: string plan = 16;
    */
   plan: string;
 
   /**
    * The contract of a domain that is registered here, for whoever may see it.
    *
-   * @generated from field: string domain_id = 18;
+   * @generated from field: string domain_id = 17;
    */
   domainId: string;
 
   /**
    * When a server's disk is full, if it goes on like this.
    *
-   * @generated from field: google.protobuf.Timestamp full_at = 19;
+   * @generated from field: google.protobuf.Timestamp full_at = 18;
    */
   fullAt?: Timestamp | undefined;
 };

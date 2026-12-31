@@ -178,7 +178,7 @@ func TestHowItIs(t *testing.T) {
 	if f := one(n.anna, "orders", findv1.FoundKind_FOUND_KIND_MAILBOX); f.GetUsedBytes() != 1400 || f.GetSizeBytes() != 5000 || f.GetProject() != "tulipshop" {
 		t.Errorf("the mailbox: %v", f)
 	}
-	if f := one(n.anna, "tulip-1", findv1.FoundKind_FOUND_KIND_BILL); f.GetState() != findv1.FoundState_FOUND_STATE_PAID || f.GetAmount() != 1900 || f.GetCurrency() != "EUR" || f.GetCustomerId() != n.tulips.String() || f.GetAt().AsTime().Day() != 14 {
+	if f := one(n.anna, "tulip-1", findv1.FoundKind_FOUND_KIND_BILL); f.GetState() != findv1.FoundState_FOUND_STATE_PAID || f.GetAmount().GetUnits() != 1900 || f.GetAmount().GetCurrency() != "EUR" || f.GetAmount().GetDecimals() != 2 || f.GetCustomerId() != n.tulips.String() || f.GetAt().AsTime().Day() != 14 {
 		t.Errorf("the bill that is paid: %v", f)
 	}
 	if f := one(n.bert, "bike-1", findv1.FoundKind_FOUND_KIND_BILL); f.GetState() != findv1.FoundState_FOUND_STATE_NOT_PAID {

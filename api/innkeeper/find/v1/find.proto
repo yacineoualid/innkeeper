@@ -6,6 +6,7 @@ package innkeeper.find.v1;
 
 import "google/protobuf/timestamp.proto";
 import "innkeeper/options/v1/options.proto";
+import "innkeeper/sales/v1/money.proto";
 
 // FindService finds things by what somebody types (ADR-0080): sites, domains, mailboxes, bills, customers and more.
 // Each caller finds only what they may see, and the answer never hints that there is more. The pages of the panel,
@@ -94,20 +95,19 @@ message Found {
   // The domain of a site, the email address of a person, the number of a ticket, the engine of a database, or the server
   // of whom Guard keeps out.
   string detail = 11;
-  // The amount of a bill, in the currency's smallest unit.
-  int64 amount = 12;
-  string currency = 13;
+  // The amount of a bill.
+  innkeeper.sales.v1.Money amount = 12;
   // How much of a mailbox is used, and how large it may be, in bytes.
-  uint64 used_bytes = 14;
-  uint64 size_bytes = 15;
+  uint64 used_bytes = 13;
+  uint64 size_bytes = 14;
   // How many sites a customer has, how many projects a person is in, or how many passwords somebody guessed.
-  uint32 count = 16;
+  uint32 count = 15;
   // The plan of a customer's project, if they have one with a plan.
-  string plan = 17;
+  string plan = 16;
   // The contract of a domain that is registered here, for whoever may see it.
-  string domain_id = 18;
+  string domain_id = 17;
   // When a server's disk is full, if it goes on like this.
-  google.protobuf.Timestamp full_at = 19;
+  google.protobuf.Timestamp full_at = 18;
 }
 
 // Inside is what a customer has, in short.

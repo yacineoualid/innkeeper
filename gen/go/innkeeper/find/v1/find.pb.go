@@ -10,6 +10,7 @@ package findv1
 
 import (
 	_ "github.com/yacineoualid/innkeeper/gen/go/innkeeper/options/v1"
+	v1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -232,20 +233,19 @@ type Found struct {
 	// The domain of a site, the email address of a person, the number of a ticket, the engine of a database, or the server
 	// of whom Guard keeps out.
 	Detail string `protobuf:"bytes,11,opt,name=detail,proto3" json:"detail,omitempty"`
-	// The amount of a bill, in the currency's smallest unit.
-	Amount   int64  `protobuf:"varint,12,opt,name=amount,proto3" json:"amount,omitempty"`
-	Currency string `protobuf:"bytes,13,opt,name=currency,proto3" json:"currency,omitempty"`
+	// The amount of a bill.
+	Amount *v1.Money `protobuf:"bytes,12,opt,name=amount,proto3" json:"amount,omitempty"`
 	// How much of a mailbox is used, and how large it may be, in bytes.
-	UsedBytes uint64 `protobuf:"varint,14,opt,name=used_bytes,json=usedBytes,proto3" json:"used_bytes,omitempty"`
-	SizeBytes uint64 `protobuf:"varint,15,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
+	UsedBytes uint64 `protobuf:"varint,13,opt,name=used_bytes,json=usedBytes,proto3" json:"used_bytes,omitempty"`
+	SizeBytes uint64 `protobuf:"varint,14,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
 	// How many sites a customer has, how many projects a person is in, or how many passwords somebody guessed.
-	Count uint32 `protobuf:"varint,16,opt,name=count,proto3" json:"count,omitempty"`
+	Count uint32 `protobuf:"varint,15,opt,name=count,proto3" json:"count,omitempty"`
 	// The plan of a customer's project, if they have one with a plan.
-	Plan string `protobuf:"bytes,17,opt,name=plan,proto3" json:"plan,omitempty"`
+	Plan string `protobuf:"bytes,16,opt,name=plan,proto3" json:"plan,omitempty"`
 	// The contract of a domain that is registered here, for whoever may see it.
-	DomainId string `protobuf:"bytes,18,opt,name=domain_id,json=domainId,proto3" json:"domain_id,omitempty"`
+	DomainId string `protobuf:"bytes,17,opt,name=domain_id,json=domainId,proto3" json:"domain_id,omitempty"`
 	// When a server's disk is full, if it goes on like this.
-	FullAt        *timestamppb.Timestamp `protobuf:"bytes,19,opt,name=full_at,json=fullAt,proto3" json:"full_at,omitempty"`
+	FullAt        *timestamppb.Timestamp `protobuf:"bytes,18,opt,name=full_at,json=fullAt,proto3" json:"full_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -357,18 +357,11 @@ func (x *Found) GetDetail() string {
 	return ""
 }
 
-func (x *Found) GetAmount() int64 {
+func (x *Found) GetAmount() *v1.Money {
 	if x != nil {
 		return x.Amount
 	}
-	return 0
-}
-
-func (x *Found) GetCurrency() string {
-	if x != nil {
-		return x.Currency
-	}
-	return ""
+	return nil
 }
 
 func (x *Found) GetUsedBytes() uint64 {
@@ -708,7 +701,7 @@ var File_innkeeper_find_v1_find_proto protoreflect.FileDescriptor
 
 const file_innkeeper_find_v1_find_proto_rawDesc = "" +
 	"\n" +
-	"\x1cinnkeeper/find/v1/find.proto\x12\x11innkeeper.find.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\"\xcc\x04\n" +
+	"\x1cinnkeeper/find/v1/find.proto\x12\x11innkeeper.find.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1einnkeeper/sales/v1/money.proto\"\xcb\x04\n" +
 	"\x05Found\x120\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x1c.innkeeper.find.v1.FoundKindR\x04kind\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12\x12\n" +
@@ -723,17 +716,16 @@ const file_innkeeper_find_v1_find_proto_rawDesc = "" +
 	"\x05state\x18\t \x01(\x0e2\x1d.innkeeper.find.v1.FoundStateR\x05state\x12*\n" +
 	"\x02at\x18\n" +
 	" \x01(\v2\x1a.google.protobuf.TimestampR\x02at\x12\x16\n" +
-	"\x06detail\x18\v \x01(\tR\x06detail\x12\x16\n" +
-	"\x06amount\x18\f \x01(\x03R\x06amount\x12\x1a\n" +
-	"\bcurrency\x18\r \x01(\tR\bcurrency\x12\x1d\n" +
+	"\x06detail\x18\v \x01(\tR\x06detail\x121\n" +
+	"\x06amount\x18\f \x01(\v2\x19.innkeeper.sales.v1.MoneyR\x06amount\x12\x1d\n" +
 	"\n" +
-	"used_bytes\x18\x0e \x01(\x04R\tusedBytes\x12\x1d\n" +
+	"used_bytes\x18\r \x01(\x04R\tusedBytes\x12\x1d\n" +
 	"\n" +
-	"size_bytes\x18\x0f \x01(\x04R\tsizeBytes\x12\x14\n" +
-	"\x05count\x18\x10 \x01(\rR\x05count\x12\x12\n" +
-	"\x04plan\x18\x11 \x01(\tR\x04plan\x12\x1b\n" +
-	"\tdomain_id\x18\x12 \x01(\tR\bdomainId\x123\n" +
-	"\afull_at\x18\x13 \x01(\v2\x1a.google.protobuf.TimestampR\x06fullAt\"\xa2\x02\n" +
+	"size_bytes\x18\x0e \x01(\x04R\tsizeBytes\x12\x14\n" +
+	"\x05count\x18\x0f \x01(\rR\x05count\x12\x12\n" +
+	"\x04plan\x18\x10 \x01(\tR\x04plan\x12\x1b\n" +
+	"\tdomain_id\x18\x11 \x01(\tR\bdomainId\x123\n" +
+	"\afull_at\x18\x12 \x01(\v2\x1a.google.protobuf.TimestampR\x06fullAt\"\xa2\x02\n" +
 	"\x06Inside\x12\x14\n" +
 	"\x05sites\x18\x01 \x01(\rR\x05sites\x12\x1c\n" +
 	"\tmailboxes\x18\x02 \x01(\rR\tmailboxes\x12\x1d\n" +
@@ -820,23 +812,25 @@ var file_innkeeper_find_v1_find_proto_goTypes = []any{
 	(*FindRequest)(nil),           // 5: innkeeper.find.v1.FindRequest
 	(*FindResponse)(nil),          // 6: innkeeper.find.v1.FindResponse
 	(*timestamppb.Timestamp)(nil), // 7: google.protobuf.Timestamp
+	(*v1.Money)(nil),              // 8: innkeeper.sales.v1.Money
 }
 var file_innkeeper_find_v1_find_proto_depIdxs = []int32{
-	0, // 0: innkeeper.find.v1.Found.kind:type_name -> innkeeper.find.v1.FoundKind
-	1, // 1: innkeeper.find.v1.Found.state:type_name -> innkeeper.find.v1.FoundState
-	7, // 2: innkeeper.find.v1.Found.at:type_name -> google.protobuf.Timestamp
-	7, // 3: innkeeper.find.v1.Found.full_at:type_name -> google.protobuf.Timestamp
-	7, // 4: innkeeper.find.v1.Inside.waiting_since:type_name -> google.protobuf.Timestamp
-	4, // 5: innkeeper.find.v1.Inside.projects:type_name -> innkeeper.find.v1.InsideProject
-	2, // 6: innkeeper.find.v1.FindResponse.found:type_name -> innkeeper.find.v1.Found
-	3, // 7: innkeeper.find.v1.FindResponse.inside:type_name -> innkeeper.find.v1.Inside
-	5, // 8: innkeeper.find.v1.FindService.Find:input_type -> innkeeper.find.v1.FindRequest
-	6, // 9: innkeeper.find.v1.FindService.Find:output_type -> innkeeper.find.v1.FindResponse
-	9, // [9:10] is the sub-list for method output_type
-	8, // [8:9] is the sub-list for method input_type
-	8, // [8:8] is the sub-list for extension type_name
-	8, // [8:8] is the sub-list for extension extendee
-	0, // [0:8] is the sub-list for field type_name
+	0,  // 0: innkeeper.find.v1.Found.kind:type_name -> innkeeper.find.v1.FoundKind
+	1,  // 1: innkeeper.find.v1.Found.state:type_name -> innkeeper.find.v1.FoundState
+	7,  // 2: innkeeper.find.v1.Found.at:type_name -> google.protobuf.Timestamp
+	8,  // 3: innkeeper.find.v1.Found.amount:type_name -> innkeeper.sales.v1.Money
+	7,  // 4: innkeeper.find.v1.Found.full_at:type_name -> google.protobuf.Timestamp
+	7,  // 5: innkeeper.find.v1.Inside.waiting_since:type_name -> google.protobuf.Timestamp
+	4,  // 6: innkeeper.find.v1.Inside.projects:type_name -> innkeeper.find.v1.InsideProject
+	2,  // 7: innkeeper.find.v1.FindResponse.found:type_name -> innkeeper.find.v1.Found
+	3,  // 8: innkeeper.find.v1.FindResponse.inside:type_name -> innkeeper.find.v1.Inside
+	5,  // 9: innkeeper.find.v1.FindService.Find:input_type -> innkeeper.find.v1.FindRequest
+	6,  // 10: innkeeper.find.v1.FindService.Find:output_type -> innkeeper.find.v1.FindResponse
+	10, // [10:11] is the sub-list for method output_type
+	9,  // [9:10] is the sub-list for method input_type
+	9,  // [9:9] is the sub-list for extension type_name
+	9,  // [9:9] is the sub-list for extension extendee
+	0,  // [0:9] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_find_v1_find_proto_init() }
