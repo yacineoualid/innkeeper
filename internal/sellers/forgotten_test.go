@@ -122,7 +122,7 @@ var ofAll = map[string]string{
 	"HasIssuedInvoices": "of the installation", "CountLivingSubscriptions": "of the installation",
 	// Only the first seller has domains.
 	"ForgetCodes": "domains", "DomainsToTend": "domains", "NextDomain": "domains", "DomainsToMoveTo": "domains", "DomainsNoticed": "domains",
-	"ToldOfNoticed": "domains", "DomainsWithOtherKeys": "domains", "PlaceDomainEndings": "domains",
+	"ToldOfNoticed": "domains", "DomainsWithOtherKeys": "domains", "PlaceDomainEndings": "domains", "DomainsThatNeed": "domains", "RegistrarsThatNeed": "domains",
 	// Whoever has a domain here, nobody else can get it.
 	"OldBillingDomains": "domains",
 	// The servers get ready for new sites, whoever sells these.

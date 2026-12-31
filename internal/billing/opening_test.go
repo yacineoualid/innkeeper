@@ -468,7 +468,8 @@ func TestOpeningOfDomain(t *testing.T) {
 var eitherWay = strings.Fields(`
 	BuysHere SellersOf InvoicesOwed CustomersOf LinesOfBills TaxesOfBills BooksOfLedger ListFraudWarnings InvoiceOfPayLink OddAttempts PaymentsToGiveBack ListDisputes OpenTaxReports ListTaxReportProblems
 	CustomerOwes HighestInvoiceNumber InsertInvoice UpdateDraftInvoice IssueInvoice DeleteDraftInvoice GetInvoice LockInvoice ListInvoices CreditedOfInvoice CreditedTaxOfInvoice OpenInvoices OwedByCustomer DeleteDraftsOfCustomer
-	GetPaper HasIssuedInvoices ForgetDays CurrenciesInUse BeginAnew ProjectsOfBills ResellersOfBills PaidBills PaidProjects MyData OwedForInvoices PaidForInvoices FirmsWith BuysFrom WaitingOrders ListOrders BillsToAskAbout`)
+	GetPaper HasIssuedInvoices ForgetDays CurrenciesInUse BeginAnew ProjectsOfBills ResellersOfBills PaidBills PaidProjects MyData OwedForInvoices PaidForInvoices FirmsWith BuysFrom WaitingOrders ListOrders BillsToAskAbout
+	WarningsThatNeed DisputesThatNeed`)
 
 // TestQueriesKnowOpenings: each query about bills says whether it means what is open from another program as well. The tax office
 // and the numbers must not have it, and whoever pays must.
