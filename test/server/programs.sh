@@ -145,11 +145,13 @@ programs-host)
 	done
 	expect "and what came after that" "$(answer "[.events[] | select(.data.id == \"$made\") | .type] | join(\" \")")" customer.removed
 	expect "nothing of people is in it" "$(grep -c "Made by" "$said" || true)" 0
-	# A month's bills, of which this server has written some.
-	copied bills.py "$(date -u +%Y-%m)" >"$state/bills.csv"
+	# A month's bills, of which this server has written some. In the last hours of a month it is
+	# the next one already where the host is, and some bills have that day.
+	month=$(date -u +%Y-%m)
+	copied bills.py "$month" >"$state/bills.csv"
 	expect "the example writes a month's bills" "$(head -1 "$state/bills.csv")" number,date,kind,customer,currency,net,tax,gross,owed
 	expect "all of them" "$(($(python3 -I -c 'import csv, sys; print(len(list(csv.reader(open(sys.argv[1])))))' "$state/bills.csv") - 1))" \
-		"$(sql "SELECT count(*) FROM invoices WHERE number IS NOT NULL AND issued_on >= date_trunc('month', now() AT TIME ZONE 'UTC')")"
+		"$(sql "SELECT count(*) FROM invoices WHERE number IS NOT NULL AND to_char(issued_on, 'YYYY-MM') = '$month'")"
 	;;
 programs-project)
 	(($# == 5)) || usage

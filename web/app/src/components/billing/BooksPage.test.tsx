@@ -4,6 +4,7 @@ import { create } from "@bufbuild/protobuf";
 import { timestampDate, timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { createRouterTransport } from "@connectrpc/connect";
 import {
+  BillingSettingsService,
   BooksService,
   type ExportBooksRequest,
   ReadDistanceSalesResponseSchema,
@@ -18,6 +19,8 @@ import { months, quarters, years } from "../../lib/books.ts";
 import { expectAccessible, renderWithApi } from "../test-utils.tsx";
 import { BooksPage } from "./BooksPage.tsx";
 
+const today = Date.UTC(2027, 3, 1);
+
 const euro = (units: bigint) => ({ units, currency: "EUR", decimals: 2 });
 
 interface Calls {
@@ -27,6 +30,10 @@ interface Calls {
 
 function server(calls: Calls, oneStop = false) {
   return createRouterTransport(({ service }) => {
+    // Where the seller is, it is another day than here.
+    service(BillingSettingsService, {
+      readBillingSettings: () => ({ today: timestampFromMs(today) }),
+    });
     service(BooksService, {
       readDistanceSales: () =>
         create(ReadDistanceSalesResponseSchema, {
@@ -94,9 +101,9 @@ describe("BooksPage", () => {
     expect(screen.getByText(/These figures are not final/)).toBeVisible();
     await expectAccessible(container);
     const first = calls.reads[0]?.first;
-    expect(first && dayText(timestampDate(first))).toBe(
-      dayText(quarters(new Date())[1]?.first ?? new Date()),
-    );
+    expect(first && dayText(timestampDate(first))).toBe("2027-01-01");
+    const time = within(screen.getAllByLabelText<HTMLSelectElement>("Time")[0] as HTMLElement);
+    expect(time.getAllByRole("option")[0]).toHaveTextContent("Quarter 2 of 2027");
   });
 
   it("says when consumers pay the tax of their own country already", async () => {
