@@ -1,7 +1,7 @@
 # Set up your email on a phone or a computer
 Subject: email
 
-You need two things: your email address, and a password for this one device. In the panel, open the project and its section **Email**, open the domain, and choose **Passwords** at the mailbox. Make a password for each phone and each program. If you lose a phone, you then take back that one, and the others go on.
+You need two things: your email address, and a password for this one device. In the panel, open the project and its section **Email**, click on the mailbox, and choose **Let another phone or program in**. Do that for each phone and each program. If you lose a phone, you then take back that one, and the others go on.
 
 The password is shown once. Enter it on the device right away.
 
@@ -15,7 +15,7 @@ Open `https://autoconfig.` followed by your domain on the device, such as `https
 
 ## Outlook, and all others
 
-Take what stands under **Settings for mail programs** at the mailbox:
+Choose **Set up a phone or a computer** in the section **Email**, and take what stands there:
 
 - User name: your whole email address
 - Incoming mail (IMAP): the server that stands there, port 993, SSL/TLS
