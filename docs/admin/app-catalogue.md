@@ -1,6 +1,6 @@
 # The app catalogue
 
-Innkeeper can set up some apps for you ([ADR-0027](../adr/0027-app-catalogue-and-wordpress.md)). You choose an app, a name and a domain in the panel, in the project's **Apps** section, under **App catalogue**. Innkeeper makes the app and its site, with HTTPS and passwords of its own.
+Innkeeper can set up some apps for you ([ADR-0027](../adr/0027-app-catalogue-and-wordpress.md)). You choose one on the page [Add a site](adding-a-site.md), to which **Install** in the project's **Apps** section leads as well, under **App catalogue**. Innkeeper makes the app and its site, with HTTPS and passwords of its own.
 
 | App | What it is | Memory | Disk space |
 |---|---|---|---|
@@ -18,10 +18,10 @@ WordPress and Laravel are installed into a PHP site: see [WordPress](#wordpress)
 
 ## Installing a container app
 
-1. **Install**, on the app. The panel warns if the project may use less memory than the app needs, or if the server has too little free disk space.
-2. **Name**: the app and its site get it. 3 to 32 lowercase letters, digits and hyphens. It cannot be changed later.
-3. **Domain**: such as `blog.example.com`. Point it at the server first, as for [any site](edge.md). Leave it empty to try the app at the site's preview address.
-4. **Open and set up** opens the app in a new tab. The server downloads it first, which can take a few minutes: the tab waits until the app has started, then goes to the page where you set it up. The panel says what to do there.
+1. **Something else**, and the app. The page warns if the project may use less memory than the app needs, or if the server has too little free disk space.
+2. **Where people find it**, as for [any site](adding-a-site.md#where-shall-people-find-it). **Decide later** to try it at an address for now.
+3. **Put it online**. The app and its site get their name from the address, or the one that you enter under **More**. It cannot be changed later. The server downloads the app, which can take a few minutes, and the page shows how far it is.
+4. **Open it, and make your account** opens the app in a new tab, at the page where you set it up. The panel says what to do there.
 5. **Open to everyone**, once you have made your account in the app.
 
 **A new app is closed to visitors until step 5.** They see a page that says *This site is being set up*. For Ghost and Uptime Kuma, the first visitor would otherwise become the owner, and Umami starts with a password that everyone knows. New sites are found quickly, as their certificates are published. The edge's guide says [how a closed site works](edge.md#closing-a-site-to-visitors).
@@ -40,10 +40,10 @@ What was made are an ordinary [container app](container-apps.md) and an ordinary
 
 ## WordPress
 
-**Install**, on WordPress, asks for a name and a domain like the other apps, and for:
+It is the first choice on the page [Add a site](adding-a-site.md). Under **More** are:
 
 - the **title** of the website and its **language**;
-- the **administrator's user name** and **e-mail**. Do not use *admin*, which attackers try first.
+- **your name in it**, with which you are its administrator, and the address that **it writes to**. Do not use *admin*, which attackers try first.
 
 Innkeeper then makes a PHP site, a MariaDB database with its user, and has the server install WordPress. It takes from a few seconds to a minute; longer if the server has no PHP or MariaDB yet. The site shows each step, and is closed to visitors until WordPress is there. It opens by itself then: a new WordPress has an administrator from its first moment, so nobody can take it over.
 
@@ -63,7 +63,7 @@ On the server, an installation is the service `innkeeper-install-<project>-<site
 
 ## Laravel
 
-**Install**, on Laravel, makes a new, empty Laravel app for you to build on. It asks for a name and a domain, and whether to run a **queue worker** and the **scheduler**.
+**Laravel**, under **Something else** on the page [Add a site](adding-a-site.md), makes a new, empty Laravel app for you to build on. Under **More** you say whether to run a **queue worker** and the **scheduler**.
 
 Innkeeper then makes a PHP site and a MariaDB database with its user, and has the server install Laravel with [Composer](https://getcomposer.org). It takes about half a minute; longer if the server has no PHP or MariaDB yet. As with WordPress, the site is closed to visitors until the app is there. It shows why if it fails, with **Try again**, and only installs into a site that has nothing in it.
 

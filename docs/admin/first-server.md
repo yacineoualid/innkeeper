@@ -69,19 +69,19 @@ Choose **Finish setup**. Then do one more thing at once: under **Settings → In
 
 Choose **Projects**, enter a name such as `shop`, and choose **Create project**. A project is a user on the server with its own files, limits and databases. What runs in one cannot reach the others. Put things that belong together in one project, and others in projects of their own.
 
-It has [several sections](hosting-accounts.md#projects-in-the-customer-panel), above its page. The next steps use **Apps**, **Sites**, **Files and access** and **Backups**.
+It has [several sections](hosting-accounts.md#projects-in-the-customer-panel), above its page. The next steps use **Sites**, **Apps**, **Files and access** and **Backups**.
 
 ## 7. WordPress
 
-1. In **Apps**, find WordPress in the **App catalogue** and choose **Install**.
-2. Enter a name, such as `press`, a domain, such as `press.example.com`, and the site's title. Without a domain, leave that field empty.
-3. Choose **Install WordPress** and wait about a minute. The first time, the server also installs Apache, PHP and MariaDB.
+1. In **Sites**, choose **Add a site**. WordPress is chosen already.
+2. Enter your domain, such as `press.example.com`. Without one, choose **Decide later**.
+3. Choose **Put it online**, and see it being made. It takes about a minute. The first time, the server also installs Apache, PHP and MariaDB.
 
-The page then shows the site's address. To write in it, choose **Edit in WordPress** beside it, on the project's **Overview** or under **Sites**: there is no password to remember. See [WordPress](wordpress.md) for updates and moving it.
+At the end the light in the door comes on. **Write the first page** signs you in to WordPress. Later, that is **Edit in WordPress**, on the project's **Overview** or under **Sites**: there is no password to remember. [Adding a site](adding-a-site.md) has the rest: a shop, files of your own, and domains that you have elsewhere. See [WordPress](wordpress.md) for updates and moving it.
 
 ## 8. Laravel
 
-The same way: choose **Install** on Laravel in the **App catalogue**, and name it, such as `lara`. You get a new Laravel app with its database, a queue worker and the scheduler. Its code is in `sites/lara` of the project's files. Change it there, over SFTP or [with Git in the terminal](ssh-and-files.md).
+The same way: choose **Laravel**, under **Something else**, and give it the site name `lara` under **More**. You get a new Laravel app with its database, a queue worker and the scheduler. Its code is in `sites/lara` of the project's files. Change it there, over SFTP or [with Git in the terminal](ssh-and-files.md).
 
 ## 9. A Node.js app
 
