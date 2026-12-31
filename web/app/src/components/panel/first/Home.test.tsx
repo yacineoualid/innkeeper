@@ -5,6 +5,7 @@ import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { createRouterTransport } from "@connectrpc/connect";
 import {
   AccountSchema,
+  AccountState,
   BackupService,
   BackupState,
   BringService,
@@ -12,6 +13,7 @@ import {
   LatelyService,
   LimitKind,
   MonitorService,
+  NeedService,
   PlanService,
   SitePicture,
   type SiteSchema,
@@ -26,7 +28,12 @@ import { HomeHead, ProjectHome } from "./Home.tsx";
 
 type SiteInit = MessageInitShape<typeof SiteSchema>;
 
-const project = create(AccountSchema, { id: "a1", name: "tulips", permissions: ["projects.make"] });
+const project = create(AccountSchema, {
+  id: "a1",
+  name: "tulips",
+  state: AccountState.READY,
+  permissions: ["projects.make"],
+});
 const problem = "it answered 500 (Internal Server Error)";
 
 const site = (name: string, own: SiteInit = {}): SiteInit => ({
@@ -41,11 +48,14 @@ const site = (name: string, own: SiteInit = {}): SiteInit => ({
   ...own,
 });
 
-function home(sites: SiteInit[], down: string[] = [], canManage = true) {
+function home(sites: SiteInit[], down: string[] = [], canManage = true, needs = 0) {
   const asked: unknown[] = [];
   const transport = createRouterTransport(({ service }) => {
     signedIn(service, { user: { name: "Anna Berg" }, customers: [{ customerId: "c1" }] });
     service(SiteService, { listSites: () => ({ sites }) });
+    service(NeedService, {
+      listNeeds: () => ({ needs: Array.from({ length: needs }, (_, i) => ({ id: `n${i}` })) }),
+    });
     service(MonitorService, {
       listSiteTraffic: () => ({
         sites: sites.map((s) => ({
@@ -142,6 +152,11 @@ describe("Home", () => {
     ).toEqual(["apps", "bring", "sites", "apps"]);
     expect(await screen.findByText(/^From tonight on, there is a copy/)).toBeVisible();
     await expectAccessible();
+  });
+
+  it("says that the place is ready, and what needs somebody", async () => {
+    home([], [], true, 1);
+    expect(await screen.findByText("Your place is ready. One thing needs you.")).toBeVisible();
   });
 
   it("offers nothing to begin with to whoever may only look", async () => {
