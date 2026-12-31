@@ -158,7 +158,7 @@ describe("FtpAccounts", () => {
   it("makes an account for the folder of a site, and shows its password once", async () => {
     const { calls } = show({ answer: { accounts: [] } });
     expect(await screen.findByText(/No accounts yet/)).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "Add an FTP account" }));
+    fireEvent.click(screen.getByRole("button", { name: "Let another program in" }));
     const form = screen.getByRole("form", { name: "New FTP account" });
     fireEvent.click(within(form).getByRole("button", { name: "Create the account" }));
     expect(await within(form).findByText(/Enter a name/)).toBeVisible();
@@ -191,7 +191,7 @@ describe("FtpAccounts", () => {
 
   it("takes a folder that is typed, and a password of one's own", async () => {
     const { calls } = show();
-    fireEvent.click(await screen.findByRole("button", { name: "Add an FTP account" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Let another program in" }));
     const form = screen.getByRole("form", { name: "New FTP account" });
     fireEvent.change(within(form).getByLabelText("Name"), { target: { value: "taken" } });
     fireEvent.change(within(form).getByLabelText("What it sees"), { target: { value: "" } });
@@ -218,7 +218,10 @@ describe("FtpAccounts", () => {
 
   it("changes the folder and the password, and removes an account", async () => {
     const { calls } = show();
-    fireEvent.click(await screen.findByRole("button", { name: "Folder of designer@bakery" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Change designer@bakery" }));
+    const side = within(await screen.findByRole("dialog", { name: "designer@bakery" }));
+    await expectAccessible();
+    fireEvent.click(side.getByRole("button", { name: /^What it sees/ }));
     let form = screen.getByRole("form", { name: "What designer@bakery sees" });
     // The site's folder is chosen once the sites are there.
     await waitFor(() =>
@@ -227,18 +230,16 @@ describe("FtpAccounts", () => {
     fireEvent.change(within(form).getByLabelText("What it sees"), { target: { value: "/" } });
     fireEvent.click(within(form).getByLabelText("Only read"));
     fireEvent.click(within(form).getByRole("button", { name: "Save" }));
-    expect(await screen.findByText(/Sees all files of the project/)).toBeVisible();
+    expect(await side.findByText(/Sees all files of the project/)).toBeVisible();
     expect(calls.update[0]).toMatchObject({ id: "f1", folder: "", readOnly: false });
 
-    fireEvent.click(screen.getByRole("button", { name: "Password of designer@bakery" }));
+    fireEvent.click(side.getByRole("button", { name: /^A new password/ }));
     form = screen.getByRole("form", { name: "New password for designer@bakery" });
     expect(within(form).getByText(/no longer lets anybody in/)).toBeVisible();
     fireEvent.click(within(form).getByRole("button", { name: "Set a new password" }));
-    // It stands with its account.
-    const list = screen.getByRole("list", { name: "FTP accounts" });
-    expect(await within(list).findByLabelText("Password")).toHaveValue("made-for-you-2");
+    expect(await side.findByLabelText("Password")).toHaveValue("made-for-you-2");
 
-    fireEvent.click(screen.getByRole("button", { name: "Remove designer@bakery" }));
+    fireEvent.click(side.getByRole("button", { name: /^Remove it/ }));
     fireEvent.click(screen.getByRole("button", { name: "Remove the account" }));
     expect(await screen.findByText(/No accounts yet/)).toBeVisible();
     expect(calls.remove).toEqual(["f1"]);
@@ -248,7 +249,8 @@ describe("FtpAccounts", () => {
     show({
       answer: { accounts: [create(FtpAccountSchema, { ...designer, folder: "old/place" })] },
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Folder of designer@bakery" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Change designer@bakery" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^What it sees/ }));
     expect(await screen.findByLabelText("Folder")).toHaveValue("old/place");
   });
 
@@ -315,12 +317,14 @@ describe("FtpAccounts", () => {
       "href",
       "/console/servers/n1",
     );
-    expect(screen.queryByRole("button", { name: "Add an FTP account" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Let another program in" }),
+    ).not.toBeInTheDocument();
     staff.unmount();
     const customer = { customers: [{ name: "Bakery" }] };
     const without = show({ answer: { on: false, accounts: [] }, me: customer, nodeId: "" });
     await new Promise((r) => setTimeout(r, 50));
-    expect(screen.queryByText("FTP")).not.toBeInTheDocument();
+    expect(screen.queryByText(/FTP/)).not.toBeInTheDocument();
     without.unmount();
     // With accounts, such as from a move, they hear why these do not work.
     show({ answer: { on: false }, me: customer, nodeId: "" });
@@ -332,6 +336,8 @@ describe("FtpAccounts", () => {
   it("has room for so many and no more", async () => {
     show({ answer: { most: 1 } });
     expect(await screen.findByText(/which is the most/)).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Add an FTP account" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Let another program in" }),
+    ).not.toBeInTheDocument();
   });
 });

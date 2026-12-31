@@ -266,7 +266,7 @@ describe("panelNav", () => {
       "Email",
       "Domains",
       "Apps and databases",
-      "Files and access",
+      "Files",
       "Backups",
       "Security",
       "What you have",

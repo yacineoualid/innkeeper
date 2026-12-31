@@ -118,7 +118,7 @@ Each project has nine sections. Customers have them in [their menu](the-menu.md#
 | **Email** | [Mailboxes and addresses](mail.md) under your domains |
 | **Apps** | The [app catalogue](app-catalogue.md), [apps, workers and scheduled jobs](processes.md), and [container apps](container-apps.md) |
 | **Databases** | [Databases, their users](databases.md), phpMyAdmin and Adminer |
-| **Files and access** | [Files, the terminal, and SSH keys](ssh-and-files.md) |
+| **Files** | [Files](ssh-and-files.md#the-file-manager), and under **Other ways in** [the terminal and SSH keys](ssh-and-files.md), and [FTP](ftp.md) |
 | **Backups** | [Backups](backups.md), and what was put back |
 | **Security** | [Advice](advice.md) about the project, and [harmful files](harmful-files.md) |
 

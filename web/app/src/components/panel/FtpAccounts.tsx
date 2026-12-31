@@ -9,11 +9,11 @@ import {
   type ListFtpAccountsResponse,
   SiteService,
 } from "@innkeeper/api";
-import { Badge, Button, Card, Checkbox, Field, Notice, SelectField } from "@innkeeper/ui";
+import { Aside, Badge, Button, Card, Checkbox, Field, Notice, SelectField } from "@innkeeper/ui";
 import { Link } from "@tanstack/react-router";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
-import { formatTime } from "../../lib/format.ts";
+import { formatTime, sentence } from "../../lib/format.ts";
 import {
   allFolders,
   checkFtpName,
@@ -25,6 +25,7 @@ import {
 } from "../../lib/ftp.ts";
 import { can, Permission, useCurrentUser } from "../../lib/session.ts";
 import { StepUpCancelled } from "../../lib/stepup.ts";
+import { Opens } from "../Opens.tsx";
 import { useStepUp } from "../StepUp.tsx";
 import { CopyField } from "./CopyField.tsx";
 
@@ -60,8 +61,8 @@ export function FtpAccounts({
   );
   return (
     <Card
-      title="FTP"
-      description="For programs and devices that know nothing else. SFTP with a key is safer where a program can do it."
+      title="With a program (FTP)"
+      description="For whoever builds your site, or a device that sends pictures. Each has a password and a folder of its own. Where a program can do SFTP, a key is safer."
     >
       <div className="flex flex-col gap-4">
         {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
@@ -110,11 +111,30 @@ export function FtpAccounts({
         {data?.on && data.accounts.length > 0 && (
           <Connections projectId={projectId} accounts={data.accounts} canManage={canManage} />
         )}
-        {made && !made.accountId && passwordNotice}
         {canManage &&
           data &&
           (data.on || data.accounts.length > 0) &&
-          (adding ? (
+          (data.accounts.length < data.most ? (
+            <div>
+              <Button onClick={() => setAdding(true)}>Let another program in</Button>
+            </div>
+          ) : (
+            <p className="text-sm text-fg-muted">
+              The project has {data.most} accounts, which is the most. Remove one that nobody uses.
+            </p>
+          ))}
+      </div>
+      {(adding || (made && !made.accountId)) && (
+        <Aside
+          open
+          title="Let another program in"
+          description="It signs in with a name and a password, over FTP with encryption."
+          onClose={() => {
+            setAdding(false);
+            setMade(undefined);
+          }}
+        >
+          {adding ? (
             <NewAccount
               projectId={projectId}
               projectName={projectName}
@@ -125,16 +145,11 @@ export function FtpAccounts({
                 setAdding(false);
               }}
             />
-          ) : data.accounts.length < data.most ? (
-            <div>
-              <Button onClick={() => setAdding(true)}>Add an FTP account</Button>
-            </div>
           ) : (
-            <p className="text-sm text-fg-muted">
-              The project has {data.most} accounts, which is the most. Remove one that nobody uses.
-            </p>
-          ))}
-      </div>
+            passwordNotice
+          )}
+        </Aside>
+      )}
     </Card>
   );
 }
@@ -199,6 +214,7 @@ function AccountItem({
   children: ReactNode;
 }) {
   const transport = useTransport();
+  const [side, setSide] = useState(false);
   const [open, setOpen] = useState<"password" | "folder" | "remove">();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -235,68 +251,77 @@ function AccountItem({
           {a.problem && <p className="text-sm">{a.problem}</p>}
         </div>
         {canManage && (
-          <div className="flex flex-wrap gap-2">
-            <Button
-              aria-label={`Password of ${a.login}`}
-              aria-expanded={open === "password"}
-              onClick={() => toggle("password")}
-            >
-              Password
-            </Button>
-            <Button
-              aria-label={`Folder of ${a.login}`}
-              aria-expanded={open === "folder"}
-              onClick={() => toggle("folder")}
-            >
-              Folder
-            </Button>
-            <Button
-              aria-label={`Remove ${a.login}`}
-              aria-expanded={open === "remove"}
-              onClick={() => toggle("remove")}
-            >
-              Remove
-            </Button>
-          </div>
+          <Button aria-label={`Change ${a.login}`} onClick={() => setSide(true)}>
+            Change
+          </Button>
         )}
       </div>
-      {children}
-      {open === "password" && (
-        <AccountPassword
-          account={a}
-          onDone={async (made) => {
-            onPassword(made);
-            await onChange();
-            setOpen(undefined);
-          }}
-        />
-      )}
-      {open === "folder" && (
-        <AccountFolder
-          account={a}
-          onDone={async () => {
-            await onChange();
-            setOpen(undefined);
-          }}
-        />
-      )}
-      {open === "remove" && (
-        <div className="flex flex-col gap-2 text-sm">
-          <p>
-            Whoever is connected with it is disconnected, and nobody can sign in with it any more.
-            Its files stay.
-          </p>
-          <div className="flex gap-2">
-            <Button variant="danger" busy={busy} onClick={() => void remove()}>
-              Remove the account
-            </Button>
-            <Button onClick={() => setOpen(undefined)} disabled={busy}>
-              Keep
-            </Button>
-          </div>
+      <Aside
+        open={side}
+        title={a.login}
+        description={ftpUse(a, watchedSince) && sentence(ftpUse(a, watchedSince))}
+        onClose={() => {
+          setSide(false);
+          setOpen(undefined);
+          onPassword(undefined);
+        }}
+      >
+        {children}
+        <div className="flex flex-col divide-y divide-line border-y border-line">
+          <Opens
+            title="A new password"
+            says="If somebody else knows it, or it is lost"
+            open={open === "password"}
+            onToggle={() => toggle("password")}
+          >
+            <AccountPassword
+              account={a}
+              onDone={async (made) => {
+                onPassword(made);
+                await onChange();
+                setOpen(undefined);
+              }}
+            />
+          </Opens>
+          <Opens
+            title="What it sees"
+            says={`${folderText(a.folder)}${a.readOnly ? ", and only reads" : ""}`}
+            open={open === "folder"}
+            onToggle={() => toggle("folder")}
+          >
+            <AccountFolder
+              account={a}
+              onDone={async () => {
+                await onChange();
+                setOpen(undefined);
+              }}
+            />
+          </Opens>
+          <Opens
+            danger
+            title="Remove it"
+            says="Its files stay"
+            open={open === "remove"}
+            onToggle={() => toggle("remove")}
+          >
+            <div className="flex flex-col gap-2 text-sm">
+              <p>
+                Whoever is connected with it is disconnected, and nobody can sign in with it any
+                more. Its files stay.
+              </p>
+              <div className="flex gap-2">
+                <Button variant="danger" busy={busy} onClick={() => void remove()}>
+                  Remove the account
+                </Button>
+                <Button onClick={() => setOpen(undefined)} disabled={busy}>
+                  Keep it
+                </Button>
+              </div>
+            </div>
+          </Opens>
         </div>
-      )}
-      {error && <Notice tone="danger">{error}</Notice>}
+        {error && <Notice tone="danger">{error}</Notice>}
+      </Aside>
     </li>
   );
 }
@@ -596,9 +621,8 @@ function NewAccount({
       aria-label="New FTP account"
       noValidate
       onSubmit={(e) => void create(e)}
-      className="flex flex-col gap-3 rounded-md border border-line p-4"
+      className="flex flex-col gap-3"
     >
-      <h3 className="font-medium">Add an FTP account</h3>
       <Field
         label="Name"
         value={name}

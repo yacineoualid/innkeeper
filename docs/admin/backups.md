@@ -59,6 +59,18 @@ If you or a colleague deleted them by hand, there is nothing to do. **Otherwise 
 
 A directory on the server keeps no old versions. What was deleted there is lost.
 
+## The page of a project
+
+**Backups** begins with a day: a row of those of which there is a backup, today's first. Of several on one day, such as one made by hand, each has its time. Choose one, and below stands what you can have back of it:
+
+- **A site**, with its files and its database: [**Bring it back…**](first-pages.md#back-to-an-earlier-day) A site that was made later is not there.
+- **A file or a folder**, **Mail**, **A database alone**, and **Data of an app**. Each leads to a page with nothing else on it.
+- **Several things at once, or beside what is there** leads to [all that is in it](#putting-something-back).
+
+Beside it stands **What happened since then**: what you, your people and your host did after that backup. All of it would be gone from what you bring back. Orders and comments of visitors would be, too, and are not listed. Your customers see as well **how long backups are kept**, and whether they are on another disk than the project. Where they are is for the staff.
+
+**All backups, and how each went** has the list with their sizes, and what was wrong.
+
 ## When, and for how long
 
 - **Every night between 1:00 and 5:00**, in the server's time, each project at a minute of its own. One at a time per server, after the server's other work.
@@ -106,7 +118,7 @@ If the control plane itself is off, nobody is written to. Watch it from elsewher
 
 Left out: `.cache`, the caches of npm and Composer, `wp-content/cache`, and the copies that undo an update of WordPress. Nothing else is, whatever a folder says of itself: a `CACHEDIR.TAG` file has no effect.
 
-The project's page shows each backup with its size and what it added. **Incomplete** means that the backup is there, but something could not be read; the page names it. Files that programs delete while the backup runs are not missed. A message whose folder or mark changes in the very second in which it is copied may be missing from that one backup.
+The list of all backups shows each with its size and what it added. **Incomplete** means that the backup is there, but something could not be read; the page names it. Files that programs delete while the backup runs are not missed. A message whose folder or mark changes in the very second in which it is copied may be missing from that one backup.
 
 ### The project stands still for a moment
 
@@ -128,7 +140,7 @@ A database that cannot be copied does not stop the rest: the backup is then **In
 | What was lost | Where it comes back |
 |---|---|
 | A whole site, with its database | **Go back to an earlier day**, on [the site's page](first-pages.md#back-to-an-earlier-day) |
-| A file or a folder | The project's **Backups**, below |
+| A file or a folder | The file itself, under [**As it was before**](ssh-and-files.md#the-file-manager), or the project's **Backups**, below |
 | A database | The same. If the database itself was removed, add one with its name first, or let the backup make a new one |
 | The data of a container app | The same. If the app was removed, add it again first |
 | [Messages, or a mailbox](#mail) | The same. If the mailbox was removed, add it again first |
@@ -138,7 +150,7 @@ A database that cannot be copied does not stop the rest: the backup is then **In
 | A project that was removed | **Removed projects** in the console ([how](#putting-a-removed-project-back)) |
 | The whole server | A new server, with the [recovery kit](recovery.md#when-the-server-is-lost) |
 
-On the project's page, **Look inside** next to a backup shows what is in it (Owner, System administrator). The project's server reads the backup for that, which takes a second or more. Choose files, folders, databases, the data of container apps and [mail](#mail), and where they go:
+On the project's page, choose a day, and then one part of that backup or **Several things at once** (Owner, System administrator). The list of all backups has **Look inside** beside each. The project's server reads the backup for that, which takes a second or more. Choose files, folders, databases, the data of container apps and [mail](#mail), and where they go:
 
 | | Beside what is there | In place of what is there |
 |---|---|---|
@@ -195,7 +207,7 @@ Beside what is there, the files of a volume belong to the project itself, so tha
 
 ## Downloading from a backup
 
-Under **Look inside**, the button next to a file, a folder, a database, a volume or a mailbox downloads it (Owner, System administrator, and the project's own people). It is recorded in the audit log.
+On the same pages, the button next to a file, a folder, a database, a volume or a mailbox downloads it (Owner, System administrator, and the project's own people). It is recorded in the audit log.
 
 | What | Comes as |
 |---|---|

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { Button, Card } from "@innkeeper/ui";
+import { Button, Card, cx } from "@innkeeper/ui";
 import { SquareTerminal } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
 
@@ -16,7 +16,8 @@ export function TerminalCard({ projectId, canManage }: { projectId: string; canM
   const [opened, setOpened] = useState(0);
   if (!canManage) return null;
   return (
-    <Card title="Terminal">
+    // Open, it takes the whole width.
+    <Card title="Command line" className={cx(opened > 0 && "order-first col-span-full")}>
       {opened > 0 ? (
         <Suspense fallback={<p className="text-sm text-fg-muted">Loading the terminal…</p>}>
           <TerminalSession
@@ -29,12 +30,12 @@ export function TerminalCard({ projectId, canManage }: { projectId: string; canM
       ) : (
         <div className="flex flex-col items-start gap-3">
           <p className="text-sm text-fg-muted">
-            A shell as the project's user, in its sandbox: it sees the project's own files only. It
-            closes after 30 minutes without input. What you type is not recorded.
+            For whoever knows it. It sees the files of this project only, and closes after 30
+            minutes without a word. What you type is not recorded.
           </p>
           <Button onClick={() => setOpened(1)}>
             <SquareTerminal aria-hidden size={14} />
-            Open terminal
+            Open the command line
           </Button>
         </div>
       )}

@@ -32,7 +32,7 @@ describe("a row of sections", () => {
       "a project",
       "/panel/projects/p1/files",
       <ProjectNav key="p" projectId="p1" name="shoes" current="files" />,
-      "Files and access",
+      "Files",
     ],
   ])("has one open section, on the page of %s", async (_, at, page, open) => {
     renderWithApi(

@@ -167,7 +167,7 @@ describe("the frame for a customer", () => {
       "Email",
       "Domains",
       "Apps and databases",
-      "Files and access",
+      "Files",
       "Backups",
       "Security",
     ]);
@@ -305,7 +305,7 @@ describe("the frame for a customer", () => {
     fireEvent.click(within(bar).getByRole("button", { name: "More" }));
     const sheet = await screen.findByRole("dialog", { name: "Customer panel" });
     const all = within(sheet).getByRole("navigation", { name: "Customer panel" });
-    expect(openOne(all)).toEqual(["Files and access"]);
+    expect(openOne(all)).toEqual(["Files"]);
     expect(within(sheet).getByRole("button", { name: /^Colour theme/ })).toBeVisible();
     await expectAccessible();
     // Going somewhere closes it.

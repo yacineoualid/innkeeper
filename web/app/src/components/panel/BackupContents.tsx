@@ -24,7 +24,6 @@ import {
   PrimaryButton,
 } from "@innkeeper/ui";
 import {
-  ArrowLeft,
   ChevronRight,
   Download as DownloadIcon,
   File,
@@ -49,6 +48,10 @@ import { formatBytes } from "../../lib/nodes.ts";
 
 type Mode = "beside" | "in-place";
 
+/** The parts of a backup that one can ask for alone, as the last part of the address. */
+export const backupParts = ["files", "mail", "databases", "apps"] as const;
+export type BackupPart = (typeof backupParts)[number];
+
 const fileItem = (file: string) =>
   create(RestoreItemSchema, { item: { case: "file", value: file } });
 const databaseItem = (d: BackupDatabase) =>
@@ -71,14 +74,15 @@ type Toggle = ((item: RestoreItem) => void) | undefined;
  */
 export function BackupContents({
   backup,
+  only,
   canManage,
-  onClose,
   onStarted,
 }: {
   backup: Backup;
+  /** What of it somebody has asked for; all of it if they have not said. */
+  only?: BackupPart;
   /** Whether they may put something back, and not only download it. */
   canManage: boolean;
-  onClose: () => void;
   onStarted: () => void;
 }) {
   const transport = useTransport();
@@ -137,26 +141,43 @@ export function BackupContents({
 
   return (
     <section aria-label="Backup" className="flex flex-col gap-5">
-      <div className="flex flex-col items-start gap-2">
-        <Button variant="ghost" size="sm" onClick={onClose}>
-          <ArrowLeft aria-hidden size={14} />
-          All backups
-        </Button>
-        <h3 className="font-semibold">
-          Backup from {formatTime(backup.startedAt ?? backup.createdAt)}
-        </h3>
-        <p className="text-sm text-fg-muted">
-          {canManage
-            ? "Choose what to put back. Nothing changes until you start it below. You can also download files, a folder or a mailbox as a ZIP archive, and a database as SQL."
-            : "Download what you need: files as they are, a folder or a mailbox as a ZIP archive, and a database as SQL."}
-        </p>
-      </div>
-
       {downloadError && <Notice tone="danger">{downloadError}</Notice>}
-      <Databases backup={backup} chosen={keys} onToggle={toggle} onDownload={download} />
-      <Apps backup={backup} chosen={keys} onToggle={toggle} onDownload={download} />
-      <Mail backup={backup} chosen={keys} onToggle={toggle} onDownload={download} />
-      <Files backup={backup} chosen={chosen} onToggle={toggle} onDownload={download} />
+      {(!only || only === "databases") && (
+        <Databases
+          alone={!!only}
+          backup={backup}
+          chosen={keys}
+          onToggle={toggle}
+          onDownload={download}
+        />
+      )}
+      {(!only || only === "apps") && (
+        <Apps
+          alone={!!only}
+          backup={backup}
+          chosen={keys}
+          onToggle={toggle}
+          onDownload={download}
+        />
+      )}
+      {(!only || only === "mail") && (
+        <Mail
+          alone={!!only}
+          backup={backup}
+          chosen={keys}
+          onToggle={toggle}
+          onDownload={download}
+        />
+      )}
+      {(!only || only === "files") && (
+        <Files
+          alone={!!only}
+          backup={backup}
+          chosen={chosen}
+          onToggle={toggle}
+          onDownload={download}
+        />
+      )}
 
       {canManage && (
         <div className="flex flex-col gap-4 border-t border-line pt-4">
@@ -188,7 +209,7 @@ export function BackupContents({
               that is in it changes.
             </p>
           )}
-          {!onlyMail(chosen) && (
+          {!onlyMail(chosen) && only !== "mail" && (
             <ChoiceGroup<Mode>
               legend="Where to"
               name="restore-mode"
@@ -313,11 +334,14 @@ function DownloadButton({
 }
 
 function Databases({
+  alone,
   backup,
   chosen,
   onToggle,
   onDownload,
 }: {
+  /** The page is about nothing else, and says so. */
+  alone: boolean;
   backup: Backup;
   chosen: Set<string>;
   onToggle: Toggle;
@@ -330,7 +354,7 @@ function Databases({
   );
   return (
     <fieldset className="flex flex-col gap-2">
-      <legend className="mb-2 text-sm font-medium">Databases</legend>
+      <legend className={alone ? "sr-only" : "mb-2 text-sm font-medium"}>Databases</legend>
       {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
       {isPending && <p className="text-sm text-fg-muted">Reading the backup…</p>}
       {data?.databases.length === 0 && (
@@ -361,11 +385,14 @@ function Databases({
 
 /** The container apps whose volumes are in the backup; nothing without any. */
 function Apps({
+  alone,
   backup,
   chosen,
   onToggle,
   onDownload,
 }: {
+  /** The page is about nothing else, and says so. */
+  alone: boolean;
   backup: Backup;
   chosen: Set<string>;
   onToggle: Toggle;
@@ -379,7 +406,9 @@ function Apps({
   if (!error && !data?.apps.length) return null;
   return (
     <fieldset className="flex flex-col gap-2">
-      <legend className="mb-2 text-sm font-medium">Data of container apps</legend>
+      <legend className={alone ? "sr-only" : "mb-2 text-sm font-medium"}>
+        Data of container apps
+      </legend>
       {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
       {data?.apps.map((a) => {
         const item = appItem(a.name);
@@ -428,11 +457,14 @@ function partOf(i: RestoreItem, all: RestoreItem): boolean {
 
 /** The mailboxes in the backup, with their folders; nothing without any. */
 function Mail({
+  alone,
   backup,
   chosen,
   onToggle,
   onDownload,
 }: {
+  /** The page is about nothing else, and says so. */
+  alone: boolean;
   backup: Backup;
   chosen: Set<string>;
   onToggle: Toggle;
@@ -446,7 +478,7 @@ function Mail({
   if (!error && !data?.mailboxes.length) return null;
   return (
     <fieldset className="flex flex-col gap-2">
-      <legend className="mb-2 text-sm font-medium">Mail</legend>
+      <legend className={alone ? "sr-only" : "mb-2 text-sm font-medium"}>Mail</legend>
       {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
       {data?.mailboxes.map((m) => (
         <MailboxChoice
@@ -547,11 +579,14 @@ const typeNotes: Record<BackupFileType, string> = {
 };
 
 function Files({
+  alone,
   backup,
   chosen,
   onToggle,
   onDownload,
 }: {
+  /** The page is about nothing else, and says so. */
+  alone: boolean;
   backup: Backup;
   chosen: RestoreItem[];
   onToggle: Toggle;
@@ -581,7 +616,7 @@ function Files({
   };
   return (
     <section aria-label="Files in the backup" className="flex flex-col gap-3">
-      <h4 className="text-sm font-medium">Files</h4>
+      {!alone && <h2 className="text-sm font-medium">Files</h2>}
       <nav aria-label="Folder in the backup">
         <ol className="flex flex-wrap items-center gap-1 text-sm">
           {breadcrumbs(path).map((c, i, all) => (

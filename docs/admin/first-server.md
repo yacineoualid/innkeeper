@@ -69,7 +69,7 @@ Choose **Finish setup**. Then do one more thing at once: under **Settings → In
 
 Choose **Projects**, enter a name such as `shop`, and choose **Create project**. A project is a user on the server with its own files, limits and databases. What runs in one cannot reach the others. Put things that belong together in one project, and others in projects of their own.
 
-It has [several sections](hosting-accounts.md#projects-in-the-customer-panel), above its page. The next steps use **Sites**, **Apps**, **Files and access** and **Backups**.
+It has [several sections](hosting-accounts.md#projects-in-the-customer-panel), above its page. The next steps use **Sites**, **Apps**, **Files** and **Backups**.
 
 ## 7. WordPress
 
@@ -85,7 +85,7 @@ The same way: choose **Laravel**, under **Something else**, and give it the site
 
 ## 9. A Node.js app
 
-1. In **Files and access**, choose **Browse files**, make a folder `hello` and open it.
+1. In **Files**, choose **All files**, make a **New folder** `hello`, and open it.
 2. Upload your app's files. To try it, a file `server.js` with this is enough:
 
    ```js
@@ -129,7 +129,7 @@ Not every Compose file may run here: [the guide](container-apps.md) says what is
 
 ## 11. Backups
 
-**Back up every night** is on already. In **Backups**, choose **Back up now** to see that it works. A backup has the files, the databases and the volumes of the containers. **Look inside** shows what is in it, and puts back as much of it as you choose.
+**Back up every night** is on already. In **Backups**, choose **Back up now** to see that it works. A backup has the files, the databases and the volumes of the containers. The page begins with a day: choose one, and what you want back of it.
 
 If the backups are still in a directory on the server, now is the time for [a better place](backups.md).
 

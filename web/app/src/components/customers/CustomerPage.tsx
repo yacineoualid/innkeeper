@@ -412,7 +412,7 @@ function MoveWarning() {
   return (
     <p className="text-sm text-fg-muted">
       Whoever could touch the project before cannot any longer, its guests included. SSH keys stay:
-      look at them under Files and access.
+      look at them under Files, Other ways in.
     </p>
   );
 }

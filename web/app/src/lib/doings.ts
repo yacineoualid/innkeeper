@@ -312,15 +312,16 @@ export function projectDoings(
     {
       label: "Open a terminal",
       icon: SquareTerminal,
-      to: at("files"),
+      to: at("files/ways"),
       words: "ssh shell console command line",
+      asked: { show: "Command line" },
     },
     {
       label: "Let a program in by SSH or SFTP",
       icon: KeyRound,
-      to: at("files"),
+      to: at("files/ways"),
       words: "ftp key filezilla cyberduck connect access",
-      asked: { show: "SSH and SFTP" },
+      asked: { show: "With a key (SSH and SFTP)" },
     },
     {
       label: "Download a backup",

@@ -24,6 +24,7 @@ const pages: [name: string, address: string, as: Visitor][] = [
   ["customer-domains", "/panel/projects/annas-tulips/domains", "anna"],
   ["customer-domain", "/panel/projects/annas-tulips/domains/annas-tulips.example", "anna"],
   ["customer-files", "/panel/projects/annas-tulips/files", "anna"],
+  ["customer-ways", "/panel/projects/annas-tulips/files/ways", "anna"],
   ["customer-backups", "/panel/projects/annas-tulips/backups", "anna"],
   ["customer-bills", "/panel/bills", "anna"],
   ["customer-help", "/panel/help", "anna"],

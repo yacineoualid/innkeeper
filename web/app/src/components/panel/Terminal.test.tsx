@@ -88,7 +88,7 @@ describe("TerminalCard", () => {
       <TerminalCard projectId="a1" canManage={false} />,
       api(calls, new Promise(() => {})),
     );
-    expect(screen.queryByRole("button", { name: "Open terminal" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Open the command line" })).not.toBeInTheDocument();
   });
 
   it("opens a shell, sends what is typed, and says why it ended", async () => {
@@ -98,7 +98,7 @@ describe("TerminalCard", () => {
       finish = resolve;
     });
     renderWithApi(<TerminalCard projectId="a1" canManage />, api(calls, end));
-    fireEvent.click(await screen.findByRole("button", { name: "Open terminal" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Open the command line" }));
     expect(await screen.findByText(/Connected/)).toBeInTheDocument();
     const term = xterm.instances.at(-1);
     if (!term) throw new Error("no terminal");
@@ -117,7 +117,7 @@ describe("TerminalCard", () => {
     expect(await screen.findByText("The terminal closed: the shell exited.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Done" }));
     expect(term.disposed).toBe(true);
-    expect(screen.getByRole("button", { name: "Open terminal" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Open the command line" })).toBeInTheDocument();
   });
 
   it("shows a refusal", async () => {
@@ -125,7 +125,7 @@ describe("TerminalCard", () => {
       <TerminalCard projectId="a1" canManage />,
       api({ input: [] }, new Promise(() => {}), true),
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Open terminal" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Open the command line" }));
     expect(
       await screen.findByText("You have 4 terminals open; close one first."),
     ).toBeInTheDocument();

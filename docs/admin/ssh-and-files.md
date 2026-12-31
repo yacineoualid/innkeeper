@@ -4,7 +4,7 @@ A project's user on its server can be reached over SSH and SFTP with keys that t
 
 ## SSH keys
 
-Each project has its own keys, in its **Files and access** section, under **SSH and SFTP**. Anyone who manages the project adds or removes them, and each key shows its type, its SHA-256 fingerprint, who added it and when.
+Each project has its own keys, in its section **Files**, under **Other ways in → With a key**. Anyone who manages the project adds or removes them, and each key shows its type, its SHA-256 fingerprint, who added it and when.
 
 | Role | See the keys | Add and remove keys |
 |---|---|---|
@@ -24,15 +24,15 @@ Keys belong to the project, not to the person who added them, so keys for machin
 
 ## Connecting
 
-The section shows the command to connect, such as `ssh alice@203.0.113.10`, with `-p` when the server's SSH port is not 22. The project's name is its user on the server, and the host is the server's public IPv4 address from the settings. SFTP clients, such as FileZilla, use the same host, port, user and key. There are no passwords. For programs that only know FTP, there is [FTP with encryption](ftp.md).
+**Other ways in** shows the command to connect, such as `ssh alice@203.0.113.10`, with `-p` when the server's SSH port is not 22. The project's name is its user on the server, and the host is the server's public IPv4 address from the settings. SFTP clients, such as FileZilla, use the same host, port, user and key. There are no passwords. For programs that only know FTP, there is [FTP with encryption](ftp.md).
 
-The section also lists the server's host key fingerprints, such as `ED25519 SHA256:…`. The first time you connect, your client shows one of them: check that it matches before you accept it.
+**The first time you connect** has the server's host key fingerprints, such as `ED25519 SHA256:…`. Your client shows one of them then: check that it matches before you accept it.
 
 A key works once the server has applied the change, usually within seconds.
 
 ## The terminal
 
-A project's **Files and access** section has a **Terminal** for people who manage the project (Owner, System administrator). **Open terminal** starts a shell as the project's user on its server, in its sandbox: bash, in the project's home, seeing its own files only, as over SSH.
+**Files → Other ways in** has the **Command line**, for people who manage the project (Owner, System administrator). **Open the command line** starts a shell as the project's user on its server, in its sandbox: bash, in the project's home, seeing its own files only, as over SSH.
 
 - It needs no SSH key and no open port: the panel reaches the server through the agent's own connection.
 - A person may have **4 terminals** open at once, and a server runs at most **16**.
@@ -44,15 +44,19 @@ How it works: the panel asks the control plane, which asks the server's agent. T
 
 ## The file manager
 
-A project's **Files and access** section has **Files** for people who manage the project (Owner, System administrator). It works on the project's files as the project's user, in its sandbox, through OpenSSH's `sftp-server`: it can do what SFTP can do as that user, and nothing more. Nothing reaches the server until you select **Browse files**.
+A project's section **Files** opens with its files, for people who manage the project (Owner, System administrator). It works on them as the project's user, in its sandbox, through OpenSSH's `sftp-server`: it can do what SFTP can do as that user, and nothing more.
 
-- It starts in the project's home, with a shortcut to each site's folder, such as `sites/blog/public`. Select a folder to open it, and the path above the list to go back.
-- **Select a file to open it in the editor**, with line numbers and colours for PHP, HTML, CSS, JavaScript, JSON, Markdown, YAML and XML. **Save**, or Ctrl-S (⌘-S on a Mac), writes it back. The editor keeps the file's line endings (Windows' or Unix's) and its byte order mark. It opens UTF-8 text of up to 2 MiB; for other files, use the terminal or SFTP.
+- **It begins in the folder of the first site**, the one that visitors see. The other sites and **All files**, which is the project's home, are beside the list, or above it on a phone. Click on a folder to open it, and on the path above the list to go back. The browser's own button goes back, too.
+- **Click on a file, and it shows at the side**, on a phone as a page of its own: its beginning, or the picture that it is, and what you can do with it. Of files that are known for passwords, such as `wp-config.php` and `.env`, nothing is shown there. Nor is anything of a text of more than 64 KiB, or a picture of more than 8 MiB. As long as no file is chosen, the open folder is at the side.
+- **Find a file** looks for a name in the open folder and all that is in it. Parts of a name are enough. The project does that itself, in its sandbox: it stops after 20 seconds, and names 200 files at most.
+- **Edit** opens a file in the editor, with line numbers and colours for PHP, HTML, CSS, JavaScript, JSON, Markdown, YAML and XML. **Save**, or Ctrl-S (⌘-S on a Mac), writes it back. The editor keeps the file's line endings (Windows' or Unix's) and its byte order mark. It opens UTF-8 text of up to 2 MiB; for other files, use the terminal or SFTP. Whoever leaves changes that are not saved is asked first.
 - A save replaces the whole file. If the file changed on the server after you opened it, the save overwrites that change.
 - **New file** and **New folder** make them in the folder you are in; a new file opens in the editor.
-- **Upload** sends files of up to **4 GiB** each into the folder you are in; you can also drop files on the list. They go one at a time, with their progress, and can be cancelled. A file of the same name is replaced only if you say so. Folders are not uploaded: upload their files, or use SFTP. Keep the page open until they are done.
-- **Download**, in a file's menu, saves a file of up to 4 GiB.
-- Each entry's menu (**⋯**) can **rename or move** it (give its new path from the home), change its **permissions** (in octal, such as `644`), or **delete** it. Deleting a folder deletes everything in it, after a confirmation.
+- **Upload** sends files of up to **4 GiB** each into the folder you are in. You can also drop files on the page, and whole folders: these are made first, with what is in them. They go one at a time, with their progress, and can be cancelled. A file of the same name is replaced only if you say so. For more than 1,000 files, use SFTP. Keep the page open until they are done.
+- **Download** saves a file of up to 4 GiB. A folder comes as one ZIP file, of up to 4 GiB and 100,000 files. Links in it are left out, as they can lead anywhere.
+- **As it was before** has the file, or the folder, as it was in one of the [backups](backups.md): how large it was then, to download, and to put it in the place of what is there. How it is now is backed up first, and kept for 7 days.
+- **Rename, or move** takes its new path from the home, and **Who may read and change it** its permissions, in octal, such as `644`.
+- **Delete** deletes: there is no bin. It says before whether the last backup has the file as it is. Deleting a folder deletes everything in it, after a confirmation.
 
 What it can reach, and how it changes files:
 
@@ -64,7 +68,7 @@ What it can reach, and how it changes files:
 - A listing shows folders first, then the rest, by name. A folder with very many entries is cut short at about 900 KiB of entries, and says so.
 - **An upload** is written beside its place and put there only once whole, like a save: an upload that stops, is cancelled, or has no new bytes for 2 minutes leaves nothing behind. A person can have 4 uploads under way.
 - **A download** goes through a link that works once, for a minute, and only in the panel session that asked for it. The file comes as an attachment (`application/octet-stream`, `X-Content-Type-Options: nosniff`, and a `sandbox` Content-Security-Policy), so an HTML or SVG file in a project never runs as a page on the panel's address.
-- **Changes are recorded** in the audit log, with their paths from the home: `hosting.file_written` (with the size and whether the file is new), `hosting.file_uploaded` (with the size and whether it replaced a file), `hosting.directory_made`, `hosting.file_renamed`, `hosting.file_deleted` (with `finished: false` when a delete ran out of time) and `hosting.file_mode_changed`. Listing, opening and downloading files are not recorded.
+- **Changes are recorded** in the audit log, with their paths from the home: `hosting.file_written` (with the size and whether the file is new), `hosting.file_uploaded` (with the size and whether it replaced a file), `hosting.directory_made`, `hosting.file_renamed`, `hosting.file_deleted` (with `finished: false` when a delete ran out of time) and `hosting.file_mode_changed`. Listing, finding, opening and downloading files are not recorded.
 
 Who sees what: people who manage projects can read every project's files, its secrets such as `wp-config.php` included. Changes are recorded; reads, downloads and what passes through a terminal are not. Give the Owner and System administrator roles only to people you trust with that.
 

@@ -19,7 +19,7 @@ function PeoplePage() {
         <h1 className="text-2xl font-semibold">People</h1>
         <p className="text-fg-muted">
           Who can see and change your projects. Somebody who should see one project only is a guest
-          there: let them in on the project's page, under Files and access.
+          there: let them in on the project's page, under Files, Other ways in.
         </p>
       </div>
       {me && customers.length === 0 && (

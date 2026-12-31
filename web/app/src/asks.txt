@@ -193,6 +193,7 @@ FileService.cancelUpload
 FileService.changeFileMode
 FileService.createDownload
 FileService.deleteFile
+FileService.findFiles
 FileService.listFiles
 FileService.makeDirectory
 FileService.readFile

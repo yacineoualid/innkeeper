@@ -29,6 +29,54 @@ export function baseName(p: string): string {
   return p.slice(p.lastIndexOf("/") + 1);
 }
 
+const pictures: Record<string, string> = {
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  gif: "image/gif",
+  webp: "image/webp",
+  avif: "image/avif",
+  svg: "image/svg+xml",
+  ico: "image/x-icon",
+  bmp: "image/bmp",
+};
+
+const ending = (name: string) => name.slice(name.lastIndexOf(".") + 1).toLowerCase();
+
+/** The kind of a picture that browsers show, by its name; as the server has them. */
+export const pictureType = (name: string): string | undefined =>
+  name.includes(".") ? pictures[ending(name)] : undefined;
+
+/** The largest picture that is shown, as the server has it. */
+export const maxPictureBytes = 8 * 1024 * 1024;
+
+/** Of which file the beginning is shown. */
+export const maxGlimpseBytes = 64 * 1024;
+
+/** Whether a file is known for passwords and keys, by its name: they are not shown to whoever stands behind somebody. */
+export const isSecret = (name: string) =>
+  /^(\.env(\..*)?|wp-config.*\.php|\.my\.cnf|\.pgpass|\.htpasswd|auth\.json|id_[a-z0-9]+|.*\.(key|pem|p12|pfx))$/i.test(
+    name,
+  );
+
+/** The first lines of a text. */
+export function glimpse(text: string, lines = 12, width = 160): string {
+  return text
+    .split(/\r?\n/, lines)
+    .map((l) => (l.length > width ? `${l.slice(0, width)}…` : l))
+    .join("\n")
+    .trimEnd();
+}
+
+/** A picture for a page, which shows it from its own memory: the server has no address for it. */
+export function dataUrl(type: string, bytes: Uint8Array): string {
+  let text = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return `data:${type};base64,${btoa(text)}`;
+}
+
 /** The steps from the home to path, for breadcrumbs. */
 export function breadcrumbs(path: string): { label: string; path: string }[] {
   const crumbs = [{ label: "Home", path: "" }];
