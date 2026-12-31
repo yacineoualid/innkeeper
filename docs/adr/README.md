@@ -84,6 +84,7 @@ Each significant technical choice is recorded here as a short ADR, so the reason
 | [0078](0078-what-happened-lately.md) | What happened lately: the audit log, in the customer's words | Accepted |
 | [0079](0079-pictures-of-sites.md) | Pictures of sites, drawn by the browser, and what a broken site says | Accepted |
 | [0080](0080-find-or-do.md) | Find or do: one field for everything, and whose things it looks at | Accepted |
+| [0081](0081-adding-something.md) | Adding something: two questions, a small window, and what the server works out | Accepted |
 
 ## Process
 
