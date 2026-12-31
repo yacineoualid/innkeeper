@@ -794,16 +794,16 @@ From the [brand kit](../brand/README.md) and the [logo usage guide](../brand/inn
 | Token | Value | Use |
 |---|---|---|
 | `color.claret` | `#76232F` | Primary: buttons, active navigation, focus accents, the logo door |
-| `color.lamplight` | `#F1BE48` | Accent: highlights, badges, illustrations, the keyhole. **Never for text on white** |
-| `color.ink` | `#2D2926` | Text, and the dark-mode background |
-| `color.linen` | `#FAF6EF` | Light backgrounds and panels |
+| `color.lamplight` | `#F1BE48` | The lamp: what needs somebody, and the keyhole. Nothing else ([ADR-0074](adr/0074-a-new-interface.md)). **Never for text on white** |
+| `color.ink` | `#2D2926` | Words on the lamp. Text and grounds have quieter shades of it |
+| `color.linen` | `#FAF6EF` | Print and brochures. The interface has a quiet grey instead, so that the lamp shows |
 | Typography | **DM Sans** (Regular, Medium, Bold), monospace for code and logs | Interface and documentation |
 
 Rules for the UI:
 
 - Use the logo files, never retype the wordmark. Horizontal logo in headers (min 120 px wide), the symbol for the app icon, favicons and collapsed navigation (the small-size cut between 16 and 48 px). On dark backgrounds use the `on-dark` files.
 - **Danger is not Claret.** Because the primary colour is a deep red, destructive actions use a separate, brighter red with an icon and explicit wording, so "Save" and "Delete" never look alike. Status colours (success, warning, danger, info) are defined as separate tokens and checked for AA contrast on white, Linen and Ink.
-- Lamplight works as a fill behind Ink text (for example a "New" badge), never as text colour on light backgrounds.
+- Lamplight works as a fill behind Ink text, never as text colour on light backgrounds.
 - A full token set (colour scales, spacing, radius, shadows, motion) is generated from these bases and published as `@innkeeper/tokens` for CSS, Tailwind and email templates.
 
 ### 8.2 Interaction principles

@@ -12,7 +12,7 @@ import {
   ShopLooks,
   type ShopSettings,
 } from "@innkeeper/api";
-import { Badge, Button, Card, Notice, SelectField, Switch, type Tone } from "@innkeeper/ui";
+import { Badge, type BadgeTone, Button, Card, Notice, SelectField, Switch } from "@innkeeper/ui";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
@@ -194,7 +194,7 @@ const looksHints: Record<ShopLooks, string> = {
   [ShopLooks.NONE]: "Only those wait that are on your list below.",
 };
 
-const states: Record<OrderState, { label: string; tone: Tone }> = {
+const states: Record<OrderState, { label: string; tone: BadgeTone }> = {
   [OrderState.UNSPECIFIED]: { label: "", tone: "neutral" },
   [OrderState.OPEN]: { label: "Not paid", tone: "neutral" },
   [OrderState.MOVING]: { label: "Debit on its way", tone: "info" },
@@ -203,7 +203,7 @@ const states: Record<OrderState, { label: string; tone: Tone }> = {
   [OrderState.LAPSED]: { label: "Lapsed", tone: "neutral" },
   [OrderState.DROPPED]: { label: "Nobody paid", tone: "neutral" },
   [OrderState.ODD]: { label: "Look at it", tone: "danger" },
-  [OrderState.REVIEW]: { label: "Waits for you", tone: "warning" },
+  [OrderState.REVIEW]: { label: "Waits for you", tone: "lamp" },
   [OrderState.REFUSED]: { label: "Not accepted", tone: "neutral" },
 };
 

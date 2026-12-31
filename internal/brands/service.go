@@ -580,7 +580,7 @@ func (*Service) TryColor(_ context.Context, req *brandv1.TryColorRequest) (*bran
 		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error())
 	}
 	of := func(c look.Colours) *brandv1.Colors {
-		return &brandv1.Colors{Primary: c.Primary, PrimaryHover: c.PrimaryHover, OnPrimary: c.OnPrimary, PrimaryText: c.PrimaryText, Accent: c.Accent, OnAccent: c.OnAccent, Focus: c.Focus}
+		return &brandv1.Colors{Primary: c.Primary, PrimaryHover: c.PrimaryHover, OnPrimary: c.OnPrimary, PrimaryText: c.PrimaryText, PrimarySoft: c.PrimarySoft, Focus: c.Focus}
 	}
 	return &brandv1.TryColorResponse{Color: l.Colour, Light: of(l.Light), Dark: of(l.Dark), NearDanger: l.NearDanger}, nil
 }

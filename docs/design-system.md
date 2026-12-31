@@ -1,14 +1,15 @@
 # Design system
 
-Innkeeper's screens are built from one set of components, so they look and behave alike in the Admin console, the Customer panel and the storefront. This guide is for people who build those screens. The decisions behind it are in [ADR-0016](adr/0016-design-system-and-component-library.md).
+Innkeeper's screens are built from one set of components, so they look and behave alike in the Admin console, the Customer panel and the storefront. This guide is for people who build those screens. The decisions behind it are in [ADR-0016](adr/0016-design-system-and-component-library.md), and those of the look in [ADR-0074](adr/0074-a-new-interface.md).
 
 ## The parts
 
 | Part | Where | What |
 |---|---|---|
-| Design tokens | `web/packages/tokens` | Colours, type, spacing, radius and shadows from the brand kit, as CSS custom properties and Tailwind theme values. Edit `src/*.ts`, then run `make generate`. |
+| Design tokens | `web/packages/tokens` | Colours, sizes of text and corners, from the brand kit and the design, as CSS custom properties and Tailwind theme values. Edit `src/*.ts`, then run `make generate`. |
 | Components | `web/packages/ui` (`@innkeeper/ui`) | Buttons, form fields, notices, badges, cards, meters, dialogs and menus. |
 | Catalogue | Storybook, in `web/packages/ui` | Every component in every state, page templates, light and dark themes, and an accessibility check. |
+| Show house | `web/app/show` | All pages, as they are, with made-up answers ([guide](testing.md#the-show-house)). Look at a page there, in both themes, before you call it done. |
 | Prototype | `/prototypes/panel`, with `make dev-web` | The Customer panel home, on sample data. |
 
 ## Storybook
@@ -30,15 +31,18 @@ import { Button, Card, Field, Notice } from "@innkeeper/ui";
 | Group | Components | Use for |
 |---|---|---|
 | Buttons | `Button`, `PrimaryButton`, `buttonClasses` | `PrimaryButton` submits a form. `Button` has the variants primary, secondary, ghost and danger. `buttonClasses` makes a link look like a button. |
-| Forms | `Field`, `TextArea`, `SelectField`, `Checkbox`, `ChoiceGroup`, `SegmentedControl`, `Switch` | Every field has a label, an optional hint and an optional error. Give a field an `id` when an error summary links to it. `ChoiceGroup` draws radios as cards; `SegmentedControl` is for two to four short options; `Switch` is for settings that apply at once. |
-| Feedback | `Notice`, `Badge`, `Spinner`, `Skeleton`, `SkeletonText`, `EmptyState` | A danger notice is announced at once; the others are announced politely. With a title, a notice shows an icon. |
-| Layout | `Card`, `Meter` | A card is a page section with a title, an optional description and actions. A meter shows use against an allowance and turns amber, then red, near the limit. |
+| Forms | `Field`, `TextArea`, `SelectField`, `Checkbox`, `ChoiceGroup`, `SegmentedControl`, `Switch` | Every field has a label, an optional hint and an optional error. Give a field an `id` when an error summary links to it. `ChoiceGroup` draws radios as cards, or as large tiles with icons; `SegmentedControl` is for two to four short options; `Switch` is for settings that apply at once. |
+| Feedback | `Notice`, `Badge`, `Spinner`, `Skeleton`, `SkeletonText`, `EmptyState` | A danger notice is announced at once; the others are announced politely. With a title, a notice shows an icon. A badge is a word for how something is. |
+| Pages | `PageHead`, `NeedsYou`, `BigNumber`, `Door` | `PageHead` says what a page is about, and has its one or two buttons. `NeedsYou` lists what waits for a person, each with the button that settles it. `BigNumber` is one number with its story. `Door` stands beside the name of a customer, a project or a firm. |
+| Layout | `Card`, `Meter` | A card is a page section with a title, an optional description and actions. A meter shows use against an allowance and turns yellow, then red, near the limit. |
 | Overlays | `Dialog`, `DialogClose`, `Menu` and its items | A dialog keeps focus inside, closes with Escape and returns focus. A menu opens from a button and moves with the arrow keys. |
 
 Components that need the router, the API or the session stay in the app (`web/app/src/components`).
 
 ## Rules
 
+- **The lamp is lit only where somebody is needed.** The role `lamp` is for what waits for a person, and for nothing else: `NeedsYou`, a badge such as *Waits for you*, a number in the menu, a meter near its limit. *Paused* or *Off* is a state, and `warning` or `neutral`. A page on which nothing waits has no yellow. The lamp is the same for every host, whatever colour they choose.
+- **One main button on a page**, and the red ones are quiet until they stand in a dialog.
 - **Colours by role.** Use roles such as `bg-surface`, `text-fg-muted`, `bg-primary` or `text-danger-fg`, never hex values or scale steps. Danger is a brighter red than the primary Claret, so "Save" and "Delete" never look alike.
 - **Never colour alone.** Add text or an icon too: a meter writes its numbers, a notice with a title has an icon, and a badge has a word.
 - **Labels.** Every control has a visible label, or an `aria-label` when it is an icon button.
@@ -57,7 +61,7 @@ A new screen or component is done when:
 4. it works in both themes;
 5. its layout is ready for right-to-left, and its text for translation once that arrives;
 6. axe finds no problems (the story tests check every story; page tests use `expectAccessible()`);
-7. someone has looked at it in a browser, in both themes and on a phone.
+7. someone has looked at it in the [show house](testing.md#the-show-house), in both themes and on a phone, and `make show-check` passes.
 
 ## Adding a component
 

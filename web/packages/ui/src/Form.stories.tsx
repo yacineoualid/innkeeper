@@ -80,7 +80,7 @@ export const RadioCards: Story = {
               value: "pro",
               label: "Pro",
               hint: "10 sites, 50 GB",
-              aside: <Badge tone="accent">Popular</Badge>,
+              aside: <Badge tone="info">Popular</Badge>,
             },
             { value: "agency", label: "Agency", hint: "Unlimited sites", aside: "€29/mo" },
           ]}
@@ -101,7 +101,7 @@ export const Segmented: Story = {
         onChange={setPeriod}
         options={[
           { value: "monthly", label: "Monthly" },
-          { value: "yearly", label: "Yearly", aside: <Badge tone="accent">2 months free</Badge> },
+          { value: "yearly", label: "Yearly", aside: <Badge tone="info">2 months free</Badge> },
         ]}
       />
     );

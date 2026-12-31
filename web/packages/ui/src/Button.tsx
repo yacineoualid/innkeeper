@@ -5,15 +5,17 @@ import type { ComponentProps, ReactNode } from "react";
 import { cx } from "./cx.ts";
 
 const variants = {
-  primary: "bg-primary text-on-primary hover:bg-primary-hover",
-  secondary: "border border-line-strong bg-surface text-fg hover:bg-canvas",
-  ghost: "text-fg hover:bg-canvas",
-  danger: "bg-danger text-on-danger hover:bg-danger-hover",
+  primary: "border border-transparent bg-primary text-on-primary hover:bg-primary-hover",
+  secondary: "border border-line bg-surface text-fg hover:border-line-strong",
+  ghost: "border border-transparent text-fg hover:bg-track",
+  // On a page, it is quiet. In a dialog, where it is what one came for, it is filled.
+  danger:
+    "border border-danger-fg text-danger-fg hover:bg-danger-soft in-[[role=dialog]]:border-transparent in-[[role=dialog]]:bg-danger in-[[role=dialog]]:text-on-danger in-[[role=dialog]]:hover:bg-danger-hover",
 };
 
 const sizes = {
-  sm: "gap-1.5 px-3 py-1.5 text-sm",
-  md: "gap-2 px-4 py-2.5",
+  sm: "gap-1.5 px-3.5 py-1.5 text-sm",
+  md: "gap-2 px-5 py-2.5 text-sm",
 };
 
 export type ButtonVariant = keyof typeof variants;
@@ -32,7 +34,7 @@ export function buttonClasses({
   size?: ButtonSize;
 } = {}): string {
   return cx(
-    "inline-flex items-center justify-center rounded-md font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-60 aria-disabled:cursor-not-allowed aria-disabled:opacity-60",
+    "inline-flex items-center justify-center rounded-md font-semibold transition-colors pointer-coarse:min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-60 aria-disabled:cursor-not-allowed aria-disabled:opacity-60",
     variants[variant],
     sizes[size],
   );

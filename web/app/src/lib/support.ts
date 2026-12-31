@@ -8,7 +8,7 @@ import {
   TicketState,
   TicketTopic,
 } from "@innkeeper/api";
-import type { Tone } from "@innkeeper/ui";
+import type { BadgeTone } from "@innkeeper/ui";
 import { isStaff, Permission, useCurrentUser } from "./session.ts";
 import { Feature, useInstallation } from "./setup.ts";
 import type { Side } from "./side.tsx";
@@ -25,7 +25,7 @@ export const topics = [TicketTopic.TROUBLE, TicketTopic.BILLING, TicketTopic.OTH
 
 interface Look {
   label: string;
-  tone: Tone;
+  tone: BadgeTone;
 }
 
 /** For whom a ticket waits, for whoever asked. */
@@ -39,7 +39,7 @@ export const myStates: Record<TicketState, Look> = {
 /** The same, for the staff. */
 export const deskStates: Record<TicketState, Look> = {
   [TicketState.UNSPECIFIED]: { label: "", tone: "neutral" },
-  [TicketState.OPEN]: { label: "Waits for you", tone: "warning" },
+  [TicketState.OPEN]: { label: "Waits for you", tone: "lamp" },
   [TicketState.ANSWERED]: { label: "Waits for the customer", tone: "neutral" },
   [TicketState.CLOSED]: { label: "Closed", tone: "neutral" },
 };

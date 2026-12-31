@@ -10,7 +10,7 @@ import {
   OwnDomainService,
   OwnDomainState,
 } from "@innkeeper/api";
-import { Badge, Button, buttonClasses, Card, Notice, type Tone } from "@innkeeper/ui";
+import { Badge, type BadgeTone, Button, buttonClasses, Card, Notice } from "@innkeeper/ui";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
@@ -87,7 +87,7 @@ export function OwnDomains({
 }
 
 /** What to do about a domain, or how it is, in one word or two. */
-export function badgeOf(d: OwnDomain): { text: string; tone: Tone } {
+export function badgeOf(d: OwnDomain): { text: string; tone: BadgeTone } {
   switch (true) {
     case d.state === OwnDomainState.LEFT:
       return { text: "Moved away", tone: "neutral" };
@@ -102,7 +102,7 @@ export function badgeOf(d: OwnDomain): { text: string; tone: Tone } {
     case d.state === OwnDomainState.OUT:
       return { text: "Ran out", tone: "danger" };
     case !!d.move && d.move.needs !== MoveNeeds.UNSPECIFIED:
-      return { text: "Needs you", tone: "warning" };
+      return { text: "Needs you", tone: "lamp" };
     case d.move?.waitsForHolder:
       return { text: "Holder has to agree", tone: "warning" };
     case d.state === OwnDomainState.COMING:
@@ -110,11 +110,11 @@ export function badgeOf(d: OwnDomain): { text: string; tone: Tone } {
     case d.proof === HolderProof.LATE:
       return { text: "Does not work", tone: "danger" };
     case d.proof === HolderProof.OPEN:
-      return { text: "Confirm the address", tone: "warning" };
+      return { text: "Confirm the address", tone: "lamp" };
     case d.nowhere:
       return { text: "Leads nowhere", tone: "warning" };
     case d.renewal === DomainRenewal.UNPAID:
-      return { text: "Not paid", tone: "warning" };
+      return { text: "Not paid", tone: "lamp" };
     case !!d.to:
       return { text: "Being changed", tone: "info" };
     case !!d.codeReadAt:

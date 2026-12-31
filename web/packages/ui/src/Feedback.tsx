@@ -3,13 +3,13 @@
 import { CircleAlert, CircleCheck, Info, LoaderCircle, TriangleAlert } from "lucide-react";
 import type { ReactNode } from "react";
 import { cx } from "./cx.ts";
-import type { Tone } from "./tone.ts";
+import type { BadgeTone } from "./tone.ts";
 
 const noticeStyles = {
-  danger: "border-danger bg-danger-soft text-danger-fg",
-  info: "border-info bg-info-soft text-info-fg",
-  success: "border-success bg-success-soft text-success-fg",
-  warning: "border-warning bg-warning-soft text-warning-fg",
+  danger: "bg-danger-soft text-danger-fg",
+  info: "bg-info-soft text-info-fg",
+  success: "bg-success-soft text-success-fg",
+  warning: "bg-warning-soft text-warning-fg",
 };
 
 const noticeIcons = {
@@ -40,7 +40,8 @@ export function Notice({
   return (
     <div
       role={tone === "danger" ? "alert" : "status"}
-      className={cx("rounded-md border-s-4 px-3 py-2 text-sm", noticeStyles[tone])}
+      // The border is there for those whose system chooses the colours, and draws no grounds.
+      className={cx("rounded-lg border border-transparent px-4 py-3 text-sm", noticeStyles[tone])}
     >
       <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
         {title && <Icon aria-hidden size={18} className="mt-px shrink-0" />}
@@ -54,24 +55,31 @@ export function Notice({
   );
 }
 
-const badgeStyles: Record<Tone | "accent", string> = {
-  neutral: "border-line-strong bg-canvas text-fg-muted",
-  info: "border-info bg-info-soft text-info-fg",
-  success: "border-success bg-success-soft text-success-fg",
-  warning: "border-warning bg-warning-soft text-warning-fg",
-  danger: "border-danger bg-danger-soft text-danger-fg",
-  accent: "border-accent bg-accent text-on-accent",
+const badgeStyles: Record<BadgeTone, string> = {
+  neutral: "bg-track text-fg",
+  info: "bg-info-soft text-info-fg",
+  success: "bg-success-soft text-success-fg",
+  warning: "bg-warning-soft text-warning-fg",
+  danger: "bg-danger-soft text-danger-fg",
+  lamp: "bg-lamp text-on-lamp",
 };
 
-/** A short status label. "accent" is Lamplight, for highlights such as "New". */
-export function Badge({ tone, children }: { tone: Tone | "accent"; children: ReactNode }) {
+/** A sign before the word, for those who see fewer colours: round is well, square is broken. */
+const signs: Partial<Record<BadgeTone, string>> = {
+  success: "rounded-full bg-success-fg",
+  danger: "rounded-[2px] bg-danger-fg",
+};
+
+/** How something is, in a word or two. "lamp" is for what waits for a person, and only for that. */
+export function Badge({ tone, children }: { tone: BadgeTone; children: ReactNode }) {
   return (
     <span
       className={cx(
-        "inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-medium",
+        "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-transparent px-2.5 py-0.5 text-xs font-semibold",
         badgeStyles[tone],
       )}
     >
+      {signs[tone] && <span aria-hidden className={cx("size-2 shrink-0", signs[tone])} />}
       {children}
     </span>
   );
@@ -102,7 +110,7 @@ export function Skeleton({ className }: { className?: string }) {
   return (
     <div
       aria-hidden
-      className={cx("animate-pulse rounded-md bg-line motion-reduce:animate-none", className)}
+      className={cx("animate-pulse rounded-md bg-track motion-reduce:animate-none", className)}
     />
   );
 }
@@ -135,9 +143,12 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-line-strong px-6 py-8 text-center">
+    <div className="flex flex-col items-center gap-2 px-6 py-8 text-center">
       {icon && (
-        <div aria-hidden className="text-fg-muted">
+        <div
+          aria-hidden
+          className="mb-1 grid h-16 w-13 place-items-center rounded-t-full rounded-b-md bg-primary-soft pt-1 text-primary-fg"
+        >
           {icon}
         </div>
       )}

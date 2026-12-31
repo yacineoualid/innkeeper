@@ -46,7 +46,7 @@ export function AreaShell({
           <Link to={nav.find((item) => item.to)?.to ?? "/"} className="shrink-0 rounded-md">
             <Logo />
           </Link>
-          <span className="hidden rounded-full bg-canvas px-2.5 py-0.5 text-xs font-medium text-fg-muted min-[24rem]:inline">
+          <span className="hidden rounded-full bg-track px-2.5 py-0.5 text-xs font-medium text-fg-muted min-[24rem]:inline">
             {area}
           </span>
           <div className="ms-auto flex items-center gap-3">
@@ -65,11 +65,11 @@ export function AreaShell({
                   <Link
                     to={item.to}
                     activeOptions={{ exact: !item.sections }}
-                    className="flex items-center justify-between gap-2 whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium text-fg-muted hover:bg-surface hover:text-fg data-[status=active]:bg-primary data-[status=active]:text-on-primary"
+                    className="flex items-center justify-between gap-2 whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium text-fg-muted hover:bg-track hover:text-fg data-[status=active]:bg-open data-[status=active]:font-semibold data-[status=active]:text-fg"
                   >
                     {item.label}
                     {!!item.waits && (
-                      <span className="relative rounded-full bg-accent px-1.5 text-xs font-medium tabular-nums text-on-accent">
+                      <span className="relative grid min-w-5.5 place-items-center rounded-full bg-lamp px-1.5 text-xs font-semibold tabular-nums text-on-lamp">
                         {item.waits}
                         <span className="sr-only"> waiting</span>
                       </span>
@@ -82,7 +82,7 @@ export function AreaShell({
                   >
                     {item.label}
                     {item.milestone && (
-                      <span className="rounded bg-accent px-1.5 text-[0.6875rem] font-medium text-on-accent">
+                      <span className="rounded bg-track px-1.5 text-[0.6875rem] font-medium text-fg">
                         Later
                       </span>
                     )}

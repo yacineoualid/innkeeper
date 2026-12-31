@@ -3,6 +3,7 @@
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
 import { type Brand, BrandService, type Colors, type Picture, PictureKind } from "@innkeeper/api";
+import { dark, light } from "@innkeeper/tokens";
 import { Button, Checkbox, Field, Notice } from "@innkeeper/ui";
 import { type FormEvent, useId, useRef, useState } from "react";
 import { useDebounced } from "../../lib/debounce.ts";
@@ -132,8 +133,8 @@ export function BrandLook({
 }
 
 const grounds = {
-  light: ["#FAF6EF", "#FFFFFF", "#2D2926"],
-  dark: ["#2D2926", "#36322E", "#FAF6EF"],
+  light: [light.canvas, light.surface, light.fg],
+  dark: [dark.canvas, dark.surface, dark.fg],
 };
 
 /** What would be made of a colour, on a light ground and on a dark one. */
@@ -210,11 +211,8 @@ function Sample({
           >
             A link
           </span>
-          <span
-            className="rounded-full px-1.5 text-xs font-medium"
-            style={{ background: c.accent, color: c.onAccent }}
-          >
-            3
+          <span className="rounded-md px-3 py-1.5" style={{ background: c.primarySoft }}>
+            Chosen
           </span>
         </div>
       </div>

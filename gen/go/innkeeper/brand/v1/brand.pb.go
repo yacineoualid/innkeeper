@@ -575,10 +575,10 @@ type Colors struct {
 	PrimaryHover string                 `protobuf:"bytes,2,opt,name=primary_hover,json=primaryHover,proto3" json:"primary_hover,omitempty"`
 	OnPrimary    string                 `protobuf:"bytes,3,opt,name=on_primary,json=onPrimary,proto3" json:"on_primary,omitempty"`
 	// For links, and other words on the page itself.
-	PrimaryText   string `protobuf:"bytes,4,opt,name=primary_text,json=primaryText,proto3" json:"primary_text,omitempty"`
-	Accent        string `protobuf:"bytes,5,opt,name=accent,proto3" json:"accent,omitempty"`
-	OnAccent      string `protobuf:"bytes,6,opt,name=on_accent,json=onAccent,proto3" json:"on_accent,omitempty"`
-	Focus         string `protobuf:"bytes,7,opt,name=focus,proto3" json:"focus,omitempty"`
+	PrimaryText string `protobuf:"bytes,4,opt,name=primary_text,json=primaryText,proto3" json:"primary_text,omitempty"`
+	// Behind what is chosen.
+	PrimarySoft   string `protobuf:"bytes,5,opt,name=primary_soft,json=primarySoft,proto3" json:"primary_soft,omitempty"`
+	Focus         string `protobuf:"bytes,6,opt,name=focus,proto3" json:"focus,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -641,16 +641,9 @@ func (x *Colors) GetPrimaryText() string {
 	return ""
 }
 
-func (x *Colors) GetAccent() string {
+func (x *Colors) GetPrimarySoft() string {
 	if x != nil {
-		return x.Accent
-	}
-	return ""
-}
-
-func (x *Colors) GetOnAccent() string {
-	if x != nil {
-		return x.OnAccent
+		return x.PrimarySoft
 	}
 	return ""
 }
@@ -2202,16 +2195,15 @@ const file_innkeeper_brand_v1_brand_proto_rawDesc = "" +
 	"\aPicture\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x12\x14\n" +
 	"\x05width\x18\x02 \x01(\rR\x05width\x12\x16\n" +
-	"\x06height\x18\x03 \x01(\rR\x06height\"\xd4\x01\n" +
+	"\x06height\x18\x03 \x01(\rR\x06height\"\xc2\x01\n" +
 	"\x06Colors\x12\x18\n" +
 	"\aprimary\x18\x01 \x01(\tR\aprimary\x12#\n" +
 	"\rprimary_hover\x18\x02 \x01(\tR\fprimaryHover\x12\x1d\n" +
 	"\n" +
 	"on_primary\x18\x03 \x01(\tR\tonPrimary\x12!\n" +
-	"\fprimary_text\x18\x04 \x01(\tR\vprimaryText\x12\x16\n" +
-	"\x06accent\x18\x05 \x01(\tR\x06accent\x12\x1b\n" +
-	"\ton_accent\x18\x06 \x01(\tR\bonAccent\x12\x14\n" +
-	"\x05focus\x18\a \x01(\tR\x05focus\"H\n" +
+	"\fprimary_text\x18\x04 \x01(\tR\vprimaryText\x12!\n" +
+	"\fprimary_soft\x18\x05 \x01(\tR\vprimarySoft\x12\x14\n" +
+	"\x05focus\x18\x06 \x01(\tR\x05focus\"H\n" +
 	"\vNewPasskeys\x12\x18\n" +
 	"\aemailed\x18\x01 \x01(\x05R\aemailed\x12\x1f\n" +
 	"\vnot_reached\x18\x02 \x03(\tR\n" +

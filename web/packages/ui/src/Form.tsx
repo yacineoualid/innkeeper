@@ -4,7 +4,7 @@ import { type ComponentProps, type ReactNode, useId } from "react";
 import { cx } from "./cx.ts";
 
 const control =
-  "rounded-md border border-line-strong bg-surface px-3 py-2 text-fg outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-60 aria-invalid:border-danger";
+  "min-h-10 rounded-md border border-line-strong bg-surface px-3 py-2 text-sm text-fg outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-60 aria-invalid:border-danger-fg aria-invalid:ring-1 aria-invalid:ring-danger-fg pointer-coarse:min-h-11 pointer-coarse:text-base";
 
 /** The ids of a control's hint and error, for aria-describedby. */
 function describedBy(id: string, hint?: string, error?: string): string | undefined {
@@ -166,6 +166,8 @@ export interface Choice<T> {
   hint?: string;
   /** Shown at the end of the choice, such as a price or a badge. */
   aside?: ReactNode;
+  /** Above the words, in tiles. */
+  icon?: ReactNode;
   disabled?: boolean;
 }
 
@@ -186,8 +188,8 @@ export function ChoiceGroup<T extends string | number>({
   choices: Choice<T>[];
   value: T;
   onChange: (value: T) => void;
-  /** "grid" puts the choices side by side on wider screens. */
-  layout?: "stack" | "grid";
+  /** "grid" puts the choices side by side on wider screens; "tiles" does so with large ones. */
+  layout?: "stack" | "grid" | "tiles";
 }) {
   const id = useId();
   return (
@@ -197,6 +199,7 @@ export function ChoiceGroup<T extends string | number>({
         className={cx(
           "grid gap-2",
           layout === "grid" && "sm:grid-cols-[repeat(auto-fit,minmax(11rem,1fr))]",
+          layout === "tiles" && "gap-3.5 sm:grid-cols-[repeat(auto-fit,minmax(15rem,1fr))]",
         )}
       >
         {choices.map((c) => {
@@ -205,8 +208,16 @@ export function ChoiceGroup<T extends string | number>({
             <label
               key={c.value}
               htmlFor={inputId}
-              className="flex cursor-pointer items-start gap-3 rounded-md border border-line-strong bg-surface px-3 py-2.5 has-[:checked]:border-primary has-[:checked]:ring-1 has-[:checked]:ring-primary has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-focus"
+              className={cx(
+                "flex cursor-pointer gap-3 rounded-lg border border-line bg-surface hover:border-line-strong has-[:checked]:border-primary-fg has-[:checked]:bg-primary-soft has-[:checked]:ring-1 has-[:checked]:ring-primary-fg has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-focus",
+                layout === "tiles" ? "relative flex-col p-5" : "items-start px-4 py-3",
+              )}
             >
+              {c.icon && (
+                <span aria-hidden className="text-primary-fg">
+                  {c.icon}
+                </span>
+              )}
               <input
                 id={inputId}
                 type="radio"
@@ -216,7 +227,10 @@ export function ChoiceGroup<T extends string | number>({
                 onChange={() => onChange(c.value)}
                 aria-labelledby={`${inputId}-label`}
                 aria-describedby={c.hint ? `${inputId}-hint` : undefined}
-                className="mt-1 size-4 shrink-0 accent-primary outline-none"
+                className={cx(
+                  "size-4 shrink-0 accent-primary outline-none",
+                  layout === "tiles" ? "absolute end-5 top-5" : "mt-1",
+                )}
               />
               <span className="flex min-w-0 flex-1 flex-col">
                 <span id={`${inputId}-label`} className="text-sm font-medium">
@@ -261,11 +275,11 @@ export function SegmentedControl<T extends string>({
   return (
     <fieldset className="flex flex-col gap-1.5">
       <legend className={hideLegend ? "sr-only" : "mb-1.5 text-sm font-medium"}>{legend}</legend>
-      <div className="inline-flex w-fit flex-wrap gap-0.5 rounded-lg border border-line-strong bg-surface p-0.5">
+      <div className="inline-flex w-fit flex-wrap gap-0.5 rounded-lg bg-track p-1">
         {options.map((o) => (
           <label
             key={o.value}
-            className="flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium text-fg-muted hover:text-fg has-[:checked]:bg-primary has-[:checked]:text-on-primary has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-focus has-[:focus-visible]:ring-offset-1"
+            className="flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium text-fg-muted ring-line-strong hover:text-fg has-[:checked]:bg-raised has-[:checked]:text-fg has-[:checked]:ring-1 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-focus pointer-coarse:min-h-10"
           >
             <input
               type="radio"
@@ -319,11 +333,11 @@ export function Switch({
         aria-describedby={hint ? `${id}-hint` : undefined}
         disabled={disabled}
         onClick={() => onChange(!checked)}
-        className="group relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border border-line-strong bg-canvas transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-60 aria-checked:border-primary aria-checked:bg-primary"
+        className="group relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border border-transparent bg-line-strong transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-60 aria-checked:bg-primary"
       >
         <span
           aria-hidden
-          className="ms-0.5 size-4.5 rounded-full bg-fg-muted shadow-xs transition-transform motion-reduce:transition-none group-aria-checked:translate-x-5 rtl:group-aria-checked:-translate-x-5 group-aria-checked:bg-on-primary"
+          className="ms-0.5 size-5.5 rounded-full bg-white shadow-xs transition-transform motion-reduce:transition-none group-aria-checked:translate-x-5 rtl:group-aria-checked:-translate-x-5 forced-colors:bg-[ButtonText]"
         />
       </button>
     </div>

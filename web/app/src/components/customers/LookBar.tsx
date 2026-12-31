@@ -33,7 +33,7 @@ export function LookBar({
   return (
     <section
       aria-label="You look as a customer"
-      className="sticky top-0 z-10 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 bg-accent px-4 py-2 text-sm text-on-accent"
+      className="sticky top-0 z-10 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 bg-fg px-4 py-2 text-sm text-canvas"
     >
       <p className="flex items-center gap-2">
         <Eye aria-hidden size={16} className="shrink-0" />

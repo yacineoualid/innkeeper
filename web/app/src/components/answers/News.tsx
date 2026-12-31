@@ -95,7 +95,7 @@ function Text({ news: n, first = false }: { news: NewsInList; first?: boolean })
         <Heading className="font-semibold break-words">{n.title}</Heading>
         {n.unread && !first && (
           <span lang="en">
-            <Badge tone="accent">New</Badge>
+            <Badge tone="info">New</Badge>
           </span>
         )}
       </div>

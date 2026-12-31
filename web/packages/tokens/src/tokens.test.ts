@@ -41,22 +41,23 @@ describe("palette", () => {
 
 // [foreground, backgrounds, minimum ratio]
 const pairs: [Role, Role[], number][] = [
-  ["fg", ["canvas", "surface", "raised"], AA_TEXT],
-  ["fg-muted", ["canvas", "surface", "raised"], AA_TEXT],
-  ["primary-fg", ["canvas", "surface", "raised"], AA_TEXT],
+  ["fg", ["canvas", "side", "open", "surface", "raised", "track", "primary-soft"], AA_TEXT],
+  ["fg-muted", ["canvas", "side", "open", "surface", "raised", "primary-soft"], AA_TEXT],
+  ["primary-fg", ["canvas", "side", "open", "surface", "raised", "primary-soft"], AA_TEXT],
   ["on-primary", ["primary", "primary-hover"], AA_TEXT],
-  ["on-accent", ["accent"], AA_TEXT],
+  ["on-lamp", ["lamp"], AA_TEXT],
   ["on-danger", ["danger", "danger-hover"], AA_TEXT],
   ["on-success", ["success"], AA_TEXT],
   ["on-warning", ["warning"], AA_TEXT],
   ["on-info", ["info"], AA_TEXT],
-  ["danger-fg", ["canvas", "surface", "danger-soft"], AA_TEXT],
-  ["success-fg", ["canvas", "surface", "success-soft"], AA_TEXT],
-  ["warning-fg", ["canvas", "surface", "warning-soft"], AA_TEXT],
-  ["info-fg", ["canvas", "surface", "info-soft"], AA_TEXT],
-  ["focus", ["canvas", "surface"], AA_UI],
-  ["line-strong", ["canvas", "surface"], AA_UI],
-  ["primary", ["canvas", "surface"], AA_UI],
+  ["danger-fg", ["canvas", "surface", "raised", "danger-soft"], AA_TEXT],
+  ["success-fg", ["canvas", "surface", "raised", "success-soft"], AA_TEXT],
+  ["warning-fg", ["canvas", "surface", "raised", "warning-soft"], AA_TEXT],
+  ["info-fg", ["canvas", "surface", "raised", "info-soft"], AA_TEXT],
+  ["focus", ["canvas", "side", "surface", "raised"], AA_UI],
+  ["line-strong", ["canvas", "side", "surface", "raised"], AA_UI],
+  ["primary", ["canvas", "side", "surface"], AA_UI],
+  ["fg", ["track"], AA_UI],
   ["chart-1", ["surface"], AA_UI],
   ["chart-2", ["surface"], AA_UI],
   ["chart-3", ["surface"], AA_UI],
@@ -75,6 +76,11 @@ describe.each([
   it("keeps danger visibly different from the primary colour", () => {
     expect(theme.danger).not.toBe(theme.primary);
     expect(theme["danger-fg"]).not.toBe(theme["primary-fg"]);
+  });
+
+  it("has the lamp for nothing else", () => {
+    const same = (Object.keys(theme) as Role[]).filter((r) => theme[r] === theme.lamp);
+    expect(same).toEqual(["lamp"]);
   });
 });
 

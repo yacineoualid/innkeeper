@@ -12,7 +12,7 @@ import {
   OldThingKind,
   OldWord,
 } from "@innkeeper/api";
-import type { Tone } from "@innkeeper/ui";
+import type { BadgeTone } from "@innkeeper/ui";
 import { formatDay } from "./format.ts";
 
 /** An amount as another billing program has it, such as "11.90", in words of the reader's. */
@@ -54,12 +54,12 @@ export function oldMinus(a: string, b: string): string {
   return `${d < 0n ? "-" : ""}${n / 10_000n}.${part}`;
 }
 
-export const oldWords: Record<OldWord, { label: string; tone: Tone }> = {
+export const oldWords: Record<OldWord, { label: string; tone: BadgeTone }> = {
   [OldWord.UNSPECIFIED]: { label: "", tone: "neutral" },
   [OldWord.COMES]: { label: "Comes along", tone: "success" },
   [OldWord.CHANGED]: { label: "Comes changed", tone: "info" },
   [OldWord.BEHIND]: { label: "Stays behind", tone: "neutral" },
-  [OldWord.DECIDE]: { label: "To decide", tone: "warning" },
+  [OldWord.DECIDE]: { label: "To decide", tone: "lamp" },
   [OldWord.MOVED]: { label: "Is here", tone: "success" },
 };
 

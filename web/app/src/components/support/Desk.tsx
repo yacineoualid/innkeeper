@@ -247,7 +247,7 @@ function Item({
           {t.subject}
         </Link>
         {t.down && <Badge tone="danger">A site is down now</Badge>}
-        {t.onTop && <Badge tone="accent">On top</Badge>}
+        {t.onTop && <Badge tone="info">On top</Badge>}
         {t.unsure && <Badge tone="warning">Not sure who wrote</Badge>}
         <Badge tone={state.tone}>{state.label}</Badge>
       </div>

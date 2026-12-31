@@ -26,8 +26,8 @@ func TestGrounds(t *testing.T) {
 		return m[1]
 	}
 	for name, is := range map[string][2]string{
-		"canvas": {role(light, "canvas"), lightCanvas}, "surface": {role(light, "surface"), white}, "raised": {role(light, "raised"), white},
-		"canvas in the dark": {role(dark, "canvas"), darkCanvas}, "surface in the dark": {role(dark, "surface"), darkSurface}, "raised in the dark": {role(dark, "raised"), darkRaised},
+		"canvas": {role(light, "canvas"), lightCanvas}, "side": {role(light, "side"), lightSide}, "open": {role(light, "open"), white}, "surface": {role(light, "surface"), white}, "raised": {role(light, "raised"), white},
+		"canvas in the dark": {role(dark, "canvas"), darkCanvas}, "side in the dark": {role(dark, "side"), darkSide}, "open in the dark": {role(dark, "open"), darkOpen}, "surface in the dark": {role(dark, "surface"), darkSurface}, "raised in the dark": {role(dark, "raised"), darkRaised},
 		"ink": {role(light, "fg"), ink}, "danger": {role(light, "danger"), danger}, "danger in the dark": {role(dark, "danger"), danger},
 	} {
 		if is[0] != is[1] {
@@ -39,7 +39,7 @@ func TestGrounds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"primary", "primary-hover", "on-primary", "primary-fg", "accent", "on-accent", "focus"} {
+	for _, name := range []string{"primary", "primary-hover", "on-primary", "primary-fg", "primary-soft", "focus"} {
 		role(light, name)
 		if n := strings.Count(css.CSS(), "--ik-"+name+": #"); n != 3 {
 			t.Errorf("%s stands there %d times", name, n)
@@ -71,13 +71,15 @@ func TestEveryColour(t *testing.T) {
 				}
 				for _, x := range []struct {
 					Colours
-					grounds []string
-				}{{l.Light, []string{lightCanvas, white}}, {l.Dark, []string{darkCanvas, darkSurface, darkRaised}}} {
-					least(colour, "a button", x.Primary, 3, x.grounds[:2]...)
-					least(colour, "the focus", x.Focus, 3, x.grounds[:2]...)
-					least(colour, "a link", x.PrimaryText, 4.5, x.grounds...)
+					on    ground
+					quiet string // the words that are less loud, which also lie on what is chosen
+				}{{l.Light, lightGround, "#625B55"}, {l.Dark, darkGround, "#B5ACA4"}} {
+					least(colour, "a button", x.Primary, 3, x.on.under...)
+					least(colour, "the focus", x.Focus, 3, x.on.under...)
+					least(colour, "a link", x.PrimaryText, 4.5, append([]string{x.PrimarySoft}, x.on.under...)...)
+					least(colour, "a link above", x.PrimaryText, 4.5, x.on.above...)
+					least(colour, "words on what is chosen", x.quiet, 4.5, x.PrimarySoft)
 					least(colour, "words", x.OnPrimary, 4.5, x.Primary, x.PrimaryHover)
-					least(colour, "words", x.OnAccent, 4.5, x.Accent)
 					if x.Primary == x.PrimaryHover {
 						t.Errorf("%s: nobody sees that the pointer is on it", colour)
 					}
@@ -102,7 +104,7 @@ func TestOf(t *testing.T) {
 	}{
 		"#76232F": {"#76232F", false}, // our own stays as it is
 		"#0B5FFF": {"#0B5FFF", false},
-		"#D3010E": {"#D3010E", true},
+		"#C5221A": {"#C5221A", true},
 		"#E3000F": {"#E3000F", true},
 		"#00A86B": {"", false},
 		"#FFFFFF": {"", false},
