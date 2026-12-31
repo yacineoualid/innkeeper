@@ -467,10 +467,10 @@ export function hosting(): Made[] {
           files: 41_200n - BigInt(i * 31),
           bytes: 4200n * MB,
           addedBytes: BigInt(18 + ((i * 7) % 23)) * MB,
-          place: "s3.nordlicht.example",
         })),
         nightly: true,
         nextAt: night(-1),
+        place: { name: "s3.nordlicht.example" },
         storedBytes: 5100n * MB,
       }),
       listBackupFiles: (r) => ({

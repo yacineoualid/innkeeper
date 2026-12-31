@@ -46,7 +46,7 @@ export function AreaShell({
           <Link to={nav.find((item) => item.to)?.to ?? "/"} className="shrink-0 rounded-md">
             <Logo />
           </Link>
-          <span className="hidden rounded-full bg-track px-2.5 py-0.5 text-xs font-medium text-fg-muted min-[24rem]:inline">
+          <span className="hidden rounded-full bg-track px-2.5 py-0.5 text-xs font-medium whitespace-nowrap text-fg-muted min-[28rem]:inline">
             {area}
           </span>
           <div className="ms-auto flex items-center gap-3">

@@ -31,7 +31,8 @@ export default defineConfig({
   },
   webServer: {
     command: `pnpm exec vite preview --config vite.show.config.ts --host 127.0.0.1 --port ${port} --strictPort`,
-    cwd: fileURLToPath(new URL("../app", import.meta.url)),
+    // Another checkout, for pictures of what was there before.
+    cwd: process.env.IK_SHOW_APP || fileURLToPath(new URL("../app", import.meta.url)),
     url: `http://127.0.0.1:${port}/`,
     reuseExistingServer: !process.env.CI,
   },
