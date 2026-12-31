@@ -9,7 +9,16 @@ import { fileURLToPath } from "node:url";
 import { type Browser, expect, type Locator, type Page, test } from "@playwright/test";
 import { expectAccessible } from "../lib/accessible.ts";
 import { accept, confirmed, firstAdministrator, wizard } from "../lib/newcomer.ts";
-import { card, entry, goToOnlyProject, openSection } from "../lib/panel.ts";
+import {
+  card,
+  entry,
+  goToOnlyProject,
+  isThere,
+  openedProject,
+  openSection,
+  openSite,
+  userOf,
+} from "../lib/panel.ts";
 import { addVirtualAuthenticator } from "../lib/passkey.ts";
 import { settings } from "../lib/settings.ts";
 import {
@@ -240,13 +249,10 @@ test("a new server sells hosting to a stranger, whose website is there at once",
   await buyer.getByRole("button", { name: "Yes, it is mine" }).click();
   await expect(buyer.getByText(/is your address now/)).toBeVisible();
   await goToOnlyProject(buyer);
-  const about = (await buyer.getByText(/ \(UID \d+\)/).textContent()) ?? "";
-  const [, project = "none", uid = "0"] = /(\w+) \(UID (\d+)\)/.exec(about) ?? [];
+  const { project, uid } = await userOf(buyer);
   sold = { project, uid, site: placed.host };
   await openSection(buyer, "Sites");
-  await expect(
-    buyer.getByRole("list", { name: "Sites" }).getByText("Ready", { exact: true }),
-  ).toBeVisible();
+  await expect(buyer.getByRole("list", { name: "Sites" }).getByText(isThere)).toBeVisible();
 
   // The host has nothing to do for it, and sees it.
   await page.goto("/console/sales/shop");
@@ -376,8 +382,7 @@ test("a second brand sells beside it, and its customers find nothing of the firs
   await buyer.getByRole("button", { name: "Yes, it is mine" }).click();
   await expect(buyer.getByText(/is your address now/)).toBeVisible();
   await goToOnlyProject(buyer);
-  const about = (await buyer.getByText(/ \(UID \d+\)/).textContent()) ?? "";
-  const [, project = "none", uid = "0"] = /(\w+) \(UID (\d+)\)/.exec(about) ?? [];
+  const { project, uid } = await userOf(buyer);
   const theirs = [project, uid] as const;
 
   // Her domain gets the brand's name servers, and nobody reads the others.
@@ -505,9 +510,7 @@ test("somebody buys a plan for resellers, and has customers under a name of thei
   await expect(guest.getByRole("link", { name: "People" })).toBeVisible();
   await expect(guest.getByRole("link", { name: /^(Bills|What you have)$/ })).toHaveCount(0);
   await goToOnlyProject(guest);
-  const about = guest.getByText(/ \(UID \d+\)/);
-  await expect(about).toBeVisible();
-  const uid = /\(UID (\d+)\)/.exec((await about.textContent()) ?? "")?.[1] ?? "0";
+  const { uid } = await userOf(guest);
   const theirs = [carl.project, uid] as const;
   carls = theirs;
   const [site = "none"] = carl.domains;
@@ -525,7 +528,8 @@ test("somebody buys a plan for resellers, and has customers under a name of thei
   await form.getByLabel("Domain", { exact: true }).fill(site);
   await form.getByText("PHP", { exact: true }).click();
   await form.getByRole("button", { name: "Create site" }).click();
-  await expect(entry(guest, "Sites", "coffee")).toContainText(site);
+  await openSite(guest, "coffee", "Address");
+  await expect(guest.getByRole("list", { name: "Domains of coffee" })).toContainText(site);
   systemCheck("reseller-site", ...theirs, site);
 
   await throughRosa(guest, seller);
@@ -814,7 +818,10 @@ test("the reseller sells to her own customers, and the host sees nothing of it",
   await expect(
     page.getByText(`About the sales of ${rosa.name}, which are not yours to see.`).first(),
   ).toBeVisible();
-  expect(await page.getByRole("main").textContent()).not.toMatch(/15\.00|1500/);
+  // The sum may stand nowhere. The random IDs beside it can have the same digits in them.
+  const log = (await page.getByRole("main").textContent()) ?? "";
+  const ids = /[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/g;
+  expect(log.replace(ids, "")).not.toMatch(/15\.00|1500/);
 
   // With no room left, her shop has nothing to sell, and nobody pays for what cannot be made.
   const projects = async (most: string) => {
@@ -920,10 +927,10 @@ test("programs of the reseller sell and read what is hers, and nothing else", as
   expect(link.host).toBe(studio.host);
   const client = await stranger(browser, `https://${studio.host}`);
   await client.goto(`${link.pathname}${link.hash}`);
-  await expect(client.getByRole("heading", { name: project, level: 1 })).toBeVisible();
+  await expect(openedProject(client, project)).toBeVisible();
   await expect(client.getByText("You came here from WHMCS")).toBeVisible();
   await goToOnlyProject(client);
-  await expect(client.getByRole("heading", { name: project, level: 1 })).toBeVisible();
+  await expect(openedProject(client, project)).toBeVisible();
   await client.waitForLoadState("networkidle");
   for (const words of [first, host.name]) expect(await client.content()).not.toContain(words);
 

@@ -19,7 +19,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { describeRule, describeWhere } from "../../lib/siterules.ts";
 import { expectAccessible, renderWithApi } from "../test-utils.tsx";
-import { SiteRulesPage } from "./SiteRules.tsx";
+import { SiteRulesPart } from "./SiteRules.tsx";
 
 function api(first: SiteRules) {
   let rules = first;
@@ -61,7 +61,7 @@ const shop = create(SiteSchema, { id: "s1", name: "shop", kind: SiteKind.PHP });
 
 it("is off at first, and tells before it refuses", async () => {
   const { transport, asked, looked } = api(create(SiteRulesSchema));
-  renderWithApi(<SiteRulesPage site={shop} canManage onBack={() => {}} />, transport);
+  renderWithApi(<SiteRulesPart of="filter" site={shop} canManage />, transport);
   const mode = await screen.findByLabelText("What looks like an attack");
   expect(mode).toHaveValue(String(SiteFilterMode.UNSPECIFIED));
   expect(looked()).toBe(0);
@@ -75,7 +75,7 @@ it("lists attacks, and makes exceptions", async () => {
     create(SiteRulesSchema, { filter: { mode: SiteFilterMode.REFUSE } }),
   );
   const { container } = renderWithApi(
-    <SiteRulesPage site={shop} canManage onBack={() => {}} />,
+    <SiteRulesPart of="filter" site={shop} canManage />,
     transport,
   );
   const list = await screen.findByRole("list", { name: "Attacks on shop" });
@@ -101,20 +101,6 @@ it("lists attacks, and makes exceptions", async () => {
   );
   await waitFor(() => expect(asked).toHaveLength(2));
   expect(asked[1]?.rules?.filter?.exceptions).toHaveLength(2);
-});
-
-it("is not offered for a static site", async () => {
-  const { transport } = api(create(SiteRulesSchema));
-  renderWithApi(
-    <SiteRulesPage
-      site={create(SiteSchema, { id: "s2", name: "files", kind: SiteKind.STATIC })}
-      canManage
-      onBack={() => {}}
-    />,
-    transport,
-  );
-  await screen.findByText("Where paths lead");
-  expect(screen.queryByText("Filter for attacks")).toBeNull();
 });
 
 it("has a word for each sign", () => {

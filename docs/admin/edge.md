@@ -29,7 +29,7 @@ It also follows the [rules of a site](site-rules.md), and has its requests looke
 
 ## Closing a site to visitors
 
-A site can be closed to visitors ([ADR-0027](../adr/0027-app-catalogue-and-wordpress.md), decision 4). A new app of the [catalogue](app-catalogue.md) is from the start; any other site with **Close to visitors**, in the project's **Sites** section, for instance while you work on it.
+A site can be closed to visitors ([ADR-0027](../adr/0027-app-catalogue-and-wordpress.md), decision 4). A new app of the [catalogue](app-catalogue.md) is from the start; any other site with **Close it to visitors for a while**, on [its page](first-pages.md#a-sites-page), for instance while you work on it.
 
 - **Visitors** get a short page, *This site is being set up*, with status **503**, on every path. Search engines come back later and keep what they had.
 - **Open in this browser** opens the site in a new tab and lets that browser in, on that domain, for 30 days. It works for the site's domains and its preview address, each on its own. It needs the right to manage the project, and is in the audit log.

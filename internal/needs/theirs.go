@@ -144,7 +144,7 @@ func (s *Service) theirAlerts(ctx context.Context, q *db.Queries, t *theirs) ([]
 		case "site":
 			_, why, _ := strings.Cut(a.Summary, ": ")
 			n.id, n.kind, n.urgency = "site:"+a.Subject, needv1.OpenNeedKind_OPEN_NEED_KIND_SITE, now
-			n.title, n.why, n.link = a.Subject+" does not work", sentence(why), project(at, "/sites")
+			n.title, n.why, n.link = a.Subject+" does not work", sentence(why), site(at, a.Site)
 			if strings.HasPrefix(why, "it answered ") {
 				broken = append(broken, at)
 			}
@@ -156,7 +156,7 @@ func (s *Service) theirAlerts(ctx context.Context, q *db.Queries, t *theirs) ([]
 				n.urgency, n.title, n.why = now, "Your space"+t.of(at)+" is full", "Nothing more can be saved, and mail does not arrive."
 			}
 		case "certificate":
-			n.kind, n.title, n.link = needv1.OpenNeedKind_OPEN_NEED_KIND_DOMAIN, "The certificate of "+a.Subject+" could not be renewed", project(at, "/sites")
+			n.kind, n.title, n.link = needv1.OpenNeedKind_OPEN_NEED_KIND_DOMAIN, "The certificate of "+a.Subject+" could not be renewed", site(at, a.Site)
 		case "limit":
 			n.title = "Your project" + t.of(at) + " reaches its limits"
 			if len(t.projects) > 1 {
@@ -181,7 +181,8 @@ func (s *Service) theirAlerts(ctx context.Context, q *db.Queries, t *theirs) ([]
 	}), out...), nil
 }
 
-// goBack offers the last backup for sites that answer with an error, if it is from shortly before that.
+// goBack offers the last backup for sites that answer with an error, if it is from shortly before that. The site's
+// page says first what would be lost.
 func goBack(ctx context.Context, q *db.Queries, down []need, projects []uuid.UUID) ([]need, error) {
 	rows, err := q.LastGoodBackups(ctx, projects)
 	if err != nil {
@@ -189,8 +190,8 @@ func goBack(ctx context.Context, q *db.Queries, down []need, projects []uuid.UUI
 	}
 	for i, n := range down {
 		for _, b := range rows {
-			if n.link == project(*b.AccountID, "/sites") && b.EndedAt.Before(n.since) && n.since.Sub(b.EndedAt) < backWithin && strings.HasPrefix(n.why, "It answered ") {
-				down[i].action, down[i].link = "Go back to the last backup", project(*b.AccountID, "/backups")
+			if strings.HasPrefix(n.link, project(*b.AccountID, "/")) && b.EndedAt.Before(n.since) && n.since.Sub(b.EndedAt) < backWithin && strings.HasPrefix(n.why, "It answered ") {
+				down[i].action = "Go back to the last backup"
 			}
 		}
 	}
@@ -229,7 +230,7 @@ func (s *Service) theirDomainsHere(ctx context.Context, q *db.Queries, t *theirs
 		waits[c.Name] = true
 		out = append(out, need{
 			id: "claim:" + c.Name, kind: needv1.OpenNeedKind_OPEN_NEED_KIND_DOMAIN, urgency: today, title: "Show that " + c.Name + " is yours", why: "Nothing is shown under it before that.",
-			action: "How that goes", link: project(c.AccountID, "/sites"), since: c.EnteredAt,
+			action: "How that goes", link: site(c.AccountID, c.Site), since: c.EnteredAt,
 		})
 	}
 	elsewhere, err := s.cfg.Elsewhere(ctx, t.ids)
@@ -242,7 +243,7 @@ func (s *Service) theirDomainsHere(ctx context.Context, q *db.Queries, t *theirs
 		}
 		n := need{
 			id: "leads:" + e.Name, kind: needv1.OpenNeedKind_OPEN_NEED_KIND_DOMAIN, urgency: today, title: e.Name + " does not lead here yet", why: "It leads nowhere: it has no address.",
-			action: "How that goes", link: project(e.Project, "/sites"), since: e.Since,
+			action: "How that goes", link: site(e.Project, e.Site), since: e.Since,
 		}
 		if len(e.To) > 0 {
 			n.why = "Whoever opens it gets to " + strings.Join(e.To[:min(len(e.To), 2)], " and ") + "."

@@ -4,7 +4,7 @@ import { create } from "@bufbuild/protobuf";
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
 import { type Site, type SiteRules, SiteRulesSchema, SiteService } from "@innkeeper/api";
-import { Button, Notice } from "@innkeeper/ui";
+import { Notice } from "@innkeeper/ui";
 import { useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { SiteAccessCard } from "./SiteAccess.tsx";
@@ -24,15 +24,18 @@ export interface RulesPart {
   save: SaveRules;
 }
 
-/** What the server does with a site's requests before the site sees them (ADR-0040). */
-export function SiteRulesPage({
+/** The rules that are shown together, on a page of their own. */
+export type RulesOf = "visitors" | "redirects" | "filter" | "answers";
+
+/** What the server does with a site's requests before the site sees them (ADR-0040): one part of it. */
+export function SiteRulesPart({
   site,
+  of,
   canManage,
-  onBack,
 }: {
   site: Site;
+  of: RulesOf;
   canManage: boolean;
-  onBack: () => void;
 }) {
   const transport = useTransport();
   const { data, error, isPending, refetch } = useQuery(SiteService.method.getSiteRules, {
@@ -64,31 +67,23 @@ export function SiteRulesPage({
 
   const part: RulesPart = { site, rules, canManage, busy, save };
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2">
-        <div>
-          <Button variant="ghost" onClick={onBack}>
-            All sites
-          </Button>
-        </div>
-        <h2 className="text-xl font-semibold break-all">Rules of {site.name}</h2>
-        <p className="text-sm text-fg-muted">
-          The server follows them before the site sees a request, within seconds of a change, and
-          for all names of the site.
-        </p>
-      </div>
+    <>
       {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
       {isPending && <p className="text-fg-muted">Loading…</p>}
       {problem && <Notice tone="danger">{problem}</Notice>}
-      {data && (
+      {data && of === "redirects" && <SiteRedirectsCard {...part} />}
+      {data && of === "visitors" && <SiteAccessCard {...part} />}
+      {data && of === "filter" && <SiteFilterCard {...part} />}
+      {data && of === "answers" && (
         <>
-          <SiteRedirectsCard {...part} />
-          <SiteAccessCard {...part} />
-          <SiteFilterCard {...part} />
-          <SiteHeadersCard {...part} />
           <SiteErrorPagesCard {...part} />
+          <SiteHeadersCard {...part} />
         </>
       )}
-    </div>
+      <p className="text-sm text-fg-muted">
+        The server follows this before the site sees a request, within seconds of a change, and for
+        all names of the site.
+      </p>
+    </>
   );
 }

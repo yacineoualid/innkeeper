@@ -127,6 +127,7 @@ A database that cannot be copied does not stop the rest: the backup is then **In
 
 | What was lost | Where it comes back |
 |---|---|
+| A whole site, with its database | **Go back to an earlier day**, on [the site's page](first-pages.md#back-to-an-earlier-day) |
 | A file or a folder | The project's **Backups**, below |
 | A database | The same. If the database itself was removed, add one with its name first, or let the backup make a new one |
 | The data of a container app | The same. If the app was removed, add it again first |

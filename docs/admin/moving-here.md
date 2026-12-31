@@ -111,7 +111,7 @@ On **Moves**, choose **Delete** beside the archive. The project stays. Keep the 
 
 Whoever orders hosting has a website somewhere else, more often than not. cPanel lets every customer make a full backup of their own account. So they can bring it here on a Sunday evening, and nobody of you has to do anything ([ADR-0066](../adr/0066-bringing-ones-own-site.md)).
 
-**What they do**: they open their empty project, and choose **Bring your site here**. The page says how to get the backup out of cPanel. They upload it, read what comes along, and choose **Bring it here**. Then they look at their sites, and **Go live** themselves. After that, the page says for each domain what to change: your name servers, if the domain's records are here, or each record with its old and new value.
+**What they do**: they open their empty project, and choose **I have a site elsewhere**. The page says how to get the backup out of cPanel. They upload it, read what comes along, and choose **Bring it here**. Then they look at their sites, and **Go live** themselves. After that, the page says for each domain what to change: your name servers, if the domain's records are here, or each record with its old and new value.
 
 In [the shop](shop.md#what-people-see), they can say so when they order: **With the website that I have**.
 

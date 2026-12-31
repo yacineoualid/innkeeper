@@ -27,8 +27,8 @@ import (
 )
 
 // Before people come here, each project is compared with the account that it came from
-// (ADR-0064, decisions 1 to 5): once by itself, when the account is here, and whenever
-// somebody wants to.
+// (ADR-0064, decisions 1 to 5): once by itself, when the account is here, again when what has
+// changed was fetched and they were not the same before, and whenever somebody wants to.
 
 const (
 	// comparingAtOnce is how many projects of one server are compared at a time, and

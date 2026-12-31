@@ -230,7 +230,7 @@ function Whose({ project: p }: { project: ReportedProject }) {
       <span>
         {p.id ? (
           <Link
-            to="/panel/projects/$projectId/{-$section}"
+            to="/panel/projects/$projectId/{-$section}/{-$item}/{-$part}"
             params={{ projectId: p.id }}
             className="font-medium underline underline-offset-4"
           >

@@ -112,7 +112,7 @@ var sayings = map[string]saying{
 		}
 		return said{what: "turned on fast pages for " + d["name"]}
 	}},
-	audit.ActionSiteWatched:        {kind: sites, tell: either("watched", "had Innkeeper look again whether it works:", "had Innkeeper no longer look whether it works:")},
+	audit.ActionSiteWatched:        {kind: sites, tell: either("watched", "had its server ask again whether it works:", "had its server no longer ask whether it works:")},
 	audit.ActionSiteSignInsLimited: {kind: sites, tell: either("limited", "turned on the brake for sign-ins at", "turned off the brake for sign-ins at")},
 	audit.ActionPathRouteAdded: {kind: sites, tell: func(d details) said {
 		return said{what: "had " + d["app"] + " answer " + d["prefix"] + " of " + d["site"]}
@@ -221,7 +221,7 @@ var sayings = map[string]saying{
 	audit.ActionFilePutBack:       {kind: files, tell: aboutFile("put back")},
 	audit.ActionFileOriginalBack:  {kind: files, tell: aboutFile("brought back the original of")},
 	audit.ActionFileAccepted:      {kind: files, tell: aboutFile("said that it is all right to have")},
-	audit.ActionFileUnaccepted:    {kind: files, tell: aboutFile("had Innkeeper look again at")},
+	audit.ActionFileUnaccepted:    {kind: files, tell: aboutFile("had its server look again at")},
 	audit.ActionTerminalOpened:    {kind: files, tell: plain("opened a terminal")},
 	audit.ActionSSHKeyAdded:       {kind: files, tell: named("added the SSH key", "name")},
 	audit.ActionSSHKeyRemoved:     {kind: files, tell: named("removed the SSH key", "name")},

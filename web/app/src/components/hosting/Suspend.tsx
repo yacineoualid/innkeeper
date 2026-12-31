@@ -17,6 +17,7 @@ import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
 import { describeNames } from "../../lib/hosting.ts";
 import { describePlan } from "../../lib/plans.ts";
+import { sectionParams } from "../../lib/projects.ts";
 import { can, isStaff, Permission, useCurrentUser } from "../../lib/session.ts";
 import { type Side, useSide } from "../../lib/side.tsx";
 import { StepUpCancelled } from "../../lib/stepup.ts";
@@ -367,8 +368,8 @@ export function ProjectSuspended({ project }: { project: Account }) {
           <>
             {unpaid(project) && pays && ". "}What is in it stays yours:{" "}
             <Link
-              to="/panel/projects/$projectId/{-$section}"
-              params={{ projectId: project.id, section: "backups" }}
+              to="/panel/projects/$projectId/{-$section}/{-$item}/{-$part}"
+              params={sectionParams(project.id, "backups")}
               className="underline underline-offset-4"
             >
               download it from its backups

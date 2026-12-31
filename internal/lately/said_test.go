@@ -73,7 +73,7 @@ func TestWords(t *testing.T) {
 		{audit.ActionAccountResumed, details{"stays_suspended": "staff"}, "", "", ""},
 		{audit.ActionSiteCreated, details{"name": "shop", "catalog": "wordpress, revision 3"}, "added the site shop", "", "With WordPress"},
 		{audit.ActionSiteUpdated, details{"name": "shop", "php": "8.4"}, "changed what shop runs on", "", "PHP 8.4"},
-		{audit.ActionSiteWatched, details{"name": "shop", "watched": "false"}, "had Innkeeper no longer look whether it works: shop", "", ""},
+		{audit.ActionSiteWatched, details{"name": "shop", "watched": "false"}, "had its server no longer ask whether it works: shop", "", ""},
 		{audit.ActionSiteCacheChanged, details{"name": "shop", "seconds": "0"}, "turned off fast pages for shop", "", ""},
 		{audit.ActionDomainTaken, details{"domain": "a.example", "site": "shop"}, "a.example is no longer with shop", "", "Somebody else has shown that it is theirs"},
 		{audit.ActionWordPressUpdated, details{"name": "shop", "plugins": "woocommerce, contact-form-7"}, "updated WooCommerce and Contact Form 7 in shop", "updated 2 plugins", ""},

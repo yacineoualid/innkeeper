@@ -45,18 +45,13 @@ const tasks: Record<string, [Visitor, (page: Page) => Promise<unknown>]> = {
   "Bring back yesterday's version of a site": [
     "anna",
     async (page) => {
-      await link(page, "Backups").click();
-      await button(page, /^Look inside/)
-        .nth(1)
-        .click();
-      const backup = page.getByRole("region", { name: "Backup" });
-      await backup.getByRole("button", { name: /^sites/ }).click();
-      await backup.getByRole("checkbox", { name: "Choose shop" }).check();
-      await backup.getByRole("checkbox", { name: "shop", exact: true }).check();
-      await backup.getByText("In place of what is there").click();
-      await backup.getByRole("button", { name: "Put back" }).click();
-      await page.getByRole("dialog").getByRole("button", { name: "Put back" }).click();
-      await expect(page.getByRole("dialog")).toBeHidden();
+      await link(page, "shop").click();
+      await button(page, "Go back to an earlier day").click();
+      const dialog = page.getByRole("dialog", { name: "Take shop back to an earlier day?" });
+      await expect(dialog.getByRole("checkbox", { name: "shop" })).toBeChecked();
+      await dialog.getByLabel("To how it was").selectOption({ index: 1 });
+      await dialog.getByRole("button", { name: "Go back" }).click();
+      await expect(dialog).toBeHidden();
     },
   ],
   "Pay with another card": [
@@ -70,9 +65,8 @@ const tasks: Record<string, [Visitor, (page: Page) => Promise<unknown>]> = {
   "Go to the editor of a site": [
     "anna",
     async (page) => {
-      await link(page, "Sites").click();
       const opens = page.waitForEvent("popup");
-      await button(page, /^Sign in as anna to shop/).click();
+      await button(page, "Edit in WordPress: shop").click();
       await opens;
     },
   ],

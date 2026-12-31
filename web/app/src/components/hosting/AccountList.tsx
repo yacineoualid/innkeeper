@@ -273,7 +273,7 @@ function AccountItem({
                 account.name
               ) : (
                 <Link
-                  to="/panel/projects/$projectId/{-$section}"
+                  to="/panel/projects/$projectId/{-$section}/{-$item}/{-$part}"
                   params={{ projectId: account.id }}
                   className="underline-offset-4 hover:underline"
                 >
@@ -339,7 +339,7 @@ function AccountItem({
             .join(", ")}
           .{" "}
           <Link
-            to="/panel/projects/$projectId/{-$section}"
+            to="/panel/projects/$projectId/{-$section}/{-$item}/{-$part}"
             params={{ projectId: account.id }}
             className="underline underline-offset-4"
           >

@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-/** Who goes through the show house: a customer, or the one who runs the host. */
-export type Visitor = "anna" | "jonas";
+import { type CustomerOfHouse, customers } from "./house.ts";
+
+/** Who goes through the show house: a customer, by the first name of its owner, or Jonas, who runs the host. */
+export type Visitor = "jonas" | (string & {});
+
+/** The first names of the owners, with whom one can go. */
+const ownerOf = (who: string) => customers.find((c) => c.owner.toLowerCase().startsWith(`${who} `));
 
 const key = "ik-show-visitor";
 
@@ -13,7 +18,7 @@ export function visitor(): Visitor {
   const address = new URL(location.href);
   const known = address.searchParams.get("as") ?? sessionStorage.getItem(key);
   const who =
-    known === "anna" || known === "jonas"
+    known && (known === "jonas" || ownerOf(known))
       ? known
       : location.pathname.startsWith("/console")
         ? "jonas"
@@ -26,3 +31,6 @@ export function visitor(): Visitor {
   }
   return who;
 }
+
+/** The customer that the visitor owns; none for Jonas, who sees them all. */
+export const asCustomer = (): CustomerOfHouse | undefined => ownerOf(visitor());

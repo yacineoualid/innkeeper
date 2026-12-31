@@ -27,7 +27,7 @@ If programs were ended because no memory was left, a notice above the charts say
 
 ## The sites of a project
 
-**Panel → the project → Sites → Requests** has a table with all sites of the project, and charts for the one that you choose:
+**Panel → the project → Sites → the site → All requests, and how fast they were answered**, under its page views, has its numbers and charts:
 
 | | What it means |
 |---|---|
@@ -43,7 +43,7 @@ If programs were ended because no memory was left, a notice above the charts say
 
 ### Page views
 
-A page view is a page that somebody opened, and got. The customer's [first pages](../ui-plan.md) say how many there were, and `/sites/{site_id}/page-views` does for [programs](programs.md).
+A page view is a page that somebody opened, and got. The customer's [first pages](first-pages.md) say how many there were, and `/sites/{site_id}/page-views` does for [programs](programs.md).
 
 - **The edge counts them too, without cookies and without a word about who came.** There is nothing to put into the pages, and nothing to ask visitors for.
 - The same person counts each time. Pictures and scripts do not count, nor does what is not found, refused, led elsewhere or fails.
@@ -55,7 +55,7 @@ The page of a server has the requests to all its sites together.
 
 ## A project
 
-**Panel → the project → Overview → Use of the server**: processors, memory, and reading and writing, for everything that runs as the project: PHP, web apps, workers, jobs, containers, SSH and the terminal. A dashed line shows [what it may use](hosting-accounts.md).
+**Panel → the project → Overview → All about your plan and its use** has **Use of the server**: processors, memory, and reading and writing, for everything that runs as the project: PHP, web apps, workers, jobs, containers, SSH and the terminal. A dashed line shows [what it may use](hosting-accounts.md).
 
 - The processors are counted: 0.5 is half of one, all the time.
 - **What MariaDB and PostgreSQL do for a project is not in it**, as they serve all projects together. A container app's own database is.

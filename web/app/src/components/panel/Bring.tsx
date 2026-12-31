@@ -15,17 +15,7 @@ import {
   MovePart,
   type ReadBringingResponse,
 } from "@innkeeper/api";
-import {
-  Badge,
-  Button,
-  buttonClasses,
-  Card,
-  Dialog,
-  DialogClose,
-  Field,
-  Notice,
-  Spinner,
-} from "@innkeeper/ui";
+import { Badge, Button, Card, Dialog, DialogClose, Field, Notice, Spinner } from "@innkeeper/ui";
 import { keepPreviousData } from "@tanstack/react-query";
 import { Upload } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
@@ -33,7 +23,7 @@ import {
   bringGoesOn,
   bringWords,
   checkArchive,
-  isBringing,
+  mayBring,
   placeWords,
   sendArchive,
 } from "../../lib/bring.ts";
@@ -43,7 +33,6 @@ import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
 import { partName } from "../../lib/moves.ts";
 import { formatBytes } from "../../lib/nodes.ts";
-import { isStaff, Permission, useCurrentUser } from "../../lib/session.ts";
 import { useUpload } from "../../lib/upload.ts";
 import { useAction } from "../domains/useAction.ts";
 import { ComparedSites } from "../moves/ComparisonCard.tsx";
@@ -51,84 +40,6 @@ import { Lines, Report } from "../moves/MoveReport.tsx";
 import { CopyField } from "./CopyField.tsx";
 import { SectionLink } from "./ProjectNav.tsx";
 import { TimeZones } from "./TimeZones.tsx";
-
-/** Whether somebody may bring a site into a project: whoever may remove it. */
-const mayBring = (project: Account) => project.permissions.includes(Permission.ProjectsMake);
-
-/** For how long the overview leads to what has to change for the domains. */
-const offeredFor = 30 * 24 * 60 * 60 * 1000;
-
-/** On a project's overview: the offer to fill it with a site that somebody has elsewhere. */
-export function BringOffer({ project }: { project: Account }) {
-  const me = useCurrentUser().data;
-  const { data } = useQuery(
-    BringService.method.readBringing,
-    { projectId: project.id },
-    {
-      enabled: mayBring(project),
-      retry: false,
-      refetchInterval: (query) => (bringGoesOn(query.state.data) ? 5_000 : false),
-    },
-  );
-  if (!data) return null;
-  const to = (text: string) => (
-    <SectionLink
-      projectId={project.id}
-      section="bring"
-      className={buttonClasses({ variant: "primary" })}
-    >
-      {text}
-    </SectionLink>
-  );
-  if (!isBringing(data)) {
-    // The staff have a page for archives.
-    if (isStaff(me) || data.notPossible || data.inTheWay.length > 0) return null;
-    return (
-      <Card title="You have a website already?">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="max-w-prose">
-            If it is at a host with cPanel, bring all of it here: files, databases, mailboxes and
-            jobs. Your old site goes on meanwhile.
-          </p>
-          {to("Bring your site here")}
-        </div>
-      </Card>
-    );
-  }
-  if (data.state === BringState.OPEN) {
-    const since = data.openedAt ? Date.now() - Number(data.openedAt.seconds) * 1000 : 0;
-    if (since > offeredFor) return null;
-  }
-  const [title, text] = ((): [string, string] => {
-    switch (data.state) {
-      case BringState.UNSPECIFIED:
-        return ["Your backup is not here whole", "Choose the same file again, and it goes on."];
-      case BringState.LOOKING:
-      case BringState.FILLING:
-      case BringState.EMPTYING:
-        return ["Your site is on its way", bringWords(data)];
-      case BringState.LOOKED:
-        return ["Your backup is here", "Look at what comes along, and bring it into the project."];
-      case BringState.FILLED:
-        return ["Your site is here", "Nobody else sees it yet. Look at it, and go live."];
-      case BringState.OPEN:
-        return [
-          "Your site is live here",
-          "Your visitors come once your domain leads here. See what to change for that.",
-        ];
-      default:
-        return ["Bringing your site broke off", data.problem];
-    }
-  })();
-  return (
-    <Card title={title}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="max-w-prose break-words">{text}</p>
-        {to("Go on with it")}
-      </div>
-    </Card>
-  );
-}
 
 /** A site of another host comes into this project, by whoever has it (ADR-0066). */
 export function BringPage({ project }: { project: Account }) {

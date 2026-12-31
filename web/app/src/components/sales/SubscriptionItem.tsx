@@ -63,7 +63,7 @@ export function SubscriptionItem({
               `${s.projectName}, which was removed`
             ) : (
               <Link
-                to="/panel/projects/$projectId/{-$section}"
+                to="/panel/projects/$projectId/{-$section}/{-$item}/{-$part}"
                 params={{ projectId: s.projectId }}
                 className="underline underline-offset-4"
               >

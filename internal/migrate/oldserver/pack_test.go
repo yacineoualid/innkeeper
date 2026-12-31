@@ -385,6 +385,35 @@ func TestPackTogether(t *testing.T) {
 	}
 }
 
+// goes is an old server on which a folder goes while find looks for those left behind.
+type goes struct {
+	oldserver.Runner
+	status int
+}
+
+func (g goes) Run(ctx context.Context, c oldserver.Command, in io.Reader, out io.Writer) error {
+	err := g.Runner.Run(ctx, c, in, out)
+	if err == nil && c.Argv[0] == "find" && slices.Contains(c.Argv, "d") {
+		return &oldserver.FailedError{Program: "find", Status: g.status, Said: "find: '/home2/innkeeper-5f3c1f0e-goneaway': No such file or directory"}
+	}
+	return err
+}
+
+// TestPackWhileOthersGo: what another account's work takes away meanwhile stops nobody, and
+// what was left behind goes all the same.
+func TestPackWhileOthersGo(t *testing.T) {
+	for status, comes := range map[int]bool{1: true, 127: false} {
+		p := newPacking(t, carla())
+		if err := os.MkdirAll(filepath.Join(p.w.Dir, "home2/innkeeper-5f3c1f0e-abcdefgh/x"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		err := oldserver.CPanel{}.Pack(t.Context(), goes{p.conn, status}, oldserver.Packing{User: "carla", Server: serverID, Folders: &sync.Mutex{}, To: t.TempDir(), Busy: func(string) bool { return false }, At: func(string, int64) {}})
+		if (err == nil) != comes || (len(p.left()) == 0) != comes {
+			t.Errorf("with status %d: %v; left there: %v", status, err, p.left())
+		}
+	}
+}
+
 // nearlyFull is an old server that says how little space it has, in KiB.
 type nearlyFull struct {
 	oldserver.Runner

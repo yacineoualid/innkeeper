@@ -35,7 +35,7 @@ export function SiteWatch({ site, canManage }: { site: SiteTraffic; canManage: b
 
   const label = `Check that ${site.name} answers`;
   return (
-    <div className="flex flex-col gap-2 border-line border-t pt-4">
+    <div className="flex flex-col gap-2">
       {canManage ? (
         <Switch
           label={label}

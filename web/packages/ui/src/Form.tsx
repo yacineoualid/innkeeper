@@ -267,7 +267,7 @@ export function SegmentedControl<T extends string>({
   /** Keeps the legend for screen readers only, when the context shows it. */
   hideLegend?: boolean;
   name: string;
-  options: { value: T; label: string; aside?: ReactNode }[];
+  options: readonly { value: T; label: string; aside?: ReactNode }[];
   value: T;
   onChange: (value: T) => void;
 }) {

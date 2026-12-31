@@ -91,7 +91,7 @@ describe("WordPressCard", () => {
     renderWithApi(<WordPressCard site={site} canManage />, transport);
     await screen.findByText(/gets ready to look after WordPress/);
     ready = true;
-    await screen.findByRole("heading", { name: "WordPress 7.1" }, { timeout: 5_000 });
+    await screen.findByRole("heading", { name: /^2 updates are there/ }, { timeout: 5_000 });
   }, 10_000);
 
   it("asks again while the server reads other sites", async () => {
@@ -101,7 +101,7 @@ describe("WordPressCard", () => {
       return { wordpress };
     });
     renderWithApi(<WordPressCard site={site} canManage />, transport);
-    await screen.findByRole("heading", { name: "WordPress 7.1" }, { timeout: 8_000 });
+    await screen.findByRole("heading", { name: /^2 updates are there/ }, { timeout: 8_000 });
   }, 12_000);
 
   it("says why it cannot be read, and tries again", async () => {
@@ -119,14 +119,14 @@ describe("WordPressCard", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "Try again to read the WordPress of blog" }),
     );
-    await screen.findByRole("heading", { name: "WordPress 7.1" });
+    await screen.findByRole("heading", { name: /^2 updates are there/ });
   });
 
   it("shows the version and the updates, and only that without the permission", async () => {
     const { transport } = server({ wordpress }, { copyMadeAt: timestampFromDate(new Date()) });
     const { container } = renderWithApi(<WordPressCard site={site} canManage={false} />, transport);
     const region = within(await card());
-    region.getByText("2 updates");
+    region.getByRole("heading", { name: "2 updates are there" });
     expect(region.queryAllByRole("button").map((b) => b.textContent)).toEqual([
       "Check for updates",
     ]);
@@ -140,7 +140,7 @@ describe("WordPressCard", () => {
     renderWithApi(<WordPressCard site={site} canManage />, transport);
     const region = within(await card());
     expect(region.getByRole("alert")).toHaveTextContent("PHP Parse error in <b>x.php</b>");
-    expect(region.queryByText("Up to date")).toBeNull();
+    expect(region.queryByText(/up to date/)).toBeNull();
     expect(region.queryByRole("button", { name: /^Sign in/ })).toBeNull();
   });
 
@@ -153,6 +153,9 @@ describe("WordPressCard", () => {
     );
     const { container } = renderWithApi(<WordPressCard site={site} canManage />, transport);
     const region = within(await card());
+    region.getByText(/It is WordPress 7\.1\./);
+    expect(region.getByRole("button", { name: "Update all of blog" })).toBeEnabled();
+    fireEvent.click(region.getByRole("button", { name: "Only some of them: updates of blog" }));
     fireEvent.click(region.getByRole("checkbox", { name: "WordPress" }));
     job = {
       job: {
@@ -178,7 +181,7 @@ describe("WordPressCard", () => {
     };
     read = { wordpress: { ...wordpress, newVersion: "", plugins: [] } };
     await region.findByText("The update is done, and the site works.", {}, { timeout: 5_000 });
-    await region.findByText("Up to date");
+    await region.findByRole("heading", { name: "WordPress 7.1 is up to date" });
     fireEvent.click(
       region.getByRole("button", { name: "Undo the last change to the WordPress of blog" }),
     );
@@ -216,7 +219,7 @@ describe("WordPressCard", () => {
     const region = within(await card());
     read = { wordpress: { ...wordpress, translations: true } };
     fireEvent.click(region.getByRole("button", { name: "Check for updates of blog" }));
-    await region.findByText("3 updates");
+    await region.findByText("3 updates are there");
     expect(asked).toEqual([
       ["read", false],
       ["read", true],

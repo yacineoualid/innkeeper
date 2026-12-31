@@ -12,7 +12,13 @@ const folder = process.env.IK_PICTURES;
 const pages: [name: string, address: string, as: Visitor][] = [
   ["customer-home", "/panel", "anna"],
   ["customer-project", "/panel/projects/annas-tulips", "anna"],
+  ["customer-home-one", "/panel", "miriam"],
+  ["customer-home-many", "/panel", "sofia"],
+  ["customer-home-none", "/panel", "nora"],
   ["customer-sites", "/panel/projects/annas-tulips/sites", "anna"],
+  ["customer-site", "/panel/projects/annas-tulips/sites/shop", "anna"],
+  ["customer-site-down", "/panel/projects/cafe-lumen/sites/website", "luca"],
+  ["customer-lately", "/panel/projects/annas-tulips/lately", "anna"],
   ["customer-email", "/panel/projects/annas-tulips/email", "anna"],
   ["customer-files", "/panel/projects/annas-tulips/files", "anna"],
   ["customer-backups", "/panel/projects/annas-tulips/backups", "anna"],

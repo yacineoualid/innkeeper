@@ -96,7 +96,7 @@ func (s *Service) alerts(ctx context.Context, q *db.Queries, of *uuid.UUID) ([]n
 		case "certificate":
 			n.kind, n.title, n.why = needv1.OpenNeedKind_OPEN_NEED_KIND_DOMAIN, "The certificate of "+a.Subject+" could not be renewed", sentence(a.Summary)
 			if a.SiteID != nil && a.AccountID != nil {
-				n.link = project(*a.AccountID, "/sites")
+				n.link = site(*a.AccountID, a.Site)
 			}
 		case "limit":
 			n.title, n.why = "The project "+a.Project+" reaches its limits", sentence(a.Summary)
@@ -143,7 +143,7 @@ func (s *Service) alerts(ctx context.Context, q *db.Queries, of *uuid.UUID) ([]n
 			_, why, _ := strings.Cut(a.Summary, ": ")
 			out = append(out, need{
 				id: "site:" + a.Subject, kind: needv1.OpenNeedKind_OPEN_NEED_KIND_SITE, urgency: now, title: a.Subject + " does not work", why: sentence(why),
-				action: look, link: project(*a.AccountID, "/sites"), since: a.BeganAt,
+				action: look, link: site(*a.AccountID, a.Site), since: a.BeganAt,
 			})
 		}
 	}
@@ -500,6 +500,9 @@ func together(list []need, as func(all []need) need) []need {
 func project(id uuid.UUID, section string) string {
 	return "/panel/projects/" + id.String() + section
 }
+
+// site is the page of a project's site.
+func site(id uuid.UUID, name string) string { return project(id, "/sites/"+name) }
 
 // amount writes a sum as people read it, such as €120.00.
 func amount(units int64, currency string) string {

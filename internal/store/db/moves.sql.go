@@ -100,6 +100,24 @@ func (q *Queries) BeginMove(ctx context.Context, arg BeginMoveParams) error {
 	return err
 }
 
+const compareWhatWasFetched = `-- name: CompareWhatWasFetched :exec
+UPDATE move_comparisons c SET state = 'waiting', problem = '', attempt = gen_random_uuid(), tries = 0, asked_at = NULL, sites_done = 0, created_at = $1::timestamptz
+WHERE c.move_id = $2 AND c.accepted_at IS NULL AND (c.state = 'comparing' OR c.state = 'compared' AND c.word IN ('different', 'worse'))
+    AND NOT EXISTS (SELECT FROM switches w WHERE w.move_id = c.move_id AND (w.here OR w.state = 'running' AND w.job IN ('switch', 'back')))
+`
+
+type CompareWhatWasFetchedParams struct {
+	Now    time.Time
+	MoveID uuid.UUID
+}
+
+// What has changed on the old server is here now. Where the two were not the same before that, or were just being
+// compared, they are compared anew. What somebody has looked at and accepted stays so.
+func (q *Queries) CompareWhatWasFetched(ctx context.Context, arg CompareWhatWasFetchedParams) error {
+	_, err := q.db.Exec(ctx, compareWhatWasFetched, arg.Now, arg.MoveID)
+	return err
+}
+
 const comparedSites = `-- name: ComparedSites :many
 SELECT s.id, d.name AS domain FROM sites s JOIN site_domains d ON d.site_id = s.id
 WHERE s.id = ANY ($1::uuid[]) AND s.removed_at IS NULL

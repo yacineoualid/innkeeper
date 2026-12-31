@@ -24,8 +24,15 @@ import {
   entry as entryOf,
   goToOnlyProject,
   goToProject,
+  isThere,
+  openedProject,
+  openPlan,
+  openSite,
+  removeSite,
   type Section,
   openSection as showSection,
+  userOf,
+  works,
 } from "../lib/panel.ts";
 import { addVirtualAuthenticator } from "../lib/passkey.ts";
 import { idOf, MadeUpProvider, results, shown } from "../lib/provider.ts";
@@ -110,6 +117,8 @@ const phpSite = {
   domain: "shop.innkeeper.test",
   state: settings.edgeState === "Ready" ? "Ready" : "Failed",
 };
+/** What the panel says of a site in that state. */
+const saysOf = (state: string) => (state === "Ready" ? works : "Does not work");
 // Another project, with a PHP site whose PHP the first project's .htaccess
 // files try to reach (ADR-0021, decision 3).
 const victim = { account: "e2evictim", site: "vault" };
@@ -362,9 +371,18 @@ function siteItem(name = site.name): Locator {
     .filter({ has: page.getByRole("heading", { name, exact: true }) });
 }
 
-/** The panel's card of a site's WordPress. */
+/** The card about a site's WordPress, on the site's page. */
 function wordPress(): Locator {
-  return siteItem(press.name).getByRole("region", { name: `WordPress of ${press.name}` });
+  return page.getByRole("region", { name: `WordPress of ${press.name}` });
+}
+
+/** What leads into it: above the page, once it is known that the site is a WordPress, or in its card. */
+function intoWordPress(): Locator {
+  return page.getByRole("button", { name: `Edit in WordPress: ${press.name}` }).or(
+    wordPress().getByRole("button", {
+      name: new RegExp(`^Sign in( as \\S+)? to ${press.name}$`),
+    }),
+  );
 }
 
 /** A database's entry in the project's list of databases. */
@@ -454,10 +472,18 @@ const listed = (list: string, name: string) => entryOf(page, list, name);
 async function theStaffKnowWhose(theirs: Page, project: string, domain: string) {
   if (!canCheckSystem) return;
   const asks = `Show that ${domain} is yours`;
+  // The list says that the site waits for them, and its page why.
+  const waits = (of: Page) =>
+    of
+      .getByRole("list", { name: "Sites" })
+      .getByRole("link", { name: /^Look at it: / })
+      .first();
+  await waits(theirs).click();
   await expect(theirs.getByText(asks)).toBeVisible();
   await expect(theirs.getByRole("button", { name: "I know that it is theirs" })).toHaveCount(0);
   await expectAccessible(theirs, "a domain that somebody has to show to be theirs");
   await openProject("Sites", project);
+  await waits(page).click();
   await expect(page.getByText(asks)).toBeVisible();
   await page.getByRole("button", { name: "I know that it is theirs" }).click();
   await expect(page.getByText(asks)).toHaveCount(0);
@@ -603,8 +629,9 @@ test("shows the account as a project in the panel", async () => {
   await page.goto("/panel");
   await page.getByRole("list", { name: "Projects" }).getByRole("link", { name: account }).click();
   await expect(page.getByRole("heading", { name: account })).toBeVisible();
-  await expect(page.getByText("Nothing here yet")).toBeVisible();
-  await expect(page.getByText(`${account} (UID ${uid})`)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Put a first website here" })).toBeVisible();
+  await expectAccessible(page, "the first day of a project");
+  expect(await userOf(page)).toEqual({ project: account, uid });
 });
 
 test("creates a static site with a domain in the panel", async () => {
@@ -617,20 +644,23 @@ test("creates a static site with a domain in the panel", async () => {
   await form.getByRole("button", { name: "Create site" }).click();
 
   // The panel refreshes while the server applies the site.
-  const item = siteItem();
-  await expect(item.getByText(siteState, { exact: true })).toBeVisible({ timeout: 90_000 });
-  const domains = item.getByRole("list", { name: `Domains of ${site.name}` });
+  await expect(siteItem().getByText(saysOf(siteState), { exact: true })).toBeVisible({
+    timeout: 90_000,
+  });
+  await openSite(page, site.name);
+  await expectAccessible(page, "a site");
+  await openSite(page, site.name, "Address");
+  const domains = page.getByRole("list", { name: `Domains of ${site.name}` });
   await expect(domains.getByText(site.domain, { exact: true })).toBeVisible();
   await expect(domains.getByText(`www.${site.domain}`, { exact: true })).toBeVisible();
   await expect(domains.getByText(`redirects to ${site.domain}`)).toBeVisible();
-  await expect(item.getByRole("link", { name: /^blog-e2esite\..+\.sslip\.io$/ })).toBeVisible();
-  await expect(item.getByRole("table")).toContainText(site.domain);
+  await expect(page.getByRole("link", { name: /^blog-e2esite\..+\.sslip\.io$/ })).toBeVisible();
+  await expect(page.getByRole("table")).toContainText(site.domain);
 });
 
 test("checks where the site's domains point", async () => {
-  const item = siteItem();
-  await item.getByRole("button", { name: "Check DNS" }).click();
-  const domains = item.getByRole("list", { name: `Domains of ${site.name}` });
+  await page.getByRole("button", { name: "Check DNS" }).click();
+  const domains = page.getByRole("list", { name: `Domains of ${site.name}` });
   if (canCheckSystem) {
     // server.sh pebble pointed both names at the server's public address.
     await expect(domains.getByText("Points here", { exact: true })).toHaveCount(2);
@@ -658,6 +688,7 @@ test("serves none of another account's files through the account's links", async
 test("serves a PHP site through Apache and the account's PHP-FPM", async () => {
   // Installing the packages takes a few minutes on a fresh server.
   test.setTimeout(10 * 60_000);
+  await openSection("Sites");
   const form = page.getByRole("form", { name: "New site" });
   await form.getByLabel("Site name").fill(phpSite.name);
   await form.getByLabel("Domain", { exact: true }).fill(phpSite.domain);
@@ -666,12 +697,12 @@ test("serves a PHP site through Apache and the account's PHP-FPM", async () => {
   await expect(form.getByLabel("PHP version")).toHaveValue(/^\d+\.\d+$/);
   await form.getByRole("button", { name: "Create site" }).click();
 
-  const item = siteItem(phpSite.name);
-  await expect(item.getByText(phpSite.state, { exact: true })).toBeVisible({ timeout: 8 * 60_000 });
-  const version = ((await item.getByText(/^PHP \d+\.\d+$/).textContent()) ?? "").replace(
-    "PHP ",
-    "",
-  );
+  await expect(
+    siteItem(phpSite.name).getByText(saysOf(phpSite.state), { exact: true }),
+  ).toBeVisible({ timeout: 8 * 60_000 });
+  await openSite(page, phpSite.name, "What it runs");
+  const runs = page.getByRole("heading", { name: /^PHP \d+\.\d+$/ });
+  const version = ((await runs.textContent()) ?? "").replace("PHP ", "");
   expect(version, "the site shows its PHP version").not.toBe("");
   phpVersion = version;
   if (canCheckSystem && phpSite.state === "Ready") {
@@ -687,9 +718,8 @@ test("shows the PHP site's requests in the panel", async () => {
   );
   // The php check above fetched check.php through the edge; the panel reads
   // the site's access log from its server (ADR-0022).
-  const item = siteItem(phpSite.name);
-  await item.getByRole("button", { name: `Logs of ${phpSite.name}` }).click();
-  const logs = item.getByRole("region", { name: `Logs of ${phpSite.name}` });
+  await openSite(page, phpSite.name, "Logs");
+  const logs = page.getByRole("region", { name: `Logs of ${phpSite.name}` });
   await choose(logs, "Requests");
   await expect(logs.getByRole("region", { name: `Access log of ${phpSite.name}` })).toContainText(
     '"GET /check.php HTTP/',
@@ -722,7 +752,7 @@ test("keeps one project's .htaccess files away from another project's PHP", asyn
   await choose(site, "PHP");
   await site.getByLabel("PHP version").selectOption(phpVersion);
   await site.getByRole("button", { name: "Create site" }).click();
-  await expect(siteItem(victim.site).getByText("Ready", { exact: true })).toBeVisible({
+  await expect(siteItem(victim.site).getByText(works)).toBeVisible({
     timeout: 3 * 60_000,
   });
 
@@ -878,7 +908,8 @@ test("keeps one project from taking the server from the others", async () => {
   systemCheck("share-visitors", account, uid, phpSite.name, phpSite.domain);
   systemCheck("share-memory", account, uid);
   // The next minute's numbers tell of the visitors who were turned away.
-  await openProject("Overview");
+  await goToProject(page, account);
+  await openPlan(page);
   await expect(page.getByText(/^\d+ visitors read that a site is busy/)).toBeVisible({
     timeout: 3 * 60_000,
   });
@@ -1014,7 +1045,7 @@ test("keeps a noisy neighbour of each kind from slowing the others down", async 
   await form.getByLabel("Also www., redirecting to the domain").uncheck();
   await choose(form, "PHP");
   await form.getByRole("button", { name: "Create site" }).click();
-  await expect(siteItem(noise.name).getByText("Ready", { exact: true })).toBeVisible({
+  await expect(siteItem(noise.name).getByText(works)).toBeVisible({
     timeout: 2 * 60_000,
   });
   // The plan has one site.
@@ -1342,7 +1373,7 @@ test("lets two customers in, each to their own project", async ({ browser }) => 
 
     const own = await accept(browser, invitation, customer.owner);
     // They have one project, and are led to it.
-    await expect(own.getByRole("heading", { name: customer.project, level: 1 })).toBeVisible();
+    await expect(openedProject(own, customer.project)).toBeVisible();
     await expect(own.getByRole("button", { name: /Go to another one$/ })).toHaveCount(0);
     addresses.push(new URL(own.url()).pathname);
     // The console is not theirs, and neither is anything of the server's.
@@ -1392,7 +1423,8 @@ test("lets a customer make a project in a place, with what its plan has", async 
   test.setTimeout(6 * 60_000);
   const anna = browserOf(customers[0].owner);
   await goToOnlyProject(anna);
-  await expect(anna.getByText(/\(UID \d+\)/)).toBeVisible();
+  await expect(anna.getByRole("heading", { name: /^Good .*, / })).toBeVisible();
+  await expectAccessible(anna, "a customer's first page");
   const another = anna.getByRole("button", { name: /Go to another one$/ });
   await expect(another).toHaveCount(0);
 
@@ -1410,10 +1442,9 @@ test("lets a customer make a project in a place, with what its plan has", async 
   await expect(anna.getByLabel("Place", { exact: true })).toHaveText("Small (1 of 1 free)");
   await anna.getByLabel("Name", { exact: true }).fill(first.project);
   await anna.getByRole("button", { name: "Create project" }).click();
-  await expect(anna.getByRole("heading", { name: first.project, level: 1 })).toBeVisible();
-  await expect(anna.getByText(settings.accountState, { exact: true }).first()).toBeVisible({
-    timeout: 90_000,
-  });
+  await expect(openedProject(anna, first.project)).toBeVisible();
+  await expect(anna.getByText("Your place is ready.")).toBeVisible({ timeout: 90_000 });
+  await openPlan(anna);
   const limits = anna.locator("section").filter({
     has: anna.getByRole("heading", { name: "Plan: Small", exact: true }),
   });
@@ -1427,7 +1458,9 @@ test("lets a customer make a project in a place, with what its plan has", async 
   await form.getByLabel("Also www., redirecting to the domain").uncheck();
   await form.getByRole("button", { name: "Create site" }).click();
   await expect(
-    anna.getByRole("list", { name: "Sites" }).getByText(siteState, { exact: true }),
+    anna
+      .getByRole("list", { name: "Sites" })
+      .getByText(siteState === "Ready" ? isThere : saysOf(siteState)),
   ).toBeVisible({ timeout: 2 * 60_000 });
   await theStaffKnowWhose(anna, first.project, first.domain);
 
@@ -1439,7 +1472,7 @@ test("lets a customer make a project in a place, with what its plan has", async 
   await plan.getByRole("button", { name: "Save plan" }).click();
   await expect(plan).toHaveCount(0);
   await anna.reload();
-  await showSection(anna, "Overview");
+  await openPlan(anna);
   await expect(limits.getByText("1 of 2", { exact: true })).toBeVisible();
 
   // There is no place for backups yet, so it goes at once.
@@ -1707,10 +1740,8 @@ test("sells a customer hosting, at a price that stays theirs, on the host's term
   await anna.getByLabel("Name", { exact: true }).fill(bought);
   await anna.getByLabel("Place", { exact: true }).selectOption({ label: small });
   await anna.getByRole("button", { name: "Create project" }).click();
-  await expect(anna.getByRole("heading", { name: bought, level: 1 })).toBeVisible();
-  await expect(anna.getByText(settings.accountState, { exact: true }).first()).toBeVisible({
-    timeout: 90_000,
-  });
+  await expect(openedProject(anna, bought)).toBeVisible();
+  await expect(anna.getByText("Your place is ready.")).toBeVisible({ timeout: 90_000 });
 
   // An extra comes on top of the plan.
   await openCustomer();
@@ -1724,6 +1755,7 @@ test("sells a customer hosting, at a price that stays theirs, on the host's term
   await give.getByRole("button", { name: `Give it to ${customers[0].name}` }).click();
   await expect(has).toContainText("5 GiB more disk space");
   await anna.reload();
+  await openPlan(anna);
   await expect(anna.getByText("Extras are in it: 5 GiB more disk space.")).toBeVisible();
 
   // Bills for the firm in France, which pays the tax itself: one for what it has, and one in
@@ -2027,7 +2059,7 @@ test("shows staff the panel as a customer sees it, and lets them change nothing"
   await page.getByRole("button", { name: "Look", exact: true }).click();
   const bar = page.getByRole("region", { name: "You look as a customer" });
   await expect(bar).toContainText(customers[0].name);
-  await expect(page.getByRole("heading", { name: account, level: 1 })).toBeVisible();
+  await expect(openedProject(page, account)).toBeVisible();
   await openProject("Sites");
   await expect(siteItem()).toBeVisible();
   await expect(page.getByRole("form", { name: "New site" })).toHaveCount(0);
@@ -2094,19 +2126,18 @@ test("builds a Node.js app in the panel and serves it on a domain and a path", a
     .getByLabel("App", { exact: true })
     .selectOption({ label: `${app.name} (port ${appPort})` });
   await form.getByRole("button", { name: "Create site" }).click();
-  await expect(siteItem(app.site).getByText("Ready", { exact: true })).toBeVisible({
-    timeout: 90_000,
-  });
-  const blog = siteItem();
-  await blog.getByLabel(`Send a path of ${site.name} to an app`).fill(app.prefix);
-  await blog
+  await expect(siteItem(app.site).getByText(works)).toBeVisible({ timeout: 90_000 });
+  await openSite(page, site.name, "Parts that an app answers");
+  await page.getByLabel(`Send a path of ${site.name} to an app`).fill(app.prefix);
+  await page
     .getByLabel(`App for the path of ${site.name}`)
     .selectOption({ label: `${app.name} (port ${appPort})` });
-  await blog.getByRole("button", { name: "Add path route" }).click();
-  await expect(blog.getByRole("list", { name: `Path routes of ${site.name}` })).toContainText(
+  await page.getByRole("button", { name: "Add path route" }).click();
+  await expect(page.getByRole("list", { name: `Path routes of ${site.name}` })).toContainText(
     app.prefix,
   );
-  await expect(blog.getByText("Ready", { exact: true })).toBeVisible({ timeout: 90_000 });
+  await openSection("Sites");
+  await expect(siteItem().getByText(works)).toBeVisible({ timeout: 90_000 });
 
   // The app passes its health check only for a domain that it serves.
   await openSection("Apps");
@@ -2181,7 +2212,8 @@ test("shows what the project and the server do", async () => {
   };
   // A program of the project's was busy for more than two minutes. The project
   // may use half a processor, and the kernel holds it to that where it can.
-  await openProject("Overview");
+  await goToProject(page, account);
+  await openPlan(page);
   await expect
     .poll(async () => Math.max(...(await numbers("Processors", 1))), { timeout: 3 * 60_000 })
     .toBeGreaterThan(0.3);
@@ -2191,9 +2223,9 @@ test("shows what the project and the server do", async () => {
 
   // The edge counts the visits to a site, by how they went.
   const visits = async () => {
-    await openProject("Sites");
+    await goToProject(page, account);
+    await openSite(page, site.name, "Requests");
     await choose(card("Requests"), "Hour");
-    await card("Requests").getByRole("button", { name: site.name, exact: true }).click();
     const chart = `${site.name}: requests a minute`;
     await expect(page.getByRole("figure", { name: chart })).toBeVisible();
     const sums: number[] = [];
@@ -2234,10 +2266,61 @@ test("shows what the project and the server do", async () => {
   await openProject("Apps");
 });
 
+// ADR-0077 and ADR-0078.
+test("counts who opened a page, and says what happened lately", async () => {
+  test.skip(!canCheckSystem || siteState !== "Ready", "nobody can visit the site from here");
+  test.setTimeout(6 * 60_000);
+  const views = async () => {
+    await goToProject(page, account);
+    await openSite(page, site.name);
+    const total = page.getByText(/^in the last 14 days/).locator("xpath=preceding-sibling::*");
+    return Number((await total.textContent())?.replace(/\D/g, ""));
+  };
+  const before = await views();
+  // The browser comes through a tunnel, so to the server it is the server itself, which does not count. What
+  // it says of itself is sent once more from outside.
+  const come = async (tab: Page) => {
+    const home = `https://${site.domain}/`;
+    for (const go of [
+      () => tab.goto(home),
+      () => tab.reload(),
+      () => tab.goto(`${home}?again`),
+    ] as const) {
+      const request = (await go())?.request();
+      const lines = Object.entries((await request?.allHeaders()) ?? {})
+        .filter(([name]) => !name.startsWith(":") && name !== "host")
+        .map(([name, value]) => `${name}: ${value}\n`);
+      const headers = Buffer.from(lines.join("")).toString("base64");
+      systemCheck("numbers-page", account, uid, request?.url() ?? home, headers);
+    }
+  };
+  // A browser that says that nobody sits before it, as this one does, is a robot.
+  await visit(`https://${site.domain}/`, come);
+  await visit(
+    `https://${site.domain}/`,
+    come,
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36",
+  );
+  // The server says once a minute what it counted.
+  await expect
+    .poll(async () => (await views()) - before, { timeout: 4 * 60_000, intervals: [10_000] })
+    .toBe(3);
+
+  await openSection("Overview");
+  await page.getByRole("link", { name: "All that happened" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("What happened lately");
+  const today = page.getByRole("region", { name: "Today" });
+  await expect(today.getByText("You", { exact: true }).first()).toBeVisible();
+  await expectAccessible(page, "what happened lately");
+  await page.getByRole("radio", { name: "Email" }).check({ force: true });
+  await expect(page.getByText("There is nothing of that in the last 90 days.")).toBeVisible();
+});
+
 test("runs scheduled jobs, by hand and on their schedule, within their time limit", async () => {
   test.skip(appPort === "", "no app was made");
   test.setTimeout(8 * 60_000);
   // Never on its schedule meanwhile, and longer than its limit.
+  await openProject("Apps");
   await createProcess("Scheduled job", "No runtime", {
     Name: "slow",
     Command: "echo started; sleep 600",
@@ -2377,17 +2460,16 @@ test("runs a container app with a database, and serves it on a domain and a path
   await choose(sites, "An app");
   await sites.getByLabel("App", { exact: true }).selectOption({ label });
   await sites.getByRole("button", { name: "Create site" }).click();
-  await expect(siteItem(box.site).getByText("Ready", { exact: true })).toBeVisible({
-    timeout: 90_000,
-  });
-  const blog = siteItem();
-  await blog.getByLabel(`Send a path of ${site.name} to an app`).fill(box.prefix);
-  await blog.getByLabel(`App for the path of ${site.name}`).selectOption({ label });
-  await blog.getByRole("button", { name: "Add path route" }).click();
-  await expect(blog.getByRole("list", { name: `Path routes of ${site.name}` })).toContainText(
+  await expect(siteItem(box.site).getByText(works)).toBeVisible({ timeout: 90_000 });
+  await openSite(page, site.name, "Parts that an app answers");
+  await page.getByLabel(`Send a path of ${site.name} to an app`).fill(box.prefix);
+  await page.getByLabel(`App for the path of ${site.name}`).selectOption({ label });
+  await page.getByRole("button", { name: "Add path route" }).click();
+  await expect(page.getByRole("list", { name: `Path routes of ${site.name}` })).toContainText(
     box.prefix,
   );
-  await expect(blog.getByText("Ready", { exact: true })).toBeVisible({ timeout: 90_000 });
+  await openSection("Sites");
+  await expect(siteItem().getByText(works)).toBeVisible({ timeout: 90_000 });
 
   systemCheck(
     "container",
@@ -2535,7 +2617,7 @@ async function addressOfTab(button: Locator, domain: string, form: RegExp): Prom
 }
 
 /** Opens an address of a site in a browser of its own, which finds the site on the server and takes the test CA. */
-async function visit(address: string, check: (tab: Page) => Promise<void>) {
+async function visit(address: string, check: (tab: Page) => Promise<void>, userAgent?: string) {
   const server = settings.httpsAt || new URL(settings.baseURL).hostname;
   const browser = await chromium.launch({
     executablePath: settings.chromium,
@@ -2545,7 +2627,7 @@ async function visit(address: string, check: (tab: Page) => Promise<void>) {
     ],
   });
   try {
-    const tab = await (await browser.newContext({ ignoreHTTPSErrors: true })).newPage();
+    const tab = await (await browser.newContext({ ignoreHTTPSErrors: true, userAgent })).newPage();
     await tab.goto(address);
     await check(tab);
   } finally {
@@ -2567,10 +2649,9 @@ test("installs an app from the catalogue, opens it, and removes it with its site
   // Its site is closed to visitors, and opens for its owner: the page waits
   // until the app has started.
   await openSection("Sites");
-  await expect(siteItem(stats.name).getByText("Ready", { exact: true })).toBeVisible({
+  await expect(siteItem(stats.name).getByText("Closed to visitors")).toBeVisible({
     timeout: 90_000,
   });
-  await expect(siteItem(stats.name).getByText("Closed to visitors")).toBeVisible();
   await openSection("Apps");
   const address = await closedSiteAddress(
     catalogue.getByRole("button", { name: `Open and set up: ${stats.name}` }),
@@ -2626,12 +2707,12 @@ test("installs WordPress from the catalogue, and gives another up", async () => 
     await expect(form.getByLabel("Administrator's user name")).toHaveValue("ada");
     await form.getByRole("button", { name: "Install WordPress" }).click();
     await openSection("Sites");
-    await expect(siteItem(name).getByText("Installing WordPress", { exact: true })).toBeVisible();
+    await expect(siteItem(name).getByText("Being set up", { exact: true })).toBeVisible();
   };
 
   // Given up half-way: its database goes with its site.
   await begin("draft", "");
-  await siteItem("draft").getByRole("button", { name: "Remove draft" }).click();
+  await removeSite(page, "draft");
   await expect(siteItem("draft")).toHaveCount(0);
   if (canCheckSystem) {
     await expect(() =>
@@ -2658,13 +2739,14 @@ test("installs WordPress from the catalogue, and gives another up", async () => 
 test("signs in to WordPress from the panel, once", async () => {
   test.skip(phpSite.state !== "Ready", "PHP sites do not run here");
   test.setTimeout(5 * 60_000);
-  await openProject("Sites");
-  const card = wordPress();
-  await expect(card.getByRole("heading", { name: /^WordPress \d/ })).toBeVisible({
-    timeout: 90_000,
-  });
+  await goToProject(page, account);
+  await openSite(page, press.name);
+  await expect(
+    wordPress().getByRole("heading", { name: /^(WordPress \d|An update is|\d+ updates are)/ }),
+  ).toBeVisible({ timeout: 90_000 });
+  await expectAccessible(page, "a site with WordPress");
   const address = await addressOfTab(
-    card.getByRole("button", { name: new RegExp(`^Sign in( as \\S+)? to ${press.name}$`) }),
+    intoWordPress(),
     press.domain,
     /^https:\/\/[a-z.]+\/\.innkeeper\/login#[A-Za-z0-9_-]{43}$/,
   );
@@ -2691,7 +2773,8 @@ test("moves WordPress, updates it, and puts it back", async () => {
   test.setTimeout(15 * 60_000);
   const check = (action: string) => systemCheck(action, account, uid, press.name, press.domain);
   check("wordpress-age");
-  await openProject("Sites");
+  await goToProject(page, account);
+  await openSite(page, press.name);
   const card = wordPress();
   await expect(card.getByText("WordPress lives at https://old.innkeeper.test")).toBeVisible({
     timeout: 90_000,
@@ -2703,11 +2786,10 @@ test("moves WordPress, updates it, and puts it back", async () => {
   check("wordpress-moved");
 
   // From the version of before to the newest, and back.
-  const update = card.getByRole("button", { name: new RegExp(`^Update .* of ${press.name}$`) });
-  await expect(card.getByRole("heading", { name: "WordPress 7.1", exact: true })).toBeVisible({
-    timeout: 60_000,
-  });
-  await expect(card.getByRole("checkbox", { name: "Classic Editor (plugin)" })).toBeChecked();
+  const update = card.getByRole("button", { name: new RegExp(`^Update( .*)? of ${press.name}$`) });
+  const updates = card.getByRole("list", { name: `Updates of ${press.name}` });
+  await expect(card.getByText(/^It is WordPress 7\.1\. /)).toBeVisible({ timeout: 60_000 });
+  await expect(updates).toContainText("Classic Editor (plugin)");
   await update.click();
   await expect(card.getByText("The update is done, and the site works.")).toBeVisible({
     timeout: 5 * 60_000,
@@ -2722,9 +2804,7 @@ test("moves WordPress, updates it, and puts it back", async () => {
 
   // An update that breaks the site goes back by itself.
   check("wordpress-trap");
-  await expect(card.getByRole("checkbox", { name: "WordPress", exact: true })).toBeChecked({
-    timeout: 60_000,
-  });
+  await expect(updates.getByText("WordPress", { exact: true })).toBeVisible({ timeout: 60_000 });
   await update.click();
   await expect(card.getByText("The update broke the site, so it is back as it was")).toBeVisible({
     timeout: 5 * 60_000,
@@ -2737,11 +2817,11 @@ test("keeps WordPress's pages for the next visitors", async () => {
   test.skip(phpSite.state !== "Ready", "PHP sites do not run here");
   test.setTimeout(8 * 60_000);
   const other = canCheckSystem ? await ensureAccount(victim.account) : "";
-  await openProject("Sites");
-  const item = siteItem(press.name);
-  const time = item.getByLabel(`Keep pages of ${press.name} for the next visitors`);
-  const save = item.getByRole("button", { name: `Save the page cache of ${press.name}` });
-  const empty = item.getByRole("button", { name: `Empty the cache of ${press.name}` });
+  await goToProject(page, account);
+  await openSite(page, press.name, "Fast pages");
+  const time = page.getByLabel(`Keep pages of ${press.name} for the next visitors`);
+  const save = page.getByRole("button", { name: `Save the page cache of ${press.name}` });
+  const empty = page.getByRole("button", { name: `Empty the cache of ${press.name}` });
   await expect(time).toHaveValue("0");
   await expect(empty).toHaveCount(0);
   await time.selectOption({ label: "For 10 seconds" });
@@ -2753,7 +2833,7 @@ test("keeps WordPress's pages for the next visitors", async () => {
     systemCheck("page-cache", ...cached);
   }
   await empty.click();
-  await expect(item.getByText("The cache is empty.", { exact: false })).toBeVisible();
+  await expect(page.getByText("The cache is empty.", { exact: false })).toBeVisible();
   await time.selectOption({ label: "Off" });
   await save.click();
   await expect(empty).toHaveCount(0);
@@ -2766,10 +2846,8 @@ test("follows a site's rules, and refuses what looks like an attack", async () =
   const check = (action: string, ...more: string[]) => {
     if (canCheckSystem) systemCheck(action, account, uid, press.name, press.domain, ...more);
   };
-  await openProject("Sites");
-  await page.getByRole("button", { name: `Rules of ${press.name}` }).click();
-  await expect(page.getByRole("heading", { name: `Rules of ${press.name}` })).toBeVisible();
-  // Where paths lead.
+  await goToProject(page, account);
+  await openSite(page, press.name, "Where old addresses lead");
   await page.getByRole("button", { name: "Paste a list" }).click();
   const pasted = page.getByRole("form", { name: "A list of paths" });
   await pasted
@@ -2778,7 +2856,7 @@ test("follows a site's rules, and refuses what looks like an attack", async () =
   await pasted.getByRole("button", { name: "Add these" }).click();
   const paths = page.getByRole("list", { name: `Paths of ${press.name} that lead elsewhere` });
   await expect(paths.getByRole("listitem")).toHaveCount(2);
-  // Who may come in.
+  await openSite(page, press.name, "Who may come in");
   const guard = { user: "gate", password: `s3cret-${Date.now()}` };
   await page.getByRole("button", { name: "Add a rule" }).click();
   const rule = page.getByRole("form", { name: "New rule" });
@@ -2793,11 +2871,13 @@ test("follows a site's rules, and refuses what looks like an attack", async () =
   await rule.getByLabel("Addresses").fill("203.0.113.0/24");
   await rule.getByRole("button", { name: "Add the rule" }).click();
   await expect(rule).toHaveCount(0);
+  await openSite(page, press.name, "Pages for errors, and headers");
   await page.getByRole("button", { name: "Make browsers more careful" }).click();
   await expect(page.getByText("X-Content-Type-Options: nosniff")).toBeVisible();
   check("rules-visits", guard.user, guard.password);
 
   // The filter first only tells, and then refuses.
+  await openSite(page, press.name, "Filter for attacks");
   const filter = page.getByLabel("What looks like an attack");
   await filter.selectOption({ label: "Only tell" });
   const attacks = page.getByRole("list", { name: `Attacks on ${press.name}` });
@@ -2816,9 +2896,9 @@ test("follows a site's rules, and refuses what looks like an attack", async () =
   check("rules-refused", site.domain);
 
   // Whoever writes in the WordPress is refused nothing.
-  await page.getByRole("button", { name: "All sites" }).click();
+  await openSite(page, press.name);
   const signIn = await addressOfTab(
-    wordPress().getByRole("button", { name: new RegExp(`^Sign in( as \\S+)? to ${press.name}$`) }),
+    intoWordPress(),
     press.domain,
     /^https:\/\/[a-z.]+\/\.innkeeper\/login#[A-Za-z0-9_-]{43}$/,
   );
@@ -2866,7 +2946,7 @@ test("follows a site's rules, and refuses what looks like an attack", async () =
   });
 
   // What was no attack is let in from then on.
-  await page.getByRole("button", { name: `Rules of ${press.name}` }).click();
+  await openSite(page, press.name, "Filter for attacks");
   if (canCheckSystem) {
     await expect(attacks.getByText("Refused", { exact: true }).first()).toBeVisible();
     await attacks.getByRole("button", { name: "GET / was no attack" }).last().click();
@@ -2875,33 +2955,39 @@ test("follows a site's rules, and refuses what looks like an attack", async () =
   }
 
   // Taken away, nothing is left.
-  for (const [button, list] of [
-    [/^Remove \/(old|go)/, paths],
-    [/^Remove the rule for/, page.getByRole("list", { name: `Who may come in to ${press.name}` })],
+  for (const [about, button, list] of [
+    ["Where old addresses lead", /^Remove \/(old|go)/, paths],
     [
+      "Who may come in",
+      /^Remove the rule for/,
+      page.getByRole("list", { name: `Who may come in to ${press.name}` }),
+    ],
+    [
+      "Pages for errors, and headers",
       /^Remove X-|^Remove Strict|^Remove Referrer/,
       page.getByRole("list", { name: `Headers of ${press.name}` }),
     ],
   ] as const) {
+    await openSite(page, press.name, about);
+    await expect(list).toBeVisible();
     while ((await list.count()) > 0) {
       const left = await list.getByRole("listitem").count();
       await list.getByRole("button", { name: button }).first().click();
       await expect(list.getByRole("listitem")).toHaveCount(left - 1);
     }
   }
+  await openSite(page, press.name, "Filter for attacks");
   await filter.selectOption({ label: "Off" });
   await expect(attacks).toHaveCount(0);
   check("rules-off");
 
   // A static site has a page of its own for what is not there.
-  await page.getByRole("button", { name: "All sites" }).click();
-  await page.getByRole("button", { name: `Rules of ${site.name}` }).click();
+  await openSite(page, site.name, "Pages for errors, and headers");
   await page.getByLabel("Not found").fill("/404.html");
   await page.getByRole("button", { name: "Save the pages" }).click();
   await expect(page.getByText("Saved.")).toBeVisible();
   if (canCheckSystem)
     systemCheck("rules-page", account, uid, site.name, site.domain, "Not in this garden");
-  await page.getByRole("button", { name: "All sites" }).click();
 });
 
 test("finds what an intruder left in a WordPress, and sets it aside", async () => {
@@ -3403,8 +3489,7 @@ test("gives sites their DNS records, and one certificate for all names below", a
   await create.getByLabel("Site name").fill(moved.site);
   await create.getByLabel("Domain", { exact: true }).fill(moved.domain);
   await create.getByRole("button", { name: "Create site" }).click();
-  const item = siteItem(moved.site);
-  await expect(item.getByText("Ready", { exact: true })).toBeVisible({ timeout: 90_000 });
+  await expect(siteItem(moved.site).getByText(works)).toBeVisible({ timeout: 90_000 });
   // Both names have records from the old provider, which stay until somebody says so.
   await openSection("Domains");
   const records = card("Records");
@@ -3419,10 +3504,10 @@ test("gives sites their DNS records, and one certificate for all names below", a
   systemCheck("dns-answers", account, uid, moved.domain, "A", "192.0.2.10");
   systemCheck("dns-certificate", account, uid, moved.domain, moved.domain, "This site is ready");
 
-  await openSection("Sites");
-  await item.getByLabel(`Add a domain to ${moved.site}`).fill("*.moved.iktest");
-  await item.getByRole("button", { name: "Add domain" }).click();
-  const domains = item.getByRole("list", { name: `Domains of ${moved.site}` });
+  await openSite(page, moved.site, "Address");
+  await page.getByLabel(`Add a domain to ${moved.site}`).fill("*.moved.iktest");
+  await page.getByRole("button", { name: "Add domain" }).click();
+  const domains = page.getByRole("list", { name: `Domains of ${moved.site}` });
   await expect(domains.getByText("*.moved.iktest", { exact: true })).toBeVisible();
   systemCheck("dns-answers", account, uid, "any.moved.iktest", "A", "192.0.2.10");
   systemCheck(
@@ -3970,7 +4055,7 @@ test("brings an account of cPanel here, which goes live when somebody says so", 
   await goLive();
   await page.getByRole("link", { name: `Open the project ${arriving.name}` }).click();
   await openSection("Sites");
-  await expect(siteItem("carla-iktest").getByText("Ready", { exact: true })).toBeVisible({
+  await expect(siteItem("carla-iktest").getByText(works)).toBeVisible({
     timeout: 2 * 60_000,
   });
   systemCheck("move-live", arriving.name, arriving.uid, arriving.domain);
@@ -4162,7 +4247,7 @@ test("lets a customer bring their own site from their old host", async ({ browse
 
   const berta = await accept(browser, invitation, owner);
   await goToProject(berta, project);
-  await berta.getByRole("link", { name: "Bring your site here" }).click();
+  await berta.getByRole("link", { name: /^I have a site elsewhere/ }).click();
   await expect(berta.getByText("Have cPanel make a full backup.")).toBeVisible();
   await expectAccessible(berta, "bringing one's own site");
   const choose = () => berta.getByLabel("Your backup").setInputFiles(file);
@@ -4429,24 +4514,25 @@ test("brings the accounts of a running server here, and switches them over", asy
 test("puts a site and a domain back that somebody removed", async () => {
   test.skip(!canCheckSystem || siteState !== "Ready", "IK_SYSTEM_CHECK is not set, or no edge");
   test.setTimeout(8 * 60_000);
-  await openProject("Sites");
+  await goToProject(page, account);
   const item = siteItem(moved.site);
-  const domains = await item.getByRole("list", { name: `Domains of ${moved.site}` }).textContent();
-  const removeSite = async () => {
-    await item.getByRole("button", { name: `Remove ${moved.site}`, exact: true }).click();
+  const domains = page.getByRole("list", { name: `Domains of ${moved.site}` });
+  await openSite(page, moved.site, "Address");
+  const had = (await domains.textContent()) ?? "";
+  const removeIt = async () => {
+    await removeSite(page, moved.site);
     await expect(item).toHaveCount(0);
   };
-  await removeSite();
+  await removeIt();
   await page.getByRole("button", { name: `Put ${moved.site} back`, exact: true }).click();
-  await expect(item.getByText("Ready", { exact: true })).toBeVisible({ timeout: 90_000 });
-  await expect(item.getByRole("list", { name: `Domains of ${moved.site}` })).toHaveText(
-    domains ?? "",
-  );
+  await expect(item.getByText(works)).toBeVisible({ timeout: 90_000 });
+  await openSite(page, moved.site, "Address");
+  await expect(domains).toHaveText(had);
   systemCheck(
     "dns-certificate",
     ...[account, uid, `any.${moved.domain}`, `*.${moved.domain}`, "This site is ready"],
   );
-  await removeSite();
+  await removeIt();
 
   // Without the domain, nobody finds it here, and nothing listens for it.
   await openSection("Domains");
@@ -4808,6 +4894,8 @@ test("downloads parts of the backup", async () => {
     .getByRole("list", { name: "Backups" })
     .getByRole("listitem")
     .filter({ hasText: "By hand" });
+  // There is one at least. Before the list has come, there would be none to count.
+  await expect(byHand.first()).toBeVisible();
   const before = await byHand.count();
   await backups.getByRole("button", { name: "Back up now" }).click();
   await expect(byHand).toHaveCount(before + 1, { timeout: 60_000 });
@@ -5035,18 +5123,17 @@ test("suspends what is not paid for, lets it go on with the payment, and ends it
   await danny.goto("/panel");
   await danny.getByLabel("Name", { exact: true }).fill(project);
   await danny.getByRole("button", { name: "Create project" }).click();
-  await expect(danny.getByText("Ready", { exact: true }).first()).toBeVisible({ timeout: 90_000 });
-  const about = (await danny.getByText(/\(UID \d+\)/).textContent()) ?? "";
-  const theirs = /UID (\d+)/.exec(about)?.[1] ?? "none";
+  await expect(danny.getByText("Your place is ready.")).toBeVisible({ timeout: 90_000 });
+  const { uid: theirs } = await userOf(danny);
   await showSection(danny, "Sites");
   const form = danny.getByRole("form", { name: "New site" });
   await form.getByLabel("Site name").fill(first.site);
   await form.getByLabel("Domain", { exact: true }).fill(first.domain);
   await form.getByLabel("Also www., redirecting to the domain").uncheck();
   await form.getByRole("button", { name: "Create site" }).click();
-  await expect(
-    danny.getByRole("list", { name: "Sites" }).getByText("Ready", { exact: true }),
-  ).toBeVisible({ timeout: 2 * 60_000 });
+  await expect(danny.getByRole("list", { name: "Sites" }).getByText(isThere)).toBeVisible({
+    timeout: 2 * 60_000,
+  });
   await theStaffKnowWhose(danny, project, first.domain);
   systemCheck("late-runs", project, theirs, first.domain, "60");
   await showSection(danny, "Backups");
@@ -5276,6 +5363,10 @@ test("sells hosting to a stranger, who has a site at once, orders more, and with
     await tilda.goto("/panel");
     await second.click({ timeout: 2_000 });
     await showSection(tilda, "Sites");
+    await tilda
+      .getByRole("link", { name: /^Look at it: / })
+      .first()
+      .click({ timeout: 2_000 });
     await expect(asks).toBeVisible({ timeout: 2_000 });
   }).toPass({ timeout: 90_000 });
   systemCheck("shop-waits", account, uid, buyer.second);
@@ -5823,13 +5914,13 @@ test("runs what somebody sells in WHMCS, and lets its client in with a click", a
   const client = await stranger(browser);
   const link = click();
   await client.goto(link);
-  await expect(client.getByRole("heading", { name: project, level: 1 })).toBeVisible();
+  await expect(openedProject(client, project)).toBeVisible();
   await expect(client.getByText("You came here from WHMCS")).toBeVisible();
   await expectAccessible(client, "the panel for somebody who came from WHMCS");
   await showSection(client, "Sites");
   await theStaffKnowWhose(client, project, shoes.domain);
   await goToOnlyProject(client);
-  await expect(client.getByRole("heading", { name: project, level: 1 })).toBeVisible();
+  await expect(openedProject(client, project)).toBeVisible();
   await client.goto("/console");
   await expect(client).toHaveURL(/\/panel\/projects\//);
 
@@ -5842,7 +5933,7 @@ test("runs what somebody sells in WHMCS, and lets its client in with a click", a
   await client.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(client).toHaveURL(/\/sign-in/);
   await client.getByRole("button", { name: "Sign in with a passkey" }).click();
-  await expect(client.getByRole("heading", { name: project, level: 1 })).toBeVisible();
+  await expect(openedProject(client, project)).toBeVisible();
   await client.goto("/");
   await client.goto(link);
   await expect(client.getByText("This link does not work any more")).toBeVisible();
@@ -5880,7 +5971,7 @@ test("runs what somebody sells in WHMCS, and lets its client in with a click", a
   // When the program is stopped, whomever it let in is out, and whoever has a passkey is not.
   const again = await stranger(browser);
   await again.goto(click());
-  await expect(again.getByRole("heading", { name: project, level: 1 })).toBeVisible();
+  await expect(openedProject(again, project)).toBeVisible();
   await page.goto("/console/programs");
   await page.getByRole("button", { name: "Stop it: WHMCS" }).click();
   await expect(page.getByRole("button", { name: "Let it go on: WHMCS" })).toBeVisible();
@@ -5888,7 +5979,7 @@ test("runs what somebody sells in WHMCS, and lets its client in with a click", a
   await expect(again).toHaveURL(/\/sign-in/);
   await again.context().close();
   await goToOnlyProject(client);
-  await expect(client.getByRole("heading", { name: project, level: 1 })).toBeVisible();
+  await expect(openedProject(client, project)).toBeVisible();
   await page.getByRole("button", { name: "Let it go on: WHMCS" }).click();
   await confirmIfAsked(
     () =>
@@ -6678,7 +6769,7 @@ test("removes the project after a last backup, and puts it back as it was", asyn
   await expect(put.first()).toContainText("the whole project");
   await expect(put.first().getByText("Done", { exact: true })).toBeVisible();
   await openSection("Sites");
-  await expect(siteItem(press.name).getByText("Ready", { exact: true }).first()).toBeVisible({
+  await expect(siteItem(press.name).getByText(works)).toBeVisible({
     timeout: 60_000,
   });
   await openSection("Apps");

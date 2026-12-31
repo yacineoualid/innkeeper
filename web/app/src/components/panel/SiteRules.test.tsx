@@ -16,7 +16,7 @@ import {
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { expectAccessible, renderWithApi } from "../test-utils.tsx";
-import { SiteRulesPage } from "./SiteRules.tsx";
+import { SiteRulesPart } from "./SiteRules.tsx";
 
 const blog = create(SiteSchema, {
   id: "s1",
@@ -57,7 +57,11 @@ const some = create(SiteRulesSchema, {
 it("shows the rules, and lets those who cannot manage change nothing", async () => {
   const { transport } = api(some);
   const { container } = renderWithApi(
-    <SiteRulesPage site={blog} canManage={false} onBack={() => {}} />,
+    <>
+      <SiteRulesPart of="redirects" site={blog} canManage={false} />
+      <SiteRulesPart of="visitors" site={blog} canManage={false} />
+      <SiteRulesPart of="answers" site={blog} canManage={false} />
+    </>,
     transport,
   );
   const paths = await screen.findByRole("list", { name: "Paths of blog that lead elsewhere" });
@@ -73,7 +77,7 @@ it("shows the rules, and lets those who cannot manage change nothing", async () 
 
 it("adds paths, one by one and as a list", async () => {
   const { transport, asked } = api(some);
-  renderWithApi(<SiteRulesPage site={blog} canManage onBack={() => {}} />, transport);
+  renderWithApi(<SiteRulesPart of="redirects" site={blog} canManage />, transport);
   fireEvent.click(await screen.findByRole("button", { name: "Add a path" }));
   const form = screen.getByRole("form", { name: "New path" });
   fireEvent.click(within(form).getByRole("button", { name: "Add the path" }));
@@ -112,7 +116,7 @@ it("adds paths, one by one and as a list", async () => {
 it("asks for a password, and keeps those that there are", async () => {
   const { transport, asked } = api(some);
   const { container } = renderWithApi(
-    <SiteRulesPage site={blog} canManage onBack={() => {}} />,
+    <SiteRulesPart of="visitors" site={blog} canManage />,
     transport,
   );
   fireEvent.click(await screen.findByRole("button", { name: "Change the rule for /private" }));
@@ -135,7 +139,7 @@ it("asks for a password, and keeps those that there are", async () => {
 
 it("adds a rule for addresses", async () => {
   const { transport, asked } = api(create(SiteRulesSchema));
-  renderWithApi(<SiteRulesPage site={blog} canManage onBack={() => {}} />, transport);
+  renderWithApi(<SiteRulesPart of="visitors" site={blog} canManage />, transport);
   fireEvent.click(await screen.findByRole("button", { name: "Add a rule" }));
   const form = screen.getByRole("form", { name: "New rule" });
   fireEvent.change(within(form).getByLabelText("Path"), { target: { value: "/admin" } });
@@ -160,7 +164,7 @@ it("adds a rule for addresses", async () => {
 it("sets headers and pages, and shows why the server refuses", async () => {
   const ok = api(create(SiteRulesSchema));
   const { unmount } = renderWithApi(
-    <SiteRulesPage site={blog} canManage onBack={() => {}} />,
+    <SiteRulesPart of="answers" site={blog} canManage />,
     ok.transport,
   );
   fireEvent.click(await screen.findByRole("button", { name: "Make browsers more careful" }));
@@ -176,7 +180,7 @@ it("sets headers and pages, and shows why the server refuses", async () => {
     some,
     new ConnectError("the header Set-Cookie belongs to the server", Code.InvalidArgument),
   );
-  renderWithApi(<SiteRulesPage site={blog} canManage onBack={() => {}} />, no.transport);
+  renderWithApi(<SiteRulesPart of="answers" site={blog} canManage />, no.transport);
   fireEvent.change(await screen.findByLabelText("Header"), { target: { value: "Set-Cookie" } });
   fireEvent.click(screen.getByRole("button", { name: "Set the header" }));
   expect(await screen.findByText(/belongs to the server/)).toBeInTheDocument();

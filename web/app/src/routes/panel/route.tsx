@@ -101,8 +101,9 @@ function WhichProject({ slim, here, all }: { slim: boolean; here: Account; all: 
       places={all.map(place)}
       onChoose={(id) =>
         void navigate({
-          to: "/panel/projects/$projectId/{-$section}",
-          params: { projectId: id },
+          to: "/panel/projects/$projectId/{-$section}/{-$item}/{-$part}",
+          // The same section there. A site of this one is none of that one's.
+          params: { projectId: id, item: undefined, part: undefined },
         })
       }
       more={

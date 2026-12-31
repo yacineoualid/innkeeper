@@ -243,7 +243,7 @@ function Helps({
         ) : (
           can(me, Permission.HostingRead) && (
             <Link
-              to="/panel/projects/$projectId/{-$section}"
+              to="/panel/projects/$projectId/{-$section}/{-$item}/{-$part}"
               params={sectionParams(most.accountId, "files")}
               className={button}
             >
@@ -331,7 +331,7 @@ export function DiskForecast({ nodeId, path: mount }: { nodeId: string; path: st
               <li key={p.accountId} className="flex items-center gap-x-6 py-3">
                 <div className="min-w-0 flex-1">
                   <Link
-                    to="/panel/projects/$projectId/{-$section}"
+                    to="/panel/projects/$projectId/{-$section}/{-$item}/{-$part}"
                     params={sectionParams(p.accountId, "files")}
                     className="font-semibold break-all underline-offset-4 hover:underline"
                   >

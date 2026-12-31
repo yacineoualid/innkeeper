@@ -20,15 +20,27 @@ export async function goToOnlyProject(page: Page) {
   await expect(page).toHaveURL(/\/panel\/projects\/[\w-]+$/);
 }
 
+/** What says which project is open: the staff have it above the page, and customers in the menu. */
+export function openedProject(page: Page, name: string): Locator {
+  return page
+    .getByRole("heading", { name, level: 1, exact: true })
+    .or(page.getByRole("group", { name: "Where you are" }).getByText(name, { exact: true }))
+    .or(page.getByRole("button", { name: new RegExp(`^${name}\\b.*Go to another one$`) }))
+    .first();
+}
+
 /** Opens a project from the first page of the panel. Whoever has only that one is led to it. */
 export async function goToProject(page: Page, name: string) {
-  const there = page.getByRole("heading", { name, level: 1, exact: true });
+  const there = openedProject(page, name);
   const link = page
     .getByRole("list", { name: /^Projects/ })
     .getByRole("link", { name, exact: true });
   await page.goto("/panel");
-  await expect(there.or(link)).toBeVisible();
-  if (await link.isVisible()) await link.click();
+  // The menu names the project that was open last, also beside the list. So the address says where one is.
+  const led = /\/panel\/projects\/[\w-]+$/;
+  await expect.poll(async () => led.test(page.url()) || (await link.isVisible())).toBe(true);
+  if (!led.test(page.url())) await link.click();
+  await expect(page).toHaveURL(led);
   await expect(there).toBeVisible();
 }
 
@@ -57,6 +69,74 @@ export async function openSection(page: Page, section: Section) {
     await link.click();
     await expect(link).toHaveAttribute("aria-current", "page");
   }
+}
+
+/** What a site says once it is there: that it is up, if its server has asked it already. */
+export const works = /^(Ready|Up)$/;
+
+/** The same for a customer's site, whose domain somebody may have to show to be theirs first. */
+export const isThere = /^(Ready|Up|Waits for you)$/;
+
+/** The pages about a site, and what on its first one leads to each. */
+const sitePages = {
+  Address: null,
+  "What it runs": null,
+  "Who may come in": null,
+  "Where old addresses lead": null,
+  "Filter for attacks": null,
+  "Pages for errors, and headers": null,
+  "Parts that an app answers": null,
+  "Who looks after it": null,
+  "Fast pages": "How it works",
+  Requests: "All requests, and how fast they were answered",
+  Logs: "Read its logs",
+};
+
+/** Opens a site from the list of the open project, and there one of the pages about it. */
+export async function openSite(page: Page, name: string, about?: keyof typeof sitePages) {
+  const title = page.getByRole("heading", { level: 1 });
+  await openSection(page, "Sites");
+  await page
+    .getByRole("list", { name: "Sites", exact: true })
+    .getByRole("heading", { name, exact: true })
+    .getByRole("link")
+    .click();
+  await expect(title).toHaveText(name);
+  if (!about) return;
+  const by = sitePages[about];
+  await (by
+    ? page.getByRole("link", { name: by, exact: true })
+    : page
+        .getByRole("list", { name: "Settings" })
+        .getByRole("link", { name: new RegExp(`^${about} `) })
+  ).click();
+  await expect(title).toHaveText(about);
+}
+
+/** Removes a site, whose page then gives way to the list. */
+export async function removeSite(page: Page, name: string) {
+  await openSite(page, name);
+  await page.getByRole("button", { name: "Remove the site…" }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: `Remove ${name}` })
+    .click();
+  await expect(page.getByRole("form", { name: "New site" })).toBeVisible();
+}
+
+/** Opens the page about what the open project may use, and what it does. */
+export async function openPlan(page: Page) {
+  await openSection(page, "Overview");
+  await page.getByRole("link", { name: "All about your plan and its use" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Plan and use");
+}
+
+/** The open project's name and its user on the server. */
+export async function userOf(page: Page): Promise<{ project: string; uid: string }> {
+  await openPlan(page);
+  const text = (await page.getByText(/ \(UID \d+\)/).textContent()) ?? "";
+  const [, project = "none", uid = "0"] = /(\S+) \(UID (\d+)\)/.exec(text) ?? [];
+  return { project, uid };
 }
 
 /** A card of a page, by its title. */

@@ -70,6 +70,8 @@ export interface Theme {
   "chart-1": string;
   "chart-2": string;
   "chart-3": string;
+  /** Columns that are over, beside the one that goes on: a table has the same numbers, so they may be faint. */
+  "chart-quiet": string;
 }
 
 export type Role = keyof Theme;
@@ -113,6 +115,7 @@ export const light: Theme = {
   "chart-1": blue[600],
   "chart-2": lamplight[500],
   "chart-3": claret[700],
+  "chart-quiet": "#CDB3B7",
 };
 
 export const dark: Theme = {
@@ -156,6 +159,7 @@ export const dark: Theme = {
   "chart-1": blue[500],
   "chart-2": lamplight[500],
   "chart-3": "#CB5566",
+  "chart-quiet": "#6E4A4F",
 };
 
 export const fonts = {

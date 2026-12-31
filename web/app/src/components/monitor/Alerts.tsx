@@ -56,7 +56,7 @@ function AlertList({ label, alerts }: { label: string; alerts: Alert[] }) {
           <div className="flex flex-wrap items-center gap-2">
             {a.accountId ? (
               <Link
-                to="/panel/projects/$projectId/{-$section}"
+                to="/panel/projects/$projectId/{-$section}/{-$item}/{-$part}"
                 params={sectionParams(a.accountId, a.siteId ? "sites" : "overview")}
                 className="font-medium break-all underline-offset-4 hover:underline"
               >
@@ -115,7 +115,7 @@ export function AlertNotices({
             "Uploads, sign-ins and updates fail, and programs say “Disk quota exceeded” or “No space left on device”. "}
           Delete what is not needed, such as old logs, archives and copies in{" "}
           <Link
-            to="/panel/projects/$projectId/{-$section}"
+            to="/panel/projects/$projectId/{-$section}/{-$item}/{-$part}"
             params={sectionParams(accountId, "files")}
             className="underline underline-offset-4"
           >

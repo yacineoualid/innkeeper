@@ -1,7 +1,7 @@
 # Sign in to WordPress, also without the password
 Subject: sites
 
-In the panel, open the project, then **Sites**. At a site with WordPress, **Sign in** opens the dashboard in a new tab. You need no password. If there are several administrators, choose which one you are first.
+In the panel, **Edit in WordPress** stands beside your site, already on the first page. It opens the dashboard in a new tab. You need no password. If there are several administrators, you are the one with your name. To be another one, open the site, and choose there.
 
 So you also get back in if you have lost the password. Set a new one in the dashboard under *Users*, *Profile*.
 

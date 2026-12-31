@@ -18,7 +18,7 @@ DELETE FROM needs_put_away WHERE user_id = @user_id AND until <= @now::timestamp
 -- name: AlertsThatNeed :many
 -- What is wrong now: for the host about servers and all projects, for a reseller about their customers'
 -- projects, and for a customer about some. customers says that a project is a customer's.
-SELECT a.id, a.kind, a.subject, a.grave, a.summary, a.began_at, a.node_id, n.name AS server, a.site_id, p.id AS account_id, COALESCE(p.name, '')::text AS project,
+SELECT a.id, a.kind, a.subject, a.grave, a.summary, a.began_at, a.node_id, n.name AS server, a.site_id, COALESCE(s.name, '')::text AS site, p.id AS account_id, COALESCE(p.name, '')::text AS project,
     a.staff, (p.customer_id IS NOT NULL)::boolean AS customers
 FROM alerts a
 JOIN nodes n ON n.id = a.node_id
@@ -142,7 +142,7 @@ ORDER BY a.name;
 
 -- name: ClaimsThatNeed :many
 -- Domains of sites under which nothing is shown until somebody has shown whose they are (ADR-0052).
-SELECT c.name, c.entered_at, s.account_id FROM domain_claims c JOIN hosting_accounts a ON a.customer_id = c.customer_id
+SELECT c.name, c.entered_at, s.account_id, min(s.name)::text AS site FROM domain_claims c JOIN hosting_accounts a ON a.customer_id = c.customer_id
 JOIN sites s ON s.account_id = a.id AND s.removed_at IS NULL
 WHERE c.state = 'waits' AND a.id = ANY (@projects::uuid[]) AND EXISTS (
     SELECT 1 FROM site_domains d WHERE d.site_id = s.id AND (d.name = c.name OR right(d.name, length(c.name) + 1) = '.' || c.name))
@@ -191,5 +191,5 @@ WHERE t.state = 'answered' AND EXISTS (SELECT 1 FROM ticket_readers r WHERE r.ti
 
 -- name: NewSitesWithoutCertificate :many
 -- Names of sites that are not old, for whoever looks where they lead.
-SELECT d.name, s.account_id, a.node_id, d.created_at FROM site_domains d JOIN sites s ON s.id = d.site_id JOIN hosting_accounts a ON a.id = s.account_id
+SELECT d.name, s.account_id, s.name AS site, a.node_id, d.created_at FROM site_domains d JOIN sites s ON s.id = d.site_id JOIN hosting_accounts a ON a.id = s.account_id
 WHERE s.removed_at IS NULL AND d.is_primary AND a.id = ANY (@projects::uuid[]) AND d.created_at BETWEEN @since::timestamptz AND @before::timestamptz ORDER BY d.created_at DESC, d.name LIMIT 20;

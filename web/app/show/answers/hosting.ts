@@ -25,9 +25,12 @@ import {
   MailState,
   MailUse,
   MonitorService,
+  PageViewSpan,
   PlanService,
   type Site,
+  SiteFilterMode,
   SiteKind,
+  SitePicture,
   SiteSchema,
   SiteService,
   SiteState,
@@ -53,11 +56,14 @@ import {
   wave,
 } from "../house.ts";
 import { type Made, made } from "../transport.ts";
-import { visitor } from "../visitor.ts";
+import { asCustomer, visitor } from "../visitor.ts";
 import { owner, staff } from "./people.ts";
 
 /** Whose projects the visitor sees. */
-const mine = () => (visitor() === "jonas" ? customers : customers.slice(0, 1));
+const mine = () => {
+  const c = asCustomer();
+  return c ? [c] : customers;
+};
 
 const account = (c: CustomerOfHouse) => {
   const plan = planOf(c.plan);
@@ -96,7 +102,16 @@ const account = (c: CustomerOfHouse) => {
 const site = (
   c: CustomerOfHouse,
   name: string,
-  { domain = `${c.id}.example`, days = c.days }: { domain?: string; days?: number } = {},
+  {
+    domain = `${c.id}.example`,
+    days = c.days,
+    color = "#9F1D35",
+    picture = SitePicture.LETTER,
+    ...more
+  }: { domain?: string; days?: number } & Pick<
+    MessageInitShape<typeof SiteSchema>,
+    "color" | "picture" | "locked" | "wordpress" | "kind"
+  > = {},
 ): Site =>
   create(SiteSchema, {
     id: `${c.project}-${name}`,
@@ -124,7 +139,41 @@ const site = (
     phpVersion: "8.4",
     phpSettings: { memoryLimitMib: 256, uploadMaxMib: 64, maxExecutionSeconds: 60 },
     cacheSeconds: 60,
+    wordpress: true,
+    color,
+    picture,
+    ...more,
   });
+
+/** How often somebody opened a page of the site with that number, in so many steps of days. */
+const viewsIn = (site: number, steps: number, days: number) =>
+  Array.from({ length: steps }, (_, i) =>
+    Math.round((days * wave(i + site * 2, 118, 60)) / (1 + site * 0.9)),
+  );
+
+/** The day with which a step begins that is so many steps back. */
+function firstDay(back: number, days: number): string {
+  const now = new Date();
+  const at =
+    days === 30
+      ? Date.UTC(now.getFullYear(), now.getMonth() - back, 1)
+      : Date.UTC(now.getFullYear(), now.getMonth(), now.getDate() - back * days);
+  return new Date(at).toISOString().slice(0, 10);
+}
+
+/** Changes one that is there. */
+function change(id: string, now: Partial<Site>) {
+  for (const [project, all] of sites) {
+    sites.set(
+      project,
+      all.map((s) => (s.id === id ? { ...s, ...now } : s)),
+    );
+  }
+  return {};
+}
+
+/** How many nights a project is there. */
+const ageOf = (project: string) => customers.find((c) => c.project === project)?.days ?? 0;
 
 /** Puts another one there. */
 function add(projectId: string, name: string, domain: string) {
@@ -135,16 +184,49 @@ function add(projectId: string, name: string, domain: string) {
   return next;
 }
 
+/** The sites that do not work. */
+const down = new Set(["cafe-lumen-website", "studio-kern-vogel-fotografie"]);
+
 const sites = new Map<string, Site[]>(
   customers.map((c, i) => [
     c.project,
     i === 0
-      ? [site(c, "shop"), site(c, "journal", { domain: `journal.${c.id}.example` })]
+      ? [
+          site(c, "shop", { color: "#B4304A", picture: SitePicture.PAGE }),
+          site(c, "journal", {
+            domain: `journal.${c.id}.example`,
+            color: "#2F6B4F",
+            picture: SitePicture.PAGE,
+          }),
+        ]
       : c.id === "atelier-nova"
         ? []
-        : [site(c, "website")],
+        : c.id === "studio-kern"
+          ? clientsOf(c)
+          : [
+              site(c, "website", {
+                picture: down.has(`${c.project}-website`) ? SitePicture.DOOR : SitePicture.PAGE,
+              }),
+            ],
   ]),
 );
+
+/** Sofia Kern makes websites for others, and looks after nine of them. */
+function clientsOf(c: CustomerOfHouse): Site[] {
+  const own = (name: string, color: string, more: Parameters<typeof site>[2] = {}) =>
+    site(c, name, { domain: `${name}.example`, color, picture: SitePicture.PAGE, ...more });
+  return [
+    own("backstube-ehlers", "#8A5A2B"),
+    own("bergmann-metall", "#455A64"),
+    own("chor-am-kanal", "#6A4C93", { picture: SitePicture.DOOR, locked: true }),
+    own("haus-am-deich", "#1F6F86"),
+    own("kern-studio", "#37474F", { wordpress: false, kind: SiteKind.STATIC }),
+    own("lindenhof-hotel", "#2F6B4F"),
+    own("puppentheater-nord", "#B4304A"),
+    own("vogel-fotografie", "#5D4037", { picture: SitePicture.DOOR }),
+    own("wochenmarkt-altona", "#33691E"),
+  ];
+}
 
 const sitesOf = (id: string): ListSitesResponse =>
   create(ListSitesResponseSchema, { sites: sites.get(id) ?? [] });
@@ -275,6 +357,33 @@ export function hosting(): Made[] {
       }),
       listSites: (r) => sitesOf(r.projectId),
       createSite: (r) => ({ site: add(r.projectId, r.name, "") }),
+      setSiteCache: (r) => change(r.siteId, { cacheSeconds: r.seconds }),
+      emptySiteCache: () => ({}),
+      setSiteLock: (r) =>
+        change(r.siteId, {
+          locked: r.locked,
+          picture: r.locked ? SitePicture.DOOR : SitePicture.PAGE,
+        }),
+      getSiteRules: (r) => ({
+        rules: {
+          filter: { mode: SiteFilterMode.REFUSE },
+          redirects: r.siteId.endsWith("shop")
+            ? ["/tulips", "/bulbs/*", "/2024/*"].map((from) => ({ from, to: "/flowers" }))
+            : [],
+        },
+        version: 1n,
+      }),
+      listSiteAttacks: () => ({ attacks: [] }),
+      explainSite: (r) =>
+        down.has(r.siteId)
+          ? {
+              problem: "it answered 500 (Internal Server Error)",
+              since: ago(41 * minute),
+              says: 'PHP Parse error: syntax error, unexpected token "}" in sites/website/public/wp-content/themes/bean/functions.php on line 41',
+              file: "sites/website/public/wp-content/themes/bean/functions.php",
+              line: 41,
+            }
+          : {},
     }),
     made(CatalogService, {
       listCatalogApps: () => ({
@@ -456,8 +565,9 @@ export function hosting(): Made[] {
       }),
     }),
     made(BackupService, {
-      listBackups: () => ({
-        backups: Array.from({ length: 14 }, (_, i) => ({
+      listBackups: (r) => ({
+        // Whoever came today has none yet.
+        backups: Array.from({ length: Math.min(14, ageOf(r.accountId)) }, (_, i) => ({
           id: `b${i}`,
           kind: BackupKind.NIGHTLY,
           state: BackupState.SUCCEEDED,
@@ -479,10 +589,10 @@ export function hosting(): Made[] {
         ),
       }),
       listBackupDatabases: () => ({
-        databases: [
-          { engine: "mariadb", name: "shop" },
-          { engine: "mariadb", name: "journal" },
-        ],
+        databases: mine()
+          .slice(0, 1)
+          .flatMap((c) => sites.get(c.project) ?? [])
+          .map((s) => ({ engine: "mariadb", name: s.name, bytes: 310n * MB, exists: true })),
       }),
       listBackupMailboxes: () => ({
         mailboxes: mailboxes.map((m) => ({
@@ -522,12 +632,18 @@ export function hosting(): Made[] {
           .map((s, i) => ({
             siteId: s.id,
             name: s.name,
-            requests: BigInt(4312 - i * 3100),
+            requests: BigInt(Math.max(4312 - i * 3100, 90 + i)),
             failed: BigInt(i * 2),
-            typicalTime: durationFromMs(410 - i * 120),
+            typicalTime: durationFromMs(Math.max(410 - i * 120, 60)),
             watched: true,
-            health: { checkedAt: ago(minute), took: durationFromMs(400) },
-            fromCache: BigInt(3020 - i * 2200),
+            health: s.locked
+              ? undefined
+              : {
+                  checkedAt: ago(minute),
+                  took: durationFromMs(400),
+                  problem: down.has(s.id) ? "it answered 500 (Internal Server Error)" : "",
+                },
+            fromCache: BigInt(Math.max(3020 - i * 2200, 0)),
           })),
       }),
       getSiteTraffic: () => ({
@@ -544,6 +660,35 @@ export function hosting(): Made[] {
           fromCache: Math.max(0.1, wave(i, 2, 1.4)),
         })),
       }),
+      listPageViews: (r) => ({
+        sites: (sites.get(r.accountId) ?? []).map((s, i) => ({
+          siteId: s.id,
+          days: s.locked ? Array(14).fill(0n) : viewsIn(i, 14, 1).map(BigInt),
+        })),
+      }),
+      getPageViews: (r) => {
+        const all = allSites();
+        const i = sitesOf(all.find((s) => s.id === r.siteId)?.projectId ?? "").sites.findIndex(
+          (s) => s.id === r.siteId,
+        );
+        const [n, days] =
+          r.span === PageViewSpan.MONTHS
+            ? [12, 30]
+            : r.span === PageViewSpan.WEEKS
+              ? [13, 7]
+              : [14, 1];
+        const steps = viewsIn(i, n, days).map((views, back) => ({
+          from: firstDay(n - 1 - back, days),
+          // It is a quarter past nine: of today, not much is over.
+          views: BigInt(back === n - 1 ? Math.round(views * 0.31) : views),
+        }));
+        return {
+          steps,
+          total: steps.reduce((sum, s) => sum + s.views, 0n),
+          more: 212n,
+          countedSince: firstDay(800, 1),
+        };
+      },
       getProjectMetrics: () => ({
         window: window_(60, minute),
         points: Array.from({ length: 60 }, (_, i) => ({

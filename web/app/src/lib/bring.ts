@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { BringState, DomainPlace, type ReadBringingResponse } from "@innkeeper/api";
+import { type Account, BringState, DomainPlace, type ReadBringingResponse } from "@innkeeper/api";
 import type { Tone } from "@innkeeper/ui";
 import { formatBytes } from "./nodes.ts";
+import { Permission } from "./session.ts";
 import { type OnProgress, sendInParts } from "./upload.ts";
+
+/** Whether somebody may bring a site into a project: whoever may remove it. */
+export const mayBring = (project: Account) => project.permissions.includes(Permission.ProjectsMake);
 
 /** The part of the service's client that sendArchive needs. */
 export interface BringClient {

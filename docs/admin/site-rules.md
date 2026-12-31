@@ -2,7 +2,7 @@
 
 The server can do some things for a site before the site sees a request: lead old addresses to new ones, ask for a password, keep some people out, set headers, and refuse what looks like an attack. It does so for static sites, PHP sites and apps alike. The design is in [ADR-0040](../adr/0040-rules-for-sites-and-a-filter-for-attacks.md).
 
-In the project's **Sites** section, choose **Rules** beside the site. It needs the right to manage the project. A change holds within seconds, for all names of the site, and is in the audit log.
+Each part has a page of its own: open the site from the project's **Sites** section, and choose it under **How it is set up**. It needs the right to manage the project. A change holds within seconds, for all names of the site, and is in the audit log.
 
 ## Where paths lead
 

@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
+import { pictures } from "./show/pictures.ts";
 
 /**
  * The show house: the console and the panel with answers that are made up (show/), for looking at
@@ -12,6 +13,6 @@ import { defineConfig } from "vite";
 export default defineConfig({
   root: fileURLToPath(new URL("./show", import.meta.url)),
   publicDir: "../public",
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), pictures()],
   build: { target: "es2023", outDir: "../dist-show", emptyOutDir: true },
 });

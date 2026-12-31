@@ -1,6 +1,6 @@
 # WordPress in the panel
 
-A PHP site that has WordPress shows it in the panel, in the project's **Sites** section: its version, the updates there are, and what you can do with it ([ADR-0027](../adr/0027-app-catalogue-and-wordpress.md)). It does not matter how WordPress came there: from the [app catalogue](app-catalogue.md#wordpress), uploaded, or moved from another server. WordPress must be in the site's own folder, `~/sites/<name>/public`.
+A PHP site that has WordPress shows it in the panel, on [the site's page](first-pages.md#a-sites-page): its version, the updates there are, and what you can do with it ([ADR-0027](../adr/0027-app-catalogue-and-wordpress.md)). It does not matter how WordPress came there: from the [app catalogue](app-catalogue.md#wordpress), uploaded, or moved from another server. WordPress must be in the site's own folder, `~/sites/<name>/public`.
 
 The site's server asks WordPress itself each time the page opens, which takes a few seconds. The first time on a server can take a minute or two, while it gets what it asks with. Nothing is added to WordPress for this, and no plugin. Only the [page cache](page-cache.md), if you turn it on, puts a small one there.
 
@@ -8,7 +8,7 @@ Seeing it needs the right to see projects; everything else needs the right to ma
 
 ## Signing in
 
-**Sign in** opens WordPress's dashboard in a new tab, signed in as the administrator that you choose. You need no password.
+**Edit in WordPress**, beside the site wherever it stands, opens WordPress's dashboard in a new tab, signed in. You need no password. You are the administrator there who has your name, or else the first one. If there are several, the site's page has **Sign in** as well, with a choice of them.
 
 The panel asks the server for a ticket, which works once, for a minute, and for that site and administrator only. Your browser gives it to the site at `/.innkeeper/login`. Then WordPress itself signs you in, so plugins that ask for a second factor or keep a log still do.
 
@@ -16,10 +16,10 @@ The dashboard's address must be one of the site's. If it is not, [move WordPress
 
 ## Updates
 
-The card lists the updates of WordPress, its plugins, its themes and its translations. Choose what to update, then **Update**. **Check for updates** asks WordPress.org again; otherwise WordPress asks twice a day.
+The page lists the updates of WordPress, its plugins, its themes and its translations. **Update all** installs them, or choose **Only some of them** first. **Check for updates** asks WordPress.org again; otherwise WordPress asks twice a day.
 
 1. The server copies the site's files and its database. There must be room for it: if there is not, nothing is changed and the card says so.
-2. It updates what you chose, and shows what happens.
+2. It updates them, and shows what happens.
 3. It asks the site for its home page. **If the page worked before the update and does not work after it, the server puts the copy back at once**, and the card says what was wrong.
 
 Only the home page is checked. Look at the rest of the site yourself, such as the checkout of a shop.

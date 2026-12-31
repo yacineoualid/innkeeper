@@ -1,7 +1,7 @@
 # Bei WordPress anmelden, auch ohne das Passwort
 Subject: sites
 
-Öffnen Sie im Panel das Projekt, dann **Sites**. Bei einer Website mit WordPress öffnet **Sign in** das Dashboard in einem neuen Tab. Sie brauchen kein Passwort. Gibt es mehrere Administratoren, wählen Sie zuerst, wer Sie sind.
+Im Panel steht **Edit in WordPress** bei Ihrer Website, schon auf der ersten Seite. Das öffnet das Dashboard in einem neuen Tab. Sie brauchen kein Passwort. Gibt es mehrere Administratoren, sind Sie der mit Ihrem Namen. Wollen Sie ein anderer sein, öffnen Sie die Website, und wählen Sie dort.
 
 So kommen Sie auch wieder hinein, wenn Sie das Passwort verloren haben. Ein neues setzen Sie im Dashboard unter *Benutzer*, *Profil*.
 

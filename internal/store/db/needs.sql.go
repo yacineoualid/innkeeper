@@ -13,7 +13,7 @@ import (
 )
 
 const alertsThatNeed = `-- name: AlertsThatNeed :many
-SELECT a.id, a.kind, a.subject, a.grave, a.summary, a.began_at, a.node_id, n.name AS server, a.site_id, p.id AS account_id, COALESCE(p.name, '')::text AS project,
+SELECT a.id, a.kind, a.subject, a.grave, a.summary, a.began_at, a.node_id, n.name AS server, a.site_id, COALESCE(s.name, '')::text AS site, p.id AS account_id, COALESCE(p.name, '')::text AS project,
     a.staff, (p.customer_id IS NOT NULL)::boolean AS customers
 FROM alerts a
 JOIN nodes n ON n.id = a.node_id
@@ -40,6 +40,7 @@ type AlertsThatNeedRow struct {
 	NodeID    uuid.UUID
 	Server    string
 	SiteID    *uuid.UUID
+	Site      string
 	AccountID *uuid.UUID
 	Project   string
 	Staff     string
@@ -67,6 +68,7 @@ func (q *Queries) AlertsThatNeed(ctx context.Context, arg AlertsThatNeedParams) 
 			&i.NodeID,
 			&i.Server,
 			&i.SiteID,
+			&i.Site,
 			&i.AccountID,
 			&i.Project,
 			&i.Staff,
@@ -357,7 +359,7 @@ func (q *Queries) CardsThatNeed(ctx context.Context, arg CardsThatNeedParams) ([
 }
 
 const claimsThatNeed = `-- name: ClaimsThatNeed :many
-SELECT c.name, c.entered_at, s.account_id FROM domain_claims c JOIN hosting_accounts a ON a.customer_id = c.customer_id
+SELECT c.name, c.entered_at, s.account_id, min(s.name)::text AS site FROM domain_claims c JOIN hosting_accounts a ON a.customer_id = c.customer_id
 JOIN sites s ON s.account_id = a.id AND s.removed_at IS NULL
 WHERE c.state = 'waits' AND a.id = ANY ($1::uuid[]) AND EXISTS (
     SELECT 1 FROM site_domains d WHERE d.site_id = s.id AND (d.name = c.name OR right(d.name, length(c.name) + 1) = '.' || c.name))
@@ -368,6 +370,7 @@ type ClaimsThatNeedRow struct {
 	Name      string
 	EnteredAt time.Time
 	AccountID uuid.UUID
+	Site      string
 }
 
 // Domains of sites under which nothing is shown until somebody has shown whose they are (ADR-0052).
@@ -380,7 +383,12 @@ func (q *Queries) ClaimsThatNeed(ctx context.Context, projects []uuid.UUID) ([]C
 	items := []ClaimsThatNeedRow{}
 	for rows.Next() {
 		var i ClaimsThatNeedRow
-		if err := rows.Scan(&i.Name, &i.EnteredAt, &i.AccountID); err != nil {
+		if err := rows.Scan(
+			&i.Name,
+			&i.EnteredAt,
+			&i.AccountID,
+			&i.Site,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -662,7 +670,7 @@ func (q *Queries) MovesThatNeed(ctx context.Context) ([]MovesThatNeedRow, error)
 }
 
 const newSitesWithoutCertificate = `-- name: NewSitesWithoutCertificate :many
-SELECT d.name, s.account_id, a.node_id, d.created_at FROM site_domains d JOIN sites s ON s.id = d.site_id JOIN hosting_accounts a ON a.id = s.account_id
+SELECT d.name, s.account_id, s.name AS site, a.node_id, d.created_at FROM site_domains d JOIN sites s ON s.id = d.site_id JOIN hosting_accounts a ON a.id = s.account_id
 WHERE s.removed_at IS NULL AND d.is_primary AND a.id = ANY ($1::uuid[]) AND d.created_at BETWEEN $2::timestamptz AND $3::timestamptz ORDER BY d.created_at DESC, d.name LIMIT 20
 `
 
@@ -675,6 +683,7 @@ type NewSitesWithoutCertificateParams struct {
 type NewSitesWithoutCertificateRow struct {
 	Name      string
 	AccountID uuid.UUID
+	Site      string
 	NodeID    uuid.UUID
 	CreatedAt time.Time
 }
@@ -692,6 +701,7 @@ func (q *Queries) NewSitesWithoutCertificate(ctx context.Context, arg NewSitesWi
 		if err := rows.Scan(
 			&i.Name,
 			&i.AccountID,
+			&i.Site,
 			&i.NodeID,
 			&i.CreatedAt,
 		); err != nil {

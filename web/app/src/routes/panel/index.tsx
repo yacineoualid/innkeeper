@@ -35,7 +35,7 @@ function FirstPage() {
     if (only) {
       return (
         <Navigate
-          to="/panel/projects/$projectId/{-$section}"
+          to="/panel/projects/$projectId/{-$section}/{-$item}/{-$part}"
           params={{ projectId: only.id }}
           replace
         />

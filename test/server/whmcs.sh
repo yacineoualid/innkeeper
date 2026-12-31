@@ -216,7 +216,8 @@ whmcs-attacks)
 	expect "links in the log of WHMCS" "$(grep -c 'token=' "$state/log" || true)" 0
 	expect "the key in the journal" "$(journalctl -u 'innkeeper*' --since -2h -o cat | grep -cF "$key" || true)" 0
 	expect "the key in the database" "$(dump | grep -cF "$key" || true)" 0
-	expect "the link in the database" "$(dump | grep -cF "${late#*token=}" || true)" 0
+	# -e: a link's secret may begin with a dash, and is no option of grep's then.
+	expect "the link in the database" "$(dump | grep -cF -e "${late#*token=}" || true)" 0
 	;;
 whmcs-end)
 	made=$(<"$state/name")

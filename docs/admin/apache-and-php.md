@@ -93,7 +93,7 @@ Each PHP site has an access log and an error log, which Apache writes as root in
 
 The access log gives each visitor's address, which the edge passes on. PHP's errors go to the error log. The logs rotate daily and are kept 14 days (`/etc/logrotate.d/innkeeper-sites`). A site's logs go when the site goes.
 
-In the panel, **Logs** on a PHP site shows the latest 100 lines of its error log (*Errors*) or its access log (*Requests*), read from the server when asked; **Fetch again** reads them again. Anyone who can see the project's sites can read them (the `hosting.read` permission); reads are not recorded in the audit log. The server must be connected: the control plane asks its agent, which answers within 10 seconds ([ADR-0022](../adr/0022-agent-requests.md)). The agent reads at most the last 256 KiB of a log, opens it without following links, and shows bytes that are not UTF-8 as `�`. Only the current day's file is read, not the rotated ones.
+In the panel, **Read its logs** on [the page of a PHP site](first-pages.md#a-sites-page) shows the latest 100 lines of its error log (*Errors*) or its access log (*Requests*), read from the server when asked; **Fetch again** reads them again. Anyone who can see the project's sites can read them (the `hosting.read` permission); reads are not recorded in the audit log. The server must be connected: the control plane asks its agent, which answers within 10 seconds ([ADR-0022](../adr/0022-agent-requests.md)). The agent reads at most the last 256 KiB of a log, opens it without following links, and shows bytes that are not UTF-8 as `�`. Only the current day's file is read, not the rotated ones.
 
 To follow a log as it grows, on the server:
 

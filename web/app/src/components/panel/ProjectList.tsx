@@ -71,7 +71,7 @@ function Projects({ label, projects }: { label: string; projects: Account[] }) {
           <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
             <div className="min-w-0">
               <Link
-                to="/panel/projects/$projectId/{-$section}"
+                to="/panel/projects/$projectId/{-$section}/{-$item}/{-$part}"
                 params={{ projectId: p.id }}
                 className="font-medium underline-offset-4 hover:underline"
               >

@@ -290,6 +290,7 @@ LateService.listLate
 LateService.remindNow
 LateService.saveLateRules
 LateService.sayTransfersBooked
+LatelyService.listLately
 LeavingService.deleteAccount
 LeavingService.readLeaving
 LeavingService.readMyData
@@ -332,10 +333,12 @@ MailboxService.refuseSender
 MailboxService.takeInEmail
 MailboxService.trySupportMailbox
 MonitorService.forecastDisk
+MonitorService.getPageViews
 MonitorService.getProjectMetrics
 MonitorService.getServerMetrics
 MonitorService.getSiteTraffic
 MonitorService.listAlerts
+MonitorService.listPageViews
 MonitorService.listSiteTraffic
 MonitorService.setSiteWatched
 MoveService.acceptComparison
@@ -567,6 +570,7 @@ SiteService.checkDomains
 SiteService.confirmDomain
 SiteService.createSite
 SiteService.emptySiteCache
+SiteService.explainSite
 SiteService.getSiteRules
 SiteService.listPhpVersions
 SiteService.listSiteAttacks

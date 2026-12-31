@@ -30,8 +30,9 @@ const (
 // Elsewhere is the domain of a new site that does not lead here, as the internet sees it.
 type Elsewhere struct {
 	Project uuid.UUID
-	Name    string
-	Since   time.Time
+	// Site is the site's name, and Name the domain.
+	Site, Name string
+	Since      time.Time
 	// To are the addresses to which it leads; none if it has none.
 	To []string
 }
@@ -88,7 +89,7 @@ func (s *Service) LeadElsewhere(ctx context.Context, projects []uuid.UUID) ([]El
 	var out []Elsewhere
 	for i, r := range rows {
 		if found[i].known && !found[i].here {
-			out = append(out, Elsewhere{Project: r.AccountID, Name: r.Name, Since: r.CreatedAt, To: found[i].to})
+			out = append(out, Elsewhere{Project: r.AccountID, Site: r.Site, Name: r.Name, Since: r.CreatedAt, To: found[i].to})
 		}
 	}
 	return out, nil
