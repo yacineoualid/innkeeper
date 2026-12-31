@@ -120,6 +120,7 @@
   --color-chart-1: var(--ik-chart-1);
   --color-chart-2: var(--ik-chart-2);
   --color-chart-3: var(--ik-chart-3);
+  --color-chart-quiet: var(--ik-chart-quiet);
   --font-sans: var(--ik-font-sans);
   --font-mono: var(--ik-font-mono);
   --text-xs: 0.8125rem;

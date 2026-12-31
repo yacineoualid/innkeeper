@@ -124,6 +124,7 @@
   --ik-chart-1: #026ED4;
   --ik-chart-2: #AB8001;
   --ik-chart-3: #8E3A43;
+  --ik-chart-quiet: #CDB3B7;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -167,6 +168,7 @@
     --ik-chart-1: #3287EC;
     --ik-chart-2: #AB8001;
     --ik-chart-3: #CB5566;
+    --ik-chart-quiet: #6E4A4F;
   }
 }
 
@@ -210,4 +212,5 @@
   --ik-chart-1: #3287EC;
   --ik-chart-2: #AB8001;
   --ik-chart-3: #CB5566;
+  --ik-chart-quiet: #6E4A4F;
 }
