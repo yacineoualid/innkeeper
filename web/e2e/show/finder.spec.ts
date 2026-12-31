@@ -25,14 +25,18 @@ test("a customer adds a mailbox with a few letters and Enter", async ({ page }) 
   await field(page).fill("mailbox lea");
   await expect(chosen(page)).toContainText("Add the mailbox lea@annas-tulips.example");
   await page.keyboard.press("Enter");
-  const name = page.getByRole("form", { name: "New mailbox" }).getByLabel("Name").first();
-  await expect(name).toHaveValue("lea");
-  await expect(name).toBeFocused();
-  // What was typed is in no address, and the form is asked for once.
+  // It opens over the page on which one is, and what was typed is in no address.
+  const window = page.getByRole("dialog", { name: "Add a mailbox" });
+  await expect(window.getByLabel("Its address")).toHaveValue("lea");
+  await expect(window.getByLabel("Its address")).toBeFocused();
+  expect(new URL(page.url()).pathname).toBe("/panel/projects/annas-tulips");
   expect(page.url()).not.toContain("lea");
-  await page.reload();
-  await expect(page.getByRole("button", { name: "Open annas-tulips.example" })).toBeVisible();
-  await expect(name).toBeHidden();
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByRole("dialog", { name: /^lea@annas-tulips\.example is there$/ }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
 });
 
 test("the host goes into a customer, and to where one looks as they do", async ({ page }) => {

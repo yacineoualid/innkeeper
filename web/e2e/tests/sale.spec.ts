@@ -15,6 +15,7 @@ import {
   entry,
   goToOnlyProject,
   isThere,
+  leadDomain,
   openedProject,
   openSection,
   openSite,
@@ -389,11 +390,7 @@ test("a second brand sells beside it, and its customers find nothing of the firs
   // Her domain gets the brand's name servers, and nobody reads the others.
   systemCheck("dns-says", ...theirs, `mail.${flora.domain}`, "A", "198.18.53.55");
   await openSection(buyer, "Domains");
-  await buyer.getByRole("button", { name: "Add a domain" }).click();
-  await buyer.getByLabel("Domain", { exact: true }).fill(flora.domain);
-  await buyer.getByRole("button", { name: "Look for its records" }).click();
-  const found = buyer.getByRole("region", { name: `Records of ${flora.domain}` });
-  await found.getByRole("button", { name: new RegExp(`^Add ${flora.domain}`) }).click();
+  await leadDomain(buyer, flora.domain);
   const state = buyer.getByRole("heading", { name: flora.domain, exact: true }).locator("..");
   await expect(state.getByText("Ready", { exact: true })).toBeVisible({ timeout: 4 * 60_000 });
   systemCheck("dns-answers", ...theirs, flora.domain, "NS", ...blue.names.map((n) => `${n}.`));
@@ -1273,11 +1270,7 @@ async function ownName(seller: Page) {
 
 /** Adds a domain to the project whose section Domains is open, and waits until it is there. */
 async function addDomain(on: Page, domain: string) {
-  await on.getByRole("button", { name: "Add a domain" }).click();
-  await on.getByLabel("Domain", { exact: true }).fill(domain);
-  await on.getByRole("button", { name: "Look for its records" }).click();
-  const found = on.getByRole("region", { name: `Records of ${domain}` });
-  await found.getByRole("button", { name: new RegExp(`^Add ${domain}`) }).click();
+  await leadDomain(on, domain);
   const state = on.getByRole("heading", { name: domain, exact: true }).locator("..");
   await expect(state.getByText("Ready", { exact: true })).toBeVisible({ timeout: 4 * 60_000 });
 }
