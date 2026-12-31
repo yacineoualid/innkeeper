@@ -54,6 +54,11 @@ ORDER BY lower(o.name);
 SELECT EXISTS (SELECT 1 FROM project_members p JOIN hosting_accounts a ON a.id = p.account_id
     WHERE p.user_id = @user_id AND a.removed_at IS NULL);
 
+-- name: MailLeadsHere :one
+-- Whether the mail of an address comes to a server of this installation.
+SELECT EXISTS (SELECT 1 FROM mail_domains
+    WHERE name = lower(split_part(@email, '@', 2)) AND removed_at IS NULL AND leads = 'used');
+
 -- name: ListGuests :many
 SELECT u.id, u.email, u.email_confirmed_at, u.name, p.role, p.created_at AS joined_at
 FROM project_members p

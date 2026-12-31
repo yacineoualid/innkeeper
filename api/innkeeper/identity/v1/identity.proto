@@ -117,6 +117,9 @@ message GetCurrentUserResponse {
   string came_from = 8;
   // Whether the user has a passkey. Without one, nothing sensitive can be done.
   bool has_passkey = 9;
+  // Whether the mail of the user's address is on a server of this installation. A link by which they
+  // get back in does not reach them while that is away. Only for an address that is confirmed.
+  bool email_here = 10;
 }
 
 message EnterByLinkRequest {

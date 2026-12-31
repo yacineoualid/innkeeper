@@ -844,6 +844,19 @@ func (q *Queries) LockGrownUp(ctx context.Context, now time.Time) ([]Organizatio
 	return items, nil
 }
 
+const mailLeadsHere = `-- name: MailLeadsHere :one
+SELECT EXISTS (SELECT 1 FROM mail_domains
+    WHERE name = lower(split_part($1, '@', 2)) AND removed_at IS NULL AND leads = 'used')
+`
+
+// Whether the mail of an address comes to a server of this installation.
+func (q *Queries) MailLeadsHere(ctx context.Context, email string) (bool, error) {
+	row := q.db.QueryRow(ctx, mailLeadsHere, email)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const newUntilOfProjects = `-- name: NewUntilOfProjects :many
 SELECT a.id, greatest(o.new_until, r.new_until)::timestamptz AS new_until
 FROM hosting_accounts a JOIN organizations o ON o.id = a.customer_id LEFT JOIN organizations r ON r.id = o.reseller_id

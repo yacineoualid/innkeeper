@@ -186,7 +186,11 @@ func (h authHandler) GetCurrentUser(ctx context.Context, _ *identityv1.GetCurren
 	if err != nil {
 		return nil, h.s.internal(ctx, "read an account", err)
 	}
-	out.EmailConfirmed = u.EmailConfirmedAt != nil
+	if out.EmailConfirmed = u.EmailConfirmedAt != nil; out.EmailConfirmed {
+		if out.EmailHere, err = q.MailLeadsHere(ctx, u.Email); err != nil {
+			return nil, h.s.internal(ctx, "read where somebody's mail is", err)
+		}
+	}
 	n, err := q.CountPasskeysForUser(ctx, p.UserID)
 	if err != nil {
 		return nil, h.s.internal(ctx, "count somebody's passkeys", err)
