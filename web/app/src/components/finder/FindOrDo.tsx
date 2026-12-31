@@ -16,7 +16,7 @@ import {
 import { Finder, type FinderItem, Notice } from "@innkeeper/ui";
 import { useNavigate } from "@tanstack/react-router";
 import { BookOpen, LifeBuoy, UserPlus } from "lucide-react";
-import { useMemo, useState } from "react";
+import { type RefObject, useMemo, useState } from "react";
 import { useDebounced } from "../../lib/debounce.ts";
 import {
   allGuides,
@@ -52,6 +52,8 @@ const pause = 150;
 export interface Typed {
   typed: string;
   setTyped: (typed: string) => void;
+  /** For what somebody has pressed Enter before it was found. */
+  early: RefObject<string>;
 }
 
 /**
@@ -65,6 +67,7 @@ export function FindOrDo({
   setOpen,
   typed,
   setTyped,
+  early,
 }: {
   menu: NavGroup[];
   projectId?: string;
@@ -107,20 +110,26 @@ export function FindOrDo({
     },
   );
   const current = typed.trim() === settled && !find.isPlaceholderData;
-  const busy = looks && (find.isFetching || !current);
   const found = looks ? (find.data?.found ?? []) : [];
 
   // What is known here, of the project that is open.
-  const accounts = useQuery(
+  const projects = useQuery(
     HostingService.method.listAccounts,
     {},
     { enabled: open && (!!projectId || !!into), staleTime: 10_000 },
-  ).data?.accounts;
+  );
+  const accounts = projects.data?.accounts;
   const canManage = (id: string) =>
     accounts?.find((a) => a.id === id)?.permissions.includes(Permission.HostingManage) ?? false;
   const inProject = { enabled: open && !!projectId, staleTime: 10_000 };
-  const sites = useQuery(SiteService.method.listSites, { projectId }, inProject).data?.sites;
-  const mail = useQuery(MailService.method.listMail, { projectId }, inProject).data;
+  const theirSites = useQuery(SiteService.method.listSites, { projectId }, inProject);
+  const sites = theirSites.data?.sites;
+  const theirMail = useQuery(MailService.method.listMail, { projectId }, inProject);
+  const mail = theirMail.data;
+  // Until all of that is there, something that fits better may come.
+  const busy =
+    (looks && (find.isFetching || !current)) ||
+    (typed.trim() !== "" && [projects, theirSites, theirMail].some((q) => q.isLoading));
   const help = useHelp();
   const pages = useQuery(
     HelpPageService.method.listHelpPages,
@@ -302,6 +311,7 @@ export function FindOrDo({
       onLeave={() => setInto(undefined)}
       groups={shown(groups, words)}
       busy={busy}
+      early={early}
       said={busy ? "" : n === 1 ? "1 result" : `${n} results`}
       onChoose={choose}
       onInto={goInto}
