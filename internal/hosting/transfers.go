@@ -284,6 +284,8 @@ type download struct {
 	target fileTarget
 	path   string
 	name   string
+	// folder says that it is one, which comes as a ZIP file (ADR-0082).
+	folder bool
 }
 
 func (h fileHandler) CreateDownload(ctx context.Context, req *hostingv1.CreateDownloadRequest) (*hostingv1.CreateDownloadResponse, error) {
@@ -296,7 +298,11 @@ func (h fileHandler) CreateDownload(ctx context.Context, req *hostingv1.CreateDo
 		return nil, err
 	}
 	p, _ := auth.PrincipalFrom(ctx) // target checked it
-	url, expires, err := h.s.downloads.Add(p, download{target: t, path: file, name: path.Base(rel)})
+	d := download{target: t, path: file, name: path.Base(rel), folder: req.GetFolder()}
+	if d.folder {
+		d.name += ".zip"
+	}
+	url, expires, err := h.s.downloads.Add(p, d)
 	if err != nil {
 		return nil, err
 	}
@@ -309,8 +315,18 @@ func (s *Service) Routes() map[string]http.Handler {
 	return map[string]http.Handler{s.downloads.Pattern(): s.downloads, "GET /picture/{site}": http.HandlerFunc(s.servePicture)}
 }
 
-// openDownload has the project's server send a file.
+// openDownload has the project's server send a file, or a folder.
 func (s *Service) openDownload(ctx context.Context, d download) (downloads.Content, error) {
+	if d.folder {
+		// How large the ZIP file gets, nobody knows before it is packed.
+		tun, resp, err := s.tunnels(ctx, d.target.a.NodeID, d.target.request(&agentv1.FileRequest{
+			Op: &agentv1.FileRequest_Pack{Pack: &agentv1.FilePath{Path: d.path}},
+		}), fileTimeout)
+		if err := s.tunnelError(ctx, "pack the folder", resp, err); err != nil {
+			return downloads.Content{}, err
+		}
+		return downloads.Content{Name: d.name, Tunnel: tun}, nil
+	}
 	tun, resp, err := s.tunnels(ctx, d.target.a.NodeID, d.target.request(&agentv1.FileRequest{
 		Op: &agentv1.FileRequest_Read{Read: &agentv1.ReadFile{Path: d.path, MaxSize: maxTransferSize}},
 	}), fileTimeout)

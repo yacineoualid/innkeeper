@@ -366,6 +366,22 @@ func TestDownloads(t *testing.T) {
 	}
 	sendBack = whole
 
+	// A folder comes as a ZIP file, and how large that is, nobody knows before.
+	d, err := files.CreateDownload(me, &hostingv1.CreateDownloadRequest{ProjectId: alice.GetId(), Path: "sites/blog/", Folder: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, body, err = fetch(d.GetUrl())
+	if err != nil || res.StatusCode != http.StatusOK || !bytes.Equal(body, content) || res.Header.Get("Content-Disposition") != "attachment; filename=blog.zip" || res.Header.Get("Content-Length") != "" {
+		t.Errorf("a folder: %v, %d, %v", err, res.StatusCode, res.Header)
+	}
+	if p := fake.last().GetPack(); p.GetPath() != "/home/alice/sites/blog" {
+		t.Errorf("the server was asked %v", fake.last())
+	}
+	if _, err := files.CreateDownload(me, &hostingv1.CreateDownloadRequest{ProjectId: alice.GetId(), Folder: true}); codeOf(err) != connect.CodeInvalidArgument {
+		t.Errorf("the home: %v", err)
+	}
+
 	// The server's refusal.
 	fake.answer = func(*agentv1.FileRequest) (*agentv1.AgentResponse, error) {
 		return &agentv1.AgentResponse{Result: &agentv1.AgentResponse_Error{Error: &agentv1.AgentError{

@@ -161,6 +161,16 @@ message ListBackupsResponse {
   repeated Restore restores = 7;
   // As ListBackupProblems has them, for this project.
   repeated BackupProblem problems = 8;
+  // For how long they are kept. Not set without a place.
+  BackupKeep keep = 9;
+}
+
+// BackupKeep is how many backups of the nights stay: the last one of so many days, then of so many weeks,
+// and then of so many months, counted from the newest.
+message BackupKeep {
+  uint32 days = 1;
+  uint32 weeks = 2;
+  uint32 months = 3;
 }
 
 message ListRemovedProjectsRequest {

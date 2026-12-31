@@ -773,6 +773,62 @@ func (h databaseHandler) ReadDatabaseSizes(ctx context.Context, req *hostingv1.R
 	return out, nil
 }
 
+// FindDatabaseUses returns which of a project's sites have which of its databases in their settings, as its server
+// reads there (ADR-0082).
+func (h databaseHandler) FindDatabaseUses(ctx context.Context, req *hostingv1.FindDatabaseUsesRequest) (*hostingv1.FindDatabaseUsesResponse, error) {
+	id, err := uuid.Parse(req.GetProjectId())
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "the project ID is not valid")
+	}
+	q := h.s.store.Queries()
+	a, err := q.GetHostingAccount(ctx, id)
+	if store.IsNotFound(err) || (err == nil && a.RemovedAt != nil) {
+		return nil, errNoProject
+	}
+	if err != nil {
+		return nil, h.s.fail(ctx, "read the project", err)
+	}
+	dbs, err := q.ListDatabases(ctx, id)
+	if err != nil {
+		return nil, h.s.fail(ctx, "list databases", err)
+	}
+	sites, err := q.ListSites(ctx, &id)
+	if err != nil {
+		return nil, h.s.fail(ctx, "list sites", err)
+	}
+	out := &hostingv1.FindDatabaseUsesResponse{}
+	if len(dbs) == 0 || len(sites) == 0 {
+		return out, nil
+	}
+	ask := &agentv1.FindDatabaseUsesRequest{Account: a.Name, Uid: uint32(a.Uid)} //nolint:gosec // from the reserved range
+	for _, d := range dbs[:min(len(dbs), mostUsed)] {
+		ask.Databases = append(ask.Databases, d.Name)
+	}
+	resp, err := h.s.ask(ctx, a.NodeID, &agentv1.AgentRequest{Body: &agentv1.AgentRequest_FindDatabaseUses{FindDatabaseUses: ask}}, fileTimeout)
+	if err := h.s.askError(ctx, "ask the server which site uses which database", resp, err); err != nil {
+		return nil, err
+	}
+	ids := map[string]string{}
+	for _, s := range sites {
+		ids[s.Name] = s.ID.String()
+	}
+	for _, d := range dbs {
+		use := &hostingv1.DatabaseUse{DatabaseId: d.ID.String()}
+		for _, u := range resp.GetFindDatabaseUses().GetUses() {
+			if site := ids[u.GetSite()]; u.GetDatabase() == d.Name && site != "" {
+				use.SiteIds = append(use.SiteIds, site)
+			}
+		}
+		if len(use.SiteIds) > 0 {
+			out.Uses = append(out.Uses, use)
+		}
+	}
+	return out, nil
+}
+
+// mostUsed is for how many databases a server looks at once.
+const mostUsed = 500
+
 func (h databaseHandler) OpenDatabaseTool(ctx context.Context, req *hostingv1.OpenDatabaseToolRequest) (*hostingv1.OpenDatabaseToolResponse, error) {
 	s := h.s
 	p, ok := auth.PrincipalFrom(ctx)

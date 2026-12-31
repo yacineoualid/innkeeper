@@ -18,7 +18,13 @@ service FileService {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "hosting.manage";
   }
-  // ReadFile returns a file of at most 2 MiB, for the editor.
+  // FindFiles returns the files and folders below a folder whose names have some words in them. It
+  // takes up to 20 seconds, and follows no links.
+  rpc FindFiles(FindFilesRequest) returns (FindFilesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // ReadFile returns a file of at most 2 MiB, for the editor, or a picture of at most 8 MiB.
   rpc ReadFile(ReadFileRequest) returns (ReadFileResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "hosting.manage";
@@ -72,10 +78,10 @@ service FileService {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "hosting.manage";
   }
-  // CreateDownload returns a link that downloads a file of up to 4 GiB: once,
-  // within a minute, and only in the session that asked for it. The link is
-  // a plain GET outside /rpc/, as browsers save files from navigations
-  // (ADR-0024, decision 6).
+  // CreateDownload returns a link that downloads a file of up to 4 GiB, or a
+  // folder with up to that much in it as a ZIP file: once, within a minute, and
+  // only in the session that asked for it. The link is a plain GET outside
+  // /rpc/, as browsers save files from navigations (ADR-0024, decision 6).
   rpc CreateDownload(CreateDownloadRequest) returns (CreateDownloadResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
   }
@@ -119,9 +125,34 @@ message ListFilesResponse {
   bool truncated = 4;
 }
 
+message FindFilesRequest {
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
+  // The folder below which to look; empty for the home.
+  string path = 2;
+  // Words, 2 to 100 letters in all. Capital letters make no difference.
+  string name = 3;
+}
+
+message FindFilesResponse {
+  // The first 200, what fits best first.
+  repeated FileMatch files = 1;
+  // There are more than these, or it did not get to the end in time.
+  bool more = 2;
+}
+
+// FileMatch is a file, folder or link whose name fits.
+message FileMatch {
+  // From the project's home.
+  string path = 1;
+  FileEntry entry = 2;
+}
+
 message ReadFileRequest {
   string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
   string path = 2;
+  // It is to be shown as a picture, so it can have up to 8 MiB. InvalidArgument unless its name is one of a
+  // picture.
+  bool picture = 3;
 }
 
 message ReadFileResponse {
@@ -215,6 +246,8 @@ message CancelUploadResponse {}
 message CreateDownloadRequest {
   string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
   string path = 2;
+  // It is a folder. It comes as a ZIP file, without the links that are in it.
+  bool folder = 3;
 }
 
 message CreateDownloadResponse {

@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/hosting/v1/files.proto.
  */
 export const file_innkeeper_hosting_v1_files: GenFile = /*@__PURE__*/
-  fileDesc("CiBpbm5rZWVwZXIvaG9zdGluZy92MS9maWxlcy5wcm90bxIUaW5ua2VlcGVyLmhvc3RpbmcudjEipgEKCUZpbGVFbnRyeRIMCgRuYW1lGAEgASgJEiwKBHR5cGUYAiABKA4yHi5pbm5rZWVwZXIuaG9zdGluZy52MS5GaWxlVHlwZRIMCgRzaXplGAMgASgEEgwKBG1vZGUYBCABKA0SLAoIbW9kaWZpZWQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhMKC2xpbmtfdGFyZ2V0GAYgASgJIjoKEExpc3RGaWxlc1JlcXVlc3QSGAoKcHJvamVjdF9pZBgBIAEoCUIEmPQYARIMCgRwYXRoGAIgASgJInQKEUxpc3RGaWxlc1Jlc3BvbnNlEgwKBHBhdGgYASABKAkSDAoEaG9tZRgCIAEoCRIwCgdlbnRyaWVzGAMgAygLMh8uaW5ua2VlcGVyLmhvc3RpbmcudjEuRmlsZUVudHJ5EhEKCXRydW5jYXRlZBgEIAEoCCI5Cg9SZWFkRmlsZVJlcXVlc3QSGAoKcHJvamVjdF9pZBgBIAEoCUIEmPQYARIMCgRwYXRoGAIgASgJIl8KEFJlYWRGaWxlUmVzcG9uc2USDwoHY29udGVudBgBIAEoDBIMCgRtb2RlGAIgASgNEiwKCG1vZGlmaWVkGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJbChBXcml0ZUZpbGVSZXF1ZXN0EhgKCnByb2plY3RfaWQYASABKAlCBJj0GAESDAoEcGF0aBgCIAEoCRIPCgdjb250ZW50GAMgASgMEg4KBmNyZWF0ZRgEIAEoCCITChFXcml0ZUZpbGVSZXNwb25zZSI+ChRNYWtlRGlyZWN0b3J5UmVxdWVzdBIYCgpwcm9qZWN0X2lkGAEgASgJQgSY9BgBEgwKBHBhdGgYAiABKAkiFwoVTWFrZURpcmVjdG9yeVJlc3BvbnNlIkcKEVJlbmFtZUZpbGVSZXF1ZXN0EhgKCnByb2plY3RfaWQYASABKAlCBJj0GAESDAoEZnJvbRgCIAEoCRIKCgJ0bxgDIAEoCSIUChJSZW5hbWVGaWxlUmVzcG9uc2UiTgoRRGVsZXRlRmlsZVJlcXVlc3QSGAoKcHJvamVjdF9pZBgBIAEoCUIEmPQYARIMCgRwYXRoGAIgASgJEhEKCXJlY3Vyc2l2ZRgDIAEoCCIUChJEZWxldGVGaWxlUmVzcG9uc2UiTQoVQ2hhbmdlRmlsZU1vZGVSZXF1ZXN0EhgKCnByb2plY3RfaWQYASABKAlCBJj0GAESDAoEcGF0aBgCIAEoCRIMCgRtb2RlGAMgASgNIhgKFkNoYW5nZUZpbGVNb2RlUmVzcG9uc2UiWwoSU3RhcnRVcGxvYWRSZXF1ZXN0EhgKCnByb2plY3RfaWQYASABKAlCBJj0GAESDAoEcGF0aBgCIAEoCRIMCgRzaXplGAMgASgEEg8KB3JlcGxhY2UYBCABKAgiNgoTU3RhcnRVcGxvYWRSZXNwb25zZRIRCgl1cGxvYWRfaWQYASABKAkSDAoEZG9uZRgCIAEoCCJPChZTZW5kVXBsb2FkQ2h1bmtSZXF1ZXN0EhcKCXVwbG9hZF9pZBgBIAEoCUIEmPQYCRIOCgZvZmZzZXQYAiABKAQSDAoEZGF0YRgDIAEoDCI5ChdTZW5kVXBsb2FkQ2h1bmtSZXNwb25zZRIQCghyZWNlaXZlZBgBIAEoBBIMCgRkb25lGAIgASgIIi4KE0NhbmNlbFVwbG9hZFJlcXVlc3QSFwoJdXBsb2FkX2lkGAEgASgJQgSY9BgJIhYKFENhbmNlbFVwbG9hZFJlc3BvbnNlIj8KFUNyZWF0ZURvd25sb2FkUmVxdWVzdBIYCgpwcm9qZWN0X2lkGAEgASgJQgSY9BgBEgwKBHBhdGgYAiABKAkiVQoWQ3JlYXRlRG93bmxvYWRSZXNwb25zZRILCgN1cmwYASABKAkSLgoKZXhwaXJlc19hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiPAoVVW5wYWNrSW50b1NpdGVSZXF1ZXN0EhUKB3NpdGVfaWQYASABKAlCBJj0GAISDAoEcGF0aBgCIAEoCSIYChZVbnBhY2tJbnRvU2l0ZVJlc3BvbnNlIi0KFFJlYWRVbnBhY2tpbmdSZXF1ZXN0EhUKB3NpdGVfaWQYASABKAlCBJj0GAIiSwoVUmVhZFVucGFja2luZ1Jlc3BvbnNlEjIKCXVucGFja2luZxgBIAEoCzIfLmlubmtlZXBlci5ob3N0aW5nLnYxLlVucGFja2luZyLjAQoJVW5wYWNraW5nEjMKBXN0YXRlGAEgASgOMiQuaW5ua2VlcGVyLmhvc3RpbmcudjEuVW5wYWNraW5nU3RhdGUSDQoFZmlsZXMYAiABKA0SEQoJYWxsX2ZpbGVzGAMgASgNEg0KBWJ5dGVzGAQgASgEEhEKCWFsbF9ieXRlcxgFIAEoBBIPCgdwcm9ibGVtGAYgASgJEhIKCmZpcnN0X3BhZ2UYByABKAkSEAoIbGVmdF9vdXQYCCADKAkSFgoObGVmdF9vdXRfY291bnQYCSABKA0SDgoGYmVzaWRlGAogAygJKnsKCEZpbGVUeXBlEhkKFUZJTEVfVFlQRV9VTlNQRUNJRklFRBAAEhIKDkZJTEVfVFlQRV9GSUxFEAESFwoTRklMRV9UWVBFX0RJUkVDVE9SWRACEhIKDkZJTEVfVFlQRV9MSU5LEAMSEwoPRklMRV9UWVBFX09USEVSEAQqhAEKDlVucGFja2luZ1N0YXRlEh8KG1VOUEFDS0lOR19TVEFURV9VTlNQRUNJRklFRBAAEhsKF1VOUEFDS0lOR19TVEFURV9SVU5OSU5HEAESGAoUVU5QQUNLSU5HX1NUQVRFX0RPTkUQAhIaChZVTlBBQ0tJTkdfU1RBVEVfRkFJTEVEEAMyygwKC0ZpbGVTZXJ2aWNlEnMKCUxpc3RGaWxlcxImLmlubmtlZXBlci5ob3N0aW5nLnYxLkxpc3RGaWxlc1JlcXVlc3QaJy5pbm5rZWVwZXIuaG9zdGluZy52MS5MaXN0RmlsZXNSZXNwb25zZSIVkAIB0vMYDmhvc3RpbmcubWFuYWdlEnAKCFJlYWRGaWxlEiUuaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVhZEZpbGVSZXF1ZXN0GiYuaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVhZEZpbGVSZXNwb25zZSIVkAIB0vMYDmhvc3RpbmcubWFuYWdlEnAKCVdyaXRlRmlsZRImLmlubmtlZXBlci5ob3N0aW5nLnYxLldyaXRlRmlsZVJlcXVlc3QaJy5pbm5rZWVwZXIuaG9zdGluZy52MS5Xcml0ZUZpbGVSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEnwKDU1ha2VEaXJlY3RvcnkSKi5pbm5rZWVwZXIuaG9zdGluZy52MS5NYWtlRGlyZWN0b3J5UmVxdWVzdBorLmlubmtlZXBlci5ob3N0aW5nLnYxLk1ha2VEaXJlY3RvcnlSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEnMKClJlbmFtZUZpbGUSJy5pbm5rZWVwZXIuaG9zdGluZy52MS5SZW5hbWVGaWxlUmVxdWVzdBooLmlubmtlZXBlci5ob3N0aW5nLnYxLlJlbmFtZUZpbGVSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEnMKCkRlbGV0ZUZpbGUSJy5pbm5rZWVwZXIuaG9zdGluZy52MS5EZWxldGVGaWxlUmVxdWVzdBooLmlubmtlZXBlci5ob3N0aW5nLnYxLkRlbGV0ZUZpbGVSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEn8KDkNoYW5nZUZpbGVNb2RlEisuaW5ua2VlcGVyLmhvc3RpbmcudjEuQ2hhbmdlRmlsZU1vZGVSZXF1ZXN0GiwuaW5ua2VlcGVyLmhvc3RpbmcudjEuQ2hhbmdlRmlsZU1vZGVSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEnYKC1N0YXJ0VXBsb2FkEiguaW5ua2VlcGVyLmhvc3RpbmcudjEuU3RhcnRVcGxvYWRSZXF1ZXN0GikuaW5ua2VlcGVyLmhvc3RpbmcudjEuU3RhcnRVcGxvYWRSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEoIBCg9TZW5kVXBsb2FkQ2h1bmsSLC5pbm5rZWVwZXIuaG9zdGluZy52MS5TZW5kVXBsb2FkQ2h1bmtSZXF1ZXN0Gi0uaW5ua2VlcGVyLmhvc3RpbmcudjEuU2VuZFVwbG9hZENodW5rUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRJ5CgxDYW5jZWxVcGxvYWQSKS5pbm5rZWVwZXIuaG9zdGluZy52MS5DYW5jZWxVcGxvYWRSZXF1ZXN0GiouaW5ua2VlcGVyLmhvc3RpbmcudjEuQ2FuY2VsVXBsb2FkUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRJ/Cg5VbnBhY2tJbnRvU2l0ZRIrLmlubmtlZXBlci5ob3N0aW5nLnYxLlVucGFja0ludG9TaXRlUmVxdWVzdBosLmlubmtlZXBlci5ob3N0aW5nLnYxLlVucGFja0ludG9TaXRlUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRJ/Cg1SZWFkVW5wYWNraW5nEiouaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVhZFVucGFja2luZ1JlcXVlc3QaKy5pbm5rZWVwZXIuaG9zdGluZy52MS5SZWFkVW5wYWNraW5nUmVzcG9uc2UiFZACAdLzGA5ob3N0aW5nLm1hbmFnZRJ/Cg5DcmVhdGVEb3dubG9hZBIrLmlubmtlZXBlci5ob3N0aW5nLnYxLkNyZWF0ZURvd25sb2FkUmVxdWVzdBosLmlubmtlZXBlci5ob3N0aW5nLnYxLkNyZWF0ZURvd25sb2FkUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZULhAQoYY29tLmlubmtlZXBlci5ob3N0aW5nLnYxQgpGaWxlc1Byb3RvUAFaR2dpdGh1Yi5jb20veWFjaW5lb3VhbGlkL2lubmtlZXBlci9nZW4vZ28vaW5ua2VlcGVyL2hvc3RpbmcvdjE7aG9zdGluZ3YxogIDSUhYqgIUSW5ua2VlcGVyLkhvc3RpbmcuVjHKAhRJbm5rZWVwZXJcSG9zdGluZ1xWMeICIElubmtlZXBlclxIb3N0aW5nXFYxXEdQQk1ldGFkYXRh6gIWSW5ua2VlcGVyOjpIb3N0aW5nOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options]);
+  fileDesc("CiBpbm5rZWVwZXIvaG9zdGluZy92MS9maWxlcy5wcm90bxIUaW5ua2VlcGVyLmhvc3RpbmcudjEipgEKCUZpbGVFbnRyeRIMCgRuYW1lGAEgASgJEiwKBHR5cGUYAiABKA4yHi5pbm5rZWVwZXIuaG9zdGluZy52MS5GaWxlVHlwZRIMCgRzaXplGAMgASgEEgwKBG1vZGUYBCABKA0SLAoIbW9kaWZpZWQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhMKC2xpbmtfdGFyZ2V0GAYgASgJIjoKEExpc3RGaWxlc1JlcXVlc3QSGAoKcHJvamVjdF9pZBgBIAEoCUIEmPQYARIMCgRwYXRoGAIgASgJInQKEUxpc3RGaWxlc1Jlc3BvbnNlEgwKBHBhdGgYASABKAkSDAoEaG9tZRgCIAEoCRIwCgdlbnRyaWVzGAMgAygLMh8uaW5ua2VlcGVyLmhvc3RpbmcudjEuRmlsZUVudHJ5EhEKCXRydW5jYXRlZBgEIAEoCCJIChBGaW5kRmlsZXNSZXF1ZXN0EhgKCnByb2plY3RfaWQYASABKAlCBJj0GAESDAoEcGF0aBgCIAEoCRIMCgRuYW1lGAMgASgJIlEKEUZpbmRGaWxlc1Jlc3BvbnNlEi4KBWZpbGVzGAEgAygLMh8uaW5ua2VlcGVyLmhvc3RpbmcudjEuRmlsZU1hdGNoEgwKBG1vcmUYAiABKAgiSQoJRmlsZU1hdGNoEgwKBHBhdGgYASABKAkSLgoFZW50cnkYAiABKAsyHy5pbm5rZWVwZXIuaG9zdGluZy52MS5GaWxlRW50cnkiSgoPUmVhZEZpbGVSZXF1ZXN0EhgKCnByb2plY3RfaWQYASABKAlCBJj0GAESDAoEcGF0aBgCIAEoCRIPCgdwaWN0dXJlGAMgASgIIl8KEFJlYWRGaWxlUmVzcG9uc2USDwoHY29udGVudBgBIAEoDBIMCgRtb2RlGAIgASgNEiwKCG1vZGlmaWVkGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJbChBXcml0ZUZpbGVSZXF1ZXN0EhgKCnByb2plY3RfaWQYASABKAlCBJj0GAESDAoEcGF0aBgCIAEoCRIPCgdjb250ZW50GAMgASgMEg4KBmNyZWF0ZRgEIAEoCCITChFXcml0ZUZpbGVSZXNwb25zZSI+ChRNYWtlRGlyZWN0b3J5UmVxdWVzdBIYCgpwcm9qZWN0X2lkGAEgASgJQgSY9BgBEgwKBHBhdGgYAiABKAkiFwoVTWFrZURpcmVjdG9yeVJlc3BvbnNlIkcKEVJlbmFtZUZpbGVSZXF1ZXN0EhgKCnByb2plY3RfaWQYASABKAlCBJj0GAESDAoEZnJvbRgCIAEoCRIKCgJ0bxgDIAEoCSIUChJSZW5hbWVGaWxlUmVzcG9uc2UiTgoRRGVsZXRlRmlsZVJlcXVlc3QSGAoKcHJvamVjdF9pZBgBIAEoCUIEmPQYARIMCgRwYXRoGAIgASgJEhEKCXJlY3Vyc2l2ZRgDIAEoCCIUChJEZWxldGVGaWxlUmVzcG9uc2UiTQoVQ2hhbmdlRmlsZU1vZGVSZXF1ZXN0EhgKCnByb2plY3RfaWQYASABKAlCBJj0GAESDAoEcGF0aBgCIAEoCRIMCgRtb2RlGAMgASgNIhgKFkNoYW5nZUZpbGVNb2RlUmVzcG9uc2UiWwoSU3RhcnRVcGxvYWRSZXF1ZXN0EhgKCnByb2plY3RfaWQYASABKAlCBJj0GAESDAoEcGF0aBgCIAEoCRIMCgRzaXplGAMgASgEEg8KB3JlcGxhY2UYBCABKAgiNgoTU3RhcnRVcGxvYWRSZXNwb25zZRIRCgl1cGxvYWRfaWQYASABKAkSDAoEZG9uZRgCIAEoCCJPChZTZW5kVXBsb2FkQ2h1bmtSZXF1ZXN0EhcKCXVwbG9hZF9pZBgBIAEoCUIEmPQYCRIOCgZvZmZzZXQYAiABKAQSDAoEZGF0YRgDIAEoDCI5ChdTZW5kVXBsb2FkQ2h1bmtSZXNwb25zZRIQCghyZWNlaXZlZBgBIAEoBBIMCgRkb25lGAIgASgIIi4KE0NhbmNlbFVwbG9hZFJlcXVlc3QSFwoJdXBsb2FkX2lkGAEgASgJQgSY9BgJIhYKFENhbmNlbFVwbG9hZFJlc3BvbnNlIk8KFUNyZWF0ZURvd25sb2FkUmVxdWVzdBIYCgpwcm9qZWN0X2lkGAEgASgJQgSY9BgBEgwKBHBhdGgYAiABKAkSDgoGZm9sZGVyGAMgASgIIlUKFkNyZWF0ZURvd25sb2FkUmVzcG9uc2USCwoDdXJsGAEgASgJEi4KCmV4cGlyZXNfYXQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIjwKFVVucGFja0ludG9TaXRlUmVxdWVzdBIVCgdzaXRlX2lkGAEgASgJQgSY9BgCEgwKBHBhdGgYAiABKAkiGAoWVW5wYWNrSW50b1NpdGVSZXNwb25zZSItChRSZWFkVW5wYWNraW5nUmVxdWVzdBIVCgdzaXRlX2lkGAEgASgJQgSY9BgCIksKFVJlYWRVbnBhY2tpbmdSZXNwb25zZRIyCgl1bnBhY2tpbmcYASABKAsyHy5pbm5rZWVwZXIuaG9zdGluZy52MS5VbnBhY2tpbmci4wEKCVVucGFja2luZxIzCgVzdGF0ZRgBIAEoDjIkLmlubmtlZXBlci5ob3N0aW5nLnYxLlVucGFja2luZ1N0YXRlEg0KBWZpbGVzGAIgASgNEhEKCWFsbF9maWxlcxgDIAEoDRINCgVieXRlcxgEIAEoBBIRCglhbGxfYnl0ZXMYBSABKAQSDwoHcHJvYmxlbRgGIAEoCRISCgpmaXJzdF9wYWdlGAcgASgJEhAKCGxlZnRfb3V0GAggAygJEhYKDmxlZnRfb3V0X2NvdW50GAkgASgNEg4KBmJlc2lkZRgKIAMoCSp7CghGaWxlVHlwZRIZChVGSUxFX1RZUEVfVU5TUEVDSUZJRUQQABISCg5GSUxFX1RZUEVfRklMRRABEhcKE0ZJTEVfVFlQRV9ESVJFQ1RPUlkQAhISCg5GSUxFX1RZUEVfTElOSxADEhMKD0ZJTEVfVFlQRV9PVEhFUhAEKoQBCg5VbnBhY2tpbmdTdGF0ZRIfChtVTlBBQ0tJTkdfU1RBVEVfVU5TUEVDSUZJRUQQABIbChdVTlBBQ0tJTkdfU1RBVEVfUlVOTklORxABEhgKFFVOUEFDS0lOR19TVEFURV9ET05FEAISGgoWVU5QQUNLSU5HX1NUQVRFX0ZBSUxFRBADMr8NCgtGaWxlU2VydmljZRJzCglMaXN0RmlsZXMSJi5pbm5rZWVwZXIuaG9zdGluZy52MS5MaXN0RmlsZXNSZXF1ZXN0GicuaW5ua2VlcGVyLmhvc3RpbmcudjEuTGlzdEZpbGVzUmVzcG9uc2UiFZACAdLzGA5ob3N0aW5nLm1hbmFnZRJzCglGaW5kRmlsZXMSJi5pbm5rZWVwZXIuaG9zdGluZy52MS5GaW5kRmlsZXNSZXF1ZXN0GicuaW5ua2VlcGVyLmhvc3RpbmcudjEuRmluZEZpbGVzUmVzcG9uc2UiFZACAdLzGA5ob3N0aW5nLm1hbmFnZRJwCghSZWFkRmlsZRIlLmlubmtlZXBlci5ob3N0aW5nLnYxLlJlYWRGaWxlUmVxdWVzdBomLmlubmtlZXBlci5ob3N0aW5nLnYxLlJlYWRGaWxlUmVzcG9uc2UiFZACAdLzGA5ob3N0aW5nLm1hbmFnZRJwCglXcml0ZUZpbGUSJi5pbm5rZWVwZXIuaG9zdGluZy52MS5Xcml0ZUZpbGVSZXF1ZXN0GicuaW5ua2VlcGVyLmhvc3RpbmcudjEuV3JpdGVGaWxlUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRJ8Cg1NYWtlRGlyZWN0b3J5EiouaW5ua2VlcGVyLmhvc3RpbmcudjEuTWFrZURpcmVjdG9yeVJlcXVlc3QaKy5pbm5rZWVwZXIuaG9zdGluZy52MS5NYWtlRGlyZWN0b3J5UmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRJzCgpSZW5hbWVGaWxlEicuaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVuYW1lRmlsZVJlcXVlc3QaKC5pbm5rZWVwZXIuaG9zdGluZy52MS5SZW5hbWVGaWxlUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRJzCgpEZWxldGVGaWxlEicuaW5ua2VlcGVyLmhvc3RpbmcudjEuRGVsZXRlRmlsZVJlcXVlc3QaKC5pbm5rZWVwZXIuaG9zdGluZy52MS5EZWxldGVGaWxlUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRJ/Cg5DaGFuZ2VGaWxlTW9kZRIrLmlubmtlZXBlci5ob3N0aW5nLnYxLkNoYW5nZUZpbGVNb2RlUmVxdWVzdBosLmlubmtlZXBlci5ob3N0aW5nLnYxLkNoYW5nZUZpbGVNb2RlUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRJ2CgtTdGFydFVwbG9hZBIoLmlubmtlZXBlci5ob3N0aW5nLnYxLlN0YXJ0VXBsb2FkUmVxdWVzdBopLmlubmtlZXBlci5ob3N0aW5nLnYxLlN0YXJ0VXBsb2FkUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRKCAQoPU2VuZFVwbG9hZENodW5rEiwuaW5ua2VlcGVyLmhvc3RpbmcudjEuU2VuZFVwbG9hZENodW5rUmVxdWVzdBotLmlubmtlZXBlci5ob3N0aW5nLnYxLlNlbmRVcGxvYWRDaHVua1Jlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2USeQoMQ2FuY2VsVXBsb2FkEikuaW5ua2VlcGVyLmhvc3RpbmcudjEuQ2FuY2VsVXBsb2FkUmVxdWVzdBoqLmlubmtlZXBlci5ob3N0aW5nLnYxLkNhbmNlbFVwbG9hZFJlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2USfwoOVW5wYWNrSW50b1NpdGUSKy5pbm5rZWVwZXIuaG9zdGluZy52MS5VbnBhY2tJbnRvU2l0ZVJlcXVlc3QaLC5pbm5rZWVwZXIuaG9zdGluZy52MS5VbnBhY2tJbnRvU2l0ZVJlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2USfwoNUmVhZFVucGFja2luZxIqLmlubmtlZXBlci5ob3N0aW5nLnYxLlJlYWRVbnBhY2tpbmdSZXF1ZXN0GisuaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVhZFVucGFja2luZ1Jlc3BvbnNlIhWQAgHS8xgOaG9zdGluZy5tYW5hZ2USfwoOQ3JlYXRlRG93bmxvYWQSKy5pbm5rZWVwZXIuaG9zdGluZy52MS5DcmVhdGVEb3dubG9hZFJlcXVlc3QaLC5pbm5rZWVwZXIuaG9zdGluZy52MS5DcmVhdGVEb3dubG9hZFJlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2VC4QEKGGNvbS5pbm5rZWVwZXIuaG9zdGluZy52MUIKRmlsZXNQcm90b1ABWkdnaXRodWIuY29tL3lhY2luZW91YWxpZC9pbm5rZWVwZXIvZ2VuL2dvL2lubmtlZXBlci9ob3N0aW5nL3YxO2hvc3Rpbmd2MaICA0lIWKoCFElubmtlZXBlci5Ib3N0aW5nLlYxygIUSW5ua2VlcGVyXEhvc3RpbmdcVjHiAiBJbm5rZWVwZXJcSG9zdGluZ1xWMVxHUEJNZXRhZGF0YeoCFklubmtlZXBlcjo6SG9zdGluZzo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options]);
 
 /**
  * FileEntry is a file, folder or link in a folder.
@@ -128,6 +128,89 @@ export const ListFilesResponseSchema: GenMessage<ListFilesResponse> = /*@__PURE_
   messageDesc(file_innkeeper_hosting_v1_files, 2);
 
 /**
+ * @generated from message innkeeper.hosting.v1.FindFilesRequest
+ */
+export type FindFilesRequest = Message<"innkeeper.hosting.v1.FindFilesRequest"> & {
+  /**
+   * @generated from field: string project_id = 1;
+   */
+  projectId: string;
+
+  /**
+   * The folder below which to look; empty for the home.
+   *
+   * @generated from field: string path = 2;
+   */
+  path: string;
+
+  /**
+   * Words, 2 to 100 letters in all. Capital letters make no difference.
+   *
+   * @generated from field: string name = 3;
+   */
+  name: string;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.FindFilesRequest.
+ * Use `create(FindFilesRequestSchema)` to create a new message.
+ */
+export const FindFilesRequestSchema: GenMessage<FindFilesRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_files, 3);
+
+/**
+ * @generated from message innkeeper.hosting.v1.FindFilesResponse
+ */
+export type FindFilesResponse = Message<"innkeeper.hosting.v1.FindFilesResponse"> & {
+  /**
+   * The first 200, what fits best first.
+   *
+   * @generated from field: repeated innkeeper.hosting.v1.FileMatch files = 1;
+   */
+  files: FileMatch[];
+
+  /**
+   * There are more than these, or it did not get to the end in time.
+   *
+   * @generated from field: bool more = 2;
+   */
+  more: boolean;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.FindFilesResponse.
+ * Use `create(FindFilesResponseSchema)` to create a new message.
+ */
+export const FindFilesResponseSchema: GenMessage<FindFilesResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_files, 4);
+
+/**
+ * FileMatch is a file, folder or link whose name fits.
+ *
+ * @generated from message innkeeper.hosting.v1.FileMatch
+ */
+export type FileMatch = Message<"innkeeper.hosting.v1.FileMatch"> & {
+  /**
+   * From the project's home.
+   *
+   * @generated from field: string path = 1;
+   */
+  path: string;
+
+  /**
+   * @generated from field: innkeeper.hosting.v1.FileEntry entry = 2;
+   */
+  entry?: FileEntry | undefined;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.FileMatch.
+ * Use `create(FileMatchSchema)` to create a new message.
+ */
+export const FileMatchSchema: GenMessage<FileMatch> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_files, 5);
+
+/**
  * @generated from message innkeeper.hosting.v1.ReadFileRequest
  */
 export type ReadFileRequest = Message<"innkeeper.hosting.v1.ReadFileRequest"> & {
@@ -140,6 +223,14 @@ export type ReadFileRequest = Message<"innkeeper.hosting.v1.ReadFileRequest"> & 
    * @generated from field: string path = 2;
    */
   path: string;
+
+  /**
+   * It is to be shown as a picture, so it can have up to 8 MiB. InvalidArgument unless its name is one of a
+   * picture.
+   *
+   * @generated from field: bool picture = 3;
+   */
+  picture: boolean;
 };
 
 /**
@@ -147,7 +238,7 @@ export type ReadFileRequest = Message<"innkeeper.hosting.v1.ReadFileRequest"> & 
  * Use `create(ReadFileRequestSchema)` to create a new message.
  */
 export const ReadFileRequestSchema: GenMessage<ReadFileRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_files, 3);
+  messageDesc(file_innkeeper_hosting_v1_files, 6);
 
 /**
  * @generated from message innkeeper.hosting.v1.ReadFileResponse
@@ -174,7 +265,7 @@ export type ReadFileResponse = Message<"innkeeper.hosting.v1.ReadFileResponse"> 
  * Use `create(ReadFileResponseSchema)` to create a new message.
  */
 export const ReadFileResponseSchema: GenMessage<ReadFileResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_files, 4);
+  messageDesc(file_innkeeper_hosting_v1_files, 7);
 
 /**
  * @generated from message innkeeper.hosting.v1.WriteFileRequest
@@ -210,7 +301,7 @@ export type WriteFileRequest = Message<"innkeeper.hosting.v1.WriteFileRequest"> 
  * Use `create(WriteFileRequestSchema)` to create a new message.
  */
 export const WriteFileRequestSchema: GenMessage<WriteFileRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_files, 5);
+  messageDesc(file_innkeeper_hosting_v1_files, 8);
 
 /**
  * @generated from message innkeeper.hosting.v1.WriteFileResponse
@@ -223,7 +314,7 @@ export type WriteFileResponse = Message<"innkeeper.hosting.v1.WriteFileResponse"
  * Use `create(WriteFileResponseSchema)` to create a new message.
  */
 export const WriteFileResponseSchema: GenMessage<WriteFileResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_files, 6);
+  messageDesc(file_innkeeper_hosting_v1_files, 9);
 
 /**
  * @generated from message innkeeper.hosting.v1.MakeDirectoryRequest
@@ -245,7 +336,7 @@ export type MakeDirectoryRequest = Message<"innkeeper.hosting.v1.MakeDirectoryRe
  * Use `create(MakeDirectoryRequestSchema)` to create a new message.
  */
 export const MakeDirectoryRequestSchema: GenMessage<MakeDirectoryRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_files, 7);
+  messageDesc(file_innkeeper_hosting_v1_files, 10);
 
 /**
  * @generated from message innkeeper.hosting.v1.MakeDirectoryResponse
@@ -258,7 +349,7 @@ export type MakeDirectoryResponse = Message<"innkeeper.hosting.v1.MakeDirectoryR
  * Use `create(MakeDirectoryResponseSchema)` to create a new message.
  */
 export const MakeDirectoryResponseSchema: GenMessage<MakeDirectoryResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_files, 8);
+  messageDesc(file_innkeeper_hosting_v1_files, 11);
 
 /**
  * @generated from message innkeeper.hosting.v1.RenameFileRequest
@@ -285,7 +376,7 @@ export type RenameFileRequest = Message<"innkeeper.hosting.v1.RenameFileRequest"
  * Use `create(RenameFileRequestSchema)` to create a new message.
  */
 export const RenameFileRequestSchema: GenMessage<RenameFileRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_files, 9);
+  messageDesc(file_innkeeper_hosting_v1_files, 12);
 
 /**
  * @generated from message innkeeper.hosting.v1.RenameFileResponse
@@ -298,7 +389,7 @@ export type RenameFileResponse = Message<"innkeeper.hosting.v1.RenameFileRespons
  * Use `create(RenameFileResponseSchema)` to create a new message.
  */
 export const RenameFileResponseSchema: GenMessage<RenameFileResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_files, 10);
+  messageDesc(file_innkeeper_hosting_v1_files, 13);
 
 /**
  * @generated from message innkeeper.hosting.v1.DeleteFileRequest
@@ -327,7 +418,7 @@ export type DeleteFileRequest = Message<"innkeeper.hosting.v1.DeleteFileRequest"
  * Use `create(DeleteFileRequestSchema)` to create a new message.
  */
 export const DeleteFileRequestSchema: GenMessage<DeleteFileRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_files, 11);
+  messageDesc(file_innkeeper_hosting_v1_files, 14);
 
 /**
  * @generated from message innkeeper.hosting.v1.DeleteFileResponse
@@ -340,7 +431,7 @@ export type DeleteFileResponse = Message<"innkeeper.hosting.v1.DeleteFileRespons
  * Use `create(DeleteFileResponseSchema)` to create a new message.
  */
 export const DeleteFileResponseSchema: GenMessage<DeleteFileResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_files, 12);
+  messageDesc(file_innkeeper_hosting_v1_files, 15);
 
 /**
  * @generated from message innkeeper.hosting.v1.ChangeFileModeRequest
@@ -369,7 +460,7 @@ export type ChangeFileModeRequest = Message<"innkeeper.hosting.v1.ChangeFileMode
  * Use `create(ChangeFileModeRequestSchema)` to create a new message.
  */
 export const ChangeFileModeRequestSchema: GenMessage<ChangeFileModeRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_files, 13);
+  messageDesc(file_innkeeper_hosting_v1_files, 16);
 
 /**
  * @generated from message innkeeper.hosting.v1.ChangeFileModeResponse
@@ -382,7 +473,7 @@ export type ChangeFileModeResponse = Message<"innkeeper.hosting.v1.ChangeFileMod
  * Use `create(ChangeFileModeResponseSchema)` to create a new message.
  */
 export const ChangeFileModeResponseSchema: GenMessage<ChangeFileModeResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_files, 14);
+  messageDesc(file_innkeeper_hosting_v1_files, 17);
 
 /**
  * @generated from message innkeeper.hosting.v1.StartUploadRequest
@@ -420,7 +511,7 @@ export type StartUploadRequest = Message<"innkeeper.hosting.v1.StartUploadReques
  * Use `create(StartUploadRequestSchema)` to create a new message.
  */
 export const StartUploadRequestSchema: GenMessage<StartUploadRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_files, 15);
+  messageDesc(file_innkeeper_hosting_v1_files, 18);
 
 /**
  * @generated from message innkeeper.hosting.v1.StartUploadResponse
@@ -446,7 +537,7 @@ export type StartUploadResponse = Message<"innkeeper.hosting.v1.StartUploadRespo
  * Use `create(StartUploadResponseSchema)` to create a new message.
  */
 export const StartUploadResponseSchema: GenMessage<StartUploadResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_files, 16);
+  messageDesc(file_innkeeper_hosting_v1_files, 19);
 
 /**
  * @generated from message innkeeper.hosting.v1.SendUploadChunkRequest
@@ -477,7 +568,7 @@ export type SendUploadChunkRequest = Message<"innkeeper.hosting.v1.SendUploadChu
  * Use `create(SendUploadChunkRequestSchema)` to create a new message.
  */
 export const SendUploadChunkRequestSchema: GenMessage<SendUploadChunkRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_files, 17);
+  messageDesc(file_innkeeper_hosting_v1_files, 20);
 
 /**
  * @generated from message innkeeper.hosting.v1.SendUploadChunkResponse
@@ -503,7 +594,7 @@ export type SendUploadChunkResponse = Message<"innkeeper.hosting.v1.SendUploadCh
  * Use `create(SendUploadChunkResponseSchema)` to create a new message.
  */
 export const SendUploadChunkResponseSchema: GenMessage<SendUploadChunkResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_files, 18);
+  messageDesc(file_innkeeper_hosting_v1_files, 21);
 
 /**
  * @generated from message innkeeper.hosting.v1.CancelUploadRequest
@@ -520,7 +611,7 @@ export type CancelUploadRequest = Message<"innkeeper.hosting.v1.CancelUploadRequ
  * Use `create(CancelUploadRequestSchema)` to create a new message.
  */
 export const CancelUploadRequestSchema: GenMessage<CancelUploadRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_files, 19);
+  messageDesc(file_innkeeper_hosting_v1_files, 22);
 
 /**
  * @generated from message innkeeper.hosting.v1.CancelUploadResponse
@@ -533,7 +624,7 @@ export type CancelUploadResponse = Message<"innkeeper.hosting.v1.CancelUploadRes
  * Use `create(CancelUploadResponseSchema)` to create a new message.
  */
 export const CancelUploadResponseSchema: GenMessage<CancelUploadResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_files, 20);
+  messageDesc(file_innkeeper_hosting_v1_files, 23);
 
 /**
  * @generated from message innkeeper.hosting.v1.CreateDownloadRequest
@@ -548,6 +639,13 @@ export type CreateDownloadRequest = Message<"innkeeper.hosting.v1.CreateDownload
    * @generated from field: string path = 2;
    */
   path: string;
+
+  /**
+   * It is a folder. It comes as a ZIP file, without the links that are in it.
+   *
+   * @generated from field: bool folder = 3;
+   */
+  folder: boolean;
 };
 
 /**
@@ -555,7 +653,7 @@ export type CreateDownloadRequest = Message<"innkeeper.hosting.v1.CreateDownload
  * Use `create(CreateDownloadRequestSchema)` to create a new message.
  */
 export const CreateDownloadRequestSchema: GenMessage<CreateDownloadRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_files, 21);
+  messageDesc(file_innkeeper_hosting_v1_files, 24);
 
 /**
  * @generated from message innkeeper.hosting.v1.CreateDownloadResponse
@@ -580,7 +678,7 @@ export type CreateDownloadResponse = Message<"innkeeper.hosting.v1.CreateDownloa
  * Use `create(CreateDownloadResponseSchema)` to create a new message.
  */
 export const CreateDownloadResponseSchema: GenMessage<CreateDownloadResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_files, 22);
+  messageDesc(file_innkeeper_hosting_v1_files, 25);
 
 /**
  * @generated from message innkeeper.hosting.v1.UnpackIntoSiteRequest
@@ -604,7 +702,7 @@ export type UnpackIntoSiteRequest = Message<"innkeeper.hosting.v1.UnpackIntoSite
  * Use `create(UnpackIntoSiteRequestSchema)` to create a new message.
  */
 export const UnpackIntoSiteRequestSchema: GenMessage<UnpackIntoSiteRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_files, 23);
+  messageDesc(file_innkeeper_hosting_v1_files, 26);
 
 /**
  * @generated from message innkeeper.hosting.v1.UnpackIntoSiteResponse
@@ -617,7 +715,7 @@ export type UnpackIntoSiteResponse = Message<"innkeeper.hosting.v1.UnpackIntoSit
  * Use `create(UnpackIntoSiteResponseSchema)` to create a new message.
  */
 export const UnpackIntoSiteResponseSchema: GenMessage<UnpackIntoSiteResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_files, 24);
+  messageDesc(file_innkeeper_hosting_v1_files, 27);
 
 /**
  * @generated from message innkeeper.hosting.v1.ReadUnpackingRequest
@@ -634,7 +732,7 @@ export type ReadUnpackingRequest = Message<"innkeeper.hosting.v1.ReadUnpackingRe
  * Use `create(ReadUnpackingRequestSchema)` to create a new message.
  */
 export const ReadUnpackingRequestSchema: GenMessage<ReadUnpackingRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_files, 25);
+  messageDesc(file_innkeeper_hosting_v1_files, 28);
 
 /**
  * @generated from message innkeeper.hosting.v1.ReadUnpackingResponse
@@ -653,7 +751,7 @@ export type ReadUnpackingResponse = Message<"innkeeper.hosting.v1.ReadUnpackingR
  * Use `create(ReadUnpackingResponseSchema)` to create a new message.
  */
 export const ReadUnpackingResponseSchema: GenMessage<ReadUnpackingResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_files, 26);
+  messageDesc(file_innkeeper_hosting_v1_files, 29);
 
 /**
  * Unpacking is how far a ZIP file is on its way into a site.
@@ -727,7 +825,7 @@ export type Unpacking = Message<"innkeeper.hosting.v1.Unpacking"> & {
  * Use `create(UnpackingSchema)` to create a new message.
  */
 export const UnpackingSchema: GenMessage<Unpacking> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_files, 27);
+  messageDesc(file_innkeeper_hosting_v1_files, 30);
 
 /**
  * FileType is what an entry is.
@@ -823,7 +921,18 @@ export const FileService: GenService<{
     output: typeof ListFilesResponseSchema;
   },
   /**
-   * ReadFile returns a file of at most 2 MiB, for the editor.
+   * FindFiles returns the files and folders below a folder whose names have some words in them. It
+   * takes up to 20 seconds, and follows no links.
+   *
+   * @generated from rpc innkeeper.hosting.v1.FileService.FindFiles
+   */
+  findFiles: {
+    methodKind: "unary";
+    input: typeof FindFilesRequestSchema;
+    output: typeof FindFilesResponseSchema;
+  },
+  /**
+   * ReadFile returns a file of at most 2 MiB, for the editor, or a picture of at most 8 MiB.
    *
    * @generated from rpc innkeeper.hosting.v1.FileService.ReadFile
    */
@@ -941,10 +1050,10 @@ export const FileService: GenService<{
     output: typeof ReadUnpackingResponseSchema;
   },
   /**
-   * CreateDownload returns a link that downloads a file of up to 4 GiB: once,
-   * within a minute, and only in the session that asked for it. The link is
-   * a plain GET outside /rpc/, as browsers save files from navigations
-   * (ADR-0024, decision 6).
+   * CreateDownload returns a link that downloads a file of up to 4 GiB, or a
+   * folder with up to that much in it as a ZIP file: once, within a minute, and
+   * only in the session that asked for it. The link is a plain GET outside
+   * /rpc/, as browsers save files from navigations (ADR-0024, decision 6).
    *
    * @generated from rpc innkeeper.hosting.v1.FileService.CreateDownload
    */

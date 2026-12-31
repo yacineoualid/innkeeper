@@ -85,6 +85,7 @@ Each significant technical choice is recorded here as a short ADR, so the reason
 | [0079](0079-pictures-of-sites.md) | Pictures of sites, drawn by the browser, and what a broken site says | Accepted |
 | [0080](0080-find-or-do.md) | Find or do: one field for everything, and whose things it looks at | Accepted |
 | [0081](0081-adding-something.md) | Adding something: two questions, a small window, and what the server works out | Accepted |
+| [0082](0082-the-rest-of-the-customers-pages.md) | The rest of the customer's pages: one place for each thing, and what comes next | Accepted |
 
 ## Process
 

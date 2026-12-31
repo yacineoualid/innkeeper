@@ -7,9 +7,11 @@ import (
 	"errors"
 	"fmt"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"connectrpc.com/connect/v2"
@@ -32,8 +34,12 @@ import (
 // are not.
 
 const (
-	// maxEditorFile is the largest file the editor opens or saves.
+	// maxEditorFile is the largest file the editor opens or saves, and maxPicture the largest picture that
+	// is shown.
 	maxEditorFile = 2 << 20
+	maxPicture    = 8 << 20
+	// leastFind and mostFind are how many letters somebody looks for in the names of files.
+	leastFind, mostFind = 2, 100
 	// maxFilePath is the longest path accepted, in bytes (Linux's PATH_MAX).
 	maxFilePath = 4096
 	// fileChunk is how much of a saved file one tunnel message carries.
@@ -147,19 +153,57 @@ func (h fileHandler) ListFiles(ctx context.Context, req *hostingv1.ListFilesRequ
 	return &hostingv1.ListFilesResponse{Path: rel, Home: t.home, Entries: entries, Truncated: got.GetTruncated()}, nil
 }
 
+// FindFiles returns the files below a folder whose names have some words in them (ADR-0082).
+func (h fileHandler) FindFiles(ctx context.Context, req *hostingv1.FindFilesRequest) (*hostingv1.FindFilesResponse, error) {
+	name := strings.Join(strings.Fields(req.GetName()), " ")
+	if n := utf8.RuneCountInString(name); !utf8.ValidString(name) || strings.ContainsFunc(name, unicode.IsControl) || n < leastFind || n > mostFind {
+		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf("look for %d to %d letters of a name", leastFind, mostFind))
+	}
+	t, err := h.target(ctx, req.GetProjectId())
+	if err != nil {
+		return nil, err
+	}
+	dir, rel, err := t.abs(req.GetPath())
+	if err != nil {
+		return nil, err
+	}
+	got, err := h.ask(ctx, t, "look for files",
+		&agentv1.FileRequest{Op: &agentv1.FileRequest_Find{Find: &agentv1.FindFiles{Path: dir, Name: name}}}, fileTimeout)
+	if err != nil {
+		return nil, err
+	}
+	out := &hostingv1.FindFilesResponse{More: got.GetTruncated()}
+	for _, e := range got.GetFound() {
+		entry := fileEntry(e)
+		entry.Name = path.Base(e.GetName())
+		out.Files = append(out.Files, &hostingv1.FileMatch{Path: path.Join(rel, e.GetName()), Entry: entry})
+	}
+	return out, nil
+}
+
+// pictures are the endings of files that browsers show as pictures.
+var pictures = []string{".jpg", ".jpeg", ".png", ".gif", ".webp", ".avif", ".svg", ".ico", ".bmp"}
+
 func (h fileHandler) ReadFile(ctx context.Context, req *hostingv1.ReadFileRequest) (*hostingv1.ReadFileResponse, error) {
 	t, err := h.target(ctx, req.GetProjectId())
 	if err != nil {
 		return nil, err
 	}
-	file, _, err := t.inHome(req.GetPath())
+	file, rel, err := t.inHome(req.GetPath())
 	if err != nil {
 		return nil, err
+	}
+	most := maxEditorFile
+	if req.GetPicture() {
+		if !slices.Contains(pictures, strings.ToLower(path.Ext(rel))) {
+			return nil, connect.NewError(connect.CodeInvalidArgument, "this is no picture that a browser shows")
+		}
+		most = maxPicture
 	}
 	ctx, cancel := context.WithTimeout(ctx, fileTransferTimeout)
 	defer cancel()
 	tun, resp, err := h.s.tunnels(ctx, t.a.NodeID, t.request(&agentv1.FileRequest{
-		Op: &agentv1.FileRequest_Read{Read: &agentv1.ReadFile{Path: file, MaxSize: maxEditorFile}},
+		Op: &agentv1.FileRequest_Read{Read: &agentv1.ReadFile{Path: file, MaxSize: uint64(most)}}, //nolint:gosec // one of two sizes
 	}), fileTimeout)
 	if err := h.s.tunnelError(ctx, "read the file", resp, err); err != nil {
 		return nil, err
@@ -171,7 +215,7 @@ func (h fileHandler) ReadFile(ctx context.Context, req *hostingv1.ReadFileReques
 	if entry == nil {
 		return nil, connect.NewError(connect.CodeInternal, "the server's answer does not describe the file")
 	}
-	content := make([]byte, 0, min(entry.GetSize(), maxEditorFile))
+	content := make([]byte, 0, min(entry.GetSize(), uint64(most))) //nolint:gosec // one of two sizes
 	for {
 		r, err := tun.Receive()
 		if err != nil {
@@ -183,8 +227,8 @@ func (h fileHandler) ReadFile(ctx context.Context, req *hostingv1.ReadFileReques
 			}
 			break
 		}
-		if len(content)+len(r.GetData()) > maxEditorFile {
-			return nil, connect.NewError(connect.CodeFailedPrecondition, "the file grew past 2 MiB while it was read")
+		if len(content)+len(r.GetData()) > most {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Sprintf("the file grew past %d MiB while it was read", most>>20))
 		}
 		content = append(content, r.GetData()...)
 	}

@@ -162,6 +162,7 @@ func (s *Service) Register(server *connect.Server) {
 	billingv1connect.RegisterGatewayServiceHandler(server, s)
 	billingv1connect.RegisterPayServiceHandler(server, s)
 	billingv1connect.RegisterRenewalServiceHandler(server, s)
+	billingv1connect.RegisterAheadServiceHandler(server, s)
 	billingv1connect.RegisterWayServiceHandler(server, s)
 	billingv1connect.RegisterLateServiceHandler(server, s)
 	billingv1connect.RegisterFraudServiceHandler(server, s)

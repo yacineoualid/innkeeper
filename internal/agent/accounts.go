@@ -249,6 +249,9 @@ func (a *accounts) answer(ctx context.Context, req *agentv1.AgentRequest) (*agen
 	if fr := req.GetFile(); fr != nil && a.files != nil {
 		return a.files.answer(ctx, req, fr), true
 	}
+	if q := req.GetFindDatabaseUses(); q != nil && a.files != nil && a.files.own != nil {
+		return a.files.own.uses(ctx, a.objects, q), true
+	}
 	if a.unpacks != nil {
 		if resp, ok := a.unpacks.answer(req); ok { //nolint:contextcheck // unpacking outlives the request
 			return resp, true

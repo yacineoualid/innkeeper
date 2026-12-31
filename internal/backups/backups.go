@@ -217,6 +217,8 @@ func (s *Service) ListBackups(ctx context.Context, req *backupv1.ListBackupsRequ
 		return nil, s.fail(ctx, "look for problems with backups", err)
 	}
 	out.Place = p.message()
+	keep := retention(p.answers.GetKeep())
+	out.Keep = &backupv1.BackupKeep{Days: keep.GetDays(), Weeks: keep.GetWeeks(), Months: keep.GetMonths()}
 	if a.NightlyBackups && a.SuspendedAt == nil {
 		out.NextAt = timestamppb.New(s.nextNight(a.ID))
 	}

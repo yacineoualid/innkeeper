@@ -346,17 +346,190 @@ func (x *ListFilesResponse) GetTruncated() bool {
 	return false
 }
 
+type FindFilesRequest struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	// The folder below which to look; empty for the home.
+	Path string `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
+	// Words, 2 to 100 letters in all. Capital letters make no difference.
+	Name          string `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FindFilesRequest) Reset() {
+	*x = FindFilesRequest{}
+	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FindFilesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FindFilesRequest) ProtoMessage() {}
+
+func (x *FindFilesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FindFilesRequest.ProtoReflect.Descriptor instead.
+func (*FindFilesRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_hosting_v1_files_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *FindFilesRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *FindFilesRequest) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *FindFilesRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+type FindFilesResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The first 200, what fits best first.
+	Files []*FileMatch `protobuf:"bytes,1,rep,name=files,proto3" json:"files,omitempty"`
+	// There are more than these, or it did not get to the end in time.
+	More          bool `protobuf:"varint,2,opt,name=more,proto3" json:"more,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FindFilesResponse) Reset() {
+	*x = FindFilesResponse{}
+	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FindFilesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FindFilesResponse) ProtoMessage() {}
+
+func (x *FindFilesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FindFilesResponse.ProtoReflect.Descriptor instead.
+func (*FindFilesResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_hosting_v1_files_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *FindFilesResponse) GetFiles() []*FileMatch {
+	if x != nil {
+		return x.Files
+	}
+	return nil
+}
+
+func (x *FindFilesResponse) GetMore() bool {
+	if x != nil {
+		return x.More
+	}
+	return false
+}
+
+// FileMatch is a file, folder or link whose name fits.
+type FileMatch struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// From the project's home.
+	Path          string     `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	Entry         *FileEntry `protobuf:"bytes,2,opt,name=entry,proto3" json:"entry,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FileMatch) Reset() {
+	*x = FileMatch{}
+	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FileMatch) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FileMatch) ProtoMessage() {}
+
+func (x *FileMatch) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FileMatch.ProtoReflect.Descriptor instead.
+func (*FileMatch) Descriptor() ([]byte, []int) {
+	return file_innkeeper_hosting_v1_files_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *FileMatch) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *FileMatch) GetEntry() *FileEntry {
+	if x != nil {
+		return x.Entry
+	}
+	return nil
+}
+
 type ReadFileRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	ProjectId     string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
-	Path          string                 `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	Path      string                 `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
+	// It is to be shown as a picture, so it can have up to 8 MiB. InvalidArgument unless its name is one of a
+	// picture.
+	Picture       bool `protobuf:"varint,3,opt,name=picture,proto3" json:"picture,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ReadFileRequest) Reset() {
 	*x = ReadFileRequest{}
-	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[3]
+	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -368,7 +541,7 @@ func (x *ReadFileRequest) String() string {
 func (*ReadFileRequest) ProtoMessage() {}
 
 func (x *ReadFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[3]
+	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -381,7 +554,7 @@ func (x *ReadFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadFileRequest.ProtoReflect.Descriptor instead.
 func (*ReadFileRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_files_proto_rawDescGZIP(), []int{3}
+	return file_innkeeper_hosting_v1_files_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ReadFileRequest) GetProjectId() string {
@@ -398,6 +571,13 @@ func (x *ReadFileRequest) GetPath() string {
 	return ""
 }
 
+func (x *ReadFileRequest) GetPicture() bool {
+	if x != nil {
+		return x.Picture
+	}
+	return false
+}
+
 type ReadFileResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Content       []byte                 `protobuf:"bytes,1,opt,name=content,proto3" json:"content,omitempty"`
@@ -409,7 +589,7 @@ type ReadFileResponse struct {
 
 func (x *ReadFileResponse) Reset() {
 	*x = ReadFileResponse{}
-	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[4]
+	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -421,7 +601,7 @@ func (x *ReadFileResponse) String() string {
 func (*ReadFileResponse) ProtoMessage() {}
 
 func (x *ReadFileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[4]
+	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -434,7 +614,7 @@ func (x *ReadFileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadFileResponse.ProtoReflect.Descriptor instead.
 func (*ReadFileResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_files_proto_rawDescGZIP(), []int{4}
+	return file_innkeeper_hosting_v1_files_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ReadFileResponse) GetContent() []byte {
@@ -472,7 +652,7 @@ type WriteFileRequest struct {
 
 func (x *WriteFileRequest) Reset() {
 	*x = WriteFileRequest{}
-	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[5]
+	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -484,7 +664,7 @@ func (x *WriteFileRequest) String() string {
 func (*WriteFileRequest) ProtoMessage() {}
 
 func (x *WriteFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[5]
+	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -497,7 +677,7 @@ func (x *WriteFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WriteFileRequest.ProtoReflect.Descriptor instead.
 func (*WriteFileRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_files_proto_rawDescGZIP(), []int{5}
+	return file_innkeeper_hosting_v1_files_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *WriteFileRequest) GetProjectId() string {
@@ -536,7 +716,7 @@ type WriteFileResponse struct {
 
 func (x *WriteFileResponse) Reset() {
 	*x = WriteFileResponse{}
-	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[6]
+	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -548,7 +728,7 @@ func (x *WriteFileResponse) String() string {
 func (*WriteFileResponse) ProtoMessage() {}
 
 func (x *WriteFileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[6]
+	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -561,7 +741,7 @@ func (x *WriteFileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WriteFileResponse.ProtoReflect.Descriptor instead.
 func (*WriteFileResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_files_proto_rawDescGZIP(), []int{6}
+	return file_innkeeper_hosting_v1_files_proto_rawDescGZIP(), []int{9}
 }
 
 type MakeDirectoryRequest struct {
@@ -574,7 +754,7 @@ type MakeDirectoryRequest struct {
 
 func (x *MakeDirectoryRequest) Reset() {
 	*x = MakeDirectoryRequest{}
-	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[7]
+	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -586,7 +766,7 @@ func (x *MakeDirectoryRequest) String() string {
 func (*MakeDirectoryRequest) ProtoMessage() {}
 
 func (x *MakeDirectoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[7]
+	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -599,7 +779,7 @@ func (x *MakeDirectoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MakeDirectoryRequest.ProtoReflect.Descriptor instead.
 func (*MakeDirectoryRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_files_proto_rawDescGZIP(), []int{7}
+	return file_innkeeper_hosting_v1_files_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *MakeDirectoryRequest) GetProjectId() string {
@@ -624,7 +804,7 @@ type MakeDirectoryResponse struct {
 
 func (x *MakeDirectoryResponse) Reset() {
 	*x = MakeDirectoryResponse{}
-	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[8]
+	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -636,7 +816,7 @@ func (x *MakeDirectoryResponse) String() string {
 func (*MakeDirectoryResponse) ProtoMessage() {}
 
 func (x *MakeDirectoryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[8]
+	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -649,7 +829,7 @@ func (x *MakeDirectoryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MakeDirectoryResponse.ProtoReflect.Descriptor instead.
 func (*MakeDirectoryResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_files_proto_rawDescGZIP(), []int{8}
+	return file_innkeeper_hosting_v1_files_proto_rawDescGZIP(), []int{11}
 }
 
 type RenameFileRequest struct {
@@ -663,7 +843,7 @@ type RenameFileRequest struct {
 
 func (x *RenameFileRequest) Reset() {
 	*x = RenameFileRequest{}
-	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[9]
+	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -675,7 +855,7 @@ func (x *RenameFileRequest) String() string {
 func (*RenameFileRequest) ProtoMessage() {}
 
 func (x *RenameFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[9]
+	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -688,7 +868,7 @@ func (x *RenameFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenameFileRequest.ProtoReflect.Descriptor instead.
 func (*RenameFileRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_files_proto_rawDescGZIP(), []int{9}
+	return file_innkeeper_hosting_v1_files_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *RenameFileRequest) GetProjectId() string {
@@ -720,7 +900,7 @@ type RenameFileResponse struct {
 
 func (x *RenameFileResponse) Reset() {
 	*x = RenameFileResponse{}
-	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[10]
+	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -732,7 +912,7 @@ func (x *RenameFileResponse) String() string {
 func (*RenameFileResponse) ProtoMessage() {}
 
 func (x *RenameFileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[10]
+	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -745,7 +925,7 @@ func (x *RenameFileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenameFileResponse.ProtoReflect.Descriptor instead.
 func (*RenameFileResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_files_proto_rawDescGZIP(), []int{10}
+	return file_innkeeper_hosting_v1_files_proto_rawDescGZIP(), []int{13}
 }
 
 type DeleteFileRequest struct {
@@ -760,7 +940,7 @@ type DeleteFileRequest struct {
 
 func (x *DeleteFileRequest) Reset() {
 	*x = DeleteFileRequest{}
-	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[11]
+	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -772,7 +952,7 @@ func (x *DeleteFileRequest) String() string {
 func (*DeleteFileRequest) ProtoMessage() {}
 
 func (x *DeleteFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[11]
+	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -785,7 +965,7 @@ func (x *DeleteFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteFileRequest.ProtoReflect.Descriptor instead.
 func (*DeleteFileRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_files_proto_rawDescGZIP(), []int{11}
+	return file_innkeeper_hosting_v1_files_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *DeleteFileRequest) GetProjectId() string {
@@ -817,7 +997,7 @@ type DeleteFileResponse struct {
 
 func (x *DeleteFileResponse) Reset() {
 	*x = DeleteFileResponse{}
-	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[12]
+	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -829,7 +1009,7 @@ func (x *DeleteFileResponse) String() string {
 func (*DeleteFileResponse) ProtoMessage() {}
 
 func (x *DeleteFileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[12]
+	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -842,7 +1022,7 @@ func (x *DeleteFileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteFileResponse.ProtoReflect.Descriptor instead.
 func (*DeleteFileResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_files_proto_rawDescGZIP(), []int{12}
+	return file_innkeeper_hosting_v1_files_proto_rawDescGZIP(), []int{15}
 }
 
 type ChangeFileModeRequest struct {
@@ -857,7 +1037,7 @@ type ChangeFileModeRequest struct {
 
 func (x *ChangeFileModeRequest) Reset() {
 	*x = ChangeFileModeRequest{}
-	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[13]
+	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -869,7 +1049,7 @@ func (x *ChangeFileModeRequest) String() string {
 func (*ChangeFileModeRequest) ProtoMessage() {}
 
 func (x *ChangeFileModeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[13]
+	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -882,7 +1062,7 @@ func (x *ChangeFileModeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangeFileModeRequest.ProtoReflect.Descriptor instead.
 func (*ChangeFileModeRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_files_proto_rawDescGZIP(), []int{13}
+	return file_innkeeper_hosting_v1_files_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ChangeFileModeRequest) GetProjectId() string {
@@ -914,7 +1094,7 @@ type ChangeFileModeResponse struct {
 
 func (x *ChangeFileModeResponse) Reset() {
 	*x = ChangeFileModeResponse{}
-	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[14]
+	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -926,7 +1106,7 @@ func (x *ChangeFileModeResponse) String() string {
 func (*ChangeFileModeResponse) ProtoMessage() {}
 
 func (x *ChangeFileModeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[14]
+	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -939,7 +1119,7 @@ func (x *ChangeFileModeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangeFileModeResponse.ProtoReflect.Descriptor instead.
 func (*ChangeFileModeResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_files_proto_rawDescGZIP(), []int{14}
+	return file_innkeeper_hosting_v1_files_proto_rawDescGZIP(), []int{17}
 }
 
 type StartUploadRequest struct {
@@ -957,7 +1137,7 @@ type StartUploadRequest struct {
 
 func (x *StartUploadRequest) Reset() {
 	*x = StartUploadRequest{}
-	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[15]
+	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -969,7 +1149,7 @@ func (x *StartUploadRequest) String() string {
 func (*StartUploadRequest) ProtoMessage() {}
 
 func (x *StartUploadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[15]
+	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -982,7 +1162,7 @@ func (x *StartUploadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartUploadRequest.ProtoReflect.Descriptor instead.
 func (*StartUploadRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_files_proto_rawDescGZIP(), []int{15}
+	return file_innkeeper_hosting_v1_files_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *StartUploadRequest) GetProjectId() string {
@@ -1025,7 +1205,7 @@ type StartUploadResponse struct {
 
 func (x *StartUploadResponse) Reset() {
 	*x = StartUploadResponse{}
-	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[16]
+	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1037,7 +1217,7 @@ func (x *StartUploadResponse) String() string {
 func (*StartUploadResponse) ProtoMessage() {}
 
 func (x *StartUploadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[16]
+	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1050,7 +1230,7 @@ func (x *StartUploadResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartUploadResponse.ProtoReflect.Descriptor instead.
 func (*StartUploadResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_files_proto_rawDescGZIP(), []int{16}
+	return file_innkeeper_hosting_v1_files_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *StartUploadResponse) GetUploadId() string {
@@ -1080,7 +1260,7 @@ type SendUploadChunkRequest struct {
 
 func (x *SendUploadChunkRequest) Reset() {
 	*x = SendUploadChunkRequest{}
-	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[17]
+	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1092,7 +1272,7 @@ func (x *SendUploadChunkRequest) String() string {
 func (*SendUploadChunkRequest) ProtoMessage() {}
 
 func (x *SendUploadChunkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[17]
+	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1105,7 +1285,7 @@ func (x *SendUploadChunkRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendUploadChunkRequest.ProtoReflect.Descriptor instead.
 func (*SendUploadChunkRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_files_proto_rawDescGZIP(), []int{17}
+	return file_innkeeper_hosting_v1_files_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *SendUploadChunkRequest) GetUploadId() string {
@@ -1141,7 +1321,7 @@ type SendUploadChunkResponse struct {
 
 func (x *SendUploadChunkResponse) Reset() {
 	*x = SendUploadChunkResponse{}
-	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[18]
+	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1153,7 +1333,7 @@ func (x *SendUploadChunkResponse) String() string {
 func (*SendUploadChunkResponse) ProtoMessage() {}
 
 func (x *SendUploadChunkResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[18]
+	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1166,7 +1346,7 @@ func (x *SendUploadChunkResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendUploadChunkResponse.ProtoReflect.Descriptor instead.
 func (*SendUploadChunkResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_files_proto_rawDescGZIP(), []int{18}
+	return file_innkeeper_hosting_v1_files_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *SendUploadChunkResponse) GetReceived() uint64 {
@@ -1192,7 +1372,7 @@ type CancelUploadRequest struct {
 
 func (x *CancelUploadRequest) Reset() {
 	*x = CancelUploadRequest{}
-	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[19]
+	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1204,7 +1384,7 @@ func (x *CancelUploadRequest) String() string {
 func (*CancelUploadRequest) ProtoMessage() {}
 
 func (x *CancelUploadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[19]
+	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1217,7 +1397,7 @@ func (x *CancelUploadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelUploadRequest.ProtoReflect.Descriptor instead.
 func (*CancelUploadRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_files_proto_rawDescGZIP(), []int{19}
+	return file_innkeeper_hosting_v1_files_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *CancelUploadRequest) GetUploadId() string {
@@ -1235,7 +1415,7 @@ type CancelUploadResponse struct {
 
 func (x *CancelUploadResponse) Reset() {
 	*x = CancelUploadResponse{}
-	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[20]
+	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1247,7 +1427,7 @@ func (x *CancelUploadResponse) String() string {
 func (*CancelUploadResponse) ProtoMessage() {}
 
 func (x *CancelUploadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[20]
+	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1260,20 +1440,22 @@ func (x *CancelUploadResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelUploadResponse.ProtoReflect.Descriptor instead.
 func (*CancelUploadResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_files_proto_rawDescGZIP(), []int{20}
+	return file_innkeeper_hosting_v1_files_proto_rawDescGZIP(), []int{23}
 }
 
 type CreateDownloadRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	ProjectId     string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
-	Path          string                 `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	Path      string                 `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
+	// It is a folder. It comes as a ZIP file, without the links that are in it.
+	Folder        bool `protobuf:"varint,3,opt,name=folder,proto3" json:"folder,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CreateDownloadRequest) Reset() {
 	*x = CreateDownloadRequest{}
-	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[21]
+	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1285,7 +1467,7 @@ func (x *CreateDownloadRequest) String() string {
 func (*CreateDownloadRequest) ProtoMessage() {}
 
 func (x *CreateDownloadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[21]
+	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1298,7 +1480,7 @@ func (x *CreateDownloadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateDownloadRequest.ProtoReflect.Descriptor instead.
 func (*CreateDownloadRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_files_proto_rawDescGZIP(), []int{21}
+	return file_innkeeper_hosting_v1_files_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *CreateDownloadRequest) GetProjectId() string {
@@ -1315,6 +1497,13 @@ func (x *CreateDownloadRequest) GetPath() string {
 	return ""
 }
 
+func (x *CreateDownloadRequest) GetFolder() bool {
+	if x != nil {
+		return x.Folder
+	}
+	return false
+}
+
 type CreateDownloadResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// A path on this server, such as /files/download/…, to open from this
@@ -1327,7 +1516,7 @@ type CreateDownloadResponse struct {
 
 func (x *CreateDownloadResponse) Reset() {
 	*x = CreateDownloadResponse{}
-	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[22]
+	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1339,7 +1528,7 @@ func (x *CreateDownloadResponse) String() string {
 func (*CreateDownloadResponse) ProtoMessage() {}
 
 func (x *CreateDownloadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[22]
+	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1352,7 +1541,7 @@ func (x *CreateDownloadResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateDownloadResponse.ProtoReflect.Descriptor instead.
 func (*CreateDownloadResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_files_proto_rawDescGZIP(), []int{22}
+	return file_innkeeper_hosting_v1_files_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *CreateDownloadResponse) GetUrl() string {
@@ -1380,7 +1569,7 @@ type UnpackIntoSiteRequest struct {
 
 func (x *UnpackIntoSiteRequest) Reset() {
 	*x = UnpackIntoSiteRequest{}
-	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[23]
+	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1392,7 +1581,7 @@ func (x *UnpackIntoSiteRequest) String() string {
 func (*UnpackIntoSiteRequest) ProtoMessage() {}
 
 func (x *UnpackIntoSiteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[23]
+	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1405,7 +1594,7 @@ func (x *UnpackIntoSiteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnpackIntoSiteRequest.ProtoReflect.Descriptor instead.
 func (*UnpackIntoSiteRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_files_proto_rawDescGZIP(), []int{23}
+	return file_innkeeper_hosting_v1_files_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *UnpackIntoSiteRequest) GetSiteId() string {
@@ -1430,7 +1619,7 @@ type UnpackIntoSiteResponse struct {
 
 func (x *UnpackIntoSiteResponse) Reset() {
 	*x = UnpackIntoSiteResponse{}
-	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[24]
+	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1442,7 +1631,7 @@ func (x *UnpackIntoSiteResponse) String() string {
 func (*UnpackIntoSiteResponse) ProtoMessage() {}
 
 func (x *UnpackIntoSiteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[24]
+	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1455,7 +1644,7 @@ func (x *UnpackIntoSiteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnpackIntoSiteResponse.ProtoReflect.Descriptor instead.
 func (*UnpackIntoSiteResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_files_proto_rawDescGZIP(), []int{24}
+	return file_innkeeper_hosting_v1_files_proto_rawDescGZIP(), []int{27}
 }
 
 type ReadUnpackingRequest struct {
@@ -1467,7 +1656,7 @@ type ReadUnpackingRequest struct {
 
 func (x *ReadUnpackingRequest) Reset() {
 	*x = ReadUnpackingRequest{}
-	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[25]
+	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1479,7 +1668,7 @@ func (x *ReadUnpackingRequest) String() string {
 func (*ReadUnpackingRequest) ProtoMessage() {}
 
 func (x *ReadUnpackingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[25]
+	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1492,7 +1681,7 @@ func (x *ReadUnpackingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadUnpackingRequest.ProtoReflect.Descriptor instead.
 func (*ReadUnpackingRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_files_proto_rawDescGZIP(), []int{25}
+	return file_innkeeper_hosting_v1_files_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ReadUnpackingRequest) GetSiteId() string {
@@ -1512,7 +1701,7 @@ type ReadUnpackingResponse struct {
 
 func (x *ReadUnpackingResponse) Reset() {
 	*x = ReadUnpackingResponse{}
-	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[26]
+	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1524,7 +1713,7 @@ func (x *ReadUnpackingResponse) String() string {
 func (*ReadUnpackingResponse) ProtoMessage() {}
 
 func (x *ReadUnpackingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[26]
+	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1537,7 +1726,7 @@ func (x *ReadUnpackingResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadUnpackingResponse.ProtoReflect.Descriptor instead.
 func (*ReadUnpackingResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_files_proto_rawDescGZIP(), []int{26}
+	return file_innkeeper_hosting_v1_files_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *ReadUnpackingResponse) GetUnpacking() *Unpacking {
@@ -1571,7 +1760,7 @@ type Unpacking struct {
 
 func (x *Unpacking) Reset() {
 	*x = Unpacking{}
-	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[27]
+	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1583,7 +1772,7 @@ func (x *Unpacking) String() string {
 func (*Unpacking) ProtoMessage() {}
 
 func (x *Unpacking) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[27]
+	mi := &file_innkeeper_hosting_v1_files_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1596,7 +1785,7 @@ func (x *Unpacking) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Unpacking.ProtoReflect.Descriptor instead.
 func (*Unpacking) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_files_proto_rawDescGZIP(), []int{27}
+	return file_innkeeper_hosting_v1_files_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *Unpacking) GetState() UnpackingState {
@@ -1690,11 +1879,23 @@ const file_innkeeper_hosting_v1_files_proto_rawDesc = "" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x12\n" +
 	"\x04home\x18\x02 \x01(\tR\x04home\x129\n" +
 	"\aentries\x18\x03 \x03(\v2\x1f.innkeeper.hosting.v1.FileEntryR\aentries\x12\x1c\n" +
-	"\ttruncated\x18\x04 \x01(\bR\ttruncated\"J\n" +
+	"\ttruncated\x18\x04 \x01(\bR\ttruncated\"_\n" +
+	"\x10FindFilesRequest\x12#\n" +
+	"\n" +
+	"project_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\tprojectId\x12\x12\n" +
+	"\x04path\x18\x02 \x01(\tR\x04path\x12\x12\n" +
+	"\x04name\x18\x03 \x01(\tR\x04name\"^\n" +
+	"\x11FindFilesResponse\x125\n" +
+	"\x05files\x18\x01 \x03(\v2\x1f.innkeeper.hosting.v1.FileMatchR\x05files\x12\x12\n" +
+	"\x04more\x18\x02 \x01(\bR\x04more\"V\n" +
+	"\tFileMatch\x12\x12\n" +
+	"\x04path\x18\x01 \x01(\tR\x04path\x125\n" +
+	"\x05entry\x18\x02 \x01(\v2\x1f.innkeeper.hosting.v1.FileEntryR\x05entry\"d\n" +
 	"\x0fReadFileRequest\x12#\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\tprojectId\x12\x12\n" +
-	"\x04path\x18\x02 \x01(\tR\x04path\"x\n" +
+	"\x04path\x18\x02 \x01(\tR\x04path\x12\x18\n" +
+	"\apicture\x18\x03 \x01(\bR\apicture\"x\n" +
 	"\x10ReadFileResponse\x12\x18\n" +
 	"\acontent\x18\x01 \x01(\fR\acontent\x12\x12\n" +
 	"\x04mode\x18\x02 \x01(\rR\x04mode\x126\n" +
@@ -1747,11 +1948,12 @@ const file_innkeeper_hosting_v1_files_proto_rawDesc = "" +
 	"\x04done\x18\x02 \x01(\bR\x04done\"8\n" +
 	"\x13CancelUploadRequest\x12!\n" +
 	"\tupload_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\tR\buploadId\"\x16\n" +
-	"\x14CancelUploadResponse\"P\n" +
+	"\x14CancelUploadResponse\"h\n" +
 	"\x15CreateDownloadRequest\x12#\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\tprojectId\x12\x12\n" +
-	"\x04path\x18\x02 \x01(\tR\x04path\"e\n" +
+	"\x04path\x18\x02 \x01(\tR\x04path\x12\x16\n" +
+	"\x06folder\x18\x03 \x01(\bR\x06folder\"e\n" +
 	"\x16CreateDownloadResponse\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x129\n" +
 	"\n" +
@@ -1787,9 +1989,10 @@ const file_innkeeper_hosting_v1_files_proto_rawDesc = "" +
 	"\x1bUNPACKING_STATE_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17UNPACKING_STATE_RUNNING\x10\x01\x12\x18\n" +
 	"\x14UNPACKING_STATE_DONE\x10\x02\x12\x1a\n" +
-	"\x16UNPACKING_STATE_FAILED\x10\x032\xca\f\n" +
+	"\x16UNPACKING_STATE_FAILED\x10\x032\xbf\r\n" +
 	"\vFileService\x12s\n" +
-	"\tListFiles\x12&.innkeeper.hosting.v1.ListFilesRequest\x1a'.innkeeper.hosting.v1.ListFilesResponse\"\x15\xd2\xf3\x18\x0ehosting.manage\x90\x02\x01\x12p\n" +
+	"\tListFiles\x12&.innkeeper.hosting.v1.ListFilesRequest\x1a'.innkeeper.hosting.v1.ListFilesResponse\"\x15\xd2\xf3\x18\x0ehosting.manage\x90\x02\x01\x12s\n" +
+	"\tFindFiles\x12&.innkeeper.hosting.v1.FindFilesRequest\x1a'.innkeeper.hosting.v1.FindFilesResponse\"\x15\xd2\xf3\x18\x0ehosting.manage\x90\x02\x01\x12p\n" +
 	"\bReadFile\x12%.innkeeper.hosting.v1.ReadFileRequest\x1a&.innkeeper.hosting.v1.ReadFileResponse\"\x15\xd2\xf3\x18\x0ehosting.manage\x90\x02\x01\x12p\n" +
 	"\tWriteFile\x12&.innkeeper.hosting.v1.WriteFileRequest\x1a'.innkeeper.hosting.v1.WriteFileResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12|\n" +
 	"\rMakeDirectory\x12*.innkeeper.hosting.v1.MakeDirectoryRequest\x1a+.innkeeper.hosting.v1.MakeDirectoryResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12s\n" +
@@ -1820,79 +2023,86 @@ func file_innkeeper_hosting_v1_files_proto_rawDescGZIP() []byte {
 }
 
 var file_innkeeper_hosting_v1_files_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_innkeeper_hosting_v1_files_proto_msgTypes = make([]protoimpl.MessageInfo, 28)
+var file_innkeeper_hosting_v1_files_proto_msgTypes = make([]protoimpl.MessageInfo, 31)
 var file_innkeeper_hosting_v1_files_proto_goTypes = []any{
 	(FileType)(0),                   // 0: innkeeper.hosting.v1.FileType
 	(UnpackingState)(0),             // 1: innkeeper.hosting.v1.UnpackingState
 	(*FileEntry)(nil),               // 2: innkeeper.hosting.v1.FileEntry
 	(*ListFilesRequest)(nil),        // 3: innkeeper.hosting.v1.ListFilesRequest
 	(*ListFilesResponse)(nil),       // 4: innkeeper.hosting.v1.ListFilesResponse
-	(*ReadFileRequest)(nil),         // 5: innkeeper.hosting.v1.ReadFileRequest
-	(*ReadFileResponse)(nil),        // 6: innkeeper.hosting.v1.ReadFileResponse
-	(*WriteFileRequest)(nil),        // 7: innkeeper.hosting.v1.WriteFileRequest
-	(*WriteFileResponse)(nil),       // 8: innkeeper.hosting.v1.WriteFileResponse
-	(*MakeDirectoryRequest)(nil),    // 9: innkeeper.hosting.v1.MakeDirectoryRequest
-	(*MakeDirectoryResponse)(nil),   // 10: innkeeper.hosting.v1.MakeDirectoryResponse
-	(*RenameFileRequest)(nil),       // 11: innkeeper.hosting.v1.RenameFileRequest
-	(*RenameFileResponse)(nil),      // 12: innkeeper.hosting.v1.RenameFileResponse
-	(*DeleteFileRequest)(nil),       // 13: innkeeper.hosting.v1.DeleteFileRequest
-	(*DeleteFileResponse)(nil),      // 14: innkeeper.hosting.v1.DeleteFileResponse
-	(*ChangeFileModeRequest)(nil),   // 15: innkeeper.hosting.v1.ChangeFileModeRequest
-	(*ChangeFileModeResponse)(nil),  // 16: innkeeper.hosting.v1.ChangeFileModeResponse
-	(*StartUploadRequest)(nil),      // 17: innkeeper.hosting.v1.StartUploadRequest
-	(*StartUploadResponse)(nil),     // 18: innkeeper.hosting.v1.StartUploadResponse
-	(*SendUploadChunkRequest)(nil),  // 19: innkeeper.hosting.v1.SendUploadChunkRequest
-	(*SendUploadChunkResponse)(nil), // 20: innkeeper.hosting.v1.SendUploadChunkResponse
-	(*CancelUploadRequest)(nil),     // 21: innkeeper.hosting.v1.CancelUploadRequest
-	(*CancelUploadResponse)(nil),    // 22: innkeeper.hosting.v1.CancelUploadResponse
-	(*CreateDownloadRequest)(nil),   // 23: innkeeper.hosting.v1.CreateDownloadRequest
-	(*CreateDownloadResponse)(nil),  // 24: innkeeper.hosting.v1.CreateDownloadResponse
-	(*UnpackIntoSiteRequest)(nil),   // 25: innkeeper.hosting.v1.UnpackIntoSiteRequest
-	(*UnpackIntoSiteResponse)(nil),  // 26: innkeeper.hosting.v1.UnpackIntoSiteResponse
-	(*ReadUnpackingRequest)(nil),    // 27: innkeeper.hosting.v1.ReadUnpackingRequest
-	(*ReadUnpackingResponse)(nil),   // 28: innkeeper.hosting.v1.ReadUnpackingResponse
-	(*Unpacking)(nil),               // 29: innkeeper.hosting.v1.Unpacking
-	(*timestamppb.Timestamp)(nil),   // 30: google.protobuf.Timestamp
+	(*FindFilesRequest)(nil),        // 5: innkeeper.hosting.v1.FindFilesRequest
+	(*FindFilesResponse)(nil),       // 6: innkeeper.hosting.v1.FindFilesResponse
+	(*FileMatch)(nil),               // 7: innkeeper.hosting.v1.FileMatch
+	(*ReadFileRequest)(nil),         // 8: innkeeper.hosting.v1.ReadFileRequest
+	(*ReadFileResponse)(nil),        // 9: innkeeper.hosting.v1.ReadFileResponse
+	(*WriteFileRequest)(nil),        // 10: innkeeper.hosting.v1.WriteFileRequest
+	(*WriteFileResponse)(nil),       // 11: innkeeper.hosting.v1.WriteFileResponse
+	(*MakeDirectoryRequest)(nil),    // 12: innkeeper.hosting.v1.MakeDirectoryRequest
+	(*MakeDirectoryResponse)(nil),   // 13: innkeeper.hosting.v1.MakeDirectoryResponse
+	(*RenameFileRequest)(nil),       // 14: innkeeper.hosting.v1.RenameFileRequest
+	(*RenameFileResponse)(nil),      // 15: innkeeper.hosting.v1.RenameFileResponse
+	(*DeleteFileRequest)(nil),       // 16: innkeeper.hosting.v1.DeleteFileRequest
+	(*DeleteFileResponse)(nil),      // 17: innkeeper.hosting.v1.DeleteFileResponse
+	(*ChangeFileModeRequest)(nil),   // 18: innkeeper.hosting.v1.ChangeFileModeRequest
+	(*ChangeFileModeResponse)(nil),  // 19: innkeeper.hosting.v1.ChangeFileModeResponse
+	(*StartUploadRequest)(nil),      // 20: innkeeper.hosting.v1.StartUploadRequest
+	(*StartUploadResponse)(nil),     // 21: innkeeper.hosting.v1.StartUploadResponse
+	(*SendUploadChunkRequest)(nil),  // 22: innkeeper.hosting.v1.SendUploadChunkRequest
+	(*SendUploadChunkResponse)(nil), // 23: innkeeper.hosting.v1.SendUploadChunkResponse
+	(*CancelUploadRequest)(nil),     // 24: innkeeper.hosting.v1.CancelUploadRequest
+	(*CancelUploadResponse)(nil),    // 25: innkeeper.hosting.v1.CancelUploadResponse
+	(*CreateDownloadRequest)(nil),   // 26: innkeeper.hosting.v1.CreateDownloadRequest
+	(*CreateDownloadResponse)(nil),  // 27: innkeeper.hosting.v1.CreateDownloadResponse
+	(*UnpackIntoSiteRequest)(nil),   // 28: innkeeper.hosting.v1.UnpackIntoSiteRequest
+	(*UnpackIntoSiteResponse)(nil),  // 29: innkeeper.hosting.v1.UnpackIntoSiteResponse
+	(*ReadUnpackingRequest)(nil),    // 30: innkeeper.hosting.v1.ReadUnpackingRequest
+	(*ReadUnpackingResponse)(nil),   // 31: innkeeper.hosting.v1.ReadUnpackingResponse
+	(*Unpacking)(nil),               // 32: innkeeper.hosting.v1.Unpacking
+	(*timestamppb.Timestamp)(nil),   // 33: google.protobuf.Timestamp
 }
 var file_innkeeper_hosting_v1_files_proto_depIdxs = []int32{
 	0,  // 0: innkeeper.hosting.v1.FileEntry.type:type_name -> innkeeper.hosting.v1.FileType
-	30, // 1: innkeeper.hosting.v1.FileEntry.modified:type_name -> google.protobuf.Timestamp
+	33, // 1: innkeeper.hosting.v1.FileEntry.modified:type_name -> google.protobuf.Timestamp
 	2,  // 2: innkeeper.hosting.v1.ListFilesResponse.entries:type_name -> innkeeper.hosting.v1.FileEntry
-	30, // 3: innkeeper.hosting.v1.ReadFileResponse.modified:type_name -> google.protobuf.Timestamp
-	30, // 4: innkeeper.hosting.v1.CreateDownloadResponse.expires_at:type_name -> google.protobuf.Timestamp
-	29, // 5: innkeeper.hosting.v1.ReadUnpackingResponse.unpacking:type_name -> innkeeper.hosting.v1.Unpacking
-	1,  // 6: innkeeper.hosting.v1.Unpacking.state:type_name -> innkeeper.hosting.v1.UnpackingState
-	3,  // 7: innkeeper.hosting.v1.FileService.ListFiles:input_type -> innkeeper.hosting.v1.ListFilesRequest
-	5,  // 8: innkeeper.hosting.v1.FileService.ReadFile:input_type -> innkeeper.hosting.v1.ReadFileRequest
-	7,  // 9: innkeeper.hosting.v1.FileService.WriteFile:input_type -> innkeeper.hosting.v1.WriteFileRequest
-	9,  // 10: innkeeper.hosting.v1.FileService.MakeDirectory:input_type -> innkeeper.hosting.v1.MakeDirectoryRequest
-	11, // 11: innkeeper.hosting.v1.FileService.RenameFile:input_type -> innkeeper.hosting.v1.RenameFileRequest
-	13, // 12: innkeeper.hosting.v1.FileService.DeleteFile:input_type -> innkeeper.hosting.v1.DeleteFileRequest
-	15, // 13: innkeeper.hosting.v1.FileService.ChangeFileMode:input_type -> innkeeper.hosting.v1.ChangeFileModeRequest
-	17, // 14: innkeeper.hosting.v1.FileService.StartUpload:input_type -> innkeeper.hosting.v1.StartUploadRequest
-	19, // 15: innkeeper.hosting.v1.FileService.SendUploadChunk:input_type -> innkeeper.hosting.v1.SendUploadChunkRequest
-	21, // 16: innkeeper.hosting.v1.FileService.CancelUpload:input_type -> innkeeper.hosting.v1.CancelUploadRequest
-	25, // 17: innkeeper.hosting.v1.FileService.UnpackIntoSite:input_type -> innkeeper.hosting.v1.UnpackIntoSiteRequest
-	27, // 18: innkeeper.hosting.v1.FileService.ReadUnpacking:input_type -> innkeeper.hosting.v1.ReadUnpackingRequest
-	23, // 19: innkeeper.hosting.v1.FileService.CreateDownload:input_type -> innkeeper.hosting.v1.CreateDownloadRequest
-	4,  // 20: innkeeper.hosting.v1.FileService.ListFiles:output_type -> innkeeper.hosting.v1.ListFilesResponse
-	6,  // 21: innkeeper.hosting.v1.FileService.ReadFile:output_type -> innkeeper.hosting.v1.ReadFileResponse
-	8,  // 22: innkeeper.hosting.v1.FileService.WriteFile:output_type -> innkeeper.hosting.v1.WriteFileResponse
-	10, // 23: innkeeper.hosting.v1.FileService.MakeDirectory:output_type -> innkeeper.hosting.v1.MakeDirectoryResponse
-	12, // 24: innkeeper.hosting.v1.FileService.RenameFile:output_type -> innkeeper.hosting.v1.RenameFileResponse
-	14, // 25: innkeeper.hosting.v1.FileService.DeleteFile:output_type -> innkeeper.hosting.v1.DeleteFileResponse
-	16, // 26: innkeeper.hosting.v1.FileService.ChangeFileMode:output_type -> innkeeper.hosting.v1.ChangeFileModeResponse
-	18, // 27: innkeeper.hosting.v1.FileService.StartUpload:output_type -> innkeeper.hosting.v1.StartUploadResponse
-	20, // 28: innkeeper.hosting.v1.FileService.SendUploadChunk:output_type -> innkeeper.hosting.v1.SendUploadChunkResponse
-	22, // 29: innkeeper.hosting.v1.FileService.CancelUpload:output_type -> innkeeper.hosting.v1.CancelUploadResponse
-	26, // 30: innkeeper.hosting.v1.FileService.UnpackIntoSite:output_type -> innkeeper.hosting.v1.UnpackIntoSiteResponse
-	28, // 31: innkeeper.hosting.v1.FileService.ReadUnpacking:output_type -> innkeeper.hosting.v1.ReadUnpackingResponse
-	24, // 32: innkeeper.hosting.v1.FileService.CreateDownload:output_type -> innkeeper.hosting.v1.CreateDownloadResponse
-	20, // [20:33] is the sub-list for method output_type
-	7,  // [7:20] is the sub-list for method input_type
-	7,  // [7:7] is the sub-list for extension type_name
-	7,  // [7:7] is the sub-list for extension extendee
-	0,  // [0:7] is the sub-list for field type_name
+	7,  // 3: innkeeper.hosting.v1.FindFilesResponse.files:type_name -> innkeeper.hosting.v1.FileMatch
+	2,  // 4: innkeeper.hosting.v1.FileMatch.entry:type_name -> innkeeper.hosting.v1.FileEntry
+	33, // 5: innkeeper.hosting.v1.ReadFileResponse.modified:type_name -> google.protobuf.Timestamp
+	33, // 6: innkeeper.hosting.v1.CreateDownloadResponse.expires_at:type_name -> google.protobuf.Timestamp
+	32, // 7: innkeeper.hosting.v1.ReadUnpackingResponse.unpacking:type_name -> innkeeper.hosting.v1.Unpacking
+	1,  // 8: innkeeper.hosting.v1.Unpacking.state:type_name -> innkeeper.hosting.v1.UnpackingState
+	3,  // 9: innkeeper.hosting.v1.FileService.ListFiles:input_type -> innkeeper.hosting.v1.ListFilesRequest
+	5,  // 10: innkeeper.hosting.v1.FileService.FindFiles:input_type -> innkeeper.hosting.v1.FindFilesRequest
+	8,  // 11: innkeeper.hosting.v1.FileService.ReadFile:input_type -> innkeeper.hosting.v1.ReadFileRequest
+	10, // 12: innkeeper.hosting.v1.FileService.WriteFile:input_type -> innkeeper.hosting.v1.WriteFileRequest
+	12, // 13: innkeeper.hosting.v1.FileService.MakeDirectory:input_type -> innkeeper.hosting.v1.MakeDirectoryRequest
+	14, // 14: innkeeper.hosting.v1.FileService.RenameFile:input_type -> innkeeper.hosting.v1.RenameFileRequest
+	16, // 15: innkeeper.hosting.v1.FileService.DeleteFile:input_type -> innkeeper.hosting.v1.DeleteFileRequest
+	18, // 16: innkeeper.hosting.v1.FileService.ChangeFileMode:input_type -> innkeeper.hosting.v1.ChangeFileModeRequest
+	20, // 17: innkeeper.hosting.v1.FileService.StartUpload:input_type -> innkeeper.hosting.v1.StartUploadRequest
+	22, // 18: innkeeper.hosting.v1.FileService.SendUploadChunk:input_type -> innkeeper.hosting.v1.SendUploadChunkRequest
+	24, // 19: innkeeper.hosting.v1.FileService.CancelUpload:input_type -> innkeeper.hosting.v1.CancelUploadRequest
+	28, // 20: innkeeper.hosting.v1.FileService.UnpackIntoSite:input_type -> innkeeper.hosting.v1.UnpackIntoSiteRequest
+	30, // 21: innkeeper.hosting.v1.FileService.ReadUnpacking:input_type -> innkeeper.hosting.v1.ReadUnpackingRequest
+	26, // 22: innkeeper.hosting.v1.FileService.CreateDownload:input_type -> innkeeper.hosting.v1.CreateDownloadRequest
+	4,  // 23: innkeeper.hosting.v1.FileService.ListFiles:output_type -> innkeeper.hosting.v1.ListFilesResponse
+	6,  // 24: innkeeper.hosting.v1.FileService.FindFiles:output_type -> innkeeper.hosting.v1.FindFilesResponse
+	9,  // 25: innkeeper.hosting.v1.FileService.ReadFile:output_type -> innkeeper.hosting.v1.ReadFileResponse
+	11, // 26: innkeeper.hosting.v1.FileService.WriteFile:output_type -> innkeeper.hosting.v1.WriteFileResponse
+	13, // 27: innkeeper.hosting.v1.FileService.MakeDirectory:output_type -> innkeeper.hosting.v1.MakeDirectoryResponse
+	15, // 28: innkeeper.hosting.v1.FileService.RenameFile:output_type -> innkeeper.hosting.v1.RenameFileResponse
+	17, // 29: innkeeper.hosting.v1.FileService.DeleteFile:output_type -> innkeeper.hosting.v1.DeleteFileResponse
+	19, // 30: innkeeper.hosting.v1.FileService.ChangeFileMode:output_type -> innkeeper.hosting.v1.ChangeFileModeResponse
+	21, // 31: innkeeper.hosting.v1.FileService.StartUpload:output_type -> innkeeper.hosting.v1.StartUploadResponse
+	23, // 32: innkeeper.hosting.v1.FileService.SendUploadChunk:output_type -> innkeeper.hosting.v1.SendUploadChunkResponse
+	25, // 33: innkeeper.hosting.v1.FileService.CancelUpload:output_type -> innkeeper.hosting.v1.CancelUploadResponse
+	29, // 34: innkeeper.hosting.v1.FileService.UnpackIntoSite:output_type -> innkeeper.hosting.v1.UnpackIntoSiteResponse
+	31, // 35: innkeeper.hosting.v1.FileService.ReadUnpacking:output_type -> innkeeper.hosting.v1.ReadUnpackingResponse
+	27, // 36: innkeeper.hosting.v1.FileService.CreateDownload:output_type -> innkeeper.hosting.v1.CreateDownloadResponse
+	23, // [23:37] is the sub-list for method output_type
+	9,  // [9:23] is the sub-list for method input_type
+	9,  // [9:9] is the sub-list for extension type_name
+	9,  // [9:9] is the sub-list for extension extendee
+	0,  // [0:9] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_hosting_v1_files_proto_init() }
@@ -1906,7 +2116,7 @@ func file_innkeeper_hosting_v1_files_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_hosting_v1_files_proto_rawDesc), len(file_innkeeper_hosting_v1_files_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   28,
+			NumMessages:   31,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -447,6 +447,58 @@ func TestReadDatabaseSizes(t *testing.T) {
 	}
 }
 
+func TestFindDatabaseUses(t *testing.T) {
+	h := newHarness(t)
+	dbs := databaseHandler{h.svc}
+	h.addNode("main", time.Second, "web")
+	alice := h.mustCreate("alice", "")
+	h.sync()
+	uses := func(project string) (*hostingv1.FindDatabaseUsesResponse, error) {
+		return dbs.FindDatabaseUses(h.owner, &hostingv1.FindDatabaseUsesRequest{ProjectId: project})
+	}
+	var asked *agentv1.FindDatabaseUsesRequest
+	h.svc.ask = func(_ context.Context, _ uuid.UUID, req *agentv1.AgentRequest, _ time.Duration) (*agentv1.AgentResponse, error) {
+		asked = req.GetFindDatabaseUses()
+		return &agentv1.AgentResponse{Result: &agentv1.AgentResponse_FindDatabaseUses{FindDatabaseUses: &agentv1.FindDatabaseUsesResponse{Uses: []*agentv1.DatabaseUse{
+			{Site: "blog", Database: "alice_shop"}, {Site: "news", Database: "alice_shop"}, {Site: "gone", Database: "alice_shop"}, {Site: "blog", Database: "bob_shop"},
+		}}}}, nil
+	}
+	if r, err := uses(alice.GetId()); err != nil || len(r.GetUses()) != 0 || asked != nil {
+		t.Errorf("without databases: %v, %v, asked %v", r, err, asked)
+	}
+	var ids []string
+	for _, name := range []string{"shop", "spare"} {
+		res, err := dbs.CreateDatabase(h.owner, &hostingv1.CreateDatabaseRequest{ProjectId: alice.GetId(), Engine: mariadb, Name: name})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, res.GetDatabase().GetId())
+	}
+	var sites []string
+	for _, name := range []string{"blog", "news"} {
+		res, err := siteHandler{h.svc}.CreateSite(h.owner, &hostingv1.CreateSiteRequest{ProjectId: alice.GetId(), Name: name, Kind: hostingv1.SiteKind_SITE_KIND_STATIC})
+		if err != nil {
+			t.Fatal(err)
+		}
+		sites = append(sites, res.GetSite().GetId())
+	}
+	r, err := uses(alice.GetId())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if u := r.GetUses(); len(u) != 1 || u[0].GetDatabaseId() != ids[0] || !slices.Equal(u[0].GetSiteIds(), sites) {
+		t.Errorf("it says %v", u)
+	}
+	if asked.GetAccount() != "alice" || asked.GetUid() == 0 || !slices.Equal(asked.GetDatabases(), []string{"alice_shop", "alice_spare"}) {
+		t.Errorf("the server was asked %v", asked)
+	}
+	for project, want := range map[string]connect.Code{"x": connect.CodeInvalidArgument, uuid.NewString(): connect.CodeNotFound} {
+		if _, err := uses(project); code(err) != want {
+			t.Errorf("%s: %v, want %v", project, err, want)
+		}
+	}
+}
+
 func TestOpenDatabaseToolChecks(t *testing.T) {
 	h := newHarness(t)
 	dbs := databaseHandler{h.svc}

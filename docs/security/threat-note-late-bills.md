@@ -32,6 +32,8 @@ Who attacks: a customer who wants to go on without paying, somebody who wants to
 | A card is tried until the card companies fine the host | Three more times at most, and not at all if the bank says never. A direct debit is not sent in again | `TestTriedAgain`, `TestAgain` |
 | More is taken from a new card than the customer agreed to | The sentence names each late bill, and only these are taken | `TestOnlyWhatTheyAgreedTo` |
 | Somebody of the staff has a customer suspended, or lets a friend go on | It needs `billing.manage` to give time or leave somebody out, and `sales.manage` for the days. Each has a line in the audit log, with the reason for time and for leaving out | `TestMoreTime`, `TestLeftOut`, `TestEveryMethodHasARule` |
+| **A customer reads what the staff wrote about them**: why they have more time, or are left out, or that we wait for the bank | `ReadAhead` answers with days, and with three reasons that are about the customer: the money is on its way, their bank looks at a payment, they have more time. Nothing else of the staff's list is in it | `TestAheadSaysWhatIsTheirs` |
+| **The panel says another day than the letters**, and somebody pays too late | Both come from the same rules. A test goes through each day of a late bill, and compares what the customer reads with what happens | `TestAheadOfALateBill` |
 
 ## Known gaps (accepted for now)
 

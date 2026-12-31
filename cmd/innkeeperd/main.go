@@ -25,6 +25,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/agent/oldcopy"
 	"github.com/yacineoualid/innkeeper/internal/agent/podman"
 	"github.com/yacineoualid/innkeeper/internal/logging"
+	"github.com/yacineoualid/innkeeper/internal/ownfiles"
 	"github.com/yacineoualid/innkeeper/internal/scan"
 	"github.com/yacineoualid/innkeeper/internal/unpack"
 	"github.com/yacineoualid/innkeeper/internal/version"
@@ -120,6 +121,15 @@ func run(args []string) int {
 	case unpack.Verb:
 		// The agent runs this in a project's cage (ADR-0081).
 		if err := unpack.Main(args[1:], os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, "innkeeperd:", err)
+			return 1
+		}
+		return 0
+	case ownfiles.Verb:
+		// The agent runs this in a project's cage (ADR-0082).
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		if err := ownfiles.Main(ctx, args[1:], os.Stdin, os.Stdout); err != nil {
 			fmt.Fprintln(os.Stderr, "innkeeperd:", err)
 			return 1
 		}
