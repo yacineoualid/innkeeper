@@ -3909,6 +3909,8 @@ test("takes, keeps and sends mail, and no more than it should", async () => {
 
   // Others report who sends in the domain's name.
   systemCheck("post-reports", account, uid, moved.domain);
+  // The open list has asked for reports already, and the page would show what it got.
+  await openProject("Email");
   await openMailOf(page, moved.domain);
   const sent = page.getByRole("list", { name: "Servers that sent" }).getByRole("listitem");
   await expect(sent.filter({ hasText: "Your server" })).toContainText(/All proved.*12 messages/);
