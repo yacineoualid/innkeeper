@@ -60,6 +60,12 @@ func stableUUID(of ...string) string {
 	return strings.ToUpper(fmt.Sprintf("%x-%x-%x-%x-%x", b[:4], b[4:6], b[6:8], b[8:10], b[10:16]))
 }
 
+// isOf says whether something is an address of a domain, and nothing else.
+func isOf(address, domain string) bool {
+	a, err := mail.ParseAddress(address)
+	return err == nil && a.Name == "" && a.Address == address && strings.HasSuffix(strings.ToLower(address), "@"+domain) && len(address) <= 254
+}
+
 // serveMail answers at the name of a domain's settings.
 func serveMail(w http.ResponseWriter, r *http.Request, m *edgeapi.Mail) error {
 	h := w.Header()
@@ -93,11 +99,14 @@ func serveMail(w http.ResponseWriter, r *http.Request, m *edgeapi.Mail) error {
 	case "/mail/config-v1.1.xml", "/.well-known/autoconfig/mail/config-v1.1.xml":
 		return send(http.StatusOK, "text/xml; charset=utf-8", mailConfig, about)
 	case "/":
+		// The code for a phone in the panel leads here with the address in it.
+		if a := r.URL.Query().Get("address"); isOf(a, m.Domain) {
+			about.Address = strings.ToLower(a)
+		}
 		return page(http.StatusOK, about)
 	case "/profile":
 		about.Address = strings.TrimSpace(r.URL.Query().Get("address"))
-		a, err := mail.ParseAddress(about.Address)
-		if err != nil || a.Name != "" || a.Address != about.Address || !strings.HasSuffix(strings.ToLower(a.Address), "@"+m.Domain) || len(a.Address) > 254 {
+		if !isOf(about.Address, m.Domain) {
 			about.Problem = "Enter your whole address, such as anna@" + m.Domain + "."
 			return page(http.StatusBadRequest, about)
 		}
