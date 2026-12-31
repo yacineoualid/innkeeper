@@ -82,7 +82,7 @@ A release contains:
 | `SHA256SUMS` | The SHA-256 of every file above |
 | `SHA256SUMS.sigstore.json` | The signature of `SHA256SUMS`, with its certificate and transparency log proof |
 
-The packages carry the version from the tag. A pre-release version is written with `~` in package names (`0.2.0~rc.1`), so that the package managers sort it before `0.2.0`.
+The packages carry the version from the tag. A pre-release version is written with `~` in package names (`0.2.0~rc.1`), so that the package managers sort it before `0.2.0`. GitHub has no `~` in the names of files, so there it is a dot (`innkeeper_0.2.0.rc.1_amd64.deb`), and `SHA256SUMS` says the same.
 
 `make release-files` builds the same files, without the signature, into `dist/release/`. It needs `make tools-pkg tools-sbom web-deps` first.
 
