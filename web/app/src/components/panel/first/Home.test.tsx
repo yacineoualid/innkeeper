@@ -2,7 +2,7 @@
 
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
-import { createRouterTransport } from "@connectrpc/connect";
+import { Code, ConnectError, createRouterTransport } from "@connectrpc/connect";
 import {
   AccountSchema,
   AccountState,
@@ -108,19 +108,31 @@ function home(sites: SiteInit[], down: string[] = [], canManage = true, needs = 
       },
     });
     service(BringService, { readBringing: () => ({}) });
+    let reads = 0;
     service(WordPressService, {
-      readWordPress: () => ({
-        wordpress: {
-          version: "7.0",
-          newVersion: "7.0.1",
-          administrators: [
-            { login: "bert", displayName: "Bert Moor" },
-            { login: "anna", displayName: "Anna Berg" },
-          ],
-        },
-      }),
+      // A server reads a project's sites one at a time, and that takes it a while.
+      readWordPress: async (r) => {
+        asked.push(["read", r.siteId]);
+        if (reads > 0) throw new ConnectError("the server is busy", Code.ResourceExhausted);
+        reads++;
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        reads--;
+        return {
+          wordpress: {
+            version: "7.0",
+            newVersion: "7.0.1",
+            administrators: [
+              { login: gone.length > 0 ? "carl" : "bert", displayName: "Bert Moor" },
+              { login: "anna", displayName: gone.length > 0 ? "Somebody" : "Anna Berg" },
+            ],
+          },
+        };
+      },
       signInToWordPress: (r) => {
         asked.push(["sign in", r.siteId, r.login]);
+        if (gone.includes(r.login)) {
+          throw new ConnectError("WordPress has no such administrator", Code.NotFound);
+        }
         return { url: "https://shop.example/.innkeeper/login", ticket: "T" };
       },
     });
@@ -135,9 +147,15 @@ function home(sites: SiteInit[], down: string[] = [], canManage = true, needs = 
   return { asked, ...view };
 }
 
+/** Administrators that are no more. */
+const gone: string[] = [];
+
 const title = () => screen.findByRole("heading", { level: 1 });
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  gone.length = 0;
+});
 
 describe("Home", () => {
   it("has four ways to a first website", async () => {
@@ -211,6 +229,33 @@ describe("Home", () => {
       "href",
       "https://shop.example/.innkeeper/login#T",
     );
+  });
+
+  it("waits for what the page asks already, and does not ask the server twice", async () => {
+    const tab = { opener: window, location: { href: "" }, close: vi.fn() };
+    vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window);
+    const { asked } = home([site("shop")]);
+    fireEvent.click(await screen.findByRole("button", { name: "Edit in WordPress: shop" }));
+    await waitFor(() => expect(tab.location.href).toBe("https://shop.example/.innkeeper/login#T"));
+    expect(await screen.findByText("An update is there")).toBeVisible();
+    expect(asked.filter(([what]) => what === "read")).toEqual([["read", "s-shop"]]);
+    expect(tab.close).not.toHaveBeenCalled();
+  });
+
+  it("looks again who is in WordPress, if whoever was there has gone", async () => {
+    const tab = { opener: window, location: { href: "" }, close: vi.fn() };
+    vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window);
+    const { asked } = home([site("shop")]);
+    expect(await screen.findByText("An update is there")).toBeVisible();
+    gone.push("anna");
+    fireEvent.click(await screen.findByRole("button", { name: "Edit in WordPress: shop" }));
+    await waitFor(() => expect(tab.location.href).toBe("https://shop.example/.innkeeper/login#T"));
+    expect(asked.filter(([what]) => what !== "lately")).toEqual([
+      ["read", "s-shop"],
+      ["sign in", "s-shop", "anna"],
+      ["read", "s-shop"],
+      ["sign in", "s-shop", "carl"],
+    ]);
   });
 
   it("does not ask the server of several sites for their updates", async () => {
