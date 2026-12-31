@@ -550,6 +550,19 @@ func TooMuch(ctx context.Context, q *db.Queries, project, plan uuid.UUID) ([]str
 	return beyond(l.full().and(now[project].extras).Within(now[project].ceiling), rows[0]), nil
 }
 
+// WithPlan is what a project may have and use if it gets a plan, its extras included.
+func WithPlan(ctx context.Context, q *db.Queries, project, plan uuid.UUID) ([]*planv1.Limit, error) {
+	_, l, err := OfPlan(ctx, q, plan)
+	if err != nil {
+		return nil, err
+	}
+	now, err := limitsOf(ctx, q, []uuid.UUID{project})
+	if err != nil {
+		return nil, err
+	}
+	return l.full().and(now[project].extras).Within(now[project].ceiling).Messages(), nil
+}
+
 // beyond says what a project has more of than limits let it have.
 func beyond(l Limits, row db.UsedByProjectsRow) []string {
 	has := used(row)

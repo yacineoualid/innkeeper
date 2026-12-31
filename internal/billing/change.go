@@ -97,6 +97,9 @@ func (s *Service) choice(ctx context.Context, q *db.Queries, h having, r db.Livi
 		if out.TooMuch, err = plans.TooMuch(ctx, q, *r.ProjectID, *to.product.PlanID); err != nil {
 			return nil, err
 		}
+		if out.Limits, err = plans.WithPlan(ctx, q, *r.ProjectID, *to.product.PlanID); err != nil {
+			return nil, err
+		}
 	}
 	if to.product.ResellerPlanID != nil {
 		if out.TooMuch, err = plans.TooMuchOfReseller(ctx, q, h.org.ID, *to.product.ResellerPlanID); err != nil {

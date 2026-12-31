@@ -6,6 +6,7 @@ package innkeeper.billing.v1;
 
 import "google/protobuf/timestamp.proto";
 import "innkeeper/options/v1/options.proto";
+import "innkeeper/plan/v1/plan.proto";
 import "innkeeper/sales/v1/money.proto";
 import "innkeeper/sales/v1/products.proto";
 
@@ -49,6 +50,8 @@ message Choice {
   repeated string too_much = 9;
   // A tax of the USA comes on top of both sums, which is known when the bill is written.
   bool plus_tax = 10;
+  // What a project may have and use with it, its extras included. Empty for what is no hosting.
+  repeated innkeeper.plan.v1.Limit limits = 11;
 }
 
 message ListChoicesResponse {
