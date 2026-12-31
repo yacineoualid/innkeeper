@@ -14,7 +14,7 @@
 #   account.sh mariadb|mariadb-attacks|postgres|postgres-attacks|tools|tool-users|databases-gone NAME ...  the account's databases: see database.sh
 #   account.sh ssh-key|ssh NAME UID ...                 the account's SSH and SFTP: see ssh.sh
 #   account.sh process|process-files|process-health|process-attacks|process-gone NAME UID ...  its web apps, workers and jobs: see process.sh
-#   account.sh numbers-busy|numbers-visits NAME UID ...  something for its charts to show: see numbers.sh
+#   account.sh numbers-busy|numbers-visits|numbers-page NAME UID ...  something for its charts to show: see numbers.sh
 #   account.sh container|container-files|container-attacks|container-gone|catalogue|catalogue-open|catalogue-gone NAME UID ...  its container app: see container.sh
 #   account.sh wordpress-watch|wordpress|wordpress-gone NAME UID SITE ...  WordPress from the catalogue: see wordpress.sh
 #   account.sh wordpress-age|wordpress-moved|wordpress-updated|wordpress-trap|wordpress-old|wordpress-ticket NAME UID SITE ...  changes to it: see wordpress-changes.sh
@@ -231,7 +231,7 @@ ssh-key | ssh)
 process | process-files | process-health | process-attacks | process-gone)
 	exec bash "$(dirname "$0")/process.sh" "$@"
 	;;
-numbers-busy | numbers-visits)
+numbers-busy | numbers-visits | numbers-page)
 	exec bash "$(dirname "$0")/numbers.sh" "$@"
 	;;
 container | container-files | container-attacks | container-gone | catalogue | catalogue-open | catalogue-gone)
