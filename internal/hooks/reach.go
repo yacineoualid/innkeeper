@@ -40,7 +40,7 @@ func client(cfg Config, private bool) (*http.Client, func()) {
 	// No proxy: it would connect somewhere without being looked at.
 	t := &http.Transport{DialContext: dialer.DialContext, TLSClientConfig: cfg.Trust.Clone(), TLSHandshakeTimeout: 5 * time.Second, ForceAttemptHTTP2: true, MaxIdleConnsPerHost: 1, MaxResponseHeaderBytes: 64 << 10, DisableCompression: true}
 	return &http.Client{
-		Transport: t, Timeout: cfg.Patience,
+		Transport: t,
 		// Where an answer sends it, nobody has said that it may go.
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}, t.CloseIdleConnections
