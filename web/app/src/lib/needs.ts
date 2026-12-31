@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { type Timestamp, timestampDate } from "@bufbuild/protobuf/wkt";
-import { useQuery } from "@connectrpc/connect-query";
+import { createConnectQueryKey, useQuery } from "@connectrpc/connect-query";
 import { NeedService, NeedUrgency, type OpenNeed } from "@innkeeper/api";
+import { useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "@tanstack/react-router";
+import { useEffect } from "react";
+import { onChange } from "./changes.ts";
 import { type NavGroup, openEntry } from "./nav.ts";
 import { useCurrentUser } from "./session.ts";
 import { useSide } from "./side.tsx";
@@ -25,6 +28,26 @@ export function useNeeds() {
     NeedService.method.listNeeds,
     { resellerId },
     { enabled: !!me, refetchInterval: 60_000, retry: false },
+  );
+}
+
+/**
+ * Asks for the list anew after each change on the page: what was settled goes at once, and with it the number
+ * in the menu. Once for a page, in its frame.
+ */
+export function useFreshNeeds() {
+  const queries = useQueryClient();
+  useEffect(
+    () =>
+      onChange(() => {
+        void queries.invalidateQueries({
+          queryKey: createConnectQueryKey({
+            schema: NeedService.method.listNeeds,
+            cardinality: "finite",
+          }),
+        });
+      }),
+    [queries],
   );
 }
 

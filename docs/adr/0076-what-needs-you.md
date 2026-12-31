@@ -71,7 +71,7 @@ Updates of WordPress are not on the list. Nobody tells Innkeeper which of them c
 ## Consequences
 
 - There is one more table, with what people have put away, and nothing else to keep in step.
-- Each look at a page asks the list anew, once a minute at most besides. It reads only what is open. With 2,000 customers, 4,000 sites, 24,000 bills and 15 days of numbers by the hour, it took 18 ms for the owner of the host and 14 ms for a customer in the development container. Once in ten minutes, when the forecasts are worked out, it took 154 ms.
+- Each look at a page asks the list anew, and so does each change that somebody makes on it. Besides that, it is asked once a minute. It reads only what is open. With 2,000 customers, 4,000 sites, 24,000 bills and 15 days of numbers by the hour, it took 18 ms for the owner of the host and 14 ms for a customer in the development container. Once in ten minutes, when the forecasts are worked out, it took 154 ms.
 - Whoever adds a new kind of thing that waits adds a source, with the permission that it takes to settle it. If it is forgotten, it is missing here: the page of the thing still has it.
 - The emails about alerts, orders and so on stay as they are. The list is for whoever is there.
 - The texts are in English, as those of the advice are. They become part of the panel's languages with [P7](../02-development-plan.md).

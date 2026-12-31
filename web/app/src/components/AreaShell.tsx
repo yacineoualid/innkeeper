@@ -5,7 +5,7 @@ import { Link, useLocation } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { MenuHere } from "../lib/menuHere.ts";
 import { type NavGroup, openEntry } from "../lib/nav.ts";
-import { useNeeds, withWaits } from "../lib/needs.ts";
+import { useFreshNeeds, useNeeds, withWaits } from "../lib/needs.ts";
 import { useWide } from "../lib/wide.ts";
 import { CancelLink } from "./CancelLink.tsx";
 import { ControlPlaneStatus } from "./ControlPlaneStatus.tsx";
@@ -48,6 +48,7 @@ export function AreaShell({
 }) {
   const wide = useWide();
   const { data } = useNeeds();
+  useFreshNeeds();
   const menu = withWaits(entries, data?.needs);
   const path = useLocation({ select: (l) => l.pathname });
   const { entry, tab } = openEntry(menu, path);

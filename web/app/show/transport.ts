@@ -11,6 +11,7 @@ import {
   type Transport,
 } from "@connectrpc/connect";
 import * as api from "@innkeeper/api";
+import { noteChange } from "../src/lib/changes.ts";
 import { answers } from "./answers/index.ts";
 
 /** What a service of the show house answers: some of its methods, or all. */
@@ -52,17 +53,20 @@ export function showTransport(): Transport {
   }
   window.showUnanswered = new Set();
   window.showUnknown = new Set();
-  return createRouterTransport((router: ConnectRouter) => {
-    for (const service of (Object.values(api) as unknown[]).filter(isService)) {
-      const own = known.get(service.typeName) ?? {};
-      const all: Record<string, unknown> = {};
-      for (const m of service.methods) {
-        const answer = own[m.localName];
-        all[m.localName] = answer ? checked(m, answer as Answer) : nobody(service, m);
+  return createRouterTransport(
+    (router: ConnectRouter) => {
+      for (const service of (Object.values(api) as unknown[]).filter(isService)) {
+        const own = known.get(service.typeName) ?? {};
+        const all: Record<string, unknown> = {};
+        for (const m of service.methods) {
+          const answer = own[m.localName];
+          all[m.localName] = answer ? checked(m, answer as Answer) : nobody(service, m);
+        }
+        router.service(service, all as Partial<ServiceImpl<DescService>>);
       }
-      router.service(service, all as Partial<ServiceImpl<DescService>>);
-    }
-  });
+    },
+    { transport: { interceptors: [noteChange] } },
+  );
 }
 
 type Answer = (...args: unknown[]) => unknown;

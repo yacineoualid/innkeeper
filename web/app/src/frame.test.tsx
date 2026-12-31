@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
-import { createRouterTransport } from "@connectrpc/connect";
+import { createClient, createRouterTransport } from "@connectrpc/connect";
 import { TransportProvider } from "@connectrpc/connect-query";
 import {
   AccountSchema,
   AccountState,
   AuthService,
+  DeskService,
   GetCurrentUserResponseSchema,
   GetInstallationResponseSchema,
   HostingService,
@@ -23,6 +24,7 @@ import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/rea
 import { act, configure, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { expectAccessible } from "./components/test-utils.tsx";
+import { noteChange } from "./lib/changes.ts";
 import { Permission } from "./lib/session.ts";
 import { routeTree } from "./routeTree.gen.ts";
 
@@ -52,47 +54,57 @@ const project = (id: string, name: string, more: Project = {}): Project => ({
 
 /** The whole app at an address, for somebody with these projects. What is not answered here fails. */
 function open(at: string, me: Me, projects: Project[] = [], free = 0, needs: Waits[] = []) {
-  const transport = createRouterTransport(({ service }) => {
-    service(AuthService, {
-      getCurrentUser: () =>
-        create(GetCurrentUserResponseSchema, {
-          user,
-          emailConfirmed: true,
-          hasPasskey: true,
-          ...me,
-        }),
-    });
-    service(SetupService, {
-      getInstallation: () =>
-        create(GetInstallationResponseSchema, {
-          setupFinished: true,
-          features: ["customers", "commerce"],
-        }),
-    });
-    service(HostingService, {
-      listAccounts: () =>
-        create(ListAccountsResponseSchema, {
-          accounts: projects.map((p) => create(AccountSchema, p)),
-        }),
-    });
-    service(NeedService, {
-      listNeeds: () =>
-        create(ListNeedsResponseSchema, { needs: needs.map((n) => ({ count: 1, ...n })) }),
-    });
-    service(PlaceService, {
-      listPlaces: () =>
-        create(ListPlacesResponseSchema, {
-          places: [
-            {
-              planId: "p",
-              planName: "Small",
-              places: projects.length + free,
-              taken: projects.length,
-            },
-          ],
-        }),
-    });
-  });
+  const transport = createRouterTransport(
+    ({ service }) => {
+      service(DeskService, {
+        // Somebody answers, and so one thing less waits.
+        answerTicket: () => {
+          needs.shift();
+          return {};
+        },
+      });
+      service(AuthService, {
+        getCurrentUser: () =>
+          create(GetCurrentUserResponseSchema, {
+            user,
+            emailConfirmed: true,
+            hasPasskey: true,
+            ...me,
+          }),
+      });
+      service(SetupService, {
+        getInstallation: () =>
+          create(GetInstallationResponseSchema, {
+            setupFinished: true,
+            features: ["customers", "commerce"],
+          }),
+      });
+      service(HostingService, {
+        listAccounts: () =>
+          create(ListAccountsResponseSchema, {
+            accounts: projects.map((p) => create(AccountSchema, p)),
+          }),
+      });
+      service(NeedService, {
+        listNeeds: () =>
+          create(ListNeedsResponseSchema, { needs: needs.map((n) => ({ count: 1, ...n })) }),
+      });
+      service(PlaceService, {
+        listPlaces: () =>
+          create(ListPlacesResponseSchema, {
+            places: [
+              {
+                planId: "p",
+                planName: "Small",
+                places: projects.length + free,
+                taken: projects.length,
+              },
+            ],
+          }),
+      });
+    },
+    { transport: { interceptors: [noteChange] } },
+  );
   const router = createRouter({
     routeTree,
     history: createMemoryHistory({ initialEntries: [at] }),
@@ -108,7 +120,7 @@ function open(at: string, me: Me, projects: Project[] = [], free = 0, needs: Wai
       </QueryClientProvider>
     </TransportProvider>,
   );
-  return router;
+  return Object.assign(router, { transport });
 }
 
 const menu = (name = "Customer panel") => screen.findByRole("navigation", { name });
@@ -253,6 +265,24 @@ describe("the frame for a customer", () => {
     expect(
       screen.getByRole("button", { name: /3 waiting in others.*Go to another one$/ }),
     ).toBeVisible();
+  });
+
+  it("puts a lamp out as soon as something is settled, wherever on the page", async () => {
+    const waits: Waits[] = [
+      { id: "a", title: "A thing", action: "Look at it", link: "/panel/projects/p1/email" },
+    ];
+    const transport = open(
+      "/panel/projects/p1/sites",
+      anna,
+      [project("p1", "t")],
+      0,
+      waits,
+    ).transport;
+    const nav = await menu();
+    const email = await within(nav).findByRole("link", { name: "Email" });
+    await waitFor(() => expect(email).toHaveAccessibleDescription("1 waiting"));
+    await createClient(DeskService, transport).answerTicket({});
+    await waitFor(() => expect(email).not.toHaveAccessibleDescription());
   });
 
   it("has tabs where pages belong together", async () => {
