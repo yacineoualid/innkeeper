@@ -1,6 +1,6 @@
 # Threat note: adding a site, with files of one's own
 
-**Date**: 2026-12-31. **Covers**: ZIP files that a customer has unpacked into a new site, what the server says of a domain that somebody types, and shops with WooCommerce ([ADR-0081](../adr/0081-adding-something.md); `internal/unpack`, `internal/agent/unpacks.go`, `internal/hosting/addingsite.go`, `internal/agent/wordpress-install.sh`). Uploads and the file manager are in the note on [SSH, the terminal and files](threat-note-ssh-terminal-files.md), what a project can do on a server in the one on [isolation](threat-note-isolation.md), and whose a domain is in the one on [strangers](threat-note-strangers.md). It is listed for the external security audit.
+**Date**: 2026-12-31. **Covers**: ZIP files that a customer has unpacked into a new site, what the server says of a domain that somebody types, shops with WooCommerce, and what a new mailbox hands on ([ADR-0081](../adr/0081-adding-something.md); `internal/unpack`, `internal/agent/unpacks.go`, `internal/hosting/addingsite.go`, `internal/agent/wordpress-install.sh`). Uploads and the file manager are in the note on [SSH, the terminal and files](threat-note-ssh-terminal-files.md), what a project can do on a server in the one on [isolation](threat-note-isolation.md), and whose a domain is in the one on [strangers](threat-note-strangers.md). It is listed for the external security audit.
 
 ## Assets
 
@@ -35,7 +35,14 @@ Who attacks: a customer with a file that they made for it, somebody who gives a 
 | WordPress.org, or somebody in between, hands out a changed WooCommerce | It comes over TLS, and its files are compared with the checksums that WordPress.org has. It runs as the project | `wordpress-install.sh` |
 | A new shop takes orders before its owner is ready | WooCommerce tells visitors that the shop is not open, until its owner opens it | run by hand, see the ADR |
 
+| Somebody reads the password of a new mailbox or database afterwards | It is shown once, in the window that made it, and kept nowhere: not in an address, not in what the browser stores, not in the code for the camera. The window stays when somebody clicks beside it, so that nobody writes it down in a hurry | `AddWindow.test.tsx`, `windows.spec.ts` |
+| Somebody makes a link to the page with a domain's settings that shows something else on it | Only an address of that very domain is filled in, and nothing else of the link changes the page. It has no scripts, and is not kept by anybody in between | `TestServeMail` |
+| Whoever types a name wants to register it, and somebody else is quicker | A name goes to the registrar only, in the body of a request, and is written down nowhere ([selling domains](threat-note-domains.md)) | `TestFree` |
+| Somebody orders with one click what they only wanted to look at | The window only leads to the order. There stand the price, what it is and what one agrees to, above the button that orders | `windows.spec.ts` |
+
 ## Known gaps (accepted for now)
+
+- **"Copy all of it" puts a password on the clipboard**, where other programs of that computer can read it, and the text is made to be sent on. The guide says to do that where nobody else reads it.
 
 - **The checksums come from the same place as the files.** Whoever holds WordPress.org can change both. That is so for every WordPress there is.
 - **What a customer brings runs**: a shell in PHP is a file like others. The nightly look for harmful files finds the known ones, and the cage and the outgoing limits keep it from others.

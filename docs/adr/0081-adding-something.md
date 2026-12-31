@@ -27,7 +27,13 @@ And a domain was typed before anybody said what would become of it: whether it l
    - Bringing code with Git stays in P6. Apps in Node.js and Python stay under *Apps*.
 6. **One field for a domain.** The server says at once what would become of a name: that it is free, what it costs, that it leads here, where it leads instead and what to enter so that it does, that its DNS is here already, or why it cannot be. It goes by the same rules by which the site gets it a moment later, and keeps nothing of the look. That somebody else has it is said, and never who.
 7. **If the plan is full, the page says so before anybody types anything**, with the next plan and its price.
+   - **The window for a domain does the same for one that a project gets.** If it is free, it says what a year costs, and the order is on the next page: a small window has no room for all that somebody has to read before they pay. If somebody has it, it can lead here, or move here.
+   - **A domain that leads here is taken in first and looked through afterwards.** Before, one compared a table of records and then added it. As nothing changes for anybody until its name servers are changed, the order does not matter, and the page of the domain can do all that the table could.
 8. **A new mailbox gives all that one has to hand on with one click**, and a code for the camera of a phone.
+   - **The code is the address of the page with the domain's settings** (`autoconfig.`, [ADR-0037](0037-mailboxes.md), decision 14), with the mailbox's address in it. The password is not in it: whoever takes a picture of a screen should not have it. An iPhone asks for it.
+   - It is shown once others find that page. A code that leads nowhere would be worse than none.
+   - The browser draws it, with some 250 lines of our own. No other service hears of the address, and no other program comes into the panel.
+   - The domain gets its mail with its first mailbox. If its mail still arrives elsewhere, that is said, and nothing changes.
 
 ## Consequences
 
@@ -46,4 +52,6 @@ And a domain was typed before anybody said what would become of it: whether it l
 - **Unpacking into sites that have files.** People would expect that, and also that it brings back what they had when it goes wrong. The file manager and SFTP are there for it, and backups.
 - **A shop of our own.** It would be smaller and quicker than WooCommerce, and nobody would know it, nor find anybody who can help with it.
 - **The WooCommerce version pinned in the catalogue**, as for the container apps. We would have to be quicker than those who break into shops. WordPress.org hands out the version that is safe today.
+- **The password in the code**, so that a phone sets up all of it. The profile of an iPhone can have one. Then it would be in the address that the phone opens, and in the list of what its browser has opened.
+- **A small window for a site, too.** It has two questions, but then one watches it for a minute, and it may have to wait for somebody else. That is a page.
 - **Asking the country and the currency of a shop on our page.** Then our page would have the first questions of WooCommerce, and WooCommerce asks them anyway.

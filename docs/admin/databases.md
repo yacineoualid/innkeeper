@@ -42,11 +42,11 @@ Each user may have 20 connections open at once, or as many as the project's [pla
 
 In PostgreSQL, each database is owned by a role of its own that cannot log in, named like the database. A user with **All** is a member of that role, and its sessions switch to it, so every table belongs to the database whichever user made it: two users of one site can both run its migrations. **Read and write** and **Read only** cover the tables and sequences of the `public` schema, those there now and those made later; other schemas are for users with **All**.
 
-**New database** can also make a user with **All** on it, in one step, as WordPress and most apps need. For MariaDB the user is offered the database's own name, as on cPanel.
+**Add a database** asks what it is for, and of which kind it is to be. A user with **All** on it is made in the same step, as WordPress and most apps need. For MariaDB the user has the database's own name, as on cPanel. Under **More** you can give it another name, or leave it out. WordPress and the other apps of [the catalogue](app-catalogue.md) make their own database.
 
 ## Passwords
 
-Innkeeper generates each user's password: 24 letters and digits. **The panel shows it once**, with the connection details and a connection URL, and keeps only what the engine checks it against (a `mysql_native_password` hash or a SCRAM-SHA-256 verifier). Nobody can read the password again, from the panel or the server. Copy it into the site's settings.
+Innkeeper generates each user's password: 24 letters and digits. **The panel shows it once**, with the connection details. **Copy all of it** has them with the password and a connection URL. Innkeeper keeps only what the engine checks it against (a `mysql_native_password` hash or a SCRAM-SHA-256 verifier). Nobody can read the password again, from the panel or the server. Copy it into the site's settings.
 
 A lost password cannot be recovered: choose **New password** to get another one, then update the site's settings. The old password stops working when the server applies the change.
 
