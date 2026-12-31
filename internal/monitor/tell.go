@@ -335,6 +335,9 @@ func (s *Service) link(a db.AlertsToTellRow) string {
 		switch {
 		case a.SiteID != nil:
 			link += "/sites"
+			if a.Site != nil {
+				link += "/" + *a.Site
+			}
 		case a.Kind == kindDNSSEC:
 			link += "/domains"
 		case a.Kind == kindMail:

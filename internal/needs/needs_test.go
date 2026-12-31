@@ -204,7 +204,7 @@ func TestAlerts(t *testing.T) {
 		"today: news@cafe-lumen.example cannot send mail for now",
 	)
 	n := h.find(owner, "cafe-lumen.example does not work")
-	if n.GetWhy() != "It answered 500 (Internal Server Error)." || n.GetLink() != "/panel/projects/"+shop.String()+"/sites" || n.GetAction() != "Look at it" ||
+	if n.GetWhy() != "It answered 500 (Internal Server Error)." || n.GetLink() != "/panel/projects/"+shop.String()+"/sites/cafe-lumen" || n.GetAction() != "Look at it" ||
 		!n.GetSince().AsTime().Equal(h.now.Add(-40*time.Minute)) || n.GetCount() != 1 {
 		t.Errorf("the site: %v", n)
 	}

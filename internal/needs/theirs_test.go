@@ -75,11 +75,11 @@ func TestTheirProjects(t *testing.T) {
 
 	// A site that answers with an error can go back, if there is a backup from shortly before.
 	site := h.find(anna, "cafe-lumen.example does not work")
-	if site.GetAction() != "Look at it" || !strings.HasSuffix(site.GetLink(), "/sites") {
+	if site.GetAction() != "Look at it" || !strings.HasSuffix(site.GetLink(), "/sites/cafe-lumen") {
 		t.Errorf("without a backup: %v", site)
 	}
 	h.exec("INSERT INTO backups (account_id, kind, state, snapshot, created_at, started_at, ended_at) VALUES ($1, 'nightly', 'succeeded', 's', $2, $2, $2)", shop, h.now.Add(-7*time.Hour))
-	if site = h.find(anna, "cafe-lumen.example does not work"); site.GetAction() != "Go back to the last backup" || !strings.HasSuffix(site.GetLink(), "/backups") {
+	if site = h.find(anna, "cafe-lumen.example does not work"); site.GetAction() != "Go back to the last backup" || !strings.HasSuffix(site.GetLink(), "/sites/cafe-lumen") {
 		t.Errorf("with a backup: %v", site)
 	}
 
