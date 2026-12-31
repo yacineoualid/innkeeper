@@ -301,8 +301,14 @@ func (s *Service) finish(ctx context.Context, m db.Move, got *agentv1.MoveResult
 				}
 			}
 		}
-		if filled, err = s.cfg.Projects.ReleaseProject(ctx, tx, q, a.ID); err != nil || m.Again {
+		if filled, err = s.cfg.Projects.ReleaseProject(ctx, tx, q, a.ID); err != nil {
 			return err
+		}
+		if m.Again {
+			if got.GetProblem() != "" {
+				return nil
+			}
+			return q.CompareWhatWasFetched(ctx, db.CompareWhatWasFetchedParams{MoveID: m.ID, Now: now})
 		}
 		// Now somebody wants to know whether it is as it was.
 		_, err = q.QueueComparisons(ctx, db.QueueComparisonsParams{Ids: []uuid.UUID{m.ID}, Now: now})

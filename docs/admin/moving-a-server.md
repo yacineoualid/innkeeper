@@ -61,7 +61,7 @@ All projects are closed to visitors, and their jobs stopped. Each site has a lin
 | | |
 |---|---|
 | **The same** | Pages say the same, and nothing is missing. Numbers in them may differ |
-| **Different** | Some text or a title is another one. News, prices and counters change all the time, so look for yourself. **Fetch what has changed** often settles it |
+| **Different** | Some text or a title is another one. News, prices and counters change all the time, so look for yourself. **Fetch what has changed** often settles it: they are compared again once it is here |
 | **Worse here** | A page shows an error, a message of PHP or much less text than there, or pictures, styles or scripts are missing. Mend that before visitors come. If it is as it should be, choose **It is all right** |
 | **Not there either** | The old server does not show the page, so there is nothing to compare |
 
