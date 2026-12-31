@@ -26,6 +26,8 @@ export interface Asked {
 declare module "@tanstack/react-router" {
   interface HistoryState {
     asked?: Asked;
+    /** The site that somebody has just made, by its name: its page shows how that goes, also after a reload. */
+    justMade?: string;
   }
 }
 

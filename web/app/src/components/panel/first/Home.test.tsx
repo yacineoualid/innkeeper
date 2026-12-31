@@ -149,7 +149,7 @@ describe("Home", () => {
       within(ways)
         .getAllByRole("link")
         .map((l) => l.getAttribute("href")?.split("/").at(-1)),
-    ).toEqual(["apps", "bring", "sites", "apps"]);
+    ).toEqual(["new-site", "bring", "files", "other"]);
     expect(await screen.findByText(/^From tonight on, there is a copy/)).toBeVisible();
     await expectAccessible();
   });

@@ -8,6 +8,7 @@ import { lazyRouteComponent } from "@tanstack/react-router";
  */
 export const Sites = lazyRouteComponent(() => import("./Sites.tsx"), "Sites");
 export const SitePage = lazyRouteComponent(() => import("./first/SitePage.tsx"), "SitePage");
+export const AddSite = lazyRouteComponent(() => import("./add/AddSite.tsx"), "AddSite");
 export const LatelyPage = lazyRouteComponent(() => import("./first/Lately.tsx"), "LatelyPage");
 export const PlanAndUse = lazyRouteComponent(() => import("./PlanAndUse.tsx"), "PlanAndUse");
 export const Domains = lazyRouteComponent(() => import("./Domains.tsx"), "Domains");
@@ -24,6 +25,7 @@ export const SecuritySection = lazyRouteComponent(
 
 const programs: Record<string, { preload?: () => Promise<void> | undefined }> = {
   sites: Sites,
+  "new-site": AddSite,
   lately: LatelyPage,
   use: PlanAndUse,
   domains: Domains,

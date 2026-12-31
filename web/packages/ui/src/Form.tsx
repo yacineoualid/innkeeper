@@ -182,22 +182,30 @@ export function ChoiceGroup<T extends string | number>({
   value,
   onChange,
   layout = "stack",
+  large = false,
 }: {
   legend: string;
   name: string;
   choices: Choice<T>[];
   value: T;
   onChange: (value: T) => void;
-  /** "grid" puts the choices side by side on wider screens; "tiles" does so with large ones. */
-  layout?: "stack" | "grid" | "tiles";
+  /**
+   * "grid" puts the choices side by side on wider screens; "tiles" does so with large ones, and "chips" one after
+   * the other, for names that say it all.
+   */
+  layout?: "stack" | "grid" | "tiles" | "chips";
+  /** The legend is a question of its own on the page. */
+  large?: boolean;
 }) {
   const id = useId();
   return (
     <fieldset>
-      <legend className="mb-2 text-sm font-medium">{legend}</legend>
+      <legend className={large ? "mb-3 text-lg font-semibold" : "mb-2 text-sm font-medium"}>
+        {legend}
+      </legend>
       <div
         className={cx(
-          "grid gap-2",
+          layout === "chips" ? "flex flex-wrap gap-2.5" : "grid gap-2",
           layout === "grid" && "sm:grid-cols-[repeat(auto-fit,minmax(11rem,1fr))]",
           layout === "tiles" && "gap-3.5 sm:grid-cols-[repeat(auto-fit,minmax(15rem,1fr))]",
         )}
@@ -210,7 +218,11 @@ export function ChoiceGroup<T extends string | number>({
               htmlFor={inputId}
               className={cx(
                 "flex cursor-pointer gap-3 rounded-lg border border-line bg-surface hover:border-line-strong has-[:checked]:border-primary-fg has-[:checked]:bg-primary-soft has-[:checked]:ring-1 has-[:checked]:ring-primary-fg has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-focus",
-                layout === "tiles" ? "relative flex-col p-5" : "items-start px-4 py-3",
+                layout === "tiles"
+                  ? "relative flex-col p-5 max-sm:flex-row max-sm:items-center max-sm:gap-4 max-sm:px-4 max-sm:py-3"
+                  : layout === "chips"
+                    ? "min-h-10 items-center rounded-full px-4 py-1.5 pointer-coarse:min-h-11"
+                    : "items-start px-4 py-3",
               )}
             >
               {c.icon && (
@@ -229,7 +241,11 @@ export function ChoiceGroup<T extends string | number>({
                 aria-describedby={c.hint ? `${inputId}-hint` : undefined}
                 className={cx(
                   "size-4 shrink-0 accent-primary outline-none",
-                  layout === "tiles" ? "absolute end-5 top-5" : "mt-1",
+                  layout === "tiles"
+                    ? "absolute end-5 top-5 max-sm:static max-sm:order-last"
+                    : layout === "stack" && "mt-1",
+                  layout === "grid" && "mt-1",
+                  layout === "chips" && "sr-only",
                 )}
               />
               <span className="flex min-w-0 flex-1 flex-col">

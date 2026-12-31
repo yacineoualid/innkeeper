@@ -148,16 +148,17 @@ describe("NewProject", () => {
 
 /** A page that goes from one section to another, as the router has it. */
 function SwitchingPage() {
-  const [section, setSection] = useState("sites");
+  const [section, setSection] = useState("new-site");
   return (
     <>
       <button
         type="button"
-        onClick={() => setSection((s) => (s === "sites" ? "overview" : "sites"))}
+        onClick={() => setSection((s) => (s === "new-site" ? "overview" : "new-site"))}
       >
         Switch
       </button>
-      <ProjectPage id="a1" section={section} />
+      {/* The other page has a site open, which is not what the new one shall be. */}
+      <ProjectPage id="a1" section={section} item={section === "new-site" ? "files" : "blog"} />
     </>
   );
 }
@@ -175,7 +176,7 @@ describe("ProjectPage", () => {
       within(ways)
         .getAllByRole("link")
         .map((l) => l.getAttribute("href")),
-    ).toEqual(["/panel/projects/a1/apps", "/panel/projects/a1/sites", "/panel/projects/a1/apps"]);
+    ).toEqual(["", "/files", "/other"].map((what) => `/panel/projects/a1/new-site${what}`));
     const nav = screen.getByRole("navigation", { name: "Sections of shop" });
     const links = within(nav).getAllByRole("link");
     expect(links.map((l) => [l.textContent, l.getAttribute("href")])).toEqual([
@@ -279,14 +280,14 @@ describe("ProjectPage", () => {
       permissions: ["hosting.read", "hosting.manage"],
     });
     renderWithApi(<SwitchingPage />, api([mine]));
-    const site = await screen.findByLabelText("Site name");
+    const site = await screen.findByLabelText("Your domain");
     fireEvent.change(site, { target: { value: "half-typed" } });
     fireEvent.click(screen.getByRole("button", { name: "Switch" }));
     expect(await screen.findByText(/^Put .* first website here$/)).toBeVisible();
     expect(site).not.toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Switch" }));
-    expect(screen.getByLabelText("Site name")).toBeVisible();
-    expect(screen.getByLabelText("Site name")).toHaveValue("half-typed");
+    expect(screen.getByLabelText("Your domain")).toBeVisible();
+    expect(screen.getByLabelText("Your domain")).toHaveValue("half-typed");
   });
 
   it("says when there is no such section", async () => {

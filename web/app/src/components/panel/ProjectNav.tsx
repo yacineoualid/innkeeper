@@ -40,18 +40,21 @@ export function ProjectNav({
 export function SectionLink({
   projectId,
   section,
+  item,
   className = "underline underline-offset-4",
   children,
 }: {
   projectId: string;
   section: ProjectSection;
+  /** What of it, such as a site by its name. */
+  item?: string;
   className?: string;
   children: ReactNode;
 }) {
   return (
     <Link
       to="/panel/projects/$projectId/{-$section}/{-$item}/{-$part}"
-      params={sectionParams(projectId, section)}
+      params={{ ...sectionParams(projectId, section), item }}
       className={className}
     >
       {children}

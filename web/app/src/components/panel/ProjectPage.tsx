@@ -16,6 +16,7 @@ import { HomeHead, ProjectHome } from "./first/Home.tsx";
 import { ProjectNav, SectionLink } from "./ProjectNav.tsx";
 import { ReturningProject } from "./ReturningProject.tsx";
 import {
+  AddSite,
   AppsSection,
   Backups,
   BringPage,
@@ -78,7 +79,10 @@ export function ProjectPage({
   const title = staff ? project.name : projectSections.find((s) => s.id === current)?.label;
   // Those begin with what they are about themselves.
   const ownHead =
-    current === "lately" || current === "use" || (current === "sites" && (!staff || !!item));
+    current === "lately" ||
+    current === "use" ||
+    current === "new-site" ||
+    (current === "sites" && (!staff || !!item));
   const Title = ownHead ? "p" : "h1";
   return (
     <div className="flex flex-col gap-6">
@@ -159,12 +163,21 @@ function Sections({
 }) {
   const opened = useRef(new Set<ProjectSection>());
   opened.current.add(current);
+  // What a new site shall be, as the address said while that page was open: it keeps its answers.
+  const wish = useRef<string>(undefined);
+  if (current === "new-site") wish.current = item;
   return projectSections
     .filter((s) => opened.current.has(s.id))
     .map((s) => (
       <div key={s.id} hidden={s.id !== current} className="flex flex-col gap-6 [&[hidden]]:hidden">
         <Suspense fallback={<p className="text-fg-muted">Loading…</p>}>
-          <Section id={s.id} project={project} canManage={canManage} item={item} part={part} />
+          <Section
+            id={s.id}
+            project={project}
+            canManage={canManage}
+            item={s.id === "new-site" ? wish.current : item}
+            part={part}
+          />
         </Suspense>
       </div>
     ));
@@ -198,6 +211,8 @@ function Section({
       return <LatelyPage {...props} />;
     case "sites":
       return item ? <SitePage {...props} name={item} part={part} /> : <Sites {...props} />;
+    case "new-site":
+      return <AddSite project={project} canManage={canManage} wish={item} />;
     case "domains":
       return <Domains {...props} />;
     case "email":

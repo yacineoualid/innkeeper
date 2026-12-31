@@ -11,7 +11,7 @@ import {
   type ProjectLimit,
 } from "@innkeeper/api";
 import { buttonClasses, Card, Meter, Nights, Notice, PageHead } from "@innkeeper/ui";
-import { ArrowLeftRight, Boxes, FolderOpen, PenLine } from "lucide-react";
+import { ArrowLeftRight, Boxes, FolderOpen, PenLine, Plus } from "lucide-react";
 import type { ReactNode } from "react";
 import { isBringing, mayBring } from "../../../lib/bring.ts";
 import { errorMessage } from "../../../lib/errors.ts";
@@ -73,6 +73,16 @@ export function ProjectHome({ project, canManage }: { project: Account; canManag
               <span className="text-sm text-fg-muted">
                 Page views in 24 hours, and over two weeks
               </span>
+            )}
+            {canManage && (
+              <SectionLink
+                projectId={project.id}
+                section="new-site"
+                className={`${buttonClasses({ variant: "ghost" })} text-primary-fg`}
+              >
+                <Plus aria-hidden size={16} />
+                Add a site
+              </SectionLink>
             )}
           </div>
           <SiteCards sites={sites} canManage={canManage} />
@@ -205,7 +215,7 @@ function FirstDay({ project, canManage }: { project: Account; canManage: boolean
         <ul className="grid gap-3 sm:grid-cols-2">
           <Way
             projectId={project.id}
-            section="apps"
+            section="new-site"
             icon={<PenLine size={24} />}
             title="WordPress"
             first
@@ -224,7 +234,8 @@ function FirstDay({ project, canManage }: { project: Account; canManage: boolean
           )}
           <Way
             projectId={project.id}
-            section="sites"
+            section="new-site"
+            item="files"
             icon={<FolderOpen size={24} />}
             title="Files of my own"
           >
@@ -232,11 +243,12 @@ function FirstDay({ project, canManage }: { project: Account; canManage: boolean
           </Way>
           <Way
             projectId={project.id}
-            section="apps"
+            section="new-site"
+            item="other"
             icon={<Boxes size={24} />}
             title="Something else"
           >
-            A cloud for files, a forum, a wiki, an app of your own.
+            A blog with a newsletter, a counter of visitors, an app of your own.
           </Way>
         </ul>
       </div>
@@ -247,6 +259,7 @@ function FirstDay({ project, canManage }: { project: Account; canManage: boolean
 function Way({
   projectId,
   section,
+  item,
   icon,
   title,
   first = false,
@@ -254,6 +267,7 @@ function Way({
 }: {
   projectId: string;
   section: ProjectSection;
+  item?: string;
   icon: ReactNode;
   title: string;
   first?: boolean;
@@ -264,6 +278,7 @@ function Way({
       <SectionLink
         projectId={projectId}
         section={section}
+        item={item}
         className={`flex flex-1 flex-col gap-1.5 rounded-lg border p-4 text-sm hover:border-line-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
           first ? "border-primary-fg bg-primary-soft" : "border-line bg-surface"
         }`}

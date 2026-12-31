@@ -196,9 +196,11 @@ FileService.deleteFile
 FileService.listFiles
 FileService.makeDirectory
 FileService.readFile
+FileService.readUnpacking
 FileService.renameFile
 FileService.sendUploadChunk
 FileService.startUpload
+FileService.unpackIntoSite
 FileService.writeFile
 FindService.find
 FirewallService.getFirewall
@@ -567,6 +569,7 @@ SiteAddressService.lookAtNewSiteDomain
 SiteAddressService.setNewSiteDomain
 SiteService.addDomain
 SiteService.addPathRoute
+SiteService.askSite
 SiteService.checkDomains
 SiteService.confirmDomain
 SiteService.createSite
@@ -577,6 +580,7 @@ SiteService.listPhpVersions
 SiteService.listSiteAttacks
 SiteService.listSites
 SiteService.lookAtDomain
+SiteService.lookAtName
 SiteService.openLockedSite
 SiteService.putSiteBack
 SiteService.readSiteLog
