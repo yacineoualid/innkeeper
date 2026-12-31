@@ -3,17 +3,21 @@
 import type { Made } from "../transport.ts";
 import { rest } from "./console.ts";
 import { finding } from "./find.ts";
+import { getsIn } from "./getsin.ts";
 import { hosting } from "./hosting.ts";
 import { happenings } from "./lately.ts";
 import { money } from "./money.ts";
 import { needs } from "./needs.ts";
 import { people } from "./people.ts";
+import { safe } from "./safe.ts";
 import { support } from "./support.ts";
 
 /** All that is made up, by subject. */
 export const answers = (): Made[] => [
   ...people(),
+  ...getsIn(),
   ...hosting(),
+  ...safe(),
   ...happenings(),
   ...money(),
   ...support(),

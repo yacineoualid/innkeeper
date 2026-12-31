@@ -2,7 +2,7 @@
 
 Whoever breaks into a site leaves something behind, so that they can come back: a small program among the pictures, or three lines in a file that nobody ever opens. Each night, the server looks for that in all projects. The design is in [ADR-0041](../adr/0041-harmful-files-and-advice.md).
 
-A project's page **Security** has what it found, and **Look now** has it look at once. If something is there, whoever may manage the project gets an [alert](monitoring.md#alerts), and so do the staff.
+A project's page **Security** has what it found, and **Look again now** has it look at once. Files that look harmful are on the lamp at its top, with **Set all aside**. Those that are only not as published are a line below it, as somebody may have changed them on purpose. If something is there, whoever may manage the project gets an [alert](monitoring.md#alerts), and so do the staff.
 
 ## What it finds
 
@@ -22,7 +22,7 @@ The files of [new customers](customers.md#new-customers) are looked through ever
 
 **If something looks harmful, somebody most likely broke in.** A file that is gone closes no hole, so do all of this. If the site already harms its visitors, [suspend the project](suspending.md#repair-a-site-that-was-broken-into) first.
 
-**With a false page, do that at once.** Each hour that it is there, people give their passwords to somebody. Either somebody broke in, or your customer put it there on purpose. The latter is likely if there is nothing else on the site, and they are new. If the site really is that firm's, say so with **This belongs here**.
+**With a false page, do that at once.** Each hour that it is there, people give their passwords to somebody. Either somebody broke in, or your customer put it there on purpose. The latter is likely if there is nothing else on the site, and they are new. If the site really is that firm's, say so with **It belongs here**.
 
 1. **Set the file aside.** The server keeps it for 90 days where nobody can run it. If it was a mistake, put it back.
 2. **Put the original back**, for a file of WordPress, a plugin or a theme that somebody changed. It comes from WordPress.org, and the changed one is set aside.
@@ -30,9 +30,11 @@ The files of [new customers](customers.md#new-customers) are looked through ever
 4. **Change the passwords**: of all administrators of the site, and of its database. WordPress keeps the latter in `wp-config.php`.
 5. **Look for administrators and SSH keys that nobody knows.**
 
+The page has these steps, too, and keeps them there for a week after somebody set files aside.
+
 With many files, it is safer to put back a [backup](backups.md) from before the first of them came. The list says when each last changed, and no program of the project can fake that. Then update at once, or the same hole is open again.
 
-**If it is yours**, say so with **This belongs here**. The file is off the list until it changes. Who changed a plugin on purpose hears of it once this way. The next update of the plugin takes the change away.
+**If it is yours**, say so with **It belongs here**. The file is off the list until it changes. Who changed a plugin on purpose hears of it once this way. The next update of the plugin takes the change away.
 
 ## Good to know
 

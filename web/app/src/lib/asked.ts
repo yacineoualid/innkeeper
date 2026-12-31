@@ -4,7 +4,15 @@ import { useLocation, useRouter, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 
 /** What a page opens for whoever chose it in "Find or do" (ADR-0080). */
-export type AskedFor = "customer" | "bill" | "site" | "mail" | "never" | "question" | "order";
+export type AskedFor =
+  | "customer"
+  | "bill"
+  | "site"
+  | "mail"
+  | "never"
+  | "question"
+  | "order"
+  | "person";
 
 /**
  * It goes along with the way to the page, and is in no address: what somebody has typed is not for logs. The

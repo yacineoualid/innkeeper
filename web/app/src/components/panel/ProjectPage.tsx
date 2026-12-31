@@ -86,6 +86,7 @@ export function ProjectPage({
     current === "domains" ||
     current === "files" ||
     current === "backups" ||
+    current === "security" ||
     (current === "sites" && (!staff || !!item));
   const Title = ownHead ? "p" : "h1";
   return (

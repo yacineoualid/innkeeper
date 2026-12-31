@@ -65,6 +65,35 @@ export const Mailboxes: Story = {
   ),
 };
 
+/** With words in place of a small picture: beside the name if there is room for them, and else below it. */
+export const People: Story = {
+  render: () => (
+    <Things label="Who gets in">
+      {[
+        ["AB", "Anna Berg", "anna@example.com", "Everything, and the bills", "That is you"],
+        ["TB", "Tom Berg", "tom@example.com", "Everything, but not the bills", "Here yesterday"],
+      ].map(([sign, name, email, may, last]) => (
+        <Thing
+          key={email}
+          icon={<span className="text-sm font-semibold">{sign}</span>}
+          quiet
+          title={<span className="font-semibold">{name}</span>}
+          words
+          aside={
+            <>
+              <span className="font-medium">{may}</span>
+              <span className="text-fg-muted">{last}</span>
+            </>
+          }
+          actions={<Button aria-label={`Change ${name}`}>Change</Button>}
+        >
+          {email}
+        </Thing>
+      ))}
+    </Things>
+  ),
+};
+
 /** What was looked at. Each sign is said in words as well. */
 export const WhatWasLookedAt: Story = {
   render: () => (

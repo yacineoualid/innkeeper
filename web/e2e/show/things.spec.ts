@@ -142,6 +142,62 @@ test("what one can have back of a day, and what would be lost", async ({ page })
   expect(at(page)).toBe("/backups");
 });
 
+test("lets a guest into one project, and takes it back", async ({ page }) => {
+  await visit(page, "/panel/people", "anna");
+  const people = page.getByRole("list", { name: "People" }).getByRole("listitem");
+  await page.getByRole("button", { name: "Let somebody in" }).click();
+  const window = page.getByRole("dialog", { name: "Let somebody in" });
+  await expect(window.getByLabel("Their email address")).toBeFocused();
+  await expectAccessible(page, "the window that lets somebody in");
+  await page.keyboard.type("max@fotos.example");
+  await window.getByRole("radio", { name: "The project annas-tulips, and nothing else" }).check();
+  await window.getByRole("checkbox", { name: /^They only look/ }).check();
+  await page.keyboard.press("Enter");
+  await expect(window.getByText(/An email with a link goes to/)).toBeVisible();
+  await window.getByRole("button", { name: "Done" }).click();
+  await expect(people.filter({ hasText: "max@fotos.example" })).toBeVisible();
+
+  const mira = people.filter({ hasText: "Mira Stein" });
+  await expect(mira).toContainText("Only the project annas-tulips");
+  await page.getByRole("button", { name: "Change Mira Stein in annas-tulips" }).click();
+  await expectAccessible(page, "somebody at the side");
+  await page.getByRole("radio", { name: "Only look" }).check();
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Saved.")).toBeVisible();
+  await page.getByRole("button", { name: /^Take all of it back/ }).click();
+  await page.getByRole("button", { name: "Remove Mira Stein" }).click();
+  await expect(mira).toHaveCount(0);
+});
+
+test("files that look harmful are set aside, and what closes the hole stays", async ({ page }) => {
+  await visit(page, "/panel/projects/harbour-books/security", "tom");
+  const lamp = page.getByRole("region", { name: "Needs you" });
+  await expect(lamp.getByRole("listitem")).toHaveCount(2);
+  await page.getByRole("button", { name: /^More: A file is not/ }).click();
+  const side = page.getByRole("dialog");
+  await expectAccessible(page, "a file that somebody changed");
+  await side.getByRole("button", { name: /^It belongs here/ }).click();
+  await expect(side).toBeHidden();
+  await lamp.getByRole("button", { name: "Set both aside" }).click();
+  await expect(lamp).toBeHidden();
+  await expect(page.getByRole("heading", { name: "What to do then" })).toBeVisible();
+  await page.getByRole("button", { name: /^Files that are set aside/ }).click();
+  await expect(
+    page.getByRole("list", { name: "Files of harbour-books set aside" }).getByRole("listitem"),
+  ).toHaveCount(2);
+  await expectAccessible(page, "files that are set aside");
+});
+
+test("a switch keeps others out of a site", async ({ page }) => {
+  await visit(page, `${project}/security`, "anna");
+  const attacks = page.getByRole("switch", { name: "Refuse attacks on journal" });
+  await expect(attacks).not.toBeChecked();
+  await attacks.focus();
+  await page.keyboard.press("Space");
+  await expect(attacks).toBeChecked();
+  await expect(page.getByText("None in the last seven days")).toBeVisible();
+});
+
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true });
 

@@ -2030,14 +2030,24 @@ test("closes what a guest has open once they are removed", async ({ browser }) =
   test.setTimeout(5 * 60_000);
   const anna = browserOf(customers[0].owner);
   await goToProject(anna, account);
-  await otherWays(anna);
-  await anna.getByLabel("Email address").fill(guest.email);
+  // She lets him into this project, and into nothing else of hers.
+  await anna.goto("/panel/people");
+  await anna.getByRole("button", { name: "Let somebody in" }).click();
+  const window = anna.getByRole("dialog", { name: "Let somebody in" });
+  await window.getByLabel("Their email address").fill(guest.email);
+  await window.getByRole("radio", { name: `The project ${account}, and nothing else` }).check();
+  await expectAccessible(anna, "the window that lets somebody in");
   await confirmed(
     anna,
-    () => anna.getByRole("button", { name: "Invite" }).click(),
-    anna.getByText(`Send this link to ${guest.email}`),
+    () => window.getByRole("button", { name: "Make the link" }).click(),
+    window.getByText(`Send this link to ${guest.email}`),
   );
-  const gus = await accept(browser, await anna.getByLabel("Invitation link").inputValue(), guest);
+  const invitation = await window.getByLabel("Invitation link").inputValue();
+  await window.getByRole("button", { name: "Done" }).click();
+  const people = anna.getByRole("list", { name: "People" });
+  const invited = people.getByRole("listitem").filter({ hasText: guest.email });
+  await expect(invited).toContainText(`Only the project ${account}`);
+  const gus = await accept(browser, invitation, guest);
 
   // The guest works in the project: a terminal in its cage, and phpMyAdmin.
   await goToOnlyProject(gus);
@@ -2067,12 +2077,19 @@ test("closes what a guest has open once they are removed", async ({ browser }) =
   await expect(rows).toContainText("guest-42", { timeout: 30_000 });
 
   await anna.reload();
-  await anna.getByRole("button", { name: `Remove ${guest.name}` }).click();
+  await expect(people.getByRole("listitem").filter({ hasText: guest.name })).toContainText(
+    "A guest. Here today",
+  );
+  await anna.getByRole("button", { name: `Change ${guest.name} in ${account}` }).click();
+  await anna.getByRole("button", { name: /^Take all of it back/ }).click();
+  await expectAccessible(anna, "somebody who gets in, at the side");
   await confirmed(
     anna,
     () => anna.getByRole("button", { name: `Remove ${guest.name}` }).click(),
-    anna.getByText("Nobody is a guest in this project."),
+    // What is open at the side hides it until he is gone.
+    people,
   );
+  await expect(people.getByText(guest.name)).toHaveCount(0);
   // It still prints, and nobody types: it ends all the same.
   await expect(gus.getByText(/^The terminal closed/)).toBeVisible({ timeout: 40_000 });
   if (canCheckSystem && dbPassword !== "") {
@@ -3040,7 +3057,10 @@ test("follows a site's rules, and refuses what looks like an attack", async () =
   await openSite(page, press.name, "Filter for attacks");
   if (canCheckSystem) {
     await expect(attacks.getByText("Refused", { exact: true }).first()).toBeVisible();
-    await attacks.getByRole("button", { name: "GET / was no attack" }).last().click();
+    await attacks
+      .getByRole("button", { name: "This was no attack: GET /", exact: true })
+      .last()
+      .click();
     await expect(page.getByRole("list", { name: `Exceptions of ${press.name}` })).toBeVisible();
     check("rules-excepted");
   }
@@ -3091,31 +3111,54 @@ test("finds what an intruder left in a WordPress, and sets it aside", async () =
   await openProject("Security");
   const found = page.getByRole("list", { name: `Files found in ${account}` });
   const lookNow = async () => {
-    await page.getByRole("button", { name: "Look now" }).click();
+    await page.getByRole("button", { name: "Look again now" }).click();
     await expect(page.getByText("Looking through the files…")).toBeVisible();
     await expect(page.getByText("Looking through the files…")).toBeHidden({ timeout: 120_000 });
+  };
+  /** Opens those that nothing harmful is in: they are at the side. */
+  const changed = async () => {
+    await page
+      .getByRole("button", { name: /^More: .* as (its makers|their makers) published/ })
+      .click();
+    return page.getByRole("list", { name: `Changed files in ${account}` });
   };
   await lookNow();
   const entry = (path: string) => found.getByRole("listitem").filter({ hasText: path });
   await expect(entry(door)).toContainText("It runs whatever a visitor sends");
   await expect(entry(at("wp-content/themes/ik-check.png"))).toContainText("calls itself a picture");
-  await expect(entry(at("wp-admin/ik-check.php"))).toContainText("did not put it there");
-  await expect(entry(at("wp-includes/plugin.php"))).toContainText("It is not as the makers of");
   await expect(entry("tricks/a?b.php")).toBeVisible();
-  await expect(found.getByRole("listitem")).toHaveCount(5);
-  await expect(page.getByText("Somebody may have broken in")).toBeVisible();
+  await expect(found.getByRole("listitem")).toHaveCount(3);
+  await expect(
+    page.getByRole("heading", { name: `Three files in ${press.name} do not belong there` }),
+  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "What to do then" })).toBeVisible();
+  await expectAccessible(page, "files that look harmful");
+  // Somebody could have done the rest on purpose.
+  const others = await changed();
+  await expect(others.getByRole("listitem")).toHaveCount(2);
+  const other = (path: string) => others.getByRole("listitem").filter({ hasText: path });
+  await expect(other(at("wp-admin/ik-check.php"))).toContainText("did not put it there");
+  await expect(other(at("wp-includes/plugin.php"))).toContainText("It is not as the makers of");
+  await expectAccessible(page, "files that somebody changed");
 
   await page
-    .getByRole("button", { name: `Put the original of ${at("wp-includes/plugin.php")} back` })
+    .getByRole("button", { name: `Put the original back: ${at("wp-includes/plugin.php")}` })
     .click();
   await expect(page.getByText(/^The original of WordPress .* is back/)).toBeVisible({
     timeout: 70_000,
   });
-  await page.getByRole("button", { name: `Set ${door} aside` }).click();
+  await page
+    .getByRole("button", { name: `It belongs here: ${at("wp-admin/ik-check.php")}` })
+    .click();
+  // That was the last of them, so the side is gone.
+  await expect(others).toHaveCount(0);
+  await page.getByRole("button", { name: `Set aside: ${door}` }).click();
   const aside = page.getByRole("list", { name: `Files of ${account} set aside` });
+  await page.getByRole("button", { name: /^Files that are set aside/ }).click();
   await expect(aside.getByText(door)).toBeVisible();
-  await page.getByRole("button", { name: `${at("wp-admin/ik-check.php")} belongs here` }).click();
-  await expect(page.getByRole("list", { name: `Files that belong in ${account}` })).toBeVisible();
+  const belong = page.getByRole("list", { name: `Files that belong in ${account}` });
+  await page.getByRole("button", { name: /^Files that belong here/ }).click();
+  await expect(belong).toBeVisible();
   files("files-mended");
 
   // The staff read of it on the page Advice, with what else is not right.
@@ -3132,18 +3175,20 @@ test("finds what an intruder left in a WordPress, and sets it aside", async () =
   await page.getByRole("link", { name: "Go there: Files look harmful" }).click();
 
   // Somebody finds that it was a mistake.
-  await aside.getByRole("button", { name: `Put ${door} back` }).click();
+  await page.getByRole("button", { name: /^Files that are set aside/ }).click();
+  await aside.getByRole("button", { name: `Put back: ${door}` }).click();
   await page.getByRole("button", { name: "Put the file back" }).click();
   await expect(aside.getByText(door)).toHaveCount(0);
   files("files-back");
   await lookNow();
   await expect(entry(door)).toBeVisible();
+  await page.getByRole("button", { name: /^Files that belong here/ }).click();
   await page
-    .getByRole("button", { name: `Put ${at("wp-admin/ik-check.php")} on the list again` })
+    .getByRole("button", { name: `On the list again: ${at("wp-admin/ik-check.php")}` })
     .click();
   files("files-clean");
   await lookNow();
-  await expect(page.getByText("Nothing was found.")).toBeVisible();
+  await expect(page.getByText(/^None in [\d,]+ files, /)).toBeVisible();
   await expect(found).toHaveCount(0);
 });
 

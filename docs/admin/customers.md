@@ -60,7 +60,11 @@ Customers whom you added yourself are never new. If you have doubts about one, c
 | Invite, change roles, remove; let guests in | ✓ | | |
 | Make and remove projects in the customer's places | ✓ | | |
 
-A guest is a member, or read-only, in one project.
+The page **People** says that in plain words: an owner has *Everything, and the bills*, a member *Everything, but not the bills*, and with read-only they *Only look*.
+
+A guest is a member, or read-only, in one project. An owner lets them in on the same page, with **Let somebody in** and *One project, and nothing else*. The list has them with the project that is theirs. In a project of your own, which no customer has, guests are under **Files → Other ways in**.
+
+**Change** beside a name has what they may do, a link for lost passkeys, and **Take all of it back**. Whoever is removed loses access at once. The SSH keys that they added are named there, to remove too.
 
 One person can be in several customers, be a guest elsewhere, and be on your staff, with one passkey for all. A customer always keeps an owner.
 
@@ -148,9 +152,9 @@ The page says the same for every address, so nobody learns from it who has an ac
 
 This works only for an address that somebody has shown to be theirs. Those who came in with a link from an email have done so. Whoever made their account [on the page of an order](shop.md#their-account) opens the link in the email for it. Until then, the page **People** says *Address not confirmed yet*, and no link can be sent there. If somebody without a confirmed address has lost their passkeys, make a link on the server, as below, and be sure that it is them.
 
-Whoever can read somebody's emails can get in this way. A customer who does not want that turns it off, on the page **People**: *Whoever loses their passkeys gets back in by a link to their mailbox*. Then:
+Whoever can read somebody's emails can get in this way. A customer who does not want that turns it off, on the page **People**: **If somebody loses their passkeys**. Then:
 
-- the customer's owners have the link sent to their people and guests, with **Lost passkeys?** beside the name;
+- the customer's owners have the link sent to their people and guests, with **Change** beside the name, and **They have lost their passkeys**;
 - to an owner, only you send one, on the customer's page in the console.
 
 Without a relay, or for somebody on your [staff](staff-and-roles.md#recover-an-account), the link comes from the server:

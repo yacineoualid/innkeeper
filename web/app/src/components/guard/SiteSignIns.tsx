@@ -3,13 +3,22 @@
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
 import { GuardService } from "@innkeeper/api";
-import { Notice, Switch } from "@innkeeper/ui";
+import { cx, Notice, Switch } from "@innkeeper/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 
 /** Whether the edge slows down failed sign-ins to a site's WordPress (ADR-0029, decision 17). */
-export function SiteSignIns({ siteId, canManage }: { siteId: string; canManage: boolean }) {
+export function SiteSignIns({
+  siteId,
+  name,
+  canManage,
+}: {
+  siteId: string;
+  /** Which site it is, where it is one of several. */
+  name?: string;
+  canManage: boolean;
+}) {
   const transport = useTransport();
   const queryClient = useQueryClient();
   const { data } = useQuery(GuardService.method.getSiteSignIns, { siteId }, { retry: false });
@@ -29,13 +38,19 @@ export function SiteSignIns({ siteId, canManage }: { siteId: string; canManage: 
       setAsked(undefined);
     }
   }
-  const label = "Slow down failed sign-ins to WordPress";
+  const label = name
+    ? `Slow down wrong passwords in ${name}`
+    : "Slow down failed sign-ins to WordPress";
   return (
-    <div className="flex flex-col gap-2 border-line border-t pt-4">
+    <div className={cx("flex flex-col gap-2", !name && "border-line border-t pt-4")}>
       {canManage ? (
         <Switch
           label={label}
-          hint="After ten wrong passwords within five minutes, an address has to wait. Turn it off if all visitors come through one address, such as a proxy's."
+          hint={
+            name
+              ? "After ten in five minutes, an address has to wait"
+              : "After ten wrong passwords within five minutes, an address has to wait. Turn it off if all visitors come through one address, such as a proxy's."
+          }
           checked={asked ?? data.limited}
           disabled={asked !== undefined}
           onChange={(on) => void limit(on)}

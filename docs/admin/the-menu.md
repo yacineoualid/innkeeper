@@ -48,4 +48,4 @@ Whoever has one project comes straight to it, and does not have to know that the
 
 ## If a guide or an email names an older place
 
-All addresses are the same as before, so links and bookmarks still work. *Sales* is no entry any more. What was in it is under *Money*, and *From WHMCS* is under **Moves**. *Registered domains*, which customers had under *Your account*, are under **Domains** in their project: an old link to one of them leads to its page there. *Files and access* is **Files**. The terminal, SSH keys and FTP are on its second tab, **Other ways in**.
+All addresses are the same as before, so links and bookmarks still work. *Sales* is no entry any more. What was in it is under *Money*, and *From WHMCS* is under **Moves**. *Registered domains*, which customers had under *Your account*, are under **Domains** in their project: an old link to one of them leads to its page there. *Files and access* is **Files**. The terminal, SSH keys and FTP are on its second tab, **Other ways in**. Guests are under **People**, with everybody else who gets in.

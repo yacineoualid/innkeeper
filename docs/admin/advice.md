@@ -20,6 +20,16 @@ Where you have set up [an AI](assistant.md#advice-in-order), it can put the list
 | **Each server** | Passwords for SSH; the firewall; updates of the system; a restart that waits; disk limits, once there are customers |
 | **Each project** | [Harmful files](harmful-files.md); updates of WordPress, plugins and themes, and plugins that WordPress.org took away; versions of PHP that get no more fixes; the nightly backup; domains with mail that do not say what to do with fakes (DMARC) |
 
+## In a project
+
+A project's page **Security** has all of it in one list: what is as it should be, such as certificates that renew by themselves, and what is not. Beside an entry is the button that settles it, and **More** has the reason, and **Not for us**. What was put away is at the end of the page.
+
+Next to the list is **What keeps others out**, with switches for each site: the [filter for attacks](site-rules.md#the-filter-for-attacks), and the brake on wrong passwords in WordPress. The first one refuses attacks. To be only told of them, choose that on the site's own page.
+
+Files that [look harmful](harmful-files.md) are above all of that.
+
+## Good to know
+
 The servers say once a day how it is with their updates. So an entry can stay for a day after you did what it says.
 
 ## Have the system install its updates

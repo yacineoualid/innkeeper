@@ -35,7 +35,6 @@ import {
   PageViewSpan,
   PlanService,
   type Site,
-  SiteFilterMode,
   SiteInstallationSchema,
   SiteKind,
   SitePicture,
@@ -508,16 +507,6 @@ export function hosting(): Made[] {
           locked: r.locked,
           picture: r.locked ? SitePicture.DOOR : SitePicture.PAGE,
         }),
-      getSiteRules: (r) => ({
-        rules: {
-          filter: { mode: SiteFilterMode.REFUSE },
-          redirects: r.siteId.endsWith("shop")
-            ? ["/tulips", "/bulbs/*", "/2024/*"].map((from) => ({ from, to: "/flowers" }))
-            : [],
-        },
-        version: 1n,
-      }),
-      listSiteAttacks: () => ({ attacks: [] }),
       explainSite: (r) =>
         down.has(r.siteId)
           ? {

@@ -4,9 +4,10 @@ import type { Page } from "@playwright/test";
 
 /**
  * Who goes through the show house: Anna has a shop and a journal, and Jonas runs the host. Of the other customers,
- * Miriam has one site, Sofia nine, Nora none yet, and that of Luca does not work.
+ * Miriam has one site, Sofia nine, Nora none yet, that of Luca does not
+ * work, and into that of Tom somebody has broken.
  */
-export type Visitor = "anna" | "jonas" | "luca" | "miriam" | "nora" | "sofia";
+export type Visitor = "anna" | "jonas" | "luca" | "miriam" | "nora" | "sofia" | "tom";
 
 /** It is always the same morning there, so that a page looks the same each time. */
 const morning = new Date("2026-12-30T09:11:00+01:00");
@@ -76,6 +77,7 @@ export const addresses: Record<Visitor, string[]> = {
   miriam: ["/panel", "/panel/projects/praxis-dr-vogt/new-site"],
   nora: ["/panel"],
   sofia: ["/panel", "/panel/projects/studio-kern/sites/chor-am-kanal"],
+  tom: ["/panel/projects/harbour-books/security"],
   jonas: [
     "/panel/projects/annas-tulips",
     "/panel/projects/annas-tulips/sites/shop",
