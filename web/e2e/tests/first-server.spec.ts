@@ -1755,6 +1755,7 @@ test("sells a customer hosting, at a price that stays theirs, on the host's term
   await give.getByRole("button", { name: `Give it to ${customers[0].name}` }).click();
   await expect(has).toContainText("5 GiB more disk space");
   await anna.reload();
+  await openPlan(anna);
   await expect(anna.getByText("Extras are in it: 5 GiB more disk space.")).toBeVisible();
 
   // Bills for the firm in France, which pays the tax itself: one for what it has, and one in
