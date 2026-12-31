@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { createClient } from "@connectrpc/connect";
-import { useTransport } from "@connectrpc/connect-query";
+import { Code, ConnectError, createClient } from "@connectrpc/connect";
+import { createQueryOptions, useTransport } from "@connectrpc/connect-query";
 import { type Site, WordPressService } from "@innkeeper/api";
 import { Button, type ButtonVariant, Notice } from "@innkeeper/ui";
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { errorMessage } from "../../../lib/errors.ts";
 import { useCurrentUser } from "../../../lib/session.ts";
 import { openInNewTab } from "../../../lib/tabs.ts";
-import { signInAddress } from "../../../lib/wordpress.ts";
+import { isBusy, signInAddress } from "../../../lib/wordpress.ts";
 
 /**
  * Signs this browser in to a site's WordPress, in a new tab. Who that is there is chosen by the name of whoever
@@ -16,29 +17,50 @@ import { signInAddress } from "../../../lib/wordpress.ts";
  */
 export function useIntoWordPress(site: Site) {
   const me = useCurrentUser().data?.user?.name;
-  const client = createClient(WordPressService, useTransport());
+  const transport = useTransport();
+  const queries = useQueryClient();
+  const client = createClient(WordPressService, transport);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   // Where the dashboard waits when the browser blocked the new tab.
   const [blocked, setBlocked] = useState<string>();
+
+  /**
+   * Who is in it. The page asks for that as well, and a server reads a project's sites one at a time: so this takes
+   * the page's answer, or waits for it, and asks only if there is none.
+   */
+  const read = (fresh: boolean) =>
+    queries.fetchQuery({
+      ...createQueryOptions(
+        WordPressService.method.readWordPress,
+        { siteId: site.id },
+        { transport },
+      ),
+      staleTime: (query) => (fresh || query.state.data?.preparing ? 0 : 5 * 60_000),
+      retry: (count, e) => isBusy(e) && count < 15,
+      retryDelay: 2_000,
+    });
+
+  async function address(fresh: boolean): Promise<string> {
+    const { wordpress: wp, preparing } = await read(fresh);
+    if (preparing) throw new Error("The server gets ready for WordPress. Try again in a minute.");
+    const who = wp?.administrators.find((a) => a.displayName === me) ?? wp?.administrators[0];
+    if (!who) throw new Error("Nobody in this WordPress may do everything in it.");
+    try {
+      return signInAddress(await client.signInToWordPress({ siteId: site.id, login: who.login }));
+    } catch (e) {
+      // They may have gone since the page asked.
+      if (!fresh && ConnectError.from(e).code === Code.NotFound) return address(true);
+      throw e;
+    }
+  }
 
   async function enter() {
     setBusy(true);
     setError(undefined);
     setBlocked(undefined);
     try {
-      setBlocked(
-        await openInNewTab(async () => {
-          const { wordpress: wp, preparing } = await client.readWordPress({ siteId: site.id });
-          if (preparing)
-            throw new Error("The server gets ready for WordPress. Try again in a minute.");
-          const who = wp?.administrators.find((a) => a.displayName === me) ?? wp?.administrators[0];
-          if (!who) throw new Error("Nobody in this WordPress may do everything in it.");
-          return signInAddress(
-            await client.signInToWordPress({ siteId: site.id, login: who.login }),
-          );
-        }),
-      );
+      setBlocked(await openInNewTab(() => address(false)));
     } catch (e) {
       setError(errorMessage(e));
     } finally {

@@ -36,8 +36,11 @@ export async function goToProject(page: Page, name: string) {
     .getByRole("list", { name: /^Projects/ })
     .getByRole("link", { name, exact: true });
   await page.goto("/panel");
-  await expect(there.or(link)).toBeVisible();
-  if (await link.isVisible()) await link.click();
+  // The menu names the project that was open last, also beside the list. So the address says where one is.
+  const led = /\/panel\/projects\/[\w-]+$/;
+  await expect.poll(async () => led.test(page.url()) || (await link.isVisible())).toBe(true);
+  if (!led.test(page.url())) await link.click();
+  await expect(page).toHaveURL(led);
   await expect(there).toBeVisible();
 }
 
