@@ -48,6 +48,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/download"
 	"github.com/yacineoualid/innkeeper/internal/edges"
 	"github.com/yacineoualid/innkeeper/internal/elsewhere"
+	"github.com/yacineoualid/innkeeper/internal/find"
 	"github.com/yacineoualid/innkeeper/internal/firewall"
 	"github.com/yacineoualid/innkeeper/internal/guard"
 	"github.com/yacineoualid/innkeeper/internal/hooks"
@@ -462,6 +463,7 @@ type services struct {
 	advice  *advice.Service
 	needs   *needs.Service
 	lately  *lately.Service
+	find    *find.Service
 	sales   *sales.Service
 	billing *billing.Service
 	reports *reports.Service
@@ -517,6 +519,7 @@ func (s *services) register(server *connect.Server, st *store.Store, log *slog.L
 	s.advice.Register(server)
 	s.needs.Register(server)
 	s.lately.Register(server)
+	s.find.Register(server)
 	s.sales.Register(server)
 	s.billing.Register(server)
 	s.reports.Register(server)
@@ -734,6 +737,7 @@ func newServices(ctx context.Context, o options, st *store.Store, book *brands.B
 		Advice: adviceSvc.Pressing, Backups: backupSvc.Unsafe, FillingUp: monitorSvc.FillingUp, LowMoney: domainSvc.LowMoney,
 		AdviceIn: adviceSvc.PressingIn, Elsewhere: hostingSvc.LeadElsewhere, OwnDomains: domainSvc.ListOwnDomains, Terms: salesSvc.Asked,
 	}, log)
+	findSvc := find.New(st, find.Config{FillingUp: monitorSvc.FillingUp, Online: nodes.OnlineWindow}, log)
 	inside := &core.Inside{}
 	atTicket := func(ctx context.Context, q *db.Queries, ticket uuid.UUID) (context.Context, error) {
 		id, err := q.BrandOfTicket(ctx, ticket)
@@ -780,7 +784,7 @@ func newServices(ctx context.Context, o options, st *store.Store, book *brands.B
 	return &services{
 		ai:     aiSvc,
 		inside: inside,
-		advice: adviceSvc, needs: needSvc, lately: latelySvc, sales: salesSvc, billing: billingSvc, reports: reportSvc, support: supportSvc, answers: answerSvc, domains: domainSvc, leaving: leavingSvc,
+		advice: adviceSvc, needs: needSvc, lately: latelySvc, find: findSvc, sales: salesSvc, billing: billingSvc, reports: reportSvc, support: supportSvc, answers: answerSvc, domains: domainSvc, leaving: leavingSvc,
 		shop: shopSvc, programs: programs.New(st, programs.Config{PublicURL: o.publicURL, Keyring: keyring, Tell: noticeSvc.TellOwners}, log),
 		elsewhere: elsewhere.New(st, elsewhere.Config{Brands: book, Hosting: hostingSvc, Move: customerSvc.Move}, log),
 		oldBilling: oldbilling.New(st, oldbilling.Config{

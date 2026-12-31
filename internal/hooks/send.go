@@ -231,6 +231,8 @@ func (s *Service) try(ctx context.Context, c *http.Client, d db.GetDeliveryRow) 
 		}
 		signatures = append(signatures, sign(secret, id, now, b))
 	}
+	ctx, cancel := context.WithTimeout(ctx, s.cfg.Patience)
+	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, d.Hook.Url, bytes.NewReader(b))
 	if err != nil {
 		return outcome{problem: "Its address cannot be read."}
@@ -242,6 +244,12 @@ func (s *Service) try(ctx context.Context, c *http.Client, d db.GetDeliveryRow) 
 	req.Header.Set("Webhook-Signature", strings.Join(signatures, " "))
 	began := time.Now()
 	res, err := c.Do(req) //nolint:gosec // the staff wrote the address, and reach looks at where it leads
+	if err == nil && ctx.Err() != nil {
+		// Its time was over, and we were hanging up. Some answer to that as if all were well,
+		// and Go still hands it on: nobody took what we sent.
+		_ = res.Body.Close()
+		err = &url.Error{Op: "Post", URL: d.Hook.Url, Err: ctx.Err()}
+	}
 	if err != nil {
 		return outcome{problem: why(err), took: time.Since(began)}
 	}

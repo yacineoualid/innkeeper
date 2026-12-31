@@ -464,6 +464,28 @@ func TestTriesAgain(t *testing.T) {
 	}
 }
 
+// late is a line on which the answer comes while we hang up.
+type late struct{}
+
+func (late) RoundTrip(req *http.Request) (*http.Response, error) {
+	<-req.Context().Done()
+	return &http.Response{StatusCode: http.StatusOK, Body: http.NoBody, Request: req}, nil
+}
+
+// TestAnswersTooLate: what comes once the time is over is no answer, so it is sent again.
+func TestAnswersTooLate(t *testing.T) {
+	h := newHarness(t)
+	h.s.cfg.Patience = 20 * time.Millisecond
+	id, _ := h.makes("Books", newReceiver(t))
+	res, err := h.s.TryHook(h.ctx, &programv1.TryHookRequest{Id: id})
+	h.ok(err)
+	d, err := h.st.Queries().GetDelivery(h.ctx, uuid.MustParse(res.GetDelivery().GetId()))
+	h.ok(err)
+	if o := h.s.try(h.ctx, &http.Client{Transport: late{}}, d); o.ok || o.status != 0 || o.problem != "It did not answer in time." {
+		t.Errorf("it counts as %+v", o)
+	}
+}
+
 // TestAnswers has a receiver answer in ways that are not meant to be.
 func TestAnswers(t *testing.T) {
 	h := newHarness(t)
