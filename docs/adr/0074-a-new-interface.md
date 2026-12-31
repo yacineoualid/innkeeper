@@ -1,6 +1,6 @@
 # 0074. A new interface: a show house, one lamp, and the pieces
 
-- **Status**: Proposed
+- **Status**: Accepted (2026-12-31)
 - **Date**: 2026-12-30
 
 ## Context

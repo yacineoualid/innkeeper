@@ -156,7 +156,7 @@ func (s *Service) innkeeper(ctx context.Context, q *db.Queries) ([]*advicev1.Adv
 	if len(staff) > 0 {
 		a := &advicev1.Advice{
 			Id: "passkeys-one", Grade: better, Title: "Some of the staff have a single passkey",
-			Why: "Whoever loses the device with it cannot sign in, and somebody else has to let them back in.", What: "Have each of them add a second one, such as on a phone, under their name at the top right.", Link: "/console/account",
+			Why: "Whoever loses the device with it cannot sign in, and somebody else has to let them back in.", What: "Have each of them add a second one, such as on a phone, in Your account, under their name.", Link: "/console/account",
 		}
 		for _, u := range staff {
 			a.Details = append(a.Details, u.Name+" ("+u.Email+")")

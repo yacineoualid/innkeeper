@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -163,6 +164,24 @@ func (s *Service) ListBackupProblems(ctx context.Context, _ *backupv1.ListBackup
 		return nil, s.fail(ctx, "look for problems with backups", err)
 	}
 	return &backupv1.ListBackupProblemsResponse{Problems: list, HasPlace: p != nil, Projects: of.nightly}, nil
+}
+
+// Unsafe returns the projects without a good backup of the last day, and those whose backups are gone or
+// damaged, with Innkeeper itself. A single night that failed is not among them: it is tried again.
+func (s *Service) Unsafe(ctx context.Context) ([]*backupv1.BackupProblem, error) {
+	q := s.store.Queries()
+	p, err := currentPlace(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	list, _, err := s.problems(ctx, q, p, uuid.Nil)
+	return slices.DeleteFunc(list, func(b *backupv1.BackupProblem) bool {
+		switch b.GetKind() {
+		case backupv1.BackupProblemKind_BACKUP_PROBLEM_KIND_FAILED, backupv1.BackupProblemKind_BACKUP_PROBLEM_KIND_INCOMPLETE:
+			return true
+		}
+		return false
+	}), err
 }
 
 // tell writes to people when backups have problems: at most once a day while

@@ -1,6 +1,6 @@
 # 0075. The menu: groups, tabs, and the project of a customer
 
-- **Status**: Proposed
+- **Status**: Accepted (2026-12-31)
 - **Date**: 2026-12-31
 
 ## Context

@@ -249,6 +249,21 @@ func ResellerPermissions(role string, stopped bool) []string {
 	return slices.DeleteFunc(slices.Clone(resellerPermissions[role]), func(p string) bool { return stopped && !ResellerWhileStopped(p) })
 }
 
+// ResellerGrants returns what a role in a customer grants with the customers of that one: as a reseller,
+// also while the host has stopped them, and for the books of whoever was one and sold here. What is about
+// money is so only for one who sells here, or did: the books outlive the reseller.
+func ResellerGrants(role string, reseller, stopped, sells bool) []string {
+	switch {
+	case reseller && sells:
+		return ResellerPermissions(role, stopped)
+	case reseller:
+		return slices.DeleteFunc(ResellerPermissions(role, stopped), AboutMoney)
+	case sells:
+		return slices.DeleteFunc(ResellerPermissions(role, false), func(p string) bool { return !AboutMoney(p) })
+	}
+	return nil
+}
+
 // ResellerWhileStopped reports whether a reseller's people keep permission p while the host has stopped
 // them, such as for a bill (ADR-0068, decision 14): they see all, and nobody who asks for help is left
 // alone, but nothing changes. If they sell here, their customers have contracts and bills that go on

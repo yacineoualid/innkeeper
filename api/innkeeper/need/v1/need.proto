@@ -1,0 +1,116 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.need.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+
+// NeedService says what waits for somebody (ADR-0076): only what they can settle, and what is worth it
+// today. It is worked out from what Innkeeper knows when somebody asks, so a thing goes once it is
+// settled, whoever did that.
+service NeedService {
+  // ListNeeds returns what waits for the caller. For the staff, that is what their role lets them settle.
+  // For the people of a reseller whom the request names, it is about the reseller's customers. For all
+  // others, it is about their own projects and bills.
+  rpc ListNeeds(ListNeedsRequest) returns (ListNeedsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.access) = ACCESS_SIGNED_IN;
+  }
+
+  // PutNeedAway has something come back later, for the caller alone. It comes back before that if it
+  // gets worse. What harms somebody comes back after an hour.
+  rpc PutNeedAway(PutNeedAwayRequest) returns (PutNeedAwayResponse) {
+    option (innkeeper.options.v1.access) = ACCESS_SIGNED_IN;
+  }
+
+  // BringNeedBack puts it on the caller's list again.
+  rpc BringNeedBack(BringNeedBackRequest) returns (BringNeedBackResponse) {
+    option (innkeeper.options.v1.access) = ACCESS_SIGNED_IN;
+  }
+}
+
+// NeedUrgency is when something has to be done, the most pressing first.
+enum NeedUrgency {
+  NEED_URGENCY_UNSPECIFIED = 0;
+  // It harms somebody at this moment, or somebody waits for an answer.
+  NEED_URGENCY_NOW = 1;
+  NEED_URGENCY_TODAY = 2;
+  // Nothing is wrong yet.
+  NEED_URGENCY_SOON = 3;
+}
+
+// NeedKind is what it is about.
+enum NeedKind {
+  NEED_KIND_UNSPECIFIED = 0;
+  NEED_KIND_SITE = 1;
+  NEED_KIND_PROJECT = 2;
+  NEED_KIND_BACKUP = 3;
+  NEED_KIND_TICKET = 4;
+  NEED_KIND_REPORT = 5;
+  NEED_KIND_ORDER = 6;
+  NEED_KIND_BILL = 7;
+  // A bank, or the service for payments, says something.
+  NEED_KIND_PAYMENT = 8;
+  NEED_KIND_CARD = 9;
+  NEED_KIND_DOMAIN = 10;
+  NEED_KIND_MOVE = 11;
+  NEED_KIND_SERVER = 12;
+  NEED_KIND_DISK = 13;
+  // Holes, harmful files and the like.
+  NEED_KIND_SECURITY = 14;
+  NEED_KIND_UPDATE = 15;
+  NEED_KIND_EMAIL = 16;
+  NEED_KIND_TERMS = 17;
+}
+
+// Need is something that waits for somebody.
+message Need {
+  // Names it, such as "alert:ID": what it is, and what it is about.
+  string id = 1;
+  NeedKind kind = 2;
+  NeedUrgency urgency = 3;
+  // What it is, such as "3 customers wait for an answer".
+  string title = 4;
+  // More about it, as sentences; it can be empty.
+  string why = 5;
+  // What the button says that leads there, such as "Answer".
+  string action = 6;
+  // The page where it is settled, such as /console/support.
+  string link = 7;
+  // How many things it stands for, such as 3 customers. The numbers in the menu add these up.
+  uint32 count = 8;
+  // Since when it waits; not set if nobody knows.
+  google.protobuf.Timestamp since = 9;
+  // Until when it should be done, or when it happens; not set for none.
+  google.protobuf.Timestamp until = 10;
+  // Until when the caller has put it away; not set if they have not.
+  google.protobuf.Timestamp away_until = 11;
+}
+
+message ListNeedsRequest {
+  // About the customers of this reseller. Empty for the host's, or for what is one's own.
+  string reseller_id = 1 [(innkeeper.options.v1.names) = NAMES_RESELLER];
+}
+
+message ListNeedsResponse {
+  // The most pressing first, and what the caller has put away last.
+  repeated Need needs = 1;
+}
+
+message PutNeedAwayRequest {
+  // A Need's.
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_OWN];
+  string reseller_id = 2 [(innkeeper.options.v1.names) = NAMES_RESELLER];
+  // When it is to come back: within eight days, and for what is pressing within an hour.
+  google.protobuf.Timestamp until = 3;
+}
+
+message PutNeedAwayResponse {}
+
+message BringNeedBackRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_OWN];
+}
+
+message BringNeedBackResponse {}

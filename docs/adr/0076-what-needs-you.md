@@ -1,0 +1,68 @@
+# 0076. What needs you: one list for each person
+
+- **Status**: Accepted (2026-12-31). The owner has seen the screens and the rules, and said to build them as drawn.
+- **Date**: 2026-12-31
+
+## Context
+
+The third slice of the [plan of the new interface](../ui-plan.md). Innkeeper knows of many things that wait for somebody: alerts, advice, tickets, reports, orders, bills that could not be written, warnings of banks, domains, moves and backups. Each stood on a page of its own. Whoever ran a host in the morning opened nine pages to find out that nothing had happened on seven of them. Customers had less to look at, and nobody told them that their card runs out.
+
+The [screens](https://claude.ai/artifact/WjJAayVombpUpargW7mPmF) (private to the owner) show one list, and the rules by which something gets onto it.
+
+## Decision
+
+### What is on it
+
+1. **Only what a click of this person can settle**, and what is worth it today. It is the permission to *change* that counts, and not the one to see: an auditor sees everything and has an empty list. Everything else stays on its own page.
+2. **Three parts.** *Now*: it harms somebody at this moment, or somebody waits for an answer. *Today*. *Before it happens*: nothing is wrong yet.
+
+| For the host | Now | Today | Before |
+|---|---|---|---|
+| Servers | One does not answer, a service does not run, a disk is nearly full | One waits for a restart, or something else that [presses](0041-harmful-files-and-advice.md) | A disk will be full within two weeks |
+| Projects | A site does not work, also a customer's. A project of the host is full | A new customer keeps the server busy. No good backup of the last day, or backups that are gone | |
+| Tickets | Somebody waits for an answer. A page here was reported | | |
+| Money | The service for payments does not work | An order that waits for a yes. A customer who could not be billed. A bank says that a card was stolen, or takes money back. A cancellation or withdrawal that nobody has entered | Cards that run out before the next bill |
+| Domains | The internet does not find one | One on its way needs somebody. A certificate, or the registrar | The money at the registrar runs low |
+| Moves | | Accounts that are here and not live, that broke off, or that wait for an answer | |
+
+| For a customer | Now | Today | Before |
+|---|---|---|---|
+| Sites | One does not work | A domain does not lead here. An update that closes a hole | |
+| Email | A mailbox takes no more | | A mailbox is nearly full |
+| Space | The project is full | | It will be full within two weeks |
+| Bills | | One is late, or a payment did not go through | The card runs out before the next bill |
+| Others | | An answer from the host. Terms to agree to | A domain ends, and does not renew by itself |
+
+3. **What is only about a customer's own project is the customer's.** The host has what can harm others besides: a site that is down, harmful files, mail that looks like spam, a server that is kept busy.
+4. **A reseller's people** have the same list about their customers: sites, tickets, and what is about money if they sell here. They do not read the name of a server.
+
+### In which order, and until when
+
+5. First what is *now*, then *today*, then *before*. In the first two, what harms many comes before what harms one, and that before what is about money. Of the same kind, what waits longest is first. What is still to come is in the order in which it comes.
+6. **It goes by itself** once it is settled, whoever did that. Nobody ticks anything off. So nothing of the list is kept: it is worked out each time from what the other parts know.
+7. **Many of a kind are one entry**, from the fourth on: *12 websites on fra-1 do not work* is one thing to look at, and not twelve. Tickets and reports are always one entry, as they are answered one after the other.
+
+### Later
+
+8. **"Remind me later" is for one person alone.** Their colleagues still see it. It comes back tomorrow, on Monday or in a week, at eight in the morning where they are. What is *now* comes back within an hour.
+9. **It comes back before that if it gets worse**: if it presses more than when it was put away, or if there is more of it, such as one more customer who waits.
+10. [Putting an advice away](0041-harmful-files-and-advice.md) is something else. It says that somebody has decided, with a reason, for everybody and for a year. What was put away there does not get onto the list.
+
+### The numbers in the menu
+
+11. **They add up what is on the list**, by the page where each thing is settled. So they never say something else. What somebody has put away is not in them.
+
+## Consequences
+
+- There is one more table, with what people have put away, and nothing else to keep in step.
+- Each look at a page asks the list anew, once a minute at most besides. It reads only what is open, and asks nobody outside. How long that takes for a host with 2,000 customers is measured with the pages.
+- Whoever adds a new kind of thing that waits adds a source, with the permission that it takes to settle it. If it is forgotten, it is missing here: the page of the thing still has it.
+- The emails about alerts, orders and so on stay as they are. The list is for whoever is there.
+- The texts are in English, as those of the advice are. They become part of the panel's languages with [P7](../02-development-plan.md).
+
+## Alternatives considered
+
+- **A table of tasks, filled by each part of Innkeeper.** It is quick to read, and wrong as soon as one part forgets to take something off. A list that says *An order waits* after somebody has accepted it is worse than none.
+- **All of it for everybody.** A person of the support cannot restart a server. A lamp that one cannot put out is soon no lamp.
+- **Taking a thing**, so that others see that somebody is on it. Tickets have that already. For the rest, it is a tool for larger teams than those that we know. It can come later.
+- **One list with everything lit.** On a busy day, that is a yellow page. Only *now* is lit whole, and the others have a small lamp.

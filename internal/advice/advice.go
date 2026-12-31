@@ -33,6 +33,8 @@ const (
 	AwayFor = 365 * 24 * time.Hour
 	// maxReason is how long a reason may be.
 	maxReason = 500
+	// RestartPrefix begins the ID of an entry about a server that waits for a restart.
+	RestartPrefix = "restart:"
 )
 
 // The grades, by how pressing they are.
@@ -126,9 +128,45 @@ func (s *Service) List(ctx context.Context, project *uuid.UUID) ([]*advicev1.Adv
 	if err != nil {
 		return nil, err
 	}
+	if err := s.markPutAway(ctx, list); err != nil {
+		return nil, err
+	}
+	slices.SortStableFunc(list, func(a, b *advicev1.Advice) int {
+		return cmp.Or(
+			cmp.Compare(b2i(a.GetPutAway() != nil), b2i(b.GetPutAway() != nil)), cmp.Compare(a.GetGrade(), b.GetGrade()),
+			cmp.Compare(a.GetProjectName(), b.GetProjectName()), cmp.Compare(a.GetServerName(), b.GetServerName()), cmp.Compare(a.GetTitle(), b.GetTitle()),
+		)
+	})
+	return list, nil
+}
+
+// Pressing returns what is about Innkeeper itself and its servers and should not wait: what somebody can use
+// today, and a restart that updates wait for. It leaves out what somebody put away. Unlike List, it asks
+// nobody and reads no project's report, so it can be called often.
+func (s *Service) Pressing(ctx context.Context) ([]*advicev1.Advice, error) {
+	q := s.store.Queries()
+	var out []*advicev1.Advice
+	for _, look := range []func(context.Context, *db.Queries) ([]*advicev1.Advice, error){s.innkeeper, s.servers} {
+		list, err := look(ctx, q)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, list...)
+	}
+	out = slices.DeleteFunc(out, func(a *advicev1.Advice) bool {
+		return a.GetGrade() != now && !strings.HasPrefix(a.GetId(), RestartPrefix)
+	})
+	if err := s.markPutAway(ctx, out); err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(out, func(a *advicev1.Advice) bool { return a.GetPutAway() != nil }), nil
+}
+
+// markPutAway says of each entry whether somebody put it away, and it is not back yet.
+func (s *Service) markPutAway(ctx context.Context, list []*advicev1.Advice) error {
 	rows, err := s.store.Queries().ListAdvicePutAway(ctx)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	away := map[string]db.ListAdvicePutAwayRow{}
 	for _, r := range rows {
@@ -142,13 +180,7 @@ func (s *Service) List(ctx context.Context, project *uuid.UUID) ([]*advicev1.Adv
 		}
 		a.PutAway = &advicev1.PutAway{By: r.ByName, Reason: r.Reason, At: timestamppb.New(r.At), Until: timestamppb.New(until)}
 	}
-	slices.SortStableFunc(list, func(a, b *advicev1.Advice) int {
-		return cmp.Or(
-			cmp.Compare(b2i(a.GetPutAway() != nil), b2i(b.GetPutAway() != nil)), cmp.Compare(a.GetGrade(), b.GetGrade()),
-			cmp.Compare(a.GetProjectName(), b.GetProjectName()), cmp.Compare(a.GetServerName(), b.GetServerName()), cmp.Compare(a.GetTitle(), b.GetTitle()),
-		)
-	})
-	return list, nil
+	return nil
 }
 
 func b2i(b bool) int {
