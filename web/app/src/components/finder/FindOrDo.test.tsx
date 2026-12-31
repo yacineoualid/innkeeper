@@ -264,6 +264,17 @@ describe("Find or do", () => {
     expect(screen.getByTestId("where").textContent?.split(" ")[0]).not.toMatch(/lea/);
   });
 
+  it("counts Enter that comes before anything is found", async () => {
+    show(anna, { projectId: "p1" });
+    await screen.findByRole("button", { name: "Find or do" });
+    // Nothing is known of the project yet.
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "site winter" } });
+    fireEvent.keyDown(screen.getByRole("combobox"), { key: "Enter" });
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent(/"fill":"winter"/));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("offers to ask whoever finds nothing", async () => {
     show(anna, { projectId: "p1" });
     await type("gift cards");

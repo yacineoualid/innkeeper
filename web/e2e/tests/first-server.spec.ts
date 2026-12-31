@@ -4972,6 +4972,8 @@ test("downloads parts of the backup", async () => {
     .getByRole("list", { name: "Backups" })
     .getByRole("listitem")
     .filter({ hasText: "By hand" });
+  // There is one at least. Before the list has come, there would be none to count.
+  await expect(byHand.first()).toBeVisible();
   const before = await byHand.count();
   await backups.getByRole("button", { name: "Back up now" }).click();
   await expect(byHand).toHaveCount(before + 1, { timeout: 60_000 });
