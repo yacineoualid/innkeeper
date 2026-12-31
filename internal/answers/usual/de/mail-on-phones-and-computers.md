@@ -1,7 +1,7 @@
 # E-Mail auf Handy und Computer einrichten
 Subject: email
 
-Sie brauchen zwei Dinge: Ihre E-Mail-Adresse und ein Passwort nur für dieses eine Gerät. Öffnen Sie im Panel das Projekt und dort **Email**, dann die Domain, und wählen Sie beim Postfach **Passwords**. Legen Sie für jedes Handy und jedes Programm ein eigenes Passwort an. Geht ein Handy verloren, nehmen Sie nur dieses eine zurück, und alles andere läuft weiter.
+Sie brauchen zwei Dinge: Ihre E-Mail-Adresse und ein Passwort nur für dieses eine Gerät. Öffnen Sie im Panel das Projekt und dort **Email**, klicken Sie auf das Postfach, und wählen Sie **Let another phone or program in**. Tun Sie das für jedes Handy und jedes Programm. Geht ein Handy verloren, nehmen Sie nur dieses eine zurück, und alles andere läuft weiter.
 
 Das Passwort wird nur einmal angezeigt. Geben Sie es am besten gleich auf dem Gerät ein.
 
@@ -15,7 +15,7 @@ Geben Sie Ihre Adresse und das Passwort ein. Den Rest findet das Programm selbst
 
 ## Outlook und alle anderen
 
-Übernehmen Sie, was beim Postfach unter **Settings for mail programs** steht:
+Wählen Sie unter **Email** **Set up a phone or a computer**, und übernehmen Sie, was dort steht:
 
 - Benutzername: Ihre ganze E-Mail-Adresse
 - Posteingang (IMAP): der Server, der dort steht, Port 993, SSL/TLS
