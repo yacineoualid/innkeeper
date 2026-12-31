@@ -1090,3 +1090,40 @@ func TestFalsePageAlert(t *testing.T) {
 		t.Errorf("of a false page, told %q", to)
 	}
 }
+
+// What a site's server read of how it can be shown is kept, if it is what it should be, and only from its own server.
+func TestSiteFace(t *testing.T) {
+	h := newHarness(t)
+	n, other := h.node("one"), h.node("two")
+	shop := h.site("shop", h.project("tulips", n))
+	say := func(node uuid.UUID, at time.Time, f *agentv1.SiteFace) {
+		t.Helper()
+		if err := h.svc.Record(bg, node, &agentv1.MetricsReport{SiteChecks: []*agentv1.SiteCheck{{SiteId: shop.String(), At: timestamppb.New(at), Face: f}}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	kept := func() db.SiteFacesRow {
+		t.Helper()
+		rows, err := h.st.Queries().SiteFaces(bg, []uuid.UUID{shop})
+		if err != nil || len(rows) != 1 {
+			t.Fatalf("%v, %v", rows, err)
+		}
+		return rows[0]
+	}
+	if f := kept(); f.LookedAt != nil || f.Framed {
+		t.Errorf("before: %+v", f)
+	}
+	say(n, h.now, &agentv1.SiteFace{Page: "https://tulips.example/", Framed: true, Image: "https://tulips.example/og.jpg", Icon: "https://tulips.example/i.png", Color: "#aabbcc"})
+	if f := kept(); f.LookedAt == nil || !f.Framed || f.Page != "https://tulips.example/" || f.Image != "https://tulips.example/og.jpg" || f.Color != "#aabbcc" {
+		t.Errorf("kept: %+v", f)
+	}
+	say(other, h.now.Add(time.Minute), &agentv1.SiteFace{Page: "https://evil.test/", Framed: true})
+	say(n, h.now.Add(2*time.Minute), nil)
+	if f := kept(); f.Page != "https://tulips.example/" {
+		t.Errorf("after others spoke: %+v", f)
+	}
+	say(n, h.now.Add(3*time.Minute), &agentv1.SiteFace{Page: "javascript:alert(1)", Framed: true, Image: "https://user:pw@tulips.example/", Icon: "https://tulips.example:8443/", Color: "red;}"})
+	if f := kept(); f.Page != "" || f.Image != "" || f.Icon != "" || f.Color != "" {
+		t.Errorf("nonsense was kept: %+v", f)
+	}
+}

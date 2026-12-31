@@ -127,6 +127,10 @@ func (h siteHandler) list(ctx context.Context, q *db.Queries, account *uuid.UUID
 	if err != nil {
 		return nil, err
 	}
+	faces, err := facesOf(ctx, q, ids)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]*hostingv1.Site, len(rows))
 	claims := map[uuid.UUID]waits{}
 	for i, r := range rows {
@@ -135,6 +139,8 @@ func (h siteHandler) list(ctx context.Context, q *db.Queries, account *uuid.UUID
 		out[i].Installation = installations[r.ID]
 		out[i].PathRoutes = routesBySite[r.ID]
 		out[i].PreviewDomain = previewOf(r.Preview, r.Name, r.AccountName, ipv4)
+		p := pictureOf(faces[r.ID], namesOfSite(out[i]))
+		out[i].Picture, out[i].Color = p.kind, p.color
 		if o, ok := objects[r.ID]; ok {
 			out[i].State, out[i].Reason, out[i].Message = siteState(r.Generation, o)
 		}

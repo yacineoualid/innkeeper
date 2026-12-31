@@ -5,6 +5,8 @@ package monitor
 import (
 	"context"
 	"fmt"
+	"net/url"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -667,8 +669,34 @@ func (s *Service) recordChecks(ctx context.Context, node uuid.UUID, checks []*ag
 		}); err != nil {
 			return err
 		}
+		if f := c.GetFace(); f != nil {
+			if err := q.RecordSiteFace(ctx, db.RecordSiteFaceParams{
+				SiteID: id, NodeID: node, At: at, Page: faceAddress(f.GetPage()), Framed: f.GetFramed(), Image: faceAddress(f.GetImage()), Icon: faceAddress(f.GetIcon()), Color: faceColor(f.GetColor()),
+			}); err != nil {
+				return err
+			}
+		}
 	}
 	return nil
+}
+
+// faceAddress and faceColor keep what a server says of a site's face only if it is what it should be. Whether an
+// address is one of the site's own is looked at when it is shown: its domains may be others then.
+func faceAddress(s string) string {
+	u, err := url.Parse(s)
+	if err != nil || len(s) > 2000 || u.Scheme != "https" || u.Hostname() == "" || u.Host != u.Hostname() || u.User != nil {
+		return ""
+	}
+	return u.String()
+}
+
+var aColor = regexp.MustCompile(`^#[0-9a-f]{6}$`)
+
+func faceColor(s string) string {
+	if aColor.MatchString(s) {
+		return s
+	}
+	return ""
 }
 
 // plain makes a server's words fit into a line.

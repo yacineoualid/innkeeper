@@ -5,6 +5,7 @@ package agent
 import (
 	"context"
 	"hash/fnv"
+	"slices"
 	"sync"
 	"time"
 
@@ -30,6 +31,10 @@ const (
 	maxAtStart = 30
 	// maxChecks is how many sites are asked at once.
 	maxChecks = 8
+	// faceEvery is how often it is read how a site can be shown small, and faceAgain how long after it did not work.
+	faceEvery, faceAgain = 24 * time.Hour, time.Hour
+	// maxFaces is how many sites are read in a minute: when the agent starts, it knows nothing of any.
+	maxFaces = 20
 )
 
 // siteChecks asks the node's own edge for the first page of each site, as a
@@ -40,12 +45,16 @@ type siteChecks struct {
 	certificates func(ctx context.Context) ([]edgeapi.Certificate, error)
 	// ask returns what is wrong with a host's first page, or empty.
 	ask func(ctx context.Context, host string) (problem string, err error)
+	// look reads how a host can be shown small. It follows its first page to the site's own hosts alone.
+	look func(ctx context.Context, host string, own func(string) bool) (*visit.Face, error)
 
 	mu   sync.Mutex
 	busy bool
 	// good is how many of the last answers of a site were good, in a row. It
 	// has only sites that answered since the agent started.
 	good map[string]int
+	// looked is when a site was read, and in which generation of its settings.
+	looked map[string]looked
 	// began is when the first sites were asked.
 	began time.Time
 }
@@ -53,9 +62,44 @@ type siteChecks struct {
 func newSiteChecks(objects func(kind string) []*agentv1.DesiredObject) *siteChecks {
 	return &siteChecks{
 		objects: objects, certificates: edgeapi.NewClient(edgeapi.DefaultSocket).Certificates,
-		ask:  func(ctx context.Context, host string) (string, error) { return visit.Site(ctx, visit.Address, host) },
-		good: map[string]int{},
+		ask: func(ctx context.Context, host string) (string, error) { return visit.Site(ctx, visit.Address, host) },
+		look: func(ctx context.Context, host string, own func(string) bool) (*visit.Face, error) {
+			return visit.Look(ctx, visit.Address, host, own)
+		},
+		good: map[string]int{}, looked: map[string]looked{},
 	}
+}
+
+// looked is when a site was last read, as it was then set up, and by which host.
+type looked struct {
+	next       time.Time
+	generation int64
+	host       string
+}
+
+// reads reports whether it is time to read how a site can be shown small, and notes that it is done. The caller holds
+// c.mu.
+func (c *siteChecks) reads(id, host string, generation int64, now time.Time) bool {
+	l, ok := c.looked[id]
+	if ok && l.generation == generation && l.host == host && now.Before(l.next) {
+		return false
+	}
+	c.looked[id] = looked{next: now.Add(faceEvery), generation: generation, host: host}
+	return true
+}
+
+// face reads how a site can be shown small. If that does not work, it is tried again in an hour.
+func (c *siteChecks) face(ctx context.Context, id, host string, own []string, now time.Time) *agentv1.SiteFace {
+	f, err := c.look(ctx, host, func(h string) bool { return slices.Contains(own, h) })
+	if err != nil {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		l := c.looked[id]
+		l.next = now.Add(faceAgain)
+		c.looked[id] = l
+		return nil
+	}
+	return &agentv1.SiteFace{Page: f.Page, Framed: f.Framed, Image: f.Image, Icon: f.Icon, Color: f.Color}
 }
 
 // check asks the sites whose turn it is in this minute: every fifth minute, and
@@ -72,6 +116,15 @@ func (c *siteChecks) check(ctx context.Context, now time.Time, failing map[strin
 		c.began = now
 	}
 	due, early := c.due(now, failing)
+	specs := map[string]siteNow{}
+	for id := range due {
+		specs[id] = siteNow{}
+	}
+	for _, o := range c.objects(site.Kind) {
+		if _, ok := specs[o.GetId()]; ok {
+			specs[o.GetId()] = nowOf(o)
+		}
+	}
 	c.mu.Unlock()
 	defer func() {
 		c.mu.Lock()
@@ -88,10 +141,11 @@ func (c *siteChecks) check(ctx context.Context, now time.Time, failing map[strin
 	has := edgeapi.HaveCertificate(certs)
 
 	var (
-		wg   sync.WaitGroup
-		out  []*agentv1.SiteCheck
-		slot = make(chan struct{}, maxChecks)
-		more = 0
+		wg    sync.WaitGroup
+		out   []*agentv1.SiteCheck
+		slot  = make(chan struct{}, maxChecks)
+		more  = 0
+		looks = 0
 	)
 	for id, hosts := range due {
 		// The main domain, or the preview while that has no certificate yet.
@@ -119,16 +173,27 @@ func (c *siteChecks) check(ctx context.Context, now time.Time, failing map[strin
 			if err != nil || ctx.Err() != nil {
 				return
 			}
+			got := &agentv1.SiteCheck{SiteId: id, At: timestamppb.New(now), Took: durationpb.New(time.Since(began)), Problem: problem}
 			c.mu.Lock()
-			defer c.mu.Unlock()
+			read := false
 			if problem == "" {
 				c.good[id]++
+				if looks < maxFaces {
+					read = c.reads(id, host, specs[id].generation, now)
+				}
+				if read {
+					looks++
+				}
 			} else {
 				c.good[id] = 0
 			}
-			out = append(out, &agentv1.SiteCheck{
-				SiteId: id, At: timestamppb.New(now), Took: durationpb.New(time.Since(began)), Problem: problem,
-			})
+			c.mu.Unlock()
+			if read {
+				got.Face = c.face(ctx, id, host, specs[id].hosts, now)
+			}
+			c.mu.Lock()
+			defer c.mu.Unlock()
+			out = append(out, got)
 		})
 	}
 	wg.Wait()
@@ -166,9 +231,26 @@ func (c *siteChecks) due(now time.Time, failing map[string]bool) (out map[string
 	for id := range c.good {
 		if !there[id] {
 			delete(c.good, id)
+			delete(c.looked, id)
 		}
 	}
 	return out, early
+}
+
+// siteNow is a site as it is set up now: in which generation, and at which hosts.
+type siteNow struct {
+	generation int64
+	hosts      []string
+}
+
+func nowOf(o *agentv1.DesiredObject) siteNow {
+	out := siteNow{generation: o.GetGeneration()}
+	for _, d := range o.GetSite().GetDomains() {
+		if _, below := site.AllBelow(d.GetName()); !below && d.GetRedirectTo() == "" {
+			out.hosts = append(out.hosts, d.GetName())
+		}
+	}
+	return out
 }
 
 // failing returns the sites of which half of the visitors or more got errors.

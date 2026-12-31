@@ -609,6 +609,39 @@ func (q *Queries) RecordSiteCheck(ctx context.Context, arg RecordSiteCheckParams
 	return err
 }
 
+const recordSiteFace = `-- name: RecordSiteFace :exec
+INSERT INTO site_faces (site_id, looked_at, page, framed, image, icon, color)
+SELECT s.id, $1, $2, $3, $4, $5, $6 FROM sites s JOIN hosting_accounts a ON a.id = s.account_id
+WHERE s.id = $7 AND a.node_id = $8 AND s.removed_at IS NULL
+ON CONFLICT (site_id) DO UPDATE SET looked_at = EXCLUDED.looked_at, page = EXCLUDED.page, framed = EXCLUDED.framed, image = EXCLUDED.image, icon = EXCLUDED.icon, color = EXCLUDED.color
+`
+
+type RecordSiteFaceParams struct {
+	At     time.Time
+	Page   string
+	Framed bool
+	Image  string
+	Icon   string
+	Color  string
+	SiteID uuid.UUID
+	NodeID uuid.UUID
+}
+
+// How a site that is on the node which says so can be shown small.
+func (q *Queries) RecordSiteFace(ctx context.Context, arg RecordSiteFaceParams) error {
+	_, err := q.db.Exec(ctx, recordSiteFace,
+		arg.At,
+		arg.Page,
+		arg.Framed,
+		arg.Image,
+		arg.Icon,
+		arg.Color,
+		arg.SiteID,
+		arg.NodeID,
+	)
+	return err
+}
+
 const setAlertsTold = `-- name: SetAlertsTold :exec
 UPDATE alerts
 SET told_at = $1::timestamptz, told_grave = grave, end_told = (ended_at IS NOT NULL)
@@ -660,4 +693,101 @@ UPDATE watchdog_status SET problem = $1
 func (q *Queries) SetWatchdogFailed(ctx context.Context, problem string) error {
 	_, err := q.db.Exec(ctx, setWatchdogFailed, problem)
 	return err
+}
+
+const siteFaces = `-- name: SiteFaces :many
+SELECT s.id, s.name, s.account_id, s.updated_at, s.watched, (s.lock_sha256 IS NOT NULL)::boolean AS locked, a.suspended_at,
+    f.looked_at, coalesce(f.page, '')::text AS page, coalesce(f.framed, false)::boolean AS framed, coalesce(f.image, '')::text AS image,
+    coalesce(f.icon, '')::text AS icon, coalesce(f.color, '')::text AS color, coalesce(c.problem, '')::text AS problem
+FROM sites s JOIN hosting_accounts a ON a.id = s.account_id
+LEFT JOIN site_faces f ON f.site_id = s.id LEFT JOIN site_checks c ON c.site_id = s.id
+WHERE s.id = ANY ($1::uuid[]) AND s.removed_at IS NULL
+`
+
+type SiteFacesRow struct {
+	ID          uuid.UUID
+	Name        string
+	AccountID   uuid.UUID
+	UpdatedAt   time.Time
+	Watched     bool
+	Locked      bool
+	SuspendedAt *time.Time
+	LookedAt    *time.Time
+	Page        string
+	Framed      bool
+	Image       string
+	Icon        string
+	Color       string
+	Problem     string
+}
+
+// How some sites can be shown small, with what is wrong with them now.
+func (q *Queries) SiteFaces(ctx context.Context, siteIds []uuid.UUID) ([]SiteFacesRow, error) {
+	rows, err := q.db.Query(ctx, siteFaces, siteIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SiteFacesRow{}
+	for rows.Next() {
+		var i SiteFacesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.AccountID,
+			&i.UpdatedAt,
+			&i.Watched,
+			&i.Locked,
+			&i.SuspendedAt,
+			&i.LookedAt,
+			&i.Page,
+			&i.Framed,
+			&i.Image,
+			&i.Icon,
+			&i.Color,
+			&i.Problem,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const troubleOfSite = `-- name: TroubleOfSite :one
+SELECT s.id, s.name, s.kind, a.name AS account_name, a.node_id, coalesce(c.problem, '')::text AS problem, c.checked_at, l.began_at
+FROM sites s JOIN hosting_accounts a ON a.id = s.account_id
+LEFT JOIN site_checks c ON c.site_id = s.id LEFT JOIN alerts l ON l.site_id = s.id AND l.kind = 'site' AND l.ended_at IS NULL
+WHERE s.id = $1 AND s.removed_at IS NULL
+`
+
+type TroubleOfSiteRow struct {
+	ID          uuid.UUID
+	Name        string
+	Kind        string
+	AccountName string
+	NodeID      uuid.UUID
+	Problem     string
+	CheckedAt   *time.Time
+	BeganAt     *time.Time
+}
+
+// What is wrong with a site now, and since when.
+func (q *Queries) TroubleOfSite(ctx context.Context, id uuid.UUID) (TroubleOfSiteRow, error) {
+	row := q.db.QueryRow(ctx, troubleOfSite, id)
+	var i TroubleOfSiteRow
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Kind,
+		&i.AccountName,
+		&i.NodeID,
+		&i.Problem,
+		&i.CheckedAt,
+		&i.BeganAt,
+	)
+	return i, err
 }

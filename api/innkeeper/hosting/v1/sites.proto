@@ -170,6 +170,13 @@ service SiteService {
       get: "/sites/{site_id}/log"
     };
   }
+  // ExplainSite says what is known of why a site does not work: what its server
+  // got when it asked it, and for a PHP site the last error in its log. Nothing
+  // is set for one that works.
+  rpc ExplainSite(ExplainSiteRequest) returns (ExplainSiteResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
   // RemoveSite removes a site and frees its domains. Its files stay in the
   // project's home. While an app is being installed into it, the app's
   // database and its user go too.
@@ -375,6 +382,27 @@ message Site {
   // Its folder in the project's home, if that is not sites/<name>/public, such
   // as public_html.
   string folder = 23;
+  // How the site can be shown small (ADR-0079): the page /picture/<id> of the
+  // panel has it, for a frame of the panel's own.
+  SitePicture picture = 24;
+  // A colour to know it by, such as #2f6276, on which white can be read.
+  string color = 25;
+}
+
+// SitePicture is how a site can be shown small.
+enum SitePicture {
+  SITE_PICTURE_UNSPECIFIED = 0;
+  // Nobody can see it now: it does not work, is closed or switched off, or its
+  // server has not seen it yet, as its domain does not lead there.
+  SITE_PICTURE_DOOR = 1;
+  // The site itself, in a frame in which nothing of it runs.
+  SITE_PICTURE_PAGE = 2;
+  // The picture that it names for links to it.
+  SITE_PICTURE_SHARED = 3;
+  // Its icon, on its colour.
+  SITE_PICTURE_ICON = 4;
+  // The first letter of its name, on its colour.
+  SITE_PICTURE_LETTER = 5;
 }
 
 // SiteInstallation is an app on its way into a site (ADR-0027, decision 5).
@@ -604,6 +632,24 @@ message ReadSiteLogResponse {
   bool truncated = 3;
   // When the server read them.
   google.protobuf.Timestamp read_at = 4;
+}
+
+message ExplainSiteRequest {
+  string site_id = 1 [(innkeeper.options.v1.names) = NAMES_SITE];
+}
+
+message ExplainSiteResponse {
+  // Such as "it answered 500 (Internal Server Error)".
+  string problem = 1;
+  google.protobuf.Timestamp since = 2;
+  // The last error of its program, such as "PHP Parse error: syntax error,
+  // unexpected token "}" in sites/shop/public/functions.php on line 41". Empty if
+  // there is none since then, or if the server does not answer.
+  string says = 3;
+  // The file that it comes from, from the project's home on, and the line in it.
+  // Empty for one outside of the project.
+  string file = 4;
+  uint32 line = 5;
 }
 
 // SetSiteLockRequest closes a site to visitors, or opens it to everyone.

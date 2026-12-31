@@ -120,6 +120,25 @@ message SiteCheck {
   // What was wrong, for people, such as "it answered 500"; empty if the site
   // answered.
   string problem = 4;
+  // How the site can be shown small. Only now and then: once a day, and after
+  // its settings changed.
+  SiteFace face = 5;
+}
+
+// SiteFace is what a site's first page says of how it can be shown small
+// (ADR-0079).
+message SiteFace {
+  // Where the page is, after it has led on; empty if there is none that people
+  // can see, such as while it asks for a password.
+  string page = 1;
+  // A page of another site may show it in a frame, and there is something to
+  // see without its scripts.
+  bool framed = 2;
+  // The picture that it names for links to it, and its icon, on its own domains.
+  string image = 3;
+  string icon = 4;
+  // Such as #2f6276.
+  string color = 5;
 }
 
 // MetricsSample is what happened on the node in a minute.

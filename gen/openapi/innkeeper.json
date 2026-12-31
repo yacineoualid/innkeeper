@@ -17227,6 +17227,10 @@
       "description": "How long the server keeps a page for the next visitors; 0 for not at all. Of a site that turned static, it says what holds when it turns back.",
       "minimum": 0
      },
+     "color": {
+      "type": "string",
+      "description": "A colour to know it by, such as #2f6276, on which white can be read."
+     },
      "createdAt": {
       "type": "string",
       "format": "date-time"
@@ -17287,6 +17291,10 @@
      "phpVersion": {
       "type": "string",
       "description": "For a PHP site, its PHP version, such as 8.4, and settings. Kept when the site turns static, for when it turns back."
+     },
+     "picture": {
+      "$ref": "#/components/schemas/SitePicture",
+      "description": "How the site can be shown small: the page /picture/\u003cid\u003e of the panel has it, for a frame of the panel's own."
      },
      "previewDomain": {
       "type": "string",
@@ -17477,6 +17485,18 @@
      "SITE_LOG_UNSPECIFIED",
      "SITE_LOG_ACCESS",
      "SITE_LOG_ERROR"
+    ]
+   },
+   "SitePicture": {
+    "type": "string",
+    "description": "SitePicture is how a site can be shown small.\n\n- SITE_PICTURE_DOOR: Nobody can see it now: it does not work, is closed or switched off, or its server has not seen it yet, as its domain does not lead there.\n- SITE_PICTURE_PAGE: The site itself, in a frame in which nothing of it runs.\n- SITE_PICTURE_SHARED: The picture that it names for links to it.\n- SITE_PICTURE_ICON: Its icon, on its colour.\n- SITE_PICTURE_LETTER: The first letter of its name, on its colour.",
+    "enum": [
+     "SITE_PICTURE_UNSPECIFIED",
+     "SITE_PICTURE_DOOR",
+     "SITE_PICTURE_PAGE",
+     "SITE_PICTURE_SHARED",
+     "SITE_PICTURE_ICON",
+     "SITE_PICTURE_LETTER"
     ]
    },
    "SitePoint": {

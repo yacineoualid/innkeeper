@@ -306,7 +306,7 @@ func (h fileHandler) CreateDownload(ctx context.Context, req *hostingv1.CreateDo
 // Routes returns the service's plain HTTP handlers, outside /rpc/, by
 // pattern. Their requests carry the caller's principal, if signed in.
 func (s *Service) Routes() map[string]http.Handler {
-	return map[string]http.Handler{s.downloads.Pattern(): s.downloads}
+	return map[string]http.Handler{s.downloads.Pattern(): s.downloads, "GET /picture/{site}": http.HandlerFunc(s.servePicture)}
 }
 
 // openDownload has the project's server send a file.
