@@ -405,10 +405,10 @@ export function ownDoings({
     ),
     ...doing(
       invites && {
-        label: "Let somebody else in",
+        label: "Let somebody in",
         icon: UserPlus,
         to: "/panel/people",
-        words: "invite user add colleague access team developer guest",
+        words: "invite user add another colleague access team developer guest",
         asked: { open: "person" },
       },
     ),
@@ -417,7 +417,7 @@ export function ownDoings({
       icon: KeyRound,
       to: "/panel/account",
       words: "sign in password login device security key",
-      asked: { show: "Passkeys" },
+      asked: { show: "How you sign in" },
     }),
   ];
 }

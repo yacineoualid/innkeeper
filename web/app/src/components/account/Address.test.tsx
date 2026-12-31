@@ -9,7 +9,7 @@ import { StepUpProvider } from "../StepUp.tsx";
 import { expectAccessible, renderWithApi } from "../test-utils.tsx";
 import { AddressCard, AddressNotice } from "./Address.tsx";
 
-function server(emailConfirmed: boolean) {
+function server(emailConfirmed: boolean, emailHere = false) {
   const calls: string[] = [];
   const transport = createRouterTransport(({ service }) => {
     service(AuthService, {
@@ -17,6 +17,7 @@ function server(emailConfirmed: boolean) {
         create(GetCurrentUserResponseSchema, {
           user: { id: "u1", email: "anna@exmaple.com", name: "Anna" },
           emailConfirmed,
+          emailHere,
         }),
     });
     service(AccountService, {
@@ -71,12 +72,12 @@ describe("an address that nobody has confirmed", () => {
 });
 
 describe("one's address", () => {
-  const card = (confirmed: boolean) =>
+  const card = (confirmed: boolean, here = false) =>
     renderWithApi(
       <StepUpProvider>
         <AddressCard />
       </StepUpProvider>,
-      server(confirmed).transport,
+      server(confirmed, here).transport,
     );
 
   it("says that it is one's own, and can be another one", async () => {
@@ -88,6 +89,15 @@ describe("one's address", () => {
     await expectAccessible(container);
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.queryByLabelText("Your address")).toBeNull();
+  });
+
+  it("says that one elsewhere would be safer, if its mail is here", async () => {
+    const elsewhere = card(true);
+    await screen.findByText(/^It lets you back in if you lose your passkeys/);
+    expect(screen.queryByText(/An address elsewhere would be safer/)).toBeNull();
+    elsewhere.unmount();
+    card(true, true);
+    expect(await screen.findByText(/An address elsewhere would be safer/)).toBeVisible();
   });
 
   it("says that nobody has confirmed it", async () => {

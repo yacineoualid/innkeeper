@@ -11,6 +11,7 @@ import { expectAccessible } from "../lib/accessible.ts";
 import { accept, confirmed, firstAdministrator, wizard } from "../lib/newcomer.ts";
 import {
   addSite,
+  asksHost,
   card,
   entry,
   goToOnlyProject,
@@ -1285,10 +1286,7 @@ async function addDomain(on: Page, domain: string) {
 /** Carl asks Rosa, she asks the host, and he hears only of her. */
 async function throughRosa(guest: Page, seller: Page) {
   const subject = "Mail to my cousin";
-  await guest.goto("/panel/help");
-  await guest.getByRole("button", { name: "Ask for help" }).click();
-  await guest.getByLabel("In a few words").fill(subject);
-  await guest.getByLabel("What happened").fill("It comes back.");
+  await asksHost(guest, subject, "It comes back.");
   await guest.getByRole("button", { name: "Send", exact: true }).click();
   await expect(guest.getByRole("heading", { name: subject })).toBeVisible();
   const asked = guest.url();
@@ -1560,10 +1558,7 @@ async function looksAtTheSite(browser: Browser, name: string) {
 /** The customer asks for help in the panel, the host answers, and it helped. */
 async function asksAndHearsBack(subject = "The name of my website") {
   const answer = "In WordPress, under Settings, General.";
-  await buyer.goto("/panel/help");
-  await buyer.getByRole("button", { name: "Ask for help" }).click();
-  await buyer.getByLabel("In a few words").fill(subject);
-  await buyer.getByLabel("What happened").fill("Where can I change it?");
+  await asksHost(buyer, subject, "Where can I change it?");
   await buyer.getByRole("button", { name: "Send", exact: true }).click();
   await expect(buyer.getByRole("heading", { name: subject })).toBeVisible();
   const ticket = buyer.url();

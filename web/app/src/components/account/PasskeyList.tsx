@@ -7,7 +7,7 @@ import { Button, Card, Field, Notice } from "@innkeeper/ui";
 import { KeyRound, Plus } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
-import { formatTime } from "../../lib/format.ts";
+import { askedWhen } from "../../lib/people.ts";
 import { useCurrentUser } from "../../lib/session.ts";
 import { StepUpCancelled } from "../../lib/stepup.ts";
 import { createPasskey, passkeysSupported } from "../../lib/webauthn.ts";
@@ -21,16 +21,16 @@ export function PasskeyList() {
   const passkeys = data?.passkeys ?? [];
 
   return (
-    <Card title="Passkeys">
-      <div className="flex flex-col gap-4">
+    <Card title="How you sign in">
+      <div className="flex flex-col gap-4 text-sm">
         <p className="text-fg-muted">
-          Passkeys sign you in to this panel. Keep at least two, on different devices, so losing one
-          does not lock you out.
+          With a passkey: your finger, your face, or the code of the device. Keep two, on different
+          devices, so that losing one does not lock you out.
         </p>
         {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
         {isPending && <p className="text-fg-muted">Loading…</p>}
         {passkeys.length > 0 && (
-          <ul className="divide-y divide-line rounded-md border border-line">
+          <ul aria-label="Your passkeys" className="divide-y divide-line border-y border-line">
             {passkeys.map((p) => (
               <PasskeyRow
                 key={p.id}
@@ -90,14 +90,12 @@ function PasskeyRow({
   const remove = () => void act(() => stepUp(() => account.deletePasskey({ id: passkey.id })));
 
   return (
-    <li className="flex flex-col gap-3 p-3">
-      <div className="flex flex-wrap items-center gap-3">
-        <KeyRound aria-hidden size={18} className="text-fg-muted" />
-        <div className="min-w-0 flex-1">
-          <p className="font-medium">{label}</p>
-          <p className="text-xs text-fg-muted">
-            Added {formatTime(passkey.createdAt)} · Last used {formatTime(passkey.lastUsedAt)}
-          </p>
+    <li className="flex flex-col gap-3 py-3">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <KeyRound aria-hidden size={20} className="shrink-0 text-fg-muted" />
+        <div className="min-w-0 flex-[1_1_10rem]">
+          <p className="font-medium [overflow-wrap:anywhere]">{label}</p>
+          <p className="text-fg-muted">{usedWhen(passkey)}</p>
         </div>
         {mode === "view" && (
           <div className="flex gap-2">
@@ -119,7 +117,7 @@ function PasskeyRow({
         <form onSubmit={rename} className="flex flex-wrap items-end gap-2">
           <div className="min-w-48 flex-1">
             <Field
-              label="Passkey name"
+              label="Its name"
               value={name}
               maxLength={100}
               onChange={(e) => setName(e.target.value)}
@@ -154,6 +152,7 @@ function PasskeyRow({
 function AddPasskey({ onAdded }: { onAdded: () => void }) {
   const transport = useTransport();
   const stepUp = useStepUp();
+  const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -169,6 +168,7 @@ function AddPasskey({ onAdded }: { onAdded: () => void }) {
       const credentialJson = await createPasskey(begin.creationOptionsJson);
       await account.finishAddPasskey({ ceremonyId: begin.ceremonyId, credentialJson, name });
       setName("");
+      setOpen(false);
       onAdded();
     } catch (e) {
       if (!(e instanceof StepUpCancelled)) setError(errorMessage(e));
@@ -176,27 +176,49 @@ function AddPasskey({ onAdded }: { onAdded: () => void }) {
       setBusy(false);
     }
   }
-
-  return (
-    <form onSubmit={add} className="flex flex-wrap items-end gap-2">
-      <div className="min-w-48 flex-1">
-        <Field
-          label="Name for a new passkey"
-          placeholder="For example: Work laptop"
-          value={name}
-          maxLength={100}
-          onChange={(e) => setName(e.target.value)}
-        />
+  if (!open) {
+    return (
+      <div>
+        <Button disabled={!supported} onClick={() => setOpen(true)}>
+          <Plus aria-hidden size={14} />
+          Add a passkey
+        </Button>
+        {!supported && (
+          <p className="mt-2 text-fg-muted">This browser has no passkeys. Try another one.</p>
+        )}
       </div>
-      <Button type="submit" variant="primary" busy={busy} disabled={!supported}>
-        {!busy && <Plus aria-hidden size={14} />}
-        Add a passkey
-      </Button>
-      {error && (
-        <div className="w-full">
-          <Notice tone="danger">{error}</Notice>
-        </div>
-      )}
+    );
+  }
+  return (
+    <form
+      aria-label="Add a passkey"
+      onSubmit={add}
+      className="flex flex-col gap-3 rounded-md border border-line p-4"
+    >
+      <Field
+        label="What do you call it?"
+        hint="Such as the name of the device: Work laptop."
+        // Whoever adds one goes on writing.
+        autoFocus
+        value={name}
+        maxLength={100}
+        onChange={(e) => setName(e.target.value)}
+      />
+      {error && <Notice tone="danger">{error}</Notice>}
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" variant="primary" busy={busy}>
+          Add it
+        </Button>
+        <Button disabled={busy} onClick={() => setOpen(false)}>
+          Cancel
+        </Button>
+      </div>
     </form>
   );
+}
+
+/** When it was used last, or since when it is there. */
+function usedWhen({ createdAt, lastUsedAt }: Passkey): string {
+  if (lastUsedAt) return `Used ${askedWhen(lastUsedAt)}`;
+  return createdAt ? `Added ${askedWhen(createdAt)}, and not used yet` : "";
 }

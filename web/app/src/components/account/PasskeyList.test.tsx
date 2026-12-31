@@ -97,10 +97,11 @@ describe("PasskeyList", () => {
       server([key("k1", "Laptop")], calls),
     );
 
-    fireEvent.change(await screen.findByLabelText("Name for a new passkey"), {
-      target: { value: "Phone" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Add a passkey" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add a passkey" }));
+    const called = screen.getByLabelText("What do you call it?");
+    expect(called).toHaveFocus();
+    fireEvent.change(called, { target: { value: "Phone" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add it" }));
     expect(await screen.findByText("Phone")).toBeInTheDocument();
     expect(calls.added).toEqual(["Phone"]);
     expect(credentials.create).toHaveBeenCalledOnce();

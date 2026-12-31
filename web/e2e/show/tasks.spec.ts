@@ -69,11 +69,11 @@ const tasks: Record<string, [Visitor, (page: Page) => Promise<unknown>]> = {
     "anna",
     async (page) => {
       await link(page, "Help").click();
-      await button(page, "Ask for help").click();
       const form = page.getByRole("form", { name: "Ask for help" });
-      await form.getByLabel("In a few words").fill("A page is slow");
+      await form.getByLabel("What is it about?").fill("A page is slow");
+      await form.getByRole("button", { name: /^Ask / }).click();
       await form.getByLabel("What happened").fill("It takes ten seconds.");
-      await form.getByRole("button", { name: /^Ask|^Send/ }).click();
+      await form.getByRole("button", { name: "Send" }).click();
       await expect(form).toBeHidden();
     },
   ],

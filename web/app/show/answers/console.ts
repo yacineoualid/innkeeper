@@ -13,10 +13,14 @@ import {
   CustomerService,
   EdgeState,
   GuardService,
+  InTheWayKind,
+  LeavingService,
   MonitorService,
   NodeRole,
   NodeService,
   NodeStatus,
+  NoticeKind,
+  NoticeService,
   ServerService,
   SignInService,
   SystemService,
@@ -257,7 +261,10 @@ export function rest(): Made[] {
     }),
     made(AccountService, {
       listPasskeys: () => ({
-        passkeys: [{ id: "k1", name: "Laptop", createdAt: ago(500 * day), lastUsedAt: ago(hour) }],
+        passkeys: [
+          { id: "k1", name: "Laptop", createdAt: ago(500 * day), lastUsedAt: ago(hour) },
+          { id: "k2", name: "Phone", createdAt: ago(480 * day), lastUsedAt: ago(4 * day) },
+        ],
       }),
       listSessions: () => ({
         sessions: [
@@ -269,6 +276,46 @@ export function rest(): Made[] {
             userAgent: "Mozilla/5.0 (X11; Linux x86_64) Firefox/151.0",
             ipAddress: "192.0.2.44",
             current: true,
+          },
+          {
+            id: "s2",
+            createdAt: ago(9 * day),
+            lastSeenAt: ago(4 * day),
+            expiresAt: ago(-10 * day),
+            userAgent:
+              "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1",
+            ipAddress: "198.51.100.7",
+          },
+        ],
+      }),
+    }),
+    made(NoticeService, {
+      listNoticeChoices: () => ({
+        emails: true,
+        places: [
+          {
+            customerId: "annas-tulips",
+            customerName: "Annas Tulips",
+            choices: [
+              NoticeKind.SITES,
+              NoticeKind.SPACE,
+              NoticeKind.LIMITS,
+              NoticeKind.MAIL,
+              NoticeKind.BACKUPS,
+            ].map((kind) => ({ kind, wanted: true })),
+          },
+        ],
+      }),
+      setNoticeChoice: () => ({}),
+    }),
+    made(LeavingService, {
+      readLeaving: () => ({
+        inTheWay: [
+          {
+            kind: InTheWayKind.PRODUCTS,
+            customerId: "annas-tulips",
+            customerName: "Annas Tulips",
+            names: ["Medium"],
           },
         ],
       }),

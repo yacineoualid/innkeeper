@@ -413,3 +413,12 @@ export async function paste(page: Page, text: string) {
     );
   }, text);
 }
+
+/** Writes a question to the host, up to its button for sending it. */
+export async function asksHost(page: Page, subject: string, text: string) {
+  await page.goto("/panel/help");
+  const form = page.getByRole("form", { name: "Ask for help" });
+  await form.getByLabel("What is it about?").fill(subject);
+  await form.getByRole("button", { name: /^Ask / }).click();
+  await form.getByLabel("What happened").fill(text);
+}

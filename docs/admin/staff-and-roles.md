@@ -60,12 +60,12 @@ A box titled **Confirm it is you** appears. Choose **Use passkey** and confirm o
 
 Open **Your account** from the menu under your name: at the bottom of the menu, and on a phone at the top right.
 
-- **Passkeys.** Keep at least two, on different devices, such as your phone and a security key. Give each a name so you can tell them apart. You cannot remove your last passkey, and you can have up to 20. A device that already holds a passkey for your account cannot add a second one.
+- **How you sign in.** That is with passkeys. Keep at least two, on different devices, such as your phone and a security key. Give each a name so you can tell them apart. You cannot remove your last passkey, and you can have up to 20. A device that already holds a passkey for your account cannot add a second one.
 - **Where you are signed in.** Each browser that is signed in, with when it was last used and from which address. Sign out any you do not recognise, or choose **Sign out everywhere else**.
 
 ## Your email address
 
-**Your account** shows it. Emails about your account go there, and customers and guests [get back in](customers.md#when-somebody-has-lost-their-passkeys) with it. With an [email relay](setup-and-settings.md#email-relay), you can use another one: enter it, confirm with your passkey, and open the link that goes there, in the browser in which you are signed in. The link holds for a day. The old address gets an email about it. Nobody can use an address that is somebody else's.
+**Your account** shows it. Emails about your account go there, and customers and guests [get back in](customers.md#when-somebody-has-lost-their-passkeys) with it. With an [email relay](setup-and-settings.md#email-relay), you can use another one: enter it, confirm with your passkey, and open the link that goes there, in the browser in which you are signed in. The link holds for a day. If its mail is on one of your servers, the page says that one elsewhere would be safer: while that server is away, no link comes. The old address gets an email about it. Nobody can use an address that is somebody else's.
 
 ## Your data, and deleting your account
 

@@ -4,6 +4,7 @@ import { useQuery } from "@connectrpc/connect-query";
 import { HelpPageService, type PageInList } from "@innkeeper/api";
 import { SelectField } from "@innkeeper/ui";
 import { keepPreviousData } from "@tanstack/react-query";
+import { ArrowUpRight, FileText } from "lucide-react";
 import { pageLanguages } from "../../lib/answers.ts";
 import { useDebounced } from "../../lib/debounce.ts";
 import { bestLanguage } from "../../lib/languages.ts";
@@ -40,27 +41,33 @@ function Found({ words }: { words: string }) {
   const pages = data?.pages.slice(0, most) ?? [];
   if (pages.length === 0) return null;
   return (
-    <section
-      aria-label="Perhaps this helps"
-      className="flex flex-col gap-2 rounded-lg border border-line bg-canvas p-4 text-sm"
-    >
-      <p className="font-medium">Perhaps this helps</p>
-      <ul className="flex flex-col gap-2">
+    <section aria-label="This may answer it" className="mt-5 text-sm">
+      <p className="pb-1.5 text-fg-muted">This may answer it</p>
+      <ul className="divide-y divide-line border-y border-line">
         {pages.map((p) => (
-          <li key={p.slug} lang={p.language} className="flex min-w-0 flex-col">
+          <li key={p.slug} lang={p.language}>
+            {/* In a new tab: what somebody has written stays. */}
             <a
               href={pageHref(p)}
               target="_blank"
               rel="noreferrer"
-              className="self-start break-words underline underline-offset-4"
+              className="group flex items-center gap-3.5 rounded-md py-3 focus-visible:outline-2 focus-visible:outline-focus"
             >
-              {p.title}
+              <FileText aria-hidden size={21} className="shrink-0 text-primary-fg" />
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="font-medium [overflow-wrap:anywhere] group-hover:underline">
+                  {p.title}
+                </span>
+                <span className="line-clamp-2 [overflow-wrap:anywhere] text-fg-muted">
+                  {p.begins}
+                </span>
+              </span>
+              <ArrowUpRight aria-hidden size={18} className="shrink-0 text-fg-muted" />
+              <span className="sr-only">(opens in a new tab)</span>
             </a>
-            <span className="line-clamp-2 break-words text-fg-muted">{p.begins}</span>
           </li>
         ))}
       </ul>
-      <p className="text-fg-muted">They open in a new tab. What you write here stays.</p>
     </section>
   );
 }

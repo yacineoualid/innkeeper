@@ -234,6 +234,36 @@ test("a domain is ended, and goes on after all", async ({ page }) => {
   await expect(all).not.toContainText("Ends on ");
 });
 
+test("a page answers it while one types, and if not, one asks with the same words", async ({
+  page,
+}) => {
+  await visit(page, "/panel/help", "anna");
+  const about = page.getByLabel("What is it about?");
+  await about.fill("mail on my phone");
+  const pages = page.getByRole("region", { name: "This may answer it" }).getByRole("link");
+  await expect(pages.first()).toHaveText(/^Mail on a phone/);
+  await expectAccessible(page, "pages that may answer it");
+  await about.press("Enter");
+  await expect(page.getByLabel("What happened")).toBeFocused();
+  await page.keyboard.type("It rings, and nothing is there.");
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("mail on my phone");
+  const said = page.getByRole("list", { name: "What was written" }).getByRole("listitem");
+  await expect(said).toHaveText(/You, .*It rings, and nothing is there\./);
+});
+
+test("an answer leads to what it names, and one says whether it helped", async ({ page }) => {
+  await visit(page, "/panel/help", "anna");
+  await page.getByRole("link", { name: "How do I add somebody from my shop?" }).click();
+  await page.getByRole("button", { name: "It is solved" }).click();
+  const helped = page.getByRole("form", { name: "Did that help?" });
+  await helped.getByText("Yes", { exact: true }).click();
+  await helped.getByRole("button", { name: "Say so" }).click();
+  const named = page.getByRole("list", { name: "From the answer" });
+  await named.getByRole("link", { name: "Let somebody in" }).click();
+  await expect(page.getByRole("dialog", { name: "Let somebody in" })).toBeVisible();
+});
+
 test("another plan is a click away, and so is something more", async ({ page }) => {
   await visit(page, "/panel/products", "anna");
   await page.getByRole("button", { name: /^Take another plan: / }).click();

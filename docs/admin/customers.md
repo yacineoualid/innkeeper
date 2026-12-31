@@ -138,7 +138,7 @@ With an [email relay](setup-and-settings.md#email-relay), people hear when somet
 | A server or a service is down, a disk is full, an update failed | yes | – |
 | Somebody [reported](reports.md) something that is hosted here | yes | no: you decide first, and then they hear why |
 
-A customer's owners get these emails unless they turn them off. Members can turn them on. Guests get none. Everybody chooses under **Your account**.
+A customer's owners get these emails unless they turn them off. Members can turn them on. Guests get none. Everybody chooses under **Your account**, at *What we write to you about*.
 
 The console shows you everything, also what only customers got an email about. As long as a customer has no owner yet, its projects count as yours.
 
@@ -179,10 +179,10 @@ You can [suspend it](suspending.md): nothing of it runs, and nothing of it is lo
 
 ## When somebody wants to leave altogether
 
-Under **Your account**, everybody finds:
+Under **Your account**, at *Your data*, everybody finds:
 
-- **What is kept about you**: a file with all that Innkeeper has about them. The EU's data protection law gives everybody a right to that (articles 15 and 20 of the [GDPR](https://eur-lex.europa.eu/eli/reg/2016/679/oj)). If somebody asks you by letter instead, tell them where it is. What you have elsewhere, such as in your emails, you have to add yourself.
-- **Delete your account**. If they are the last owner of a customer, that is closed with it. So these things have to be done first, and the page says which, with a link to each: its projects are removed, its products have ended, no order is open, every bill is paid, and no money is left that is theirs.
+- **Download my data**: a file with all that Innkeeper has about them. The EU's data protection law gives everybody a right to that (articles 15 and 20 of the [GDPR](https://eur-lex.europa.eu/eli/reg/2016/679/oj)). If somebody asks you by letter instead, tell them where it is. What you have elsewhere, such as in your emails, you have to add yourself.
+- **Delete my account…** If they are the last owner of a customer, that is closed with it. So these things have to be done first, and the page says which, with a link to each: its projects are removed, its products have ended, no order is open, every bill is paid, and no money is left that is theirs.
 
 What goes: their name, email address, passkeys, sessions and choices, and with the customer its address, its ways to pay (also at the payment service) and who is in it. They get an email that it is done.
 

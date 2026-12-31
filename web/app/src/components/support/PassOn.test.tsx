@@ -30,7 +30,7 @@ import { StepUpProvider } from "../StepUp.tsx";
 import { expectAccessible, renderWithApi, signedIn } from "../test-utils.tsx";
 import { Desk } from "./Desk.tsx";
 import { DeskTicket } from "./DeskTicket.tsx";
-import { HelpTicket } from "./HelpTicket.tsx";
+import { Question } from "./own/Question.tsx";
 import { SavedAnswers } from "./Saved.tsx";
 
 type Me = MessageInitShape<typeof GetCurrentUserResponseSchema>;
@@ -224,7 +224,7 @@ describe("the desk of a reseller", () => {
   });
 
   it("leads back from what they asked the host", async () => {
-    show(<HelpTicket id="t2" />);
+    show(<Question id="t2" />);
     expect(await screen.findByRole("link", { name: "T-1" })).toHaveAttribute(
       "href",
       "/console/support/t1",

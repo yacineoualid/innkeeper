@@ -43,9 +43,9 @@ describe("Places", () => {
     await screen.findByText("bikes, of Berts Bikes");
     const items = within(screen.getByRole("list")).getAllByRole("listitem");
     expect(items.map((i) => i.textContent)).toEqual([
-      "Annas BakeryMemberLeave",
-      "bikes, of Berts BikesGuest in this projectLeave",
-      "homeGuest in this projectLeave",
+      "Annas BakeryEverything, but not the billsLeave",
+      "bikes, of Berts BikesOnly this project, as a guestLeave",
+      "homeOnly this project, as a guestLeave",
     ]);
     fireEvent.click(screen.getByRole("button", { name: "Leave bikes, of Berts Bikes" }));
     expect(screen.getByText(/You lose access at once/)).toBeInTheDocument();
