@@ -55,6 +55,12 @@ service SiteService {
       get: "/sites/{site_id}/domains/check"
     };
   }
+  // LookAtName says what a domain would be for a site of a project, before somebody makes it:
+  // whether the project may have it, and where it leads now (ADR-0081).
+  rpc LookAtName(LookAtNameRequest) returns (LookAtNameResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
   // LookAtDomain looks now whether the record is there that shows whose a domain is (ADR-0052).
   rpc LookAtDomain(LookAtDomainRequest) returns (LookAtDomainResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
@@ -290,6 +296,30 @@ message DomainProof {
   string record_value = 3;
   // When Innkeeper looked for it last. Unset if it did not yet.
   google.protobuf.Timestamp looked_at = 4;
+}
+
+message LookAtNameRequest {
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
+  // Such as example.com or shop.example.com.
+  string domain = 2;
+}
+
+message LookAtNameResponse {
+  // As it would be kept: in lower case, and with an umlaut's other spelling.
+  string domain = 1;
+  // Why no site of this project can have it, as a sentence; empty if one can.
+  string problem = 2;
+  // The site of this project that has it already, by its name.
+  string site = 3;
+  // The domain at or above it whose DNS is here for this project: its records come by
+  // themselves. Empty if it is elsewhere.
+  string zone = 4;
+  // It leads to this server already.
+  bool leads_here = 5;
+  // Where it leads now; empty if nowhere, or if nobody could say.
+  repeated string addresses = 6;
+  // Somebody has to show that it is theirs, as it leads here already (ADR-0052).
+  bool to_show = 7;
 }
 
 message LookAtDomainRequest {

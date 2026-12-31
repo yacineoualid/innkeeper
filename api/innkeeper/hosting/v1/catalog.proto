@@ -136,6 +136,8 @@ message WordPressSettings {
   // digits, dots, hyphens and underscores.
   string admin_user = 3;
   string admin_email = 4;
+  // With WooCommerce in it, active: a shop (ADR-0081).
+  bool shop = 5;
 }
 
 // LaravelSettings is what a new Laravel app is made with. Both are ordinary

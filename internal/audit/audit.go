@@ -338,6 +338,7 @@ const (
 	ActionSiteSignInsLimited         = "hosting.site_sign_ins_limited"
 	ActionLockedSiteOpened           = "hosting.locked_site_opened"
 	ActionAppInstalled               = "hosting.app_installed"
+	ActionSiteFilled                 = "hosting.site_filled"
 	ActionAppInstallRetried          = "hosting.app_install_retried"
 	ActionWordPressSignedIn          = "hosting.wordpress_signed_in"
 	ActionWordPressUpdated           = "hosting.wordpress_updated"

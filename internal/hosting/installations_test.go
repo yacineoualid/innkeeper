@@ -227,6 +227,27 @@ func TestInstallWordPress(t *testing.T) {
 	}
 }
 
+// TestInstallShop: a shop is a WordPress with WooCommerce in it (ADR-0081).
+func TestInstallShop(t *testing.T) {
+	h := newHarness(t)
+	c := h.withCatalog()
+	node := h.addNode("main", time.Second, "web")
+	alice := h.mustCreate("alice", "")
+	h.sync()
+	w := wordPress()
+	w.Shop = true
+	st := must[*hostingv1.InstallCatalogAppResponse](h)(c.InstallCatalogApp(h.owner, &hostingv1.InstallCatalogAppRequest{
+		ProjectId: alice.GetId(), CatalogAppId: "wordpress", Name: "shop", Domain: "shop.example", Wordpress: w,
+	})).GetSite()
+	if got := st.GetInstallation().GetAppName(); got != "WordPress with WooCommerce" {
+		t.Errorf("the panel calls it %q", got)
+	}
+	h.sync()
+	if _, spec := h.installationObject(node, h.installationIDs()[0]); !spec.GetWordpress().GetShop() {
+		t.Errorf("the agent learns %v", spec)
+	}
+}
+
 // TestGiveUpWordPress removes a site while WordPress is being installed.
 func TestGiveUpWordPress(t *testing.T) {
 	h := newHarness(t)

@@ -57,6 +57,10 @@ SELECT * FROM sites WHERE id = @id AND removed_at IS NULL FOR UPDATE;
 -- The domains of some sites, primary first.
 SELECT * FROM site_domains WHERE site_id = ANY (@site_ids::uuid[]) ORDER BY site_id, is_primary DESC, name;
 
+-- name: SiteWithDomain :one
+-- The site that has a domain, whoever it belongs to.
+SELECT s.name, s.account_id FROM site_domains d JOIN sites s ON s.id = d.site_id WHERE d.name = @name;
+
 -- name: InsertSiteDomain :exec
 INSERT INTO site_domains (name, site_id, is_primary, redirect_to, created_at)
 VALUES (@name, @site_id, @is_primary, sqlc.narg(redirect_to), @now::timestamptz);

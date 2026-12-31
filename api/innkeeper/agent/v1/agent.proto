@@ -754,6 +754,8 @@ message AgentRequest {
     ReadOldTaskRequest read_old_task = 82;
     CountWrittenRequest count_written = 83;
     UploadArchiveRequest upload_archive = 84;
+    StartUnpackRequest start_unpack = 85;
+    ReadUnpackRequest read_unpack = 86;
   }
 }
 
@@ -836,6 +838,8 @@ message AgentResponse {
     ReadOldTaskResponse read_old_task = 82;
     CountWrittenResponse count_written = 83;
     UploadArchiveResponse upload_archive = 84;
+    StartUnpackResponse start_unpack = 85;
+    ReadUnpackResponse read_unpack = 86;
   }
 }
 
@@ -2136,6 +2140,8 @@ message WordPressInstallation {
   // The first administrator, whose password nobody gets to know.
   string admin_user = 3;
   string admin_email = 4;
+  // Also install WooCommerce, and activate it.
+  bool shop = 5;
 }
 
 // LaravelInstallation is what Laravel is set up with. Its folder public is
@@ -3590,4 +3596,55 @@ message ReadOldTaskResponse {
   // single records; of LeadOldAccount, a Led of internal/migrate/oldserver. As JSON,
   // compressed with gzip.
   bytes result = 4;
+}
+
+// StartUnpackRequest has what is in a ZIP file of a project's put into a new site, and the
+// file deleted (ADR-0081). It runs as the project, in its cage. The site has nothing yet but
+// the page that the agent puts into a new one. A second one for the same site is refused
+// while the first goes on.
+message StartUnpackRequest {
+  string account = 1;
+  uint32 uid = 2;
+  string site = 3;
+  // The file's absolute path, in the project's home.
+  string file = 4;
+}
+
+message StartUnpackResponse {}
+
+// ReadUnpackRequest asks how the last one of a site does.
+message ReadUnpackRequest {
+  string account = 1;
+  string site = 2;
+}
+
+message ReadUnpackResponse {
+  // Not set if there was none since the agent started.
+  UnpackProgress progress = 1;
+}
+
+// UnpackProgress is how far a ZIP file is on its way into a site.
+message UnpackProgress {
+  enum State {
+    STATE_UNSPECIFIED = 0;
+    STATE_RUNNING = 1;
+    STATE_DONE = 2;
+    // Nothing of it is in the site.
+    STATE_FAILED = 3;
+  }
+  State state = 1;
+  // How many files and bytes are there, and how many there will be; 0 until that is known.
+  uint32 files = 2;
+  uint32 all_files = 3;
+  uint64 bytes = 4;
+  uint64 all_bytes = 5;
+  // Why it failed, as a sentence.
+  string problem = 6;
+  // The page that visitors get first, such as index.html; empty if there is none.
+  string first_page = 7;
+  // What was left out, by its name in the file: the first 20, and how many in all.
+  repeated string left_out = 8;
+  uint32 left_out_count = 9;
+  // What lies beside the folder that visitors see, by name: at most 20.
+  repeated string beside = 10;
 }

@@ -47,6 +47,10 @@ const (
 	FileServiceSendUploadChunkProcedure = "/innkeeper.hosting.v1.FileService/SendUploadChunk"
 	// FileServiceCancelUploadProcedure is the procedure name of the FileService's CancelUpload RPC.
 	FileServiceCancelUploadProcedure = "/innkeeper.hosting.v1.FileService/CancelUpload"
+	// FileServiceUnpackIntoSiteProcedure is the procedure name of the FileService's UnpackIntoSite RPC.
+	FileServiceUnpackIntoSiteProcedure = "/innkeeper.hosting.v1.FileService/UnpackIntoSite"
+	// FileServiceReadUnpackingProcedure is the procedure name of the FileService's ReadUnpacking RPC.
+	FileServiceReadUnpackingProcedure = "/innkeeper.hosting.v1.FileService/ReadUnpacking"
 	// FileServiceCreateDownloadProcedure is the procedure name of the FileService's CreateDownload RPC.
 	FileServiceCreateDownloadProcedure = "/innkeeper.hosting.v1.FileService/CreateDownload"
 )
@@ -124,6 +128,21 @@ var (
 			Procedure:  FileServiceCancelUploadProcedure,
 		}
 	})
+	fileServiceUnpackIntoSiteSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_hosting_v1_files_proto.Services().ByName("FileService").Methods().ByName("UnpackIntoSite"),
+			Procedure:  FileServiceUnpackIntoSiteProcedure,
+		}
+	})
+	fileServiceReadUnpackingSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_hosting_v1_files_proto.Services().ByName("FileService").Methods().ByName("ReadUnpacking"),
+			Procedure:        FileServiceReadUnpackingProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
 	fileServiceCreateDownloadSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -161,6 +180,12 @@ type FileServiceClient interface {
 	SendUploadChunk(context.Context, *v1.SendUploadChunkRequest) (*v1.SendUploadChunkResponse, error)
 	// CancelUpload gives up an upload: the file stays as it was.
 	CancelUpload(context.Context, *v1.CancelUploadRequest) (*v1.CancelUploadResponse, error)
+	// UnpackIntoSite puts what is in a ZIP file of the project's into a new site, and deletes
+	// the file (ADR-0081). The site has nothing yet but the page that says that it is ready. It
+	// goes on by itself: ReadUnpacking says how far it is.
+	UnpackIntoSite(context.Context, *v1.UnpackIntoSiteRequest) (*v1.UnpackIntoSiteResponse, error)
+	// ReadUnpacking says how the last one of a site does.
+	ReadUnpacking(context.Context, *v1.ReadUnpackingRequest) (*v1.ReadUnpackingResponse, error)
 	// CreateDownload returns a link that downloads a file of up to 4 GiB: once,
 	// within a minute, and only in the session that asked for it. The link is
 	// a plain GET outside /rpc/, as browsers save files from navigations
@@ -202,6 +227,12 @@ type FileServiceHandler interface {
 	SendUploadChunk(context.Context, *v1.SendUploadChunkRequest) (*v1.SendUploadChunkResponse, error)
 	// CancelUpload gives up an upload: the file stays as it was.
 	CancelUpload(context.Context, *v1.CancelUploadRequest) (*v1.CancelUploadResponse, error)
+	// UnpackIntoSite puts what is in a ZIP file of the project's into a new site, and deletes
+	// the file (ADR-0081). The site has nothing yet but the page that says that it is ready. It
+	// goes on by itself: ReadUnpacking says how far it is.
+	UnpackIntoSite(context.Context, *v1.UnpackIntoSiteRequest) (*v1.UnpackIntoSiteResponse, error)
+	// ReadUnpacking says how the last one of a site does.
+	ReadUnpacking(context.Context, *v1.ReadUnpackingRequest) (*v1.ReadUnpackingResponse, error)
 	// CreateDownload returns a link that downloads a file of up to 4 GiB: once,
 	// within a minute, and only in the session that asked for it. The link is
 	// a plain GET outside /rpc/, as browsers save files from navigations
@@ -224,6 +255,8 @@ func RegisterFileServiceHandler(server *connect.Server, svc FileServiceHandler) 
 		connect.Method{Spec: fileServiceStartUploadSpec(), Handler: adapter.startUpload},
 		connect.Method{Spec: fileServiceSendUploadChunkSpec(), Handler: adapter.sendUploadChunk},
 		connect.Method{Spec: fileServiceCancelUploadSpec(), Handler: adapter.cancelUpload},
+		connect.Method{Spec: fileServiceUnpackIntoSiteSpec(), Handler: adapter.unpackIntoSite},
+		connect.Method{Spec: fileServiceReadUnpackingSpec(), Handler: adapter.readUnpacking},
 		connect.Method{Spec: fileServiceCreateDownloadSpec(), Handler: adapter.createDownload},
 	)
 }
@@ -269,6 +302,14 @@ func (UnimplementedFileServiceHandler) SendUploadChunk(context.Context, *v1.Send
 
 func (UnimplementedFileServiceHandler) CancelUpload(context.Context, *v1.CancelUploadRequest) (*v1.CancelUploadResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.FileService.CancelUpload is not implemented")
+}
+
+func (UnimplementedFileServiceHandler) UnpackIntoSite(context.Context, *v1.UnpackIntoSiteRequest) (*v1.UnpackIntoSiteResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.FileService.UnpackIntoSite is not implemented")
+}
+
+func (UnimplementedFileServiceHandler) ReadUnpacking(context.Context, *v1.ReadUnpackingRequest) (*v1.ReadUnpackingResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.FileService.ReadUnpacking is not implemented")
 }
 
 func (UnimplementedFileServiceHandler) CreateDownload(context.Context, *v1.CreateDownloadRequest) (*v1.CreateDownloadResponse, error) {
@@ -354,6 +395,22 @@ func (c *fileServiceClient) SendUploadChunk(ctx context.Context, req *v1.SendUpl
 func (c *fileServiceClient) CancelUpload(ctx context.Context, req *v1.CancelUploadRequest) (*v1.CancelUploadResponse, error) {
 	var res v1.CancelUploadResponse
 	if err := c.client.CallUnary(ctx, fileServiceCancelUploadSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *fileServiceClient) UnpackIntoSite(ctx context.Context, req *v1.UnpackIntoSiteRequest) (*v1.UnpackIntoSiteResponse, error) {
+	var res v1.UnpackIntoSiteResponse
+	if err := c.client.CallUnary(ctx, fileServiceUnpackIntoSiteSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *fileServiceClient) ReadUnpacking(ctx context.Context, req *v1.ReadUnpackingRequest) (*v1.ReadUnpackingResponse, error) {
+	var res v1.ReadUnpackingResponse
+	if err := c.client.CallUnary(ctx, fileServiceReadUnpackingSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -483,6 +540,30 @@ func (h fileServiceHandler) cancelUpload(ctx context.Context, _ connect.Spec, st
 		return err
 	}
 	res, err := h.svc.CancelUpload(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h fileServiceHandler) unpackIntoSite(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.UnpackIntoSiteRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.UnpackIntoSite(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h fileServiceHandler) readUnpacking(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ReadUnpackingRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ReadUnpacking(ctx, &req)
 	if err != nil {
 		return err
 	}

@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/hosting/v1/files.proto.
  */
 export const file_innkeeper_hosting_v1_files: GenFile = /*@__PURE__*/
-  fileDesc("CiBpbm5rZWVwZXIvaG9zdGluZy92MS9maWxlcy5wcm90bxIUaW5ua2VlcGVyLmhvc3RpbmcudjEipgEKCUZpbGVFbnRyeRIMCgRuYW1lGAEgASgJEiwKBHR5cGUYAiABKA4yHi5pbm5rZWVwZXIuaG9zdGluZy52MS5GaWxlVHlwZRIMCgRzaXplGAMgASgEEgwKBG1vZGUYBCABKA0SLAoIbW9kaWZpZWQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhMKC2xpbmtfdGFyZ2V0GAYgASgJIjoKEExpc3RGaWxlc1JlcXVlc3QSGAoKcHJvamVjdF9pZBgBIAEoCUIEmPQYARIMCgRwYXRoGAIgASgJInQKEUxpc3RGaWxlc1Jlc3BvbnNlEgwKBHBhdGgYASABKAkSDAoEaG9tZRgCIAEoCRIwCgdlbnRyaWVzGAMgAygLMh8uaW5ua2VlcGVyLmhvc3RpbmcudjEuRmlsZUVudHJ5EhEKCXRydW5jYXRlZBgEIAEoCCI5Cg9SZWFkRmlsZVJlcXVlc3QSGAoKcHJvamVjdF9pZBgBIAEoCUIEmPQYARIMCgRwYXRoGAIgASgJIl8KEFJlYWRGaWxlUmVzcG9uc2USDwoHY29udGVudBgBIAEoDBIMCgRtb2RlGAIgASgNEiwKCG1vZGlmaWVkGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJbChBXcml0ZUZpbGVSZXF1ZXN0EhgKCnByb2plY3RfaWQYASABKAlCBJj0GAESDAoEcGF0aBgCIAEoCRIPCgdjb250ZW50GAMgASgMEg4KBmNyZWF0ZRgEIAEoCCITChFXcml0ZUZpbGVSZXNwb25zZSI+ChRNYWtlRGlyZWN0b3J5UmVxdWVzdBIYCgpwcm9qZWN0X2lkGAEgASgJQgSY9BgBEgwKBHBhdGgYAiABKAkiFwoVTWFrZURpcmVjdG9yeVJlc3BvbnNlIkcKEVJlbmFtZUZpbGVSZXF1ZXN0EhgKCnByb2plY3RfaWQYASABKAlCBJj0GAESDAoEZnJvbRgCIAEoCRIKCgJ0bxgDIAEoCSIUChJSZW5hbWVGaWxlUmVzcG9uc2UiTgoRRGVsZXRlRmlsZVJlcXVlc3QSGAoKcHJvamVjdF9pZBgBIAEoCUIEmPQYARIMCgRwYXRoGAIgASgJEhEKCXJlY3Vyc2l2ZRgDIAEoCCIUChJEZWxldGVGaWxlUmVzcG9uc2UiTQoVQ2hhbmdlRmlsZU1vZGVSZXF1ZXN0EhgKCnByb2plY3RfaWQYASABKAlCBJj0GAESDAoEcGF0aBgCIAEoCRIMCgRtb2RlGAMgASgNIhgKFkNoYW5nZUZpbGVNb2RlUmVzcG9uc2UiWwoSU3RhcnRVcGxvYWRSZXF1ZXN0EhgKCnByb2plY3RfaWQYASABKAlCBJj0GAESDAoEcGF0aBgCIAEoCRIMCgRzaXplGAMgASgEEg8KB3JlcGxhY2UYBCABKAgiNgoTU3RhcnRVcGxvYWRSZXNwb25zZRIRCgl1cGxvYWRfaWQYASABKAkSDAoEZG9uZRgCIAEoCCJPChZTZW5kVXBsb2FkQ2h1bmtSZXF1ZXN0EhcKCXVwbG9hZF9pZBgBIAEoCUIEmPQYCRIOCgZvZmZzZXQYAiABKAQSDAoEZGF0YRgDIAEoDCI5ChdTZW5kVXBsb2FkQ2h1bmtSZXNwb25zZRIQCghyZWNlaXZlZBgBIAEoBBIMCgRkb25lGAIgASgIIi4KE0NhbmNlbFVwbG9hZFJlcXVlc3QSFwoJdXBsb2FkX2lkGAEgASgJQgSY9BgJIhYKFENhbmNlbFVwbG9hZFJlc3BvbnNlIj8KFUNyZWF0ZURvd25sb2FkUmVxdWVzdBIYCgpwcm9qZWN0X2lkGAEgASgJQgSY9BgBEgwKBHBhdGgYAiABKAkiVQoWQ3JlYXRlRG93bmxvYWRSZXNwb25zZRILCgN1cmwYASABKAkSLgoKZXhwaXJlc19hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAqewoIRmlsZVR5cGUSGQoVRklMRV9UWVBFX1VOU1BFQ0lGSUVEEAASEgoORklMRV9UWVBFX0ZJTEUQARIXChNGSUxFX1RZUEVfRElSRUNUT1JZEAISEgoORklMRV9UWVBFX0xJTksQAxITCg9GSUxFX1RZUEVfT1RIRVIQBDLICgoLRmlsZVNlcnZpY2UScwoJTGlzdEZpbGVzEiYuaW5ua2VlcGVyLmhvc3RpbmcudjEuTGlzdEZpbGVzUmVxdWVzdBonLmlubmtlZXBlci5ob3N0aW5nLnYxLkxpc3RGaWxlc1Jlc3BvbnNlIhWQAgHS8xgOaG9zdGluZy5tYW5hZ2UScAoIUmVhZEZpbGUSJS5pbm5rZWVwZXIuaG9zdGluZy52MS5SZWFkRmlsZVJlcXVlc3QaJi5pbm5rZWVwZXIuaG9zdGluZy52MS5SZWFkRmlsZVJlc3BvbnNlIhWQAgHS8xgOaG9zdGluZy5tYW5hZ2UScAoJV3JpdGVGaWxlEiYuaW5ua2VlcGVyLmhvc3RpbmcudjEuV3JpdGVGaWxlUmVxdWVzdBonLmlubmtlZXBlci5ob3N0aW5nLnYxLldyaXRlRmlsZVJlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2USfAoNTWFrZURpcmVjdG9yeRIqLmlubmtlZXBlci5ob3N0aW5nLnYxLk1ha2VEaXJlY3RvcnlSZXF1ZXN0GisuaW5ua2VlcGVyLmhvc3RpbmcudjEuTWFrZURpcmVjdG9yeVJlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2UScwoKUmVuYW1lRmlsZRInLmlubmtlZXBlci5ob3N0aW5nLnYxLlJlbmFtZUZpbGVSZXF1ZXN0GiguaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVuYW1lRmlsZVJlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2UScwoKRGVsZXRlRmlsZRInLmlubmtlZXBlci5ob3N0aW5nLnYxLkRlbGV0ZUZpbGVSZXF1ZXN0GiguaW5ua2VlcGVyLmhvc3RpbmcudjEuRGVsZXRlRmlsZVJlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2USfwoOQ2hhbmdlRmlsZU1vZGUSKy5pbm5rZWVwZXIuaG9zdGluZy52MS5DaGFuZ2VGaWxlTW9kZVJlcXVlc3QaLC5pbm5rZWVwZXIuaG9zdGluZy52MS5DaGFuZ2VGaWxlTW9kZVJlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2USdgoLU3RhcnRVcGxvYWQSKC5pbm5rZWVwZXIuaG9zdGluZy52MS5TdGFydFVwbG9hZFJlcXVlc3QaKS5pbm5rZWVwZXIuaG9zdGluZy52MS5TdGFydFVwbG9hZFJlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2USggEKD1NlbmRVcGxvYWRDaHVuaxIsLmlubmtlZXBlci5ob3N0aW5nLnYxLlNlbmRVcGxvYWRDaHVua1JlcXVlc3QaLS5pbm5rZWVwZXIuaG9zdGluZy52MS5TZW5kVXBsb2FkQ2h1bmtSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEnkKDENhbmNlbFVwbG9hZBIpLmlubmtlZXBlci5ob3N0aW5nLnYxLkNhbmNlbFVwbG9hZFJlcXVlc3QaKi5pbm5rZWVwZXIuaG9zdGluZy52MS5DYW5jZWxVcGxvYWRSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEn8KDkNyZWF0ZURvd25sb2FkEisuaW5ua2VlcGVyLmhvc3RpbmcudjEuQ3JlYXRlRG93bmxvYWRSZXF1ZXN0GiwuaW5ua2VlcGVyLmhvc3RpbmcudjEuQ3JlYXRlRG93bmxvYWRSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlQuEBChhjb20uaW5ua2VlcGVyLmhvc3RpbmcudjFCCkZpbGVzUHJvdG9QAVpHZ2l0aHViLmNvbS95YWNpbmVvdWFsaWQvaW5ua2VlcGVyL2dlbi9nby9pbm5rZWVwZXIvaG9zdGluZy92MTtob3N0aW5ndjGiAgNJSFiqAhRJbm5rZWVwZXIuSG9zdGluZy5WMcoCFElubmtlZXBlclxIb3N0aW5nXFYx4gIgSW5ua2VlcGVyXEhvc3RpbmdcVjFcR1BCTWV0YWRhdGHqAhZJbm5rZWVwZXI6Okhvc3Rpbmc6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options]);
+  fileDesc("CiBpbm5rZWVwZXIvaG9zdGluZy92MS9maWxlcy5wcm90bxIUaW5ua2VlcGVyLmhvc3RpbmcudjEipgEKCUZpbGVFbnRyeRIMCgRuYW1lGAEgASgJEiwKBHR5cGUYAiABKA4yHi5pbm5rZWVwZXIuaG9zdGluZy52MS5GaWxlVHlwZRIMCgRzaXplGAMgASgEEgwKBG1vZGUYBCABKA0SLAoIbW9kaWZpZWQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhMKC2xpbmtfdGFyZ2V0GAYgASgJIjoKEExpc3RGaWxlc1JlcXVlc3QSGAoKcHJvamVjdF9pZBgBIAEoCUIEmPQYARIMCgRwYXRoGAIgASgJInQKEUxpc3RGaWxlc1Jlc3BvbnNlEgwKBHBhdGgYASABKAkSDAoEaG9tZRgCIAEoCRIwCgdlbnRyaWVzGAMgAygLMh8uaW5ua2VlcGVyLmhvc3RpbmcudjEuRmlsZUVudHJ5EhEKCXRydW5jYXRlZBgEIAEoCCI5Cg9SZWFkRmlsZVJlcXVlc3QSGAoKcHJvamVjdF9pZBgBIAEoCUIEmPQYARIMCgRwYXRoGAIgASgJIl8KEFJlYWRGaWxlUmVzcG9uc2USDwoHY29udGVudBgBIAEoDBIMCgRtb2RlGAIgASgNEiwKCG1vZGlmaWVkGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJbChBXcml0ZUZpbGVSZXF1ZXN0EhgKCnByb2plY3RfaWQYASABKAlCBJj0GAESDAoEcGF0aBgCIAEoCRIPCgdjb250ZW50GAMgASgMEg4KBmNyZWF0ZRgEIAEoCCITChFXcml0ZUZpbGVSZXNwb25zZSI+ChRNYWtlRGlyZWN0b3J5UmVxdWVzdBIYCgpwcm9qZWN0X2lkGAEgASgJQgSY9BgBEgwKBHBhdGgYAiABKAkiFwoVTWFrZURpcmVjdG9yeVJlc3BvbnNlIkcKEVJlbmFtZUZpbGVSZXF1ZXN0EhgKCnByb2plY3RfaWQYASABKAlCBJj0GAESDAoEZnJvbRgCIAEoCRIKCgJ0bxgDIAEoCSIUChJSZW5hbWVGaWxlUmVzcG9uc2UiTgoRRGVsZXRlRmlsZVJlcXVlc3QSGAoKcHJvamVjdF9pZBgBIAEoCUIEmPQYARIMCgRwYXRoGAIgASgJEhEKCXJlY3Vyc2l2ZRgDIAEoCCIUChJEZWxldGVGaWxlUmVzcG9uc2UiTQoVQ2hhbmdlRmlsZU1vZGVSZXF1ZXN0EhgKCnByb2plY3RfaWQYASABKAlCBJj0GAESDAoEcGF0aBgCIAEoCRIMCgRtb2RlGAMgASgNIhgKFkNoYW5nZUZpbGVNb2RlUmVzcG9uc2UiWwoSU3RhcnRVcGxvYWRSZXF1ZXN0EhgKCnByb2plY3RfaWQYASABKAlCBJj0GAESDAoEcGF0aBgCIAEoCRIMCgRzaXplGAMgASgEEg8KB3JlcGxhY2UYBCABKAgiNgoTU3RhcnRVcGxvYWRSZXNwb25zZRIRCgl1cGxvYWRfaWQYASABKAkSDAoEZG9uZRgCIAEoCCJPChZTZW5kVXBsb2FkQ2h1bmtSZXF1ZXN0EhcKCXVwbG9hZF9pZBgBIAEoCUIEmPQYCRIOCgZvZmZzZXQYAiABKAQSDAoEZGF0YRgDIAEoDCI5ChdTZW5kVXBsb2FkQ2h1bmtSZXNwb25zZRIQCghyZWNlaXZlZBgBIAEoBBIMCgRkb25lGAIgASgIIi4KE0NhbmNlbFVwbG9hZFJlcXVlc3QSFwoJdXBsb2FkX2lkGAEgASgJQgSY9BgJIhYKFENhbmNlbFVwbG9hZFJlc3BvbnNlIj8KFUNyZWF0ZURvd25sb2FkUmVxdWVzdBIYCgpwcm9qZWN0X2lkGAEgASgJQgSY9BgBEgwKBHBhdGgYAiABKAkiVQoWQ3JlYXRlRG93bmxvYWRSZXNwb25zZRILCgN1cmwYASABKAkSLgoKZXhwaXJlc19hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiPAoVVW5wYWNrSW50b1NpdGVSZXF1ZXN0EhUKB3NpdGVfaWQYASABKAlCBJj0GAISDAoEcGF0aBgCIAEoCSIYChZVbnBhY2tJbnRvU2l0ZVJlc3BvbnNlIi0KFFJlYWRVbnBhY2tpbmdSZXF1ZXN0EhUKB3NpdGVfaWQYASABKAlCBJj0GAIiSwoVUmVhZFVucGFja2luZ1Jlc3BvbnNlEjIKCXVucGFja2luZxgBIAEoCzIfLmlubmtlZXBlci5ob3N0aW5nLnYxLlVucGFja2luZyLjAQoJVW5wYWNraW5nEjMKBXN0YXRlGAEgASgOMiQuaW5ua2VlcGVyLmhvc3RpbmcudjEuVW5wYWNraW5nU3RhdGUSDQoFZmlsZXMYAiABKA0SEQoJYWxsX2ZpbGVzGAMgASgNEg0KBWJ5dGVzGAQgASgEEhEKCWFsbF9ieXRlcxgFIAEoBBIPCgdwcm9ibGVtGAYgASgJEhIKCmZpcnN0X3BhZ2UYByABKAkSEAoIbGVmdF9vdXQYCCADKAkSFgoObGVmdF9vdXRfY291bnQYCSABKA0SDgoGYmVzaWRlGAogAygJKnsKCEZpbGVUeXBlEhkKFUZJTEVfVFlQRV9VTlNQRUNJRklFRBAAEhIKDkZJTEVfVFlQRV9GSUxFEAESFwoTRklMRV9UWVBFX0RJUkVDVE9SWRACEhIKDkZJTEVfVFlQRV9MSU5LEAMSEwoPRklMRV9UWVBFX09USEVSEAQqhAEKDlVucGFja2luZ1N0YXRlEh8KG1VOUEFDS0lOR19TVEFURV9VTlNQRUNJRklFRBAAEhsKF1VOUEFDS0lOR19TVEFURV9SVU5OSU5HEAESGAoUVU5QQUNLSU5HX1NUQVRFX0RPTkUQAhIaChZVTlBBQ0tJTkdfU1RBVEVfRkFJTEVEEAMyygwKC0ZpbGVTZXJ2aWNlEnMKCUxpc3RGaWxlcxImLmlubmtlZXBlci5ob3N0aW5nLnYxLkxpc3RGaWxlc1JlcXVlc3QaJy5pbm5rZWVwZXIuaG9zdGluZy52MS5MaXN0RmlsZXNSZXNwb25zZSIVkAIB0vMYDmhvc3RpbmcubWFuYWdlEnAKCFJlYWRGaWxlEiUuaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVhZEZpbGVSZXF1ZXN0GiYuaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVhZEZpbGVSZXNwb25zZSIVkAIB0vMYDmhvc3RpbmcubWFuYWdlEnAKCVdyaXRlRmlsZRImLmlubmtlZXBlci5ob3N0aW5nLnYxLldyaXRlRmlsZVJlcXVlc3QaJy5pbm5rZWVwZXIuaG9zdGluZy52MS5Xcml0ZUZpbGVSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEnwKDU1ha2VEaXJlY3RvcnkSKi5pbm5rZWVwZXIuaG9zdGluZy52MS5NYWtlRGlyZWN0b3J5UmVxdWVzdBorLmlubmtlZXBlci5ob3N0aW5nLnYxLk1ha2VEaXJlY3RvcnlSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEnMKClJlbmFtZUZpbGUSJy5pbm5rZWVwZXIuaG9zdGluZy52MS5SZW5hbWVGaWxlUmVxdWVzdBooLmlubmtlZXBlci5ob3N0aW5nLnYxLlJlbmFtZUZpbGVSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEnMKCkRlbGV0ZUZpbGUSJy5pbm5rZWVwZXIuaG9zdGluZy52MS5EZWxldGVGaWxlUmVxdWVzdBooLmlubmtlZXBlci5ob3N0aW5nLnYxLkRlbGV0ZUZpbGVSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEn8KDkNoYW5nZUZpbGVNb2RlEisuaW5ua2VlcGVyLmhvc3RpbmcudjEuQ2hhbmdlRmlsZU1vZGVSZXF1ZXN0GiwuaW5ua2VlcGVyLmhvc3RpbmcudjEuQ2hhbmdlRmlsZU1vZGVSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEnYKC1N0YXJ0VXBsb2FkEiguaW5ua2VlcGVyLmhvc3RpbmcudjEuU3RhcnRVcGxvYWRSZXF1ZXN0GikuaW5ua2VlcGVyLmhvc3RpbmcudjEuU3RhcnRVcGxvYWRSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEoIBCg9TZW5kVXBsb2FkQ2h1bmsSLC5pbm5rZWVwZXIuaG9zdGluZy52MS5TZW5kVXBsb2FkQ2h1bmtSZXF1ZXN0Gi0uaW5ua2VlcGVyLmhvc3RpbmcudjEuU2VuZFVwbG9hZENodW5rUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRJ5CgxDYW5jZWxVcGxvYWQSKS5pbm5rZWVwZXIuaG9zdGluZy52MS5DYW5jZWxVcGxvYWRSZXF1ZXN0GiouaW5ua2VlcGVyLmhvc3RpbmcudjEuQ2FuY2VsVXBsb2FkUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRJ/Cg5VbnBhY2tJbnRvU2l0ZRIrLmlubmtlZXBlci5ob3N0aW5nLnYxLlVucGFja0ludG9TaXRlUmVxdWVzdBosLmlubmtlZXBlci5ob3N0aW5nLnYxLlVucGFja0ludG9TaXRlUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRJ/Cg1SZWFkVW5wYWNraW5nEiouaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVhZFVucGFja2luZ1JlcXVlc3QaKy5pbm5rZWVwZXIuaG9zdGluZy52MS5SZWFkVW5wYWNraW5nUmVzcG9uc2UiFZACAdLzGA5ob3N0aW5nLm1hbmFnZRJ/Cg5DcmVhdGVEb3dubG9hZBIrLmlubmtlZXBlci5ob3N0aW5nLnYxLkNyZWF0ZURvd25sb2FkUmVxdWVzdBosLmlubmtlZXBlci5ob3N0aW5nLnYxLkNyZWF0ZURvd25sb2FkUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZULhAQoYY29tLmlubmtlZXBlci5ob3N0aW5nLnYxQgpGaWxlc1Byb3RvUAFaR2dpdGh1Yi5jb20veWFjaW5lb3VhbGlkL2lubmtlZXBlci9nZW4vZ28vaW5ua2VlcGVyL2hvc3RpbmcvdjE7aG9zdGluZ3YxogIDSUhYqgIUSW5ua2VlcGVyLkhvc3RpbmcuVjHKAhRJbm5rZWVwZXJcSG9zdGluZ1xWMeICIElubmtlZXBlclxIb3N0aW5nXFYxXEdQQk1ldGFkYXRh6gIWSW5ua2VlcGVyOjpIb3N0aW5nOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options]);
 
 /**
  * FileEntry is a file, folder or link in a folder.
@@ -583,6 +583,153 @@ export const CreateDownloadResponseSchema: GenMessage<CreateDownloadResponse> = 
   messageDesc(file_innkeeper_hosting_v1_files, 22);
 
 /**
+ * @generated from message innkeeper.hosting.v1.UnpackIntoSiteRequest
+ */
+export type UnpackIntoSiteRequest = Message<"innkeeper.hosting.v1.UnpackIntoSiteRequest"> & {
+  /**
+   * @generated from field: string site_id = 1;
+   */
+  siteId: string;
+
+  /**
+   * The ZIP file, from the project's home.
+   *
+   * @generated from field: string path = 2;
+   */
+  path: string;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.UnpackIntoSiteRequest.
+ * Use `create(UnpackIntoSiteRequestSchema)` to create a new message.
+ */
+export const UnpackIntoSiteRequestSchema: GenMessage<UnpackIntoSiteRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_files, 23);
+
+/**
+ * @generated from message innkeeper.hosting.v1.UnpackIntoSiteResponse
+ */
+export type UnpackIntoSiteResponse = Message<"innkeeper.hosting.v1.UnpackIntoSiteResponse"> & {
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.UnpackIntoSiteResponse.
+ * Use `create(UnpackIntoSiteResponseSchema)` to create a new message.
+ */
+export const UnpackIntoSiteResponseSchema: GenMessage<UnpackIntoSiteResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_files, 24);
+
+/**
+ * @generated from message innkeeper.hosting.v1.ReadUnpackingRequest
+ */
+export type ReadUnpackingRequest = Message<"innkeeper.hosting.v1.ReadUnpackingRequest"> & {
+  /**
+   * @generated from field: string site_id = 1;
+   */
+  siteId: string;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.ReadUnpackingRequest.
+ * Use `create(ReadUnpackingRequestSchema)` to create a new message.
+ */
+export const ReadUnpackingRequestSchema: GenMessage<ReadUnpackingRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_files, 25);
+
+/**
+ * @generated from message innkeeper.hosting.v1.ReadUnpackingResponse
+ */
+export type ReadUnpackingResponse = Message<"innkeeper.hosting.v1.ReadUnpackingResponse"> & {
+  /**
+   * Not set if there was none, or if the server has forgotten it.
+   *
+   * @generated from field: innkeeper.hosting.v1.Unpacking unpacking = 1;
+   */
+  unpacking?: Unpacking | undefined;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.ReadUnpackingResponse.
+ * Use `create(ReadUnpackingResponseSchema)` to create a new message.
+ */
+export const ReadUnpackingResponseSchema: GenMessage<ReadUnpackingResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_files, 26);
+
+/**
+ * Unpacking is how far a ZIP file is on its way into a site.
+ *
+ * @generated from message innkeeper.hosting.v1.Unpacking
+ */
+export type Unpacking = Message<"innkeeper.hosting.v1.Unpacking"> & {
+  /**
+   * @generated from field: innkeeper.hosting.v1.UnpackingState state = 1;
+   */
+  state: UnpackingState;
+
+  /**
+   * How many files and bytes are there, and how many there will be; 0 until that is known.
+   *
+   * @generated from field: uint32 files = 2;
+   */
+  files: number;
+
+  /**
+   * @generated from field: uint32 all_files = 3;
+   */
+  allFiles: number;
+
+  /**
+   * @generated from field: uint64 bytes = 4;
+   */
+  bytes: bigint;
+
+  /**
+   * @generated from field: uint64 all_bytes = 5;
+   */
+  allBytes: bigint;
+
+  /**
+   * Why it failed, as a sentence.
+   *
+   * @generated from field: string problem = 6;
+   */
+  problem: string;
+
+  /**
+   * The page that visitors get first, such as index.html; empty if there is none.
+   *
+   * @generated from field: string first_page = 7;
+   */
+  firstPage: string;
+
+  /**
+   * What was left out, by its name in the file: the first 20, and how many in all.
+   *
+   * @generated from field: repeated string left_out = 8;
+   */
+  leftOut: string[];
+
+  /**
+   * @generated from field: uint32 left_out_count = 9;
+   */
+  leftOutCount: number;
+
+  /**
+   * What lies beside the folder that visitors see, by name: at most 20.
+   *
+   * @generated from field: repeated string beside = 10;
+   */
+  beside: string[];
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.Unpacking.
+ * Use `create(UnpackingSchema)` to create a new message.
+ */
+export const UnpackingSchema: GenMessage<Unpacking> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_files, 27);
+
+/**
  * FileType is what an entry is.
  *
  * @generated from enum innkeeper.hosting.v1.FileType
@@ -621,6 +768,39 @@ export enum FileType {
  */
 export const FileTypeSchema: GenEnum<FileType> = /*@__PURE__*/
   enumDesc(file_innkeeper_hosting_v1_files, 0);
+
+/**
+ * @generated from enum innkeeper.hosting.v1.UnpackingState
+ */
+export enum UnpackingState {
+  /**
+   * @generated from enum value: UNPACKING_STATE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: UNPACKING_STATE_RUNNING = 1;
+   */
+  RUNNING = 1,
+
+  /**
+   * @generated from enum value: UNPACKING_STATE_DONE = 2;
+   */
+  DONE = 2,
+
+  /**
+   * Nothing of it is in the site.
+   *
+   * @generated from enum value: UNPACKING_STATE_FAILED = 3;
+   */
+  FAILED = 3,
+}
+
+/**
+ * Describes the enum innkeeper.hosting.v1.UnpackingState.
+ */
+export const UnpackingStateSchema: GenEnum<UnpackingState> = /*@__PURE__*/
+  enumDesc(file_innkeeper_hosting_v1_files, 1);
 
 /**
  * FileService works on a project's files, as the project's user in its
@@ -737,6 +917,28 @@ export const FileService: GenService<{
     methodKind: "unary";
     input: typeof CancelUploadRequestSchema;
     output: typeof CancelUploadResponseSchema;
+  },
+  /**
+   * UnpackIntoSite puts what is in a ZIP file of the project's into a new site, and deletes
+   * the file (ADR-0081). The site has nothing yet but the page that says that it is ready. It
+   * goes on by itself: ReadUnpacking says how far it is.
+   *
+   * @generated from rpc innkeeper.hosting.v1.FileService.UnpackIntoSite
+   */
+  unpackIntoSite: {
+    methodKind: "unary";
+    input: typeof UnpackIntoSiteRequestSchema;
+    output: typeof UnpackIntoSiteResponseSchema;
+  },
+  /**
+   * ReadUnpacking says how the last one of a site does.
+   *
+   * @generated from rpc innkeeper.hosting.v1.FileService.ReadUnpacking
+   */
+  readUnpacking: {
+    methodKind: "unary";
+    input: typeof ReadUnpackingRequestSchema;
+    output: typeof ReadUnpackingResponseSchema;
   },
   /**
    * CreateDownload returns a link that downloads a file of up to 4 GiB: once,

@@ -19028,6 +19028,10 @@
       "type": "string",
       "description": "One of WordPressChoices.languages; empty for English."
      },
+     "shop": {
+      "type": "boolean",
+      "description": "With WooCommerce in it, active: a shop."
+     },
      "title": {
       "type": "string",
       "description": "The site's title."

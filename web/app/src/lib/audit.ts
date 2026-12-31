@@ -224,6 +224,7 @@ const actions: Record<string, string> = {
   "hosting.site_sign_ins_limited": "Limit on sign-ins to a site's WordPress changed",
   "hosting.locked_site_opened": "Closed site opened in a browser",
   "hosting.app_installed": "App installed into a site",
+  "hosting.site_filled": "Files put into a new site",
   "hosting.app_install_retried": "App's installation tried again",
   "hosting.wordpress_signed_in": "Signed in to WordPress",
   "hosting.wordpress_updated": "WordPress updated",

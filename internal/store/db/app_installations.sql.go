@@ -55,7 +55,7 @@ func (q *Queries) DatabaseNameTaken(ctx context.Context, arg DatabaseNameTakenPa
 const finishAppInstallation = `-- name: FinishAppInstallation :one
 UPDATE app_installations SET finished_at = $1::timestamptz, updated_at = $1, generation = generation + 1, password_sealed = NULL
 WHERE id = $2 AND finished_at IS NULL AND removed_at IS NULL
-RETURNING id, account_id, site_id, database_id, database_user_id, catalog_app, title, language, admin_user, admin_email, password_sealed, generation, created_by, created_at, updated_at, finished_at, removed_at, deleted_at, queue_worker, scheduler
+RETURNING id, account_id, site_id, database_id, database_user_id, catalog_app, title, language, admin_user, admin_email, password_sealed, generation, created_by, created_at, updated_at, finished_at, removed_at, deleted_at, queue_worker, scheduler, shop
 `
 
 type FinishAppInstallationParams struct {
@@ -88,6 +88,7 @@ func (q *Queries) FinishAppInstallation(ctx context.Context, arg FinishAppInstal
 		&i.DeletedAt,
 		&i.QueueWorker,
 		&i.Scheduler,
+		&i.Shop,
 	)
 	return i, err
 }
@@ -103,7 +104,7 @@ func (q *Queries) ForgetLaravelProcesses(ctx context.Context, id uuid.UUID) erro
 }
 
 const getAppInstallation = `-- name: GetAppInstallation :one
-SELECT i.id, i.account_id, i.site_id, i.database_id, i.database_user_id, i.catalog_app, i.title, i.language, i.admin_user, i.admin_email, i.password_sealed, i.generation, i.created_by, i.created_at, i.updated_at, i.finished_at, i.removed_at, i.deleted_at, i.queue_worker, i.scheduler, a.name AS account_name, a.uid, a.node_id, s.name AS site_name, s.php_version,
+SELECT i.id, i.account_id, i.site_id, i.database_id, i.database_user_id, i.catalog_app, i.title, i.language, i.admin_user, i.admin_email, i.password_sealed, i.generation, i.created_by, i.created_at, i.updated_at, i.finished_at, i.removed_at, i.deleted_at, i.queue_worker, i.scheduler, i.shop, a.name AS account_name, a.uid, a.node_id, s.name AS site_name, s.php_version,
     d.name AS database_name, u.name AS database_user_name
 FROM app_installations i
 JOIN hosting_accounts a ON a.id = i.account_id
@@ -134,6 +135,7 @@ type GetAppInstallationRow struct {
 	DeletedAt        *time.Time
 	QueueWorker      bool
 	Scheduler        bool
+	Shop             bool
 	AccountName      string
 	Uid              int32
 	NodeID           uuid.UUID
@@ -168,6 +170,7 @@ func (q *Queries) GetAppInstallation(ctx context.Context, id uuid.UUID) (GetAppI
 		&i.DeletedAt,
 		&i.QueueWorker,
 		&i.Scheduler,
+		&i.Shop,
 		&i.AccountName,
 		&i.Uid,
 		&i.NodeID,
@@ -182,9 +185,9 @@ func (q *Queries) GetAppInstallation(ctx context.Context, id uuid.UUID) (GetAppI
 const insertAppInstallation = `-- name: InsertAppInstallation :exec
 
 INSERT INTO app_installations (id, account_id, site_id, database_id, database_user_id, catalog_app,
-    title, language, admin_user, admin_email, queue_worker, scheduler, password_sealed, created_by, created_at, updated_at)
+    title, language, admin_user, admin_email, queue_worker, scheduler, shop, password_sealed, created_by, created_at, updated_at)
 VALUES ($1, $2, $3, $4, $5, $6,
-    $7, $8, $9, $10, $11, $12, $13, $14, $15, $15)
+    $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $16)
 `
 
 type InsertAppInstallationParams struct {
@@ -200,6 +203,7 @@ type InsertAppInstallationParams struct {
 	AdminEmail     string
 	QueueWorker    bool
 	Scheduler      bool
+	Shop           bool
 	PasswordSealed []byte
 	CreatedBy      *uuid.UUID
 	Now            time.Time
@@ -221,6 +225,7 @@ func (q *Queries) InsertAppInstallation(ctx context.Context, arg InsertAppInstal
 		arg.AdminEmail,
 		arg.QueueWorker,
 		arg.Scheduler,
+		arg.Shop,
 		arg.PasswordSealed,
 		arg.CreatedBy,
 		arg.Now,
@@ -229,7 +234,7 @@ func (q *Queries) InsertAppInstallation(ctx context.Context, arg InsertAppInstal
 }
 
 const listOpenAppInstallations = `-- name: ListOpenAppInstallations :many
-SELECT i.id, i.site_id, i.catalog_app, i.generation, i.created_at,
+SELECT i.id, i.site_id, i.catalog_app, i.shop, i.generation, i.created_at,
     COALESCE(o.observed_generation, 0)::bigint AS observed_generation,
     COALESCE(o.state, '')::text AS state,
     COALESCE(o.reason, '')::text AS reason,
@@ -244,6 +249,7 @@ type ListOpenAppInstallationsRow struct {
 	ID                 uuid.UUID
 	SiteID             uuid.UUID
 	CatalogApp         string
+	Shop               bool
 	Generation         int64
 	CreatedAt          time.Time
 	ObservedGeneration int64
@@ -267,6 +273,7 @@ func (q *Queries) ListOpenAppInstallations(ctx context.Context, siteIds []uuid.U
 			&i.ID,
 			&i.SiteID,
 			&i.CatalogApp,
+			&i.Shop,
 			&i.Generation,
 			&i.CreatedAt,
 			&i.ObservedGeneration,
@@ -300,7 +307,7 @@ func (q *Queries) MarkAppInstallationDeleted(ctx context.Context, arg MarkAppIns
 }
 
 const openAppInstallationOfSite = `-- name: OpenAppInstallationOfSite :one
-SELECT id, account_id, site_id, database_id, database_user_id, catalog_app, title, language, admin_user, admin_email, password_sealed, generation, created_by, created_at, updated_at, finished_at, removed_at, deleted_at, queue_worker, scheduler FROM app_installations WHERE site_id = $1 AND finished_at IS NULL AND removed_at IS NULL FOR UPDATE
+SELECT id, account_id, site_id, database_id, database_user_id, catalog_app, title, language, admin_user, admin_email, password_sealed, generation, created_by, created_at, updated_at, finished_at, removed_at, deleted_at, queue_worker, scheduler, shop FROM app_installations WHERE site_id = $1 AND finished_at IS NULL AND removed_at IS NULL FOR UPDATE
 `
 
 // The installation of a site that goes on or failed.
@@ -328,6 +335,7 @@ func (q *Queries) OpenAppInstallationOfSite(ctx context.Context, siteID uuid.UUI
 		&i.DeletedAt,
 		&i.QueueWorker,
 		&i.Scheduler,
+		&i.Shop,
 	)
 	return i, err
 }

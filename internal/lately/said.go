@@ -131,6 +131,7 @@ var sayings = map[string]saying{
 		return said{what: "signed in to WordPress of " + d["name"], brief: "signed in to WordPress"}
 	}},
 	audit.ActionWordPressUpdated: {kind: sites, tell: updatedWordPress},
+	audit.ActionSiteFilled:       {kind: sites, tell: named("put files of their own into", "name")},
 	audit.ActionWordPressUndone: {kind: sites, tell: func(d details) said {
 		return said{what: "put WordPress of " + d["name"] + " back to before its last change", brief: "undid an update"}
 	}},

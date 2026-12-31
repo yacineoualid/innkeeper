@@ -179,6 +179,7 @@ type AppInstallation struct {
 	DeletedAt      *time.Time
 	QueueWorker    bool
 	Scheduler      bool
+	Shop           bool
 }
 
 type AuditEvent struct {

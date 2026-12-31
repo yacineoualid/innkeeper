@@ -110,7 +110,7 @@ func TestFileServiceRules(t *testing.T) {
 	methods := hostingv1.File_innkeeper_hosting_v1_files_proto.Services().ByName("FileService").Methods()
 	names := []string{
 		"ListFiles", "ReadFile", "WriteFile", "MakeDirectory", "RenameFile", "DeleteFile", "ChangeFileMode",
-		"StartUpload", "SendUploadChunk", "CancelUpload", "CreateDownload",
+		"StartUpload", "SendUploadChunk", "CancelUpload", "UnpackIntoSite", "ReadUnpacking", "CreateDownload",
 	}
 	if methods.Len() != len(names) {
 		t.Errorf("FileService has %d methods, the test knows %d", methods.Len(), len(names))

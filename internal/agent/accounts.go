@@ -104,6 +104,8 @@ type accounts struct {
 	// files its file manager's work (decision 6).
 	terminals *terminals
 	files     *files
+	// unpacks fill new sites from ZIP files (ADR-0081).
+	unpacks *unpacks
 	// removeContainers removes what is left of an account's containers,
 	// once nothing of it runs (ADR-0026); nil for nothing.
 	removeContainers func(ctx context.Context, name string, uid uint32) error
@@ -185,6 +187,9 @@ func (a *accounts) useDesired(objects func(kind string) []*agentv1.DesiredObject
 	if a.files != nil {
 		a.files.objects = objects
 	}
+	if a.unpacks != nil {
+		a.unpacks.objects = objects
+	}
 	if a.backups != nil {
 		a.backups.objects = objects
 	}
@@ -243,6 +248,11 @@ func (a *accounts) answer(ctx context.Context, req *agentv1.AgentRequest) (*agen
 	}
 	if fr := req.GetFile(); fr != nil && a.files != nil {
 		return a.files.answer(ctx, req, fr), true
+	}
+	if a.unpacks != nil {
+		if resp, ok := a.unpacks.answer(req); ok { //nolint:contextcheck // unpacking outlives the request
+			return resp, true
+		}
 	}
 	if a.checks != nil {
 		if resp, ok := a.checks.answer(ctx, req); ok {
@@ -314,6 +324,7 @@ func newAccounts() *accounts {
 		apart:     newApart(),
 		terminals: newTerminals(systemdManager{root: "/"}, slog.Default()),
 		files:     newFiles(systemdManager{root: "/"}, slog.Default()),
+		unpacks:   newUnpacks(systemdManager{root: "/"}, slog.Default()),
 		removeContainers: func(ctx context.Context, name string, uid uint32) error {
 			return removeStorage(ctx, newPodmanHost(), name, uid)
 		},

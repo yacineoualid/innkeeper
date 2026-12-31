@@ -165,6 +165,8 @@ type Service struct {
 	led ledNames
 	// claims bounds how many domains a customer has looked up.
 	claims *auth.Limiter
+	// looks bounds how many domains somebody looks at before they make a site.
+	looks *auth.Limiter
 	// newFetch wakes who follows the mail that is fetched from other servers.
 	newFetch chan struct{}
 	// newZone wakes who looks where the zones' domains lead.
@@ -193,6 +195,7 @@ func New(st *store.Store, nodeSvc *nodes.Service, events Publisher, cfg Config, 
 		store: st, nodes: nodeSvc, events: events, cfg: cfg, log: log, terms: newTerminalSessions(), tunnels: nodeTunnels(nodeSvc),
 		ask: nodeSvc.Ask, uploads: newUploads(), finds: make(chan struct{}, findsAtOnce), newZone: make(chan struct{}, 1), newFetch: make(chan struct{}, 1),
 		claims: auth.NewLimiter(40, time.Minute, cfg.Now),
+		looks:  auth.NewLimiter(60, time.Minute, cfg.Now),
 	}
 	if s.cfg.Domains == nil {
 		s.cfg.Domains = &zone.Lookup{Allow: s.mayAskAt}

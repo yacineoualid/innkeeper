@@ -120,6 +120,7 @@ $file .= <<<'END'
 $table_prefix = 'wp_';
 
 define( 'WP_DEBUG', false );
+@SHOP@
 
 /* That's all, stop editing! Happy publishing. */
 
@@ -131,6 +132,9 @@ require_once ABSPATH . 'wp-settings.php';
 
 END;
 umask(077);
+// WooCommerce asks for this much. WordPress gives itself 40 MB.
+$shop = getenv('WP_SHOP') === '1' ? "define( 'WP_MEMORY_LIMIT', '256M' );\n" : '';
+$file = str_replace("@SHOP@\n", $shop, $file);
 if (file_put_contents('wp-config.php', $file) !== strlen($file)) {
 	fwrite(STDERR, "wp-config.php cannot be written.\n");
 	exit(1);
@@ -142,10 +146,32 @@ PHP
 wp core install --url="$WP_URL" --title="$WP_TITLE" --admin_user="$WP_ADMIN_USER" \
 	--admin_email="$WP_ADMIN_EMAIL" --locale="$WP_LANGUAGE" --skip-email \
 	--exec="define( 'WPLANG', getenv( 'WP_LANGUAGE' ) );" >/dev/null
+if [[ ${WP_SHOP:-} == 1 ]]; then
+	echo "Adding WooCommerce."
+	tries wp plugin install woocommerce --quiet
+	wp plugin verify-checksums woocommerce --quiet
+fi
 if [[ $WP_LANGUAGE != en_US ]]; then
 	# Those of its themes and plugins. It works without them.
 	wp language theme install --all "$WP_LANGUAGE" >/dev/null || true
 	wp language plugin install --all "$WP_LANGUAGE" >/dev/null || true
+fi
+if [[ ${WP_SHOP:-} == 1 ]]; then
+	# It makes its pages now, such as the one with all goods, in the language that it finds. The first time, it asks
+	# for a table before it makes that, and complains: only if it fails, somebody has to read what it said.
+	if ! wp plugin activate woocommerce --quiet 2>/tmp/woocommerce.log; then
+		tail -n 3 /tmp/woocommerce.log >&2
+		exit 1
+	fi
+	# Whoever comes to a shop wants its goods. Until its owner opens the shop, WooCommerce tells visitors there that it
+	# is not open yet.
+	goods=$(wp option get woocommerce_shop_page_id)
+	[[ $goods =~ ^[1-9][0-9]*$ ]] || {
+		echo "WooCommerce has not made the shop's pages." >&2
+		exit 1
+	}
+	wp option update page_on_front "$goods" --quiet
+	wp option update show_on_front page --quiet
 fi
 
 # Addresses such as /about/ and not /?p=2, as most sites have them.

@@ -61,6 +61,17 @@ service FileService {
   rpc CancelUpload(CancelUploadRequest) returns (CancelUploadResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
   }
+  // UnpackIntoSite puts what is in a ZIP file of the project's into a new site, and deletes
+  // the file (ADR-0081). The site has nothing yet but the page that says that it is ready. It
+  // goes on by itself: ReadUnpacking says how far it is.
+  rpc UnpackIntoSite(UnpackIntoSiteRequest) returns (UnpackIntoSiteResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // ReadUnpacking says how the last one of a site does.
+  rpc ReadUnpacking(ReadUnpackingRequest) returns (ReadUnpackingResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
   // CreateDownload returns a link that downloads a file of up to 4 GiB: once,
   // within a minute, and only in the session that asked for it. The link is
   // a plain GET outside /rpc/, as browsers save files from navigations
@@ -211,4 +222,48 @@ message CreateDownloadResponse {
   // session.
   string url = 1;
   google.protobuf.Timestamp expires_at = 2;
+}
+
+message UnpackIntoSiteRequest {
+  string site_id = 1 [(innkeeper.options.v1.names) = NAMES_SITE];
+  // The ZIP file, from the project's home.
+  string path = 2;
+}
+
+message UnpackIntoSiteResponse {}
+
+message ReadUnpackingRequest {
+  string site_id = 1 [(innkeeper.options.v1.names) = NAMES_SITE];
+}
+
+message ReadUnpackingResponse {
+  // Not set if there was none, or if the server has forgotten it.
+  Unpacking unpacking = 1;
+}
+
+enum UnpackingState {
+  UNPACKING_STATE_UNSPECIFIED = 0;
+  UNPACKING_STATE_RUNNING = 1;
+  UNPACKING_STATE_DONE = 2;
+  // Nothing of it is in the site.
+  UNPACKING_STATE_FAILED = 3;
+}
+
+// Unpacking is how far a ZIP file is on its way into a site.
+message Unpacking {
+  UnpackingState state = 1;
+  // How many files and bytes are there, and how many there will be; 0 until that is known.
+  uint32 files = 2;
+  uint32 all_files = 3;
+  uint64 bytes = 4;
+  uint64 all_bytes = 5;
+  // Why it failed, as a sentence.
+  string problem = 6;
+  // The page that visitors get first, such as index.html; empty if there is none.
+  string first_page = 7;
+  // What was left out, by its name in the file: the first 20, and how many in all.
+  repeated string left_out = 8;
+  uint32 left_out_count = 9;
+  // What lies beside the folder that visitors see, by name: at most 20.
+  repeated string beside = 10;
 }

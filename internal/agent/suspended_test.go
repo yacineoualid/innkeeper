@@ -189,6 +189,7 @@ func TestSuspendedRequests(t *testing.T) {
 		{Body: &agentv1.AgentRequest_BuildProcess{BuildProcess: &agentv1.BuildProcessRequest{Account: "alice"}}},
 		{Body: &agentv1.AgentRequest_RestartContainerApp{RestartContainerApp: &agentv1.RestartContainerAppRequest{Account: "alice"}}},
 		{Body: &agentv1.AgentRequest_StartWordpressJob{StartWordpressJob: &agentv1.StartWordPressJobRequest{Account: "alice"}}},
+		{Body: &agentv1.AgentRequest_StartUnpack{StartUnpack: &agentv1.StartUnpackRequest{Account: "alice"}}},
 		{Body: &agentv1.AgentRequest_OpenMailbox{OpenMailbox: &agentv1.OpenMailboxRequest{Account: "alice"}}},
 	} {
 		if !refused(req) {

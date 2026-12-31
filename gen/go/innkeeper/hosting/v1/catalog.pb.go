@@ -574,8 +574,10 @@ type WordPressSettings struct {
 	Language string `protobuf:"bytes,2,opt,name=language,proto3" json:"language,omitempty"`
 	// The user name of its first administrator: 3 to 60 lowercase letters,
 	// digits, dots, hyphens and underscores.
-	AdminUser     string `protobuf:"bytes,3,opt,name=admin_user,json=adminUser,proto3" json:"admin_user,omitempty"`
-	AdminEmail    string `protobuf:"bytes,4,opt,name=admin_email,json=adminEmail,proto3" json:"admin_email,omitempty"`
+	AdminUser  string `protobuf:"bytes,3,opt,name=admin_user,json=adminUser,proto3" json:"admin_user,omitempty"`
+	AdminEmail string `protobuf:"bytes,4,opt,name=admin_email,json=adminEmail,proto3" json:"admin_email,omitempty"`
+	// With WooCommerce in it, active: a shop (ADR-0081).
+	Shop          bool `protobuf:"varint,5,opt,name=shop,proto3" json:"shop,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -636,6 +638,13 @@ func (x *WordPressSettings) GetAdminEmail() string {
 		return x.AdminEmail
 	}
 	return ""
+}
+
+func (x *WordPressSettings) GetShop() bool {
+	if x != nil {
+		return x.Shop
+	}
+	return false
 }
 
 // LaravelSettings is what a new Laravel app is made with. Both are ordinary
@@ -978,14 +987,15 @@ const file_innkeeper_hosting_v1_catalog_proto_rawDesc = "" +
 	"\x06domain\x18\x04 \x01(\tR\x06domain\x12\x17\n" +
 	"\aadd_www\x18\x05 \x01(\bR\x06addWww\x12E\n" +
 	"\twordpress\x18\x06 \x01(\v2'.innkeeper.hosting.v1.WordPressSettingsR\twordpress\x12?\n" +
-	"\alaravel\x18\a \x01(\v2%.innkeeper.hosting.v1.LaravelSettingsR\alaravel\"\x85\x01\n" +
+	"\alaravel\x18\a \x01(\v2%.innkeeper.hosting.v1.LaravelSettingsR\alaravel\"\x99\x01\n" +
 	"\x11WordPressSettings\x12\x14\n" +
 	"\x05title\x18\x01 \x01(\tR\x05title\x12\x1a\n" +
 	"\blanguage\x18\x02 \x01(\tR\blanguage\x12\x1d\n" +
 	"\n" +
 	"admin_user\x18\x03 \x01(\tR\tadminUser\x12\x1f\n" +
 	"\vadmin_email\x18\x04 \x01(\tR\n" +
-	"adminEmail\"R\n" +
+	"adminEmail\x12\x12\n" +
+	"\x04shop\x18\x05 \x01(\bR\x04shop\"R\n" +
 	"\x0fLaravelSettings\x12!\n" +
 	"\fqueue_worker\x18\x01 \x01(\bR\vqueueWorker\x12\x1c\n" +
 	"\tscheduler\x18\x02 \x01(\bR\tscheduler\"\x81\x01\n" +
