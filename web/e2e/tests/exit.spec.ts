@@ -4,7 +4,7 @@ import { execSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import { firstAdministrator, wizard } from "../lib/newcomer.ts";
-import { card, entry, openSection, paste, works } from "../lib/panel.ts";
+import { addSite, card, entry, newSite, openSection, paste, siteIsUp } from "../lib/panel.ts";
 import { addVirtualAuthenticator } from "../lib/passkey.ts";
 import { settings } from "../lib/settings.ts";
 
@@ -311,20 +311,13 @@ async function newProject(page: Page) {
 
 /** Installs an app from the catalogue, and waits until it is there. */
 async function fromCatalogue(page: Page, app: string, name: string) {
-  await openSection(page, "Apps");
-  const catalogue = card(page, "App catalogue");
-  const hide = catalogue.getByRole("button", { name: "Hide" });
-  if ((await hide.count()) > 0) await hide.click();
-  await catalogue.getByRole("button", { name: `Install ${app}` }).click();
-  const form = catalogue.getByRole("form", { name: `Install ${app}` });
-  await form.getByLabel("Name", { exact: true }).fill(name);
-  await form.getByLabel("Domain", { exact: true }).fill(domainOf(name));
-  const title = form.getByLabel("Title", { exact: true });
-  if ((await title.count()) > 0) await title.fill("Ada's shop");
-  await form.getByRole("button", { name: `Install ${app}` }).click();
-  const installed = catalogue.getByText(new RegExp(`^${app} is installed, at`));
-  await expect(installed).toBeVisible({ timeout: 15 * 60_000 });
-  found = (await installed.getByRole("link").getAttribute("href")) ?? "";
+  await addSite(page, {
+    kind: app,
+    name,
+    domain: domainOf(name),
+    title: app === "WordPress" ? "Ada's shop" : undefined,
+  });
+  found = await siteIsUp(page, 15 * 60_000);
 }
 
 /** The address of the site that was made last. */
@@ -412,27 +405,18 @@ async function newContainerApp(page: Page, name: string) {
 
 /** Makes a site that leads to an app of the project. */
 async function appSite(page: Page, name: string, app: RegExp) {
-  await openSection(page, "Sites");
-  const form = page.getByRole("form", { name: "New site" });
-  await form.getByLabel("Site name").fill(name);
   const domain = domainOf(name);
-  if (domain) {
-    await form.getByLabel("Domain", { exact: true }).fill(domain);
-    await form.getByLabel("Also www., redirecting to the domain").uncheck();
-  }
-  await form
-    .locator("label")
-    .filter({ has: page.getByRole("radio", { name: "An app", exact: true }) })
-    .click();
-  const select = form.getByLabel("App", { exact: true });
+  const form = await newSite(page, {
+    kind: "An app that runs here",
+    name,
+    domain,
+    www: domain ? false : undefined,
+  });
+  const select = form.getByLabel("Which one answers");
   const option = (await select.locator("option").allTextContents()).find((o) => app.test(o)) ?? "";
   await select.selectOption({ label: option });
-  await form.getByRole("button", { name: "Create site" }).click();
-  const site = entry(page, "Sites", name);
-  await expect(site.getByText(works)).toBeVisible({ timeout: 90_000 });
-  found = domain
-    ? `https://${domain}/`
-    : ((await site.getByRole("link", { name: /\.sslip\.io$/ }).getAttribute("href")) ?? "");
+  await form.locator('button[type="submit"]').click();
+  found = await siteIsUp(page, 3 * 60_000);
 }
 
 /** The nightly backup is on; one by hand shows that it will work. */

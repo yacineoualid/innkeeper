@@ -98,7 +98,8 @@ export async function openSite(page: Page, name: string, about?: keyof typeof si
     .getByRole("heading", { name, exact: true })
     .getByRole("link")
     .click();
-  await expect(title).toHaveText(name);
+  // While it is made, its page says how far it is.
+  await expect(title).toHaveText(new RegExp(`^${name}( .*)?$`, "i"));
   if (!about) return;
   const by = sitePages[about];
   await (by
@@ -118,7 +119,78 @@ export async function removeSite(page: Page, name: string) {
     .getByRole("dialog")
     .getByRole("button", { name: `Remove ${name}` })
     .click();
-  await expect(page.getByRole("form", { name: "New site" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Add a site" })).toBeVisible();
+}
+
+/** What somebody enters for a new site. What is not here, the page works out. */
+export interface NewSite {
+  /** The name of a choice, such as "A shop" or "Ghost": files of one's own without one. */
+  kind?: string;
+  name?: string;
+  /** Without one, that is decided later. */
+  domain?: string;
+  /** Also www., if not as the page has it. */
+  www?: boolean;
+  /** The version of PHP, or "" for plain pages without it. */
+  php?: string;
+  /** The app of the project that answers, by its label. */
+  app?: string;
+  title?: string;
+  /** By its name, such as "Français". */
+  language?: string;
+}
+
+/** Fills the page on which a site is added, and returns its form. The project's page is open. */
+export async function newSite(page: Page, site: NewSite): Promise<Locator> {
+  await openSection(page, "Sites");
+  await page.getByRole("link", { name: "Add a site" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Add a site");
+  const form = page.getByRole("form", { name: "New site" });
+  await form
+    .locator("label")
+    .filter({
+      has: page.getByRole("radio", { name: site.kind ?? "Files of my own", exact: true }),
+    })
+    .click();
+  if (site.app) {
+    await form.getByLabel("Which one answers").selectOption({ label: site.app });
+  }
+  const elsewhere = form.getByRole("button", { name: "Use a domain that I have elsewhere" });
+  if (site.domain) {
+    if (await elsewhere.isVisible()) await elsewhere.click();
+    await form.getByLabel("Your domain").fill(site.domain);
+    await expect(form.getByText("We look…")).toHaveCount(0);
+    await expect(form.getByRole("status")).not.toBeEmpty();
+  } else {
+    await form.getByRole("button", { name: "Decide later" }).click();
+  }
+  await form.getByRole("button", { name: /^More/ }).click();
+  if (site.php !== undefined) {
+    await form
+      .getByLabel("PHP version")
+      .selectOption(site.php === "" ? { label: "Plain pages, without PHP" } : site.php);
+  }
+  if (site.name) await form.getByLabel("Site name").fill(site.name);
+  if (site.title) await form.getByLabel("Title", { exact: true }).fill(site.title);
+  if (site.language) await form.getByLabel("Language").selectOption({ label: site.language });
+  if (site.www !== undefined) {
+    await form.getByRole("checkbox", { name: /^Also www\./ }).setChecked(site.www);
+  }
+  return form;
+}
+
+/** Makes a site. Its own page is open then, and shows how that goes. */
+export async function addSite(page: Page, site: NewSite) {
+  const form = await newSite(page, site);
+  await form.locator('button[type="submit"]').click();
+  await expect(page).toHaveURL(/\/sites\/[a-z0-9-]+$/, { timeout: 30_000 });
+}
+
+/** Waits until a site is made, on the page that shows it, and returns its address. */
+export async function siteIsUp(page: Page, timeout: number): Promise<string> {
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/ is up$/, { timeout });
+  const look = page.getByRole("link", { name: "Look at it", exact: true });
+  return (await look.getAttribute("href")) ?? "";
 }
 
 /** Opens the page about what the open project may use, and what it does. */

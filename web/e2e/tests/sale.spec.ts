@@ -10,6 +10,7 @@ import { type Browser, expect, type Locator, type Page, test } from "@playwright
 import { expectAccessible } from "../lib/accessible.ts";
 import { accept, confirmed, firstAdministrator, wizard } from "../lib/newcomer.ts";
 import {
+  addSite,
   card,
   entry,
   goToOnlyProject,
@@ -522,12 +523,7 @@ test("somebody buys a plan for resellers, and has customers under a name of thei
     systemCheck("dns-lead", ...theirs, name, ...studio.names);
     await guest.getByRole("button", { name: "All domains" }).click();
   }
-  await openSection(guest, "Sites");
-  const form = guest.getByRole("form", { name: "New site" });
-  await form.getByLabel("Site name").fill("coffee");
-  await form.getByLabel("Domain", { exact: true }).fill(site);
-  await form.getByText("PHP", { exact: true }).click();
-  await form.getByRole("button", { name: "Create site" }).click();
+  await addSite(guest, { name: "coffee", domain: site });
   await openSite(guest, "coffee", "Address");
   await expect(guest.getByRole("list", { name: "Domains of coffee" })).toContainText(site);
   systemCheck("reseller-site", ...theirs, site);

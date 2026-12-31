@@ -5,7 +5,7 @@ import { appendFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import { call, counted } from "../lib/api.ts";
 import { accept, confirmed, firstAdministrator, wizard } from "../lib/newcomer.ts";
-import { card, openedProject, openSection } from "../lib/panel.ts";
+import { addSite, card, openedProject, openSection } from "../lib/panel.ts";
 import { addVirtualAuthenticator } from "../lib/passkey.ts";
 import { settings } from "../lib/settings.ts";
 import { canCheckSystem, systemCheck, systemCheckFor } from "../lib/system.ts";
@@ -118,20 +118,20 @@ test("a new server has a customer, with a site and mail on their domain", async 
   }).toPass({ timeout: 60_000 });
   done("Their project, and the DNS of their domain");
 
-  await openSection(own, "Apps");
-  const catalogue = card(own, "App catalogue");
-  await catalogue.getByRole("button", { name: "Install WordPress" }).click();
-  const form = catalogue.getByRole("form", { name: "Install WordPress" });
-  await form.getByLabel("Name", { exact: true }).fill(customer.site);
-  await form.getByLabel("Domain", { exact: true }).fill(customer.domain);
-  await form.getByLabel("Title", { exact: true }).fill(customer.name);
-  await form.getByRole("button", { name: "Install WordPress" }).click();
-  await expect(catalogue.getByText(/^WordPress is installed, at/)).toBeVisible({
+  await addSite(own, {
+    kind: "WordPress",
+    name: customer.site,
+    domain: customer.domain,
+    title: customer.name,
+  });
+  // The domain's record still leads to the old provider, until they say so.
+  await expect(own.getByRole("heading", { level: 1 })).toHaveText(/ is ready$/, {
     timeout: 15 * 60_000,
   });
-  // The domain's record still leads to the old provider, until they say so. Its page is
-  // still open.
-  await openSection(own, "Domains");
+  await own
+    .getByRole("region", { name: "Needs you" })
+    .getByRole("link", { name: "To its records" })
+    .click();
   const records = card(own, "Records");
   await records.getByRole("button", { name: `Lead ${customer.domain} here` }).click();
   await records

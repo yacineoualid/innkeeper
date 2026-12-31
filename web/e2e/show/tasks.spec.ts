@@ -21,14 +21,10 @@ const tasks: Record<string, [Visitor, (page: Page) => Promise<unknown>]> = {
   "Put a new WordPress site online": [
     "anna",
     async (page) => {
-      await link(page, "Apps and databases").click();
-      await button(page, "Install WordPress").click();
-      const form = page.getByRole("form", { name: "Install WordPress" });
-      await form.getByLabel("Name", { exact: true }).fill("events");
-      await form.getByLabel("Domain", { exact: true }).fill("events.annas-tulips.example");
-      await form.getByLabel("Title").fill("Events");
-      await form.getByRole("button", { name: "Install WordPress" }).click();
-      await expect(form).toBeHidden();
+      await link(page, "Add a site").click();
+      await page.getByLabel("Its name, before your domain").fill("events");
+      await button(page, "Put it online").click();
+      await expect(page.getByRole("heading", { name: "Events is being made" })).toBeVisible();
     },
   ],
   "Add a mailbox": [

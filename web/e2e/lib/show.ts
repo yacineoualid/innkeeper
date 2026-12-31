@@ -18,6 +18,9 @@ export const addresses: Record<Visitor, string[]> = {
     ...[
       "",
       "/sites",
+      "/new-site",
+      "/new-site/files",
+      "/new-site/ghost",
       "/domains",
       "/email",
       "/apps",
@@ -56,7 +59,8 @@ export const addresses: Record<Visitor, string[]> = {
     "/panel/dns",
   ],
   luca: ["/panel", "/panel/projects/cafe-lumen/sites/website"],
-  miriam: ["/panel"],
+  // Her plan has room for one site, and that is there.
+  miriam: ["/panel", "/panel/projects/praxis-dr-vogt/new-site"],
   nora: ["/panel"],
   sofia: ["/panel", "/panel/projects/studio-kern/sites/chor-am-kanal"],
   jonas: [
