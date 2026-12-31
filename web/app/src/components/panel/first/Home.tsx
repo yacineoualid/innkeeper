@@ -34,7 +34,10 @@ export function HomeHead({ project }: { project: Account }) {
   const wait = waiting(useNeeds().data?.needs).length;
   const how = sites && howSites(sites.map((s) => s.is));
   const needs = wait > 0 && `${inWords(wait)} ${wait === 1 ? "thing needs" : "things need"} you.`;
-  const made = project.state === AccountState.READY;
+  const place =
+    project.state === AccountState.READY
+      ? "Your place is ready."
+      : "Your place is being made ready.";
   return (
     <PageHead
       title={
@@ -43,11 +46,7 @@ export function HomeHead({ project }: { project: Account }) {
           : greeting(me?.user?.name)
       }
     >
-      {sites?.length === 0 && !needs
-        ? made
-          ? "Your place is ready."
-          : "Your place is being made ready."
-        : [how, needs].filter(Boolean).join(" ")}
+      {[sites?.length === 0 ? place : how, needs].filter(Boolean).join(" ")}
     </PageHead>
   );
 }
