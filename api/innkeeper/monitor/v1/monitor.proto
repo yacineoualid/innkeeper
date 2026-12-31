@@ -47,6 +47,12 @@ service MonitorService {
       get: "/alerts"
     };
   }
+  // ForecastDisk says how a disk of a server has filled up in the last two weeks, when it is full if that
+  // goes on, and what can be done about it.
+  rpc ForecastDisk(ForecastDiskRequest) returns (ForecastDiskResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "nodes.read";
+  }
   // SetSiteWatched turns the checks of a site off, or on again.
   rpc SetSiteWatched(SetSiteWatchedRequest) returns (SetSiteWatchedResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
@@ -327,3 +333,42 @@ message SetSiteWatchedRequest {
 }
 
 message SetSiteWatchedResponse {}
+
+message ForecastDiskRequest {
+  string node_id = 1;
+  // Where it is mounted, such as /.
+  string path = 2;
+}
+
+message ForecastDiskResponse {
+  // One for each day that was measured, the oldest first.
+  repeated DiskDay days = 1;
+  uint64 size_bytes = 2;
+  uint64 used_bytes = 3;
+  // How much more is used each day, as a rule. 0 if it does not grow, or not as a habit.
+  uint64 bytes_each_day = 4;
+  // When it is full if it goes on like that; not set if that is more than two weeks away.
+  google.protobuf.Timestamp full_at = 5;
+  // Those on it that grew, the one that grew most first.
+  repeated GrowingProject projects = 6;
+  // What the backups of its projects take, if they go to a folder on this very disk.
+  uint64 backups_bytes = 7;
+}
+
+message DiskDay {
+  google.protobuf.Timestamp at = 1;
+  uint64 used_bytes = 2;
+}
+
+// GrowingProject is a project that has more on the disk than two weeks ago.
+message GrowingProject {
+  string account_id = 1;
+  string project = 2;
+  // Empty for the host's own.
+  string customer_id = 3;
+  string customer_name = 4;
+  uint64 used_bytes = 5;
+  // What it may have; 0 for no limit.
+  uint64 limit_bytes = 6;
+  uint64 grew_bytes = 7;
+}

@@ -37,6 +37,9 @@ const (
 	MonitorServiceListSiteTrafficProcedure = "/innkeeper.monitor.v1.MonitorService/ListSiteTraffic"
 	// MonitorServiceListAlertsProcedure is the procedure name of the MonitorService's ListAlerts RPC.
 	MonitorServiceListAlertsProcedure = "/innkeeper.monitor.v1.MonitorService/ListAlerts"
+	// MonitorServiceForecastDiskProcedure is the procedure name of the MonitorService's ForecastDisk
+	// RPC.
+	MonitorServiceForecastDiskProcedure = "/innkeeper.monitor.v1.MonitorService/ForecastDisk"
 	// MonitorServiceSetSiteWatchedProcedure is the procedure name of the MonitorService's
 	// SetSiteWatched RPC.
 	MonitorServiceSetSiteWatchedProcedure = "/innkeeper.monitor.v1.MonitorService/SetSiteWatched"
@@ -78,6 +81,14 @@ var (
 			IdempotencyLevel: connect.IdempotencyNoSideEffects,
 		}
 	})
+	monitorServiceForecastDiskSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_monitor_v1_monitor_proto.Services().ByName("MonitorService").Methods().ByName("ForecastDisk"),
+			Procedure:        MonitorServiceForecastDiskProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
 	monitorServiceSetSiteWatchedSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -108,6 +119,9 @@ type MonitorServiceClient interface {
 	// the last 7 days. Alerts about servers are left out for those who may not see
 	// servers.
 	ListAlerts(context.Context, *v1.ListAlertsRequest) (*v1.ListAlertsResponse, error)
+	// ForecastDisk says how a disk of a server has filled up in the last two weeks, when it is full if that
+	// goes on, and what can be done about it.
+	ForecastDisk(context.Context, *v1.ForecastDiskRequest) (*v1.ForecastDiskResponse, error)
 	// SetSiteWatched turns the checks of a site off, or on again.
 	SetSiteWatched(context.Context, *v1.SetSiteWatchedRequest) (*v1.SetSiteWatchedResponse, error)
 	// GetSiteTraffic returns a site's requests over some time.
@@ -133,6 +147,9 @@ type MonitorServiceHandler interface {
 	// the last 7 days. Alerts about servers are left out for those who may not see
 	// servers.
 	ListAlerts(context.Context, *v1.ListAlertsRequest) (*v1.ListAlertsResponse, error)
+	// ForecastDisk says how a disk of a server has filled up in the last two weeks, when it is full if that
+	// goes on, and what can be done about it.
+	ForecastDisk(context.Context, *v1.ForecastDiskRequest) (*v1.ForecastDiskResponse, error)
 	// SetSiteWatched turns the checks of a site off, or on again.
 	SetSiteWatched(context.Context, *v1.SetSiteWatchedRequest) (*v1.SetSiteWatchedResponse, error)
 	// GetSiteTraffic returns a site's requests over some time.
@@ -148,6 +165,7 @@ func RegisterMonitorServiceHandler(server *connect.Server, svc MonitorServiceHan
 		connect.Method{Spec: monitorServiceGetProjectMetricsSpec(), Handler: adapter.getProjectMetrics},
 		connect.Method{Spec: monitorServiceListSiteTrafficSpec(), Handler: adapter.listSiteTraffic},
 		connect.Method{Spec: monitorServiceListAlertsSpec(), Handler: adapter.listAlerts},
+		connect.Method{Spec: monitorServiceForecastDiskSpec(), Handler: adapter.forecastDisk},
 		connect.Method{Spec: monitorServiceSetSiteWatchedSpec(), Handler: adapter.setSiteWatched},
 		connect.Method{Spec: monitorServiceGetSiteTrafficSpec(), Handler: adapter.getSiteTraffic},
 	)
@@ -170,6 +188,10 @@ func (UnimplementedMonitorServiceHandler) ListSiteTraffic(context.Context, *v1.L
 
 func (UnimplementedMonitorServiceHandler) ListAlerts(context.Context, *v1.ListAlertsRequest) (*v1.ListAlertsResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.monitor.v1.MonitorService.ListAlerts is not implemented")
+}
+
+func (UnimplementedMonitorServiceHandler) ForecastDisk(context.Context, *v1.ForecastDiskRequest) (*v1.ForecastDiskResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.monitor.v1.MonitorService.ForecastDisk is not implemented")
 }
 
 func (UnimplementedMonitorServiceHandler) SetSiteWatched(context.Context, *v1.SetSiteWatchedRequest) (*v1.SetSiteWatchedResponse, error) {
@@ -211,6 +233,14 @@ func (c *monitorServiceClient) ListSiteTraffic(ctx context.Context, req *v1.List
 func (c *monitorServiceClient) ListAlerts(ctx context.Context, req *v1.ListAlertsRequest) (*v1.ListAlertsResponse, error) {
 	var res v1.ListAlertsResponse
 	if err := c.client.CallUnary(ctx, monitorServiceListAlertsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *monitorServiceClient) ForecastDisk(ctx context.Context, req *v1.ForecastDiskRequest) (*v1.ForecastDiskResponse, error) {
+	var res v1.ForecastDiskResponse
+	if err := c.client.CallUnary(ctx, monitorServiceForecastDiskSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -276,6 +306,18 @@ func (h monitorServiceHandler) listAlerts(ctx context.Context, _ connect.Spec, s
 		return err
 	}
 	res, err := h.svc.ListAlerts(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h monitorServiceHandler) forecastDisk(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ForecastDiskRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ForecastDisk(ctx, &req)
 	if err != nil {
 		return err
 	}

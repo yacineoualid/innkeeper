@@ -19,6 +19,8 @@ import (
 	backupv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/backup/v1"
 	needv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/need/v1"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/domains"
+	"github.com/yacineoualid/innkeeper/internal/monitor"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 	"github.com/yacineoualid/innkeeper/internal/store/storetest"
@@ -34,14 +36,18 @@ type harness struct {
 	jonas  uuid.UUID
 	advice []*advicev1.Advice
 	unsafe []*backupv1.BackupProblem
+	fills  []monitor.Filling
+	low    []domains.Low
 }
 
 func newHarness(t *testing.T) *harness {
 	h := &harness{T: t, st: storetest.New(t), now: time.Date(2026, 12, 30, 9, 11, 0, 0, time.UTC), node: uuid.New()}
 	h.svc = New(h.st, Config{
-		Now:     func() time.Time { return h.now },
-		Advice:  func(context.Context) ([]*advicev1.Advice, error) { return h.advice, nil },
-		Backups: func(context.Context) ([]*backupv1.BackupProblem, error) { return h.unsafe, nil },
+		Now:       func() time.Time { return h.now },
+		Advice:    func(context.Context) ([]*advicev1.Advice, error) { return h.advice, nil },
+		Backups:   func(context.Context) ([]*backupv1.BackupProblem, error) { return h.unsafe, nil },
+		FillingUp: func(context.Context) ([]monitor.Filling, error) { return h.fills, nil },
+		LowMoney:  func(context.Context) ([]domains.Low, error) { return h.low, nil },
 	}, slog.New(slog.DiscardHandler))
 	if _, err := h.st.Queries().InsertNode(t.Context(), db.InsertNodeParams{ID: h.node, Name: "fra-1", Roles: []string{"web"}, Now: h.now, CertSerial: "1", CertExpiresAt: h.now, Facts: []byte("{}")}); err != nil {
 		t.Fatal(err)

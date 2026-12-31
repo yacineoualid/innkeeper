@@ -323,6 +323,9 @@ func TestManualBackup(t *testing.T) {
 		b.GetPlace() != "/var/backups/innkeeper" || b.GetEndedAt().AsTime().Sub(b.GetStartedAt().AsTime()) != time.Minute {
 		t.Errorf("ended %v", l)
 	}
+	if took, err := Beside(t.Context(), h.st.Queries(), h.node); err != nil || took != 70 {
+		t.Errorf("beside the projects are %d bytes, %v", took, err)
+	}
 
 	// The second one uses the same password. It is incomplete, and the first
 	// is no longer in the repository.

@@ -80,6 +80,16 @@ func Where(ctx context.Context, q *db.Queries) (there, folder, sameDisk bool, er
 	return true, folder, folder && p.row != nil && p.row.SameDisk, nil
 }
 
+// Beside is what the backups of a server's projects take on the disk with the projects; 0 if they go
+// elsewhere.
+func Beside(ctx context.Context, q *db.Queries, node uuid.UUID) (int64, error) {
+	p, err := currentPlace(ctx, q)
+	if err != nil || p == nil || p.row == nil || !p.row.SameDisk || location(p.answers).Kind != placeDirectory {
+		return 0, err
+	}
+	return q.StoredOfServer(ctx, db.StoredOfServerParams{NodeID: node, PlaceID: p.row.ID})
+}
+
 // stepLeaving has the projects that leave backed up a last time, and removes
 // those for which that is done. One whose last backup failed, or lacks
 // something, stays: somebody is to look at that and choose.

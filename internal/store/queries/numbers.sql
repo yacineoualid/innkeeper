@@ -208,3 +208,17 @@ SELECT s.id, s.name, s.account_id, a.node_id
 FROM sites s
 JOIN hosting_accounts a ON a.id = s.account_id
 WHERE s.id = @id AND s.removed_at IS NULL AND a.removed_at IS NULL;
+
+-- name: ServerDiskDays :many
+-- The disks of each server in some hours, such as this one of each of the last days.
+SELECT n.id AS node_id, n.name, m.at, m.disks FROM nodes n CROSS JOIN unnest(@hours::timestamptz[]) h(at)
+JOIN server_samples m ON m.node_id = n.id AND m.minutes = 60 AND m.at = h.at
+WHERE n.removed_at IS NULL ORDER BY n.id, m.at;
+
+-- name: ProjectDiskDays :many
+-- The same for the projects of one server, or of all if node_id is NULL.
+SELECT a.id, a.name, a.node_id, a.customer_id, COALESCE(o.name, '')::text AS customer_name, a.disk_bytes, m.at, m.disk_used::bigint AS disk_used
+FROM hosting_accounts a CROSS JOIN unnest(@hours::timestamptz[]) h(at)
+JOIN project_samples m ON m.account_id = a.id AND m.minutes = 60 AND m.at = h.at AND m.disk_used IS NOT NULL
+LEFT JOIN organizations o ON o.id = a.customer_id
+WHERE a.removed_at IS NULL AND (sqlc.narg('node_id')::uuid IS NULL OR a.node_id = sqlc.narg('node_id')) ORDER BY a.id, m.at;

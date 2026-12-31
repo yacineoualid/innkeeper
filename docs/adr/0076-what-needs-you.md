@@ -42,15 +42,22 @@ The [screens](https://claude.ai/artifact/WjJAayVombpUpargW7mPmF) (private to the
 6. **It goes by itself** once it is settled, whoever did that. Nobody ticks anything off. So nothing of the list is kept: it is worked out each time from what the other parts know.
 7. **Many of a kind are one entry**, from the fourth on: *12 websites on fra-1 do not work* is one thing to look at, and not twelve. Tickets and reports are always one entry, as they are answered one after the other.
 
+### What is to come
+
+8. **Something fills up if that is its habit.** From the amount that is used at the same hour of each of the last 14 days, Innkeeper takes the middle one of the slopes between all pairs of days, over two weeks and over the last one, and of these the lower. On at least half of the days there has to be more than on the day before, and at least seven days have to be known. So one large upload or a move that brought much says nothing of tomorrow. What is full within two weeks is told, with the day. It is worked out every ten minutes at most.
+9. **A page says what helps, and for how long**: only what Innkeeper can tell or do. Backups that go to a folder on the same disk can go elsewhere. Somebody can ask the customer whose project grew most. A larger disk lasts so many days more for each 100 GB. The drawing had two more steps, which are left out. *Clean up old versions of images* is nothing for anybody to do, because Innkeeper removes them by itself. *Put new projects on another server* comes with [several servers](../p5-plan.md).
+10. **A card is told once the next bill is later than its last month.** The next bill is one that is open and not due yet, or the day on which something comes again.
+11. **The money at a registrar** is told by the same sum as the [email](0053-domains.md): what the domains cost that have to be renewed within 30 days.
+
 ### Later
 
-8. **"Remind me later" is for one person alone.** Their colleagues still see it. It comes back tomorrow, on Monday or in a week, at eight in the morning where they are. What is *now* comes back within an hour.
-9. **It comes back before that if it gets worse**: if it presses more than when it was put away, or if there is more of it, such as one more customer who waits.
-10. [Putting an advice away](0041-harmful-files-and-advice.md) is something else. It says that somebody has decided, with a reason, for everybody and for a year. What was put away there does not get onto the list.
+12. **"Remind me later" is for one person alone.** Their colleagues still see it. It comes back tomorrow, on Monday or in a week, at eight in the morning where they are. What is *now* comes back within an hour.
+13. **It comes back before that if it gets worse**: if it presses more than when it was put away, or if there is more of it, such as one more customer who waits.
+14. [Putting an advice away](0041-harmful-files-and-advice.md) is something else. It says that somebody has decided, with a reason, for everybody and for a year. What was put away there does not get onto the list.
 
 ### The numbers in the menu
 
-11. **They add up what is on the list**, by the page where each thing is settled. So they never say something else. What somebody has put away is not in them.
+15. **They add up what is on the list**, by the page where each thing is settled. So they never say something else. What somebody has put away is not in them.
 
 ## Consequences
 
@@ -62,6 +69,7 @@ The [screens](https://claude.ai/artifact/WjJAayVombpUpargW7mPmF) (private to the
 
 ## Alternatives considered
 
+- **A line through all of the points** (least squares). One day on which much came bends it for two weeks.
 - **A table of tasks, filled by each part of Innkeeper.** It is quick to read, and wrong as soon as one part forgets to take something off. A list that says *An order waits* after somebody has accepted it is worse than none.
 - **All of it for everybody.** A person of the support cannot restart a server. A lamp that one cannot put out is soon no lamp.
 - **Taking a thing**, so that others see that somebody is on it. Tickets have that already. For the rest, it is a tool for larger teams than those that we know. It can come later.

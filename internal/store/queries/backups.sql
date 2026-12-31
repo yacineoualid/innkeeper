@@ -267,3 +267,7 @@ LEFT JOIN backup_repositories r ON r.account_id = a.id AND r.place_id = @place_i
 WHERE a.removed_at IS NULL AND NOT a.held AND a.suspended_at IS NULL AND n.removed_at IS NULL
     AND (@id::uuid = '00000000-0000-0000-0000-000000000000' OR a.id = @id)
 ORDER BY a.name;
+
+-- name: StoredOfServer :one
+-- What the backups of a server's projects take in a place.
+SELECT COALESCE(sum(r.stored_bytes), 0)::bigint FROM backup_repositories r JOIN hosting_accounts a ON a.id = r.account_id WHERE a.node_id = @node_id AND r.place_id = @place_id;
