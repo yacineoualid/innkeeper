@@ -2307,9 +2307,22 @@ test("counts who opened a page, and says what happened lately", async () => {
     return Number((await total.textContent())?.replace(/\D/g, ""));
   };
   const before = await views();
+  // The browser comes through a tunnel, so to the server it is the server itself, which does not count. What
+  // it says of itself is sent once more from outside.
   const come = async (tab: Page) => {
-    await tab.reload();
-    await tab.goto(`https://${site.domain}/?again`);
+    const home = `https://${site.domain}/`;
+    for (const go of [
+      () => tab.goto(home),
+      () => tab.reload(),
+      () => tab.goto(`${home}?again`),
+    ] as const) {
+      const request = (await go())?.request();
+      const lines = Object.entries((await request?.allHeaders()) ?? {})
+        .filter(([name]) => !name.startsWith(":") && name !== "host")
+        .map(([name, value]) => `${name}: ${value}\n`);
+      const headers = Buffer.from(lines.join("")).toString("base64");
+      systemCheck("numbers-page", account, uid, request?.url() ?? home, headers);
+    }
   };
   // A browser that says that nobody sits before it, as this one does, is a robot.
   await visit(`https://${site.domain}/`, come);
@@ -2337,6 +2350,7 @@ test("runs scheduled jobs, by hand and on their schedule, within their time limi
   test.skip(appPort === "", "no app was made");
   test.setTimeout(8 * 60_000);
   // Never on its schedule meanwhile, and longer than its limit.
+  await openProject("Apps");
   await createProcess("Scheduled job", "No runtime", {
     Name: "slow",
     Command: "echo started; sleep 600",
