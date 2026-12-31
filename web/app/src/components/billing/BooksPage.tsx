@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { timestampDate, timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
 import {
+  BillingSettingsService,
   BooksService,
   type ForeignTax,
   type ReadFiguresResponse,
@@ -20,12 +21,19 @@ import { countryName, rateText, taxText } from "../../lib/taxes.ts";
 
 /** What the tax office and the bookkeeper want (ADR-0047, decisions 19 to 21). */
 export function BooksPage() {
-  const [now] = useState(() => new Date());
+  // Bills have the day it is where the seller is. Their month can begin before that of this computer.
+  const { data, error } = useQuery(BillingSettingsService.method.readBillingSettings);
+  const now = data?.today && timestampDate(data.today);
   return (
     <>
       <Limit />
-      <Figures now={now} />
-      <Export now={now} />
+      {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
+      {now && (
+        <>
+          <Figures now={now} />
+          <Export now={now} />
+        </>
+      )}
     </>
   );
 }

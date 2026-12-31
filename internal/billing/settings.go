@@ -182,7 +182,8 @@ func (s *Service) ReadBillingSettings(ctx context.Context, _ *billingv1.ReadBill
 	if err != nil {
 		return nil, s.fail(ctx, "read how bills are numbered", err)
 	}
-	return &billingv1.ReadBillingSettingsResponse{Settings: got.message(dayOf(got, seller, now)), Rule: ruleOf(seller.Country)}, nil
+	today := dayOf(got, seller, now)
+	return &billingv1.ReadBillingSettingsResponse{Settings: got.message(today), Rule: ruleOf(seller.Country), Today: timestamppb.New(today)}, nil
 }
 
 // parseSeries reads how papers are numbered. Whoever saves it says of which seller.

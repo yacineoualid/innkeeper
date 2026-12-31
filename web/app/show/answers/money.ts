@@ -172,7 +172,7 @@ export function money(): Made[] {
       addWay: () => ({ url: "https://pay.stripe.example/c/made-up", expiresAt: ago(-hour) }),
     }),
     made(BillingSettingsService, {
-      readBillingSettings: () => ({}),
+      readBillingSettings: () => ({ today: dayIn(0) }),
     }),
     made(BuyerService, {
       readBuyer: (r) => {
