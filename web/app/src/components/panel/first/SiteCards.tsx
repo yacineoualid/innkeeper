@@ -30,7 +30,16 @@ const many = 7;
 /** A customer's sites: one across the page, a few with their pictures, and many in a list. */
 export function SiteCards({ sites, canManage }: { sites: SiteAtAGlance[]; canManage: boolean }) {
   const [only] = sites;
-  if (sites.length === 1 && only) return <OneSite {...only} canManage={canManage} />;
+  // A list, also of one: whoever has it read to them hears that there are no more.
+  if (sites.length === 1 && only) {
+    return (
+      <ul aria-label="Sites">
+        <li>
+          <OneSite {...only} canManage={canManage} />
+        </li>
+      </ul>
+    );
+  }
   if (sites.length >= many) return <ManySites sites={sites} canManage={canManage} />;
   return (
     <ul
