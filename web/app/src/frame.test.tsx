@@ -258,6 +258,9 @@ describe("the frame for others", () => {
     open("/panel/projects/p1/email", jonas, [project("p1", "tulips")]);
     const nav = await menu("Admin console");
     expect(openOne(nav)).toEqual(["Projects"]);
+    // Pages have lists called "Servers" and "Customers". Those of the menu are groups.
+    expect(within(nav).getByRole("group", { name: "Servers" })).toBeVisible();
+    expect(within(nav).queryByRole("list", { name: "Servers" })).toBeNull();
     // Its sections are above the page, and none of the tabs of the entry with them.
     const tabs = await screen.findByRole("navigation", { name: "Sections of tulips" });
     expect(openOne(tabs)).toEqual(["Email"]);

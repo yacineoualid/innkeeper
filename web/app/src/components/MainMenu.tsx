@@ -20,6 +20,20 @@ function Waits({ count }: { count?: number }) {
 
 const exactly = { exact: true, includeSearch: false } as const;
 
+/** A group, and not a list of that name: the page of the servers has a list called "Servers". */
+function Group({ id, label, children }: { id: string; label?: string; children: ReactNode }) {
+  if (!label) return <div>{children}</div>;
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: a fieldset is for a form
+    <div role="group" aria-labelledby={id}>
+      <p id={id} className="px-3 pb-0.5 text-xs font-medium text-fg-muted">
+        {label}
+      </p>
+      {children}
+    </div>
+  );
+}
+
 /** The menu: entries with their icons, in groups. */
 export function MainMenu({
   label,
@@ -43,13 +57,8 @@ export function MainMenu({
   return (
     <nav ref={nav} aria-label={label} className="flex flex-col gap-3">
       {groups.map((g, i) => (
-        <div key={g.label ?? i}>
-          {g.label && (
-            <p className="px-3 pb-0.5 text-xs font-medium text-fg-muted" id={`menu-${i}`}>
-              {g.label}
-            </p>
-          )}
-          <ul aria-labelledby={g.label ? `menu-${i}` : undefined} className="flex flex-col">
+        <Group key={g.label ?? i} id={`menu-${i}`} label={g.label}>
+          <ul className="flex flex-col">
             {g.entries.map((e) => {
               const here = e.to === open?.to;
               return (
@@ -75,7 +84,7 @@ export function MainMenu({
               );
             })}
           </ul>
-        </div>
+        </Group>
       ))}
     </nav>
   );
