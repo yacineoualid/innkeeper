@@ -61,6 +61,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/logging"
 	"github.com/yacineoualid/innkeeper/internal/monitor"
 	"github.com/yacineoualid/innkeeper/internal/moves"
+	"github.com/yacineoualid/innkeeper/internal/needs"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
 	"github.com/yacineoualid/innkeeper/internal/notices"
 	"github.com/yacineoualid/innkeeper/internal/oldbilling"
@@ -458,6 +459,7 @@ type services struct {
 	ai      *ai.Service
 	inside  *core.Inside
 	advice  *advice.Service
+	needs   *needs.Service
 	sales   *sales.Service
 	billing *billing.Service
 	reports *reports.Service
@@ -511,6 +513,7 @@ func (s *services) register(server *connect.Server, st *store.Store, log *slog.L
 	s.resellers.Register(server)
 	s.notices.Register(server)
 	s.advice.Register(server)
+	s.needs.Register(server)
 	s.sales.Register(server)
 	s.billing.Register(server)
 	s.reports.Register(server)
@@ -721,6 +724,7 @@ func newServices(ctx context.Context, o options, st *store.Store, book *brands.B
 			return texts, err
 		},
 	}, log)
+	needSvc := needs.New(st, needs.Config{Advice: adviceSvc.Pressing, Backups: backupSvc.Unsafe}, log)
 	inside := &core.Inside{}
 	atTicket := func(ctx context.Context, q *db.Queries, ticket uuid.UUID) (context.Context, error) {
 		id, err := q.BrandOfTicket(ctx, ticket)
@@ -767,7 +771,7 @@ func newServices(ctx context.Context, o options, st *store.Store, book *brands.B
 	return &services{
 		ai:     aiSvc,
 		inside: inside,
-		advice: adviceSvc, sales: salesSvc, billing: billingSvc, reports: reportSvc, support: supportSvc, answers: answerSvc, domains: domainSvc, leaving: leavingSvc,
+		advice: adviceSvc, needs: needSvc, sales: salesSvc, billing: billingSvc, reports: reportSvc, support: supportSvc, answers: answerSvc, domains: domainSvc, leaving: leavingSvc,
 		shop: shopSvc, programs: programs.New(st, programs.Config{PublicURL: o.publicURL, Keyring: keyring, Tell: noticeSvc.TellOwners}, log),
 		elsewhere: elsewhere.New(st, elsewhere.Config{Brands: book, Hosting: hostingSvc, Move: customerSvc.Move}, log),
 		oldBilling: oldbilling.New(st, oldbilling.Config{

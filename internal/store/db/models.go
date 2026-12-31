@@ -1339,6 +1339,14 @@ type NameServerCopy struct {
 	CreatedAt time.Time
 }
 
+type NeedsPutAway struct {
+	UserID  uuid.UUID
+	Need    string
+	Urgency int32
+	Size    int64
+	Until   time.Time
+}
+
 type NewSite struct {
 	Domain    string
 	LeadsHere bool
