@@ -118,7 +118,7 @@ Somebody asks for help, and you want to see their panel as they do. On the custo
 - Your other tabs stay as they are.
 - All of the [staff](staff-and-roles.md) can look.
 
-**It is no secret.** The customer's owners see on their page **People** who looked, when, and the reason, for 90 days. The [audit log](staff-and-roles.md#the-audit-log) keeps it for good.
+**It is no secret.** The customer's owners see on their page **People** who looked, when, and the reason, for 90 days. It stands under **What happened lately**, too, with the name of your house in place of the person's. The [audit log](staff-and-roles.md#the-audit-log) keeps it for good.
 
 ## Who gets which emails
 

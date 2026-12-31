@@ -26,6 +26,7 @@ import (
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/guard/v1/guardv1connect"
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/lately/latelytest"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 	"github.com/yacineoualid/innkeeper/internal/store/storetest"
@@ -49,6 +50,7 @@ type harness struct {
 
 func newHarness(t *testing.T) *harness {
 	h := &harness{T: t, st: storetest.New(t), now: time.Date(2026, 12, 24, 10, 0, 0, 0, time.UTC)}
+	latelytest.Watch(t, h.st)
 	h.svc = New(h.st, Config{
 		Ports: []uint32{8443, 8444}, Now: func() time.Time { return h.now }, Notify: func(uuid.UUID) { h.woken++ },
 		SiteChanged: func(_ context.Context, _ pgx.Tx, site uuid.UUID) error {

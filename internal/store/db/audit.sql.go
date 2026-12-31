@@ -64,8 +64,144 @@ func (q *Queries) LastAuditHash(ctx context.Context) ([]byte, error) {
 	return hash, err
 }
 
+const lastWordPressChanges = `-- name: LastWordPressChanges :many
+SELECT DISTINCT ON (target_id) target_id, id, action FROM audit_events
+WHERE project_id = $1::uuid AND target_type = 'site' AND action = ANY ($2::text[])
+ORDER BY target_id, id DESC
+`
+
+type LastWordPressChangesParams struct {
+	ProjectID uuid.UUID
+	Actions   []string
+}
+
+type LastWordPressChangesRow struct {
+	TargetID string
+	ID       int64
+	Action   string
+}
+
+// The newest update of WordPress of each of some sites, or what came after it: only the last one can be undone.
+func (q *Queries) LastWordPressChanges(ctx context.Context, arg LastWordPressChangesParams) ([]LastWordPressChangesRow, error) {
+	rows, err := q.db.Query(ctx, lastWordPressChanges, arg.ProjectID, arg.Actions)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LastWordPressChangesRow{}
+	for rows.Next() {
+		var i LastWordPressChangesRow
+		if err := rows.Scan(&i.TargetID, &i.ID, &i.Action); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const latelyIn = `-- name: LatelyIn :many
+WITH gone AS MATERIALIZED (
+    SELECT DISTINCT g.details ->> 'user' AS id FROM audit_events g
+    WHERE g.action IN ('people.removed', 'people.left') AND (g.project_id = $2::uuid OR g.project_id IS NULL AND g.customer_id = $1::uuid)
+)
+SELECT e.id, e.occurred_at, e.action, e.target_type, e.target_id, e.details, e.actor_user_id, (e.project_id IS NOT NULL)::boolean AS in_project,
+    coalesce(u.name, '')::text AS actor_name, coalesce(u.program, false)::boolean AS program,
+    (EXISTS (SELECT 1 FROM memberships m WHERE m.user_id = u.id AND m.organization_id = $1::uuid)
+        OR EXISTS (SELECT 1 FROM project_members m WHERE m.user_id = u.id AND m.account_id = $2::uuid)
+        OR EXISTS (SELECT 1 FROM programs g WHERE g.id = u.id AND g.customer_id = $1::uuid)
+        OR coalesce(e.actor_user_id::text IN (SELECT id FROM gone), false))::boolean AS theirs,
+    (u.id IS NOT NULL)::boolean AS known
+FROM (
+    (SELECT i.id, i.occurred_at, i.actor_user_id, i.actor_ip, i.action, i.target_type, i.target_id, i.details, i.prev_hash, i.hash, i.seller_id, i.project_id, i.customer_id FROM audit_events i
+    WHERE i.project_id = $2::uuid AND i.customer_id IS NOT DISTINCT FROM nullif($1::uuid, '00000000-0000-0000-0000-000000000000')
+        AND i.id < $3::bigint AND i.occurred_at >= $4 AND i.occurred_at < $5 AND i.action = ANY ($6::text[])
+    ORDER BY i.id DESC LIMIT $7)
+    UNION ALL
+    (SELECT i.id, i.occurred_at, i.actor_user_id, i.actor_ip, i.action, i.target_type, i.target_id, i.details, i.prev_hash, i.hash, i.seller_id, i.project_id, i.customer_id FROM audit_events i
+    WHERE $8::boolean AND i.project_id IS NULL AND i.customer_id = $1::uuid
+        AND i.id < $3::bigint AND i.occurred_at >= $4 AND i.occurred_at < $5 AND i.action = ANY ($6::text[])
+    ORDER BY i.id DESC LIMIT $7)
+) e
+LEFT JOIN users u ON u.id = e.actor_user_id
+ORDER BY e.id DESC LIMIT $7
+`
+
+type LatelyInParams struct {
+	CustomerID uuid.UUID
+	ProjectID  uuid.UUID
+	Before     int64
+	Since      time.Time
+	Until      time.Time
+	Actions    []string
+	MaxCount   int32
+	People     bool
+}
+
+type LatelyInRow struct {
+	ID          int64
+	OccurredAt  time.Time
+	Action      string
+	TargetType  string
+	TargetID    string
+	Details     []byte
+	ActorUserID *uuid.UUID
+	InProject   bool
+	ActorName   string
+	Program     bool
+	Theirs      bool
+	Known       bool
+}
+
+// What happened in a project, the newest first, and with people what happened among those of its customer, too.
+// theirs says that whoever did it is one of the customer's people or was, or a program of theirs, and known that they
+// have an account here at all. What was before the project came to this customer is left out.
+func (q *Queries) LatelyIn(ctx context.Context, arg LatelyInParams) ([]LatelyInRow, error) {
+	rows, err := q.db.Query(ctx, latelyIn,
+		arg.CustomerID,
+		arg.ProjectID,
+		arg.Before,
+		arg.Since,
+		arg.Until,
+		arg.Actions,
+		arg.MaxCount,
+		arg.People,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LatelyInRow{}
+	for rows.Next() {
+		var i LatelyInRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.OccurredAt,
+			&i.Action,
+			&i.TargetType,
+			&i.TargetID,
+			&i.Details,
+			&i.ActorUserID,
+			&i.InProject,
+			&i.ActorName,
+			&i.Program,
+			&i.Theirs,
+			&i.Known,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listAuditEvents = `-- name: ListAuditEvents :many
-SELECT id, occurred_at, actor_user_id, actor_ip, action, target_type, target_id, details, prev_hash, hash, seller_id FROM audit_events WHERE id > $1 ORDER BY id LIMIT $2
+SELECT id, occurred_at, actor_user_id, actor_ip, action, target_type, target_id, details, prev_hash, hash, seller_id, project_id, customer_id FROM audit_events WHERE id > $1 ORDER BY id LIMIT $2
 `
 
 type ListAuditEventsParams struct {
@@ -94,6 +230,8 @@ func (q *Queries) ListAuditEvents(ctx context.Context, arg ListAuditEventsParams
 			&i.PrevHash,
 			&i.Hash,
 			&i.SellerID,
+			&i.ProjectID,
+			&i.CustomerID,
 		); err != nil {
 			return nil, err
 		}
@@ -187,4 +325,64 @@ SELECT pg_advisory_xact_lock(7307779136271869249)
 func (q *Queries) LockAuditLog(ctx context.Context) error {
 	_, err := q.db.Exec(ctx, lockAuditLog)
 	return err
+}
+
+const projectOfWhom = `-- name: ProjectOfWhom :one
+SELECT a.id, a.name, a.customer_id, coalesce(o.name, '')::text AS customer_name,
+    coalesce(b.name, '')::text AS brand_name
+FROM hosting_accounts a LEFT JOIN organizations o ON o.id = a.customer_id
+LEFT JOIN brands b ON b.id = coalesce(o.brand_id, '00000000-0000-4000-8000-000000000001')
+WHERE a.id = $1 AND a.removed_at IS NULL
+`
+
+type ProjectOfWhomRow struct {
+	ID           uuid.UUID
+	Name         string
+	CustomerID   *uuid.UUID
+	CustomerName string
+	BrandName    string
+}
+
+func (q *Queries) ProjectOfWhom(ctx context.Context, id uuid.UUID) (ProjectOfWhomRow, error) {
+	row := q.db.QueryRow(ctx, projectOfWhom, id)
+	var i ProjectOfWhomRow
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.CustomerID,
+		&i.CustomerName,
+		&i.BrandName,
+	)
+	return i, err
+}
+
+const sitesOfProject = `-- name: SitesOfProject :many
+SELECT id, name, removed_at FROM sites WHERE account_id = $1 ORDER BY created_at DESC, id
+`
+
+type SitesOfProjectRow struct {
+	ID        uuid.UUID
+	Name      string
+	RemovedAt *time.Time
+}
+
+// All of a project's sites, also those that were removed.
+func (q *Queries) SitesOfProject(ctx context.Context, accountID uuid.UUID) ([]SitesOfProjectRow, error) {
+	rows, err := q.db.Query(ctx, sitesOfProject, accountID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SitesOfProjectRow{}
+	for rows.Next() {
+		var i SitesOfProjectRow
+		if err := rows.Scan(&i.ID, &i.Name, &i.RemovedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

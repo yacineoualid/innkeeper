@@ -26,6 +26,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/hosting/database"
 	"github.com/yacineoualid/innkeeper/internal/hosting/suspend"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
+	"github.com/yacineoualid/innkeeper/internal/lately/latelytest"
 	"github.com/yacineoualid/innkeeper/internal/migrate/cpmove"
 	"github.com/yacineoualid/innkeeper/internal/migrate/cpmovetest"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
@@ -78,6 +79,7 @@ type bed struct {
 func newBed(t *testing.T) *bed {
 	t.Helper()
 	b := &bed{t: t, st: storetest.New(t), now: time.Now().UTC().Truncate(time.Microsecond), node: uuid.New(), looks: map[string]string{}, archives: map[string]cpmovetest.Account{}, uploads: map[string][]byte{}}
+	latelytest.Watch(t, b.st)
 	kek := make([]byte, secrets.KeySize)
 	_, _ = rand.Read(kek)
 	keyring, err := secrets.NewKeyring(kek)

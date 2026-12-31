@@ -57,6 +57,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/hosting/site"
 	"github.com/yacineoualid/innkeeper/internal/identity"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
+	"github.com/yacineoualid/innkeeper/internal/lately"
 	"github.com/yacineoualid/innkeeper/internal/leaving"
 	"github.com/yacineoualid/innkeeper/internal/logging"
 	"github.com/yacineoualid/innkeeper/internal/monitor"
@@ -460,6 +461,7 @@ type services struct {
 	inside  *core.Inside
 	advice  *advice.Service
 	needs   *needs.Service
+	lately  *lately.Service
 	sales   *sales.Service
 	billing *billing.Service
 	reports *reports.Service
@@ -514,6 +516,7 @@ func (s *services) register(server *connect.Server, st *store.Store, log *slog.L
 	s.notices.Register(server)
 	s.advice.Register(server)
 	s.needs.Register(server)
+	s.lately.Register(server)
 	s.sales.Register(server)
 	s.billing.Register(server)
 	s.reports.Register(server)
@@ -726,6 +729,7 @@ func newServices(ctx context.Context, o options, st *store.Store, book *brands.B
 			return texts, err
 		},
 	}, log)
+	latelySvc := lately.New(st, lately.Config{Zone: hostZone}, log)
 	needSvc := needs.New(st, needs.Config{
 		Advice: adviceSvc.Pressing, Backups: backupSvc.Unsafe, FillingUp: monitorSvc.FillingUp, LowMoney: domainSvc.LowMoney,
 		AdviceIn: adviceSvc.PressingIn, Elsewhere: hostingSvc.LeadElsewhere, OwnDomains: domainSvc.ListOwnDomains, Terms: salesSvc.Asked,
@@ -776,7 +780,7 @@ func newServices(ctx context.Context, o options, st *store.Store, book *brands.B
 	return &services{
 		ai:     aiSvc,
 		inside: inside,
-		advice: adviceSvc, needs: needSvc, sales: salesSvc, billing: billingSvc, reports: reportSvc, support: supportSvc, answers: answerSvc, domains: domainSvc, leaving: leavingSvc,
+		advice: adviceSvc, needs: needSvc, lately: latelySvc, sales: salesSvc, billing: billingSvc, reports: reportSvc, support: supportSvc, answers: answerSvc, domains: domainSvc, leaving: leavingSvc,
 		shop: shopSvc, programs: programs.New(st, programs.Config{PublicURL: o.publicURL, Keyring: keyring, Tell: noticeSvc.TellOwners}, log),
 		elsewhere: elsewhere.New(st, elsewhere.Config{Brands: book, Hosting: hostingSvc, Move: customerSvc.Move}, log),
 		oldBilling: oldbilling.New(st, oldbilling.Config{
