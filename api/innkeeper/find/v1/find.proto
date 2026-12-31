@@ -1,0 +1,151 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.find.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+
+// FindService finds things by what somebody types (ADR-0080): sites, domains, mailboxes, bills, customers and more.
+// Each caller finds only what they may see, and the answer never hints that there is more. The pages of the panel,
+// and what one can do there, the browser knows itself.
+service FindService {
+  // Find returns what fits the words, the best first. For the staff, that is what their role lets them see. For the
+  // people of a reseller whom the request names, it is about the reseller's customers. For all others, it is what is
+  // their own.
+  //
+  // What somebody types is their business: send it in the body of a POST, never in an address, as addresses are kept in logs.
+  rpc Find(FindRequest) returns (FindResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.access) = ACCESS_SIGNED_IN;
+  }
+}
+
+// FoundKind is what was found.
+enum FoundKind {
+  FOUND_KIND_UNSPECIFIED = 0;
+  FOUND_KIND_CUSTOMER = 1;
+  // Somebody of a customer's.
+  FOUND_KIND_PERSON = 2;
+  FOUND_KIND_SITE = 3;
+  FOUND_KIND_PROJECT = 4;
+  // A domain whose DNS is here, that is registered here, or that has mail here.
+  FOUND_KIND_DOMAIN = 5;
+  FOUND_KIND_MAILBOX = 6;
+  // An address whose mail is sent on to others.
+  FOUND_KIND_MAIL_ADDRESS = 7;
+  FOUND_KIND_DATABASE = 8;
+  FOUND_KIND_APP = 9;
+  FOUND_KIND_TICKET = 10;
+  FOUND_KIND_BILL = 11;
+  FOUND_KIND_SERVER = 12;
+  // An address on the internet, such as that of somebody's office, which was typed as a whole.
+  FOUND_KIND_ADDRESS = 13;
+}
+
+// FoundState is how it is with it, if there is something to say.
+enum FoundState {
+  FOUND_STATE_UNSPECIFIED = 0;
+  // A site that answers; a server that is online.
+  FOUND_STATE_UP = 1;
+  FOUND_STATE_DOWN = 2;
+  // A site that is closed to visitors.
+  FOUND_STATE_LOCKED = 3;
+  // Its project is suspended.
+  FOUND_STATE_SUSPENDED = 4;
+  // A domain that leads here, or does not.
+  FOUND_STATE_LEADS_HERE = 5;
+  FOUND_STATE_LEADS_ELSEWHERE = 6;
+  // A bill.
+  FOUND_STATE_PAID = 7;
+  FOUND_STATE_NOT_PAID = 8;
+  FOUND_STATE_OVERDUE = 9;
+  // A note that takes back a bill.
+  FOUND_STATE_CREDIT_NOTE = 10;
+  // A ticket that waits for the host, has an answer, or is closed.
+  FOUND_STATE_WAITS = 11;
+  FOUND_STATE_ANSWERED = 12;
+  FOUND_STATE_CLOSED = 13;
+  // An address that Guard keeps out, or does not.
+  FOUND_STATE_SHUT_OUT = 14;
+  FOUND_STATE_NOT_SHUT_OUT = 15;
+}
+
+// Found is something that fits.
+message Found {
+  FoundKind kind = 1;
+  // Its ID; for a domain that of its zone, and empty if its DNS is not here. For an address that of the ban.
+  string id = 2;
+  // Such as "shop", "info@example.com", "INV-2026-0412", or what a ticket is about.
+  string name = 3;
+  // How well it fits: 0 if the words are its name, or whole words of it, 1 if its words begin so, 2 if they are
+  // somewhere in it, and 3 if something else led there, such as whose it is.
+  uint32 fit = 4;
+  // The project that it is in, if it is in one.
+  string project_id = 5;
+  string project = 6;
+  // Whose it is. Not set for what is the caller's own, or the host's.
+  string customer_id = 7;
+  string customer = 8;
+  FoundState state = 9;
+  // Since when it waits, or is shut out; the day of a bill.
+  google.protobuf.Timestamp at = 10;
+  // The domain of a site, the email address of a person, the number of a ticket, the engine of a database, or the server
+  // of whom Guard keeps out.
+  string detail = 11;
+  // The amount of a bill, in the currency's smallest unit.
+  int64 amount = 12;
+  string currency = 13;
+  // How much of a mailbox is used, and how large it may be, in bytes.
+  uint64 used_bytes = 14;
+  uint64 size_bytes = 15;
+  // How many sites a customer has, how many projects a person is in, or how many passwords somebody guessed.
+  uint32 count = 16;
+  // The plan of a customer's project, if they have one with a plan.
+  string plan = 17;
+  // The contract of a domain that is registered here, for whoever may see it.
+  string domain_id = 18;
+  // When a server's disk is full, if it goes on like this.
+  google.protobuf.Timestamp full_at = 19;
+}
+
+// Inside is what a customer has, in short.
+message Inside {
+  uint32 sites = 1;
+  uint32 mailboxes = 2;
+  uint64 mail_bytes = 3;
+  // For whoever may see bills. unpaid are those of them with something still to pay.
+  uint32 bills = 4;
+  uint32 unpaid = 5;
+  // Tickets that wait for an answer, and since when the first one does.
+  uint32 waiting = 6;
+  google.protobuf.Timestamp waiting_since = 7;
+  // Its projects, by name.
+  repeated InsideProject projects = 8;
+}
+
+message InsideProject {
+  string id = 1;
+  string name = 2;
+  string plan = 3;
+}
+
+message FindRequest {
+  // Parts of words, in any order, without regard to accents and capitals. At least two letters, unless the request names a
+  // customer.
+  string words = 1;
+  // About the customers of this reseller. Empty for the host's; for whoever is not on the staff, for what is their own.
+  string reseller_id = 2 [(innkeeper.options.v1.names) = NAMES_RESELLER];
+  // Only what this customer has. Without words, that is its sites and domains, and what waits.
+  string customer_id = 3 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+}
+
+message FindResponse {
+  // The best first; 24 at most.
+  repeated Found found = 1;
+  // There is more that fits than what is here.
+  bool more = 2;
+  // What the customer has whom the request names.
+  Inside inside = 3;
+}
