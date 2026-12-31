@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync/atomic"
 	"testing"
 )
 
@@ -129,18 +130,19 @@ func TestLook(t *testing.T) {
 		}
 	}
 	// It never ends, and is read up to where it is enough.
-	sent := 0
+	// The server may still write while we look at what it sent.
+	var sent atomic.Int64
 	answer = func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte(`<body>` + words + `<a href="`))
 		for range 40000 {
 			n, err := w.Write([]byte(strings.Repeat("x", 1024)))
-			if sent += n; err != nil {
+			if sent.Add(int64(n)); err != nil {
 				return
 			}
 		}
 	}
-	if f := look(); !f.Framed || sent > 20<<20 {
-		t.Errorf("an endless page: %+v, %d bytes", f, sent)
+	if f := look(); !f.Framed || sent.Load() > 20<<20 {
+		t.Errorf("an endless page: %+v, %d bytes", f, sent.Load())
 	}
 	if _, err := Look(t.Context(), address, "other.test", func(string) bool { return true }); err == nil {
 		t.Error("a certificate for another name was taken")
