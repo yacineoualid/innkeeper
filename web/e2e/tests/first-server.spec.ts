@@ -2320,6 +2320,7 @@ test("runs scheduled jobs, by hand and on their schedule, within their time limi
   test.skip(appPort === "", "no app was made");
   test.setTimeout(8 * 60_000);
   // Never on its schedule meanwhile, and longer than its limit.
+  await openProject("Apps");
   await createProcess("Scheduled job", "No runtime", {
     Name: "slow",
     Command: "echo started; sleep 600",
