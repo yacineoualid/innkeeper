@@ -6,6 +6,7 @@ import {
   type KeyboardEvent,
   type MouseEvent,
   type ReactNode,
+  type RefObject,
   useEffect,
   useId,
   useRef,
@@ -102,6 +103,7 @@ export function Finder({
   onLeave,
   groups,
   busy = false,
+  early: given,
   said,
   children,
   onChoose,
@@ -120,6 +122,11 @@ export function Finder({
   groups: FinderGroup[];
   /** More may come. */
   busy?: boolean;
+  /**
+   * Keeps for what somebody has pressed Enter before it was found. Give one to a finder that takes the place of
+   * another, so that it knows of that, too.
+   */
+  early?: RefObject<string>;
   /** What is read out when something else is found, such as "7 results". */
   said: string;
   /** Something to say above all, such as that something did not work. */
@@ -146,6 +153,15 @@ export function Finder({
     list.current?.querySelector("[aria-selected=true]")?.scrollIntoView?.({ block: "nearest" });
   }, [hereId]);
 
+  // Whoever types fast presses Enter before there is anything. It counts once the list is there.
+  const own = useRef("");
+  const early = given ?? own;
+  useEffect(() => {
+    if (busy || !here || early.current !== of) return;
+    early.current = "";
+    onChoose(here);
+  });
+
   const go = (to: number) => {
     const next = items[(to + items.length) % items.length];
     if (next) setChosen({ id: next.id, of });
@@ -166,7 +182,10 @@ export function Finder({
         break;
       case "Enter":
         e.preventDefault();
-        if (!here) break;
+        if (!here) {
+          if (busy) early.current = of;
+          break;
+        }
         // As with every link.
         if ((e.ctrlKey || e.metaKey) && here.href) window.open(here.href, "_blank", "noopener");
         else onChoose(here);

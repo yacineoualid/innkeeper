@@ -2,7 +2,7 @@
 
 import { Finder, FinderField } from "@innkeeper/ui";
 import { Search } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { NavGroup } from "../../lib/nav.ts";
 
 // It has a list of all that people do here, which nobody needs before they open it.
@@ -88,6 +88,7 @@ export function Find({
 }) {
   const [typed, setTyped] = useState("");
   const [loaded, setLoaded] = useState(here);
+  const early = useRef("");
   useEffect(() => {
     if (open && !loaded) void program().then(setLoaded);
   }, [open, loaded]);
@@ -101,6 +102,7 @@ export function Find({
         setOpen={setOpen}
         typed={typed}
         setTyped={setTyped}
+        early={early}
       />
     );
   }
@@ -114,6 +116,7 @@ export function Find({
       onWords={setTyped}
       groups={[]}
       busy
+      early={early}
       said=""
       onChoose={() => {}}
     />
