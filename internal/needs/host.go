@@ -73,14 +73,14 @@ func (s *Service) alerts(ctx context.Context, q *db.Queries, of *uuid.UUID) ([]n
 			continue
 		}
 		n := need{
-			id: strings.Join([]string{"alert", a.Kind, a.Subject, a.NodeID.String()}, ":"), kind: needv1.NeedKind_NEED_KIND_SERVER, urgency: today,
+			id: strings.Join([]string{"alert", a.Kind, a.Subject, a.NodeID.String()}, ":"), kind: needv1.OpenNeedKind_OPEN_NEED_KIND_SERVER, urgency: today,
 			title: title(a.Summary), action: look, link: "/console/servers/" + a.NodeID.String(), since: a.BeganAt,
 		}
 		if a.Grave {
 			n.urgency = now
 		}
 		if a.AccountID != nil {
-			n.kind, n.link = needv1.NeedKind_NEED_KIND_PROJECT, project(*a.AccountID, "")
+			n.kind, n.link = needv1.OpenNeedKind_OPEN_NEED_KIND_PROJECT, project(*a.AccountID, "")
 		}
 		switch a.Kind {
 		case "server":
@@ -88,33 +88,33 @@ func (s *Service) alerts(ctx context.Context, q *db.Queries, of *uuid.UUID) ([]n
 		case "service":
 			n.why = "Its projects need that."
 		case "disk":
-			n.id, n.kind, n.action, n.link = diskID(a.NodeID, a.Subject), needv1.NeedKind_NEED_KIND_DISK, whatHelps, diskPage(a.NodeID, a.Subject)
+			n.id, n.kind, n.action, n.link = diskID(a.NodeID, a.Subject), needv1.OpenNeedKind_OPEN_NEED_KIND_DISK, whatHelps, diskPage(a.NodeID, a.Subject)
 		case "project":
 			if a.AccountID != nil {
-				n.id, n.kind = spaceID(*a.AccountID), needv1.NeedKind_NEED_KIND_SPACE
+				n.id, n.kind = spaceID(*a.AccountID), needv1.OpenNeedKind_OPEN_NEED_KIND_SPACE
 			}
 		case "certificate":
-			n.kind, n.title, n.why = needv1.NeedKind_NEED_KIND_DOMAIN, "The certificate of "+a.Subject+" could not be renewed", sentence(a.Summary)
+			n.kind, n.title, n.why = needv1.OpenNeedKind_OPEN_NEED_KIND_DOMAIN, "The certificate of "+a.Subject+" could not be renewed", sentence(a.Summary)
 			if a.SiteID != nil && a.AccountID != nil {
 				n.link = project(*a.AccountID, "/sites")
 			}
 		case "limit":
 			n.title, n.why = "The project "+a.Project+" reaches its limits", sentence(a.Summary)
 		case "dnssec":
-			n.kind, n.title, n.why = needv1.NeedKind_NEED_KIND_DOMAIN, "Large parts of the internet do not find "+a.Subject, sentence(a.Summary)
+			n.kind, n.title, n.why = needv1.OpenNeedKind_OPEN_NEED_KIND_DOMAIN, "Large parts of the internet do not find "+a.Subject, sentence(a.Summary)
 			if a.AccountID != nil {
 				n.link = project(*a.AccountID, "/domains")
 			}
 		case "mail":
-			n.kind, n.urgency = needv1.NeedKind_NEED_KIND_EMAIL, today
+			n.kind, n.urgency = needv1.OpenNeedKind_OPEN_NEED_KIND_EMAIL, today
 			n.title, n.why = a.Subject+" cannot send mail for now", sentence(a.Summary)
 			if a.AccountID != nil {
 				n.link = project(*a.AccountID, "/email")
 			}
 		case "mail_list":
-			n.kind, n.title, n.why = needv1.NeedKind_NEED_KIND_EMAIL, "Many providers refuse the mail of "+a.Server, sentence(a.Summary)
+			n.kind, n.title, n.why = needv1.OpenNeedKind_OPEN_NEED_KIND_EMAIL, "Many providers refuse the mail of "+a.Server, sentence(a.Summary)
 		case "files":
-			n.kind = needv1.NeedKind_NEED_KIND_SECURITY
+			n.kind = needv1.OpenNeedKind_OPEN_NEED_KIND_SECURITY
 			n.title, n.why = "Files of the project "+a.Project+" look harmful", sentence(a.Summary)
 			if a.AccountID != nil {
 				n.link = project(*a.AccountID, "/security")
@@ -129,7 +129,7 @@ func (s *Service) alerts(ctx context.Context, q *db.Queries, of *uuid.UUID) ([]n
 			// The first ones began first.
 			first := sites[0]
 			n := need{
-				id: "sites:" + node.String(), kind: needv1.NeedKind_NEED_KIND_SITE, urgency: now, title: number(len(sites)) + " websites on " + first.Server + " do not work",
+				id: "sites:" + node.String(), kind: needv1.OpenNeedKind_OPEN_NEED_KIND_SITE, urgency: now, title: number(len(sites)) + " websites on " + first.Server + " do not work",
 				why: "The first one was " + first.Subject + ".", action: look, link: "/console/servers/" + node.String(), count: len(sites), size: int64(len(sites)), since: first.BeganAt,
 			}
 			if of != nil {
@@ -142,7 +142,7 @@ func (s *Service) alerts(ctx context.Context, q *db.Queries, of *uuid.UUID) ([]n
 		for _, a := range sites {
 			_, why, _ := strings.Cut(a.Summary, ": ")
 			out = append(out, need{
-				id: "site:" + a.Subject, kind: needv1.NeedKind_NEED_KIND_SITE, urgency: now, title: a.Subject + " does not work", why: sentence(why),
+				id: "site:" + a.Subject, kind: needv1.OpenNeedKind_OPEN_NEED_KIND_SITE, urgency: now, title: a.Subject + " does not work", why: sentence(why),
 				action: look, link: project(*a.AccountID, "/sites"), since: a.BeganAt,
 			})
 		}
@@ -169,7 +169,7 @@ func (s *Service) tickets(ctx context.Context, q *db.Queries, of *uuid.UUID) ([]
 		who = t.CustomerName
 	}
 	n := need{
-		id: "tickets", kind: needv1.NeedKind_NEED_KIND_TICKET, urgency: now, title: "A customer waits for an answer", why: who + ": “" + t.Subject + "”",
+		id: "tickets", kind: needv1.OpenNeedKind_OPEN_NEED_KIND_TICKET, urgency: now, title: "A customer waits for an answer", why: who + ": “" + t.Subject + "”",
 		action: "Answer", link: "/console/support/" + t.ID.String(), count: int(t.Open), size: t.Open, since: t.Since,
 	}
 	if t.Open > 1 {
@@ -192,7 +192,7 @@ func (s *Service) reports(ctx context.Context, q *db.Queries, _ *uuid.UUID) ([]n
 		"copyright": "somebody's work", "law": "something unlawful", "other": "something else",
 	}[r.Kind]
 	n := need{
-		id: "reports", kind: needv1.NeedKind_NEED_KIND_REPORT, urgency: now, title: "Somebody has reported " + what, why: strings.Join(r.Addresses, ", "),
+		id: "reports", kind: needv1.OpenNeedKind_OPEN_NEED_KIND_REPORT, urgency: now, title: "Somebody has reported " + what, why: strings.Join(r.Addresses, ", "),
 		action: look, link: "/console/reports", count: int(r.Waiting), size: r.Waiting, since: r.ReceivedAt,
 	}
 	if r.Waiting > 1 {
@@ -210,7 +210,7 @@ func (s *Service) orders(ctx context.Context, q *db.Queries, of *uuid.UUID) ([]n
 	var out []need
 	for _, o := range rows {
 		n := need{
-			id: "order:" + o.ID.String(), kind: needv1.NeedKind_NEED_KIND_ORDER, urgency: today, title: "An order waits for your word", why: o.BuyerName + ": " + o.ProductName + ", " + amount(o.Gross, o.Currency) + ".",
+			id: "order:" + o.ID.String(), kind: needv1.OpenNeedKind_OPEN_NEED_KIND_ORDER, urgency: today, title: "An order waits for your word", why: o.BuyerName + ": " + o.ProductName + ", " + amount(o.Gross, o.Currency) + ".",
 			action: look, link: "/console/sales/shop",
 		}
 		if len(o.Signs) > 0 {
@@ -222,7 +222,7 @@ func (s *Service) orders(ctx context.Context, q *db.Queries, of *uuid.UUID) ([]n
 		out = append(out, n)
 	}
 	out = together(out, func(all []need) need {
-		return need{id: "orders", kind: needv1.NeedKind_NEED_KIND_ORDER, title: number(len(all)) + " orders wait for your word", action: lookAll, link: "/console/sales/shop"}
+		return need{id: "orders", kind: needv1.OpenNeedKind_OPEN_NEED_KIND_ORDER, title: number(len(all)) + " orders wait for your word", action: lookAll, link: "/console/sales/shop"}
 	})
 
 	ends, err := q.CancellationsThatNeed(ctx, of)
@@ -231,7 +231,7 @@ func (s *Service) orders(ctx context.Context, q *db.Queries, of *uuid.UUID) ([]n
 	}
 	if n := int(ends.Waiting); n > 0 {
 		out = append(out, need{
-			id: "cancellations", kind: needv1.NeedKind_NEED_KIND_BILL, urgency: today, title: plural(n, "A cancellation needs you", "cancellations need you"),
+			id: "cancellations", kind: needv1.OpenNeedKind_OPEN_NEED_KIND_BILL, urgency: today, title: plural(n, "A cancellation needs you", "cancellations need you"),
 			why: "Whoever sent it counts on it.", action: look, link: "/console/sales/renewals", count: n, size: ends.Waiting, since: ends.Since,
 		})
 	}
@@ -241,7 +241,7 @@ func (s *Service) orders(ctx context.Context, q *db.Queries, of *uuid.UUID) ([]n
 	}
 	if n := int(back.Waiting); n > 0 {
 		out = append(out, need{
-			id: "withdrawals", kind: needv1.NeedKind_NEED_KIND_BILL, urgency: today, title: plural(n, "A withdrawal needs you", "withdrawals need you"),
+			id: "withdrawals", kind: needv1.OpenNeedKind_OPEN_NEED_KIND_BILL, urgency: today, title: plural(n, "A withdrawal needs you", "withdrawals need you"),
 			why: "The money has to be back within 14 days.", action: look, link: "/console/sales/renewals", count: n, size: back.Waiting, since: back.Since,
 		})
 	}
@@ -258,7 +258,7 @@ func (s *Service) payments(ctx context.Context, q *db.Queries, of *uuid.UUID) ([
 	}
 	for _, v := range services {
 		n := need{
-			id: "payments:" + v.ID.String(), kind: needv1.NeedKind_NEED_KIND_PAYMENT, urgency: now, title: "The connection with Stripe does not work", why: sentence(v.Problem),
+			id: "payments:" + v.ID.String(), kind: needv1.OpenNeedKind_OPEN_NEED_KIND_PAYMENT, urgency: now, title: "The connection with Stripe does not work", why: sentence(v.Problem),
 			action: look, link: link,
 		}
 		if v.ProblemSince != nil {
@@ -276,7 +276,7 @@ func (s *Service) payments(ctx context.Context, q *db.Queries, of *uuid.UUID) ([
 			id = w.CustomerID.String()
 		}
 		out = append(out, need{
-			id: "warning:" + id, kind: needv1.NeedKind_NEED_KIND_PAYMENT, urgency: today, title: "A bank says that a card was stolen", why: about(w.CustomerName, "If the money goes back now, there is no fee."),
+			id: "warning:" + id, kind: needv1.OpenNeedKind_OPEN_NEED_KIND_PAYMENT, urgency: today, title: "A bank says that a card was stolen", why: about(w.CustomerName, "If the money goes back now, there is no fee."),
 			action: "Decide", link: link, size: w.Warnings, since: w.Since,
 		})
 	}
@@ -286,7 +286,7 @@ func (s *Service) payments(ctx context.Context, q *db.Queries, of *uuid.UUID) ([
 	}
 	for _, d := range disputes {
 		n := need{
-			id: "dispute:" + d.DisputeID, kind: needv1.NeedKind_NEED_KIND_PAYMENT, urgency: today, title: "Somebody takes " + amount(d.Amount, d.Currency) + " back through their bank",
+			id: "dispute:" + d.DisputeID, kind: needv1.OpenNeedKind_OPEN_NEED_KIND_PAYMENT, urgency: today, title: "Somebody takes " + amount(d.Amount, d.Currency) + " back through their bank",
 			why: about(d.CustomerName, "You can answer at Stripe."), action: look, link: link, since: d.OpenedAt,
 		}
 		if d.AnswerBy != nil {
@@ -306,12 +306,12 @@ func (s *Service) bills(ctx context.Context, q *db.Queries, of *uuid.UUID) ([]ne
 	var out []need
 	for _, b := range rows {
 		out = append(out, need{
-			id: "bill:" + b.CustomerID.String(), kind: needv1.NeedKind_NEED_KIND_BILL, urgency: today, title: b.CustomerName + " could not be billed", why: sentence(b.Problem),
+			id: "bill:" + b.CustomerID.String(), kind: needv1.OpenNeedKind_OPEN_NEED_KIND_BILL, urgency: today, title: b.CustomerName + " could not be billed", why: sentence(b.Problem),
 			action: look, link: "/console/sales/renewals", since: b.Since,
 		})
 	}
 	return together(out, func(all []need) need {
-		return need{id: "bills", kind: needv1.NeedKind_NEED_KIND_BILL, title: number(len(all)) + " customers could not be billed", action: lookAll, link: "/console/sales/renewals"}
+		return need{id: "bills", kind: needv1.OpenNeedKind_OPEN_NEED_KIND_BILL, title: number(len(all)) + " customers could not be billed", action: lookAll, link: "/console/sales/renewals"}
 	}), nil
 }
 
@@ -325,7 +325,7 @@ func (s *Service) domains(ctx context.Context, q *db.Queries, _ *uuid.UUID) ([]n
 	var out []need
 	for _, d := range rows {
 		n := need{
-			id: "domain:" + d.ID.String(), kind: needv1.NeedKind_NEED_KIND_DOMAIN, urgency: today, title: "The domain " + d.Name + " needs you", why: sentence(d.Problem),
+			id: "domain:" + d.ID.String(), kind: needv1.OpenNeedKind_OPEN_NEED_KIND_DOMAIN, urgency: today, title: "The domain " + d.Name + " needs you", why: sentence(d.Problem),
 			action: look, link: link, since: d.CreatedAt,
 		}
 		if d.ToldAt != nil {
@@ -334,7 +334,7 @@ func (s *Service) domains(ctx context.Context, q *db.Queries, _ *uuid.UUID) ([]n
 		out = append(out, n)
 	}
 	out = together(out, func(all []need) need {
-		return need{id: "domains", kind: needv1.NeedKind_NEED_KIND_DOMAIN, title: number(len(all)) + " domains need you", action: lookAll, link: link}
+		return need{id: "domains", kind: needv1.OpenNeedKind_OPEN_NEED_KIND_DOMAIN, title: number(len(all)) + " domains need you", action: lookAll, link: link}
 	})
 	registrars, err := q.RegistrarsThatNeed(ctx)
 	if err != nil {
@@ -342,7 +342,7 @@ func (s *Service) domains(ctx context.Context, q *db.Queries, _ *uuid.UUID) ([]n
 	}
 	for _, r := range registrars {
 		n := need{
-			id: "registrar:" + r.ID.String(), kind: needv1.NeedKind_NEED_KIND_DOMAIN, urgency: today, title: "The connection with your registrar does not work", why: sentence(r.Problem),
+			id: "registrar:" + r.ID.String(), kind: needv1.OpenNeedKind_OPEN_NEED_KIND_DOMAIN, urgency: today, title: "The connection with your registrar does not work", why: sentence(r.Problem),
 			action: look, link: link,
 		}
 		if r.ProblemSince != nil {
@@ -362,7 +362,7 @@ func (s *Service) moves(ctx context.Context, q *db.Queries, _ *uuid.UUID) ([]nee
 	var out []need
 	for _, o := range servers {
 		out = append(out, need{
-			id: "old-server:" + o.ID.String(), kind: needv1.NeedKind_NEED_KIND_MOVE, urgency: today, title: "Nothing comes from " + o.Host + " any more", why: sentence(o.Problem),
+			id: "old-server:" + o.ID.String(), kind: needv1.OpenNeedKind_OPEN_NEED_KIND_MOVE, urgency: today, title: "Nothing comes from " + o.Host + " any more", why: sentence(o.Problem),
 			action: look, link: "/console/moves/from/" + o.ID.String(),
 		})
 	}
@@ -372,7 +372,7 @@ func (s *Service) moves(ctx context.Context, q *db.Queries, _ *uuid.UUID) ([]nee
 	}
 	for _, m := range rows {
 		n := need{
-			id: "moves:" + m.What + ":", kind: needv1.NeedKind_NEED_KIND_MOVE, urgency: today, action: look, link: "/console/moves/" + m.FirstID.String(),
+			id: "moves:" + m.What + ":", kind: needv1.OpenNeedKind_OPEN_NEED_KIND_MOVE, urgency: today, action: look, link: "/console/moves/" + m.FirstID.String(),
 			count: int(m.Moves), size: m.Moves, since: m.Since,
 		}
 		from := ""
@@ -426,7 +426,7 @@ func (s *Service) backups(ctx context.Context, _ *db.Queries, _ *uuid.UUID) ([]n
 		if slices.ContainsFunc(out, func(n need) bool { return n.id == id }) {
 			continue // one is enough to look there
 		}
-		n := need{id: id, kind: needv1.NeedKind_NEED_KIND_BACKUP, urgency: today, action: look, link: link, why: sentence(b.GetDetail())}
+		n := need{id: id, kind: needv1.OpenNeedKind_OPEN_NEED_KIND_BACKUP, urgency: today, action: look, link: link, why: sentence(b.GetDetail())}
 		switch b.GetKind() {
 		case backupv1.BackupProblemKind_BACKUP_PROBLEM_KIND_GONE:
 			n.title = "Backups of " + who + " are gone"
@@ -444,7 +444,7 @@ func (s *Service) backups(ctx context.Context, _ *db.Queries, _ *uuid.UUID) ([]n
 		out = append(out, n)
 	}
 	return together(out, func(all []need) need {
-		return need{id: "backups", kind: needv1.NeedKind_NEED_KIND_BACKUP, title: number(len(all)) + " projects are not backed up as they should be", action: lookAll, link: "/console"}
+		return need{id: "backups", kind: needv1.OpenNeedKind_OPEN_NEED_KIND_BACKUP, title: number(len(all)) + " projects are not backed up as they should be", action: lookAll, link: "/console"}
 	}), nil
 }
 
@@ -457,18 +457,18 @@ func (s *Service) advice(ctx context.Context, _ *db.Queries, _ *uuid.UUID) ([]ne
 	var out []need
 	for _, a := range list {
 		n := need{
-			id: "advice:" + a.GetId(), kind: needv1.NeedKind_NEED_KIND_SECURITY, urgency: today, title: a.GetTitle(), why: a.GetWhy(), action: look, link: a.GetLink(),
+			id: "advice:" + a.GetId(), kind: needv1.OpenNeedKind_OPEN_NEED_KIND_SECURITY, urgency: today, title: a.GetTitle(), why: a.GetWhy(), action: look, link: a.GetLink(),
 			size: int64(len(a.GetDetails())),
 		}
 		switch what, _, _ := strings.Cut(a.GetId(), ":"); {
 		case strings.HasPrefix(a.GetId(), advice.RestartPrefix):
-			n.kind, n.title, n.why = needv1.NeedKind_NEED_KIND_SERVER, a.GetServerName()+" waits for a restart", "Updates take effect only then. The sites are away for a minute or two."
+			n.kind, n.title, n.why = needv1.OpenNeedKind_OPEN_NEED_KIND_SERVER, a.GetServerName()+" waits for a restart", "Updates take effect only then. The sites are away for a minute or two."
 		case what == "innkeeper-update":
-			n.kind, n.action = needv1.NeedKind_NEED_KIND_UPDATE, "Install it"
+			n.kind, n.action = needv1.OpenNeedKind_OPEN_NEED_KIND_UPDATE, "Install it"
 		case what == "backups-none":
-			n.kind = needv1.NeedKind_NEED_KIND_BACKUP
+			n.kind = needv1.OpenNeedKind_OPEN_NEED_KIND_BACKUP
 		case what == "emails-brand":
-			n.kind, n.urgency = needv1.NeedKind_NEED_KIND_EMAIL, now
+			n.kind, n.urgency = needv1.OpenNeedKind_OPEN_NEED_KIND_EMAIL, now
 		}
 		if a.GetServerName() != "" && !strings.Contains(n.title, a.GetServerName()) {
 			n.title = a.GetServerName() + ": " + n.title

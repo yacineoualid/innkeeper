@@ -15,14 +15,14 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/need/v1/need.proto.
  */
 export const file_innkeeper_need_v1_need: GenFile = /*@__PURE__*/
-  fileDesc("Chxpbm5rZWVwZXIvbmVlZC92MS9uZWVkLnByb3RvEhFpbm5rZWVwZXIubmVlZC52MSK9AgoETmVlZBIKCgJpZBgBIAEoCRIpCgRraW5kGAIgASgOMhsuaW5ua2VlcGVyLm5lZWQudjEuTmVlZEtpbmQSLwoHdXJnZW5jeRgDIAEoDjIeLmlubmtlZXBlci5uZWVkLnYxLk5lZWRVcmdlbmN5Eg0KBXRpdGxlGAQgASgJEgsKA3doeRgFIAEoCRIOCgZhY3Rpb24YBiABKAkSDAoEbGluaxgHIAEoCRINCgVjb3VudBgIIAEoDRIpCgVzaW5jZRgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASKQoFdW50aWwYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCmF3YXlfdW50aWwYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIi0KEExpc3ROZWVkc1JlcXVlc3QSGQoLcmVzZWxsZXJfaWQYASABKAlCBJj0GBQiOwoRTGlzdE5lZWRzUmVzcG9uc2USJgoFbmVlZHMYASADKAsyFy5pbm5rZWVwZXIubmVlZC52MS5OZWVkImwKElB1dE5lZWRBd2F5UmVxdWVzdBIQCgJpZBgBIAEoCUIEmPQYCRIZCgtyZXNlbGxlcl9pZBgCIAEoCUIEmPQYFBIpCgV1bnRpbBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiFQoTUHV0TmVlZEF3YXlSZXNwb25zZSIoChRCcmluZ05lZWRCYWNrUmVxdWVzdBIQCgJpZBgBIAEoCUIEmPQYCSIXChVCcmluZ05lZWRCYWNrUmVzcG9uc2UqcAoLTmVlZFVyZ2VuY3kSHAoYTkVFRF9VUkdFTkNZX1VOU1BFQ0lGSUVEEAASFAoQTkVFRF9VUkdFTkNZX05PVxABEhYKEk5FRURfVVJHRU5DWV9UT0RBWRACEhUKEU5FRURfVVJHRU5DWV9TT09OEAMqpwMKCE5lZWRLaW5kEhkKFU5FRURfS0lORF9VTlNQRUNJRklFRBAAEhIKDk5FRURfS0lORF9TSVRFEAESFQoRTkVFRF9LSU5EX1BST0pFQ1QQAhIUChBORUVEX0tJTkRfQkFDS1VQEAMSFAoQTkVFRF9LSU5EX1RJQ0tFVBAEEhQKEE5FRURfS0lORF9SRVBPUlQQBRITCg9ORUVEX0tJTkRfT1JERVIQBhISCg5ORUVEX0tJTkRfQklMTBAHEhUKEU5FRURfS0lORF9QQVlNRU5UEAgSEgoOTkVFRF9LSU5EX0NBUkQQCRIUChBORUVEX0tJTkRfRE9NQUlOEAoSEgoOTkVFRF9LSU5EX01PVkUQCxIUChBORUVEX0tJTkRfU0VSVkVSEAwSEgoOTkVFRF9LSU5EX0RJU0sQDRIWChJORUVEX0tJTkRfU0VDVVJJVFkQDhIUChBORUVEX0tJTkRfVVBEQVRFEA8SEwoPTkVFRF9LSU5EX0VNQUlMEBASEwoPTkVFRF9LSU5EX1RFUk1TEBESEwoPTkVFRF9LSU5EX1NQQUNFEBIyvAIKC05lZWRTZXJ2aWNlEl8KCUxpc3ROZWVkcxIjLmlubmtlZXBlci5uZWVkLnYxLkxpc3ROZWVkc1JlcXVlc3QaJC5pbm5rZWVwZXIubmVlZC52MS5MaXN0TmVlZHNSZXNwb25zZSIHkAIByPMYARJiCgtQdXROZWVkQXdheRIlLmlubmtlZXBlci5uZWVkLnYxLlB1dE5lZWRBd2F5UmVxdWVzdBomLmlubmtlZXBlci5uZWVkLnYxLlB1dE5lZWRBd2F5UmVzcG9uc2UiBMjzGAESaAoNQnJpbmdOZWVkQmFjaxInLmlubmtlZXBlci5uZWVkLnYxLkJyaW5nTmVlZEJhY2tSZXF1ZXN0GiguaW5ua2VlcGVyLm5lZWQudjEuQnJpbmdOZWVkQmFja1Jlc3BvbnNlIgTI8xgBQssBChVjb20uaW5ua2VlcGVyLm5lZWQudjFCCU5lZWRQcm90b1ABWkFnaXRodWIuY29tL3lhY2luZW91YWxpZC9pbm5rZWVwZXIvZ2VuL2dvL2lubmtlZXBlci9uZWVkL3YxO25lZWR2MaICA0lOWKoCEUlubmtlZXBlci5OZWVkLlYxygIRSW5ua2VlcGVyXE5lZWRcVjHiAh1Jbm5rZWVwZXJcTmVlZFxWMVxHUEJNZXRhZGF0YeoCE0lubmtlZXBlcjo6TmVlZDo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options]);
+  fileDesc("Chxpbm5rZWVwZXIvbmVlZC92MS9uZWVkLnByb3RvEhFpbm5rZWVwZXIubmVlZC52MSLFAgoIT3Blbk5lZWQSCgoCaWQYASABKAkSLQoEa2luZBgCIAEoDjIfLmlubmtlZXBlci5uZWVkLnYxLk9wZW5OZWVkS2luZBIvCgd1cmdlbmN5GAMgASgOMh4uaW5ua2VlcGVyLm5lZWQudjEuTmVlZFVyZ2VuY3kSDQoFdGl0bGUYBCABKAkSCwoDd2h5GAUgASgJEg4KBmFjdGlvbhgGIAEoCRIMCgRsaW5rGAcgASgJEg0KBWNvdW50GAggASgNEikKBXNpbmNlGAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIpCgV1bnRpbBgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKYXdheV91bnRpbBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiLQoQTGlzdE5lZWRzUmVxdWVzdBIZCgtyZXNlbGxlcl9pZBgBIAEoCUIEmPQYFCI/ChFMaXN0TmVlZHNSZXNwb25zZRIqCgVuZWVkcxgBIAMoCzIbLmlubmtlZXBlci5uZWVkLnYxLk9wZW5OZWVkImwKElB1dE5lZWRBd2F5UmVxdWVzdBIQCgJpZBgBIAEoCUIEmPQYCRIZCgtyZXNlbGxlcl9pZBgCIAEoCUIEmPQYFBIpCgV1bnRpbBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiFQoTUHV0TmVlZEF3YXlSZXNwb25zZSIoChRCcmluZ05lZWRCYWNrUmVxdWVzdBIQCgJpZBgBIAEoCUIEmPQYCSIXChVCcmluZ05lZWRCYWNrUmVzcG9uc2UqcAoLTmVlZFVyZ2VuY3kSHAoYTkVFRF9VUkdFTkNZX1VOU1BFQ0lGSUVEEAASFAoQTkVFRF9VUkdFTkNZX05PVxABEhYKEk5FRURfVVJHRU5DWV9UT0RBWRACEhUKEU5FRURfVVJHRU5DWV9TT09OEAMqigQKDE9wZW5OZWVkS2luZBIeChpPUEVOX05FRURfS0lORF9VTlNQRUNJRklFRBAAEhcKE09QRU5fTkVFRF9LSU5EX1NJVEUQARIaChZPUEVOX05FRURfS0lORF9QUk9KRUNUEAISGQoVT1BFTl9ORUVEX0tJTkRfQkFDS1VQEAMSGQoVT1BFTl9ORUVEX0tJTkRfVElDS0VUEAQSGQoVT1BFTl9ORUVEX0tJTkRfUkVQT1JUEAUSGAoUT1BFTl9ORUVEX0tJTkRfT1JERVIQBhIXChNPUEVOX05FRURfS0lORF9CSUxMEAcSGgoWT1BFTl9ORUVEX0tJTkRfUEFZTUVOVBAIEhcKE09QRU5fTkVFRF9LSU5EX0NBUkQQCRIZChVPUEVOX05FRURfS0lORF9ET01BSU4QChIXChNPUEVOX05FRURfS0lORF9NT1ZFEAsSGQoVT1BFTl9ORUVEX0tJTkRfU0VSVkVSEAwSFwoTT1BFTl9ORUVEX0tJTkRfRElTSxANEhsKF09QRU5fTkVFRF9LSU5EX1NFQ1VSSVRZEA4SGQoVT1BFTl9ORUVEX0tJTkRfVVBEQVRFEA8SGAoUT1BFTl9ORUVEX0tJTkRfRU1BSUwQEBIYChRPUEVOX05FRURfS0lORF9URVJNUxAREhgKFE9QRU5fTkVFRF9LSU5EX1NQQUNFEBIyvAIKC05lZWRTZXJ2aWNlEl8KCUxpc3ROZWVkcxIjLmlubmtlZXBlci5uZWVkLnYxLkxpc3ROZWVkc1JlcXVlc3QaJC5pbm5rZWVwZXIubmVlZC52MS5MaXN0TmVlZHNSZXNwb25zZSIHkAIByPMYARJiCgtQdXROZWVkQXdheRIlLmlubmtlZXBlci5uZWVkLnYxLlB1dE5lZWRBd2F5UmVxdWVzdBomLmlubmtlZXBlci5uZWVkLnYxLlB1dE5lZWRBd2F5UmVzcG9uc2UiBMjzGAESaAoNQnJpbmdOZWVkQmFjaxInLmlubmtlZXBlci5uZWVkLnYxLkJyaW5nTmVlZEJhY2tSZXF1ZXN0GiguaW5ua2VlcGVyLm5lZWQudjEuQnJpbmdOZWVkQmFja1Jlc3BvbnNlIgTI8xgBQssBChVjb20uaW5ua2VlcGVyLm5lZWQudjFCCU5lZWRQcm90b1ABWkFnaXRodWIuY29tL3lhY2luZW91YWxpZC9pbm5rZWVwZXIvZ2VuL2dvL2lubmtlZXBlci9uZWVkL3YxO25lZWR2MaICA0lOWKoCEUlubmtlZXBlci5OZWVkLlYxygIRSW5ua2VlcGVyXE5lZWRcVjHiAh1Jbm5rZWVwZXJcTmVlZFxWMVxHUEJNZXRhZGF0YeoCE0lubmtlZXBlcjo6TmVlZDo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options]);
 
 /**
- * Need is something that waits for somebody.
+ * OpenNeed is something that waits for somebody.
  *
- * @generated from message innkeeper.need.v1.Need
+ * @generated from message innkeeper.need.v1.OpenNeed
  */
-export type Need = Message<"innkeeper.need.v1.Need"> & {
+export type OpenNeed = Message<"innkeeper.need.v1.OpenNeed"> & {
   /**
    * Names it, such as "alert:ID": what it is, and what it is about.
    *
@@ -31,9 +31,9 @@ export type Need = Message<"innkeeper.need.v1.Need"> & {
   id: string;
 
   /**
-   * @generated from field: innkeeper.need.v1.NeedKind kind = 2;
+   * @generated from field: innkeeper.need.v1.OpenNeedKind kind = 2;
    */
-  kind: NeedKind;
+  kind: OpenNeedKind;
 
   /**
    * @generated from field: innkeeper.need.v1.NeedUrgency urgency = 3;
@@ -98,10 +98,10 @@ export type Need = Message<"innkeeper.need.v1.Need"> & {
 };
 
 /**
- * Describes the message innkeeper.need.v1.Need.
- * Use `create(NeedSchema)` to create a new message.
+ * Describes the message innkeeper.need.v1.OpenNeed.
+ * Use `create(OpenNeedSchema)` to create a new message.
  */
-export const NeedSchema: GenMessage<Need> = /*@__PURE__*/
+export const OpenNeedSchema: GenMessage<OpenNeed> = /*@__PURE__*/
   messageDesc(file_innkeeper_need_v1_need, 0);
 
 /**
@@ -131,9 +131,9 @@ export type ListNeedsResponse = Message<"innkeeper.need.v1.ListNeedsResponse"> &
   /**
    * The most pressing first, and what the caller has put away last.
    *
-   * @generated from field: repeated innkeeper.need.v1.Need needs = 1;
+   * @generated from field: repeated innkeeper.need.v1.OpenNeed needs = 1;
    */
-  needs: Need[];
+  needs: OpenNeed[];
 };
 
 /**
@@ -148,7 +148,7 @@ export const ListNeedsResponseSchema: GenMessage<ListNeedsResponse> = /*@__PURE_
  */
 export type PutNeedAwayRequest = Message<"innkeeper.need.v1.PutNeedAwayRequest"> & {
   /**
-   * A Need's.
+   * An OpenNeed's.
    *
    * @generated from field: string id = 1;
    */
@@ -255,119 +255,119 @@ export const NeedUrgencySchema: GenEnum<NeedUrgency> = /*@__PURE__*/
   enumDesc(file_innkeeper_need_v1_need, 0);
 
 /**
- * NeedKind is what it is about.
+ * OpenNeedKind is what it is about.
  *
- * @generated from enum innkeeper.need.v1.NeedKind
+ * @generated from enum innkeeper.need.v1.OpenNeedKind
  */
-export enum NeedKind {
+export enum OpenNeedKind {
   /**
-   * @generated from enum value: NEED_KIND_UNSPECIFIED = 0;
+   * @generated from enum value: OPEN_NEED_KIND_UNSPECIFIED = 0;
    */
   UNSPECIFIED = 0,
 
   /**
-   * @generated from enum value: NEED_KIND_SITE = 1;
+   * @generated from enum value: OPEN_NEED_KIND_SITE = 1;
    */
   SITE = 1,
 
   /**
-   * @generated from enum value: NEED_KIND_PROJECT = 2;
+   * @generated from enum value: OPEN_NEED_KIND_PROJECT = 2;
    */
   PROJECT = 2,
 
   /**
-   * @generated from enum value: NEED_KIND_BACKUP = 3;
+   * @generated from enum value: OPEN_NEED_KIND_BACKUP = 3;
    */
   BACKUP = 3,
 
   /**
-   * @generated from enum value: NEED_KIND_TICKET = 4;
+   * @generated from enum value: OPEN_NEED_KIND_TICKET = 4;
    */
   TICKET = 4,
 
   /**
-   * @generated from enum value: NEED_KIND_REPORT = 5;
+   * @generated from enum value: OPEN_NEED_KIND_REPORT = 5;
    */
   REPORT = 5,
 
   /**
-   * @generated from enum value: NEED_KIND_ORDER = 6;
+   * @generated from enum value: OPEN_NEED_KIND_ORDER = 6;
    */
   ORDER = 6,
 
   /**
-   * @generated from enum value: NEED_KIND_BILL = 7;
+   * @generated from enum value: OPEN_NEED_KIND_BILL = 7;
    */
   BILL = 7,
 
   /**
    * A bank, or the service for payments, says something.
    *
-   * @generated from enum value: NEED_KIND_PAYMENT = 8;
+   * @generated from enum value: OPEN_NEED_KIND_PAYMENT = 8;
    */
   PAYMENT = 8,
 
   /**
-   * @generated from enum value: NEED_KIND_CARD = 9;
+   * @generated from enum value: OPEN_NEED_KIND_CARD = 9;
    */
   CARD = 9,
 
   /**
-   * @generated from enum value: NEED_KIND_DOMAIN = 10;
+   * @generated from enum value: OPEN_NEED_KIND_DOMAIN = 10;
    */
   DOMAIN = 10,
 
   /**
-   * @generated from enum value: NEED_KIND_MOVE = 11;
+   * @generated from enum value: OPEN_NEED_KIND_MOVE = 11;
    */
   MOVE = 11,
 
   /**
-   * @generated from enum value: NEED_KIND_SERVER = 12;
+   * @generated from enum value: OPEN_NEED_KIND_SERVER = 12;
    */
   SERVER = 12,
 
   /**
    * The disk of a server.
    *
-   * @generated from enum value: NEED_KIND_DISK = 13;
+   * @generated from enum value: OPEN_NEED_KIND_DISK = 13;
    */
   DISK = 13,
 
   /**
    * Holes, harmful files and the like.
    *
-   * @generated from enum value: NEED_KIND_SECURITY = 14;
+   * @generated from enum value: OPEN_NEED_KIND_SECURITY = 14;
    */
   SECURITY = 14,
 
   /**
-   * @generated from enum value: NEED_KIND_UPDATE = 15;
+   * @generated from enum value: OPEN_NEED_KIND_UPDATE = 15;
    */
   UPDATE = 15,
 
   /**
-   * @generated from enum value: NEED_KIND_EMAIL = 16;
+   * @generated from enum value: OPEN_NEED_KIND_EMAIL = 16;
    */
   EMAIL = 16,
 
   /**
-   * @generated from enum value: NEED_KIND_TERMS = 17;
+   * @generated from enum value: OPEN_NEED_KIND_TERMS = 17;
    */
   TERMS = 17,
 
   /**
    * What a project may have on the disk.
    *
-   * @generated from enum value: NEED_KIND_SPACE = 18;
+   * @generated from enum value: OPEN_NEED_KIND_SPACE = 18;
    */
   SPACE = 18,
 }
 
 /**
- * Describes the enum innkeeper.need.v1.NeedKind.
+ * Describes the enum innkeeper.need.v1.OpenNeedKind.
  */
-export const NeedKindSchema: GenEnum<NeedKind> = /*@__PURE__*/
+export const OpenNeedKindSchema: GenEnum<OpenNeedKind> = /*@__PURE__*/
   enumDesc(file_innkeeper_need_v1_need, 1);
 
 /**

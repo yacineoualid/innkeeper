@@ -80,115 +80,115 @@ func (NeedUrgency) EnumDescriptor() ([]byte, []int) {
 	return file_innkeeper_need_v1_need_proto_rawDescGZIP(), []int{0}
 }
 
-// NeedKind is what it is about.
-type NeedKind int32
+// OpenNeedKind is what it is about.
+type OpenNeedKind int32
 
 const (
-	NeedKind_NEED_KIND_UNSPECIFIED NeedKind = 0
-	NeedKind_NEED_KIND_SITE        NeedKind = 1
-	NeedKind_NEED_KIND_PROJECT     NeedKind = 2
-	NeedKind_NEED_KIND_BACKUP      NeedKind = 3
-	NeedKind_NEED_KIND_TICKET      NeedKind = 4
-	NeedKind_NEED_KIND_REPORT      NeedKind = 5
-	NeedKind_NEED_KIND_ORDER       NeedKind = 6
-	NeedKind_NEED_KIND_BILL        NeedKind = 7
+	OpenNeedKind_OPEN_NEED_KIND_UNSPECIFIED OpenNeedKind = 0
+	OpenNeedKind_OPEN_NEED_KIND_SITE        OpenNeedKind = 1
+	OpenNeedKind_OPEN_NEED_KIND_PROJECT     OpenNeedKind = 2
+	OpenNeedKind_OPEN_NEED_KIND_BACKUP      OpenNeedKind = 3
+	OpenNeedKind_OPEN_NEED_KIND_TICKET      OpenNeedKind = 4
+	OpenNeedKind_OPEN_NEED_KIND_REPORT      OpenNeedKind = 5
+	OpenNeedKind_OPEN_NEED_KIND_ORDER       OpenNeedKind = 6
+	OpenNeedKind_OPEN_NEED_KIND_BILL        OpenNeedKind = 7
 	// A bank, or the service for payments, says something.
-	NeedKind_NEED_KIND_PAYMENT NeedKind = 8
-	NeedKind_NEED_KIND_CARD    NeedKind = 9
-	NeedKind_NEED_KIND_DOMAIN  NeedKind = 10
-	NeedKind_NEED_KIND_MOVE    NeedKind = 11
-	NeedKind_NEED_KIND_SERVER  NeedKind = 12
+	OpenNeedKind_OPEN_NEED_KIND_PAYMENT OpenNeedKind = 8
+	OpenNeedKind_OPEN_NEED_KIND_CARD    OpenNeedKind = 9
+	OpenNeedKind_OPEN_NEED_KIND_DOMAIN  OpenNeedKind = 10
+	OpenNeedKind_OPEN_NEED_KIND_MOVE    OpenNeedKind = 11
+	OpenNeedKind_OPEN_NEED_KIND_SERVER  OpenNeedKind = 12
 	// The disk of a server.
-	NeedKind_NEED_KIND_DISK NeedKind = 13
+	OpenNeedKind_OPEN_NEED_KIND_DISK OpenNeedKind = 13
 	// Holes, harmful files and the like.
-	NeedKind_NEED_KIND_SECURITY NeedKind = 14
-	NeedKind_NEED_KIND_UPDATE   NeedKind = 15
-	NeedKind_NEED_KIND_EMAIL    NeedKind = 16
-	NeedKind_NEED_KIND_TERMS    NeedKind = 17
+	OpenNeedKind_OPEN_NEED_KIND_SECURITY OpenNeedKind = 14
+	OpenNeedKind_OPEN_NEED_KIND_UPDATE   OpenNeedKind = 15
+	OpenNeedKind_OPEN_NEED_KIND_EMAIL    OpenNeedKind = 16
+	OpenNeedKind_OPEN_NEED_KIND_TERMS    OpenNeedKind = 17
 	// What a project may have on the disk.
-	NeedKind_NEED_KIND_SPACE NeedKind = 18
+	OpenNeedKind_OPEN_NEED_KIND_SPACE OpenNeedKind = 18
 )
 
-// Enum value maps for NeedKind.
+// Enum value maps for OpenNeedKind.
 var (
-	NeedKind_name = map[int32]string{
-		0:  "NEED_KIND_UNSPECIFIED",
-		1:  "NEED_KIND_SITE",
-		2:  "NEED_KIND_PROJECT",
-		3:  "NEED_KIND_BACKUP",
-		4:  "NEED_KIND_TICKET",
-		5:  "NEED_KIND_REPORT",
-		6:  "NEED_KIND_ORDER",
-		7:  "NEED_KIND_BILL",
-		8:  "NEED_KIND_PAYMENT",
-		9:  "NEED_KIND_CARD",
-		10: "NEED_KIND_DOMAIN",
-		11: "NEED_KIND_MOVE",
-		12: "NEED_KIND_SERVER",
-		13: "NEED_KIND_DISK",
-		14: "NEED_KIND_SECURITY",
-		15: "NEED_KIND_UPDATE",
-		16: "NEED_KIND_EMAIL",
-		17: "NEED_KIND_TERMS",
-		18: "NEED_KIND_SPACE",
+	OpenNeedKind_name = map[int32]string{
+		0:  "OPEN_NEED_KIND_UNSPECIFIED",
+		1:  "OPEN_NEED_KIND_SITE",
+		2:  "OPEN_NEED_KIND_PROJECT",
+		3:  "OPEN_NEED_KIND_BACKUP",
+		4:  "OPEN_NEED_KIND_TICKET",
+		5:  "OPEN_NEED_KIND_REPORT",
+		6:  "OPEN_NEED_KIND_ORDER",
+		7:  "OPEN_NEED_KIND_BILL",
+		8:  "OPEN_NEED_KIND_PAYMENT",
+		9:  "OPEN_NEED_KIND_CARD",
+		10: "OPEN_NEED_KIND_DOMAIN",
+		11: "OPEN_NEED_KIND_MOVE",
+		12: "OPEN_NEED_KIND_SERVER",
+		13: "OPEN_NEED_KIND_DISK",
+		14: "OPEN_NEED_KIND_SECURITY",
+		15: "OPEN_NEED_KIND_UPDATE",
+		16: "OPEN_NEED_KIND_EMAIL",
+		17: "OPEN_NEED_KIND_TERMS",
+		18: "OPEN_NEED_KIND_SPACE",
 	}
-	NeedKind_value = map[string]int32{
-		"NEED_KIND_UNSPECIFIED": 0,
-		"NEED_KIND_SITE":        1,
-		"NEED_KIND_PROJECT":     2,
-		"NEED_KIND_BACKUP":      3,
-		"NEED_KIND_TICKET":      4,
-		"NEED_KIND_REPORT":      5,
-		"NEED_KIND_ORDER":       6,
-		"NEED_KIND_BILL":        7,
-		"NEED_KIND_PAYMENT":     8,
-		"NEED_KIND_CARD":        9,
-		"NEED_KIND_DOMAIN":      10,
-		"NEED_KIND_MOVE":        11,
-		"NEED_KIND_SERVER":      12,
-		"NEED_KIND_DISK":        13,
-		"NEED_KIND_SECURITY":    14,
-		"NEED_KIND_UPDATE":      15,
-		"NEED_KIND_EMAIL":       16,
-		"NEED_KIND_TERMS":       17,
-		"NEED_KIND_SPACE":       18,
+	OpenNeedKind_value = map[string]int32{
+		"OPEN_NEED_KIND_UNSPECIFIED": 0,
+		"OPEN_NEED_KIND_SITE":        1,
+		"OPEN_NEED_KIND_PROJECT":     2,
+		"OPEN_NEED_KIND_BACKUP":      3,
+		"OPEN_NEED_KIND_TICKET":      4,
+		"OPEN_NEED_KIND_REPORT":      5,
+		"OPEN_NEED_KIND_ORDER":       6,
+		"OPEN_NEED_KIND_BILL":        7,
+		"OPEN_NEED_KIND_PAYMENT":     8,
+		"OPEN_NEED_KIND_CARD":        9,
+		"OPEN_NEED_KIND_DOMAIN":      10,
+		"OPEN_NEED_KIND_MOVE":        11,
+		"OPEN_NEED_KIND_SERVER":      12,
+		"OPEN_NEED_KIND_DISK":        13,
+		"OPEN_NEED_KIND_SECURITY":    14,
+		"OPEN_NEED_KIND_UPDATE":      15,
+		"OPEN_NEED_KIND_EMAIL":       16,
+		"OPEN_NEED_KIND_TERMS":       17,
+		"OPEN_NEED_KIND_SPACE":       18,
 	}
 )
 
-func (x NeedKind) Enum() *NeedKind {
-	p := new(NeedKind)
+func (x OpenNeedKind) Enum() *OpenNeedKind {
+	p := new(OpenNeedKind)
 	*p = x
 	return p
 }
 
-func (x NeedKind) String() string {
+func (x OpenNeedKind) String() string {
 	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
 }
 
-func (NeedKind) Descriptor() protoreflect.EnumDescriptor {
+func (OpenNeedKind) Descriptor() protoreflect.EnumDescriptor {
 	return file_innkeeper_need_v1_need_proto_enumTypes[1].Descriptor()
 }
 
-func (NeedKind) Type() protoreflect.EnumType {
+func (OpenNeedKind) Type() protoreflect.EnumType {
 	return &file_innkeeper_need_v1_need_proto_enumTypes[1]
 }
 
-func (x NeedKind) Number() protoreflect.EnumNumber {
+func (x OpenNeedKind) Number() protoreflect.EnumNumber {
 	return protoreflect.EnumNumber(x)
 }
 
-// Deprecated: Use NeedKind.Descriptor instead.
-func (NeedKind) EnumDescriptor() ([]byte, []int) {
+// Deprecated: Use OpenNeedKind.Descriptor instead.
+func (OpenNeedKind) EnumDescriptor() ([]byte, []int) {
 	return file_innkeeper_need_v1_need_proto_rawDescGZIP(), []int{1}
 }
 
-// Need is something that waits for somebody.
-type Need struct {
+// OpenNeed is something that waits for somebody.
+type OpenNeed struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Names it, such as "alert:ID": what it is, and what it is about.
-	Id      string      `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Kind    NeedKind    `protobuf:"varint,2,opt,name=kind,proto3,enum=innkeeper.need.v1.NeedKind" json:"kind,omitempty"`
-	Urgency NeedUrgency `protobuf:"varint,3,opt,name=urgency,proto3,enum=innkeeper.need.v1.NeedUrgency" json:"urgency,omitempty"`
+	Id      string       `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Kind    OpenNeedKind `protobuf:"varint,2,opt,name=kind,proto3,enum=innkeeper.need.v1.OpenNeedKind" json:"kind,omitempty"`
+	Urgency NeedUrgency  `protobuf:"varint,3,opt,name=urgency,proto3,enum=innkeeper.need.v1.NeedUrgency" json:"urgency,omitempty"`
 	// What it is, such as "3 customers wait for an answer".
 	Title string `protobuf:"bytes,4,opt,name=title,proto3" json:"title,omitempty"`
 	// More about it, as sentences; it can be empty.
@@ -209,20 +209,20 @@ type Need struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *Need) Reset() {
-	*x = Need{}
+func (x *OpenNeed) Reset() {
+	*x = OpenNeed{}
 	mi := &file_innkeeper_need_v1_need_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *Need) String() string {
+func (x *OpenNeed) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*Need) ProtoMessage() {}
+func (*OpenNeed) ProtoMessage() {}
 
-func (x *Need) ProtoReflect() protoreflect.Message {
+func (x *OpenNeed) ProtoReflect() protoreflect.Message {
 	mi := &file_innkeeper_need_v1_need_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -234,82 +234,82 @@ func (x *Need) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use Need.ProtoReflect.Descriptor instead.
-func (*Need) Descriptor() ([]byte, []int) {
+// Deprecated: Use OpenNeed.ProtoReflect.Descriptor instead.
+func (*OpenNeed) Descriptor() ([]byte, []int) {
 	return file_innkeeper_need_v1_need_proto_rawDescGZIP(), []int{0}
 }
 
-func (x *Need) GetId() string {
+func (x *OpenNeed) GetId() string {
 	if x != nil {
 		return x.Id
 	}
 	return ""
 }
 
-func (x *Need) GetKind() NeedKind {
+func (x *OpenNeed) GetKind() OpenNeedKind {
 	if x != nil {
 		return x.Kind
 	}
-	return NeedKind_NEED_KIND_UNSPECIFIED
+	return OpenNeedKind_OPEN_NEED_KIND_UNSPECIFIED
 }
 
-func (x *Need) GetUrgency() NeedUrgency {
+func (x *OpenNeed) GetUrgency() NeedUrgency {
 	if x != nil {
 		return x.Urgency
 	}
 	return NeedUrgency_NEED_URGENCY_UNSPECIFIED
 }
 
-func (x *Need) GetTitle() string {
+func (x *OpenNeed) GetTitle() string {
 	if x != nil {
 		return x.Title
 	}
 	return ""
 }
 
-func (x *Need) GetWhy() string {
+func (x *OpenNeed) GetWhy() string {
 	if x != nil {
 		return x.Why
 	}
 	return ""
 }
 
-func (x *Need) GetAction() string {
+func (x *OpenNeed) GetAction() string {
 	if x != nil {
 		return x.Action
 	}
 	return ""
 }
 
-func (x *Need) GetLink() string {
+func (x *OpenNeed) GetLink() string {
 	if x != nil {
 		return x.Link
 	}
 	return ""
 }
 
-func (x *Need) GetCount() uint32 {
+func (x *OpenNeed) GetCount() uint32 {
 	if x != nil {
 		return x.Count
 	}
 	return 0
 }
 
-func (x *Need) GetSince() *timestamppb.Timestamp {
+func (x *OpenNeed) GetSince() *timestamppb.Timestamp {
 	if x != nil {
 		return x.Since
 	}
 	return nil
 }
 
-func (x *Need) GetUntil() *timestamppb.Timestamp {
+func (x *OpenNeed) GetUntil() *timestamppb.Timestamp {
 	if x != nil {
 		return x.Until
 	}
 	return nil
 }
 
-func (x *Need) GetAwayUntil() *timestamppb.Timestamp {
+func (x *OpenNeed) GetAwayUntil() *timestamppb.Timestamp {
 	if x != nil {
 		return x.AwayUntil
 	}
@@ -365,7 +365,7 @@ func (x *ListNeedsRequest) GetResellerId() string {
 type ListNeedsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The most pressing first, and what the caller has put away last.
-	Needs         []*Need `protobuf:"bytes,1,rep,name=needs,proto3" json:"needs,omitempty"`
+	Needs         []*OpenNeed `protobuf:"bytes,1,rep,name=needs,proto3" json:"needs,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -400,7 +400,7 @@ func (*ListNeedsResponse) Descriptor() ([]byte, []int) {
 	return file_innkeeper_need_v1_need_proto_rawDescGZIP(), []int{2}
 }
 
-func (x *ListNeedsResponse) GetNeeds() []*Need {
+func (x *ListNeedsResponse) GetNeeds() []*OpenNeed {
 	if x != nil {
 		return x.Needs
 	}
@@ -409,7 +409,7 @@ func (x *ListNeedsResponse) GetNeeds() []*Need {
 
 type PutNeedAwayRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// A Need's.
+	// An OpenNeed's.
 	Id         string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	ResellerId string `protobuf:"bytes,2,opt,name=reseller_id,json=resellerId,proto3" json:"reseller_id,omitempty"`
 	// When it is to come back: within eight days, and for what is pressing within an hour.
@@ -589,10 +589,10 @@ var File_innkeeper_need_v1_need_proto protoreflect.FileDescriptor
 
 const file_innkeeper_need_v1_need_proto_rawDesc = "" +
 	"\n" +
-	"\x1cinnkeeper/need/v1/need.proto\x12\x11innkeeper.need.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\"\x8a\x03\n" +
-	"\x04Need\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12/\n" +
-	"\x04kind\x18\x02 \x01(\x0e2\x1b.innkeeper.need.v1.NeedKindR\x04kind\x128\n" +
+	"\x1cinnkeeper/need/v1/need.proto\x12\x11innkeeper.need.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\"\x92\x03\n" +
+	"\bOpenNeed\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x123\n" +
+	"\x04kind\x18\x02 \x01(\x0e2\x1f.innkeeper.need.v1.OpenNeedKindR\x04kind\x128\n" +
 	"\aurgency\x18\x03 \x01(\x0e2\x1e.innkeeper.need.v1.NeedUrgencyR\aurgency\x12\x14\n" +
 	"\x05title\x18\x04 \x01(\tR\x05title\x12\x10\n" +
 	"\x03why\x18\x05 \x01(\tR\x03why\x12\x16\n" +
@@ -606,9 +606,9 @@ const file_innkeeper_need_v1_need_proto_rawDesc = "" +
 	"away_until\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tawayUntil\"9\n" +
 	"\x10ListNeedsRequest\x12%\n" +
 	"\vreseller_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x14R\n" +
-	"resellerId\"B\n" +
-	"\x11ListNeedsResponse\x12-\n" +
-	"\x05needs\x18\x01 \x03(\v2\x17.innkeeper.need.v1.NeedR\x05needs\"\x83\x01\n" +
+	"resellerId\"F\n" +
+	"\x11ListNeedsResponse\x121\n" +
+	"\x05needs\x18\x01 \x03(\v2\x1b.innkeeper.need.v1.OpenNeedR\x05needs\"\x83\x01\n" +
 	"\x12PutNeedAwayRequest\x12\x14\n" +
 	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\tR\x02id\x12%\n" +
 	"\vreseller_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\x14R\n" +
@@ -622,28 +622,28 @@ const file_innkeeper_need_v1_need_proto_rawDesc = "" +
 	"\x18NEED_URGENCY_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10NEED_URGENCY_NOW\x10\x01\x12\x16\n" +
 	"\x12NEED_URGENCY_TODAY\x10\x02\x12\x15\n" +
-	"\x11NEED_URGENCY_SOON\x10\x03*\xa7\x03\n" +
-	"\bNeedKind\x12\x19\n" +
-	"\x15NEED_KIND_UNSPECIFIED\x10\x00\x12\x12\n" +
-	"\x0eNEED_KIND_SITE\x10\x01\x12\x15\n" +
-	"\x11NEED_KIND_PROJECT\x10\x02\x12\x14\n" +
-	"\x10NEED_KIND_BACKUP\x10\x03\x12\x14\n" +
-	"\x10NEED_KIND_TICKET\x10\x04\x12\x14\n" +
-	"\x10NEED_KIND_REPORT\x10\x05\x12\x13\n" +
-	"\x0fNEED_KIND_ORDER\x10\x06\x12\x12\n" +
-	"\x0eNEED_KIND_BILL\x10\a\x12\x15\n" +
-	"\x11NEED_KIND_PAYMENT\x10\b\x12\x12\n" +
-	"\x0eNEED_KIND_CARD\x10\t\x12\x14\n" +
-	"\x10NEED_KIND_DOMAIN\x10\n" +
-	"\x12\x12\n" +
-	"\x0eNEED_KIND_MOVE\x10\v\x12\x14\n" +
-	"\x10NEED_KIND_SERVER\x10\f\x12\x12\n" +
-	"\x0eNEED_KIND_DISK\x10\r\x12\x16\n" +
-	"\x12NEED_KIND_SECURITY\x10\x0e\x12\x14\n" +
-	"\x10NEED_KIND_UPDATE\x10\x0f\x12\x13\n" +
-	"\x0fNEED_KIND_EMAIL\x10\x10\x12\x13\n" +
-	"\x0fNEED_KIND_TERMS\x10\x11\x12\x13\n" +
-	"\x0fNEED_KIND_SPACE\x10\x122\xbc\x02\n" +
+	"\x11NEED_URGENCY_SOON\x10\x03*\x8a\x04\n" +
+	"\fOpenNeedKind\x12\x1e\n" +
+	"\x1aOPEN_NEED_KIND_UNSPECIFIED\x10\x00\x12\x17\n" +
+	"\x13OPEN_NEED_KIND_SITE\x10\x01\x12\x1a\n" +
+	"\x16OPEN_NEED_KIND_PROJECT\x10\x02\x12\x19\n" +
+	"\x15OPEN_NEED_KIND_BACKUP\x10\x03\x12\x19\n" +
+	"\x15OPEN_NEED_KIND_TICKET\x10\x04\x12\x19\n" +
+	"\x15OPEN_NEED_KIND_REPORT\x10\x05\x12\x18\n" +
+	"\x14OPEN_NEED_KIND_ORDER\x10\x06\x12\x17\n" +
+	"\x13OPEN_NEED_KIND_BILL\x10\a\x12\x1a\n" +
+	"\x16OPEN_NEED_KIND_PAYMENT\x10\b\x12\x17\n" +
+	"\x13OPEN_NEED_KIND_CARD\x10\t\x12\x19\n" +
+	"\x15OPEN_NEED_KIND_DOMAIN\x10\n" +
+	"\x12\x17\n" +
+	"\x13OPEN_NEED_KIND_MOVE\x10\v\x12\x19\n" +
+	"\x15OPEN_NEED_KIND_SERVER\x10\f\x12\x17\n" +
+	"\x13OPEN_NEED_KIND_DISK\x10\r\x12\x1b\n" +
+	"\x17OPEN_NEED_KIND_SECURITY\x10\x0e\x12\x19\n" +
+	"\x15OPEN_NEED_KIND_UPDATE\x10\x0f\x12\x18\n" +
+	"\x14OPEN_NEED_KIND_EMAIL\x10\x10\x12\x18\n" +
+	"\x14OPEN_NEED_KIND_TERMS\x10\x11\x12\x18\n" +
+	"\x14OPEN_NEED_KIND_SPACE\x10\x122\xbc\x02\n" +
 	"\vNeedService\x12_\n" +
 	"\tListNeeds\x12#.innkeeper.need.v1.ListNeedsRequest\x1a$.innkeeper.need.v1.ListNeedsResponse\"\a\xc8\xf3\x18\x01\x90\x02\x01\x12b\n" +
 	"\vPutNeedAway\x12%.innkeeper.need.v1.PutNeedAwayRequest\x1a&.innkeeper.need.v1.PutNeedAwayResponse\"\x04\xc8\xf3\x18\x01\x12h\n" +
@@ -666,8 +666,8 @@ var file_innkeeper_need_v1_need_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
 var file_innkeeper_need_v1_need_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
 var file_innkeeper_need_v1_need_proto_goTypes = []any{
 	(NeedUrgency)(0),              // 0: innkeeper.need.v1.NeedUrgency
-	(NeedKind)(0),                 // 1: innkeeper.need.v1.NeedKind
-	(*Need)(nil),                  // 2: innkeeper.need.v1.Need
+	(OpenNeedKind)(0),             // 1: innkeeper.need.v1.OpenNeedKind
+	(*OpenNeed)(nil),              // 2: innkeeper.need.v1.OpenNeed
 	(*ListNeedsRequest)(nil),      // 3: innkeeper.need.v1.ListNeedsRequest
 	(*ListNeedsResponse)(nil),     // 4: innkeeper.need.v1.ListNeedsResponse
 	(*PutNeedAwayRequest)(nil),    // 5: innkeeper.need.v1.PutNeedAwayRequest
@@ -677,12 +677,12 @@ var file_innkeeper_need_v1_need_proto_goTypes = []any{
 	(*timestamppb.Timestamp)(nil), // 9: google.protobuf.Timestamp
 }
 var file_innkeeper_need_v1_need_proto_depIdxs = []int32{
-	1,  // 0: innkeeper.need.v1.Need.kind:type_name -> innkeeper.need.v1.NeedKind
-	0,  // 1: innkeeper.need.v1.Need.urgency:type_name -> innkeeper.need.v1.NeedUrgency
-	9,  // 2: innkeeper.need.v1.Need.since:type_name -> google.protobuf.Timestamp
-	9,  // 3: innkeeper.need.v1.Need.until:type_name -> google.protobuf.Timestamp
-	9,  // 4: innkeeper.need.v1.Need.away_until:type_name -> google.protobuf.Timestamp
-	2,  // 5: innkeeper.need.v1.ListNeedsResponse.needs:type_name -> innkeeper.need.v1.Need
+	1,  // 0: innkeeper.need.v1.OpenNeed.kind:type_name -> innkeeper.need.v1.OpenNeedKind
+	0,  // 1: innkeeper.need.v1.OpenNeed.urgency:type_name -> innkeeper.need.v1.NeedUrgency
+	9,  // 2: innkeeper.need.v1.OpenNeed.since:type_name -> google.protobuf.Timestamp
+	9,  // 3: innkeeper.need.v1.OpenNeed.until:type_name -> google.protobuf.Timestamp
+	9,  // 4: innkeeper.need.v1.OpenNeed.away_until:type_name -> google.protobuf.Timestamp
+	2,  // 5: innkeeper.need.v1.ListNeedsResponse.needs:type_name -> innkeeper.need.v1.OpenNeed
 	9,  // 6: innkeeper.need.v1.PutNeedAwayRequest.until:type_name -> google.protobuf.Timestamp
 	3,  // 7: innkeeper.need.v1.NeedService.ListNeeds:input_type -> innkeeper.need.v1.ListNeedsRequest
 	5,  // 8: innkeeper.need.v1.NeedService.PutNeedAway:input_type -> innkeeper.need.v1.PutNeedAwayRequest

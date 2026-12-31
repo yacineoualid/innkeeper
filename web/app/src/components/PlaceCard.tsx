@@ -10,6 +10,7 @@ import {
   MenuSeparator,
 } from "@innkeeper/ui";
 import { ChevronsUpDown } from "lucide-react";
+import { Waits } from "./MainMenu.tsx";
 
 /** Where somebody can be: a project, or the side of a reseller. */
 export interface Place {
@@ -17,6 +18,8 @@ export interface Place {
   name: string;
   /** Whose it is, or of which plan. */
   detail?: string;
+  /** How many things wait there. */
+  waits?: number;
 }
 
 /**
@@ -52,6 +55,8 @@ export function PlaceCard({
       </span>
     </>
   );
+  // What waits elsewhere is in no entry of this menu.
+  const elsewhere = places.reduce((sum, p) => sum + (p.id === here.id ? 0 : (p.waits ?? 0)), 0);
   const look = slim
     ? "flex min-h-11 min-w-0 max-w-full items-center gap-1.5 rounded-md px-2 text-start"
     : "flex w-full items-center gap-3 rounded-lg border border-line bg-surface p-2.5";
@@ -64,6 +69,7 @@ export function PlaceCard({
           className={`${look} ${slim ? "hover:bg-track" : "hover:border-line-strong"} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus`}
         >
           {card}
+          <Waits count={elsewhere} what="waiting in others" />
           <ChevronsUpDown aria-hidden size={16} className="shrink-0 text-fg-muted" />
           <span className="sr-only">Go to another one</span>
         </button>
@@ -73,7 +79,10 @@ export function PlaceCard({
       <MenuRadioGroup value={here.id} onChange={onChoose}>
         {places.map((p) => (
           <MenuRadioItem key={p.id} value={p.id} hint={p.detail}>
-            {p.name}
+            <span className="flex items-center gap-2">
+              {p.name}
+              <Waits count={p.waits} />
+            </span>
           </MenuRadioItem>
         ))}
       </MenuRadioGroup>

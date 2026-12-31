@@ -90,7 +90,7 @@ func (s *Service) Register(server *connect.Server) {
 type need struct {
 	// id names it for whoever puts it away: it stays the same while the thing is the same.
 	id      string
-	kind    needv1.NeedKind
+	kind    needv1.OpenNeedKind
 	urgency needv1.NeedUrgency
 	title   string
 	why     string
@@ -240,9 +240,9 @@ func (s *Service) ListNeeds(ctx context.Context, req *needv1.ListNeedsRequest) (
 		_, y := away[b.id]
 		return cmp.Or(b2i(x)-b2i(y), inOrder(a, b))
 	})
-	out := &needv1.ListNeedsResponse{Needs: make([]*needv1.Need, len(list))}
+	out := &needv1.ListNeedsResponse{Needs: make([]*needv1.OpenNeed, len(list))}
 	for i, n := range list {
-		out.Needs[i] = &needv1.Need{
+		out.Needs[i] = &needv1.OpenNeed{
 			Id: n.id, Kind: n.kind, Urgency: n.urgency, Title: n.title, Why: n.why, Action: n.action, Link: n.link,
 			Count: uint32(max(n.count, 1)), Since: stamp(n.since), Until: stamp(n.until), AwayUntil: stamp(away[n.id]), //nolint:gosec // it is a number of things that wait
 		}
@@ -266,13 +266,13 @@ func inOrder(a, b need) int {
 // what somebody waits for comes first, and then what is about money.
 func weight(n need) int {
 	switch n.kind {
-	case needv1.NeedKind_NEED_KIND_SERVER, needv1.NeedKind_NEED_KIND_DISK:
+	case needv1.OpenNeedKind_OPEN_NEED_KIND_SERVER, needv1.OpenNeedKind_OPEN_NEED_KIND_DISK:
 		return 0
-	case needv1.NeedKind_NEED_KIND_REPORT, needv1.NeedKind_NEED_KIND_SITE, needv1.NeedKind_NEED_KIND_PROJECT, needv1.NeedKind_NEED_KIND_SPACE, needv1.NeedKind_NEED_KIND_SECURITY:
+	case needv1.OpenNeedKind_OPEN_NEED_KIND_REPORT, needv1.OpenNeedKind_OPEN_NEED_KIND_SITE, needv1.OpenNeedKind_OPEN_NEED_KIND_PROJECT, needv1.OpenNeedKind_OPEN_NEED_KIND_SPACE, needv1.OpenNeedKind_OPEN_NEED_KIND_SECURITY:
 		return 1
-	case needv1.NeedKind_NEED_KIND_PAYMENT, needv1.NeedKind_NEED_KIND_EMAIL, needv1.NeedKind_NEED_KIND_ORDER:
+	case needv1.OpenNeedKind_OPEN_NEED_KIND_PAYMENT, needv1.OpenNeedKind_OPEN_NEED_KIND_EMAIL, needv1.OpenNeedKind_OPEN_NEED_KIND_ORDER:
 		return 2
-	case needv1.NeedKind_NEED_KIND_TICKET, needv1.NeedKind_NEED_KIND_BILL, needv1.NeedKind_NEED_KIND_DOMAIN:
+	case needv1.OpenNeedKind_OPEN_NEED_KIND_TICKET, needv1.OpenNeedKind_OPEN_NEED_KIND_BILL, needv1.OpenNeedKind_OPEN_NEED_KIND_DOMAIN:
 		return 3
 	}
 	return 4

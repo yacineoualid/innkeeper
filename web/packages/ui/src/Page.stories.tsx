@@ -1,8 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { CreditCard, Server } from "lucide-react";
-import { Badge, BigNumber, Button, Door, NeedsYou, needButton, PageHead } from "./index.ts";
+import { CreditCard, Receipt, RotateCw, Server } from "lucide-react";
+import {
+  Badge,
+  BigNumber,
+  Button,
+  buttonClasses,
+  Door,
+  NeedsLater,
+  NeedsYou,
+  NothingNeeded,
+  needButton,
+  PageHead,
+} from "./index.ts";
 
 export default { title: "Pages/Pieces" } satisfies Meta;
 
@@ -70,6 +81,63 @@ export const SeveralNeedYou: StoryObj = {
         },
       ]}
     />
+  ),
+};
+
+export const MoreThanAFew: StoryObj = {
+  render: () => (
+    <NeedsYou
+      needs={[
+        {
+          id: "site",
+          title: "cafe-lumen.example does not work",
+          children: "It answered 500.",
+          when: "Since 08:31",
+          action: (
+            <a href="#site" className={needButton}>
+              Look at it
+            </a>
+          ),
+        },
+      ]}
+      more={<a href="#all">Five more, of which none is urgent</a>}
+    />
+  ),
+};
+
+export const WhatCanWait: StoryObj = {
+  render: () => (
+    <NeedsLater
+      label="Today"
+      needs={[
+        {
+          id: "bill",
+          icon: <Receipt size={20} />,
+          title: "Studio Kern could not be billed",
+          children: "Large has no price in francs.",
+          when: "Since yesterday",
+          action: (
+            <a href="#bill" className={buttonClasses()}>
+              Look at it
+            </a>
+          ),
+        },
+        {
+          id: "restart",
+          icon: <RotateCw size={20} />,
+          title: <a href="#restart">fra-1 waits for a restart</a>,
+          children: "On a phone, the title is the link.",
+        },
+      ]}
+    />
+  ),
+};
+
+export const NothingWaits: StoryObj = {
+  render: () => (
+    <NothingNeeded action={<a href="#lately">What happened lately</a>}>
+      231 projects are backed up every night.
+    </NothingNeeded>
   ),
 };
 

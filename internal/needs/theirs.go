@@ -35,6 +35,8 @@ type theirs struct {
 	user uuid.UUID
 	// firms are the customers whose bills are theirs to pay. agrees are those that agree to terms.
 	firms, agrees []uuid.UUID
+	// names are those of the customers, to tell several apart.
+	names map[uuid.UUID]string
 	// projects are those in which they may change something, by ID.
 	projects map[uuid.UUID]string
 	ids      []uuid.UUID
@@ -45,7 +47,7 @@ type theirs struct {
 // theirsOf reads what somebody has. A member of the staff who looks as a customer sees what is about the
 // projects, and not their bills or questions, as everywhere (ADR-0044).
 func (s *Service) theirsOf(ctx context.Context, q *db.Queries, p *auth.Principal) (*theirs, error) {
-	out := &theirs{user: p.UserID, projects: map[uuid.UUID]string{}, asks: p.Look == nil}
+	out := &theirs{user: p.UserID, names: map[uuid.UUID]string{}, projects: map[uuid.UUID]string{}, asks: p.Look == nil}
 	which := db.ProjectsToSettleParams{Person: p.UserID}
 	if p.Look != nil {
 		if which.CustomerID = &p.Look.Customer; p.Look.Project != uuid.Nil {
@@ -60,6 +62,7 @@ func (s *Service) theirsOf(ctx context.Context, q *db.Queries, p *auth.Principal
 			if !c.Buys {
 				continue
 			}
+			out.names[c.ID] = c.Name
 			if auth.CustomerCan(c.Role, auth.PermBillingManage) {
 				out.firms = append(out.firms, c.ID)
 			}
@@ -87,6 +90,14 @@ func (t *theirs) of(project uuid.UUID) string {
 		return ""
 	}
 	return " of " + t.projects[project]
+}
+
+// who names a customer, for whoever is with more than one.
+func (t *theirs) who(customer uuid.UUID) string {
+	if len(t.names) < 2 {
+		return ""
+	}
+	return t.names[customer]
 }
 
 // customers returns what waits for somebody who is not on the staff.
@@ -128,11 +139,11 @@ func (s *Service) theirAlerts(ctx context.Context, q *db.Queries, t *theirs) ([]
 			continue
 		}
 		at := *a.AccountID
-		n := need{id: strings.Join([]string{"alert", a.Kind, a.Subject, at.String()}, ":"), kind: needv1.NeedKind_NEED_KIND_PROJECT, urgency: today, why: sentence(a.Summary), action: look, link: project(at, ""), since: a.BeganAt}
+		n := need{id: strings.Join([]string{"alert", a.Kind, a.Subject, at.String()}, ":"), kind: needv1.OpenNeedKind_OPEN_NEED_KIND_PROJECT, urgency: today, why: sentence(a.Summary), action: look, link: project(at, ""), since: a.BeganAt}
 		switch a.Kind {
 		case "site":
 			_, why, _ := strings.Cut(a.Summary, ": ")
-			n.id, n.kind, n.urgency = "site:"+a.Subject, needv1.NeedKind_NEED_KIND_SITE, now
+			n.id, n.kind, n.urgency = "site:"+a.Subject, needv1.OpenNeedKind_OPEN_NEED_KIND_SITE, now
 			n.title, n.why, n.link = a.Subject+" does not work", sentence(why), project(at, "/sites")
 			if strings.HasPrefix(why, "it answered ") {
 				broken = append(broken, at)
@@ -140,21 +151,21 @@ func (s *Service) theirAlerts(ctx context.Context, q *db.Queries, t *theirs) ([]
 			down = append(down, n)
 			continue
 		case "project":
-			n.id, n.kind, n.urgency, n.title = spaceID(at), needv1.NeedKind_NEED_KIND_SPACE, soon, "Your space"+t.of(at)+" is nearly full"
+			n.id, n.kind, n.urgency, n.title = spaceID(at), needv1.OpenNeedKind_OPEN_NEED_KIND_SPACE, soon, "Your space"+t.of(at)+" is nearly full"
 			if n.why = "Without room, sites and mail stop to work."; a.Grave {
 				n.urgency, n.title, n.why = now, "Your space"+t.of(at)+" is full", "Nothing more can be saved, and mail does not arrive."
 			}
 		case "certificate":
-			n.kind, n.title, n.link = needv1.NeedKind_NEED_KIND_DOMAIN, "The certificate of "+a.Subject+" could not be renewed", project(at, "/sites")
+			n.kind, n.title, n.link = needv1.OpenNeedKind_OPEN_NEED_KIND_DOMAIN, "The certificate of "+a.Subject+" could not be renewed", project(at, "/sites")
 		case "limit":
 			n.title = "Your project" + t.of(at) + " reaches its limits"
 			if len(t.projects) > 1 {
 				n.title = "The project " + t.projects[at] + " reaches its limits"
 			}
 		case "dnssec":
-			n.kind, n.urgency, n.title, n.link = needv1.NeedKind_NEED_KIND_DOMAIN, now, "Large parts of the internet do not find "+a.Subject, project(at, "/domains")
+			n.kind, n.urgency, n.title, n.link = needv1.OpenNeedKind_OPEN_NEED_KIND_DOMAIN, now, "Large parts of the internet do not find "+a.Subject, project(at, "/domains")
 		case "mail":
-			n.kind, n.title, n.link = needv1.NeedKind_NEED_KIND_EMAIL, a.Subject+" cannot send mail for now", project(at, "/email")
+			n.kind, n.title, n.link = needv1.OpenNeedKind_OPEN_NEED_KIND_EMAIL, a.Subject+" cannot send mail for now", project(at, "/email")
 		default:
 			continue // files are among what is about security, and the rest is the host's
 		}
@@ -166,7 +177,7 @@ func (s *Service) theirAlerts(ctx context.Context, q *db.Queries, t *theirs) ([]
 		}
 	}
 	return append(together(down, func(all []need) need {
-		return need{id: "sites", kind: needv1.NeedKind_NEED_KIND_SITE, urgency: now, title: number(len(all)) + " of your websites do not work", action: lookAll, link: "/panel"}
+		return need{id: "sites", kind: needv1.OpenNeedKind_OPEN_NEED_KIND_SITE, urgency: now, title: number(len(all)) + " of your websites do not work", action: lookAll, link: "/panel"}
 	}), out...), nil
 }
 
@@ -198,7 +209,7 @@ func (s *Service) theirSpace(ctx context.Context, _ *db.Queries, t *theirs) ([]n
 	for _, f := range all {
 		if _, ok := t.projects[f.Project]; ok {
 			out = append(out, need{
-				id: spaceID(f.Project), kind: needv1.NeedKind_NEED_KIND_SPACE, urgency: soon, title: "Your space" + t.of(f.Project) + " runs out", why: filling(f), action: look, link: project(f.Project, ""), until: f.FullAt,
+				id: spaceID(f.Project), kind: needv1.OpenNeedKind_OPEN_NEED_KIND_SPACE, urgency: soon, title: "Your space" + t.of(f.Project) + " runs out", why: filling(f), action: look, link: project(f.Project, ""), until: f.FullAt,
 			})
 		}
 	}
@@ -217,7 +228,7 @@ func (s *Service) theirDomainsHere(ctx context.Context, q *db.Queries, t *theirs
 	for _, c := range claims {
 		waits[c.Name] = true
 		out = append(out, need{
-			id: "claim:" + c.Name, kind: needv1.NeedKind_NEED_KIND_DOMAIN, urgency: today, title: "Show that " + c.Name + " is yours", why: "Nothing is shown under it before that.",
+			id: "claim:" + c.Name, kind: needv1.OpenNeedKind_OPEN_NEED_KIND_DOMAIN, urgency: today, title: "Show that " + c.Name + " is yours", why: "Nothing is shown under it before that.",
 			action: "How that goes", link: project(c.AccountID, "/sites"), since: c.EnteredAt,
 		})
 	}
@@ -230,7 +241,7 @@ func (s *Service) theirDomainsHere(ctx context.Context, q *db.Queries, t *theirs
 			continue
 		}
 		n := need{
-			id: "leads:" + e.Name, kind: needv1.NeedKind_NEED_KIND_DOMAIN, urgency: today, title: e.Name + " does not lead here yet", why: "It leads nowhere: it has no address.",
+			id: "leads:" + e.Name, kind: needv1.OpenNeedKind_OPEN_NEED_KIND_DOMAIN, urgency: today, title: e.Name + " does not lead here yet", why: "It leads nowhere: it has no address.",
 			action: "How that goes", link: project(e.Project, "/sites"), since: e.Since,
 		}
 		if len(e.To) > 0 {
@@ -265,7 +276,7 @@ func (s *Service) theirMail(ctx context.Context, q *db.Queries, t *theirs) ([]ne
 	var full, nearly []need
 	for _, b := range boxes {
 		share := float64(used[b.ID.String()]) / float64(b.SizeBytes)
-		n := need{id: "mailbox:" + b.ID.String(), kind: needv1.NeedKind_NEED_KIND_EMAIL, action: look, link: project(at[b.DomainID], "/email")}
+		n := need{id: "mailbox:" + b.ID.String(), kind: needv1.OpenNeedKind_OPEN_NEED_KIND_EMAIL, action: look, link: project(at[b.DomainID], "/email")}
 		switch name := b.Name + "@" + b.Domain; {
 		case share >= mailFull:
 			n.urgency, n.title, n.why = now, "The mailbox "+name+" is full", "Mail to it goes back to whoever wrote it."
@@ -280,10 +291,10 @@ func (s *Service) theirMail(ctx context.Context, q *db.Queries, t *theirs) ([]ne
 		link = "/panel"
 	}
 	full = together(full, func(all []need) need {
-		return need{id: "mailboxes-full", kind: needv1.NeedKind_NEED_KIND_EMAIL, urgency: now, title: number(len(all)) + " mailboxes are full", action: lookAll, link: link}
+		return need{id: "mailboxes-full", kind: needv1.OpenNeedKind_OPEN_NEED_KIND_EMAIL, urgency: now, title: number(len(all)) + " mailboxes are full", action: lookAll, link: link}
 	})
 	return append(full, together(nearly, func(all []need) need {
-		return need{id: "mailboxes", kind: needv1.NeedKind_NEED_KIND_EMAIL, urgency: soon, title: number(len(all)) + " mailboxes are nearly full", action: lookAll, link: link}
+		return need{id: "mailboxes", kind: needv1.OpenNeedKind_OPEN_NEED_KIND_EMAIL, urgency: soon, title: number(len(all)) + " mailboxes are nearly full", action: lookAll, link: link}
 	})...), nil
 }
 
@@ -295,7 +306,7 @@ func (s *Service) theirSecurity(ctx context.Context, _ *db.Queries, t *theirs) (
 	}
 	var out []need
 	for _, a := range list {
-		n := need{id: "advice:" + a.GetId(), kind: needv1.NeedKind_NEED_KIND_SECURITY, urgency: today, title: a.GetTitle(), why: a.GetWhy(), action: look, link: a.GetLink()}
+		n := need{id: "advice:" + a.GetId(), kind: needv1.OpenNeedKind_OPEN_NEED_KIND_SECURITY, urgency: today, title: a.GetTitle(), why: a.GetWhy(), action: look, link: a.GetLink()}
 		if len(t.projects) > 1 && !strings.Contains(n.title, a.GetProjectName()) {
 			n.title += " in " + a.GetProjectName()
 		}
@@ -312,7 +323,7 @@ func (s *Service) theirArrivals(ctx context.Context, q *db.Queries, t *theirs) (
 	}
 	var out []need
 	for _, r := range rows {
-		n := need{id: "brought:" + r.ID.String(), kind: needv1.NeedKind_NEED_KIND_MOVE, urgency: today, title: "What you brought waits for your word", why: "Say what is to come of it.", action: "Go on", link: project(r.AccountID, "/bring"), since: r.Since}
+		n := need{id: "brought:" + r.ID.String(), kind: needv1.OpenNeedKind_OPEN_NEED_KIND_MOVE, urgency: today, title: "What you brought waits for your word", why: "Say what is to come of it.", action: "Go on", link: project(r.AccountID, "/bring"), since: r.Since}
 		switch r.State {
 		case "unusable":
 			n.title, n.why, n.action = "Your backup cannot be taken", sentence(r.Problem), look
@@ -336,7 +347,7 @@ func (s *Service) theirBills(ctx context.Context, q *db.Queries, t *theirs) ([]n
 	var out []need
 	for _, b := range rows {
 		n := need{
-			id: "owed:" + b.ID.String(), kind: needv1.NeedKind_NEED_KIND_BILL, urgency: today, title: "The bill " + b.Number + " is late", why: amount(b.Owed, b.Currency) + ", due on " + b.DueOn.Format("2 January") + ".",
+			id: "owed:" + b.ID.String(), kind: needv1.OpenNeedKind_OPEN_NEED_KIND_BILL, urgency: today, title: "The bill " + b.Number + " is late", why: about(t.who(b.CustomerID), amount(b.Owed, b.Currency)+", due on "+b.DueOn.Format("2 January")+"."),
 			action: "Pay it", link: "/panel/bills/" + b.CustomerID.String() + "/" + b.ID.String(), since: b.DueOn,
 		}
 		if !b.DueOn.Before(day) {
@@ -354,7 +365,7 @@ func (s *Service) theirBills(ctx context.Context, q *db.Queries, t *theirs) ([]n
 		out = append(out, n)
 	}
 	return together(out, func(all []need) need {
-		n := need{id: "owed", kind: needv1.NeedKind_NEED_KIND_BILL, title: number(len(all)) + " bills wait for you", action: lookAll, link: "/panel/bills"}
+		n := need{id: "owed", kind: needv1.OpenNeedKind_OPEN_NEED_KIND_BILL, title: number(len(all)) + " bills wait for you", action: lookAll, link: "/panel/bills"}
 		return n
 	}), nil
 }
@@ -369,7 +380,7 @@ func (s *Service) theirCards(ctx context.Context, q *db.Queries, t *theirs) ([]n
 		}
 		for _, r := range rows {
 			out = append(out, need{
-				id: "card:" + r.ID.String(), kind: needv1.NeedKind_NEED_KIND_CARD, urgency: soon, title: "Your card ending in " + r.Last4 + " runs out", why: "The next bill comes after that.",
+				id: "card:" + r.ID.String(), kind: needv1.OpenNeedKind_OPEN_NEED_KIND_CARD, urgency: soon, title: "Your card ending in " + r.Last4 + " runs out", why: about(t.who(c), "The next bill comes after that."),
 				action: "Give another one", link: "/panel/bills", until: r.NextOn,
 			})
 		}
@@ -387,7 +398,7 @@ func (s *Service) theirDomains(ctx context.Context, _ *db.Queries, t *theirs) ([
 		}
 		for _, d := range all.GetDomains() {
 			if n, ok := s.theirDomain(d); ok {
-				n.id, n.kind, n.link = "domain:"+d.GetId(), needv1.NeedKind_NEED_KIND_DOMAIN, "/panel/domains/"+c.String()+"/"+d.GetId()
+				n.id, n.kind, n.link = "domain:"+d.GetId(), needv1.OpenNeedKind_OPEN_NEED_KIND_DOMAIN, "/panel/domains/"+c.String()+"/"+d.GetId()
 				if n.action == "" {
 					n.action = look
 				}
@@ -446,7 +457,7 @@ func (s *Service) theirTerms(ctx context.Context, _ *db.Queries, t *theirs) ([]n
 		}
 		if len(names) > 0 {
 			out = append(out, need{
-				id: "terms:" + c.String(), kind: needv1.NeedKind_NEED_KIND_TERMS, urgency: today, title: "Please read, and agree to: " + strings.Join(names, ", "), why: "Your host asks you for that.",
+				id: "terms:" + c.String(), kind: needv1.OpenNeedKind_OPEN_NEED_KIND_TERMS, urgency: today, title: "Please read, and agree to: " + strings.Join(names, ", "), why: about(t.who(c), "Your host asks you for that."),
 				action: "Read", link: "/panel/products", count: len(names), size: int64(len(names)),
 			})
 		}
@@ -463,10 +474,10 @@ func (s *Service) theirAnswers(ctx context.Context, q *db.Queries, t *theirs) ([
 	var out []need
 	for _, r := range rows {
 		out = append(out, need{
-			id: "answer:" + r.ID.String(), kind: needv1.NeedKind_NEED_KIND_TICKET, urgency: today, title: "You have an answer", why: "“" + r.Subject + "”", action: "Read it", link: "/panel/help/" + r.ID.String(), since: r.Since,
+			id: "answer:" + r.ID.String(), kind: needv1.OpenNeedKind_OPEN_NEED_KIND_TICKET, urgency: today, title: "You have an answer", why: "“" + r.Subject + "”", action: "Read it", link: "/panel/help/" + r.ID.String(), since: r.Since,
 		})
 	}
 	return together(out, func(all []need) need {
-		return need{id: "answers", kind: needv1.NeedKind_NEED_KIND_TICKET, title: "You have " + number(len(all)) + " answers", action: "Read them", link: "/panel/help"}
+		return need{id: "answers", kind: needv1.OpenNeedKind_OPEN_NEED_KIND_TICKET, title: "You have " + number(len(all)) + " answers", action: "Read them", link: "/panel/help"}
 	}), nil
 }

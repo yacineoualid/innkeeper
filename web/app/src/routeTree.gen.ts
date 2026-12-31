@@ -32,6 +32,7 @@ import { Route as ConsoleCustomersRouteImport } from './routes/console/customers
 import { Route as ConsoleDomainsRouteImport } from './routes/console/domains'
 import { Route as ConsoleGuardRouteImport } from './routes/console/guard'
 import { Route as ConsoleJobsRouteImport } from './routes/console/jobs'
+import { Route as ConsoleNeedsRouteImport } from './routes/console/needs'
 import { Route as ConsolePlansRouteImport } from './routes/console/plans'
 import { Route as ConsoleProgramsRouteImport } from './routes/console/programs'
 import { Route as ConsoleReportsRouteImport } from './routes/console/reports'
@@ -44,6 +45,7 @@ import { Route as ConsoleUpdatesRouteImport } from './routes/console/updates'
 import { Route as PanelIndexRouteImport } from './routes/panel/index'
 import { Route as PanelAccountRouteImport } from './routes/panel/account'
 import { Route as PanelDnsRouteImport } from './routes/panel/dns'
+import { Route as PanelNeedsRouteImport } from './routes/panel/needs'
 import { Route as PanelNewsRouteImport } from './routes/panel/news'
 import { Route as PanelOrderRouteImport } from './routes/panel/order'
 import { Route as PanelPeopleRouteImport } from './routes/panel/people'
@@ -70,6 +72,7 @@ import { Route as PanelHelpTicketIdRouteImport } from './routes/panel/help.$tick
 import { Route as PanelProgramsInterfaceRouteImport } from './routes/panel/programs_.interface'
 import { Route as ConsoleBillsCustomerIdInvoiceIdRouteImport } from './routes/console/bills.$customerId.$invoiceId'
 import { Route as ConsoleMovesFromServerIdRouteImport } from './routes/console/moves.from.$serverId'
+import { Route as ConsoleServersServerIdDiskRouteImport } from './routes/console/servers_.$serverId_.disk'
 import { Route as PanelBillsCustomerIdInvoiceIdRouteImport } from './routes/panel/bills.$customerId.$invoiceId'
 import { Route as PanelDomainsCustomerIdDomainIdRouteImport } from './routes/panel/domains.$customerId.$domainId'
 import { Route as PanelProjectsProjectIdChar123SectionChar125RouteImport } from './routes/panel/projects.$projectId.{-$section}'
@@ -189,6 +192,11 @@ const ConsoleJobsRoute = ConsoleJobsRouteImport.update({
   path: '/jobs',
   getParentRoute: () => ConsoleRouteRoute,
 } as any)
+const ConsoleNeedsRoute = ConsoleNeedsRouteImport.update({
+  id: '/needs',
+  path: '/needs',
+  getParentRoute: () => ConsoleRouteRoute,
+} as any)
 const ConsolePlansRoute = ConsolePlansRouteImport.update({
   id: '/plans',
   path: '/plans',
@@ -247,6 +255,11 @@ const PanelAccountRoute = PanelAccountRouteImport.update({
 const PanelDnsRoute = PanelDnsRouteImport.update({
   id: '/dns',
   path: '/dns',
+  getParentRoute: () => PanelRouteRoute,
+} as any)
+const PanelNeedsRoute = PanelNeedsRouteImport.update({
+  id: '/needs',
+  path: '/needs',
   getParentRoute: () => PanelRouteRoute,
 } as any)
 const PanelNewsRoute = PanelNewsRouteImport.update({
@@ -385,6 +398,12 @@ const ConsoleMovesFromServerIdRoute =
     path: '/moves/from/$serverId',
     getParentRoute: () => ConsoleRouteRoute,
   } as any)
+const ConsoleServersServerIdDiskRoute =
+  ConsoleServersServerIdDiskRouteImport.update({
+    id: '/servers_/$serverId_/disk',
+    path: '/servers/$serverId/disk',
+    getParentRoute: () => ConsoleRouteRoute,
+  } as any)
 const PanelBillsCustomerIdInvoiceIdRoute =
   PanelBillsCustomerIdInvoiceIdRouteImport.update({
     id: '/bills/$customerId/$invoiceId',
@@ -427,6 +446,7 @@ export interface FileRoutesByFullPath {
   '/console/domains': typeof ConsoleDomainsRoute
   '/console/guard': typeof ConsoleGuardRoute
   '/console/jobs': typeof ConsoleJobsRoute
+  '/console/needs': typeof ConsoleNeedsRoute
   '/console/plans': typeof ConsolePlansRoute
   '/console/programs': typeof ConsoleProgramsRoute
   '/console/reports': typeof ConsoleReportsRoute
@@ -438,6 +458,7 @@ export interface FileRoutesByFullPath {
   '/console/updates': typeof ConsoleUpdatesRoute
   '/panel/account': typeof PanelAccountRoute
   '/panel/dns': typeof PanelDnsRoute
+  '/panel/needs': typeof PanelNeedsRoute
   '/panel/news': typeof PanelNewsRoute
   '/panel/order': typeof PanelOrderRoute
   '/panel/people': typeof PanelPeopleRoute
@@ -466,6 +487,7 @@ export interface FileRoutesByFullPath {
   '/panel/help/': typeof PanelHelpIndexRoute
   '/console/bills/$customerId/$invoiceId': typeof ConsoleBillsCustomerIdInvoiceIdRoute
   '/console/moves/from/$serverId': typeof ConsoleMovesFromServerIdRoute
+  '/console/servers/$serverId/disk': typeof ConsoleServersServerIdDiskRoute
   '/panel/bills/$customerId/$invoiceId': typeof PanelBillsCustomerIdInvoiceIdRoute
   '/panel/domains/$customerId/$domainId': typeof PanelDomainsCustomerIdDomainIdRoute
   '/panel/projects/$projectId/{-$section}': typeof PanelProjectsProjectIdChar123SectionChar125Route
@@ -491,6 +513,7 @@ export interface FileRoutesByTo {
   '/console/domains': typeof ConsoleDomainsRoute
   '/console/guard': typeof ConsoleGuardRoute
   '/console/jobs': typeof ConsoleJobsRoute
+  '/console/needs': typeof ConsoleNeedsRoute
   '/console/plans': typeof ConsolePlansRoute
   '/console/programs': typeof ConsoleProgramsRoute
   '/console/reports': typeof ConsoleReportsRoute
@@ -502,6 +525,7 @@ export interface FileRoutesByTo {
   '/console/updates': typeof ConsoleUpdatesRoute
   '/panel/account': typeof PanelAccountRoute
   '/panel/dns': typeof PanelDnsRoute
+  '/panel/needs': typeof PanelNeedsRoute
   '/panel/news': typeof PanelNewsRoute
   '/panel/order': typeof PanelOrderRoute
   '/panel/people': typeof PanelPeopleRoute
@@ -530,6 +554,7 @@ export interface FileRoutesByTo {
   '/panel/help': typeof PanelHelpIndexRoute
   '/console/bills/$customerId/$invoiceId': typeof ConsoleBillsCustomerIdInvoiceIdRoute
   '/console/moves/from/$serverId': typeof ConsoleMovesFromServerIdRoute
+  '/console/servers/$serverId/disk': typeof ConsoleServersServerIdDiskRoute
   '/panel/bills/$customerId/$invoiceId': typeof PanelBillsCustomerIdInvoiceIdRoute
   '/panel/domains/$customerId/$domainId': typeof PanelDomainsCustomerIdDomainIdRoute
   '/panel/projects/$projectId/{-$section}': typeof PanelProjectsProjectIdChar123SectionChar125Route
@@ -558,6 +583,7 @@ export interface FileRoutesById {
   '/console/domains': typeof ConsoleDomainsRoute
   '/console/guard': typeof ConsoleGuardRoute
   '/console/jobs': typeof ConsoleJobsRoute
+  '/console/needs': typeof ConsoleNeedsRoute
   '/console/plans': typeof ConsolePlansRoute
   '/console/programs': typeof ConsoleProgramsRoute
   '/console/reports': typeof ConsoleReportsRoute
@@ -569,6 +595,7 @@ export interface FileRoutesById {
   '/console/updates': typeof ConsoleUpdatesRoute
   '/panel/account': typeof PanelAccountRoute
   '/panel/dns': typeof PanelDnsRoute
+  '/panel/needs': typeof PanelNeedsRoute
   '/panel/news': typeof PanelNewsRoute
   '/panel/order': typeof PanelOrderRoute
   '/panel/people': typeof PanelPeopleRoute
@@ -597,6 +624,7 @@ export interface FileRoutesById {
   '/panel/help/': typeof PanelHelpIndexRoute
   '/console/bills/$customerId/$invoiceId': typeof ConsoleBillsCustomerIdInvoiceIdRoute
   '/console/moves/from/$serverId': typeof ConsoleMovesFromServerIdRoute
+  '/console/servers_/$serverId_/disk': typeof ConsoleServersServerIdDiskRoute
   '/panel/bills/$customerId/$invoiceId': typeof PanelBillsCustomerIdInvoiceIdRoute
   '/panel/domains/$customerId/$domainId': typeof PanelDomainsCustomerIdDomainIdRoute
   '/panel/projects/$projectId/{-$section}': typeof PanelProjectsProjectIdChar123SectionChar125Route
@@ -626,6 +654,7 @@ export interface FileRouteTypes {
     | '/console/domains'
     | '/console/guard'
     | '/console/jobs'
+    | '/console/needs'
     | '/console/plans'
     | '/console/programs'
     | '/console/reports'
@@ -637,6 +666,7 @@ export interface FileRouteTypes {
     | '/console/updates'
     | '/panel/account'
     | '/panel/dns'
+    | '/panel/needs'
     | '/panel/news'
     | '/panel/order'
     | '/panel/people'
@@ -665,6 +695,7 @@ export interface FileRouteTypes {
     | '/panel/help/'
     | '/console/bills/$customerId/$invoiceId'
     | '/console/moves/from/$serverId'
+    | '/console/servers/$serverId/disk'
     | '/panel/bills/$customerId/$invoiceId'
     | '/panel/domains/$customerId/$domainId'
     | '/panel/projects/$projectId/{-$section}'
@@ -690,6 +721,7 @@ export interface FileRouteTypes {
     | '/console/domains'
     | '/console/guard'
     | '/console/jobs'
+    | '/console/needs'
     | '/console/plans'
     | '/console/programs'
     | '/console/reports'
@@ -701,6 +733,7 @@ export interface FileRouteTypes {
     | '/console/updates'
     | '/panel/account'
     | '/panel/dns'
+    | '/panel/needs'
     | '/panel/news'
     | '/panel/order'
     | '/panel/people'
@@ -729,6 +762,7 @@ export interface FileRouteTypes {
     | '/panel/help'
     | '/console/bills/$customerId/$invoiceId'
     | '/console/moves/from/$serverId'
+    | '/console/servers/$serverId/disk'
     | '/panel/bills/$customerId/$invoiceId'
     | '/panel/domains/$customerId/$domainId'
     | '/panel/projects/$projectId/{-$section}'
@@ -756,6 +790,7 @@ export interface FileRouteTypes {
     | '/console/domains'
     | '/console/guard'
     | '/console/jobs'
+    | '/console/needs'
     | '/console/plans'
     | '/console/programs'
     | '/console/reports'
@@ -767,6 +802,7 @@ export interface FileRouteTypes {
     | '/console/updates'
     | '/panel/account'
     | '/panel/dns'
+    | '/panel/needs'
     | '/panel/news'
     | '/panel/order'
     | '/panel/people'
@@ -795,6 +831,7 @@ export interface FileRouteTypes {
     | '/panel/help/'
     | '/console/bills/$customerId/$invoiceId'
     | '/console/moves/from/$serverId'
+    | '/console/servers_/$serverId_/disk'
     | '/panel/bills/$customerId/$invoiceId'
     | '/panel/domains/$customerId/$domainId'
     | '/panel/projects/$projectId/{-$section}'
@@ -979,6 +1016,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ConsoleJobsRouteImport
       parentRoute: typeof ConsoleRouteRoute
     }
+    '/console/needs': {
+      id: '/console/needs'
+      path: '/needs'
+      fullPath: '/console/needs'
+      preLoaderRoute: typeof ConsoleNeedsRouteImport
+      parentRoute: typeof ConsoleRouteRoute
+    }
     '/console/plans': {
       id: '/console/plans'
       path: '/plans'
@@ -1061,6 +1105,13 @@ declare module '@tanstack/react-router' {
       path: '/dns'
       fullPath: '/panel/dns'
       preLoaderRoute: typeof PanelDnsRouteImport
+      parentRoute: typeof PanelRouteRoute
+    }
+    '/panel/needs': {
+      id: '/panel/needs'
+      path: '/needs'
+      fullPath: '/panel/needs'
+      preLoaderRoute: typeof PanelNeedsRouteImport
       parentRoute: typeof PanelRouteRoute
     }
     '/panel/news': {
@@ -1245,6 +1296,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ConsoleMovesFromServerIdRouteImport
       parentRoute: typeof ConsoleRouteRoute
     }
+    '/console/servers_/$serverId_/disk': {
+      id: '/console/servers_/$serverId_/disk'
+      path: '/servers/$serverId/disk'
+      fullPath: '/console/servers/$serverId/disk'
+      preLoaderRoute: typeof ConsoleServersServerIdDiskRouteImport
+      parentRoute: typeof ConsoleRouteRoute
+    }
     '/panel/bills/$customerId/$invoiceId': {
       id: '/panel/bills/$customerId/$invoiceId'
       path: '/bills/$customerId/$invoiceId'
@@ -1280,6 +1338,7 @@ interface ConsoleRouteRouteChildren {
   ConsoleDomainsRoute: typeof ConsoleDomainsRoute
   ConsoleGuardRoute: typeof ConsoleGuardRoute
   ConsoleJobsRoute: typeof ConsoleJobsRoute
+  ConsoleNeedsRoute: typeof ConsoleNeedsRoute
   ConsolePlansRoute: typeof ConsolePlansRoute
   ConsoleProgramsRoute: typeof ConsoleProgramsRoute
   ConsoleReportsRoute: typeof ConsoleReportsRoute
@@ -1305,6 +1364,7 @@ interface ConsoleRouteRouteChildren {
   ConsoleSupportIndexRoute: typeof ConsoleSupportIndexRoute
   ConsoleBillsCustomerIdInvoiceIdRoute: typeof ConsoleBillsCustomerIdInvoiceIdRoute
   ConsoleMovesFromServerIdRoute: typeof ConsoleMovesFromServerIdRoute
+  ConsoleServersServerIdDiskRoute: typeof ConsoleServersServerIdDiskRoute
 }
 
 const ConsoleRouteRouteChildren: ConsoleRouteRouteChildren = {
@@ -1318,6 +1378,7 @@ const ConsoleRouteRouteChildren: ConsoleRouteRouteChildren = {
   ConsoleDomainsRoute: ConsoleDomainsRoute,
   ConsoleGuardRoute: ConsoleGuardRoute,
   ConsoleJobsRoute: ConsoleJobsRoute,
+  ConsoleNeedsRoute: ConsoleNeedsRoute,
   ConsolePlansRoute: ConsolePlansRoute,
   ConsoleProgramsRoute: ConsoleProgramsRoute,
   ConsoleReportsRoute: ConsoleReportsRoute,
@@ -1345,6 +1406,7 @@ const ConsoleRouteRouteChildren: ConsoleRouteRouteChildren = {
   ConsoleSupportIndexRoute: ConsoleSupportIndexRoute,
   ConsoleBillsCustomerIdInvoiceIdRoute: ConsoleBillsCustomerIdInvoiceIdRoute,
   ConsoleMovesFromServerIdRoute: ConsoleMovesFromServerIdRoute,
+  ConsoleServersServerIdDiskRoute: ConsoleServersServerIdDiskRoute,
 }
 
 const ConsoleRouteRouteWithChildren = ConsoleRouteRoute._addFileChildren(
@@ -1354,6 +1416,7 @@ const ConsoleRouteRouteWithChildren = ConsoleRouteRoute._addFileChildren(
 interface PanelRouteRouteChildren {
   PanelAccountRoute: typeof PanelAccountRoute
   PanelDnsRoute: typeof PanelDnsRoute
+  PanelNeedsRoute: typeof PanelNeedsRoute
   PanelNewsRoute: typeof PanelNewsRoute
   PanelOrderRoute: typeof PanelOrderRoute
   PanelPeopleRoute: typeof PanelPeopleRoute
@@ -1373,6 +1436,7 @@ interface PanelRouteRouteChildren {
 const PanelRouteRouteChildren: PanelRouteRouteChildren = {
   PanelAccountRoute: PanelAccountRoute,
   PanelDnsRoute: PanelDnsRoute,
+  PanelNeedsRoute: PanelNeedsRoute,
   PanelNewsRoute: PanelNewsRoute,
   PanelOrderRoute: PanelOrderRoute,
   PanelPeopleRoute: PanelPeopleRoute,

@@ -91,11 +91,20 @@ function when(a: Alert): string {
 }
 
 /** What is wrong now with a project's sites, or with a server and its sites. */
-export function AlertNotices({ accountId, nodeId }: { accountId?: string; nodeId?: string }) {
+export function AlertNotices({
+  accountId,
+  nodeId,
+  only,
+}: {
+  accountId?: string;
+  nodeId?: string;
+  /** Of this kind alone. */
+  only?: AlertKind;
+}) {
   const { data } = useAlerts(accountId);
   const staff = isStaff(useCurrentUser().data);
   const open = (data?.alerts ?? [])
-    .filter((a) => lasts(a) && (!nodeId || a.nodeId === nodeId))
+    .filter((a) => lasts(a) && (!nodeId || a.nodeId === nodeId) && (!only || a.kind === only))
     .toSorted((a, b) => began(b) - began(a));
   return open.map((a) => (
     <Notice key={a.id} tone={a.grave ? "danger" : "warning"}>

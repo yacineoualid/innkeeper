@@ -4,6 +4,7 @@ import { useQuery } from "@connectrpc/connect-query";
 import { type GetServerMetricsResponse, MonitorService, type ServerState } from "@innkeeper/api";
 import { Badge, Card, LineChart, Meter, Notice } from "@innkeeper/ui";
 import { keepPreviousData } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
@@ -41,7 +42,7 @@ export function ServerNumbers({ nodeId, cpus }: { nodeId: string; cpus: number }
           agent started.
         </Notice>
       )}
-      {data?.latest && <Now state={data.latest} />}
+      {data?.latest && <Now nodeId={nodeId} state={data.latest} />}
       {data?.latest && (
         <Card
           title="Over time"
@@ -55,7 +56,7 @@ export function ServerNumbers({ nodeId, cpus }: { nodeId: string; cpus: number }
   );
 }
 
-function Now({ state }: { state: ServerState }) {
+function Now({ nodeId, state }: { nodeId: string; state: ServerState }) {
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <Card title="Memory and disks" description={`As of ${formatTime(state.at)}.`}>
@@ -89,6 +90,21 @@ function Now({ state }: { state: ServerState }) {
                 dangerAt={0.9}
               />
             ),
+          )}
+          {state.disks.length > 0 && (
+            <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+              {state.disks.map((d) => (
+                <Link
+                  key={d.path}
+                  to="/console/servers/$serverId/disk"
+                  params={{ serverId: nodeId }}
+                  search={{ path: d.path }}
+                  className="underline underline-offset-4"
+                >
+                  How {d.path} fills up
+                </Link>
+              ))}
+            </p>
           )}
         </div>
       </Card>

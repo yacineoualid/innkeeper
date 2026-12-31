@@ -9,6 +9,7 @@ import { describePlan } from "../../lib/plans.ts";
 import { useReseller } from "../../lib/resellers.ts";
 import { Permission } from "../../lib/session.ts";
 import { useSide } from "../../lib/side.tsx";
+import { WhatNeedsYou } from "../needs/Morning.tsx";
 import { Numbers } from "./Numbers.tsx";
 import { Stops } from "./StopReseller.tsx";
 
@@ -123,6 +124,7 @@ function Now() {
           Customer panel.
         </p>
       </div>
+      <WhatNeedsYou />
       {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
       {!r && !error && <p className="text-fg-muted">Loading…</p>}
       {r && <Stops reseller={r} staff={false} />}

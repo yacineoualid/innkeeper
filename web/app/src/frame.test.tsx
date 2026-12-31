@@ -11,7 +11,10 @@ import {
   GetInstallationResponseSchema,
   HostingService,
   ListAccountsResponseSchema,
+  ListNeedsResponseSchema,
   ListPlacesResponseSchema,
+  NeedService,
+  type OpenNeedSchema,
   PlaceService,
   SetupService,
 } from "@innkeeper/api";
@@ -28,6 +31,7 @@ configure({ asyncUtilTimeout: 5_000 });
 
 type Me = Omit<MessageInitShape<typeof GetCurrentUserResponseSchema>, "$typeName" | "$unknown">;
 type Project = MessageInitShape<typeof AccountSchema>;
+type Waits = MessageInitShape<typeof OpenNeedSchema>;
 
 const user = { id: "u1", name: "Anna Berg", email: "anna@example.com" };
 const customer = (id: string, name: string, permissions: string[] = []) => ({
@@ -47,7 +51,7 @@ const project = (id: string, name: string, more: Project = {}): Project => ({
 });
 
 /** The whole app at an address, for somebody with these projects. What is not answered here fails. */
-function open(at: string, me: Me, projects: Project[] = [], free = 0) {
+function open(at: string, me: Me, projects: Project[] = [], free = 0, needs: Waits[] = []) {
   const transport = createRouterTransport(({ service }) => {
     service(AuthService, {
       getCurrentUser: () =>
@@ -70,6 +74,10 @@ function open(at: string, me: Me, projects: Project[] = [], free = 0) {
         create(ListAccountsResponseSchema, {
           accounts: projects.map((p) => create(AccountSchema, p)),
         }),
+    });
+    service(NeedService, {
+      listNeeds: () =>
+        create(ListNeedsResponseSchema, { needs: needs.map((n) => ({ count: 1, ...n })) }),
     });
     service(PlaceService, {
       listPlaces: () =>
@@ -220,6 +228,31 @@ describe("the frame for a customer", () => {
     expect(await screen.findByRole("button", { name: /bikes.*Go to another one/ })).toBeVisible();
     expect(openOne(await menu())).toEqual(["People"]);
     expect(names(await menu())).toContain("Sites");
+  });
+
+  it("lights what waits where it is settled, and the way to another project", async () => {
+    const at = (project: string, section: string, count = 1): Waits => ({
+      id: `${project}${section}`,
+      title: `Something about ${section}`,
+      action: "Look at it",
+      link: `/panel/projects/${project}/${section}`,
+      count,
+    });
+    open("/panel/projects/p1/sites", anna, [project("p1", "tulips"), project("p2", "roses")], 0, [
+      at("p1", "email", 2),
+      at("p1", "backups"),
+      at("p2", "sites", 3),
+    ]);
+    const nav = await menu();
+    const email = await within(nav).findByRole("link", { name: "Email" });
+    await waitFor(() => expect(email).toHaveAccessibleDescription("2 waiting"));
+    expect(within(nav).getByRole("link", { name: "Backups" })).toHaveAccessibleDescription(
+      "1 waiting",
+    );
+    expect(within(nav).getByRole("link", { name: "Sites" })).not.toHaveAccessibleDescription();
+    expect(
+      screen.getByRole("button", { name: /3 waiting in others.*Go to another one$/ }),
+    ).toBeVisible();
   });
 
   it("has tabs where pages belong together", async () => {

@@ -64,6 +64,7 @@ export * from "./gen/innkeeper/moves/v1/bring_pb.ts";
 export * from "./gen/innkeeper/moves/v1/moves_pb.ts";
 export * from "./gen/innkeeper/moves/v1/old_servers_pb.ts";
 export * from "./gen/innkeeper/moves/v1/switches_pb.ts";
+export * from "./gen/innkeeper/need/v1/need_pb.ts";
 export * from "./gen/innkeeper/node/v1/node_pb.ts";
 export * from "./gen/innkeeper/notice/v1/notice_pb.ts";
 export * from "./gen/innkeeper/options/v1/options_pb.ts";

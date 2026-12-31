@@ -66,12 +66,12 @@ Updates of WordPress are not on the list. Nobody tells Innkeeper which of them c
 
 ### The numbers in the menu
 
-18. **They add up what is on the list**, by the page where each thing is settled. So they never say something else. What somebody has put away is not in them.
+18. **They add up what is on the list**, by the page where each thing is settled. So they never say something else. What somebody has put away is not in them. For whoever has several projects, what waits in another one is beside its name at the top of the menu.
 
 ## Consequences
 
 - There is one more table, with what people have put away, and nothing else to keep in step.
-- Each look at a page asks the list anew, once a minute at most besides. It reads only what is open, and asks nobody outside. How long that takes for a host with 2,000 customers is measured with the pages.
+- Each look at a page asks the list anew, once a minute at most besides. It reads only what is open. With 2,000 customers, 4,000 sites, 24,000 bills and 15 days of numbers by the hour, it took 18 ms for the owner of the host and 14 ms for a customer in the development container. Once in ten minutes, when the forecasts are worked out, it took 154 ms.
 - Whoever adds a new kind of thing that waits adds a source, with the permission that it takes to settle it. If it is forgotten, it is missing here: the page of the thing still has it.
 - The emails about alerts, orders and so on stay as they are. The list is for whoever is there.
 - The texts are in English, as those of the advice are. They become part of the panel's languages with [P7](../02-development-plan.md).
@@ -82,4 +82,4 @@ Updates of WordPress are not on the list. Nobody tells Innkeeper which of them c
 - **A table of tasks, filled by each part of Innkeeper.** It is quick to read, and wrong as soon as one part forgets to take something off. A list that says *An order waits* after somebody has accepted it is worse than none.
 - **All of it for everybody.** A person of the support cannot restart a server. A lamp that one cannot put out is soon no lamp.
 - **Taking a thing**, so that others see that somebody is on it. Tickets have that already. For the rest, it is a tool for larger teams than those that we know. It can come later.
-- **One list with everything lit.** On a busy day, that is a yellow page. Only *now* is lit whole, and the others have a small lamp.
+- **One list with everything lit.** On a busy day, that is a yellow page. On the list, only *now* is lit whole, and the others have a small lamp. The first page has the first three, and these are lit.

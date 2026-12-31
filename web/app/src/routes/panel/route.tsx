@@ -13,6 +13,7 @@ import { StepUpProvider } from "../../components/StepUp.tsx";
 import { useHasDomains } from "../../lib/domains.ts";
 import { useStaffMenu } from "../../lib/menu.ts";
 import { panelNav } from "../../lib/nav.ts";
+import { useNeeds, waitingIn } from "../../lib/needs.ts";
 import { keepProject, useFreePlace, useOwnProjects } from "../../lib/own.ts";
 import { isStaff, useCurrentUser } from "../../lib/session.ts";
 import { useInstallation } from "../../lib/setup.ts";
@@ -83,12 +84,14 @@ function PanelLayout() {
 function WhichProject({ slim, here, all }: { slim: boolean; here: Account; all: Account[] }) {
   const navigate = useNavigate();
   const free = useFreePlace();
+  const needs = useNeeds().data?.needs;
   // Whose they are matters to those who are with several.
   const several = new Set(all.map((a) => a.customerId)).size > 1;
   const place = (a: Account) => ({
     id: a.id,
     name: a.name,
     detail: (several && a.customerName) || a.planName || undefined,
+    waits: waitingIn(needs, a.id),
   });
   return (
     <PlaceCard

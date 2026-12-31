@@ -53,7 +53,7 @@ export interface NavEntry extends NavPage {
   icon: LucideIcon;
   /** More than one, or none. */
   tabs?: NavPage[];
-  /** How many things wait there for somebody. */
+  /** How many things wait there for somebody: of what is on their list, and of nothing else. */
   waits?: number;
   /** It has a place in the bar at the bottom of a phone, if there is room. */
   bar?: boolean;
@@ -135,13 +135,10 @@ export function consoleNav(
   installation: GetInstallationResponse | undefined,
   {
     ai = false,
-    tickets = 0,
     domains = true,
   }: {
     /** Whether there is a language model to ask. Without one, there is no word of it. */
     ai?: boolean;
-    /** How many tickets wait for the host. */
-    tickets?: number;
     /** Whether the firm that is chosen sells domains, if several sell here. */
     domains?: boolean;
   } = {},
@@ -155,7 +152,7 @@ export function consoleNav(
   return [
     ...group(
       undefined,
-      { label: "Overview", icon: House, to: "/console", bar: true },
+      { label: "Overview", icon: House, to: "/console", also: ["/console/needs"], bar: true },
       ai && { label: "Ask", icon: Sparkles, to: "/console/ask" },
       settingUp &&
         may(Permission.SettingsManage) && {
@@ -206,7 +203,7 @@ export function consoleNav(
           customers &&
             may(Permission.ProjectsManage) && { label: "Abuse reports", to: "/console/reports" },
         ],
-        { waits: tickets, bar: true },
+        { bar: true },
       ),
       support &&
         may(Permission.AnswersManage) && {
@@ -261,13 +258,17 @@ export function resellerNav(
   side: Pick<Side, "can">,
   /** Whether customers can ask here. */
   support = false,
-  /** How many tickets wait for them. */
-  tickets = 0,
   /** Whether they sell here, or could begin to. */
   sales: boolean | "begin" = false,
 ): NavGroup[] {
   return [
-    ...group(undefined, { label: "Overview", icon: House, to: "/console", bar: true }),
+    ...group(undefined, {
+      label: "Overview",
+      icon: House,
+      to: "/console",
+      also: ["/console/needs"],
+      bar: true,
+    }),
     ...group(
       "Customers",
       side.can(Permission.CustomersRead) && {
@@ -280,6 +281,8 @@ export function resellerNav(
         label: "Projects",
         icon: FolderOpen,
         to: "/console/accounts",
+        // What waits in a project of a customer is found there.
+        also: ["/panel/projects"],
       },
       side.can(Permission.ProjectsRead) && {
         label: "Domains",
@@ -301,7 +304,6 @@ export function resellerNav(
           label: "Tickets",
           icon: MessagesSquare,
           to: "/console/support",
-          waits: tickets,
           bar: true,
         },
     ),
@@ -333,7 +335,7 @@ function projectEntries(projectId: string): Maybe<NavEntry>[] {
     bar,
   });
   return [
-    { ...page("overview", "Home", House, true), exact: true, also: [at("bring")] },
+    { ...page("overview", "Home", House, true), exact: true, also: [at("bring"), "/panel/needs"] },
     page("sites", "Sites", AppWindow, true),
     page("email", "Email", Mail, true),
     page("domains", "Domains", Globe),
@@ -366,8 +368,8 @@ export function panelNav(
     reads?: boolean;
     /** Whether they have a domain here. */
     domains?: boolean;
-    /** Whether they can ask for help here or have done so, and how many answers wait for them. */
-    help?: { offered: boolean; tickets: number; answered: number };
+    /** Whether they can ask for help here or have done so. */
+    help?: { offered: boolean; tickets: number };
   } = {},
 ): NavGroup[] {
   const has = (feature: string) => installation?.features.includes(feature) ?? false;
@@ -378,7 +380,13 @@ export function panelNav(
       ? group(undefined, ...projectEntries(project))
       : group(
           undefined,
-          !reads && { label: "Projects", icon: FolderOpen, to: "/panel", bar: true },
+          !reads && {
+            label: "Projects",
+            icon: FolderOpen,
+            to: "/panel",
+            also: ["/panel/needs"],
+            bar: true,
+          },
         )),
     ...group(
       "Your account",
@@ -406,7 +414,6 @@ export function panelNav(
           label: "Help",
           icon: CircleQuestionMark,
           to: "/panel/help",
-          waits: help.answered,
           bar: true,
         },
       resellers.length > 0 && {

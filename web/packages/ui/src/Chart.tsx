@@ -558,7 +558,7 @@ function area(points: readonly ChartPoint[], step: number, x: Place, y: Place): 
  * The width of an element, and before it is known, a guess. The element comes
  * and goes with the points, so it is state: a ref would change unnoticed.
  */
-function useWidth(guess: number) {
+export function useWidth(guess: number) {
   const [el, setEl] = useState<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(guess);
   useEffect(() => {

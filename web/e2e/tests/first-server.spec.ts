@@ -1673,10 +1673,7 @@ test("sells a customer hosting, at a price that stays theirs, on the host's term
 
   // They agree to the terms, see the price at which they took it, and make its project.
   await anna.goto("/panel");
-  await anna
-    .getByText(/^Please read, and agree to/)
-    .getByRole("link")
-    .click();
+  await anna.getByRole("link", { name: /^Read: Please read, and agree to/ }).click();
   const own = anna.getByRole("list", { name: "Products", exact: true });
   await expect(own).toContainText("€5.00 a month");
   await expect(own).not.toContainText("6.50");
@@ -6424,6 +6421,24 @@ test("tells when a site is down and when a disk fills up, and calls a watchdog",
     { timeout: 4 * 60_000 },
   );
   await expect(alerts.filter({ hasText: down })).toBeVisible();
+
+  // It is what needs somebody first. They can put it away, for an hour at most.
+  const title = `${phpSite.domain} does not work`;
+  await page.getByRole("region", { name: "Needs you" }).getByText(title).waitFor();
+  await page.goto("/console/needs");
+  const look = page
+    .getByRole("region", { name: "What is urgent" })
+    .getByRole("link", { name: `Look at it: ${title}` });
+  await expect(look).toBeVisible();
+  await expectAccessible(page, "what needs somebody");
+  await page.getByRole("button", { name: `Remind me later: ${title}` }).click();
+  await page.getByRole("menuitem", { name: /^In an hour/ }).click();
+  await expect(look).toHaveCount(0);
+  await page
+    .getByRole("region", { name: "You have put away" })
+    .getByRole("button", { name: `Bring it back: ${title}` })
+    .click();
+  await expect(look).toBeVisible();
   systemCheck("alert-mend", account, uid, phpSite.name, phpSite.domain);
   systemCheck("watchdog-called", account, uid);
 });

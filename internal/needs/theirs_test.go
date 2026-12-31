@@ -192,6 +192,24 @@ func TestTheirMoney(t *testing.T) {
 	}
 }
 
+// Whoever is with two customers reads which one it is about.
+func TestTwoCustomers(t *testing.T) {
+	h := newHarness(t)
+	lumen, kern := h.customer("Café Lumen", nil), h.customer("Studio Kern", nil)
+	anna := h.joins("anna", lumen, "owner")
+	h.exec("UPDATE brands SET seller_id = $1", h.seller("Nordlicht", nil))
+	h.terms = []string{"Terms of service"}
+	if n := h.list(anna, "")[0]; n.GetWhy() != "Your host asks you for that." {
+		t.Errorf("with one: %v", n)
+	}
+	p, _ := auth.PrincipalFrom(anna)
+	h.exec("INSERT INTO memberships (user_id, organization_id, role) VALUES ($1, $2, 'owner')", p.UserID, kern)
+	list := h.list(anna, "")
+	if len(list) != 2 || list[0].GetWhy() != "Café Lumen. Your host asks you for that." || list[1].GetWhy() != "Studio Kern. Your host asks you for that." {
+		t.Errorf("with two: %v", list)
+	}
+}
+
 func TestTheirAnswers(t *testing.T) {
 	h := newHarness(t)
 	lumen := h.customer("Café Lumen", nil)

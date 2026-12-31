@@ -1,17 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { customersWith, isStaff, Permission, useCurrentUser } from "../../lib/session.ts";
-import { Feature, useInstallation } from "../../lib/setup.ts";
+import { useNeeds } from "../../lib/needs.ts";
+import { isStaff, useCurrentUser } from "../../lib/session.ts";
 import { UnreadNews } from "../answers/News.tsx";
 import { StatusNotices } from "../answers/Status.tsx";
-import { TermsAsked } from "../sales/OwnTerms.tsx";
+import { FirstNeeds } from "../needs/Needs.tsx";
 
-/** What the host has to say to a customer, and what they have to agree to: on their first page. */
+/** What needs a customer, and what the host has to say to them: on their first page. */
 export function ForYou() {
   const me = useCurrentUser().data;
-  const sells = useInstallation().data?.features.includes(Feature.Commerce) ?? false;
+  const needs = useNeeds().data?.needs ?? [];
   if (!me || isStaff(me)) return null;
-  const owned = sells ? customersWith(me, Permission.BillingRead) : [];
   return (
     <>
       {!me.look && (
@@ -20,13 +19,7 @@ export function ForYou() {
           <UnreadNews />
         </>
       )}
-      {owned.map((c) => (
-        <TermsAsked
-          key={c.customerId}
-          customerId={c.customerId}
-          name={owned.length === 1 ? undefined : c.name}
-        />
-      ))}
+      <FirstNeeds needs={needs} all="/panel/needs" />
     </>
   );
 }
