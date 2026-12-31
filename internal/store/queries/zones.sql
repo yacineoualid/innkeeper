@@ -270,6 +270,12 @@ WHERE z.removed_at IS NULL AND right(@name::text, length(z.name) + 1) = '.' || z
     AND (za.customer_id IS NULL OR za.customer_id = sqlc.narg('customer_id')::uuid)
 ORDER BY length(z.name) DESC LIMIT 1;
 
+-- name: ZoneIsServed :one
+-- Whether each of our name servers has a zone as it is now.
+SELECT coalesce(bool_and(o.observed_generation >= o.generation AND o.state = 'ready'), false)::boolean
+FROM node_objects o JOIN nodes n ON n.id = o.node_id AND n.removed_at IS NULL
+WHERE o.kind = 'zone' AND o.object_id = @id AND NOT o.deleted;
+
 -- name: SetZoneSigning :one
 UPDATE zones SET signing = @signing, serial = GREATEST(serial + 1, @serial), generation = generation + 1, updated_at = @now
 WHERE id = @id AND removed_at IS NULL

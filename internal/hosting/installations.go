@@ -50,7 +50,7 @@ func installationAAD(id uuid.UUID) []byte { return []byte("app-installation:" + 
 func checkWordPress(app catalog.App, w *hostingv1.WordPressSettings) (*agentv1.WordPressInstallation, error) {
 	out := &agentv1.WordPressInstallation{
 		Title: strings.TrimSpace(w.GetTitle()), Language: w.GetLanguage(),
-		AdminUser: w.GetAdminUser(), AdminEmail: w.GetAdminEmail(),
+		AdminUser: w.GetAdminUser(), AdminEmail: w.GetAdminEmail(), Shop: w.GetShop(),
 	}
 	if out.Language == "" {
 		out.Language = app.Languages[0].Code
@@ -193,7 +193,7 @@ func (h catalogHandler) install(ctx context.Context, tx pgx.Tx, q *db.Queries, a
 	if err := q.InsertAppInstallation(ctx, db.InsertAppInstallationParams{
 		ID: id, AccountID: a.ID, SiteID: created.ID, DatabaseID: database, DatabaseUserID: user, CatalogApp: n.app.ID,
 		Title: n.wordPress.GetTitle(), Language: n.wordPress.GetLanguage(), AdminUser: n.wordPress.GetAdminUser(), AdminEmail: n.wordPress.GetAdminEmail(),
-		QueueWorker: n.laravel.GetQueueWorker(), Scheduler: n.laravel.GetScheduler(),
+		QueueWorker: n.laravel.GetQueueWorker(), Scheduler: n.laravel.GetScheduler(), Shop: n.wordPress.GetShop(),
 		PasswordSealed: sealed, CreatedBy: n.by, Now: n.now,
 	}); err != nil {
 		return none, err
@@ -357,7 +357,7 @@ func (s *Service) syncInstallation(ctx context.Context, e jobs.Event) error {
 		switch app, _ := s.cfg.Catalog.Find(i.CatalogApp); app.Installer {
 		case installation.WordPress:
 			spec.App = &agentv1.AppInstallationSpec_Wordpress{Wordpress: &agentv1.WordPressInstallation{
-				Title: i.Title, Language: i.Language, AdminUser: i.AdminUser, AdminEmail: i.AdminEmail,
+				Title: i.Title, Language: i.Language, AdminUser: i.AdminUser, AdminEmail: i.AdminEmail, Shop: i.Shop,
 			}}
 		case installation.Laravel:
 			spec.App = &agentv1.AppInstallationSpec_Laravel{Laravel: &agentv1.LaravelInstallation{}}
@@ -598,6 +598,9 @@ func (s *Service) installationsOf(ctx context.Context, q *db.Queries, sites []uu
 		}
 		if a, ok := s.cfg.Catalog.Find(r.CatalogApp); ok {
 			m.AppName = a.Name
+			if r.Shop {
+				m.AppName += " with WooCommerce"
+			}
 		}
 		if r.ObservedGeneration == r.Generation {
 			switch r.State {

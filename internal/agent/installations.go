@@ -297,6 +297,10 @@ func installService(generation int64, spec *agentv1.AppInstallationSpec) cage.Se
 		return laravelService(generation, spec)
 	}
 	w, folder := spec.GetWordpress(), path.Join(siteFolder(spec), installFolder)
+	shop := ""
+	if w.GetShop() {
+		shop = "1"
+	}
 	return cage.Service{
 		Command: wordpressInstaller,
 		Folder:  folder,
@@ -310,6 +314,7 @@ func installService(generation int64, spec *agentv1.AppInstallationSpec) cage.Se
 			"WP_LANGUAGE":            w.GetLanguage(),
 			"WP_ADMIN_USER":          w.GetAdminUser(),
 			"WP_ADMIN_EMAIL":         w.GetAdminEmail(),
+			"WP_SHOP":                shop,
 			"DB_NAME":                spec.GetDatabase(),
 			"DB_USER":                spec.GetDatabaseUser(),
 			"DB_PASSWORD":            spec.GetDatabasePassword().GetValue(),

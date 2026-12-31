@@ -36,6 +36,10 @@ const (
 	SiteServiceRemoveDomainProcedure = "/innkeeper.hosting.v1.SiteService/RemoveDomain"
 	// SiteServiceCheckDomainsProcedure is the procedure name of the SiteService's CheckDomains RPC.
 	SiteServiceCheckDomainsProcedure = "/innkeeper.hosting.v1.SiteService/CheckDomains"
+	// SiteServiceLookAtNameProcedure is the procedure name of the SiteService's LookAtName RPC.
+	SiteServiceLookAtNameProcedure = "/innkeeper.hosting.v1.SiteService/LookAtName"
+	// SiteServiceAskSiteProcedure is the procedure name of the SiteService's AskSite RPC.
+	SiteServiceAskSiteProcedure = "/innkeeper.hosting.v1.SiteService/AskSite"
 	// SiteServiceLookAtDomainProcedure is the procedure name of the SiteService's LookAtDomain RPC.
 	SiteServiceLookAtDomainProcedure = "/innkeeper.hosting.v1.SiteService/LookAtDomain"
 	// SiteServiceConfirmDomainProcedure is the procedure name of the SiteService's ConfirmDomain RPC.
@@ -111,6 +115,21 @@ var (
 			Schema:           v1.File_innkeeper_hosting_v1_sites_proto.Services().ByName("SiteService").Methods().ByName("CheckDomains"),
 			Procedure:        SiteServiceCheckDomainsProcedure,
 			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
+	siteServiceLookAtNameSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_hosting_v1_sites_proto.Services().ByName("SiteService").Methods().ByName("LookAtName"),
+			Procedure:        SiteServiceLookAtNameProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
+	siteServiceAskSiteSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_hosting_v1_sites_proto.Services().ByName("SiteService").Methods().ByName("AskSite"),
+			Procedure:  SiteServiceAskSiteProcedure,
 		}
 	})
 	siteServiceLookAtDomainSpec = sync.OnceValue(func() connect.Spec {
@@ -252,6 +271,13 @@ type SiteServiceClient interface {
 	// CheckDomains looks up where a site's domains point: whether their A
 	// and AAAA records lead to the server's public addresses.
 	CheckDomains(context.Context, *v1.CheckDomainsRequest) (*v1.CheckDomainsResponse, error)
+	// LookAtName says what a domain would be for a site of a project, before somebody makes it:
+	// whether the project may have it, and where it leads now (ADR-0081).
+	LookAtName(context.Context, *v1.LookAtNameRequest) (*v1.LookAtNameResponse, error)
+	// AskSite has a site's own server ask it for its first page, as a visitor would: a new one gets
+	// its certificate by that (ADR-0081). If its domain does not lead here, nobody asks, and it says
+	// where that leads.
+	AskSite(context.Context, *v1.AskSiteRequest) (*v1.AskSiteResponse, error)
 	// LookAtDomain looks now whether the record is there that shows whose a domain is (ADR-0052).
 	LookAtDomain(context.Context, *v1.LookAtDomainRequest) (*v1.LookAtDomainResponse, error)
 	// ConfirmDomain says that a domain is the customer's of a project, without a record.
@@ -332,6 +358,13 @@ type SiteServiceHandler interface {
 	// CheckDomains looks up where a site's domains point: whether their A
 	// and AAAA records lead to the server's public addresses.
 	CheckDomains(context.Context, *v1.CheckDomainsRequest) (*v1.CheckDomainsResponse, error)
+	// LookAtName says what a domain would be for a site of a project, before somebody makes it:
+	// whether the project may have it, and where it leads now (ADR-0081).
+	LookAtName(context.Context, *v1.LookAtNameRequest) (*v1.LookAtNameResponse, error)
+	// AskSite has a site's own server ask it for its first page, as a visitor would: a new one gets
+	// its certificate by that (ADR-0081). If its domain does not lead here, nobody asks, and it says
+	// where that leads.
+	AskSite(context.Context, *v1.AskSiteRequest) (*v1.AskSiteResponse, error)
 	// LookAtDomain looks now whether the record is there that shows whose a domain is (ADR-0052).
 	LookAtDomain(context.Context, *v1.LookAtDomainRequest) (*v1.LookAtDomainResponse, error)
 	// ConfirmDomain says that a domain is the customer's of a project, without a record.
@@ -401,6 +434,8 @@ func RegisterSiteServiceHandler(server *connect.Server, svc SiteServiceHandler) 
 		connect.Method{Spec: siteServiceAddDomainSpec(), Handler: adapter.addDomain},
 		connect.Method{Spec: siteServiceRemoveDomainSpec(), Handler: adapter.removeDomain},
 		connect.Method{Spec: siteServiceCheckDomainsSpec(), Handler: adapter.checkDomains},
+		connect.Method{Spec: siteServiceLookAtNameSpec(), Handler: adapter.lookAtName},
+		connect.Method{Spec: siteServiceAskSiteSpec(), Handler: adapter.askSite},
 		connect.Method{Spec: siteServiceLookAtDomainSpec(), Handler: adapter.lookAtDomain},
 		connect.Method{Spec: siteServiceConfirmDomainSpec(), Handler: adapter.confirmDomain},
 		connect.Method{Spec: siteServiceUpdateSiteSpec(), Handler: adapter.updateSite},
@@ -442,6 +477,14 @@ func (UnimplementedSiteServiceHandler) RemoveDomain(context.Context, *v1.RemoveD
 
 func (UnimplementedSiteServiceHandler) CheckDomains(context.Context, *v1.CheckDomainsRequest) (*v1.CheckDomainsResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.SiteService.CheckDomains is not implemented")
+}
+
+func (UnimplementedSiteServiceHandler) LookAtName(context.Context, *v1.LookAtNameRequest) (*v1.LookAtNameResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.SiteService.LookAtName is not implemented")
+}
+
+func (UnimplementedSiteServiceHandler) AskSite(context.Context, *v1.AskSiteRequest) (*v1.AskSiteResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.SiteService.AskSite is not implemented")
 }
 
 func (UnimplementedSiteServiceHandler) LookAtDomain(context.Context, *v1.LookAtDomainRequest) (*v1.LookAtDomainResponse, error) {
@@ -551,6 +594,22 @@ func (c *siteServiceClient) RemoveDomain(ctx context.Context, req *v1.RemoveDoma
 func (c *siteServiceClient) CheckDomains(ctx context.Context, req *v1.CheckDomainsRequest) (*v1.CheckDomainsResponse, error) {
 	var res v1.CheckDomainsResponse
 	if err := c.client.CallUnary(ctx, siteServiceCheckDomainsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *siteServiceClient) LookAtName(ctx context.Context, req *v1.LookAtNameRequest) (*v1.LookAtNameResponse, error) {
+	var res v1.LookAtNameResponse
+	if err := c.client.CallUnary(ctx, siteServiceLookAtNameSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *siteServiceClient) AskSite(ctx context.Context, req *v1.AskSiteRequest) (*v1.AskSiteResponse, error) {
+	var res v1.AskSiteResponse
+	if err := c.client.CallUnary(ctx, siteServiceAskSiteSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -748,6 +807,30 @@ func (h siteServiceHandler) checkDomains(ctx context.Context, _ connect.Spec, st
 		return err
 	}
 	res, err := h.svc.CheckDomains(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h siteServiceHandler) lookAtName(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.LookAtNameRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.LookAtName(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h siteServiceHandler) askSite(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.AskSiteRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.AskSite(ctx, &req)
 	if err != nil {
 		return err
 	}

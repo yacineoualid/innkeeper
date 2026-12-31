@@ -55,6 +55,18 @@ service SiteService {
       get: "/sites/{site_id}/domains/check"
     };
   }
+  // LookAtName says what a domain would be for a site of a project, before somebody makes it:
+  // whether the project may have it, and where it leads now (ADR-0081).
+  rpc LookAtName(LookAtNameRequest) returns (LookAtNameResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // AskSite has a site's own server ask it for its first page, as a visitor would: a new one gets
+  // its certificate by that (ADR-0081). If its domain does not lead here, nobody asks, and it says
+  // where that leads.
+  rpc AskSite(AskSiteRequest) returns (AskSiteResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
   // LookAtDomain looks now whether the record is there that shows whose a domain is (ADR-0052).
   rpc LookAtDomain(LookAtDomainRequest) returns (LookAtDomainResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
@@ -292,6 +304,30 @@ message DomainProof {
   google.protobuf.Timestamp looked_at = 4;
 }
 
+message LookAtNameRequest {
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
+  // Such as example.com or shop.example.com.
+  string domain = 2;
+}
+
+message LookAtNameResponse {
+  // As it would be kept: in lower case, and with an umlaut's other spelling.
+  string domain = 1;
+  // Why no site of this project can have it, as a sentence; empty if one can.
+  string problem = 2;
+  // The site of this project that has it already, by its name.
+  string site = 3;
+  // The domain at or above it whose DNS is here for this project: its records come by
+  // themselves. Empty if it is elsewhere.
+  string zone = 4;
+  // It leads to this server already.
+  bool leads_here = 5;
+  // Where it leads now; empty if nowhere, or if nobody could say.
+  repeated string addresses = 6;
+  // Somebody has to show that it is theirs, as it leads here already (ADR-0052).
+  bool to_show = 7;
+}
+
 message LookAtDomainRequest {
   string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
   // One that a site or the mail of the project has.
@@ -309,6 +345,24 @@ message ConfirmDomainRequest {
 }
 
 message ConfirmDomainResponse {}
+
+message AskSiteRequest {
+  string site_id = 1 [(innkeeper.options.v1.names) = NAMES_SITE];
+}
+
+message AskSiteResponse {
+  // Where: its main domain, or else its preview. Empty if it has neither.
+  string host = 1;
+  // It leads to this server. A preview always does.
+  bool leads_here = 2;
+  // Where it leads instead; empty if nowhere, or if nobody could say.
+  repeated string addresses = 3;
+  // It was reached over HTTPS, with a certificate for its name.
+  bool reached = 4;
+  // What is wrong, such as "it answered 500 (Internal Server Error)"; empty if nothing is, or if
+  // nobody asked.
+  string problem = 5;
+}
 
 // DomainCheck is where a domain points.
 message DomainCheck {

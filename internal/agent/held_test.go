@@ -209,6 +209,7 @@ func TestHeldRequests(t *testing.T) {
 		{Body: &agentv1.AgentRequest_ReadWordpress{ReadWordpress: &agentv1.ReadWordPressRequest{Account: "alice"}}},
 		{Body: &agentv1.AgentRequest_SignInWordpress{SignInWordpress: &agentv1.SignInWordPressRequest{Account: "alice"}}},
 		{Body: &agentv1.AgentRequest_StartWordpressJob{StartWordpressJob: &agentv1.StartWordPressJobRequest{Account: "alice"}}},
+		{Body: &agentv1.AgentRequest_StartUnpack{StartUnpack: &agentv1.StartUnpackRequest{Account: "alice"}}},
 	} {
 		if !refused(req) {
 			t.Errorf("taken: %v", req)

@@ -978,6 +978,23 @@ func (q *Queries) SetSiteRules(ctx context.Context, arg SetSiteRulesParams) erro
 	return err
 }
 
+const siteWithDomain = `-- name: SiteWithDomain :one
+SELECT s.name, s.account_id FROM site_domains d JOIN sites s ON s.id = d.site_id WHERE d.name = $1
+`
+
+type SiteWithDomainRow struct {
+	Name      string
+	AccountID uuid.UUID
+}
+
+// The site that has a domain, whoever it belongs to.
+func (q *Queries) SiteWithDomain(ctx context.Context, name string) (SiteWithDomainRow, error) {
+	row := q.db.QueryRow(ctx, siteWithDomain, name)
+	var i SiteWithDomainRow
+	err := row.Scan(&i.Name, &i.AccountID)
+	return i, err
+}
+
 const sitesUsingContainerApp = `-- name: SitesUsingContainerApp :many
 SELECT s.name AS site, s.container_service::text AS service, s.container_port::integer AS container_port
 FROM sites s

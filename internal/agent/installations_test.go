@@ -148,6 +148,9 @@ func TestInstallation(t *testing.T) {
 		s.Env["DB_PASSWORD"] != "hunter2hunter2" || s.Env["WP_URL"] != "https://blog.example" || !strings.HasPrefix(s.Env["PATH"], "/opt/innkeeper/runtimes/php-8.4/bin:") {
 		t.Errorf("%+v, %v", s, err)
 	}
+	if s.Env["WP_SHOP"] != "" {
+		t.Error("it would be a shop, though nobody asked for one")
+	}
 	if fi, err := f.Stat(); err != nil || fi.Mode().Perm() != 0o600 {
 		t.Errorf("its mode: %v, %v", fi.Mode(), err)
 	}

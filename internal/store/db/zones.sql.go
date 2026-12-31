@@ -1377,6 +1377,20 @@ func (q *Queries) ZoneIDs(ctx context.Context) ([]uuid.UUID, error) {
 	return items, nil
 }
 
+const zoneIsServed = `-- name: ZoneIsServed :one
+SELECT coalesce(bool_and(o.observed_generation >= o.generation AND o.state = 'ready'), false)::boolean
+FROM node_objects o JOIN nodes n ON n.id = o.node_id AND n.removed_at IS NULL
+WHERE o.kind = 'zone' AND o.object_id = $1 AND NOT o.deleted
+`
+
+// Whether each of our name servers has a zone as it is now.
+func (q *Queries) ZoneIsServed(ctx context.Context, id uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, zoneIsServed, id)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const zoneLeavesSigning = `-- name: ZoneLeavesSigning :exec
 UPDATE zones SET signing = 'leaving', signers_seen_at = $1::timestamptz, generation = generation + 1, updated_at = $1 WHERE id = $2 AND signing = 'on' AND removed_at IS NULL
 `

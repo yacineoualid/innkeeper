@@ -3,9 +3,9 @@
 
 -- name: InsertAppInstallation :exec
 INSERT INTO app_installations (id, account_id, site_id, database_id, database_user_id, catalog_app,
-    title, language, admin_user, admin_email, queue_worker, scheduler, password_sealed, created_by, created_at, updated_at)
+    title, language, admin_user, admin_email, queue_worker, scheduler, shop, password_sealed, created_by, created_at, updated_at)
 VALUES (@id, @account_id, @site_id, @database_id, @database_user_id, @catalog_app,
-    @title, @language, @admin_user, @admin_email, @queue_worker, @scheduler, @password_sealed, @created_by, @now, @now);
+    @title, @language, @admin_user, @admin_email, @queue_worker, @scheduler, @shop, @password_sealed, @created_by, @now, @now);
 
 -- name: GetAppInstallation :one
 -- An installation, whatever became of it, with what its server needs.
@@ -25,7 +25,7 @@ SELECT * FROM app_installations WHERE site_id = @site_id AND finished_at IS NULL
 -- name: ListOpenAppInstallations :many
 -- The installations of some sites that go on or failed, with what their
 -- server reported.
-SELECT i.id, i.site_id, i.catalog_app, i.generation, i.created_at,
+SELECT i.id, i.site_id, i.catalog_app, i.shop, i.generation, i.created_at,
     COALESCE(o.observed_generation, 0)::bigint AS observed_generation,
     COALESCE(o.state, '')::text AS state,
     COALESCE(o.reason, '')::text AS reason,

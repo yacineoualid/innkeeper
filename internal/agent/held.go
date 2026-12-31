@@ -224,6 +224,8 @@ func runsIn(req *agentv1.AgentRequest) string {
 		return b.StartBackup.GetAccount()
 	case *agentv1.AgentRequest_OpenMailbox:
 		return b.OpenMailbox.GetAccount()
+	case *agentv1.AgentRequest_StartUnpack:
+		return b.StartUnpack.GetAccount()
 	}
 	return ""
 }
