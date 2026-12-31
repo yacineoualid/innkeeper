@@ -2,9 +2,12 @@
 
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import {
+  AgainService,
   BillingSettingsService,
   BuyerService,
   ChangeService,
+  ConsentKind,
+  DomainFree,
   InvoiceKind,
   type InvoiceSchema,
   InvoiceService,
@@ -47,6 +50,15 @@ import {
 import { type Made, made } from "../transport.ts";
 
 const anna = customers[0] as CustomerOfHouse;
+
+/** The endings that are on sale, with what a year costs. */
+const endings: [ending: string, cents: number][] = [
+  ["example", 1490],
+  ["shop", 3400],
+  ["eu", 990],
+];
+/** Names that somebody has already. */
+const taken = ["tulip-fair.example", "annas-tulips.example"];
 
 const vat = { kind: SaleKind.HOME, country: "DE", name: "VAT", rate: 1900 };
 
@@ -341,6 +353,69 @@ export function money(): Made[] {
           })),
         emails: true,
       }),
+    }),
+    made(AgainService, {
+      listGoods: () => ({
+        shop: { host: "Nordlicht Hosting", open: true, language: "en", country: "DE" },
+        domains: true,
+        leadsHere: true,
+        holder: {
+          firstName: "Anna",
+          lastName: "Berg",
+          street: "Tulpenweg 5",
+          postcode: "10115",
+          city: "Berlin",
+          country: "DE",
+          email: "anna@annas-tulips.example",
+        },
+      }),
+      findDomains: (r) => {
+        const [label = "", ending] = r.text.toLowerCase().split(/\.(.*)/);
+        const first = endings.filter(([e]) => e === ending);
+        return {
+          found: {
+            label,
+            otherEnding: ending && first.length === 0 ? ending : "",
+            domains: [...first, ...endings.filter((e) => !first.includes(e))].map(([e, cents]) => {
+              const name = `${label}.${e}`;
+              const has = taken.includes(name);
+              return {
+                name,
+                free: has ? DomainFree.NO : DomainFree.YES,
+                priceId: `price-${e}`,
+                each: euro(cents),
+                canMove: has,
+              };
+            }),
+          },
+        };
+      },
+      lookAtMove: (r) => ({
+        domain: {
+          domain: {
+            name: r.name,
+            free: DomainFree.NO,
+            priceId: "price-example",
+            each: euro(1490),
+            canMove: true,
+          },
+          nameServers: ["ns1.other-host.example", "ns2.other-host.example"],
+        },
+      }),
+      quoteAgain: (r) => {
+        const each = endings.find(([e]) => r.wish?.name.endsWith(`.${e}`))?.[1] ?? 1490;
+        return {
+          quote: {
+            button: "Order with obligation to pay",
+            facts: [`The domain ${r.wish?.name}`, "It renews each year, until you end it."],
+            consents: [
+              { kind: ConsentKind.DOMAIN, text: "I agree to the terms of the registrar." },
+            ],
+            gross: euro(each),
+            tax: euro(each - Math.round(each / 1.19)),
+          },
+        };
+      },
     }),
     made(NumbersService, {
       readNumbers: () => ({

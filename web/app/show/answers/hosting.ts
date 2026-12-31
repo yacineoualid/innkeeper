@@ -23,6 +23,8 @@ import {
   LimitKind,
   type ListSitesResponse,
   ListSitesResponseSchema,
+  MailRecordPurpose,
+  MailRecordState,
   MailService,
   MailState,
   MailUse,
@@ -593,17 +595,43 @@ export function hosting(): Made[] {
     }),
     made(DatabaseService, {
       listDatabases: (r) => ({
-        databases: (sites.get(r.projectId) ?? []).map((s) => ({
-          id: `db-${s.id}`,
-          projectId: r.projectId,
-          engine: DatabaseEngine.MARIADB,
-          name: `${s.name}`,
-          host: "localhost",
-          port: 3306,
-          state: DatabaseState.READY,
-          createdAt: s.createdAt,
-        })),
+        databases: [
+          ...(sites.get(r.projectId) ?? []).map((s) => ({
+            id: `db-${s.id}`,
+            projectId: r.projectId,
+            engine: DatabaseEngine.MARIADB,
+            name: `${s.name}`,
+            host: "localhost",
+            port: 3306,
+            state: DatabaseState.READY,
+            createdAt: s.createdAt,
+          })),
+          ...databases.filter((d) => d.projectId === r.projectId),
+        ],
       }),
+      createDatabase: (r) => {
+        const postgres = r.engine === DatabaseEngine.POSTGRESQL;
+        const project = customers.find((c) => c.project === r.projectId)?.id ?? "";
+        const full = (name: string) => `${project}_${name}`;
+        const database = {
+          id: `db-${r.name}`,
+          projectId: r.projectId,
+          engine: r.engine,
+          name: full(r.name),
+          host: "127.0.0.1",
+          port: postgres ? 5432 : 3306,
+          state: DatabaseState.READY,
+          createdAt: ago(0),
+        };
+        databases.push(database);
+        return {
+          database,
+          ...(r.userName && {
+            user: { id: `u-${r.userName}`, projectId: r.projectId, name: full(r.userName) },
+            password: "v7Qm2LxT9rKe4HsWb8NcZ3pY",
+          }),
+        };
+      },
       readDatabaseSizes: () => ({
         sizes: [{ databaseId: "db-annas-tulips-shop", bytes: 310n * MB }],
       }),
@@ -651,16 +679,68 @@ export function hosting(): Made[] {
           usedBytes: 0n,
           messages: 0,
         });
-        return { mailbox: mailboxes.at(-1), password: "made-up-and-shown-once" };
+        return {
+          mailbox: mailboxes.at(-1),
+          password: r.password ? "" : "kwm4t-8rzh2-vn9qp-d6xre",
+        };
       },
+      listMailRecords: () => ({
+        records: [
+          [MailRecordPurpose.MX, "annas-tulips.example", "MX", "10 mail.nordlicht.example."],
+          [
+            MailRecordPurpose.SETTINGS,
+            "autoconfig.annas-tulips.example",
+            "CNAME",
+            "mail.nordlicht.example.",
+          ],
+          [
+            MailRecordPurpose.WEBMAIL,
+            "webmail.annas-tulips.example",
+            "CNAME",
+            "mail.nordlicht.example.",
+          ],
+        ].map(([purpose, name, type, data]) => ({
+          purpose: purpose as MailRecordPurpose,
+          name: `${name}`,
+          type: `${type}`,
+          data: `${data}`,
+          state: MailRecordState.THERE,
+          byItself: true,
+        })),
+      }),
     }),
     made(ZoneService, {
       listZones: (r) => {
         const c = customers.find((x) => x.project === r.projectId);
         return {
-          zones: c ? [zone(c)] : [],
+          zones: c ? [zone(c), ...zones.filter((z) => z.projectId === r.projectId)] : [],
           nameServers: ["ns1.nordlicht.example", "ns2.nordlicht.example"],
         };
+      },
+      findRecords: (r) => ({
+        domain: r.domain,
+        nameServers: ["ns1.other-host.example", "ns2.other-host.example"],
+        records: [
+          ["", "A", "198.51.100.7"],
+          ["www.", "CNAME", `${r.domain}.`],
+          ["", "MX", "10 mail.other-host.example."],
+          ["", "TXT", "v=spf1 include:other-host.example -all"],
+          ["mail.", "A", "198.51.100.7"],
+        ].map(([at, type, data]) => ({ name: `${at}${r.domain}`, type, ttl: 3600, data })),
+      }),
+      createZone: (r) => {
+        const made = {
+          ...zone(customers.find((c) => c.project === r.projectId) ?? (customers[0] as never)),
+          id: `z-${r.name}`,
+          name: r.name,
+          version: 1,
+          records: r.records.length,
+          createdAt: ago(0),
+          updatedAt: ago(0),
+          use: ZoneUse.NOT_YET,
+        };
+        zones.push(made);
+        return { zone: made };
       },
       listAllZones: () => ({
         zones: mine().map((c) => ({
@@ -856,6 +936,19 @@ export function hosting(): Made[] {
     }),
   ];
 }
+
+/** What whoever looks around has added. */
+const zones: ReturnType<typeof zone>[] = [];
+const databases: {
+  id: string;
+  projectId: string;
+  engine: DatabaseEngine;
+  name: string;
+  host: string;
+  port: number;
+  state: DatabaseState;
+  createdAt: ReturnType<typeof ago>;
+}[] = [];
 
 const zone = (c: CustomerOfHouse) => ({
   id: `z-${c.id}`,

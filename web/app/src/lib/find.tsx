@@ -3,6 +3,7 @@
 import type { FinderGroup } from "@innkeeper/ui";
 import type { LucideIcon } from "lucide-react";
 import type { Asked } from "./asked.ts";
+import type { Adding } from "./windows.ts";
 
 /** What somebody can go to, do or read (ADR-0080). */
 export type Kind = "Do" | "Go to" | "Read";
@@ -29,6 +30,8 @@ export interface Entry {
   /** Where it leads: a page here, or with https:// one elsewhere. */
   to?: string;
   asked?: Asked;
+  /** The small window that it opens over the page on which one is. */
+  add?: Adding;
   /** What it does in place of leading somewhere. It must be nothing that changes anything. */
   run?: () => void;
   into?: Into;

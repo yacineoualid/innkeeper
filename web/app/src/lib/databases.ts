@@ -31,6 +31,15 @@ export const engineLabels: Record<DatabaseEngine, string> = {
   [DatabaseEngine.POSTGRESQL]: "PostgreSQL",
 };
 
+/**
+ * The user that comes with a new database. In MariaDB it has the same name, as on cPanel. In PostgreSQL that is the
+ * name of the role to which the database belongs.
+ */
+export function userNameFor(name: string, engine: DatabaseEngine): string {
+  if (name === "") return "";
+  return engine === DatabaseEngine.POSTGRESQL ? `${name.slice(0, 28)}_app` : name;
+}
+
 /** The tool that opens an engine's databases in the browser. */
 export const databaseToolLabels: Record<DatabaseEngine, string> = {
   [DatabaseEngine.UNSPECIFIED]: "the tool",

@@ -9,6 +9,7 @@ import { Dialog, DialogClose } from "./Dialog.tsx";
 import { Notice } from "./Feedback.tsx";
 import { Finder, type FinderGroup } from "./Finder.tsx";
 import { Checkbox, ChoiceGroup, Field, SegmentedControl, Switch, TextArea } from "./Form.tsx";
+import { ShownOnce } from "./HandOn.tsx";
 import { Meter } from "./Layout.tsx";
 import { Menu, MenuItem, MenuRadioGroup, MenuRadioItem } from "./Menu.tsx";
 import { Door, initials, NeedsLater, NeedsYou, NothingNeeded } from "./Page.tsx";
@@ -296,6 +297,61 @@ describe("Dialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Pay" }));
     fireEvent.click(await screen.findByRole("button", { name: "Not now" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+});
+
+describe("Dialog that keeps", () => {
+  it("stays when somebody clicks beside it, and closes with Escape", async () => {
+    const said: boolean[] = [];
+    render(<Dialog open keep title="Its password" onOpenChange={(to) => said.push(to)} />);
+    // Radix listens from the next moment on.
+    await act(() => new Promise((done) => setTimeout(done, 1)));
+    fireEvent.pointerDown(document.body);
+    fireEvent.click(document.body);
+    expect(said).toEqual([]);
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    expect(said).toEqual([false]);
+  });
+});
+
+function PageWithWindow({ gone = false }: { gone?: boolean }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)}>
+        Add
+      </button>
+      {(gone ? open : true) && <Dialog open={open} onOpenChange={setOpen} title="A window" />}
+    </>
+  );
+}
+
+describe("Dialog without a trigger", () => {
+  it.each([false, true])("gives the focus back to what had it (taken out: %s)", async (gone) => {
+    render(<PageWithWindow gone={gone} />);
+    const add = screen.getByRole("button", { name: "Add" });
+    add.focus();
+    fireEvent.click(add);
+    expect(add).not.toHaveFocus();
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    await waitFor(() => expect(add).toHaveFocus());
+  });
+});
+
+describe("ShownOnce", () => {
+  it("copies what it shows, and says so", async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+    render(
+      <ShownOnce label="Its password" value="kwm4t">
+        You see it only now.
+      </ShownOnce>,
+    );
+    expect(screen.getByRole("status", { name: "Its password" })).toHaveTextContent("kwm4t");
+    fireEvent.click(screen.getByRole("button", { name: "Copy the password" }));
+    expect(await screen.findByText("Copied")).toBeVisible();
+    expect(writeText).toHaveBeenCalledWith("kwm4t");
+    vi.unstubAllGlobals();
   });
 });
 

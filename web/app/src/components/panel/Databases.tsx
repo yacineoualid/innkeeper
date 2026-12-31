@@ -15,7 +15,6 @@ import {
   Badge,
   Button,
   Card,
-  Checkbox,
   EmptyState,
   Field,
   Notice,
@@ -38,7 +37,9 @@ import { errorMessage } from "../../lib/errors.ts";
 import { formatBytes } from "../../lib/nodes.ts";
 import { StepUpCancelled } from "../../lib/stepup.ts";
 import { openInNewTab } from "../../lib/tabs.ts";
+import type { Adding } from "../../lib/windows.ts";
 import { useStepUp } from "../StepUp.tsx";
+import { AddWindow } from "./add/AddWindow.tsx";
 import { CopyField } from "./CopyField.tsx";
 
 type EngineChoice = "mariadb" | "postgresql";
@@ -85,6 +86,7 @@ export function Databases({
     },
   );
   const [shown, setShown] = useState<Credentials>();
+  const [adding, setAdding] = useState<Adding>();
   const databases = data?.databases ?? [];
   // Sizes come from the project's server, when it answers (ADR-0022).
   const sizes = useQuery(
@@ -146,14 +148,13 @@ export function Databases({
         )}
         {canManage && (
           <>
-            <NewDatabase
-              projectId={projectId}
-              projectName={projectName}
-              onCreated={async (c) => {
-                setShown(c);
-                await refetch();
-              }}
-            />
+            <div>
+              <Button variant="primary" onClick={() => setAdding({ what: "database", projectId })}>
+                <Plus aria-hidden size={16} />
+                Add a database
+              </Button>
+            </div>
+            <AddWindow add={adding} onClose={() => setAdding(undefined)} />
             <NewUser
               projectId={projectId}
               projectName={projectName}
@@ -517,126 +518,6 @@ function UserItem({
       )}
       {error && <Notice tone="danger">{error}</Notice>}
     </li>
-  );
-}
-
-/** The user name offered with a new database: its own for MariaDB, as on cPanel. */
-function defaultUserName(name: string, engine: EngineChoice): string {
-  if (name === "") return "";
-  return engine === "postgresql" ? `${name.slice(0, 28)}_app` : name;
-}
-
-function NewDatabase({
-  projectId,
-  projectName,
-  onCreated,
-}: {
-  projectId: string;
-  projectName: string;
-  onCreated: (c: Credentials | undefined) => Promise<unknown>;
-}) {
-  const transport = useTransport();
-  const [engine, setEngine] = useState<EngineChoice>("mariadb");
-  const [name, setName] = useState("");
-  const [withUser, setWithUser] = useState(true);
-  const [chosenUser, setUser] = useState<string>();
-  const userName = chosenUser ?? defaultUserName(name.trim(), engine);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
-
-  async function create(event: FormEvent) {
-    event.preventDefault();
-    const wanted = name.trim();
-    const problem =
-      checkDatabaseName(wanted, "database") ??
-      (withUser ? checkDatabaseName(userName.trim(), "user") : undefined);
-    if (problem) {
-      setError(problem);
-      return;
-    }
-    setBusy(true);
-    setError(undefined);
-    try {
-      const res = await createClient(DatabaseService, transport).createDatabase({
-        projectId,
-        engine: engineOf[engine],
-        name: wanted,
-        userName: withUser ? userName.trim() : "",
-      });
-      setName("");
-      setUser(undefined);
-      const d = res.database;
-      await onCreated(
-        res.user && d
-          ? {
-              user: res.user.name,
-              password: res.password,
-              engine: d.engine,
-              host: d.host,
-              port: d.port,
-              database: d.name,
-            }
-          : undefined,
-      );
-    } catch (e) {
-      setError(errorMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <form
-      onSubmit={create}
-      noValidate
-      aria-label="New database"
-      className="flex flex-col gap-3 border-t border-line pt-4"
-    >
-      <h3 className="font-medium">New database</h3>
-      <SegmentedControl
-        legend="Engine"
-        name={`new-database-engine-${projectId}`}
-        options={engineOptions}
-        value={engine}
-        onChange={setEngine}
-      />
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Field
-          label="Database name"
-          hint={`Its full name is ${projectName}_ and this: 1 to 32 lowercase letters, digits and underscores.`}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          autoComplete="off"
-          autoCapitalize="none"
-          spellCheck={false}
-          maxLength={32}
-        />
-        {withUser && (
-          <Field
-            label="User name"
-            hint={`${projectName}_ and this. It gets all privileges on the database.`}
-            value={userName}
-            onChange={(e) => setUser(e.target.value)}
-            autoComplete="off"
-            autoCapitalize="none"
-            spellCheck={false}
-            maxLength={32}
-          />
-        )}
-      </div>
-      <Checkbox
-        label="Also a user with all privileges on it"
-        checked={withUser}
-        onChange={(e) => setWithUser(e.target.checked)}
-      />
-      {error && <Notice tone="danger">{error}</Notice>}
-      <div>
-        <Button type="submit" variant="primary" busy={busy}>
-          {!busy && <Plus aria-hidden size={16} />}
-          Create database
-        </Button>
-      </div>
-    </form>
   );
 }
 

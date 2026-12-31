@@ -4,28 +4,25 @@ import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
 import {
   type Account,
-  ChangeService,
   type Limit,
   LimitKind,
   MonitorService,
-  ProductKind,
   type ProjectLimits,
   type Site,
   SiteService,
-  SubscriptionService,
 } from "@innkeeper/api";
 import { Button, buttonClasses, Dialog, DialogClose, Notice } from "@innkeeper/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
-import { fullText } from "../../../lib/adding.ts";
 import { errorMessage } from "../../../lib/errors.ts";
 import { addressOf, viewsOf } from "../../../lib/glance.ts";
 import { moneyText } from "../../../lib/money.ts";
 import { describeLimit, limitInfo, limitName } from "../../../lib/plans.ts";
 import { periods } from "../../../lib/sales.ts";
-import { isStaff, useCurrentUser } from "../../../lib/session.ts";
-import { canChange, Follows, pays } from "../../sales/ChangeIt.tsx";
+import { fullOf } from "../../../lib/windows.ts";
+import { Follows, pays } from "../../sales/ChangeIt.tsx";
+import { useNextPlan } from "./nextPlan.ts";
 
 const shown = [LimitKind.SITES, LimitKind.DISK_SPACE, LimitKind.MAILBOXES];
 
@@ -64,51 +61,14 @@ export function PlanFull({
   sites: Site[];
   head: (says: ReactNode) => ReactNode;
 }) {
-  const staff = isStaff(useCurrentUser().data);
-  const queries = useQueryClient();
-  const transport = useTransport();
-  const theirs = useQuery(
-    SubscriptionService.method.listSubscriptions,
-    { customerId: project.customerId },
-    { enabled: !staff && !!project.customerId, retry: false },
+  const { staff, has, next, loading, hidden, change, busy, error } = useNextPlan(
+    project,
+    LimitKind.SITES,
+    room.used,
   );
-  const has = theirs.data?.subscriptions.find(
-    (s) => s.projectId === project.id && s.kind === ProductKind.HOSTING && canChange(s),
-  );
-  const choices = useQuery(
-    ChangeService.method.listChoices,
-    { customerId: project.customerId, subscriptionId: has?.id ?? "" },
-    { enabled: !!has, retry: false },
-  );
-  // The cheapest with more room, for as long as they pay now.
-  const next = choices.data?.choices.find((c) => {
-    const l = c.limits.find((x) => x.kind === LimitKind.SITES);
-    const more = l && (l.most === undefined || Number(l.most) > room.used);
-    return more && c.tooMuch.length === 0 && c.price?.period === has?.price?.period;
-  });
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
-
-  async function change() {
-    setBusy(true);
-    setError(undefined);
-    try {
-      await createClient(ChangeService, transport).changeSubscription({
-        customerId: project.customerId,
-        subscriptionId: has?.id,
-        priceId: next?.price?.id,
-      });
-      await queries.invalidateQueries();
-    } catch (e) {
-      setError(errorMessage(e));
-      setBusy(false);
-    }
-  }
-
-  const loading = theirs.isLoading || choices.isLoading;
   return (
     <>
-      {head(staff ? fullText(room).replace(/^Your/, "The project's") : fullText(room))}
+      {head(fullOf(LimitKind.SITES, room, staff ? "The project's plan" : undefined))}
       <div className="grid items-stretch gap-4.5 md:grid-cols-2">
         <section aria-label="What you have" className={`${card} border-line`}>
           <div className="flex items-baseline justify-between gap-3">
@@ -162,7 +122,7 @@ export function PlanFull({
               ) : (
                 <>
                   <p>
-                    {theirs.error || choices.error
+                    {hidden
                       ? "Whoever orders for you can take a bigger plan: under Products."
                       : "There is no bigger plan to order here. Ask us, and we find a way."}
                   </p>

@@ -63,9 +63,11 @@ import {
   siteParts,
 } from "../../../lib/projects.ts";
 import { cacheTime, serverHasSite } from "../../../lib/sites.ts";
+import type { Adding } from "../../../lib/windows.ts";
 import { SiteSignIns } from "../../guard/SiteSignIns.tsx";
 import { SiteRequests } from "../../monitor/SiteRequests.tsx";
 import { SiteWatch } from "../../monitor/SiteWatch.tsx";
+import { AddWindow } from "../add/AddWindow.tsx";
 import { BeingMade, useAsking } from "../add/BeingMade.tsx";
 import { BringFiles, useStillNew } from "../add/BringFiles.tsx";
 import { LeadHere } from "../add/LeadHere.tsx";
@@ -672,6 +674,7 @@ function Safe({ site, canManage }: { site: Site; canManage: boolean }) {
 
 /** What else one can do, as tiles. */
 function Also({ site, canManage }: { site: Site; canManage: boolean }) {
+  const [adding, setAdding] = useState<Adding>();
   const tile = (section: ProjectSection, icon: ReactNode, text: string) => (
     <li key={text} className="flex">
       <Link
@@ -687,6 +690,7 @@ function Also({ site, canManage }: { site: Site; canManage: boolean }) {
   return (
     <section aria-label="What else you can do" className="flex flex-col gap-3">
       <h2 className="text-lg font-semibold">What else you can do</h2>
+      <AddWindow add={adding} onClose={() => setAdding(undefined)} />
       <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-3">
         {tile("files", <FolderOpen aria-hidden size={20} />, "Open its files")}
         {site.kind !== SiteKind.STATIC &&
@@ -703,7 +707,24 @@ function Also({ site, canManage }: { site: Site; canManage: boolean }) {
             </Link>
           </li>
         )}
-        {canManage && tile("email", <Mail aria-hidden size={20} />, "Add a mailbox for it")}
+        {canManage && (
+          <li className="flex">
+            <button
+              type="button"
+              onClick={() =>
+                setAdding({
+                  what: "mailbox",
+                  projectId: site.projectId,
+                  domain: (site.domains.find((d) => d.primary) ?? site.domains[0])?.name,
+                })
+              }
+              className={`${tileClasses} flex-1 text-start`}
+            >
+              <Mail aria-hidden size={20} />
+              Add a mailbox for it
+            </button>
+          </li>
+        )}
         {canManage && tile("files", <UserPlus aria-hidden size={20} />, "Let somebody help")}
         {canManage &&
           tile("backups", <PackageOpen aria-hidden size={20} />, "Take all of it along")}

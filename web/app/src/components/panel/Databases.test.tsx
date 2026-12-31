@@ -27,9 +27,9 @@ import {
   SetDatabaseGrantsResponseSchema,
 } from "@innkeeper/api";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { StepUpProvider } from "../StepUp.tsx";
-import { expectAccessible, renderWithApi } from "../test-utils.tsx";
+import { expectAccessible, loadWindows, renderWithApi } from "../test-utils.tsx";
 import { Databases } from "./Databases.tsx";
 
 const shop = create(DatabaseSchema, {
@@ -152,6 +152,8 @@ function show(
   );
 }
 
+beforeAll(loadWindows);
+
 describe("Databases", () => {
   it("lists a project's databases and users, with their state", async () => {
     show({}, false);
@@ -172,63 +174,25 @@ describe("Databases", () => {
     expect(within(users).getByText("alice_shop: All")).toBeInTheDocument();
     // Readers see no buttons and no forms.
     expect(screen.queryByRole("button", { name: /Remove/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole("form", { name: "New database" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add a database" })).not.toBeInTheDocument();
     await expectAccessible();
   });
 
-  it("creates a database with a user, and shows its password once", async () => {
+  it("adds one in a small window", async () => {
     const createDatabase = vi.fn();
     show({ createDatabase }, true, []);
     expect(await screen.findByText("No databases yet")).toBeInTheDocument();
-    const form = screen.getByRole("form", { name: "New database" });
-    fireEvent.change(within(form).getByLabelText("Database name"), { target: { value: "Shop" } });
-    fireEvent.click(within(form).getByRole("button", { name: "Create database" }));
-    expect(
-      await within(form).findByText(
-        "Use 1 to 32 lowercase letters, digits and underscores, starting with a letter.",
-      ),
-    ).toBeInTheDocument();
-    expect(createDatabase).not.toHaveBeenCalled();
-
-    fireEvent.change(within(form).getByLabelText("Database name"), { target: { value: "wp" } });
-    // MariaDB offers the database's own name for the user, as on cPanel.
-    expect(within(form).getByLabelText("User name")).toHaveValue("wp");
-    fireEvent.click(within(form).getByRole("radio", { name: "PostgreSQL" }));
-    expect(within(form).getByLabelText("User name")).toHaveValue("wp_app");
-    fireEvent.click(within(form).getByRole("radio", { name: "MariaDB" }));
-    fireEvent.click(within(form).getByRole("button", { name: "Create database" }));
-    await waitFor(() =>
-      expect(createDatabase).toHaveBeenCalledWith(
-        expect.objectContaining({
-          projectId: "a1",
-          engine: DatabaseEngine.MARIADB,
-          name: "wp",
-          userName: "wp",
-        }),
-      ),
+    fireEvent.click(screen.getByRole("button", { name: "Add a database" }));
+    const window = within(await screen.findByRole("dialog", { name: "Add a database" }));
+    fireEvent.change(await window.findByLabelText("What is it for?"), { target: { value: "WP" } });
+    fireEvent.click(window.getByRole("button", { name: "Add it" }));
+    expect(await window.findByText(password)).toBeInTheDocument();
+    expect(createDatabase).toHaveBeenCalledWith(
+      expect.objectContaining({ projectId: "a1", name: "wp", userName: "wp" }),
     );
-    expect(await screen.findByLabelText("Password")).toHaveValue(password);
-    expect(screen.getByLabelText("Connection URL")).toHaveValue(
-      `mysql://alice_wp:${password}@127.0.0.1:3306/alice_wp`,
-    );
-    expect(screen.getByText(/is shown only now/)).toBeInTheDocument();
-    await expectAccessible();
-    fireEvent.click(screen.getByRole("button", { name: "Done" }));
-    expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
-  });
-
-  it("creates a database without a user", async () => {
-    const createDatabase = vi.fn();
-    show({ createDatabase }, true, []);
-    const form = await screen.findByRole("form", { name: "New database" });
-    fireEvent.click(within(form).getByLabelText("Also a user with all privileges on it"));
-    expect(within(form).queryByLabelText("User name")).not.toBeInTheDocument();
-    fireEvent.change(within(form).getByLabelText("Database name"), { target: { value: "logs" } });
-    fireEvent.click(within(form).getByRole("button", { name: "Create database" }));
-    await waitFor(() =>
-      expect(createDatabase).toHaveBeenCalledWith(expect.objectContaining({ userName: "" })),
-    );
-    expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
+    fireEvent.click(window.getByRole("button", { name: "Done" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByText(password)).not.toBeInTheDocument();
   });
 
   it("creates a user with access to the project's databases of its engine", async () => {

@@ -5,6 +5,7 @@ import { useQuery, useTransport } from "@connectrpc/connect-query";
 import {
   AccountState,
   AgainService,
+  DomainFree,
   type FoundDomain,
   HostingService,
   type ListGoodsResponse,
@@ -13,8 +14,10 @@ import {
 } from "@innkeeper/api";
 import { Button, ChoiceGroup, Notice, SelectField, TextArea } from "@innkeeper/ui";
 import { type ReactNode, useState } from "react";
+import { useAsked } from "../../lib/asked.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import { sentence } from "../../lib/format.ts";
+import { domainFound } from "../../lib/windows.ts";
 import { Finder, HolderPart } from "../../shop/DomainParts.tsx";
 import { domainWords } from "../../shop/domainWords.ts";
 import { asked, holderDraft, holderOf, missingInHolder } from "../../shop/holder.ts";
@@ -31,6 +34,29 @@ export function OrderDomain({ customerId, pause = PAUSE }: { customerId: string;
   const [chosen, setChosen] = useState<FoundDomain>();
   const [moves, setMoves] = useState<string>();
   const [placed, setPlaced] = useState<OrderAgainResponse>();
+  // Somebody has chosen a domain already, in the small window of a project.
+  const [comes, setComes] = useState<{ name: string; projectId?: string; looks: boolean }>();
+  useAsked(
+    "order",
+    ({ which = "", part, projectId }) => {
+      if (part === "move") {
+        setComes({ name: which, projectId, looks: false });
+        setMoves(which);
+        return;
+      }
+      setComes({ name: which, projectId, looks: true });
+      void client
+        .findDomains({ customerId, text: which })
+        .then(({ found }) => {
+          const { exact } = domainFound(which, found);
+          if (exact?.free === DomainFree.YES) setChosen(exact);
+        })
+        // It is looked for once more below, and that says why it does not work.
+        .catch(() => {})
+        .finally(() => setComes({ name: which, projectId, looks: false }));
+    },
+    !!data?.shop,
+  );
   if (error) return <Notice tone="danger">{errorMessage(error)}</Notice>;
   if (!data?.shop) return <p className="text-fg-muted">Loading…</p>;
   const language: Language = data.shop.language === "de" ? "de" : "en";
@@ -63,6 +89,7 @@ export function OrderDomain({ customerId, pause = PAUSE }: { customerId: string;
         name={moves}
         language={language}
         pause={pause}
+        projectId={comes?.projectId}
         onOther={() => setMoves(undefined)}
         onPlaced={setPlaced}
       />
@@ -76,14 +103,18 @@ export function OrderDomain({ customerId, pause = PAUSE }: { customerId: string;
         domain={chosen}
         language={language}
         pause={pause}
+        projectId={comes?.projectId}
         onOther={() => setChosen(undefined)}
         onPlaced={setPlaced}
       />
     );
+  } else if (comes?.looks) {
+    page = <p role="status">{w.move.looking(comes.name)}</p>;
   } else {
     page = (
       <div className="max-w-3xl">
         <Finder
+          begins={comes?.name}
           find={async (text, page) => (await client.findDomains({ customerId, text, page })).found}
           onChoose={setChosen}
           onMove={(d) => setMoves(d.name)}
@@ -109,12 +140,15 @@ function Order({
   domain,
   language,
   pause,
+  projectId,
   onOther,
   onPlaced,
 }: {
   customerId: string;
   goods: ListGoodsResponse;
   domain: FoundDomain;
+  /** The project from which they came. */
+  projectId?: string;
   language: Language;
   pause: number;
   onOther: () => void;
@@ -129,7 +163,7 @@ function Order({
     ) ?? [];
   const [wantsAway, setAway] = useState(false);
   const away = wantsAway || !goods.leadsHere;
-  const [wanted, setWanted] = useState("");
+  const [wanted, setWanted] = useState(projectId);
   const project = away ? undefined : (mine.find((p) => p.id === wanted) ?? mine[0]);
   const sites = useQuery(
     SiteService.method.listSites,

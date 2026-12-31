@@ -41,6 +41,7 @@ import { useSide } from "../../lib/side.tsx";
 import { useHelp } from "../../lib/support.ts";
 import { openInNewTab } from "../../lib/tabs.ts";
 import { useWide } from "../../lib/wide.ts";
+import { type Adding, readMailbox } from "../../lib/windows.ts";
 import { signInAddress } from "../../lib/wordpress.ts";
 import { helpLanguage, pageHref } from "../support/Pages.tsx";
 import { customerEntries, useMailboxEntries, useSiteEntries } from "./useInto.ts";
@@ -61,6 +62,7 @@ export interface Typed {
 export function FindOrDo({
   menu,
   projectId,
+  onAdd,
   open,
   setOpen,
   typed,
@@ -68,6 +70,7 @@ export function FindOrDo({
 }: {
   menu: NavGroup[];
   projectId?: string;
+  onAdd: (add: Adding) => void;
   open: boolean;
   setOpen: (open: boolean) => void;
 } & Typed) {
@@ -264,6 +267,10 @@ export function FindOrDo({
     const e = entries.find((x) => x.id === item.id);
     if (!e) return;
     if (e.run) return e.run();
+    if (e.add) {
+      close();
+      return onAdd(e.add);
+    }
     if (!e.to) return;
     if (/^https?:/.test(e.to)) window.open(e.to, "_blank", "noopener");
     else if (e.to.startsWith("/store/")) location.assign(e.to);
@@ -352,7 +359,7 @@ function oftenDone(known: Entry[], sites: Site[]): Entry[] | undefined {
   return list.length > 0 ? list : undefined;
 }
 
-const name = /^[\p{L}\p{N}][\p{L}\p{N} .&'_-]*$/u;
+const named = /^[\p{L}\p{N}][\p{L}\p{N} .&'_-]*$/u;
 
 /**
  * What is left over of what somebody typed goes into the form: "mailbox lea" opens it with lea in it. Only if
@@ -372,7 +379,7 @@ export function fillIn(
   const after = (label: string, what: RegExp) => {
     const e = some(label);
     const rest = e && what.exec(typed.trim())?.[1];
-    return e && rest && name.test(rest) ? { e, rest } : undefined;
+    return e && rest && named.test(rest) ? { e, rest } : undefined;
   };
   const near = found.some((e) => (e.fit ?? 3) < 3);
   const lead = "(?:add |new |create |make )?(?:an? )?";
@@ -380,13 +387,15 @@ export function fillIn(
     "Add a mailbox",
     new RegExp(`^${lead}(?:mailbox|mail|email|e-mail) (\\S+)$`, "i"),
   );
-  if (box && !near) {
-    return domains.slice(0, 3).map((d) => ({
+  const add = box?.e.add;
+  if (box && add?.what === "mailbox" && !near) {
+    const { name } = readMailbox(box.rest);
+    return domains.slice(0, 3).map((domain) => ({
       ...box.e,
-      id: `${box.e.id} ${d}`,
-      label: `Add the mailbox ${box.rest.split("@")[0]?.toLowerCase()}@${d}`,
-      hint: "the form, with its name in it",
-      asked: { ...box.e.asked, which: d, part: "new", fill: box.rest.split("@")[0]?.toLowerCase() },
+      id: `${box.e.id} ${domain}`,
+      label: `Add the mailbox ${name}@${domain}`,
+      hint: "with its name filled in",
+      add: { ...add, domain, name },
     }));
   }
   const site = after("Add a site", new RegExp(`^${lead}(?:site|website) (\\S+)$`, "i"));
@@ -423,7 +432,7 @@ function nothing(
   },
 ): Entry[] {
   return [
-    ...(host && may(Permission.CustomersManage) && name.test(typed)
+    ...(host && may(Permission.CustomersManage) && named.test(typed)
       ? [
           {
             id: "new-customer",
