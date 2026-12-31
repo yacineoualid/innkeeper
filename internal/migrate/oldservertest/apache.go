@@ -11,6 +11,7 @@ import (
 	"os/user"
 	"path/filepath"
 	"strconv"
+	"sync"
 	"testing"
 	"time"
 )
@@ -89,8 +90,12 @@ func (w *World) StartWeb(t testing.TB) {
 	}
 }
 
+// handedOut has the addresses that free has given to somebody, who may not listen there yet.
+var handedOut sync.Map
+
 // free returns an address at which nobody listens, for a server that starts later. Its port is
-// below those that the kernel hands out: one of them could be a connection's by then.
+// below those that the kernel hands out: one of them could be a connection's by then. Nobody gets
+// it a second time.
 func free(t testing.TB) string {
 	t.Helper()
 	first := 32768
@@ -102,7 +107,9 @@ func free(t testing.TB) string {
 		address := net.JoinHostPort("127.0.0.1", strconv.Itoa(first-1-rand.IntN(10_000))) //nolint:gosec // nothing here is secret
 		if l, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", address); err == nil {
 			_ = l.Close()
-			return address
+			if _, had := handedOut.LoadOrStore(address, true); !had {
+				return address
+			}
 		}
 	}
 	t.Fatal("no port is free")

@@ -28,6 +28,10 @@ const (
 	// maxPorts is how many ports a file may name, before the limit on what
 	// an app may have is checked.
 	maxPorts = 1000
+	// maxVariables is how many variables all texts may have together, and maxPortVariables
+	// one entry of ports: it needs one for each address, port and end of a range.
+	maxVariables     = 20_000
+	maxPortVariables = 16
 	// maxSubstitution bounds the work of filling in variables: the length of
 	// each text times its variables. maxFilled is how much text they may
 	// bring.
@@ -37,8 +41,8 @@ const (
 
 // budget counts the work of filling in variables.
 type budget struct {
-	work, text int
-	over       bool
+	work, text, variables int
+	over                  bool
 }
 
 func (b *budget) spent() bool { return b.over }
@@ -47,7 +51,8 @@ func (b *budget) spent() bool { return b.over }
 // reports whether the budget allows it.
 func (b *budget) substitution(text string) bool {
 	b.work += len(text) * (1 + strings.Count(text, "${"))
-	b.over = b.over || b.work > maxSubstitution
+	b.variables += strings.Count(text, "$")
+	b.over = b.over || b.work > maxSubstitution || b.variables > maxVariables
 	return !b.over
 }
 
@@ -180,7 +185,7 @@ func (r *reader) countPorts(n *yaml.Node, total *int) bool {
 // portsIn is how many ports an entry such as "8000-8010:80" may name.
 func (r *reader) portsIn(entry string) int {
 	if strings.Contains(entry, "$") {
-		if len(entry) > 1024 {
+		if len(entry) > 1024 || strings.Count(entry, "$") > maxPortVariables {
 			return maxPorts + 1
 		}
 		// No port is that long.
