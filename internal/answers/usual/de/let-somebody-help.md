@@ -5,7 +5,7 @@ Teilen Sie Ihren Zugang nicht. Geben Sie jedem einen eigenen. Den können Sie wi
 
 ## Für ein Projekt
 
-Öffnen Sie das Projekt, dann **Files and access**. Unter **Guests** laden Sie jemanden ein. Er oder sie bekommt eine E-Mail mit einem Link, legt einen eigenen Passkey an, und sieht dieses Projekt und sonst nichts. Das ist richtig für eine Agentur oder einen Entwickler.
+Öffnen Sie das Projekt, dann **Files** und dort **Other ways in**. Unter **Guests** laden Sie jemanden ein. Er oder sie bekommt eine E-Mail mit einem Link, legt einen eigenen Passkey an, und sieht dieses Projekt und sonst nichts. Das ist richtig für eine Agentur oder einen Entwickler.
 
 ## Für alles
 

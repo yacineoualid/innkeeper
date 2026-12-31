@@ -5,7 +5,7 @@ Do not share your access. Give everybody their own. You can take it away again, 
 
 ## For one project
 
-Open the project, then **Files and access**. Under **Guests**, you invite them. They get an email with a link, make a passkey of their own, and see this project and nothing else. That is right for an agency or a developer.
+Open the project, then **Files**, and there **Other ways in**. Under **Guests**, you invite them. They get an email with a link, make a passkey of their own, and see this project and nothing else. That is right for an agency or a developer.
 
 ## For everything
 

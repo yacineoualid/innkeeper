@@ -11,7 +11,7 @@ If it worked yesterday, **Go back to an earlier day** has it as it was then. All
 
 On the site's page, the part about WordPress has **Undo the last change**. It puts back the files and the database from before the last update that you made in the panel. What was written on the site since then is lost, such as orders and comments, so do it soon or not at all.
 
-If one plugin is at fault, you can also go into its folder with **Browse files**, in `wp-content/plugins`, and give the folder another name. WordPress then goes on without it.
+If one plugin is at fault, you can also open the folder `wp-content/plugins` in the section **Files**, go into that of the plugin, and give it another name with **Rename, or move**. WordPress then goes on without it.
 
 ## It has begun after a new version of PHP
 

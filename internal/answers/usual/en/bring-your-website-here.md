@@ -19,7 +19,7 @@ Close a shop there before you make the backup, so that no order is lost. If the 
 
 1. **Save everything there.** You need the files of the website and, if it has one, its database. WordPress and most others have one. The old provider's panel has both, often as *backup* or *export*.
 2. **Make a site here.** In the panel, open the project, then **Sites**. Choose the kind that you have, mostly PHP. Leave out the domain for now, or add it already: nothing changes for visitors before the domain leads here.
-3. **Bring the files.** The section **Files and access** has **Browse files**, with a shortcut to the folder of the site. For many files, SFTP is faster: see [Upload many files](/store/help/upload-many-files).
+3. **Bring the files.** The section **Files** begins in the folder of your site, or has it at the left. Drop the files there. For more than a thousand files, take SFTP: see [Upload many files](/store/help/upload-many-files).
 4. **Bring the database.** Make one under **Databases**, with a user. Then open phpMyAdmin there, choose the database, and load your file under *Import*.
 5. **Tell the website its new database.** It needs the name, the user and the password. In WordPress, they are in the file `wp-config.php`.
 6. **Look at it before anybody else does.** **Address**, on the site's page, has a **Preview**: an address that only leads here.
