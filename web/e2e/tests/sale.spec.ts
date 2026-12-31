@@ -811,7 +811,10 @@ test("the reseller sells to her own customers, and the host sees nothing of it",
   await expect(
     page.getByText(`About the sales of ${rosa.name}, which are not yours to see.`).first(),
   ).toBeVisible();
-  expect(await page.getByRole("main").textContent()).not.toMatch(/15\.00|1500/);
+  // The sum may stand nowhere. The random IDs beside it can have the same digits in them.
+  const log = (await page.getByRole("main").textContent()) ?? "";
+  const ids = /[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/g;
+  expect(log.replace(ids, "")).not.toMatch(/15\.00|1500/);
 
   // With no room left, her shop has nothing to sell, and nobody pays for what cannot be made.
   const projects = async (most: string) => {
