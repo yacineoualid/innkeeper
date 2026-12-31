@@ -118,7 +118,8 @@ const tasks: Record<string, [Visitor, (page: Page) => Promise<unknown>]> = {
   "Take in a new customer with a project": [
     "jonas",
     async (page) => {
-      await link(page, "Customers").click();
+      // "3 customers wait for an answer" is a link on the first page, too.
+      await page.getByRole("link", { name: "Customers", exact: true }).click();
       await page.getByLabel("Name", { exact: true }).fill("Moss and Fern");
       await page.getByLabel("Owner's email address").fill("ada@moss-and-fern.example");
       await button(page, "Add customer").click();

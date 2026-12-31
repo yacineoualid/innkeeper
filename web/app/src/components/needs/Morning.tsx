@@ -53,8 +53,8 @@ function Quiet({ away }: { away: number }) {
     >
       {good &&
         (backups.projects === 1
-          ? "One project is backed up every night, and nothing is wrong with that."
-          : `${backups.projects} projects are backed up every night, and nothing is wrong with that.`)}
+          ? "One project is backed up every night."
+          : `${backups.projects} projects are backed up every night.`)}
     </NothingNeeded>
   );
 }
