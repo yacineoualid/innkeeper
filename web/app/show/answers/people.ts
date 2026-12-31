@@ -1,7 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { AuthService, Profile, SetupService } from "@innkeeper/api";
+import {
+  AuthService,
+  HostingModel,
+  Profile,
+  Purpose,
+  SetupService,
+  SetupStep,
+} from "@innkeeper/api";
 import { Permission } from "../../src/lib/session.ts";
+import { ago, day } from "../house.ts";
 import { type Made, made } from "../transport.ts";
 import { asCustomer } from "../visitor.ts";
 
@@ -47,6 +55,27 @@ export function people(): Made[] {
         profile: Profile.COMMERCIAL_SINGLE,
         setupFinished: true,
         features: ["commerce", "support", "customers", "resellers"],
+      }),
+      getSetup: () => ({
+        setup: {
+          profile: Profile.COMMERCIAL_SINGLE,
+          finishedAt: ago(1100 * day),
+          answers: {
+            language: "en",
+            purpose: Purpose.COMMERCIAL,
+            hostingModel: HostingModel.SHARED,
+            identity: { hostname: "panel.nordlicht.example" },
+            email: { host: "smtp.nordlicht.example", port: 587, sender: "panel@nordlicht.example" },
+            done: [
+              SetupStep.PURPOSE,
+              SetupStep.HOSTING_MODEL,
+              SetupStep.ROLES,
+              SetupStep.IDENTITY,
+              SetupStep.EMAIL,
+              SetupStep.BACKUPS,
+            ],
+          },
+        },
       }),
     }),
   ];

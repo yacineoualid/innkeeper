@@ -22,6 +22,7 @@ export {
 export { cx } from "./cx.ts";
 export { Dialog, DialogClose } from "./Dialog.tsx";
 export { Badge, EmptyState, Notice, Skeleton, SkeletonText, Spinner } from "./Feedback.tsx";
+export { Finder, FinderField, type FinderGroup, type FinderItem } from "./Finder.tsx";
 export {
   Checkbox,
   type Choice,

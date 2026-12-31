@@ -27,6 +27,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { LifeBuoy } from "lucide-react";
 import { type FormEvent, useState } from "react";
+import { useAsked } from "../../lib/asked.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
 import { myStates, topicLabels, topics } from "../../lib/support.ts";
@@ -46,6 +47,15 @@ export function Help() {
   ).data?.pages.length;
   const status = useQuery(StatusService.method.readStatus, {}, { retry: false }).data?.url;
   const [asks, setAsks] = useState(false);
+  const [about, setAbout] = useState("");
+  useAsked(
+    "question",
+    ({ fill = "" }) => {
+      setAbout(fill);
+      setAsks(true);
+    },
+    !!help.data?.offered,
+  );
   const error = help.error ?? mine.error;
   if (error) return <Notice tone="danger">{errorMessage(error)}</Notice>;
   if (!help.data || !mine.data) return <p className="text-fg-muted">Loading…</p>;
@@ -88,7 +98,7 @@ export function Help() {
           </Button>
         )}
       </div>
-      {asks && <Ask places={places} onCancel={() => setAsks(false)} />}
+      {asks && <Ask places={places} about={about} onCancel={() => setAsks(false)} />}
       {tickets.length === 0
         ? !asks && (
             <EmptyState icon={<LifeBuoy size={28} />} title="You have not asked anything yet">
@@ -151,14 +161,23 @@ function Things({ kind, label, things }: { kind: Kind; label: string; things: He
   );
 }
 
-function Ask({ places, onCancel }: { places: HelpPlace[]; onCancel: () => void }) {
+function Ask({
+  places,
+  about,
+  onCancel,
+}: {
+  places: HelpPlace[];
+  /** What somebody was looking for. */
+  about: string;
+  onCancel: () => void;
+}) {
   const client = createClient(HelpService, useTransport());
   const queries = useQueryClient();
   const navigate = useNavigate();
   const [at, setAt] = useState(0);
   const [topic, setTopic] = useState(TicketTopic.TROUBLE);
   const [thing, setThing] = useState(() => first(places[0]));
-  const [subject, setSubject] = useState("");
+  const [subject, setSubject] = useState(about);
   const [text, setText] = useState("");
   const [secret, setSecret] = useState("");
   const added = useAddedFiles();

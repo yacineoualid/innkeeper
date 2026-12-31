@@ -6,6 +6,7 @@ import { type MailAddress, type Mailbox, type MailDomain, MailService } from "@i
 import { Button, Card, Checkbox, Field, Meter, Notice } from "@innkeeper/ui";
 import { ExternalLink, Plus } from "lucide-react";
 import { type FormEvent, useState } from "react";
+import type { Asked } from "../../lib/asked.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
 import { byFullness, mailPorts, nameOf, passwordUse, sizeFrom, sizeText } from "../../lib/mail.ts";
@@ -27,6 +28,7 @@ export interface NewPassword {
 /** The mailboxes of a domain, with their sizes and passwords. */
 export function Mailboxes({
   domain: d,
+  asked,
   mailboxes,
   addresses,
   usual,
@@ -37,6 +39,8 @@ export function Mailboxes({
   onPassword,
 }: {
   domain: MailDomain;
+  /** What somebody came for: a new one, several from a list, or something about one of them. */
+  asked?: Asked;
   mailboxes: Mailbox[];
   /** Those that lead to others: one with the name of a mailbox sends copies on. */
   addresses: MailAddress[];
@@ -50,7 +54,15 @@ export function Mailboxes({
   onChange: () => Promise<unknown>;
   onPassword: (made: NewPassword | undefined) => void;
 }) {
-  const [adding, setAdding] = useState<"one" | "list">();
+  const [adding, setAdding] = useState<"one" | "list" | undefined>(
+    !canManage
+      ? undefined
+      : asked?.part === "new"
+        ? "one"
+        : asked?.part === "list"
+          ? "list"
+          : undefined,
+  );
   return (
     <Card
       title="Mailboxes"
@@ -75,6 +87,7 @@ export function Mailboxes({
         {adding === "one" && (
           <NewMailbox
             domain={d}
+            called={asked?.fill}
             usual={usual}
             onCancel={() => setAdding(undefined)}
             onCreated={async (made) => {
@@ -93,6 +106,7 @@ export function Mailboxes({
               <MailboxItem
                 key={m.id}
                 mailbox={m}
+                asked={asked?.which === m.address ? asked.part : undefined}
                 copies={addresses.find((a) => a.address === m.address)?.to ?? []}
                 looksForSpam={looksForSpam}
                 mayOpen={mayOpen}
@@ -160,17 +174,20 @@ function PasswordFields({
 
 function NewMailbox({
   domain: d,
+  called = "",
   usual,
   onCancel,
   onCreated,
 }: {
   domain: MailDomain;
+  /** The name with which the form begins. */
+  called?: string;
   usual: bigint;
   onCancel: () => void;
   onCreated: (made: NewPassword | undefined) => Promise<void>;
 }) {
   const transport = useTransport();
-  const [name, setName] = useState("");
+  const [name, setName] = useState(called);
   const [size, setSize] = useState(sizeText(usual));
   const [passwordName, setPasswordName] = useState("");
   const [own, setOwn] = useState(false);
@@ -269,6 +286,7 @@ function NewMailbox({
 
 function MailboxItem({
   mailbox: m,
+  asked,
   copies,
   looksForSpam,
   mayOpen,
@@ -277,6 +295,8 @@ function MailboxItem({
   onPassword,
 }: {
   mailbox: Mailbox;
+  /** What somebody came for, such as its passwords. */
+  asked?: string;
   /** Who gets copies of its mail. */
   copies: string[];
   looksForSpam: boolean;
@@ -286,7 +306,9 @@ function MailboxItem({
   onChange: () => Promise<unknown>;
   onPassword: (made: NewPassword | undefined) => void;
 }) {
-  const [open, setOpen] = useState<"passwords" | "fetch" | "spam" | "size" | "remove">();
+  const [open, setOpen] = useState<"passwords" | "fetch" | "spam" | "size" | "remove" | undefined>(
+    canManage && asked === "passwords" ? asked : undefined,
+  );
   const toggle = (what: typeof open) => setOpen((was) => (was === what ? undefined : what));
   const full = m.usedBytes >= m.sizeBytes;
   const transport = useTransport();

@@ -171,7 +171,9 @@ describe("AiSettingsCard", () => {
       settings: { monthlyBudget: 10_000_000n },
     });
     expect(await screen.findByText(/nobody has chosen a model yet/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Change the model and its costs" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /^(Change the|Choose a) model and its costs$/ }),
+    );
     await screen.findByRole("option", { name: "Large 3" });
     fireEvent.change(screen.getByLabelText("Model"), { target: { value: "large" } });
     fireEvent.change(screen.getByLabelText("A million tokens read, in $"), {
@@ -203,7 +205,9 @@ describe("AiSettingsCard", () => {
 
   it("asks for no price of one's own model", async () => {
     const { saved } = renderSettings({ provider: AiProvider.OPENAI_COMPATIBLE, settings: {} });
-    fireEvent.click(await screen.findByRole("button", { name: "Change the model and its costs" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: /^(Change the|Choose a) model and its costs$/ }),
+    );
     await screen.findByRole("option", { name: "Small" });
     fireEvent.change(screen.getByLabelText("Model"), { target: { value: "small" } });
     expect(screen.queryByLabelText("Budget for a month, in $")).toBeNull();

@@ -74,7 +74,7 @@ const bill = (
 const named = (id: string) => customers.find((c) => c.id === id) as CustomerOfHouse;
 
 /** The bills of all: three of them late, and Anna's for the year. */
-const bills = [
+export const bills = [
   bill(1207, anna, 1200, 17, InvoiceState.SETTLED),
   bill(1198, named("studio-kern"), 2400, 3, InvoiceState.OPEN),
   bill(1190, named("harbour-books"), 1200, 20, InvoiceState.OVERDUE),

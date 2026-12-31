@@ -105,12 +105,16 @@ export const RPC_PATH = "/rpc";
  * Creates a transport for the Innkeeper API. In the browser the default base
  * URL is the page's own origin, so cookies and the same-origin policy apply.
  * Interceptors see each call and its answer.
+ *
+ * Every call is a POST, also one that changes nothing. A GET would carry the
+ * request in its address: names, email addresses and whatever somebody looks
+ * for. Addresses are kept in the logs of all that stands in between.
  */
 export function createTransport(
   baseUrl: string = RPC_PATH,
   interceptors: Interceptor[] = [],
 ): Transport {
-  return createConnectTransport({ baseUrl, useHttpGet: true, interceptors });
+  return createConnectTransport({ baseUrl, interceptors });
 }
 export * from "./gen/innkeeper/answers/v1/news_pb.ts";
 export * from "./gen/innkeeper/answers/v1/pages_pb.ts";

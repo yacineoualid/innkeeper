@@ -5,6 +5,7 @@ import { useTransport } from "@connectrpc/connect-query";
 import { type ListMailResponse, type MailDomain, MailService, MailUse } from "@innkeeper/api";
 import { Badge, Button, Card, Field, Notice } from "@innkeeper/ui";
 import { useState } from "react";
+import type { Asked } from "../../lib/asked.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import { describeMailState, describeMailUse } from "../../lib/mail.ts";
 import { isStaff, useCurrentUser } from "../../lib/session.ts";
@@ -19,12 +20,15 @@ import { ShowDomain } from "./ShowDomain.tsx";
 /** A domain with its mailboxes, addresses and records (ADR-0037). */
 export function MailDomainPage({
   domain: d,
+  asked,
   mail,
   canManage,
   onChange,
   onBack,
 }: {
   domain: MailDomain;
+  /** What somebody came for. */
+  asked?: Asked;
   mail: ListMailResponse;
   canManage: boolean;
   onChange: () => Promise<unknown>;
@@ -69,6 +73,7 @@ export function MailDomainPage({
       {d.use === MailUse.NO_LONGER && records}
       <Mailboxes
         domain={d}
+        asked={asked}
         mailboxes={boxes}
         addresses={addresses}
         usual={mail.usualSizeBytes}
@@ -80,6 +85,7 @@ export function MailDomainPage({
       />
       <MailAddresses
         domain={d}
+        asked={asked?.part === "address" ? asked : undefined}
         mailboxes={boxes}
         addresses={addresses}
         canManage={canManage}

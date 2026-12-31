@@ -7,6 +7,7 @@ import { Button, Card, EmptyState, Field, Notice, SelectField } from "@innkeeper
 import { Link } from "@tanstack/react-router";
 import { Plus, Users } from "lucide-react";
 import { type FormEvent, useState } from "react";
+import { useAsked } from "../../lib/asked.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatDate } from "../../lib/format.ts";
 import { useSide } from "../../lib/side.tsx";
@@ -164,6 +165,7 @@ function NewCustomer({ onCreated }: { onCreated: () => Promise<unknown> }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [created, setCreated] = useState<CreateCustomerResponse>();
+  useAsked("customer", ({ fill = "" }) => setName(fill));
 
   async function create(event: FormEvent) {
     event.preventDefault();

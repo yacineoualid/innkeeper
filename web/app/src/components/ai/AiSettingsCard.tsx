@@ -66,7 +66,12 @@ function Summary({ ai, canManage, edit }: { ai: Ai; canManage: boolean; edit: ()
       </dl>
       {canManage && (
         <div className="flex flex-wrap gap-3">
-          <Button onClick={edit} aria-label="Change the model and its costs">
+          <Button
+            onClick={edit}
+            aria-label={
+              ai.model ? "Change the model and its costs" : "Choose a model and its costs"
+            }
+          >
             {ai.model ? "Change" : "Choose a model"}
           </Button>
           {ai.ready && <Try />}
