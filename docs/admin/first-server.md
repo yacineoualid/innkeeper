@@ -77,7 +77,7 @@ It has [several sections](hosting-accounts.md#projects-in-the-customer-panel), a
 2. Enter a name, such as `press`, a domain, such as `press.example.com`, and the site's title. Without a domain, leave that field empty.
 3. Choose **Install WordPress** and wait about a minute. The first time, the server also installs Apache, PHP and MariaDB.
 
-The page then shows the site's address. To write in it, go to **Sites** and choose **Sign in** on its WordPress card: there is no password to remember. See [WordPress](wordpress.md) for updates and moving it.
+The page then shows the site's address. To write in it, choose **Edit in WordPress** beside it, on the project's **Overview** or under **Sites**: there is no password to remember. See [WordPress](wordpress.md) for updates and moving it.
 
 ## 8. Laravel
 

@@ -106,7 +106,7 @@ How long a service gets to end is its `stop_grace_period`, 10 seconds without on
 
 An app is reached through a site of the same project, in its **Sites** section:
 
-- **A whole domain**: choose *An app* as what the site runs, when you create it or with **Change**, and pick the service and its port, such as `blog: web (port 80)`.
+- **A whole domain**: choose *An app* as what the site runs, when you create it or later under **What it runs**, and pick the service and its port, such as `blog: web (port 80)`.
 - **One path** of any site, such as `/shop`: **Add path route**, with the service and its port. The path reaches the app as it is.
 
 The site's domains get their certificates as those of any site do, and the app needs none of its own. It gets plain HTTP from the server, with the visitor's address and the scheme in the `X-Forwarded-For` and `X-Forwarded-Proto` headers. Many apps have a setting for their public address or for trusted proxies; without it, they may write links that start with `http://`. The proxy's address, as the app sees it, is in `10.223.0.0/16`.

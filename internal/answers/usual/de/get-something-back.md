@@ -9,7 +9,7 @@ Wählen Sie das Gewünschte, dann **Put back** und **Beside what is there**. Es 
 
 ## Eine ganze Website
 
-Wählen Sie ihren Ordner in `sites` und ihre Datenbank, dann **Put back** und **In place of what is there**. Vorher wird der jetzige Stand gesichert, Sie können es also rückgängig machen. Alles, was seit dem Backup geschrieben wurde, ist dann von der Website verschwunden, zum Beispiel Bestellungen und Kommentare.
+Öffnen Sie im Panel die Website, und wählen Sie **Go back to an earlier day**. Wählen Sie den Tag, dann **Go back**. Vorher wird der jetzige Stand gesichert und sieben Tage aufgehoben. Alles, was seit dem Backup geschrieben wurde, ist dann von der Website verschwunden, zum Beispiel Bestellungen und Kommentare.
 
 ## E-Mails
 

@@ -5,12 +5,12 @@ A domain leads to a server by records that are looked up all over the world. Aft
 
 ## Where to look
 
-In the panel, open the project and its section **Sites**. Beside each domain stands whether it points here. **Check DNS** asks again at once, and says to which address it points now, and to which it should.
+In the panel, open your site, and there **Address**. **Check DNS** asks where each domain leads, and says to which address it points now, and to which it should.
 
 ## Two ways to let it lead here
 
 - **The name servers.** Add the domain in the project's section **Domains**. It shows two name servers. Enter them where you bought the domain, in place of those that are there. From then on, everything about the domain is here in the panel. Before that, compare the list of records with what your old provider has, above all if you get emails with this domain.
-- **One record.** If the DNS is to stay where it is, enter the address there that stands beside the domain in the section **Sites**, as an `A` record for the domain and for `www`.
+- **One record.** If the DNS is to stay where it is, enter there what the page **Address** of your site lists: an `A` record for the domain and for `www`.
 
 ## If it still does not work
 

@@ -9,7 +9,7 @@ Choose it, then **Put back**, and **Beside what is there**. It comes into a new 
 
 ## A whole website
 
-Choose its folder in `sites` and its database, then **Put back**, and **In place of what is there**. The present state is backed up first, so you can undo it. All that was written since the backup is gone from the website then, such as orders and comments.
+Open the site in the panel, and choose **Go back to an earlier day**. Choose the day, and **Go back**. How it is now is backed up first, and kept for seven days. All that was written since the backup is gone from the website then, such as orders and comments.
 
 ## Emails
 

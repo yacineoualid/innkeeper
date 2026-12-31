@@ -40,6 +40,6 @@ And who grew most in two weeks. You can open this page at any time: **Servers â†
 
 ## What your customers have
 
-Their site is down, their project or a mailbox is full or soon will be, a domain does not lead here, files look harmful, a bill is late, a card runs out, a domain ends, you have answered them, or there are terms to agree to. Members see what is about the projects, and owners the rest, too. If their site answers with an error and there is a good backup from shortly before, the button leads to it.
+Their site is down, their project or a mailbox is full or soon will be, a domain does not lead here, files look harmful, a bill is late, a card runs out, a domain ends, you have answered them, or there are terms to agree to. Members see what is about the projects, and owners the rest, too. If their site answers with an error and there is a good backup from shortly before, the button says so, and leads to [the site's page](first-pages.md#back-to-an-earlier-day), which says first what would be lost.
 
 A [reseller's people](resellers.md) have such a list about their own customers in their console, and one about what is their own in the Customer panel.

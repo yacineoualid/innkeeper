@@ -8,7 +8,7 @@ Your visitors need not notice. End the contract with the old provider last.
 All of it comes along by itself: files, databases, mailboxes with their messages, addresses and scheduled jobs.
 
 1. **Have cPanel make a full backup.** Under *Files*, open *Backup Wizard*, then *Back Up* and *Full Backup*. Download the file. Its name begins with *backup-*.
-2. In the panel here, open your empty project and choose **Bring your site here**. Upload the file. If the connection breaks, choose the same file again, and it goes on.
+2. In the panel here, open your empty project and choose **I have a site elsewhere**. Upload the file. If the connection breaks, choose the same file again, and it goes on.
 3. **Read what comes along.** Then choose **Bring it here**.
 4. **Look at your site.** The link to it is one that only you have. Then choose **Go live**.
 5. **Change your domain.** The page says what to change, and where.
@@ -22,7 +22,7 @@ Close a shop there before you make the backup, so that no order is lost. If the 
 3. **Bring the files.** The section **Files and access** has **Browse files**, with a shortcut to the folder of the site. For many files, SFTP is faster: see [Upload many files](/store/help/upload-many-files).
 4. **Bring the database.** Make one under **Databases**, with a user. Then open phpMyAdmin there, choose the database, and load your file under *Import*.
 5. **Tell the website its new database.** It needs the name, the user and the password. In WordPress, they are in the file `wp-config.php`.
-6. **Look at it before anybody else does.** **Open the preview** at the site shows it under an address that only leads here.
+6. **Look at it before anybody else does.** **Address**, on the site's page, has a **Preview**: an address that only leads here.
 7. **Let the domain lead here**: see [Your domain does not lead here yet](/store/help/a-domain-that-does-not-lead-here).
 
 If the emails of the domain are to come along, set up the mailboxes here first. Each can fetch its old messages.

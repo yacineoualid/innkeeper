@@ -6,7 +6,7 @@ In our measurement, the home page of a small WordPress came 57 times a second wi
 
 ## Turn it on
 
-It is off until you turn it on for a site. In the project's **Sites** section, choose a time under **Keep pages for the next visitors**, and save. It needs the right to manage the project, and is in the audit log.
+It is off until you turn it on for a site: with the switch **Fast pages** on [the site's page](first-pages.md#a-sites-page), which keeps each page for ten minutes. **How it works**, beside it, has other times. It needs the right to manage the project, and is in the audit log.
 
 - **A minute** suits most sites.
 - **10 seconds** suits one whose pages change all the time, such as a news ticker. It still takes nearly all of the load off when many come at once.
@@ -76,7 +76,7 @@ The first answer for an address is always the site's own. The page is kept from 
 
 In the site's own log, the cache's requests come from the address `192.0.2.1`. Visitors who got a kept page are not in it.
 
-How large the share of kept answers is, the project's page shows under **Requests**: in the table for all of its sites, and as a chart for each.
+How large the share of kept answers is, the site's page shows behind **All requests, and how fast they were answered**.
 
 **WordPress on another path**: the plugin comes to a WordPress in the site's own folder, with its `wp-content` beside it. If yours has its folders elsewhere, as with Bedrock, the pages go when their time is over, or by the command above.
 

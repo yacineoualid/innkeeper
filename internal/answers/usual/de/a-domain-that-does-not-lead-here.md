@@ -5,12 +5,12 @@ Zu einem Server führt eine Domain über Einträge, die in der ganzen Welt nachg
 
 ## Wo Sie nachsehen
 
-Öffnen Sie im Panel das Projekt und dort **Sites**. Neben jeder Domain steht, ob sie hierher zeigt. **Check DNS** fragt sofort noch einmal nach und sagt, zu welcher Adresse sie jetzt zeigt und zu welcher sie zeigen soll.
+Öffnen Sie im Panel Ihre Website und dort **Address**. **Check DNS** fragt nach, wohin jede Domain führt, und sagt, zu welcher Adresse sie jetzt zeigt und zu welcher sie zeigen soll.
 
 ## Zwei Wege hierher
 
 - **Die Nameserver.** Fügen Sie die Domain im Projekt unter **Domains** hinzu. Dort stehen dann zwei Nameserver. Tragen Sie sie dort ein, wo Sie die Domain gekauft haben, anstelle der bisherigen. Von da an ist alles zur Domain hier im Panel. Vergleichen Sie vorher die Liste der Einträge mit der beim alten Anbieter, vor allem wenn Sie mit dieser Domain E-Mails bekommen.
-- **Ein Eintrag.** Soll das DNS bleiben, wo es ist, tragen Sie dort die Adresse ein, die unter **Sites** neben der Domain steht: als `A`-Eintrag für die Domain und für `www`.
+- **Ein Eintrag.** Soll das DNS bleiben, wo es ist, tragen Sie dort ein, was im Panel bei Ihrer Website unter **Address** steht: einen `A`-Eintrag für die Domain und für `www`.
 
 ## Wenn es noch immer nicht geht
 

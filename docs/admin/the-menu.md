@@ -34,7 +34,7 @@ If you look after a project, its parts stand above the page: Overview, Sites, Do
 
 Customers have the menu of their project: **Home**, **Sites**, **Email**, **Domains**, **Apps and databases**, **Files and access**, **Backups** and **Security**. Below it, under *Your account*, are their products and bills, the domains that they registered here, their people, their programs, and help.
 
-**Home** begins with [what needs them](what-needs-you.md#what-your-customers-have).
+**Home** has their sites, and begins with what needs them: [what a customer sees first](first-pages.md).
 
 Whoever has one project comes straight to it, and does not have to know that there could be more. Whoever has several finds its name at the top of the menu, and changes there.
 

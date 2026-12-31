@@ -70,7 +70,7 @@ With `NODE_ENV=production` in the environment, `npm ci` leaves out the developme
 
 A web app answers visitors through a site, in one of two ways (ADR-0025, decision 4):
 
-- **An App site** sends all of its domains' requests to one web app: choose *An app* as what the site runs, when you create the site or with **Change**, and pick the web app. The site keeps everything sites have: its domains and `www.` aliases, its preview address, its certificates and the DNS check. It has no files.
+- **An App site** sends all of its domains' requests to one web app: choose *An app* as what the site runs, when you create the site or later under **What it runs**, and pick the web app. The site keeps everything sites have: its domains and `www.` aliases, its preview address, its certificates and the DNS check. It has no files.
 - **A path route** sends one path of any site, static, PHP or App, to a web app, such as `/api` to a Node.js app behind a PHP site. `/api` takes `/api` and every path under `/api/`, not `/apix`; the longest path that matches wins, and the path reaches the app as it is, so the app answers `/api/users`, not `/users`. A path route comes before the site's own files: the site's page lists its path routes, so that none hides files by surprise. A site can have 20.
 
 The services of [container apps](container-apps.md#domains-and-https) can serve sites and paths in the same way.
