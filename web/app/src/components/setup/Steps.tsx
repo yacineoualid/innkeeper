@@ -817,7 +817,7 @@ function BusinessStep({ answers, update, setup }: StepProps) {
   return (
     <div className="flex flex-col gap-4">
       <Intro>
-        Who sells, as your invoices will name them. You can change it later, under Sales → Seller.
+        Who sells, as your invoices will name them. You can change it later, under Seller and taxes.
       </Intro>
       <Field
         label="Legal name"

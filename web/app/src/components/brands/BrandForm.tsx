@@ -77,7 +77,7 @@ export function BrandForm({
         label="Name"
         hint={
           brand?.first
-            ? "Empty for the name of the seller, as it is under Sales."
+            ? "Empty for the name of the seller, as it is under Seller and taxes."
             : "What its customers know you by. It is on every page, and in the question that a browser asks for a passkey."
         }
         maxLength={60}

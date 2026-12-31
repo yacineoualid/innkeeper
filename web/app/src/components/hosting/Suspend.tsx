@@ -392,9 +392,9 @@ export function SuspendCard({ project }: { project: Account }) {
       <div className="flex flex-col gap-4">
         <p className="text-sm text-fg-muted">
           {onlyUnpaid(project)
-            ? "It goes on by itself with the payment. To let it go on without that, give the customer more time under Sales, Not paid."
+            ? "It goes on by itself with the payment. To let it go on without that, give the customer more time under Bills → Not paid."
             : warned(project)
-              ? "A bank warned that the card was stolen with which it was paid. If nobody has decided about that yet, do so first, under Sales, Ways to pay."
+              ? "A bank warned that the card was stolen with which it was paid. If nobody has decided about that yet, do so first, under Seller and taxes → Ways to pay."
               : ended(project)
                 ? "Its product has ended. If you let it go on, it runs again as before, and nobody is billed for it: give the customer a product for it, too."
                 : project.suspension

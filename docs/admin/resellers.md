@@ -4,7 +4,7 @@ A web designer makes twenty websites a year, and wants to look after their hosti
 
 A reseller's customer cannot be a reseller, too. There is one level, and no more.
 
-**Resellers** in the console is there in an installation [that sells](setup-and-settings.md#profiles).
+**Customers → Resellers** in the console is there in an installation [that sells](setup-and-settings.md#profiles).
 
 ## A plan for resellers
 

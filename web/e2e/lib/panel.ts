@@ -14,13 +14,49 @@ export type Section =
   | "Files and access"
   | "Backups";
 
-/** Opens a section of the project's page. What is in the others is out of sight, and not found. */
-export async function openSection(page: Page, section: Section) {
+/** Opens the first page of whoever has one project: that project, without a list to choose from. */
+export async function goToOnlyProject(page: Page) {
+  await page.goto("/panel");
+  await expect(page).toHaveURL(/\/panel\/projects\/[\w-]+$/);
+}
+
+/** Opens a project from the first page of the panel. Whoever has only that one is led to it. */
+export async function goToProject(page: Page, name: string) {
+  const there = page.getByRole("heading", { name, level: 1, exact: true });
   const link = page
-    .getByRole("navigation", { name: /^Sections of / })
-    .getByRole("link", { name: section, exact: true });
-  await link.click();
-  await expect(link).toHaveAttribute("aria-current", "page");
+    .getByRole("list", { name: /^Projects/ })
+    .getByRole("link", { name, exact: true });
+  await page.goto("/panel");
+  await expect(there.or(link)).toBeVisible();
+  if (await link.isVisible()) await link.click();
+  await expect(there).toBeVisible();
+}
+
+/** What customers call a section, in their menu, and its tab if it is one of two. */
+const inMenu: Partial<Record<Section, string[]>> = {
+  Overview: ["Home"],
+  Apps: ["Apps and databases", "Apps"],
+  Databases: ["Apps and databases", "Databases"],
+};
+
+/**
+ * Opens a section of the project: the staff have them above its page, and customers in the menu. What is in
+ * the others is out of sight, and not found.
+ */
+export async function openSection(page: Page, section: Section) {
+  const own = page.getByRole("navigation", { name: "Customer panel" });
+  const above = page.getByRole("navigation", { name: /^Sections of / });
+  const staff = page.getByRole("navigation", { name: "Admin console" });
+  await expect(own.or(staff)).toBeVisible();
+  const [first = section, tab] = (await own.isVisible()) ? (inMenu[section] ?? [section]) : [];
+  const steps = (await own.isVisible())
+    ? [own.getByRole("link", { name: first, exact: true })]
+    : [above.getByRole("link", { name: section, exact: true })];
+  if (tab) steps.push(above.getByRole("link", { name: tab, exact: true }));
+  for (const link of steps) {
+    await link.click();
+    await expect(link).toHaveAttribute("aria-current", "page");
+  }
 }
 
 /** A card of a page, by its title. */

@@ -21,6 +21,7 @@ for (const as of Object.keys(addresses) as Visitor[]) {
 
       // A phone of 360 pixels: nothing may stand out to the side.
       await page.setViewportSize({ width: 360, height: 780 });
+      await page.getByRole("navigation", { name: /, in short$/ }).waitFor();
       const wider = await page.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
       );

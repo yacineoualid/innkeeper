@@ -312,7 +312,7 @@ func (s *Service) RemoveCustomer(ctx context.Context, req *customerv1.RemoveCust
 		case len(left.Products) > 0:
 			first = " still has products: end what they have first"
 		case len(left.Orders) > 0:
-			first = " still has an order that is not done: see to it under Sales first"
+			first = " still has an order that is not done: see to it under Orders and shop first"
 		case left.Bills:
 			first = " still has open bills, or credit: settle that first"
 		case left.Books:

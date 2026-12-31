@@ -67,7 +67,7 @@ func leave(ctx context.Context, q *db.Queries, customer db.Organization, taken b
 	if what != "" && (!taken || what == "product") {
 		return connect.NewError(connect.CodeFailedPrecondition, customer.Name+" "+map[string]string{
 			"product": "still has a product. Contracts do not go from one firm to another: end it first",
-			"order":   "has an order that is not done: see to it under Sales first",
+			"order":   "has an order that is not done: see to it under Orders and shop first",
 			"money":   "still has open bills, or credit: settle that first",
 		}[what])
 	}

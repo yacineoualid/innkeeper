@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { createFileRoute } from "@tanstack/react-router";
-import { AreaShell, type NavItem } from "../../components/AreaShell.tsx";
+import { AppWindow, House, Mail } from "lucide-react";
+import { AreaShell } from "../../components/AreaShell.tsx";
 import { PanelHome } from "../../components/panel/PanelHome.tsx";
+import type { NavGroup } from "../../lib/nav.ts";
 import { onlyInDevelopment } from "../../lib/prototypes.ts";
 
 /**
@@ -14,18 +16,19 @@ export const Route = createFileRoute("/prototypes/panel")({
   component: PanelPrototype,
 });
 
-const nav: NavItem[] = [
-  { label: "Home", to: "/prototypes/panel" },
-  { label: "Sites", milestone: "P2" },
-  { label: "Email", milestone: "P2" },
-  { label: "Domains", milestone: "P3" },
-  { label: "Billing", milestone: "P3" },
-  { label: "Support", milestone: "P3" },
+const menu: NavGroup[] = [
+  {
+    entries: [
+      { label: "Home", icon: House, to: "/prototypes/panel" },
+      { label: "Sites", icon: AppWindow, to: "/prototypes/panel/sites" },
+      { label: "Email", icon: Mail, to: "/prototypes/panel/email" },
+    ],
+  },
 ];
 
 function PanelPrototype() {
   return (
-    <AreaShell area="Customer panel" nav={nav}>
+    <AreaShell area="Customer panel" home="/prototypes/panel" menu={menu}>
       <PanelHome />
     </AreaShell>
   );

@@ -48,7 +48,7 @@ const (
 // Words before a number have what is safe in a file's name and in a transfer's text.
 var prefixLike = regexp.MustCompile(`^[A-Za-z0-9._/-]{0,20}$`)
 
-var errNoSeller = connect.NewError(connect.CodeFailedPrecondition, "say who sells first, under Sales, Seller")
+var errNoSeller = connect.NewError(connect.CodeFailedPrecondition, "say who sells first, under Seller and taxes")
 
 // settings is what holds for all bills of a seller.
 type settings struct {

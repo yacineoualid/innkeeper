@@ -29,11 +29,11 @@ const askings = 4
 
 var (
 	errNoTax      = connect.NewError(connect.CodeUnavailable, "Stripe does not say now what the tax in the USA is, and a bill does not change once it is written. So there is none yet. Try again in a minute")
-	errTaxKey     = connect.NewError(connect.CodeFailedPrecondition, "Stripe does not say what the tax in the USA is: the key does not work, or lacks the rights for taxes. Look at Sales → Ways to pay")
+	errTaxKey     = connect.NewError(connect.CodeFailedPrecondition, "Stripe does not say what the tax in the USA is: the key does not work, or lacks the rights for taxes. Look at Seller and taxes → Ways to pay")
 	errTaxAddress = connect.NewError(connect.CodeFailedPrecondition, "Stripe does not know this address in the USA: look at the ZIP code and the state in the billing details")
-	errTaxOff     = connect.NewError(connect.CodeFailedPrecondition, "Stripe Tax is not set up at Stripe any more: finish it there, or turn it off under Sales → Taxes")
+	errTaxOff     = connect.NewError(connect.CodeFailedPrecondition, "Stripe Tax is not set up at Stripe any more: finish it there, or turn it off under Seller and taxes → Taxes")
 	errChanging   = connect.NewError(connect.CodeAborted, "somebody changed what is billed at the same time: try again")
-	errSaysTaxes  = connect.NewError(connect.CodeFailedPrecondition, "Stripe says the taxes for buyers in the USA: turn that off first, under Sales → Taxes. Bills for them would have no tax otherwise")
+	errSaysTaxes  = connect.NewError(connect.CodeFailedPrecondition, "Stripe says the taxes for buyers in the USA: turn that off first, under Seller and taxes → Taxes. Bills for them would have no tax otherwise")
 )
 
 // answers are what the payment service said of taxes while one thing is done.

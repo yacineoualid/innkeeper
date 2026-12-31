@@ -2,7 +2,7 @@
 
 There are two pages: one for sales, and [one for the support desk](#the-support-desk).
 
-**Sales → Numbers** says how the business goes: what comes in each month, who left and why, what is open, and what is to come. Whoever may see sales sees it. The role *Support* does not.
+**Numbers** says how the business goes: what comes in each month, who left and why, what is open, and what is to come. Whoever may see sales sees it. The role *Support* does not.
 
 What the tax office and your bookkeeper want is under [**Books**](bills.md#the-tax-office).
 

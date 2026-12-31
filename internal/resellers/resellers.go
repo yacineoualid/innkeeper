@@ -528,7 +528,7 @@ func mayGo(ctx context.Context, q *db.Queries, org db.Organization, ends bool) (
 	case len(left.Products) > 0:
 		has = "they still have products: end these first, and keep the projects"
 	case len(left.Orders) > 0:
-		has = "an order of theirs is not done: see to it under Sales first"
+		has = "an order of theirs is not done: see to it under Orders and shop first"
 	case left.Bills:
 		has = "they have open bills, or credit: settle that first"
 	default:

@@ -359,7 +359,9 @@ describe("the project's page", () => {
       },
     });
     const asked = render([kept], <ProjectPage id="a4" />);
-    expect(await screen.findByText(/give the customer more time under Sales/)).toBeVisible();
+    expect(
+      await screen.findByText(/give the customer more time under Bills → Not paid/),
+    ).toBeVisible();
     expect(screen.queryByRole("button", { name: "Let it go on…" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Suspend it for something else, too…" }));
     expect(screen.getByLabelText("Why")).toHaveValue("");

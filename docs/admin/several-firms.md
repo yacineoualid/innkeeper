@@ -11,11 +11,11 @@ If you want another **name** and no other firm, you need [a brand](brands.md) an
 People know whom they buy from by the address. So a firm needs a brand first, with an address of its own.
 
 1. Add [the brand](brands.md#another-brand), and wait until its address leads here.
-2. Under **Sales → Seller → Other firms**, choose **Add another firm…**. Enter who it is, and at which brand it sells. That needs your passkey.
+2. Under **Seller and taxes → Other firms**, choose **Add another firm…**. Enter who it is, and at which brand it sells. That needs your passkey.
 
 **Nobody at that brand may have a product yet.** Contracts do not go from one firm to another with a click: all three sides would have to agree, and Innkeeper cannot know whether they did. If somebody there has a product, an open order, a bill to pay or money with you, the page says who.
 
-From then on, **Sales** has a choice of the firm at its top. All pages there show one firm. The browser keeps which it was, and emails about the sales of a firm say so and lead to its pages.
+From then on, the pages about what is sold have a choice of the firm at their top. All of them show one firm. The browser keeps which it was, and emails about the sales of a firm say so and lead to its pages.
 
 ## What the new one needs
 
@@ -52,6 +52,6 @@ Programs with a key name the firm in `seller_id`. Without it, a call is about th
 
 ## If a firm stops
 
-Have another one sell at its brand, under **Sales → Seller → Other firms**. The firm stays in the choice, as you have to keep its books for years. It cannot be removed.
+Have another one sell at its brand, under **Seller and taxes → Other firms**. The firm stays in the choice, as you have to keep its books for years. It cannot be removed.
 
 The threats and what is done about them are in the [threat note](../security/threat-note-several-sellers.md).

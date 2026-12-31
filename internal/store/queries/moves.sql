@@ -108,6 +108,13 @@ ON CONFLICT (move_id) DO UPDATE SET state = 'waiting', problem = '', attempt = g
     WHERE move_comparisons.state IN ('compared', 'failed')
 RETURNING move_id;
 
+-- name: CompareWhatWasFetched :exec
+-- What has changed on the old server is here now. Where the two were not the same before that, or were just being
+-- compared, they are compared anew. What somebody has looked at and accepted stays so.
+UPDATE move_comparisons c SET state = 'waiting', problem = '', attempt = gen_random_uuid(), tries = 0, asked_at = NULL, sites_done = 0, created_at = @now::timestamptz
+WHERE c.move_id = @move_id AND c.accepted_at IS NULL AND (c.state = 'comparing' OR c.state = 'compared' AND c.word IN ('different', 'worse'))
+    AND NOT EXISTS (SELECT FROM switches w WHERE w.move_id = c.move_id AND (w.here OR w.state = 'running' AND w.job IN ('switch', 'back')));
+
 -- name: OpenComparisons :many
 -- Those that go on, and those that wait. Of a server that does not say that all sites are
 -- there, nothing is compared for a while. One whose data was still to come when the server

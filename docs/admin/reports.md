@@ -18,7 +18,7 @@ It asks what it is, for the addresses, what is wrong, and that whoever writes be
 
 You and the others who look after projects get an email, unless you [turned that off](monitoring.md) under **Your account**. In a flood of reports, one email is about many. Whoever sent the report gets an email that it came in. Both need an [email relay](setup-and-settings.md#email-relay).
 
-**Reports** in the console lists what waits. What can do the most harm comes first: abuse of children, false pages, harmful files. For each, you see:
+**Tickets → Abuse reports** in the console lists what waits. What can do the most harm comes first: abuse of children, false pages, harmful files. For each, you see:
 
 - **where it is**. These are no links on purpose. Look at such a page only in a browser in which you are signed in nowhere;
 - **whose it is**: the project and its customer, whether they are [new](customers.md#new-customers), and how many other reports there were about it. Innkeeper finds that when the report comes in;
@@ -63,7 +63,7 @@ The letter does not name who reported it. Do not write it into the reason, eithe
 
 ## Where others reach you
 
-At the foot of **Reports**, owners enter what the page shows:
+At the foot of **Abuse reports**, owners enter what the page shows:
 
 | | |
 |---|---|

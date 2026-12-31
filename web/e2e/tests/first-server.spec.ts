@@ -20,7 +20,13 @@ import {
 } from "@playwright/test";
 import { expectAccessible } from "../lib/accessible.ts";
 import { accept as acceptInvitation, confirmed } from "../lib/newcomer.ts";
-import { entry as entryOf, type Section, openSection as showSection } from "../lib/panel.ts";
+import {
+  entry as entryOf,
+  goToOnlyProject,
+  goToProject,
+  type Section,
+  openSection as showSection,
+} from "../lib/panel.ts";
 import { addVirtualAuthenticator } from "../lib/passkey.ts";
 import { idOf, MadeUpProvider, results, shown } from "../lib/provider.ts";
 import { settings } from "../lib/settings.ts";
@@ -431,11 +437,7 @@ async function setPlan(plan: string, more?: (form: Locator) => Promise<void>, na
 
 /** Opens a section of a project's page in the panel. */
 async function openProject(section: Section, name = account) {
-  await page.goto("/panel");
-  await page
-    .getByRole("list", { name: /^Projects/ })
-    .getByRole("link", { name, exact: true })
-    .click();
+  await goToProject(page, name);
   await openSection(section);
 }
 
@@ -1339,14 +1341,13 @@ test("lets two customers in, each to their own project", async ({ browser }) => 
     );
 
     const own = await accept(browser, invitation, customer.owner);
-    const list = own.getByRole("list", { name: "Projects" });
-    await expect(list.getByRole("link")).toHaveText([customer.project]);
-    await list.getByRole("link").click();
+    // They have one project, and are led to it.
     await expect(own.getByRole("heading", { name: customer.project, level: 1 })).toBeVisible();
+    await expect(own.getByRole("button", { name: /Go to another one$/ })).toHaveCount(0);
     addresses.push(new URL(own.url()).pathname);
     // The console is not theirs, and neither is anything of the server's.
     await own.goto("/console/servers");
-    await expect(own).toHaveURL(/\/panel$/);
+    await expect(own).toHaveURL(/\/panel\/projects\//);
   }
 
   // Each tries the other's address, and asks for what is in it past the page.
@@ -1390,9 +1391,10 @@ test("lets two customers in, each to their own project", async ({ browser }) => 
 test("lets a customer make a project in a place, with what its plan has", async () => {
   test.setTimeout(6 * 60_000);
   const anna = browserOf(customers[0].owner);
-  await anna.goto("/panel");
-  await expect(anna.getByRole("list", { name: "Projects" })).toBeVisible();
-  await expect(anna.getByRole("button", { name: "Create project" })).toHaveCount(0);
+  await goToOnlyProject(anna);
+  await expect(anna.getByText(/\(UID \d+\)/)).toBeVisible();
+  const another = anna.getByRole("button", { name: /Go to another one$/ });
+  await expect(another).toHaveCount(0);
 
   await page.goto("/console/customers");
   await page.getByRole("link", { name: customers[0].name, exact: true }).click();
@@ -1403,6 +1405,8 @@ test("lets a customer make a project in a place, with what its plan has", async 
   expect((await saved).status()).toBe(200);
 
   await anna.reload();
+  await another.click();
+  await anna.getByRole("menuitem", { name: "New project" }).click();
   await expect(anna.getByLabel("Place", { exact: true })).toHaveText("Small (1 of 1 free)");
   await anna.getByLabel("Name", { exact: true }).fill(first.project);
   await anna.getByRole("button", { name: "Create project" }).click();
@@ -1699,7 +1703,9 @@ test("sells a customer hosting, at a price that stays theirs, on the host's term
   });
   await anna.reload();
   await expect(own).toContainText("€4.20 a month, without tax");
-  await anna.getByRole("link", { name: "Projects", exact: true }).click();
+  await anna.getByRole("button", { name: /Go to another one$/ }).click();
+  await anna.getByRole("menuitem", { name: "New project" }).click();
+  await expect(anna.getByLabel("Name", { exact: true })).toBeVisible();
   await expect(anna.getByText(/^Please read, and agree to/)).toHaveCount(0);
   await anna.getByLabel("Name", { exact: true }).fill(bought);
   await anna.getByLabel("Place", { exact: true }).selectOption({ label: small });
@@ -1841,8 +1847,7 @@ test("sells a customer hosting, at a price that stays theirs, on the host's term
   await now.getByRole("radio", { name: "Now" }).check();
   await now.getByRole("button", { name: `End ${small} now` }).click();
   await expect(page.getByText("What they had (2)")).toBeVisible();
-  await anna.goto("/panel");
-  await anna.getByRole("link", { name: bought, exact: true }).click();
+  await goToProject(anna, bought);
   await expect(anna.getByText(/The contract for this project ended on /)).toBeVisible();
   await page.goto("/console/accounts");
   const stopped = accountItem(bought);
@@ -1960,8 +1965,7 @@ test("has a customer pay by card, and gives the money back", async () => {
 test("closes what a guest has open once they are removed", async ({ browser }) => {
   test.setTimeout(5 * 60_000);
   const anna = browserOf(customers[0].owner);
-  await anna.goto("/panel");
-  await anna.getByRole("link", { name: account, exact: true }).click();
+  await goToProject(anna, account);
   await showSection(anna, "Files and access");
   await anna.getByLabel("Email address").fill(guest.email);
   await confirmed(
@@ -1972,7 +1976,7 @@ test("closes what a guest has open once they are removed", async ({ browser }) =
   const gus = await accept(browser, await anna.getByLabel("Invitation link").inputValue(), guest);
 
   // The guest works in the project: a terminal in its cage, and phpMyAdmin.
-  await gus.getByRole("link", { name: account, exact: true }).click();
+  await goToOnlyProject(gus);
   let tools = 0;
   const countTools = () => Number(systemCheck("tool-users", account, uid));
   if (canCheckSystem && dbPassword !== "") {
@@ -2026,9 +2030,7 @@ test("shows staff the panel as a customer sees it, and lets them change nothing"
   await page.getByRole("button", { name: "Look", exact: true }).click();
   const bar = page.getByRole("region", { name: "You look as a customer" });
   await expect(bar).toContainText(customers[0].name);
-  await expect(page.getByRole("list", { name: "Projects" }).getByRole("link")).toHaveText([
-    account,
-  ]);
+  await expect(page.getByRole("heading", { name: account, level: 1 })).toBeVisible();
   await openProject("Sites");
   await expect(siteItem()).toBeVisible();
   await expect(page.getByRole("form", { name: "New site" })).toHaveCount(0);
@@ -4162,11 +4164,7 @@ test("lets a customer bring their own site from their old host", async ({ browse
   ]);
 
   const berta = await accept(browser, invitation, owner);
-  await berta.goto("/panel");
-  await berta
-    .getByRole("list", { name: "Projects" })
-    .getByRole("link", { name: project, exact: true })
-    .click();
+  await goToProject(berta, project);
   await berta.getByRole("link", { name: "Bring your site here" }).click();
   await expect(berta.getByText("Have cPanel make a full backup.")).toBeVisible();
   await expectAccessible(berta, "bringing one's own site");
@@ -4502,9 +4500,7 @@ test("takes the projects back from the customers, who lose them at once", async 
   test.setTimeout(5 * 60_000);
   for (const customer of customers) {
     const own = browserOf(customer.owner);
-    await own.goto("/panel");
-    await own.getByRole("link", { name: customer.project, exact: true }).click();
-    await expect(own.getByRole("heading", { name: customer.project, level: 1 })).toBeVisible();
+    await goToProject(own, customer.project);
 
     await page.goto("/console/customers");
     await page.getByRole("link", { name: customer.name, exact: true }).click();
@@ -5163,8 +5159,7 @@ test("suspends what is not paid for, lets it go on with the payment, and ends it
   await end();
   await page.goto("/console/accounts");
   await expect(item.getByText("Suspended", { exact: true })).toBeVisible({ timeout: 2 * 60_000 });
-  await danny.goto("/panel");
-  await danny.getByRole("link", { name: project, exact: true }).click();
+  await goToProject(danny, project);
   await expect(danny.getByText(/change nothing any more/)).toBeVisible();
   await danny.getByRole("link", { name: "download it from its backups" }).click();
   await expect(backups.first()).toContainText("When the project was suspended");
@@ -5836,12 +5831,10 @@ test("runs what somebody sells in WHMCS, and lets its client in with a click", a
   await expectAccessible(client, "the panel for somebody who came from WHMCS");
   await showSection(client, "Sites");
   await theStaffKnowWhose(client, project, shoes.domain);
-  await client.goto("/panel");
-  await expect(client.getByRole("list", { name: "Projects" }).getByRole("link")).toHaveText([
-    project,
-  ]);
+  await goToOnlyProject(client);
+  await expect(client.getByRole("heading", { name: project, level: 1 })).toBeVisible();
   await client.goto("/console");
-  await expect(client).toHaveURL(/\/panel$/);
+  await expect(client).toHaveURL(/\/panel\/projects\//);
 
   // They make their first passkey, and come without WHMCS from then on.
   await client.getByRole("button", { name: "Make your passkey" }).click();
@@ -5852,9 +5845,7 @@ test("runs what somebody sells in WHMCS, and lets its client in with a click", a
   await client.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(client).toHaveURL(/\/sign-in/);
   await client.getByRole("button", { name: "Sign in with a passkey" }).click();
-  await expect(client.getByRole("list", { name: "Projects" }).getByRole("link")).toHaveText([
-    project,
-  ]);
+  await expect(client.getByRole("heading", { name: project, level: 1 })).toBeVisible();
   await client.goto("/");
   await client.goto(link);
   await expect(client.getByText("This link does not work any more")).toBeVisible();
@@ -5899,10 +5890,8 @@ test("runs what somebody sells in WHMCS, and lets its client in with a click", a
   await again.reload();
   await expect(again).toHaveURL(/\/sign-in/);
   await again.context().close();
-  await client.goto("/panel");
-  await expect(client.getByRole("list", { name: "Projects" }).getByRole("link")).toHaveText([
-    project,
-  ]);
+  await goToOnlyProject(client);
+  await expect(client.getByRole("heading", { name: project, level: 1 })).toBeVisible();
   await page.getByRole("button", { name: "Let it go on: WHMCS" }).click();
   await confirmIfAsked(
     () =>
@@ -6223,7 +6212,8 @@ test("looks twice at a stranger, hears what is wrong with their site, and lets t
 
   // The staff see whose it is, and stop it. Everybody hears of it.
   await page.goto("/console");
-  await page.getByRole("link", { name: "Reports", exact: true }).click();
+  await page.getByRole("link", { name: /^Tickets/ }).click();
+  await page.getByRole("link", { name: "Abuse reports", exact: true }).click();
   const reports = page.getByRole("list", { name: "Reports that wait" });
   await expect(reports).toContainText("New customer");
   await expectAccessible(page, "reports");
@@ -6261,8 +6251,7 @@ test("looks twice at a stranger, hears what is wrong with their site, and lets t
     fromHost,
     "We have suspended what you reported",
   );
-  await buys.goto("/panel");
-  await buys.getByRole("link", { name: project, exact: true }).click();
+  await goToProject(buys, project);
   await expect(buys.getByText(/against the host’s terms: 5\.2, nothing false/)).toBeVisible();
 
   // They want to go. What they have has to end first, and the page says so.

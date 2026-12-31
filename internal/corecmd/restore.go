@@ -483,7 +483,7 @@ func loadCopy(ctx context.Context, o options, stdout, stderr io.Writer) int {
 		return 1
 	}
 	if held {
-		fmt.Fprintln(stdout, "It does not know the bills since. So they no longer come by themselves, and the shop is closed: see Sales, Renewals.")
+		fmt.Fprintln(stdout, "It does not know the bills since. So they no longer come by themselves, and the shop is closed: see Bills → Renewals.")
 	}
 	return 0
 }

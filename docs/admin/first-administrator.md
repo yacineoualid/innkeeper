@@ -66,7 +66,7 @@ You are now signed in to the Admin console, which opens the rest of setup. Your 
 ## Signing in and out
 
 - Open the panel and choose **Sign in with a passkey**. You do not need to type your email address.
-- **Sign out** is in the menu under your name (on a phone, your initials) at the top right of the Admin console.
+- **Sign out** is in the menu under your name, at the bottom of the menu. On a phone, that is your initials at the top right.
 - A session ends after 12 hours without use, or 7 days after sign-in.
 
 ## Next steps
@@ -87,4 +87,4 @@ You are now signed in to the Admin console, which opens the rest of setup. Your 
 | "This passkey may have been copied, so it was refused" | The key's signature counter went backwards, which can mean a cloned key. Contact the other administrators; the event is in the audit log. |
 | The control plane does not start | Check the log with `journalctl -u innkeeper-core`. It must reach PostgreSQL, and `INNKEEPER_PUBLIC_URL` must be an HTTPS host name or `localhost`. |
 
-Every setup, sign-in, failed sign-in and sign-out is recorded in the audit log, which owners can read under **Audit log**.
+Every setup, sign-in, failed sign-in and sign-out is recorded in the audit log, which owners can read under **Settings → Audit log**.

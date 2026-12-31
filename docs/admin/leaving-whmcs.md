@@ -28,7 +28,7 @@ mysqldump --single-transaction --no-tablespaces whmcs \
 
 ## 2. Upload it
 
-Open **Sales → From WHMCS** in the console, and choose the file. You need the role owner or *Billing*, and your passkey. If your connection breaks, choose the same file again, and it goes on.
+Open **Moves → From WHMCS** in the console, and choose the file. You need the role owner or *Billing*, and your passkey. If your connection breaks, choose the same file again, and it goes on.
 
 Innkeeper reads the dump, which takes seconds, and **deletes it**. What it keeps has no passwords, no cards and no keys: only who your clients are, what they have, and what is open. That goes 90 days after you used it last, or at once with **Delete all of it**.
 
@@ -103,7 +103,7 @@ Take a morning on which you have time, and nothing is due at a registrar. Before
 - **Your account at Stripe is [connected](cards.md)**, if clients pay with cards. It has to be the same account as in WHMCS.
 - **There is an email relay**, or no letter goes out later.
 
-Then open **Sales → From WHMCS** and choose **The move**. The page leads through what comes first:
+Then open **Moves → From WHMCS** and choose **The move**. The page leads through what comes first:
 
 1. **Stop WHMCS.** Take the line with `cron.php` out of the crontab on its server, and write down what it was. From then on, WHMCS writes no bills, charges no card, renews no domain and suspends nobody. Then turn on its **Maintenance Mode**, under *Configuration → System Settings → General Settings*, so that nobody orders or pays there any more. Innkeeper cannot see either of them, so you say that both are done.
 2. **Read the last database.** Make the dump again, with the same command as in (1), and upload it. Innkeeper takes only one that came after WHMCS was stopped, and that is from that day. So nobody pays there and is missing here.
@@ -143,7 +143,7 @@ From this day on, the card pays what is due from then on, and nothing from befor
 
 ## 9. The first bills
 
-As long as *Bills that come by themselves* are off, Innkeeper writes none. **Sales → Renewals** shows what will be billed next. Compare some with WHMCS, where you still see the days and prices. Then turn it on.
+As long as *Bills that come by themselves* are off, Innkeeper writes none. **Bills → Renewals** shows what will be billed next. Compare some with WHMCS, where you still see the days and prices. Then turn it on.
 
 If you sell here already, they are on. Then the first bills of those who come go out as soon as it is their time.
 

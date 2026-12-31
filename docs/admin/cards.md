@@ -6,13 +6,13 @@ How it is built, and why, is in [ADR-0049](../adr/0049-cards-and-other-ways-to-p
 
 ## Before you begin
 
-- **Say who sells**, under *Sales → Seller*.
+- **Say who sells**, under *Seller and taxes*.
 - **Make an account at Stripe**, in the country of the seller. Stripe asks who you are, and approves some ways to pay, such as SEPA debit, one by one. That can take some days, so begin early.
 - **The panel needs its own address** with a certificate ([first server](first-server.md)). Without one, browsers show no fields for cards.
 
 ## Connect your account
 
-1. In Innkeeper, open *Sales → Ways to pay → Connect Stripe…*. The page lists the rights that Innkeeper needs, and what each is for.
+1. In Innkeeper, open *Seller and taxes → Ways to pay → Connect Stripe…*. The page lists the rights that Innkeeper needs, and what each is for.
 2. At Stripe, open the [keys of your account](https://dashboard.stripe.com/apikeys) and choose *Create secret key*, then the one whose rights you choose. It is a **restricted key**, and begins with `rk_`. Give it the rights of the list and no others.
 3. Copy it, and the publishable key, into the two fields.
 
@@ -28,7 +28,7 @@ Then a key that somebody stole is of no use to them. Make an [access policy](htt
 
 Each bill has a link to a page for paying: in the email with the bill, in the panel on the bill's page, and in the console for you to copy. **Nobody has to sign in** to pay. Whoever has the link sees who is to be paid, the number of the bill and the sum, and can do nothing but pay.
 
-Stripe shows each of them the ways to pay that suit their country, device and currency. You choose which there are [at Stripe](https://dashboard.stripe.com/settings/payment_methods). Apple Pay and Google Pay are only shown on pages that Stripe knows. Innkeeper tells it the address of your panel by itself, for which the key needs the right *Payment Method Domains*. If Stripe does not show one of them, *Sales → Ways to pay* says why. Choose *Check the key* to have Stripe look again.
+Stripe shows each of them the ways to pay that suit their country, device and currency. You choose which there are [at Stripe](https://dashboard.stripe.com/settings/payment_methods). Apple Pay and Google Pay are only shown on pages that Stripe knows. Innkeeper tells it the address of your panel by itself, for which the key needs the right *Payment Method Domains*. If Stripe does not show one of them, *Seller and taxes → Ways to pay* says why. Choose *Check the key* to have Stripe look again.
 
 | What the bill says | What it means |
 |---|---|
@@ -64,13 +64,13 @@ The customer gets an email at once, with a link to pay the bill:
 | The card was stolen, has ended, or may not be used any more | Pay in another way, and have that one kept |
 | Something else, such as that there is no money | Pay it here, also in another way |
 
-If it can help, a card is [tried again](late-bills.md#when-a-card-is-tried-again), three times at most. Who has not paid is under *Sales → Not paid*, where you can also have [letters](late-bills.md) sent.
+If it can help, a card is [tried again](late-bills.md#when-a-card-is-tried-again), three times at most. Who has not paid is under *Bills → Not paid*, where you can also have [letters](late-bills.md) sent.
 
 ## How Innkeeper hears of a payment
 
 It asks Stripe: as soon as the customer has paid, and every ten minutes for all others, such as those whose browser was closed too early. Stripe never calls your server, so you need no webhook.
 
-**Innkeeper books only what it asked for.** If the sum, the currency or the bill of a payment is another one, it is not in the books. You get an email, and the payment is in a list under *Sales → Ways to pay*. Look at it at Stripe. Then write it down for the customer, or give the money back there.
+**Innkeeper books only what it asked for.** If the sum, the currency or the bill of a payment is another one, it is not in the books. You get an email, and the payment is in a list under *Seller and taxes → Ways to pay*. Look at it at Stripe. Then write it down for the customer, or give the money back there.
 
 If your server was off for more than a month, Stripe has forgotten its news. Then Innkeeper finds what was paid, given back and taken back on Stripe's statement.
 
@@ -89,7 +89,7 @@ Refunds by card are possible for a long time, and those of other ways for 180 da
 
 ## If a bank warns you
 
-Visa, Mastercard and JCB tell Stripe early when somebody says that they did not pay with their card. Often that is weeks before the bank takes the money back. **If the money went back in full by then, the bank does not take it**, and Stripe takes no fee for that. Visa counts the warnings themselves, and looks closer at shops with many of them ([how](https://docs.stripe.com/disputes/measuring)). So look at a warning on the day on which it comes. You get an email, and it stands on top of *Sales → Ways to pay*, and on the customer's page.
+Visa, Mastercard and JCB tell Stripe early when somebody says that they did not pay with their card. Often that is weeks before the bank takes the money back. **If the money went back in full by then, the bank does not take it**, and Stripe takes no fee for that. Visa counts the warnings themselves, and looks closer at shops with many of them ([how](https://docs.stripe.com/disputes/measuring)). So look at a warning on the day on which it comes. You get an email, and it stands on top of *Seller and taxes → Ways to pay*, and on the customer's page.
 
 | Who | What happens by itself | What you can do |
 |---|---|---|
@@ -118,7 +118,7 @@ Everybody can tell their bank to take a payment back: for some months with a car
 
 ## Your money at Stripe
 
-*Sales → Ways to pay* shows what you have at Stripe, and each payout to your bank with what it is made of: payments, what you gave back, what was taken back, and Stripe's fees. Innkeeper reads Stripe's statement every hour, and *Ask Stripe now* does it at once.
+*Seller and taxes → Ways to pay* shows what you have at Stripe, and each payout to your bank with what it is made of: payments, what you gave back, what was taken back, and Stripe's fees. Innkeeper reads Stripe's statement every hour, and *Ask Stripe now* does it at once.
 
 **What a customer pays counts in full.** A bill of €50 for which Stripe keeps €1 is paid, and your sales are €50. The fee is a cost of yours. It is in the books, and Stripe has bills for it.
 

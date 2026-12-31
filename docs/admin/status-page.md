@@ -1,6 +1,6 @@
 # Status page
 
-When something does not work, many ask at once. A status page tells all of them, and does so before you are awake ([ADR-0055](../adr/0055-answers-before-the-question.md)). It is under **Help and news**, **Status page** in the console.
+When something does not work, many ask at once. A status page tells all of them, and does so before you are awake ([ADR-0055](../adr/0055-answers-before-the-question.md)). It is under **Help pages and news → Status page** in the console.
 
 ## Turn it on
 

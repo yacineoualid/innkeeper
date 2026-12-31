@@ -6,7 +6,7 @@ A program is not a second you. The [audit log](staff-and-roles.md) says that it 
 
 ## Make a program
 
-**Programs** in the console is for owners. **Make a program…** asks for
+**Settings → Programs** in the console is for owners. **Make a program…** asks for
 
 | | |
 |---|---|

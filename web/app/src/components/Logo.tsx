@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { Door } from "@innkeeper/ui";
 import type { ReactNode } from "react";
 import logoColor from "../assets/innkeeper-horizontal-color.svg";
 import logoOnDark from "../assets/innkeeper-horizontal-on-dark.svg";
+import symbolColor from "../assets/innkeeper-symbol-color.svg";
+import symbolOnDark from "../assets/innkeeper-symbol-on-dark.svg";
 import { useFace } from "../lib/brand.ts";
 import { useTheme } from "../lib/theme.ts";
 
@@ -15,9 +18,16 @@ export function HostName({ children }: { children?: ReactNode }) {
 /**
  * The logo of whoever's page it is, in the version made for the current ground: that of the brand, or
  * its name if it has none, and otherwise our own, which has a rule: at least 120 px wide, so the
- * default height is 36 px.
+ * default height is 36 px. Where there is little room, a small one stands for it: our symbol, or a door
+ * with the first letters of a name.
  */
-export function Logo({ className = "h-9 w-auto" }: { className?: string }) {
+export function Logo({
+  className = "h-9 w-auto",
+  small = false,
+}: {
+  className?: string;
+  small?: boolean;
+}) {
   const { resolved } = useTheme();
   const face = useFace();
   if (face) {
@@ -29,8 +39,16 @@ export function Logo({ className = "h-9 w-auto" }: { className?: string }) {
           alt={face.name || "Start"}
           width={logo.width}
           height={logo.height}
-          className="h-9 w-auto max-w-[min(15rem,60vw)] object-contain object-left"
+          className={`${small ? "h-7 max-w-[30vw]" : "h-9 max-w-[min(15rem,60vw)]"} w-auto object-contain object-left`}
         />
+      );
+    }
+    if (face.name && small) {
+      return (
+        <span className="block">
+          <Door name={face.name} size="sm" />
+          <span className="sr-only">{face.name}</span>
+        </span>
       );
     }
     if (face.name) {
@@ -40,6 +58,17 @@ export function Logo({ className = "h-9 w-auto" }: { className?: string }) {
         </span>
       );
     }
+  }
+  if (small) {
+    return (
+      <img
+        src={resolved === "dark" ? symbolOnDark : symbolColor}
+        alt="Innkeeper"
+        width={256}
+        height={256}
+        className="size-9"
+      />
+    );
   }
   return (
     <img

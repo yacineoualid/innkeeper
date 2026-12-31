@@ -96,7 +96,8 @@ function Has({ balance: b, waiting }: { balance: GatewayBalance; waiting: boolea
       {!same && !waiting && b.books && (
         <Notice tone="warning" title="Your books have another sum">
           They say {moneyText(b.books)}. If it stays so for a day, compare the statement at Stripe
-          with <span className="font-mono">ledger.csv</span> from Sales → Books, account “gateway”.
+          with <span className="font-mono">ledger.csv</span> from Numbers → Books, account
+          “gateway”.
         </Notice>
       )}
     </div>

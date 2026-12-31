@@ -24,7 +24,7 @@ They get your answer by email in full, and find it in their panel. If you have c
 
 ## Answering
 
-**Support** in the console has the list. The number next to it says how many wait for you.
+**Tickets** in the console has the list. The number next to it says how many wait for you.
 
 | | |
 |---|---|
@@ -123,7 +123,7 @@ Passwords and keys are taken out, and names, email and IP addresses of those who
 
 ## By email
 
-Many write an email before they look for a page. **Support**, **Emails to your support**, connects a mailbox. Innkeeper looks into it once a minute, and makes a ticket of each email. Your answers go out through your [relay](setup-and-settings.md#email-relay), and what people answer arrives in the same ticket. Somebody can do all of it by email, and never sign in.
+Many write an email before they look for a page. **Tickets**, **Emails to your support**, connects a mailbox. Innkeeper looks into it once a minute, and makes a ticket of each email. Your answers go out through your [relay](setup-and-settings.md#email-relay), and what people answer arrives in the same ticket. Somebody can do all of it by email, and never sign in.
 
 The address stands at the foot of your [shop](shop.md) and on your customers' page **Help**.
 

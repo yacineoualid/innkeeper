@@ -11,6 +11,7 @@ import { Checkbox, ChoiceGroup, Field, SegmentedControl, Switch, TextArea } from
 import { Meter } from "./Layout.tsx";
 import { Menu, MenuItem, MenuRadioGroup, MenuRadioItem } from "./Menu.tsx";
 import { Door, initials, NeedsYou } from "./Page.tsx";
+import { Sheet } from "./Sheet.tsx";
 
 describe("Button", () => {
   it("is disabled and busy while busy", () => {
@@ -203,6 +204,25 @@ describe("Notice", () => {
     );
     expect(screen.getByRole("alert")).toHaveTextContent("Failed.");
     expect(screen.getByRole("status")).toHaveTextContent("PaidThank you.");
+  });
+});
+
+describe("Sheet", () => {
+  it("opens from its trigger, closes with Escape and returns focus", async () => {
+    render(
+      <Sheet title="More" trigger={<Button>Open the menu</Button>}>
+        <a href="/backups">Backups</a>
+      </Sheet>,
+    );
+    const trigger = screen.getByRole("button", { name: "Open the menu" });
+    trigger.focus();
+    fireEvent.click(trigger);
+    const sheet = await screen.findByRole("dialog", { name: "More" });
+    expect(screen.getByRole("link", { name: "Backups" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Close" })).toBeInTheDocument();
+    fireEvent.keyDown(sheet, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await waitFor(() => expect(trigger).toHaveFocus());
   });
 });
 

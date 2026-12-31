@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import type { GetCurrentUserResponse } from "@innkeeper/api";
-import { Notice, SelectField } from "@innkeeper/ui";
+import { Notice } from "@innkeeper/ui";
 import { createFileRoute, Link, Outlet, useLocation } from "@tanstack/react-router";
 import { AreaShell } from "../../components/AreaShell.tsx";
 import { GoHome } from "../../components/Home.tsx";
+import { PlaceCard } from "../../components/PlaceCard.tsx";
 import { SignedIn } from "../../components/SignedIn.tsx";
 import { StepUpProvider } from "../../components/StepUp.tsx";
-import { UserMenu } from "../../components/UserMenu.tsx";
-import { useAi } from "../../lib/ai.ts";
-import { consoleNav, resellerNav } from "../../lib/nav.ts";
+import { useStaffMenu } from "../../lib/menu.ts";
+import { resellerNav } from "../../lib/nav.ts";
 import { useReseller } from "../../lib/resellers.ts";
 import { can, isStaff, Permission, useCurrentUser } from "../../lib/session.ts";
 import { Feature, useInstallation } from "../../lib/setup.ts";
@@ -35,7 +35,7 @@ function Frame() {
   const installation = useInstallation();
   const path = useLocation({ select: (l) => l.pathname });
   const user = useCurrentUser().data;
-  const ai = useAi(user);
+  const staffMenu = useStaffMenu(user);
   const tickets = useWaitingTickets(user, side);
   // Whoever does not sell yet, and could begin to.
   const asks = side.can(Permission.BrandsManage) && side.firmId === "";
@@ -47,16 +47,17 @@ function Frame() {
           <StepUpProvider>
             <AreaShell
               area={side.former ? "What you sold" : "Your customers"}
-              nav={resellerNav(
+              home="/console"
+              menu={resellerNav(
                 side,
                 installation.data?.features.includes(Feature.Support),
                 tickets,
-                could || side.can(Permission.SalesRead),
+                side.can(Permission.SalesRead) || (could && "begin"),
               )}
-              account={<UserMenu user={me.user} accountPage="/console/account" />}
+              place={(slim) => <WhichReseller slim={slim} me={me} />}
+              account={{ user: me.user, page: "/console/account" }}
               brief
             >
-              <WhichReseller me={me} />
               {side.stopped && path !== "/console" && (
                 <div className="mb-6">
                   <Notice tone="warning">
@@ -77,8 +78,9 @@ function Frame() {
           <StepUpProvider>
             <AreaShell
               area="Admin console"
-              nav={consoleNav(me, installation.data, ai?.ready, tickets)}
-              account={<UserMenu user={me.user} accountPage="/console/account" />}
+              home="/console"
+              menu={staffMenu}
+              account={{ user: me.user, page: "/console/account" }}
             >
               {installation.data &&
                 !installation.data.setupFinished &&
@@ -106,24 +108,16 @@ function Frame() {
   );
 }
 
-/** For whom somebody works at the moment, if they work for several resellers. */
-function WhichReseller({ me }: { me: GetCurrentUserResponse }) {
+/** For whom somebody works at the moment. Those who work for several resellers change here. */
+function WhichReseller({ slim, me }: { slim: boolean; me: GetCurrentUserResponse }) {
   const side = useSide();
-  const all = resellersOf(me);
-  if (all.length < 2) return null;
   return (
-    <div className="mb-6 max-w-sm">
-      <SelectField
-        label="You work for"
-        value={side.resellerId}
-        onChange={(e) => side.choose(e.target.value)}
-      >
-        {all.map((r) => (
-          <option key={r.customerId} value={r.customerId}>
-            {r.name}
-          </option>
-        ))}
-      </SelectField>
-    </div>
+    <PlaceCard
+      slim={slim}
+      what="You work for"
+      here={{ id: side.resellerId, name: side.name }}
+      places={resellersOf(me).map((r) => ({ id: r.customerId, name: r.name }))}
+      onChoose={side.choose}
+    />
   );
 }

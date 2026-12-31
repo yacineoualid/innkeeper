@@ -47,7 +47,7 @@ If something is wrong, the installer says what, and changes nothing that it cann
 
 The link leads to two short pages, then asks for your name, your email address and a **passkey**. A passkey is made by your phone, your computer or a security key, and replaces a password.
 
-Add a second one on another device soon, under your name at the top, in **Your account**. If you ever lose all of them, [root on the server](staff-and-roles.md) can let you in again.
+Add a second one on another device soon, under your name, in **Your account**. If you ever lose all of them, [root on the server](staff-and-roles.md) can let you in again.
 
 ## 5. Answer the questions
 
@@ -69,7 +69,7 @@ Choose **Finish setup**. Then do one more thing at once: under **Settings → In
 
 Choose **Projects**, enter a name such as `shop`, and choose **Create project**. A project is a user on the server with its own files, limits and databases. What runs in one cannot reach the others. Put things that belong together in one project, and others in projects of their own.
 
-Its page has [seven sections](hosting-accounts.md#projects-in-the-customer-panel). The next steps use **Apps**, **Sites**, **Files and access** and **Backups**.
+It has [several sections](hosting-accounts.md#projects-in-the-customer-panel), above its page. The next steps use **Apps**, **Sites**, **Files and access** and **Backups**.
 
 ## 7. WordPress
 

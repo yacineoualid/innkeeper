@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { type Browser, expect, type Locator, type Page, test } from "@playwright/test";
 import { expectAccessible } from "../lib/accessible.ts";
 import { accept, confirmed, firstAdministrator, wizard } from "../lib/newcomer.ts";
-import { card, entry, openSection } from "../lib/panel.ts";
+import { card, entry, goToOnlyProject, openSection } from "../lib/panel.ts";
 import { addVirtualAuthenticator } from "../lib/passkey.ts";
 import { settings } from "../lib/settings.ts";
 import {
@@ -239,11 +239,7 @@ test("a new server sells hosting to a stranger, whose website is there at once",
   await buyer.goto(/\/invite#token=[\w-]+/.exec(invited)?.[0] ?? "none");
   await buyer.getByRole("button", { name: "Yes, it is mine" }).click();
   await expect(buyer.getByText(/is your address now/)).toBeVisible();
-  await buyer.goto("/panel");
-  await buyer
-    .getByRole("list", { name: /projects/i })
-    .getByRole("link")
-    .click();
+  await goToOnlyProject(buyer);
   const about = (await buyer.getByText(/ \(UID \d+\)/).textContent()) ?? "";
   const [, project = "none", uid = "0"] = /(\w+) \(UID (\d+)\)/.exec(about) ?? [];
   sold = { project, uid, site: placed.host };
@@ -379,11 +375,7 @@ test("a second brand sells beside it, and its customers find nothing of the firs
   await buyer.goto(/https:\S+\/invite#token=[\w-]+/.exec(invited)?.[0] ?? "none");
   await buyer.getByRole("button", { name: "Yes, it is mine" }).click();
   await expect(buyer.getByText(/is your address now/)).toBeVisible();
-  await buyer.goto("/panel");
-  await buyer
-    .getByRole("list", { name: /projects/i })
-    .getByRole("link")
-    .click();
+  await goToOnlyProject(buyer);
   const about = (await buyer.getByText(/ \(UID \d+\)/).textContent()) ?? "";
   const [, project = "none", uid = "0"] = /(\w+) \(UID (\d+)\)/.exec(about) ?? [];
   const theirs = [project, uid] as const;
@@ -512,10 +504,7 @@ test("somebody buys a plan for resellers, and has customers under a name of thei
   // The host sells him nothing: its terms, and a card for its bills, are not here.
   await expect(guest.getByRole("link", { name: "People" })).toBeVisible();
   await expect(guest.getByRole("link", { name: /^(Bills|What you have)$/ })).toHaveCount(0);
-  await guest
-    .getByRole("list", { name: /projects/i })
-    .getByRole("link")
-    .click();
+  await goToOnlyProject(guest);
   const about = guest.getByText(/ \(UID \d+\)/);
   await expect(about).toBeVisible();
   const uid = /\(UID (\d+)\)/.exec((await about.textContent()) ?? "")?.[1] ?? "0";
@@ -625,8 +614,9 @@ test("another firm sells beside it, with goods, bills and books of its own", asy
   await page.goto("/console/sales");
   await expect(shown).toHaveText(green.name);
   await expect(page.getByText("No products yet")).toBeVisible();
-  const sections = page.getByRole("navigation", { name: "Sections of sales" });
-  await expect(sections.getByRole("link", { name: "Domains" })).toHaveCount(0);
+  const products = page.getByRole("navigation", { name: "Sections of Products and plans" });
+  await expect(products.getByRole("link", { name: "Vouchers" })).toBeVisible();
+  await expect(products.getByRole("link", { name: "Domains" })).toHaveCount(0);
   await newProduct([[1, "Each month", "9.90"]]);
   await sayWhoSells(page, { email: green.email, phone: "+353 1 555 0100" });
   await publishTexts(page);
@@ -719,15 +709,13 @@ test("the reseller sells to her own customers, and the host sees nothing of it",
 
   // She begins, and says who she is.
   await seller.goto("/console");
-  await seller.getByRole("link", { name: "Sales", exact: true }).click();
+  await seller.getByRole("link", { name: "Sell here", exact: true }).click();
   const who = seller.getByRole("form", { name: "Who sells" });
   await confirmed(
     seller,
     () => seller.getByRole("button", { name: `Sell here as ${rosa.name}` }).click(),
     who,
   );
-  const sections = seller.getByRole("navigation", { name: "Sections of sales" });
-  await expect(sections.getByRole("link", { name: "Domains" })).toHaveCount(0);
   await expect(seller.getByLabel("Firm", { exact: true })).toHaveCount(0);
   await who.getByLabel("Legal name").fill(atelier.legal);
   await who.getByLabel("Street and number").fill("7 Mill Lane");
@@ -745,6 +733,9 @@ test("the reseller sells to her own customers, and the host sees nothing of it",
   await sayWhoSells(seller, { email: studio.email, phone: atelier.phone });
   await seller.goto("/console/sales");
   await expect(seller.getByText("No products yet")).toBeVisible();
+  const products = seller.getByRole("navigation", { name: "Sections of Products and plans" });
+  await expect(products.getByRole("link", { name: "Vouchers" })).toBeVisible();
+  await expect(products.getByRole("link", { name: "Domains" })).toHaveCount(0);
   await newProduct([[1, "Each month", "15"]], seller, "Coffee house");
   await publishTexts(seller);
   await seller.goto("/console/sales/renewals");
@@ -931,10 +922,8 @@ test("programs of the reseller sell and read what is hers, and nothing else", as
   await client.goto(`${link.pathname}${link.hash}`);
   await expect(client.getByRole("heading", { name: project, level: 1 })).toBeVisible();
   await expect(client.getByText("You came here from WHMCS")).toBeVisible();
-  await client.goto("/panel");
-  await expect(client.getByRole("list", { name: "Projects" }).getByRole("link")).toHaveText([
-    project,
-  ]);
+  await goToOnlyProject(client);
+  await expect(client.getByRole("heading", { name: project, level: 1 })).toBeVisible();
   await client.waitForLoadState("networkidle");
   for (const words of [first, host.name]) expect(await client.content()).not.toContain(words);
 
@@ -992,10 +981,8 @@ test("reads the database of a WHMCS, and says what would become of its clients",
   await expect(page.getByRole("textbox", { name: "Command" })).toHaveValue(
     /^mysqldump .* tblclients /,
   );
-  // The row has more sections than there is room for, and the open one is in sight.
-  const open = page.locator('nav[aria-label="Sections of sales"] [aria-current="page"]');
+  const open = page.locator('nav[aria-label="Sections of Moves"] [aria-current="page"]');
   await expect(open).toHaveText("From WHMCS");
-  await expect(open).toBeInViewport();
   const dump = page.getByLabel("Dump of the database");
   const read = (file: string, then: Locator) =>
     confirmed(page, () => dump.setInputFiles(file), then);

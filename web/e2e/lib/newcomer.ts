@@ -100,7 +100,7 @@ export async function accept(
   await own.getByLabel("Your name").fill(who.name);
   await own.getByRole("button", { name: /passkey/ }).click();
   // Whoever is not on the staff comes to the panel.
-  await expect(own).toHaveURL(/\/panel$/);
+  await expect(own).toHaveURL(/\/panel(\/|$)/);
   return own;
 }
 

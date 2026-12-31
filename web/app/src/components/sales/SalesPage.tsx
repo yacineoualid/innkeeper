@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { Notice, SelectField } from "@innkeeper/ui";
-import { Link } from "@tanstack/react-router";
 import { ForFirm, firmName, useFirmChoice } from "../../lib/firm.tsx";
 import { salesSection, salesSections } from "../../lib/sales.ts";
 import { BankPage } from "../billing/BankPage.tsx";
@@ -13,7 +12,6 @@ import { NumbersPage } from "../billing/NumbersPage.tsx";
 import { RenewalsPage } from "../billing/RenewalsPage.tsx";
 import { DomainsPage } from "../domains/DomainsPage.tsx";
 import { OldBillingPage } from "../oldbilling/OldBillingPage.tsx";
-import { SectionRow, sectionClasses } from "../SectionRow.tsx";
 import { NewSites } from "../setup/NewSites.tsx";
 import { Firms } from "./Firms.tsx";
 import { ProductList } from "./ProductList.tsx";
@@ -59,18 +57,12 @@ export function SalesPage({
   };
   // Only the first one sells domains.
   const domains = !reseller && (!firm || firm.first);
-  const sections = salesSections.filter(
-    (s) => (s.id !== "domains" || domains) && (s.id !== "whmcs" || !reseller),
-  );
   if (waits) return <p className="text-fg-muted">Loading…</p>;
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold">Sales</h1>
-        <p className="text-fg-muted">
-          What you sell, at which prices, on which terms, and as whom, and the bills for it.
-        </p>
-      </div>
+      <h1 className="text-2xl font-semibold">
+        {salesSections.find((s) => s.id === current)?.label ?? "Sales"}
+      </h1>
       {reseller?.former && (
         <Notice tone="info">
           You are no reseller here any more, so nothing new is sold. Money can still come, and you
@@ -93,21 +85,6 @@ export function SalesPage({
           </SelectField>
         </div>
       )}
-      <SectionRow label="Sections of sales" current={current}>
-        {sections.map((s) => (
-          <li key={s.id}>
-            <Link
-              to="/console/sales/{-$section}"
-              params={{ section: s.id === "products" ? undefined : s.id }}
-              activeOptions={{ exact: true }}
-              aria-current={s.id === current ? "page" : undefined}
-              className={sectionClasses(s.id === current)}
-            >
-              {s.label}
-            </Link>
-          </li>
-        ))}
-      </SectionRow>
       {/* All of it is about that firm, and begins anew with another one. */}
       <ForFirm
         key={reseller?.firmId ?? firm?.id}

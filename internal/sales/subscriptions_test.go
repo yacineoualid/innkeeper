@@ -302,7 +302,7 @@ func TestStartSubscriptionRefused(t *testing.T) {
 	p, err := h.s.product(h.ctx, com.ID)
 	h.ok("read it", err)
 	_, err = h.s.StartSubscription(h.ctx, h.start(p, ""))
-	h.code("a domain without a name", err, connect.CodeFailedPrecondition, "under Sales, Domains")
+	h.code("a domain without a name", err, connect.CodeFailedPrecondition, "under Products and plans → Domains")
 }
 
 // Prices are for those who pay, and for whoever does the billing. All others who may see

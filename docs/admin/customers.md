@@ -68,7 +68,7 @@ A customer can have 20 invitations open, and send 50 a day. They go out through 
 
 ## What they see
 
-Customers and guests sign in at the same address as you, with their passkey. You land in the console, they in the Customer panel. It has their projects, the page **People** for owners and members, and **Your account**, with their passkeys and a way to leave. With projects of several customers, each has a list of its own.
+Customers and guests sign in at the same address as you, with their passkey. You land in the console, they in the Customer panel. [Its menu](the-menu.md#for-your-customers) is that of their project. It has the page **People** for owners and members, and under their name **Your account**, with their passkeys and a way to leave. Whoever has several projects changes between them at the top of the menu, where each says whose it is.
 
 What a role does not include is not shown, and refused if somebody asks for it all the same. Nobody sees your server's name, your other customers, or where your backups go.
 

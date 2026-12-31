@@ -174,7 +174,7 @@ func asked(ctx context.Context, q *db.Queries) (db.Seller, error) {
 	}
 	s, err := sellers.Asked(ctx, q)
 	if store.IsNotFound(err) {
-		return s, connect.NewError(connect.CodeFailedPrecondition, "say who sells first, under Sales")
+		return s, connect.NewError(connect.CodeFailedPrecondition, "say who sells first, under Seller and taxes")
 	}
 	return s, err
 }

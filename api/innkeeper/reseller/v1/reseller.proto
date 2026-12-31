@@ -173,7 +173,7 @@ enum ResellerStopKind {
   RESELLER_STOP_KIND_UNPAID = 2;
   // The product with which they were a reseller has ended, and they still have customers.
   RESELLER_STOP_KIND_ENDED = 3;
-  // A bank says that the owner of the card did not pay. It goes on once the staff say so under Sales.
+  // A bank says that the owner of the card did not pay. It goes on once the staff say so.
   RESELLER_STOP_KIND_FRAUD = 4;
 }
 

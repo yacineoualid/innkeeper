@@ -24,7 +24,7 @@ The menu shows only the sections your role allows. Jobs are covered in [Backgrou
 
 You need the owner role.
 
-1. Open **Staff and roles**.
+1. Open **Settings → Staff and roles**.
 2. Under **Invitations**, enter the person's email address, choose a role, then choose **Invite**.
 3. Copy the **invitation link** and send it to them over a channel you trust, such as your team chat. Innkeeper does not send invitations by email.
 
@@ -37,7 +37,7 @@ The person opens the link and then:
 
 ## Change a role or remove someone
 
-You need the owner role. Open **Staff and roles**.
+You need the owner role. Open **Settings → Staff and roles**.
 
 - **Change a role** with the role list on the person's row. The change applies to their next request; they do not need to sign in again.
 - **Remove** someone with **Remove**, then confirm. They are signed out everywhere at once. Their account stays, without a role, so the audit log keeps their name and you can invite them again later.
@@ -58,7 +58,7 @@ A box titled **Confirm it is you** appears. Choose **Use passkey** and confirm o
 
 ## Your passkeys and sessions
 
-Open **Your account** from the console menu, or from the menu under your name at the top right.
+Open **Your account** from the menu under your name: at the bottom of the menu, and on a phone at the top right.
 
 - **Passkeys.** Keep at least two, on different devices, such as your phone and a security key. Give each a name so you can tell them apart. You cannot remove your last passkey, and you can have up to 20. A device that already holds a passkey for your account cannot add a second one.
 - **Where you are signed in.** Each browser that is signed in, with when it was last used and from which address. Sign out any you do not recognise, or choose **Sign out everywhere else**.
@@ -92,7 +92,7 @@ Their old passkeys are kept, because they may still hold some. They should remov
 
 ## The audit log
 
-Owners, system administrators and auditors can open **Audit log**. It lists every sign-in, failed sign-in, invitation, role change, passkey change, recovery, and job retried or cancelled, newest first. Choose **Load older events** to go further back.
+Owners, system administrators and auditors can open **Settings → Audit log**. It lists every sign-in, failed sign-in, invitation, role change, passkey change, recovery, and job retried or cancelled, newest first. Choose **Load older events** to go further back.
 
 Each event holds a fingerprint of the one before it, so changing or deleting an event breaks the chain. **Check the log** reads the whole log and says whether it is intact, or where the chain first breaks. A break means someone changed the database directly; treat it as a security incident.
 

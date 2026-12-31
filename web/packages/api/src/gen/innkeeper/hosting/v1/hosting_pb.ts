@@ -949,7 +949,7 @@ export enum SuspensionKind {
 
   /**
    * A bank says that the owner of the card did not pay (ADR-0052). It goes on once the staff say
-   * so under Sales.
+   * so.
    *
    * @generated from enum value: SUSPENSION_KIND_FRAUD = 4;
    */

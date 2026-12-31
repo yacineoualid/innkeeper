@@ -64,7 +64,7 @@ Two things are different:
 
 ## Give a project its plan
 
-Choose it when you make a project: in the console under **Hosting accounts**, on a [customer's](customers.md) page, or in the panel. The smallest plan is chosen until you choose another one.
+Choose it when you make a project: in the console under **Projects → Hosting accounts**, on a [customer's](customers.md) page, or in the panel. The smallest plan is chosen until you choose another one.
 
 Customers make projects themselves in [places](customers.md#places-customers-make-projects-themselves) that you give them: so many of this plan, so many of that.
 

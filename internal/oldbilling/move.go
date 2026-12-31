@@ -171,7 +171,7 @@ func (s *Service) readMove(ctx context.Context, q *db.Queries) (*oldbillingv1.Re
 // nameless is what a firm still needs for its bills.
 func nameless(s db.Seller) string {
 	if s.LegalName == "" || s.Country == "" || len(s.AddressLines) == 0 || s.City == "" {
-		return "Say who sells, with an address, under Sales."
+		return "Say who sells, with an address, under Seller and taxes."
 	}
 	return ""
 }

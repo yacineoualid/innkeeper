@@ -1,6 +1,6 @@
 # Renewals and endings
 
-What customers have comes again, each month or each year, until somebody ends it. Innkeeper writes the bills for it by itself, once you turn that on. The page is **Sales → Renewals**.
+What customers have comes again, each month or each year, until somebody ends it. Innkeeper writes the bills for it by itself, once you turn that on. The page is **Bills → Renewals**.
 
 ## Turn it on
 
@@ -49,7 +49,7 @@ If the server was off for some time, all that was due since then comes with the 
 2. Enter the numbers after them in [the settings of bills](bills.md#numbers).
 3. Say until when those customers are billed, with **Billed until…**.
 4. Turn it on again. If Stripe is connected, Innkeeper has [asked it what was paid since](cards.md#after-a-restore) before it takes any money.
-5. Open the shop again, under **Sales → Shop**.
+5. Open the shop again, under **Orders and shop**.
 
 Whoever was paying an order at the time of the backup is seen to once bills are on again. Transfers for orders do not lapse until then.
 
@@ -90,7 +90,7 @@ In Germany, silence is no consent: courts have thrown out the clauses of Netflix
 
 5. **See whom it is about** says how many are asked and told. Whoever has a price of their own, or no day until which it is paid, is left out. Then **Write to them** sends the emails.
 
-What becomes of it is under **Sales → Renewals**: who agreed, who said no, and who has not answered. **Stop it** leaves everybody at the old price who was not billed at the new one yet. If somebody does not agree, you can go on with the old price, or [end their contract](#by-you) for the end of a period.
+What becomes of it is under **Bills → Renewals**: who agreed, who said no, and who has not answered. **Stop it** leaves everybody at the old price who was not billed at the new one yet. If somebody does not agree, you can go on with the old price, or [end their contract](#by-you) for the end of a period.
 
 Who agreed, and when, is in the audit log. If somebody agreed on the telephone, use **Agree on a price…** on their page.
 
@@ -149,7 +149,7 @@ The page does not say whether there is such a customer. From one network, ten ca
 
 ### Removing projects whose product has ended
 
-They are listed under **Sales → Renewals**, whether the customer ended the product, you did, or [nobody paid](late-bills.md#the-end). They stay until you remove them, or turn on **Remove them after some time**. It begins with 30 days after the end. For projects whose product has ended before, the days count from today.
+They are listed under **Bills → Renewals**, whether the customer ended the product, you did, or [nobody paid](late-bills.md#the-end). They stay until you remove them, or turn on **Remove them after some time**. It begins with 30 days after the end. For projects whose product has ended before, the days count from today.
 
 1. **A week before**, the owners get an email with the day, and where they can download their data.
 2. **On the day**, Innkeeper makes a last backup, and removes the project once that worked. You can [bring it back](backups.md#removing-a-project) for 30 days.

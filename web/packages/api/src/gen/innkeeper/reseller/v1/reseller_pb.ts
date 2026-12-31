@@ -920,7 +920,7 @@ export enum ResellerStopKind {
   ENDED = 3,
 
   /**
-   * A bank says that the owner of the card did not pay. It goes on once the staff say so under Sales.
+   * A bank says that the owner of the card did not pay. It goes on once the staff say so.
    *
    * @generated from enum value: RESELLER_STOP_KIND_FRAUD = 4;
    */

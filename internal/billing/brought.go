@@ -75,9 +75,9 @@ func (s *Service) BringWay(ctx context.Context, seller, customer uuid.UUID, b Br
 	case errors.Is(err, pay.ErrGone):
 		return uuid.Nil, WayGone, nil
 	case errors.Is(err, pay.ErrKey):
-		return uuid.Nil, "", errors.Join(connect.NewError(connect.CodeFailedPrecondition, "Stripe does not take its key any more. Connect it again, under Sales, Ways to pay"), s.asked(ctx, p, err))
+		return uuid.Nil, "", errors.Join(connect.NewError(connect.CodeFailedPrecondition, "Stripe does not take its key any more. Connect it again, under Seller and taxes → Ways to pay"), s.asked(ctx, p, err))
 	case errors.Is(err, pay.ErrRight):
-		return uuid.Nil, "", errors.Join(connect.NewError(connect.CodeFailedPrecondition, "the key for Stripe may not read what customers pay with. Give it the rights that stand under Sales, Ways to pay"), s.asked(ctx, p, err))
+		return uuid.Nil, "", errors.Join(connect.NewError(connect.CodeFailedPrecondition, "the key for Stripe may not read what customers pay with. Give it the rights that stand under Seller and taxes → Ways to pay"), s.asked(ctx, p, err))
 	case err != nil:
 		return uuid.Nil, "", err
 	}

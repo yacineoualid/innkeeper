@@ -130,7 +130,7 @@ const (
 	// Its product has ended.
 	SuspensionKind_SUSPENSION_KIND_ENDED SuspensionKind = 3
 	// A bank says that the owner of the card did not pay (ADR-0052). It goes on once the staff say
-	// so under Sales.
+	// so.
 	SuspensionKind_SUSPENSION_KIND_FRAUD SuspensionKind = 4
 	// The program in which it was sold says so (ADR-0065). It goes on once that says so.
 	SuspensionKind_SUSPENSION_KIND_ELSEWHERE SuspensionKind = 5

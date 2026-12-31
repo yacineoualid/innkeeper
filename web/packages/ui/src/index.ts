@@ -49,4 +49,5 @@ export {
   needButton,
   PageHead,
 } from "./Page.tsx";
+export { Sheet } from "./Sheet.tsx";
 export type { BadgeTone, Tone } from "./tone.ts";

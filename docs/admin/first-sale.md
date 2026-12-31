@@ -38,28 +38,28 @@ Afterwards, download the [recovery kit](recovery.md), and keep it somewhere else
 ## 3. A plan and a product
 
 1. **Plans → Start with Small, Medium, Large.** A [plan](plans.md) says what a project may have.
-2. **Sales → Products.** Add one: a name, the plan *Small*, and a price, such as €6.50 each month. It has the tax in it, if you say so. Choose **On sale**. [More on prices](products-and-prices.md#prices).
+2. **Products and plans.** Add one: a name, the plan *Small*, and a price, such as €6.50 each month. It has the tax in it, if you say so. Choose **On sale**. [More on prices](products-and-prices.md#prices).
 
 A second price for a year brings people who stay, and one bill in place of twelve.
 
 ## 4. Who sells
 
-- **Sales → Seller**: your legal name, address, email, telephone number, tax number and bank account. All of it is on your bills.
-- **Sales → Taxes**: how you stand with the tax office. Below, **Try a sale** shows what a customer in another country would pay.
+- **Seller and taxes**: your legal name, address, email, telephone number, tax number and bank account. All of it is on your bills.
+- **Seller and taxes → Taxes**: how you stand with the tax office. Below, **Try a sale** shows what a customer in another country would pay.
 
 ## 5. Your texts
 
-**Sales → Terms.** Publish your terms of service, the privacy notice, and who you are. For *Withdrawal within 14 days*, begin with the EU's model text, which is filled in for you.
+**Seller and taxes → Terms.** Publish your terms of service, the privacy notice, and who you are. For *Withdrawal within 14 days*, begin with the EU's model text, which is filled in for you.
 
 ## 6. Being paid
 
-- **Sales → Ways to pay → Connect Stripe…** The page lists the rights that the key needs. [Step by step](cards.md#connect-your-account).
-- **Sales → Renewals**: have bills come by themselves. An order says that it renews, so the shop needs this.
-- **Sales → Not paid**: have letters go out for bills that are late, and say after how many days a project is suspended. [What happens then](late-bills.md).
+- **Seller and taxes → Ways to pay → Connect Stripe…** The page lists the rights that the key needs. [Step by step](cards.md#connect-your-account).
+- **Bills → Renewals**: have bills come by themselves. An order says that it renews, so the shop needs this.
+- **Bills → Not paid**: have letters go out for bills that are late, and say after how many days a project is suspended. [What happens then](late-bills.md).
 
 ## 7. Open the shop
 
-**Sales → Shop** lists what is still missing, with a link to each. When you look at it for the first time, your server begins to install what new sites need: PHP, MariaDB and WordPress's tool. That takes a minute or two. **Wait until *A server that is ready* is done**, or your first customer waits for it.
+**Orders and shop** lists what is still missing, with a link to each. When you look at it for the first time, your server begins to install what new sites need: PHP, MariaDB and WordPress's tool. That takes a minute or two. **Wait until *A server that is ready* is done**, or your first customer waits for it.
 
 **As long as it is closed, you can order in it yourself**, and nobody else sees it. Do that once, with a card of yours, up to the website. Then take the order back: it shows you how that goes, too.
 
@@ -67,23 +67,23 @@ Then choose **Open the shop**. It is at `https://panel.host.example/store`. Put 
 
 ## 8. The first customer
 
-You get an email. In **Sales → Shop**, the order stands on top. If there is something strange about it, it [waits for you](shop.md#orders-that-wait-for-you). Otherwise the site was there some seconds after the click, and there is nothing for you to do.
+You get an email. In **Orders and shop**, the order stands on top. If there is something strange about it, it [waits for you](shop.md#orders-that-wait-for-you). Otherwise the site was there some seconds after the click, and there is nothing for you to do.
 
-They have a panel of their own, with their website, their bills, and a form to write to you. What they write is under [**Support**](support.md).
+They have a panel of their own, with their website, their bills, and a form to write to you. What they write is under [**Tickets**](support.md).
 
 ## Then, each week
 
 | Where | What |
 |---|---|
-| **Sales → Shop** | Orders that wait. Better each day |
-| **Support** | What your customers ask. Better each day |
-| **Reports** | What is wrong with a page here. Better each day |
-| **Sales → Payments** | Load your bank's file, if anybody pays by transfer |
-| **Sales → Not paid** | Who is late, and whether you say *more time* |
-| **Sales → Numbers** | [How it goes](numbers.md) |
-| **Alerts**, and **Advice** | What is wrong with the server, and what could be better |
+| **Orders and shop** | Orders that wait. Better each day |
+| **Tickets** | What your customers ask. Better each day |
+| **Tickets → Abuse reports** | What is wrong with a page here. Better each day |
+| **Bills → Payments** | Load your bank's file, if anybody pays by transfer |
+| **Bills → Not paid** | Who is late, and whether you say *more time* |
+| **Numbers** | [How it goes](numbers.md) |
+| **Alerts**, and **Security → Advice** | What is wrong with the server, and what could be better |
 
-Each quarter, **Sales → Books** has [the figures for your tax office](bills.md#the-figures), and an archive for your bookkeeper.
+Each quarter, **Numbers → Books** has [the figures for your tax office](bills.md#the-figures), and an archive for your bookkeeper.
 
 ## If something is wrong
 
@@ -91,7 +91,7 @@ Each quarter, **Sales → Books** has [the figures for your tax office](bills.md
 |---|---|
 | The shop cannot be opened | Its list names what is missing, and leads there |
 | "The panel has no address with https yet" | The panel needs [an address](installation.md#the-panels-address) with a certificate |
-| There are no fields for the card | Some program in the browser blocks Stripe, or the key has a problem: **Sales → Ways to pay → Check the key** |
+| There are no fields for the card | Some program in the browser blocks Stripe, or the key has a problem: **Seller and taxes → Ways to pay → Check the key** |
 | An order waits, and nothing seems wrong with it | Its line says why. **Accept** it, and look at [which orders wait](shop.md#orders-that-wait-for-you) |
 | The site does not come | The order's line says how far it is. Most often, no server is ready for sites: see **Servers** |
 | A payment is at Stripe, and not here | Innkeeper asks each minute. **Ask Stripe now**. If it belongs to nobody, it is in a list under **Ways to pay** |

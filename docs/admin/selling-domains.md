@@ -17,7 +17,7 @@ You need an account of your own, with money in it: each domain is paid from that
 | What to turn on there | The access under **API**, on the page of that contact person | The address of your server, among those that may call. OpenSRS takes calls from no others |
 | For trying out | A place of its own at `cp.sandbox.openprovider.nl`, with another account | A place of its own, *Horizon*, with another key |
 
-**Sales → Domains** connects it. Innkeeper signs in at once, and shows whose account it is and how much money is there. If the registrar does not let it in, the page says what to do. The password or key is kept encrypted, and nobody can read it here again.
+**Products and plans → Domains** connects it. Innkeeper signs in at once, and shows whose account it is and how much money is there. If the registrar does not let it in, the page says what to do. The password or key is kept encrypted, and nobody can read it here again.
 
 **Try it out first**, with an account for that: tick **It is an account for trying out**. Nothing that is registered with it is in the world, and it costs nothing.
 
@@ -29,7 +29,7 @@ Owners and staff with the role *Billing* can do all of this, and it is in the [a
 
 ## Endings and their prices
 
-An **ending** is what comes after the name, such as `.com`. Under **Sales → Domains**, add those that your customers will want. Innkeeper asks your registrar about each. If you have an account with both, it takes the one that charges less, and you can change that.
+An **ending** is what comes after the name, such as `.com`. Under **Products and plans → Domains**, add those that your customers will want. Innkeeper asks your registrar about each. If you have an account with both, it takes the one that charges less, and you can change that.
 
 **Not every ending can be sold.** Innkeeper sells those for which it knows all that has to be asked:
 
@@ -94,7 +94,7 @@ Strangers cannot order a domain without hosting. An order with a name that false
 As long as the shop is open, customers find **Order a domain** in their panel, under **What you have**.
 
 1. **They look for a name.** The page says which names are free, with each ending on sale, and what a year costs. Names have letters from a to z, digits, and hyphens between them. Others are written in another way, such as *ue* for *ü*, and the page says so. A name that costs more than others of its ending is not sold.
-2. **They say where it leads**: to a project of theirs and one of its sites, or to name servers with somebody else. The first needs [name servers of your own](domains.md). Without them, **Sales → Domains** says so, and your customers can only choose the second.
+2. **They say where it leads**: to a project of theirs and one of its sites, or to name servers with somebody else. The first needs [name servers of your own](domains.md). Without them, **Products and plans → Domains** says so, and your customers can only choose the second.
 3. **They say whose it is.** Registries want the name, the address, an email address and a telephone number. What is known is filled in already.
 4. **They agree to the registrar's contract with holders**, order, and get a bill like any other. Whoever keeps a card or another way to pay has it paid by itself.
 
@@ -112,7 +112,7 @@ Usually, all of this takes a minute or two:
 
 The customer sees each step on the page of their order, and gets an email at the end. Some registrars write to the holder, who then has to confirm their email address. If they do not, the domain stops working after 15 days. The email says so, and so does your list.
 
-**If somebody else was faster**, the contract is taken back whole, and the money goes back by itself. If it was a transfer, the page **Sales → Renewals** says what you have to send back.
+**If somebody else was faster**, the contract is taken back whole, and the money goes back by itself. If it was a transfer, the page **Bills → Renewals** says what you have to send back.
 
 **If somebody had entered the name here before**, without having it, their entry goes once the domain is registered, and they get an email. If they have mail for it here, or if it is in a project of your own, it cannot be ordered: look at it first.
 
@@ -141,7 +141,7 @@ They can try for 30 days, or leave the domain where it is. Then the order ends, 
 
 ### Domains that wait for you
 
-**Sales → Domains** lists the domains of your customers. Those on their way come first. **Needs you** stands next to one that does not go on without you, and the line below says why. Those who do the billing get an email, too. The usual reasons:
+**Products and plans → Domains** lists the domains of your customers. Those on their way come first. **Needs you** stands next to one that does not go on without you, and the line below says why. Those who do the billing get an email, too. The usual reasons:
 
 | What it says | What to do |
 |---|---|
@@ -183,7 +183,7 @@ If the name is in a project of somebody else, or in one of your own, Innkeeper s
 | 10 | The last day to pay. Those who do the billing get an email with the domains that are not renewed yet, and why |
 | 2 | A domain that nobody has paid is renewed all the same, if that customer owes you nothing else for which the time is over |
 
-**The last line is your choice**, below the list in **Sales → Domains**. It risks the price of one year at the registrar. Without it, a transfer that somebody forgot takes their site and all their mail down. The bill stays open, and becomes a [late one](late-bills.md) like others.
+**The last line is your choice**, below the list in **Products and plans → Domains**. It risks the price of one year at the registrar. Without it, a transfer that somebody forgot takes their site and all their mail down. The bill stays open, and becomes a [late one](late-bills.md) like others.
 
 If somebody owes you more, you decide: **Renew it now…** next to the domain has it renewed at once, whoever pays. Nobody can take that back at the registrar, so it is offered in the last two months alone.
 

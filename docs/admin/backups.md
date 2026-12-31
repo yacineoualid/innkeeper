@@ -238,7 +238,7 @@ If you suspended the project yourself, they cannot. There may be something in it
 
 ## Removing a project
 
-A project is removed in the Admin console, under **Hosting accounts** (Owner, System administrator). If there is a place for backups, it asks how:
+A project is removed in the Admin console, under **Projects → Hosting accounts** (Owner, System administrator). If there is a place for backups, it asks how:
 
 | | What happens |
 |---|---|

@@ -13,6 +13,7 @@ import {
   MenuRadioItem,
   MenuSeparator,
 } from "./Menu.tsx";
+import { Sheet } from "./Sheet.tsx";
 
 const meta = {
   title: "Components/Dialog and menu",
@@ -105,6 +106,24 @@ export const SwitcherMenu: Story = {
           </MenuRadioItem>
         </MenuRadioGroup>
       </Menu>
+    );
+  },
+};
+
+/** For a phone: what has no room on the page comes up from below. */
+export const OpenSheet: Story = {
+  render: function Render() {
+    const [open, setOpen] = useState(true);
+    return (
+      <Sheet title="More" open={open} onOpenChange={setOpen} trigger={<Button>More</Button>}>
+        <ul className="px-3 pb-2">
+          {["Domains", "Files and access", "Backups", "Security"].map((name) => (
+            <li key={name} className="py-2.5 text-sm font-medium">
+              {name}
+            </li>
+          ))}
+        </ul>
+      </Sheet>
     );
   },
 };

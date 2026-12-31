@@ -22,7 +22,7 @@ Removing an account also asks for your passkey, if you have not used it in the l
 
 ## Create an account
 
-1. In the Admin console, open **Hosting accounts**.
+1. In the Admin console, open **Projects → Hosting accounts**.
 2. Under **Create an account**, enter a **Name**. It becomes the Linux user name, so it must be 3 to 16 lowercase letters and digits, starting with a letter. Names that system users and services use, such as `root`, `admin`, `www`, `mail` or `mysql`, are refused. The name cannot be changed later.
 3. Choose a **Server**, or leave **Let Innkeeper choose**. Innkeeper then picks an online web server first, then the one with the fewest accounts, then the one that joined first.
 4. Set the **Limits**, or keep the defaults:
@@ -108,11 +108,11 @@ The account shows **Removing** until its server confirms, then leaves the list. 
 
 The **Customer panel** (`/panel`) shows the same accounts as **projects**: on a personal server, each project is a hosting account, so its sites and apps are isolated and limited like the account. Anyone whose role can see hosting accounts sees the projects; those who can manage them can create one there, by its name alone. It gets the [default limits](#create-an-account), which are the whole server on a personal server, or the [plan](plans.md) that they choose.
 
-Each project's page has seven sections. Each has an address of its own, so you can bookmark it or send it to a colleague, and the links in Innkeeper's emails lead to the right one:
+Each project has nine sections. Customers have them in [their menu](the-menu.md#for-your-customers), and you above the project's page. Each has an address of its own, so you can bookmark it or send it to a colleague, and the links in Innkeeper's emails lead to the right one:
 
 | Section | What is there |
 |---|---|
-| **Overview** | The sites with their addresses, what the project uses, and its server, user, home directory and limits |
+| **Overview**, or **Home** for customers | The sites with their addresses, what the project uses, and its server, user, home directory and limits |
 | **Sites** | [Sites](#sites), their domains and logs, [WordPress](wordpress.md), and the [requests](monitoring.md#the-sites-of-a-project) they get |
 | **Domains** | The [DNS of your domains](domains.md), if it is here |
 | **Email** | [Mailboxes and addresses](mail.md) under your domains |
@@ -120,6 +120,7 @@ Each project's page has seven sections. Each has an address of its own, so you c
 | **Databases** | [Databases, their users](databases.md), phpMyAdmin and Adminer |
 | **Files and access** | [Files, the terminal, and SSH keys](ssh-and-files.md) |
 | **Backups** | [Backups](backups.md), and what was put back |
+| **Security** | [Advice](advice.md) about the project, and [harmful files](harmful-files.md) |
 
 What needs attention, such as a site that does not work, shows above all of them. An upload, an open terminal or a half-filled form goes on while you look at another section of the same project. Changing limits and removing a project stay in the Admin console for now.
 

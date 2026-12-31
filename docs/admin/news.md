@@ -1,6 +1,6 @@
 # News
 
-Something that many should know, such as a new version of PHP, a holiday, or an hour in which a server is away ([ADR-0055](../adr/0055-answers-before-the-question.md)). It is under **Help and news** in the console, beside the [help pages](help-pages.md). For what does not work, and for work that you plan, there is the [status page](status-page.md).
+Something that many should know, such as a new version of PHP, a holiday, or an hour in which a server is away ([ADR-0055](../adr/0055-answers-before-the-question.md)). It is under **Help pages and news → News** in the console, beside the [help pages](help-pages.md). For what does not work, and for work that you plan, there is the [status page](status-page.md).
 
 ## Write it
 

@@ -71,7 +71,7 @@ func (s *Service) AskOldCards(ctx context.Context, req *oldbillingv1.AskOldCards
 			return connect.NewError(connect.CodeFailedPrecondition, "nobody is here yet whose card could come along")
 		}
 		if _, err := q.GetPaymentService(ctx, seller.ID); store.IsNotFound(err) {
-			return connect.NewError(connect.CodeFailedPrecondition, "connect Stripe first, under Sales, Ways to pay: with the account that "+itsName+" uses")
+			return connect.NewError(connect.CodeFailedPrecondition, "connect Stripe first, under Seller and taxes → Ways to pay: with the account that "+itsName+" uses")
 		} else if err != nil {
 			return err
 		}

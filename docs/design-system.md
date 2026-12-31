@@ -35,7 +35,7 @@ import { Button, Card, Field, Notice } from "@innkeeper/ui";
 | Feedback | `Notice`, `Badge`, `Spinner`, `Skeleton`, `SkeletonText`, `EmptyState` | A danger notice is announced at once; the others are announced politely. With a title, a notice shows an icon. A badge is a word for how something is. |
 | Pages | `PageHead`, `NeedsYou`, `BigNumber`, `Door` | `PageHead` says what a page is about, and has its one or two buttons. `NeedsYou` lists what waits for a person, each with the button that settles it. `BigNumber` is one number with its story. `Door` stands beside the name of a customer, a project or a firm. |
 | Layout | `Card`, `Meter` | A card is a page section with a title, an optional description and actions. A meter shows use against an allowance and turns yellow, then red, near the limit. |
-| Overlays | `Dialog`, `DialogClose`, `Menu` and its items | A dialog keeps focus inside, closes with Escape and returns focus. A menu opens from a button and moves with the arrow keys. |
+| Overlays | `Dialog`, `DialogClose`, `Sheet`, `Menu` and its items | A dialog keeps focus inside, closes with Escape and returns focus. A sheet is a dialog that comes up from the bottom of a phone. A menu opens from a button and moves with the arrow keys. |
 
 Components that need the router, the API or the session stay in the app (`web/app/src/components`).
 

@@ -1,6 +1,6 @@
 # When somebody does not pay
 
-Most people who do not pay on time have forgotten it, or their card has expired. Innkeeper writes to them, tries a card again, suspends what was not paid for, and in the end ends it, once you turn that on. The page is **Sales → Not paid**. The design is in [ADR-0050](../adr/0050-when-somebody-does-not-pay.md).
+Most people who do not pay on time have forgotten it, or their card has expired. Innkeeper writes to them, tries a card again, suspends what was not paid for, and in the end ends it, once you turn that on. The page is **Bills → Not paid**. The design is in [ADR-0050](../adr/0050-when-somebody-does-not-pay.md).
 
 You need the role owner or billing on the [staff](staff-and-roles.md) to change something here.
 
@@ -23,7 +23,7 @@ It needs an [email relay](setup-and-settings.md#email-relay), and an address: th
 
 - Each has the bill as a PDF, the link for paying, and your bank account. They come in English or German, as the customer's bills do, from nine in the morning.
 - **Each counts from the one before it.** If your relay was off for a week, the letters come a week later, and not all at once.
-- **Answers come to you**, at the address under *Sales → Seller*.
+- **Answers come to you**, at the address under *Seller and taxes*.
 - **If a bill is for no project**, such as for an hour of work, or about a small sum, you get an email a week after the last letter. Nothing more happens by itself. You can [give the bill up](bills.md#payments).
 
 These do not count as late: money that is on its way, and payments that the customer has their bank look at.
@@ -48,10 +48,10 @@ It is time to suspend, and Innkeeper waits all the same:
 | Why | What to do |
 |---|---|
 | **Your books may be behind the bank.** They must know the transfers until three days ago at least | [Load the bank's file](bills.md#load-the-banks-file), or enter what came and choose **All transfers until today are booked** |
-| **A transfer of just that sum came**, and nobody has said whose it is | Say so under *Sales → Payments* |
-| **Stripe has not answered for a day**, or Innkeeper was put back from a backup and still asks | Look at *Sales → Ways to pay* |
+| **A transfer of just that sum came**, and nobody has said whose it is | Say so under *Bills → Payments* |
+| **Stripe has not answered for a day**, or Innkeeper was put back from a backup and still asks | Look at *Seller and taxes → Ways to pay* |
 
-You get an email about it, once a week at most. If customers cannot pay you by transfer, because there is no bank account under *Sales → Seller*, the first one does not hold.
+You get an email about it, once a week at most. If customers cannot pay you by transfer, because there is no bank account under *Seller and taxes*, the first one does not hold.
 
 ### It goes on with the payment
 
