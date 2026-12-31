@@ -48,7 +48,7 @@ Read in the provider's terms how long it keeps what it gets, and whether it lear
 
 ## Read what was sent
 
-The page **Audit log** has all questions of the last 90 days: who asked, what it cost, and with **Read all of it** every word that went out and came back. Auditors can read that, too, but for what was about a ticket.
+The page **Settings → Audit log** has all questions of the last 90 days: who asked, what it cost, and with **Read all of it** every word that went out and came back. Auditors can read that, too, but for what was about a ticket.
 
 ## Advice in order
 

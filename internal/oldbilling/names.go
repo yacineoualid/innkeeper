@@ -124,7 +124,7 @@ func (s *Service) carryDomain(ctx context.Context, w db.OldDomainsWaitingRow) er
 			return err
 		}
 		if _, err := q.LockOldBilling(ctx, w.SellerID); store.IsNotFound(err) {
-			return connect.NewError(connect.CodeFailedPrecondition, "what was read of "+itsName+" is gone: give them the domain yourself, under Sales, Domains")
+			return connect.NewError(connect.CodeFailedPrecondition, "what was read of "+itsName+" is gone: give them the domain yourself, under Products and plans → Domains")
 		} else if err != nil {
 			return err
 		}
@@ -135,7 +135,7 @@ func (s *Service) carryDomain(ctx context.Context, w db.OldDomainsWaitingRow) er
 			return err
 		}
 		if m.row.AskedBy == nil {
-			return connect.NewError(connect.CodeFailedPrecondition, "whoever asked for this is gone: give them the domain yourself, under Sales, Domains")
+			return connect.NewError(connect.CodeFailedPrecondition, "whoever asked for this is gone: give them the domain yourself, under Products and plans → Domains")
 		}
 		m.by.User = *m.row.AskedBy
 		contract, err := q.ContractOfDomain(ctx, db.ContractOfDomainParams{Name: w.Name, CustomerID: *m.row.CustomerID})
@@ -195,7 +195,7 @@ func (m *mover) lookAt(ctx context.Context, w db.OldDomainsWaitingRow) error {
 		return err
 	}
 	if len(r.Clients) == 0 {
-		return connect.NewError(connect.CodeFailedPrecondition, "the database that was read last does not have it any more: give it to them yourself, under Sales, Domains")
+		return connect.NewError(connect.CodeFailedPrecondition, "the database that was read last does not have it any more: give it to them yourself, under Products and plans → Domains")
 	}
 	c := r.Clients[0]
 	m.c, m.kinds = &Client{Number: c.Number, Currency: c.Currency}, map[string]*Kind{}
@@ -214,5 +214,5 @@ func (m *mover) lookAt(ctx context.Context, w db.OldDomainsWaitingRow) error {
 		}
 		return nil
 	}
-	return connect.NewError(connect.CodeFailedPrecondition, "the database that was read last does not have it any more: give it to them yourself, under Sales, Domains")
+	return connect.NewError(connect.CodeFailedPrecondition, "the database that was read last does not have it any more: give it to them yourself, under Products and plans → Domains")
 }

@@ -26,7 +26,7 @@ const (
 	periodOnce, periodYear = "once", "year"
 )
 
-var errEnding = connect.NewError(connect.CodeFailedPrecondition, "domains and their prices are under Sales, Domains, and not among the products")
+var errEnding = connect.NewError(connect.CodeFailedPrecondition, "domains and their prices are under Products and plans → Domains, and not among the products")
 
 // NewEnding makes the product of an ending for a seller. It is not on sale yet.
 func NewEnding(ctx context.Context, q *db.Queries, seller uuid.UUID, ending string, now time.Time) (db.Product, error) {

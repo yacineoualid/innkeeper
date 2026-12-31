@@ -12,7 +12,7 @@ You need the role owner or system administrator on the [staff](staff-and-roles.m
 
 ## Suspend it
 
-1. In the console, open **Hosting accounts**, and choose **Suspend** beside the project. Or open the project in the panel; the button is at the end of its **Overview**.
+1. In the console, open **Projects → Hosting accounts**, and choose **Suspend** beside the project. Or open the project in the panel; the button is at the end of its **Overview**.
 2. Choose **what is wrong**, and say **why**. Its people read this on the project's page, so say what they should do. If it is against the law or your terms, the form [asks for more](reports.md#say-why), as the law in the EU wants, and the owners always get a letter with it.
 3. Otherwise, leave **Write to the customer's owners** on, and they get an email with it. They get it whichever emails they chose. This needs an [email relay](setup-and-settings.md#email-relay).
 
@@ -51,11 +51,11 @@ To let nobody else in while you do the last step, [close the site to visitors](e
 
 **A project can be suspended for several reasons side by side**: what you wrote, a [warning of a bank](cards.md#if-a-bank-warns-you), a bill that is not paid, and a product that has ended. It goes on once none is left.
 
-Choose **Let it go on**, in the same places. That takes away what you wrote, and that the product has ended. A bill that is not paid stays: [the payment](late-bills.md#it-goes-on-with-the-payment) ends that by itself, or more time that you give. A warning of a bank you decide under *Sales → Ways to pay*. All that ran before runs again within a minute, and the mail that came meanwhile is there. The owners get an email about this too.
+Choose **Let it go on**, in the same places. That takes away what you wrote, and that the product has ended. A bill that is not paid stays: [the payment](late-bills.md#it-goes-on-with-the-payment) ends that by itself, or more time that you give. A warning of a bank you decide under *Seller and taxes → Ways to pay*. All that ran before runs again within a minute, and the mail that came meanwhile is there. The owners get an email about this too.
 
 ## Several at once
 
-The list under **Hosting accounts** has a search, by name, customer or plan. It can show only the projects that are **suspended**, **at their limits** or **not in order**.
+The list under **Projects → Hosting accounts** has a search, by name, customer or plan. It can show only the projects that are **suspended**, **at their limits** or **not in order**.
 
 Choose some, or all that are shown, and suspend them, let them go on, or give them a plan. If it does not work for one, the others are done, and the page says which one and why.
 

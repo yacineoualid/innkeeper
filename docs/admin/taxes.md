@@ -1,6 +1,6 @@
 # Taxes
 
-How much tax there is on a sale, whose it is, and what a customer pays. It is under **Sales → Taxes** in the console, once you said under **Sales → Seller** who sells.
+How much tax there is on a sale, whose it is, and what a customer pays. It is under **Seller and taxes → Taxes** in the console, once you said under **Seller and taxes** who sells.
 
 **Innkeeper is no tax adviser.** It knows the usual rules for hosts in Europe and does the arithmetic. Whether a rule holds for you, somebody has to say who knows your business. The page has a form to [try a sale](#try-a-sale), so that you can go through your cases with them.
 
@@ -70,7 +70,7 @@ If your account at Stripe is [connected](cards.md), Stripe can say what the tax 
 
 1. **At Stripe**, under [Tax](https://dashboard.stripe.com/tax/registrations), enter the address of your firm, and the states in which you are registered. Stripe tells you when your sales in a state come near its limit.
 2. **Give the key the two rights** for it: *Tax Calculations, Transactions* (Write), and *Tax Settings, Registrations* (Read).
-3. **In Innkeeper**, under *Sales → Taxes → Buyers in the USA*, choose *Have Stripe say the taxes*.
+3. **In Innkeeper**, under *Seller and taxes → Taxes → Buyers in the USA*, choose *Have Stripe say the taxes*.
 
 From then on, Innkeeper asks Stripe for each bill to a buyer in the USA, and tells it of the bill and of each credit note afterwards. So the reports there are complete, whichever way your customers pay. Stripe [takes about half a dollar](https://stripe.com/tax/pricing) for each bill in a state where you are registered.
 

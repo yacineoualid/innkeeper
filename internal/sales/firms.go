@@ -30,7 +30,7 @@ var (
 	errFirstBrand   = connect.NewError(connect.CodeFailedPrecondition, "at the first brand, which is this installation itself, the first firm sells: add another brand for the other one")
 	errTheirBrand   = connect.NewError(connect.CodeFailedPrecondition, "that is the brand of a reseller")
 	errManyFirms    = connect.NewError(connect.CodeResourceExhausted, "50 firms sell here already")
-	errFirstUnsaid  = connect.NewError(connect.CodeFailedPrecondition, "say first who sells here now, under Sales, Seller")
+	errFirstUnsaid  = connect.NewError(connect.CodeFailedPrecondition, "say first who sells here now, under Seller and taxes")
 	errSameFirmName = connect.NewError(connect.CodeAlreadyExists, "another firm that sells here has this name")
 	errNoReseller   = connect.NewError(connect.CodeNotFound, "no reseller has this ID")
 	errNoOwnBrand   = connect.NewError(connect.CodeFailedPrecondition, "you need a name of your own first, under Name and look: your customers buy from you, and not from your host")

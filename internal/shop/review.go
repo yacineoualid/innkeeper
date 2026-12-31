@@ -43,7 +43,7 @@ const (
 
 var (
 	errDecided = connect.NewError(connect.CodeFailedPrecondition, "this order does not wait any more: look at the list again")
-	errHeld    = connect.NewError(connect.CodeFailedPrecondition, "bills wait since Innkeeper was put back from a backup. Turn them on again first, under Sales → Renewals")
+	errHeld    = connect.NewError(connect.CodeFailedPrecondition, "bills wait since Innkeeper was put back from a backup. Turn them on again first, under Bills → Renewals")
 )
 
 // goOn accepts an order that is paid, or has it wait for the staff if something about it is

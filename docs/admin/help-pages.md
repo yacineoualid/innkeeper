@@ -6,7 +6,7 @@ What is new, and not a question, is [news](news.md). What does not work stands o
 
 ## Begin with those that Innkeeper brings
 
-**Help and news** in the console has **Pages that Innkeeper brings…**. There are twelve, each in English and German, about what is the same with every host:
+**Help pages and news** in the console has **Pages that Innkeeper brings…**. There are twelve, each in English and German, about what is the same with every host:
 
 | | |
 |---|---|

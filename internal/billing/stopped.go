@@ -206,9 +206,9 @@ func (s *Service) tellBlocked(ctx context.Context, seller db.Seller, set setting
 		wait billingv1.LateWait
 		why  string
 	}{
-		{billingv1.LateWait_LATE_WAIT_OLD_BOOKS, "The books do not know what came to your bank in the last days. Load a file from the bank under Sales, Payments, or say under Sales, Not paid that all transfers are booked."},
-		{billingv1.LateWait_LATE_WAIT_NO_ANSWER, "Stripe has not answered for a day. Look at the connection under Sales, Ways to pay."},
-		{billingv1.LateWait_LATE_WAIT_TRANSFER, "A transfer of exactly that sum came, and nobody has said yet whose it is. Do so under Sales, Payments."},
+		{billingv1.LateWait_LATE_WAIT_OLD_BOOKS, "The books do not know what came to your bank in the last days. Load a file from the bank under Bills → Payments, or say under Bills → Not paid that all transfers are booked."},
+		{billingv1.LateWait_LATE_WAIT_NO_ANSWER, "Stripe has not answered for a day. Look at the connection under Seller and taxes → Ways to pay."},
+		{billingv1.LateWait_LATE_WAIT_TRANSFER, "A transfer of exactly that sum came, and nobody has said yet whose it is. Do so under Bills → Payments."},
 	} {
 		if n := blocked[w.wait]; n == 1 {
 			b.WriteString("- One bill: " + w.why + "\n")

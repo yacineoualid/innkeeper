@@ -646,7 +646,7 @@ func (s *Service) SetLook(ctx context.Context, req *brandv1.SetLookRequest) (*br
 func (s *Service) OpenShop(ctx context.Context, req *brandv1.OpenShopRequest) (*brandv1.OpenShopResponse, error) {
 	b, err := s.restyle(ctx, req.GetId(), func(q *db.Queries, b db.Brand) (map[string]string, error) {
 		if b.ID == First {
-			return nil, connect.NewError(connect.CodeInvalidArgument, "the shop itself is opened under Sales")
+			return nil, connect.NewError(connect.CodeInvalidArgument, "the shop itself is opened under Orders and shop")
 		}
 		if b.ResellerID != nil {
 			return nil, connect.NewError(connect.CodeFailedPrecondition, "a reseller sells to their customers themselves: there is no shop of yours at their address")

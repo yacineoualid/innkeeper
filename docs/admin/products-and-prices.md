@@ -1,6 +1,6 @@
 # Products and prices
 
-What you sell, at which prices, on which terms, and as whom. It is under **Sales** in the console, for a commercial hosting service. If you have customers already and want to begin, press [**Sell from this server**](setup-and-settings.md#sell-from-this-server) in the settings.
+What you sell, at which prices, on which terms, and as whom. It is under *Money* in the console: **Products and plans**, and **Seller and taxes**, for a commercial hosting service. If you have customers already and want to begin, press [**Sell from this server**](setup-and-settings.md#sell-from-this-server) in the settings.
 
 [Bills](bills.md) are written from what you enter here, and [come by themselves](renewals.md) if you want. You give customers what they have, or they order for themselves in [the shop](shop.md).
 
@@ -8,7 +8,7 @@ Owners and staff with the role *Billing* can change all of it. Auditors can read
 
 ## Who sells
 
-**Sales → Seller** has what your invoices will say about you. It begins with what the setup asked. The setup has your address as one text, so put the postcode and the city into their own fields, look through the rest, and save it.
+**Seller and taxes** has what your invoices will say about you. It begins with what the setup asked. The setup has your address as one text, so put the postcode and the city into their own fields, look through the rest, and save it.
 
 | Field | What to enter |
 |---|---|
@@ -44,7 +44,7 @@ A plan with which something is sold cannot be removed.
 
 ### In German and English
 
-A product can have a name and a description in the other language, too: **In German, too** in its form. Customers read theirs in the panel, on bills, in emails and in the shop. Which one that is stands in their [billing details](taxes.md#who-a-customer-is). Whoever chose nothing reads your usual one, which you set under **Sales → Bills**.
+A product can have a name and a description in the other language, too: **In German, too** in its form. Customers read theirs in the panel, on bills, in emails and in the shop. Which one that is stands in their [billing details](taxes.md#who-a-customer-is). Whoever chose nothing reads your usual one, which you set under **Bills**.
 
 What is there in one language only is shown in that one. Bills that are written already stay as they are.
 
@@ -84,7 +84,7 @@ What somebody had stays in the list, and a product that anybody has or had canno
 
 ## Vouchers
 
-Codes with which somebody pays less. They are under **Sales → Vouchers** ([ADR-0051](../adr/0051-the-shop.md)). People enter one in [the shop](shop.md), and you do when you give a customer a product.
+Codes with which somebody pays less. They are under **Products and plans → Vouchers** ([ADR-0051](../adr/0051-the-shop.md)). People enter one in [the shop](shop.md), and you do when you give a customer a product.
 
 | It takes off | For how long |
 |---|---|
@@ -102,7 +102,7 @@ Codes with which somebody pays less. They are under **Sales → Vouchers** ([ADR
 
 ## Your terms
 
-**Sales → Terms** has your own texts, such as the terms of service or the privacy notice. Innkeeper brings none but [one of the law](#withdrawal-within-14-days): they have to fit your business, and a text that is wrong for your country is worse than none.
+**Seller and taxes → Terms** has your own texts, such as the terms of service or the privacy notice. Innkeeper brings none but [one of the law](#withdrawal-within-14-days): they have to fit your business, and a text that is wrong for your country is worse than none.
 
 **Add a text** takes plain text. A line that begins with `#` is a heading, one with `-` an item of a list, and words between `**` are bold. Links stay text, with their address.
 

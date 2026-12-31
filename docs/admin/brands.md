@@ -2,7 +2,7 @@
 
 You have bought another host and keep its name. Or you sell under two names, one for shops and one for schools. Then one Innkeeper can look like several ([ADR-0067](../adr/0067-several-names.md)). Each brand has a name, a look and an address of its own, and its customers find nothing of the others.
 
-**Brands** in the console, under **Customers**, is for owners and administrators.
+**Settings → Brands** in the console is for owners and administrators.
 
 **The first brand is there already.** It is this installation itself, at the address that you sign in at. If you need only one, you can still give it a colour and a logo here. Nothing else changes, and nothing asks you for more.
 

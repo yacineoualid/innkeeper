@@ -1,6 +1,6 @@
 # Advice
 
-Innkeeper knows a lot that nobody looks at: a site on a PHP that gets no more fixes, SSH that lets anybody guess passwords, a server that waits for a restart. The page **Advice** in the console says what is not right, why that matters, and what to do. Each project has its own list on its page **Security**, which its people see too. The design is in [ADR-0041](../adr/0041-harmful-files-and-advice.md#advice).
+Innkeeper knows a lot that nobody looks at: a site on a PHP that gets no more fixes, SSH that lets anybody guess passwords, a server that waits for a restart. The page **Security → Advice** in the console says what is not right, why that matters, and what to do. Each project has its own list on its page **Security**, which its people see too. The design is in [ADR-0041](../adr/0041-harmful-files-and-advice.md#advice).
 
 It is not the same as an [alert](monitoring.md#alerts). An alert says that something broke. Advice says what may break.
 

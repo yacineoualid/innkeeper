@@ -30,7 +30,7 @@ var (
 	errNoDomain   = connect.NewError(connect.CodeNotFound, "no domain has this ID")
 	errNotWaiting = connect.NewError(connect.CodeFailedPrecondition, "there is nothing to do for this domain now")
 	errIsThere    = connect.NewError(connect.CodeFailedPrecondition, "this domain is registered, or on its way at the registry, so its order cannot be given up")
-	errOldBooks   = connect.NewError(connect.CodeFailedPrecondition, "this was put back from a backup, and domains wait until somebody has looked at the numbers of the bills, under Sales, Bills")
+	errOldBooks   = connect.NewError(connect.CodeFailedPrecondition, "this was put back from a backup, and domains wait until somebody has looked at the numbers of the bills, under Bills")
 
 	domainStates = map[string]domainv1.SoldDomainState{
 		stateOrdered: domainv1.SoldDomainState_SOLD_DOMAIN_STATE_ORDERED, stateAsked: domainv1.SoldDomainState_SOLD_DOMAIN_STATE_ASKED, stateActive: domainv1.SoldDomainState_SOLD_DOMAIN_STATE_ACTIVE,

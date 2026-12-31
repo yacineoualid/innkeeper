@@ -58,6 +58,7 @@ Hosts who sell with it, and what they find. That makes it a beta. Then hosts who
 | [What "alpha" means](docs/alpha.md), and what a beta will | What you can count on, what may change, what is missing, and how to update |
 | [Installation](docs/admin/installation.md) | The installer: getting and checking it, the panel's address, other servers, answers in a file and upgrades |
 | [Setup and Settings](docs/admin/setup-and-settings.md) | The setup questions, profiles, the Settings page and emails |
+| [The menu](docs/admin/the-menu.md) | What is where, for you and for your customers |
 | [First administrator](docs/admin/first-administrator.md) | Creating the first administrator and signing in with a passkey |
 | [Customers](docs/admin/customers.md) | Customers, their people and guests: who sees and changes what, invitations, emails, and what is missing |
 | [Brands](docs/admin/brands.md) | Your colour and logo, and several names on one server, each with an address, emails, name servers and a shop of its own |

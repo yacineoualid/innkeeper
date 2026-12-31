@@ -200,7 +200,7 @@ func (s *Service) appliedItems(a *setupv1.SetupAnswers, server *db.Node, roles s
 	if commercial(a) {
 		items = append(items, &setupv1.AppliedItem{
 			Title:  "Business details",
-			Detail: "Look through them under Sales, Seller: your invoices will have them.",
+			Detail: "Look through them under Seller and taxes: your invoices will have them.",
 		})
 	}
 	if a.GetAi().GetProvider() == setupv1.AiProvider_AI_PROVIDER_NONE {

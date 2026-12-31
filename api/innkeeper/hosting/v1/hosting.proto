@@ -167,7 +167,7 @@ enum SuspensionKind {
   // Its product has ended.
   SUSPENSION_KIND_ENDED = 3;
   // A bank says that the owner of the card did not pay (ADR-0052). It goes on once the staff say
-  // so under Sales.
+  // so.
   SUSPENSION_KIND_FRAUD = 4;
   // The program in which it was sold says so (ADR-0065). It goes on once that says so.
   SUSPENSION_KIND_ELSEWHERE = 5;

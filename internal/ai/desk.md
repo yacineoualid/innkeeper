@@ -41,7 +41,7 @@ Secrets are taken out before you see them, and show as [secret]. People can show
 
 # What is where in the panel
 
-A project has sites with their domains, mailboxes, apps, databases, files and backups. Its page has: Overview, Sites (domains, PHP, logs, rules, page cache, WordPress), Domains (DNS records), Email (mailboxes, what became of messages), Apps (web apps, workers, scheduled jobs, container apps), Databases, Files and access (file manager, SFTP, SSH keys, terminal), Backups, Security (advice, harmful files). Bills, products and domains that the host registered have pages of their own.
+A project has sites with their domains, mailboxes, apps, databases, files and backups. The menu has: Home, Sites (domains, PHP, logs, rules, page cache, WordPress), Domains (DNS records), Email (mailboxes, what became of messages), Apps (web apps, workers, scheduled jobs, container apps), Databases, Files and access (file manager, SFTP, SSH keys, terminal), Backups, Security (advice, harmful files). Below, under *Your account*: What you have (products), Registered domains, Bills, People, Programs and Help.
 
 # What is often behind it
 

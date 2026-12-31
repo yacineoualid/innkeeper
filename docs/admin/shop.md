@@ -14,7 +14,7 @@ Everybody on the Internet can order then, and some of them want nothing good. In
 
 ## What it needs
 
-**Sales → Shop** lists what has to be there, and what of it is missing, with a link to where you see to it. As long as something is missing that nobody can do without, it cannot be opened.
+**Orders and shop** lists what has to be there, and what of it is missing, with a link to where you see to it. As long as something is missing that nobody can do without, it cannot be opened.
 
 | | What |
 |---|---|
@@ -123,11 +123,11 @@ Consumers in the EU, its neighbours and the UK can withdraw from an order within
 
 **A [domain](selling-domains.md#ending-a-domain-and-withdrawing-from-one) that was ordered with it** is a contract of its own, and goes on, unless they named the number of the order on the page `/withdraw`. If they withdraw from it, it goes back to its registry a day later.
 
-**The days until they withdraw** are paid only if they asked you to begin at once. The shop has them tick that. If you want to give all of it back, turn on **Whoever withdraws within 14 days gets all of it back**, under **Sales → Renewals**.
+**The days until they withdraw** are paid only if they asked you to begin at once. The shop has them tick that. If you want to give all of it back, turn on **Whoever withdraws within 14 days gets all of it back**, under **Bills → Renewals**.
 
 **Why a day later?** Whoever knows an address and a name must not be able to take a site down. So the owners get an email at once, and can say **That was not us** in the panel. Then it goes on, and you hear of it. The day on which it came in is the one that counts, so nobody pays more because of it.
 
-**What needs you** is under **Sales → Renewals**, as **Withdrawals that need you**, and in an email:
+**What needs you** is under **Bills → Renewals**, as **Withdrawals that need you**, and in an email:
 
 - **It is not clear what they mean**, or Innkeeper finds nothing from which they could withdraw. If it is a customer's, choose **Carry it out…** and what they mean. It is worked out as of the day on which it came in, however late you read it. If nothing fits, answer them. A firm or somebody who is too late can still [end it](renewals.md#ending).
 - **They paid by transfer.** Innkeeper cannot send one. Send the sum by the day that it says, which is 14 days after the withdrawal, and write it down with [**Pay credit out…**](bills.md#payments).
@@ -153,7 +153,7 @@ Whoever orders in the shop itself, without signing in, becomes a second customer
 
 ## Orders that wait for you
 
-Some people pay with the card of somebody else, and want to send spam or keep a false page of a bank. So before Innkeeper accepts an order, it looks for something strange about it. If there is nothing, all goes on as described above, in the same seconds. If there is, the order **waits for you**: it is paid, and nothing was made yet. You get an email, and it stands on top of **Sales → Shop**, with what is strange about it.
+Some people pay with the card of somebody else, and want to send spam or keep a false page of a bank. So before Innkeeper accepts an order, it looks for something strange about it. If there is nothing, all goes on as described above, in the same seconds. If there is, the order **waits for you**: it is paid, and nothing was made yet. You get an email, and it stands on top of **Orders and shop**, with what is strange about it.
 
 | One of these is enough | Two of these |
 |---|---|
@@ -194,7 +194,7 @@ A week after you refused an order, what they entered is deleted, here and at Str
 
 ## Orders
 
-**Sales → Shop** lists them, once there are any.
+**Orders and shop** lists them, once there are any.
 
 | It says | What it means |
 |---|---|

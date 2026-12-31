@@ -37,7 +37,7 @@ const (
 	ResellerStopKind_RESELLER_STOP_KIND_UNPAID ResellerStopKind = 2
 	// The product with which they were a reseller has ended, and they still have customers.
 	ResellerStopKind_RESELLER_STOP_KIND_ENDED ResellerStopKind = 3
-	// A bank says that the owner of the card did not pay. It goes on once the staff say so under Sales.
+	// A bank says that the owner of the card did not pay. It goes on once the staff say so.
 	ResellerStopKind_RESELLER_STOP_KIND_FRAUD ResellerStopKind = 4
 )
 

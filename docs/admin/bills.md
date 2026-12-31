@@ -1,6 +1,6 @@
 # Bills and payments
 
-What your customers owe you, what they paid, and the papers for both. Bills are under **Sales → Bills**, and those of one customer on the customer's page.
+What your customers owe you, what they paid, and the papers for both. Bills are under **Bills**, and those of one customer on the customer's page.
 
 You write a bill yourself, as below, or have them come by themselves before each new period: see [Renewals](renewals.md).
 
@@ -75,7 +75,7 @@ A bill is not deleted. **Take it back…** writes a credit note, for all of it o
 
 ### Load the bank's file
 
-Under **Sales → Payments**, so that nobody has to type payments in:
+Under **Bills → Payments**, so that nobody has to type payments in:
 
 1. **Download the statement** of your account from your bank. The format CAMT.053 says the most. It is XML, or an archive (ZIP) of such files. A table (CSV) is fine, too. Stay with one of the two: Innkeeper cannot tell that a payment in one is the same as in the other.
 2. **Load a file…** Of a table, Innkeeper asks what the columns are, and knows it the next time. A file has up to 3 MB, and an archive up to 16 MB in it.
@@ -103,7 +103,7 @@ It is no new bill. Its taxes are on the one that WHMCS wrote, so it is in no lis
 
 ## A customer who goes
 
-Bills stay, as the law wants them for years. A customer who owes something, or has credit, cannot be removed. Once it is settled, they can. Their bills are still under **Sales → Bills**, with the name that they had.
+Bills stay, as the law wants them for years. A customer who owes something, or has credit, cannot be removed. Once it is settled, they can. Their bills are still under **Bills**, with the name that they had.
 
 Keep [Innkeeper's own backup](recovery.md): the bills are in it.
 
@@ -113,7 +113,7 @@ Owners and staff with the role *Billing* write bills and payments. Auditors read
 
 ## The tax office
 
-**Sales → Books** has what your tax office and your bookkeeper want. Innkeeper adds it up. The return itself you send yourself, and **your tax adviser should look at the first ones**.
+**Numbers → Books** has what your tax office and your bookkeeper want. Innkeeper adds it up. The return itself you send yourself, and **your tax adviser should look at the first ones**.
 
 ### The limit of 10,000 euros
 

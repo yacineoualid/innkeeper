@@ -26,7 +26,7 @@ The console's **Finish setup** page asks the rest, one step at a time. Each step
 | Server identity | The public addresses, and who serves [DNS](domains.md): an external provider, or this installation with name servers of its own. A host name and a contact email for certificates are optional. It starts with what the server detected. It also shows [the panel's address](installation.md#the-panels-address), which the installer sets |
 | Email | Optional: the [relay](#email-relay) through which Innkeeper writes to administrators when [something is wrong](monitoring.md#alerts), a [watchdog](monitoring.md#if-innkeeper-itself-is-gone) outside, and checks of outbound port 25 and reverse DNS (see below). Nothing here blocks setup |
 | Backups | Where [backups](backups.md) go: a directory on this server, an S3-compatible bucket, or none for now; and how long they are kept. The server tries the place when you save it. |
-| Business | Only for a commercial service: legal name, address, country, currency, tax number and regime, invoice numbering, storefront domain and brand colour ([Brands](brands.md) has more of the look). After setup, who sells is under [Sales → Seller](products-and-prices.md#who-sells) |
+| Business | Only for a commercial service: legal name, address, country, currency, tax number and regime, invoice numbering, storefront domain and brand colour ([Brands](brands.md) has more of the look). After setup, who sells is under [Seller and taxes](products-and-prices.md#who-sells) |
 | AI | Optional: an AI provider and its key, or an OpenAI-compatible endpoint, such as Ollama, which may need no key. The model and its budget come after setup: see [Ask an AI](assistant.md) |
 
 Keys and secrets (the S3 secret key, the AI key and the relay's password) are stored encrypted and never shown again. The page only says whether one is stored. To replace one, type a new value; to delete a key, choose **Remove the stored key**. The relay's password goes with its user name, and the AI key with its provider: with another one, it has to be entered again.
@@ -54,7 +54,7 @@ Setup can finish before any other server has joined.
 | Commercial single server | Commercial | This server only | Storefront and invoices, support desk, customer logins, resellers |
 | Commercial shared | Commercial | Shared | All of these |
 
-The console hides the sections a profile does not use: **[Customers](customers.md)** and **[Plans](plans.md)** are there for shared and commercial hosting, **Billing** needs the storefront, and **Support** needs the support desk.
+[The menu](the-menu.md) has only what a profile uses: **[Customers](customers.md)** and **[Plans](plans.md)** are there for shared and commercial hosting, what is under *Money* needs the storefront, and **Tickets** the support desk.
 
 ### Let customers in
 
@@ -70,7 +70,7 @@ A personal server becomes a shared one under **Settings → Profile → Let cust
 
 If you have customers already and want to sell to them, press **Settings → Profile → Sell from this server**. The installation becomes a commercial one. What changes:
 
-- The console has [Sales](products-and-prices.md): products with prices, your terms, and who sells. Look through **Sales → Seller** first, as the setup did not ask you for it.
+- The console has [*Money*](products-and-prices.md): products with prices, your terms, and who sells. Look through **Seller and taxes** first, as the setup did not ask you for it.
 - You can give customers products. Those of today stay as they are, with their projects, and nobody pays anything by this.
 
 **Stop selling…** is the way back, while no customer has a product, and as long as you wrote no [bill](bills.md): bills have to be kept for years. Sales is out of sight then. Your products, prices and terms are kept.
@@ -124,7 +124,7 @@ Under **Settings → Email**, or in the setup wizard:
 
 **Send a test email** sends one to your own address, through what is saved. If the relay refuses it, the page shows the relay's own words, which often say what to do.
 
-**Customers get their emails from you**: the name of the sender is the one under **Sales → Seller**, and answers go to the email address there. They know you, and not Innkeeper. The address of the sender is the relay's, so take one of your own domain. What you and your staff get comes from *Innkeeper*, as it does for everybody if you sell nothing.
+**Customers get their emails from you**: the name of the sender is the one under **Seller and taxes**, and answers go to the email address there. They know you, and not Innkeeper. The address of the sender is the relay's, so take one of your own domain. What you and your staff get comes from *Innkeeper*, as it does for everybody if you sell nothing.
 
 **The connection is always encrypted.** On port 465, TLS begins at once. So it does on other ports that end in 465, such as 2465. On every other port the relay must offer STARTTLS. The certificate must be valid for the relay's name and from an authority that this server trusts. For a relay of your own with an authority of your own, add that authority to the server's trust store and restart `innkeeper-core`.
 

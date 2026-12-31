@@ -21,7 +21,7 @@ The audit log is never cleaned: it keeps the record of everything housekeeping d
 
 ## The Jobs page
 
-Open **Jobs** in the Admin console. You need a role that can see jobs:
+Open **Settings → Jobs** in the Admin console. You need a role that can see jobs:
 
 | Role | See jobs | Retry or cancel jobs |
 |---|---|---|

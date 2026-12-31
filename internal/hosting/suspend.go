@@ -52,7 +52,7 @@ func (h handler) ResumeAccount(ctx context.Context, req *hostingv1.ResumeAccount
 }
 
 var errStillUnpaid = connect.NewError(connect.CodeFailedPrecondition,
-	"this project is suspended because a bill is not paid, and goes on by itself with the payment. To let it go on without that, give the customer more time under Sales, Not paid")
+	"this project is suspended because a bill is not paid, and goes on by itself with the payment. To let it go on without that, give the customer more time under Bills → Not paid")
 
 var errStillElsewhere = connect.NewError(connect.CodeFailedPrecondition,
 	"the program in which this project was sold has suspended it: let it go on there. If that cannot be, take the project from the program first, under Programs")
@@ -64,7 +64,7 @@ var errStillHost = connect.NewError(connect.CodeFailedPrecondition,
 	"you have not suspended this project, but your host has: ask them to let it go on")
 
 var errStillWarned = connect.NewError(connect.CodeFailedPrecondition,
-	"this project is suspended because a bank warned that the card was stolen. Decide about that first, under Sales, Ways to pay")
+	"this project is suspended because a bank warned that the card was stolen. Decide about that first, under Seller and taxes → Ways to pay")
 
 // stopOrGoOn suspends a project for a reason that the staff give, or without one takes their
 // reason and that of an ended product away. It reports whether its owners hear of it, and

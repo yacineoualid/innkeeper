@@ -34,7 +34,7 @@ const (
 
 var (
 	errNoRegistrar = connect.NewError(connect.CodeNotFound, "no account with a registrar has this ID, or it was disconnected")
-	errNoSeller    = connect.NewError(connect.CodeFailedPrecondition, "say first who sells here, under Sales, Seller")
+	errNoSeller    = connect.NewError(connect.CodeFailedPrecondition, "say first who sells here, under Seller and taxes")
 	errOther       = connect.NewError(connect.CodeFailedPrecondition, "another account with this registrar is connected. Disconnect it first")
 
 	kinds = map[domainv1.RegistrarKind]string{

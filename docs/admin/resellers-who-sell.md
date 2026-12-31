@@ -75,7 +75,7 @@ The guide [Your first sale](first-sale.md) is written for hosts. Steps 3 to 7 ar
 ### Begin
 
 1. Give yourself [a name, an address and a sender](resellers.md#a-name-of-their-own), under **Name and look**, if you have none.
-2. Under **Sales**, choose **Sell here as …**. That is for an owner of yours, with their passkey.
+2. Under **Sell here**, choose **Sell here as …**. That is for an owner of yours, with their passkey.
 3. Go through the pages: **Seller**, **Taxes**, **Products**, **Terms**, **Ways to pay**, **Renewals**, **Not paid**. A product of the kind *Hosting* has one of your own [plans](plans.md).
 4. Under **Shop**, give new sites **a domain of yours**. Until a customer brings their own domain, their site is at a name below it. At the provider of its DNS, enter the record with the star first, as the domain has to lead here before it is taken. Best is one that you use for nothing else ([why](setup-and-settings.md#addresses-for-new-sites)).
 5. The same page says what your shop still needs. Then open it. It is at your address, with `/store` at the end.
