@@ -218,6 +218,13 @@ func read(files []*zip.File) (parts []part, left []string, err error) {
 	seen, sum := map[string]bool{}, uint64(0)
 	for _, f := range files {
 		name, ok := clean(f)
+		if of := history(name); ok && of != "" {
+			if !seen[of] {
+				seen[of] = true
+				left = append(left, of)
+			}
+			continue
+		}
 		switch {
 		case !ok:
 			left = append(left, f.Name)
@@ -292,6 +299,19 @@ func clutter(name string) bool {
 		return true
 	}
 	return false
+}
+
+// history is the folder, if a name is of one, in which a program keeps all that ever was in a project: whoever could
+// open that on a website would have its source, and each password that was ever in it.
+func history(name string) string {
+	for at := 0; at < len(name); {
+		part, _, _ := strings.Cut(name[at:], "/")
+		if end := at + len(part); part == ".git" || part == ".hg" || part == ".svn" {
+			return name[:end]
+		}
+		at += len(part) + 1
+	}
+	return ""
 }
 
 // firstPages are the names of what a web server answers with for a folder.
