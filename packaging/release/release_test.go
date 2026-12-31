@@ -264,7 +264,9 @@ func TestAssemble(t *testing.T) {
 	for _, e := range entries {
 		got = append(got, e.Name())
 	}
-	want := append(packages("0.2.0~rc.1", "0.2.0~rc.1"),
+	// As they are called on GitHub, which has no "~" in names. v0.1.0-rc.1 could not be installed, as
+	// SHA256SUMS had other names than its files.
+	want := append(packages("0.2.0.rc.1", "0.2.0.rc.1"),
 		"ik-0.2.0-rc.1-linux-amd64", "ik-0.2.0-rc.1-linux-arm64", "innkeeper-0.2.0-rc.1.spdx.json", "innkeeper-whmcs-0.2.0-rc.1.zip", "install.sh", "release.json", "setup.example.yaml", "SHA256SUMS")
 	slices.Sort(got)
 	slices.Sort(want)

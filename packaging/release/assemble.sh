@@ -10,6 +10,10 @@
 # setup.example.yaml and the module for WHMCS from the source tree, into OUT_DIR,
 # then writes SHA256SUMS there. It stops if a file is missing, is there twice or
 # has another version. The release workflow signs SHA256SUMS afterwards.
+#
+# The files get the names that they have on GitHub: there, a "~" becomes a "."
+# when a file is uploaded. SHA256SUMS has to say the same, as the installer and
+# the updater fetch what it names.
 
 set -euo pipefail
 export LC_ALL=C
@@ -74,7 +78,14 @@ grep -qF "\"version\": \"$version\"" "$description" || die "release.json is not 
 files+=("$description")
 files+=("$install_dir/install.sh" "$install_dir/setup.example.yaml")
 
-cp -- "${files[@]}" "$out/"
+for file in "${files[@]}"; do
+	name=${file##*/}
+	name=${name//\~/.}
+	# GitHub would change anything else, too.
+	[[ $name =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || die "$name would have another name on GitHub"
+	[[ ! -e $out/$name ]] || die "two files would be $name"
+	cp -- "$file" "$out/$name"
+done
 "$here/whmcs.sh" "$version" "$out"
 cd -- "$out"
 names=(*)
