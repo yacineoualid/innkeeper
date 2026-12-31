@@ -2303,6 +2303,17 @@ type SiteDomain struct {
 	CreatedAt  time.Time
 }
 
+type SiteFace struct {
+	SiteID    uuid.UUID
+	LookedAt  time.Time
+	Page      string
+	Framed    bool
+	Image     string
+	Icon      string
+	Color     string
+	Wordpress bool
+}
+
 type SitePathRoute struct {
 	SiteID           uuid.UUID
 	Prefix           string

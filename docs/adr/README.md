@@ -82,6 +82,7 @@ Each significant technical choice is recorded here as a short ADR, so the reason
 | [0076](0076-what-needs-you.md) | What needs you: one list for each person | Accepted |
 | [0077](0077-page-views.md) | Page views: how often somebody opened a page, and nothing about who | Accepted |
 | [0078](0078-what-happened-lately.md) | What happened lately: the audit log, in the customer's words | Accepted |
+| [0079](0079-pictures-of-sites.md) | Pictures of sites, drawn by the browser, and what a broken site says | Accepted |
 
 ## Process
 

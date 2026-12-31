@@ -124,6 +124,68 @@ func TestSiteChecks(t *testing.T) {
 	}
 }
 
+// How a site can be shown small is read once a day, when its settings have changed, and an hour after it did not work.
+func TestSiteFaces(t *testing.T) {
+	shop := &agentv1.DesiredObject{Id: "shop", Generation: 1, Spec: &agentv1.DesiredObject_Site{Site: &agentv1.SiteSpec{Account: "alice", Php: &agentv1.PhpSpec{}, DocumentRoot: "/home/alice/sites/shop/public", Domains: []*agentv1.SiteDomain{
+		{Name: "shop.test"}, {Name: "www.shop.test", RedirectTo: "shop.test"}, {Name: "shop.preview.test"}, {Name: "*.shop.test"},
+	}}}}
+	c := newSiteChecks(func(kind string) []*agentv1.DesiredObject {
+		if kind == site.Kind {
+			return []*agentv1.DesiredObject{shop}
+		}
+		return nil
+	})
+	c.certificates = func(context.Context) ([]edgeapi.Certificate, error) {
+		return []edgeapi.Certificate{{Host: "shop.test"}}, nil
+	}
+	c.wordpress = func(root string) bool { return root == "/home/alice/sites/shop/public" }
+	problem, looks, broken := "", 0, false
+	c.ask = func(context.Context, string) (string, error) { return problem, nil }
+	c.look = func(_ context.Context, host string, own func(string) bool) (*visit.Face, error) {
+		looks++
+		if host != "shop.test" || !own("shop.test") || !own("shop.preview.test") || own("www.shop.test") || own("*.shop.test") || own("evil.test") {
+			t.Errorf("looked at %s", host)
+		}
+		if broken {
+			return nil, context.DeadlineExceeded
+		}
+		return &visit.Face{Page: "https://shop.test/", Framed: true, Color: "#aabbcc"}, nil
+	}
+	now := time.Date(2026, 12, 24, 10, 0, 0, 0, time.UTC)
+	var last *agentv1.SiteFace
+	pass := func(d time.Duration) int {
+		looks = 0
+		for end := now.Add(d); now.Before(end); {
+			now = now.Add(time.Minute)
+			for _, got := range c.check(t.Context(), now, nil) {
+				if got.GetFace() != nil {
+					last = got.GetFace()
+				}
+			}
+		}
+		return looks
+	}
+	problem = "it answered 500"
+	if n := pass(10 * time.Minute); n != 0 {
+		t.Errorf("looked %d times at one that does not work", n)
+	}
+	problem = ""
+	if n := pass(6 * time.Hour); n != 1 || last.GetPage() != "https://shop.test/" || !last.GetFramed() || last.GetColor() != "#aabbcc" || !last.GetWordpress() {
+		t.Errorf("looked %d times: %v", n, last)
+	}
+	if n := pass(48 * time.Hour); n != 2 {
+		t.Errorf("looked %d times in two days", n)
+	}
+	shop.Generation = 2
+	if n := pass(time.Hour); n != 1 {
+		t.Errorf("looked %d times after its settings changed", n)
+	}
+	shop.Generation, broken = 3, true
+	if n := pass(3 * time.Hour); n < 2 || n > 4 {
+		t.Errorf("looked %d times in three hours in which it did not work", n)
+	}
+}
+
 // The agent of a server with many sites starts: it does not ask all at once.
 func TestSiteChecksAtStart(t *testing.T) {
 	var sites []*agentv1.DesiredObject

@@ -15,6 +15,33 @@ ON CONFLICT (site_id) DO UPDATE SET
     bad = CASE WHEN EXCLUDED.bad = 0 THEN 0 ELSE site_checks.bad + 1 END
 WHERE site_checks.checked_at < EXCLUDED.checked_at;
 
+-- name: RecordSiteFace :exec
+-- How a site that is on the node which says so can be shown small.
+INSERT INTO site_faces (site_id, looked_at, page, framed, image, icon, color, wordpress)
+SELECT s.id, @at, @page, @framed, @image, @icon, @color, @wordpress FROM sites s JOIN hosting_accounts a ON a.id = s.account_id
+WHERE s.id = @site_id AND a.node_id = @node_id AND s.removed_at IS NULL
+ON CONFLICT (site_id) DO UPDATE SET looked_at = EXCLUDED.looked_at, page = EXCLUDED.page, framed = EXCLUDED.framed, image = EXCLUDED.image, icon = EXCLUDED.icon, color = EXCLUDED.color,
+    wordpress = EXCLUDED.wordpress;
+
+-- name: SiteFaces :many
+-- How some sites can be shown small, with what is wrong with them now. Until its server has looked, one into which
+-- WordPress was installed from the catalogue has it.
+SELECT s.id, s.name, s.account_id, s.updated_at, s.watched, (s.lock_sha256 IS NOT NULL)::boolean AS locked, a.suspended_at,
+    f.looked_at, coalesce(f.page, '')::text AS page, coalesce(f.framed, false)::boolean AS framed, coalesce(f.image, '')::text AS image,
+    coalesce(f.icon, '')::text AS icon, coalesce(f.color, '')::text AS color,
+    (s.kind = 'php' AND coalesce(f.wordpress, EXISTS (SELECT 1 FROM app_installations i WHERE i.site_id = s.id AND i.catalog_app = 'wordpress')))::boolean AS wordpress,
+    coalesce(c.problem, '')::text AS problem
+FROM sites s JOIN hosting_accounts a ON a.id = s.account_id
+LEFT JOIN site_faces f ON f.site_id = s.id LEFT JOIN site_checks c ON c.site_id = s.id
+WHERE s.id = ANY (@site_ids::uuid[]) AND s.removed_at IS NULL;
+
+-- name: TroubleOfSite :one
+-- What is wrong with a site now, and since when.
+SELECT s.id, s.name, s.kind, a.name AS account_name, a.node_id, coalesce(c.problem, '')::text AS problem, c.checked_at, l.began_at
+FROM sites s JOIN hosting_accounts a ON a.id = s.account_id
+LEFT JOIN site_checks c ON c.site_id = s.id LEFT JOIN alerts l ON l.site_id = s.id AND l.kind = 'site' AND l.ended_at IS NULL
+WHERE s.id = @id AND s.removed_at IS NULL;
+
 -- name: ListSiteChecks :many
 -- The sites that are watched and open to visitors, and how their checks went.
 SELECT s.id, s.name, a.node_id, d.name AS domain, c.checked_at, c.good, c.bad, c.problem

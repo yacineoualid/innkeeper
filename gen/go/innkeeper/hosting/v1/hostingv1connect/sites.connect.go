@@ -67,6 +67,8 @@ const (
 	SiteServiceListPhpVersionsProcedure = "/innkeeper.hosting.v1.SiteService/ListPhpVersions"
 	// SiteServiceReadSiteLogProcedure is the procedure name of the SiteService's ReadSiteLog RPC.
 	SiteServiceReadSiteLogProcedure = "/innkeeper.hosting.v1.SiteService/ReadSiteLog"
+	// SiteServiceExplainSiteProcedure is the procedure name of the SiteService's ExplainSite RPC.
+	SiteServiceExplainSiteProcedure = "/innkeeper.hosting.v1.SiteService/ExplainSite"
 	// SiteServiceRemoveSiteProcedure is the procedure name of the SiteService's RemoveSite RPC.
 	SiteServiceRemoveSiteProcedure = "/innkeeper.hosting.v1.SiteService/RemoveSite"
 	// SiteServicePutSiteBackProcedure is the procedure name of the SiteService's PutSiteBack RPC.
@@ -211,6 +213,14 @@ var (
 			IdempotencyLevel: connect.IdempotencyNoSideEffects,
 		}
 	})
+	siteServiceExplainSiteSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_hosting_v1_sites_proto.Services().ByName("SiteService").Methods().ByName("ExplainSite"),
+			Procedure:        SiteServiceExplainSiteProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
 	siteServiceRemoveSiteSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -286,6 +296,10 @@ type SiteServiceClient interface {
 	// from its server when asked (ADR-0022). A server that is not connected
 	// answers Unavailable.
 	ReadSiteLog(context.Context, *v1.ReadSiteLogRequest) (*v1.ReadSiteLogResponse, error)
+	// ExplainSite says what is known of why a site does not work: what its server
+	// got when it asked it, and for a PHP site the last error in its log. Nothing
+	// is set for one that works.
+	ExplainSite(context.Context, *v1.ExplainSiteRequest) (*v1.ExplainSiteResponse, error)
 	// RemoveSite removes a site and frees its domains. Its files stay in the
 	// project's home. While an app is being installed into it, the app's
 	// database and its user go too.
@@ -362,6 +376,10 @@ type SiteServiceHandler interface {
 	// from its server when asked (ADR-0022). A server that is not connected
 	// answers Unavailable.
 	ReadSiteLog(context.Context, *v1.ReadSiteLogRequest) (*v1.ReadSiteLogResponse, error)
+	// ExplainSite says what is known of why a site does not work: what its server
+	// got when it asked it, and for a PHP site the last error in its log. Nothing
+	// is set for one that works.
+	ExplainSite(context.Context, *v1.ExplainSiteRequest) (*v1.ExplainSiteResponse, error)
 	// RemoveSite removes a site and frees its domains. Its files stay in the
 	// project's home. While an app is being installed into it, the app's
 	// database and its user go too.
@@ -397,6 +415,7 @@ func RegisterSiteServiceHandler(server *connect.Server, svc SiteServiceHandler) 
 		connect.Method{Spec: siteServiceEmptySiteCacheSpec(), Handler: adapter.emptySiteCache},
 		connect.Method{Spec: siteServiceListPhpVersionsSpec(), Handler: adapter.listPhpVersions},
 		connect.Method{Spec: siteServiceReadSiteLogSpec(), Handler: adapter.readSiteLog},
+		connect.Method{Spec: siteServiceExplainSiteSpec(), Handler: adapter.explainSite},
 		connect.Method{Spec: siteServiceRemoveSiteSpec(), Handler: adapter.removeSite},
 		connect.Method{Spec: siteServicePutSiteBackSpec(), Handler: adapter.putSiteBack},
 	)
@@ -479,6 +498,10 @@ func (UnimplementedSiteServiceHandler) ListPhpVersions(context.Context, *v1.List
 
 func (UnimplementedSiteServiceHandler) ReadSiteLog(context.Context, *v1.ReadSiteLogRequest) (*v1.ReadSiteLogResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.SiteService.ReadSiteLog is not implemented")
+}
+
+func (UnimplementedSiteServiceHandler) ExplainSite(context.Context, *v1.ExplainSiteRequest) (*v1.ExplainSiteResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.SiteService.ExplainSite is not implemented")
 }
 
 func (UnimplementedSiteServiceHandler) RemoveSite(context.Context, *v1.RemoveSiteRequest) (*v1.RemoveSiteResponse, error) {
@@ -640,6 +663,14 @@ func (c *siteServiceClient) ListPhpVersions(ctx context.Context, req *v1.ListPhp
 func (c *siteServiceClient) ReadSiteLog(ctx context.Context, req *v1.ReadSiteLogRequest) (*v1.ReadSiteLogResponse, error) {
 	var res v1.ReadSiteLogResponse
 	if err := c.client.CallUnary(ctx, siteServiceReadSiteLogSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *siteServiceClient) ExplainSite(ctx context.Context, req *v1.ExplainSiteRequest) (*v1.ExplainSiteResponse, error) {
+	var res v1.ExplainSiteResponse
+	if err := c.client.CallUnary(ctx, siteServiceExplainSiteSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -885,6 +916,18 @@ func (h siteServiceHandler) readSiteLog(ctx context.Context, _ connect.Spec, str
 		return err
 	}
 	res, err := h.svc.ReadSiteLog(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h siteServiceHandler) explainSite(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ExplainSiteRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ExplainSite(ctx, &req)
 	if err != nil {
 		return err
 	}
