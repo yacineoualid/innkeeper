@@ -265,11 +265,15 @@ func (t *told) Write(p []byte) (int, error) {
 
 // sweep removes what an agent left that was cut short.
 func (CPanel) sweep(ctx context.Context, c Runner, k Packing, beside string) error {
-	b, err := output(ctx, c, 64<<10, "find", beside, "-mindepth", "1", "-maxdepth", "1", "-type", "d", "-name", "innkeeper-"+shortID(k.Server)+"-????????", "-printf", `%f\0`)
-	if err != nil {
+	out := &bounded{left: 64 << 10}
+	err := c.Run(ctx, Command{Argv: []string{"find", beside, "-mindepth", "1", "-maxdepth", "1", "-type", "d", "-name", "innkeeper-" + shortID(k.Server) + "-????????", "-printf", `%f\0`}}, nil, out)
+	// With 1, something went while it looked, such as the folder of an account that was
+	// packed at the same time. What it says of the others holds.
+	var failed *FailedError
+	if err != nil && (!errors.As(err, &failed) || failed.Status != 1) {
 		return err
 	}
-	for n := range strings.SplitSeq(strings.TrimRight(string(b), "\x00"), "\x00") {
+	for n := range strings.SplitSeq(strings.TrimRight(out.b.String(), "\x00"), "\x00") {
 		if there := beside + "/" + n; ours.MatchString(n) && !k.Busy(there) {
 			if err := c.Run(ctx, Command{Argv: []string{"rm", "-rf", "--", there}}, nil, io.Discard); err != nil {
 				return err
