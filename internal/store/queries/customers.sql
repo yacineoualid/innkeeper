@@ -61,6 +61,15 @@ JOIN users u ON u.id = p.user_id
 WHERE p.account_id = @account_id
 ORDER BY lower(u.name), u.id;
 
+-- name: ListGuestsOfCustomer :many
+-- Those in all of a customer's projects.
+SELECT a.id AS account_id, a.name AS account_name, u.id, u.email, u.email_confirmed_at, u.name, p.role, p.created_at AS joined_at
+FROM project_members p
+JOIN users u ON u.id = p.user_id
+JOIN hosting_accounts a ON a.id = p.account_id
+WHERE a.customer_id = @customer_id::uuid AND a.removed_at IS NULL
+ORDER BY a.name, a.id, lower(u.name), u.id;
+
 -- name: GetGuest :one
 SELECT u.id, u.email, u.email_confirmed_at, u.name, p.role, p.created_at AS joined_at
 FROM project_members p
@@ -96,6 +105,16 @@ LEFT JOIN users u ON u.id = i.invited_by
 WHERE i.organization_id = @organization_id AND i.account_id IS NOT DISTINCT FROM sqlc.narg('account_id')::uuid
     AND i.accepted_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > @now
 ORDER BY i.created_at DESC, i.id;
+
+-- name: OpenGuestInvitationsOf :many
+-- Those to each of a customer's projects.
+SELECT a.id AS account_id, a.name AS account_name, i.id, i.email, i.role, i.created_at, i.expires_at, i.emailed_at, i.email_problem, u.name AS inviter_name
+FROM invitations i
+JOIN hosting_accounts a ON a.id = i.account_id
+LEFT JOIN users u ON u.id = i.invited_by
+WHERE i.organization_id = @organization_id AND a.customer_id = @organization_id::uuid AND a.removed_at IS NULL
+    AND i.accepted_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > @now
+ORDER BY a.name, a.id, i.created_at DESC, i.id;
 
 -- name: CountInvitations :one
 -- Those that an organisation has open, to it and to its projects, and those

@@ -6,6 +6,7 @@ import (
 	"context"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect/v2"
@@ -223,20 +224,27 @@ func (s *Service) list(ctx context.Context, by caller, req *customerv1.ListPeopl
 	if err != nil {
 		return nil, err
 	}
-	out := &customerv1.ListPeopleResponse{}
+	out := &customerv1.ListPeopleResponse{Roles: rolesFor(at.roles())}
 	if at.org.Kind == "customer" {
 		out.CustomerName = at.org.Name
 	}
 	out.EmailRecovery = at.org.Kind != "customer" || at.org.EmailRecovery
-	for _, r := range at.roles() {
-		out.Roles = append(out.Roles, &customerv1.PersonRole{Id: r.ID, Name: r.Name, Description: r.Description})
-	}
 	if out.Emails, err = s.cfg.Emails(ctx, q); err != nil {
 		return nil, err
 	}
 	ids := make([]uuid.UUID, len(people))
 	for i, p := range people {
 		ids[i] = p.id
+	}
+	var guests []db.ListGuestsOfCustomerRow
+	if at.project == nil {
+		out.GuestRoles = rolesFor(auth.GuestRoles())
+		if guests, err = q.ListGuestsOfCustomer(ctx, at.org.ID); err != nil {
+			return nil, err
+		}
+		for _, r := range guests {
+			ids = append(ids, r.ID)
+		}
 	}
 	active := map[uuid.UUID]time.Time{}
 	seen, err := q.LastActivity(ctx, ids)
@@ -256,33 +264,84 @@ func (s *Service) list(ctx context.Context, by caller, req *customerv1.ListPeopl
 		if keys, err = addedKeys(ctx, q, at, ids); err != nil {
 			return nil, err
 		}
-		invitations, err := q.OpenInvitationsOf(ctx, db.OpenInvitationsOfParams{OrganizationID: at.org.ID, AccountID: at.projectID(), Now: s.cfg.Now()})
+		rows, err := q.OpenInvitationsOf(ctx, db.OpenInvitationsOfParams{OrganizationID: at.org.ID, AccountID: at.projectID(), Now: s.cfg.Now()})
 		if err != nil {
 			return nil, err
 		}
-		for _, r := range invitations {
-			m := &customerv1.PersonInvitation{
-				Id: r.ID.String(), Email: r.Email, Role: r.Role, CreatedAt: timestamppb.New(r.CreatedAt), ExpiresAt: timestamppb.New(r.ExpiresAt), EmailProblem: r.EmailProblem,
-			}
-			if r.InviterName != nil {
-				m.Inviter = *r.InviterName
-			}
-			if r.EmailedAt != nil {
-				m.EmailedAt = timestamppb.New(*r.EmailedAt)
-			}
-			out.Invitations = append(out.Invitations, m)
+		for _, r := range rows {
+			out.Invitations = append(out.Invitations, invitationFrom(r))
 		}
 	}
-	for _, p := range people {
+	listed := func(p person, keys []*customerv1.AddedKey) *customerv1.Person {
 		m := &customerv1.Person{
-			User: &identityv1.User{Id: p.id.String(), Email: p.email, Name: p.name}, Role: p.role, JoinedAt: timestamppb.New(p.joined), SshKeys: keys[p.id], EmailConfirmed: p.theirs,
+			User: &identityv1.User{Id: p.id.String(), Email: p.email, Name: p.name}, Role: p.role, JoinedAt: timestamppb.New(p.joined), SshKeys: keys, EmailConfirmed: p.theirs,
 		}
 		if t, ok := active[p.id]; ok {
 			m.LastActiveAt = timestamppb.New(t)
 		}
-		out.People = append(out.People, m)
+		return m
+	}
+	for _, p := range people {
+		out.People = append(out.People, listed(p, keys[p.id]))
+	}
+	if at.project != nil {
+		return out, nil
+	}
+
+	in := map[uuid.UUID]*customerv1.ProjectGuests{}
+	project := func(id uuid.UUID, name string) *customerv1.ProjectGuests {
+		if in[id] == nil {
+			in[id] = &customerv1.ProjectGuests{ProjectId: id.String(), Project: name}
+			out.Guests = append(out.Guests, in[id])
+		}
+		return in[id]
+	}
+	for _, r := range guests {
+		g := project(r.AccountID, r.AccountName)
+		// They leave this project only, so only what they added to it is in question.
+		var theirs []*customerv1.AddedKey
+		for _, k := range keys[r.ID] {
+			if k.GetProjectId() == g.GetProjectId() {
+				theirs = append(theirs, k)
+			}
+		}
+		g.People = append(g.People, listed(person{r.ID, r.Email, r.Name, r.Role, r.JoinedAt, r.EmailConfirmedAt != nil}, theirs))
+	}
+	if manages {
+		rows, err := q.OpenGuestInvitationsOf(ctx, db.OpenGuestInvitationsOfParams{OrganizationID: at.org.ID, Now: s.cfg.Now()})
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range rows {
+			g := project(r.AccountID, r.AccountName)
+			g.Invitations = append(g.Invitations, invitationFrom(db.OpenInvitationsOfRow{
+				ID: r.ID, Email: r.Email, Role: r.Role, CreatedAt: r.CreatedAt, ExpiresAt: r.ExpiresAt, EmailedAt: r.EmailedAt, EmailProblem: r.EmailProblem, InviterName: r.InviterName,
+			}))
+		}
+		slices.SortStableFunc(out.Guests, func(a, b *customerv1.ProjectGuests) int { return strings.Compare(a.GetProject(), b.GetProject()) })
 	}
 	return out, nil
+}
+
+func rolesFor(roles []auth.Role) []*customerv1.PersonRole {
+	out := make([]*customerv1.PersonRole, len(roles))
+	for i, r := range roles {
+		out[i] = &customerv1.PersonRole{Id: r.ID, Name: r.Name, Description: r.Description}
+	}
+	return out
+}
+
+func invitationFrom(r db.OpenInvitationsOfRow) *customerv1.PersonInvitation {
+	m := &customerv1.PersonInvitation{
+		Id: r.ID.String(), Email: r.Email, Role: r.Role, CreatedAt: timestamppb.New(r.CreatedAt), ExpiresAt: timestamppb.New(r.ExpiresAt), EmailProblem: r.EmailProblem,
+	}
+	if r.InviterName != nil {
+		m.Inviter = *r.InviterName
+	}
+	if r.EmailedAt != nil {
+		m.EmailedAt = timestamppb.New(*r.EmailedAt)
+	}
+	return m
 }
 
 // addedKeys returns the SSH keys that people added to the projects of a place.

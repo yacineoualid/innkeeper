@@ -300,10 +300,10 @@ func (s *Service) projects(ctx context.Context, q *db.Queries, only *uuid.UUID) 
 			continue
 		}
 		for _, a := range fileAdvice(p.ID, r, accepted) {
-			add(p.ID, "/security", a)
+			add(p.ID, a.GetLink(), a)
 		}
 		for _, a := range wordPressAdvice(p.ID, r) {
-			add(p.ID, "/sites", a)
+			add(p.ID, a.GetLink(), a)
 		}
 	}
 
@@ -336,11 +336,13 @@ func (s *Service) projects(ctx context.Context, q *db.Queries, only *uuid.UUID) 
 	return out, nil
 }
 
+// fileAdvice is about the files that somebody should look at. Its link is one within the project.
 func fileAdvice(project uuid.UUID, r *agentv1.FileCheckReport, accepted []db.ListAllAcceptedFilesRow) []*advicev1.Advice {
 	a := &advicev1.Advice{
 		Id: "files:" + project.String(), Grade: soon, Title: "Files are not as their makers published them",
 		Why:  "Somebody may have changed them on purpose. If nobody did, somebody broke in.",
 		What: "Look at each on the page Security. There you can put the makers' own back, or say that it belongs there.",
+		Link: "/security",
 	}
 	for _, f := range r.GetFindings() {
 		if slices.ContainsFunc(accepted, func(o db.ListAllAcceptedFilesRow) bool {
@@ -362,7 +364,7 @@ func fileAdvice(project uuid.UUID, r *agentv1.FileCheckReport, accepted []db.Lis
 }
 
 // wordPressAdvice is about each WordPress with updates, or with plugins that WordPress.org
-// took away.
+// took away. Its links are those within the project.
 func wordPressAdvice(project uuid.UUID, r *agentv1.FileCheckReport) []*advicev1.Advice {
 	var out []*advicev1.Advice
 	at := map[string]*advicev1.Advice{}
@@ -371,7 +373,10 @@ func wordPressAdvice(project uuid.UUID, r *agentv1.FileCheckReport) []*advicev1.
 		a := at[key]
 		if a == nil {
 			sum := sha256.Sum256([]byte(root))
-			a = &advicev1.Advice{Id: kind + ":" + project.String() + ":" + hex.EncodeToString(sum[:8]), Grade: grade, Title: title, Why: why, What: what}
+			a = &advicev1.Advice{Id: kind + ":" + project.String() + ":" + hex.EncodeToString(sum[:8]), Grade: grade, Title: title, Why: why, What: what, Link: "/sites"}
+			if parts := strings.Split(root, "/"); len(parts) == 3 && parts[0] == "sites" && parts[2] == "public" {
+				a.Link += "/" + parts[1]
+			}
 			at[key], out = a, append(out, a)
 		}
 		a.Grade = min(a.GetGrade(), grade)

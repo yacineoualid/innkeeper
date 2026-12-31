@@ -1492,6 +1492,11 @@ type ListPeopleResponse struct {
 	// Whether the people of the customer in question can get back in by a link to
 	// their mailbox: see SetEmailRecovery.
 	EmailRecovery bool `protobuf:"varint,6,opt,name=email_recovery,json=emailRecovery,proto3" json:"email_recovery,omitempty"`
+	// With a customer: the guests in its projects, by the projects' names. A project without any
+	// is not there.
+	Guests []*ProjectGuests `protobuf:"bytes,7,rep,name=guests,proto3" json:"guests,omitempty"`
+	// With a customer: the roles that a guest can have, the most powerful first.
+	GuestRoles    []*PersonRole `protobuf:"bytes,8,rep,name=guest_roles,json=guestRoles,proto3" json:"guest_roles,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1568,6 +1573,89 @@ func (x *ListPeopleResponse) GetEmailRecovery() bool {
 	return false
 }
 
+func (x *ListPeopleResponse) GetGuests() []*ProjectGuests {
+	if x != nil {
+		return x.Guests
+	}
+	return nil
+}
+
+func (x *ListPeopleResponse) GetGuestRoles() []*PersonRole {
+	if x != nil {
+		return x.GuestRoles
+	}
+	return nil
+}
+
+// ProjectGuests are the guests in one of a customer's projects, and who is invited to it.
+type ProjectGuests struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId     string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	Project       string                 `protobuf:"bytes,2,opt,name=project,proto3" json:"project,omitempty"`
+	People        []*Person              `protobuf:"bytes,3,rep,name=people,proto3" json:"people,omitempty"`
+	Invitations   []*PersonInvitation    `protobuf:"bytes,4,rep,name=invitations,proto3" json:"invitations,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ProjectGuests) Reset() {
+	*x = ProjectGuests{}
+	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProjectGuests) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProjectGuests) ProtoMessage() {}
+
+func (x *ProjectGuests) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProjectGuests.ProtoReflect.Descriptor instead.
+func (*ProjectGuests) Descriptor() ([]byte, []int) {
+	return file_innkeeper_customer_v1_customer_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *ProjectGuests) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *ProjectGuests) GetProject() string {
+	if x != nil {
+		return x.Project
+	}
+	return ""
+}
+
+func (x *ProjectGuests) GetPeople() []*Person {
+	if x != nil {
+		return x.People
+	}
+	return nil
+}
+
+func (x *ProjectGuests) GetInvitations() []*PersonInvitation {
+	if x != nil {
+		return x.Invitations
+	}
+	return nil
+}
+
 // InvitePersonRequest has one of the two.
 type InvitePersonRequest struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
@@ -1582,7 +1670,7 @@ type InvitePersonRequest struct {
 
 func (x *InvitePersonRequest) Reset() {
 	*x = InvitePersonRequest{}
-	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[26]
+	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1594,7 +1682,7 @@ func (x *InvitePersonRequest) String() string {
 func (*InvitePersonRequest) ProtoMessage() {}
 
 func (x *InvitePersonRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[26]
+	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1607,7 +1695,7 @@ func (x *InvitePersonRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InvitePersonRequest.ProtoReflect.Descriptor instead.
 func (*InvitePersonRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_customer_v1_customer_proto_rawDescGZIP(), []int{26}
+	return file_innkeeper_customer_v1_customer_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *InvitePersonRequest) GetCustomerId() string {
@@ -1650,7 +1738,7 @@ type InvitePersonResponse struct {
 
 func (x *InvitePersonResponse) Reset() {
 	*x = InvitePersonResponse{}
-	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[27]
+	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1662,7 +1750,7 @@ func (x *InvitePersonResponse) String() string {
 func (*InvitePersonResponse) ProtoMessage() {}
 
 func (x *InvitePersonResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[27]
+	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1675,7 +1763,7 @@ func (x *InvitePersonResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InvitePersonResponse.ProtoReflect.Descriptor instead.
 func (*InvitePersonResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_customer_v1_customer_proto_rawDescGZIP(), []int{27}
+	return file_innkeeper_customer_v1_customer_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *InvitePersonResponse) GetInvitation() *PersonInvitation {
@@ -1701,7 +1789,7 @@ type CancelInvitationRequest struct {
 
 func (x *CancelInvitationRequest) Reset() {
 	*x = CancelInvitationRequest{}
-	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[28]
+	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1713,7 +1801,7 @@ func (x *CancelInvitationRequest) String() string {
 func (*CancelInvitationRequest) ProtoMessage() {}
 
 func (x *CancelInvitationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[28]
+	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1726,7 +1814,7 @@ func (x *CancelInvitationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelInvitationRequest.ProtoReflect.Descriptor instead.
 func (*CancelInvitationRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_customer_v1_customer_proto_rawDescGZIP(), []int{28}
+	return file_innkeeper_customer_v1_customer_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *CancelInvitationRequest) GetId() string {
@@ -1744,7 +1832,7 @@ type CancelInvitationResponse struct {
 
 func (x *CancelInvitationResponse) Reset() {
 	*x = CancelInvitationResponse{}
-	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[29]
+	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1756,7 +1844,7 @@ func (x *CancelInvitationResponse) String() string {
 func (*CancelInvitationResponse) ProtoMessage() {}
 
 func (x *CancelInvitationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[29]
+	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1769,7 +1857,7 @@ func (x *CancelInvitationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelInvitationResponse.ProtoReflect.Descriptor instead.
 func (*CancelInvitationResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_customer_v1_customer_proto_rawDescGZIP(), []int{29}
+	return file_innkeeper_customer_v1_customer_proto_rawDescGZIP(), []int{30}
 }
 
 // ChangeRoleRequest has one of the first two.
@@ -1785,7 +1873,7 @@ type ChangeRoleRequest struct {
 
 func (x *ChangeRoleRequest) Reset() {
 	*x = ChangeRoleRequest{}
-	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[30]
+	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1797,7 +1885,7 @@ func (x *ChangeRoleRequest) String() string {
 func (*ChangeRoleRequest) ProtoMessage() {}
 
 func (x *ChangeRoleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[30]
+	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1810,7 +1898,7 @@ func (x *ChangeRoleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangeRoleRequest.ProtoReflect.Descriptor instead.
 func (*ChangeRoleRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_customer_v1_customer_proto_rawDescGZIP(), []int{30}
+	return file_innkeeper_customer_v1_customer_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *ChangeRoleRequest) GetCustomerId() string {
@@ -1849,7 +1937,7 @@ type ChangeRoleResponse struct {
 
 func (x *ChangeRoleResponse) Reset() {
 	*x = ChangeRoleResponse{}
-	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[31]
+	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1861,7 +1949,7 @@ func (x *ChangeRoleResponse) String() string {
 func (*ChangeRoleResponse) ProtoMessage() {}
 
 func (x *ChangeRoleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[31]
+	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1874,7 +1962,7 @@ func (x *ChangeRoleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangeRoleResponse.ProtoReflect.Descriptor instead.
 func (*ChangeRoleResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_customer_v1_customer_proto_rawDescGZIP(), []int{31}
+	return file_innkeeper_customer_v1_customer_proto_rawDescGZIP(), []int{32}
 }
 
 // RemovePersonRequest has one of the first two.
@@ -1891,7 +1979,7 @@ type RemovePersonRequest struct {
 
 func (x *RemovePersonRequest) Reset() {
 	*x = RemovePersonRequest{}
-	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[32]
+	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1903,7 +1991,7 @@ func (x *RemovePersonRequest) String() string {
 func (*RemovePersonRequest) ProtoMessage() {}
 
 func (x *RemovePersonRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[32]
+	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1916,7 +2004,7 @@ func (x *RemovePersonRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemovePersonRequest.ProtoReflect.Descriptor instead.
 func (*RemovePersonRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_customer_v1_customer_proto_rawDescGZIP(), []int{32}
+	return file_innkeeper_customer_v1_customer_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *RemovePersonRequest) GetCustomerId() string {
@@ -1955,7 +2043,7 @@ type RemovePersonResponse struct {
 
 func (x *RemovePersonResponse) Reset() {
 	*x = RemovePersonResponse{}
-	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[33]
+	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1967,7 +2055,7 @@ func (x *RemovePersonResponse) String() string {
 func (*RemovePersonResponse) ProtoMessage() {}
 
 func (x *RemovePersonResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[33]
+	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1980,7 +2068,7 @@ func (x *RemovePersonResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemovePersonResponse.ProtoReflect.Descriptor instead.
 func (*RemovePersonResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_customer_v1_customer_proto_rawDescGZIP(), []int{33}
+	return file_innkeeper_customer_v1_customer_proto_rawDescGZIP(), []int{34}
 }
 
 // SendRecoveryRequest has one of the first two.
@@ -1995,7 +2083,7 @@ type SendRecoveryRequest struct {
 
 func (x *SendRecoveryRequest) Reset() {
 	*x = SendRecoveryRequest{}
-	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[34]
+	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2007,7 +2095,7 @@ func (x *SendRecoveryRequest) String() string {
 func (*SendRecoveryRequest) ProtoMessage() {}
 
 func (x *SendRecoveryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[34]
+	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2020,7 +2108,7 @@ func (x *SendRecoveryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendRecoveryRequest.ProtoReflect.Descriptor instead.
 func (*SendRecoveryRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_customer_v1_customer_proto_rawDescGZIP(), []int{34}
+	return file_innkeeper_customer_v1_customer_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *SendRecoveryRequest) GetCustomerId() string {
@@ -2052,7 +2140,7 @@ type SendRecoveryResponse struct {
 
 func (x *SendRecoveryResponse) Reset() {
 	*x = SendRecoveryResponse{}
-	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[35]
+	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2064,7 +2152,7 @@ func (x *SendRecoveryResponse) String() string {
 func (*SendRecoveryResponse) ProtoMessage() {}
 
 func (x *SendRecoveryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[35]
+	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2077,7 +2165,7 @@ func (x *SendRecoveryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendRecoveryResponse.ProtoReflect.Descriptor instead.
 func (*SendRecoveryResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_customer_v1_customer_proto_rawDescGZIP(), []int{35}
+	return file_innkeeper_customer_v1_customer_proto_rawDescGZIP(), []int{36}
 }
 
 type SetEmailRecoveryRequest struct {
@@ -2090,7 +2178,7 @@ type SetEmailRecoveryRequest struct {
 
 func (x *SetEmailRecoveryRequest) Reset() {
 	*x = SetEmailRecoveryRequest{}
-	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[36]
+	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2102,7 +2190,7 @@ func (x *SetEmailRecoveryRequest) String() string {
 func (*SetEmailRecoveryRequest) ProtoMessage() {}
 
 func (x *SetEmailRecoveryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[36]
+	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2115,7 +2203,7 @@ func (x *SetEmailRecoveryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetEmailRecoveryRequest.ProtoReflect.Descriptor instead.
 func (*SetEmailRecoveryRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_customer_v1_customer_proto_rawDescGZIP(), []int{36}
+	return file_innkeeper_customer_v1_customer_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *SetEmailRecoveryRequest) GetCustomerId() string {
@@ -2140,7 +2228,7 @@ type SetEmailRecoveryResponse struct {
 
 func (x *SetEmailRecoveryResponse) Reset() {
 	*x = SetEmailRecoveryResponse{}
-	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[37]
+	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2152,7 +2240,7 @@ func (x *SetEmailRecoveryResponse) String() string {
 func (*SetEmailRecoveryResponse) ProtoMessage() {}
 
 func (x *SetEmailRecoveryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[37]
+	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2165,7 +2253,7 @@ func (x *SetEmailRecoveryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetEmailRecoveryResponse.ProtoReflect.Descriptor instead.
 func (*SetEmailRecoveryResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_customer_v1_customer_proto_rawDescGZIP(), []int{37}
+	return file_innkeeper_customer_v1_customer_proto_rawDescGZIP(), []int{38}
 }
 
 // LeaveRequest has one of the two.
@@ -2179,7 +2267,7 @@ type LeaveRequest struct {
 
 func (x *LeaveRequest) Reset() {
 	*x = LeaveRequest{}
-	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[38]
+	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2191,7 +2279,7 @@ func (x *LeaveRequest) String() string {
 func (*LeaveRequest) ProtoMessage() {}
 
 func (x *LeaveRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[38]
+	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2204,7 +2292,7 @@ func (x *LeaveRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LeaveRequest.ProtoReflect.Descriptor instead.
 func (*LeaveRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_customer_v1_customer_proto_rawDescGZIP(), []int{38}
+	return file_innkeeper_customer_v1_customer_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *LeaveRequest) GetCustomerId() string {
@@ -2229,7 +2317,7 @@ type LeaveResponse struct {
 
 func (x *LeaveResponse) Reset() {
 	*x = LeaveResponse{}
-	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[39]
+	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2241,7 +2329,7 @@ func (x *LeaveResponse) String() string {
 func (*LeaveResponse) ProtoMessage() {}
 
 func (x *LeaveResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[39]
+	mi := &file_innkeeper_customer_v1_customer_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2254,7 +2342,7 @@ func (x *LeaveResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LeaveResponse.ProtoReflect.Descriptor instead.
 func (*LeaveResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_customer_v1_customer_proto_rawDescGZIP(), []int{39}
+	return file_innkeeper_customer_v1_customer_proto_rawDescGZIP(), []int{40}
 }
 
 var File_innkeeper_customer_v1_customer_proto protoreflect.FileDescriptor
@@ -2369,14 +2457,23 @@ const file_innkeeper_customer_v1_customer_proto_rawDesc = "" +
 	"\vcustomer_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\rR\n" +
 	"customerId\x12#\n" +
 	"\n" +
-	"project_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\x01R\tprojectId\"\xb3\x02\n" +
+	"project_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\x01R\tprojectId\"\xb5\x03\n" +
 	"\x12ListPeopleResponse\x125\n" +
 	"\x06people\x18\x01 \x03(\v2\x1d.innkeeper.customer.v1.PersonR\x06people\x12I\n" +
 	"\vinvitations\x18\x02 \x03(\v2'.innkeeper.customer.v1.PersonInvitationR\vinvitations\x127\n" +
 	"\x05roles\x18\x03 \x03(\v2!.innkeeper.customer.v1.PersonRoleR\x05roles\x12#\n" +
 	"\rcustomer_name\x18\x04 \x01(\tR\fcustomerName\x12\x16\n" +
 	"\x06emails\x18\x05 \x01(\bR\x06emails\x12%\n" +
-	"\x0eemail_recovery\x18\x06 \x01(\bR\remailRecovery\"\x8b\x01\n" +
+	"\x0eemail_recovery\x18\x06 \x01(\bR\remailRecovery\x12<\n" +
+	"\x06guests\x18\a \x03(\v2$.innkeeper.customer.v1.ProjectGuestsR\x06guests\x12B\n" +
+	"\vguest_roles\x18\b \x03(\v2!.innkeeper.customer.v1.PersonRoleR\n" +
+	"guestRoles\"\xca\x01\n" +
+	"\rProjectGuests\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x18\n" +
+	"\aproject\x18\x02 \x01(\tR\aproject\x125\n" +
+	"\x06people\x18\x03 \x03(\v2\x1d.innkeeper.customer.v1.PersonR\x06people\x12I\n" +
+	"\vinvitations\x18\x04 \x03(\v2'.innkeeper.customer.v1.PersonInvitationR\vinvitations\"\x8b\x01\n" +
 	"\x13InvitePersonRequest\x12%\n" +
 	"\vcustomer_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\rR\n" +
 	"customerId\x12#\n" +
@@ -2472,7 +2569,7 @@ func file_innkeeper_customer_v1_customer_proto_rawDescGZIP() []byte {
 	return file_innkeeper_customer_v1_customer_proto_rawDescData
 }
 
-var file_innkeeper_customer_v1_customer_proto_msgTypes = make([]protoimpl.MessageInfo, 40)
+var file_innkeeper_customer_v1_customer_proto_msgTypes = make([]protoimpl.MessageInfo, 41)
 var file_innkeeper_customer_v1_customer_proto_goTypes = []any{
 	(*Look)(nil),                     // 0: innkeeper.customer.v1.Look
 	(*Customer)(nil),                 // 1: innkeeper.customer.v1.Customer
@@ -2500,86 +2597,91 @@ var file_innkeeper_customer_v1_customer_proto_goTypes = []any{
 	(*PersonInvitation)(nil),         // 23: innkeeper.customer.v1.PersonInvitation
 	(*ListPeopleRequest)(nil),        // 24: innkeeper.customer.v1.ListPeopleRequest
 	(*ListPeopleResponse)(nil),       // 25: innkeeper.customer.v1.ListPeopleResponse
-	(*InvitePersonRequest)(nil),      // 26: innkeeper.customer.v1.InvitePersonRequest
-	(*InvitePersonResponse)(nil),     // 27: innkeeper.customer.v1.InvitePersonResponse
-	(*CancelInvitationRequest)(nil),  // 28: innkeeper.customer.v1.CancelInvitationRequest
-	(*CancelInvitationResponse)(nil), // 29: innkeeper.customer.v1.CancelInvitationResponse
-	(*ChangeRoleRequest)(nil),        // 30: innkeeper.customer.v1.ChangeRoleRequest
-	(*ChangeRoleResponse)(nil),       // 31: innkeeper.customer.v1.ChangeRoleResponse
-	(*RemovePersonRequest)(nil),      // 32: innkeeper.customer.v1.RemovePersonRequest
-	(*RemovePersonResponse)(nil),     // 33: innkeeper.customer.v1.RemovePersonResponse
-	(*SendRecoveryRequest)(nil),      // 34: innkeeper.customer.v1.SendRecoveryRequest
-	(*SendRecoveryResponse)(nil),     // 35: innkeeper.customer.v1.SendRecoveryResponse
-	(*SetEmailRecoveryRequest)(nil),  // 36: innkeeper.customer.v1.SetEmailRecoveryRequest
-	(*SetEmailRecoveryResponse)(nil), // 37: innkeeper.customer.v1.SetEmailRecoveryResponse
-	(*LeaveRequest)(nil),             // 38: innkeeper.customer.v1.LeaveRequest
-	(*LeaveResponse)(nil),            // 39: innkeeper.customer.v1.LeaveResponse
-	(*timestamppb.Timestamp)(nil),    // 40: google.protobuf.Timestamp
-	(*v1.Face)(nil),                  // 41: innkeeper.brand.v1.Face
-	(*v11.User)(nil),                 // 42: innkeeper.identity.v1.User
+	(*ProjectGuests)(nil),            // 26: innkeeper.customer.v1.ProjectGuests
+	(*InvitePersonRequest)(nil),      // 27: innkeeper.customer.v1.InvitePersonRequest
+	(*InvitePersonResponse)(nil),     // 28: innkeeper.customer.v1.InvitePersonResponse
+	(*CancelInvitationRequest)(nil),  // 29: innkeeper.customer.v1.CancelInvitationRequest
+	(*CancelInvitationResponse)(nil), // 30: innkeeper.customer.v1.CancelInvitationResponse
+	(*ChangeRoleRequest)(nil),        // 31: innkeeper.customer.v1.ChangeRoleRequest
+	(*ChangeRoleResponse)(nil),       // 32: innkeeper.customer.v1.ChangeRoleResponse
+	(*RemovePersonRequest)(nil),      // 33: innkeeper.customer.v1.RemovePersonRequest
+	(*RemovePersonResponse)(nil),     // 34: innkeeper.customer.v1.RemovePersonResponse
+	(*SendRecoveryRequest)(nil),      // 35: innkeeper.customer.v1.SendRecoveryRequest
+	(*SendRecoveryResponse)(nil),     // 36: innkeeper.customer.v1.SendRecoveryResponse
+	(*SetEmailRecoveryRequest)(nil),  // 37: innkeeper.customer.v1.SetEmailRecoveryRequest
+	(*SetEmailRecoveryResponse)(nil), // 38: innkeeper.customer.v1.SetEmailRecoveryResponse
+	(*LeaveRequest)(nil),             // 39: innkeeper.customer.v1.LeaveRequest
+	(*LeaveResponse)(nil),            // 40: innkeeper.customer.v1.LeaveResponse
+	(*timestamppb.Timestamp)(nil),    // 41: google.protobuf.Timestamp
+	(*v1.Face)(nil),                  // 42: innkeeper.brand.v1.Face
+	(*v11.User)(nil),                 // 43: innkeeper.identity.v1.User
 }
 var file_innkeeper_customer_v1_customer_proto_depIdxs = []int32{
-	40, // 0: innkeeper.customer.v1.Look.began_at:type_name -> google.protobuf.Timestamp
-	40, // 1: innkeeper.customer.v1.Look.ends_at:type_name -> google.protobuf.Timestamp
-	41, // 2: innkeeper.customer.v1.Look.face:type_name -> innkeeper.brand.v1.Face
-	40, // 3: innkeeper.customer.v1.Customer.created_at:type_name -> google.protobuf.Timestamp
-	40, // 4: innkeeper.customer.v1.Customer.new_until:type_name -> google.protobuf.Timestamp
+	41, // 0: innkeeper.customer.v1.Look.began_at:type_name -> google.protobuf.Timestamp
+	41, // 1: innkeeper.customer.v1.Look.ends_at:type_name -> google.protobuf.Timestamp
+	42, // 2: innkeeper.customer.v1.Look.face:type_name -> innkeeper.brand.v1.Face
+	41, // 3: innkeeper.customer.v1.Customer.created_at:type_name -> google.protobuf.Timestamp
+	41, // 4: innkeeper.customer.v1.Customer.new_until:type_name -> google.protobuf.Timestamp
 	1,  // 5: innkeeper.customer.v1.SetCustomerKnownResponse.customer:type_name -> innkeeper.customer.v1.Customer
 	1,  // 6: innkeeper.customer.v1.ListCustomersResponse.customers:type_name -> innkeeper.customer.v1.Customer
 	1,  // 7: innkeeper.customer.v1.CreateCustomerResponse.customer:type_name -> innkeeper.customer.v1.Customer
 	23, // 8: innkeeper.customer.v1.CreateCustomerResponse.invitation:type_name -> innkeeper.customer.v1.PersonInvitation
 	0,  // 9: innkeeper.customer.v1.BeginLookResponse.look:type_name -> innkeeper.customer.v1.Look
 	0,  // 10: innkeeper.customer.v1.ListLooksResponse.looks:type_name -> innkeeper.customer.v1.Look
-	42, // 11: innkeeper.customer.v1.Person.user:type_name -> innkeeper.identity.v1.User
-	40, // 12: innkeeper.customer.v1.Person.joined_at:type_name -> google.protobuf.Timestamp
-	40, // 13: innkeeper.customer.v1.Person.last_active_at:type_name -> google.protobuf.Timestamp
+	43, // 11: innkeeper.customer.v1.Person.user:type_name -> innkeeper.identity.v1.User
+	41, // 12: innkeeper.customer.v1.Person.joined_at:type_name -> google.protobuf.Timestamp
+	41, // 13: innkeeper.customer.v1.Person.last_active_at:type_name -> google.protobuf.Timestamp
 	22, // 14: innkeeper.customer.v1.Person.ssh_keys:type_name -> innkeeper.customer.v1.AddedKey
-	40, // 15: innkeeper.customer.v1.PersonInvitation.created_at:type_name -> google.protobuf.Timestamp
-	40, // 16: innkeeper.customer.v1.PersonInvitation.expires_at:type_name -> google.protobuf.Timestamp
-	40, // 17: innkeeper.customer.v1.PersonInvitation.emailed_at:type_name -> google.protobuf.Timestamp
+	41, // 15: innkeeper.customer.v1.PersonInvitation.created_at:type_name -> google.protobuf.Timestamp
+	41, // 16: innkeeper.customer.v1.PersonInvitation.expires_at:type_name -> google.protobuf.Timestamp
+	41, // 17: innkeeper.customer.v1.PersonInvitation.emailed_at:type_name -> google.protobuf.Timestamp
 	21, // 18: innkeeper.customer.v1.ListPeopleResponse.people:type_name -> innkeeper.customer.v1.Person
 	23, // 19: innkeeper.customer.v1.ListPeopleResponse.invitations:type_name -> innkeeper.customer.v1.PersonInvitation
 	20, // 20: innkeeper.customer.v1.ListPeopleResponse.roles:type_name -> innkeeper.customer.v1.PersonRole
-	23, // 21: innkeeper.customer.v1.InvitePersonResponse.invitation:type_name -> innkeeper.customer.v1.PersonInvitation
-	4,  // 22: innkeeper.customer.v1.CustomerService.ListCustomers:input_type -> innkeeper.customer.v1.ListCustomersRequest
-	6,  // 23: innkeeper.customer.v1.CustomerService.CreateCustomer:input_type -> innkeeper.customer.v1.CreateCustomerRequest
-	8,  // 24: innkeeper.customer.v1.CustomerService.RenameCustomer:input_type -> innkeeper.customer.v1.RenameCustomerRequest
-	2,  // 25: innkeeper.customer.v1.CustomerService.SetCustomerKnown:input_type -> innkeeper.customer.v1.SetCustomerKnownRequest
-	10, // 26: innkeeper.customer.v1.CustomerService.RemoveCustomer:input_type -> innkeeper.customer.v1.RemoveCustomerRequest
-	12, // 27: innkeeper.customer.v1.CustomerService.BeginLook:input_type -> innkeeper.customer.v1.BeginLookRequest
-	14, // 28: innkeeper.customer.v1.CustomerService.EndLook:input_type -> innkeeper.customer.v1.EndLookRequest
-	18, // 29: innkeeper.customer.v1.CustomerService.MoveProject:input_type -> innkeeper.customer.v1.MoveProjectRequest
-	24, // 30: innkeeper.customer.v1.PeopleService.ListPeople:input_type -> innkeeper.customer.v1.ListPeopleRequest
-	26, // 31: innkeeper.customer.v1.PeopleService.InvitePerson:input_type -> innkeeper.customer.v1.InvitePersonRequest
-	28, // 32: innkeeper.customer.v1.PeopleService.CancelInvitation:input_type -> innkeeper.customer.v1.CancelInvitationRequest
-	30, // 33: innkeeper.customer.v1.PeopleService.ChangeRole:input_type -> innkeeper.customer.v1.ChangeRoleRequest
-	32, // 34: innkeeper.customer.v1.PeopleService.RemovePerson:input_type -> innkeeper.customer.v1.RemovePersonRequest
-	34, // 35: innkeeper.customer.v1.PeopleService.SendRecovery:input_type -> innkeeper.customer.v1.SendRecoveryRequest
-	36, // 36: innkeeper.customer.v1.PeopleService.SetEmailRecovery:input_type -> innkeeper.customer.v1.SetEmailRecoveryRequest
-	16, // 37: innkeeper.customer.v1.PeopleService.ListLooks:input_type -> innkeeper.customer.v1.ListLooksRequest
-	38, // 38: innkeeper.customer.v1.PeopleService.Leave:input_type -> innkeeper.customer.v1.LeaveRequest
-	5,  // 39: innkeeper.customer.v1.CustomerService.ListCustomers:output_type -> innkeeper.customer.v1.ListCustomersResponse
-	7,  // 40: innkeeper.customer.v1.CustomerService.CreateCustomer:output_type -> innkeeper.customer.v1.CreateCustomerResponse
-	9,  // 41: innkeeper.customer.v1.CustomerService.RenameCustomer:output_type -> innkeeper.customer.v1.RenameCustomerResponse
-	3,  // 42: innkeeper.customer.v1.CustomerService.SetCustomerKnown:output_type -> innkeeper.customer.v1.SetCustomerKnownResponse
-	11, // 43: innkeeper.customer.v1.CustomerService.RemoveCustomer:output_type -> innkeeper.customer.v1.RemoveCustomerResponse
-	13, // 44: innkeeper.customer.v1.CustomerService.BeginLook:output_type -> innkeeper.customer.v1.BeginLookResponse
-	15, // 45: innkeeper.customer.v1.CustomerService.EndLook:output_type -> innkeeper.customer.v1.EndLookResponse
-	19, // 46: innkeeper.customer.v1.CustomerService.MoveProject:output_type -> innkeeper.customer.v1.MoveProjectResponse
-	25, // 47: innkeeper.customer.v1.PeopleService.ListPeople:output_type -> innkeeper.customer.v1.ListPeopleResponse
-	27, // 48: innkeeper.customer.v1.PeopleService.InvitePerson:output_type -> innkeeper.customer.v1.InvitePersonResponse
-	29, // 49: innkeeper.customer.v1.PeopleService.CancelInvitation:output_type -> innkeeper.customer.v1.CancelInvitationResponse
-	31, // 50: innkeeper.customer.v1.PeopleService.ChangeRole:output_type -> innkeeper.customer.v1.ChangeRoleResponse
-	33, // 51: innkeeper.customer.v1.PeopleService.RemovePerson:output_type -> innkeeper.customer.v1.RemovePersonResponse
-	35, // 52: innkeeper.customer.v1.PeopleService.SendRecovery:output_type -> innkeeper.customer.v1.SendRecoveryResponse
-	37, // 53: innkeeper.customer.v1.PeopleService.SetEmailRecovery:output_type -> innkeeper.customer.v1.SetEmailRecoveryResponse
-	17, // 54: innkeeper.customer.v1.PeopleService.ListLooks:output_type -> innkeeper.customer.v1.ListLooksResponse
-	39, // 55: innkeeper.customer.v1.PeopleService.Leave:output_type -> innkeeper.customer.v1.LeaveResponse
-	39, // [39:56] is the sub-list for method output_type
-	22, // [22:39] is the sub-list for method input_type
-	22, // [22:22] is the sub-list for extension type_name
-	22, // [22:22] is the sub-list for extension extendee
-	0,  // [0:22] is the sub-list for field type_name
+	26, // 21: innkeeper.customer.v1.ListPeopleResponse.guests:type_name -> innkeeper.customer.v1.ProjectGuests
+	20, // 22: innkeeper.customer.v1.ListPeopleResponse.guest_roles:type_name -> innkeeper.customer.v1.PersonRole
+	21, // 23: innkeeper.customer.v1.ProjectGuests.people:type_name -> innkeeper.customer.v1.Person
+	23, // 24: innkeeper.customer.v1.ProjectGuests.invitations:type_name -> innkeeper.customer.v1.PersonInvitation
+	23, // 25: innkeeper.customer.v1.InvitePersonResponse.invitation:type_name -> innkeeper.customer.v1.PersonInvitation
+	4,  // 26: innkeeper.customer.v1.CustomerService.ListCustomers:input_type -> innkeeper.customer.v1.ListCustomersRequest
+	6,  // 27: innkeeper.customer.v1.CustomerService.CreateCustomer:input_type -> innkeeper.customer.v1.CreateCustomerRequest
+	8,  // 28: innkeeper.customer.v1.CustomerService.RenameCustomer:input_type -> innkeeper.customer.v1.RenameCustomerRequest
+	2,  // 29: innkeeper.customer.v1.CustomerService.SetCustomerKnown:input_type -> innkeeper.customer.v1.SetCustomerKnownRequest
+	10, // 30: innkeeper.customer.v1.CustomerService.RemoveCustomer:input_type -> innkeeper.customer.v1.RemoveCustomerRequest
+	12, // 31: innkeeper.customer.v1.CustomerService.BeginLook:input_type -> innkeeper.customer.v1.BeginLookRequest
+	14, // 32: innkeeper.customer.v1.CustomerService.EndLook:input_type -> innkeeper.customer.v1.EndLookRequest
+	18, // 33: innkeeper.customer.v1.CustomerService.MoveProject:input_type -> innkeeper.customer.v1.MoveProjectRequest
+	24, // 34: innkeeper.customer.v1.PeopleService.ListPeople:input_type -> innkeeper.customer.v1.ListPeopleRequest
+	27, // 35: innkeeper.customer.v1.PeopleService.InvitePerson:input_type -> innkeeper.customer.v1.InvitePersonRequest
+	29, // 36: innkeeper.customer.v1.PeopleService.CancelInvitation:input_type -> innkeeper.customer.v1.CancelInvitationRequest
+	31, // 37: innkeeper.customer.v1.PeopleService.ChangeRole:input_type -> innkeeper.customer.v1.ChangeRoleRequest
+	33, // 38: innkeeper.customer.v1.PeopleService.RemovePerson:input_type -> innkeeper.customer.v1.RemovePersonRequest
+	35, // 39: innkeeper.customer.v1.PeopleService.SendRecovery:input_type -> innkeeper.customer.v1.SendRecoveryRequest
+	37, // 40: innkeeper.customer.v1.PeopleService.SetEmailRecovery:input_type -> innkeeper.customer.v1.SetEmailRecoveryRequest
+	16, // 41: innkeeper.customer.v1.PeopleService.ListLooks:input_type -> innkeeper.customer.v1.ListLooksRequest
+	39, // 42: innkeeper.customer.v1.PeopleService.Leave:input_type -> innkeeper.customer.v1.LeaveRequest
+	5,  // 43: innkeeper.customer.v1.CustomerService.ListCustomers:output_type -> innkeeper.customer.v1.ListCustomersResponse
+	7,  // 44: innkeeper.customer.v1.CustomerService.CreateCustomer:output_type -> innkeeper.customer.v1.CreateCustomerResponse
+	9,  // 45: innkeeper.customer.v1.CustomerService.RenameCustomer:output_type -> innkeeper.customer.v1.RenameCustomerResponse
+	3,  // 46: innkeeper.customer.v1.CustomerService.SetCustomerKnown:output_type -> innkeeper.customer.v1.SetCustomerKnownResponse
+	11, // 47: innkeeper.customer.v1.CustomerService.RemoveCustomer:output_type -> innkeeper.customer.v1.RemoveCustomerResponse
+	13, // 48: innkeeper.customer.v1.CustomerService.BeginLook:output_type -> innkeeper.customer.v1.BeginLookResponse
+	15, // 49: innkeeper.customer.v1.CustomerService.EndLook:output_type -> innkeeper.customer.v1.EndLookResponse
+	19, // 50: innkeeper.customer.v1.CustomerService.MoveProject:output_type -> innkeeper.customer.v1.MoveProjectResponse
+	25, // 51: innkeeper.customer.v1.PeopleService.ListPeople:output_type -> innkeeper.customer.v1.ListPeopleResponse
+	28, // 52: innkeeper.customer.v1.PeopleService.InvitePerson:output_type -> innkeeper.customer.v1.InvitePersonResponse
+	30, // 53: innkeeper.customer.v1.PeopleService.CancelInvitation:output_type -> innkeeper.customer.v1.CancelInvitationResponse
+	32, // 54: innkeeper.customer.v1.PeopleService.ChangeRole:output_type -> innkeeper.customer.v1.ChangeRoleResponse
+	34, // 55: innkeeper.customer.v1.PeopleService.RemovePerson:output_type -> innkeeper.customer.v1.RemovePersonResponse
+	36, // 56: innkeeper.customer.v1.PeopleService.SendRecovery:output_type -> innkeeper.customer.v1.SendRecoveryResponse
+	38, // 57: innkeeper.customer.v1.PeopleService.SetEmailRecovery:output_type -> innkeeper.customer.v1.SetEmailRecoveryResponse
+	17, // 58: innkeeper.customer.v1.PeopleService.ListLooks:output_type -> innkeeper.customer.v1.ListLooksResponse
+	40, // 59: innkeeper.customer.v1.PeopleService.Leave:output_type -> innkeeper.customer.v1.LeaveResponse
+	43, // [43:60] is the sub-list for method output_type
+	26, // [26:43] is the sub-list for method input_type
+	26, // [26:26] is the sub-list for extension type_name
+	26, // [26:26] is the sub-list for extension extendee
+	0,  // [0:26] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_customer_v1_customer_proto_init() }
@@ -2593,7 +2695,7 @@ func file_innkeeper_customer_v1_customer_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_customer_v1_customer_proto_rawDesc), len(file_innkeeper_customer_v1_customer_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   40,
+			NumMessages:   41,
 			NumExtensions: 0,
 			NumServices:   2,
 		},

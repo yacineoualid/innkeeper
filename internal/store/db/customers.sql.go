@@ -671,6 +671,56 @@ func (q *Queries) ListGuests(ctx context.Context, accountID uuid.UUID) ([]ListGu
 	return items, nil
 }
 
+const listGuestsOfCustomer = `-- name: ListGuestsOfCustomer :many
+SELECT a.id AS account_id, a.name AS account_name, u.id, u.email, u.email_confirmed_at, u.name, p.role, p.created_at AS joined_at
+FROM project_members p
+JOIN users u ON u.id = p.user_id
+JOIN hosting_accounts a ON a.id = p.account_id
+WHERE a.customer_id = $1::uuid AND a.removed_at IS NULL
+ORDER BY a.name, a.id, lower(u.name), u.id
+`
+
+type ListGuestsOfCustomerRow struct {
+	AccountID        uuid.UUID
+	AccountName      string
+	ID               uuid.UUID
+	Email            string
+	EmailConfirmedAt *time.Time
+	Name             string
+	Role             string
+	JoinedAt         time.Time
+}
+
+// Those in all of a customer's projects.
+func (q *Queries) ListGuestsOfCustomer(ctx context.Context, customerID uuid.UUID) ([]ListGuestsOfCustomerRow, error) {
+	rows, err := q.db.Query(ctx, listGuestsOfCustomer, customerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListGuestsOfCustomerRow{}
+	for rows.Next() {
+		var i ListGuestsOfCustomerRow
+		if err := rows.Scan(
+			&i.AccountID,
+			&i.AccountName,
+			&i.ID,
+			&i.Email,
+			&i.EmailConfirmedAt,
+			&i.Name,
+			&i.Role,
+			&i.JoinedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listLooks = `-- name: ListLooks :many
 SELECT id, user_name, reason, began_at, LEAST(ends_at, COALESCE(ended_at, ends_at))::timestamptz AS ends_at
 FROM customer_looks WHERE customer_id = $1 AND began_at > $2::timestamptz
@@ -817,6 +867,66 @@ func (q *Queries) NewUntilOfProjects(ctx context.Context, accountIds []uuid.UUID
 	for rows.Next() {
 		var i NewUntilOfProjectsRow
 		if err := rows.Scan(&i.ID, &i.NewUntil); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const openGuestInvitationsOf = `-- name: OpenGuestInvitationsOf :many
+SELECT a.id AS account_id, a.name AS account_name, i.id, i.email, i.role, i.created_at, i.expires_at, i.emailed_at, i.email_problem, u.name AS inviter_name
+FROM invitations i
+JOIN hosting_accounts a ON a.id = i.account_id
+LEFT JOIN users u ON u.id = i.invited_by
+WHERE i.organization_id = $1 AND a.customer_id = $1::uuid AND a.removed_at IS NULL
+    AND i.accepted_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > $2
+ORDER BY a.name, a.id, i.created_at DESC, i.id
+`
+
+type OpenGuestInvitationsOfParams struct {
+	OrganizationID uuid.UUID
+	Now            time.Time
+}
+
+type OpenGuestInvitationsOfRow struct {
+	AccountID    uuid.UUID
+	AccountName  string
+	ID           uuid.UUID
+	Email        string
+	Role         string
+	CreatedAt    time.Time
+	ExpiresAt    time.Time
+	EmailedAt    *time.Time
+	EmailProblem string
+	InviterName  *string
+}
+
+// Those to each of a customer's projects.
+func (q *Queries) OpenGuestInvitationsOf(ctx context.Context, arg OpenGuestInvitationsOfParams) ([]OpenGuestInvitationsOfRow, error) {
+	rows, err := q.db.Query(ctx, openGuestInvitationsOf, arg.OrganizationID, arg.Now)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []OpenGuestInvitationsOfRow{}
+	for rows.Next() {
+		var i OpenGuestInvitationsOfRow
+		if err := rows.Scan(
+			&i.AccountID,
+			&i.AccountName,
+			&i.ID,
+			&i.Email,
+			&i.Role,
+			&i.CreatedAt,
+			&i.ExpiresAt,
+			&i.EmailedAt,
+			&i.EmailProblem,
+			&i.InviterName,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

@@ -182,12 +182,10 @@ func (s *Service) PressingIn(ctx context.Context, projects []uuid.UUID) ([]*advi
 		if len(p.Report) == 0 || proto.Unmarshal(p.Report, r) != nil {
 			continue
 		}
-		for section, list := range map[string][]*advicev1.Advice{"/security": fileAdvice(p.ID, r, accepted), "/sites": wordPressAdvice(p.ID, r)} {
-			for _, a := range list {
-				if a.GetGrade() == now {
-					a.ProjectId, a.ProjectName, a.Link = p.ID.String(), p.Name, "/panel/projects/"+p.ID.String()+section
-					out = append(out, short(a))
-				}
+		for _, a := range append(fileAdvice(p.ID, r, accepted), wordPressAdvice(p.ID, r)...) {
+			if a.GetGrade() == now {
+				a.ProjectId, a.ProjectName, a.Link = p.ID.String(), p.Name, "/panel/projects/"+p.ID.String()+a.GetLink()
+				out = append(out, short(a))
 			}
 		}
 	}

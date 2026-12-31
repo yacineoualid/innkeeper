@@ -410,6 +410,66 @@ func TestGuests(t *testing.T) {
 	h.code("a removed project", err, connect.CodeNotFound, "being removed")
 }
 
+// TestAllWhoGetIn: the list of a customer's people has the guests in its projects, each with what they
+// added there, and who is invited; and nothing of others.
+func TestAllWhoGetIn(t *testing.T) {
+	h := newHarness(t)
+	org, other := h.customer("Anna"), h.customer("Bert")
+	h.member(org, "Anna", auth.CustomerOwner)
+	h.member(org, "Mia", auth.CustomerMember)
+	shop, blog, quiet, gone, bens := h.project("shop", &org), h.project("blog", &org), h.project("quiet", &org), h.project("gone", &org), h.project("bens", &other)
+	in := func(project uuid.UUID, who, role string) {
+		h.one(`INSERT INTO project_members (account_id, user_id, role, created_at) VALUES ($1, $2, $3, now()) RETURNING user_id`, project, h.id(who), role)
+	}
+	in(shop, "Gus", "member")
+	in(blog, "Gus", "read_only")
+	in(shop, "Rita", "read_only")
+	in(gone, "Rita", "member")
+	in(bens, "Rita", "member")
+	h.one(`UPDATE hosting_accounts SET removed_at = now() WHERE id = $1 RETURNING id`, gone)
+	h.key(shop, "Gus", "laptop")
+	h.key(blog, "Gus", "desk")
+	h.key(bens, "Rita", "hers")
+	for _, p := range []uuid.UUID{blog, quiet, bens} {
+		_, err := h.s.InvitePerson(h.staff, &customerv1.InvitePersonRequest{ProjectId: p.String(), Email: "new@example.com", Role: "member"})
+		h.ok("invite", err)
+	}
+
+	say := func(l *customerv1.ListPeopleResponse) string {
+		var out []string
+		for _, g := range l.GetGuests() {
+			one := g.GetProject() + "["
+			for _, p := range g.GetPeople() {
+				one += p.GetUser().GetName() + ":" + p.GetRole()
+				for _, k := range p.GetSshKeys() {
+					one += "+" + k.GetName()
+				}
+				one += " "
+			}
+			for _, i := range g.GetInvitations() {
+				one += i.GetEmail()
+			}
+			out = append(out, strings.TrimSpace(one)+"]")
+		}
+		return strings.Join(out, " ")
+	}
+	const all = "blog[Gus:read_only+desk new@example.com] quiet[new@example.com] shop[Gus:member+laptop Rita:read_only]"
+	l := h.list(h.as("Anna"), org.String(), "")
+	if got := say(l); got != all {
+		t.Errorf("the owner sees %s, not %s", got, all)
+	}
+	if len(l.GetGuestRoles()) != 2 || len(l.GetRoles()) != 3 || names(l) != "Anna:owner Mia:member" {
+		t.Errorf("besides: %v", l)
+	}
+	// Whoever does not say who gets in sees neither keys nor invitations.
+	if got, want := say(h.list(h.as("Mia"), org.String(), "")), "blog[Gus:read_only] shop[Gus:member Rita:read_only]"; got != want {
+		t.Errorf("a member sees %s, not %s", got, want)
+	}
+	if l := h.list(h.as("Anna"), "", shop.String()); len(l.GetGuests()) != 0 || len(l.GetGuestRoles()) != 0 || len(l.GetPeople()) != 2 {
+		t.Errorf("of one project: %v", l)
+	}
+}
+
 // TestInvitationLimits: a customer cannot have the host's relay write to
 // everybody.
 // TestSendRecovery: who may have a way back in sent to whom (ADR-0034,
