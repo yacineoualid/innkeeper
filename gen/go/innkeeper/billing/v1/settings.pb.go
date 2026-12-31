@@ -245,7 +245,10 @@ type ReadBillingSettingsResponse struct {
 	Settings *BillingSettings       `protobuf:"bytes,1,opt,name=settings,proto3" json:"settings,omitempty"`
 	// What the seller's country asks of bills beyond what is on them. Unset for none that
 	// Innkeeper knows of.
-	Rule          *CountryRule `protobuf:"bytes,2,opt,name=rule,proto3" json:"rule,omitempty"`
+	Rule *CountryRule `protobuf:"bytes,2,opt,name=rule,proto3" json:"rule,omitempty"`
+	// Which day it is where the seller is, at 00:00 UTC: a bill of now would have it. Elsewhere the
+	// month may be another one already, or still.
+	Today         *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=today,proto3" json:"today,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -290,6 +293,13 @@ func (x *ReadBillingSettingsResponse) GetSettings() *BillingSettings {
 func (x *ReadBillingSettingsResponse) GetRule() *CountryRule {
 	if x != nil {
 		return x.Rule
+	}
+	return nil
+}
+
+func (x *ReadBillingSettingsResponse) GetToday() *timestamppb.Timestamp {
+	if x != nil {
+		return x.Today
 	}
 	return nil
 }
@@ -483,10 +493,11 @@ const file_innkeeper_billing_v1_settings_proto_rawDesc = "" +
 	"\blanguage\x18\x06 \x01(\tR\blanguage\x12\x1b\n" +
 	"\ttime_zone\x18\a \x01(\tR\btimeZone\"?\n" +
 	"\x1aReadBillingSettingsRequest\x12!\n" +
-	"\tseller_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"\x97\x01\n" +
+	"\tseller_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x19R\bsellerId\"\xc9\x01\n" +
 	"\x1bReadBillingSettingsResponse\x12A\n" +
 	"\bsettings\x18\x01 \x01(\v2%.innkeeper.billing.v1.BillingSettingsR\bsettings\x125\n" +
-	"\x04rule\x18\x02 \x01(\v2!.innkeeper.billing.v1.CountryRuleR\x04rule\"k\n" +
+	"\x04rule\x18\x02 \x01(\v2!.innkeeper.billing.v1.CountryRuleR\x04rule\x120\n" +
+	"\x05today\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x05today\"k\n" +
 	"\vCountryRule\x12\x18\n" +
 	"\acountry\x18\x01 \x01(\tR\acountry\x12\x16\n" +
 	"\x06enough\x18\x02 \x01(\bR\x06enough\x12\x12\n" +
@@ -527,22 +538,23 @@ var file_innkeeper_billing_v1_settings_proto_goTypes = []any{
 	(*timestamppb.Timestamp)(nil),       // 7: google.protobuf.Timestamp
 }
 var file_innkeeper_billing_v1_settings_proto_depIdxs = []int32{
-	0, // 0: innkeeper.billing.v1.BillingSettings.invoices:type_name -> innkeeper.billing.v1.NumberSeries
-	0, // 1: innkeeper.billing.v1.BillingSettings.credit_notes:type_name -> innkeeper.billing.v1.NumberSeries
-	7, // 2: innkeeper.billing.v1.BillingSettings.updated_at:type_name -> google.protobuf.Timestamp
-	1, // 3: innkeeper.billing.v1.ReadBillingSettingsResponse.settings:type_name -> innkeeper.billing.v1.BillingSettings
-	4, // 4: innkeeper.billing.v1.ReadBillingSettingsResponse.rule:type_name -> innkeeper.billing.v1.CountryRule
-	1, // 5: innkeeper.billing.v1.SaveBillingSettingsRequest.settings:type_name -> innkeeper.billing.v1.BillingSettings
-	1, // 6: innkeeper.billing.v1.SaveBillingSettingsResponse.settings:type_name -> innkeeper.billing.v1.BillingSettings
-	2, // 7: innkeeper.billing.v1.BillingSettingsService.ReadBillingSettings:input_type -> innkeeper.billing.v1.ReadBillingSettingsRequest
-	5, // 8: innkeeper.billing.v1.BillingSettingsService.SaveBillingSettings:input_type -> innkeeper.billing.v1.SaveBillingSettingsRequest
-	3, // 9: innkeeper.billing.v1.BillingSettingsService.ReadBillingSettings:output_type -> innkeeper.billing.v1.ReadBillingSettingsResponse
-	6, // 10: innkeeper.billing.v1.BillingSettingsService.SaveBillingSettings:output_type -> innkeeper.billing.v1.SaveBillingSettingsResponse
-	9, // [9:11] is the sub-list for method output_type
-	7, // [7:9] is the sub-list for method input_type
-	7, // [7:7] is the sub-list for extension type_name
-	7, // [7:7] is the sub-list for extension extendee
-	0, // [0:7] is the sub-list for field type_name
+	0,  // 0: innkeeper.billing.v1.BillingSettings.invoices:type_name -> innkeeper.billing.v1.NumberSeries
+	0,  // 1: innkeeper.billing.v1.BillingSettings.credit_notes:type_name -> innkeeper.billing.v1.NumberSeries
+	7,  // 2: innkeeper.billing.v1.BillingSettings.updated_at:type_name -> google.protobuf.Timestamp
+	1,  // 3: innkeeper.billing.v1.ReadBillingSettingsResponse.settings:type_name -> innkeeper.billing.v1.BillingSettings
+	4,  // 4: innkeeper.billing.v1.ReadBillingSettingsResponse.rule:type_name -> innkeeper.billing.v1.CountryRule
+	7,  // 5: innkeeper.billing.v1.ReadBillingSettingsResponse.today:type_name -> google.protobuf.Timestamp
+	1,  // 6: innkeeper.billing.v1.SaveBillingSettingsRequest.settings:type_name -> innkeeper.billing.v1.BillingSettings
+	1,  // 7: innkeeper.billing.v1.SaveBillingSettingsResponse.settings:type_name -> innkeeper.billing.v1.BillingSettings
+	2,  // 8: innkeeper.billing.v1.BillingSettingsService.ReadBillingSettings:input_type -> innkeeper.billing.v1.ReadBillingSettingsRequest
+	5,  // 9: innkeeper.billing.v1.BillingSettingsService.SaveBillingSettings:input_type -> innkeeper.billing.v1.SaveBillingSettingsRequest
+	3,  // 10: innkeeper.billing.v1.BillingSettingsService.ReadBillingSettings:output_type -> innkeeper.billing.v1.ReadBillingSettingsResponse
+	6,  // 11: innkeeper.billing.v1.BillingSettingsService.SaveBillingSettings:output_type -> innkeeper.billing.v1.SaveBillingSettingsResponse
+	10, // [10:12] is the sub-list for method output_type
+	8,  // [8:10] is the sub-list for method input_type
+	8,  // [8:8] is the sub-list for extension type_name
+	8,  // [8:8] is the sub-list for extension extendee
+	0,  // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_billing_v1_settings_proto_init() }

@@ -447,6 +447,15 @@ func TestBillingSettings(t *testing.T) {
 	if i := h.bill(h.anna, line("Hosting", 500)).GetInvoice(); i.GetNumber() != "AH-0057" {
 		t.Errorf("the first is %s", i.GetNumber())
 	}
+	// In the last hour of a month by UTC, the next one has begun in Berlin: a page that offers months has to know.
+	was := h.now
+	h.now = time.Date(2027, 1, 31, 23, 30, 0, 0, time.UTC)
+	late, err := h.s.ReadBillingSettings(h.ctx, &billingv1.ReadBillingSettingsRequest{})
+	h.ok("read", err)
+	if d := late.GetToday().AsTime(); !d.Equal(time.Date(2027, 2, 1, 0, 0, 0, 0, time.UTC)) {
+		t.Errorf("today is %s", d)
+	}
+	h.now = was
 	save := func(prefix string, next uint64) error {
 		_, err := h.s.SaveBillingSettings(h.ctx, &billingv1.SaveBillingSettingsRequest{Settings: &billingv1.BillingSettings{
 			Invoices: &billingv1.NumberSeries{Prefix: prefix, Digits: 5, Next: next}, CreditNotes: &billingv1.NumberSeries{Prefix: "G", Digits: 3, Next: 1}, DueDays: 7, Footer: "Thank you.",
