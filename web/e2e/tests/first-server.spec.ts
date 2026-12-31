@@ -22,6 +22,7 @@ import { expectAccessible } from "../lib/accessible.ts";
 import { accept as acceptInvitation, confirmed } from "../lib/newcomer.ts";
 import {
   entry as entryOf,
+  find,
   goToOnlyProject,
   goToProject,
   isThere,
@@ -1417,6 +1418,41 @@ test("lets two customers in, each to their own project", async ({ browser }) => 
   await form.getByLabel("Domain", { exact: true }).fill(`login.${site.domain}`);
   await form.getByRole("button", { name: "Create site" }).click();
   await expect(form.getByText(/which somebody else has here/)).toContainText("Ask your host");
+});
+
+test("finds with a few letters what somebody may see, and nothing else", async () => {
+  const [anna, bert] = [browserOf(customers[0].owner), browserOf(customers[1].owner)];
+  await page.goto("/console");
+  const all = await find(page, site.domain);
+  const found = all.filter({ hasText: `site of ${customers[0].name}` });
+  await expect(found).toContainText(site.name);
+  await expectAccessible(page, "what somebody finds");
+  await found.click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(site.name);
+
+  // A customer finds what there is to do with their own, and goes there with Enter.
+  await goToOnlyProject(anna);
+  const own = await find(anna, `logs of ${site.name}`);
+  await expect(own.first()).toContainText(`Logs of ${site.name}`);
+  await anna.keyboard.press("Enter");
+  await expect(anna.getByRole("heading", { level: 1 })).toHaveText("Logs");
+  await expect((await find(anna, site.domain)).first()).toContainText(site.name);
+  await anna.keyboard.press("Escape");
+
+  // The other one does not, and does not hear that there would be something.
+  await goToOnlyProject(bert);
+  await find(bert, site.domain);
+  await expect(bert.getByText("Nothing here has that name")).toBeVisible();
+  await bert.keyboard.press("Escape");
+  const call = (data: object) =>
+    bert.request.post("/rpc/innkeeper.find.v1.FindService/Find", { data });
+  for (const words of [site.domain, account, customers[0].name]) {
+    expect(await (await call({ words })).json(), words).toEqual({});
+  }
+  await page.goto("/console/customers");
+  const link = page.getByRole("link", { name: customers[0].name, exact: true });
+  const id = (await link.getAttribute("href"))?.split("/").at(-1);
+  expect((await call({ customerId: id })).status(), "within the other's").toBe(404);
 });
 
 test("lets a customer make a project in a place, with what its plan has", async () => {
@@ -6414,7 +6450,7 @@ async function connectAi(ai: MadeUpProvider, key: string) {
   await save.click();
   // What comes next is there before this form is gone, and then there are two of these.
   await expect(save).toHaveCount(0);
-  await page.getByRole("button", { name: "Change the model and its costs" }).click();
+  await page.getByRole("button", { name: /^(Change the|Choose a) model and its costs$/ }).click();
   const model = page.getByLabel("Model");
   await expect(model.getByRole("option", { name: "made-up-large" })).toBeAttached();
   await model.selectOption("made-up-large");

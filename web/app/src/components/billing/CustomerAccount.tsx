@@ -15,6 +15,7 @@ import { Button, Card, Checkbox, Field, Notice } from "@innkeeper/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
+import { useAsked } from "../../lib/asked.ts";
 import { movementNames } from "../../lib/billing.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import { ForFirm } from "../../lib/firm.tsx";
@@ -95,6 +96,7 @@ function AccountWithFirm({
   const account = useQuery(PaymentService.method.readAccount, at, { enabled });
   const bills = useQuery(InvoiceService.method.listInvoices, at, { enabled });
   const [doing, setDoing] = useState<"bill" | "payment" | "refund">();
+  useAsked("bill", () => setDoing("bill"), enabled && canManage && other === "");
   if (!enabled) return null;
   const error = account.error ?? bills.error;
   const balances = account.data?.balances ?? [];

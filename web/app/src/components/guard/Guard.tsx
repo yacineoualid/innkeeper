@@ -16,6 +16,7 @@ import { Badge, Button, Card, Field, Notice, PrimaryButton, Switch } from "@innk
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { type FormEvent, type ReactNode, useState } from "react";
+import { useAsked } from "../../lib/asked.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
 import { signInName, sparedReason } from "../../lib/guard.ts";
@@ -272,6 +273,7 @@ function SparedCard({ spared }: { spared: Spared[] }) {
 function AddNever({ busy, onAdd }: { busy: boolean; onAdd: (n: NeverBanned) => Promise<boolean> }) {
   const [address, setAddress] = useState("");
   const [note, setNote] = useState("");
+  useAsked("never", ({ fill = "" }) => setAddress(fill));
   async function add(e: FormEvent) {
     e.preventDefault();
     if (await onAdd(create(NeverBannedSchema, { address: address.trim(), note: note.trim() }))) {

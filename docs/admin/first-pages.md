@@ -2,6 +2,8 @@
 
 Most customers have one or two websites, and look in now and then. So the panel begins with their sites: how they are, what they look like, and the one button that they came for. The design is in the [plan of the interface](../ui-plan.md#4-the-customers-first-pages-l), and the drawings came first.
 
+Whoever knows what they want types it in [Find or do](find-or-do.md), at the top of the menu.
+
 You see the same pages of each project, with its name above them and its [sections](hosting-accounts.md#projects-in-the-customer-panel) as tabs.
 
 ## Home

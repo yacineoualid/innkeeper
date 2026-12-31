@@ -200,6 +200,7 @@ FileService.renameFile
 FileService.sendUploadChunk
 FileService.startUpload
 FileService.writeFile
+FindService.find
 FirewallService.getFirewall
 FirewallService.keepFirewall
 FirewallService.listListeners

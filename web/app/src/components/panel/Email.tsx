@@ -13,6 +13,7 @@ import { Badge, Button, Card, EmptyState, Field, Notice } from "@innkeeper/ui";
 import { Link } from "@tanstack/react-router";
 import { Mail, Plus } from "lucide-react";
 import { type FormEvent, useId, useState } from "react";
+import { type Asked, useAsked } from "../../lib/asked.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import {
   describeContents,
@@ -41,6 +42,19 @@ export function Email({ projectId, canManage }: { projectId: string; canManage: 
   const [adding, setAdding] = useState(false);
   const domains = data?.domains ?? [];
   const domain = domains.find((d) => d.id === opened);
+  // Somebody came for one domain, or for one mailbox of it.
+  const [asked, setAsked] = useState<{ what: Asked; times: number }>();
+  useAsked(
+    "mail",
+    (what) => {
+      const name = what.which?.split("@").at(-1);
+      const one = domains.find((d) => d.name === name);
+      setOpened(one?.id);
+      setAdding(!name && canManage);
+      setAsked((was) => ({ what, times: (was?.times ?? 0) + 1 }));
+    },
+    !!data,
+  );
   const stopped = data && data.stopped.length > 0 && (
     <StoppedSenders
       projectId={projectId}
@@ -54,12 +68,16 @@ export function Email({ projectId, canManage }: { projectId: string; canManage: 
       <div className="flex flex-col gap-6">
         {stopped}
         <MailDomainPage
-          key={domain.id}
+          key={`${domain.id} ${asked?.times}`}
           domain={domain}
+          asked={asked?.what}
           mail={data}
           canManage={canManage}
           onChange={refetch}
-          onBack={() => setOpened(undefined)}
+          onBack={() => {
+            setOpened(undefined);
+            setAsked(undefined);
+          }}
         />
       </div>
     );

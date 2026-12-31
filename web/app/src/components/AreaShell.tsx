@@ -3,12 +3,14 @@
 import type { User } from "@innkeeper/api";
 import { Link, useLocation } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import { useShown } from "../lib/asked.ts";
 import { MenuHere } from "../lib/menuHere.ts";
 import { type NavGroup, openEntry } from "../lib/nav.ts";
 import { useFreshNeeds, useNeeds, withWaits } from "../lib/needs.ts";
 import { useWide } from "../lib/wide.ts";
 import { CancelLink } from "./CancelLink.tsx";
 import { ControlPlaneStatus } from "./ControlPlaneStatus.tsx";
+import { Find, FindField, useFinder } from "./finder/FindField.tsx";
 import { Logo } from "./Logo.tsx";
 import { MainMenu, PageTabs, PhoneBar } from "./MainMenu.tsx";
 import { NewVersionNotice } from "./NewVersionNotice.tsx";
@@ -18,8 +20,8 @@ import { UserMenu } from "./UserMenu.tsx";
 import { WithdrawLink } from "./WithdrawLink.tsx";
 
 /**
- * The frame of the console and the panel. Beside the page stands the menu, with where one is above it
- * and who one is below. On a phone, four entries are in a bar at the bottom, and the rest behind
+ * The frame of the console and the panel. Beside the page stands the menu, with where one is and the
+ * field "Find or do" above it, and who one is below. On a phone, four entries are in a bar at the bottom, and the rest behind
  * "More".
  */
 export function AreaShell({
@@ -30,6 +32,7 @@ export function AreaShell({
   account,
   above,
   brief = false,
+  projectId,
   children,
 }: {
   area: string;
@@ -44,9 +47,13 @@ export function AreaShell({
   above?: ReactNode;
   /** Says nothing of versions, for those who do not run the server. */
   brief?: boolean;
+  /** The project at which somebody looks, for what they can do there. */
+  projectId?: string;
   children: ReactNode;
 }) {
   const wide = useWide();
+  const finder = useFinder();
+  useShown();
   const { data } = useNeeds();
   useFreshNeeds();
   const menu = withWaits(entries, data?.needs);
@@ -92,11 +99,15 @@ export function AreaShell({
       >
         Go to the page
       </a>
+      <Find menu={entries} projectId={projectId} {...finder} />
       <div className="flex min-h-dvh">
         {wide && (
           <div className="sticky top-0 flex h-dvh w-64 shrink-0 flex-col gap-3 border-e border-line bg-side pt-4 max-lg:hidden">
             <div className="px-5">{logo}</div>
             {place && <div className="px-3">{place(false)}</div>}
+            <div className="px-3">
+              <FindField onOpen={() => finder.setOpen(true)} />
+            </div>
             <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
               <MainMenu label={area} groups={menu} open={entry} />
             </div>
@@ -113,6 +124,7 @@ export function AreaShell({
             <header className="flex items-center gap-2 px-4 pt-3 sm:px-8">
               {logo}
               <div className="flex min-w-0 flex-1">{place?.(true)}</div>
+              <FindField slim onOpen={() => finder.setOpen(true)} />
               {account && <UserMenu user={account.user} accountPage={account.page} />}
             </header>
           )}

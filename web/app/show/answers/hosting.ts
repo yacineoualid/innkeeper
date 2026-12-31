@@ -185,7 +185,7 @@ function add(projectId: string, name: string, domain: string) {
 }
 
 /** The sites that do not work. */
-const down = new Set(["cafe-lumen-website", "studio-kern-vogel-fotografie"]);
+export const down = new Set(["cafe-lumen-website", "studio-kern-vogel-fotografie"]);
 
 const sites = new Map<string, Site[]>(
   customers.map((c, i) => [
@@ -228,7 +228,7 @@ function clientsOf(c: CustomerOfHouse): Site[] {
   ];
 }
 
-const sitesOf = (id: string): ListSitesResponse =>
+export const sitesOf = (id: string): ListSitesResponse =>
   create(ListSitesResponseSchema, { sites: sites.get(id) ?? [] });
 
 const allSites = () => [...sites.values()].flat();
@@ -260,7 +260,7 @@ const alerts: MessageInitShape<typeof AlertSchema>[] = [
   },
 ];
 
-const mailboxes = ["hello", "orders", "tom"].map((name, i) => ({
+export const mailboxes = ["hello", "orders", "tom"].map((name, i) => ({
   id: `m-${name}`,
   domainId: "d-annas-tulips",
   address: `${name}@annas-tulips.example`,

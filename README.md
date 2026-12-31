@@ -60,6 +60,7 @@ Hosts who sell with it, and what they find. That makes it a beta. Then hosts who
 | [Setup and Settings](docs/admin/setup-and-settings.md) | The setup questions, profiles, the Settings page and emails |
 | [The menu](docs/admin/the-menu.md) | What is where, for you and for your customers |
 | [What needs you](docs/admin/what-needs-you.md) | One list of what waits for you, and what is to come |
+| [Find or do](docs/admin/find-or-do.md) | One field for everything: a site, a customer, a bill, or what you want to do |
 | [What a customer sees first](docs/admin/first-pages.md) | Their sites with pictures and page views, a page for each, the way back to an earlier day, and what happened lately |
 | [First administrator](docs/admin/first-administrator.md) | Creating the first administrator and signing in with a passkey |
 | [Customers](docs/admin/customers.md) | Customers, their people and guests: who sees and changes what, invitations, emails, and what is missing |

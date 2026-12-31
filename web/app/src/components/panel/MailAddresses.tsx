@@ -6,25 +6,31 @@ import { type MailAddress, type Mailbox, type MailDomain, MailService } from "@i
 import { Button, Card, Field, Notice, SelectField, TextArea } from "@innkeeper/ui";
 import { Plus } from "lucide-react";
 import { type FormEvent, useState } from "react";
+import type { Asked } from "../../lib/asked.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import { addressesFrom, nameOf } from "../../lib/mail.ts";
 
 /** Addresses that lead to others, and who gets what is left. */
 export function MailAddresses({
   domain: d,
+  asked,
   mailboxes,
   addresses,
   canManage,
   onChange,
 }: {
   domain: MailDomain;
+  /** Somebody came to add one, perhaps with a name that they have said. */
+  asked?: Asked;
   mailboxes: Mailbox[];
   addresses: MailAddress[];
   canManage: boolean;
   onChange: () => Promise<unknown>;
 }) {
   const transport = useTransport();
-  const [form, setForm] = useState<MailAddress | "new">();
+  const [form, setForm] = useState<MailAddress | "new" | undefined>(
+    asked && canManage ? "new" : undefined,
+  );
   const [busy, setBusy] = useState<string>();
   const [error, setError] = useState<string>();
   const client = createClient(MailService, transport);
@@ -63,6 +69,7 @@ export function MailAddresses({
           <AddressForm
             key={form === "new" ? "new" : form.id}
             domain={d}
+            called={asked?.fill}
             address={form === "new" ? undefined : form}
             onCancel={() => setForm(undefined)}
             onSaved={async () => {
@@ -148,18 +155,21 @@ export function MailAddresses({
 
 function AddressForm({
   domain: d,
+  called = "",
   address,
   onCancel,
   onSaved,
 }: {
   domain: MailDomain;
+  /** The name with which a new one begins. */
+  called?: string;
   /** The one that is changed, or undefined for a new one. */
   address?: MailAddress;
   onCancel: () => void;
   onSaved: () => Promise<void>;
 }) {
   const transport = useTransport();
-  const [name, setName] = useState(address ? nameOf(address.address) : "");
+  const [name, setName] = useState(address ? nameOf(address.address) : called);
   const [to, setTo] = useState(address?.to.join("\n") ?? "");
   const [problems, setProblems] = useState<{ name?: string; to?: string }>({});
   const [error, setError] = useState<string>();

@@ -59,6 +59,7 @@ function PanelLayout() {
             }
             above={me.look && <LookBar look={me.look} />}
             brief={!isStaff(me)}
+            projectId={isStaff(me) ? projectId : id}
           >
             {!me.look && me.cameFrom && !me.hasPasskey ? (
               <div className="mb-6">

@@ -25,9 +25,9 @@ Who attacks: a customer who is curious about others, a guest of a project who wa
 | Whoever looks at a customer's panel finds more than that customer sees | They find what is in the projects, and neither bills nor tickets, and cannot name a reseller | `TestWhoFindsWhat`, `TestNobodyLearnsMore` |
 | Words break out of the query, or are a pattern that takes for ever | They are parameters. The signs of a pattern mean themselves. 200 letters and eight words count at most, and a search is given up after 5 seconds | `TestSigns` |
 | Many searches at once keep the database busy | A customer's search reads what is theirs and takes 0.03 seconds with 2,000 customers here. The [limit for each person](threat-note-customers.md) counts for it as for all calls. The browser waits for a pause before it asks, and gives up what it asked before | measured, see the ADR |
-| The logs have what people look for | The words go in the body of a request, and never in an address. An error is logged without them | `TestInNoLog` |
-| Somebody else at the same computer reads what was opened before | The browser alone keeps the last few, and forgets them when somebody signs out | with the pages |
-| Enter does something that nobody meant | It opens a place, and never does anything. What changes something asks there, with a passkey where that is so now | with the pages |
+| The logs have what people look for | The panel sends every call with POST, so the words are in the body of a request, and never in an address. An error is logged without them. What goes along to a form, such as the name of a new mailbox, is in no address either | `TestInNoLog`, `FindOrDo.test.tsx`, `finder.spec.ts` |
+| Somebody else at the same computer reads what was opened before | The browser alone keeps the last few, for the person who is signed in, and forgets them when they sign out and after two weeks. For whoever looks at a customer's panel it keeps nothing | `finds.test.ts`, `finder.spec.ts` |
+| Enter does something that nobody meant | It opens a place, and never does anything. What changes something asks there, with a passkey where that is so now | `doings.test.ts`, `finder.spec.ts` |
 
 ## Known gaps (accepted for now)
 

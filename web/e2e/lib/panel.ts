@@ -136,6 +136,16 @@ export async function userOf(page: Page): Promise<{ project: string; uid: string
   return { project, uid };
 }
 
+/** Opens "Find or do" with its keys, and types something. */
+export async function find(page: Page, words: string): Promise<Locator> {
+  const field = page.getByRole("combobox", { name: "What do you want to find or do?" });
+  await expect(page.getByRole("button", { name: "Find or do" })).toBeVisible();
+  await page.keyboard.press("Control+k");
+  await expect(field).toBeFocused();
+  await field.fill(words);
+  return page.getByRole("option");
+}
+
 /** A card of a page, by its title. */
 export function card(page: Page, title: string): Locator {
   return page

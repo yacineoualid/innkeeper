@@ -51,7 +51,7 @@ const ticket = (
   });
 };
 
-const tickets: Ticket[] = [
+export const tickets: Ticket[] = [
   ticket(
     "t1",
     2041,

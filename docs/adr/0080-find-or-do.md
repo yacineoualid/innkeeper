@@ -32,9 +32,10 @@ The [plan of the interface](../ui-plan.md) wants one field for everything, on ev
 8. **What is pasted is taken apart**: of `https://www.example.com/shop?id=1` the domain is looked for, and a domain with an umlaut as the DNS writes it. An address on the internet is looked for as a whole, and says whether Guard keeps it out.
 9. **It does not guess at a wrong letter.** A wrong guess at the top, with Enter right after it, leads somewhere else than one meant.
 10. **It looks at names and numbers, not into things**: not into files, emails, or what is written in a ticket. The list of tickets does that.
-11. **What somebody types is in no log.** It goes in the body of a request, and never in an address. Errors are logged without it.
-12. **What somebody opened lately, only their browser knows**, and forgets it when they sign out.
-13. **There is no index.** Each search reads what there is now, so nothing is found that is gone, and nothing has to be kept in step. Bills are looked at by their number only if somebody typed a digit: there are more of them than of anything else, and nearly all that people type are names.
+11. **What somebody types is in no log.** It goes in the body of a request, and never in an address. Errors are logged without it. The panel sent all questions that change nothing with GET before, so that their contents were in the address: a test for this decision showed that. It sends every call with POST now, also those of the lists that have a search of their own.
+12. **It opens the form, not only the page.** Which one, and what is to be in it, goes along with the way there, in the browser's own memory of the page and in no address. The page takes it once: whoever comes back, or loads the page again, finds it as it is.
+13. **What somebody opened lately, only their browser knows**, and forgets it when they sign out.
+14. **There is no index.** Each search reads what there is now, so nothing is found that is gone, and nothing has to be kept in step. Bills are looked at by their number only if somebody typed a digit: there are more of them than of anything else, and nearly all that people type are names.
 
 ## Consequences
 
@@ -42,6 +43,8 @@ The [plan of the interface](../ui-plan.md) wants one field for everything, on ev
 - A part of a domain with an umlaut is not found: *müll* does not lead to `müller.example`, and *müller.example* does.
 - Bills that came from WHMCS as papers are not found. They have no page of their own, and stand with their customer.
 - A kind of thing that is new has to be added in `internal/find`, and a test fails if its query does not say whose things it looks at.
+- Whoever adds a page or a form adds it to the list of what people can do (`web/app/src/lib/doings.ts`), with other words for it. Tests check that each entry leads to a page and to a card that there are.
+- The field and all that it knows weigh 6 kB more for the first page, packed, and 10 kB that come once the page stands.
 - The words for kinds are English. They become part of the panel's languages with P7.
 
 ## Alternatives considered

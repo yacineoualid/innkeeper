@@ -7,6 +7,7 @@ import { Menu, MenuItem, MenuLabel, MenuSeparator } from "@innkeeper/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { ChevronDown, LogOut, UserRound } from "lucide-react";
+import { forgetOpened } from "../lib/forget.ts";
 
 /** Up to two initials, such as "AM" for "Alex Martin". */
 export function initials(name: string, email: string): string {
@@ -38,6 +39,7 @@ export function UserMenu({
     } finally {
       // Forget everything cached for this user, even if the call failed.
       queryClient.removeQueries();
+      forgetOpened();
       await navigate({ to: "/sign-in" });
     }
   }

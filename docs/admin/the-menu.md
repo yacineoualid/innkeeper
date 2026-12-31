@@ -2,6 +2,8 @@
 
 What is where in Innkeeper, for you and for your customers. On a computer, the menu stands beside the page. On a phone, four entries are in a bar at the bottom, and the rest is behind **More**.
 
+Above it is **Find or do**, with which you [get anywhere](find-or-do.md) by a few letters: Ctrl K opens it. On a phone, it is the magnifier at the top.
+
 Everybody sees only what their [role](staff-and-roles.md) and [what the installation is for](setup-and-settings.md#profiles) have use for. If only one tab of an entry is left, the entry has the name of that page.
 
 ## For you and your staff

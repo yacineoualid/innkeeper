@@ -7,6 +7,7 @@ import { Button, PrimaryButton } from "./Button.tsx";
 import { ColumnChart, LineChart } from "./Chart.tsx";
 import { Dialog, DialogClose } from "./Dialog.tsx";
 import { Notice } from "./Feedback.tsx";
+import { Finder, type FinderGroup } from "./Finder.tsx";
 import { Checkbox, ChoiceGroup, Field, SegmentedControl, Switch, TextArea } from "./Form.tsx";
 import { Meter } from "./Layout.tsx";
 import { Menu, MenuItem, MenuRadioGroup, MenuRadioItem } from "./Menu.tsx";
@@ -453,5 +454,150 @@ describe("LineChart", () => {
     render(chart([]));
     expect(screen.getByText("Nothing was measured in this time.")).toBeVisible();
     expect(screen.queryByRole("slider")).toBeNull();
+  });
+});
+
+/** A finder that writes down what came of it. */
+function Page({ found, did, inside }: { found: FinderGroup[]; did: string[]; inside?: string }) {
+  const [words, setWords] = useState("");
+  return (
+    <Finder
+      open
+      onOpenChange={(open) => did.push(open ? "open" : "close")}
+      title="What do you want to find?"
+      placeholder="Find"
+      words={words}
+      onWords={setWords}
+      inside={inside}
+      groups={found}
+      said={`${found[0]?.items.length} results`}
+      onChoose={(i) => did.push(`choose ${i.id}`)}
+      onInto={(i) => did.push(`into ${i.id}`)}
+      onLeave={() => did.push("leave")}
+    />
+  );
+}
+
+describe("Finder", () => {
+  const groups = (...ids: string[]): FinderGroup[] => [
+    {
+      label: "Go to",
+      items: ids.map((id) => ({
+        id,
+        label: id,
+        icon: null,
+        href: `#${id}`,
+        ...(id === "shop" && { into: "What you can do with shop" }),
+      })),
+    },
+  ];
+
+  function setup(first: FinderGroup[] = groups("shop", "blog", "mail"), inside?: string) {
+    const did: string[] = [];
+    const view = render(<Page found={first} did={did} inside={inside} />);
+    const field = screen.getByRole("combobox", { name: "What do you want to find?" });
+    const press = (key: string, init = {}) => fireEvent.keyDown(field, { key, ...init });
+    const chosen = () => {
+      const option = screen.getByRole("option", { selected: true });
+      expect(field).toHaveAttribute("aria-activedescendant", option.id);
+      return option.textContent;
+    };
+    return {
+      did,
+      field,
+      press,
+      chosen,
+      find: (...ids: string[]) =>
+        view.rerender(<Page found={groups(...ids)} did={did} inside={inside} />),
+    };
+  }
+
+  it("has the focus in the field, and the first one chosen", () => {
+    const { field, chosen } = setup();
+    expect(field).toHaveFocus();
+    expect(chosen()).toBe("shop");
+    expect(screen.getByRole("status")).toHaveTextContent("3 results");
+  });
+
+  it("goes through them with the arrow keys, round and round, and opens one with Enter", () => {
+    const { did, press, chosen } = setup();
+    press("ArrowDown");
+    expect(chosen()).toBe("blog");
+    press("ArrowUp");
+    press("ArrowUp");
+    expect(chosen()).toBe("mail");
+    press("ArrowDown");
+    expect(chosen()).toBe("shop");
+    press("Enter");
+    // It ends a word in Japanese, and opens nothing.
+    press("Enter", { isComposing: true });
+    expect(did).toEqual(["choose shop"]);
+  });
+
+  it("keeps the one that was chosen while others come, and begins anew with other words", () => {
+    const { field, press, chosen, find } = setup();
+    press("ArrowDown");
+    find("news", "shop", "blog");
+    expect(chosen()).toBe("blog");
+    fireEvent.change(field, { target: { value: "b" } });
+    expect(chosen()).toBe("news");
+  });
+
+  it("goes into one with the right arrow key at the end of the words, and out with Backspace", () => {
+    const { did, field, press } = setup(undefined, "Annas Tulips");
+    press("ArrowRight");
+    press("ArrowDown");
+    press("ArrowRight");
+    expect(did).toEqual(["into shop"]);
+    press("Backspace");
+    expect(did).toEqual(["into shop", "leave"]);
+    fireEvent.change(field, { target: { value: "sh" } });
+    press("Backspace");
+    (field as HTMLInputElement).setSelectionRange(0, 0);
+    press("ArrowRight");
+    expect(did).toEqual(["into shop", "leave"]);
+    fireEvent.click(screen.getByTitle("What you can do with shop"));
+    fireEvent.click(screen.getByRole("button", { name: "Leave Annas Tulips" }));
+    expect(did).toEqual(["into shop", "leave", "into shop", "leave"]);
+  });
+
+  it("leaves a click with Ctrl to the browser, which opens a new tab", () => {
+    const { did } = setup();
+    const blog = screen.getByRole("option", { name: "blog" });
+    expect(blog).toHaveAttribute("href", "#blog");
+    fireEvent.click(blog, { ctrlKey: true });
+    expect(did).toEqual([]);
+    fireEvent.click(blog);
+    expect(did).toEqual(["choose blog"]);
+  });
+
+  it("marks what was typed, and says how it is behind the name", () => {
+    setup([
+      {
+        label: "Go to",
+        items: [
+          { id: "a", label: "Annas Tulips", icon: null, marks: [[6, 9]], hint: "2 sites" },
+          {
+            id: "b",
+            label: "Bert",
+            icon: null,
+            marks: [
+              [3, 1],
+              [0, 1],
+              [0, 2],
+            ],
+          },
+        ],
+      },
+    ]);
+    const one = screen.getByRole("option", { name: /^Annas Tulips ?, ?2 sites$/ });
+    expect(one.querySelector("mark")).toHaveTextContent("Tul");
+    expect(screen.getByRole("option", { name: "Bert" }).querySelectorAll("mark")).toHaveLength(1);
+  });
+
+  it("closes with Escape", () => {
+    const { did } = setup();
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    expect(did).toEqual(["close"]);
   });
 });

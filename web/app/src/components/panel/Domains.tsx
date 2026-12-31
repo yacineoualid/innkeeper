@@ -13,6 +13,7 @@ import { Badge, Button, Card, EmptyState, Field, Notice } from "@innkeeper/ui";
 import { Link } from "@tanstack/react-router";
 import { Network, Plus } from "lucide-react";
 import { type FormEvent, useState } from "react";
+import { useAsked } from "../../lib/asked.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import { isStaff, useCurrentUser } from "../../lib/session.ts";
 import {
@@ -44,6 +45,14 @@ export function Domains({ projectId, canManage }: { projectId: string; canManage
   const [adding, setAdding] = useState(false);
   const zones = data?.zones ?? [];
   const zone = zones.find((z) => z.id === opened);
+  useAsked(
+    "domain",
+    ({ which }) => {
+      setOpened(zones.find((z) => z.name === which)?.id);
+      setAdding(!which);
+    },
+    !!data,
+  );
   if (data && zone) {
     return (
       <ZoneEditor

@@ -2,6 +2,7 @@
 
 import type { Made } from "../transport.ts";
 import { rest } from "./console.ts";
+import { finding } from "./find.ts";
 import { hosting } from "./hosting.ts";
 import { happenings } from "./lately.ts";
 import { money } from "./money.ts";
@@ -17,5 +18,6 @@ export const answers = (): Made[] => [
   ...money(),
   ...support(),
   ...needs(),
+  ...finding(),
   ...rest(),
 ];

@@ -6,6 +6,7 @@ import { type PhpVersion, SiteService } from "@innkeeper/api";
 import { Button, Checkbox, Field } from "@innkeeper/ui";
 import { Plus } from "lucide-react";
 import { useState } from "react";
+import { useAsked } from "../../lib/asked.ts";
 import type { Backend } from "../../lib/backends.ts";
 import { checkSiteName } from "../../lib/sites.ts";
 import { DomainRefused } from "./DomainRefused.tsx";
@@ -44,6 +45,7 @@ export function NewSite({
   const [folder, setFolder] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
+  useAsked("site", ({ fill = "" }) => (fill.includes(".") ? setDomain(fill) : setName(fill)));
 
   async function create(besideOthers: boolean) {
     const wanted = name.trim();
