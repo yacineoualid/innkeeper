@@ -119,8 +119,8 @@ func TestLookAtNameWithZone(t *testing.T) {
 	}
 	h.exec(`UPDATE zones SET leads = 'used'`)
 	res = must[*hostingv1.LookAtNameResponse](h)(siteHandler{h.svc}.LookAtName(ctx, &hostingv1.LookAtNameRequest{ProjectId: tina, Domain: "shop.flowers.example"}))
-	if res.GetToShow() {
-		t.Errorf("with its DNS here: %v", res)
+	if res.GetToShow() || !res.GetLeadsHere() || len(res.GetAddresses()) != 0 {
+		t.Errorf("with its DNS here, nobody has to be asked where it leads: %v", res)
 	}
 	res = must[*hostingv1.LookAtNameResponse](h)(siteHandler{h.svc}.LookAtName(ctx, &hostingv1.LookAtNameRequest{ProjectId: other, Domain: "shop.flowers.example"}))
 	if res.GetZone() != "" || res.GetProblem() == "" {
@@ -197,5 +197,89 @@ func TestUnpackIntoSite(t *testing.T) {
 	}
 	if _, err := files.ReadUnpacking(auth.WithPrincipal(bg, &auth.Principal{UserID: h.ownerID}), &hostingv1.ReadUnpackingRequest{SiteId: uuid.NewString()}); codeOf(err) != connect.CodeNotFound {
 		t.Errorf("no such site: %v", err)
+	}
+}
+
+// TestAskSite: a new site gets its certificate as its own server asks it. Nobody asks for one whose domain leads
+// elsewhere, and not all the time for one that cannot be had.
+func TestAskSite(t *testing.T) {
+	h := newHarness(t)
+	node := h.addNode("main", time.Second, "control", "web", "dns")
+	h.withNameServers("ns1.host.example", "ns2.host.example")
+	h.svc.cfg.Resolver = addressBook{"here.example": "192.0.2.10", "away.example": "198.51.100.7"}
+	alice := h.mustCreate("alice", "")
+	sites := siteHandler{h.svc}
+	site := func(name, domain string) string {
+		return must[*hostingv1.CreateSiteResponse](h)(sites.CreateSite(h.owner, &hostingv1.CreateSiteRequest{ProjectId: alice.GetId(), Name: name, Domain: domain})).GetSite().GetId()
+	}
+	var asked []string
+	problem := ""
+	h.svc.ask = func(_ context.Context, n uuid.UUID, req *agentv1.AgentRequest, _ time.Duration) (*agentv1.AgentResponse, error) {
+		asked = append(asked, req.GetVisitSite().GetHost())
+		if n != node {
+			t.Errorf("the server %s was asked", n)
+		}
+		return &agentv1.AgentResponse{Result: &agentv1.AgentResponse_VisitSite{VisitSite: &agentv1.VisitSiteResponse{Problem: problem}}}, nil
+	}
+	ask := func(id string) *hostingv1.AskSiteResponse {
+		t.Helper()
+		return must[*hostingv1.AskSiteResponse](h)(sites.AskSite(h.owner, &hostingv1.AskSiteRequest{SiteId: id}))
+	}
+	if _, err := sites.AskSite(h.owner, &hostingv1.AskSiteRequest{SiteId: uuid.NewString()}); codeOf(err) != connect.CodeNotFound {
+		t.Errorf("no such site: %v", err)
+	}
+
+	res := ask(site("away", "away.example"))
+	if want := (&hostingv1.AskSiteResponse{Host: "away.example", Addresses: []string{"198.51.100.7"}}); !proto.Equal(res, want) || len(asked) != 0 {
+		t.Errorf("one that leads elsewhere: %v, asked %q", res, asked)
+	}
+	preview := ask(site("later", ""))
+	if !preview.GetReached() || !preview.GetLeadsHere() || !strings.HasSuffix(preview.GetHost(), ".sslip.io") || len(asked) != 1 || asked[0] != preview.GetHost() {
+		t.Errorf("a preview: %v, asked %q", preview, asked)
+	}
+
+	// Without a certificate, there are more and more minutes in between.
+	here := site("here", "here.example")
+	problem, asked = "the connection broke off", nil
+	for range 60 * 60 {
+		if res := ask(here); res.GetReached() || !res.GetLeadsHere() || res.GetProblem() != problem {
+			t.Fatalf("while it has no certificate: %v", res)
+		}
+		h.now = h.now.Add(time.Second)
+	}
+	if n := len(asked); n < 6 || n > 12 {
+		t.Errorf("in an hour, it was asked %d times", n)
+	}
+	h.now = h.now.Add(askMost)
+	problem = "it answered 503 (Service Unavailable)"
+	if res := ask(here); !res.GetReached() || res.GetProblem() != problem {
+		t.Errorf("one that is closed still: %v", res)
+	}
+	problem, asked = "", nil
+	for range 3 {
+		if res := ask(here); !res.GetReached() || res.GetProblem() != "" {
+			t.Errorf("one that is there: %v", res)
+		}
+	}
+	if len(asked) != 3 {
+		t.Errorf("asked %q", asked)
+	}
+
+	// With its DNS here, it is asked once our name servers have its record. Nobody looks for that before, as the DNS
+	// would keep the answer that there is none.
+	zone := must[*hostingv1.CreateZoneResponse](h)(zoneHandler{h.svc}.CreateZone(h.owner, &hostingv1.CreateZoneRequest{ProjectId: alice.GetId(), Name: "flowers.example"})).GetZone()
+	h.exec(`UPDATE zones SET leads = 'used' WHERE id = $1`, zone.GetId())
+	shop := site("shop", "shop.flowers.example")
+	asked = nil
+	h.svc.cfg.Resolver = addressBook{}
+	for _, what := range []string{"before the zone has it", "before the name servers have it"} {
+		if res := ask(shop); res.GetLeadsHere() || len(asked) != 0 {
+			t.Errorf("%s: %v, asked %q", what, res, asked)
+		}
+		h.sync()
+	}
+	h.exec(`UPDATE node_objects SET observed_generation = generation, state = 'ready' WHERE kind = 'zone'`)
+	if res := ask(shop); !res.GetLeadsHere() || !res.GetReached() || len(asked) != 1 {
+		t.Errorf("with its record there: %v, asked %q", res, asked)
 	}
 }

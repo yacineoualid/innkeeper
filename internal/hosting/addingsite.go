@@ -6,7 +6,10 @@ import (
 	"context"
 	"errors"
 	"net/netip"
+	"slices"
 	"strings"
+	"sync"
+	"time"
 
 	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
@@ -56,7 +59,7 @@ func (h siteHandler) LookAtName(ctx context.Context, req *hostingv1.LookAtNameRe
 	name := names[0].name
 	res.Domain = name
 	var a db.HostingAccount
-	var known bool // they have shown that it is theirs, or its DNS is here
+	var known, zoned bool // they have shown that it is theirs; its DNS is here, and in use
 	err = s.store.TxPgx(ctx, func(_ pgx.Tx, q *db.Queries) error {
 		var err error
 		if a, err = q.GetHostingAccount(ctx, id); err != nil {
@@ -75,7 +78,7 @@ func (h siteHandler) LookAtName(ctx context.Context, req *hostingv1.LookAtNameRe
 			return err
 		}
 		if z, err := q.ZoneForNames(ctx, db.ZoneForNamesParams{Name: name, CustomerID: a.CustomerID}); err == nil {
-			res.Zone = z.Name
+			res.Zone, zoned = z.Name, inUse(z.Leads)
 		} else if !store.IsNotFound(err) {
 			return err
 		}
@@ -93,20 +96,172 @@ func (h siteHandler) LookAtName(ctx context.Context, req *hostingv1.LookAtNameRe
 	if res.GetProblem() != "" {
 		return res, nil
 	}
-	ipv4, ipv6, err := setup.PublicAddresses(ctx, s.store.Queries())
+	here, err := addressesHere(ctx, s.store.Queries())
 	if err != nil {
 		return nil, s.fail(ctx, "read the public addresses", err)
 	}
-	here := map[netip.Addr]bool{}
-	for _, v := range []string{ipv4, ipv6} {
-		if ip, err := netip.ParseAddr(v); err == nil {
-			here[ip.Unmap()] = true
-		}
+	if zoned {
+		// Its record comes with the site. Whoever looks for it before gets no for an answer, and the DNS keeps that
+		// for a while: then the new site would seem to lead nowhere.
+		res.LeadsHere = true
+		return res, nil
 	}
 	c := h.checkDomain(ctx, name, here)
 	res.LeadsHere, res.Addresses = c.GetPointsHere(), c.GetAddresses()
 	res.ToShow = res.GetLeadsHere() && !known && !p.Can(auth.PermProjectsManage)
 	return res, nil
+}
+
+// inUse reports whether the internet asks our name servers for a zone, or some of it does.
+func inUse(leads string) bool { return leads == "used" || leads == "partly" }
+
+// addressesHere are the public addresses of the server, to which domains lead.
+func addressesHere(ctx context.Context, q *db.Queries) (map[netip.Addr]bool, error) {
+	ipv4, ipv6, err := setup.PublicAddresses(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	out := map[netip.Addr]bool{}
+	for _, v := range []string{ipv4, ipv6} {
+		if ip, err := netip.ParseAddr(v); err == nil {
+			out[ip.Unmap()] = true
+		}
+	}
+	return out, nil
+}
+
+const (
+	// askAgain is how long lies between two questions to a site that could not be reached, at first, and askMost at
+	// most: each asks for a certificate, and who issues those counts what fails.
+	askAgain, askMost = 10 * time.Second, 10 * time.Minute
+	// askKept is how long is remembered what came of it.
+	askKept = time.Hour
+	// recordComes is within what time a new site has its record in the zone.
+	recordComes = time.Minute
+)
+
+// askings are the questions to sites that could not be reached yet.
+type askings struct {
+	mu   sync.Mutex
+	last map[uuid.UUID]asking
+}
+
+type asking struct {
+	at    time.Time
+	host  string
+	fails int
+	said  string
+}
+
+// wait returns what came of the last question, if it is too soon for another.
+func (a *askings) wait(id uuid.UUID, host string, now time.Time) (said string, wait bool) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	l, ok := a.last[id]
+	if !ok || l.host != host {
+		return "", false
+	}
+	return l.said, now.Before(l.at.Add(min(askMost, askAgain<<min(l.fails-1, 10))))
+}
+
+func (a *askings) keep(id uuid.UUID, host, said string, reached bool, now time.Time) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.last == nil {
+		a.last = map[uuid.UUID]asking{}
+	}
+	for k, l := range a.last {
+		if now.Sub(l.at) > askKept {
+			delete(a.last, k)
+		}
+	}
+	l := a.last[id]
+	if delete(a.last, id); reached {
+		return
+	}
+	if l.host != host {
+		l.fails = 0
+	}
+	a.last[id] = asking{at: now, host: host, fails: l.fails + 1, said: said}
+}
+
+// AskSite asks nobody whose domain leads elsewhere: a certificate cannot be had for it then, and each try counts.
+func (h siteHandler) AskSite(ctx context.Context, req *hostingv1.AskSiteRequest) (*hostingv1.AskSiteResponse, error) {
+	s, q := h.s, h.s.store.Queries()
+	id, err := uuid.Parse(req.GetSiteId())
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "the site ID is not valid")
+	}
+	st, err := q.GetSiteForSync(ctx, id)
+	if store.IsNotFound(err) || (err == nil && st.RemovedAt != nil) {
+		return nil, errNoSite
+	}
+	if err != nil {
+		return nil, s.fail(ctx, "read the site", err)
+	}
+	address, err := addressNow(ctx, q, id)
+	if err != nil {
+		return nil, s.fail(ctx, "read the site's address", err)
+	}
+	res := &hostingv1.AskSiteResponse{Host: strings.TrimPrefix(address, "https://")}
+	if res.GetHost() == "" {
+		return res, nil
+	}
+	if res.LeadsHere, res.Addresses, err = h.leadsHere(ctx, q, id, res.GetHost()); err != nil {
+		return nil, s.fail(ctx, "look where a site's domain leads", err)
+	}
+	if !res.GetLeadsHere() {
+		return res, nil
+	}
+	said, wait := s.askings.wait(id, res.GetHost(), s.cfg.Now())
+	if wait {
+		res.Problem = said
+		return res, nil
+	}
+	resp, err := s.ask(ctx, st.NodeID, &agentv1.AgentRequest{Body: &agentv1.AgentRequest_VisitSite{VisitSite: &agentv1.VisitSiteRequest{Host: res.GetHost()}}}, visitTimeout)
+	if err := s.askError(ctx, "ask a site for its first page", resp, err); err != nil {
+		return nil, err
+	}
+	res.Problem = resp.GetVisitSite().GetProblem()
+	// Whatever it answered, there was a certificate for it.
+	res.Reached = res.GetProblem() == "" || strings.HasPrefix(res.GetProblem(), "it answered ")
+	s.askings.keep(id, res.GetHost(), res.GetProblem(), res.GetReached(), s.cfg.Now())
+	return res, nil
+}
+
+// leadsHere reports whether the main address of a site leads to this server, or where it leads instead.
+func (h siteHandler) leadsHere(ctx context.Context, q *db.Queries, id uuid.UUID, host string) (bool, []string, error) {
+	domains, err := q.ListSiteDomains(ctx, []uuid.UUID{id})
+	if err != nil {
+		return false, nil, err
+	}
+	n := slices.IndexFunc(domains, func(d db.SiteDomain) bool { return d.Name == host })
+	if n < 0 {
+		return true, nil, nil // its preview
+	}
+	zones, err := q.DomainsWithZone(ctx, []uuid.UUID{id})
+	if err != nil {
+		return false, nil, err
+	}
+	for _, z := range zones {
+		if z.Name != host || !inUse(z.Leads) {
+			continue
+		}
+		if z.ByItself {
+			served, err := q.ZoneIsServed(ctx, z.ZoneID)
+			return served, nil, err
+		}
+		if h.s.cfg.Now().Sub(domains[n].CreatedAt) < recordComes {
+			return false, nil, nil
+		}
+		// A record of the zone's own says where it leads.
+	}
+	here, err := addressesHere(ctx, q)
+	if err != nil {
+		return false, nil, err
+	}
+	c := h.checkDomain(ctx, host, here)
+	return c.GetPointsHere(), c.GetAddresses(), nil
 }
 
 // provenOrHosts reports whether nobody has to show whose a domain is, as it is the host's own project, or as they

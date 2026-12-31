@@ -167,6 +167,8 @@ type Service struct {
 	claims *auth.Limiter
 	// looks bounds how many domains somebody looks at before they make a site.
 	looks *auth.Limiter
+	// askings are the questions to new sites that could not be reached yet.
+	askings askings
 	// newFetch wakes who follows the mail that is fetched from other servers.
 	newFetch chan struct{}
 	// newZone wakes who looks where the zones' domains lead.

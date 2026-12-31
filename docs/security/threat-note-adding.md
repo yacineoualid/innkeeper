@@ -30,6 +30,7 @@ Who attacks: a customer with a file that they made for it, somebody who gives a 
 | A project that is suspended, or waits for its data, runs something by this | The agent refuses it, as everything that runs in such a project | `TestHeldRequests`, `TestSuspendedRequests` |
 | Somebody types one domain after the other, to learn who is here | It says that a domain is taken, which adding it says as well, and never by whom. A person has 60 looks in a minute | `TestLookAtName` |
 | The look at a domain leaves something behind, with which somebody holds a name that is not theirs | It is worked out in a transaction that is always undone. Nothing is entered, no claim is made | `TestLookAtName` |
+| Somebody has the server ask for certificates again and again, until Let's Encrypt gives none for that name any more | It asks only for a site of the project, and only if its domain leads here. If the site cannot be reached, ever more time lies between two tries, up to ten minutes | `TestAskSite` |
 | WordPress.org, or somebody in between, hands out a changed WooCommerce | It comes over TLS, and its files are compared with the checksums that WordPress.org has. It runs as the project | `wordpress-install.sh` |
 | A new shop takes orders before its owner is ready | WooCommerce tells visitors that the shop is not open, until its owner opens it | run by hand, see the ADR |
 
