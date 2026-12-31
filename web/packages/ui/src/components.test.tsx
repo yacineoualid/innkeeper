@@ -651,6 +651,44 @@ describe("Finder", () => {
     expect(screen.getByRole("option", { name: "Bert" }).querySelectorAll("mark")).toHaveLength(1);
   });
 
+  it("opens what comes after an early Enter, unless somebody types on", () => {
+    const did: string[] = [];
+    const show = (words: string, items: string[], busy: boolean) => (
+      <Finder
+        open
+        onOpenChange={() => {}}
+        title="Find"
+        placeholder=""
+        words={words}
+        onWords={() => {}}
+        groups={[{ label: "Do", items: items.map((label) => ({ id: label, label, icon: null })) }]}
+        busy={busy}
+        said=""
+        onChoose={(item) => did.push(item.id)}
+      />
+    );
+    const { rerender } = render(show("mail", [], true));
+    const enter = () => fireEvent.keyDown(screen.getByRole("combobox"), { key: "Enter" });
+    enter();
+    // Something that fits better may still come.
+    rerender(show("mail", ["emails"], true));
+    expect(did).toEqual([]);
+    rerender(show("mail", ["mailbox", "emails"], false));
+    expect(did).toEqual(["mailbox"]);
+    rerender(show("mail", ["mailbox"], false));
+    expect(did).toEqual(["mailbox"]);
+
+    rerender(show("mailb", [], true));
+    enter();
+    rerender(show("mailbo", ["mailbox"], false));
+    expect(did).toEqual(["mailbox"]);
+    // Where nothing was found, nothing opens later.
+    rerender(show("xyz", [], false));
+    enter();
+    rerender(show("xyz", ["mailbox"], false));
+    expect(did).toEqual(["mailbox"]);
+  });
+
   it("closes with Escape", () => {
     const { did } = setup();
     fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
