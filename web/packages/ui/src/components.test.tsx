@@ -3,6 +3,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
+import { Aside } from "./Aside.tsx";
 import { Button, PrimaryButton } from "./Button.tsx";
 import { ColumnChart, LineChart } from "./Chart.tsx";
 import { Dialog, DialogClose } from "./Dialog.tsx";
@@ -14,6 +15,7 @@ import { Meter } from "./Layout.tsx";
 import { Menu, MenuItem, MenuRadioGroup, MenuRadioItem } from "./Menu.tsx";
 import { Door, initials, NeedsLater, NeedsYou, NothingNeeded } from "./Page.tsx";
 import { Sheet } from "./Sheet.tsx";
+import { Checks, Thing, Things, thingLink, Used } from "./Things.tsx";
 
 describe("Button", () => {
   it("is disabled and busy while busy", () => {
@@ -693,5 +695,77 @@ describe("Finder", () => {
     const { did } = setup();
     fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
     expect(did).toEqual(["close"]);
+  });
+});
+
+function ListWithAside() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button onClick={() => setOpen(true)}>hello@example.com</Button>
+      <Aside
+        title="hello@example.com"
+        description="12 messages"
+        open={open}
+        onClose={() => setOpen(false)}
+      >
+        Who reads it
+      </Aside>
+    </>
+  );
+}
+
+describe("Aside", () => {
+  it("opens one thing at the side, and gives the focus back to what opened it", async () => {
+    render(<ListWithAside />);
+    const opens = screen.getByRole("button", { name: "hello@example.com" });
+    opens.focus();
+    fireEvent.click(opens);
+    const side = screen.getByRole("dialog", { name: "hello@example.com" });
+    expect(side).toHaveAccessibleDescription("12 messages");
+    fireEvent.click(within(side).getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await waitFor(() => expect(opens).toHaveFocus());
+  });
+});
+
+describe("Things", () => {
+  it("says what each is, how full it is, and what one can do with it", () => {
+    render(
+      <Things label="Mailboxes">
+        <Thing
+          title={
+            <a href="#hello" className={thingLink}>
+              hello@example.com
+            </a>
+          }
+          aside={<Used label="Room in hello" value={2} max={5} format={(n) => `${n} GB`} />}
+          actions={<Button>Read it</Button>}
+          opens
+        >
+          One phone reads it
+        </Thing>
+      </Things>,
+    );
+    const one = within(screen.getByRole("list", { name: "Mailboxes" })).getByRole("listitem");
+    expect(within(one).getByRole("link", { name: "hello@example.com" })).toBeVisible();
+    expect(within(one).getByRole("meter")).toHaveAttribute("aria-valuetext", "2 GB of 5 GB");
+    expect(within(one).getByRole("button", { name: "Read it" })).toBeEnabled();
+    expect(one).toHaveTextContent("One phone reads it");
+  });
+
+  it("says in words how each check is", () => {
+    render(
+      <Checks
+        label="How it is"
+        checks={[
+          { id: "a", state: "good", title: "Mail comes here" },
+          { id: "b", state: "better", title: "Others could write in your name", children: "Why" },
+        ]}
+      />,
+    );
+    const [a, b] = screen.getAllByRole("listitem");
+    expect(a).toHaveTextContent("Good: Mail comes here");
+    expect(b).toHaveTextContent("Could be better: Others could write in your nameWhy");
   });
 });
