@@ -164,6 +164,18 @@ describe("the frame for a customer", () => {
     expect(router.state.location.pathname).toBe("/panel");
   });
 
+  it("does not lead away from the list once the other project is gone", async () => {
+    const all = [project("p1", "tulips"), project("p2", "roses", { state: AccountState.REMOVING })];
+    const router = open("/panel", anna, all);
+    await screen.findByRole("list", { name: "Projects" });
+    const links = () =>
+      within(screen.getByRole("list", { name: "Projects" })).getAllByRole("link").length;
+    expect(links()).toBe(2);
+    all.pop();
+    await waitFor(() => expect(links()).toBe(1), { timeout: 5_000 });
+    expect(router.state.location.pathname).toBe("/panel");
+  }, 15_000);
+
   it("has a way to another project for whoever has a place for one", async () => {
     const router = open("/panel", anna, [project("p1", "tulips")], 1);
     const here = await screen.findByRole("button", { name: /tulips.*Go to another one/ });
