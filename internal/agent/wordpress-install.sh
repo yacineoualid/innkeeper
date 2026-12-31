@@ -163,8 +163,7 @@ if [[ ${WP_SHOP:-} == 1 ]]; then
 		tail -n 3 /tmp/woocommerce.log >&2
 		exit 1
 	fi
-	# Whoever comes to a shop wants its goods. Until its owner opens the shop, WooCommerce tells visitors there that it
-	# is not open yet.
+	# Whoever comes to a shop wants its goods.
 	goods=$(wp option get woocommerce_shop_page_id)
 	[[ $goods =~ ^[1-9][0-9]*$ ]] || {
 		echo "WooCommerce has not made the shop's pages." >&2
@@ -172,6 +171,10 @@ if [[ ${WP_SHOP:-} == 1 ]]; then
 	}
 	wp option update page_on_front "$goods" --quiet
 	wp option update show_on_front page --quiet
+	# Until its owner opens the shop, WooCommerce tells visitors that it is not open yet. It would turn that on itself, with
+	# these two, but only once somebody opens its administration. Until then visitors would find a shop without goods.
+	wp option update woocommerce_coming_soon yes --quiet
+	wp option update woocommerce_store_pages_only yes --quiet
 fi
 
 # Addresses such as /about/ and not /?p=2, as most sites have them.
