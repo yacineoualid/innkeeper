@@ -8,7 +8,7 @@ import {
   type ReadShopfrontResponse,
   SiteBegins,
 } from "@innkeeper/api";
-import { ChoiceGroup, Notice } from "@innkeeper/ui";
+import { ChoiceGroup, Notice, PageHead } from "@innkeeper/ui";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
@@ -22,7 +22,16 @@ import { OrderIt, PAUSE, Placed, useOrdering } from "./ordering.tsx";
  * Has a customer order something more (ADR-0051, decision 33): the list, the prices and the words
  * of the shop, in the language in which they get their bills.
  */
-export function OrderMore({ customerId, pause = PAUSE }: { customerId: string; pause?: number }) {
+export function OrderMore({
+  customerId,
+  product,
+  pause = PAUSE,
+}: {
+  customerId: string;
+  /** What they chose already. */
+  product?: string;
+  pause?: number;
+}) {
   const { data, error } = useQuery(AgainService.method.listGoods, { customerId });
   const [placed, setPlaced] = useState<OrderAgainResponse>();
   if (error) return <Notice tone="danger">{errorMessage(error)}</Notice>;
@@ -30,12 +39,11 @@ export function OrderMore({ customerId, pause = PAUSE }: { customerId: string; p
   const { shop } = data;
   const language: Language = shop.language === "de" ? "de" : "en";
   const w = shopWords[language];
-  const goods = shop.goods[0];
+  const goods = shop.goods.find((g) => g.productId === product) ?? shop.goods[0];
   return (
     <div lang={language} className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold">{w.more.title}</h1>
-        {goods && <p className="text-fg-muted">{w.more.intro(shop.host)}</p>}
+      <div className="flex flex-col gap-2">
+        <PageHead title={w.more.title}>{goods && w.more.intro(shop.host)}</PageHead>
         {data.domains && !placed && (
           <p>
             <Link

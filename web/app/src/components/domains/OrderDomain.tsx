@@ -12,7 +12,7 @@ import {
   type OrderAgainResponse,
   SiteService,
 } from "@innkeeper/api";
-import { Button, ChoiceGroup, Notice, SelectField, TextArea } from "@innkeeper/ui";
+import { Button, ChoiceGroup, Notice, PageHead, SelectField, TextArea } from "@innkeeper/ui";
 import { type ReactNode, useState } from "react";
 import { useAsked } from "../../lib/asked.ts";
 import { errorMessage } from "../../lib/errors.ts";
@@ -125,10 +125,9 @@ export function OrderDomain({ customerId, pause = PAUSE }: { customerId: string;
   }
   return (
     <div lang={language} className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold">{moves ? w.move.title : w.title}</h1>
-        {!placed && !chosen && !moves && data.domains && <p className="text-fg-muted">{w.intro}</p>}
-      </div>
+      <PageHead title={moves ? w.move.title : w.title}>
+        {!placed && !chosen && !moves && data.domains && w.intro}
+      </PageHead>
       {page}
     </div>
   );

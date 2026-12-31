@@ -127,6 +127,13 @@ describe("OrderMore", () => {
     await expectAccessible(container);
   });
 
+  it("begins with what they chose already", async () => {
+    const s = server();
+    renderWithApi(<OrderMore customerId="c1" product="p2" pause={0} />, s.transport);
+    expect(await screen.findByRole("radio", { name: /^Eine Stunde Hilfe/ })).toBeChecked();
+    await screen.findByText("Preis: hour");
+  });
+
   it("has no wishes for what makes no site, and leads to the bill", async () => {
     const s = server({ way: false });
     show(s);

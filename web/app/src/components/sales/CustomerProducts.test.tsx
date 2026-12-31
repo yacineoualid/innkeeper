@@ -53,7 +53,7 @@ import { describe, expect, it, vi } from "vitest";
 import { NewInPlaces } from "../panel/OwnProjects.tsx";
 import { expectAccessible, renderWithApi, signedIn } from "../test-utils.tsx";
 import { CustomerProducts } from "./CustomerProducts.tsx";
-import { OwnProducts } from "./OwnProducts.tsx";
+import { CustomerHas } from "./own/CustomerHas.tsx";
 
 const euro = (units: bigint) => ({ units, currency: "EUR", decimals: 2 });
 const monthly = create(PriceSchema, {
@@ -492,10 +492,10 @@ describe("what a customer has, for its owners", () => {
     const keep = vi.fn();
     const ends = { ...room, id: "s4", endsOn: timestampFromMs(Date.UTC(2027, 1, 3)) };
     const { container } = renderWithApi(
-      <OwnProducts customerId="c1" title="Products" canManage />,
+      <CustomerHas customerId="c1" canManage head={(says) => <h1>{says}</h1>} />,
       server({ customer: true, subscriptions: [hosting, ends, over], on: { plan, keep } }),
     );
-    fireEvent.click(await screen.findByRole("button", { name: "End… Small hosting (bakery)" }));
+    fireEvent.click(await screen.findByRole("button", { name: "End it…: Small hosting (bakery)" }));
     const box = await screen.findByRole("region", { name: "End Small hosting (bakery)" });
     expect(await within(box).findByText(/You were billed €12.00 for the time after/)).toBeVisible();
     expect(box).toHaveTextContent("the project bakery is suspended");
@@ -503,11 +503,15 @@ describe("what a customer has, for its owners", () => {
     await expectAccessible(container);
     fireEvent.click(within(box).getByRole("button", { name: /^End it on / }));
     await waitFor(() => expect(plan).toHaveBeenCalledOnce());
-    expect(screen.getByText(/^Ends on /)).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "Let it go on: More room (bakery)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(await screen.findByText(/for bakery · Ends on /)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "It ends…: More room (bakery)" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Let it go on: More room (bakery)" }),
+    );
     await waitFor(() => expect(keep).toHaveBeenCalledWith("s4"));
     // What was paid once does not go on.
-    expect(screen.queryByRole("button", { name: /End… An hour/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /End it…: An hour/, hidden: true })).toBeNull();
   });
 
   it("asks why once it is done, and nobody has to answer", async () => {
@@ -517,10 +521,10 @@ describe("what a customer has, for its owners", () => {
       subscriptions[0] = { ...hosting, endsOn: timestampFromMs(Date.UTC(2027, 1, 3)) };
     };
     const { container } = renderWithApi(
-      <OwnProducts customerId="c1" title="Products" canManage />,
+      <CustomerHas customerId="c1" canManage head={(says) => <h1>{says}</h1>} />,
       server({ customer: true, subscriptions, on: { plan, why } }),
     );
-    fireEvent.click(await screen.findByRole("button", { name: "End… Small hosting (bakery)" }));
+    fireEvent.click(await screen.findByRole("button", { name: "End it…: Small hosting (bakery)" }));
     expect(screen.queryByRole("form", { name: /^Why/ })).toBeNull();
     fireEvent.click(await screen.findByRole("button", { name: /^End it on / }));
     const form = within(
@@ -544,7 +548,7 @@ describe("what a customer has, for its owners", () => {
     const withdraw = vi.fn();
     const refuse = vi.fn();
     const { container } = renderWithApi(
-      <OwnProducts customerId="c1" title="Products" canManage />,
+      <CustomerHas customerId="c1" canManage head={(says) => <h1>{says}</h1>} />,
       server({
         customer: true,
         subscriptions: [hosting, room],
@@ -554,16 +558,20 @@ describe("what a customer has, for its owners", () => {
     );
     expect(await screen.findByText("Somebody withdrew from More room (bakery)")).toBeVisible();
     expect(screen.getByText(/in the name of Anna Müller/)).toBeVisible();
-    // Only what the law lets them has the button.
-    expect(screen.getAllByRole("button", { name: /^Withdraw…/ })).toHaveLength(1);
-    fireEvent.click(screen.getByRole("button", { name: "Withdraw… Small hosting (bakery)" }));
+    fireEvent.click(screen.getByRole("button", { name: "That was not us: let it go on" }));
+    await waitFor(() => expect(refuse).toHaveBeenCalledWith("w1"));
+    // Only what the law lets them has it.
+    fireEvent.click(await screen.findByRole("button", { name: "More room" }));
+    expect(await screen.findByRole("button", { name: /^End it/ })).toBeVisible();
+    expect(screen.queryByRole("button", { name: /^Withdraw/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    fireEvent.click(await screen.findByRole("button", { name: "End it…: Small hosting (bakery)" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Withdraw from it/ }));
     const box = screen.getByRole("region", { name: "Withdraw from Small hosting (bakery)" });
     expect(box).toHaveTextContent("until January 18, 2027, without a reason");
     expect(box).toHaveTextContent("The project bakery is suspended at once");
     expect(box).toHaveTextContent("You get €14.25 back. €1.25 is for the days until today");
     await expectAccessible(container);
-    fireEvent.click(screen.getByRole("button", { name: "That was not us: let it go on" }));
-    await waitFor(() => expect(refuse).toHaveBeenCalledWith("w1"));
     fireEvent.click(within(box).getByRole("button", { name: "Confirm withdrawal" }));
     await waitFor(() => expect(withdraw).toHaveBeenCalledOnce());
     const sent = withdraw.mock.calls[0]?.[0] as WithdrawFromRequest;
@@ -572,20 +580,21 @@ describe("what a customer has, for its owners", () => {
 
   it("leads to what they can order, where something is on sale", async () => {
     const { unmount } = renderWithApi(
-      <OwnProducts customerId="c1" title="Products" canManage />,
+      <CustomerHas customerId="c1" canManage head={(says) => <h1>{says}</h1>} />,
       server({ customer: true, sellsMore: true }),
     );
-    expect(await screen.findByRole("link", { name: "Order something more…" })).toHaveAttribute(
+    const more = await screen.findByRole("list", { name: "Something more" });
+    expect(within(more).getAllByRole("link")[0]).toHaveAttribute(
       "href",
-      "/panel/order?customer=c1",
+      "/panel/order?customer=c1&product=p1",
     );
     unmount();
     renderWithApi(
-      <OwnProducts customerId="c1" title="Products" />,
+      <CustomerHas customerId="c1" head={(says) => <h1>{says}</h1>} />,
       server({ customer: true, sellsMore: true }),
     );
-    await screen.findByRole("list", { name: "Products" });
-    expect(screen.queryByRole("link", { name: "Order something more…" })).toBeNull();
+    await screen.findByRole("region", { name: "Small hosting (bakery)" });
+    expect(screen.queryByRole("list", { name: "Something more" })).toBeNull();
   });
 
   it("lets the staff do it for them, and asks nobody who may not", async () => {
@@ -606,7 +615,7 @@ describe("what a customer has, for its owners", () => {
     });
     const asked = create(SubscriptionSchema, { ...hosting, offer });
     const { container, unmount } = renderWithApi(
-      <OwnProducts customerId="c1" title="Products" canManage />,
+      <CustomerHas customerId="c1" canManage head={(says) => <h1>{says}</h1>} />,
       server({ customer: true, subscriptions: [asked], on: { answer } }),
     );
     const box = await screen.findByRole("region", {
@@ -625,10 +634,12 @@ describe("what a customer has, for its owners", () => {
   it("lets them change to something that fits", async () => {
     const change = vi.fn();
     const { container } = renderWithApi(
-      <OwnProducts customerId="c1" title="Products" canManage />,
+      <CustomerHas customerId="c1" canManage head={(says) => <h1>{says}</h1>} />,
       server({ customer: true, subscriptions: [hosting], on: { change } }),
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Change… Small hosting (bakery)" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Take another plan: Small hosting (bakery)" }),
+    );
     fireEvent.click(await screen.findByRole("radio", { name: /Tiny hosting/ }));
     expect(screen.getByText(/2 sites, and the plan has 1/)).toBeVisible();
     expect(screen.getByRole("button", { name: "Change to Tiny hosting" })).toBeDisabled();
@@ -664,13 +675,23 @@ describe("what a customer has, for its owners", () => {
 
   it("shows products, prices and what they had", async () => {
     const { container } = renderWithApi(
-      <OwnProducts customerId="c1" title="Products" />,
+      <CustomerHas customerId="c1" head={(says) => <h1>{says}</h1>} />,
       server({ customer: true, permissions: ["billing.read"] }),
     );
-    const list = await screen.findByRole("list", { name: "Products" });
-    expect(within(list).getAllByRole("listitem")).toHaveLength(2);
-    expect(list).toHaveTextContent("€4.00 a month");
+    const plan = await screen.findByRole("region", { name: "Small hosting (bakery)" });
+    expect(plan).toHaveTextContent("€4.00 a month");
+    expect(screen.getByRole("list", { name: "What you have besides" })).toHaveTextContent(
+      "More room",
+    );
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/^A plan and an extra\./);
+    fireEvent.click(screen.getByRole("button", { name: /^What you had/ }));
     expect(screen.getByRole("list", { name: "What you had" })).toHaveTextContent("An hour of work");
+    // They may read it, and change nothing.
+    expect(screen.queryByRole("button", { name: /^(End it|Take another)/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "More: Small hosting (bakery)" }));
+    const side = await screen.findByRole("dialog", { name: "Small hosting" });
+    expect(side).toHaveTextContent("€4.00 a month");
+    expect(within(side).getAllByRole("button")).toHaveLength(1);
     await expectAccessible(container);
   });
 

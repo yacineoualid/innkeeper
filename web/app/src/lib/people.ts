@@ -2,6 +2,7 @@
 
 import { type Timestamp, timestampDate } from "@bufbuild/protobuf/wkt";
 import type { PersonRole } from "@innkeeper/api";
+import { dayIn } from "./format.ts";
 
 /** What somebody may do, in the words of whoever lets them in. */
 export interface May {
@@ -39,14 +40,6 @@ export function guestIn(role: PersonRole | undefined, project: string): string {
 }
 
 const midnight = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-
-/** A day in a sentence: "12 December", and with its year if that is another one. */
-export const dayIn = (at: Date, now = new Date()) =>
-  at.toLocaleDateString(undefined, {
-    day: "numeric",
-    month: "long",
-    year: at.getFullYear() === now.getFullYear() ? undefined : "numeric",
-  });
 
 /** When somebody was here last: "Here today", "Here yesterday", "Here on 12 December". */
 export function hereWhen(last: Timestamp | undefined, now = new Date()): string {

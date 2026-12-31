@@ -1,27 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { InvoicePage } from "../../components/billing/InvoicePage.tsx";
+import { createFileRoute } from "@tanstack/react-router";
+import { OwnBill } from "../../components/billing/own/OwnBill.tsx";
 
 export const Route = createFileRoute("/panel/bills/$customerId/$invoiceId")({ component: Bill });
 
 /** A bill, for the customer. */
 function Bill() {
   const { customerId, invoiceId } = Route.useParams();
-  return (
-    <InvoicePage
-      key={invoiceId}
-      customerId={customerId}
-      invoiceId={invoiceId}
-      area="panel"
-      back={
-        <Link
-          to="/panel/bills"
-          className="text-sm text-fg-muted underline-offset-4 hover:underline"
-        >
-          All bills
-        </Link>
-      }
-    />
-  );
+  return <OwnBill key={invoiceId} customerId={customerId} invoiceId={invoiceId} />;
 }

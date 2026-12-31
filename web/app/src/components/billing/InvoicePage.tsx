@@ -22,24 +22,21 @@ import { formatDate, formatTime, sentence } from "../../lib/format.ts";
 import { decimalText, moneyText, parseAmount } from "../../lib/money.ts";
 import { countryName, lineRate, onTop, rateText, taxText } from "../../lib/taxes.ts";
 import { DraftForm } from "./DraftForm.tsx";
-import { HowToPay } from "./HowToPay.tsx";
 import { InvoiceTable } from "./InvoiceTable.tsx";
 import { MoneyForm } from "./MoneyForm.tsx";
 import { PaperButtons } from "./PaperButtons.tsx";
 import { PayTries } from "./PayTries.tsx";
 
-/** A bill or a credit note, with what the staff can do about it (ADR-0047). */
+/** A bill or a credit note, for the staff, with what they can do about it (ADR-0047). */
 export function InvoicePage({
   customerId,
   invoiceId,
-  area,
   canManage = false,
   back,
   onRemoved,
 }: {
   customerId: string;
   invoiceId: string;
-  area: "console" | "panel";
   canManage?: boolean;
   /** A link to where the bill belongs. */
   back: ReactNode;
@@ -47,7 +44,7 @@ export function InvoicePage({
   onRemoved?: () => Promise<unknown>;
 }) {
   // The bills of a customer who is gone are still there, for the staff.
-  const gone = area === "console" && customerId === "gone";
+  const gone = customerId === "gone";
   const theirs = useQuery(
     InvoiceService.method.readInvoice,
     { customerId, invoiceId },
@@ -83,17 +80,14 @@ export function InvoicePage({
             <Notice tone="warning">It cannot be issued yet. {sentenceOf(d.missing)}</Notice>
           )}
           <Paper details={d} />
-          {area === "panel" && <HowToPay details={d} customerId={customerId} />}
           {canManage && !gone && (
             <Actions details={d} customerId={customerId} onRemoved={onRemoved} />
           )}
-          {area === "console" && <PayTries details={d} />}
-          {area === "console" && !gone && i.number && (
-            <Emails details={d} customerId={customerId} canSend={canManage} />
-          )}
+          <PayTries details={d} />
+          {!gone && i.number && <Emails details={d} customerId={customerId} canSend={canManage} />}
           {d.creditNotes.length > 0 && (
             <Card title="Credit notes for it">
-              <InvoiceTable invoices={d.creditNotes} label="Credit notes" area={area} />
+              <InvoiceTable invoices={d.creditNotes} label="Credit notes" area="console" />
             </Card>
           )}
         </>
@@ -104,7 +98,8 @@ export function InvoicePage({
 
 const sentenceOf = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}.`;
 
-function Paper({ details: d }: { details: InvoiceDetails }) {
+/** What stands on a bill or a credit note. */
+export function Paper({ details: d }: { details: InvoiceDetails }) {
   const i = d.invoice;
   const credit = i?.kind === InvoiceKind.CREDIT_NOTE;
   // What another program wrote has its taxes there (ADR-0071).

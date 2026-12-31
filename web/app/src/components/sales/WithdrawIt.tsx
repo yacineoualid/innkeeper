@@ -8,7 +8,7 @@ import {
   type WaitingWithdrawal,
   WithdrawalService,
 } from "@innkeeper/api";
-import { Button, Notice } from "@innkeeper/ui";
+import { Button, cx, Notice } from "@innkeeper/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
@@ -47,15 +47,19 @@ export function WithdrawIt({
   subscription: s,
   rights,
   whose = "yours",
+  onKeep,
 }: {
   customerId: string;
   subscription: Subscription;
   rights?: ListRightsResponse;
+  /** It is asked at once, as a part of something that this closes. Otherwise a button asks for it. */
+  onKeep?: () => void;
   /** Theirs for the staff, who do it if somebody wrote or called. */
   whose?: "yours" | "theirs";
 }) {
   const client = createClient(WithdrawalService, useTransport());
-  const [asks, setAsks] = useState(false);
+  const [pressed, setAsks] = useState(false);
+  const asks = pressed || !!onKeep;
   const { busy, error, run } = useRun();
   const right = rights?.rights.find((r) => r.subscriptionId === s.id);
   if (!right) return null;
@@ -74,7 +78,10 @@ export function WithdrawIt({
   return (
     <section
       aria-label={`Withdraw from ${name}`}
-      className="flex w-full flex-col gap-3 rounded-md border border-line p-3 text-sm"
+      className={cx(
+        "flex w-full flex-col gap-3 text-sm",
+        !onKeep && "rounded-md border border-line p-3",
+      )}
     >
       <p>
         {right.renewal
@@ -157,7 +164,7 @@ export function WithdrawIt({
         >
           Confirm withdrawal
         </Button>
-        <Button onClick={() => setAsks(false)} disabled={busy}>
+        <Button onClick={() => (onKeep ? onKeep() : setAsks(false))} disabled={busy}>
           Keep it
         </Button>
       </div>

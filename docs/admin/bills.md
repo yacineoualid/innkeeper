@@ -107,6 +107,18 @@ Bills stay, as the law wants them for years. A customer who owes something, or h
 
 Keep [Innkeeper's own backup](recovery.md): the bills are in it.
 
+## What a customer sees
+
+A customer's owners have a page **Bills** in the panel. It answers what people ask you most:
+
+- **What was that for?** The bills of a year, each with what stands on it, whether it is paid, and its PDF. They choose other years above the list.
+- **What comes next?** The next bill: how much, what for, and when it comes and is to be paid. Below it are those after it, for a year, as far as somebody can know that today. Another price, a change or an end that is known already is in it.
+- **How do I pay?** The card or account that they [keep](cards.md), with *Another way* and *Stop it…*. If a card runs out before the next bill needs it, the page says so first.
+- **What happens if I do not pay?** For a bill that is late, the page says why, and on which day what follows: when we try the card again, when a project is suspended, and when it ends. These are the days of [your settings](late-bills.md). Where you never turned those on, there are none. What is on its way, or what you gave more time, waits.
+- **What your bills say**: their [billing details](taxes.md#who-a-customer-is).
+
+Drafts and your notes are not there.
+
 ## Who can do what
 
 Owners and staff with the role *Billing* write bills and payments. Auditors read them. A customer's owners see their own bills in the panel under **Bills**, with the papers and how to pay, without drafts and without your notes.

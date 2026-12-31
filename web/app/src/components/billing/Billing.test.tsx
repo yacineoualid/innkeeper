@@ -44,7 +44,7 @@ import { BillsPage } from "./BillsPage.tsx";
 import { CustomerAccount } from "./CustomerAccount.tsx";
 import { DraftForm } from "./DraftForm.tsx";
 import { InvoicePage } from "./InvoicePage.tsx";
-import { OwnBills } from "./OwnBills.tsx";
+import { OwnBill } from "./own/OwnBill.tsx";
 
 vi.mock("@tanstack/react-router", async (original) => ({
   ...(await original<typeof import("@tanstack/react-router")>()),
@@ -253,7 +253,7 @@ function server(
 }
 
 const page = (canManage = true) => (
-  <InvoicePage customerId="c1" invoiceId="i1" area="console" canManage={canManage} back={null} />
+  <InvoicePage customerId="c1" invoiceId="i1" canManage={canManage} back={null} />
 );
 
 describe("InvoicePage", () => {
@@ -382,10 +382,7 @@ describe("papers", () => {
   });
 
   it("tells a customer how to pay, and nothing of emails", async () => {
-    renderWithApi(
-      <InvoicePage customerId="c1" invoiceId="i1" area="panel" back={null} />,
-      server(none()),
-    );
+    renderWithApi(<OwnBill customerId="c1" invoiceId="i1" />, server(none()));
     expect(await screen.findByRole("heading", { name: "How to pay" })).toBeVisible();
     expect(screen.getByLabelText("Reference")).toHaveValue("RF18539007547034");
     expect(screen.getByLabelText("Account")).toHaveValue("DE89370400440532013000");
@@ -395,26 +392,13 @@ describe("papers", () => {
   it("reads the bill of a customer who is gone, and changes nothing there", async () => {
     const calls = none();
     renderWithApi(
-      <InvoicePage customerId="gone" invoiceId="i1" area="console" canManage back={null} />,
+      <InvoicePage customerId="gone" invoiceId="i1" canManage back={null} />,
       server(calls),
     );
     expect(await screen.findByText("19% VAT on €12.61")).toBeVisible();
     expect(screen.queryByText("What you can do")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Download the PDF" }));
     await waitFor(() => expect(calls.papers).toEqual(["any"]));
-  });
-});
-
-describe("OwnBills", () => {
-  it("shows what a customer owes, without a way to change it", async () => {
-    const { container } = renderWithApi(
-      <OwnBills customerId="c1" title="Your bills" />,
-      server(none()),
-    );
-    expect(await screen.findByText(/You owe/)).toBeVisible();
-    expect(await screen.findByRole("list", { name: "Your bills" })).toBeVisible();
-    expect(screen.queryByRole("button")).toBeNull();
-    await expectAccessible(container);
   });
 });
 

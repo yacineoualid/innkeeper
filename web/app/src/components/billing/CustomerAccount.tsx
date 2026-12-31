@@ -188,12 +188,7 @@ function AccountWithFirm({
       </Card>
       {other === "" && <OldBills customerId={customer.id} />}
       {other === "" && (
-        <PaysWith
-          customerId={customer.id}
-          title="How their bills are paid"
-          canManage={canManage}
-          staff
-        />
+        <PaysWith customerId={customer.id} title="How their bills are paid" canManage={canManage} />
       )}
     </>
   );

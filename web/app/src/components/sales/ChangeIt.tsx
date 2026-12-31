@@ -10,8 +10,7 @@ import {
   type Way,
   WayService,
 } from "@innkeeper/api";
-import { Button, Checkbox, ChoiceGroup, Notice } from "@innkeeper/ui";
-import { useQueryClient } from "@tanstack/react-query";
+import { Button, Checkbox, ChoiceGroup, cx, Notice } from "@innkeeper/ui";
 import { type FormEvent, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatDate } from "../../lib/format.ts";
@@ -97,7 +96,8 @@ export function ChangeForm({
   subscription: Subscription;
   staff?: boolean;
   onDone: () => Promise<unknown>;
-  onCancel: () => void;
+  /** Without it, the form is a part of something that somebody can close. */
+  onCancel?: () => void;
 }) {
   const client = createClient(ChangeService, useTransport());
   const which = { customerId, subscriptionId: s.id };
@@ -129,7 +129,10 @@ export function ChangeForm({
       onSubmit={change}
       noValidate
       aria-label={`Change ${nameOf(s)}`}
-      className="flex w-full flex-col gap-4 rounded-md border border-line p-3 text-sm"
+      className={cx(
+        "flex w-full flex-col gap-4 text-sm",
+        onCancel && "rounded-md border border-line p-3",
+      )}
     >
       {isPending && <p className="text-fg-muted">Loading…</p>}
       {data && choices.length === 0 && <p>There is nothing else to choose.</p>}
@@ -179,43 +182,12 @@ export function ChangeForm({
             {chosen ? `Change to ${chosen.productName}` : "Change it"}
           </Button>
         )}
-        <Button onClick={onCancel} disabled={busy}>
-          Cancel
-        </Button>
+        {onCancel && (
+          <Button onClick={onCancel} disabled={busy}>
+            Cancel
+          </Button>
+        )}
       </div>
     </form>
-  );
-}
-
-/** The button for it, for a customer's owners. */
-export function ChangeIt({
-  customerId,
-  subscription: s,
-}: {
-  customerId: string;
-  subscription: Subscription;
-}) {
-  const queries = useQueryClient();
-  const [open, setOpen] = useState(false);
-  if (!canChange(s)) return null;
-  if (!open) {
-    return (
-      <div>
-        <Button onClick={() => setOpen(true)} aria-label={`Change… ${nameOf(s)}`}>
-          Change…
-        </Button>
-      </div>
-    );
-  }
-  return (
-    <ChangeForm
-      customerId={customerId}
-      subscription={s}
-      onDone={async () => {
-        await queries.invalidateQueries();
-        setOpen(false);
-      }}
-      onCancel={() => setOpen(false)}
-    />
   );
 }

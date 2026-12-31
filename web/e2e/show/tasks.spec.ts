@@ -53,7 +53,7 @@ const tasks: Record<string, [Visitor, (page: Page) => Promise<unknown>]> = {
     "anna",
     async (page) => {
       await link(page, "Bills").click();
-      await button(page, "Choose another one…").click();
+      await button(page, "Give another card").click();
       await page.waitForURL(/stripe\.example/);
     },
   ],

@@ -2,7 +2,7 @@
 
 import { useQuery } from "@connectrpc/connect-query";
 import { AgainService, type OrderAgainResponse, OwnDomainService } from "@innkeeper/api";
-import { Notice } from "@innkeeper/ui";
+import { Notice, PageHead } from "@innkeeper/ui";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
@@ -35,10 +35,7 @@ export function HaveBack({
   const w = domainWords[language].hadBack;
   return (
     <div lang={language} className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold break-words">{w.title(name)}</h1>
-        {!placed && !problem && shop.open && <p className="text-fg-muted">{w.intro}</p>}
-      </div>
+      <PageHead title={w.title(name)}>{!placed && !problem && shop.open && w.intro}</PageHead>
       {placed ? (
         <Placed
           customerId={customerId}

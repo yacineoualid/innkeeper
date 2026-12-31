@@ -4,7 +4,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { expectAccessible } from "../lib/accessible.ts";
 import { visit } from "../lib/show.ts";
 
-/** What a customer has, and what one does with one of it: mailboxes and domains (ADR-0082). */
+/** What a customer has, and what one does with one of it: mailboxes, domains, bills and more (ADR-0082). */
 const project = "/panel/projects/annas-tulips";
 const at = (page: Page) => decodeURIComponent(new URL(page.url()).pathname).slice(project.length);
 const hello = "hello@annas-tulips.example";
@@ -186,6 +186,65 @@ test("files that look harmful are set aside, and what closes the hole stays", as
     page.getByRole("list", { name: "Files of harbour-books set aside" }).getByRole("listitem"),
   ).toHaveCount(2);
   await expectAccessible(page, "files that are set aside");
+});
+
+test("the bills of a year, one of them, and what they say", async ({ page }) => {
+  await visit(page, "/panel/bills", "anna");
+  const years = page.getByRole("group", { name: "Year" });
+  await years.locator("label").nth(1).click();
+  const bills = page.getByRole("list", { name: /^Bills of / }).getByRole("listitem");
+  // Once a year, her domain is on one of them.
+  const domains = bills.filter({ hasText: "the domain annas-tulips.example" });
+  await domains.getByRole("link").first().click();
+  await expect(page.getByText("Paid", { exact: true })).toBeVisible();
+  await expect(page.getByRole("table")).toContainText("The domain annas-tulips.example");
+  await page.getByRole("main").getByRole("link", { name: "Bills" }).click();
+  await page.getByRole("button", { name: "Change…" }).click();
+  const side = page.getByRole("dialog", { name: "What your bills say" });
+  await expect(side.getByLabel("Legal name of the firm")).toHaveValue("Annas Tulips");
+  await expectAccessible(page, "what the bills say");
+  await page.keyboard.press("Escape");
+  await expect(side).toBeHidden();
+});
+
+test("a late bill says what follows, and is paid from there", async ({ page }) => {
+  await visit(page, "/panel/bills", "tom");
+  const lamp = page.getByRole("region", { name: /^Needs you: bill / });
+  await expect(lamp.getByRole("definition")).toHaveCount(3);
+  await expect(lamp).toContainText("harbour-books stands still");
+  await lamp.getByRole("link", { name: /^Pay it now/ }).click();
+  await expect(page.getByText("Late", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Pay in another way" })).toBeVisible();
+});
+
+test("a domain is ended, and goes on after all", async ({ page }) => {
+  await visit(page, "/panel/products", "anna");
+  const name = "annas-tulpen.example";
+  const all = page.getByRole("list", { name: "What you have besides" });
+  await all.getByRole("button", { name: `End it…: ${name}` }).click();
+  const side = page.getByRole("dialog", { name });
+  await side.getByRole("button", { name: /^End it on / }).click();
+  await expect(side.getByRole("form", { name: /^Why you end / })).toBeVisible();
+  await expectAccessible(page, "something that ends");
+  await page.keyboard.press("Escape");
+  await expect(all).toContainText("Ends on ");
+  await all.getByRole("button", { name: `It ends…: ${name}` }).click();
+  await side.getByRole("button", { name: `Let it go on: ${name}` }).click();
+  await page.keyboard.press("Escape");
+  await expect(all).not.toContainText("Ends on ");
+});
+
+test("another plan is a click away, and so is something more", async ({ page }) => {
+  await visit(page, "/panel/products", "anna");
+  await page.getByRole("button", { name: /^Take another plan: / }).click();
+  const side = page.getByRole("dialog", { name: "Medium" });
+  await side.getByRole("radio", { name: /^Large/ }).check();
+  await expect(side.getByRole("button", { name: "Change to Large" })).toBeEnabled();
+  await page.keyboard.press("Escape");
+  await expect(side).toBeHidden();
+  const more = page.getByRole("list", { name: "Something more" });
+  await more.getByRole("link", { name: /^A second place/ }).click();
+  await expect(page.getByRole("radio", { name: /^A second place/ })).toBeChecked();
 });
 
 test("a switch keeps others out of a site", async ({ page }) => {

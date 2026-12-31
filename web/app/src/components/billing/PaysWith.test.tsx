@@ -18,6 +18,7 @@ import { stateOf } from "../../lib/billing.ts";
 import { wayEnds, wayName } from "../../lib/ways.ts";
 import { expectAccessible, renderWithApi } from "../test-utils.tsx";
 import { HowToPay } from "./HowToPay.tsx";
+import { HowYouPay } from "./own/HowYouPay.tsx";
 import { PaysWith } from "./PaysWith.tsx";
 
 const at = timestampFromMs(Date.UTC(2027, 0, 4, 10));
@@ -55,11 +56,32 @@ function server(first?: Way, offered = true, result = WayResult.PAID) {
 }
 
 describe("PaysWith", () => {
+  it("says with what the bills of a customer are paid, and gives a link for them", async () => {
+    const { transport, calls } = server(visa);
+    const { container } = renderWithApi(
+      <PaysWith customerId="c1" title="How they pay" canManage />,
+      transport,
+    );
+    expect(await screen.findByText("their Visa card ending in 4242")).toBeInTheDocument();
+    expect(screen.getByText(/It ends 03\/2030/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Make a link for them…" }));
+    expect(
+      await screen.findByRole("textbox", { name: "Link for keeping a way to pay" }),
+    ).toHaveValue("https://panel.example.com/pay/abc");
+    await expectAccessible(container);
+    fireEvent.click(screen.getByRole("button", { name: "Stop it…" }));
+    fireEvent.click(screen.getByRole("button", { name: "Stop it" }));
+    expect(await screen.findByText(/They pay each bill themselves/)).toBeInTheDocument();
+    expect(calls.removed).toBe(1);
+  });
+});
+
+describe("HowYouPay", () => {
   it("says with what the bills are paid, and stops it after a second click", async () => {
     const { transport, calls } = server(visa);
-    const { container } = renderWithApi(<PaysWith customerId="c1" canManage />, transport);
-    expect(await screen.findByText("your Visa card ending in 4242")).toBeInTheDocument();
-    expect(screen.getByText(/It ends 03\/2030/)).toBeInTheDocument();
+    const { container } = renderWithApi(<HowYouPay customerId="c1" canManage />, transport);
+    expect(await screen.findByText("Visa card ending in 4242")).toBeInTheDocument();
+    expect(screen.getByText(/Until 03\/2030/)).toBeInTheDocument();
     await expectAccessible(container);
     fireEvent.click(screen.getByRole("button", { name: "Stop it…" }));
     expect(calls.removed).toBe(0);
@@ -68,23 +90,14 @@ describe("PaysWith", () => {
     expect(calls.removed).toBe(1);
   });
 
-  it("gives the staff a link for the customer", async () => {
-    const { transport } = server();
-    renderWithApi(<PaysWith customerId="c1" canManage staff />, transport);
-    fireEvent.click(await screen.findByRole("button", { name: "Make a link for them…" }));
-    expect(
-      await screen.findByRole("textbox", { name: "Link for keeping a way to pay" }),
-    ).toHaveValue("https://panel.example.com/pay/abc");
-  });
-
   it("is not there without a payment service, and changes nothing without the right", async () => {
     const { container } = renderWithApi(
-      <PaysWith customerId="c1" canManage />,
+      <HowYouPay customerId="c1" canManage />,
       server(undefined, false).transport,
     );
     await waitFor(() => expect(container).toBeEmptyDOMElement());
-    renderWithApi(<PaysWith customerId="c1" canManage={false} />, server(visa).transport);
-    expect(await screen.findByText("your Visa card ending in 4242")).toBeInTheDocument();
+    renderWithApi(<HowYouPay customerId="c1" canManage={false} />, server(visa).transport);
+    expect(await screen.findByText("Visa card ending in 4242")).toBeInTheDocument();
     expect(screen.queryByRole("button")).toBeNull();
   });
 });

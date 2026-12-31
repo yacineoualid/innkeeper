@@ -39,7 +39,7 @@ Hosting and all that a program does is an *electronic service*, which is taxed w
 
 ## Who a customer is
 
-A customer's owners enter their **billing details** in the panel, under **What you have**: whether they buy as a person or as a firm, the name, the address, and a firm's tax number. You can do it for them on the customer's page, if you are an owner or do the billing. As long as there are none, Innkeeper counts them as a consumer in your country, and says that nobody knows where they are.
+A customer's owners enter their **billing details** in the panel, under **Bills**, at *What your bills say*: whether they buy as a person or as a firm, the name, the address, and a firm's tax number. You can do it for them on the customer's page, if you are an owner or do the billing. As long as there are none, Innkeeper counts them as a consumer in your country, and says that nobody knows where they are.
 
 **A VAT number of the EU is checked** with the Commission's service [VIES](https://ec.europa.eu/taxation_customs/vies/), which asks the tax office of that country. Innkeeper sends the number, and yours, so that there is proof of the question. It keeps the answer with the name, the address, the time and the number of the question.
 

@@ -91,7 +91,7 @@ Strangers cannot order a domain without hosting. An order with a name that false
 
 ## How a customer orders one
 
-As long as the shop is open, customers find **Order a domain** in their panel, under **What you have**.
+As long as the shop is open, customers find **A domain** in their panel, under **What you have**, at *Something more*.
 
 1. **They look for a name.** The page says which names are free, with each ending on sale, and what a year costs. Names have letters from a to z, digits, and hyphens between them. Others are written in another way, such as *ue* for *ü*, and the page says so. A name that costs more than others of its ending is not sold.
 2. **They say where it leads**: to a project of theirs and one of its sites, or to name servers with somebody else. The first needs [name servers of your own](domains.md). Without them, **Products and plans → Domains** says so, and your customers can only choose the second.
