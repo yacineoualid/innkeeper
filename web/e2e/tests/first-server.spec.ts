@@ -2694,6 +2694,7 @@ test("installs an app from the catalogue, opens it, and removes it with its site
     // Neither the address nor the app's scripts have the key.
     expect(await tab.evaluate(() => document.cookie)).not.toContain("innkeeper");
   });
+  await openSection("Apps");
   for (const service of ["db", "umami"]) {
     await expect(
       serviceItem(service, stats.name).getByText("Running", { exact: true }),
