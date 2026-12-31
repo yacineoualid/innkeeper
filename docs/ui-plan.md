@@ -111,7 +111,7 @@ Sizes as before: **S** is about one pull request, **M** two or three, **L** four
 - In the same way a mailbox, a domain, a database and an app. What a form can work out by itself, it does not ask. The rest is under *More*.
 - *One from elsewhere* leads to [bringing a site](adr/0066-bringing-ones-own-site.md), which is there already.
 
-*After this slice, the first five people try it (D8).*
+*After this slice, the first five people try it (D8): [what they are asked](trying-the-interface.md).*
 
 ### 7. The rest of the customer's pages (L)
 
