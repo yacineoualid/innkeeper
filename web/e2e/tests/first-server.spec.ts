@@ -1703,7 +1703,8 @@ test("sells a customer hosting, at a price that stays theirs, on the host's term
   });
   await anna.reload();
   await expect(own).toContainText("€4.20 a month, without tax");
-  await anna.goto("/panel");
+  await anna.getByRole("button", { name: /Go to another one$/ }).click();
+  await anna.getByRole("menuitem", { name: "New project" }).click();
   await expect(anna.getByLabel("Name", { exact: true })).toBeVisible();
   await expect(anna.getByText(/^Please read, and agree to/)).toHaveCount(0);
   await anna.getByLabel("Name", { exact: true }).fill(bought);
@@ -1975,7 +1976,7 @@ test("closes what a guest has open once they are removed", async ({ browser }) =
   const gus = await accept(browser, await anna.getByLabel("Invitation link").inputValue(), guest);
 
   // The guest works in the project: a terminal in its cage, and phpMyAdmin.
-  await gus.getByRole("link", { name: account, exact: true }).click();
+  await goToOnlyProject(gus);
   let tools = 0;
   const countTools = () => Number(systemCheck("tool-users", account, uid));
   if (canCheckSystem && dbPassword !== "") {
@@ -5844,9 +5845,7 @@ test("runs what somebody sells in WHMCS, and lets its client in with a click", a
   await client.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(client).toHaveURL(/\/sign-in/);
   await client.getByRole("button", { name: "Sign in with a passkey" }).click();
-  await expect(client.getByRole("list", { name: "Projects" }).getByRole("link")).toHaveText([
-    project,
-  ]);
+  await expect(client.getByRole("heading", { name: project, level: 1 })).toBeVisible();
   await client.goto("/");
   await client.goto(link);
   await expect(client.getByText("This link does not work any more")).toBeVisible();

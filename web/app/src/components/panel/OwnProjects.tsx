@@ -175,7 +175,7 @@ function RemoveCard({ project, backedUp }: { project: Account; backedUp: boolean
   const remove = () =>
     run(async (places) => {
       const { waits } = await stepUp(() => places.removeProject({ projectId: project.id }));
-      if (!waits) await navigate({ to: "/panel" });
+      if (!waits) await navigate({ to: "/panel", search: { list: true } });
     });
 
   return (
