@@ -17,7 +17,7 @@ function SupportPage() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold">Support</h1>
+        <h1 className="text-2xl font-semibold">Tickets</h1>
         <p className="text-fg-muted">
           What your customers ask, and what you answer.{" "}
           {staff && can(Permission.SupportRead) && (

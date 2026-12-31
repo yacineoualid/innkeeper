@@ -23,6 +23,7 @@ import {
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
+import { StepUpProvider } from "../StepUp.tsx";
 import { expectAccessible, renderWithApi, signedIn } from "../test-utils.tsx";
 import { NewProject } from "./NewProject.tsx";
 import { ProjectList } from "./ProjectList.tsx";
@@ -196,8 +197,17 @@ describe("ProjectPage", () => {
     );
     expect(await screen.findByText("No sites yet")).toBeInTheDocument();
     expect(screen.queryByLabelText("Site name")).toBeNull();
+    // They have the sections in the menu, so the page is called after the one that is open.
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Sites");
+    expect(screen.queryByRole("navigation")).toBeNull();
+    expect(screen.queryByRole("link", { name: "All projects" })).toBeNull();
     cleanup();
-    renderWithApi(<ProjectPage id="a1" />, api([mine], [], undefined, [], customer));
+    renderWithApi(
+      <StepUpProvider>
+        <ProjectPage id="a1" />
+      </StepUpProvider>,
+      api([mine], [], undefined, [], customer),
+    );
     expect(await screen.findByText("shop (UID 100001)")).toBeInTheDocument();
     expect(screen.queryByText("Server")).toBeNull();
   });

@@ -1,115 +1,127 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { Link } from "@tanstack/react-router";
+import type { User } from "@innkeeper/api";
+import { Link, useLocation } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import { type NavGroup, openEntry } from "../lib/nav.ts";
+import { useWide } from "../lib/wide.ts";
 import { CancelLink } from "./CancelLink.tsx";
 import { ControlPlaneStatus } from "./ControlPlaneStatus.tsx";
 import { Logo } from "./Logo.tsx";
+import { MainMenu, PageTabs, PhoneBar } from "./MainMenu.tsx";
 import { NewVersionNotice } from "./NewVersionNotice.tsx";
 import { RunsOn } from "./RunsOn.tsx";
 import { ThemeToggle } from "./ThemeToggle.tsx";
+import { UserMenu } from "./UserMenu.tsx";
 import { WithdrawLink } from "./WithdrawLink.tsx";
 
-export interface NavItem {
-  label: string;
-  /** Route path; items without one are planned and shown as disabled. */
-  to?: string;
-  /** Its page has sections with addresses of their own, which are the same item. */
-  sections?: boolean;
-  /** How many things wait there. */
-  waits?: number;
-  /** For planned items: the milestone that delivers them. */
-  milestone?: string;
-}
-
-/** Page frame shared by the Admin console, Customer panel and storefront. */
+/**
+ * The frame of the console and the panel. Beside the page stands the menu, with where one is above it
+ * and who one is below. On a phone, four entries are in a bar at the bottom, and the rest behind
+ * "More".
+ */
 export function AreaShell({
   area,
-  nav,
+  home,
+  menu,
+  place,
   account,
+  above,
   brief = false,
   children,
 }: {
   area: string;
-  nav: NavItem[];
-  /** The signed-in user's menu, if any. */
-  account?: ReactNode;
+  /** The area's own first page. */
+  home: string;
+  menu: NavGroup[];
+  /** Where one is, such as at one of several projects; in short at the top of a phone. */
+  place?: (slim: boolean) => ReactNode;
+  /** The signed-in user, and the page of their account. */
+  account?: { user: User; page: "/console/account" | "/panel/account" };
+  /** What stands over the page, whatever is on it. */
+  above?: ReactNode;
   /** Says nothing of versions, for those who do not run the server. */
   brief?: boolean;
   children: ReactNode;
 }) {
-  return (
-    <div className="flex min-h-dvh flex-col">
-      <header className="border-b border-line bg-surface">
-        <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3 sm:px-6">
-          {/* The area's own first page, as the rest of the frame is its too. */}
-          <Link to={nav.find((item) => item.to)?.to ?? "/"} className="shrink-0 rounded-md">
-            <Logo />
-          </Link>
-          <span className="hidden rounded-full bg-track px-2.5 py-0.5 text-xs font-medium whitespace-nowrap text-fg-muted min-[28rem]:inline">
-            {area}
-          </span>
-          <div className="ms-auto flex items-center gap-3">
-            <ThemeToggle />
-            {account}
+  const wide = useWide();
+  const path = useLocation({ select: (l) => l.pathname });
+  const { entry, tab } = openEntry(menu, path);
+  const logo = (
+    <Link
+      to={home}
+      className="shrink-0 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+    >
+      <Logo small={!wide && !!place} />
+    </Link>
+  );
+  const page = (
+    <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-6 sm:px-8">
+      <main id="page" tabIndex={-1} className="min-w-0 flex-1 outline-none">
+        <NewVersionNotice />
+        {/* A single thing, such as one ticket, has a way back in its place. */}
+        {entry?.tabs && tab && (
+          <div className="mb-6">
+            <PageTabs entry={entry} open={tab.to} />
           </div>
-        </div>
-      </header>
-
-      <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-6 px-4 py-6 sm:px-6 md:flex-row">
-        <nav aria-label={area} className="md:w-56 md:shrink-0">
-          <ul className="flex gap-1 overflow-x-auto md:flex-col">
-            {nav.map((item) => (
-              <li key={item.label}>
-                {item.to ? (
-                  <Link
-                    to={item.to}
-                    activeOptions={{ exact: !item.sections }}
-                    className="flex items-center justify-between gap-2 whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium text-fg-muted hover:bg-track hover:text-fg data-[status=active]:bg-open data-[status=active]:font-semibold data-[status=active]:text-fg"
-                  >
-                    {item.label}
-                    {!!item.waits && (
-                      <span className="relative grid min-w-5.5 place-items-center rounded-full bg-lamp px-1.5 text-xs font-semibold tabular-nums text-on-lamp">
-                        {item.waits}
-                        <span className="sr-only"> waiting</span>
-                      </span>
-                    )}
-                  </Link>
-                ) : (
-                  <span
-                    aria-disabled="true"
-                    className="flex items-center justify-between gap-2 whitespace-nowrap rounded-md px-3 py-2 text-sm text-fg-muted"
-                  >
-                    {item.label}
-                    {item.milestone && (
-                      <span className="rounded bg-track px-1.5 text-[0.6875rem] font-medium text-fg">
-                        Later
-                      </span>
-                    )}
-                  </span>
-                )}
-              </li>
-            ))}
-          </ul>
-        </nav>
-        <main className="min-w-0 flex-1">
-          <NewVersionNotice />
-          {children}
-        </main>
-      </div>
-
-      <footer className="border-t border-line">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-3 sm:px-6">
-          <ControlPlaneStatus brief={brief} />
-          {brief && (
-            <span className="flex flex-wrap items-center gap-x-6 gap-y-2">
-              <CancelLink />
-              <WithdrawLink />
-              <RunsOn />
-            </span>
-          )}
-        </div>
+        )}
+        {children}
+      </main>
+      <footer className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-line pt-4">
+        <ControlPlaneStatus brief={brief} />
+        {brief && (
+          <span className="flex flex-wrap items-center gap-x-6 gap-y-2">
+            <CancelLink />
+            <WithdrawLink />
+            <RunsOn />
+          </span>
+        )}
       </footer>
     </div>
+  );
+  return (
+    <>
+      <a
+        href="#page"
+        className="sr-only z-50 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-on-primary focus:not-sr-only focus:fixed focus:start-3 focus:top-3"
+      >
+        Go to the page
+      </a>
+      <div className="flex min-h-dvh">
+        {wide && (
+          <div className="sticky top-0 flex h-dvh w-64 shrink-0 flex-col gap-3 border-e border-line bg-side pt-4 max-lg:hidden">
+            <div className="px-5">{logo}</div>
+            {place && <div className="px-3">{place(false)}</div>}
+            <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
+              <MainMenu label={area} groups={menu} open={entry} />
+            </div>
+            <div className="flex items-center justify-between gap-2 border-t border-line px-3 py-2">
+              {account ? <UserMenu user={account.user} accountPage={account.page} /> : <span />}
+              <ThemeToggle />
+            </div>
+          </div>
+        )}
+        {/* The page stays the same one if the window changes: nobody loses what they have typed. */}
+        <div className="flex min-w-0 flex-1 flex-col max-lg:pb-[calc(3.9rem+env(safe-area-inset-bottom))]">
+          {above}
+          {!wide && (
+            <header className="flex items-center gap-2 px-4 pt-3 sm:px-8">
+              {logo}
+              <div className="flex min-w-0 flex-1">{place?.(true)}</div>
+              {account && <UserMenu user={account.user} accountPage={account.page} />}
+            </header>
+          )}
+          {page}
+          {!wide && (
+            <PhoneBar label={area} groups={menu} open={entry}>
+              <div className="mt-4 flex items-center justify-between gap-4 border-t border-line px-3 pt-4 text-sm font-medium">
+                Colour theme
+                <ThemeToggle />
+              </div>
+            </PhoneBar>
+          )}
+        </div>
+      </div>
+    </>
   );
 }

@@ -4,7 +4,7 @@ import type { DescMessage, MessageInitShape } from "@bufbuild/protobuf";
 import type { Transport } from "@connectrpc/connect";
 import { TransportProvider, useQuery, useTransport } from "@connectrpc/connect-query";
 import { SellerService, type SellingFirm } from "@innkeeper/api";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
 
 /**
  * Several firms can sell on one server (ADR-0069). Each call about sales says whose they are. The pages do
@@ -86,6 +86,13 @@ export function useFirms(enabled = true) {
 export const firmName = (f: Pick<SellingFirm, "name"> | undefined) => f?.name || "Your own";
 
 const key = "innkeeper.firm";
+const watching = new Set<() => void>();
+const keptFirm = () => sessionStorage.getItem(key) ?? "";
+
+function keepFirm(id: string) {
+  sessionStorage.setItem(key, id);
+  for (const tell of watching) tell();
+}
 
 /**
  * The firm at which somebody looks, kept for this tab. An address can name one, such as that in an email about
@@ -93,14 +100,14 @@ const key = "innkeeper.firm";
  */
 export function useFirmChoice(inAddress = "", enabled = true) {
   const all = useFirms(enabled);
-  const [chosen, setChosen] = useState(() => inAddress || (sessionStorage.getItem(key) ?? ""));
+  const [chosen, setChosen] = useState(() => inAddress || keptFirm());
   const choose = (id: string) => {
-    sessionStorage.setItem(key, id);
+    keepFirm(id);
     setChosen(id);
   };
   useEffect(() => {
     if (!inAddress) return;
-    sessionStorage.setItem(key, inAddress);
+    keepFirm(inAddress);
     setChosen(inAddress);
   }, [inAddress]);
   return {
@@ -110,4 +117,14 @@ export function useFirmChoice(inAddress = "", enabled = true) {
     waits: chosen !== "" && all.isPending,
     choose,
   };
+}
+
+/** Whether the firm that is chosen sells domains: only the first one does. */
+export function useSellsDomains(enabled: boolean): boolean {
+  const { firms } = useFirms(enabled);
+  const id = useSyncExternalStore((tell) => {
+    watching.add(tell);
+    return () => watching.delete(tell);
+  }, keptFirm);
+  return (firms.find((f) => f.id === id) ?? firms[0])?.first ?? true;
 }

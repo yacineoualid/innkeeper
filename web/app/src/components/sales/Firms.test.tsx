@@ -30,7 +30,7 @@ import {
 } from "@innkeeper/api";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
-import { namingFirm } from "../../lib/firm.tsx";
+import { namingFirm, useSellsDomains } from "../../lib/firm.tsx";
 import { CustomerAccount } from "../billing/CustomerAccount.tsx";
 import { CustomerBrand } from "../brands/CustomerBrand.tsx";
 import { StepUpProvider } from "../StepUp.tsx";
@@ -140,6 +140,10 @@ const page = (section?: string, firm?: string) => (
   </StepUpProvider>
 );
 
+function Sells() {
+  return <p>{useSellsDomains(true) ? "It sells domains" : "It sells none"}</p>;
+}
+
 describe("several firms", () => {
   beforeEach(() => sessionStorage.clear());
 
@@ -151,6 +155,21 @@ describe("several firms", () => {
     expect(asked).toContain("listProducts ");
   });
 
+  it("tells the menu whether the chosen one sells domains", async () => {
+    const { transport } = server();
+    renderWithApi(
+      <>
+        <Sells />
+        {page()}
+      </>,
+      transport,
+    );
+    expect(await screen.findByText("It sells domains")).toBeVisible();
+    fireEvent.change(await screen.findByLabelText("Firm"), { target: { value: "blue" } });
+    // Only the first one does.
+    expect(await screen.findByText("It sells none")).toBeVisible();
+  });
+
   it("shows one firm at a time, and keeps which", async () => {
     const { transport, asked } = server();
     const { container, unmount } = renderWithApi(page(), transport);
@@ -158,9 +177,6 @@ describe("several firms", () => {
     expect(await screen.findByText("Blue product")).toBeVisible();
     expect(screen.queryByText("Red product")).toBeNull();
     expect(asked).toContain("listProducts blue");
-    // Only the first one sells domains.
-    const sections = screen.getByRole("navigation", { name: "Sections of sales" });
-    expect(within(sections).queryByRole("link", { name: "Domains" })).toBeNull();
     await expectAccessible(container);
     unmount();
 

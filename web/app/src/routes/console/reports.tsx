@@ -13,7 +13,7 @@ function ReportsPage() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold">Reports</h1>
+        <h1 className="text-2xl font-semibold">Abuse reports</h1>
         <p className="text-fg-muted">
           Anybody can report on{" "}
           <Link to="/report" className="underline underline-offset-4">

@@ -125,8 +125,8 @@ export function OldArrivals({
               ))}
             </ul>
             <p>
-              It is tried again each hour. If you do not want to wait, give it to them under Sales,
-              Domains.
+              It is tried again each hour. If you do not want to wait, give it to them under
+              Products and plans → Domains.
             </p>
           </Notice>
         )}

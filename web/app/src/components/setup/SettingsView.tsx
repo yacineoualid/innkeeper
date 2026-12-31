@@ -112,7 +112,7 @@ export function SettingsView({
               params={{ section: "seller" }}
               className="font-medium underline"
             >
-              Sales → Seller
+              Seller and taxes
             </Link>
             . Owners and those who do the billing can change it.
           </p>

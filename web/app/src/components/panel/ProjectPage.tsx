@@ -8,7 +8,7 @@ import { useRef } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { describeState, diskLeft, refreshInterval, stateDetail } from "../../lib/hosting.ts";
 import { type ProjectSection, projectSection, projectSections } from "../../lib/projects.ts";
-import { can, Permission, useCurrentUser } from "../../lib/session.ts";
+import { can, isStaff, Permission, useCurrentUser } from "../../lib/session.ts";
 import { ProjectAdviceCard } from "../advice/AdviceList.tsx";
 import { ProjectSuspended } from "../hosting/Suspend.tsx";
 import { AlertNotices } from "../monitor/Alerts.tsx";
@@ -22,6 +22,7 @@ import { Domains } from "./Domains.tsx";
 import { Email } from "./Email.tsx";
 import { FileCheckCard } from "./FileCheck.tsx";
 import { FilesCard } from "./Files.tsx";
+import { ForYou } from "./ForYou.tsx";
 import { FtpAccounts } from "./FtpAccounts.tsx";
 import { Guests } from "./Guests.tsx";
 import { ProcessesCard } from "./Processes.tsx";
@@ -40,9 +41,10 @@ export function ProjectPage({ id, section }: { id: string; section?: string }) {
     {},
     { refetchInterval: (query) => refreshInterval(query.state.data?.accounts ?? []) },
   );
+  const staff = isStaff(me);
   const back = (
     <Link to="/panel" className="text-sm text-fg-muted underline-offset-4 hover:underline">
-      All projects
+      {staff ? "All projects" : "To your first page"}
     </Link>
   );
   if (error) return <Notice tone="danger">{errorMessage(error)}</Notice>;
@@ -63,13 +65,20 @@ export function ProjectPage({ id, section }: { id: string; section?: string }) {
   const returning =
     project.state === AccountState.RESTORING || project.state === AccountState.DATA_MISSING;
   const current = projectSection(section);
+  // Customers have the sections in the menu, below the project's name.
+  const first = !current || current === "overview";
+  const title =
+    staff || first ? project.name : projectSections.find((s) => s.id === current)?.label;
   return (
     <div className="flex flex-col gap-6">
+      {!staff && first && <ForYou />}
       <div className="flex flex-col gap-2">
-        {back}
+        {staff && back}
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-semibold break-all">{project.name}</h1>
-          <Badge tone={tone}>{label}</Badge>
+          <h1 className="text-2xl font-semibold break-words">{title}</h1>
+          {(staff || first || project.state !== AccountState.READY) && (
+            <Badge tone={tone}>{label}</Badge>
+          )}
         </div>
         <ProjectSuspended project={project} />
         {detail && !returning && project.state !== AccountState.SUSPENDED && (
@@ -81,7 +90,7 @@ export function ProjectPage({ id, section }: { id: string; section?: string }) {
         )}
       </div>
 
-      <ProjectNav projectId={project.id} name={project.name} current={current} />
+      {staff && <ProjectNav projectId={project.id} name={project.name} current={current} />}
 
       {current ? (
         <Sections project={project} current={current} canManage={canManage} />

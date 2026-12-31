@@ -158,7 +158,7 @@ describe("the day on which the clients of a WHMCS come", () => {
     const { calls, container } = show({
       ...before,
       needs: needs({
-        [SELLER]: "Say who sells, with an address, under Sales.",
+        [SELLER]: "Say who sells, with an address, under Seller and taxes.",
         [PRODUCTS]: "Say what each product becomes here.",
         [STOPPED]: "Say that WHMCS writes no bills any more.",
         [LAST]: "It comes after that.",

@@ -241,8 +241,6 @@ describe("a reseller who sells", () => {
   it("has the pages of their firm, and asks for nothing of the host's", async () => {
     const { asked, container } = show(<Sales />);
     expect(await screen.findByText("Something of f1")).toBeVisible();
-    const sections = screen.getByRole("navigation", { name: "Sections of sales" });
-    expect(within(sections).queryByRole("link", { name: "Domains" })).toBeNull();
     expect(screen.queryByLabelText("Firm")).toBeNull();
     // A product has one of their own plans, and is no reselling.
     await waitFor(() => expect(asked).toContain("listPlans agency"));

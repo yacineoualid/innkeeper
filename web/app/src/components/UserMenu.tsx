@@ -52,7 +52,7 @@ export function UserMenu({
         >
           <span
             aria-hidden
-            className="grid size-8 place-items-center rounded-full bg-primary text-xs font-semibold text-on-primary"
+            className="grid size-8 place-items-center rounded-full bg-fg text-xs font-semibold text-canvas"
           >
             {initials(user.name, user.email)}
           </span>

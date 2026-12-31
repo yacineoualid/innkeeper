@@ -21,8 +21,7 @@ const tasks: Record<string, [Visitor, (page: Page) => Promise<unknown>]> = {
   "Put a new WordPress site online": [
     "anna",
     async (page) => {
-      await link(page, "annas-tulips").click();
-      await link(page, "Apps").click();
+      await link(page, "Apps and databases").click();
       await button(page, "Install WordPress").click();
       const form = page.getByRole("form", { name: "Install WordPress" });
       await form.getByLabel("Name", { exact: true }).fill("events");
@@ -35,7 +34,6 @@ const tasks: Record<string, [Visitor, (page: Page) => Promise<unknown>]> = {
   "Add a mailbox": [
     "anna",
     async (page) => {
-      await link(page, "annas-tulips").click();
       await link(page, "Email").click();
       await button(page, "Open annas-tulips.example").click();
       await button(page, "Add a mailbox").click();
@@ -47,7 +45,6 @@ const tasks: Record<string, [Visitor, (page: Page) => Promise<unknown>]> = {
   "Bring back yesterday's version of a site": [
     "anna",
     async (page) => {
-      await link(page, "annas-tulips").click();
       await link(page, "Backups").click();
       await button(page, /^Look inside/)
         .nth(1)
@@ -73,7 +70,6 @@ const tasks: Record<string, [Visitor, (page: Page) => Promise<unknown>]> = {
   "Go to the editor of a site": [
     "anna",
     async (page) => {
-      await link(page, "annas-tulips").click();
       await link(page, "Sites").click();
       const opens = page.waitForEvent("popup");
       await button(page, /^Sign in as anna to shop/).click();
@@ -95,7 +91,7 @@ const tasks: Record<string, [Visitor, (page: Page) => Promise<unknown>]> = {
   "Answer whoever waits longest": [
     "jonas",
     async (page) => {
-      await link(page, /^Support/).click();
+      await link(page, /^Tickets/).click();
       await link(page, "My shop shows an error").click();
       await page.getByLabel("To Luca Conti").fill("It is up again.");
       await page.getByRole("button", { name: "Send", exact: true }).click();
@@ -105,8 +101,7 @@ const tasks: Record<string, [Visitor, (page: Page) => Promise<unknown>]> = {
   "Accept an order that waits": [
     "jonas",
     async (page) => {
-      await link(page, "Sales").click();
-      await link(page, "Shop").click();
+      await link(page, "Orders and shop").click();
       await button(page, "Accept the order B-2026-311").click();
       await expect(page.getByText(/B-2026-311 is accepted/)).toBeVisible();
     },

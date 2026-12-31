@@ -62,7 +62,7 @@ export function CustomerProducts({ customer }: { customer: Customer }) {
       title="What they have"
       description={
         renewals && !renewals.automatic
-          ? `The products of ${customer.name}. Bills do not come by themselves: turn them on under Sales, Renewals.`
+          ? `The products of ${customer.name}. Bills do not come by themselves: turn them on under Bills → Renewals.`
           : `The products of ${customer.name}.`
       }
     >
