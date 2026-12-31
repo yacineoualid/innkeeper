@@ -65,7 +65,7 @@ export function Sold({ program }: { program: ProgramOfOthers }) {
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                 <div className="min-w-0 flex-1 basis-56">
                   <Link
-                    to="/panel/projects/$projectId/{-$section}"
+                    to="/panel/projects/$projectId/{-$section}/{-$item}/{-$part}"
                     params={{ projectId: s.projectId, section: undefined }}
                     className="font-medium underline underline-offset-4"
                   >

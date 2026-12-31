@@ -34,6 +34,7 @@ export default defineConfig({
       "/healthz": core,
       "/files": core,
       "/backups/download": core,
+      "/picture": core,
     },
   },
   build: {

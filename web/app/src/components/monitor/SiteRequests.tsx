@@ -21,119 +21,53 @@ import {
   type RangeName,
   rangeOf,
 } from "../../lib/monitor.ts";
-import { SiteSignIns } from "../guard/SiteSignIns.tsx";
 import { RangePicker } from "./RangePicker.tsx";
-import { SiteWatch } from "./SiteWatch.tsx";
 
-/** What the visitors of a project's sites got (ADR-0029). */
-export function SiteRequests({ projectId, canManage }: { projectId: string; canManage: boolean }) {
+/** What the visitors of a site got (ADR-0029). */
+export function SiteRequests({ projectId, siteId }: { projectId: string; siteId: string }) {
   const [range, setRange] = useState<RangeName>("day");
-  const [chosen, setChosen] = useState<string>();
   const { data, error, isPlaceholderData } = useQuery(
     MonitorService.method.listSiteTraffic,
     { accountId: projectId, range: rangeOf(range) },
     { refetchInterval: measuredEvery, placeholderData: keepPreviousData },
   );
-  const sites = data?.sites ?? [];
-  // The one with most requests, until another one is chosen.
-  const busiest = sites.reduce<SiteTraffic | undefined>(
-    (a, b) => (a && a.requests >= b.requests ? a : b),
-    undefined,
-  );
-  const shown = sites.find((s) => s.siteId === chosen) ?? busiest;
-  // A project without sites has no use for the card.
-  if (!error && sites.length === 0) return null;
+  const site = data?.sites.find((s) => s.siteId === siteId);
   return (
     <Card
       title="Requests"
-      description="What the edge answered to the visitors of your sites. It counts, and keeps nothing about who they were."
+      description="What the edge answered to its visitors. It counts, and keeps nothing about who they were. Every picture is a request of its own."
       actions={<RangePicker value={range} onChange={setRange} />}
     >
       {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
-      {shown && (
+      {site && (
         <div className="flex flex-col gap-6">
-          <SiteTable
-            sites={sites}
-            shown={shown.siteId}
-            onShow={setChosen}
-            fading={isPlaceholderData}
-          />
-          <SiteCharts site={shown} range={range} />
-          <SiteWatch key={shown.siteId} site={shown} canManage={canManage} />
-          <SiteSignIns
-            key={`${shown.siteId} sign-ins`}
-            siteId={shown.siteId}
-            canManage={canManage}
-          />
+          <Totals site={site} fading={isPlaceholderData} />
+          <SiteCharts site={site} range={range} />
         </div>
       )}
     </Card>
   );
 }
 
-function SiteTable({
-  sites,
-  shown,
-  onShow,
-  fading,
-}: {
-  sites: SiteTraffic[];
-  shown: string;
-  onShow: (siteId: string) => void;
-  fading: boolean;
-}) {
-  const number = "px-3 py-2 text-end tabular-nums";
-  // Only a project that uses the page cache has a use for the column.
-  const cached = sites.some((s) => s.fromCache > 0n);
-  return (
-    <div className="overflow-x-auto">
-      <table className={`w-full text-sm ${fading ? "opacity-60" : ""}`}>
-        <caption className="sr-only">Requests to each site</caption>
-        <thead className="text-fg-muted">
-          <tr>
-            <th scope="col" className="py-2 pe-3 text-start font-medium">
-              Site
-            </th>
-            <th scope="col" className="px-3 py-2 text-end font-medium">
-              Requests
-            </th>
-            <th scope="col" className="px-3 py-2 text-end font-medium">
-              Failed
-            </th>
-            <th scope="col" className="px-3 py-2 text-end font-medium">
-              Typical time
-            </th>
-            {cached && (
-              <th scope="col" className="px-3 py-2 text-end font-medium">
-                From the cache
-              </th>
-            )}
-          </tr>
-        </thead>
-        <tbody>
-          {sites.map((s) => (
-            <tr key={s.siteId} className="border-line border-t">
-              <th scope="row" className="py-1 pe-3 text-start font-normal">
-                <button
-                  type="button"
-                  aria-pressed={s.siteId === shown}
-                  onClick={() => onShow(s.siteId)}
-                  className="rounded-md px-2 py-1 text-start underline-offset-4 hover:underline aria-pressed:bg-canvas aria-pressed:font-medium"
-                >
-                  {s.name}
-                </button>
-              </th>
-              <td className={number}>{s.requests.toLocaleString()}</td>
-              <td className={`${number} ${s.failed > 0n ? "font-medium text-danger-fg" : ""}`}>
-                {formatFailed(s.failed, s.requests)}
-              </td>
-              <td className={number}>{formatTypical(milliseconds(s.typicalTime))}</td>
-              {cached && <td className={number}>{formatCached(s.fromCache, s.requests)}</td>}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+function Totals({ site: s, fading }: { site: SiteTraffic; fading: boolean }) {
+  const fact = (name: string, value: string, bad = false) => (
+    <div key={name}>
+      <dt className="text-fg-muted">{name}</dt>
+      <dd className={`text-lg font-semibold tabular-nums ${bad ? "text-danger-fg" : ""}`}>
+        {value}
+      </dd>
     </div>
+  );
+  return (
+    <dl
+      aria-label="Together"
+      className={`flex flex-wrap gap-x-10 gap-y-4 ${fading ? "opacity-60" : ""}`}
+    >
+      {fact("Requests", s.requests.toLocaleString())}
+      {fact("Failed", formatFailed(s.failed, s.requests), s.failed > 0n)}
+      {fact("Typical time", formatTypical(milliseconds(s.typicalTime)))}
+      {s.fromCache > 0n && fact("From the cache", formatCached(s.fromCache, s.requests))}
+    </dl>
   );
 }
 

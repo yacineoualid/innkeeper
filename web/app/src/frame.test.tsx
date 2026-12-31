@@ -158,7 +158,7 @@ const anna: Me = { customers: [customer("c1", "Annas Tulips", [Permission.Projec
 describe("the frame for a customer", () => {
   it("leads whoever has one project to it, and speaks of no other", async () => {
     const router = open("/panel", anna, [project("p1", "tulips")]);
-    expect(await screen.findByRole("heading", { name: "tulips", level: 1 })).toBeVisible();
+    expect(await screen.findByRole("heading", { name: /^Good /, level: 1 })).toBeVisible();
     expect(router.state.location.pathname).toBe("/panel/projects/p1");
     const nav = await menu();
     expect(names(nav)).toEqual([
@@ -234,7 +234,8 @@ describe("the frame for a customer", () => {
       ["tulipsAnnas Tulips", "true"],
     ]);
     fireEvent.click(screen.getByRole("menuitemradio", { name: /bikes/ }));
-    expect(await screen.findByRole("heading", { name: "bikes", level: 1 })).toBeVisible();
+    expect(await screen.findByRole("button", { name: /bikes.*Go to another one/ })).toBeVisible();
+    expect(router.state.location.pathname).toBe("/panel/projects/p2");
     fireEvent.click(within(await menu()).getByRole("link", { name: "People" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/panel/people"));
     expect(await screen.findByRole("button", { name: /bikes.*Go to another one/ })).toBeVisible();

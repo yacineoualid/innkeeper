@@ -4,37 +4,45 @@ import { useQuery } from "@connectrpc/connect-query";
 import { type Account, AccountState, AlertKind, HostingService } from "@innkeeper/api";
 import { Badge, Notice } from "@innkeeper/ui";
 import { Link } from "@tanstack/react-router";
-import { useRef } from "react";
+import { Suspense, useRef } from "react";
 import { errorMessage } from "../../lib/errors.ts";
-import { describeState, diskLeft, refreshInterval, stateDetail } from "../../lib/hosting.ts";
+import { describeState, refreshInterval, stateDetail } from "../../lib/hosting.ts";
 import { type ProjectSection, projectSection, projectSections } from "../../lib/projects.ts";
 import { can, isStaff, Permission, useCurrentUser } from "../../lib/session.ts";
-import { ProjectAdviceCard } from "../advice/AdviceList.tsx";
-import { ProjectSuspended } from "../hosting/Suspend.tsx";
+import { ProjectSuspended, SuspendCard } from "../hosting/Suspend.tsx";
 import { AlertNotices } from "../monitor/Alerts.tsx";
-import { SiteRequests } from "../monitor/SiteRequests.tsx";
-import { Backups } from "./Backups.tsx";
-import { BringPage } from "./Bring.tsx";
-import { CatalogueCard } from "./Catalogue.tsx";
-import { ContainerAppsCard } from "./ContainerApps.tsx";
-import { Databases } from "./Databases.tsx";
-import { Domains } from "./Domains.tsx";
-import { Email } from "./Email.tsx";
-import { FileCheckCard } from "./FileCheck.tsx";
-import { FilesCard } from "./Files.tsx";
 import { ForYou } from "./ForYou.tsx";
-import { FtpAccounts } from "./FtpAccounts.tsx";
-import { Guests } from "./Guests.tsx";
-import { ProcessesCard } from "./Processes.tsx";
+import { HomeHead, ProjectHome } from "./first/Home.tsx";
 import { ProjectNav, SectionLink } from "./ProjectNav.tsx";
-import { ProjectOverview } from "./ProjectOverview.tsx";
 import { ReturningProject } from "./ReturningProject.tsx";
-import { Sites } from "./Sites.tsx";
-import { SshKeys } from "./SshKeys.tsx";
-import { TerminalCard } from "./Terminal.tsx";
+import {
+  AppsSection,
+  Backups,
+  BringPage,
+  Databases,
+  Domains,
+  Email,
+  FilesSection,
+  LatelyPage,
+  PlanAndUse,
+  SecuritySection,
+  SitePage,
+  Sites,
+} from "./sections.ts";
 
 /** A project, a section of it at a time: section is the last part of the address. */
-export function ProjectPage({ id, section }: { id: string; section?: string }) {
+export function ProjectPage({
+  id,
+  section,
+  item,
+  part,
+}: {
+  id: string;
+  section?: string;
+  /** The site that is open, by its name, and which part of its page. */
+  item?: string;
+  part?: string;
+}) {
   const me = useCurrentUser().data;
   const { data, error, isPending } = useQuery(
     HostingService.method.listAccounts,
@@ -67,28 +75,43 @@ export function ProjectPage({ id, section }: { id: string; section?: string }) {
   const current = projectSection(section);
   // Customers have the sections in the menu, below the project's name.
   const first = !current || current === "overview";
-  const title =
-    staff || first ? project.name : projectSections.find((s) => s.id === current)?.label;
+  const title = staff ? project.name : projectSections.find((s) => s.id === current)?.label;
+  // Those begin with what they are about themselves.
+  const ownHead =
+    current === "lately" || current === "use" || (current === "sites" && (!staff || !!item));
+  const Title = ownHead ? "p" : "h1";
   return (
     <div className="flex flex-col gap-6">
-      {!staff && first && <ForYou />}
-      <div className="flex flex-col gap-2">
+      {!staff && first && (
+        <>
+          <HomeHead project={project} />
+          <ForYou />
+        </>
+      )}
+      <div className="flex flex-col gap-2 empty:hidden">
         {staff && back}
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-semibold break-words">{title}</h1>
-          {(staff || first || project.state !== AccountState.READY) && (
+        {(staff || (!first && !ownHead)) && (
+          <div className="flex flex-wrap items-center gap-3">
+            <Title className="text-2xl font-semibold break-words">{title}</Title>
+            {staff && <Badge tone={tone}>{label}</Badge>}
+          </div>
+        )}
+        {!staff && project.state !== AccountState.READY && (
+          <p>
             <Badge tone={tone}>{label}</Badge>
-          )}
-        </div>
+          </p>
+        )}
         <ProjectSuspended project={project} />
         {detail && !returning && project.state !== AccountState.SUSPENDED && (
           <p className="text-sm text-fg-muted">{detail}</p>
         )}
         {/* What they can settle is among what needs them, on the first page. There, only what helps is said. */}
-        <AlertNotices
-          accountId={project.id}
-          only={!staff && first && canManage ? AlertKind.PROJECT : undefined}
-        />
+        {!ownHead && (
+          <AlertNotices
+            accountId={project.id}
+            only={!staff && first && canManage ? AlertKind.PROJECT : undefined}
+          />
+        )}
         {returning && (
           <ReturningProject projectId={project.id} canManage={can(me, Permission.ProjectsManage)} />
         )}
@@ -97,7 +120,13 @@ export function ProjectPage({ id, section }: { id: string; section?: string }) {
       {staff && <ProjectNav projectId={project.id} name={project.name} current={current} />}
 
       {current ? (
-        <Sections project={project} current={current} canManage={canManage} />
+        <Sections
+          project={project}
+          current={current}
+          item={item}
+          part={part}
+          canManage={canManage}
+        />
       ) : (
         <Notice tone="warning">
           There is no such section. Go to the{" "}
@@ -118,10 +147,14 @@ export function ProjectPage({ id, section }: { id: string; section?: string }) {
 function Sections({
   project,
   current,
+  item,
+  part,
   canManage,
 }: {
   project: Account;
   current: ProjectSection;
+  item?: string;
+  part?: string;
   canManage: boolean;
 }) {
   const opened = useRef(new Set<ProjectSection>());
@@ -130,7 +163,9 @@ function Sections({
     .filter((s) => opened.current.has(s.id))
     .map((s) => (
       <div key={s.id} hidden={s.id !== current} className="flex flex-col gap-6 [&[hidden]]:hidden">
-        <Section id={s.id} project={project} canManage={canManage} />
+        <Suspense fallback={<p className="text-fg-muted">Loading…</p>}>
+          <Section id={s.id} project={project} canManage={canManage} item={item} part={part} />
+        </Suspense>
       </div>
     ));
 }
@@ -138,63 +173,46 @@ function Sections({
 function Section({
   id,
   project,
+  item,
+  part,
   canManage,
 }: {
   id: ProjectSection;
   project: Account;
+  item?: string;
+  part?: string;
   canManage: boolean;
 }) {
   const props = { projectId: project.id, canManage };
   switch (id) {
     case "overview":
-      return <ProjectOverview project={project} canManage={canManage} />;
-    case "sites":
       return (
         <>
-          <Sites {...props} />
-          <SiteRequests {...props} />
+          <ProjectHome project={project} canManage={canManage} />
+          <SuspendCard project={project} />
         </>
       );
+    case "use":
+      return <PlanAndUse project={project} />;
+    case "lately":
+      return <LatelyPage {...props} />;
+    case "sites":
+      return item ? <SitePage {...props} name={item} part={part} /> : <Sites {...props} />;
     case "domains":
       return <Domains {...props} />;
     case "email":
       return <Email {...props} />;
     case "apps":
-      return (
-        <>
-          {canManage && (
-            <CatalogueCard
-              {...props}
-              memoryLimit={project.limits?.memoryBytes ?? 0n}
-              diskLeft={diskLeft(project)}
-            />
-          )}
-          <ProcessesCard {...props} />
-          <ContainerAppsCard {...props} />
-        </>
-      );
+      return <AppsSection project={project} canManage={canManage} />;
     case "databases":
       return <Databases {...props} projectName={project.name} />;
     case "files":
-      return (
-        <>
-          <FilesCard {...props} />
-          <TerminalCard {...props} />
-          <SshKeys {...props} />
-          <FtpAccounts {...props} projectName={project.name} nodeId={project.nodeId} />
-          <Guests project={project} />
-        </>
-      );
+      return <FilesSection project={project} canManage={canManage} />;
     case "backups":
       return <Backups {...props} canTake={project.permissions.includes(Permission.BackupsTake)} />;
     case "bring":
       return <BringPage project={project} />;
     case "security":
-      return (
-        <>
-          <ProjectAdviceCard {...props} />
-          <FileCheckCard {...props} projectName={project.name} />
-        </>
-      );
+      return <SecuritySection project={project} canManage={canManage} />;
   }
 }

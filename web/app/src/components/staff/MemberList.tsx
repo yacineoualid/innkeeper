@@ -203,7 +203,7 @@ function AddedSshKeys({ userId }: { userId: string }) {
           {keys.map((k) => (
             <li key={k.id}>
               <Link
-                to="/panel/projects/$projectId/{-$section}"
+                to="/panel/projects/$projectId/{-$section}/{-$item}/{-$part}"
                 params={sectionParams(k.projectId, "files")}
                 className="font-medium underline underline-offset-2"
               >

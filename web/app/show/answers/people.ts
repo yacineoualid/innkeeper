@@ -3,7 +3,7 @@
 import { AuthService, Profile, SetupService } from "@innkeeper/api";
 import { Permission } from "../../src/lib/session.ts";
 import { type Made, made } from "../transport.ts";
-import { visitor } from "../visitor.ts";
+import { asCustomer } from "../visitor.ts";
 
 /** What the owner of a customer may do there, as innkeeper-core says it. */
 export const owner: string[] = [
@@ -24,8 +24,9 @@ export const staff: string[] = Object.values(Permission);
 export function people(): Made[] {
   return [
     made(AuthService, {
-      getCurrentUser: () =>
-        visitor() === "jonas"
+      getCurrentUser: () => {
+        const c = asCustomer();
+        return !c
           ? {
               user: { id: "jonas", email: "jonas@nordlicht.example", name: "Jonas Falk" },
               role: "owner",
@@ -34,18 +35,12 @@ export function people(): Made[] {
               hasPasskey: true,
             }
           : {
-              user: { id: "anna", email: "anna@annas-tulips.example", name: "Anna Berg" },
-              customers: [
-                {
-                  customerId: "annas-tulips",
-                  name: "Annas Tulips",
-                  role: "owner",
-                  permissions: owner,
-                },
-              ],
+              user: { id: c.id, email: c.email, name: c.owner },
+              customers: [{ customerId: c.id, name: c.name, role: "owner", permissions: owner }],
               emailConfirmed: true,
               hasPasskey: true,
-            },
+            };
+      },
     }),
     made(SetupService, {
       getInstallation: () => ({

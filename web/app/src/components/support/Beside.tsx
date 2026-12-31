@@ -80,7 +80,7 @@ export function Beside({
             <li key={p.id} className="flex flex-col gap-1">
               <span className="flex flex-wrap items-center gap-2">
                 <Link
-                  to="/panel/projects/$projectId/{-$section}"
+                  to="/panel/projects/$projectId/{-$section}/{-$item}/{-$part}"
                   params={{ projectId: p.id, section: undefined }}
                   className="break-all underline underline-offset-4"
                 >

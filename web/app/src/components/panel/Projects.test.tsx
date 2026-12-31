@@ -163,10 +163,19 @@ function SwitchingPage() {
 }
 
 describe("ProjectPage", () => {
-  it("shows the overview, with the ways to begin and the resources", async () => {
-    renderWithApi(<ProjectPage id="a1" />, api());
+  it("shows the overview, with the ways to begin", async () => {
+    const mine = create(AccountSchema, {
+      ...shop,
+      permissions: ["hosting.read", "hosting.manage"],
+    });
+    renderWithApi(<ProjectPage id="a1" />, api([mine]));
     expect(await screen.findByRole("heading", { name: "shop" })).toBeInTheDocument();
-    expect(await screen.findByText("Nothing here yet")).toBeInTheDocument();
+    const ways = await screen.findByRole("region", { name: "Your first website" });
+    expect(
+      within(ways)
+        .getAllByRole("link")
+        .map((l) => l.getAttribute("href")),
+    ).toEqual(["/panel/projects/a1/apps", "/panel/projects/a1/sites", "/panel/projects/a1/apps"]);
     const nav = screen.getByRole("navigation", { name: "Sections of shop" });
     const links = within(nav).getAllByRole("link");
     expect(links.map((l) => [l.textContent, l.getAttribute("href")])).toEqual([
@@ -182,10 +191,25 @@ describe("ProjectPage", () => {
     ]);
     expect(links[0]).toHaveAttribute("aria-current", "page");
     expect(screen.queryByRole("heading", { name: "Databases" })).toBeNull();
-    expect(screen.getByText("shop (UID 100001)")).toBeInTheDocument();
-    expect(screen.getByText("/home/shop")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "All projects" })).toHaveAttribute("href", "/panel");
+    expect(screen.getByRole("link", { name: "All about your plan and its use" })).toHaveAttribute(
+      "href",
+      "/panel/projects/a1/use",
+    );
     await expectAccessible();
+  });
+
+  it("has a page about its plan and what it uses", async () => {
+    renderWithApi(
+      <StepUpProvider>
+        <ProjectPage id="a1" section="use" />
+      </StepUpProvider>,
+      api(),
+    );
+    expect(await screen.findByText("shop (UID 100001)")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Plan and use");
+    expect(screen.getByText("/home/shop")).toBeInTheDocument();
+    expect(screen.getByText("Server")).toBeInTheDocument();
   });
 
   it("says nothing of the server to a customer, and offers no change to who only reads", async () => {
@@ -204,7 +228,7 @@ describe("ProjectPage", () => {
     cleanup();
     renderWithApi(
       <StepUpProvider>
-        <ProjectPage id="a1" />
+        <ProjectPage id="a1" section="use" />
       </StepUpProvider>,
       api([mine], [], undefined, [], customer),
     );
@@ -212,11 +236,12 @@ describe("ProjectPage", () => {
     expect(screen.queryByText("Server")).toBeNull();
   });
 
-  it("lists the sites with their addresses, but none for a closed one", async () => {
+  it("lists the sites, with a link to each that visitors can see", async () => {
     const sites = [
       create(SiteSchema, {
         id: "s1",
         name: "blog",
+        projectId: "a1",
         state: SiteState.READY,
         kind: SiteKind.STATIC,
         domains: [{ name: "blog.example.com", primary: true }],
@@ -224,6 +249,7 @@ describe("ProjectPage", () => {
       create(SiteSchema, {
         id: "s2",
         name: "new",
+        projectId: "a1",
         state: SiteState.READY,
         kind: SiteKind.STATIC,
         previewDomain: "new-shop.192-0-2-1.sslip.io",
@@ -231,17 +257,19 @@ describe("ProjectPage", () => {
       }),
     ];
     renderWithApi(<ProjectPage id="a1" />, api([shop], undefined, undefined, sites));
-    const list = await screen.findByRole("list", { name: "At a glance" });
+    const list = await screen.findByRole("list", { name: "Sites" });
     expect(within(list).getByRole("link", { name: "blog" })).toHaveAttribute(
       "href",
-      "/panel/projects/a1/sites",
+      "/panel/projects/a1/sites/blog",
     );
     expect(within(list).getByRole("link", { name: "blog.example.com" })).toHaveAttribute(
       "href",
       "https://blog.example.com/",
     );
     expect(within(list).getByText("Closed to visitors")).toBeInTheDocument();
-    expect(within(list).queryByText("new-shop.192-0-2-1.sslip.io")).toBeNull();
+    // Its address, but no link: there is nothing to see.
+    expect(within(list).getByText("new-shop.192-0-2-1.sslip.io")).toBeInTheDocument();
+    expect(within(list).queryByRole("link", { name: "new-shop.192-0-2-1.sslip.io" })).toBeNull();
     await expectAccessible();
   });
 
@@ -254,7 +282,7 @@ describe("ProjectPage", () => {
     const site = await screen.findByLabelText("Site name");
     fireEvent.change(site, { target: { value: "half-typed" } });
     fireEvent.click(screen.getByRole("button", { name: "Switch" }));
-    expect(await screen.findByText("Nothing here yet")).toBeVisible();
+    expect(await screen.findByText(/^Put .* first website here$/)).toBeVisible();
     expect(site).not.toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Switch" }));
     expect(screen.getByLabelText("Site name")).toBeVisible();

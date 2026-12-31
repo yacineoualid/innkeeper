@@ -103,7 +103,7 @@ function Ended({ project: p, canManage, onChange }: PartProps & { project: Ended
     <li className="flex flex-col gap-2 py-3">
       <p className="break-words">
         <Link
-          to="/panel/projects/$projectId/{-$section}"
+          to="/panel/projects/$projectId/{-$section}/{-$item}/{-$part}"
           params={{ projectId: p.projectId }}
           className="font-medium underline underline-offset-4"
         >

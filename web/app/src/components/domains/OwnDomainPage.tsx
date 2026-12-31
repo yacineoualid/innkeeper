@@ -375,7 +375,7 @@ function Target({ of: t }: { of: NonNullable<OwnDomain["leads"]> }) {
     <>
       the project{" "}
       <Link
-        to="/panel/projects/$projectId/{-$section}"
+        to="/panel/projects/$projectId/{-$section}/{-$item}/{-$part}"
         params={{ projectId: t.projectId, section: "domains" }}
         className="font-medium underline underline-offset-4"
       >

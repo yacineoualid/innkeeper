@@ -65,7 +65,7 @@ function NewInPlace({ customerId, customerName }: { customerId: string; customer
       await queries.invalidateQueries();
       if (project) {
         await navigate({
-          to: "/panel/projects/$projectId/{-$section}",
+          to: "/panel/projects/$projectId/{-$section}/{-$item}/{-$part}",
           params: { projectId: project.id },
         });
       }

@@ -354,7 +354,7 @@ function Brought({
           {says()}{" "}
           {!m.projectRemoved && (
             <Link
-              to="/panel/projects/$projectId/{-$section}"
+              to="/panel/projects/$projectId/{-$section}/{-$item}/{-$part}"
               params={{ projectId: m.projectId, section: undefined }}
               className="font-medium underline underline-offset-4"
             >
@@ -393,7 +393,7 @@ function Now({
   const m = data.move as Move;
   const project = m.projectId && !m.projectRemoved && (
     <Link
-      to="/panel/projects/$projectId/{-$section}"
+      to="/panel/projects/$projectId/{-$section}/{-$item}/{-$part}"
       params={{ projectId: m.projectId, section: undefined }}
       className="font-medium underline underline-offset-4"
     >

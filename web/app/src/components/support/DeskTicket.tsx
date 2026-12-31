@@ -256,7 +256,7 @@ function Whose({ ticket: t }: { ticket: Ticket }) {
       )}
       {t.projectId ? (
         <Link
-          to="/panel/projects/$projectId/{-$section}"
+          to="/panel/projects/$projectId/{-$section}/{-$item}/{-$part}"
           params={{ projectId: t.projectId, section: undefined }}
           className="break-words underline underline-offset-4"
         >

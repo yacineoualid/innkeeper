@@ -21,7 +21,8 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { StepUpProvider } from "../StepUp.tsx";
 import { expectAccessible, renderWithApi, signedIn } from "../test-utils.tsx";
-import { BringOffer, BringPage } from "./Bring.tsx";
+import { BringPage } from "./Bring.tsx";
+import { BringNews } from "./BringNews.tsx";
 
 type Reading = MessageInitShape<typeof ReadBringingResponseSchema>;
 
@@ -62,9 +63,7 @@ function show(
   };
   const p = project(permissions);
   const view = renderWithApi(
-    <StepUpProvider>
-      {page ? <BringPage project={p} /> : <BringOffer project={p} />}
-    </StepUpProvider>,
+    <StepUpProvider>{page ? <BringPage project={p} /> : <BringNews project={p} />}</StepUpProvider>,
     createRouterTransport(({ service }) => {
       signedIn(service, { role, permissions: role ? ["projects.manage"] : [] });
       service(BringService, {
@@ -99,19 +98,10 @@ const archive = (have: bigint) => ({
   deletedOn: timestampFromDate(new Date("2027-01-12T10:00:00Z")),
 });
 
-describe("the offer on the overview", () => {
-  it("is for customers with an empty project", async () => {
-    show(() => ({}), { page: false });
-    expect(await screen.findByRole("link", { name: "Bring your site here" })).toHaveAttribute(
-      "href",
-      "/panel/projects/p1/bring",
-    );
-  });
-
+describe("the news on the first page", () => {
   it.each([
     ["with something in it", { inTheWay: ["a database"] }, {}],
-    ["where the host does it", { notPossible: "Ask your host." }, {}],
-    ["for the staff", {}, { role: "owner" }],
+    ["to which nobody has brought anything", {}, {}],
     ["that somebody may not remove", {}, { permissions: ["hosting.manage"] }],
   ])("is not there for a project %s", async (_, reading, who) => {
     const read = vi.fn(() => reading);

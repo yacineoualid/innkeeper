@@ -98,7 +98,7 @@ export function ManyZones({
                     )}
                     <div className="min-w-0">
                       <Link
-                        to="/panel/projects/$projectId/{-$section}"
+                        to="/panel/projects/$projectId/{-$section}/{-$item}/{-$part}"
                         params={{ projectId: z.projectId, section: "domains" }}
                         className="font-medium break-all underline-offset-4 hover:underline"
                       >

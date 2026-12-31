@@ -76,7 +76,7 @@ function Problems({ problems }: { problems: BackupProblem[] }) {
               <div className="flex flex-wrap items-center gap-2">
                 {p.accountId ? (
                   <Link
-                    to="/panel/projects/$projectId/{-$section}"
+                    to="/panel/projects/$projectId/{-$section}/{-$item}/{-$part}"
                     params={sectionParams(p.accountId, "backups")}
                     className="font-medium underline-offset-4 hover:underline"
                   >

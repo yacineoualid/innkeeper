@@ -11,7 +11,7 @@ import {
 } from "@innkeeper/api";
 import { ago, customers, day, dayIn, GB, hour, minute, servers } from "../house.ts";
 import { type Made, made } from "../transport.ts";
-import { visitor } from "../visitor.ts";
+import { asCustomer, visitor } from "../visitor.ts";
 import { open } from "./support.ts";
 
 type Waits = MessageInitShape<typeof OpenNeedSchema>;
@@ -124,26 +124,42 @@ function forTheHost(): Waits[] {
   ];
 }
 
-/** And for Anna, who has a shop. */
-const forAnna = (): Waits[] => [
-  {
-    id: "card",
-    kind: OpenNeedKind.CARD,
-    urgency: SOON,
-    title: "Your card ending in 4242 runs out",
-    why: "The next bill comes after that.",
-    action: "Give another one",
-    link: "/panel/bills",
-    until: dayIn(14),
-  },
-];
+/** And for a customer: Luca's site does not work, and Anna's card runs out. */
+function forCustomer(): Waits[] {
+  const c = asCustomer();
+  if (c?.id === "cafe-lumen") return [site(c.project, "website", 41)];
+  if (c?.id === "studio-kern") return [site(c.project, "vogel-fotografie", 19)];
+  return c?.id === "annas-tulips" ? [card] : [];
+}
+
+const site = (project: string, name: string, minutes: number): Waits => ({
+  id: `site:${name}`,
+  kind: OpenNeedKind.SITE,
+  urgency: NOW,
+  title: `${name} does not work`,
+  why: "It answered 500 (Internal Server Error).",
+  action: "Look at it",
+  link: `/panel/projects/${project}/sites/${name}`,
+  since: ago(minutes * minute),
+});
+
+const card: Waits = {
+  id: "card",
+  kind: OpenNeedKind.CARD,
+  urgency: SOON,
+  title: "Your card ending in 4242 runs out",
+  why: "The next bill comes after that.",
+  action: "Give another one",
+  link: "/panel/bills",
+  until: dayIn(14),
+};
 
 export function needs(): Made[] {
   const away = new Map<string, Timestamp | undefined>();
   return [
     made(NeedService, {
       listNeeds: () => ({
-        needs: (visitor() === "jonas" ? forTheHost() : forAnna())
+        needs: (visitor() === "jonas" ? forTheHost() : forCustomer())
           .map((n) => ({
             count: 1,
             ...n,

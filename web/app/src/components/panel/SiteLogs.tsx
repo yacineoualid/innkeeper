@@ -24,7 +24,7 @@ export function SiteLogs({ site }: { site: Site }) {
   return (
     <section
       aria-label={`Logs of ${site.name}`}
-      className="flex flex-col gap-3 rounded-lg border border-line p-4"
+      className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-5 sm:p-6"
     >
       <div className="flex flex-wrap items-end justify-between gap-3">
         <SegmentedControl

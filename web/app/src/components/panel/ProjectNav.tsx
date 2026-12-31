@@ -22,7 +22,7 @@ export function ProjectNav({
         .map((s) => (
           <li key={s.id}>
             <Link
-              to="/panel/projects/$projectId/{-$section}"
+              to="/panel/projects/$projectId/{-$section}/{-$item}/{-$part}"
               params={sectionParams(projectId, s.id)}
               activeOptions={{ exact: true }}
               aria-current={s.id === current ? "page" : undefined}
@@ -50,7 +50,7 @@ export function SectionLink({
 }) {
   return (
     <Link
-      to="/panel/projects/$projectId/{-$section}"
+      to="/panel/projects/$projectId/{-$section}/{-$item}/{-$part}"
       params={sectionParams(projectId, section)}
       className={className}
     >

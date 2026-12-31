@@ -60,7 +60,14 @@ export function PlaceCard({
   const look = slim
     ? "flex min-h-11 min-w-0 max-w-full items-center gap-1.5 rounded-md px-2 text-start"
     : "flex w-full items-center gap-3 rounded-lg border border-line bg-surface p-2.5";
-  if (places.length < 2 && !more) return <div className={look}>{card}</div>;
+  if (places.length < 2 && !more) {
+    return (
+      // biome-ignore lint/a11y/useSemanticElements: a fieldset is for a form
+      <div role="group" aria-label="Where you are" className={look}>
+        {card}
+      </div>
+    );
+  }
   return (
     <Menu
       trigger={

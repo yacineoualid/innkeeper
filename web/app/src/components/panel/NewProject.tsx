@@ -43,7 +43,7 @@ export function NewProject() {
       await refetch();
       if (res.account) {
         await navigate({
-          to: "/panel/projects/$projectId/{-$section}",
+          to: "/panel/projects/$projectId/{-$section}/{-$item}/{-$part}",
           params: { projectId: res.account.id },
         });
       }

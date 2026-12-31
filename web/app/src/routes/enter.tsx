@@ -17,7 +17,7 @@ function EnterPage() {
   async function entered(projectId: string) {
     queryClient.removeQueries();
     await navigate({
-      to: "/panel/projects/$projectId/{-$section}",
+      to: "/panel/projects/$projectId/{-$section}/{-$item}/{-$part}",
       params: { projectId, section: undefined },
       hash: "",
       replace: true,
