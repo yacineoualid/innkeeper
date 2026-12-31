@@ -17,9 +17,11 @@ import (
 
 	advicev1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/advice/v1"
 	backupv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/backup/v1"
+	domainv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/domain/v1"
 	needv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/need/v1"
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/domains"
+	"github.com/yacineoualid/innkeeper/internal/hosting"
 	"github.com/yacineoualid/innkeeper/internal/monitor"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
@@ -38,6 +40,12 @@ type harness struct {
 	unsafe []*backupv1.BackupProblem
 	fills  []monitor.Filling
 	low    []domains.Low
+	// inside is the advice of projects, other what leads elsewhere, own a customer's domains, and terms what
+	// customers are asked to agree to.
+	inside []*advicev1.Advice
+	other  []hosting.Elsewhere
+	own    []*domainv1.OwnDomain
+	terms  []string
 }
 
 func newHarness(t *testing.T) *harness {
@@ -48,6 +56,16 @@ func newHarness(t *testing.T) *harness {
 		Backups:   func(context.Context) ([]*backupv1.BackupProblem, error) { return h.unsafe, nil },
 		FillingUp: func(context.Context) ([]monitor.Filling, error) { return h.fills, nil },
 		LowMoney:  func(context.Context) ([]domains.Low, error) { return h.low, nil },
+		AdviceIn: func(_ context.Context, of []uuid.UUID) ([]*advicev1.Advice, error) {
+			return slices.DeleteFunc(slices.Clone(h.inside), func(a *advicev1.Advice) bool { return !slices.Contains(of, uuid.MustParse(a.GetProjectId())) }), nil
+		},
+		Elsewhere: func(_ context.Context, of []uuid.UUID) ([]hosting.Elsewhere, error) {
+			return slices.DeleteFunc(slices.Clone(h.other), func(e hosting.Elsewhere) bool { return !slices.Contains(of, e.Project) }), nil
+		},
+		Terms: func(context.Context, uuid.UUID) ([]string, error) { return h.terms, nil },
+		OwnDomains: func(context.Context, *domainv1.ListOwnDomainsRequest) (*domainv1.ListOwnDomainsResponse, error) {
+			return &domainv1.ListOwnDomainsResponse{Domains: h.own}, nil
+		},
 	}, slog.New(slog.DiscardHandler))
 	if _, err := h.st.Queries().InsertNode(t.Context(), db.InsertNodeParams{ID: h.node, Name: "fra-1", Roles: []string{"web"}, Now: h.now, CertSerial: "1", CertExpiresAt: h.now, Facts: []byte("{}")}); err != nil {
 		t.Fatal(err)

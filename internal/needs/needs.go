@@ -20,10 +20,12 @@ import (
 
 	advicev1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/advice/v1"
 	backupv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/backup/v1"
+	domainv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/domain/v1"
 	needv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/need/v1"
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/need/v1/needv1connect"
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/domains"
+	"github.com/yacineoualid/innkeeper/internal/hosting"
 	"github.com/yacineoualid/innkeeper/internal/monitor"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
@@ -52,6 +54,14 @@ type Config struct {
 	// which there is too little for what has to be renewed.
 	FillingUp func(ctx context.Context) ([]monitor.Filling, error)
 	LowMoney  func(ctx context.Context) ([]domains.Low, error)
+	// AdviceIn is what presses in some projects, and Elsewhere the domains of their new sites that do not
+	// lead here.
+	AdviceIn  func(ctx context.Context, projects []uuid.UUID) ([]*advicev1.Advice, error)
+	Elsewhere func(ctx context.Context, projects []uuid.UUID) ([]hosting.Elsewhere, error)
+	// OwnDomains are those that a customer has through the host, and Terms the texts to which it is asked
+	// to agree, by name.
+	OwnDomains func(ctx context.Context, req *domainv1.ListOwnDomainsRequest) (*domainv1.ListOwnDomainsResponse, error)
+	Terms      func(ctx context.Context, customer uuid.UUID) ([]string, error)
 }
 
 // Service serves innkeeper.need.v1.NeedService.
@@ -100,6 +110,8 @@ type viewer struct {
 	can  func(permission string) bool
 	// reseller is the one about whose customers it is; nil for the host's.
 	reseller *uuid.UUID
+	// theirs is set for whoever is not on the staff, and asks about what is their own.
+	theirs *theirs
 }
 
 // source is something that knows what waits. The permission is the one that it takes to settle it, and
@@ -122,6 +134,10 @@ func (s *Service) viewerOf(ctx context.Context, resellerID string) (viewer, erro
 	p, ok := auth.PrincipalFrom(ctx)
 	if !ok {
 		return viewer{}, connect.NewError(connect.CodeUnauthenticated, "sign in to continue")
+	}
+	if resellerID == "" && p.Role == "" {
+		t, err := s.theirsOf(ctx, s.store.Queries(), p)
+		return viewer{user: p.UserID, theirs: t}, err
 	}
 	if resellerID == "" {
 		return viewer{user: p.UserID, can: p.Can}, nil
@@ -146,6 +162,10 @@ func (s *Service) viewerOf(ctx context.Context, resellerID string) (viewer, erro
 // workOut returns all that waits for somebody, in no order.
 func (s *Service) workOut(ctx context.Context, v viewer) ([]need, error) {
 	q := s.store.Queries()
+	if v.theirs != nil {
+		out, err := s.customers(ctx, q, v.theirs)
+		return once(out), err
+	}
 	sources := s.host()
 	if v.reseller != nil {
 		sources = s.resellers()
@@ -198,9 +218,12 @@ func (s *Service) ListNeeds(ctx context.Context, req *needv1.ListNeedsRequest) (
 	if err != nil {
 		return nil, s.fail(ctx, "work out what waits for somebody", err)
 	}
-	rows, err := s.store.Queries().ListNeedsPutAway(ctx, db.ListNeedsPutAwayParams{UserID: v.user, Now: s.cfg.Now()})
-	if err != nil {
-		return nil, s.fail(ctx, "read what somebody has put away", err)
+	var rows []db.ListNeedsPutAwayRow
+	// Whoever looks as a customer has put nothing away there.
+	if v.theirs == nil || v.theirs.asks {
+		if rows, err = s.store.Queries().ListNeedsPutAway(ctx, db.ListNeedsPutAwayParams{UserID: v.user, Now: s.cfg.Now()}); err != nil {
+			return nil, s.fail(ctx, "read what somebody has put away", err)
+		}
 	}
 	away := map[string]time.Time{}
 	for _, r := range rows {
@@ -245,7 +268,7 @@ func weight(n need) int {
 	switch n.kind {
 	case needv1.NeedKind_NEED_KIND_SERVER, needv1.NeedKind_NEED_KIND_DISK:
 		return 0
-	case needv1.NeedKind_NEED_KIND_REPORT, needv1.NeedKind_NEED_KIND_SITE, needv1.NeedKind_NEED_KIND_PROJECT:
+	case needv1.NeedKind_NEED_KIND_REPORT, needv1.NeedKind_NEED_KIND_SITE, needv1.NeedKind_NEED_KIND_PROJECT, needv1.NeedKind_NEED_KIND_SPACE, needv1.NeedKind_NEED_KIND_SECURITY:
 		return 1
 	case needv1.NeedKind_NEED_KIND_PAYMENT, needv1.NeedKind_NEED_KIND_EMAIL, needv1.NeedKind_NEED_KIND_ORDER:
 		return 2

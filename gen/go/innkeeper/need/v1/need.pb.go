@@ -98,12 +98,15 @@ const (
 	NeedKind_NEED_KIND_DOMAIN  NeedKind = 10
 	NeedKind_NEED_KIND_MOVE    NeedKind = 11
 	NeedKind_NEED_KIND_SERVER  NeedKind = 12
-	NeedKind_NEED_KIND_DISK    NeedKind = 13
+	// The disk of a server.
+	NeedKind_NEED_KIND_DISK NeedKind = 13
 	// Holes, harmful files and the like.
 	NeedKind_NEED_KIND_SECURITY NeedKind = 14
 	NeedKind_NEED_KIND_UPDATE   NeedKind = 15
 	NeedKind_NEED_KIND_EMAIL    NeedKind = 16
 	NeedKind_NEED_KIND_TERMS    NeedKind = 17
+	// What a project may have on the disk.
+	NeedKind_NEED_KIND_SPACE NeedKind = 18
 )
 
 // Enum value maps for NeedKind.
@@ -127,6 +130,7 @@ var (
 		15: "NEED_KIND_UPDATE",
 		16: "NEED_KIND_EMAIL",
 		17: "NEED_KIND_TERMS",
+		18: "NEED_KIND_SPACE",
 	}
 	NeedKind_value = map[string]int32{
 		"NEED_KIND_UNSPECIFIED": 0,
@@ -147,6 +151,7 @@ var (
 		"NEED_KIND_UPDATE":      15,
 		"NEED_KIND_EMAIL":       16,
 		"NEED_KIND_TERMS":       17,
+		"NEED_KIND_SPACE":       18,
 	}
 )
 
@@ -313,7 +318,8 @@ func (x *Need) GetAwayUntil() *timestamppb.Timestamp {
 
 type ListNeedsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// About the customers of this reseller. Empty for the host's, or for what is one's own.
+	// About the customers of this reseller. Empty for the host's; for whoever is not on the staff, for what is
+	// their own: their projects, bills, domains and questions.
 	ResellerId    string `protobuf:"bytes,1,opt,name=reseller_id,json=resellerId,proto3" json:"reseller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -616,7 +622,7 @@ const file_innkeeper_need_v1_need_proto_rawDesc = "" +
 	"\x18NEED_URGENCY_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10NEED_URGENCY_NOW\x10\x01\x12\x16\n" +
 	"\x12NEED_URGENCY_TODAY\x10\x02\x12\x15\n" +
-	"\x11NEED_URGENCY_SOON\x10\x03*\x92\x03\n" +
+	"\x11NEED_URGENCY_SOON\x10\x03*\xa7\x03\n" +
 	"\bNeedKind\x12\x19\n" +
 	"\x15NEED_KIND_UNSPECIFIED\x10\x00\x12\x12\n" +
 	"\x0eNEED_KIND_SITE\x10\x01\x12\x15\n" +
@@ -636,7 +642,8 @@ const file_innkeeper_need_v1_need_proto_rawDesc = "" +
 	"\x12NEED_KIND_SECURITY\x10\x0e\x12\x14\n" +
 	"\x10NEED_KIND_UPDATE\x10\x0f\x12\x13\n" +
 	"\x0fNEED_KIND_EMAIL\x10\x10\x12\x13\n" +
-	"\x0fNEED_KIND_TERMS\x10\x112\xbc\x02\n" +
+	"\x0fNEED_KIND_TERMS\x10\x11\x12\x13\n" +
+	"\x0fNEED_KIND_SPACE\x10\x122\xbc\x02\n" +
 	"\vNeedService\x12_\n" +
 	"\tListNeeds\x12#.innkeeper.need.v1.ListNeedsRequest\x1a$.innkeeper.need.v1.ListNeedsResponse\"\a\xc8\xf3\x18\x01\x90\x02\x01\x12b\n" +
 	"\vPutNeedAway\x12%.innkeeper.need.v1.PutNeedAwayRequest\x1a&.innkeeper.need.v1.PutNeedAwayResponse\"\x04\xc8\xf3\x18\x01\x12h\n" +

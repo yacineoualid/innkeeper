@@ -192,7 +192,7 @@ func (s *Service) servers(ctx context.Context, q *db.Queries) ([]*advicev1.Advic
 			quotas[r.NodeID] = f
 		}
 	}
-	projects, err := q.AdviceProjects(ctx, nil)
+	projects, err := q.AdviceProjects(ctx, db.AdviceProjectsParams{})
 	if err != nil {
 		return nil, err
 	}
@@ -269,7 +269,7 @@ func (s *Service) servers(ctx context.Context, q *db.Queries) ([]*advicev1.Advic
 
 // projects is about each project, or one.
 func (s *Service) projects(ctx context.Context, q *db.Queries, only *uuid.UUID) ([]*advicev1.Advice, error) {
-	rows, err := q.AdviceProjects(ctx, only)
+	rows, err := q.AdviceProjects(ctx, db.AdviceProjectsParams{AccountID: only})
 	if err != nil {
 		return nil, err
 	}

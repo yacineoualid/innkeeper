@@ -88,8 +88,14 @@ SELECT a.id, a.name, a.node_id, a.customer_id, a.nightly_backups, o.report
 FROM hosting_accounts a
 LEFT JOIN node_objects o ON o.node_id = a.node_id AND o.kind = 'account' AND o.object_id = a.id AND NOT o.deleted
 WHERE a.removed_at IS NULL AND ($1::uuid IS NULL OR a.id = $1)
+    AND ($2::uuid[] IS NULL OR a.id = ANY ($2::uuid[]))
 ORDER BY a.name
 `
+
+type AdviceProjectsParams struct {
+	AccountID *uuid.UUID
+	Projects  []uuid.UUID
+}
 
 type AdviceProjectsRow struct {
 	ID             uuid.UUID
@@ -100,8 +106,8 @@ type AdviceProjectsRow struct {
 	Report         []byte
 }
 
-func (q *Queries) AdviceProjects(ctx context.Context, accountID *uuid.UUID) ([]AdviceProjectsRow, error) {
-	rows, err := q.db.Query(ctx, adviceProjects, accountID)
+func (q *Queries) AdviceProjects(ctx context.Context, arg AdviceProjectsParams) ([]AdviceProjectsRow, error) {
+	rows, err := q.db.Query(ctx, adviceProjects, arg.AccountID, arg.Projects)
 	if err != nil {
 		return nil, err
 	}

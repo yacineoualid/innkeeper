@@ -18,10 +18,12 @@ import (
 
 	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	advicev1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/advice/v1"
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/advice/v1/advicev1connect"
+	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/store"
@@ -156,6 +158,39 @@ func (s *Service) Pressing(ctx context.Context) ([]*advicev1.Advice, error) {
 	out = slices.DeleteFunc(out, func(a *advicev1.Advice) bool {
 		return a.GetGrade() != now && !strings.HasPrefix(a.GetId(), RestartPrefix)
 	})
+	if err := s.markPutAway(ctx, out); err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(out, func(a *advicev1.Advice) bool { return a.GetPutAway() != nil }), nil
+}
+
+// PressingIn returns what should not wait in some projects: files that look harmful, and plugins of WordPress
+// that were taken away for a hole. As Pressing, it leaves out what somebody put away, and asks nobody.
+func (s *Service) PressingIn(ctx context.Context, projects []uuid.UUID) ([]*advicev1.Advice, error) {
+	q := s.store.Queries()
+	rows, err := q.AdviceProjects(ctx, db.AdviceProjectsParams{Projects: projects})
+	if err != nil {
+		return nil, err
+	}
+	accepted, err := q.ListAllAcceptedFiles(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var out []*advicev1.Advice
+	for _, p := range rows {
+		r := &agentv1.FileCheckReport{}
+		if len(p.Report) == 0 || proto.Unmarshal(p.Report, r) != nil {
+			continue
+		}
+		for section, list := range map[string][]*advicev1.Advice{"/security": fileAdvice(p.ID, r, accepted), "/sites": wordPressAdvice(p.ID, r)} {
+			for _, a := range list {
+				if a.GetGrade() == now {
+					a.ProjectId, a.ProjectName, a.Link = p.ID.String(), p.Name, "/panel/projects/"+p.ID.String()+section
+					out = append(out, short(a))
+				}
+			}
+		}
+	}
 	if err := s.markPutAway(ctx, out); err != nil {
 		return nil, err
 	}

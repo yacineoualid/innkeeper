@@ -233,6 +233,28 @@ func TestProjects(t *testing.T) {
 	r.Findings = append(r.Findings, &agentv1.FileFinding{Path: "b.php", Kind: agentv1.FileFindingKind_FILE_FINDING_KIND_OUT_OF_PLACE, Sha256: sum})
 	h.report("account", blog, r)
 	h.want("worse", &blog, "files now", "plugin-gone now", "wordpress-updates soon")
+	// What presses, for a list that is asked for often: it asks nobody.
+	asked := h.asked.Load()
+	pressing := func(projects ...uuid.UUID) (out []string) {
+		t.Helper()
+		list, err := h.svc.PressingIn(t.Context(), projects)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, a := range list {
+			out = append(out, strings.Split(a.GetId(), ":")[0]+" "+a.GetProjectName())
+		}
+		slices.Sort(out)
+		return out
+	}
+	if got := pressing(shop, blog); !slices.Equal(got, []string{"files blog", "plugin-gone blog"}) || len(pressing(shop)) != 0 || h.asked.Load() != asked {
+		t.Errorf("what presses: %v", got)
+	}
+	h.exec("INSERT INTO advice_put_away (id, account_id, grade, reason, at) VALUES ('files:' || $1::text, $1::uuid, 1, 'mine', $2)", blog.String(), h.now)
+	if got := pressing(blog); !slices.Equal(got, []string{"plugin-gone blog"}) {
+		t.Errorf("without what is put away: %v", got)
+	}
+	h.exec("DELETE FROM advice_put_away")
 	h.exec("INSERT INTO accepted_files (account_id, path, sha256, at) VALUES ($1, 'a.php', $2, now()), ($1, 'b.php', $2, now())", blog, sum)
 	h.report("account", blog, &agentv1.FileCheckReport{Findings: r.GetFindings()})
 	h.want("files that belong there", &blog)

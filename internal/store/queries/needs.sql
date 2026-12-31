@@ -17,7 +17,7 @@ DELETE FROM needs_put_away WHERE user_id = @user_id AND until <= @now::timestamp
 
 -- name: AlertsThatNeed :many
 -- What is wrong now: for the host about servers and all projects, for a reseller about their customers'
--- projects. customers says that a project is a customer's.
+-- projects, and for a customer about some. customers says that a project is a customer's.
 SELECT a.id, a.kind, a.subject, a.grave, a.summary, a.began_at, a.node_id, n.name AS server, a.site_id, p.id AS account_id, COALESCE(p.name, '')::text AS project,
     a.staff, (p.customer_id IS NOT NULL)::boolean AS customers
 FROM alerts a
@@ -26,6 +26,7 @@ LEFT JOIN sites s ON s.id = a.site_id
 LEFT JOIN hosting_accounts p ON p.id = COALESCE(a.account_id, s.account_id)
 LEFT JOIN organizations c ON c.id = p.customer_id
 WHERE a.ended_at IS NULL AND (sqlc.narg('reseller_id')::uuid IS NULL OR c.reseller_id = sqlc.narg('reseller_id') AND a.staff <> 'only')
+    AND (sqlc.narg('projects')::uuid[] IS NULL OR p.id = ANY (sqlc.narg('projects')::uuid[]) AND a.staff <> 'only')
 ORDER BY a.grave DESC, a.began_at, a.id;
 
 -- name: TicketsThatNeed :one
@@ -117,7 +118,7 @@ GROUP BY k.old_server_id, k.host, k.what ORDER BY 2, 3;
 SELECT c.id, c.customer_id::uuid AS customer_id, c.customer_name, c.brand, c.last4, c.next_on::date AS next_on FROM (
     SELECT w.id, w.customer_id, o.name AS customer_name, w.brand, w.last4, w.ends_year, w.ends_month, least(
         (SELECT min(i.due_on) FROM invoices i WHERE i.customer_id = w.customer_id AND i.seller_id = v.seller_id AND i.kind <> 'credit_note' AND i.number IS NOT NULL AND i.due_on >= @today::date
-            AND COALESCE((SELECT sum(e.amount) FROM ledger_entries e WHERE e.invoice_id = i.id), 0) > 0),
+            AND COALESCE((SELECT sum(e.amount) FROM ledger_entries e WHERE e.invoice_id = i.id AND e.account = 'receivable'), 0) > 0),
         (SELECT min(b.billed_to) FROM subscriptions b JOIN products p ON p.id = b.product_id AND p.seller_id = v.seller_id
             WHERE b.customer_id = w.customer_id AND b.ended_at IS NULL AND b.billed_to >= @today AND (b.ends_on IS NULL OR b.ends_on > b.billed_to))) AS next_on
     FROM ways_to_pay w JOIN payment_services v ON v.id = w.service_id AND v.disconnected_at IS NULL JOIN sellers s ON s.id = v.seller_id JOIN organizations o ON o.id = w.customer_id
@@ -126,3 +127,69 @@ SELECT c.id, c.customer_id::uuid AS customer_id, c.customer_name, c.brand, c.las
 ) c
 WHERE c.next_on - @today::date <= 35 AND c.next_on >= (make_date(c.ends_year, c.ends_month, 1) + interval '1 month')::date
 ORDER BY c.next_on, c.customer_name, c.id;
+
+-- name: ProjectsToSettle :many
+-- The projects that somebody is let into, with their roles there, or those that a member of the staff looks
+-- at as a customer. What is suspended or leaves, they cannot change.
+SELECT a.id, a.name, a.customer_id, COALESCE((SELECT m.role FROM memberships m WHERE m.organization_id = a.customer_id AND m.user_id = @person::uuid), '')::text AS customer_role,
+    COALESCE((SELECT p.role FROM project_members p WHERE p.account_id = a.id AND p.user_id = @person), '')::text AS guest_role
+FROM hosting_accounts a
+WHERE a.removed_at IS NULL AND a.leaving_since IS NULL AND a.suspended_at IS NULL AND CASE
+    WHEN sqlc.narg('project_id')::uuid IS NOT NULL THEN a.id = sqlc.narg('project_id')
+    WHEN sqlc.narg('customer_id')::uuid IS NOT NULL THEN a.customer_id = sqlc.narg('customer_id')
+    ELSE EXISTS (SELECT 1 FROM memberships m WHERE m.organization_id = a.customer_id AND m.user_id = @person) OR EXISTS (SELECT 1 FROM project_members p WHERE p.account_id = a.id AND p.user_id = @person) END
+ORDER BY a.name;
+
+-- name: ClaimsThatNeed :many
+-- Domains of sites under which nothing is shown until somebody has shown whose they are (ADR-0052).
+SELECT c.name, c.entered_at, s.account_id FROM domain_claims c JOIN hosting_accounts a ON a.customer_id = c.customer_id
+JOIN sites s ON s.account_id = a.id AND s.removed_at IS NULL
+WHERE c.state = 'waits' AND a.id = ANY (@projects::uuid[]) AND EXISTS (
+    SELECT 1 FROM site_domains d WHERE d.site_id = s.id AND (d.name = c.name OR right(d.name, length(c.name) + 1) = '.' || c.name))
+GROUP BY c.name, c.entered_at, s.account_id ORDER BY c.entered_at, c.name;
+
+-- name: MailDomainsThatNeed :many
+-- Domains with mail, and what their server says of the mailboxes.
+SELECT m.id, m.account_id, o.report FROM mail_domains m JOIN hosting_accounts a ON a.id = m.account_id
+JOIN node_objects o ON o.node_id = a.node_id AND o.kind = 'mail_domain' AND o.object_id = m.id AND NOT o.deleted
+WHERE m.removed_at IS NULL AND m.account_id = ANY (@projects::uuid[]) ORDER BY m.name;
+
+-- name: BroughtThatNeed :many
+-- What a customer brought, and does not go on without them.
+SELECT m.id, m.into_id::uuid AS account_id, m.state, m.problem, COALESCE(m.ended_at, m.created_at)::timestamptz AS since FROM moves m
+WHERE m.brought_id IS NOT NULL AND NOT m.giving_up AND m.state IN ('looked', 'unusable', 'failed', 'moved') AND m.into_id = ANY (@projects::uuid[]) ORDER BY 5, m.id;
+
+-- name: LastGoodBackups :many
+-- When the last good backup of each project was made that is still there.
+SELECT account_id, max(ended_at)::timestamptz AS ended_at FROM backups
+WHERE account_id = ANY (@projects::uuid[]) AND state = 'succeeded' AND gone_at IS NULL AND ended_at IS NOT NULL GROUP BY account_id;
+
+-- name: BillsThatNeed :many
+-- Bills of customers that are late, or for which Innkeeper could not take the money: those about which they
+-- can do something. Not those with money on its way, those that their bank looks at, or those for which the
+-- host gives them more time.
+SELECT i.id, i.customer_id::uuid AS customer_id, i.number::text AS number, i.currency, x.owed, i.due_on::date AS due_on,
+    (l.suspended_on IS NOT NULL)::boolean AS suspended, COALESCE(t.taken_result, '')::text AS result, COALESCE(t.refusal_text, '')::text AS refusal, COALESCE(t.created_at, 'epoch')::timestamptz AS tried_at
+FROM invoices i
+CROSS JOIN LATERAL (SELECT COALESCE(sum(e.amount), 0)::bigint AS owed FROM ledger_entries e WHERE e.invoice_id = i.id AND e.account = 'receivable') x
+LEFT JOIN late_bills l ON l.invoice_id = i.id
+-- What came of it the last time that Innkeeper tried by itself, with a way that they still keep.
+LEFT JOIN LATERAL (SELECT a.taken_result, a.refusal_text, a.created_at FROM payment_attempts a JOIN ways_to_pay w ON w.id = a.way_id AND w.removed_at IS NULL
+    WHERE a.invoice_id = i.id AND a.taken_result NOT IN ('', 'cancelled') ORDER BY a.created_at DESC LIMIT 1) t ON true
+WHERE i.customer_id = ANY (@customers::uuid[]) AND i.kind <> 'credit_note' AND i.number IS NOT NULL AND x.owed > 0
+    AND (i.due_on < @today::date OR t.taken_result IN ('again', 'another', 'see', 'asked'))
+    AND (l.more_until IS NULL OR l.more_until < @today) AND l.gave_up_at IS NULL
+    AND NOT EXISTS (SELECT 1 FROM payment_attempts a WHERE a.invoice_id = i.id AND a.state = 'moving')
+    AND NOT EXISTS (SELECT 1 FROM gateway_disputes d JOIN payment_attempts a ON a.id = d.attempt_id WHERE a.invoice_id = i.id AND d.state IN ('asked', 'open', 'waiting'))
+    AND NOT EXISTS (SELECT 1 FROM bank_entries b WHERE b.seller_id = i.seller_id AND b.state = 'open' AND b.currency = i.currency AND b.amount = x.owed AND b.booked_on >= i.issued_on)
+ORDER BY i.due_on, i.number;
+
+-- name: AnswersThatNeed :many
+-- What somebody has asked, and that has an answer.
+SELECT t.id, t.subject, t.since FROM tickets t
+WHERE t.state = 'answered' AND EXISTS (SELECT 1 FROM ticket_readers r WHERE r.ticket_id = t.id AND r.user_id = @user_id) ORDER BY t.since, t.id;
+
+-- name: NewSitesWithoutCertificate :many
+-- Names of sites that are not old, for whoever looks where they lead.
+SELECT d.name, s.account_id, a.node_id, d.created_at FROM site_domains d JOIN sites s ON s.id = d.site_id JOIN hosting_accounts a ON a.id = s.account_id
+WHERE s.removed_at IS NULL AND d.is_primary AND a.id = ANY (@projects::uuid[]) AND d.created_at BETWEEN @since::timestamptz AND @before::timestamptz ORDER BY d.created_at DESC, d.name LIMIT 20;

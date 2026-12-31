@@ -64,7 +64,7 @@ func (s *Service) spaces(ctx context.Context, _ *db.Queries, _ *uuid.UUID) ([]ne
 			continue
 		}
 		out = append(out, need{
-			id: "space:" + f.Project.String(), kind: needv1.NeedKind_NEED_KIND_DISK, urgency: soon, title: "The space of the project " + f.Name + " runs out", why: filling(f), action: look, link: project(f.Project, ""), until: f.FullAt,
+			id: spaceID(f.Project), kind: needv1.NeedKind_NEED_KIND_SPACE, urgency: soon, title: "The space of the project " + f.Name + " runs out", why: filling(f), action: look, link: project(f.Project, ""), until: f.FullAt,
 		})
 	}
 	return out, nil

@@ -4,6 +4,7 @@ package sales
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strconv"
 	"strings"
@@ -18,6 +19,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/billing/paper"
+	"github.com/yacineoualid/innkeeper/internal/sales/form"
 	"github.com/yacineoualid/innkeeper/internal/sales/withdrawal"
 	"github.com/yacineoualid/innkeeper/internal/sellers"
 	"github.com/yacineoualid/innkeeper/internal/store"
@@ -546,6 +548,24 @@ func (s *Service) agreements(ctx context.Context, q *db.Queries, customer uuid.U
 		out = append(out, m)
 	}
 	return out, nil
+}
+
+// Asked returns the names of the texts to which a customer is asked to agree; none where nothing is sold.
+func (s *Service) Asked(ctx context.Context, customer uuid.UUID) ([]string, error) {
+	q := s.store.Queries()
+	if err := open(ctx, q); errors.Is(err, form.ErrClosed) {
+		return nil, nil
+	} else if err != nil {
+		return nil, err
+	}
+	all, err := s.agreements(ctx, q, customer, s.cfg.Now())
+	var out []string
+	for _, t := range all {
+		if t.GetAsked() != nil {
+			out = append(out, t.GetName())
+		}
+	}
+	return out, err
 }
 
 // ListAgreements implements the TermsService.
