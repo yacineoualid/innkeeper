@@ -1748,7 +1748,9 @@ type SiteSample struct {
 	// How many of the answers came from the edge's page cache (ADR-0032).
 	Kept uint64 `protobuf:"varint,8,opt,name=kept,proto3" json:"kept,omitempty"`
 	// How many went to visitors who came by way of an old server (ADR-0064).
-	Led           uint64 `protobuf:"varint,9,opt,name=led,proto3" json:"led,omitempty"`
+	Led uint64 `protobuf:"varint,9,opt,name=led,proto3" json:"led,omitempty"`
+	// How many were pages that somebody opened (ADR-0077).
+	Views         uint64 `protobuf:"varint,10,opt,name=views,proto3" json:"views,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1842,6 +1844,13 @@ func (x *SiteSample) GetKept() uint64 {
 func (x *SiteSample) GetLed() uint64 {
 	if x != nil {
 		return x.Led
+	}
+	return 0
+}
+
+func (x *SiteSample) GetViews() uint64 {
+	if x != nil {
+		return x.Views
 	}
 	return 0
 }
@@ -25359,7 +25368,7 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\bmeasured\x18\x02 \x01(\v2\x19.google.protobuf.DurationR\bmeasured\x128\n" +
 	"\x06server\x18\x03 \x01(\v2 .innkeeper.agent.v1.ServerSampleR\x06server\x12=\n" +
 	"\bprojects\x18\x04 \x03(\v2!.innkeeper.agent.v1.ProjectSampleR\bprojects\x124\n" +
-	"\x05sites\x18\x05 \x03(\v2\x1e.innkeeper.agent.v1.SiteSampleR\x05sites\"\xee\x01\n" +
+	"\x05sites\x18\x05 \x03(\v2\x1e.innkeeper.agent.v1.SiteSampleR\x05sites\"\x84\x02\n" +
 	"\n" +
 	"SiteSample\x12\x17\n" +
 	"\asite_id\x18\x01 \x01(\tR\x06siteId\x12\x1a\n" +
@@ -25373,7 +25382,9 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"sent_bytes\x18\x06 \x01(\x04R\tsentBytes\x12\x14\n" +
 	"\x05times\x18\a \x03(\x04R\x05times\x12\x12\n" +
 	"\x04kept\x18\b \x01(\x04R\x04kept\x12\x10\n" +
-	"\x03led\x18\t \x01(\x04R\x03led\"\xc5\x04\n" +
+	"\x03led\x18\t \x01(\x04R\x03led\x12\x14\n" +
+	"\x05views\x18\n" +
+	" \x01(\x04R\x05views\"\xc5\x04\n" +
 	"\fServerSample\x12\x10\n" +
 	"\x03cpu\x18\x01 \x01(\x01R\x03cpu\x12\x1f\n" +
 	"\vcpu_waiting\x18\x02 \x01(\x01R\n" +

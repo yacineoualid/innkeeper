@@ -141,7 +141,7 @@ func TestRequests(t *testing.T) {
 	m.traffic = func(context.Context) (edgeapi.TrafficReport, error) { return report, broken }
 	hosts := func(n uint64) map[string]edgeapi.Traffic {
 		return map[string]edgeapi.Traffic{
-			"shop.test":     {Answers: [4]uint64{n, 0, 2 * n, n}, Times: [8]uint64{4 * n}, Bytes: 100 * n},
+			"shop.test":     {Answers: [4]uint64{n, 0, 2 * n, n}, Times: [8]uint64{4 * n}, Bytes: 100 * n, Views: 5 * n},
 			"www.shop.test": {Answers: [4]uint64{0, n, 0, 0}, Times: [8]uint64{0, n}},
 			"quiet.test":    {Answers: [4]uint64{7, 0, 0, 0}},
 			"gone.test":     {Answers: [4]uint64{n, 0, 0, 0}},
@@ -161,7 +161,7 @@ func TestRequests(t *testing.T) {
 			return
 		}
 		if len(got) != 1 || got[0].GetSiteId() != "shop" || got[0].GetAnswered() != n || got[0].GetRedirected() != n || got[0].GetRefused() != 2*n ||
-			got[0].GetFailed() != n || got[0].GetSentBytes() != 100*n || !slices.Equal(got[0].GetTimes(), []uint64{4 * n, n, 0, 0, 0, 0, 0, 0}) {
+			got[0].GetFailed() != n || got[0].GetSentBytes() != 100*n || got[0].GetViews() != 5*n || !slices.Equal(got[0].GetTimes(), []uint64{4 * n, n, 0, 0, 0, 0, 0, 0}) {
 			t.Errorf("%s: %v", what, got)
 		}
 	}

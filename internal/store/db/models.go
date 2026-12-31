@@ -1686,6 +1686,12 @@ type Organization struct {
 	ResellerID    *uuid.UUID
 }
 
+type PageView struct {
+	SiteID uuid.UUID
+	Day    time.Time
+	Views  int64
+}
+
 type Passkey struct {
 	ID         []byte
 	UserID     uuid.UUID
@@ -2324,6 +2330,7 @@ type SiteSample struct {
 	Time7      int64
 	Time8      int64
 	Kept       int64
+	Views      int64
 }
 
 type SparedAddress struct {

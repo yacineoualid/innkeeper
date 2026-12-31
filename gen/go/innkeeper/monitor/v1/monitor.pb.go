@@ -182,6 +182,62 @@ func (TimeRange) EnumDescriptor() ([]byte, []int) {
 	return file_innkeeper_monitor_v1_monitor_proto_rawDescGZIP(), []int{1}
 }
 
+// PageViewSpan is how far back to look, and in which steps.
+type PageViewSpan int32
+
+const (
+	PageViewSpan_PAGE_VIEW_SPAN_UNSPECIFIED PageViewSpan = 0
+	// 14 days.
+	PageViewSpan_PAGE_VIEW_SPAN_DAYS PageViewSpan = 1
+	// 13 weeks, which begin on Monday.
+	PageViewSpan_PAGE_VIEW_SPAN_WEEKS PageViewSpan = 2
+	// 12 months.
+	PageViewSpan_PAGE_VIEW_SPAN_MONTHS PageViewSpan = 3
+)
+
+// Enum value maps for PageViewSpan.
+var (
+	PageViewSpan_name = map[int32]string{
+		0: "PAGE_VIEW_SPAN_UNSPECIFIED",
+		1: "PAGE_VIEW_SPAN_DAYS",
+		2: "PAGE_VIEW_SPAN_WEEKS",
+		3: "PAGE_VIEW_SPAN_MONTHS",
+	}
+	PageViewSpan_value = map[string]int32{
+		"PAGE_VIEW_SPAN_UNSPECIFIED": 0,
+		"PAGE_VIEW_SPAN_DAYS":        1,
+		"PAGE_VIEW_SPAN_WEEKS":       2,
+		"PAGE_VIEW_SPAN_MONTHS":      3,
+	}
+)
+
+func (x PageViewSpan) Enum() *PageViewSpan {
+	p := new(PageViewSpan)
+	*p = x
+	return p
+}
+
+func (x PageViewSpan) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (PageViewSpan) Descriptor() protoreflect.EnumDescriptor {
+	return file_innkeeper_monitor_v1_monitor_proto_enumTypes[2].Descriptor()
+}
+
+func (PageViewSpan) Type() protoreflect.EnumType {
+	return &file_innkeeper_monitor_v1_monitor_proto_enumTypes[2]
+}
+
+func (x PageViewSpan) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use PageViewSpan.Descriptor instead.
+func (PageViewSpan) EnumDescriptor() ([]byte, []int) {
+	return file_innkeeper_monitor_v1_monitor_proto_rawDescGZIP(), []int{2}
+}
+
 // Window is the time that an answer covers, in steps of the same length. A step
 // without a point was not measured, such as when the server was off.
 type Window struct {
@@ -1382,6 +1438,329 @@ func (x *GetSiteTrafficResponse) GetPoints() []*SitePoint {
 	return nil
 }
 
+type ListPageViewsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AccountId     string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListPageViewsRequest) Reset() {
+	*x = ListPageViewsRequest{}
+	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListPageViewsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListPageViewsRequest) ProtoMessage() {}
+
+func (x *ListPageViewsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListPageViewsRequest.ProtoReflect.Descriptor instead.
+func (*ListPageViewsRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_monitor_v1_monitor_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *ListPageViewsRequest) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+type ListPageViewsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// A site that is not here had none.
+	Sites         []*SitePageViews `protobuf:"bytes,1,rep,name=sites,proto3" json:"sites,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListPageViewsResponse) Reset() {
+	*x = ListPageViewsResponse{}
+	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListPageViewsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListPageViewsResponse) ProtoMessage() {}
+
+func (x *ListPageViewsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListPageViewsResponse.ProtoReflect.Descriptor instead.
+func (*ListPageViewsResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_monitor_v1_monitor_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *ListPageViewsResponse) GetSites() []*SitePageViews {
+	if x != nil {
+		return x.Sites
+	}
+	return nil
+}
+
+// SitePageViews is how often somebody opened a page of a site.
+type SitePageViews struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	SiteId string                 `protobuf:"bytes,1,opt,name=site_id,json=siteId,proto3" json:"site_id,omitempty"`
+	// In steps of 24 hours that end now, the oldest first: the last one is the last 24 hours. There are
+	// always 14.
+	Days          []uint64 `protobuf:"varint,2,rep,packed,name=days,proto3" json:"days,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SitePageViews) Reset() {
+	*x = SitePageViews{}
+	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SitePageViews) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SitePageViews) ProtoMessage() {}
+
+func (x *SitePageViews) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SitePageViews.ProtoReflect.Descriptor instead.
+func (*SitePageViews) Descriptor() ([]byte, []int) {
+	return file_innkeeper_monitor_v1_monitor_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *SitePageViews) GetSiteId() string {
+	if x != nil {
+		return x.SiteId
+	}
+	return ""
+}
+
+func (x *SitePageViews) GetDays() []uint64 {
+	if x != nil {
+		return x.Days
+	}
+	return nil
+}
+
+type GetPageViewsRequest struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	SiteId string                 `protobuf:"bytes,1,opt,name=site_id,json=siteId,proto3" json:"site_id,omitempty"`
+	// 14 days if not set.
+	Span          PageViewSpan `protobuf:"varint,2,opt,name=span,proto3,enum=innkeeper.monitor.v1.PageViewSpan" json:"span,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetPageViewsRequest) Reset() {
+	*x = GetPageViewsRequest{}
+	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetPageViewsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetPageViewsRequest) ProtoMessage() {}
+
+func (x *GetPageViewsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetPageViewsRequest.ProtoReflect.Descriptor instead.
+func (*GetPageViewsRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_monitor_v1_monitor_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *GetPageViewsRequest) GetSiteId() string {
+	if x != nil {
+		return x.SiteId
+	}
+	return ""
+}
+
+func (x *GetPageViewsRequest) GetSpan() PageViewSpan {
+	if x != nil {
+		return x.Span
+	}
+	return PageViewSpan_PAGE_VIEW_SPAN_UNSPECIFIED
+}
+
+type GetPageViewsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Oldest first, and each of them, also those without any. The last one is not over yet.
+	Steps []*PageViewStep `protobuf:"bytes,1,rep,name=steps,proto3" json:"steps,omitempty"`
+	Total uint64          `protobuf:"varint,2,opt,name=total,proto3" json:"total,omitempty"`
+	// How many more there were than in as many days before, or fewer if it is below 0. Today is in neither, as
+	// it is not over. Not set if they were not counted all that time.
+	More *int64 `protobuf:"varint,3,opt,name=more,proto3,oneof" json:"more,omitempty"`
+	// The day since which they are counted, such as 2026-12-31; empty if there was none yet.
+	CountedSince  string `protobuf:"bytes,4,opt,name=counted_since,json=countedSince,proto3" json:"counted_since,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetPageViewsResponse) Reset() {
+	*x = GetPageViewsResponse{}
+	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetPageViewsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetPageViewsResponse) ProtoMessage() {}
+
+func (x *GetPageViewsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetPageViewsResponse.ProtoReflect.Descriptor instead.
+func (*GetPageViewsResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_monitor_v1_monitor_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *GetPageViewsResponse) GetSteps() []*PageViewStep {
+	if x != nil {
+		return x.Steps
+	}
+	return nil
+}
+
+func (x *GetPageViewsResponse) GetTotal() uint64 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+func (x *GetPageViewsResponse) GetMore() int64 {
+	if x != nil && x.More != nil {
+		return *x.More
+	}
+	return 0
+}
+
+func (x *GetPageViewsResponse) GetCountedSince() string {
+	if x != nil {
+		return x.CountedSince
+	}
+	return ""
+}
+
+// PageViewStep is a day, a week or a month.
+type PageViewStep struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Its first day, such as 2026-12-18.
+	From          string `protobuf:"bytes,1,opt,name=from,proto3" json:"from,omitempty"`
+	Views         uint64 `protobuf:"varint,2,opt,name=views,proto3" json:"views,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PageViewStep) Reset() {
+	*x = PageViewStep{}
+	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PageViewStep) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PageViewStep) ProtoMessage() {}
+
+func (x *PageViewStep) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PageViewStep.ProtoReflect.Descriptor instead.
+func (*PageViewStep) Descriptor() ([]byte, []int) {
+	return file_innkeeper_monitor_v1_monitor_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *PageViewStep) GetFrom() string {
+	if x != nil {
+		return x.From
+	}
+	return ""
+}
+
+func (x *PageViewStep) GetViews() uint64 {
+	if x != nil {
+		return x.Views
+	}
+	return 0
+}
+
 // SitePoint is what a site's visitors got in one step.
 type SitePoint struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1407,7 +1786,7 @@ type SitePoint struct {
 
 func (x *SitePoint) Reset() {
 	*x = SitePoint{}
-	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[17]
+	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1419,7 +1798,7 @@ func (x *SitePoint) String() string {
 func (*SitePoint) ProtoMessage() {}
 
 func (x *SitePoint) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[17]
+	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1432,7 +1811,7 @@ func (x *SitePoint) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SitePoint.ProtoReflect.Descriptor instead.
 func (*SitePoint) Descriptor() ([]byte, []int) {
-	return file_innkeeper_monitor_v1_monitor_proto_rawDescGZIP(), []int{17}
+	return file_innkeeper_monitor_v1_monitor_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *SitePoint) GetAt() *timestamppb.Timestamp {
@@ -1508,7 +1887,7 @@ type ListAlertsRequest struct {
 
 func (x *ListAlertsRequest) Reset() {
 	*x = ListAlertsRequest{}
-	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[18]
+	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1520,7 +1899,7 @@ func (x *ListAlertsRequest) String() string {
 func (*ListAlertsRequest) ProtoMessage() {}
 
 func (x *ListAlertsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[18]
+	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1533,7 +1912,7 @@ func (x *ListAlertsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAlertsRequest.ProtoReflect.Descriptor instead.
 func (*ListAlertsRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_monitor_v1_monitor_proto_rawDescGZIP(), []int{18}
+	return file_innkeeper_monitor_v1_monitor_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ListAlertsRequest) GetAccountId() string {
@@ -1552,7 +1931,7 @@ type ListAlertsResponse struct {
 
 func (x *ListAlertsResponse) Reset() {
 	*x = ListAlertsResponse{}
-	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[19]
+	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1564,7 +1943,7 @@ func (x *ListAlertsResponse) String() string {
 func (*ListAlertsResponse) ProtoMessage() {}
 
 func (x *ListAlertsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[19]
+	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1577,7 +1956,7 @@ func (x *ListAlertsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAlertsResponse.ProtoReflect.Descriptor instead.
 func (*ListAlertsResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_monitor_v1_monitor_proto_rawDescGZIP(), []int{19}
+	return file_innkeeper_monitor_v1_monitor_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *ListAlertsResponse) GetAlerts() []*Alert {
@@ -1614,7 +1993,7 @@ type Alert struct {
 
 func (x *Alert) Reset() {
 	*x = Alert{}
-	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[20]
+	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1626,7 +2005,7 @@ func (x *Alert) String() string {
 func (*Alert) ProtoMessage() {}
 
 func (x *Alert) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[20]
+	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1639,7 +2018,7 @@ func (x *Alert) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Alert.ProtoReflect.Descriptor instead.
 func (*Alert) Descriptor() ([]byte, []int) {
-	return file_innkeeper_monitor_v1_monitor_proto_rawDescGZIP(), []int{20}
+	return file_innkeeper_monitor_v1_monitor_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *Alert) GetId() string {
@@ -1743,7 +2122,7 @@ type SetSiteWatchedRequest struct {
 
 func (x *SetSiteWatchedRequest) Reset() {
 	*x = SetSiteWatchedRequest{}
-	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[21]
+	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1755,7 +2134,7 @@ func (x *SetSiteWatchedRequest) String() string {
 func (*SetSiteWatchedRequest) ProtoMessage() {}
 
 func (x *SetSiteWatchedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[21]
+	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1768,7 +2147,7 @@ func (x *SetSiteWatchedRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetSiteWatchedRequest.ProtoReflect.Descriptor instead.
 func (*SetSiteWatchedRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_monitor_v1_monitor_proto_rawDescGZIP(), []int{21}
+	return file_innkeeper_monitor_v1_monitor_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *SetSiteWatchedRequest) GetSiteId() string {
@@ -1793,7 +2172,7 @@ type SetSiteWatchedResponse struct {
 
 func (x *SetSiteWatchedResponse) Reset() {
 	*x = SetSiteWatchedResponse{}
-	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[22]
+	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1805,7 +2184,7 @@ func (x *SetSiteWatchedResponse) String() string {
 func (*SetSiteWatchedResponse) ProtoMessage() {}
 
 func (x *SetSiteWatchedResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[22]
+	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1818,7 +2197,7 @@ func (x *SetSiteWatchedResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetSiteWatchedResponse.ProtoReflect.Descriptor instead.
 func (*SetSiteWatchedResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_monitor_v1_monitor_proto_rawDescGZIP(), []int{22}
+	return file_innkeeper_monitor_v1_monitor_proto_rawDescGZIP(), []int{28}
 }
 
 type ForecastDiskRequest struct {
@@ -1832,7 +2211,7 @@ type ForecastDiskRequest struct {
 
 func (x *ForecastDiskRequest) Reset() {
 	*x = ForecastDiskRequest{}
-	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[23]
+	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1844,7 +2223,7 @@ func (x *ForecastDiskRequest) String() string {
 func (*ForecastDiskRequest) ProtoMessage() {}
 
 func (x *ForecastDiskRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[23]
+	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1857,7 +2236,7 @@ func (x *ForecastDiskRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ForecastDiskRequest.ProtoReflect.Descriptor instead.
 func (*ForecastDiskRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_monitor_v1_monitor_proto_rawDescGZIP(), []int{23}
+	return file_innkeeper_monitor_v1_monitor_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *ForecastDiskRequest) GetNodeId() string {
@@ -1894,7 +2273,7 @@ type ForecastDiskResponse struct {
 
 func (x *ForecastDiskResponse) Reset() {
 	*x = ForecastDiskResponse{}
-	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[24]
+	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1906,7 +2285,7 @@ func (x *ForecastDiskResponse) String() string {
 func (*ForecastDiskResponse) ProtoMessage() {}
 
 func (x *ForecastDiskResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[24]
+	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1919,7 +2298,7 @@ func (x *ForecastDiskResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ForecastDiskResponse.ProtoReflect.Descriptor instead.
 func (*ForecastDiskResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_monitor_v1_monitor_proto_rawDescGZIP(), []int{24}
+	return file_innkeeper_monitor_v1_monitor_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *ForecastDiskResponse) GetDays() []*DiskDay {
@@ -1981,7 +2360,7 @@ type DiskDay struct {
 
 func (x *DiskDay) Reset() {
 	*x = DiskDay{}
-	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[25]
+	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1993,7 +2372,7 @@ func (x *DiskDay) String() string {
 func (*DiskDay) ProtoMessage() {}
 
 func (x *DiskDay) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[25]
+	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2006,7 +2385,7 @@ func (x *DiskDay) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiskDay.ProtoReflect.Descriptor instead.
 func (*DiskDay) Descriptor() ([]byte, []int) {
-	return file_innkeeper_monitor_v1_monitor_proto_rawDescGZIP(), []int{25}
+	return file_innkeeper_monitor_v1_monitor_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *DiskDay) GetAt() *timestamppb.Timestamp {
@@ -2041,7 +2420,7 @@ type GrowingProject struct {
 
 func (x *GrowingProject) Reset() {
 	*x = GrowingProject{}
-	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[26]
+	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2053,7 +2432,7 @@ func (x *GrowingProject) String() string {
 func (*GrowingProject) ProtoMessage() {}
 
 func (x *GrowingProject) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[26]
+	mi := &file_innkeeper_monitor_v1_monitor_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2066,7 +2445,7 @@ func (x *GrowingProject) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GrowingProject.ProtoReflect.Descriptor instead.
 func (*GrowingProject) Descriptor() ([]byte, []int) {
-	return file_innkeeper_monitor_v1_monitor_proto_rawDescGZIP(), []int{26}
+	return file_innkeeper_monitor_v1_monitor_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *GrowingProject) GetAccountId() string {
@@ -2223,7 +2602,27 @@ const file_innkeeper_monitor_v1_monitor_proto_rawDesc = "" +
 	"\x05range\x18\x02 \x01(\x0e2\x1f.innkeeper.monitor.v1.TimeRangeR\x05range\"\x87\x01\n" +
 	"\x16GetSiteTrafficResponse\x124\n" +
 	"\x06window\x18\x01 \x01(\v2\x1c.innkeeper.monitor.v1.WindowR\x06window\x127\n" +
-	"\x06points\x18\x02 \x03(\v2\x1f.innkeeper.monitor.v1.SitePointR\x06points\"\xce\x02\n" +
+	"\x06points\x18\x02 \x03(\v2\x1f.innkeeper.monitor.v1.SitePointR\x06points\";\n" +
+	"\x14ListPageViewsRequest\x12#\n" +
+	"\n" +
+	"account_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\taccountId\"R\n" +
+	"\x15ListPageViewsResponse\x129\n" +
+	"\x05sites\x18\x01 \x03(\v2#.innkeeper.monitor.v1.SitePageViewsR\x05sites\"<\n" +
+	"\rSitePageViews\x12\x17\n" +
+	"\asite_id\x18\x01 \x01(\tR\x06siteId\x12\x12\n" +
+	"\x04days\x18\x02 \x03(\x04R\x04days\"l\n" +
+	"\x13GetPageViewsRequest\x12\x1d\n" +
+	"\asite_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x02R\x06siteId\x126\n" +
+	"\x04span\x18\x02 \x01(\x0e2\".innkeeper.monitor.v1.PageViewSpanR\x04span\"\xad\x01\n" +
+	"\x14GetPageViewsResponse\x128\n" +
+	"\x05steps\x18\x01 \x03(\v2\".innkeeper.monitor.v1.PageViewStepR\x05steps\x12\x14\n" +
+	"\x05total\x18\x02 \x01(\x04R\x05total\x12\x17\n" +
+	"\x04more\x18\x03 \x01(\x03H\x00R\x04more\x88\x01\x01\x12#\n" +
+	"\rcounted_since\x18\x04 \x01(\tR\fcountedSinceB\a\n" +
+	"\x05_more\"8\n" +
+	"\fPageViewStep\x12\x12\n" +
+	"\x04from\x18\x01 \x01(\tR\x04from\x12\x14\n" +
+	"\x05views\x18\x02 \x01(\x04R\x05views\"\xce\x02\n" +
 	"\tSitePoint\x12*\n" +
 	"\x02at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\x12\x1a\n" +
 	"\banswered\x18\x02 \x01(\x01R\banswered\x12\x1e\n" +
@@ -2312,7 +2711,13 @@ const file_innkeeper_monitor_v1_monitor_proto_rawDesc = "" +
 	"\x0fTIME_RANGE_HOUR\x10\x01\x12\x12\n" +
 	"\x0eTIME_RANGE_DAY\x10\x02\x12\x13\n" +
 	"\x0fTIME_RANGE_WEEK\x10\x03\x12\x16\n" +
-	"\x12TIME_RANGE_QUARTER\x10\x042\xaf\b\n" +
+	"\x12TIME_RANGE_QUARTER\x10\x04*|\n" +
+	"\fPageViewSpan\x12\x1e\n" +
+	"\x1aPAGE_VIEW_SPAN_UNSPECIFIED\x10\x00\x12\x17\n" +
+	"\x13PAGE_VIEW_SPAN_DAYS\x10\x01\x12\x18\n" +
+	"\x14PAGE_VIEW_SPAN_WEEKS\x10\x02\x12\x19\n" +
+	"\x15PAGE_VIEW_SPAN_MONTHS\x10\x032\xd3\n" +
+	"\n" +
 	"\x0eMonitorService\x12\xad\x01\n" +
 	"\x10GetServerMetrics\x12-.innkeeper.monitor.v1.GetServerMetricsRequest\x1a..innkeeper.monitor.v1.GetServerMetricsResponse\":\xd2\xf3\x18\n" +
 	"nodes.read\xea\xf3\x18%\n" +
@@ -2325,7 +2730,10 @@ const file_innkeeper_monitor_v1_monitor_proto_rawDesc = "" +
 	"\x06alerts\x12\a/alerts\x90\x02\x01\x12x\n" +
 	"\fForecastDisk\x12).innkeeper.monitor.v1.ForecastDiskRequest\x1a*.innkeeper.monitor.v1.ForecastDiskResponse\"\x11\xd2\xf3\x18\n" +
 	"nodes.read\x90\x02\x01\x12\x7f\n" +
-	"\x0eSetSiteWatched\x12+.innkeeper.monitor.v1.SetSiteWatchedRequest\x1a,.innkeeper.monitor.v1.SetSiteWatchedResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\xa5\x01\n" +
+	"\x0eSetSiteWatched\x12+.innkeeper.monitor.v1.SetSiteWatchedRequest\x1a,.innkeeper.monitor.v1.SetSiteWatchedResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12}\n" +
+	"\rListPageViews\x12*.innkeeper.monitor.v1.ListPageViewsRequest\x1a+.innkeeper.monitor.v1.ListPageViewsResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12\xa2\x01\n" +
+	"\fGetPageViews\x12).innkeeper.monitor.v1.GetPageViewsRequest\x1a*.innkeeper.monitor.v1.GetPageViewsResponse\";\xd2\xf3\x18\fhosting.read\xea\xf3\x18$\n" +
+	"\x05sites\x12\x1b/sites/{site_id}/page-views\x90\x02\x01\x12\xa5\x01\n" +
 	"\x0eGetSiteTraffic\x12+.innkeeper.monitor.v1.GetSiteTrafficRequest\x1a,.innkeeper.monitor.v1.GetSiteTrafficResponse\"8\xd2\xf3\x18\fhosting.read\xea\xf3\x18!\n" +
 	"\x05sites\x12\x18/sites/{site_id}/traffic\x90\x02\x01B\xe3\x01\n" +
 	"\x18com.innkeeper.monitor.v1B\fMonitorProtoP\x01ZGgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/monitor/v1;monitorv1\xa2\x02\x03IMX\xaa\x02\x14Innkeeper.Monitor.V1\xca\x02\x14Innkeeper\\Monitor\\V1\xe2\x02 Innkeeper\\Monitor\\V1\\GPBMetadata\xea\x02\x16Innkeeper::Monitor::V1b\x06proto3"
@@ -2342,99 +2750,113 @@ func file_innkeeper_monitor_v1_monitor_proto_rawDescGZIP() []byte {
 	return file_innkeeper_monitor_v1_monitor_proto_rawDescData
 }
 
-var file_innkeeper_monitor_v1_monitor_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_innkeeper_monitor_v1_monitor_proto_msgTypes = make([]protoimpl.MessageInfo, 27)
+var file_innkeeper_monitor_v1_monitor_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
+var file_innkeeper_monitor_v1_monitor_proto_msgTypes = make([]protoimpl.MessageInfo, 33)
 var file_innkeeper_monitor_v1_monitor_proto_goTypes = []any{
 	(AlertKind)(0),                    // 0: innkeeper.monitor.v1.AlertKind
 	(TimeRange)(0),                    // 1: innkeeper.monitor.v1.TimeRange
-	(*Window)(nil),                    // 2: innkeeper.monitor.v1.Window
-	(*GetServerMetricsRequest)(nil),   // 3: innkeeper.monitor.v1.GetServerMetricsRequest
-	(*GetServerMetricsResponse)(nil),  // 4: innkeeper.monitor.v1.GetServerMetricsResponse
-	(*ServerPoint)(nil),               // 5: innkeeper.monitor.v1.ServerPoint
-	(*DiskUse)(nil),                   // 6: innkeeper.monitor.v1.DiskUse
-	(*ServerState)(nil),               // 7: innkeeper.monitor.v1.ServerState
-	(*Disk)(nil),                      // 8: innkeeper.monitor.v1.Disk
-	(*ServiceState)(nil),              // 9: innkeeper.monitor.v1.ServiceState
-	(*GetProjectMetricsRequest)(nil),  // 10: innkeeper.monitor.v1.GetProjectMetricsRequest
-	(*GetProjectMetricsResponse)(nil), // 11: innkeeper.monitor.v1.GetProjectMetricsResponse
-	(*ProjectPoint)(nil),              // 12: innkeeper.monitor.v1.ProjectPoint
-	(*ListSiteTrafficRequest)(nil),    // 13: innkeeper.monitor.v1.ListSiteTrafficRequest
-	(*ListSiteTrafficResponse)(nil),   // 14: innkeeper.monitor.v1.ListSiteTrafficResponse
-	(*SiteTraffic)(nil),               // 15: innkeeper.monitor.v1.SiteTraffic
-	(*SiteHealth)(nil),                // 16: innkeeper.monitor.v1.SiteHealth
-	(*GetSiteTrafficRequest)(nil),     // 17: innkeeper.monitor.v1.GetSiteTrafficRequest
-	(*GetSiteTrafficResponse)(nil),    // 18: innkeeper.monitor.v1.GetSiteTrafficResponse
-	(*SitePoint)(nil),                 // 19: innkeeper.monitor.v1.SitePoint
-	(*ListAlertsRequest)(nil),         // 20: innkeeper.monitor.v1.ListAlertsRequest
-	(*ListAlertsResponse)(nil),        // 21: innkeeper.monitor.v1.ListAlertsResponse
-	(*Alert)(nil),                     // 22: innkeeper.monitor.v1.Alert
-	(*SetSiteWatchedRequest)(nil),     // 23: innkeeper.monitor.v1.SetSiteWatchedRequest
-	(*SetSiteWatchedResponse)(nil),    // 24: innkeeper.monitor.v1.SetSiteWatchedResponse
-	(*ForecastDiskRequest)(nil),       // 25: innkeeper.monitor.v1.ForecastDiskRequest
-	(*ForecastDiskResponse)(nil),      // 26: innkeeper.monitor.v1.ForecastDiskResponse
-	(*DiskDay)(nil),                   // 27: innkeeper.monitor.v1.DiskDay
-	(*GrowingProject)(nil),            // 28: innkeeper.monitor.v1.GrowingProject
-	(*timestamppb.Timestamp)(nil),     // 29: google.protobuf.Timestamp
-	(*durationpb.Duration)(nil),       // 30: google.protobuf.Duration
-	(v1.ServerService)(0),             // 31: innkeeper.node.v1.ServerService
+	(PageViewSpan)(0),                 // 2: innkeeper.monitor.v1.PageViewSpan
+	(*Window)(nil),                    // 3: innkeeper.monitor.v1.Window
+	(*GetServerMetricsRequest)(nil),   // 4: innkeeper.monitor.v1.GetServerMetricsRequest
+	(*GetServerMetricsResponse)(nil),  // 5: innkeeper.monitor.v1.GetServerMetricsResponse
+	(*ServerPoint)(nil),               // 6: innkeeper.monitor.v1.ServerPoint
+	(*DiskUse)(nil),                   // 7: innkeeper.monitor.v1.DiskUse
+	(*ServerState)(nil),               // 8: innkeeper.monitor.v1.ServerState
+	(*Disk)(nil),                      // 9: innkeeper.monitor.v1.Disk
+	(*ServiceState)(nil),              // 10: innkeeper.monitor.v1.ServiceState
+	(*GetProjectMetricsRequest)(nil),  // 11: innkeeper.monitor.v1.GetProjectMetricsRequest
+	(*GetProjectMetricsResponse)(nil), // 12: innkeeper.monitor.v1.GetProjectMetricsResponse
+	(*ProjectPoint)(nil),              // 13: innkeeper.monitor.v1.ProjectPoint
+	(*ListSiteTrafficRequest)(nil),    // 14: innkeeper.monitor.v1.ListSiteTrafficRequest
+	(*ListSiteTrafficResponse)(nil),   // 15: innkeeper.monitor.v1.ListSiteTrafficResponse
+	(*SiteTraffic)(nil),               // 16: innkeeper.monitor.v1.SiteTraffic
+	(*SiteHealth)(nil),                // 17: innkeeper.monitor.v1.SiteHealth
+	(*GetSiteTrafficRequest)(nil),     // 18: innkeeper.monitor.v1.GetSiteTrafficRequest
+	(*GetSiteTrafficResponse)(nil),    // 19: innkeeper.monitor.v1.GetSiteTrafficResponse
+	(*ListPageViewsRequest)(nil),      // 20: innkeeper.monitor.v1.ListPageViewsRequest
+	(*ListPageViewsResponse)(nil),     // 21: innkeeper.monitor.v1.ListPageViewsResponse
+	(*SitePageViews)(nil),             // 22: innkeeper.monitor.v1.SitePageViews
+	(*GetPageViewsRequest)(nil),       // 23: innkeeper.monitor.v1.GetPageViewsRequest
+	(*GetPageViewsResponse)(nil),      // 24: innkeeper.monitor.v1.GetPageViewsResponse
+	(*PageViewStep)(nil),              // 25: innkeeper.monitor.v1.PageViewStep
+	(*SitePoint)(nil),                 // 26: innkeeper.monitor.v1.SitePoint
+	(*ListAlertsRequest)(nil),         // 27: innkeeper.monitor.v1.ListAlertsRequest
+	(*ListAlertsResponse)(nil),        // 28: innkeeper.monitor.v1.ListAlertsResponse
+	(*Alert)(nil),                     // 29: innkeeper.monitor.v1.Alert
+	(*SetSiteWatchedRequest)(nil),     // 30: innkeeper.monitor.v1.SetSiteWatchedRequest
+	(*SetSiteWatchedResponse)(nil),    // 31: innkeeper.monitor.v1.SetSiteWatchedResponse
+	(*ForecastDiskRequest)(nil),       // 32: innkeeper.monitor.v1.ForecastDiskRequest
+	(*ForecastDiskResponse)(nil),      // 33: innkeeper.monitor.v1.ForecastDiskResponse
+	(*DiskDay)(nil),                   // 34: innkeeper.monitor.v1.DiskDay
+	(*GrowingProject)(nil),            // 35: innkeeper.monitor.v1.GrowingProject
+	(*timestamppb.Timestamp)(nil),     // 36: google.protobuf.Timestamp
+	(*durationpb.Duration)(nil),       // 37: google.protobuf.Duration
+	(v1.ServerService)(0),             // 38: innkeeper.node.v1.ServerService
 }
 var file_innkeeper_monitor_v1_monitor_proto_depIdxs = []int32{
-	29, // 0: innkeeper.monitor.v1.Window.from:type_name -> google.protobuf.Timestamp
-	29, // 1: innkeeper.monitor.v1.Window.until:type_name -> google.protobuf.Timestamp
-	30, // 2: innkeeper.monitor.v1.Window.step:type_name -> google.protobuf.Duration
+	36, // 0: innkeeper.monitor.v1.Window.from:type_name -> google.protobuf.Timestamp
+	36, // 1: innkeeper.monitor.v1.Window.until:type_name -> google.protobuf.Timestamp
+	37, // 2: innkeeper.monitor.v1.Window.step:type_name -> google.protobuf.Duration
 	1,  // 3: innkeeper.monitor.v1.GetServerMetricsRequest.range:type_name -> innkeeper.monitor.v1.TimeRange
-	2,  // 4: innkeeper.monitor.v1.GetServerMetricsResponse.window:type_name -> innkeeper.monitor.v1.Window
-	5,  // 5: innkeeper.monitor.v1.GetServerMetricsResponse.points:type_name -> innkeeper.monitor.v1.ServerPoint
-	7,  // 6: innkeeper.monitor.v1.GetServerMetricsResponse.latest:type_name -> innkeeper.monitor.v1.ServerState
-	29, // 7: innkeeper.monitor.v1.ServerPoint.at:type_name -> google.protobuf.Timestamp
-	6,  // 8: innkeeper.monitor.v1.ServerPoint.disks:type_name -> innkeeper.monitor.v1.DiskUse
-	29, // 9: innkeeper.monitor.v1.ServerState.at:type_name -> google.protobuf.Timestamp
-	8,  // 10: innkeeper.monitor.v1.ServerState.disks:type_name -> innkeeper.monitor.v1.Disk
-	9,  // 11: innkeeper.monitor.v1.ServerState.services:type_name -> innkeeper.monitor.v1.ServiceState
-	31, // 12: innkeeper.monitor.v1.ServiceState.service:type_name -> innkeeper.node.v1.ServerService
+	3,  // 4: innkeeper.monitor.v1.GetServerMetricsResponse.window:type_name -> innkeeper.monitor.v1.Window
+	6,  // 5: innkeeper.monitor.v1.GetServerMetricsResponse.points:type_name -> innkeeper.monitor.v1.ServerPoint
+	8,  // 6: innkeeper.monitor.v1.GetServerMetricsResponse.latest:type_name -> innkeeper.monitor.v1.ServerState
+	36, // 7: innkeeper.monitor.v1.ServerPoint.at:type_name -> google.protobuf.Timestamp
+	7,  // 8: innkeeper.monitor.v1.ServerPoint.disks:type_name -> innkeeper.monitor.v1.DiskUse
+	36, // 9: innkeeper.monitor.v1.ServerState.at:type_name -> google.protobuf.Timestamp
+	9,  // 10: innkeeper.monitor.v1.ServerState.disks:type_name -> innkeeper.monitor.v1.Disk
+	10, // 11: innkeeper.monitor.v1.ServerState.services:type_name -> innkeeper.monitor.v1.ServiceState
+	38, // 12: innkeeper.monitor.v1.ServiceState.service:type_name -> innkeeper.node.v1.ServerService
 	1,  // 13: innkeeper.monitor.v1.GetProjectMetricsRequest.range:type_name -> innkeeper.monitor.v1.TimeRange
-	2,  // 14: innkeeper.monitor.v1.GetProjectMetricsResponse.window:type_name -> innkeeper.monitor.v1.Window
-	12, // 15: innkeeper.monitor.v1.GetProjectMetricsResponse.points:type_name -> innkeeper.monitor.v1.ProjectPoint
-	29, // 16: innkeeper.monitor.v1.ProjectPoint.at:type_name -> google.protobuf.Timestamp
+	3,  // 14: innkeeper.monitor.v1.GetProjectMetricsResponse.window:type_name -> innkeeper.monitor.v1.Window
+	13, // 15: innkeeper.monitor.v1.GetProjectMetricsResponse.points:type_name -> innkeeper.monitor.v1.ProjectPoint
+	36, // 16: innkeeper.monitor.v1.ProjectPoint.at:type_name -> google.protobuf.Timestamp
 	1,  // 17: innkeeper.monitor.v1.ListSiteTrafficRequest.range:type_name -> innkeeper.monitor.v1.TimeRange
-	15, // 18: innkeeper.monitor.v1.ListSiteTrafficResponse.sites:type_name -> innkeeper.monitor.v1.SiteTraffic
-	30, // 19: innkeeper.monitor.v1.SiteTraffic.typical_time:type_name -> google.protobuf.Duration
-	16, // 20: innkeeper.monitor.v1.SiteTraffic.health:type_name -> innkeeper.monitor.v1.SiteHealth
-	29, // 21: innkeeper.monitor.v1.SiteHealth.checked_at:type_name -> google.protobuf.Timestamp
-	30, // 22: innkeeper.monitor.v1.SiteHealth.took:type_name -> google.protobuf.Duration
+	16, // 18: innkeeper.monitor.v1.ListSiteTrafficResponse.sites:type_name -> innkeeper.monitor.v1.SiteTraffic
+	37, // 19: innkeeper.monitor.v1.SiteTraffic.typical_time:type_name -> google.protobuf.Duration
+	17, // 20: innkeeper.monitor.v1.SiteTraffic.health:type_name -> innkeeper.monitor.v1.SiteHealth
+	36, // 21: innkeeper.monitor.v1.SiteHealth.checked_at:type_name -> google.protobuf.Timestamp
+	37, // 22: innkeeper.monitor.v1.SiteHealth.took:type_name -> google.protobuf.Duration
 	1,  // 23: innkeeper.monitor.v1.GetSiteTrafficRequest.range:type_name -> innkeeper.monitor.v1.TimeRange
-	2,  // 24: innkeeper.monitor.v1.GetSiteTrafficResponse.window:type_name -> innkeeper.monitor.v1.Window
-	19, // 25: innkeeper.monitor.v1.GetSiteTrafficResponse.points:type_name -> innkeeper.monitor.v1.SitePoint
-	29, // 26: innkeeper.monitor.v1.SitePoint.at:type_name -> google.protobuf.Timestamp
-	30, // 27: innkeeper.monitor.v1.SitePoint.typical_time:type_name -> google.protobuf.Duration
-	30, // 28: innkeeper.monitor.v1.SitePoint.slow_time:type_name -> google.protobuf.Duration
-	22, // 29: innkeeper.monitor.v1.ListAlertsResponse.alerts:type_name -> innkeeper.monitor.v1.Alert
-	0,  // 30: innkeeper.monitor.v1.Alert.kind:type_name -> innkeeper.monitor.v1.AlertKind
-	29, // 31: innkeeper.monitor.v1.Alert.began_at:type_name -> google.protobuf.Timestamp
-	29, // 32: innkeeper.monitor.v1.Alert.ended_at:type_name -> google.protobuf.Timestamp
-	27, // 33: innkeeper.monitor.v1.ForecastDiskResponse.days:type_name -> innkeeper.monitor.v1.DiskDay
-	29, // 34: innkeeper.monitor.v1.ForecastDiskResponse.full_at:type_name -> google.protobuf.Timestamp
-	28, // 35: innkeeper.monitor.v1.ForecastDiskResponse.projects:type_name -> innkeeper.monitor.v1.GrowingProject
-	29, // 36: innkeeper.monitor.v1.DiskDay.at:type_name -> google.protobuf.Timestamp
-	3,  // 37: innkeeper.monitor.v1.MonitorService.GetServerMetrics:input_type -> innkeeper.monitor.v1.GetServerMetricsRequest
-	10, // 38: innkeeper.monitor.v1.MonitorService.GetProjectMetrics:input_type -> innkeeper.monitor.v1.GetProjectMetricsRequest
-	13, // 39: innkeeper.monitor.v1.MonitorService.ListSiteTraffic:input_type -> innkeeper.monitor.v1.ListSiteTrafficRequest
-	20, // 40: innkeeper.monitor.v1.MonitorService.ListAlerts:input_type -> innkeeper.monitor.v1.ListAlertsRequest
-	25, // 41: innkeeper.monitor.v1.MonitorService.ForecastDisk:input_type -> innkeeper.monitor.v1.ForecastDiskRequest
-	23, // 42: innkeeper.monitor.v1.MonitorService.SetSiteWatched:input_type -> innkeeper.monitor.v1.SetSiteWatchedRequest
-	17, // 43: innkeeper.monitor.v1.MonitorService.GetSiteTraffic:input_type -> innkeeper.monitor.v1.GetSiteTrafficRequest
-	4,  // 44: innkeeper.monitor.v1.MonitorService.GetServerMetrics:output_type -> innkeeper.monitor.v1.GetServerMetricsResponse
-	11, // 45: innkeeper.monitor.v1.MonitorService.GetProjectMetrics:output_type -> innkeeper.monitor.v1.GetProjectMetricsResponse
-	14, // 46: innkeeper.monitor.v1.MonitorService.ListSiteTraffic:output_type -> innkeeper.monitor.v1.ListSiteTrafficResponse
-	21, // 47: innkeeper.monitor.v1.MonitorService.ListAlerts:output_type -> innkeeper.monitor.v1.ListAlertsResponse
-	26, // 48: innkeeper.monitor.v1.MonitorService.ForecastDisk:output_type -> innkeeper.monitor.v1.ForecastDiskResponse
-	24, // 49: innkeeper.monitor.v1.MonitorService.SetSiteWatched:output_type -> innkeeper.monitor.v1.SetSiteWatchedResponse
-	18, // 50: innkeeper.monitor.v1.MonitorService.GetSiteTraffic:output_type -> innkeeper.monitor.v1.GetSiteTrafficResponse
-	44, // [44:51] is the sub-list for method output_type
-	37, // [37:44] is the sub-list for method input_type
-	37, // [37:37] is the sub-list for extension type_name
-	37, // [37:37] is the sub-list for extension extendee
-	0,  // [0:37] is the sub-list for field type_name
+	3,  // 24: innkeeper.monitor.v1.GetSiteTrafficResponse.window:type_name -> innkeeper.monitor.v1.Window
+	26, // 25: innkeeper.monitor.v1.GetSiteTrafficResponse.points:type_name -> innkeeper.monitor.v1.SitePoint
+	22, // 26: innkeeper.monitor.v1.ListPageViewsResponse.sites:type_name -> innkeeper.monitor.v1.SitePageViews
+	2,  // 27: innkeeper.monitor.v1.GetPageViewsRequest.span:type_name -> innkeeper.monitor.v1.PageViewSpan
+	25, // 28: innkeeper.monitor.v1.GetPageViewsResponse.steps:type_name -> innkeeper.monitor.v1.PageViewStep
+	36, // 29: innkeeper.monitor.v1.SitePoint.at:type_name -> google.protobuf.Timestamp
+	37, // 30: innkeeper.monitor.v1.SitePoint.typical_time:type_name -> google.protobuf.Duration
+	37, // 31: innkeeper.monitor.v1.SitePoint.slow_time:type_name -> google.protobuf.Duration
+	29, // 32: innkeeper.monitor.v1.ListAlertsResponse.alerts:type_name -> innkeeper.monitor.v1.Alert
+	0,  // 33: innkeeper.monitor.v1.Alert.kind:type_name -> innkeeper.monitor.v1.AlertKind
+	36, // 34: innkeeper.monitor.v1.Alert.began_at:type_name -> google.protobuf.Timestamp
+	36, // 35: innkeeper.monitor.v1.Alert.ended_at:type_name -> google.protobuf.Timestamp
+	34, // 36: innkeeper.monitor.v1.ForecastDiskResponse.days:type_name -> innkeeper.monitor.v1.DiskDay
+	36, // 37: innkeeper.monitor.v1.ForecastDiskResponse.full_at:type_name -> google.protobuf.Timestamp
+	35, // 38: innkeeper.monitor.v1.ForecastDiskResponse.projects:type_name -> innkeeper.monitor.v1.GrowingProject
+	36, // 39: innkeeper.monitor.v1.DiskDay.at:type_name -> google.protobuf.Timestamp
+	4,  // 40: innkeeper.monitor.v1.MonitorService.GetServerMetrics:input_type -> innkeeper.monitor.v1.GetServerMetricsRequest
+	11, // 41: innkeeper.monitor.v1.MonitorService.GetProjectMetrics:input_type -> innkeeper.monitor.v1.GetProjectMetricsRequest
+	14, // 42: innkeeper.monitor.v1.MonitorService.ListSiteTraffic:input_type -> innkeeper.monitor.v1.ListSiteTrafficRequest
+	27, // 43: innkeeper.monitor.v1.MonitorService.ListAlerts:input_type -> innkeeper.monitor.v1.ListAlertsRequest
+	32, // 44: innkeeper.monitor.v1.MonitorService.ForecastDisk:input_type -> innkeeper.monitor.v1.ForecastDiskRequest
+	30, // 45: innkeeper.monitor.v1.MonitorService.SetSiteWatched:input_type -> innkeeper.monitor.v1.SetSiteWatchedRequest
+	20, // 46: innkeeper.monitor.v1.MonitorService.ListPageViews:input_type -> innkeeper.monitor.v1.ListPageViewsRequest
+	23, // 47: innkeeper.monitor.v1.MonitorService.GetPageViews:input_type -> innkeeper.monitor.v1.GetPageViewsRequest
+	18, // 48: innkeeper.monitor.v1.MonitorService.GetSiteTraffic:input_type -> innkeeper.monitor.v1.GetSiteTrafficRequest
+	5,  // 49: innkeeper.monitor.v1.MonitorService.GetServerMetrics:output_type -> innkeeper.monitor.v1.GetServerMetricsResponse
+	12, // 50: innkeeper.monitor.v1.MonitorService.GetProjectMetrics:output_type -> innkeeper.monitor.v1.GetProjectMetricsResponse
+	15, // 51: innkeeper.monitor.v1.MonitorService.ListSiteTraffic:output_type -> innkeeper.monitor.v1.ListSiteTrafficResponse
+	28, // 52: innkeeper.monitor.v1.MonitorService.ListAlerts:output_type -> innkeeper.monitor.v1.ListAlertsResponse
+	33, // 53: innkeeper.monitor.v1.MonitorService.ForecastDisk:output_type -> innkeeper.monitor.v1.ForecastDiskResponse
+	31, // 54: innkeeper.monitor.v1.MonitorService.SetSiteWatched:output_type -> innkeeper.monitor.v1.SetSiteWatchedResponse
+	21, // 55: innkeeper.monitor.v1.MonitorService.ListPageViews:output_type -> innkeeper.monitor.v1.ListPageViewsResponse
+	24, // 56: innkeeper.monitor.v1.MonitorService.GetPageViews:output_type -> innkeeper.monitor.v1.GetPageViewsResponse
+	19, // 57: innkeeper.monitor.v1.MonitorService.GetSiteTraffic:output_type -> innkeeper.monitor.v1.GetSiteTrafficResponse
+	49, // [49:58] is the sub-list for method output_type
+	40, // [40:49] is the sub-list for method input_type
+	40, // [40:40] is the sub-list for extension type_name
+	40, // [40:40] is the sub-list for extension extendee
+	0,  // [0:40] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_monitor_v1_monitor_proto_init() }
@@ -2443,13 +2865,14 @@ func file_innkeeper_monitor_v1_monitor_proto_init() {
 		return
 	}
 	file_innkeeper_monitor_v1_monitor_proto_msgTypes[10].OneofWrappers = []any{}
+	file_innkeeper_monitor_v1_monitor_proto_msgTypes[21].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_monitor_v1_monitor_proto_rawDesc), len(file_innkeeper_monitor_v1_monitor_proto_rawDesc)),
-			NumEnums:      2,
-			NumMessages:   27,
+			NumEnums:      3,
+			NumMessages:   33,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

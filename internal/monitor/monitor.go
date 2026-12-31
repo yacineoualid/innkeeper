@@ -9,6 +9,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"math"
 	"strings"
@@ -35,6 +36,8 @@ const (
 	// keepMinutes and keepHours are how long numbers are kept.
 	keepMinutes = 48 * time.Hour
 	keepHours   = 90 * 24 * time.Hour
+	// keepDays is how many years page views are kept by the day.
+	keepDays = 2
 	// condenseEvery is how often the hours are made from the minutes.
 	condenseEvery = 5 * time.Minute
 	// late is how old a sample may be when it arrives: agents keep the last
@@ -59,6 +62,8 @@ type Config struct {
 	// the server's.
 	Now      func() time.Time
 	Location *time.Location
+	// Zone is where the days of what is counted by the day are: the host's time zone; nil means Location.
+	Zone func(ctx context.Context, q *db.Queries) (*time.Location, error)
 	// Post writes to people; with nil, nobody is told anything.
 	Post Post
 	// PublicURL is the panel's address, for links in what it writes.
@@ -104,6 +109,9 @@ func New(st *store.Store, cfg Config, log *slog.Logger) *Service {
 	}
 	if cfg.Location == nil {
 		cfg.Location = time.Local
+	}
+	if cfg.Zone == nil {
+		cfg.Zone = func(context.Context, *db.Queries) (*time.Location, error) { return cfg.Location, nil }
 	}
 	return &Service{store: st, cfg: cfg, log: log, started: cfg.Now()}
 }
@@ -163,7 +171,8 @@ func (s *Service) condense(ctx context.Context) error {
 	_, err2 := q.DeleteOldProjectSamples(ctx, db.DeleteOldProjectSamplesParams{MinutesBefore: now.Add(-keepMinutes), HoursBefore: now.Add(-keepHours)})
 	_, err3 := q.DeleteOldSiteSamples(ctx, db.DeleteOldSiteSamplesParams{MinutesBefore: now.Add(-keepMinutes), HoursBefore: now.Add(-keepHours)})
 	err4 := q.DeleteOldAlerts(ctx, now.Add(-keepEnded))
-	return errors.Join(q.RollUpServerSamples(ctx, since), q.RollUpProjectSamples(ctx, since), q.RollUpSiteSamples(ctx, since), err, err2, err3, err4)
+	_, err5 := q.DeleteOldPageViews(ctx, now.AddDate(-keepDays, 0, 0))
+	return errors.Join(q.RollUpServerSamples(ctx, since), q.RollUpProjectSamples(ctx, since), q.RollUpSiteSamples(ctx, since), err, err2, err3, err4, err5)
 }
 
 // disk and service are how the database keeps them.
@@ -183,20 +192,25 @@ type service struct {
 // Record keeps what a server measured. It is a nodes.MetricsFunc.
 func (s *Service) Record(ctx context.Context, node uuid.UUID, r *agentv1.MetricsReport) error {
 	now := s.cfg.Now()
+	zone, err := s.cfg.Zone(ctx, s.store.Queries())
+	if err != nil {
+		return fmt.Errorf("read the host's time zone: %w", err)
+	}
 	for _, m := range r.GetSamples()[:min(len(r.GetSamples()), maxSamples)] {
 		at, seconds := m.GetAt().AsTime().Truncate(time.Minute), int32(m.GetMeasured().AsDuration().Seconds()+0.5)
 		if at.Before(now.Add(-late)) || at.After(now.Add(early)) || seconds <= 0 || seconds > 3600 || m.GetServer() == nil {
 			s.log.WarnContext(ctx, "left out numbers of a server: is its clock right?", "node", node, "at", at, "seconds", seconds)
 			continue
 		}
-		if err := s.store.Tx(ctx, func(q *db.Queries) error { return insert(ctx, q, node, at, seconds, m) }); err != nil {
+		if err := s.store.Tx(ctx, func(q *db.Queries) error { return insert(ctx, q, node, at, seconds, dayOf(at.In(zone)), m) }); err != nil {
 			return err
 		}
 	}
 	return s.recordChecks(ctx, node, r.GetSiteChecks())
 }
 
-func insert(ctx context.Context, q *db.Queries, node uuid.UUID, at time.Time, seconds int32, m *agentv1.MetricsSample) error {
+// insert keeps a sample. day is the host's day in which it was measured.
+func insert(ctx context.Context, q *db.Queries, node uuid.UUID, at time.Time, seconds int32, day time.Time, m *agentv1.MetricsSample) error {
 	srv := m.GetServer()
 	disks, services := []disk{}, []service{}
 	for _, d := range srv.GetDisks()[:min(len(srv.GetDisks()), maxDisks)] {
@@ -261,11 +275,11 @@ func insert(ctx context.Context, q *db.Queries, node uuid.UUID, at time.Time, se
 			return err
 		}
 	}
-	return insertSites(ctx, q, node, at, seconds, m.GetSites())
+	return insertSites(ctx, q, node, at, seconds, day, m.GetSites())
 }
 
-func insertSites(ctx context.Context, q *db.Queries, node uuid.UUID, at time.Time, seconds int32, sites []*agentv1.SiteSample) error {
-	p := db.InsertSiteSamplesParams{NodeID: node, At: at, Seconds: seconds}
+func insertSites(ctx context.Context, q *db.Queries, node uuid.UUID, at time.Time, seconds int32, day time.Time, sites []*agentv1.SiteSample) error {
+	p := db.InsertSiteSamplesParams{NodeID: node, At: at, Seconds: seconds, Day: day}
 	var led []uuid.UUID
 	times := [...]*[]int64{&p.Time1, &p.Time2, &p.Time3, &p.Time4, &p.Time5, &p.Time6, &p.Time7, &p.Time8}
 	for _, s := range sites[:min(len(sites), maxSites)] {
@@ -280,6 +294,7 @@ func insertSites(ctx context.Context, q *db.Queries, node uuid.UUID, at time.Tim
 		p.Failed = append(p.Failed, requests(s.GetFailed()))
 		p.Sent = append(p.Sent, amount(s.GetSentBytes()))
 		p.Kept = append(p.Kept, requests(s.GetKept()))
+		p.Views = append(p.Views, requests(s.GetViews()))
 		if s.GetLed() > 0 {
 			led = append(led, id)
 		}

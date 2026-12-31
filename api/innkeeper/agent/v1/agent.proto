@@ -152,6 +152,8 @@ message SiteSample {
   uint64 kept = 8;
   // How many went to visitors who came by way of an old server (ADR-0064).
   uint64 led = 9;
+  // How many were pages that somebody opened (ADR-0077).
+  uint64 views = 10;
 }
 
 // ServerSample is what the node as a whole did in a minute. Amounts are the

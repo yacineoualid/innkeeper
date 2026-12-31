@@ -13,6 +13,18 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const deleteOldPageViews = `-- name: DeleteOldPageViews :execrows
+DELETE FROM page_views WHERE day < $1::date
+`
+
+func (q *Queries) DeleteOldPageViews(ctx context.Context, before time.Time) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteOldPageViews, before)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteOldProjectSamples = `-- name: DeleteOldProjectSamples :execrows
 DELETE FROM project_samples WHERE (minutes = 1 AND at < $1) OR at < $2
 `
@@ -197,24 +209,31 @@ func (q *Queries) InsertServerSample(ctx context.Context, arg InsertServerSample
 }
 
 const insertSiteSamples = `-- name: InsertSiteSamples :exec
-INSERT INTO site_samples (site_id, minutes, at, seconds, answered, redirected, refused, failed, sent, kept,
+WITH new AS (
+INSERT INTO site_samples (site_id, minutes, at, seconds, answered, redirected, refused, failed, sent, kept, views,
     time1, time2, time3, time4, time5, time6, time7, time8)
-SELECT s.id, 1, $1, $2, x.answered, x.redirected, x.refused, x.failed, x.sent, x.kept,
+SELECT s.id, 1, $2, $3, x.answered, x.redirected, x.refused, x.failed, x.sent, x.kept, x.views,
     x.time1, x.time2, x.time3, x.time4, x.time5, x.time6, x.time7, x.time8
 FROM (
-    SELECT unnest($3::uuid[]) AS site_id, unnest($4::bigint[]) AS answered, unnest($5::bigint[]) AS redirected,
-        unnest($6::bigint[]) AS refused, unnest($7::bigint[]) AS failed, unnest($8::bigint[]) AS sent,
-        unnest($9::bigint[]) AS kept,
-        unnest($10::bigint[]) AS time1, unnest($11::bigint[]) AS time2, unnest($12::bigint[]) AS time3, unnest($13::bigint[]) AS time4,
-        unnest($14::bigint[]) AS time5, unnest($15::bigint[]) AS time6, unnest($16::bigint[]) AS time7, unnest($17::bigint[]) AS time8
+    SELECT unnest($4::uuid[]) AS site_id, unnest($5::bigint[]) AS answered, unnest($6::bigint[]) AS redirected,
+        unnest($7::bigint[]) AS refused, unnest($8::bigint[]) AS failed, unnest($9::bigint[]) AS sent,
+        unnest($10::bigint[]) AS kept, unnest($11::bigint[]) AS views,
+        unnest($12::bigint[]) AS time1, unnest($13::bigint[]) AS time2, unnest($14::bigint[]) AS time3, unnest($15::bigint[]) AS time4,
+        unnest($16::bigint[]) AS time5, unnest($17::bigint[]) AS time6, unnest($18::bigint[]) AS time7, unnest($19::bigint[]) AS time8
 ) x
 JOIN sites s ON s.id = x.site_id
 JOIN hosting_accounts a ON a.id = s.account_id
-WHERE a.node_id = $18
+WHERE a.node_id = $20
 ON CONFLICT DO NOTHING
+RETURNING site_id, views
+)
+INSERT INTO page_views (site_id, day, views)
+SELECT site_id, $1::date, views FROM new WHERE views > 0
+ON CONFLICT (site_id, day) DO UPDATE SET views = page_views.views + EXCLUDED.views
 `
 
 type InsertSiteSamplesParams struct {
+	Day        time.Time
 	At         time.Time
 	Seconds    int32
 	SiteIds    []uuid.UUID
@@ -224,6 +243,7 @@ type InsertSiteSamplesParams struct {
 	Failed     []int64
 	Sent       []int64
 	Kept       []int64
+	Views      []int64
 	Time1      []int64
 	Time2      []int64
 	Time3      []int64
@@ -236,9 +256,11 @@ type InsertSiteSamplesParams struct {
 }
 
 // Only for sites that are on the node that says so. Those without visitors have
-// no row.
+// no row. What is new is added to the pages of its day: a sample that comes twice
+// counts once.
 func (q *Queries) InsertSiteSamples(ctx context.Context, arg InsertSiteSamplesParams) error {
 	_, err := q.db.Exec(ctx, insertSiteSamples,
+		arg.Day,
 		arg.At,
 		arg.Seconds,
 		arg.SiteIds,
@@ -248,6 +270,7 @@ func (q *Queries) InsertSiteSamples(ctx context.Context, arg InsertSiteSamplesPa
 		arg.Failed,
 		arg.Sent,
 		arg.Kept,
+		arg.Views,
 		arg.Time1,
 		arg.Time2,
 		arg.Time3,
@@ -300,6 +323,59 @@ func (q *Queries) LatestServerSample(ctx context.Context, arg LatestServerSample
 	return i, err
 }
 
+const pageViewDays = `-- name: PageViewDays :many
+SELECT day, views FROM page_views WHERE site_id = $1 AND day >= $2::date ORDER BY day
+`
+
+type PageViewDaysParams struct {
+	SiteID uuid.UUID
+	Since  time.Time
+}
+
+type PageViewDaysRow struct {
+	Day   time.Time
+	Views int64
+}
+
+func (q *Queries) PageViewDays(ctx context.Context, arg PageViewDaysParams) ([]PageViewDaysRow, error) {
+	rows, err := q.db.Query(ctx, pageViewDays, arg.SiteID, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PageViewDaysRow{}
+	for rows.Next() {
+		var i PageViewDaysRow
+		if err := rows.Scan(&i.Day, &i.Views); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const pageViewsBegan = `-- name: PageViewsBegan :one
+SELECT s.created_at, coalesce((SELECT min(day) FROM page_views), '0001-01-01')::date AS first_day
+FROM sites s WHERE s.id = $1 AND s.removed_at IS NULL
+`
+
+type PageViewsBeganRow struct {
+	CreatedAt time.Time
+	FirstDay  time.Time
+}
+
+// When a site was made, and the first day on which a page of any site was counted; the
+// year 1 if none was.
+func (q *Queries) PageViewsBegan(ctx context.Context, siteID uuid.UUID) (PageViewsBeganRow, error) {
+	row := q.db.QueryRow(ctx, pageViewsBegan, siteID)
+	var i PageViewsBeganRow
+	err := row.Scan(&i.CreatedAt, &i.FirstDay)
+	return i, err
+}
+
 const projectDiskDays = `-- name: ProjectDiskDays :many
 SELECT a.id, a.name, a.node_id, a.customer_id, COALESCE(o.name, '')::text AS customer_name, a.disk_bytes, m.at, m.disk_used::bigint AS disk_used
 FROM hosting_accounts a CROSS JOIN unnest($1::timestamptz[]) h(at)
@@ -344,6 +420,48 @@ func (q *Queries) ProjectDiskDays(ctx context.Context, arg ProjectDiskDaysParams
 			&i.At,
 			&i.DiskUsed,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const projectPageViews = `-- name: ProjectPageViews :many
+SELECT s.site_id, date_bin('24 hours', s.at, $1::timestamptz)::timestamptz AS step_at, sum(s.views)::bigint AS views
+FROM site_samples s
+JOIN sites i ON i.id = s.site_id
+WHERE i.account_id = $2 AND i.removed_at IS NULL AND s.minutes = 60 AND s.at >= $1 AND s.at < $3 AND s.views > 0
+GROUP BY 1, 2
+`
+
+type ProjectPageViewsParams struct {
+	Since     time.Time
+	AccountID uuid.UUID
+	Until     time.Time
+}
+
+type ProjectPageViewsRow struct {
+	SiteID uuid.UUID
+	StepAt time.Time
+	Views  int64
+}
+
+// How often somebody opened a page of each of a project's sites, in steps of 24
+// hours from since on.
+func (q *Queries) ProjectPageViews(ctx context.Context, arg ProjectPageViewsParams) ([]ProjectPageViewsRow, error) {
+	rows, err := q.db.Query(ctx, projectPageViews, arg.Since, arg.AccountID, arg.Until)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ProjectPageViewsRow{}
+	for rows.Next() {
+		var i ProjectPageViewsRow
+		if err := rows.Scan(&i.SiteID, &i.StepAt, &i.Views); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -472,16 +590,16 @@ func (q *Queries) RollUpServerSamples(ctx context.Context, since time.Time) erro
 }
 
 const rollUpSiteSamples = `-- name: RollUpSiteSamples :exec
-INSERT INTO site_samples (site_id, minutes, at, seconds, answered, redirected, refused, failed, sent, kept,
+INSERT INTO site_samples (site_id, minutes, at, seconds, answered, redirected, refused, failed, sent, kept, views,
     time1, time2, time3, time4, time5, time6, time7, time8)
-SELECT site_id, 60, date_bin('1 hour', m.at, 'epoch'), sum(seconds), sum(answered), sum(redirected), sum(refused), sum(failed), sum(sent), sum(kept),
+SELECT site_id, 60, date_bin('1 hour', m.at, 'epoch'), sum(seconds), sum(answered), sum(redirected), sum(refused), sum(failed), sum(sent), sum(kept), sum(views),
     sum(time1), sum(time2), sum(time3), sum(time4), sum(time5), sum(time6), sum(time7), sum(time8)
 FROM site_samples m
 WHERE m.minutes = 1 AND m.at >= $1
 GROUP BY 1, 3
 ON CONFLICT (site_id, minutes, at) DO UPDATE SET
     seconds = EXCLUDED.seconds, answered = EXCLUDED.answered, redirected = EXCLUDED.redirected, refused = EXCLUDED.refused,
-    failed = EXCLUDED.failed, sent = EXCLUDED.sent, kept = EXCLUDED.kept, time1 = EXCLUDED.time1, time2 = EXCLUDED.time2, time3 = EXCLUDED.time3,
+    failed = EXCLUDED.failed, sent = EXCLUDED.sent, kept = EXCLUDED.kept, views = EXCLUDED.views, time1 = EXCLUDED.time1, time2 = EXCLUDED.time2, time3 = EXCLUDED.time3,
     time4 = EXCLUDED.time4, time5 = EXCLUDED.time5, time6 = EXCLUDED.time6, time7 = EXCLUDED.time7, time8 = EXCLUDED.time8
 `
 

@@ -119,22 +119,29 @@ ORDER BY 1;
 
 -- name: InsertSiteSamples :exec
 -- Only for sites that are on the node that says so. Those without visitors have
--- no row.
-INSERT INTO site_samples (site_id, minutes, at, seconds, answered, redirected, refused, failed, sent, kept,
+-- no row. What is new is added to the pages of its day: a sample that comes twice
+-- counts once.
+WITH new AS (
+INSERT INTO site_samples (site_id, minutes, at, seconds, answered, redirected, refused, failed, sent, kept, views,
     time1, time2, time3, time4, time5, time6, time7, time8)
-SELECT s.id, 1, @at, @seconds, x.answered, x.redirected, x.refused, x.failed, x.sent, x.kept,
+SELECT s.id, 1, @at, @seconds, x.answered, x.redirected, x.refused, x.failed, x.sent, x.kept, x.views,
     x.time1, x.time2, x.time3, x.time4, x.time5, x.time6, x.time7, x.time8
 FROM (
     SELECT unnest(@site_ids::uuid[]) AS site_id, unnest(@answered::bigint[]) AS answered, unnest(@redirected::bigint[]) AS redirected,
         unnest(@refused::bigint[]) AS refused, unnest(@failed::bigint[]) AS failed, unnest(@sent::bigint[]) AS sent,
-        unnest(@kept::bigint[]) AS kept,
+        unnest(@kept::bigint[]) AS kept, unnest(@views::bigint[]) AS views,
         unnest(@time1::bigint[]) AS time1, unnest(@time2::bigint[]) AS time2, unnest(@time3::bigint[]) AS time3, unnest(@time4::bigint[]) AS time4,
         unnest(@time5::bigint[]) AS time5, unnest(@time6::bigint[]) AS time6, unnest(@time7::bigint[]) AS time7, unnest(@time8::bigint[]) AS time8
 ) x
 JOIN sites s ON s.id = x.site_id
 JOIN hosting_accounts a ON a.id = s.account_id
 WHERE a.node_id = @node_id
-ON CONFLICT DO NOTHING;
+ON CONFLICT DO NOTHING
+RETURNING site_id, views
+)
+INSERT INTO page_views (site_id, day, views)
+SELECT site_id, @day::date, views FROM new WHERE views > 0
+ON CONFLICT (site_id, day) DO UPDATE SET views = page_views.views + EXCLUDED.views;
 
 -- name: SetSitesLed :exec
 -- Visitors came by way of an old server (ADR-0064), only to sites on the node that says so.
@@ -142,20 +149,41 @@ UPDATE sites s SET led_at = @at::timestamptz FROM hosting_accounts a
 WHERE s.id = ANY(@site_ids::uuid[]) AND a.id = s.account_id AND a.node_id = @node_id AND (s.led_at IS NULL OR s.led_at < @at);
 
 -- name: RollUpSiteSamples :exec
-INSERT INTO site_samples (site_id, minutes, at, seconds, answered, redirected, refused, failed, sent, kept,
+INSERT INTO site_samples (site_id, minutes, at, seconds, answered, redirected, refused, failed, sent, kept, views,
     time1, time2, time3, time4, time5, time6, time7, time8)
-SELECT site_id, 60, date_bin('1 hour', m.at, 'epoch'), sum(seconds), sum(answered), sum(redirected), sum(refused), sum(failed), sum(sent), sum(kept),
+SELECT site_id, 60, date_bin('1 hour', m.at, 'epoch'), sum(seconds), sum(answered), sum(redirected), sum(refused), sum(failed), sum(sent), sum(kept), sum(views),
     sum(time1), sum(time2), sum(time3), sum(time4), sum(time5), sum(time6), sum(time7), sum(time8)
 FROM site_samples m
 WHERE m.minutes = 1 AND m.at >= @since
 GROUP BY 1, 3
 ON CONFLICT (site_id, minutes, at) DO UPDATE SET
     seconds = EXCLUDED.seconds, answered = EXCLUDED.answered, redirected = EXCLUDED.redirected, refused = EXCLUDED.refused,
-    failed = EXCLUDED.failed, sent = EXCLUDED.sent, kept = EXCLUDED.kept, time1 = EXCLUDED.time1, time2 = EXCLUDED.time2, time3 = EXCLUDED.time3,
+    failed = EXCLUDED.failed, sent = EXCLUDED.sent, kept = EXCLUDED.kept, views = EXCLUDED.views, time1 = EXCLUDED.time1, time2 = EXCLUDED.time2, time3 = EXCLUDED.time3,
     time4 = EXCLUDED.time4, time5 = EXCLUDED.time5, time6 = EXCLUDED.time6, time7 = EXCLUDED.time7, time8 = EXCLUDED.time8;
 
 -- name: DeleteOldSiteSamples :execrows
 DELETE FROM site_samples WHERE (minutes = 1 AND at < @minutes_before) OR at < @hours_before;
+
+-- name: ProjectPageViews :many
+-- How often somebody opened a page of each of a project's sites, in steps of 24
+-- hours from since on.
+SELECT s.site_id, date_bin('24 hours', s.at, @since::timestamptz)::timestamptz AS step_at, sum(s.views)::bigint AS views
+FROM site_samples s
+JOIN sites i ON i.id = s.site_id
+WHERE i.account_id = @account_id AND i.removed_at IS NULL AND s.minutes = 60 AND s.at >= @since AND s.at < @until AND s.views > 0
+GROUP BY 1, 2;
+
+-- name: PageViewDays :many
+SELECT day, views FROM page_views WHERE site_id = @site_id AND day >= @since::date ORDER BY day;
+
+-- name: PageViewsBegan :one
+-- When a site was made, and the first day on which a page of any site was counted; the
+-- year 1 if none was.
+SELECT s.created_at, coalesce((SELECT min(day) FROM page_views), '0001-01-01')::date AS first_day
+FROM sites s WHERE s.id = @site_id AND s.removed_at IS NULL;
+
+-- name: DeleteOldPageViews :execrows
+DELETE FROM page_views WHERE day < @before::date;
 
 -- name: SitePoints :many
 -- What a site's visitors got in each step in which its server was measured.

@@ -98,11 +98,17 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 		answer *tally
 		under  string
 		led    bool
+		// asked is the request of somebody who opens a page, as it came.
+		asked *http.Request
 	)
 	defer func() {
 		if answer != nil {
 			h := t.traffic.of(under)
-			h.count(answer.end(err))
+			status, first, bytes := answer.end(err)
+			h.count(status, first, bytes)
+			if asked != nil && isPage(asked, status, answer.kind) {
+				h.views.Add(1)
+			}
 			if answer.kept() {
 				h.kept.Add(1)
 			}
@@ -146,6 +152,9 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 		if answer == nil && visitor(r) {
 			answer = newTally(w)
 			w = answer
+			if s.lock == nil && opensPage(r) {
+				asked = r
+			}
 		}
 		if s.hold == nil {
 			c := t.counter(under)

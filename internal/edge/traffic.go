@@ -18,8 +18,8 @@ import (
 )
 
 // traffic counts the answers to the visitors of each host in the routing table
-// (ADR-0029, decision 3). It knows nothing about who they were or what they
-// asked for.
+// (ADR-0029, decision 3), and the pages that they opened (ADR-0077). It knows
+// nothing about who they were or what they asked for.
 type traffic struct {
 	started time.Time
 	hosts   sync.Map // host → *hostTraffic
@@ -31,6 +31,7 @@ type hostTraffic struct {
 	bytes   atomic.Uint64
 	kept    atomic.Uint64
 	led     atomic.Uint64
+	views   atomic.Uint64
 }
 
 func (t *traffic) of(host string) *hostTraffic {
@@ -62,7 +63,7 @@ func (t *traffic) report() edgeapi.TrafficReport {
 	r := edgeapi.TrafficReport{Started: t.started.UnixNano(), Hosts: map[string]edgeapi.Traffic{}}
 	t.hosts.Range(func(host, v any) bool {
 		h := v.(*hostTraffic) //nolint:forcetypeassert // only *hostTraffic is stored
-		c := edgeapi.Traffic{Bytes: h.bytes.Load(), Kept: h.kept.Load(), Led: h.led.Load()}
+		c := edgeapi.Traffic{Bytes: h.bytes.Load(), Kept: h.kept.Load(), Led: h.led.Load(), Views: h.views.Load()}
 		for i := range h.answers {
 			c.Answers[i] = h.answers[i].Load()
 		}
@@ -82,6 +83,8 @@ type tally struct {
 	first  time.Duration
 	status int
 	bytes  uint64
+	// kind is what the answer says that it is.
+	kind string
 }
 
 func newTally(w http.ResponseWriter) *tally {
@@ -91,7 +94,7 @@ func newTally(w http.ResponseWriter) *tally {
 func (t *tally) note(status int) {
 	// Those below 200 come before the answer, but for a WebSocket's.
 	if t.status == 0 && (status >= 200 || status == http.StatusSwitchingProtocols) {
-		t.status, t.first = status, time.Since(t.began)
+		t.status, t.first, t.kind = status, time.Since(t.began), t.Header().Get("Content-Type")
 	}
 }
 
