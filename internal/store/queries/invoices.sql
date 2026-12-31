@@ -76,7 +76,9 @@ SELECT * FROM invoices WHERE id = @id AND customer_id = @customer_id::uuid FOR U
 SELECT sqlc.embed(i), coalesce(o.name, i.parties->'buyer'->>'name', '')::text AS customer_name, coalesce(c.number, '')::text AS corrects_number,
     coalesce((SELECT sum(e.amount) FROM ledger_entries e WHERE e.invoice_id = i.id), 0)::bigint AS owed,
     EXISTS (SELECT 1 FROM invoices n WHERE n.corrects_id = i.id)::boolean AS credited, p.moving_since, p.created_at AS paying_since,
-    coalesce(nullif(s.trade_name, ''), s.legal_name)::text AS seller_name
+    coalesce(nullif(s.trade_name, ''), s.legal_name)::text AS seller_name,
+    ARRAY(SELECT l.description FROM invoice_lines l WHERE l.invoice_id = i.id ORDER BY l.position LIMIT 3)::text[] AS what,
+    (SELECT count(*) FROM invoice_lines l WHERE l.invoice_id = i.id)::integer AS lines
 FROM invoices i JOIN sellers s ON s.id = i.seller_id LEFT JOIN organizations o ON o.id = i.customer_id LEFT JOIN invoices c ON c.id = i.corrects_id
 LEFT JOIN payment_attempts p ON p.invoice_id = i.id AND p.real
     AND (p.state = 'moving' OR p.state = 'open' AND EXISTS (SELECT 1 FROM orders r WHERE r.attempt_id = p.id))

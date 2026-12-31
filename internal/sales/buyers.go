@@ -450,7 +450,7 @@ func (s *Service) keepAnswer(ctx context.Context, b db.Buyer, got vies.Answer) e
 		}
 		_, err = s.cfg.Tell(ctx, tx, q, b.CustomerID, "Your VAT number could not be confirmed",
 			"The tax office says that the VAT number "+b.TaxNumber+" of "+b.Name+" is not valid. As long as it is so, your bills have tax on them, as those of consumers do.\n\n"+
-				"Please look whether it is right, and whether it is registered for business in other countries. You can correct it here:\n"+s.cfg.PublicURL+"/panel/products\n")
+				"Please look whether it is right, and whether it is registered for business in other countries. You can correct it here:\n"+s.cfg.PublicURL+"/panel/bills\n")
 		return err
 	})
 }

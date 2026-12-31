@@ -254,6 +254,9 @@ message Invoice {
   // firm that they do not buy from any more.
   string seller_id = 19;
   string seller_name = 20;
+  // What it is for: the text of its first three lines, and how many lines it has.
+  repeated string what = 21;
+  int32 lines = 22;
 }
 
 // InvoiceDetails is an invoice with all that is on it.

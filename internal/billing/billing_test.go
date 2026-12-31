@@ -9,6 +9,7 @@ import (
 	"math/rand/v2"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -315,6 +316,18 @@ func TestDrafts(t *testing.T) {
 	h.ok("write it anew", err)
 	if got := res.GetDetails(); got.GetInvoice().GetId() != id || got.GetInvoice().GetGross().GetUnits() != 1000 || len(got.GetLines()) != 2 {
 		t.Errorf("it is %v", got)
+	}
+	// A list says what a bill is for, by its first lines, and how many it has.
+	for i := range 4 {
+		lines := []*billingv1.InvoiceLine{line("Hosting", 700), line("More room", 300), line("A domain", 100), line("An hour", 100)}[:i+1]
+		_, err := h.s.SaveDraft(h.ctx, &billingv1.SaveDraftRequest{CustomerId: h.anna.String(), InvoiceId: id, Lines: lines})
+		h.ok("write it with more lines", err)
+		all, err := h.s.ListInvoices(h.ctx, &billingv1.ListInvoicesRequest{CustomerId: h.anna.String()})
+		h.ok("list them", err)
+		want := []string{"Hosting", "More room", "A domain"}[:min(i+1, 3)]
+		if got := all.GetInvoices()[0]; !slices.Equal(got.GetWhat(), want) || int(got.GetLines()) != i+1 {
+			t.Errorf("with %d lines, it is for %q, %d", i+1, got.GetWhat(), got.GetLines())
+		}
 	}
 	// A customer sees no drafts, and nobody sees another's.
 	owner := auth.WithPrincipal(t.Context(), &auth.Principal{UserID: uuid.New(), SessionID: uuid.New()})

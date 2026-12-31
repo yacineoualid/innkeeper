@@ -730,8 +730,11 @@ type Invoice struct {
 	MovingSince *timestamppb.Timestamp `protobuf:"bytes,18,opt,name=moving_since,json=movingSince,proto3" json:"moving_since,omitempty"`
 	// The firm whose bill it is, and what people know it by (ADR-0069). A customer can have some from a
 	// firm that they do not buy from any more.
-	SellerId      string `protobuf:"bytes,19,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
-	SellerName    string `protobuf:"bytes,20,opt,name=seller_name,json=sellerName,proto3" json:"seller_name,omitempty"`
+	SellerId   string `protobuf:"bytes,19,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
+	SellerName string `protobuf:"bytes,20,opt,name=seller_name,json=sellerName,proto3" json:"seller_name,omitempty"`
+	// What it is for: the text of its first three lines, and how many lines it has.
+	What          []string `protobuf:"bytes,21,rep,name=what,proto3" json:"what,omitempty"`
+	Lines         int32    `protobuf:"varint,22,opt,name=lines,proto3" json:"lines,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -904,6 +907,20 @@ func (x *Invoice) GetSellerName() string {
 		return x.SellerName
 	}
 	return ""
+}
+
+func (x *Invoice) GetWhat() []string {
+	if x != nil {
+		return x.What
+	}
+	return nil
+}
+
+func (x *Invoice) GetLines() int32 {
+	if x != nil {
+		return x.Lines
+	}
+	return 0
 }
 
 // InvoiceDetails is an invoice with all that is on it.
@@ -2626,7 +2643,7 @@ const file_innkeeper_billing_v1_invoices_proto_rawDesc = "" +
 	"\x06seller\x18\x01 \x01(\v2\x1b.innkeeper.billing.v1.PartyR\x06seller\x121\n" +
 	"\x05buyer\x18\x02 \x01(\v2\x1b.innkeeper.billing.v1.PartyR\x05buyer\x12\x1f\n" +
 	"\vexempt_note\x18\x03 \x01(\tR\n" +
-	"exemptNote\"\xab\x06\n" +
+	"exemptNote\"\xd5\x06\n" +
 	"\aInvoice\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x125\n" +
 	"\x04kind\x18\x02 \x01(\x0e2!.innkeeper.billing.v1.InvoiceKindR\x04kind\x128\n" +
@@ -2651,7 +2668,9 @@ const file_innkeeper_billing_v1_invoices_proto_rawDesc = "" +
 	"\fmoving_since\x18\x12 \x01(\v2\x1a.google.protobuf.TimestampR\vmovingSince\x12\x1b\n" +
 	"\tseller_id\x18\x13 \x01(\tR\bsellerId\x12\x1f\n" +
 	"\vseller_name\x18\x14 \x01(\tR\n" +
-	"sellerName\"\xea\x06\n" +
+	"sellerName\x12\x12\n" +
+	"\x04what\x18\x15 \x03(\tR\x04what\x12\x14\n" +
+	"\x05lines\x18\x16 \x01(\x05R\x05lines\"\xea\x06\n" +
 	"\x0eInvoiceDetails\x127\n" +
 	"\ainvoice\x18\x01 \x01(\v2\x1d.innkeeper.billing.v1.InvoiceR\ainvoice\x127\n" +
 	"\x05lines\x18\x02 \x03(\v2!.innkeeper.billing.v1.InvoiceLineR\x05lines\x126\n" +
