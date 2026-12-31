@@ -126,7 +126,7 @@ describe("consoleNav", () => {
     expect(links([], shared)).toEqual(["Overview"]);
   });
 
-  it("shows the support desk to those who answer, with how many wait", () => {
+  it("shows the support desk to those who answer", () => {
     const helping = create(GetInstallationResponseSchema, {
       setupFinished: true,
       features: ["support", "customers"],
@@ -134,9 +134,6 @@ describe("consoleNav", () => {
     expect(links(["support.read"], helping)).toEqual(["Overview", "Tickets", "Numbers"]);
     expect(links([], helping)).toEqual(["Overview"]);
     expect(links(["support.read"])).toEqual(["Overview"]);
-    const me = create(GetCurrentUserResponseSchema, { permissions: ["support.read"] });
-    const menu = entries(consoleNav(me, helping, { tickets: 3 }));
-    expect(menu.find((e) => e.label === "Tickets")?.waits).toBe(3);
   });
 
   it("shows what is sold where something is, to those whose role has it", () => {
@@ -220,7 +217,7 @@ describe("the bar of a phone", () => {
     const anna = create(GetCurrentUserResponseSchema, {
       customers: [{ permissions: ["billing.read"] }],
     });
-    const help = { offered: true, tickets: 0, answered: 0 };
+    const help = { offered: true, tickets: 0 };
     expect(bar(panelNav(anna, everything, { project: "p1", help }))).toEqual([
       "Home",
       "Sites",
@@ -254,7 +251,7 @@ describe("panelNav", () => {
         create(GetInstallationResponseSchema, { setupFinished: true, features }),
         more,
       ),
-    ).map((e) => (e.waits ? `${e.label} ${e.waits}` : e.label));
+    ).map((e) => e.label);
 
   it("is the menu of the project at which somebody looks, with their account below", () => {
     expect(
@@ -300,16 +297,13 @@ describe("panelNav", () => {
 
   it("shows help where somebody answers, or has answered", () => {
     const guest = { guest: true };
-    const help = (offered: boolean, tickets: number, answered: number) =>
-      items([], guest, { help: { offered, tickets, answered } });
-    expect(help(true, 0, 0)).toEqual(["Projects", "Help"]);
-    expect(help(true, 4, 2)).toEqual(["Projects", "Help 2"]);
-    expect(help(false, 1, 0)).toEqual(["Projects", "Help"]);
-    expect(help(false, 0, 0)).toEqual(["Projects"]);
+    const help = (offered: boolean, tickets: number) =>
+      items([], guest, { help: { offered, tickets } });
+    expect(help(true, 0)).toEqual(["Projects", "Help"]);
+    expect(help(false, 1)).toEqual(["Projects", "Help"]);
+    expect(help(false, 0)).toEqual(["Projects"]);
     const looks = { ...guest, look: { id: "l1" } };
-    expect(items([], looks, { help: { offered: true, tickets: 1, answered: 1 } })).toEqual([
-      "Projects",
-    ]);
+    expect(items([], looks, { help: { offered: true, tickets: 1 } })).toEqual(["Projects"]);
   });
 });
 
@@ -340,20 +334,18 @@ describe("a reseller's sections", () => {
     expect(names(resellerNav(side("brands.manage")))).toContain("Name and look");
     expect(names(resellerNav(side("programs.manage")))).toContain("Programs");
     expect(names(resellerNav(side("support.read")))).not.toContain("Tickets");
-    expect(entries(resellerNav(side("support.read"), true, 2))).toContainEqual(
-      expect.objectContaining({ label: "Tickets", waits: 2 }),
-    );
+    expect(names(resellerNav(side("support.read"), true))).toContain("Tickets");
   });
 
   it("have what is sold for one who sells here, or could", () => {
-    const sells = pages(resellerNav(side("sales.read"), true, 0, true));
+    const sells = pages(resellerNav(side("sales.read"), true, true));
     expect(sells).toEqual(expect.arrayContaining(["Orders and shop", "Products", "Books"]));
     // These two are the host's alone.
     expect(sells).not.toContain("Domains");
     expect(sells).not.toContain("From WHMCS");
     expect(names(resellerNav(side("customers.read"), true))).not.toContain("Bills");
     // Before they begin, there is one way, to the page on which they do.
-    expect(names(resellerNav(side("plans.read"), true, 0, "begin"))).toEqual([
+    expect(names(resellerNav(side("plans.read"), true, "begin"))).toEqual([
       "Overview",
       "Sell here",
       "Plans",

@@ -95,7 +95,12 @@ const tasks: Record<string, [Visitor, (page: Page) => Promise<unknown>]> = {
       await link(page, "My shop shows an error").click();
       await page.getByLabel("To Luca Conti").fill("It is up again.");
       await page.getByRole("button", { name: "Send", exact: true }).click();
-      await expect(page.getByText("It is up again.")).toBeVisible();
+      const written = page.getByRole("list", { name: "What was written" });
+      await expect(written).toContainText("It is up again.");
+      // One less waits, and the menu knows it at once.
+      await expect(
+        page.getByRole("link", { name: "Tickets", exact: true }),
+      ).toHaveAccessibleDescription("2 waiting");
     },
   ],
   "Accept an order that waits": [
@@ -118,7 +123,8 @@ const tasks: Record<string, [Visitor, (page: Page) => Promise<unknown>]> = {
   "Take in a new customer with a project": [
     "jonas",
     async (page) => {
-      await link(page, "Customers").click();
+      // "3 customers wait for an answer" is a link on the first page, too.
+      await page.getByRole("link", { name: "Customers", exact: true }).click();
       await page.getByLabel("Name", { exact: true }).fill("Moss and Fern");
       await page.getByLabel("Owner's email address").fill("ada@moss-and-fern.example");
       await button(page, "Add customer").click();

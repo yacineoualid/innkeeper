@@ -26,13 +26,15 @@ Everybody sees only what their [role](staff-and-roles.md) and [what the installa
 | | **Updates** | [Innkeeper's own updates](updates.md) |
 | | **Settings** | [General](setup-and-settings.md), [Staff and roles](staff-and-roles.md), [Brands](brands.md), [Programs](programs.md), Audit log, [Jobs](background-jobs.md) |
 
-The yellow number beside **Tickets** says how many wait for you.
+A yellow number says how many things wait for you there. They are those of [your list](what-needs-you.md), which begins on the **Overview**.
 
 If you look after a project, its parts stand above the page: Overview, Sites, Domains, Email and so on.
 
 ## For your customers
 
 Customers have the menu of their project: **Home**, **Sites**, **Email**, **Domains**, **Apps and databases**, **Files and access**, **Backups** and **Security**. Below it, under *Your account*, are their products and bills, the domains that they registered here, their people, their programs, and help.
+
+**Home** begins with [what needs them](what-needs-you.md#what-your-customers-have).
 
 Whoever has one project comes straight to it, and does not have to know that there could be more. Whoever has several finds its name at the top of the menu, and changes there.
 

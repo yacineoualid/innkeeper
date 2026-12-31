@@ -1,17 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
-import { createRouterTransport } from "@connectrpc/connect";
+import { createClient, createRouterTransport } from "@connectrpc/connect";
 import { TransportProvider } from "@connectrpc/connect-query";
 import {
   AccountSchema,
   AccountState,
   AuthService,
+  DeskService,
   GetCurrentUserResponseSchema,
   GetInstallationResponseSchema,
   HostingService,
   ListAccountsResponseSchema,
+  ListNeedsResponseSchema,
   ListPlacesResponseSchema,
+  NeedService,
+  type OpenNeedSchema,
   PlaceService,
   SetupService,
 } from "@innkeeper/api";
@@ -20,6 +24,7 @@ import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/rea
 import { act, configure, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { expectAccessible } from "./components/test-utils.tsx";
+import { noteChange } from "./lib/changes.ts";
 import { Permission } from "./lib/session.ts";
 import { routeTree } from "./routeTree.gen.ts";
 
@@ -28,6 +33,7 @@ configure({ asyncUtilTimeout: 5_000 });
 
 type Me = Omit<MessageInitShape<typeof GetCurrentUserResponseSchema>, "$typeName" | "$unknown">;
 type Project = MessageInitShape<typeof AccountSchema>;
+type Waits = MessageInitShape<typeof OpenNeedSchema>;
 
 const user = { id: "u1", name: "Anna Berg", email: "anna@example.com" };
 const customer = (id: string, name: string, permissions: string[] = []) => ({
@@ -47,44 +53,58 @@ const project = (id: string, name: string, more: Project = {}): Project => ({
 });
 
 /** The whole app at an address, for somebody with these projects. What is not answered here fails. */
-function open(at: string, me: Me, projects: Project[] = [], free = 0) {
-  const transport = createRouterTransport(({ service }) => {
-    service(AuthService, {
-      getCurrentUser: () =>
-        create(GetCurrentUserResponseSchema, {
-          user,
-          emailConfirmed: true,
-          hasPasskey: true,
-          ...me,
-        }),
-    });
-    service(SetupService, {
-      getInstallation: () =>
-        create(GetInstallationResponseSchema, {
-          setupFinished: true,
-          features: ["customers", "commerce"],
-        }),
-    });
-    service(HostingService, {
-      listAccounts: () =>
-        create(ListAccountsResponseSchema, {
-          accounts: projects.map((p) => create(AccountSchema, p)),
-        }),
-    });
-    service(PlaceService, {
-      listPlaces: () =>
-        create(ListPlacesResponseSchema, {
-          places: [
-            {
-              planId: "p",
-              planName: "Small",
-              places: projects.length + free,
-              taken: projects.length,
-            },
-          ],
-        }),
-    });
-  });
+function open(at: string, me: Me, projects: Project[] = [], free = 0, needs: Waits[] = []) {
+  const transport = createRouterTransport(
+    ({ service }) => {
+      service(DeskService, {
+        // Somebody answers, and so one thing less waits.
+        answerTicket: () => {
+          needs.shift();
+          return {};
+        },
+      });
+      service(AuthService, {
+        getCurrentUser: () =>
+          create(GetCurrentUserResponseSchema, {
+            user,
+            emailConfirmed: true,
+            hasPasskey: true,
+            ...me,
+          }),
+      });
+      service(SetupService, {
+        getInstallation: () =>
+          create(GetInstallationResponseSchema, {
+            setupFinished: true,
+            features: ["customers", "commerce"],
+          }),
+      });
+      service(HostingService, {
+        listAccounts: () =>
+          create(ListAccountsResponseSchema, {
+            accounts: projects.map((p) => create(AccountSchema, p)),
+          }),
+      });
+      service(NeedService, {
+        listNeeds: () =>
+          create(ListNeedsResponseSchema, { needs: needs.map((n) => ({ count: 1, ...n })) }),
+      });
+      service(PlaceService, {
+        listPlaces: () =>
+          create(ListPlacesResponseSchema, {
+            places: [
+              {
+                planId: "p",
+                planName: "Small",
+                places: projects.length + free,
+                taken: projects.length,
+              },
+            ],
+          }),
+      });
+    },
+    { transport: { interceptors: [noteChange] } },
+  );
   const router = createRouter({
     routeTree,
     history: createMemoryHistory({ initialEntries: [at] }),
@@ -100,7 +120,7 @@ function open(at: string, me: Me, projects: Project[] = [], free = 0) {
       </QueryClientProvider>
     </TransportProvider>,
   );
-  return router;
+  return Object.assign(router, { transport });
 }
 
 const menu = (name = "Customer panel") => screen.findByRole("navigation", { name });
@@ -220,6 +240,49 @@ describe("the frame for a customer", () => {
     expect(await screen.findByRole("button", { name: /bikes.*Go to another one/ })).toBeVisible();
     expect(openOne(await menu())).toEqual(["People"]);
     expect(names(await menu())).toContain("Sites");
+  });
+
+  it("lights what waits where it is settled, and the way to another project", async () => {
+    const at = (project: string, section: string, count = 1): Waits => ({
+      id: `${project}${section}`,
+      title: `Something about ${section}`,
+      action: "Look at it",
+      link: `/panel/projects/${project}/${section}`,
+      count,
+    });
+    open("/panel/projects/p1/sites", anna, [project("p1", "tulips"), project("p2", "roses")], 0, [
+      at("p1", "email", 2),
+      at("p1", "backups"),
+      at("p2", "sites", 3),
+    ]);
+    const nav = await menu();
+    const email = await within(nav).findByRole("link", { name: "Email" });
+    await waitFor(() => expect(email).toHaveAccessibleDescription("2 waiting"));
+    expect(within(nav).getByRole("link", { name: "Backups" })).toHaveAccessibleDescription(
+      "1 waiting",
+    );
+    expect(within(nav).getByRole("link", { name: "Sites" })).not.toHaveAccessibleDescription();
+    expect(
+      screen.getByRole("button", { name: /3 waiting in others.*Go to another one$/ }),
+    ).toBeVisible();
+  });
+
+  it("puts a lamp out as soon as something is settled, wherever on the page", async () => {
+    const waits: Waits[] = [
+      { id: "a", title: "A thing", action: "Look at it", link: "/panel/projects/p1/email" },
+    ];
+    const transport = open(
+      "/panel/projects/p1/sites",
+      anna,
+      [project("p1", "t")],
+      0,
+      waits,
+    ).transport;
+    const nav = await menu();
+    const email = await within(nav).findByRole("link", { name: "Email" });
+    await waitFor(() => expect(email).toHaveAccessibleDescription("1 waiting"));
+    await createClient(DeskService, transport).answerTicket({});
+    await waitFor(() => expect(email).not.toHaveAccessibleDescription());
   });
 
   it("has tabs where pages belong together", async () => {

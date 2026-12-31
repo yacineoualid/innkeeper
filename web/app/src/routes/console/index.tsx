@@ -9,6 +9,7 @@ import { useEffect } from "react";
 import { AdviceCard } from "../../components/advice/AdviceList.tsx";
 import { BackupHealth } from "../../components/backups/BackupHealth.tsx";
 import { AlertsCard } from "../../components/monitor/Alerts.tsx";
+import { Morning } from "../../components/needs/Morning.tsx";
 import { ResellerOverview } from "../../components/resellers/ResellerOverview.tsx";
 import { Checklist } from "../../components/setup/Checklist.tsx";
 import { UpdateNotice } from "../../components/updates/Updates.tsx";
@@ -38,7 +39,7 @@ function HostOverview() {
   if (settingUp && canSetUp) return null;
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-semibold">Overview</h1>
+      <Morning />
       {settingUp && (
         <Notice tone="info">
           Setup is not finished yet. An owner or a system administrator needs to finish it.

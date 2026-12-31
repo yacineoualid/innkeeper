@@ -14,7 +14,6 @@ import { useReseller } from "../../lib/resellers.ts";
 import { can, isStaff, Permission, useCurrentUser } from "../../lib/session.ts";
 import { Feature, useInstallation } from "../../lib/setup.ts";
 import { resellersOf, SideProvider, useSide } from "../../lib/side.tsx";
-import { useWaitingTickets } from "../../lib/support.ts";
 
 export const Route = createFileRoute("/console")({ component: ConsoleLayout });
 
@@ -36,7 +35,6 @@ function Frame() {
   const path = useLocation({ select: (l) => l.pathname });
   const user = useCurrentUser().data;
   const staffMenu = useStaffMenu(user);
-  const tickets = useWaitingTickets(user, side);
   // Whoever does not sell yet, and could begin to.
   const asks = side.can(Permission.BrandsManage) && side.firmId === "";
   const could = useReseller(asks ? side.resellerId : "").data?.reseller?.plan?.sells ?? false;
@@ -51,7 +49,6 @@ function Frame() {
               menu={resellerNav(
                 side,
                 installation.data?.features.includes(Feature.Support),
-                tickets,
                 side.can(Permission.SalesRead) || (could && "begin"),
               )}
               place={(slim) => <WhichReseller slim={slim} me={me} />}

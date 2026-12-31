@@ -132,7 +132,7 @@ func (h *harness) as(user uuid.UUID, role string) context.Context {
 	return auth.WithPrincipal(h.Context(), &auth.Principal{UserID: user, Role: role})
 }
 
-func (h *harness) list(ctx context.Context, reseller string) []*needv1.Need {
+func (h *harness) list(ctx context.Context, reseller string) []*needv1.OpenNeed {
 	h.Helper()
 	r, err := h.svc.ListNeeds(ctx, &needv1.ListNeedsRequest{ResellerId: reseller})
 	if err != nil {
@@ -162,10 +162,10 @@ func (h *harness) want(ctx context.Context, reseller string, want ...string) {
 	}
 }
 
-func (h *harness) find(ctx context.Context, title string) *needv1.Need {
+func (h *harness) find(ctx context.Context, title string) *needv1.OpenNeed {
 	h.Helper()
 	list := h.list(ctx, "")
-	i := slices.IndexFunc(list, func(n *needv1.Need) bool { return n.GetTitle() == title })
+	i := slices.IndexFunc(list, func(n *needv1.OpenNeed) bool { return n.GetTitle() == title })
 	if i < 0 {
 		h.Fatalf("there is no %q in %v", title, h.titles(ctx, ""))
 	}

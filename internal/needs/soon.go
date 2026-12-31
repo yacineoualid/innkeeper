@@ -41,7 +41,7 @@ func (s *Service) disks(ctx context.Context, _ *db.Queries, _ *uuid.UUID) ([]nee
 			what = "The disk " + f.Path + " of " + f.Server
 		}
 		out = append(out, need{
-			id: diskID(f.NodeID, f.Path), kind: needv1.NeedKind_NEED_KIND_DISK, urgency: soon, title: what + " fills up", why: filling(f), action: whatHelps, link: diskPage(f.NodeID, f.Path), until: f.FullAt,
+			id: diskID(f.NodeID, f.Path), kind: needv1.OpenNeedKind_OPEN_NEED_KIND_DISK, urgency: soon, title: what + " fills up", why: filling(f), action: whatHelps, link: diskPage(f.NodeID, f.Path), until: f.FullAt,
 		})
 	}
 	return out, nil
@@ -64,7 +64,7 @@ func (s *Service) spaces(ctx context.Context, _ *db.Queries, _ *uuid.UUID) ([]ne
 			continue
 		}
 		out = append(out, need{
-			id: spaceID(f.Project), kind: needv1.NeedKind_NEED_KIND_SPACE, urgency: soon, title: "The space of the project " + f.Name + " runs out", why: filling(f), action: look, link: project(f.Project, ""), until: f.FullAt,
+			id: spaceID(f.Project), kind: needv1.OpenNeedKind_OPEN_NEED_KIND_SPACE, urgency: soon, title: "The space of the project " + f.Name + " runs out", why: filling(f), action: look, link: project(f.Project, ""), until: f.FullAt,
 		})
 	}
 	return out, nil
@@ -79,7 +79,7 @@ func (s *Service) lowMoney(ctx context.Context, _ *db.Queries, _ *uuid.UUID) ([]
 	var out []need
 	for _, l := range all {
 		out = append(out, need{
-			id: "low:" + l.ID.String(), kind: needv1.NeedKind_NEED_KIND_DOMAIN, urgency: soon, title: "Your money at " + l.Registrar + " runs low",
+			id: "low:" + l.ID.String(), kind: needv1.OpenNeedKind_OPEN_NEED_KIND_DOMAIN, urgency: soon, title: "Your money at " + l.Registrar + " runs low",
 			why:    fmt.Sprintf("%s are there. %s within a month: %s.", amount(l.There.Units(), l.There.Currency()), plural(l.Domains, "A domain renews", "domains renew"), amount(l.Costs.Units(), l.Costs.Currency())),
 			action: look, link: "/console/sales/domains", until: l.First,
 		})
@@ -98,7 +98,7 @@ func (s *Service) cards(ctx context.Context, q *db.Queries, of *uuid.UUID) ([]ne
 		names = append(names, r.CustomerName)
 	}
 	n := need{
-		id: "cards", kind: needv1.NeedKind_NEED_KIND_CARD, urgency: soon, title: "The card of " + rows[0].CustomerName + " runs out before the next bill",
+		id: "cards", kind: needv1.OpenNeedKind_OPEN_NEED_KIND_CARD, urgency: soon, title: "The card of " + rows[0].CustomerName + " runs out before the next bill",
 		why:    "They keep it for their bills. Without another one, the next bill waits.",
 		action: look, link: "/console/customers/" + rows[0].CustomerID.String(), count: len(rows), size: int64(len(rows)), until: rows[0].NextOn,
 	}

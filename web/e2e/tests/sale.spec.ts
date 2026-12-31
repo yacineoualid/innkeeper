@@ -1571,7 +1571,8 @@ async function asksAndHearsBack(subject = "The name of my website") {
   await page.getByRole("link", { name: subject }).click();
   await page.getByLabel(/^To /).fill(answer);
   await page.getByRole("button", { name: "Send, and close it" }).click();
-  await expect(page.getByText(answer)).toBeVisible();
+  // Not in the field in which it was just written: there it is before anybody has it.
+  await expect(page.getByRole("list", { name: "What was written" })).toContainText(answer);
   await buyer.goto(ticket);
   await expect(buyer.getByText(answer)).toBeVisible();
   const helped = buyer.getByRole("form", { name: "Did that help?" });

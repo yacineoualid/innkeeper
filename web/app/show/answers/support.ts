@@ -155,8 +155,10 @@ const own = (): MessageInitShape<typeof MyTicketSchema>[] =>
       changedAt: t.changedAt,
     }));
 
+/** Those that wait for the host. */
+export const open = () => tickets.filter((t) => t.state === TicketState.OPEN);
+
 export function support(): Made[] {
-  const open = () => tickets.filter((t) => t.state === TicketState.OPEN);
   return [
     made(DeskService, {
       countTickets: () => ({ open: open().length, mine: 0, aside: 0 }),

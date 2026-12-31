@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { useQuery } from "@connectrpc/connect-query";
-import { type Account, AccountState, HostingService } from "@innkeeper/api";
+import { type Account, AccountState, AlertKind, HostingService } from "@innkeeper/api";
 import { Badge, Notice } from "@innkeeper/ui";
 import { Link } from "@tanstack/react-router";
 import { useRef } from "react";
@@ -84,7 +84,11 @@ export function ProjectPage({ id, section }: { id: string; section?: string }) {
         {detail && !returning && project.state !== AccountState.SUSPENDED && (
           <p className="text-sm text-fg-muted">{detail}</p>
         )}
-        <AlertNotices accountId={project.id} />
+        {/* What they can settle is among what needs them, on the first page. There, only what helps is said. */}
+        <AlertNotices
+          accountId={project.id}
+          only={!staff && first && canManage ? AlertKind.PROJECT : undefined}
+        />
         {returning && (
           <ReturningProject projectId={project.id} canManage={can(me, Permission.ProjectsManage)} />
         )}

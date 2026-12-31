@@ -41,38 +41,38 @@ enum NeedUrgency {
   NEED_URGENCY_SOON = 3;
 }
 
-// NeedKind is what it is about.
-enum NeedKind {
-  NEED_KIND_UNSPECIFIED = 0;
-  NEED_KIND_SITE = 1;
-  NEED_KIND_PROJECT = 2;
-  NEED_KIND_BACKUP = 3;
-  NEED_KIND_TICKET = 4;
-  NEED_KIND_REPORT = 5;
-  NEED_KIND_ORDER = 6;
-  NEED_KIND_BILL = 7;
+// OpenNeedKind is what it is about.
+enum OpenNeedKind {
+  OPEN_NEED_KIND_UNSPECIFIED = 0;
+  OPEN_NEED_KIND_SITE = 1;
+  OPEN_NEED_KIND_PROJECT = 2;
+  OPEN_NEED_KIND_BACKUP = 3;
+  OPEN_NEED_KIND_TICKET = 4;
+  OPEN_NEED_KIND_REPORT = 5;
+  OPEN_NEED_KIND_ORDER = 6;
+  OPEN_NEED_KIND_BILL = 7;
   // A bank, or the service for payments, says something.
-  NEED_KIND_PAYMENT = 8;
-  NEED_KIND_CARD = 9;
-  NEED_KIND_DOMAIN = 10;
-  NEED_KIND_MOVE = 11;
-  NEED_KIND_SERVER = 12;
+  OPEN_NEED_KIND_PAYMENT = 8;
+  OPEN_NEED_KIND_CARD = 9;
+  OPEN_NEED_KIND_DOMAIN = 10;
+  OPEN_NEED_KIND_MOVE = 11;
+  OPEN_NEED_KIND_SERVER = 12;
   // The disk of a server.
-  NEED_KIND_DISK = 13;
+  OPEN_NEED_KIND_DISK = 13;
   // Holes, harmful files and the like.
-  NEED_KIND_SECURITY = 14;
-  NEED_KIND_UPDATE = 15;
-  NEED_KIND_EMAIL = 16;
-  NEED_KIND_TERMS = 17;
+  OPEN_NEED_KIND_SECURITY = 14;
+  OPEN_NEED_KIND_UPDATE = 15;
+  OPEN_NEED_KIND_EMAIL = 16;
+  OPEN_NEED_KIND_TERMS = 17;
   // What a project may have on the disk.
-  NEED_KIND_SPACE = 18;
+  OPEN_NEED_KIND_SPACE = 18;
 }
 
-// Need is something that waits for somebody.
-message Need {
+// OpenNeed is something that waits for somebody.
+message OpenNeed {
   // Names it, such as "alert:ID": what it is, and what it is about.
   string id = 1;
-  NeedKind kind = 2;
+  OpenNeedKind kind = 2;
   NeedUrgency urgency = 3;
   // What it is, such as "3 customers wait for an answer".
   string title = 4;
@@ -100,11 +100,11 @@ message ListNeedsRequest {
 
 message ListNeedsResponse {
   // The most pressing first, and what the caller has put away last.
-  repeated Need needs = 1;
+  repeated OpenNeed needs = 1;
 }
 
 message PutNeedAwayRequest {
-  // A Need's.
+  // An OpenNeed's.
   string id = 1 [(innkeeper.options.v1.names) = NAMES_OWN];
   string reseller_id = 2 [(innkeeper.options.v1.names) = NAMES_RESELLER];
   // When it is to come back: within eight days, and for what is pressing within an hour.

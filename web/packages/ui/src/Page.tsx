@@ -46,26 +46,48 @@ export function PageHead({
 /** Something that waits for a person. */
 export interface Need {
   id: string;
-  /** What it is, such as "Your card runs out before the next bill". */
-  title: string;
+  /** What it is, such as "Your card runs out before the next bill". On a phone, it can be the link. */
+  title: ReactNode;
   /** What it means, in one sentence. */
   children?: ReactNode;
   icon?: ReactNode;
-  /** The button that settles it. Give it the class of needButton. */
-  action: ReactNode;
-  /** Something less, such as "Remind me tomorrow". */
+  /** Since when, or by when, in a few words. */
+  when?: ReactNode;
+  /** A small picture of it, such as how a disk fills up. */
+  picture?: ReactNode;
+  /** The button that settles it. On the lamp, give it the class of needButton. */
+  action?: ReactNode;
+  /** Something less, such as "Remind me later". */
   aside?: ReactNode;
 }
 
 /** The look of the button in what needs somebody: dark on the lamp, in both themes. */
 export const needButton =
-  "inline-flex min-h-11 min-w-28 items-center justify-center rounded-md border border-transparent bg-on-lamp px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-lamp disabled:opacity-60";
+  "inline-flex min-h-11 min-w-28 items-center justify-center rounded-md border border-transparent bg-on-lamp px-4 py-2 text-center text-sm font-semibold text-white transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-lamp disabled:opacity-60";
+
+// On a computer, all of it stands in one line. On a phone, the clock is beside the words, and since when
+// it is so and the button are below them.
+const row =
+  "grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 sm:flex sm:flex-nowrap";
+const what = "col-start-2 min-w-0 sm:flex-1";
+const since = "col-start-2 sm:shrink-0";
+const settles = "col-start-2 sm:shrink-0";
+const less = "col-start-3 row-start-1 -me-2 self-start sm:me-0 sm:self-center";
 
 /**
  * What needs somebody, each with what settles it. It is lit, and nothing else on a page is: with
  * nothing to do, there is no lamp, and this is nothing at all.
  */
-export function NeedsYou({ needs, label = "Needs you" }: { needs: Need[]; label?: string }) {
+export function NeedsYou({
+  needs,
+  label = "Needs you",
+  more,
+}: {
+  needs: Need[];
+  label?: string;
+  /** Where the others are, if these are not all. */
+  more?: ReactNode;
+}) {
   if (needs.length === 0) return null;
   return (
     <section
@@ -74,23 +96,91 @@ export function NeedsYou({ needs, label = "Needs you" }: { needs: Need[]; label?
     >
       <ul className="divide-y divide-on-lamp/20">
         {needs.map((n) => (
-          <li key={n.id} className="flex flex-wrap items-center gap-x-4 gap-y-3 py-4">
+          <li key={n.id} className={cx(row, "py-4")}>
             {n.icon && (
-              <span aria-hidden className="shrink-0">
+              <span aria-hidden className="shrink-0 self-start sm:self-center">
                 {n.icon}
               </span>
             )}
-            <div className="min-w-0 flex-[1_1_16rem]">
-              <p className="text-lg font-semibold">{n.title}</p>
+            <div className={what}>
+              <p className="font-semibold [overflow-wrap:anywhere] sm:text-lg">{n.title}</p>
               {n.children && <div className="text-sm">{n.children}</div>}
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {n.action}
-              {n.aside}
-            </div>
+            {n.when && <span className={cx(since, "text-sm")}>{n.when}</span>}
+            {n.action && <div className={settles}>{n.action}</div>}
+            {n.aside && <div className={less}>{n.aside}</div>}
           </li>
         ))}
       </ul>
+      {more && (
+        <div className="border-t border-on-lamp/20 py-3 text-sm font-semibold underline-offset-4 [&_a]:underline">
+          {more}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/**
+ * What can wait until somebody has the time for it, each with a small lamp: a page that is yellow all
+ * over says nothing any more.
+ */
+export function NeedsLater({ needs, label }: { needs: Need[]; label: string }) {
+  if (needs.length === 0) return null;
+  return (
+    <ul
+      aria-label={label}
+      className="divide-y divide-line rounded-xl border border-line bg-surface px-5"
+    >
+      {needs.map((n) => (
+        <li key={n.id} className={cx(row, "py-3.5")}>
+          {n.icon && (
+            <span
+              aria-hidden
+              className="relative grid size-10 shrink-0 place-items-center self-start rounded-lg bg-track sm:self-center"
+            >
+              {n.icon}
+              <span className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-lamp ring-2 ring-surface" />
+            </span>
+          )}
+          <div className={what}>
+            <p className="font-semibold [overflow-wrap:anywhere]">{n.title}</p>
+            {n.children && <div className="text-sm text-fg-muted">{n.children}</div>}
+          </div>
+          {n.picture}
+          {n.when && <span className={cx(since, "text-sm text-fg-muted")}>{n.when}</span>}
+          {n.action && <div className={settles}>{n.action}</div>}
+          {n.aside && <div className={less}>{n.aside}</div>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Nothing waits for them: a door without a light, and what they may like to know. */
+export function NothingNeeded({
+  title = "Nothing needs you",
+  children,
+  action,
+}: {
+  title?: string;
+  children?: ReactNode;
+  action?: ReactNode;
+}) {
+  return (
+    <section
+      aria-label="Needs you"
+      className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border border-line bg-surface px-5 py-4"
+    >
+      <span
+        aria-hidden
+        className="h-10 w-8.5 shrink-0 rounded-t-full rounded-b-sm border-2 border-line-strong"
+      />
+      <div className="min-w-0 flex-[1_1_16rem]">
+        <p className="text-lg font-semibold">{title}</p>
+        {children && <div className="text-sm text-fg-muted">{children}</div>}
+      </div>
+      {action}
     </section>
   );
 }

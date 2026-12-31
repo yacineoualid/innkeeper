@@ -3,18 +3,42 @@
 import { Sheet } from "@innkeeper/ui";
 import { Link } from "@tanstack/react-router";
 import { Ellipsis } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { barEntries, type NavEntry, type NavGroup } from "../lib/nav.ts";
 import { SectionRow, sectionClasses } from "./SectionRow.tsx";
 
-/** How many things wait there: the lamp of an entry. */
-function Waits({ count }: { count?: number }) {
+/**
+ * How many things wait there: the lamp of an entry. In a link, it has an ID and describes the link, whose
+ * name stays the same.
+ */
+export function Waits({
+  count,
+  what = "waiting",
+  id,
+}: {
+  count?: number;
+  what?: string;
+  id?: string;
+}) {
   if (!count) return null;
   return (
-    <span className="grid h-5.5 min-w-5.5 shrink-0 place-items-center rounded-full bg-lamp px-1.5 text-xs font-semibold tabular-nums text-on-lamp">
-      {count}
-      <span className="sr-only"> waiting</span>
-    </span>
+    <>
+      <span
+        aria-hidden
+        className="grid h-5.5 min-w-5.5 shrink-0 place-items-center rounded-full bg-lamp px-1.5 text-xs font-semibold tabular-nums text-on-lamp"
+      >
+        {count}
+      </span>
+      {id ? (
+        <span id={id} hidden>
+          {count} {what}
+        </span>
+      ) : (
+        <span className="sr-only">
+          {count} {what}
+        </span>
+      )}
+    </>
   );
 }
 
@@ -49,6 +73,7 @@ export function MainMenu({
   onChosen?: () => void;
 }) {
   const nav = useRef<HTMLElement>(null);
+  const id = useId();
   // In a low window, the open one may be out of sight.
   // biome-ignore lint/correctness/useExhaustiveDependencies: again for each entry
   useEffect(() => {
@@ -67,6 +92,7 @@ export function MainMenu({
                     to={e.to}
                     activeOptions={exactly}
                     aria-current={here ? "page" : undefined}
+                    aria-describedby={e.waits ? `${id}-${e.to}` : undefined}
                     onClick={onChosen}
                     className={`flex min-h-9 items-center gap-3 rounded-md px-3 py-1.5 text-sm text-fg hover:bg-track focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus pointer-coarse:min-h-11 ${
                       here ? "bg-open font-semibold" : "font-medium"
@@ -78,7 +104,7 @@ export function MainMenu({
                       className={`shrink-0 ${here ? "text-primary-fg" : "text-fg-muted"}`}
                     />
                     <span className="min-w-0 flex-1">{e.label}</span>
-                    <Waits count={e.waits} />
+                    <Waits count={e.waits} id={`${id}-${e.to}`} />
                   </Link>
                 </li>
               );
@@ -128,6 +154,7 @@ export function PhoneBar({
   children?: ReactNode;
 }) {
   const [sheet, setSheet] = useState(false);
+  const id = useId();
   const entries = barEntries(groups);
   const elsewhere = open && !entries.some((e) => e.to === open.to);
   // What waits behind "More" is said there.
@@ -147,12 +174,13 @@ export function PhoneBar({
                   to={e.to}
                   activeOptions={exactly}
                   aria-current={here ? "page" : undefined}
+                  aria-describedby={e.waits ? `${id}-${e.to}` : undefined}
                   className={`${barItem} ${here ? "font-semibold text-primary-fg" : "font-medium text-fg-muted"}`}
                 >
                   <e.icon aria-hidden size={22} />
                   <span className="w-full truncate">{e.label}</span>
                   <span className="absolute top-0 left-1/2 ms-1.5">
-                    <Waits count={e.waits} />
+                    <Waits count={e.waits} id={`${id}-${e.to}`} />
                   </span>
                 </Link>
               </li>
@@ -166,12 +194,13 @@ export function PhoneBar({
               trigger={
                 <button
                   type="button"
+                  aria-describedby={waits ? `${id}-more` : undefined}
                   className={`${barItem} ${elsewhere ? "font-semibold text-primary-fg" : "font-medium text-fg-muted"}`}
                 >
                   <Ellipsis aria-hidden size={22} />
                   More
                   <span className="absolute top-0 left-1/2 ms-1.5">
-                    <Waits count={waits} />
+                    <Waits count={waits} id={`${id}-more`} />
                   </span>
                 </button>
               }

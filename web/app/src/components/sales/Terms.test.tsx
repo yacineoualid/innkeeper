@@ -24,7 +24,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { expectAccessible, renderWithApi, signedIn } from "../test-utils.tsx";
 import { CustomerTerms } from "./CustomerTerms.tsx";
-import { OwnTerms, TermsAsked } from "./OwnTerms.tsx";
+import { OwnTerms } from "./OwnTerms.tsx";
 import { TermsList } from "./TermsList.tsx";
 import { TermsText } from "./TermsText.tsx";
 
@@ -324,14 +324,6 @@ describe("OwnTerms", () => {
     fireEvent.click(await screen.findByRole("button", { name: /^I agree/ }));
     expect(await screen.findByText("Load the page again.")).toBeVisible();
     expect(screen.queryByText(/agreed to version/)).toBeNull();
-  });
-});
-
-describe("TermsAsked", () => {
-  it("leads to what there is to agree to", async () => {
-    renderWithApi(<TermsAsked customerId="c1" name="Annas Bakery" />, panel([]));
-    expect(await screen.findByText(/agree to for Annas Bakery: Terms of service\./)).toBeVisible();
-    expect(screen.getByRole("link", { name: "Read" })).toHaveAttribute("href", "/panel/products");
   });
 });
 

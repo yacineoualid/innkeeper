@@ -58,7 +58,14 @@ const nothing: Record<Shown, string> = {
 };
 
 /** What customers have asked, for the staff (ADR-0054), or for the people of a reseller (ADR-0068). */
-export function Desk({ canAnswer }: { canAnswer: boolean }) {
+export function Desk({
+  canAnswer,
+  writeTo,
+}: {
+  canAnswer: boolean;
+  /** Somebody comes to write to this customer, about this project. */
+  writeTo?: { customerId: string; projectId: string };
+}) {
   const { resellerId, staff } = useSide();
   const resellers =
     (useInstallation().data?.features.includes(Feature.Resellers) ?? false) && staff;
@@ -67,7 +74,7 @@ export function Desk({ canAnswer }: { canAnswer: boolean }) {
   const [words, setWords] = useState("");
   const [text, setText] = useState("");
   const [page, setPage] = useState(0);
-  const [writes, setWrites] = useState(false);
+  const [writes, setWrites] = useState(!!writeTo && canAnswer);
   // Those that get the same answer, as they were when they were chosen. Undefined: nobody chooses.
   const [chosen, setChosen] = useState<Ticket[]>();
   const counts = useQuery(
@@ -89,7 +96,7 @@ export function Desk({ canAnswer }: { canAnswer: boolean }) {
   };
   return (
     <div className="flex flex-col gap-6">
-      {writes && <Write onCancel={() => setWrites(false)} />}
+      {writes && <Write to={writeTo} onCancel={() => setWrites(false)} />}
       <Card
         title="Tickets"
         description="Those whose site is down at this moment stand first, then whoever waits longest."
@@ -284,7 +291,13 @@ export function whoOf(t: Ticket): string {
 }
 
 /** Begins a ticket for a customer, such as after a call. */
-function Write({ onCancel }: { onCancel: () => void }) {
+function Write({
+  to,
+  onCancel,
+}: {
+  to?: { customerId: string; projectId: string };
+  onCancel: () => void;
+}) {
   const client = createClient(DeskService, useTransport());
   const queries = useQueryClient();
   const navigate = useNavigate();
@@ -295,9 +308,9 @@ function Write({ onCancel }: { onCancel: () => void }) {
   ).filter((c) => c.resellerId === "" || c.resellerId === resellerId);
   const accounts =
     useQuery(HostingService.method.listAccounts, { resellerId }).data?.accounts ?? [];
-  const [customerId, setCustomerId] = useState("");
-  const [projectId, setProjectId] = useState("");
-  const [topic, setTopic] = useState(TicketTopic.TROUBLE);
+  const [customerId, setCustomerId] = useState(to?.customerId ?? "");
+  const [projectId, setProjectId] = useState(to?.projectId ?? "");
+  const [topic, setTopic] = useState(to ? TicketTopic.OTHER : TicketTopic.TROUBLE);
   const [subject, setSubject] = useState("");
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);

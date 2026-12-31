@@ -331,6 +331,7 @@ MailboxService.readWholeEmail
 MailboxService.refuseSender
 MailboxService.takeInEmail
 MailboxService.trySupportMailbox
+MonitorService.forecastDisk
 MonitorService.getProjectMetrics
 MonitorService.getServerMetrics
 MonitorService.getSiteTraffic
@@ -352,6 +353,9 @@ NameServerService.getNameServers
 NameServerService.removeCopy
 NameServerService.setServerAddresses
 NameServerService.showCopyKey
+NeedService.bringNeedBack
+NeedService.listNeeds
+NeedService.putNeedAway
 NewsEditorService.deleteNews
 NewsEditorService.listWrittenNews
 NewsEditorService.saveNews

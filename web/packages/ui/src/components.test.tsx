@@ -10,7 +10,7 @@ import { Notice } from "./Feedback.tsx";
 import { Checkbox, ChoiceGroup, Field, SegmentedControl, Switch, TextArea } from "./Form.tsx";
 import { Meter } from "./Layout.tsx";
 import { Menu, MenuItem, MenuRadioGroup, MenuRadioItem } from "./Menu.tsx";
-import { Door, initials, NeedsYou } from "./Page.tsx";
+import { Door, initials, NeedsLater, NeedsYou, NothingNeeded } from "./Page.tsx";
 import { Sheet } from "./Sheet.tsx";
 
 describe("Button", () => {
@@ -178,8 +178,37 @@ describe("NeedsYou", () => {
     const list = within(screen.getByRole("region", { name: "Needs you" }));
     expect(list.getAllByRole("listitem")).toHaveLength(2);
     expect(list.getByRole("button", { name: "Pay" })).toBeInTheDocument();
-    rerender(<NeedsYou needs={[]} />);
+    rerender(<NeedsYou needs={[]} more={<a href="#all">More</a>} />);
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it("says where the others are", () => {
+    render(<NeedsYou needs={[{ id: "a", title: "A bill is late" }]} more="Five more" />);
+    expect(screen.getByRole("region", { name: "Needs you" })).toHaveTextContent("Five more");
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+});
+
+describe("NeedsLater", () => {
+  it("is a list, and nothing at all with nothing in it", () => {
+    const { container, rerender } = render(
+      <NeedsLater
+        label="Today"
+        needs={[{ id: "a", title: "A bill is late", when: "Since 08:31" }]}
+      />,
+    );
+    expect(screen.getByRole("list", { name: "Today" })).toHaveTextContent("Since 08:31");
+    rerender(<NeedsLater label="Today" needs={[]} />);
+    expect(container).toBeEmptyDOMElement();
+  });
+});
+
+describe("NothingNeeded", () => {
+  it("says so where the lamp would be", () => {
+    render(<NothingNeeded>All is well.</NothingNeeded>);
+    const here = screen.getByRole("region", { name: "Needs you" });
+    expect(here).toHaveTextContent("Nothing needs you");
+    expect(here).toHaveTextContent("All is well.");
   });
 });
 

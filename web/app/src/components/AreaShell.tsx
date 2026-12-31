@@ -3,7 +3,9 @@
 import type { User } from "@innkeeper/api";
 import { Link, useLocation } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import { MenuHere } from "../lib/menuHere.ts";
 import { type NavGroup, openEntry } from "../lib/nav.ts";
+import { useFreshNeeds, useNeeds, withWaits } from "../lib/needs.ts";
 import { useWide } from "../lib/wide.ts";
 import { CancelLink } from "./CancelLink.tsx";
 import { ControlPlaneStatus } from "./ControlPlaneStatus.tsx";
@@ -23,7 +25,7 @@ import { WithdrawLink } from "./WithdrawLink.tsx";
 export function AreaShell({
   area,
   home,
-  menu,
+  menu: entries,
   place,
   account,
   above,
@@ -45,6 +47,9 @@ export function AreaShell({
   children: ReactNode;
 }) {
   const wide = useWide();
+  const { data } = useNeeds();
+  useFreshNeeds();
+  const menu = withWaits(entries, data?.needs);
   const path = useLocation({ select: (l) => l.pathname });
   const { entry, tab } = openEntry(menu, path);
   const logo = (
@@ -65,7 +70,7 @@ export function AreaShell({
             <PageTabs entry={entry} open={tab.to} />
           </div>
         )}
-        {children}
+        <MenuHere value={entries}>{children}</MenuHere>
       </main>
       <footer className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-line pt-4">
         <ControlPlaneStatus brief={brief} />

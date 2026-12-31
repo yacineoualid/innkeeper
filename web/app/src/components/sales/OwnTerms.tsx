@@ -5,7 +5,6 @@ import { useQuery, useTransport } from "@connectrpc/connect-query";
 import { type TermsForCustomer, TermsService } from "@innkeeper/api";
 import { Button, Card, Notice } from "@innkeeper/ui";
 import { useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatDate, formatTime } from "../../lib/format.ts";
@@ -106,20 +105,5 @@ function Item({ terms: t, customerId }: { terms: TermsForCustomer; customerId: s
       )}
       {error && <Notice tone="danger">{error}</Notice>}
     </li>
-  );
-}
-
-/** Tells a customer's owner that there is something to agree to, on the panel's first page. */
-export function TermsAsked({ customerId, name }: { customerId: string; name?: string }) {
-  const { data } = useQuery(TermsService.method.listAgreements, { customerId });
-  const asked = data?.terms.filter((t) => t.asked) ?? [];
-  if (asked.length === 0) return null;
-  return (
-    <Notice tone="info">
-      Please read, and agree to{name && ` for ${name}`}: {asked.map((t) => t.name).join(", ")}.{" "}
-      <Link to="/panel/products" className="font-medium underline underline-offset-4">
-        Read
-      </Link>
-    </Notice>
   );
 }
