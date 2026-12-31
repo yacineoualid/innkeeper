@@ -11,8 +11,9 @@
 #       is noon, as nobody is written to at night
 #   mail.sh mail NAME UID ADDRESS SUBJECT TEXT...
 #       the relay got one email with SUBJECT to ADDRESS, and it has each TEXT;
-#       the relay's password is nowhere in the open. account.sh runs it, and
-#       NAME and UID are for account.sh only
+#       the relay's password is nowhere in the open. What happens in the same
+#       minute is in one email, whose subject then ends in "and 1 more". account.sh
+#       runs it, and NAME and UID are for account.sh only
 #
 # The browser test has the relay's host, port, user and password, too.
 set -euo pipefail
@@ -32,7 +33,7 @@ fail() {
 	failures=$((failures + 1))
 }
 usage() {
-	sed -n '7,17p' "$0" >&2
+	sed -n '7,18p' "$0" >&2
 	exit 2
 }
 
@@ -78,14 +79,16 @@ start_relay() {
 
 # check_mail ADDRESS SUBJECT TEXT...
 check_mail() {
-	local address=$1 subject=$2 found=() text f
+	local address=$1 subject=$2 found=() text f got
 	shift 2
 	# Problems are looked for every 30 seconds, and an email is a job.
 	for _ in $(seq 60); do
 		found=()
 		for f in "$state"/emails/*.txt; do
 			[[ -f $f ]] || continue
-			if grep -qxF "Subject: $subject" "$f" && grep -qxF "To: $address" "$f"; then found+=("$f"); fi
+			got=$(sed -n '/^$/q; s/^Subject: //p' "$f")
+			[[ $got == "$subject" || $got =~ ^(.*[^,]),?" and "[0-9]+" more"(" problems")?$ && ${BASH_REMATCH[1]} == "$subject" ]] || continue
+			if grep -qxF "To: $address" "$f"; then found+=("$f"); fi
 		done
 		((${#found[@]} == 0)) || break
 		sleep 1
