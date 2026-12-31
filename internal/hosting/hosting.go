@@ -161,6 +161,8 @@ type Service struct {
 	plans *plans.Service
 	// finds has a place for each domain whose records are looked for.
 	finds chan struct{}
+	// led is where the domains of new sites lead, as of some minutes ago.
+	led ledNames
 	// claims bounds how many domains a customer has looked up.
 	claims *auth.Limiter
 	// newFetch wakes who follows the mail that is fetched from other servers.

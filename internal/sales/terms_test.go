@@ -92,7 +92,16 @@ func TestTerms(t *testing.T) {
 	_, err = h.s.CreateTerms(h.ctx, &salesv1.CreateTermsRequest{Name: "terms OF service", Version: &salesv1.NewVersion{Body: "x"}})
 	h.code("the same name", err, connect.CodeAlreadyExists, "another text has this name")
 
+	asked := func() []string {
+		t.Helper()
+		names, err := h.s.Asked(t.Context(), customer)
+		h.ok("what is asked of them", err)
+		return names
+	}
 	first := mine(anna).GetAsked()
+	if a := asked(); len(a) != 1 || a[0] != "Terms of service" {
+		t.Errorf("they are asked to agree to %v", a)
+	}
 	text, err := h.s.ReadTermsVersion(anna, &salesv1.ReadTermsVersionRequest{VersionId: first.GetId()})
 	h.ok("read it", err)
 	if text.GetBody() != "# Terms\n\nBe kind." || text.GetName() != "Terms of service" || text.GetNumber() != 1 {
@@ -103,7 +112,7 @@ func TestTerms(t *testing.T) {
 		return err
 	}
 	h.ok("agree", agree(first))
-	if m := mine(anna); m.GetAsked() != nil || m.GetAgreement().GetNumber() != 1 || m.GetAgreement().GetBy() != "Anna" || m.GetAgreement().GetEmail() != "anna@example.com" {
+	if m := mine(anna); m.GetAsked() != nil || len(asked()) != 0 || m.GetAgreement().GetNumber() != 1 || m.GetAgreement().GetBy() != "Anna" || m.GetAgreement().GetEmail() != "anna@example.com" {
 		t.Errorf("after they agreed: %v", m)
 	}
 	if d := h.audited("sales.terms_agreed"); d["name"] != "Terms of service" || d["number"] != "1" || d["customer"] != "Annas Bakery" {

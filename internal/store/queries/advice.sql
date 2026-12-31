@@ -19,6 +19,7 @@ SELECT a.id, a.name, a.node_id, a.customer_id, a.nightly_backups, o.report
 FROM hosting_accounts a
 LEFT JOIN node_objects o ON o.node_id = a.node_id AND o.kind = 'account' AND o.object_id = a.id AND NOT o.deleted
 WHERE a.removed_at IS NULL AND (sqlc.narg('account_id')::uuid IS NULL OR a.id = sqlc.narg('account_id'))
+    AND (sqlc.narg('projects')::uuid[] IS NULL OR a.id = ANY (sqlc.narg('projects')::uuid[]))
 ORDER BY a.name;
 
 -- name: AdvicePHPSites :many

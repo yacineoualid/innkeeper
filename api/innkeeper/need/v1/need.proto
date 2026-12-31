@@ -57,12 +57,15 @@ enum NeedKind {
   NEED_KIND_DOMAIN = 10;
   NEED_KIND_MOVE = 11;
   NEED_KIND_SERVER = 12;
+  // The disk of a server.
   NEED_KIND_DISK = 13;
   // Holes, harmful files and the like.
   NEED_KIND_SECURITY = 14;
   NEED_KIND_UPDATE = 15;
   NEED_KIND_EMAIL = 16;
   NEED_KIND_TERMS = 17;
+  // What a project may have on the disk.
+  NEED_KIND_SPACE = 18;
 }
 
 // Need is something that waits for somebody.
@@ -90,7 +93,8 @@ message Need {
 }
 
 message ListNeedsRequest {
-  // About the customers of this reseller. Empty for the host's, or for what is one's own.
+  // About the customers of this reseller. Empty for the host's; for whoever is not on the staff, for what is
+  // their own: their projects, bills, domains and questions.
   string reseller_id = 1 [(innkeeper.options.v1.names) = NAMES_RESELLER];
 }
 

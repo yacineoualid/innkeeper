@@ -57,7 +57,7 @@ func (s *Service) resellers() []source {
 
 // alerts are what is wrong now (ADR-0029).
 func (s *Service) alerts(ctx context.Context, q *db.Queries, of *uuid.UUID) ([]need, error) {
-	rows, err := q.AlertsThatNeed(ctx, of)
+	rows, err := q.AlertsThatNeed(ctx, db.AlertsThatNeedParams{ResellerID: of})
 	if err != nil {
 		return nil, err
 	}
@@ -89,6 +89,10 @@ func (s *Service) alerts(ctx context.Context, q *db.Queries, of *uuid.UUID) ([]n
 			n.why = "Its projects need that."
 		case "disk":
 			n.id, n.kind, n.action, n.link = diskID(a.NodeID, a.Subject), needv1.NeedKind_NEED_KIND_DISK, whatHelps, diskPage(a.NodeID, a.Subject)
+		case "project":
+			if a.AccountID != nil {
+				n.id, n.kind = spaceID(*a.AccountID), needv1.NeedKind_NEED_KIND_SPACE
+			}
 		case "certificate":
 			n.kind, n.title, n.why = needv1.NeedKind_NEED_KIND_DOMAIN, "The certificate of "+a.Subject+" could not be renewed", sentence(a.Summary)
 			if a.SiteID != nil && a.AccountID != nil {

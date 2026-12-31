@@ -1069,6 +1069,9 @@ func (h siteHandler) CheckDomains(ctx context.Context, req *hostingv1.CheckDomai
 	return res, nil
 }
 
+// lookupFailed is what the problem of a domain begins with if the DNS did not say where it leads.
+const lookupFailed = "the lookup failed: "
+
 // checkDomain looks up a domain: it points here if it resolves to at least
 // one address and every address is one of the server's.
 func (h siteHandler) checkDomain(ctx context.Context, name string, want map[netip.Addr]bool) *hostingv1.DomainCheck {
@@ -1085,7 +1088,7 @@ func (h siteHandler) checkDomain(ctx context.Context, name string, want map[neti
 		if errors.As(err, &dnsErr) && dnsErr.IsNotFound {
 			c.Problem = "it has no A or AAAA record yet"
 		} else {
-			c.Problem = "the lookup failed: " + err.Error()
+			c.Problem = lookupFailed + err.Error()
 		}
 		return c
 	}
