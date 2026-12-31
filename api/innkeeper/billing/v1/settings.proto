@@ -59,6 +59,9 @@ message ReadBillingSettingsResponse {
   // What the seller's country asks of bills beyond what is on them. Unset for none that
   // Innkeeper knows of.
   CountryRule rule = 2;
+  // Which day it is where the seller is, at 00:00 UTC: a bill of now would have it. Elsewhere the
+  // month may be another one already, or still.
+  google.protobuf.Timestamp today = 3;
 }
 
 // CountryRule is what a host should know before the first bill.
