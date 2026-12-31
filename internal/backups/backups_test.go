@@ -26,6 +26,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/hosting"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
+	"github.com/yacineoualid/innkeeper/internal/lately/latelytest"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
 	"github.com/yacineoualid/innkeeper/internal/secrets"
 	"github.com/yacineoualid/innkeeper/internal/setup"
@@ -147,6 +148,7 @@ func newHarness(t *testing.T) (*harness, *server) {
 		t.Fatal(err)
 	}
 	h := &harness{t: t, st: storetest.New(t), keyring: keyring, now: time.Date(2026, 6, 10, 12, 0, 0, 0, paris), servers: map[uuid.UUID]*server{}}
+	latelytest.Watch(t, h.st)
 	log := slog.New(slog.DiscardHandler)
 	nodeSvc, err := nodes.New(bg, h.st, keyring, nodes.Config{AgentAddress: "localhost:8444"}, log)
 	if err != nil {

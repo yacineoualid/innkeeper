@@ -96,6 +96,8 @@ Owners, system administrators and auditors can open **Settings → Audit log**. 
 
 Each event holds a fingerprint of the one before it, so changing or deleting an event breaks the chain. **Check the log** reads the whole log and says whether it is intact, or where the chain first breaks. A break means someone changed the database directly; treat it as a security incident.
 
+Customers do not read the log. What concerns their projects, they read in plain words under [What happened lately](../adr/0078-what-happened-lately.md), for 90 days.
+
 ## If something goes wrong
 
 | Message | What to do |

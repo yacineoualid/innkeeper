@@ -24,6 +24,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
+	"github.com/yacineoualid/innkeeper/internal/lately/latelytest"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
 	"github.com/yacineoualid/innkeeper/internal/secrets"
 	"github.com/yacineoualid/innkeeper/internal/store"
@@ -71,6 +72,7 @@ type harness struct {
 func newHarness(t *testing.T) *harness {
 	t.Helper()
 	st := storetest.New(t)
+	latelytest.Watch(t, st)
 	kek := make([]byte, secrets.KeySize)
 	_, _ = rand.Read(kek)
 	keyring, err := secrets.NewKeyring(kek)

@@ -193,6 +193,8 @@ type AuditEvent struct {
 	PrevHash    []byte
 	Hash        []byte
 	SellerID    *uuid.UUID
+	ProjectID   *uuid.UUID
+	CustomerID  *uuid.UUID
 }
 
 type Backup struct {

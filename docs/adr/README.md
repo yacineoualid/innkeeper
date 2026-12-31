@@ -81,6 +81,7 @@ Each significant technical choice is recorded here as a short ADR, so the reason
 | [0075](0075-the-menu.md) | The menu: groups, tabs, and the project of a customer | Accepted |
 | [0076](0076-what-needs-you.md) | What needs you: one list for each person | Accepted |
 | [0077](0077-page-views.md) | Page views: how often somebody opened a page, and nothing about who | Accepted |
+| [0078](0078-what-happened-lately.md) | What happened lately: the audit log, in the customer's words | Accepted |
 
 ## Process
 

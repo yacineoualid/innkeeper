@@ -1,0 +1,100 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.lately.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+
+// LatelyService says what happened in a project, in plain words (ADR-0078). It is read from the audit log, and has
+// only what concerns the project's people. The log itself is the staff's.
+service LatelyService {
+  // ListLately returns what happened in the last 90 days, the newest first. What somebody did several times in a row
+  // is one entry. What happened among a customer's people, and when somebody looked at their panel, is for its owners
+  // alone.
+  rpc ListLately(ListLatelyRequest) returns (ListLatelyResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
+}
+
+// LatelyKind is what an entry is about.
+enum LatelyKind {
+  LATELY_KIND_UNSPECIFIED = 0;
+  // Sites, apps, databases, domains and backups.
+  LATELY_KIND_SITES = 1;
+  LATELY_KIND_EMAIL = 2;
+  // Files, and the ways in to them: SSH, SFTP, FTP and the terminal.
+  LATELY_KIND_FILES = 3;
+  // Who may do what here, the plan, and who looked.
+  LATELY_KIND_PEOPLE = 4;
+}
+
+// LatelyActor is whoever did something.
+enum LatelyActor {
+  // Nobody: what happened stands for itself.
+  LATELY_ACTOR_UNSPECIFIED = 0;
+  LATELY_ACTOR_YOU = 1;
+  // Somebody of the customer's, or who was.
+  LATELY_ACTOR_PERSON = 2;
+  // Whoever looks after the customer. The name is that of the house, and not of the person.
+  LATELY_ACTOR_HOST = 3;
+  // A program of the customer's that calls with a key.
+  LATELY_ACTOR_PROGRAM = 4;
+}
+
+// WayBack is how something can be undone.
+enum WayBack {
+  WAY_BACK_UNSPECIFIED = 0;
+  // The copy of WordPress from before its last change, if it is still there: the site's page says so.
+  WAY_BACK_WORDPRESS = 1;
+  // A site that was removed can come back.
+  WAY_BACK_SITE = 2;
+}
+
+message ListLatelyRequest {
+  string account_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
+  // Only of one kind; of all if not set.
+  LatelyKind kind = 2;
+  // What next was in the last answer, for what was before that.
+  string before = 3;
+  // Only what happened before this moment, such as when a site broke.
+  google.protobuf.Timestamp until = 4;
+  // 30 if not set, and 100 at most.
+  uint32 limit = 5;
+}
+
+message ListLatelyResponse {
+  repeated Happening happenings = 1;
+  // For before, to read on; empty if there is nothing more.
+  string next = 2;
+}
+
+// Happening is something that somebody did, once or several times in a row.
+message Happening {
+  string id = 1;
+  // The last time.
+  google.protobuf.Timestamp at = 2;
+  // The first time, if there were several.
+  google.protobuf.Timestamp since = 3;
+  LatelyActor actor = 4;
+  // Empty for the caller, and for nobody.
+  string name = 5;
+  // What they did, behind their name: "removed the site old-shop". A whole sentence without its full stop if it was
+  // nobody.
+  string what = 6;
+  // The same in fewer words, for a card.
+  string brief = 7;
+  // What else there is to say, as a sentence of its own without its full stop; often empty.
+  string more = 8;
+  LatelyKind kind = 9;
+  // The site that it is about, if it is about one that is still here.
+  string site_id = 10;
+  // The files that were changed, from the project's home on; 20 at most.
+  repeated string paths = 11;
+  WayBack way_back = 12;
+  // The site that can come back, and until when.
+  string gone_site_id = 13;
+  google.protobuf.Timestamp back_until = 14;
+}
