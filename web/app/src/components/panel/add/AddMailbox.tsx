@@ -375,8 +375,7 @@ function Hand({
   const toMail = (text: string) => (
     <Link
       to={projectPath}
-      params={sectionParams(projectId, "email")}
-      state={{ asked: { open: "mail", which: name } }}
+      params={{ ...sectionParams(projectId, "email"), item: name }}
       onClick={onClose}
       className="font-medium underline underline-offset-4"
     >

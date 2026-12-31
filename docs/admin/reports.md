@@ -92,5 +92,5 @@ Names and addresses of those who sent a report are deleted a year after your dec
 
 - **Not every report is true.** Some try to get a competitor off the net. That is why a person decides.
 - **From one network, 20 reports can come in at once**, then one every three minutes. Whoever has more reads your address for customers.
-- **An IP address** says only that it is your server. Look at which project sends much, under [monitoring](monitoring.md) and in the [mail queue](mail.md#what-became-of-a-message).
+- **An IP address** says only that it is your server. Look at which project sends much, under [monitoring](monitoring.md) and in the [mail queue](mail.md#the-queue).
 - **Larger hosts have to do more**, such as a yearly report with numbers. In the EU, that begins with 50 people or 10 million euros a year.

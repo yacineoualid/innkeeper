@@ -412,8 +412,7 @@ function ToDomain({
   return (
     <Link
       to={projectPath}
-      params={sectionParams(projectId, "domains")}
-      state={{ asked: { open: "domain", which: name } }}
+      params={{ ...sectionParams(projectId, "domains"), item: name }}
       onClick={onClose}
       className={look ?? "font-medium underline underline-offset-4"}
     >

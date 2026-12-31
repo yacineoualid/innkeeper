@@ -4,15 +4,7 @@ import { useLocation, useRouter, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 
 /** What a page opens for whoever chose it in "Find or do" (ADR-0080). */
-export type AskedFor =
-  | "customer"
-  | "bill"
-  | "site"
-  | "domain"
-  | "mail"
-  | "never"
-  | "question"
-  | "order";
+export type AskedFor = "customer" | "bill" | "site" | "mail" | "never" | "question" | "order";
 
 /**
  * It goes along with the way to the page, and is in no address: what somebody has typed is not for logs. The
@@ -21,9 +13,9 @@ export type AskedFor =
 export interface Asked {
   /** A form, or one thing of a list. */
   open?: AskedFor;
-  /** Which one: a domain, or a mailbox by its address. */
+  /** Which one, such as a domain. */
   which?: string;
-  /** What to do with it: for a domain with mail "new", "list" or "address", for a mailbox "passwords", for an order "take" or "move". */
+  /** What to do with it: for an order "take" or "move". */
   part?: string;
   /** What the form begins with. */
   fill?: string;

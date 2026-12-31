@@ -47,9 +47,6 @@ export function RecordTable({
             <th scope="col" className="px-3 py-2 text-start font-medium max-sm:hidden">
               Value
             </th>
-            <th scope="col" className="px-3 py-2 text-start font-medium max-sm:hidden">
-              TTL
-            </th>
             {actions && (
               <th scope="col" className="py-2 ps-3">
                 <span className="sr-only">Actions</span>
@@ -92,9 +89,9 @@ export function RecordTable({
                   )}
                 >
                   {shownData(r)}
-                </td>
-                <td className={cx("px-3 py-2 whitespace-nowrap text-fg-muted max-sm:hidden", gone)}>
-                  {ttlLabel(r.ttl)}
+                  <span className="block font-sans text-fg-muted">
+                    <abbr title="How long others remember it">TTL</abbr> {ttlLabel(r.ttl)}
+                  </span>
                 </td>
                 {actions && (
                   <td className="py-1.5 ps-3 text-end whitespace-nowrap">{actions(row)}</td>

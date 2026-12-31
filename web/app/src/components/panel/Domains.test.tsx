@@ -4,20 +4,33 @@ import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, createRouterTransport } from "@connectrpc/connect";
 import {
+  AgainService,
   CreateZoneResponseSchema,
   DnssecState,
+  DomainRenewal,
   FindRecordsResponseSchema,
   GetZoneResponseSchema,
   GetZoneVersionResponseSchema,
+  ListMailResponseSchema,
   ListZonesResponseSchema,
   ListZoneVersionsResponseSchema,
   LookAtZoneResponseSchema,
+  MailService,
+  type OwnDomainSchema,
+  OwnDomainService,
+  OwnDomainState,
+  Period,
   PutZoneBackResponseSchema,
   ReadZoneFileResponseSchema,
   RecordProblemsSchema,
   RemovedZoneSchema,
   RemoveZoneResponseSchema,
   SaveRecordsResponseSchema,
+  SetupService,
+  type SiteSchema,
+  SiteService,
+  type SubscriptionSchema,
+  SubscriptionService,
   WriteZoneFileResponseSchema,
   type Zone,
   ZoneSchema,
@@ -25,8 +38,11 @@ import {
   ZoneState,
   ZoneUse,
 } from "@innkeeper/api";
+import { useLocation } from "@tanstack/react-router";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { Permission } from "../../lib/session.ts";
+import { Feature } from "../../lib/setup.ts";
 import type { ZoneRecord } from "../../lib/zones.ts";
 import { StepUpProvider } from "../StepUp.tsx";
 import { expectAccessible, loadWindows, renderWithApi, signedIn } from "../test-utils.tsx";
@@ -57,7 +73,20 @@ const bakery = {
   lookedAt: timestampFromDate(new Date("2026-12-25T10:00:00Z")),
 };
 
+/** What is open stands in the address, as on the page of a project. */
+function Page({ canManage, customerId }: { canManage: boolean; customerId: string }) {
+  const item = useLocation({ select: (l) => l.pathname.split("/")[5] });
+  return <Domains projectId="p1" customerId={customerId} canManage={canManage} item={item} />;
+}
+
 interface World {
+  /** What the customer has registered here, and what it costs. */
+  own?: MessageInitShape<typeof OwnDomainSchema>[];
+  contracts?: MessageInitShape<typeof SubscriptionSchema>[];
+  hosted?: MessageInitShape<typeof SiteSchema>[];
+  mail?: MessageInitShape<typeof ListMailResponseSchema>;
+  /** Whether the host sells domains. */
+  sold?: boolean;
   zones?: MessageInitShape<typeof ZoneSchema>[];
   /** Those that somebody removed. */
   removed?: MessageInitShape<typeof RemovedZoneSchema>[];
@@ -74,7 +103,11 @@ interface World {
 
 function show(
   world: World = {},
-  { canManage = true, me }: { canManage?: boolean; me?: Parameters<typeof signedIn>[1] } = {},
+  {
+    canManage = true,
+    me,
+    item = "",
+  }: { canManage?: boolean; me?: Parameters<typeof signedIn>[1]; item?: string } = {},
 ) {
   const calls = {
     find: vi.fn(),
@@ -96,6 +129,23 @@ function show(
   };
   const transport = createRouterTransport(({ service }) => {
     signedIn(service, me);
+    if (world.own || world.sold) {
+      service(SetupService, { getInstallation: () => ({ features: [Feature.Commerce] }) });
+      service(OwnDomainService, {
+        listOwnDomains: () => ({ domains: world.own ?? [] }),
+        readOwnDomain: ({ id }) => ({
+          domain: world.own?.find((d) => d.id === id),
+          holder: { firstName: "Anna", lastName: "Berg", country: "DE" },
+          registrar: "Openprovider",
+        }),
+      });
+      service(SubscriptionService, {
+        listSubscriptions: () => ({ subscriptions: world.contracts ?? [] }),
+      });
+      service(AgainService, { listGoods: () => ({ domains: world.sold ?? false }) });
+    }
+    service(SiteService, { listSites: () => ({ sites: world.hosted ?? [] }) });
+    service(MailService, { listMail: () => create(ListMailResponseSchema, world.mail) });
     service(ZoneService, {
       listZones: () =>
         create(ListZonesResponseSchema, {
@@ -141,6 +191,9 @@ function show(
       listZoneVersions: () =>
         create(ListZoneVersionsResponseSchema, {
           versions: [
+            ...(versions.has(4)
+              ? [{ number: 4, by: "Olive", records: 2, removed: 1, createdAt: bakery.lookedAt }]
+              : []),
             { number: 3, by: "Olive", records: 3, added: 2, createdAt: bakery.lookedAt },
             { number: 2, by: "Anna", records: 1, removed: 4, of: 1, createdAt: bakery.lookedAt },
           ],
@@ -175,9 +228,10 @@ function show(
   });
   renderWithApi(
     <StepUpProvider>
-      <Domains projectId="p1" canManage={canManage} />
+      <Page canManage={canManage} customerId={me ? "c1" : ""} />
     </StepUpProvider>,
     transport,
+    `/panel/projects/p1/domains/${item}`,
   );
   return {
     ...calls,
@@ -202,14 +256,16 @@ async function rows(name: string): Promise<string[]> {
     .map((r) =>
       [
         r.querySelector("th > span")?.textContent,
-        ...[...r.querySelectorAll("td")].slice(0, 2).map((c) => c.textContent),
+        ...[...r.querySelectorAll("td")].slice(0, 2).map((c) => c.firstChild?.textContent),
       ].join(" "),
     );
 }
 
-async function open() {
-  fireEvent.click(await screen.findByRole("button", { name: "Open example.com" }));
-  await screen.findByRole("table", { name: "Records of example.com" });
+/** The page of a domain, with its records as other providers show them. */
+async function open(name = "example.com") {
+  fireEvent.click(await screen.findByRole("link", { name }));
+  fireEvent.click(await screen.findByRole("radio", { name: "As records" }));
+  await screen.findByRole("table", { name: `Records of ${name}` });
 }
 
 beforeAll(loadWindows);
@@ -217,7 +273,7 @@ beforeAll(loadWindows);
 describe("Domains", () => {
   it("says where the name servers are named, when there are none", async () => {
     show({ zones: [], nameServers: [] });
-    expect(await screen.findByText("There are no name servers yet")).toBeInTheDocument();
+    expect(await screen.findByText(/There are no name servers yet/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "settings" })).toHaveAttribute(
       "href",
       "/console/settings",
@@ -240,6 +296,7 @@ describe("Domains", () => {
     fireEvent.click(await screen.findByRole("button", { name: /We found 3 lines/ }));
     fireEvent.click(await screen.findByRole("link", { name: "Look through its records" }));
     expect(await screen.findByRole("heading", { name: "example.net" })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("radio", { name: "As records" }));
     expect(await rows("Records of example.net")).toEqual([
       "example.net A 192.0.2.10",
       "example.net MX 10 mail.example.org",
@@ -265,10 +322,10 @@ describe("Domains", () => {
     expect(
       screen.getByText(/registry says that this domain is signed elsewhere/),
     ).toBeInTheDocument();
-    expect(screen.getByText("Not used yet")).toBeInTheDocument();
+    expect(screen.getByText("Leads elsewhere")).toBeInTheDocument();
     await expectAccessible();
     click("Look again");
-    expect(await screen.findByText("This domain leads here")).toBeInTheDocument();
+    expect(await screen.findByText("Leads here")).toBeInTheDocument();
     expect(calls.look.mock.calls[0]?.[0].zoneId).toBe("z1");
     expect(screen.queryByLabelText("Name server 1")).not.toBeInTheDocument();
   });
@@ -279,7 +336,7 @@ describe("Domains", () => {
     [{ name: "example.com" }, true, false],
   ])("warns that .de wants two addresses: %j, one address %s", async (zone, oneAddress, warns) => {
     show({ zones: [{ ...bakery, ...zone }], oneAddress });
-    fireEvent.click(await screen.findByRole("button", { name: `Open ${zone.name}` }));
+    fireEvent.click(await screen.findByRole("link", { name: zone.name }));
     await screen.findByLabelText("Name server 1");
     expect(screen.queryAllByText(/registry of .de does not take/)).toHaveLength(warns ? 1 : 0);
   });
@@ -287,7 +344,7 @@ describe("Domains", () => {
   it("collects changes and saves them together", async () => {
     const calls = show();
     await open();
-    click("Add a record");
+    click("Add a line");
     const dialog = await screen.findByRole("dialog", { name: "Add a record" });
     fireEvent.click(within(dialog).getByRole("button", { name: "Add" }));
     expect(await within(dialog).findByText("This is needed.")).toBeInTheDocument();
@@ -375,7 +432,7 @@ describe("Domains", () => {
     });
     await open();
     click("Remove A example.com");
-    click("Add a record");
+    click("Add a line");
     type("IPv4 address", "nonsense");
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Add" }));
     click("Save");
@@ -411,7 +468,7 @@ describe("Domains", () => {
   it("puts a template's records among the changes", async () => {
     show();
     await open();
-    click("Templates");
+    click("Mail at Google or Microsoft…");
     fireEvent.click(await screen.findByRole("radio", { name: "This domain sends no mail" }));
     const list = (name: string) =>
       within(screen.getByRole("list", { name })).getAllByRole("listitem").length;
@@ -429,7 +486,7 @@ describe("Domains", () => {
   it("compares versions and brings one back", async () => {
     const calls = show();
     await open();
-    click("History");
+    fireEvent.click(await screen.findByRole("button", { name: "All 2 versions" }));
     fireEvent.click(await screen.findByRole("button", { name: "Compare version 2" }));
     expect(screen.getByText("Brought back version 1, 4 taken away, 1 record then.")).toBeVisible();
     const comes = await screen.findByRole("list", { name: "It has, and the newest does not" });
@@ -474,7 +531,7 @@ describe("Domains", () => {
     expect(await screen.findByText(/somebody else has it/i)).toBeInTheDocument();
     taken = false;
     click("Put example.com back");
-    await screen.findByRole("table", { name: "Records of example.com" });
+    expect(await screen.findByRole("heading", { level: 1, name: "example.com" })).toBeVisible();
     expect(calls.back).toHaveBeenLastCalledWith(expect.objectContaining({ zoneId: "old" }));
   });
 
@@ -498,8 +555,8 @@ describe("Domains", () => {
         },
       ],
     });
-    expect(await screen.findByText("DNSSEC")).toBeInTheDocument();
     await open();
+    expect(screen.getByText("Nobody can lead it elsewhere on the way")).toBeInTheDocument();
     expect(screen.getByText(/Turn that off first/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Remove…" })).toBeNull();
   });
@@ -507,12 +564,221 @@ describe("Domains", () => {
   it("shows readers the records, and no way to change them", async () => {
     show({}, { canManage: false });
     await open();
-    for (const name of [/Add a record/, /^Change/, /^Remove/, "Look again", "Templates"]) {
+    for (const name of [/Add a line/, /^Change/, /^Remove/, "Look again", /^Mail at/]) {
       expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
     }
-    click("History");
+    fireEvent.click(await screen.findByRole("button", { name: "All 2 versions" }));
     fireEvent.click(await screen.findByRole("button", { name: "Compare version 2" }));
     await screen.findByRole("list", { name: "It has, and the newest does not" });
     expect(screen.queryByRole("button", { name: /Bring version/ })).not.toBeInTheDocument();
+  });
+
+  it("says what is under a domain in words, and takes a line away from its form", async () => {
+    const calls = show(
+      {
+        sites: {
+          siteRecords: [{ record: record("shop", "A", "192.0.2.10"), site: "shop" }],
+          mailRecords: [record("webmail", "CNAME", "mail.host.example.")],
+          elsewhere: [{ name: "@", site: "main" }],
+        },
+      },
+      { item: "example.com" },
+    );
+    const lines = async (name: string) =>
+      within(await screen.findByRole("list", { name }))
+        .getAllByRole("listitem")
+        .map((l) => l.textContent);
+    expect(await lines("Websites")).toEqual(["shop.example.comleads toshop"]);
+    expect(await lines("Mail")).toEqual([
+      "Mail to @example.comleads tomail.example.orgChange",
+      "webmail.example.comleads toReading mail in the browser",
+    ]);
+    expect(await lines("Yours")).toEqual([
+      "example.comleads toAnother server, 192.0.2.10Change",
+      "www.example.comleads toThe same as example.comChange",
+    ]);
+    expect(screen.getByRole("button", { name: "Lead example.com here" })).toBeVisible();
+    await expectAccessible();
+    click("Change www.example.com");
+    fireEvent.click(await screen.findByRole("button", { name: "Take it away" }));
+    expect(await screen.findByText("One of them goes once you save.")).toBeVisible();
+    expect(await lines("Yours")).toHaveLength(1);
+    click("Save");
+    await waitFor(() => expect(calls.save).toHaveBeenCalled());
+    expect(calls.save.mock.calls[0]?.[0].records).toHaveLength(2);
+    expect(await screen.findByText("www.example.com taken away")).toBeVisible();
+  });
+
+  it("asks before somebody leaves what they have not saved", async () => {
+    const calls = show({}, { item: "example.com" });
+    fireEvent.click(await screen.findByRole("button", { name: "Change www.example.com" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Take it away" }));
+    const back = screen.getByRole("link", { name: "Domains" });
+    fireEvent.click(back);
+    const asks = within(await screen.findByRole("dialog", { name: "It is not saved yet" }));
+    await expectAccessible();
+    fireEvent.click(asks.getByRole("button", { name: "Stay here" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.getByText("1 change is not saved yet")).toBeVisible();
+    fireEvent.click(back);
+    fireEvent.click(await screen.findByRole("button", { name: "Go without it" }));
+    expect(await screen.findByRole("list", { name: "Domains" })).toBeVisible();
+    expect(calls.save).not.toHaveBeenCalled();
+  });
+
+  it("asks the registry again, also about one that leads here", async () => {
+    const calls = show({ zones: [{ ...bakery, use: ZoneUse.USED }] }, { item: "example.com" });
+    fireEvent.click(await screen.findByRole("button", { name: "Look again" }));
+    await waitFor(() => expect(calls.look).toHaveBeenCalledOnce());
+  });
+
+  it("says what was changed lately, and compares", async () => {
+    show({}, { item: "example.com" });
+    const lately = within(await screen.findByRole("list", { name: "Changed lately" }));
+    expect(await lately.findByText("Version 1 brought back")).toBeVisible();
+    fireEvent.click(lately.getByRole("button", { name: "Compare version 2" }));
+    expect(
+      await screen.findByRole("list", { name: "It has, and the newest does not" }),
+    ).toHaveTextContent("example.com A 192.0.2.9");
+  });
+});
+
+describe("the domains of a customer", () => {
+  const day = timestampFromDate(new Date("2027-03-14T12:00:00Z"));
+  const anna = (...permissions: string[]) => ({
+    customers: [{ customerId: "c1", name: "Annas", permissions }],
+  });
+  const owner = anna(Permission.BillingRead, Permission.BillingManage);
+  const tulips = {
+    id: "d1",
+    name: "tulips.example",
+    state: OwnDomainState.THERE,
+    leads: { projectId: "p1", projectName: "tulips" },
+    endsAt: day,
+    renewal: DomainRenewal.RENEWS,
+    locked: true,
+    lockable: true,
+    subscriptionId: "s1",
+  };
+  const shop = {
+    id: "s1",
+    name: "shop",
+    domains: [
+      { name: "tulips.example", primary: true, certificateNotAfter: day, zoneUsed: true },
+      { name: "www.tulips.example", redirectTo: "tulips.example", certificateNotAfter: day },
+    ],
+  };
+  const world: World = {
+    zones: [
+      { ...bakery, name: "tulips.example", use: ZoneUse.USED },
+      { ...bakery, id: "z2", name: "fair.example" },
+    ],
+    own: [
+      tulips,
+      { ...tulips, id: "d2", name: "other.example", leads: { projectId: "p2" } },
+      { ...tulips, id: "d3", name: "spare.example", leads: { nameServers: ["ns1.x.example"] } },
+    ],
+    contracts: [
+      {
+        id: "s1",
+        price: { amount: { units: 1490n, currency: "EUR" }, period: Period.YEAR },
+        pays: { gross: { units: 1490n, currency: "EUR" } },
+      },
+    ],
+    hosted: [
+      shop,
+      {
+        id: "s2",
+        name: "fair",
+        domains: [{ name: "fair.example", primary: true, zone: "fair.example" }],
+      },
+    ],
+    mail: {
+      domains: [{ id: "m1", name: "tulips.example" }],
+      mailboxes: [{ domainId: "m1" }, { domainId: "m1" }, { domainId: "m1" }],
+    },
+    sold: true,
+  };
+  const items = async () =>
+    [...(await screen.findByRole("list", { name: "Domains" })).children].map((l) => l.textContent);
+
+  it("are in one list, with all that is known of each", async () => {
+    show(world, { me: owner });
+    await screen.findAllByText(/for €14.90 a year/);
+    expect(await items()).toEqual([
+      "fair.exampleLeads elsewhereRegistered with another company.Fair, waiting",
+      "spare.exampleLeads elsewhereYours until March 14, 2027. It renews by itself, for €14.90 a year.",
+      "tulips.exampleLeads hereYours until March 14, 2027. It renews by itself, for €14.90 a year.ShopThree mailboxes",
+    ]);
+    expect(
+      screen.getByRole("heading", { name: "fair.example does not lead here yet" }),
+    ).toBeVisible();
+    expect(screen.getByRole("link", { name: "What to change" })).toHaveAttribute(
+      "href",
+      "/panel/projects/p1/domains/fair.example",
+    );
+    expect(screen.getByText(/^One more domain of yours leads to other projects\./)).toBeVisible();
+    await expectAccessible();
+  });
+
+  it("say nothing of what they cost to those who may not know", async () => {
+    show(world, { me: anna() });
+    expect((await items())[1]).toBe("tulips.exampleLeads hereShopThree mailboxes");
+    expect(screen.queryByText(/Yours until|Registered with/)).toBeNull();
+  });
+
+  it("have their registration on the same page, and open its parts at the side", async () => {
+    show(world, { me: owner, item: "tulips.example" });
+    const card = (
+      await screen.findByRole("heading", { name: "Yours until March 14, 2027" })
+    ).closest("section") as HTMLElement;
+    expect(
+      within(card)
+        .getAllByRole("definition")
+        .map((d) => d.textContent),
+    ).toEqual(["€14.90 a year", "Anna Berg", "Openprovider", "Locked"]);
+    expect(screen.getByText("Certificates for all its names")).toBeVisible();
+    expect(screen.getByRole("link", { name: "Its mail" })).toHaveAttribute(
+      "href",
+      "/panel/projects/p1/email/tulips.example",
+    );
+    await expectAccessible();
+    click("Move it away…");
+    const away = within(await screen.findByRole("dialog", { name: /^Moving it to another/ }));
+    expect(away.getByText("It is locked: nobody can move it away.")).toBeVisible();
+    expect(away.getByRole("button", { name: "Get the code…" })).toBeVisible();
+  });
+
+  it("that are elsewhere can move here, or lead here", async () => {
+    show(world, { me: owner, item: "fair.example" });
+    expect(await screen.findByRole("link", { name: "Move it here…" })).toHaveAttribute(
+      "href",
+      "/panel/order?customer=c1&what=domain",
+    );
+    expect(screen.getByLabelText("Name server 1")).toHaveValue("ns1.host.example");
+  });
+
+  it("without DNS here say what has them, and where to look for what to enter", async () => {
+    show(
+      {
+        ...world,
+        zones: [],
+        own: [],
+        hosted: [{ id: "s9", name: "old", domains: [{ name: "www.far.example", primary: true }] }],
+        mail: {},
+      },
+      { me: owner, item: "far.example" },
+    );
+    expect(await screen.findByRole("link", { name: "What to enter" })).toHaveAttribute(
+      "href",
+      "/panel/projects/p1/sites/old",
+    );
+    click("Bring its DNS here…");
+    expect(await screen.findByLabelText("Which one?")).toHaveValue("far.example");
+  });
+
+  it("that are gone are said to be gone", async () => {
+    show({}, { item: "gone.example" });
+    expect(await screen.findByText(/^There is no gone.example here/)).toBeVisible();
   });
 });

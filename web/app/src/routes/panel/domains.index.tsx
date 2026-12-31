@@ -14,10 +14,10 @@ function DomainsPage() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold">Domains</h1>
+        <h1 className="text-2xl font-semibold">Registered domains</h1>
         <p className="text-fg-muted">
-          Where each leads, whose it is, and until when. What is in the DNS of all your domains here
-          is on{" "}
+          All domains that you have through us, whichever project they lead to. The page of each has
+          the rest. The records of all of them are on{" "}
           <Link to="/panel/dns" className="underline underline-offset-4">
             a page of its own
           </Link>

@@ -48,6 +48,7 @@ import {
   withTax,
 } from "../house.ts";
 import { type Made, made } from "../transport.ts";
+import { owned } from "./domains.ts";
 
 const anna = customers[0] as CustomerOfHouse;
 
@@ -217,6 +218,20 @@ export function money(): Made[] {
               billedTo: dayIn(15),
               renews: true,
             },
+            // A year of each domain.
+            ...owned(c).map(({ name, days, cents }) => ({
+              id: `s-${name}`,
+              productName: name,
+              productDescription: "A domain, for a year.",
+              kind: ProductKind.DOMAIN,
+              price: { id: "y-example", period: Period.YEAR, amount: euro(cents) },
+              agreedAt: ago((365 - days) * day),
+              startedAt: ago((365 - days) * day),
+              tax: vat,
+              pays: withTax(cents),
+              billedTo: dayIn(days),
+              renews: true,
+            })),
           ],
         };
       },

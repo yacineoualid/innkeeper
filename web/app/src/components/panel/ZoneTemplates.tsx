@@ -12,7 +12,7 @@ import {
   templates,
 } from "../../lib/zones.ts";
 
-/** Records for a purpose, such as mail elsewhere: what comes, and what goes. */
+/** The records for mail elsewhere, or for none: what comes, and what goes. */
 export function ZoneTemplates({
   domain,
   rows,
@@ -38,8 +38,8 @@ export function ZoneTemplates({
     <Dialog
       open
       onOpenChange={(open) => !open && onClose()}
-      title="Templates"
-      description="Records for a purpose. They come to your changes, and nothing happens before you save."
+      title="Mail elsewhere, or none"
+      description="What it takes comes to your changes. Nothing happens before you save."
       footer={
         <>
           <DialogClose asChild>
@@ -53,7 +53,7 @@ export function ZoneTemplates({
     >
       <div className="flex flex-col gap-4">
         <ChoiceGroup
-          legend="Template"
+          legend="Where its mail is"
           name="template"
           choices={templates.map((t) => ({ value: t.id, label: t.label, hint: t.about }))}
           value={id}

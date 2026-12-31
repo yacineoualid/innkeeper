@@ -84,17 +84,16 @@ describe("what the server found", () => {
   it("opens one of a list on the page that has it", () => {
     const domain = { kind: FoundKind.DOMAIN, name: "x.example", projectId: "p1" };
     expect(entries({ ...domain, id: "z1" })[0]).toMatchObject({
-      to: "/panel/projects/p1/domains",
-      asked: { open: "domain", which: "x.example" },
+      to: "/panel/projects/p1/domains/x.example",
     });
     // Only its mail is here, or only its contract.
-    expect(entries(domain)[0]).toMatchObject({ to: "/panel/projects/p1/email" });
+    expect(entries(domain)[0]).toMatchObject({ to: "/panel/projects/p1/email/x.example" });
     const bought = { kind: FoundKind.DOMAIN, name: "x.example", domainId: "d1", customerId: "c1" };
     expect(said(bought, false)[2]).toBe("/panel/domains/c1/d1");
     expect(said(bought)[2]).toBe("/console/sales/domains");
     expect(
       entries({ kind: FoundKind.MAILBOX, id: "m1", name: "a@x.example", projectId: "p1" })[0],
-    ).toMatchObject({ asked: { open: "mail", which: "a@x.example", show: "a@x.example" } });
+    ).toMatchObject({ to: "/panel/projects/p1/email/a@x.example" });
   });
 
   it("lets those who look after servers do something about an address", () => {

@@ -191,7 +191,7 @@ export async function addSite(page: Page, site: NewSite) {
 
 /**
  * Adds a mailbox in the small window, and returns the password that is shown once: "" for one that is chosen here.
- * The page with a project's email is open, or that of one of its domains.
+ * The page with a project's email is open.
  */
 export async function addMailbox(
   page: Page,
@@ -263,7 +263,60 @@ export async function leadDomain(page: Page, domain: string) {
   });
   await window.getByRole("link", { name: "Look through its records" }).click();
   await expect(window).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: domain, exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: domain, exact: true, level: 1 })).toBeVisible();
+}
+
+/** Opens the page about a domain, from the list of the open project's domains. */
+export async function openDomain(page: Page, domain: string) {
+  await page
+    .getByRole("list", { name: "Domains", exact: true })
+    .getByRole("link", { name: domain, exact: true })
+    .click();
+  await expect(page.getByRole("heading", { name: domain, exact: true, level: 1 })).toBeVisible();
+}
+
+/** What is under the open domain, with its records as other providers show them. */
+export async function recordsOf(page: Page): Promise<Locator> {
+  const under = card(page, "What is under it");
+  await under.getByText("As records", { exact: true }).click();
+  await expect(under.getByRole("radio", { name: "As records" })).toBeChecked();
+  return under;
+}
+
+/** Opens the page about the mail of a domain. The page with the project's email is open. */
+export async function openMailOf(page: Page, domain: string) {
+  await page
+    .getByRole("link", { name: "All about it", exact: true })
+    .or(page.getByRole("link", { name: domain, exact: true }))
+    .first()
+    .click();
+  await expect(page.getByRole("heading", { name: domain, exact: true, level: 1 })).toBeVisible();
+}
+
+/** Opens a mailbox at the side of the list, from the page with the project's email. */
+export async function openMailbox(page: Page, address: string): Promise<Locator> {
+  await page
+    .getByRole("list", { name: /^Email under / })
+    .getByRole("link", { name: address, exact: true })
+    .click();
+  const side = page.getByRole("dialog", { name: address, exact: true });
+  await expect(side).toBeVisible();
+  return side;
+}
+
+/** Closes what is open at the side, or in a window. */
+export async function closeSide(page: Page) {
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+}
+
+/** Waits until the server has the domain whose page is open: its DNS, or its mail. */
+export async function serverHas(page: Page, domain: string, timeout: number) {
+  const head = page
+    .getByRole("heading", { name: domain, exact: true, level: 1 })
+    .locator("..")
+    .getByText(/^(Applying|Failed|Name server failed)$/);
+  await expect(head).toHaveCount(0, { timeout });
 }
 
 /** Waits until a site is made, on the page that shows it, and returns its address. */

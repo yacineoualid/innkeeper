@@ -263,7 +263,9 @@ A domain is a contract of its own, also if it was ordered with hosting. Each goe
 
 ## What your customers do with their domains
 
-As soon as they have one, their panel has a page **Domains**: with each domain, where it leads, until when it is registered, and what there is to do. Only a customer's owners can change something. For what could take a domain from somebody, they need a passkey that was used in the last ten minutes, and **all owners get an email** that says who did what, and when.
+It stands under **Domains** in their project, with all their others, and says until when it is theirs and what a year costs. [Its page](domains.md#the-page) has all about it: where it leads, whose it is, its records and its mail. One that leads to none of their projects stands in each of them. **All that you registered** lists every one, also those of other projects, and changes several at once. Without a project, *Registered domains* is in the menu.
+
+Only a customer's owners see until when a domain is registered and can change something about that: under **Whose it is…**, **Where it leads…** and **Move it away…**. For what could take a domain from somebody, they need a passkey that was used in the last ten minutes, and **all owners get an email** that says who did what, and when.
 
 You reach the same page from your own list, with **Holder and more**. What you change there stands in the [audit log](staff-and-roles.md) with your name, and the customer gets the same emails.
 

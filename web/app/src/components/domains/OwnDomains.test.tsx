@@ -232,7 +232,7 @@ describe("a domain", () => {
     expect(screen.getByText(/^Registered until January 4, 2028, with OpenSRS/)).toBeVisible();
     expect(screen.getByRole("link", { name: "bakery" })).toHaveAttribute(
       "href",
-      "/panel/projects/p1/domains",
+      "/panel/projects/p1/domains/tulips.com",
     );
     expect((await card("Whose it is")).getByText("Anna Müller")).toBeVisible();
     expect(screen.getByText("Germany")).toBeVisible();

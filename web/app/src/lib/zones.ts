@@ -424,11 +424,11 @@ export function describeZoneState(s: ZoneState): { label: string; tone: Tone } {
 }
 
 const uses: Record<ZoneUse, { label: string; tone: Tone }> = {
-  [ZoneUse.UNSPECIFIED]: { label: "Not checked yet", tone: "neutral" },
-  [ZoneUse.NOT_YET]: { label: "Not used yet", tone: "neutral" },
-  [ZoneUse.USED]: { label: "Used", tone: "success" },
-  [ZoneUse.PARTLY]: { label: "Used in part", tone: "warning" },
-  [ZoneUse.NO_LONGER]: { label: "Used no longer", tone: "warning" },
+  [ZoneUse.UNSPECIFIED]: { label: "Being looked at", tone: "neutral" },
+  [ZoneUse.NOT_YET]: { label: "Leads elsewhere", tone: "neutral" },
+  [ZoneUse.USED]: { label: "Leads here", tone: "success" },
+  [ZoneUse.PARTLY]: { label: "Leads here in part", tone: "warning" },
+  [ZoneUse.NO_LONGER]: { label: "Leads elsewhere again", tone: "warning" },
 };
 
 /** Whether the domain leads here. */

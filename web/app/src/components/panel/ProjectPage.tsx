@@ -82,6 +82,8 @@ export function ProjectPage({
     current === "lately" ||
     current === "use" ||
     current === "new-site" ||
+    current === "email" ||
+    current === "domains" ||
     (current === "sites" && (!staff || !!item));
   const Title = ownHead ? "p" : "h1";
   return (
@@ -175,8 +177,9 @@ function Sections({
             id={s.id}
             project={project}
             canManage={canManage}
-            item={s.id === "new-site" ? wish.current : item}
-            part={part}
+            // What is out of sight has nothing open.
+            item={s.id === "new-site" ? wish.current : s.id === current ? item : undefined}
+            part={s.id === current ? part : undefined}
           />
         </Suspense>
       </div>
@@ -214,9 +217,9 @@ function Section({
     case "new-site":
       return <AddSite project={project} canManage={canManage} wish={item} />;
     case "domains":
-      return <Domains {...props} />;
+      return <Domains {...props} customerId={project.customerId} item={item} />;
     case "email":
-      return <Email {...props} />;
+      return <Email {...props} item={item} />;
     case "apps":
       return <AppsSection project={project} canManage={canManage} />;
     case "databases":

@@ -7,6 +7,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { onChange } from "./changes.ts";
+import { inWords } from "./format.ts";
 import { type NavGroup, openEntry } from "./nav.ts";
 import { useCurrentUser } from "./session.ts";
 import { useSide } from "./side.tsx";
@@ -88,16 +89,11 @@ export function withWaits(groups: NavGroup[], needs: OpenNeed[] | undefined): Na
   }));
 }
 
-const words = "No One Two Three Four Five Six Seven Eight Nine Ten Eleven Twelve".split(" ");
-
 /** How many things wait in a project. */
 export const waitingIn = (needs: OpenNeed[] | undefined, projectId: string) =>
   waiting(needs)
     .filter((n) => `${linkOf(n.link).to}/`.startsWith(`/panel/projects/${projectId}/`))
     .reduce((sum, n) => sum + n.count, 0);
-
-/** A number as people write it in a sentence. */
-export const inWords = (n: number) => words[n] ?? String(n);
 
 /** How it is, in one sentence, such as "Eight things wait, two of them now." */
 export function summary(needs: OpenNeed[]): string {

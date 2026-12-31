@@ -22,7 +22,7 @@ const tasks: Record<string, [Visitor, (page: Page) => Promise<unknown>]> = {
     "anna",
     async (page) => {
       await link(page, "Add a site").click();
-      await page.getByLabel("Its name, before your domain").fill("events");
+      await page.getByRole("textbox", { name: "Its name" }).fill("events");
       await button(page, "Put it online").click();
       await expect(page.getByRole("heading", { name: "Events is being made" })).toBeVisible();
     },

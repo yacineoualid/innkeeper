@@ -99,7 +99,7 @@ What becomes of it:
 
 If your server takes [no mail](mail.md), the list says so, and all of it stays where it is, with its DNS records.
 
-**What arrives at the old server after you made the archive** is fetched from there. In the project, under **Email**, choose [**Fetch mail**](mail.md#mail-from-another-server) beside each mailbox, and enter its old password, before the DNS changes or after that. Each mailbox becomes what the old one is by then, as long as nobody has used it here.
+**What arrives at the old server after you made the archive** is fetched from there. In the project, under **Email**, open each mailbox, choose [**Bring its mail from another provider**](mail.md#mail-from-another-server), and enter its old password, before the DNS changes or after that. Each mailbox becomes what the old one is by then, as long as nobody has used it here.
 
 The settings of mail programs change only if they have the name of the old server. `mail.example.com` goes on working once the DNS leads here.
 

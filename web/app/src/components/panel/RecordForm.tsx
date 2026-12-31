@@ -10,12 +10,15 @@ export function RecordForm({
   domain,
   record,
   onDone,
+  onRemove,
   onClose,
 }: {
   domain: string;
   /** The record to change; undefined for a new one. */
   record?: ZoneRecord;
   onDone: (r: ZoneRecord) => void;
+  /** Takes the record away, for whoever opened it from where there is no other button for that. */
+  onRemove?: () => void;
   onClose: () => void;
 }) {
   const formId = useId();
@@ -47,6 +50,11 @@ export function RecordForm({
       title={record ? "Change a record" : "Add a record"}
       footer={
         <>
+          {onRemove && (
+            <Button className="me-auto" onClick={onRemove}>
+              Take it away
+            </Button>
+          )}
           <DialogClose asChild>
             <Button>Cancel</Button>
           </DialogClose>

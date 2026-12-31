@@ -26,12 +26,13 @@ export function formatMoney(cents: number, locale?: string): string {
   return new Intl.NumberFormat(locale, { style: "currency", currency: "EUR" }).format(cents / 100);
 }
 
+/** Text with a capital first letter. */
+export const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
 /** Text as a sentence: a capital first letter and a full stop at the end. */
 export function sentence(text: string): string {
-  const s = text.trim();
-  if (s === "") return s;
-  const capital = s.charAt(0).toUpperCase() + s.slice(1);
-  return /[.!?]$/.test(capital) ? capital : `${capital}.`;
+  const s = capital(text.trim());
+  return s === "" || /[.!?]$/.test(s) ? s : `${s}.`;
 }
 
 const browsers: [RegExp, string][] = [
@@ -57,3 +58,8 @@ export function describeUserAgent(ua: string): string {
   if (browser && system) return `${browser} on ${system}`;
   return browser ?? system ?? (ua ? "Unknown browser" : "Unknown device");
 }
+
+const words = "No One Two Three Four Five Six Seven Eight Nine Ten Eleven Twelve".split(" ");
+
+/** A number as people write it in a sentence. */
+export const inWords = (n: number) => words[n] ?? n.toLocaleString("en");

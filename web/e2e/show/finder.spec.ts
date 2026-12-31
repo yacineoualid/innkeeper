@@ -76,11 +76,15 @@ test("what was opened lately is there again, until somebody signs out", async ({
   await type(page, "orders");
   await expect(chosen(page)).toContainText("orders@");
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("heading", { name: "orders@annas-tulips.example" })).toBeFocused();
+  const mailbox = page.getByRole("dialog", { name: "orders@annas-tulips.example" });
+  await expect(mailbox.locator(":focus")).toBeVisible();
   await page.keyboard.press("Control+k");
   const lately = page.getByRole("group", { name: "You opened lately" });
   await expect(lately.getByRole("option")).toHaveText(/^orders@annas-tulips\.example/);
   await page.keyboard.press("Escape");
+  await expect(field(page)).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(mailbox).toBeHidden();
   await page.getByRole("button", { name: /^Account:/ }).click();
   await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect.poll(() => page.evaluate(() => localStorage.getItem("innkeeper.opened"))).toBeNull();
