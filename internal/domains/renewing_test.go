@@ -363,10 +363,19 @@ func TestNoMoneyToRenew(t *testing.T) {
 	h.opensrs.World.Set(func(w *registrartest.World) { w.SetBalance(5_00) })
 	h.ok(h.s.CheckRegistrars(t.Context()))
 	a.until(30*aDay + time.Hour)
-	if len(h.staff) != 0 {
-		t.Errorf("too early, the staff read %q", h.staff)
+	low := func() []Low {
+		t.Helper()
+		l, err := h.s.LowMoney(t.Context())
+		h.ok(err)
+		return l
+	}
+	if len(h.staff) != 0 || len(low()) != 0 {
+		t.Errorf("too early, the staff read %q, and %v", h.staff, low())
 	}
 	a.until(30 * aDay)
+	if l := low(); len(l) != 1 || l[0].Registrar != "OpenSRS" || l[0].Domains != 1 || l[0].There.Units() != 5_00 || l[0].Costs.Units() != 10_52 || !l[0].First.Equal(h.now.Add(30*aDay)) {
+		t.Errorf("there is too little at %+v", l)
+	}
 	h.hears("Put money into your account at OpenSRS", "for 10.52 USD", "There are 5.00 USD")
 	for _, r := range h.registrars() {
 		if n := map[domainv1.RegistrarKind]uint32{domainv1.RegistrarKind_REGISTRAR_KIND_OPENSRS: 1}[r.GetKind()]; r.GetRenews() != n || r.GetRenewsFor().GetUnits() != int64(n)*10_52 {
@@ -390,6 +399,9 @@ func TestNoMoneyToRenew(t *testing.T) {
 	h.tend()
 	if n := h.number(`SELECT count(*) FROM registrars WHERE low_told_at IS NOT NULL`); n != 0 {
 		t.Error("they would not hear of the next time")
+	}
+	if l := low(); len(l) != 0 {
+		t.Errorf("there is still too little at %+v", l)
 	}
 }
 

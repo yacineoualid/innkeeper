@@ -149,6 +149,65 @@ func (q *Queries) CancellationsThatNeed(ctx context.Context, resellerID *uuid.UU
 	return i, err
 }
 
+const cardsThatNeed = `-- name: CardsThatNeed :many
+SELECT c.id, c.customer_id::uuid AS customer_id, c.customer_name, c.brand, c.last4, c.next_on::date AS next_on FROM (
+    SELECT w.id, w.customer_id, o.name AS customer_name, w.brand, w.last4, w.ends_year, w.ends_month, least(
+        (SELECT min(i.due_on) FROM invoices i WHERE i.customer_id = w.customer_id AND i.seller_id = v.seller_id AND i.kind <> 'credit_note' AND i.number IS NOT NULL AND i.due_on >= $1::date
+            AND COALESCE((SELECT sum(e.amount) FROM ledger_entries e WHERE e.invoice_id = i.id), 0) > 0),
+        (SELECT min(b.billed_to) FROM subscriptions b JOIN products p ON p.id = b.product_id AND p.seller_id = v.seller_id
+            WHERE b.customer_id = w.customer_id AND b.ended_at IS NULL AND b.billed_to >= $1 AND (b.ends_on IS NULL OR b.ends_on > b.billed_to))) AS next_on
+    FROM ways_to_pay w JOIN payment_services v ON v.id = w.service_id AND v.disconnected_at IS NULL JOIN sellers s ON s.id = v.seller_id JOIN organizations o ON o.id = w.customer_id
+    WHERE w.removed_at IS NULL AND w.ends_year > 0 AND w.ends_month > 0
+        AND CASE WHEN $2::uuid IS NULL THEN s.reseller_id IS NOT DISTINCT FROM $3::uuid ELSE w.customer_id = $2 END
+) c
+WHERE c.next_on - $1::date <= 35 AND c.next_on >= (make_date(c.ends_year, c.ends_month, 1) + interval '1 month')::date
+ORDER BY c.next_on, c.customer_name, c.id
+`
+
+type CardsThatNeedParams struct {
+	Today      time.Time
+	CustomerID *uuid.UUID
+	ResellerID *uuid.UUID
+}
+
+type CardsThatNeedRow struct {
+	ID           uuid.UUID
+	CustomerID   uuid.UUID
+	CustomerName string
+	Brand        string
+	Last4        string
+	NextOn       time.Time
+}
+
+// Cards that customers keep, and that run out before the next bill of the coming weeks: before one that is
+// open is due, or before what they have comes again. A card is good until the last day of its month.
+func (q *Queries) CardsThatNeed(ctx context.Context, arg CardsThatNeedParams) ([]CardsThatNeedRow, error) {
+	rows, err := q.db.Query(ctx, cardsThatNeed, arg.Today, arg.CustomerID, arg.ResellerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CardsThatNeedRow{}
+	for rows.Next() {
+		var i CardsThatNeedRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.CustomerID,
+			&i.CustomerName,
+			&i.Brand,
+			&i.Last4,
+			&i.NextOn,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const disputesThatNeed = `-- name: DisputesThatNeed :many
 SELECT d.dispute_id, d.amount, d.currency, d.answer_by, d.opened_at, COALESCE(o.name, '')::text AS customer_name
 FROM gateway_disputes d JOIN payment_attempts p ON p.id = d.attempt_id JOIN invoices i ON i.id = p.invoice_id JOIN sellers s ON s.id = i.seller_id

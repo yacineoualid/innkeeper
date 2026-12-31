@@ -686,6 +686,7 @@ func newServices(ctx context.Context, o options, st *store.Store, book *brands.B
 		SiteChanged: func(ctx context.Context, tx pgx.Tx, site uuid.UUID) error {
 			return runner.Publish(ctx, tx, jobs.Event{Type: hosting.EventSiteChanged, Subject: site.String()})
 		},
+		BackupsHere: backups.Beside,
 	}, log)
 	nodeSvc.OnMetrics(monitorSvc.Record)
 	firewallSvc := firewall.New(st, nodeSvc, firewall.Config{PanelPort: publicPort(o.listen), AgentPort: publicPort(o.agentListen)}, log)
@@ -724,7 +725,7 @@ func newServices(ctx context.Context, o options, st *store.Store, book *brands.B
 			return texts, err
 		},
 	}, log)
-	needSvc := needs.New(st, needs.Config{Advice: adviceSvc.Pressing, Backups: backupSvc.Unsafe}, log)
+	needSvc := needs.New(st, needs.Config{Advice: adviceSvc.Pressing, Backups: backupSvc.Unsafe, FillingUp: monitorSvc.FillingUp, LowMoney: domainSvc.LowMoney}, log)
 	inside := &core.Inside{}
 	atTicket := func(ctx context.Context, q *db.Queries, ticket uuid.UUID) (context.Context, error) {
 		id, err := q.BrandOfTicket(ctx, ticket)

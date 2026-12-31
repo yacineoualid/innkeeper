@@ -1286,6 +1286,23 @@ func (q *Queries) SetRestoreState(ctx context.Context, arg SetRestoreStateParams
 	return result.RowsAffected(), nil
 }
 
+const storedOfServer = `-- name: StoredOfServer :one
+SELECT COALESCE(sum(r.stored_bytes), 0)::bigint FROM backup_repositories r JOIN hosting_accounts a ON a.id = r.account_id WHERE a.node_id = $1 AND r.place_id = $2
+`
+
+type StoredOfServerParams struct {
+	NodeID  uuid.UUID
+	PlaceID uuid.UUID
+}
+
+// What the backups of a server's projects take in a place.
+func (q *Queries) StoredOfServer(ctx context.Context, arg StoredOfServerParams) (int64, error) {
+	row := q.db.QueryRow(ctx, storedOfServer, arg.NodeID, arg.PlaceID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const updateBackupPlaceKey = `-- name: UpdateBackupPlaceKey :one
 UPDATE backup_places
 SET region = $1, access_key_id = $2, secret_sealed = $3, tried_at = NULL, updated_at = $4

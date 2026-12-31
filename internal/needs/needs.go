@@ -23,6 +23,8 @@ import (
 	needv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/need/v1"
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/need/v1/needv1connect"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/domains"
+	"github.com/yacineoualid/innkeeper/internal/monitor"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -46,6 +48,10 @@ type Config struct {
 	// Advice is what presses about Innkeeper and its servers, and Backups the projects without a good one.
 	Advice  func(ctx context.Context) ([]*advicev1.Advice, error)
 	Backups func(ctx context.Context) ([]*backupv1.BackupProblem, error)
+	// FillingUp is what is full within two weeks if it goes on as it did, and LowMoney the registrars at
+	// which there is too little for what has to be renewed.
+	FillingUp func(ctx context.Context) ([]monitor.Filling, error)
+	LowMoney  func(ctx context.Context) ([]domains.Low, error)
 }
 
 // Service serves innkeeper.need.v1.NeedService.
@@ -155,7 +161,31 @@ func (s *Service) workOut(ctx context.Context, v viewer) ([]need, error) {
 		}
 		out = append(out, list...)
 	}
-	return out, nil
+	return once(out), nil
+}
+
+// once has each thing stand there once: a disk that is nearly full can fill up besides. What presses more
+// stays, and is told when it happens.
+func once(list []need) []need {
+	at := map[string]int{}
+	var out []need
+	for _, n := range list {
+		i, ok := at[n.id]
+		if !ok {
+			at[n.id] = len(out)
+			out = append(out, n)
+			continue
+		}
+		more, less := out[i], n
+		if n.urgency < more.urgency {
+			more, less = n, more
+		}
+		if more.until.IsZero() {
+			more.until = less.until
+		}
+		out[i] = more
+	}
+	return out
 }
 
 // ListNeeds returns what waits for whoever asks.

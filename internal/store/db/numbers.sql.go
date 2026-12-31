@@ -300,6 +300,60 @@ func (q *Queries) LatestServerSample(ctx context.Context, arg LatestServerSample
 	return i, err
 }
 
+const projectDiskDays = `-- name: ProjectDiskDays :many
+SELECT a.id, a.name, a.node_id, a.customer_id, COALESCE(o.name, '')::text AS customer_name, a.disk_bytes, m.at, m.disk_used::bigint AS disk_used
+FROM hosting_accounts a CROSS JOIN unnest($1::timestamptz[]) h(at)
+JOIN project_samples m ON m.account_id = a.id AND m.minutes = 60 AND m.at = h.at AND m.disk_used IS NOT NULL
+LEFT JOIN organizations o ON o.id = a.customer_id
+WHERE a.removed_at IS NULL AND ($2::uuid IS NULL OR a.node_id = $2) ORDER BY a.id, m.at
+`
+
+type ProjectDiskDaysParams struct {
+	Hours  []time.Time
+	NodeID *uuid.UUID
+}
+
+type ProjectDiskDaysRow struct {
+	ID           uuid.UUID
+	Name         string
+	NodeID       uuid.UUID
+	CustomerID   *uuid.UUID
+	CustomerName string
+	DiskBytes    int64
+	At           time.Time
+	DiskUsed     int64
+}
+
+// The same for the projects of one server, or of all if node_id is NULL.
+func (q *Queries) ProjectDiskDays(ctx context.Context, arg ProjectDiskDaysParams) ([]ProjectDiskDaysRow, error) {
+	rows, err := q.db.Query(ctx, projectDiskDays, arg.Hours, arg.NodeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ProjectDiskDaysRow{}
+	for rows.Next() {
+		var i ProjectDiskDaysRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.NodeID,
+			&i.CustomerID,
+			&i.CustomerName,
+			&i.DiskBytes,
+			&i.At,
+			&i.DiskUsed,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const projectPoints = `-- name: ProjectPoints :many
 SELECT date_bin(make_interval(secs => $1), at, 'epoch')::timestamptz AS step_at,
     (sum(cpu) / 1000.0 / sum(seconds))::float8 AS cpus,
@@ -434,6 +488,45 @@ ON CONFLICT (site_id, minutes, at) DO UPDATE SET
 func (q *Queries) RollUpSiteSamples(ctx context.Context, since time.Time) error {
 	_, err := q.db.Exec(ctx, rollUpSiteSamples, since)
 	return err
+}
+
+const serverDiskDays = `-- name: ServerDiskDays :many
+SELECT n.id AS node_id, n.name, m.at, m.disks FROM nodes n CROSS JOIN unnest($1::timestamptz[]) h(at)
+JOIN server_samples m ON m.node_id = n.id AND m.minutes = 60 AND m.at = h.at
+WHERE n.removed_at IS NULL ORDER BY n.id, m.at
+`
+
+type ServerDiskDaysRow struct {
+	NodeID uuid.UUID
+	Name   string
+	At     time.Time
+	Disks  []byte
+}
+
+// The disks of each server in some hours, such as this one of each of the last days.
+func (q *Queries) ServerDiskDays(ctx context.Context, hours []time.Time) ([]ServerDiskDaysRow, error) {
+	rows, err := q.db.Query(ctx, serverDiskDays, hours)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ServerDiskDaysRow{}
+	for rows.Next() {
+		var i ServerDiskDaysRow
+		if err := rows.Scan(
+			&i.NodeID,
+			&i.Name,
+			&i.At,
+			&i.Disks,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const serverPoints = `-- name: ServerPoints :many

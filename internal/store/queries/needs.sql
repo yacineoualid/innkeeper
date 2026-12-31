@@ -110,3 +110,19 @@ FROM (
 ) k
 WHERE k.what <> ''
 GROUP BY k.old_server_id, k.host, k.what ORDER BY 2, 3;
+
+-- name: CardsThatNeed :many
+-- Cards that customers keep, and that run out before the next bill of the coming weeks: before one that is
+-- open is due, or before what they have comes again. A card is good until the last day of its month.
+SELECT c.id, c.customer_id::uuid AS customer_id, c.customer_name, c.brand, c.last4, c.next_on::date AS next_on FROM (
+    SELECT w.id, w.customer_id, o.name AS customer_name, w.brand, w.last4, w.ends_year, w.ends_month, least(
+        (SELECT min(i.due_on) FROM invoices i WHERE i.customer_id = w.customer_id AND i.seller_id = v.seller_id AND i.kind <> 'credit_note' AND i.number IS NOT NULL AND i.due_on >= @today::date
+            AND COALESCE((SELECT sum(e.amount) FROM ledger_entries e WHERE e.invoice_id = i.id), 0) > 0),
+        (SELECT min(b.billed_to) FROM subscriptions b JOIN products p ON p.id = b.product_id AND p.seller_id = v.seller_id
+            WHERE b.customer_id = w.customer_id AND b.ended_at IS NULL AND b.billed_to >= @today AND (b.ends_on IS NULL OR b.ends_on > b.billed_to))) AS next_on
+    FROM ways_to_pay w JOIN payment_services v ON v.id = w.service_id AND v.disconnected_at IS NULL JOIN sellers s ON s.id = v.seller_id JOIN organizations o ON o.id = w.customer_id
+    WHERE w.removed_at IS NULL AND w.ends_year > 0 AND w.ends_month > 0
+        AND CASE WHEN sqlc.narg('customer_id')::uuid IS NULL THEN s.reseller_id IS NOT DISTINCT FROM sqlc.narg('reseller_id')::uuid ELSE w.customer_id = sqlc.narg('customer_id') END
+) c
+WHERE c.next_on - @today::date <= 35 AND c.next_on >= (make_date(c.ends_year, c.ends_month, 1) + interval '1 month')::date
+ORDER BY c.next_on, c.customer_name, c.id;

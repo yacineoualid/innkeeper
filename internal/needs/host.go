@@ -24,8 +24,9 @@ import (
 )
 
 const (
-	look    = "Look at it"
-	lookAll = "Look at them"
+	look      = "Look at it"
+	lookAll   = "Look at them"
+	whatHelps = "What helps"
 )
 
 // host is what the staff settle.
@@ -36,6 +37,9 @@ func (s *Service) host() []source {
 		source{auth.PermNodesManage, s.advice},
 		source{auth.PermNodesManage, s.moves},
 		source{auth.PermSalesManage, s.domains},
+		source{auth.PermNodesManage, s.disks},
+		source{auth.PermHostingManage, s.spaces},
+		source{auth.PermSalesManage, s.lowMoney},
 	)
 }
 
@@ -47,6 +51,7 @@ func (s *Service) resellers() []source {
 		{auth.PermSalesManage, s.orders},
 		{auth.PermSalesManage, s.payments},
 		{auth.PermBillingManage, s.bills},
+		{auth.PermBillingManage, s.cards},
 	}
 }
 
@@ -83,7 +88,7 @@ func (s *Service) alerts(ctx context.Context, q *db.Queries, of *uuid.UUID) ([]n
 		case "service":
 			n.why = "Its projects need that."
 		case "disk":
-			n.kind = needv1.NeedKind_NEED_KIND_DISK
+			n.id, n.kind, n.action, n.link = diskID(a.NodeID, a.Subject), needv1.NeedKind_NEED_KIND_DISK, whatHelps, diskPage(a.NodeID, a.Subject)
 		case "certificate":
 			n.kind, n.title, n.why = needv1.NeedKind_NEED_KIND_DOMAIN, "The certificate of "+a.Subject+" could not be renewed", sentence(a.Summary)
 			if a.SiteID != nil && a.AccountID != nil {

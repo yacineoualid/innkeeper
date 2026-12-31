@@ -68,6 +68,9 @@ type Config struct {
 	StatusURL func(ctx context.Context, q *db.Queries) (string, error)
 	// SiteChanged brings a site's settings to its server once tx commits.
 	SiteChanged func(ctx context.Context, tx pgx.Tx, site uuid.UUID) error
+	// BackupsHere is what the backups of a server's projects take on the disk that they back up; 0 if they go
+	// elsewhere.
+	BackupsHere func(ctx context.Context, q *db.Queries, node uuid.UUID) (int64, error)
 }
 
 // Post writes to people, as notices.Service does.
@@ -88,6 +91,8 @@ type Service struct {
 	started time.Time
 	// judged is when the rules were last looked at, in Unix time.
 	judged atomic.Int64
+	// filling is what fills up, as of some minutes ago.
+	filling forecasts
 }
 
 var _ monitorv1connect.MonitorServiceHandler = (*Service)(nil)

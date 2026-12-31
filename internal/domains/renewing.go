@@ -346,6 +346,8 @@ type need struct {
 	domains int
 	// sum is nil if nothing is known of what that costs.
 	sum *money.Amount
+	// first is when the first of them ends.
+	first time.Time
 }
 
 // needs adds up what has to be renewed within a month, by registrar.
@@ -357,6 +359,9 @@ func needs(all []db.ContractsOfDomainsRow, unpaid bool, now time.Time) (map[uuid
 		}
 		n := out[c.RegistrarID]
 		n.domains++
+		if n.first.IsZero() || c.EndsAt.Before(n.first) {
+			n.first = c.EndsAt
+		}
 		if c.CostCurrency != nil && c.CostRenew.Valid {
 			a, err := money.New(c.CostRenew.Int64, *c.CostCurrency)
 			if err == nil && n.sum != nil {
@@ -383,6 +388,42 @@ func (s *Service) renewsSoon(ctx context.Context, q *db.Queries) (map[uuid.UUID]
 		return nil, err
 	}
 	return needs(all, unpaid, s.now())
+}
+
+// Low is a registrar at which there is less money than what has to be renewed within a month costs.
+type Low struct {
+	ID        uuid.UUID
+	Registrar string
+	// There is what is in the account, and Costs what the domains cost, the first of which ends at First.
+	There, Costs money.Amount
+	Domains      int
+	First        time.Time
+}
+
+// LowMoney returns the registrars at which the money does not reach.
+func (s *Service) LowMoney(ctx context.Context) ([]Low, error) {
+	q := s.store.Queries()
+	registrars, err := registrarsOf(ctx, q)
+	if err != nil || len(registrars) == 0 {
+		return nil, err
+	}
+	need, err := s.renewsSoon(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	var out []Low
+	for _, r := range registrars {
+		n := need[r.ID]
+		if n.sum == nil || n.sum.Currency() != r.Currency || n.sum.Units() <= r.Balance {
+			continue
+		}
+		there, err := money.New(r.Balance, r.Currency)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, Low{ID: r.ID, Registrar: names[r.Kind], There: there, Costs: *n.sum, Domains: n.domains, First: n.first})
+	}
+	return out, nil
 }
 
 // checkMoney writes to the staff if the money at a registrar does not reach for what has to be renewed

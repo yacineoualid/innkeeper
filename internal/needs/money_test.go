@@ -35,7 +35,7 @@ func TestMoney(t *testing.T) {
 	rosa := h.person("rosa")
 	h.exec("INSERT INTO memberships (user_id, organization_id, role) VALUES ($1, $2, 'owner')", rosa, agency)
 	host, hers := h.seller("Nordlicht", nil), h.seller("Rosa", agency)
-	h.exec("UPDATE brands SET seller_id = $1 WHERE seller_id IS NULL OR id = '00000000-0000-4000-8000-000000000001'", host)
+	h.exec("UPDATE brands SET seller_id = $1", host)
 	h.order(host, "B-1", "Theo Marsh", 3)
 	h.order(hers, "B-2", "Ada Moss", 2)
 	kern := h.customer("Studio Kern", nil)
