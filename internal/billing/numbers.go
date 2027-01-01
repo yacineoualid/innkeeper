@@ -50,8 +50,8 @@ type tally struct {
 }
 
 type sold struct {
-	times uint32
-	six   int64
+	times, ending uint32
+	six           int64
 }
 
 type owing struct {
@@ -108,17 +108,19 @@ func (s *Service) numbers(ctx context.Context, q *db.Queries, seller db.Seller, 
 	for _, e := range have {
 		t, sub := all.in(e.currency), e.sub.Subscription
 		t.now[sub.CustomerID] += e.six
+		if t.products[sub.ProductID] == nil {
+			t.products[sub.ProductID] = &sold{}
+		}
+		p := t.products[sub.ProductID]
+		p.times++
+		p.six += e.six
 		if e.ends() {
 			t.ending += e.six
+			p.ending++
 		}
 		if e.sub.Unpaid {
 			t.unpaid += e.six
 		}
-		if t.products[sub.ProductID] == nil {
-			t.products[sub.ProductID] = &sold{}
-		}
-		t.products[sub.ProductID].times++
-		t.products[sub.ProductID].six += e.six
 	}
 	for _, r := range subs {
 		if r.Subscription.BilledTo == nil && period.Period(r.ProductPrice.Period).Months() > 0 {
@@ -390,7 +392,7 @@ func (t *tally) message(currency string, taken []db.IncomeMonth, since time.Time
 	}
 	for i, n := range parts(total, six) {
 		p := products[i]
-		out.Products = append(out.Products, &billingv1.ProductIncome{ProductId: p.String(), Name: names[p], Times: t.products[p].times, Monthly: units(n, currency)})
+		out.Products = append(out.Products, &billingv1.ProductIncome{ProductId: p.String(), Name: names[p], Times: t.products[p].times, Monthly: units(n, currency), Ending: t.products[p].ending})
 	}
 	for _, from := range lateness {
 		if o := t.owed[from]; o != nil {

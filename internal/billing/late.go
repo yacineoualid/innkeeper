@@ -93,8 +93,9 @@ type late struct {
 	step  unpaid.Step
 	on    time.Time
 	wait  billingv1.LateWait
-	// small says that it is about so small a sum that nothing is suspended for it.
-	small bool
+	// small says that it is about so small a sum that nothing is suspended for it, and then whether it is so
+	// once the time is over that the staff gave.
+	small, then bool
 	bought
 }
 
@@ -216,7 +217,8 @@ func (s *Service) lateBills(ctx context.Context, q *db.Queries, seller db.Seller
 			most = usualLeast
 		}
 		// All that is late counts together. A small part that is missing of a bill does not.
-		l.small = owed[account{l.CustomerID, l.Currency}] < most || l.Owed < l.Gross/10
+		late := owed[account{l.CustomerID, l.Currency}]
+		l.small, l.then = late < most || l.Owed < l.Gross/10, late+l.Owed < most || l.Owed < l.Gross/10
 		l.bill = unpaid.Bill{
 			Due: l.DueOn, More: l.MoreUntil, First: l.FirstOn, Second: l.SecondOn, Last: l.LastOn, Told: l.ToldOn,
 			Suspends: l.any() && !l.small, On: l.SuspendOn, Said: l.SaidOn,
@@ -605,6 +607,27 @@ func dayMessage(t *time.Time) *timestamppb.Timestamp {
 	return timestamppb.New(*t)
 }
 
+// ahead is all that comes of it from today on if nobody pays.
+func (l late) ahead(today time.Time) []unpaid.Day {
+	bill, suspended := l.bill, l.SuspendedOn
+	switch {
+	case l.EndedOn != nil:
+		return nil
+	case l.wait == billingv1.LateWait_LATE_WAIT_MORE_TIME:
+		// Nothing of it counts any more, and it begins anew after that day.
+		bill.Suspends, suspended = l.any() && !l.then, nil
+	case l.quiet():
+		return nil
+	}
+	return l.rules.Ahead(bill, suspended, l.EndSaidOn, today)
+}
+
+// lateSteps are the steps for those who read of them.
+var lateSteps = map[unpaid.Step]billingv1.LateStep{
+	unpaid.First: billingv1.LateStep_LATE_STEP_FIRST_LETTER, unpaid.Second: billingv1.LateStep_LATE_STEP_SECOND_LETTER, unpaid.Last: billingv1.LateStep_LATE_STEP_LAST_LETTER,
+	unpaid.Suspend: billingv1.LateStep_LATE_STEP_SUSPENDED, unpaid.EndsLetter: billingv1.LateStep_LATE_STEP_ENDS_LETTER, unpaid.End: billingv1.LateStep_LATE_STEP_ENDED,
+}
+
 // message is a late bill for the staff.
 func (l late) message(set settings, tried map[uuid.UUID]db.TriesOfRow, today time.Time) *billingv1.LateBill {
 	out := &billingv1.LateBill{
@@ -624,15 +647,10 @@ func (l late) message(set settings, tried map[uuid.UUID]db.TriesOfRow, today tim
 	}
 	out.Reseller = l.reseller != nil
 	out.Small, out.SuspendedOn, out.EndedOn = l.small, dayMessage(l.SuspendedOn), dayMessage(l.EndedOn)
-	next := letterSteps[letterNames[l.step]]
-	switch l.step {
-	case unpaid.Suspend:
-		next = billingv1.LateStep_LATE_STEP_SUSPENDED
-	case unpaid.EndsLetter:
-		next = billingv1.LateStep_LATE_STEP_ENDS_LETTER
-	case unpaid.End:
-		next = billingv1.LateStep_LATE_STEP_ENDED
+	for _, a := range l.ahead(today) {
+		out.Ahead = append(out.Ahead, &billingv1.LateAhead{Step: lateSteps[a.Step], On: timestamppb.New(a.On)})
 	}
+	next := lateSteps[l.step]
 	if day, ok := l.stops(today); ok {
 		out.SuspendOn = timestamppb.New(day)
 	}

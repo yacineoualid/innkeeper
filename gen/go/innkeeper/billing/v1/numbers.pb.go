@@ -637,8 +637,10 @@ type ProductIncome struct {
 	// As the host calls it.
 	Name string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	// How often customers have it.
-	Times         uint32    `protobuf:"varint,3,opt,name=times,proto3" json:"times,omitempty"`
-	Monthly       *v1.Money `protobuf:"bytes,4,opt,name=monthly,proto3" json:"monthly,omitempty"`
+	Times   uint32    `protobuf:"varint,3,opt,name=times,proto3" json:"times,omitempty"`
+	Monthly *v1.Money `protobuf:"bytes,4,opt,name=monthly,proto3" json:"monthly,omitempty"`
+	// How many of these end on a day that is known.
+	Ending        uint32 `protobuf:"varint,5,opt,name=ending,proto3" json:"ending,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -699,6 +701,13 @@ func (x *ProductIncome) GetMonthly() *v1.Money {
 		return x.Monthly
 	}
 	return nil
+}
+
+func (x *ProductIncome) GetEnding() uint32 {
+	if x != nil {
+		return x.Ending
+	}
+	return 0
 }
 
 // OwedByAge is what is owed for bills that are as late as each other.
@@ -954,13 +963,14 @@ const file_innkeeper_billing_v1_numbers_proto_rawDesc = "" +
 	"IncomeLost\x122\n" +
 	"\x03way\x18\x01 \x01(\x0e2 .innkeeper.billing.v1.LeavingWayR\x03way\x12\x1c\n" +
 	"\tcustomers\x18\x02 \x01(\rR\tcustomers\x123\n" +
-	"\amonthly\x18\x03 \x01(\v2\x19.innkeeper.sales.v1.MoneyR\amonthly\"\x8d\x01\n" +
+	"\amonthly\x18\x03 \x01(\v2\x19.innkeeper.sales.v1.MoneyR\amonthly\"\xa5\x01\n" +
 	"\rProductIncome\x12\x1d\n" +
 	"\n" +
 	"product_id\x18\x01 \x01(\tR\tproductId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
 	"\x05times\x18\x03 \x01(\rR\x05times\x123\n" +
-	"\amonthly\x18\x04 \x01(\v2\x19.innkeeper.sales.v1.MoneyR\amonthly\"\x8b\x01\n" +
+	"\amonthly\x18\x04 \x01(\v2\x19.innkeeper.sales.v1.MoneyR\amonthly\x12\x16\n" +
+	"\x06ending\x18\x05 \x01(\rR\x06ending\"\x8b\x01\n" +
 	"\tOwedByAge\x12\x1b\n" +
 	"\tlate_from\x18\x01 \x01(\rR\blateFrom\x12\x14\n" +
 	"\x05bills\x18\x02 \x01(\rR\x05bills\x12\x1c\n" +

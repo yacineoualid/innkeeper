@@ -140,6 +140,11 @@ func TestNumbers(t *testing.T) {
 	h.ok("say why", err)
 	c = h.euros()
 	h.same2("of which ends", cents(c.GetEnding()), "10.00")
+	var brings []string
+	for _, p := range c.GetProducts() {
+		brings = append(brings, fmt.Sprintf("%s %d of %d end, %s", p.GetName(), p.GetEnding(), p.GetTimes(), cents(p.GetMonthly())))
+	}
+	h.same2("what each brings", strings.Join(brings, ", "), "Small 1 of 2 end, 19.00, Large 0 of 1 end, 16.67")
 	h.nights("2027-03-03")
 	h.same2("on Anna's last day", income(h.euros()), "2027-01: 26.67 from 2\n2027-02: 35.67 from 3, new 9.00 (1), before 2\n2027-03: 35.67 from 3, before 3")
 	h.nights("2027-03-04")

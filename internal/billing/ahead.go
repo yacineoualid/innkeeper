@@ -152,52 +152,13 @@ func (l late) toldCustomer(set settings, tried map[uuid.UUID]db.TriesOfRow, toda
 	if !goes || l.quiet() || l.EndedOn != nil {
 		return out
 	}
-	stops, ok := l.standsStill(today)
-	if ok {
-		out.StopsOn = timestamppb.New(stops)
-	}
-	if l.SuspendedOn != nil {
-		stops, ok = *l.SuspendedOn, true
-	}
-	if ends, will := l.endsOn(stops, today); ok && will {
-		out.EndsOn = timestamppb.New(ends)
+	for _, a := range l.ahead(today) {
+		switch a.Step {
+		case unpaid.Suspend:
+			out.StopsOn = timestamppb.New(a.On)
+		case unpaid.End:
+			out.EndsOn = timestamppb.New(a.On)
+		}
 	}
 	return out
-}
-
-// standsStill is the day on which what a bill is for is suspended: the one that the letters said, or the one that the
-// next letter will say if nobody pays until then. False for never.
-func (l late) standsStill(today time.Time) (time.Time, bool) {
-	if l.SuspendedOn != nil {
-		return time.Time{}, false
-	}
-	if day, ok := l.stops(today); ok {
-		return day, true
-	}
-	if l.step != unpaid.First && l.step != unpaid.Second && l.step != unpaid.Last {
-		return time.Time{}, false
-	}
-	letter := l.on
-	if letter.Before(today) {
-		letter = today
-	}
-	return l.rules.Says(l.bill, letter)
-}
-
-// endsOn is the day on which it ends, once it was suspended on a day. False for never.
-func (l late) endsOn(suspended, today time.Time) (time.Time, bool) {
-	if l.rules.End == 0 {
-		return time.Time{}, false
-	}
-	step, on, ok := l.rules.Ending(suspended, l.EndSaidOn, nil)
-	if !ok {
-		return time.Time{}, false
-	}
-	if step == unpaid.EndsLetter {
-		if on.Before(today) {
-			on = today
-		}
-		on = l.rules.EndsOn(suspended, on)
-	}
-	return on, true
 }

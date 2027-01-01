@@ -3,8 +3,10 @@
 package unpaid
 
 import (
+	"fmt"
 	"math/rand/v2"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -191,6 +193,102 @@ func TestNobodyIsSurprised(t *testing.T) {
 	}
 	if suspended < 1000 {
 		t.Errorf("only %d were suspended", suspended)
+	}
+}
+
+func days(all []Day) string {
+	out := make([]string, len(all))
+	for i, d := range all {
+		out[i] = fmt.Sprintf("%d %s", d.Step, d.On.Format("01-02"))
+	}
+	return strings.Join(out, ", ")
+}
+
+func TestAhead(t *testing.T) {
+	rules := Rules{From: on("2027-01-01"), First: 3, Suspend: 14, End: 45}
+	b := Bill{Due: on("2027-03-01"), Suspends: true}
+	is := func(what, got, want string) {
+		t.Helper()
+		if got != want {
+			t.Errorf("%s: %s, want %s", what, got, want)
+		}
+	}
+	is("nothing yet", days(rules.Ahead(b, nil, nil, on("2027-03-02"))), "1 03-04, 2 03-11, 3 03-17, 4 03-18, 5 04-25, 6 05-03")
+	// Nothing could be sent for two weeks: all of it comes later, and not at once.
+	is("much too late", days(rules.Ahead(b, nil, nil, on("2027-03-15"))), "1 03-15, 2 03-22, 3 03-28, 4 03-29, 5 05-06, 6 05-13")
+	is("it stands still", days(rules.Ahead(b, at("2027-03-18"), nil, on("2027-03-20"))), "5 04-25, 6 05-03")
+	is("they read of the end", days(rules.Ahead(b, at("2027-03-18"), at("2027-04-25"), on("2027-04-26"))), "6 05-03")
+	b.More = at("2027-04-01")
+	is("more time", days(rules.Ahead(b, nil, nil, on("2027-03-02"))), "1 04-04, 2 04-12, 3 04-18, 4 04-19, 5 05-27, 6 06-03")
+	b.Suspends, b.More = false, nil
+	is("a small sum", days(rules.Ahead(b, nil, nil, on("2027-03-02"))), "1 03-04, 2 03-11, 3 03-18")
+	rules.End = 0
+	b.Suspends = true
+	is("it never ends", days(rules.Ahead(b, nil, nil, on("2027-03-02"))), "1 03-04, 2 03-11, 3 03-17, 4 03-18")
+}
+
+// TestAheadIsWhatComes has many bills go through all of it, day by day, and compares that with what was said
+// at the beginning and on a day in between.
+func TestAheadIsWhatComes(t *testing.T) {
+	rnd := rand.New(rand.NewPCG(9, 84))
+	for range 2000 {
+		rules := Rules{From: on("2027-01-01"), First: 1 + rnd.IntN(20), Suspend: 7 * rnd.IntN(8), End: 14 * rnd.IntN(6)}
+		b := Bill{Due: add(on("2026-11-01"), rnd.IntN(400)), Suspends: rnd.IntN(4) > 0}
+		if rnd.IntN(4) == 0 {
+			b.More = at(add(b.Due, rnd.IntN(60)).Format(time.DateOnly))
+		}
+		var suspended, said *time.Time
+		start := add(b.Due, 1)
+		told, later := rules.Ahead(b, nil, nil, start), []Day(nil)
+		look := add(start, rnd.IntN(100))
+		var came []Day
+		for day := start; day.Before(add(start, 500)); day = add(day, 1) {
+			if day.Equal(look) {
+				later = append(slices.Clone(came), rules.Ahead(b, suspended, said, day)...)
+			}
+			step, when := rules.Next(b)
+			if suspended != nil {
+				var more bool
+				if step, when, more = rules.Ending(*suspended, said, b.Told); !more {
+					break
+				}
+			}
+			if step == None {
+				break
+			}
+			if when.After(day) {
+				continue
+			}
+			sent := day
+			came = append(came, Day{step, sent})
+			if step == End {
+				break
+			}
+			if step == Suspend {
+				suspended = &sent
+				continue
+			}
+			b.Told = &sent
+			if says, ok := rules.Says(b, day); ok && step != EndsLetter {
+				b.On = &says
+				if b.Said == nil {
+					b.Said = &sent
+				}
+			}
+			switch step {
+			case First:
+				b.First = &sent
+			case Second:
+				b.Second = &sent
+			case Last:
+				b.Last = &sent
+			default:
+				said = &sent
+			}
+		}
+		if days(came) != days(told) || later != nil && days(came) != days(later) {
+			t.Fatalf("with %v, %v came, %v was said at first and %v on %s", rules, days(came), days(told), days(later), look.Format(time.DateOnly))
+		}
 	}
 }
 

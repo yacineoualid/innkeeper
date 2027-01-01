@@ -135,6 +135,8 @@ message ProductIncome {
   // How often customers have it.
   uint32 times = 3;
   innkeeper.sales.v1.Money monthly = 4;
+  // How many of these end on a day that is known.
+  uint32 ending = 5;
 }
 
 // OwedByAge is what is owed for bills that are as late as each other.

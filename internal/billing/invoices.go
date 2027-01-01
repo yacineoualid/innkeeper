@@ -635,6 +635,32 @@ func (s *Service) ListAllInvoices(ctx context.Context, req *billingv1.ListAllInv
 	return out, nil
 }
 
+// CountInvoices implements the InvoiceService.
+func (s *Service) CountInvoices(ctx context.Context, _ *billingv1.CountInvoicesRequest) (*billingv1.CountInvoicesResponse, error) {
+	q := s.store.Queries()
+	out := &billingv1.CountInvoicesResponse{}
+	err := form.Open(ctx, q)
+	var seller uuid.UUID
+	if err == nil {
+		seller, err = sellers.AskedID(ctx, q)
+	}
+	var rows []db.CountInvoicesRow
+	if err == nil {
+		rows, err = q.CountInvoices(ctx, db.CountInvoicesParams{SellerID: seller, Now: s.now()})
+	}
+	if err != nil {
+		return nil, s.fail(ctx, "count the bills", err)
+	}
+	for _, r := range rows {
+		out.All, out.Drafts = out.All+uint32(r.All), out.Drafts+uint32(r.Drafts)       //nolint:gosec // bills of one firm
+		out.Open, out.Overdue = out.Open+uint32(r.Open), out.Overdue+uint32(r.Overdue) //nolint:gosec // and these
+		if r.Owed != 0 {
+			out.Owed = append(out.Owed, &billingv1.OwedSum{Owed: units(r.Owed, r.Currency), Overdue: units(r.Late, r.Currency)})
+		}
+	}
+	return out, nil
+}
+
 // ReadInvoice implements the InvoiceService.
 func (s *Service) ReadInvoice(ctx context.Context, req *billingv1.ReadInvoiceRequest) (*billingv1.ReadInvoiceResponse, error) {
 	customer, id, err := ids(req.GetCustomerId(), req.GetInvoiceId(), errNoInvoice)

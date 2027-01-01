@@ -14382,10 +14382,30 @@
      }
     }
    },
+   "LateAhead": {
+    "type": "object",
+    "description": "LateAhead is something that is to come.",
+    "properties": {
+     "on": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "step": {
+      "$ref": "#/components/schemas/LateStep"
+     }
+    }
+   },
    "LateBill": {
     "type": "object",
     "description": "LateBill is a bill that is not paid in time.",
     "properties": {
+     "ahead": {
+      "type": "array",
+      "description": "All that comes if nobody pays it, one after the other, as it looks today: the next step first. Empty while somebody has to decide something first, such as their bank, and if nothing more comes by itself. If the staff gave more time, it is what comes after that.",
+      "items": {
+       "$ref": "#/components/schemas/LateAhead"
+      }
+     },
      "customerId": {
       "type": "string"
      },
@@ -16653,6 +16673,12 @@
    "ProductIncome": {
     "type": "object",
     "properties": {
+     "ending": {
+      "type": "integer",
+      "format": "int64",
+      "description": "How many of these end on a day that is known.",
+      "minimum": 0
+     },
      "monthly": {
       "$ref": "#/components/schemas/Money"
      },
