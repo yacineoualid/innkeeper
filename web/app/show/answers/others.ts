@@ -180,6 +180,7 @@ export const others = (): Made[] => [
       color,
       light: {
         primary: color,
+        primaryHover: "#154B8E",
         onPrimary: "#FFFFFF",
         primaryText: color,
         primarySoft: "#E4EEFC",
@@ -187,6 +188,7 @@ export const others = (): Made[] => [
       },
       dark: {
         primary: "#6EA4E8",
+        primaryHover: "#8DB8EE",
         onPrimary: "#0B1B2E",
         primaryText: "#8DB8EE",
         primarySoft: "#16304F",
