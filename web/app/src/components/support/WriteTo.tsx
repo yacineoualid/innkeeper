@@ -10,6 +10,7 @@ import { type FormEvent, useId, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { useSide } from "../../lib/side.tsx";
 import { topicLabels, topics } from "../../lib/support.ts";
+import { useListAgain } from "./again.ts";
 
 /** Begins a ticket for a customer, such as after a call. */
 export function WriteTo({
@@ -22,6 +23,7 @@ export function WriteTo({
   const id = useId();
   const client = createClient(DeskService, useTransport());
   const queries = useQueryClient();
+  const listAgain = useListAgain();
   const navigate = useNavigate();
   const { resellerId } = useSide();
   // To those of a reseller, the reseller writes.
@@ -48,6 +50,7 @@ export function WriteTo({
     try {
       const { id } = await client.writeTicket({ customerId, projectId, topic, subject, text });
       await queries.invalidateQueries({ refetchType: "none" });
+      await listAgain();
       await navigate({ to: "/console/support/$ticketId", params: { ticketId: id } });
     } catch (e) {
       setError(errorMessage(e));
