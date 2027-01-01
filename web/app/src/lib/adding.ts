@@ -5,11 +5,10 @@ import type {
   CatalogApp,
   Domain,
   LookAtNameResponse,
-  ProjectLimit,
   Site,
   Zone,
 } from "@innkeeper/api";
-import { InstallationState, LimitKind, SiteKind } from "@innkeeper/api";
+import { InstallationState, SiteKind } from "@innkeeper/api";
 import type { Step } from "@innkeeper/ui";
 import { suggestUserName } from "./catalogue.ts";
 import { sentence } from "./format.ts";
@@ -170,29 +169,6 @@ export function saysOfAddress(
     tone: "so",
     text: "It leads nowhere yet. When the site is there, we tell you what to enter where you have it.",
   };
-}
-
-/** How many sites a plan has room for, if it counts them, and how many are there. */
-export function siteRoom(limits: ProjectLimit[] | undefined) {
-  const l = limits?.find((x) => x.kind === LimitKind.SITES);
-  if (l?.most === undefined) return undefined;
-  const used = Number(l.used ?? 0n);
-  return { most: Number(l.most), used, full: used >= Number(l.most) };
-}
-
-const numbers = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
-export const inWords = (n: number) => numbers[n] ?? String(n);
-
-/** "Your plan has room for five sites, and all five are there." */
-export function fullText(room: { most: number; used: number }): string {
-  if (room.most === 0) return "Your plan has no room for websites.";
-  if (room.most === 1) return "Your plan has room for one site, and that is there.";
-  if (room.used > room.most) {
-    return `Your plan has room for ${inWords(room.most)} sites, and ${inWords(room.used)} are there.`;
-  }
-  return room.most === 2
-    ? "Your plan has room for two sites, and both are there."
-    : `Your plan has room for ${inWords(room.most)} sites, and all ${inWords(room.most)} are there.`;
 }
 
 /** Whether a name gets its record without anybody: its DNS is here, in use, and has no other one for it. */

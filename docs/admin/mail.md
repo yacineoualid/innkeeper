@@ -18,7 +18,7 @@ If another mail server runs on the machine, Innkeeper changes nothing and says s
 
 **The mailboxes first, then the records.** Until the domain's mail comes here, nothing changes for anybody: mail goes to where it is now, also what is sent from this server.
 
-1. In the project, open **Email**, choose **Add a domain**, and enter what comes after the `@`.
+1. In the project, open **Email** and choose [**Add a mailbox**](#mailboxes). The domain gets its mail here with the first one. If it is to have only addresses that lead to others, choose **Add a domain**.
 2. **Add all mailboxes** that people use at the old provider, or [many from a list](#many-from-a-list), and the addresses that lead to others. What has neither is refused once the mail comes here.
 3. **Fetch the old mail** into each of them, [as below](#mail-from-another-server), and let it go on each hour.
 4. **Let the mail come here.**
@@ -50,6 +50,17 @@ If the mail of a customer's domain came to this server already before they added
 Where the domain's DNS is here, Innkeeper keeps them by itself, and lists them under **Domains** as *Added for mail*. A record of your own always comes first.
 
 ## Mailboxes
+
+**Add a mailbox** asks for its name and its domain. It is on the page **Email**, on the page of each site, and in [Find or do](find-or-do.md): type `mailbox lea`. The size and the password are worked out, and stand under **More**.
+
+Then all is there that whoever gets it needs:
+
+- **The password.** One sees it only now. Later, each phone and each program can get one of its own.
+- **A code for the camera of an iPhone**, once the domain's page with the settings can be reached. It opens that page with the address filled in, and the phone sets up all but the password. The password is not in the code.
+- What other phones, mail programs and the browser need.
+- **Copy all of it, to hand it on**: a text with all of that, and with the password. Send it in a way that nobody else reads.
+
+If the domain's mail still arrives elsewhere, or nobody can write to it yet, the window says so, with the way to what is left to do.
 
 Each has a size, 1 GiB unless you choose another. All of a project's mail counts towards its [disk space](disk-limits.md), too. A mailbox that is full refuses new mail, and whoever wrote is told. Some more things to know:
 

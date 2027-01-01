@@ -40,6 +40,7 @@ import { addressOf } from "./glance.ts";
 import type { NavGroup } from "./nav.ts";
 import { siteParts } from "./projects.ts";
 import { Permission, type PermissionName } from "./session.ts";
+import type { Adding } from "./windows.ts";
 
 /** Something that people do here. It leads to where one does it, and that asks as always. */
 interface Doing {
@@ -49,6 +50,8 @@ interface Doing {
   hint?: string;
   words?: string;
   asked?: Asked;
+  /** Or the small window that it opens, in place of leading there. */
+  add?: Adding;
 }
 
 const doing = (d: Doing | false | undefined): Entry[] =>
@@ -63,6 +66,7 @@ const doing = (d: Doing | false | undefined): Entry[] =>
           words: d.words,
           to: d.to,
           asked: d.asked,
+          add: d.add,
         },
       ]
     : [];
@@ -253,7 +257,7 @@ export function projectDoings(
       to: at("email"),
       hint: mail,
       words: "email address new create account",
-      asked: mail ? { open: "mail", which: mail, part: "new", show: "New mailbox" } : newMail,
+      add: { what: "mailbox", projectId },
     },
     {
       label: "Forward an address to somebody",
@@ -299,14 +303,14 @@ export function projectDoings(
       icon: Globe,
       to: at("domains"),
       words: "dns new create zone",
-      asked: { open: "domain", show: "New domain" },
+      add: { what: "domain", projectId },
     },
     {
       label: "Add a database",
       icon: Database,
       to: at("databases"),
       words: "mysql mariadb postgresql new create user",
-      asked: { show: "New database" },
+      add: { what: "database", projectId },
     },
     { label: "Upload files", icon: Upload, to: at("files"), words: "ftp file manager send" },
     {

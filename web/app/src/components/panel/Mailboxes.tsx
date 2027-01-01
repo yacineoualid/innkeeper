@@ -9,11 +9,13 @@ import { type FormEvent, useState } from "react";
 import type { Asked } from "../../lib/asked.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
-import { byFullness, mailPorts, nameOf, passwordUse, sizeFrom, sizeText } from "../../lib/mail.ts";
+import { byFullness, mailPorts, passwordUse, sizeFrom, sizeText } from "../../lib/mail.ts";
 import { formatBytes } from "../../lib/nodes.ts";
 import { StepUpCancelled } from "../../lib/stepup.ts";
 import { openInNewTab } from "../../lib/tabs.ts";
+import type { Adding } from "../../lib/windows.ts";
 import { useStepUp } from "../StepUp.tsx";
+import { AddWindow } from "./add/AddWindow.tsx";
 import { CopyField } from "./CopyField.tsx";
 import { FetchLine, MailboxFetch } from "./MailboxFetch.tsx";
 import { MailboxFilter } from "./MailboxFilter.tsx";
@@ -31,7 +33,6 @@ export function Mailboxes({
   asked,
   mailboxes,
   addresses,
-  usual,
   looksForSpam,
   mayOpen,
   canManage,
@@ -39,13 +40,11 @@ export function Mailboxes({
   onPassword,
 }: {
   domain: MailDomain;
-  /** What somebody came for: a new one, several from a list, or something about one of them. */
+  /** What somebody came for: several from a list, or something about one of them. */
   asked?: Asked;
   mailboxes: Mailbox[];
   /** Those that lead to others: one with the name of a mailbox sends copies on. */
   addresses: MailAddress[];
-  /** The size of a new one, in bytes. */
-  usual: bigint;
   /** Whether the server looks for spam. */
   looksForSpam: boolean;
   /** Whether they can be opened in webmail without their passwords. */
@@ -54,25 +53,21 @@ export function Mailboxes({
   onChange: () => Promise<unknown>;
   onPassword: (made: NewPassword | undefined) => void;
 }) {
-  const [adding, setAdding] = useState<"one" | "list" | undefined>(
-    !canManage
-      ? undefined
-      : asked?.part === "new"
-        ? "one"
-        : asked?.part === "list"
-          ? "list"
-          : undefined,
-  );
+  const [listing, setListing] = useState(canManage && asked?.part === "list");
+  const [adding, setAdding] = useState<Adding>();
   return (
     <Card
       title="Mailboxes"
       description="Each has an address of its own, and passwords of its own: one for each phone or program."
       actions={
         canManage &&
-        !adding && (
+        !listing && (
           <div className="flex flex-wrap gap-2">
-            <Button onClick={() => setAdding("list")}>Add from a list</Button>
-            <Button variant="primary" onClick={() => setAdding("one")}>
+            <Button onClick={() => setListing(true)}>Add from a list</Button>
+            <Button
+              variant="primary"
+              onClick={() => setAdding({ what: "mailbox", projectId: d.projectId, domain: d.name })}
+            >
               <Plus aria-hidden size={16} />
               Add a mailbox
             </Button>
@@ -81,23 +76,11 @@ export function Mailboxes({
       }
     >
       <div className="flex flex-col gap-4">
-        {adding === "list" && (
-          <MailboxList domain={d} onChange={onChange} onClose={() => setAdding(undefined)} />
+        <AddWindow add={adding} onClose={() => setAdding(undefined)} />
+        {listing && (
+          <MailboxList domain={d} onChange={onChange} onClose={() => setListing(false)} />
         )}
-        {adding === "one" && (
-          <NewMailbox
-            domain={d}
-            called={asked?.fill}
-            usual={usual}
-            onCancel={() => setAdding(undefined)}
-            onCreated={async (made) => {
-              onPassword(made);
-              await onChange();
-              setAdding(undefined);
-            }}
-          />
-        )}
-        {mailboxes.length === 0 && !adding && (
+        {mailboxes.length === 0 && !listing && (
           <p className="text-fg-muted">There are no mailboxes under {d.name} yet.</p>
         )}
         {mailboxes.length > 0 && (
@@ -169,118 +152,6 @@ function PasswordFields({
         />
       )}
     </>
-  );
-}
-
-function NewMailbox({
-  domain: d,
-  called = "",
-  usual,
-  onCancel,
-  onCreated,
-}: {
-  domain: MailDomain;
-  /** The name with which the form begins. */
-  called?: string;
-  usual: bigint;
-  onCancel: () => void;
-  onCreated: (made: NewPassword | undefined) => Promise<void>;
-}) {
-  const transport = useTransport();
-  const [name, setName] = useState(called);
-  const [size, setSize] = useState(sizeText(usual));
-  const [passwordName, setPasswordName] = useState("");
-  const [own, setOwn] = useState(false);
-  const [password, setPassword] = useState("");
-  const [problems, setProblems] = useState<{ name?: string; size?: string }>({});
-  const [error, setError] = useState<string>();
-  const [busy, setBusy] = useState(false);
-
-  async function create(e: FormEvent) {
-    e.preventDefault();
-    // Whoever types the whole address means the same.
-    const typed = name.trim().toLowerCase();
-    const short = typed.endsWith(`@${d.name}`) ? nameOf(typed) : typed;
-    const bytes = sizeFrom(size);
-    const found = {
-      name: short ? undefined : "Enter what is before the @, such as anna.",
-      size: "error" in bytes ? bytes.error : undefined,
-    };
-    setProblems(found);
-    setError(undefined);
-    if (found.name || "error" in bytes) return;
-    if (own && !password) {
-      setError("Enter the password, or let us make one.");
-      return;
-    }
-    setBusy(true);
-    try {
-      const res = await createClient(MailService, transport).createMailbox({
-        domainId: d.id,
-        name: short,
-        sizeBytes: bytes.bytes,
-        passwordName: passwordName.trim(),
-        password: own ? password : "",
-      });
-      await onCreated(
-        res.password && res.mailbox
-          ? { address: res.mailbox.address, password: res.password }
-          : undefined,
-      );
-    } catch (e) {
-      setError(errorMessage(e));
-      setBusy(false);
-    }
-  }
-
-  return (
-    <form
-      aria-label="New mailbox"
-      noValidate
-      onSubmit={(e) => void create(e)}
-      className="flex flex-col gap-3 rounded-md border border-line p-4"
-    >
-      <h3 className="font-medium">Add a mailbox</h3>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Field
-          label="Name"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          hint={`Before @${d.name}, such as anna.`}
-          error={problems.name}
-          autoCapitalize="none"
-          autoComplete="off"
-          spellCheck={false}
-        />
-        <Field
-          label="Size (GiB)"
-          value={size}
-          onChange={(e) => setSize(e.target.value)}
-          hint="It also counts towards the project's disk space."
-          error={problems.size}
-          inputMode="decimal"
-        />
-      </div>
-      <PasswordFields
-        name={passwordName}
-        onName={setPasswordName}
-        nameLabel="What the first password is for"
-        hint="Such as Anna's phone. You can leave it empty."
-        own={own}
-        onOwn={setOwn}
-        password={password}
-        onPassword={setPassword}
-      />
-      {error && <Notice tone="danger">{error}</Notice>}
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" variant="primary" busy={busy}>
-          Create the mailbox
-        </Button>
-        <Button disabled={busy} onClick={onCancel}>
-          Cancel
-        </Button>
-      </div>
-    </form>
   );
 }
 

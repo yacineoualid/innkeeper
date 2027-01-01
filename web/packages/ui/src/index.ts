@@ -45,6 +45,7 @@ export {
   Trend,
   tileClasses,
 } from "./Glance.tsx";
+export { CopyButton, ShownOnce } from "./HandOn.tsx";
 export { Card, Meter } from "./Layout.tsx";
 export {
   DropZone,
@@ -75,5 +76,6 @@ export {
   needButton,
   PageHead,
 } from "./Page.tsx";
+export { QrCode } from "./QrCode.tsx";
 export { Sheet } from "./Sheet.tsx";
 export type { BadgeTone, Tone } from "./tone.ts";

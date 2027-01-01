@@ -20,11 +20,13 @@ import {
 import { useLocation } from "@tanstack/react-router";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { House, Mail } from "lucide-react";
+import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { forgetOpened } from "../../lib/forget.ts";
 import type { NavGroup } from "../../lib/nav.ts";
 import { Permission } from "../../lib/session.ts";
 import { Feature } from "../../lib/setup.ts";
+import type { Adding } from "../../lib/windows.ts";
 import { expectAccessible, renderWithApi, signedIn } from "../test-utils.tsx";
 import { Find, FindField, useFinder } from "./FindField.tsx";
 
@@ -48,12 +50,14 @@ function Where() {
 
 function Page({ projectId }: { projectId?: string }) {
   const finder = useFinder();
+  const [add, setAdd] = useState<Adding>();
   return (
     <>
       <FindField onOpen={() => finder.setOpen(true)} />
       <input aria-label="Another field" />
-      <Find menu={menu} projectId={projectId} {...finder} />
+      <Find menu={menu} projectId={projectId} onAdd={setAdd} {...finder} />
       <Where />
+      <p data-testid="add">{JSON.stringify(add)}</p>
     </>
   );
 }
@@ -246,22 +250,28 @@ describe("Find or do", () => {
     expect(find.mock.calls.map(([words]) => words)).toEqual(["tulip"]);
   });
 
-  it("opens the form with what is left over in it", async () => {
+  it("opens the window with what is left over in it", async () => {
     show(anna, { projectId: "p1" });
-    const field = await type("mailbox Lea");
+    await type("mailbox Lea");
     const option = await screen.findByRole("option", {
       name: /^Add the mailbox lea@tulips\.example/,
     });
     expect(option).toHaveAttribute("aria-selected", "true");
-    fireEvent.keyDown(field, { key: "Enter" });
+    // The field is another one since the rest of it has come.
+    fireEvent.keyDown(screen.getByRole("combobox"), { key: "Enter" });
+    // It opens over the page on which one is.
     await waitFor(() =>
-      expect(screen.getByTestId("where")).toHaveTextContent(
-        `/panel/projects/p1/email ${JSON.stringify({ open: "mail", which: "tulips.example", part: "new", show: "New mailbox", fill: "lea" })}`,
+      expect(screen.getByTestId("add")).toHaveTextContent(
+        JSON.stringify({
+          what: "mailbox",
+          projectId: "p1",
+          domain: "tulips.example",
+          name: "lea",
+        }),
       ),
     );
     expect(screen.queryByRole("dialog")).toBeNull();
-    // What was typed is in no address.
-    expect(screen.getByTestId("where").textContent?.split(" ")[0]).not.toMatch(/lea/);
+    expect(screen.getByTestId("where")).toHaveTextContent("/panel null");
   });
 
   it("counts Enter that comes before anything is found", async () => {

@@ -22,6 +22,8 @@ import {
   mailRefreshInterval,
 } from "../../lib/mail.ts";
 import { isStaff, useCurrentUser } from "../../lib/session.ts";
+import type { Adding } from "../../lib/windows.ts";
+import { AddWindow } from "./add/AddWindow.tsx";
 import { DomainRefused } from "./DomainRefused.tsx";
 import { MailDomainPage } from "./MailDomainPage.tsx";
 import { Messages } from "./Messages.tsx";
@@ -39,7 +41,9 @@ export function Email({ projectId, canManage }: { projectId: string; canManage: 
     },
   );
   const [opened, setOpened] = useState<string>();
+  // A domain without a mailbox, such as for addresses that lead to others.
   const [adding, setAdding] = useState(false);
+  const [mailbox, setMailbox] = useState<Adding>();
   const domains = data?.domains ?? [];
   const domain = domains.find((d) => d.id === opened);
   // Somebody came for one domain, or for one mailbox of it.
@@ -107,8 +111,8 @@ export function Email({ projectId, canManage }: { projectId: string; canManage: 
         {data && <MailServerNotice mail={data} staff={staff} />}
         {ready && domains.length === 0 && !adding && (
           <EmptyState icon={<Mail size={28} />} title="No mail yet">
-            Add a domain and make its mailboxes. Nothing changes for anybody until you let the
-            domain's mail come here.
+            Make the mailboxes first. If a domain has its mail elsewhere now, nothing changes for
+            anybody until you let it come here.
           </EmptyState>
         )}
         {data && domains.length > 0 && (
@@ -138,11 +142,12 @@ export function Email({ projectId, canManage }: { projectId: string; canManage: 
               }}
             />
           ) : (
-            <div>
-              <Button variant="primary" onClick={() => setAdding(true)}>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="primary" onClick={() => setMailbox({ what: "mailbox", projectId })}>
                 <Plus aria-hidden size={16} />
-                Add a domain
+                Add a mailbox
               </Button>
+              <Button onClick={() => setAdding(true)}>Add a domain</Button>
             </div>
           ))}
       </div>
@@ -152,6 +157,7 @@ export function Email({ projectId, canManage }: { projectId: string; canManage: 
     <div className="flex flex-col gap-6">
       {stopped}
       {list}
+      <AddWindow add={mailbox} onClose={() => setMailbox(undefined)} />
       {domains.length > 0 && <Messages projectId={projectId} />}
     </div>
   );

@@ -6,7 +6,6 @@ import { Code, ConnectError, createRouterTransport } from "@connectrpc/connect";
 import {
   CreateZoneResponseSchema,
   DnssecState,
-  DomainBesideOthersSchema,
   FindRecordsResponseSchema,
   GetZoneResponseSchema,
   GetZoneVersionResponseSchema,
@@ -27,10 +26,10 @@ import {
   ZoneUse,
 } from "@innkeeper/api";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { ZoneRecord } from "../../lib/zones.ts";
 import { StepUpProvider } from "../StepUp.tsx";
-import { expectAccessible, renderWithApi, signedIn } from "../test-utils.tsx";
+import { expectAccessible, loadWindows, renderWithApi, signedIn } from "../test-utils.tsx";
 import { Domains } from "./Domains.tsx";
 
 const record = (name: string, type: string, data: string): ZoneRecord => ({
@@ -213,6 +212,8 @@ async function open() {
   await screen.findByRole("table", { name: "Records of example.com" });
 }
 
+beforeAll(loadWindows);
+
 describe("Domains", () => {
   it("says where the name servers are named, when there are none", async () => {
     show({ zones: [], nameServers: [] });
@@ -230,75 +231,21 @@ describe("Domains", () => {
     expect(screen.queryByRole("link", { name: "settings" })).not.toBeInTheDocument();
   });
 
-  it("adds a domain with the records that it has elsewhere", async () => {
-    const calls = show({ zones: [], found: { leftOut: ["SPF record of example.net: old"] } });
+  it("adds one in a small window, and opens it", async () => {
+    const calls = show({ zones: [] });
     fireEvent.click(await screen.findByRole("button", { name: "Add a domain" }));
-    click("Look for its records");
-    expect(await screen.findByText(/Enter a domain/)).toBeInTheDocument();
-    expect(calls.find).not.toHaveBeenCalled();
-    type("Domain", " Example.net ");
-    click("Look for its records");
-    expect(await screen.findByText(/Its DNS is at/)).toHaveTextContent("ns1.old.example");
-    expect(screen.getByText("There may be more")).toBeInTheDocument();
-    expect(screen.getByText("SPF record of example.net: old")).toBeInTheDocument();
-    expect(await rows("What example.net will have")).toEqual([
+    fireEvent.change(await screen.findByLabelText("Which one?"), {
+      target: { value: "example.net" },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: /We found 3 lines/ }));
+    fireEvent.click(await screen.findByRole("link", { name: "Look through its records" }));
+    expect(await screen.findByRole("heading", { name: "example.net" })).toBeInTheDocument();
+    expect(await rows("Records of example.net")).toEqual([
       "example.net A 192.0.2.10",
       "example.net MX 10 mail.example.org",
       "www.example.net CNAME example.com",
     ]);
-    await expectAccessible();
-    // What is found already is not there twice.
-    const file = new File(["shop 3600 IN A 192.0.2.12"], "zone.txt");
-    file.text = () => Promise.resolve("shop 3600 IN A 192.0.2.12");
-    fireEvent.change(screen.getByLabelText("Zone file"), { target: { files: [file] } });
-    await screen.findByText("HINFO record of example.com: no");
-    click("Leave out MX @");
-    click("Add example.net with 3 records");
-    expect(await screen.findByRole("heading", { name: "example.net" })).toBeInTheDocument();
-    const sent = calls.create.mock.calls[0]?.[0];
-    expect(sent.name).toBe("example.net");
-    expect(sent.records.map((r: ZoneRecord) => `${r.name} ${r.type}`)).toEqual([
-      "@ A",
-      "www CNAME",
-      "shop A",
-    ]);
-  });
-
-  it("warns of what breaks a move", async () => {
-    show({
-      zones: [],
-      found: { nameServers: ["amy.ns.cloudflare.com"], registrySigned: true, incomplete: true },
-    });
-    fireEvent.click(await screen.findByRole("button", { name: "Add a domain" }));
-    type("Domain", "example.net");
-    click("Look for its records");
-    expect(await screen.findByText("This domain is signed (DNSSEC)")).toBeInTheDocument();
-    expect(screen.getByText("Its DNS is at Cloudflare")).toBeInTheDocument();
-    expect(screen.getByText(/Some questions had no answer/)).toBeInTheDocument();
-  });
-
-  it("lets staff add a domain beside somebody else's", async () => {
-    const calls = show({
-      zones: [],
-      refuse: {
-        find: (req: { besideOthers: boolean }) =>
-          req.besideOthers
-            ? undefined
-            : new ConnectError("example.net is somebody else's here", Code.FailedPrecondition, {}, [
-                {
-                  desc: DomainBesideOthersSchema,
-                  value: { domain: "example.net", other: "example.net", project: "bert" },
-                },
-              ]),
-      },
-    });
-    fireEvent.click(await screen.findByRole("button", { name: "Add a domain" }));
-    type("Domain", "example.net");
-    click("Look for its records");
-    fireEvent.click(await screen.findByRole("button", { name: "Add example.net all the same" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Add example.net with 3 records" }));
-    await waitFor(() => expect(calls.create).toHaveBeenCalled());
-    expect(calls.create.mock.calls[0]?.[0].besideOthers).toBe(true);
+    expect(calls.create.mock.calls[0]?.[0].records).toHaveLength(3);
   });
 
   it("says what to do at the registrar, and looks again", async () => {

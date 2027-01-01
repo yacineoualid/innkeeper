@@ -7,6 +7,7 @@ import {
   AgainService,
   type CatalogApp,
   CatalogService,
+  LimitKind,
   PlanService,
   type Site,
   SiteKind,
@@ -47,7 +48,6 @@ import {
   type Says,
   saysOfAddress,
   siteNameFor,
-  siteRoom,
   titleFor,
   userFor,
   type Wish,
@@ -62,6 +62,7 @@ import { projectPath, siteParams } from "../../../lib/projects.ts";
 import { isStaff, useCurrentUser } from "../../../lib/session.ts";
 import { checkSiteName, domainProof } from "../../../lib/sites.ts";
 import { useWide } from "../../../lib/wide.ts";
+import { roomFor } from "../../../lib/windows.ts";
 import { DomainRefused } from "../DomainRefused.tsx";
 import { SectionLink } from "../ProjectNav.tsx";
 import {
@@ -96,7 +97,7 @@ export function AddSite({
   const sites = useQuery(SiteService.method.listSites, { projectId: project.id });
   // After each site, the page begins anew.
   const [round, setRound] = useState(0);
-  const room = siteRoom(limits.data?.limits?.limits);
+  const room = roomFor(limits.data?.limits?.limits, LimitKind.SITES);
   // Once the questions are there they stay, whatever is asked again: somebody may have answered some.
   const begun = useRef(false);
   const head = (says: ReactNode) => (

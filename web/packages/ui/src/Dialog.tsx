@@ -2,7 +2,7 @@
 
 import * as RadixDialog from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
-import type { ReactNode, RefObject } from "react";
+import { type ReactNode, type RefObject, useRef } from "react";
 
 /**
  * A modal dialog. Radix keeps focus inside while it is open, closes it with
@@ -18,6 +18,7 @@ export function Dialog({
   footer,
   initialFocus,
   onCloseAutoFocus,
+  keep = false,
   children,
 }: {
   title: string;
@@ -32,13 +33,20 @@ export function Dialog({
   /** What has the focus as the dialog opens, in place of its first button. */
   initialFocus?: RefObject<HTMLElement | null>;
   /**
-   * Runs as the dialog closes. Focus goes back to the trigger; to send it
+   * Runs as the dialog closes. Focus goes back to the trigger, or to what had it before; to send it
    * elsewhere, such as when the trigger is gone, call event.preventDefault()
    * and move it yourself.
    */
   onCloseAutoFocus?: (event: Event) => void;
+  /** A click beside it does not close it: for one with something in it that is seen only once, or was typed. */
+  keep?: boolean;
   children?: ReactNode;
 }) {
+  // Radix knows only its own trigger. Without one, what had the focus as it opened gets it back.
+  const opener = useRef<Element>(undefined);
+  const was = useRef(false);
+  if (open && !was.current) opener.current = document.activeElement ?? undefined;
+  was.current = !!open;
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       {trigger && <RadixDialog.Trigger asChild>{trigger}</RadixDialog.Trigger>}
@@ -52,12 +60,22 @@ export function Dialog({
             event.preventDefault();
             initialFocus.current.focus();
           }}
-          onCloseAutoFocus={onCloseAutoFocus}
+          onCloseAutoFocus={(event) => {
+            onCloseAutoFocus?.(event);
+            const back = opener.current;
+            if (event.defaultPrevented || trigger || !(back instanceof HTMLElement)) return;
+            if (!back.isConnected || back === document.body) return;
+            event.preventDefault();
+            back.focus();
+          }}
+          onPointerDownOutside={keep ? (event) => event.preventDefault() : undefined}
           {...(description ? {} : { "aria-describedby": undefined })}
         >
           <div className="flex items-start justify-between gap-4">
-            <div>
-              <RadixDialog.Title className="text-xl font-semibold">{title}</RadixDialog.Title>
+            <div className="min-w-0">
+              <RadixDialog.Title className="text-xl font-semibold wrap-anywhere">
+                {title}
+              </RadixDialog.Title>
               {description && (
                 <RadixDialog.Description className="mt-1 text-sm text-fg-muted">
                   {description}

@@ -6,9 +6,7 @@ import {
   AskSiteResponseSchema,
   DomainSchema,
   InstallationState,
-  LimitKind,
   LookAtNameResponseSchema,
-  ProjectLimitSchema,
   SiteKind,
   SiteSchema,
   SiteState,
@@ -18,11 +16,9 @@ import {
   addressFor,
   basesOf,
   cleanDomain,
-  fullText,
   makingOf,
   saysOfAddress,
   siteNameFor,
-  siteRoom,
   titleFor,
   userFor,
   wantsWww,
@@ -114,26 +110,6 @@ describe("what would become of a name", () => {
     });
     expect(saysOfAddress("own", "a", "b.example", undefined)).toBeUndefined();
     expect(saysOfAddress("later", "", "", undefined)?.tone).toBe("so");
-  });
-});
-
-describe("the room of a plan", () => {
-  it("is full when all sites are there", () => {
-    const limit = (most: bigint | undefined, used: bigint) => [
-      create(ProjectLimitSchema, { kind: LimitKind.SITES, most, used }),
-    ];
-    expect(siteRoom(limit(5n, 2n))).toEqual({ most: 5, used: 2, full: false });
-    expect(siteRoom(limit(5n, 5n))?.full).toBe(true);
-    expect(siteRoom(limit(undefined, 5n))).toBeUndefined();
-    expect(siteRoom(undefined)).toBeUndefined();
-    expect(fullText({ most: 5, used: 5 })).toBe(
-      "Your plan has room for five sites, and all five are there.",
-    );
-    expect(fullText({ most: 2, used: 2 })).toContain("both");
-    expect(fullText({ most: 1, used: 1 })).toContain("one site, and that is there");
-    expect(fullText({ most: 1, used: 3 })).toContain("one site");
-    expect(fullText({ most: 0, used: 0 })).toBe("Your plan has no room for websites.");
-    expect(fullText({ most: 2, used: 12 })).toContain("12 are there");
   });
 });
 

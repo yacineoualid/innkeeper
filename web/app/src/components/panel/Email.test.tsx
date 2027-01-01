@@ -52,10 +52,10 @@ import {
   ZoneService,
 } from "@innkeeper/api";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import * as saving from "../../lib/saveFile.ts";
 import { StepUpProvider } from "../StepUp.tsx";
-import { expectAccessible, renderWithApi, signedIn } from "../test-utils.tsx";
+import { expectAccessible, loadWindows, renderWithApi, signedIn } from "../test-utils.tsx";
 import { Email } from "./Email.tsx";
 
 const at = timestampFromDate(new Date("2026-12-26T10:00:00Z"));
@@ -379,6 +379,8 @@ const open = async () => {
   await screen.findByRole("heading", { name: "example.com", level: 2 });
 };
 
+beforeAll(loadWindows);
+
 describe("Email", () => {
   it("lists domains, and adds one", async () => {
     const { did, container } = show();
@@ -466,7 +468,7 @@ describe("Email", () => {
     expect(await screen.findByText("there is no certificate yet")).toBeVisible();
   });
 
-  it("makes a mailbox and shows its password once", async () => {
+  it("adds a mailbox in a small window, under the domain that is open", async () => {
     const { did, container } = show();
     await open();
     expect(screen.getByRole("list", { name: "Mailboxes of example.com" })).toHaveTextContent(
@@ -475,46 +477,15 @@ describe("Email", () => {
     await screen.findByRole("list", { name: "Records for mail" });
     await expectAccessible(container);
     click("Add a mailbox");
-    const form = within(screen.getByRole("form", { name: "New mailbox" }));
-    fireEvent.change(form.getByLabelText("Size (GiB)"), { target: { value: "none" } });
-    fireEvent.click(form.getByRole("button", { name: "Create the mailbox" }));
-    expect(form.getByText("Enter what is before the @, such as anna.")).toBeVisible();
-    expect(form.getByText("Enter a size from 0.01 to 1,024 GiB.")).toBeVisible();
-    fireEvent.change(form.getByLabelText("Name"), { target: { value: "Bert@example.com" } });
-    fireEvent.change(form.getByLabelText("Size (GiB)"), { target: { value: "2" } });
-    await expectAccessible(container);
-    fireEvent.click(form.getByRole("button", { name: "Create the mailbox" }));
-    expect(await screen.findByLabelText("Password")).toHaveValue("made-for-you");
-    expect(screen.getByLabelText("Address")).toHaveValue("bert@example.com");
-    expect(did).toHaveBeenCalledWith("create", {
-      domainId: "d1",
-      name: "bert",
-      sizeBytes: 2n << 30n,
-      passwordName: "",
-      password: "",
-    });
-    click("Done");
-    expect(screen.queryByLabelText("Password")).toBeNull();
-  });
-
-  it("takes a password of one's own", async () => {
-    const { did } = show();
-    await open();
-    click("Add a mailbox");
-    type("Name", "bert");
-    fireEvent.click(screen.getByLabelText("Type a password of your own"));
-    click("Create the mailbox");
-    expect(await screen.findByText("Enter the password, or let us make one.")).toBeVisible();
-    type("Password", "correct horse battery");
-    click("Create the mailbox");
-    await waitFor(() =>
-      expect(did).toHaveBeenCalledWith(
-        "create",
-        expect.objectContaining({ password: "correct horse battery" }),
-      ),
-    );
-    await screen.findByText("bert@example.com");
-    expect(screen.queryByText(/^The password for/)).toBeNull();
+    const window = within(await screen.findByRole("dialog", { name: "Add a mailbox" }));
+    expect(await window.findByLabelText("Domain")).toHaveValue("example.com");
+    fireEvent.change(window.getByLabelText("Its address"), { target: { value: "Bert" } });
+    fireEvent.click(window.getByRole("button", { name: "Add it" }));
+    expect(await window.findByText("made-for-you")).toBeVisible();
+    expect(did).toHaveBeenCalledWith("create", expect.objectContaining({ name: "bert" }));
+    fireEvent.click(window.getByRole("button", { name: "Done" }));
+    expect(screen.queryByText("made-for-you")).toBeNull();
+    expect(await screen.findByText("bert@example.com")).toBeVisible();
   });
 
   it("fetches mail from another server", async () => {

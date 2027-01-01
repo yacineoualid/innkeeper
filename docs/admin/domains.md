@@ -23,9 +23,9 @@ Both names can lead to one server. That is enough for most endings. Some registr
 
 **First here, then at the registrar.** The other way round, nobody finds the domain in between, and only an administrator can add it.
 
-1. In the project, open **Domains** and choose **Add a domain**. Enter it without `www`.
-2. **Look for its records.** Innkeeper asks its present name servers for the records at over 150 names that people usually have, and shows them. Nobody can ask DNS for all of them, so **compare them with the list at your present provider**. If you can download a zone file there, **Take over a zone file** adds what is missing.
-3. Choose **Leave out** for what you do not need, and add the domain. Nothing changes for anybody yet.
+1. In the project, open **Domains** and choose **Add a domain**, or type *add domain* into [Find or do](find-or-do.md). Enter the domain. Meanwhile Innkeeper asks its present name servers for the records at over 150 names that people usually have.
+2. Choose **Yes: lead it here**. The domain is here then, with the records that were found. Nothing changes for anybody yet.
+3. **Look through its records.** Nobody can ask DNS for all of them, so **compare them with the list at your present provider**. Add what is missing, or, if you can download a zone file there, **Take over a zone file**. Remove what you do not need.
 4. At the registrar, which is where you bought the domain, enter the two name servers that the panel shows, in place of those that are there.
 5. Wait. The registry often takes minutes, and the rest of the internet up to two days. Leave the records at the old provider until then: both give the same answers.
 
@@ -44,6 +44,12 @@ Innkeeper asks the registry every hour, and in the first two days every ten minu
 
 - **DNSSEC.** If the domain is signed at its present provider, turn that off there first, and wait for two days. Otherwise large parts of the internet refuse the domain once it leads here. The panel warns you.
 - **Cloudflare.** For names with the orange cloud, Cloudflare gives its own addresses in place of your server's. They do not work from elsewhere. Enter the real ones.
+
+### A new one, or one that moves here altogether
+
+The same field finds a domain that nobody has, if [you sell domains](selling-domains.md) and whoever types may order. It says what a year costs, and which other endings are free. **Take it** leads to the order, where all that it costs stands, and only the button there orders it.
+
+For a domain that they have with somebody else, there is also **Yes: move it here altogether**: then it is renewed and paid here.
 
 ## Records
 

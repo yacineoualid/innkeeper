@@ -2,18 +2,20 @@
 
 import type { User } from "@innkeeper/api";
 import { Link, useLocation } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { useShown } from "../lib/asked.ts";
 import { MenuHere } from "../lib/menuHere.ts";
 import { type NavGroup, openEntry } from "../lib/nav.ts";
 import { useFreshNeeds, useNeeds, withWaits } from "../lib/needs.ts";
 import { useWide } from "../lib/wide.ts";
+import type { Adding } from "../lib/windows.ts";
 import { CancelLink } from "./CancelLink.tsx";
 import { ControlPlaneStatus } from "./ControlPlaneStatus.tsx";
 import { Find, FindField, useFinder } from "./finder/FindField.tsx";
 import { Logo } from "./Logo.tsx";
 import { MainMenu, PageTabs, PhoneBar } from "./MainMenu.tsx";
 import { NewVersionNotice } from "./NewVersionNotice.tsx";
+import { AddWindow } from "./panel/add/AddWindow.tsx";
 import { RunsOn } from "./RunsOn.tsx";
 import { ThemeToggle } from "./ThemeToggle.tsx";
 import { UserMenu } from "./UserMenu.tsx";
@@ -53,6 +55,7 @@ export function AreaShell({
 }) {
   const wide = useWide();
   const finder = useFinder();
+  const [adding, setAdding] = useState<Adding>();
   useShown();
   const { data } = useNeeds();
   useFreshNeeds();
@@ -99,7 +102,8 @@ export function AreaShell({
       >
         Go to the page
       </a>
-      <Find menu={entries} projectId={projectId} {...finder} />
+      <Find menu={entries} projectId={projectId} onAdd={setAdding} {...finder} />
+      <AddWindow add={adding} onClose={() => setAdding(undefined)} />
       <div className="flex min-h-dvh">
         {wide && (
           <div className="sticky top-0 flex h-dvh w-64 shrink-0 flex-col gap-3 border-e border-line bg-side pt-4 max-lg:hidden">

@@ -5,7 +5,7 @@ import { appendFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import { call, counted } from "../lib/api.ts";
 import { accept, confirmed, firstAdministrator, wizard } from "../lib/newcomer.ts";
-import { addSite, card, openedProject, openSection } from "../lib/panel.ts";
+import { addMailbox, addSite, card, leadDomain, openedProject, openSection } from "../lib/panel.ts";
 import { addVirtualAuthenticator } from "../lib/passkey.ts";
 import { settings } from "../lib/settings.ts";
 import { canCheckSystem, systemCheck, systemCheckFor } from "../lib/system.ts";
@@ -95,12 +95,7 @@ test("a new server has a customer, with a site and mail on their domain", async 
   systemCheck("dns-world", ...at);
   begun = Date.now(); // that was not part of the way
   await openSection(own, "Domains");
-  await own.getByRole("button", { name: "Add a domain" }).click();
-  await own.getByLabel("Domain", { exact: true }).fill(customer.domain);
-  await own.getByRole("button", { name: "Look for its records" }).click();
-  await own
-    .getByRole("button", { name: `Add ${customer.domain} with 6 records` })
-    .click({ timeout: 60_000 });
+  await leadDomain(own, customer.domain);
   const heading = (level: 1 | 2 | 3) =>
     own.getByRole("heading", { name: customer.domain, exact: true, level }).locator("..");
   await expect(
@@ -145,18 +140,10 @@ test("a new server has a customer, with a site and mail on their domain", async 
   done("WordPress on it, with a certificate");
 
   await openSection(own, "Email");
-  await own.getByRole("button", { name: "Add a domain" }).click();
-  await own.getByLabel("Domain", { exact: true }).fill(customer.domain);
-  await own.getByRole("button", { name: "Add the domain" }).click();
+  // The domain gets its mail with the first mailbox.
+  const password = await addMailbox(own, "anna", { domain: customer.domain });
+  await own.getByRole("button", { name: `Open ${customer.domain}` }).click();
   await expect(heading(2).getByText("Ready", { exact: true })).toBeVisible({ timeout: 6 * 60_000 });
-  await own.getByRole("button", { name: "Add a mailbox" }).click();
-  const mailbox = own.getByRole("form", { name: "New mailbox" });
-  await mailbox.getByLabel("Name", { exact: true }).fill("anna");
-  await mailbox.getByRole("button", { name: "Create the mailbox" }).click();
-  const password = await own
-    .getByRole("textbox", { name: "Password", exact: true })
-    .inputValue({ timeout: 30_000 });
-  await own.getByRole("button", { name: "Done", exact: true }).click();
   done("Their mail, with a mailbox");
   systemCheck("post-world", ...at, customer.domain);
   begun = Date.now();

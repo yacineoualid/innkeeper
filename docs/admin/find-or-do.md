@@ -20,14 +20,14 @@ In a [terminal](ssh-and-files.md) and in the editor for files, Ctrl K does what 
 
 ## What you find
 
-- **What you want to do**: *mail* has **Add a mailbox** on top, *restore* **Take shop back to an earlier day**, and *smtp* the settings for emails. It opens the page with the form, and does nothing itself. What asks for your passkey asks there, too.
+- **What you want to do**: *mail* has **Add a mailbox** on top, *restore* **Take shop back to an earlier day**, and *smtp* the settings for emails. It opens the page with the form, or for a mailbox, a domain and a database a small window over the page where you are. It does nothing itself. What asks for your passkey asks there, too.
 - **Pages** of the menu, and the settings of each site: *php* finds **What it runs**.
 - **Everything that has a name**: customers and their people, sites, projects, domains, mailboxes and addresses, databases, apps, bills by their number, tickets by their number and subject, and servers.
 - **These guides.** Your customers find your [help pages](help-pages.md).
 
 Parts of words are enough, in any order. *tul shop* finds the shop of Annas Tulips, and *cafe* finds Café Lumen. It does not guess at a wrong letter.
 
-**What is left over goes into the form.** *mailbox lea* opens the form for a mailbox with *lea* in it, *site blog* the one for a site, and *customer Moss* the one for a customer.
+**What is left over goes into the form.** *mailbox lea* opens the window for a mailbox with *lea* in it, *site blog* the one for a site, and *customer Moss* the one for a customer.
 
 **Paste what somebody sent you**: an address of a page finds its site, and the number of a bill finds the bill. An address on the internet, such as `192.0.2.1`, says whether [Guard](guard.md) keeps it out, since when, and how many wrong passwords came from it. From there you let it in again, or have it never shut out.
 

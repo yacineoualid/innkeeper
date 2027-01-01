@@ -43,9 +43,9 @@ That is your part. [More on customers](customers.md).
 They open the link, make a passkey, and are in their panel. You can send them this list:
 
 1. **Make a project**: a name, such as `bakery`, and the plan.
-2. **Bring the domain here**, in the section **Domains**. **Look for its records** finds what the domain has now, and takes it over. So nothing is lost when it moves. Only then, at the registrar, enter the two name servers that the page shows. The page says when the domain leads here, which takes an hour to two days ([more](domains.md#move-a-domain-here)).
+2. **Bring the domain here**, in the section **Domains**. **Add a domain** finds what the domain has now, and takes it along. So nothing is lost when it moves: only compare it with the list at the old provider. Only then, at the registrar, enter the two name servers that the page shows. The page says when the domain leads here, which takes an hour to two days ([more](domains.md#move-a-domain-here)).
 3. **Make the website**: **Add a site**, on the first page, with the domain. [It takes two questions](adding-a-site.md), and about a minute. If the domain still leads to the old website, the site's page says so, with the way **To its records**, where one click leads it here. Do so once the new site is ready.
-4. **Make the mailboxes**, in **Email**: **Add a domain**, then **Add a mailbox** for everyone. Each gets a password to give away. The mail still goes to the old provider. **Let the mail come here…** changes that, in one step ([more](mail.md#move-a-domains-mail-here)).
+4. **Make the mailboxes**, in **Email**: **Add a mailbox** for everyone. Each gets a password to give away, with one button that copies all that a person needs. The mail still goes to the old provider. **Let the mail come here…** changes that, in one step ([more](mail.md#move-a-domains-mail-here)).
 5. Mail programs ask only for the address and the password. For the browser, there is **Open webmail**.
 
 ## 7. Afterwards

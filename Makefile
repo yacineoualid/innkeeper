@@ -118,9 +118,12 @@ web: ## Build the web app into web/app/dist/
 storybook: ## Run Storybook, the component catalogue, on 127.0.0.1:6006
 	cd web && $(PNPM) --filter @innkeeper/ui storybook
 
+# 0.0.0.0 lets a phone in the same network see it (docs/trying-the-interface.md).
+SHOW_HOST ?= 127.0.0.1
+
 .PHONY: show
 show: ## Run the show house, all pages with made-up answers, on 127.0.0.1:5175 (docs/testing.md)
-	cd web && $(PNPM) --filter @innkeeper/app show-house
+	cd web && $(PNPM) --filter @innkeeper/app show-house --host $(SHOW_HOST)
 
 .PHONY: show-check
 show-check: ## Check every page of the show house in a browser, and count what people have to do

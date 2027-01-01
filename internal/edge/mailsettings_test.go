@@ -56,6 +56,16 @@ func TestServeMail(t *testing.T) {
 		t.Errorf("the page: %d %v\n%s", res.StatusCode, res.Header, body)
 	}
 
+	// The code for a phone leads to it with the address filled in: one of this domain, and nothing else.
+	if _, body := get("GET", "/?address=Lea%40Example.com"); !strings.Contains(body, `value="lea@example.com"`) {
+		t.Errorf("the page with an address:\n%s", body)
+	}
+	for _, bad := range []string{"lea@far.example", `"><script>@example.com`, "Lea <lea@example.com>"} {
+		if res, other := get("GET", "/?address="+url.QueryEscape(bad)); res.StatusCode != http.StatusOK || other != body {
+			t.Errorf("%q changes the page: %d\n%s", bad, res.StatusCode, other)
+		}
+	}
+
 	res, body = get("GET", "/profile?address="+url.QueryEscape("Anna.O'Neil@Example.com"))
 	wellFormed(body)
 	if res.StatusCode != http.StatusOK || res.Header.Get("Content-Type") != "application/x-apple-aspen-config" || res.Header.Get("Content-Disposition") != `attachment; filename="example.com.mobileconfig"` ||

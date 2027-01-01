@@ -189,6 +189,83 @@ export async function addSite(page: Page, site: NewSite) {
   await expect(page).toHaveURL(/\/sites\/[a-z0-9-]+$/, { timeout: 30_000 });
 }
 
+/**
+ * Adds a mailbox in the small window, and returns the password that is shown once: "" for one that is chosen here.
+ * The page with a project's email is open, or that of one of its domains.
+ */
+export async function addMailbox(
+  page: Page,
+  name: string,
+  about: { domain?: string; size?: string; password?: string } = {},
+): Promise<string> {
+  await page.getByRole("button", { name: "Add a mailbox" }).click();
+  const window = page.getByRole("dialog");
+  await window.getByLabel("Its address").fill(name);
+  if (about.domain) await window.getByLabel("Domain").selectOption({ label: `@${about.domain}` });
+  if (about.size || about.password) {
+    await window.getByRole("button", { name: "More" }).click();
+    if (about.size) await window.getByLabel("Size (GiB)").fill(about.size);
+    if (about.password) {
+      await window.getByRole("checkbox", { name: "Type a password of your own" }).check();
+      await window.getByLabel("Password", { exact: true }).fill(about.password);
+    }
+  }
+  await window.getByRole("button", { name: "Add it" }).click();
+  await expect(window.getByRole("heading", { level: 2 })).toHaveText(
+    new RegExp(`^${name}@.* is there$`),
+    { timeout: 30_000 },
+  );
+  const password = about.password
+    ? ""
+    : ((await window.getByRole("status", { name: "Its password" }).textContent()) ?? "");
+  await window.getByRole("button", { name: "Done" }).click();
+  await expect(window).toHaveCount(0);
+  return password;
+}
+
+/** Adds a database in the small window, and returns the password of its user, which is shown once. */
+export async function addDatabase(
+  page: Page,
+  kind: "MariaDB" | "PostgreSQL",
+  name: string,
+  user: string,
+): Promise<string> {
+  await page.getByRole("button", { name: "Add a database" }).click();
+  const window = page.getByRole("dialog");
+  await window.getByLabel("What is it for?").fill(name);
+  await window
+    .locator("label")
+    .filter({ has: page.getByRole("radio", { name: kind, exact: true }) })
+    .click();
+  await window.getByRole("button", { name: "Add it" }).click();
+  const password = window.getByRole("status", { name: "Its password" });
+  await expect(password).toHaveText(/^[A-Za-z0-9]{24}$/, { timeout: 30_000 });
+  const asks = window.getByLabel("What an app asks for");
+  await expect(asks.locator("div").filter({ hasText: /^User/ })).toContainText(user);
+  const shown = (await password.textContent()) ?? "";
+  await window.getByRole("button", { name: "Done" }).click();
+  await expect(window).toHaveCount(0);
+  return shown;
+}
+
+/**
+ * Leads a domain here that somebody has elsewhere, in the small window, and opens its page. The page with a
+ * project's domains is open.
+ */
+export async function leadDomain(page: Page, domain: string) {
+  await page.getByRole("button", { name: "Add a domain" }).click();
+  const window = page.getByRole("dialog");
+  await window.getByLabel("Which one?").fill(domain);
+  // It looks for what there is in its DNS first.
+  await window.getByRole("button", { name: /Yes: lead it here/ }).click({ timeout: 60_000 });
+  await expect(window.getByRole("heading", { name: `${domain} is here` })).toBeVisible({
+    timeout: 30_000,
+  });
+  await window.getByRole("link", { name: "Look through its records" }).click();
+  await expect(window).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: domain, exact: true })).toBeVisible();
+}
+
 /** Waits until a site is made, on the page that shows it, and returns its address. */
 export async function siteIsUp(page: Page, timeout: number): Promise<string> {
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/ is up$/, { timeout });

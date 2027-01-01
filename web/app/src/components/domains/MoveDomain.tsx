@@ -30,6 +30,8 @@ interface MoveProps {
   name: string;
   language: Language;
   pause: number;
+  /** The project from which they came. */
+  projectId?: string;
   onOther: () => void;
   onPlaced: (placed: OrderAgainResponse) => void;
 }
@@ -67,6 +69,7 @@ function Move({
   at,
   language,
   pause,
+  projectId,
   onOther,
   onPlaced,
 }: MoveProps & { at: MovableDomain }) {
@@ -85,7 +88,7 @@ function Move({
   const couldLeadHere = goods.leadsHere && mine.length > 0 && (at.leadsHere || !at.signed);
   const [wantsHere, setHere] = useState<boolean>();
   const here = couldLeadHere && (wantsHere ?? true);
-  const [wanted, setWanted] = useState("");
+  const [wanted, setWanted] = useState(projectId);
   const project = here ? (has ?? mine.find((p) => p.id === wanted) ?? mine[0]) : undefined;
 
   const sites = useQuery(

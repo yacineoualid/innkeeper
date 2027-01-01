@@ -106,3 +106,15 @@ export async function expectAccessible(root: Element = document.body) {
     results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`),
   ).toEqual([]);
 }
+
+/**
+ * Loads the small windows in which one adds something. Each comes with the first one who opens it, and in a test that
+ * would count as the time a page takes.
+ */
+export async function loadWindows() {
+  await Promise.all([
+    import("./panel/add/AddMailbox.tsx"),
+    import("./panel/add/AddDomain.tsx"),
+    import("./panel/add/AddDatabase.tsx"),
+  ]);
+}

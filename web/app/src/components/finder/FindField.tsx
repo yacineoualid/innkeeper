@@ -4,6 +4,7 @@ import { Finder, FinderField } from "@innkeeper/ui";
 import { Search } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { NavGroup } from "../../lib/nav.ts";
+import type { Adding } from "../../lib/windows.ts";
 
 // It has a list of all that people do here, which nobody needs before they open it.
 let here: typeof import("./FindOrDo.tsx") | undefined;
@@ -77,12 +78,15 @@ export function FindField({ slim = false, onOpen }: { slim?: boolean; onOpen: ()
 export function Find({
   menu,
   projectId,
+  onAdd,
   open,
   setOpen,
 }: {
   menu: NavGroup[];
   /** The project at which somebody looks. */
   projectId?: string;
+  /** Opens a small window over the page. */
+  onAdd: (add: Adding) => void;
   open: boolean;
   setOpen: (open: boolean) => void;
 }) {
@@ -98,6 +102,7 @@ export function Find({
       <rest.FindOrDo
         menu={menu}
         projectId={projectId}
+        onAdd={onAdd}
         open={open}
         setOpen={setOpen}
         typed={typed}

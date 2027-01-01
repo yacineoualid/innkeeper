@@ -21,6 +21,7 @@ export function Finder({
   onChoose,
   onMove,
   quiet = false,
+  begins = "",
   error: missing,
   language,
 }: {
@@ -30,12 +31,14 @@ export function Finder({
   onMove?: (domain: FoundDomain) => void;
   /** There is another button on the page that matters more. */
   quiet?: boolean;
+  /** What stands in the field at first. */
+  begins?: string;
   /** Said at the field, if nothing was chosen that has to be. */
   error?: string;
   language: Language;
 }) {
   const w = domainWords[language];
-  const [text, setText] = useState("");
+  const [text, setText] = useState(begins);
   const [found, setFound] = useState<FoundDomains>();
   const [busy, setBusy] = useState<"new" | "more">();
   const [error, setError] = useState<string>();

@@ -21,12 +21,15 @@ import {
 import { expectAccessible } from "../lib/accessible.ts";
 import { accept as acceptInvitation, confirmed } from "../lib/newcomer.ts";
 import {
+  addDatabase,
+  addMailbox,
   addSite,
   entry as entryOf,
   find,
   goToOnlyProject,
   goToProject,
   isThere,
+  leadDomain,
   newSite,
   openedProject,
   openPlan,
@@ -778,17 +781,9 @@ test("creates a MariaDB database in the panel, which the PHP site uses", async (
   // Installing MariaDB takes a few minutes on a fresh server.
   test.setTimeout(10 * 60_000);
   await openProject("Databases");
-  const form = page.getByRole("form", { name: "New database", exact: true });
-  await form.getByLabel("Database name").fill(shopDb.part);
-  // MariaDB offers the database's own name for its user, as on cPanel.
-  await expect(form.getByLabel("User name")).toHaveValue(shopDb.part);
-  await form.getByRole("button", { name: "Create database" }).click();
-
-  // The password is shown once.
-  dbPassword = await page.getByLabel("Password", { exact: true }).inputValue();
-  expect(dbPassword).toMatch(/^[A-Za-z0-9]{24}$/);
-  await page.getByRole("button", { name: "Done" }).click();
-  await expect(page.getByLabel("Password", { exact: true })).toHaveCount(0);
+  // In MariaDB its user has the database's own name, as on cPanel.
+  dbPassword = await addDatabase(page, "MariaDB", shopDb.part, shopDb.name);
+  await expect(page.getByText(dbPassword)).toHaveCount(0);
 
   await expect(databaseItem(shopDb.name).getByText("Ready", { exact: true })).toBeVisible({
     timeout: 8 * 60_000,
@@ -836,11 +831,7 @@ test("keeps one project's MariaDB databases away from another's", async () => {
         .textContent()) ?? "",
     )?.[1] ?? "";
   await openProject("Databases", trap.account);
-  const db = page.getByRole("form", { name: "New database", exact: true });
-  await db.getByLabel("Database name").fill("db");
-  await db.getByRole("button", { name: "Create database" }).click();
-  trap.mysqlPassword = await page.getByLabel("Password", { exact: true }).inputValue();
-  await page.getByRole("button", { name: "Done" }).click();
+  trap.mysqlPassword = await addDatabase(page, "MariaDB", "db", trap.db);
   await expect(databaseItem(trap.db).getByText("Ready", { exact: true })).toBeVisible({
     timeout: 2 * 60_000,
   });
@@ -862,17 +853,7 @@ test("creates a PostgreSQL database in the panel, which the PHP site uses", asyn
   test.skip(phpSite.state !== "Ready", "no edge runs");
   test.setTimeout(5 * 60_000);
   await openProject("Databases");
-  const form = page.getByRole("form", { name: "New database", exact: true });
-  await choose(form, "PostgreSQL");
-  await form.getByLabel("Database name").fill(pgDb.part);
-  await expect(form.getByLabel("User name")).toHaveValue(`${pgDb.part}_app`);
-  await form.getByRole("button", { name: "Create database" }).click();
-  pgPassword = await page.getByLabel("Password", { exact: true }).inputValue();
-  expect(pgPassword).toMatch(/^[A-Za-z0-9]{24}$/);
-  await expect(page.getByRole("textbox", { name: "Connection URL" })).toHaveValue(
-    `postgresql://${pgDb.user}:${pgPassword}@127.0.0.1:5433/${pgDb.name}`,
-  );
-  await page.getByRole("button", { name: "Done" }).click();
+  pgPassword = await addDatabase(page, "PostgreSQL", pgDb.part, pgDb.user);
 
   const item = page
     .getByRole("list", { name: "Databases" })
@@ -1012,12 +993,7 @@ test("keeps one project's PostgreSQL databases away from another's", async () =>
   test.setTimeout(3 * 60_000);
   // The third project, made with the MariaDB databases.
   await openProject("Databases", trap.account);
-  const db = page.getByRole("form", { name: "New database", exact: true });
-  await choose(db, "PostgreSQL");
-  await db.getByLabel("Database name").fill("db");
-  await db.getByRole("button", { name: "Create database" }).click();
-  trap.pgPassword = await page.getByLabel("Password", { exact: true }).inputValue();
-  await page.getByRole("button", { name: "Done" }).click();
+  trap.pgPassword = await addDatabase(page, "PostgreSQL", "db", `${trap.db}_app`);
   await expect(
     page
       .getByRole("list", { name: "Databases" })
@@ -3495,11 +3471,8 @@ test("takes a domain's DNS over from another provider", async () => {
   await expect(page.getByText("Saved.")).toBeVisible();
 
   await openProject("Domains");
-  await page.getByRole("button", { name: "Add a domain" }).click();
-  await page.getByLabel("Domain", { exact: true }).fill(moved.domain);
-  await page.getByRole("button", { name: "Look for its records" }).click();
-  const found = page.getByRole("region", { name: `Records of ${moved.domain}` });
-  await expect(found.getByText("ns1.old.iktest, ns2.old.iktest")).toBeVisible({ timeout: 40_000 });
+  await leadDomain(page, moved.domain);
+  const found = page.getByRole("table", { name: `Records of ${moved.domain}` });
   for (const [name, value] of [
     [moved.domain, "10 mail.moved.iktest"],
     ["www.moved.iktest", "moved.iktest"],
@@ -3510,12 +3483,11 @@ test("takes a domain's DNS over from another provider", async () => {
       found.getByRole("row", { name: new RegExp(`^${name.replaceAll(".", "\\.")} .*${value}`) }),
     ).not.toHaveCount(0);
   }
-  await found.getByRole("button", { name: "Add moved.iktest with 6 records" }).click();
-  await expect(page.getByRole("heading", { name: moved.domain, exact: true })).toBeVisible();
   // The agent installs PowerDNS with the first one.
   const state = page.getByRole("heading", { name: moved.domain, exact: true }).locator("..");
   await expect(state.getByText("Ready", { exact: true })).toBeVisible({ timeout: 4 * 60_000 });
   await expect(state.getByText("Not used yet", { exact: true })).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByText("ns1.old.iktest, ns2.old.iktest")).toBeVisible();
   systemCheck("dns-answers", account, uid, moved.domain, "MX", "10 mail.moved.iktest.");
   systemCheck(
     "dns-answers",
@@ -3703,23 +3675,12 @@ test("has mailboxes under the domain, and lets its mail come here", async () => 
   });
   await expect(page.getByText("Its mail goes to mail.moved.iktest now.")).toBeVisible();
 
-  const create = async (name: string, size: string, password?: string) => {
-    await page.getByRole("button", { name: "Add a mailbox" }).click();
-    const form = page.getByRole("form", { name: "New mailbox" });
-    await form.getByLabel("Name", { exact: true }).fill(name);
-    await form.getByLabel("Size (GiB)").fill(size);
-    if (password) {
-      await form.getByRole("checkbox", { name: "Type a password of your own" }).check();
-      await form.getByLabel("Password", { exact: true }).fill(password);
-    }
-    await form.getByRole("button", { name: "Create the mailbox" }).click();
-    await expect(listed("Mailboxes of moved.iktest", `${name}@${moved.domain}`)).toBeVisible();
-  };
-  await create(mail.box, "1");
-  mail.password = await page.getByRole("textbox", { name: "Password", exact: true }).inputValue();
+  const list = (name: string) => listed("Mailboxes of moved.iktest", `${name}@${moved.domain}`);
+  mail.password = await addMailbox(page, mail.box, { size: "1" });
   expect(mail.password).toMatch(/^[a-z2-9]{5}(-[a-z2-9]{5}){3}$/);
-  await page.getByRole("button", { name: "Done", exact: true }).click();
-  await create(mail.small, "0.01", mail.smallPassword);
+  await expect(list(mail.box)).toBeVisible();
+  await addMailbox(page, mail.small, { size: "0.01", password: mail.smallPassword });
+  await expect(list(mail.small)).toBeVisible();
   await page.getByRole("button", { name: "Add an address" }).click();
   const address = page.getByRole("form", { name: "New address" });
   await address.getByLabel("Name", { exact: true }).fill("info");
@@ -6789,7 +6750,10 @@ test("keeps the project if its last backup fails, or somebody thinks again", asy
     systemCheck("backup-place-back", account, uid, backupDirectory);
   }
   await remove();
-  await item.getByRole("button", { name: `Keep ${account}` }).click();
+  // The ten minutes of a passkey can end between the two.
+  const keep = item.getByRole("button", { name: `Keep ${account}` });
+  await confirmIfAsked(() => expect(keep).toBeVisible({ timeout: 2_000 }), 30_000);
+  await keep.click();
   await expect(item.getByText("Ready", { exact: true })).toBeVisible();
   // That backup goes on, and is one like others.
   await openProject("Backups");

@@ -31,11 +31,10 @@ const tasks: Record<string, [Visitor, (page: Page) => Promise<unknown>]> = {
     "anna",
     async (page) => {
       await link(page, "Email").click();
-      await button(page, "Open annas-tulips.example").click();
       await button(page, "Add a mailbox").click();
-      await page.getByRole("form", { name: "New mailbox" }).getByLabel("Name").first().fill("lea");
-      await button(page, "Create the mailbox").click();
-      await expect(page.getByText("lea@annas-tulips.example").first()).toBeVisible();
+      await page.getByLabel("Its address").fill("lea");
+      await button(page, "Add it").click();
+      await expect(page.getByRole("status", { name: "Its password" })).toBeVisible();
     },
   ],
   "Bring back yesterday's version of a site": [
