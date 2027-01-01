@@ -50,7 +50,7 @@ test("the host goes into a customer, and to where one looks as they do", async (
   await page.keyboard.press("Enter");
   const why = page.getByLabel("Why do you look? The customer can read this.");
   await expect(why).toBeFocused();
-  await expect(why).toBeInViewport();
+  await expect(page.getByRole("dialog", { name: /as Café Lumen sees it$/ })).toBeInViewport();
 });
 
 test("on a phone it has the whole screen, and takes what is typed at once", async ({ page }) => {

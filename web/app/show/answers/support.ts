@@ -247,7 +247,12 @@ export function support(): Made[] {
   return [
     made(DeskService, {
       countTickets: () => ({ open: open().length, mine: 0, aside: 0 }),
-      listTickets: () => ({ tickets }),
+      listTickets: (r) => ({
+        tickets: tickets.filter(
+          (t) =>
+            (!r.customerId || t.customerId === r.customerId) && (!r.state || t.state === r.state),
+        ),
+      }),
       readTicket: (r) => {
         const t = tickets.find((x) => x.id === r.id);
         const c = customers.find((x) => x.id === t?.customerId);

@@ -24,7 +24,16 @@ function Part({ title, note, children }: { title: string; note?: string; childre
 }
 
 /** All that waits for somebody: what is urgent, the rest of the day, and what is to come (ADR-0076). */
-export function NeedsPage({ groups, home }: { groups: NavGroup[]; home: "/console" | "/panel" }) {
+export function NeedsPage({
+  groups,
+  home,
+  below,
+}: {
+  groups: NavGroup[];
+  home: "/console" | "/panel";
+  /** What is good to know besides, and waits for nobody. */
+  below?: ReactNode;
+}) {
   const { data, error, isPending } = useNeeds();
   const [kind, setKind] = useState("");
   if (error) return <Notice tone="danger">{errorMessage(error)}</Notice>;
@@ -86,6 +95,7 @@ export function NeedsPage({ groups, home }: { groups: NavGroup[]; home: "/consol
         </Part>
       )}
       {away.length > 0 && <Away needs={away} />}
+      {below}
     </div>
   );
 }

@@ -14,7 +14,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { StepUpProvider } from "../StepUp.tsx";
 import { expectAccessible, renderWithApi } from "../test-utils.tsx";
-import { UpdateNotice, Updates } from "./Updates.tsx";
+import { Updates } from "./Updates.tsx";
 
 const lookedAt = timestampFromMs(Date.UTC(2026, 11, 25, 10));
 const newer = {
@@ -131,21 +131,5 @@ describe("Updates", () => {
     fireEvent.click(await screen.findByRole("switch", { name: "Look for updates once a day" }));
     await waitFor(() => expect(setDailyLook).toHaveBeenCalledTimes(1));
     expect(setDailyLook.mock.calls[0]?.[0].daily).toBe(false);
-  });
-});
-
-describe("UpdateNotice", () => {
-  it("tells of a newer version, and of nothing else", async () => {
-    const { transport } = transportFor({ version: "0.1.0", lookedAt, newer });
-    const { container, unmount } = renderWithApi(<UpdateNotice />, transport);
-    expect(await screen.findByText("Innkeeper 0.1.2 is available")).toBeVisible();
-    expect(screen.getByText(/It fixes a security problem that your version has/)).toBeVisible();
-    expect(screen.getByRole("link")).toHaveAttribute("href", "/console/updates");
-    await expectAccessible(container);
-    unmount();
-
-    const none = transportFor({ version: "0.1.2", lookedAt });
-    const view = renderWithApi(<UpdateNotice />, none.transport);
-    await waitFor(() => expect(view.container.textContent).toBe(""));
   });
 });

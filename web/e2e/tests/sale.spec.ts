@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { type Browser, expect, type Locator, type Page, test } from "@playwright/test";
 import { expectAccessible } from "../lib/accessible.ts";
+import { addCustomer, openCustomer, openPart } from "../lib/customers.ts";
 import { accept, confirmed, firstAdministrator, wizard } from "../lib/newcomer.ts";
 import {
   addSite,
@@ -490,16 +491,8 @@ test("somebody buys a plan for resellers, and has customers under a name of thei
   await expect(entry(seller, "Plans", "Coffee house")).toBeVisible();
 
   // Her first customer, with a project that has her plan.
-  await seller.goto("/console/customers");
-  const customer = card(seller, "New customer");
-  await customer.getByLabel("Name", { exact: true }).fill(carl.company);
-  await customer.getByLabel("Owner's email address").fill(carl.email);
-  await confirmed(
-    seller,
-    () => customer.getByRole("button", { name: "Add customer" }).click(),
-    customer.getByText(/An email with a link goes to/),
-  );
-  await entry(seller, "Customers", carl.company).getByRole("link").first().click();
+  await addCustomer(seller, { name: carl.company, email: carl.email });
+  await openPart(seller, "projects");
   await seller.getByLabel("New project").fill(carl.project);
   await seller.getByLabel("Plan", { exact: true }).selectOption({ label: "Coffee house" });
   await seller.getByRole("button", { name: "Create project" }).click();
@@ -560,8 +553,7 @@ test("somebody buys a plan for resellers, and has customers under a name of thei
   );
 
   // The host stops Rosa. Carl's website goes on until somebody says otherwise.
-  await page.goto("/console/customers");
-  await entry(page, "Customers", rosa.name).getByRole("link").first().click();
+  await openCustomer(page, rosa.name, "reseller");
   await page.getByRole("button", { name: "Stop them…" }).click();
   const stop = page.getByRole("form", { name: `Stop ${rosa.name}` });
   await stop.getByLabel("Why").fill("Nobody answers us.");
@@ -808,11 +800,11 @@ test("the reseller sells to her own customers, and the host sees nothing of it",
     await expect(page.getByRole("list", { name: "Bills" })).toBeVisible();
     await expect(page.getByRole("list", { name: "Bills" })).not.toContainText(nora.name);
   }
-  await page.goto("/console/customers");
-  await entry(page, "Customers", nora.name).getByRole("link").first().click();
-  await expect(page.getByRole("heading", { name: nora.name })).toBeVisible();
-  await expect(page.getByText(/, but not what they sell\.$/)).toBeVisible();
+  await openCustomer(page, nora.name);
+  await expect(page.getByRole("heading", { name: "Projects and sites" })).toBeVisible();
   await expect(page.getByText(/^They owe/)).toHaveCount(0);
+  await openPart(page, "reseller");
+  await expect(page.getByText(/, but not what they sell\.$/)).toBeVisible();
   await page.goto("/console/audit");
   await expect(
     page.getByText(`About the sales of ${rosa.name}, which are not yours to see.`).first(),
@@ -841,8 +833,7 @@ test("the reseller sells to her own customers, and the host sees nothing of it",
   await expect(buys.getByRole("link", { name: `Order ${product}`, exact: true })).toBeVisible();
 
   // The host takes Nora over. Her website goes on, and Rosa keeps the bill.
-  await page.goto("/console/customers");
-  await entry(page, "Customers", nora.name).getByRole("link").first().click();
+  await openCustomer(page, nora.name, "reseller");
   const over = page.getByRole("button", { name: `Take ${nora.name} over` });
   await page.getByRole("button", { name: "Take them over…" }).click();
   await confirmed(
@@ -853,8 +844,10 @@ test("the reseller sells to her own customers, and the host sees nothing of it",
   await page.getByRole("button", { name: "Take them over…" }).click();
   await page.getByLabel(`End what they have from ${rosa.name}`).check();
   await confirmed(page, () => over.click(), page.getByText(`and buys from ${host.name}.`));
+  await openPart(page, "products");
   await expect(page.getByText("Nothing yet.")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Bills and payments" })).toBeVisible();
+  await openPart(page, "bills");
+  await expect(page.getByText("They owe nothing.")).toBeVisible();
   await expect(page.getByRole("list", { name: "Bills" })).toHaveCount(0);
   systemCheck(
     ...["mail", ...nobody, nora.email, `${host.name} looks after your websites from now on`],
@@ -865,7 +858,7 @@ test("the reseller sells to her own customers, and the host sees nothing of it",
   await expect(bills).toHaveCount(1);
   await expect(bills).toContainText(nora.name);
   await seller.goto("/console/customers");
-  await expect(entry(seller, "Customers", carl.company)).toBeVisible();
+  await expect(seller.getByRole("link", { name: carl.company, exact: true })).toBeVisible();
   await expect(seller.getByText(nora.name)).toHaveCount(0);
 });
 
@@ -919,7 +912,7 @@ test("programs of the reseller sell and read what is hers, and nothing else", as
     seller.getByRole("list", { name: "Projects of WHMCS" }).getByRole("listitem"),
   ).toHaveText([/Number 4711 there · John O'Neill/]);
   await seller.goto("/console/customers");
-  await expect(entry(seller, "Customers", shoes.name)).toBeVisible();
+  await expect(seller.getByRole("link", { name: shoes.name, exact: true })).toBeVisible();
 
   // The click there opens the panel at her address, and there is no word of the host.
   const link = new URL(systemCheck("whmcs-click", ...carls, shop).trim());
@@ -934,8 +927,7 @@ test("programs of the reseller sell and read what is hers, and nothing else", as
   for (const words of [first, host.name]) expect(await client.content()).not.toContain(words);
 
   // The host sees that there are such programs, and stops one: whoever came with it is out.
-  await page.goto("/console/customers");
-  await entry(page, "Customers", rosa.name).getByRole("link").first().click();
+  await openCustomer(page, rosa.name, "programs");
   const programs = page.getByRole("list", { name: "Programs for their customers" });
   await expect(programs.getByRole("listitem").filter({ hasText: "Bookkeeping" })).toBeVisible();
   await page.getByRole("button", { name: "Stop it: WHMCS" }).click();
@@ -973,8 +965,7 @@ test("reads the database of a WHMCS, and says what would become of its clients",
   make("host", good, day, "80", sold.project, sold.site, tilda.email);
 
   // The account that Tilda has with that host has moved here already: nothing was sold with it.
-  await page.goto("/console/customers");
-  await entry(page, "Customers", tilda.name).getByRole("link").first().click();
+  await openCustomer(page, tilda.name, "projects");
   await page.getByLabel("New project").fill(oldies);
   await page.getByRole("button", { name: "Create project" }).click();
   await expect(entry(page, "Projects", oldies)).toBeVisible();

@@ -12,7 +12,6 @@ import {
 } from "@innkeeper/api";
 import { Badge, Button, Card, Notice, Switch } from "@innkeeper/ui";
 import { useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime, sentence } from "../../lib/format.ts";
@@ -265,19 +264,4 @@ function dayText(day: string): string {
   return Number.isNaN(date.getTime())
     ? day
     : date.toLocaleDateString(undefined, { dateStyle: "long", timeZone: "UTC" });
-}
-
-/** Says on the console's first page that there is a newer version. */
-export function UpdateNotice() {
-  const newer = useUpdates().data?.updates?.newer;
-  if (!newer) return null;
-  const secure = newer.mends.length > 0;
-  return (
-    <Notice tone={secure ? "danger" : "info"} title={`Innkeeper ${newer.version} is available`}>
-      {secure ? "It fixes a security problem that your version has. " : ""}
-      <Link to="/console/updates" className="font-medium underline underline-offset-4">
-        See what it changes, and how to update
-      </Link>
-    </Notice>
-  );
 }

@@ -132,8 +132,10 @@ CustomerService.createCustomer
 CustomerService.endLook
 CustomerService.listCustomers
 CustomerService.moveProject
+CustomerService.readCustomerNote
 CustomerService.removeCustomer
 CustomerService.renameCustomer
+CustomerService.saveCustomerNote
 CustomerService.setCustomerKnown
 DatabaseService.createDatabase
 DatabaseService.createDatabaseUser
@@ -206,6 +208,7 @@ FileService.startUpload
 FileService.unpackIntoSite
 FileService.writeFile
 FindService.find
+FindService.glanceAtCustomers
 FirewallService.getFirewall
 FirewallService.keepFirewall
 FirewallService.listListeners
@@ -345,6 +348,7 @@ MonitorService.getServerMetrics
 MonitorService.getSiteTraffic
 MonitorService.listAlerts
 MonitorService.listPageViews
+MonitorService.listServerLoads
 MonitorService.listSiteTraffic
 MonitorService.setSiteWatched
 MoveService.acceptComparison

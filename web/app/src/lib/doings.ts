@@ -452,7 +452,7 @@ export function hostDoings({
         to: "/console/customers",
         hint: "with an invitation",
         words: "client new create user",
-        asked: { open: "customer", show: "New customer" },
+        asked: { open: "customer" },
       },
     support &&
       can(Permission.SupportAnswer) && {

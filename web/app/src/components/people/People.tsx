@@ -43,6 +43,7 @@ export function People({
   projects = [],
   nobody,
   canManage,
+  quiet = false,
   myId,
 }: {
   place: Place;
@@ -55,6 +56,8 @@ export function People({
   /** What to say while there is nobody. */
   nobody: string;
   canManage: boolean;
+  /** It is a part of a page that is about something else. */
+  quiet?: boolean;
   myId: string | undefined;
 }) {
   const { data, error, isPending, refetch } = useQuery(PeopleService.method.listPeople, place, {
@@ -128,7 +131,11 @@ export function People({
     <>
       {head(
         data && canManage && (
-          <Button variant="primary" size="md" onClick={() => setLetting(true)}>
+          <Button
+            variant={quiet ? "secondary" : "primary"}
+            size="md"
+            onClick={() => setLetting(true)}
+          >
             Let somebody in
           </Button>
         ),

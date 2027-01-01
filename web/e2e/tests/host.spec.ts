@@ -4,7 +4,8 @@ import { execSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import { call, counted } from "../lib/api.ts";
-import { accept, confirmed, firstAdministrator, wizard } from "../lib/newcomer.ts";
+import { addCustomer, openPart } from "../lib/customers.ts";
+import { accept, firstAdministrator, wizard } from "../lib/newcomer.ts";
 import {
   addMailbox,
   addSite,
@@ -73,13 +74,8 @@ test("a new server has a customer, with a site and mail on their domain", async 
   await page.goto("/console/plans");
   await page.getByRole("button", { name: "Start with Small, Medium, Large" }).click();
   await expect(page.getByRole("list", { name: "Plans" }).getByRole("listitem")).toHaveCount(3);
-  await page.goto("/console/customers");
-  await page.getByLabel("Name", { exact: true }).fill(customer.name);
-  await page.getByLabel("Owner's email address").fill(anna.email);
-  const link = page.getByLabel("Invitation link");
-  await confirmed(page, () => page.getByRole("button", { name: "Add customer" }).click(), link);
-  const invitation = await link.inputValue();
-  await page.getByRole("link", { name: customer.name, exact: true }).click();
+  const invitation = await addCustomer(page, { name: customer.name, email: anna.email });
+  await openPart(page, "places");
   const places = page.getByRole("form", { name: "Places for projects" });
   await places.getByLabel("Small").fill("1");
   const saved = page.waitForResponse((r) => r.url().endsWith("/SetPlaces"));

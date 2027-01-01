@@ -11,7 +11,7 @@ import {
   TicketState,
 } from "@innkeeper/api";
 import { fitOf, plain } from "../../src/lib/find.tsx";
-import { ago, busy, customers, dayIn, GB, minute, servers } from "../house.ts";
+import { ago, busy, customers, dayIn, euro, GB, minute, planOf, servers } from "../house.ts";
 import { type Made, made } from "../transport.ts";
 import { asCustomer } from "../visitor.ts";
 import { down, mailboxes, sitesOf } from "./hosting.ts";
@@ -154,6 +154,36 @@ function find(typed: string, within: string): Thing[] {
 export function finding(): Made[] {
   return [
     made(FindService, {
+      glanceAtCustomers: () => ({
+        customers: customers.map((c) => {
+          const sites = c.project ? sitesOf(c.project).sites : [];
+          const waits = tickets.filter(
+            (t) => t.customerId === c.id && t.state === TicketState.OPEN,
+          );
+          const late = bills.filter(
+            (b) => b.customerId === c.id && b.state === InvoiceState.OVERDUE,
+          );
+          const owed = bills
+            .filter((b) => b.customerId === c.id)
+            .reduce((sum, b) => sum + Number(b.owed?.units ?? 0n), 0);
+          const broken = sites.filter((s) => down.has(s.id)).length;
+          const plan = planOf(c.plan);
+          return {
+            customerId: c.id,
+            plans: c.project ? [plan.name] : [],
+            domains: c.id === "annas-tulips" ? 2 : c.id === "studio-kern" ? 4 : 0,
+            projects: c.project ? 1 : 0,
+            sites: sites.length,
+            down: broken,
+            downSince: broken > 0 ? ago(41 * minute) : undefined,
+            waiting: waits.length,
+            waitingSince: waits[0]?.since,
+            monthly: c.project ? [euro(plan.month)] : [],
+            owed: owed > 0 ? [euro(owed)] : [],
+            lateSince: late[0]?.dueOn,
+          };
+        }),
+      }),
       find: ({ words, customerId }): MessageInitShape<typeof FindResponseSchema> => {
         if (!asCustomer() && /^\d+(\.\d+){3}$/.test(words)) {
           const out = words.startsWith("198.51.100.");

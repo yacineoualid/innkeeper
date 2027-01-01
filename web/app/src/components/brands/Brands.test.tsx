@@ -397,16 +397,13 @@ describe("Brands", () => {
 describe("CustomerBrand", () => {
   const customer = create(CustomerSchema, { id: "c1", name: "Annas Bakery", brandId: "b0" });
 
-  it("is not there with one brand", async () => {
+  it("has nothing to choose with one brand, and says so", async () => {
     show(
-      <>
-        <p>there</p>
-        <CustomerBrand customer={customer} canManage onChange={async () => undefined} />
-      </>,
+      <CustomerBrand customer={customer} canManage onChange={async () => undefined} />,
       server([], [own]),
     );
-    expect(await screen.findByText("there")).toBeVisible();
-    expect(screen.queryByRole("heading", { name: "Brand" })).toBeNull();
+    expect(await screen.findByText(/^All your customers know you by the same name/)).toBeVisible();
+    expect(screen.queryByRole("combobox")).toBeNull();
   });
 
   it("gives them another, and says what that means", async () => {
