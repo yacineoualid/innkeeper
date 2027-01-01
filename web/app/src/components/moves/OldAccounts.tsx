@@ -14,256 +14,125 @@ import {
 } from "@innkeeper/api";
 import {
   Button,
-  Card,
+  buttonClasses,
   Checkbox,
+  cx,
   Dialog,
-  DialogClose,
   Field,
   Notice,
+  SegmentedControl,
   SelectField,
 } from "@innkeeper/ui";
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
-import { canCompare, compares } from "../../lib/comparisons.ts";
-import { formatTime } from "../../lib/format.ts";
+import { type ReactNode, useState } from "react";
+import { canCompare } from "../../lib/comparisons.ts";
 import { formatBytes } from "../../lib/nodes.ts";
 import {
   canCome,
   canFetch,
+  countGroups,
   find,
-  isShown,
-  type Shown,
+  type Group,
+  groupOf,
+  groups,
   type Sorting,
-  shortWords,
+  whereWords,
 } from "../../lib/oldServers.ts";
 import { named } from "../../lib/resellers.ts";
 import { can, Permission, useCurrentUser } from "../../lib/session.ts";
 import { canSwitch, switchTrouble, switchWaits } from "../../lib/switches.ts";
+import { useWide } from "../../lib/wide.ts";
 import { useAction } from "../domains/useAction.ts";
 import { TimeZones } from "../panel/TimeZones.tsx";
 import { useHasPlans } from "../plans/PlanChoice.tsx";
-import { ComparisonBadge } from "./ComparisonCard.tsx";
-import { State } from "./MoveList.tsx";
-import { SwitchBadge } from "./SwitchCard.tsx";
 import { SwitchDialog } from "./SwitchDialog.tsx";
 
-const filters: { value: Shown; label: string }[] = [
-  { value: "all", label: "All" },
-  { value: "there", label: "Not here yet" },
-  { value: "coming", label: "Coming" },
-  { value: "decide", label: "Wait for you" },
-  { value: "here", label: "Here, not live" },
-  { value: "live", label: "Live" },
-  { value: "worse", label: "Worse here" },
-  { value: "switching", label: "Being switched over, or waiting for it" },
-  { value: "trouble", label: "Switch did not work" },
-];
-
 /** How many rows are shown before somebody asks for more. */
-const page = 100;
+const page = 50;
 
-/** The accounts of an old server, to choose from (ADR-0063, decisions 6 to 12). */
-export function OldAccounts({
-  data,
-  onChange,
-}: {
-  data: GetOldServerResponse;
-  onChange: () => Promise<unknown>;
-}) {
+/** What is done with many accounts at once, and what came of it. */
+export function useManyAccounts(data: GetOldServerResponse, onChange: () => Promise<unknown>) {
   const transport = useTransport();
   const client = createClient(OldServerService, transport);
   const moves = createClient(MoveService, transport);
   const switcher = createClient(SwitchService, transport);
   const { busy, error, run } = useAction(onChange);
-  const [words, setWords] = useState("");
-  const [shown, setShown] = useState<Shown>("all");
-  const [by, setBy] = useState<Sorting>("name");
-  const [most, setMost] = useState(page);
-  const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const [told, setTold] = useState("");
   const [held, setHeld] = useState<SwitchHeld[]>([]);
   const id = data.server?.id ?? "";
-  const found = find(data.accounts, words, shown, by);
-  // An account that went on meanwhile is no longer among those that were chosen.
-  const picked = data.accounts.filter((a) => chosen.has(a.user));
-  const come = picked.filter(canCome);
-  const fetch = picked.filter(canFetch);
-  const compare = picked.filter((a) => canCompare(a.move));
-  const ready = picked.flatMap((a) => (a.move && canSwitch(a.move) ? [a.move] : []));
-  const waits = picked.filter((a) => switchWaits(a.move?.switch));
-  const canBeChosen = (a: OldAccount) =>
-    canCome(a) || canFetch(a) || canCompare(a.move) || switchWaits(a.move?.switch);
-  const open = found.filter(canBeChosen);
-  const all = open.length > 0 && open.every((a) => chosen.has(a.user));
-  const undecided = [
-    ...new Set(
-      come
-        .map((a) => data.packages.find((p) => p.name === a.package))
-        .filter((p) => p && !p.planId && !p.withoutPlan)
-        .map((p) => p?.name ?? ""),
-    ),
-  ];
-  const choose = (users: string[], on: boolean) => {
-    const next = new Set(chosen);
-    for (const u of users) {
-      if (on) next.add(u);
-      else next.delete(u);
-    }
-    setChosen(next);
+  const ids = (of: OldAccount[]) => of.map((a) => a.move?.id ?? "");
+  const names = (of: OldAccount[]) => of.map((a) => a.user);
+
+  async function act(what: string, does: () => Promise<unknown>, said: string) {
     setTold("");
     setHeld([]);
-  };
-  const done = (what: string) => {
-    setChosen(new Set());
-    setTold(what);
-  };
-  return (
-    <Card title="Accounts">
-      <div className="flex flex-col gap-4">
-        <div className="grid gap-4 sm:grid-cols-[1fr_12rem_12rem]">
-          <Field
-            label="Find"
-            placeholder="a name, a domain or a package"
-            value={words}
-            onChange={(e) => {
-              setWords(e.target.value);
-              setMost(page);
-            }}
-            type="search"
-            autoComplete="off"
-            spellCheck={false}
-          />
-          <SelectField
-            label="Show"
-            value={shown}
-            onChange={(e) => {
-              setShown(e.target.value as Shown);
-              setMost(page);
-            }}
-          >
-            {filters.map((f) => (
-              <option key={f.value} value={f.value}>
-                {f.label} ({data.accounts.filter((a) => isShown(a, f.value)).length})
-              </option>
-            ))}
-          </SelectField>
-          <SelectField
-            label="In order of"
-            value={by}
-            onChange={(e) => setBy(e.target.value as Sorting)}
-          >
-            <option value="name">Name</option>
-            <option value="domain">Domain</option>
-            <option value="size">Size</option>
-          </SelectField>
-        </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <Checkbox
-            label={`Choose all ${open.length} of these`}
-            checked={all}
-            disabled={open.length === 0}
-            onChange={(e) =>
-              choose(
-                open.map((a) => a.user),
-                e.target.checked,
-              )
-            }
-          />
-          <Bring
-            accounts={come}
-            undecided={undecided}
-            busy={busy === "bring"}
-            onBring={async (what) => {
-              const ok = await run("bring", () =>
-                client.bringAccounts({ id, users: come.map((a) => a.user), ...what }),
-              );
-              if (ok) {
-                done(
-                  come.length === 1
-                    ? "It is in the queue."
-                    : `${come.length} accounts are in the queue.`,
-                );
-              }
-            }}
-          />
-          <Button
-            disabled={fetch.length === 0}
-            busy={busy === "fetch"}
-            onClick={async () => {
-              const ok = await run("fetch", () =>
-                client.fetchChanges({ id, users: fetch.map((a) => a.user) }),
-              );
-              if (ok) done("What has changed is in the queue.");
-            }}
-          >
-            Fetch what has changed{fetch.length > 0 ? ` for ${fetch.length}` : ""}
-          </Button>
-          <Button
-            disabled={compare.length === 0}
-            busy={busy === "compare"}
-            onClick={async () => {
-              const ok = await run("compare", () =>
-                moves.compareMoves({ ids: compare.map((a) => a.move?.id ?? "") }),
-              );
-              if (ok) done("They are compared, a few at a time.");
-            }}
-          >
-            Compare{compare.length > 0 ? ` ${compare.length}` : ""}
-          </Button>
-          {data.accounts.some((a) => canSwitch(a.move)) && (
-            <>
-              <Button
-                disabled={ready.length === 0}
-                busy={busy === "ready"}
-                onClick={async () => {
-                  const ok = await run("ready", () =>
-                    switcher.getReady({ ids: ready.map((m) => m.id) }),
-                  );
-                  if (ok) done("Their DNS records get ready, one account after the other.");
-                }}
-              >
-                Get {ready.length > 0 ? `${ready.length} ` : ""}ready for the switch
-              </Button>
-              <SwitchDialog
-                moves={ready}
-                host={data.server?.host ?? ""}
-                busy={busy === "switch"}
-                error={busy === "" ? error : undefined}
-                onSwitch={async (what) => {
-                  let wait: SwitchHeld[] = [];
-                  const ok = await run("switch", async () => {
-                    const got = await switcher.switchOver({ ids: ready.map((m) => m.id), ...what });
-                    wait = got.held;
-                  });
-                  if (!ok) return false;
-                  const n = ready.length - wait.length;
-                  done(
-                    n === 0
-                      ? ""
-                      : what.notBefore
-                        ? `${n} ${n === 1 ? "account is" : "accounts are"} switched over then.`
-                        : `${n} ${n === 1 ? "account is switched over" : "accounts are switched over, a few at a time"}.`,
-                  );
-                  setHeld(wait);
-                  return true;
-                }}
-              />
-            </>
-          )}
-          {waits.length > 0 && (
-            <Button
-              busy={busy === "cancel"}
-              onClick={async () => {
-                const ok = await run("cancel", () =>
-                  switcher.cancelSwitches({ ids: waits.map((a) => a.move?.id ?? "") }),
-                );
-                if (ok) done(waits.length === 1 ? "It is cancelled." : "They are cancelled.");
-              }}
-            >
-              Cancel {waits.length === 1 ? "its switch" : `${waits.length} switches`}
-            </Button>
-          )}
-        </div>
+    const ok = await run(what, does);
+    if (ok) setTold(said);
+    return ok;
+  }
+  return {
+    busy,
+    error,
+    forget: () => {
+      setTold("");
+      setHeld([]);
+    },
+    bring: (of: OldAccount[], what: { customerId: string; timeZone: string }) =>
+      act(
+        "bring",
+        () => client.bringAccounts({ id, users: names(of), ...what }),
+        of.length === 1 ? "It is in the queue." : `${of.length} accounts are in the queue.`,
+      ),
+    fetch: (of: OldAccount[]) =>
+      act(
+        "fetch",
+        () => client.fetchChanges({ id, users: names(of) }),
+        "What has changed is in the queue.",
+      ),
+    compare: (of: OldAccount[]) =>
+      act(
+        "compare",
+        () => moves.compareMoves({ ids: ids(of) }),
+        "They are compared, a few at a time.",
+      ),
+    ready: (of: OldAccount[]) =>
+      act(
+        "ready",
+        () => switcher.getReady({ ids: ids(of) }),
+        "Their DNS records get ready, one account after the other.",
+      ),
+    cancel: (of: OldAccount[]) =>
+      act(
+        "cancel",
+        () => switcher.cancelSwitches({ ids: ids(of) }),
+        of.length === 1 ? "It is cancelled." : "They are cancelled.",
+      ),
+    switch: async (
+      of: OldAccount[],
+      what: Parameters<Parameters<typeof SwitchDialog>[0]["onSwitch"]>[0],
+    ) => {
+      let wait: SwitchHeld[] = [];
+      const ok = await act(
+        "switch",
+        async () => {
+          wait = (await switcher.switchOver({ ids: ids(of), ...what })).held;
+        },
+        "",
+      );
+      if (!ok) return false;
+      const n = of.length - wait.length;
+      setTold(
+        n === 0
+          ? ""
+          : what.notBefore
+            ? `${n} ${n === 1 ? "account is" : "accounts are"} switched over then.`
+            : `${n} ${n === 1 ? "account is switched over" : "accounts are switched over, a few at a time"}.`,
+      );
+      setHeld(wait);
+      return true;
+    },
+    says: (error || told || held.length > 0) && (
+      <div className="flex flex-col gap-3">
         {error && <Notice tone="danger">{error}</Notice>}
         {told && <Notice tone="success">{told}</Notice>}
         {held.length > 0 && (
@@ -284,137 +153,383 @@ export function OldAccounts({
             </ul>
           </Notice>
         )}
-        {found.length === 0 ? (
-          <p className="text-fg-muted">There is no such account.</p>
-        ) : (
-          <ul aria-label="Accounts" className="divide-y divide-line">
-            {found.slice(0, most).map((a) => (
-              <Row
-                key={a.user}
-                account={a}
-                checked={chosen.has(a.user)}
-                disabled={!canBeChosen(a)}
-                onCheck={(on) => choose([a.user], on)}
-              />
-            ))}
-          </ul>
-        )}
-        {found.length > most && (
-          <Button className="self-start" onClick={() => setMost(most + page)}>
-            Show {Math.min(page, found.length - most)} more of {found.length}
-          </Button>
-        )}
       </div>
-    </Card>
-  );
+    ),
+  };
 }
 
-function Row({
-  account: a,
-  checked,
-  disabled,
-  onCheck,
-}: {
-  account: OldAccount;
-  checked: boolean;
-  disabled: boolean;
-  onCheck: (on: boolean) => void;
-}) {
-  const m = a.move;
-  const more = a.domains.length;
+export type Many = ReturnType<typeof useManyAccounts>;
+
+const canBeChosen = (a: OldAccount) =>
+  canCome(a) || canFetch(a) || canCompare(a.move) || switchWaits(a.move?.switch);
+
+/** The accounts of an old server, each in one place of its way, those that need somebody first (ADR-0085). */
+export function OldAccounts({ data, many }: { data: GetOldServerResponse; many: Many }) {
+  const wide = useWide();
+  const [words, setWords] = useState("");
+  const [group, setGroup] = useState<Group | "all">("all");
+  const [by, setBy] = useState<Sorting>("need");
+  const [most, setMost] = useState(page);
+  const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
+  const found = find(data.accounts, words, group, by);
+  const shown = found.slice(0, most);
+  const n = countGroups(data.accounts);
+  // An account that went on meanwhile is no longer among those that were chosen.
+  const picked = data.accounts.filter((a) => chosen.has(a.user));
+  const open = found.filter(canBeChosen);
+  const choose = (users: string[], on: boolean) => {
+    const next = new Set(chosen);
+    for (const u of users) {
+      if (on) next.add(u);
+      else next.delete(u);
+    }
+    setChosen(next);
+    many.forget();
+  };
+  const row = { chosen, onCheck: (a: OldAccount, on: boolean) => choose([a.user], on) };
   return (
-    <li className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 py-3">
-      <div className="flex min-w-0 flex-1 basis-72 items-start gap-3">
-        <input
-          type="checkbox"
-          aria-label={`Choose ${a.user}`}
-          checked={checked}
-          disabled={disabled}
-          onChange={(e) => onCheck(e.target.checked)}
-          className="mt-1 size-4 shrink-0 accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-60"
+    <section aria-label="Accounts" className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <SegmentedControl
+          legend="Where they are"
+          hideLegend
+          name="group"
+          value={group}
+          onChange={(g) => {
+            setGroup(g);
+            setMost(page);
+          }}
+          options={[
+            { value: "all", label: "All" },
+            ...(["need", "ready", "here", "way", "there", "live"] as const)
+              .filter((id) => n[id] > 0)
+              .map((id) => ({
+                value: id,
+                label: `${groups.find((g) => g.id === id)?.name} ${n[id].toLocaleString("en")}`,
+              })),
+          ]}
         />
-        <div className="min-w-0">
-          <p className="break-words">
-            <span className="font-medium">{a.user}</span>{" "}
-            <span className="text-fg-muted">
-              {a.domain}
-              {more > 0 && ` and ${more} more`}
-            </span>
+        <div className="flex flex-wrap items-end gap-3">
+          <Field
+            label="Find an account"
+            placeholder="a name, a domain or a package"
+            value={words}
+            onChange={(e) => {
+              setWords(e.target.value);
+              setMost(page);
+            }}
+            type="search"
+            autoComplete="off"
+            spellCheck={false}
+          />
+          <SelectField
+            label="In order of"
+            value={by}
+            onChange={(e) => setBy(e.target.value as Sorting)}
+          >
+            <option value="need">What needs you</option>
+            <option value="name">Name</option>
+            <option value="domain">Domain</option>
+            <option value="size">Size</option>
+          </SelectField>
+        </div>
+      </div>
+      <div className="flex min-h-10 flex-wrap items-center gap-x-4 gap-y-2">
+        <Checkbox
+          label={`Choose all ${open.length} of these`}
+          checked={open.length > 0 && open.every((a) => chosen.has(a.user))}
+          disabled={open.length === 0}
+          onChange={(e) =>
+            choose(
+              open.map((a) => a.user),
+              e.target.checked,
+            )
+          }
+        />
+        {picked.length > 0 && (
+          <WithChosen picked={picked} data={data} many={many} onDone={() => setChosen(new Set())} />
+        )}
+      </div>
+      {found.length === 0 && <p className="text-fg-muted">There is no such account.</p>}
+      {found.length > 0 &&
+        (wide ? <Table rows={shown} {...row} /> : <List rows={shown} {...row} />)}
+      {found.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-fg-muted">
+          <p>
+            {shown.length} of {data.accounts.length.toLocaleString("en")}
+            {by === "need" && n.need > 0 && ", those that need you first"}
           </p>
-          <p className="text-xs break-words text-fg-muted">
-            {[
-              formatBytes(a.bytes),
-              a.package || "no package",
-              a.phpVersions.length > 0 ? `PHP ${a.phpVersions.join(", ")}` : "",
-              a.owns > 0 ? `reseller of ${a.owns} ${a.owns === 1 ? "account" : "accounts"}` : "",
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </p>
-          {a.notes.map((n) => (
-            <p key={n.text} className="mt-1 text-xs break-words">
-              <span
-                className={
-                  n.kind === OldAccountNoteKind.DECIDE
-                    ? "font-medium text-danger-fg"
-                    : "font-medium text-fg-muted"
-                }
-              >
-                {n.kind === OldAccountNoteKind.DECIDE ? "To decide:" : "Good to know:"}
-              </span>{" "}
-              {n.text}
-            </p>
-          ))}
-          {m?.problem && <p className="mt-1 text-xs break-words text-danger-fg">{m.problem}</p>}
-          {switchTrouble(m?.switch) && m?.switch?.problem && (
-            <p className="mt-1 text-xs break-words text-danger-fg">{m.switch.problem}</p>
+          {found.length > most && (
+            <Button onClick={() => setMost(most + page)}>
+              Show {Math.min(page, found.length - most)} more
+            </Button>
           )}
         </div>
-      </div>
-      {m && (
-        <div className="flex flex-col items-start gap-1 sm:items-end">
-          <span className="flex flex-wrap items-center gap-2">
-            <SwitchBadge move={m} />
-            {!m.switch?.here && <ComparisonBadge move={m} />}
-            <State move={m} />
-            <Link
-              to="/console/moves/$moveId"
-              params={{ moveId: m.id }}
-              aria-label={`Show it: ${a.user}`}
-              className="font-medium underline underline-offset-4"
-            >
-              Show it
-            </Link>
-          </span>
-          <span className="text-xs text-fg-muted">
-            {[
-              shortWords(m) || (compares(m.comparison) ? "is being compared" : ""),
-              m.bytesRead > 0n ? formatBytes(m.bytesRead) : "",
-              shortWords(m) === "" && m.fetchedAt ? `as of ${formatTime(m.fetchedAt)}` : "",
-            ]
-              .filter(Boolean)
-              .join(", ")}
-          </span>
-        </div>
       )}
-    </li>
+    </section>
   );
 }
 
-function Bring({
+/** What can be done with those that are chosen. */
+function WithChosen({
+  picked,
+  data,
+  many,
+  onDone,
+}: {
+  picked: OldAccount[];
+  data: GetOldServerResponse;
+  many: Many;
+  onDone: () => void;
+}) {
+  const come = picked.filter(canCome);
+  const fetch = picked.filter(canFetch);
+  const compare = picked.filter((a) => canCompare(a.move));
+  const ready = picked.filter((a) => canSwitch(a.move));
+  const waits = picked.filter((a) => switchWaits(a.move?.switch));
+  const then = async (does: Promise<boolean>) => {
+    const ok = await does;
+    if (ok) onDone();
+    return ok;
+  };
+  return (
+    <>
+      {come.length > 0 && (
+        <Bring
+          accounts={come}
+          data={data}
+          busy={many.busy === "bring"}
+          onBring={(what) => then(many.bring(come, what))}
+          trigger={<Button>Bring {come.length} here…</Button>}
+        />
+      )}
+      {fetch.length > 0 && (
+        <Button busy={many.busy === "fetch"} onClick={() => void then(many.fetch(fetch))}>
+          Fetch what has changed for {fetch.length}
+        </Button>
+      )}
+      {compare.length > 0 && (
+        <Button busy={many.busy === "compare"} onClick={() => void then(many.compare(compare))}>
+          Compare {compare.length}
+        </Button>
+      )}
+      {ready.length > 0 && (
+        <>
+          <Button busy={many.busy === "ready"} onClick={() => void then(many.ready(ready))}>
+            Get {ready.length} ready for the switch
+          </Button>
+          <SwitchDialog
+            moves={ready.flatMap((a) => (a.move ? [a.move] : []))}
+            host={data.server?.host ?? ""}
+            busy={many.busy === "switch"}
+            error={many.busy === "" ? many.error : undefined}
+            onSwitch={(what) => then(many.switch(ready, what))}
+            trigger={<Button>Switch {ready.length} over…</Button>}
+          />
+        </>
+      )}
+      {waits.length > 0 && (
+        <Button busy={many.busy === "cancel"} onClick={() => void then(many.cancel(waits))}>
+          Cancel {waits.length === 1 ? "its switch" : `${waits.length} switches`}
+        </Button>
+      )}
+    </>
+  );
+}
+
+interface Rows {
+  rows: OldAccount[];
+  chosen: ReadonlySet<string>;
+  onCheck: (a: OldAccount, on: boolean) => void;
+}
+
+function Choose({ account: a, chosen, onCheck }: { account: OldAccount } & Omit<Rows, "rows">) {
+  return (
+    <input
+      type="checkbox"
+      aria-label={`Choose ${a.user}`}
+      checked={chosen.has(a.user)}
+      disabled={!canBeChosen(a)}
+      onChange={(e) => onCheck(a, e.target.checked)}
+      className="relative z-10 size-4.5 shrink-0 accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-60"
+    />
+  );
+}
+
+function Name({ account: a }: { account: OldAccount }) {
+  return a.move ? (
+    <Link
+      to="/console/moves/$moveId"
+      params={{ moveId: a.move.id }}
+      className="font-semibold underline underline-offset-4 [overflow-wrap:anywhere]"
+    >
+      {a.user}
+    </Link>
+  ) : (
+    <span className="font-semibold [overflow-wrap:anywhere]">{a.user}</span>
+  );
+}
+
+const domainsOf = (a: OldAccount) =>
+  `${a.domain}${a.domains.length > 0 ? ` and ${a.domains.length} more` : ""}`;
+
+const about = (a: OldAccount) =>
+  [
+    a.package || "No package",
+    a.phpVersions.length > 0 ? `PHP ${a.phpVersions.join(", ")}` : "",
+    a.owns > 0 ? `reseller of ${a.owns} ${a.owns === 1 ? "account" : "accounts"}` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+/** Where it is on its way, with what there is to know. */
+function Where({ account: a }: { account: OldAccount }) {
+  const group = groupOf(a);
+  const m = a.move;
+  const needs = group === "need";
+  const why = switchTrouble(m?.switch) ? m?.switch?.problem : m?.problem;
+  return (
+    <div className="flex flex-col gap-0.5">
+      <span className={cx("flex items-start gap-2", needs && "font-semibold text-danger-fg")}>
+        <span
+          aria-hidden
+          className={cx(
+            "mt-1.5 size-2.5 shrink-0 rounded-full",
+            {
+              need: "bg-danger",
+              live: "bg-success-fg",
+              there: "bg-line-strong",
+              way: "bg-primary",
+              here: "bg-primary",
+              ready: "bg-primary",
+            }[group],
+          )}
+        />
+        {whereWords(a)}
+      </span>
+      {why && <span className="ps-4.5 break-words text-danger-fg">{why}</span>}
+      {a.notes.map((note) => (
+        <span key={note.text} className="ps-4.5 break-words text-fg-muted">
+          {note.kind === OldAccountNoteKind.DECIDE && (
+            <span className="font-medium text-danger-fg">To decide: </span>
+          )}
+          {note.text}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function See({ account: a }: { account: OldAccount }) {
+  if (groupOf(a) !== "need" || !a.move) return null;
+  return (
+    <Link
+      to="/console/moves/$moveId"
+      params={{ moveId: a.move.id }}
+      aria-label={`Look at it: ${a.user}`}
+      className={buttonClasses({ size: "sm" })}
+    >
+      Look at it
+    </Link>
+  );
+}
+
+/** The lists of the staff stay dense: a line for each. */
+function Table({ rows, ...choice }: Rows) {
+  return (
+    <div className="overflow-x-auto rounded-xl border border-line bg-surface px-5 pt-1 pb-2 text-sm">
+      <table className="w-full border-collapse">
+        <caption className="sr-only">Accounts</caption>
+        <thead className="text-fg-muted">
+          <tr>
+            {["Account", "Package", "How large", "Where it is on its way", ""].map((h) => (
+              <th
+                key={h}
+                scope="col"
+                className={cx(
+                  "h-9 pe-4 font-medium whitespace-nowrap",
+                  h === "How large" ? "text-end" : "text-start",
+                )}
+              >
+                {h || <span className="sr-only">What to do</span>}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-line border-t border-line">
+          {rows.map((a) => (
+            <tr key={a.user} className="align-top">
+              <th scope="row" className="py-2.5 pe-4 text-start font-normal">
+                <span className="flex items-start gap-3">
+                  <Choose account={a} {...choice} />
+                  <span className="min-w-0">
+                    <Name account={a} />
+                    <span className="block [overflow-wrap:anywhere] text-fg-muted">
+                      {domainsOf(a)}
+                    </span>
+                  </span>
+                </span>
+              </th>
+              <td className="py-2.5 pe-4 text-fg-muted">{about(a)}</td>
+              <td className="py-2.5 pe-4 text-end whitespace-nowrap tabular-nums">
+                {formatBytes(a.bytes)}
+              </td>
+              <td className="min-w-56 py-2.5 pe-4">
+                <Where account={a} />
+              </td>
+              <td className="py-2 text-end">
+                <See account={a} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function List({ rows, ...choice }: Rows) {
+  return (
+    <ul
+      aria-label="Accounts"
+      className="divide-y divide-line rounded-xl border border-line bg-surface px-4 text-sm"
+    >
+      {rows.map((a) => (
+        <li key={a.user} className="flex items-start gap-3 py-3">
+          <span className="mt-0.5">
+            <Choose account={a} {...choice} />
+          </span>
+          <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
+            <Name account={a} />
+            <span className="[overflow-wrap:anywhere] text-fg-muted">
+              {domainsOf(a)} · {formatBytes(a.bytes)} · {about(a)}
+            </span>
+            <Where account={a} />
+            <See account={a} />
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Asks whose they become, before accounts are put into the queue. */
+export function Bring({
   accounts,
-  undecided,
+  data,
   busy,
   onBring,
+  trigger,
 }: {
   accounts: OldAccount[];
-  undecided: string[];
+  data: GetOldServerResponse;
   busy: boolean;
-  onBring: (what: { customerId: string; timeZone: string }) => Promise<void>;
+  onBring: (what: { customerId: string; timeZone: string }) => Promise<boolean>;
+  trigger: ReactNode;
 }) {
   const me = useCurrentUser().data;
   const enabled = useHasPlans() && can(me, Permission.CustomersRead);
-  const { data } = useQuery(CustomerService.method.listCustomers, {}, { enabled });
+  const { data: customers } = useQuery(CustomerService.method.listCustomers, {}, { enabled });
   const [asking, setAsking] = useState(false);
   const [customerId, setCustomerId] = useState("");
   const [timeZone, setTimeZone] = useState(
@@ -423,22 +538,24 @@ function Bring({
   const n = accounts.length;
   const total = accounts.reduce((sum, a) => sum + a.bytes, 0n);
   const what = n === 1 ? (accounts[0]?.user ?? "") : `${n} accounts`;
+  const undecided = [
+    ...new Set(
+      accounts
+        .map((a) => data.packages.find((p) => p.name === a.package))
+        .filter((p) => p && !p.planId && !p.withoutPlan)
+        .map((p) => p?.name ?? ""),
+    ),
+  ];
   return (
     <Dialog
       title={`Bring ${what} here?`}
       description={`${formatBytes(total)} in all. Each becomes a project that is closed to visitors, with its jobs stopped, until it goes live. If something has to be decided about one, it waits for you, and the next one goes on.`}
       open={asking}
       onOpenChange={setAsking}
-      trigger={
-        <Button variant="primary" disabled={n === 0}>
-          Bring {n === 0 ? "accounts" : what} here
-        </Button>
-      }
+      trigger={trigger}
       footer={
         <>
-          <DialogClose asChild>
-            <Button>Not now</Button>
-          </DialogClose>
+          <Button onClick={() => setAsking(false)}>Not now</Button>
           <Button
             variant="primary"
             busy={busy}
@@ -469,7 +586,7 @@ function Bring({
             onChange={(e) => setCustomerId(e.target.value)}
           >
             <option value="">Nobody yet</option>
-            {named(data?.customers ?? []).map((c) => (
+            {named(customers?.customers ?? []).map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
               </option>

@@ -3,15 +3,18 @@
 import {
   type ComparedMailbox,
   type ComparedPage,
+  type ComparedSite,
   type Comparison,
   ComparisonState,
   ComparisonWord,
+  type GetMoveResponse,
   type Move,
   MoveState,
   PageDifference,
   type PageSide,
 } from "@innkeeper/api";
 import type { Tone } from "@innkeeper/ui";
+import { capital, inWords } from "./format.ts";
 import { isSwitching } from "./switches.ts";
 
 const words: Record<ComparisonWord, { label: string; tone: Tone }> = {
@@ -100,3 +103,37 @@ export const otherMailboxes = (boxes: readonly ComparedMailbox[]) =>
 export const mailboxCompared = (b: ComparedMailbox) =>
   b.problem ||
   `${n(Number(b.messages), "message", "messages")} here, and ${b.oldMessages.toLocaleString("en-GB")} there.`;
+
+/** The pages that are worse here than on the old server, with where they are. */
+export const worsePages = (sites: readonly ComparedSite[]) =>
+  sites.flatMap((s) =>
+    s.pages.filter((p) => p.word === ComparisonWord.WORSE).map((page) => ({ host: s.host, page })),
+  );
+
+/** What came of the look at both servers, such as "22 of 24 pages are the same"; empty if there is nothing yet. */
+export function comparedWords(
+  d: Pick<GetMoveResponse, "move" | "comparedSites" | "comparedMailboxes">,
+): string {
+  const c = d.move?.comparison;
+  if (!c || c.word === ComparisonWord.UNSPECIFIED) return "";
+  const all = d.comparedSites.reduce((sum, s) => sum + s.pages.length, 0);
+  const same = d.comparedSites.reduce(
+    (sum, s) => sum + s.pages.filter((p) => p.word === ComparisonWord.SAME).length,
+    0,
+  );
+  if (all === 0) return describeComparison(c.word).label;
+  return same === all ? `All ${all} pages are the same` : `${same} of ${all} pages are the same`;
+}
+
+/** What is worse here, in a sentence for the lamp. */
+export function worseWords(
+  d: Pick<GetMoveResponse, "comparedSites" | "comparedMailboxes">,
+): string {
+  const worse = worsePages(d.comparedSites).length;
+  const all = d.comparedSites.reduce((sum, s) => sum + s.pages.length, 0);
+  if (worse > 0)
+    return `${capital(inWords(worse))} of ${all} ${all === 1 ? "page" : "pages"} ${worse === 1 ? "is" : "are"} worse here`;
+  return otherMailboxes(d.comparedMailboxes).length > 0
+    ? "Not all of its mail is here"
+    : "Something is worse here";
+}

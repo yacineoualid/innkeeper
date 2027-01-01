@@ -3,7 +3,7 @@
 import { type Timestamp, timestampFromDate } from "@bufbuild/protobuf/wkt";
 import type { Move } from "@innkeeper/api";
 import { Button, Checkbox, ChoiceGroup, Dialog, DialogClose, Field, Notice } from "@innkeeper/ui";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { wasLive } from "../../lib/switches.ts";
 
 /** What the input for a time takes: such as 2027-01-31T02:00, in the reader's own time zone. */
@@ -25,6 +25,9 @@ export function SwitchDialog({
   disabled,
   busy,
   error,
+  tonight = false,
+  trigger,
+  quiet = false,
   onSwitch,
 }: {
   moves: Move[];
@@ -33,10 +36,16 @@ export function SwitchDialog({
   disabled?: boolean;
   busy: boolean;
   error?: string | undefined;
+  /** Most do it at night, when they are asked about many at once. */
+  tonight?: boolean;
+  /** The button for it, if it is another than "Switch … over". */
+  trigger?: ReactNode;
+  /** Something else comes first on the page. */
+  quiet?: boolean;
   onSwitch: (what: { notBefore?: Timestamp; overwrite: boolean }) => Promise<boolean>;
 }) {
   const [asking, setAsking] = useState(false);
-  const [when, setWhen] = useState("now");
+  const [when, setWhen] = useState(tonight ? "later" : "now");
   const [at, setAt] = useState(() => forInput(nextNight()));
   const [overwrite, setOverwrite] = useState(false);
   const n = moves.length;
@@ -58,9 +67,11 @@ export function SwitchDialog({
       open={asking}
       onOpenChange={setAsking}
       trigger={
-        <Button variant="primary" disabled={disabled || n === 0}>
-          Switch {n === 0 ? "accounts" : what} over
-        </Button>
+        trigger ?? (
+          <Button variant={quiet ? "secondary" : "primary"} disabled={disabled || n === 0}>
+            Switch {n === 0 ? "accounts" : what} over
+          </Button>
+        )
       }
       footer={
         <>

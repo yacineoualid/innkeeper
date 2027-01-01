@@ -14,38 +14,53 @@ import {
   Button,
   Card,
   Dialog,
-  DialogClose,
   Field,
+  Menu,
+  MenuItem,
   Notice,
+  OnLamp,
+  PageHead,
+  Rule,
+  Rules,
   SelectField,
+  Skeleton,
   Spinner,
   Switch,
+  Tally,
+  textLink,
 } from "@innkeeper/ui";
-import { useNavigate } from "@tanstack/react-router";
-import { RefreshCw } from "lucide-react";
-import { useState } from "react";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { ChevronDown } from "lucide-react";
+import { type FormEvent, useId, useState } from "react";
 import { compares } from "../../lib/comparisons.ts";
 import { errorMessage } from "../../lib/errors.ts";
-import { formatTime } from "../../lib/format.ts";
+import { capital, formatTime, inWords } from "../../lib/format.ts";
 import { formatBytes } from "../../lib/nodes.ts";
 import {
+  canCome,
+  countGroups,
   describeOldServer,
+  groupOf,
+  groups,
   oldServerGoesOn,
   packageWords,
   switches,
   under,
 } from "../../lib/oldServers.ts";
+import { canSwitch } from "../../lib/switches.ts";
 import { useAction } from "../domains/useAction.ts";
 import { CopyField } from "../panel/CopyField.tsx";
 import { useHasPlans } from "../plans/PlanChoice.tsx";
 import { HowItWent } from "./HowItWent.tsx";
-import { OldAccounts } from "./OldAccounts.tsx";
+import { Bring, OldAccounts, useManyAccounts } from "./OldAccounts.tsx";
 import { OldResellers } from "./OldResellers.tsx";
 import { nobodyNeeds, StillNeeded, SwitchesHeld } from "./StillNeeded.tsx";
+import { SwitchDialog } from "./SwitchDialog.tsx";
 
-/** An old server: how it is connected, what it has, and how that comes here (ADR-0063). */
+const back = <Link to="/console/moves">Moves</Link>;
+
+/** An old server: where its accounts are on their way here, and how that goes on (ADR-0063, ADR-0085). */
 export function OldServerPage({ id }: { id: string }) {
-  const client = createClient(OldServerService, useTransport());
   const { data, error, refetch } = useQuery(
     OldServerService.method.getOldServer,
     { id },
@@ -58,66 +73,188 @@ export function OldServerPage({ id }: { id: string }) {
             : 30_000,
     },
   );
-  const s = data?.server;
-  if (!s) {
+  if (!data?.server) {
     return error ? (
       <Notice tone="danger">{errorMessage(error)}</Notice>
     ) : (
-      <p className="text-fg-muted">Loading…</p>
+      <Skeleton className="h-96" />
     );
   }
+  return <Connected data={data} error={error ? errorMessage(error) : ""} onChange={refetch} />;
+}
+
+/** How it stands with all of them, in a sentence. */
+function summary(data: GetOldServerResponse, s: OldServer): string {
+  const all = data.accounts.length;
+  if (all === 0) return [s.panel, s.system].filter(Boolean).join(" on ");
+  const n = countGroups(data.accounts);
+  const here = n.live + n.ready + n.here;
+  const what = `${all.toLocaleString("en")} ${all === 1 ? "account" : "accounts"} of ${s.panel || "cPanel"}.`;
+  if (here === 0) return `${what} None of them is here yet, and nothing changes there.`;
+  if (n.live === 0)
+    return `${what} ${capital(inWords(here))} ${here === 1 ? "is" : "are"} here, and nothing changed there.`;
+  return n.live === all
+    ? `${what} All of them are live here.`
+    : `${what} ${capital(inWords(n.live))} ${n.live === 1 ? "is" : "are"} live here.`;
+}
+
+function Connected({
+  data,
+  error,
+  onChange,
+}: {
+  data: GetOldServerResponse;
+  error: string;
+  onChange: () => Promise<unknown>;
+}) {
+  const s = data.server as OldServer;
+  const client = createClient(OldServerService, useTransport());
+  const { busy, error: failed, run } = useAction(onChange);
+  const many = useManyAccounts(data, onChange);
+  const [asked, setAsked] = useState<"report" | "forget">();
   const { label, tone } = describeOldServer(s);
+  const n = countGroups(data.accounts);
+  const some = data.accounts.length > 0;
+  // That it can go is the first thing to say, and until then the accounts are.
+  const done = nobodyNeeds(data.need);
+  const come = data.accounts.filter((a) => !a.move && canCome(a));
+  const ready = data.accounts.filter((a) => groupOf(a) === "ready" && canSwitch(a.move));
   return (
     <>
-      <div className="flex flex-col gap-1">
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-semibold break-all">{s.host}</h1>
-          <Badge tone={tone}>{label}</Badge>
-        </div>
-        <p className="break-words text-fg-muted">
-          {[s.panel, s.system, s.software, `its accounts come to ${s.nodeName}`]
-            .filter(Boolean)
-            .join(" · ")}
-        </p>
-      </div>
-      {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
+      <PageHead
+        title={s.host}
+        back={back}
+        status={tone !== "success" && <Badge tone={tone}>{label}</Badge>}
+        actions={
+          s.confirmedAt && (
+            <>
+              <Menu
+                align="end"
+                trigger={
+                  <Button size="md">
+                    More
+                    <ChevronDown aria-hidden size={16} />
+                  </Button>
+                }
+              >
+                <MenuItem
+                  disabled={s.looking || busy !== ""}
+                  onSelect={() => void run("look", () => client.lookAtOldServer({ id: s.id }))}
+                >
+                  Look again what is there
+                </MenuItem>
+                {data.accounts.some((a) => a.move) && (
+                  <MenuItem onSelect={() => setAsked("report")}>
+                    How it went, without names…
+                  </MenuItem>
+                )}
+                <MenuItem danger onSelect={() => setAsked("forget")}>
+                  Forget this server…
+                </MenuItem>
+              </Menu>
+              {come.length > 0 && (
+                <Bring
+                  accounts={come}
+                  data={data}
+                  busy={many.busy === "bring"}
+                  onBring={(what) => many.bring(come, what)}
+                  trigger={
+                    <Button size="md" variant={ready.length > 0 ? "secondary" : "primary"}>
+                      Bring {come.length === 1 ? "the last one" : `all ${come.length}`}…
+                    </Button>
+                  }
+                />
+              )}
+              {ready.length > 0 && (
+                <SwitchDialog
+                  moves={ready.flatMap((a) => (a.move ? [a.move] : []))}
+                  host={s.host}
+                  busy={many.busy === "switch"}
+                  error={many.busy === "" ? many.error : undefined}
+                  tonight
+                  onSwitch={(what) => many.switch(ready, what)}
+                  trigger={
+                    <Button size="md" variant="primary">
+                      Switch {ready.length} over…
+                    </Button>
+                  }
+                />
+              )}
+            </>
+          )
+        }
+      >
+        {summary(data, s)}
+      </PageHead>
+      {error && <Notice tone="danger">{error}</Notice>}
+      {failed && <Notice tone="danger">{failed}</Notice>}
+      {many.says}
       {s.confirmedAt ? (
-        <Trouble server={s} onChange={refetch} />
+        <Trouble server={s} onChange={onChange} />
       ) : (
-        <Steps server={s} onChange={refetch} />
+        <Steps server={s} onChange={onChange} />
       )}
-      {s.switchesHeld && <SwitchesHeld id={s.id} onChange={refetch} />}
-      {data.accounts.length > 0 && (
+      {s.switchesHeld && <SwitchesHeld id={s.id} onChange={onChange} />}
+      {s.looking && (
+        <div role="status" className="flex items-start gap-3">
+          <Spinner />
+          <p>
+            Innkeeper asks for the accounts, their sizes and their packages. With many accounts,
+            that takes some minutes.
+          </p>
+        </div>
+      )}
+      {data.notes.length > 0 && (
+        <Notice tone="warning" title="Not everything could be read">
+          <ul className="list-disc ps-5">
+            {data.notes.map((text) => (
+              <li key={text} className="break-words">
+                {text}
+              </li>
+            ))}
+          </ul>
+        </Notice>
+      )}
+      {some && (
         <>
-          <Packages data={data} onChange={refetch} />
-          <OldAccounts data={data} onChange={refetch} />
+          <Undecided data={data} onChange={onChange} />
+          <Tally
+            label="Where they are on their way"
+            all={groups
+              .filter((g) => n[g.id] > 0)
+              .map((g) => ({ id: g.id, name: g.name, n: n[g.id], tone: g.tone }))}
+          />
+          {done && <StillNeeded data={data} onChange={onChange} />}
+          <OldAccounts data={data} many={many} />
+          {!done && <StillNeeded data={data} onChange={onChange} />}
           <OldResellers data={data} />
-          <StillNeeded data={data} onChange={refetch} />
         </>
       )}
-      {s.confirmedAt && (
-        <>
-          <WhatIsThere data={data} onChange={refetch} />
-          {data.accounts.length > 0 && (
-            <Queue
-              key={`${s.atOnce}/${s.megabytesPerSecond}/${s.nightly}`}
-              server={s}
-              onChange={refetch}
-            />
-          )}
-        </>
-      )}
-      {data.accounts.some((a) => a.move) && (
+      {s.confirmedAt && <HowTheyCome data={data} onChange={onChange} />}
+      <Dialog
+        open={asked === "report"}
+        onOpenChange={() => setAsked(undefined)}
+        title="How it went, without names"
+        footer={<Button onClick={() => setAsked(undefined)}>Done</Button>}
+      >
         <HowItWent
+          bare
           what="no domains, no addresses"
           write={() => client.saveOldServerReport({ id: s.id })}
         />
-      )}
+      </Dialog>
       <Forget
         server={s}
         led={data.need && !nobodyNeeds(data.need) ? data.need.led : 0}
-        onChange={refetch}
+        asking={asked === "forget"}
+        onClose={() => setAsked(undefined)}
+        onChange={onChange}
       />
+      {!s.confirmedAt && (
+        <div>
+          <Button onClick={() => setAsked("forget")}>Forget this server…</Button>
+        </div>
+      )}
     </>
   );
 }
@@ -251,83 +388,13 @@ function Trouble({ server: s, onChange }: { server: OldServer; onChange: () => P
   );
 }
 
-/** When the list was made, how much room there is, and what could not be read. */
-function WhatIsThere({
-  data,
-  onChange,
-}: {
-  data: GetOldServerResponse;
-  onChange: () => Promise<unknown>;
-}) {
-  const client = createClient(OldServerService, useTransport());
-  const { busy, error, run } = useAction(onChange);
-  const s = data.server as OldServer;
-  return (
-    <Card
-      title="What is there"
-      actions={
-        <Button
-          size="sm"
-          busy={busy === "look"}
-          disabled={s.looking}
-          onClick={() => run("look", () => client.lookAtOldServer({ id: s.id }))}
-        >
-          <RefreshCw aria-hidden size={14} />
-          Look again
-        </Button>
-      }
-    >
-      <div className="flex flex-col gap-3">
-        {s.looking && (
-          <div role="status" className="flex items-start gap-3">
-            <Spinner />
-            <p>
-              Innkeeper asks for the accounts, their sizes and their packages. With many accounts,
-              that takes some minutes.
-            </p>
-          </div>
-        )}
-        {s.lookedAt && (
-          <p>
-            {s.accounts.toLocaleString("en-GB")} {s.accounts === 1 ? "account" : "accounts"}, as of{" "}
-            {formatTime(s.lookedAt)}.
-          </p>
-        )}
-        {data.spaces.length > 0 && (
-          <p>
-            Over there,{" "}
-            {data.spaces
-              .map((x) => `${formatBytes(x.freeBytes)} are free in ${x.folder}`)
-              .join(", ")}
-            . An account is packed there without its files, so little of that is needed.
-          </p>
-        )}
-        {data.roomBytes !== undefined && (
-          <p>
-            On {s.nodeName}, projects can take {formatBytes(data.roomBytes)} more.
-          </p>
-        )}
-        {data.notes.length > 0 && (
-          <Notice tone="warning" title="Not everything could be read">
-            <ul className="list-disc ps-5">
-              {data.notes.map((n) => (
-                <li key={n} className="break-words">
-                  {n}
-                </li>
-              ))}
-            </ul>
-          </Notice>
-        )}
-        {error && <Notice tone="danger">{error}</Notice>}
-      </div>
-    </Card>
-  );
-}
-
 const none = "-";
 
-/** Which plan the accounts of each package get. */
-function Packages({
+const openPackages = (data: GetOldServerResponse) =>
+  data.packages.filter((p) => !p.planId && !p.withoutPlan);
+
+/** Nothing can come before somebody has said what the packages become. So that is on the lamp. */
+function Undecided({
   data,
   onChange,
 }: {
@@ -337,19 +404,17 @@ function Packages({
   const client = createClient(OldServerService, useTransport());
   const { busy, error, run } = useAction(onChange);
   const hasPlans = useHasPlans();
-  const plans = useQuery(PlanService.method.listPlans, {}, { enabled: hasPlans });
   const id = data.server?.id ?? "";
-  const open = data.packages.filter((p) => !p.planId && !p.withoutPlan);
-  // Once all are decided, they are out of the way the next time.
-  const [shown] = useState(open.length > 0);
-  if (data.packages.length === 0) return null;
+  const open = openPackages(data);
+  if (open.length === 0) return null;
   if (!hasPlans) {
     // A personal server has no plans: there is nothing to choose.
-    return open.length === 0 ? null : (
-      <Card title="Packages">
+    return (
+      <OnLamp title="What the accounts may have">
         <p>This installation has no plans, so the accounts get the usual limits of a project.</p>
-        <div className="mt-3 flex flex-col items-start gap-3">
+        <div className="flex flex-col items-start gap-3">
           <Button
+            variant="primary"
             busy={busy === "none"}
             onClick={() =>
               run("none", async () => {
@@ -361,17 +426,83 @@ function Packages({
           </Button>
           {error && <Notice tone="danger">{error}</Notice>}
         </div>
-      </Card>
+      </OnLamp>
     );
   }
   return (
-    <Card
-      title="Packages become plans"
-      description="Say once for each package which plan its accounts get. cPanel knows no limits for memory and processors: a plan that is made here gets the usual ones. Change them under Plans."
-      actions={
-        open.length > 0 && (
+    <OnLamp
+      title={
+        open.length === 1
+          ? `Which plan do the accounts of ${open[0]?.name} get?`
+          : `Which plans do the accounts of ${inWords(open.length).toLowerCase()} packages get?`
+      }
+    >
+      <p>
+        Say it once for each, and then they can come. cPanel knows no limits for memory and
+        processors: a plan that is made here gets the usual ones, and you can change them later.
+      </p>
+      <Packages data={data} onChange={onChange} lit />
+    </OnLamp>
+  );
+}
+
+/** Which plan the accounts of each package get. */
+function Packages({
+  data,
+  onChange,
+  lit = false,
+}: {
+  data: GetOldServerResponse;
+  onChange: () => Promise<unknown>;
+  /** On the lamp, there are only those that nobody has decided yet. */
+  lit?: boolean;
+}) {
+  const client = createClient(OldServerService, useTransport());
+  const { busy, error, run } = useAction(onChange);
+  const plans = useQuery(PlanService.method.listPlans);
+  const id = data.server?.id ?? "";
+  const open = openPackages(data);
+  return (
+    <div className="flex flex-col gap-3">
+      {error && <Notice tone="danger">{error}</Notice>}
+      <ul aria-label="Packages" className={lit ? "rounded-lg bg-surface px-4 text-fg" : ""}>
+        {(lit ? open : data.packages).map((p) => (
+          <li
+            key={p.name}
+            className="grid items-center gap-x-4 gap-y-2 border-t border-line py-3 first:border-0 sm:grid-cols-[1fr_16rem]"
+          >
+            <div className="min-w-0 text-sm">
+              <p className="font-medium break-words">{p.name}</p>
+              <p className="text-fg-muted">
+                {p.accounts} {p.accounts === 1 ? "account" : "accounts"} · {packageWords(p)}
+              </p>
+            </div>
+            <SelectField
+              label={`Plan for ${p.name}`}
+              value={p.planId || (p.withoutPlan ? none : "")}
+              disabled={busy !== ""}
+              onChange={(e) => {
+                const planId = e.target.value === none ? "" : e.target.value;
+                void run(p.name, () => client.choosePlan({ id, package: p.name, planId }));
+              }}
+            >
+              <option value="" disabled>
+                Choose a plan
+              </option>
+              {plans.data?.plans.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.name}
+                </option>
+              ))}
+              <option value={none}>No plan: the usual limits</option>
+            </SelectField>
+          </li>
+        ))}
+      </ul>
+      {lit && open.length > 0 && (
+        <div>
           <Button
-            size="sm"
+            variant="primary"
             busy={busy === "make"}
             onClick={() =>
               run("make", async () => {
@@ -382,60 +513,25 @@ function Packages({
           >
             {open.length === 1 ? `Make a plan for ${open[0]?.name}` : `Make ${open.length} plans`}
           </Button>
-        )
-      }
-    >
-      {error && <Notice tone="danger">{error}</Notice>}
-      <details open={shown}>
-        <summary className="cursor-pointer font-medium">
-          {data.packages.length === 1 ? "One package" : `${data.packages.length} packages`}
-          {open.length === 0 && ", all decided"}
-        </summary>
-        <ul aria-label="Packages" className="divide-y divide-line">
-          {data.packages.map((p) => (
-            <li
-              key={p.name}
-              className="grid items-center gap-x-4 gap-y-2 py-3 sm:grid-cols-[1fr_16rem]"
-            >
-              <div className="min-w-0">
-                <p className="font-medium break-words">{p.name}</p>
-                <p className="text-xs text-fg-muted">
-                  {p.accounts} {p.accounts === 1 ? "account" : "accounts"} · {packageWords(p)}
-                </p>
-              </div>
-              <SelectField
-                label={`Plan for ${p.name}`}
-                value={p.planId || (p.withoutPlan ? none : "")}
-                disabled={busy !== ""}
-                onChange={(e) => {
-                  const planId = e.target.value === none ? "" : e.target.value;
-                  void run(p.name, () => client.choosePlan({ id, package: p.name, planId }));
-                }}
-              >
-                <option value="" disabled>
-                  Choose a plan
-                </option>
-                {plans.data?.plans.map((x) => (
-                  <option key={x.id} value={x.id}>
-                    {x.name}
-                  </option>
-                ))}
-                <option value={none}>No plan: the usual limits</option>
-              </SelectField>
-            </li>
-          ))}
-        </ul>
-      </details>
-    </Card>
+        </div>
+      )}
+    </div>
   );
 }
 
-/** How many come at once, how fast, and whether anything begins. */
-function Queue({ server: s, onChange }: { server: OldServer; onChange: () => Promise<unknown> }) {
+/** What was said once about how they come, each in a sentence. */
+function HowTheyCome({
+  data,
+  onChange,
+}: {
+  data: GetOldServerResponse;
+  onChange: () => Promise<unknown>;
+}) {
+  const s = data.server as OldServer;
   const client = createClient(OldServerService, useTransport());
   const { busy, error, run } = useAction(onChange);
-  const [atOnce, setAtOnce] = useState(String(s.atOnce));
-  const [speed, setSpeed] = useState(s.megabytesPerSecond > 0 ? String(s.megabytesPerSecond) : "");
+  const hasPlans = useHasPlans();
+  const [packages, setPackages] = useState(false);
   const now = {
     id: s.id,
     atOnce: s.atOnce,
@@ -443,36 +539,176 @@ function Queue({ server: s, onChange }: { server: OldServer; onChange: () => Pro
     paused: s.paused,
     nightly: s.nightly,
   };
-  const changed = Number(atOnce) !== s.atOnce || (Number(speed) || 0) !== s.megabytesPerSecond;
+  const some = data.accounts.length > 0;
   return (
-    <Card
-      title="How they come"
-      description="The old server has sites to serve meanwhile: what runs there for this has the lowest priority."
-      actions={
-        <Button
-          size="sm"
-          variant={s.paused ? "primary" : "secondary"}
-          busy={busy === "pause"}
-          onClick={() => run("pause", () => client.changeOldServer({ ...now, paused: !s.paused }))}
+    <section aria-labelledby="how-they-come" className="flex flex-col gap-2.5">
+      <h2 id="how-they-come" className="text-xl font-semibold">
+        How they come
+      </h2>
+      <Rules label="How they come">
+        {some && (
+          <AtOnce
+            server={s}
+            onSave={(to) => client.changeOldServer({ ...now, ...to })}
+            onChange={onChange}
+          />
+        )}
+        {some && (
+          <Rule
+            name="Whether anything begins"
+            holds={s.paused ? "Nothing new begins" : "They come one after the other"}
+            action={
+              <Button
+                variant={s.paused ? "primary" : "secondary"}
+                busy={busy === "pause"}
+                onClick={() =>
+                  void run("pause", () => client.changeOldServer({ ...now, paused: !s.paused }))
+                }
+              >
+                {s.paused ? "Let it go on" : "Pause"}
+              </Button>
+            }
+          >
+            {s.paused
+              ? under(s) > 0
+                ? "What is under way ends."
+                : "Until you let it go on."
+              : "As you put them into the queue."}
+          </Rule>
+        )}
+        {some && (
+          <Rule
+            name="Each night"
+            holds={s.nightly ? "What has changed there is fetched" : "Nothing is fetched"}
+            action={
+              <Switch
+                label="Fetch what has changed each night"
+                hideLabel
+                checked={s.nightly}
+                disabled={busy !== ""}
+                onChange={(nightly) =>
+                  void run("nightly", () => client.changeOldServer({ ...now, nightly }))
+                }
+              />
+            }
+          >
+            Between 1 and 5 o'clock, for all projects from here that are not live yet. Their files
+            and databases become what they are over there.
+          </Rule>
+        )}
+        {hasPlans && data.packages.length > 0 && (
+          <Rule
+            name="Packages become plans"
+            holds={
+              openPackages(data).length > 0
+                ? `${capital(inWords(openPackages(data).length))} of ${data.packages.length} ${openPackages(data).length === 1 ? "is" : "are"} not decided`
+                : data.packages.length === 1
+                  ? "One package, and it is decided"
+                  : `${capital(inWords(data.packages.length))} packages, all decided`
+            }
+            action={<Button onClick={() => setPackages(true)}>Show them…</Button>}
+          >
+            <Dialog
+              open={packages}
+              onOpenChange={setPackages}
+              title="Packages become plans"
+              description="Say once for each package which plan its accounts get."
+              footer={<Button onClick={() => setPackages(false)}>Done</Button>}
+            >
+              <Packages data={data} onChange={onChange} />
+            </Dialog>
+            Which plan the accounts of each package get.{" "}
+            <Link to="/console/plans" className={textLink}>
+              Your plans
+            </Link>
+          </Rule>
+        )}
+        <Rule
+          name="What is there"
+          holds={
+            s.lookedAt
+              ? `${s.accounts.toLocaleString("en")} ${s.accounts === 1 ? "account" : "accounts"}, as of ${formatTime(s.lookedAt)}`
+              : "Nobody has looked yet"
+          }
+          action={
+            <Button
+              busy={busy === "look"}
+              disabled={s.looking}
+              onClick={() => void run("look", () => client.lookAtOldServer({ id: s.id }))}
+            >
+              Look again
+            </Button>
+          }
         >
-          {s.paused ? "Let it go on" : "Pause"}
+          {[
+            s.software,
+            data.spaces.length > 0 &&
+              `Over there, ${data.spaces.map((x) => `${formatBytes(x.freeBytes)} are free in ${x.folder}`).join(", ")}. An account is packed there without its files, so little of that is needed.`,
+            data.roomBytes !== undefined &&
+              `On ${s.nodeName}, where they come to, projects can take ${formatBytes(data.roomBytes)} more.`,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </Rule>
+      </Rules>
+      {error && <Notice tone="danger">{error}</Notice>}
+    </section>
+  );
+}
+
+/** How many come at once, and how fast. */
+function AtOnce({
+  server: s,
+  onSave,
+  onChange,
+}: {
+  server: OldServer;
+  onSave: (to: { atOnce: number; megabytesPerSecond: number }) => Promise<unknown>;
+  onChange: () => Promise<unknown>;
+}) {
+  const { busy, error, run } = useAction(onChange);
+  const form = useId();
+  const [open, setOpen] = useState(false);
+  const [atOnce, setAtOnce] = useState(String(s.atOnce));
+  const [speed, setSpeed] = useState(s.megabytesPerSecond > 0 ? String(s.megabytesPerSecond) : "");
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    const ok = await run("save", () =>
+      onSave({ atOnce: Number(atOnce), megabytesPerSecond: Number(speed) || 0 }),
+    );
+    if (ok) setOpen(false);
+  }
+  return (
+    <Rule
+      name="How many at once, and how fast"
+      holds={`${capital(inWords(s.atOnce))} at once, ${s.megabytesPerSecond > 0 ? `with at most ${s.megabytesPerSecond} MB a second for all together` : "as fast as it goes"}`}
+      action={
+        <Button aria-label="Change… How many at once" onClick={() => setOpen(true)}>
+          Change…
         </Button>
       }
     >
-      <div className="flex flex-col gap-4">
-        {s.paused && <p>Nothing new begins{under(s) > 0 ? ". What is under way ends" : ""}.</p>}
+      The old server has sites to serve meanwhile: what runs there for this has the lowest priority.
+      <Dialog
+        open={open}
+        onOpenChange={(now) => busy === "" && setOpen(now)}
+        title="How many at once, and how fast"
+        footer={
+          <>
+            <Button disabled={busy !== ""} onClick={() => setOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" form={form} variant="primary" busy={busy !== ""}>
+              Save
+            </Button>
+          </>
+        }
+      >
         <form
-          className="flex flex-wrap items-end gap-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void run("save", () =>
-              client.changeOldServer({
-                ...now,
-                atOnce: Number(atOnce),
-                megabytesPerSecond: Number(speed) || 0,
-              }),
-            );
-          }}
+          id={form}
+          aria-label="How many at once, and how fast"
+          onSubmit={save}
+          className="flex flex-col gap-4"
         >
           <SelectField
             label="Accounts at once"
@@ -493,51 +729,39 @@ function Queue({ server: s, onChange }: { server: OldServer; onChange: () => Pro
             inputMode="numeric"
             autoComplete="off"
           />
-          <Button type="submit" disabled={!changed} busy={busy === "save"}>
-            Save
-          </Button>
+          {error && <Notice tone="danger">{error}</Notice>}
         </form>
-        <Switch
-          label="Fetch what has changed each night"
-          hint="Between 1 and 5 o'clock, for all projects from here that are not live yet. Their files and databases become what they are over there."
-          checked={s.nightly}
-          disabled={busy !== ""}
-          onChange={(nightly) =>
-            void run("nightly", () => client.changeOldServer({ ...now, nightly }))
-          }
-        />
-        {error && <Notice tone="danger">{error}</Notice>}
-      </div>
-    </Card>
+      </Dialog>
+    </Rule>
   );
 }
 
 function Forget({
   server: s,
   led,
+  asking,
+  onClose,
   onChange,
 }: {
   server: OldServer;
   /** How many accounts it still leads here, unless nobody needs that any more. */
   led: number;
+  asking: boolean;
+  onClose: () => void;
   onChange: () => Promise<unknown>;
 }) {
   const client = createClient(OldServerService, useTransport());
   const navigate = useNavigate();
   const { busy, error, run } = useAction(onChange);
-  const [asking, setAsking] = useState(false);
   return (
     <Dialog
       title={`Forget ${s.host}?`}
       description="The key for it is deleted. Projects that came from there stay, and nothing more is fetched for them. Take the line out of /root/.ssh/authorized_keys over there, too."
       open={asking}
-      onOpenChange={setAsking}
-      trigger={<Button className="self-start">Forget this server</Button>}
+      onOpenChange={(now) => !now && onClose()}
       footer={
         <>
-          <DialogClose asChild>
-            <Button>Keep it</Button>
-          </DialogClose>
+          <Button onClick={onClose}>Keep it</Button>
           <Button
             variant="danger"
             busy={busy === "forget"}

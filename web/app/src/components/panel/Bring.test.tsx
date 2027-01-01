@@ -191,6 +191,8 @@ describe("the page", () => {
     expect(fill).toBeDisabled();
     expect(screen.getByText(/It is bakery_shop here/)).toBeVisible();
     await expectAccessible(container);
+    const lamp = screen.getByRole("region", { name: "Needs you" });
+    expect(lamp).toHaveTextContent("One thing has to be decided");
     fireEvent.click(screen.getByRole("button", { name: "Leave it out: example.com" }));
     fireEvent.change(screen.getByLabelText(/Time zone of your jobs/), {
       target: { value: "Europe/Paris" },

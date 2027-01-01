@@ -36,7 +36,7 @@ import { formatBytes } from "../../lib/nodes.ts";
 import { useUpload } from "../../lib/upload.ts";
 import { useAction } from "../domains/useAction.ts";
 import { ComparedSites } from "../moves/ComparisonCard.tsx";
-import { Lines, Report } from "../moves/MoveReport.tsx";
+import { Lines, Report, Undecided } from "../moves/MoveReport.tsx";
 import { CopyField } from "./CopyField.tsx";
 import { SectionLink } from "./ProjectNav.tsx";
 import { TimeZones } from "./TimeZones.tsx";
@@ -82,6 +82,9 @@ export function BringPage({ project }: { project: Account }) {
   return (
     <>
       {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
+      {data.state === BringState.LOOKED && (
+        <Undecided lines={data.lines} leaveOut={leaveOut} onLeaveOut={setLeaveOut} />
+      )}
       {data.state === BringState.UNSPECIFIED && data.archive?.going ? (
         <Card title="It is given up">
           <Going />

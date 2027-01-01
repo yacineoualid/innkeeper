@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { type MoveLine, MovePart, type MoveReport, MoveWord } from "@innkeeper/api";
-import { Badge, Button, Card, Notice } from "@innkeeper/ui";
+import { Badge, Button, Card, Notice, OnLamp } from "@innkeeper/ui";
 import { Download } from "lucide-react";
+import { capital, inWords } from "../../lib/format.ts";
 import {
   byPart,
   cameAlong,
@@ -192,11 +193,43 @@ export function Lines({
   lines,
   leaveOut,
   onLeaveOut,
+  folded = false,
 }: {
   lines: MoveLine[];
   leaveOut: string[];
   onLeaveOut: ((names: string[]) => void) | undefined;
+  /** Once it is here, that is no more the first thing to read. */
+  folded?: boolean;
 }) {
+  const all = (
+    <div className="flex flex-col gap-5">
+      {byPart(lines).map((g) => (
+        <section key={g.part} aria-label={g.part}>
+          <h3 className="font-semibold">{g.part}</h3>
+          <ul className="divide-y divide-line">
+            {g.lines.map((l, i) => (
+              <li
+                // biome-ignore lint/suspicious/noArrayIndexKey: two lines can be about the same thing
+                key={`${l.name}/${i}`}
+                className="flex flex-col gap-1 py-2 sm:flex-row sm:items-start sm:gap-3"
+              >
+                <span className="shrink-0 sm:w-28">
+                  <Badge tone={describeWord(l.word).tone}>{describeWord(l.word).label}</Badge>
+                </span>
+                <span className="min-w-0 flex-1 break-words">
+                  <span className="font-medium">{l.name}</span>
+                  {l.text && <span className="text-fg-muted"> {l.text}</span>}
+                </span>
+                {onLeaveOut && l.part === MovePart.SITES && l.word !== MoveWord.DECIDE && (
+                  <LeaveOut line={l} leaveOut={leaveOut} onChange={onLeaveOut} />
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  );
   const totals = [MoveWord.DECIDE, MoveWord.CHANGES, MoveWord.STAYS, MoveWord.COMES]
     .map((word) => ({ ...describeWord(word), n: lines.filter((l) => l.word === word).length }))
     .filter((t) => t.n > 0);
@@ -213,34 +246,58 @@ export function Lines({
         </span>
       }
     >
-      <div className="flex flex-col gap-5">
-        {byPart(lines).map((g) => (
-          <section key={g.part} aria-label={g.part}>
-            <h3 className="font-semibold">{g.part}</h3>
-            <ul className="divide-y divide-line">
-              {g.lines.map((l, i) => (
-                <li
-                  // biome-ignore lint/suspicious/noArrayIndexKey: two lines can be about the same thing
-                  key={`${l.name}/${i}`}
-                  className="flex flex-col gap-1 py-2 sm:flex-row sm:items-start sm:gap-3"
-                >
-                  <span className="shrink-0 sm:w-28">
-                    <Badge tone={describeWord(l.word).tone}>{describeWord(l.word).label}</Badge>
-                  </span>
-                  <span className="min-w-0 flex-1 break-words">
-                    <span className="font-medium">{l.name}</span>
-                    {l.text && <span className="text-fg-muted"> {l.text}</span>}
-                  </span>
-                  {onLeaveOut && l.part === MovePart.SITES && (
-                    <LeaveOut line={l} leaveOut={leaveOut} onChange={onLeaveOut} />
-                  )}
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
-      </div>
+      {folded ? (
+        <details>
+          <summary className="cursor-pointer font-medium">
+            {lines.length === 1 ? "One line" : `All ${lines.length} lines`}
+          </summary>
+          <div className="pt-4">{all}</div>
+        </details>
+      ) : (
+        all
+      )}
     </Card>
+  );
+}
+
+/** What has to be decided before it can come, on the lamp. */
+export function Undecided({
+  lines,
+  leaveOut,
+  onLeaveOut,
+}: {
+  lines: MoveLine[];
+  leaveOut: string[];
+  onLeaveOut: (names: string[]) => void;
+}) {
+  const open = lines.filter((l) => l.word === MoveWord.DECIDE);
+  if (open.length === 0) return null;
+  return (
+    <OnLamp
+      title={
+        open.length === 1
+          ? "One thing has to be decided"
+          : `${capital(inWords(open.length))} things have to be decided`
+      }
+    >
+      <ul aria-label="To decide" className="rounded-lg bg-surface px-4 text-sm text-fg">
+        {open.map((l, i) => (
+          <li
+            // biome-ignore lint/suspicious/noArrayIndexKey: two lines can be about the same thing
+            key={`${l.name}/${i}`}
+            className="flex flex-wrap items-start justify-between gap-3 border-t border-line py-3 first:border-0"
+          >
+            <span className="min-w-0 flex-1 basis-64 break-words">
+              <span className="font-medium">{l.name}</span>
+              {l.text && <span className="text-fg-muted"> {l.text}</span>}
+            </span>
+            {l.part === MovePart.SITES && (
+              <LeaveOut line={l} leaveOut={leaveOut} onChange={onLeaveOut} />
+            )}
+          </li>
+        ))}
+      </ul>
+    </OnLamp>
   );
 }
 

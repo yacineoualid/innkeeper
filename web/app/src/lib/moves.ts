@@ -13,7 +13,8 @@ import {
   MoveState,
   MoveWord,
 } from "@innkeeper/api";
-import type { BadgeTone } from "@innkeeper/ui";
+import type { BadgeTone, TimelineStep } from "@innkeeper/ui";
+import { formatTime } from "./format.ts";
 import { formatBytes } from "./nodes.ts";
 
 const states: Record<MoveState, { label: string; tone: BadgeTone }> = {
@@ -267,4 +268,49 @@ export function reportText(
     }
   }
   return `${out.join("\n")}\n`;
+}
+
+/**
+ * The way of an account from another server to this one, in steps (ADR-0085). compared is what came of the look at both
+ * servers. An archive has no server to compare it with, and none that leads its visitors here.
+ */
+export function itsWay(m: Move, compared: string): TimelineStep[] {
+  const running = m.oldServerId !== "";
+  const here = m.state === MoveState.MOVED || m.state === MoveState.LIVE || m.again;
+  const live = m.state === MoveState.LIVE || !!m.switch?.here;
+  const chosen = m.projectId !== "";
+  const looked = m.state !== MoveState.LOOKING && m.state !== MoveState.WAITING;
+  const over = m.state === MoveState.GIVEN_UP;
+  const done: [id: string, done: boolean, title: string, text: string][] = [
+    ["looked", looked || chosen, "Looked at", looked || chosen ? formatTime(m.createdAt) : "Soon"],
+    ["chosen", chosen, "Chosen", chosen ? `Becomes ${m.projectName}` : "What becomes of it"],
+    [
+      "here",
+      here,
+      "Here",
+      here ? formatTime(m.fetchedAt ?? m.endedAt ?? m.startedAt) : "Files, databases and mail",
+    ],
+    ...(running
+      ? ([["compared", compared !== "", "Compared", compared || "With the old server"]] as [
+          string,
+          boolean,
+          string,
+          string,
+        ][])
+      : []),
+    [
+      "live",
+      live,
+      running ? "Switched over" : "Live",
+      live ? formatTime(m.switch?.switchedAt ?? m.liveAt) : "Visitors come here",
+    ],
+  ];
+  // Nobody has to compare. Once it is live, what was not done does not come next.
+  const next = over || live ? -1 : done.findIndex(([, is]) => !is);
+  return done.map(([id, is, title, text], i) => ({
+    id,
+    state: is ? "done" : i === next ? "next" : "later",
+    title,
+    children: text,
+  }));
 }

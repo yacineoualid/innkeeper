@@ -12,13 +12,6 @@ function MovesPage() {
   const me = useCurrentUser().data;
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold">Moves</h1>
-        <p className="text-fg-muted">
-          Accounts of cPanel become projects here: many at once from a server that still runs, or
-          one by one from their archives. The old server stays as it is.
-        </p>
-      </div>
       {can(me, Permission.NodesManage) ? (
         <>
           <OldServerList />

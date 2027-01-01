@@ -18,6 +18,7 @@ import {
 import { Badge, Button, Card, Dialog, DialogClose, Notice, Spinner } from "@innkeeper/ui";
 import { Check, Circle, RefreshCw } from "lucide-react";
 import { useState } from "react";
+import { worseHere } from "../../lib/comparisons.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
 import {
@@ -249,6 +250,7 @@ function Before({
           disabled={stops.length > 0}
           busy={busy === "switch"}
           error={busy === "" ? wrong : undefined}
+          quiet={worseHere(m)}
           onSwitch={onSwitch}
         />
         <Button busy={busy === "ready" || (reads && s?.job === SwitchJob.READY)} onClick={onReady}>

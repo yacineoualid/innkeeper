@@ -12,6 +12,7 @@ import {
   type GetSwitchResponseSchema,
   ListPlansResponseSchema,
   MoveService,
+  MoveStand,
   MoveState,
   OldServerService,
   PlanService,
@@ -38,7 +39,13 @@ const at = timestampFromDate(new Date("2026-12-05T10:00:00Z"));
 type Got = MessageInitShape<typeof GetSwitchResponseSchema>;
 type Sw = MessageInitShape<typeof SwitchSchema>;
 
-const moved = (user: string, sw?: Sw, state = MoveState.MOVED) => ({
+const moved = (
+  user: string,
+  sw?: Sw,
+  state = MoveState.MOVED,
+  stand = state === MoveState.LIVE ? MoveStand.LIVE : MoveStand.HERE,
+) => ({
+  stand,
   id: `m-${user}`,
   accountName: user,
   archive: user,
@@ -417,9 +424,17 @@ describe("the switches of an old server", () => {
               switchesHeld: true,
             },
             accounts: [
-              { user: "anna", domain: "anna.example", move: moved("anna", failed) },
+              {
+                user: "anna",
+                domain: "anna.example",
+                move: moved("anna", failed, MoveState.MOVED, MoveStand.NEEDS_SOMEBODY),
+              },
               { user: "bert", domain: "bert.example", move: moved("bert") },
-              { user: "carl", domain: "carl.example", move: moved("carl", waiting) },
+              {
+                user: "carl",
+                domain: "carl.example",
+                move: moved("carl", waiting, MoveState.MOVED, MoveStand.SWITCHING),
+              },
               { user: "dora", domain: "dora.example" },
               { user: "emil", domain: "emil.example", move: moved("emil", over, MoveState.LIVE) },
             ],
@@ -435,11 +450,11 @@ describe("the switches of an old server", () => {
         },
       ),
     );
-    const list = await screen.findByRole("list", { name: "Accounts" });
-    expect(within(list).getByText("Switch did not work")).toBeVisible();
+    const list = await screen.findByRole("table", { name: "Accounts" });
+    expect(within(list).getByText("Its switch did not work")).toBeVisible();
     expect(within(list).getByText("No Apache.")).toBeVisible();
-    expect(within(list).getByText(/^Switch at /)).toBeVisible();
-    expect(within(list).getByText("Switched over")).toBeVisible();
+    expect(within(list).getByText(/^Switched over on /)).toBeVisible();
+    expect(within(list).getByText("Live here")).toBeVisible();
     expect(within(list).getByRole("checkbox", { name: "Choose emil" })).toBeDisabled();
     await expectAccessible(container);
 
@@ -458,7 +473,7 @@ describe("the switches of an old server", () => {
     for (const n of ["anna", "bert"]) {
       fireEvent.click(within(list).getByRole("checkbox", { name: `Choose ${n}` }));
     }
-    fireEvent.click(screen.getByRole("button", { name: "Switch 2 accounts over" }));
+    fireEvent.click(screen.getByRole("button", { name: "Switch 2 over…" }));
     const dialog = await screen.findByRole("dialog", { name: "Switch 2 accounts over?" });
     fireEvent.click(within(dialog).getByRole("button", { name: "Switch over now" }));
     expect(await screen.findByText("bert: A site is worse here.")).toBeVisible();

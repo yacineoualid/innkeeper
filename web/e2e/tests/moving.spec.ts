@@ -193,7 +193,7 @@ test("two hundred accounts come from the old server, and are compared", async ()
 
   // The guide "Bring the accounts of a running cPanel server here", from its first step on.
   await page.goto("/console/moves");
-  await page.getByRole("button", { name: "Connect", exact: true }).click();
+  await page.getByRole("button", { name: "Connect an old server…" }).click();
   await page.getByLabel("Its name or address").fill(old);
   await confirmed(
     page,
@@ -204,7 +204,7 @@ test("two hundred accounts come from the old server, and are compared", async ()
   await expect(page.getByText(fingerprint, { exact: true })).toBeVisible();
   const line = await page.getByLabel("Line for authorized_keys", { exact: true }).inputValue();
   systemCheck("source-let", ...any, Buffer.from(line).toString("base64"));
-  const accounts = page.getByRole("list", { name: "Accounts", exact: true });
+  const accounts = page.getByRole("table", { name: "Accounts" });
   await confirmed(
     page,
     () => page.getByRole("button", { name: "It is the same: go on" }).click(),
@@ -220,10 +220,12 @@ test("two hundred accounts come from the old server, and are compared", async ()
   await make.click();
   await expect(make).toHaveCount(0);
   await expectAccessible(page, "an old server with two hundred accounts");
+  await page.getByRole("button", { name: "Change… How many at once" }).click();
   await page.getByLabel("Accounts at once").selectOption("5");
   await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Five at once, as fast as it goes")).toBeVisible();
   await page.getByLabel(`Choose all ${mover.accounts} of these`).check();
-  await page.getByRole("button", { name: `Bring ${mover.accounts} accounts here` }).click();
+  await page.getByRole("button", { name: `Bring ${mover.accounts} here…` }).click();
   await confirmed(
     page,
     () => page.getByRole("button", { name: "Put them into the queue" }).click(),
@@ -252,8 +254,12 @@ test("two hundred accounts come from the old server, and are compared", async ()
   done("5. They are compared");
 
   // The one that waits comes without the domain that the host has here.
-  await listed("decide");
-  await accounts.getByRole("link", { name: `Show it: ${wrong.Taken}` }).click();
+  await page.goto(serverUrl);
+  await page
+    .getByRole("group", { name: "Where they are" })
+    .getByText(/^Need you/)
+    .click();
+  await accounts.getByRole("link", { name: wrong.Taken, exact: true }).click();
   await page.getByRole("button", { name: `Leave it out: ${wrong.TakenDomain}` }).click();
   await confirmed(
     page,
@@ -267,12 +273,6 @@ test("two hundred accounts come from the old server, and are compared", async ()
 
 const finished = "COMPARISON_STATE_COMPARED COMPARISON_WORD";
 
-/** Shows some of the accounts of the old server. */
-async function listed(what: string) {
-  await page.goto(serverUrl);
-  await page.getByLabel("Show", { exact: true }).selectOption(what);
-}
-
 test("the accounts are switched over, and the old server leads here", async () => {
   test.skip(mover === undefined, "no accounts came");
   test.setTimeout(150 * 60_000);
@@ -280,7 +280,7 @@ test("the accounts are switched over, and the old server leads here", async () =
   const switching = (a: Account) =>
     [a.move?.switch?.state, a.move?.switch?.here ? "here" : ""].filter(Boolean).join(" ") || "no";
   const all = page.getByLabel(`Choose all ${mover.accounts} of these`);
-  await listed("here");
+  await page.goto(serverUrl);
   await all.check();
   await confirmed(
     page,
@@ -291,9 +291,9 @@ test("the accounts are switched over, and the old server leads here", async () =
   expect(ready).toEqual({ SWITCH_STATE_DONE: mover.accounts });
   done("7. The records get ready");
 
-  await listed("here");
+  await page.goto(serverUrl);
   await all.check();
-  await page.getByRole("button", { name: `Switch ${mover.accounts} accounts over` }).click();
+  await page.getByRole("button", { name: `Switch ${mover.accounts} over…` }).click();
   await page.getByRole("button", { name: "Switch over now" }).click();
   await expect(
     page.getByText(`${mover.accounts - 1} accounts are switched over, a few at a time.`),
