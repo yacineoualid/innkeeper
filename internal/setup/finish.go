@@ -111,7 +111,7 @@ func (s *Service) setRoles(ctx context.Context, q *db.Queries, who Actor, server
 		}
 		if n > 0 {
 			return "", connect.NewError(connect.CodeFailedPrecondition, fmt.Sprintf(
-				"%s has %d hosting account(s), so it keeps the web role; choose the web role in Roles", server.Name, n))
+				"%s has %d hosting account(s), so it keeps the web role; choose Web under what this server does", server.Name, n))
 		}
 	}
 	if err := q.SetNodeRoles(ctx, db.SetNodeRolesParams{Roles: want, ID: server.ID}); err != nil {
@@ -198,12 +198,13 @@ func (s *Service) appliedItems(a *setupv1.SetupAnswers, server *db.Node, roles s
 		})
 	}
 	if commercial(a) {
-		items = append(items, &setupv1.AppliedItem{
-			Title:  "Business details",
-			Detail: "Look through them under Seller and taxes: your invoices will have them.",
-		})
+		detail := "Look through it under Seller and taxes: your bills will have it."
+		if unsaid(a.GetBusiness()) {
+			detail = "Nobody has said it yet. Say it under Seller and taxes before you sell."
+		}
+		items = append(items, &setupv1.AppliedItem{Title: "Who sells", Detail: detail})
 	}
-	if a.GetAi().GetProvider() == setupv1.AiProvider_AI_PROVIDER_NONE {
+	if p := a.GetAi().GetProvider(); p == setupv1.AiProvider_AI_PROVIDER_NONE || p == setupv1.AiProvider_AI_PROVIDER_UNSPECIFIED {
 		items = append(items, &setupv1.AppliedItem{
 			Title: "AI", Applied: true, Detail: "No AI provider. AI features stay hidden.",
 		})

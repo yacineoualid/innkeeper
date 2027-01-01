@@ -246,7 +246,7 @@ func TestSetupAnswers(t *testing.T) {
 	}
 
 	code, out, stderr := run(t, args...)
-	if code != 0 || !strings.Contains(out, "Profile: Personal server.") || !strings.Contains(out, "  - AI: Enter the provider's API key.") {
+	if code != 0 || !strings.Contains(out, "Profile: Personal server.") || !strings.Contains(out, "  - What it is called: Enter at least one public address.") {
 		t.Fatalf("setup-answers = %d %q %s", code, out, stderr)
 	}
 
@@ -263,7 +263,7 @@ func TestSetupAnswers(t *testing.T) {
 		t.Fatal(err)
 	}
 	code, out, stderr = run(t, append(args, "--ai-key-file", aiKey)...)
-	if code != 0 || strings.Contains(out, "AI:") {
+	if code != 0 {
 		t.Fatalf("setup-answers with the AI key = %d %q %s", code, out, stderr)
 	}
 	ctx := context.Background()

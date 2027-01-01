@@ -526,8 +526,7 @@ func issues(a *setupv1.SetupAnswers, set *setupv1.SecretsSet) []*setupv1.SetupIs
 		add(backups, "Backups to another server over SSH are not offered. Choose a directory or a bucket, or no backups for now.")
 	}
 
-	if commercial(a) {
-		biz := a.GetBusiness()
+	if biz := a.GetBusiness(); commercial(a) && !unsaid(biz) {
 		const business = setupv1.SetupStep_SETUP_STEP_BUSINESS
 		if biz.GetLegalName() == "" || biz.GetAddress() == "" || biz.GetCountry() == "" {
 			add(business, "Enter the business's legal name, address and country.")
@@ -545,22 +544,16 @@ func issues(a *setupv1.SetupAnswers, set *setupv1.SecretsSet) []*setupv1.SetupIs
 		}
 	}
 
-	ai := a.GetAi()
-	const aiStep = setupv1.SetupStep_SETUP_STEP_AI
-	switch ai.GetProvider() {
-	case setupv1.AiProvider_AI_PROVIDER_UNSPECIFIED:
-		add(aiStep, "Choose an AI provider, or none.")
-	case setupv1.AiProvider_AI_PROVIDER_NONE:
-	case setupv1.AiProvider_AI_PROVIDER_OPENAI_COMPATIBLE:
-		if ai.GetBaseUrl() == "" {
-			add(aiStep, "Enter the endpoint's base URL.")
-		}
-	default:
-		if !set.GetAiKey() {
-			add(aiStep, "Enter the provider's API key.")
-		}
-	}
+	// AI is asked for in the settings only (ADR-0085). Without a key, or an address, nobody can ask it,
+	// and the page says so.
 	return out
+}
+
+// unsaid reports whether nobody has said yet who sells. That can wait: it is under Seller and taxes,
+// too, and nothing is sold before it is said.
+func unsaid(b *setupv1.Business) bool {
+	return b.GetLegalName() == "" && b.GetAddress() == "" && b.GetCountry() == "" && b.GetCurrency() == "" &&
+		b.GetTaxRegime() == setupv1.TaxRegime_TAX_REGIME_UNSPECIFIED
 }
 
 // stepsOf returns the steps the answers ask, in order: the business step
@@ -584,6 +577,8 @@ func completeSteps(a *setupv1.SetupAnswers, set *setupv1.SecretsSet) []setupv1.S
 	for _, i := range issues(a, set) {
 		open[i.GetStep()] = true
 	}
+	// Who sells can wait, but nobody has been asked for it yet.
+	open[setupv1.SetupStep_SETUP_STEP_BUSINESS] = open[setupv1.SetupStep_SETUP_STEP_BUSINESS] || unsaid(a.GetBusiness())
 	var out []setupv1.SetupStep
 	for _, s := range stepsOf(a) {
 		if !open[s] {
