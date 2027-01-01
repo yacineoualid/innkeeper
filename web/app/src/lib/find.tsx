@@ -37,6 +37,8 @@ export interface Entry {
   into?: Into;
   /** It was found by the server, which has said how well it fits. */
   fit?: number;
+  /** That was for other words, and it does not fit these. */
+  old?: boolean;
 }
 
 const others: [RegExp, string][] = [
@@ -168,6 +170,7 @@ export function shown(groups: [string, Entry[]][], words: string[]): FinderGroup
       href: e.to,
       marks: marksOf(words, e.label),
       into: e.into && `What you can do with ${e.into.name}`,
+      old: e.old,
     })),
   }));
 }
