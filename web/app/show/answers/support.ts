@@ -3,12 +3,15 @@
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import {
   BesideService,
+  DeskAiService,
   DeskService,
   HelpPageService,
   HelpService,
+  MailboxService,
   type MyTicketSchema,
   NewsService,
   PageSubject,
+  SetAsideReason,
   StatusService,
   SupportNumbersService,
   type Ticket,
@@ -18,7 +21,7 @@ import {
   TicketState,
   TicketTopic,
 } from "@innkeeper/api";
-import { ago, customers, day, hour, minute, monthBack } from "../house.ts";
+import { ago, customers, day, hour, minute, monthBack, planOf } from "../house.ts";
 import { type Made, made } from "../transport.ts";
 
 type MessageInit = MessageInitShape<typeof TicketMessageSchema>;
@@ -246,7 +249,7 @@ export const open = () => tickets.filter((t) => t.state === TicketState.OPEN);
 export function support(): Made[] {
   return [
     made(DeskService, {
-      countTickets: () => ({ open: open().length, mine: 0, aside: 0 }),
+      countTickets: () => ({ open: open().length, mine: 0, aside: 1 }),
       listTickets: (r) => ({
         tickets: tickets.filter(
           (t) =>
@@ -281,16 +284,52 @@ export function support(): Made[] {
         return {};
       },
       keepAnswer: () => ({}),
-      readDeskSettings: () => ({ settings: {} }),
+      noteTicket: (r) => {
+        said[r.id]?.push({
+          id: `${r.id}-${(said[r.id]?.length ?? 0) + 1}`,
+          kind: TicketMessageKind.NOTE,
+          name: "Jonas Falk",
+          text: r.text,
+          at: ago(0),
+          mine: true,
+        });
+        return {};
+      },
+      takeTicket: (r) => {
+        const t = tickets.find((x) => x.id === r.id);
+        if (t) {
+          t.takenById = r.userId;
+          t.takenBy = r.userId ? "Jonas Falk" : "";
+        }
+        return {};
+      },
+      readDeskSettings: () => ({ settings: { offered: true, keepYears: 2 }, scanner: true }),
     }),
     made(BesideService, {
+      readBesideJobs: () => ({}),
+      listSavedAnswers: () => ({
+        answers: [
+          {
+            id: "a1",
+            name: "After a fault",
+            language: "en",
+            text: "Hello {name},\n\nyour site is up again. It was our fault, and we are sorry.",
+          },
+          {
+            id: "a2",
+            name: "A second bill address",
+            language: "en",
+            text: "Hello {name},\n\nyou can enter it under Bills, at “What your bills say”.",
+          },
+        ],
+      }),
       readBeside: (r) => {
         const t = tickets.find((x) => x.id === r.ticketId);
         const c = customers.find((x) => x.id === t?.customerId);
         if (!c) return {};
         return {
           customerSince: ago(c.days * day),
-          projects: [{ id: c.project, name: c.project, plan: c.plan }],
+          projects: [{ id: c.project, name: c.project, plan: planOf(c.plan).name }],
           troubles:
             c.id === "cafe-lumen"
               ? [
@@ -305,6 +344,37 @@ export function support(): Made[] {
           domains: [{ id: `z-${c.id}`, name: `${c.id}.example`, expiresAt: ago(-200 * day) }],
         };
       },
+    }),
+    made(DeskAiService, { readDeskAi: () => ({ on: true }) }),
+    made(MailboxService, {
+      listSupportMailboxes: () => ({
+        emails: true,
+        mailboxes: [
+          {
+            id: "m1",
+            address: "help@nordlicht.example",
+            topic: TicketTopic.TROUBLE,
+            host: "imap.nordlicht.example",
+            port: 993,
+            username: "help@nordlicht.example",
+            visitedAt: ago(40_000),
+            trialSentAt: ago(300 * day),
+            trialCameAt: ago(300 * day - minute),
+          },
+        ],
+      }),
+      listSetAside: () => ({
+        emails: [
+          {
+            id: "s1",
+            sender: "win@prizes.example",
+            subject: "You have won",
+            reason: SetAsideReason.SPAM,
+            at: ago(5 * hour),
+          },
+        ],
+      }),
+      listRefusedSenders: () => ({}),
     }),
     made(HelpService, {
       readHelp: () => ({

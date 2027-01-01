@@ -26,7 +26,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as files from "../../lib/saveFile.ts";
 import { StepUpProvider } from "../StepUp.tsx";
-import { expectAccessible, renderWithApi, signedIn } from "../test-utils.tsx";
+import { deskWorker, expectAccessible, renderWithApi, signedIn } from "../test-utils.tsx";
 import { DeskTicket } from "./DeskTicket.tsx";
 import { Mailboxes } from "./Mailboxes.tsx";
 import { SetAside } from "./SetAside.tsx";
@@ -322,7 +322,7 @@ function byEmail(more: Read, customerId = "") {
     removed: [] as string[],
   };
   const transport = createRouterTransport(({ service }) => {
-    signedIn(service);
+    signedIn(service, { role: "owner", permissions: deskWorker });
     service(TeamService, { listMembers: () => ({}) });
     service(CustomerService, {
       listCustomers: () => ({
@@ -368,7 +368,7 @@ function byEmail(more: Read, customerId = "") {
   });
   const { container } = renderWithApi(
     <StepUpProvider>
-      <DeskTicket id="t1" canAnswer canLook canBill myId="u1" />
+      <DeskTicket id="t1" myId="u1" onSent={async () => undefined} />
     </StepUpProvider>,
     transport,
   );
@@ -469,6 +469,7 @@ describe("a ticket that came by email", () => {
     await waitFor(() => expect(s.calls.added).toEqual(["anna@example.org"]));
     fireEvent.click(within(b).getByRole("button", { name: "Have them take part" }));
     await waitFor(() => expect(s.calls.added).toEqual(["anna@example.org", "bob@x.example"]));
+    fireEvent.click(screen.getByRole("button", { name: "More about this ticket" }));
     fireEvent.click(
       screen.getByRole("button", { name: "Write to them no more: anna@example.org" }),
     );

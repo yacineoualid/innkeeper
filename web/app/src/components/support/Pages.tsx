@@ -2,12 +2,12 @@
 
 import { useQuery } from "@connectrpc/connect-query";
 import { HelpPageService, type PageInList } from "@innkeeper/api";
-import { SelectField } from "@innkeeper/ui";
 import { keepPreviousData } from "@tanstack/react-query";
-import { ArrowUpRight, FileText } from "lucide-react";
+import { ArrowUpRight, BookOpen, FileText } from "lucide-react";
 import { pageLanguages } from "../../lib/answers.ts";
 import { useDebounced } from "../../lib/debounce.ts";
 import { bestLanguage } from "../../lib/languages.ts";
+import { Pick } from "./Pick.tsx";
 
 /** Where a help page is for whoever is signed in here. */
 export const pageHref = (p: PageInList) => `/store/help/${p.slug}?language=${p.language}`;
@@ -83,30 +83,22 @@ export function PutPage({ text, onText }: { text: string; onText: (text: string)
     ...(de?.pages.filter((p) => p.language === "de" && !en?.pages.some((e) => same(e, p))) ?? []),
   ];
   const address = en?.address || window.location.origin;
-  if (pages.length === 0) return null;
   return (
-    <SelectField
-      label="Put in a link to a help page"
-      className="sm:max-w-80"
-      value=""
-      onChange={(e) => {
-        const p = pages[Number(e.target.value)];
-        if (!p) return;
-        const link = `${p.title}: ${address}${pageHref(p)}`;
-        onText(text.trim() ? `${text.trimEnd()}\n\n${link}` : link);
-      }}
-    >
-      <option value="">Choose…</option>
-      {pages.map((p, i) => (
-        <option key={`${p.slug} ${p.language}`} value={i}>
-          {p.title} (
-          {[pageLanguages[p.language], p.customersOnly && "for customers"]
-            .filter(Boolean)
-            .join(", ")}
-          )
-        </option>
-      ))}
-    </SelectField>
+    <Pick
+      icon={<BookOpen aria-hidden size={17} className="text-fg-muted" />}
+      label="A help page"
+      title="Put in a link to a help page"
+      items={pages.map((p) => ({
+        key: `${p.slug} ${p.language}`,
+        title: p.title,
+        aside: [pageLanguages[p.language], p.customersOnly && "for customers"]
+          .filter(Boolean)
+          .join(", "),
+        text: p.begins,
+        link: `${p.title}: ${address}${pageHref(p)}`,
+      }))}
+      onPick={({ link }) => onText(text.trim() ? `${text.trimEnd()}\n\n${link}` : link)}
+    />
   );
 }
 

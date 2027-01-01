@@ -4,7 +4,8 @@ import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
 import { type AskProposal, DeskAiService, type DraftedAnswer } from "@innkeeper/api";
 import { Button, Notice, Spinner } from "@innkeeper/ui";
-import { useEffect, useRef, useState } from "react";
+import { Sparkles } from "lucide-react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { Look, type Looked, seenIn } from "./Look.tsx";
 import { Proposal } from "./Proposal.tsx";
@@ -17,17 +18,20 @@ const maxWish = 2000;
  * field in which somebody writes. What they have written there before says what the answer is to be. Nothing
  * if nobody has turned that on.
  */
-export function Draft({
+export function useDraft({
   ticketId,
   text,
   onText,
+  enabled,
 }: {
   ticketId: string;
   text: string;
   onText: (text: string) => void;
-}) {
+  /** Not for a reseller's people: what the host's model says is for the staff. */
+  enabled: boolean;
+}): { button: ReactNode; below: ReactNode } {
   const transport = useTransport();
-  const desk = useQuery(DeskAiService.method.readDeskAi, {}, { retry: false }).data;
+  const desk = useQuery(DeskAiService.method.readDeskAi, {}, { retry: false, enabled }).data;
   const [looks, setLooks] = useState<Looked[]>([]);
   const [draft, setDraft] = useState<DraftedAnswer>();
   const [proposals, setProposals] = useState<AskProposal[]>([]);
@@ -44,7 +48,7 @@ export function Draft({
   // Whoever leaves the page waits for nothing any more.
   useEffect(() => () => abort.current?.abort(), []);
 
-  if (!desk?.on) return null;
+  if (!enabled || !desk?.on) return { button: null, below: null };
   const wish = text.trim();
 
   async function run() {
@@ -83,33 +87,35 @@ export function Draft({
       setBusy(false);
     }
   }
-  return (
+  const button = busy ? (
+    <Button onClick={() => abort.current?.abort()}>Stop</Button>
+  ) : (
+    <Button
+      variant="ghost"
+      className="font-medium"
+      disabled={!!desk.problem || wish.length > maxWish}
+      onClick={() => void run()}
+    >
+      <Sparkles aria-hidden size={17} className="text-fg-muted" />
+      {draft ? "Draft it anew" : wish ? "Make an answer of this" : "Draft it for me"}
+    </Button>
+  );
+  const says = busy || desk.problem;
+  if (!says && !error && !draft && proposals.length === 0 && looks.length === 0) {
+    return { button, below: null };
+  }
+  const below = (
     <section aria-label="A draft by a language model" className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-3">
+      <p role="status" className="flex items-center gap-2 text-sm text-fg-muted">
         {busy ? (
-          <Button size="sm" onClick={() => abort.current?.abort()}>
-            Stop
-          </Button>
+          <>
+            <Spinner size={14} />
+            {looks.length === 0 ? "Reading the ticket…" : "Going on…"}
+          </>
         ) : (
-          <Button
-            size="sm"
-            disabled={!!desk.problem || wish.length > maxWish}
-            onClick={() => void run()}
-          >
-            {draft ? "Draft it anew" : wish ? "Make an answer of this" : "Draft an answer"}
-          </Button>
+          desk.problem && `It cannot be used now: ${desk.problem}.`
         )}
-        <p role="status" className="flex items-center gap-2 text-sm text-fg-muted">
-          {busy ? (
-            <>
-              <Spinner size={14} />
-              {looks.length === 0 ? "Reading the ticket…" : "Going on…"}
-            </>
-          ) : (
-            desk.problem && `It cannot be used now: ${desk.problem}.`
-          )}
-        </p>
-      </div>
+      </p>
       {error && <Notice tone="danger">{error}</Notice>}
       {draft && !busy && (
         <Notice tone="info" title="A language model wrote this. Read it before you send it.">
@@ -158,4 +164,5 @@ export function Draft({
       )}
     </section>
   );
+  return { button, below };
 }

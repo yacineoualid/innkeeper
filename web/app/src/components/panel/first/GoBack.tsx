@@ -28,12 +28,18 @@ export function GoBack({
   site,
   backups,
   first,
+  ask,
+  onBegun,
   children,
 }: {
   site: Site;
   backups: Backup[];
   /** The copy that is chosen as it opens. */
   first: Backup;
+  /** What whoever does it for somebody else should think of first. */
+  ask?: string;
+  /** It goes on by itself from there. Without this, the page of the backups opens, which says how far it is. */
+  onBegun?: (to: Backup) => void | Promise<void>;
   /** The button that opens it. */
   children: ReactNode;
 }) {
@@ -69,6 +75,13 @@ export function GoBack({
           ),
         ],
       });
+      const to = backups.find((b) => b.id === id) ?? first;
+      if (onBegun) {
+        await onBegun(to);
+        setOpen(false);
+        setBusy(false);
+        return;
+      }
       // There it says how far it is.
       void navigate({ to: projectPath, params: sectionParams(site.projectId, "backups") });
     } catch (e) {
@@ -137,6 +150,7 @@ export function GoBack({
             Without its database, only the files go back. Pages and orders stay as they are now.
           </Notice>
         )}
+        {ask && <Notice tone="warning">{ask}</Notice>}
         <p>
           How it is now is kept for 7 days, so you can come back from there. The files are those in{" "}
           <span className="font-mono text-xs [overflow-wrap:anywhere]">{files}</span>. For single

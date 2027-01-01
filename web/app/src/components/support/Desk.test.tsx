@@ -20,13 +20,14 @@ import {
   TicketTopic,
   type WriteTicketRequest,
 } from "@innkeeper/api";
+import { useLocation } from "@tanstack/react-router";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import type { ReactNode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { StepUpProvider } from "../StepUp.tsx";
-import { expectAccessible, renderWithApi, signedIn } from "../test-utils.tsx";
+import { deskWorker, expectAccessible, renderWithApi, signedIn } from "../test-utils.tsx";
 import { Desk } from "./Desk.tsx";
 import { DeskSettings } from "./DeskSettings.tsx";
-import { DeskTicket } from "./DeskTicket.tsx";
 
 const day = (n: number) => timestampFromMs(Date.UTC(2027, 0, n, 12));
 type Fields = MessageInitShape<typeof TicketSchema>;
@@ -46,11 +47,19 @@ const ticket = (id: string, subject: string, more: Fields = {}): Fields => ({
   ...more,
 });
 
-function list(tickets: Fields[]) {
+const waits = (n: number) => timestampFromMs(Date.UTC(2027, 0, 7, 12) - n * 60_000);
+
+// Only the days: what waits for an answer of the server goes on by itself.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: Date.UTC(2027, 0, 7, 12) });
+});
+
+function list(tickets: Fields[], permissions = deskWorker) {
   const calls = { lists: [] as ListTicketsRequest[], wrote: [] as WriteTicketRequest[] };
   const transport = createRouterTransport(({ service }) => {
+    signedIn(service, { role: "owner", permissions });
     service(DeskService, {
-      countTickets: () => ({ open: 3, mine: 1 }),
+      countTickets: () => ({ open: tickets.length, mine: 1, aside: 2 }),
       listTickets: (r) => {
         calls.lists.push(r);
         const all = r.text === "zebra" ? [] : r.page > 0 ? [ticket("9", "The last one")] : tickets;
@@ -81,38 +90,54 @@ function list(tickets: Fields[]) {
   return { transport, calls };
 }
 
+const desk = (s: ReturnType<typeof list>, ui: ReactNode) =>
+  renderWithApi(<StepUpProvider>{ui}</StepUpProvider>, s.transport);
+
 describe("the list of tickets", () => {
-  it("shows whose they are, and what is pressing", async () => {
+  it("shows whose they are, for how long they wait, and what is pressing", async () => {
     const s = list([
-      ticket("1", "It is gone", { down: true, about: "shop", takenBy: "Ben" }),
-      ticket("2", "A bill", { topic: TicketTopic.BILLING, onTop: true, askedBy: "" }),
-      ticket("3", "Odd", { customerId: "", customerName: "", askedBy: "" }),
+      ticket("1", "It is gone", { down: true, about: "shop", takenBy: "Ben", since: waits(24) }),
+      ticket("2", "A bill", {
+        topic: TicketTopic.BILLING,
+        onTop: true,
+        askedBy: "",
+        since: waits(3 * 60),
+      }),
+      ticket("3", "Odd", { customerId: "", customerName: "", askedBy: "", since: waits(5000) }),
+      ticket("4", "Settled", { state: TicketState.ANSWERED, since: waits(9000) }),
     ]);
-    const { container } = renderWithApi(<Desk canAnswer />, s.transport);
+    const { container } = desk(s, <Desk openId="0" myId="u1" />);
     const items = within(await screen.findByRole("list", { name: "Tickets" })).getAllByRole(
       "listitem",
     );
-    expect(items[0]).toHaveTextContent(
-      /^It is goneA site is down nowWaits for youAnna of Annas Tulips, Something does not work, shop, waits since Jan 5, 2027.*, Ben looks after it$/,
-    );
-    expect(items[1]).toHaveTextContent(
-      /^A billOn topWaits for youAnnas Tulips, Bills and contracts/,
-    );
-    expect(items[2]).toHaveTextContent(/Nobody knows who/);
+    expect(items.map((i) => i.textContent)).toEqual([
+      "Annas TulipsWaits for 24 minIt is goneSomething does not work, shopA site is down nowBen looks after it",
+      "Annas TulipsWaits for 3 hoursA billBills and contractsOn top",
+      "Nobody knows whoWaits for 3 daysOddSomething does not work",
+      "Annas TulipsWaits for the customerSettledSomething does not work",
+    ]);
     expect(within(items[0] as HTMLElement).getByRole("link")).toHaveAttribute(
       "href",
       "/console/support/1",
     );
-    expect(screen.getByRole("radio", { name: "Waiting (3)" })).toBeChecked();
+    expect(await screen.findByRole("radio", { name: "Waiting 4" })).toBeChecked();
+    expect(screen.getByRole("link", { name: "Set aside (2)" })).toHaveAttribute(
+      "href",
+      "/console/support/aside",
+    );
+    expect(screen.getByRole("link", { name: "How it works here" })).toBeVisible();
     await expectAccessible(container);
   });
 
-  it("filters, looks for words, and turns pages", async () => {
-    const s = list([ticket("1", "It is gone")]);
-    renderWithApi(<Desk canAnswer={false} />, s.transport);
+  it("filters, looks for words in all of them, and turns pages", async () => {
+    const s = list([ticket("1", "It is gone")], ["support.read"]);
+    desk(s, <Desk openId="0" myId="u1" />);
     await screen.findByText("It is gone");
     expect(s.calls.lists[0]).toMatchObject({ state: TicketState.OPEN, mine: false, page: 0 });
-    expect(screen.queryByRole("button", { name: "Write to a customer…" })).toBeNull();
+    for (const name of ["Write to a customer", "Several at once"]) {
+      expect(screen.queryByRole("button", { name })).toBeNull();
+    }
+    expect(screen.queryByRole("link", { name: "How it works here" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Further in the list" }));
     expect(await screen.findByText("The last one")).toBeVisible();
     expect(screen.getByRole("button", { name: "Further in the list" })).toBeDisabled();
@@ -125,19 +150,24 @@ describe("the list of tickets", () => {
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "zebra" } });
     fireEvent.click(screen.getByRole("button", { name: "Find" }));
     expect(await screen.findByText("Nothing fits")).toBeVisible();
+    // Whoever looks for one does not mean only their own.
+    expect(s.calls.lists.at(-1)).toMatchObject({ state: 0, mine: false, text: "zebra" });
+    expect(screen.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "" } });
     expect(await screen.findByText("It is gone")).toBeVisible();
   });
 
   it("begins one for a customer", async () => {
     const s = list([]);
-    const { container } = renderWithApi(<Desk canAnswer />, s.transport);
-    expect(await screen.findByText("Nobody waits for you")).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "Write to a customer…" }));
+    desk(s, <Desk myId="u1" />);
+    expect(await screen.findByText("Nobody waits for you.")).toBeVisible();
+    expect(screen.getByText(/^What customers ask in their panel or by email/)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Write to a customer" }));
     const form = within(screen.getByRole("form", { name: "Write to a customer" }));
+    const send = screen.getByRole("button", { name: "Send it" });
     fireEvent.change(form.getByLabelText("Subject"), { target: { value: "Your call" } });
     fireEvent.change(form.getByLabelText("Text"), { target: { value: "As we said." } });
-    fireEvent.click(form.getByRole("button", { name: "Send it" }));
+    fireEvent.click(send);
     expect(await screen.findByText("Choose a customer.")).toBeVisible();
     await form.findByRole("option", { name: "Bens Bikes" });
     fireEvent.change(form.getByLabelText("Customer"), { target: { value: "c2" } });
@@ -145,8 +175,8 @@ describe("the list of tickets", () => {
     await form.findByRole("option", { name: "wheels" });
     expect(form.queryByRole("option", { name: "shop" })).toBeNull();
     fireEvent.change(form.getByLabelText("Project"), { target: { value: "p2" } });
-    await expectAccessible(container);
-    fireEvent.click(form.getByRole("button", { name: "Send it" }));
+    await expectAccessible();
+    fireEvent.click(send);
     expect(await screen.findByText("Nobody would read this.")).toBeVisible();
     expect(s.calls.wrote[0]).toMatchObject({
       customerId: "c2",
@@ -156,11 +186,25 @@ describe("the list of tickets", () => {
       text: "As we said.",
     });
   });
+
+  it("is open to write where somebody came for that", async () => {
+    const s = list([ticket("1", "It is gone")]);
+    desk(s, <Desk myId="u1" writeTo={{ customerId: "c2", projectId: "p2" }} />);
+    const form = within(await screen.findByRole("form", { name: "Write to a customer" }));
+    await form.findByRole("option", { name: "Bens Bikes" });
+    expect(form.getByLabelText("Customer")).toHaveValue("c2");
+  });
 });
 
 type Read = MessageInitShape<typeof ReadTicketResponseSchema>;
 
-function one(more: Read = {}, first: Fields = {}) {
+const where = () => screen.getByTestId("where").textContent;
+const Where = () => {
+  const at = useLocation();
+  return <output data-testid="where">{`${at.pathname} ${JSON.stringify(at.state.sent)}`}</output>;
+};
+
+function one(more: Read = {}, first: Fields = {}, others: Fields[] = [], permissions = deskWorker) {
   const now = {
     ticket: ticket("t1", "It is gone", { projectId: "p1", about: "shop", ...first }),
     messages: [
@@ -197,7 +241,7 @@ function one(more: Read = {}, first: Fields = {}) {
     ];
   };
   const transport = createRouterTransport(({ service }) => {
-    signedIn(service);
+    signedIn(service, { role: "owner", permissions });
     service(TeamService, {
       listMembers: () => ({
         members: [
@@ -208,6 +252,8 @@ function one(more: Read = {}, first: Fields = {}) {
       }),
     });
     service(DeskService, {
+      countTickets: () => ({ open: others.length }),
+      listTickets: () => create(ListTicketsResponseSchema, { tickets: [now.ticket, ...others] }),
       readTicket: () =>
         create(ReadTicketResponseSchema, {
           ticket: now.ticket,
@@ -259,10 +305,11 @@ function one(more: Read = {}, first: Fields = {}) {
       },
     });
   });
-  const show = (canAnswer = true) =>
+  const show = () =>
     renderWithApi(
       <StepUpProvider>
-        <DeskTicket id="t1" canAnswer={canAnswer} canLook={false} canBill={false} myId="u1" />
+        <Where />
+        <Desk openId="t1" myId="u1" />
       </StepUpProvider>,
       transport,
     );
@@ -284,18 +331,10 @@ describe("a ticket, for the staff", () => {
     });
     const { container } = s.show();
     const said = within(await screen.findByRole("list", { name: "What was written" }));
-    expect(said.getAllByRole("listitem")[0]).toHaveTextContent(/^AnnaJan 4, 2027/);
+    expect(said.getAllByRole("listitem")[0]).toHaveTextContent(/^AAnnaJanuary 4, /);
     expect(said.getAllByRole("listitem")[1]).toHaveTextContent(/^Mianoted for the staff/);
     // What a stranger writes cannot be clicked.
     expect(said.queryByRole("link")).toBeNull();
-    expect(screen.getByRole("link", { name: "Anna of Annas Tulips" })).toHaveAttribute(
-      "href",
-      "/console/customers/c1",
-    );
-    expect(screen.getByRole("link", { name: "The project shop" })).toHaveAttribute(
-      "href",
-      "/panel/projects/p1",
-    );
     expect(screen.getByRole("link", { name: "T-0" })).toHaveAttribute(
       "href",
       "/console/support/t0",
@@ -312,13 +351,55 @@ describe("a ticket, for the staff", () => {
     expect(send).toBeDisabled();
     fireEvent.change(screen.getByLabelText("To Anna"), { target: { value: "It is back." } });
     fireEvent.click(send);
-    expect(await screen.findByText("Waits for the customer")).toBeVisible();
+    // Nobody else waits, so it stays open.
+    expect(await screen.findByText("It is sent. Nobody else waits.")).toBeVisible();
+    expect((await screen.findAllByText("Waits for the customer"))[0]).toBeVisible();
     expect(s.calls.answers[0]).toMatchObject({ text: "It is back.", seenId: "m2", close: false });
     expect(screen.getByLabelText("To Anna")).toHaveValue("");
     fireEvent.change(screen.getByLabelText("To Anna"), { target: { value: "Done." } });
     fireEvent.click(screen.getByRole("button", { name: "Send, and close it" }));
-    expect(await screen.findByText("Closed")).toBeVisible();
+    await waitFor(() => expect(s.calls.answers).toHaveLength(2));
     expect(s.calls.answers[1]).toMatchObject({ seenId: "m3", close: true });
+  });
+
+  it("goes on to the next one that waits, with the way back", async () => {
+    const s = one({}, {}, [
+      ticket("t7", "With Mia", { takenById: "u2", takenBy: "Mia" }),
+      ticket("t8", "With a reseller", { resellerId: "r1" }),
+      ticket("t9", "Mail does not arrive"),
+      ticket("t10", "The one after"),
+    ]);
+    s.show();
+    fireEvent.change(await screen.findByLabelText("To Anna"), { target: { value: "Back." } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    // Not the one that somebody else looks after, and none that a reseller answers.
+    await waitFor(() =>
+      expect(where()).toBe('/console/support/t9 {"id":"t1","subject":"It is gone"}'),
+    );
+  });
+
+  it("opens the first one that waits where there is room", async () => {
+    const s = list([ticket("5", "The first"), ticket("6", "The second")]);
+    desk(
+      s,
+      <>
+        <Where />
+        <Desk myId="u1" />
+      </>,
+    );
+    await waitFor(() => expect(where()).toMatch(/^\/console\/support\/5 /));
+  });
+
+  it("hides what is in between in a long one, until somebody wants it", async () => {
+    const s = one();
+    for (let i = 3; i <= 9; i++) s.say(TicketMessageKind.CUSTOMER, "Anna", `Word ${i}`);
+    s.show();
+    const said = within(await screen.findByRole("list", { name: "What was written" }));
+    expect(said.queryByText("Word 4")).toBeNull();
+    expect(said.getByText("Word 9")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Show the four in between" }));
+    expect(said.getByText("Word 4")).toBeVisible();
+    expect(said.getByText("Is it the disk?")).toBeVisible();
   });
 
   it("stops whoever writes past somebody else", async () => {
@@ -347,6 +428,7 @@ describe("a ticket, for the staff", () => {
     s.show();
     const box = await screen.findByLabelText("To Anna");
     expect(box).toHaveValue("Have you");
+    vi.useRealTimers();
     vi.useFakeTimers();
     fireEvent.change(box, { target: { value: "Have you t" } });
     fireEvent.change(box, { target: { value: "Have you tried" } });
@@ -364,7 +446,7 @@ describe("a ticket, for the staff", () => {
     const { container } = s.show();
     const box = await screen.findByLabelText("To Anna");
     fireEvent.change(box, { target: { value: "It is back." } });
-    fireEvent.click(screen.getByRole("button", { name: "Write a note…" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Only for the staff" }));
     // While one writes a note, there is nothing that would send it.
     expect(screen.queryByRole("button", { name: /^Send/ })).toBeNull();
     await expectAccessible(container);
@@ -395,18 +477,23 @@ describe("a ticket, for the staff", () => {
   it("gives it to somebody, changes what it is about, and deletes it", async () => {
     const s = one();
     s.show();
+    expect(await screen.findByText(/Nobody looks after it yet\./)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Take it" }));
+    expect(await screen.findByText(/You look after it\./)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Give it back" }));
+    await screen.findByText(/Nobody looks after it yet\./);
+    fireEvent.click(screen.getByRole("button", { name: "More about this ticket" }));
     const who = await screen.findByLabelText("Who looks after it");
     await within(who).findByRole("option", { name: "Ben (you)" });
     expect(within(who).queryByRole("option", { name: "Aud" })).toBeNull();
     fireEvent.change(who, { target: { value: "u2" } });
     await waitFor(() => expect(who).toHaveValue("u2"));
-    fireEvent.click(screen.getByRole("button", { name: "Take it" }));
-    await waitFor(() => expect(who).toHaveValue("u1"));
-    expect(s.calls.taken).toEqual(["u2", "u1"]);
-    expect(screen.queryByRole("button", { name: "Take it" })).toBeNull();
+    expect(s.calls.taken).toEqual(["u1", "", "u2"]);
+    await expectAccessible();
     fireEvent.click(screen.getByRole("button", { name: "Put it on top" }));
-    expect(await screen.findByText("On top")).toBeVisible();
-    fireEvent.change(screen.getByLabelText("About"), { target: { value: TicketTopic.OTHER } });
+    expect(await screen.findByRole("button", { name: "Not on top any more" })).toBeVisible();
+    const side = within(screen.getByRole("dialog", { name: "This ticket" }));
+    fireEvent.change(side.getByLabelText("About"), { target: { value: TicketTopic.OTHER } });
     await waitFor(() =>
       expect(s.calls.changed).toEqual([
         [TicketTopic.TROUBLE, true],
@@ -422,10 +509,11 @@ describe("a ticket, for the staff", () => {
   });
 
   it("has no buttons for those who only read", async () => {
-    one().show(false);
-    await screen.findByRole("list", { name: "What was written" });
-    expect(screen.queryByRole("button")).toBeNull();
-    expect(screen.queryByRole("textbox")).toBeNull();
+    one({}, {}, [], ["support.read"]).show();
+    const talk = within(await screen.findByRole("region", { name: "The conversation" }));
+    expect(talk.getByText("Is it the disk?")).toBeVisible();
+    expect(talk.queryByRole("button")).toBeNull();
+    expect(talk.queryByRole("textbox")).toBeNull();
   });
 });
 

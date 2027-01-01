@@ -17,7 +17,10 @@ const before: Record<string, Effort> = JSON.parse(
 const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name });
 const link = (page: Page, name: string | RegExp) => page.getByRole("link", { name });
 
-const tasks: Record<string, [Visitor, (page: Page) => Promise<unknown>]> = {
+/** Who does it, how, and how many pages opened by themselves once it was done. */
+type Task = [Visitor, (page: Page) => Promise<unknown>, number?];
+
+const tasks: Record<string, Task> = {
   "Put a new WordPress site online": [
     "anna",
     async (page) => {
@@ -81,16 +84,22 @@ const tasks: Record<string, [Visitor, (page: Page) => Promise<unknown>]> = {
     "jonas",
     async (page) => {
       await link(page, /^Tickets/).click();
-      await link(page, "My shop shows an error").click();
+      // Whoever waits longest is open at once.
       await page.getByLabel("To Luca Conti").fill("It is up again.");
       await page.getByRole("button", { name: "Send", exact: true }).click();
-      const written = page.getByRole("list", { name: "What was written" });
-      await expect(written).toContainText("It is up again.");
+      await expect(
+        page.getByText("Your answer to “My shop shows an error” is sent."),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("heading", { name: "Mail does not reach one customer" }),
+      ).toBeVisible();
       // One less waits, and the menu knows it at once.
       await expect(
         page.getByRole("link", { name: "Tickets", exact: true }),
       ).toHaveAccessibleDescription("2 waiting");
     },
+    // The next one that waits. Whoever has answered one has not gone there for this one.
+    1,
   ],
   "Accept an order that waits": [
     "jonas",
@@ -124,7 +133,7 @@ const tasks: Record<string, [Visitor, (page: Page) => Promise<unknown>]> = {
   ],
 };
 
-for (const [name, [as, does]] of Object.entries(tasks)) {
+for (const [name, [as, does, opened = 0]] of Object.entries(tasks)) {
   test(name, async ({ page }, info) => {
     await page.route(/stripe\.example|wp-login/, (r) => r.fulfill({ body: "elsewhere" }));
     const effort = await countOn(page);
@@ -136,7 +145,7 @@ for (const [name, [as, does]] of Object.entries(tasks)) {
     const took: Effort = {
       clicks: effort.clicks - start.clicks,
       fields: effort.fields - start.fields,
-      pages: effort.pages - start.pages,
+      pages: effort.pages - start.pages - opened,
     };
     const was = before[name];
     const say = (e: Effort) => `${e.clicks} clicks, ${e.fields} fields, ${e.pages} pages`;

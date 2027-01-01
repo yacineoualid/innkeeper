@@ -17,7 +17,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { StepUpProvider } from "../StepUp.tsx";
-import { expectAccessible, renderWithApi, signedIn } from "../test-utils.tsx";
+import { deskWorker, expectAccessible, renderWithApi, signedIn } from "../test-utils.tsx";
 import { DeskTicket } from "./DeskTicket.tsx";
 import { Help } from "./own/Help.tsx";
 import { PutPage } from "./Pages.tsx";
@@ -34,11 +34,15 @@ const phone = page("phone", "Mail on a phone");
 const phoneDe = page("phone", "E-Mail auf dem Handy", "de");
 const bills = page("bills", "Your bills", "en", true);
 
-function server({ pages = true, address = "https://panel.example.com" } = {}) {
+function server({
+  pages = true,
+  address = "https://panel.example.com",
+  permissions = deskWorker,
+} = {}) {
   const calls = { sought: [] as string[] };
   const now = { refuse: false };
   const transport = createRouterTransport(({ service }) => {
-    signedIn(service);
+    signedIn(service, { role: "owner", permissions });
     service(TeamService, { listMembers: () => ({}) });
     service(StatusService, {
       readStatus: () =>
@@ -152,16 +156,20 @@ describe("help pages at the desk", () => {
   it("are put into an answer as a link, in either language", async () => {
     const s = server();
     const { container } = renderWithApi(<Box />, s.transport);
-    const select = await screen.findByLabelText("Put in a link to a help page");
-    await waitFor(() => expect(within(select).getAllByRole("option")).toHaveLength(4));
-    expect(within(select).getAllByRole("option")).toEqual([
-      expect.objectContaining({ textContent: "Choose…" }),
-      expect.objectContaining({ textContent: "Mail on a phone (English)" }),
-      expect.objectContaining({ textContent: "Your bills (English, for customers)" }),
-      expect.objectContaining({ textContent: "E-Mail auf dem Handy (German)" }),
+    const window = async () => {
+      fireEvent.click(await screen.findByRole("button", { name: "A help page" }));
+      const list = await screen.findByRole("list", { name: "Put in a link to a help page" });
+      await waitFor(() => expect(within(list).getAllByRole("button")).toHaveLength(3));
+      return within(list).getAllByRole("button");
+    };
+    const pages = await window();
+    expect(pages.map((p) => p.textContent)).toEqual([
+      expect.stringMatching(/^Mail on a phone, English/),
+      expect.stringMatching(/^Your bills, English, for customers/),
+      expect.stringMatching(/^E-Mail auf dem Handy, German/),
     ]);
-    fireEvent.change(select, { target: { value: "2" } });
-    fireEvent.change(select, { target: { value: "0" } });
+    fireEvent.click(pages[2] as HTMLElement);
+    fireEvent.click((await window())[0] as HTMLElement);
     expect(container.querySelector("output")?.textContent).toBe(
       "E-Mail auf dem Handy: https://panel.example.com/store/help/phone?language=de\n\n" +
         "Mail on a phone: https://panel.example.com/store/help/phone?language=en",
@@ -170,30 +178,22 @@ describe("help pages at the desk", () => {
   });
 
   it("begin with an answer of the staff's, if one may write them", async () => {
-    const s = server();
-    const ticket = (canWrite: boolean) =>
+    const ticket = (permissions: string[]) =>
       renderWithApi(
         <StepUpProvider>
-          <DeskTicket
-            id="t1"
-            canAnswer
-            canLook={false}
-            canBill={false}
-            canWrite={canWrite}
-            myId="u"
-          />
+          <DeskTicket id="t1" myId="u" onSent={async () => undefined} />
         </StepUpProvider>,
-        s.transport,
+        server({ permissions }).transport,
       );
-    const { unmount } = ticket(true);
+    const { unmount } = ticket(deskWorker);
     // Neither what the customer wrote nor a note becomes one.
     const links = await screen.findAllByRole("link", { name: "Make it a help page…" });
     expect(links.map((l) => l.getAttribute("href"))).toEqual([
       "/console/answers?ticket=t1&message=m2",
     ]);
-    expect(await screen.findByLabelText("Put in a link to a help page")).toBeVisible();
+    expect(await screen.findByRole("button", { name: "A help page" })).toBeVisible();
     unmount();
-    ticket(false);
+    ticket(["support.read", "support.answer"]);
     expect(await screen.findByText("Like this")).toBeVisible();
     expect(screen.queryByText("Make it a help page…")).toBeNull();
   });

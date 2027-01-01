@@ -21,7 +21,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as files from "../../lib/saveFile.ts";
 import { StepUpProvider } from "../StepUp.tsx";
-import { expectAccessible, renderWithApi, signedIn } from "../test-utils.tsx";
+import { deskWorker, expectAccessible, renderWithApi, signedIn } from "../test-utils.tsx";
 import { DeskSettings } from "./DeskSettings.tsx";
 import { DeskTicket } from "./DeskTicket.tsx";
 import { Question } from "./own/Question.tsx";
@@ -35,7 +35,11 @@ afterEach(() => {
 type Mine = MessageInitShape<typeof ReadMyTicketResponseSchema>;
 type Theirs = MessageInitShape<typeof ReadTicketResponseSchema>;
 
-function server(messages: Mine["messages"] = [], desk: Theirs["messages"] = []) {
+function server(
+  messages: Mine["messages"] = [],
+  desk: Theirs["messages"] = [],
+  permissions = deskWorker,
+) {
   const calls = {
     parts: [] as AddTicketFileRequest[],
     removed: [] as string[],
@@ -45,7 +49,7 @@ function server(messages: Mine["messages"] = [], desk: Theirs["messages"] = []) 
   };
   const sizes = new Map<string, [string, number]>();
   const transport = createRouterTransport(({ service }) => {
-    signedIn(service);
+    signedIn(service, { role: "owner", permissions });
     service(TeamService, { listMembers: () => ({}) });
     service(TicketFileService, {
       addTicketFile: (r) => {
@@ -270,10 +274,11 @@ describe("the staff", () => {
         },
         { id: "m2", kind: TicketMessageKind.CUSTOMER, text: "u", at, hadSecret: true },
       ],
+      canAnswer ? deskWorker : ["support.read"],
     );
     const { container } = renderWithApi(
       <StepUpProvider>
-        <DeskTicket id="t1" canAnswer={canAnswer} canLook={false} canBill={false} myId="u1" />
+        <DeskTicket id="t1" myId="u1" onSent={async () => undefined} />
       </StepUpProvider>,
       s.transport,
     );

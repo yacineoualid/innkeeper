@@ -38,6 +38,16 @@ export function renderWithApi(ui: ReactNode, transport: Transport, at = "/") {
   );
 }
 
+/** What whoever answers tickets may do, and a little more: they also read bills. */
+export const deskWorker = [
+  "customers.read",
+  "projects.read",
+  "billing.read",
+  "support.read",
+  "support.answer",
+  "answers.manage",
+];
+
 /** Answers who is signed in: a member of the staff, unless me says otherwise. */
 export function signedIn(
   service: ConnectRouter["service"],

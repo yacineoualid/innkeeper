@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { type Browser, expect, type Locator, type Page, test } from "@playwright/test";
 import { expectAccessible } from "../lib/accessible.ts";
 import { addCustomer, openCustomer, openPart } from "../lib/customers.ts";
+import { answerTicket, openTicket } from "../lib/desk.ts";
 import { accept, confirmed, firstAdministrator, wizard } from "../lib/newcomer.ts";
 import {
   addSite,
@@ -1281,8 +1282,7 @@ async function throughRosa(guest: Page, seller: Page) {
   await guest.getByRole("button", { name: "Send", exact: true }).click();
   await expect(guest.getByRole("heading", { name: subject })).toBeVisible();
   const asked = guest.url();
-  await seller.goto("/console/support");
-  await seller.getByRole("link", { name: subject }).click();
+  await openTicket(seller, subject);
   await seller.getByRole("button", { name: "Pass it on…" }).click();
   const on = seller.getByRole("form", { name: "Ask your host" });
   await expect(on.getByLabel("What your host is to know")).toHaveValue(/It comes back\./);
@@ -1292,18 +1292,14 @@ async function throughRosa(guest: Page, seller: Page) {
   await expect(passed).toBeVisible();
   const here = seller.url();
 
-  await page.goto("/console/support");
+  await openTicket(page, "Does port 25 work?");
   await expect(page.getByRole("link", { name: subject })).toHaveCount(0);
-  await page.getByRole("link", { name: "Does port 25 work?" }).click();
-  await page.getByLabel(/^To /).fill("It does. Their server is full.");
-  await page.getByRole("button", { name: "Send, and close it" }).click();
-  await expect(page.getByText("It does. Their server is full.")).toBeVisible();
+  await answerTicket(page, "It does. Their server is full.", { close: true });
 
   await passed.click();
   await expect(seller.getByText("It does. Their server is full.")).toBeVisible();
   await seller.goto(here);
-  await seller.getByLabel(/^To /).fill("Your cousin’s mailbox is full.");
-  await seller.getByRole("button", { name: "Send, and close it" }).click();
+  await answerTicket(seller, "Your cousin’s mailbox is full.", { close: true });
   await guest.goto(asked);
   await expect(guest.getByText("Your cousin’s mailbox is full.")).toBeVisible();
   await expect(guest.getByText("Their server is full.")).toHaveCount(0);
@@ -1553,12 +1549,8 @@ async function asksAndHearsBack(subject = "The name of my website") {
   await buyer.getByRole("button", { name: "Send", exact: true }).click();
   await expect(buyer.getByRole("heading", { name: subject })).toBeVisible();
   const ticket = buyer.url();
-  await page.goto("/console/support");
-  await page.getByRole("link", { name: subject }).click();
-  await page.getByLabel(/^To /).fill(answer);
-  await page.getByRole("button", { name: "Send, and close it" }).click();
-  // Not in the field in which it was just written: there it is before anybody has it.
-  await expect(page.getByRole("list", { name: "What was written" })).toContainText(answer);
+  await openTicket(page, subject);
+  await answerTicket(page, answer, { close: true });
   await buyer.goto(ticket);
   await expect(buyer.getByText(answer)).toBeVisible();
   const helped = buyer.getByRole("form", { name: "Did that help?" });

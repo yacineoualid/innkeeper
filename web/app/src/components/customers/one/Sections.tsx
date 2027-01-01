@@ -27,8 +27,8 @@ import type { CustomerPart } from "../../../lib/oneCustomer.ts";
 import { lookOf, whatFor } from "../../../lib/ownBills.ts";
 import { siteParams } from "../../../lib/projects.ts";
 import { countryName } from "../../../lib/taxes.ts";
+import { deskState } from "../../../lib/tickets.ts";
 import { useSites } from "../../panel/first/useSites.ts";
-import { deskState } from "../../support/Desk.tsx";
 
 /** So many of each are on a customer's first page. */
 const few = 3;
