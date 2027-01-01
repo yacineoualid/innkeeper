@@ -27,7 +27,7 @@ An administrator does this once.
 
 1. Choose two names below a domain of yours, such as `ns1.host.example` and `ns2.host.example`.
 2. Where that domain's DNS is, add an `A` record for each, with the server's address. If the domain itself is to have its DNS here, enter them at its registrar as well, with the address. Registrars call that *glue*, *host* or *child name servers*.
-3. In **Settings → Server identity**, choose *This server* for DNS, and enter both names.
+3. In **Settings → Name servers**, choose **Change…**, then *This installation*, and enter both names.
 
 The server needs the role *DNS*. The first server has all roles unless you chose others at setup. With the first domain, Innkeeper installs [PowerDNS](https://www.powerdns.com/powerdns-authoritative-server) and opens port 53 in the [firewall](firewall.md). If your hoster has a firewall of its own, open port 53 there too, for TCP and UDP. If `ufw` or `firewalld` runs on the server, Innkeeper [leaves it alone](firewall.md): open the port with `sudo ufw allow 53`, or with `sudo firewall-cmd --permanent --add-port=53/tcp --add-port=53/udp` and `sudo firewall-cmd --reload`.
 
@@ -155,14 +155,14 @@ Anybody can make a list of all names in a signed domain. Do not give a secret aw
 A small server is enough: it needs little memory, and holds no projects. It should be at another hoster, or at least in another place.
 
 1. In the console, open **Servers**, choose **Add a server**, and then **A second name server**. Run the command that you get on the new server.
-2. It gets all domains by itself, with their keys, and the second name becomes its. **Settings → Name servers** shows its address. If it is behind a router, choose **Change its address** and enter the one that it has from outside.
-3. Enter that address for the second name, where the DNS of its domain is, or at the registrar as *glue*. The page says **Leads there** once that is done.
+2. It gets all domains by itself, with their keys, and the second name becomes its. **Settings → Addresses of** *its name* shows where it is. If it is behind a router, choose **Change…** there and enter the address that it has from outside.
+3. Enter that address for the second name, where the DNS of its domain is, or at the registrar as *glue*. **Name servers** says which name leads to which server once that is done.
 
 Names go to servers in their order: the first to the main server, the second to the server that joined first. If the second server goes, its name goes back to the main one, and all domains with it. Then change the address of the name as well.
 
 ### Elsewhere
 
-A name server that is not yours can copy all domains and answer for them. There are providers for that, also free ones. In **Settings → Name servers**, choose **Add one elsewhere**, and enter its name and the addresses that hear of changes, as the provider gives them. Innkeeper makes a key, and shows what to enter there.
+A name server that is not yours can copy all domains and answer for them. There are providers for that, also free ones. In **Settings → Name servers elsewhere**, choose **Add one…**, and enter its name and the addresses that hear of changes, as the provider gives them. Innkeeper makes a key, and shows what to enter there.
 
 - Each domain has to be entered at the provider by hand, as a *secondary* or *slave* zone.
 - Its name is then in all domains here. Enter it at their registrars as well, beside the two others.
@@ -205,7 +205,7 @@ Let it lead to another provider first, with all records there, and wait for two 
 | "another program on this server answers DNS questions" | Another name server or a DNS cache, such as BIND or dnsmasq, has port 53. Stop it, or take the role *DNS* from the server |
 | "the registry did not say where … leads" | The server could not ask. Check that it can send DNS questions out: `dig com NS` |
 | "Large parts of the internet do not find …" | The registry has another key than the domain is signed with. Enter the one that the page shows at the registrar, or have the DS record removed |
-| "address not known" at a server in **Settings → Name servers** | It has no address of its own that others can reach. Enter it with **Change its address** |
+| "Not known" at **Settings → Addresses of** a server | It has no address of its own that others can reach. Enter it with **Change…** |
 | **Applying** does not go away beside a domain | The server is offline, or PowerDNS does not run: `systemctl status pdns` and `journalctl -u pdns` on the server |
 | A domain **leads here**, and nobody outside gets an answer | Port 53 is closed on the way. The page of the server names at **Who gets in** the ports that are closed there. Look at your hoster's firewall, too |
 | Some people see the old site | They remember the old records, for as long as these say |

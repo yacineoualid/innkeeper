@@ -6,7 +6,7 @@ The projects' [backups](backups.md) are encrypted, and Innkeeper knows their pas
 
 ## The recovery kit
 
-**Settings → Innkeeper itself → Download the recovery kit** (Owner). It asks for your passkey again. The [overview](overview.md#the-beginning) reminds you until somebody has it.
+**Settings → Backups → The key to all of it → Download the recovery kit** (Owner). It asks for your passkey again. The [overview](overview.md#the-beginning) reminds you until somebody has it.
 
 It is a short text file with:
 
@@ -47,7 +47,7 @@ If `core.env` names files elsewhere, such as a certificate in another folder, th
 
 - **Every night at 5:30**, after the projects' backups.
 - **At once** when you choose a place, and when a new project got its first backup, as only a later backup has that one's password.
-- **Back Innkeeper up now** in Settings makes one by hand.
+- **Settings → Innkeeper itself → Back it up now** makes one by hand.
 
 They go to the same place as the projects' backups, into `control-plane/<ID>` of the directory, or `innkeeper/control-plane/<ID>` of the bucket. They are kept for the same time, and read back in the same way once a week. If one fails, [you hear about it](backups.md#when-you-hear-about-it) as with projects; it is called *Innkeeper itself* there.
 
@@ -98,7 +98,7 @@ If the installer was cut off, such as by a lost connection, run the same command
 **What is not as before:**
 
 - What was changed in Innkeeper after its last backup is lost, such as a new project of today. What changed in the projects after their last backups is lost too.
-- **Staff whose access you took away after that backup have it again.** Look at **Staff and roles** first.
+- **Staff whose access you took away after that backup have it again.** Look at **Settings → Staff** first.
 - Certificates of sites are not in the backups. Innkeeper gets new ones once the DNS records lead to the new server.
 - Everybody has to sign in again.
 - What you set up on the server yourself, outside Innkeeper, is not in the backups.
@@ -141,7 +141,7 @@ It is the same command that the installer uses. **Projects that are on the serve
 - **Projects that were removed after the backup**, and those whose home folder is gone, come back with the data of their newest backups. Remove them again if you do not want them.
 - **Projects that were made after the backup** are unknown to Innkeeper then. Their users, files and databases stay on the server, but their sites are no longer served, and nothing manages them. The agent's log names them. Make them again with other names, and copy their files.
 - **Settings** of a project that were changed after the backup, such as its domains, are as they were before.
-- **Staff whose access you took away after the backup** have it again: look at **Staff and roles**.
+- **Staff whose access you took away after the backup** have it again: look at **Settings → Staff**.
 - **Bills that were sent after the backup** are unknown to Innkeeper. Bills no longer come by themselves until you [turn them on again](renewals.md#after-a-restore).
 - **Payments since the backup**: those by card, Innkeeper [asks Stripe for](cards.md#after-a-restore). Those by transfer, you book again, such as from the bank's file.
 

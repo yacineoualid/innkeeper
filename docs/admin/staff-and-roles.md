@@ -24,11 +24,11 @@ The menu shows only the sections your role allows. Jobs are covered in [Backgrou
 
 You need the owner role.
 
-1. Open **Settings → Staff and roles**.
-2. Under **Invitations**, enter the person's email address, choose a role, then choose **Invite**.
+1. Open **Settings → Staff**, and choose **Let somebody in…**
+2. Enter the person's email address, say what they may do, and choose **Make the link**.
 3. Copy the **invitation link** and send it to them over a channel you trust, such as your team chat. Innkeeper does not send invitations by email.
 
-The link works **once**, for **7 days**. Inviting the same address again cancels the earlier link. To cancel a link, choose **Cancel invitation** next to it. Anyone who has the link can use it, so cancel it if it may have leaked.
+The link works **once**, for **7 days**. Inviting the same address again cancels the earlier link. Who is invited stands in the list. **Take back** ends the link. Anyone who has the link can use it, so take it back if it may have leaked.
 
 The person opens the link and then:
 
@@ -37,10 +37,10 @@ The person opens the link and then:
 
 ## Change a role or remove someone
 
-You need the owner role. Open **Settings → Staff and roles**.
+You need the owner role. Open **Settings → Staff**, and choose **Change…** beside the person.
 
-- **Change a role** with the role list on the person's row. The change applies to their next request; they do not need to sign in again.
-- **Remove** someone with **Remove**, then confirm. They are signed out everywhere at once. Their account stays, without a role, so the audit log keeps their name and you can invite them again later.
+- **Say what they may do**, and save. The change applies to their next request; they do not need to sign in again.
+- **They do not work here any more** removes them. They are signed out everywhere at once. Their account stays, without a role, so the audit log keeps their name and you can invite them again later.
 
 You cannot change your own role or remove yourself; ask another owner. The last owner cannot be given another role.
 

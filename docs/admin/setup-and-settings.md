@@ -58,7 +58,7 @@ Setup can finish before any other server has joined.
 
 ### Let customers in
 
-A personal server becomes a shared one under **Settings → Profile → Let customers in**. Nothing is turned off, and your projects stay as they are. What changes:
+A personal server becomes a shared one under **Settings → What it is for → Let customers in…** Nothing is turned off, and your projects stay as they are. What changes:
 
 - The console has [Customers](customers.md) and [Plans](plans.md), with three plans to begin with.
 - A new project gets a plan, or the standard limits, and no longer the whole server.
@@ -68,30 +68,37 @@ A personal server becomes a shared one under **Settings → Profile → Let cust
 
 ### Sell from this server
 
-If you have customers already and want to sell to them, press **Settings → Profile → Sell from this server**. The installation becomes a commercial one. What changes:
+If you have customers already and want to sell to them, press **Settings → What it is for → Sell from this server…** The installation becomes a commercial one. What changes:
 
 - The console has [*Money*](products-and-prices.md): products with prices, your terms, and who sells. Look through **Seller and taxes** first, as the setup did not ask you for it.
 - You can give customers products. Those of today stay as they are, with their projects, and nobody pays anything by this.
 
-**Stop selling…** is the way back, while no customer has a product, and as long as you wrote no [bill](bills.md): bills have to be kept for years. Sales is out of sight then. Your products, prices and terms are kept.
+**Stop selling…** is the way back, while no customer has a product, and as long as you wrote no [bill](bills.md): bills have to be kept for years. *Money* is out of sight then. Your products, prices and terms are kept.
 
 A personal server [lets customers in](#let-customers-in) first.
 
 ## Settings
 
-**Settings** in the console shows the profile, its features, this server's roles and the answers. Owners, system administrators and auditors can read it; owners and system administrators can change it.
+**Settings** in the console has what was said once and holds until somebody changes it. Each is a sentence, such as *New sites get a name below example.site*, with a button that opens a window for it. Owners, system administrators and auditors can read them; owners and system administrators can change them.
 
-Each section that stays editable (server identity, email, backups and AI) has a **Change** button. **Save** stores the section; **Cancel** leaves it as it was.
+| Group | What is in it |
+|---|---|
+| **This installation** | What it is for, the panel's address, the name servers, this server's addresses, new sites, whether customers bring their own sites, and the contact for certificates |
+| **Email** | What this server sends, the mail of your projects, and who hears of it if this server is off |
+| **Backups** | Where they go, how long they stay, Innkeeper's own, and the recovery kit |
+| **AI** | Whose model is asked, what it may cost, and what it does for your customers |
+
+**Find a setting** knows other words for each, such as *SMTP* or *S3*. It also says what is set on another page, such as the name on your bills, and leads there. What each server does is on [its own page](servers.md#one-server).
 
 While setup is not finished, Settings links to the setup page instead. Until then, the console's Overview takes owners and system administrators to setup, and other pages show a banner. After setup, the [overview](overview.md#the-beginning) has what is left of the beginning, one thing at a time.
 
 ## Addresses for new sites
 
-Each site has an address from the start, so that it can be seen before a domain leads to it. Without further ado, that is a name at [sslip.io](https://nip.io/), a free service that somebody else runs. If you host for others, use a domain of yours: under **Settings → Addresses for new sites**, choose **Use a domain of yours**. A new site is at a made-up name below it then, such as `quiet-otter.sites.example.com`. This holds for the sites that customers make as well, and for those from [the shop](shop.md).
+Each site has an address from the start, so that it can be seen before a domain leads to it. Without further ado, that is a name at [sslip.io](https://nip.io/), a free service that somebody else runs. If you host for others, use a domain of yours: under **Settings → New sites**, choose **Use a domain of yours…** A new site is at a made-up name below it then, such as `quiet-otter.sites.example.com`. This holds for the sites that customers make as well, and for those from [the shop](shop.md).
 
 1. **Choose the domain.** Best is one that is used for nothing else, such as `example-sites.com`. Strangers put their pages there. If one of them is bad, lists of dangerous sites may name the whole domain, and with it your own site or your mail. It cannot be the panel's domain, nor one above or below that.
 2. **Have all names below it lead here.** The page shows the record to enter where the domain's DNS is, such as `*.sites.example.com A 203.0.113.10`.
-3. **Wait until it says "Leads here".** **Look again** asks at once; Innkeeper looks every ten minutes besides. Until then, and if it stops leading here, new sites are at sslip.io.
+3. **Wait until it leads here.** **Look again** asks at once; Innkeeper looks every ten minutes besides. Until then, and if it stops leading here, new sites are at sslip.io.
 
 - **Nobody chooses these names**, so nobody gets `your-bank.sites.example.com`. No name is given twice, also after a site is gone.
 - **Search engines are told not to list them** (`X-Robots-Tag: noindex`). Once a site has a domain, it is found by that.
@@ -101,17 +108,17 @@ Each site has an address from the start, so that it can be seen before a domain 
 
 ## Customers bring their sites
 
-Under **Settings → Customers bring their sites**, you say who moves the websites of new customers here: they do it themselves, with the backup that their old cPanel makes, or you do it for them. They can, unless you turn it off. What it is like for them, and what holds them to their plan, is in [Move accounts here](moving-here.md#8-customers-bring-their-sites-themselves).
+Under **Settings → Customers bring their own sites**, you say who moves the websites of new customers here: they do it themselves, with the backup that their old cPanel makes, or you do it for them. They can, unless you turn it off. What it is like for them, and what holds them to their plan, is in [Move accounts here](moving-here.md#8-customers-bring-their-sites-themselves).
 
 ## Innkeeper itself
 
-Below the place for backups, Settings shows how Innkeeper itself is backed up. An owner can download the **recovery kit** there, which opens the backups when the server is lost. See [Innkeeper's own backup, and the recovery kit](recovery.md).
+Among the backups, **Innkeeper itself** says when Innkeeper was backed up. Under **The key to all of it**, an owner can download the **recovery kit**, which opens the backups when the server is lost. See [Innkeeper's own backup, and the recovery kit](recovery.md).
 
 ## Email relay
 
 Innkeeper writes to **owners and system administrators** when something needs them: a site that is down, a disk that fills up, a service that stopped ([alerts](monitoring.md#alerts)), or a [backup](backups.md#when-you-hear-about-it) that failed. It sends these emails through the SMTP relay of your email provider or of a sending service. Customers get emails [about their own projects](customers.md#who-gets-which-emails), and [a link when they have lost their passkeys](customers.md#when-somebody-has-lost-their-passkeys). Without a relay nobody is written to, and only the console shows what is wrong.
 
-Under **Settings → Email**, or in the setup wizard:
+Under **Settings → What this server sends**, or in the setup wizard:
 
 | Field | What |
 |---|---|
@@ -120,7 +127,8 @@ Under **Settings → Email**, or in the setup wizard:
 | Emails are from | An address that the relay lets you write from |
 | User name | Often the address itself. Empty for a relay that asks for no password, such as one in your own network that knows this server's address |
 | Password | Only with a user name. Many providers want one made for this, an **app password** |
-| The projects' mail goes through it, too | For servers that cannot send [mail of the projects' domains](mail.md#through-a-relay) by themselves |
+
+In **Settings → The mail of your projects**, **The projects' mail goes through it, too** is for servers that cannot send [mail of the projects' domains](mail.md#through-a-relay) by themselves.
 
 **Send a test email** sends one to your own address, through what is saved. If the relay refuses it, the page shows the relay's own words, which often say what to do.
 
@@ -145,7 +153,7 @@ It is tried again for a few hours, unless the relay says that this is no use. Se
 
 ## Email health checks
 
-Mail reaches inboxes only if the server can send on port 25 and its addresses have matching reverse DNS. **Run the checks** (in setup, and under Settings) tests:
+Mail reaches inboxes only if the server can send on port 25 and its addresses have matching reverse DNS. **Run the checks** (in setup, and under **Settings → The mail of your projects → Would it arrive?**) tests:
 
 | Check | Pass | Warning or problem |
 |---|---|---|

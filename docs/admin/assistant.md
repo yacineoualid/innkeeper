@@ -14,8 +14,8 @@ It can be wrong, and sound sure of it. Look at what it looked at before you foll
 
 ## Set it up
 
-1. **Settings, AI**: choose the provider, and enter its key. You get the key at the provider, where you also pay. Set a limit there too, if it has one.
-2. **Choose a model.** The list comes from the provider, with the newest first. Larger ones find more, and cost more.
+1. **Settings → Whose model is asked → Choose one…**: choose the provider, and enter its key. You get the key at the provider, where you also pay. Set a limit there too, if it has one.
+2. **Choose a model…**, one line below. The list comes from the provider, with the newest first. Larger ones find more, and cost more.
 3. **Copy its price** from the provider's page: two numbers, for a million tokens read and written. The budget counts with them. If the provider changes them, change them here.
 4. **Set a budget** for a month. It is $10 at first.
 5. **Try it.**

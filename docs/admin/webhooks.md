@@ -26,14 +26,14 @@ This is for your own programs, and for those of your [resellers](programs.md#you
 
 ## If something goes wrong
 
-**What was sent** has each event of the last 30 days: what was in it, what came back, and why it did not arrive. **Send again** sends it once more.
+**What was sent**, under **More**, has each event of the last 30 days: what was in it, what came back, and why it did not arrive. **Send again** sends it once more.
 
 - If the program does not answer with *all is well* (a number from 200 to 299) within 15 seconds, the event **comes again**: after 5 seconds, 5 minutes, half an hour, 2, 5, 10, 14, 20 and 24 hours. That is ten tries within a good three days.
 - While an address fails, it gets **one try at a time**. The others are not held up by it.
 - **After five days in which nothing arrived**, we stop, and all owners get an email. We also stop if the program answers with `410`, which means that it is gone. **Let it go on** begins again. What happened in between is not sent then, but it is in the list.
 - If the program has a new address, write that here. We do not go where an answer sends us.
 
-**New secret…** makes another one. For a day, we sign with both, so you can change it in the program without a gap.
+**New secret…**, under **More**, makes another one. For a day, we sign with both, so you can change it in the program without a gap.
 
 ## What is never called
 

@@ -33,7 +33,7 @@ Your customers order, pay and write tickets in WHMCS or in another program, and 
 | **Sold in another program: All** | It makes projects with a plan, changes the plan, suspends them, lets them go on, and ends them. Each has the number that the program has for it |
 | **Letting customers in: See and change** | A click there opens the panel here, without a passkey, for a day |
 
-**It reaches only what it sold**, and what you give to it. It cannot see your other projects and customers. **What it sells** on the page lists them.
+**It reaches only what it sold**, and what you give to it. It cannot see your other projects and customers. **What it sells**, under **More**, lists them.
 
 **Give it projects…** is for those that were here before, such as accounts that came from cPanel. The program finds each by its user name there and one of its domains, and nothing is made twice. The customer keeps the project, with all that is in it.
 
@@ -43,7 +43,7 @@ Your customers order, pay and write tickets in WHMCS or in another program, and 
 
 - enter the address of the program's server under *Only from these addresses*;
 - if you do not need the click, leave *Letting customers in* out. Customers sign in with their passkey then;
-- if the key got lost, **Stop it**. Whomever it let in is out at once. The [audit log](staff-and-roles.md) has each link that it made.
+- if the key got lost, choose **Stop it** under **More**. Whomever it let in is out at once. The [audit log](staff-and-roles.md) has each link that it made.
 
 It never lets in somebody of the staff, nor a customer who has something here that is not the program's. Removing something for good, new keys, and another email address still take a passkey. Whoever comes without one can make their first one here, and then come without the program.
 
@@ -61,7 +61,7 @@ The page shows for each key when it was used last, and from where. It marks
 
 **To change a key without a gap**, make a second one, give it to the program, look that it is used, and end the first. A program can have two.
 
-**If a key got lost**, end it. That counts at once, and needs no passkey. **Stop it** has all keys of a program do nothing until you let it go on, which is good for trying out what stops working.
+**If a key got lost**, end it. That counts at once, and needs no passkey. **Stop it**, under **More**, has all keys of a program do nothing until you let it go on, which is good for trying out what stops working.
 
 A key begins with `ikp_`. If you find such a text in a place where it does not belong, such as a repository or a ticket, end that key. The page shows the last four letters of each.
 
@@ -121,7 +121,7 @@ A program need not ask again and again whether something is new. It can ask for 
 
 A customer's owners can make programs, too, on their page **Programs**. Those see that customer's projects and bills and nothing of others: the same check decides as for people. They can be for one project only, and then have no part in bills.
 
-You see them on the customer's page, under **Programs**, and can stop them. What you have stopped, only you let go on. **Your customers can make programs, too** on your page **Programs** turns all of it off, and on again.
+You see them on the customer's page, under **Programs**, and can stop them. What you have stopped, only you let go on. **Programs of your customers** on your page **Programs** turns all of it off, and on again.
 
 ## Your resellers' programs
 

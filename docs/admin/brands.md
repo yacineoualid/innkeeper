@@ -8,7 +8,7 @@ You have bought another host and keep its name. Or you sell under two names, one
 
 ## How it looks
 
-**Colour and logo** has all of it:
+**Colour and logo → Change…** has all of it:
 
 - **One colour is enough**, such as that of your logo. Everything else follows from it, for the light and the dark theme, so that people can read it. You see both before you save. Yellow, for example, gets a darker gold on white. If your colour is close to the red of what deletes, the page says so: people click there faster than they should.
 - **A logo**, and one for dark ground if yours is dark. PNG or JPEG, at most 1 MB. If you have it as SVG only, save it as PNG once, at least 110 pixels high. Without a logo, your name stands there in letters.
@@ -20,7 +20,7 @@ At the foot of the pages stands *Runs on Innkeeper*, with a link to the source c
 
 ## Another brand
 
-**Add a brand** asks for
+**Add a brand…** asks for
 
 | | |
 |---|---|
@@ -50,7 +50,7 @@ If the names lie below the domain that they serve, the registry has to know thei
 
 ### Its shop
 
-It is closed until you click **Open its shop**. Then it sells what is on sale with you, and is open while yours is. Its customers order from the brand, and belong to it from then on.
+It is closed until you turn on **Shop**. Then it sells what is on sale with you, and is open while yours is. Its customers order from the brand, and belong to it from then on.
 
 **You are still the one who sells.** A bill has the brand's name at the top, and below it your firm with address and tax number, as the law wants it. If another firm is to sell there, with prices, taxes and books of its own, see [Several firms](several-firms.md).
 
@@ -82,7 +82,7 @@ The names of their name servers change with it. If they entered your names somew
 
 The address of the first brand comes from the [installer](installation.md).
 
-**Remove** works once nobody belongs to the brand: no customer, no account, and no mailbox of the support. If somebody is ordering there, wait a day.
+**Remove…** works once nobody belongs to the brand: no customer, no account, and no mailbox of the support. If somebody is ordering there, wait a day.
 
 ## What it does not hide
 

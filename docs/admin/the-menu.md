@@ -26,7 +26,7 @@ Everybody sees only what their [role](staff-and-roles.md) and [what the installa
 | *Servers* | **Servers** | [Your servers](servers.md) |
 | | **Security** | [Advice](advice.md), and the [Guard](guard.md) |
 | | **Updates** | [Innkeeper's own updates](updates.md) |
-| | **Settings** | [General](setup-and-settings.md), [Staff and roles](staff-and-roles.md), [Brands](brands.md), [Programs](programs.md), [What happened](staff-and-roles.md#the-audit-log), [Jobs](background-jobs.md) |
+| | **Settings** | [Settings](setup-and-settings.md#settings), [Staff](staff-and-roles.md), [Brands](brands.md), [Programs](programs.md), [What happened](staff-and-roles.md#the-audit-log), [Jobs](background-jobs.md) |
 
 A yellow number says how many things wait for you there. They are those of [your list](what-needs-you.md), which begins on the **Overview**.
 

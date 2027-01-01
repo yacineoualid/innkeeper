@@ -6,8 +6,8 @@ A project can have mailboxes under its own domains, such as `anna@example.com`, 
 
 An administrator does this once. The first two decide whether others take your mail at all.
 
-1. **The server has a name, and its address leads back to it.** In **Settings → Server identity**, the host name is such as `host1.example.com`, with an `A` record that leads to the server. At your hoster, set the *reverse DNS* (also *PTR* or *rDNS*) of the address to the same name. Big providers [ask for that](https://support.google.com/mail/answer/81126).
-2. **Port 25 to others is open.** Many hosters close it on new servers and open it when asked. **Settings → Email** says how both are. If yours stays closed, or the server's address has a bad name, use [a relay](#through-a-relay).
+1. **The server has a name, and its address leads back to it.** In **Settings → This server's addresses**, the host name is such as `host1.example.com`, with an `A` record that leads to the server. At your hoster, set the *reverse DNS* (also *PTR* or *rDNS*) of the address to the same name. Big providers [ask for that](https://support.google.com/mail/answer/81126).
+2. **Port 25 to others is open.** Many hosters close it on new servers and open it when asked. **Settings → The mail of your projects → Would it arrive?** says how both are. If yours stays closed, or the server's address has a bad name, use [a relay](#through-a-relay).
 3. The server needs the roles *Mail in*, *Mailboxes* and *Mail out*. The first server has all roles unless you chose others at setup.
 
 With the first domain, Innkeeper installs Postfix and Dovecot, gets a certificate for the server's name, and opens the ports 25, 465, 587, 993 and 995 in the [firewall](firewall.md). If your hoster has a firewall of its own, open them there too. If `ufw` or `firewalld` runs on the server, Innkeeper [leaves it alone](firewall.md), and the server's page has the command.
@@ -240,7 +240,7 @@ A newsletter to people who want it shows none of these signs. If a sender is sto
 
 ### Through a relay
 
-A sending service, such as Mailgun or Amazon SES, or the server of your provider can bring the mail to others in place of your server. In **Settings → Email**, enter it as the [relay](setup-and-settings.md#email-relay), and choose **The projects' mail goes through it, too**.
+A sending service, such as Mailgun or Amazon SES, or the server of your provider can bring the mail to others in place of your server. In **Settings → What this server sends**, enter it as the [relay](setup-and-settings.md#email-relay). Then, in **The mail of your projects**, choose **The projects' mail goes through it, too**.
 
 - **The relay must let you send for all domains with mail here.** Most ask you to show that a domain is yours, with a record in its DNS.
 - **What SPF needs** is what the relay's provider wants in the SPF record, such as `include:mailgun.org`. Innkeeper adds it to the domains whose DNS is here, and shows it for the others.

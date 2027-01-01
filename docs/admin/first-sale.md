@@ -33,7 +33,7 @@ Afterwards, download the [recovery kit](recovery.md), and keep it somewhere else
 
 ## 2. Addresses for new sites
 
-**Settings → Addresses for new sites → Use a domain of yours**. New sites get a name below it until their own domain leads here. Best is a domain that is used for nothing else ([why](setup-and-settings.md#addresses-for-new-sites)). At the provider of its DNS, add the record that the page shows, and wait until it says **Leads here**.
+**Settings → New sites → Use a domain of yours…** New sites get a name below it until their own domain leads here. Best is a domain that is used for nothing else ([why](setup-and-settings.md#addresses-for-new-sites)). At the provider of its DNS, add the record that the page shows, and wait until it says **Leads here**.
 
 ## 3. A plan and a product
 
@@ -95,4 +95,4 @@ Each quarter, **Numbers → Books** has [the figures for your tax office](bills.
 | An order waits, and nothing seems wrong with it | It says why. **Accept it**, and look at [which orders wait](shop.md#orders-that-wait-for-you) |
 | The site does not come | The order's line says how far it is. Most often, no server is ready for sites: see **Servers** |
 | A payment is at Stripe, and not here | Innkeeper asks each minute. **Ask Stripe now**. If it belongs to nobody, it is in a list under **Bills → Payments** |
-| A customer has no email from you | **Settings → Email** says whether the relay takes them |
+| A customer has no email from you | **Settings → What this server sends** says whether the relay takes them |

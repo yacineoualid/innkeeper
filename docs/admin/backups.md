@@ -4,7 +4,7 @@ Innkeeper backs every project up at night, encrypted, to a directory of the serv
 
 ## Where backups go
 
-Choose the place in the setup wizard, or later in **Settings → Backups** (Owner, System administrator).
+Choose the place in the setup wizard, or later in **Settings → Backups → Where they go** (Owner, System administrator).
 
 | Place | What to know |
 |---|---|
@@ -55,7 +55,7 @@ If you or a colleague deleted them by hand, there is nothing to do. **Otherwise 
    rclone sync "bucket,version_at='2026-12-20 12:00:00':keeps/innkeeper" bucket:keeps/innkeeper
    ```
 
-4. Enter the new key in **Settings → Backups**, and **back the projects up**. After that, the list has the old backups again.
+4. Enter the new key in **Settings → Backups → Where they go**, and **back the projects up**. After that, the list has the old backups again.
 
 A directory on the server keeps no old versions. What was deleted there is lost.
 

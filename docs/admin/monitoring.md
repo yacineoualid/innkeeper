@@ -107,7 +107,7 @@ Every five minutes, a server asks its own edge for the first page of each of its
 If the main server is down, nobody is there to write to you. A **watchdog** outside takes care of that: a service that expects a call every minute, and writes to you when none comes. Such as [Healthchecks.io](https://healthchecks.io), which has a free plan, or an Uptime Kuma with a "Push" monitor on **another** server.
 
 1. Add a check there, with a period of one minute and some minutes of grace. You get an address.
-2. **Console → Settings → Email → Watchdog**: enter it. Innkeeper calls it when you save, and says if that did not work.
+2. **Console → Settings → If this server is off → Set it up…**: enter it. Innkeeper calls it when you save, and says if that did not work.
 
 Innkeeper calls it only while its database works and the rules above are looked at. It sends nothing but the call. **Whoever knows the address can call it too**, and hide that Innkeeper is gone, so keep it to yourself.
 
@@ -131,7 +131,7 @@ In Innkeeper's own database: every minute for 2 days, and every hour for 90 days
 |---|---|
 | "This server has not measured anything yet" | Wait two minutes. If it stays, its agent may be older than the control plane: update `innkeeper-agent` there |
 | "It was not asked yet" at a site | It has no certificate yet, or is closed to visitors, or the check is less than five minutes old |
-| An alert, but no email | **Settings → Email** says why. Without a relay, or while it refuses the mail, nothing goes out; it is sent once the relay works |
+| An alert, but no email | **Settings → What this server sends** says why. Without a relay, or while it refuses the mail, nothing goes out; it is sent once the relay works |
 | "The watchdog could not be called" | Open its address in a browser. If it leads to another address, enter that one |
 | Gaps in every chart | `systemctl status innkeeperd` on the server |
 | The charts stop, and the log of `innkeeper-core` says "left out numbers of a server: is its clock right?" | The server's clock is wrong by more than some minutes. Turn on time synchronisation: `timedatectl set-ntp true` |

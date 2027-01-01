@@ -63,7 +63,7 @@ The console now asks a few questions. For your own server:
 | Backups | *An S3-compatible bucket*, or *A directory on this server* to begin with |
 | AI | *None* |
 
-Choose **Finish setup**. Then do one more thing at once: under **Settings → Innkeeper itself**, choose **Download the recovery kit**, and keep that file away from the server. [Without it](recovery.md), nobody can open the backups once the server is lost.
+Choose **Finish setup**. Then do one more thing at once: under **Settings → Backups → The key to all of it**, choose **Download the recovery kit**, and keep that file away from the server. [Without it](recovery.md), nobody can open the backups once the server is lost.
 
 ## 6. Make a project
 

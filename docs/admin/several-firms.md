@@ -28,7 +28,7 @@ It begins with nothing. Go through these pages for it, as you did for the first:
 - **Renewals** and **Not paid**: whether bills come by themselves, and what happens if nobody pays;
 - **Shop**: the page says what is still missing, and at which address the shop is.
 
-A domain for the first address of new sites is in **Settings**, one for each firm. Without one, sites are at `sslip.io`, and never below the domain of the other firm.
+A domain for the first address of new sites is in **Settings → New sites of** *the firm*, one for each. Without one, sites are at `sslip.io`, and never below the domain of the other firm.
 
 **Only the first firm sells domains** for now. Somebody who buys from another one can bring a domain of theirs, and cannot order one here.
 

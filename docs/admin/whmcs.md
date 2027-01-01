@@ -96,7 +96,7 @@ If you [take a customer over](resellers-who-sell.md#take-their-customers-over), 
 WHMCS sells them already, and is to go on doing so, with their prices and bills.
 
 1. [Move them](moving-a-server.md), and switch them over.
-2. **Programs → What it sells → Give it projects…** Choose the old server under **Came from**, and give all of them.
+2. **Programs → More → What it sells → Give it projects…** Choose the old server under **Came from**, and give all of them.
 3. In WHMCS, give each service a product with the module Innkeeper, and the new server. Leave its user name and its domain as they are.
 
 With the first thing that WHMCS then asks for a service, Innkeeper finds the project by its user name and domain. Nothing is made anew. If the name was taken here and the project has another one, the old one is found as well.
