@@ -35,7 +35,9 @@ import { PaysWith } from "./PaysWith.tsx";
 export function BalanceText({ balances, own }: { balances: Balance[]; own?: boolean }) {
   const who = own ? "You owe" : "They owe";
   const has = own ? "You have" : "They have";
-  if (balances.length === 0) return <p className="text-sm text-fg-muted">Nothing moved yet.</p>;
+  if (balances.length === 0) {
+    return <p className="text-sm">{who} nothing. There was no bill and no payment yet.</p>;
+  }
   return balances.map((b) => (
     <p key={b.owed?.currency} className="text-sm">
       {b.owed && b.owed.units > 0n ? (
