@@ -11,7 +11,7 @@ function Server() {
   const { serverId } = Route.useParams();
   const me = useCurrentUser().data;
   return can(me, Permission.NodesRead) ? (
-    <ServerPage id={serverId} canManage={can(me, Permission.NodesManage)} />
+    <ServerPage id={serverId} part="how" canManage={can(me, Permission.NodesManage)} />
   ) : (
     <Notice tone="warning">Your role does not include servers.</Notice>
   );

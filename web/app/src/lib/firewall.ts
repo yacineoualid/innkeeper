@@ -5,13 +5,11 @@ import {
   type FirewallRule,
   type FirewallSettings,
   FirewallSettingsSchema,
-  FirewallState,
   type OwnPort,
   OwnPortSchema,
   Protocol,
   RulePurpose,
 } from "@innkeeper/api";
-import type { Tone } from "@innkeeper/ui";
 
 /** A port or a range with its protocol, such as "6000–6010, UDP". */
 export function portLabel(p: { port: number; lastPort?: number; protocol: Protocol }): string {
@@ -19,32 +17,38 @@ export function portLabel(p: { port: number; lastPort?: number; protocol: Protoc
   return `${range}, ${p.protocol === Protocol.UDP ? "UDP" : "TCP"}`;
 }
 
-const purposes: Record<RulePurpose, string> = {
-  [RulePurpose.UNSPECIFIED]: "Opened here",
-  [RulePurpose.SSH]: "SSH",
-  [RulePurpose.SITES]: "Your sites",
-  [RulePurpose.PANEL]: "This panel",
-  [RulePurpose.DNS]: "Your domains' DNS",
-  [RulePurpose.MAIL]: "Your domains' mail",
-  [RulePurpose.FTP]: "FTP",
-  [RulePurpose.SERVERS]: "Other servers",
+/** What a port is for, and what that means. */
+const purposes: Record<RulePurpose, [name: string, more: string]> = {
+  [RulePurpose.UNSPECIFIED]: ["Opened here", ""],
+  [RulePurpose.SSH]: ["SSH", "For you, and for files over SFTP"],
+  [RulePurpose.SITES]: ["Websites", "For all your sites"],
+  [RulePurpose.PANEL]: ["This panel", ""],
+  [RulePurpose.DNS]: ["Domain names", "For the domains that are looked up here"],
+  [RulePurpose.MAIL]: ["Mail", "From others, and for mail programs"],
+  [RulePurpose.FTP]: ["FTP", "For programs that know nothing better"],
+  [RulePurpose.SERVERS]: ["Other servers of yours", "They call this one"],
 };
 
-export const purposeName = (p: RulePurpose) => purposes[p] ?? purposes[RulePurpose.UNSPECIFIED];
-
-const states: Record<FirewallState, { label: string; tone: Tone }> = {
-  [FirewallState.UNSPECIFIED]: { label: "Unknown", tone: "neutral" },
-  [FirewallState.APPLYING]: { label: "Applying", tone: "neutral" },
-  [FirewallState.ON]: { label: "On", tone: "success" },
-  [FirewallState.OFF]: { label: "Off", tone: "warning" },
-  [FirewallState.OTHER]: { label: "Another one runs", tone: "neutral" },
-  [FirewallState.UNDECIDED]: { label: "Off", tone: "warning" },
-  [FirewallState.OFF_THERE]: { label: "Off", tone: "warning" },
-  [FirewallState.FAILED]: { label: "Failed", tone: "danger" },
-};
-
-export const describeFirewall = (s: FirewallState) =>
-  states[s] ?? states[FirewallState.UNSPECIFIED];
+/** The rules of one purpose together, in the order in which they come, such as "80, 443, and 443 for UDP". */
+export function portsOf(
+  rules: readonly FirewallRule[],
+): { purpose: RulePurpose; name: string; more: string; ports: string }[] {
+  const by = new Map<RulePurpose, FirewallRule[]>();
+  for (const r of rules) by.set(r.purpose, [...(by.get(r.purpose) ?? []), r]);
+  const range = (r: FirewallRule) => portLabel(r).replace(/, (TCP|UDP)$/, "");
+  return [...by].map(([purpose, all]) => {
+    const [name, more] = purposes[purpose] ?? purposes[RulePurpose.UNSPECIFIED];
+    const udp = all.filter((r) => r.protocol === Protocol.UDP).map(range);
+    const tcp = all.filter((r) => r.protocol !== Protocol.UDP).map(range);
+    const ports =
+      udp.length === 0
+        ? tcp.join(", ")
+        : udp.join() === tcp.join()
+          ? `${tcp.join(", ")}, with UDP`
+          : [tcp.join(", "), `${udp.join(", ")} for UDP`].filter(Boolean).join(", and ");
+    return { purpose, name, more, ports };
+  });
+}
 
 /** The commands that open what another firewall closes. */
 export function openingCommands(other: string, closed: FirewallRule[]): string {

@@ -41,6 +41,13 @@ export function formatShare(share: number): string {
 /** A size that may be a fraction, as on an axis or as an average. */
 export const formatSize = (bytes: number) => formatBytes(BigInt(Math.round(bytes)));
 
+/** How much there is of something, with the unit once if it is the same, such as "37.1 of 64.0 GiB". */
+export function ofSize(used: number, size: number): string {
+  const [many, unit] = formatSize(used).split(" ");
+  const whole = formatSize(size);
+  return whole.endsWith(` ${unit}`) ? `${many} of ${whole}` : `${many} ${unit} of ${whole}`;
+}
+
 export const formatSpeed = (bytes: number) => `${formatSize(bytes)}/s`;
 
 /** Processors in use, such as "0.25" or "3". */

@@ -2,7 +2,8 @@
 
 import { useQuery } from "@connectrpc/connect-query";
 import { AccountState, HostingService, MonitorService, TimeRange } from "@innkeeper/api";
-import { Card } from "@innkeeper/ui";
+import { Card, Facts } from "@innkeeper/ui";
+import { capital, inWords } from "../../lib/format.ts";
 import { formatSize } from "../../lib/monitor.ts";
 import { can, Permission, useCurrentUser } from "../../lib/session.ts";
 import { useHasPlans } from "../plans/PlanChoice.tsx";
@@ -13,12 +14,10 @@ const GiB = 1024 ** 3;
 export const memoryForProjects = (total: number) =>
   total - Math.min(Math.max(total / 4, GiB), 8 * GiB, total / 2);
 
-/** How often something is promised, such as "2.5 times what there is". */
+/** How often something is promised, such as ", 2.5 times"; nothing if there is as much. */
 export function describePromise(promised: number, there: number): string {
-  if (there <= 0) return "";
-  const times = promised / there;
-  if (times <= 1) return "There is as much.";
-  return `That is ${times.toLocaleString("en", { maximumFractionDigits: 1 })} times what there is.`;
+  if (there <= 0 || promised <= there) return "";
+  return `, ${(promised / there).toLocaleString("en", { maximumFractionDigits: 1 })} times`;
 }
 
 /**
@@ -45,49 +44,43 @@ export function Promised({ nodeId, cpus }: { nodeId: string; cpus: number }) {
   const home =
     state?.disks.find((d) => d.path === "/home") ?? state?.disks.find((d) => d.path === "/");
   const memory = state ? memoryForProjects(Number(state.memoryTotal)) : 0;
+  const row = (name: string, promised: number, there: number, write: (n: number) => string) => ({
+    name,
+    value: `${write(promised)} of ${write(there)}${describePromise(promised, there)}`,
+    more: promised > there,
+  });
+  const number = (n: number) => n.toLocaleString("en");
   const rows = [
-    cpus > 0 && {
-      name: "CPU",
-      promised: `${(sum((l) => l.cpuPercent) / 100).toLocaleString("en")} cores of ${cpus}`,
-      note: describePromise(sum((l) => l.cpuPercent) / 100, cpus),
-    },
-    memory > 0 && {
-      name: "Memory",
-      promised: `${formatSize(sum((l) => Number(l.memoryBytes)))} of ${formatSize(memory)}`,
-      note: describePromise(
+    cpus > 0 && row("Processors", sum((l) => l.cpuPercent) / 100, cpus, number),
+    memory > 0 &&
+      row(
+        "Memory",
         sum((l) => Number(l.memoryBytes)),
         memory,
+        formatSize,
       ),
-    },
-    home && {
-      name: "Disk space",
-      promised: `${formatSize(sum((l) => Number(l.diskBytes)))} of ${formatSize(Number(home.sizeBytes))}`,
-      note: [
-        describePromise(
-          sum((l) => Number(l.diskBytes)),
-          Number(home.sizeBytes),
-        ),
-        free > 0 && `${free} ${free === 1 ? "project has" : "projects have"} no limit.`,
-      ]
-        .filter(Boolean)
-        .join(" "),
-    },
+    home &&
+      row(
+        "Disk",
+        sum((l) => Number(l.diskBytes)),
+        Number(home.sizeBytes),
+        formatSize,
+      ),
   ].filter((r) => !!r);
   return (
     <Card
-      title="Promised to projects"
-      description={`What the limits of ${projects.length === 1 ? "one project" : `${projects.length} projects`} add up to, beside what the server has for them. More than there is works as long as few use all they have.`}
+      title={`Promised to ${projects.length === 1 ? "one project" : `${projects.length} projects`}`}
     >
-      <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[max-content_1fr]">
-        {rows.map((r) => (
-          <div key={r.name} className="contents">
-            <dt className="text-fg-muted">{r.name}</dt>
-            <dd>
-              {r.promised}. {r.note}
-            </dd>
-          </div>
-        ))}
-      </dl>
+      <div className="flex flex-col gap-3">
+        <Facts facts={rows.map((r) => [r.name, r.value])} />
+        <p className="text-fg-muted">
+          {rows.some((r) => r.more)
+            ? "More than there is works as long as few use all they have."
+            : "There is as much of all of it."}
+          {free > 0 &&
+            ` ${capital(inWords(free))} ${free === 1 ? "has" : "have"} no limit for the disk.`}
+        </p>
+      </div>
     </Card>
   );
 }

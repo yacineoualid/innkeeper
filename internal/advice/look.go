@@ -253,7 +253,7 @@ func (s *Service) servers(ctx context.Context, q *db.Queries) (seen, error) {
 			} else {
 				add(&advicev1.Advice{
 					Id: "firewall-off", Grade: soon, Title: "No firewall runs on the server",
-					Why: "Each program that listens can be reached by everybody, also one that somebody started for a moment.", What: "Turn the firewall on, on the server's page. If your provider has one in front of the server, put this entry away.",
+					Why: "Each program that listens can be reached by everybody, also one that somebody started for a moment.", What: "Turn the firewall on, on the server's page. If your provider has one in front of the server, put this entry away.", Link: link + "/ports",
 				})
 			}
 		}
@@ -264,7 +264,7 @@ func (s *Service) servers(ctx context.Context, q *db.Queries) (seen, error) {
 		case f.GetImpossible() == "":
 			add(&advicev1.Advice{
 				Id: "quotas-off", Grade: soon, Title: "Nothing holds customers to their disk space",
-				Why: "One project that writes without end fills the disk, and then nothing works for anybody.", What: "Turn the disk limits on, on the server's page. The server restarts once for it.",
+				Why: "One project that writes without end fills the disk, and then nothing works for anybody.", What: "Turn the disk limits on, on the server's page. The server restarts once for it.", Link: link + "/work",
 			})
 		}
 		facts := &nodev1.NodeFacts{}

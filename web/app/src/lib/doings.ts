@@ -527,7 +527,7 @@ export function hostDoings({
       icon: Server,
       to: "/console/servers",
       words: "node join new machine",
-      asked: { show: "Add a server" },
+      asked: { open: "server" },
     },
     nodes && {
       label: "Bring accounts from another server",

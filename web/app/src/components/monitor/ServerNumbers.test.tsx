@@ -4,12 +4,12 @@ import { create } from "@bufbuild/protobuf";
 import { durationFromMs, timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { createRouterTransport } from "@connectrpc/connect";
 import {
+  ForecastDiskResponseSchema,
   GetProjectMetricsResponseSchema,
   type GetServerMetricsRequest,
   GetServerMetricsResponseSchema,
   LimitsSchema,
   MonitorService,
-  ServerService,
   TimeRange,
 } from "@innkeeper/api";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
@@ -37,6 +37,8 @@ const numbers = create(GetServerMetricsResponseSchema, {
     networkSent: 2048n,
     memoryKills: n === 1 ? 2 : 0,
     disks: [{ path: "/", used: 0.95 }],
+    requests: 30,
+    failedRequests: 1,
   })),
   latest: {
     at: timestampFromMs(until),
@@ -46,10 +48,6 @@ const numbers = create(GetServerMetricsResponseSchema, {
       { path: "/", sizeBytes: 100n * gib, usedBytes: 95n * gib, files: 1000n, filesUsed: 10n },
       { path: "/srv", sizeBytes: 100n * gib, usedBytes: gib, files: 1000n, filesUsed: 500n },
     ],
-    services: [
-      { service: ServerService.EDGE, running: true },
-      { service: ServerService.MARIADB, running: false },
-    ],
   },
 });
 
@@ -57,6 +55,8 @@ function serve(answer: (req: GetServerMetricsRequest) => typeof numbers, diskUse
   return createRouterTransport(({ service }) => {
     service(MonitorService, {
       getServerMetrics: answer,
+      forecastDisk: (r) =>
+        create(ForecastDiskResponseSchema, { bytesEachDay: r.path === "/" ? gib : 0n }),
       getProjectMetrics: () =>
         create(GetProjectMetricsResponseSchema, {
           window,
@@ -79,24 +79,30 @@ describe("ServerNumbers", () => {
       <ServerNumbers nodeId="n1" cpus={4} />,
       serve(() => numbers),
     );
-    const disk = await screen.findByRole("meter", { name: "Disk /" });
-    expect(disk).toHaveAttribute("aria-valuetext", "95.0 GiB of 100 GiB");
+    const disk = await screen.findByRole("region", { name: "Disk" });
+    expect(disk).toHaveTextContent("95.0 of 100 GiB");
+    // At this pace.
+    await waitFor(() => expect(disk).toHaveTextContent("Full in about five days"));
+    expect(within(disk).getByRole("link")).toHaveAttribute(
+      "href",
+      "/console/servers/n1/disk?path=%2F",
+    );
     // This one runs out of files first.
-    expect(screen.getByRole("meter", { name: "Files on /srv" })).toHaveAttribute(
-      "aria-valuetext",
-      "500 of 1,000",
+    expect(screen.getByRole("region", { name: "Files on /srv" })).toHaveTextContent("500 of 1,000");
+    expect(screen.getByRole("region", { name: "Processors" })).toHaveTextContent("20%Load 1, of 4");
+    expect(screen.getByRole("region", { name: "Memory" })).toHaveTextContent(
+      "1.0 of 4.0 GiBNothing is swapped",
     );
-    const services = within(screen.getByRole("list", { name: "Services" })).getAllByRole(
-      "listitem",
+    expect(screen.getByRole("region", { name: "Requests" })).toHaveTextContent(
+      "30 a minuteOne in 30 failed within the hour",
     );
-    expect(services.map((s) => s.textContent)).toEqual(["The edgeRunning", "MariaDBNot running"]);
     expect(screen.getByText(/2 programs were ended in this time/)).toBeVisible();
     for (const name of ["Processors", "Load", "Memory", "Disks, how full", "Network"]) {
       expect(screen.getByRole("figure", { name })).toBeVisible();
     }
     const moments = screen.getByRole("slider", { name: "Processors, moment by moment" });
     fireEvent.change(moments, { target: { value: "0" } });
-    expect(moments.getAttribute("aria-valuetext")).toMatch(/At work 30%, Waiting for a disk 0%/);
+    expect(moments.getAttribute("aria-valuetext")).toMatch(/At work 30%, Waits for disks 0%/);
     await expectAccessible(container);
   });
 

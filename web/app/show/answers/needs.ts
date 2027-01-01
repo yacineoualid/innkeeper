@@ -9,7 +9,7 @@ import {
   OpenNeedKind,
   type OpenNeedSchema,
 } from "@innkeeper/api";
-import { ago, customers, day, dayIn, GB, hour, minute, servers } from "../house.ts";
+import { ago, busy, customers, day, dayIn, GB, hour, MB, minute, servers } from "../house.ts";
 import { type Made, made } from "../transport.ts";
 import { asCustomer, visitor } from "../visitor.ts";
 import { open } from "./support.ts";
@@ -71,7 +71,7 @@ function forTheHost(): Waits[] {
       since: ago(9 * hour),
     },
     {
-      id: "restart",
+      id: "advice:restart:fra-1",
       kind: OpenNeedKind.SERVER,
       urgency: TODAY,
       title: "fra-1 waits for a restart",
@@ -181,6 +181,20 @@ export function needs(): Made[] {
         const server = servers.find((s) => s.id === r.nodeId);
         if (!server) return {};
         const size = BigInt(server.disk) * GB;
+        if (server.id !== "fra-2") {
+          const used = ((busy[server.id]?.[2] ?? 40) * server.disk) / 100;
+          const each = server.id === "fra-1" ? 3.2 : 0.4;
+          const bytes = (gb: number) => BigInt(Math.round(gb * 1024)) * MB;
+          return {
+            sizeBytes: size,
+            usedBytes: bytes(used),
+            bytesEachDay: bytes(each),
+            days: Array.from({ length: 15 }, (_, i) => ({
+              at: ago((14 - i) * day),
+              usedBytes: bytes(used - (14 - i) * each),
+            })),
+          };
+        }
         // A little more on some days than on others.
         const share = (back: number) => 0.88 - back * 0.0127 + 0.003 * Math.sin(back * 1.9);
         const grew: [string, bigint, bigint][] = [

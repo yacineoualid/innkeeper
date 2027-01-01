@@ -95,16 +95,25 @@ export function AlertNotices({
   accountId,
   nodeId,
   only,
+  ofProjects = false,
 }: {
   accountId?: string;
   nodeId?: string;
+  /** Of a server, only what is about its projects and their sites: what is about the server itself is lit. */
+  ofProjects?: boolean;
   /** Of this kind alone. */
   only?: AlertKind;
 }) {
   const { data } = useAlerts(accountId);
   const staff = isStaff(useCurrentUser().data);
   const open = (data?.alerts ?? [])
-    .filter((a) => lasts(a) && (!nodeId || a.nodeId === nodeId) && (!only || a.kind === only))
+    .filter(
+      (a) =>
+        lasts(a) &&
+        (!nodeId || a.nodeId === nodeId) &&
+        (!only || a.kind === only) &&
+        (!ofProjects || a.accountId !== ""),
+    )
     .toSorted((a, b) => began(b) - began(a));
   return open.map((a) => (
     <Notice key={a.id} tone={a.grave ? "danger" : "warning"}>
