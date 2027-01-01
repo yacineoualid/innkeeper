@@ -1575,7 +1575,8 @@ async function renewByEmail(name: string, address: string) {
     `Attachment: ${number}.pdf`,
   );
 
-  const context = await page.context().browser()?.newContext();
+  // The page speaks the language of whoever comes.
+  const context = await page.context().browser()?.newContext({ locale: "de-DE" });
   const stranger = await context?.newPage();
   if (!context || !stranger) throw new Error("there is no browser for a stranger");
   await stranger.goto("/sign-in");
