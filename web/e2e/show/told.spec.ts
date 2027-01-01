@@ -15,6 +15,13 @@ test("whoever goes to another page is taken to its heading", async ({ page }) =>
   await page.keyboard.press("Tab");
   await expect(page.locator("main :focus")).toBeVisible();
 
+  // What one has left is kept out of sight, with its heading. It is not the one that counts.
+  await menu.getByRole("link", { name: "Files", exact: true }).click();
+  await expect(page).toHaveTitle("Files – annas-tulips – Innkeeper");
+  await expect(page.getByRole("heading", { level: 1, name: "Files" })).toBeFocused();
+  await menu.getByRole("link", { name: "Email", exact: true }).click();
+  await expect(page).toHaveTitle("Email – annas-tulips – Innkeeper");
+
   // The console says which part of a thing is open.
   await visit(page, "/console/servers/fra-1/ports", "jonas");
   await expect(page).toHaveTitle(/^fra-1: .+ – Innkeeper$/);

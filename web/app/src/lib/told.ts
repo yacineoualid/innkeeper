@@ -3,7 +3,9 @@
 import { useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 
-const heading = () => document.querySelector<HTMLElement>("main h1");
+/** The first one that is seen. What one has left can be kept out of sight, with all that is in it. */
+const seen = (what: string) =>
+  [...document.querySelectorAll<HTMLElement>(what)].find((e) => e.getClientRects().length > 0);
 
 /** The title of a page, for the tab of a browser and for whoever hears it: what is on it, where, and whose it is. */
 export function titleOf(
@@ -14,7 +16,7 @@ export function titleOf(
   return [on, place === page ? undefined : place, whose].filter(Boolean).join(" – ");
 }
 
-const words = (e: Element | null) => e?.textContent?.replace(/\s+/g, " ").trim() || undefined;
+const words = (e: Element | undefined) => e?.textContent?.replace(/\s+/g, " ").trim() || undefined;
 
 /**
  * Names each page after its heading, as a page that is loaded anew would be. Whoever goes to another one is
@@ -39,12 +41,12 @@ export function useToldPages(whose: string) {
     let waits = 0;
     const tell = () => {
       waits = 0;
-      const h = heading();
+      const h = seen("main h1");
       const says = words(h);
       if (!h || !says) return;
       const place = document.querySelector<HTMLElement>("[data-place]")?.dataset.place;
       // A thing with several parts, such as a server, has the open one among its tabs.
-      const part = words(document.querySelector("main nav [aria-current=page]"));
+      const part = words(seen("main nav [aria-current=page]"));
       const title = titleOf(says, { part, place, whose });
       if (title !== before) {
         before = title;
@@ -65,7 +67,13 @@ export function useToldPages(whose: string) {
     look.current = soon;
     tell();
     const eyes = new MutationObserver(soon);
-    eyes.observe(document.body, { childList: true, subtree: true, characterData: true });
+    eyes.observe(document.body, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: ["hidden"],
+    });
     return () => {
       eyes.disconnect();
       cancelAnimationFrame(waits);
