@@ -422,3 +422,31 @@ export async function asksHost(page: Page, subject: string, text: string) {
   await form.getByRole("button", { name: /^Ask / }).click();
   await form.getByLabel("What happened").fill(text);
 }
+
+/** Something that runs in the open project besides its websites, in the list, by its name. */
+export function runs(page: Page, name: string): Locator {
+  return page
+    .getByRole("list", { name: "What runs" })
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("button", { name, exact: true }) });
+}
+
+/** Opens one of them at the side, if it is not. */
+export async function openRunning(page: Page, name: string): Promise<Locator> {
+  const side = page.getByRole("dialog", { name, exact: true });
+  if (!(await side.isVisible())) {
+    await runs(page, name).getByRole("button", { name, exact: true }).click();
+  }
+  await expect(side).toBeVisible();
+  return side;
+}
+
+/** Begins to add an app, and returns the form for one of one's own, or for one with a Compose file. */
+export async function addsApp(page: Page, way: "own" | "compose"): Promise<Locator> {
+  await page.getByRole("button", { name: "Add an app" }).click();
+  const side = page.getByRole("dialog", { name: "Add an app" });
+  await side
+    .getByRole("button", { name: way === "own" ? /^Your own app/ : /^One with a Compose file/ })
+    .click();
+  return side.getByRole("form", { name: way === "own" ? "Your own app" : "New container app" });
+}

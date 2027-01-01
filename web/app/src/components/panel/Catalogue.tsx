@@ -2,83 +2,63 @@
 
 import { useQuery } from "@connectrpc/connect-query";
 import { type CatalogApp, CatalogService } from "@innkeeper/api";
-import { buttonClasses, Card, Notice } from "@innkeeper/ui";
+import { buttonClasses, Notice, textLink } from "@innkeeper/ui";
 import { describeNeeds } from "../../lib/catalogue.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import { SectionLink } from "./ProjectNav.tsx";
 
-/**
- * The app catalogue (ADR-0027): apps that Innkeeper sets up in a project, with a site and passwords of their own.
- * Each leads to the page on which a site is added.
- */
-export function CatalogueCard({ projectId, canManage }: { projectId: string; canManage: boolean }) {
-  const { data, error, isPending } = useQuery(
+/** The apps of the catalogue: what Innkeeper sets up in a project by itself (ADR-0027). */
+export function useCatalogue(projectId: string) {
+  return useQuery(
     CatalogService.method.listCatalogApps,
     { projectId },
     { staleTime: 60_000, refetchOnWindowFocus: false },
   );
+}
+
+/** Each leads to the page on which a site is added: it gets one, with HTTPS and passwords of its own. */
+export function Catalogue({ projectId }: { projectId: string }) {
+  const { data, error, isPending } = useCatalogue(projectId);
   return (
-    <Card title="App catalogue">
-      <div className="flex flex-col gap-4">
-        <p className="text-sm text-fg-muted">
-          We set these apps up for you, with HTTPS and passwords of their own. Each gets a site,
-          under{" "}
-          <SectionLink projectId={projectId} section="sites">
-            Sites
-          </SectionLink>
-          . Those that run in containers are among the container apps too.
-        </p>
-        {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
-        {isPending && <p className="text-fg-muted">Loading…</p>}
-        {data && (
-          <ul aria-label="App catalogue" className="grid gap-3 sm:grid-cols-2">
-            {data.apps.map((a) => (
-              <CatalogueItem key={a.id} app={a} projectId={projectId} canManage={canManage} />
-            ))}
-          </ul>
-        )}
-      </div>
-    </Card>
+    <div className="flex flex-col gap-3">
+      <p className="text-fg-muted">
+        We set these up for you, each with a website, HTTPS and passwords of its own.
+      </p>
+      {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
+      {isPending && <p className="text-fg-muted">Loading…</p>}
+      {data && (
+        <ul aria-label="Our list" className="divide-y divide-line border-t border-line">
+          {data.apps.map((a) => (
+            <CatalogueItem key={a.id} app={a} projectId={projectId} />
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 
-function CatalogueItem({
-  app,
-  projectId,
-  canManage,
-}: {
-  app: CatalogApp;
-  projectId: string;
-  canManage: boolean;
-}) {
+function CatalogueItem({ app, projectId }: { app: CatalogApp; projectId: string }) {
   return (
-    <li className="flex flex-col gap-2 rounded-lg border border-line p-3 text-sm">
-      <h3 className="text-base font-medium">{app.name}</h3>
-      <p>{app.summary}</p>
-      <p className="text-xs text-fg-muted">
-        {describeNeeds(app)}.{" "}
-        <a
-          href={app.website}
-          target="_blank"
-          rel="noreferrer"
-          className="underline underline-offset-4"
-        >
-          {app.name}'s website
-        </a>
-        , {app.licence} licence.
-      </p>
-      {canManage && (
-        <div className="mt-auto pt-1">
-          <SectionLink
-            projectId={projectId}
-            section="new-site"
-            item={app.id}
-            className={buttonClasses()}
-          >
-            Install <span className="sr-only">{app.name}</span>
-          </SectionLink>
-        </div>
-      )}
+    <li className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
+      <div className="min-w-0 flex-[1_1_14rem]">
+        <h3 className="font-semibold">{app.name}</h3>
+        <p>{app.summary}</p>
+        <p className="text-xs text-fg-muted">
+          {describeNeeds(app)}.{" "}
+          <a href={app.website} target="_blank" rel="noreferrer" className={textLink}>
+            {app.name}'s website
+          </a>
+          , {app.licence} licence.
+        </p>
+      </div>
+      <SectionLink
+        projectId={projectId}
+        section="new-site"
+        item={app.id}
+        className={buttonClasses()}
+      >
+        Install <span className="sr-only">{app.name}</span>
+      </SectionLink>
     </li>
   );
 }

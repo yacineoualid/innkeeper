@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { Notice } from "@innkeeper/ui";
+import { Notice, PageHead } from "@innkeeper/ui";
 import { createFileRoute } from "@tanstack/react-router";
 import { Programs } from "../../components/programs/Programs.tsx";
 import { customersWith, Permission, useCurrentUser } from "../../lib/session.ts";
@@ -13,13 +13,10 @@ function ProgramsPage() {
   const customers = customersWith(me, Permission.ProgramsManage);
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold">Programs</h1>
-        <p className="text-fg-muted">
-          Other programs of yours can work with your projects, such as one that puts a new version
-          online. Each has a name, a key, and only what you tick.
-        </p>
-      </div>
+      <PageHead title="Programs">
+        Other programs of yours can work with your projects, such as one that puts a new version
+        online. Each has a name, a key, and only what you tick.
+      </PageHead>
       {me && customers.length === 0 && (
         <Notice tone="warning">Only a customer's owners look after its programs.</Notice>
       )}

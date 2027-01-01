@@ -12,7 +12,8 @@ export type AskedFor =
   | "never"
   | "question"
   | "order"
-  | "person";
+  | "person"
+  | "app";
 
 /**
  * It goes along with the way to the page, and is in no address: what somebody has typed is not for logs. The

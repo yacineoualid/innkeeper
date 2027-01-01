@@ -4,7 +4,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { expectAccessible } from "../lib/accessible.ts";
 import { visit } from "../lib/show.ts";
 
-/** What a customer has, and what one does with one of it: mailboxes, domains, bills and more (ADR-0082). */
+/** What a customer has, and what one does with one of it: mailboxes, domains, bills, apps and more (ADR-0082). */
 const project = "/panel/projects/annas-tulips";
 const at = (page: Page) => decodeURIComponent(new URL(page.url()).pathname).slice(project.length);
 const hello = "hello@annas-tulips.example";
@@ -262,6 +262,63 @@ test("an answer leads to what it names, and one says whether it helped", async (
   const named = page.getByRole("list", { name: "From the answer" });
   await named.getByRole("link", { name: "Let somebody in" }).click();
   await expect(page.getByRole("dialog", { name: "Let somebody in" })).toBeVisible();
+});
+
+test("what does not run says why, and one is stopped and started", async ({ page }) => {
+  const studio = "/panel/projects/studio-kern";
+  await visit(page, `${studio}/apps`, "sofia");
+  const all = page.getByRole("list", { name: "What runs" }).getByRole("listitem");
+  // What has trouble comes first.
+  await expect(all.first()).toContainText("Does not run");
+  await all
+    .first()
+    .getByRole("button", { name: /^Read why/ })
+    .click();
+  await expect(page.getByRole("region", { name: /^Output of / })).toContainText("price_net");
+  expect(new URL(page.url()).pathname).toBe(`${studio}/apps/import-of-prices`);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "queue-of-the-shop", exact: true }).click();
+  const side = page.getByRole("dialog", { name: "queue-of-the-shop" });
+  await side.getByRole("button", { name: /^Stop/ }).click();
+  await expect(side.getByText("Stopped", { exact: true })).toBeVisible();
+  await expectAccessible(page, "a worker that is stopped");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Start: queue-of-the-shop" }).click();
+  await expect(all.filter({ hasText: "queue-of-the-shop" })).toContainText("Runs");
+});
+
+test("an app of one's own is added from the list of ways", async ({ page }) => {
+  await visit(page, "/panel/projects/studio-kern/apps", "sofia");
+  await page.getByRole("button", { name: "Add an app" }).click();
+  const side = page.getByRole("dialog", { name: "Add an app" });
+  await expect(side.getByRole("link", { name: "Install Ghost" })).toBeVisible();
+  await side.getByRole("button", { name: /^One with a Compose file/ }).click();
+  await expect(side.getByRole("textbox", { name: "Compose file" })).toBeVisible();
+  await expectAccessible(page, "the form with a Compose file");
+  await side.getByRole("button", { name: /^Your own app/ }).click();
+  await side.getByLabel("Name", { exact: true }).fill("tickets");
+  await side.getByLabel("Command", { exact: true }).fill("node index.js");
+  await expectAccessible(page, "the form for an app of one's own");
+  await side.getByRole("button", { name: "Add it" }).click();
+  await expect(side).toBeHidden();
+  await expect(page.getByRole("button", { name: "tickets", exact: true })).toBeVisible();
+});
+
+test("a database says which site needs it, before anybody removes it", async ({ page }) => {
+  await visit(page, `${project}/databases`, "anna");
+  const all = page.getByRole("list", { name: "Databases" });
+  await expect(all).toContainText("For the site shop");
+  await all.getByRole("button", { name: "shop", exact: true }).click();
+  const side = page.getByRole("dialog", { name: "shop" });
+  await side.getByRole("button", { name: /^Remove it/ }).click();
+  await expect(side.getByText("shop uses it, and stops working without it.")).toBeVisible();
+  await expect(side.getByText(/from there, you can have it back/)).toBeVisible();
+  await expect(side.getByRole("button", { name: "Remove this database" })).toBeDisabled();
+  await expectAccessible(page, "a database that somebody wants to remove");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "reports", exact: true }).click();
+  const user = page.getByRole("dialog", { name: "reports" });
+  await expect(user.getByText("Only reads shop and journal")).toBeVisible();
 });
 
 test("another plan is a click away, and so is something more", async ({ page }) => {

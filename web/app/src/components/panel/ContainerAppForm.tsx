@@ -13,9 +13,10 @@ import { Button, Checkbox, Dialog, DialogClose, Field, Notice, PrimaryButton } f
 import {
   type FormEvent,
   lazy,
+  type RefObject,
   Suspense,
   useCallback,
-  useId,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -42,16 +43,18 @@ const CodeEditor = lazy(() => import("./CodeEditor.tsx").then((m) => ({ default:
 export function ContainerAppForm({
   projectId,
   app,
+  leave,
   onClose,
   onDone,
 }: {
   projectId: string;
   app?: ContainerApp;
+  /** What closes it for whoever shows it: it asks first if something would be lost. */
+  leave?: RefObject<(() => void) | undefined>;
   onClose: () => void;
   onDone: () => Promise<unknown>;
 }) {
   const transport = useTransport();
-  const titleId = useId();
   const [name, setName] = useState(app?.name ?? "");
   const [nameError, setNameError] = useState<string>();
   // The editor keeps the text; file follows it.
@@ -94,6 +97,17 @@ export function ContainerAppForm({
     (!app && name !== "") ||
     changes.setVariables.length + changes.removeVariables.length > 0;
 
+  const cancel = () => (dirty ? setConfirmClose(true) : onClose());
+  useEffect(() => {
+    if (leave) leave.current = cancel;
+  });
+  useEffect(
+    () => () => {
+      if (leave) leave.current = undefined;
+    },
+    [leave],
+  );
+
   async function save() {
     const found = app ? undefined : checkProcessName(name);
     setNameError(found);
@@ -120,17 +134,14 @@ export function ContainerAppForm({
 
   return (
     <form
-      aria-labelledby={titleId}
+      aria-label={app ? `Change ${app.name}` : "New container app"}
       onSubmit={(e: FormEvent) => {
         e.preventDefault();
         void save();
       }}
       noValidate
-      className="flex flex-col gap-4 rounded-lg border border-line p-4"
+      className="flex flex-col gap-4"
     >
-      <h3 id={titleId} className="font-medium">
-        {app ? `Change ${app.name}` : "New container app"}
-      </h3>
       {!app && (
         <Field
           label="Name"
@@ -181,11 +192,11 @@ export function ContainerAppForm({
         />
       )}
       {error && <Notice tone="danger">{error}</Notice>}
-      <div className="flex flex-wrap justify-end gap-2">
-        <Button disabled={busy} onClick={() => (dirty ? setConfirmClose(true) : onClose())}>
+      <div className="flex flex-row-reverse flex-wrap justify-end gap-2">
+        <Button disabled={busy} size="md" onClick={cancel}>
           Cancel
         </Button>
-        <PrimaryButton busy={busy}>{app ? "Save" : "Create container app"}</PrimaryButton>
+        <PrimaryButton busy={busy}>{app ? "Save" : "Add it"}</PrimaryButton>
       </div>
       <Dialog
         title="Discard your changes?"

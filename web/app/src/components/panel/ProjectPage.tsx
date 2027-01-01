@@ -17,10 +17,10 @@ import { ProjectNav, SectionLink } from "./ProjectNav.tsx";
 import { ReturningProject } from "./ReturningProject.tsx";
 import {
   AddSite,
-  AppsSection,
+  Apps,
   Backups,
+  Bases,
   BringPage,
-  Databases,
   Domains,
   Email,
   FilesSection,
@@ -84,6 +84,8 @@ export function ProjectPage({
     current === "new-site" ||
     current === "email" ||
     current === "domains" ||
+    current === "apps" ||
+    current === "databases" ||
     current === "files" ||
     current === "backups" ||
     current === "security" ||
@@ -224,9 +226,9 @@ function Section({
     case "email":
       return <Email {...props} item={item} />;
     case "apps":
-      return <AppsSection project={project} canManage={canManage} />;
+      return <Apps project={project} canManage={canManage} item={item} part={part} />;
     case "databases":
-      return <Databases {...props} projectName={project.name} />;
+      return <Bases project={project} canManage={canManage} item={item} part={part} />;
     case "files":
       return <FilesSection project={project} canManage={canManage} item={item} />;
     case "backups":

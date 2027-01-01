@@ -343,10 +343,8 @@ function projectEntries(projectId: string): Maybe<NavEntry>[] {
     { ...page("sites", "Sites", AppWindow, true), also: [at("new-site")] },
     page("email", "Email", Mail, true),
     page("domains", "Domains", Globe),
-    several("Apps and databases", Boxes, [
-      { label: "Apps", to: at("apps") },
-      { label: "Databases", to: at("databases") },
-    ]),
+    // Its page has a tab for each.
+    { ...page("apps", "Apps and databases", Boxes), also: [at("databases")] },
     page("files", "Files", Folder),
     page("backups", "Backups", History),
     page("security", "Security", ShieldCheck),

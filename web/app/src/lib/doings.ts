@@ -289,10 +289,12 @@ export function projectDoings(
       asked: { show: "New site" },
     },
     {
-      label: "Install an app",
+      label: "Add an app",
       icon: Boxes,
       to: at("apps"),
-      words: "wordpress nextcloud catalogue new add docker compose container node",
+      words:
+        "install wordpress nextcloud catalogue new docker compose container node worker cron job",
+      asked: { open: "app" },
     },
     {
       label: "Add a domain",

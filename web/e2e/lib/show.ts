@@ -76,7 +76,13 @@ export const addresses: Record<Visitor, string[]> = {
   // Her plan has room for one site, and that is there.
   miriam: ["/panel", "/panel/projects/praxis-dr-vogt/new-site"],
   nora: ["/panel"],
-  sofia: ["/panel", "/panel/projects/studio-kern/sites/chor-am-kanal"],
+  sofia: [
+    "/panel",
+    "/panel/projects/studio-kern/sites/chor-am-kanal",
+    "/panel/projects/studio-kern/apps",
+    "/panel/projects/studio-kern/apps/umami/containers",
+    "/panel/projects/studio-kern/databases",
+  ],
   tom: [
     "/panel/projects/harbour-books/security",
     "/panel/bills",
