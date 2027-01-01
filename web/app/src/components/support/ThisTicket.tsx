@@ -20,6 +20,7 @@ import { useSide } from "../../lib/side.tsx";
 import { topicLabels, topics } from "../../lib/support.ts";
 import { useAction } from "../domains/useAction.ts";
 import { useStepUp } from "../StepUp.tsx";
+import { useListAgain } from "./again.ts";
 import { useBeside } from "./Beside.tsx";
 import { Writers } from "./ByEmail.tsx";
 
@@ -50,6 +51,7 @@ export function ThisTicket({
         .filter((m) => m.role !== "auditor")
         .map((m) => ({ userId: m.user?.id ?? "", name: m.user?.name ?? "" }))
     : data.takers;
+  const listAgain = useListAgain();
   const [asked, setAsked] = useState<"delete" | "join">();
   const others = useBeside(t.id).data?.others ?? [];
   const [busy, setBusy] = useState("");
@@ -157,7 +159,11 @@ export function ThisTicket({
                 void run(
                   "delete",
                   () => desk.deleteTicket({ id: t.id }),
-                  () => navigate({ to: "/console/support" }),
+                  async () => {
+                    // The next one is opened from the list, which must not have this one any more.
+                    await listAgain();
+                    await navigate({ to: "/console/support", replace: true });
+                  },
                 )
               }
             >
@@ -186,6 +192,7 @@ function Join({
 }) {
   const client = createClient(BesideService, useTransport());
   const navigate = useNavigate();
+  const listAgain = useListAgain();
   const [into, setInto] = useState("");
   const { busy, error, run } = useAction(onDone);
   return (
@@ -197,7 +204,14 @@ function Join({
         void run(
           "join",
           () => client.joinTickets({ fromId: t.id, intoId: into }),
-          () => navigate({ to: "/console/support/$ticketId", params: { ticketId: into } }),
+          async () => {
+            await listAgain();
+            await navigate({
+              to: "/console/support/$ticketId",
+              params: { ticketId: into },
+              replace: true,
+            });
+          },
         );
       }}
       className="flex flex-col gap-3 rounded-lg border border-line bg-canvas p-4"
