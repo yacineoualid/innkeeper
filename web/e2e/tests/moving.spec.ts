@@ -487,6 +487,8 @@ test("their clients come from WHMCS, and owe and have what it says", async () =>
     expect(words.filter((w) => text.toLowerCase().includes(w))).toEqual([]);
     return text;
   };
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("menuitem", { name: "How it went, without names…" }).click();
   expect(await without()).toContain(`Accounts: ${mover.accounts}`);
   await page.goto("/console/sales/whmcs");
   expect(await without()).toContain(`Clients who are here: ${here.length}`);
