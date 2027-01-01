@@ -6,7 +6,7 @@ You need a server on which Innkeeper is [installed with an address for the panel
 
 ## 1. Let customers in
 
-In the setup wizard, choose **Shared hosting**. If the wizard is over already, choose **Settings → What it is for → Let customers in…** ([more](setup-and-settings.md#let-customers-in)).
+In the setup, choose **The sites of my clients**. If the setup is over already, choose **Settings → What it is for → Let customers in…** ([more](setup-and-settings.md#let-customers-in)).
 
 ## 2. Give the server its names
 

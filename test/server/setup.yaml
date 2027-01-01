@@ -2,7 +2,7 @@
 #
 # Setup answers for the server checks (docs/testing.md): a personal server, which
 # lets customers in later (ADR-0035), with example names and addresses. The
-# browser test saves each step of the wizard again, then finishes setup.
+# browser test saves each question of the setup again, until it is done.
 
 language: en
 purpose: own

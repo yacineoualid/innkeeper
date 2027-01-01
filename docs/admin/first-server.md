@@ -53,17 +53,14 @@ Add a second one on another device soon, under your name, in **Your account**. I
 
 The console now asks a few questions. For your own server:
 
-| Step | Answer |
+| Question | Answer |
 |---|---|
-| Purpose | *My own apps and sites* |
-| Hosting model | *Manage only this server* |
-| Roles of this server | Leave them as they are |
-| Server identity | Leave it as it is. If the IPv4 address is empty, enter the one your provider shows |
-| Email | Optional, and worth it: with a [relay](setup-and-settings.md#email-relay), Innkeeper writes to you when a site is down, a disk fills up or a backup fails |
-| Backups | *An S3-compatible bucket*, or *A directory on this server* to begin with |
-| AI | *None* |
+| What is this server for? | *My own sites and apps* |
+| What is it called? | Leave it as it is. If the IPv4 address is empty, enter the one your provider shows |
+| How does it write to you? | *Ask me later* is fine. But it is worth it: with a [relay](setup-and-settings.md#email-relay), Innkeeper writes to you when a site is down, a disk fills up or a backup fails |
+| Where do backups go? | *A bucket at another place*, or *A disk of this server* to begin with |
 
-Choose **Finish setup**. Then do one more thing at once: under **Settings → Backups → The key to all of it**, choose **Download the recovery kit**, and keep that file away from the server. [Without it](recovery.md), nobody can open the backups once the server is lost.
+After the last one, the lights are on. Do one more thing at once: choose **Take the recovery kit**, then **Download the recovery kit**, and keep that file away from the server. [Without it](recovery.md), nobody can open the backups once the server is lost.
 
 ## 6. Make a project
 

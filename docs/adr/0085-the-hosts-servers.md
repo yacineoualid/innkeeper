@@ -25,6 +25,7 @@ And a server with two hundred accounts that come from cPanel was a table with a 
    - The server works it out of the state of the move, the comparison and the switch. The list of old servers counts with the same rule (`OldServer.stands`), so the two cannot say different things.
    - A site that only looks *different* counts as ready: news and prices change all day. One that is *worse* here needs somebody, until they say that it is good enough.
 6. **The setup asks six questions at most, one at a time**: what it is for, how many servers there will be, what it is called, where emails go, where backups go, and who sells.
+   - How many servers there will be is asked only of a hosting business. For one's own sites, or those of clients, the answer would change nothing, and a server can be added whatever was said.
    - What the server does is asked only of whoever opens it: the first one does everything.
    - AI is not asked. Nobody needs it on the first day, and it has its place in the settings.
    - What can wait has *Ask me later*. At the end stands what was left, each with its button, and the three things that most people do next.

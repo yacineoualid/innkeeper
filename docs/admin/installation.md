@@ -170,16 +170,16 @@ Open it to create the first administrator with a passkey, then answer the setup 
 
 ## Answer the setup questions in a file
 
-To install without clicking through the wizard, put the answers in a YAML file and pass it with `--config`:
+To install without answering in the browser, put the answers in a YAML file and pass it with `--config`:
 
 ```bash
 sudo bash install.sh --config setup.yaml --s3-secret-file s3.key --ai-key-file ai.key --smtp-password-file smtp.key
 ```
 
-- [`packaging/install/setup.example.yaml`](../../packaging/install/setup.example.yaml) lists every field, with comments. The names are those of the wizard's answers; choices can be short, such as `purpose: own` or `roles: [web, mail-mx]`.
+- [`packaging/install/setup.example.yaml`](../../packaging/install/setup.example.yaml) lists every field, with comments. The names are those of the setup's answers; choices can be short, such as `purpose: own` or `roles: [web, mail-mx]`.
 - The file is read strictly: an unknown or repeated field is an error, with its line number.
 - Secrets never go in the file. The S3 secret key, the AI provider's key and the email relay's password come from their own files. Leave out the options that you do not need.
-- Every step whose answers are complete is marked done. You still create your passkey in the browser; the wizard then opens at the first step left, or at the review.
+- Each question whose answers are complete is done. You still create your passkey in the browser. The setup then opens at the first question that is left. If none is, look through the answers, and choose **Turn on the lights**.
 
 The same works later, on the main server:
 

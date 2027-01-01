@@ -4,12 +4,12 @@ Innkeeper backs every project up at night, encrypted, to a directory of the serv
 
 ## Where backups go
 
-Choose the place in the setup wizard, or later in **Settings → Backups → Where they go** (Owner, System administrator).
+Choose the place in the setup, or later in **Settings → Backups → Where they go** (Owner, System administrator).
 
 | Place | What to know |
 |---|---|
-| A directory on this server | Such as `/var/backups/innkeeper`. It and all the folders above it must belong to root, and only root may change them. It cannot be in `/home`, `/etc`, `/usr`, `/var/lib` or another folder of the system |
-| An S3-compatible bucket | Its endpoint (an `https` address), name, region if the provider needs one, and an access key. Innkeeper keeps to the folder `innkeeper/` in it |
+| A disk of this server | A directory, such as `/var/backups/innkeeper`. It and all the folders above it must belong to root, and only root may change them. It cannot be in `/home`, `/etc`, `/usr`, `/var/lib` or another folder of the system |
+| A bucket at another place | At any service that speaks S3. Its endpoint (an `https` address), name, region if the provider needs one, and an access key. Innkeeper keeps to the folder `innkeeper/` in it |
 
 When you save the place, the server tries it: it writes, reads and deletes a small file. If that fails, the place is not saved and the page says why.
 
