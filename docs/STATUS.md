@@ -11,7 +11,7 @@ Slices 1 to 11 of P1 are in `main`, by one merge of everything since 2026-12-18 
 What `v0.1.0` waits for, in order ([ADR-0030](adr/0030-the-exit-check-and-the-first-release.md), decisions 12 to 16):
 
 1. **The owner turns on the [settings](releases.md#settings-to-turn-on-before-the-first-public-release)** that a public release needs.
-2. **The owner tags `v0.1.0-rc.2`** ([how](releases.md#make-a-release)). `v0.1.0-rc.1` was the release workflow's first run with a tag, on 2026-12-30. It was built, signed and published, but cannot be installed: GitHub puts a dot for the `~` in the names of files, and `SHA256SUMS` had the `~`. The names are right from the next one on.
+2. **Done: `v0.1.0-rc.2` is published**, tagged by the owner on 2027-01-01 at `22bb3688`, built, signed, and marked as a pre-release. The server checks installed it from its own files on a new Ubuntu 24.04: its exit check took 2 minutes 19 seconds, and an update over it kept everything. `v0.1.0-rc.1` cannot be installed: GitHub puts a dot for the `~` in the names of files, and `SHA256SUMS` had the `~`.
 3. **The exit check passes on two rented servers**, Ubuntu 24.04 and AlmaLinux 9, installed from that pre-release, with Let's Encrypt and a real restart. The owner goes the way once by hand, with [the guide](admin/first-server.md).
 4. **The owner tags `v0.1.0`.** If something came into `main` since the pre-release, a second one goes before it.
 
