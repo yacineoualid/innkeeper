@@ -73,8 +73,14 @@ join() {
 	fi
 }
 
-# answers MACHINE DOMAIN TYPE: what its name server says, asked from the first one.
-answers() { first dig +short +time=2 +tries=1 "@$1" "$2" "$3" | sort; }
+# answers MACHINE DOMAIN TYPE: what its name server says, asked from the first one. One that says nothing is
+# no reason to stop here without a word: dig tells it, and same says so.
+answers() { { first dig +short +time=2 +tries=1 "@$1" "$2" "$3" || true; } | sort; }
+
+# tells: what the second machine has to say, for whoever reads that it does not answer.
+tells() {
+	second "journalctl -b -u innkeeperd.service -u pdns.service --no-pager -o cat | tail -n 40; systemctl --no-pager --failed; ps -eo etimes,args | grep -E '[d]nf|[a]pt-get|[p]dns_server'" 2>&1 | cut -c1-600 || true
+}
 
 same() {
 	local domain=$1 main type a b until got
@@ -94,6 +100,7 @@ same() {
 	# The system's image may have a user of its own, with a home.
 	got=$(second "systemctl is-active pdns.service innkeeperd.service; awk -F: '\$3 >= 100000 && \$3 < 200000 { print \$1 }' /etc/passwd; systemctl is-active innkeeper-edge.service" 2>&1 | xargs || true)
 	if [[ $got == "active active inactive" ]]; then ok "it has no edge and no projects"; else fail "at the second one: $got"; fi
+	((failures == 0)) || tells
 }
 
 address() {
