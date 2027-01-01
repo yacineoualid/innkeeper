@@ -12,7 +12,7 @@ How it is built, and why, is in [ADR-0049](../adr/0049-cards-and-other-ways-to-p
 
 ## Connect your account
 
-1. In Innkeeper, open *Seller and taxes → Ways to pay → Connect Stripe…*. The page lists the rights that Innkeeper needs, and what each is for.
+1. In Innkeeper, open *Seller and taxes → Ways to pay → Connect Stripe…*. The window lists the rights that Innkeeper needs, and what each is for.
 2. At Stripe, open the [keys of your account](https://dashboard.stripe.com/apikeys) and choose *Create secret key*, then the one whose rights you choose. It is a **restricted key**, and begins with `rk_`. Give it the rights of the list and no others.
 3. Copy it, and the publishable key, into the two fields.
 

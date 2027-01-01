@@ -8,6 +8,8 @@ What you say here is what [bills](bills.md) use.
 
 ## You and the tax office
 
+The page says what holds, each rule in a sentence, such as *You charge 19% VAT in Germany*. **Change…** beside one changes that one alone. As long as nobody has said how you stand at home, the page asks for that first.
+
 | Question | What it does |
 |---|---|
 | **I charge tax** | You are registered. Buyers in your country pay its tax |
@@ -70,7 +72,7 @@ If your account at Stripe is [connected](cards.md), Stripe can say what the tax 
 
 1. **At Stripe**, under [Tax](https://dashboard.stripe.com/tax/registrations), enter the address of your firm, and the states in which you are registered. Stripe tells you when your sales in a state come near its limit.
 2. **Give the key the two rights** for it: *Tax Calculations, Transactions* (Write), and *Tax Settings, Registrations* (Read).
-3. **In Innkeeper**, under *Seller and taxes → Taxes → Buyers in the USA*, choose *Have Stripe say the taxes*.
+3. **In Innkeeper**, under *Seller and taxes → Taxes*, choose *Change…* beside *Buyers in the USA*, and then *Have Stripe say the taxes*.
 
 From then on, Innkeeper asks Stripe for each bill to a buyer in the USA, and tells it of the bill and of each credit note afterwards. So the reports there are complete, whichever way your customers pay. Stripe [takes about half a dollar](https://stripe.com/tax/pricing) for each bill in a state where you are registered.
 
@@ -86,13 +88,13 @@ Without Stripe, enter the rate of your state under [Rates](#rates), for the buye
 
 ## Try a sale
 
-Enter who buys and an amount, and Innkeeper says what they pay, how much of it is tax, whose tax it is, and what you should look into. Nothing is sold by it.
+Beside the rules are those who are worth a look: somebody at home, somebody in another country of the EU, a firm there, and somebody outside. Choose one, and Innkeeper says what they pay for one of your products, how much of it is tax, whose tax it is, and what you should look into. **Somebody else…** asks for the country, the postcode, the amount and whether it is a firm. Nothing is sold by it.
 
 ## Rates
 
 **The standard rates of Europe come with each release**: those of the EU from the [database of the European Commission](https://ec.europa.eu/taxation_customs/tedb/), and those of the UK, Switzerland, Liechtenstein and Norway, each with the day from which it holds. So [keep Innkeeper up to date](updates.md).
 
-**Your own rates** go before those. You need them
+**Rates of your own** go before those: **Add one…** enters one. You need them
 
 - if a rate changes, and no release has it yet. Enter it with the day from which it holds;
 - for countries that Innkeeper does not know, such as Australia, or for the states of the USA where you have to collect, if [Stripe does not say it](#buyers-in-the-usa). Whether hosting is taxed there differs from state to state, and changes;

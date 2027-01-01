@@ -8,7 +8,7 @@ Owners and staff with the role *Billing* can change all of it. Auditors can read
 
 ## Who sells
 
-**Seller and taxes** has what your invoices will say about you. It begins with what the setup asked. The setup has your address as one text, so put the postcode and the city into their own fields, look through the rest, and save it.
+**Seller and taxes → Seller** has what your invoices will say about you. It begins with what the setup asked. The setup has your address as one text, so put the postcode and the city into their own fields, look through the rest, and save it.
 
 | Field | What to enter |
 |---|---|
