@@ -16,7 +16,8 @@
 #   account.sh process|process-files|process-health|process-attacks|process-gone NAME UID ...  its web apps, workers and jobs: see process.sh
 #   account.sh numbers-busy|numbers-visits|numbers-page NAME UID ...  something for its charts to show: see numbers.sh
 #   account.sh container|container-files|container-attacks|container-gone|catalogue|catalogue-open|catalogue-gone NAME UID ...  its container app: see container.sh
-#   account.sh wordpress-watch|wordpress|wordpress-gone NAME UID SITE ...  WordPress from the catalogue: see wordpress.sh
+#   account.sh wordpress-watch|wordpress|wordpress-shop|wordpress-gone NAME UID SITE ...  WordPress from the catalogue: see wordpress.sh
+#   account.sh own-files NAME UID SITE DOMAIN  files that somebody brought for a new site: see ownfiles.sh
 #   account.sh wordpress-age|wordpress-moved|wordpress-updated|wordpress-trap|wordpress-old|wordpress-ticket NAME UID SITE ...  changes to it: see wordpress-changes.sh
 #   account.sh page-cache|page-cache-off NAME UID SITE DOMAIN ...  its pages kept for visitors: see page-cache.sh
 #   account.sh files-break|files-mended|files-back|files-clean NAME UID SITE  harmful files in it: see harmful-files.sh
@@ -237,7 +238,10 @@ numbers-busy | numbers-visits | numbers-page)
 container | container-files | container-attacks | container-gone | catalogue | catalogue-open | catalogue-gone)
 	exec bash "$(dirname "$0")/container.sh" "$@"
 	;;
-wordpress-watch | wordpress | wordpress-gone)
+own-files)
+	exec bash "$(dirname "$0")/ownfiles.sh" "$@"
+	;;
+wordpress-watch | wordpress | wordpress-shop | wordpress-gone)
 	exec bash "$(dirname "$0")/wordpress.sh" "$@"
 	;;
 wordpress-age | wordpress-moved | wordpress-updated | wordpress-trap | wordpress-old | wordpress-ticket)

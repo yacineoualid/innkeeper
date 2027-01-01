@@ -10,6 +10,7 @@ package billingv1
 
 import (
 	_ "github.com/yacineoualid/innkeeper/gen/go/innkeeper/options/v1"
+	v11 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/plan/v1"
 	v1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
@@ -96,7 +97,9 @@ type Choice struct {
 	// What the project has more of than the plan allows, such as "3 sites, and the plan has 1".
 	TooMuch []string `protobuf:"bytes,9,rep,name=too_much,json=tooMuch,proto3" json:"too_much,omitempty"`
 	// A tax of the USA comes on top of both sums, which is known when the bill is written.
-	PlusTax       bool `protobuf:"varint,10,opt,name=plus_tax,json=plusTax,proto3" json:"plus_tax,omitempty"`
+	PlusTax bool `protobuf:"varint,10,opt,name=plus_tax,json=plusTax,proto3" json:"plus_tax,omitempty"`
+	// What a project may have and use with it, its extras included. Empty for what is no hosting.
+	Limits        []*v11.Limit `protobuf:"bytes,11,rep,name=limits,proto3" json:"limits,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -199,6 +202,13 @@ func (x *Choice) GetPlusTax() bool {
 		return x.PlusTax
 	}
 	return false
+}
+
+func (x *Choice) GetLimits() []*v11.Limit {
+	if x != nil {
+		return x.Limits
+	}
+	return nil
 }
 
 type ListChoicesResponse struct {
@@ -381,12 +391,12 @@ var File_innkeeper_billing_v1_changes_proto protoreflect.FileDescriptor
 
 const file_innkeeper_billing_v1_changes_proto_rawDesc = "" +
 	"\n" +
-	"\"innkeeper/billing/v1/changes.proto\x12\x14innkeeper.billing.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1einnkeeper/sales/v1/money.proto\x1a!innkeeper/sales/v1/products.proto\"j\n" +
+	"\"innkeeper/billing/v1/changes.proto\x12\x14innkeeper.billing.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1cinnkeeper/plan/v1/plan.proto\x1a\x1einnkeeper/sales/v1/money.proto\x1a!innkeeper/sales/v1/products.proto\"j\n" +
 	"\x12ListChoicesRequest\x12%\n" +
 	"\vcustomer_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\rR\n" +
 	"customerId\x12-\n" +
 	"\x0fsubscription_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\n" +
-	"R\x0esubscriptionId\"\xa4\x03\n" +
+	"R\x0esubscriptionId\"\xd6\x03\n" +
 	"\x06Choice\x12/\n" +
 	"\x05price\x18\x01 \x01(\v2\x19.innkeeper.sales.v1.PriceR\x05price\x12!\n" +
 	"\fproduct_name\x18\x02 \x01(\tR\vproductName\x12/\n" +
@@ -399,7 +409,8 @@ const file_innkeeper_billing_v1_changes_proto_rawDesc = "" +
 	"comes_back\x18\b \x01(\v2\x19.innkeeper.sales.v1.MoneyR\tcomesBack\x12\x19\n" +
 	"\btoo_much\x18\t \x03(\tR\atooMuch\x12\x19\n" +
 	"\bplus_tax\x18\n" +
-	" \x01(\bR\aplusTax\"M\n" +
+	" \x01(\bR\aplusTax\x120\n" +
+	"\x06limits\x18\v \x03(\v2\x18.innkeeper.plan.v1.LimitR\x06limits\"M\n" +
 	"\x13ListChoicesResponse\x126\n" +
 	"\achoices\x18\x01 \x03(\v2\x1c.innkeeper.billing.v1.ChoiceR\achoices\"\xab\x01\n" +
 	"\x19ChangeSubscriptionRequest\x12%\n" +
@@ -442,24 +453,26 @@ var file_innkeeper_billing_v1_changes_proto_goTypes = []any{
 	(*v1.Price)(nil),                   // 5: innkeeper.sales.v1.Price
 	(*v1.Money)(nil),                   // 6: innkeeper.sales.v1.Money
 	(*timestamppb.Timestamp)(nil),      // 7: google.protobuf.Timestamp
+	(*v11.Limit)(nil),                  // 8: innkeeper.plan.v1.Limit
 }
 var file_innkeeper_billing_v1_changes_proto_depIdxs = []int32{
-	5, // 0: innkeeper.billing.v1.Choice.price:type_name -> innkeeper.sales.v1.Price
-	6, // 1: innkeeper.billing.v1.Choice.pays:type_name -> innkeeper.sales.v1.Money
-	7, // 2: innkeeper.billing.v1.Choice.from:type_name -> google.protobuf.Timestamp
-	6, // 3: innkeeper.billing.v1.Choice.bill:type_name -> innkeeper.sales.v1.Money
-	6, // 4: innkeeper.billing.v1.Choice.comes_back:type_name -> innkeeper.sales.v1.Money
-	1, // 5: innkeeper.billing.v1.ListChoicesResponse.choices:type_name -> innkeeper.billing.v1.Choice
-	7, // 6: innkeeper.billing.v1.ChangeSubscriptionResponse.from:type_name -> google.protobuf.Timestamp
-	0, // 7: innkeeper.billing.v1.ChangeService.ListChoices:input_type -> innkeeper.billing.v1.ListChoicesRequest
-	3, // 8: innkeeper.billing.v1.ChangeService.ChangeSubscription:input_type -> innkeeper.billing.v1.ChangeSubscriptionRequest
-	2, // 9: innkeeper.billing.v1.ChangeService.ListChoices:output_type -> innkeeper.billing.v1.ListChoicesResponse
-	4, // 10: innkeeper.billing.v1.ChangeService.ChangeSubscription:output_type -> innkeeper.billing.v1.ChangeSubscriptionResponse
-	9, // [9:11] is the sub-list for method output_type
-	7, // [7:9] is the sub-list for method input_type
-	7, // [7:7] is the sub-list for extension type_name
-	7, // [7:7] is the sub-list for extension extendee
-	0, // [0:7] is the sub-list for field type_name
+	5,  // 0: innkeeper.billing.v1.Choice.price:type_name -> innkeeper.sales.v1.Price
+	6,  // 1: innkeeper.billing.v1.Choice.pays:type_name -> innkeeper.sales.v1.Money
+	7,  // 2: innkeeper.billing.v1.Choice.from:type_name -> google.protobuf.Timestamp
+	6,  // 3: innkeeper.billing.v1.Choice.bill:type_name -> innkeeper.sales.v1.Money
+	6,  // 4: innkeeper.billing.v1.Choice.comes_back:type_name -> innkeeper.sales.v1.Money
+	8,  // 5: innkeeper.billing.v1.Choice.limits:type_name -> innkeeper.plan.v1.Limit
+	1,  // 6: innkeeper.billing.v1.ListChoicesResponse.choices:type_name -> innkeeper.billing.v1.Choice
+	7,  // 7: innkeeper.billing.v1.ChangeSubscriptionResponse.from:type_name -> google.protobuf.Timestamp
+	0,  // 8: innkeeper.billing.v1.ChangeService.ListChoices:input_type -> innkeeper.billing.v1.ListChoicesRequest
+	3,  // 9: innkeeper.billing.v1.ChangeService.ChangeSubscription:input_type -> innkeeper.billing.v1.ChangeSubscriptionRequest
+	2,  // 10: innkeeper.billing.v1.ChangeService.ListChoices:output_type -> innkeeper.billing.v1.ListChoicesResponse
+	4,  // 11: innkeeper.billing.v1.ChangeService.ChangeSubscription:output_type -> innkeeper.billing.v1.ChangeSubscriptionResponse
+	10, // [10:12] is the sub-list for method output_type
+	8,  // [8:10] is the sub-list for method input_type
+	8,  // [8:8] is the sub-list for extension type_name
+	8,  // [8:8] is the sub-list for extension extendee
+	0,  // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_billing_v1_changes_proto_init() }

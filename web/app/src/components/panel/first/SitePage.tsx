@@ -33,9 +33,10 @@ import {
   tileClasses,
 } from "@innkeeper/ui";
 import { keepPreviousData } from "@tanstack/react-query";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { Database, FolderOpen, Mail, PackageOpen, ScrollText, UserPlus } from "lucide-react";
 import { type ReactNode, useState } from "react";
+import { comesByItself } from "../../../lib/adding.ts";
 import { siteBackendText } from "../../../lib/backends.ts";
 import { errorMessage } from "../../../lib/errors.ts";
 import {
@@ -65,8 +66,10 @@ import { cacheTime, serverHasSite } from "../../../lib/sites.ts";
 import { SiteSignIns } from "../../guard/SiteSignIns.tsx";
 import { SiteRequests } from "../../monitor/SiteRequests.tsx";
 import { SiteWatch } from "../../monitor/SiteWatch.tsx";
+import { BeingMade, useAsking } from "../add/BeingMade.tsx";
+import { BringFiles, useStillNew } from "../add/BringFiles.tsx";
+import { LeadHere } from "../add/LeadHere.tsx";
 import { ClosedSiteActions } from "../ClosedSite.tsx";
-import { InstallationProgress } from "../InstallationProgress.tsx";
 import { PageCache } from "../PageCache.tsx";
 import { PathRoutes } from "../PathRoutes.tsx";
 import { SectionLink } from "../ProjectNav.tsx";
@@ -97,6 +100,8 @@ export function SitePage({
 }) {
   const { list, sites, traffic } = useSites(projectId);
   const found = sites?.find((s) => s.site.name === name);
+  // Whoever has just made it stays with its door until they go on themselves.
+  const justMade = useLocation({ select: (l) => l.state.justMade }) === name;
   if (list.error) return <Notice tone="danger">{errorMessage(list.error)}</Notice>;
   if (!sites) return <p className="text-fg-muted">Loading…</p>;
   if (!found) {
@@ -114,7 +119,33 @@ export function SitePage({
     canManage,
     onChange: list.refetch,
   };
-  return part ? <OnePart key={part} part={part} {...props} /> : <WholeSite {...props} />;
+  if (part) return <OnePart key={part} part={part} {...props} />;
+  const { how } = found.is;
+  return (justMade || how === "making" || how === "not_made") && how !== "off" ? (
+    <NewSite {...props} />
+  ) : (
+    <WholeSite {...props} />
+  );
+}
+
+/** A site that is being made, or was made just now. */
+function NewSite({ site, canManage, onChange }: SiteProps) {
+  const { busy, error, run } = useRun(onChange);
+  return (
+    <>
+      <p className="text-sm font-medium text-primary-fg">
+        <ToSites projectId={site.projectId} />
+      </p>
+      {error && <Notice tone="danger">{error}</Notice>}
+      <BeingMade site={site} canManage={canManage} onChange={onChange}>
+        {canManage && site.installation && (
+          <div>
+            <RemoveSite site={site} busy={busy} run={run} />
+          </div>
+        )}
+      </BeingMade>
+    </>
+  );
 }
 
 interface SiteProps {
@@ -195,7 +226,7 @@ function WholeSite({ site, is, traffic, canManage, onChange }: SiteProps) {
       {is.how === "faulty" && (
         <Notice tone={is.tone === "danger" ? "danger" : "warning"}>{is.detail}</Notice>
       )}
-      <InstallationProgress site={site} canManage={canManage} onChange={onChange} />
+      <NotLedHere site={site} canManage={canManage} />
       {toShow(site.domains).map((proof) => (
         <ShowDomain
           key={proof.domain}
@@ -224,6 +255,7 @@ function WholeSite({ site, is, traffic, canManage, onChange }: SiteProps) {
       <div className="flex flex-wrap items-start gap-4.5">
         <div className="flex min-w-0 flex-[2_1_30rem] flex-col gap-4.5">
           {is.how === "down" && <WhatItSays site={site} />}
+          <NothingInIt site={site} canManage={canManage} onChange={onChange} />
           {site.kind === SiteKind.PHP && !site.installation && is.how !== "off" && (
             <WordPressCard site={site} canManage={canManage} />
           )}
@@ -253,6 +285,46 @@ function WholeSite({ site, is, traffic, canManage, onChange }: SiteProps) {
         </div>
       )}
     </>
+  );
+}
+
+/** What to change where a domain is registered that never led here. */
+function NotLedHere({ site, canManage }: Pick<SiteProps, "site" | "canManage">) {
+  const primary = site.domains.find((d) => d.primary);
+  const maybe = !!primary && !primary.certificateNotAfter && !comesByItself(primary);
+  const asking = useAsking(site, canManage && maybe);
+  const got = asking.data;
+  if (!maybe || !got || got.leadsHere || got.host !== primary.name) return null;
+  return (
+    <LeadHere
+      site={site}
+      domain={primary}
+      asked={got}
+      at={new Date(asking.dataUpdatedAt)}
+      busy={asking.isFetching}
+      onLook={() => void asking.refetch()}
+    />
+  );
+}
+
+/** A site of files into which nobody has put any yet. */
+function NothingInIt({
+  site,
+  canManage,
+  onChange,
+}: Pick<SiteProps, "site" | "canManage" | "onChange">) {
+  const isNew = useStillNew(site, canManage);
+  if (!isNew.data) return null;
+  return (
+    <Card title="Nothing is in it yet">
+      <BringFiles
+        site={site}
+        onDone={async () => {
+          await isNew.refetch();
+          await onChange();
+        }}
+      />
+    </Card>
   );
 }
 

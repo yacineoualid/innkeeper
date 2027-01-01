@@ -166,6 +166,7 @@ func TestWhereItGoes(t *testing.T) {
 		"what a Mac adds":                    {files("s/index.html", "s/.DS_Store", "__MACOSX/s/._index.html", "Thumbs.db"), []string{"public/index.html"}, "index.html", nil, nil},
 		"paths as Windows writes them":       {files(`s\index.html`, `s\img\a.png`), []string{"public/img/a.png", "public/index.html"}, "index.html", nil, nil},
 		"what is ours":                       {files("s/public/index.html", "s/.innkeeper-new/x", "s/.innkeeper/y"), []string{"public/index.html"}, "index.html", []string{"s/.innkeeper-new/x", "s/.innkeeper/y"}, nil},
+		"its history":                        {files("s/index.html", "s/.git/HEAD", "s/.git/objects/a", "s/.gitignore", "s/sub/.svn/x"), []string{"public/.gitignore", "public/index.html"}, "index.html", []string{"s/.git", "s/sub/.svn"}, nil},
 		"empty folders":                      {files("s/index.html", "s/cache/"), []string{"public/index.html"}, "index.html", nil, nil},
 	} {
 		t.Run(name, func(t *testing.T) {

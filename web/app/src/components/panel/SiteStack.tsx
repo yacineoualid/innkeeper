@@ -120,10 +120,13 @@ export function PhpVersionSelect({
   versions,
   value,
   onChange,
+  none,
 }: {
   versions: PhpVersion[];
   value: string;
   onChange: (value: string) => void;
+  /** What it is called to have no PHP at all, where that can be chosen. */
+  none?: string;
 }) {
   const warning = phpVersionWarning(versions.find((v) => v.version === value));
   return (
@@ -134,6 +137,7 @@ export function PhpVersionSelect({
             {phpVersionLabel(v)}
           </option>
         ))}
+        {none && <option value="">{none}</option>}
       </SelectField>
       {warning && <Notice tone="warning">{warning}</Notice>}
     </div>

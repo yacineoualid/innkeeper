@@ -2,7 +2,7 @@
 
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -21,17 +21,20 @@ import {
 import { expectAccessible } from "../lib/accessible.ts";
 import { accept as acceptInvitation, confirmed } from "../lib/newcomer.ts";
 import {
+  addSite,
   entry as entryOf,
   find,
   goToOnlyProject,
   goToProject,
   isThere,
+  newSite,
   openedProject,
   openPlan,
   openSite,
   removeSite,
   type Section,
   openSection as showSection,
+  siteIsUp,
   userOf,
   works,
 } from "../lib/panel.ts";
@@ -242,6 +245,10 @@ const press = {
   title: "Le café d'Ada",
   shown: "Le café d",
 };
+
+// A shop, and files of somebody's own, on domains that server.sh pebble points at the server (ADR-0081).
+const goods = { name: "goods", domain: "goods.innkeeper.test", title: "Adas Goods" };
+const own = { name: "pages", domain: "pages.innkeeper.test" };
 
 // Laravel from the catalogue, on a domain that server.sh pebble points at the
 // server.
@@ -638,13 +645,13 @@ test("shows the account as a project in the panel", async () => {
 test("creates a static site with a domain in the panel", async () => {
   await openSection("Sites");
   await expect(page.getByText("No sites yet")).toBeVisible();
-  const form = page.getByRole("form", { name: "New site" });
-  await form.getByLabel("Site name").fill(site.name);
-  await form.getByLabel("Domain", { exact: true }).fill(site.domain);
-  await expect(form.getByLabel("Also www., redirecting to the domain")).toBeChecked();
-  await form.getByRole("button", { name: "Create site" }).click();
+  const form = await newSite(page, { ...site, www: true, php: "" });
+  await expectAccessible(page, "the two questions for a new site");
+  await form.getByRole("button", { name: "Make its place" }).click();
+  await expect(page).toHaveURL(new RegExp(`/sites/${site.name}$`));
 
   // The panel refreshes while the server applies the site.
+  await openSection("Sites");
   await expect(siteItem().getByText(saysOf(siteState), { exact: true })).toBeVisible({
     timeout: 90_000,
   });
@@ -689,14 +696,11 @@ test("serves none of another account's files through the account's links", async
 test("serves a PHP site through Apache and the account's PHP-FPM", async () => {
   // Installing the packages takes a few minutes on a fresh server.
   test.setTimeout(10 * 60_000);
-  await openSection("Sites");
-  const form = page.getByRole("form", { name: "New site" });
-  await form.getByLabel("Site name").fill(phpSite.name);
-  await form.getByLabel("Domain", { exact: true }).fill(phpSite.domain);
-  await form.getByLabel("Also www., redirecting to the domain").uncheck();
-  await choose(form, "PHP");
+  const form = await newSite(page, { name: phpSite.name, domain: phpSite.domain, www: false });
   await expect(form.getByLabel("PHP version")).toHaveValue(/^\d+\.\d+$/);
-  await form.getByRole("button", { name: "Create site" }).click();
+  await form.getByRole("button", { name: "Make its place" }).click();
+  await expect(page).toHaveURL(new RegExp(`/sites/${phpSite.name}$`));
+  await openSection("Sites");
 
   await expect(
     siteItem(phpSite.name).getByText(saysOf(phpSite.state), { exact: true }),
@@ -748,11 +752,8 @@ test("keeps one project's .htaccess files away from another project's PHP", asyn
 
   // The second project's PHP site, on the same PHP version.
   await openProject("Sites", victim.account);
-  const site = page.getByRole("form", { name: "New site" });
-  await site.getByLabel("Site name").fill(victim.site);
-  await choose(site, "PHP");
-  await site.getByLabel("PHP version").selectOption(phpVersion);
-  await site.getByRole("button", { name: "Create site" }).click();
+  await addSite(page, { name: victim.site, php: phpVersion });
+  await openSection("Sites");
   await expect(siteItem(victim.site).getByText(works)).toBeVisible({
     timeout: 3 * 60_000,
   });
@@ -1040,19 +1041,17 @@ test("keeps a noisy neighbour of each kind from slowing the others down", async 
   await expect(accountItem(trap.account).getByText(/^Plan Small: 1 CPU /)).toBeVisible();
 
   await openProject("Sites", trap.account);
-  const form = page.getByRole("form", { name: "New site" });
-  await form.getByLabel("Site name").fill(noise.name);
-  await form.getByLabel("Domain", { exact: true }).fill(noise.domain);
-  await form.getByLabel("Also www., redirecting to the domain").uncheck();
-  await choose(form, "PHP");
-  await form.getByRole("button", { name: "Create site" }).click();
+  await addSite(page, { name: noise.name, domain: noise.domain, www: false });
+  await openSection("Sites");
   await expect(siteItem(noise.name).getByText(works)).toBeVisible({
     timeout: 2 * 60_000,
   });
-  // The plan has one site.
-  await form.getByLabel("Site name").fill("second");
-  await form.getByRole("button", { name: "Create site" }).click();
-  await expect(form.getByText(/may have at most 1 site, and has 1/)).toBeVisible();
+  // The plan has one site. The page says so before anybody types anything.
+  await page.getByRole("link", { name: "Add a site" }).click();
+  await expect(
+    page.getByText("The project's plan has room for one site, and that is there."),
+  ).toBeVisible();
+  await expect(page.getByRole("form", { name: "New site" })).toHaveCount(0);
 
   const report = systemCheck(
     "share-neighbours",
@@ -1413,11 +1412,12 @@ test("lets two customers in, each to their own project", async ({ browser }) => 
   // A name below the first customer's domain is not the second's to take.
   const bert = browserOf(customers[1].owner);
   await bert.goto(`${addresses[1]}/sites`);
-  const form = bert.getByRole("form", { name: "New site" });
-  await form.getByLabel("Site name").fill("login");
-  await form.getByLabel("Domain", { exact: true }).fill(`login.${site.domain}`);
-  await form.getByRole("button", { name: "Create site" }).click();
-  await expect(form.getByText(/which somebody else has here/)).toContainText("Ask your host");
+  const form = await newSite(bert, { domain: `login.${site.domain}` });
+  await expect(form.getByRole("status")).toContainText(
+    /which somebody else has here.*Ask your host/,
+  );
+  await form.getByRole("button", { name: "Make its place" }).click();
+  await expect(form.getByRole("alert")).toContainText(/which somebody else has here/i);
 });
 
 test("finds with a few letters what somebody may see, and nothing else", async () => {
@@ -1487,12 +1487,8 @@ test("lets a customer make a project in a place, with what its plan has", async 
   await expect(limits.getByText("0 of 1", { exact: true }).first()).toBeVisible();
 
   // It is like any other project.
+  await addSite(anna, { name: first.site, domain: first.domain, www: false, php: "" });
   await showSection(anna, "Sites");
-  const form = anna.getByRole("form", { name: "New site" });
-  await form.getByLabel("Site name").fill(first.site);
-  await form.getByLabel("Domain", { exact: true }).fill(first.domain);
-  await form.getByLabel("Also www., redirecting to the domain").uncheck();
-  await form.getByRole("button", { name: "Create site" }).click();
   await expect(
     anna
       .getByRole("list", { name: "Sites" })
@@ -2098,7 +2094,7 @@ test("shows staff the panel as a customer sees it, and lets them change nothing"
   await expect(openedProject(page, account)).toBeVisible();
   await openProject("Sites");
   await expect(siteItem()).toBeVisible();
-  await expect(page.getByRole("form", { name: "New site" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Add a site" })).toHaveCount(0);
   await openSection("Files and access");
   await expect(page.getByRole("button", { name: "Open terminal" })).toHaveCount(0);
   await bar.getByRole("button", { name: "Back to the console" }).click();
@@ -2152,16 +2148,14 @@ test("builds a Node.js app in the panel and serves it on a domain and a path", a
   ).toContainText(`building as ${uid}, PORT undefined`);
 
   // An App site for its own domain, and a path of the static site.
+  await addSite(page, {
+    kind: "An app that runs here",
+    app: `${app.name} (port ${appPort})`,
+    name: app.site,
+    domain: app.domain,
+    www: false,
+  });
   await openSection("Sites");
-  const form = page.getByRole("form", { name: "New site" });
-  await form.getByLabel("Site name").fill(app.site);
-  await form.getByLabel("Domain", { exact: true }).fill(app.domain);
-  await form.getByLabel("Also www., redirecting to the domain").uncheck();
-  await choose(form, "An app");
-  await form
-    .getByLabel("App", { exact: true })
-    .selectOption({ label: `${app.name} (port ${appPort})` });
-  await form.getByRole("button", { name: "Create site" }).click();
   await expect(siteItem(app.site).getByText(works)).toBeVisible({ timeout: 90_000 });
   await openSite(page, site.name, "Parts that an app answers");
   await page.getByLabel(`Send a path of ${site.name} to an app`).fill(app.prefix);
@@ -2487,15 +2481,15 @@ test("runs a container app with a database, and serves it on a domain and a path
     /80 \((2\d{4}) on the server\)/.exec((await serviceItem("web").textContent()) ?? "")?.[1] ?? "";
   expect(boxPort, "the panel shows the port").not.toBe("");
 
-  await openSection("Sites");
   const label = `${box.name}: web (port 80)`;
-  const sites = page.getByRole("form", { name: "New site" });
-  await sites.getByLabel("Site name").fill(box.site);
-  await sites.getByLabel("Domain", { exact: true }).fill(box.domain);
-  await sites.getByLabel("Also www., redirecting to the domain").uncheck();
-  await choose(sites, "An app");
-  await sites.getByLabel("App", { exact: true }).selectOption({ label });
-  await sites.getByRole("button", { name: "Create site" }).click();
+  await addSite(page, {
+    kind: "An app that runs here",
+    app: label,
+    name: box.site,
+    domain: box.domain,
+    www: false,
+  });
+  await openSection("Sites");
   await expect(siteItem(box.site).getByText(works)).toBeVisible({ timeout: 90_000 });
   await openSite(page, site.name, "Parts that an app answers");
   await page.getByLabel(`Send a path of ${site.name} to an app`).fill(box.prefix);
@@ -2676,21 +2670,21 @@ test("installs an app from the catalogue, opens it, and removes it with its site
   // The server downloads two images.
   test.setTimeout(15 * 60_000);
   await openProject("Apps");
-  const catalogue = card("App catalogue");
-  await catalogue.getByRole("button", { name: "Install Umami" }).click();
-  const form = catalogue.getByRole("form", { name: "Install Umami" });
-  await form.getByLabel("Name", { exact: true }).fill(stats.name);
-  await form.getByLabel("Domain", { exact: true }).fill(stats.domain);
-  await form.getByRole("button", { name: "Install Umami" }).click();
-  // Its site is closed to visitors, and opens for its owner: the page waits
-  // until the app has started.
+  // The catalogue leads to the page for a new site, on which it is chosen already.
+  await card("App catalogue").getByRole("link", { name: "Install Umami" }).click();
+  await expect(page.getByRole("radio", { name: "Umami" })).toBeChecked();
+  await addSite(page, { kind: "Umami", name: stats.name, domain: stats.domain });
+  // Its site is closed to visitors, and opens for its owner once the app has started.
   await openSection("Sites");
   await expect(siteItem(stats.name).getByText("Closed to visitors")).toBeVisible({
     timeout: 90_000,
   });
-  await openSection("Apps");
+  await page.goBack();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/ is ready for you$/, {
+    timeout: 12 * 60_000,
+  });
   const address = await closedSiteAddress(
-    catalogue.getByRole("button", { name: `Open and set up: ${stats.name}` }),
+    page.getByRole("button", { name: `Open it, and make your account: ${stats.name}` }),
     stats.domain,
   );
   await visit(address, async (tab) => {
@@ -2700,6 +2694,7 @@ test("installs an app from the catalogue, opens it, and removes it with its site
     // Neither the address nor the app's scripts have the key.
     expect(await tab.evaluate(() => document.cookie)).not.toContain("innkeeper");
   });
+  await openSection("Apps");
   for (const service of ["db", "umami"]) {
     await expect(
       serviceItem(service, stats.name).getByText("Running", { exact: true }),
@@ -2707,11 +2702,13 @@ test("installs an app from the catalogue, opens it, and removes it with its site
   }
   const key = new URLSearchParams(new URL(address).hash.slice(1)).get("key") ?? "";
   systemCheck("catalogue", account, uid, stats.name, stats.domain, key);
-  await catalogue.getByRole("button", { name: `Open to everyone: ${stats.name}` }).click();
-  await expect(
-    catalogue.getByRole("link", { name: `https://${stats.domain}`, exact: true }),
-  ).toBeVisible();
+  await openSite(page, stats.name);
+  await page.getByRole("button", { name: `Open to everyone: ${stats.name}` }).click();
+  await expect(page.getByRole("button", { name: `Open to everyone: ${stats.name}` })).toHaveCount(
+    0,
+  );
   systemCheck("catalogue-open", account, uid, stats.name, stats.domain);
+  await openSection("Apps");
 
   const apps = card("Container apps");
   await apps.getByRole("button", { name: `Remove ${stats.name}` }).click();
@@ -2729,25 +2726,26 @@ test("installs WordPress from the catalogue, and gives another up", async () => 
   test.skip(phpSite.state !== "Ready", "PHP sites do not run here");
   // The server downloads WordPress twice.
   test.setTimeout(20 * 60_000);
-  await openProject("Apps");
-  const catalogue = card("App catalogue");
+  await openProject("Sites");
   const begin = async (name: string, domain: string) => {
-    await catalogue.getByRole("button", { name: "Install WordPress" }).click();
-    const form = catalogue.getByRole("form", { name: "Install WordPress" });
-    await form.getByLabel("Name", { exact: true }).fill(name);
-    await form.getByLabel("Domain", { exact: true }).fill(domain);
-    await form.getByLabel("Title", { exact: true }).fill(press.title);
-    await form.getByLabel("Language").selectOption({ label: "Français" });
+    const form = await newSite(page, {
+      kind: "WordPress",
+      name,
+      domain,
+      title: press.title,
+      language: "Français",
+    });
     // The one who installs it.
-    await expect(form.getByLabel("Administrator's e-mail")).toHaveValue(admin.email);
-    await expect(form.getByLabel("Administrator's user name")).toHaveValue("ada");
-    await form.getByRole("button", { name: "Install WordPress" }).click();
-    await openSection("Sites");
-    await expect(siteItem(name).getByText("Being set up", { exact: true })).toBeVisible();
+    await expect(form.getByLabel("It writes to")).toHaveValue(admin.email);
+    await expect(form.getByLabel("Your name in it")).toHaveValue("ada");
+    await form.getByRole("button", { name: "Put it online" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(/ is being made$/);
   };
 
   // Given up half-way: its database goes with its site.
   await begin("draft", "");
+  await openSection("Sites");
+  await expect(siteItem("draft").getByText("Being set up", { exact: true })).toBeVisible();
   await removeSite(page, "draft");
   await expect(siteItem("draft")).toHaveCount(0);
   if (canCheckSystem) {
@@ -2756,20 +2754,73 @@ test("installs WordPress from the catalogue, and gives another up", async () => 
     ).toPass({ timeout: 3 * 60_000 });
   }
 
-  await openSection("Apps");
-  await catalogue.getByRole("button", { name: "Hide" }).click();
   await begin(press.name, press.domain);
   if (canCheckSystem) systemCheck("wordpress-watch", account, uid, press.name, press.domain);
-  await openSection("Apps");
-  await expect(catalogue.getByText(/^WordPress is installed, at/)).toBeVisible({
-    timeout: 15 * 60_000,
-  });
+  // The light comes on once the server got an answer from it, with a certificate, and nobody else came before.
+  expect(await siteIsUp(page, 15 * 60_000)).toBe(`https://${press.domain}/`);
+  await expectAccessible(page, "a site that has just been made");
   await openSection("Sites");
   await expect(siteItem(press.name)).toBeVisible();
   await expect(siteItem(press.name).getByText("Closed to visitors")).toHaveCount(0);
   if (canCheckSystem) {
     systemCheck("wordpress", account, uid, press.name, press.domain, press.shown, "fr-FR");
   }
+});
+
+test("opens a shop, whose visitors read that it is not open yet", async () => {
+  test.skip(phpSite.state !== "Ready", "PHP sites do not run here");
+  test.setTimeout(20 * 60_000);
+  await openProject("Sites");
+  await addSite(page, { kind: "A shop", ...goods });
+  expect(await siteIsUp(page, 15 * 60_000)).toBe(`https://${goods.domain}/`);
+  if (canCheckSystem) {
+    systemCheck("wordpress-shop", account, uid, goods.name, goods.domain, goods.title);
+  }
+  await removeSite(page, goods.name);
+});
+
+test("puts files of somebody's own online, from a folder", async () => {
+  test.skip(phpSite.state !== "Ready", "PHP sites do not run here");
+  test.setTimeout(10 * 60_000);
+  await openProject("Sites");
+  await addSite(page, own);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Now your files", {
+    timeout: 2 * 60_000,
+  });
+  await expectAccessible(page, "a place for files of one's own");
+
+  // Something else than a ZIP file: nothing of it is there, and the page says why.
+  await page.getByLabel("A ZIP file with your site").setInputFiles({
+    name: "site.zip",
+    mimeType: "application/zip",
+    buffer: Buffer.from("no ZIP file at all"),
+  });
+  await expect(page.getByText(/^This is no ZIP file/)).toBeVisible({ timeout: 60_000 });
+
+  // A folder as people have it, with what their computers and their tools put into it.
+  const folder = join(mkdtempSync(join(tmpdir(), "own-")), "my site");
+  for (const [name, text] of Object.entries({
+    "public/index.php": "<h1>PHP says <?= 6 * 7 ?></h1>",
+    "public/style.css": "h1 { color: teal }",
+    "public/img/a picture.svg": "<svg/>",
+    ".env": "SECRET=s3cret",
+    "src/hidden.php": "<?php echo 's3cret';",
+    ".git/HEAD": "ref: refs/heads/main",
+    "public/.DS_Store": "x",
+  })) {
+    mkdirSync(join(folder, name, ".."), { recursive: true });
+    writeFileSync(join(folder, name), text);
+  }
+  await page.getByLabel("A folder with your site").setInputFiles(folder);
+  expect(await siteIsUp(page, 3 * 60_000)).toBe(`https://${own.domain}/`);
+  await expect(page.getByText("Visitors get index.php first.")).toBeVisible();
+  await expect(page.getByText(/^Visitors do not get to \.env, src: /)).toBeVisible();
+  if (canCheckSystem) systemCheck("own-files", account, uid, own.name, own.domain);
+
+  // Its page is a usual one from now on: nothing asks for files again.
+  await openSite(page, own.name);
+  await expect(page.getByRole("heading", { name: "Nothing is in it yet" })).toHaveCount(0);
+  await removeSite(page, own.name);
 });
 
 test("signs in to WordPress from the panel, once", async () => {
@@ -3411,18 +3462,13 @@ test("has an AI help at the support desk, which a ticket cannot turn", async () 
 test("installs Laravel from the catalogue, with its queue worker and scheduler", async () => {
   test.skip(phpSite.state !== "Ready", "PHP sites do not run here");
   test.setTimeout(20 * 60_000);
-  await openProject("Apps");
-  const catalogue = card("App catalogue");
-  await catalogue.getByRole("button", { name: "Install Laravel" }).click();
-  const form = catalogue.getByRole("form", { name: "Install Laravel" });
-  await form.getByLabel("Name", { exact: true }).fill(lara.name);
-  await form.getByLabel("Domain", { exact: true }).fill(lara.domain);
+  await openProject("Sites");
+  const form = await newSite(page, { kind: "Laravel", name: lara.name, domain: lara.domain });
   await expect(form.getByRole("checkbox", { name: "A queue worker" })).toBeChecked();
   await expect(form.getByRole("checkbox", { name: "The scheduler, every minute" })).toBeChecked();
-  await form.getByRole("button", { name: "Install Laravel" }).click();
-  await expect(catalogue.getByText(/^Laravel is installed, at/)).toBeVisible({
-    timeout: 15 * 60_000,
-  });
+  await form.getByRole("button", { name: "Put it online" }).click();
+  await siteIsUp(page, 15 * 60_000);
+  await openSection("Apps");
   await expect(processItem(`${lara.name}-queue`).getByText("Running", { exact: true })).toBeVisible(
     { timeout: 90_000 },
   );
@@ -3520,11 +3566,8 @@ test("changes the domain's records, and brings an earlier version back", async (
 test("gives sites their DNS records, and one certificate for all names below", async () => {
   test.skip(!canCheckSystem || siteState !== "Ready", "IK_SYSTEM_CHECK is not set, or no edge");
   test.setTimeout(8 * 60_000);
+  await addSite(page, { name: moved.site, domain: moved.domain, php: "" });
   await openSection("Sites");
-  const create = page.getByRole("form", { name: "New site" });
-  await create.getByLabel("Site name").fill(moved.site);
-  await create.getByLabel("Domain", { exact: true }).fill(moved.domain);
-  await create.getByRole("button", { name: "Create site" }).click();
   await expect(siteItem(moved.site).getByText(works)).toBeVisible({ timeout: 90_000 });
   // Both names have records from the old provider, which stay until somebody says so.
   await openSection("Domains");
@@ -5161,12 +5204,8 @@ test("suspends what is not paid for, lets it go on with the payment, and ends it
   await danny.getByRole("button", { name: "Create project" }).click();
   await expect(danny.getByText("Your place is ready.")).toBeVisible({ timeout: 90_000 });
   const { uid: theirs } = await userOf(danny);
+  await addSite(danny, { name: first.site, domain: first.domain, www: false, php: "" });
   await showSection(danny, "Sites");
-  const form = danny.getByRole("form", { name: "New site" });
-  await form.getByLabel("Site name").fill(first.site);
-  await form.getByLabel("Domain", { exact: true }).fill(first.domain);
-  await form.getByLabel("Also www., redirecting to the domain").uncheck();
-  await form.getByRole("button", { name: "Create site" }).click();
   await expect(danny.getByRole("list", { name: "Sites" }).getByText(isThere)).toBeVisible({
     timeout: 2 * 60_000,
   });

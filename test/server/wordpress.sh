@@ -11,6 +11,9 @@
 #   wordpress.sh wordpress NAME UID SITE DOMAIN TITLE LANGUAGE
 #       it is set up and served to everyone, its files are the account's, and
 #       its database's password is in wp-config.php only
+#   wordpress.sh wordpress-shop NAME UID SITE DOMAIN TITLE
+#       it has WooCommerce in it, its goods are on the front page, and
+#       visitors read that it is not open yet
 #   wordpress.sh wordpress-gone NAME UID SITE DATABASE
 #       nothing is left of an installation that was given up
 #
@@ -32,7 +35,7 @@ expect() {
 	if [[ $2 == "$3" ]]; then ok "$1: $2"; else fail "$1: got '$2', want '$3'"; fi
 }
 usage() {
-	sed -n '9,17p' "$0" >&2
+	sed -n '9,20p' "$0" >&2
 	exit 2
 }
 
@@ -190,6 +193,25 @@ check_wordpress() {
 	expect "WP-CLI, root's own" "$code" "0:0 644"
 }
 
+check_shop() {
+	local domain=$1 title=$2 out apache_user
+	out=$(visit "$domain" /)
+	if [[ $out == *' 200' && $out == *"$title"* && $out == *coming-soon* && $out != *'Hello world'* ]]; then
+		ok "https://$domain/ is the shop, titled $title, and not open yet"
+	else
+		fail "https://$domain/: ${out:0:300} … ${out: -20}"
+	fi
+	expect "WooCommerce" "$(stat -c '%u' "$public/wp-content/plugins/woocommerce/woocommerce.php" 2>&1)" "$uid"
+	expect "the memory that it may use" "$(grep -c "define( 'WP_MEMORY_LIMIT', '256M' );" "$public/wp-config.php")" 1
+	out=$(mariadb -N -e "SELECT count(*) >= 20 FROM information_schema.tables WHERE table_schema = '${name}_${site}' AND (table_name LIKE 'wp\\_wc\\_%' OR table_name LIKE 'wp\\_woocommerce\\_%')" 2>&1)
+	expect "its tables are there" "$out" 1
+	if [[ -d /etc/apache2 ]]; then apache_user=www-data; else apache_user=apache; fi
+	expect "files that the web server cannot read" \
+		"$(cd "$public" && setpriv --reuid="$apache_user" --regid="$apache_user" --init-groups find . ! -readable | head -n 5 | paste -sd' ')" "./wp-config.php"
+	expect "files that others can change" "$(find "$public" ! -type l -perm /o=w | head -n 3 | paste -sd' ')" ""
+	check_left
+}
+
 # check_left: nothing of the installation itself is left
 check_left() {
 	local out
@@ -221,6 +243,10 @@ wordpress-watch)
 wordpress)
 	(($# == 7)) || usage
 	check_wordpress "$5" "$6" "$7"
+	;;
+wordpress-shop)
+	(($# == 6)) || usage
+	check_shop "$5" "$6"
 	;;
 wordpress-gone)
 	(($# == 5)) || usage

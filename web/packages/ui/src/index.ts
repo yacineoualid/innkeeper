@@ -47,6 +47,16 @@ export {
 } from "./Glance.tsx";
 export { Card, Meter } from "./Layout.tsx";
 export {
+  DropZone,
+  LitDoor,
+  lampButton,
+  OnLamp,
+  Progress,
+  type Step,
+  type StepState,
+  Steps,
+} from "./Making.tsx";
+export {
   Menu,
   MenuItem,
   MenuLabel,

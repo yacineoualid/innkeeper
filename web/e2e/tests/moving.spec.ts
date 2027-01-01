@@ -9,7 +9,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { expectAccessible } from "../lib/accessible.ts";
 import { call, counted } from "../lib/api.ts";
 import { confirmed, firstAdministrator, wizard } from "../lib/newcomer.ts";
-import { entry, openSection, works } from "../lib/panel.ts";
+import { addSite, entry, openSection, works } from "../lib/panel.ts";
 import { addVirtualAuthenticator } from "../lib/passkey.ts";
 import { settings } from "../lib/settings.ts";
 import { sayWhoSells } from "../lib/shop.ts";
@@ -138,12 +138,8 @@ async function ownWebsite() {
   });
   await page.goto("/panel");
   await entry(page, "Projects", own.project).getByRole("link").first().click();
+  await addSite(page, { name: own.site, domain: own.domain });
   await openSection(page, "Sites");
-  const site = page.getByRole("form", { name: "New site" });
-  await site.getByLabel("Site name").fill(own.site);
-  await site.getByLabel("Domain", { exact: true }).fill(own.domain);
-  await site.getByText("PHP", { exact: true }).click();
-  await site.getByRole("button", { name: "Create site" }).click();
   await expect(entry(page, "Sites", own.site).getByText(works)).toBeVisible({
     timeout: 8 * 60_000,
   });

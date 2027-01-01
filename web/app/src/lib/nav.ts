@@ -340,7 +340,7 @@ function projectEntries(projectId: string): Maybe<NavEntry>[] {
       exact: true,
       also: [at("bring"), at("use"), at("lately"), "/panel/needs"],
     },
-    page("sites", "Sites", AppWindow, true),
+    { ...page("sites", "Sites", AppWindow, true), also: [at("new-site")] },
     page("email", "Email", Mail, true),
     page("domains", "Domains", Globe),
     several("Apps and databases", Boxes, [

@@ -4,6 +4,7 @@ package billing
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -14,6 +15,7 @@ import (
 	"github.com/google/uuid"
 
 	billingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/billing/v1"
+	planv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/plan/v1"
 	salesv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1"
 )
 
@@ -82,6 +84,9 @@ func TestBiggerPlanAtOnce(t *testing.T) {
 	m := c["Large month"]
 	if m == nil || !m.GetAtOnce() || m.GetFrom().AsTime() != ymd(2027, 1, 24) || m.GetPays().GetUnits() != 3000 || m.GetBill().GetUnits() != 1065 || m.GetComesBack().GetUnits() != 355 || len(m.GetTooMuch()) != 0 {
 		t.Errorf("the bigger one is %v", m)
+	}
+	if i := slices.IndexFunc(m.GetLimits(), func(l *planv1.Limit) bool { return l.GetKind() == planv1.LimitKind_LIMIT_KIND_SITES }); i < 0 || m.GetLimits()[i].GetMost() != 5 {
+		t.Errorf("with it, there may be %v", m.GetLimits())
 	}
 	if y := c["Large year"]; !y.GetAtOnce() || y.GetBill().GetUnits() != 30000 {
 		t.Errorf("for a year it is %v", y)

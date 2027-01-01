@@ -17,6 +17,8 @@ export const projectSections = [
   // The first page leads there.
   { id: "use", label: "Plan and use", quiet: true },
   { id: "lately", label: "What happened lately", quiet: true },
+  // The page with two questions. An app of the catalogue may stand behind it.
+  { id: "new-site", label: "Add a site", quiet: true },
   // Only for a project that is empty, or was filled so: the overview leads there.
   { id: "bring", label: "Bring your site", quiet: true },
 ] as const satisfies { id: string; label: string; quiet?: boolean }[];

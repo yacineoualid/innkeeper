@@ -4,6 +4,7 @@ import type { MessageInitShape } from "@bufbuild/protobuf";
 import {
   BillingSettingsService,
   BuyerService,
+  ChangeService,
   InvoiceKind,
   type InvoiceSchema,
   InvoiceService,
@@ -158,7 +159,7 @@ export function money(): Made[] {
       addWay: () => ({ url: "https://pay.stripe.example/c/made-up", expiresAt: ago(-hour) }),
     }),
     made(BillingSettingsService, {
-      readBillingSettings: () => ({}),
+      readBillingSettings: () => ({ today: dayIn(0) }),
     }),
     made(BuyerService, {
       readBuyer: (r) => {
@@ -206,6 +207,32 @@ export function money(): Made[] {
             },
           ],
         };
+      },
+    }),
+    made(ChangeService, {
+      listChoices: (r) => {
+        const c = customers.find((x) => x.id === r.customerId);
+        const has = planOf(c?.plan ?? "");
+        return {
+          choices: plans
+            .filter((p) => p.month > has.month)
+            .map((p) => ({
+              productName: p.name,
+              productDescription: p.description,
+              price: { id: `m-${p.id}`, period: Period.MONTH, amount: euro(p.month) },
+              pays: withTax(p.month).gross,
+              from: dayIn(0),
+              atOnce: true,
+              bill: withTax(Math.round((p.month * 11) / 31)).gross,
+              comesBack: withTax(Math.round((has.month * 11) / 31)).gross,
+              limits: limitsOf(p),
+            })),
+        };
+      },
+      changeSubscription: (r) => {
+        const c = customers.find((x) => x.id === r.customerId);
+        if (c) c.plan = r.priceId.slice(2);
+        return { from: dayIn(0) };
       },
     }),
     made(RenewalService, {

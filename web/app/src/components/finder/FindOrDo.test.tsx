@@ -362,7 +362,7 @@ describe("Find or do", () => {
       { at: "/console" },
     );
     const field = await type("add");
-    await screen.findByRole("option", { name: /guide$/ });
+    await screen.findByRole("option", { name: /^Servers.*guide$/ });
     expect(groups().map(([kind]) => kind)).toEqual(["Read"]);
     fireEvent.change(field, { target: { value: "moss" } });
     await screen.findByText("Nothing here has that name");

@@ -15,9 +15,11 @@ import {
   DatabaseEngine,
   DatabaseService,
   DatabaseState,
+  DnsRecordSchema,
   FileService,
   FileType,
   HostingService,
+  InstallationState,
   LimitKind,
   type ListSitesResponse,
   ListSitesResponseSchema,
@@ -29,11 +31,13 @@ import {
   PlanService,
   type Site,
   SiteFilterMode,
+  SiteInstallationSchema,
   SiteKind,
   SitePicture,
   SiteSchema,
   SiteService,
   SiteState,
+  UnpackingState,
   WordPressService,
   ZoneService,
   ZoneState,
@@ -175,14 +179,69 @@ function change(id: string, now: Partial<Site>) {
 /** How many nights a project is there. */
 const ageOf = (project: string) => customers.find((c) => c.project === project)?.days ?? 0;
 
-/** Puts another one there. */
-function add(projectId: string, name: string, domain: string) {
+/** The address of the server, to which a domain leads that is here. */
+const here = "203.0.113.10";
+
+/** What is being made, and how often somebody looked at it: it goes a step on each time. */
+const being = new Map<string, { app?: string; looked: number }>();
+
+/** Puts another one there, which is made then: at once if it is only a place for files. */
+function add(projectId: string, name: string, domain: string, app?: string) {
   const c = customers.find((x) => x.project === projectId);
   if (!c) throw new ConnectError("There is no such project.", Code.NotFound);
-  const next = site(c, name, { domain, days: 0 });
+  const next = site(c, name, {
+    domain,
+    days: 0,
+    picture: SitePicture.DOOR,
+    wordpress: !!app?.startsWith("WordPress"),
+  });
+  next.state = SiteState.WAITING;
+  for (const d of next.domains) {
+    const elsewhere = !d.name.endsWith(`${c.id}.example`);
+    d.certificateNotAfter = undefined;
+    d.certificateIssuer = "";
+    if (!elsewhere) continue;
+    d.zone = "";
+    d.zoneUsed = false;
+    d.zoneRecords = false;
+    next.dnsRecords = [d.name, `www.${d.name}`].map((n) =>
+      create(DnsRecordSchema, { name: n, type: "A", value: here }),
+    );
+  }
+  being.set(next.id, { app, looked: 0 });
   sites.set(projectId, [...(sites.get(projectId) ?? []), next]);
-  return next;
+  return step(next.id);
 }
+
+/** Has what is being made go a step on. */
+function step(id: string): Site | undefined {
+  const is = being.get(id);
+  const now = allSites().find((s) => s.id === id);
+  if (!is || !now) return now;
+  is.looked++;
+  const says = ["Downloading WordPress.", "Setting up WordPress."][is.looked - 2];
+  const installs = is.app !== undefined && (is.looked < 2 || says !== undefined);
+  change(id, {
+    state: is.looked < 2 ? SiteState.WAITING : SiteState.READY,
+    locked: installs,
+    installation: installs
+      ? create(SiteInstallationSchema, {
+          appName: is.app,
+          state: says ? InstallationState.RUNNING : InstallationState.WAITING,
+          message: says ?? "",
+        })
+      : undefined,
+  });
+  if (is.looked >= 2 && !installs) being.delete(id);
+  return allSites().find((s) => s.id === id);
+}
+
+/** Sites of files in which nothing is yet, and those into which some are being unpacked. */
+const empty = new Set<string>();
+const unpacked = new Map<string, number>();
+
+/** Whether a site's domain leads here. */
+const leadsHere = (s: Site) => s.dnsRecords.length === 0;
 
 /** The sites that do not work. */
 export const down = new Set(["cafe-lumen-website", "studio-kern-vogel-fotografie"]);
@@ -228,8 +287,10 @@ function clientsOf(c: CustomerOfHouse): Site[] {
   ];
 }
 
-export const sitesOf = (id: string): ListSitesResponse =>
-  create(ListSitesResponseSchema, { sites: sites.get(id) ?? [] });
+export function sitesOf(id: string): ListSitesResponse {
+  for (const s of sites.get(id) ?? []) step(s.id);
+  return create(ListSitesResponseSchema, { sites: sites.get(id) ?? [] });
+}
 
 const allSites = () => [...sites.values()].flat();
 
@@ -356,7 +417,47 @@ export function hosting(): Made[] {
         })),
       }),
       listSites: (r) => sitesOf(r.projectId),
-      createSite: (r) => ({ site: add(r.projectId, r.name, "") }),
+      createSite: (r) => {
+        const made = add(r.projectId, r.name, r.domain);
+        if (made) empty.add(made.id);
+        return { site: made };
+      },
+      removeSite: (r) => {
+        for (const [project, all] of sites) {
+          sites.set(
+            project,
+            all.filter((s) => s.id !== r.id),
+          );
+        }
+        return {};
+      },
+      lookAtName: (r) => {
+        const c = customers.find((x) => x.project === r.projectId);
+        const domain = r.domain.toLowerCase();
+        const has = allSites().find((s) => s.domains.some((d) => d.name === domain));
+        if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(domain)) {
+          return { domain, problem: "enter a domain, such as example.com" };
+        }
+        if (has) {
+          return {
+            domain,
+            site: has.projectId === r.projectId ? has.name : "",
+            problem: `${domain} already belongs to a site`,
+          };
+        }
+        const own = c && domain.endsWith(`${c.id}.example`);
+        return own
+          ? { domain, zone: `${c.id}.example`, leadsHere: true }
+          : { domain, addresses: ["198.51.100.7"] };
+      },
+      askSite: (r) => {
+        const s = allSites().find((x) => x.id === r.siteId);
+        if (!s) return {};
+        const host = s.domains.find((d) => d.primary)?.name ?? s.previewDomain;
+        return leadsHere(s)
+          ? { host, leadsHere: true, reached: true }
+          : { host, addresses: ["198.51.100.7"] };
+      },
       setSiteCache: (r) => change(r.siteId, { cacheSeconds: r.seconds }),
       emptySiteCache: () => ({}),
       setSiteLock: (r) =>
@@ -436,7 +537,20 @@ export function hosting(): Made[] {
         ],
         freeDiskBytes: 15n * GB,
       }),
-      installCatalogApp: (r) => ({ site: add(r.projectId, r.name, r.domain) }),
+      installCatalogApp: (r) => ({
+        site: add(
+          r.projectId,
+          r.name,
+          r.domain,
+          r.catalogAppId === "wordpress"
+            ? r.wordpress?.shop
+              ? "WordPress with WooCommerce"
+              : "WordPress"
+            : r.catalogAppId === "laravel"
+              ? "Laravel"
+              : "The app",
+        ),
+      }),
     }),
     made(WordPressService, {
       readWordPress: (r) => {
@@ -604,21 +718,59 @@ export function hosting(): Made[] {
       restoreBackup: () => ({}),
     }),
     made(FileService, {
-      listFiles: (r) => ({
-        path: r.path,
-        home: "/home/annas-tulips",
-        entries: [
-          { name: "sites", type: FileType.DIRECTORY, mode: 0o755, modified: ago(3 * day) },
-          { name: "logs", type: FileType.DIRECTORY, mode: 0o750, modified: ago(hour) },
-          {
-            name: "notes.txt",
-            type: FileType.FILE,
-            size: 2140n,
-            mode: 0o644,
-            modified: ago(8 * day),
-          },
-        ],
+      readFile: () => ({
+        content: new TextEncoder().encode(
+          "<h1>New</h1><p>This site is ready. Upload its files to its folder.</p>",
+        ),
       }),
+      startUpload: (r) => ({ uploadId: String(r.size) }),
+      sendUploadChunk: (r) => ({ done: Number(r.offset) + r.data.length >= Number(r.uploadId) }),
+      unpackIntoSite: (r) => {
+        unpacked.set(r.siteId, 0);
+        return {};
+      },
+      readUnpacking: (r) => {
+        const n = unpacked.get(r.siteId);
+        if (n === undefined) return {};
+        unpacked.set(r.siteId, n + 1);
+        if (n < 2) {
+          return {
+            unpacking: { state: UnpackingState.RUNNING, files: 40 * n, allFiles: 128 },
+          };
+        }
+        empty.delete(r.siteId);
+        return {
+          unpacking: {
+            state: UnpackingState.DONE,
+            files: 128,
+            allFiles: 128,
+            firstPage: "index.html",
+            beside: ["package.json", "src"],
+          },
+        };
+      },
+      listFiles: (r) =>
+        [...empty].some((id) => r.path.includes(`/${allSites().find((s) => s.id === id)?.name}/`))
+          ? {
+              path: r.path,
+              home: "/home/annas-tulips",
+              entries: [{ name: "index.html", type: FileType.FILE, size: 320n, mode: 0o644 }],
+            }
+          : {
+              path: r.path,
+              home: "/home/annas-tulips",
+              entries: [
+                { name: "sites", type: FileType.DIRECTORY, mode: 0o755, modified: ago(3 * day) },
+                { name: "logs", type: FileType.DIRECTORY, mode: 0o750, modified: ago(hour) },
+                {
+                  name: "notes.txt",
+                  type: FileType.FILE,
+                  size: 2140n,
+                  mode: 0o644,
+                  modified: ago(8 * day),
+                },
+              ],
+            },
     }),
     made(MonitorService, {
       listAlerts: (r) => ({

@@ -720,8 +720,8 @@ describe("a site's page", () => {
       <SitePage projectId="a1" name="shop" canManage />,
       api({}, [site]),
     );
-    expect(await screen.findByText("Being set up")).toBeInTheDocument();
-    expect(screen.getByText(/WordPress is being installed\. Downloading/)).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Shop is being made" })).toBeVisible();
+    expect(screen.getByText("Downloading WordPress.")).toBeVisible();
     expect(screen.queryByText("Closed to visitors")).toBeNull();
     expect(screen.queryByRole("button", { name: /^(Open|Close|Change|Try)/ })).toBeNull();
     expect(screen.getByRole("button", { name: "Remove the site…" })).toBeEnabled();

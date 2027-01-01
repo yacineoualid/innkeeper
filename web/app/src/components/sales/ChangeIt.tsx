@@ -26,12 +26,12 @@ export const canChange = (s: Subscription) =>
   goesOn(s) && !s.endsOn && s.kind !== ProductKind.DOMAIN;
 
 /** What a customer pays for a choice, with whatever tax is in it. */
-const pays = (c: Choice) =>
+export const pays = (c: Choice) =>
   c.pays &&
   `${moneyText(c.pays)} ${periods.find((p) => p.value === c.price?.period)?.after ?? ""}${plusTax(c.plusTax)}`;
 
 /** What follows if somebody takes a choice, in sentences. */
-function Follows({
+export function Follows({
   choice: c,
   atOnce,
   staff,
