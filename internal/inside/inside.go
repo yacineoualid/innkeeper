@@ -25,7 +25,7 @@ var (
 	closed4 = networks("10.0.0.0/8", "100.64.0.0/10", "172.16.0.0/12", "192.168.0.0/16",
 		"169.254.0.0/16", "192.0.0.0/24", "168.63.129.16/32", // the last two are cloud providers', too
 		"224.0.0.0/4", "255.255.255.255/32") // all machines of a network at once
-	closed6 = networks("fc00::/7", "fe80::/10", "ff00::/8")
+	closed6 = networks("fc00::/7", "fe80::/10", "fec0::/10", "ff00::/8")
 
 	// telling are the addresses at which cloud providers tell a server about itself, often with
 	// keys for the account that it belongs to: AWS and most others, Alibaba, Azure, Oracle, and AWS
