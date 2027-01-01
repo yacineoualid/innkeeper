@@ -31,7 +31,16 @@ A product is one of three things:
 | **Extra** | More of something for a project that is there | 10 GiB, five mailboxes |
 | **Something else** | Nothing on a server. It is only on the bill. Say whether people do it: that matters for the [tax](taxes.md#who-pays-what) | An hour of work, moving a site |
 
-The kind stays for ever; all else can change. The name will be on the invoice, and the description is for those who buy it.
+**Products and plans → Products** lists them, with what each costs in your currency, how many have it, what it brings you a month without tax, and who can get it. **New product** asks what it is, for its name, its prices, and who can get it. The kind stays for ever; all else can change. The name will be on the invoice, and the description is for those who buy it.
+
+**Each product has a page of its own.** Choose its name:
+
+- how many have it, what it brings each month, and how many of them end on a day that is known;
+- **What it costs**, with **Change the prices** and **Earlier prices**;
+- **What is in it**: the plan, or what there is more of. A change there holds at once for all who have it;
+- **What people read**, in each language, and beside it how that looks;
+- **Who can get it**;
+- **Give it to somebody…** asks for the customer, and leads to their page, where you [give it to them](#give-a-customer-a-product).
 
 **Who can get it** is one of four:
 
@@ -44,7 +53,7 @@ A plan with which something is sold cannot be removed.
 
 ### In German and English
 
-A product can have a name and a description in the other language, too: **In German, too** in its form. Customers read theirs in the panel, on bills, in emails and in the shop. Which one that is stands in their [billing details](taxes.md#who-a-customer-is). Whoever chose nothing reads your usual one, which you set under **Bills**.
+A product can have a name and a description in the other language, too: under **Change the words**, at **In German, too**. Customers read theirs in the panel, on bills, in emails and in the shop. Which one that is stands in their [billing details](taxes.md#who-a-customer-is). Whoever chose nothing reads your usual one, which you set under **Bills**.
 
 What is there in one language only is shown in that one. Bills that are written already stay as they are.
 
@@ -57,7 +66,7 @@ A product can have a price for each currency and each period: once, each month, 
 - **Tax** is in the amount, or comes on top of it. Consumers in Europe have to read prices with tax. Firms usually compare prices without.
 - Enter amounts without anything between thousands: `1190.00`, or `1190,00`. What could mean two things, such as `1,190`, is refused. Currencies have as many digits after the point as they really have: none for the yen, three for the Tunisian dinar.
 
-**A new price is for those who take the product from then on.** Whoever has it keeps the price at which they took it, until you [change it for them](renewals.md#another-price-for-those-who-have-it) on purpose. **Earlier prices** shows all that a product had, when, and how many still have it at each.
+**A new price is for those who take the product from then on.** Whoever has it keeps the price at which they took it, until you [change it for them](renewals.md#another-price-for-those-who-have-it) on purpose. **Earlier prices**, on the page of the product, shows all that it had, when, and how many still have it at each.
 
 A changed *plan* is another matter: it holds for [all projects that have it](plans.md), at once. So does a change to what an extra gives.
 
@@ -84,7 +93,7 @@ What somebody had stays in the list, and a product that anybody has or had canno
 
 ## Vouchers
 
-Codes with which somebody pays less. They are under **Products and plans → Vouchers** ([ADR-0051](../adr/0051-the-shop.md)). People enter one in [the shop](shop.md), and you do when you give a customer a product.
+Codes with which somebody pays less. They are under **Products and plans → Vouchers**, and **New voucher** makes one ([ADR-0051](../adr/0051-the-shop.md)). People enter one in [the shop](shop.md), and you do when you give a customer a product.
 
 | It takes off | For how long |
 |---|---|

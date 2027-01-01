@@ -51,7 +51,7 @@ If the server was off for some time, all that was due since then comes with the 
 2. Enter the numbers after them under [**How bills are made**](bills.md#numbers).
 3. Say until when those customers are billed, with **Billed until…**.
 4. Turn it on again. If Stripe is connected, Innkeeper has [asked it what was paid since](cards.md#after-a-restore) before it takes any money.
-5. Open the shop again, under **Orders and shop**.
+5. Open the shop again, under **Orders and shop → Shop**.
 
 Whoever was paying an order at the time of the backup is seen to once bills are on again. Transfers for orders do not lapse until then.
 

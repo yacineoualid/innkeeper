@@ -14,7 +14,7 @@ Everybody on the Internet can order then, and some of them want nothing good. In
 
 ## What it needs
 
-**Orders and shop** lists what has to be there, and what of it is missing, with a link to where you see to it. As long as something is missing that nobody can do without, it cannot be opened.
+**Orders and shop → Shop** lists what has to be there, and what of it is missing, with a link to where you see to it. As long as something is missing that nobody can do without, it cannot be opened.
 
 | | What |
 |---|---|
@@ -28,7 +28,7 @@ Your servers get ready as soon as you look at this page for the first time, and 
 
 ## Opening and closing it
 
-**Open the shop**, on the same page, has everybody find it at the address that stands there. Owners and staff with the role *Billing* can open and close it. Both are in the [audit log](staff-and-roles.md).
+**Open the shop…**, on the same page, has everybody find it at the address that stands there. Owners and staff with the role *Billing* can open and close it. Both are in the [audit log](staff-and-roles.md).
 
 **Try it out first.** As long as it is closed, the same staff can order in it, and nobody else sees it. With a [Stripe account for trying out](cards.md), no real money moves. The customer and the bill of such an order are real, and the list of orders says *without real money*.
 
@@ -153,7 +153,7 @@ Whoever orders in the shop itself, without signing in, becomes a second customer
 
 ## Orders that wait for you
 
-Some people pay with the card of somebody else, and want to send spam or keep a false page of a bank. So before Innkeeper accepts an order, it looks for something strange about it. If there is nothing, all goes on as described above, in the same seconds. If there is, the order **waits for you**: it is paid, and nothing was made yet. You get an email, and it stands on top of **Orders and shop**, with what is strange about it.
+Some people pay with the card of somebody else, and want to send spam or keep a false page of a bank. So before Innkeeper accepts an order, it looks for something strange about it. If there is nothing, all goes on as described above, in the same seconds. If there is, the order **waits for you**: it is paid, and nothing was made yet. You get an email, and it stands on top of **Orders and shop → Orders**, lit up, with what is strange about it, and with the day on which the money goes back if nobody decides.
 
 | One of these is enough | Two of these |
 |---|---|
@@ -166,13 +166,13 @@ Some people pay with the card of somebody else, and want to send spam or keep a 
 
 None of these proves anything. A present for somebody abroad is paid with a foreign card, too. So look at the whole: does the name fit the email address, and the domain what they want to do? If you are not sure, write to them.
 
-- **Accept** it, and it goes on as any other. They get their confirmation, and their site is made.
-- **Refuse…** it, and the money goes back at once. They get an email with that, and with your address for questions. They do not read why. You can also have the shop take nothing from them any more. Stripe keeps its fee for the payment.
+- **Accept it**, and it goes on as any other. They get their confirmation, and their site is made.
+- **Refuse it…** asks once more, and then the money goes back at once. They get an email with that, and with your address for questions. They do not read why. You can also have the shop take nothing from them any more. Stripe keeps its fee for the payment.
 - **If you do nothing**, you are reminded after a day. After a week, the money goes back by itself.
 
 Whoever ordered reads on their page and in an email that the order has arrived, and that somebody looks at it first. As long as nobody has, they can cancel it there. If they pay by direct debit, the money goes back once it is here.
 
-**Which first orders wait** is up to you, on the same page: those with something strange about them, all of them, or none. The page counts how many waited in the last 90 days, and how many of them you accepted. If you accept nearly all of them, nothing is wrong with that: it takes one click each.
+**Which first orders wait** is up to you, under **Shop**: those with something strange about them, all of them, or none. The page counts how many waited in the last 90 days, and how many of them you accepted. If you accept nearly all of them, nothing is wrong with that: it takes one click each.
 
 Whoever is a customer already and [orders more](#ordering-more) does not wait, nor does somebody who pays by transfer: their site is made only once you have entered the money.
 
@@ -180,7 +180,7 @@ Whomever you accept is still a [new customer](customers.md#new-customers) for 30
 
 ### From whom you take nothing
 
-At the foot of the same page is a list of email addresses, domains of them, networks and cards. Who fits it cannot order: they read to whom they can write. That a card is on it shows only once somebody has paid with it, so that order waits for you.
+At the foot of the page *Shop* is a list of email addresses, domains of them, networks and cards. Who fits it cannot order: they read to whom they can write. That a card is on it shows only once somebody has paid with it, so that order waits for you.
 
 An entry ends after a year, unless you choose **For good**. A year is long enough for those who try it out, and people change their internet connection, so that somebody else has the old one. You cannot enter domains at which very many people have their address, such as gmail.com.
 
@@ -194,7 +194,7 @@ A week after you refused an order, what they entered is deleted, here and at Str
 
 ## Orders
 
-**Orders and shop** lists them, once there are any.
+**Orders and shop → Orders** has all of them, with what was ordered, by whom and when, how each stands, and its sum. Beside them stands whether your shop is open, and how many things it still needs. Orders that nobody paid are gone from the list after a week.
 
 | It says | What it means |
 |---|---|
