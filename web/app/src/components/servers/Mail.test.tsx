@@ -111,9 +111,9 @@ describe("a server with mail", () => {
       fireEvent.click(await screen.findByRole("button", { name }));
     await press("Try all now");
     await waitFor(() => expect(did).toHaveBeenLastCalledWith("try", ["A1", "B2"]));
-    await press("Try the message from a@example.com to x@far.example now");
+    await press("Try now: the message from a@example.com to x@far.example");
     await waitFor(() => expect(did).toHaveBeenLastCalledWith("try", ["A1"]));
-    expect(screen.queryByRole("button", { name: /^Try the message from c@/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Try now: the message from c@/ })).toBeNull();
     await press("Delete the message from c@example.com to z@far.example");
     await waitFor(() => expect(screen.queryByText("Held back")).toBeNull());
     expect(did).toHaveBeenLastCalledWith("delete", ["C3"]);

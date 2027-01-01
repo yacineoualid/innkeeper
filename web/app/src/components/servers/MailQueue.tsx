@@ -122,7 +122,7 @@ function Item({
         <div className="flex gap-2">
           {!m.held && (
             <Button
-              aria-label={`Try the message ${name} now`}
+              aria-label={`Try now: the message ${name}`}
               busy={busy === `tryNow ${m.id}`}
               onClick={() => onChange("tryNow")}
             >
