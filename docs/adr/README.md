@@ -89,6 +89,7 @@ Each significant technical choice is recorded here as a short ADR, so the reason
 | [0083](0083-the-hosts-day.md) | The host's day: all customers at a glance, and putting it right from the ticket | Accepted |
 | [0084](0084-the-hosts-money.md) | The host's money: what is owed, where a late bill stands, and what was set up once out of the way | Accepted |
 | [0085](0085-the-hosts-servers.md) | The host's servers: one line each, advice that also says what is in order, settings that can be found, and six questions to begin with | Accepted |
+| [0086](0086-before-the-panel.md) | Before the panel: the host's own look on everything that strangers see, one door to come in by, and emails with one button | Accepted |
 
 ## Process
 

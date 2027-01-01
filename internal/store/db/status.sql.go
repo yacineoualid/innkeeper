@@ -363,7 +363,7 @@ func (q *Queries) ListStatusEntries(ctx context.Context, since time.Time) ([]Sta
 }
 
 const listStatusServers = `-- name: ListStatusServers :many
-SELECT n.id, n.name AS host_name, n.roles, coalesce(s.name, '')::text AS name, coalesce(l.services, '[]')::jsonb AS services,
+SELECT n.id, n.name AS host_name, n.roles, n.enrolled_at, coalesce(s.name, '')::text AS name, coalesce(l.services, '[]')::jsonb AS services,
     (SELECT count(DISTINCT a.customer_id) FROM hosting_accounts a WHERE a.node_id = n.id AND a.removed_at IS NULL)::int AS customers
 FROM nodes n
 LEFT JOIN status_servers s ON s.node_id = n.id
@@ -372,12 +372,13 @@ WHERE n.removed_at IS NULL ORDER BY n.enrolled_at, n.id
 `
 
 type ListStatusServersRow struct {
-	ID        uuid.UUID
-	HostName  string
-	Roles     []string
-	Name      string
-	Services  []byte
-	Customers int32
+	ID         uuid.UUID
+	HostName   string
+	Roles      []string
+	EnrolledAt time.Time
+	Name       string
+	Services   []byte
+	Customers  int32
 }
 
 // The servers in the order in which they joined, with what ran on them at last, and how many customers
@@ -395,6 +396,7 @@ func (q *Queries) ListStatusServers(ctx context.Context) ([]ListStatusServersRow
 			&i.ID,
 			&i.HostName,
 			&i.Roles,
+			&i.EnrolledAt,
 			&i.Name,
 			&i.Services,
 			&i.Customers,

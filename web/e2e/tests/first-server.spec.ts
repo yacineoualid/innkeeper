@@ -6210,7 +6210,7 @@ test("tells many at once before they ask, also while the server is away", async 
   await expectAccessible(page, "the status page's desk");
   const overall = reads.getByRole("heading", { level: 1 });
   await reads.goto("/status/#en");
-  await expect(overall).toHaveText("Something does not work as it should", { useInnerText: true });
+  await expect(overall).toHaveText("The panel has trouble", { useInnerText: true });
   await expect(reads.getByText(answers.fault)).toBeVisible();
   await expectAccessible(reads, "the status page");
 

@@ -47,6 +47,8 @@ One control plane answers at several addresses. A browser holds these apart, but
 
 | Threat | Mitigation | Test |
 |---|---|---|
+| **Strangers write into an email of ours, and it becomes a page with their button** | All words of an email are escaped. The button is for what our own code names, or for an address of ours, and never for another. An address of somebody else's stands there in full, so that one sees where it leads. What somebody of the staff writes by hand has no second form (ADR-0086) | `TestPage`, `TestAsks` |
+| An email tells who has read it, and when | Nothing in it is loaded from anywhere | `TestPage` |
 | The password of a brand's relay gets out | It is sealed for this brand, no page shows it, and it goes only to the relay and the user name for which it was entered | `TestSenderOfABrand`; `mail.sh` looks for it in a dump and in the journal |
 | Whoever may change brands sends emails in the name of anybody | Only owners and administrators can. The relay decides for which domains it sends | — |
 | Names are used for the name servers that do not lead here, and the domains are gone | They are refused until each leads to a server of ours | `TestNamesOfNameServers` |

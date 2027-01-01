@@ -105,6 +105,8 @@ func placeMessage(p db.StatusPlace) *answersv1.StatusPlace {
 type statusFiles struct {
 	html, feed []byte
 	version    string
+	// policy is what a browser may do on the page.
+	policy string
 }
 
 func (s *Service) filesOf(ctx context.Context, q *db.Queries, k knownStatus, address string, now time.Time) (f statusFiles, err error) {
@@ -115,6 +117,7 @@ func (s *Service) filesOf(ctx context.Context, q *db.Queries, k knownStatus, add
 	if f.html, f.version, err = p.HTML(now); err != nil {
 		return f, err
 	}
+	f.policy = p.Policy()
 	f.feed, err = p.Feed(address+statuspage.IndexFile, now)
 	return f, err
 }

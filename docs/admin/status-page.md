@@ -10,10 +10,13 @@ First say what your servers are called there. Host names are nobody's business, 
 
 ## What it says
 
-- **How things are**: for each server *Websites*, *Email* and *Databases*, if it has them. *The panel* and the *Name servers* are one for all.
+- **How all is, in one sentence**: *Everything works*, or for example *Email has trouble*, and that all else works.
 - **What goes on**, with what you say about it.
+- **How things are**: for each server *Websites*, *Email* and *Databases*, if it has them. *The panel* and the *Name servers* are one for all. Beside each stands how it was on each of the last 90 days. A day counts as bad if something was wrong for five minutes. Work that you announced does not count. Days before the server was there are grey.
 - **Planned work** of the next week.
-- What was in the last 90 days.
+- What was in the last 90 days, one by one.
+
+It has your name, and a door in [your colour](brands.md) with its first letter.
 
 It is in English and German, and each time is that of the reader's computer. An open page looks again each minute. It sets no cookie, nobody is counted, and nothing comes from elsewhere. Programs that read feeds find `feed.xml` beside it.
 

@@ -2,6 +2,12 @@
 
 package statuspage
 
+import (
+	"slices"
+	"strconv"
+	"strings"
+)
+
 // both is a text in the two languages of the page.
 type both struct{ EN, DE string }
 
@@ -40,6 +46,10 @@ var overall = map[State]both{
 
 var texts = map[string]both{
 	"title":     {"Status", "Status"},
+	"else":      {"All else works.", "Alles andere läuft."},
+	"looked":    {"We look each minute, last at", "Wir sehen jede Minute nach, zuletzt um"},
+	"ago":       {"90 days ago", "Vor 90 Tagen"},
+	"today":     {"Today", "Heute"},
 	"now":       {"What goes on now", "Was gerade los ist"},
 	"soon":      {"Planned work", "Geplante Arbeiten"},
 	"lately":    {"The last 90 days", "Die letzten 90 Tage"},
@@ -60,4 +70,40 @@ var texts = map[string]both{
 	"feed":      {"As a feed (Atom)", "Als Feed (Atom)"},
 	"noscript":  {"This page looks again each minute if your browser may run its script.", "Diese Seite schaut jede Minute neu nach, wenn Ihr Browser ihr Skript ausführen darf."},
 	"times":     {"Times are those of your computer.", "Zeiten sind die Ihres Computers."},
+}
+
+// several are the parts whose names are of many.
+var several = []Part{Sites, Databases, DNS}
+
+// onOne is how a part is that alone is not as it should be, in the sentence for all.
+func onOne(p Part, s State) both {
+	name, has, is, ist := partNames[p], "has", "is", "ist"
+	if slices.Contains(several, p) {
+		has, is, ist = "have", "are", "sind"
+	}
+	switch s {
+	case Away:
+		return both{name.EN + " " + is + " away", name.DE + " " + ist + " ausgefallen"}
+	case Trouble:
+		return both{name.EN + " " + has + " trouble", name.DE + " " + ist + " gestört"}
+	}
+	return both{"We are working on it: " + lower(name.EN), "Wir arbeiten daran: " + name.DE}
+}
+
+// lower is for a name that stands within a sentence.
+func lower(s string) string { return strings.ToLower(s[:1]) + s[1:] }
+
+// lately says what the bars of some days show.
+func lately(known, bad int) both {
+	days, tage := "the last "+strconv.Itoa(known)+" days", "den letzten "+strconv.Itoa(known)+" Tagen"
+	if known == 1 {
+		days, tage = "the last day", "den letzten 24 Stunden"
+	}
+	switch bad {
+	case 0:
+		return both{"In " + days + ", nothing was wrong.", "In " + tage + " gab es keine Störung."}
+	case 1:
+		return both{"In " + days + ", something was wrong on one day.", "In " + tage + " gab es an einem Tag eine Störung."}
+	}
+	return both{"In " + days + ", something was wrong on " + strconv.Itoa(bad) + " days.", "In " + tage + " gab es an " + strconv.Itoa(bad) + " Tagen eine Störung."}
 }

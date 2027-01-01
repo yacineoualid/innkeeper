@@ -149,7 +149,7 @@ func TestStatusPlace(t *testing.T) {
 		t.Error("nobody hears of a fault")
 	}
 	step("with a fault", time.Second, whole)
-	if got := st.File("index.html").Body; !strings.Contains(got, "Something does not work") {
+	if got := st.File("index.html").Body; !strings.Contains(got, "Websites are away") {
 		t.Error("the fault is not there")
 	}
 	step("then", time.Second, "")

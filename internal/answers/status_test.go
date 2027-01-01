@@ -601,7 +601,7 @@ func TestStatusForMany(t *testing.T) {
 	if n := h.made.Load(); n != 1 {
 		t.Errorf("for 60 visitors the page was made %d times", n)
 	}
-	broken := func() bool { return strings.Contains(h.file("/status/").Body.String(), "Something does not work") }
+	broken := func() bool { return strings.Contains(h.file("/status/").Body.String(), "The panel is away") }
 	h.exec(`INSERT INTO status_entries (work, parts, state, began_at, created_at) VALUES (false, '{panel}', 'away', $1, $1)`, h.now)
 	h.now = h.now.Add(4 * time.Second)
 	if broken() || !strings.Contains(h.file("/status/state.json").Body.String(), h.now.Format(time.RFC3339)) {

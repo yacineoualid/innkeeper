@@ -16,6 +16,7 @@
     document.querySelectorAll("time[datetime]").forEach(function (t) {
       say(t, new Date(t.dateTime));
     });
+    if (last) looked(last);
     document.querySelectorAll("nav a").forEach(function (a) {
       if (a.lang === language) a.setAttribute("aria-current", "true");
       else a.removeAttribute("aria-current");
@@ -41,6 +42,12 @@
     root.dataset.silent = "";
     box.hidden = false;
     note(since);
+  }
+  function looked(at) {
+    var time = document.getElementById("lookedat");
+    time.dateTime = new Date(at).toISOString();
+    time.textContent = new Date(at).toLocaleTimeString(root.lang, { timeStyle: "short" });
+    document.getElementById("looked").hidden = false;
   }
   // What whoever looks after the server says without it, in a file that they put beside this one. One from
   // before is about something else.
@@ -69,6 +76,7 @@
         var clock = Date.parse(r.headers.get("Date")) || Date.now();
         return r.json().then(function (s) {
           last = Date.parse(s.at);
+          looked(last);
           unanswered = 0;
           silent(clock - last > most ? last : 0);
           // Not at once: if some cache still has the old page, it comes again.

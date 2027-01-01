@@ -323,9 +323,17 @@ func (s *Service) statusPage(ctx context.Context, q *db.Queries, k knownStatus) 
 	if err != nil {
 		return statuspage.Page{}, err
 	}
-	p := statuspage.Page{Watched: watched, Host: host.Name, Panel: brands.Address(ctx, s.cfg.PublicURL), Language: readsAs(host.Language), Common: commonParts(k.servers)}
+	colour := ""
+	if s.cfg.Brands != nil {
+		at, err := s.cfg.Brands.Get(ctx, q, brands.Here(ctx).ID)
+		if err != nil {
+			return statuspage.Page{}, err
+		}
+		colour = at.Color
+	}
+	p := statuspage.Page{Watched: watched, Host: host.Name, Colour: colour, Panel: brands.Address(ctx, s.cfg.PublicURL), Language: readsAs(host.Language), Common: commonParts(k.servers)}
 	for _, v := range k.servers {
-		p.Servers = append(p.Servers, statuspage.Server{ID: v.ID, Name: v.shownAs, Parts: v.parts})
+		p.Servers = append(p.Servers, statuspage.Server{ID: v.ID, Name: v.shownAs, Parts: v.parts, Since: v.EnrolledAt})
 	}
 	for _, e := range k.entries {
 		if public(e) {
@@ -420,7 +428,7 @@ func (s *Service) serveStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h, out := w.Header(), f.html
-	h.Set("Content-Security-Policy", statuspage.Policy()+"; frame-ancestors 'none'")
+	h.Set("Content-Security-Policy", f.policy+"; frame-ancestors 'none'")
 	h.Set("Cache-Control", "no-cache")
 	h.Set("Content-Type", "text/html; charset=utf-8")
 	switch file {

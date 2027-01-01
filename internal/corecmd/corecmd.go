@@ -655,7 +655,7 @@ func newServices(ctx context.Context, o options, st *store.Store, book *brands.B
 		},
 	}, log)
 	answerSvc, err := answers.New(st, answers.Config{
-		PublicURL: o.publicURL, Host: reports.HostFor, Emails: noticeSvc.Emails, Tell: noticeSvc.TellInTheirs, Zone: hostZone, Publish: runner.Publish, Keyring: keyring,
+		Brands: book, PublicURL: o.publicURL, Host: reports.HostFor, Emails: noticeSvc.Emails, Tell: noticeSvc.TellInTheirs, Zone: hostZone, Publish: runner.Publish, Keyring: keyring,
 		TellStaff: func(ctx context.Context, tx pgx.Tx, q *db.Queries, subject, text string) (bool, error) {
 			return noticeSvc.Send(ctx, tx, q, nil, notices.Servers, subject, text)
 		},
