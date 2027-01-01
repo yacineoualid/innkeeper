@@ -94,5 +94,5 @@ Each quarter, **Numbers → Books** has [the figures for your tax office](bills.
 | There are no fields for the card | Some program in the browser blocks Stripe, or the key has a problem: **Seller and taxes → Ways to pay → Check the key** |
 | An order waits, and nothing seems wrong with it | Its line says why. **Accept** it, and look at [which orders wait](shop.md#orders-that-wait-for-you) |
 | The site does not come | The order's line says how far it is. Most often, no server is ready for sites: see **Servers** |
-| A payment is at Stripe, and not here | Innkeeper asks each minute. **Ask Stripe now**. If it belongs to nobody, it is in a list under **Ways to pay** |
+| A payment is at Stripe, and not here | Innkeeper asks each minute. **Ask Stripe now**. If it belongs to nobody, it is in a list under **Bills → Payments** |
 | A customer has no email from you | **Settings → Email** says whether the relay takes them |

@@ -15,7 +15,7 @@ People know whom they buy from by the address. So a firm needs a brand first, wi
 
 **Nobody at that brand may have a product yet.** Contracts do not go from one firm to another with a click: all three sides would have to agree, and Innkeeper cannot know whether they did. If somebody there has a product, an open order, a bill to pay or money with you, the page says who.
 
-From then on, the pages about what is sold have a choice of the firm at their top. All of them show one firm. The browser keeps which it was, and emails about the sales of a firm say so and lead to its pages.
+From then on, the pages about money say **Sales of** at their top right, and there you choose the firm. All of them show one. The browser keeps which it was, and emails about the sales of a firm say so and lead to its pages.
 
 ## What the new one needs
 

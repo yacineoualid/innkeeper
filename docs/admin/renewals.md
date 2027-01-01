@@ -9,9 +9,11 @@ Until you do, nothing is billed by itself. So first:
 1. Make sure that [a first bill by hand](bills.md#before-the-first-bill) looks right, with your tax adviser if you have one.
 2. **Say until when things are paid.** What customers got before you turned it on is in a list. For each, Innkeeper guesses the end of the period that goes on, counted from the day on which they got it. Correct the days, and save them. What you leave empty is not billed, and stays in the list.
 3. **Look at the next 30 days.** They show each bill that would come, on which day, for whom, for what and how much.
-4. **Turn them on.** The page says how many bills go out at once.
+4. **Turn automatic bills on…** The window says how many bills go out at once.
 
 From then on, what you give a customer is billed at once, with the fee at the beginning. If it is not to be, take the tick **Bill it now, and before each new period** away.
+
+The page then says how many bills are due within 30 days, and what they come to. **How it works here**, at its foot, has what you set up once, each in a sentence with its own **Change…** or switch: how many days before a period a bill comes, when customers are [reminded](#reminders), whether consumers can leave early, what comes back to whoever withdraws, and when a project is removed whose product has ended.
 
 ## What happens then
 
@@ -46,7 +48,7 @@ If the server was off for some time, all that was due since then comes with the 
 [A backup](recovery.md) does not know the bills that you sent after it was made. Innkeeper would send them again, under the same numbers. So a restore turns automatic billing off, and with it the [letters about late bills](late-bills.md), [removing projects](#removing-projects-whose-product-has-ended) and carrying out [withdrawals](shop.md#withdrawing). It also closes [the shop](shop.md), and customers can do nothing in the panel that takes a bill or a credit note. You can still write some by hand. The page says from when the backup is.
 
 1. Look up the last bill and the last credit note that you sent, such as in the outgoing mail or at a customer's.
-2. Enter the numbers after them in [the settings of bills](bills.md#numbers).
+2. Enter the numbers after them under [**How bills are made**](bills.md#numbers).
 3. Say until when those customers are billed, with **Billed until…**.
 4. Turn it on again. If Stripe is connected, Innkeeper has [asked it what was paid since](cards.md#after-a-restore) before it takes any money.
 5. Open the shop again, under **Orders and shop**.
@@ -149,7 +151,7 @@ The page does not say whether there is such a customer. From one network, ten ca
 
 ### Removing projects whose product has ended
 
-They are listed under **Bills → Renewals**, whether the customer ended the product, you did, or [nobody paid](late-bills.md#the-end). They stay until you remove them, or turn on **Remove them after some time**. It begins with 30 days after the end. For projects whose product has ended before, the days count from today.
+They are listed under **Bills → Renewals**, whether the customer ended the product, you did, or [nobody paid](late-bills.md#the-end). They stay until you remove them, or turn on **Remove them after some time** under **How it works here**. It begins with 30 days after the end. For projects whose product has ended before, the days count from today.
 
 1. **A week before**, the owners get an email with the day, and where they can download their data.
 2. **On the day**, Innkeeper makes a last backup, and removes the project once that worked. You can [bring it back](backups.md#removing-a-project) for 30 days.

@@ -2,14 +2,16 @@
 
 Most people who do not pay on time have forgotten it, or their card has expired. Innkeeper writes to them, tries a card again, suspends what was not paid for, and in the end ends it, once you turn that on. The page is **Bills → Not paid**. The design is in [ADR-0050](../adr/0050-when-somebody-does-not-pay.md).
 
+Each bill that is late shows **where it stands**: the letters that went out, the next one, the day on which what it is for stands still, and the day on which it ends. These are the days on which it happens, if nobody pays until then. If Innkeeper waits for something, the page says for what.
+
 You need the role owner or billing on the [staff](staff-and-roles.md) to change something here.
 
 ## Turn it on
 
 1. Enter first what was paid already: read [the bank's file](bills.md#payments), or write payments down by hand. The page lists all bills that Innkeeper takes for late.
-2. Say how many days after the due day the first letter goes out. It begins with 3.
+2. Choose **Turn letters on…**, and say how many days after the due day the first one goes out. It begins with 3.
 3. Say after how many days [something is suspended](#suspending-what-is-not-paid-for), and after how many more [it ends](#the-end). Or take these ticks away.
-4. Choose **Turn them on**. For bills that were late before, the days begin today.
+4. Choose **Turn them on**. For bills that were late before, the days begin today. Later, all of this is behind **How letters go out**.
 
 It needs an [email relay](setup-and-settings.md#email-relay), and an address: that in the customer's billing details, or that of their owners. If nobody can be written to, you get an email, and the page says so.
 
@@ -77,9 +79,11 @@ After the end, the project is [removed](renewals.md#removing-projects-whose-prod
 
 ## For one bill or one customer
 
-- **Write now** sends the next letter today. Each customer gets one a day about a bill at most.
+These are in the list, and on the page of the bill.
+
+- **Write to them now** sends the next letter today. Each customer gets one a day about a bill at most.
 - **Give more time…** stops the letters until a day that you choose. If it is not paid by then, they begin anew.
-- **Leave this customer out…** stops them for good, such as for somebody who pays once a year as agreed. Say why, so that your colleagues know.
+- **Leave them out…** stops them for good, such as for somebody who pays once a year as agreed. Say why, so that your colleagues know.
 
 ## When a card is tried again
 

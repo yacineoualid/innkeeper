@@ -4,6 +4,20 @@ What your customers owe you, what they paid, and the papers for both. Bills are 
 
 You write a bill yourself, as below, or have them come by themselves before each new period: see [Renewals](renewals.md).
 
+## The list
+
+**Bills** says first what is owed, and how much of it is late. Two currencies are never added up. Then comes each bill in a line: whose it is, for what, from when, how it stands, and how much. Beside *Open*, *Late* and *Drafts* stands how many there are. **Find a bill** looks for a number, or for the name of a customer.
+
+If several [firms](several-firms.md) sell here, **Sales of** at the top right says whose bills these are. It holds for all pages about money, until you choose another one.
+
+## One bill
+
+It opens as the paper that it is, as the customer gets it, and stays white in the dark. Beside it stands:
+
+- **What happens with it**: when it was sent and to whom, by when it is to be paid, and all that comes if nobody does, each on its day. For one that is late, these are the [letters](late-bills.md), the day on which its project stands still, and the end of the contract. Who calls and asks *when will it be switched off?* gets a day.
+- **Payments**: what was paid of it, the link with which it can be paid, and what was tried with a card.
+- What you rarely need: to send it again, its data for programs, to take it back, and to give it up.
+
 ## Before the first bill
 
 **Look whether Innkeeper's bills are enough in your country.** The page says what it knows. They can be used in Germany, Austria, the Netherlands, Ireland, the north of Europe, the UK, Switzerland and the USA. In these countries they are not enough, or not for all customers:
@@ -28,15 +42,15 @@ You also need:
 
 ## Numbers
 
-**How bills are made**, on the same page, says what stands before the number, which one comes next, and how many days customers have to pay. Numbers follow each other without a gap. With `{year}` in the words before them, they begin at one again each year: `INV-{year}-` makes `INV-2027-0001`.
+**How bills are made**, at the top of the list, says what stands before the number, which one comes next, and how many days customers have to pay. Numbers follow each other without a gap. With `{year}` in the words before them, they begin at one again each year: `INV-{year}-` makes `INV-2027-0001`.
 
 If you come from another program, go on where that one stopped, or begin with other words. A number that was given cannot come again. Credit notes have numbers of their own.
 
-The same card has the **language** of bills for customers who chose none, and the **time zone**, which decides on the day of a bill. Empty is that of your country.
+The same window has the **language** of bills for customers who chose none, and the **time zone**, which decides on the day of a bill. Empty is that of your country.
 
 ## Write a bill
 
-On the customer's page, **Bills → All, and a new one**, then **New bill…**:
+**Write a bill** in the list asks whose it is, and leads to that customer. On their page, it is **Bills → All, and a new one**, then **New bill…**:
 
 1. **Add what they have** puts a product on it, at the price that this customer pays. Or write a line yourself.
 2. Say for which days a line is, if it is for some time. Tax offices want to know.
@@ -53,7 +67,7 @@ Each bill and each credit note is a PDF, made once and kept as it is. What it lo
 
 **Languages** are English and German. Customers choose theirs in their billing details.
 
-**By email** it goes to the address in the customer's billing details, or to their owners. The bill's page says when it went, or what was wrong. **Send it again** does just that. This needs [an email relay](setup-and-settings.md#email-relay) in the settings. Answers go to the email address of the seller.
+**By email** it goes to the address in the customer's billing details, or to their owners. The bill's page says when it went, or what was wrong. **Send it again** shows all emails with it, and sends one more. This needs [an email relay](setup-and-settings.md#email-relay) in the settings. Answers go to the email address of the seller.
 
 **Copies** can go to five more addresses, such as a bookkeeper's: they are in the billing details, too. Whoever gets copies gets the bills, and no letters about what is [late](late-bills.md). They cannot sign in.
 
@@ -79,11 +93,13 @@ Under **Bills → Payments**, so that nobody has to type payments in:
 
 1. **Download the statement** of your account from your bank. The format CAMT.053 says the most. It is XML, or an archive (ZIP) of such files. A table (CSV) is fine, too. Stay with one of the two: Innkeeper cannot tell that a payment in one is the same as in the other.
 2. **Load a file…** Of a table, Innkeeper asks what the columns are, and knows it the next time. A file has up to 3 MB, and an archive up to 16 MB in it.
-3. **Look at the list.** What has a tick is clear:
+3. **Look at these** comes first: what is not clear, each with what it may be. Choose **Yes, that one**, or **Another bill…**. Take money off the list that is **No customer's…**, such as from the tax office. Innkeeper forgets who sent it.
+4. **These are clear** comes below, with a tick at each:
    - the transfer has the reference or the number of a bill, or
    - the amount is that of an open bill, and the name is the customer's, or the account paid for them before.
-4. **Choose** whose the others are. Take money off the list that is **no customer's**, such as from the tax office. Innkeeper forgets who sent it.
-5. **Book** them.
+5. **Book** them, all with one click. What you have said yes to is among them.
+
+On the same page is what came [through Stripe](cards.md#your-money-at-stripe), and what of it somebody has to look at.
 
 The same payment is there once, also if it is in two files. What you paid yourself is counted, and not kept. A payment that you booked for the wrong customer goes back on the list: take it back on that customer's page, with the tick **It was somebody else's**.
 
