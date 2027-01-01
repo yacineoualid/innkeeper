@@ -26,43 +26,59 @@ Beside that, the page says whether others have the same trouble, as far as your 
 
 ## Answering
 
-**Tickets** in the console has the list. The number next to it says how many wait for you.
+**Tickets** in the console has the list, the conversation and who asks beside each other. The number next to it says how many wait for you. The first one that waits is open at once. On a phone, each is a page of its own.
 
 | | |
 |---|---|
 | **What comes first** | Customers whose site is down at this moment. Innkeeper sees that by itself, so nobody has to say how urgent it is. Then whoever has waited longest. You can put a ticket on top, too |
 | **Yours** | Those that you look after. Whoever answers first does, until you give the ticket to somebody else |
-| **Find** | A number, a customer's name, or words from the texts |
+| **Find** | A number, a customer's name, or words from the texts. It looks through all tickets, and not only through those that wait |
 
-On the page of a ticket:
+What waits is lit, with for how long. Below the list are **All**, **Closed**, and what was [set aside](#what-is-in-no-ticket).
+
+In a ticket:
 
 - **Your answer** goes to whoever asked, by email and in their panel. What you have begun is kept, and the others of your staff see that you have.
 - **If somebody writes while you do**, the page says so, and you read it before you send. Nobody answers past anybody else.
-- **Write a note…** is for you and your staff. It has a colour of its own, and no email has it.
+- **Only for the staff**, above the field, makes it a note for you and your staff. It looks different, and no email has it.
+- **After an answer, the next one that waits opens**, if nobody else looks after it. *Back to it* leads to the one that you have answered.
 - **Send, and close it** says in the email that you think that it is done, and how it goes on if it is not.
 
 **Something secret** that came with a message is sealed. You read it with a click, and the [audit log](staff-and-roles.md) says who did. It is erased as soon as the ticket is closed, however that happens. So ask for no passwords in the text, where they would stay for years.
 
 Addresses in what a customer writes cannot be clicked. Copy them if you have to, and look twice: whoever writes to you may want you to open something.
 
-**Write to a customer…** begins a ticket yourself, such as after a call. Their owners get it.
+**Take it** says that you look after it. The dots beside it have what you need rarely: giving it to somebody else, what it is about, putting it on top, closing it without a word, and deleting it.
 
-### What stands beside a ticket
+**Write to a customer** begins a ticket yourself, such as after a call. Their owners get it.
 
-So that nobody has to ask what you know already, the page shows
+### What Innkeeper found
 
-- since when they are a customer, and their other tickets;
-- **what went wrong in the last day**, and what is wrong still: sites that do not work, their server, limits, mail that was stopped, backups, and scheduled jobs. For the jobs, Innkeeper asks their server. If that does not answer, the page says so;
+Above your answer stands what is wrong with what they have: sites that do not work, their server, limits, mail that was stopped, backups, and scheduled jobs. For the jobs, Innkeeper asks their server. If that does not answer, the page says so. Below it is what went wrong in the last day, and is over.
+
+**If one of their sites does not work, it can be put right from there.** The page says what was done shortly before, such as an update. **Put last night's version back…** takes the last copy from before the trouble, and not simply the newest one. A window says first what is lost by it: what came in since then, such as orders and comments, is gone from the site. **So ask them first, if somebody may have ordered since.** How it is now is kept for a week, so you can come back from there.
+
+- It goes on by itself, and the ticket says how far it is. Once the site answers again, it says so, too.
+- The ticket gets a note, for the others of your staff. The customer gets no email about it: that is up to your answer. They read under [What happened lately](first-pages.md) that you did it.
+- Owners and system administrators can do that. The role *Support* sees what is wrong, and the way to the site.
+
+### Who asks
+
+So that nobody has to ask what you know already, there stand beside the conversation
+
+- who they are, and since when they are a customer;
 - their projects with their plan, and why one is suspended;
-- their domains, and bills that are late. Only those who may see bills see the sums, too.
+- their domains, and bills that are late. Only those who may see bills see the sums, too;
+- [your note](customers.md#a-note-for-all-of-you) about them;
+- what they asked before.
 
 If nobody knows yet whose a ticket is, there are only the other tickets from the same address.
 
-**See their panel** shows it as they see it, with the ticket as the reason. It is the [same look](customers.md#see-what-a-customer-sees) as from the customer's page: you can change nothing, it ends after an hour, and they can read that you were there. *Back to the console* leads to the ticket.
+**See what they see** shows their panel as they see it, with the ticket as the reason. It is the [same look](customers.md#see-what-a-customer-sees) as from the customer's page: you can change nothing, it ends after an hour, and they can read that you were there. *Back to the console* leads to the ticket.
 
 ### Answers that you write often
 
-**Saved answers** are below the list of tickets. Each has a name and a language, and can have these words in it:
+**How it works here**, above the list, has your **saved answers**. Each has a name and a language, and can have these words in it:
 
 | In the answer | What the customer reads |
 |---|---|
@@ -71,15 +87,15 @@ If nobody knows yet whose a ticket is, there are only the other tickets from the
 | `{number}` | The ticket's number |
 | `{project}` | The project that the ticket is about |
 
-On the page of a ticket, **Put in a saved answer** adds one to what you write, and you change there what does not fit. Those in the customer's language come first. If something is not known, such as the project of a question about a bill, the word stays, and the page says so.
+In a ticket, **A saved answer**, under the field, adds one to what you write, and you change there what does not fit. Those in the customer's language come first. If something is not known, such as the project of a question about a bill, the word stays, and the page says so.
 
-**Put in a link to a help page** adds the title and the address of one of your [help pages](help-pages.md). The other way round, **Make it a help page…** under an answer of yours begins a new page with it, as others may need it, too. What the customer wrote is not in it. Take out names, and what is true for this customer only.
+**A help page** adds the title and the address of one of your [help pages](help-pages.md). The other way round, **Make it a help page…** under an answer of yours begins a new page with it, as others may need it, too. What the customer wrote is not in it. Take out names, and what is true for this customer only.
 
 ### Several tickets at once
 
-**Answer several…** gives the same answer in up to a hundred tickets, such as after a server was away. Tick them in the list. Each customer gets the answer as their own, and hears nothing of the others. If somebody has written in one of them since you ticked it, that one gets no answer: yours waits there as your draft, and you read first what is new. If a word such as `{project}` cannot be put in for one of them, nobody gets anything, and the page says which one it is.
+**Several at once** gives the same answer in up to a hundred tickets, such as after a server was away. Tick them in the list. Each customer gets the answer as their own, and hears nothing of the others. If somebody has written in one of them since you ticked it, that one gets no answer: yours waits there as your draft, and you read first what is new. If a word such as `{project}` cannot be put in for one of them, nobody gets anything, and the page says which one it is.
 
-**Put it into another one…** joins two tickets of the same customer, or two that the same address wrote. All that was written is in one of them then, in the order in which it was written. The old number, its links, and answers to its emails lead there. Whoever takes part in one of the two reads both, so look first whether that is all right. It cannot be undone.
+**Put it into another one…**, behind the dots, joins two tickets of the same customer, or two that the same address wrote. All that was written is in one of them then, in the order in which it was written. The old number, its links, and answers to its emails lead there. Whoever takes part in one of the two reads both, so look first whether that is all right. It cannot be undone.
 
 ## With a language model
 
@@ -98,7 +114,7 @@ With a model on a machine of your own, nothing leaves your network. If you choos
 
 ### Drafts
 
-**Draft an answer** stands under the field for your answer. If you have written something there, such as *no, but kindly*, it says **Make an answer of this**. The draft comes into the field. You read it, change it, and send it. **Put back what I had written** undoes it.
+**Draft it for me** stands under the field for your answer. If you have written something there, such as *no, but kindly*, it says **Make an answer of this**. The draft comes into the field. You read it, change it, and send it. **Put back what I had written** undoes it.
 
 Beside it stand
 
@@ -125,7 +141,7 @@ Passwords and keys are taken out, and names, email and IP addresses of those who
 
 ## By email
 
-Many write an email before they look for a page. **Tickets**, **Emails to your support**, connects a mailbox. Innkeeper looks into it once a minute, and makes a ticket of each email. Your answers go out through your [relay](setup-and-settings.md#email-relay), and what people answer arrives in the same ticket. Somebody can do all of it by email, and never sign in.
+Many write an email before they look for a page. **Tickets → How it works here → Emails to your support** connects a mailbox. Innkeeper looks into it once a minute, and makes a ticket of each email. Your answers go out through your [relay](setup-and-settings.md#email-relay), and what people answer arrives in the same ticket. Somebody can do all of it by email, and never sign in.
 
 The address stands at the foot of your [shop](shop.md) and on your customers' page **Help**.
 
@@ -158,7 +174,7 @@ You can connect several, each for one of the three subjects. If one cannot be re
 
 For a ticket of nobody's, **Whose is it?** asks you. **Make sure first**, such as with a call to a number that you know: whoever wants to get into somebody's account writes with that person's address. Give nobody a password or a new address because of an email, however urgent it is.
 
-Answers go to whoever wrote, and to nobody who stands in *Cc*. **Answer to somebody else, too…** adds an address.
+Answers go to whoever wrote, and to nobody who stands in *Cc*. **Answer to somebody else, too…**, behind the dots, adds an address.
 
 ### What Innkeeper makes of an email
 
@@ -169,7 +185,7 @@ Answers go to whoever wrote, and to nobody who stands in *Cc*. **Answer to someb
 
 ### What is in no ticket
 
-**Set aside**, next to the list, has:
+**Set aside**, below the list, has:
 
 - what the mailbox's server takes for **spam**;
 - what is more than 20 emails an hour from one address, or more than 100 new questions an hour of strangers together;
@@ -196,7 +212,7 @@ Files are in Innkeeper's database, and so in [its backups](backups.md). **Settin
 ## By itself
 
 - A ticket that waits for a customer for 14 days is closed. If they answer within a month, it goes on. After that, a new one begins, which knows the old one.
-- Closed tickets are deleted after two years. **Settings of the support**, below the list, changes that to between one and ten years. People write there about themselves, so keep them for no longer than you need them.
+- Closed tickets are deleted after two years. **Settings of the support**, under **How it works here**, changes that to between one and ten years. People write there about themselves, so keep them for no longer than you need them.
 
 There you also turn it off for your customers. What they have asked before stays there for them.
 
@@ -206,6 +222,6 @@ Owners, system administrators, and the roles *Billing* and *Support* read and an
 
 Each of your staff chooses under **Your account** which emails they get: new tickets, by what they are about, and what is new in their own. That needs a [relay for emails](setup-and-settings.md).
 
-**Delete it…** removes a ticket for you and for the customer, at once, with the emails that belong to it. In the mailbox, they stay until their 30 days are over. The [audit log](staff-and-roles.md) keeps its number, and nothing that was written.
+**Delete it…**, behind the dots, removes a ticket for you and for the customer, at once, with the emails that belong to it. In the mailbox, they stay until their 30 days are over. The [audit log](staff-and-roles.md) keeps its number, and nothing that was written.
 
 Customers find their tickets in the download of what is kept about them, without your notes. If a customer is removed, so are their tickets.

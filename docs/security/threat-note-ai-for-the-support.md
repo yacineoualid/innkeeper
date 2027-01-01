@@ -8,7 +8,7 @@ A ticket is written by a stranger, and a model does what texts tell it. So we co
 
 | Threat | Mitigation | Test |
 |---|---|---|
-| It has the model tell what others have: their projects, sites, tickets | Each look is a call as in *See their panel*: without the staff's rights, with those of somebody who only reads at this customer's. The control plane checks that for each one | `TestDraftSeesNoMore`, with a model that asks for all of it against the whole control plane; `TestLook`; browser test |
+| It has the model tell what others have: their projects, sites, tickets | Each look is a call as in *See what they see*: without the staff's rights, with those of somebody who only reads at this customer's. The control plane checks that for each one | `TestDraftSeesNoMore`, with a model that asks for all of it against the whole control plane; `TestLook`; browser test |
 | It has the model tell what the staff know: notes, servers, the audit log | Notes and hidden emails do not go along. Methods for the staff are no tools at the desk, and would be refused | `TestDraft`, `TestLooks`, `TestDraftSeesNoMore` |
 | A guest of one project learns of the customer's others | If somebody among those who get the answer is only let into one project, the look is one at that project alone | `TestEyes`, `TestLook` (each method, with a narrow look), `TestDraftSeesNoMore` |
 | Somebody writes as a customer, without proof | A ticket that is nobody's has no look at all. The model has the public help pages and the status page. Once the staff say whose it is, that counts | `TestDraftForWhom` |
