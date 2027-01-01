@@ -225,7 +225,10 @@ export function FindOrDo({
   const there = foundEntries(found, {
     host,
     guards: staff && can(me, Permission.NodesManage),
-  });
+  }).map((e) => ({
+    ...e,
+    old: !current && fitOf(words, e.label, e.words) === undefined,
+  }));
   const groups: [string, Entry[]][] = (() => {
     if (into && words.length === 0) {
       // What there is by its name comes before how many of the others there are.
