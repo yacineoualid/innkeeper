@@ -40,12 +40,12 @@ import {
   SubscriptionService,
   type TakeBackPaymentRequest,
 } from "@innkeeper/api";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { expectAccessible, renderWithApi, signedIn } from "../test-utils.tsx";
 import { BillsPage } from "./BillsPage.tsx";
-import { CustomerAccount } from "./CustomerAccount.tsx";
+import { BalanceText, CustomerAccount } from "./CustomerAccount.tsx";
 import { DraftForm } from "./DraftForm.tsx";
 import { InvoicePage } from "./InvoicePage.tsx";
 import { OwnBill } from "./own/OwnBill.tsx";
@@ -511,6 +511,14 @@ describe("DraftForm", () => {
 });
 
 describe("CustomerAccount", () => {
+  it("says that nothing is owed where nothing was billed yet", () => {
+    const { rerender } = render(<BalanceText balances={[]} />);
+    const text = "nothing. There was no bill and no payment yet.";
+    expect(screen.getByText(`They owe ${text}`)).toBeVisible();
+    rerender(<BalanceText balances={[]} own />);
+    expect(screen.getByText(`You owe ${text}`)).toBeVisible();
+  });
+
   it("takes a payment only once it knows what is owed, and in which currency", async () => {
     let come = () => {};
     const balance = new Promise<void>((resolve) => {
