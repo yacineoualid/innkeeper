@@ -34,7 +34,7 @@ If you look after a project, its parts stand above the page: Overview, Sites, Do
 
 ## For your customers
 
-Customers have the menu of their project: **Home**, **Sites**, **Email**, **Domains**, **Apps and databases**, **Files and access**, **Backups** and **Security**. Below it, under *Your account*, are their products and bills, their people, their programs, and help. The domains that they registered here are under **Domains** of the project, with all others.
+Customers have the menu of their project: **Home**, **Sites**, **Email**, **Domains**, **Apps and databases**, **Files**, **Backups** and **Security**. Below it, under *Your account*, are their products and bills, their people, their programs, and help. The domains that they registered here are under **Domains** of the project, with all others.
 
 **Home** has their sites, and begins with what needs them: [what a customer sees first](first-pages.md).
 
@@ -48,4 +48,4 @@ Whoever has one project comes straight to it, and does not have to know that the
 
 ## If a guide or an email names an older place
 
-All addresses are the same as before, so links and bookmarks still work. *Sales* is no entry any more. What was in it is under *Money*, and *From WHMCS* is under **Moves**. *Registered domains*, which customers had under *Your account*, are under **Domains** in their project: an old link to one of them leads to its page there.
+All addresses are the same as before, so links and bookmarks still work. *Sales* is no entry any more. What was in it is under *Money*, and *From WHMCS* is under **Moves**. *Registered domains*, which customers had under *Your account*, are under **Domains** in their project: an old link to one of them leads to its page there. *Files and access* is **Files**. The terminal, SSH keys and FTP are on its second tab, **Other ways in**.

@@ -20,7 +20,7 @@ The link works once, for 7 days. Whoever opens it makes a passkey, or signs in w
 
 On the customer's page, make a **new project** with one of your [plans](plans.md), or choose one that is there already and **give it** to the customer. **Move** gives a project to another customer, or back to you.
 
-When a project moves, whoever could touch it before cannot any longer, its guests included. SSH keys stay, as programs may use them: look at them in the project, under **Files and access**.
+When a project moves, whoever could touch it before cannot any longer, its guests included. SSH keys stay, as programs may use them: look at them in the project, under **Files → Other ways in**.
 
 Only the staff change a project's plan and limits. Without a plan, a project has no limit on sites, domains, databases, containers and SSH.
 

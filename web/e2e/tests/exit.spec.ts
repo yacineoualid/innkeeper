@@ -4,7 +4,17 @@ import { execSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import { firstAdministrator, wizard } from "../lib/newcomer.ts";
-import { addSite, card, entry, newSite, openSection, paste, siteIsUp } from "../lib/panel.ts";
+import {
+  addSite,
+  allBackups,
+  allFiles,
+  card,
+  entry,
+  newSite,
+  openSection,
+  paste,
+  siteIsUp,
+} from "../lib/panel.ts";
 import { addVirtualAuthenticator } from "../lib/passkey.ts";
 import { settings } from "../lib/settings.ts";
 
@@ -347,17 +357,12 @@ async function visit(page: Page, name: string, words: RegExp) {
 
 /** Makes a folder in the file manager and uploads the app's one file into it. */
 async function uploadNodeApp(page: Page) {
-  await openSection(page, "Files and access");
-  const files = card(page, "Files");
-  await files.getByRole("button", { name: "Browse files" }).click();
-  await expect(files.getByRole("table", { name: "Files in the home" })).toBeVisible({
-    timeout: 60_000,
-  });
+  const files = await allFiles(page);
   await files.getByRole("button", { name: "New folder" }).click();
   await page.getByRole("dialog").getByLabel("Name").fill("hello");
   await page.getByRole("dialog").getByRole("button", { name: "Create folder" }).click();
   await files.getByRole("button", { name: "hello, folder" }).click();
-  await expect(files.getByText("This folder is empty.")).toBeVisible();
+  await expect(files.getByText("There is nothing in this folder yet.")).toBeVisible();
   await files.getByLabel("Files to upload").setInputFiles({
     name: "server.js",
     mimeType: "text/javascript",
@@ -422,9 +427,8 @@ async function appSite(page: Page, name: string, app: RegExp) {
 /** The nightly backup is on; one by hand shows that it will work. */
 async function backUp(page: Page) {
   await openSection(page, "Backups");
-  const backups = card(page, "Backups");
-  await expect(backups.getByRole("switch", { name: "Back up every night" })).toBeChecked();
-  await backups.getByRole("button", { name: "Back up now" }).click();
-  const first = backups.getByRole("list", { name: "Backups" }).getByRole("listitem").first();
+  await expect(page.getByRole("switch", { name: "Back up every night" })).toBeChecked();
+  await page.getByRole("button", { name: "Back up now" }).click();
+  const first = (await allBackups(page)).first();
   await expect(first.getByText("Done", { exact: true })).toBeVisible({ timeout: 10 * 60_000 });
 }

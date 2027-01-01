@@ -3,7 +3,7 @@
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
 import { type SshKey, SshKeyService } from "@innkeeper/api";
-import { Badge, Button, Card, Field, Notice, TextArea } from "@innkeeper/ui";
+import { Aside, Badge, Button, Card, Field, Notice, TextArea } from "@innkeeper/ui";
 import { type FormEvent, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
@@ -19,20 +19,19 @@ export function SshKeys({ projectId, canManage }: { projectId: string; canManage
   const { data, error, isPending, refetch } = useQuery(SshKeyService.method.listSshKeys, {
     projectId,
   });
+  const [adding, setAdding] = useState(false);
   const conn = data?.connection;
   const keys = data?.keys ?? [];
   return (
-    <Card title="SSH and SFTP">
+    <Card
+      title="With a key (SSH and SFTP)"
+      description="Keys take the place of passwords. They open all files of the project, and the command line."
+    >
       <div className="flex flex-col gap-4">
         {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
         {isPending && <p className="text-fg-muted">Loading…</p>}
         {conn && (
           <div className="flex flex-col gap-2 text-sm">
-            <p>
-              Sign in as the project's user, <span className="font-mono">{conn.user}</span>, with
-              one of the keys below: for a shell, or for SFTP in a client such as FileZilla. Shells
-              and SFTP run in the project's sandbox, which sees its own files only.
-            </p>
             {conn.host ? (
               <>
                 <CopyField
@@ -45,10 +44,13 @@ export function SshKeys({ projectId, canManage }: { projectId: string; canManage
                   key. There are no passwords.
                 </p>
                 {conn.hostKeys.length > 0 && (
-                  <div className="text-xs text-fg-muted">
-                    <p>
-                      The first time you connect, check that the server shows one of these
-                      fingerprints:
+                  <details className="text-xs text-fg-muted">
+                    <summary className="cursor-pointer underline underline-offset-4">
+                      The first time you connect
+                    </summary>
+                    <p className="pt-2">
+                      Check that the server shows one of these fingerprints. Then nobody stands
+                      between you and it:
                     </p>
                     <ul aria-label="Server's host keys" className="mt-1 flex flex-col gap-0.5">
                       {conn.hostKeys.map((k) => (
@@ -57,7 +59,7 @@ export function SshKeys({ projectId, canManage }: { projectId: string; canManage
                         </li>
                       ))}
                     </ul>
-                  </div>
+                  </details>
                 )}
               </>
             ) : (
@@ -81,8 +83,29 @@ export function SshKeys({ projectId, canManage }: { projectId: string; canManage
             ))}
           </ul>
         )}
-        {canManage && data && <NewKey projectId={projectId} onAdded={refetch} />}
+        {canManage && data && (
+          <div>
+            <Button onClick={() => setAdding(true)}>Add a key</Button>
+          </div>
+        )}
       </div>
+      {adding && (
+        <Aside
+          open
+          title="Add a key"
+          description="The public half of it. The private one never leaves the computer that it is on."
+          onClose={() => setAdding(false)}
+        >
+          <NewKey
+            projectId={projectId}
+            onAdded={async () => {
+              await refetch();
+              setAdding(false);
+            }}
+            onClose={() => setAdding(false)}
+          />
+        </Aside>
+      )}
     </Card>
   );
 }
@@ -117,7 +140,7 @@ function KeyItem({
     <li className="flex flex-col gap-2 py-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <h4 className="font-medium break-all">{k.name}</h4>
+          <h3 className="font-medium break-all">{k.name}</h3>
           <Badge tone="neutral">{sshKeyTypeLabel(k.type)}</Badge>
         </div>
         {canManage &&
@@ -152,7 +175,15 @@ function KeyItem({
   );
 }
 
-function NewKey({ projectId, onAdded }: { projectId: string; onAdded: () => Promise<unknown> }) {
+function NewKey({
+  projectId,
+  onAdded,
+  onClose,
+}: {
+  projectId: string;
+  onAdded: () => Promise<unknown>;
+  onClose: () => void;
+}) {
   const transport = useTransport();
   const stepUp = useStepUp();
   const [name, setName] = useState("");
@@ -194,9 +225,8 @@ function NewKey({ projectId, onAdded }: { projectId: string; onAdded: () => Prom
       aria-label="New SSH key"
       onSubmit={(e) => void add(e)}
       noValidate
-      className="flex flex-col gap-3 border-t border-line pt-4"
+      className="flex flex-col gap-3"
     >
-      <h3 className="font-medium">Add a key</h3>
       <Field
         label="Name"
         value={name}
@@ -219,9 +249,12 @@ function NewKey({ projectId, onAdded }: { projectId: string; onAdded: () => Prom
         className="font-mono text-xs"
       />
       {error && <Notice tone="danger">{error}</Notice>}
-      <div>
+      <div className="flex flex-wrap gap-2">
         <Button type="submit" variant="primary" busy={busy}>
           Add key
+        </Button>
+        <Button disabled={busy} onClick={onClose}>
+          Cancel
         </Button>
       </div>
     </form>

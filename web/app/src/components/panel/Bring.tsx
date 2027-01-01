@@ -266,7 +266,7 @@ function UploadCard({
           <li>
             Is your old host without cPanel? Upload your files under{" "}
             <SectionLink projectId={project.id} section="files">
-              Files and access
+              Files
             </SectionLink>
             , make a database under{" "}
             <SectionLink projectId={project.id} section="databases">

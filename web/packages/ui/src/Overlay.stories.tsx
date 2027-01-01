@@ -117,7 +117,7 @@ export const OpenSheet: Story = {
     return (
       <Sheet title="More" open={open} onOpenChange={setOpen} trigger={<Button>More</Button>}>
         <ul className="px-3 pb-2">
-          {["Domains", "Files and access", "Backups", "Security"].map((name) => (
+          {["Domains", "Files", "Backups", "Security"].map((name) => (
             <li key={name} className="py-2.5 text-sm font-medium">
               {name}
             </li>

@@ -24,6 +24,8 @@ import {
   addDatabase,
   addMailbox,
   addSite,
+  allBackups,
+  allFiles,
   closeSide,
   entry as entryOf,
   find,
@@ -38,6 +40,7 @@ import {
   openMailOf,
   openPlan,
   openSite,
+  otherWays,
   recordsOf,
   removeSite,
   type Section,
@@ -408,11 +411,6 @@ function databaseItem(name: string): Locator {
     .getByRole("list", { name: "Databases" })
     .getByRole("listitem")
     .filter({ has: page.getByRole("heading", { name, exact: true }) });
-}
-
-/** The project page's card with the file manager or its editor. */
-function filesCard(): Locator {
-  return card("Files");
 }
 
 /** Chooses an option of a segmented control by its label: the radio itself is hidden under it. */
@@ -1090,7 +1088,9 @@ test("signs in over SSH and SFTP with a key added in the panel, in the cage", as
   // The server makes the key pair: its private half never leaves it.
   const publicKey = systemCheck("ssh-key", account, uid).trim();
   expect(publicKey).toMatch(/^ssh-ed25519 \S+/);
-  await openProject("Files and access");
+  await openProject("Files");
+  await otherWays(page);
+  await page.getByRole("button", { name: "Add a key" }).click();
   const form = page.getByRole("form", { name: "New SSH key" });
   await form.getByLabel("Name").fill("server checks");
   await form.getByLabel("Public key").fill(publicKey);
@@ -1107,6 +1107,7 @@ test("signs in over SSH and SFTP with a key added in the panel, in the cage", as
   await expect(page.getByRole("textbox", { name: "SSH command" })).toHaveValue(
     new RegExp(`^ssh (-p \\d+ )?${account}@\\S+$`),
   );
+  await page.getByText("The first time you connect").click();
   await expect(page.getByRole("list", { name: "Server's host keys" })).toContainText("SHA256:");
   // The server applies the key within moments.
   await expect(() => systemCheck("ssh", account, uid, victim.account)).toPass({
@@ -1116,8 +1117,9 @@ test("signs in over SSH and SFTP with a key added in the panel, in the cage", as
 
 test("opens a terminal in the panel, in the project's cage", async () => {
   test.setTimeout(3 * 60_000);
-  await openProject("Files and access");
-  await page.getByRole("button", { name: "Open terminal" }).click();
+  await openProject("Files");
+  await otherWays(page);
+  await page.getByRole("button", { name: "Open the command line" }).click();
   await expect(page.getByText(/^Connected\./)).toBeVisible({ timeout: 60_000 });
   const term = page.getByRole("region", { name: "Terminal" });
   const rows = term.locator(".xterm-rows");
@@ -1129,18 +1131,14 @@ test("opens a terminal in the panel, in the project's cage", async () => {
   await expect(rows).toContainText(account);
   if (phpSite.state === "Ready") await expect(rows).not.toContainText(victim.account);
   await page.getByRole("button", { name: "Close terminal" }).click();
-  await expect(page.getByRole("button", { name: "Open terminal" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Open the command line" })).toBeVisible();
 });
 
 test("edits a site's file in the panel, as the project's user", async () => {
   test.setTimeout(3 * 60_000);
   // Still in the same section. The file manager starts sftp-server as the
   // account, in its cage (ADR-0024, decision 6).
-  const files = filesCard();
-  await files.getByRole("button", { name: "Browse files" }).click();
-  await expect(files.getByRole("table", { name: "Files in the home" })).toBeVisible({
-    timeout: 60_000,
-  });
+  const files = await allFiles(page);
   await files.getByRole("button", { name: site.name, exact: true }).click();
   await expect(
     files.getByRole("table", { name: `Files in sites/${site.name}/public` }),
@@ -1151,18 +1149,21 @@ test("edits a site's file in the panel, as the project's user", async () => {
   await create.getByLabel("Name").fill(panelFile.name);
   await create.getByRole("button", { name: "Create file" }).click();
   // CodeMirror's text area, typed into as a person would.
-  await files.getByRole("textbox", { name: `Contents of ${panelFile.name}` }).click();
+  await page.getByRole("textbox", { name: `Contents of ${panelFile.name}` }).click();
   await page.keyboard.type(panelFile.text);
-  await files.getByRole("button", { name: "Save" }).click();
-  await expect(files.getByRole("status")).toHaveText("Saved", { timeout: 30_000 });
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible({ timeout: 30_000 });
   const served = canCheckSystem && siteState === "Ready";
   if (served) {
     systemCheck("file", account, uid, site.name, site.domain, panelFile.name, panelFile.text);
   }
 
-  await files.getByRole("button", { name: "Close" }).click();
-  await files.getByRole("button", { name: `Actions for ${panelFile.name}` }).click();
-  await page.getByRole("menuitem", { name: "Delete" }).click();
+  await page.getByRole("button", { name: "Close" }).click();
+  // It shows at the side, with its beginning.
+  const made = files.getByRole("region", { name: panelFile.name });
+  await expect(made.locator("pre")).toContainText(panelFile.text.trim().slice(0, 12));
+  await expectAccessible(page, "a file at the side of its folder");
+  await made.getByRole("button", { name: /^Delete/ }).click();
   await page
     .getByRole("dialog", { name: `Delete ${panelFile.name}?` })
     .getByRole("button", { name: "Delete file" })
@@ -1174,7 +1175,7 @@ test("edits a site's file in the panel, as the project's user", async () => {
 test("uploads and downloads a site's file in the panel", async () => {
   test.setTimeout(3 * 60_000);
   // Still in the site's folder in the file manager.
-  const files = filesCard();
+  const files = page.getByRole("region", { name: "File manager" });
   await expect(
     files.getByRole("table", { name: `Files in sites/${site.name}/public` }),
   ).toBeVisible();
@@ -1194,10 +1195,11 @@ test("uploads and downloads a site's file in the panel", async () => {
   // An HTML file comes as a download, never as a page on the panel's
   // origin.
   const at = page.url();
-  await files.getByRole("button", { name: `Actions for ${uploaded.name}` }).click();
+  await files.getByRole("button", { name: `${uploaded.name}, file` }).click();
+  const one = files.getByRole("region", { name: uploaded.name });
   const [download] = await Promise.all([
     page.waitForEvent("download"),
-    page.getByRole("menuitem", { name: "Download" }).click(),
+    one.getByRole("button", { name: "Download" }).click(),
   ]);
   expect(download.suggestedFilename()).toBe(uploaded.name);
   const stream = await download.createReadStream();
@@ -1206,8 +1208,27 @@ test("uploads and downloads a site's file in the panel", async () => {
   expect(Buffer.concat(chunks).toString()).toBe(uploaded.text);
   expect(page.url()).toBe(at);
 
-  await files.getByRole("button", { name: `Actions for ${uploaded.name}` }).click();
-  await page.getByRole("menuitem", { name: "Delete" }).click();
+  // It is found from anywhere, and the folder comes as a ZIP file.
+  await files.getByRole("navigation", { name: "Folder" }).getByRole("button").first().click();
+  await files.getByRole("searchbox").fill(uploaded.name.slice(0, -1));
+  const found = files.getByRole("list", { name: "Found files" });
+  await found.getByRole("button", { name: uploaded.name }).click({ timeout: 60_000 });
+  await expect(one).toBeVisible();
+  const [folder] = await Promise.all([
+    page.waitForEvent("download"),
+    (async () => {
+      await files
+        .getByRole("navigation", { name: "Folder" })
+        .getByRole("button", { name: site.name, exact: true })
+        .click();
+      await files.getByRole("button", { name: "Download it (ZIP)" }).click();
+    })(),
+  ]);
+  expect(folder.suggestedFilename()).toMatch(/\.zip$/);
+  expect(readFileSync(await folder.path()).includes(`public/${uploaded.name}`)).toBe(true);
+  await files.getByRole("button", { name: "public, folder" }).click();
+  await files.getByRole("button", { name: `${uploaded.name}, file` }).click();
+  await one.getByRole("button", { name: /^Delete/ }).click();
   await page
     .getByRole("dialog", { name: `Delete ${uploaded.name}?` })
     .getByRole("button", { name: "Delete file" })
@@ -2009,7 +2030,7 @@ test("closes what a guest has open once they are removed", async ({ browser }) =
   test.setTimeout(5 * 60_000);
   const anna = browserOf(customers[0].owner);
   await goToProject(anna, account);
-  await showSection(anna, "Files and access");
+  await otherWays(anna);
   await anna.getByLabel("Email address").fill(guest.email);
   await confirmed(
     anna,
@@ -2037,8 +2058,8 @@ test("closes what a guest has open once they are removed", async ({ browser }) =
     await expect.poll(() => tab.url(), { timeout: 60_000 }).toContain("/phpmyadmin/signon.php#");
     expect(countTools(), "the guest's phpMyAdmin has a user in MariaDB").toBe(tools + 1);
   }
-  await showSection(gus, "Files and access");
-  await gus.getByRole("button", { name: "Open terminal" }).click();
+  await otherWays(gus);
+  await gus.getByRole("button", { name: "Open the command line" }).click();
   await expect(gus.getByText(/^Connected\./)).toBeVisible({ timeout: 60_000 });
   await gus.getByRole("region", { name: "Terminal" }).click();
   await gus.keyboard.type("echo guest-$((6*7)); while sleep 1; do date +%s; done\n");
@@ -2077,8 +2098,9 @@ test("shows staff the panel as a customer sees it, and lets them change nothing"
   await openProject("Sites");
   await expect(siteItem()).toBeVisible();
   await expect(page.getByRole("link", { name: "Add a site" })).toHaveCount(0);
-  await openSection("Files and access");
-  await expect(page.getByRole("button", { name: "Open terminal" })).toHaveCount(0);
+  await openSection("Files");
+  await expect(page.getByRole("heading", { name: "With a key (SSH and SFTP)" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Open the command line" })).toHaveCount(0);
   await bar.getByRole("button", { name: "Back to the console" }).click();
   await expect(page).toHaveURL(/\/console\/customers\//);
 
@@ -3896,11 +3918,7 @@ test("suspends the project, whose mail still comes in, and lets it go on as it w
   await expect(page.getByText(why)).toBeVisible();
   const web = listed("Processes", app.name);
   await expect(web.getByText("Suspended", { exact: true })).toBeVisible({ timeout: 60_000 });
-  await openSection("Files and access");
-  await filesCard().getByRole("button", { name: "Browse files" }).click();
-  await expect(filesCard().getByRole("table", { name: "Files in the home" })).toBeVisible({
-    timeout: 60_000,
-  });
+  await allFiles(page);
 
   await openSection("Overview");
   await page.getByRole("button", { name: "Let it go on…" }).click();
@@ -3925,24 +3943,31 @@ test("keeps the name server from floods and from the project, and mends it", asy
   systemCheck("dns-lost", account, uid, moved.domain);
 });
 
-/** The password that the FTP card shows once, for a login. */
+/** The password that is shown once for a login, at the side of the list. */
 async function ftpPassword(login: string): Promise<string> {
-  await expect(card("FTP").getByLabel("User name", { exact: true })).toHaveValue(login, {
+  const side = page.getByRole("dialog");
+  await expect(side.getByLabel("User name", { exact: true })).toHaveValue(login, {
     timeout: 30_000,
   });
-  const password = await card("FTP").getByLabel("Password", { exact: true }).inputValue();
+  const password = await side.getByLabel("Password", { exact: true }).inputValue();
   expect(password).toMatch(/^[a-z0-9]{5}(-[a-z0-9]{5}){3}$/);
-  await card("FTP").getByRole("button", { name: "Done" }).click();
+  await side.getByRole("button", { name: "Done" }).click();
+  // What else there is about it stays open.
+  if (await side.isVisible()) await closeSide(page);
   return password;
 }
+
+/** The card about FTP in a project. */
+const byProgram = "With a program (FTP)";
 
 // ADR-0062. It stays on until the firewall and the bans were looked at.
 test("lets programs bring files over FTP, once the server has it", async () => {
   test.skip(!canCheckSystem || siteState !== "Ready", "IK_SYSTEM_CHECK is not set, or no edge");
   test.setTimeout(12 * 60_000);
   systemCheck("ftp-off", account, uid);
-  await openProject("Files and access");
-  await card("FTP").getByRole("link", { name: "Turn it on" }).click();
+  await openProject("Files");
+  await otherWays(page);
+  await card(byProgram).getByRole("link", { name: "Turn it on" }).click();
   await card("FTP")
     .getByRole("switch", { name: /Let projects have FTP accounts/ })
     .click();
@@ -3952,9 +3977,10 @@ test("lets programs bring files over FTP, once the server has it", async () => {
   });
   await expectAccessible(page, "FTP on a server");
 
-  await openProject("Files and access");
+  await openProject("Files");
+  await otherWays(page);
   const make = async (name: string, fill: (form: Locator) => Promise<void>) => {
-    await card("FTP").getByRole("button", { name: "Add an FTP account" }).click();
+    await page.getByRole("button", { name: "Let another program in" }).click();
     const form = page.getByRole("form", { name: "New FTP account" });
     await form.getByLabel("Name", { exact: true }).fill(name);
     await fill(form);
@@ -3985,21 +4011,21 @@ test("lets programs bring files over FTP, once the server has it", async () => {
 
   // Somebody uploads a film. Who it is can be seen, and ended.
   systemCheck("ftp-busy", account, uid, ftp.login, camera);
-  await openProject("Files and access");
-  const connections = card("FTP").getByRole("list", { name: "FTP connections" });
+  await openProject("Files");
+  await otherWays(page);
+  const connections = card(byProgram).getByRole("list", { name: "FTP connections" });
   await expect(connections).toContainText(`${ftp.login} from 127.0.0.1`, { timeout: 30_000 });
   await expect(connections).toContainText("Uploads /film.mp4", { timeout: 30_000 });
   await connections
     .getByRole("button", { name: `End the connection of ${ftp.login} from 127.0.0.1` })
     .click();
-  await expect(card("FTP").getByText("Nobody is connected.")).toBeVisible({ timeout: 30_000 });
+  await expect(card(byProgram).getByText("Nobody is connected.")).toBeVisible({ timeout: 30_000 });
   systemCheck("ftp-ended", account, uid);
 
   // Another password ends it, too, and the old one no longer lets in.
   systemCheck("ftp-busy", account, uid, ftp.login, camera);
-  await card("FTP")
-    .getByRole("button", { name: `Password of ${ftp.login}` })
-    .click();
+  await page.getByRole("button", { name: `Change ${ftp.login}` }).click();
+  await page.getByRole("button", { name: /^A new password/ }).click();
   await page
     .getByRole("form", { name: `New password for ${ftp.login}` })
     .getByRole("button", { name: "Set a new password" })
@@ -4012,10 +4038,9 @@ test("lets programs bring files over FTP, once the server has it", async () => {
   systemCheck("ftp-secrets", account, uid, camera, reader, ftp.password);
   await expect(async () => {
     await page.reload();
-    await expect(card("FTP").getByRole("listitem").filter({ hasText: ftp.login })).toContainText(
-      /last used on/,
-      { timeout: 5_000 },
-    );
+    await expect(
+      card(byProgram).getByRole("listitem").filter({ hasText: ftp.login }).first(),
+    ).toContainText(/last used on/, { timeout: 5_000 });
   }).toPass({ timeout: 120_000 });
 });
 
@@ -4659,6 +4684,16 @@ test("takes the projects back from the customers, who lose them at once", async 
   await expect(page.getByText("No customers yet")).toBeVisible();
 });
 
+/** Opens all that is in a backup of the open project: the last one that says so of itself. */
+async function intoBackup(which: string) {
+  await (await allBackups(page))
+    .filter({ hasText: which })
+    .getByRole("button", { name: /^Look inside/ })
+    .first()
+    .click();
+  await expect(page.getByRole("heading", { name: "All that is in it", level: 1 })).toBeVisible();
+}
+
 test("backs the project up to a directory chosen in Settings", async () => {
   // The first backup downloads restic, and a check of a busy project takes two
   // minutes.
@@ -4668,9 +4703,11 @@ test("backs the project up to a directory chosen in Settings", async () => {
     systemCheck("hostile-plant", ...planted, pgDb.name);
   }
   await openProject("Backups");
-  const backups = card("Backups");
-  await expect(backups.getByText(/This project is not backed up/)).toBeVisible();
-  await backups.getByRole("link", { name: "Settings" }).click();
+  await expect(page.getByText(/This project is not backed up/)).toBeVisible();
+  await page
+    .getByText(/This project is not backed up/)
+    .getByRole("link", { name: "Settings" })
+    .click();
   await expect(page).toHaveURL(/\/console\/settings/);
   await page.getByRole("button", { name: "Change Backups" }).click();
   await page.getByRole("radio", { name: "A directory on this server" }).check();
@@ -4686,11 +4723,11 @@ test("backs the project up to a directory chosen in Settings", async () => {
   await expect(page.getByText("Saved.")).toBeVisible({ timeout: 30_000 });
 
   await openProject("Backups");
-  await expect(backups.getByText(backupDirectory)).toBeVisible();
-  await expect(backups.getByRole("switch", { name: "Back up every night" })).toBeChecked();
+  await expect(page.getByText(backupDirectory).first()).toBeVisible();
+  await expect(page.getByRole("switch", { name: "Back up every night" })).toBeChecked();
   if (mail.password) systemCheck("post-keep", ...mailbox());
-  await backups.getByRole("button", { name: "Back up now" }).click();
-  const first = backups.getByRole("list", { name: "Backups" }).getByRole("listitem").first();
+  await page.getByRole("button", { name: "Back up now" }).click();
+  const first = (await allBackups(page)).first();
   await expect(first.getByText("Done", { exact: true })).toBeVisible({ timeout: 5 * 60_000 });
   await expect(first.getByText("By hand")).toBeVisible();
   // It stood still for that.
@@ -4745,24 +4782,18 @@ test("puts files and databases of the backup back", async () => {
   test.skip(!backedUp, "there is no backup");
   test.setTimeout(12 * 60_000);
   await openProject("Backups");
-  const backups = card("Backups");
-  const back = backups.getByRole("region", { name: "Put back" });
+  const back = page.getByRole("region", { name: "Put back" });
   const look = async () => {
-    await backups
-      .getByRole("listitem")
-      .filter({ hasText: "By hand" })
-      .getByRole("button", { name: /^Look inside/ })
-      .first()
-      .click();
-    await expect(backups.getByRole("list", { name: "Files in the home" })).toBeVisible({
+    await intoBackup("By hand");
+    await expect(page.getByRole("list", { name: "Files in the home" })).toBeVisible({
       timeout: 60_000,
     });
   };
   const start = async (inPlace: boolean) => {
     if (inPlace) {
-      await backups.getByRole("radio", { name: "In place of what is there" }).check();
+      await page.getByRole("radio", { name: "In place of what is there" }).check();
     }
-    await backups.getByRole("button", { name: "Put back" }).click();
+    await page.getByRole("button", { name: "Put back" }).click();
     if (inPlace) {
       await page
         .getByRole("dialog", { name: "Put it in place of what is there?" })
@@ -4790,9 +4821,9 @@ test("puts files and databases of the backup back", async () => {
     const database = `${account}_${press.name}`;
     systemCheck("restore-change", account, uid, press.name, database);
     await look();
-    await backups.getByRole("checkbox", { name: database }).check({ timeout: 60_000 });
-    await backups.getByRole("button", { name: "sites, folder" }).click();
-    await backups.getByRole("checkbox", { name: `Choose ${press.name}` }).check({
+    await page.getByRole("checkbox", { name: database }).check({ timeout: 60_000 });
+    await page.getByRole("button", { name: "sites, folder" }).click();
+    await page.getByRole("checkbox", { name: `Choose ${press.name}` }).check({
       timeout: 60_000,
     });
     await start(true);
@@ -4803,14 +4834,16 @@ test("puts files and databases of the backup back", async () => {
     await expect(first).toContainText(`sites/${press.name}`);
     systemCheck("restore-back", account, uid, press.name, press.domain, database);
     // It can be undone.
-    await expect(backups.getByText("Before something was put back")).toBeVisible();
+    await expect(
+      (await allBackups(page)).filter({ hasText: "Before something was put back" }).first(),
+    ).toBeVisible();
   }
 
   // A site and a PostgreSQL database, beside what is there.
   await look();
-  await backups.getByRole("checkbox", { name: pgDb.name, exact: true }).check({ timeout: 60_000 });
-  await backups.getByRole("button", { name: "sites, folder" }).click();
-  await backups.getByRole("checkbox", { name: `Choose ${site.name}` }).check({ timeout: 60_000 });
+  await page.getByRole("checkbox", { name: pgDb.name, exact: true }).check({ timeout: 60_000 });
+  await page.getByRole("button", { name: "sites, folder" }).click();
+  await page.getByRole("checkbox", { name: `Choose ${site.name}` }).check({ timeout: 60_000 });
   await start(false);
   const beside = await ended();
   await expect(beside.getByText("Done", { exact: true })).toBeVisible();
@@ -4832,7 +4865,7 @@ test("puts files and databases of the backup back", async () => {
   if (boxPort !== "") {
     systemCheck("restore-app-change", account, uid, box.name);
     await look();
-    const data = backups.getByRole("group", { name: "Data of container apps" });
+    const data = page.getByRole("group", { name: "Data of container apps" });
     await data.getByRole("checkbox", { name: box.name }).check({ timeout: 60_000 });
     await start(true);
     const app = await ended();
@@ -4847,9 +4880,9 @@ test("puts files and databases of the backup back", async () => {
   try {
     for (let i = 0; i < 3; i++) {
       await look();
-      await backups.getByRole("button", { name: "sites, folder" }).click();
-      await backups.getByRole("button", { name: `${site.name}, folder` }).click();
-      await backups.getByRole("checkbox", { name: "Choose public" }).check({ timeout: 60_000 });
+      await page.getByRole("button", { name: "sites, folder" }).click();
+      await page.getByRole("button", { name: `${site.name}, folder` }).click();
+      await page.getByRole("checkbox", { name: "Choose public" }).check({ timeout: 60_000 });
       await start(true);
       await ended();
     }
@@ -4863,21 +4896,16 @@ test("puts the messages back that somebody lost", async () => {
   test.setTimeout(4 * 60_000);
   systemCheck("post-lose", ...mailbox());
   await openProject("Backups");
-  const backups = card("Backups");
-  await backups
-    .getByRole("listitem")
-    .filter({ hasText: "By hand" })
-    .getByRole("button", { name: /^Look inside/ })
-    .first()
-    .click();
+  // The last one may be from after they were lost, so it is not the one of the day.
+  await intoBackup("By hand");
   const address = `${mail.box}@${moved.domain}`;
-  await backups.getByRole("checkbox", { name: address }).check({ timeout: 60_000 });
-  await backups.getByRole("button", { name: `Folders of ${address}` }).click();
-  await expect(backups.getByRole("checkbox", { name: "Old/Entwürfe" })).toBeChecked();
-  await expect(backups.getByText("3 messages, 255 B")).toBeVisible();
-  await expect(backups.getByRole("radio", { name: "In place of what is there" })).toHaveCount(0);
-  await backups.getByRole("button", { name: "Put back" }).click();
-  const back = backups.getByRole("region", { name: "Put back" }).getByRole("listitem").first();
+  await page.getByRole("checkbox", { name: address }).check({ timeout: 60_000 });
+  await page.getByRole("button", { name: `Folders of ${address}` }).click();
+  await expect(page.getByRole("checkbox", { name: "Old/Entwürfe" })).toBeChecked();
+  await expect(page.getByText("3 messages, 255 B")).toBeVisible();
+  await expect(page.getByRole("radio", { name: "In place of what is there" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Put back" }).click();
+  const back = page.getByRole("region", { name: "Put back" }).getByRole("listitem").first();
   await expect(back).toContainText(`the mail of ${address}`);
   await expect(back.getByText("3 messages came back.")).toBeVisible({ timeout: 2 * 60_000 });
   systemCheck("post-regained", ...mailbox());
@@ -4887,18 +4915,12 @@ test("downloads parts of the backup", async () => {
   test.skip(!backedUp, "there is no backup");
   test.setTimeout(5 * 60_000);
   await openProject("Backups");
-  const backups = card("Backups");
-  await backups
-    .getByRole("listitem")
-    .filter({ hasText: "By hand" })
-    .getByRole("button", { name: /^Look inside/ })
-    .first()
-    .click();
+  await intoBackup("By hand");
   /** Downloads what a button is for, and returns the file's name and content. */
   const download = async (what: string) => {
     const [d] = await Promise.all([
       page.waitForEvent("download"),
-      backups.getByRole("button", { name: `Download ${what}`, exact: true }).click(),
+      page.getByRole("button", { name: `Download ${what}`, exact: true }).click(),
     ]);
     const chunks: Buffer[] = [];
     for await (const c of await d.createReadStream()) chunks.push(Buffer.from(c));
@@ -4914,14 +4936,14 @@ test("downloads parts of the backup", async () => {
     expect(gunzipSync(posts.body).toString()).toMatch(/CREATE TABLE `[a-z0-9_]+posts`/);
   }
 
-  await backups.getByRole("button", { name: "sites, folder" }).click();
+  await page.getByRole("button", { name: "sites, folder" }).click();
   const folder = await download(site.name);
   expect(folder.name).toBe(`${site.name}.zip`);
   // A ZIP archive has the names as they are, and its list at the end.
   expect(folder.body.subarray(0, 4).toString("latin1")).toBe("PK\x03\x04");
   expect(folder.body.includes("public/index.html")).toBe(true);
-  await backups.getByRole("button", { name: `${site.name}, folder` }).click();
-  await backups.getByRole("button", { name: "public, folder" }).click();
+  await page.getByRole("button", { name: `${site.name}, folder` }).click();
+  await page.getByRole("button", { name: "public, folder" }).click();
   const file = await download("index.html");
   expect(file.name).toBe("index.html");
   expect(file.body.length).toBeGreaterThan(0);
@@ -4942,14 +4964,11 @@ test("downloads parts of the backup", async () => {
   // All of it at once, for whoever goes elsewhere (ADR-0052). It comes from the newest backup, and
   // those of the test before were made while the site's folder was swapped for a link.
   await openProject("Backups");
-  const byHand = backups
-    .getByRole("list", { name: "Backups" })
-    .getByRole("listitem")
-    .filter({ hasText: "By hand" });
+  const byHand = (await allBackups(page)).filter({ hasText: "By hand" });
   // There is one at least. Before the list has come, there would be none to count.
   await expect(byHand.first()).toBeVisible();
   const before = await byHand.count();
-  await backups.getByRole("button", { name: "Back up now" }).click();
+  await page.getByRole("button", { name: "Back up now" }).click();
   await expect(byHand).toHaveCount(before + 1, { timeout: 60_000 });
   await expect(byHand.first().getByText("Done", { exact: true })).toBeVisible({
     timeout: 3 * 60_000,
@@ -5034,9 +5053,9 @@ test("writes to administrators when a backup fails, and when all is well again",
   // The disk with the backups is gone.
   const backUp = async (state: string) => {
     await openProject("Backups");
-    const backups = card("Backups");
-    await backups.getByRole("button", { name: "Back up now" }).click();
-    const first = backups.getByRole("list", { name: "Backups" }).getByRole("listitem").first();
+    const list = await allBackups(page);
+    await page.getByRole("button", { name: "Back up now" }).click();
+    const first = list.first();
     await expect(first.getByText(state, { exact: true })).toBeVisible({ timeout: 3 * 60_000 });
   };
   systemCheck("backup-place-away", account, uid, backupDirectory);
@@ -5185,8 +5204,8 @@ test("suspends what is not paid for, lets it go on with the payment, and ends it
   await theStaffKnowWhose(danny, project, first.domain);
   systemCheck("late-runs", project, theirs, first.domain, "60");
   await showSection(danny, "Backups");
-  const backups = danny.getByRole("list", { name: "Backups" }).getByRole("listitem");
   await danny.getByRole("button", { name: "Back up now" }).click();
+  const backups = await allBackups(danny);
   await expect(backups.first().getByText("Done", { exact: true })).toBeVisible({
     timeout: 5 * 60_000,
   });
@@ -5249,6 +5268,7 @@ test("suspends what is not paid for, lets it go on with the payment, and ends it
     await expect(danny.getByRole("checkbox")).toHaveCount(0);
   };
   await danny.reload();
+  await allBackups(danny);
   await expect(danny.getByText(`Invoice ${number} is not paid.`)).toBeVisible();
   await expect(danny.getByRole("button", { name: "Back up now" })).toHaveCount(0);
   await takeAlong();
@@ -5294,6 +5314,7 @@ test("suspends what is not paid for, lets it go on with the payment, and ends it
   await goToProject(danny, project);
   await expect(danny.getByText(/change nothing any more/)).toBeVisible();
   await danny.getByRole("link", { name: "download it from its backups" }).click();
+  await allBackups(danny);
   await expect(backups.first()).toContainText("When the project was suspended");
   await expect(backups.first().getByText("Done", { exact: true })).toBeVisible({
     timeout: 5 * 60_000,
@@ -6096,10 +6117,11 @@ test("backs up to a bucket, and tells when a thief deleted the backups", async (
   await save.click();
   await expect(page.getByText("Saved.")).toBeVisible({ timeout: 30_000 });
 
-  const list = card("Backups").getByRole("list", { name: "Backups" }).getByRole("listitem");
+  const list = page.getByRole("list", { name: "Backups", exact: true }).locator(":scope > li");
   const backUp = async () => {
     await openProject("Backups");
-    const now = card("Backups").getByRole("button", { name: "Back up now" });
+    await allBackups(page);
+    const now = page.getByRole("button", { name: "Back up now" });
     await now.click();
     // The list may show the one before for a moment.
     await expect(now).toBeDisabled();
@@ -6107,15 +6129,15 @@ test("backs up to a bucket, and tells when a thief deleted the backups", async (
     await expect(list.first().getByText("Done", { exact: true })).toBeVisible();
   };
   await backUp();
-  await expect(card("Backups").getByText("keeps at s3.innkeeper.test:7443")).toBeVisible();
+  await expect(page.getByText("keeps at s3.innkeeper.test:7443").first()).toBeVisible();
   // The bucket keeps old versions, so there is nothing to warn of.
-  await expect(card("Backups").getByText(/old versions/)).toHaveCount(0);
+  await expect(page.getByText(/old versions/)).toHaveCount(0);
 
   // The thief has the server's key. The next backup goes well, and says what is
   // missing.
   systemCheck("bucket-thief", account, uid);
   await backUp();
-  const alarm = card("Backups").getByText(/^Earlier backups are gone\. One backup that should be/);
+  const alarm = page.getByText(/^Earlier backups are gone\. One backup that should be/);
   await expect(alarm).toBeVisible();
   await expect(list.nth(1).getByText("Gone", { exact: true })).toBeVisible();
   await expect(list.nth(1).getByRole("button", { name: /^Look inside/ })).toHaveCount(0);
@@ -6132,7 +6154,7 @@ test("backs up to a bucket, and tells when a thief deleted the backups", async (
     .nth(2)
     .getByRole("button", { name: /^Look inside/ })
     .click();
-  await expect(card("Backups").getByRole("list", { name: "Files in the home" })).toBeVisible({
+  await expect(page.getByRole("list", { name: "Files in the home" })).toBeVisible({
     timeout: 60_000,
   });
 
@@ -6774,10 +6796,7 @@ test("keeps the project if its last backup fails, or somebody thinks again", asy
   await expect(item.getByText("Ready", { exact: true })).toBeVisible();
   // That backup goes on, and is one like others.
   await openProject("Backups");
-  const first = card("Backups")
-    .getByRole("list", { name: "Backups" })
-    .getByRole("listitem")
-    .first();
+  const first = (await allBackups(page)).first();
   await expect(first).toContainText("Before the project was to be removed");
   await expect(first.getByText("Done", { exact: true })).toBeVisible({ timeout: 3 * 60_000 });
 });
@@ -6821,7 +6840,7 @@ test("removes the project after a last backup, and puts it back as it was", asyn
   systemCheck("whole-after", account, uid, box.name, ...domains);
   if (mail.password) systemCheck("post-whole", ...mailbox());
   await openProject("Backups");
-  const put = card("Backups").getByRole("region", { name: "Put back" }).getByRole("listitem");
+  const put = page.getByRole("region", { name: "Put back" }).getByRole("listitem");
   await expect(put.first()).toContainText("the whole project");
   await expect(put.first().getByText("Done", { exact: true })).toBeVisible();
   await openSection("Sites");
@@ -6832,7 +6851,7 @@ test("removes the project after a last backup, and puts it back as it was", asyn
   await expect(processItem(app.name).getByText("Running", { exact: true })).toBeVisible();
   await openSection("Backups");
   // What it has now is backed up at once: its newest backup may have been old.
-  const newest = card("Backups").getByRole("list", { name: "Backups" }).getByRole("listitem");
+  const newest = await allBackups(page);
   await expect(newest.first()).toContainText("Nightly");
   await expect(newest.first().getByText("Done", { exact: true })).toBeVisible({
     timeout: 5 * 60_000,
@@ -6858,8 +6877,8 @@ test("rebuilds the lost server from its backups, with the recovery kit", async (
 
   const backUp = async (project: string) => {
     await openProject("Backups", project);
-    await card("Backups").getByRole("button", { name: "Back up now" }).click();
-    const newest = card("Backups").getByRole("list", { name: "Backups" }).getByRole("listitem");
+    await page.getByRole("button", { name: "Back up now" }).click();
+    const newest = await allBackups(page);
     await expect(newest.first()).toContainText("By hand");
     await expect(newest.first().getByText("Done", { exact: true })).toBeVisible({
       timeout: 5 * 60_000,
@@ -6912,7 +6931,7 @@ test("rebuilds the lost server from its backups, with the recovery kit", async (
   systemCheck("whole-after", account, uid, box.name, ...domains);
   if (mail.password) systemCheck("post-whole", ...mailbox());
   await openProject("Backups");
-  const put = card("Backups").getByRole("region", { name: "Put back" }).getByRole("listitem");
+  const put = page.getByRole("region", { name: "Put back" }).getByRole("listitem");
   await expect(put.first()).toContainText("the whole project");
   await expect(put.first().getByText("Done", { exact: true })).toBeVisible();
 

@@ -11,7 +11,7 @@ export type Section =
   | "Apps"
   | "Databases"
   | "Security"
-  | "Files and access"
+  | "Files"
   | "Backups";
 
 /** Opens the first page of whoever has one project: that project, without a list to choose from. */
@@ -308,6 +308,43 @@ export async function openMailbox(page: Page, address: string): Promise<Locator>
 export async function closeSide(page: Page) {
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
+}
+
+/** Opens the folder of all files of the open project, and returns the file manager. */
+export async function allFiles(page: Page): Promise<Locator> {
+  await openSection(page, "Files");
+  const files = page.getByRole("region", { name: "File manager" });
+  // It begins with the folder of a site, if there is one.
+  await expect(files.getByRole("navigation", { name: "Folder" })).toBeVisible({ timeout: 60_000 });
+  const all = files
+    .getByRole("navigation", { name: "Places" })
+    .getByRole("button", { name: "All files" });
+  if (await all.isVisible()) await all.click();
+  await expect(files.getByRole("table", { name: "Files in the home" })).toBeVisible({
+    timeout: 60_000,
+  });
+  return files;
+}
+
+/** Opens the other ways to the files of the open project: a program, a key, and the command line. */
+export async function otherWays(page: Page) {
+  await openSection(page, "Files");
+  await page.getByRole("link", { name: "Other ways in", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "With a key (SSH and SFTP)" })).toBeVisible();
+}
+
+/** All backups of the open project, and how each went: the page of the backups is open. */
+export async function allBackups(page: Page): Promise<Locator> {
+  const list = page.getByRole("list", { name: "Backups", exact: true });
+  await expect(async () => {
+    if (!(await list.isVisible())) {
+      await page
+        .getByRole("button", { name: /^All backups, and how each went/ })
+        .click({ timeout: 5_000 });
+    }
+    await expect(list).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 60_000 });
+  return list.locator(":scope > li");
 }
 
 /** Waits until the server has the domain whose page is open: its DNS, or its mail. */

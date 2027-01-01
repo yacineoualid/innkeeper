@@ -186,7 +186,7 @@ describe("ProjectPage", () => {
       ["Email", "/panel/projects/a1/email"],
       ["Apps", "/panel/projects/a1/apps"],
       ["Databases", "/panel/projects/a1/databases"],
-      ["Files and access", "/panel/projects/a1/files"],
+      ["Files", "/panel/projects/a1/files"],
       ["Backups", "/panel/projects/a1/backups"],
       ["Security", "/panel/projects/a1/security"],
     ]);

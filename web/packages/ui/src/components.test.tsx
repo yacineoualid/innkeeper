@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { Aside } from "./Aside.tsx";
 import { Button, PrimaryButton } from "./Button.tsx";
 import { ColumnChart, LineChart } from "./Chart.tsx";
+import { Days } from "./Days.tsx";
 import { Dialog, DialogClose } from "./Dialog.tsx";
 import { Notice } from "./Feedback.tsx";
 import { Finder, type FinderGroup } from "./Finder.tsx";
@@ -795,5 +796,29 @@ describe("Things", () => {
     const [a, b] = screen.getAllByRole("listitem");
     expect(a).toHaveTextContent("Good: Mail comes here");
     expect(b).toHaveTextContent("Could be better: Others could write in your nameWhy");
+  });
+
+  it("lets one choose a day, which is said in full", () => {
+    const choose = vi.fn();
+    const day = (id: string, top: string, n: number) => ({
+      id,
+      top,
+      day: n,
+      bottom: "Dec",
+      label: `${top}, ${n} December`,
+    });
+    render(
+      <Days
+        legend="Which day"
+        name="t"
+        days={[day("a", "Today", 31), day("b", "Yesterday", 30)]}
+        value="a"
+        onChange={choose}
+      />,
+    );
+    const group = within(screen.getByRole("group", { name: "Which day" }));
+    expect(group.getByRole("radio", { name: "Today, 31 December" })).toBeChecked();
+    fireEvent.click(group.getByRole("radio", { name: "Yesterday, 30 December" }));
+    expect(choose).toHaveBeenCalledExactlyOnceWith("b");
   });
 });

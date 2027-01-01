@@ -31,7 +31,7 @@ import { useCurrentUser } from "../../../lib/session.ts";
 import { SectionLink } from "../ProjectNav.tsx";
 
 /** Who did it, as the first word of the sentence. What happened by itself has none. */
-const who = (h: Happening) => (h.actor === LatelyActor.YOU ? "You" : h.name);
+export const whoDid = (h: Happening) => (h.actor === LatelyActor.YOU ? "You" : h.name);
 
 const at = (h: Happening) => (h.at ? timestampDate(h.at) : new Date(0));
 
@@ -54,7 +54,7 @@ export function LatelyCard({ projectId }: { projectId: string }) {
           {all.map((h) => (
             <li key={h.id} className="flex justify-between gap-3.5">
               <span className="min-w-0 [overflow-wrap:anywhere]">
-                {`${who(h)} ${h.brief}`.trim()}
+                {`${whoDid(h)} ${h.brief}`.trim()}
               </span>
               <span className="whitespace-nowrap text-fg-muted">{lately(at(h))}</span>
             </li>
@@ -191,7 +191,7 @@ function Entry({
   const client = createClient(SiteService, useTransport());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const name = who(h);
+  const name = whoDid(h);
   const site = sites?.find((s) => s.id === h.siteId);
   const more = details(h);
 

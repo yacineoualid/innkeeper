@@ -19,7 +19,7 @@ Schließen Sie einen Shop dort, bevor Sie die Sicherung machen, damit keine Best
 
 1. **Dort alles sichern.** Sie brauchen die Dateien der Website und, falls sie eine hat, ihre Datenbank. WordPress und die meisten anderen haben eine. Im Kundenbereich des alten Anbieters gibt es beides, oft als *Backup* oder *Export*.
 2. **Hier eine Website anlegen.** Öffnen Sie im Panel das Projekt, dann **Sites**. Wählen Sie die Art, die Sie haben, meist PHP. Die Domain lassen Sie vorerst weg oder tragen sie schon ein: Für Besucher ändert sich nichts, bevor die Domain hierher führt.
-3. **Die Dateien herbringen.** Unter **Files and access** führt **Browse files** mit einem Klick in den Ordner der Website. Bei vielen Dateien geht es mit SFTP schneller: siehe [Viele Dateien hochladen](/store/help/upload-many-files).
+3. **Die Dateien herbringen.** **Files** beginnt im Ordner Ihrer Website oder hat ihn links stehen. Ziehen Sie die Dateien dorthin. Bei mehr als tausend Dateien nehmen Sie SFTP: siehe [Viele Dateien hochladen](/store/help/upload-many-files).
 4. **Die Datenbank herbringen.** Legen Sie unter **Databases** eine an, mit einem Benutzer. Öffnen Sie dort phpMyAdmin, wählen Sie die Datenbank, und laden Sie Ihre Datei unter *Importieren*.
 5. **Der Website ihre neue Datenbank nennen.** Sie braucht den Namen, den Benutzer und das Passwort. Bei WordPress stehen sie in der Datei `wp-config.php`.
 6. **Ansehen, bevor es andere tun.** Auf der Seite der Website steht unter **Address** ihre **Preview**: eine Adresse, die nur hierher führt.

@@ -1,11 +1,13 @@
 # Etwas aus einem Backup zurückholen
 Subject: data
 
-Gibt es einen Platz für Backups, werden Ihre Projekte jede Nacht gesichert. Öffnen Sie im Panel das Projekt, dann **Backups**. **Look inside** zeigt, was es zu diesem Zeitpunkt gab.
+Gibt es einen Platz für Backups, werden Ihre Projekte jede Nacht gesichert. Öffnen Sie im Panel das Projekt, dann **Backups**, und wählen Sie den Tag. Darunter steht, was Sie zurückholen können.
 
 ## Eine Datei oder ein Ordner
 
-Wählen Sie das Gewünschte, dann **Put back** und **Beside what is there**. Es kommt in einen neuen Ordner, dessen Name mit `restored` beginnt. Verändert wird nichts. Nehmen Sie sich von dort, was Sie brauchen, und löschen Sie den Ordner danach.
+Gibt es sie noch, öffnen Sie sie unter **Files**, und wählen Sie **As it was before**. Dort steht, von wann es sie gibt. Sie können sie zurückholen oder herunterladen.
+
+Ist sie weg, oder wissen Sie nicht genau, welche es ist, wählen Sie unter **Backups** den Tag, dann **Look inside**. Wählen Sie dort das Gewünschte, dann **Beside what is there** und **Put back**. Es kommt in einen neuen Ordner, dessen Name mit `restored` beginnt. Verändert wird nichts. Nehmen Sie sich von dort, was Sie brauchen, und löschen Sie den Ordner danach.
 
 ## Eine ganze Website
 
@@ -13,7 +15,7 @@ Wählen Sie das Gewünschte, dann **Put back** und **Beside what is there**. Es 
 
 ## E-Mails
 
-Wählen Sie das Postfach oder einen Ordner daraus. Es kommen nur Nachrichten dazu, die fehlen. An dem, was da ist, ändert sich nichts.
+Wählen Sie unter dem Tag das Postfach oder einen Ordner daraus. Es kommen nur Nachrichten dazu, die fehlen. An dem, was da ist, ändert sich nichts.
 
 ## Auf Ihren eigenen Computer
 
@@ -21,6 +23,6 @@ Wählen Sie das Postfach oder einen Ordner daraus. Es kommen nur Nachrichten daz
 
 ## Das Backup, das Sie brauchen, ist nicht da
 
-Alte werden nach einiger Zeit gelöscht. In der Liste stehen alle, die es gibt. Wollen Sie eines länger behalten, laden Sie es herunter.
+Alte werden nach einiger Zeit gelöscht. Nach welcher Zeit, steht unter **How long we keep them**. Wollen Sie eines länger behalten, laden Sie es herunter.
 
 Bevor Sie etwas Gewagtes tun, wählen Sie **Back up now**.

@@ -12,7 +12,7 @@ On **Servers**, open the server, and turn on **Let projects have FTP accounts**.
 
 ## Accounts
 
-They are in a project's section **Files and access**, under **FTP**. Whoever manages the project adds them.
+They are in a project's section **Files**, under **Other ways in → With a program (FTP)**. Whoever manages the project adds them, with **Let another program in**. **Change** beside one has all that can be changed of it.
 
 - **Name**: the login is `NAME@PROJECT`, such as `designer@bakery`.
 - **What it sees**: all files of the project, the folder of a site, or another folder, which is made if it is not there. That folder is `/` for the program.

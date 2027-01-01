@@ -74,6 +74,74 @@ test("an old address of a domain leads to its page", async ({ page }) => {
   await expectAccessible(page, "how a domain moves away");
 });
 
+/** Goes into folders, one after the other. */
+async function into(page: Page, ...folders: string[]) {
+  for (const f of folders) {
+    await page.getByRole("button", { name: `${f}, folder` }).click();
+    await expect(
+      page.getByRole("navigation", { name: "Folder" }).locator("[aria-current]"),
+    ).toHaveText(f);
+  }
+}
+
+test("a file at the side, changed, and found again by its name", async ({ page }) => {
+  await visit(page, `${project}/files`, "anna");
+  await into(page, "wp-content", "themes", "tulips");
+  await page.getByRole("button", { name: "functions.php, file" }).click();
+  const one = page.getByRole("region", { name: "functions.php" });
+  await expect(one.locator("pre")).toContainText("The colours of the shop");
+  await expectAccessible(page, "a file at the side");
+  // What it is called is in no address.
+  expect(page.url()).not.toContain("themes");
+  expect(at(page)).toBe("/files");
+  await one.getByRole("button", { name: "Edit" }).click();
+  const text = page.getByRole("textbox", { name: "Contents of functions.php" });
+  await text.click();
+  await page.keyboard.press("Control+Home");
+  await page.keyboard.type("<?php // changed\n");
+  // Neither the browser's button nor a link loses it.
+  await page.goBack();
+  await page.getByRole("button", { name: "Stay here" }).click();
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Close" }).click();
+  await expect(one.locator("pre")).toContainText("// changed");
+  // Back leads through the folders.
+  await page.getByRole("navigation", { name: "Places" }).getByText("journal").click();
+  await expect(page.getByRole("table", { name: "Files in sites/journal/public" })).toBeVisible();
+  await page.goBack();
+  await expect(one).toBeVisible();
+  await page.getByRole("button", { name: "All files" }).click();
+  await page.getByRole("searchbox", { name: "Find a file in All files" }).fill("tulips.s");
+  await page.getByRole("list", { name: "Found files" }).getByRole("button").click();
+  const picture = page.getByRole("img", { name: "tulips.svg" });
+  await expect
+    .poll(() => picture.evaluate((i: HTMLImageElement) => i.naturalWidth))
+    .toBeGreaterThan(0);
+});
+
+test("what one can have back of a day, and what would be lost", async ({ page }) => {
+  await visit(page, `${project}/backups`, "anna");
+  const days = page.getByRole("group", { name: "Which day" });
+  await expect(days.getByRole("radio").first()).toBeChecked();
+  const since = page.getByRole("list", { name: "What happened since then" });
+  const before = await since.getByRole("listitem").count();
+  // With the keyboard, from one day to the next.
+  await days.getByRole("radio").first().focus();
+  for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowRight");
+  await expect(days.getByRole("radio").nth(4)).toBeChecked();
+  await expect.poll(() => since.getByRole("listitem").count()).toBeGreaterThan(before);
+  await page.getByRole("button", { name: "Bring it back…: shop" }).click();
+  await expect(page.getByRole("dialog", { name: /^Take shop back/ })).toBeVisible();
+  await expectAccessible(page, "a site that is to come back");
+  await page.keyboard.press("Escape");
+  await page.getByRole("link", { name: "Which one…: mail" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mail");
+  await page.getByRole("checkbox", { name: /^hello@/ }).check();
+  await page.getByRole("button", { name: "Put back" }).click();
+  expect(at(page)).toBe("/backups");
+});
+
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true });
 

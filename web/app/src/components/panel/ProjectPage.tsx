@@ -84,6 +84,8 @@ export function ProjectPage({
     current === "new-site" ||
     current === "email" ||
     current === "domains" ||
+    current === "files" ||
+    current === "backups" ||
     (current === "sites" && (!staff || !!item));
   const Title = ownHead ? "p" : "h1";
   return (
@@ -225,9 +227,16 @@ function Section({
     case "databases":
       return <Databases {...props} projectName={project.name} />;
     case "files":
-      return <FilesSection project={project} canManage={canManage} />;
+      return <FilesSection project={project} canManage={canManage} item={item} />;
     case "backups":
-      return <Backups {...props} canTake={project.permissions.includes(Permission.BackupsTake)} />;
+      return (
+        <Backups
+          {...props}
+          canTake={project.permissions.includes(Permission.BackupsTake)}
+          item={item}
+          part={part}
+        />
+      );
     case "bring":
       return <BringPage project={project} />;
     case "security":

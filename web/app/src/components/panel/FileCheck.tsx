@@ -134,8 +134,8 @@ export function FileCheckCard({
               <li>Look in the site for administrators that nobody knows, and remove them.</li>
               <li>
                 Look in{" "}
-                <SectionLink projectId={projectId} section="files">
-                  Files and access
+                <SectionLink projectId={projectId} section="files" item="ways">
+                  Files
                 </SectionLink>{" "}
                 for SSH keys that nobody knows.
               </li>

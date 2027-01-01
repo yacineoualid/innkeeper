@@ -347,7 +347,7 @@ function projectEntries(projectId: string): Maybe<NavEntry>[] {
       { label: "Apps", to: at("apps") },
       { label: "Databases", to: at("databases") },
     ]),
-    page("files", "Files and access", Folder),
+    page("files", "Files", Folder),
     page("backups", "Backups", History),
     page("security", "Security", ShieldCheck),
   ];

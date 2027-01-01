@@ -119,6 +119,7 @@ describe("SshKeys", () => {
   it("adds a key, and keeps a private key in the browser", async () => {
     const add = vi.fn();
     show({ add });
+    fireEvent.click(await screen.findByRole("button", { name: "Add a key" }));
     const form = await screen.findByRole("form", { name: "New SSH key" });
     fireEvent.click(within(form).getByRole("button", { name: "Add key" }));
     expect(await within(form).findByText(/Enter a name/)).toBeInTheDocument();
@@ -143,11 +144,12 @@ describe("SshKeys", () => {
       ),
     );
     expect(await screen.findByRole("heading", { name: "CI deploy" })).toBeInTheDocument();
-    expect(within(form).getByLabelText("Name")).toHaveValue("");
+    expect(form).not.toBeInTheDocument();
   });
 
   it("shows the control plane's refusal", async () => {
     show({});
+    fireEvent.click(await screen.findByRole("button", { name: "Add a key" }));
     const form = await screen.findByRole("form", { name: "New SSH key" });
     fireEvent.change(within(form).getByLabelText("Name"), { target: { value: "taken" } });
     fireEvent.change(within(form).getByLabelText("Public key"), { target: { value: publicKey } });

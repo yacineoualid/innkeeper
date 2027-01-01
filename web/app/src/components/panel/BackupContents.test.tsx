@@ -15,6 +15,7 @@ import {
   RestoreSchema,
   RestoreState,
 } from "@innkeeper/api";
+import { useLocation } from "@tanstack/react-router";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { expectAccessible, renderWithApi } from "../test-utils.tsx";
@@ -34,15 +35,24 @@ const folders: Record<string, { name: string; type: BackupFileType; size?: bigin
   ],
 };
 
+/** Into which backup somebody looks stands in the address, as on the page of a project. */
+function Page({ canManage }: { canManage: boolean }) {
+  const [item, part] = useLocation({ select: (l) => l.pathname })
+    .split("/")
+    .slice(5);
+  return <Backups projectId="a1" canManage={canManage} canTake item={item} part={part} />;
+}
+
 function open(
   restore: (req: unknown) => void = () => {},
   restores: Restore[] = [],
   download: (req: unknown) => void = () => {},
   canManage = true,
+  into = "",
 ) {
   const now = restores;
   return renderWithApi(
-    <Backups projectId="a1" canManage={canManage} canTake />,
+    <Page canManage={canManage} />,
     createRouterTransport(({ service }) => {
       service(BackupService, {
         listBackups: () =>
@@ -126,13 +136,13 @@ function open(
         },
       });
     }),
+    `/panel/projects/a1/backups/${into}`,
   );
 }
 
+/** All that is in the only good one, from the page of its day. */
 const lookInside = async () => {
-  const buttons = await screen.findAllByRole("button", { name: /^Look inside the backup/ });
-  expect(buttons).toHaveLength(1); // not into one that failed
-  fireEvent.click(buttons[0] as HTMLElement);
+  fireEvent.click(await screen.findByRole("link", { name: /^Several things at once/ }));
   await screen.findByRole("list", { name: "Files in the home" });
   await screen.findByRole("checkbox", { name: "alice_shop" });
 };
@@ -217,6 +227,17 @@ describe("BackupContents", () => {
         { item: { case: "file", value: "sites/press" } },
       ],
     });
+  });
+
+  it("shows only that part for which somebody came", async () => {
+    open(undefined, [], undefined, true, "b1/mail");
+    expect(await screen.findByRole("heading", { level: 1, name: "Mail" })).toBeVisible();
+    expect(await screen.findByRole("checkbox", { name: /^anna@example.com/ })).toBeVisible();
+    expect(screen.queryByRole("checkbox", { name: "alice_shop" })).toBeNull();
+    expect(screen.queryByRole("list", { name: "Files in the home" })).toBeNull();
+    // Mail goes nowhere but into its mailbox.
+    expect(screen.queryByRole("radio")).toBeNull();
+    await expectAccessible();
   });
 
   it("does not take a folder and what is in it", async () => {
@@ -314,9 +335,9 @@ describe("BackupContents", () => {
   it("only downloads for those who can change nothing", async () => {
     const download = vi.fn();
     const { container } = open(undefined, [], download, false);
-    expect(await screen.findByText("You can take your data along")).toBeVisible();
+    expect(await screen.findByText("You can take along what is in it.")).toBeVisible();
     expect(screen.queryByRole("button", { name: "Back up now" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /^Look inside the backup/ }));
+    fireEvent.click(screen.getByRole("link", { name: "All that is in it, on one page" }));
     await screen.findByRole("list", { name: "Files in the home" });
     expect(await screen.findByText("gone@example.com")).toBeVisible();
     expect(await screen.findByText("alice_gone")).toBeVisible();
@@ -342,8 +363,8 @@ describe("BackupContents", () => {
     fireEvent.click(screen.getByRole("button", { name: "Put back" }));
     expect(await screen.findByText(/is being backed up/)).toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: "Choose notes.txt" })).toBeChecked();
-    fireEvent.click(screen.getByRole("button", { name: "All backups" }));
-    expect(await screen.findByRole("list", { name: "Backups" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("link", { name: "Backups" }));
+    expect(await screen.findByRole("group", { name: "Which day" })).toBeInTheDocument();
   });
 
   it("shows what was put back, and where it is", async () => {

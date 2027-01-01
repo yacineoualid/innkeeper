@@ -82,9 +82,9 @@ export function useUploads(projectId: string, onUploaded: () => void) {
 
   return {
     items,
-    /** Queues files for dir; names in taken ask before they replace. */
-    add(files: File[], dir: string, taken: Set<string>) {
-      const added = files.map((file): Transfer => {
+    /** Queues files, each for its folder. One whose name is taken there asks before it replaces that. */
+    add(files: { file: File; dir: string; taken: boolean }[]) {
+      const added = files.map(({ file, dir, taken }): Transfer => {
         let error = checkFileName(file.name);
         if (!error && file.size > maxTransferBytes) {
           error = `This file has ${formatBytes(BigInt(file.size))}: upload files of at most 4 GiB, or use SFTP.`;
@@ -94,7 +94,7 @@ export function useUploads(projectId: string, onUploaded: () => void) {
           file,
           dir,
           sent: 0,
-          state: error ? "failed" : taken.has(file.name) ? "asking" : "waiting",
+          state: error ? "failed" : taken ? "asking" : "waiting",
           error,
           replace: false,
           abort: new AbortController(),
@@ -121,16 +121,19 @@ export function UploadList({ uploads }: { uploads: ReturnType<typeof useUploads>
   if (items.length === 0) return null;
   const finished = items.some((t) => ["done", "failed", "cancelled"].includes(t.state));
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-line p-3">
+    <div className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-4">
       <div className="flex items-center justify-between gap-3">
-        <h3 className="text-sm font-medium">Uploads</h3>
+        <h2 className="font-semibold">Uploads</h2>
         {finished && (
           <Button variant="ghost" onClick={uploads.clear}>
             Clear finished
           </Button>
         )}
       </div>
-      <ul aria-label="Uploads" className="flex flex-col divide-y divide-line">
+      <ul
+        aria-label="Uploads"
+        className="flex max-h-80 flex-col divide-y divide-line overflow-y-auto"
+      >
         {items.map((t) => (
           <UploadItem key={t.key} transfer={t} uploads={uploads} />
         ))}

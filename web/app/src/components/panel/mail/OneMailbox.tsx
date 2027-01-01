@@ -46,6 +46,7 @@ import {
 } from "../../../lib/mail.ts";
 import { formatBytes } from "../../../lib/nodes.ts";
 import { StepUpCancelled } from "../../../lib/stepup.ts";
+import { Opens } from "../../Opens.tsx";
 import { useStepUp } from "../../StepUp.tsx";
 import { FetchLine, MailboxFetch } from "../MailboxFetch.tsx";
 import { LeadsTo } from "./OneAddress.tsx";
@@ -206,38 +207,6 @@ export function OneMailbox({
 }
 
 const textButton = `w-fit ${textLink} pointer-coarse:min-h-11`;
-
-/** A line that opens what it is about below itself. */
-function Opens({
-  icon,
-  title,
-  says,
-  below,
-  open,
-  onToggle,
-  children,
-}: {
-  icon: ReactNode;
-  title: string;
-  says?: string;
-  /** What goes on with it, also while it is closed. */
-  below?: ReactNode;
-  open: boolean;
-  onToggle: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <div>
-      <button type="button" aria-expanded={open} onClick={onToggle} className={moreRow}>
-        <More icon={icon} title={title}>
-          {says}
-        </More>
-      </button>
-      {below && <div className="pb-3 ps-8">{below}</div>}
-      {open && <div className="pb-4">{children}</div>}
-    </div>
-  );
-}
 
 function Size({ mailbox: m, onChange, onClose }: PartProps & { onClose: () => void }) {
   const transport = useTransport();

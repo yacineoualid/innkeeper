@@ -11,7 +11,7 @@ export const projectSections = [
   { id: "email", label: "Email" },
   { id: "apps", label: "Apps" },
   { id: "databases", label: "Databases" },
-  { id: "files", label: "Files and access" },
+  { id: "files", label: "Files" },
   { id: "backups", label: "Backups" },
   { id: "security", label: "Security" },
   // The first page leads there.

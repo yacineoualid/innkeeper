@@ -11,7 +11,7 @@ Ging sie gestern noch, stellt **Go back to an earlier day** den Stand der letzte
 
 Auf der Seite der Website hat der Teil über WordPress **Undo the last change**. Das bringt die Dateien und die Datenbank von vor dem letzten Update zurück, das Sie im Panel gemacht haben. Was seither auf der Website geschrieben wurde, ist dann weg, zum Beispiel Bestellungen und Kommentare. Tun Sie es also bald oder gar nicht.
 
-Liegt es an einem Plugin, können Sie auch mit **Browse files** in den Ordner `wp-content/plugins` gehen und dem Ordner des Plugins einen anderen Namen geben. WordPress läuft dann ohne es weiter.
+Liegt es an einem Plugin, können Sie auch unter **Files** im Ordner `wp-content/plugins` den des Plugins öffnen und ihm mit **Rename, or move** einen anderen Namen geben. WordPress läuft dann ohne es weiter.
 
 ## Es begann nach einer neuen Version von PHP
 

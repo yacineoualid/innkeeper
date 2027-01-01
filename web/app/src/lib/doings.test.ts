@@ -87,7 +87,8 @@ describe("what people can do", () => {
     const titles = all.map((e) => e.asked?.show).filter((s) => s !== undefined);
     expect(titles.length).toBeGreaterThan(8);
     for (const title of titles) {
-      expect(text, title).toMatch(new RegExp(`(title|aria-label)(=|: | = )\\{?[^\\n]*"${title}"`));
+      const words = title.replace(/[()]/g, "\\$&");
+      expect(text, title).toMatch(new RegExp(`(title|aria-label)(=|: | = )\\{?[^\\n]*"${words}"`));
     }
   });
 

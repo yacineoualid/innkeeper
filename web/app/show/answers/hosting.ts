@@ -64,6 +64,7 @@ import {
 import { type Made, made } from "../transport.ts";
 import { asCustomer, visitor } from "../visitor.ts";
 import { alias, domains } from "./domains.ts";
+import { filesHere, listed, unpackedInto, ways } from "./files.ts";
 import { owner, staff } from "./people.ts";
 
 /** Whose projects the visitor sees. */
@@ -259,6 +260,13 @@ function step(id: string): Site | undefined {
 /** Sites of files in which nothing is yet, and those into which some are being unpacked. */
 const empty = new Set<string>();
 const unpacked = new Map<string, number>();
+
+/** Whether a folder is that of a site in which nothing is yet. */
+const isEmpty = (path: string) =>
+  [...empty].some((id) => `${path}/`.includes(`/${allSites().find((s) => s.id === id)?.name}/`));
+
+/** Which nights' backups there are: a week of them, then four weeks, and six months. */
+const kept = [0, 1, 2, 3, 4, 5, 6, 11, 18, 25, 32, 61, 92, 122, 153, 183];
 
 /** Whether a site's domain leads here. */
 const leadsHere = (s: Site) => s.dnsRecords.length === 0;
@@ -814,29 +822,37 @@ export function hosting(): Made[] {
       }),
     }),
     ...domains(),
+    ...ways(),
     made(BackupService, {
       listBackups: (r) => ({
         // Whoever came today has none yet.
-        backups: Array.from({ length: Math.min(14, ageOf(r.accountId)) }, (_, i) => ({
-          id: `b${i}`,
-          kind: BackupKind.NIGHTLY,
-          state: BackupState.SUCCEEDED,
-          createdAt: night(i),
-          startedAt: night(i),
-          endedAt: night(i),
-          files: 41_200n - BigInt(i * 31),
-          bytes: 4200n * MB,
-          addedBytes: BigInt(18 + ((i * 7) % 23)) * MB,
-        })),
+        backups: kept
+          .filter((back) => back < ageOf(r.accountId))
+          .map((i) => ({
+            id: `b${i}`,
+            kind: BackupKind.NIGHTLY,
+            state: BackupState.SUCCEEDED,
+            createdAt: night(i),
+            startedAt: night(i),
+            endedAt: night(i),
+            files: 41_200n - BigInt(i * 31),
+            bytes: 4200n * MB,
+            addedBytes: BigInt(18 + ((i * 7) % 23)) * MB,
+          })),
         nightly: true,
         nextAt: night(-1),
-        place: { name: "s3.nordlicht.example" },
+        keep: { days: 7, weeks: 4, months: 6 },
+        // The host's own business, so its customers do not see where that is.
+        place: { name: visitor() === "jonas" ? "backups at s3.nordlicht.example" : "" },
         storedBytes: 5100n * MB,
       }),
       listBackupFiles: (r) => ({
-        files: ({ "": ["logs", "sites"], sites: ["journal", "shop"] }[r.path] ?? []).map(
-          (name) => ({ name, type: BackupFileType.FOLDER, modifiedAt: ago(3 * day) }),
-        ),
+        files: listed(r.path).map((e) => ({
+          name: e.name,
+          type: e.type === FileType.DIRECTORY ? BackupFileType.FOLDER : BackupFileType.FILE,
+          size: e.size,
+          modifiedAt: ago(60 * day),
+        })),
       }),
       listBackupDatabases: () => ({
         databases: mine()
@@ -849,16 +865,27 @@ export function hosting(): Made[] {
           address: m.address,
           messages: BigInt(m.messages),
           bytes: m.usedBytes,
+          exists: true,
+          folders: [
+            { name: "INBOX", messages: BigInt(m.messages - 40), bytes: m.usedBytes - 4n * MB },
+            { name: "Sent", messages: 40n, bytes: 4n * MB },
+          ],
         })),
       }),
+      listBackupContainerApps: () => ({ apps: [] }),
       restoreBackup: () => ({}),
+      createBackupDownload: () => ({ url: "#download" }),
     }),
     made(FileService, {
-      readFile: () => ({
-        content: new TextEncoder().encode(
-          "<h1>New</h1><p>This site is ready. Upload its files to its folder.</p>",
-        ),
-      }),
+      ...filesHere,
+      readFile: (r, c) =>
+        isEmpty(r.path)
+          ? {
+              content: new TextEncoder().encode(
+                "<h1>New</h1><p>This site is ready. Upload its files to its folder.</p>",
+              ),
+            }
+          : (filesHere.readFile?.(r, c) ?? {}),
       startUpload: (r) => ({ uploadId: String(r.size) }),
       sendUploadChunk: (r) => ({ done: Number(r.offset) + r.data.length >= Number(r.uploadId) }),
       unpackIntoSite: (r) => {
@@ -875,6 +902,7 @@ export function hosting(): Made[] {
           };
         }
         empty.delete(r.siteId);
+        unpackedInto(allSites().find((s) => s.id === r.siteId)?.name ?? "");
         return {
           unpacking: {
             state: UnpackingState.DONE,
@@ -885,28 +913,13 @@ export function hosting(): Made[] {
           },
         };
       },
-      listFiles: (r) =>
-        [...empty].some((id) => r.path.includes(`/${allSites().find((s) => s.id === id)?.name}/`))
-          ? {
-              path: r.path,
-              home: "/home/annas-tulips",
-              entries: [{ name: "index.html", type: FileType.FILE, size: 320n, mode: 0o644 }],
-            }
-          : {
-              path: r.path,
-              home: "/home/annas-tulips",
-              entries: [
-                { name: "sites", type: FileType.DIRECTORY, mode: 0o755, modified: ago(3 * day) },
-                { name: "logs", type: FileType.DIRECTORY, mode: 0o750, modified: ago(hour) },
-                {
-                  name: "notes.txt",
-                  type: FileType.FILE,
-                  size: 2140n,
-                  mode: 0o644,
-                  modified: ago(8 * day),
-                },
-              ],
-            },
+      listFiles: (r) => ({
+        path: r.path,
+        home: "/home/annas-tulips",
+        entries: isEmpty(r.path)
+          ? [{ name: "index.html", type: FileType.FILE, size: 320n, mode: 0o644 }]
+          : listed(r.path),
+      }),
     }),
     made(MonitorService, {
       listAlerts: (r) => ({
