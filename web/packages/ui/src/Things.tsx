@@ -137,24 +137,40 @@ export function Used({
   value,
   max,
   format = String,
+  words,
+  shows = false,
+  nearly = 0.95,
 }: {
   /** What it is of, such as "Room in hello@example.com". It is read out only. */
   label: string;
   value: number;
   max: number;
   format?: (value: number) => string;
+  /** What stands there instead of both numbers, such as "31%". */
+  words?: string;
+  /** The label is seen, too. */
+  shows?: boolean;
+  /** From which share on it is red. */
+  nearly?: number;
 }) {
   const id = useId();
   const part = max > 0 ? Math.min(value / max, 1) : 0;
-  const text = `${format(value)} of ${format(max)}`;
+  const text = words ?? `${format(value)} of ${format(max)}`;
   return (
     <div className="flex flex-col gap-1.5">
       <span className="text-sm">
-        <span id={id} className="sr-only">
-          {label}:{" "}
+        <span id={id} className={shows ? "text-fg-muted" : "sr-only"}>
+          {label}
+          {!shows && ":"}{" "}
         </span>
-        <span className="font-medium tabular-nums">{format(value)}</span>{" "}
-        <span className="text-fg-muted">of {format(max)}</span>
+        {words ? (
+          <span className="font-medium tabular-nums">{words}</span>
+        ) : (
+          <>
+            <span className="font-medium tabular-nums">{format(value)}</span>{" "}
+            <span className="text-fg-muted">of {format(max)}</span>
+          </>
+        )}
       </span>
       {/* biome-ignore lint/a11y/useSemanticElements: a native <meter> cannot be styled alike in every browser */}
       <div
@@ -169,7 +185,7 @@ export function Used({
         <div
           className={cx(
             "h-full rounded-full forced-colors:bg-[CanvasText]",
-            part >= 0.95 ? "bg-danger-fg" : "bg-primary",
+            part >= nearly ? "bg-danger-fg" : "bg-primary",
           )}
           style={{ width: `${Math.max(part * 100, value > 0 ? 2 : 0)}%` }}
         />

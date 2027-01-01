@@ -20,6 +20,7 @@ export function Rule({
   holds,
   children,
   action,
+  below,
 }: {
   /** What it is about, in a few words. */
   name: string;
@@ -29,6 +30,8 @@ export function Rule({
   children?: ReactNode;
   /** A button that opens what changes it, or a switch. */
   action?: ReactNode;
+  /** What needs all of the width, such as a list of what is meant. */
+  below?: ReactNode;
 }) {
   return (
     <li className="flex flex-wrap items-center justify-between gap-x-5 gap-y-3 py-4">
@@ -38,6 +41,7 @@ export function Rule({
         {children && <div className="text-fg-muted [overflow-wrap:anywhere]">{children}</div>}
       </div>
       {action}
+      {below && <div className="min-w-0 basis-full">{below}</div>}
     </li>
   );
 }
