@@ -6,6 +6,7 @@ import {
   Bars,
   Card,
   DarkDoor,
+  LastRuns,
   Nights,
   Setting,
   Settings,
@@ -34,6 +35,21 @@ export const Columns: StoryObj = {
         label="Page views by day"
         head={["Day", "Page views"]}
         bars={views.map((value, i) => ({ name: `${i + 18} December`, value }))}
+      />
+    </Card>
+  ),
+};
+
+export const LastTimes: StoryObj = {
+  render: () => (
+    <Card title="Jobs" className="max-w-sm">
+      <LastRuns
+        label="Of the last twenty runs, one failed"
+        runs={Array.from({ length: 20 }, (_, i) => ({
+          name: `Run ${i + 1}`,
+          value: 40 + ((i * 7) % 20),
+          failed: i === 8,
+        }))}
       />
     </Card>
   ),

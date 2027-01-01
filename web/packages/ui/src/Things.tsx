@@ -76,7 +76,12 @@ export function Thing({
           {icon}
         </span>
       )}
-      <div className={cx("flex min-w-0 flex-col", words ? "flex-[3_1_9rem]" : "flex-[1_1_12rem]")}>
+      <div
+        className={cx(
+          "flex min-w-0 flex-col",
+          words ? "flex-[3_1_9rem]" : "flex-[1_1_8rem] sm:flex-[1_1_12rem]",
+        )}
+      >
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           {title}
           {status}
@@ -89,7 +94,7 @@ export function Thing({
             words
               ? // Beside the name if there is room for both, and else below it.
                 "order-1 flex min-w-0 basis-full flex-col ps-14 @min-[38.5rem]:order-none @min-[38.5rem]:flex-[2_1_9rem] @min-[38.5rem]:ps-0"
-              : "w-40 shrink-0 max-sm:order-last max-sm:w-full"
+              : "w-40 shrink-0 max-sm:order-last max-sm:w-full max-sm:ps-14"
           }
         >
           {aside}
@@ -116,7 +121,8 @@ export function Thing({
           strokeWidth={2}
           strokeLinecap="round"
           strokeLinejoin="round"
-          className="shrink-0 text-fg-muted rtl:rotate-180"
+          // A phone has no room for both, and the name says that it opens.
+          className={cx("shrink-0 text-fg-muted rtl:rotate-180", !!actions && "max-sm:hidden")}
         >
           <path d="M9 5l7 7-7 7" />
         </svg>

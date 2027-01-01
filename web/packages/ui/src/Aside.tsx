@@ -3,6 +3,7 @@
 import * as RadixDialog from "@radix-ui/react-dialog";
 import { ChevronLeft, X } from "lucide-react";
 import { type ReactNode, useRef } from "react";
+import { cx } from "./cx.ts";
 
 /**
  * One thing of a list, opened at the side of it: the list stays where it is, and one goes on to the next. On a phone it
@@ -13,6 +14,7 @@ export function Aside({
   title,
   description,
   open,
+  wide = false,
   onClose,
   children,
 }: {
@@ -21,6 +23,8 @@ export function Aside({
   /** What else is said of it in a few words. */
   description?: ReactNode;
   open: boolean;
+  /** For something that needs the room, such as a file. */
+  wide?: boolean;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -42,7 +46,10 @@ export function Aside({
           }}
           // It tells it from a window that asks something: keys for the whole page work here.
           data-aside=""
-          className="fixed inset-y-0 end-0 z-50 flex w-full flex-col overflow-y-auto border-line bg-raised text-fg shadow-lg focus:outline-none max-sm:bg-canvas sm:w-[min(30rem,92vw)] sm:border-s"
+          className={cx(
+            "fixed inset-y-0 end-0 z-50 flex w-full flex-col overflow-y-auto border-line bg-raised text-fg shadow-lg focus:outline-none max-sm:bg-canvas sm:border-s",
+            wide ? "sm:w-[min(48rem,92vw)]" : "sm:w-[min(30rem,92vw)]",
+          )}
           onCloseAutoFocus={(event) => {
             const back = opener.current;
             if (!(back instanceof HTMLElement) || !back.isConnected || back === document.body)
