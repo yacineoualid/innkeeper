@@ -1112,6 +1112,7 @@ test("the clients of that WHMCS come here, one of them first", async ({ browser 
   // She has what she had there: the contract, what is open, and her bills to read.
   await here.first().getByRole("link").click();
   await expect(page.getByRole("heading", { name: tilda.name, level: 1 })).toBeVisible();
+  await openPart(page, "bills");
   const old = card(page, "Bills from before");
   await old
     .getByRole("button", { name: /^Bill / })
