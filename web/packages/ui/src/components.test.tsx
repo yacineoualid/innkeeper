@@ -12,6 +12,7 @@ import { Notice } from "./Feedback.tsx";
 import { Finder, type FinderGroup } from "./Finder.tsx";
 import { Checkbox, ChoiceGroup, Field, SegmentedControl, Switch, TextArea } from "./Form.tsx";
 import { ShownOnce } from "./HandOn.tsx";
+import { Kept } from "./Kept.tsx";
 import { Meter } from "./Layout.tsx";
 import { Menu, MenuItem, MenuRadioGroup, MenuRadioItem } from "./Menu.tsx";
 import { Door, initials, NeedsLater, NeedsYou, NothingNeeded } from "./Page.tsx";
@@ -328,6 +329,37 @@ function PageWithWindow({ gone = false }: { gone?: boolean }) {
     </>
   );
 }
+
+function Section({ seen }: { seen: boolean }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Kept seen={seen}>
+      <input aria-label="Half typed" />
+      <Dialog title="A question" trigger={<Button>Ask</Button>} />
+      <Button onClick={() => setOpen(true)}>More</Button>
+      <Aside open={open} onClose={() => setOpen(false)} title="At the side">
+        <p>All about it</p>
+      </Aside>
+    </Kept>
+  );
+}
+
+describe("what is kept out of sight", () => {
+  it.each(["Ask", "More"])("has no window open, nor when one is back (%s)", async (button) => {
+    const { rerender } = render(<Section seen />);
+    fireEvent.change(screen.getByLabelText("Half typed"), { target: { value: "winter" } });
+    fireEvent.click(screen.getByRole("button", { name: button }));
+    expect(await screen.findByRole("dialog")).toBeVisible();
+    rerender(<Section seen={false} />);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    rerender(<Section seen />);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByLabelText("Half typed")).toHaveValue("winter");
+    // And it opens again.
+    fireEvent.click(screen.getByRole("button", { name: button }));
+    expect(await screen.findByRole("dialog")).toBeVisible();
+  });
+});
 
 describe("Dialog without a trigger", () => {
   it.each([false, true])("gives the focus back to what had it (taken out: %s)", async (gone) => {
