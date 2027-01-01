@@ -10,7 +10,16 @@ import {
   type ReadFiguresResponse,
   type TaxedSales,
 } from "@innkeeper/api";
-import { Button, Card, Checkbox, Meter, Notice, SelectField } from "@innkeeper/ui";
+import {
+  Button,
+  Card,
+  Checkbox,
+  Columns,
+  Meter,
+  Notice,
+  PageHead,
+  SelectField,
+} from "@innkeeper/ui";
 import { type ReactNode, useState } from "react";
 import { months, quarters, type Span, years } from "../../lib/books.ts";
 import { errorMessage } from "../../lib/errors.ts";
@@ -25,16 +34,24 @@ export function BooksPage() {
   const { data, error } = useQuery(BillingSettingsService.method.readBillingSettings);
   const now = data?.today && timestampDate(data.today);
   return (
-    <>
-      <Limit />
+    <div className="flex flex-col gap-5">
+      <PageHead title="Books">
+        What the tax office wants to know, and what your bookkeeper needs.
+      </PageHead>
       {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
       {now && (
-        <>
+        <Columns
+          beside={
+            <>
+              <Export now={now} />
+              <Limit />
+            </>
+          }
+        >
           <Figures now={now} />
-          <Export now={now} />
-        </>
+        </Columns>
       )}
-    </>
+    </div>
   );
 }
 
@@ -64,7 +81,7 @@ function Limit() {
         )}
         <p className="text-fg-muted">
           {data.oneStop
-            ? "They pay the VAT of their own country now. You pass it on through the One-Stop-Shop, with the figures below."
+            ? "They pay the VAT of their own country now. You pass it on through the One-Stop-Shop, with the figures of each quarter."
             : "Innkeeper writes to you once 80% are reached. With the sale that goes over it, consumers pay the VAT of their own country by themselves. Then you need the One-Stop-Shop of your tax office."}
         </p>
         {data.missing.length > 0 && <Missing currencies={data.missing} />}
@@ -132,7 +149,7 @@ function Figures({ now }: { now: Date }) {
       description="Tax belongs to the day on which a bill was paid, or to the end of what it is for, whichever comes first. Have your tax adviser look at the first ones."
     >
       <div className="flex flex-col gap-5">
-        <div className="grid grid-cols-1 sm:grid-cols-2">
+        <div className="sm:max-w-72">
           <SpanSelect now={now} value={time} onChange={setTime} />
         </div>
         {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
@@ -315,9 +332,7 @@ function Export({ now }: { now: Date }) {
       description="An archive with all bills, and all that moved, as tables. Spreadsheets and most programs for bookkeeping read them."
     >
       <div className="flex flex-col gap-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2">
-          <SpanSelect now={now} value={time} onChange={setTime} withYears />
-        </div>
+        <SpanSelect now={now} value={time} onChange={setTime} withYears />
         <Checkbox
           label="With the papers of all bills"
           checked={papers}

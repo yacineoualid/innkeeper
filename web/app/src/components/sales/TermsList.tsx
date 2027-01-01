@@ -4,8 +4,21 @@ import { timestampFromDate, timestampMs } from "@bufbuild/protobuf/wkt";
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
 import { type Terms, TermsRole, TermsService, type TermsVersion } from "@innkeeper/api";
-import { Badge, Button, Card, Checkbox, Field, Notice, SelectField, TextArea } from "@innkeeper/ui";
-import { type FormEvent, useState } from "react";
+import {
+  Badge,
+  Button,
+  Card,
+  Checkbox,
+  Dialog,
+  EmptyState,
+  Field,
+  Notice,
+  PageHead,
+  SelectField,
+  TextArea,
+} from "@innkeeper/ui";
+import { ScrollText } from "lucide-react";
+import { type FormEvent, useId, useState } from "react";
 import { languageName } from "../../lib/billing.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatDate, formatTime } from "../../lib/format.ts";
@@ -17,57 +30,77 @@ import { UsualTerms } from "./UsualTerms.tsx";
 /** The host's own texts, with their versions (ADR-0045, decisions 18 to 20). */
 export function TermsList({ canManage }: { canManage: boolean }) {
   const { data, error, isPending, refetch } = useQuery(TermsService.method.listTerms);
+  const [adding, setAdding] = useState(false);
   const hold = data?.terms.filter((t) => !t.retiredAt) ?? [];
   const retired = data?.terms.filter((t) => t.retiredAt) ?? [];
+  const box = "divide-y divide-line rounded-xl border border-line bg-surface px-5";
   return (
-    <>
-      <Card
-        title="Your terms"
-        description="Your own texts, such as the terms of service. Customers read them in their panel, and agree to them there if you ask."
+    <div className="flex flex-col gap-5">
+      <PageHead
+        title="Terms"
+        actions={
+          canManage &&
+          data &&
+          !adding && (
+            <Button variant="primary" onClick={() => setAdding(true)}>
+              Add a text
+            </Button>
+          )
+        }
       >
-        {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
-        {isPending && <p className="text-fg-muted">Loading…</p>}
-        {data && hold.length === 0 && <p className="text-fg-muted">There is none yet.</p>}
-        {hold.length > 0 && (
-          <ul aria-label="Your terms" className="divide-y divide-line">
-            {hold.map((t) => (
-              <Item
-                key={t.id}
-                terms={t}
-                customers={data?.customers ?? 0}
-                language={data?.language}
-                canManage={canManage}
-                onChange={refetch}
-              />
-            ))}
-          </ul>
-        )}
-        {retired.length > 0 && (
-          <details className="mt-3">
-            <summary className="cursor-pointer text-sm font-medium">
-              Retired ({retired.length})
-            </summary>
-            <ul aria-label="Retired" className="divide-y divide-line">
-              {retired.map((t) => (
-                <Item key={t.id} terms={t} customers={data?.customers ?? 0} />
-              ))}
-            </ul>
-          </details>
-        )}
-      </Card>
-      {canManage && data && (
+        Your own texts, such as the terms of service. Customers read them in their panel, and agree
+        to them there if you ask.
+      </PageHead>
+      {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
+      {isPending && <p className="text-fg-muted">Loading…</p>}
+      {adding && data && (
         <Card title="Add a text">
           <VersionForm
             label="New text"
-            key={data.terms.length}
             language={data.language}
             taken={hold.map((t) => t.role)}
-            onDone={refetch}
+            onDone={async () => {
+              await refetch();
+              setAdding(false);
+            }}
+            onCancel={() => setAdding(false)}
           />
         </Card>
       )}
+      {data && hold.length === 0 && !adding && (
+        <EmptyState icon={<ScrollText size={28} />} title="No texts yet">
+          What they have to say depends on where you and your customers are. Below is what hosts
+          usually need.
+        </EmptyState>
+      )}
+      {hold.length > 0 && (
+        <ul aria-label="Your terms" className={box}>
+          {hold.map((t) => (
+            <Item
+              key={t.id}
+              terms={t}
+              customers={data?.customers ?? 0}
+              language={data?.language}
+              canManage={canManage}
+              onChange={refetch}
+            />
+          ))}
+        </ul>
+      )}
+      {retired.length > 0 && (
+        <details>
+          <summary className="cursor-pointer text-sm font-medium">
+            Retired ({retired.length})
+          </summary>
+          <ul aria-label="Retired" className={`mt-3 ${box}`}>
+            {retired.map((t) => (
+              <Item key={t.id} terms={t} customers={data?.customers ?? 0} />
+            ))}
+          </ul>
+        </details>
+      )}
       <UsualTerms />
-    </>
+    </div>
   );
 }
 
@@ -115,12 +148,12 @@ function Item({
               <Badge tone="neutral">{termsRoleLabel(terms.role)}</Badge>
             )}
         </p>
-        {canManage && !doing && (
+        {canManage && doing !== "version" && (
           <div className="flex flex-wrap gap-2">
             <Button aria-label={`New version of ${terms.name}`} onClick={() => setDoing("version")}>
               New version…
             </Button>
-            <Button aria-label={`What ${terms.name} is`} onClick={() => setDoing("role")}>
+            <Button aria-label={`What it is: ${terms.name}`} onClick={() => setDoing("role")}>
               What it is…
             </Button>
             <Button aria-label={`Retire ${terms.name}`} onClick={() => setDoing("retire")}>
@@ -160,23 +193,24 @@ function Item({
         />
       )}
       {doing === "retire" && (
-        <Notice tone="warning" title={`Retire ${terms.name}?`}>
-          <div className="flex flex-col gap-3">
-            <p>
-              It holds no longer, and new customers do not see it. Who agreed to it stays known. If
-              nobody did, it is removed.
-            </p>
-            <div className="flex flex-wrap gap-2">
+        <Dialog
+          open
+          onOpenChange={(to) => !to && !busy && setDoing(undefined)}
+          title={`Retire ${terms.name}?`}
+          description="It holds no longer, and new customers do not see it. Who agreed to it stays known. If nobody did, it is removed."
+          footer={
+            <>
               <Button variant="danger" busy={busy} onClick={() => void retire()}>
                 Retire it
               </Button>
               <Button onClick={() => setDoing(undefined)} disabled={busy}>
                 Cancel
               </Button>
-            </div>
-            {error && <p className="font-medium text-danger-fg">{error}</p>}
-          </div>
-        </Notice>
+            </>
+          }
+        >
+          {error && <Notice tone="danger">{error}</Notice>}
+        </Dialog>
       )}
     </li>
   );
@@ -234,6 +268,7 @@ function RoleForm({
   onDone: () => Promise<unknown>;
   onCancel: () => void;
 }) {
+  const id = useId();
   const transport = useTransport();
   const [role, setRole] = useState(terms.role);
   const [busy, setBusy] = useState(false);
@@ -254,23 +289,32 @@ function RoleForm({
   }
 
   return (
-    <form
-      onSubmit={save}
-      noValidate
-      aria-label={`What ${terms.name} is`}
-      className="flex flex-col gap-4 rounded-md border border-line p-3"
+    <Dialog
+      open
+      onOpenChange={(to) => !to && !busy && onCancel()}
+      title={`What ${terms.name} is`}
+      footer={
+        <>
+          <Button type="submit" form={id} variant="primary" busy={busy}>
+            Save
+          </Button>
+          <Button onClick={onCancel} disabled={busy}>
+            Cancel
+          </Button>
+        </>
+      }
     >
-      <RoleField value={role} onChange={setRole} />
-      {error && <Notice tone="danger">{error}</Notice>}
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" variant="primary" busy={busy}>
-          Save
-        </Button>
-        <Button onClick={onCancel} disabled={busy}>
-          Cancel
-        </Button>
-      </div>
-    </form>
+      <form
+        id={id}
+        onSubmit={save}
+        noValidate
+        aria-label={`What ${terms.name} is`}
+        className="flex flex-col gap-4"
+      >
+        <RoleField value={role} onChange={setRole} />
+        {error && <Notice tone="danger">{error}</Notice>}
+      </form>
+    </Dialog>
   );
 }
 

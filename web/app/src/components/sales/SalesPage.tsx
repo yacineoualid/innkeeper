@@ -2,7 +2,7 @@
 
 import { Notice, PageHead } from "@innkeeper/ui";
 import { ForFirm, firmName, useFirmChoice } from "../../lib/firm.tsx";
-import { type SalesSection, salesSection, salesSections } from "../../lib/sales.ts";
+import { salesSection, salesSections } from "../../lib/sales.ts";
 import { BankPage } from "../billing/BankPage.tsx";
 import { BillsPage } from "../billing/BillsPage.tsx";
 import { BooksPage } from "../billing/BooksPage.tsx";
@@ -32,19 +32,6 @@ export interface SellingReseller {
   /** They are no reseller any more, and have the books of what they sold. */
   former: boolean;
 }
-
-/** Those that say in their own head how things are. */
-const withHead: SalesSection[] = [
-  "products",
-  "orders",
-  "shop",
-  "domains",
-  "vouchers",
-  "bills",
-  "payments",
-  "not-paid",
-  "renewals",
-];
 
 /** What the host or a reseller sells, at which prices and as whom (ADR-0045). */
 export function SalesPage({
@@ -80,7 +67,8 @@ export function SalesPage({
   return (
     <div className="flex flex-col gap-6">
       {firm && !product && <WhoseSales firms={firms} firm={firm} onChoose={go} />}
-      {(!current || !withHead.includes(current)) && (
+      {/* All others say in a head of their own how things are. */}
+      {(!current || current === "whmcs" || (current === "domains" && !domains)) && (
         <PageHead title={salesSections.find((s) => s.id === current)?.label ?? "Sales"} />
       )}
       {reseller?.former && (

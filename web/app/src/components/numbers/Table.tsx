@@ -32,7 +32,7 @@ export function Table({
               <th
                 key={h}
                 scope="col"
-                className={`py-2 pe-4 font-medium last:pe-0 ${i > 0 ? "text-end" : "text-start"}`}
+                className={`py-2 pe-4 font-medium whitespace-nowrap last:pe-0 ${i > 0 ? "text-end" : "text-start"}`}
               >
                 {h || <span className="sr-only">{unseen}</span>}
               </th>
@@ -47,7 +47,7 @@ export function Table({
 
 export function Head({ children }: { children: ReactNode }) {
   return (
-    <th scope="row" className="py-2 pe-4 text-start font-normal">
+    <th scope="row" className="min-w-32 py-2 pe-4 text-start font-normal">
       {children}
     </th>
   );

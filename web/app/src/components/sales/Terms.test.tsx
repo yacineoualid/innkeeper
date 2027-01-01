@@ -154,6 +154,7 @@ describe("TermsList", () => {
     const calls = none();
     renderWithApi(<TermsList canManage />, console_(calls));
     await screen.findByRole("list", { name: "Your terms" });
+    fireEvent.click(screen.getByRole("button", { name: "Add a text" }));
     const form = within(screen.getByRole("form", { name: "New text" }));
     fireEvent.change(form.getByLabelText("Name"), { target: { value: "Terms of service" } });
     fireEvent.change(form.getByLabelText("Text"), { target: { value: "Be kind." } });
@@ -171,18 +172,18 @@ describe("what a text is, and in which languages", () => {
     renderWithApi(<TermsList canManage />, console_(calls));
     const versions = await screen.findByRole("list", { name: "Versions of Terms of service" });
     expect(versions).toHaveTextContent("by Ada · in English and German");
-    fireEvent.click(screen.getByRole("button", { name: "What Terms of service is" }));
+    fireEvent.click(screen.getByRole("button", { name: "What it is: Terms of service" }));
     const form = within(screen.getByRole("form", { name: "What Terms of service is" }));
     expect(form.getByLabelText("What it is")).toHaveValue(String(TermsRole.TERMS));
     fireEvent.change(form.getByLabelText("What it is"), {
       target: { value: String(TermsRole.PRIVACY) },
     });
-    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(await form.findByText("You have a text for that, “Data”.")).toBeVisible();
     fireEvent.change(form.getByLabelText("What it is"), {
       target: { value: String(TermsRole.DATA) },
     });
-    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(screen.queryByRole("form", { name: /What Terms/ })).toBeNull());
     expect(calls.role.map((r) => r.role)).toEqual([TermsRole.PRIVACY, TermsRole.DATA]);
     expect(calls.role[1]?.termsId).toBe("t1");
@@ -192,6 +193,7 @@ describe("what a text is, and in which languages", () => {
     const calls = none();
     const { container } = renderWithApi(<TermsList canManage />, console_(calls));
     await screen.findByRole("list", { name: "Your terms" });
+    fireEvent.click(screen.getByRole("button", { name: "Add a text" }));
     const form = within(screen.getByRole("form", { name: "New text" }));
     // There are terms already: it offers what is missing.
     expect(form.getByLabelText("What it is")).toHaveValue(String(TermsRole.PRIVACY));

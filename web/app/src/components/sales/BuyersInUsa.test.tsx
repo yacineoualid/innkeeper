@@ -2,17 +2,30 @@
 
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { Code, ConnectError, createRouterTransport } from "@connectrpc/connect";
-import { GatewayService, ReadGatewayResponseSchema } from "@innkeeper/api";
+import {
+  GatewayService,
+  ReadGatewayResponseSchema,
+  ReadTaxesResponseSchema,
+  TaxService,
+  TaxStatus,
+} from "@innkeeper/api";
 import { fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { expectAccessible, renderWithApi } from "../test-utils.tsx";
-import { BuyersInUsa } from "./BuyersInUsa.tsx";
+import { TaxesPage } from "./TaxesPage.tsx";
 
 type Fields = Omit<MessageInitShape<typeof ReadGatewayResponseSchema>, "$typeName" | "$unknown">;
 
 function server(first: Fields, refuses = "") {
   let now = first;
   return createRouterTransport(({ service }) => {
+    service(TaxService, {
+      readTaxes: () =>
+        create(ReadTaxesResponseSchema, {
+          country: "US",
+          settings: { status: TaxStatus.REGISTERED, updatedAt: { seconds: 1_800_000_000n } },
+        }),
+    });
     service(GatewayService, {
       readGateway: () => create(ReadGatewayResponseSchema, now),
       setUsTaxes: (req) => {
@@ -25,39 +38,45 @@ function server(first: Fields, refuses = "") {
     });
   });
 }
+const open = async () =>
+  fireEvent.click(await screen.findByRole("button", { name: "Change… Buyers in the USA" }));
 
-describe("BuyersInUsa", () => {
-  it("has Stripe say the taxes, and turns that off again", async () => {
+describe("buyers in the USA", () => {
+  it("have Stripe say their taxes, and that can be turned off again", async () => {
     const { container } = renderWithApi(
-      <BuyersInUsa canManage />,
+      <TaxesPage canManage />,
       server({ gateway: { real: true } }),
     );
-    expect(await screen.findByText(/half a dollar for each bill/)).toBeInTheDocument();
+    expect(await screen.findByText("They pay no tax, unless you enter a rate")).toBeVisible();
+    await open();
+    expect(await screen.findByText(/half a dollar for each bill/)).toBeVisible();
     await expectAccessible(container);
     fireEvent.click(screen.getByRole("button", { name: "Have Stripe say the taxes" }));
-    expect(await screen.findByText(/You are registered in NY, TX\./)).toBeInTheDocument();
-    await expectAccessible(container);
-    fireEvent.click(screen.getByRole("button", { name: "Turn it off" }));
-    expect(
-      await screen.findByRole("button", { name: "Have Stripe say the taxes" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Stripe says what each of them pays")).toBeVisible();
+    expect(screen.getByText(/You are registered in NY, TX\./)).toBeVisible();
+    await open();
+    fireEvent.click(await screen.findByRole("button", { name: "Turn it off" }));
+    expect(await screen.findByText("They pay no tax, unless you enter a rate")).toBeVisible();
   });
 
-  it("says what is missing at Stripe", async () => {
+  it("say what is missing at Stripe", async () => {
     renderWithApi(
-      <BuyersInUsa canManage />,
+      <TaxesPage canManage />,
       server({ gateway: { real: true } }, "Stripe Tax is not set up yet"),
     );
+    await open();
     fireEvent.click(await screen.findByRole("button", { name: "Have Stripe say the taxes" }));
-    expect(await screen.findByText(/is not set up yet/i)).toBeInTheDocument();
+    expect(await screen.findByText(/is not set up yet/i)).toBeVisible();
   });
 
-  it("asks for Stripe first, and lets nobody change it who may only read", async () => {
-    const { unmount } = renderWithApi(<BuyersInUsa canManage />, server({}));
-    expect(await screen.findByRole("link", { name: "Ways to pay" })).toBeInTheDocument();
+  it("need Stripe first, and nobody changes it who may only read", async () => {
+    const { unmount } = renderWithApi(<TaxesPage canManage />, server({}));
+    await open();
+    expect(await screen.findByRole("link", { name: "Ways to pay" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Have Stripe say the taxes" })).toBeNull();
     unmount();
     renderWithApi(
-      <BuyersInUsa canManage={false} />,
+      <TaxesPage canManage={false} />,
       server({
         gateway: { saysUsTaxes: true },
         missingReports: [
@@ -66,10 +85,9 @@ describe("BuyersInUsa", () => {
         ],
       }),
     );
-    expect(await screen.findByText(/registered in no state there yet/)).toBeInTheDocument();
-    expect(screen.getByText(/only the customer who tries it/)).toBeInTheDocument();
-    expect(screen.queryByRole("button")).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "INV-1" })).toBeInTheDocument();
-    expect(screen.getByText(/CN-1: It said no\./)).toBeInTheDocument();
+    expect(await screen.findByText(/registered in no state there yet/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: /^Change/ })).toBeNull();
+    expect(screen.getByRole("link", { name: "INV-1" })).toBeVisible();
+    expect(screen.getByText(/CN-1: It said no\./)).toBeVisible();
   });
 });

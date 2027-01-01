@@ -146,7 +146,7 @@ describe("GatewayPage", () => {
     expect(within(form).getAllByText("Read")).toHaveLength(2);
     await expectAccessible(container);
 
-    fireEvent.click(within(form).getByRole("button", { name: "Connect" }));
+    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
     expect(await within(form).findByText("Enter both keys.")).toBeInTheDocument();
     fireEvent.change(within(form).getByLabelText("Publishable key"), {
       target: { value: "pk_live_1" },
@@ -154,10 +154,10 @@ describe("GatewayPage", () => {
     const secret = within(form).getByLabelText("Restricted key");
     expect(secret).toHaveAttribute("type", "password");
     fireEvent.change(secret, { target: { value: "sk_live_1" } });
-    fireEvent.click(within(form).getByRole("button", { name: "Connect" }));
+    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
     expect(await within(form).findByText(/this is the secret key/i)).toBeInTheDocument();
     fireEvent.change(secret, { target: { value: "rk_live_1" } });
-    fireEvent.click(within(form).getByRole("button", { name: "Connect" }));
+    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
     expect(await screen.findByText("Ada Hosting (acct_1)")).toBeInTheDocument();
     expect(calls.keys[0]).toMatchObject({
       service: "stripe",
