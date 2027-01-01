@@ -361,7 +361,7 @@ func TestOldTasksThere(t *testing.T) {
 				return func(w http.ResponseWriter, r *http.Request) {
 					if status == 0 {
 						<-r.Context().Done()
-						return
+						panic(http.ErrAbortHandler) // whoever returns here answers after all, and that may still arrive
 					}
 					w.WriteHeader(status)
 					_, _ = io.WriteString(w, body)
