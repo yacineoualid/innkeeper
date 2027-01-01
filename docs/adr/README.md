@@ -87,6 +87,8 @@ Each significant technical choice is recorded here as a short ADR, so the reason
 | [0081](0081-adding-something.md) | Adding something: two questions, a small window, and what the server works out | Accepted |
 | [0082](0082-the-rest-of-the-customers-pages.md) | The rest of the customer's pages: one place for each thing, and what comes next | Accepted |
 | [0083](0083-the-hosts-day.md) | The host's day: all customers at a glance, and putting it right from the ticket | Accepted |
+| [0084](0084-the-hosts-money.md) | The host's money: what is owed, where a late bill stands, and what was set up once out of the way | Accepted |
+| [0085](0085-the-hosts-servers.md) | The host's servers: one line each, advice that also says what is in order, settings that can be found, and six questions to begin with | Accepted |
 
 ## Process
 
