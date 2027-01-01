@@ -1,6 +1,6 @@
 # Container apps
 
-A project can run an app from its **Compose file** (`docker-compose.yml` or `compose.yaml`), the format in which most container apps are published ([ADR-0026](../adr/0026-compose-apps.md)). They are managed in the panel, in the project's **Apps** section, under **Container apps**. Some apps need no file: the [app catalogue](app-catalogue.md) sets them up for you.
+A project can run an app from its **Compose file** (`docker-compose.yml` or `compose.yaml`), the format in which most container apps are published ([ADR-0026](../adr/0026-compose-apps.md)). They are managed in the panel, in the project's **Apps and databases**, in [one list](processes.md#the-page) with all else that runs. Some apps need no file: the [app catalogue](app-catalogue.md) sets them up for you.
 
 ## Who can do what
 
@@ -12,7 +12,7 @@ A project can run an app from its **Compose file** (`docker-compose.yml` or `com
 
 ## Creating an app
 
-1. **New container app**, and a name: 2 to 32 lowercase letters, digits and hyphens. It cannot be changed later.
+1. **Add an app**, **One with a Compose file**, and a name: 2 to 32 lowercase letters, digits and hyphens. It cannot be changed later.
 2. Paste the Compose file. Innkeeper reads it as you type, and shows its services, what in it has no effect, and what must change before it can be saved.
 3. Fill in the variables that the file uses.
 
@@ -76,7 +76,7 @@ The panel shows how each **service** does:
 | **Failed** | It ended too often, or with an error and without a restart. |
 | **Stopped** | It does not run: you stopped the app, or it was not started yet. |
 
-The **app** is **Running** when every service runs or has finished. Otherwise it is **Degraded**, or **Failed** if a service failed. It also has reasons of its own:
+The **app** itself **runs** when every service runs or has finished. Otherwise it **has trouble**, or **does not run** if a service failed. It also has reasons of its own:
 
 | App | What it means |
 |---|---|
@@ -117,7 +117,7 @@ While a site uses a port, a new version of the app's file must keep the port. Ch
 
 ## Updating images
 
-**Update images**, on the app, downloads the newest image of each tag in the file, such as of `nginx:alpine`. The app runs on meanwhile. Then the services that got a newer image start again, and no others. If one image cannot be downloaded, nothing changes.
+**Get newer images**, on the app, downloads the newest image of each tag in the file, such as of `nginx:alpine`. The app runs on meanwhile. Then the services that got a newer image start again, and no others. If one image cannot be downloaded, nothing changes.
 
 The panel shows which image each service runs, by its digest, and when it was made.
 
@@ -142,11 +142,11 @@ The file's ports on the server's side (the `8080` of `8080:80`) are not opened, 
 - **Named volumes** keep an app's data over restarts and updates. They are backed up each night, and can be [put back or downloaded](backups.md#putting-something-back). They are in `/home/.innkeeper/containers/<project>`, with the project's images, where the project's own programs cannot reach them.
 - **Files and folders** such as `./config` are in `~/containers/<app>/`, in the project's home, where the file manager and SFTP reach them.
 
-**Remove** also removes the sites that the app serves. It asks whether the data in the volumes goes too, and shows how much they hold. Kept volumes are there again for an app of the same name in the project. The folder in the home stays either way. Removing the project removes everything.
+**Remove it** also removes the sites that the app serves. It asks whether the data in the volumes goes too, and shows how much they hold. Kept volumes are there again for an app of the same name in the project. The folder in the home stays either way. Removing the project removes everything.
 
 ## Registry logins
 
-Private images need a login for their registry, such as `ghcr.io`: its name, a user name, and a password or, better, an access token that may only read. It is sealed, never shown again, and used for all the project's apps. Docker Hub (`docker.io`) also allows more downloads with a login.
+Private images need a login for their registry, such as `ghcr.io`: its name, a user name, and a password or, better, an access token that may only read. Enter it on the tab **Apps**, at **Images that are not public**. It is sealed, never shown again, and used for all the project's apps. Docker Hub (`docker.io`) also allows more downloads with a login.
 
 ## What keeps containers apart
 
@@ -160,7 +160,7 @@ What it does not do:
 
 - **It does not judge images.** Use those of makers you know, and [update them](#updating-images).
 - **It does not keep a project's apps apart from each other.** Put apps that must not trust each other in projects of their own.
-- **It does not limit what containers send out**, nor how much disk they use. An image or a volume can fill the server's disk; look at the sizes that **Remove** shows, and at the server's free space.
+- **It does not limit what containers send out**, nor how much disk they use. An image or a volume can fill the server's disk; look at the sizes that **Remove it** shows, and at the server's free space.
 
 ## For administrators
 

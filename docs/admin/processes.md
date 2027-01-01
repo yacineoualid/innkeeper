@@ -1,6 +1,6 @@
 # Apps, workers and scheduled jobs
 
-A project can run its own programs on its server, besides its sites: a Node.js or Python app, a queue worker, or a job on a schedule ([ADR-0025](../adr/0025-process-apps-workers-and-cron-jobs.md)). They are managed in the panel, in the project's **Apps** section, under **Apps, workers and scheduled jobs**. What protects them is in the [threat note](../security/threat-note-processes.md).
+A project can run its own programs on its server, besides its sites: a Node.js or Python app, a queue worker, or a job on a schedule ([ADR-0025](../adr/0025-process-apps-workers-and-cron-jobs.md)). They are managed in the panel, in the project's **Apps and databases**, on the tab **Apps** ([what is where](#the-page)). What protects them is in the [threat note](../security/threat-note-processes.md).
 
 ## Who can do what
 
@@ -9,6 +9,20 @@ A project can run its own programs on its server, besides its sites: a Node.js o
 | Owner | yes | yes |
 | System administrator | yes | yes |
 | Billing, Support, Auditor | yes, but not secrets' values | |
+
+## The page
+
+One list has all that runs in the project besides its websites: these programs, and the [apps in containers](container-apps.md). What has trouble comes first, with **Read why**. Each says in a line what it is, such as at which address a web app answers, or when a job runs. The button beside it does what people do with it most: **Restart**, **Start** or **Run it now**.
+
+One of them opens at the side, or as a page of its own on a phone. There is all else: what it wrote, how it is built, its variables, its settings, and its end.
+
+Beside the list stand:
+
+- **Jobs**: how the last 20 runs of up to three jobs went, as a small chart and in a sentence;
+- **What all of them know**: the variables that each app, worker and job here gets, with **Change them**;
+- **Images that are not public**: [logins for registries](container-apps.md#registry-logins), if there are apps in containers.
+
+**Add an app** has three ways: one from [our list](app-catalogue.md), your own app, a worker or a job, or one with a [Compose file](container-apps.md).
 
 ## Kinds
 
@@ -35,32 +49,32 @@ Each web app and worker runs as a service of the server's, started again when th
 
 | State | What it means |
 |---|---|
-| **Running** | It runs; a web app also passes its health check. |
-| **Scheduled** | A scheduled job's schedule is set. Whether its last runs succeeded is under **Runs**. |
-| **Degraded**, `Restarting` | It ended, and starts again after 5 seconds. The panel shows its last lines of output. |
-| **Failed**, `Stopped` | It ended 5 times within 5 minutes, so it is not started again at once. The server tries again 5 minutes later, in case the cause has passed, such as a database that was down; saving a change starts it at once. |
-| **Degraded**, `HealthCheckFailing` | Its health check failed 3 times in a row, so the server restarted it. |
-| **Degraded**, `PortTaken` | Another project's program held the web app's port; the server ended it and started the app (see [Ports](#ports)). |
-| **Failed**, `AccountNotReady` | The project's user is not on the server yet; it starts once it is. |
-| **Failed**, `RuntimeNotInstalled` | Its runtime could not be installed; the reason is shown, and the server tries again a minute later, then less often, and in the end every 10 minutes. |
-| **Failed**, `TimerFailed` | A scheduled job's schedule could not be set; the reason is shown. |
+| **Runs** | It runs; a web app also passes its health check. |
+| **Waits** | A job waits for its next run. How the last ones went is under **Its last runs**. |
+| **Has trouble**, `Restarting` | It ended, and starts again after 5 seconds. The panel shows its last lines of output. |
+| **Does not run**, `Stopped` | It ended 5 times within 5 minutes, so it is not started again at once. The server tries again 5 minutes later, in case the cause has passed, such as a database that was down; saving a change starts it at once. |
+| **Has trouble**, `HealthCheckFailing` | Its health check failed 3 times in a row, so the server restarted it. |
+| **Has trouble**, `PortTaken` | Another project's program held the web app's port; the server ended it and started the app (see [Ports](#ports)). |
+| **Does not run**, `AccountNotReady` | The project's user is not on the server yet; it starts once it is. |
+| **Does not run**, `RuntimeNotInstalled` | Its runtime could not be installed; the reason is shown, and the server tries again a minute later, then less often, and in the end every 10 minutes. |
+| **Does not run**, `TimerFailed` | A scheduled job's schedule could not be set; the reason is shown. |
 | **Stopped** | You stopped it: it does not run, on its schedule or with the server, until you start it again. |
 
 - A web app's **health check** runs every 30 seconds from the server itself: its health-check path must answer with a status below 400 (redirects count), asked for the first domain of a site that the app serves, as many frameworks refuse other hosts (Django's `ALLOWED_HOSTS`); or, without a path, its port must take connections. An app that listens on another port than `$PORT`, or on another address than `127.0.0.1`, fails it.
 - A change to a process's settings, or to an environment it gets, **restarts** it with the change. A scheduled job's next run has the change; a run that goes on is left to finish.
 - To **stop**, a process gets `SIGTERM`, which reaches its own program, and 30 seconds to finish, then it is killed. A program that ends on `SIGTERM` without handling it stops cleanly too.
-- Its **output**, standard output and errors, goes to the server's journal. **Logs** shows its latest 200 lines, with the times and the server's notes on its starts and stops, read from the server when you open it; **Fetch again** reads them anew. The panel also shows its last lines when it stops. The journal keeps them as long as its size on the server allows; on a server that keeps its journal in memory only, as AlmaLinux does unless told otherwise, a restart of the server clears them. What an earlier process of the same name wrote is not shown.
-- **Stop** stops a process until you **Start** it again; it keeps its settings, its environment and its port, and a site that uses it answers 502 meanwhile. **Restart** restarts it at once, such as after you changed its code (or build it, see [Builds](#builds)); a process that systemd stopped trying to start starts again too. A scheduled job has **Run now** in place of Restart; stopping it ends a run that goes on.
+- Its **output**, standard output and errors, goes to the server's journal. **What it wrote** shows its latest 200 lines, with the times and the server's notes on its starts and stops, read from the server when you open it; **Fetch again** reads them anew. The panel also shows its last lines when it stops. The journal keeps them as long as its size on the server allows; on a server that keeps its journal in memory only, as AlmaLinux does unless told otherwise, a restart of the server clears them. What an earlier process of the same name wrote is not shown.
+- **Stop** stops a process until you **Start** it again; it keeps its settings, its environment and its port, and a site that uses it answers 502 meanwhile. **Restart** restarts it at once, such as after you changed its code (or build it, see [Builds](#builds)); a process that systemd stopped trying to start starts again too. A scheduled job has **Run it now** in place of Restart; stopping it ends a run that goes on.
 
 ## Builds
 
-A process with a **build command** can be built from the panel. Put the code in the project first, by SFTP, in the file manager, or with `git` in the terminal, which every server has, then use **Build and restart**, beside the command.
+A process with a **build command** can be built from the panel. Put the code in the project first, by SFTP, in the file manager, or with `git` in the terminal, which every server has, then use **Build and restart**, under **How it is built**.
 
 - The build runs once, as the project's user in its sandbox, in the process's folder, with its runtime and its environment, secrets included. It does not get `PORT` and `HOST`, as the app may still run on them.
 - If it **succeeds**, ending with exit status 0, the process restarts, also one that had failed too often to be started again. If it fails, the process is not restarted.
 - The process keeps running during the build, while the build changes the files under it.
 - A **stopped** process can be built too, and stays stopped: **Start** it afterwards. This suits a project whose memory does not hold the app and its build at once. A scheduled job's next run uses the build.
-- **Last build** shows how the last build went and the latest 500 lines of its output, with new lines as they come, also to those who may only look. The states are those of a job's [runs](#schedules). The output is kept as a process's logs are.
+- **How it is built** shows how the last build went and the latest 500 lines of its output, with new lines as they come, also to those who may only look. The states are those of a job's [runs](#schedules). The output is kept as a process's logs are.
 - A process has one build at a time, which ends after 30 minutes at the latest. **Stop build** ends it sooner, and the process is not restarted. Removing the process, or its build command, ends it too.
 - The project's memory limit covers the build; the process's own memory cap does not.
 
@@ -111,9 +125,9 @@ A scheduled job's schedule is cron's five fields: minute, hour, day of the month
 - As in cron, when both the day of the month and the day of the week are set, the job runs on **either**: `0 0 13 * 5` runs on the 13th and on Fridays.
 - A run due while the last one still runs is skipped: the job runs next at the next time of its schedule. Runs missed while the server was off are not made up.
 - A run is ended at its **time limit**: an hour unless you choose another, from 1 minute to a day. It gets `SIGTERM`, and 30 seconds to finish.
-- **Run now** starts a run at once, besides the schedule, unless one goes on.
+- **Run it now** starts a run at once, besides the schedule, unless one goes on.
 
-**Runs** shows a job's last 20 runs, on its schedule and by hand, newest first: when each started, how it ended, how long it took, and its **Output**.
+**Its last runs** shows a job's last 20 runs, on its schedule and by hand, newest first: when each started, how it ended, how long it took, and its **Output**.
 
 | Run | What it means |
 |---|---|

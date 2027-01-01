@@ -67,7 +67,7 @@ What runs in a container is other people's code: the image's, which the project'
 | Threat | Mitigation | Test |
 |---|---|---|
 | Podman itself is tampered with, or keeps a known hole | It comes from the distribution's signed packages, and is updated with them | `TestEnsure` |
-| An image is changed on its way, or changes without anyone's doing | Downloads are over HTTPS and checked against their digest. A service runs the image by its ID: a restart uses the same one, and only **Update images** brings another. The panel shows the digest | `TestContainerImages`, `TestContainerImageUpdate` |
+| An image is changed on its way, or changes without anyone's doing | Downloads are over HTTPS and checked against their digest. A service runs the image by its ID: a restart uses the same one, and only **Get newer images** brings another. The panel shows the digest | `TestContainerImages`, `TestContainerImageUpdate` |
 | A removed project leaves containers, data or an ID range that a later one gets | Removing a project ends its containers and deletes their storage as root, in a view that shows this project's storage only and without following links. A range of IDs is given out again only once the agent has said that the project is gone | `TestContainerAppDelete`, `TestRemoveStorage`; `container.sh container-gone` (no unit, file, mount or process, and no file of its ID range) |
 
 ## Found in this review

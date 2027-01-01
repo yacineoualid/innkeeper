@@ -116,8 +116,8 @@ Each project has nine sections. Customers have them in [their menu](the-menu.md#
 | **Sites** | [Sites](#sites), each with [a page of its own](first-pages.md#a-sites-page): domains, logs, [WordPress](wordpress.md), and the [requests](monitoring.md#the-sites-of-a-project) it gets |
 | **Domains** | The [DNS of your domains](domains.md), if it is here |
 | **Email** | [Mailboxes and addresses](mail.md) under your domains |
-| **Apps** | The [app catalogue](app-catalogue.md), [apps, workers and scheduled jobs](processes.md), and [container apps](container-apps.md) |
-| **Databases** | [Databases, their users](databases.md), phpMyAdmin and Adminer |
+| **Apps** | [All that runs](processes.md#the-page) besides the websites: apps, workers and jobs, and [apps in containers](container-apps.md). **Add an app** has [our list](app-catalogue.md), too |
+| **Databases** | [Databases](databases.md), which site uses which, their users, phpMyAdmin and Adminer |
 | **Files** | [Files](ssh-and-files.md#the-file-manager), and under **Other ways in** [the terminal and SSH keys](ssh-and-files.md), and [FTP](ftp.md) |
 | **Backups** | [Backups](backups.md), and what was put back |
 | **Security** | [What was looked at](advice.md#in-a-project), [harmful files](harmful-files.md), and what keeps others out of the sites |

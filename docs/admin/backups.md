@@ -379,7 +379,7 @@ A backup needs 80 to 130 MB of memory for a project of usual size, and some 300 
 | "Taken while the project was running" | If it is there every night, the project changes too much in too short a time, or has very many files. Its backups are of use still, but busy files may be damaged in them |
 | "The present state could not be backed up first, so nothing was changed" | The message gives the reason. If there is no room for one more backup, put the parts back beside what is there |
 | "… Everything is as it was before" | A database of the backup could not be loaded, for the reason that the message gives. Put it back beside what is there to look at it |
-| "The container app … could not be stopped" | One of its services does not end, or systemd cannot be asked. Look at its logs, stop the app under **Container apps**, and try again |
+| "The container app … could not be stopped" | One of its services does not end, or systemd cannot be asked. Look at its logs, stop the app under **Apps**, and try again |
 | "The download did not start: as many downloads from backups go on as the server allows" | Wait until one is done, or stop one in the browser |
 | "… could not get back what it had, and is empty now" | Neither the backup's nor the present one could be loaded, usually because the disk is full. Make room, then put the database back from **Before something was put back** |
 | "The backups may be damaged" | The disk or the storage lost something. Check it. A new backup stores again what is missing; if the message comes back a week later, choose another place |
