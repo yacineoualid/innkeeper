@@ -4,6 +4,7 @@ import * as RadixDialog from "@radix-ui/react-dialog";
 import { ChevronLeft, X } from "lucide-react";
 import { type ReactNode, useRef } from "react";
 import { cx } from "./cx.ts";
+import { useWindow } from "./Kept.tsx";
 
 /**
  * One thing of a list, opened at the side of it: the list stays where it is, and one goes on to the next. On a phone it
@@ -28,13 +29,14 @@ export function Aside({
   onClose: () => void;
   children: ReactNode;
 }) {
+  const [is, change] = useWindow(open, (to) => !to && onClose());
   const opener = useRef<Element>(undefined);
   const side = useRef<HTMLDivElement>(null);
   const was = useRef(false);
-  if (open && !was.current) opener.current = document.activeElement ?? undefined;
-  was.current = open;
+  if (is && !was.current) opener.current = document.activeElement ?? undefined;
+  was.current = is;
   return (
-    <RadixDialog.Root open={open} onOpenChange={(next) => !next && onClose()}>
+    <RadixDialog.Root open={is} onOpenChange={change}>
       <RadixDialog.Portal>
         <RadixDialog.Overlay className="fixed inset-0 z-50 bg-black/45 max-sm:hidden" />
         <RadixDialog.Content
