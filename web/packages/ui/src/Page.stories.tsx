@@ -150,7 +150,19 @@ export const Numbers: StoryObj = {
       <BigNumber label="New customers in December" value="12">
         2 have left
       </BigNumber>
-      <BigNumber label="Not paid yet" value="€186.00" />
+      <BigNumber
+        label={
+          <a
+            href="#bills"
+            className="rounded-sm after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-focus"
+          >
+            Not paid yet
+          </a>
+        }
+        value="€186.00"
+      >
+        All of the box leads to the bills
+      </BigNumber>
     </div>
   ),
 };
