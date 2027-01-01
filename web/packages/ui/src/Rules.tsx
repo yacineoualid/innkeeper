@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: Apache-2.0
+
+import type { ReactNode } from "react";
+
+/** What was set up once, each in a sentence with its own way to change it. No form is open that nobody asked for. */
+export function Rules({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <ul
+      aria-label={label}
+      className="divide-y divide-line rounded-xl border border-line bg-surface px-4 text-sm sm:px-5"
+    >
+      {children}
+    </ul>
+  );
+}
+
+/** One of them. */
+export function Rule({
+  name,
+  holds,
+  children,
+  action,
+}: {
+  /** What it is about, in a few words. */
+  name: string;
+  /** What holds now, as a sentence. */
+  holds: ReactNode;
+  /** What that means, or why it matters. */
+  children?: ReactNode;
+  /** A button that opens what changes it, or a switch. */
+  action?: ReactNode;
+}) {
+  return (
+    <li className="flex flex-wrap items-center justify-between gap-x-5 gap-y-3 py-4">
+      <div className="min-w-0 flex-[1_1_16rem]">
+        <h3 className="text-fg-muted">{name}</h3>
+        <div className="text-base font-medium [overflow-wrap:anywhere]">{holds}</div>
+        {children && <div className="text-fg-muted [overflow-wrap:anywhere]">{children}</div>}
+      </div>
+      {action}
+    </li>
+  );
+}

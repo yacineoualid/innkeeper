@@ -15,7 +15,8 @@ function roles(theme: Theme, indent: string): string {
 /**
  * tokens.css: every scale step and font as --ik-* custom properties, plus the
  * semantic roles for the light theme, the dark theme (from the system
- * setting) and explicit data-theme="light" or "dark" on <html>.
+ * setting) and explicit data-theme="light" or "dark" on <html>. What has data-paper is paper, such as a
+ * bill: it has the light roles in both.
  */
 export function tokensCSS(): string {
   const scales = Object.entries(palette)
@@ -46,6 +47,11 @@ ${roles(dark, "    ")}
 :root[data-theme="dark"] {
   color-scheme: dark;
 ${roles(dark, "  ")}
+}
+
+[data-paper] {
+  color-scheme: light;
+${roles(light, "  ")}
 }
 `;
 }
