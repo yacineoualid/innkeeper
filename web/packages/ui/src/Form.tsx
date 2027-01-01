@@ -306,6 +306,8 @@ export function SegmentedControl<T extends string>({
               className="sr-only"
             />
             {o.label}
+            {/* Read out as two words. */}
+            {o.aside && " "}
             {o.aside}
           </label>
         ))}
