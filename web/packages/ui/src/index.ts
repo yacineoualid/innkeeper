@@ -51,6 +51,7 @@ export {
 } from "./Glance.tsx";
 export { CopyButton, ShownOnce } from "./HandOn.tsx";
 export { Heading, Under } from "./Heading.tsx";
+export { Kept } from "./Kept.tsx";
 export { Card, Meter } from "./Layout.tsx";
 export {
   DropZone,
