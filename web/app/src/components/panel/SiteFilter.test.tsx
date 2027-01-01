@@ -80,7 +80,7 @@ it("lists attacks, and makes exceptions", async () => {
   );
   const list = await screen.findByRole("list", { name: "Attacks on shop" });
   expect(list).toHaveTextContent(
-    "GET /search Let in 3 timesA question for the database, in the field q (rules 942100, 942190)",
+    "GET /searchLet in3 timesA question for the database, in the field q (rules 942100, 942190)",
   );
   expect(list).toHaveTextContent("from 198.51.100.7");
   await expectAccessible(container);

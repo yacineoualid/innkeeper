@@ -93,37 +93,66 @@ export async function expectToldApart(page: Page, where: string) {
   expect(gaps, `${where}: headings with none above them`).toEqual([]);
 }
 
-/** Words that stand apart on a page have a space between them, too. Without it, they are heard and copied as one. */
+/**
+ * Words that stand apart on a page are apart for whoever hears them, too. What counts is what the browser hands
+ * on: it drops a lone space between two things in a row.
+ */
 export async function expectWordsApart(page: Page, where: string) {
   const stuck = await page.evaluate(() => {
     const inline = "span, strong, em, time, code, b, i, small, abbr";
-    const ofText = (n: Node) => {
+    /** What the text belongs to, past all that only gives it a look. */
+    const around = (n: Node) => {
+      const looks: Element[] = [];
       let e = n.parentElement;
-      while (e?.matches(inline) && !e.hasAttribute("role")) e = e.parentElement;
-      return e;
+      for (; e?.matches(inline) && !e.hasAttribute("role"); e = e.parentElement) looks.push(e);
+      return { of: e, looks };
+    };
+    const space = (e: Element, where: "::before" | "::after") =>
+      /^"\s/.test(getComputedStyle(e, where).content);
+    /** Whether the text has a space there that is not dropped, as one at the end of a line or of a box is. */
+    const hasSpace = (n: Node, at: number) => {
+      if (!/\s/.test(n.nodeValue?.[at] ?? "")) return false;
+      const range = document.createRange();
+      range.setStart(n, at);
+      range.setEnd(n, at + 1);
+      return (range.getClientRects()[0]?.width ?? 0) > 0;
     };
     const found: string[] = [];
+    let last:
+      | {
+          text: string;
+          spaced: boolean;
+          of: Element | null;
+          in: Element;
+          looks: Element[];
+          box: DOMRect;
+        }
+      | undefined;
     const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    let last: { text: string; of: Element | null; in: Element | null; box: DOMRect } | undefined;
     for (let n = texts.nextNode(); n; n = texts.nextNode()) {
-      const text = n.nodeValue ?? "";
       const parent = n.parentElement;
-      if (!text || !parent || parent.closest("[aria-hidden=true], [hidden], script, style"))
-        continue;
+      if (!parent || parent.closest("[aria-hidden=true], [hidden], script, style")) continue;
       const range = document.createRange();
       range.selectNodeContents(n);
-      const box = range.getBoundingClientRect();
-      const of = ofText(n);
-      if (last && last.of === of && last.in !== parent && !/^[\s.,:;!?)]/.test(text)) {
+      const box = range.getClientRects()[0];
+      if (!box) continue; // it is not there for anybody
+      const text = n.nodeValue ?? "";
+      const { of, looks } = around(n);
+      if (last && last.of === of && last.in !== parent && !/^\s*[.,:;!?)]/.test(text)) {
         const apart =
           box.left - last.box.right > 2.5 ||
           box.left < last.box.left ||
           Math.abs(box.top - last.box.top) > 8;
-        if (apart && !/\s$/.test(last.text)) {
+        const spaced =
+          last.spaced ||
+          /[:;,.]\s*$/.test(last.text) ||
+          hasSpace(n, 0) ||
+          last.looks.some((e) => !e.contains(n) && space(e, "::after")) ||
+          looks.some((e) => !last?.looks.includes(e) && space(e, "::before"));
+        if ((apart || /\s$/.test(last.text) || /^\s/.test(text)) && !spaced)
           found.push(`${last.text.slice(-30)}|${text.slice(0, 30)}`);
-        }
       }
-      last = { text, of, in: parent, box };
+      last = { text, spaced: hasSpace(n, text.length - 1), of, in: parent, looks, box };
     }
     return found;
   });

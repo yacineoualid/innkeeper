@@ -707,8 +707,8 @@ function Row({
   const goes = f.type === BackupFileType.FILE || f.type === BackupFileType.FOLDER;
   return (
     <li className="flex items-center gap-3 px-3 py-2 text-sm">
-      {goes || !choose ? choose : <span className="size-4 shrink-0" />}{" "}
-      <span className="shrink-0 text-fg-muted">{icons[f.type]}</span>{" "}
+      {goes || !choose ? choose : <span className="size-4 shrink-0" />}
+      <span className="shrink-0 text-fg-muted">{icons[f.type]}</span>
       <span className="min-w-0 flex-1">
         {f.type === BackupFileType.FOLDER ? (
           <button
@@ -725,13 +725,13 @@ function Row({
         {typeNotes[f.type] && (
           <span className="block text-xs text-fg-muted">{typeNotes[f.type]}</span>
         )}
-      </span>{" "}
+      </span>
       <span className="shrink-0 whitespace-nowrap text-fg-muted">
         {f.type === BackupFileType.FILE ? formatBytes(f.size) : ""}
-      </span>{" "}
+      </span>
       <span className="hidden shrink-0 whitespace-nowrap text-fg-muted sm:inline">
         {formatTime(f.modifiedAt, "")}
-      </span>{" "}
+      </span>
       {goes ? (
         <DownloadButton what={f.name} onClick={onDownload} />
       ) : (

@@ -326,8 +326,8 @@ describe("products", () => {
     expect(await screen.findByText("€16.81")).toBeVisible();
     const prices = within(screen.getByRole("list", { name: "Prices of Small hosting" }));
     expect(prices.getAllByRole("listitem").map((l) => l.textContent)).toEqual([
-      "€5.00 a month, with tax 0 have it",
-      "¥800 a year, and ¥100 at the beginning, plus tax 0 have it",
+      "€5.00 a month, with tax0 have it",
+      "¥800 a year, and ¥100 at the beginning, plus tax0 have it",
     ]);
     const seen = within(screen.getByRole("region", { name: "As people see it" }));
     expect(seen.getByText("For one site.")).toBeVisible();

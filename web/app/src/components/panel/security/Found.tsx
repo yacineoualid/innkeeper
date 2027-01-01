@@ -128,7 +128,8 @@ function FileWords({ file: f, lit = false }: { file: FoundFile; lit?: boolean })
   const quiet = lit ? "" : "text-fg-muted";
   return (
     <span className={cx("flex min-w-0 flex-col", lit && "flex-[1_1_18rem]")}>
-      <span className="font-semibold break-all">{f.path}</span> <span>{describeFound(f)}</span>{" "}
+      <span className="font-semibold break-all">{f.path}</span>
+      <span>{describeFound(f)}</span>
       <span className={cx("text-xs", quiet)}>
         {formatBytes(f.sizeBytes)}
         {f.changedAt && `, last changed on ${dayIn(timestampDate(f.changedAt))}`}

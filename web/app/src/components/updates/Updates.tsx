@@ -185,13 +185,13 @@ export function Updates({ canManage }: { canManage: boolean }) {
             {u.servers.map((s) => (
               <li key={s.nodeId} className="flex items-center justify-between gap-4 py-2.5">
                 <span>
-                  <span className="font-medium">{s.name}</span>{" "}
+                  <span className="font-medium">{s.name}</span>
                   {s.main && (
                     <span className="block text-fg-muted">
                       The main one. The panel is away for a moment
                     </span>
                   )}
-                </span>{" "}
+                </span>
                 <span className="tabular-nums">
                   {s.version || "Not known"}
                   {s.behind && <span className="block text-fg-muted">Older</span>}

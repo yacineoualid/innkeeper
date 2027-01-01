@@ -71,7 +71,7 @@ function Name({ site, className }: { site: Site; className: string }) {
 /** Where people find it. A site that is closed or not made yet has an address, too, but nothing to see there. */
 function Address({ site, is }: { site: Site; is: SiteStatus }) {
   const address = addressOf(site);
-  if (!address) return <span className="text-sm text-fg-muted">No address yet</span>;
+  if (!address) return <p className="text-sm text-fg-muted">No address yet</p>;
   const seen = is.how === "up" || is.how === "ready" || is.how === "down";
   return seen ? (
     <a
@@ -83,7 +83,7 @@ function Address({ site, is }: { site: Site; is: SiteStatus }) {
       {address}
     </a>
   ) : (
-    <span className="text-sm text-fg-muted [overflow-wrap:anywhere]">{address}</span>
+    <p className="text-sm text-fg-muted [overflow-wrap:anywhere]">{address}</p>
   );
 }
 
@@ -316,19 +316,19 @@ function ManyRow({ site, is, views, canManage }: SiteAtAGlance & { canManage: bo
   return (
     <li className="flex flex-col gap-2 py-2.5">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <SiteLetter site={site} />{" "}
+        <SiteLetter site={site} />
         <div className="min-w-0 flex-1 basis-40">
           <Name site={site} className={heading} />
           <Address site={site} is={is} />
-        </div>{" "}
+        </div>
         <span className="max-sm:order-2 sm:w-36">
           <Status is={is} />
-        </span>{" "}
+        </span>
         <span className="text-end font-semibold tabular-nums max-sm:order-2 max-sm:ms-auto sm:w-12">
-          {is.how === "closed" ? "–" : views24(views)}
+          <span>{is.how === "closed" ? "–" : views24(views)}</span>
           <span className="sr-only"> page views in 24 hours</span>
-        </span>{" "}
-        <Trend values={views} label={describeTrend(views)} className="w-24 max-sm:order-2" />{" "}
+        </span>
+        <Trend values={views} label={describeTrend(views)} className="w-24 max-sm:order-2" />
         <span className="ms-auto flex gap-2 sm:w-54">
           <MainButton
             site={site}

@@ -458,21 +458,21 @@ function Item({
       <div className="grid items-start gap-x-4 gap-y-3 sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)_max-content]">
         <div className="flex min-w-0 flex-col gap-1">
           <span className="flex flex-wrap items-center gap-2">
-            <span className="text-base font-medium">.{e.name}</span>{" "}
-            {!canManage && e.onSale && <Badge tone="success">On sale</Badge>}{" "}
+            <span className="text-base font-medium">.{e.name}</span>
+            {!canManage && e.onSale && <Badge tone="success">On sale</Badge>}
             {e.domains > 0 && (
               <span className="text-fg-muted">
                 {e.domains === 1 ? "1 domain" : `${e.domains} domains`}
               </span>
             )}
-          </span>{" "}
+          </span>
           {year && (
             <span className="text-fg-muted">
               {registrar ? registrarInfo(registrar.kind).name : "The registrar"} takes{" "}
               {moneyText(year)}
               {elsewhere && costs?.yearHere && ` (${moneyText(costs.yearHere)})`} for a year
             </span>
-          )}{" "}
+          )}
           {e.left &&
             (e.left.units < 0n ? (
               <span className="font-medium text-danger">

@@ -31,13 +31,13 @@ This goes to every page, 166 of them. Nothing may break, axe may find nothing in
 - **The keyboard**: the Tab key alone goes to everything that one can use, and it looks different once one is there.
 - **The title** of each page says what is on it, where, and whose it is. Its headings have no gaps.
 - **One main button** at most is on a page.
-- **Words that stand apart** have a space between them in the page as well. Without one, a screen reader says "WordPress7.0", and that is also what somebody copies.
+- **Words that stand apart** are apart for a screen reader, too, and not "WordPress7.0" ([how](design-system.md#rules)).
 
 Then it does ten things that people do often, and counts the clicks, the fields and the pages on the way. `web/e2e/show/tasks.json` has what each took before the new interface, and none may take more. The first time, install the browser as for the [browser test](#on-a-test-server).
 
 **People try it here, too**: [what to ask them, and what to write down](trying-the-interface.md).
 
-**Listen to it.** No check hears a page. Before a release, go through the pages that changed with a screen reader: NVDA on Windows, VoiceOver on a Mac, or Orca on Linux. Start it, open the show house, and have each page read from the top (in Orca, **+** on the number pad). On 2027-01-01, all pages were read by Orca 46 with Chromium, and what it said was written down in place of a voice. That is where the last of the checks above comes from.
+**Listen to it.** No check hears a page. Before a release, go through the pages that changed with a screen reader: NVDA on Windows, VoiceOver on a Mac, or Orca on Linux. Start it, open the show house, and have each page read from the top (in Orca, **+** on the number pad). On 2027-01-01, all pages were read by Orca 46 with Chromium, and what it said was written down in place of a voice. That is where the check of words comes from.
 
 **Pictures, before and after.** On a pull request, CI takes pictures of 19 core pages, light and dark, on a computer and on a phone, from the change and from what it builds on. Those that differ are in the file **pictures** of the run: open `index.html` in it, and they lie side by side. It fails nothing. To do the same here, with another checkout of the repository in `BEFORE`:
 

@@ -103,7 +103,7 @@ describe("Wizard", () => {
     goOn("Ask me later");
     await asks("Where do backups go?");
     expect(saved[2]?.answers?.email?.host).toBe("");
-    expect(list().getByRole("button", { name: /Emails/ })).toHaveTextContent("Emails Later");
+    expect(list().getByRole("button", { name: /Emails/ })).toHaveTextContent("EmailsLater");
 
     expect(screen.getByRole("button", { name: "Finish" })).toBeDisabled();
     fireEvent.click(screen.getByLabelText("A disk of this server"));

@@ -369,16 +369,16 @@ describe("Backups", () => {
         .map((l) => l.textContent);
     await screen.findByText("alice_shop");
     expect(await rows()).toEqual([
-      "shop Its files and its databaseBring it back…",
-      "new Its files and its databaseBring it back…",
-      "A file or a folder 41,200 filesLook inside",
-      "Mail One mailbox. Only what is missing is addedWhich one…",
-      "A database alone alice_shopWhich one…",
+      "shopIts files and its databaseBring it back…",
+      "newIts files and its databaseBring it back…",
+      "A file or a folder41,200 filesLook inside",
+      "MailOne mailbox. Only what is missing is addedWhich one…",
+      "A database alonealice_shopWhich one…",
     ]);
     const since = async () =>
       within(await screen.findByRole("list", { name: "What happened since then" }))
         .getAllByRole("listitem")
-        .map((l) => l.textContent?.replace(/^.*[AP]M /, ""));
+        .map((l) => l.textContent?.replace(/^.*[AP]M/, ""));
     expect(await since()).toEqual(["Tom changed files of shop"]);
     expect(screen.getByRole("link", { name: "Which one…: mail" })).toHaveAttribute(
       "href",

@@ -676,13 +676,13 @@ describe("a site's page", () => {
         .getAllByRole("link")
         .map((l) => [l.textContent, l.getAttribute("href")?.split("/").at(-1)]),
     ).toEqual([
-      ["Address example.com, and with www.", "address"],
-      ["What it runs Files, as they are", "runs"],
-      ["Who may come in Everybody", "visitors"],
-      ["Where old addresses lead Nowhere: there are none", "redirects"],
-      ["Pages for errors, and headers As the site has them", "answers"],
-      ["Parts that an app answers /api", "apps"],
-      ["Who looks after it …", "care"],
+      ["Addressexample.com, and with www.", "address"],
+      ["What it runsFiles, as they are", "runs"],
+      ["Who may come inEverybody", "visitors"],
+      ["Where old addresses leadNowhere: there are none", "redirects"],
+      ["Pages for errors, and headersAs the site has them", "answers"],
+      ["Parts that an app answers/api", "apps"],
+      ["Who looks after it…", "care"],
     ]);
     expect(screen.queryByRole("button", { name: /Remove|Close/ })).toBeNull();
     await expectAccessible();

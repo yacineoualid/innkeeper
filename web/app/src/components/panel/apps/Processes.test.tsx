@@ -295,12 +295,12 @@ describe("what runs in a project", () => {
     ).toBeVisible();
     await waitFor(() =>
       expect(row(0)).toHaveTextContent(
-        /^apiA Node\.js 22 app\. It answers at shop\.example, and at one moreHas trouble Read why$/,
+        /^apiA Node\.js 22 app\. It answers at shop\.example, and at one moreHas troubleRead why$/,
       ),
     );
-    expect(row(1)).toHaveTextContent(/^schedulerA job, every minuteWaits Next .*Run it now$/);
+    expect(row(1)).toHaveTextContent(/^schedulerA job, every minuteWaitsNext .*Run it now$/);
     const known = screen.getByRole("list", { name: "Variables of all" });
-    expect(known).toHaveTextContent("NODE_ENV production");
+    expect(known).toHaveTextContent("NODE_ENVproduction");
     await expectAccessible();
   });
 

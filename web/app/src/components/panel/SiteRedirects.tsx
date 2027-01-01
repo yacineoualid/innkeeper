@@ -59,9 +59,9 @@ export function SiteRedirectsCard({ site, rules, canManage, busy, save }: RulesP
             {redirects.map((r) => (
               <li key={r.from} className="flex flex-wrap items-center justify-between gap-3 py-2">
                 <span className="flex min-w-48 flex-1 flex-wrap items-center gap-2">
-                  <span className="font-mono break-all">{r.from}</span>{" "}
-                  <ArrowRight aria-label="leads to" role="img" size={14} />{" "}
-                  <span className="font-mono break-all">{r.to}</span>{" "}
+                  <span className="font-mono break-all">{r.from}</span>
+                  <ArrowRight aria-label="leads to" role="img" size={14} />
+                  <span className="font-mono break-all">{r.to}</span>
                   {r.forNow && <Badge tone="neutral">For now</Badge>}
                 </span>
                 {canManage && (

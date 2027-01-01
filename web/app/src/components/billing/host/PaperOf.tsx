@@ -41,7 +41,7 @@ export function PaperOf({ details: d }: { details: InvoiceDetails }) {
           {seller?.tradeName || seller?.name || "Nobody yet"}
         </p>
         <p className="text-end">
-          <span className="block text-xl font-semibold">{kinds[i?.kind ?? 0]}</span>{" "}
+          <span className="block text-xl font-semibold">{kinds[i?.kind ?? 0]}</span>
           <span className="text-fg-muted">{i?.number || "A draft"}</span>
         </p>
       </div>

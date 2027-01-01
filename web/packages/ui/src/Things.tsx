@@ -291,7 +291,7 @@ export function More({
         </span>
       )}
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="font-medium">{title}</span>{" "}
+        <span className="font-medium">{title}</span>
         {children && <span className="text-fg-muted">{children}</span>}
       </span>
       <svg

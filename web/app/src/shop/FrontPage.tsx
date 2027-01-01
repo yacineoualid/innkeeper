@@ -131,7 +131,7 @@ function PriceOf({ offer: o, language }: { offer: Offer; language: Language }) {
       <span className="text-4xl leading-none font-semibold tracking-tighter">
         {moneyText(o.each, language)}
       </span>{" "}
-      {perPeriod(language, o.period)}{" "}
+      <span>{perPeriod(language, o.period)}</span>
       {more.length > 0 && (
         <span className="mt-1.5 block text-sm text-fg-muted">{more.join(" · ")}</span>
       )}
@@ -224,7 +224,7 @@ function WithEach({
               <Icon size={17} />
             </span>
             <span className="flex min-w-0 flex-col">
-              <strong className="text-sm font-semibold">{w.each[id].title}</strong>{" "}
+              <strong className="text-sm font-semibold">{w.each[id].title}</strong>
               <span className="text-sm text-fg-muted">{w.each[id].text}</span>
             </span>
           </li>

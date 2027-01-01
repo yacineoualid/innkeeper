@@ -587,15 +587,15 @@ describe("Domains", () => {
     const lines = async (name: string) =>
       within(await screen.findByRole("list", { name }))
         .getAllByRole("listitem")
-        .map((l) => l.textContent?.replace(/\s+/g, " ").trim());
-    expect(await lines("Websites")).toEqual(["shop.example.com leads to shop"]);
+        .map((l) => l.textContent);
+    expect(await lines("Websites")).toEqual(["shop.example.comleads toshop"]);
     expect(await lines("Mail")).toEqual([
-      "Mail to @example.com leads to mail.example.org Change",
-      "webmail.example.com leads to Reading mail in the browser",
+      "Mail to @example.comleads tomail.example.orgChange",
+      "webmail.example.comleads toReading mail in the browser",
     ]);
     expect(await lines("Yours")).toEqual([
-      "example.com leads to Another server, 192.0.2.10 Change",
-      "www.example.com leads to The same as example.com Change",
+      "example.comleads toAnother server, 192.0.2.10Change",
+      "www.example.comleads toThe same as example.comChange",
     ]);
     expect(screen.getByRole("button", { name: "Lead example.com here" })).toBeVisible();
     await expectAccessible();

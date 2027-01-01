@@ -145,10 +145,10 @@ function JobItem({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <StateBadge state={job.state} />{" "}
+          <StateBadge state={job.state} />
           <span className="text-xs text-fg-muted">
             Attempt {job.attempt} of {job.maxAttempts}
-          </span>{" "}
+          </span>
           {canManage && offersRetry(job) && (
             <Button
               size="sm"
@@ -159,7 +159,7 @@ function JobItem({
             >
               Try again
             </Button>
-          )}{" "}
+          )}
           {canManage && canCancel(job) && (
             <Button
               size="sm"

@@ -289,7 +289,7 @@ function Way({
         <span aria-hidden className="text-primary-fg">
           {icon}
         </span>
-        <span className="font-semibold">{title}</span>{" "}
+        <span className="font-semibold">{title}</span>
         <span className="text-fg-muted">{children}</span>
       </SectionLink>
     </li>

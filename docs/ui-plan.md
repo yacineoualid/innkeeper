@@ -150,8 +150,8 @@ Sizes as before: **S** is about one pull request, **M** two or three, **L** four
 |---|---|---|
 | The ten things, all together | 38 clicks, 11 fields, 20 pages | 24 clicks, 8 fields, 15 pages. Seven take less, and none takes more |
 | Every page by keyboard | | The Tab key goes to everything on all 166, and one sees where one is. CI checks it |
-| Every page with a screen reader | | Read by Orca, with Chromium on Linux. It said some 230 pairs of words as one, such as "WordPress7.0", and no page had a title of its own. Both are mended, and CI checks both |
-| One main button on a page | | Three pages had two. CI checks it |
+| Every page with a screen reader | | Read by Orca, with Chromium on Linux. It said words as one at some 230 places, such as "WordPress7.0", and no page had a title of its own. Both are mended, and CI checks both |
+| One main button on a page | | Two pages had two, and one said the same as the lamp. CI checks it |
 | The guides | | Each path and each button that they name is there. A test reads them |
 
 The pages before the panel have one button for each plan, as drawn. Nobody who needs a screen reader has tried the pages yet, and nobody has listened to them with NVDA or VoiceOver. Both belong to the trials.

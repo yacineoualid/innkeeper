@@ -58,8 +58,9 @@ export function Message({
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <p className="flex flex-wrap items-baseline gap-x-2 text-fg-muted">
-          <span className="font-semibold [overflow-wrap:anywhere] text-fg">{name}</span>{" "}
-          {about && <span>{about}</span>} <span>{at && atWhen(timestampDate(at))}</span>
+          <span className="font-semibold [overflow-wrap:anywhere] text-fg">{name}</span>
+          {about && <span>{about}</span>}
+          <span>{at && atWhen(timestampDate(at))}</span>
         </p>
         {text ? (
           <p className="[overflow-wrap:anywhere] whitespace-pre-line">

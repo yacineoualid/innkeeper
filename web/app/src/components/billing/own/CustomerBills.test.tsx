@@ -158,9 +158,9 @@ it("shows a year of bills, what each was for, and its paper", async () => {
   expect(await screen.findByRole("heading", { name: "2026: €33.90" })).toBeVisible();
   const list = screen.getByRole("list", { name: "Bills of 2026" });
   const [first, second, third] = within(list).getAllByRole("listitem");
-  expect(first).toHaveTextContent(/14: Bill INV-3.*Medium \(tulips\) Paid €12\.00$/);
+  expect(first).toHaveTextContent(/14: Bill INV-3.*Medium \(tulips\)Paid€12\.00$/);
   expect(second).toHaveTextContent("Medium (tulips) and the domain tulips.example");
-  expect(third).toHaveTextContent("Takes back a part of INV-1 -€5.00");
+  expect(third).toHaveTextContent("Takes back a part of INV-1-€5.00");
   await expectAccessible(container);
   fireEvent.click(within(list).getByRole("button", { name: "Download Bill INV-3" }));
   await waitFor(() => expect(saveFile).toHaveBeenCalledOnce());

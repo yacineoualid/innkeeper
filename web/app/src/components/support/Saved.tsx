@@ -90,8 +90,8 @@ export function SavedAnswers() {
                 ) : (
                   <>
                     <div className="flex flex-wrap items-center gap-3">
-                      <span className="font-medium break-words">{a.name}</span>{" "}
-                      <span className="text-fg-muted">{languages[a.language] ?? a.language}</span>{" "}
+                      <span className="font-medium break-words">{a.name}</span>
+                      <span className="text-fg-muted">{languages[a.language] ?? a.language}</span>
                       <Button
                         size="sm"
                         aria-label={`Change ${a.name}…`}

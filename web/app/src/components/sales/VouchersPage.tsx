@@ -196,7 +196,7 @@ function Item({
     <li className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 py-3 text-sm">
       <div className="flex min-w-0 flex-1 basis-64 flex-col gap-1">
         <p className="flex flex-wrap items-center gap-2">
-          <span className="font-mono text-base font-medium break-all">{v.code}</span>{" "}
+          <span className="font-mono text-base font-medium break-all">{v.code}</span>
           {v.stoppedAt && <Badge tone="neutral">Stopped</Badge>}
         </p>
         <p>

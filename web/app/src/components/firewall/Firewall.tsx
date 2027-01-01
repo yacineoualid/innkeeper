@@ -329,7 +329,7 @@ function PortTable({
             {portsOf(data.rules).map((r) => (
               <tr key={r.purpose}>
                 <th scope="row" className="py-2.5 pe-4 text-start font-normal">
-                  <span className="font-medium">{r.name}</span>{" "}
+                  <span className="font-medium">{r.name}</span>
                   {r.more && <span className="block text-fg-muted">{r.more}</span>}
                 </th>
                 <td className="py-2.5 pe-4 tabular-nums">{r.ports}</td>
@@ -343,7 +343,7 @@ function PortTable({
                   scope="row"
                   className="py-2.5 pe-4 text-start font-normal [overflow-wrap:anywhere]"
                 >
-                  <span className="font-medium">{p.note || "Opened here"}</span>{" "}
+                  <span className="font-medium">{p.note || "Opened here"}</span>
                   <span className="block text-fg-muted">Opened here</span>
                 </th>
                 <td className="py-2.5 pe-4 whitespace-nowrap tabular-nums">{portLabel(p)}</td>

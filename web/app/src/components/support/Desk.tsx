@@ -411,12 +411,12 @@ function Item({
         <div className="flex items-start justify-between gap-2">
           <span className="[overflow-wrap:anywhere] text-fg-muted">
             {t.customerName || t.askedBy || t.sender || "Nobody knows who"}
-          </span>{" "}
+          </span>
           <Badge tone={state.tone}>
             {waits ? (
               <>
                 <span className="sr-only">Waits for </span>
-                {waitsFor(t.since)}
+                <span>{waitsFor(t.since)}</span>
               </>
             ) : (
               state.label

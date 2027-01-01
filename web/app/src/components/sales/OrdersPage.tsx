@@ -244,10 +244,10 @@ function Table({ all }: { all: Order[] }) {
               <th scope="row" className="py-2.5 pe-4 text-start font-normal">
                 <span className="block font-semibold [overflow-wrap:anywhere]">
                   {o.productName}
-                </span>{" "}
+                </span>
                 <span className="text-fg-muted">
                   <More order={o} />
-                </span>{" "}
+                </span>
                 <News order={o} />
               </th>
               <td className="py-2.5 pe-4 [overflow-wrap:anywhere]">

@@ -351,7 +351,7 @@ function Line({
         {done && !now && <Check size={13} strokeWidth={3} />}
       </span>
       <span className="min-w-0">
-        <span className={`block ${now ? "font-semibold text-fg" : "font-medium"}`}>{name}</span>{" "}
+        <span className={`block ${now ? "font-semibold text-fg" : "font-medium"}`}>{name}</span>
         {(now || answer) && (
           <span className="block text-sm break-words text-fg-muted">{now ? "Now" : answer}</span>
         )}

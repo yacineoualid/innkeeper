@@ -87,7 +87,7 @@ export function Meter({
       <div className="flex items-baseline justify-between gap-3 text-sm">
         <span id={`${id}-label`} className="font-medium">
           {label}
-        </span>{" "}
+        </span>
         <span className={cx("tabular-nums", meterText[level])}>{text}</span>
       </div>
       {max !== undefined && (

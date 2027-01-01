@@ -262,7 +262,7 @@ function Item({
   return (
     <li className="flex flex-col gap-2 py-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="font-medium break-all">{d.name}</span>{" "}
+        <span className="font-medium break-all">{d.name}</span>
         {d.stuck ? (
           <Badge tone="lamp">Needs you</Badge>
         ) : d.move ? (
@@ -271,14 +271,14 @@ function Item({
           </Badge>
         ) : (
           <Badge tone={state.tone}>{state.text}</Badge>
-        )}{" "}
+        )}
         <Link
           to="/console/customers/$customerId"
           params={{ customerId: d.customerId }}
           className="underline underline-offset-4"
         >
           {d.customerName}
-        </Link>{" "}
+        </Link>
         {!over(d) && (
           <Link
             to="/panel/domains/$customerId/$domainId"

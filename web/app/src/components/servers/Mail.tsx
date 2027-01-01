@@ -141,7 +141,7 @@ function Listings({ lists }: { lists: MailListing[] }) {
               <span>
                 <span className="font-medium">{l.name}</span>{" "}
                 <span className="text-fg-muted">for {l.address}</span>
-              </span>{" "}
+              </span>
               <span className="flex flex-wrap items-center gap-3">
                 {bad && (
                   <a className={textLink} href={l.link} target="_blank" rel="noreferrer">

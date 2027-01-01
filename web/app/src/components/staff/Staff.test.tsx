@@ -103,7 +103,7 @@ describe("Staff", () => {
   it("says who works here and what the roles are for", async () => {
     const { container } = show({ canManage: false });
     expect((await rows()).map((r) => r.textContent)).toEqual([
-      expect.stringMatching(/Adaada@example.comOwner That is youYour account$/),
+      expect.stringMatching(/Adaada@example.comOwnerThat is youYour account$/),
       expect.stringMatching(/Gracegrace@example.comSupport/),
     ]);
     expect(screen.getByText("Answers customers.")).toBeVisible();

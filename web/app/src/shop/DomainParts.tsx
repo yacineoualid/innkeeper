@@ -253,14 +253,14 @@ function Found({
         className={`min-w-0 flex-1 basis-40 break-all ${free ? "font-medium" : "text-fg-muted"}`}
       >
         {d.name}
-      </span>{" "}
-      <Badge tone={free ? "success" : "neutral"}>{w.free[d.free]}</Badge>{" "}
-      {free && d.each && <span className="text-sm">{w.aYear(moneyText(d.each, language))}</span>}{" "}
+      </span>
+      <Badge tone={free ? "success" : "neutral"}>{w.free[d.free]}</Badge>
+      {free && d.each && <span className="text-sm">{w.aYear(moneyText(d.each, language))}</span>}
       {free && (
         <Button aria-label={`${w.choose}: ${d.name}`} onClick={() => onChoose(d)}>
           {w.choose}
         </Button>
-      )}{" "}
+      )}
       {onMove && d.canMove && (
         <Button aria-label={`${w.move.button}: ${d.name}`} onClick={() => onMove(d)}>
           {w.move.button}

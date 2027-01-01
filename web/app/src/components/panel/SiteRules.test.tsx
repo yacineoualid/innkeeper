@@ -65,7 +65,7 @@ it("shows the rules, and lets those who cannot manage change nothing", async () 
     transport,
   );
   const paths = await screen.findByRole("list", { name: "Paths of blog that lead elsewhere" });
-  expect(paths).toHaveTextContent("/old /new");
+  expect(paths).toHaveTextContent("/old/new");
   expect(screen.getByRole("list", { name: "Who may come in to blog" })).toHaveTextContent(
     "/privateWith a password: annaThe whole siteNot from 203.0.113.7",
   );

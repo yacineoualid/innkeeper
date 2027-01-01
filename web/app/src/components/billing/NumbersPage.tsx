@@ -224,7 +224,7 @@ function Changed({ numbers: c, onAll }: { numbers: CurrencyNumbers; onAll: () =>
                 <span>
                   <span className="font-semibold">{name}</span>
                   {note && <span className="text-fg-muted"> {note}</span>}
-                </span>{" "}
+                </span>
                 <span
                   className={`font-semibold whitespace-nowrap tabular-nums ${tone === "good" ? "text-success-fg" : tone === "bad" ? "text-danger-fg" : ""}`}
                 >

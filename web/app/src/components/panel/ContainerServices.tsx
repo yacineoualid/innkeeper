@@ -32,7 +32,7 @@ export function Services({ app, services }: { app: string; services: ComposeServ
 export function ServiceName({ service: s }: { service: ComposeService }) {
   return (
     <>
-      <span className="font-medium break-all">{s.name}</span>{" "}
+      <span className="font-medium break-all">{s.name}</span>
       <span className="font-mono text-xs break-all text-fg-muted">{shortImage(s.image)}</span>
     </>
   );

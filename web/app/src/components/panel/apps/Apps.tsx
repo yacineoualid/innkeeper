@@ -348,7 +348,7 @@ function Runs({
           <span className={cx("flex items-center gap-2 font-medium", colors[r.how.tone])}>
             <span aria-hidden className="size-2 shrink-0 rounded-full bg-current" />
             {r.how.label}
-          </span>{" "}
+          </span>
           {r.how.more && <span className="text-fg-muted">{r.how.more}</span>}
         </span>
       }
@@ -391,7 +391,7 @@ function Known({
           <ul aria-label="Variables of all" className="divide-y divide-line border-y border-line">
             {variables.map((v) => (
               <li key={v.name} className="flex items-baseline justify-between gap-4 py-2">
-                <span className="font-mono text-xs break-all">{v.name}</span>{" "}
+                <span className="font-mono text-xs break-all">{v.name}</span>
                 <span
                   className={cx(
                     "min-w-0 truncate text-end text-fg-muted",

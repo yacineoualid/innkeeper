@@ -111,10 +111,10 @@ describe("the list of tickets", () => {
       "listitem",
     );
     expect(items.map((i) => i.textContent)).toEqual([
-      "Annas Tulips Waits for 24 minIt is goneSomething does not work, shopA site is down nowBen looks after it",
-      "Annas Tulips Waits for 3 hoursA billBills and contractsOn top",
-      "Nobody knows who Waits for 3 daysOddSomething does not work",
-      "Annas Tulips Waits for the customerSettledSomething does not work",
+      "Annas TulipsWaits for 24 minIt is goneSomething does not work, shopA site is down nowBen looks after it",
+      "Annas TulipsWaits for 3 hoursA billBills and contractsOn top",
+      "Nobody knows whoWaits for 3 daysOddSomething does not work",
+      "Annas TulipsWaits for the customerSettledSomething does not work",
     ]);
     expect(within(items[0] as HTMLElement).getByRole("link")).toHaveAttribute(
       "href",
@@ -331,8 +331,8 @@ describe("a ticket, for the staff", () => {
     });
     const { container } = s.show();
     const said = within(await screen.findByRole("list", { name: "What was written" }));
-    expect(said.getAllByRole("listitem")[0]).toHaveTextContent(/^AAnna January 4, /);
-    expect(said.getAllByRole("listitem")[1]).toHaveTextContent(/^Mia noted for the staff/);
+    expect(said.getAllByRole("listitem")[0]).toHaveTextContent(/^AAnnaJanuary 4, /);
+    expect(said.getAllByRole("listitem")[1]).toHaveTextContent(/^Mianoted for the staff/);
     // What a stranger writes cannot be clicked.
     expect(said.queryByRole("link")).toBeNull();
     expect(screen.getByRole("link", { name: "T-0" })).toHaveAttribute(

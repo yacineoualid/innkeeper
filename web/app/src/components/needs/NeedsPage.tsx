@@ -15,7 +15,9 @@ function Part({ title, note, children }: { title: string; note?: string; childre
   return (
     <section aria-labelledby={id} className="flex flex-col gap-2.5">
       <h2 id={id} className="text-lg font-semibold">
-        {title} {note && <span className="ms-2 text-sm font-normal text-fg-muted">{note}</span>}
+        {title}
+        {note && " "}
+        {note && <span className="ms-1 text-sm font-normal text-fg-muted">{note}</span>}
       </h2>
       {children}
     </section>
@@ -113,8 +115,8 @@ function Away({ needs }: { needs: OpenNeed[] }) {
       <ul>
         {needs.map((n) => (
           <li key={n.id} className="flex flex-wrap items-center gap-x-3.5 gap-y-1 py-1">
-            <span className="font-medium">{n.title}</span>{" "}
-            <span className="text-fg-muted">{backWhen(n.awayUntil)}</span>{" "}
+            <span className="font-medium">{n.title}</span>
+            <span className="text-fg-muted">{backWhen(n.awayUntil)}</span>
             <Button
               variant="ghost"
               aria-label={`Bring it back: ${n.title}`}

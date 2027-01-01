@@ -173,14 +173,14 @@ function MakeRoom({ project, sites }: { project: Account; sites: Site[] }) {
         {all.map(({ site, n }) => (
           <li key={site.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2.5 text-sm">
             <span className="min-w-0 flex-[1_1_14rem]">
-              <span className="font-semibold">{site.name}</span>{" "}
+              <span className="font-semibold">{site.name}</span>
               <span className="block text-fg-muted [overflow-wrap:anywhere]">
                 {addressOf(site) ?? "No address yet"}
               </span>
-            </span>{" "}
+            </span>
             <span className="flex-[0_1_14rem] text-fg-muted">
               {n !== undefined && `${n.toLocaleString("en")} page views in 14 days`}
-            </span>{" "}
+            </span>
             <Dialog
               title={`Remove ${site.name}?`}
               description="Visitors no longer get it from then on."

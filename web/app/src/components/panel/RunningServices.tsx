@@ -61,7 +61,8 @@ function ServiceItem({
     <li className="flex flex-col gap-2 rounded-lg border border-line p-3 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-          <ServiceName service={s} /> {state && <Badge tone={state.tone}>{state.label}</Badge>}
+          <ServiceName service={s} />
+          {state && <Badge tone={state.tone}>{state.label}</Badge>}
         </div>
         <div className="flex flex-wrap gap-2">
           <Button

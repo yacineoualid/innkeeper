@@ -273,7 +273,7 @@ export function ChoiceGroup<T extends string | number>({
                   }
                 >
                   {c.label}
-                </span>{" "}
+                </span>
                 {c.hint && (
                   <span
                     id={`${inputId}-hint`}
@@ -333,8 +333,7 @@ export function SegmentedControl<T extends string>({
               onChange={() => onChange(o.value)}
               className="sr-only"
             />
-            {o.label}
-            {/* Read out as two words. */}
+            <span>{o.label}</span>
             {o.aside && " "}
             {o.aside}
           </label>
@@ -367,7 +366,7 @@ export function Switch({
       <div className={cx("flex flex-col", hideLabel && "sr-only")}>
         <span id={`${id}-label`} className="text-sm font-medium">
           {label}
-        </span>{" "}
+        </span>
         {hint && (
           <span id={`${id}-hint`} className="text-xs text-fg-muted">
             {hint}

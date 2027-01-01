@@ -438,12 +438,14 @@ function Odd({ entry: e, problem, canManage, onSay }: EntryProps) {
       </p>
       <div className="flex min-w-0 flex-[1_1_20rem] flex-col gap-2">
         <p className="[overflow-wrap:anywhere]">
-          {payout
-            ? "Perhaps what Stripe paid out to you"
-            : whose
-              ? `Perhaps ${whose.invoiceNumber ? `${whose.invoiceNumber} of ` : ""}${whose.customerName}`
-              : "Whose is it?"}{" "}
-          <span className="block text-fg-muted">{matchText(e)}</span>{" "}
+          <span>
+            {payout
+              ? "Perhaps what Stripe paid out to you"
+              : whose
+                ? `Perhaps ${whose.invoiceNumber ? `${whose.invoiceNumber} of ` : ""}${whose.customerName}`
+                : "Whose is it?"}
+          </span>
+          <span className="block text-fg-muted">{matchText(e)}</span>
           {problem && <span className="block text-danger-fg">{problem}</span>}
         </p>
         {canManage && (

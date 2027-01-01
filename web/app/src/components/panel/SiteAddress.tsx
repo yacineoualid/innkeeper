@@ -57,20 +57,20 @@ export function SiteAddress({
           <ul aria-label={`Domains of ${site.name}`} className="flex flex-col gap-1 text-sm">
             {site.domains.map((d) => (
               <li key={d.name} className="flex flex-wrap items-center gap-2">
-                <span className="break-all">{d.name}</span>{" "}
-                {d.primary && <Badge tone="info">Primary</Badge>}{" "}
+                <span className="break-all">{d.name}</span>
+                {d.primary && <Badge tone="info">Primary</Badge>}
                 {d.redirectTo && (
                   <span className="text-xs text-fg-muted">redirects to {d.redirectTo}</span>
-                )}{" "}
+                )}
                 <span className="text-xs text-fg-muted">
                   {d.proof
                     ? "Not shown to be yours yet"
                     : d.certificateNotAfter
                       ? `Certificate until ${formatTime(d.certificateNotAfter)}${d.certificateIssuer ? `, issued by ${d.certificateIssuer}` : ""}`
                       : missingCertificate(d)}
-                </span>{" "}
-                {d.zone && <ZoneOf projectId={site.projectId} domain={d} />}{" "}
-                <DnsResult check={checks?.[d.name]} />{" "}
+                </span>
+                {d.zone && <ZoneOf projectId={site.projectId} domain={d} />}
+                <DnsResult check={checks?.[d.name]} />
                 {canManage && (
                   <Button
                     aria-label={`Remove ${d.name}`}

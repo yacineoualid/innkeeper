@@ -160,11 +160,11 @@ describe("People", () => {
       ],
     });
     expect((await rows()).map((li) => li.textContent)).toEqual([
-      "AAnnaanna@example.comEverything, and the bills That is youYour account",
-      "MMiamia@example.comEverything, but not the bills Not here yetChange",
-      "GGusgus@example.comOnly look at shop A guest. Not here yetChange",
-      expect.stringMatching(/^Llea@example\.com.*Only look The link works until .*Take back$/),
-      "Nnew@example.comInvited todayOnly the project shop Take back",
+      "AAnnaanna@example.comEverything, and the billsThat is youYour account",
+      "MMiamia@example.comEverything, but not the billsNot here yetChange",
+      "GGusgus@example.comOnly look at shopA guest. Not here yetChange",
+      expect.stringMatching(/^Llea@example\.com.*Only lookThe link works until .*Take back$/),
+      "Nnew@example.comInvited todayOnly the project shopTake back",
     ]);
     expect(screen.getByRole("link", { name: "Your account" })).toHaveAttribute(
       "href",

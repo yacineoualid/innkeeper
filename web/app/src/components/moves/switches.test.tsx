@@ -320,7 +320,7 @@ describe("SwitchCard", () => {
       screen.getByRole("list", { name: "Where its domains lead" }),
     ).getAllByRole("listitem");
     expect(first).toHaveTextContent(
-      "Still needs the old server " +
+      "Still needs the old server" +
         "site: here · mail: the old server · name servers: the old server",
     );
     expect(second).toHaveTextContent("Needs the old server no more");
