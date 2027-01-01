@@ -5499,8 +5499,7 @@ test("sells hosting to a stranger, who has a site at once, orders more, and with
   await expect(orders).toHaveCount(2);
   await expect(orders.first()).toContainText("in the panel, by a customer");
   shopOpen = true;
-  await page.goto("/console/customers");
-  await page.getByRole("link", { name: buyer.name, exact: true }).click();
+  await openCustomer(page, buyer.name, "projects");
   const projects = page.getByRole("list", { name: "Projects", exact: true }).getByRole("link");
   await expect(projects).toHaveCount(2);
   for (const name of await projects.allTextContents()) {
@@ -5655,8 +5654,7 @@ test("registers a domain with the hosting, hands over an old one, and takes one 
   await expect(buys.getByRole("link", { name: nils.old })).toBeVisible();
 
   // Clear up: whatever comes later must not ask the registrar for anything.
-  await page.goto("/console/customers");
-  await page.getByRole("link", { name: nils.name, exact: true }).click();
+  await openCustomer(page, nils.name, "projects");
   const project = page.getByRole("list", { name: "Projects", exact: true }).getByRole("link");
   const name = (await project.textContent()) ?? "";
   await page.goto("/console/accounts");
