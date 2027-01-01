@@ -144,7 +144,8 @@ describe("consoleNav", () => {
     expect(links(["sales.read"], selling)).toEqual([
       "Overview",
       "From WHMCS",
-      "Orders and shop",
+      "Orders",
+      "Shop",
       "Bills",
       "Payments",
       "Not paid",
@@ -343,7 +344,7 @@ describe("a reseller's sections", () => {
 
   it("have what is sold for one who sells here, or could", () => {
     const sells = pages(resellerNav(side("sales.read"), true, true));
-    expect(sells).toEqual(expect.arrayContaining(["Orders and shop", "Products", "Books"]));
+    expect(sells).toEqual(expect.arrayContaining(["Orders", "Shop", "Products", "Books"]));
     // These two are the host's alone.
     expect(sells).not.toContain("Domains");
     expect(sells).not.toContain("From WHMCS");

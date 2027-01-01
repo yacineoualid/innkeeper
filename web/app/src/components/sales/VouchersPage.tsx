@@ -16,18 +16,20 @@ import {
 import {
   Badge,
   Button,
-  Card,
   Checkbox,
   ChoiceGroup,
+  Dialog,
   EmptyState,
   Field,
   Notice,
+  PageHead,
 } from "@innkeeper/ui";
 import { TicketPercent } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useId, useState } from "react";
+import { useAsked } from "../../lib/asked.ts";
 import { dayOf } from "../../lib/billing.ts";
 import { errorMessage } from "../../lib/errors.ts";
-import { formatDate } from "../../lib/format.ts";
+import { formatDate, inWords } from "../../lib/format.ts";
 import { amountExample, parseAmount } from "../../lib/money.ts";
 import { periods } from "../../lib/sales.ts";
 import { useSide } from "../../lib/side.tsx";
@@ -52,56 +54,89 @@ export function VouchersPage({ canManage }: { canManage: boolean }) {
       prices: t.prices,
     })) ?? []),
   ];
+  const [making, setMaking] = useState(false);
+  useAsked("voucher", () => setMaking(true), canManage);
   const all = data?.vouchers ?? [];
   const live = all.filter((v) => !isOver(v));
   const over = all.filter((v) => isOver(v));
   return (
-    <>
-      <Card
+    <div className="flex flex-col gap-5">
+      <PageHead
         title="Vouchers"
-        description="Codes with which somebody pays less. What they promise cannot be changed: stop one, and make another."
+        actions={
+          canManage &&
+          data && (
+            <Button variant="primary" onClick={() => setMaking(true)}>
+              New voucher
+            </Button>
+          )
+        }
       >
-        {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
-        {isPending && <p className="text-fg-muted">Loading…</p>}
-        {data && all.length === 0 && (
-          <EmptyState icon={<TicketPercent size={28} />} title="No vouchers yet">
-            One can take a part of the price off, an amount, or the fee at the beginning.
-          </EmptyState>
-        )}
-        {live.length > 0 && (
-          <ul aria-label="Vouchers" className="divide-y divide-line">
-            {live.map((v) => (
+        Codes with which somebody pays less. {data && all.length > 0 && inUse(live.length)}
+      </PageHead>
+      {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
+      {isPending && <p className="text-fg-muted">Loading…</p>}
+      {data && all.length === 0 && (
+        <EmptyState icon={<TicketPercent size={28} />} title="No vouchers yet">
+          One can take a part of the price off, an amount, or the fee at the beginning.
+        </EmptyState>
+      )}
+      {live.length > 0 && (
+        <ul
+          aria-label="Vouchers"
+          className="divide-y divide-line rounded-xl border border-line bg-surface px-5"
+        >
+          {live.map((v) => (
+            <Item
+              key={v.id}
+              voucher={v}
+              products={products}
+              canManage={canManage}
+              onChange={refetch}
+            />
+          ))}
+        </ul>
+      )}
+      {all.length > 0 && (
+        <p className="text-sm text-fg-muted">
+          What one promises cannot be changed: stop it, and make another.
+        </p>
+      )}
+      {over.length > 0 && (
+        <details>
+          <summary className="cursor-pointer text-sm font-medium">Over ({over.length})</summary>
+          <ul
+            aria-label="Vouchers that are over"
+            className="mt-3 divide-y divide-line rounded-xl border border-line bg-surface px-5"
+          >
+            {over.map((v) => (
               <Item
                 key={v.id}
                 voucher={v}
                 products={products}
-                canManage={canManage}
+                canManage={false}
                 onChange={refetch}
               />
             ))}
           </ul>
-        )}
-        {over.length > 0 && (
-          <details className="pt-3">
-            <summary className="cursor-pointer text-sm font-medium">Over ({over.length})</summary>
-            <ul aria-label="Vouchers that are over" className="divide-y divide-line">
-              {over.map((v) => (
-                <Item
-                  key={v.id}
-                  voucher={v}
-                  products={products}
-                  canManage={false}
-                  onChange={refetch}
-                />
-              ))}
-            </ul>
-          </details>
-        )}
-      </Card>
-      {canManage && data && <NewVoucher key={all.length} products={products} onDone={refetch} />}
-    </>
+        </details>
+      )}
+      {making && (
+        <NewVoucher
+          products={products}
+          onDone={async () => {
+            await refetch();
+            setMaking(false);
+          }}
+          onClose={() => setMaking(false)}
+        />
+      )}
+    </div>
   );
 }
+
+const inUse = (n: number) =>
+  n === 0 ? "None can be used now." : n === 1 ? "One can be used." : `${inWords(n)} can be used.`;
 
 /** What it can be used for, in short sentences. */
 function limits(v: Voucher, products: Sold[]): string[] {
@@ -200,7 +235,16 @@ function Item({
 
 type Long = "first" | "some" | "always";
 
-function NewVoucher({ products, onDone }: { products: Sold[]; onDone: () => Promise<unknown> }) {
+function NewVoucher({
+  products,
+  onDone,
+  onClose,
+}: {
+  products: Sold[];
+  onDone: () => Promise<unknown>;
+  onClose: () => void;
+}) {
+  const id = useId();
   const client = createClient(VoucherService, useTransport());
   const seller = useQuery(SellerService.method.readSeller).data?.seller;
   const known = useQuery(SellerService.method.listCurrencies).data?.currencies ?? [];
@@ -274,8 +318,23 @@ function NewVoucher({ products, onDone }: { products: Sold[]; onDone: () => Prom
   const toggle = <T,>(all: T[], one: T) =>
     all.includes(one) ? all.filter((x) => x !== one) : [...all, one];
   return (
-    <Card title="New voucher">
+    <Dialog
+      open
+      onOpenChange={(to) => !to && !busy && onClose()}
+      title="New voucher"
+      footer={
+        <>
+          <Button type="submit" form={id} variant="primary" busy={busy}>
+            Make the voucher
+          </Button>
+          <Button onClick={onClose} disabled={busy}>
+            Cancel
+          </Button>
+        </>
+      }
+    >
       <form
+        id={id}
         onSubmit={(e) => void make(e)}
         noValidate
         aria-label="New voucher"
@@ -287,7 +346,6 @@ function NewVoucher({ products, onDone }: { products: Sold[]; onDone: () => Prom
           autoComplete="off"
           autoCapitalize="characters"
           spellCheck={false}
-          className="sm:max-w-80"
           value={code}
           onChange={(e) => setCode(e.target.value)}
         />
@@ -307,7 +365,6 @@ function NewVoucher({ products, onDone }: { products: Sold[]; onDone: () => Prom
             label="Percent"
             inputMode="decimal"
             autoComplete="off"
-            className="sm:max-w-80"
             value={percent}
             onChange={(e) => setPercent(e.target.value)}
           />
@@ -319,7 +376,6 @@ function NewVoucher({ products, onDone }: { products: Sold[]; onDone: () => Prom
               hint="Off each price. It is not used up if a price is lower."
               inputMode="decimal"
               autoComplete="off"
-              className="sm:max-w-80"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
             />
@@ -363,7 +419,6 @@ function NewVoucher({ products, onDone }: { products: Sold[]; onDone: () => Prom
             hint="The first one counts, too."
             inputMode="numeric"
             autoComplete="off"
-            className="sm:max-w-80"
             value={some}
             onChange={(e) => setSome(e.target.value)}
           />
@@ -410,7 +465,6 @@ function NewVoucher({ products, onDone }: { products: Sold[]; onDone: () => Prom
               hint="By all customers together. Leave it empty for no limit."
               inputMode="numeric"
               autoComplete="off"
-              className="sm:max-w-80"
               value={most}
               onChange={(e) => setMost(e.target.value)}
             />
@@ -439,12 +493,7 @@ function NewVoucher({ products, onDone }: { products: Sold[]; onDone: () => Prom
           </div>
         </details>
         {error && <Notice tone="danger">{error}</Notice>}
-        <div>
-          <Button type="submit" variant="primary" busy={busy}>
-            Make the voucher
-          </Button>
-        </div>
       </form>
-    </Card>
+    </Dialog>
   );
 }

@@ -10,11 +10,14 @@ import { SalesPage } from "./SalesPage.tsx";
 /** What somebody looks after of what is sold here: for the host, or for a reseller (ADR-0069). */
 export function Sales({
   section,
+  product,
   firm = "",
   onFirm,
 }: {
   /** The last part of the address. */
   section?: string;
+  /** One product, by its ID, or "new". */
+  product?: string;
   /** The firm that the address names, such as one in an email. */
   firm?: string;
   /** Somebody chose another one. */
@@ -35,6 +38,7 @@ export function Sales({
   return (
     <SalesPage
       section={section}
+      product={product}
       firmInAddress={firm}
       onFirm={onFirm}
       reseller={resellerId === "" ? undefined : { id: resellerId, firmId, name, former }}

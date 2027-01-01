@@ -322,21 +322,22 @@ describe("the domains of customers", () => {
 
   it("asks what happens to those that nobody paid", async () => {
     const one = renderWithApi(<SoldDomains canManage />, server([domain("a.com")]).transport);
-    const box = await screen.findByRole("checkbox", { name: /^Renew a domain also if/ });
+    const box = await screen.findByRole("switch", { name: /^Renew a domain also if/ });
     expect(box).toBeChecked();
     fireEvent.click(box);
     await waitFor(() => expect(box).not.toBeChecked());
+    expect(screen.getByText("It is not renewed, and runs out")).toBeVisible();
     one.unmount();
     const two = renderWithApi(
       <SoldDomains canManage />,
       server([domain("a.com")], new ConnectError("nothing is sold here", Code.NotFound)).transport,
     );
-    fireEvent.click(await screen.findByRole("checkbox"));
+    fireEvent.click(await screen.findByRole("switch"));
     expect(await screen.findByText("Nothing is sold here.")).toBeVisible();
-    expect(screen.getByRole("checkbox")).toBeChecked();
+    expect(screen.getByRole("switch")).toBeChecked();
     two.unmount();
     renderWithApi(<SoldDomains canManage={false} />, server([domain("a.com")]).transport);
-    expect(await screen.findByRole("checkbox")).toBeDisabled();
+    expect(await screen.findByRole("switch")).toBeDisabled();
   });
 
   it("finds one among many, and shows some at first", async () => {

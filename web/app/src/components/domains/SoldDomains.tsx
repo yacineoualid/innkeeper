@@ -12,7 +12,7 @@ import {
   SoldDomainService,
   SoldDomainState,
 } from "@innkeeper/api";
-import { Badge, Button, Card, Checkbox, Field, Notice, type Tone } from "@innkeeper/ui";
+import { Badge, Button, Card, Field, Notice, Rule, Rules, Switch, type Tone } from "@innkeeper/ui";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
@@ -70,59 +70,61 @@ export function SoldDomains({ canManage }: { canManage: boolean }) {
     </ul>
   );
   return (
-    <Card
-      title="Domains of your customers"
-      description="Those that they ordered here, or that you gave to them."
-    >
-      <div className="flex flex-col gap-6 text-sm">
-        {data.domains.length > 10 && (
-          <Field
-            label="Find one"
-            hint="By its name, or that of the customer"
-            type="search"
-            autoComplete="off"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-          />
-        )}
-        {fits.length === 0 && <p className="text-fg-muted">Nothing fits.</p>}
-        {waiting.length > 0 && (
-          <section className="flex flex-col gap-2">
-            <h3 className="font-medium">On their way ({waiting.length})</h3>
-            {list("On their way", waiting)}
-          </section>
-        )}
-        {out.length > 0 && (
-          <section className="flex flex-col gap-2">
-            <h3 className="font-medium">Ran out ({out.length})</h3>
-            {list("Ran out", out)}
-          </section>
-        )}
-        {there.length > 0 && (
-          <section className="flex flex-col gap-2">
-            <h3 className="font-medium">Registered ({there.length})</h3>
-            {list("Registered", shown)}
-            {shown.length < there.length && (
-              <div>
-                <Button onClick={() => setAll(true)}>Show all {there.length}</Button>
-              </div>
-            )}
-          </section>
-        )}
-        {gone.length > 0 && (
-          <details>
-            <summary className="cursor-pointer font-medium">Over ({gone.length})</summary>
-            {list("Over", gone)}
-          </details>
-        )}
-        <Rule renewUnpaid={data.renewUnpaid} canManage={canManage} onChange={refetch} />
-      </div>
-    </Card>
+    <>
+      <Card
+        title="Domains of your customers"
+        description="Those that they ordered here, or that you gave to them."
+      >
+        <div className="flex flex-col gap-6 text-sm">
+          {data.domains.length > 10 && (
+            <Field
+              label="Find one"
+              hint="By its name, or that of the customer"
+              type="search"
+              autoComplete="off"
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+            />
+          )}
+          {fits.length === 0 && <p className="text-fg-muted">Nothing fits.</p>}
+          {waiting.length > 0 && (
+            <section className="flex flex-col gap-2">
+              <h3 className="font-medium">On their way ({waiting.length})</h3>
+              {list("On their way", waiting)}
+            </section>
+          )}
+          {out.length > 0 && (
+            <section className="flex flex-col gap-2">
+              <h3 className="font-medium">Ran out ({out.length})</h3>
+              {list("Ran out", out)}
+            </section>
+          )}
+          {there.length > 0 && (
+            <section className="flex flex-col gap-2">
+              <h3 className="font-medium">Registered ({there.length})</h3>
+              {list("Registered", shown)}
+              {shown.length < there.length && (
+                <div>
+                  <Button onClick={() => setAll(true)}>Show all {there.length}</Button>
+                </div>
+              )}
+            </section>
+          )}
+          {gone.length > 0 && (
+            <details>
+              <summary className="cursor-pointer font-medium">Over ({gone.length})</summary>
+              {list("Over", gone)}
+            </details>
+          )}
+        </div>
+      </Card>
+      <Unpaid renewUnpaid={data.renewUnpaid} canManage={canManage} onChange={refetch} />
+    </>
   );
 }
 
 /** What happens to domains that nobody has paid (ADR-0053, question 3). */
-function Rule({
+function Unpaid({
   renewUnpaid,
   canManage,
   onChange,
@@ -147,14 +149,26 @@ function Rule({
     }
   }
   return (
-    <div className="flex flex-col gap-3 border-t border-line pt-4">
-      <Checkbox
-        label="Renew a domain also if its bill is not paid in time"
-        hint="Two days before it ends, for customers who owe you nothing else. So a forgotten transfer takes nobody's site and mail down. The bill stays open, and you pay the registrar."
-        checked={renewUnpaid}
-        disabled={!canManage || busy}
-        onChange={(e) => void save(e.target.checked)}
-      />
+    <div className="flex flex-col gap-3">
+      <Rules label="When a domain is not paid in time">
+        <Rule
+          name="When its bill is not paid in time"
+          holds={renewUnpaid ? "It is renewed all the same" : "It is not renewed, and runs out"}
+          action={
+            <Switch
+              label="Renew a domain also if its bill is not paid in time"
+              hideLabel
+              checked={renewUnpaid}
+              disabled={!canManage || busy}
+              onChange={(on) => void save(on)}
+            />
+          }
+        >
+          {renewUnpaid
+            ? "Two days before it ends, for customers who owe you nothing else. So a forgotten transfer takes nobody's site and mail down. The bill stays open, and you pay the registrar."
+            : "Its site and its mail stop then. With this on, it is renewed two days before, for customers who owe you nothing else, and you pay the registrar."}
+        </Rule>
+      </Rules>
       {error && <Notice tone="danger">{error}</Notice>}
     </div>
   );

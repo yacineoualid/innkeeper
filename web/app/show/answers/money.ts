@@ -21,9 +21,12 @@ import {
   LateStep,
   LateWait,
   LeavingWay,
+  LimitKind,
   MovementKind,
+  NeedKind,
   NumbersService,
   OldBillsService,
+  OrderMoney,
   type OrderSchema,
   OrderService,
   OrderState,
@@ -31,6 +34,7 @@ import {
   PaymentService,
   Period,
   ProductKind,
+  type ProductSchema,
   ProductService,
   RenewalService,
   SaleKind,
@@ -38,6 +42,9 @@ import {
   Shelf,
   ShopLooks,
   SubscriptionService,
+  UnwelcomeKind,
+  VoucherKind,
+  VoucherService,
   WayService,
 } from "@innkeeper/api";
 import {
@@ -211,7 +218,12 @@ const orders: MessageInitShape<typeof OrderSchema>[] = [
     reviewUntil: ago(-7 * day),
     email: "theo@marsh-gardens.example",
     domain: "marsh-gardens.example",
-    signs: ["The third order from the same place in an hour."],
+    address: "Marsh Lane 4, Bristol",
+    signs: [
+      "The third order from the same place in an hour.",
+      "The card is from another country than the address.",
+    ],
+    knownBy: [UnwelcomeKind.EMAIL, UnwelcomeKind.CARD, UnwelcomeKind.NETWORK],
   },
   {
     id: "o2",
@@ -226,7 +238,127 @@ const orders: MessageInitShape<typeof OrderSchema>[] = [
     email: "nora@atelier-nova.example",
     domain: "atelier-nova.example",
   },
+  {
+    id: "o3",
+    number: "B-2026-309",
+    state: OrderState.ACCEPTED,
+    productName: "Medium",
+    name: "Bikes of Westend",
+    customerId: "bikes-of-westend",
+    gross: euro(9600),
+    voucher: "HELLO20",
+    createdAt: ago(2 * day),
+    acceptedAt: ago(2 * day),
+  },
+  {
+    id: "o4",
+    number: "B-2026-307",
+    state: OrderState.WAITING,
+    productName: "Small",
+    name: "Kita Sonnenhof",
+    customerId: "kita-sonnenhof",
+    gross: euro(600),
+    transfer: true,
+    createdAt: ago(5 * day),
+  },
+  {
+    id: "o5",
+    number: "B-2026-305",
+    state: OrderState.REFUSED,
+    productName: "Large",
+    name: "",
+    gross: euro(24_000),
+    createdAt: ago(8 * day),
+    moneyBack: OrderMoney.DONE,
+  },
 ];
+
+/** Besides the plans: an extra, work that people do, and something that nobody can get any more. */
+const besides: MessageInitShape<typeof ProductSchema>[] = [
+  {
+    id: "product-room",
+    kind: ProductKind.EXTRA,
+    name: "20 GB more",
+    description: "More disk space for a project.",
+    shelf: Shelf.ON_SALE,
+    extras: [{ kind: LimitKind.DISK_SPACE, most: 20n * 1024n ** 3n }],
+    prices: [
+      { id: "m-room", period: Period.MONTH, amount: euro(300), taxIncluded: true },
+      { id: "y-room", period: Period.YEAR, amount: euro(3000), taxIncluded: true },
+    ],
+    subscriptions: 31,
+    language: "en",
+  },
+  {
+    id: "product-care",
+    kind: ProductKind.OTHER,
+    byHand: true,
+    name: "Looking after a shop",
+    description: "Updates, backups and a hand when something breaks.",
+    shelf: Shelf.ON_REQUEST,
+    prices: [{ id: "m-care", period: Period.MONTH, amount: euro(17_900), taxIncluded: true }],
+    subscriptions: 29,
+    language: "en",
+  },
+  {
+    id: "product-move",
+    kind: ProductKind.OTHER,
+    byHand: true,
+    name: "Moving your site",
+    description: "We bring your site here by hand.",
+    shelf: Shelf.ON_REQUEST,
+    prices: [{ id: "o-move", period: Period.ONCE, amount: euro(4900), taxIncluded: true }],
+    language: "en",
+  },
+  {
+    id: "product-2024",
+    kind: ProductKind.HOSTING,
+    name: "Medium 2024",
+    shelf: Shelf.RETIRED,
+    planId: "medium",
+    planName: "Medium",
+    prices: [{ id: "m-2024", period: Period.MONTH, amount: euro(900), taxIncluded: true }],
+    subscriptions: 12,
+    language: "en",
+  },
+];
+
+const needs = [
+  ...[
+    NeedKind.SELLER,
+    NeedKind.TAXES,
+    NeedKind.PRODUCT,
+    NeedKind.PAYMENT,
+    NeedKind.EMAIL,
+    NeedKind.ADDRESS,
+    NeedKind.SERVER,
+    NeedKind.TERMS,
+    NeedKind.PRIVACY,
+  ].map((kind) => ({ kind, met: true })),
+  { kind: NeedKind.BACKUPS, met: true, advice: true },
+  {
+    kind: NeedKind.LANGUAGES,
+    met: false,
+    advice: true,
+    missing: "20 GB more has no words in German.",
+  },
+  {
+    kind: NeedKind.SITE_ADDRESSES,
+    met: false,
+    advice: true,
+    missing: "New sites are at sslip.io until they have a domain.",
+  },
+];
+
+/** How many have each product, what that is a month without tax, and how many end soon. */
+const brings: Record<string, [times: number, cents: number, ending: number]> = {
+  care: [29, 436_218, 0],
+  medium: [86, 86_723, 2],
+  small: [104, 52_437, 1],
+  large: [18, 36_303, 0],
+  room: [31, 7815, 0],
+  "2024": [12, 9076, 1],
+};
 
 const months = [3920, 4110, 4260, 4390, 4720, 4980, 5030, 5290, 5610, 5870, 6270, 6480];
 
@@ -547,25 +679,55 @@ export function money(): Made[] {
     made(ProductService, {
       listProducts: () => ({
         language: "en",
-        products: plans.map((p) => ({
-          id: `product-${p.id}`,
-          kind: ProductKind.HOSTING,
-          name: p.name,
-          description: p.description,
-          shelf: Shelf.ON_SALE,
-          planId: p.id,
-          planName: p.name,
-          extras: limitsOf(p).slice(0, 0),
-          prices: [
-            { id: `m-${p.id}`, period: Period.MONTH, amount: euro(p.month), taxIncluded: true },
-            { id: `y-${p.id}`, period: Period.YEAR, amount: euro(p.month * 10), taxIncluded: true },
-          ],
-          createdAt: ago(1300 * day),
-          updatedAt: ago(200 * day),
-          subscriptions: customers.filter((c) => c.plan === p.id).length,
-          language: "en",
-        })),
+        products: [
+          ...plans.map((p) => ({
+            id: `product-${p.id}`,
+            kind: ProductKind.HOSTING,
+            name: p.name,
+            description: p.description,
+            shelf: Shelf.ON_SALE,
+            planId: p.id,
+            planName: p.name,
+            prices: [
+              {
+                id: `m-${p.id}`,
+                period: Period.MONTH,
+                amount: euro(p.month),
+                taxIncluded: true,
+                subscriptions: brings[p.id]?.[0],
+              },
+              {
+                id: `y-${p.id}`,
+                period: Period.YEAR,
+                amount: euro(p.month * 10),
+                taxIncluded: true,
+                subscriptions: 4,
+              },
+            ],
+            createdAt: ago(1300 * day),
+            updatedAt: ago(200 * day),
+            subscriptions: brings[p.id]?.[0],
+            language: "en",
+            words: [{ language: "de", name: p.name, description: "Für eine Website." }],
+          })),
+          ...besides,
+        ],
       }),
+      listPrices: () => ({
+        prices: [
+          {
+            id: "m-old",
+            period: Period.MONTH,
+            amount: euro(1000),
+            taxIncluded: true,
+            createdAt: ago(1300 * day),
+            endedAt: ago(400 * day),
+            subscriptions: 9,
+          },
+        ],
+      }),
+      updateProduct: () => ({}),
+      setPrices: () => ({}),
     }),
     made(SellerService, {
       listSellers: () => ({
@@ -596,9 +758,49 @@ export function money(): Made[] {
           updatedAt: ago(400 * day),
         },
       }),
+      listCurrencies: () => ({
+        currencies: [
+          { code: "EUR", name: "Euro", decimals: 2 },
+          { code: "GBP", name: "Pound sterling", decimals: 2 },
+          { code: "USD", name: "US dollar", decimals: 2 },
+        ],
+      }),
+    }),
+    made(VoucherService, {
+      listVouchers: () => ({
+        vouchers: [
+          {
+            id: "v1",
+            code: "HELLO20",
+            kind: VoucherKind.PERCENT,
+            percent: 2000,
+            periods: 1,
+            newOnly: true,
+            uses: 14,
+          },
+          {
+            id: "v2",
+            code: "TULIPS",
+            kind: VoucherKind.AMOUNT,
+            amount: euro(500),
+            periods: 3,
+            uses: 1,
+            mostUses: 10,
+            note: "For the market in May",
+          },
+          {
+            id: "v3",
+            code: "SUMMER",
+            kind: VoucherKind.NO_FEE,
+            uses: 3,
+            stoppedAt: ago(90 * day),
+          },
+        ],
+      }),
     }),
     made(OrderService, {
       readShop: () => ({
+        needs,
         ready: true,
         settings: { open: true, waitForDebits: true, looks: ShopLooks.SIGNS },
         url: "https://my.nordlicht.example/store",
@@ -611,6 +813,18 @@ export function money(): Made[] {
         if (o) Object.assign(o, { state: OrderState.ACCEPTED, acceptedAt: ago(0) });
         return {};
       },
+      listUnwelcome: () => ({
+        unwelcome: [
+          {
+            id: "u1",
+            kind: UnwelcomeKind.DOMAIN,
+            value: "mail-for-a-day.example",
+            reason: "Five orders in a night",
+            endsAt: ago(-200 * day),
+            createdBy: "Jonas Falk",
+          },
+        ],
+      }),
     }),
     made(LateService, {
       listLate: (r) => ({
@@ -756,11 +970,12 @@ export function money(): Made[] {
               fees: euro(m * 2),
             })),
             lost: [{ way: LeavingWay.CANCELLED, customers: 2, monthly: euro(1800) }],
-            products: plans.map((p, i) => ({
-              productId: `product-${p.id}`,
-              name: p.name,
-              times: [96, 88, 30][i] ?? 0,
-              monthly: euro([57_600, 105_600, 72_000][i] ?? 0),
+            products: Object.entries(brings).map(([id, [times, cents, ending]]) => ({
+              productId: `product-${id}`,
+              name: plans.find((p) => p.id === id)?.name ?? "Looking after a shop",
+              times,
+              monthly: euro(cents),
+              ending,
             })),
             owed: [{ lateFrom: 1, bills: 3, customers: 3, owed: euro(18_600) }],
           },

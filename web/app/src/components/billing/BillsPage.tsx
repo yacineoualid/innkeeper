@@ -19,6 +19,7 @@ import {
 import { Link } from "@tanstack/react-router";
 import { ReceiptText } from "lucide-react";
 import { useState } from "react";
+import { useAsked } from "../../lib/asked.ts";
 import { paperName } from "../../lib/billing.ts";
 import { useDebounced } from "../../lib/debounce.ts";
 import { errorMessage } from "../../lib/errors.ts";
@@ -32,9 +33,9 @@ import {
 } from "../../lib/hostBills.ts";
 import { signedGross, whatFor } from "../../lib/ownBills.ts";
 import { useWide } from "../../lib/wide.ts";
+import { PickCustomer } from "../customers/PickCustomer.tsx";
 import { CountryRuleNotice } from "./CountryRule.tsx";
 import { HowBillsAreMade } from "./host/HowBillsAreMade.tsx";
-import { WriteBill } from "./host/WriteBill.tsx";
 
 /** The bills of all customers: what is owed, then each with who, for what, and how it stands (ADR-0084). */
 export function BillsPage({ canManage }: { canManage: boolean }) {
@@ -51,6 +52,8 @@ export function BillsPage({ canManage }: { canManage: boolean }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [window, setWindow] = useState<"how" | "write">();
+  // Not "bill": that is for the page of the customer, to which the window leads.
+  useAsked("whose-bill", () => setWindow("write"), canManage);
   const of = `${state} ${search}`;
   const rest = more?.of === of ? more : undefined;
   const invoices = [...(first.data?.invoices ?? []), ...(rest?.invoices ?? [])];
@@ -158,7 +161,14 @@ export function BillsPage({ canManage }: { canManage: boolean }) {
       {window === "how" && (
         <HowBillsAreMade canManage={canManage} onClose={() => setWindow(undefined)} />
       )}
-      {window === "write" && <WriteBill onClose={() => setWindow(undefined)} />}
+      {window === "write" && (
+        <PickCustomer
+          title="Who is the bill for?"
+          part="bills"
+          asked={{ open: "bill" }}
+          onClose={() => setWindow(undefined)}
+        />
+      )}
     </div>
   );
 }

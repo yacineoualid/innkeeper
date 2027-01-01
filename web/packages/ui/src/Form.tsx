@@ -177,6 +177,7 @@ export interface Choice<T> {
  */
 export function ChoiceGroup<T extends string | number>({
   legend,
+  hideLegend = false,
   name,
   choices,
   value,
@@ -185,6 +186,8 @@ export function ChoiceGroup<T extends string | number>({
   large = false,
 }: {
   legend: string;
+  /** What it is for stands above it already. */
+  hideLegend?: boolean;
   name: string;
   choices: Choice<T>[];
   value: T;
@@ -200,7 +203,11 @@ export function ChoiceGroup<T extends string | number>({
   const id = useId();
   return (
     <fieldset>
-      <legend className={large ? "mb-3 text-lg font-semibold" : "mb-2 text-sm font-medium"}>
+      <legend
+        className={
+          hideLegend ? "sr-only" : large ? "mb-3 text-lg font-semibold" : "mb-2 text-sm font-medium"
+        }
+      >
         {legend}
       </legend>
       <div

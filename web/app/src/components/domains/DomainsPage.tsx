@@ -3,9 +3,9 @@
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
 import { type Registrar, type RegistrarKind, RegistrarService } from "@innkeeper/api";
-import { Button, Card, Checkbox, Field, Notice } from "@innkeeper/ui";
+import { Button, Card, Checkbox, Dialog, Field, Notice, PageHead } from "@innkeeper/ui";
 import { useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, type ReactNode, useState } from "react";
+import { type FormEvent, type ReactNode, useId, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatDate, formatTime } from "../../lib/format.ts";
 import { moneyText } from "../../lib/money.ts";
@@ -23,8 +23,14 @@ export function DomainsPage({ canManage }: { canManage: boolean }) {
   if (error) return <Notice tone="danger">{errorMessage(error)}</Notice>;
   if (isPending || !data) return <p className="text-fg-muted">Loading…</p>;
   const others = registrars.filter((r) => !data.registrars.some((x) => x.kind === r.kind));
+  const names = data.registrars.map((r) => registrarInfo(r.kind).name);
   return (
-    <>
+    <div className="flex flex-col gap-5">
+      <PageHead title="Domains">
+        {names.length === 0
+          ? "You sell them as a reseller of a registrar. None is connected yet."
+          : `You sell them with ${names.join(" and ")}.`}
+      </PageHead>
       <SoldDomains canManage={canManage} />
       {data.registrars.length > 0 && (
         <UnsoldDomains
@@ -39,7 +45,7 @@ export function DomainsPage({ canManage }: { canManage: boolean }) {
       {others.length > 0 && (
         <Others others={others} none={others.length === registrars.length} canManage={canManage} />
       )}
-    </>
+    </div>
   );
 }
 
@@ -74,7 +80,7 @@ function Others({
     >
       <div className="flex flex-col gap-4 text-sm">
         {!canManage && none && <p>No registrar is connected.</p>}
-        {canManage && !chosen && (
+        {canManage && (
           <ul aria-label="Registrars" className="flex flex-col divide-y divide-line">
             {others.map((o) => (
               <li
@@ -106,6 +112,7 @@ function ConnectForm({
   now?: Registrar;
   onDone: () => void;
 }) {
+  const id = useId();
   const client = createClient(RegistrarService, useTransport());
   const queries = useQueryClient();
   const stepUp = useStepUp();
@@ -130,51 +137,60 @@ function ConnectForm({
     }
   }
   return (
-    <form
-      onSubmit={submit}
-      noValidate
-      aria-label={`Connect ${info.name}`}
-      className="flex flex-col gap-4"
+    <Dialog
+      open
+      onOpenChange={(to) => !to && !busy && onDone()}
+      title={now ? info.replace.replace("…", "") : `Connect ${info.name}`}
+      footer={
+        <>
+          <Button type="submit" form={id} variant="primary" busy={busy}>
+            {now ? "Replace it" : "Connect"}
+          </Button>
+          <Button onClick={onDone} disabled={busy}>
+            Cancel
+          </Button>
+        </>
+      }
     >
-      <ol className="flex list-decimal flex-col gap-2 pl-5">
-        {(trial ? info.trialSteps : info.steps).map((s) => (
-          <li key={s}>{s}</li>
-        ))}
-      </ol>
-      {!now && (
-        <Checkbox
-          label="It is an account for trying out"
-          hint="Nothing that is registered with it is in the world, and it costs nothing."
-          checked={trial}
-          onChange={(e) => setTrial(e.target.checked)}
+      <form
+        id={id}
+        onSubmit={submit}
+        noValidate
+        aria-label={`Connect ${info.name}`}
+        className="flex flex-col gap-4"
+      >
+        <ol className="flex list-decimal flex-col gap-2 pl-5">
+          {(trial ? info.trialSteps : info.steps).map((s) => (
+            <li key={s}>{s}</li>
+          ))}
+        </ol>
+        {!now && (
+          <Checkbox
+            label="It is an account for trying out"
+            hint="Nothing that is registered with it is in the world, and it costs nothing."
+            checked={trial}
+            onChange={(e) => setTrial(e.target.checked)}
+          />
+        )}
+        <Field
+          label={info.usernameLabel}
+          autoComplete="off"
+          spellCheck={false}
+          autoCapitalize="none"
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
         />
-      )}
-      <Field
-        label={info.usernameLabel}
-        autoComplete="off"
-        spellCheck={false}
-        autoCapitalize="none"
-        value={username}
-        onChange={(e) => setUsername(e.target.value)}
-      />
-      <Field
-        label={info.secretLabel}
-        hint="Nobody can read it here again."
-        type="password"
-        autoComplete="new-password"
-        value={secret}
-        onChange={(e) => setSecret(e.target.value)}
-      />
-      {error && <Notice tone="danger">{error}</Notice>}
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" variant="primary" busy={busy}>
-          {now ? "Replace it" : "Connect"}
-        </Button>
-        <Button onClick={onDone} disabled={busy}>
-          Cancel
-        </Button>
-      </div>
-    </form>
+        <Field
+          label={info.secretLabel}
+          hint="Nobody can read it here again."
+          type="password"
+          autoComplete="new-password"
+          value={secret}
+          onChange={(e) => setSecret(e.target.value)}
+        />
+        {error && <Notice tone="danger">{error}</Notice>}
+      </form>
+    </Dialog>
   );
 }
 
@@ -262,7 +278,7 @@ function Connected({ registrar: r, canManage }: { registrar: Registrar; canManag
           </Notice>
         )}
         {error && <Notice tone="danger">{error}</Notice>}
-        {canManage && !open && (
+        {canManage && (
           <div className="flex flex-wrap gap-2">
             <Button
               busy={busy === "check"}
@@ -276,22 +292,28 @@ function Connected({ registrar: r, canManage }: { registrar: Registrar; canManag
         )}
         {open === "secret" && <ConnectForm info={info} now={r} onDone={() => setOpen(undefined)} />}
         {open === "end" && (
-          <div className="flex flex-col gap-3 rounded-md border border-line p-3">
-            <p>
-              Innkeeper forgets the {info.secretLabel.toLowerCase()}. Domains that are registered
-              there stay registered, and Innkeeper cannot renew or change them any more.
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                variant="danger"
-                busy={busy === "end"}
-                onClick={() => void run("end", () => client.disconnectRegistrar({ id: r.id }))}
-              >
-                Disconnect {info.name}
-              </Button>
-              <Button onClick={() => setOpen(undefined)}>Cancel</Button>
-            </div>
-          </div>
+          <Dialog
+            open
+            onOpenChange={(to) => !to && !busy && setOpen(undefined)}
+            title={`Disconnect ${info.name}?`}
+            description={`Innkeeper forgets the ${info.secretLabel.toLowerCase()}. Domains that are registered there stay registered, and Innkeeper cannot renew or change them any more.`}
+            footer={
+              <>
+                <Button
+                  variant="danger"
+                  busy={busy === "end"}
+                  onClick={() => void run("end", () => client.disconnectRegistrar({ id: r.id }))}
+                >
+                  Disconnect {info.name}
+                </Button>
+                <Button disabled={busy !== ""} onClick={() => setOpen(undefined)}>
+                  Cancel
+                </Button>
+              </>
+            }
+          >
+            {error && <Notice tone="danger">{error}</Notice>}
+          </Dialog>
         )}
       </div>
     </Card>

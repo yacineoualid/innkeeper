@@ -8,6 +8,7 @@ import { getsIn } from "./getsin.ts";
 import { hosting } from "./hosting.ts";
 import { happenings } from "./lately.ts";
 import { money } from "./money.ts";
+import { names } from "./names.ts";
 import { needs } from "./needs.ts";
 import { owed } from "./owed.ts";
 import { people } from "./people.ts";
@@ -25,6 +26,7 @@ export const answers = (): Made[] => [
   ...happenings(),
   ...money(),
   ...owed(),
+  ...names(),
   ...support(),
   ...needs(),
   ...finding(),

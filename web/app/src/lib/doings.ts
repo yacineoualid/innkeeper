@@ -83,6 +83,7 @@ export const pageWords: Record<string, string> = {
   "/console/domains": "dns zones records",
   "/console/moves": "migrate transfer cpanel import",
   "/console/sales/whmcs": "migrate import billing",
+  "/console/sales/orders": "store checkout cart sold bought",
   "/console/sales/shop": "store checkout order form cart",
   "/console/sales/bills": "invoices",
   "/console/sales/payments": "bank transfer stripe transactions money received",
@@ -473,9 +474,10 @@ export function hostDoings({
     sales && {
       label: "Write a bill",
       icon: ReceiptText,
-      to: "/console/customers",
+      to: "/console/sales/bills",
       hint: "choose for whom",
       words: "invoice new create",
+      asked: { open: "whose-bill" },
     },
     can(Permission.ProjectsManage) && {
       label: "Add a project",
@@ -487,7 +489,7 @@ export function hostDoings({
     sales && {
       label: "Add a product",
       icon: Tag,
-      to: "/console/sales",
+      to: "/console/sales/products/new",
       words: "new create package price sell",
       asked: { show: "New product" },
     },
@@ -504,7 +506,7 @@ export function hostDoings({
       icon: Tag,
       to: "/console/sales/vouchers",
       words: "coupon discount promo code new create",
-      asked: { show: "New voucher" },
+      asked: { open: "voucher" },
     },
     nodes && {
       label: "Let an address in again",
