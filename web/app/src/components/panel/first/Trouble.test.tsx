@@ -18,9 +18,18 @@ import {
   SiteState,
 } from "@innkeeper/api";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { expectAccessible, renderWithApi, signedIn } from "../../test-utils.tsx";
 import { SitePage } from "./SitePage.tsx";
+
+// In the middle of a day: shortly after midnight, 40 minutes ago was yesterday. Only the clock, so that
+// what waits, waits as always.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-31T12:00:00Z") });
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 const ago = (minutes: number) => timestampFromDate(new Date(Date.now() - minutes * 60_000));
 const file = "sites/shop/public/themes/petal/functions.php";
