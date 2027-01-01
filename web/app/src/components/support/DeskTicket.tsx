@@ -25,6 +25,7 @@ import { deskState } from "../../lib/tickets.ts";
 import { FirstLookLine, OtherTopic, Summary } from "../ai/FirstLook.tsx";
 import { useAction } from "../domains/useAction.ts";
 import { Answer } from "./Answer.tsx";
+import { useListAgain } from "./again.ts";
 import { Beside, WhoInShort } from "./Beside.tsx";
 import { ByEmail, WhoseIsIt } from "./ByEmail.tsx";
 import { FilesOf, filesWait } from "./Files.tsx";
@@ -75,7 +76,9 @@ export function DeskTicket({
       staleTime: 0,
     },
   );
-  const taking = useAction(refetch);
+  const listAgain = useListAgain();
+  const again = () => Promise.all([refetch(), listAgain()]);
+  const taking = useAction(again);
   const back = alone && (
     <p className="text-sm font-medium text-primary-fg underline underline-offset-4">
       <Link to="/console/support">Tickets</Link>
@@ -160,7 +163,7 @@ export function DeskTicket({
               ticket={t}
               onTopic={async (topic) => {
                 await desk.changeTicket({ id: t.id, topic, onTop: t.onTop });
-                await refetch();
+                await again();
               }}
             />
           )}
@@ -196,7 +199,7 @@ export function DeskTicket({
                 >
                   <FilesOf files={m.files} leftOut={m.leftOut} />
                   <SecretOf message={m} canAnswer={canAnswer} />
-                  <ByEmail message={m} data={data} canAnswer={canAnswer} onChange={refetch} />
+                  <ByEmail message={m} data={data} canAnswer={canAnswer} onChange={again} />
                   {can(Permission.AnswersManage) &&
                     m.kind === TicketMessageKind.STAFF &&
                     m.text && (
@@ -221,9 +224,9 @@ export function DeskTicket({
               {data.helpedWhy && ` They write: “${data.helpedWhy}”`}
             </p>
           )}
-          <Found ticket={t} canAnswer={canAnswer} onChange={refetch} />
+          <Found ticket={t} canAnswer={canAnswer} onChange={again} />
           {alone && <WhoInShort ticket={t} />}
-          {canAnswer && !t.customerId && <WhoseIsIt data={data} onChange={refetch} />}
+          {canAnswer && !t.customerId && <WhoseIsIt data={data} onChange={again} />}
         </div>
         {canAnswer && (
           <div className="border-t border-line px-5 py-4">
@@ -232,14 +235,14 @@ export function DeskTicket({
               data={data}
               ticket={t}
               keep={keep}
-              onDone={refetch}
+              onDone={again}
               onSent={() => onSent(t)}
             />
           </div>
         )}
         {!staff && (
           <div className="border-t border-line px-5 py-4 empty:hidden">
-            <PassOn data={data} ticket={t} canAnswer={canAnswer} onDone={refetch} />
+            <PassOn data={data} ticket={t} canAnswer={canAnswer} onDone={again} />
           </div>
         )}
       </section>
@@ -253,7 +256,7 @@ export function DeskTicket({
           myId={myId}
           open={manages}
           onClose={() => setManages(false)}
-          onDone={refetch}
+          onDone={again}
         />
       )}
     </div>
