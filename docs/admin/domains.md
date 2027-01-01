@@ -154,7 +154,7 @@ Anybody can make a list of all names in a signed domain. Do not give a secret aw
 
 A small server is enough: it needs little memory, and holds no projects. It should be at another hoster, or at least in another place.
 
-1. In the console, open **Servers** and create a join token with the role *DNS* alone. Install the server with it: see [Add a secondary server](installation.md#add-a-secondary-server).
+1. In the console, open **Servers**, choose **Add a server**, and then **A second name server**. Run the command that you get on the new server.
 2. It gets all domains by itself, with their keys, and the second name becomes its. **Settings → Name servers** shows its address. If it is behind a router, choose **Change its address** and enter the one that it has from outside.
 3. Enter that address for the second name, where the DNS of its domain is, or at the registrar as *glue*. The page says **Leads there** once that is done.
 
@@ -207,7 +207,7 @@ Let it lead to another provider first, with all records there, and wait for two 
 | "Large parts of the internet do not find …" | The registry has another key than the domain is signed with. Enter the one that the page shows at the registrar, or have the DS record removed |
 | "address not known" at a server in **Settings → Name servers** | It has no address of its own that others can reach. Enter it with **Change its address** |
 | **Applying** does not go away beside a domain | The server is offline, or PowerDNS does not run: `systemctl status pdns` and `journalctl -u pdns` on the server |
-| A domain **leads here**, and nobody outside gets an answer | Port 53 is closed on the way. The card *Firewall* on the server's page names the ports that are closed there. Look at your hoster's firewall, too |
+| A domain **leads here**, and nobody outside gets an answer | Port 53 is closed on the way. The page of the server names at **Who gets in** the ports that are closed there. Look at your hoster's firewall, too |
 | Some people see the old site | They remember the old records, for as long as these say |
 
 On the server, `dig @127.0.0.1 example.com` shows what the name server answers. Do not change PowerDNS's settings or zones there: Innkeeper writes both again.

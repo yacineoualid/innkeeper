@@ -4,7 +4,7 @@ Innkeeper speaks FTP, always with encryption, for people who bring programs with
 
 ## Turn it on
 
-On **Servers**, open the server, and turn on **Let projects have FTP accounts**. The server needs a host name, such as `host1.example.com`: programs connect to it.
+On **Servers**, open the server, and turn on **FTP** at **What it does**. The server needs a host name, such as `host1.example.com`: programs connect to it.
 
 - The ports **21**, **990** and **30000 to 30099** are opened in [Innkeeper's firewall](firewall.md). If your provider has a firewall of its own, open them there, too. Without the last ones, programs sign in, and then every list and every file fails.
 - The server gets a certificate for its name, as for mail. Until it has one, programs warn of the server, and its page says so.

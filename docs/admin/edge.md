@@ -79,7 +79,7 @@ The edge runs as the `innkeeper-edge` system user. Its only privilege is to bind
 
 ## Look at it
 
-In the admin console, **Servers** shows the edge of each server with the edge role: its state (*Ready*, *Degraded* with the reason, or *Failed*), the number of sites, whether it gets certificates, and its certificates with their expiry dates, the soonest first. A certificate that expires within 14 days is marked. A new certificate shows within seconds; the rest is refreshed every 10 minutes, and whenever the edge's settings change.
+In the console, the page of a server with the edge role says at **What it does → Websites** for how many addresses it answers, whether it gets certificates, and what is wrong if something is. **Certificates…** has them with the day until which they are good, the soonest first. One that runs out within 14 days is marked. A new certificate shows within seconds; the rest is refreshed every 10 minutes, and whenever the edge's settings change.
 
 On the server:
 

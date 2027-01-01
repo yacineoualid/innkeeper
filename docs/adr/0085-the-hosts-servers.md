@@ -13,8 +13,8 @@ And a server with two hundred accounts that come from cPanel was a table with a 
 
 ## Decision
 
-1. **Servers are a list with one line each**: what it does, how many sites it has, and how busy and how full it is. The lamp is only for one that needs somebody. *Add a server* is a window: what it is for, the command that one runs there, and a line that waits until the server calls.
-2. **A server's page has three parts, each with an address**: how it does, what it does, and who gets in. The curves are one picture with a choice, not six. What is set up once is a sentence with a button, as on the host's [other pages](0084-the-hosts-money.md).
+1. **Servers are a list with one line each**: what it does, how many sites it has, and how busy and how full it is. The lamp is only for one that needs somebody. *Add a server* is a window: what it is for, the command that one runs there, and a line that waits until the server calls. What it can be for is what a second server is good for today: websites with all that they need, or a second name server. Whoever wants something else chooses each job.
+2. **A server's page has three parts, each with an address**: how it does, what it does, and who gets in. The curves are small, and stand together with one choice of time. What is set up once is a sentence with a button, as on the host's [other pages](0084-the-hosts-money.md).
 3. **Advice says what was looked at and is in order, too** (`ListAdviceResponse.in_order`).
    - A sentence stands there only for what somebody looked at. If the DNS did not answer, or a server has not said yet whether it waits for a restart, neither side says anything.
    - It is never there beside advice about the same. A test goes through both sides.
