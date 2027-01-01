@@ -267,6 +267,11 @@ func TestDetectBehindNAT(t *testing.T) {
 	if d := h.svc.detect(); !d.GetBehindNat() || len(d.GetAddresses()) != 1 || d.GetAddresses()[0].GetPublic() {
 		t.Errorf("detect behind NAT = %v", d)
 	}
+	for a, want := range map[string]bool{"2a01:4f8::1": true, "fd00::1": false, "fec0::5054:ff:fe12:3456": false, "2001:db8::1": false, "8.8.8.8": true, "100.64.0.1": false} {
+		if isPublic(netip.MustParseAddr(a)) != want {
+			t.Errorf("isPublic(%s) = %v", a, !want)
+		}
+	}
 }
 
 func TestSave(t *testing.T) {
