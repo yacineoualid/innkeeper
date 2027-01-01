@@ -98,7 +98,7 @@ func TestInsideRules(t *testing.T) {
 `
 	const then = `		oifname "lo" accept
 		meta skuid @customers ip daddr { 10.0.0.0/8, 100.64.0.0/10, 168.63.129.16, 169.254.0.0/16, 172.16.0.0/12, 192.0.0.0/24, 192.168.0.0/16, 224.0.0.0/4, 255.255.255.255 } jump inside
-		meta skuid @customers ip6 daddr { fc00::/7, fe80::/10, ff00::/8 } jump inside
+		meta skuid @customers ip6 daddr { fc00::/7, fe80::/10, fec0::/10, ff00::/8 } jump inside
 		ct state new meta skuid @customers tcp dport { 22, 23, 135, 139, 445, 2222, 2323, 3389, 5900-5909, 5985, 5986 } update @sign_ins { meta skuid limit rate over 10/minute burst 10 packets } counter drop
 		meta skuid 100000-199999 add @sent { meta skuid counter }
 	}
