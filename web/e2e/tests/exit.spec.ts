@@ -235,16 +235,16 @@ test("updates are installed from the console, and go back if they fail", async (
   await allAnswer();
 
   await offered(onServer, "99.0.1");
-  await expect(page.getByText("It fixes a security problem that your version has")).toBeVisible();
+  await expect(page.getByText("99.0.1 closes a hole that your version has")).toBeVisible();
   // What another tab would show, whose page is of the version before.
   const other = await page.context().newPage();
   await other.goto("/console/servers");
   await install("99.0.1");
   // The page loads itself anew, and is of the new version then.
-  await expect(page.getByRole("heading", { name: "Innkeeper 99.0.1", exact: true })).toBeVisible({
+  await expect(page.getByText("99.0.1 runs here. There is nothing newer.")).toBeVisible({
     timeout: 10 * 60_000,
   });
-  await expect(page.getByText(/^Installed on .* by Ada Example\.$/)).toBeVisible({
+  await expect(page.getByText(/, by Ada Example$/)).toBeVisible({
     timeout: 5 * 60_000,
   });
   await expect(page.getByText("Newest version", { exact: true })).toBeVisible();
@@ -262,7 +262,7 @@ async function offered(onServer: (...args: string[]) => void, version: string) {
   // Within ten seconds of a question, it does not ask again.
   await expect(async () => {
     await look.click();
-    await expect(page.getByText(`${version} available`, { exact: true })).toBeVisible({
+    await expect(page.getByText(new RegExp(`\\b${version} is there\\.$`))).toBeVisible({
       timeout: 3_000,
     });
   }).toPass({ timeout: 60_000 });

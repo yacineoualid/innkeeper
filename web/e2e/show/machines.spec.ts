@@ -16,7 +16,9 @@ test("a server is added, and the window says when it is there", async ({ page })
   await expectAccessible(page, "the window with each job");
   await window.getByRole("radio", { name: /^A second name server/ }).check();
   await window.getByRole("button", { name: "Show the command" }).click();
-  await expect(window.getByLabel("Join command")).toHaveValue(/install\.sh --join ikjoin_/);
+  await expect(window.getByLabel("Join command", { exact: true })).toHaveValue(
+    /install\.sh --join ikjoin_/,
+  );
   await expectAccessible(page, "the command for a new server");
   await window.getByRole("button", { name: "Close" }).first().click();
   await expect(page.getByRole("list", { name: "Servers that are awaited" })).toContainText(
@@ -73,4 +75,56 @@ test("another server is the one that was opened", async ({ page }) => {
     "47 projects are on it.",
   );
   await expectAccessible(page, "the question before a server is taken out");
+});
+
+test("advice, in the order of the AI, and put away", async ({ page }) => {
+  await visit(page, "/console/advice", "jonas");
+  await expect(
+    page.getByText("Four things should be done soon. Two would be better."),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("list", { name: "What is as it should be" }).getByRole("listitem"),
+  ).toHaveCount(9);
+  await page.getByRole("button", { name: "Put it in order" }).click();
+  const list = page.getByRole("list", { name: "Advice", exact: true });
+  await expect(list.getByRole("heading").first()).toContainText("disk space · hel-1");
+  await expectAccessible(page, "advice in the order of the AI");
+  await page.getByRole("button", { name: /^Not for us… Some of the staff/ }).click();
+  await expectAccessible(page, "the question before advice is put away");
+  await page.getByLabel("Why (optional)").fill("She is away.");
+  await page.getByRole("button", { name: "Put it away" }).click();
+  await expect(page.getByRole("list", { name: "Put away" })).toContainText("She is away.");
+});
+
+test("who is shut out, and who never is", async ({ page }) => {
+  await visit(page, "/console/guard", "jonas");
+  await page.getByText("Those who were").click();
+  await expectAccessible(page, "Guard with all that is over");
+  await page.getByRole("button", { name: "Add one…" }).click();
+  const window = page.getByRole("dialog", { name: "Never ban an address" });
+  await expectAccessible(page, "the window for an address that is never shut out");
+  await window.getByLabel("Address or network").fill("192.0.2.0/24");
+  await window.getByLabel("Whose it is").fill("Mira at home");
+  await window.getByRole("button", { name: "Never ban it" }).click();
+  await expect(page.getByText("Two of yours are on your list")).toBeVisible();
+  await page.getByRole("switch", { name: "Ban addresses that fail to sign in" }).click();
+  await expect(page.getByText("Nobody is shut out while this is off.")).toBeVisible();
+});
+
+test("a newer version, and the log", async ({ page }) => {
+  await visit(page, "/console/updates", "jonas");
+  await page.getByRole("button", { name: "By command line instead" }).click();
+  await expectAccessible(page, "the window with the commands for an update");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Install 0.4.0-alpha.2…" }).click();
+  await expectAccessible(page, "the window before an update");
+  await page.keyboard.press("Escape");
+  await visit(page, "/console/audit", "jonas");
+  await page.getByRole("button", { name: "Check the log" }).click();
+  await expect(page.getByText("All 9,100 entries are as they were written.")).toBeVisible();
+  await expectAccessible(page, "the log after a check");
+  await visit(page, "/console/jobs", "jonas");
+  await page.getByRole("group", { name: "Which jobs" }).getByText("Failing").click();
+  await expect(page.getByRole("list", { name: "Jobs" }).locator(":scope > li")).toHaveCount(2);
+  await expectAccessible(page, "the jobs that fail");
 });
