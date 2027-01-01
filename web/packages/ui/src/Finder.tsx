@@ -28,6 +28,11 @@ export interface FinderItem {
   marks?: readonly (readonly [number, number])[];
   /** What the arrow beside it shows, such as "What you can do with shop". */
   into?: string;
+  /**
+   * It was found for other words, and stays until there is an answer to these. Enter waits for that, unless
+   * somebody has chosen it.
+   */
+  old?: boolean;
 }
 
 export interface FinderGroup {
@@ -182,7 +187,7 @@ export function Finder({
         break;
       case "Enter":
         e.preventDefault();
-        if (!here) {
+        if (!here || (here.old && chosen?.of !== of)) {
           if (busy) early.current = of;
           break;
         }
