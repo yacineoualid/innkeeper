@@ -220,7 +220,7 @@ describe("AccountList", () => {
     expect(idle).toHaveTextContent("Disk space: Up to 10.0 GiB. It does not hold yet:");
     expect(
       within(idle).getByRole("link", { name: "turn on the disk limits of web-1" }),
-    ).toHaveAttribute("href", "/console/servers/n1");
+    ).toHaveAttribute("href", "/console/servers/n1/work");
 
     const names = () =>
       screen.getAllByText(/^(shop|blog)$/, { selector: "p.font-medium" }).map((e) => e.textContent);
