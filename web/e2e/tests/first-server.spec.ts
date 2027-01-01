@@ -6843,7 +6843,10 @@ test("keeps the project if its last backup fails, or somebody thinks again", asy
     systemCheck("backup-place-back", account, uid, backupDirectory);
   }
   await remove();
-  await item.getByRole("button", { name: `Keep ${account}` }).click();
+  // The ten minutes of a passkey can end between the two.
+  const keep = item.getByRole("button", { name: `Keep ${account}` });
+  await confirmIfAsked(() => expect(keep).toBeVisible({ timeout: 2_000 }), 30_000);
+  await keep.click();
   await expect(item.getByText("Ready", { exact: true })).toBeVisible();
   // That backup goes on, and is one like others.
   await openProject("Backups");
