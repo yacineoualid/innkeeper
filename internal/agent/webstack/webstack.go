@@ -97,8 +97,10 @@ func execute(ctx context.Context, env []string, name string, args ...string) err
 	case "dnf":
 		// One source that is away does not hold up packages from the others, as
 		// with apt. A package that comes from it is then not found, and the
-		// agent tries again.
-		shArgs = append(shArgs, "--setopt=*.skip_if_unavailable=True")
+		// agent tries again. A mirror that only trickles is left for the next one
+		// after 20 seconds: dnf takes 1 kB a second for enough, and with that the
+		// lists of EPEL alone take hours, while all else waits for the lock.
+		shArgs = append(shArgs, "--setopt=*.skip_if_unavailable=True", "--setopt=timeout=20", "--setopt=minrate=50k")
 	}
 	var out bytes.Buffer
 	run := func() error {
