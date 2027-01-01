@@ -3,8 +3,16 @@
 import { createClient } from "@connectrpc/connect";
 import { useInfiniteQuery, useTransport } from "@connectrpc/connect-query";
 import { type Job, JobService, JobState } from "@innkeeper/api";
-import { Badge, Button, Card, Notice, SelectField } from "@innkeeper/ui";
-import { RefreshCw } from "lucide-react";
+import {
+  Badge,
+  Button,
+  EmptyState,
+  Notice,
+  PageHead,
+  SegmentedControl,
+  Skeleton,
+} from "@innkeeper/ui";
+import { ListChecks, RefreshCw } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
@@ -13,6 +21,7 @@ import {
   describeJob,
   describeState,
   filterStates,
+  type JobFilterId,
   jobFilters,
   lastError,
   offersRetry,
@@ -23,7 +32,7 @@ const pageSize = 50;
 
 /** The control plane's background jobs, newest first, with retry and cancel for managers. */
 export function JobList({ canManage }: { canManage: boolean }) {
-  const [filter, setFilter] = useState<string>("all");
+  const [filter, setFilter] = useState<JobFilterId>("all");
   const {
     data,
     error,
@@ -44,47 +53,55 @@ export function JobList({ canManage }: { canManage: boolean }) {
   const jobs = data?.pages.flatMap((p) => p.jobs) ?? [];
 
   return (
-    <Card title="Recent jobs">
-      <div className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="w-48">
-            <SelectField label="Show" value={filter} onChange={(e) => setFilter(e.target.value)}>
-              {jobFilters.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.label}
-                </option>
-              ))}
-            </SelectField>
-          </div>
-          <Button busy={isRefetching} onClick={() => void refetch()}>
-            {!isRefetching && <RefreshCw aria-hidden size={14} />}
-            Refresh
+    <div className="flex flex-col gap-5">
+      <PageHead title="Jobs">
+        What Innkeeper does in the background. One that fails is tried again, with longer and longer
+        waits. Finished ones are kept for a day, and failed ones for 30 days.
+      </PageHead>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <SegmentedControl
+          legend="Which jobs"
+          hideLegend
+          name="which-jobs"
+          value={filter}
+          onChange={setFilter}
+          options={jobFilters.map((f) => ({ value: f.id, label: f.label }))}
+        />
+        <Button busy={isRefetching} onClick={() => void refetch()}>
+          {!isRefetching && <RefreshCw aria-hidden size={14} />}
+          Look again
+        </Button>
+      </div>
+      {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
+      {isPending && <Skeleton className="h-64" />}
+      {data && jobs.length === 0 && (
+        <EmptyState icon={<ListChecks size={28} />} title="None is like that">
+          {filter === "failing" ? "So nothing is wrong here." : "Jobs come by themselves."}
+        </EmptyState>
+      )}
+      {jobs.length > 0 && (
+        <ul
+          aria-label="Jobs"
+          className="divide-y divide-line rounded-xl border border-line bg-surface px-4 text-sm sm:px-5"
+        >
+          {jobs.map((j) => (
+            <JobItem
+              key={j.id.toString()}
+              job={j}
+              canManage={canManage}
+              onChange={() => void refetch()}
+            />
+          ))}
+        </ul>
+      )}
+      {hasNextPage && (
+        <div>
+          <Button busy={isFetchingNextPage} onClick={() => void fetchNextPage()}>
+            Show older ones
           </Button>
         </div>
-        {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
-        {isPending && <p className="text-fg-muted">Loading…</p>}
-        {data && jobs.length === 0 && <p className="text-fg-muted">No jobs to show.</p>}
-        {jobs.length > 0 && (
-          <ul aria-label="Jobs" className="divide-y divide-line">
-            {jobs.map((j) => (
-              <JobItem
-                key={j.id.toString()}
-                job={j}
-                canManage={canManage}
-                onChange={() => void refetch()}
-              />
-            ))}
-          </ul>
-        )}
-        {hasNextPage && (
-          <div>
-            <Button busy={isFetchingNextPage} onClick={() => void fetchNextPage()}>
-              Load older jobs
-            </Button>
-          </div>
-        )}
-      </div>
-    </Card>
+      )}
+    </div>
   );
 }
 
@@ -122,7 +139,7 @@ function JobItem({
     <li className="flex flex-col gap-2 py-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="font-medium break-words">{describeJob(job)}</p>
+          <p className="font-semibold break-words">{describeJob(job)}</p>
           <p className="font-mono text-xs text-fg-muted">
             {job.kind} #{id}
           </p>
@@ -134,16 +151,18 @@ function JobItem({
           </span>
           {canManage && offersRetry(job) && (
             <Button
+              size="sm"
               busy={busy === "retry"}
               disabled={busy !== undefined}
               onClick={() => void act("retry")}
-              aria-label={`Retry job ${id}`}
+              aria-label={`Try again: job ${id}`}
             >
-              Retry
+              Try again
             </Button>
           )}
           {canManage && canCancel(job) && (
             <Button
+              size="sm"
               busy={busy === "cancel"}
               disabled={busy !== undefined}
               onClick={() => void act("cancel")}

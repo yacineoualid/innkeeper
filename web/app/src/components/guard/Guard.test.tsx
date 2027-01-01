@@ -83,25 +83,25 @@ describe("Guard", () => {
       ],
       problems: [{ nodeId: "n2", server: "web-2", message: "nftables is not installed" }],
     });
-    const table = await screen.findByRole("table", { name: "Banned addresses" });
-    expect(within(table).getAllByRole("row")[1]).toHaveTextContent(
-      /^192\.0\.2\.7SSH on web-15 times.*Lift$/,
+    const list = await screen.findByRole("list", { name: "Banned addresses" });
+    expect(within(list).getByRole("listitem")).toHaveTextContent(
+      /^192\.0\.2\.7SSH on web-1, 5 times\. Since .*, until .*Let in again$/,
     );
-    expect(screen.getByText("1 banned")).toBeVisible();
+    expect(screen.getByText(/^It is on\. One address is shut out now\./)).toBeVisible();
     expect(
       screen.getByText("Failed sign-ins in the last 24 hours: SSH 1,234.", { exact: true }),
     ).toBeVisible();
-    expect(screen.getByRole("table", { name: "Bans that are over" })).toHaveTextContent(
-      /2001:db8:1:2::\/64.*lifted/,
+    expect(screen.getByRole("list", { name: "Bans that are over" })).toHaveTextContent(
+      /2001:db8:1:2::\/64.*and let in again at/,
     );
-    expect(screen.getByRole("list", { name: "Failed often, but not banned" })).toHaveTextContent(
+    expect(screen.getByRole("list", { name: "Failed often, and not shut out" })).toHaveTextContent(
       /198\.51\.100\.9: The panel, 20 times.*It is on your list\./,
     );
     expect(screen.getByRole("alert")).toHaveTextContent(
       "Bans do not work on web-2: nftables is not installed.",
     );
     await expectAccessible(container);
-    fireEvent.click(screen.getByRole("button", { name: "Lift the ban of 192.0.2.7" }));
+    fireEvent.click(screen.getByRole("button", { name: "Let in again: 192.0.2.7" }));
     await waitFor(() => expect(liftBan).toHaveBeenCalled());
     expect(liftBan.mock.calls[0]?.[0].id).toBe("b1");
   });
@@ -114,8 +114,11 @@ describe("Guard", () => {
 
   it("changes who is never banned", async () => {
     const { setGuard } = setup({});
-    expect(await screen.findByText("Nobody is banned now.")).toBeVisible();
-    const form = screen.getByRole("form", { name: "Never ban an address" });
+    expect(await screen.findByText("Nobody is shut out now.")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Add one…" }));
+    const dialog = await screen.findByRole("dialog", { name: "Never ban an address" });
+    await expectAccessible(dialog);
+    const form = within(dialog).getByRole("form", { name: "Never ban an address" });
     fireEvent.change(within(form).getByLabelText("Address or network"), {
       target: { value: " 203.0.113.5 " },
     });
@@ -126,7 +129,7 @@ describe("Guard", () => {
       on: true,
       never: [office, { address: "203.0.113.5", note: "Ada" }],
     });
-    await waitFor(() => expect(within(form).getByLabelText("Whose it is")).toHaveValue(""));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     fireEvent.click(screen.getByRole("button", { name: `Remove ${office.address} from the list` }));
     await waitFor(() => expect(setGuard).toHaveBeenCalledTimes(2));
     expect(setGuard.mock.calls[1]?.[0].settings?.never).toEqual([]);
@@ -139,6 +142,7 @@ describe("Guard", () => {
 
   it("says what is wrong with an address, and keeps it to correct", async () => {
     setup({}, { refuse: '"office" is not an address' });
+    fireEvent.click(await screen.findByRole("button", { name: "Add one…" }));
     const form = await screen.findByRole("form", { name: "Never ban an address" });
     const address = within(form).getByLabelText("Address or network");
     fireEvent.change(address, { target: { value: "office" } });
@@ -149,9 +153,9 @@ describe("Guard", () => {
 
   it("changes nothing for those who may only look", async () => {
     const { container } = setup({ bans: [ban], banned: 1 }, { canManage: false });
-    expect(await screen.findByRole("table", { name: "Banned addresses" })).toBeVisible();
+    expect(await screen.findByRole("list", { name: "Banned addresses" })).toBeVisible();
     expect(screen.queryByRole("button")).toBeNull();
-    expect(screen.queryByRole("switch")).toBeNull();
+    expect(screen.getByRole("switch")).toBeDisabled();
     await expectAccessible(container);
   });
 });

@@ -49,17 +49,17 @@ describe("AuditLog", () => {
     expect(screen.getByText("Signed out")).toBeInTheDocument();
     expect(screen.queryByText("Setup link created")).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Load older events" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show older ones" }));
     expect(await screen.findByText("Setup link created")).toBeInTheDocument();
     expect(screen.getByText("System")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Load older events" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Show older ones" })).not.toBeInTheDocument();
   });
 
   it("reports the integrity check", async () => {
     renderWithApi(<AuditLog />, server(false));
     fireEvent.click(await screen.findByRole("button", { name: "Check the log" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "The log is broken at event 2: its content does not match its hash.",
+      "The log is broken at entry 2: its content does not match its hash. The 1 before it are as they were written.",
     );
   });
 });

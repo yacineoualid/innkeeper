@@ -4,8 +4,6 @@ import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { durationFromMs } from "@bufbuild/protobuf/wkt";
 import {
   AccountService,
-  AdviceGrade,
-  AdviceService,
   AiProvider,
   AiService,
   AuditService,
@@ -14,7 +12,6 @@ import {
   CustomerService,
   EdgeState,
   FraudService,
-  GuardService,
   InTheWayKind,
   LeavingService,
   MonitorService,
@@ -24,10 +21,8 @@ import {
   NoticeKind,
   NoticeService,
   ServerService,
-  SignInService,
   SystemService,
   TeamService,
-  UpdateService,
 } from "@innkeeper/api";
 import { ago, busy, customers, day, GB, hour, MB, minute, servers, slug, wave } from "../house.ts";
 import { type Made, made } from "../transport.ts";
@@ -55,33 +50,12 @@ const services = [
   ServerService.ATTACK_FILTER,
 ];
 
-const advice = [
-  {
-    id: "disk:fra-2",
-    grade: AdviceGrade.SOON,
-    title: "The disk of fra-2 fills up",
-    why: "It is 88% full. When it is full, sites cannot save anything, and mail is refused.",
-    what: "Move a large project to hel-1, or give the server a larger disk.",
-    link: "/console/servers/fra-2",
-    serverName: "fra-2",
-  },
-  {
-    id: "restart:fra-1",
-    grade: AdviceGrade.BETTER,
-    title: "fra-1 waits for a restart",
-    why: "An update of the system holds only after it.",
-    what: "Restart it at night: its sites are away for about a minute.",
-    link: "/console/servers/fra-1",
-    serverName: "fra-1",
-  },
-];
-
 const deeds: [number, string, string, string][] = [
-  [12, "sales.order_accepted", "order", "B-2026-310"],
+  [12, "shop.order_accepted", "order", "B-2026-310"],
   [47, "hosting.account_created", "project", "atelier-nova"],
-  [95, "support.ticket_answered", "ticket", "2038"],
-  [260, "node.updated", "server", "hel-1"],
-  [1500, "customer.created", "customer", "Bikes of Westend"],
+  [95, "hosting.account_resumed", "project", "radio-quer"],
+  [260, "moves.switch_wanted", "move", "marinaweb"],
+  [1500, "customers.created", "customer", "Bikes of Westend"],
 ];
 
 /** What the staff keep in mind of some customers. */
@@ -241,7 +215,6 @@ export function rest(): Made[] {
         };
       },
     }),
-    made(AdviceService, { listAdvice: () => ({ advice }) }),
     made(BackupService, {
       getOwnBackup: () => ({
         place: { name: "backups of Nordlicht at a storage of its own" },
@@ -250,37 +223,6 @@ export function rest(): Made[] {
         kitTakenBy: "Jonas Falk",
       }),
       listBackupProblems: () => ({ hasPlace: true, projects: 231 }),
-    }),
-    made(GuardService, {
-      getGuard: () => ({
-        settings: { on: true },
-        bans: ["198.51.100.23", "198.51.100.77"].map((address, i) => ({
-          id: address,
-          address,
-          service: SignInService.SSH,
-          server: "fra-1",
-          failures: 6 + i,
-          beganAt: ago((9 + i * 31) * minute),
-          endsAt: ago(-50 * minute),
-        })),
-        banned: 14,
-      }),
-    }),
-    made(UpdateService, {
-      getUpdates: () => ({
-        updates: {
-          version: "v0.4.0-alpha.1",
-          daily: true,
-          lookedAt: ago(3 * hour),
-          servers: servers.map((s, i) => ({
-            nodeId: s.id,
-            name: s.id,
-            version: "v0.4.0-alpha.1",
-            main: i === 0,
-          })),
-          backsUp: true,
-        },
-      }),
     }),
     made(AiService, {
       getAi: () => ({

@@ -113,7 +113,7 @@ export const pageWords: Record<string, string> = {
   "/console/staff": "team roles permissions admins employees",
   "/console/brands": "white label logo colour name",
   "/console/programs": "api keys webhooks integration",
-  "/console/audit": "history who did activity log",
+  "/console/audit": "audit log history who did activity",
   "/console/jobs": "queue background tasks",
   // A customer's.
   sites: "websites web pages wordpress",
@@ -520,7 +520,7 @@ export function hostDoings({
       to: "/console/guard",
       hint: "for your own office",
       words: "whitelist allow ip guard ban",
-      asked: { open: "never", show: "Never ban an address" },
+      asked: { open: "never" },
     },
     nodes && {
       label: "Add a server",

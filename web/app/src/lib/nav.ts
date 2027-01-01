@@ -249,7 +249,7 @@ export function consoleNav(
         may(Permission.StaffRead) && { label: "Staff and roles", to: "/console/staff" },
         customers && may(Permission.BrandsManage) && { label: "Brands", to: "/console/brands" },
         may(Permission.StaffManage) && { label: "Programs", to: "/console/programs" },
-        may(Permission.AuditRead) && { label: "Audit log", to: "/console/audit" },
+        may(Permission.AuditRead) && { label: "What happened", to: "/console/audit" },
         may(Permission.JobsRead) && { label: "Jobs", to: "/console/jobs" },
       ]),
     ),

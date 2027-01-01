@@ -83,17 +83,17 @@ describe("JobList", () => {
     expect(list().getByText("Waiting")).toBeInTheDocument();
     expect(list().queryByText("Completed")).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Load older jobs" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show older ones" }));
     expect(await list().findByText("Completed")).toBeInTheDocument();
     expect(screen.getByText(/"sessions": 4/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Retry|Cancel/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^(Try again|Cancel)/ })).not.toBeInTheDocument();
   });
 
   it("filters by state", async () => {
     const { transport, calls } = server([failed, waiting, done]);
     renderWithApi(<JobList canManage={false} />, transport);
     await screen.findByText("Deliver invoice.paid to mailer");
-    fireEvent.change(screen.getByLabelText("Show"), { target: { value: "failing" } });
+    fireEvent.click(screen.getByRole("radio", { name: "Failing" }));
     expect(await screen.findByText("Deliver invoice.paid to mailer")).toBeInTheDocument();
     expect(calls.list).toHaveBeenLastCalledWith([JobState.RETRYABLE, JobState.DISCARDED], 0n);
     const list = within(screen.getByRole("list", { name: "Jobs" }));
@@ -104,7 +104,7 @@ describe("JobList", () => {
   it("retries and cancels jobs for managers", async () => {
     const { transport, calls } = server([failed, waiting]);
     renderWithApi(<JobList canManage />, transport);
-    fireEvent.click(await screen.findByRole("button", { name: "Retry job 3" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Try again: job 3" }));
     await vi.waitFor(() => expect(calls.retry).toHaveBeenCalledWith(3n));
     expect(screen.queryByRole("button", { name: "Cancel job 3" })).not.toBeInTheDocument();
 

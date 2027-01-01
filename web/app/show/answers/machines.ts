@@ -28,12 +28,14 @@ const now = {
   scanner: true,
   ftp: false,
   tokens: [] as { id: string; roles: NodeRole[]; at: number }[],
-  arrives: 0,
+  arrived: false,
 };
+// The clock of the show house stands still, and a timer goes on.
+let arrives: ReturnType<typeof setTimeout>;
 
 /** The one that answers the command that Jonas has just copied, some seconds later. */
 export const newcomer = () =>
-  now.arrives > 0 && Date.now() > now.arrives
+  now.arrived
     ? [
         {
           id: "fra-3",
@@ -53,21 +55,23 @@ export const newcomer = () =>
 export const machines = (): Made[] => [
   made(NodeService, {
     listJoinTokens: () => ({
-      joinTokens:
-        now.arrives > 0 && Date.now() > now.arrives
-          ? []
-          : now.tokens.map((t) => ({
-              id: t.id,
-              roles: t.roles,
-              createdAt: ago(Date.now() - t.at),
-              expiresAt: ago(Date.now() - t.at - hour),
-              createdByName: "Jonas Falk",
-            })),
+      joinTokens: now.arrived
+        ? []
+        : now.tokens.map((t) => ({
+            id: t.id,
+            roles: t.roles,
+            createdAt: ago(Date.now() - t.at),
+            expiresAt: ago(Date.now() - t.at - hour),
+            createdByName: "Jonas Falk",
+          })),
     }),
     createJoinToken: (r) => {
       const token = { id: `t${now.tokens.length}`, roles: [...r.roles], at: Date.now() };
       now.tokens.push(token);
-      now.arrives = Date.now() + 9_000;
+      clearTimeout(arrives);
+      arrives = setTimeout(() => {
+        now.arrived = true;
+      }, 6_000);
       return {
         joinToken: { id: token.id, roles: token.roles },
         token: "ikjoin_eyJhIjoiMjAzLjAuMTEzLjEwOjg0NDQiLCJzIjoiN1E0SyJ9",
@@ -75,7 +79,7 @@ export const machines = (): Made[] => [
     },
     cancelJoinToken: (r) => {
       now.tokens = now.tokens.filter((t) => t.id !== r.id);
-      now.arrives = 0;
+      clearTimeout(arrives);
       return {};
     },
   }),

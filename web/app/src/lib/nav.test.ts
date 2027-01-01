@@ -56,9 +56,9 @@ describe("consoleNav", () => {
     expect(links(["staff.read", "audit.read"])).toEqual([
       "Overview",
       "Staff and roles",
-      "Audit log",
+      "What happened",
     ]);
-    expect(links(["audit.read", "jobs.read"])).toEqual(["Overview", "Audit log", "Jobs"]);
+    expect(links(["audit.read", "jobs.read"])).toEqual(["Overview", "What happened", "Jobs"]);
     expect(links(["nodes.read", "staff.read"])).toEqual([
       "Overview",
       "Servers",

@@ -5,7 +5,7 @@ import type { Tone } from "@innkeeper/ui";
 
 /** The choices of the Jobs page's filter, with the states each one shows. */
 export const jobFilters = [
-  { id: "all", label: "All jobs", states: [] },
+  { id: "all", label: "All", states: [] },
   {
     id: "failing",
     label: "Failing",

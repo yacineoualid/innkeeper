@@ -10,7 +10,17 @@ import {
   UpdateService,
   UpdateStep,
 } from "@innkeeper/api";
-import { Badge, Button, Card, Checkbox, Dialog, Notice, Spinner } from "@innkeeper/ui";
+import {
+  Badge,
+  Button,
+  buttonClasses,
+  Card,
+  Checkbox,
+  Dialog,
+  Notice,
+  needButton,
+  Spinner,
+} from "@innkeeper/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { Check, Circle, X } from "lucide-react";
 import { useState } from "react";
@@ -46,16 +56,25 @@ function useInstall(onStarted: () => void) {
 }
 
 /** The button that installs a version, and the dialog that says what happens. */
-export function InstallButton({ version, state }: { version: string; state: State }) {
+export function InstallButton({
+  version,
+  state,
+  lit = false,
+}: {
+  version: string;
+  state: State;
+  /** It stands on the lamp. */
+  lit?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [without, setWithout] = useState(false);
   const { busy, problem, install, forget } = useInstall(() => setOpen(false));
   const others = state.servers.length > 1;
   return (
     <>
-      <Button
-        variant="primary"
-        className="w-fit"
+      <button
+        type="button"
+        className={lit ? needButton : buttonClasses({ variant: "primary" })}
         disabled={goesOn(state.run)}
         onClick={() => {
           setWithout(false);
@@ -64,7 +83,7 @@ export function InstallButton({ version, state }: { version: string; state: Stat
         }}
       >
         Install {version}…
-      </Button>
+      </button>
       <Dialog
         open={open}
         onOpenChange={(o) => !o && !busy && setOpen(false)}
