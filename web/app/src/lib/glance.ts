@@ -16,7 +16,7 @@ import {
 } from "@innkeeper/api";
 import type { Bar, Night, Tone } from "@innkeeper/ui";
 import { usable } from "./backups.ts";
-import { sentence } from "./format.ts";
+import { inWords, sentence } from "./format.ts";
 
 /** How a site is, for whoever has it. */
 export type SiteHow =
@@ -90,9 +90,6 @@ export function siteStatus(
     ? { how: "up", label: "Up", tone: "success", detail: "" }
     : { how: "ready", label: "Ready", tone: "success", detail: "" };
 }
-
-const words = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
-const inWords = (n: number) => words[n] ?? String(n);
 
 /** One sentence about all sites, such as "Seven of your sites are up, one is closed, and one does not work." */
 export function howSites(all: readonly SiteStatus[]): string {

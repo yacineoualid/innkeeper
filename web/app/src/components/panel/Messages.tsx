@@ -32,8 +32,8 @@ export function Messages({ projectId }: { projectId: string }) {
 
   return (
     <Card
-      title="What became of a message"
-      description="Whether it arrived, waits or was refused, and in which words. It is read from the server's logs."
+      title="Where is a message?"
+      description="It arrived, it waits, or it was refused: with the words of the other side."
     >
       <div className="flex flex-col gap-4">
         <form onSubmit={look} className="flex flex-wrap items-end gap-3">

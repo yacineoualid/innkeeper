@@ -400,7 +400,10 @@ export function panelNav(
         to: "/panel/products",
         also: ["/panel/order"],
       },
-      pays && domains && { label: "Registered domains", icon: Globe, to: "/panel/domains" },
+      // In a project, they are among its domains (ADR-0082).
+      pays &&
+        domains &&
+        !project && { label: "Registered domains", icon: Globe, to: "/panel/domains" },
       pays && { label: "Bills", icon: ReceiptText, to: "/panel/bills", bar: !project },
       customersWith(me, Permission.PeopleRead).length > 0 && {
         label: "People",

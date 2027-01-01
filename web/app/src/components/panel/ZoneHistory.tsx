@@ -6,13 +6,14 @@ import { type Zone, ZoneService, type ZoneVersion } from "@innkeeper/api";
 import { Button, Dialog, Notice } from "@innkeeper/ui";
 import { useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
-import { formatTime } from "../../lib/format.ts";
+import { formatTime, sentence } from "../../lib/format.ts";
 import { fullName, missingIn, shownData, type ZoneRecord } from "../../lib/zones.ts";
 
 /** The versions of a zone: who saved each, and a way back (ADR-0036, decision 5). */
 export function ZoneHistory({
   zone: z,
   records,
+  seen,
   canManage,
   unsaved,
   onClose,
@@ -21,6 +22,8 @@ export function ZoneHistory({
   zone: Zone;
   /** The newest version's. */
   records: ZoneRecord[];
+  /** The version that is open as it comes. */
+  seen?: number;
   canManage: boolean;
   /** Whether there are changes that nobody saved. */
   unsaved: boolean;
@@ -29,7 +32,7 @@ export function ZoneHistory({
   onBack: () => Promise<void>;
 }) {
   const { data, error } = useQuery(ZoneService.method.listZoneVersions, { zoneId: z.id });
-  const [shown, setShown] = useState<number>();
+  const [shown, setShown] = useState<number | undefined>(seen);
   return (
     <Dialog
       open
@@ -93,7 +96,7 @@ function summary(v: ZoneVersion): string {
     v.records === 1 ? "1 record then" : `${v.records} records then`,
   ].filter(Boolean);
   const text = what.join(", ");
-  return `${text.charAt(0).toUpperCase()}${text.slice(1)}.`;
+  return sentence(text);
 }
 
 /** What would change if a version was the newest again. */

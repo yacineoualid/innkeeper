@@ -31,7 +31,7 @@ It takes some seconds. The project's page and the list then say **Suspended**.
 
 **Its people** see the project, with the reason, and can change nothing in it. Files, terminals, databases and downloads are closed to them. If somebody needs their data, download it for them from a [backup](backups.md). It is otherwise if you did not suspend it: for a bill that is not paid, or a product that has ended, its people can [download from its backups](backups.md#taking-data-along) themselves.
 
-**Mail that was already on its way out still goes.** If the project sent spam, look at the server's [queue](mail.md#what-became-of-a-message) too.
+**Mail that was already on its way out still goes.** If the project sent spam, look at the server's [queue](mail.md#the-queue) too.
 
 **Nightly backups rest** so that the bad state does not push out the good ones. A project that you remove still gets its last backup.
 

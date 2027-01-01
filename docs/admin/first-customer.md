@@ -46,7 +46,7 @@ They open the link, make a passkey, and are in their panel. You can send them th
 2. **Bring the domain here**, in the section **Domains**. **Add a domain** finds what the domain has now, and takes it along. So nothing is lost when it moves: only compare it with the list at the old provider. Only then, at the registrar, enter the two name servers that the page shows. The page says when the domain leads here, which takes an hour to two days ([more](domains.md#move-a-domain-here)).
 3. **Make the website**: **Add a site**, on the first page, with the domain. [It takes two questions](adding-a-site.md), and about a minute. If the domain still leads to the old website, the site's page says so, with the way **To its records**, where one click leads it here. Do so once the new site is ready.
 4. **Make the mailboxes**, in **Email**: **Add a mailbox** for everyone. Each gets a password to give away, with one button that copies all that a person needs. The mail still goes to the old provider. **Let the mail come here…** changes that, in one step ([more](mail.md#move-a-domains-mail-here)).
-5. Mail programs ask only for the address and the password. For the browser, there is **Open webmail**.
+5. Mail programs ask only for the address and the password. For the browser, there is **Read it**, beside each mailbox.
 
 ## 7. Afterwards
 
@@ -63,4 +63,4 @@ They open the link, make a passkey, and are in their panel. You can send them th
 | The registrar does not take the name servers | It wants two different addresses. Add [a second name server](domains.md#a-second-name-server) |
 | "… which somebody else has here" | Another project has the domain, or one above it. Look whose it is, and [add it for them](customers.md#domains-beside-those-of-others) if that is right |
 | They can make no project | All their places are taken, or they have none yet. Enter more on their page, under **Places for projects** |
-| Mail does not go out | **Email → What became of a message** says why ([more](mail.md#what-became-of-a-message)) |
+| Mail does not go out | **Email → Where is a message?** says why ([more](mail.md#where-is-a-message)) |

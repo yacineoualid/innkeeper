@@ -2,62 +2,60 @@
 
 import { createClient } from "@connectrpc/connect";
 import { useTransport } from "@connectrpc/connect-query";
-import { type ListMailResponse, type MailDomain, MailService, MailUse } from "@innkeeper/api";
-import { Badge, Button, Card, Field, Notice } from "@innkeeper/ui";
+import { type ListMailResponse, type MailDomain, MailService } from "@innkeeper/api";
+import { Badge, Button, Card, Field, Notice, PageHead } from "@innkeeper/ui";
 import { useState } from "react";
-import type { Asked } from "../../lib/asked.ts";
-import { errorMessage } from "../../lib/errors.ts";
-import { describeMailState, describeMailUse } from "../../lib/mail.ts";
-import { isStaff, useCurrentUser } from "../../lib/session.ts";
-import { StepUpCancelled } from "../../lib/stepup.ts";
-import { useStepUp } from "../StepUp.tsx";
-import { MailAddresses } from "./MailAddresses.tsx";
-import { Mailboxes, type NewPassword, PasswordNotice, ProgramSettings } from "./Mailboxes.tsx";
-import { MailRecords } from "./MailRecords.tsx";
-import { MailReports } from "./MailReports.tsx";
-import { ShowDomain } from "./ShowDomain.tsx";
+import { errorMessage } from "../../../lib/errors.ts";
+import { describeMailState, describeMailUse } from "../../../lib/mail.ts";
+import { isStaff, useCurrentUser } from "../../../lib/session.ts";
+import { StepUpCancelled } from "../../../lib/stepup.ts";
+import { useStepUp } from "../../StepUp.tsx";
+import { MailRecords } from "../MailRecords.tsx";
+import { MailReports } from "../MailReports.tsx";
+import { SectionLink } from "../ProjectNav.tsx";
+import { ShowDomain } from "../ShowDomain.tsx";
+import { TheRest } from "./OneAddress.tsx";
+import { ProgramSettings } from "./ProgramSettings.tsx";
 
-/** A domain with its mailboxes, addresses and records (ADR-0037). */
-export function MailDomainPage({
+/** All about the mail of one domain: where it goes, who sends in its name, and what is not under an address (ADR-0037). */
+export function DomainMail({
   domain: d,
-  asked,
   mail,
   canManage,
   onChange,
-  onBack,
+  onRemoved,
 }: {
   domain: MailDomain;
-  /** What somebody came for. */
-  asked?: Asked;
   mail: ListMailResponse;
   canManage: boolean;
   onChange: () => Promise<unknown>;
-  onBack: () => void;
+  onRemoved: () => void;
 }) {
   const staff = isStaff(useCurrentUser().data);
-  // A password that was just made, which nobody sees again.
-  const [made, setMade] = useState<NewPassword>();
   const use = describeMailUse(d.use);
   const state = describeMailState(d.state);
-  const boxes = mail.mailboxes.filter((m) => m.domainId === d.id);
-  const addresses = mail.addresses.filter((a) => a.domainId === d.id);
-  const records = <MailRecords domain={d} canManage={canManage} onChange={onChange} />;
+  const boxes = mail.mailboxes.filter((m) => m.domainId === d.id).length;
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2">
-        <div>
-          <Button variant="ghost" onClick={onBack}>
-            All domains with mail
-          </Button>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-xl font-semibold break-all">{d.name}</h2>
-          <Badge tone={use.tone}>{use.label}</Badge>
-          {!d.proof && <Badge tone={state.tone}>{state.label}</Badge>}
-        </div>
-        {staff && d.message && <Notice tone="danger">{d.message}</Notice>}
-      </div>
-      {d.proof && (
+    <>
+      <PageHead
+        title={d.name}
+        back={
+          <SectionLink projectId={d.projectId} section="email">
+            Email
+          </SectionLink>
+        }
+        status={
+          <>
+            <Badge tone={use.tone}>{use.label}</Badge>
+            {!d.proof && state.tone !== "success" && <Badge tone={state.tone}>{state.label}</Badge>}
+          </>
+        }
+      >
+        Where its mail goes, and who sends in its name.
+      </PageHead>
+      {staff && d.message && <Notice tone="danger">{d.message}</Notice>}
+      {/* Until then, no other record is of any use. */}
+      {d.proof ? (
         <ShowDomain
           proof={d.proof}
           projectId={d.projectId}
@@ -65,40 +63,26 @@ export function MailDomainPage({
           canManage={canManage}
           onChange={onChange}
         />
+      ) : (
+        <MailRecords domain={d} canManage={canManage} onChange={onChange} />
       )}
-      {made && (
-        <PasswordNotice made={made} server={mail.server} onDone={() => setMade(undefined)} />
-      )}
-      {/* What is to be done comes first: before the mail is here the mailboxes, and if it left, why. */}
-      {d.use === MailUse.NO_LONGER && records}
-      <Mailboxes
-        domain={d}
-        asked={asked}
-        mailboxes={boxes}
-        addresses={addresses}
-        looksForSpam={mail.looksForSpam}
-        mayOpen={mail.mayOpen}
-        canManage={canManage}
-        onChange={onChange}
-        onPassword={setMade}
-      />
-      <MailAddresses
-        domain={d}
-        asked={asked?.part === "address" ? asked : undefined}
-        mailboxes={boxes}
-        addresses={addresses}
-        canManage={canManage}
-        onChange={onChange}
-      />
-      {d.use !== MailUse.NO_LONGER && records}
+      <Card title="What is under no address">
+        <TheRest domain={d} mail={mail} canManage={canManage} onChange={onChange} />
+      </Card>
       <MailReports domain={d} canManage={canManage} onChange={onChange} />
-      {boxes.length > 0 && (
-        <ProgramSettings domain={d.name} server={mail.server} webmail={mail.webmail} />
+      {boxes > 0 && (
+        <Card
+          title={
+            mail.webmail ? "Webmail, and settings for mail programs" : "Settings for mail programs"
+          }
+        >
+          <ProgramSettings domain={d.name} server={mail.server} webmail={mail.webmail} />
+        </Card>
       )}
       {canManage && (
-        <RemoveDomain domain={d} boxes={boxes.length} onChange={onChange} onBack={onBack} />
+        <RemoveDomain domain={d} boxes={boxes} onChange={onChange} onBack={onRemoved} />
       )}
-    </div>
+    </>
   );
 }
 
@@ -125,8 +109,8 @@ function RemoveDomain({
     setError(undefined);
     try {
       await stepUp(() => createClient(MailService, transport).removeMailDomain({ domainId: d.id }));
-      await onChange();
       onBack();
+      await onChange();
     } catch (e) {
       if (!(e instanceof StepUpCancelled)) setError(errorMessage(e));
       setBusy(false);

@@ -4,6 +4,7 @@
 // roles from @innkeeper/tokens; apps add this package's sources to Tailwind
 // with @source.
 
+export { Aside } from "./Aside.tsx";
 export {
   Button,
   type ButtonSize,
@@ -78,4 +79,18 @@ export {
 } from "./Page.tsx";
 export { QrCode } from "./QrCode.tsx";
 export { Sheet } from "./Sheet.tsx";
+export {
+  type Check,
+  type CheckState,
+  Checks,
+  Columns,
+  Facts,
+  More,
+  moreRow,
+  Thing,
+  Things,
+  textLink,
+  thingLink,
+  Used,
+} from "./Things.tsx";
 export type { BadgeTone, Tone } from "./tone.ts";

@@ -1,27 +1,24 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { Code, ConnectError, createClient } from "@connectrpc/connect";
-import { useQuery, useTransport } from "@connectrpc/connect-query";
+import { useTransport } from "@connectrpc/connect-query";
 import {
-  DnssecState,
   type SiteElsewhere,
   type SiteRecord,
   type Zone,
   ZoneService,
   ZoneUse,
 } from "@innkeeper/api";
-import { Badge, Button, Card, Field, Notice } from "@innkeeper/ui";
-import { Plus } from "lucide-react";
+import { Badge, Button, Card, Field, Notice, SegmentedControl, textLink } from "@innkeeper/ui";
+import { Link } from "@tanstack/react-router";
+import { ArrowRight, Plus } from "lucide-react";
 import { useState } from "react";
-import { errorMessage } from "../../lib/errors.ts";
-import { formatTime } from "../../lib/format.ts";
-import { saveText } from "../../lib/saveFile.ts";
-import { isStaff, useCurrentUser } from "../../lib/session.ts";
-import { StepUpCancelled } from "../../lib/stepup.ts";
+import { errorMessage } from "../../../lib/errors.ts";
+import { formatTime } from "../../../lib/format.ts";
+import { saveText } from "../../../lib/saveFile.ts";
+import { StepUpCancelled } from "../../../lib/stepup.ts";
 import {
   changeOf,
-  describeUse,
-  describeZoneState,
   fullName,
   leadsAway,
   newRow,
@@ -30,111 +27,35 @@ import {
   recordProblems,
   rowsOf,
   type ZoneRecord,
-} from "../../lib/zones.ts";
-import { useStepUp } from "../StepUp.tsx";
-import { CopyField } from "./CopyField.tsx";
-import { DnssecCard } from "./Dnssec.tsx";
-import { LeftOut } from "./LeftOut.tsx";
-import { SectionLink } from "./ProjectNav.tsx";
-import { RecordForm } from "./RecordForm.tsx";
-import { RecordTable } from "./RecordTable.tsx";
-import { ZoneFileInput } from "./ZoneFile.tsx";
-import { ZoneHistory } from "./ZoneHistory.tsx";
-import { ZoneTemplates } from "./ZoneTemplates.tsx";
+} from "../../../lib/zones.ts";
+import { inWordsOf, type WordGroup } from "../../../lib/zoneWords.ts";
+import { useStepUp } from "../../StepUp.tsx";
+import { Unsaved } from "../../Unsaved.tsx";
+import { CopyField } from "../CopyField.tsx";
+import { LeftOut } from "../LeftOut.tsx";
+import { SectionLink } from "../ProjectNav.tsx";
+import { RecordForm } from "../RecordForm.tsx";
+import { RecordTable } from "../RecordTable.tsx";
+import { ZoneFileInput } from "../ZoneFile.tsx";
+import { ZoneHistory } from "../ZoneHistory.tsx";
+import { ZoneTemplates } from "../ZoneTemplates.tsx";
 
 /** From how many records on there is a field to look for some. */
 const manyRecords = 12;
 
-/** A domain with its records (ADR-0036). */
-export function ZoneEditor({
+/** Asks the registry about a domain once more, which we do each hour by ourselves. */
+export function LookAgain({
   zone: z,
-  nameServers,
-  oneAddress,
-  canManage,
-  onChange,
-  onBack,
-}: {
-  zone: Zone;
-  nameServers: string[];
-  oneAddress: boolean;
-  canManage: boolean;
-  onChange: () => Promise<unknown>;
-  onBack: () => void;
-}) {
-  const staff = isStaff(useCurrentUser().data);
-  const { data, error, refetch } = useQuery(
-    ZoneService.method.getZone,
-    { zoneId: z.id },
-    // Somebody else may be at work, and sites come and go.
-    { refetchInterval: 10_000 },
-  );
-  const use = describeUse(z.use);
-  const state = describeZoneState(z.state);
-  const reload = async () => {
-    await Promise.all([refetch(), onChange()]);
-  };
-  const dnssec = <DnssecCard zone={z} canManage={canManage} onChange={reload} />;
-  return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2">
-        <div>
-          <Button variant="ghost" onClick={onBack}>
-            All domains
-          </Button>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-xl font-semibold break-all">{z.name}</h2>
-          <Badge tone={use.tone}>{use.label}</Badge>
-          <Badge tone={state.tone}>{state.label}</Badge>
-        </div>
-        {staff && z.message && <Notice tone="danger">{z.message}</Notice>}
-      </div>
-      <Use
-        zone={z}
-        nameServers={nameServers}
-        oneAddress={oneAddress}
-        canManage={canManage}
-        onChange={onChange}
-      />
-      {/* Before the records, as long as it is in the way of the domain. */}
-      {z.dnssec?.state === DnssecState.WRONG && dnssec}
-      {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
-      {data?.zone && (
-        <Records
-          // A version that somebody else saved is not mixed into changes that are under way.
-          zone={data.zone}
-          records={data.records}
-          siteRecords={data.siteRecords}
-          mailRecords={data.mailRecords}
-          elsewhere={data.elsewhere}
-          canManage={canManage}
-          onSaved={reload}
-        />
-      )}
-      {z.dnssec?.state !== DnssecState.WRONG && dnssec}
-      {canManage && <RemoveZone zone={z} onRemoved={onChange} onBack={onBack} />}
-    </div>
-  );
-}
-
-/** Whether the domain leads here, and what to do at the registrar. */
-function Use({
-  zone: z,
-  nameServers,
-  oneAddress,
   canManage,
   onChange,
 }: {
   zone: Zone;
-  nameServers: string[];
-  oneAddress: boolean;
   canManage: boolean;
   onChange: () => Promise<unknown>;
 }) {
   const transport = useTransport();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const used = z.use === ZoneUse.USED;
 
   async function look() {
     setBusy(true);
@@ -149,9 +70,42 @@ function Use({
     }
   }
 
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-3">
+        {canManage && (
+          <Button busy={busy} onClick={() => void look()}>
+            Look again
+          </Button>
+        )}
+        <p className="min-w-0 flex-[1_1_12rem] text-xs text-fg-muted">
+          {z.lookedAt
+            ? `We last asked the registry ${formatTime(z.lookedAt)}, and do so every hour. A change at the registrar can take a day.`
+            : "We are about to ask the registry."}
+        </p>
+      </div>
+      {error && <Notice tone="danger">{error}</Notice>}
+    </div>
+  );
+}
+
+/** What somebody has to do at the registrar, so that a domain leads here. */
+export function LeadIt({
+  zone: z,
+  nameServers,
+  oneAddress,
+  canManage,
+  onChange,
+}: {
+  zone: Zone;
+  nameServers: string[];
+  oneAddress: boolean;
+  canManage: boolean;
+  onChange: () => Promise<unknown>;
+}) {
   const there = z.foundServers.join(", ");
   return (
-    <Card title={used ? "This domain leads here" : "Let the domain lead here"}>
+    <Card title="Let the domain lead here">
       <div className="flex flex-col gap-3">
         {z.use === ZoneUse.NO_LONGER && (
           <Notice tone="warning">
@@ -166,53 +120,42 @@ function Use({
             answers from here and from there. Take the others away at the registrar.
           </Notice>
         )}
-        {!used && (
-          <>
-            <p>
-              Check that all records are below. Then enter these name servers at the registrar,
-              which is where the domain was bought, in place of those that are there:
-            </p>
-            <ul aria-label="Name servers" className="flex max-w-md flex-col gap-2">
-              {nameServers.map((n, i) => (
-                <li key={n}>
-                  <CopyField label={`Name server ${i + 1}`} value={n} />
-                </li>
-              ))}
-            </ul>
-            {oneAddress && z.name.endsWith(".de") && (
-              <Notice tone="warning">
-                Both name servers are one server, with one address. The registry of .de does not
-                take a domain then. Leave its DNS where it is, and enter this server's address
-                there.
-              </Notice>
-            )}
-            {z.use === ZoneUse.NOT_YET && there && (
-              <p className="text-fg-muted">
-                Now it has <span className="break-all">{there}</span>.
-              </p>
-            )}
-          </>
+        <p>
+          Check that all records are below. Then enter these name servers at the registrar, which is
+          where the domain was bought, in place of those that are there:
+        </p>
+        <ul aria-label="Name servers" className="flex max-w-md flex-col gap-2">
+          {nameServers.map((n, i) => (
+            <li key={n}>
+              <CopyField label={`Name server ${i + 1}`} value={n} />
+            </li>
+          ))}
+        </ul>
+        {oneAddress && z.name.endsWith(".de") && (
+          <Notice tone="warning">
+            Both name servers are one server, with one address. The registry of .de does not take a
+            domain then. Leave its DNS where it is, and enter this server's address there.
+          </Notice>
         )}
-        <div className="flex flex-wrap items-center gap-3">
-          {canManage && (
-            <Button busy={busy} onClick={() => void look()}>
-              Look again
-            </Button>
-          )}
-          <p className="text-xs text-fg-muted">
-            {z.lookedAt
-              ? `We last asked the registry ${formatTime(z.lookedAt)}, and do so every hour. A change at the registrar can take a day.`
-              : "We are about to ask the registry."}
+        {z.use === ZoneUse.NOT_YET && there && (
+          <p className="text-fg-muted">
+            Now it has <span className="break-all">{there}</span>.
           </p>
-        </div>
-        {error && <Notice tone="danger">{error}</Notice>}
+        )}
+        <LookAgain zone={z} canManage={canManage} onChange={onChange} />
       </div>
     </Card>
   );
 }
 
-/** The records, with changes that are collected and saved together. */
-function Records({
+type View = "words" | "records";
+export type ZoneTool = "templates" | "history";
+
+/**
+ * What is under a domain, in words or as records (ADR-0082). Changes are collected and saved together, in either of
+ * them.
+ */
+export function Records({
   zone: z,
   records,
   siteRecords,
@@ -220,6 +163,9 @@ function Records({
   elsewhere,
   canManage,
   onSaved,
+  tool,
+  onTool: setTool,
+  seen,
 }: {
   zone: Zone;
   records: ZoneRecord[];
@@ -228,13 +174,17 @@ function Records({
   elsewhere: SiteElsewhere[];
   canManage: boolean;
   onSaved: () => Promise<unknown>;
+  tool?: ZoneTool;
+  onTool: (tool?: ZoneTool) => void;
+  /** The version that somebody wants to see first among the earlier ones. */
+  seen?: number;
 }) {
   const transport = useTransport();
+  const [view, setView] = useState<View>("words");
   // What the changes are made from: the version that was there when they began.
   const [base, setBase] = useState(z.version);
   const [rows, setRows] = useState<Row[]>(() => rowsOf(records));
   const [form, setForm] = useState<Row | "new">();
-  const [tool, setTool] = useState<"templates" | "history">();
   const [filter, setFilter] = useState("");
   const [leftOut, setLeftOut] = useState<string[]>([]);
   const [error, setError] = useState<unknown>();
@@ -289,17 +239,26 @@ function Records({
   const forMail = mailRecords.filter(found);
   // A name whose own record is among the changes to go leads here once they are saved.
   const away = elsewhere.filter((e) => rows.some((r) => !r.removed && leadsAway(r.record, e.name)));
+  const gone = rows.filter((r) => r.removed);
 
   return (
     <Card
-      title="Records"
+      title="What is under it"
+      description={
+        view === "words" ? "Each name, and where it leads." : "As other providers show it."
+      }
       actions={
-        canManage && (
-          <Button variant="primary" onClick={() => setForm("new")}>
-            <Plus aria-hidden size={16} />
-            Add a record
-          </Button>
-        )
+        <SegmentedControl
+          legend="How it is shown"
+          hideLegend
+          name="view"
+          value={view}
+          onChange={setView}
+          options={[
+            { value: "words", label: "In words" },
+            { value: "records", label: "As records" },
+          ]}
+        />
       }
     >
       <div className="flex flex-col gap-4">
@@ -324,7 +283,19 @@ function Records({
             }
           />
         )}
-        {(rows.length > manyRecords || looking) && (
+        {view === "words" && (
+          <InWords
+            groups={inWordsOf(z.name, { rows, siteRecords, mailRecords, elsewhere: away })}
+            problems={problems}
+            onChange={canManage ? setForm : undefined}
+          />
+        )}
+        {view === "words" && changed > 0 && gone.length > 0 && (
+          <p className="text-fg-muted">
+            {gone.length === 1 ? "One of them goes" : `${gone.length} of them go`} once you save.
+          </p>
+        )}
+        {view === "records" && (rows.length > manyRecords || looking) && (
           <Field
             label="Find records"
             type="search"
@@ -332,7 +303,7 @@ function Records({
             onChange={(e) => setFilter(e.target.value)}
           />
         )}
-        {rows.length > 0 && (
+        {view === "records" && rows.length > 0 && (
           <RecordTable
             domain={z.name}
             label={`Records of ${z.name}`}
@@ -367,11 +338,13 @@ function Records({
             }
           />
         )}
-        {looking && shown.length + bySites.length + forMail.length === 0 && (
+        {view === "records" && looking && shown.length + bySites.length + forMail.length === 0 && (
           <p className="text-fg-muted">No record has that.</p>
         )}
-        {bySites.length > 0 && <SiteRecords domain={z.name} records={bySites} />}
-        {forMail.length > 0 && <RecordsForMail zone={z} records={forMail} />}
+        {view === "records" && bySites.length > 0 && (
+          <SiteRecords domain={z.name} records={bySites} />
+        )}
+        {view === "records" && forMail.length > 0 && <RecordsForMail zone={z} records={forMail} />}
         {leftOut.length > 0 && <LeftOut lines={leftOut} />}
         {moved && changed > 0 && (
           <Notice
@@ -402,8 +375,15 @@ function Records({
           </section>
         )}
         <div className="flex flex-wrap items-start gap-2 border-t border-line pt-4">
-          {canManage && <Button onClick={() => setTool("templates")}>Templates</Button>}
-          <Button onClick={() => setTool("history")}>History</Button>
+          {canManage && (
+            <>
+              <Button onClick={() => setForm("new")}>
+                <Plus aria-hidden size={16} />
+                Add a line
+              </Button>
+              <Button onClick={() => setTool("templates")}>Mail at Google or Microsoft…</Button>
+            </>
+          )}
           {canManage && (
             <ZoneFileInput
               projectId={z.projectId}
@@ -417,10 +397,25 @@ function Records({
           <Download zone={z} />
         </div>
       </div>
+      <Unsaved when={changed > 0}>
+        {`What you changed of ${z.name} counts only once you save it.`}
+      </Unsaved>
       {form && (
         <RecordForm
           domain={z.name}
           record={form === "new" ? undefined : form.record}
+          onRemove={
+            form === "new"
+              ? undefined
+              : () => {
+                  setRows((old) =>
+                    old.flatMap((r) =>
+                      r.key !== form.key ? [r] : r.saved ? [{ ...r, removed: true }] : [],
+                    ),
+                  );
+                  setForm(undefined);
+                }
+          }
           onClose={() => setForm(undefined)}
           onDone={(record) => {
             setRows((old) =>
@@ -447,6 +442,7 @@ function Records({
         <ZoneHistory
           zone={z}
           records={records}
+          seen={seen}
           canManage={canManage}
           unsaved={changed > 0}
           onClose={() => setTool(undefined)}
@@ -458,6 +454,67 @@ function Records({
       )}
     </Card>
   );
+}
+
+/** Each name and where it leads, for whoever does not know what an A record is. */
+function InWords({
+  groups,
+  problems,
+  onChange,
+}: {
+  groups: WordGroup[];
+  problems: Map<string, string>;
+  /** Opens the record behind a line. None for those who may only look. */
+  onChange?: (row: Row) => void;
+}) {
+  return groups.map((g) => (
+    <div key={g.name} className="flex flex-col">
+      <h3 className="text-sm font-semibold text-fg-muted">{g.name}</h3>
+      <ul aria-label={g.name} className="divide-y divide-line">
+        {g.lines.map((l) => {
+          const change = l.row && changeOf(l.row);
+          const problem = l.row && problems.get(l.row.key);
+          return (
+            <li key={l.key} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5">
+              <span className="min-w-0 flex-[1_1_14rem] [overflow-wrap:anywhere]">
+                {l.what}
+                {change && (
+                  <span className="ms-2">
+                    <Badge tone={change === "new" ? "success" : "info"}>
+                      {change === "new" ? "New" : "Changed"}
+                    </Badge>
+                  </span>
+                )}
+              </span>
+              <span className="flex min-w-0 flex-[1_1_14rem] items-center gap-2.5">
+                <ArrowRight aria-hidden size={16} className="shrink-0 text-fg-muted" />
+                <span className="sr-only">leads to</span>
+                <span className="line-clamp-2 min-w-0 [overflow-wrap:anywhere]">{l.leads}</span>
+              </span>
+              {onChange && l.row ? (
+                <button
+                  type="button"
+                  aria-label={`Change ${l.what}`}
+                  className={`w-14 shrink-0 text-end ${textLink} pointer-coarse:min-h-11`}
+                  onClick={() => l.row && onChange(l.row)}
+                >
+                  Change
+                </button>
+              ) : (
+                // The arrows stand below each other.
+                onChange && <span className="w-14 max-sm:hidden" />
+              )}
+              {problem && (
+                <p role="alert" className="w-full text-xs font-medium text-danger-fg">
+                  {problem}
+                </p>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  ));
 }
 
 /** What Innkeeper adds for the sites in the zone. */
@@ -615,12 +672,15 @@ function Download({ zone: z }: { zone: Zone }) {
   );
 }
 
-function RemoveZone({
+export function RemoveZone({
   zone: z,
+  own,
   onRemoved,
   onBack,
 }: {
   zone: Zone;
+  /** They have registered it here as well. */
+  own: boolean;
   onRemoved: () => Promise<unknown>;
   onBack: () => void;
 }) {
@@ -645,7 +705,7 @@ function RemoveZone({
   }
 
   return (
-    <Card title="Remove the domain">
+    <Card title={own ? "Take its DNS away from here" : "Remove the domain"}>
       <div className="flex flex-col gap-3">
         {used ? (
           <p>
@@ -655,6 +715,15 @@ function RemoveZone({
           </p>
         ) : (
           <p>Its records and their history go. Sites with this domain stay as they are.</p>
+        )}
+        {own && (
+          <p className="text-fg-muted">
+            It stays yours all the same: you end that under{" "}
+            <Link to="/panel/products" className="underline underline-offset-4">
+              What you have
+            </Link>
+            .
+          </p>
         )}
         {used && z.registrySigned ? (
           <Notice tone="info">

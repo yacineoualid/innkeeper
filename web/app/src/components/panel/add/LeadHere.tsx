@@ -96,8 +96,7 @@ export function LeadHere({
         {zone && (
           <Link
             to={projectPath}
-            params={sectionParams(site.projectId, "domains")}
-            state={{ asked: { open: "domain", which: zone } }}
+            params={{ ...sectionParams(site.projectId, "domains"), item: zone }}
             className={needButton}
           >
             {domain.zoneUsed ? "To its records" : "How that goes"}

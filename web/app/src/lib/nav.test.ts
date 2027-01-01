@@ -291,6 +291,10 @@ describe("panelNav", () => {
       "Bills",
     ]);
     expect(items(all, customer("hosting.read"), { domains: true })).toEqual(["Projects"]);
+    // In a project, they are among its domains.
+    expect(items(all, paying, { domains: true, project: "p1" })).not.toContain(
+      "Registered domains",
+    );
     // Somebody of the staff who looks as a customer.
     expect(items(all, { ...customer("hosting.read"), look: { id: "l1" } })).toEqual(["Projects"]);
   });

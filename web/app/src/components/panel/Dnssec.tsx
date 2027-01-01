@@ -3,17 +3,16 @@
 import { createClient } from "@connectrpc/connect";
 import { useTransport } from "@connectrpc/connect-query";
 import { type Dnssec, DnssecState, type Zone, ZoneService, ZoneUse } from "@innkeeper/api";
-import { Badge, Button, Card, Notice } from "@innkeeper/ui";
+import { Button, Notice } from "@innkeeper/ui";
 import { useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
 import { StepUpCancelled } from "../../lib/stepup.ts";
-import { describeDnssec } from "../../lib/zones.ts";
 import { useStepUp } from "../StepUp.tsx";
 import { CopyField } from "./CopyField.tsx";
 
 /** Signing a domain, and what its registrar has to know (ADR-0036, decisions 22 and 23). */
-export function DnssecCard({
+export function DnssecParts({
   zone: z,
   canManage,
   onChange,
@@ -29,7 +28,6 @@ export function DnssecCard({
   const d = z.dnssec;
   if (!d) return null;
   const used = z.use === ZoneUse.USED || z.use === ZoneUse.PARTLY;
-  const state = describeDnssec(d.state);
   const signed = d.ds !== "";
 
   async function run(what: () => Promise<unknown>) {
@@ -49,75 +47,71 @@ export function DnssecCard({
   const turnOff = () => void run(() => stepUp(() => zones.unsignZone({ zoneId: z.id })));
 
   return (
-    <Card title="DNSSEC" actions={<Badge tone={state.tone}>{state.label}</Badge>}>
-      <div className="flex flex-col gap-4">
-        {d.state === DnssecState.OFF && (
-          <>
-            <p>
-              With signatures, nobody can lead visitors or mail to a false address on their way
-              here. It takes two steps: turn it on here, then enter a line at the registrar. Anybody
-              can make a list of all names in a signed domain.
-            </p>
-            {!used && <p className="text-fg-muted">First let the domain lead here.</p>}
-          </>
-        )}
-        {d.state === DnssecState.WAITING && (
-          <>
-            <p>
-              The domain is signed. It is protected once its registry knows the key, so enter this
-              at the registrar, under DNSSEC. Some registries, such as that of .ch, find it by
-              themselves within a few days.
-            </p>
-            <ForRegistrar dnssec={d} />
-          </>
-        )}
-        {d.state === DnssecState.PROTECTED && (
+    <div className="flex flex-col gap-4 text-sm">
+      {d.state === DnssecState.OFF && (
+        <>
           <p>
-            The registry knows the key. Whoever checks signatures takes no false answers for{" "}
-            <span className="break-all">{z.name}</span>.
+            With signatures, nobody can lead visitors or mail to a false address on their way here.
+            It takes two steps: turn it on here, then enter a line at the registrar. Anybody can
+            make a list of all names in a signed domain.
           </p>
-        )}
-        {d.state === DnssecState.WRONG && <Wrong zone={z} dnssec={d} used={used} />}
-        {d.state === DnssecState.LEAVING &&
-          (d.safeAt ? (
+          {!used && <p className="text-fg-muted">First let the domain lead here.</p>}
+        </>
+      )}
+      {d.state === DnssecState.WAITING && (
+        <>
+          <p>
+            The domain is signed. It is protected once its registry knows the key, so enter this at
+            the registrar, under DNSSEC. Some registries, such as that of .ch, find it by themselves
+            within a few days.
+          </p>
+          <ForRegistrar dnssec={d} />
+        </>
+      )}
+      {d.state === DnssecState.PROTECTED && (
+        <p>
+          The registry knows the key. Whoever checks signatures takes no false answers for{" "}
+          <span className="break-all">{z.name}</span>.
+        </p>
+      )}
+      {d.state === DnssecState.WRONG && <Wrong zone={z} dnssec={d} used={used} />}
+      {d.state === DnssecState.LEAVING &&
+        (d.safeAt ? (
+          <p>
+            The registry has forgotten the key. Others may remember it for two days, so the
+            signatures stay until {formatTime(d.safeAt)}. Then they go by themselves.
+          </p>
+        ) : (
+          <>
             <p>
-              The registry has forgotten the key. Others may remember it for two days, so the
-              signatures stay until {formatTime(d.safeAt)}. Then they go by themselves.
+              <strong className="font-medium">Have the DS record removed at the registrar.</strong>{" "}
+              Two days after it is gone, the signatures go by themselves. Until then, everything
+              goes on as it is.
             </p>
-          ) : (
-            <>
-              <p>
-                <strong className="font-medium">
-                  Have the DS record removed at the registrar.
-                </strong>{" "}
-                Two days after it is gone, the signatures go by themselves. Until then, everything
-                goes on as it is.
-              </p>
-              <Registry records={d.registry} />
-            </>
-          ))}
-        {canManage && (
-          <div className="flex flex-wrap gap-2">
-            {d.state === DnssecState.OFF && used && (
-              <Button variant="primary" busy={busy} onClick={turnOn}>
-                Turn DNSSEC on
-              </Button>
-            )}
-            {d.state === DnssecState.LEAVING && (
-              <Button busy={busy} onClick={turnOn}>
-                Keep DNSSEC on
-              </Button>
-            )}
-            {signed && d.state !== DnssecState.LEAVING && (
-              <Button busy={busy} onClick={turnOff}>
-                Turn DNSSEC off
-              </Button>
-            )}
-          </div>
-        )}
-        {error && <Notice tone="danger">{error}</Notice>}
-      </div>
-    </Card>
+            <Registry records={d.registry} />
+          </>
+        ))}
+      {canManage && (
+        <div className="flex flex-wrap gap-2">
+          {d.state === DnssecState.OFF && used && (
+            <Button variant="primary" busy={busy} onClick={turnOn}>
+              Turn DNSSEC on
+            </Button>
+          )}
+          {d.state === DnssecState.LEAVING && (
+            <Button busy={busy} onClick={turnOn}>
+              Keep DNSSEC on
+            </Button>
+          )}
+          {signed && d.state !== DnssecState.LEAVING && (
+            <Button busy={busy} onClick={turnOff}>
+              Turn DNSSEC off
+            </Button>
+          )}
+        </div>
+      )}
+      {error && <Notice tone="danger">{error}</Notice>}
+    </div>
   );
 }
 

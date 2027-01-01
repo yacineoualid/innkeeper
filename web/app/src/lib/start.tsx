@@ -21,7 +21,13 @@ const final = new Set([
 ]);
 
 const makeRouter = () =>
-  createRouter({ routeTree, defaultPreload: "intent", scrollRestoration: true });
+  createRouter({
+    routeTree,
+    defaultPreload: "intent",
+    scrollRestoration: true,
+    // A mailbox stands in the address as it is written.
+    pathParamsAllowedCharacters: ["@"],
+  });
 
 declare module "@tanstack/react-router" {
   interface Register {

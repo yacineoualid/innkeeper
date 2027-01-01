@@ -51,6 +51,7 @@ import {
   UpdateMailboxResponseSchema,
   ZoneService,
 } from "@innkeeper/api";
+import { useLocation } from "@tanstack/react-router";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import * as saving from "../../lib/saveFile.ts";
@@ -88,6 +89,18 @@ const info: MessageInitShape<typeof MailAddressSchema> = {
   to: ["anna@example.com", "x@far.example"],
 };
 
+/** The page as the router has it: what is open stands in the address. */
+function Page({ canManage }: { canManage: boolean }) {
+  const item = useLocation({ select: (l) => l.pathname.split("/")[5] });
+  return (
+    <Email
+      projectId="p1"
+      canManage={canManage}
+      item={item ? decodeURIComponent(item) : undefined}
+    />
+  );
+}
+
 interface World {
   domains?: MessageInitShape<typeof MailDomainSchema>[];
   mailboxes?: MessageInitShape<typeof MailboxSchema>[];
@@ -103,7 +116,16 @@ interface World {
 
 function show(
   world: World = {},
-  { canManage = true, me }: { canManage?: boolean; me?: Parameters<typeof signedIn>[1] } = {},
+  {
+    canManage = true,
+    me,
+    item = "",
+  }: {
+    canManage?: boolean;
+    me?: Parameters<typeof signedIn>[1];
+    /** What is open as the page comes: an address, or a domain. */
+    item?: string;
+  } = {},
 ) {
   const did = vi.fn();
   let domains: MailDomain[] = (world.domains ?? [bakery]).map((d) => create(MailDomainSchema, d));
@@ -364,9 +386,10 @@ function show(
   });
   const view = renderWithApi(
     <StepUpProvider>
-      <Email projectId="p1" canManage={canManage} />
+      <Page canManage={canManage} />
     </StepUpProvider>,
     transport,
+    `/panel/projects/p1/email/${item}`,
   );
   return { ...view, did };
 }
@@ -374,20 +397,30 @@ function show(
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
 const type = (label: string | RegExp, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
-const open = async () => {
-  fireEvent.click(await screen.findByRole("button", { name: "Open example.com" }));
-  await screen.findByRole("heading", { name: "example.com", level: 2 });
-};
+const domain = { item: "example.com" };
+const annas = { item: "anna@example.com" };
+/** One of them, at the side of the list. */
+const side = async (name = "anna@example.com") =>
+  within(await screen.findByRole("dialog", { name }));
 
 beforeAll(loadWindows);
 
 describe("Email", () => {
-  it("lists domains, and adds one", async () => {
+  it("lists what is under a domain, and adds another one", async () => {
     const { did, container } = show();
-    const list = await screen.findByRole("list", { name: "Domains with mail" });
-    expect(list).toHaveTextContent("example.com");
-    expect(list).toHaveTextContent("Not used yet");
-    expect(list).toHaveTextContent("1 mailbox, 1 address that leads to others");
+    const list = await screen.findByRole("list", { name: "Email under example.com" });
+    const [box, lead] = within(list).getAllByRole("listitem");
+    expect(box).toHaveTextContent(
+      /^anna@example.comOne phone or program reads it.Room in anna@example.com: 512 MiB of 1.0 GiB/,
+    );
+    expect(lead).toHaveTextContent("info@example.comLeads to anna and x@far.example");
+    expect(screen.getByText("One mailbox, and one address that leads to others.")).toBeVisible();
+    // What could be better about its mail, with the way to where it is mended.
+    const checks = await screen.findByRole("list", { name: "How the mail of example.com is" });
+    expect(checks).toHaveTextContent("Could be better: Its mail still arrives elsewhere");
+    await waitFor(() =>
+      expect(checks).toHaveTextContent("Not good: Others may take your mail for spam"),
+    );
     await expectAccessible(container);
     click("Add a domain");
     click("Add the domain");
@@ -395,12 +428,12 @@ describe("Email", () => {
     // The likely ones are those whose DNS is here, without those that have mail.
     await waitFor(() =>
       expect(
-        [...container.querySelectorAll<HTMLOptionElement>("datalist option")].map((o) => o.value),
+        [...document.querySelectorAll<HTMLOptionElement>("datalist option")].map((o) => o.value),
       ).toEqual(["example.org"]),
     );
     type("Domain", " example.org ");
     click("Add the domain");
-    await screen.findByRole("heading", { name: "example.org", level: 2 });
+    await screen.findByRole("heading", { name: "example.org", level: 1 });
     expect(did).toHaveBeenCalledWith("add", {
       projectId: "p1",
       name: "example.org",
@@ -422,12 +455,12 @@ describe("Email", () => {
               ])) as (req: never) => ConnectError | undefined,
       },
     });
-    await screen.findByRole("list", { name: "Domains with mail" });
+    await screen.findByRole("list", { name: "Email under example.com" });
     click("Add a domain");
     type("Domain", "example.org");
     click("Add the domain");
     fireEvent.click(await screen.findByRole("button", { name: "Add example.org all the same" }));
-    await screen.findByRole("heading", { name: "example.org", level: 2 });
+    await screen.findByRole("heading", { name: "example.org", level: 1 });
     expect(did).toHaveBeenLastCalledWith("add", expect.objectContaining({ besideOthers: true }));
   });
 
@@ -438,10 +471,8 @@ describe("Email", () => {
       recordValue: "aword",
     };
     const { container } = show({ domains: [{ ...bakery, state: MailState.APPLYING, proof }] });
-    const list = await screen.findByRole("list", { name: "Domains with mail" });
-    expect(list).toHaveTextContent("Show that it is yours");
-    expect(list).not.toHaveTextContent(/setting up/i);
-    click("Open example.com");
+    expect(await screen.findByText("It has no mail here yet")).toBeVisible();
+    fireEvent.click(screen.getByRole("link", { name: "How that goes" }));
     expect(await screen.findByText("Show that example.com is yours")).toBeVisible();
     expect(screen.getByText(/It has no mail here until you show that it is yours/)).toBeVisible();
     expect(screen.getByLabelText("Value of the TXT record")).toHaveValue("aword");
@@ -468,14 +499,9 @@ describe("Email", () => {
     expect(await screen.findByText("there is no certificate yet")).toBeVisible();
   });
 
-  it("adds a mailbox in a small window, under the domain that is open", async () => {
-    const { did, container } = show();
-    await open();
-    expect(screen.getByRole("list", { name: "Mailboxes of example.com" })).toHaveTextContent(
-      "1,200 messages · 1 password",
-    );
-    await screen.findByRole("list", { name: "Records for mail" });
-    await expectAccessible(container);
+  it("adds a mailbox in a small window", async () => {
+    const { did } = show();
+    await screen.findByRole("list", { name: "Email under example.com" });
     click("Add a mailbox");
     const window = within(await screen.findByRole("dialog", { name: "Add a mailbox" }));
     expect(await window.findByLabelText("Domain")).toHaveValue("example.com");
@@ -485,13 +511,34 @@ describe("Email", () => {
     expect(did).toHaveBeenCalledWith("create", expect.objectContaining({ name: "bert" }));
     fireEvent.click(window.getByRole("button", { name: "Done" }));
     expect(screen.queryByText("made-for-you")).toBeNull();
-    expect(await screen.findByText("bert@example.com")).toBeVisible();
+    expect(await screen.findByRole("link", { name: "bert@example.com" })).toBeVisible();
+  });
+
+  it("opens one at the side, and goes back to the list", async () => {
+    show();
+    const link = await screen.findByRole("link", { name: "anna@example.com" });
+    link.focus();
+    fireEvent.click(link);
+    const one = await side();
+    expect(one.getByText("1,200 messages")).toBeVisible();
+    expect(one.getByRole("meter")).toHaveAttribute("aria-valuetext", "512 MiB of 1.0 GiB");
+    await expectAccessible();
+    fireEvent.click(one.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(link).toHaveFocus());
+  });
+
+  it("says that one is gone", async () => {
+    show({}, { item: "old@example.com" });
+    expect(
+      await screen.findByText("There is no old@example.com here, or it was removed."),
+    ).toBeVisible();
   });
 
   it("fetches mail from another server", async () => {
-    const { did, container } = show();
-    await open();
-    click("Fetch mail into anna@example.com");
+    const { did } = show({}, annas);
+    const one = await side();
+    click(/^Bring its mail from another provider/);
     const form = await screen.findByRole("form", { name: "Fetch mail into anna@example.com" });
     click("Fetch the mail");
     expect(await screen.findByText("Enter the password that the mailbox has there.")).toBeVisible();
@@ -504,10 +551,10 @@ describe("Email", () => {
     type("The old server", "mail.old.example");
     expect(screen.queryByText(/Microsoft takes/)).toBeNull();
     type("Password there", "old secret");
-    await expectAccessible(container);
+    await expectAccessible();
     click("Fetch the mail");
     expect(
-      await screen.findByText("Mail from mail.old.example is fetched as soon as it is its turn."),
+      await one.findByText("Mail from mail.old.example is fetched as soon as it is its turn."),
     ).toBeVisible();
     expect(did).toHaveBeenCalledWith("fetch", {
       mailboxId: "b1",
@@ -539,38 +586,41 @@ describe("Email", () => {
       messages: 2n,
       brought: 1203n,
     };
-    show({ mailboxes: [{ ...anna, fetch }] });
-    await open();
-    expect(screen.getByText(/^1,203 messages came from mail.old.example, the last/)).toBeVisible();
-    click("Fetch mail into anna@example.com");
+    show({ mailboxes: [{ ...anna, fetch }] }, annas);
+    const one = await side();
+    expect(one.getByText(/^1,203 messages came from mail.old.example, the last/)).toBeVisible();
+    click(/^Bring its mail from another provider/);
     click("Fetch what is new now");
     expect(
-      await screen.findByText("Fetching mail from mail.old.example: 5.0 MiB so far."),
+      await one.findByText("Fetching mail from mail.old.example: 5.0 MiB so far."),
     ).toBeVisible();
   });
 
   it("says why no mail could be fetched", async () => {
     const problem = "mail.old.example does not take the user name or the password.";
-    const { container } = show({
-      mailboxes: [
-        {
-          ...anna,
-          fetch: { state: MailFetchState.FAILED, host: "mail.old.example", problem, nextAt: at },
-        },
-      ],
-    });
-    await open();
+    show(
+      {
+        mailboxes: [
+          {
+            ...anna,
+            fetch: { state: MailFetchState.FAILED, host: "mail.old.example", problem, nextAt: at },
+          },
+        ],
+      },
+      annas,
+    );
+    await side();
     expect(
       screen.getByText("No mail could be fetched from mail.old.example").parentElement,
     ).toHaveTextContent(/does not take the user name or the password. It is tried again at/);
-    await expectAccessible(container);
+    await expectAccessible();
   });
 
   it("makes mailboxes from a list, after a look at it", async () => {
     const save = vi.spyOn(saving, "saveFile").mockImplementation(() => undefined);
     const { did, container } = show();
-    await open();
-    click("Add from a list");
+    fireEvent.click(await screen.findByRole("button", { name: "Several from a list" }));
+    await screen.findByRole("heading", { name: "Mailboxes from a list" });
     click("Look at the list");
     expect(await screen.findByText(/There is no mailbox in it/)).toBeVisible();
     type("One mailbox on each line", "Email;Quota;Password\nbert;500;\nanna;250;her own password");
@@ -616,7 +666,7 @@ describe("Email", () => {
     expect(text).toContain("bert@example.com,made-for-bert@example.com");
     expect(text).not.toContain("carl");
     click("Done");
-    expect(await screen.findByRole("list", { name: "Mailboxes of example.com" })).toHaveTextContent(
+    expect(await screen.findByRole("list", { name: "Email under example.com" })).toHaveTextContent(
       "carl@example.com",
     );
     save.mockRestore();
@@ -633,8 +683,8 @@ describe("Email", () => {
             : undefined) as (req: never) => ConnectError | undefined,
       },
     });
-    await open();
-    click("Add from a list");
+    fireEvent.click(await screen.findByRole("button", { name: "Several from a list" }));
+    await screen.findByRole("heading", { name: "Mailboxes from a list" });
     type("One mailbox on each line", many);
     click("Look at the list");
     click("Make the 30 mailboxes");
@@ -647,42 +697,44 @@ describe("Email", () => {
   });
 
   it("says when each password was last used", async () => {
-    show({
-      mailboxes: [
-        {
-          ...anna,
-          passwords: [
-            { id: "w1", name: "Phone", createdAt: at, lastUsedOn: "2026-12-28" },
-            { id: "w2", name: "From the old server", createdAt: at, unusedSince: "2126-12-01" },
-            {
-              id: "w3",
-              name: "New",
-              createdAt: at,
-              unusedSince: "2026-12-26",
-            },
-            { id: "w4", name: "Unknown", createdAt: at },
-          ],
-        },
-      ],
-    });
-    await open();
-    click("Passwords of anna@example.com");
+    show(
+      {
+        mailboxes: [
+          {
+            ...anna,
+            passwords: [
+              { id: "w1", name: "Phone", createdAt: at, lastUsedOn: "2026-12-28" },
+              { id: "w2", name: "From the old server", createdAt: at, unusedSince: "2126-12-01" },
+              {
+                id: "w3",
+                name: "New",
+                createdAt: at,
+                unusedSince: "2026-12-26",
+              },
+              { id: "w4", name: "Unknown", createdAt: at },
+            ],
+          },
+        ],
+      },
+      annas,
+    );
+    await side();
     const list = within(screen.getByRole("list", { name: "Passwords of anna@example.com" }));
     const items = list.getAllByRole("listitem").map((i) => i.textContent);
-    expect(items[0]).toMatch(/, last used on .*2026/);
-    expect(items[1]).toMatch(/, not used since .*2126/);
-    expect(items[2]).toMatch(/, not used yet/);
-    expect(items[3]).not.toMatch(/used/);
+    expect(items[0]).toMatch(/^PhoneLast used on .*2026/);
+    expect(items[1]).toMatch(/Not used since .*2126/);
+    expect(items[2]).toMatch(/^NewNot used yet/);
+    expect(items[3]).toMatch(/^UnknownSince .*2026/);
   });
 
   it("adds passwords and takes them back", async () => {
-    const { did } = show();
-    await open();
-    click("Passwords of anna@example.com");
-    click("Add the password");
+    const { did } = show({}, annas);
+    const one = await side();
+    click("Let another phone or program in");
+    click("Make the password");
     expect(await screen.findByText(/^Say what the password is for/)).toBeVisible();
-    type("A new password for", "Anna's phone");
-    click("Add the password");
+    type("Which one?", "Anna's phone");
+    click("Make the password");
     expect(await screen.findByLabelText("Password")).toHaveValue("another-one");
     expect(did).toHaveBeenCalledWith("password", {
       mailboxId: "b1",
@@ -690,14 +742,14 @@ describe("Email", () => {
       password: "",
     });
     click("Take back First password");
-    expect(await screen.findByText(/^Nobody can sign in to it/)).toBeVisible();
+    expect(await one.findByText(/^Nobody can sign in to it/)).toBeVisible();
     expect(did).toHaveBeenCalledWith("takeBack", { mailboxId: "b1", passwordId: "w1" });
   });
 
   it("changes a size, and warns of one that is too small", async () => {
-    const { did } = show();
-    await open();
-    click("Size of anna@example.com");
+    const { did } = show({}, annas);
+    await side();
+    click("Change its size");
     const form = within(screen.getByRole("form", { name: "Size of anna@example.com" }));
     fireEvent.change(form.getByLabelText("Size (GiB)"), { target: { value: "0.1" } });
     expect(form.getByText(/^It has more than that already/)).toBeVisible();
@@ -709,36 +761,38 @@ describe("Email", () => {
   });
 
   it("says how strict a mailbox is with spam", async () => {
-    const { did, container } = show();
-    await open();
-    click("Spam of anna@example.com");
-    expect(screen.getByLabelText("What looks like spam")).toHaveValue(String(SpamLevel.NORMAL));
-    await expectAccessible(container);
-    type("What looks like spam", String(SpamLevel.STRICT));
+    const { did } = show({}, annas);
+    await side();
+    expect(screen.getByRole("radio", { name: "Normal" })).toBeChecked();
+    fireEvent.click(screen.getByRole("radio", { name: "Strict" }));
     expect(screen.getByText(/The least doubt is enough for Junk/)).toBeVisible();
+    const saved = (filter: object) =>
+      waitFor(() =>
+        expect(did).toHaveBeenLastCalledWith(
+          "filter",
+          expect.objectContaining({ mailboxId: "b1", filter: expect.objectContaining(filter) }),
+        ),
+      );
+    await saved({ level: SpamLevel.STRICT, allow: [], block: [] });
+    await waitFor(() => expect(screen.getByRole("radio", { name: "Strict" })).toBeChecked());
+    click("Always let in, and never");
+    await expectAccessible();
     type("Always comes in", "friend.example\nx@far.example");
     type("Never comes in", "pest.example");
     click("Save");
+    await saved({
+      level: SpamLevel.STRICT,
+      allow: ["friend.example", "x@far.example"],
+      block: ["pest.example"],
+    });
     await waitFor(() => expect(screen.queryByRole("button", { name: "Save" })).toBeNull());
-    expect(did).toHaveBeenCalledWith(
-      "filter",
-      expect.objectContaining({
-        mailboxId: "b1",
-        filter: expect.objectContaining({
-          level: SpamLevel.STRICT,
-          allow: ["friend.example", "x@far.example"],
-          block: ["pest.example"],
-        }),
-      }),
-    );
-    click("Spam of anna@example.com");
+    click("Always let in, and never");
     expect(screen.getByLabelText("Never comes in")).toHaveValue("pest.example");
   });
 
   it("says that nobody looks for spam", async () => {
-    show({ answer: { looksForSpam: false } });
-    await open();
-    click("Spam of anna@example.com");
+    show({ answer: { looksForSpam: false } }, annas);
+    await side();
     expect(screen.getByText(/This server does not look for spam/)).toBeVisible();
   });
 
@@ -766,8 +820,9 @@ describe("Email", () => {
     click("Let the project send again");
     expect(await screen.findByText(/can send again in a moment/)).toBeVisible();
     expect(did).toHaveBeenCalledWith("letGo", { projectId: "p1", stopId: "s1", sendHeld: true });
-    // It is there beside a domain's own page, too.
-    await open();
+    // It is there on a domain's own page, too.
+    fireEvent.click(await screen.findByRole("link", { name: "All about it" }));
+    await screen.findByRole("heading", { name: "example.com", level: 1 });
     expect(screen.getByText(/can send again in a moment/)).toBeVisible();
   });
 
@@ -833,7 +888,7 @@ describe("Email", () => {
         reportsHere: true,
       },
     });
-    await open();
+    fireEvent.click(await screen.findByRole("link", { name: "Have them refuse fakes" }));
     const list = within(await screen.findByRole("list", { name: "Servers that sent" }));
     const lines = list.getAllByRole("listitem").map((l) => l.textContent);
     expect(lines).toEqual([
@@ -855,64 +910,121 @@ describe("Email", () => {
   });
 
   it("says why there are no reports", async () => {
-    show({ reports: { record: "v=DMARC1; p=none" } });
-    await open();
+    show({ reports: { record: "v=DMARC1; p=none" } }, domain);
     expect(await screen.findByText(/There are no reports yet/)).toBeVisible();
     expect(screen.getByText(/is another one, and has no reports sent/)).toBeVisible();
     expect(screen.getByText("rua=mailto:mail-reports@example.com")).toBeVisible();
   });
 
   it("removes a mailbox after a question", async () => {
-    const { did } = show();
-    await open();
-    click("Remove anna@example.com");
+    const { did } = show({}, annas);
+    await side();
+    click("Remove this mailbox…");
     expect(screen.getByText("All mail in anna@example.com goes with it.")).toBeVisible();
     expect(did).not.toHaveBeenCalled();
-    fireEvent.click(
-      screen.getAllByRole("button", { name: "Remove anna@example.com" }).at(-1) as HTMLElement,
-    );
-    expect(await screen.findByText("There are no mailboxes under example.com yet.")).toBeVisible();
+    click("Remove anna@example.com");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(did).toHaveBeenCalledWith("remove", { mailboxId: "b1" });
+    await waitFor(() =>
+      expect(screen.getByRole("list", { name: "Email under example.com" })).not.toHaveTextContent(
+        "anna@example.com",
+      ),
+    );
   });
 
-  it("adds, changes and removes addresses, and says who gets the rest", async () => {
+  it("adds, changes and removes addresses that lead to others", async () => {
     const { did } = show();
-    await open();
-    click("Add an address");
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Add an address that leads to others" }),
+    );
+    await side("An address that leads to others");
     click("Add the address");
     expect(await screen.findByText("Enter at least one address.")).toBeVisible();
+    // One with the name of a mailbox is that mailbox.
+    type("Name", "anna");
+    type("Leads to", "x@far.example");
+    click("Add the address");
+    expect(await screen.findByText(/^That is a mailbox/)).toBeVisible();
     type("Name", "sales");
     type("Leads to", "anna@example.com\nbert@far.example");
+    await expectAccessible();
     click("Add the address");
-    await screen.findByText("sales@example.com");
+    await screen.findByRole("link", { name: "sales@example.com" });
     expect(did).toHaveBeenCalledWith("address", {
       domainId: "d1",
       name: "sales",
       to: ["anna@example.com", "bert@far.example"],
     });
-    // One with the name of a mailbox sends copies on.
-    click("Add an address");
-    type("Name", "anna");
-    type("Leads to", "x@far.example");
-    click("Add the address");
-    expect(await screen.findByText("Copies go to x@far.example")).toBeVisible();
-    expect(screen.getByText("to its mailbox, and copies to x@far.example")).toBeVisible();
-    click("Change info@example.com");
+    fireEvent.click(screen.getByRole("link", { name: "info@example.com" }));
+    await side("info@example.com");
     expect(screen.getByLabelText("Leads to")).toHaveValue("anna@example.com\nx@far.example");
-    click("Cancel");
-    fireEvent.change(screen.getByLabelText("All other addresses"), {
+    click("Remove info@example.com");
+    await waitFor(() =>
+      expect(screen.queryByRole("link", { name: "info@example.com" })).toBeNull(),
+    );
+    expect(did).toHaveBeenLastCalledWith("removeAddress", { domainId: "d1", addressId: "a1" });
+  });
+
+  it("sends copies of a mailbox's mail on", async () => {
+    const { did } = show({}, annas);
+    await side();
+    click(/^Send copies to somebody/);
+    type("Copies go to", "x@far.example");
+    click("Save");
+    await waitFor(() =>
+      expect(did).toHaveBeenCalledWith("address", {
+        domainId: "d1",
+        name: "anna",
+        to: ["x@far.example"],
+      }),
+    );
+    expect(await screen.findByText("They go to x@far.example")).toBeVisible();
+    click("Close");
+    expect(await screen.findByText(/Copies go to x@far.example\./)).toBeVisible();
+  });
+
+  it("says who gets the rest", async () => {
+    const { did } = show({}, domain);
+    fireEvent.change(await screen.findByLabelText("All other addresses"), {
       target: { value: "anna@example.com" },
     });
     await waitFor(() =>
       expect(did).toHaveBeenCalledWith("rest", { domainId: "d1", to: "anna@example.com" }),
     );
-    click("Remove info@example.com");
-    expect(await screen.findByText("There are none under example.com.")).toBeVisible();
+  });
+
+  it("looks for one among many, under each of the domains", async () => {
+    const mailboxes = Array.from({ length: 14 }, (_, i) => ({
+      ...anna,
+      id: `m${i}`,
+      domainId: i < 10 ? "d1" : "d2",
+      address: i < 10 ? `box${i}@example.com` : `box${i}@example.org`,
+    }));
+    show({ domains: [bakery, { ...bakery, id: "d2", name: "example.org" }], mailboxes });
+    expect(await screen.findByRole("list", { name: "Email under example.org" })).toBeVisible();
+    // Each says how its own mail is, so there is no card about the only one.
+    expect(screen.queryByRole("list", { name: /^How the mail of/ })).toBeNull();
+    type("Find one", "box12");
+    expect(screen.queryByRole("list", { name: "Email under example.com" })).toBeNull();
+    expect(screen.getAllByRole("link", { name: /^box/ })).toHaveLength(1);
+    type("Find one", "nobody");
+    expect(screen.getByText("No address has that.")).toBeVisible();
+  });
+
+  it("says how to set up a phone or a computer", async () => {
+    show({ answer: { webmail: true } });
+    expect(await screen.findByRole("link", { name: "webmail.example.com" })).toHaveAttribute(
+      "href",
+      "https://webmail.example.com/",
+    );
+    click("Set up a phone or a computer");
+    const window = await screen.findByRole("dialog", { name: "Set up a phone or a computer" });
+    expect(window).toHaveTextContent("host1.example.net, port 993, SSL/TLS");
+    await expectAccessible();
   });
 
   it("shows which records to enter at another provider", async () => {
-    const { did, container } = show();
-    await open();
+    const { did, container } = show({}, domain);
     expect(await screen.findByText(/^The DNS of example.com is at another provider/)).toBeVisible();
     const list = within(screen.getByRole("list", { name: "Records for mail" }));
     expect(list.getAllByRole("listitem")).toHaveLength(4);
@@ -926,11 +1038,13 @@ describe("Email", () => {
   });
 
   it("lets the mail come here where the DNS is here", async () => {
-    const { did } = show({
-      zone: "example.com",
-      inTheWay: { mx: ["MX 10 mx.old.example."], spf: ["TXT v=spf1 mx -all"] },
-    });
-    await open();
+    const { did } = show(
+      {
+        zone: "example.com",
+        inTheWay: { mx: ["MX 10 mx.old.example."], spf: ["TXT v=spf1 mx -all"] },
+      },
+      domain,
+    );
     const list = await screen.findByRole("list", { name: "Records for mail" });
     expect(list).toHaveTextContent("A record of your own is in its place: TXT v=spf1 mx -all.");
     expect(list).toHaveTextContent("Others see it once example.com leads here.");
@@ -941,8 +1055,10 @@ describe("Email", () => {
   });
 
   it("asks before the mail comes here", async () => {
-    const { did } = show({ zone: "example.com", inTheWay: { mx: ["MX 10 mx.old.example."] } });
-    await open();
+    const { did } = show(
+      { zone: "example.com", inTheWay: { mx: ["MX 10 mx.old.example."] } },
+      domain,
+    );
     fireEvent.click(await screen.findByRole("button", { name: "Let the mail come here…" }));
     expect(screen.getByText("MX 10 mx.old.example.")).toBeVisible();
     expect(did).not.toHaveBeenCalled();
@@ -956,15 +1072,13 @@ describe("Email", () => {
   });
 
   it("says that mail goes elsewhere again", async () => {
-    show({ domains: [{ ...bakery, use: MailUse.NO_LONGER }] });
-    await open();
-    expect(screen.getByText(/came here, and goes to mx.old.example now/)).toBeVisible();
+    show({ domains: [{ ...bakery, use: MailUse.NO_LONGER }] }, domain);
+    expect(await screen.findByText(/came here, and goes to mx.old.example now/)).toBeVisible();
   });
 
   it("removes a domain with its name typed", async () => {
-    const { did } = show();
-    await open();
-    click("Remove…");
+    const { did } = show({}, domain);
+    fireEvent.click(await screen.findByRole("button", { name: "Remove…" }));
     const remove = screen.getByRole("button", { name: "Remove the mail of example.com" });
     expect(remove).toBeDisabled();
     type("Type example.com to confirm", "example.com");
@@ -974,11 +1088,14 @@ describe("Email", () => {
   });
 
   it("changes nothing for those who may only look", async () => {
-    show({}, { canManage: false });
-    await open();
+    show({}, { canManage: false, ...domain });
     await screen.findByRole("list", { name: "Records for mail" });
     expect(screen.getByText(/^Mail to all other addresses/)).toHaveTextContent("is refused.");
-    const names = screen.getAllByRole("button").map((b) => b.textContent);
-    expect(names.filter((n) => n !== "Copy")).toEqual(["All domains with mail"]);
+    const names = () => screen.getAllByRole("button").map((b) => b.textContent);
+    expect([...new Set(names())]).toEqual(["Copy"]);
+    fireEvent.click(screen.getByRole("link", { name: "Email" }));
+    fireEvent.click(await screen.findByRole("link", { name: "anna@example.com" }));
+    await side();
+    expect(names()).toEqual([""]); // the one that closes it
   });
 });

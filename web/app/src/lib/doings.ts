@@ -117,7 +117,7 @@ export const pageWords: Record<string, string> = {
   // A customer's.
   sites: "websites web pages wordpress",
   email: "mail mailboxes forwarding spam webmail",
-  domains: "dns zone records nameserver mx txt spf cname",
+  domains: "dns zone records nameserver mx txt spf cname renew transfer registrar whois holder",
   apps: "node python docker containers cron jobs workers catalogue install",
   databases: "mysql mariadb postgresql phpmyadmin sql",
   files: "ftp sftp ssh terminal upload file manager",
@@ -248,8 +248,6 @@ export function projectDoings(
 ): Entry[] {
   if (!canManage) return [];
   const at = (section: string) => `/panel/projects/${projectId}/${section}`;
-  // Before there is a mailbox, there has to be a domain with mail.
-  const newMail: Asked = { open: "mail", show: "New domain" };
   const all: Doing[] = [
     {
       label: "Add a mailbox",
@@ -262,19 +260,17 @@ export function projectDoings(
     {
       label: "Forward an address to somebody",
       icon: ArrowLeftRight,
-      to: at("email"),
+      // Before that, there has to be a domain with mail.
+      to: at(mail ? "email/new-address" : "email"),
       words: "email mail send on alias redirect copy",
-      asked: mail ? { open: "mail", which: mail, part: "address", show: "New address" } : newMail,
+      ...(mail && { asked: { open: "mail", which: mail } }),
     },
     {
       label: "Bring mailboxes from another provider",
       icon: ArrowLeftRight,
-      to: at("email"),
+      to: at(mail ? "email/from-a-list" : "email"),
       hint: "a few minutes",
       words: "email import migrate gmail imap fetch move",
-      asked: mail
-        ? { open: "mail", which: mail, part: "list", show: "Mailboxes from a list" }
-        : newMail,
     },
     {
       label: "Add a site",

@@ -20,7 +20,9 @@ export const shortcut = mac ? "⌘ K" : "Ctrl K";
 function elsewhere(e: KeyboardEvent): boolean {
   const at = e.target instanceof Element ? e.target : undefined;
   return (
-    !!at?.closest(".xterm, .cm-editor") || !!document.querySelector("[role=dialog], [role=menu]")
+    !!at?.closest(".xterm, .cm-editor") ||
+    // What is open at the side of a list is only being looked at.
+    !!document.querySelector("[role=dialog]:not([data-aside]), [role=menu]")
   );
 }
 

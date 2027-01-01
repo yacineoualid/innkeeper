@@ -100,7 +100,7 @@ describe("how a site is", () => {
     expect(all("up", "up", "closed", "down")).toBe(
       "Two of your sites are up, one is closed to visitors, and one does not work.",
     );
-    expect(all(...Array<SiteHow>(12).fill("up"))).toBe("All of your 12 sites are up.");
+    expect(all(...Array<SiteHow>(14).fill("up"))).toBe("All of your 14 sites are up.");
   });
 
   it("puts what does not work on top", () => {

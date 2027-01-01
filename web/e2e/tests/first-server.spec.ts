@@ -24,6 +24,7 @@ import {
   addDatabase,
   addMailbox,
   addSite,
+  closeSide,
   entry as entryOf,
   find,
   goToOnlyProject,
@@ -31,11 +32,16 @@ import {
   isThere,
   leadDomain,
   newSite,
+  openDomain,
   openedProject,
+  openMailbox,
+  openMailOf,
   openPlan,
   openSite,
+  recordsOf,
   removeSite,
   type Section,
+  serverHas,
   openSection as showSection,
   siteIsUp,
   userOf,
@@ -3472,7 +3478,8 @@ test("takes a domain's DNS over from another provider", async () => {
 
   await openProject("Domains");
   await leadDomain(page, moved.domain);
-  const found = page.getByRole("table", { name: `Records of ${moved.domain}` });
+  const records = await recordsOf(page);
+  const found = records.getByRole("table", { name: `Records of ${moved.domain}` });
   for (const [name, value] of [
     [moved.domain, "10 mail.moved.iktest"],
     ["www.moved.iktest", "moved.iktest"],
@@ -3484,9 +3491,10 @@ test("takes a domain's DNS over from another provider", async () => {
     ).not.toHaveCount(0);
   }
   // The agent installs PowerDNS with the first one.
-  const state = page.getByRole("heading", { name: moved.domain, exact: true }).locator("..");
-  await expect(state.getByText("Ready", { exact: true })).toBeVisible({ timeout: 4 * 60_000 });
-  await expect(state.getByText("Not used yet", { exact: true })).toBeVisible({ timeout: 90_000 });
+  await serverHas(page, moved.domain, 4 * 60_000);
+  await expect(page.getByText("Leads elsewhere", { exact: true })).toBeVisible({
+    timeout: 90_000,
+  });
   await expect(page.getByText("ns1.old.iktest, ns2.old.iktest")).toBeVisible();
   systemCheck("dns-answers", account, uid, moved.domain, "MX", "10 mail.moved.iktest.");
   systemCheck(
@@ -3503,16 +3511,14 @@ test("takes a domain's DNS over from another provider", async () => {
   // Within five seconds, the registry is not asked again.
   await expect(async () => {
     await page.getByRole("button", { name: "Look again" }).click();
-    await expect(page.getByRole("heading", { name: "This domain leads here" })).toBeVisible({
-      timeout: 3_000,
-    });
+    await expect(page.getByText("Leads here", { exact: true })).toBeVisible({ timeout: 3_000 });
   }).toPass({ timeout: 60_000 });
 });
 
 test("changes the domain's records, and brings an earlier version back", async () => {
   test.skip(!canCheckSystem || siteState !== "Ready", "IK_SYSTEM_CHECK is not set, or no edge");
-  const records = card("Records");
-  await records.getByRole("button", { name: "Add a record" }).click();
+  const records = await recordsOf(page);
+  await records.getByRole("button", { name: "Add a line" }).click();
   const form = page.getByRole("dialog", { name: "Add a record" });
   await form.getByLabel("Type").selectOption("TXT");
   await form.getByLabel("Name", { exact: true }).fill("note.moved.iktest");
@@ -3527,7 +3533,7 @@ test("changes the domain's records, and brings an earlier version back", async (
   systemCheck("dns-answers", account, uid, "note.moved.iktest", "TXT", note);
   systemCheck("dns-answers", account, uid, "_dmarc.moved.iktest", "TXT", "none");
 
-  await records.getByRole("button", { name: "History" }).click();
+  await page.getByRole("button", { name: /^All \d+ versions$/ }).click();
   await page.getByRole("button", { name: "Compare version 1" }).click();
   await page.getByRole("button", { name: "Bring version 1 back" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -3543,7 +3549,8 @@ test("gives sites their DNS records, and one certificate for all names below", a
   await expect(siteItem(moved.site).getByText(works)).toBeVisible({ timeout: 90_000 });
   // Both names have records from the old provider, which stay until somebody says so.
   await openSection("Domains");
-  const records = card("Records");
+  await openDomain(page, moved.domain);
+  const records = await recordsOf(page);
   await records.getByRole("button", { name: `Lead ${moved.domain} here` }).click();
   await records
     .getByRole("region", { name: "Changes" })
@@ -3583,8 +3590,10 @@ test("signs the domain, and has a name server elsewhere copy it", async () => {
   test.skip(!canCheckSystem || siteState !== "Ready", "IK_SYSTEM_CHECK is not set, or no edge");
   test.setTimeout(6 * 60_000);
   await openSection("Domains");
-  await card("DNSSEC").getByRole("button", { name: "Turn DNSSEC on" }).click();
-  await expect(card("DNSSEC").getByLabel("Digest", { exact: true })).toHaveValue(/^[0-9A-F]{64}$/);
+  await openDomain(page, moved.domain);
+  await page.getByRole("button", { name: "Turn it on…" }).click();
+  await page.getByRole("button", { name: "Turn DNSSEC on" }).click();
+  await expect(page.getByLabel("Digest", { exact: true })).toHaveValue(/^[0-9A-F]{64}$/);
   systemCheck("dns-signed", account, uid, moved.domain);
   await lookUntil(/^The registry knows the key/);
 
@@ -3606,8 +3615,8 @@ test("signs the domain, and has a name server elsewhere copy it", async () => {
   );
   systemCheck("dns-copy", account, uid, moved.domain, key ?? "", kind ?? "", secret ?? "");
   await openProject("Domains");
-  await page.getByRole("button", { name: `Open ${moved.domain}` }).click();
-  const records = card("Records");
+  await openDomain(page, moved.domain);
+  const records = await recordsOf(page);
   await records.getByRole("button", { name: "Remove TXT _dmarc.moved.iktest" }).click();
   const changes = records.getByRole("region", { name: "Changes" });
   await changes.getByRole("button", { name: "Save" }).click();
@@ -3615,7 +3624,7 @@ test("signs the domain, and has a name server elsewhere copy it", async () => {
   systemCheck("dns-answers", account, uid, "_dmarc.moved.iktest", "TXT", "none");
   systemCheck("dns-copied", account, uid, moved.domain);
   // Whoever sends mail for the domain counts on the record: it comes back.
-  await records.getByRole("button", { name: "Add a record" }).click();
+  await records.getByRole("button", { name: "Add a line" }).click();
   const form = page.getByRole("dialog", { name: "Add a record" });
   await form.getByLabel("Type").selectOption("TXT");
   await form.getByLabel("Name", { exact: true }).fill("_dmarc.moved.iktest");
@@ -3657,7 +3666,7 @@ test("has a second name server join, which answers the same", async () => {
   await expect(servers.getByText("Leads there")).toHaveCount(2);
   await expect(servers.getByText("All names lead to one server")).toHaveCount(0);
   await openProject("Domains");
-  await page.getByRole("button", { name: `Open ${moved.domain}` }).click();
+  await openDomain(page, moved.domain);
 });
 
 test("has mailboxes under the domain, and lets its mail come here", async () => {
@@ -3667,31 +3676,29 @@ test("has mailboxes under the domain, and lets its mail come here", async () => 
   await page.getByRole("button", { name: "Add a domain" }).click();
   await page.getByLabel("Domain", { exact: true }).fill(moved.domain);
   await page.getByRole("button", { name: "Add the domain" }).click();
-  const heading = page.getByRole("heading", { name: moved.domain, exact: true, level: 2 });
-  await expect(heading).toBeVisible();
-  // The agent installs Postfix and Dovecot with the first one.
-  await expect(heading.locator("..").getByText("Ready", { exact: true })).toBeVisible({
-    timeout: 5 * 60_000,
-  });
   await expect(page.getByText("Its mail goes to mail.moved.iktest now.")).toBeVisible();
+  // The agent installs Postfix and Dovecot with the first one.
+  await serverHas(page, moved.domain, 5 * 60_000);
 
-  const list = (name: string) => listed("Mailboxes of moved.iktest", `${name}@${moved.domain}`);
+  await openSection("Email");
+  const list = (name: string) => listed("Email under moved.iktest", `${name}@${moved.domain}`);
   mail.password = await addMailbox(page, mail.box, { size: "1" });
   expect(mail.password).toMatch(/^[a-z2-9]{5}(-[a-z2-9]{5}){3}$/);
   await expect(list(mail.box)).toBeVisible();
   await addMailbox(page, mail.small, { size: "0.01", password: mail.smallPassword });
   await expect(list(mail.small)).toBeVisible();
-  await page.getByRole("button", { name: "Add an address" }).click();
+  await page.getByRole("button", { name: "Add an address that leads to others" }).click();
   const address = page.getByRole("form", { name: "New address" });
   await address.getByLabel("Name", { exact: true }).fill("info");
   await address.getByLabel("Leads to").fill(`${mail.box}@${moved.domain}\nolga@far.iktest`);
   await address.getByRole("button", { name: "Add the address" }).click();
-  await expect(listed("Addresses of moved.iktest", `info@${moved.domain}`)).toBeVisible();
+  await expect(list("info")).toContainText(`Leads to ${mail.box} and olga@far.iktest`);
 
   // Nothing is here yet for anybody else.
   systemCheck("post-world", account, uid, moved.domain);
   systemCheck("post-early", account, uid, moved.domain);
 
+  await openMailOf(page, moved.domain);
   await page.getByRole("button", { name: "Let the mail come here…" }).click();
   const ask = page.getByRole("region", { name: "Let the mail come here" });
   await expect(ask.getByText("MX 10 mail.moved.iktest.")).toBeVisible();
@@ -3722,25 +3729,25 @@ test("takes, keeps and sends mail, and no more than it should", async () => {
   // Everything that comes in is looked at. The mailbox never wants mail from one domain,
   // and always that of one address (ADR-0038).
   await openProject("Email");
-  await page.getByRole("button", { name: `Open ${moved.domain}` }).click();
-  const anna = listed("Mailboxes of moved.iktest", `${mail.box}@${moved.domain}`);
-  await anna.getByRole("button", { name: `Spam of ${mail.box}@${moved.domain}` }).click();
-  await expect(anna.getByLabel("What looks like spam")).toHaveValue("3");
+  const anna = await openMailbox(page, `${mail.box}@${moved.domain}`);
+  await expect(anna.getByRole("radio", { name: "Normal" })).toBeChecked();
+  await anna.getByRole("button", { name: "Always let in, and never" }).click();
   await anna.getByLabel("Always comes in").fill("one@far.iktest");
   await anna.getByLabel("Never comes in").fill("pest.iktest");
   await anna.getByRole("button", { name: "Save", exact: true }).click();
   await expect(anna.getByLabel("Never comes in")).toHaveCount(0);
+  await closeSide(page);
   systemCheck("post-spam", ...at);
 
   // Webmail opens from the panel without the mailbox's password, and once (ADR-0039).
   // The host has no business in a customer's mail: if the project is one's, only they can.
   systemCheck("post-webmail", ...at);
   const theirs = people[customers[0].owner.name];
-  const button = { name: `Open webmail of ${mail.box}@${moved.domain}` };
+  const button = { name: `Read it: ${mail.box}@${moved.domain}` };
   if (theirs) {
-    await expect(anna.getByRole("button", button)).toHaveCount(0);
+    await expect(listed("Email under moved.iktest", `${mail.box}@${moved.domain}`)).toBeVisible();
+    await expect(page.getByRole("button", button)).toHaveCount(0);
     await theirs.goto(new URL(page.url()).pathname);
-    await theirs.getByRole("button", { name: `Open ${moved.domain}` }).click();
   }
   const openWebmail = () =>
     addressOfTab(
@@ -3822,7 +3829,9 @@ test("takes, keeps and sends mail, and no more than it should", async () => {
 
   // Others report who sends in the domain's name.
   systemCheck("post-reports", account, uid, moved.domain);
-  await page.getByRole("button", { name: `Open ${moved.domain}` }).click();
+  // The open list has asked for reports already, and the page would show what it got.
+  await openProject("Email");
+  await openMailOf(page, moved.domain);
   const sent = page.getByRole("list", { name: "Servers that sent" }).getByRole("listitem");
   await expect(sent.filter({ hasText: "Your server" })).toContainText(/All proved.*12 messages/);
   await expect(sent.filter({ hasText: "198.18.53.90" })).toContainText("None proved");
@@ -3839,21 +3848,26 @@ test("takes, keeps and sends mail, and no more than it should", async () => {
 
   // The agent counts every five minutes.
   await openProject("Email");
-  await page.getByRole("button", { name: `Open ${moved.domain}` }).click();
-  const small = listed("Mailboxes of moved.iktest", `${mail.small}@${moved.domain}`);
+  const small = await openMailbox(page, `${mail.small}@${moved.domain}`);
   await expect(small.getByText("2 messages")).toBeVisible({ timeout: 7 * 60_000 });
+  await closeSide(page);
   // By then it knows as well on which day each password was used (ADR-0061).
-  const large = listed("Mailboxes of moved.iktest", `${mail.box}@${moved.domain}`);
-  await large.getByRole("button", { name: `Passwords of ${mail.box}@${moved.domain}` }).click();
-  await expect(large.getByText(/, last used on /).first()).toBeVisible();
+  const large = await openMailbox(page, `${mail.box}@${moved.domain}`);
+  await expect(
+    large
+      .getByRole("list", { name: `Passwords of ${mail.box}@${moved.domain}` })
+      .getByText(/^Last used on /)
+      .first(),
+  ).toBeVisible();
+  await expectAccessible(page, "a mailbox at the side");
+  await closeSide(page);
 
+  await openMailbox(page, `${mail.small}@${moved.domain}`);
+  await small.getByRole("button", { name: "Remove this mailbox…" }).click();
   await small.getByRole("button", { name: `Remove ${mail.small}@${moved.domain}` }).click();
-  await small
-    .getByRole("button", { name: `Remove ${mail.small}@${moved.domain}` })
-    .last()
-    .click();
   await stepUpIfAsked();
   await expect(small).toHaveCount(0);
+  await expect(listed("Email under moved.iktest", `${mail.small}@${moved.domain}`)).toHaveCount(0);
   systemCheck("post-away", account, uid, moved.domain, mail.small, mail.smallPassword);
 });
 
@@ -4110,9 +4124,7 @@ test("fetches mail from other servers, for mailboxes from a list", async () => {
   const [host, secret] = ["imap.old.iktest", 'old secret "4711" %u\\'];
   systemCheck("fetch-plant", name, theirs, elsa, fritz);
   await openProject("Email", name);
-  await page.getByRole("button", { name: `Open ${domain}` }).click();
-
-  await page.getByRole("button", { name: "Add from a list" }).click();
+  await page.getByRole("button", { name: "Several from a list" }).click();
   const list = page.getByRole("region", { name: "Mailboxes from a list" });
   const quoted = `"${secret.replaceAll('"', '""')}"`;
   await list
@@ -4140,41 +4152,41 @@ test("fetches mail from other servers, for mailboxes from a list", async () => {
   expect(passwords).toMatch(new RegExp(`${elsa}[,;][a-z2-9]{5}(-[a-z2-9]{5}){3}\\r\\n`));
   await list.getByRole("button", { name: "Done" }).click();
 
-  const boxes = `Mailboxes of ${domain}`;
-  await expect(listed(boxes, elsa).getByText(`3,000 messages came from ${host}`)).toBeVisible({
-    timeout: 5 * 60_000,
-  });
-  await expect(listed(boxes, fritz).getByText(`2 messages came from ${host}`)).toBeVisible({
-    timeout: 2 * 60_000,
-  });
+  const came = async (address: string, text: string, timeout: number) => {
+    const side = await openMailbox(page, address);
+    await expect(side.getByText(text)).toBeVisible({ timeout });
+    return side;
+  };
+  await came(fritz, `2 messages came from ${host}`, 7 * 60_000);
+  await closeSide(page);
+  const one = await came(elsa, `3,000 messages came from ${host}`, 5 * 60_000);
   systemCheck("fetch-same", name, theirs, elsa);
 
   // Nobody has used it here: it becomes again what the old one is.
-  const again = async (address: string) => {
-    const button = listed(boxes, address).getByRole("button", { name: "Fetch what is new now" });
+  const again = async () => {
+    const button = one.getByRole("button", { name: "Fetch what is new now" });
     await button.click();
     await expect(button).toBeHidden();
     await expect(button).toBeVisible({ timeout: 3 * 60_000 });
   };
   systemCheck("fetch-changes", name, theirs, elsa);
-  await listed(boxes, elsa)
-    .getByRole("button", { name: `Fetch mail into ${elsa}` })
-    .click();
-  await again(elsa);
+  const bring = { name: /^Bring its mail from another provider/ };
+  await one.getByRole("button", bring).click();
+  await again();
   systemCheck("fetch-same", name, theirs, elsa);
   // Somebody has: only what is new comes.
   systemCheck("fetch-used", name, theirs, elsa);
-  await again(elsa);
+  await again();
   systemCheck("fetch-added", name, theirs, elsa);
-  await listed(boxes, elsa).getByRole("button", { name: "Forget the password" }).click();
-  await expect(listed(boxes, elsa).getByText(/Nothing is fetched any more/)).toBeVisible();
+  await one.getByRole("button", { name: "Forget the password" }).click();
+  await expect(one.getByText(/Nothing is fetched any more/)).toBeVisible();
+  await closeSide(page);
   systemCheck("fetch-closed", name, theirs, elsa);
 
   // One that came in an archive gets what the old server has now. This one is no Dovecot.
   const other = systemCheck("fetch-other", name, theirs, bert).trim();
-  await listed(boxes, bert)
-    .getByRole("button", { name: `Fetch mail into ${bert}` })
-    .click();
+  const last = await openMailbox(page, bert);
+  await last.getByRole("button", bring).click();
   const form = page.getByRole("form", { name: `Fetch mail into ${bert}` });
   await expectAccessible(page, "fetching mail");
   const fetch = async (from: string, password: string) => {
@@ -4184,13 +4196,13 @@ test("fetches mail from other servers, for mailboxes from a list", async () => {
     await form.getByRole("button", { name: "Fetch the mail" }).click();
   };
   await fetch(host, "wrong");
-  await expect(
-    listed(boxes, bert).getByText(`${host} does not take the user name or the password`),
-  ).toBeVisible({ timeout: 2 * 60_000 });
+  await expect(last.getByText(`${host} does not take the user name or the password`)).toBeVisible({
+    timeout: 2 * 60_000,
+  });
   if (other !== "none") {
-    await listed(boxes, bert).getByRole("button", { name: "Enter it anew" }).click();
+    await last.getByRole("button", { name: "Enter it anew" }).click();
     await fetch(other, secret);
-    await expect(listed(boxes, bert).getByText(`400 messages came from ${other}`)).toBeVisible({
+    await expect(last.getByText(`400 messages came from ${other}`)).toBeVisible({
       timeout: 3 * 60_000,
     });
     systemCheck("fetch-other-same", name, theirs, bert);
@@ -4576,14 +4588,11 @@ test("puts a site and a domain back that somebody removed", async () => {
 
   // Without the domain, nobody finds it here, and nothing listens for it.
   await openSection("Domains");
-  // The domain's page is open still, unless there was another one since.
-  const leads = page.getByText("moved.iktest leads here.");
-  const openIt = page.getByRole("button", { name: `Open ${moved.domain}` });
-  await expect(leads.or(openIt)).toBeVisible();
-  if (await openIt.isVisible()) await openIt.click();
-  await expect(leads).toBeVisible();
+  await openDomain(page, moved.domain);
+  await expect(page.getByText("moved.iktest leads here.")).toBeVisible();
   // The registry still says that it is signed.
   await expect(page.getByText(/^The registry says that it is signed/)).toBeVisible();
+  await card("Safe on the way").getByRole("button", { name: "More" }).click();
   await confirmed(
     page,
     () => page.getByRole("button", { name: "Turn DNSSEC off" }).click(),
@@ -4591,18 +4600,21 @@ test("puts a site and a domain back that somebody removed", async () => {
   );
   systemCheck("dns-unsigned", account, uid, moved.domain);
   await lookUntil(/^The registry has forgotten the key/);
+  await closeSide(page);
   const removeDomain = async () => {
     await page.getByRole("button", { name: "Remove…" }).click();
     await confirmed(
       page,
       () => page.getByRole("button", { name: `Remove ${moved.domain}` }).click(),
-      page.getByText("No domains yet"),
+      page.getByRole("button", { name: `Put ${moved.domain} back` }),
     );
   };
   await removeDomain();
   await page.getByRole("button", { name: `Put ${moved.domain} back` }).click();
-  const state = page.getByRole("heading", { name: moved.domain, exact: true }).locator("..");
-  await expect(state.getByText("Ready", { exact: true })).toBeVisible({ timeout: 2 * 60_000 });
+  await expect(
+    page.getByRole("heading", { name: moved.domain, exact: true, level: 1 }),
+  ).toBeVisible();
+  await serverHas(page, moved.domain, 2 * 60_000);
   const mx = mail.password ? "10 host1.example.com." : "10 mail.moved.iktest.";
   systemCheck("dns-answers", account, uid, moved.domain, "MX", mx);
   await removeDomain();
@@ -5077,7 +5089,7 @@ test("sends the projects' mail through the relay", async () => {
   await expect(page.getByText("include:relay.innkeeper.test", { exact: true })).toBeVisible();
   systemCheck("post-relay", account, uid, moved.domain);
   await openProject("Email");
-  await page.getByRole("button", { name: `Open ${moved.domain}` }).click();
+  await openMailOf(page, moved.domain);
   const spf = page
     .getByRole("list", { name: "Records for mail", exact: true })
     .getByRole("listitem")
@@ -5553,6 +5565,9 @@ test("registers a domain with the hosting, hands over an old one, and takes one 
   await expect(buys).toHaveURL(/\/panel/);
   await buys.goto("/panel/domains");
   await buys.getByRole("link", { name: nils.domain }).click();
+  // All about it is on one page, in their project.
+  await expect(buys).toHaveURL(new RegExp(`/projects/[\\w-]+/domains/${nils.domain}$`));
+  await buys.getByRole("button", { name: "Move it away…" }).click();
   await buys.getByRole("button", { name: "Get the code…" }).click();
   await buys.getByRole("button", { name: "Show me the code" }).click();
   const code = buys.getByLabel("Code", { exact: true });
@@ -5852,15 +5867,17 @@ test("lets programs of others work here, and tells them what happens", async () 
   // It proves a domain, and a step above removed the project's.
   await openProject("Domains");
   const back = page.getByRole("button", { name: `Put ${moved.domain} back` });
-  const state = page.getByRole("heading", { name: moved.domain, exact: true }).locator("..");
   await back.click();
-  await expect(state.getByText("Ready", { exact: true })).toBeVisible({ timeout: 2 * 60_000 });
+  await expect(
+    page.getByRole("heading", { name: moved.domain, exact: true, level: 1 }),
+  ).toBeVisible();
+  await serverHas(page, moved.domain, 2 * 60_000);
   systemCheckFor(5, "programs-project", account, uid, builds, moved.domain);
   await page.getByRole("button", { name: "Remove…" }).click();
   await confirmed(
     page,
     () => page.getByRole("button", { name: `Remove ${moved.domain}` }).click(),
-    page.getByText("No domains yet"),
+    back,
   );
   await page.goto("/console/programs/webhooks");
   systemCheck("programs-attacks", account, uid, books);

@@ -6,7 +6,7 @@ import { visit } from "../lib/show.ts";
 
 /** Adding a site (ADR-0081), in a browser: the show house makes it a step at a time. */
 const heading = (page: Page) => page.getByRole("heading", { level: 1 });
-const name = (page: Page) => page.getByLabel("Its name, before your domain");
+const name = (page: Page) => page.getByRole("textbox", { name: "Its name" });
 const online = (page: Page) => page.getByRole("button", { name: "Put it online" });
 const tulips = "/panel/projects/annas-tulips/new-site";
 

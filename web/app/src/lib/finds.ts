@@ -125,24 +125,17 @@ function wayTo(f: Found, host: boolean): { to: string; asked?: Asked } {
       return { to: project(f.projectId, `/sites/${f.name}`) };
     case FoundKind.DOMAIN:
       if (f.id) {
-        return {
-          to: project(f.projectId, "/domains"),
-          asked: { open: "domain", which: f.name },
-        };
+        return { to: project(f.projectId, `/domains/${f.name}`) };
       }
       if (f.domainId) {
         return {
           to: host ? "/console/sales/domains" : `/panel/domains/${f.customerId}/${f.domainId}`,
         };
       }
-      return { to: project(f.projectId, "/email"), asked: { open: "mail", which: f.name } };
+      return { to: project(f.projectId, `/email/${f.name}`) };
     case FoundKind.MAILBOX:
-      return {
-        to: project(f.projectId, "/email"),
-        asked: { open: "mail", which: f.name, show: f.name },
-      };
     case FoundKind.MAIL_ADDRESS:
-      return { to: project(f.projectId, "/email"), asked: { open: "mail", which: f.name } };
+      return { to: project(f.projectId, `/email/${f.name}`) };
     case FoundKind.DATABASE:
       return { to: project(f.projectId, "/databases") };
     case FoundKind.APP:

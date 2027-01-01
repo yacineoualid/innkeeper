@@ -19,6 +19,7 @@ import {
   openedProject,
   openSection,
   openSite,
+  serverHas,
   userOf,
 } from "../lib/panel.ts";
 import { addVirtualAuthenticator } from "../lib/passkey.ts";
@@ -391,8 +392,7 @@ test("a second brand sells beside it, and its customers find nothing of the firs
   systemCheck("dns-says", ...theirs, `mail.${flora.domain}`, "A", "198.18.53.55");
   await openSection(buyer, "Domains");
   await leadDomain(buyer, flora.domain);
-  const state = buyer.getByRole("heading", { name: flora.domain, exact: true }).locator("..");
-  await expect(state.getByText("Ready", { exact: true })).toBeVisible({ timeout: 4 * 60_000 });
+  await serverHas(buyer, flora.domain, 4 * 60_000);
   systemCheck("dns-answers", ...theirs, flora.domain, "NS", ...blue.names.map((n) => `${n}.`));
   for (const [i, name] of blue.names.entries()) {
     await expect(buyer.getByLabel(`Name server ${i + 1}`, { exact: true })).toHaveValue(name);
@@ -400,9 +400,7 @@ test("a second brand sells beside it, and its customers find nothing of the firs
   systemCheck("dns-lead", ...theirs, flora.domain, ...blue.names);
   await expect(async () => {
     await buyer.getByRole("button", { name: "Look again" }).click();
-    await expect(buyer.getByRole("heading", { name: "This domain leads here" })).toBeVisible({
-      timeout: 3_000,
-    });
+    await expect(buyer.getByText("Leads here", { exact: true })).toBeVisible({ timeout: 3_000 });
   }).toPass({ timeout: 60_000 });
 
   // She asks something, and reads who answers.
@@ -518,7 +516,7 @@ test("somebody buys a plan for resellers, and has customers under a name of thei
     await addDomain(guest, name);
     systemCheck("dns-answers", ...theirs, name, "NS", ...studio.names.map((n) => `${n}.`));
     systemCheck("dns-lead", ...theirs, name, ...studio.names);
-    await guest.getByRole("button", { name: "All domains" }).click();
+    await openSection(guest, "Domains");
   }
   await addSite(guest, { name: "coffee", domain: site });
   await openSite(guest, "coffee", "Address");
@@ -1274,8 +1272,7 @@ async function ownName(seller: Page) {
 /** Adds a domain to the project whose section Domains is open, and waits until it is there. */
 async function addDomain(on: Page, domain: string) {
   await leadDomain(on, domain);
-  const state = on.getByRole("heading", { name: domain, exact: true }).locator("..");
-  await expect(state.getByText("Ready", { exact: true })).toBeVisible({ timeout: 4 * 60_000 });
+  await serverHas(on, domain, 4 * 60_000);
 }
 
 /** Carl asks Rosa, she asks the host, and he hears only of her. */

@@ -745,7 +745,7 @@ describe("Add a site", () => {
       expect(box).toHaveTextContent(says);
       expect(within(box).getByRole("link", { name: link })).toHaveAttribute(
         "href",
-        "/panel/projects/a1/domains",
+        "/panel/projects/a1/domains/tina.example",
       );
       await expectAccessible(container);
       unmount();

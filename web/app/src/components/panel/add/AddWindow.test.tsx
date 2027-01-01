@@ -361,7 +361,7 @@ describe("a mailbox", () => {
     expect(screen.getByText("mail.host.example, port 993, SSL/TLS")).toBeVisible();
     expect(screen.getByRole("link", { name: "let it come here" })).toHaveAttribute(
       "href",
-      "/panel/projects/p1/email",
+      "/panel/projects/p1/email/tulips.example",
     );
   });
 
@@ -514,7 +514,7 @@ describe("a domain", () => {
     fireEvent.click(screen.getByRole("link", { name: "Look through its records" }));
     await waitFor(() =>
       expect(screen.getByTestId("where")).toHaveTextContent(
-        `/panel/projects/p1/domains ${JSON.stringify({ open: "domain", which: "fair.example" })}`,
+        "/panel/projects/p1/domains/fair.example null",
       ),
     );
   });

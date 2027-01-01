@@ -16,7 +16,7 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { StepUpProvider } from "../StepUp.tsx";
 import { expectAccessible, renderWithApi } from "../test-utils.tsx";
-import { DnssecCard } from "./Dnssec.tsx";
+import { DnssecParts } from "./Dnssec.tsx";
 
 const key = {
   keyTag: 14003,
@@ -29,12 +29,13 @@ const key = {
 
 async function show(
   dnssec: MessageInitShape<typeof DnssecSchema>,
+  says: RegExp,
   { use = ZoneUse.USED, canManage = true, refuse = "" } = {},
 ) {
   const calls = { on: vi.fn(), off: vi.fn(), change: vi.fn(async () => undefined) };
   renderWithApi(
     <StepUpProvider>
-      <DnssecCard
+      <DnssecParts
         zone={create(ZoneSchema, { id: "z1", name: "example.com", use, dnssec })}
         canManage={canManage}
         onChange={calls.change}
@@ -54,16 +55,15 @@ async function show(
       });
     }),
   );
-  await screen.findByRole("heading", { name: "DNSSEC" });
+  await screen.findByText(says);
   return calls;
 }
 
 const button = (name: string) => screen.queryByRole("button", { name });
 
-describe("DnssecCard", () => {
+describe("DNSSEC", () => {
   it("signs a domain that leads here", async () => {
-    const calls = await show({ state: DnssecState.OFF });
-    expect(screen.getByText("Off")).toBeInTheDocument();
+    const calls = await show({ state: DnssecState.OFF }, /^With signatures/);
     await expectAccessible();
     fireEvent.click(screen.getByRole("button", { name: "Turn DNSSEC on" }));
     await waitFor(() => expect(calls.change).toHaveBeenCalled());
@@ -71,13 +71,13 @@ describe("DnssecCard", () => {
   });
 
   it("asks to let the domain lead here first", async () => {
-    await show({ state: DnssecState.OFF }, { use: ZoneUse.NOT_YET });
+    await show({ state: DnssecState.OFF }, /^With signatures/, { use: ZoneUse.NOT_YET });
     expect(screen.getByText("First let the domain lead here.")).toBeInTheDocument();
     expect(button("Turn DNSSEC on")).toBeNull();
   });
 
   it("shows what the registrar has to know", async () => {
-    await show({ state: DnssecState.WAITING, ...key });
+    await show({ state: DnssecState.WAITING, ...key }, /^The domain is signed/);
     expect(screen.getByLabelText("Key tag")).toHaveValue("14003");
     expect(screen.getByLabelText("Algorithm")).toHaveValue("13");
     expect(screen.getByLabelText("Digest type")).toHaveValue("2");
@@ -91,9 +91,9 @@ describe("DnssecCard", () => {
   it("begins at the registrar to turn it off", async () => {
     const calls = await show(
       { state: DnssecState.PROTECTED, ...key },
+      /^The registry knows the key/,
       { refuse: "the registry did not answer" },
     );
-    expect(screen.getByText("Protected")).toBeInTheDocument();
     expect(screen.queryByLabelText("Digest")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Turn DNSSEC off" }));
     expect(await screen.findByText(/registry did not answer/i)).toBeInTheDocument();
@@ -101,7 +101,10 @@ describe("DnssecCard", () => {
   });
 
   it("waits until it is safe, and can be kept on", async () => {
-    const calls = await show({ state: DnssecState.LEAVING, ...key, registry: [key.ds] });
+    const calls = await show(
+      { state: DnssecState.LEAVING, ...key, registry: [key.ds] },
+      /^Have the DS/,
+    );
     expect(screen.getByText("Have the DS record removed at the registrar.")).toBeInTheDocument();
     expect(screen.getByText(key.ds)).toBeInTheDocument();
     expect(button("Turn DNSSEC off")).toBeNull();
@@ -110,11 +113,14 @@ describe("DnssecCard", () => {
   });
 
   it("says when the signatures go", async () => {
-    await show({
-      state: DnssecState.LEAVING,
-      ...key,
-      safeAt: timestampFromDate(new Date("2026-12-27T10:00:00Z")),
-    });
+    await show(
+      {
+        state: DnssecState.LEAVING,
+        ...key,
+        safeAt: timestampFromDate(new Date("2026-12-27T10:00:00Z")),
+      },
+      /^The registry has forgotten/,
+    );
     expect(screen.getByText(/The registry has forgotten the key/)).toHaveTextContent("2026");
   });
 
@@ -123,7 +129,7 @@ describe("DnssecCard", () => {
     [{}, ZoneUse.USED, /says that it is signed, and here it is not/, 0],
     [{}, ZoneUse.NOT_YET, /wait for two days, before you let the domain lead here/, 0],
   ])("warns of a key that does not fit: %j, use %s", async (own, use, text, fields) => {
-    await show({ state: DnssecState.WRONG, ...own, registry: ["4711 13 2 ABAB"] }, { use });
+    await show({ state: DnssecState.WRONG, ...own, registry: ["4711 13 2 ABAB"] }, text, { use });
     expect(screen.getByText(text)).toBeInTheDocument();
     expect(screen.getByText("4711 13 2 ABAB")).toBeInTheDocument();
     expect(screen.queryAllByLabelText("Digest")).toHaveLength(fields);
@@ -131,7 +137,9 @@ describe("DnssecCard", () => {
   });
 
   it("shows readers no buttons", async () => {
-    await show({ state: DnssecState.PROTECTED, ...key }, { canManage: false });
+    await show({ state: DnssecState.PROTECTED, ...key }, /^The registry knows/, {
+      canManage: false,
+    });
     expect(button("Turn DNSSEC off")).toBeNull();
   });
 });

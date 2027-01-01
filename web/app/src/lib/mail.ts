@@ -21,7 +21,7 @@ import {
   StopReason,
 } from "@innkeeper/api";
 import type { Tone } from "@innkeeper/ui";
-import { formatDay, formatTime } from "./format.ts";
+import { formatDay, formatTime, inWords } from "./format.ts";
 import { formatBytes } from "./nodes.ts";
 
 /** How mail programs connect (ADR-0037, decision 3). */
@@ -232,6 +232,45 @@ export function nameOf(address: string): string {
   return address.slice(0, address.lastIndexOf("@"));
 }
 
+const domainPart = (address: string) => address.slice(address.lastIndexOf("@") + 1);
+
+/** Some addresses in a line, without the domain where it is that of the one they belong to: "hello and tom". */
+export function shortly(addresses: string[], of: string): string {
+  const names = addresses.map((a) => (domainPart(a) === domainPart(of) ? nameOf(a) : a));
+  return names.length < 2
+    ? (names[0] ?? "")
+    : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+}
+
+/** Who can read a mailbox, by its passwords: each is for one phone or one program. */
+export function whoReads(passwords: number): string {
+  if (passwords === 0) return "Nobody can sign in to it: it has no password.";
+  return passwords === 1
+    ? "One phone or program reads it."
+    : `${inWords(passwords)} phones and programs read it.`;
+}
+
+/** What reads it, by what somebody has called the password: "Anna's phone" is one. */
+export function whatReads(name: string): "phone" | "computer" | "other" {
+  const low = name.toLowerCase();
+  if (/phone|handy|android|pixel|galaxy|mobile|tablet|ipad/.test(low)) return "phone";
+  return /laptop|computer|macbook|\bmac\b|\bpc\b|desktop|notebook|outlook|thunderbird/.test(low)
+    ? "computer"
+    : "other";
+}
+
+/** What there is in a sentence, such as "Three mailboxes, and two addresses that lead to others." */
+export function mailInWords(boxes: number, leads: number): string {
+  const first =
+    boxes === 1 ? "One mailbox" : boxes > 0 ? `${inWords(boxes)} mailboxes` : "No mailbox";
+  if (leads === 0) return `${first}.`;
+  return `${first}, and ${
+    leads === 1
+      ? "one address that leads to others"
+      : `${inWords(leads).toLowerCase()} addresses that lead to others`
+  }.`;
+}
+
 /** Fuller ones first: those are the ones that will refuse mail. */
 export function byFullness(boxes: Mailbox[]): Mailbox[] {
   const part = (b: Mailbox) => Number(b.usedBytes) / Number(b.sizeBytes || 1n);
@@ -241,7 +280,13 @@ export function byFullness(boxes: Mailbox[]): Mailbox[] {
 }
 
 /** How strict a mailbox can be with spam. */
-export const spamLevels: { level: SpamLevel; label: string; about: string }[] = [
+export const spamLevels: {
+  level: SpamLevel;
+  label: string;
+  /** The same where there is little room. */
+  brief?: string;
+  about: string;
+}[] = [
   {
     level: SpamLevel.STRICT,
     label: "Strict",
@@ -260,6 +305,7 @@ export const spamLevels: { level: SpamLevel; label: string; about: string }[] = 
   {
     level: SpamLevel.OFF,
     label: "Let everything in",
+    brief: "Everything",
     about: "All of it goes to the inbox, spam too.",
   },
 ];

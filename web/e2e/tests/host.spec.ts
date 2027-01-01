@@ -5,7 +5,16 @@ import { appendFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import { call, counted } from "../lib/api.ts";
 import { accept, confirmed, firstAdministrator, wizard } from "../lib/newcomer.ts";
-import { addMailbox, addSite, card, leadDomain, openedProject, openSection } from "../lib/panel.ts";
+import {
+  addMailbox,
+  addSite,
+  leadDomain,
+  openedProject,
+  openMailOf,
+  openSection,
+  recordsOf,
+  serverHas,
+} from "../lib/panel.ts";
 import { addVirtualAuthenticator } from "../lib/passkey.ts";
 import { settings } from "../lib/settings.ts";
 import { canCheckSystem, systemCheck, systemCheckFor } from "../lib/system.ts";
@@ -96,20 +105,11 @@ test("a new server has a customer, with a site and mail on their domain", async 
   begun = Date.now(); // that was not part of the way
   await openSection(own, "Domains");
   await leadDomain(own, customer.domain);
-  const heading = (level: 1 | 2 | 3) =>
-    own.getByRole("heading", { name: customer.domain, exact: true, level }).locator("..");
-  await expect(
-    own
-      .getByRole("heading", { name: customer.domain, exact: true })
-      .locator("..")
-      .getByText("Ready", { exact: true }),
-  ).toBeVisible({ timeout: 4 * 60_000 });
+  await serverHas(own, customer.domain, 4 * 60_000);
   systemCheck("dns-lead", ...at, customer.domain, "here"); // what they do at the registrar
   await expect(async () => {
     await own.getByRole("button", { name: "Look again" }).click();
-    await expect(own.getByRole("heading", { name: "This domain leads here" })).toBeVisible({
-      timeout: 3_000,
-    });
+    await expect(own.getByText("Leads here", { exact: true })).toBeVisible({ timeout: 3_000 });
   }).toPass({ timeout: 60_000 });
   done("Their project, and the DNS of their domain");
 
@@ -127,7 +127,7 @@ test("a new server has a customer, with a site and mail on their domain", async 
     .getByRole("region", { name: "Needs you" })
     .getByRole("link", { name: "To its records" })
     .click();
-  const records = card(own, "Records");
+  const records = await recordsOf(own);
   await records.getByRole("button", { name: `Lead ${customer.domain} here` }).click();
   await records
     .getByRole("region", { name: "Changes" })
@@ -142,8 +142,8 @@ test("a new server has a customer, with a site and mail on their domain", async 
   await openSection(own, "Email");
   // The domain gets its mail with the first mailbox.
   const password = await addMailbox(own, "anna", { domain: customer.domain });
-  await own.getByRole("button", { name: `Open ${customer.domain}` }).click();
-  await expect(heading(2).getByText("Ready", { exact: true })).toBeVisible({ timeout: 6 * 60_000 });
+  await openMailOf(own, customer.domain);
+  await serverHas(own, customer.domain, 6 * 60_000);
   done("Their mail, with a mailbox");
   systemCheck("post-world", ...at, customer.domain);
   begun = Date.now();

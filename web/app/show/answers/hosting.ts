@@ -16,6 +16,8 @@ import {
   DatabaseService,
   DatabaseState,
   DnsRecordSchema,
+  DomainSchema,
+  FakesAdvice,
   FileService,
   FileType,
   HostingService,
@@ -28,6 +30,7 @@ import {
   MailService,
   MailState,
   MailUse,
+  MessageState,
   MonitorService,
   PageViewSpan,
   PlanService,
@@ -41,9 +44,6 @@ import {
   SiteState,
   UnpackingState,
   WordPressService,
-  ZoneService,
-  ZoneState,
-  ZoneUse,
 } from "@innkeeper/api";
 import {
   ago,
@@ -63,6 +63,7 @@ import {
 } from "../house.ts";
 import { type Made, made } from "../transport.ts";
 import { asCustomer, visitor } from "../visitor.ts";
+import { alias, domains } from "./domains.ts";
 import { owner, staff } from "./people.ts";
 
 /** Whose projects the visitor sees. */
@@ -150,6 +151,23 @@ const site = (
     picture,
     ...more,
   });
+
+/** Anna's shop has a second domain, which leads on to the first. */
+function withAlias(s: Site): Site {
+  const [main] = s.domains;
+  if (main) {
+    s.domains.push(
+      create(DomainSchema, {
+        ...main,
+        name: alias,
+        zone: alias,
+        primary: false,
+        redirectTo: main.name,
+      }),
+    );
+  }
+  return s;
+}
 
 /** How often somebody opened a page of the site with that number, in so many steps of days. */
 const viewsIn = (site: number, steps: number, days: number) =>
@@ -253,7 +271,7 @@ const sites = new Map<string, Site[]>(
     c.project,
     i === 0
       ? [
-          site(c, "shop", { color: "#B4304A", picture: SitePicture.PAGE }),
+          withAlias(site(c, "shop", { color: "#B4304A", picture: SitePicture.PAGE })),
           site(c, "journal", {
             domain: `journal.${c.id}.example`,
             color: "#2F6B4F",
@@ -332,6 +350,21 @@ export const mailboxes = ["hello", "orders", "tom"].map((name, i) => ({
   messages: [2104, 5120, 640][i] as number,
 }));
 for (const m of mailboxes) m.usedBytes *= MB;
+
+/** What is let into a mailbox, each with a password of its own. */
+const phones = (id: string) =>
+  (id === "m-hello"
+    ? [
+        ["Anna's iPhone", 420, 0],
+        ["Mac in the shop", 300, 1],
+      ]
+    : [["First password", 800, 2]]
+  ).map(([name, made, used]) => ({
+    id: `${id}-${name}`,
+    name: `${name}`,
+    createdAt: ago(Number(made) * day),
+    lastUsedOn: new Date(Date.now() - Number(used) * day).toISOString().slice(0, 10),
+  }));
 
 const window_ = (steps: number, step: number) => ({
   from: ago(steps * step),
@@ -652,7 +685,7 @@ export function hosting(): Made[] {
         mailboxes: mailboxes.map((m) => ({
           ...m,
           countedAt: ago(5 * minute),
-          passwords: [],
+          passwords: phones(m.id),
           createdAt: ago(900 * day),
         })),
         addresses: [
@@ -688,6 +721,24 @@ export function hosting(): Made[] {
         records: [
           [MailRecordPurpose.MX, "annas-tulips.example", "MX", "10 mail.nordlicht.example."],
           [
+            MailRecordPurpose.SPF,
+            "annas-tulips.example",
+            "TXT",
+            "v=spf1 a:mail.nordlicht.example include:servers.mcsv.net -all",
+          ],
+          [
+            MailRecordPurpose.DKIM,
+            "ik1._domainkey.annas-tulips.example",
+            "TXT",
+            "v=DKIM1; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8A",
+          ],
+          [
+            MailRecordPurpose.DMARC,
+            "_dmarc.annas-tulips.example",
+            "TXT",
+            "v=DMARC1; p=quarantine; rua=mailto:dmarc@nordlicht.example",
+          ],
+          [
             MailRecordPurpose.SETTINGS,
             "autoconfig.annas-tulips.example",
             "CNAME",
@@ -708,56 +759,61 @@ export function hosting(): Made[] {
           byItself: true,
         })),
       }),
-    }),
-    made(ZoneService, {
-      listZones: (r) => {
-        const c = customers.find((x) => x.project === r.projectId);
-        return {
-          zones: c ? [zone(c), ...zones.filter((z) => z.projectId === r.projectId)] : [],
-          nameServers: ["ns1.nordlicht.example", "ns2.nordlicht.example"],
-        };
-      },
-      findRecords: (r) => ({
-        domain: r.domain,
-        nameServers: ["ns1.other-host.example", "ns2.other-host.example"],
-        records: [
-          ["", "A", "198.51.100.7"],
-          ["www.", "CNAME", `${r.domain}.`],
-          ["", "MX", "10 mail.other-host.example."],
-          ["", "TXT", "v=spf1 include:other-host.example -all"],
-          ["mail.", "A", "198.51.100.7"],
-        ].map(([at, type, data]) => ({ name: `${at}${r.domain}`, type, ttl: 3600, data })),
+      getMailReports: () => ({
+        since: ago(30 * day),
+        until: ago(day),
+        reporters: ["google.com", "yahoo.com", "outlook.com"],
+        sources: [
+          {
+            address: "203.0.113.10",
+            name: "mail.nordlicht.example",
+            own: true,
+            messages: 1240n,
+            passed: 1240n,
+          },
+          { address: "198.51.100.77", name: "mail77.mcsv.net", messages: 860n, passed: 860n },
+          { address: "192.0.2.200", messages: 12n, refused: 9n },
+        ],
+        connections: 912n,
+        advice: FakesAdvice.READY,
+        record: "v=DMARC1; p=quarantine; rua=mailto:dmarc@nordlicht.example",
+        reportsHere: true,
       }),
-      createZone: (r) => {
-        const made = {
-          ...zone(customers.find((c) => c.project === r.projectId) ?? (customers[0] as never)),
-          id: `z-${r.name}`,
-          name: r.name,
-          version: 1,
-          records: r.records.length,
-          createdAt: ago(0),
-          updatedAt: ago(0),
-          use: ZoneUse.NOT_YET,
-        };
-        zones.push(made);
-        return { zone: made };
-      },
-      listAllZones: () => ({
-        zones: mine().map((c) => ({
-          id: `z-${c.id}`,
-          name: `${c.id}.example`,
-          version: 12,
-          records: 14,
-          use: ZoneUse.USED,
-          addresses: ["203.0.113.10"],
-          projectId: c.project,
-          projectName: c.project,
-          customerId: c.id,
-          customerName: c.name,
-          canChange: true,
-        })),
+      listMessages: (r) => ({
+        messages: (
+          [
+            [22, false, "marie@weber-floristik.example", "hello", MessageState.ARRIVED, ""],
+            [
+              71,
+              true,
+              "orders",
+              "ines@bikes-of-westend.example",
+              MessageState.ARRIVED,
+              "250 2.0.0 OK",
+            ],
+            [
+              190,
+              true,
+              "orders",
+              "ole@old-harbour.example",
+              MessageState.WAITING,
+              "451 4.7.1 Greylisted, please try again later",
+            ],
+          ] as const
+        )
+          .map(([at, out, from, to, state, said], i) => ({
+            id: `q${i}`,
+            at: ago(at * minute),
+            out,
+            from: from.includes("@") ? from : `${from}@annas-tulips.example`,
+            to: to.includes("@") ? to : `${to}@annas-tulips.example`,
+            state,
+            said,
+          }))
+          .filter((m) => `${m.from} ${m.to}`.includes(r.search)),
       }),
     }),
+    ...domains(),
     made(BackupService, {
       listBackups: (r) => ({
         // Whoever came today has none yet.
@@ -938,7 +994,6 @@ export function hosting(): Made[] {
 }
 
 /** What whoever looks around has added. */
-const zones: ReturnType<typeof zone>[] = [];
 const databases: {
   id: string;
   projectId: string;
@@ -949,16 +1004,3 @@ const databases: {
   state: DatabaseState;
   createdAt: ReturnType<typeof ago>;
 }[] = [];
-
-const zone = (c: CustomerOfHouse) => ({
-  id: `z-${c.id}`,
-  projectId: c.project,
-  name: `${c.id}.example`,
-  version: 12,
-  records: 14,
-  state: ZoneState.READY,
-  createdAt: ago(c.days * day),
-  updatedAt: ago(30 * day),
-  use: ZoneUse.USED,
-  lookedAt: ago(40 * minute),
-});

@@ -14,14 +14,22 @@ With the first domain, Innkeeper installs Postfix and Dovecot, gets a certificat
 
 If another mail server runs on the machine, Innkeeper changes nothing and says so.
 
+## The page
+
+**Email** begins with all mailboxes of the project, and says how full each is and who reads it. Below them are the addresses that lead to others.
+
+- **Click on a mailbox** and it opens beside the list, with all about it: its passwords, spam, who gets copies, mail from another provider, and its size. On a phone it is a page of its own. The address in the browser is that of the mailbox, so you can send it to a colleague.
+- **Read it** opens it [in the browser](#webmail).
+- Beside the list stands how the domain's mail does: whether it comes here, whether what you send is signed, and whether others could write in your name. **All about it** leads to the page of the domain, with its [records](#the-records), [who sends in its name](#who-sends-in-a-domains-name), the settings for mail programs, and what becomes of mail to addresses that nobody has. With several domains, each has its name above its mailboxes, which leads there.
+
 ## Move a domain's mail here
 
 **The mailboxes first, then the records.** Until the domain's mail comes here, nothing changes for anybody: mail goes to where it is now, also what is sent from this server.
 
-1. In the project, open **Email** and choose [**Add a mailbox**](#mailboxes). The domain gets its mail here with the first one. If it is to have only addresses that lead to others, choose **Add a domain**.
+1. In the project, open **Email** and choose [**Add a mailbox**](#mailboxes). The domain gets its mail here with the first one. If it is to have only addresses that lead to others, choose **Add a domain** below the list.
 2. **Add all mailboxes** that people use at the old provider, or [many from a list](#many-from-a-list), and the addresses that lead to others. What has neither is refused once the mail comes here.
 3. **Fetch the old mail** into each of them, [as below](#mail-from-another-server), and let it go on each hour.
-4. **Let the mail come here.**
+4. **Let the mail come here**, on the page of the domain: **All about it**.
    - If the domain's [DNS is here](domains.md), choose **Let the mail come here**. Innkeeper takes the old `MX` record away, and adds this server to your SPF record.
    - If its DNS is elsewhere, the page shows each record with a button to copy it. Enter them at that provider. If there is an SPF record already, change it to what the page shows: there can be only one.
 5. For up to an hour, and with some senders for a day, mail still arrives at the old provider. It is fetched, too. Two weeks later, the fetching ends by itself. Then end the contract there.
@@ -71,7 +79,7 @@ Each has a size, 1 GiB unless you choose another. All of a project's mail counts
 
 ### Many from a list
 
-**Add from a list** makes up to 1,000 mailboxes at once. Paste a table, or load it from a file: one mailbox on each line, with commas, semicolons or tabs between the fields. Tables that another panel or a spreadsheet saved as CSV are fine. Only the address is needed.
+**Several from a list** makes up to 1,000 mailboxes at once. Paste a table, or load it from a file: one mailbox on each line, with commas, semicolons or tabs between the fields. Tables that another panel or a spreadsheet saved as CSV are fine. Only the address is needed.
 
 ```text
 Address;Size in GB;Password;Password there
@@ -86,7 +94,7 @@ bert@example.com;;;his old password
 
 ### Mail from another server
 
-**Fetch mail**, beside a mailbox, brings all that is in a mailbox somewhere else, over IMAP: all folders, with what was read, answered and marked. Enter the server's name as it is in the mail program there, and the user name and password.
+**Bring its mail from another provider**, on a mailbox, fetches all that is in a mailbox somewhere else, over IMAP: all folders, with what was read, answered and marked. Enter the server's name as it is in the mail program there, and the user name and password.
 
 - **As long as nobody uses the mailbox here, it becomes what the old one is.** Fetch again, and it has also what was deleted or moved there meanwhile. A mailbox that [came from cPanel](moving-here.md) counts as unused, too.
 - **Once somebody uses it, new messages are added.** Nothing here is changed, deleted, or comes twice. What you deleted here does not come back.
@@ -103,9 +111,9 @@ bert@example.com;;;his old password
 
 ### Passwords
 
-**One for each phone and program.** Then a lost phone is one click, and all others go on. Innkeeper makes them, shows them once, and keeps only what they are checked against. **Passwords** adds up to ten, each with a name, and takes single ones back.
+**One for each phone and program.** Then a lost phone is one click, and all others go on. Innkeeper makes them, shows them once, and keeps only what they are checked against. A mailbox has up to ten, under **Who reads it**, each with the name of what it is for. **Let another phone or program in** makes one more, and **Take back** ends a single one.
 
-**Passwords** also says on which day each was last used, for reading mail or for sending. So you see which ones nobody needs any more before you take them back. Innkeeper keeps the day and no more: it is not there to see when somebody reads their mail.
+There also stands on which day each was last used, for reading mail or for sending. So you see which ones nobody needs any more before you take them back. Innkeeper keeps the day and no more: it is not there to see when somebody reads their mail.
 
 Whoever wants one of their own can type it, from 12 characters on. Most mailboxes are broken into with a password that was used elsewhere, too.
 
@@ -123,7 +131,7 @@ You can give the page `https://autoconfig.example.com/` to everybody with a mail
 
 **`https://webmail.example.com/`** has the mail of everybody with a mailbox at `example.com`, in any browser. They sign in with their address and a password of the mailbox. Where the domain's DNS is here, there is nothing to do. If it is elsewhere, enter the record for `webmail` that the page shows. A site of your own with this name comes first, and there is no webmail for the domain then.
 
-**Open webmail** beside a mailbox opens it without its password, such as for a colleague who is ill. It is for the people of the project who may manage it, for 8 hours, and the audit log says who did it. The staff of a host can do so only in projects that belong to no customer.
+**Read it** beside a mailbox opens it without its password, such as for a colleague who is ill. It is for the people of the project who may manage it, for 8 hours, and the audit log says who did it. The staff of a host can do so only in projects that belong to no customer.
 
 In webmail, under **Settings → Filters**:
 
@@ -142,7 +150,9 @@ For the server: webmail is [Roundcube](https://roundcube.net), and Innkeeper dow
 
 `info@example.com` can lead to one or up to 50 addresses, here or at other providers. If there is a mailbox of the same name, it keeps its mail, and the others get copies.
 
-**All other addresses** says who gets what nobody has: refuse it, or let one mailbox take it, along with much spam.
+**Add an address that leads to others** is below the list. For copies of what a mailbox gets, open the mailbox and choose **Send copies to somebody**.
+
+**All other addresses**, on the page of the domain, says who gets what nobody has: refuse it, or let one mailbox take it, along with much spam.
 
 What goes on to another provider gets a sender of this server, such as `SRS0=…@host1.example.com`. Otherwise the next one sees mail for `far.example` that comes from here, and refuses it. A report of failure still finds its way back.
 
@@ -160,11 +170,11 @@ Mailboxes at big providers are strict: if much spam comes to an address that lea
 
 Nothing is thrown away without a word.
 
-**Each mailbox has its own rules**, under **Spam** beside its name:
+**Each mailbox has its own rules.** Open it, and look under **Spam**:
 
-- **What looks like spam** says how strict it is. *Strict* puts more into Junk, and *Careful* less. With *Let everything in*, all of it goes to the inbox.
-- **Always comes in** has addresses and whole domains that never go into Junk. It counts only if the message proves that it is from there, as anybody can write a name.
-- **Never comes in** has those whose mail is refused.
+- **Everything**, **Careful**, **Normal** or **Strict** says how strict it is. *Strict* puts more into Junk, and *Careful* less. With *Everything*, all of it goes to the inbox. A click there counts at once.
+- **Always let in, and never** has two lists. **Always comes in** has addresses and whole domains that never go into Junk. It counts only if the message proves that it is from there, as anybody can write a name.
+  **Never comes in** has those whose mail is refused.
 
 **The filter learns from people.** Whoever moves spam from the inbox into Junk, or a good message out of it, teaches the server, in any mail program. It uses that once it knows 200 of each kind. What one mailbox teaches goes for all on the server, up to 50 messages a day.
 
@@ -237,9 +247,9 @@ A sending service, such as Mailgun or Amazon SES, or the server of your provider
 - Mail within the server does not go through it, and what comes in does not either.
 - The connection is encrypted, and the relay needs a certificate for its name. Otherwise nothing is sent, and `mailq` says why.
 
-## What became of a message
+## Where is a message?
 
-"I sent it yesterday, and it never came." The project's page **Email** answers that, under **What became of a message**. Enter an address or a part of one, of the sender or the recipient, and choose how many days to look back. It lists each message for each recipient:
+"I sent it yesterday, and it never came." The project's page **Email** answers that, under **Where is a message?** Enter an address or a part of one, of the sender or the recipient, and choose how many days to look back. It lists each message for each recipient:
 
 | | |
 |---|---|
@@ -289,16 +299,16 @@ A list that "does not answer" refuses whoever asks through a large public resolv
 | "the server has no host name of its own" | See [above](#before-the-first-domain-the-server) |
 | "another mail server is on this server" | Stop it, such as with `systemctl disable --now postfix exim4`, or remove the domains with mail |
 | "there is no certificate for … yet" | The server's name has to lead to the server, and port 80 has to be open. Until then, mail programs warn of the server |
-| A mail program says that the password is wrong | The user name is the whole address. Add a new password under **Passwords** |
+| A mail program says that the password is wrong | The user name is the whole address. Open the mailbox and choose **Let another phone or program in** |
 | Your mail arrives as spam | Look at the records first: all four have to be **Found**. Then test with [mail-tester.com](https://www.mail-tester.com). The address of a new server has no good name yet, which takes some weeks |
 | Mail is refused with "cannot send mail for now" | The sender was stopped, as it [behaved like a spammer](#who-behaves-like-a-spammer-is-stopped). The page **Email** says why |
 | `mail-reports@` cannot be a mailbox | It is where other providers send their [reports](#who-sends-in-a-domains-name) |
 | A mail program says "has written to … in an hour, which is the most" | It tries again by itself. More an hour is in the project's [plan](plans.md). If it adds "with all of its mailboxes", the customer is [new](customers.md#new-customers) |
 | A site's mail is refused with "may not send mail" | Its project has no domain under **Email** yet |
 | A mail program cannot connect at all, but others can | Its address may be banned after wrong passwords: look at [Guard](guard.md) |
-| Your mail does not arrive | [What became of it](#what-became-of-a-message) is on the page **Email**, and what waits is on the server's page. "Connection timed out" to many servers means that port 25 is closed |
+| Your mail does not arrive | [Where it is](#where-is-a-message) stands on the page **Email**, and what waits is on the server's page. "Connection timed out" to many servers means that port 25 is closed |
 | A good message is in Junk | Move it to the inbox, and add its sender to **Always comes in** |
 | Somebody hears that their message "looks like spam" | Add them to **Always comes in**. If that does not help, their mail proves nothing: their provider has to set up SPF or DKIM |
-| Others get "please come again" | The domain's mail does not lead here yet as Innkeeper sees it. Choose **Look again** |
+| Others get "please come again" | The domain's mail does not lead here yet as Innkeeper sees it. Choose **Look again** on the page of the domain |
 
 On the server, `journalctl -t postfix/smtpd -t postfix/smtp -t postfix/submission/smtpd` shows each message, `journalctl -u innkeeper-mail` who sent it, and `journalctl -u dovecot` who signed in.

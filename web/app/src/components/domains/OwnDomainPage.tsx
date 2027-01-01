@@ -75,11 +75,50 @@ export function OwnDomainPage({
       </div>
       {d.state === OwnDomainState.LEFT && d.leads?.projectId && (
         <p>
-          Its DNS is still in <Target of={d.leads} />. It counts as long as the new provider leaves
-          the name servers as they are.
+          Its DNS is still in <Target of={d.leads} name={d.name} />. It counts as long as the new
+          provider leaves the name servers as they are.
         </p>
       )}
-      {d.move && <Moving {...part} move={d.move} />}
+      <OwnNews {...part} />
+      {d.state === OwnDomainState.THERE && (
+        <Card title="Where it leads">
+          <Leads {...part} />
+        </Card>
+      )}
+      {hasHolder(d) && (
+        <Card title="Whose it is" description={rights}>
+          <Whose {...part} />
+        </Card>
+      )}
+      {d.state === OwnDomainState.THERE && (
+        <Card title="Moving it to another provider">
+          <Away {...part} />
+        </Card>
+      )}
+    </div>
+  );
+}
+
+/** What the holder of a domain is. */
+export const rights =
+  "The holder has the rights to it. The registry and the registrar have these details.";
+
+/** Whether its holder can be seen and changed. */
+export const hasHolder = (d: OwnDomain) =>
+  [OwnDomainState.COMING, OwnDomainState.THERE].includes(d.state) && !d.move;
+
+/** What is going on with a domain, or wants its owners: nothing for one that is as it should be. */
+export function OwnNews({
+  says = true,
+  ...p
+}: PartProps & {
+  /** Whether it says as well that all is in order. */
+  says?: boolean;
+}) {
+  const { customerId, domain: d, canManage } = p;
+  return (
+    <>
+      {d.move && <Moving {...p} move={d.move} />}
       {d.state === OwnDomainState.COMING && !d.move && (
         <Notice tone="info">
           {d.late
@@ -87,21 +126,18 @@ export function OwnDomainPage({
             : "It is being registered. That takes some minutes, and you get an email once it is there."}
         </Notice>
       )}
-      {d.proof !== HolderProof.UNSPECIFIED && <Proof {...part} />}
-      {d.state === OwnDomainState.THERE && <NextYear customerId={customerId} domain={d} />}
-      {d.state === OwnDomainState.THERE && <Leads {...part} />}
-      {[OwnDomainState.COMING, OwnDomainState.THERE].includes(d.state) && !d.move && (
-        <Whose {...part} />
+      {d.proof !== HolderProof.UNSPECIFIED && <Proof {...p} />}
+      {d.state === OwnDomainState.THERE && (
+        <NextYear customerId={customerId} domain={d} says={says} />
       )}
       {d.state === OwnDomainState.OUT && (
         <RanOut customerId={customerId} domain={d} canManage={canManage} />
       )}
-      {d.state === OwnDomainState.THERE && <Away {...part} />}
-    </div>
+    </>
   );
 }
 
-interface PartProps {
+export interface PartProps {
   customerId: string;
   data: ReadOwnDomainResponse;
   domain: OwnDomain;
@@ -169,7 +205,15 @@ function Proof({ customerId, domain: d, canManage, onChange }: PartProps) {
 const plain = "underline underline-offset-4";
 
 /** Whether it goes on for another year (ADR-0053, decisions 24 and 30). */
-function NextYear({ customerId, domain: d }: { customerId: string; domain: OwnDomain }) {
+function NextYear({
+  customerId,
+  domain: d,
+  says,
+}: {
+  customerId: string;
+  domain: OwnDomain;
+  says: boolean;
+}) {
   const until = d.endsAt ? formatDate(d.endsAt) : "the end of its year";
   const have = (
     <Link to="/panel/products" className={plain}>
@@ -201,7 +245,7 @@ function NextYear({ customerId, domain: d }: { customerId: string; domain: OwnDo
     );
   }
   if (!d.billId) {
-    return d.renewal === DomainRenewal.RENEWS ? (
+    return says && d.renewal === DomainRenewal.RENEWS ? (
       <p className="text-sm text-fg-muted">
         It renews by itself each year. You can end that under {have}.
       </p>
@@ -304,7 +348,7 @@ function RanOut({
 }
 
 /** Where it leads (ADR-0053, decision 21). */
-function Leads(p: PartProps) {
+export function Leads(p: PartProps) {
   const { customerId, domain: d, canManage, onChange } = p;
   const client = createClient(OwnDomainService, useTransport());
   const { busy, error, run } = useAction(onChange);
@@ -317,66 +361,64 @@ function Leads(p: PartProps) {
       nameServers: d.leads?.nameServers ?? [],
     });
   return (
-    <Card title="Where it leads">
-      <div className="flex flex-col items-start gap-4">
-        {d.nowhere ? (
-          <Notice tone="warning">
-            It leads to {d.leads && targetText(d.leads)}, which has no DNS for it any more. Nobody
-            finds it. Choose where it is to lead.
-          </Notice>
-        ) : (
-          d.leads && (
-            <p className="break-words">
-              To <Target of={d.leads} />
-              {d.leads.projectId ? ". Its records are there, under Domains." : "."}
-            </p>
-          )
-        )}
-        {d.key === DomainKey.REFUSED && d.leads?.projectId && (
-          <p className="text-sm text-fg-muted">
-            Its DNS is not signed, as the registrar does not take the key for that. It works all the
-            same.
+    <div className="flex flex-col items-start gap-4">
+      {d.nowhere ? (
+        <Notice tone="warning">
+          It leads to {d.leads && targetText(d.leads)}, which has no DNS for it any more. Nobody
+          finds it. Choose where it is to lead.
+        </Notice>
+      ) : (
+        d.leads && (
+          <p className="break-words">
+            To <Target of={d.leads} name={d.name} />
+            {d.leads.projectId ? ". Its records are there, under Domains." : "."}
           </p>
-        )}
-        {d.to && (
-          <Notice
-            tone={d.late ? "warning" : "info"}
-            title={sentence(`it is to lead to ${targetText(d.to)}`)}
-          >
-            <div className="flex flex-col items-start gap-3">
-              <p>
-                {d.late
-                  ? "This takes longer than usual. We know of it, and see to it."
-                  : d.toBy
-                    ? `Its DNS is signed, and everybody has to forget that first. It is done about ${formatTime(d.toBy)}. Until then, all stays as it is.`
-                    : "This takes some minutes. It can take up to two days until everybody in the world has it."}
-              </p>
-              {canManage && !d.nowhere && (
-                <Button busy={busy === "back"} onClick={() => void run("back", back)}>
-                  Leave it where it is
-                </Button>
-              )}
-            </div>
-          </Notice>
-        )}
-        {error && <Notice tone="danger">{error}</Notice>}
-        {canManage && !open && !d.to && (
-          <Button onClick={() => setOpen(true)}>Have it lead elsewhere…</Button>
-        )}
-        {open && !d.to && <LeadForm {...p} onClose={() => setOpen(false)} />}
-      </div>
-    </Card>
+        )
+      )}
+      {d.key === DomainKey.REFUSED && d.leads?.projectId && (
+        <p className="text-sm text-fg-muted">
+          Its DNS is not signed, as the registrar does not take the key for that. It works all the
+          same.
+        </p>
+      )}
+      {d.to && (
+        <Notice
+          tone={d.late ? "warning" : "info"}
+          title={sentence(`it is to lead to ${targetText(d.to)}`)}
+        >
+          <div className="flex flex-col items-start gap-3">
+            <p>
+              {d.late
+                ? "This takes longer than usual. We know of it, and see to it."
+                : d.toBy
+                  ? `Its DNS is signed, and everybody has to forget that first. It is done about ${formatTime(d.toBy)}. Until then, all stays as it is.`
+                  : "This takes some minutes. It can take up to two days until everybody in the world has it."}
+            </p>
+            {canManage && !d.nowhere && (
+              <Button busy={busy === "back"} onClick={() => void run("back", back)}>
+                Leave it where it is
+              </Button>
+            )}
+          </div>
+        </Notice>
+      )}
+      {error && <Notice tone="danger">{error}</Notice>}
+      {canManage && !open && !d.to && (
+        <Button onClick={() => setOpen(true)}>Have it lead elsewhere…</Button>
+      )}
+      {open && !d.to && <LeadForm {...p} onClose={() => setOpen(false)} />}
+    </div>
   );
 }
 
-function Target({ of: t }: { of: NonNullable<OwnDomain["leads"]> }) {
+function Target({ of: t, name }: { of: NonNullable<OwnDomain["leads"]>; name: string }) {
   if (!t.projectId) return <strong className="font-medium">{t.nameServers.join(", ")}</strong>;
   return (
     <>
       the project{" "}
       <Link
         to="/panel/projects/$projectId/{-$section}/{-$item}/{-$part}"
-        params={{ projectId: t.projectId, section: "domains" }}
+        params={{ projectId: t.projectId, section: "domains", item: name }}
         className="font-medium underline underline-offset-4"
       >
         {t.projectName}
@@ -511,7 +553,7 @@ function Buttons({
 const countries = countriesIn("en");
 
 /** Whose it is. */
-function Whose(p: PartProps) {
+export function Whose(p: PartProps) {
   const { data, domain: d, canManage } = p;
   const [open, setOpen] = useState(false);
   const h = data.holder;
@@ -527,24 +569,19 @@ function Whose(p: PartProps) {
     h?.phone,
   ].filter(Boolean);
   return (
-    <Card
-      title="Whose it is"
-      description="The holder has the rights to it. The registry and the registrar have these details."
-    >
-      <div className="flex flex-col items-start gap-4">
-        {!open && (
-          <address className="text-sm break-words not-italic">
-            {lines.map((line) => (
-              <span key={line} className="block">
-                {line}
-              </span>
-            ))}
-          </address>
-        )}
-        {canManage && !open && <Button onClick={() => setOpen(true)}>Change the holder…</Button>}
-        {open && <HolderForm key={d.id} {...p} onClose={() => setOpen(false)} />}
-      </div>
-    </Card>
+    <div className="flex flex-col items-start gap-4">
+      {!open && (
+        <address className="text-sm break-words not-italic">
+          {lines.map((line) => (
+            <span key={line} className="block">
+              {line}
+            </span>
+          ))}
+        </address>
+      )}
+      {canManage && !open && <Button onClick={() => setOpen(true)}>Change the holder…</Button>}
+      {open && <HolderForm key={d.id} {...p} onClose={() => setOpen(false)} />}
+    </div>
   );
 }
 
@@ -643,93 +680,91 @@ function HolderForm({
 const hasRule = (name: string) => name.slice(name.lastIndexOf(".") + 1).length > 2;
 
 /** Its lock, and how it moves to another provider (ADR-0053, decision 29). */
-function Away({ customerId, domain: d, canManage, onChange }: PartProps) {
+export function Away({ customerId, domain: d, canManage, onChange }: PartProps) {
   const client = createClient(OwnDomainService, useTransport());
   const { busy, error, run } = useAction(onChange);
   const [asked, setAsked] = useState(false);
   const [code, setCode] = useState("");
   const lock = (locked: boolean) => () => client.lockOwnDomain({ customerId, id: d.id, locked });
   return (
-    <Card title="Moving it to another provider">
-      <div className="flex flex-col items-start gap-4">
+    <div className="flex flex-col items-start gap-4">
+      <p>
+        {d.locked
+          ? "It is locked: nobody can move it away."
+          : d.lockable
+            ? "It is not locked: whoever has its code can move it away."
+            : "Its registry has no lock: whoever has its code can move it away."}
+      </p>
+      {d.codeReadAt && !code && (
         <p>
-          {d.locked
-            ? "It is locked: nobody can move it away."
-            : d.lockable
-              ? "It is not locked: whoever has its code can move it away."
-              : "Its registry has no lock: whoever has its code can move it away."}
+          Somebody got its code on {formatTime(d.codeReadAt)}. Once it has moved, its contract here
+          ends by itself.
         </p>
-        {d.codeReadAt && !code && (
+      )}
+      {d.staysUntil && (
+        <p className="text-sm text-fg-muted">
+          It is new. Until {formatDate(d.staysUntil)}, a move can be refused.
+        </p>
+      )}
+      {error && <Notice tone="danger">{error}</Notice>}
+      {code && (
+        <div className="flex w-full flex-col gap-3" role="status">
+          <CopyField label="Code" value={code} caption={`The code of ${d.name}`} />
+          <p className="text-sm">
+            Enter it with your new provider, and nowhere else: whoever has it can take the domain.
+            We do not keep it.{" "}
+            {d.leads?.projectId &&
+              "If your site or your mail is to stay here, have them leave the name servers as they are."}
+          </p>
+        </div>
+      )}
+      {canManage && asked && (
+        <div className="flex flex-col items-start gap-3">
           <p>
-            Somebody got its code on {formatTime(d.codeReadAt)}. Once it has moved, its contract
-            here ends by itself.
+            {d.locked && "Its lock goes, and "}
+            {d.locked ? "all" : "All"} owners get an email. It costs nothing, and the rest of its
+            year moves along.
+            {hasRule(d.name) &&
+              " If you want to change its holder, do that once it has moved: a change just before can keep it here for 60 days."}
           </p>
-        )}
-        {d.staysUntil && (
-          <p className="text-sm text-fg-muted">
-            It is new. Until {formatDate(d.staysUntil)}, a move can be refused.
-          </p>
-        )}
-        {error && <Notice tone="danger">{error}</Notice>}
-        {code && (
-          <div className="flex w-full flex-col gap-3" role="status">
-            <CopyField label="Code" value={code} caption={`The code of ${d.name}`} />
-            <p className="text-sm">
-              Enter it with your new provider, and nowhere else: whoever has it can take the domain.
-              We do not keep it.{" "}
-              {d.leads?.projectId &&
-                "If your site or your mail is to stay here, have them leave the name servers as they are."}
-            </p>
-          </div>
-        )}
-        {canManage && asked && (
-          <div className="flex flex-col items-start gap-3">
-            <p>
-              {d.locked && "Its lock goes, and "}
-              {d.locked ? "all" : "All"} owners get an email. It costs nothing, and the rest of its
-              year moves along.
-              {hasRule(d.name) &&
-                " If you want to change its holder, do that once it has moved: a change just before can keep it here for 60 days."}
-            </p>
-            <div className="flex flex-wrap gap-3">
-              <Button
-                variant="primary"
-                busy={busy === "code"}
-                onClick={async () => {
-                  const read = async () =>
-                    setCode((await client.readMovingCode({ customerId, id: d.id })).code);
-                  if (await run("code", read)) setAsked(false);
-                }}
-              >
-                Show me the code
-              </Button>
-              <Button disabled={busy !== ""} onClick={() => setAsked(false)}>
-                Cancel
-              </Button>
-            </div>
-          </div>
-        )}
-        {canManage && !asked && (
           <div className="flex flex-wrap gap-3">
-            {!code && <Button onClick={() => setAsked(true)}>Get the code…</Button>}
-            {!d.locked && d.lockable && (
-              <Button
-                busy={busy === "lock"}
-                onClick={async () => {
-                  if (await run("lock", lock(true))) setCode("");
-                }}
-              >
-                Lock it
-              </Button>
-            )}
-            {d.locked && (
-              <Button busy={busy === "unlock"} onClick={() => void run("unlock", lock(false))}>
-                Unlock it
-              </Button>
-            )}
+            <Button
+              variant="primary"
+              busy={busy === "code"}
+              onClick={async () => {
+                const read = async () =>
+                  setCode((await client.readMovingCode({ customerId, id: d.id })).code);
+                if (await run("code", read)) setAsked(false);
+              }}
+            >
+              Show me the code
+            </Button>
+            <Button disabled={busy !== ""} onClick={() => setAsked(false)}>
+              Cancel
+            </Button>
           </div>
-        )}
-      </div>
-    </Card>
+        </div>
+      )}
+      {canManage && !asked && (
+        <div className="flex flex-wrap gap-3">
+          {!code && <Button onClick={() => setAsked(true)}>Get the code…</Button>}
+          {!d.locked && d.lockable && (
+            <Button
+              busy={busy === "lock"}
+              onClick={async () => {
+                if (await run("lock", lock(true))) setCode("");
+              }}
+            >
+              Lock it
+            </Button>
+          )}
+          {d.locked && (
+            <Button busy={busy === "unlock"} onClick={() => void run("unlock", lock(false))}>
+              Unlock it
+            </Button>
+          )}
+        </div>
+      )}
+    </div>
   );
 }

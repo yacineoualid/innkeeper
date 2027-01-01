@@ -123,9 +123,8 @@ function mailboxEntries(
   webmail: (mailboxId: string) => void,
 ): Entry[] {
   const box = mail.mailboxes.find((m) => m.id === into.id);
-  const to = `/panel/projects/${into.projectId}/email`;
-  const [name = "", domain = ""] = into.name.split("@");
-  const one = { open: "mail", which: into.name } as const;
+  // It opens at the side, with its passwords, what a phone asks for, and who else gets its mail.
+  const to = `/panel/projects/${into.projectId}/email/${into.name}`;
   return [
     {
       id: "phone",
@@ -134,13 +133,6 @@ function mailboxEntries(
       icon: Smartphone,
       words: "iphone android outlook thunderbird imap smtp settings",
       to,
-      asked: {
-        ...one,
-        which: domain,
-        show: mail.mayOpen
-          ? "Webmail, and settings for mail programs"
-          : "Settings for mail programs",
-      },
     },
     ...(canManage
       ? [
@@ -152,7 +144,6 @@ function mailboxEntries(
             hint: "one for each device",
             words: "lost forgotten change reset",
             to,
-            asked: { ...one, part: "passwords", show: into.name },
           } satisfies Entry,
         ]
       : []),
@@ -178,7 +169,6 @@ function mailboxEntries(
             icon: ArrowLeftRight,
             words: "forward copy redirect",
             to,
-            asked: { ...one, which: domain, part: "address", fill: name, show: "New address" },
           } satisfies Entry,
         ]
       : []),
@@ -190,7 +180,6 @@ function mailboxEntries(
       hint: box && `${formatBytes(box.usedBytes)} of ${formatBytes(box.sizeBytes)}`,
       words: "size spam fetch",
       to,
-      asked: { ...one, show: into.name },
     },
   ];
 }
