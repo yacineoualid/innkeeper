@@ -27,6 +27,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/hosting/suspend"
 	"github.com/yacineoualid/innkeeper/internal/identity"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
+	"github.com/yacineoualid/innkeeper/internal/mailer"
 	"github.com/yacineoualid/innkeeper/internal/plans"
 	"github.com/yacineoualid/innkeeper/internal/setup"
 	"github.com/yacineoualid/innkeeper/internal/store"
@@ -56,7 +57,7 @@ type Config struct {
 	// Emails reports whether there is a relay for emails, and Send sends one,
 	// as notices.Service does.
 	Emails func(ctx context.Context, q *db.Queries) (bool, error)
-	Send   func(ctx context.Context, brand uuid.UUID, to, subject, text string) error
+	Send   func(ctx context.Context, brand uuid.UUID, m mailer.Email) error
 	// Added caps how many customers a reseller adds, each of which sends an email to somebody. nil
 	// is 50 at once, and then two an hour.
 	Added *auth.Limiter

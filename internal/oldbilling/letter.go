@@ -374,7 +374,7 @@ func (s *Service) writeTo(ctx context.Context, row db.OldClient) error {
 	}
 	subject, text := l.Letter()
 	for _, to := range l.to {
-		if err := s.cfg.Send(ctx, l.org.BrandID, to, subject, text); err != nil {
+		if err := s.cfg.Send(ctx, l.org.BrandID, mailer.Email{To: to, Subject: subject, Text: text, Language: l.Language, Button: mailer.Button{Label: l.ToIt(), URL: l.Link}}); err != nil {
 			return err
 		}
 	}

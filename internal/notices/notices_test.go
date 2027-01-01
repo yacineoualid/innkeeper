@@ -143,7 +143,7 @@ func TestFromTheHost(t *testing.T) {
 		}
 	}
 	if err := errors.Join(
-		h.svc.SendTo(bg, brands.First, "new@example.org", "An invitation", "Words.\n"),
+		h.svc.Deliver(bg, brands.First, mailer.Email{To: "new@example.org", Subject: "An invitation", Text: "Words.\n"}),
 		h.svc.Deliver(bg, brands.First, mailer.Email{To: "new@example.org", From: "Somebody", ReplyTo: "somebody@example.org", Subject: "Who says who it is from", Text: "Words.\n"}),
 		h.svc.SendTest(bg, "olive@example.org"),
 	); err != nil {
@@ -151,7 +151,7 @@ func TestFromTheHost(t *testing.T) {
 	}
 	// Without a host whom people know, it is Innkeeper.
 	host = suspend.Host{}
-	if err := h.svc.SendTo(bg, brands.First, "new@example.org", "Another invitation", "Words.\n"); err != nil {
+	if err := h.svc.Deliver(bg, brands.First, mailer.Email{To: "new@example.org", Subject: "Another invitation", Text: "Words.\n"}); err != nil {
 		t.Fatal(err)
 	}
 	var got []string
@@ -169,6 +169,13 @@ func TestFromTheHost(t *testing.T) {
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("emails\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	// Each has a second form, in which who writes is at the top.
+	for i, m := range h.relay.Emails() {
+		name := []string{"Ada Hosting", "Ada Hosting", "Innkeeper", "Ada Hosting", "Somebody", "Innkeeper", "Innkeeper"}[i]
+		if !strings.Contains(m.HTML, ">"+name+"</td>") || m.Text == "" {
+			t.Errorf("email %d looks like\n%s", i, m.HTML)
+		}
 	}
 	if slices.Contains(asked[:3], uuid.Nil) || !slices.Contains(asked, uuid.Nil) {
 		t.Errorf("asked who hosts %v", asked)
@@ -215,12 +222,20 @@ func TestOfABrand(t *testing.T) {
 	}
 	all, err := h.svc.cfg.Brands.All(bg, h.st.Queries())
 	if err := errors.Join(err,
-		h.svc.SendTo(bg, blue, "new@example.org", "An invitation", text),
+		h.svc.Deliver(bg, blue, mailer.Email{To: "new@example.org", Subject: "An invitation", Text: text}),
 		h.svc.Deliver(bg, blue, mailer.Email{To: "new@example.org", From: "Ada Hosting", ReplyTo: "tickets@blue.example", Subject: "Forgotten", Text: text}),
-		h.svc.SendTo(bg, brands.First, "new@example.org", "Another invitation", text),
+		h.svc.Deliver(bg, brands.First, mailer.Email{To: "new@example.org", Subject: "Another invitation", Text: text}),
 		h.svc.SendTestOf(bg, brands.Pick(all, blue), "olive@example.org"),
 	); err != nil {
 		t.Fatal(err)
+	}
+	// What an email asks for is a button there, also if nobody said so, and leads to the same address.
+	for i, want := range []string{
+		`href="https://panel.blue.example/panel/news" style="display:inline-block`, `href="https://panel.example.com/panel/news" style="display:inline-block`,
+	} {
+		if m := h.relay.Emails()[i]; !strings.Contains(m.HTML, want) || !strings.Contains(m.HTML, ">Open it</a>") {
+			t.Errorf("email %d looks like\n%s", i, m.HTML)
+		}
 	}
 	var got []string
 	for _, m := range h.relay.Emails() {

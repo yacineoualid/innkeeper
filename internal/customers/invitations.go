@@ -50,8 +50,7 @@ func (s *Service) email(ctx context.Context, e jobs.Event) error {
 	if err := q.RenewInvitationToken(ctx, db.RenewInvitationTokenParams{ID: id, TokenHash: hash}); err != nil {
 		return err
 	}
-	subject, text := letter(inv, url)
-	err = s.cfg.Send(ctx, inv.BrandID, inv.Email, subject, text)
+	err = s.cfg.Send(ctx, inv.BrandID, letter(inv, url))
 	params := db.SetInvitationEmailedParams{ID: id}
 	var why *mailer.Error
 	switch {
@@ -68,27 +67,33 @@ func (s *Service) email(ctx context.Context, e jobs.Event) error {
 }
 
 // ordered is the email for whoever ordered in the shop, by language: the subject has the host,
-// and the text the order, the host, the last moment and the link.
-var ordered = map[string][2]string{
+// and the text the order, the host, the last moment and the link. The last one is the button.
+var ordered = map[string][3]string{
 	"en": {
 		"Your panel at %s", "With your order %[1]s at %[2]s comes a panel. There you find your site, your bills, and how to end what you have.\n\nOpen this link to get in. It works once, until %[3]s:\n\n%[4]s\n\nIf you have made your account on the page of your order already, the link shows us that this address is yours. It lets you back in if you lose your passkeys.\n\n" +
 			"Whoever has the link can use it: do not pass it on. If you ordered nothing, somebody mistyped their address. Then ignore this email, please.\n",
+		"Open my panel",
 	},
 	"de": {
 		"Ihr Kundenbereich bei %s", "Zu Ihrer Bestellung %[1]s bei %[2]s gehört ein Kundenbereich. Dort finden Sie Ihre Website, Ihre Rechnungen und die Kündigung.\n\nMit diesem Link kommen Sie hinein. Er funktioniert einmal, bis %[3]s:\n\n%[4]s\n\nFalls Sie Ihren Zugang schon auf der Seite Ihrer Bestellung eingerichtet haben, zeigt uns der Link, dass diese Adresse Ihnen gehört. Mit ihr kommen Sie wieder hinein, falls Sie Ihre Passkeys verlieren.\n\n" +
 			"Wer den Link hat, kann ihn benutzen: Geben Sie ihn nicht weiter. Falls Sie nichts bestellt haben, hat sich jemand bei der Adresse vertippt. Dann beachten Sie diese E-Mail bitte nicht.\n",
+		"Kundenbereich öffnen",
 	},
 }
 
 // letter is the email with an invitation.
-func letter(inv db.InvitationToEmailRow, link string) (subject, text string) {
+func letter(inv db.InvitationToEmailRow, link string) mailer.Email {
+	m := mailer.Email{To: inv.Email, Language: "en", Button: mailer.Button{Label: "Come in", URL: link}}
 	if inv.OrderNumber != "" {
 		w, ok := ordered[inv.OrderLanguage]
 		if !ok {
 			w = ordered["en"]
+		} else {
+			m.Language = inv.OrderLanguage
 		}
 		until := inv.ExpiresAt.UTC().Format("2006-01-02, 15:04 UTC")
-		return fmt.Sprintf(w[0], inv.Host), fmt.Sprintf(w[1], inv.OrderNumber, inv.Host, until, link)
+		m.Subject, m.Text, m.Button.Label = fmt.Sprintf(w[0], inv.Host), fmt.Sprintf(w[1], inv.OrderNumber, inv.Host, until, link), w[2]
+		return m
 	}
 	to, role := inv.OrganizationName, ""
 	roles := auth.CustomerRoles()
@@ -107,5 +112,6 @@ func letter(inv db.InvitationToEmailRow, link string) (subject, text string) {
 	fmt.Fprintf(&b, "%s invites you to %s, as %s.\n\n", identity.PlainName(inv.InviterName), to, strings.ToLower(role))
 	fmt.Fprintf(&b, "Open this link to accept. It works once, until %s:\n\n%s\n\n", inv.ExpiresAt.UTC().Format("2 January 2006, 15:04 UTC"), link)
 	b.WriteString("Whoever has the link can use it: do not pass it on. If you do not know what this is about, ignore this email, and nothing happens.\n")
-	return "You are invited to " + to, b.String()
+	m.Subject, m.Text = "You are invited to "+to, b.String()
+	return m
 }

@@ -17,6 +17,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
+	"github.com/yacineoualid/innkeeper/internal/mailer"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -211,6 +212,8 @@ type addressLetters struct {
 	subject, link, taken string
 	// changed goes to the old address, with the panel and the new one.
 	changedSubject, changed string
+	// mine is the button that says so.
+	mine string
 }
 
 // addressWords are the emails, by language.
@@ -222,6 +225,7 @@ var addressWords = map[string]addressLetters{
 			"After that, this address lets you back in if you lose your passkeys.\n\nIf it was not you, ignore this email: nothing happens.\n",
 		taken: "Somebody with an account at %[1]s says that this is their address. But another account there has it already, and an address can have only one.\n\n" +
 			"If it was you, sign in with that other account, or use another address. If you have lost its passkeys, this lets you back in:\n\n%[1]s/recover\n\nIf it was not you, ignore this email: nothing happens.\n",
+		mine:           "This is my address",
 		changedSubject: "Your account has another email address",
 		changed: "Your account at %[1]s now has another email address: %[2]s. Nothing more is sent to this one, and it no longer lets you back in.\n\n" +
 			"If it was not you, somebody else is in your account. Sign in at once, change the address back under Your account, and remove the passkeys that are not yours. If you cannot, write to your host.\n",
@@ -233,6 +237,7 @@ var addressWords = map[string]addressLetters{
 			"Danach kommen Sie mit dieser Adresse wieder hinein, falls Sie Ihre Passkeys verlieren.\n\nWenn Sie es nicht waren, beachten Sie diese E-Mail nicht: Es passiert nichts.\n",
 		taken: "Jemand mit einem Zugang zu %[1]s gibt diese Adresse als die eigene an. Sie gehört dort aber schon zu einem anderen Zugang, und jede Adresse kann nur zu einem gehören.\n\n" +
 			"Wenn Sie das waren, melden Sie sich mit dem anderen Zugang an, oder nehmen Sie eine andere Adresse. Falls Sie dessen Passkeys verloren haben, kommen Sie hier wieder hinein:\n\n%[1]s/recover\n\nWenn Sie es nicht waren, beachten Sie diese E-Mail nicht: Es passiert nichts.\n",
+		mine:           "Das ist meine Adresse",
 		changedSubject: "Ihr Zugang hat eine andere E-Mail-Adresse",
 		changed: "Ihr Zugang zu %[1]s hat jetzt eine andere E-Mail-Adresse: %[2]s. An diese hier schreiben wir nicht mehr, und mit ihr kommen Sie nicht mehr hinein.\n\n" +
 			"Wenn Sie das nicht waren, ist jemand anderes in Ihrem Zugang. Melden Sie sich sofort an, ändern Sie die Adresse unter Your account zurück, und entfernen Sie die Passkeys, die nicht Ihre sind. Wenn das nicht geht, schreiben Sie Ihrem Anbieter.\n",
@@ -261,7 +266,7 @@ func (b *BackIn) addressEmail(ctx context.Context, e jobs.Event, id uuid.UUID) e
 		if err != nil {
 			return err
 		}
-		return b.mail.Send(ctx, at.ID, e.Data[AddressBefore], w.changedSubject, fmt.Sprintf(w.changed, at.URL, u.Email))
+		return b.mail.Send(ctx, at.ID, mailer.Email{To: e.Data[AddressBefore], Subject: w.changedSubject, Text: fmt.Sprintf(w.changed, at.URL, u.Email), Language: w.language})
 	}
 	r, err := q.GetAddressRequest(ctx, id)
 	if store.IsNotFound(err) || err == nil && b.now().Sub(r.CreatedAt) >= recoveryLate {
@@ -280,13 +285,16 @@ func (b *BackIn) addressEmail(ctx context.Context, e jobs.Event, id uuid.UUID) e
 	}
 	url := at.URL
 	if r.Taken {
-		return b.mail.Send(ctx, at.ID, r.Email, w.subject, fmt.Sprintf(w.taken, url))
+		return b.mail.Send(ctx, at.ID, mailer.Email{To: r.Email, Subject: w.subject, Text: fmt.Sprintf(w.taken, url), Language: w.language})
 	}
 	token, hash := NewToken()
 	if err := q.SetAddressToken(ctx, db.SetAddressTokenParams{ID: id, TokenHash: hash}); err != nil {
 		return err
 	}
-	return b.mail.Send(ctx, at.ID, r.Email, w.subject, fmt.Sprintf(w.link, url, r.CreatedAt.Add(AddressLinkTTL).UTC().Format("2006-01-02, 15:04 UTC"), url+"/confirm?language="+w.language+"#token="+token))
+	link := url + "/confirm?language=" + w.language + "#token=" + token
+	return b.mail.Send(ctx, at.ID, mailer.Email{
+		To: r.Email, Subject: w.subject, Text: fmt.Sprintf(w.link, url, r.CreatedAt.Add(AddressLinkTTL).UTC().Format("2006-01-02, 15:04 UTC"), link), Language: w.language, Button: mailer.Button{Label: w.mine, URL: link},
+	})
 }
 
 // wordsFor are the words for somebody: in the language of their bills, if they get any.

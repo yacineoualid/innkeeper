@@ -273,16 +273,17 @@ func (s *Service) DeleteAccount(ctx context.Context, req *identityv1.DeleteAccou
 // Subscribers returns the job that writes to whoever deleted their account.
 func (s *Service) Subscribers() []jobs.Subscriber {
 	return []jobs.Subscriber{{Name: "leaving", Types: []string{eventDeleted}, Handle: func(ctx context.Context, e jobs.Event) error {
-		w, ok := gone[e.Data[dataLanguage]]
+		language := e.Data[dataLanguage]
+		w, ok := gone[language]
 		if !ok {
-			w = gone["en"]
+			language, w = "en", gone["en"]
 		}
 		// Their account is gone, and one from before an update says nothing: then it was the first.
 		brand, err := uuid.Parse(e.Data[dataBrand])
 		if err != nil {
 			brand = brands.First
 		}
-		return s.cfg.Send(ctx, brand, mailer.Email{To: e.Data[dataEmail], Subject: w[0], Text: strings.ReplaceAll(w[1], "{panel}", s.cfg.PublicURL)})
+		return s.cfg.Send(ctx, brand, mailer.Email{To: e.Data[dataEmail], Subject: w[0], Text: strings.ReplaceAll(w[1], "{panel}", s.cfg.PublicURL), Language: language})
 	}}}
 }
 

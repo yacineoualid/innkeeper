@@ -75,7 +75,7 @@ func (s *Service) letter(ctx context.Context, e jobs.Event) error {
 		return err
 	}
 	host, w := cmp.Or(seller.TradeName, seller.LegalName), wordsIn(o.Language).mail
-	m := mailer.Email{To: to, From: host, ReplyTo: seller.Email}
+	m := mailer.Email{To: to, From: host, ReplyTo: seller.Email, Language: o.Language, Button: mailer.Button{Label: w.toOrder, URL: s.pageOf(o)}}
 	switch e.Type {
 	case eventAccepted:
 		m.Subject = fmt.Sprintf(w.subject, o.Number, host)
@@ -98,11 +98,16 @@ func (s *Service) letter(ctx context.Context, e jobs.Event) error {
 		m.Subject, m.Text = fmt.Sprintf(w.paidSubject, o.Number), paragraphs(w.paid, fmt.Sprintf(w.look, s.pageOf(o)))
 	case eventReady:
 		m.Subject = w.readySubject
+		m.Button = mailer.Button{Label: w.toSite}
 		if o.Begins == beginsBrings {
-			m.Subject = w.bringSubject
+			m.Subject, m.Button.Label = w.bringSubject, w.toBring
 		}
 		if m.Text, err = s.readyText(ctx, q, o, w); err != nil || m.Text == "" {
 			return err
+		}
+		// Where it is, or where one brings it: that stands first.
+		if found := mailer.Addresses(m.Text); len(found) > 0 {
+			m.Button.URL = found[0]
 		}
 	case eventLapsed:
 		m.Subject, m.Text = fmt.Sprintf(w.lapsedSubject, o.Number), paragraphs(fmt.Sprintf(w.lapsed, o.Number, paper.Day(o.Language, o.CreatedAt)))

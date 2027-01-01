@@ -595,10 +595,10 @@ func newServices(ctx context.Context, o options, st *store.Store, book *brands.B
 			return noticeSvc.SendToStaff(ctx, tx, q, user, notices.Servers, subject, text)
 		},
 	}, log)
-	backInSvc := identity.NewBackIn(st, book, identity.Mail{Events: runner, Emails: noticeSvc.Emails, Send: noticeSvc.SendTo}, nil, log)
+	backInSvc := identity.NewBackIn(st, book, identity.Mail{Events: runner, Emails: noticeSvc.Emails, Send: noticeSvc.Deliver}, nil, log)
 	customerSvc := customers.New(st, customers.Config{
 		Events: runner, Access: accessSvc, InvitationURL: identity.InvitationURL(book), Face: book.FaceFor,
-		Emails: noticeSvc.Emails, Send: noticeSvc.SendTo, SendBackIn: backInSvc.Ask, RemoveKeys: hostingSvc.RemoveKeys, ProjectChanged: hostingSvc.ProjectChanged,
+		Emails: noticeSvc.Emails, Send: noticeSvc.Deliver, SendBackIn: backInSvc.Ask, RemoveKeys: hostingSvc.RemoveKeys, ProjectChanged: hostingSvc.ProjectChanged,
 	}, log)
 	brandSvc := brands.New(book, brands.Config{Goes: sellers.Goes, Events: runner, Domains: hostingSvc, Emails: noticeSvc.Emails, SendBackIn: backInSvc.Ask, Keyring: keyring, SendTest: noticeSvc.SendTestOf})
 	setupSvc := setup.New(st, keyring, setup.Config{PublicURL: o.publicURL, Events: runner, TryBackups: backupSvc.TryPlace, SendTestEmail: noticeSvc.SendTest, TryWatchdog: monitor.CallWatchdog}, log)
@@ -789,7 +789,7 @@ func newServices(ctx context.Context, o options, st *store.Store, book *brands.B
 		elsewhere: elsewhere.New(st, elsewhere.Config{Brands: book, Hosting: hostingSvc, Move: customerSvc.Move}, log),
 		oldBilling: oldbilling.New(st, oldbilling.Config{
 			Dir: filepath.Join(stateDir(o), "arrivals"), Keyring: keyring, Sales: salesSvc, Billing: billingSvc, Move: customerSvc.Move, Suspend: hostingSvc.Suspend, Domains: domainSvc,
-			Brands: book, Emails: noticeSvc.Emails, Send: noticeSvc.SendTo, InvitationURL: identity.InvitationURL(book),
+			Brands: book, Emails: noticeSvc.Emails, Send: noticeSvc.Deliver, InvitationURL: identity.InvitationURL(book),
 		}, log),
 		hooks: hooks.New(st, hooks.Config{PublicURL: o.publicURL, Keyring: keyring, Tell: noticeSvc.TellOwners}, log),
 		jobs:  runner, nodes: nodeSvc, hosting: hostingSvc, backups: backupSvc, moves: moveSvc, setup: setupSvc, monitor: monitorSvc, firewall: firewallSvc, guard: guardSvc, quota: quotaSvc, updates: updateSvc,

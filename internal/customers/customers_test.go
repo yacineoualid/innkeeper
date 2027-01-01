@@ -64,8 +64,8 @@ func newHarness(t *testing.T) *harness {
 		Now: func() time.Time { return h.now }, Events: h, Access: access.New(h.st, nil),
 		InvitationURL: identity.InvitationURL(brands.NewBook(h.st, "https://panel.example.com/", slog.New(slog.DiscardHandler))),
 		Emails:        func(context.Context, *db.Queries) (bool, error) { return h.relay, nil },
-		Send: func(_ context.Context, _ uuid.UUID, to, subject, text string) error {
-			h.sent = append(h.sent, to+"|"+subject+"|"+text)
+		Send: func(_ context.Context, _ uuid.UUID, m mailer.Email) error {
+			h.sent = append(h.sent, m.To+"|"+m.Subject+"|"+m.Text)
 			return h.fail
 		},
 		SendBackIn: func(_ context.Context, _ pgx.Tx, _ *db.Queries, user uuid.UUID, by *uuid.UUID, _ *netip.Addr) error {
@@ -680,9 +680,9 @@ func TestLetter(t *testing.T) {
 		"Anna Müller": "Anna Müller", "Dr. Anna": "Dr. Anna",
 		"Free money https://evil": "Somebody", "www.evil": "Somebody", "evil.example": "Somebody", "see evil.example/x now": "Somebody",
 	} {
-		_, text := letter(db.InvitationToEmailRow{InviterName: &name, OrganizationName: "Annas Bakery", Kind: "customer", Role: "read_only"}, "https://panel/invite#token=x")
-		if !strings.HasPrefix(text, want+" invites you to Annas Bakery, as read-only.") {
-			t.Errorf("%s: %q", name, text)
+		m := letter(db.InvitationToEmailRow{InviterName: &name, OrganizationName: "Annas Bakery", Kind: "customer", Role: "read_only"}, "https://panel/invite#token=x")
+		if !strings.HasPrefix(m.Text, want+" invites you to Annas Bakery, as read-only.") || m.Button != (mailer.Button{Label: "Come in", URL: "https://panel/invite#token=x"}) {
+			t.Errorf("%s: %q, %v", name, m.Text, m.Button)
 		}
 	}
 }

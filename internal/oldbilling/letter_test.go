@@ -33,11 +33,11 @@ func (h *harness) posts(relay *bool, refuse *error) *[]post {
 	book := brands.NewBook(h.s.store, "https://panel.ada.example", h.s.log)
 	h.s.cfg.Brands, h.s.cfg.InvitationURL = book, identity.InvitationURL(book)
 	h.s.cfg.Emails = func(context.Context, *db.Queries) (bool, error) { return *relay, nil }
-	h.s.cfg.Send = func(_ context.Context, _ uuid.UUID, to, subject, text string) error {
+	h.s.cfg.Send = func(_ context.Context, _ uuid.UUID, m mailer.Email) error {
 		if *refuse != nil {
 			return *refuse
 		}
-		out = append(out, post{to, subject, text})
+		out = append(out, post{m.To, m.Subject, m.Text})
 		return nil
 	}
 	return &out
@@ -269,7 +269,7 @@ func TestLetterAboutCards(t *testing.T) {
 	h.ok("write", h.write(&oldbillingv1.WriteToOldClientsRequest{Numbers: []uint64{1}}))
 	ctx, stop := context.WithCancel(t.Context())
 	send := h.s.cfg.Send
-	h.s.cfg.Send = func(context.Context, uuid.UUID, string, string, string) error { stop(); return ctx.Err() }
+	h.s.cfg.Send = func(context.Context, uuid.UUID, mailer.Email) error { stop(); return ctx.Err() }
 	if more, err := h.s.WriteOne(ctx); more || !errors.Is(err, context.Canceled) {
 		t.Errorf("while it stops: %v, %v", more, err)
 	}
