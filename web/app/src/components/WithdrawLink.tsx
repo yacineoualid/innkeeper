@@ -20,7 +20,7 @@ export function WithdrawLink() {
     <Link
       to="/withdraw"
       lang={language}
-      className="rounded-md border border-line-strong px-3 py-1.5 text-sm font-medium hover:text-primary"
+      className="rounded-md border border-line-strong px-3 py-1.5 text-sm font-medium hover:text-primary-fg"
     >
       {withdrawWords[language].title}
     </Link>

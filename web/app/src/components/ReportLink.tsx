@@ -17,7 +17,7 @@ export function ReportLink() {
     <Link
       to="/report"
       lang={language}
-      className="text-sm font-medium underline underline-offset-4 hover:text-primary"
+      className="text-sm font-medium underline underline-offset-4 hover:text-primary-fg"
     >
       {reportWords[language].link}
     </Link>
