@@ -92,7 +92,7 @@ Their old passkeys are kept, because they may still hold some. They should remov
 
 ## The audit log
 
-Owners, system administrators and auditors can open **Settings → Audit log**. It lists every sign-in, failed sign-in, invitation, role change, passkey change, recovery, and job retried or cancelled, newest first. Choose **Load older events** to go further back.
+Owners, system administrators and auditors can open **Settings → What happened**. It lists every sign-in, failed sign-in, invitation, role change, passkey change, recovery, and job retried or cancelled, newest first. Choose **Show older ones** to go further back.
 
 Each event holds a fingerprint of the one before it, so changing or deleting an event breaks the chain. **Check the log** reads the whole log and says whether it is intact, or where the chain first breaks. A break means someone changed the database directly; treat it as a security incident.
 

@@ -2,7 +2,7 @@
 
 Strangers try passwords on every server on the Internet, all day. Guard counts the sign-ins that fail, and keeps the addresses out that fail again and again. The decisions behind it are in [ADR-0029](../adr/0029-monitoring-firewall-and-guard.md).
 
-**Console → Guard.** Those who may see [servers](staff-and-roles.md) see it, and those who manage them can change it. It is on from the start, and there is nothing to set up.
+**Console → Security → Guard.** Those who may see [servers](staff-and-roles.md) see it, and those who manage them can change it. It is on from the start, and there is nothing to set up.
 
 ## Who is banned
 
@@ -28,12 +28,12 @@ The panel shares port 443 with the sites, so there it is Innkeeper that turns a 
 - Your own servers.
 - Addresses from which **an owner or a system administrator signed in to the panel** in the last 30 days.
 - Addresses from which **somebody signed in over SSH** in the last 30 days, unless as a project. So your own mistakes do not lock you out.
-- The addresses and networks that you put on the list, such as your office's.
+- The addresses and networks that you put on the list with **Add one…**, such as your office's.
 - **An old server**, for as long as it leads visitors and mail on to a project here. Behind its address are all of them. The limit for tries to sign in to a WordPress counts each by their own address.
 
-If such an address fails as often as others that are banned, it is listed under **Failed often, but not banned**. Look into it: a program may use an old key, or somebody may be inside one of your servers.
+If such an address fails as often as others that are banned, it is listed under **Failed often, and not shut out**. Look into it: a program may use an old key, or somebody may be inside one of your servers.
 
-Projects' own sign-ins do not count for this, as otherwise a customer could try the passwords of others without end. A customer who is banned by mistake can be let in with **Lift**.
+Projects' own sign-ins do not count for this, as otherwise a customer could try the passwords of others without end. A customer who is banned by mistake can be let in with **Let in again**.
 
 ## Better still: no passwords over SSH
 
@@ -52,7 +52,7 @@ Guard counts by address. Many addresses that try one password each stay below it
 
 ## If you are locked out
 
-Sign in from another address, such as with your phone's connection, and lift the ban. Or on the main server, through your provider's console:
+Sign in from another address, such as with your phone's connection, and let your address in again. Or on the main server, through your provider's console:
 
 ```bash
 sudo -u innkeeper innkeeper-core guard unban 192.0.2.7

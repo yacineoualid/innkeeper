@@ -6,8 +6,8 @@ Innkeeper tells you when there is a newer version of itself, and what it changes
 
 Open **Console → Updates**. It shows the version that runs, and the newest one if it is newer:
 
-- **Security problems** that your version has and the newer one has not. The console's first page shows these too, and administrators get an email, once and then once a week until the update is installed. Emails need an [email relay](setup-and-settings.md#email-relay).
-- **What works differently**, what is new and what is fixed.
+- **Holes that your version has** and the newer one has not. They are lit at the top, with the button that installs it. The console's first page shows these too, and administrators get an email, once and then once a week until the update is installed. Emails need an [email relay](setup-and-settings.md#email-relay).
+- **What works differently**, what is mended and what is new.
 - **Install … first**, if your version is too old to go to the newest one at once.
 
 **Look now** asks at once.
@@ -16,7 +16,7 @@ Open **Console → Updates**. It shows the version that runs, and the newest one
 
 Once a day the main server asks GitHub which releases of Innkeeper there are. The question says nothing about you: not which version runs, and no number or name of the installation. GitHub learns the server's address, as every website does that you open. After an hour it asks again if there was no answer; the page then says why.
 
-To stop it, turn off **Look for updates once a day**. Nobody tells you of security fixes then. You can still choose **Look now**, or have GitHub write to you: on [the repository's page](https://github.com/yacineoualid/innkeeper), choose **Watch → Custom → Releases**.
+To stop it, turn off **Looking for updates**. Nobody tells you of security fixes then. You can still choose **Look now**, or have GitHub write to you: on [the repository's page](https://github.com/yacineoualid/innkeeper), choose **Watch → Custom → Releases**.
 
 ### Pre-releases
 
@@ -62,7 +62,7 @@ If the server is turned off during an update, it goes on within a minute after i
 
 ### By command line
 
-The page has the two commands under **By command line instead**: first on the main server, then on the others.
+The page has the two commands behind **By command line instead**: first on the main server, then on the others.
 
 ```bash
 curl -fsSLO https://github.com/yacineoualid/innkeeper/releases/download/v0.2.0/install.sh

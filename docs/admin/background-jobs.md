@@ -23,21 +23,21 @@ The audit log is never cleaned: it keeps the record of everything housekeeping d
 
 Open **Settings → Jobs** in the Admin console. You need a role that can see jobs:
 
-| Role | See jobs | Retry or cancel jobs |
+| Role | See jobs | Try them again or cancel them |
 |---|---|---|
 | Owner | yes | yes |
 | System administrator | yes | yes |
 | Auditor | yes | |
 | Billing, Support | | |
 
-The page lists recent jobs, newest first. Use **Show** to list only failing, waiting, running, completed or cancelled jobs, and **Refresh** to see changes. Choose **Load older jobs** to go further back.
+The page lists recent jobs, newest first. Above the list, choose only those that fail, wait, run, are completed or cancelled. **Look again** shows what has changed since, and **Show older ones** goes further back.
 
 Each job shows what it does, its state, how many attempts it has used and when it ran. **Details** shows its input, what it reported, and the error of each failed attempt. Error messages are shown; the program's internal details (stack traces) stay in the server log.
 
-- **Retry** runs a failed or cancelled job again at once. A job that used all its attempts gets one more. Fix the cause first, or it will fail again.
-- **Cancel** stops a job that has not finished. A running job is asked to stop and is cancelled when it does. You can retry a cancelled job later.
+- **Try again** runs a failed or cancelled job again at once. A job that used all its attempts gets one more. Fix the cause first, or it will fail again.
+- **Cancel** stops a job that has not finished. A running job is asked to stop and is cancelled when it does. You can have a cancelled job tried again later.
 
-Retrying and cancelling are recorded in the audit log as **Job retried** and **Job cancelled**.
+Both are recorded in the audit log as **Job retried** and **Job cancelled**.
 
 ## If something goes wrong
 
