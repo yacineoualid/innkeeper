@@ -192,7 +192,7 @@ func (s *Service) warnedPaper(ctx context.Context, q *db.Queries, customer uuid.
 
 // warnedLetter is what the staff are written.
 func warnedLetter(org db.Organization, number, sum, reason string, stopped bool, url string) (subject, text string) {
-	link := url + "/console/sales/ways-to-pay"
+	link := url + "/console/sales/payments"
 	why := strings.ReplaceAll(reason, "_", " ")
 	if stopped {
 		return "A stolen card? " + org.Name + " is suspended", fmt.Sprintf("A bank warns that the owner of the card did not make the payment of %s for bill %s (%s). %s is new, so Innkeeper has suspended all of their projects, and has written to them.\n\n"+
