@@ -2,7 +2,7 @@
 
 import { create } from "@bufbuild/protobuf";
 import { createClient } from "@connectrpc/connect";
-import { useQuery, useTransport } from "@connectrpc/connect-query";
+import { createConnectQueryKey, useQuery, useTransport } from "@connectrpc/connect-query";
 import {
   type Backup,
   type BackupDatabase,
@@ -12,6 +12,7 @@ import {
   SiteKind,
 } from "@innkeeper/api";
 import { Button, Checkbox, Dialog, DialogClose, Notice, SelectField } from "@innkeeper/ui";
+import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
 import { usable } from "../../../lib/backups.ts";
@@ -50,6 +51,7 @@ export function GoBack({
   // Which databases are the site's, once somebody has said otherwise.
   const [said, setSaid] = useState<ReadonlySet<string>>();
   const transport = useTransport();
+  const queries = useQueryClient();
   const navigate = useNavigate();
   const { data } = useQuery(
     BackupService.method.listBackupDatabases,
@@ -76,6 +78,14 @@ export function GoBack({
         ],
       });
       const to = backups.find((b) => b.id === id) ?? first;
+      // Whoever shows how far it is asks at once, and not in a minute.
+      void queries.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: BackupService.method.listBackups,
+          input: { accountId: site.projectId },
+          cardinality: undefined,
+        }),
+      });
       if (onBegun) {
         await onBegun(to);
         setOpen(false);
