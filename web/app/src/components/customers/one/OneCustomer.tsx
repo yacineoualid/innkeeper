@@ -23,6 +23,7 @@ import { inWords } from "../../../lib/format.ts";
 import { sinceWhen as waitsSince } from "../../../lib/needs.ts";
 import { type CustomerPart, useOneCustomer } from "../../../lib/oneCustomer.ts";
 import { Permission } from "../../../lib/session.ts";
+import { useWide } from "../../../lib/wide.ts";
 import { CustomerWarnings } from "../../billing/FraudWarnings.tsx";
 import { useBrands } from "../../brands/CustomerBrand.tsx";
 import { People } from "../../people/People.tsx";
@@ -48,6 +49,7 @@ export function OneCustomer({ id, myId }: { id: string; myId: string | undefined
     resellerId: side.resellerId,
   }).data?.accounts.filter((a) => a.customerId === id);
   const brands = useBrands(hosts);
+  const wide = useWide();
   const tickets = useTheirTickets(id, can(Permission.SupportRead));
   if (all.error) return <Notice tone="danger">{errorMessage(all.error)}</Notice>;
   if (all.isPending) return <p className="text-fg-muted">Loading…</p>;
@@ -94,10 +96,12 @@ export function OneCustomer({ id, myId }: { id: string; myId: string | undefined
       {side.staff && c.newUntil && (
         <Newcomer customer={c} until={c.newUntil} canManage={canManage} onChange={refetch} />
       )}
+      {/* One reads it before one writes or calls, also on a phone. */}
+      {!wide && <CustomerNote customerId={id} />}
       <Columns
         beside={
           <>
-            <CustomerNote customerId={id} />
+            {wide && <CustomerNote customerId={id} />}
             {sells && canBill && (
               <ForFirm id={firm} resellerId={side.resellerId}>
                 <ForBills customer={c} canChange={can(Permission.BillingManage)} />
