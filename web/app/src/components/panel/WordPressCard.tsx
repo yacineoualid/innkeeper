@@ -363,7 +363,6 @@ function Updates({
           </p>
         </div>
         <Button
-          variant="primary"
           busy={busy}
           disabled={chosen.length === 0}
           aria-label={`${update} of ${site.name}`}
@@ -397,7 +396,7 @@ function Updates({
         >
           {updates.map((u) => (
             <li key={u.id} className="flex flex-wrap justify-between gap-x-4 py-2.5">
-              <span className="font-medium [overflow-wrap:anywhere]">{u.label}</span>
+              <span className="font-medium [overflow-wrap:anywhere]">{u.label}</span>{" "}
               <span className="text-fg-muted">{u.versions}</span>
             </li>
           ))}

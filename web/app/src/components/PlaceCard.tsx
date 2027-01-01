@@ -50,7 +50,7 @@ export function PlaceCard({
     <>
       <Door name={here.name} />
       <span className="flex min-w-0 flex-1 flex-col text-start">
-        <span className="truncate text-sm font-semibold">{here.name}</span>
+        <span className="truncate text-sm font-semibold">{here.name}</span>{" "}
         {here.detail && <span className="truncate text-xs text-fg-muted">{here.detail}</span>}
       </span>
     </>
@@ -63,7 +63,7 @@ export function PlaceCard({
   if (places.length < 2 && !more) {
     return (
       // biome-ignore lint/a11y/useSemanticElements: a fieldset is for a form
-      <div role="group" aria-label="Where you are" className={look}>
+      <div role="group" aria-label="Where you are" data-place={here.name} className={look}>
         {card}
       </div>
     );
@@ -73,6 +73,7 @@ export function PlaceCard({
       trigger={
         <button
           type="button"
+          data-place={here.name}
           className={`${look} ${slim ? "hover:bg-track" : "hover:border-line-strong"} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus`}
         >
           {card}

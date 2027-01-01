@@ -75,9 +75,9 @@ describe("who gets in", () => {
         .map((r) => r.textContent),
     ).toEqual([
       "What is openPortWho reaches itActions",
-      "SSHFor you, and for files over SFTP22Everyone",
-      "WebsitesFor all your sites443Everyone",
-      "The officeOpened here5432, TCP192.0.2.0/24Close",
+      "SSH For you, and for files over SFTP22Everyone",
+      "Websites For all your sites443Everyone",
+      "The office Opened here5432, TCP192.0.2.0/24Close",
     ]);
     await expectAccessible(container);
     fireEvent.click(screen.getByRole("button", { name: "Close 5432, TCP" }));

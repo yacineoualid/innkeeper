@@ -12,7 +12,7 @@ You need the role owner or system administrator on the [staff](staff-and-roles.m
 
 ## Suspend it
 
-1. In the console, open **Projects → Hosting accounts**, and choose **Suspend** beside the project. Or open the project in the panel; the button is at the end of its **Overview**.
+1. In the console, open **Projects → Hosting accounts**, and choose **Suspend** beside the project. Or open the project in the panel; it is at the end of its **Overview**.
 2. Choose **what is wrong**, and say **why**. Its people read this on the project's page, so say what they should do. If it is against the law or your terms, the form [asks for more](reports.md#say-why), as the law in the EU wants, and the owners always get a letter with it.
 3. Otherwise, leave **Write to the customer's owners** on, and they get an email with it. They get it whichever emails they chose. This needs an [email relay](setup-and-settings.md#email-relay).
 

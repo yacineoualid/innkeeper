@@ -238,7 +238,7 @@ export function Setting({ name, children }: { name: string; children: ReactNode 
   return (
     <>
       <span className="flex min-w-0 flex-1 flex-col gap-x-4 sm:flex-row">
-        <span className="shrink-0 font-semibold sm:w-52">{name}</span>
+        <span className="shrink-0 font-semibold sm:w-52">{name}</span>{" "}
         <span className="min-w-0 text-fg-muted [overflow-wrap:anywhere]">{children}</span>
       </span>
       <svg

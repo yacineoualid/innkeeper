@@ -17,6 +17,7 @@ import {
   Badge,
   Button,
   Card,
+  Heading,
   lampButton,
   Notice,
   needButton,
@@ -105,7 +106,7 @@ export function ComparisonCard({
         )}
         {known && (
           <p className="flex flex-wrap items-center gap-2">
-            <ComparisonBadge move={m} />
+            <ComparisonBadge move={m} />{" "}
             <span className="text-fg-muted">
               as of {formatTime(c.endedAt)}
               {c.acceptedAt &&
@@ -153,7 +154,7 @@ export function WorseHere({
             <span className="min-w-32 font-semibold [overflow-wrap:anywhere]">
               {host}
               {p.path === "/" ? "" : p.path}
-            </span>
+            </span>{" "}
             <span className="min-w-0 flex-1 basis-64 [overflow-wrap:anywhere]">
               {pageWords(p).join(" ")}
             </span>
@@ -221,8 +222,7 @@ function Site({ site: s }: { site: ComparedSite }) {
   return (
     <li className="flex flex-col gap-2 py-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="font-medium break-all">{s.host}</span>
-        <Badge tone={tone}>{label}</Badge>
+        <span className="font-medium break-all">{s.host}</span> <Badge tone={tone}>{label}</Badge>{" "}
         <a
           href={`https://${s.host}/`}
           target="_blank"
@@ -279,7 +279,7 @@ function Page({ page: p }: { page: ComparedPage }) {
 function Side({ name, side: s }: { name: string; side: PageSide | undefined }) {
   return (
     <section aria-label={name} className="min-w-0">
-      <h4 className="font-semibold">{name}</h4>
+      <Heading className="font-semibold">{name}</Heading>
       <p className="break-words text-fg-muted">{sideWords(s)}</p>
       {s?.title && <p className="break-words">Title: {s.title}</p>}
       {s && s.php.length > 0 && <Lines title="PHP says" lines={s.php} />}

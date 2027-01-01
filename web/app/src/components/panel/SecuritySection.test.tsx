@@ -429,7 +429,7 @@ it("lets those who may only read do nothing", async () => {
   expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual([
     "More",
     "More",
-    "Plugins and themes that nobody could compareOne",
+    "Plugins and themes that nobody could compare One",
   ]);
 });
 

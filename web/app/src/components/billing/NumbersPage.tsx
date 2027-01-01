@@ -14,6 +14,7 @@ import {
   ColumnChart,
   Dialog,
   Facts,
+  Heading,
   Notice,
   PageHead,
   SegmentedControl,
@@ -149,7 +150,9 @@ function EachMonth({ numbers: c, all }: { numbers: CurrencyNumbers; all: ReadNum
     <div className="flex flex-col gap-5 rounded-xl border border-line bg-surface p-5 sm:p-6">
       <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
         <div className="min-w-0 flex-[1_1_20rem]">
-          <h3 className="text-sm text-fg-muted">Comes in again each month, without tax</h3>
+          <Heading className="text-sm text-fg-muted">
+            Comes in again each month, without tax
+          </Heading>
           <p className="text-4xl font-semibold tracking-tight tabular-nums">{text(c.monthly)}</p>
           {since && <p className="mt-1 text-sm">{since}</p>}
         </div>
@@ -221,7 +224,7 @@ function Changed({ numbers: c, onAll }: { numbers: CurrencyNumbers; onAll: () =>
                 <span>
                   <span className="font-semibold">{name}</span>
                   {note && <span className="text-fg-muted"> {note}</span>}
-                </span>
+                </span>{" "}
                 <span
                   className={`font-semibold whitespace-nowrap tabular-nums ${tone === "good" ? "text-success-fg" : tone === "bad" ? "text-danger-fg" : ""}`}
                 >

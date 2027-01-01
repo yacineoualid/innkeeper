@@ -185,7 +185,7 @@ function Row({
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3.5">
       <Icon aria-hidden size={20} className="shrink-0 text-fg-muted" />
       <span className="flex min-w-0 flex-[1_1_12rem] flex-col">
-        <span className="font-semibold [overflow-wrap:anywhere]">{title}</span>
+        <span className="font-semibold [overflow-wrap:anywhere]">{title}</span>{" "}
         <span className="text-fg-muted [overflow-wrap:anywhere]">{says}</span>
       </span>
       {children}

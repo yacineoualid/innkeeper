@@ -333,7 +333,7 @@ function Readers({
               <li key={p.id} className="flex items-center gap-3 py-2.5">
                 <Icon aria-hidden size={20} className="shrink-0 text-fg-muted" />
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="font-medium [overflow-wrap:anywhere]">{p.name}</span>
+                  <span className="font-medium [overflow-wrap:anywhere]">{p.name}</span>{" "}
                   <span className="text-fg-muted">
                     {sentence(
                       passwordUse(p) || (p.createdAt ? `since ${formatDate(p.createdAt)}` : ""),

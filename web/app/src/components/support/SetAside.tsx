@@ -87,7 +87,7 @@ function Item({
   return (
     <li className="flex flex-col gap-1.5 py-3 text-sm">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="font-medium break-words">{name}</span>
+        <span className="font-medium break-words">{name}</span>{" "}
         <Badge tone="warning">{reasons[e.reason]}</Badge>
       </div>
       <p className="break-words text-fg-muted">

@@ -11,7 +11,7 @@ import {
   MailService,
   MailUse,
 } from "@innkeeper/api";
-import { Badge, Button, Card, Notice } from "@innkeeper/ui";
+import { Badge, Button, Card, Heading, Notice } from "@innkeeper/ui";
 import { useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
@@ -256,7 +256,7 @@ function RecordItem({
   return (
     <li className="flex flex-col gap-2 py-3">
       <div className="flex flex-wrap items-center gap-2">
-        <h4 className="font-medium">{label}</h4>
+        <Heading className="font-medium">{label}</Heading>
         <Badge tone={state.tone}>{state.label}</Badge>
       </div>
       {!there && (

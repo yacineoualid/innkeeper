@@ -230,8 +230,8 @@ function Version({
   return (
     <li className="flex flex-col gap-2 text-sm">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="font-medium">Version {v.number}</span>
-        {later && <Badge tone="info">Later</Badge>}
+        <span className="font-medium">Version {v.number}</span>{" "}
+        {later && <Badge tone="info">Later</Badge>}{" "}
         <span className="text-fg-muted">
           {v.holdsFrom && `From ${formatDate(v.holdsFrom)} on`}
           {" · "}
@@ -239,7 +239,7 @@ function Version({
           {v.createdBy && ` · by ${v.createdBy}`}
           {v.languages.length > 0 &&
             ` · in ${[v.language, ...v.languages].map(languageName).join(" and ")}`}
-        </span>
+        </span>{" "}
         <button
           type="button"
           aria-expanded={open}

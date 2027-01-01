@@ -376,7 +376,7 @@ function Trouble({ site, canManage }: { site: Site; canManage: boolean }) {
               <li key={h.id} className="flex gap-3.5">
                 <time className="min-w-11 shrink-0 whitespace-nowrap tabular-nums">
                   {h.at && clockTime(timestampDate(h.at))}
-                </time>
+                </time>{" "}
                 <span className="[overflow-wrap:anywhere]">
                   {`${h.name || (h.actor ? "You" : "")} ${h.brief}`.trim()}
                 </span>
@@ -467,7 +467,7 @@ function PageViews({ site }: { site: Site }) {
           <p>
             <span className="block text-3xl font-semibold tabular-nums">
               {data.total.toLocaleString()}
-            </span>
+            </span>{" "}
             <span className="text-fg-muted">{compareViews(data, shown.said)}</span>
           </p>
           <Bars

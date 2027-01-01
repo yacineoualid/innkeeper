@@ -202,7 +202,7 @@ function PersonRow({
       words
       aside={
         <>
-          <span className="font-medium [overflow-wrap:anywhere]">{may}</span>
+          <span className="font-medium [overflow-wrap:anywhere]">{may}</span>{" "}
           <span className="text-fg-muted">
             {me ? "That is you" : `${project ? "A guest. " : ""}${hereWhen(person.lastActiveAt)}`}
           </span>
@@ -272,7 +272,7 @@ function InvitedRow({
       words
       aside={
         <>
-          <span className="font-medium [overflow-wrap:anywhere]">{may}</span>
+          <span className="font-medium [overflow-wrap:anywhere]">{may}</span>{" "}
           {i.expiresAt && (
             <span className="text-fg-muted">
               The link works until {dayIn(timestampDate(i.expiresAt))}

@@ -117,7 +117,7 @@ describe("TermsList", () => {
     const { container } = renderWithApi(<TermsList canManage={false} />, console_(none()));
     const versions = await screen.findByRole("list", { name: "Versions of Terms of service" });
     const [second, first] = within(versions).getAllByRole("listitem");
-    expect(second).toHaveTextContent("Version 2Later");
+    expect(second).toHaveTextContent("Version 2 Later");
     expect(first).toHaveTextContent("2 of 3 customers agreed · by Ada");
     expect(screen.queryByRole("button", { name: /New version|Retire|Publish/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Read version 1 of Terms of service" }));

@@ -704,7 +704,7 @@ function More({
           className="flex w-full items-center gap-4 rounded-xl px-5 py-3.5 text-start hover:bg-canvas focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
         >
           <span className="min-w-0 flex-1">
-            <span className="font-semibold">More</span>
+            <span className="font-semibold">More</span>{" "}
             <span className="block text-sm font-normal text-fg-muted [overflow-wrap:anywhere]">
               {says}
             </span>
@@ -791,7 +791,11 @@ function WhereQuestion({
             </div>
             {bases.length > 1 ? (
               <div className="min-w-0 flex-1">
-                <SelectField label="Before" value={base} onChange={(e) => onBase(e.target.value)}>
+                <SelectField
+                  label="Below your domain"
+                  value={base}
+                  onChange={(e) => onBase(e.target.value)}
+                >
                   {bases.map((b) => (
                     <option key={b} value={b}>
                       .{b}

@@ -61,7 +61,7 @@ export function Since({ projectId, backup }: { projectId: string; backup: Backup
                       ? dayHeading(at)
                       : at.toLocaleDateString(undefined, { day: "numeric", month: "short" })}
                     , {clockTime(at)}
-                  </span>
+                  </span>{" "}
                   <span className="min-w-0 flex-[1_1_9rem] [overflow-wrap:anywhere]">
                     {capital(`${whoDid(h)} ${h.brief}`.trim())}
                   </span>

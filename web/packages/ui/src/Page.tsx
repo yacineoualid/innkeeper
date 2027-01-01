@@ -2,6 +2,7 @@
 
 import { type ReactNode, useId } from "react";
 import { cx } from "./cx.ts";
+import { Heading } from "./Heading.tsx";
 
 /**
  * The head of a page: where it belongs, what it is about, how that is, and the one or two things
@@ -209,9 +210,9 @@ export function BigNumber({
       aria-labelledby={id}
       className="relative flex flex-col gap-1 rounded-xl border border-line bg-surface p-5"
     >
-      <h3 id={id} className="text-sm font-medium text-fg-muted">
+      <Heading id={id} className="text-sm font-medium text-fg-muted">
         {label}
-      </h3>
+      </Heading>
       <p className="text-2xl font-semibold tabular-nums">{value}</p>
       {share !== undefined && (
         <span

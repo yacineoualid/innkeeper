@@ -36,7 +36,7 @@ Below it is what helps, and for how many days more:
 - **Ask the customer** whose project grew most. The button begins a [ticket](support.md) to them.
 - **A larger disk.** Your provider can do that. Most servers of a cloud take the new room when they restart.
 
-And who grew most in two weeks. You can open this page at any time: **Servers → a server → Memory and disks**, by the name of the disk.
+And who grew most in two weeks. You can open this page at any time: on the server's page, under **How it does**, choose the number of the disk.
 
 ## What your customers have
 

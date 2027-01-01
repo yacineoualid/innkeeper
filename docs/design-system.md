@@ -53,7 +53,9 @@ Components that need the router, the API or the session stay in the app (`web/ap
 - **Colours by role.** Use roles such as `bg-surface`, `text-fg-muted`, `bg-primary` or `text-danger-fg`, never hex values or scale steps. Danger is a brighter red than the primary Claret, so "Save" and "Delete" never look alike.
 - **Never colour alone.** Add text or an icon too: a meter writes its numbers, a notice with a title has an icon, and a badge has a word.
 - **Labels.** Every control has a visible label, or an `aria-label` when it is an icon button.
-- **Keyboard.** Everything works with the keyboard alone, with a visible focus ring. When a dialog closes, focus goes back to what opened it. If that is gone, it goes to the page heading.
+- **Keyboard.** Everything works with the keyboard alone, with a visible focus ring. When a dialog closes, focus goes back to what opened it. If that is gone, it goes to the page heading. Whoever goes to another page is taken to its heading, too, and the title of the page says where they are.
+- **Headings.** A piece that can stand anywhere has `Heading`, and not `h2` or `h3`: it takes the level that belongs there. `Card` puts what is in it one level below its title, and so does `Under` for what stands under a heading of your own.
+- **A space between words that stand apart.** `<span>Paid</span><span>€12.00</span>` in a row looks right, and is heard as "Paid€12.00". Put `{" "}` between them. In a row or a grid it changes nothing that one sees.
 - **Errors.** Say what happened and what to do. On a form, list the problems at the top with links to the fields, and clear each one as soon as it is fixed.
 - **Direction.** Use logical classes (`ms-`, `pe-`, `border-s-`, `text-start`), not left and right, so pages mirror for right-to-left languages.
 - **Motion.** Use `motion-reduce:` to stop animations for people who ask for less motion.

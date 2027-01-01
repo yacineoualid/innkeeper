@@ -177,12 +177,12 @@ describe("the mailboxes of the support", () => {
     ]);
     const list = await screen.findByRole("list", { name: "Mailboxes" });
     const items = within(list).getAllByRole("listitem");
-    expect(items[0]).toHaveTextContent(/^help@ada\.exampleWorksSomething else, help at pop/);
-    expect(items[1]).toHaveTextContent(/^bills@ada\.exampleCannot be read/);
+    expect(items[0]).toHaveTextContent(/^help@ada\.example WorksSomething else, help at pop/);
+    expect(items[1]).toHaveTextContent(/^bills@ada\.example Cannot be read/);
     expect(items[1]).toHaveTextContent("Nothing listens there. It is so since");
-    expect(items[2]).toHaveTextContent(/^late@ada\.exampleThe test did not arrive/);
+    expect(items[2]).toHaveTextContent(/^late@ada\.example The test did not arrive/);
     expect(items[2]).toHaveTextContent("See whether it is in the folder for spam");
-    expect(items[3]).toHaveTextContent(/^new@ada\.exampleNot tried out/);
+    expect(items[3]).toHaveTextContent(/^new@ada\.example Not tried out/);
     await expectAccessible(s.container);
     fireEvent.click(screen.getByRole("button", { name: "Try it out: late@ada.example" }));
     await waitFor(() => expect(s.calls.tried).toEqual(["m3"]));
@@ -267,9 +267,9 @@ describe("what was set aside", () => {
       "listitem",
     );
     expect(items[0]).toHaveTextContent(
-      /^A questionMarked as spamEva, eva@x\.example, not sure whether it is from them, /,
+      /^A question Marked as spamEva, eva@x\.example, not sure whether it is from them, /,
     );
-    expect(items[1]).toHaveTextContent(/^Without a subjectCannot be readNobody knows who, /);
+    expect(items[1]).toHaveTextContent(/^Without a subject Cannot be readNobody knows who, /);
     expect(items[2]).toHaveTextContent("It is only in the mailbox.");
     // What has no sender or is not here cannot become a ticket.
     expect(screen.getAllByRole("button", { name: /^Make a ticket of it/ })).toHaveLength(1);
@@ -405,7 +405,7 @@ describe("a ticket that came by email", () => {
     });
     const said = within(await screen.findByRole("list", { name: "What was written" }));
     const m = said.getAllByRole("listitem")[0] as HTMLElement;
-    expect(m).toHaveTextContent("Annaby email from anna@example.org");
+    expect(m).toHaveTextContent("Anna by email from anna@example.org");
     expect(m).toHaveTextContent("We do not know whether this is from anna@example.org");
     // It has no customer yet, so nobody could see it anyway.
     expect(m).not.toHaveTextContent("The customer does not see this");

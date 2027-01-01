@@ -237,7 +237,7 @@ function Late({ bill: b, on, canManage, onChange }: PartProps & { bill: LateBill
         <p className="text-end max-sm:text-start">
           <span className="block text-xl font-semibold tabular-nums">
             {b.owed && moneyText(b.owed)}
-          </span>
+          </span>{" "}
           <span className="text-sm font-semibold text-danger-fg">{lateBy(b.dueOn)}</span>
         </p>
       </div>

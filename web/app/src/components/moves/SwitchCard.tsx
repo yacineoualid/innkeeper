@@ -418,10 +418,10 @@ function Domains({
       <ul aria-label="Where its domains lead" className="divide-y divide-line">
         {domains.map((d) => (
           <li key={d.name} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
-            <span className="font-medium break-all">{d.name}</span>
+            <span className="font-medium break-all">{d.name}</span>{" "}
             <Badge tone={isDone(d) ? "success" : "neutral"}>
               {isDone(d) ? "Needs the old server no more" : "Still needs the old server"}
-            </Badge>
+            </Badge>{" "}
             <span className="text-sm text-fg-muted">
               {[
                 `site: ${placeOf(d.web)}`,

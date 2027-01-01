@@ -71,7 +71,7 @@ The edge slows down whoever guesses passwords of a WordPress. After **10 wrong o
 - Only signing in is refused. The site itself stays open to everyone, and nobody is banned for it.
 - Whoever signs in with the right password may do so as often as they like.
 - It works for every WordPress, whether it came from the [catalogue](wordpress.md), was uploaded, or runs in a container.
-- **Behind a proxy such as Cloudflare, all visitors have the proxy's addresses.** If that slows down people who did nothing wrong, turn it off for the site: **Panel → the project → Requests**, choose the site, **Slow down failed sign-ins to WordPress**.
+- **Behind a proxy such as Cloudflare, all visitors have the proxy's addresses.** If that slows down people who did nothing wrong, turn it off for the site: on the project's page **Security**, at **What keeps others out**, **Slow down failed sign-ins to WordPress**.
 
 ## What Guard keeps
 

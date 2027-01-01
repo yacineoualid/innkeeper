@@ -258,7 +258,7 @@ function Table({ rows }: { rows: Row[] }) {
                 <Disk row={row} />
               </td>
               <td className="py-2.5 whitespace-nowrap">
-                {system(row.node)}
+                {system(row.node)}{" "}
                 {(row.node.facts?.cpus ?? 0) > 0 && (
                   <span className="block text-fg-muted">
                     {row.node.facts?.cpus} {row.node.facts?.cpus === 1 ? "processor" : "processors"}

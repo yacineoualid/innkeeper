@@ -442,8 +442,8 @@ function Odd({ entry: e, problem, canManage, onSay }: EntryProps) {
             ? "Perhaps what Stripe paid out to you"
             : whose
               ? `Perhaps ${whose.invoiceNumber ? `${whose.invoiceNumber} of ` : ""}${whose.customerName}`
-              : "Whose is it?"}
-          <span className="block text-fg-muted">{matchText(e)}</span>
+              : "Whose is it?"}{" "}
+          <span className="block text-fg-muted">{matchText(e)}</span>{" "}
           {problem && <span className="block text-danger-fg">{problem}</span>}
         </p>
         {canManage && (

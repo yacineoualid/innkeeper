@@ -169,11 +169,7 @@ export function Desk({
                 How it works here
               </Link>
             )}
-            {canAnswer && (
-              <Button variant="primary" onClick={() => setWrites(true)}>
-                Write to a customer
-              </Button>
-            )}
+            {canAnswer && <Button onClick={() => setWrites(true)}>Write to a customer</Button>}
           </>
         }
       >
@@ -415,7 +411,7 @@ function Item({
         <div className="flex items-start justify-between gap-2">
           <span className="[overflow-wrap:anywhere] text-fg-muted">
             {t.customerName || t.askedBy || t.sender || "Nobody knows who"}
-          </span>
+          </span>{" "}
           <Badge tone={state.tone}>
             {waits ? (
               <>

@@ -3,6 +3,12 @@
 import { expect, test } from "@playwright/test";
 import { expectAccessible } from "../lib/accessible.ts";
 import { addresses, type Visitor, visit } from "../lib/show.ts";
+import {
+  expectByKeyboard,
+  expectOneMainButton,
+  expectToldApart,
+  expectWordsApart,
+} from "../lib/walk.ts";
 
 /** What every page has to be, whatever is on it. */
 for (const as of Object.keys(addresses) as Visitor[]) {
@@ -18,6 +24,11 @@ for (const as of Object.keys(addresses) as Visitor[]) {
       expect(unknown, "made up, and unknown to the API").toEqual([]);
 
       await expectAccessible(page, address);
+      await expectToldApart(page, address);
+      await expectWordsApart(page, address);
+      // In the shop, each plan has a button.
+      if (as !== "mara") await expectOneMainButton(page, address);
+      await expectByKeyboard(page, address);
 
       // A phone of 360 pixels: nothing may stand out to the side.
       await page.setViewportSize({ width: 360, height: 780 });

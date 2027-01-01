@@ -55,7 +55,7 @@ export function LatelyCard({ projectId }: { projectId: string }) {
             <li key={h.id} className="flex justify-between gap-3.5">
               <span className="min-w-0 [overflow-wrap:anywhere]">
                 {`${whoDid(h)} ${h.brief}`.trim()}
-              </span>
+              </span>{" "}
               <span className="whitespace-nowrap text-fg-muted">{lately(at(h))}</span>
             </li>
           ))}

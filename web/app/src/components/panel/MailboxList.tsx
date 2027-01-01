@@ -3,7 +3,7 @@
 import { createClient } from "@connectrpc/connect";
 import { useTransport } from "@connectrpc/connect-query";
 import { type MailDomain, MailService } from "@innkeeper/api";
-import { Button, Checkbox, Field, Notice, SelectField, TextArea } from "@innkeeper/ui";
+import { Button, Checkbox, Field, Heading, Notice, SelectField, TextArea } from "@innkeeper/ui";
 import { useRef, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import {
@@ -78,7 +78,7 @@ export function MailboxList({
       aria-label="Mailboxes from a list"
       className="flex flex-col gap-3 rounded-md border border-line p-4"
     >
-      <h3 className="font-medium">Add mailboxes from a list</h3>
+      <Heading className="font-medium">Add mailboxes from a list</Heading>
       {made.length > 0 && <MadeList domain={d.name} made={made} />}
       {done ? (
         <div>

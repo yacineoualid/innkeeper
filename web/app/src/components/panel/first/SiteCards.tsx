@@ -2,7 +2,7 @@
 
 import { useQuery } from "@connectrpc/connect-query";
 import { type Site, WordPressService } from "@innkeeper/api";
-import { Badge, Button, buttonClasses, Menu, MenuItem, Trend } from "@innkeeper/ui";
+import { Badge, Button, buttonClasses, Heading, Menu, MenuItem, Trend } from "@innkeeper/ui";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowUp, Ellipsis, ExternalLink, FolderOpen, History, PanelsTopLeft } from "lucide-react";
 import {
@@ -60,11 +60,11 @@ const heading = "font-semibold underline-offset-4 [overflow-wrap:anywhere]";
 /** Its name, which leads to its page. */
 function Name({ site, className }: { site: Site; className: string }) {
   return (
-    <h3 className={className}>
+    <Heading className={className}>
       <Link to={projectPath} params={siteParams(site)} className="hover:underline">
         {site.name}
       </Link>
-    </h3>
+    </Heading>
   );
 }
 
@@ -112,7 +112,8 @@ function MainButton({
       <Link
         to={projectPath}
         params={siteParams(site)}
-        className={`${buttonClasses({ variant })} ${className ?? ""}`}
+        // The lamp above leads there, too.
+        className={`${buttonClasses()} ${className ?? ""}`}
         aria-label={`Look at it: ${site.name}`}
       >
         Look at it
@@ -315,19 +316,19 @@ function ManyRow({ site, is, views, canManage }: SiteAtAGlance & { canManage: bo
   return (
     <li className="flex flex-col gap-2 py-2.5">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <SiteLetter site={site} />
+        <SiteLetter site={site} />{" "}
         <div className="min-w-0 flex-1 basis-40">
           <Name site={site} className={heading} />
           <Address site={site} is={is} />
-        </div>
+        </div>{" "}
         <span className="max-sm:order-2 sm:w-36">
           <Status is={is} />
-        </span>
+        </span>{" "}
         <span className="text-end font-semibold tabular-nums max-sm:order-2 max-sm:ms-auto sm:w-12">
           {is.how === "closed" ? "–" : views24(views)}
           <span className="sr-only"> page views in 24 hours</span>
-        </span>
-        <Trend values={views} label={describeTrend(views)} className="w-24 max-sm:order-2" />
+        </span>{" "}
+        <Trend values={views} label={describeTrend(views)} className="w-24 max-sm:order-2" />{" "}
         <span className="ms-auto flex gap-2 sm:w-54">
           <MainButton
             site={site}

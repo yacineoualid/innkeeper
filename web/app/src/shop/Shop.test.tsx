@@ -282,11 +282,11 @@ describe("the shop", () => {
     expect(item.getByText("Any number of databases")).toBeVisible();
     expect(item.queryByText(/mailbox/)).toBeNull();
     const price = (amount: string) => screen.getByText(amount).closest("p")?.textContent;
-    expect(price("€6.50")).toBe("€6.50 a monthTax is in it · and €9.00 once at the beginning");
+    expect(price("€6.50")).toBe("€6.50 a month Tax is in it · and €9.00 once at the beginning");
     const go = () => screen.getByRole("link", { name: "Order Small hosting" });
     expect(go()).toHaveAttribute("href", "/store/order/p1?language=en&period=month");
     fireEvent.click(screen.getByRole("radio", { name: "By the year" }));
-    expect(price("€65.00")).toBe("€65.00 a yearthat is €5.42 a month");
+    expect(price("€65.00")).toBe("€65.00 a year that is €5.42 a month");
     expect(go()).toHaveAttribute("href", "/store/order/p1?language=en&period=year");
     // Only what is so for each site stands there: nobody can bring one here.
     const all = screen.getByRole("heading", { name: "With each website" }).closest("section");
@@ -295,9 +295,9 @@ describe("the shop", () => {
         .getAllByRole("listitem")
         .map((l) => l.textContent),
     ).toEqual([
-      "Always encryptedEach name gets its certificate",
-      "WordPress, if you likeInstalled, and ready to write in",
-      "A copy each nightYou can go back by yourself",
+      "Always encrypted Each name gets its certificate",
+      "WordPress, if you like Installed, and ready to write in",
+      "A copy each night You can go back by yourself",
     ]);
     const foot = within(screen.getByRole("contentinfo"));
     expect(foot.getAllByRole("link").map((a) => a.textContent)).toEqual([

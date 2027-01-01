@@ -406,8 +406,8 @@ function Where({ account: a }: { account: OldAccount }) {
           )}
         />
         {whereWords(a)}
-      </span>
-      {why && <span className="ps-4.5 break-words text-danger-fg">{why}</span>}
+      </span>{" "}
+      {why && <span className="ps-4.5 break-words text-danger-fg">{why}</span>}{" "}
       {a.notes.map((note) => (
         <span key={note.text} className="ps-4.5 break-words text-fg-muted">
           {note.kind === OldAccountNoteKind.DECIDE && (

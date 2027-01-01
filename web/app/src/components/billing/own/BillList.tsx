@@ -98,17 +98,17 @@ export function BillList({ customerId, invoices }: { customerId: string; invoice
               <span aria-hidden className="block text-xs text-fg-muted">
                 {i.number}
               </span>
-            </div>
+            </div>{" "}
             <span className="col-start-1 row-start-2 min-w-0 text-fg-muted [overflow-wrap:anywhere] @min-[33rem]:col-start-2 @min-[33rem]:row-start-1">
               {whatFor(i)}
               {several && ` · ${i.sellerName}`}
-            </span>
+            </span>{" "}
             <span className="col-start-2 row-start-2 justify-self-end @min-[33rem]:col-start-3 @min-[33rem]:row-start-1">
               <Look look={lookOf(i)} />
-            </span>
+            </span>{" "}
             <span className="col-start-2 row-start-1 text-end font-semibold whitespace-nowrap tabular-nums @min-[33rem]:col-start-4">
               {signedGross(i)}
-            </span>
+            </span>{" "}
             <button
               type="button"
               aria-label={`Download ${paperName(i)}`}

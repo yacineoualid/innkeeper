@@ -248,7 +248,7 @@ export function MovementItem({
           {m.takenBack && " (taken back)"}
           {m.note && <span className="text-fg-muted"> · {m.note}</span>}
           {m.by && <span className="text-fg-muted"> · by {m.by}</span>}
-        </span>
+        </span>{" "}
         <span className="flex items-center gap-3 tabular-nums">
           {m.amount && m.amount.units !== 0n && moneyText(m.amount)}
           {canTakeBack && !asked && <Button onClick={() => setAsked(true)}>Take back…</Button>}

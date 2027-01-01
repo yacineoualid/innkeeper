@@ -68,7 +68,7 @@ What ends on a day that is known is not in it from then on, nor what is suspende
 
 ## The support desk
 
-**Support → How it goes, in numbers** is for whoever may read tickets.
+**Tickets → Numbers** is for whoever may read tickets.
 
 - **How many tickets came**, by email or in the panel, and what they were about. What you began yourself is beside it, and in none of the other numbers.
 - **Within what time half of them had a first answer**, and nine of ten. An average would say less: one forgotten ticket spoils it. Nights and weekends count, as they do for whoever waits.

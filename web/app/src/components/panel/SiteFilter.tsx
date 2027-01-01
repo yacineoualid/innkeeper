@@ -173,10 +173,10 @@ function Attacks({
                   <p className="flex flex-wrap items-center gap-2">
                     <span className="font-mono break-all">
                       {a.method} {a.path}
-                    </span>
+                    </span>{" "}
                     <Badge tone={a.refused ? "success" : "warning"}>
                       {a.refused ? "Refused" : "Let in"}
-                    </Badge>
+                    </Badge>{" "}
                     {a.times > 1 && <Badge tone="neutral">{a.times} times</Badge>}
                   </p>
                   <ul className="text-fg-muted">

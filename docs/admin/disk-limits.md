@@ -16,7 +16,7 @@ It takes **a restart of the server**, as its disk has to be prepared before it i
 
 ## Limit a project
 
-**Console → Accounts → Change limits → Disk space (GiB).** It can be entered for a new account too. Empty means no limit, which is how a new project starts.
+**Projects → Hosting accounts**, **Change limits** beside the project, and then **Disk space (GiB)**. It can be entered for a new account too. Empty means no limit, which is how a new project starts.
 
 - **It counts** the project's home, and its containers with their images and volumes. Its databases are not in it.
 - **It holds at once.** A limit below what the project has already takes nothing away: the project just cannot write any more until it has less.
@@ -42,8 +42,8 @@ Delete what is not needed, or raise the limit. Both hold at once.
 
 ### What a project uses
 
-- **Console → Accounts**: "3.2 GiB of 10 GiB" for each, and **Sort by** disk space.
-- **Panel → the project → Overview**: the same, a chart, and the size of its databases.
+- **Projects → Hosting accounts**: "3.2 GiB of 10 GiB" for each, and **Sort by** disk space.
+- The project's page, under **Overview → All about your plan and its use**: the same, a chart, and the size of its databases.
 
 The numbers come once a minute, from servers with disk limits.
 

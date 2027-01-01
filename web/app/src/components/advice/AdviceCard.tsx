@@ -23,7 +23,7 @@ export function AdviceCard() {
           <ul aria-label="The most pressing advice" className="flex flex-col gap-2">
             {open.slice(0, 3).map((a) => (
               <li key={a.id} className="flex items-start gap-2">
-                <Badge tone={describeGrade(a.grade).tone}>{describeGrade(a.grade).label}</Badge>
+                <Badge tone={describeGrade(a.grade).tone}>{describeGrade(a.grade).label}</Badge>{" "}
                 <span className="min-w-0 break-words">
                   {a.title}
                   <About advice={a} />

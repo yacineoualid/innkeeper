@@ -182,17 +182,17 @@ describe("finding a name", () => {
     await looks("  tulips ");
     const list = await screen.findByRole("list", { name: "Names that you can look at" });
     const rows = () => within(list).getAllByRole("listitem");
-    expect(rows().map((r) => r.textContent)).toEqual([
-      "tulips.comTaken",
-      "tulips.deFree€8.90 a yearChoose",
-      "tulips.euFree€9.90 a yearChoose",
+    expect(rows().map((r) => r.textContent?.trim())).toEqual([
+      "tulips.com Taken",
+      "tulips.de Free €8.90 a year Choose",
+      "tulips.eu Free €9.90 a year Choose",
     ]);
     expect(screen.getByRole("status")).toHaveTextContent("2 of 3 are free.");
     await expectAccessible(container);
     fireEvent.click(screen.getByRole("button", { name: "Show more endings" }));
     await waitFor(() => expect(rows()).toHaveLength(5));
-    expect(rows()[3]).toHaveTextContent("tulips.ioCosts more, not sold here");
-    expect(rows()[4]).toHaveTextContent("tulips.chNo answer now");
+    expect(rows()[3]).toHaveTextContent("tulips.io Costs more, not sold here");
+    expect(rows()[4]).toHaveTextContent("tulips.ch No answer now");
     expect(screen.queryByRole("button", { name: "Show more endings" })).toBeNull();
     expect(s.calls.found.map((r) => [r.customerId, r.text, r.page])).toEqual([
       ["c1", "tulips", 0],

@@ -721,10 +721,10 @@ describe("Email", () => {
     await side();
     const list = within(screen.getByRole("list", { name: "Passwords of anna@example.com" }));
     const items = list.getAllByRole("listitem").map((i) => i.textContent);
-    expect(items[0]).toMatch(/^PhoneLast used on .*2026/);
+    expect(items[0]).toMatch(/^Phone Last used on .*2026/);
     expect(items[1]).toMatch(/Not used since .*2126/);
-    expect(items[2]).toMatch(/^NewNot used yet/);
-    expect(items[3]).toMatch(/^UnknownSince .*2026/);
+    expect(items[2]).toMatch(/^New Not used yet/);
+    expect(items[3]).toMatch(/^Unknown Since .*2026/);
   });
 
   it("adds passwords and takes them back", async () => {
@@ -892,10 +892,10 @@ describe("Email", () => {
     const list = within(await screen.findByRole("list", { name: "Servers that sent" }));
     const lines = list.getAllByRole("listitem").map((l) => l.textContent);
     expect(lines).toEqual([
-      "mail.far.exampleNone proved198.51.100.9, 7 refused or put into Junk1,200 messages",
-      "Your serverAll proved203.0.113.530 messages",
-      "198.51.100.10All provedIt has no name in the DNS1 message",
-      "news.example4 of 10 proved198.51.100.1110 messages",
+      "mail.far.example None proved198.51.100.9, 7 refused or put into Junk1,200 messages",
+      "Your server All proved203.0.113.530 messages",
+      "198.51.100.10 All provedIt has no name in the DNS1 message",
+      "news.example 4 of 10 proved198.51.100.1110 messages",
     ]);
     expect(screen.getByText(/Of 42 connections that brought mail here, 2 could/)).toBeVisible();
     expect(screen.getByText(/as reported by google.com, yahoo.com/)).toBeVisible();

@@ -84,8 +84,8 @@ export function PrivateNetworks({ nodeId, canManage }: { nodeId: string; canMana
               >
                 {open.map((a) => (
                   <li key={a.address} className="flex flex-wrap items-center gap-3 py-2">
-                    <span className="font-mono text-xs break-all">{a.address}</span>
-                    {a.note && <span className="text-fg-muted break-words">{a.note}</span>}
+                    <span className="font-mono text-xs break-all">{a.address}</span>{" "}
+                    {a.note && <span className="text-fg-muted break-words">{a.note}</span>}{" "}
                     {canManage && (
                       <Button
                         size="sm"

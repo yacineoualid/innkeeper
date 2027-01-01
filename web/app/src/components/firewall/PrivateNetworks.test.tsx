@@ -59,7 +59,7 @@ describe("PrivateNetworks", () => {
     type("What is there", "The database");
     click("Open it");
     const list = await screen.findByRole("list", { name: "Open for customers’ projects" });
-    expect(list).toHaveTextContent("10.0.0.5The database");
+    expect(list).toHaveTextContent("10.0.0.5 The database");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(screen.queryByText(/is not in a private network/)).toBeNull();
     expect(screen.getByText("Projects of customers reach one address there")).toBeVisible();

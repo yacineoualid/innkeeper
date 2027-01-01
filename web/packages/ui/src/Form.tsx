@@ -273,7 +273,7 @@ export function ChoiceGroup<T extends string | number>({
                   }
                 >
                   {c.label}
-                </span>
+                </span>{" "}
                 {c.hint && (
                   <span
                     id={`${inputId}-hint`}
@@ -367,7 +367,7 @@ export function Switch({
       <div className={cx("flex flex-col", hideLabel && "sr-only")}>
         <span id={`${id}-label`} className="text-sm font-medium">
           {label}
-        </span>
+        </span>{" "}
         {hint && (
           <span id={`${id}-hint`} className="text-xs text-fg-muted">
             {hint}

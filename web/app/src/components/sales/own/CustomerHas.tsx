@@ -379,7 +379,7 @@ function SomethingMore({ customerId }: { customerId: string }) {
         className="group flex items-center gap-3 py-3 focus-visible:outline-2 focus-visible:outline-focus"
       >
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="font-medium group-hover:underline">{title}</span>
+          <span className="font-medium group-hover:underline">{title}</span>{" "}
           <span className="text-fg-muted">{says}</span>
         </span>
         <ChevronRight aria-hidden size={18} className="shrink-0 text-fg-muted rtl:rotate-180" />

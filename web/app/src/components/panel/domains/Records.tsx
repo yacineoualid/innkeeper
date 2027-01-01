@@ -485,12 +485,12 @@ function InWords({
                     </Badge>
                   </span>
                 )}
-              </span>
+              </span>{" "}
               <span className="flex min-w-0 flex-[1_1_14rem] items-center gap-2.5">
                 <ArrowRight aria-hidden size={16} className="shrink-0 text-fg-muted" />
-                <span className="sr-only">leads to</span>
+                <span className="sr-only">leads to</span>{" "}
                 <span className="line-clamp-2 min-w-0 [overflow-wrap:anywhere]">{l.leads}</span>
-              </span>
+              </span>{" "}
               {onChange && l.row ? (
                 <button
                   type="button"
@@ -503,7 +503,7 @@ function InWords({
               ) : (
                 // The arrows stand below each other.
                 onChange && <span className="w-14 max-sm:hidden" />
-              )}
+              )}{" "}
               {problem && (
                 <p role="alert" className="w-full text-xs font-medium text-danger-fg">
                   {problem}

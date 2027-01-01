@@ -118,7 +118,7 @@ function Mailbox({
   return (
     <li className="flex flex-col gap-2 py-3 text-sm">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="font-medium break-all">{m.address}</span>
+        <span className="font-medium break-all">{m.address}</span>{" "}
         <Badge tone={state.tone}>{state.label}</Badge>
       </div>
       <p className="break-words text-fg-muted">

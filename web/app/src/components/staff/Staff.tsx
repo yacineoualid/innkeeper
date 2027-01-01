@@ -151,7 +151,7 @@ function PersonRow({
       words
       aside={
         <>
-          <span className="font-medium">{role}</span>
+          <span className="font-medium">{role}</span>{" "}
           <span className="text-fg-muted">{me ? "That is you" : hereWhen(m.lastActiveAt)}</span>
         </>
       }

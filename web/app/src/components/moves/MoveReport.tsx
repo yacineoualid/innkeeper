@@ -3,6 +3,7 @@
 import { type MoveLine, MovePart, type MoveReport, MoveWord } from "@innkeeper/api";
 import { Badge, Button, Card, Notice, OnLamp } from "@innkeeper/ui";
 import { Download } from "lucide-react";
+import { Fragment } from "react";
 import { capital, inWords } from "../../lib/format.ts";
 import {
   byPart,
@@ -215,11 +216,11 @@ export function Lines({
               >
                 <span className="shrink-0 sm:w-28">
                   <Badge tone={describeWord(l.word).tone}>{describeWord(l.word).label}</Badge>
-                </span>
+                </span>{" "}
                 <span className="min-w-0 flex-1 break-words">
                   <span className="font-medium">{l.name}</span>
                   {l.text && <span className="text-fg-muted"> {l.text}</span>}
-                </span>
+                </span>{" "}
                 {onLeaveOut && l.part === MovePart.SITES && l.word !== MoveWord.DECIDE && (
                   <LeaveOut line={l} leaveOut={leaveOut} onChange={onLeaveOut} />
                 )}
@@ -239,9 +240,11 @@ export function Lines({
       description={
         <span className="flex flex-wrap gap-2">
           {totals.map((t) => (
-            <Badge key={t.label} tone={t.tone}>
-              {t.label}: {t.n}
-            </Badge>
+            <Fragment key={t.label}>
+              <Badge tone={t.tone}>
+                {t.label}: {t.n}
+              </Badge>{" "}
+            </Fragment>
           ))}
         </span>
       }

@@ -38,7 +38,7 @@ export function Shares({
             <span className="min-w-0 [overflow-wrap:anywhere]">
               {s.name}
               {s.note && <span className="text-fg-muted"> {s.note}</span>}
-            </span>
+            </span>{" "}
             <span className="ms-auto font-semibold whitespace-nowrap tabular-nums">{s.value}</span>
           </div>
           <div

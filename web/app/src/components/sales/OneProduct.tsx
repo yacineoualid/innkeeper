@@ -135,7 +135,7 @@ export function OneProduct({ id, canManage }: { id: string; canManage: boolean }
                     key={x.id}
                     className="flex flex-wrap items-baseline justify-between gap-x-5 py-2.5 first:pt-0"
                   >
-                    <span className="text-base font-semibold">{priceText(x)}</span>
+                    <span className="text-base font-semibold">{priceText(x)}</span>{" "}
                     <span className="text-fg-muted">
                       {x.subscriptions === 1 ? "1 has it" : `${x.subscriptions} have it`}
                     </span>
@@ -163,7 +163,7 @@ export function OneProduct({ id, canManage }: { id: string; canManage: boolean }
                     In {languageName(n === 0 ? p.language || "en" : w.language)}
                   </dt>
                   <dd lang={n === 0 ? p.language || undefined : w.language}>
-                    <span className="block font-semibold [overflow-wrap:anywhere]">{w.name}</span>
+                    <span className="block font-semibold [overflow-wrap:anywhere]">{w.name}</span>{" "}
                     <span className="whitespace-pre-line [overflow-wrap:anywhere]">
                       {w.description || (
                         <span className="text-fg-muted">Nothing more is said of it.</span>

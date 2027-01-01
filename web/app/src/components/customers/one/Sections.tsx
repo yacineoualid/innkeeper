@@ -237,7 +237,7 @@ export function TheirBills({ customer: c, canBill }: { customer: Customer; canBi
                   <span className={look.tone === "bad" ? "text-danger-fg" : "text-fg-muted"}>
                     {look.label}
                   </span>
-                )}
+                )}{" "}
                 <span className="font-medium tabular-nums">
                   {i.gross &&
                     `${i.kind === InvoiceKind.CREDIT_NOTE ? "–" : ""}${moneyText(i.gross)}`}

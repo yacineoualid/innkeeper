@@ -11,6 +11,7 @@ import {
   type ProjectLimit,
   type Site,
 } from "@innkeeper/api";
+import { inWords } from "./format.ts";
 import { mailPorts } from "./mail.ts";
 
 /** What gets a small window over the page on which one is (ADR-0081). */
@@ -78,9 +79,6 @@ export function roomFor(limits: ProjectLimit[] | undefined, kind: LimitKind) {
   return { most: Number(l.most), used, full: used >= Number(l.most) };
 }
 
-const numbers = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
-const inWords = (n: number) => numbers[n] ?? String(n);
-
 const things: Partial<Record<LimitKind, [one: string, more: string]>> = {
   [LimitKind.SITES]: ["site", "sites"],
   [LimitKind.MAILBOXES]: ["mailbox", "mailboxes"],
@@ -98,9 +96,10 @@ export function fullOf(
   if (room.most === 1 && room.used === 1) {
     return `${plan} has room for one ${one}, and that is there.`;
   }
-  const n = `${plan} has room for ${inWords(room.most)} ${room.most === 1 ? one : more}`;
-  if (room.used > room.most) return `${n}, and ${inWords(room.used)} are there.`;
-  return `${n}, and ${room.most === 2 ? "both" : `all ${inWords(room.most)}`} are there.`;
+  const words = (n: number) => inWords(n).toLowerCase();
+  const n = `${plan} has room for ${words(room.most)} ${room.most === 1 ? one : more}`;
+  if (room.used > room.most) return `${n}, and ${words(room.used)} are there.`;
+  return `${n}, and ${room.most === 2 ? "both" : `all ${words(room.most)}`} are there.`;
 }
 
 type MailLine = { purpose: MailRecordPurpose; state: MailRecordState; byItself: boolean };
