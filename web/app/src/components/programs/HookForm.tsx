@@ -46,7 +46,7 @@ export function HookForm({
     <form
       aria-label={hook ? `Change ${hook.name}` : "Make a webhook"}
       onSubmit={save}
-      className="flex flex-col gap-4 rounded-md border border-line p-4"
+      className="flex flex-col gap-4"
     >
       <div className="grid gap-4 sm:grid-cols-2">
         <Field
@@ -110,11 +110,11 @@ export function HookForm({
         />
       )}
       {error && <Notice tone="danger">{error}</Notice>}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button onClick={onCancel}>Cancel</Button>
         <PrimaryButton busy={busy} disabled={busy || nothing}>
           {hook ? "Save" : "Make it, with a secret"}
         </PrimaryButton>
-        <Button onClick={onCancel}>Cancel</Button>
       </div>
     </form>
   );

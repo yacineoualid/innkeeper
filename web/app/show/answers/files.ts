@@ -238,8 +238,9 @@ export function ways(): Made[] {
         },
         keys: [
           {
+            projectId: r.projectId || "blog",
+            projectName: r.projectId || "blog",
             id: "k1",
-            projectId: r.projectId,
             name: "Tom's laptop",
             type: "ssh-ed25519",
             fingerprint: "SHA256:4tHq0sLw8xZ2nVcR6yB1mJkP9dFgU3aEoT5iXrN7vQs",

@@ -167,29 +167,29 @@ describe("Brands", () => {
     const calls: unknown[] = [];
     const { container } = show(<Brands />, server(calls));
     const first = await item("Your own");
-    expect(first.getByText("3 customers · 5 people with an account")).toBeVisible();
+    expect(first.getByText(/^3 customers · 5 people with an account\./)).toBeVisible();
     expect(first.queryByRole("button", { name: /Remove/ })).toBeNull();
     const second = await item("Blue Hosting");
     expect(second.getByText("Does not lead here")).toBeVisible();
     expect(second.getByText(/It leads to 198.51.100.7 now/)).toBeVisible();
     expect(second.getByText("panel.blue.example A 203.0.113.5")).toBeVisible();
-    expect(second.getByText("Customers write to hello@blue.example.")).toBeVisible();
+    expect(second.getByText(/Customers write to hello@blue.example\.$/)).toBeVisible();
     await expectAccessible(container);
     fireEvent.click(second.getByRole("button", { name: "Look again" }));
-    expect(await screen.findByText("Leads here")).toBeVisible();
+    await waitFor(() => expect(second.queryByText("Does not lead here")).toBeNull());
     expect(calls).toEqual([["look", "b1"]]);
   });
 
   it("says from where its emails come, and tries that out", async () => {
     const calls: unknown[] = [];
     const { container } = show(<Brands />, server(calls));
-    expect((await item("Your own")).queryByRole("button", { name: /emails/ })).toBeNull();
+    expect((await item("Your own")).queryByRole("button", { name: /Emails/ })).toBeNull();
     const second = await item("Blue Hosting");
     expect(
       second.getByText("Its emails have its name, and the address that yours come from."),
     ).toBeVisible();
-    fireEvent.click(second.getByRole("button", { name: "Emails of Blue Hosting" }));
-    const form = within(second.getByRole("form", { name: "Emails of Blue Hosting" }));
+    fireEvent.click(second.getByRole("button", { name: "Change… Emails of Blue Hosting" }));
+    const form = within(screen.getByRole("form", { name: "Emails of Blue Hosting" }));
     fireEvent.change(form.getByLabelText("Its emails are from"), {
       target: { value: "panel@blue.example" },
     });
@@ -226,11 +226,11 @@ describe("Brands", () => {
   it("gives the name servers names of its own, once they lead here", async () => {
     const calls: unknown[] = [];
     const { container } = show(<Brands />, server(calls));
-    expect((await item("Your own")).queryByRole("button", { name: /name servers/ })).toBeNull();
+    expect((await item("Your own")).queryByRole("button", { name: /Name servers/ })).toBeNull();
     const second = await item("Blue Hosting");
-    expect(second.getByText("Its name servers have your names.")).toBeVisible();
-    fireEvent.click(second.getByRole("button", { name: "Name servers of Blue Hosting" }));
-    const form = within(second.getByRole("form", { name: "Name servers of Blue Hosting" }));
+    expect(second.getByText("They have your names")).toBeVisible();
+    fireEvent.click(second.getByRole("button", { name: "Change… Name servers of Blue Hosting" }));
+    const form = within(screen.getByRole("form", { name: "Name servers of Blue Hosting" }));
     fireEvent.change(form.getByLabelText("Names of the name servers"), {
       target: { value: "ns1.blue.example, ns2.blue.example\n" },
     });
@@ -240,12 +240,10 @@ describe("Brands", () => {
     await expectAccessible(container);
     fireEvent.click(form.getByRole("button", { name: "Look again" }));
     fireEvent.click(await form.findByRole("button", { name: "Use them" }));
-    expect(
-      await second.findByText("Its name servers are ns1.blue.example and ns2.blue.example."),
-    ).toBeVisible();
-    fireEvent.click(second.getByRole("button", { name: "Name servers of Blue Hosting" }));
-    fireEvent.click(second.getByRole("button", { name: "Use your own names" }));
-    expect(await second.findByText("Its name servers have your names.")).toBeVisible();
+    expect(await second.findByText("ns1.blue.example and ns2.blue.example")).toBeVisible();
+    fireEvent.click(second.getByRole("button", { name: "Change… Name servers of Blue Hosting" }));
+    fireEvent.click(screen.getByRole("button", { name: "Use your own names" }));
+    expect(await second.findByText("They have your names")).toBeVisible();
     const names = ["ns1.blue.example", "ns2.blue.example"];
     expect(calls).toEqual([
       ["names", ...names],
@@ -259,15 +257,15 @@ describe("Brands", () => {
     const calls: unknown[] = [];
     show(<Brands />, server(calls));
     const second = await item("Blue Hosting");
-    expect(second.queryByText(/shop/)).toBeNull();
+    expect(second.queryByText("Shop")).toBeNull();
     cleanup();
     show(<Brands />, server(calls, [own, blue], [Feature.Commerce]));
     const sells = await item("Blue Hosting");
-    expect(await sells.findByText("Its shop is closed.")).toBeVisible();
-    fireEvent.click(sells.getByRole("button", { name: "Open its shop: Blue Hosting" }));
-    expect(await sells.findByText("Its shop is open while yours is.")).toBeVisible();
-    fireEvent.click(sells.getByRole("button", { name: "Close its shop: Blue Hosting" }));
-    expect(await sells.findByText("Its shop is closed.")).toBeVisible();
+    expect(await sells.findByText("It is closed")).toBeVisible();
+    fireEvent.click(sells.getByRole("switch", { name: "The shop of Blue Hosting" }));
+    expect(await sells.findByText("It is open while yours is")).toBeVisible();
+    fireEvent.click(sells.getByRole("switch", { name: "The shop of Blue Hosting" }));
+    expect(await sells.findByText("It is closed")).toBeVisible();
     expect(calls).toEqual([
       ["shop", "b1", true],
       ["shop", "b1", false],
@@ -287,7 +285,7 @@ describe("Brands", () => {
   it("adds one", async () => {
     const calls: unknown[] = [];
     show(<Brands />, server(calls, [own]));
-    fireEvent.click(await screen.findByRole("button", { name: "Add a brand" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add a brand…" }));
     const form = within(screen.getByRole("form", { name: "Another brand" }));
     fireEvent.change(form.getByLabelText("Name"), { target: { value: "Red" } });
     fireEvent.change(form.getByLabelText("Address of its panel"), { target: { value: "panel" } });
@@ -309,7 +307,7 @@ describe("Brands", () => {
     const { container } = show(<Brands />, server(calls));
     fireEvent.click(
       (await item("Blue Hosting")).getByRole("button", {
-        name: "Name and address of Blue Hosting",
+        name: "Change… Name and address of Blue Hosting",
       }),
     );
     const form = within(screen.getByRole("form", { name: "Names of Blue Hosting" }));
@@ -333,7 +331,9 @@ describe("Brands", () => {
     const calls: unknown[] = [];
     show(<Brands />, server(calls));
     fireEvent.click(
-      (await item("Your own")).getByRole("button", { name: "Name and address of Your own" }),
+      (await item("Your own")).getByRole("button", {
+        name: "Change… Name and address of Your own",
+      }),
     );
     const form = within(screen.getByRole("form", { name: "Names of your own" }));
     expect(form.queryByLabelText("Address of its panel")).toBeNull();
@@ -346,7 +346,9 @@ describe("Brands", () => {
     const calls: unknown[] = [];
     const { container } = show(<Brands />, server(calls));
     fireEvent.click(
-      (await item("Blue Hosting")).getByRole("button", { name: "Colour and logo of Blue Hosting" }),
+      (await item("Blue Hosting")).getByRole("button", {
+        name: "Change… Colour and logo of Blue Hosting",
+      }),
     );
     const form = within(screen.getByRole("form", { name: "Colour of Blue Hosting" }));
     expect(form.queryByText("On a dark ground")).toBeNull();
@@ -367,7 +369,9 @@ describe("Brands", () => {
     const logo = { url: "/brand/picture/1.png", width: 480, height: 160 };
     show(<Brands />, server(calls, [own, { ...blue, face: { name: "Blue Hosting", logo } }]));
     fireEvent.click(
-      (await item("Blue Hosting")).getByRole("button", { name: "Colour and logo of Blue Hosting" }),
+      (await item("Blue Hosting")).getByRole("button", {
+        name: "Change… Colour and logo of Blue Hosting",
+      }),
     );
     expect(screen.getByAltText("Logo of Blue Hosting")).toHaveAttribute("src", logo.url);
     const choose = (label: string, size: number) =>
@@ -386,10 +390,10 @@ describe("Brands", () => {
     const calls: unknown[] = [];
     show(<Brands />, server(calls));
     const li = await item("Blue Hosting");
-    fireEvent.click(li.getByRole("button", { name: "Remove Blue Hosting" }));
-    fireEvent.click(li.getByRole("button", { name: "Remove Blue Hosting" }));
-    expect(await li.findByText(/give them another brand first/)).toBeVisible();
-    fireEvent.click(li.getByRole("button", { name: "Keep it" }));
+    fireEvent.click(li.getByRole("button", { name: "Remove… Blue Hosting" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove Blue Hosting" }));
+    expect(await screen.findByText(/give them another brand first/)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Keep it" }));
     expect(calls).toEqual([["remove", "b1"]]);
   });
 });

@@ -3,7 +3,7 @@
 import { createClient } from "@connectrpc/connect";
 import { useTransport } from "@connectrpc/connect-query";
 import { type Brand, BrandService, type NewPasskeys } from "@innkeeper/api";
-import { Button, Field, Notice } from "@innkeeper/ui";
+import { Button, cx, Field, Notice } from "@innkeeper/ui";
 import { type FormEvent, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { StepUpCancelled } from "../../lib/stepup.ts";
@@ -137,15 +137,15 @@ export function BrandForm({
         </Notice>
       )}
       {error && <Notice tone="danger">{error}</Notice>}
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" variant="primary" busy={busy}>
-          {brand ? "Save" : "Add it"}
-        </Button>
+      <div className={cx("flex flex-wrap gap-2", onCancel && "justify-end")}>
         {onCancel && (
           <Button disabled={busy} onClick={onCancel}>
             Cancel
           </Button>
         )}
+        <Button type="submit" variant="primary" busy={busy}>
+          {brand ? "Save" : "Add it"}
+        </Button>
       </div>
     </form>
   );

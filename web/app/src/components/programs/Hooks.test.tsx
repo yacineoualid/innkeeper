@@ -16,7 +16,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { grouped, howItIs } from "../../lib/hooks.ts";
 import { StepUpProvider } from "../StepUp.tsx";
-import { renderWithApi } from "../test-utils.tsx";
+import { choose, renderWithApi } from "../test-utils.tsx";
 import { Hooks } from "./Hooks.tsx";
 
 const when = timestampFromDate(new Date("2026-12-28T10:00:00Z"));
@@ -134,7 +134,7 @@ describe("webhooks", () => {
     expect(await screen.findByText("Works")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Try it: Books" }));
     expect(await screen.findByText(/It arrived. The answer was 200/)).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "What was sent: Books" }));
+    await choose("More for Books", "What was sent");
     const list = await screen.findByRole("list", { name: "Sent to Books" });
     expect(within(list).getByText("Did not arrive")).toBeVisible();
     expect(within(list).getByText(/It answered 500/)).toHaveTextContent("Tried 10 times");
@@ -151,11 +151,12 @@ describe("webhooks", () => {
 
   it("gives it another secret, and removes it", async () => {
     const calls = show([books]);
-    fireEvent.click(await screen.findByRole("button", { name: "New secret…: Books" }));
+    await choose("More for Books", "New secret…");
     expect(screen.getByText(/For a day, we sign with both/)).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Make a new secret" }));
     expect(await screen.findByLabelText("Secret")).toHaveValue("whsec_new");
-    fireEvent.click(screen.getByRole("button", { name: "Remove…: Books" }));
+    fireEvent.click(screen.getByRole("button", { name: "I have it" }));
+    await choose("More for Books", "Remove…");
     fireEvent.click(screen.getByRole("button", { name: "Remove Books" }));
     await waitFor(() => expect(calls.map(([c]) => c)).toEqual(["secret", "remove"]));
   });
@@ -163,7 +164,7 @@ describe("webhooks", () => {
   it("lets one go on that was stopped", async () => {
     const calls = show([create(HookSchema, { ...books, stop: HookStop.FAILED, stoppedAt: when })]);
     expect(await screen.findByText("Stopped: nothing arrived for five days")).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "Let it go on: Books" }));
+    await choose("More for Books", "Let it go on");
     await waitFor(() => expect(calls.map(([c]) => c)).toEqual(["go on"]));
   });
 });

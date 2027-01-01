@@ -13,7 +13,7 @@ import {
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { StepUpProvider } from "../StepUp.tsx";
-import { renderWithApi } from "../test-utils.tsx";
+import { choose, renderWithApi } from "../test-utils.tsx";
 import { Programs } from "./Programs.tsx";
 
 const areas = [
@@ -98,9 +98,12 @@ describe("what a program sells", () => {
 
   it("lists what it has, and only for a program that sells", async () => {
     show();
-    const button = await screen.findByRole("button", { name: "What it sells: WHMCS" });
-    expect(screen.queryByRole("button", { name: "What it sells: Deploy" })).toBeNull();
-    fireEvent.click(button);
+    fireEvent.keyDown(await screen.findByRole("button", { name: "More for Deploy" }), {
+      key: "Enter",
+    });
+    expect(screen.queryByRole("menuitem", { name: "What it sells" })).toBeNull();
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    await choose("More for WHMCS", "What it sells");
     const list = await screen.findByRole("list", { name: "Projects of WHMCS" });
     const [first, second] = within(list).getAllByRole("listitem");
     expect(first).toHaveTextContent("johnsshoesNumber 4711 there · John Smith");
@@ -109,7 +112,7 @@ describe("what a program sells", () => {
 
   it("gives it those that came from an old server", async () => {
     const calls = show();
-    fireEvent.click(await screen.findByRole("button", { name: "What it sells: WHMCS" }));
+    await choose("More for WHMCS", "What it sells");
     fireEvent.click(await screen.findByRole("button", { name: "Give it projects…: WHMCS" }));
     const form = screen.getByRole("form", { name: "Give projects to WHMCS" });
     expect(within(form).getByText("No domain yet, so it cannot be found · Somebody")).toBeVisible();
@@ -128,7 +131,7 @@ describe("what a program sells", () => {
 
   it("takes one back once somebody said so", async () => {
     const calls = show();
-    fireEvent.click(await screen.findByRole("button", { name: "What it sells: WHMCS" }));
+    await choose("More for WHMCS", "What it sells");
     fireEvent.click(await screen.findByRole("button", { name: "Take it back…: johnsshoes" }));
     expect(calls).toEqual([]);
     expect(screen.getByText(/goes on billing for it. The project stays/)).toBeInTheDocument();

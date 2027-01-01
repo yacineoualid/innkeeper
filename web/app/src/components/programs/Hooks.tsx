@@ -10,8 +10,19 @@ import {
   HookService,
   HookStop,
 } from "@innkeeper/api";
-import { Badge, Button, Card, Checkbox, Notice } from "@innkeeper/ui";
-import { Webhook } from "lucide-react";
+import {
+  Badge,
+  Button,
+  Checkbox,
+  Dialog,
+  Menu,
+  MenuItem,
+  Notice,
+  PageHead,
+  Skeleton,
+} from "@innkeeper/ui";
+import { Link } from "@tanstack/react-router";
+import { ChevronDown, Webhook } from "lucide-react";
 import { useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
@@ -38,83 +49,90 @@ export function Hooks({ resellerId = "" }: { resellerId?: string }) {
   const [making, setMaking] = useState(false);
   const [made, setMade] = useState<Made>();
   return (
-    <Card title="Webhooks">
-      <div className="flex flex-col gap-4">
-        <p className="text-sm text-fg-muted">
-          We call the address as soon as something happens. We send what happened and IDs, and
-          nothing of people: the program asks for the rest, with its key.
-        </p>
-        {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
-        {isPending && <p className="text-fg-muted">Loading…</p>}
-        {made && <NewSecret made={made} onDone={() => setMade(undefined)} />}
-        {data && data.hooks.length === 0 && !making && (
-          <p className="text-fg-muted">There is none yet.</p>
-        )}
-        {data && data.hooks.length > 0 && (
-          <ul aria-label="Webhooks" className="divide-y divide-line rounded-md border border-line">
-            {data.hooks.map((h) => (
-              <Item
-                key={h.id}
-                hook={h}
-                types={data.types}
-                mayBeInside={resellerId === ""}
-                onChange={refetch}
-                onMade={setMade}
-              />
-            ))}
-          </ul>
-        )}
-        {data &&
-          (making ? (
-            <HookForm
+    <div className="flex flex-col gap-5">
+      <PageHead
+        title="Webhooks"
+        back={<Link to="/console/programs">Programs</Link>}
+        actions={
+          data && (
+            <Button
+              variant="primary"
+              size="md"
+              disabled={data.hooks.length >= data.most}
+              onClick={() => setMaking(true)}
+            >
+              <Webhook aria-hidden size={16} />
+              Make a webhook…
+            </Button>
+          )
+        }
+      >
+        We call the address of a program as soon as something happens, such as a new customer or a
+        bill that is paid. We send what happened and IDs, and nothing of people: the program asks
+        for the rest, with its key. It can also ask for the last 30 days, at the path /events.
+      </PageHead>
+      {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
+      {isPending && <Skeleton className="h-20" />}
+      {data && data.hooks.length === 0 && <p className="text-fg-muted">There is none yet.</p>}
+      {data && data.hooks.length > 0 && (
+        <ul
+          aria-label="Webhooks"
+          className="divide-y divide-line rounded-xl border border-line bg-surface px-4 text-sm sm:px-5"
+        >
+          {data.hooks.map((h) => (
+            <Item
+              key={h.id}
+              hook={h}
               types={data.types}
               mayBeInside={resellerId === ""}
-              busy={busy !== ""}
-              error={failed}
-              onCancel={() => setMaking(false)}
-              onSave={(w) =>
-                void run("make", async () => {
-                  const res = await createClient(HookService, transport).createHook({
-                    ...w,
-                    resellerId,
-                  });
-                  setMade({ hook: res.hook?.name ?? w.name, secret: res.secret });
-                }).then((ok) => ok && setMaking(false))
-              }
+              onChange={refetch}
+              onMade={setMade}
             />
-          ) : (
-            <div>
-              <Button
-                disabled={data.hooks.length >= data.most}
-                onClick={() => {
-                  setMade(undefined);
-                  setMaking(true);
-                }}
-              >
-                <Webhook aria-hidden size={14} />
-                Make a webhook…
-              </Button>
-            </div>
           ))}
-      </div>
-    </Card>
-  );
-}
-
-function NewSecret({ made, onDone }: { made: Made; onDone: () => void }) {
-  return (
-    <Notice tone="success">
-      <div className="flex flex-col gap-3">
-        <p>
-          This is the secret of <strong>{made.hook}</strong>. With it, the program can tell that it
-          was us who called. Copy it now: <strong>we do not show it again</strong>.
-        </p>
-        <CopyField label="Secret" value={made.secret} />
-        <div>
-          <Button onClick={onDone}>I have it</Button>
-        </div>
-      </div>
-    </Notice>
+        </ul>
+      )}
+      {data && (
+        <Dialog open={making} onOpenChange={setMaking} keep title="Make a webhook">
+          <HookForm
+            types={data.types}
+            mayBeInside={resellerId === ""}
+            busy={busy !== ""}
+            error={failed}
+            onCancel={() => setMaking(false)}
+            onSave={(w) =>
+              void run("make", async () => {
+                const res = await createClient(HookService, transport).createHook({
+                  ...w,
+                  resellerId,
+                });
+                setMade({ hook: res.hook?.name ?? w.name, secret: res.secret });
+              }).then((ok) => ok && setMaking(false))
+            }
+          />
+        </Dialog>
+      )}
+      <Dialog
+        open={!!made}
+        onOpenChange={(now) => !now && setMade(undefined)}
+        keep
+        title={`The secret of ${made?.hook}`}
+        footer={
+          <Button variant="primary" onClick={() => setMade(undefined)}>
+            I have it
+          </Button>
+        }
+      >
+        {made && (
+          <div className="flex flex-col gap-3 text-sm">
+            <p>
+              With it, the program can tell that it was us who called. Copy it now:{" "}
+              <strong>we do not show it again</strong>.
+            </p>
+            <CopyField label="Secret" value={made.secret} />
+          </div>
+        )}
+      </Dialog>
+    </div>
   );
 }
 
@@ -133,96 +151,81 @@ function Item({
 }) {
   const hooks = createClient(HookService, useTransport());
   const { busy, error, run } = useAction(onChange);
-  const [open, setOpen] = useState<"change" | "secret" | "remove" | "sent">();
+  const [open, setOpen] = useState<"change" | "secret" | "remove">();
+  const [sent, setSent] = useState(false);
   const [tried, setTried] = useState<Delivery>();
   const stopped = h.stop !== HookStop.UNSPECIFIED;
   const is = howItIs(h);
-  if (open === "change")
-    return (
-      <li className="p-3">
-        <HookForm
-          types={types}
-          hook={h}
-          mayBeInside={mayBeInside}
-          busy={busy !== ""}
-          error={error}
-          onCancel={() => setOpen(undefined)}
-          onSave={(w) =>
-            void run("change", () => hooks.changeHook({ id: h.id, ...w })).then(
-              (ok) => ok && setOpen(undefined),
-            )
-          }
-        />
-      </li>
-    );
+  const close = () => setOpen(undefined);
   return (
-    <li className="flex flex-col gap-3 p-3">
-      <div className="flex flex-col gap-1">
-        <p className="flex flex-wrap items-center gap-2 font-medium break-words">
-          {h.name}
-          <Badge tone={is.tone}>{is.text}</Badge>
-        </p>
-        <p className="font-mono text-xs break-all">{h.url}</p>
-        <p className="text-xs text-fg-muted">
-          {h.types.length > 0 ? `Hears of ${h.types.join(", ")}` : "Hears of everything"}
-          {h.inside && " · May be in a private network"}
-          {h.workedAt && ` · Took something last on ${formatTime(h.workedAt)}`}
-          {h.waiting > 0 && ` · ${h.waiting} on their way`}
-          {h.failed > 0 && ` · ${h.failed} did not arrive`}
-        </p>
+    <li className="flex flex-col gap-3 py-4">
+      <div className="flex flex-wrap items-start gap-3">
+        <div className="flex min-w-0 flex-1 basis-64 flex-col gap-0.5">
+          <p className="flex flex-wrap items-center gap-2 text-base font-medium break-words">
+            {h.name}
+            <Badge tone={is.tone}>{is.text}</Badge>
+          </p>
+          <p className="font-mono text-xs break-all">{h.url}</p>
+          <p className="text-fg-muted">
+            {h.types.length > 0 ? `Hears of ${h.types.join(", ")}` : "Hears of everything"}
+            {h.inside && " · May be in a private network"}
+            {h.workedAt && ` · Took something last on ${formatTime(h.workedAt)}`}
+            {h.waiting > 0 && ` · ${h.waiting} on their way`}
+            {h.failed > 0 && ` · ${h.failed} did not arrive`}
+          </p>
+          {h.oldSecretUntil && (
+            <p className="text-fg-muted">
+              The secret of before is good until {formatTime(h.oldSecretUntil)}, too.
+            </p>
+          )}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            busy={busy === "try"}
+            disabled={busy !== ""}
+            aria-label={`Try it: ${h.name}`}
+            onClick={() =>
+              void run("try", async () => {
+                setTried(undefined);
+                setTried((await hooks.tryHook({ id: h.id })).delivery);
+              })
+            }
+          >
+            Try it
+          </Button>
+          <Button aria-label={`Change…: ${h.name}`} onClick={() => setOpen("change")}>
+            Change…
+          </Button>
+          <Menu
+            align="end"
+            trigger={
+              <Button busy={busy === "stop"} aria-label={`More for ${h.name}`}>
+                More
+                <ChevronDown aria-hidden size={14} />
+              </Button>
+            }
+          >
+            <MenuItem onSelect={() => setSent(!sent)}>
+              {sent ? "Put away what was sent" : "What was sent"}
+            </MenuItem>
+            <MenuItem onSelect={() => setOpen("secret")}>New secret…</MenuItem>
+            <MenuItem
+              disabled={busy !== ""}
+              onSelect={() =>
+                void run("stop", () =>
+                  stopped ? hooks.letHookGoOn({ id: h.id }) : hooks.stopHook({ id: h.id }),
+                )
+              }
+            >
+              {stopped ? "Let it go on" : "Stop it"}
+            </MenuItem>
+            <MenuItem danger onSelect={() => setOpen("remove")}>
+              Remove…
+            </MenuItem>
+          </Menu>
+        </div>
       </div>
-      {h.oldSecretUntil && (
-        <p className="text-xs text-fg-muted">
-          The secret of before is good until {formatTime(h.oldSecretUntil)}, too.
-        </p>
-      )}
-      <div className="flex flex-wrap gap-2">
-        <Button
-          size="sm"
-          busy={busy === "try"}
-          disabled={busy !== ""}
-          aria-label={`Try it: ${h.name}`}
-          onClick={() =>
-            void run("try", async () => {
-              setTried(undefined);
-              setTried((await hooks.tryHook({ id: h.id })).delivery);
-            })
-          }
-        >
-          Try it
-        </Button>
-        <Button
-          size="sm"
-          aria-expanded={open === "sent"}
-          aria-label={`What was sent: ${h.name}`}
-          onClick={() => setOpen(open === "sent" ? undefined : "sent")}
-        >
-          What was sent
-        </Button>
-        <Button size="sm" aria-label={`Change…: ${h.name}`} onClick={() => setOpen("change")}>
-          Change…
-        </Button>
-        <Button size="sm" aria-label={`New secret…: ${h.name}`} onClick={() => setOpen("secret")}>
-          New secret…
-        </Button>
-        <Button
-          size="sm"
-          busy={busy === "stop"}
-          disabled={busy !== ""}
-          aria-label={`${stopped ? "Let it go on" : "Stop it"}: ${h.name}`}
-          onClick={() =>
-            void run("stop", () =>
-              stopped ? hooks.letHookGoOn({ id: h.id }) : hooks.stopHook({ id: h.id }),
-            )
-          }
-        >
-          {stopped ? "Let it go on" : "Stop it"}
-        </Button>
-        <Button size="sm" aria-label={`Remove…: ${h.name}`} onClick={() => setOpen("remove")}>
-          Remove…
-        </Button>
-      </div>
-      {error && <Notice tone="danger">{error}</Notice>}
+      {error && !open && <Notice tone="danger">{error}</Notice>}
       {tried && (
         <Notice tone={tried.state === DeliveryState.DONE ? "success" : "warning"}>
           {tried.state === DeliveryState.DONE
@@ -230,50 +233,68 @@ function Item({
             : `It did not arrive. ${tried.problem}`}
         </Notice>
       )}
-      {open === "secret" && (
-        <Notice tone="info">
-          <div className="flex flex-col gap-3">
-            <p>
-              For a day, we sign with both, so that you can change it in the program without a gap.
-              After that, the secret of now is good for nothing.
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                variant="primary"
-                busy={busy === "secret"}
-                disabled={busy !== ""}
-                onClick={() =>
-                  void run("secret", async () => {
-                    const res = await hooks.newHookSecret({ id: h.id });
-                    onMade({ hook: h.name, secret: res.secret });
-                  }).then((ok) => ok && setOpen(undefined))
-                }
-              >
-                Make a new secret
-              </Button>
-              <Button onClick={() => setOpen(undefined)}>Cancel</Button>
-            </div>
-          </div>
-        </Notice>
-      )}
-      {open === "remove" && (
-        <Notice tone="warning">
-          <div className="flex flex-col gap-3">
-            <p>Nothing is sent there any more, and the list of what was sent goes with it.</p>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                variant="danger"
-                busy={busy === "remove"}
-                onClick={() => void run("remove", () => hooks.removeHook({ id: h.id }))}
-              >
-                Remove {h.name}
-              </Button>
-              <Button onClick={() => setOpen(undefined)}>Keep it</Button>
-            </div>
-          </div>
-        </Notice>
-      )}
-      {open === "sent" && <Sent hook={h} />}
+      {sent && <Sent hook={h} />}
+      <Dialog open={open === "change"} onOpenChange={close} keep title={`Change ${h.name}`}>
+        <HookForm
+          types={types}
+          hook={h}
+          mayBeInside={mayBeInside}
+          busy={busy !== ""}
+          error={error}
+          onCancel={close}
+          onSave={(w) =>
+            void run("change", () => hooks.changeHook({ id: h.id, ...w })).then(
+              (ok) => ok && close(),
+            )
+          }
+        />
+      </Dialog>
+      <Dialog
+        open={open === "secret"}
+        onOpenChange={close}
+        title={`A new secret for ${h.name}`}
+        description="For a day, we sign with both, so that you can change it in the program without a gap. After that, the secret of now is good for nothing."
+        footer={
+          <>
+            <Button onClick={close}>Cancel</Button>
+            <Button
+              variant="primary"
+              busy={busy === "secret"}
+              disabled={busy !== ""}
+              onClick={() =>
+                void run("secret", async () => {
+                  const res = await hooks.newHookSecret({ id: h.id });
+                  onMade({ hook: h.name, secret: res.secret });
+                }).then((ok) => ok && close())
+              }
+            >
+              Make a new secret
+            </Button>
+          </>
+        }
+      >
+        {error && <Notice tone="danger">{error}</Notice>}
+      </Dialog>
+      <Dialog
+        open={open === "remove"}
+        onOpenChange={close}
+        title={`Remove ${h.name}`}
+        description="Nothing is sent there any more, and the list of what was sent goes with it."
+        footer={
+          <>
+            <Button onClick={close}>Keep it</Button>
+            <Button
+              variant="danger"
+              busy={busy === "remove"}
+              onClick={() => void run("remove", () => hooks.removeHook({ id: h.id }))}
+            >
+              Remove {h.name}
+            </Button>
+          </>
+        }
+      >
+        {error && <Notice tone="danger">{error}</Notice>}
+      </Dialog>
     </li>
   );
 }

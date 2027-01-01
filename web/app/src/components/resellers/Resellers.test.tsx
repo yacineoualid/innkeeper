@@ -835,9 +835,9 @@ describe("a name of their own", () => {
     expect(await screen.findByRole("heading", { name: "Rosa Hosting" })).toBeVisible();
     expect(screen.getByText(/the address that those of your host come from/)).toBeVisible();
     expect(screen.getByText(/have your host’s names/)).toBeVisible();
-    expect(screen.queryByRole("button", { name: /shop/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Add a brand" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Remove Rosa Hosting" }));
+    expect(screen.queryByRole("switch", { name: /shop/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Add a brand/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Remove… Rosa Hosting" }));
     expect(screen.getByText(/by your host’s name again/)).toBeVisible();
   });
 
