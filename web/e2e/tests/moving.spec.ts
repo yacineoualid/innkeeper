@@ -11,6 +11,7 @@ import { call, counted } from "../lib/api.ts";
 import { confirmed, firstAdministrator, wizard } from "../lib/newcomer.ts";
 import { addSite, entry, openSection, works } from "../lib/panel.ts";
 import { addVirtualAuthenticator } from "../lib/passkey.ts";
+import { connectRegistrar } from "../lib/sells.ts";
 import { settings } from "../lib/settings.ts";
 import { sayWhoSells } from "../lib/shop.ts";
 import { canCheckSystem, systemCheck, systemCheckFor } from "../lib/system.ts";
@@ -336,14 +337,9 @@ test("their clients come from WHMCS, and owe and have what it says", async () =>
   const billing = "oldbilling.v1.OldBillingService";
 
   // Domains are in the host's account at a registrar, and each ending has a price.
-  await page.goto("/console/sales/domains");
-  await page.getByRole("button", { name: "Connect Openprovider…" }).click();
-  const connect = page.getByRole("form", { name: "Connect Openprovider" });
-  await connect.getByLabel("Name").fill(registrar.name);
-  await connect.getByLabel("Password").fill(registrar.password);
   await confirmed(
     page,
-    () => connect.getByRole("button", { name: "Connect" }).click(),
+    () => connectRegistrar(page, registrar.name, registrar.password),
     page.getByText("Ada Hosting GmbH (4711)"),
   );
   const add = page.getByRole("form", { name: "Add endings" });

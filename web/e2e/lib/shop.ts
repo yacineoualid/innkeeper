@@ -93,23 +93,22 @@ export async function openTheShop(page: Page, force?: () => void, ofReseller = f
   // The server gets ready for sites that nobody made yet, if it is not. If a source of packages
   // fails, it tries again.
   const server = page.getByRole("listitem").filter({ hasText: "A server that is ready" });
-  const open = page.getByRole("button", { name: "Open the shop" });
+  const open = page.getByRole("button", { name: "Open the shop…" });
   await expect(async () => {
     await page.goto("/console/sales/shop");
     await expect(
       page.getByText(
-        force
-          ? "It is closed. One thing is missing before it can open."
-          : "It is closed. All is there that it needs.",
+        force ? /^One thing is missing before it can open\./ : /^All is there that it needs\./,
       ),
     ).toBeVisible({ timeout: 5_000 });
     // For a reseller, that is up to the host.
     if (ofReseller) return expect(server).toHaveCount(0);
-    await expect(server.getByText("Done", { exact: true })).toBeVisible({ timeout: 1_000 });
+    await expect(server).toContainText("Good: ", { timeout: 1_000 });
   }).toPass({ timeout: 10 * 60_000, intervals: [2_000] });
   if (!force) {
     await open.click();
-    await expect(page.getByText("It is open: everybody can order.")).toBeVisible();
+    await page.getByRole("dialog").getByRole("button", { name: "Open the shop" }).click();
+    await expect(page.getByText(/^Everybody can order at /)).toBeVisible();
     return;
   }
   await expect(page.getByText("The panel has no address with https yet.")).toBeVisible();
@@ -121,8 +120,9 @@ export async function openTheShop(page: Page, force?: () => void, ofReseller = f
 
 export async function closeShop(page: Page) {
   await page.goto("/console/sales/shop");
-  await page.getByRole("button", { name: "Close the shop" }).click();
-  await expect(page.getByText(/^It is closed\./)).toBeVisible();
+  await page.getByRole("button", { name: "Close the shop…" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Close the shop" }).click();
+  await expect(page.getByRole("button", { name: "Open the shop…" })).toBeVisible();
 }
 
 /** A browser of somebody who has never been here, at the address of the panel or of a brand. */

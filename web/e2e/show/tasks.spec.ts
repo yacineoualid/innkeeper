@@ -105,7 +105,7 @@ const tasks: Record<string, Task> = {
     "jonas",
     async (page) => {
       await link(page, "Orders and shop").click();
-      await button(page, "Accept the order B-2026-311").click();
+      await button(page, "Accept it: B-2026-311").click();
       await expect(page.getByText(/B-2026-311 is accepted/)).toBeVisible();
     },
   ],

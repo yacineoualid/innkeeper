@@ -121,6 +121,11 @@ export const addresses: Record<Visitor, string[]> = {
     "/console/plans",
     ...[
       "",
+      "/products/new",
+      "/products/product-medium",
+      "/products/product-room",
+      "/products/product-care",
+      "/orders",
       "/shop",
       "/vouchers",
       "/domains",
