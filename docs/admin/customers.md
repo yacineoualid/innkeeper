@@ -207,7 +207,7 @@ You can [suspend it](suspending.md): nothing of it runs, and nothing of it is lo
 
 Under **Your account**, at *Your data*, everybody finds:
 
-- **Download my data**: a file with all that Innkeeper has about them. The EU's data protection law gives everybody a right to that (articles 15 and 20 of the [GDPR](https://eur-lex.europa.eu/eli/reg/2016/679/oj)). If somebody asks you by letter instead, tell them where it is. What is in their tickets, [your note](#a-note-for-all-of-you) about them, and what you have elsewhere, such as in your emails, is not in it: you have to add that yourself.
+- **Download my data**: a file with all that Innkeeper has about them. The EU's data protection law gives everybody a right to that (articles 15 and 20 of the [GDPR](https://eur-lex.europa.eu/eli/reg/2016/679/oj)). If somebody asks you by letter instead, tell them where it is. Their tickets are in it. [Your note](#a-note-for-all-of-you) about them, your notes in the tickets, and what you have elsewhere, such as in your emails, are not: you have to add those yourself.
 - **Delete my account…** If they are the last owner of a customer, that is closed with it. So these things have to be done first, and the page says which, with a link to each: its projects are removed, its products have ended, no order is open, every bill is paid, and no money is left that is theirs.
 
 What goes: their name, email address, passkeys, sessions and choices, and with the customer its address, its ways to pay (also at the payment service) and who is in it. They get an email that it is done.
