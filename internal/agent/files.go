@@ -68,6 +68,8 @@ type files struct {
 	home func(name string) string
 	now  func() time.Time
 	log  *slog.Logger
+	// own looks for files and packs folders; nil for neither.
+	own *ownFiles
 
 	mu       sync.Mutex
 	sessions map[string]*fileSession
@@ -80,6 +82,7 @@ func newFiles(sd Systemd, log *slog.Logger) *files {
 		home:     account.Home,
 		now:      time.Now,
 		log:      log,
+		own:      newOwnFiles(sd, log),
 		sessions: map[string]*fileSession{},
 	}
 }
@@ -274,12 +277,24 @@ func (f *files) answer(ctx context.Context, req *agentv1.AgentRequest, fr *agent
 		paths = []string{op.Read.GetPath()}
 	case *agentv1.FileRequest_Write:
 		paths = []string{op.Write.GetPath()}
+	case *agentv1.FileRequest_Find:
+		paths = []string{op.Find.GetPath()}
+	case *agentv1.FileRequest_Pack:
+		paths = []string{op.Pack.GetPath()}
 	default:
 		return requestError(req, agentv1.AgentError_CODE_UNSUPPORTED, "this agent does not know this file operation")
 	}
 	for _, p := range paths {
 		if _, err := within(home, p); err != nil {
 			return invalid(err.Error())
+		}
+	}
+	if f.own != nil {
+		switch op := fr.GetOp().(type) {
+		case *agentv1.FileRequest_Find:
+			return f.own.find(ctx, uid, op.Find)
+		case *agentv1.FileRequest_Pack:
+			return f.own.pack(ctx, req, name, uid, op.Pack.GetPath())
 		}
 	}
 	s, release, err := f.session(name, uid, fr.GetClient())

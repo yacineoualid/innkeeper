@@ -196,6 +196,8 @@ func looksInto(req *agentv1.AgentRequest) string {
 		return b.File.GetAccount()
 	case *agentv1.AgentRequest_OpenDatabaseTool:
 		return b.OpenDatabaseTool.GetAccount()
+	case *agentv1.AgentRequest_FindDatabaseUses:
+		return b.FindDatabaseUses.GetAccount()
 	}
 	return ""
 }

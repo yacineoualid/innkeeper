@@ -284,13 +284,16 @@ func TestManualBackup(t *testing.T) {
 	} else {
 		wantCode(t, err, connect.CodeFailedPrecondition, "choose one in Settings")
 	}
-	if l := h.list(p); l.GetPlace() != nil || l.GetNextAt() != nil || !l.GetNightly() {
+	if l := h.list(p); l.GetPlace() != nil || l.GetKeep() != nil || l.GetNextAt() != nil || !l.GetNightly() {
 		t.Errorf("without a place: %v", l)
 	}
 	sv.sameDisk = true
 	h.mustSave(directory("/var/backups/innkeeper"), "")
 	if len(sv.tried) != 1 || sv.tried[0].GetDirectory() != "/var/backups/innkeeper" {
 		t.Errorf("tried %v", sv.tried)
+	}
+	if k := h.list(p).GetKeep(); k.GetDays() != 7 || k.GetWeeks() != 4 || k.GetMonths() != 6 {
+		t.Errorf("they are kept for %v", k)
 	}
 	if l := h.list(p).GetPlace(); l.GetName() != "/var/backups/innkeeper" || !l.GetSameDisk() || l.GetOldVersions() != 0 {
 		t.Errorf("the place %v", l)
@@ -461,6 +464,9 @@ func TestWeeklyTidying(t *testing.T) {
 	h, sv := newHarness(t)
 	p := h.addProject("alice", h.node, 100*time.Hour)
 	h.mustSave(&setupv1.Backups{Target: setupv1.BackupTarget_BACKUP_TARGET_LOCAL, LocalPath: "/srv/b", Keep: &setupv1.BackupRetention{Days: 3}}, "")
+	if k := h.list(p).GetKeep(); k.GetDays() != 3 || k.GetWeeks() != 0 || k.GetMonths() != 0 {
+		t.Errorf("they are kept for %v", k)
+	}
 	var parts []uint32
 	prunes := 0
 	for day := range 90 {

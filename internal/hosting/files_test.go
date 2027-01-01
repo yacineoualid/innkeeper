@@ -109,7 +109,7 @@ func (h *harness) auditCount(action string) int {
 func TestFileServiceRules(t *testing.T) {
 	methods := hostingv1.File_innkeeper_hosting_v1_files_proto.Services().ByName("FileService").Methods()
 	names := []string{
-		"ListFiles", "ReadFile", "WriteFile", "MakeDirectory", "RenameFile", "DeleteFile", "ChangeFileMode",
+		"ListFiles", "FindFiles", "ReadFile", "WriteFile", "MakeDirectory", "RenameFile", "DeleteFile", "ChangeFileMode",
 		"StartUpload", "SendUploadChunk", "CancelUpload", "UnpackIntoSite", "ReadUnpacking", "CreateDownload",
 	}
 	if methods.Len() != len(names) {
@@ -208,6 +208,49 @@ func TestListFiles(t *testing.T) {
 	fake.answer = func(*agentv1.FileRequest) (*agentv1.AgentResponse, error) { return nil, nodes.ErrOffline }
 	if _, err := files.ListFiles(h.owner, &hostingv1.ListFilesRequest{ProjectId: alice.GetId()}); codeOf(err) != connect.CodeFailedPrecondition {
 		t.Errorf("offline: %v", err)
+	}
+}
+
+func TestFindFiles(t *testing.T) {
+	h := newHarness(t)
+	files := fileHandler{h.svc}
+	h.addNode("main", time.Second, "web")
+	alice := h.mustCreate("alice", "")
+	h.sync()
+	fake := newFakeFiles(h)
+	fake.answer = func(*agentv1.FileRequest) (*agentv1.AgentResponse, error) {
+		return &agentv1.AgentResponse{Result: &agentv1.AgentResponse_File{File: &agentv1.FileResponse{
+			Truncated: true, Found: []*agentv1.FileEntry{{Name: "public/css/style.css", Type: "file", Size: 12, Mode: 0o640}, {Name: "styles", Type: "directory"}},
+		}}}, nil
+	}
+	find := func(folder, name string) (*hostingv1.FindFilesResponse, error) {
+		return files.FindFiles(h.owner, &hostingv1.FindFilesRequest{ProjectId: alice.GetId(), Path: folder, Name: name})
+	}
+	got, err := find("sites/blog", "  my   style ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if q := fake.last().GetFind(); q.GetPath() != "/home/alice/sites/blog" || q.GetName() != "my style" {
+		t.Errorf("the server was asked for %v", q)
+	}
+	if f := got.GetFiles(); !got.GetMore() || len(f) != 2 || f[0].GetPath() != "sites/blog/public/css/style.css" || f[0].GetEntry().GetName() != "style.css" || f[0].GetEntry().GetSize() != 12 ||
+		f[1].GetPath() != "sites/blog/styles" || f[1].GetEntry().GetType() != hostingv1.FileType_FILE_TYPE_DIRECTORY {
+		t.Errorf("found %v", got)
+	}
+	if got, err := find("", "ö1"); err != nil || got.GetFiles()[1].GetPath() != "styles" || fake.last().GetFind().GetPath() != "/home/alice" {
+		t.Errorf("from the home: %v, %v", got, err)
+	}
+	n := fake.count()
+	for _, name := range []string{"", "x", " y ", strings.Repeat("x", 101), "a\nb\x00", "\xff\xfe"} {
+		if _, err := find("", name); codeOf(err) != connect.CodeInvalidArgument {
+			t.Errorf("%q: %v", name, err)
+		}
+	}
+	if _, err := find("../bob", "style"); codeOf(err) != connect.CodeInvalidArgument {
+		t.Errorf("elsewhere: %v", err)
+	}
+	if fake.count() != n {
+		t.Error("the server was asked all the same")
 	}
 }
 
@@ -355,6 +398,14 @@ func TestReadFile(t *testing.T) {
 	}
 	if !fake.tunnels[0].isClosed() {
 		t.Error("the tunnel was left open")
+	}
+	// A picture can be larger.
+	fake.fill = func(tun *fakeTermTunnel) { tun.fromAgent <- end(0, "") }
+	if _, err := files.ReadFile(h.owner, &hostingv1.ReadFileRequest{ProjectId: alice.GetId(), Path: "public/Tulips.JPG", Picture: true}); err != nil || fake.last().GetRead().GetMaxSize() != 8<<20 {
+		t.Errorf("a picture: %v, asked for %v", err, fake.last().GetRead())
+	}
+	if _, err := files.ReadFile(h.owner, &hostingv1.ReadFileRequest{ProjectId: alice.GetId(), Path: "public/index.php", Picture: true}); codeOf(err) != connect.CodeInvalidArgument {
+		t.Errorf("a program as a picture: %v", err)
 	}
 
 	if _, err := read(data("<?php"), end(1, "read the file: input/output error")); codeOf(err) != connect.CodeAborted || !strings.Contains(err.Error(), "input/output") {

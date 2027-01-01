@@ -756,6 +756,7 @@ message AgentRequest {
     UploadArchiveRequest upload_archive = 84;
     StartUnpackRequest start_unpack = 85;
     ReadUnpackRequest read_unpack = 86;
+    FindDatabaseUsesRequest find_database_uses = 87;
   }
 }
 
@@ -840,6 +841,7 @@ message AgentResponse {
     UploadArchiveResponse upload_archive = 84;
     StartUnpackResponse start_unpack = 85;
     ReadUnpackResponse read_unpack = 86;
+    FindDatabaseUsesResponse find_database_uses = 87;
   }
 }
 
@@ -1313,11 +1315,23 @@ message FileRequest {
     // New bytes for a file, through a tunnel: the agent answers, takes
     // size bytes, puts them in place and sends an end.
     WriteFile write = 16;
+    // Files and folders by a part of their name, below a folder.
+    FindFiles find = 17;
+    // A folder as a ZIP file, through a tunnel: the agent answers with what is in it, then sends
+    // the bytes and an end. A folder with more than 4 GiB or 100,000 files is refused.
+    FilePath pack = 18;
   }
 }
 
 message FilePath {
   string path = 1;
+}
+
+// FindFiles looks for files and folders whose names have all these words in them, below a folder. It takes
+// 20 seconds at most, and follows no links.
+message FindFiles {
+  string path = 1;
+  string name = 2;
 }
 
 message RenameFile {
@@ -1355,8 +1369,10 @@ message FileResponse {
   // many for one answer.
   repeated FileEntry entries = 1;
   bool truncated = 2;
-  // For read: the file.
+  // For read: the file. For pack: the folder, with the size of all that is in it.
   FileEntry entry = 3;
+  // For find: the first 200, what fits best first. Their names are paths from the folder in which it looked.
+  repeated FileEntry found = 4;
 }
 
 // FileEntry is a file, folder or link, as lstat sees it.
@@ -3647,4 +3663,23 @@ message UnpackProgress {
   uint32 left_out_count = 9;
   // What lies beside the folder that visitors see, by name: at most 20.
   repeated string beside = 10;
+}
+
+// FindDatabaseUsesRequest asks which of a project's sites have which of its databases in their settings, such
+// as in wp-config.php or .env. The agent reads those as the project.
+message FindDatabaseUsesRequest {
+  string account = 1;
+  uint32 uid = 2;
+  // By their full names, such as alice_shop: 500 at most.
+  repeated string databases = 3;
+}
+
+message FindDatabaseUsesResponse {
+  repeated DatabaseUse uses = 1;
+}
+
+// DatabaseUse is that a site has a database's name in its settings.
+message DatabaseUse {
+  string site = 1;
+  string database = 2;
 }

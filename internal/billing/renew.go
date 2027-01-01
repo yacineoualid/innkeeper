@@ -354,18 +354,12 @@ func (s *Service) bill(ctx context.Context, tx pgx.Tx, q *db.Queries, h having, 
 	}
 	// What costs nothing is on no bill.
 	var lines []Line
-	when := paidBy{notBefore: &items[0].begins}
 	for _, i := range items {
 		if !i.line.Price.IsZero() {
 			lines = append(lines, i.line)
 		}
-		if i.begins.Before(*when.notBefore) {
-			when.notBefore = &i.begins
-		}
-		if i.payBy != nil && (when.by == nil || i.payBy.Before(*when.by)) {
-			when.by = i.payBy
-		}
 	}
+	when := paidFor(items)
 	for _, e := range ends {
 		if err := q.SetBilledTo(ctx, db.SetBilledToParams{ID: e.id, BilledTo: e.billedTo, Anchor: int16(e.anchor)}); err != nil { //nolint:gosec // a day of the month
 			return id, "", err
@@ -415,6 +409,20 @@ func (s *Service) bill(ctx context.Context, tx pgx.Tx, q *db.Queries, h having, 
 	}
 	_, err = audit.Append(ctx, q, h.now, audit.Event{Action: audit.ActionInvoiceIssued, ActorUserID: by, TargetType: "invoice", TargetID: i.ID.String(), Details: details})
 	return i.ID, *i.Number, err
+}
+
+// paidFor says when a bill for these is to be paid.
+func paidFor(items []item) paidBy {
+	when := paidBy{notBefore: &items[0].begins}
+	for _, i := range items {
+		if i.begins.Before(*when.notBefore) {
+			when.notBefore = &i.begins
+		}
+		if i.payBy != nil && (when.by == nil || i.payBy.Before(*when.by)) {
+			when.by = i.payBy
+		}
+	}
+	return when
 }
 
 // Run does once an hour what Round does, until ctx ends.
@@ -798,14 +806,7 @@ func (s *Service) coming(ctx context.Context, q *db.Queries, subs []db.LivingSub
 		if err != nil {
 			return err
 		}
-		m := &billingv1.ComingBill{CustomerId: b.customer.String(), CustomerName: b.items[0].sub.CustomerName, BillOn: timestamppb.New(b.on), Due: !b.on.After(today)}
-		for _, i := range b.items {
-			l := &billingv1.RenewalLine{SubscriptionId: i.sub.Subscription.ID.String(), Description: i.line.Description}
-			if i.line.From != nil {
-				l.From, l.To = timestamppb.New(*i.line.From), timestamppb.New(*i.line.To)
-			}
-			m.Lines = append(m.Lines, l)
-		}
+		m := &billingv1.ComingBill{CustomerId: b.customer.String(), CustomerName: b.items[0].sub.CustomerName, BillOn: timestamppb.New(b.on), Due: !b.on.After(today), Lines: b.lines()}
 		t, err := b.sum(deal)
 		if err != nil {
 			return err
@@ -821,6 +822,18 @@ type nextBill struct {
 	customer uuid.UUID
 	on       time.Time
 	items    []item
+}
+
+// lines are what it is for.
+func (b *nextBill) lines() []*billingv1.RenewalLine {
+	out := make([]*billingv1.RenewalLine, len(b.items))
+	for n, i := range b.items {
+		out[n] = &billingv1.RenewalLine{SubscriptionId: i.sub.Subscription.ID.String(), Description: i.line.Description}
+		if i.line.From != nil {
+			out[n].From, out[n].To = timestamppb.New(*i.line.From), timestamppb.New(*i.line.To)
+		}
+	}
+	return out
 }
 
 // sum works the bill out. Nobody is asked for taxes that somebody else says.

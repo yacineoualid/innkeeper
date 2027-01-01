@@ -80,6 +80,12 @@ service DatabaseService {
       get: "/projects/{project_id}/database-sizes"
     };
   }
+  // FindDatabaseUses returns which sites have which databases in their settings, such as in
+  // wp-config.php or .env. The project's server looks, so it has to be connected.
+  rpc FindDatabaseUses(FindDatabaseUsesRequest) returns (FindDatabaseUsesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
   // OpenDatabaseTool signs the caller in to the project's databases of an
   // engine in its tool (phpMyAdmin for MariaDB, Adminer for PostgreSQL),
   // through a temporary database user that the server makes, valid for an
@@ -285,3 +291,17 @@ message RemoveDatabaseUserRequest {
 }
 
 message RemoveDatabaseUserResponse {}
+
+message FindDatabaseUsesRequest {
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
+}
+
+message FindDatabaseUsesResponse {
+  repeated DatabaseUse uses = 1;
+}
+
+// DatabaseUse is a database that some sites have in their settings.
+message DatabaseUse {
+  string database_id = 1;
+  repeated string site_ids = 2;
+}

@@ -1,0 +1,84 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.billing.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/billing/v1/renewals.proto";
+import "innkeeper/options/v1/options.proto";
+import "innkeeper/sales/v1/money.proto";
+
+// AheadService tells customers which bills will come, and what comes of one that is late (ADR-0082). It says
+// what Innkeeper does by itself, by the rules of today: whoever sells can always do otherwise. Days are at
+// midnight in UTC, whatever the time zone of the seller is.
+service AheadService {
+  // ReadAhead returns that of a customer. FailedPrecondition where nothing is sold.
+  rpc ReadAhead(ReadAheadRequest) returns (ReadAheadResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "billing.read";
+    option (innkeeper.options.v1.program) = {
+      area: "bills"
+      get: "/customers/{customer_id}/bills-ahead"
+    };
+  }
+}
+
+message ReadAheadRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+}
+
+message ReadAheadResponse {
+  // The bills of the next 13 months, the next one first, up to 6. None if they do not come by themselves.
+  repeated BillAhead bills = 1;
+  // Those that are late, the longest first.
+  repeated BillBehind late = 2;
+}
+
+// BillAhead is a bill that will come, if nothing changes until then.
+message BillAhead {
+  google.protobuf.Timestamp bill_on = 1;
+  // The last day on which it is to be paid.
+  google.protobuf.Timestamp due_on = 2;
+  repeated RenewalLine lines = 3;
+  // With the tax as it is today.
+  innkeeper.sales.v1.Money gross = 4;
+  // A tax of the USA comes on top, which is known when it is written.
+  bool plus_tax = 5;
+  // It is paid by itself on the last day, with the way that the customer keeps.
+  bool taken = 6;
+}
+
+// Behind is why nothing happens about a late bill for now.
+enum Behind {
+  BEHIND_UNSPECIFIED = 0;
+  // The money is on its way.
+  BEHIND_MOVING = 1;
+  // The customer has their bank look at a payment for it.
+  BEHIND_DISPUTED = 2;
+  // They have more time.
+  BEHIND_MORE_TIME = 3;
+}
+
+// BillBehind is a bill that is not paid in time, and what comes next if it stays so.
+message BillBehind {
+  string invoice_id = 1;
+  string number = 2;
+  innkeeper.sales.v1.Money owed = 3;
+  google.protobuf.Timestamp due_on = 4;
+  Behind waits = 5;
+  // Until when they have more time.
+  google.protobuf.Timestamp more_until = 6;
+  // Innkeeper tried to take it with the way that they keep, and could not. And when it tries again; unset for
+  // no more.
+  bool refused = 7;
+  google.protobuf.Timestamp try_on = 8;
+  // The projects that it is for, by name.
+  repeated string projects = 9;
+  // When these stand still, or since when they do. Unset for never.
+  google.protobuf.Timestamp stops_on = 10;
+  google.protobuf.Timestamp stopped_on = 11;
+  // When what the bill is for ends, or since when it has. Unset for never.
+  google.protobuf.Timestamp ends_on = 12;
+  google.protobuf.Timestamp ended_on = 13;
+}

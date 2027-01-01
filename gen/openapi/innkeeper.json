@@ -2148,6 +2148,73 @@
     }
    }
   },
+  "/customers/{customerId}/bills-ahead": {
+   "get": {
+    "operationId": "readAhead",
+    "tags": [
+     "Bills and payments"
+    ],
+    "summary": "Returns that of a customer",
+    "description": "failed_precondition where nothing is sold.",
+    "x-innkeeper-needs": {
+     "area": "bills",
+     "level": "see",
+     "for": [
+      "host",
+      "reseller",
+      "customer"
+     ]
+    },
+    "parameters": [
+     {
+      "name": "customerId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "bills": {
+           "type": "array",
+           "description": "The bills of the next 13 months, the next one first, up to 6. None if they do not come by themselves.",
+           "items": {
+            "$ref": "#/components/schemas/BillAhead"
+           }
+          },
+          "late": {
+           "type": "array",
+           "description": "Those that are late, the longest first.",
+           "items": {
+            "$ref": "#/components/schemas/BillBehind"
+           }
+          }
+         }
+        }
+       }
+      },
+      "description": "It was done."
+     },
+     "default": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      },
+      "description": "It was not done."
+     }
+    }
+   }
+  },
   "/customers/{customerId}/bills/{invoiceId}": {
    "delete": {
     "operationId": "removeDraft",
@@ -6000,6 +6067,10 @@
           "damage": {
            "type": "string",
            "description": "What was wrong when the server last read the backups back; empty if nothing was."
+          },
+          "keep": {
+           "$ref": "#/components/schemas/BackupKeep",
+           "description": "For how long they are kept. Not set without a place."
           },
           "nextAt": {
            "type": "string",
@@ -12150,6 +12221,27 @@
      }
     }
    },
+   "BackupKeep": {
+    "type": "object",
+    "description": "BackupKeep is how many backups of the nights stay: the last one of so many days, then of so many weeks, and then of so many months, counted from the newest.",
+    "properties": {
+     "days": {
+      "type": "integer",
+      "format": "int64",
+      "minimum": 0
+     },
+     "months": {
+      "type": "integer",
+      "format": "int64",
+      "minimum": 0
+     },
+     "weeks": {
+      "type": "integer",
+      "format": "int64",
+      "minimum": 0
+     }
+    }
+   },
    "BackupKind": {
     "type": "string",
     "description": "- BACKUP_KIND_NIGHTLY: Innkeeper made it, at night.\n- BACKUP_KIND_MANUAL: Somebody asked for it.\n- BACKUP_KIND_BEFORE_RESTORE: It is of the state before a restore, and kept for seven days.\n- BACKUP_KIND_LAST: It was made before the project was to be removed.\n- BACKUP_KIND_SUSPENDED: It was made when the project was suspended because a bill was not paid, or because its product had ended, so that its people can take their data along.",
@@ -12310,6 +12402,109 @@
      "number": {
       "type": "string",
       "description": "An IBAN, or the number that the country's banks use. An IBAN with a wrong check digit is refused."
+     }
+    }
+   },
+   "Behind": {
+    "type": "string",
+    "description": "Behind is why nothing happens about a late bill for now.\n\n- BEHIND_MOVING: The money is on its way.\n- BEHIND_DISPUTED: The customer has their bank look at a payment for it.\n- BEHIND_MORE_TIME: They have more time.",
+    "enum": [
+     "BEHIND_UNSPECIFIED",
+     "BEHIND_MOVING",
+     "BEHIND_DISPUTED",
+     "BEHIND_MORE_TIME"
+    ]
+   },
+   "BillAhead": {
+    "type": "object",
+    "description": "BillAhead is a bill that will come, if nothing changes until then.",
+    "properties": {
+     "billOn": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "dueOn": {
+      "type": "string",
+      "format": "date-time",
+      "description": "The last day on which it is to be paid."
+     },
+     "gross": {
+      "$ref": "#/components/schemas/Money",
+      "description": "With the tax as it is today."
+     },
+     "lines": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/RenewalLine"
+      }
+     },
+     "plusTax": {
+      "type": "boolean",
+      "description": "A tax of the USA comes on top, which is known when it is written."
+     },
+     "taken": {
+      "type": "boolean",
+      "description": "It is paid by itself on the last day, with the way that the customer keeps."
+     }
+    }
+   },
+   "BillBehind": {
+    "type": "object",
+    "description": "BillBehind is a bill that is not paid in time, and what comes next if it stays so.",
+    "properties": {
+     "dueOn": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "endedOn": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "endsOn": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When what the bill is for ends, or since when it has. Unset for never."
+     },
+     "invoiceId": {
+      "type": "string"
+     },
+     "moreUntil": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Until when they have more time."
+     },
+     "number": {
+      "type": "string"
+     },
+     "owed": {
+      "$ref": "#/components/schemas/Money"
+     },
+     "projects": {
+      "type": "array",
+      "description": "The projects that it is for, by name.",
+      "items": {
+       "type": "string"
+      }
+     },
+     "refused": {
+      "type": "boolean",
+      "description": "Innkeeper tried to take it with the way that they keep, and could not. And when it tries again; unset for no more."
+     },
+     "stoppedOn": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "stopsOn": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When these stand still, or since when they do. Unset for never."
+     },
+     "tryOn": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "waits": {
+      "$ref": "#/components/schemas/Behind"
      }
     }
    },
@@ -16766,6 +16961,27 @@
       "minimum": 0
      },
      "removedAt": {
+      "type": "string",
+      "format": "date-time"
+     }
+    }
+   },
+   "RenewalLine": {
+    "type": "object",
+    "description": "RenewalLine is a period of something that a customer has.",
+    "properties": {
+     "description": {
+      "type": "string"
+     },
+     "from": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Unset for what has no period."
+     },
+     "subscriptionId": {
+      "type": "string"
+     },
+     "to": {
       "type": "string",
       "format": "date-time"
      }

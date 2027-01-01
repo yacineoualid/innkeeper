@@ -28,6 +28,8 @@ const (
 const (
 	// FileServiceListFilesProcedure is the procedure name of the FileService's ListFiles RPC.
 	FileServiceListFilesProcedure = "/innkeeper.hosting.v1.FileService/ListFiles"
+	// FileServiceFindFilesProcedure is the procedure name of the FileService's FindFiles RPC.
+	FileServiceFindFilesProcedure = "/innkeeper.hosting.v1.FileService/FindFiles"
 	// FileServiceReadFileProcedure is the procedure name of the FileService's ReadFile RPC.
 	FileServiceReadFileProcedure = "/innkeeper.hosting.v1.FileService/ReadFile"
 	// FileServiceWriteFileProcedure is the procedure name of the FileService's WriteFile RPC.
@@ -61,6 +63,14 @@ var (
 			StreamType:       connect.StreamTypeUnary,
 			Schema:           v1.File_innkeeper_hosting_v1_files_proto.Services().ByName("FileService").Methods().ByName("ListFiles"),
 			Procedure:        FileServiceListFilesProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
+	fileServiceFindFilesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_hosting_v1_files_proto.Services().ByName("FileService").Methods().ByName("FindFiles"),
+			Procedure:        FileServiceFindFilesProcedure,
 			IdempotencyLevel: connect.IdempotencyNoSideEffects,
 		}
 	})
@@ -156,7 +166,10 @@ var (
 type FileServiceClient interface {
 	// ListFiles returns a folder's entries.
 	ListFiles(context.Context, *v1.ListFilesRequest) (*v1.ListFilesResponse, error)
-	// ReadFile returns a file of at most 2 MiB, for the editor.
+	// FindFiles returns the files and folders below a folder whose names have some words in them. It
+	// takes up to 20 seconds, and follows no links.
+	FindFiles(context.Context, *v1.FindFilesRequest) (*v1.FindFilesResponse, error)
+	// ReadFile returns a file of at most 2 MiB, for the editor, or a picture of at most 8 MiB.
 	ReadFile(context.Context, *v1.ReadFileRequest) (*v1.ReadFileResponse, error)
 	// WriteFile saves a file of at most 2 MiB: written beside it, then put
 	// in its place, keeping its mode.
@@ -186,10 +199,10 @@ type FileServiceClient interface {
 	UnpackIntoSite(context.Context, *v1.UnpackIntoSiteRequest) (*v1.UnpackIntoSiteResponse, error)
 	// ReadUnpacking says how the last one of a site does.
 	ReadUnpacking(context.Context, *v1.ReadUnpackingRequest) (*v1.ReadUnpackingResponse, error)
-	// CreateDownload returns a link that downloads a file of up to 4 GiB: once,
-	// within a minute, and only in the session that asked for it. The link is
-	// a plain GET outside /rpc/, as browsers save files from navigations
-	// (ADR-0024, decision 6).
+	// CreateDownload returns a link that downloads a file of up to 4 GiB, or a
+	// folder with up to that much in it as a ZIP file: once, within a minute, and
+	// only in the session that asked for it. The link is a plain GET outside
+	// /rpc/, as browsers save files from navigations (ADR-0024, decision 6).
 	CreateDownload(context.Context, *v1.CreateDownloadRequest) (*v1.CreateDownloadResponse, error)
 }
 
@@ -203,7 +216,10 @@ func NewFileServiceClient(client *connect.Client) FileServiceClient {
 type FileServiceHandler interface {
 	// ListFiles returns a folder's entries.
 	ListFiles(context.Context, *v1.ListFilesRequest) (*v1.ListFilesResponse, error)
-	// ReadFile returns a file of at most 2 MiB, for the editor.
+	// FindFiles returns the files and folders below a folder whose names have some words in them. It
+	// takes up to 20 seconds, and follows no links.
+	FindFiles(context.Context, *v1.FindFilesRequest) (*v1.FindFilesResponse, error)
+	// ReadFile returns a file of at most 2 MiB, for the editor, or a picture of at most 8 MiB.
 	ReadFile(context.Context, *v1.ReadFileRequest) (*v1.ReadFileResponse, error)
 	// WriteFile saves a file of at most 2 MiB: written beside it, then put
 	// in its place, keeping its mode.
@@ -233,10 +249,10 @@ type FileServiceHandler interface {
 	UnpackIntoSite(context.Context, *v1.UnpackIntoSiteRequest) (*v1.UnpackIntoSiteResponse, error)
 	// ReadUnpacking says how the last one of a site does.
 	ReadUnpacking(context.Context, *v1.ReadUnpackingRequest) (*v1.ReadUnpackingResponse, error)
-	// CreateDownload returns a link that downloads a file of up to 4 GiB: once,
-	// within a minute, and only in the session that asked for it. The link is
-	// a plain GET outside /rpc/, as browsers save files from navigations
-	// (ADR-0024, decision 6).
+	// CreateDownload returns a link that downloads a file of up to 4 GiB, or a
+	// folder with up to that much in it as a ZIP file: once, within a minute, and
+	// only in the session that asked for it. The link is a plain GET outside
+	// /rpc/, as browsers save files from navigations (ADR-0024, decision 6).
 	CreateDownload(context.Context, *v1.CreateDownloadRequest) (*v1.CreateDownloadResponse, error)
 }
 
@@ -246,6 +262,7 @@ func RegisterFileServiceHandler(server *connect.Server, svc FileServiceHandler) 
 	adapter := fileServiceHandler{svc: svc}
 	server.Register(
 		connect.Method{Spec: fileServiceListFilesSpec(), Handler: adapter.listFiles},
+		connect.Method{Spec: fileServiceFindFilesSpec(), Handler: adapter.findFiles},
 		connect.Method{Spec: fileServiceReadFileSpec(), Handler: adapter.readFile},
 		connect.Method{Spec: fileServiceWriteFileSpec(), Handler: adapter.writeFile},
 		connect.Method{Spec: fileServiceMakeDirectorySpec(), Handler: adapter.makeDirectory},
@@ -266,6 +283,10 @@ type UnimplementedFileServiceHandler struct{}
 
 func (UnimplementedFileServiceHandler) ListFiles(context.Context, *v1.ListFilesRequest) (*v1.ListFilesResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.FileService.ListFiles is not implemented")
+}
+
+func (UnimplementedFileServiceHandler) FindFiles(context.Context, *v1.FindFilesRequest) (*v1.FindFilesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.FileService.FindFiles is not implemented")
 }
 
 func (UnimplementedFileServiceHandler) ReadFile(context.Context, *v1.ReadFileRequest) (*v1.ReadFileResponse, error) {
@@ -323,6 +344,14 @@ type fileServiceClient struct {
 func (c *fileServiceClient) ListFiles(ctx context.Context, req *v1.ListFilesRequest) (*v1.ListFilesResponse, error) {
 	var res v1.ListFilesResponse
 	if err := c.client.CallUnary(ctx, fileServiceListFilesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *fileServiceClient) FindFiles(ctx context.Context, req *v1.FindFilesRequest) (*v1.FindFilesResponse, error) {
+	var res v1.FindFilesResponse
+	if err := c.client.CallUnary(ctx, fileServiceFindFilesSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -432,6 +461,18 @@ func (h fileServiceHandler) listFiles(ctx context.Context, _ connect.Spec, strea
 		return err
 	}
 	res, err := h.svc.ListFiles(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h fileServiceHandler) findFiles(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.FindFilesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.FindFiles(ctx, &req)
 	if err != nil {
 		return err
 	}
