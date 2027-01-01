@@ -83,6 +83,12 @@ func (s *Service) cancelPage(ctx context.Context, q *db.Queries, brand uuid.UUID
 	return seller, set, err == nil, err
 }
 
+// Cancels says whether contracts can be ended at the address at which it is asked for.
+func (s *Service) Cancels(ctx context.Context, q *db.Queries) (bool, error) {
+	_, _, ok, err := s.cancelPage(ctx, q, brands.Here(ctx).ID)
+	return ok, err
+}
+
 func hostName(s db.Seller) string { return cmp.Or(s.TradeName, s.LegalName) }
 
 // ReadCancellationPage implements the CancellationService.

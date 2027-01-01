@@ -2,46 +2,55 @@
 
 import { Menu, MenuLabel, MenuRadioGroup, MenuRadioItem } from "@innkeeper/ui";
 import { Monitor, Moon, Sun } from "lucide-react";
+import { type FrontLanguage, frontWords } from "../lib/frontWords.ts";
 import { setThemePreference, type ThemePreference, useTheme } from "../lib/theme.ts";
 
-const options: Record<ThemePreference, { label: string; Icon: typeof Sun }> = {
-  system: { label: "System", Icon: Monitor },
-  light: { label: "Light", Icon: Sun },
-  dark: { label: "Dark", Icon: Moon },
-};
+const icons: Record<ThemePreference, typeof Sun> = { system: Monitor, light: Sun, dark: Moon };
 
 /** One button that opens the choice of colour theme, to save room on phones. */
-export function ThemeToggle() {
+export function ThemeToggle({ language = "en" }: { language?: FrontLanguage }) {
   const { preference } = useTheme();
-  const { label, Icon } = options[preference];
+  const w = frontWords[language];
+  const Icon = icons[preference];
   return (
     <Menu
       align="end"
       trigger={
         <button
           type="button"
-          aria-label={`Colour theme: ${label}`}
-          title="Colour theme"
+          aria-label={`${w.theme}: ${w.themes[preference]}`}
+          title={w.theme}
           className="rounded-full border border-line bg-surface p-2 text-fg-muted transition-colors hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         >
           <Icon aria-hidden size={16} />
         </button>
       }
     >
-      <MenuLabel>Colour theme</MenuLabel>
+      <ThemeChoice language={language} />
+    </Menu>
+  );
+}
+
+/** The choice itself, for a menu that has more in it. */
+export function ThemeChoice({ language = "en" }: { language?: FrontLanguage }) {
+  const { preference } = useTheme();
+  const w = frontWords[language];
+  return (
+    <>
+      <MenuLabel>{w.theme}</MenuLabel>
       <MenuRadioGroup value={preference} onChange={setThemePreference}>
-        {(Object.keys(options) as ThemePreference[]).map((value) => {
-          const option = options[value];
+        {(Object.keys(icons) as ThemePreference[]).map((value) => {
+          const Icon = icons[value];
           return (
             <MenuRadioItem key={value} value={value}>
               <span className="flex items-center gap-2">
-                <option.Icon aria-hidden size={14} />
-                {option.label}
+                <Icon aria-hidden size={14} />
+                {w.themes[value]}
               </span>
             </MenuRadioItem>
           );
         })}
       </MenuRadioGroup>
-    </Menu>
+    </>
   );
 }

@@ -11,6 +11,8 @@ import { Checkbox, ChoiceGroup, Field, Notice, SelectField } from "@innkeeper/ui
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { countriesIn } from "../lib/countries.ts";
 import { errorMessage } from "../lib/errors.ts";
+import { at } from "../lib/frontWords.ts";
+import { useWide } from "../lib/wide.ts";
 import {
   type BuyerDraft,
   type BuyerField,
@@ -33,12 +35,11 @@ import {
 } from "./holder.ts";
 import { type Fields, type FieldsState, PayFields } from "./PayFields.tsx";
 import {
-  at,
   beginsWith,
   isBadDomain,
+  Often,
   OrderButton,
   Part,
-  Periods,
   SiteWish,
   Sum,
   type Tick,
@@ -164,6 +165,9 @@ function Order({
   const countries = useMemo(() => countriesIn(language), [language]);
   const way: Way = quote && !quote.checkout ? "transfer" : quote?.transfer ? wanted : "online";
   const title = w.orderTitle(goods.name);
+  // What belongs to the sum stands beside it, where there is room. On a phone, the sum is a line.
+  const wide = useWide();
+  const often = <Often goods={goods} value={priceId} onChange={setPriceId} language={language} />;
 
   useEffect(() => {
     document.title = `${title} – ${front.host}`;
@@ -245,217 +249,253 @@ function Order({
     }
   }
 
+  const reduction = (
+    <VoucherPart
+      code={code}
+      onCode={setCode}
+      onUse={() => setVoucher(code.trim())}
+      onAway={() => {
+        setCode("");
+        setVoucher("");
+      }}
+      used={voucher}
+      quote={asking ? undefined : quote}
+      language={language}
+    />
+  );
+  const sum = (
+    <Sum
+      quote={quote}
+      asking={asking}
+      title={goods.name}
+      before={wide && often}
+      after={wide && reduction}
+      className="lg:col-start-2 lg:row-start-1"
+      language={language}
+    />
+  );
   return (
     <form
       ref={form}
       onSubmit={submit}
       noValidate
       aria-label={title}
-      className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]"
+      className="flex flex-col gap-6"
     >
-      <div className="flex min-w-0 flex-col gap-8">
-        <h1 className="text-3xl font-semibold tracking-tight break-words">{title}</h1>
-        <Periods goods={goods} value={priceId} onChange={setPriceId} language={language} />
-        <SiteWish
-          goods={goods}
-          begins={begins}
-          onBegins={setBegins}
-          domain={domain}
-          onDomain={setDomain}
-          bad={tried && isBadDomain(domain)}
-          asksDomain={!both}
-          language={language}
-        />
-        {both && (
-          <DomainChoice
-            find={async (text, page) => (await client.findNames({ text, page, language })).found}
-            which={which}
-            onWhich={setWhich}
-            chosen={chosen}
-            onChosen={setChosen}
-            problem={asking ? "" : quote?.domainProblem}
-            domain={domain}
-            onDomain={setDomain}
-            tried={tried}
-            language={language}
-          />
-        )}
-        <Part title={w.you}>
-          <Field
-            label={w.email}
-            hint={w.emailHint}
-            error={problem("email")}
-            type="email"
-            autoComplete="email"
-            required
-            value={draft.email}
-            onChange={(e) => set({ email: e.target.value })}
-          />
-          <Checkbox
-            label={w.forFirm}
-            checked={draft.firm}
-            onChange={(e) => set({ firm: e.target.checked })}
-          />
-          <Field
-            label={draft.firm ? w.firm : w.name}
-            error={problem("name")}
-            autoComplete={draft.firm ? "organization" : "name"}
-            maxLength={100}
-            required
-            value={draft.name}
-            onChange={(e) => set({ name: e.target.value })}
-          />
-          {draft.firm && (
-            <Field
-              label={w.taxNumber}
-              hint={w.taxNumberHint}
-              autoComplete="off"
-              maxLength={50}
-              value={draft.taxNumber}
-              onChange={(e) => set({ taxNumber: e.target.value })}
-            />
-          )}
-          {draft.firm && draft.taxNumber && !asking && quote && (
-            <NumberSays state={quote.numberState} language={language} />
-          )}
-          <Field
-            label={w.street}
-            error={problem("street")}
-            autoComplete="address-line1"
-            maxLength={120}
-            required
-            value={draft.street}
-            onChange={(e) => set({ street: e.target.value })}
-          />
-          <div className="grid items-start gap-4 sm:grid-cols-[8rem_1fr]">
-            <Field
-              label={w.postcode}
-              error={problem("postcode")}
-              autoComplete="postal-code"
-              maxLength={20}
-              required
-              value={draft.postcode}
-              onChange={(e) => set({ postcode: e.target.value })}
-            />
-            <Field
-              label={w.city}
-              error={problem("city")}
-              autoComplete="address-level2"
-              maxLength={100}
-              required
-              value={draft.city}
-              onChange={(e) => set({ city: e.target.value })}
-            />
-          </div>
-          {hasRegion(draft.country) && (
-            <Field
-              label={w.region}
-              hint={draft.country === "US" ? w.regionHint : undefined}
-              error={problem("region")}
-              autoComplete="address-level1"
-              maxLength={100}
-              value={draft.region}
-              onChange={(e) => set({ region: e.target.value })}
-            />
-          )}
-          <SelectField
-            label={w.country}
-            autoComplete="country"
-            value={draft.country}
-            onChange={(e) => set({ country: e.target.value })}
-          >
-            {countries.map((c) => (
-              <option key={c.code} value={c.code}>
-                {c.name}
-              </option>
-            ))}
-          </SelectField>
-        </Part>
-        {registers && (
-          <BuyerHolder
-            draft={holder}
-            onChange={other ? setOther : setOwn}
-            other={!!other}
-            onOther={(on) => setOther(on ? holderDraft(undefined, draft.country) : undefined)}
-            asks={asks}
-            missing={noHolder}
-            tried={tried}
-            language={language}
-          />
-        )}
-        <VoucherPart
-          code={code}
-          onCode={setCode}
-          onUse={() => setVoucher(code.trim())}
-          onAway={() => {
-            setCode("");
-            setVoucher("");
-          }}
-          used={voucher}
-          quote={asking ? undefined : quote}
-          language={language}
-        />
-        {error && <Notice tone="danger">{error}</Notice>}
-        {!quote && !error && <p className="text-fg-muted">{w.loading}</p>}
-        {quote && (
-          <>
-            <Part title={quote.checkout && quote.transfer ? undefined : w.pay}>
-              {quote.checkout && quote.transfer && (
-                <ChoiceGroup<Way>
-                  legend={w.pay}
-                  name="way"
-                  layout="grid"
-                  value={way}
-                  onChange={setWanted}
-                  choices={[
-                    { value: "online", label: w.online, hint: w.onlineHint },
-                    { value: "transfer", label: w.transfer, hint: w.transferHint },
-                  ]}
+      <div className="flex flex-col items-start gap-1">
+        <a
+          href={at("/store", language)}
+          className="text-sm text-primary-fg underline underline-offset-4"
+        >
+          {w.back}
+        </a>
+        <h1 className="text-3xl leading-tight font-semibold tracking-tight break-words sm:text-4xl sm:tracking-tighter">
+          {title}
+        </h1>
+      </div>
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        {wide && sum}
+        <div className="flex min-w-0 flex-col gap-5 lg:col-start-1 lg:row-start-1">
+          {!wide && often}
+          {goods.site && (
+            <Part number={1} title={w.site}>
+              <SiteWish
+                goods={goods}
+                begins={begins}
+                onBegins={setBegins}
+                domain={domain}
+                onDomain={setDomain}
+                bad={tried && isBadDomain(domain)}
+                asksDomain={!both}
+                language={language}
+              />
+              {both && (
+                <DomainChoice
+                  find={async (text, page) =>
+                    (await client.findNames({ text, page, language })).found
+                  }
+                  which={which}
+                  onWhich={setWhich}
+                  chosen={chosen}
+                  onChosen={setChosen}
+                  problem={asking ? "" : quote?.domainProblem}
+                  domain={domain}
+                  onDomain={setDomain}
+                  tried={tried}
+                  language={language}
                 />
               )}
-              {quote.trial && way === "online" && <Notice tone="warning">{w.trial}</Notice>}
-              {quote.checkout && way === "online" && (
-                <>
-                  {state === "loading" && <p className="text-fg-muted">{w.loading}</p>}
-                  {state === "failed" && <Notice tone="danger">{w.noFields}</Notice>}
-                  <PayFields
-                    checkout={quote.checkout}
-                    keep={quote.keepText !== ""}
-                    language={language}
-                    fields={fields}
-                    onState={setState}
-                  />
-                  {quote.keepText && <p className="text-sm">{quote.keepText}</p>}
-                  <p className="text-sm text-fg-muted">
-                    {w.service(front.host)}{" "}
-                    <a
-                      href="https://stripe.com/privacy"
-                      target="_blank"
-                      rel="noreferrer"
-                      className="underline underline-offset-4"
-                    >
-                      {w.privacy}
-                    </a>
-                  </p>
-                </>
-              )}
             </Part>
-            <Ticks
-              quote={quote}
-              agreed={agreed}
-              onTick={(c, on) =>
-                setTicked((all) => ({ ...all, [c.kind]: on ? c.text : undefined }))
-              }
-              tried={tried}
-              language={language}
+          )}
+          <Part number={goods.site ? 2 : 1} title={w.you}>
+            <Field
+              label={w.email}
+              hint={w.emailHint}
+              error={problem("email")}
+              type="email"
+              autoComplete="email"
+              required
+              value={draft.email}
+              onChange={(e) => set({ email: e.target.value })}
             />
-            <OrderButton quote={quote} asking={asking} busy={busy} language={language}>
-              {message && <Notice tone="danger">{message}</Notice>}
-            </OrderButton>
-          </>
-        )}
+            <Checkbox
+              label={w.forFirm}
+              checked={draft.firm}
+              onChange={(e) => set({ firm: e.target.checked })}
+            />
+            <Field
+              label={draft.firm ? w.firm : w.name}
+              error={problem("name")}
+              autoComplete={draft.firm ? "organization" : "name"}
+              maxLength={100}
+              required
+              value={draft.name}
+              onChange={(e) => set({ name: e.target.value })}
+            />
+            {draft.firm && (
+              <Field
+                label={w.taxNumber}
+                hint={w.taxNumberHint}
+                autoComplete="off"
+                maxLength={50}
+                value={draft.taxNumber}
+                onChange={(e) => set({ taxNumber: e.target.value })}
+              />
+            )}
+            {draft.firm && draft.taxNumber && !asking && quote && (
+              <NumberSays state={quote.numberState} language={language} />
+            )}
+            <Field
+              label={w.street}
+              error={problem("street")}
+              autoComplete="address-line1"
+              maxLength={120}
+              required
+              value={draft.street}
+              onChange={(e) => set({ street: e.target.value })}
+            />
+            <div className="grid items-start gap-4 sm:grid-cols-[8rem_1fr]">
+              <Field
+                label={w.postcode}
+                error={problem("postcode")}
+                autoComplete="postal-code"
+                maxLength={20}
+                required
+                value={draft.postcode}
+                onChange={(e) => set({ postcode: e.target.value })}
+              />
+              <Field
+                label={w.city}
+                error={problem("city")}
+                autoComplete="address-level2"
+                maxLength={100}
+                required
+                value={draft.city}
+                onChange={(e) => set({ city: e.target.value })}
+              />
+            </div>
+            {hasRegion(draft.country) && (
+              <Field
+                label={w.region}
+                hint={draft.country === "US" ? w.regionHint : undefined}
+                error={problem("region")}
+                autoComplete="address-level1"
+                maxLength={100}
+                value={draft.region}
+                onChange={(e) => set({ region: e.target.value })}
+              />
+            )}
+            <SelectField
+              label={w.country}
+              autoComplete="country"
+              value={draft.country}
+              onChange={(e) => set({ country: e.target.value })}
+            >
+              {countries.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.name}
+                </option>
+              ))}
+            </SelectField>
+            {registers && (
+              <BuyerHolder
+                draft={holder}
+                onChange={other ? setOther : setOwn}
+                other={!!other}
+                onOther={(on) => setOther(on ? holderDraft(undefined, draft.country) : undefined)}
+                asks={asks}
+                missing={noHolder}
+                tried={tried}
+                language={language}
+              />
+            )}
+          </Part>
+          {error && <Notice tone="danger">{error}</Notice>}
+          {!quote && !error && <p className="text-fg-muted">{w.loading}</p>}
+          {quote && (
+            <>
+              <Part number={goods.site ? 3 : 2} title={w.pay}>
+                {quote.checkout && quote.transfer && (
+                  <ChoiceGroup<Way>
+                    legend={w.pay}
+                    hideLegend
+                    name="way"
+                    layout="grid"
+                    value={way}
+                    onChange={setWanted}
+                    choices={[
+                      { value: "online", label: w.online, hint: w.onlineHint },
+                      { value: "transfer", label: w.transfer, hint: w.transferHint },
+                    ]}
+                  />
+                )}
+                {quote.trial && way === "online" && <Notice tone="warning">{w.trial}</Notice>}
+                {quote.checkout && way === "online" && (
+                  <>
+                    {state === "loading" && <p className="text-fg-muted">{w.loading}</p>}
+                    {state === "failed" && <Notice tone="danger">{w.noFields}</Notice>}
+                    <PayFields
+                      checkout={quote.checkout}
+                      keep={quote.keepText !== ""}
+                      language={language}
+                      fields={fields}
+                      onState={setState}
+                    />
+                    {quote.keepText && <p className="text-sm">{quote.keepText}</p>}
+                    <p className="text-sm text-fg-muted">
+                      {w.service(front.host)}{" "}
+                      <a
+                        href="https://stripe.com/privacy"
+                        target="_blank"
+                        rel="noreferrer"
+                        className="underline underline-offset-4"
+                      >
+                        {w.privacy}
+                      </a>
+                    </p>
+                  </>
+                )}
+                {!wide && reduction}
+              </Part>
+              <Part number={goods.site ? 4 : 3} title={w.yourOrder}>
+                <Ticks
+                  quote={quote}
+                  agreed={agreed}
+                  onTick={(c, on) =>
+                    setTicked((all) => ({ ...all, [c.kind]: on ? c.text : undefined }))
+                  }
+                  tried={tried}
+                  language={language}
+                />
+                <OrderButton quote={quote} asking={asking} busy={busy} wide language={language}>
+                  {message && <Notice tone="danger">{message}</Notice>}
+                </OrderButton>
+              </Part>
+            </>
+          )}
+        </div>
+        {!wide && sum}
       </div>
-      <Sum quote={quote} asking={asking} language={language} />
     </form>
   );
 }

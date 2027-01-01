@@ -207,7 +207,7 @@ export async function placeWithDomain(
   look?: (page: Page, name: string) => Promise<void>,
 ) {
   await page.goto("/store?language=en");
-  await page.getByRole("link", { name: "Find a name" }).click();
+  await page.getByRole("link", { name: "Domains", exact: true }).click();
   const text = page.getByLabel("The name that you want");
   await text.fill(o.domain);
   await text.press("Enter");
@@ -218,6 +218,12 @@ export async function placeWithDomain(
   await page.getByLabel("Telephone number").fill(o.phone);
   await fillIn(page, o, look);
 }
+
+/** An order is accepted, and what it has is being made, or there already. */
+export const isAccepted = (page: Page) =>
+  expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    /^(Thank you\. It is being made|Your site is there|Thank you for your order)$/,
+  );
 
 /** The number of the order at whose page somebody is. */
 export const numberOf = async (page: Page) =>
@@ -234,7 +240,7 @@ export async function order(
 ) {
   await place(page, o, look);
   const began = Date.now();
-  await expect(page.getByRole("heading", { name: "Thank you for your order" })).toBeVisible();
+  await isAccepted(page);
   const number = await numberOf(page);
   await look?.(page, "an accepted order");
   const site = page.getByRole("link", { name: "Open your site" });

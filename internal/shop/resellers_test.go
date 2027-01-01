@@ -112,7 +112,7 @@ func TestNothingIsSoldAtAReseller(t *testing.T) {
 		none := name == "Studio"
 		front, err := h.s.ReadShopfront(ctx, &shopv1.ReadShopfrontRequest{Language: "en"})
 		h.ok("look at the shop", err)
-		if front.GetOpen() || front.GetNone() != none || front.GetWithdraw() == none || front.GetHost() != name {
+		if front.GetOpen() || front.GetNone() != none || front.GetFoot().GetWithdraw() == none || front.GetFoot().GetCancel() == none || none && len(front.GetFoot().GetTexts()) > 0 || front.GetHost() != name {
 			t.Errorf("at %s, the shop is %v", name, front)
 		}
 		cancel, err := h.billing.ReadCancellationPage(ctx, &billingv1.ReadCancellationPageRequest{})

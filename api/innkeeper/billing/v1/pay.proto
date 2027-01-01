@@ -7,6 +7,7 @@ package innkeeper.billing.v1;
 import "google/protobuf/timestamp.proto";
 import "innkeeper/billing/v1/ways.proto";
 import "innkeeper/options/v1/options.proto";
+import "innkeeper/sales/v1/foot.proto";
 import "innkeeper/sales/v1/money.proto";
 
 // PayService has the page on which a bill is paid through a payment service (ADR-0049). Nobody
@@ -82,6 +83,8 @@ message ReadPayPageResponse {
   string keep_text = 10;
   // Their bank wanted to see them before it lets this one pay. Unset for no such thing.
   Way asks = 11;
+  // What is around the page.
+  innkeeper.sales.v1.Foot foot = 12;
 }
 
 message StartPayingRequest {

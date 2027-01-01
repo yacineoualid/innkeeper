@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	domainv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/domain/v1"
+	salesv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1"
 	shopv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/shop/v1"
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/billing"
@@ -240,6 +241,22 @@ func (s *Service) ListDomainPrices(ctx context.Context, req *shopv1.ListDomainPr
 // seller's currency has none.
 func (s *Service) domainOffers(ctx context.Context, q *db.Queries, at place, buyer *db.Buyer, all []domains.Sold) (map[uuid.UUID]*shopv1.Offer, error) {
 	return s.domainPrices(ctx, q, at, buyer, all, period.Year)
+}
+
+// domainFrom is what a year of the cheapest ending costs, or nil if none has a price.
+func (s *Service) domainFrom(ctx context.Context, q *db.Queries, at place, buyer *db.Buyer) (*salesv1.Money, error) {
+	all, err := s.cfg.Domains.Sold(ctx, q, at.seller.ID, at.staff)
+	if err != nil {
+		return nil, err
+	}
+	offers, err := s.domainOffers(ctx, q, at, buyer, all)
+	var least *salesv1.Money
+	for _, o := range offers {
+		if each := o.GetEach(); each != nil && (least == nil || each.GetUnits() < least.GetUnits()) {
+			least = each
+		}
+	}
+	return least, err
 }
 
 func (s *Service) domainPrices(ctx context.Context, q *db.Queries, at place, buyer *db.Buyer, all []domains.Sold, what period.Period) (map[uuid.UUID]*shopv1.Offer, error) {

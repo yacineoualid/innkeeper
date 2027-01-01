@@ -38,7 +38,9 @@ export function TextPage({
   if (!text) return <p className="text-fg-muted">{shopWords[language].loading}</p>;
   return (
     <article lang={text.language} className="flex max-w-3xl flex-col gap-4">
-      <h1 className="text-2xl font-semibold tracking-tight break-words">{text.name}</h1>
+      <h1 className="text-3xl leading-tight font-semibold tracking-tight break-words">
+        {text.name}
+      </h1>
       <Answer text={text.body} />
     </article>
   );

@@ -24,8 +24,7 @@ function shop(path: string, { open = false, search = "?language=en" } = {}) {
       readShopfront: () => ({
         host: "Ada Hosting",
         open,
-        helpPages: true,
-        statusUrl,
+        foot: { host: "Ada Hosting", helpPages: true, statusUrl },
         language: "en",
       }),
     });

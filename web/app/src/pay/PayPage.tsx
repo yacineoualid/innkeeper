@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { create } from "@bufbuild/protobuf";
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { type Client, Code, ConnectError } from "@connectrpc/connect";
 import {
+  FootSchema,
   type PayService,
   PayState,
   type ReadPayPageResponse,
@@ -10,8 +12,7 @@ import {
 } from "@innkeeper/api";
 import { Button, Checkbox, Notice } from "@innkeeper/ui";
 import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { HostName } from "../components/Logo.tsx";
-import { ThemeToggle } from "../components/ThemeToggle.tsx";
+import { Front } from "../components/front/Front.tsx";
 import { errorMessage } from "../lib/errors.ts";
 import { moneyText } from "../lib/money.ts";
 import { wayName } from "../lib/ways.ts";
@@ -96,17 +97,18 @@ export function PayPage({
   if (error) {
     const none = error instanceof ConnectError && error.code === Code.NotFound;
     return (
-      <Frame title={none ? w.noLink : w.closed}>
+      <Frame language={language} title={none ? w.noLink : w.closed}>
         <p className="text-fg-muted">{none ? w.noLinkText : errorMessage(error)}</p>
       </Frame>
     );
   }
-  if (!page) return <Frame title={w.loading} />;
-  if (checking) return <Frame host={page.host} title={w.checking} />;
+  if (!page) return <Frame language={language} title={w.loading} />;
+  const around = { page, language };
+  if (checking) return <Frame {...around} title={w.checking} />;
   if (page.state === PayState.SETTLED) {
     return (
-      <Frame host={page.host} title={page.keeping ? w.kept : w.paid}>
-        <p role="status">
+      <Frame {...around} title={page.keeping ? w.kept : w.paid}>
+        <p role="status" className="text-center sm:text-lg">
           {page.keeping ? w.keptText(page.host) : w.paidText(page.number, page.host)}
         </p>
         <Bills text={w.bills} />
@@ -115,8 +117,8 @@ export function PayPage({
   }
   if (page.state === PayState.MOVING) {
     return (
-      <Frame host={page.host} title={w.moving}>
-        <p role="status">
+      <Frame {...around} title={w.moving}>
+        <p role="status" className="text-center sm:text-lg">
           {w.movingText(
             page.movingSince
               ? timestampDate(page.movingSince).toLocaleDateString(language, { dateStyle: "long" })
@@ -129,8 +131,8 @@ export function PayPage({
   }
   const sum = page.owed ? moneyText(page.owed, language) : "";
   return (
-    <Frame host={page.host} title={title ?? ""}>
-      <p className="text-lg">{page.keeping ? w.keepIntro(page.host) : w.sum(sum, page.host)}</p>
+    <Frame {...around} title={title ?? ""} sum={page.keeping ? undefined : sum}>
+      {page.keeping && <p className="text-center sm:text-lg">{w.keepIntro(page.host)}</p>}
       {page.trial && (
         <Notice tone={trialPaid ? "success" : "warning"}>
           {trialPaid ? w.trialPaid : w.trial}
@@ -170,27 +172,50 @@ export function PayPage({
   );
 }
 
-function Frame({ host, title, children }: { host?: string; title: string; children?: ReactNode }) {
+/** One narrow column. With a sum, that is what one sees first. */
+function Frame({
+  page,
+  language,
+  title,
+  sum,
+  children,
+}: {
+  page?: ReadPayPageResponse;
+  language: Language;
+  title: string;
+  sum?: string;
+  children?: ReactNode;
+}) {
+  const w = payWords[language];
   return (
-    <div className="flex min-h-dvh flex-col px-4 py-6">
-      <header className="mx-auto flex w-full max-w-md items-center justify-between gap-4">
-        <span className="min-w-0 font-semibold break-words">
-          <HostName>{host}</HostName>
-        </span>
-        <ThemeToggle />
-      </header>
-      <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-8">
-        <div className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-6 shadow-xs sm:p-8">
-          <h1 className="text-2xl font-semibold tracking-tight break-words">{title}</h1>
-          {children}
-        </div>
-      </main>
-    </div>
+    <Front
+      foot={page?.foot ?? (page && create(FootSchema, { host: page.host }))}
+      language={language}
+    >
+      <div className="mx-auto flex w-full max-w-125 flex-col gap-5 py-4">
+        {sum ? (
+          <div className="flex flex-col items-center gap-1 text-center">
+            <h1 className="break-words text-fg-muted sm:text-lg">{title}</h1>
+            <p>
+              <span className="block text-5xl leading-none font-semibold tracking-tighter sm:text-6xl">
+                {sum}
+              </span>{" "}
+              <span className="mt-2 block text-fg-muted">{w.to(page?.host ?? "")}</span>
+            </p>
+          </div>
+        ) : (
+          <h1 className="text-center text-3xl leading-tight font-semibold tracking-tight break-words">
+            {title}
+          </h1>
+        )}
+        {children}
+      </div>
+    </Front>
   );
 }
 
 const Bills = ({ text }: { text: string }) => (
-  <p className="text-sm">
+  <p className="text-center text-sm">
     <a href="/panel/bills" className="underline underline-offset-4">
       {text}
     </a>
@@ -308,34 +333,37 @@ function Checkout({
   }
 
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-      {page.asks && (
-        <div className="flex flex-col gap-3">
-          <p>{w.asks(wayName(page.asks, language))}</p>
-          <Button
-            variant="primary"
-            className="w-full"
-            busy={busy === "confirm"}
-            disabled={state !== "ready" || busy !== undefined}
-            onClick={() => void pay("confirm")}
-          >
-            {w.confirm(sum)}
-          </Button>
-          <p>{w.another}</p>
-        </div>
-      )}
-      {state === "loading" && <p className="text-fg-muted">{w.loading}</p>}
-      {state === "failed" && <Notice tone="danger">{w.noFields}</Notice>}
-      <div ref={where} />
-      {state === "ready" && page.keepText && !keeping && (
-        <Checkbox
-          label={w.keepTick}
-          hint={page.keepText}
-          checked={keep}
-          onChange={(e) => tick(e.target.checked)}
-        />
-      )}
-      {state === "ready" && keeping && <p className="text-sm">{page.keepText}</p>}
+    <form onSubmit={submit} noValidate className="flex flex-col gap-5">
+      <div className="flex flex-col gap-4 rounded-2xl border border-line bg-surface p-5 sm:p-6">
+        {page.asks && (
+          <div className="flex flex-col gap-3">
+            <p>{w.asks(wayName(page.asks, language))}</p>
+            <Button
+              variant="primary"
+              size="lg"
+              className="w-full"
+              busy={busy === "confirm"}
+              disabled={state !== "ready" || busy !== undefined}
+              onClick={() => void pay("confirm")}
+            >
+              {w.confirm(sum)}
+            </Button>
+            <p>{w.another}</p>
+          </div>
+        )}
+        {state === "loading" && <p className="text-fg-muted">{w.loading}</p>}
+        {state === "failed" && <Notice tone="danger">{w.noFields}</Notice>}
+        <div ref={where} />
+        {state === "ready" && page.keepText && !keeping && (
+          <Checkbox
+            label={w.keepTick}
+            hint={page.keepText}
+            checked={keep}
+            onChange={(e) => tick(e.target.checked)}
+          />
+        )}
+        {state === "ready" && keeping && <p className="text-sm">{page.keepText}</p>}
+      </div>
       {message && <Notice tone="danger">{message}</Notice>}
       {state === "ready" && (
         <Button
@@ -343,12 +371,13 @@ function Checkout({
           variant={page.asks ? "secondary" : "primary"}
           busy={busy === "pay"}
           disabled={busy !== undefined}
-          className="w-full"
+          size="lg"
+          className="min-h-14 w-full"
         >
           {keeping ? w.keepButton : w.button(sum)}
         </Button>
       )}
-      <p className="text-sm text-fg-muted">
+      <p className="text-center text-sm text-fg-muted">
         {w.service(page.host)}{" "}
         <a
           href="https://stripe.com/privacy"

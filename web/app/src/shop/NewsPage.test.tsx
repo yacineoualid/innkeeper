@@ -17,7 +17,7 @@ const shop = (news: NewsClient["listNews"], path = "/store/news", host = "Ada Ho
       search="?language=de"
       client={
         {
-          readShopfront: async () => ({ host, open: false, news: true, texts: [] }),
+          readShopfront: async () => ({ host, open: false, foot: { host, news: true, texts: [] } }),
         } as unknown as ShopClient
       }
       help={{} as HelpClient}
@@ -67,7 +67,7 @@ describe("news in the shop", () => {
 
   it("has a way to the beginning also if the host has not said who they are", async () => {
     shop(async () => ({ news: [] }) as unknown as ListNewsResponse, "/store/news", "");
-    expect(await screen.findByRole("link", { name: location.host })).toHaveAttribute(
+    expect(await screen.findByRole("link", { name: new RegExp(location.host) })).toHaveAttribute(
       "href",
       expect.stringMatching(/^\/store\?/),
     );

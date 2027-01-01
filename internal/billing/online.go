@@ -133,6 +133,9 @@ func (s *Service) ReadPayPage(ctx context.Context, req *billingv1.ReadPayPageReq
 	}
 	if l.keep != nil {
 		out, _, err := s.keeping(ctx, q, *l.keep)
+		if err == nil {
+			err = s.around(ctx, q, out)
+		}
 		if err != nil {
 			return nil, s.fail(ctx, "read whether a way to pay can be kept", err)
 		}
@@ -146,7 +149,18 @@ func (s *Service) ReadPayPage(ctx context.Context, req *billingv1.ReadPayPageReq
 	if err := s.payState(ctx, q, l, out); err != nil {
 		return nil, s.fail(ctx, "read whether a bill can be paid", err)
 	}
+	if err := s.around(ctx, q, out); err != nil {
+		return nil, s.fail(ctx, "read what is around the page for paying", err)
+	}
 	return out, nil
+}
+
+// around adds the ways to other pages. The page for paying may ask nobody else for them.
+func (s *Service) around(ctx context.Context, q *db.Queries, out *billingv1.ReadPayPageResponse) (err error) {
+	if s.cfg.Foot != nil {
+		out.Foot, err = s.cfg.Foot(ctx, q, out.GetLanguage())
+	}
+	return err
 }
 
 // hostOf is who is to be paid for a bill, as it says.

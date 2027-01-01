@@ -1,0 +1,28 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+/* What innkeeper-core makes of the colour #1D4F6E, for the pages that strangers see. */
+html[data-brand] {
+  --ik-primary: #1d4f6e;
+  --ik-primary-hover: #083f5d;
+  --ik-on-primary: #ffffff;
+  --ik-primary-fg: #1d4f6e;
+  --ik-primary-soft: #e1eff9;
+  --ik-focus: #1d4f6e;
+}
+@media (prefers-color-scheme: dark) {
+  html[data-brand]:root:not([data-theme="light"]) {
+    --ik-primary: #3d6e8f;
+    --ik-primary-hover: #467798;
+    --ik-on-primary: #ffffff;
+    --ik-primary-fg: #6a9cbe;
+    --ik-primary-soft: #102e42;
+    --ik-focus: #4c7d9e;
+  }
+}
+html[data-brand]:root[data-theme="dark"] {
+  --ik-primary: #3d6e8f;
+  --ik-primary-hover: #467798;
+  --ik-on-primary: #ffffff;
+  --ik-primary-fg: #6a9cbe;
+  --ik-primary-soft: #102e42;
+  --ik-focus: #4c7d9e;
+}

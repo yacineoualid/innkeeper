@@ -28,6 +28,8 @@ const (
 const (
 	// ShopServiceReadShopfrontProcedure is the procedure name of the ShopService's ReadShopfront RPC.
 	ShopServiceReadShopfrontProcedure = "/innkeeper.shop.v1.ShopService/ReadShopfront"
+	// ShopServiceReadFootProcedure is the procedure name of the ShopService's ReadFoot RPC.
+	ShopServiceReadFootProcedure = "/innkeeper.shop.v1.ShopService/ReadFoot"
 	// ShopServiceReadShopTextProcedure is the procedure name of the ShopService's ReadShopText RPC.
 	ShopServiceReadShopTextProcedure = "/innkeeper.shop.v1.ShopService/ReadShopText"
 	// ShopServiceQuoteProcedure is the procedure name of the ShopService's Quote RPC.
@@ -57,6 +59,14 @@ var (
 			StreamType:       connect.StreamTypeUnary,
 			Schema:           v1.File_innkeeper_shop_v1_shop_proto.Services().ByName("ShopService").Methods().ByName("ReadShopfront"),
 			Procedure:        ShopServiceReadShopfrontProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
+	shopServiceReadFootSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_shop_v1_shop_proto.Services().ByName("ShopService").Methods().ByName("ReadFoot"),
+			Procedure:        ShopServiceReadFootProcedure,
 			IdempotencyLevel: connect.IdempotencyNoSideEffects,
 		}
 	})
@@ -139,6 +149,9 @@ var (
 type ShopServiceClient interface {
 	// ReadShopfront returns what is on sale.
 	ReadShopfront(context.Context, *v1.ReadShopfrontRequest) (*v1.ReadShopfrontResponse, error)
+	// ReadFoot returns the ways to other pages, and what the law wants on each, for the pages that are
+	// not the shop's: signing in, an invitation, ending a contract.
+	ReadFoot(context.Context, *v1.ReadFootRequest) (*v1.ReadFootResponse, error)
 	// ReadShopText returns one of the host's texts, such as the terms. NotFound if there is none.
 	ReadShopText(context.Context, *v1.ReadShopTextRequest) (*v1.ReadShopTextResponse, error)
 	// Quote says what an order would cost, and what has to stand next to its button.
@@ -182,6 +195,9 @@ func NewShopServiceClient(client *connect.Client) ShopServiceClient {
 type ShopServiceHandler interface {
 	// ReadShopfront returns what is on sale.
 	ReadShopfront(context.Context, *v1.ReadShopfrontRequest) (*v1.ReadShopfrontResponse, error)
+	// ReadFoot returns the ways to other pages, and what the law wants on each, for the pages that are
+	// not the shop's: signing in, an invitation, ending a contract.
+	ReadFoot(context.Context, *v1.ReadFootRequest) (*v1.ReadFootResponse, error)
 	// ReadShopText returns one of the host's texts, such as the terms. NotFound if there is none.
 	ReadShopText(context.Context, *v1.ReadShopTextRequest) (*v1.ReadShopTextResponse, error)
 	// Quote says what an order would cost, and what has to stand next to its button.
@@ -221,6 +237,7 @@ func RegisterShopServiceHandler(server *connect.Server, svc ShopServiceHandler) 
 	adapter := shopServiceHandler{svc: svc}
 	server.Register(
 		connect.Method{Spec: shopServiceReadShopfrontSpec(), Handler: adapter.readShopfront},
+		connect.Method{Spec: shopServiceReadFootSpec(), Handler: adapter.readFoot},
 		connect.Method{Spec: shopServiceReadShopTextSpec(), Handler: adapter.readShopText},
 		connect.Method{Spec: shopServiceQuoteSpec(), Handler: adapter.quote},
 		connect.Method{Spec: shopServiceFindNamesSpec(), Handler: adapter.findNames},
@@ -239,6 +256,10 @@ type UnimplementedShopServiceHandler struct{}
 
 func (UnimplementedShopServiceHandler) ReadShopfront(context.Context, *v1.ReadShopfrontRequest) (*v1.ReadShopfrontResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.shop.v1.ShopService.ReadShopfront is not implemented")
+}
+
+func (UnimplementedShopServiceHandler) ReadFoot(context.Context, *v1.ReadFootRequest) (*v1.ReadFootResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.shop.v1.ShopService.ReadFoot is not implemented")
 }
 
 func (UnimplementedShopServiceHandler) ReadShopText(context.Context, *v1.ReadShopTextRequest) (*v1.ReadShopTextResponse, error) {
@@ -288,6 +309,14 @@ type shopServiceClient struct {
 func (c *shopServiceClient) ReadShopfront(ctx context.Context, req *v1.ReadShopfrontRequest) (*v1.ReadShopfrontResponse, error) {
 	var res v1.ReadShopfrontResponse
 	if err := c.client.CallUnary(ctx, shopServiceReadShopfrontSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *shopServiceClient) ReadFoot(ctx context.Context, req *v1.ReadFootRequest) (*v1.ReadFootResponse, error) {
+	var res v1.ReadFootResponse
+	if err := c.client.CallUnary(ctx, shopServiceReadFootSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -381,6 +410,18 @@ func (h shopServiceHandler) readShopfront(ctx context.Context, _ connect.Spec, s
 		return err
 	}
 	res, err := h.svc.ReadShopfront(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h shopServiceHandler) readFoot(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ReadFootRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ReadFoot(ctx, &req)
 	if err != nil {
 		return err
 	}

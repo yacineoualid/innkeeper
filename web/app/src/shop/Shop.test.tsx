@@ -50,7 +50,22 @@ const front = create(ReadShopfrontResponseSchema, {
   open: true,
   country: "DE",
   language: "en",
-  withdraw: true,
+  nightlyCopies: true,
+  foot: {
+    host: "Ada Hosting",
+    language: "en",
+    shop: true,
+    cancel: true,
+    withdraw: true,
+    report: true,
+    helpPages: true,
+    statusUrl: "https://status.example/",
+    helpEmail: "help@ada.example",
+    texts: [
+      { role: TermsRole.TERMS, name: "Terms of service", versionId: "v1" },
+      { role: TermsRole.PROVIDER, name: "Imprint", versionId: "v2" },
+    ],
+  },
   goods: [
     {
       productId: "p1",
@@ -65,14 +80,16 @@ const front = create(ReadShopfrontResponseSchema, {
         { kind: LimitKind.MAILBOXES, most: 0n },
       ],
       offers: [
-        { priceId: "month", period: Period.MONTH, each: euros(650), fee: euros(900) },
+        {
+          priceId: "month",
+          period: Period.MONTH,
+          each: euros(650),
+          fee: euros(900),
+          taxed: true,
+        },
         { priceId: "year", period: Period.YEAR, each: euros(6500), byTheMonth: euros(542) },
       ],
     },
-  ],
-  texts: [
-    { role: TermsRole.TERMS, name: "Terms of service", versionId: "v1" },
-    { role: TermsRole.PROVIDER, name: "Imprint", versionId: "v2" },
   ],
 });
 
@@ -264,47 +281,76 @@ describe("the shop", () => {
     expect(item.getByText("1 site")).toBeVisible();
     expect(item.getByText("Any number of databases")).toBeVisible();
     expect(item.queryByText(/mailbox/)).toBeNull();
-    const prices = screen.getAllByRole("listitem").map((li) => li.textContent);
-    expect(prices).toContain("€6.50 a month, and €9.00 once at the beginning");
-    expect(prices).toContain("€65.00 a year, that is €5.42 a month");
-    expect(screen.getByRole("link", { name: "Order Small hosting" })).toHaveAttribute(
-      "href",
-      "/store/order/p1?language=en",
-    );
-    const foot = within(screen.getByRole("navigation"));
+    const price = (amount: string) => screen.getByText(amount).closest("p")?.textContent;
+    expect(price("€6.50")).toBe("€6.50 a monthTax is in it · and €9.00 once at the beginning");
+    const go = () => screen.getByRole("link", { name: "Order Small hosting" });
+    expect(go()).toHaveAttribute("href", "/store/order/p1?language=en&period=month");
+    fireEvent.click(screen.getByRole("radio", { name: "By the year" }));
+    expect(price("€65.00")).toBe("€65.00 a yearthat is €5.42 a month");
+    expect(go()).toHaveAttribute("href", "/store/order/p1?language=en&period=year");
+    // Only what is so for each site stands there: nobody can bring one here.
+    const all = screen.getByRole("heading", { name: "With each website" }).closest("section");
+    expect(
+      within(all as HTMLElement)
+        .getAllByRole("listitem")
+        .map((l) => l.textContent),
+    ).toEqual([
+      "Always encryptedEach name gets its certificate",
+      "WordPress, if you likeInstalled, and ready to write in",
+      "A copy each nightYou can go back by yourself",
+    ]);
+    const foot = within(screen.getByRole("contentinfo"));
     expect(foot.getAllByRole("link").map((a) => a.textContent)).toEqual([
       "Imprint",
       "Terms of service",
       "Cancel a contract",
       "Withdraw from contract here",
       "Report something",
+      "help@ada.example",
     ]);
-    expect(document.title).toBe("What we offer – Ada Hosting");
+    const ways = within(screen.getByRole("navigation", { name: "Menu" }));
+    expect(ways.getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual([
+      "/store/help?language=en",
+      "https://status.example/",
+      "/sign-in",
+    ]);
+    expect(document.title).toBe("A place for your website – Ada Hosting");
     await expectAccessible(container);
   });
 
   it("is in the language of the browser, of the address, or of a click", async () => {
     vi.spyOn(navigator, "languages", "get").mockReturnValue(["de-AT", "en"]);
     const first = app(server(), "/store");
-    expect(await screen.findByRole("heading", { name: "Unser Angebot" })).toBeVisible();
+    expect(
+      await screen.findByRole("heading", { name: "Ein Platz für Ihre Website" }),
+    ).toBeVisible();
     expect(document.documentElement.lang).toBe("de");
     first.unmount();
     app(server(), "/store", "?language=en");
-    expect(await screen.findByRole("heading", { name: "What we offer" })).toBeVisible();
+    expect(await screen.findByRole("heading", { name: "A place for your website" })).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Deutsch" }));
-    expect(await screen.findByRole("heading", { name: "Unser Angebot" })).toBeVisible();
+    expect(
+      await screen.findByRole("heading", { name: "Ein Platz für Ihre Website" }),
+    ).toBeVisible();
     expect(location.search).toBe("?language=de");
   });
 
   it("says when it is closed, when only the staff see it, and when nobody answers", async () => {
     const s = server();
-    s.now.front = create(ReadShopfrontResponseSchema, { host: "Ada Hosting" });
+    s.now.front = create(ReadShopfrontResponseSchema, {
+      host: "Ada Hosting",
+      foot: { host: "Ada Hosting", cancel: true },
+    });
     const closed = app(s, "/store/order/p1");
     expect(await screen.findByRole("heading", { name: "This shop is closed" })).toBeVisible();
     expect(screen.getByRole("link", { name: "Cancel a contract" })).toBeVisible();
     closed.unmount();
     // At the address of a reseller, the host sells nothing.
-    s.now.front = create(ReadShopfrontResponseSchema, { host: "Studio Rosa", none: true });
+    s.now.front = create(ReadShopfrontResponseSchema, {
+      host: "Studio Rosa",
+      none: true,
+      foot: { host: "Studio Rosa", report: true },
+    });
     const none = app(s, "/store");
     expect(await screen.findByRole("heading", { name: "There is no shop here" })).toBeVisible();
     expect(screen.queryByRole("link", { name: "Cancel a contract" })).toBeNull();
@@ -524,7 +570,7 @@ describe("an order", () => {
     expect(await screen.findByText("To pay now: 6500.")).toBeVisible();
     await waitFor(() => expect(seen.elements.length).toBeGreaterThan(0));
     const [made, ended] = [seen.elements.length, seen.ended];
-    fireEvent.click(screen.getByRole("radio", { name: "€6.50 a month" }));
+    fireEvent.click(screen.getByRole("radio", { name: "By the month" }));
     expect(await screen.findByText("To pay now: 1550.")).toBeVisible();
     await waitFor(() => expect(seen.updates.at(-1)).toEqual({ amount: 1550, currency: "eur" }));
     expect([seen.elements.length, seen.ended]).toEqual([made, ended]);
@@ -587,7 +633,7 @@ describe("an order", () => {
     order(s);
     await button();
     fireEvent.click(screen.getByLabelText("I agree to: Terms of service."));
-    fireEvent.click(screen.getByRole("radio", { name: "€65.00 a year" }));
+    fireEvent.click(screen.getByRole("radio", { name: "By the year" }));
     expect(await screen.findByLabelText("I agree to: Other terms.")).not.toBeChecked();
   });
 
@@ -613,7 +659,7 @@ describe("an order", () => {
     await button();
     whoAnnaIs();
     for (const box of [/^I agree to/, /^Please begin/]) fireEvent.click(screen.getByLabelText(box));
-    fireEvent.click(screen.getByRole("radio", { name: "€65.00 a year" }));
+    fireEvent.click(screen.getByRole("radio", { name: "By the year" }));
     fireEvent.click(screen.getByRole("button", { name: "Order with obligation to pay" }));
     expect(await screen.findByText(shopWords.en.otherPrice)).toBeVisible();
     expect(await screen.findByText("To pay now: 6500.")).toBeVisible();
@@ -772,16 +818,18 @@ describe("after an order", () => {
     const { container } = render(
       <DonePage client={s.client} token="t1" language="en" back={false} again={60} />,
     );
-    expect(await screen.findByText("Your site is being made")).toBeVisible();
+    expect(
+      await screen.findByRole("heading", { name: "Thank you. It is being made" }),
+    ).toBeVisible();
     expect(steps()).toEqual([
-      "Your order is accepted(done)",
-      "Your place on the server(being done now)",
-      "Your site",
-      "WordPress",
-      "The certificate, and a first visit",
+      "Done: Your order is accepted",
+      "Now: Your place on the server",
+      "To come: Your site",
+      "To come: WordPress",
+      "To come: The certificate, and a first visit",
     ]);
-    await waitFor(() => expect(steps()[3]).toBe("WordPress(being done now)"));
-    expect(steps()[2]).toBe("Your site(done)");
+    await waitFor(() => expect(steps()[3]).toBe("Now: WordPress"));
+    expect(steps()[2]).toBe("Done: Your site");
     expect(await screen.findByText(/^This takes longer than usual/)).toBeVisible();
     const open = await screen.findByRole("link", { name: "Open your site" });
     expect(open).toHaveAttribute("href", "https://calm-otter.sites.example.com");
@@ -817,13 +865,11 @@ describe("after an order", () => {
     );
     expect(await screen.findByText("Your domain is being registered")).toBeVisible();
     expect(steps()).toEqual([
-      "Its DNS is made(being done now)",
-      "The registry writes it down as yours",
-      "It gets its records, and its site",
+      "Now: Its DNS is made",
+      "To come: The registry writes it down as yours",
+      "To come: It gets its records, and its site",
     ]);
-    await waitFor(() =>
-      expect(steps()[1]).toBe("The registry writes it down as yours(being done now)"),
-    );
+    await waitFor(() => expect(steps()[1]).toBe("Now: The registry writes it down as yours"));
     expect(await screen.findByText(/^This takes longer than usual/)).toBeVisible();
     expect(await screen.findByRole("heading", { name: "tulips.de is yours" })).toBeVisible();
     expect(screen.getByText("The site did not get it: this plan has no room.")).toBeVisible();
@@ -873,7 +919,7 @@ describe("after an order", () => {
     );
     const part = within(await screen.findByRole("region", { name: "Your domain moves to us" }));
     expect(part.getAllByRole("listitem")[1]).toHaveTextContent(
-      "Its registry and its present provider let it go(being done now)",
+      "Now: Its registry and its present provider let it go",
     );
     expect(part.getByText(/^Some registries take minutes for this/)).toBeVisible();
     expect(part.getByText(/^The registrar has written to the holder/)).toBeVisible();
@@ -983,13 +1029,13 @@ describe("after an order", () => {
       refuse = true;
       await vi.advanceTimersByTimeAsync(300);
       expect(s.calls.finished).toBe(52);
-      expect(screen.getByText("Your site is being made")).toBeVisible();
+      expect(screen.getByRole("region", { name: "Your site is being made" })).toBeVisible();
       await vi.advanceTimersByTimeAsync(900);
       expect(s.calls.finished).toBe(52);
       refuse = false;
       await vi.advanceTimersByTimeAsync(100);
       expect(s.calls.finished).toBe(53);
-      expect(screen.getByText("Your site is being made")).toBeVisible();
+      expect(screen.getByRole("region", { name: "Your site is being made" })).toBeVisible();
       expect(screen.queryByText(/too many/)).toBeNull();
       page.unmount();
     } finally {
@@ -1002,7 +1048,7 @@ describe("after an order", () => {
       { state: OrderState.ACCEPTED, site: { begins: SiteBegins.EMPTY, step: SiteStep.SITE } },
     ]);
     const page = done(s);
-    expect(await screen.findByText("Your site is being made")).toBeVisible();
+    expect(await screen.findByRole("region", { name: "Your site is being made" })).toBeVisible();
     expect(screen.queryByText("WordPress")).toBeNull();
     page.unmount();
     const asked = s.calls.finished;

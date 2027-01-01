@@ -3,7 +3,7 @@
 /** What the page for paying says. */
 export interface PayWords {
   title: (number: string) => string;
-  sum: (sum: string, host: string) => string;
+  to: (host: string) => string;
   button: (sum: string) => string;
   loading: string;
   checking: string;
@@ -36,7 +36,7 @@ export interface PayWords {
 export const payWords: Record<"en" | "de", PayWords> = {
   en: {
     title: (number) => `Pay bill ${number}`,
-    sum: (sum, host) => `${sum} to ${host}`,
+    to: (host) => `to ${host}`,
     button: (sum) => `Pay ${sum}`,
     loading: "Loading…",
     checking: "Asking whether it was paid…",
@@ -68,7 +68,7 @@ export const payWords: Record<"en" | "de", PayWords> = {
   },
   de: {
     title: (number) => `Rechnung ${number} bezahlen`,
-    sum: (sum, host) => `${sum} an ${host}`,
+    to: (host) => `an ${host}`,
     button: (sum) => `${sum} bezahlen`,
     loading: "Wird geladen…",
     checking: "Wir fragen nach, ob bezahlt wurde…",

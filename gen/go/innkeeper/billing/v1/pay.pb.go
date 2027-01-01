@@ -233,7 +233,9 @@ type ReadPayPageResponse struct {
 	// What whoever pays agrees to if it is kept for the next bills. Empty if it cannot be.
 	KeepText string `protobuf:"bytes,10,opt,name=keep_text,json=keepText,proto3" json:"keep_text,omitempty"`
 	// Their bank wanted to see them before it lets this one pay. Unset for no such thing.
-	Asks          *Way `protobuf:"bytes,11,opt,name=asks,proto3" json:"asks,omitempty"`
+	Asks *Way `protobuf:"bytes,11,opt,name=asks,proto3" json:"asks,omitempty"`
+	// What is around the page.
+	Foot          *v1.Foot `protobuf:"bytes,12,opt,name=foot,proto3" json:"foot,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -341,6 +343,13 @@ func (x *ReadPayPageResponse) GetKeepText() string {
 func (x *ReadPayPageResponse) GetAsks() *Way {
 	if x != nil {
 		return x.Asks
+	}
+	return nil
+}
+
+func (x *ReadPayPageResponse) GetFoot() *v1.Foot {
+	if x != nil {
+		return x.Foot
 	}
 	return nil
 }
@@ -579,7 +588,7 @@ var File_innkeeper_billing_v1_pay_proto protoreflect.FileDescriptor
 
 const file_innkeeper_billing_v1_pay_proto_rawDesc = "" +
 	"\n" +
-	"\x1einnkeeper/billing/v1/pay.proto\x12\x14innkeeper.billing.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1finnkeeper/billing/v1/ways.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1einnkeeper/sales/v1/money.proto\"*\n" +
+	"\x1einnkeeper/billing/v1/pay.proto\x12\x14innkeeper.billing.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1finnkeeper/billing/v1/ways.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1dinnkeeper/sales/v1/foot.proto\x1a\x1einnkeeper/sales/v1/money.proto\"*\n" +
 	"\x12ReadPayPageRequest\x12\x14\n" +
 	"\x05token\x18\x01 \x01(\tR\x05token\"\x82\x01\n" +
 	"\bCheckout\x12\x18\n" +
@@ -587,7 +596,7 @@ const file_innkeeper_billing_v1_pay_proto_rawDesc = "" +
 	"\x06script\x18\x02 \x01(\tR\x06script\x12\x10\n" +
 	"\x03key\x18\x03 \x01(\tR\x03key\x12\x16\n" +
 	"\x06amount\x18\x04 \x01(\x03R\x06amount\x12\x1a\n" +
-	"\bcurrency\x18\x05 \x01(\tR\bcurrency\"\xb9\x03\n" +
+	"\bcurrency\x18\x05 \x01(\tR\bcurrency\"\xe7\x03\n" +
 	"\x13ReadPayPageResponse\x124\n" +
 	"\x05state\x18\x01 \x01(\x0e2\x1e.innkeeper.billing.v1.PayStateR\x05state\x12\x12\n" +
 	"\x04host\x18\x02 \x01(\tR\x04host\x12\x16\n" +
@@ -600,7 +609,8 @@ const file_innkeeper_billing_v1_pay_proto_rawDesc = "" +
 	"\akeeping\x18\t \x01(\bR\akeeping\x12\x1b\n" +
 	"\tkeep_text\x18\n" +
 	" \x01(\tR\bkeepText\x12-\n" +
-	"\x04asks\x18\v \x01(\v2\x19.innkeeper.billing.v1.WayR\x04asks\"\xa4\x01\n" +
+	"\x04asks\x18\v \x01(\v2\x19.innkeeper.billing.v1.WayR\x04asks\x12,\n" +
+	"\x04foot\x18\f \x01(\v2\x18.innkeeper.sales.v1.FootR\x04foot\"\xa4\x01\n" +
 	"\x12StartPayingRequest\x12\x14\n" +
 	"\x05token\x18\x01 \x01(\tR\x05token\x12-\n" +
 	"\x04owed\x18\x02 \x01(\v2\x19.innkeeper.sales.v1.MoneyR\x04owed\x12\x12\n" +
@@ -656,6 +666,7 @@ var file_innkeeper_billing_v1_pay_proto_goTypes = []any{
 	(*v1.Money)(nil),              // 8: innkeeper.sales.v1.Money
 	(*timestamppb.Timestamp)(nil), // 9: google.protobuf.Timestamp
 	(*Way)(nil),                   // 10: innkeeper.billing.v1.Way
+	(*v1.Foot)(nil),               // 11: innkeeper.sales.v1.Foot
 }
 var file_innkeeper_billing_v1_pay_proto_depIdxs = []int32{
 	0,  // 0: innkeeper.billing.v1.ReadPayPageResponse.state:type_name -> innkeeper.billing.v1.PayState
@@ -663,19 +674,20 @@ var file_innkeeper_billing_v1_pay_proto_depIdxs = []int32{
 	9,  // 2: innkeeper.billing.v1.ReadPayPageResponse.moving_since:type_name -> google.protobuf.Timestamp
 	2,  // 3: innkeeper.billing.v1.ReadPayPageResponse.checkout:type_name -> innkeeper.billing.v1.Checkout
 	10, // 4: innkeeper.billing.v1.ReadPayPageResponse.asks:type_name -> innkeeper.billing.v1.Way
-	8,  // 5: innkeeper.billing.v1.StartPayingRequest.owed:type_name -> innkeeper.sales.v1.Money
-	0,  // 6: innkeeper.billing.v1.FinishPayingResponse.state:type_name -> innkeeper.billing.v1.PayState
-	1,  // 7: innkeeper.billing.v1.PayService.ReadPayPage:input_type -> innkeeper.billing.v1.ReadPayPageRequest
-	4,  // 8: innkeeper.billing.v1.PayService.StartPaying:input_type -> innkeeper.billing.v1.StartPayingRequest
-	6,  // 9: innkeeper.billing.v1.PayService.FinishPaying:input_type -> innkeeper.billing.v1.FinishPayingRequest
-	3,  // 10: innkeeper.billing.v1.PayService.ReadPayPage:output_type -> innkeeper.billing.v1.ReadPayPageResponse
-	5,  // 11: innkeeper.billing.v1.PayService.StartPaying:output_type -> innkeeper.billing.v1.StartPayingResponse
-	7,  // 12: innkeeper.billing.v1.PayService.FinishPaying:output_type -> innkeeper.billing.v1.FinishPayingResponse
-	10, // [10:13] is the sub-list for method output_type
-	7,  // [7:10] is the sub-list for method input_type
-	7,  // [7:7] is the sub-list for extension type_name
-	7,  // [7:7] is the sub-list for extension extendee
-	0,  // [0:7] is the sub-list for field type_name
+	11, // 5: innkeeper.billing.v1.ReadPayPageResponse.foot:type_name -> innkeeper.sales.v1.Foot
+	8,  // 6: innkeeper.billing.v1.StartPayingRequest.owed:type_name -> innkeeper.sales.v1.Money
+	0,  // 7: innkeeper.billing.v1.FinishPayingResponse.state:type_name -> innkeeper.billing.v1.PayState
+	1,  // 8: innkeeper.billing.v1.PayService.ReadPayPage:input_type -> innkeeper.billing.v1.ReadPayPageRequest
+	4,  // 9: innkeeper.billing.v1.PayService.StartPaying:input_type -> innkeeper.billing.v1.StartPayingRequest
+	6,  // 10: innkeeper.billing.v1.PayService.FinishPaying:input_type -> innkeeper.billing.v1.FinishPayingRequest
+	3,  // 11: innkeeper.billing.v1.PayService.ReadPayPage:output_type -> innkeeper.billing.v1.ReadPayPageResponse
+	5,  // 12: innkeeper.billing.v1.PayService.StartPaying:output_type -> innkeeper.billing.v1.StartPayingResponse
+	7,  // 13: innkeeper.billing.v1.PayService.FinishPaying:output_type -> innkeeper.billing.v1.FinishPayingResponse
+	11, // [11:14] is the sub-list for method output_type
+	8,  // [8:11] is the sub-list for method input_type
+	8,  // [8:8] is the sub-list for extension type_name
+	8,  // [8:8] is the sub-list for extension extendee
+	0,  // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_billing_v1_pay_proto_init() }

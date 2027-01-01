@@ -71,6 +71,8 @@ type Config struct {
 	TellReseller func(ctx context.Context, tx pgx.Tx, q *db.Queries, reseller uuid.UUID, subject, text string) (bool, error)
 	// TellCustomer has an email sent to a customer's owners. Nil for none.
 	TellCustomer func(ctx context.Context, tx pgx.Tx, q *db.Queries, customer uuid.UUID, subject, text string) (bool, error)
+	// Foot is what is around the page for paying, at the address at which it is asked for; nil for nothing.
+	Foot func(ctx context.Context, q *db.Queries, language string) (*salesv1.Foot, error)
 	// Publish adds a job to a transaction.
 	Publish func(ctx context.Context, tx pgx.Tx, e jobs.Event) error
 	// PublicURL is the panel's address, for the links in emails.
