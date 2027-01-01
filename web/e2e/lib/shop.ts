@@ -42,12 +42,12 @@ export async function sayWhoSells(page: Page, host: Host) {
     page.getByText("Saved.", { exact: true }),
   );
   await page.goto("/console/sales/taxes");
-  const office = page.getByRole("form", { name: "You and the tax office" });
-  await confirmed(
-    page,
-    () => office.getByRole("button", { name: "Save", exact: true }).click(),
-    page.getByText("Saved.", { exact: true }),
-  );
+  await page.getByRole("button", { name: /^(Say it|Change… At home)$/ }).click();
+  const office = page.getByRole("dialog", { name: "How you stand with the tax office" });
+  await expect(office.getByRole("radio", { name: "I charge tax" })).toBeChecked();
+  await office.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(office).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Change… At home" })).toBeVisible();
 }
 
 /** Publishes the texts that a shop needs. */
@@ -56,13 +56,14 @@ export async function publishTexts(page: Page) {
   const text = page.getByRole("form", { name: "New text" });
   const published = (name: string) =>
     page.getByRole("button", { name: `Read version 1 of ${name}` });
-  await expect(text).toBeVisible();
+  const add = page.getByRole("button", { name: "Add a text" });
+  await expect(add).toBeVisible();
   if ((await published("Terms of service").count()) > 0) {
     // It was written before texts said what they are.
-    await page.getByRole("button", { name: "What Terms of service is" }).click();
+    await page.getByRole("button", { name: "What it is: Terms of service" }).click();
     const what = page.getByRole("form", { name: "What Terms of service is" });
     await what.getByLabel("What it is").selectOption({ label: "Terms of service" });
-    await what.getByRole("button", { name: "Save" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
     await expect(what).toHaveCount(0);
   }
   for (const [what, name] of [
@@ -71,6 +72,7 @@ export async function publishTexts(page: Page) {
     ["Who you are", "Imprint"],
   ] as const) {
     if ((await published(name).count()) > 0) continue;
+    await add.click();
     await text.getByLabel("What it is").selectOption({ label: what });
     await text.getByLabel("Name", { exact: true }).fill(name);
     await text.getByLabel("Text", { exact: true }).fill(`# ${name}\n\nBe **kind**.`);
@@ -80,6 +82,7 @@ export async function publishTexts(page: Page) {
     await expect(published(name)).toBeVisible();
   }
   const withdrawal = "Withdrawal within 14 days";
+  await add.click();
   await text.getByLabel("What it is").selectOption({ label: withdrawal });
   await text.getByRole("button", { name: "Begin with the EU's model text" }).click();
   await expect(text.getByLabel("Text in German")).toHaveValue(/Widerruf/);
