@@ -698,6 +698,34 @@ describe("Finder", () => {
   });
 });
 
+function AsideUnderFinder({ said }: { said: string[] }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Aside title="hello@example.com" open onClose={() => said.push("side")}>
+      <Button onClick={() => setOpen(true)}>Find</Button>
+      <Finder
+        open={open}
+        onOpenChange={() => said.push("finder")}
+        title="Find or do"
+        placeholder=""
+        words=""
+        onWords={() => {}}
+        groups={[]}
+        said=""
+        onChoose={() => {}}
+      />
+    </Aside>
+  );
+}
+
+it("closes what is on top with Escape, from the first moment", () => {
+  const said: string[] = [];
+  render(<AsideUnderFinder said={said} />);
+  fireEvent.click(screen.getByRole("button", { name: "Find" }));
+  fireEvent.keyDown(screen.getByRole("combobox"), { key: "Escape" });
+  expect(said).toEqual(["finder"]);
+});
+
 function ListWithAside() {
   const [open, setOpen] = useState(false);
   return (

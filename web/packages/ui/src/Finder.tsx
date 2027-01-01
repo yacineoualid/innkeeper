@@ -212,6 +212,11 @@ export function Finder({
         <RadixDialog.Overlay className="fixed inset-0 z-50 bg-black/45 max-sm:hidden" />
         <RadixDialog.Content
           aria-describedby={undefined}
+          // Over something else that is open, Radix does not hear the keys at once. Here they count from the start.
+          onEscapeKeyDown={(e) => e.preventDefault()}
+          onKeyDown={(e) => {
+            if (e.key === "Escape" && !e.nativeEvent.isComposing) onOpenChange(false);
+          }}
           onOpenAutoFocus={(e) => {
             e.preventDefault();
             field.current?.focus();
