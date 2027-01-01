@@ -11,7 +11,7 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
-import { render } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import axe from "axe-core";
 import type { ReactNode } from "react";
 import { expect, vi } from "vitest";
@@ -127,4 +127,10 @@ export async function loadWindows() {
     import("./panel/add/AddDomain.tsx"),
     import("./panel/add/AddDatabase.tsx"),
   ]);
+}
+
+/** Opens the menu of a button, and chooses something in it. */
+export async function choose(menu: string, item: string) {
+  fireEvent.keyDown(await screen.findByRole("button", { name: menu }), { key: "Enter" });
+  fireEvent.click(await screen.findByRole("menuitem", { name: item }));
 }

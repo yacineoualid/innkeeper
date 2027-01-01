@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { Notice, PageHead } from "@innkeeper/ui";
+import { Notice, PageHead, Rules } from "@innkeeper/ui";
 import { ForFirm, firmName, useFirmChoice } from "../../lib/firm.tsx";
 import { salesSection, salesSections } from "../../lib/sales.ts";
 import { BankPage } from "../billing/BankPage.tsx";
@@ -12,7 +12,7 @@ import { NumbersPage } from "../billing/NumbersPage.tsx";
 import { RenewalsPage } from "../billing/RenewalsPage.tsx";
 import { DomainsPage } from "../domains/DomainsPage.tsx";
 import { OldBillingPage } from "../oldbilling/OldBillingPage.tsx";
-import { NewSites } from "../setup/NewSites.tsx";
+import { NewSites } from "../setup/rules/NewSites.tsx";
 import { Firms } from "./Firms.tsx";
 import { NewProduct, OneProduct } from "./OneProduct.tsx";
 import { OrdersPage } from "./OrdersPage.tsx";
@@ -92,7 +92,9 @@ export function SalesPage({
         {current === "shop" && <ShopPage canManage={canManage} ofReseller={!!reseller} />}
         {/* The host has the same among its settings. */}
         {current === "shop" && reseller && !reseller.former && (
-          <NewSites canManage={canManage} ofReseller />
+          <Rules label="Addresses for new sites">
+            <NewSites canManage={canManage} ofReseller />
+          </Rules>
         )}
         {current === "vouchers" && <VouchersPage canManage={canManage} />}
         {current === "domains" &&

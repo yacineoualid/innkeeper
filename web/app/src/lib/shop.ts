@@ -2,6 +2,7 @@
 
 import { type Need, NeedKind, TermsRole } from "@innkeeper/api";
 import type { SalesSection } from "./sales.ts";
+import type { SettingGroup } from "./settings.ts";
 
 /** What each of a shop's needs is called, why it is one, and where to see to it. */
 type About = {
@@ -10,7 +11,7 @@ type About = {
   /** Nowhere, if it is up to somebody else. */
   to?:
     | { section: SalesSection }
-    | { page: "/console/settings" | "/console/servers" | "/console/brands" };
+    | { page: "/console/settings" | "/console/servers" | "/console/brands"; hash?: SettingGroup };
   fix: string;
 };
 
@@ -45,13 +46,13 @@ const about: Record<number, About> = {
   [NeedKind.EMAIL]: {
     label: "Emails",
     why: "The law wants each order confirmed by email.",
-    to: { page: "/console/settings" },
+    to: { page: "/console/settings", hash: "email" },
     fix: "Settings",
   },
   [NeedKind.ADDRESS]: {
     label: "An address of its own",
     why: "People who have never been here see no warning of their browser.",
-    to: { page: "/console/settings" },
+    to: { page: "/console/settings", hash: "installation" },
     fix: "Settings",
   },
   [NeedKind.SERVER]: {
@@ -111,7 +112,7 @@ const about: Record<number, About> = {
   [NeedKind.SITE_ADDRESSES]: {
     label: "Addresses for new sites",
     why: "Below a domain of yours, until customers have their own.",
-    to: { page: "/console/settings" },
+    to: { page: "/console/settings", hash: "installation" },
     fix: "Settings",
   },
   [NeedKind.PREPARED]: {
@@ -123,7 +124,7 @@ const about: Record<number, About> = {
   [NeedKind.BACKUPS]: {
     label: "A place for backups",
     why: "Customers expect that somebody has a copy of their site.",
-    to: { page: "/console/settings" },
+    to: { page: "/console/settings", hash: "backups" },
     fix: "Settings",
   },
 };

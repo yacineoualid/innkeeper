@@ -165,7 +165,7 @@ export function Backups({
           {staff ? (
             <>
               Choose one in{" "}
-              <Link to="/console/settings" className="underline underline-offset-4">
+              <Link to="/console/settings" hash="backups" className="underline underline-offset-4">
                 Settings
               </Link>
               .

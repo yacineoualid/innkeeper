@@ -212,7 +212,7 @@ func TestOwnBackupFails(t *testing.T) {
 	h.wantProblems("Innkeeper itself failed The control plane could not prepare the backup: pg_dump failed: disk full.")
 	h.now = h.now.Add(time.Minute)
 	h.step()
-	if len(o.emails) != 1 || o.emails[0][0] != "Backups: Innkeeper itself needs attention" || !strings.Contains(o.emails[0][1], "\nInnkeeper itself: https://panel.example.com/console/settings\n- The backup of ") {
+	if len(o.emails) != 1 || o.emails[0][0] != "Backups: Innkeeper itself needs attention" || !strings.Contains(o.emails[0][1], "\nInnkeeper itself: https://panel.example.com/console/settings#backups\n- The backup of ") {
 		t.Errorf("told %q", o.emails)
 	}
 	// It is tried again an hour later, on a server that is too old for it then.

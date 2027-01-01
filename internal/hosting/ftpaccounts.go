@@ -452,7 +452,7 @@ func (h ftpHandler) SetFtpServer(ctx context.Context, req *hostingv1.SetFtpServe
 				return err
 			}
 			if want.GetFtpServer().GetHost() == "" {
-				return connect.NewError(connect.CodeFailedPrecondition, "the server has no host name of its own, such as host1.example.com, which FTP programs connect to: give it one in Settings, under Server identity")
+				return connect.NewError(connect.CodeFailedPrecondition, "the server has no host name of its own, such as host1.example.com, which FTP programs connect to: give it one in Settings, at “This server's addresses”")
 			}
 		}
 		if changed, err = s.putObject(ctx, q, n.ID, ftp.ServerKind, n.ID, 1, want); err != nil || !changed {

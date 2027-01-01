@@ -52,12 +52,8 @@ describe("consoleNav", () => {
 
   it("shows pages by permission", () => {
     expect(links([])).toEqual(["Overview"]);
-    expect(links(["staff.read"])).toEqual(["Overview", "Staff and roles"]);
-    expect(links(["staff.read", "audit.read"])).toEqual([
-      "Overview",
-      "Staff and roles",
-      "What happened",
-    ]);
+    expect(links(["staff.read"])).toEqual(["Overview", "Staff"]);
+    expect(links(["staff.read", "audit.read"])).toEqual(["Overview", "Staff", "What happened"]);
     expect(links(["audit.read", "jobs.read"])).toEqual(["Overview", "What happened", "Jobs"]);
     expect(links(["nodes.read", "staff.read"])).toEqual([
       "Overview",
@@ -65,7 +61,7 @@ describe("consoleNav", () => {
       "Advice",
       "Guard",
       "Updates",
-      "Staff and roles",
+      "Staff",
     ]);
     expect(links(["nodes.read", "hosting.read"])).toEqual([
       "Overview",

@@ -59,9 +59,18 @@ export const waiting = (needs: OpenNeed[] | undefined): OpenNeed[] =>
 export const urgent = (n: OpenNeed) => n.urgency === NeedUrgency.NOW;
 
 /** A path with what comes after its question mark, as the router wants them. */
-export function linkOf(link: string): { to: string; search?: Record<string, string> } {
-  const [to = "", query] = link.split("?");
-  return query ? { to, search: Object.fromEntries(new URLSearchParams(query)) } : { to };
+export function linkOf(link: string): {
+  to: string;
+  search?: Record<string, string>;
+  hash?: string;
+} {
+  const [address = "", hash] = link.split("#");
+  const [to = "", query] = address.split("?");
+  return {
+    to,
+    ...(query && { search: Object.fromEntries(new URLSearchParams(query)) }),
+    ...(hash && { hash }),
+  };
 }
 
 /** The entry of the menu under which something is settled, and the group of that. */

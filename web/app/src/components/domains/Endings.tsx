@@ -60,8 +60,12 @@ export function Endings({
         {data && data.tlds.length > 0 && !data.nameServers && (
           <Notice tone="warning" title="This installation has no name servers">
             So your customers can only order domains that lead to another place.{" "}
-            <Link to="/console/settings" className="underline underline-offset-4">
-              Enter their names in Settings, under Server identity
+            <Link
+              to="/console/settings"
+              hash="installation"
+              className="underline underline-offset-4"
+            >
+              Enter their names in the settings
             </Link>
           </Notice>
         )}

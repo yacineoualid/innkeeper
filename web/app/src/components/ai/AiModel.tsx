@@ -3,85 +3,17 @@
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
 import { type Ai, type AiModel, AiProvider, AiService } from "@innkeeper/api";
-import {
-  Button,
-  Card,
-  Field,
-  Notice,
-  PrimaryButton,
-  SelectField,
-  Skeleton,
-  Switch,
-} from "@innkeeper/ui";
+import { Button, Field, Notice, PrimaryButton, SelectField, Switch } from "@innkeeper/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { amountText, dollars, parseAmount, pricePage, providerName } from "../../lib/ai.ts";
 import { errorMessage } from "../../lib/errors.ts";
+import { settingNames } from "../../lib/settings.ts";
 import { StepUpCancelled } from "../../lib/stepup.ts";
 import { useStepUp } from "../StepUp.tsx";
 
-/** Which model to ask, and what it may cost (ADR-0042). Nothing without a provider. */
-export function AiSettingsCard({ canManage }: { canManage: boolean }) {
-  const { data, error } = useQuery(AiService.method.getAi);
-  const [editing, setEditing] = useState(false);
-  if (error) return <Notice tone="danger">{errorMessage(error)}</Notice>;
-  const ai = data?.ai;
-  if (!ai) return <Skeleton className="h-24" />;
-  if (ai.provider === AiProvider.NONE || ai.provider === AiProvider.UNSPECIFIED) return null;
-  return (
-    <Card title="What the AI may cost, and see">
-      {editing ? (
-        <Edit ai={ai} done={() => setEditing(false)} />
-      ) : (
-        <Summary ai={ai} canManage={canManage} edit={() => setEditing(true)} />
-      )}
-    </Card>
-  );
-}
-
-function Summary({ ai, canManage, edit }: { ai: Ai; canManage: boolean; edit: () => void }) {
-  const s = ai.settings;
-  const own = ai.provider === AiProvider.OPENAI_COMPATIBLE;
-  const rows: [string, string][] = [["Model", ai.model || "Not chosen"]];
-  if (!own) {
-    rows.push(
-      [
-        "Price of a million tokens",
-        `${dollars(s?.inputPrice ?? 0n)} read, ${dollars(s?.outputPrice ?? 0n)} written`,
-      ],
-      ["This month", `${dollars(ai.spent)} of ${dollars(s?.monthlyBudget ?? 0n)}`],
-    );
-  }
-  rows.push(["Email and IP addresses", s?.sendPeople ? "Sent as they are" : "Get other names"]);
-  return (
-    <div className="flex flex-col gap-3">
-      {!ai.ready && <Notice tone="info">It is not in use yet: {ai.missing}.</Notice>}
-      <dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-[max-content_1fr]">
-        {rows.map(([term, value]) => (
-          <div key={term} className="contents">
-            <dt className="text-fg-muted">{term}</dt>
-            <dd className="break-words">{value}</dd>
-          </div>
-        ))}
-      </dl>
-      {canManage && (
-        <div className="flex flex-wrap gap-3">
-          <Button
-            onClick={edit}
-            aria-label={
-              ai.model ? "Change the model and its costs" : "Choose a model and its costs"
-            }
-          >
-            {ai.model ? "Change" : "Choose a model"}
-          </Button>
-          {ai.ready && <Try />}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function Try() {
+/** Asks the model for a word, and says how long that took and what it cost. */
+export function TryAi() {
   const transport = useTransport();
   const queries = useQueryClient();
   const [busy, setBusy] = useState(false);
@@ -105,19 +37,20 @@ function Try() {
     }
   }
   return (
-    <>
-      <Button busy={busy} onClick={() => void run()}>
+    <div className="flex flex-wrap items-center gap-3">
+      <Button size="sm" busy={busy} onClick={() => void run()}>
         Try it
       </Button>
-      <div role="status" className="w-full text-sm break-words">
+      <div role="status" className="min-w-0 flex-1 break-words">
         {said}
       </div>
       {error && <Notice tone="danger">{error}</Notice>}
-    </>
+    </div>
   );
 }
 
-function Edit({ ai, done }: { ai: Ai; done: () => void }) {
+/** Which model to ask, and what it may cost (ADR-0042). */
+export function AiModelForm({ ai, done }: { ai: Ai; done: () => void }) {
   const transport = useTransport();
   const queries = useQueryClient();
   const stepUp = useStepUp();
@@ -169,7 +102,7 @@ function Edit({ ai, done }: { ai: Ai; done: () => void }) {
 
   const page = pricePage(ai.provider);
   return (
-    <form onSubmit={save} className="flex flex-col gap-4">
+    <form aria-label={settingNames.model[0]} onSubmit={save} className="flex flex-col gap-4">
       {models.error && <Notice tone="danger">{errorMessage(models.error)}</Notice>}
       <SelectField
         label="Model"
@@ -248,13 +181,13 @@ function Edit({ ai, done }: { ai: Ai; done: () => void }) {
         </p>
       )}
       {error && <Notice tone="danger">{error}</Notice>}
-      <div className="flex gap-3">
-        <PrimaryButton busy={busy} disabled={model === ""}>
-          Save
-        </PrimaryButton>
+      <div className="flex justify-end gap-2">
         <Button onClick={done} disabled={busy}>
           Cancel
         </Button>
+        <PrimaryButton busy={busy} disabled={model === ""}>
+          Save
+        </PrimaryButton>
       </div>
     </form>
   );

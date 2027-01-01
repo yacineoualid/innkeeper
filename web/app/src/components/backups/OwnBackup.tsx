@@ -2,28 +2,29 @@
 
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
-import { BackupService, type GetOwnBackupResponse } from "@innkeeper/api";
-import { Badge, Button, Card, Notice, PrimaryButton } from "@innkeeper/ui";
+import { BackupService, BackupState, type GetOwnBackupResponse } from "@innkeeper/api";
+import { Button, Notice, Rule } from "@innkeeper/ui";
 import { useState } from "react";
-import { describeBackupState, goesOn } from "../../lib/backups.ts";
+import { goesOn } from "../../lib/backups.ts";
 import { errorMessage } from "../../lib/errors.ts";
-import { formatTime } from "../../lib/format.ts";
+import { formatDate, formatTime } from "../../lib/format.ts";
 import { formatBytes } from "../../lib/nodes.ts";
 import { saveText } from "../../lib/saveFile.ts";
+import { settingNames } from "../../lib/settings.ts";
 import { StepUpCancelled } from "../../lib/stepup.ts";
 import { useStepUp } from "../StepUp.tsx";
 
-/**
- * How Innkeeper itself is backed up, and the recovery kit, for Settings
- * (ADR-0028, decision 11).
- */
-export function OwnBackup({ canManage, canTakeKit }: { canManage: boolean; canTakeKit: boolean }) {
-  const transport = useTransport();
-  const { data, error, isPending, refetch } = useQuery(
+const useOwn = () =>
+  useQuery(
     BackupService.method.getOwnBackup,
     {},
     { refetchInterval: (query) => (query.state.data?.backups.some(goesOn) ? 2_000 : 60_000) },
   );
+
+/** How Innkeeper itself is backed up (ADR-0028, decision 11). */
+export function OwnBackup({ canManage }: { canManage: boolean }) {
+  const transport = useTransport();
+  const { data, error, refetch } = useOwn();
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
   const last = data?.backups[0];
@@ -41,79 +42,79 @@ export function OwnBackup({ canManage, canTakeKit }: { canManage: boolean; canTa
     }
   }
 
+  const trouble = [
+    error && errorMessage(error),
+    data?.damage &&
+      `The backups may be damaged. ${data.damage} A new backup stores again what is missing.`,
+    last?.problem,
+    failure,
+  ].filter((t): t is string => !!t);
   return (
-    <Card title="Innkeeper itself">
-      <div className="flex flex-col gap-4 text-sm">
-        {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
-        {isPending && <p className="text-fg-muted">Loading…</p>}
-        {data && !data.place && (
-          <p>
-            Innkeeper is not backed up yet. It is as soon as there is a place for backups: its
-            database, its keys and its settings, every night.
-          </p>
-        )}
-        {data?.place && (
-          <>
-            <p>
-              Innkeeper's database, its keys and its settings are backed up every night, encrypted,
-              to the same place as the projects. With them, a lost server can be rebuilt.
-              {data.storedBytes > 0n && ` They take ${formatBytes(data.storedBytes)} there.`}
-            </p>
-            {last && (
-              <div className="flex flex-col gap-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge tone={describeBackupState(last.state).tone}>
-                    {describeBackupState(last.state).label}
-                  </Badge>
-                  <span>{formatTime(last.endedAt ?? last.startedAt ?? last.createdAt)}</span>
-                </div>
-                {last.problem && <p className="break-words text-fg-muted">{last.problem}</p>}
-              </div>
-            )}
-            {data.damage && (
-              <Notice tone="danger">
-                The backups may be damaged. {data.damage} A new backup stores again what is missing.
+    <Rule
+      name={settingNames.own[0]}
+      holds={data ? howOwnIs(data) : "…"}
+      action={
+        canManage &&
+        data?.place && (
+          <Button
+            busy={busy}
+            disabled={busy || data.backups.some(goesOn)}
+            onClick={() => void start()}
+          >
+            Back it up now
+          </Button>
+        )
+      }
+      below={
+        trouble.length > 0 && (
+          <div className="flex flex-col gap-3">
+            {trouble.map((text) => (
+              <Notice key={text} tone="danger">
+                {text}
               </Notice>
-            )}
-            {failure && <Notice tone="danger">{failure}</Notice>}
-            <div className="flex flex-wrap items-center gap-3">
-              {canManage && (
-                <Button
-                  busy={busy}
-                  disabled={busy || data.backups.some(goesOn)}
-                  onClick={() => void start()}
-                >
-                  Back Innkeeper up now
-                </Button>
-              )}
-              {data.nextAt && (
-                <span className="text-fg-muted">
-                  The next one is due {formatTime(data.nextAt)}.
-                </span>
-              )}
-            </div>
-            <RecoveryKit own={data} canTakeKit={canTakeKit} onTaken={() => void refetch()} />
-          </>
-        )}
-      </div>
-    </Card>
+            ))}
+          </div>
+        )
+      }
+    >
+      {data &&
+        (data.place
+          ? [
+              "Its database, its keys and its settings, every night, to the same place as the projects. With them, a lost server can be rebuilt.",
+              data.storedBytes > 0n && `They take ${formatBytes(data.storedBytes)} there.`,
+              data.nextAt && `The next one is due ${formatTime(data.nextAt)}.`,
+            ]
+              .filter(Boolean)
+              .join(" ")
+          : "It is as soon as there is a place: its database, its keys and its settings, every night.")}
+    </Rule>
   );
 }
 
-function RecoveryKit({
-  own,
-  canTakeKit,
-  onTaken,
-}: {
-  own: GetOwnBackupResponse;
-  canTakeKit: boolean;
-  onTaken: () => void;
-}) {
+function howOwnIs(own: GetOwnBackupResponse): string {
+  const last = own.backups[0];
+  if (!own.place) return "Not backed up";
+  if (!last) return "Is backed up tonight for the first time";
+  if (goesOn(last))
+    return last.state === BackupState.RUNNING
+      ? "Is being backed up now"
+      : "Is backed up in a moment";
+  const when = formatTime(last.endedAt ?? last.startedAt ?? last.createdAt);
+  if (last.state === BackupState.INCOMPLETE) return `Backed up ${when}, but not all of it`;
+  return last.state === BackupState.SUCCEEDED
+    ? `Backed up ${when}`
+    : `The last backup failed ${when}`;
+}
+
+/** The recovery kit: who has it, and a button that gives it to an owner. */
+export function RecoveryKit({ canTakeKit }: { canTakeKit: boolean }) {
   const transport = useTransport();
   const stepUp = useStepUp();
+  const { data: own, refetch } = useOwn();
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
   const [taken, setTaken] = useState(false);
+  if (!own?.place) return null;
 
   async function take() {
     setBusy(true);
@@ -122,7 +123,7 @@ function RecoveryKit({
       const kit = await stepUp(() => createClient(BackupService, transport).getRecoveryKit({}));
       saveText(kit.fileName, kit.content);
       setTaken(true);
-      onTaken();
+      await refetch();
     } catch (e) {
       if (!(e instanceof StepUpCancelled)) setFailure(errorMessage(e));
     } finally {
@@ -132,39 +133,45 @@ function RecoveryKit({
 
   const advice = kitAdvice(own);
   return (
-    <section
-      aria-label="Recovery kit"
-      className="flex flex-col gap-3 rounded-md border border-line p-3"
+    <Rule
+      name={settingNames.kit[0]}
+      holds={
+        !own.kitTakenAt
+          ? "Nobody has the recovery kit yet"
+          : own.kitOutdated
+            ? "The recovery kit names a place of before"
+            : `${own.kitTakenBy || "Somebody on the server's command line"} has the recovery kit since ${formatDate(own.kitTakenAt)}`
+      }
+      action={
+        canTakeKit && (
+          <Button
+            variant={advice ? "primary" : "secondary"}
+            busy={busy}
+            onClick={() => void take()}
+          >
+            {advice ? "Download the recovery kit" : "Get it again"}
+          </Button>
+        )
+      }
+      below={
+        (failure || taken || advice) && (
+          <div className="flex flex-col gap-3">
+            {advice && !taken && <Notice tone="warning">{advice}</Notice>}
+            {taken && (
+              <Notice tone="info">
+                Keep it away from this server, such as in a password manager, or on paper in a safe
+                place. Whoever has it and can reach the backups can read everything.
+              </Notice>
+            )}
+            {failure && <Notice tone="danger">{failure}</Notice>}
+          </div>
+        )
+      }
     >
-      <h3 className="font-medium">Recovery kit</h3>
-      <p>
-        A text file with the recovery key, and where the backups are. If this server is lost, the
-        backups can be opened with it, and with nothing else.
-      </p>
-      {advice && !taken && <Notice tone="warning">{advice}</Notice>}
-      {!advice && own.kitTakenAt && (
-        <p className="text-fg-muted">
-          {own.kitTakenBy || "Somebody on the server's command line"} last took it{" "}
-          {formatTime(own.kitTakenAt)}.
-        </p>
-      )}
-      {taken && (
-        <Notice tone="info">
-          Keep it away from this server, such as in a password manager, or on paper in a safe place.
-          Whoever has it and can reach the backups can read everything.
-        </Notice>
-      )}
-      {failure && <Notice tone="danger">{failure}</Notice>}
-      {canTakeKit ? (
-        <div>
-          <PrimaryButton type="button" busy={busy} onClick={() => void take()}>
-            Download the recovery kit
-          </PrimaryButton>
-        </div>
-      ) : (
-        <p className="text-fg-muted">Only an owner can download it.</p>
-      )}
-    </section>
+      A text file with the recovery key, and where the backups are. If this server is lost, the
+      backups can be opened with it, and with nothing else.
+      {!canTakeKit && " Only an owner can download it."}
+    </Rule>
   );
 }
 

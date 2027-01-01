@@ -3,6 +3,7 @@
 import { type Advice, AdviceGrade, type ExplainedAdvice } from "@innkeeper/api";
 import type { Tone } from "@innkeeper/ui";
 import { capital, inWords } from "./format.ts";
+import { linkOf } from "./needs.ts";
 
 const grades: Record<AdviceGrade, { label: string; tone: Tone }> = {
   [AdviceGrade.UNSPECIFIED]: { label: "Look at it", tone: "neutral" },
@@ -32,7 +33,7 @@ export function howAdviceIs(open: readonly Advice[]): string {
 export function wayTo(a: Advice): string {
   if (a.projectName) return `Go to ${a.projectName}`;
   if (a.serverName) return `Go to ${a.serverName}`;
-  switch (a.link.split("?")[0]) {
+  switch (linkOf(a.link).to) {
     case "/console/settings":
       return "Open the settings";
     case "/console/updates":

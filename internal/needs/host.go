@@ -419,7 +419,7 @@ func (s *Service) backups(ctx context.Context, _ *db.Queries, _ *uuid.UUID) ([]n
 	for _, b := range list {
 		who, link := "the project "+b.GetProject(), ""
 		if b.GetAccountId() == "" {
-			who, link = "Innkeeper itself", "/console/settings"
+			who, link = "Innkeeper itself", "/console/settings#backups"
 		} else {
 			link = "/panel/projects/" + b.GetAccountId() + "/backups"
 		}

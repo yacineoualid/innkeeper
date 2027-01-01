@@ -58,7 +58,7 @@ function allWell(projects: number): string {
 
 function ToSettings() {
   return (
-    <Link to="/console/settings" className="underline underline-offset-4">
+    <Link to="/console/settings" hash="backups" className="underline underline-offset-4">
       Settings
     </Link>
   );
@@ -85,6 +85,7 @@ function Problems({ problems }: { problems: BackupProblem[] }) {
                 ) : (
                   <Link
                     to="/console/settings"
+                    hash="backups"
                     className="font-medium underline-offset-4 hover:underline"
                   >
                     {p.project}

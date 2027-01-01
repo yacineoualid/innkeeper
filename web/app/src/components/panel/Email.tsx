@@ -143,7 +143,7 @@ export function Email({
           {staff && (
             <>
               {" "}
-              <Link to="/console/settings" className="underline underline-offset-4">
+              <Link to="/console/settings" hash="email" className="underline underline-offset-4">
                 To the settings
               </Link>
             </>

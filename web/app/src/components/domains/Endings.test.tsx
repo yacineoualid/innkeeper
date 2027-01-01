@@ -195,9 +195,9 @@ describe("the endings of domains", () => {
   it("says that no domain can lead here without name servers", async () => {
     const view = page([de], true, false);
     expect(await screen.findByText("This installation has no name servers")).toBeVisible();
-    expect(screen.getByRole("link", { name: /Settings/ })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /in the settings$/ })).toHaveAttribute(
       "href",
-      "/console/settings",
+      "/console/settings#installation",
     );
     view.unmount();
     page([de]);

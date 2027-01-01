@@ -28,7 +28,7 @@ function AskPage() {
       ) : (
         <Notice tone="info">
           There is nobody to ask: {ai.missing}.{" "}
-          <Link to="/console/settings" className="underline underline-offset-4">
+          <Link to="/console/settings" hash="ai" className="underline underline-offset-4">
             Settings
           </Link>
         </Notice>

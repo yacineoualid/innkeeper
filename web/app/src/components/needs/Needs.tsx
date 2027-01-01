@@ -63,11 +63,12 @@ function To({
   /** The words of the link, if they are not what there is to do. */
   children?: ReactNode;
 }) {
-  const { to, search } = linkOf(need.link);
+  const { to, search, hash } = linkOf(need.link);
   return (
     <Link
       to={to}
       search={search}
+      hash={hash}
       className={className}
       aria-label={children ? undefined : `${need.action}: ${need.title}`}
     >

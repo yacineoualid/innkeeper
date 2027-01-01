@@ -258,7 +258,7 @@ func (s *Service) obstacles(ctx context.Context, q *db.Queries, m db.Move) ([]ob
 		return nil, err
 	}
 	if len(addresses) == 0 {
-		add(movesv1.SwitchObstacleKind_SWITCH_OBSTACLE_KIND_NO_ADDRESS, true, "Nobody knows at which address the internet reaches this server. Enter it in Settings, under Server identity.")
+		add(movesv1.SwitchObstacleKind_SWITCH_OBSTACLE_KIND_NO_ADDRESS, true, "Nobody knows at which address the internet reaches this server. Enter it in Settings, at “This server's addresses”.")
 	}
 	sw, err := q.GetSwitch(ctx, m.ID)
 	if err != nil && !store.IsNotFound(err) {

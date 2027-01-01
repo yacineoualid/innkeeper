@@ -19,6 +19,8 @@ export interface Step {
   label: string;
   hint: string;
   to: string;
+  /** The group there, of the settings. */
+  hash?: string;
   done: boolean;
 }
 
@@ -67,6 +69,7 @@ export function useSteps(host: string): Step[] | undefined {
         none: "It has no address, and is reached through an SSH tunnel. Settings says how.",
       }[address],
       to: "/console/settings",
+      hash: "installation",
       done: address === "own",
     });
   }
@@ -117,6 +120,7 @@ export function useSteps(host: string): Step[] | undefined {
       label: "Let Innkeeper write emails",
       hint: "Through a relay. Without one, nobody hears of it when something breaks, and nobody gets an invitation by email.",
       to: "/console/settings",
+      hash: "email",
       done: !!setup.data.setup?.answers?.email?.host,
     });
   }
@@ -125,6 +129,7 @@ export function useSteps(host: string): Step[] | undefined {
       label: "Choose a place for backups",
       hint: "Until then, nothing is backed up.",
       to: "/console/settings",
+      hash: "backups",
       done: backups.data.hasPlace,
     });
   }
@@ -134,6 +139,7 @@ export function useSteps(host: string): Step[] | undefined {
       label: "Take the recovery kit",
       hint: advice,
       to: "/console/settings",
+      hash: "backups",
       done: advice === "",
     });
   }

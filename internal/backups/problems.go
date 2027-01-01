@@ -323,7 +323,7 @@ func (s *Service) describe(list []*backupv1.BackupProblem, customer bool) (subje
 			last = p.GetProject()
 			at := "/panel/projects/" + p.GetAccountId() + "/backups"
 			if p.GetAccountId() == "" {
-				at = "/console/settings"
+				at = "/console/settings#backups"
 			}
 			fmt.Fprintf(&b, "\n%s: %s\n", last, s.cfg.PublicURL+at)
 		}

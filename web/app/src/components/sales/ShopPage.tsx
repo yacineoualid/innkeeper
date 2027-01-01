@@ -395,7 +395,7 @@ function Fix({ about }: { about: NonNullable<ReturnType<typeof needAbout>> }): R
       </Link>
     );
   return (
-    <Link to={about.to.page} className={textLink}>
+    <Link to={about.to.page} hash={about.to.hash} className={textLink}>
       {about.fix}
     </Link>
   );

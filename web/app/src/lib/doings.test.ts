@@ -21,6 +21,7 @@ import {
 } from "./doings.ts";
 import type { Entry } from "./find.tsx";
 import { fitOf, wordsOf } from "./find.tsx";
+import { settingGroups } from "./settings.ts";
 
 const docs = join(__dirname, "../../../../docs/admin");
 const src = join(__dirname, "..");
@@ -84,8 +85,12 @@ describe("what people can do", () => {
 
   it("names cards that their pages have", () => {
     const text = source();
-    const titles = all.map((e) => e.asked?.show).filter((s) => s !== undefined);
-    expect(titles.length).toBeGreaterThan(8);
+    const titles = all
+      .map((e) => e.asked?.show)
+      .filter((s) => s !== undefined)
+      // The settings have these from a list.
+      .filter((s) => !(Object.values(settingGroups) as string[]).includes(s));
+    expect(titles.length).toBeGreaterThan(7);
     for (const title of titles) {
       const words = title.replace(/[()]/g, "\\$&");
       expect(text, title).toMatch(new RegExp(`(title|aria-label)(=|: | = )\\{?[^\\n]*"${words}"`));

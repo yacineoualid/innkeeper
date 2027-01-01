@@ -69,7 +69,7 @@ func (s *Service) SetNameServers(ctx context.Context, req *brandv1.SetNameServer
 		return nil, errNoBrand
 	}
 	if id == First {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "the name servers of the first brand are in the settings of the installation, under Server identity")
+		return nil, connect.NewError(connect.CodeInvalidArgument, "the name servers of the first brand are in the settings of the installation, at “Name servers”")
 	}
 	names, err := checkNames(req.GetNames())
 	if err != nil {

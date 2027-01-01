@@ -124,7 +124,7 @@ function NoEmails() {
       {staff ? (
         <>
           Letters about late bills need that. Add an email relay{" "}
-          <Link to="/console/settings" className="underline underline-offset-4">
+          <Link to="/console/settings" hash="email" className="underline underline-offset-4">
             in the settings
           </Link>{" "}
           first.

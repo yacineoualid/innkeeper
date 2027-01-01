@@ -209,7 +209,7 @@ describe("Backups", () => {
     expect(await screen.findByText(/This project is not backed up/)).toBeInTheDocument();
     expect(await screen.findByRole("link", { name: "Settings" })).toHaveAttribute(
       "href",
-      "/console/settings",
+      "/console/settings#backups",
     );
     expect(screen.queryByRole("button", { name: "Back up now" })).toBeNull();
     unmount();
