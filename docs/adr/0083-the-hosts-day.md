@@ -21,6 +21,7 @@ Some questions had no answer on any page. Who of my 214 customers owes me someth
    - It is for what one has to know before one writes or calls. What belongs to one question stays a note in that ticket.
    - The host's staff and a reseller's people each have their own, and neither reads that of the other. The customer does not see it in their panel.
    - **It is about a person, so they may ask what it says.** The page says so where one writes it. It has up to 2,000 characters, the log only says that somebody changed it, and it goes with the customer.
+   - It is not in the file with their data that somebody downloads by themselves, as the notes in tickets are not: others may stand in it, so the host reads it first. The guide says that it belongs to what they give to whoever asks.
    - Whoever may answer tickets may write it. Auditors read neither.
 5. **The tickets are one page**: the list, one conversation, and who asks, beside each other. On a phone each is a page of its own. The addresses stay. What is set once, such as mailboxes, saved answers and how long tickets are kept, is on a page behind the list.
 6. **What Innkeeper found stands above the answer, with what puts it right.** That is the way back which customers have since [ADR-0079](0079-pictures-of-sites.md): the last copy from before the trouble, with the list of what is lost by it. Whoever may manage projects can take it from the ticket.
