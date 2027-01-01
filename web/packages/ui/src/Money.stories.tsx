@@ -4,6 +4,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Button } from "./Button.tsx";
 import { PaperSheet } from "./PaperSheet.tsx";
 import { Rule, Rules } from "./Rules.tsx";
+import { Shares } from "./Shares.tsx";
 import { Timeline, type TimelineStep } from "./Timeline.tsx";
 
 const meta = {
@@ -58,5 +59,31 @@ export const SetUpOnce: Story = {
       </Rule>
       <Rule name="Other countries" holds="None" action={<Button>Add one</Button>} />
     </Rules>
+  ),
+};
+
+const brings = [
+  { id: "care", name: "Looking after a shop", note: "29", value: "€4,362.18", size: 436218 },
+  { id: "medium", name: "Medium", note: "86", value: "€867.23", size: 86723 },
+  { id: "small", name: "Small", note: "104", value: "€524.37", size: 52437 },
+  { id: "moved", name: "Moving a site", note: "0", value: "€0.00", size: 0 },
+];
+
+/** Parts of something, the most first. */
+export const WhatBringsIt: Story = {
+  render: () => <Shares label="What brings it" shares={brings} />,
+};
+
+/** What should be nothing. */
+export const NotPaid: Story = {
+  render: () => (
+    <Shares
+      label="Not paid yet"
+      tone="danger"
+      shares={[
+        { id: "1", name: "1 to 30 days late", value: "€186.00", size: 18600 },
+        { id: "31", name: "31 to 60 days late", value: "€12.00", size: 1200 },
+      ]}
+    />
   ),
 };
