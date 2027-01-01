@@ -20,7 +20,7 @@ And a server with two hundred accounts that come from cPanel was a table with a 
    - It is never there beside advice about the same. A test goes through both sides.
 4. **Settings are what was said once and holds until somebody changes it**, as sentences in four groups: this installation, email, backups, AI. Each form opens in a window.
    - **They have a search of their own.** It finds a setting by words that people use for it, such as *SMTP* for where emails go, and says where else something is set, such as the name on bills.
-   - Staff, brands, programs, what happened, and jobs are tabs beside them. They had been on five places of the menu.
+   - Staff, brands, programs, what happened, and jobs stay the tabs beside them.
 5. **Each account that moves here stands in one place** (`Move.stand`): it needs somebody, it comes, it is here, it is ready, it is being switched over, or it is live.
    - The server works it out of the state of the move, the comparison and the switch. The list of old servers counts with the same rule (`OldServer.stands`), so the two cannot say different things.
    - A site that only looks *different* counts as ready: news and prices change all day. One that is *worse* here needs somebody, until they say that it is good enough.
