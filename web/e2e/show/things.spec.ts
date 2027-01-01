@@ -372,3 +372,22 @@ test.describe("on a phone", () => {
     }
   });
 });
+
+test("a window does not stay over the page to which it leads", async ({ page }) => {
+  await visit(page, "/panel/projects/annas-tulips/apps", "anna");
+  await page.getByRole("button", { name: "Add an app" }).click();
+  await page.getByRole("dialog").getByRole("link", { name: "Install Umami" }).click();
+  await expect(page.getByRole("radio", { name: "Umami" })).toBeChecked();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  // The page before is as it was, and has no window open.
+  await page.goBack();
+  await expect(page.getByRole("button", { name: "Add an app" })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  // Nor does it if one goes back with the browser while it is open.
+  await page.getByRole("link", { name: "Email", exact: true }).click();
+  await page.getByRole("button", { name: "Add a mailbox" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
