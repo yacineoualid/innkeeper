@@ -77,6 +77,7 @@ import {
   orderRows,
 } from "../lib/sells.ts";
 import { openServer, rule, serverLinks } from "../lib/servers.ts";
+import { changeSetting, chooseMore, openSetting, saveSetting, setting } from "../lib/set.ts";
 import { settings } from "../lib/settings.ts";
 import {
   closeShop,
@@ -926,11 +927,12 @@ test("lets customers in on a personal server, and offers its projects limits", a
   const nav = page.getByRole("navigation", { name: "Admin console" });
   await page.goto("/console/settings");
   await expect(nav.getByRole("link", { name: "Customers", exact: true })).toHaveCount(0);
-  await expect(page.getByText("Personal server", { exact: true })).toBeVisible();
+  const purpose = setting(page, "What it is for");
+  await expect(purpose.getByText("Your own sites and apps, on this server")).toBeVisible();
   await page.getByRole("button", { name: "Let customers in…" }).click();
   await page.getByRole("button", { name: "Let customers in", exact: true }).click();
-  await expect(page.getByText("Personal shared", { exact: true })).toBeVisible();
-  await expect(page.getByText("Customer logins: on")).toBeVisible();
+  await expect(purpose.getByText("Your sites and those of others, without bills")).toBeVisible();
+  await expect(purpose.getByText(/^There are pages for customers who sign in here/)).toBeVisible();
   // There and back again: nothing is lost on the way.
   await page.getByRole("button", { name: "Back to a personal server…" }).click();
   await page.getByRole("button", { name: "Go back", exact: true }).click();
@@ -1660,7 +1662,9 @@ test("sells a customer hosting, at a price that stays theirs, on the host's term
   await page.goto("/console/settings");
   await page.getByRole("button", { name: "Sell from this server…" }).click();
   await page.getByRole("button", { name: "Sell from this server", exact: true }).click();
-  await expect(page.getByText("Commercial shared", { exact: true })).toBeVisible();
+  await expect(
+    setting(page, "What it is for").getByText("You sell hosting, on as many servers as you like"),
+  ).toBeVisible();
 
   // Who sells.
   await page.goto("/console/sales/seller");
@@ -3493,7 +3497,7 @@ test("has an AI help at the support desk, which a ticket cannot turn", async () 
     await anna.goto("/panel/people");
     await expect(anna.getByText(/a language model drafts an answer/)).toBeVisible();
     await page.goto("/console/settings");
-    await expect(page.getByText(/^Of 1 draft /)).toBeVisible();
+    await expect(page.getByText(/Of 1 draft /)).toBeVisible();
 
     // What was sent goes with the ticket.
     await openTicket(page, subject);
@@ -3537,12 +3541,12 @@ test("takes a domain's DNS over from another provider", async () => {
   test.skip(!canCheckSystem || siteState !== "Ready", "IK_SYSTEM_CHECK is not set, or no edge");
   test.setTimeout(10 * 60_000);
   systemCheck("dns-world", account, uid);
-  await page.goto("/console/settings");
-  await page.getByRole("button", { name: "Change Server identity" }).click();
-  await page.getByRole("radio", { name: "This installation" }).check();
-  await page.getByLabel("Name servers").fill("ns1.host.iktest, ns2.host.iktest");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText("Saved.")).toBeVisible();
+  const ours = await openSetting(page, "Name servers");
+  await ours.getByRole("radio", { name: "This installation" }).check();
+  await ours
+    .getByRole("textbox", { name: "Name servers" })
+    .fill("ns1.host.iktest, ns2.host.iktest");
+  await saveSetting(page);
 
   await openProject("Domains");
   await leadDomain(page, moved.domain);
@@ -3666,19 +3670,20 @@ test("signs the domain, and has a name server elsewhere copy it", async () => {
   await lookUntil(/^The registry knows the key/);
 
   await page.goto("/console/settings");
-  const servers = card("Name servers");
-  await expect(servers.getByText("All names lead to one server")).toBeVisible();
-  await servers.getByRole("button", { name: "Add one elsewhere" }).click();
-  await servers.getByLabel("Its name").fill("ns.copy.iktest");
-  await servers.getByLabel("Its addresses").fill("198.18.53.90");
+  await expect(
+    setting(page, "Name servers").getByText("All names lead to one server"),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Add one…" }).click();
+  await page.getByLabel("Its name").fill("ns.copy.iktest");
+  await page.getByLabel("Its addresses").fill("198.18.53.90");
   await confirmed(
     page,
-    () => servers.getByRole("button", { name: "Add it and make a key" }).click(),
-    servers.getByLabel("Secret", { exact: true }),
+    () => page.getByRole("button", { name: "Add it and make a key" }).click(),
+    page.getByLabel("Secret", { exact: true }),
   );
   const [key, kind, secret] = await Promise.all(
     ["Name of the key", "Kind of the key", "Secret"].map((l) =>
-      servers.getByLabel(l, { exact: true }).inputValue(),
+      page.getByLabel(l, { exact: true }).inputValue(),
     ),
   );
   systemCheck("dns-copy", account, uid, moved.domain, key ?? "", kind ?? "", secret ?? "");
@@ -3727,15 +3732,17 @@ test("has a second name server join, which answers the same", async () => {
   // It is behind a router, as far as it knows, and the second name is to be its.
   const [address = ""] = secondServer("where").trim().split(/\s+/);
   await page.goto("/console/settings");
-  const servers = card("Name servers");
-  await servers.getByRole("button", { name: /^Change the address of/ }).click();
-  await servers.getByLabel("IPv4 address").fill(address);
-  await servers.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(servers.getByRole("list", { name: "Names" })).toContainText(`at ${address}`);
+  await page.getByRole("button", { name: /^Change… Addresses of / }).click();
+  await page.getByLabel("IPv4 address").fill(address);
+  await saveSetting(page);
+  const servers = setting(page, "Name servers");
+  await expect(servers.getByRole("list", { name: "Names that do not lead there" })).toContainText(
+    `Enter ${address} for it`,
+  );
   await expect(servers.getByText("Leads elsewhere")).toBeVisible();
   secondServer("address", address, "ns2.host.iktest");
   await page.reload();
-  await expect(servers.getByText("Leads there")).toHaveCount(2);
+  await expect(servers.getByText(/^ns1 leads to .* and ns2 leads to /)).toBeVisible();
   await expect(servers.getByText("All names lead to one server")).toHaveCount(0);
   await openProject("Domains");
   await openDomain(page, moved.domain);
@@ -4745,7 +4752,7 @@ test("backs the project up to a directory chosen in Settings", async () => {
     .getByRole("link", { name: "Settings" })
     .click();
   await expect(page).toHaveURL(/\/console\/settings/);
-  await page.getByRole("button", { name: "Change Backups" }).click();
+  await changeSetting(page, "Where they go");
   await page.getByRole("radio", { name: "A directory on this server" }).check();
   const directory = page.getByLabel("Directory", { exact: true });
   // The server tries the place: it refuses one in the projects' homes.
@@ -4755,8 +4762,7 @@ test("backs the project up to a directory chosen in Settings", async () => {
     page.getByText(/this place cannot be used: backups cannot go in \/home/),
   ).toBeVisible({ timeout: 30_000 });
   await directory.fill(backupDirectory);
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText("Saved.")).toBeVisible({ timeout: 30_000 });
+  await saveSetting(page);
 
   await openProject("Backups");
   await expect(page.getByText(backupDirectory).first()).toBeVisible();
@@ -4789,22 +4795,25 @@ test("backs Innkeeper itself up, and gives the owner the recovery kit", async ()
   if (await more.isVisible()) await more.click();
   await expect(kitIsLeft).toBeVisible();
   await page.getByRole("link", { name: "Do it: Take the recovery kit" }).click();
-  const own = card("Innkeeper itself");
-  const start = own.getByRole("button", { name: "Back Innkeeper up now" });
+  const own = setting(page, "Innkeeper itself");
+  const start = own.getByRole("button", { name: "Back it up now" });
   // It began by itself when there was a place; now it has the project's too.
   await expect(start).toBeEnabled({ timeout: 2 * 60_000 });
   await start.click();
   await expect(start).toBeDisabled();
   await expect(start).toBeEnabled({ timeout: 2 * 60_000 });
-  await expect(own.getByText("Done", { exact: true })).toBeVisible();
+  await expect(own.getByText(/^Backed up /)).toBeVisible();
 
   // Taking the kit needs a passkey used in the last 10 minutes.
   const stepUp = page.getByRole("dialog", { name: "Confirm it is you" });
   const downloading = page.waitForEvent("download", { timeout: 60_000 });
-  await own.getByRole("button", { name: "Download the recovery kit" }).click();
+  const ownKit = setting(page, "The key to all of it");
+  await ownKit.getByRole("button", { name: "Download the recovery kit" }).click();
   await expect(async () => {
     if (await stepUp.isVisible()) await stepUp.getByRole("button", { name: "Use passkey" }).click();
-    await expect(own.getByText(/^Keep it away from this server/)).toBeVisible({ timeout: 2_000 });
+    await expect(ownKit.getByText(/^Keep it away from this server/)).toBeVisible({
+      timeout: 2_000,
+    });
   }).toPass({ timeout: 50_000 });
   const download = await downloading;
   expect(download.suggestedFilename()).toMatch(/^innkeeper-recovery-kit-.+-20\d\d-\d\d-\d\d\.txt$/);
@@ -5064,16 +5073,15 @@ test("writes to administrators when a backup fails, and when all is well again",
   test.skip(!backedUp, "there is no backup");
   test.setTimeout(8 * 60_000);
   await page.goto("/console/settings");
-  await expect(page.getByText(/^Nobody is written to when something is wrong/)).toBeVisible();
+  await expect(page.getByText(/^Goes nowhere: nobody hears of it/)).toBeVisible();
   const save = async (password: string) => {
-    await page.getByRole("button", { name: "Change Email" }).click();
+    await changeSetting(page, "What this server sends");
     await page.getByLabel("Relay", { exact: true }).fill(relay.host);
     await page.getByLabel("Port", { exact: true }).fill(relay.port);
     await page.getByLabel("Emails are from").fill(relay.sender);
     await page.getByLabel("User name").fill(relay.user);
     await page.getByLabel("Password").fill(password);
-    await page.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(page.getByText("Saved.")).toBeVisible();
+    await saveSetting(page);
   };
   // A wrong password first, to see what the relay says to it.
   const send = page.getByRole("button", { name: "Send a test email" });
@@ -5133,19 +5141,23 @@ test("writes to administrators when a backup fails, and when all is well again",
 test("sends the projects' mail through the relay", async () => {
   test.skip(!mail.password, "there are no mailboxes");
   test.setTimeout(4 * 60_000);
-  await page.goto("/console/settings");
   const projects = page.getByLabel("The projects' mail goes through it, too");
-  await page.getByRole("button", { name: "Change Email" }).click();
+  await openSetting(page, "What this server sends");
   await page.getByLabel("Relay", { exact: true }).fill(relay.host);
   await page.getByLabel("Port", { exact: true }).fill(relay.port);
   await page.getByLabel("Emails are from").fill(relay.sender);
   await page.getByLabel("User name").fill(relay.user);
   await page.getByLabel("Password").fill(relay.password);
+  await saveSetting(page);
+  await changeSetting(page, "The mail of your projects");
   await projects.check();
   await page.getByLabel("What SPF needs").fill("v=spf1 include:relay.innkeeper.test ~all");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText("Goes through it, too")).toBeVisible();
-  await expect(page.getByText("include:relay.innkeeper.test", { exact: true })).toBeVisible();
+  await saveSetting(page);
+  const theirs = setting(page, "The mail of your projects");
+  await expect(theirs.getByText(`Goes through ${relay.host}, too`)).toBeVisible();
+  await expect(
+    theirs.getByText("The domains' SPF records say include:relay.innkeeper.test."),
+  ).toBeVisible();
   systemCheck("post-relay", account, uid, moved.domain);
   await openProject("Email");
   await openMailOf(page, moved.domain);
@@ -5166,11 +5178,10 @@ test("sends the projects' mail through the relay", async () => {
     await expect(value).toHaveValue(/a:host1\.example\.com include:relay\.innkeeper\.test/);
   }
 
-  await page.goto("/console/settings");
-  await page.getByRole("button", { name: "Change Email" }).click();
+  await openSetting(page, "The mail of your projects");
   await projects.uncheck();
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText("Straight to others")).toBeVisible();
+  await saveSetting(page);
+  await expect(theirs.getByText("Goes straight to others")).toBeVisible();
 });
 
 test("suspends what is not paid for, lets it go on with the payment, and ends it", async ({
@@ -5909,7 +5920,7 @@ test("lets programs of others work here, and tells them what happens", async () 
   systemCheck("programs-attacks", account, uid, books);
 
   // The page has what was sent, and the audit log who it was.
-  await page.getByRole("button", { name: "What was sent: Bookkeeping" }).click();
+  await chooseMore(page, "Bookkeeping", "What was sent");
   const sent = page.getByRole("list", { name: "Sent to Bookkeeping" });
   await expect(sent.getByText("customer.created").first()).toBeVisible();
   await sent.getByText("customer.removed").first().click();
@@ -5929,18 +5940,15 @@ test("lets programs of others work here, and tells them what happens", async () 
   // Away with them: the keys are good for nothing from then on.
   await page.goto("/console/programs");
   for (const name of ["Bookkeeping", "Build server"]) {
-    await page.getByRole("button", { name: `Remove…: ${name}` }).click();
+    await chooseMore(page, name, "Remove…");
     await page.getByRole("button", { name: `Remove ${name}`, exact: true }).click();
     await confirmIfAsked(
-      () =>
-        expect(page.getByRole("button", { name: `Remove…: ${name}` })).toHaveCount(0, {
-          timeout: 2_000,
-        }),
+      () => expect(page.getByText(name, { exact: true })).toHaveCount(0, { timeout: 2_000 }),
       30_000,
     );
   }
   await page.goto("/console/programs/webhooks");
-  await page.getByRole("button", { name: "Remove…: Bookkeeping" }).click();
+  await chooseMore(page, "Bookkeeping", "Remove…");
   await page.getByRole("button", { name: "Remove Bookkeeping", exact: true }).click();
   await confirmIfAsked(
     () => expect(page.getByText("There is none yet.")).toBeVisible({ timeout: 2_000 }),
@@ -5980,7 +5988,7 @@ test("runs what somebody sells in WHMCS, and lets its client in with a click", a
   systemCheck("whmcs-order", account, uid, key, shoes.domain);
   const project = systemCheck("whmcs-name", account, uid, key).trim();
   expect(project).toMatch(/^[a-z][a-z0-9]{2,15}$/);
-  await page.getByRole("button", { name: "What it sells: WHMCS" }).click();
+  await chooseMore(page, "WHMCS", "What it sells");
   const sells = page.getByRole("list", { name: "Projects of WHMCS" });
   await expect(sells.getByRole("listitem")).toHaveText([/Number 4711 there · John O'Neill/]);
 
@@ -6030,7 +6038,7 @@ test("runs what somebody sells in WHMCS, and lets its client in with a click", a
 
   // One that was here before is given to it, found by its name, and taken back.
   await page.goto("/console/programs");
-  await page.getByRole("button", { name: "What it sells: WHMCS" }).click();
+  await chooseMore(page, "WHMCS", "What it sells");
   await page.getByRole("button", { name: "Give it projects…: WHMCS" }).click();
   const give = page.getByRole("form", { name: "Give projects to WHMCS" });
   await give.getByLabel("Find").fill(account);
@@ -6052,17 +6060,16 @@ test("runs what somebody sells in WHMCS, and lets its client in with a click", a
   await again.goto(click());
   await expect(openedProject(again, project)).toBeVisible();
   await page.goto("/console/programs");
-  await page.getByRole("button", { name: "Stop it: WHMCS" }).click();
-  await expect(page.getByRole("button", { name: "Let it go on: WHMCS" })).toBeVisible();
+  await chooseMore(page, "WHMCS", "Stop it");
+  await expect(page.getByText("Stopped", { exact: true })).toBeVisible();
   await again.reload();
   await expect(again).toHaveURL(/\/sign-in/);
   await again.context().close();
   await goToOnlyProject(client);
   await expect(openedProject(client, project)).toBeVisible();
-  await page.getByRole("button", { name: "Let it go on: WHMCS" }).click();
+  await chooseMore(page, "WHMCS", "Let it go on");
   await confirmIfAsked(
-    () =>
-      expect(page.getByRole("button", { name: "Stop it: WHMCS" })).toBeVisible({ timeout: 2_000 }),
+    () => expect(page.getByText("Stopped", { exact: true })).toHaveCount(0, { timeout: 2_000 }),
     30_000,
   );
 
@@ -6075,13 +6082,10 @@ test("runs what somebody sells in WHMCS, and lets its client in with a click", a
   await expect(client.getByText(project)).toHaveCount(0);
 
   await page.goto("/console/programs");
-  await page.getByRole("button", { name: "Remove…: WHMCS" }).click();
+  await chooseMore(page, "WHMCS", "Remove…");
   await page.getByRole("button", { name: "Remove WHMCS", exact: true }).click();
   await confirmIfAsked(
-    () =>
-      expect(page.getByRole("button", { name: "Remove…: WHMCS" })).toHaveCount(0, {
-        timeout: 2_000,
-      }),
+    () => expect(page.getByText("WHMCS", { exact: true })).toHaveCount(0, { timeout: 2_000 }),
     30_000,
   );
   systemCheck("whmcs-over", account, uid, key);
@@ -6094,8 +6098,7 @@ test("backs up to a bucket, and tells when a thief deleted the backups", async (
   test.skip(!backedUp, "there is no backup");
   test.setTimeout(12 * 60_000);
   systemCheck("bucket-start", account, uid);
-  await page.goto("/console/settings");
-  await page.getByRole("button", { name: "Change Backups" }).click();
+  await openSetting(page, "Where they go");
   await page.getByRole("radio", { name: "An S3-compatible bucket" }).check();
   await page.getByLabel("Endpoint").fill(bucket.endpoint);
   await page.getByLabel("Bucket", { exact: true }).fill(bucket.name);
@@ -6108,8 +6111,7 @@ test("backs up to a bucket, and tells when a thief deleted the backups", async (
     timeout: 30_000,
   });
   await page.getByLabel("Secret key").fill(bucket.key);
-  await save.click();
-  await expect(page.getByText("Saved.")).toBeVisible({ timeout: 30_000 });
+  await saveSetting(page);
 
   const list = page.getByRole("list", { name: "Backups", exact: true }).locator(":scope > li");
   const backUp = async () => {
@@ -6152,12 +6154,10 @@ test("backs up to a bucket, and tells when a thief deleted the backups", async (
     timeout: 60_000,
   });
 
-  await page.goto("/console/settings");
-  await page.getByRole("button", { name: "Change Backups" }).click();
+  await openSetting(page, "Where they go");
   await page.getByRole("radio", { name: "A directory on this server" }).check();
   await page.getByLabel("Directory", { exact: true }).fill(backupDirectory);
-  await save.click();
-  await expect(page.getByText("Saved.")).toBeVisible({ timeout: 30_000 });
+  await saveSetting(page);
 });
 
 test("tells many at once before they ask, also while the server is away", async ({ browser }) => {
@@ -6482,8 +6482,7 @@ async function confirmIfAsked(done: () => Promise<void>, timeout: number) {
 
 /** Chooses a provider of AI in the settings. */
 async function chooseProvider(label: string) {
-  await page.goto("/console/settings");
-  await page.getByRole("button", { name: "Change AI", exact: true }).click();
+  await openSetting(page, "Whose model is asked");
   await page.getByLabel("AI provider").selectOption({ label });
 }
 
@@ -6493,22 +6492,22 @@ async function connectAi(ai: MadeUpProvider, key: string) {
   await chooseProvider("OpenAI-compatible endpoint (such as Ollama)");
   await page.getByLabel("Base URL").fill(address);
   await page.getByLabel("API key").fill(key);
-  const save = page.getByRole("button", { name: "Save", exact: true });
-  await save.click();
-  // What comes next is there before this form is gone, and then there are two of these.
-  await expect(save).toHaveCount(0);
-  await page.getByRole("button", { name: /^(Change the|Choose a) model and its costs$/ }).click();
+  await saveSetting(page);
+  await changeSetting(page, "The model, and what it may cost");
   const model = page.getByLabel("Model");
   await expect(model.getByRole("option", { name: "made-up-large" })).toBeAttached();
   await model.selectOption("made-up-large");
-  await confirmed(page, () => save.click(), page.getByRole("button", { name: "Try it" }));
+  await confirmed(
+    page,
+    () => page.getByRole("button", { name: "Save", exact: true }).click(),
+    page.getByRole("button", { name: "Try it" }),
+  );
 }
 
 /** Takes the provider out again, and its key with it. */
 async function disconnectAi() {
   await chooseProvider("None");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText("Saved.")).toBeVisible();
+  await saveSetting(page);
 }
 
 /** Uses the passkey if the console asks for it within a moment. */
@@ -6552,11 +6551,13 @@ test("tells when a site is down and when a disk fills up, and calls a watchdog",
     await page.getByLabel("Watchdog", { exact: true }).fill(address);
     await page.getByRole("button", { name: "Save", exact: true }).click();
   };
-  await page.getByRole("button", { name: "Change Email" }).click();
+  await changeSetting(page, "If this server is off");
   await save("http://127.0.0.1:7998/ping/wrong");
   await expect(page.getByText(/the watchdog could not be called: it answered 404/)).toBeVisible();
   await save("http://127.0.0.1:7998/ping/4711");
-  await expect(page.getByText("Saved.")).toBeVisible();
+  await expect(
+    setting(page, "If this server is off").getByText("127.0.0.1:7998 tells you"),
+  ).toBeVisible();
 
   // The site broke at the end of the step before the last.
   const down = `The site ${phpSite.domain} does not work: it answered 500 (Internal Server Error)`;
@@ -6880,7 +6881,7 @@ test("rebuilds the lost server from its backups, with the recovery kit", async (
   await backUp(victim.account);
   const late = payments.connected ? await billFor("Late Payers", "20") : undefined;
   await page.goto("/console/settings");
-  const start = card("Innkeeper itself").getByRole("button", { name: "Back Innkeeper up now" });
+  const start = setting(page, "Innkeeper itself").getByRole("button", { name: "Back it up now" });
   await expect(start).toBeEnabled({ timeout: 2 * 60_000 }); // it may do so by itself just now
   await start.click();
   await expect(start).toBeDisabled();
