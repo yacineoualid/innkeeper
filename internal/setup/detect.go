@@ -11,8 +11,8 @@ import (
 )
 
 // notPublic are ranges that are neither private nor reachable from the
-// internet: shared address space (carrier-grade NAT), documentation and
-// benchmarking.
+// internet: shared address space (carrier-grade NAT), documentation,
+// benchmarking, and the private addresses that IPv6 had at first.
 var notPublic = []netip.Prefix{
 	netip.MustParsePrefix("100.64.0.0/10"),
 	netip.MustParsePrefix("192.0.0.0/24"),
@@ -21,6 +21,7 @@ var notPublic = []netip.Prefix{
 	netip.MustParsePrefix("198.51.100.0/24"),
 	netip.MustParsePrefix("203.0.113.0/24"),
 	netip.MustParsePrefix("2001:db8::/32"),
+	netip.MustParsePrefix("fec0::/10"),
 }
 
 // isPublic reports whether ip can be reached from the internet.
