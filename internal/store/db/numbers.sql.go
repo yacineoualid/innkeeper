@@ -323,6 +323,59 @@ func (q *Queries) LatestServerSample(ctx context.Context, arg LatestServerSample
 	return i, err
 }
 
+const latestServerSamples = `-- name: LatestServerSamples :many
+SELECT DISTINCT ON (s.node_id) s.node_id, s.minutes, s.at, s.seconds, s.cpu, s.cpu_waiting, s.cpu_stolen, s.load, s.memory_used, s.memory_total, s.swap_used, s.swap_total, s.disk_read, s.disk_written, s.network_received, s.network_sent, s.memory_kills, s.disks, s.services,
+    (SELECT sum(c.cpu * c.seconds) / sum(c.seconds) FROM server_samples c WHERE c.node_id = s.node_id AND c.minutes = 1 AND c.at > s.at - interval '10 minutes' AND c.at <= s.at)::float8 AS lately
+FROM server_samples s WHERE s.minutes = 1 AND s.at >= $1 ORDER BY s.node_id, s.at DESC
+`
+
+type LatestServerSamplesRow struct {
+	ServerSample ServerSample
+	Lately       float64
+}
+
+// The last minute that each server told, and how busy it was in the ten up to then.
+func (q *Queries) LatestServerSamples(ctx context.Context, since time.Time) ([]LatestServerSamplesRow, error) {
+	rows, err := q.db.Query(ctx, latestServerSamples, since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LatestServerSamplesRow{}
+	for rows.Next() {
+		var i LatestServerSamplesRow
+		if err := rows.Scan(
+			&i.ServerSample.NodeID,
+			&i.ServerSample.Minutes,
+			&i.ServerSample.At,
+			&i.ServerSample.Seconds,
+			&i.ServerSample.Cpu,
+			&i.ServerSample.CpuWaiting,
+			&i.ServerSample.CpuStolen,
+			&i.ServerSample.Load,
+			&i.ServerSample.MemoryUsed,
+			&i.ServerSample.MemoryTotal,
+			&i.ServerSample.SwapUsed,
+			&i.ServerSample.SwapTotal,
+			&i.ServerSample.DiskRead,
+			&i.ServerSample.DiskWritten,
+			&i.ServerSample.NetworkReceived,
+			&i.ServerSample.NetworkSent,
+			&i.ServerSample.MemoryKills,
+			&i.ServerSample.Disks,
+			&i.ServerSample.Services,
+			&i.Lately,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const pageViewDays = `-- name: PageViewDays :many
 SELECT day, views FROM page_views WHERE site_id = $1 AND day >= $2::date ORDER BY day
 `
@@ -529,6 +582,36 @@ func (q *Queries) ProjectPoints(ctx context.Context, arg ProjectPointsParams) ([
 			&i.DiskWritten,
 			&i.DiskUsed,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const projectsOfServers = `-- name: ProjectsOfServers :many
+SELECT n.id, n.name, (SELECT count(*) FROM hosting_accounts a WHERE a.node_id = n.id AND a.removed_at IS NULL)::integer AS projects FROM nodes n ORDER BY n.name, n.id
+`
+
+type ProjectsOfServersRow struct {
+	ID       uuid.UUID
+	Name     string
+	Projects int32
+}
+
+func (q *Queries) ProjectsOfServers(ctx context.Context) ([]ProjectsOfServersRow, error) {
+	rows, err := q.db.Query(ctx, projectsOfServers)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ProjectsOfServersRow{}
+	for rows.Next() {
+		var i ProjectsOfServersRow
+		if err := rows.Scan(&i.ID, &i.Name, &i.Projects); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

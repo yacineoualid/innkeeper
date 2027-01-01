@@ -103,6 +103,15 @@ WHERE node_id = @node_id AND minutes = @minutes
 ORDER BY at DESC
 LIMIT 1;
 
+-- name: LatestServerSamples :many
+-- The last minute that each server told, and how busy it was in the ten up to then.
+SELECT DISTINCT ON (s.node_id) sqlc.embed(s),
+    (SELECT sum(c.cpu * c.seconds) / sum(c.seconds) FROM server_samples c WHERE c.node_id = s.node_id AND c.minutes = 1 AND c.at > s.at - interval '10 minutes' AND c.at <= s.at)::float8 AS lately
+FROM server_samples s WHERE s.minutes = 1 AND s.at >= @since ORDER BY s.node_id, s.at DESC;
+
+-- name: ProjectsOfServers :many
+SELECT n.id, n.name, (SELECT count(*) FROM hosting_accounts a WHERE a.node_id = n.id AND a.removed_at IS NULL)::integer AS projects FROM nodes n ORDER BY n.name, n.id;
+
 -- name: ProjectPoints :many
 SELECT date_bin(make_interval(secs => @step), at, 'epoch')::timestamptz AS step_at,
     (sum(cpu) / 1000.0 / sum(seconds))::float8 AS cpus,

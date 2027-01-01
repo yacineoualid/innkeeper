@@ -85,6 +85,7 @@ const (
 	ActionBrandChanged            = "brands.changed"
 	ActionBrandRemoved            = "brands.removed"
 	ActionCustomerRenamed         = "customers.renamed"
+	ActionCustomerNoted           = "customers.noted"
 	ActionCustomerRemoved         = "customers.removed"
 	ActionCustomerPlaces          = "customers.places_changed"
 	ActionZoneCreated             = "zones.created"

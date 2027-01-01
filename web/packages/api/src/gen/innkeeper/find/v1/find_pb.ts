@@ -17,7 +17,142 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/find/v1/find.proto.
  */
 export const file_innkeeper_find_v1_find: GenFile = /*@__PURE__*/
-  fileDesc("Chxpbm5rZWVwZXIvZmluZC92MS9maW5kLnByb3RvEhFpbm5rZWVwZXIuZmluZC52MSK8AwoFRm91bmQSKgoEa2luZBgBIAEoDjIcLmlubmtlZXBlci5maW5kLnYxLkZvdW5kS2luZBIKCgJpZBgCIAEoCRIMCgRuYW1lGAMgASgJEgsKA2ZpdBgEIAEoDRISCgpwcm9qZWN0X2lkGAUgASgJEg8KB3Byb2plY3QYBiABKAkSEwoLY3VzdG9tZXJfaWQYByABKAkSEAoIY3VzdG9tZXIYCCABKAkSLAoFc3RhdGUYCSABKA4yHS5pbm5rZWVwZXIuZmluZC52MS5Gb3VuZFN0YXRlEiYKAmF0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIOCgZkZXRhaWwYCyABKAkSKQoGYW1vdW50GAwgASgLMhkuaW5ua2VlcGVyLnNhbGVzLnYxLk1vbmV5EhIKCnVzZWRfYnl0ZXMYDSABKAQSEgoKc2l6ZV9ieXRlcxgOIAEoBBINCgVjb3VudBgPIAEoDRIMCgRwbGFuGBAgASgJEhEKCWRvbWFpbl9pZBgRIAEoCRIrCgdmdWxsX2F0GBIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCLVAQoGSW5zaWRlEg0KBXNpdGVzGAEgASgNEhEKCW1haWxib3hlcxgCIAEoDRISCgptYWlsX2J5dGVzGAMgASgEEg0KBWJpbGxzGAQgASgNEg4KBnVucGFpZBgFIAEoDRIPCgd3YWl0aW5nGAYgASgNEjEKDXdhaXRpbmdfc2luY2UYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjIKCHByb2plY3RzGAggAygLMiAuaW5ua2VlcGVyLmZpbmQudjEuSW5zaWRlUHJvamVjdCI3Cg1JbnNpZGVQcm9qZWN0EgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDAoEcGxhbhgDIAEoCSJSCgtGaW5kUmVxdWVzdBINCgV3b3JkcxgBIAEoCRIZCgtyZXNlbGxlcl9pZBgCIAEoCUIEmPQYFBIZCgtjdXN0b21lcl9pZBgDIAEoCUIEmPQYDSJwCgxGaW5kUmVzcG9uc2USJwoFZm91bmQYASADKAsyGC5pbm5rZWVwZXIuZmluZC52MS5Gb3VuZBIMCgRtb3JlGAIgASgIEikKBmluc2lkZRgDIAEoCzIZLmlubmtlZXBlci5maW5kLnYxLkluc2lkZSrYAgoJRm91bmRLaW5kEhoKFkZPVU5EX0tJTkRfVU5TUEVDSUZJRUQQABIXChNGT1VORF9LSU5EX0NVU1RPTUVSEAESFQoRRk9VTkRfS0lORF9QRVJTT04QAhITCg9GT1VORF9LSU5EX1NJVEUQAxIWChJGT1VORF9LSU5EX1BST0pFQ1QQBBIVChFGT1VORF9LSU5EX0RPTUFJThAFEhYKEkZPVU5EX0tJTkRfTUFJTEJPWBAGEhsKF0ZPVU5EX0tJTkRfTUFJTF9BRERSRVNTEAcSFwoTRk9VTkRfS0lORF9EQVRBQkFTRRAIEhIKDkZPVU5EX0tJTkRfQVBQEAkSFQoRRk9VTkRfS0lORF9USUNLRVQQChITCg9GT1VORF9LSU5EX0JJTEwQCxIVChFGT1VORF9LSU5EX1NFUlZFUhAMEhYKEkZPVU5EX0tJTkRfQUREUkVTUxANKqoDCgpGb3VuZFN0YXRlEhsKF0ZPVU5EX1NUQVRFX1VOU1BFQ0lGSUVEEAASEgoORk9VTkRfU1RBVEVfVVAQARIUChBGT1VORF9TVEFURV9ET1dOEAISFgoSRk9VTkRfU1RBVEVfTE9DS0VEEAMSGQoVRk9VTkRfU1RBVEVfU1VTUEVOREVEEAQSGgoWRk9VTkRfU1RBVEVfTEVBRFNfSEVSRRAFEh8KG0ZPVU5EX1NUQVRFX0xFQURTX0VMU0VXSEVSRRAGEhQKEEZPVU5EX1NUQVRFX1BBSUQQBxIYChRGT1VORF9TVEFURV9OT1RfUEFJRBAIEhcKE0ZPVU5EX1NUQVRFX09WRVJEVUUQCRIbChdGT1VORF9TVEFURV9DUkVESVRfTk9URRAKEhUKEUZPVU5EX1NUQVRFX1dBSVRTEAsSGAoURk9VTkRfU1RBVEVfQU5TV0VSRUQQDBIWChJGT1VORF9TVEFURV9DTE9TRUQQDRIYChRGT1VORF9TVEFURV9TSFVUX09VVBAOEhwKGEZPVU5EX1NUQVRFX05PVF9TSFVUX09VVBAPMl8KC0ZpbmRTZXJ2aWNlElAKBEZpbmQSHi5pbm5rZWVwZXIuZmluZC52MS5GaW5kUmVxdWVzdBofLmlubmtlZXBlci5maW5kLnYxLkZpbmRSZXNwb25zZSIHkAIByPMYAULLAQoVY29tLmlubmtlZXBlci5maW5kLnYxQglGaW5kUHJvdG9QAVpBZ2l0aHViLmNvbS95YWNpbmVvdWFsaWQvaW5ua2VlcGVyL2dlbi9nby9pbm5rZWVwZXIvZmluZC92MTtmaW5kdjGiAgNJRliqAhFJbm5rZWVwZXIuRmluZC5WMcoCEUlubmtlZXBlclxGaW5kXFYx4gIdSW5ua2VlcGVyXEZpbmRcVjFcR1BCTWV0YWRhdGHqAhNJbm5rZWVwZXI6OkZpbmQ6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options, file_innkeeper_sales_v1_money]);
+  fileDesc("Chxpbm5rZWVwZXIvZmluZC92MS9maW5kLnByb3RvEhFpbm5rZWVwZXIuZmluZC52MSI1ChhHbGFuY2VBdEN1c3RvbWVyc1JlcXVlc3QSGQoLcmVzZWxsZXJfaWQYASABKAlCBJj0GBQiUQoZR2xhbmNlQXRDdXN0b21lcnNSZXNwb25zZRI0CgljdXN0b21lcnMYASADKAsyIS5pbm5rZWVwZXIuZmluZC52MS5DdXN0b21lckdsYW5jZSK1AwoOQ3VzdG9tZXJHbGFuY2USEwoLY3VzdG9tZXJfaWQYASABKAkSDQoFcGxhbnMYAiADKAkSDwoHZG9tYWlucxgDIAEoDRIQCghwcm9qZWN0cxgEIAEoDRINCgVzaXRlcxgFIAEoDRIRCglzdXNwZW5kZWQYBiABKA0SMwoPc3VzcGVuZGVkX3NpbmNlGAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIMCgRkb3duGAggASgNEi4KCmRvd25fc2luY2UYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg8KB3dhaXRpbmcYCiABKA0SMQoNd2FpdGluZ19zaW5jZRgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASKgoHbW9udGhseRgMIAMoCzIZLmlubmtlZXBlci5zYWxlcy52MS5Nb25leRInCgRvd2VkGA0gAygLMhkuaW5ua2VlcGVyLnNhbGVzLnYxLk1vbmV5Ei4KCmxhdGVfc2luY2UYDiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIrwDCgVGb3VuZBIqCgRraW5kGAEgASgOMhwuaW5ua2VlcGVyLmZpbmQudjEuRm91bmRLaW5kEgoKAmlkGAIgASgJEgwKBG5hbWUYAyABKAkSCwoDZml0GAQgASgNEhIKCnByb2plY3RfaWQYBSABKAkSDwoHcHJvamVjdBgGIAEoCRITCgtjdXN0b21lcl9pZBgHIAEoCRIQCghjdXN0b21lchgIIAEoCRIsCgVzdGF0ZRgJIAEoDjIdLmlubmtlZXBlci5maW5kLnYxLkZvdW5kU3RhdGUSJgoCYXQYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg4KBmRldGFpbBgLIAEoCRIpCgZhbW91bnQYDCABKAsyGS5pbm5rZWVwZXIuc2FsZXMudjEuTW9uZXkSEgoKdXNlZF9ieXRlcxgNIAEoBBISCgpzaXplX2J5dGVzGA4gASgEEg0KBWNvdW50GA8gASgNEgwKBHBsYW4YECABKAkSEQoJZG9tYWluX2lkGBEgASgJEisKB2Z1bGxfYXQYEiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wItUBCgZJbnNpZGUSDQoFc2l0ZXMYASABKA0SEQoJbWFpbGJveGVzGAIgASgNEhIKCm1haWxfYnl0ZXMYAyABKAQSDQoFYmlsbHMYBCABKA0SDgoGdW5wYWlkGAUgASgNEg8KB3dhaXRpbmcYBiABKA0SMQoNd2FpdGluZ19zaW5jZRgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMgoIcHJvamVjdHMYCCADKAsyIC5pbm5rZWVwZXIuZmluZC52MS5JbnNpZGVQcm9qZWN0IjcKDUluc2lkZVByb2plY3QSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIMCgRwbGFuGAMgASgJIlIKC0ZpbmRSZXF1ZXN0Eg0KBXdvcmRzGAEgASgJEhkKC3Jlc2VsbGVyX2lkGAIgASgJQgSY9BgUEhkKC2N1c3RvbWVyX2lkGAMgASgJQgSY9BgNInAKDEZpbmRSZXNwb25zZRInCgVmb3VuZBgBIAMoCzIYLmlubmtlZXBlci5maW5kLnYxLkZvdW5kEgwKBG1vcmUYAiABKAgSKQoGaW5zaWRlGAMgASgLMhkuaW5ua2VlcGVyLmZpbmQudjEuSW5zaWRlKtgCCglGb3VuZEtpbmQSGgoWRk9VTkRfS0lORF9VTlNQRUNJRklFRBAAEhcKE0ZPVU5EX0tJTkRfQ1VTVE9NRVIQARIVChFGT1VORF9LSU5EX1BFUlNPThACEhMKD0ZPVU5EX0tJTkRfU0lURRADEhYKEkZPVU5EX0tJTkRfUFJPSkVDVBAEEhUKEUZPVU5EX0tJTkRfRE9NQUlOEAUSFgoSRk9VTkRfS0lORF9NQUlMQk9YEAYSGwoXRk9VTkRfS0lORF9NQUlMX0FERFJFU1MQBxIXChNGT1VORF9LSU5EX0RBVEFCQVNFEAgSEgoORk9VTkRfS0lORF9BUFAQCRIVChFGT1VORF9LSU5EX1RJQ0tFVBAKEhMKD0ZPVU5EX0tJTkRfQklMTBALEhUKEUZPVU5EX0tJTkRfU0VSVkVSEAwSFgoSRk9VTkRfS0lORF9BRERSRVNTEA0qqgMKCkZvdW5kU3RhdGUSGwoXRk9VTkRfU1RBVEVfVU5TUEVDSUZJRUQQABISCg5GT1VORF9TVEFURV9VUBABEhQKEEZPVU5EX1NUQVRFX0RPV04QAhIWChJGT1VORF9TVEFURV9MT0NLRUQQAxIZChVGT1VORF9TVEFURV9TVVNQRU5ERUQQBBIaChZGT1VORF9TVEFURV9MRUFEU19IRVJFEAUSHwobRk9VTkRfU1RBVEVfTEVBRFNfRUxTRVdIRVJFEAYSFAoQRk9VTkRfU1RBVEVfUEFJRBAHEhgKFEZPVU5EX1NUQVRFX05PVF9QQUlEEAgSFwoTRk9VTkRfU1RBVEVfT1ZFUkRVRRAJEhsKF0ZPVU5EX1NUQVRFX0NSRURJVF9OT1RFEAoSFQoRRk9VTkRfU1RBVEVfV0FJVFMQCxIYChRGT1VORF9TVEFURV9BTlNXRVJFRBAMEhYKEkZPVU5EX1NUQVRFX0NMT1NFRBANEhgKFEZPVU5EX1NUQVRFX1NIVVRfT1VUEA4SHAoYRk9VTkRfU1RBVEVfTk9UX1NIVVRfT1VUEA8y6wEKC0ZpbmRTZXJ2aWNlElAKBEZpbmQSHi5pbm5rZWVwZXIuZmluZC52MS5GaW5kUmVxdWVzdBofLmlubmtlZXBlci5maW5kLnYxLkZpbmRSZXNwb25zZSIHkAIByPMYARKJAQoRR2xhbmNlQXRDdXN0b21lcnMSKy5pbm5rZWVwZXIuZmluZC52MS5HbGFuY2VBdEN1c3RvbWVyc1JlcXVlc3QaLC5pbm5rZWVwZXIuZmluZC52MS5HbGFuY2VBdEN1c3RvbWVyc1Jlc3BvbnNlIhmQAgHS8xgOY3VzdG9tZXJzLnJlYWTw8xgBQssBChVjb20uaW5ua2VlcGVyLmZpbmQudjFCCUZpbmRQcm90b1ABWkFnaXRodWIuY29tL3lhY2luZW91YWxpZC9pbm5rZWVwZXIvZ2VuL2dvL2lubmtlZXBlci9maW5kL3YxO2ZpbmR2MaICA0lGWKoCEUlubmtlZXBlci5GaW5kLlYxygIRSW5ua2VlcGVyXEZpbmRcVjHiAh1Jbm5rZWVwZXJcRmluZFxWMVxHUEJNZXRhZGF0YeoCE0lubmtlZXBlcjo6RmluZDo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options, file_innkeeper_sales_v1_money]);
+
+/**
+ * @generated from message innkeeper.find.v1.GlanceAtCustomersRequest
+ */
+export type GlanceAtCustomersRequest = Message<"innkeeper.find.v1.GlanceAtCustomersRequest"> & {
+  /**
+   * Those of this reseller only. The staff can leave it empty, for all.
+   *
+   * @generated from field: string reseller_id = 1;
+   */
+  resellerId: string;
+};
+
+/**
+ * Describes the message innkeeper.find.v1.GlanceAtCustomersRequest.
+ * Use `create(GlanceAtCustomersRequestSchema)` to create a new message.
+ */
+export const GlanceAtCustomersRequestSchema: GenMessage<GlanceAtCustomersRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_find_v1_find, 0);
+
+/**
+ * @generated from message innkeeper.find.v1.GlanceAtCustomersResponse
+ */
+export type GlanceAtCustomersResponse = Message<"innkeeper.find.v1.GlanceAtCustomersResponse"> & {
+  /**
+   * In no order: CustomerService.ListCustomers has their names.
+   *
+   * @generated from field: repeated innkeeper.find.v1.CustomerGlance customers = 1;
+   */
+  customers: CustomerGlance[];
+};
+
+/**
+ * Describes the message innkeeper.find.v1.GlanceAtCustomersResponse.
+ * Use `create(GlanceAtCustomersResponseSchema)` to create a new message.
+ */
+export const GlanceAtCustomersResponseSchema: GenMessage<GlanceAtCustomersResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_find_v1_find, 1);
+
+/**
+ * CustomerGlance is what one wants to know of a customer among many.
+ *
+ * @generated from message innkeeper.find.v1.CustomerGlance
+ */
+export type CustomerGlance = Message<"innkeeper.find.v1.CustomerGlance"> & {
+  /**
+   * @generated from field: string customer_id = 1;
+   */
+  customerId: string;
+
+  /**
+   * The plans of their projects, by name, each once, and how many domains are registered here.
+   *
+   * @generated from field: repeated string plans = 2;
+   */
+  plans: string[];
+
+  /**
+   * @generated from field: uint32 domains = 3;
+   */
+  domains: number;
+
+  /**
+   * @generated from field: uint32 projects = 4;
+   */
+  projects: number;
+
+  /**
+   * @generated from field: uint32 sites = 5;
+   */
+  sites: number;
+
+  /**
+   * Projects that are suspended, and since when the first one is.
+   *
+   * @generated from field: uint32 suspended = 6;
+   */
+  suspended: number;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp suspended_since = 7;
+   */
+  suspendedSince?: Timestamp | undefined;
+
+  /**
+   * Sites that do not answer, and since when the first one does not.
+   *
+   * @generated from field: uint32 down = 8;
+   */
+  down: number;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp down_since = 9;
+   */
+  downSince?: Timestamp | undefined;
+
+  /**
+   * Tickets that wait for whoever asks, and since when the first one does. For whoever may read tickets.
+   *
+   * @generated from field: uint32 waiting = 10;
+   */
+  waiting: number;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp waiting_since = 11;
+   */
+  waitingSince?: Timestamp | undefined;
+
+  /**
+   * For whoever may read what is sold. What they pay again and again, brought to a month, without tax, as
+   * it was last night, or now for what came since. Each currency for itself.
+   *
+   * @generated from field: repeated innkeeper.sales.v1.Money monthly = 12;
+   */
+  monthly: Money[];
+
+  /**
+   * What they still owe, late or not, and since which day the oldest of it is late. Unset if none is.
+   *
+   * @generated from field: repeated innkeeper.sales.v1.Money owed = 13;
+   */
+  owed: Money[];
+
+  /**
+   * @generated from field: google.protobuf.Timestamp late_since = 14;
+   */
+  lateSince?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message innkeeper.find.v1.CustomerGlance.
+ * Use `create(CustomerGlanceSchema)` to create a new message.
+ */
+export const CustomerGlanceSchema: GenMessage<CustomerGlance> = /*@__PURE__*/
+  messageDesc(file_innkeeper_find_v1_find, 2);
 
 /**
  * Found is something that fits.
@@ -149,7 +284,7 @@ export type Found = Message<"innkeeper.find.v1.Found"> & {
  * Use `create(FoundSchema)` to create a new message.
  */
 export const FoundSchema: GenMessage<Found> = /*@__PURE__*/
-  messageDesc(file_innkeeper_find_v1_find, 0);
+  messageDesc(file_innkeeper_find_v1_find, 3);
 
 /**
  * Inside is what a customer has, in short.
@@ -209,7 +344,7 @@ export type Inside = Message<"innkeeper.find.v1.Inside"> & {
  * Use `create(InsideSchema)` to create a new message.
  */
 export const InsideSchema: GenMessage<Inside> = /*@__PURE__*/
-  messageDesc(file_innkeeper_find_v1_find, 1);
+  messageDesc(file_innkeeper_find_v1_find, 4);
 
 /**
  * @generated from message innkeeper.find.v1.InsideProject
@@ -236,7 +371,7 @@ export type InsideProject = Message<"innkeeper.find.v1.InsideProject"> & {
  * Use `create(InsideProjectSchema)` to create a new message.
  */
 export const InsideProjectSchema: GenMessage<InsideProject> = /*@__PURE__*/
-  messageDesc(file_innkeeper_find_v1_find, 2);
+  messageDesc(file_innkeeper_find_v1_find, 5);
 
 /**
  * @generated from message innkeeper.find.v1.FindRequest
@@ -270,7 +405,7 @@ export type FindRequest = Message<"innkeeper.find.v1.FindRequest"> & {
  * Use `create(FindRequestSchema)` to create a new message.
  */
 export const FindRequestSchema: GenMessage<FindRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_find_v1_find, 3);
+  messageDesc(file_innkeeper_find_v1_find, 6);
 
 /**
  * @generated from message innkeeper.find.v1.FindResponse
@@ -303,7 +438,7 @@ export type FindResponse = Message<"innkeeper.find.v1.FindResponse"> & {
  * Use `create(FindResponseSchema)` to create a new message.
  */
 export const FindResponseSchema: GenMessage<FindResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_find_v1_find, 4);
+  messageDesc(file_innkeeper_find_v1_find, 7);
 
 /**
  * FoundKind is what was found.
@@ -526,6 +661,17 @@ export const FindService: GenService<{
     methodKind: "unary";
     input: typeof FindRequestSchema;
     output: typeof FindResponseSchema;
+  },
+  /**
+   * GlanceAtCustomers says of each customer what they have and whether somebody has to look after them, and what
+   * they pay and owe to those who may read that (ADR-0083). It is for the lists of the staff, and of a reseller's people.
+   *
+   * @generated from rpc innkeeper.find.v1.FindService.GlanceAtCustomers
+   */
+  glanceAtCustomers: {
+    methodKind: "unary";
+    input: typeof GlanceAtCustomersRequestSchema;
+    output: typeof GlanceAtCustomersResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_innkeeper_find_v1_find, 0);

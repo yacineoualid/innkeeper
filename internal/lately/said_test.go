@@ -14,6 +14,7 @@ import (
 
 // leftOut are the actions about projects and customers that nobody reads under "Lately", and why.
 var leftOut = map[string]string{
+	audit.ActionCustomerNoted:  "what those who look after them keep in mind is not theirs to read here",
 	audit.ActionAccountRemoved: "the project is gone", audit.ActionAccountLeaving: "its page says it", audit.ActionAccountKept: "its page says it",
 	audit.ActionLockedSiteOpened: "nothing changed", audit.ActionTerminalClosed: "it was told when it was opened", audit.ActionLookEnded: "it was told when it began",
 	audit.ActionAppInstalled: "it was told when the site was added", audit.ActionAppInstallRetried: "as above",

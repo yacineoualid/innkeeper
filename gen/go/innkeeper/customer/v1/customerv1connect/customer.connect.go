@@ -43,6 +43,12 @@ const (
 	// CustomerServiceRemoveCustomerProcedure is the procedure name of the CustomerService's
 	// RemoveCustomer RPC.
 	CustomerServiceRemoveCustomerProcedure = "/innkeeper.customer.v1.CustomerService/RemoveCustomer"
+	// CustomerServiceReadCustomerNoteProcedure is the procedure name of the CustomerService's
+	// ReadCustomerNote RPC.
+	CustomerServiceReadCustomerNoteProcedure = "/innkeeper.customer.v1.CustomerService/ReadCustomerNote"
+	// CustomerServiceSaveCustomerNoteProcedure is the procedure name of the CustomerService's
+	// SaveCustomerNote RPC.
+	CustomerServiceSaveCustomerNoteProcedure = "/innkeeper.customer.v1.CustomerService/SaveCustomerNote"
 	// CustomerServiceBeginLookProcedure is the procedure name of the CustomerService's BeginLook RPC.
 	CustomerServiceBeginLookProcedure = "/innkeeper.customer.v1.CustomerService/BeginLook"
 	// CustomerServiceEndLookProcedure is the procedure name of the CustomerService's EndLook RPC.
@@ -109,6 +115,21 @@ var (
 			Procedure:  CustomerServiceRemoveCustomerProcedure,
 		}
 	})
+	customerServiceReadCustomerNoteSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_customer_v1_customer_proto.Services().ByName("CustomerService").Methods().ByName("ReadCustomerNote"),
+			Procedure:        CustomerServiceReadCustomerNoteProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
+	customerServiceSaveCustomerNoteSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_customer_v1_customer_proto.Services().ByName("CustomerService").Methods().ByName("SaveCustomerNote"),
+			Procedure:  CustomerServiceSaveCustomerNoteProcedure,
+		}
+	})
 	customerServiceBeginLookSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -148,6 +169,12 @@ type CustomerServiceClient interface {
 	// their role in it; their accounts stay. FailedPrecondition if it has any, or
 	// customers of its own.
 	RemoveCustomer(context.Context, *v1.RemoveCustomerRequest) (*v1.RemoveCustomerResponse, error)
+	// ReadCustomerNote returns what those who look after a customer should know before they write or
+	// call (ADR-0083). The staff read the staff's note, and a reseller's people theirs: the customer
+	// reads neither here.
+	ReadCustomerNote(context.Context, *v1.ReadCustomerNoteRequest) (*v1.ReadCustomerNoteResponse, error)
+	// SaveCustomerNote replaces it. An empty text deletes it.
+	SaveCustomerNote(context.Context, *v1.SaveCustomerNoteRequest) (*v1.SaveCustomerNoteResponse, error)
 	// BeginLook lets the caller look at the panel as the customer sees it, for an
 	// hour. Calls that have the look's ID in the header Innkeeper-Look are
 	// answered as to somebody of the customer's who only reads, and refused if
@@ -184,6 +211,12 @@ type CustomerServiceHandler interface {
 	// their role in it; their accounts stay. FailedPrecondition if it has any, or
 	// customers of its own.
 	RemoveCustomer(context.Context, *v1.RemoveCustomerRequest) (*v1.RemoveCustomerResponse, error)
+	// ReadCustomerNote returns what those who look after a customer should know before they write or
+	// call (ADR-0083). The staff read the staff's note, and a reseller's people theirs: the customer
+	// reads neither here.
+	ReadCustomerNote(context.Context, *v1.ReadCustomerNoteRequest) (*v1.ReadCustomerNoteResponse, error)
+	// SaveCustomerNote replaces it. An empty text deletes it.
+	SaveCustomerNote(context.Context, *v1.SaveCustomerNoteRequest) (*v1.SaveCustomerNoteResponse, error)
 	// BeginLook lets the caller look at the panel as the customer sees it, for an
 	// hour. Calls that have the look's ID in the header Innkeeper-Look are
 	// answered as to somebody of the customer's who only reads, and refused if
@@ -208,6 +241,8 @@ func RegisterCustomerServiceHandler(server *connect.Server, svc CustomerServiceH
 		connect.Method{Spec: customerServiceRenameCustomerSpec(), Handler: adapter.renameCustomer},
 		connect.Method{Spec: customerServiceSetCustomerKnownSpec(), Handler: adapter.setCustomerKnown},
 		connect.Method{Spec: customerServiceRemoveCustomerSpec(), Handler: adapter.removeCustomer},
+		connect.Method{Spec: customerServiceReadCustomerNoteSpec(), Handler: adapter.readCustomerNote},
+		connect.Method{Spec: customerServiceSaveCustomerNoteSpec(), Handler: adapter.saveCustomerNote},
 		connect.Method{Spec: customerServiceBeginLookSpec(), Handler: adapter.beginLook},
 		connect.Method{Spec: customerServiceEndLookSpec(), Handler: adapter.endLook},
 		connect.Method{Spec: customerServiceMoveProjectSpec(), Handler: adapter.moveProject},
@@ -235,6 +270,14 @@ func (UnimplementedCustomerServiceHandler) SetCustomerKnown(context.Context, *v1
 
 func (UnimplementedCustomerServiceHandler) RemoveCustomer(context.Context, *v1.RemoveCustomerRequest) (*v1.RemoveCustomerResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.customer.v1.CustomerService.RemoveCustomer is not implemented")
+}
+
+func (UnimplementedCustomerServiceHandler) ReadCustomerNote(context.Context, *v1.ReadCustomerNoteRequest) (*v1.ReadCustomerNoteResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.customer.v1.CustomerService.ReadCustomerNote is not implemented")
+}
+
+func (UnimplementedCustomerServiceHandler) SaveCustomerNote(context.Context, *v1.SaveCustomerNoteRequest) (*v1.SaveCustomerNoteResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.customer.v1.CustomerService.SaveCustomerNote is not implemented")
 }
 
 func (UnimplementedCustomerServiceHandler) BeginLook(context.Context, *v1.BeginLookRequest) (*v1.BeginLookResponse, error) {
@@ -288,6 +331,22 @@ func (c *customerServiceClient) SetCustomerKnown(ctx context.Context, req *v1.Se
 func (c *customerServiceClient) RemoveCustomer(ctx context.Context, req *v1.RemoveCustomerRequest) (*v1.RemoveCustomerResponse, error) {
 	var res v1.RemoveCustomerResponse
 	if err := c.client.CallUnary(ctx, customerServiceRemoveCustomerSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *customerServiceClient) ReadCustomerNote(ctx context.Context, req *v1.ReadCustomerNoteRequest) (*v1.ReadCustomerNoteResponse, error) {
+	var res v1.ReadCustomerNoteResponse
+	if err := c.client.CallUnary(ctx, customerServiceReadCustomerNoteSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *customerServiceClient) SaveCustomerNote(ctx context.Context, req *v1.SaveCustomerNoteRequest) (*v1.SaveCustomerNoteResponse, error) {
+	var res v1.SaveCustomerNoteResponse
+	if err := c.client.CallUnary(ctx, customerServiceSaveCustomerNoteSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -373,6 +432,30 @@ func (h customerServiceHandler) removeCustomer(ctx context.Context, _ connect.Sp
 		return err
 	}
 	res, err := h.svc.RemoveCustomer(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h customerServiceHandler) readCustomerNote(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ReadCustomerNoteRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ReadCustomerNote(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h customerServiceHandler) saveCustomerNote(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SaveCustomerNoteRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SaveCustomerNote(ctx, &req)
 	if err != nil {
 		return err
 	}

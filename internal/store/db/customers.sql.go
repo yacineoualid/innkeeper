@@ -145,6 +145,23 @@ func (q *Queries) DeleteCustomer(ctx context.Context, id uuid.UUID) (int64, erro
 	return result.RowsAffected(), nil
 }
 
+const deleteCustomerNote = `-- name: DeleteCustomerNote :execrows
+DELETE FROM customer_notes WHERE customer_id = $1 AND reseller_id IS NOT DISTINCT FROM $2::uuid
+`
+
+type DeleteCustomerNoteParams struct {
+	CustomerID uuid.UUID
+	ResellerID *uuid.UUID
+}
+
+func (q *Queries) DeleteCustomerNote(ctx context.Context, arg DeleteCustomerNoteParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteCustomerNote, arg.CustomerID, arg.ResellerID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteDatabaseToolSession = `-- name: DeleteDatabaseToolSession :exec
 DELETE FROM database_tool_sessions WHERE id = $1
 `
@@ -1018,6 +1035,30 @@ func (q *Queries) ProjectsOfCustomer(ctx context.Context, id *uuid.UUID) (int64,
 	return count, err
 }
 
+const readCustomerNote = `-- name: ReadCustomerNote :one
+SELECT n.body, n.written_at, coalesce(u.name, '')::text AS writer FROM customer_notes n LEFT JOIN users u ON u.id = n.written_by
+WHERE n.customer_id = $1 AND n.reseller_id IS NOT DISTINCT FROM $2::uuid
+`
+
+type ReadCustomerNoteParams struct {
+	CustomerID uuid.UUID
+	ResellerID *uuid.UUID
+}
+
+type ReadCustomerNoteRow struct {
+	Body      string
+	WrittenAt time.Time
+	Writer    string
+}
+
+// That of the staff, or of a reseller's people.
+func (q *Queries) ReadCustomerNote(ctx context.Context, arg ReadCustomerNoteParams) (ReadCustomerNoteRow, error) {
+	row := q.db.QueryRow(ctx, readCustomerNote, arg.CustomerID, arg.ResellerID)
+	var i ReadCustomerNoteRow
+	err := row.Scan(&i.Body, &i.WrittenAt, &i.Writer)
+	return i, err
+}
+
 const renameCustomer = `-- name: RenameCustomer :execrows
 UPDATE organizations SET name = $1 WHERE id = $2 AND kind = 'customer'
 `
@@ -1120,6 +1161,30 @@ type RevokeProjectInvitationsParams struct {
 
 func (q *Queries) RevokeProjectInvitations(ctx context.Context, arg RevokeProjectInvitationsParams) error {
 	_, err := q.db.Exec(ctx, revokeProjectInvitations, arg.Now, arg.AccountID)
+	return err
+}
+
+const saveCustomerNote = `-- name: SaveCustomerNote :exec
+INSERT INTO customer_notes (customer_id, reseller_id, body, written_by, written_at) VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (customer_id, reseller_id) DO UPDATE SET body = excluded.body, written_by = excluded.written_by, written_at = excluded.written_at
+`
+
+type SaveCustomerNoteParams struct {
+	CustomerID uuid.UUID
+	ResellerID *uuid.UUID
+	Body       string
+	WrittenBy  *uuid.UUID
+	Now        time.Time
+}
+
+func (q *Queries) SaveCustomerNote(ctx context.Context, arg SaveCustomerNoteParams) error {
+	_, err := q.db.Exec(ctx, saveCustomerNote,
+		arg.CustomerID,
+		arg.ResellerID,
+		arg.Body,
+		arg.WrittenBy,
+		arg.Now,
+	)
 	return err
 }
 

@@ -450,6 +450,38 @@ func latest(r db.ServerSample) (*monitorv1.ServerState, error) {
 	return out, nil
 }
 
+// lastWord is how long what a server told of itself is worth showing: as long as its minutes are kept.
+const lastWord = 48 * time.Hour
+
+// ListServerLoads returns how busy and how full each server is now.
+func (s *Service) ListServerLoads(ctx context.Context, _ *monitorv1.ListServerLoadsRequest) (*monitorv1.ListServerLoadsResponse, error) {
+	q := s.store.Queries()
+	nodes, err := q.ProjectsOfServers(ctx)
+	if err != nil {
+		return nil, s.fail(ctx, "list the servers", err)
+	}
+	samples, err := q.LatestServerSamples(ctx, s.cfg.Now().Add(-lastWord))
+	if err != nil {
+		return nil, s.fail(ctx, "read the servers' last numbers", err)
+	}
+	by := map[uuid.UUID]db.LatestServerSamplesRow{}
+	for _, r := range samples {
+		by[r.ServerSample.NodeID] = r
+	}
+	out := &monitorv1.ListServerLoadsResponse{}
+	for _, n := range nodes {
+		l := &monitorv1.ServerLoad{NodeId: n.ID.String(), Projects: uint32(max(n.Projects, 0))} //nolint:gosec // not negative
+		if r, ok := by[n.ID]; ok {
+			l.Cpu = r.Lately
+			if l.State, err = latest(r.ServerSample); err != nil {
+				return nil, s.fail(ctx, "read a server's last numbers", err)
+			}
+		}
+		out.Servers = append(out.Servers, l)
+	}
+	return out, nil
+}
+
 // GetProjectMetrics returns what a project's programs used over some time.
 func (s *Service) GetProjectMetrics(ctx context.Context, req *monitorv1.GetProjectMetricsRequest) (*monitorv1.GetProjectMetricsResponse, error) {
 	id, err := uuid.Parse(req.GetAccountId())

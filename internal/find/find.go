@@ -22,6 +22,7 @@ import (
 
 	findv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/find/v1"
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/find/v1/findv1connect"
+	salesv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1"
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/monitor"
 	"github.com/yacineoualid/innkeeper/internal/store"
@@ -48,6 +49,8 @@ type Config struct {
 	FillingUp func(ctx context.Context) ([]monitor.Filling, error)
 	// Online is how recent a server's last word must be for it to count as online.
 	Online time.Duration
+	// Monthly is what customers of some firms pay again and again, brought to a month.
+	Monthly func(ctx context.Context, q *db.Queries, firms []uuid.UUID) (map[uuid.UUID][]*salesv1.Money, error)
 }
 
 // Service serves innkeeper.find.v1.FindService.
@@ -66,6 +69,11 @@ func New(st *store.Store, cfg Config, log *slog.Logger) *Service {
 	}
 	if cfg.FillingUp == nil {
 		cfg.FillingUp = func(context.Context) ([]monitor.Filling, error) { return nil, nil }
+	}
+	if cfg.Monthly == nil {
+		cfg.Monthly = func(context.Context, *db.Queries, []uuid.UUID) (map[uuid.UUID][]*salesv1.Money, error) {
+			return nil, nil
+		}
 	}
 	return &Service{store: st, cfg: cfg, log: log}
 }

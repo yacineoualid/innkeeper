@@ -228,3 +228,15 @@ SELECT id FROM hosting_accounts WHERE customer_id = @customer_id AND removed_at 
 SELECT a.id, greatest(o.new_until, r.new_until)::timestamptz AS new_until
 FROM hosting_accounts a JOIN organizations o ON o.id = a.customer_id LEFT JOIN organizations r ON r.id = o.reseller_id
 WHERE a.id = ANY (@account_ids::uuid[]) AND (o.new_until IS NOT NULL OR r.new_until IS NOT NULL);
+
+-- name: ReadCustomerNote :one
+-- That of the staff, or of a reseller's people.
+SELECT n.body, n.written_at, coalesce(u.name, '')::text AS writer FROM customer_notes n LEFT JOIN users u ON u.id = n.written_by
+WHERE n.customer_id = @customer_id AND n.reseller_id IS NOT DISTINCT FROM sqlc.narg('reseller_id')::uuid;
+
+-- name: SaveCustomerNote :exec
+INSERT INTO customer_notes (customer_id, reseller_id, body, written_by, written_at) VALUES (@customer_id, sqlc.narg('reseller_id'), @body, @written_by, @now)
+ON CONFLICT (customer_id, reseller_id) DO UPDATE SET body = excluded.body, written_by = excluded.written_by, written_at = excluded.written_at;
+
+-- name: DeleteCustomerNote :execrows
+DELETE FROM customer_notes WHERE customer_id = @customer_id AND reseller_id IS NOT DISTINCT FROM sqlc.narg('reseller_id')::uuid;

@@ -357,6 +357,12 @@ func TestQueriesSayWhose(t *testing.T) {
 			seen++
 			continue
 		}
+		if name == "GlanceAtDebts" {
+			if says = regexp.MustCompile(`i\.seller_id = ANY \(@sellers::uuid\[\]\)`); !says.MatchString(rest) {
+				t.Errorf("%s does not say whose bills it looks at", name)
+			}
+			continue
+		}
 		if name == "FindBills" {
 			says = regexp.MustCompile(`\(i\.seller_id = ANY \(@sellers::uuid\[\]\) OR i\.customer_id = ANY \(@payers::uuid\[\]\)\)`)
 		} else if says = regexp.MustCompile(`@everywhere::boolean`); !strings.Contains(rest, "sqlc.narg('reseller_id')") {

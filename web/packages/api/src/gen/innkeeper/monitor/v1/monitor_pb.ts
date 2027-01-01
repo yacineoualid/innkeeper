@@ -17,7 +17,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/monitor/v1/monitor.proto.
  */
 export const file_innkeeper_monitor_v1_monitor: GenFile = /*@__PURE__*/
-  fileDesc("CiJpbm5rZWVwZXIvbW9uaXRvci92MS9tb25pdG9yLnByb3RvEhRpbm5rZWVwZXIubW9uaXRvci52MSKGAQoGV2luZG93EigKBGZyb20YASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEikKBXVudGlsGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBInCgRzdGVwGAMgASgLMhkuZ29vZ2xlLnByb3RvYnVmLkR1cmF0aW9uIloKF0dldFNlcnZlck1ldHJpY3NSZXF1ZXN0Eg8KB25vZGVfaWQYASABKAkSLgoFcmFuZ2UYAiABKA4yHy5pbm5rZWVwZXIubW9uaXRvci52MS5UaW1lUmFuZ2UirgEKGEdldFNlcnZlck1ldHJpY3NSZXNwb25zZRIsCgZ3aW5kb3cYASABKAsyHC5pbm5rZWVwZXIubW9uaXRvci52MS5XaW5kb3cSMQoGcG9pbnRzGAIgAygLMiEuaW5ua2VlcGVyLm1vbml0b3IudjEuU2VydmVyUG9pbnQSMQoGbGF0ZXN0GAMgASgLMiEuaW5ua2VlcGVyLm1vbml0b3IudjEuU2VydmVyU3RhdGUi6QIKC1NlcnZlclBvaW50EiYKAmF0GAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBILCgNjcHUYAiABKAESEwoLY3B1X3dhaXRpbmcYAyABKAESEgoKY3B1X3N0b2xlbhgEIAEoARIMCgRsb2FkGAUgASgBEhMKC21lbW9yeV91c2VkGAYgASgEEhEKCXN3YXBfdXNlZBgHIAEoBBIRCglkaXNrX3JlYWQYCCABKAQSFAoMZGlza193cml0dGVuGAkgASgEEhgKEG5ldHdvcmtfcmVjZWl2ZWQYCiABKAQSFAoMbmV0d29ya19zZW50GAsgASgEEhQKDG1lbW9yeV9raWxscxgMIAEoDRIsCgVkaXNrcxgNIAMoCzIdLmlubmtlZXBlci5tb25pdG9yLnYxLkRpc2tVc2USEAoIcmVxdWVzdHMYDiABKAESFwoPZmFpbGVkX3JlcXVlc3RzGA8gASgBIiUKB0Rpc2tVc2USDAoEcGF0aBgBIAEoCRIMCgR1c2VkGAIgASgBIugBCgtTZXJ2ZXJTdGF0ZRImCgJhdBgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEwoLbWVtb3J5X3VzZWQYAiABKAQSFAoMbWVtb3J5X3RvdGFsGAMgASgEEhEKCXN3YXBfdXNlZBgEIAEoBBISCgpzd2FwX3RvdGFsGAUgASgEEikKBWRpc2tzGAYgAygLMhouaW5ua2VlcGVyLm1vbml0b3IudjEuRGlzaxI0CghzZXJ2aWNlcxgHIAMoCzIiLmlubmtlZXBlci5tb25pdG9yLnYxLlNlcnZpY2VTdGF0ZSJfCgREaXNrEgwKBHBhdGgYASABKAkSEgoKc2l6ZV9ieXRlcxgCIAEoBBISCgp1c2VkX2J5dGVzGAMgASgEEg0KBWZpbGVzGAQgASgEEhIKCmZpbGVzX3VzZWQYBSABKAQiUgoMU2VydmljZVN0YXRlEjEKB3NlcnZpY2UYASABKA4yIC5pbm5rZWVwZXIubm9kZS52MS5TZXJ2ZXJTZXJ2aWNlEg8KB3J1bm5pbmcYAiABKAgiZAoYR2V0UHJvamVjdE1ldHJpY3NSZXF1ZXN0EhgKCmFjY291bnRfaWQYASABKAlCBJj0GAESLgoFcmFuZ2UYAiABKA4yHy5pbm5rZWVwZXIubW9uaXRvci52MS5UaW1lUmFuZ2UifQoZR2V0UHJvamVjdE1ldHJpY3NSZXNwb25zZRIsCgZ3aW5kb3cYASABKAsyHC5pbm5rZWVwZXIubW9uaXRvci52MS5XaW5kb3cSMgoGcG9pbnRzGAIgAygLMiIuaW5ua2VlcGVyLm1vbml0b3IudjEuUHJvamVjdFBvaW50IrwBCgxQcm9qZWN0UG9pbnQSJgoCYXQYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEgwKBGNwdXMYAiABKAESFAoMbWVtb3J5X2J5dGVzGAMgASgEEhEKCXByb2Nlc3NlcxgEIAEoDRIRCglkaXNrX3JlYWQYBSABKAQSFAoMZGlza193cml0dGVuGAYgASgEEhYKCWRpc2tfdXNlZBgHIAEoBEgAiAEBQgwKCl9kaXNrX3VzZWQiYgoWTGlzdFNpdGVUcmFmZmljUmVxdWVzdBIYCgphY2NvdW50X2lkGAEgASgJQgSY9BgBEi4KBXJhbmdlGAIgASgOMh8uaW5ua2VlcGVyLm1vbml0b3IudjEuVGltZVJhbmdlIksKF0xpc3RTaXRlVHJhZmZpY1Jlc3BvbnNlEjAKBXNpdGVzGAEgAygLMiEuaW5ua2VlcGVyLm1vbml0b3IudjEuU2l0ZVRyYWZmaWMi1gEKC1NpdGVUcmFmZmljEg8KB3NpdGVfaWQYASABKAkSDAoEbmFtZRgCIAEoCRIQCghyZXF1ZXN0cxgDIAEoBBIOCgZmYWlsZWQYBCABKAQSLwoMdHlwaWNhbF90aW1lGAUgASgLMhkuZ29vZ2xlLnByb3RvYnVmLkR1cmF0aW9uEg8KB3dhdGNoZWQYBiABKAgSMAoGaGVhbHRoGAcgASgLMiAuaW5ua2VlcGVyLm1vbml0b3IudjEuU2l0ZUhlYWx0aBISCgpmcm9tX2NhY2hlGAggASgEInYKClNpdGVIZWFsdGgSLgoKY2hlY2tlZF9hdBgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDwoHcHJvYmxlbRgCIAEoCRInCgR0b29rGAMgASgLMhkuZ29vZ2xlLnByb3RvYnVmLkR1cmF0aW9uIl4KFUdldFNpdGVUcmFmZmljUmVxdWVzdBIVCgdzaXRlX2lkGAEgASgJQgSY9BgCEi4KBXJhbmdlGAIgASgOMh8uaW5ua2VlcGVyLm1vbml0b3IudjEuVGltZVJhbmdlIncKFkdldFNpdGVUcmFmZmljUmVzcG9uc2USLAoGd2luZG93GAEgASgLMhwuaW5ua2VlcGVyLm1vbml0b3IudjEuV2luZG93Ei8KBnBvaW50cxgCIAMoCzIfLmlubmtlZXBlci5tb25pdG9yLnYxLlNpdGVQb2ludCIwChRMaXN0UGFnZVZpZXdzUmVxdWVzdBIYCgphY2NvdW50X2lkGAEgASgJQgSY9BgBIksKFUxpc3RQYWdlVmlld3NSZXNwb25zZRIyCgVzaXRlcxgBIAMoCzIjLmlubmtlZXBlci5tb25pdG9yLnYxLlNpdGVQYWdlVmlld3MiLgoNU2l0ZVBhZ2VWaWV3cxIPCgdzaXRlX2lkGAEgASgJEgwKBGRheXMYAiADKAQiXgoTR2V0UGFnZVZpZXdzUmVxdWVzdBIVCgdzaXRlX2lkGAEgASgJQgSY9BgCEjAKBHNwYW4YAiABKA4yIi5pbm5rZWVwZXIubW9uaXRvci52MS5QYWdlVmlld1NwYW4iiwEKFEdldFBhZ2VWaWV3c1Jlc3BvbnNlEjEKBXN0ZXBzGAEgAygLMiIuaW5ua2VlcGVyLm1vbml0b3IudjEuUGFnZVZpZXdTdGVwEg0KBXRvdGFsGAIgASgEEhEKBG1vcmUYAyABKANIAIgBARIVCg1jb3VudGVkX3NpbmNlGAQgASgJQgcKBV9tb3JlIisKDFBhZ2VWaWV3U3RlcBIMCgRmcm9tGAEgASgJEg0KBXZpZXdzGAIgASgEIvsBCglTaXRlUG9pbnQSJgoCYXQYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhAKCGFuc3dlcmVkGAIgASgBEhIKCnJlZGlyZWN0ZWQYAyABKAESDwoHcmVmdXNlZBgEIAEoARIOCgZmYWlsZWQYBSABKAESDAoEc2VudBgGIAEoBBIvCgx0eXBpY2FsX3RpbWUYByABKAsyGS5nb29nbGUucHJvdG9idWYuRHVyYXRpb24SLAoJc2xvd190aW1lGAggASgLMhkuZ29vZ2xlLnByb3RvYnVmLkR1cmF0aW9uEhIKCmZyb21fY2FjaGUYCSABKAEiLQoRTGlzdEFsZXJ0c1JlcXVlc3QSGAoKYWNjb3VudF9pZBgBIAEoCUIEmPQYASJBChJMaXN0QWxlcnRzUmVzcG9uc2USKwoGYWxlcnRzGAEgAygLMhsuaW5ua2VlcGVyLm1vbml0b3IudjEuQWxlcnQiwAIKBUFsZXJ0EgoKAmlkGAEgASgJEi0KBGtpbmQYAiABKA4yHy5pbm5rZWVwZXIubW9uaXRvci52MS5BbGVydEtpbmQSDwoHc3ViamVjdBgDIAEoCRIPCgdzdW1tYXJ5GAQgASgJEg0KBWdyYXZlGAUgASgIEiwKCGJlZ2FuX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIsCghlbmRlZF9hdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFQoHbm9kZV9pZBgIIAEoCUIEoPQYARIUCgZzZXJ2ZXIYCSABKAlCBKD0GAESEgoKYWNjb3VudF9pZBgKIAEoCRIPCgdwcm9qZWN0GAsgASgJEg8KB3NpdGVfaWQYDCABKAkSDAoEc2l0ZRgNIAEoCSI/ChVTZXRTaXRlV2F0Y2hlZFJlcXVlc3QSFQoHc2l0ZV9pZBgBIAEoCUIEmPQYAhIPCgd3YXRjaGVkGAIgASgIIhgKFlNldFNpdGVXYXRjaGVkUmVzcG9uc2UiNAoTRm9yZWNhc3REaXNrUmVxdWVzdBIPCgdub2RlX2lkGAEgASgJEgwKBHBhdGgYAiABKAki/wEKFEZvcmVjYXN0RGlza1Jlc3BvbnNlEisKBGRheXMYASADKAsyHS5pbm5rZWVwZXIubW9uaXRvci52MS5EaXNrRGF5EhIKCnNpemVfYnl0ZXMYAiABKAQSEgoKdXNlZF9ieXRlcxgDIAEoBBIWCg5ieXRlc19lYWNoX2RheRgEIAEoBBIrCgdmdWxsX2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBI2Cghwcm9qZWN0cxgGIAMoCzIkLmlubmtlZXBlci5tb25pdG9yLnYxLkdyb3dpbmdQcm9qZWN0EhUKDWJhY2t1cHNfYnl0ZXMYByABKAQiRQoHRGlza0RheRImCgJhdBgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEgoKdXNlZF9ieXRlcxgCIAEoBCKeAQoOR3Jvd2luZ1Byb2plY3QSEgoKYWNjb3VudF9pZBgBIAEoCRIPCgdwcm9qZWN0GAIgASgJEhMKC2N1c3RvbWVyX2lkGAMgASgJEhUKDWN1c3RvbWVyX25hbWUYBCABKAkSEgoKdXNlZF9ieXRlcxgFIAEoBBITCgtsaW1pdF9ieXRlcxgGIAEoBBISCgpncmV3X2J5dGVzGAcgASgEKrsCCglBbGVydEtpbmQSGgoWQUxFUlRfS0lORF9VTlNQRUNJRklFRBAAEhMKD0FMRVJUX0tJTkRfRElTSxABEhYKEkFMRVJUX0tJTkRfU0VSVklDRRACEhUKEUFMRVJUX0tJTkRfU0VSVkVSEAMSGgoWQUxFUlRfS0lORF9DRVJUSUZJQ0FURRAEEhMKD0FMRVJUX0tJTkRfU0lURRAFEhYKEkFMRVJUX0tJTkRfUFJPSkVDVBAGEhQKEEFMRVJUX0tJTkRfTElNSVQQBxIVChFBTEVSVF9LSU5EX0ROU1NFQxAIEhMKD0FMRVJUX0tJTkRfTUFJTBAJEhgKFEFMRVJUX0tJTkRfTUFJTF9MSVNUEAoSFAoQQUxFUlRfS0lORF9GSUxFUxALEhMKD0FMRVJUX0tJTkRfQlVTWRAMKn0KCVRpbWVSYW5nZRIaChZUSU1FX1JBTkdFX1VOU1BFQ0lGSUVEEAASEwoPVElNRV9SQU5HRV9IT1VSEAESEgoOVElNRV9SQU5HRV9EQVkQAhITCg9USU1FX1JBTkdFX1dFRUsQAxIWChJUSU1FX1JBTkdFX1FVQVJURVIQBCp8CgxQYWdlVmlld1NwYW4SHgoaUEFHRV9WSUVXX1NQQU5fVU5TUEVDSUZJRUQQABIXChNQQUdFX1ZJRVdfU1BBTl9EQVlTEAESGAoUUEFHRV9WSUVXX1NQQU5fV0VFS1MQAhIZChVQQUdFX1ZJRVdfU1BBTl9NT05USFMQAzLTCgoOTW9uaXRvclNlcnZpY2USrQEKEEdldFNlcnZlck1ldHJpY3MSLS5pbm5rZWVwZXIubW9uaXRvci52MS5HZXRTZXJ2ZXJNZXRyaWNzUmVxdWVzdBouLmlubmtlZXBlci5tb25pdG9yLnYxLkdldFNlcnZlck1ldHJpY3NSZXNwb25zZSI6kAIB0vMYCm5vZGVzLnJlYWTq8xglCgdzZXJ2ZXJzEhovc2VydmVycy97bm9kZV9pZH0vbnVtYmVycxK3AQoRR2V0UHJvamVjdE1ldHJpY3MSLi5pbm5rZWVwZXIubW9uaXRvci52MS5HZXRQcm9qZWN0TWV0cmljc1JlcXVlc3QaLy5pbm5rZWVwZXIubW9uaXRvci52MS5HZXRQcm9qZWN0TWV0cmljc1Jlc3BvbnNlIkGQAgHS8xgMaG9zdGluZy5yZWFk6vMYKgoIcHJvamVjdHMSHi9wcm9qZWN0cy97YWNjb3VudF9pZH0vbnVtYmVycxKDAQoPTGlzdFNpdGVUcmFmZmljEiwuaW5ua2VlcGVyLm1vbml0b3IudjEuTGlzdFNpdGVUcmFmZmljUmVxdWVzdBotLmlubmtlZXBlci5tb25pdG9yLnYxLkxpc3RTaXRlVHJhZmZpY1Jlc3BvbnNlIhOQAgHS8xgMaG9zdGluZy5yZWFkEokBCgpMaXN0QWxlcnRzEicuaW5ua2VlcGVyLm1vbml0b3IudjEuTGlzdEFsZXJ0c1JlcXVlc3QaKC5pbm5rZWVwZXIubW9uaXRvci52MS5MaXN0QWxlcnRzUmVzcG9uc2UiKJACAdLzGAxob3N0aW5nLnJlYWTq8xgRCgZhbGVydHMSBy9hbGVydHMSeAoMRm9yZWNhc3REaXNrEikuaW5ua2VlcGVyLm1vbml0b3IudjEuRm9yZWNhc3REaXNrUmVxdWVzdBoqLmlubmtlZXBlci5tb25pdG9yLnYxLkZvcmVjYXN0RGlza1Jlc3BvbnNlIhGQAgHS8xgKbm9kZXMucmVhZBJ/Cg5TZXRTaXRlV2F0Y2hlZBIrLmlubmtlZXBlci5tb25pdG9yLnYxLlNldFNpdGVXYXRjaGVkUmVxdWVzdBosLmlubmtlZXBlci5tb25pdG9yLnYxLlNldFNpdGVXYXRjaGVkUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRJ9Cg1MaXN0UGFnZVZpZXdzEiouaW5ua2VlcGVyLm1vbml0b3IudjEuTGlzdFBhZ2VWaWV3c1JlcXVlc3QaKy5pbm5rZWVwZXIubW9uaXRvci52MS5MaXN0UGFnZVZpZXdzUmVzcG9uc2UiE5ACAdLzGAxob3N0aW5nLnJlYWQSogEKDEdldFBhZ2VWaWV3cxIpLmlubmtlZXBlci5tb25pdG9yLnYxLkdldFBhZ2VWaWV3c1JlcXVlc3QaKi5pbm5rZWVwZXIubW9uaXRvci52MS5HZXRQYWdlVmlld3NSZXNwb25zZSI7kAIB0vMYDGhvc3RpbmcucmVhZOrzGCQKBXNpdGVzEhsvc2l0ZXMve3NpdGVfaWR9L3BhZ2Utdmlld3MSpQEKDkdldFNpdGVUcmFmZmljEisuaW5ua2VlcGVyLm1vbml0b3IudjEuR2V0U2l0ZVRyYWZmaWNSZXF1ZXN0GiwuaW5ua2VlcGVyLm1vbml0b3IudjEuR2V0U2l0ZVRyYWZmaWNSZXNwb25zZSI4kAIB0vMYDGhvc3RpbmcucmVhZOrzGCEKBXNpdGVzEhgvc2l0ZXMve3NpdGVfaWR9L3RyYWZmaWNC4wEKGGNvbS5pbm5rZWVwZXIubW9uaXRvci52MUIMTW9uaXRvclByb3RvUAFaR2dpdGh1Yi5jb20veWFjaW5lb3VhbGlkL2lubmtlZXBlci9nZW4vZ28vaW5ua2VlcGVyL21vbml0b3IvdjE7bW9uaXRvcnYxogIDSU1YqgIUSW5ua2VlcGVyLk1vbml0b3IuVjHKAhRJbm5rZWVwZXJcTW9uaXRvclxWMeICIElubmtlZXBlclxNb25pdG9yXFYxXEdQQk1ldGFkYXRh6gIWSW5ua2VlcGVyOjpNb25pdG9yOjpWMWIGcHJvdG8z", [file_google_protobuf_duration, file_google_protobuf_timestamp, file_innkeeper_node_v1_node, file_innkeeper_options_v1_options]);
+  fileDesc("CiJpbm5rZWVwZXIvbW9uaXRvci92MS9tb25pdG9yLnByb3RvEhRpbm5rZWVwZXIubW9uaXRvci52MSKGAQoGV2luZG93EigKBGZyb20YASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEikKBXVudGlsGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBInCgRzdGVwGAMgASgLMhkuZ29vZ2xlLnByb3RvYnVmLkR1cmF0aW9uIloKF0dldFNlcnZlck1ldHJpY3NSZXF1ZXN0Eg8KB25vZGVfaWQYASABKAkSLgoFcmFuZ2UYAiABKA4yHy5pbm5rZWVwZXIubW9uaXRvci52MS5UaW1lUmFuZ2UirgEKGEdldFNlcnZlck1ldHJpY3NSZXNwb25zZRIsCgZ3aW5kb3cYASABKAsyHC5pbm5rZWVwZXIubW9uaXRvci52MS5XaW5kb3cSMQoGcG9pbnRzGAIgAygLMiEuaW5ua2VlcGVyLm1vbml0b3IudjEuU2VydmVyUG9pbnQSMQoGbGF0ZXN0GAMgASgLMiEuaW5ua2VlcGVyLm1vbml0b3IudjEuU2VydmVyU3RhdGUi6QIKC1NlcnZlclBvaW50EiYKAmF0GAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBILCgNjcHUYAiABKAESEwoLY3B1X3dhaXRpbmcYAyABKAESEgoKY3B1X3N0b2xlbhgEIAEoARIMCgRsb2FkGAUgASgBEhMKC21lbW9yeV91c2VkGAYgASgEEhEKCXN3YXBfdXNlZBgHIAEoBBIRCglkaXNrX3JlYWQYCCABKAQSFAoMZGlza193cml0dGVuGAkgASgEEhgKEG5ldHdvcmtfcmVjZWl2ZWQYCiABKAQSFAoMbmV0d29ya19zZW50GAsgASgEEhQKDG1lbW9yeV9raWxscxgMIAEoDRIsCgVkaXNrcxgNIAMoCzIdLmlubmtlZXBlci5tb25pdG9yLnYxLkRpc2tVc2USEAoIcmVxdWVzdHMYDiABKAESFwoPZmFpbGVkX3JlcXVlc3RzGA8gASgBIiUKB0Rpc2tVc2USDAoEcGF0aBgBIAEoCRIMCgR1c2VkGAIgASgBIugBCgtTZXJ2ZXJTdGF0ZRImCgJhdBgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEwoLbWVtb3J5X3VzZWQYAiABKAQSFAoMbWVtb3J5X3RvdGFsGAMgASgEEhEKCXN3YXBfdXNlZBgEIAEoBBISCgpzd2FwX3RvdGFsGAUgASgEEikKBWRpc2tzGAYgAygLMhouaW5ua2VlcGVyLm1vbml0b3IudjEuRGlzaxI0CghzZXJ2aWNlcxgHIAMoCzIiLmlubmtlZXBlci5tb25pdG9yLnYxLlNlcnZpY2VTdGF0ZSJfCgREaXNrEgwKBHBhdGgYASABKAkSEgoKc2l6ZV9ieXRlcxgCIAEoBBISCgp1c2VkX2J5dGVzGAMgASgEEg0KBWZpbGVzGAQgASgEEhIKCmZpbGVzX3VzZWQYBSABKAQiUgoMU2VydmljZVN0YXRlEjEKB3NlcnZpY2UYASABKA4yIC5pbm5rZWVwZXIubm9kZS52MS5TZXJ2ZXJTZXJ2aWNlEg8KB3J1bm5pbmcYAiABKAgiGAoWTGlzdFNlcnZlckxvYWRzUmVxdWVzdCJMChdMaXN0U2VydmVyTG9hZHNSZXNwb25zZRIxCgdzZXJ2ZXJzGAEgAygLMiAuaW5ua2VlcGVyLm1vbml0b3IudjEuU2VydmVyTG9hZCJuCgpTZXJ2ZXJMb2FkEg8KB25vZGVfaWQYASABKAkSEAoIcHJvamVjdHMYAiABKA0SCwoDY3B1GAMgASgBEjAKBXN0YXRlGAQgASgLMiEuaW5ua2VlcGVyLm1vbml0b3IudjEuU2VydmVyU3RhdGUiZAoYR2V0UHJvamVjdE1ldHJpY3NSZXF1ZXN0EhgKCmFjY291bnRfaWQYASABKAlCBJj0GAESLgoFcmFuZ2UYAiABKA4yHy5pbm5rZWVwZXIubW9uaXRvci52MS5UaW1lUmFuZ2UifQoZR2V0UHJvamVjdE1ldHJpY3NSZXNwb25zZRIsCgZ3aW5kb3cYASABKAsyHC5pbm5rZWVwZXIubW9uaXRvci52MS5XaW5kb3cSMgoGcG9pbnRzGAIgAygLMiIuaW5ua2VlcGVyLm1vbml0b3IudjEuUHJvamVjdFBvaW50IrwBCgxQcm9qZWN0UG9pbnQSJgoCYXQYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEgwKBGNwdXMYAiABKAESFAoMbWVtb3J5X2J5dGVzGAMgASgEEhEKCXByb2Nlc3NlcxgEIAEoDRIRCglkaXNrX3JlYWQYBSABKAQSFAoMZGlza193cml0dGVuGAYgASgEEhYKCWRpc2tfdXNlZBgHIAEoBEgAiAEBQgwKCl9kaXNrX3VzZWQiYgoWTGlzdFNpdGVUcmFmZmljUmVxdWVzdBIYCgphY2NvdW50X2lkGAEgASgJQgSY9BgBEi4KBXJhbmdlGAIgASgOMh8uaW5ua2VlcGVyLm1vbml0b3IudjEuVGltZVJhbmdlIksKF0xpc3RTaXRlVHJhZmZpY1Jlc3BvbnNlEjAKBXNpdGVzGAEgAygLMiEuaW5ua2VlcGVyLm1vbml0b3IudjEuU2l0ZVRyYWZmaWMi1gEKC1NpdGVUcmFmZmljEg8KB3NpdGVfaWQYASABKAkSDAoEbmFtZRgCIAEoCRIQCghyZXF1ZXN0cxgDIAEoBBIOCgZmYWlsZWQYBCABKAQSLwoMdHlwaWNhbF90aW1lGAUgASgLMhkuZ29vZ2xlLnByb3RvYnVmLkR1cmF0aW9uEg8KB3dhdGNoZWQYBiABKAgSMAoGaGVhbHRoGAcgASgLMiAuaW5ua2VlcGVyLm1vbml0b3IudjEuU2l0ZUhlYWx0aBISCgpmcm9tX2NhY2hlGAggASgEInYKClNpdGVIZWFsdGgSLgoKY2hlY2tlZF9hdBgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDwoHcHJvYmxlbRgCIAEoCRInCgR0b29rGAMgASgLMhkuZ29vZ2xlLnByb3RvYnVmLkR1cmF0aW9uIl4KFUdldFNpdGVUcmFmZmljUmVxdWVzdBIVCgdzaXRlX2lkGAEgASgJQgSY9BgCEi4KBXJhbmdlGAIgASgOMh8uaW5ua2VlcGVyLm1vbml0b3IudjEuVGltZVJhbmdlIncKFkdldFNpdGVUcmFmZmljUmVzcG9uc2USLAoGd2luZG93GAEgASgLMhwuaW5ua2VlcGVyLm1vbml0b3IudjEuV2luZG93Ei8KBnBvaW50cxgCIAMoCzIfLmlubmtlZXBlci5tb25pdG9yLnYxLlNpdGVQb2ludCIwChRMaXN0UGFnZVZpZXdzUmVxdWVzdBIYCgphY2NvdW50X2lkGAEgASgJQgSY9BgBIksKFUxpc3RQYWdlVmlld3NSZXNwb25zZRIyCgVzaXRlcxgBIAMoCzIjLmlubmtlZXBlci5tb25pdG9yLnYxLlNpdGVQYWdlVmlld3MiLgoNU2l0ZVBhZ2VWaWV3cxIPCgdzaXRlX2lkGAEgASgJEgwKBGRheXMYAiADKAQiXgoTR2V0UGFnZVZpZXdzUmVxdWVzdBIVCgdzaXRlX2lkGAEgASgJQgSY9BgCEjAKBHNwYW4YAiABKA4yIi5pbm5rZWVwZXIubW9uaXRvci52MS5QYWdlVmlld1NwYW4iiwEKFEdldFBhZ2VWaWV3c1Jlc3BvbnNlEjEKBXN0ZXBzGAEgAygLMiIuaW5ua2VlcGVyLm1vbml0b3IudjEuUGFnZVZpZXdTdGVwEg0KBXRvdGFsGAIgASgEEhEKBG1vcmUYAyABKANIAIgBARIVCg1jb3VudGVkX3NpbmNlGAQgASgJQgcKBV9tb3JlIisKDFBhZ2VWaWV3U3RlcBIMCgRmcm9tGAEgASgJEg0KBXZpZXdzGAIgASgEIvsBCglTaXRlUG9pbnQSJgoCYXQYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhAKCGFuc3dlcmVkGAIgASgBEhIKCnJlZGlyZWN0ZWQYAyABKAESDwoHcmVmdXNlZBgEIAEoARIOCgZmYWlsZWQYBSABKAESDAoEc2VudBgGIAEoBBIvCgx0eXBpY2FsX3RpbWUYByABKAsyGS5nb29nbGUucHJvdG9idWYuRHVyYXRpb24SLAoJc2xvd190aW1lGAggASgLMhkuZ29vZ2xlLnByb3RvYnVmLkR1cmF0aW9uEhIKCmZyb21fY2FjaGUYCSABKAEiLQoRTGlzdEFsZXJ0c1JlcXVlc3QSGAoKYWNjb3VudF9pZBgBIAEoCUIEmPQYASJBChJMaXN0QWxlcnRzUmVzcG9uc2USKwoGYWxlcnRzGAEgAygLMhsuaW5ua2VlcGVyLm1vbml0b3IudjEuQWxlcnQiwAIKBUFsZXJ0EgoKAmlkGAEgASgJEi0KBGtpbmQYAiABKA4yHy5pbm5rZWVwZXIubW9uaXRvci52MS5BbGVydEtpbmQSDwoHc3ViamVjdBgDIAEoCRIPCgdzdW1tYXJ5GAQgASgJEg0KBWdyYXZlGAUgASgIEiwKCGJlZ2FuX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIsCghlbmRlZF9hdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFQoHbm9kZV9pZBgIIAEoCUIEoPQYARIUCgZzZXJ2ZXIYCSABKAlCBKD0GAESEgoKYWNjb3VudF9pZBgKIAEoCRIPCgdwcm9qZWN0GAsgASgJEg8KB3NpdGVfaWQYDCABKAkSDAoEc2l0ZRgNIAEoCSI/ChVTZXRTaXRlV2F0Y2hlZFJlcXVlc3QSFQoHc2l0ZV9pZBgBIAEoCUIEmPQYAhIPCgd3YXRjaGVkGAIgASgIIhgKFlNldFNpdGVXYXRjaGVkUmVzcG9uc2UiNAoTRm9yZWNhc3REaXNrUmVxdWVzdBIPCgdub2RlX2lkGAEgASgJEgwKBHBhdGgYAiABKAki/wEKFEZvcmVjYXN0RGlza1Jlc3BvbnNlEisKBGRheXMYASADKAsyHS5pbm5rZWVwZXIubW9uaXRvci52MS5EaXNrRGF5EhIKCnNpemVfYnl0ZXMYAiABKAQSEgoKdXNlZF9ieXRlcxgDIAEoBBIWCg5ieXRlc19lYWNoX2RheRgEIAEoBBIrCgdmdWxsX2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBI2Cghwcm9qZWN0cxgGIAMoCzIkLmlubmtlZXBlci5tb25pdG9yLnYxLkdyb3dpbmdQcm9qZWN0EhUKDWJhY2t1cHNfYnl0ZXMYByABKAQiRQoHRGlza0RheRImCgJhdBgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEgoKdXNlZF9ieXRlcxgCIAEoBCKeAQoOR3Jvd2luZ1Byb2plY3QSEgoKYWNjb3VudF9pZBgBIAEoCRIPCgdwcm9qZWN0GAIgASgJEhMKC2N1c3RvbWVyX2lkGAMgASgJEhUKDWN1c3RvbWVyX25hbWUYBCABKAkSEgoKdXNlZF9ieXRlcxgFIAEoBBITCgtsaW1pdF9ieXRlcxgGIAEoBBISCgpncmV3X2J5dGVzGAcgASgEKrsCCglBbGVydEtpbmQSGgoWQUxFUlRfS0lORF9VTlNQRUNJRklFRBAAEhMKD0FMRVJUX0tJTkRfRElTSxABEhYKEkFMRVJUX0tJTkRfU0VSVklDRRACEhUKEUFMRVJUX0tJTkRfU0VSVkVSEAMSGgoWQUxFUlRfS0lORF9DRVJUSUZJQ0FURRAEEhMKD0FMRVJUX0tJTkRfU0lURRAFEhYKEkFMRVJUX0tJTkRfUFJPSkVDVBAGEhQKEEFMRVJUX0tJTkRfTElNSVQQBxIVChFBTEVSVF9LSU5EX0ROU1NFQxAIEhMKD0FMRVJUX0tJTkRfTUFJTBAJEhgKFEFMRVJUX0tJTkRfTUFJTF9MSVNUEAoSFAoQQUxFUlRfS0lORF9GSUxFUxALEhMKD0FMRVJUX0tJTkRfQlVTWRAMKn0KCVRpbWVSYW5nZRIaChZUSU1FX1JBTkdFX1VOU1BFQ0lGSUVEEAASEwoPVElNRV9SQU5HRV9IT1VSEAESEgoOVElNRV9SQU5HRV9EQVkQAhITCg9USU1FX1JBTkdFX1dFRUsQAxIWChJUSU1FX1JBTkdFX1FVQVJURVIQBCp8CgxQYWdlVmlld1NwYW4SHgoaUEFHRV9WSUVXX1NQQU5fVU5TUEVDSUZJRUQQABIXChNQQUdFX1ZJRVdfU1BBTl9EQVlTEAESGAoUUEFHRV9WSUVXX1NQQU5fV0VFS1MQAhIZChVQQUdFX1ZJRVdfU1BBTl9NT05USFMQAzLXCwoOTW9uaXRvclNlcnZpY2USrQEKEEdldFNlcnZlck1ldHJpY3MSLS5pbm5rZWVwZXIubW9uaXRvci52MS5HZXRTZXJ2ZXJNZXRyaWNzUmVxdWVzdBouLmlubmtlZXBlci5tb25pdG9yLnYxLkdldFNlcnZlck1ldHJpY3NSZXNwb25zZSI6kAIB0vMYCm5vZGVzLnJlYWTq8xglCgdzZXJ2ZXJzEhovc2VydmVycy97bm9kZV9pZH0vbnVtYmVycxKBAQoPTGlzdFNlcnZlckxvYWRzEiwuaW5ua2VlcGVyLm1vbml0b3IudjEuTGlzdFNlcnZlckxvYWRzUmVxdWVzdBotLmlubmtlZXBlci5tb25pdG9yLnYxLkxpc3RTZXJ2ZXJMb2Fkc1Jlc3BvbnNlIhGQAgHS8xgKbm9kZXMucmVhZBK3AQoRR2V0UHJvamVjdE1ldHJpY3MSLi5pbm5rZWVwZXIubW9uaXRvci52MS5HZXRQcm9qZWN0TWV0cmljc1JlcXVlc3QaLy5pbm5rZWVwZXIubW9uaXRvci52MS5HZXRQcm9qZWN0TWV0cmljc1Jlc3BvbnNlIkGQAgHS8xgMaG9zdGluZy5yZWFk6vMYKgoIcHJvamVjdHMSHi9wcm9qZWN0cy97YWNjb3VudF9pZH0vbnVtYmVycxKDAQoPTGlzdFNpdGVUcmFmZmljEiwuaW5ua2VlcGVyLm1vbml0b3IudjEuTGlzdFNpdGVUcmFmZmljUmVxdWVzdBotLmlubmtlZXBlci5tb25pdG9yLnYxLkxpc3RTaXRlVHJhZmZpY1Jlc3BvbnNlIhOQAgHS8xgMaG9zdGluZy5yZWFkEokBCgpMaXN0QWxlcnRzEicuaW5ua2VlcGVyLm1vbml0b3IudjEuTGlzdEFsZXJ0c1JlcXVlc3QaKC5pbm5rZWVwZXIubW9uaXRvci52MS5MaXN0QWxlcnRzUmVzcG9uc2UiKJACAdLzGAxob3N0aW5nLnJlYWTq8xgRCgZhbGVydHMSBy9hbGVydHMSeAoMRm9yZWNhc3REaXNrEikuaW5ua2VlcGVyLm1vbml0b3IudjEuRm9yZWNhc3REaXNrUmVxdWVzdBoqLmlubmtlZXBlci5tb25pdG9yLnYxLkZvcmVjYXN0RGlza1Jlc3BvbnNlIhGQAgHS8xgKbm9kZXMucmVhZBJ/Cg5TZXRTaXRlV2F0Y2hlZBIrLmlubmtlZXBlci5tb25pdG9yLnYxLlNldFNpdGVXYXRjaGVkUmVxdWVzdBosLmlubmtlZXBlci5tb25pdG9yLnYxLlNldFNpdGVXYXRjaGVkUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRJ9Cg1MaXN0UGFnZVZpZXdzEiouaW5ua2VlcGVyLm1vbml0b3IudjEuTGlzdFBhZ2VWaWV3c1JlcXVlc3QaKy5pbm5rZWVwZXIubW9uaXRvci52MS5MaXN0UGFnZVZpZXdzUmVzcG9uc2UiE5ACAdLzGAxob3N0aW5nLnJlYWQSogEKDEdldFBhZ2VWaWV3cxIpLmlubmtlZXBlci5tb25pdG9yLnYxLkdldFBhZ2VWaWV3c1JlcXVlc3QaKi5pbm5rZWVwZXIubW9uaXRvci52MS5HZXRQYWdlVmlld3NSZXNwb25zZSI7kAIB0vMYDGhvc3RpbmcucmVhZOrzGCQKBXNpdGVzEhsvc2l0ZXMve3NpdGVfaWR9L3BhZ2Utdmlld3MSpQEKDkdldFNpdGVUcmFmZmljEisuaW5ua2VlcGVyLm1vbml0b3IudjEuR2V0U2l0ZVRyYWZmaWNSZXF1ZXN0GiwuaW5ua2VlcGVyLm1vbml0b3IudjEuR2V0U2l0ZVRyYWZmaWNSZXNwb25zZSI4kAIB0vMYDGhvc3RpbmcucmVhZOrzGCEKBXNpdGVzEhgvc2l0ZXMve3NpdGVfaWR9L3RyYWZmaWNC4wEKGGNvbS5pbm5rZWVwZXIubW9uaXRvci52MUIMTW9uaXRvclByb3RvUAFaR2dpdGh1Yi5jb20veWFjaW5lb3VhbGlkL2lubmtlZXBlci9nZW4vZ28vaW5ua2VlcGVyL21vbml0b3IvdjE7bW9uaXRvcnYxogIDSU1YqgIUSW5ua2VlcGVyLk1vbml0b3IuVjHKAhRJbm5rZWVwZXJcTW9uaXRvclxWMeICIElubmtlZXBlclxNb25pdG9yXFYxXEdQQk1ldGFkYXRh6gIWSW5ua2VlcGVyOjpNb25pdG9yOjpWMWIGcHJvdG8z", [file_google_protobuf_duration, file_google_protobuf_timestamp, file_innkeeper_node_v1_node, file_innkeeper_options_v1_options]);
 
 /**
  * Window is the time that an answer covers, in steps of the same length. A step
@@ -350,6 +350,76 @@ export const ServiceStateSchema: GenMessage<ServiceState> = /*@__PURE__*/
   messageDesc(file_innkeeper_monitor_v1_monitor, 7);
 
 /**
+ * @generated from message innkeeper.monitor.v1.ListServerLoadsRequest
+ */
+export type ListServerLoadsRequest = Message<"innkeeper.monitor.v1.ListServerLoadsRequest"> & {
+};
+
+/**
+ * Describes the message innkeeper.monitor.v1.ListServerLoadsRequest.
+ * Use `create(ListServerLoadsRequestSchema)` to create a new message.
+ */
+export const ListServerLoadsRequestSchema: GenMessage<ListServerLoadsRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_monitor_v1_monitor, 8);
+
+/**
+ * @generated from message innkeeper.monitor.v1.ListServerLoadsResponse
+ */
+export type ListServerLoadsResponse = Message<"innkeeper.monitor.v1.ListServerLoadsResponse"> & {
+  /**
+   * By the server's name.
+   *
+   * @generated from field: repeated innkeeper.monitor.v1.ServerLoad servers = 1;
+   */
+  servers: ServerLoad[];
+};
+
+/**
+ * Describes the message innkeeper.monitor.v1.ListServerLoadsResponse.
+ * Use `create(ListServerLoadsResponseSchema)` to create a new message.
+ */
+export const ListServerLoadsResponseSchema: GenMessage<ListServerLoadsResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_monitor_v1_monitor, 9);
+
+/**
+ * ServerLoad is a server at a glance.
+ *
+ * @generated from message innkeeper.monitor.v1.ServerLoad
+ */
+export type ServerLoad = Message<"innkeeper.monitor.v1.ServerLoad"> & {
+  /**
+   * @generated from field: string node_id = 1;
+   */
+  nodeId: string;
+
+  /**
+   * @generated from field: uint32 projects = 2;
+   */
+  projects: number;
+
+  /**
+   * The share of all processors' time in the last ten minutes that were measured, from 0 to 1.
+   *
+   * @generated from field: double cpu = 3;
+   */
+  cpu: number;
+
+  /**
+   * What it last said of its memory and disks. Unset if it has said nothing in the last two days.
+   *
+   * @generated from field: innkeeper.monitor.v1.ServerState state = 4;
+   */
+  state?: ServerState | undefined;
+};
+
+/**
+ * Describes the message innkeeper.monitor.v1.ServerLoad.
+ * Use `create(ServerLoadSchema)` to create a new message.
+ */
+export const ServerLoadSchema: GenMessage<ServerLoad> = /*@__PURE__*/
+  messageDesc(file_innkeeper_monitor_v1_monitor, 10);
+
+/**
  * @generated from message innkeeper.monitor.v1.GetProjectMetricsRequest
  */
 export type GetProjectMetricsRequest = Message<"innkeeper.monitor.v1.GetProjectMetricsRequest"> & {
@@ -371,7 +441,7 @@ export type GetProjectMetricsRequest = Message<"innkeeper.monitor.v1.GetProjectM
  * Use `create(GetProjectMetricsRequestSchema)` to create a new message.
  */
 export const GetProjectMetricsRequestSchema: GenMessage<GetProjectMetricsRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_monitor_v1_monitor, 8);
+  messageDesc(file_innkeeper_monitor_v1_monitor, 11);
 
 /**
  * @generated from message innkeeper.monitor.v1.GetProjectMetricsResponse
@@ -395,7 +465,7 @@ export type GetProjectMetricsResponse = Message<"innkeeper.monitor.v1.GetProject
  * Use `create(GetProjectMetricsResponseSchema)` to create a new message.
  */
 export const GetProjectMetricsResponseSchema: GenMessage<GetProjectMetricsResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_monitor_v1_monitor, 9);
+  messageDesc(file_innkeeper_monitor_v1_monitor, 12);
 
 /**
  * ProjectPoint is what a project's programs used in one step, on average. What
@@ -453,7 +523,7 @@ export type ProjectPoint = Message<"innkeeper.monitor.v1.ProjectPoint"> & {
  * Use `create(ProjectPointSchema)` to create a new message.
  */
 export const ProjectPointSchema: GenMessage<ProjectPoint> = /*@__PURE__*/
-  messageDesc(file_innkeeper_monitor_v1_monitor, 10);
+  messageDesc(file_innkeeper_monitor_v1_monitor, 13);
 
 /**
  * @generated from message innkeeper.monitor.v1.ListSiteTrafficRequest
@@ -477,7 +547,7 @@ export type ListSiteTrafficRequest = Message<"innkeeper.monitor.v1.ListSiteTraff
  * Use `create(ListSiteTrafficRequestSchema)` to create a new message.
  */
 export const ListSiteTrafficRequestSchema: GenMessage<ListSiteTrafficRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_monitor_v1_monitor, 11);
+  messageDesc(file_innkeeper_monitor_v1_monitor, 14);
 
 /**
  * @generated from message innkeeper.monitor.v1.ListSiteTrafficResponse
@@ -496,7 +566,7 @@ export type ListSiteTrafficResponse = Message<"innkeeper.monitor.v1.ListSiteTraf
  * Use `create(ListSiteTrafficResponseSchema)` to create a new message.
  */
 export const ListSiteTrafficResponseSchema: GenMessage<ListSiteTrafficResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_monitor_v1_monitor, 12);
+  messageDesc(file_innkeeper_monitor_v1_monitor, 15);
 
 /**
  * SiteTraffic is what a site's visitors got in the whole time.
@@ -562,7 +632,7 @@ export type SiteTraffic = Message<"innkeeper.monitor.v1.SiteTraffic"> & {
  * Use `create(SiteTrafficSchema)` to create a new message.
  */
 export const SiteTrafficSchema: GenMessage<SiteTraffic> = /*@__PURE__*/
-  messageDesc(file_innkeeper_monitor_v1_monitor, 13);
+  messageDesc(file_innkeeper_monitor_v1_monitor, 16);
 
 /**
  * SiteHealth is how the last check of a site went.
@@ -593,7 +663,7 @@ export type SiteHealth = Message<"innkeeper.monitor.v1.SiteHealth"> & {
  * Use `create(SiteHealthSchema)` to create a new message.
  */
 export const SiteHealthSchema: GenMessage<SiteHealth> = /*@__PURE__*/
-  messageDesc(file_innkeeper_monitor_v1_monitor, 14);
+  messageDesc(file_innkeeper_monitor_v1_monitor, 17);
 
 /**
  * @generated from message innkeeper.monitor.v1.GetSiteTrafficRequest
@@ -617,7 +687,7 @@ export type GetSiteTrafficRequest = Message<"innkeeper.monitor.v1.GetSiteTraffic
  * Use `create(GetSiteTrafficRequestSchema)` to create a new message.
  */
 export const GetSiteTrafficRequestSchema: GenMessage<GetSiteTrafficRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_monitor_v1_monitor, 15);
+  messageDesc(file_innkeeper_monitor_v1_monitor, 18);
 
 /**
  * @generated from message innkeeper.monitor.v1.GetSiteTrafficResponse
@@ -642,7 +712,7 @@ export type GetSiteTrafficResponse = Message<"innkeeper.monitor.v1.GetSiteTraffi
  * Use `create(GetSiteTrafficResponseSchema)` to create a new message.
  */
 export const GetSiteTrafficResponseSchema: GenMessage<GetSiteTrafficResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_monitor_v1_monitor, 16);
+  messageDesc(file_innkeeper_monitor_v1_monitor, 19);
 
 /**
  * @generated from message innkeeper.monitor.v1.ListPageViewsRequest
@@ -659,7 +729,7 @@ export type ListPageViewsRequest = Message<"innkeeper.monitor.v1.ListPageViewsRe
  * Use `create(ListPageViewsRequestSchema)` to create a new message.
  */
 export const ListPageViewsRequestSchema: GenMessage<ListPageViewsRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_monitor_v1_monitor, 17);
+  messageDesc(file_innkeeper_monitor_v1_monitor, 20);
 
 /**
  * @generated from message innkeeper.monitor.v1.ListPageViewsResponse
@@ -678,7 +748,7 @@ export type ListPageViewsResponse = Message<"innkeeper.monitor.v1.ListPageViewsR
  * Use `create(ListPageViewsResponseSchema)` to create a new message.
  */
 export const ListPageViewsResponseSchema: GenMessage<ListPageViewsResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_monitor_v1_monitor, 18);
+  messageDesc(file_innkeeper_monitor_v1_monitor, 21);
 
 /**
  * SitePageViews is how often somebody opened a page of a site.
@@ -705,7 +775,7 @@ export type SitePageViews = Message<"innkeeper.monitor.v1.SitePageViews"> & {
  * Use `create(SitePageViewsSchema)` to create a new message.
  */
 export const SitePageViewsSchema: GenMessage<SitePageViews> = /*@__PURE__*/
-  messageDesc(file_innkeeper_monitor_v1_monitor, 19);
+  messageDesc(file_innkeeper_monitor_v1_monitor, 22);
 
 /**
  * @generated from message innkeeper.monitor.v1.GetPageViewsRequest
@@ -729,7 +799,7 @@ export type GetPageViewsRequest = Message<"innkeeper.monitor.v1.GetPageViewsRequ
  * Use `create(GetPageViewsRequestSchema)` to create a new message.
  */
 export const GetPageViewsRequestSchema: GenMessage<GetPageViewsRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_monitor_v1_monitor, 20);
+  messageDesc(file_innkeeper_monitor_v1_monitor, 23);
 
 /**
  * @generated from message innkeeper.monitor.v1.GetPageViewsResponse
@@ -768,7 +838,7 @@ export type GetPageViewsResponse = Message<"innkeeper.monitor.v1.GetPageViewsRes
  * Use `create(GetPageViewsResponseSchema)` to create a new message.
  */
 export const GetPageViewsResponseSchema: GenMessage<GetPageViewsResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_monitor_v1_monitor, 21);
+  messageDesc(file_innkeeper_monitor_v1_monitor, 24);
 
 /**
  * PageViewStep is a day, a week or a month.
@@ -794,7 +864,7 @@ export type PageViewStep = Message<"innkeeper.monitor.v1.PageViewStep"> & {
  * Use `create(PageViewStepSchema)` to create a new message.
  */
 export const PageViewStepSchema: GenMessage<PageViewStep> = /*@__PURE__*/
-  messageDesc(file_innkeeper_monitor_v1_monitor, 22);
+  messageDesc(file_innkeeper_monitor_v1_monitor, 25);
 
 /**
  * SitePoint is what a site's visitors got in one step.
@@ -865,7 +935,7 @@ export type SitePoint = Message<"innkeeper.monitor.v1.SitePoint"> & {
  * Use `create(SitePointSchema)` to create a new message.
  */
 export const SitePointSchema: GenMessage<SitePoint> = /*@__PURE__*/
-  messageDesc(file_innkeeper_monitor_v1_monitor, 23);
+  messageDesc(file_innkeeper_monitor_v1_monitor, 26);
 
 /**
  * @generated from message innkeeper.monitor.v1.ListAlertsRequest
@@ -884,7 +954,7 @@ export type ListAlertsRequest = Message<"innkeeper.monitor.v1.ListAlertsRequest"
  * Use `create(ListAlertsRequestSchema)` to create a new message.
  */
 export const ListAlertsRequestSchema: GenMessage<ListAlertsRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_monitor_v1_monitor, 24);
+  messageDesc(file_innkeeper_monitor_v1_monitor, 27);
 
 /**
  * @generated from message innkeeper.monitor.v1.ListAlertsResponse
@@ -901,7 +971,7 @@ export type ListAlertsResponse = Message<"innkeeper.monitor.v1.ListAlertsRespons
  * Use `create(ListAlertsResponseSchema)` to create a new message.
  */
 export const ListAlertsResponseSchema: GenMessage<ListAlertsResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_monitor_v1_monitor, 25);
+  messageDesc(file_innkeeper_monitor_v1_monitor, 28);
 
 /**
  * Alert is something that is wrong, or was.
@@ -990,7 +1060,7 @@ export type Alert = Message<"innkeeper.monitor.v1.Alert"> & {
  * Use `create(AlertSchema)` to create a new message.
  */
 export const AlertSchema: GenMessage<Alert> = /*@__PURE__*/
-  messageDesc(file_innkeeper_monitor_v1_monitor, 26);
+  messageDesc(file_innkeeper_monitor_v1_monitor, 29);
 
 /**
  * @generated from message innkeeper.monitor.v1.SetSiteWatchedRequest
@@ -1012,7 +1082,7 @@ export type SetSiteWatchedRequest = Message<"innkeeper.monitor.v1.SetSiteWatched
  * Use `create(SetSiteWatchedRequestSchema)` to create a new message.
  */
 export const SetSiteWatchedRequestSchema: GenMessage<SetSiteWatchedRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_monitor_v1_monitor, 27);
+  messageDesc(file_innkeeper_monitor_v1_monitor, 30);
 
 /**
  * @generated from message innkeeper.monitor.v1.SetSiteWatchedResponse
@@ -1025,7 +1095,7 @@ export type SetSiteWatchedResponse = Message<"innkeeper.monitor.v1.SetSiteWatche
  * Use `create(SetSiteWatchedResponseSchema)` to create a new message.
  */
 export const SetSiteWatchedResponseSchema: GenMessage<SetSiteWatchedResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_monitor_v1_monitor, 28);
+  messageDesc(file_innkeeper_monitor_v1_monitor, 31);
 
 /**
  * @generated from message innkeeper.monitor.v1.ForecastDiskRequest
@@ -1049,7 +1119,7 @@ export type ForecastDiskRequest = Message<"innkeeper.monitor.v1.ForecastDiskRequ
  * Use `create(ForecastDiskRequestSchema)` to create a new message.
  */
 export const ForecastDiskRequestSchema: GenMessage<ForecastDiskRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_monitor_v1_monitor, 29);
+  messageDesc(file_innkeeper_monitor_v1_monitor, 32);
 
 /**
  * @generated from message innkeeper.monitor.v1.ForecastDiskResponse
@@ -1106,7 +1176,7 @@ export type ForecastDiskResponse = Message<"innkeeper.monitor.v1.ForecastDiskRes
  * Use `create(ForecastDiskResponseSchema)` to create a new message.
  */
 export const ForecastDiskResponseSchema: GenMessage<ForecastDiskResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_monitor_v1_monitor, 30);
+  messageDesc(file_innkeeper_monitor_v1_monitor, 33);
 
 /**
  * @generated from message innkeeper.monitor.v1.DiskDay
@@ -1128,7 +1198,7 @@ export type DiskDay = Message<"innkeeper.monitor.v1.DiskDay"> & {
  * Use `create(DiskDaySchema)` to create a new message.
  */
 export const DiskDaySchema: GenMessage<DiskDay> = /*@__PURE__*/
-  messageDesc(file_innkeeper_monitor_v1_monitor, 31);
+  messageDesc(file_innkeeper_monitor_v1_monitor, 34);
 
 /**
  * GrowingProject is a project that has more on the disk than two weeks ago.
@@ -1181,7 +1251,7 @@ export type GrowingProject = Message<"innkeeper.monitor.v1.GrowingProject"> & {
  * Use `create(GrowingProjectSchema)` to create a new message.
  */
 export const GrowingProjectSchema: GenMessage<GrowingProject> = /*@__PURE__*/
-  messageDesc(file_innkeeper_monitor_v1_monitor, 32);
+  messageDesc(file_innkeeper_monitor_v1_monitor, 35);
 
 /**
  * AlertKind is what an alert is about. Problems with backups are apart, in
@@ -1386,6 +1456,16 @@ export const MonitorService: GenService<{
     methodKind: "unary";
     input: typeof GetServerMetricsRequestSchema;
     output: typeof GetServerMetricsResponseSchema;
+  },
+  /**
+   * ListServerLoads returns how busy and how full each server is now, and how many projects it has.
+   *
+   * @generated from rpc innkeeper.monitor.v1.MonitorService.ListServerLoads
+   */
+  listServerLoads: {
+    methodKind: "unary";
+    input: typeof ListServerLoadsRequestSchema;
+    output: typeof ListServerLoadsResponseSchema;
   },
   /**
    * GetProjectMetrics returns what a project's programs used over some time.

@@ -161,6 +161,17 @@ func (q *Queries) IncomeKnownSince(ctx context.Context, sellerID uuid.UUID) (tim
 	return month, err
 }
 
+const incomeLastTaken = `-- name: IncomeLastTaken :one
+SELECT taken_at FROM income_months WHERE seller_id = $1 ORDER BY month DESC LIMIT 1
+`
+
+func (q *Queries) IncomeLastTaken(ctx context.Context, sellerID uuid.UUID) (time.Time, error) {
+	row := q.db.QueryRow(ctx, incomeLastTaken, sellerID)
+	var taken_at time.Time
+	err := row.Scan(&taken_at)
+	return taken_at, err
+}
+
 const incomeMonths = `-- name: IncomeMonths :many
 SELECT month, taken_on, taken_at, seller_id FROM income_months WHERE seller_id = $1 AND month < $2::date ORDER BY month DESC LIMIT $3
 `
@@ -372,6 +383,44 @@ func (q *Queries) OwedBills(ctx context.Context, sellerID uuid.UUID) ([]OwedBill
 			&i.CustomerID,
 			&i.DueOn,
 			&i.Owed,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const paidEachMonth = `-- name: PaidEachMonth :many
+SELECT m.subscription_id, m.customer_id, m.currency, m.amount FROM income_marks m
+WHERE m.seller_id = $1 AND m.month = (SELECT max(i.month) FROM income_months i WHERE i.seller_id = $1)
+`
+
+type PaidEachMonthRow struct {
+	SubscriptionID uuid.UUID
+	CustomerID     uuid.UUID
+	Currency       string
+	Amount         int64
+}
+
+// What each customer paid again and again to a firm when that was last written down, by what it is for.
+func (q *Queries) PaidEachMonth(ctx context.Context, sellerID uuid.UUID) ([]PaidEachMonthRow, error) {
+	rows, err := q.db.Query(ctx, paidEachMonth, sellerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PaidEachMonthRow{}
+	for rows.Next() {
+		var i PaidEachMonthRow
+		if err := rows.Scan(
+			&i.SubscriptionID,
+			&i.CustomerID,
+			&i.Currency,
+			&i.Amount,
 		); err != nil {
 			return nil, err
 		}

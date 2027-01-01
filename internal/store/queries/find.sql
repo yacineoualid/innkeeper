@@ -175,3 +175,31 @@ WHERE a.removed_at IS NULL AND CASE
     WHEN sqlc.narg('project_id')::uuid IS NOT NULL THEN a.id = sqlc.narg('project_id')
     WHEN sqlc.narg('customer_id')::uuid IS NOT NULL THEN a.customer_id = sqlc.narg('customer_id')
     ELSE EXISTS (SELECT 1 FROM memberships m WHERE m.organization_id = a.customer_id AND m.user_id = @person::uuid) OR EXISTS (SELECT 1 FROM project_members p WHERE p.account_id = a.id AND p.user_id = @person) END;
+
+-- name: GlanceAtCustomers :many
+-- What each customer has, and whether something is wrong there, for all of the host's (everywhere) or those of a reseller. A
+-- ticket waits for the host if no reseller answers it, and for the reseller if they do. Since 1970 is never.
+WITH mine AS (
+    SELECT o.id FROM organizations o WHERE o.kind = 'customer' AND (@everywhere::boolean OR o.reseller_id = sqlc.narg('reseller_id')::uuid)
+), projects AS (
+    SELECT a.customer_id AS id, count(*) AS n, count(a.suspended_at) AS suspended, min(a.suspended_at) AS since, array_agg(DISTINCT p.name ORDER BY p.name) FILTER (WHERE p.name IS NOT NULL) AS plans
+    FROM hosting_accounts a LEFT JOIN plans p ON p.id = a.plan_id WHERE a.customer_id IS NOT NULL AND a.removed_at IS NULL GROUP BY 1
+), places AS (
+    SELECT a.customer_id AS id, count(*) AS n, count(d.began_at) AS down, min(d.began_at) AS since
+    FROM sites s JOIN hosting_accounts a ON a.id = s.account_id LEFT JOIN LATERAL (SELECT min(l.began_at) AS began_at FROM alerts l WHERE l.site_id = s.id AND l.kind = 'site' AND l.ended_at IS NULL) d ON true
+    WHERE a.customer_id IS NOT NULL AND a.removed_at IS NULL AND s.removed_at IS NULL GROUP BY 1
+), asked AS (
+    SELECT t.customer_id AS id, count(*) AS n, min(t.since) AS since FROM tickets t
+    WHERE t.state = 'open' AND t.joined_into IS NULL AND t.customer_id IS NOT NULL AND t.reseller_id IS NOT DISTINCT FROM sqlc.narg('reseller_id')::uuid GROUP BY 1
+), named AS (
+    SELECT d.customer_id AS id, count(*) AS n FROM domains d WHERE d.state NOT IN ('lost', 'ended') GROUP BY 1
+)
+SELECT m.id, coalesce(p.plans, '{}')::text[] AS plans, coalesce(p.n, 0)::integer AS projects, coalesce(p.suspended, 0)::integer AS suspended, coalesce(p.since, 'epoch')::timestamptz AS suspended_since,
+    coalesce(s.n, 0)::integer AS sites, coalesce(s.down, 0)::integer AS down, coalesce(s.since, 'epoch')::timestamptz AS down_since, coalesce(t.n, 0)::integer AS waiting, coalesce(t.since, 'epoch')::timestamptz AS waiting_since, coalesce(d.n, 0)::integer AS domains
+FROM mine m LEFT JOIN projects p ON p.id = m.id LEFT JOIN places s ON s.id = m.id LEFT JOIN asked t ON t.id = m.id LEFT JOIN named d ON d.id = m.id;
+
+-- name: GlanceAtDebts :many
+-- What each customer still owes to some firms, and since when the oldest bill of it was due.
+SELECT i.customer_id::uuid AS customer_id, i.currency, sum(x.owed)::bigint AS owed, min(i.due_on)::date AS due_on
+FROM invoices i CROSS JOIN LATERAL (SELECT sum(l.amount)::bigint AS owed FROM ledger_entries l WHERE l.invoice_id = i.id AND l.account = 'receivable') x
+WHERE i.seller_id = ANY (@sellers::uuid[]) AND i.customer_id IS NOT NULL AND i.kind <> 'credit_note' AND i.number IS NOT NULL AND x.owed > 0 GROUP BY 1, 2;
