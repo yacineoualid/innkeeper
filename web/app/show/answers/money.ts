@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import type { MessageInitShape } from "@bufbuild/protobuf";
-import type { Timestamp } from "@bufbuild/protobuf/wkt";
+import { type Timestamp, timestampDate, timestampMs } from "@bufbuild/protobuf/wkt";
 import {
   AgainService,
   AheadService,
@@ -166,6 +166,11 @@ const owedBy = (customer: string) =>
     .filter((b) => b.customerId === customer)
     .reduce((sum, b) => sum + Number(b.owed?.units ?? 0n), 0);
 
+/** Who got more time to pay, in days from today, and why. */
+const moreTime = new Map([
+  ["lab-forty", { days: 14, why: "They called, the money is on its way." }],
+]);
+
 /**
  * The late ones: one had its first letter, one has more time, and of one the card was refused twice. What comes
  * then is as far apart as the rules below have it.
@@ -173,8 +178,9 @@ const owedBy = (customer: string) =>
 function late(): MessageInitShape<typeof LateBillSchema>[] {
   return overdue().map((b) => {
     const told = b.customerId === "harbour-books";
-    const waits = b.customerId === "lab-forty";
-    const first = told ? -2 : waits ? 17 : 4;
+    const waits = moreTime.get(b.customerId ?? "");
+    // After the time that they got, all begins anew.
+    const first = waits ? waits.days + 3 : told ? -2 : 4;
     const ahead = [
       { step: LateStep.FIRST_LETTER, on: dayIn(first) },
       { step: LateStep.SECOND_LETTER, on: dayIn(first + 7) },
@@ -182,7 +188,7 @@ function late(): MessageInitShape<typeof LateBillSchema>[] {
       { step: LateStep.SUSPENDED, on: dayIn(first + 21) },
       { step: LateStep.ENDS_LETTER, on: dayIn(first + 74) },
       { step: LateStep.ENDED, on: dayIn(first + 81) },
-    ].slice(told ? 1 : 0);
+    ].slice(told && !waits ? 1 : 0);
     return {
       customerId: b.customerId,
       customerName: b.customerName,
@@ -190,15 +196,15 @@ function late(): MessageInitShape<typeof LateBillSchema>[] {
       number: b.number,
       owed: b.owed,
       dueOn: b.dueOn,
-      letters: told ? [{ letter: LateStep.FIRST_LETTER, sentOn: dayIn(first) }] : [],
+      letters: told ? [{ letter: LateStep.FIRST_LETTER, sentOn: dayIn(-2) }] : [],
       next: waits ? undefined : ahead[0]?.step,
       nextOn: waits ? undefined : ahead[0]?.on,
       projects: [named(b.customerId ?? "").project],
       ahead,
       ...(waits && {
         wait: LateWait.MORE_TIME,
-        moreUntil: dayIn(14),
-        moreWhy: "They called, the money is on its way.",
+        moreUntil: dayIn(waits.days),
+        moreWhy: waits.why,
       }),
       ...(!told && !waits && { tries: 2, refusal: "The card was declined.", tryOn: dayIn(3) }),
     };
@@ -829,6 +835,13 @@ export function money(): Made[] {
       }),
     }),
     made(LateService, {
+      giveMoreTime: (r) => {
+        const until = r.until && timestampDate(r.until).getTime();
+        const days = until ? Math.round((until - timestampMs(dayIn(0))) / day) : 0;
+        if (until) moreTime.set(r.customerId, { days, why: r.why });
+        else moreTime.delete(r.customerId);
+        return {};
+      },
       listLate: (r) => ({
         rules: {
           on: true,

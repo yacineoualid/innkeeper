@@ -23,6 +23,7 @@ import {
 } from "@innkeeper/api";
 import { ago, customers, day, hour, minute, monthBack, planOf } from "../house.ts";
 import { type Made, made } from "../transport.ts";
+import { down as broken } from "./hosting.ts";
 
 type MessageInit = MessageInitShape<typeof TicketMessageSchema>;
 
@@ -331,7 +332,7 @@ export function support(): Made[] {
           customerSince: ago(c.days * day),
           projects: [{ id: c.project, name: c.project, plan: planOf(c.plan).name }],
           troubles:
-            c.id === "cafe-lumen"
+            c.id === "cafe-lumen" && broken.has("cafe-lumen-website")
               ? [
                   {
                     projectId: c.project,

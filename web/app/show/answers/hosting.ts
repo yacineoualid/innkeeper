@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
-import { durationFromMs } from "@bufbuild/protobuf/wkt";
+import { durationFromMs, TimestampSchema } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import {
   AccountState,
@@ -36,6 +36,9 @@ import {
   PageViewSpan,
   PathRouteSchema,
   PlanService,
+  type Restore,
+  RestoreSchema,
+  RestoreState,
   type Site,
   SiteInstallationSchema,
   SiteKind,
@@ -274,6 +277,12 @@ const leadsHere = (s: Site) => s.dnsRecords.length === 0;
 
 /** The sites that do not work. */
 export const down = new Set(["cafe-lumen-website", "studio-kern-vogel-fotografie"]);
+
+/** The backups of Anna have plain IDs, as they are in addresses. All others say whose they are. */
+const backupOf = (project: string, night: number) =>
+  project === "annas-tulips" ? `b${night}` : `b${night}@${project}`;
+const projectOf = (backup: string) => backup.split("@")[1] ?? "annas-tulips";
+const restores: { project: string; restore: Restore }[] = [];
 
 const sites = new Map<string, Site[]>(
   customers.map((c, i) => [
@@ -836,7 +845,7 @@ export function hosting(): Made[] {
         backups: kept
           .filter((back) => back < ageOf(r.accountId))
           .map((i) => ({
-            id: `b${i}`,
+            id: backupOf(r.accountId, i),
             kind: BackupKind.NIGHTLY,
             state: BackupState.SUCCEEDED,
             createdAt: night(i),
@@ -846,6 +855,7 @@ export function hosting(): Made[] {
             bytes: 4200n * MB,
             addedBytes: BigInt(18 + ((i * 7) % 23)) * MB,
           })),
+        restores: restores.filter((x) => x.project === r.accountId).map((x) => x.restore),
         nightly: true,
         nextAt: night(-1),
         keep: { days: 7, weeks: 4, months: 6 },
@@ -861,11 +871,13 @@ export function hosting(): Made[] {
           modifiedAt: ago(60 * day),
         })),
       }),
-      listBackupDatabases: () => ({
-        databases: mine()
-          .slice(0, 1)
-          .flatMap((c) => sites.get(c.project) ?? [])
-          .map((s) => ({ engine: "mariadb", name: s.name, bytes: 310n * MB, exists: true })),
+      listBackupDatabases: (r) => ({
+        databases: withDatabase(projectOf(r.backupId)).map((s) => ({
+          engine: "mariadb",
+          name: s.name,
+          bytes: 310n * MB,
+          exists: true,
+        })),
       }),
       listBackupMailboxes: () => ({
         mailboxes: mailboxes.map((m) => ({
@@ -880,7 +892,29 @@ export function hosting(): Made[] {
         })),
       }),
       listBackupContainerApps: () => ({ apps: [] }),
-      restoreBackup: () => ({}),
+      restoreBackup: (r) => {
+        const project = projectOf(r.backupId);
+        const restore = create(RestoreSchema, {
+          id: `r${restores.length}`,
+          backupAt: night(Number.parseInt(r.backupId.slice(1), 10)),
+          inPlace: r.inPlace,
+          items: r.items,
+          state: RestoreState.RUNNING,
+          createdAt: ago(0),
+        });
+        restores.push({ project, restore });
+        // It is there after some seconds, and what was broken since works again.
+        setTimeout(() => {
+          restore.state = RestoreState.SUCCEEDED;
+          restore.endedAt = create(TimestampSchema, ago(0));
+          for (const { item } of r.items) {
+            const site = item.case === "file" && /^sites\/([^/]+)/.exec(item.value)?.[1];
+            const was = sites.get(project)?.find((s) => s.name === site);
+            if (was && r.inPlace && down.delete(was.id)) was.picture = SitePicture.PAGE;
+          }
+        }, 4000);
+        return { restore };
+      },
       createBackupDownload: () => ({ url: "#download" }),
     }),
     made(FileService, {
@@ -930,9 +964,11 @@ export function hosting(): Made[] {
     }),
     made(MonitorService, {
       listAlerts: (r) => ({
-        alerts: alerts.filter((a) =>
-          visitor() === "jonas" && !r.accountId ? true : a.accountId === r.accountId,
-        ),
+        alerts: alerts
+          .filter((a) => !a.siteId || down.has(a.siteId))
+          .filter((a) =>
+            visitor() === "jonas" && !r.accountId ? true : a.accountId === r.accountId,
+          ),
       }),
       listSiteTraffic: (r) => ({
         sites: allSites()

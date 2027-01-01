@@ -18,7 +18,9 @@ import {
 import { Button, buttonClasses, Notice, textLink } from "@innkeeper/ui";
 import { Link } from "@tanstack/react-router";
 import { CircleCheck, TriangleAlert } from "lucide-react";
+import { useEffect, useEffectEvent, useRef } from "react";
 import { describeRestoreState, restoring } from "../../lib/backups.ts";
+import { tellChange } from "../../lib/changes.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import {
   addressOf,
@@ -51,7 +53,7 @@ export function Found({
   canAnswer: boolean;
   onChange: () => Promise<unknown>;
 }) {
-  const { data } = useBeside(t.id);
+  const { data, refetch } = useBeside(t.id);
   const has = (data?.projects.length ?? 0) > 0;
   const { data: jobs, error } = useQuery(
     BesideService.method.readBesideJobs,
@@ -95,7 +97,15 @@ export function Found({
         </section>
       )}
       {projects.slice(0, 1).map((id) => (
-        <PutBack key={id} projectId={id} still={now.some((x) => x.projectId === id)} />
+        <PutBack
+          key={id}
+          projectId={id}
+          still={now.some((x) => x.projectId === id)}
+          onDone={() => {
+            void refetch();
+            tellChange();
+          }}
+        />
       ))}
       {over.length > 0 && (
         <section aria-label="What went wrong in the last day" className="text-fg-muted">
@@ -202,7 +212,16 @@ function BrokenSite({ site, ticketId, canAnswer, onChange }: { site: Site } & Sa
 }
 
 /** What was put back a short while ago, from here or elsewhere, and how far that is. */
-function PutBack({ projectId, still }: { projectId: string; still: boolean }) {
+function PutBack({
+  projectId,
+  still,
+  onDone,
+}: {
+  projectId: string;
+  /** Something is wrong there all the same, as far as is known. */
+  still: boolean;
+  onDone: () => void;
+}) {
   const { data } = useQuery(
     BackupService.method.listBackups,
     { accountId: projectId },
@@ -216,8 +235,14 @@ function PutBack({ projectId, still }: { projectId: string; still: boolean }) {
       (r) => r.inPlace && r.createdAt && Date.now() - timestampDate(r.createdAt).getTime() < lately,
     )
     .toSorted((a, b) => Number((b.createdAt?.seconds ?? 0n) - (a.createdAt?.seconds ?? 0n)))[0];
+  const goesOn = !!last && restoring(last);
+  const was = useRef(goesOn);
+  const done = useEffectEvent(onDone);
+  useEffect(() => {
+    if (was.current && !goesOn) done();
+    was.current = goesOn;
+  }, [goesOn]);
   if (!last) return null;
-  const goesOn = restoring(last);
   const good = !goesOn && !last.problem;
   return (
     <section
