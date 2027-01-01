@@ -371,7 +371,7 @@ func TestDnfSkipsSourcesThatAreAway(t *testing.T) {
 	if err := execute(t.Context(), nil, "dnf", "install", "-y", "x"); err != nil {
 		t.Fatal(err)
 	}
-	if b, err := os.ReadFile(filepath.Join(dir, "dnf.call")); err != nil || string(b) != "install -y x --setopt=*.skip_if_unavailable=True\n" { //nolint:gosec // a test path
+	if b, err := os.ReadFile(filepath.Join(dir, "dnf.call")); err != nil || string(b) != "install -y x --setopt=*.skip_if_unavailable=True --setopt=timeout=20 --setopt=minrate=50k\n" { //nolint:gosec // a test path
 		t.Errorf("it called dnf %s, %v", b, err)
 	}
 }

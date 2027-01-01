@@ -198,14 +198,15 @@ export function Apps({
           beside={
             <>
               <Jobs jobs={jobs} onOpen={(p) => open({ name: p.name, process: p }, "wrote")} />
-              {(processes.length > 0 || own.data.environment.length > 0) && (
+              {/* Both are of use before the first app is there: it may not start without them. */}
+              {(canManage || processes.length > 0 || own.data.environment.length > 0) && (
                 <Known
                   variables={own.data.environment}
                   canManage={canManage}
                   onChange={() => setChanges("environment")}
                 />
               )}
-              {(apps.length > 0 || contained.data.registryLogins.length > 0) && (
+              {(canManage || apps.length > 0 || contained.data.registryLogins.length > 0) && (
                 <Registries
                   logins={contained.data.registryLogins}
                   canManage={canManage}
