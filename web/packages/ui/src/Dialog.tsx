@@ -3,6 +3,7 @@
 import * as RadixDialog from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import { type ReactNode, type RefObject, useRef } from "react";
+import { useWindow } from "./Kept.tsx";
 
 /**
  * A modal dialog. Radix keeps focus inside while it is open, closes it with
@@ -42,13 +43,14 @@ export function Dialog({
   keep?: boolean;
   children?: ReactNode;
 }) {
+  const [is, change] = useWindow(open, onOpenChange);
   // Radix knows only its own trigger. Without one, what had the focus as it opened gets it back.
   const opener = useRef<Element>(undefined);
   const was = useRef(false);
-  if (open && !was.current) opener.current = document.activeElement ?? undefined;
-  was.current = !!open;
+  if (is && !was.current) opener.current = document.activeElement ?? undefined;
+  was.current = is;
   return (
-    <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
+    <RadixDialog.Root open={is} onOpenChange={change}>
       {trigger && <RadixDialog.Trigger asChild>{trigger}</RadixDialog.Trigger>}
       <RadixDialog.Portal>
         {/* As high as the dialogs, so that a second one covers the first. */}
