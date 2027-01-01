@@ -204,6 +204,12 @@ const Where = () => {
   return <output data-testid="where">{`${at.pathname} ${JSON.stringify(at.state.sent)}`}</output>;
 };
 
+/** The desk with the ticket that the address says, as on its page. It begins with the first one. */
+const ByAddress = () => {
+  const [, , desk, id] = useLocation().pathname.split("/");
+  return <Desk openId={desk ? id : "t1"} myId="u1" />;
+};
+
 function one(more: Read = {}, first: Fields = {}, others: Fields[] = [], permissions = deskWorker) {
   const now = {
     ticket: ticket("t1", "It is gone", { projectId: "p1", about: "shop", ...first }),
@@ -253,15 +259,20 @@ function one(more: Read = {}, first: Fields = {}, others: Fields[] = [], permiss
     });
     service(DeskService, {
       countTickets: () => ({ open: others.length }),
-      listTickets: () => create(ListTicketsResponseSchema, { tickets: [now.ticket, ...others] }),
-      readTicket: () =>
-        create(ReadTicketResponseSchema, {
+      listTickets: () =>
+        create(ListTicketsResponseSchema, {
+          tickets: calls.deleted > 0 ? others : [now.ticket, ...others],
+        }),
+      readTicket: () => {
+        if (calls.deleted > 0) throw new ConnectError("no such ticket", Code.NotFound);
+        return create(ReadTicketResponseSchema, {
           ticket: now.ticket,
           messages: now.messages,
           people: [{ name: "Anna", email: "anna@example.org" }],
           emails: true,
           ...more,
-        } as Read),
+        } as Read);
+      },
       answerTicket: (r) => {
         calls.answers.push(r);
         if (now.refuse) throw now.refuse;
@@ -305,11 +316,11 @@ function one(more: Read = {}, first: Fields = {}, others: Fields[] = [], permiss
       },
     });
   });
-  const show = () =>
+  const show = (ui = <Desk openId="t1" myId="u1" />) =>
     renderWithApi(
       <StepUpProvider>
         <Where />
-        <Desk openId="t1" myId="u1" />
+        {ui}
       </StepUpProvider>,
       transport,
     );
@@ -478,8 +489,11 @@ describe("a ticket, for the staff", () => {
     const s = one();
     s.show();
     expect(await screen.findByText(/Nobody looks after it yet\./)).toBeVisible();
+    const inList = await screen.findByRole("list", { name: "Tickets" });
     fireEvent.click(screen.getByRole("button", { name: "Take it" }));
     expect(await screen.findByText(/You look after it\./)).toBeVisible();
+    // The list beside it says so at once.
+    await waitFor(() => expect(inList).toHaveTextContent("x looks after it"));
     fireEvent.click(screen.getByRole("button", { name: "Give it back" }));
     await screen.findByText(/Nobody looks after it yet\./);
     fireEvent.click(screen.getByRole("button", { name: "More about this ticket" }));
@@ -505,7 +519,22 @@ describe("a ticket, for the staff", () => {
     await waitFor(() => expect(s.calls.closed).toEqual([true, false]));
     fireEvent.click(screen.getByRole("button", { name: "Delete it…" }));
     fireEvent.click(screen.getByRole("button", { name: "Delete the ticket" }));
-    await waitFor(() => expect(s.calls.deleted).toBe(1));
+    await waitFor(() => expect(where()).toMatch(/^\/console\/support /));
+    expect(s.calls.deleted).toBe(1);
+  });
+
+  it("opens the next one that waits once one is deleted, and not that one again", async () => {
+    const s = one({}, {}, [ticket("t9", "Mail does not arrive")]);
+    s.show(<ByAddress />);
+    fireEvent.click(await screen.findByRole("button", { name: "More about this ticket" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Delete it…" }));
+    const before = where();
+    fireEvent.click(screen.getByRole("button", { name: "Delete the ticket" }));
+    await waitFor(() => expect(where()).not.toBe(before));
+    await waitFor(() => expect(where()).toMatch(/^\/console\/support\/t9 /));
+    expect(screen.queryByText(/no such ticket/)).toBeNull();
+    expect(await screen.findByRole("link", { name: "Mail does not arrive" })).toBeVisible();
+    expect(screen.queryByRole("link", { name: "It is gone" })).toBeNull();
   });
 
   it("has no buttons for those who only read", async () => {
