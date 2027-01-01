@@ -32,7 +32,7 @@ Only root can look into this folder. An archive has everything of an account, pa
 
 Open **Moves** in the console. It lists the archives on each server. Choose **Look into it**. This changes nothing. Large archives take some minutes.
 
-Then you see a list of everything that is in the account, with one of four words:
+Then you see a list of everything that is in the account, with one of four words. Once the project is here, the list folds up at the end of the page.
 
 | Word | What it means |
 |---|---|
@@ -41,7 +41,7 @@ Then you see a list of everything that is in the account, with one of four words
 | **Stays behind** | It does not come along. The list says why, and what you can do instead |
 | **Decide** | You have to say something first. Another project has the domain already, for example, or the plan is too small |
 
-Choose the project's name, its customer, its plan, and the time zone of its jobs. The list follows what you choose. With **Leave it out**, a domain stays behind. Its files come along all the same.
+What you have to decide is on the lamp, at the top. Choose the project's name, its customer, its plan, and the time zone of its jobs. The list follows what you choose. With **Leave it out**, a domain stays behind. Its files come along all the same.
 
 **Keep the account's name if you can.** The names of databases and of their users begin with it, and they stand in the settings of the sites. With another name, `anna_shop` becomes `bakery_shop`, and Innkeeper writes that into the settings: into each file where it finds a database user with its password. Names that do not begin with the account's stay as they are in the files, as they could mean something else there. The list says of each what happens.
 

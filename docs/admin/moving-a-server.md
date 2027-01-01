@@ -18,7 +18,7 @@ For a single account, or if you only have a backup, [an archive](moving-here.md)
 
 ## 1. Connect the old server
 
-1. In the console, open **Moves**, and choose **Connect**. Enter the old server's name or address, and the port of SSH.
+1. In the console, open **Moves**, and choose **Connect an old server…**. Enter the old server's name or address, and the port of SSH.
 2. The console shows a line that begins with `restrict`. Sign in on the old server as root, and add this line at the end of `/root/.ssh/authorized_keys`.
 3. The console shows a **fingerprint**, and a command. Run the command on the old server. If it prints the same fingerprint, choose **It is the same: go on**. If not, somebody else answers in its place: do not go on.
 
@@ -28,31 +28,36 @@ Now Innkeeper asks for the accounts. With hundreds of them, that takes some minu
 
 ## 2. Say what the packages become
 
-**Packages become plans** lists each package that is in use. Choose one of your [plans](plans.md) for each, or let Innkeeper make them: such a plan has the package's space, sites, domains, mailboxes and databases. cPanel knows no limits for memory and processors, so a plan that is made here gets the usual ones. Change them under **Plans**.
+As long as a package has no plan, that is on the lamp of the old server's page. Choose one of your [plans](plans.md) for each, or let Innkeeper make them, with **Make a plan for …** or **Make … plans**: such a plan has the package's space, sites, domains, mailboxes and databases. cPanel knows no limits for memory and processors, so a plan that is made here gets the usual ones. Change them under **Products and plans**.
+
+Later, **Packages become plans → Show them…** lists all of them, at the end of the page.
 
 ## 3. Choose accounts, and bring them
+
+At the top of the page stands how many accounts are where on their way: **Still to come**, **On their way**, **Here, not compared**, **Ready to switch over** and **Live here**, and those that **Need you**. The same words above the list show only these. **Find an account** looks for a name, a domain or a package. Each account has one sentence that says where it is. Those that need you come first.
 
 The list says of each account what will make trouble:
 
 - **To decide**: a project here has the name or a domain already. Such an account waits for you before anything is made.
 - **Good to know**: it uses a version of PHP that is not here, for example, it is a reseller, or it is [suspended](#suspended-accounts).
 
-Choose accounts, and then **Bring … here**. They wait in a queue. Two at a time are packed, become projects, and get their databases, files and mail, all by themselves. You can close the page.
+**Bring all …** brings everybody who is still to come. Or choose some, and then **Bring … here**. They wait in a queue. Two at a time are packed, become projects, and get their databases, files and mail, all by themselves. You can close the page.
 
-**If something has to be decided about an account, it waits with *Waits for you*, and the next one goes on.** Open it with **Show it**, and decide as you would [with an archive](moving-here.md#2-look-into-it).
+**If something has to be decided about an account, it waits among those that *need you*, and the next one goes on.** Open it with **Look at it**. What you have to decide is on the lamp. Decide as you would [with an archive](moving-here.md#2-look-into-it).
 
-Under **How they come**, you set:
+Under **How they come**, at the end of the page, you set:
 
 | | |
 |---|---|
-| **Accounts at once** | 1 to 5, for bringing them and for switching them over. More of them make more work for the old server |
-| **Speed** | In megabytes a second, for all of them together. Without a number, it is as fast as it goes |
-| **Pause** | What is under way ends, and nothing new begins |
-| **Fetch what has changed each night** | Between 1 and 5 o'clock, for all projects from there that are not live yet |
+| **How many at once, and how fast** | 1 to 5 accounts, for bringing them and for switching them over. More of them make more work for the old server. The speed is in megabytes a second, for all of them together. Without a number, it is as fast as it goes |
+| **Whether anything begins** | With **Pause**, what is under way ends, and nothing new begins |
+| **Each night** | Between 1 and 5 o'clock, what has changed there is fetched for all projects from there that are not live yet |
 
 What Innkeeper runs on the old server has the lowest priority, so its sites go first.
 
 ## 4. Look at them
+
+**The page of an account shows its way in five steps**: looked at, chosen, here, compared, switched over. What needs you is on the lamp, and what becomes of it stands beside: its project, its customer, its plan, and what was left out.
 
 All projects are closed to visitors, and their jobs stopped. Each site has a link on its card that opens it for you alone. **What came of it** says what you should look at, as [with an archive](moving-here.md#4-read-what-came-of-it).
 
@@ -62,10 +67,10 @@ All projects are closed to visitors, and their jobs stopped. Each site has a lin
 |---|---|
 | **The same** | Pages say the same, and nothing is missing. Numbers in them may differ |
 | **Different** | Some text or a title is another one. News, prices and counters change all the time, so look for yourself. **Fetch what has changed** often settles it: they are compared again once it is here |
-| **Worse here** | A page shows an error, a message of PHP or much less text than there, or pictures, styles or scripts are missing. Mend that before visitors come. If it is as it should be, choose **It is all right** |
+| **Worse here** | A page shows an error, a message of PHP or much less text than there, or pictures, styles or scripts are missing. Mend that before visitors come. If it is as it should be, choose **It is good enough** |
 | **Not there either** | The old server does not show the page, so there is nothing to compare |
 
-Open a page in the list to see both sides next to each other. In the list of accounts, **Show: Worse here** finds what is left to do.
+Open a page in the list to see both sides next to each other. Those with something that is worse here are among those that *need you*.
 
 Nothing is changed for this. Innkeeper only reads, as a visitor does, and leaves out links that sign out, buy or delete something. What is behind a sign-in or a form, it does not see: try your customers' most important shops yourself.
 
@@ -103,7 +108,7 @@ On the page of an account, **Show what changes in its DNS** lists each record th
 
 ### Switch over
 
-On the page of an account, choose **Switch … over**. For many, choose them in the list of the old server, and then **Switch … accounts over**. Both ask when:
+On the page of an account, choose **Switch … over**. For many, choose them in the list of the old server, and then **Switch … over**. The button at the top of that page is for all that are *ready*: here, compared, and not worse. Each asks when:
 
 - **Now**. You see each step.
 - **At a time**, such as at night. You get an email about what became of it.
@@ -114,7 +119,7 @@ An account stays as it is if something is in the way, such as a site that is wor
 
 ### Suspended accounts
 
-They come as [suspended](suspending.md) projects, and you switch them over with the others. Their customers may pay one day, when the old server is long gone.
+They come as [suspended](suspending.md) projects. You find them among those that are *Here, not compared*, as there is nothing to compare, and not among those that are *ready*. Choose them in the list, and switch them over with the others. Their customers may pay one day, when the old server is long gone.
 
 - **They are not compared**: their sites are closed here, and on the old server too.
 - **After the switch**, their visitors read here that the site is not available. The old server does not lead them here, as cPanel shows its own page first. That does not matter as long as the account is suspended. If the DNS is somewhere else, it has to be changed before the project goes on. The letter waits until then.
@@ -149,7 +154,7 @@ If you would rather change the DNS yourself, choose **Go live** instead. The sit
 
 ## 7. Switch the old server off
 
-On the old server's page, **Who still needs this server** counts:
+On the old server's page, **Who still needs this server** stands below the accounts, and above them once nobody does. It counts:
 
 - accounts that are not live here,
 - domains whose site or mail still leads there, with a button that writes to the customers who have not been told yet,
@@ -157,7 +162,7 @@ On the old server's page, **Who still needs this server** counts:
 
 When it says **Nobody, as far as Innkeeper can see**, wait some days more. Then look for what is on it besides accounts, such as your own website, a WHMCS, backups, or a program of yours. Innkeeper does not know about these.
 
-Then choose **Forget this server**. The key is deleted, and projects stay as they are. Take the line out of `/root/.ssh/authorized_keys` on the old server, too.
+Then choose **More → Forget this server…**. The key is deleted, and projects stay as they are. Take the line out of `/root/.ssh/authorized_keys` on the old server, too.
 
 > **Do not forget it too early.** The old server goes on leading visitors here without us. But Innkeeper cannot go back to it any more, and no longer looks where the domains lead.
 
@@ -165,7 +170,7 @@ Keep the old server, or a backup of it, for some weeks after that.
 
 ### Tell us how it went
 
-Nobody of us has cPanel, so what we know of real servers, we know from hosts who tell us. Under **How it went, without names**, the page of the old server writes a short text for that: how many accounts came, which sites are the same, how long it took, and which sentences Innkeeper said, and how often. Wherever a sentence had a name in it, there is a gap.
+Nobody of us has cPanel, so what we know of real servers, we know from hosts who tell us. With **More → How it went, without names…**, the page of the old server writes a short text for that: how many accounts came, which sites are the same, how long it took, and which sentences Innkeeper said, and how often. Wherever a sentence had a name in it, there is a gap.
 
 It has no names, no domains, no addresses, and nothing that anybody wrote. **Innkeeper sends it nowhere.** Read it, take out what you do not want to tell, and send it to the person who asked you for it. Write the report before you forget the old server, as it goes with it.
 
