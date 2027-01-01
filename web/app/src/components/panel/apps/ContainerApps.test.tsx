@@ -293,6 +293,9 @@ describe("an app in containers", () => {
     const { calls, transport } = api([]);
     show(transport, "");
     expect(await screen.findByText("Nothing runs here besides the websites.")).toBeVisible();
+    // What the first app may need is entered before it is there.
+    expect(screen.getByRole("button", { name: "Change them" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Logins…" })).toBeVisible();
     await adding();
     fireEvent.change(await screen.findByRole("textbox", { name: "Compose file" }), {
       target: { value: "services: {web: {image: nginx}}" },
