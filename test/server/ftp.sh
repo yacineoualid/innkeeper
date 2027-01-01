@@ -64,6 +64,15 @@ world() { named python3 -I -W ignore "$here/ftpworld.py" "$root" "$server" "$@" 
 host() { python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1]))["host"])' "$settings/settings.json"; }
 certified() { openssl verify -CAfile "$root" -untrusted "$settings/cert.pem" "$settings/cert.pem" >/dev/null 2>&1; }
 scopes() { systemctl list-units --all --no-legend --plain 'innkeeper-ftp-*.scope' | awk '{print $1}'; }
+# left_over: what serves files as the project, and not to somebody who looks at them in the panel. That one is in a
+# scope of its own, and the agent ends it once nobody has used it for five minutes.
+left_over() {
+	local pid group
+	for pid in $(pgrep -u "$uid" -f sftp-server || true); do
+		group=$(cat "/proc/$pid/cgroup" 2>/dev/null) || continue
+		[[ $group == */innkeeper-files-* ]] || echo "$pid"
+	done
+}
 open_ports() { ss -Hltn | awk '{print $4}' | grep -oE '[0-9]+$' | sort -nu | grep -xE '21|990|300[0-9][0-9]' | paste -sd' ' || true; }
 # file PATH: a file of the project's, with what comes from the input
 file() {
@@ -233,7 +242,7 @@ ftp-ended)
 	done
 	expect "connections" "$(scopes)" ""
 	if [[ $(systemctl is-active ik-ftp-busy.service) == active ]]; then fail "the program uploads on"; else ok "the program that uploaded has ended"; fi
-	expect "sftp-servers of the project" "$(pgrep -u "$uid" -f sftp-server || true)" ""
+	expect "sftp-servers of the project" "$(left_over)" ""
 	film=$(find "$home" -name film.mp4 -size +1M)
 	if [[ -n $film ]]; then ok "what came of the film is here"; else fail "nothing of the film is here"; fi
 	[[ -z $film ]] || unlink "$film"
