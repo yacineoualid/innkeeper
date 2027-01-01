@@ -3323,7 +3323,7 @@ test("asks an AI what is wrong, which looks, and can do nothing else", async () 
   // Off again, and the key is forgotten.
   await disconnectAi();
   await expect(menu.getByRole("link", { name: "Ask" })).toHaveCount(0);
-  await expect(page.getByText("What the AI may cost, and see")).toHaveCount(0);
+  await expect(setting(page, "The model, and what it may cost")).toHaveCount(0);
   await chooseProvider("OpenAI-compatible endpoint (such as Ollama)");
   await expect(page.getByLabel("API key")).toBeVisible();
   await expect(page.getByText(/^A key is stored/)).toHaveCount(0);
@@ -3343,8 +3343,7 @@ test("has an AI help at the support desk, which a ticket cannot turn", async () 
   try {
     await connectAi(ai, key);
     // Nothing of customers goes out before both sentences are confirmed.
-    await page.getByRole("button", { name: "Change what the AI may do" }).click();
-    const uses = page.getByRole("form", { name: "AI for your customers" });
+    const uses = await changeSetting(page, "What it does for your customers");
     await uses.getByRole("switch", { name: "Draft answers to tickets" }).click();
     await uses.getByRole("switch", { name: "Read each new ticket" }).click();
     for (const box of await uses.getByRole("checkbox").all()) await box.check();
@@ -5556,12 +5555,9 @@ test("registers a domain with the hosting, hands over an old one, and takes one 
   const ai = new MadeUpProvider(["made-up-large"]);
   try {
     await connectAi(ai, "ik-test-key-0817");
-    await page.getByRole("button", { name: "Change what the AI may do" }).click();
-    await page.getByRole("switch", { name: /names for a domain in the shop/ }).click();
-    await page
-      .getByRole("form", { name: "AI for your customers" })
-      .getByRole("button", { name: "Save", exact: true })
-      .click();
+    const uses = await changeSetting(page, "What it does for your customers");
+    await uses.getByRole("switch", { name: /names for a domain in the shop/ }).click();
+    await uses.getByRole("button", { name: "Save", exact: true }).click();
     await confirmIfAsked(
       () => expect(page.getByText(/^It thinks of names/)).toBeVisible({ timeout: 2_000 }),
       30_000,
@@ -6494,7 +6490,7 @@ async function connectAi(ai: MadeUpProvider, key: string) {
   await page.getByLabel("API key").fill(key);
   await saveSetting(page);
   await changeSetting(page, "The model, and what it may cost");
-  const model = page.getByLabel("Model");
+  const model = page.getByLabel("Model", { exact: true });
   await expect(model.getByRole("option", { name: "made-up-large" })).toBeAttached();
   await model.selectOption("made-up-large");
   await confirmed(
