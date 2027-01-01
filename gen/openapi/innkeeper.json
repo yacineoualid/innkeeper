@@ -117,6 +117,13 @@
            "items": {
             "$ref": "#/components/schemas/Advice"
            }
+          },
+          "inOrder": {
+           "type": "array",
+           "description": "What was looked at and is as it should be, as sentences without a full stop, such as \"A firewall runs on web-1 and web-2\". What nobody could look at is in neither list.",
+           "items": {
+            "type": "string"
+           }
           }
          }
         }

@@ -112,8 +112,15 @@ func TestServerLoads(t *testing.T) {
 	h := newHarness(t)
 	busy, quiet := h.node("busy"), h.node("quiet")
 	h.node("new")
-	h.project("shop", busy)
-	h.project("journal", busy)
+	shop, gone := h.project("shop", busy), h.project("journal", busy)
+	for _, site := range []struct {
+		project uuid.UUID
+		name    string
+	}{{shop, "www"}, {shop, "blog"}, {shop, "old"}, {gone, "www"}} {
+		if _, err := h.st.Pool().Exec(bg, "INSERT INTO sites (account_id, name, kind, created_at, updated_at, removed_at) VALUES ($1, $2, 'static', now(), now(), CASE WHEN $2 = 'old' THEN now() END)", site.project, site.name); err != nil {
+			t.Fatal(err)
+		}
+	}
 	at := h.now.Truncate(time.Minute)
 	h.record(quiet, sample(at.Add(-49*time.Hour), 0.9))
 	h.record(busy, sample(at.Add(-30*time.Minute), 1), sample(at.Add(-3*time.Minute), 0.2), sample(at.Add(-2*time.Minute), 0.4))
@@ -125,7 +132,7 @@ func TestServerLoads(t *testing.T) {
 	if len(all) != 3 || all[0].GetNodeId() != busy.String() || all[2].GetNodeId() != quiet.String() {
 		t.Fatalf("the servers are %v", all)
 	}
-	if b := all[0]; b.GetProjects() != 2 || math.Abs(b.GetCpu()-0.3) > 0.001 || b.GetState().GetMemoryTotal() != 4<<30 || b.GetState().GetDisks()[0].GetUsedBytes() != 40 || !b.GetState().GetAt().AsTime().Equal(at.Add(-time.Minute)) {
+	if b := all[0]; b.GetProjects() != 2 || b.GetSites() != 3 || math.Abs(b.GetCpu()-0.3) > 0.001 || b.GetState().GetMemoryTotal() != 4<<30 || b.GetState().GetDisks()[0].GetUsedBytes() != 40 || !b.GetState().GetAt().AsTime().Equal(at.Add(-time.Minute)) {
 		t.Errorf("the busy one: %v", b)
 	}
 	for _, s := range all[1:] {

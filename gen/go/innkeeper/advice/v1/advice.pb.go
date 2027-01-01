@@ -322,7 +322,10 @@ func (*ListAdviceRequest) Descriptor() ([]byte, []int) {
 type ListAdviceResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The most pressing first; those that were put away last.
-	Advice        []*Advice `protobuf:"bytes,1,rep,name=advice,proto3" json:"advice,omitempty"`
+	Advice []*Advice `protobuf:"bytes,1,rep,name=advice,proto3" json:"advice,omitempty"`
+	// What was looked at and is as it should be, as sentences without a full stop, such as "A firewall runs
+	// on web-1 and web-2". What nobody could look at is in neither list.
+	InOrder       []string `protobuf:"bytes,2,rep,name=in_order,json=inOrder,proto3" json:"in_order,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -360,6 +363,13 @@ func (*ListAdviceResponse) Descriptor() ([]byte, []int) {
 func (x *ListAdviceResponse) GetAdvice() []*Advice {
 	if x != nil {
 		return x.Advice
+	}
+	return nil
+}
+
+func (x *ListAdviceResponse) GetInOrder() []string {
+	if x != nil {
+		return x.InOrder
 	}
 	return nil
 }
@@ -830,9 +840,10 @@ const file_innkeeper_advice_v1_advice_proto_rawDesc = "" +
 	"\x06reason\x18\x02 \x01(\tR\x06reason\x12*\n" +
 	"\x02at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\x120\n" +
 	"\x05until\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x05until\"\x13\n" +
-	"\x11ListAdviceRequest\"I\n" +
+	"\x11ListAdviceRequest\"d\n" +
 	"\x12ListAdviceResponse\x123\n" +
-	"\x06advice\x18\x01 \x03(\v2\x1b.innkeeper.advice.v1.AdviceR\x06advice\"D\n" +
+	"\x06advice\x18\x01 \x03(\v2\x1b.innkeeper.advice.v1.AdviceR\x06advice\x12\x19\n" +
+	"\bin_order\x18\x02 \x03(\tR\ainOrder\"D\n" +
 	"\x14PutAdviceAwayRequest\x12\x14\n" +
 	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\x02id\x12\x16\n" +
 	"\x06reason\x18\x02 \x01(\tR\x06reason\"\x17\n" +

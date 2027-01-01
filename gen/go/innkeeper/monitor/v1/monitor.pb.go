@@ -948,7 +948,9 @@ type ServerLoad struct {
 	// The share of all processors' time in the last ten minutes that were measured, from 0 to 1.
 	Cpu float64 `protobuf:"fixed64,3,opt,name=cpu,proto3" json:"cpu,omitempty"`
 	// What it last said of its memory and disks. Unset if it has said nothing in the last two days.
-	State         *ServerState `protobuf:"bytes,4,opt,name=state,proto3" json:"state,omitempty"`
+	State *ServerState `protobuf:"bytes,4,opt,name=state,proto3" json:"state,omitempty"`
+	// The sites of its projects.
+	Sites         uint32 `protobuf:"varint,5,opt,name=sites,proto3" json:"sites,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1009,6 +1011,13 @@ func (x *ServerLoad) GetState() *ServerState {
 		return x.State
 	}
 	return nil
+}
+
+func (x *ServerLoad) GetSites() uint32 {
+	if x != nil {
+		return x.Sites
+	}
+	return 0
 }
 
 type GetProjectMetricsRequest struct {
@@ -2712,13 +2721,14 @@ const file_innkeeper_monitor_v1_monitor_proto_rawDesc = "" +
 	"\arunning\x18\x02 \x01(\bR\arunning\"\x18\n" +
 	"\x16ListServerLoadsRequest\"U\n" +
 	"\x17ListServerLoadsResponse\x12:\n" +
-	"\aservers\x18\x01 \x03(\v2 .innkeeper.monitor.v1.ServerLoadR\aservers\"\x8c\x01\n" +
+	"\aservers\x18\x01 \x03(\v2 .innkeeper.monitor.v1.ServerLoadR\aservers\"\xa2\x01\n" +
 	"\n" +
 	"ServerLoad\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x1a\n" +
 	"\bprojects\x18\x02 \x01(\rR\bprojects\x12\x10\n" +
 	"\x03cpu\x18\x03 \x01(\x01R\x03cpu\x127\n" +
-	"\x05state\x18\x04 \x01(\v2!.innkeeper.monitor.v1.ServerStateR\x05state\"v\n" +
+	"\x05state\x18\x04 \x01(\v2!.innkeeper.monitor.v1.ServerStateR\x05state\x12\x14\n" +
+	"\x05sites\x18\x05 \x01(\rR\x05sites\"v\n" +
 	"\x18GetProjectMetricsRequest\x12#\n" +
 	"\n" +
 	"account_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\taccountId\x125\n" +

@@ -39,40 +39,56 @@ const (
 	textsAtOnce = 16
 	// maxDetails is how many single things an entry names.
 	maxDetails = 20
+	// maxNamed is how many servers are named where something is in order.
+	maxNamed = 4
 )
 
+// seen is what came of looking: what is not right, and what is, as sentences. What nobody could look at is in
+// neither.
+type seen struct {
+	advice  []*advicev1.Advice
+	inOrder []string
+}
+
+func (s *seen) fine(what string) { s.inOrder = append(s.inOrder, what) }
+
+func (s *seen) add(more seen) {
+	s.advice, s.inOrder = append(s.advice, more.advice...), append(s.inOrder, more.inOrder...)
+}
+
 // workOut returns all advice, or that of one project.
-func (s *Service) workOut(ctx context.Context, project *uuid.UUID) ([]*advicev1.Advice, error) {
+func (s *Service) workOut(ctx context.Context, project *uuid.UUID) (seen, error) {
 	q := s.store.Queries()
-	var out []*advicev1.Advice
+	var out seen
 	if project == nil {
-		for _, look := range []func(context.Context, *db.Queries) ([]*advicev1.Advice, error){s.innkeeper, s.servers} {
-			list, err := look(ctx, q)
+		for _, look := range []func(context.Context, *db.Queries) (seen, error){s.innkeeper, s.servers} {
+			more, err := look(ctx, q)
 			if err != nil {
-				return nil, err
+				return seen{}, err
 			}
-			out = append(out, list...)
+			out.add(more)
 		}
 	}
-	list, err := s.projects(ctx, q, project)
-	return append(out, list...), err
+	more, err := s.projects(ctx, q, project)
+	out.add(more)
+	return out, err
 }
 
 // innkeeper is about Innkeeper itself.
-func (s *Service) innkeeper(ctx context.Context, q *db.Queries) ([]*advicev1.Advice, error) {
-	var out []*advicev1.Advice
+func (s *Service) innkeeper(ctx context.Context, q *db.Queries) (seen, error) {
+	var out seen
 	version, mends, err := s.cfg.Update(ctx)
 	if err != nil {
-		return nil, err
+		return seen{}, err
 	}
 	switch {
 	case mends:
-		out = append(out, &advicev1.Advice{
+		out.advice = append(out.advice, &advicev1.Advice{
 			Id: "innkeeper-update", Grade: now, Title: "Innkeeper " + version + " closes a hole in the version that runs",
 			Why: "How to use it can be read from the change itself, by everybody.", What: "Install the update. The sites run on meanwhile.", Link: "/console/updates",
 		})
 	case version != "":
-		out = append(out, &advicev1.Advice{
+		out.advice = append(out.advice, &advicev1.Advice{
 			Id: "innkeeper-update", Grade: better, Title: "Innkeeper " + version + " is there",
 			Why: "Updates that close a hole are for the newest version, and easier from the one before.", What: "Install the update. The sites run on meanwhile.", Link: "/console/updates",
 		})
@@ -80,53 +96,59 @@ func (s *Service) innkeeper(ctx context.Context, q *db.Queries) ([]*advicev1.Adv
 
 	place, err := s.cfg.Backups(ctx, q)
 	if err != nil {
-		return nil, err
+		return seen{}, err
 	}
 	const settings = "/console/settings"
 	switch {
 	case !place.There:
-		out = append(out, &advicev1.Advice{
+		out.advice = append(out.advice, &advicev1.Advice{
 			Id: "backups-none", Grade: now, Title: "Nothing is backed up",
 			Why: "If the disk breaks, or somebody deletes the wrong thing, it is gone for good.", What: "Choose a place for backups in the settings. A bucket at another provider is best.", Link: settings,
 		})
 	case place.SameDisk:
-		out = append(out, &advicev1.Advice{
+		out.advice = append(out.advice, &advicev1.Advice{
 			Id: "backups-here", Grade: soon, Title: "Backups are on the same disk as the projects",
 			Why: "They help if somebody deletes the wrong thing. If the disk breaks, or somebody breaks into the server, they are gone with it.", What: "Choose a bucket at another provider in the settings.", Link: settings,
 		})
 	case place.OnServer:
-		out = append(out, &advicev1.Advice{
+		out.advice = append(out.advice, &advicev1.Advice{
 			Id: "backups-here", Grade: better, Title: "Backups are in a folder of the server",
 			Why:  "If that is a disk elsewhere, all is well. If it is in the same machine, whoever breaks into the server can delete them, and a fire takes both.",
 			What: "Choose a bucket at another provider in the settings, or put this entry away if the folder is on another machine.", Link: settings,
 		})
+	default:
+		out.fine("Backups go to another place than the projects")
 	}
 	if place.There {
 		key, err := q.GetRecoveryKey(ctx)
 		if err != nil && !store.IsNotFound(err) {
-			return nil, err
+			return seen{}, err
 		}
 		if err == nil && key.KitAt == nil {
-			out = append(out, &advicev1.Advice{
+			out.advice = append(out.advice, &advicev1.Advice{
 				Id: "recovery-kit", Grade: soon, Title: "Nobody has the recovery kit",
 				Why: "The backups are encrypted. Without the kit, nobody can read them once this server is lost.", What: "Download the kit in the settings, and keep it somewhere that is not this server.", Link: settings,
 			})
+		} else if err == nil {
+			out.fine("Somebody has the recovery kit")
 		}
 	}
 
 	emails, err := s.cfg.Emails(ctx, q)
 	if err != nil {
-		return nil, err
+		return seen{}, err
 	}
 	if !emails {
-		out = append(out, &advicev1.Advice{
+		out.advice = append(out.advice, &advicev1.Advice{
 			Id: "emails-none", Grade: soon, Title: "Alerts reach nobody",
 			Why: "Innkeeper sees when a disk fills up, a site is down or a backup fails, and has no way to write to you.", What: "Enter a relay for emails in the settings.", Link: settings,
 		})
+	} else {
+		out.fine("Innkeeper can write to you")
 	}
 	failing, err := q.BrandsWhoseEmailsFail(ctx)
 	if err != nil {
-		return nil, err
+		return seen{}, err
 	}
 	if len(failing) > 0 {
 		a := &advicev1.Advice{
@@ -136,22 +158,24 @@ func (s *Service) innkeeper(ctx context.Context, q *db.Queries) ([]*advicev1.Adv
 		for _, b := range failing {
 			a.Details = append(a.Details, b.Name+": "+b.Problem)
 		}
-		out = append(out, short(a))
+		out.advice = append(out.advice, short(a))
 	}
 	watchdog, err := s.cfg.Watchdog(ctx, q)
 	if err != nil {
-		return nil, err
+		return seen{}, err
 	}
 	if watchdog == "" {
-		out = append(out, &advicev1.Advice{
+		out.advice = append(out.advice, &advicev1.Advice{
 			Id: "watchdog-none", Grade: better, Title: "Nobody hears when the whole server is down",
 			Why: "A server that is off cannot write an email.", What: "Take a free service that expects a call every few minutes, and enter its address in the settings.", Link: settings,
 		})
+	} else {
+		out.fine("Somebody hears when the whole server is down")
 	}
 
 	staff, err := q.StaffWithOnePasskey(ctx)
 	if err != nil {
-		return nil, err
+		return seen{}, err
 	}
 	if len(staff) > 0 {
 		a := &advicev1.Advice{
@@ -161,21 +185,23 @@ func (s *Service) innkeeper(ctx context.Context, q *db.Queries) ([]*advicev1.Adv
 		for _, u := range staff {
 			a.Details = append(a.Details, u.Name+" ("+u.Email+")")
 		}
-		out = append(out, short(a))
+		out.advice = append(out.advice, short(a))
+	} else {
+		out.fine("Nobody of the staff depends on a single passkey")
 	}
 	return out, nil
 }
 
 // servers is about each server.
-func (s *Service) servers(ctx context.Context, q *db.Queries) ([]*advicev1.Advice, error) {
+func (s *Service) servers(ctx context.Context, q *db.Queries) (seen, error) {
 	nodes, err := q.ListNodes(ctx, false)
 	if err != nil {
-		return nil, err
+		return seen{}, err
 	}
 	firewalls, quotas := map[uuid.UUID]*agentv1.FirewallReport{}, map[uuid.UUID]*agentv1.QuotasReport{}
 	rows, err := q.ListLiveNodeObjects(ctx, firewall.Kind)
 	if err != nil {
-		return nil, err
+		return seen{}, err
 	}
 	for _, r := range rows {
 		f := &agentv1.FirewallReport{}
@@ -184,7 +210,7 @@ func (s *Service) servers(ctx context.Context, q *db.Queries) ([]*advicev1.Advic
 		}
 	}
 	if rows, err = q.ListLiveNodeObjects(ctx, quota.Kind); err != nil {
-		return nil, err
+		return seen{}, err
 	}
 	for _, r := range rows {
 		f := &agentv1.QuotasReport{}
@@ -194,14 +220,15 @@ func (s *Service) servers(ctx context.Context, q *db.Queries) ([]*advicev1.Advic
 	}
 	projects, err := q.AdviceProjects(ctx, db.AdviceProjectsParams{})
 	if err != nil {
-		return nil, err
+		return seen{}, err
 	}
 	shared := map[uuid.UUID]bool{}
 	for _, p := range projects {
 		shared[p.NodeID] = shared[p.NodeID] || p.CustomerID != nil
 	}
 
-	var out []*advicev1.Advice
+	var out seen
+	var fine onServers
 	for _, n := range nodes {
 		id, link := n.ID.String(), "/console/servers/"+n.ID.String()
 		add := func(a *advicev1.Advice) {
@@ -209,7 +236,7 @@ func (s *Service) servers(ctx context.Context, q *db.Queries) ([]*advicev1.Advic
 			if a.GetLink() == "" {
 				a.Link = link
 			}
-			out = append(out, a)
+			out.advice = append(out.advice, a)
 		}
 		if f := firewalls[n.ID]; f != nil {
 			if f.GetSshPasswords() {
@@ -218,15 +245,23 @@ func (s *Service) servers(ctx context.Context, q *db.Queries) ([]*advicev1.Advic
 					Why:  "Programs all over the internet guess passwords all day. One that is right opens the whole server.",
 					What: "Sign in with a key, and see that it works. Then write \"PasswordAuthentication no\" and \"KbdInteractiveAuthentication no\" into a file such as /etc/ssh/sshd_config.d/10-keys.conf, and restart ssh.",
 				})
+			} else {
+				fine.say("SSH lets nobody in with a password", n.Name)
 			}
-			if !f.GetOn() && f.GetOther() == "" {
+			if f.GetOn() || f.GetOther() != "" {
+				fine.say("A firewall runs", n.Name)
+			} else {
 				add(&advicev1.Advice{
 					Id: "firewall-off", Grade: soon, Title: "No firewall runs on the server",
 					Why: "Each program that listens can be reached by everybody, also one that somebody started for a moment.", What: "Turn the firewall on, on the server's page. If your provider has one in front of the server, put this entry away.",
 				})
 			}
 		}
-		if f := quotas[n.ID]; f != nil && shared[n.ID] && !f.GetOn() && f.GetImpossible() == "" {
+		switch f := quotas[n.ID]; {
+		case f == nil || !shared[n.ID]:
+		case f.GetOn():
+			fine.say("Customers are held to their disk space", n.Name)
+		case f.GetImpossible() == "":
 			add(&advicev1.Advice{
 				Id: "quotas-off", Grade: soon, Title: "Nothing holds customers to their disk space",
 				Why: "One project that writes without end fills the disk, and then nothing works for anybody.", What: "Turn the disk limits on, on the server's page. The server restarts once for it.",
@@ -244,6 +279,7 @@ func (s *Service) servers(ctx context.Context, q *db.Queries) ([]*advicev1.Advic
 		if facts.GetOsId() != "ubuntu" {
 			command = "dnf upgrade"
 		}
+		server := n.Name
 		switch n := u.GetWaitingSecurity(); {
 		case n > 0 && !u.GetByThemselves():
 			add(&advicev1.Advice{
@@ -256,40 +292,84 @@ func (s *Service) servers(ctx context.Context, q *db.Queries) ([]*advicev1.Advic
 				Id: "system-updates", Grade: better, Title: "The system does not install updates by itself that close a hole",
 				Why: "None waits now. The next one waits until somebody thinks of it.", What: "Have the system install them each night: the guide says how.",
 			})
+		default:
+			fine.say("The system closes its holes by itself", server)
 		}
 		if u.GetRestartWaits() {
 			add(&advicev1.Advice{
 				Id: "restart", Grade: soon, Title: "The server waits for a restart",
 				Why: "Updates are installed that only take effect then, such as those of the kernel. Until then the old one runs, with its holes.", What: "Restart the server at a quiet hour. The sites are away for a minute or two.",
 			})
+		} else {
+			fine.say("Nothing waits for a restart", n.Name)
 		}
 	}
+	out.inOrder = fine.sentences(len(nodes))
 	return out, nil
 }
 
+// onServers is what is in order, with the servers where it is, in the order in which it was said first.
+type onServers struct {
+	what  []string
+	where map[string][]string
+}
+
+func (o *onServers) say(what, server string) {
+	if o.where == nil {
+		o.where = map[string][]string{}
+	}
+	if o.where[what] == nil {
+		o.what = append(o.what, what)
+	}
+	o.where[what] = append(o.where[what], server)
+}
+
+// sentences names the servers, unless there is but one.
+func (o *onServers) sentences(servers int) []string {
+	out := make([]string, 0, len(o.what))
+	for _, w := range o.what {
+		switch on := o.where[w]; {
+		case servers == 1:
+			out = append(out, w)
+		case len(on) == servers:
+			out = append(out, w+" on all servers")
+		case len(on) == 1:
+			out = append(out, w+" on "+on[0])
+		case len(on) <= maxNamed:
+			out = append(out, w+" on "+strings.Join(on[:len(on)-1], ", ")+" and "+on[len(on)-1])
+		default:
+			out = append(out, fmt.Sprintf("%s on %d of %d servers", w, len(on), servers))
+		}
+	}
+	return out
+}
+
 // projects is about each project, or one.
-func (s *Service) projects(ctx context.Context, q *db.Queries, only *uuid.UUID) ([]*advicev1.Advice, error) {
+func (s *Service) projects(ctx context.Context, q *db.Queries, only *uuid.UUID) (seen, error) {
 	rows, err := q.AdviceProjects(ctx, db.AdviceProjectsParams{AccountID: only})
 	if err != nil {
-		return nil, err
+		return seen{}, err
 	}
 	names := map[uuid.UUID]string{}
-	var out []*advicev1.Advice
+	var out seen
+	// How many projects somebody looked into, and how much of it was found wanting.
+	looked, wordPress, files, old, noNight := 0, 0, 0, 0, 0
 	add := func(project uuid.UUID, section string, a *advicev1.Advice) {
 		a.ProjectId, a.ProjectName, a.Link = project.String(), names[project], "/panel/projects/"+project.String()+section
-		out = append(out, short(a))
+		out.advice = append(out.advice, short(a))
 	}
 	place, err := s.cfg.Backups(ctx, q)
 	if err != nil {
-		return nil, err
+		return seen{}, err
 	}
 	accepted, err := q.ListAllAcceptedFiles(ctx)
 	if err != nil {
-		return nil, err
+		return seen{}, err
 	}
 	for _, p := range rows {
 		names[p.ID] = p.Name
 		if place.There && !p.NightlyBackups {
+			noNight++
 			add(p.ID, "/backups", &advicev1.Advice{
 				Id: "nightly-off:" + p.ID.String(), Grade: soon, Title: "The project has no nightly backup",
 				Why: "What somebody deletes or breaks can only be put back from the last backup that somebody thought of.", What: "Turn nightly backups on.",
@@ -299,32 +379,60 @@ func (s *Service) projects(ctx context.Context, q *db.Queries, only *uuid.UUID) 
 		if len(p.Report) == 0 || proto.Unmarshal(p.Report, r) != nil {
 			continue
 		}
+		looked++
 		for _, a := range fileAdvice(p.ID, r, accepted) {
+			files++
 			add(p.ID, a.GetLink(), a)
+		}
+		for _, i := range r.GetItems() {
+			if i.GetKind() == agentv1.PublishedKind_PUBLISHED_KIND_WORDPRESS {
+				wordPress++
+			}
 		}
 		for _, a := range wordPressAdvice(p.ID, r) {
+			old++
 			add(p.ID, a.GetLink(), a)
 		}
+	}
+	if place.There && len(rows) > 0 && noNight == 0 {
+		out.fine("Every project has a nightly backup")
+	}
+	if looked > 0 && files == 0 {
+		out.fine("No files look wrong in " + count(uint32(looked), "project")) //nolint:gosec // a count
+	}
+	if wordPress > 0 && old == 0 {
+		out.fine("WordPress and its plugins are up to date")
 	}
 
 	sites, err := q.AdvicePHPSites(ctx, only)
 	if err != nil {
-		return nil, err
+		return seen{}, err
 	}
+	ends := 0
 	for _, t := range sites {
 		if a := phpAdvice(t, s.cfg.Now()); a != nil {
+			ends++
 			add(t.AccountID, "/sites/"+t.Name+"/runs", a)
 		}
 	}
 
+	if len(sites) > 0 && ends == 0 {
+		out.fine("Every site runs on a PHP whose holes are closed")
+	}
+
 	domains, err := q.AdviceMailDomains(ctx, only)
 	if err != nil {
-		return nil, err
+		return seen{}, err
 	}
 	texts := s.lookUp(ctx, domains)
+	says := 0
 	for _, d := range domains {
 		t, ok := texts["_dmarc."+d.Name]
-		if !ok || slices.ContainsFunc(t, func(v string) bool { return strings.HasPrefix(strings.ToLower(strings.TrimSpace(v)), "v=dmarc1") }) {
+		if !ok {
+			continue
+		}
+		if slices.ContainsFunc(t, func(v string) bool { return strings.HasPrefix(strings.ToLower(strings.TrimSpace(v)), "v=dmarc1") }) {
+			says++
 			continue
 		}
 		add(d.AccountID, "/email", &advicev1.Advice{
@@ -332,6 +440,9 @@ func (s *Service) projects(ctx context.Context, q *db.Queries, only *uuid.UUID) 
 			Why:  "Without a DMARC record, others can hardly tell who writes in the domain's name. Large providers trust its real mail less, and may refuse it.",
 			What: "Add the record that the domain's page under Email shows.",
 		})
+	}
+	if len(domains) > 0 && says == len(domains) {
+		out.fine("Every domain with mail says what to do with fakes")
 	}
 	return out, nil
 }

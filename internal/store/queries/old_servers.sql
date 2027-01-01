@@ -66,6 +66,13 @@ SELECT id FROM plans WHERE lower(name) = lower(@name);
 SELECT m.old_server_id, (CASE WHEN m.state = 'looked' AND m.by_itself THEN 'looking' ELSE m.state END)::text AS state, count(*) AS n
 FROM moves m WHERE m.old_server_id IS NOT NULL AND m.state <> 'given_up' GROUP BY 1, 2;
 
+-- name: CountOldServerStands :many
+-- Everything that says where an account stands, with how many accounts have the same.
+SELECT m.old_server_id, m.state, m.by_itself, m.again, COALESCE(c.state, '')::text AS comparison, COALESCE(c.word, '')::text AS word, (c.accepted_at IS NOT NULL)::boolean AS accepted,
+    COALESCE(w.job, '')::text AS job, COALESCE(w.state, '')::text AS switch, count(*) AS n
+FROM moves m LEFT JOIN move_comparisons c ON c.move_id = m.id LEFT JOIN switches w ON w.move_id = m.id
+WHERE m.old_server_id IS NOT NULL AND m.state <> 'given_up' GROUP BY 1, 2, 3, 4, 5, 6, 7, 8, 9;
+
 -- name: OldServerMoves :many
 -- What became of the accounts of an old server, without what archives hold.
 SELECT m.id, m.node_id, m.arrival, m.state, m.problem, m.at, m.bytes_read, m.bytes, m.account_name, m.domain, m.account_id, m.old_user, m.again, m.fetched_at, m.by_itself,

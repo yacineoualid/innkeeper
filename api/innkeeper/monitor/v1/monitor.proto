@@ -233,6 +233,8 @@ message ServerLoad {
   double cpu = 3;
   // What it last said of its memory and disks. Unset if it has said nothing in the last two days.
   ServerState state = 4;
+  // The sites of its projects.
+  uint32 sites = 5;
 }
 
 message GetProjectMetricsRequest {

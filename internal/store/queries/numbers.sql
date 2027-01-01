@@ -110,7 +110,9 @@ SELECT DISTINCT ON (s.node_id) sqlc.embed(s),
 FROM server_samples s WHERE s.minutes = 1 AND s.at >= @since ORDER BY s.node_id, s.at DESC;
 
 -- name: ProjectsOfServers :many
-SELECT n.id, n.name, (SELECT count(*) FROM hosting_accounts a WHERE a.node_id = n.id AND a.removed_at IS NULL)::integer AS projects FROM nodes n ORDER BY n.name, n.id;
+SELECT n.id, n.name, (SELECT count(*) FROM hosting_accounts a WHERE a.node_id = n.id AND a.removed_at IS NULL)::integer AS projects,
+    (SELECT count(*) FROM sites s JOIN hosting_accounts a ON a.id = s.account_id WHERE a.node_id = n.id AND a.removed_at IS NULL AND s.removed_at IS NULL)::integer AS sites
+FROM nodes n ORDER BY n.name, n.id;
 
 -- name: ProjectPoints :many
 SELECT date_bin(make_interval(secs => @step), at, 'epoch')::timestamptz AS step_at,

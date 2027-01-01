@@ -176,6 +176,58 @@ func (q *Queries) CountOldServerMoves(ctx context.Context) ([]CountOldServerMove
 	return items, nil
 }
 
+const countOldServerStands = `-- name: CountOldServerStands :many
+SELECT m.old_server_id, m.state, m.by_itself, m.again, COALESCE(c.state, '')::text AS comparison, COALESCE(c.word, '')::text AS word, (c.accepted_at IS NOT NULL)::boolean AS accepted,
+    COALESCE(w.job, '')::text AS job, COALESCE(w.state, '')::text AS switch, count(*) AS n
+FROM moves m LEFT JOIN move_comparisons c ON c.move_id = m.id LEFT JOIN switches w ON w.move_id = m.id
+WHERE m.old_server_id IS NOT NULL AND m.state <> 'given_up' GROUP BY 1, 2, 3, 4, 5, 6, 7, 8, 9
+`
+
+type CountOldServerStandsRow struct {
+	OldServerID *uuid.UUID
+	State       string
+	ByItself    bool
+	Again       bool
+	Comparison  string
+	Word        string
+	Accepted    bool
+	Job         string
+	Switch      string
+	N           int64
+}
+
+// Everything that says where an account stands, with how many accounts have the same.
+func (q *Queries) CountOldServerStands(ctx context.Context) ([]CountOldServerStandsRow, error) {
+	rows, err := q.db.Query(ctx, countOldServerStands)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CountOldServerStandsRow{}
+	for rows.Next() {
+		var i CountOldServerStandsRow
+		if err := rows.Scan(
+			&i.OldServerID,
+			&i.State,
+			&i.ByItself,
+			&i.Again,
+			&i.Comparison,
+			&i.Word,
+			&i.Accepted,
+			&i.Job,
+			&i.Switch,
+			&i.N,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const deleteOldServer = `-- name: DeleteOldServer :execrows
 DELETE FROM old_servers WHERE id = $1
 `

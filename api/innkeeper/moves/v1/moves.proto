@@ -164,6 +164,26 @@ message Move {
   bool brought = 24;
   // It was given up, and the project is being emptied.
   bool giving_up = 25;
+  // Where it stands for whoever moves many of them; not set for one that was given up.
+  MoveStand stand = 26;
+}
+
+// MoveStand says of an account what is to be done for it, or that nothing is: its state, how it compares with the
+// account that it came from, and how far its switch is, in one word.
+enum MoveStand {
+  MOVE_STAND_UNSPECIFIED = 0;
+  // Somebody has to answer something, or to look: it asks, broke off, looks worse here than over there, or its switch
+  // did not work.
+  MOVE_STAND_NEEDS_SOMEBODY = 1;
+  // It waits for its turn, or comes here.
+  MOVE_STAND_COMING = 2;
+  // All of it is here, and nobody has compared it yet.
+  MOVE_STAND_HERE = 3;
+  // It is here, and looks as it does over there, or somebody said that it is good enough.
+  MOVE_STAND_READY = 4;
+  // It is being switched over or back, or waits for the time that somebody chose.
+  MOVE_STAND_SWITCHING = 5;
+  MOVE_STAND_LIVE = 6;
 }
 
 message LookIntoArchiveRequest {
