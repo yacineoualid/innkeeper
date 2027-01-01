@@ -123,7 +123,7 @@ func (s *Service) odd(ctx context.Context, o db.Order, payment pay.Payment, why 
 			return err
 		}
 		return s.cfg.Billing.Tell(ctx, tx, q, o.SellerID, "A payment that does not fit the order "+o.Number,
-			fmt.Sprintf("Stripe says that the payment %s for the order %s was paid, but %s. So the order is not accepted, and nothing is in the books. Look at the payment at Stripe, and give the money back there, or write to whoever ordered: %s/console/sales/shop\n", payment.ID, o.Number, why, s.cfg.PublicURL))
+			fmt.Sprintf("Stripe says that the payment %s for the order %s was paid, but %s. So the order is not accepted, and nothing is in the books. Look at the payment at Stripe, and give the money back there, or write to whoever ordered: %s/console/sales/orders\n", payment.ID, o.Number, why, s.cfg.PublicURL))
 	})
 }
 

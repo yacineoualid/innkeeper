@@ -83,7 +83,7 @@ func TestOrderWaits(t *testing.T) {
 	token := h.somebody("Mallory", riskyCard, nil)
 	h.state(token, orderReview)
 	h.nothingMade(token)
-	if len(h.told) != 1 || !strings.Contains(h.told[0], "waits for you") || !strings.Contains(h.lastTold, "Stripe takes this payment for more dangerous") || !strings.Contains(h.lastTold, "/console/sales/shop") {
+	if len(h.told) != 1 || !strings.Contains(h.told[0], "waits for you") || !strings.Contains(h.lastTold, "Stripe takes this payment for more dangerous") || !strings.Contains(h.lastTold, "/console/sales/orders") {
 		t.Errorf("the staff hear %q: %s", h.told, h.lastTold)
 	}
 	sent := h.post()
