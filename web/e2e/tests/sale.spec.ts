@@ -1410,14 +1410,18 @@ async function addBrand() {
   await card.getByRole("button", { name: `Change… Emails of ${blue.name}` }).click();
   const emails = page.getByRole("form", { name: `Emails of ${blue.name}` });
   await emails.getByLabel("Its emails are from").fill(blue.sender);
+  // The window stays open for the test. The card is behind it, and no role is found there meanwhile.
   await confirmed(
     page,
     () => emails.getByRole("button", { name: "Save" }).click(),
-    card.getByText(`Its emails come from ${blue.sender}, through your relay.`),
+    emails.getByText("Saved. Send a test to see whether it arrives."),
   );
   await emails.getByRole("button", { name: "Send a test" }).click();
   await expect(emails.getByText("The relay took an email to ada@example.com.")).toBeVisible();
   await emails.getByRole("button", { name: "Close" }).click();
+  await expect(
+    card.getByText(`Its emails come from ${blue.sender}, through your relay.`),
+  ).toBeVisible();
 
   await card.getByRole("button", { name: `Change… Name servers of ${blue.name}` }).click();
   const servers = page.getByRole("form", { name: `Name servers of ${blue.name}` });

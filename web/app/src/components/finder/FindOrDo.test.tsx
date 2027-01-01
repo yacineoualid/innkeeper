@@ -285,6 +285,19 @@ describe("Find or do", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("does not open what was found for other words", async () => {
+    find.mockImplementation((words: string) => (words === "orders" ? { found: [orders] } : {}));
+    show(anna, { projectId: "p1" });
+    await type("orders");
+    await screen.findByRole("option", { name: /^orders@/ });
+    // It is there until something else is found. Whoever types on and presses Enter does not mean it.
+    const field = screen.getByRole("combobox");
+    fireEvent.change(field, { target: { value: "site winter" } });
+    expect(screen.getByRole("option", { name: /^orders@/ })).toBeVisible();
+    fireEvent.keyDown(field, { key: "Enter" });
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent(/"fill":"winter"/));
+  });
+
   it("offers to ask whoever finds nothing", async () => {
     show(anna, { projectId: "p1" });
     await type("gift cards");

@@ -634,6 +634,9 @@ test("goes through the setup, and turns on the lights", async () => {
   }
   await expect(title).toHaveText("The lights are on");
   await expectAccessible(page, "the setup is done");
+  // That page stands alone. The menu is on the next one.
+  await page.getByRole("link", { name: "Go to the overview" }).click();
+  await expect(page).toHaveURL(/\/console$/);
 });
 
 test("signs out, then signs in with the passkey", async () => {
