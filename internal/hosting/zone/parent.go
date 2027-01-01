@@ -40,11 +40,16 @@ type Lookup struct {
 
 // Public reports whether the whole internet reaches an address.
 func Public(a netip.Addr) bool {
-	return a.IsGlobalUnicast() && !a.IsPrivate() && !shared.Contains(a)
+	return a.IsGlobalUnicast() && !a.IsPrivate() && !shared.Contains(a) && !siteLocal.Contains(a)
 }
 
-// shared is for the networks of providers, behind their translation of addresses.
-var shared = netip.MustParsePrefix("100.64.0.0/10")
+var (
+	// shared is for the networks of providers, behind their translation of addresses.
+	shared = netip.MustParsePrefix("100.64.0.0/10")
+	// siteLocal is what private addresses of IPv6 were before fc00::/7 (RFC 3879). Virtual machines still get them, and
+	// netip does not count them as private.
+	siteLocal = netip.MustParsePrefix("fec0::/10")
+)
 
 const (
 	// lookupTimeout bounds one question to one server, and udpTimeout how long it
