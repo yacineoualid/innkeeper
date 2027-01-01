@@ -57,7 +57,7 @@ describe("SignInForm", () => {
     const onSignedIn = vi.fn();
     renderWithApi(<SignInForm onSignedIn={onSignedIn} />, server({ finish }));
 
-    fireEvent.click(await screen.findByRole("button", { name: "Sign in with a passkey" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Sign in with your passkey" }));
 
     await waitFor(() => expect(onSignedIn).toHaveBeenCalledOnce());
     const options = credentials.get.mock.calls[0]?.[0]
@@ -73,7 +73,7 @@ describe("SignInForm", () => {
     const onSignedIn = vi.fn();
     renderWithApi(<SignInForm onSignedIn={onSignedIn} />, server({}));
 
-    fireEvent.click(await screen.findByRole("button", { name: "Sign in with a passkey" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Sign in with your passkey" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/cancelled or timed out/);
     expect(onSignedIn).not.toHaveBeenCalled();
@@ -86,7 +86,7 @@ describe("SignInForm", () => {
     };
     renderWithApi(<SignInForm onSignedIn={vi.fn()} />, server({ finish }));
 
-    fireEvent.click(await screen.findByRole("button", { name: "Sign in with a passkey" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Sign in with your passkey" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("This passkey was not accepted.");
   });
@@ -95,13 +95,13 @@ describe("SignInForm", () => {
     fakePasskeys();
     renderWithApi(<SignInForm onSignedIn={vi.fn()} />, server({ needsFirstAdmin: true }));
     expect(await screen.findByText(/no administrator yet/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "setup" })).toHaveAttribute("href", "/setup");
+    expect(screen.getByRole("link", { name: "How to get one" })).toHaveAttribute("href", "/setup");
   });
 
   it("warns when the browser cannot use passkeys", async () => {
     fakePasskeys(false);
     renderWithApi(<SignInForm onSignedIn={vi.fn()} />, server({}));
     expect(await screen.findByText(/cannot use passkeys/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Sign in with a passkey" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Sign in with your passkey" })).toBeDisabled();
   });
 });

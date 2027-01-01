@@ -10,6 +10,7 @@ import { dayOf } from "../lib/billing.ts";
 import { type CancelLanguage, cancelWords } from "../lib/cancelWords.ts";
 import { errorMessage } from "../lib/errors.ts";
 import { saveText } from "../lib/saveFile.ts";
+import { formCard } from "./front/Doorway.tsx";
 
 type Problems = Partial<Record<"name" | "contract" | "email" | "reason" | "day", string>>;
 
@@ -76,71 +77,77 @@ export function CancelForm({ language }: { language: CancelLanguage }) {
 
   if (done) {
     return (
-      <div className="flex flex-col gap-4">
+      <div className={formCard}>
         <Notice tone="success" title={w.done}>
           {done.emailed ? w.doneEmailed(values.email.trim()) : w.doneNotEmailed}
         </Notice>
-        <pre className="overflow-x-auto rounded-md border border-line p-3 text-sm whitespace-pre-wrap">
+        <pre className="overflow-x-auto rounded-lg border border-line p-3 text-sm whitespace-pre-wrap">
           {done.text}
         </pre>
         <div>
-          <Button onClick={() => saveText(w.fileName, done.text)}>{w.save}</Button>
+          <Button size="md" onClick={() => saveText(w.fileName, done.text)}>
+            {w.save}
+          </Button>
         </div>
       </div>
     );
   }
   return (
     <form onSubmit={cancel} noValidate aria-label={w.title} className="flex flex-col gap-5">
-      <ChoiceGroup
-        legend={w.kind}
-        name="kind"
-        value={kind}
-        onChange={setKind}
-        choices={[
-          { value: "ordinary", label: w.ordinary, hint: w.ordinaryHint },
-          { value: "extraordinary", label: w.extraordinary, hint: w.extraordinaryHint },
-        ]}
-      />
-      {kind === "extraordinary" && (
-        <TextArea label={w.reason} rows={3} error={problems.reason} {...field("reason")} />
-      )}
-      <Field label={w.name} autoComplete="name" error={problems.name} {...field("name")} />
-      <Field label={w.identity} hint={w.identityHint} {...field("identity")} />
-      <Field
-        label={w.contract}
-        hint={w.contractHint}
-        error={problems.contract}
-        {...field("contract")}
-      />
-      <ChoiceGroup
-        legend={w.when}
-        name="when"
-        value={when}
-        onChange={setWhen}
-        choices={[
-          { value: "soon", label: w.soon },
-          { value: "day", label: w.onDay },
-        ]}
-      />
-      {when === "day" && <Field label={w.day} type="date" error={problems.day} {...field("day")} />}
-      <Field
-        label={w.email}
-        hint={w.emailHint}
-        type="email"
-        autoComplete="email"
-        error={problems.email}
-        {...field("email")}
-      />
+      <div className={formCard}>
+        <Field label={w.name} autoComplete="name" error={problems.name} {...field("name")} />
+        <Field label={w.identity} hint={w.identityHint} {...field("identity")} />
+        <Field
+          label={w.email}
+          hint={w.emailHint}
+          type="email"
+          autoComplete="email"
+          error={problems.email}
+          {...field("email")}
+        />
+        <Field
+          label={w.contract}
+          hint={w.contractHint}
+          error={problems.contract}
+          {...field("contract")}
+        />
+        <ChoiceGroup
+          legend={w.when}
+          name="when"
+          layout="grid"
+          value={when}
+          onChange={setWhen}
+          choices={[
+            { value: "soon", label: w.soon },
+            { value: "day", label: w.onDay },
+          ]}
+        />
+        {when === "day" && (
+          <Field label={w.day} type="date" error={problems.day} {...field("day")} />
+        )}
+        <ChoiceGroup
+          legend={w.kind}
+          name="kind"
+          layout="grid"
+          value={kind}
+          onChange={setKind}
+          choices={[
+            { value: "ordinary", label: w.ordinary, hint: w.ordinaryHint },
+            { value: "extraordinary", label: w.extraordinary, hint: w.extraordinaryHint },
+          ]}
+        />
+        {kind === "extraordinary" && (
+          <TextArea label={w.reason} rows={3} error={problems.reason} {...field("reason")} />
+        )}
+      </div>
       {error && (
         <Notice tone="danger" title={w.failed}>
           {error}
         </Notice>
       )}
-      <div>
-        <Button type="submit" variant="primary" busy={busy}>
-          {w.button}
-        </Button>
-      </div>
+      <Button type="submit" variant="primary" size="lg" busy={busy} className="min-h-14 w-full">
+        {w.button}
+      </Button>
     </form>
   );
 }

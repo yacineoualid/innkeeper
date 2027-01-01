@@ -1,16 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { start } from "../src/lib/start.tsx";
+import { wearIt } from "./face.ts";
 import { showTransport } from "./transport.ts";
 import { visitor } from "./visitor.ts";
 import "./styles.css";
+import "./nordlicht.css";
 
 // Who has come is read before the pages read their address.
-visitor();
-// The shop and the page for paying are no part of the panel.
-if (/^\/(store|pay)(\/|$)/.test(location.pathname)) {
-  const { startForStrangers } = await import("./strangers.tsx");
-  startForStrangers(showTransport());
+const who = visitor();
+const alone = /^\/(store|pay)(\/|$)/.test(location.pathname);
+if (who === "mara" || alone) wearIt();
+// The shop and the page for paying are no part of the panel. Nothing here waits for what it loads: that
+// shares parts with this file, and would wait for it in turn.
+if (alone) {
+  void import("./strangers.tsx").then((m) => m.startForStrangers(showTransport()));
 } else {
-  start(showTransport());
+  void import("../src/lib/start.tsx").then((m) => m.start(showTransport()));
 }

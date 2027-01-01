@@ -3,59 +3,146 @@
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
 import { type GetInvitationResponse, InvitationKind, InvitationService } from "@innkeeper/api";
-import { Field, Notice, PrimaryButton } from "@innkeeper/ui";
-import { type FormEvent, useState } from "react";
-import { type AccountWords, accountLanguage, accountWords } from "../lib/accountWords.ts";
+import { Button, Field, Notice } from "@innkeeper/ui";
+import { Check, KeyRound, X } from "lucide-react";
+import { type FormEvent, type ReactNode, useState } from "react";
+import { accountWords } from "../lib/accountWords.ts";
 import { errorMessage } from "../lib/errors.ts";
+import type { FrontLanguage } from "../lib/frontWords.ts";
 import { useCurrentUser } from "../lib/session.ts";
+import { maysOf, wayInWords } from "../lib/wayInWords.ts";
 import { createPasskey, passkeysSupported } from "../lib/webauthn.ts";
+import { useFoot } from "./AuthLayout.tsx";
 import { ConfirmAddress } from "./ConfirmAddress.tsx";
+import { Doorway, formCard, WhatIsAPasskey } from "./front/Doorway.tsx";
 import { SignInForm } from "./SignInForm.tsx";
 
 /**
  * Accepts the invitation that token belongs to, with a new account or the
- * one that already has the invited address, then calls onJoined.
+ * one that already has the invited address, then calls onJoined. It says first who asks
+ * somebody in, to what, and what they can do there (ADR-0086).
  */
-export function InviteAccept({ token, onJoined }: { token: string; onJoined: () => void }) {
+export function InviteAccept({
+  token,
+  language = "en",
+  onJoined,
+}: {
+  token: string;
+  language?: FrontLanguage;
+  onJoined: () => void;
+}) {
+  const w = wayInWords[language];
+  const a = accountWords[language];
+  const { host } = useFoot(language);
   const invitation = useQuery(
     InvitationService.method.getInvitation,
     { token },
     { enabled: token !== "" },
   );
 
-  if (!token) {
-    return <p>This page needs the link from your invitation. Open the link you were sent.</p>;
-  }
-  if (invitation.isPending) return <p className="text-fg-muted">Checking the invitation…</p>;
+  if (!token) return <Doorway title={w.asked} intro={w.noLink} />;
+  if (invitation.isPending) return <Doorway title={w.moment} />;
   if (invitation.error) {
     return (
-      <Notice tone="danger">
-        {errorMessage(invitation.error)} Ask whoever invited you for a new one. If you ordered
-        something, write to your host.
-      </Notice>
+      <Doorway title={w.asked}>
+        <Notice tone="danger">
+          {errorMessage(invitation.error)} {w.badLink}
+        </Notice>
+      </Doorway>
     );
   }
   const inv = invitation.data;
-  const language = accountLanguage(inv.order?.language);
-  if (inv.confirms) return <ConfirmAddress token={token} email={inv.email} language={language} />;
+  if (inv.confirms) {
+    return (
+      <Doorway title={a.confirmTitle}>
+        <ConfirmAddress token={token} email={inv.email} language={language} />
+      </Doorway>
+    );
+  }
+  const order = inv.order;
   return (
-    <div className="flex flex-col gap-5">
-      {inv.order ? (
-        <p>{accountWords[language].forOrder(inv.email, inv.order.number)}</p>
+    <Doorway
+      title={order ? a.title(order.host) : inv.inviterName ? w.asks(inv.inviterName) : w.asked}
+      intro={order ? a.intro : <InvitedTo invitation={inv} host={host} language={language} />}
+    >
+      {order ? (
+        <p className="text-center">{a.forOrder(inv.email, order.number)}</p>
       ) : (
-        <p>
-          {inv.inviterName || "Someone"} invited <strong>{inv.email}</strong> to{" "}
-          <InvitedTo invitation={inv} /> as <strong>{inv.roleName}</strong>.
-        </p>
+        <Mays invitation={inv} language={language} />
       )}
-      <WithAccount token={token} invitation={inv} onJoined={onJoined} />
-    </div>
+      <WithAccount token={token} invitation={inv} language={language} onJoined={onJoined} />
+      <WhatIsAPasskey language={language} />
+    </Doorway>
+  );
+}
+
+/** To what it is, in a sentence. */
+function InvitedTo({
+  invitation: inv,
+  host,
+  language,
+}: {
+  invitation: GetInvitationResponse;
+  host: string;
+  language: FrontLanguage;
+}) {
+  const w = wayInWords[language];
+  const [before, name, after] =
+    inv.kind === InvitationKind.PROJECT
+      ? w.toProject(inv.projectName, inv.organizationName, host)
+      : inv.kind === InvitationKind.CUSTOMER
+        ? w.toCustomer(inv.organizationName, host)
+        : w.toStaff(inv.roleName, host);
+  return (
+    <p>
+      {before}
+      <strong className="font-semibold text-fg">{name}</strong>
+      {after}
+    </p>
+  );
+}
+
+/** What they can do there, and what not: that is for knowing before they say yes. */
+function Mays({
+  invitation: inv,
+  language,
+}: {
+  invitation: GetInvitationResponse;
+  language: FrontLanguage;
+}) {
+  const w = wayInWords[language];
+  const staff = inv.kind !== InvitationKind.PROJECT && inv.kind !== InvitationKind.CUSTOMER;
+  const { can, cannot } = maysOf(inv.permissions, staff, inv.kind === InvitationKind.PROJECT);
+  if (can.length === 0) return null;
+  const line = (id: string, icon: ReactNode, before: string, text: string) => (
+    <li key={id} className="flex min-h-12 items-center gap-3.5 py-2">
+      {icon}
+      <span>
+        <span className="sr-only">{before}</span>
+        {text}
+      </span>
+    </li>
+  );
+  const mark = { "aria-hidden": true, size: 17, strokeWidth: 2.4 } as const;
+  return (
+    <ul
+      aria-label={w.may}
+      className="divide-y divide-line rounded-2xl border border-line bg-surface px-5 py-1 sm:px-6"
+    >
+      {can.map((m) =>
+        line(m, <Check {...mark} className="shrink-0 text-success-fg" />, w.yes, w.mays[m]),
+      )}
+      {cannot.map((m) =>
+        line(m, <X {...mark} className="shrink-0 text-fg-muted" />, w.no, w.mays[m]),
+      )}
+    </ul>
   );
 }
 
 interface Invited {
   token: string;
   invitation: GetInvitationResponse;
+  language: FrontLanguage;
   onJoined: () => void;
 }
 
@@ -63,69 +150,28 @@ interface Invited {
  * Asks who is signed in, and goes on with the account that they have or a new one. What is below
  * must not ask again: as long as nobody is signed in, that would begin all of this anew.
  */
-function WithAccount({ token, invitation: inv, onJoined }: Invited) {
+function WithAccount(p: Invited) {
   const me = useCurrentUser();
-  if (me.isPending) return <p className="text-fg-muted">Checking your session…</p>;
+  const inv = p.invitation;
+  if (me.isPending) {
+    return <p className="text-center text-fg-muted">{wayInWords[p.language].moment}</p>;
+  }
   const signedInAs = me.data?.user?.email;
   // Whoever is signed in with the address goes on with that account, even if nobody has shown yet
   // that the address is theirs.
   const matches = signedInAs?.toLowerCase() === inv.email.toLowerCase();
   if (inv.accountExists || matches) {
-    return (
-      <ExistingAccount
-        token={token}
-        invitation={inv}
-        signedInAs={signedInAs}
-        matches={matches}
-        onJoined={onJoined}
-      />
-    );
+    return <ExistingAccount {...p} signedInAs={signedInAs} matches={matches} />;
   }
-  return (
-    <NewAccount
-      token={token}
-      ordered={inv.order && accountWords[accountLanguage(inv.order.language)]}
-      called={inv.order?.name}
-      onJoined={onJoined}
-    />
-  );
+  return <NewAccount {...p} />;
 }
 
-function InvitedTo({ invitation: inv }: { invitation: GetInvitationResponse }) {
-  switch (inv.kind) {
-    case InvitationKind.CUSTOMER:
-      return (
-        <>
-          the projects of <strong>{inv.organizationName}</strong>
-        </>
-      );
-    case InvitationKind.PROJECT:
-      return (
-        <>
-          the project <strong>{inv.projectName}</strong>
-          {inv.organizationName && ` of ${inv.organizationName}`}
-        </>
-      );
-    default:
-      return "join the staff";
-  }
-}
-
-function NewAccount({
-  token,
-  ordered: w,
-  called = "",
-  onJoined,
-}: {
-  token: string;
-  /** The words for whoever ordered in the shop. */
-  ordered?: AccountWords;
-  /** The name that they entered there. */
-  called?: string;
-  onJoined: () => void;
-}) {
+function NewAccount({ token, invitation: inv, language, onJoined }: Invited) {
+  const w = wayInWords[language];
+  const a = accountWords[language];
   const transport = useTransport();
-  const [name, setName] = useState(called);
+  // Whoever ordered has entered their name there.
+  const [name, setName] = useState(inv.order?.name ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const supported = passkeysSupported();
@@ -148,15 +194,11 @@ function NewAccount({
   }
 
   return (
-    <form onSubmit={join} className="flex flex-col gap-4">
-      {!supported && (
-        <Notice tone="warning">
-          {w?.unsupported ??
-            "This browser cannot create passkeys here. Use a current browser, and open the link at the panel's own address over HTTPS."}
-        </Notice>
-      )}
+    <form onSubmit={join} className="flex flex-col gap-5">
+      {!supported && <Notice tone="warning">{inv.order ? a.unsupported : w.unsupported}</Notice>}
       <Field
-        label={w?.name ?? "Your name"}
+        label={w.name}
+        hint={inv.order ? undefined : w.nameHint(inv.inviterName, inv.email)}
         autoComplete="name"
         required
         maxLength={100}
@@ -164,28 +206,34 @@ function NewAccount({
         onChange={(e) => setName(e.target.value)}
       />
       {error && <Notice tone="danger">{error}</Notice>}
-      <PrimaryButton busy={busy} disabled={!supported}>
-        {w?.create ?? "Create passkey and join"}
-      </PrimaryButton>
-      <p className={w ? "text-sm text-fg-muted" : "text-xs text-fg-muted"}>
-        {w?.passkey ??
-          "Your browser or phone will ask you to create a passkey. You will use it to sign in; there is no password."}
-      </p>
+      <Button
+        type="submit"
+        variant="primary"
+        size="lg"
+        busy={busy}
+        disabled={!supported}
+        className="min-h-14 w-full gap-3"
+      >
+        {!busy && <KeyRound aria-hidden size={18} />}
+        {w.comeIn}
+      </Button>
     </form>
   );
 }
 
 function ExistingAccount({
   token,
-  invitation,
+  invitation: inv,
+  language,
   signedInAs,
   matches,
   onJoined,
 }: Invited & { signedInAs?: string; matches: boolean }) {
+  const w = wayInWords[language];
+  const a = accountWords[language];
   const transport = useTransport();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const w = invitation.order && accountWords[accountLanguage(invitation.order.language)];
 
   async function accept() {
     setBusy(true);
@@ -200,27 +248,30 @@ function ExistingAccount({
     }
   }
 
-  if (matches) {
-    return (
-      <div className="flex flex-col gap-4">
-        {error && <Notice tone="danger">{error}</Notice>}
-        <PrimaryButton type="button" busy={busy} onClick={() => void accept()}>
-          {w?.accept ?? "Accept the invitation"}
-        </PrimaryButton>
-      </div>
-    );
-  }
+  const says = inv.order ? a : undefined;
   return (
-    <div className="flex flex-col gap-4">
-      <p className="text-sm">
-        {signedInAs
-          ? (w?.otherAccount(signedInAs, invitation.email) ??
-            `You are signed in as ${signedInAs}. Sign in with the passkey of ${invitation.email} to accept.`)
-          : (w?.exists(invitation.email) ??
-            `You already have an account. Sign in with its passkey to accept.`)}
-      </p>
+    <div className="flex flex-col gap-5">
+      {!matches && (
+        <p className={formCard}>
+          {signedInAs
+            ? (says?.otherAccount ?? w.otherAccount)(signedInAs, inv.email)
+            : (says?.exists(inv.email) ?? w.exists)}
+        </p>
+      )}
       {error && <Notice tone="danger">{error}</Notice>}
-      <SignInForm label={w?.signIn} lost={w?.lost} onSignedIn={() => void accept()} />
+      {matches ? (
+        <Button
+          variant="primary"
+          size="lg"
+          busy={busy}
+          onClick={() => void accept()}
+          className="min-h-14 w-full"
+        >
+          {says?.accept ?? w.accept}
+        </Button>
+      ) : (
+        <SignInForm language={language} onSignedIn={() => void accept()} />
+      )}
     </div>
   );
 }

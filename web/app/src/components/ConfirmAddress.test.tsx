@@ -72,7 +72,7 @@ describe("ConfirmAddress", () => {
     renderWithApi(<ConfirmAddress token="t" language="de" />, s.transport);
     expect(await screen.findByText(/^Melden Sie sich zuerst/)).toBeVisible();
     expect(screen.queryByRole("button", { name: "Ja, das ist meine" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Mit einem Passkey anmelden" }));
+    fireEvent.click(screen.getByRole("button", { name: "Mit Ihrem Passkey anmelden" }));
     expect(await screen.findByText(/^Danke. anna@example.com/)).toBeVisible();
     expect(s.calls).toEqual(["confirm as anna"]);
   });
@@ -83,7 +83,7 @@ describe("ConfirmAddress", () => {
     renderWithApi(<ConfirmAddress token="t" language="en" />, s.transport);
     fireEvent.click(await screen.findByRole("button", { name: "Yes, it is mine" }));
     expect(await screen.findByText(/for another account/)).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "Sign in with a passkey" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sign in with your passkey" }));
     expect(await screen.findByText(/^Thank you. anna@example.com is/)).toBeVisible();
     expect(s.calls).toEqual(["confirm as bert", "confirm as anna"]);
   });

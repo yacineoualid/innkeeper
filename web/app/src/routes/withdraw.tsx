@@ -8,6 +8,7 @@ import { AuthLayout } from "../components/AuthLayout.tsx";
 import { WithdrawForm } from "../components/WithdrawForm.tsx";
 import { cancelLanguage } from "../lib/cancelWords.ts";
 import { errorMessage } from "../lib/errors.ts";
+import { languageIn } from "../lib/frontLanguage.ts";
 import { withdrawWords } from "../lib/withdrawWords.ts";
 
 interface Search {
@@ -18,7 +19,7 @@ interface Search {
 
 export const Route = createFileRoute("/withdraw")({
   validateSearch: (search: Record<string, unknown>): Search => ({
-    ...(search.language === "en" || search.language === "de" ? { language: search.language } : {}),
+    ...languageIn(search),
     ...(typeof search.order === "string" && /^[\w-]{1,20}$/.test(search.order)
       ? { order: search.order }
       : {}),
@@ -29,43 +30,30 @@ export const Route = createFileRoute("/withdraw")({
 /** Withdraws from contracts without signing in (ADR-0051). */
 function WithdrawPage() {
   const { language: chosen, order } = Route.useSearch();
+  const navigate = Route.useNavigate();
   const { data, error } = useQuery(WithdrawalService.method.readWithdrawalPage);
   const language = cancelLanguage(chosen, data?.language);
   const w = withdrawWords[language];
   return (
-    <div lang={language}>
-      <AuthLayout title={w.title} intro={data?.offered ? w.intro(data.host) : undefined} plain>
-        <div className="flex flex-col gap-6">
-          {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
-          {!error && !data && <p className="text-fg-muted">{w.loading}</p>}
-          {data && !data.offered && <Notice tone="info">{w.none}</Notice>}
-          {data?.offered && <WithdrawForm language={language} contract={order} />}
-          {data?.offered && (
-            <p className="text-sm text-fg-muted">
-              {w.late}{" "}
-              <Link to="/cancel" search={{ language }} className="underline underline-offset-4">
-                {w.cancel}
-              </Link>
-            </p>
-          )}
-          <p className="flex gap-4 text-sm">
-            {(["de", "en"] as const).map((l) => (
-              <Link
-                key={l}
-                to="/withdraw"
-                search={{ language: l, order }}
-                lang={l}
-                aria-current={l === language ? "true" : undefined}
-                className={
-                  l === language ? "font-medium" : "text-fg-muted underline underline-offset-4"
-                }
-              >
-                {l === "de" ? "Deutsch" : "English"}
-              </Link>
-            ))}
-          </p>
-        </div>
-      </AuthLayout>
-    </div>
+    <AuthLayout
+      title={w.title}
+      intro={data?.offered ? w.intro(data.host) : undefined}
+      language={language}
+      onLanguage={(l) => void navigate({ search: { language: l, order }, replace: true })}
+      wide
+    >
+      {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
+      {!error && !data && <p className="text-fg-muted">{w.loading}</p>}
+      {data && !data.offered && <Notice tone="info">{w.none}</Notice>}
+      {data?.offered && <WithdrawForm language={language} contract={order} />}
+      {data?.offered && (
+        <p className="text-center text-sm text-fg-muted">
+          {w.late}{" "}
+          <Link to="/cancel" search={{ language }} className="underline underline-offset-4">
+            {w.cancel}
+          </Link>
+        </p>
+      )}
+    </AuthLayout>
   );
 }

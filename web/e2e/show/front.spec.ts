@@ -85,3 +85,50 @@ test("a bill is paid by its link, with the ways that the law wants at its foot",
     await expect(foot.getByRole("link", { name })).toBeVisible();
   }
 });
+
+test("whoever has lost their passkeys gets a link, in their language", async ({ page }) => {
+  await visit(page, "/sign-in", "mara");
+  await expect(page.getByRole("heading", { name: "Good to see you" })).toBeVisible();
+  await page.getByText("What is a passkey?").click();
+  await expect(page.getByText(/there is no password to forget/)).toBeVisible();
+  await expectAccessible(page, "signing in, with what a passkey is");
+  await button(page, "Deutsch").click();
+  await page.getByRole("link", { name: "Ich habe meine Passkeys verloren" }).click();
+  await expect(page.getByRole("heading", { name: "Passkeys verloren?" })).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("lang", "de");
+  await page.getByLabel("E-Mail-Adresse").fill("anna@annas-tulips.example");
+  await button(page, "Link zusenden").click();
+  await expect(page.getByRole("heading", { name: "Sehen Sie in Ihre E-Mails" })).toBeVisible();
+  await expect(page.getByRole("status")).toContainText("anna@annas-tulips.example");
+  await expectAccessible(page, "a link is on its way");
+  // The link itself keeps what is behind its #, whatever the language.
+  await visit(page, "/recover#token=lost", "mara");
+  await button(page, "Deutsch").click();
+  await expect(page.getByRole("heading", { name: "Neuen Passkey erstellen" })).toBeVisible();
+  await expect(page).toHaveURL(/language=de#token=lost$/);
+});
+
+test("an invitation says what somebody can do there, before they say yes", async ({ page }) => {
+  await visit(page, "/invite#token=project", "mara");
+  await expect(page.getByRole("heading", { name: "Anna Berger asks you in" })).toBeVisible();
+  const can = page.getByRole("list", { name: "What you can do there" });
+  await expect(can.getByRole("listitem")).toHaveCount(3);
+  await expect(can).toContainText("You cannot: See and pay the bills");
+  // One button has to do with passkeys: that is how the browser tests find it.
+  await expect(page.getByRole("button", { name: /passkey/ })).toHaveCount(1);
+  await expect(page.getByText("mara@lindqvist.example")).toHaveCount(1);
+});
+
+test("a contract is ended with what the law asks for, and nothing else", async ({ page }) => {
+  await visit(page, "/sign-in", "mara");
+  await page
+    .getByRole("contentinfo")
+    .getByRole("link", { name: "Cancel a contract", exact: true })
+    .click();
+  const form = page.getByRole("form", { name: "Cancel contracts here" });
+  await form.getByRole("button", { name: "Cancel now" }).click();
+  await expect(form.getByText("Say which contract you mean.")).toBeVisible();
+  await form.getByText("Extraordinary").click();
+  await expect(form.getByLabel("Reason")).toBeVisible();
+  await expectAccessible(page, "ending a contract for a good cause");
+});

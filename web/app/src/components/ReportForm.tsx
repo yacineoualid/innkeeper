@@ -19,6 +19,7 @@ import {
   reportWords,
 } from "../lib/reportWords.ts";
 import { saveText } from "../lib/saveFile.ts";
+import { formCard } from "./front/Doorway.tsx";
 
 type Problems = Partial<ReportWords["missing"]>;
 
@@ -124,7 +125,7 @@ export function ReportForm({
 
   if (done) {
     return (
-      <div className="flex flex-col gap-4">
+      <div className={formCard}>
         <Notice tone="success" title={w.done(done.number)}>
           {done.emailed ? w.doneEmailed(values.email.trim()) : w.doneNotEmailed}
         </Notice>
@@ -151,109 +152,109 @@ export function ReportForm({
   }
   return (
     <form onSubmit={send} noValidate aria-label={w.title} className="flex flex-col gap-5">
-      <div className="flex flex-col gap-1">
-        <ChoiceGroup
-          legend={w.kind}
-          name="kind"
-          value={kind}
-          onChange={setKind}
-          choices={reportKinds.map((k) => ({ value: k, ...w.kinds[k] }))}
-        />
-        {problems.kind && (
-          <p role="alert" className="text-sm text-danger-fg">
-            {problems.kind}
-          </p>
+      <div className={formCard}>
+        <div className="flex flex-col gap-1">
+          <ChoiceGroup
+            legend={w.kind}
+            name="kind"
+            value={kind}
+            onChange={setKind}
+            choices={reportKinds.map((k) => ({ value: k, ...w.kinds[k] }))}
+          />
+          {problems.kind && (
+            <p role="alert" className="text-sm text-danger-fg">
+              {problems.kind}
+            </p>
+          )}
+        </div>
+        {kind === ReportKind.CHILD_ABUSE && (
+          <Notice tone="warning">
+            {w.abuse} {w.abuseHotline}:{" "}
+            <a
+              href="https://www.inhope.org/EN#hotlineReferral"
+              rel="noreferrer"
+              className="underline underline-offset-4"
+            >
+              inhope.org
+            </a>
+          </Notice>
         )}
+        <TextArea
+          label={w.where}
+          hint={w.whereHint}
+          rows={3}
+          error={problems.where}
+          spellCheck={false}
+          {...field("addresses")}
+        />
+        <TextArea
+          label={w.why}
+          hint={w.whyHint}
+          rows={5}
+          maxLength={5000}
+          error={problems.why}
+          {...field("why")}
+        />
+        {claims && (
+          <>
+            <Field label={w.work} hint={w.workHint} error={problems.work} {...field("work")} />
+            <TextArea
+              label={w.postal}
+              rows={2}
+              autoComplete="street-address"
+              error={problems.postal}
+              {...field("postal")}
+            />
+            <Field
+              label={w.phone}
+              type="tel"
+              autoComplete="tel"
+              error={problems.phone}
+              {...field("phone")}
+            />
+          </>
+        )}
+        <Field label={w.name} hint={w.nameHint} autoComplete="name" {...field("name")} />
+        <Field
+          label={w.email}
+          hint={w.emailHint}
+          type="email"
+          autoComplete="email"
+          error={problems.email}
+          {...field("email")}
+        />
+        {claims && (
+          <>
+            <Checkbox
+              label={w.notAllowed}
+              checked={notAllowed}
+              error={problems.notAllowed}
+              onChange={(e) => setNotAllowed(e.target.checked)}
+            />
+            <Checkbox
+              label={w.mayAct}
+              checked={mayAct}
+              error={problems.mayAct}
+              onChange={(e) => setMayAct(e.target.checked)}
+            />
+            <Field label={w.signature} error={problems.signature} {...field("signature")} />
+          </>
+        )}
+        <Checkbox
+          label={w.believes}
+          checked={believes}
+          error={problems.believes}
+          onChange={(e) => setBelieves(e.target.checked)}
+        />
       </div>
-      {kind === ReportKind.CHILD_ABUSE && (
-        <Notice tone="warning">
-          {w.abuse} {w.abuseHotline}:{" "}
-          <a
-            href="https://www.inhope.org/EN#hotlineReferral"
-            rel="noreferrer"
-            className="underline underline-offset-4"
-          >
-            inhope.org
-          </a>
-        </Notice>
-      )}
-      <TextArea
-        label={w.where}
-        hint={w.whereHint}
-        rows={3}
-        error={problems.where}
-        spellCheck={false}
-        {...field("addresses")}
-      />
-      <TextArea
-        label={w.why}
-        hint={w.whyHint}
-        rows={5}
-        maxLength={5000}
-        error={problems.why}
-        {...field("why")}
-      />
-      {claims && (
-        <>
-          <Field label={w.work} hint={w.workHint} error={problems.work} {...field("work")} />
-          <TextArea
-            label={w.postal}
-            rows={2}
-            autoComplete="street-address"
-            error={problems.postal}
-            {...field("postal")}
-          />
-          <Field
-            label={w.phone}
-            type="tel"
-            autoComplete="tel"
-            error={problems.phone}
-            {...field("phone")}
-          />
-        </>
-      )}
-      <Field label={w.name} hint={w.nameHint} autoComplete="name" {...field("name")} />
-      <Field
-        label={w.email}
-        hint={w.emailHint}
-        type="email"
-        autoComplete="email"
-        error={problems.email}
-        {...field("email")}
-      />
-      {claims && (
-        <>
-          <Checkbox
-            label={w.notAllowed}
-            checked={notAllowed}
-            error={problems.notAllowed}
-            onChange={(e) => setNotAllowed(e.target.checked)}
-          />
-          <Checkbox
-            label={w.mayAct}
-            checked={mayAct}
-            error={problems.mayAct}
-            onChange={(e) => setMayAct(e.target.checked)}
-          />
-          <Field label={w.signature} error={problems.signature} {...field("signature")} />
-        </>
-      )}
-      <Checkbox
-        label={w.believes}
-        checked={believes}
-        error={problems.believes}
-        onChange={(e) => setBelieves(e.target.checked)}
-      />
       {error && (
         <Notice tone="danger" title={w.failed}>
           {error}
         </Notice>
       )}
-      <div>
-        <Button type="submit" variant="primary" busy={busy}>
-          {w.button}
-        </Button>
-      </div>
+      <Button type="submit" variant="primary" size="lg" busy={busy} className="min-h-14 w-full">
+        {w.button}
+      </Button>
     </form>
   );
 }
@@ -280,7 +281,7 @@ export function ReportContactList({
     </a>
   );
   return (
-    <section aria-label={w.reach} className="flex flex-col gap-2 border-line border-t pt-5 text-sm">
+    <section aria-label={w.reach} className="flex flex-col gap-2 border-t border-line pt-5 text-sm">
       <h2 className="font-medium">{w.reach}</h2>
       <dl className="flex flex-col gap-2">
         {c.customersEmail && (

@@ -1,19 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { Door } from "@innkeeper/ui";
-import type { ReactNode } from "react";
 import logoColor from "../assets/innkeeper-horizontal-color.svg";
 import logoOnDark from "../assets/innkeeper-horizontal-on-dark.svg";
 import symbolColor from "../assets/innkeeper-symbol-color.svg";
 import symbolOnDark from "../assets/innkeeper-symbol-on-dark.svg";
 import { useFace } from "../lib/brand.ts";
 import { useTheme } from "../lib/theme.ts";
-
-/** The logo of a brand where otherwise its name stands, for pages that are the host's alone. */
-export function HostName({ children }: { children?: ReactNode }) {
-  const face = useFace();
-  return face?.logo || face?.logoDark ? <Logo /> : children;
-}
 
 /**
  * The logo of whoever's page it is, in the version made for the current ground: that of the brand, or
@@ -77,6 +70,23 @@ export function Logo({
       width={922}
       height={256}
       className={className}
+    />
+  );
+}
+
+/** The door in front of which somebody stands who wants to come in: that of the brand, or our symbol. It is decoration. */
+export function BigMark() {
+  const { resolved } = useTheme();
+  const face = useFace();
+  const letter = [...(face?.name ?? "")][0];
+  if (letter) return <Door name={letter} size="xl" />;
+  return (
+    <img
+      src={resolved === "dark" ? symbolOnDark : symbolColor}
+      alt=""
+      width={256}
+      height={256}
+      className="size-20"
     />
   );
 }

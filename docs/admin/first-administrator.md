@@ -65,7 +65,7 @@ You are now signed in to the Admin console, which opens the rest of setup. Your 
 
 ## Signing in and out
 
-- Open the panel and choose **Sign in with a passkey**. You do not need to type your email address.
+- Open the panel and choose **Sign in with your passkey**. You do not need to type your email address.
 - **Sign out** is in the menu under your name, at the bottom of the menu. On a phone, that is your initials at the top right.
 - A session ends after 12 hours without use, or 7 days after sign-in.
 

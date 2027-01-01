@@ -569,6 +569,7 @@ ShopService.listDomainPrices
 ShopService.openAccount
 ShopService.placeOrder
 ShopService.quote
+ShopService.readFoot
 ShopService.readShopText
 ShopService.readShopfront
 ShopService.suggestNames
