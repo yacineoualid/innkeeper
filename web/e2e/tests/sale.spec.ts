@@ -656,6 +656,7 @@ test("another firm sells beside it, with goods, bills and books of its own", asy
   await paid(page);
   await page.getByRole("main").getByRole("link", { name: ina.name, exact: true }).click();
   await expect(page.getByText("They owe nothing.").first()).toBeVisible();
+  await openPart(page, "brand");
   await expect(page.getByText(`and buys from ${green.name}.`)).toBeVisible();
   // A transfer takes days, so her page does not look every few seconds.
   await expect(async () => {
