@@ -654,7 +654,7 @@ describe("backups", () => {
     expect(screen.queryByText("How long they stay")).toBeNull();
     expect((await rule("Innkeeper itself")).getByText("Not backed up")).toBeVisible();
     await change("Where they go", "Choose a place…");
-    fireEvent.click(screen.getByRole("radio", { name: "A directory on this server" }));
+    fireEvent.click(screen.getByRole("radio", { name: "A disk of this server" }));
     type("Directory", "/srv/backups");
     await click("Save");
     expect(await screen.findByText(/no such bucket/)).toBeVisible();

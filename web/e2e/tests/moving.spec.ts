@@ -105,7 +105,8 @@ test("a new server is ready, with the host's own website", async () => {
   await addVirtualAuthenticator(page);
   await firstAdministrator(page);
   await wizard(page, {
-    model: "Shared hosting",
+    use: "A hosting business",
+    servers: "Several, in time",
     hostName: "host1.example.com",
     business: {
       name: host.name,

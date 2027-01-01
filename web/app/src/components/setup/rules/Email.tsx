@@ -9,8 +9,8 @@ import { useState } from "react";
 import { errorMessage } from "../../../lib/errors.ts";
 import { formatTime, sentence } from "../../../lib/format.ts";
 import { hostOf, settingNames } from "../../../lib/settings.ts";
+import { EmailChecks } from "../EmailChecks.tsx";
 import { ProjectMailFields, RelayFields, WatchdogField } from "../Fields.tsx";
-import { EmailChecks } from "../Steps.tsx";
 import { Change } from "./Change.tsx";
 
 /** Through whom Innkeeper's own emails go, and how the last ones went. */

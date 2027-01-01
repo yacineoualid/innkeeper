@@ -611,25 +611,29 @@ test("creates the first administrator with a passkey", async () => {
   await expect(page).toHaveURL(/\/console\/setup$/);
 });
 
-test("finishes the setup wizard", async () => {
-  // Every step was answered from test/server/setup.yaml. Save each one
-  // again through its form, from the first.
-  const title = page.locator("#setup-step-title");
+test("goes through the setup, and turns on the lights", async () => {
+  // All of it was answered from test/server/setup.yaml. Each question is saved once more through its
+  // page, from the first.
+  const title = page.getByRole("heading", { level: 1 });
+  await expect(title).toHaveText("All of it is answered");
+  await expectAccessible(page, "a setup that a file has answered");
   await page
-    .getByRole("navigation", { name: "Setup steps" })
-    .getByRole("button", { name: /Purpose/ })
+    .getByRole("navigation", { name: "The questions" })
+    .getByRole("button", { name: /What it is for/ })
     .click();
-  await expect(title).toHaveText("Purpose");
-  for (let i = 0; i < 12; i++) {
-    const current = (await title.textContent()) ?? "";
-    if (current === "Review and finish") break;
-    await page.getByRole("button", { name: "Save and continue" }).click();
+  await expect(title).toHaveText("What is this server for?");
+  for (let i = 0; i < 6; i++) {
+    const current = (await title.innerText()) ?? "";
+    await expectAccessible(page, `the setup: ${current}`);
+    const on = page.getByRole("button", { name: /^(Try it, and )?(go on|finish)$/i });
+    const last = /finish/i.test(await on.innerText());
+    await on.click();
+    await expect(title).not.toHaveText(current, { timeout: 60_000 });
     await expect(page.getByRole("alert")).toHaveCount(0);
-    await expect(title).not.toHaveText(current);
+    if (last) break;
   }
-  await expect(title).toHaveText("Review and finish");
-  await page.getByRole("button", { name: "Finish setup" }).click();
-  await expect(page.getByRole("heading", { name: "Setup is finished" })).toBeVisible();
+  await expect(title).toHaveText("The lights are on");
+  await expectAccessible(page, "the setup is done");
 });
 
 test("signs out, then signs in with the passkey", async () => {
@@ -4753,7 +4757,7 @@ test("backs the project up to a directory chosen in Settings", async () => {
     .click();
   await expect(page).toHaveURL(/\/console\/settings/);
   await changeSetting(page, "Where they go");
-  await page.getByRole("radio", { name: "A directory on this server" }).check();
+  await page.getByRole("radio", { name: "A disk of this server" }).check();
   const directory = page.getByLabel("Directory", { exact: true });
   // The server tries the place: it refuses one in the projects' homes.
   await directory.fill(`/home/${account}/backups`);
@@ -6099,7 +6103,7 @@ test("backs up to a bucket, and tells when a thief deleted the backups", async (
   test.setTimeout(12 * 60_000);
   systemCheck("bucket-start", account, uid);
   await openSetting(page, "Where they go");
-  await page.getByRole("radio", { name: "An S3-compatible bucket" }).check();
+  await page.getByRole("radio", { name: "A bucket at another place" }).check();
   await page.getByLabel("Endpoint").fill(bucket.endpoint);
   await page.getByLabel("Bucket", { exact: true }).fill(bucket.name);
   await page.getByLabel("Access key ID").fill(bucket.keyId);
@@ -6155,7 +6159,7 @@ test("backs up to a bucket, and tells when a thief deleted the backups", async (
   });
 
   await openSetting(page, "Where they go");
-  await page.getByRole("radio", { name: "A directory on this server" }).check();
+  await page.getByRole("radio", { name: "A disk of this server" }).check();
   await page.getByLabel("Directory", { exact: true }).fill(backupDirectory);
   await saveSetting(page);
 });

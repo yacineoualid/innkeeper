@@ -17,12 +17,14 @@ export async function firstAdministrator(page: Page) {
 }
 
 interface Answers {
-  /** "Shared hosting" has customers. */
-  model?: string;
+  /** What the server is for, as the setup asks it. */
+  use?: "My own sites and apps" | "The sites of my clients" | "A hosting business";
+  /** Whoever sells is asked how many servers there will be. */
+  servers?: "Only this one" | "Several, in time";
   hostName?: string;
   /** Those of this installation, which then has the DNS of its domains. */
   nameServers?: string;
-  /** Who sells, for a commercial hosting service. */
+  /** Who sells. Without it, that is left for later. */
   business?: { name: string; address: string; country: string; currency: string };
   /** Takes the emails. Without it, nobody is written to. */
   relay?: { host: string; port: string; sender: string; user: string; password: string };
@@ -30,59 +32,83 @@ interface Answers {
   bucket?: { endpoint: string; name: string; keyId: string; key: string };
 }
 
-/** Answers the wizard as a newcomer does. */
+/** Waits for a question of the setup, which gets the focus once it is there. */
+async function asked(page: Page, question: string) {
+  await expect(page.getByRole("heading", { level: 1, name: question })).toBeVisible();
+}
+
+/** Answers the setup as a newcomer does, until the lights are on. */
 export async function wizard(page: Page, answers: Answers = {}) {
-  const title = page.locator("#setup-step-title");
-  for (let i = 0; i < 10; i++) {
-    await title.waitFor();
-    const step = (await title.textContent()) ?? "";
-    if (step === "Review and finish") break;
-    if (step === "Purpose") {
-      const purpose = answers.business ? "A commercial hosting service" : "My own apps and sites";
-      await page.getByText(purpose).click();
-    }
-    if (step === "Business" && answers.business) {
+  const goOn = page.getByRole("button", { name: "Go on", exact: true });
+  const later = page.getByRole("button", { name: "Ask me later" });
+  const use = answers.use ?? "My own sites and apps";
+  const sells = use === "A hosting business";
+  await asked(page, "What is this server for?");
+  await page.getByText(use, { exact: true }).click();
+  await goOn.click();
+  if (sells) {
+    await asked(page, "How many servers will there be?");
+    await page.getByText(answers.servers ?? "Only this one", { exact: true }).click();
+    await goOn.click();
+  }
+
+  await asked(page, "What is it called?");
+  const address = page.getByLabel("Public IPv4 address");
+  if ((await address.inputValue()) === "") await address.fill(settings.publicIPv4);
+  if (answers.hostName) await page.getByLabel("Host name").fill(answers.hostName);
+  if (answers.nameServers) {
+    await page.getByRole("radio", { name: "This installation" }).check();
+    await page.getByLabel("Name servers").fill(answers.nameServers);
+  }
+  await goOn.click();
+
+  await asked(page, "How does it write to you?");
+  if (answers.relay) {
+    await page.getByLabel("Relay", { exact: true }).fill(answers.relay.host);
+    await page.getByLabel("Port", { exact: true }).fill(answers.relay.port);
+    await page.getByLabel("Emails are from").fill(answers.relay.sender);
+    await page.getByLabel("User name").fill(answers.relay.user);
+    await page.getByLabel("Password").fill(answers.relay.password);
+    await goOn.click();
+  } else {
+    await later.click();
+  }
+
+  await asked(page, "Where do backups go?");
+  if (answers.bucket) {
+    await page.getByText("A bucket at another place", { exact: true }).click();
+    await page.getByLabel("Endpoint").fill(answers.bucket.endpoint);
+    await page.getByLabel("Bucket", { exact: true }).fill(answers.bucket.name);
+    await page.getByLabel("Access key ID").fill(answers.bucket.keyId);
+    await page.getByLabel("Secret key").fill(answers.bucket.key);
+  } else {
+    await page.getByText("A disk of this server", { exact: true }).click();
+    await expect(page.getByLabel("Directory", { exact: true })).toHaveValue(
+      "/var/backups/innkeeper",
+    );
+  }
+  await page
+    .getByRole("button", { name: sells ? "Try it, and go on" : "Try it, and finish" })
+    .click();
+
+  if (sells) {
+    await expect(page.getByRole("heading", { level: 1, name: "Who sells?" })).toBeVisible({
+      timeout: 60_000,
+    });
+    if (answers.business) {
       await page.getByLabel("Legal name").fill(answers.business.name);
-      await page.getByLabel("Address").fill(answers.business.address);
+      await page.getByLabel("Address", { exact: true }).fill(answers.business.address);
       await page.getByLabel("Country").fill(answers.business.country);
       await page.getByLabel("Currency").fill(answers.business.currency);
       await page.getByLabel("Tax regime").selectOption({ label: "EU VAT, with the One-Stop Shop" });
+      await page.getByRole("button", { name: "Finish", exact: true }).click();
+    } else {
+      await later.click();
     }
-    if (step === "Hosting model") {
-      const model = answers.model ?? "Manage only this server";
-      await page.getByText(model, { exact: true }).click();
-    }
-    if (step === "Server identity") {
-      const address = page.getByLabel("Public IPv4 address");
-      if ((await address.inputValue()) === "") await address.fill(settings.publicIPv4);
-      if (answers.hostName) await page.getByLabel("Host name").fill(answers.hostName);
-      if (answers.nameServers) {
-        await page.getByRole("radio", { name: "This installation" }).check();
-        await page.getByLabel("Name servers").fill(answers.nameServers);
-      }
-    }
-    if (step === "Email" && answers.relay) {
-      await page.getByLabel("Relay", { exact: true }).fill(answers.relay.host);
-      await page.getByLabel("Port", { exact: true }).fill(answers.relay.port);
-      await page.getByLabel("Emails are from").fill(answers.relay.sender);
-      await page.getByLabel("User name").fill(answers.relay.user);
-      await page.getByLabel("Password").fill(answers.relay.password);
-    }
-    if (step === "Backups" && answers.bucket) {
-      await page.getByRole("radio", { name: "An S3-compatible bucket" }).check();
-      await page.getByLabel("Endpoint").fill(answers.bucket.endpoint);
-      await page.getByLabel("Bucket", { exact: true }).fill(answers.bucket.name);
-      await page.getByLabel("Access key ID").fill(answers.bucket.keyId);
-      await page.getByLabel("Secret key").fill(answers.bucket.key);
-    } else if (step === "Backups") {
-      await page.getByRole("radio", { name: "A directory on this server" }).check();
-      await page.getByLabel("Directory", { exact: true }).fill("/var/backups/innkeeper");
-    }
-    await page.getByRole("button", { name: "Save and continue" }).click();
-    await expect(title).not.toHaveText(step);
   }
-  await page.getByRole("button", { name: "Finish setup" }).click();
-  await expect(page.getByRole("heading", { name: "Setup is finished" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "The lights are on" })).toBeVisible({
+    timeout: 60_000,
+  });
 }
 
 /** Accepts an invitation in a browser of its own, with a new passkey. */

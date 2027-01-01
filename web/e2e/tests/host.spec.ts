@@ -64,7 +64,7 @@ test("a new server has a customer, with a site and mail on their domain", async 
   await addVirtualAuthenticator(page);
   await firstAdministrator(page);
   await wizard(page, {
-    model: "Shared hosting",
+    use: "The sites of my clients",
     hostName: "host1.example.com",
     nameServers: "ns1.host.iktest, ns2.host.iktest",
   });

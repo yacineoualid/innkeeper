@@ -11,9 +11,7 @@ import {
   LocalServerSchema,
   Nameservers,
   NodeRole,
-  Profile,
   Purpose,
-  SecretsSetSchema,
   ServerIdentitySchema,
   SetupAnswersSchema,
   SetupSchema,
@@ -21,78 +19,130 @@ import {
 } from "@innkeeper/api";
 import { describe, expect, it } from "vitest";
 import {
-  firstOpenPage,
+  answerTo,
+  canWait,
+  hasPlace,
+  isAnswered,
+  leaveOpen,
   needsKey,
-  nextPage,
   panelAddress,
-  previousPage,
-  profileName,
-  profileOf,
-  REVIEW,
-  stepTitle,
+  purposeOf,
+  questionsOf,
+  questionWith,
+  setUse,
+  stepsOf,
   suggestNameservers,
-  summarise,
   withDefaults,
-  wizardSteps,
 } from "./setup.ts";
 
 const own = create(SetupAnswersSchema, { purpose: Purpose.OWN });
 const commercial = create(SetupAnswersSchema, { purpose: Purpose.COMMERCIAL });
 
-describe("wizard steps", () => {
-  it("asks the business step only of a commercial service", () => {
-    expect(wizardSteps(own)).not.toContain(SetupStep.BUSINESS);
-    expect(wizardSteps(commercial)).toContain(SetupStep.BUSINESS);
-    expect(wizardSteps(own).map(stepTitle)).toEqual([
-      "Purpose",
-      "Hosting model",
-      "Roles of this server",
-      "Server identity",
-      "Email",
+describe("the questions", () => {
+  it("are four for one's own server, and six for whoever sells", () => {
+    expect(questionsOf(own).map((q) => q.name)).toEqual([
+      "What it is for",
+      "What it is called",
+      "Emails",
       "Backups",
-      "AI",
+    ]);
+    expect(questionsOf(commercial).map((q) => q.id)).toEqual([
+      "for",
+      "servers",
+      "called",
+      "emails",
+      "backups",
+      "sells",
     ]);
   });
 
-  it("resumes at the first step not done", () => {
-    expect(firstOpenPage(create(SetupAnswersSchema))).toBe(SetupStep.PURPOSE);
-    const a = create(SetupAnswersSchema, {
-      purpose: Purpose.OWN,
-      done: [SetupStep.PURPOSE, SetupStep.HOSTING_MODEL, SetupStep.IDENTITY],
-    });
-    expect(firstOpenPage(a)).toBe(SetupStep.ROLES);
-    a.done = wizardSteps(a);
-    expect(firstOpenPage(a)).toBe(REVIEW);
-    // A step done for another purpose does not count.
-    a.purpose = Purpose.COMMERCIAL;
-    expect(firstOpenPage(a)).toBe(SetupStep.BUSINESS);
+  it("answer every step that the server knows, but for AI", () => {
+    for (const a of [own, commercial]) {
+      const steps = questionsOf(a).flatMap((q) => stepsOf(q.id, a));
+      const all = Object.values(SetupStep).filter(
+        (s): s is SetupStep =>
+          typeof s === "number" &&
+          ![SetupStep.UNSPECIFIED, SetupStep.AI].includes(s) &&
+          (a === commercial || s !== SetupStep.BUSINESS),
+      );
+      expect(steps.toSorted()).toEqual(all.toSorted());
+      for (const s of steps) expect(stepsOf(questionWith(s, a), a)).toContain(s);
+    }
+    expect(questionWith(SetupStep.AI, own)).toBe("for");
   });
 
-  it("moves forward and back", () => {
-    expect(nextPage(own, SetupStep.BACKUPS)).toBe(SetupStep.AI);
-    expect(nextPage(commercial, SetupStep.BACKUPS)).toBe(SetupStep.BUSINESS);
-    expect(nextPage(own, SetupStep.AI)).toBe(REVIEW);
-    expect(previousPage(own, REVIEW)).toBe(SetupStep.AI);
-    expect(previousPage(own, SetupStep.PURPOSE)).toBeUndefined();
-    expect(previousPage(own, SetupStep.AI)).toBe(SetupStep.BACKUPS);
+  it("know what a server is for, and change it", () => {
+    const a = create(SetupAnswersSchema);
+    expect(purposeOf(a)).toBeUndefined();
+    for (const [use, model] of [
+      ["own", HostingModel.SINGLE],
+      ["clients", HostingModel.SHARED],
+      // Whoever had clients, and sells now, is asked about the servers anew.
+      ["business", HostingModel.SINGLE],
+    ] as const) {
+      setUse(a, use);
+      expect(purposeOf(a)).toBe(use);
+      expect(a.hostingModel).toBe(model);
+    }
+    a.hostingModel = HostingModel.SHARED;
+    setUse(a, "business");
+    expect(a.hostingModel).toBe(HostingModel.SHARED);
+  });
+
+  it("are answered once they are saved, and nothing is missing", () => {
+    const answers = create(SetupAnswersSchema, {
+      purpose: Purpose.OWN,
+      done: [SetupStep.PURPOSE, SetupStep.ROLES, SetupStep.IDENTITY],
+    });
+    const setup = create(SetupSchema, { answers });
+    // With it, nobody is asked how many servers there will be.
+    expect(isAnswered(setup, "for")).toBe(false);
+    expect(isAnswered(setup, "called")).toBe(true);
+    expect(
+      isAnswered(
+        create(SetupSchema, { answers, issues: [{ step: SetupStep.IDENTITY, message: "No." }] }),
+        "called",
+      ),
+    ).toBe(false);
+    expect(isAnswered(create(SetupSchema), "for")).toBe(false);
+  });
+
+  it("say what was answered", () => {
+    const a = create(SetupAnswersSchema, {
+      purpose: Purpose.COMMERCIAL,
+      hostingModel: HostingModel.SHARED,
+      identity: { panelDomain: "panel.example.com", hostname: "host1.example.com" },
+      email: { host: "smtp.example.com" },
+      backups: { target: BackupTarget.S3 },
+      business: { legalName: "Nord GmbH" },
+    });
+    expect(questionsOf(a).map((q) => answerTo(q.id, a))).toEqual([
+      "You sell hosting",
+      "Several, in time",
+      "panel.example.com",
+      "Through smtp.example.com",
+      "To a bucket",
+      "Nord GmbH",
+    ]);
+    for (const q of ["emails", "backups", "sells"] as const) {
+      expect(canWait(q, a)).toBe(false);
+      leaveOpen(a, q);
+      expect(canWait(q, a)).toBe(true);
+      expect(answerTo(q, a)).toBe("Later");
+    }
+    expect(canWait("called", a)).toBe(false);
+    expect(hasPlace(a)).toBe(false);
+    expect(
+      answerTo("called", create(SetupAnswersSchema, { identity: { publicIpv6: "::1" } })),
+    ).toBe("::1");
+    expect(answerTo("for", create(SetupAnswersSchema))).toBe("");
   });
 });
 
-describe("profiles", () => {
-  it("follow the purpose and the hosting model", () => {
-    expect(profileOf(Purpose.OWN, HostingModel.SINGLE)).toBe(Profile.PERSONAL_SERVER);
-    expect(profileOf(Purpose.OWN, HostingModel.SHARED)).toBe(Profile.PERSONAL_SHARED);
-    expect(profileOf(Purpose.COMMERCIAL, HostingModel.SINGLE)).toBe(Profile.COMMERCIAL_SINGLE);
-    expect(profileOf(Purpose.COMMERCIAL, HostingModel.SHARED)).toBe(Profile.COMMERCIAL_SHARED);
-    expect(profileOf(Purpose.OWN, HostingModel.UNSPECIFIED)).toBe(Profile.UNSPECIFIED);
-    expect(profileName(Profile.COMMERCIAL_SINGLE)).toBe("Commercial single server");
-  });
-
-  it("need an API key except for a compatible endpoint", () => {
-    expect(needsKey(AiProvider.ANTHROPIC)).toBe(true);
-    expect(needsKey(AiProvider.OPENAI_COMPATIBLE)).toBe(false);
-    expect(needsKey(AiProvider.NONE)).toBe(false);
-  });
+it("needs an API key except for a compatible endpoint", () => {
+  expect(needsKey(AiProvider.ANTHROPIC)).toBe(true);
+  expect(needsKey(AiProvider.OPENAI_COMPATIBLE)).toBe(false);
+  expect(needsKey(AiProvider.NONE)).toBe(false);
 });
 
 describe("panelAddress", () => {
@@ -166,51 +216,7 @@ describe("withDefaults", () => {
   });
 });
 
-describe("summarise", () => {
-  it("describes answers without secrets", () => {
-    const a = create(SetupAnswersSchema, {
-      identity: create(ServerIdentitySchema, {
-        nameservers: Nameservers.OWN,
-        nameserverNames: ["ns1.example.com", "ns2.example.com"],
-      }),
-      backups: { target: BackupTarget.S3, s3: { endpoint: "https://s3.example.com", bucket: "b" } },
-      ai: { provider: AiProvider.ANTHROPIC },
-    });
-    const secrets = create(SecretsSetSchema, { s3SecretKey: true });
-    expect(summarise(SetupStep.IDENTITY, a, secrets)).toContainEqual([
-      "DNS",
-      "This installation: ns1.example.com, ns2.example.com",
-    ]);
-    expect(summarise(SetupStep.BACKUPS, a, secrets)).toEqual([
-      ["Backups", "An S3-compatible bucket"],
-      ["Bucket", "https://s3.example.com / b"],
-      ["Secret key", "Stored"],
-      [
-        "Kept",
-        "Every backup for 7 days, then one a week for 4 weeks, then one a month for 6 months",
-      ],
-    ]);
-    expect(summarise(SetupStep.EMAIL, a, secrets)).toEqual([
-      ["Relay", "None: nobody is written to when something is wrong"],
-      ["Watchdog", "None: nobody hears of it when this server is off"],
-    ]);
-    const email = { host: "smtp.example.com", sender: "a@example.com", user: "a" };
-    expect(summarise(SetupStep.EMAIL, create(SetupAnswersSchema, { email }), secrets)).toEqual([
-      ["Relay", "smtp.example.com, port 587"],
-      ["Emails are from", "a@example.com"],
-      ["User name", "a"],
-      ["Password", "Not set"],
-      ["The projects' mail", "Straight to others"],
-      ["Watchdog", "None: nobody hears of it when this server is off"],
-    ]);
-    expect(summarise(SetupStep.AI, a, secrets)).toEqual([
-      ["AI provider", "Anthropic"],
-      ["API key", "Not set"],
-    ]);
-  });
-
-  it("suggests nameservers from the host name's domain", () => {
-    expect(suggestNameservers("host1.example.com")).toEqual(["ns1.example.com", "ns2.example.com"]);
-    expect(suggestNameservers("example.com")).toEqual([]);
-  });
+it("suggests nameservers from the host name's domain", () => {
+  expect(suggestNameservers("host1.example.com")).toEqual(["ns1.example.com", "ns2.example.com"]);
+  expect(suggestNameservers("example.com")).toEqual([]);
 });

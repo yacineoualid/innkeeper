@@ -183,7 +183,8 @@ test("a new server sells hosting to a stranger, whose website is there at once",
   await addVirtualAuthenticator(page);
   await firstAdministrator(page);
   await wizard(page, {
-    model: "Shared hosting",
+    use: "A hosting business",
+    servers: "Several, in time",
     hostName: "host1.example.com",
     business: {
       name: host.name,

@@ -16,6 +16,8 @@ const variants = {
 const sizes = {
   sm: "gap-1.5 px-3.5 py-1.5 text-sm",
   md: "gap-2 px-5 py-2.5 text-sm",
+  // For the one button of a page that asks one thing.
+  lg: "gap-2 px-7 py-3.5 text-base",
 };
 
 export type ButtonVariant = keyof typeof variants;

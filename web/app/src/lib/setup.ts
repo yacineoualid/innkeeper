@@ -14,10 +14,8 @@ import {
   HostingModel,
   Nameservers,
   NodeRole,
-  Profile,
   Purpose,
   S3TargetSchema,
-  type SecretsSet,
   ServerIdentitySchema,
   type Setup,
   type SetupAnswers,
@@ -27,8 +25,8 @@ import {
   TaxRegime,
 } from "@innkeeper/api";
 import type { Tone } from "@innkeeper/ui";
-import { defaultRetention, describeRetention } from "./backups.ts";
-import { nodeRoles, roleName } from "./nodes.ts";
+import { defaultRetention } from "./backups.ts";
+import { nodeRoles } from "./nodes.ts";
 
 /** Features that a setup profile turns on (ADR-0014). */
 export const Feature = {
@@ -44,103 +42,184 @@ export function useInstallation() {
   return useQuery(SetupService.method.getInstallation);
 }
 
-const steps: { step: SetupStep; title: string }[] = [
-  { step: SetupStep.PURPOSE, title: "Purpose" },
-  { step: SetupStep.HOSTING_MODEL, title: "Hosting model" },
-  { step: SetupStep.ROLES, title: "Roles of this server" },
-  { step: SetupStep.IDENTITY, title: "Server identity" },
-  { step: SetupStep.EMAIL, title: "Email" },
-  { step: SetupStep.BACKUPS, title: "Backups" },
-  { step: SetupStep.BUSINESS, title: "Business" },
-  { step: SetupStep.AI, title: "AI" },
+/** What the setup asks, one after the other (ADR-0085): six questions at most. */
+export type Question = "for" | "servers" | "called" | "emails" | "backups" | "sells";
+
+interface Asked {
+  id: Question;
+  /** Its name in the list beside the question. */
+  name: string;
+  /** What it asks, and why, or what comes of it. */
+  ask: string;
+  why: string;
+  /** The steps of the stored answers that are in it. */
+  steps: SetupStep[];
+}
+
+const all: Asked[] = [
+  {
+    id: "for",
+    name: "What it is for",
+    ask: "What is this server for?",
+    why: "It decides what you see here, and nothing else.",
+    steps: [SetupStep.PURPOSE],
+  },
+  {
+    id: "servers",
+    name: "How many servers",
+    ask: "How many servers will there be?",
+    why: "You can begin with one, whatever you choose. Each other one joins with one command.",
+    steps: [SetupStep.HOSTING_MODEL],
+  },
+  {
+    id: "called",
+    name: "What it is called",
+    ask: "What is it called?",
+    why: "Its name, and where the internet reaches it. What the server knows of itself is filled in.",
+    steps: [SetupStep.ROLES, SetupStep.IDENTITY],
+  },
+  {
+    id: "emails",
+    name: "Emails",
+    ask: "How does it write to you?",
+    why: "When a site is down, a disk fills up or a backup fails, Innkeeper sends an email, through the relay of your email provider or of a service that sends emails.",
+    steps: [SetupStep.EMAIL],
+  },
+  {
+    id: "backups",
+    name: "Backups",
+    ask: "Where do backups go?",
+    why: "Each night, all projects, encrypted. Without them, a broken disk takes everything.",
+    steps: [SetupStep.BACKUPS],
+  },
+  {
+    id: "sells",
+    name: "Who sells",
+    ask: "Who sells?",
+    why: "As it will stand on your bills. You can change it at any time, under Seller and taxes.",
+    steps: [SetupStep.BUSINESS],
+  },
 ];
 
-/** The wizard's last page, after the steps. */
-export const REVIEW = "review";
-export type WizardPage = SetupStep | typeof REVIEW;
+/** What somebody installs Innkeeper for, as the setup asks it. */
+export type Use = "own" | "clients" | "business";
 
-/** The title of a step. */
-export function stepTitle(step: WizardPage): string {
-  if (step === REVIEW) return "Review and finish";
-  return steps.find((s) => s.step === step)?.title ?? "Setup";
+/** What the answers say that it is for. Clients have logins, and their host bills them somewhere else. */
+export function purposeOf(a: SetupAnswers): Use | undefined {
+  if (a.purpose === Purpose.COMMERCIAL) return "business";
+  if (a.purpose !== Purpose.OWN) return undefined;
+  return a.hostingModel === HostingModel.SHARED ? "clients" : "own";
 }
 
-/** The steps the answers ask, in order: Business only for a commercial service. */
-export function wizardSteps(a: SetupAnswers): SetupStep[] {
-  return steps
-    .map((s) => s.step)
-    .filter((s) => s !== SetupStep.BUSINESS || a.purpose === Purpose.COMMERCIAL);
+/** Writes down what it is for. Only whoever sells is asked how many servers there will be. */
+export function setUse(a: SetupAnswers, use: Use): void {
+  a.hostingModel =
+    use === "own"
+      ? HostingModel.SINGLE
+      : use === "clients"
+        ? HostingModel.SHARED
+        : purposeOf(a) === "business"
+          ? a.hostingModel
+          : HostingModel.SINGLE;
+  a.purpose = use === "business" ? Purpose.COMMERCIAL : Purpose.OWN;
 }
 
-/** Whether a step is done: it was saved, and nothing that setup needs is missing in it. */
-export function stepComplete(setup: Pick<Setup, "answers" | "issues">, step: WizardPage): boolean {
-  if (step === REVIEW) return false;
+/** The questions that these answers lead to, in order. */
+export function questionsOf(a: SetupAnswers): Asked[] {
+  const business = a.purpose === Purpose.COMMERCIAL;
+  return all.filter((q) => business || (q.id !== "servers" && q.id !== "sells"));
+}
+
+/** The steps that are answered with a question. What nobody is asked is answered with the one before it. */
+export function stepsOf(q: Question, a: SetupAnswers): SetupStep[] {
+  const steps = all.find((x) => x.id === q)?.steps ?? [];
+  const unasked = q === "for" && a.purpose !== Purpose.COMMERCIAL;
+  return unasked ? [...steps, SetupStep.HOSTING_MODEL] : steps;
+}
+
+/** Whether a question is answered: it was saved, and nothing that setup needs is missing in it. */
+export function isAnswered(setup: Pick<Setup, "answers" | "issues">, q: Question): boolean {
+  const a = setup.answers;
   return (
-    (setup.answers?.done.includes(step) ?? false) && !setup.issues.some((i) => i.step === step)
+    !!a && stepsOf(q, a).every((s) => a.done.includes(s) && !setup.issues.some((i) => i.step === s))
   );
+}
+
+/** The question in which something that setup needs is missing. */
+export function questionWith(step: SetupStep, a: SetupAnswers): Question {
+  return questionsOf(a).find((q) => stepsOf(q.id, a).includes(step))?.id ?? "for";
+}
+
+/** Whether nobody answered yet what can wait, so that *Ask me later* is offered. */
+export function canWait(q: Question, stored: SetupAnswers | undefined): boolean {
+  switch (q) {
+    case "emails":
+      return !stored?.email?.host;
+    case "backups":
+      return !hasPlace(stored);
+    case "sells":
+      return !stored?.business?.legalName;
+    default:
+      return false;
+  }
+}
+
+/** Takes back what was typed for a question that somebody wants to answer later. */
+export function leaveOpen(a: SetupAnswers, q: Question): void {
+  if (q === "emails") {
+    a.email = create(EmailRelaySchema);
+    a.watchdogUrl = "";
+  }
+  if (q === "backups") a.backups = create(BackupsSchema, { target: BackupTarget.NONE });
+  if (q === "sells") a.business = create(BusinessSchema);
+}
+
+/** Whether backups go somewhere. */
+export function hasPlace(a: SetupAnswers | undefined): boolean {
+  const target = a?.backups?.target ?? BackupTarget.UNSPECIFIED;
+  return target === BackupTarget.LOCAL || target === BackupTarget.S3;
+}
+
+/** What was answered, in a few words. */
+export function answerTo(q: Question, a: SetupAnswers): string {
+  const id = a.identity;
+  switch (q) {
+    case "for": {
+      const use = purposeOf(a);
+      return use
+        ? { own: "Your own sites", clients: "Sites of clients", business: "You sell hosting" }[use]
+        : "";
+    }
+    case "servers":
+      return a.hostingModel === HostingModel.SHARED ? "Several, in time" : "Only this one";
+    case "called":
+      return (
+        (panelAddress(id?.panelDomain ?? "") === "own" && id?.panelDomain) ||
+        id?.hostname ||
+        id?.publicIpv4 ||
+        id?.publicIpv6 ||
+        ""
+      );
+    case "emails":
+      return a.email?.host ? `Through ${a.email.host}` : "Later";
+    case "backups":
+      switch (a.backups?.target) {
+        case BackupTarget.LOCAL:
+          return "To a disk of this server";
+        case BackupTarget.S3:
+          return "To a bucket";
+        default:
+          return "Later";
+      }
+    case "sells":
+      return a.business?.legalName || "Later";
+  }
 }
 
 /** What the panel's address is: none, a name of the free service, or a domain of one's own. */
 export function panelAddress(host: string): "none" | "free" | "own" {
   if (!host || host === "localhost" || /^[\d.]+$|:/.test(host)) return "none";
   return host.endsWith(".sslip.io") ? "free" : "own";
-}
-
-/** Where the wizard resumes: the first step not done, or the review. */
-export function firstOpenPage(a: SetupAnswers): WizardPage {
-  return wizardSteps(a).find((s) => !a.done.includes(s)) ?? REVIEW;
-}
-
-/** The page after page, or the review after the last step. */
-export function nextPage(a: SetupAnswers, page: WizardPage): WizardPage {
-  if (page === REVIEW) return REVIEW;
-  const list = wizardSteps(a);
-  return list[list.indexOf(page) + 1] ?? REVIEW;
-}
-
-/** The page before page, if any. */
-export function previousPage(a: SetupAnswers, page: WizardPage): WizardPage | undefined {
-  const list = wizardSteps(a);
-  if (page === REVIEW) return list.at(-1);
-  const i = list.indexOf(page);
-  return i > 0 ? list[i - 1] : undefined;
-}
-
-/** The profile that a purpose and a hosting model give. */
-export function profileOf(purpose: Purpose, model: HostingModel): Profile {
-  if (purpose === Purpose.UNSPECIFIED || model === HostingModel.UNSPECIFIED) {
-    return Profile.UNSPECIFIED;
-  }
-  if (purpose === Purpose.OWN) {
-    return model === HostingModel.SINGLE ? Profile.PERSONAL_SERVER : Profile.PERSONAL_SHARED;
-  }
-  return model === HostingModel.SINGLE ? Profile.COMMERCIAL_SINGLE : Profile.COMMERCIAL_SHARED;
-}
-
-const profileNames: Record<Profile, string> = {
-  [Profile.UNSPECIFIED]: "Not chosen yet",
-  [Profile.PERSONAL_SERVER]: "Personal server",
-  [Profile.PERSONAL_SHARED]: "Personal shared",
-  [Profile.COMMERCIAL_SINGLE]: "Commercial single server",
-  [Profile.COMMERCIAL_SHARED]: "Commercial shared",
-};
-
-/** The name of a profile. */
-export function profileName(p: Profile): string {
-  return profileNames[p] ?? profileNames[Profile.UNSPECIFIED];
-}
-
-const featureNames: Record<string, string> = {
-  [Feature.Commerce]: "Storefront, checkout and invoices",
-  [Feature.Support]: "Support desk",
-  [Feature.Customers]: "Customer logins",
-  [Feature.MultiServer]: "More than one server",
-  [Feature.Resellers]: "Resellers and white-label",
-};
-
-/** What a feature is, for people. */
-export function featureName(f: string): string {
-  return featureNames[f] ?? f;
 }
 
 /** The relay's port when none is given. */
@@ -152,32 +231,6 @@ export interface Choice<T> {
   label: string;
   hint?: string;
 }
-
-export const purposes: Choice<Purpose>[] = [
-  {
-    value: Purpose.OWN,
-    label: "My own apps and sites",
-    hint: "Projects for you and your team. No billing.",
-  },
-  {
-    value: Purpose.COMMERCIAL,
-    label: "A commercial hosting service",
-    hint: "Customers, plans, invoices and support.",
-  },
-];
-
-export const models: Choice<HostingModel>[] = [
-  {
-    value: HostingModel.SINGLE,
-    label: "Manage only this server",
-    hint: "A panel for one server or VPS.",
-  },
-  {
-    value: HostingModel.SHARED,
-    label: "Shared hosting",
-    hint: "Many isolated accounts; can grow to many servers.",
-  },
-];
 
 export const nameserverChoices: Choice<Nameservers>[] = [
   {
@@ -193,12 +246,20 @@ export const nameserverChoices: Choice<Nameservers>[] = [
 ];
 
 export const backupTargets: Choice<BackupTarget>[] = [
-  { value: BackupTarget.LOCAL, label: "A directory on this server" },
-  { value: BackupTarget.S3, label: "An S3-compatible bucket" },
+  {
+    value: BackupTarget.LOCAL,
+    label: "A disk of this server",
+    hint: "Better than nothing. It is gone with the server.",
+  },
+  {
+    value: BackupTarget.S3,
+    label: "A bucket at another place",
+    hint: "Any service that speaks S3. That is what we would take.",
+  },
   {
     value: BackupTarget.NONE,
-    label: "No backups for now",
-    hint: "Not recommended: a lost disk loses every site.",
+    label: "Nowhere",
+    hint: "Each site can be lost for good.",
   },
 ];
 
@@ -222,10 +283,6 @@ export function needsKey(p: AiProvider): boolean {
   return (
     p !== AiProvider.UNSPECIFIED && p !== AiProvider.NONE && p !== AiProvider.OPENAI_COMPATIBLE
   );
-}
-
-function labelOf<T>(choices: Choice<T>[], value: T): string {
-  return choices.find((c) => c.value === value)?.label ?? "Not answered";
 }
 
 /**
@@ -275,110 +332,6 @@ export function suggestNameservers(hostname: string): string[] {
   if (labels.length < 3) return [];
   const domain = labels.slice(1).join(".");
   return [`ns1.${domain}`, `ns2.${domain}`];
-}
-
-/** Rows that sum up a step's answers, for the review and Settings. */
-export function summarise(
-  step: SetupStep,
-  a: SetupAnswers,
-  secrets: SecretsSet | undefined,
-): [string, string][] {
-  const id = a.identity;
-  const b = a.backups;
-  const biz = a.business;
-  switch (step) {
-    case SetupStep.PURPOSE:
-      return [["Purpose", labelOf(purposes, a.purpose)]];
-    case SetupStep.HOSTING_MODEL:
-      return [
-        ["Hosting model", labelOf(models, a.hostingModel)],
-        ["Profile", profileName(profileOf(a.purpose, a.hostingModel))],
-      ];
-    case SetupStep.ROLES:
-      return [
-        [
-          "Roles",
-          a.roles.length
-            ? a.roles.map(roleName).join(", ")
-            : "As the server joined (all roles, from the installer)",
-        ],
-      ];
-    case SetupStep.IDENTITY:
-      return [
-        ["Panel", id?.panelDomain || "No address: reached through an SSH tunnel"],
-        ["Host name", id?.hostname || "None"],
-        [
-          "Public addresses",
-          [id?.publicIpv4, id?.publicIpv6].filter(Boolean).join(", ") || "Not answered",
-        ],
-        [
-          "DNS",
-          id?.nameservers === Nameservers.OWN
-            ? `This installation: ${id.nameserverNames.join(", ") || "no nameservers yet"}`
-            : labelOf(nameserverChoices, id?.nameservers ?? Nameservers.UNSPECIFIED),
-        ],
-        ["Contact email for certificates", id?.acmeEmail || "None"],
-      ];
-    case SetupStep.EMAIL: {
-      const e = a.email;
-      const rows: [string, string][] = [];
-      if (e?.host) {
-        rows.push(
-          ["Relay", `${e.host}, port ${e.port || relayPort}`],
-          ["Emails are from", e.sender || "Not answered"],
-        );
-        if (e.user) {
-          rows.push(
-            ["User name", e.user],
-            ["Password", secrets?.smtpPassword ? "Stored" : "Not set"],
-          );
-        }
-        rows.push([
-          "The projects' mail",
-          e.projects ? "Goes through it, too" : "Straight to others",
-        ]);
-        if (e.projects && e.spf) rows.push(["What SPF needs", e.spf]);
-      } else {
-        rows.push(["Relay", "None: nobody is written to when something is wrong"]);
-      }
-      rows.push(["Watchdog", a.watchdogUrl || "None: nobody hears of it when this server is off"]);
-      return rows;
-    }
-    case SetupStep.BACKUPS: {
-      const target = b?.target ?? BackupTarget.UNSPECIFIED;
-      // An earlier version let people choose this.
-      if (target === BackupTarget.REMOTE) {
-        return [["Backups", "Another server, over SSH: not offered, so nothing is backed up"]];
-      }
-      const rows: [string, string][] = [["Backups", labelOf(backupTargets, target)]];
-      if (target === BackupTarget.LOCAL) rows.push(["Directory", b?.localPath || "Not answered"]);
-      if (target === BackupTarget.S3) {
-        rows.push(["Bucket", [b?.s3?.endpoint, b?.s3?.bucket].filter(Boolean).join(" / ")]);
-        rows.push(["Secret key", secrets?.s3SecretKey ? "Stored" : "Not set"]);
-      }
-      if (target === BackupTarget.LOCAL || target === BackupTarget.S3) {
-        rows.push(["Kept", describeRetention(b?.keep)]);
-      }
-      return rows;
-    }
-    case SetupStep.BUSINESS:
-      return [
-        ["Legal name", biz?.legalName || "Not answered"],
-        ["Country and currency", [biz?.country, biz?.currency].filter(Boolean).join(", ")],
-        ["Tax", labelOf(taxRegimes, biz?.taxRegime ?? TaxRegime.UNSPECIFIED)],
-        ["Next invoice", `${biz?.invoicePrefix ?? ""}${(biz?.invoiceNextNumber ?? 0n) || 1}`],
-      ];
-    case SetupStep.AI: {
-      const p = a.ai?.provider ?? AiProvider.UNSPECIFIED;
-      const rows: [string, string][] = [["AI provider", labelOf(aiProviders, p)]];
-      if (p !== AiProvider.NONE && p !== AiProvider.UNSPECIFIED) {
-        rows.push(["API key", secrets?.aiKey ? "Stored" : "Not set"]);
-      }
-      return rows;
-    }
-    default:
-      return [];
-  }
 }
 
 const checkTones: Record<CheckResult, { label: string; tone: Tone }> = {

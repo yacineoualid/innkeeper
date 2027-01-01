@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import type { Made } from "../transport.ts";
+import { beginning } from "./beginning.ts";
 import { answersBehind } from "./behind.ts";
 import { rest } from "./console.ts";
 import { figures } from "./figures.ts";
@@ -44,4 +45,6 @@ export const answers = (): Made[] => [
   ...settled(),
   ...others(),
   ...moving(),
+  // Last, as her answers are others than those of Jonas.
+  ...beginning(),
 ];
