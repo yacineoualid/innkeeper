@@ -450,6 +450,9 @@ cmd_logs() {
 	journalctl -b --no-pager | gzip >"$dir/journal-all.txt.gz" || true
 	cp /var/log/innkeeper-install.log "$dir/" 2>/dev/null || true
 	cp "$state"/*.log "$dir/" 2>/dev/null || true
+	# What the package manager waited for, and what runs now.
+	cp /var/log/dnf*.log /var/log/apt/history.log /var/log/apt/term.log "$dir/" 2>/dev/null || true
+	ps -eo pid,etimes,stat,args --sort=-etimes >"$dir/processes.txt" 2>&1 || true
 	denials >"$dir/selinux-denials.txt"
 	chmod -R a+rX "$dir"
 }
