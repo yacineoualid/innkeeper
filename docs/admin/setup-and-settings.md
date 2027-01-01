@@ -83,7 +83,7 @@ A personal server [lets customers in](#let-customers-in) first.
 
 Each section that stays editable (server identity, email, backups and AI) has a **Change** button. **Save** stores the section; **Cancel** leaves it as it was.
 
-While setup is not finished, Settings links to the setup page instead. Until then, the console's Overview takes owners and system administrators to setup, and other pages show a banner. After setup, the Overview shows a **Get started** checklist: a domain of its own for the panel, a web server, your [plans](plans.md) if the profile has customers, the first project, and your team.
+While setup is not finished, Settings links to the setup page instead. Until then, the console's Overview takes owners and system administrators to setup, and other pages show a banner. After setup, the [overview](overview.md#the-beginning) has what is left of the beginning, one thing at a time.
 
 ## Addresses for new sites
 

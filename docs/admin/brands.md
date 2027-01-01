@@ -70,7 +70,7 @@ A customer has one brand. Whoever orders at its address gets it, and the page of
 
 ### Give a customer another brand
 
-On the customer's page, under **Brand**. Their projects, sites, mail and bills stay as they are. But **their people need new passkeys**: each gets an email with a link to make one at the new address. The page tells you first, and says whom no email reaches.
+On the customer's page, under **How the panel looks for them**. Their projects, sites, mail and bills stay as they are. But **their people need new passkeys**: each gets an email with a link to make one at the new address. The page tells you first, and says whom no email reaches.
 
 If one of their people belongs to another customer, too, who stays, that person has two accounts from then on: the old one, and one at the new address.
 

@@ -121,7 +121,7 @@ A program need not ask again and again whether something is new. It can ask for 
 
 A customer's owners can make programs, too, on their page **Programs**. Those see that customer's projects and bills and nothing of others: the same check decides as for people. They can be for one project only, and then have no part in bills.
 
-You see them on the customer's page, and can stop them. What you have stopped, only you let go on. **Your customers can make programs, too** on your page **Programs** turns all of it off, and on again.
+You see them on the customer's page, under **Programs**, and can stop them. What you have stopped, only you let go on. **Your customers can make programs, too** on your page **Programs** turns all of it off, and on again.
 
 ## Your resellers' programs
 

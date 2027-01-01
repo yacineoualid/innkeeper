@@ -25,10 +25,10 @@ If you change the plan, that counts at once for everybody who has it. What is th
 
 ## Make somebody a reseller
 
-- **By hand**: on the customer's page, under **Reseller**, choose the plan.
+- **By hand**: on the customer's page, under **Let them sell in turn**, choose the plan.
 - **In the shop**: a [product](products-and-prices.md) of the kind **Being a reseller** has a plan for resellers. Whoever orders it and pays by card is a reseller at once, and with a transfer as soon as the money is there. Another plan and the end are changes of that product.
 
-**Give them customers who are yours now** on the page **Customers**: tick them, choose who looks after them from now on. For projects without a customer, do the same under **Accounts**. The page says for each whether it worked. A customer who has products, open bills or orders with you stays with you until these are over. You take customers back the same way, or on their page with **Take them over**. If their reseller [sells to them here](resellers-who-sell.md#take-their-customers-over), you say whether that ends.
+**Give them customers who are yours now** on the page **Customers**: choose **Give some to a reseller…**, tick them, and say who looks after them from now on. For projects without a customer, do the same under **Accounts**. The page says for each whether it worked. A customer who has products, open bills or orders with you stays with you until these are over. You take customers back the same way, or on their page with **Take them over**. If their reseller [sells to them here](resellers-who-sell.md#take-their-customers-over), you say whether that ends.
 
 A customer who goes to somebody else keeps their projects as they are. If the reseller has a name of their own, their people [need new passkeys](brands.md#give-a-customer-another-brand), and get an email about it.
 

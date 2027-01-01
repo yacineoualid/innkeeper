@@ -86,7 +86,7 @@ Once a week, a nightly backup also removes data that no backup needs any longer,
 
 ## When you hear about it
 
-The console's **Overview** shows whether backups are well, and what is wrong with which project:
+The [overview](overview.md) says whether all projects were backed up, and if not, what is wrong with which:
 
 | | When |
 |---|---|
@@ -104,7 +104,7 @@ Those with an [email relay](setup-and-settings.md#email-relay) also get an email
 - **One when all is well again.** Something that goes wrong within the same day after that is in the next day's email.
 - **None between 1:00 and 8:00.** By then the night's backups are over, those that are tried again too.
 
-Projects with **Back up every night** turned off are left out, except for damage and for backups that are gone. Without a place for backups there is nothing to tell: the Overview says that nothing is backed up.
+Projects with **Back up every night** turned off are left out, except for damage and for backups that are gone. Without a place for backups there is nothing to tell: [advice](advice.md) says that nothing is backed up.
 
 If the control plane itself is off, nobody is written to. Watch it from elsewhere, for example with a service that asks for `https://<panel>/healthz`.
 

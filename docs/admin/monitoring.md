@@ -62,7 +62,7 @@ The page of a server has the requests to all its sites together.
 
 ## Alerts
 
-**Console → Overview → Alerts** shows what is wrong now, and what was in the last 7 days. The page of a server and the page of a project show their own. What you can do something about is also on the list of [what needs you](what-needs-you.md).
+**What needs you → Alerts**, behind the last line of the yellow box on the [overview](overview.md), shows what is wrong now, and what was in the last 7 days. The page of a server and the page of a project show their own. What you can do something about is also on the list of [what needs you](what-needs-you.md).
 
 | Alert | It begins | It is over | What to do |
 |---|---|---|---|

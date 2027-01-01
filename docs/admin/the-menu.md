@@ -10,7 +10,7 @@ Everybody sees only what their [role](staff-and-roles.md) and [what the installa
 
 | | Entry | Its tabs |
 |---|---|---|
-| | **Overview** | |
+| | [**Overview**](overview.md) | |
 | | **Ask**, with an [assistant](assistant.md) | |
 | *Customers* | **Customers** | [Customers](customers.md), [Resellers](resellers.md) |
 | | **Projects** | Projects, and [Hosting accounts](hosting-accounts.md) with their limits |
