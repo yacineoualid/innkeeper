@@ -175,7 +175,7 @@ func TestFindNobody(t *testing.T) {
 		t.Errorf("a domain that nobody has: %+v, %v", got, err)
 	}
 	// Name servers in the host's own network are not asked.
-	for a, want := range map[string]bool{"203.0.113.5": true, "2001:db8::1": true, "10.0.0.1": false, "127.0.0.1": false, "169.254.169.254": false, "100.64.0.1": false, "::1": false, "fd00::1": false, "fe80::1": false, "0.0.0.0": false, "224.0.0.1": false} {
+	for a, want := range map[string]bool{"203.0.113.5": true, "2001:db8::1": true, "10.0.0.1": false, "127.0.0.1": false, "169.254.169.254": false, "100.64.0.1": false, "::1": false, "fd00::1": false, "fe80::1": false, "fec0::5054:ff:fe12:3456": false, "0.0.0.0": false, "224.0.0.1": false} {
 		if Public(netip.MustParseAddr(a)) != want {
 			t.Errorf("Public(%s) = %v", a, !want)
 		}
