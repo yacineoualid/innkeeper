@@ -3714,9 +3714,9 @@ test("has a second name server join, which answers the same", async () => {
   await confirmed(
     page,
     () => adds.getByRole("button", { name: "Show the command" }).click(),
-    adds.getByLabel("Join command"),
+    adds.getByLabel("Join command", { exact: true }),
   );
-  const command = await adds.getByLabel("Join command").inputValue();
+  const command = await adds.getByLabel("Join command", { exact: true }).inputValue();
   await expect(adds.getByText("It has not called yet")).toBeVisible();
   secondServer("join", command.match(/ikjoin_\S+/)?.[0] ?? "");
   // The window finds out by itself.

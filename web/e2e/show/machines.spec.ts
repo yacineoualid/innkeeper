@@ -16,7 +16,9 @@ test("a server is added, and the window says when it is there", async ({ page })
   await expectAccessible(page, "the window with each job");
   await window.getByRole("radio", { name: /^A second name server/ }).check();
   await window.getByRole("button", { name: "Show the command" }).click();
-  await expect(window.getByLabel("Join command")).toHaveValue(/install\.sh --join ikjoin_/);
+  await expect(window.getByLabel("Join command", { exact: true })).toHaveValue(
+    /install\.sh --join ikjoin_/,
+  );
   await expectAccessible(page, "the command for a new server");
   await window.getByRole("button", { name: "Close" }).first().click();
   await expect(page.getByRole("list", { name: "Servers that are awaited" })).toContainText(
