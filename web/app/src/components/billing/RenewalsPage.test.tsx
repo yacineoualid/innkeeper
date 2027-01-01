@@ -33,6 +33,7 @@ function server(automatic = false, restored = false) {
     closed: [] as string[],
     stopped: [] as string[],
     reminders: [] as { days: number; short: boolean }[],
+    removal: [] as { remove: boolean; removeDays: number }[],
   };
   const transport = createRouterTransport(({ service }) => {
     service(PriceChangeService, {
@@ -189,6 +190,10 @@ function server(automatic = false, restored = false) {
         ],
       }),
       listEnded: () => ({ projects: [], remove: false, removeDays: 30 }),
+      saveRemoval: (req) => {
+        calls.removal.push({ remove: req.remove, removeDays: req.removeDays });
+        return {};
+      },
       saveEndingRules: (req) => {
         calls.early.push([req.leaveEarly, req.allBack]);
         return {};
@@ -264,15 +269,16 @@ describe("RenewalsPage", () => {
     const table = await screen.findByRole("table", { name: "The next 30 days" });
     expect(within(table).getByText("€15.00")).toBeVisible();
     expect(within(table).getByText(/Jan 4, 2027 to Feb 3, 2027|January 4, 2027 to/)).toBeVisible();
-    expect(screen.getByText("One bill is due, and goes out at once.")).toBeVisible();
     await expectAccessible(container);
-
-    const days = screen.getByLabelText("Days before a period begins");
+    fireEvent.click(screen.getByRole("button", { name: "Turn automatic bills on…" }));
+    const window = within(screen.getByRole("dialog", { name: "Bills that come by themselves" }));
+    expect(window.getByText("One bill is due, and goes out at once.")).toBeVisible();
+    const days = window.getByLabelText("Days before a period begins");
     fireEvent.change(days, { target: { value: "90" } });
-    fireEvent.click(screen.getByRole("button", { name: "Turn them on" }));
-    expect(await screen.findByText("Enter a number of days from 0 to 60.")).toBeVisible();
+    fireEvent.click(window.getByRole("button", { name: "Turn them on" }));
+    expect(await window.findByText("Enter a number of days from 0 to 60.")).toBeVisible();
     fireEvent.change(days, { target: { value: "7" } });
-    fireEvent.click(screen.getByRole("button", { name: "Turn them on" }));
+    fireEvent.click(window.getByRole("button", { name: "Turn them on" }));
     await waitFor(() => expect(calls.automatic).toHaveLength(1));
     expect(calls.automatic[0]).toMatchObject({ automatic: true, leadDays: 7 });
   });
@@ -303,9 +309,12 @@ describe("RenewalsPage", () => {
     expect(screen.getByRole("list", { name: "Money to send back" })).toHaveTextContent(
       "Dora€21.00",
     );
-    fireEvent.click(screen.getByLabelText(/^After their first period/));
+    expect(
+      screen.getByText("Bills come by themselves. One is due within 30 days: €15.00."),
+    ).toBeVisible();
+    fireEvent.click(screen.getByRole("switch", { name: "Consumers can leave early" }));
     await waitFor(() => expect(calls.early).toEqual([[false, false]]));
-    const all = screen.getByLabelText(/^Whoever withdraws within 14 days gets all of it back/);
+    const all = screen.getByRole("switch", { name: "All of it comes back" });
     await waitFor(() => expect(all).toBeEnabled());
     expect(all).not.toBeChecked();
   });
@@ -323,16 +332,40 @@ describe("RenewalsPage", () => {
   it("saves when customers are reminded", async () => {
     const { calls, transport } = server(true);
     renderWithApi(<RenewalsPage canManage />, transport);
-    const form = within(await screen.findByRole("form", { name: "Reminders" }));
+    expect(
+      await screen.findByText("45 days before a period of half a year or more begins"),
+    ).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Change… Reminders of what renews" }));
+    const form = within(screen.getByRole("dialog", { name: "Reminders" }));
     const days = form.getByLabelText(/^Days before a period of half a year/);
     expect(days).toHaveValue("45");
     fireEvent.change(days, { target: { value: "x" } });
-    fireEvent.click(form.getByRole("button", { name: "Save the reminders" }));
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
     expect(await form.findByText("Enter a number of days from 0 to 90.")).toBeVisible();
     fireEvent.change(days, { target: { value: "30" } });
     fireEvent.click(form.getByLabelText(/^Remind consumers twice a year/));
-    fireEvent.click(form.getByRole("button", { name: "Save the reminders" }));
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(calls.reminders).toEqual([{ days: 30, short: false }]));
+  });
+
+  it("removes no project until the host turns that on", async () => {
+    const { calls, transport } = server(true);
+    renderWithApi(<RenewalsPage canManage />, transport);
+    expect(await screen.findByText("They stay until you remove them")).toBeVisible();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Change… Projects whose product has ended" }),
+    );
+    const form = within(screen.getByRole("dialog", { name: "Projects whose product has ended" }));
+    expect(form.queryByLabelText("Days after the end")).toBeNull();
+    fireEvent.click(form.getByLabelText("Remove them after some time"));
+    const days = form.getByLabelText("Days after the end");
+    expect(form.getByText(/they count from today/)).toBeVisible();
+    fireEvent.change(days, { target: { value: "6" } });
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    expect(await form.findByText(/^Enter a number of days from 7 to 365/)).toBeVisible();
+    fireEvent.change(days, { target: { value: "60" } });
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(calls.removal).toEqual([{ remove: true, removeDays: 60 }]));
   });
 
   it("shows cancellations that somebody has to look at", async () => {
@@ -381,6 +414,7 @@ describe("RenewalsPage", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Try again for Carla" }));
     expect(await screen.findByText(/the country is missing/i)).toBeVisible();
     expect(calls.billed).toEqual(["c3"]);
+    fireEvent.click(screen.getByRole("button", { name: "Change… Bills that come by themselves" }));
     fireEvent.click(screen.getByRole("button", { name: "Turn them off" }));
     await waitFor(() => expect(calls.automatic[0]).toMatchObject({ automatic: false }));
   });

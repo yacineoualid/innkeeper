@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { Notice, SelectField } from "@innkeeper/ui";
+import { Notice, PageHead } from "@innkeeper/ui";
 import { ForFirm, firmName, useFirmChoice } from "../../lib/firm.tsx";
-import { salesSection, salesSections } from "../../lib/sales.ts";
+import { type SalesSection, salesSection, salesSections } from "../../lib/sales.ts";
 import { BankPage } from "../billing/BankPage.tsx";
 import { BillsPage } from "../billing/BillsPage.tsx";
 import { BooksPage } from "../billing/BooksPage.tsx";
@@ -20,6 +20,7 @@ import { ShopPage } from "./ShopPage.tsx";
 import { TaxesPage } from "./TaxesPage.tsx";
 import { TermsList } from "./TermsList.tsx";
 import { VouchersPage } from "./VouchersPage.tsx";
+import { WhoseSales } from "./WhoseSales.tsx";
 
 /** A reseller as whoever sells to their customers here (ADR-0069). */
 export interface SellingReseller {
@@ -29,6 +30,9 @@ export interface SellingReseller {
   /** They are no reseller any more, and have the books of what they sold. */
   former: boolean;
 }
+
+/** Those that say in their own head how things are. */
+const withHead: SalesSection[] = ["bills", "payments", "not-paid", "renewals"];
 
 /** What the host or a reseller sells, at which prices and as whom (ADR-0045). */
 export function SalesPage({
@@ -60,30 +64,15 @@ export function SalesPage({
   if (waits) return <p className="text-fg-muted">Loading…</p>;
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-semibold">
-        {salesSections.find((s) => s.id === current)?.label ?? "Sales"}
-      </h1>
+      {firm && <WhoseSales firms={firms} firm={firm} onChoose={go} />}
+      {(!current || !withHead.includes(current)) && (
+        <PageHead title={salesSections.find((s) => s.id === current)?.label ?? "Sales"} />
+      )}
       {reseller?.former && (
         <Notice tone="info">
           You are no reseller here any more, so nothing new is sold. Money can still come, and you
           may have to show the books for years: take them along under Books.
         </Notice>
-      )}
-      {firm && (
-        <div className="max-w-sm">
-          <SelectField
-            label="Firm"
-            hint="Each has its own products, bills, books and settings."
-            value={firm.id}
-            onChange={(e) => go(e.target.value)}
-          >
-            {firms.map((f) => (
-              <option key={f.id} value={f.id}>
-                {firmName(f)}
-              </option>
-            ))}
-          </SelectField>
-        </div>
       )}
       {/* All of it is about that firm, and begins anew with another one. */}
       <ForFirm

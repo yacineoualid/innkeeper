@@ -22,7 +22,7 @@ export function answersBehind(): Made[] {
       }),
     }),
     made(ResellerService, { listResellerPlans: () => ({ plans: [] }) }),
-    made(WithdrawalService, { listRights: () => ({}) }),
+    made(WithdrawalService, { listRights: () => ({}), listWithdrawals: () => ({}) }),
     made(TermsService, {
       listAgreements: ({ customerId }) => {
         const c = customers.find((c) => c.id === customerId);

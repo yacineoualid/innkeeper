@@ -19,6 +19,16 @@ import {
   test,
 } from "@playwright/test";
 import { expectAccessible } from "../lib/accessible.ts";
+import {
+  billIs,
+  findBill,
+  issueIt,
+  lateBill,
+  paid,
+  takeBack,
+  turnBillsOn,
+  turnLettersOn,
+} from "../lib/bills.ts";
 import { addCustomer, openCustomer, openPart, removeCustomer } from "../lib/customers.ts";
 import { answerTicket, moreOfTicket, openTicket, ticketList } from "../lib/desk.ts";
 import { accept as acceptInvitation, confirmed } from "../lib/newcomer.ts";
@@ -1583,11 +1593,7 @@ async function renewByEmail(name: string, address: string) {
   await expect(page.getByText("What they had (1)")).toBeVisible();
   await openPart(page, "bills");
   await page.getByRole("link", { name: `Bill ${number}`, exact: true }).click();
-  await page.getByRole("button", { name: "Write a payment down…" }).click();
-  await page.getByRole("button", { name: "Write it down" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: /^Bill INV-/ })).toContainText(
-    "Settled",
-  );
+  await paid(page);
 }
 
 async function billByEmail() {
@@ -1612,11 +1618,7 @@ async function billByEmail() {
   await bill.getByLabel("What it is for").fill("Ein Umzug");
   await bill.getByLabel("Price of one in EUR").fill("119");
   await bill.getByRole("button", { name: "Save the draft" }).click();
-  await page.getByRole("button", { name: "Issue it…" }).click();
-  await page.getByRole("button", { name: "Issue it", exact: true }).click();
-  const heading = page.getByRole("heading", { level: 1, name: /^Bill INV-/ });
-  await expect(heading).toBeVisible();
-  const number = /INV-[\d-]*\d/.exec((await heading.textContent()) ?? "")?.[0] ?? "none";
+  const number = await issueIt(page);
   systemCheck(
     "mail",
     account,
@@ -1628,12 +1630,12 @@ async function billByEmail() {
     `Attachment: ${number}.pdf, application/pdf, begins with b'%PDF-'`,
   );
   await page.reload();
-  await expect(page.getByRole("list", { name: "Emails" })).toContainText(address);
-  await page.getByRole("button", { name: "Write a payment down…" }).click();
-  await page.getByRole("button", { name: "Write it down" }).click();
-  await expect(heading).toContainText("Settled");
+  await expect(page.getByRole("list", { name: "What happens with it" })).toContainText(
+    `, to ${address}`,
+  );
+  await paid(page);
   if (billing) await renewByEmail(name, address);
-  await page.getByRole("link", { name: "The customer" }).click();
+  await page.getByRole("main").getByRole("link", { name, exact: true }).click();
   await removeCustomer(page, name);
   await page.goto("/console/sales/bills");
   await expect(page.getByText(/^Bert Beispiel \(gone\)/).first()).toBeVisible();
@@ -1796,13 +1798,9 @@ test("sells a customer hosting, at a price that stays theirs, on the host's term
       await bill.getByLabel("Tax is in the price").uncheck();
     }
     await bill.getByRole("button", { name: "Save the draft" }).click();
-    await page.getByRole("button", { name: "Issue it…" }).click();
-    await page.getByRole("button", { name: "Issue it", exact: true }).click();
-    const heading = page.getByRole("heading", { level: 1, name: /^Bill INV-/ });
-    await expect(heading).toBeVisible();
-    billNumbers.push(/INV-[\d-]*\d/.exec((await heading.textContent()) ?? "")?.[0] ?? "none");
+    billNumbers.push(await issueIt(page));
   }
-  await expect(page.getByText(/Without an email relay/)).toBeVisible();
+  await expect(page.getByText(/\. Not sent by email$/)).toBeVisible();
   const paper = await saved(page);
   expect(paper.subarray(0, 8).toString()).toBe("%PDF-1.7");
   await anna.goto("/panel/bills");
@@ -1829,9 +1827,9 @@ test("sells a customer hosting, at a price that stays theirs, on the host's term
   await expect(page.getByRole("checkbox", { name: "BOULANGERIE ANNA" })).toBeChecked();
   await page.getByRole("button", { name: "Book 1 payment" }).click();
   await expect(page.getByText("1 payment is booked.")).toBeVisible();
-  await page.getByRole("button", { name: "€812.00 from Finanzamt is no customer's" }).click();
+  await page.getByRole("button", { name: "No customer’s… €812.00 from Finanzamt" }).click();
   await page.getByRole("button", { name: "Take it off the list" }).click();
-  await expect(page.getByText("Nothing waits.")).toBeVisible();
+  await expect(page.getByText("Nothing waits to be booked")).toBeVisible();
   await anna.reload();
   await expect(anna.getByText("Paid", { exact: true })).toBeVisible();
 
@@ -1842,12 +1840,8 @@ test("sells a customer hosting, at a price that stays theirs, on the host's term
   await expect(page.getByRole("table", { name: "Firms" })).toContainText(
     "FR12345678903Boulangerie Anna SARL€14.20",
   );
-  await page.goto("/console/sales/bills");
-  await page.getByRole("link", { name: `Bill ${billNumbers[1]}`, exact: true }).click();
-  await page.getByRole("button", { name: "Take it back…" }).click();
-  const back = page.getByRole("form", { name: "Take it back" });
-  await back.getByLabel("Why").fill("You moved it yourself.");
-  await back.getByRole("button", { name: "Write the credit note" }).click();
+  await findBill(page, billNumbers[1] ?? "");
+  await takeBack(page, "You moved it yourself.");
   await expect(page.getByRole("list", { name: "Credit notes" })).toContainText(/CN-\d+-0001/);
 
   // Nobody stops selling what somebody has, nor once there are bills, which have to be kept.
@@ -1858,13 +1852,11 @@ test("sells a customer hosting, at a price that stays theirs, on the host's term
 
   // Bills come by themselves from now on, once it is said until when the old things are paid.
   await page.goto("/console/sales/renewals");
-  const paid = page.getByRole("form", { name: "Until when are these paid?" });
-  await expect(paid.getByRole("listitem")).toHaveCount(2);
-  await paid.getByRole("button", { name: "Save the days" }).click();
-  await expect(paid).toHaveCount(0);
-  await expect(page.getByText("No bill is due today.")).toBeVisible();
-  await page.getByRole("button", { name: "Turn them on" }).click();
-  await expect(page.getByText(/^They are on\./)).toBeVisible();
+  const days = page.getByRole("form", { name: "Until when are these paid?" });
+  await expect(days.getByRole("listitem")).toHaveCount(2);
+  await days.getByRole("button", { name: "Save the days" }).click();
+  await expect(days).toHaveCount(0);
+  await turnBillsOn(page);
   billing = true;
   // Both renew on the same day, so one bill has them.
   const coming = page.getByRole("table", { name: "The next 30 days" }).getByRole("row");
@@ -1936,9 +1928,7 @@ async function billFor(name: string, price: string) {
   await draft.getByLabel("What it is for").fill("A small thing");
   await draft.getByLabel("Price of one in EUR").fill(price);
   await draft.getByRole("button", { name: "Save the draft" }).click();
-  await page.getByRole("button", { name: "Issue it…" }).click();
-  await page.getByRole("button", { name: "Issue it", exact: true }).click();
-  await expect(page.getByRole("heading", { level: 1, name: /^Bill INV-/ })).toBeVisible();
+  await issueIt(page);
   const link = await page.getByLabel("Link for paying", { exact: true }).inputValue();
   return { customer, bill: page.url(), link };
 }
@@ -1977,15 +1967,13 @@ test("has a customer pay by card, and gives the money back", async () => {
   await payByCard(link);
   systemCheck("pay-kept", account, uid, payments.key, payments.card.slice(-4));
   await page.goto(bill);
-  const heading = page.getByRole("heading", { level: 1, name: /^Bill INV-/ });
-  await expect(heading).toContainText("Settled");
+  await expect(billIs(page, "Paid")).toBeVisible();
   await expect(page.getByText(/Visa 4242/)).toBeVisible();
 
   // It is taken back, and the money goes to the card again.
-  await page.getByRole("button", { name: "Take it back…" }).click();
-  await page.getByLabel("Why").fill("It never came");
-  await page.getByRole("button", { name: "Write the credit note" }).click();
-  await expect(page.getByText(/all of it was taken back/)).toBeVisible();
+  await takeBack(page, "It never came");
+  await expect(page.getByRole("list", { name: "Credit notes" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Take it back…/ })).toHaveCount(0);
   await page.goto(customer);
   await expect(page.getByText(/They have €50\.00 of credit\./)).toBeVisible();
   await openPart(page, "bills");
@@ -1998,7 +1986,7 @@ test("has a customer pay by card, and gives the money back", async () => {
   await expect(page.getByText(/of credit/)).toHaveCount(0);
 
   // What Stripe has and what the books say is the same, to the cent.
-  await page.goto("/console/sales/ways-to-pay");
+  await page.goto("/console/sales/payments");
   await page.getByRole("button", { name: "Ask Stripe now" }).click();
   await expect(page.getByText("-€1.00", { exact: true })).toBeVisible(); // its fee
   await expect(page.getByText("Your books have another sum")).toHaveCount(0);
@@ -5238,17 +5226,10 @@ test("suspends what is not paid for, lets it go on with the payment, and ends it
 
   // Weeks pass, and the letter goes out.
   systemCheck("late-bill", project, theirs, number);
-  await page.goto("/console/sales/not-paid");
-  const late = page
-    .getByRole("list", { name: "Not paid", exact: true })
-    .getByRole("listitem")
-    .filter({ has: page.getByRole("link", { name: number, exact: true }) });
-  await expect(late).toContainText("26 days ago");
-  await page.getByRole("button", { name: "Turn them on" }).click();
-  await expect(
-    page.getByText(/^They are on\. .* within 45 days, the contract ends\.$/),
-  ).toBeVisible();
-  await late.getByRole("button", { name: `Write now about ${number}` }).click();
+  await turnLettersOn(page);
+  const late = lateBill(page, number);
+  await expect(late).toContainText("26 days late");
+  await late.getByRole("button", { name: `Write to them now about ${number}` }).click();
   await expect(late.getByText("The letter is on its way.")).toBeVisible();
   systemCheck(
     "mail",
@@ -5261,7 +5242,10 @@ test("suspends what is not paid for, lets it go on with the payment, and ends it
     `Attachment: ${number}.pdf`,
   );
   await page.reload();
-  await expect(late).toContainText(`${project} is suspended on `);
+  // All that comes now has its day, up to the end of the contract.
+  const course = late.getByRole("list", { name: `Where ${number} stands` });
+  await expect(course.getByText("Stands still")).toBeVisible();
+  await expect(course.getByRole("listitem").last()).toContainText("Ends");
 
   // It is suspended. That is not done on every day of the week, so somebody does it by hand,
   // and late.sh says that it is for the bill.
@@ -5304,9 +5288,7 @@ test("suspends what is not paid for, lets it go on with the payment, and ends it
     await payByCard(toPay);
   } else {
     await page.goto(bill);
-    await page.getByRole("button", { name: "Write a payment down…" }).click();
-    await page.getByRole("button", { name: "Write it down" }).click();
-    await expect(heading).toContainText("Settled");
+    await paid(page);
   }
   systemCheck("late-runs", project, theirs, first.domain, "20");
   systemCheck(
@@ -5353,12 +5335,16 @@ test("suspends what is not paid for, lets it go on with the payment, and ends it
     .getByRole("list", { name: "Projects whose product has ended" })
     .getByRole("listitem");
   await expect(ended).toContainText("It stays until you remove it.");
-  const removal = page.getByRole("form", { name: "Removing projects whose product has ended" });
-  await removal.getByLabel("Remove them after some time").check();
-  await removal.getByRole("button", { name: "Save" }).click();
+  const removal = async (on: boolean) => {
+    await page.getByRole("button", { name: "Change… Projects whose product has ended" }).click();
+    const window = page.getByRole("dialog", { name: "Projects whose product has ended" });
+    await window.getByLabel("Remove them after some time").setChecked(on);
+    await window.getByRole("button", { name: "Save" }).click();
+    await expect(window).toHaveCount(0);
+  };
+  await removal(true);
   await expect(ended).toContainText(/It is removed on .* Its owners get an email a week before\./);
-  await removal.getByLabel("Remove them after some time").uncheck();
-  await removal.getByRole("button", { name: "Save" }).click();
+  await removal(false);
   await expect(ended).toContainText("It stays until you remove it.");
 
   // With another product, it goes on as it was.
@@ -6911,17 +6897,16 @@ test("rebuilds the lost server from its backups, with the recovery kit", async (
     // Innkeeper does not know the bills since its backup, and sends none by itself.
     await page.goto("/console/sales/renewals");
     await expect(page.getByText(/does not know the bills since/)).toBeVisible();
-    await expect(page.getByRole("button", { name: "Turn them on" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Turn automatic bills on…" })).toBeVisible();
     // Nor who has paid: it writes no letters, and suspends nobody.
     await page.goto("/console/sales/not-paid");
-    await expect(page.getByText(/^They are off\./)).toBeVisible();
+    await expect(page.getByText(/Letters are turned off/)).toBeVisible();
   }
   if (late) {
     // It asked Stripe what was paid since, before anybody could pay a second time.
     await expect(async () => {
       await page.goto(late.bill);
-      const heading = page.getByRole("heading", { level: 1, name: /^Bill INV-/ });
-      await expect(heading).toContainText("Settled", { timeout: 2_000 });
+      await expect(billIs(page, "Paid")).toBeVisible({ timeout: 2_000 });
     }).toPass({ timeout: 3 * 60_000 });
   }
   systemCheck("whole-after", account, uid, box.name, ...domains);

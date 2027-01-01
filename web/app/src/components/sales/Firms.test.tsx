@@ -144,6 +144,12 @@ function Sells() {
   return <p>{useSellsDomains(true) ? "It sells domains" : "It sells none"}</p>;
 }
 
+/** Chooses another firm beside the tabs. */
+async function choose(name: string) {
+  fireEvent.keyDown(await screen.findByRole("button", { name: /^Sales of/ }), { key: "Enter" });
+  fireEvent.click(await screen.findByRole("menuitemradio", { name }));
+}
+
 describe("several firms", () => {
   beforeEach(() => sessionStorage.clear());
 
@@ -151,7 +157,7 @@ describe("several firms", () => {
     const { transport, asked } = server(false);
     renderWithApi(page(), transport);
     expect(await screen.findByText("Red product")).toBeVisible();
-    expect(screen.queryByLabelText("Firm")).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Sales of/ })).toBeNull();
     expect(asked).toContain("listProducts ");
   });
 
@@ -165,7 +171,7 @@ describe("several firms", () => {
       transport,
     );
     expect(await screen.findByText("It sells domains")).toBeVisible();
-    fireEvent.change(await screen.findByLabelText("Firm"), { target: { value: "blue" } });
+    await choose("Blue Hosting");
     // Only the first one does.
     expect(await screen.findByText("It sells none")).toBeVisible();
   });
@@ -173,7 +179,7 @@ describe("several firms", () => {
   it("shows one firm at a time, and keeps which", async () => {
     const { transport, asked } = server();
     const { container, unmount } = renderWithApi(page(), transport);
-    fireEvent.change(await screen.findByLabelText("Firm"), { target: { value: "blue" } });
+    await choose("Blue Hosting");
     expect(await screen.findByText("Blue product")).toBeVisible();
     expect(screen.queryByText("Red product")).toBeNull();
     expect(asked).toContain("listProducts blue");
@@ -215,7 +221,7 @@ describe("several firms", () => {
     fireEvent.change(at, { target: { value: "b2" } });
     fireEvent.click(within(form).getByRole("button", { name: "Add this firm" }));
     await waitFor(() => expect(asked).toContain("addSeller Blue Ltd at b2"));
-    expect(await screen.findByLabelText("Firm")).toHaveValue("blue");
+    expect(await screen.findByRole("button", { name: "Sales of Blue Hosting" })).toBeVisible();
     await waitFor(() => expect(asked).toContain("readSeller blue"));
   });
 

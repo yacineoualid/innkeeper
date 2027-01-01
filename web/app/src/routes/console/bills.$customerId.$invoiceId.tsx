@@ -12,7 +12,7 @@ export const Route = createFileRoute("/console/bills/$customerId/$invoiceId")({ 
 function Bill() {
   const { customerId, invoiceId } = Route.useParams();
   const navigate = Route.useNavigate();
-  const { can, firmId, former, resellerId } = useSide();
+  const { can, firmId, resellerId } = useSide();
   return (
     <ForFirm id={firmId} resellerId={resellerId}>
       <InvoicePage
@@ -21,25 +21,13 @@ function Bill() {
         invoiceId={invoiceId}
         canManage={can(Permission.SalesManage)}
         back={
-          customerId === "gone" || former ? (
-            <Link
-              to="/console/sales/{-$section}"
-              params={{ section: "bills" }}
-              className="text-sm text-fg-muted underline-offset-4 hover:underline"
-            >
-              All bills
-            </Link>
-          ) : (
-            <Link
-              to="/console/customers/$customerId"
-              params={{ customerId }}
-              className="text-sm text-fg-muted underline-offset-4 hover:underline"
-            >
-              The customer
-            </Link>
-          )
+          <Link to="/console/sales/{-$section}" params={{ section: "bills" }}>
+            Bills
+          </Link>
         }
-        onRemoved={() => navigate({ to: "/console/customers/$customerId", params: { customerId } })}
+        onRemoved={() =>
+          navigate({ to: "/console/sales/{-$section}", params: { section: "bills" } })
+        }
       />
     </ForFirm>
   );

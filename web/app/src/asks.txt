@@ -279,6 +279,7 @@ InvitationService.acceptInvitation
 InvitationService.beginAcceptInvitation
 InvitationService.finishAcceptInvitation
 InvitationService.getInvitation
+InvoiceService.countInvoices
 InvoiceService.creditInvoice
 InvoiceService.issueInvoice
 InvoiceService.listAllInvoices

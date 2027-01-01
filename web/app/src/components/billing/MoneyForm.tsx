@@ -16,6 +16,7 @@ export function MoneyForm({
   kind,
   invoice,
   credit,
+  bare = false,
   onDone,
   onCancel,
 }: {
@@ -25,6 +26,8 @@ export function MoneyForm({
   invoice?: Invoice;
   /** Of a refund, what they have. Of a payment without a bill, its currency. */
   credit?: Money;
+  /** It is alone in a window, and needs no frame. */
+  bare?: boolean;
   onDone: () => Promise<unknown>;
   onCancel: () => void;
 }) {
@@ -72,7 +75,9 @@ export function MoneyForm({
       onSubmit={save}
       noValidate
       aria-label={payment ? "Write a payment down" : "Pay credit out"}
-      className="flex flex-col gap-4 rounded-md border border-line p-3"
+      className={
+        bare ? "flex flex-col gap-4" : "flex flex-col gap-4 rounded-md border border-line p-3"
+      }
     >
       <p className="text-sm">
         {payment

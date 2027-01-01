@@ -17,9 +17,12 @@ export interface Choice {
 
 /** Chooses whose a payment is, and for which bill. */
 export function ChooseForm({
+  bare = false,
   onDone,
   onCancel,
 }: {
+  /** It is alone in a window, and needs no frame. */
+  bare?: boolean;
   onDone: (choice: Choice) => void;
   onCancel: () => void;
 }) {
@@ -53,7 +56,9 @@ export function ChooseForm({
     <form
       aria-label="Whose is it"
       noValidate
-      className="flex flex-col gap-3 rounded-md border border-line p-3"
+      className={
+        bare ? "flex flex-col gap-4" : "flex flex-col gap-3 rounded-md border border-line p-3"
+      }
       onSubmit={(e) => {
         e.preventDefault();
         const customer = customers.find((c) => c.id === customerId);

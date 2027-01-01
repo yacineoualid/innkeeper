@@ -45,6 +45,13 @@ export function whatFor(i: Pick<Invoice, "kind" | "what" | "lines" | "correctsNu
   return some([first, ...others.map(within)], i.lines);
 }
 
+/** What is billed, below zero for what takes something back. */
+export function signedGross(i: Pick<Invoice, "kind" | "gross">): string {
+  if (!i.gross) return "";
+  const back = i.kind === InvoiceKind.CREDIT_NOTE;
+  return moneyText(back ? { ...i.gross, units: -i.gross.units } : i.gross);
+}
+
 export type BillLook = { label: string; tone: "good" | "bad" | "wait" };
 
 /** How a bill stands, in one word. */

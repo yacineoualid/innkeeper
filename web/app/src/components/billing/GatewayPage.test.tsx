@@ -4,6 +4,7 @@ import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, createRouterTransport, type Transport } from "@connectrpc/connect";
 import {
+  BankService,
   type ConnectGatewayRequest,
   CustomerService,
   GatewaySchema,
@@ -15,6 +16,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { StepUpProvider } from "../StepUp.tsx";
 import { expectAccessible, renderWithApi } from "../test-utils.tsx";
+import { BankPage } from "./BankPage.tsx";
 import { GatewayPage } from "./GatewayPage.tsx";
 
 type Fields = Omit<MessageInitShape<typeof GatewaySchema>, "$typeName" | "$unknown">;
@@ -109,12 +111,18 @@ describe("after a backup", () => {
         listCustomers: () => ({ customers: [{ id: "c1", name: "Annas Bakery" }] }),
       });
       service(InvoiceService, { listInvoices: () => ({ invoices: [] }) });
+      service(BankService, { listBankEntries: () => ({}) });
     });
-    const { container } = show(transport);
+    const keys = show(transport);
     expect(await screen.findByText(/so that nobody pays twice/)).toBeInTheDocument();
     expect(screen.queryByText(/Your customers can pay their bills by card/)).toBeNull();
+    // What came is with the payments.
+    expect(screen.getByRole("link", { name: "Payments" })).toBeInTheDocument();
+    await expectAccessible(keys.container);
+    keys.unmount();
+    const { container } = renderWithApi(<BankPage canManage />, transport);
+    fireEvent.click(await screen.findByRole("button", { name: "Take the €50.00 off the list" }));
     await expectAccessible(container);
-    fireEvent.click(screen.getByRole("button", { name: "Take the €50.00 off the list" }));
     expect(screen.getByText(/if you gave the money back at Stripe/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     fireEvent.click(screen.getByRole("button", { name: "Say whose the €50.00 are" }));

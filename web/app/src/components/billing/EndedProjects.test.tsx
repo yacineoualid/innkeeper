@@ -2,12 +2,7 @@
 
 import { type Timestamp, timestampDate, timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, createRouterTransport } from "@connectrpc/connect";
-import {
-  EndedWait,
-  EndingService,
-  type KeepEndedRequest,
-  type SaveRemovalRequest,
-} from "@innkeeper/api";
+import { EndedWait, EndingService, type KeepEndedRequest } from "@innkeeper/api";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { dayText } from "../../lib/billing.ts";
@@ -18,46 +13,40 @@ const on = (y: number, m: number, d: number): Timestamp => timestampFromMs(Date.
 const ended = { endedOn: on(2027, 3, 22) };
 const anna = { customerId: "c1", customerName: "Annas Bakery" };
 
-function show({ remove = true, canManage = true, some = true } = {}) {
-  const calls = { kept: [] as KeepEndedRequest[], rules: [] as SaveRemovalRequest[] };
+function show({ canManage = true } = {}) {
+  const calls = { kept: [] as KeepEndedRequest[] };
   const transport = createRouterTransport(({ service }) => {
     service(EndingService, {
       listEnded: () => ({
-        remove,
+        remove: true,
         removeDays: 30,
-        projects: some
-          ? [
-              { projectId: "p1", name: "shop", ...anna, ...ended, removeOn: on(2027, 4, 21) },
-              {
-                projectId: "p2",
-                name: "blog",
-                ...anna,
-                ...ended,
-                removeOn: on(2027, 5, 11),
-                saidOn: on(2027, 5, 4),
-                keepUntil: on(2027, 5, 10),
-              },
-              { projectId: "p3", name: "bad", ...anna, ...ended, wait: EndedWait.STAFF },
-              {
-                projectId: "p4",
-                name: "full",
-                ...ended,
-                wait: EndedWait.BACKUP_FAILED,
-                problem: "the disk is full",
-              },
-              { projectId: "p5", name: "old", ...anna, ...ended },
-            ]
-          : [],
+        projects: [
+          { projectId: "p1", name: "shop", ...anna, ...ended, removeOn: on(2027, 4, 21) },
+          {
+            projectId: "p2",
+            name: "blog",
+            ...anna,
+            ...ended,
+            removeOn: on(2027, 5, 11),
+            saidOn: on(2027, 5, 4),
+            keepUntil: on(2027, 5, 10),
+          },
+          { projectId: "p3", name: "bad", ...anna, ...ended, wait: EndedWait.STAFF },
+          {
+            projectId: "p4",
+            name: "full",
+            ...ended,
+            wait: EndedWait.BACKUP_FAILED,
+            problem: "the disk is full",
+          },
+          { projectId: "p5", name: "old", ...anna, ...ended },
+        ],
       }),
       keepEnded: (req) => {
         calls.kept.push(req);
         if (req.projectId === "p5") {
           throw new ConnectError("choose a day from today on", Code.InvalidArgument);
         }
-        return {};
-      },
-      saveRemoval: (req) => {
-        calls.rules.push(req);
         return {};
       },
     });
@@ -125,26 +114,9 @@ describe("EndedProjects", () => {
     expect(await old.findByText(/Choose a day from today on/i)).toBeVisible();
   });
 
-  it("removes none until the host turns that on", async () => {
-    const { calls } = show({ remove: false, some: false });
-    expect(await screen.findByText("None.")).toBeVisible();
-    expect(screen.queryByLabelText("Days after the end")).toBeNull();
-    fireEvent.click(screen.getByLabelText("Remove them after some time"));
-    const days = screen.getByLabelText("Days after the end");
-    expect(screen.getByText(/they count from today/)).toBeVisible();
-    fireEvent.change(days, { target: { value: "6" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(await screen.findByText(/^Enter a number of days from 7 to 365/)).toBeVisible();
-    fireEvent.change(days, { target: { value: "60" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(calls.rules).toHaveLength(1));
-    expect(calls.rules[0]).toMatchObject({ remove: true, removeDays: 60 });
-  });
-
   it("only shows it to those who may not change it", async () => {
     show({ canManage: false });
     await project("shop");
     expect(screen.queryByRole("button")).toBeNull();
-    expect(screen.getByText("They are removed 30 days after the end.")).toBeVisible();
   });
 });

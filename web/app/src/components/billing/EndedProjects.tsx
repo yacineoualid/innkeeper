@@ -3,13 +3,8 @@
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
-import {
-  type EndedProject,
-  EndedWait,
-  EndingService,
-  type ListEndedResponse,
-} from "@innkeeper/api";
-import { Button, Card, Checkbox, Field, Notice } from "@innkeeper/ui";
+import { type EndedProject, EndedWait, EndingService } from "@innkeeper/api";
+import { Button, Card, Field, Notice } from "@innkeeper/ui";
 import { Link } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { dayOf, dayText } from "../../lib/billing.ts";
@@ -25,32 +20,18 @@ interface PartProps {
 export function EndedProjects({ canManage, onChange }: PartProps) {
   const { data, error } = useQuery(EndingService.method.listEnded);
   if (error) return <Notice tone="danger">{errorMessage(error)}</Notice>;
-  if (!data) return null;
+  // When they are removed is said with how it works here.
+  if (!data || data.projects.length === 0) return null;
   return (
     <Card
       title="Projects whose product has ended"
       description="They are suspended, and their people can still download what is in their backups."
     >
-      <div className="flex flex-col gap-4 text-sm">
-        {data.projects.length === 0 ? (
-          <p className="text-fg-muted">None.</p>
-        ) : (
-          <ul aria-label="Projects whose product has ended" className="divide-y divide-line">
-            {data.projects.map((p) => (
-              <Ended key={p.projectId} project={p} canManage={canManage} onChange={onChange} />
-            ))}
-          </ul>
-        )}
-        {canManage ? (
-          <Removal key={`${data.remove} ${data.removeDays}`} ended={data} onChange={onChange} />
-        ) : (
-          <p>
-            {data.remove
-              ? `They are removed ${data.removeDays} days after the end.`
-              : "They are not removed by themselves."}
-          </p>
-        )}
-      </div>
+      <ul aria-label="Projects whose product has ended" className="divide-y divide-line">
+        {data.projects.map((p) => (
+          <Ended key={p.projectId} project={p} canManage={canManage} onChange={onChange} />
+        ))}
+      </ul>
     </Card>
   );
 }
@@ -202,68 +183,6 @@ function KeepForm({
           Keep it
         </Button>
         <Button onClick={onCancel}>Cancel</Button>
-      </div>
-    </form>
-  );
-}
-
-/** Whether they are removed by themselves, and when. */
-function Removal({ ended, onChange }: Pick<PartProps, "onChange"> & { ended: ListEndedResponse }) {
-  const client = createClient(EndingService, useTransport());
-  const [remove, setRemove] = useState(ended.remove);
-  const [days, setDays] = useState(String(ended.removeDays));
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
-  async function save(event: FormEvent) {
-    event.preventDefault();
-    const n = Number(days);
-    if (remove && (!/^\d{1,3}$/.test(days.trim()) || n < 7 || n > 365)) {
-      return setError("Enter a number of days from 7 to 365.");
-    }
-    setBusy(true);
-    setError(undefined);
-    try {
-      await client.saveRemoval({ remove, removeDays: remove ? n : ended.removeDays });
-      await onChange();
-    } catch (e) {
-      setError(errorMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <form
-      onSubmit={(e) => void save(e)}
-      noValidate
-      aria-label="Removing projects whose product has ended"
-      className="flex flex-col gap-4 border-t border-line pt-4"
-    >
-      <Checkbox
-        label="Remove them after some time"
-        hint="Their owners get an email a week before. A last backup is kept for 30 days, from which you can bring a project back."
-        checked={remove}
-        onChange={(e) => setRemove(e.target.checked)}
-      />
-      {remove && (
-        <Field
-          label="Days after the end"
-          hint={
-            ended.remove
-              ? undefined
-              : "For those whose product has ended already, they count from today."
-          }
-          inputMode="numeric"
-          autoComplete="off"
-          className="sm:max-w-80"
-          value={days}
-          onChange={(e) => setDays(e.target.value)}
-        />
-      )}
-      {error && <Notice tone="danger">{error}</Notice>}
-      <div>
-        <Button type="submit" busy={busy}>
-          Save
-        </Button>
       </div>
     </form>
   );

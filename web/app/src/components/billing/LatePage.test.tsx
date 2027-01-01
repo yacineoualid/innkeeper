@@ -12,10 +12,18 @@ import {
   type SaveLateRulesRequest,
 } from "@innkeeper/api";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import type { ReactNode } from "react";
+import { describe, expect, it, vi } from "vitest";
 import { daysSince, dayText } from "../../lib/billing.ts";
 import { expectAccessible, renderWithApi } from "../test-utils.tsx";
 import { LatePage } from "./LatePage.tsx";
+
+vi.mock("@tanstack/react-router", async (original) => ({
+  ...(await original<typeof import("@tanstack/react-router")>()),
+  Link: ({ to, params, children }: { to: string; params?: object; children: ReactNode }) => (
+    <a href={`${to} ${Object.values(params ?? {}).join(" ")}`}>{children}</a>
+  ),
+}));
 
 const on = (y: number, m: number, d: number): Timestamp => timestampFromMs(Date.UTC(y, m - 1, d));
 const euro = (units: bigint) => ({ units, currency: "EUR", decimals: 2 });
@@ -63,7 +71,13 @@ function server({
                   next: LateStep.SECOND_LETTER,
                   nextOn: on(2027, 1, 28),
                   projects: ["shop"],
-                  suspendOn: on(2027, 2, 4),
+                  ahead: [
+                    { step: LateStep.SECOND_LETTER, on: on(2027, 1, 28) },
+                    { step: LateStep.LAST_LETTER, on: on(2027, 2, 3) },
+                    { step: LateStep.SUSPENDED, on: on(2027, 2, 4) },
+                    { step: LateStep.ENDS_LETTER, on: on(2027, 3, 14) },
+                    { step: LateStep.ENDED, on: on(2027, 3, 22) },
+                  ],
                   tries: 2,
                   refusal: "Your card has insufficient funds.",
                   tryOn: on(2027, 1, 25),
@@ -96,18 +110,10 @@ function server({
                   suspendedOn: on(2027, 1, 20),
                   next: LateStep.ENDS_LETTER,
                   nextOn: on(2027, 2, 25),
-                },
-                {
-                  ...customer("c8", "Hanna"),
-                  invoiceId: "i8",
-                  number: "INV-8",
-                  owed: euro(1500n),
-                  dueOn: on(2026, 11, 2),
-                  projects: ["bikes"],
-                  suspendedOn: on(2026, 12, 1),
-                  next: LateStep.ENDED,
-                  nextOn: on(2027, 1, 26),
-                  wait: blocked,
+                  ahead: [
+                    { step: LateStep.ENDS_LETTER, on: on(2027, 2, 25) },
+                    { step: LateStep.ENDED, on: on(2027, 3, 8) },
+                  ],
                 },
                 {
                   ...customer("c9", "Ines"),
@@ -126,18 +132,8 @@ function server({
                   projects: ["old"],
                   next: LateStep.SUSPENDED,
                   nextOn: on(2027, 1, 25),
+                  ahead: [{ step: LateStep.SUSPENDED, on: on(2027, 1, 25) }],
                   wait: blocked,
-                },
-                {
-                  ...customer("c10", "Rosas Agency"),
-                  invoiceId: "i10",
-                  number: "INV-10",
-                  owed: euro(4760n),
-                  dueOn: on(2027, 1, 18),
-                  next: LateStep.SECOND_LETTER,
-                  nextOn: on(2027, 1, 28),
-                  reseller: true,
-                  suspendOn: on(2027, 2, 4),
                 },
                 {
                   ...customer("c4", "Dora"),
@@ -192,52 +188,52 @@ const bill = async (name: string) => {
   return within(found);
 };
 
+const course = (b: Awaited<ReturnType<typeof bill>>, number: string) =>
+  within(b.getByRole("list", { name: `Where ${number} stands` }))
+    .getAllByRole("listitem")
+    .map((l) => l.textContent);
+
+/** Opens the window about letters. */
+const letters = async (button = "How letters go out") => {
+  fireEvent.click(await screen.findByRole("button", { name: button }));
+  return screen.getByRole("dialog", { name: "How letters go out" });
+};
+
 describe("LatePage", () => {
-  it("says of each bill what was done, and what comes next", async () => {
+  it("says of each bill where it stands, and what comes on which day", async () => {
     const { container } = renderWithApi(<LatePage canManage />, server().transport);
+    expect(
+      await screen.findByText("Seven bills, €77.90 together. Letters go out by themselves."),
+    ).toBeVisible();
     const first = await bill("INV-1");
     expect(first.getByText("€11.90")).toBeVisible();
-    expect(first.getByText(/^Due on January 18, 2027/)).toBeVisible();
-    expect(first.getByText("First letter: January 21, 2027")).toBeVisible();
+    expect(first.getByText(/, for shop\. Was to be paid on January 18\.$/)).toBeVisible();
+    expect(course(first, "INV-1")).toEqual([
+      "Done: First letterJanuary 21",
+      "Next: Second letterJanuary 28",
+      "To come: Last letterFebruary 3",
+      "To come: Stands stillFebruary 4",
+      "To come: EndsMarch 22",
+    ]);
     expect(
       first.getByText(
-        "Tried to take it twice: Your card has insufficient funds. Again on January 25, 2027.",
-      ),
-    ).toBeVisible();
-    expect(
-      first.getByText(
-        "Next: the second letter on January 28, 2027. shop is suspended on February 4, 2027, if it is not paid.",
+        "We tried to take it twice: Your card has insufficient funds. Again on January 25.",
       ),
     ).toBeVisible();
     const stopped = await bill("INV-6");
-    expect(
-      stopped.getByText(
-        "blog, wiki: suspended since January 20, 2027. With the payment, it goes on by itself. Next: the letter that the contract ends on February 25, 2027. It ends a week later at the earliest.",
-      ),
-    ).toBeVisible();
+    expect(course(stopped, "INV-6")).toEqual(["Done: Stands stillJanuary 20", "Next: EndsMarch 8"]);
+    expect(stopped.getByText("It goes on by itself once they have paid.")).toBeVisible();
     expect(stopped.getByRole("button", { name: /^Give more time/ })).toBeVisible();
-    expect(
-      (await bill("INV-8")).getByText(/by itself\. The contract ends on January 26, 2027\.$/),
-    ).toBeVisible();
-    // What a reseller's customers have goes on.
-    expect(
-      (await bill("INV-10")).getByText(
-        "Next: the second letter on January 28, 2027. What they change as a reseller is suspended on February 4, 2027, if it is not paid.",
-      ),
-    ).toBeVisible();
+    expect(stopped.queryByRole("button", { name: /^Write to them now/ })).toBeNull();
     const over = await bill("INV-9");
-    expect(over.getByText(/^What it was for ended on January 11, 2027\./)).toBeVisible();
-    expect(over.queryByRole("button", { name: /^Write now|^Give more time/ })).toBeNull();
-    expect(stopped.queryByRole("button", { name: /^Write now/ })).toBeNull();
+    expect(course(over, "INV-9")).toEqual(["Done: EndedJanuary 11"]);
+    expect(over.queryByRole("button", { name: /^Write to them|^Give more time/ })).toBeNull();
     expect(
-      (await bill("INV-7")).getByText("Next: old is suspended on January 25, 2027."),
-    ).toBeVisible();
-    expect(
-      (await bill("INV-2")).getByText("They have time until March 1, 2027. Called on Monday."),
+      (await bill("INV-2")).getByText("More time until March 1: “Called on Monday.”"),
     ).toBeVisible();
     const third = await bill("INV-3");
     expect(third.getByText("The money is on its way.")).toBeVisible();
-    expect(third.queryByRole("button", { name: /^Write now/ })).toBeNull();
+    expect(third.queryByRole("button", { name: /^Write to them now/ })).toBeNull();
     const last = await bill("INV-4");
     expect(last.getByText(/^All letters went out/)).toBeVisible();
     expect(last.getByText(/did not go out: The address does not exist\./)).toBeVisible();
@@ -248,38 +244,39 @@ describe("LatePage", () => {
     const { calls, transport } = server();
     renderWithApi(<LatePage canManage />, transport);
     const first = await bill("INV-1");
-    fireEvent.click(first.getByRole("button", { name: "Write now about INV-1" }));
+    fireEvent.click(first.getByRole("button", { name: "Write to them now about INV-1" }));
     expect(await first.findByText("The letter is on its way.")).toBeVisible();
-    expect(first.queryByText(/^Next:/)).toBeNull();
     const last = await bill("INV-4");
-    fireEvent.click(last.getByRole("button", { name: "Write now about INV-4" }));
+    fireEvent.click(last.getByRole("button", { name: "Write to them now about INV-4" }));
     expect(await last.findByText("they were written to today", { exact: false })).toBeVisible();
     expect(calls.written).toEqual(["i1", "i4"]);
 
-    fireEvent.click(first.getByRole("button", { name: "Give more time for INV-1" }));
-    const form = within(first.getByRole("form", { name: "Give more time" }));
-    fireEvent.change(form.getByLabelText("They can pay until"), {
+    fireEvent.click(first.getByRole("button", { name: "Give more time… for INV-1" }));
+    const time = within(screen.getByRole("dialog", { name: "More time for INV-1" }));
+    fireEvent.change(time.getByLabelText("They can pay until"), {
       target: { value: "2027-03-15" },
     });
-    fireEvent.change(form.getByLabelText("Why"), { target: { value: "On holiday" } });
-    fireEvent.click(form.getByRole("button", { name: "Give more time" }));
+    fireEvent.change(time.getByLabelText("Why"), { target: { value: "On holiday" } });
+    fireEvent.click(time.getByRole("button", { name: "Give more time" }));
     await waitFor(() => expect(calls.time).toHaveLength(1));
     const sent = calls.time[0];
     expect(sent).toMatchObject({ customerId: "c1", invoiceId: "i1", why: "On holiday" });
     expect(sent?.until && dayText(timestampDate(sent.until))).toBe("2027-03-15");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
     const second = await bill("INV-2");
-    fireEvent.click(second.getByRole("button", { name: "Take back the time for INV-2" }));
+    fireEvent.click(second.getByRole("button", { name: "Take the time back for INV-2" }));
     await waitFor(() => expect(calls.time).toHaveLength(2));
     expect(calls.time[1]?.until).toBeUndefined();
 
-    fireEvent.click(first.getByRole("button", { name: "Leave this customer out: Annas Bakery" }));
-    const out = within(first.getByRole("form", { name: "Leave this customer out" }));
+    fireEvent.click(first.getByRole("button", { name: "Leave them out… Annas Bakery" }));
+    const out = within(screen.getByRole("dialog", { name: "Leave Annas Bakery out?" }));
     fireEvent.click(out.getByRole("button", { name: "Leave them out" }));
     expect(await out.findByText(/^Say why/)).toBeVisible();
     fireEvent.change(out.getByLabelText("Why"), { target: { value: "Our own shop" } });
     fireEvent.click(out.getByRole("button", { name: "Leave them out" }));
-    fireEvent.click(screen.getByRole("button", { name: "Stop leaving out Emil" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "Take back: Emil" }));
     await waitFor(() =>
       expect(calls.out).toEqual([
         { id: "c1", why: "Our own shop" },
@@ -291,14 +288,16 @@ describe("LatePage", () => {
   it("says who would be written to before letters are turned on", async () => {
     const { calls, transport } = server({ letters: false });
     renderWithApi(<LatePage canManage />, transport);
-    expect(await screen.findByText(/^3 bills are late\. Their first letters would/)).toBeVisible();
-    expect(screen.queryByText(/^Next:/)).toBeNull();
-    const days = screen.getByLabelText("Days until the first one");
+    // Nothing of it comes, so it is not said as if it did.
+    expect(course(await bill("INV-1"), "INV-1")).toEqual(["Done: First letterJanuary 21"]);
+    const window = within(await letters("Turn letters on…"));
+    expect(window.getByText(/^2 bills are late\. Their first letters would/)).toBeVisible();
+    const days = window.getByLabelText("Days until the first one");
     fireEvent.change(days, { target: { value: "0" } });
-    fireEvent.click(screen.getByRole("button", { name: "Turn them on" }));
-    expect(await screen.findByText(/^Enter a number of days from 1 to 60/)).toBeVisible();
+    fireEvent.click(window.getByRole("button", { name: "Turn them on" }));
+    expect(await window.findByText(/^Enter a number of days from 1 to 60/)).toBeVisible();
     fireEvent.change(days, { target: { value: "5" } });
-    fireEvent.click(screen.getByRole("button", { name: "Turn them on" }));
+    fireEvent.click(window.getByRole("button", { name: "Turn them on" }));
     await waitFor(() => expect(calls.rules).toHaveLength(1));
     expect(calls.rules[0]?.rules).toMatchObject({
       on: true,
@@ -311,7 +310,10 @@ describe("LatePage", () => {
   it("says when and for how much something is suspended, or that nothing is", async () => {
     const { calls, transport } = server();
     renderWithApi(<LatePage canManage />, transport);
-    const after = await screen.findByLabelText("Days after the first letter");
+    // It closes once it is saved.
+    const open = () => letters();
+    await open();
+    const after = screen.getByLabelText("Days after the first letter");
     const sum = screen.getByLabelText("Not for less than, in EUR");
     expect(sum).toHaveValue("5.00");
     const save = () => fireEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -335,11 +337,15 @@ describe("LatePage", () => {
       endDays: 60,
       least: [euro(2000n)],
     });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await open();
     fireEvent.click(screen.getByLabelText("End what stays unpaid"));
     expect(screen.queryByLabelText("Days after it was suspended")).toBeNull();
     save();
     await waitFor(() => expect(calls.rules).toHaveLength(2));
-    expect(calls.rules[1]?.rules).toMatchObject({ suspendDays: 21, endDays: 0 });
+    expect(calls.rules[1]?.rules).toMatchObject({ suspendDays: 14, endDays: 0 });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await open();
     fireEvent.click(screen.getByLabelText("Suspend what is not paid for"));
     expect(screen.queryByLabelText("Days after the first letter")).toBeNull();
     save();
@@ -354,7 +360,6 @@ describe("LatePage", () => {
     expect(
       (await bill("INV-7")).getByText(/^It is time for the next step, but your books/),
     ).toBeVisible();
-    expect((await bill("INV-8")).getByText(/It is time for the next step/)).toBeVisible();
     await expectAccessible(container);
     fireEvent.click(screen.getByRole("button", { name: "All transfers until today are booked" }));
     await waitFor(() => expect(calls.booked).toBe(1));
@@ -363,14 +368,16 @@ describe("LatePage", () => {
   it("only shows it to those who may not change it", async () => {
     renderWithApi(<LatePage canManage={false} />, server({ emails: false }).transport);
     await bill("INV-1");
-    expect(screen.queryByRole("button")).toBeNull();
-    expect(screen.getByText(/^Innkeeper cannot send emails yet/)).toBeVisible();
-    expect(screen.getByText("The first one goes out 3 days after the bill was due.")).toBeVisible();
+    expect(screen.getAllByRole("button")).toHaveLength(1);
+    expect(screen.getByText("Innkeeper cannot send emails yet")).toBeVisible();
+    const window = within(await letters());
+    expect(window.getByText(/^The first letter goes out 3 days after a bill/)).toBeVisible();
+    expect(window.queryByRole("textbox")).toBeNull();
   });
 
   it("says so if nothing is late", async () => {
     renderWithApi(<LatePage canManage />, server({ none: true }).transport);
-    expect(await screen.findByText("Every bill was paid in time.")).toBeVisible();
+    expect(await screen.findByText("Every bill was paid in time")).toBeVisible();
   });
 });
 

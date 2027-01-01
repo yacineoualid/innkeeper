@@ -6,34 +6,229 @@ import {
   type BankEntry,
   BankService,
   type BankTable,
+  GatewayService,
   type LoadBankFileResponse,
 } from "@innkeeper/api";
-import { Badge, Button, Card, Checkbox, Notice, SelectField } from "@innkeeper/ui";
+import {
+  Button,
+  Card,
+  Checkbox,
+  Dialog,
+  EmptyState,
+  Notice,
+  PageHead,
+  SelectField,
+} from "@innkeeper/ui";
 import { useQueryClient } from "@tanstack/react-query";
+import { Landmark } from "lucide-react";
 import { useRef, useState } from "react";
 import { type BankColumn, bankColumns, matchText } from "../../lib/bank.ts";
 import { errorMessage } from "../../lib/errors.ts";
-import { formatDate } from "../../lib/format.ts";
+import { calendarDay, inWords } from "../../lib/format.ts";
 import { moneyText } from "../../lib/money.ts";
 import { type Choice, ChooseForm } from "./ChooseForm.tsx";
-
-/** What came in on the bank account, and which bills it paid (ADR-0047, decision 13). */
-export function BankPage({ canManage }: { canManage: boolean }) {
-  return (
-    <>
-      {canManage && <LoadCard />}
-      <CameInCard canManage={canManage} />
-    </>
-  );
-}
+import { FraudWarnings } from "./FraudWarnings.tsx";
+import { GatewayMoney } from "./GatewayMoney.tsx";
+import { LostPayments } from "./LostPayments.tsx";
+import { OddPayments } from "./OddPayments.tsx";
 
 /** What a request has room for. */
 const largest = 3_000_000;
 
-function LoadCard() {
+/** What somebody said of an entry: whose it is, or that it is the payout that it seems to be. */
+type Said = { choice: Choice } | "payout";
+
+/**
+ * What came in: first what a person has to look at, then what is clear and is booked with one click (ADR-0047,
+ * decision 13; ADR-0084).
+ */
+export function BankPage({ canManage }: { canManage: boolean }) {
   const transport = useTransport();
   const queries = useQueryClient();
-  const input = useRef<HTMLInputElement>(null);
+  const { data, error, isPending } = useQuery(BankService.method.listBankEntries);
+  const gateway = useQuery(GatewayService.method.readGateway, {}).data;
+  const [said, setSaid] = useState<Record<string, Said>>({});
+  /** Those from which somebody took the tick. */
+  const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string>();
+  const [problems, setProblems] = useState<Record<string, string>>({});
+  const [booked, setBooked] = useState<number>();
+  const file = useFile();
+  const entries = data?.entries ?? [];
+  const isClear = (e: BankEntry) => e.certain || said[e.id] !== undefined;
+  const odd = entries.filter((e) => !isClear(e));
+  const clear = entries.filter(isClear);
+  const ticked = clear.filter((e) => !left.has(e.id));
+  const n = data?.all ?? 0;
+
+  async function book() {
+    setBusy(true);
+    setProblem(undefined);
+    setBooked(undefined);
+    try {
+      const res = await createClient(BankService, transport).bookBankEntries({
+        bookings: ticked.map((e) => {
+          const whose = whoseOf(e, said[e.id]);
+          return whose
+            ? { entryId: e.id, customerId: whose.customerId, invoiceId: whose.invoiceId }
+            : { entryId: e.id, payoutId: e.payoutId };
+        }),
+      });
+      setBooked(res.booked);
+      setProblems(Object.fromEntries(res.problems.map((p) => [p.entryId, p.problem])));
+      await queries.invalidateQueries();
+    } catch (e) {
+      setProblem(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  const tick = (id: string, on: boolean) =>
+    setLeft((was) => {
+      const next = new Set(was);
+      if (on) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const say = (id: string, what: Said) => {
+    setSaid((was) => ({ ...was, [id]: what }));
+    tick(id, true);
+  };
+
+  return (
+    <div className="flex flex-col gap-5">
+      <PageHead
+        title="Payments"
+        actions={
+          canManage && (
+            <>
+              <Button
+                variant={data && entries.length === 0 ? "primary" : "secondary"}
+                busy={file.busy && !file.table}
+                onClick={file.ask}
+              >
+                Load a file…
+              </Button>
+              {clear.length > 0 && (
+                <Button
+                  variant="primary"
+                  busy={busy}
+                  disabled={ticked.length === 0}
+                  onClick={() => void book()}
+                >
+                  Book {count(ticked.length, "payment", "payments")}
+                </Button>
+              )}
+            </>
+          )
+        }
+      >
+        {data && inAll(n, clear.length, odd.length)}
+      </PageHead>
+      {file.input}
+      {file.table && file.content && (
+        <TableForm
+          key={file.table.header.join()}
+          table={file.table}
+          busy={file.busy}
+          onDone={file.again}
+          onCancel={file.stop}
+        />
+      )}
+      {file.error && <Notice tone="danger">{file.error}</Notice>}
+      {file.done && <Loaded result={file.done} />}
+      {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
+      {isPending && <p className="text-fg-muted">Loading…</p>}
+      {booked !== undefined && booked > 0 && (
+        <Notice tone="success">{count(booked, "payment is", "payments are")} booked.</Notice>
+      )}
+      {problem && <Notice tone="danger">{problem}</Notice>}
+      {data && entries.length === 0 && (
+        <EmptyState icon={<Landmark size={28} />} title="Nothing waits to be booked">
+          Download the statement of your account from your bank, and load it here. Innkeeper finds
+          the bills that were paid, and you book them. The format CAMT says the most. A table (CSV)
+          is fine, too, and the same file twice does no harm.
+        </EmptyState>
+      )}
+      {odd.length > 0 && (
+        <Card
+          title={
+            odd.length === 1
+              ? "Look at this one"
+              : `Look at these ${inWords(odd.length).toLowerCase()}`
+          }
+        >
+          <ul aria-label="Look at these" className="divide-y divide-line">
+            {odd.map((e) => (
+              <Odd
+                key={e.id}
+                entry={e}
+                problem={problems[e.id]}
+                canManage={canManage}
+                onSay={(what) => say(e.id, what)}
+              />
+            ))}
+          </ul>
+        </Card>
+      )}
+      {clear.length > 0 && (
+        <section aria-label="These are clear" className="flex flex-col gap-2.5">
+          <h2 className="text-lg font-semibold">These are clear</h2>
+          <ul
+            aria-label="These are clear"
+            className="divide-y divide-line rounded-xl border border-line bg-surface px-5"
+          >
+            {clear.map((e) => (
+              <Clear
+                key={e.id}
+                entry={e}
+                said={said[e.id]}
+                ticked={!left.has(e.id)}
+                problem={problems[e.id]}
+                canManage={canManage}
+                onTick={(on) => tick(e.id, on)}
+                onSay={(what) => say(e.id, what)}
+              />
+            ))}
+          </ul>
+        </section>
+      )}
+      {data && n > entries.length && (
+        <p className="text-sm text-fg-muted">
+          {n - entries.length} more come once these are booked.
+        </p>
+      )}
+      <FraudWarnings canManage={canManage} />
+      {(gateway?.odd.length ?? 0) > 0 && <OddPayments payments={gateway?.odd ?? []} />}
+      {(gateway?.lost.length ?? 0) > 0 && (
+        <LostPayments payments={gateway?.lost ?? []} canManage={canManage} />
+      )}
+      <GatewayMoney canManage={canManage} connected={!!gateway?.gateway?.real} />
+    </div>
+  );
+}
+
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** How many wait, and how many of them need a look. */
+function inAll(all: number, clear: number, odd: number): string {
+  if (all === 0) return "All that came is booked.";
+  const came = all === 1 ? "One payment waits" : `${inWords(all)} payments wait`;
+  if (odd === 0) return `${came}, and ${all === 1 ? "it is" : "all are"} clear.`;
+  if (clear === 0) return `${came}. Look at ${all === 1 ? "it" : "them"} first.`;
+  return `${came}. ${inWords(clear)} ${clear === 1 ? "is" : "are"} clear.`;
+}
+
+/** Whose somebody says it is, or Innkeeper thinks. Undefined for nobody's, and for a payout. */
+const whoseOf = (e: BankEntry, said: Said | undefined): Choice | undefined =>
+  typeof said === "object" ? said.choice : e.payoutId === "" && e.customerId !== "" ? e : undefined;
+
+/** Loads a file of the bank, and asks once what the columns of its table are. */
+function useFile() {
+  const transport = useTransport();
+  const queries = useQueryClient();
+  const ref = useRef<HTMLInputElement>(null);
   const [content, setContent] = useState<Uint8Array>();
   const [table, setTable] = useState<BankTable>();
   const [done, setDone] = useState<LoadBankFileResponse>();
@@ -71,51 +266,32 @@ function LoadCard() {
     }
     await load(new Uint8Array(await file.arrayBuffer()));
   }
-
-  return (
-    <Card
-      title="The bank's file"
-      description="Download the statement of your account from your bank, and load it here. Innkeeper finds the bills that were paid, and you book them."
-    >
-      <div className="flex flex-col gap-4">
-        <p className="text-sm text-fg-muted">
-          The format CAMT (XML, or an archive of such files) says the most. A table (CSV) is fine,
-          too. The same file twice does no harm.
-        </p>
-        <input
-          ref={input}
-          type="file"
-          hidden
-          aria-label="The bank's file"
-          accept=".xml,.zip,.csv,.txt,.052,.053,.054"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            e.target.value = "";
-            if (file) void choose(file);
-          }}
-        />
-        <div>
-          <Button busy={busy && !table} onClick={() => input.current?.click()}>
-            Load a file…
-          </Button>
-        </div>
-        {table && content && (
-          <TableForm
-            key={table.header.join()}
-            table={table}
-            busy={busy}
-            onDone={(columns) => void load(content, columns)}
-            onCancel={() => setTable(undefined)}
-          />
-        )}
-        {error && <Notice tone="danger">{error}</Notice>}
-        {done && <Loaded result={done} />}
-      </div>
-    </Card>
+  const input = (
+    <input
+      ref={ref}
+      type="file"
+      hidden
+      aria-label="The bank's file"
+      accept=".xml,.zip,.csv,.txt,.052,.053,.054"
+      onChange={(e) => {
+        const file = e.target.files?.[0];
+        e.target.value = "";
+        if (file) void choose(file);
+      }}
+    />
   );
+  return {
+    input,
+    ask: () => ref.current?.click(),
+    again: (columns: NonNullable<BankTable["columns"]>) => content && void load(content, columns),
+    stop: () => setTable(undefined),
+    content,
+    table,
+    done,
+    busy,
+    error,
+  };
 }
-
-const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 function Loaded({ result: r }: { result: LoadBankFileResponse }) {
   return (
@@ -230,136 +406,141 @@ function TableForm({
   );
 }
 
-function CameInCard({ canManage }: { canManage: boolean }) {
-  const transport = useTransport();
-  const queries = useQueryClient();
-  const { data, error, isPending } = useQuery(BankService.method.listBankEntries);
-  // What somebody chose for an entry, and which ones they took the tick from.
-  const [choices, setChoices] = useState<Record<string, Choice>>({});
-  const [left, setLeft] = useState<Record<string, boolean>>({});
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string>();
-  const [problems, setProblems] = useState<Record<string, string>>({});
-  const [booked, setBooked] = useState<number>();
-  const entries = data?.entries ?? [];
-  const choiceOf = (e: BankEntry): Choice | undefined =>
-    choices[e.id] ?? (e.customerId ? e : undefined);
-  // What the payment service paid out is in the books already, and no customer's.
-  const isPayout = (e: BankEntry) => e.payoutId !== "" && !choices[e.id];
-  const isTicked = (e: BankEntry) =>
-    (choiceOf(e) !== undefined || isPayout(e)) &&
-    (left[e.id] === undefined ? isSure(e) : !left[e.id]);
-  const isSure = (e: BankEntry) => e.certain || choices[e.id] !== undefined;
-  const ticked = entries.filter(isTicked);
+const nameOf = (e: BankEntry) => e.payer || "Nobody said who paid";
 
-  async function book() {
-    setBusy(true);
-    setProblem(undefined);
-    setBooked(undefined);
-    try {
-      const res = await createClient(BankService, transport).bookBankEntries({
-        bookings: ticked.map((e) =>
-          isPayout(e)
-            ? { entryId: e.id, payoutId: e.payoutId }
-            : {
-                entryId: e.id,
-                customerId: choiceOf(e)?.customerId ?? "",
-                invoiceId: choiceOf(e)?.invoiceId ?? "",
-              },
-        ),
-      });
-      setBooked(res.booked);
-      setProblems(Object.fromEntries(res.problems.map((p) => [p.entryId, p.problem])));
-      await queries.invalidateQueries();
-    } catch (e) {
-      setProblem(errorMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  }
+/** When it came, and what the bank says of it. */
+const saysOf = (e: BankEntry) =>
+  [e.bookedOn && calendarDay(e.bookedOn), e.reference, e.text && `“${e.text}”`]
+    .filter(Boolean)
+    .join(" · ");
 
+interface EntryProps {
+  entry: BankEntry;
+  problem?: string;
+  canManage: boolean;
+  onSay: (what: Said) => void;
+}
+
+/** One that a person has to look at: what it may be, and a button for that. */
+function Odd({ entry: e, problem, canManage, onSay }: EntryProps) {
+  const whose = whoseOf(e, undefined);
+  const payout = e.payoutId !== "";
+  const what = `${e.amount ? moneyText(e.amount) : ""} from ${e.payer || "somebody"}`;
+  const [window, setWindow] = useState<"choose" | "aside">();
   return (
-    <Card
-      title="What came in"
-      description="Payments that nobody booked yet. Those with a tick are clear. Look at the others."
-    >
-      <div className="flex flex-col gap-4">
-        {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
-        {isPending && <p className="text-fg-muted">Loading…</p>}
-        {booked !== undefined && booked > 0 && (
-          <Notice tone="success">{count(booked, "payment is", "payments are")} booked.</Notice>
-        )}
-        {data && entries.length === 0 && <p className="text-fg-muted">Nothing waits.</p>}
-        {entries.length > 0 && (
-          <ul aria-label="What came in" className="divide-y divide-line">
-            {entries.map((e) => (
-              <EntryItem
-                key={e.id}
-                entry={e}
-                choice={choices[e.id]}
-                ticked={isTicked(e)}
-                problem={problems[e.id]}
-                canManage={canManage}
-                onTick={(on) => setLeft({ ...left, [e.id]: !on })}
-                onChoose={(c) => {
-                  setChoices({ ...choices, [e.id]: c });
-                  setLeft({ ...left, [e.id]: false });
-                }}
-              />
-            ))}
-          </ul>
-        )}
-        {data && data.all > entries.length && (
-          <p className="text-sm text-fg-muted">
-            {data.all - entries.length} more come once these are booked.
-          </p>
-        )}
-        {problem && <Notice tone="danger">{problem}</Notice>}
-        {canManage && entries.length > 0 && (
-          <div>
+    <li className="flex flex-wrap items-center gap-x-5 gap-y-3 py-4 first:pt-0 last:pb-0">
+      <div className="min-w-0 flex-[1_1_15rem] [overflow-wrap:anywhere]">
+        <p className="font-semibold">{nameOf(e)}</p>
+        <p className="text-fg-muted">{saysOf(e)}</p>
+      </div>
+      <p className="w-24 text-end text-base font-semibold whitespace-nowrap tabular-nums max-sm:text-start">
+        {e.amount && moneyText(e.amount)}
+      </p>
+      <div className="flex min-w-0 flex-[1_1_20rem] flex-col gap-2">
+        <p className="[overflow-wrap:anywhere]">
+          {payout
+            ? "Perhaps what Stripe paid out to you"
+            : whose
+              ? `Perhaps ${whose.invoiceNumber ? `${whose.invoiceNumber} of ` : ""}${whose.customerName}`
+              : "Whose is it?"}
+          <span className="block text-fg-muted">{matchText(e)}</span>
+          {problem && <span className="block text-danger-fg">{problem}</span>}
+        </p>
+        {canManage && (
+          <div className="flex flex-wrap gap-2">
+            {(whose || payout) && (
+              <Button
+                aria-label={`Yes, that one: ${what}`}
+                onClick={() => onSay(whose ? { choice: whose } : "payout")}
+              >
+                Yes, that one
+              </Button>
+            )}
             <Button
-              variant="primary"
-              busy={busy}
-              disabled={ticked.length === 0}
-              onClick={() => void book()}
+              aria-label={`${whose || payout ? "Another bill…" : "Choose…"} For ${what}`}
+              onClick={() => setWindow("choose")}
             >
-              Book {count(ticked.length, "payment", "payments")}
+              {whose || payout ? "Another bill…" : "Choose…"}
+            </Button>
+            <Button aria-label={`No customer’s… ${what}`} onClick={() => setWindow("aside")}>
+              No customer’s…
             </Button>
           </div>
         )}
       </div>
-    </Card>
+      <Windows entry={e} open={window} onClose={() => setWindow(undefined)} onSay={onSay} />
+    </li>
   );
 }
 
-function EntryItem({
+/** One that fits, or of which somebody said whose it is: it is booked with the others. */
+function Clear({
   entry: e,
-  choice,
+  said,
   ticked,
   problem,
   canManage,
   onTick,
-  onChoose,
+  onSay,
+}: EntryProps & { said?: Said; ticked: boolean; onTick: (on: boolean) => void }) {
+  const whose = whoseOf(e, said);
+  const [window, setWindow] = useState<"choose" | "aside">();
+  const to = whose
+    ? `${whose.invoiceNumber ? `${whose.invoiceNumber} of ` : ""}${whose.customerName}`
+    : "What Stripe paid out to you";
+  const what = `${e.amount ? moneyText(e.amount) : ""} from ${e.payer || "somebody"}`;
+  return (
+    <li className="flex flex-wrap items-center gap-x-5 gap-y-1.5 py-2.5 text-sm">
+      <div className="min-w-0 flex-[1_1_14rem] [overflow-wrap:anywhere]">
+        {canManage ? (
+          <Checkbox
+            label={nameOf(e)}
+            hint={saysOf(e)}
+            checked={ticked}
+            onChange={(event) => onTick(event.target.checked)}
+          />
+        ) : (
+          <>
+            <p className="font-medium">{nameOf(e)}</p>
+            <p className="text-fg-muted">{saysOf(e)}</p>
+          </>
+        )}
+      </div>
+      <div className="min-w-0 flex-[1_1_14rem] [overflow-wrap:anywhere] max-sm:ps-7">
+        <p className="font-medium">{to}</p>
+        <p className="text-fg-muted">{said ? "You said so." : matchText(e)}</p>
+        {problem && <p className="text-danger-fg">{problem}</p>}
+      </div>
+      <p className="text-end font-semibold whitespace-nowrap tabular-nums max-sm:flex-1 max-sm:ps-7 max-sm:text-start sm:w-24">
+        {e.amount && moneyText(e.amount)}
+      </p>
+      {canManage && (
+        <Button aria-label={`Change… ${what}`} onClick={() => setWindow("choose")}>
+          Change…
+        </Button>
+      )}
+      <Windows entry={e} open={window} onClose={() => setWindow(undefined)} onSay={onSay} />
+    </li>
+  );
+}
+
+/** Says whose it is, or that it is no customer's. */
+function Windows({
+  entry: e,
+  open,
+  onClose,
+  onSay,
 }: {
   entry: BankEntry;
-  /** What somebody chose in place of what Innkeeper thinks. */
-  choice?: Choice;
-  ticked: boolean;
-  problem?: string;
-  canManage: boolean;
-  onTick: (on: boolean) => void;
-  onChoose: (choice: Choice) => void;
+  open: "choose" | "aside" | undefined;
+  onClose: () => void;
+  onSay: (what: Said) => void;
 }) {
   const transport = useTransport();
   const queries = useQueryClient();
-  const [doing, setDoing] = useState<"choose" | "aside">();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const whose = choice ?? (e.customerId ? e : undefined);
-  const payout = !choice && e.payoutId !== "";
-  const name = e.payer || "Nobody said who paid";
   const what = `${e.amount ? moneyText(e.amount) : ""} from ${e.payer || "somebody"}`;
-
   async function setAside() {
     setBusy(true);
     setError(undefined);
@@ -371,88 +552,39 @@ function EntryItem({
       setBusy(false);
     }
   }
-
-  return (
-    <li className="flex flex-col gap-2 py-3">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-        {canManage ? (
-          <Checkbox
-            label={name}
-            checked={ticked}
-            disabled={!whose && !payout}
-            onChange={(event) => onTick(event.target.checked)}
-          />
-        ) : (
-          <span className="text-sm font-medium break-words">{name}</span>
-        )}
-        <span className="font-medium tabular-nums">{e.amount && moneyText(e.amount)}</span>
-      </div>
-      <div className={canManage ? "ps-7" : ""}>
-        <div className="min-w-0 text-sm">
-          <p className="break-words text-fg-muted">
-            {e.bookedOn && formatDate(e.bookedOn)}
-            {(e.text || e.reference) && ` · ${[e.reference, e.text].filter(Boolean).join(" · ")}`}
-          </p>
-          <p className="mt-1 flex flex-wrap items-center gap-2 break-words">
-            {whose ? (
-              <>
-                <span>
-                  {whose.invoiceNumber ? `${whose.invoiceNumber} of ` : ""}
-                  {whose.customerName}
-                </span>
-                {!choice && !e.certain && <Badge tone="lamp">Look at it</Badge>}
-              </>
-            ) : payout ? (
-              <>
-                <span>What Stripe paid out to you</span>
-                {!e.certain && <Badge tone="lamp">Look at it</Badge>}
-              </>
-            ) : (
-              <Badge tone="lamp">Whose is it?</Badge>
-            )}
-          </p>
-          {!choice && <p className="text-fg-muted">{matchText(e)}</p>}
-          {problem && <p className="text-danger-fg">{problem}</p>}
-        </div>
-      </div>
-      {canManage && !doing && (
-        <div className="flex flex-wrap gap-2 ps-7">
-          <Button aria-label={`Choose for ${what}`} onClick={() => setDoing("choose")}>
-            {whose || payout ? "Something else…" : "Choose…"}
-          </Button>
-          <Button aria-label={`${what} is no customer's`} onClick={() => setDoing("aside")}>
-            No customer's…
-          </Button>
-        </div>
-      )}
-      {doing === "choose" && (
+  if (open === "choose") {
+    return (
+      <Dialog open onOpenChange={(to) => !to && onClose()} title="Whose is it?" description={what}>
         <ChooseForm
-          onDone={(c) => {
-            onChoose(c);
-            setDoing(undefined);
+          bare
+          onDone={(choice) => {
+            onSay({ choice });
+            onClose();
           }}
-          onCancel={() => setDoing(undefined)}
+          onCancel={onClose}
         />
-      )}
-      {doing === "aside" && (
-        <Notice tone="warning" title="Take it off the list?">
-          <div className="flex flex-col gap-3">
-            <p>
-              Do so for money that is no customer's, such as from the tax office. Innkeeper forgets
-              who sent it, and the entry does not come back.
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <Button variant="danger" busy={busy} onClick={() => void setAside()}>
-                Take it off the list
-              </Button>
-              <Button onClick={() => setDoing(undefined)} disabled={busy}>
-                Cancel
-              </Button>
-            </div>
-            {error && <p>{error}</p>}
-          </div>
-        </Notice>
-      )}
-    </li>
+      </Dialog>
+    );
+  }
+  if (open !== "aside") return null;
+  return (
+    <Dialog
+      open
+      onOpenChange={(to) => !to && !busy && onClose()}
+      title="Take it off the list?"
+      description={`${what}. Do so for money that is no customer’s, such as from the tax office. Innkeeper forgets who sent it, and the entry does not come back.`}
+      footer={
+        <>
+          <Button variant="danger" busy={busy} onClick={() => void setAside()}>
+            Take it off the list
+          </Button>
+          <Button onClick={onClose} disabled={busy}>
+            Cancel
+          </Button>
+        </>
+      }
+    >
+      {error && <Notice tone="danger">{error}</Notice>}
+    </Dialog>
   );
 }
