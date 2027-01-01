@@ -847,7 +847,14 @@ test("the reseller sells to her own customers, and the host sees nothing of it",
   );
   await page.getByRole("button", { name: "Take them over…" }).click();
   await page.getByLabel(`End what they have from ${rosa.name}`).check();
-  await confirmed(page, () => over.click(), page.getByText(`and buys from ${host.name}.`));
+  // Then nobody stands between them, and they could become a reseller themselves.
+  await confirmed(
+    page,
+    () => over.click(),
+    page.getByText(/^A reseller has customers of their own here/),
+  );
+  await openPart(page, "brand");
+  await expect(page.getByText(`and buys from ${host.name}.`)).toBeVisible();
   await openPart(page, "products");
   await expect(page.getByText("Nothing yet.")).toBeVisible();
   await openPart(page, "bills");
