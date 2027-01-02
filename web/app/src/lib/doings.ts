@@ -82,6 +82,7 @@ export const pageWords: Record<string, string> = {
   "/console/resellers": "agencies",
   "/console/accounts": "whm cpanel accounts limits quota system user",
   "/console/domains": "dns zones records",
+  "/console/wordpress": "updates plugins themes vulnerabilities holes security wp toolkit",
   "/console/moves": "migrate transfer cpanel import",
   "/console/sales/whmcs": "migrate import billing",
   "/console/sales/orders": "store checkout cart sold bought",

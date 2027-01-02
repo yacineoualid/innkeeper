@@ -67,6 +67,7 @@ describe("consoleNav", () => {
       "Overview",
       "Projects",
       "Hosting accounts",
+      "WordPress",
       "Domains",
       "Servers",
       "Advice",

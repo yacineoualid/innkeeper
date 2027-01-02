@@ -726,7 +726,7 @@ func newServices(ctx context.Context, o options, st *store.Store, book *brands.B
 	updateSvc := updates.New(st, updates.Config{
 		Version: version.Version, API: api, Downloads: downloads, PublicURL: o.publicURL,
 		Ask: nodeSvc.Ask, BackedUp: backups.HasPlace, BackUp: backupSvc.BackUpFirst, BackupEnded: backupSvc.Ended, WakeBackups: backupSvc.Wake,
-		Changing: state.Changing,
+		Changing: state.Changing, Also: knownHoles.Look,
 		Notify: func(ctx context.Context, tx pgx.Tx, q *db.Queries, subject, text string) (bool, error) {
 			return noticeSvc.Send(ctx, tx, q, nil, notices.Updates, subject, text)
 		},

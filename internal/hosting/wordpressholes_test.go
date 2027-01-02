@@ -195,9 +195,18 @@ func TestHoles(t *testing.T) {
 	h.turn()
 	h.is("core/ 7.1.1 2 2026-1:2 closes; plugin/slides-pro 6.0 1 2026-30:1")
 	h.now = h.now.Add(12 * time.Hour)
-	h.night(item(aCore, "", "", "7.1.1", "7.2"), item(aPlugin, "slides-pro", "Slides Pro", "6.0", ""))
+	taken := item(aPlugin, "forms", "Forms", "2.5", "")
+	taken.Gone = true
+	h.night(item(aCore, "", "", "7.1.1", "7.2"), item(aPlugin, "slides-pro", "Slides Pro", "6.0", ""), taken)
 	h.is("core/ 7.1.1 2 2026-1:2 closes; plugin/slides-pro 6.0 1 2026-30:1")
 	h.told()
+	// That WordPress.org has taken Forms away is known since that night, and said on the page.
+	if r, err = h.wp.ReadWordPress(h.owner, &hostingv1.ReadWordPressRequest{SiteId: h.shop.GetId()}); err != nil {
+		t.Fatal(err)
+	}
+	if all := r.GetWordpress().GetPlugins(); !all[1].GetGone() || all[2].GetGone() || all[0].GetGone() {
+		t.Errorf("what is gone: %v", all)
+	}
 
 	// After two weeks, a weekly email tells of what not everybody can use.
 	h.now = h.now.Add(15 * 24 * time.Hour)

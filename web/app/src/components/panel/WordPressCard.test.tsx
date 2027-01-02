@@ -10,8 +10,12 @@ import {
   SiteKind,
   SiteSchema,
   SiteState,
+  WordPressHoleGrade,
+  WordPressHoleUse,
+  WordPressHoleUser,
   WordPressJobKind,
   WordPressJobState,
+  WordPressSchema,
   WordPressService,
   WordPressTriedKind,
   WordPressTriedState,
@@ -319,5 +323,64 @@ describe("WordPressCard", () => {
     await waitFor(() =>
       expect(asked).toEqual([["try", true, ["akismet"]], ["stop"], ["update", true, []]]),
     );
+  });
+
+  it("closes a hole with its update alone, and turns off what no update closes", async () => {
+    const asked: unknown[][] = [];
+    const holes = (who: WordPressHoleUser, grade: WordPressHoleGrade, updateCloses: boolean) => ({
+      grade,
+      updateCloses,
+      holes: [{ cve: "CVE-2026-1", grade, who, what: WordPressHoleUse.DATABASE, points: 7.5 }],
+    });
+    const { ANYONE, WRITER } = WordPressHoleUser;
+    const { NOW, SOON } = WordPressHoleGrade;
+    const wp = create(WordPressSchema, {
+      version: "7.1",
+      newVersion: "7.2",
+      holesKnownAt: timestampFromDate(new Date()),
+      plugins: [
+        {
+          name: "forms",
+          title: "Forms",
+          version: "1",
+          newVersion: "2",
+          active: true,
+          holes: holes(ANYONE, NOW, true),
+        },
+        {
+          name: "slides",
+          title: "Slides",
+          version: "3",
+          active: true,
+          holes: holes(WRITER, SOON, false),
+        },
+      ],
+    });
+    const transport = createRouterTransport(({ service }) => {
+      service(WordPressService, {
+        readWordPress: () => ({ wordpress: wp }),
+        readWordPressJob: () => ({}),
+        readWordPressTry: () => ({ care: {} }),
+        tryWordPressUpdates: (r) => {
+          asked.push(["try", r.core, r.plugins]);
+          return {};
+        },
+        turnOffWordPressPlugins: (r) => {
+          asked.push(["off", r.plugins]);
+          return {};
+        },
+      });
+    });
+    renderWithApi(<WordPressCard site={site} canManage />, transport);
+    const it = within(await card());
+    expect(await it.findByText("Forms 1 has a hole that anybody can use")).toBeVisible();
+    expect(it.getByText("Anybody can read the database. Version 2 closes it.")).toBeVisible();
+    await expectAccessible();
+    fireEvent.click(it.getByRole("button", { name: "Close it: Forms on blog" }));
+    await waitFor(() => expect(asked).toEqual([["try", false, ["forms"]]]));
+    fireEvent.click(it.getByText("A known hole in Slides"));
+    fireEvent.click(it.getByRole("button", { name: "Turn it off: Slides on blog" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Turn it off" }));
+    await waitFor(() => expect(asked).toContainEqual(["off", ["slides"]]));
   });
 });

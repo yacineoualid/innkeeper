@@ -4,11 +4,12 @@ import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
 import { type Site, type WordPressCare, WordPressService } from "@innkeeper/api";
 import { Button, Card, Notice, Switch, TextArea } from "@innkeeper/ui";
+import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { errorMessage } from "../../../lib/errors.ts";
 import { pathsIn } from "../../../lib/tried.ts";
 
-/** How the updates of a site's WordPress are cared for (ADR-0088): at night, and with which pages. */
+/** How a site's WordPress is cared for: updates at night, known holes, and pages to look at (ADR-0088, ADR-0089). */
 export function UpdatesCare({ site, canManage }: { site: Site; canManage: boolean }) {
   const read = useQuery(WordPressService.method.readWordPressTry, { siteId: site.id });
   if (read.error) return <Notice tone="danger">{errorMessage(read.error)}</Notice>;
@@ -35,11 +36,12 @@ function Care({
   const named = pathsIn(pages);
   const changed = named.join("\n") !== care.pages.join("\n");
 
-  async function save(next: { atNight: boolean; pages: string[] }) {
+  const now = { atNight: care.atNight, closesHoles: care.closesHoles, pages: care.pages };
+  async function save(next: Partial<typeof now>) {
     setBusy(true);
     setError(undefined);
     try {
-      await client.setWordPressCare({ siteId: site.id, care: next });
+      await client.setWordPressCare({ siteId: site.id, care: { ...now, ...next } });
       await onChange();
     } catch (e) {
       setError(errorMessage(e));
@@ -56,7 +58,7 @@ function Care({
             label="Try updates at night, and make those that make nothing worse"
             checked={care.atNight}
             disabled={!canManage || busy}
-            onChange={(atNight) => void save({ atNight, pages: care.pages })}
+            onChange={(atNight) => void save({ atNight })}
           />
           <p className="max-w-prose text-fg-muted">
             Between one and five in the morning, a copy of {site.name} is made and the updates are
@@ -66,12 +68,28 @@ function Care({
           </p>
         </div>
       </Card>
+      <Card title="Known holes">
+        <div className="flex flex-col gap-3">
+          <Switch
+            label="Close holes that anybody can use, within the hour"
+            checked={care.closesHoles || care.closesEverywhere}
+            disabled={!canManage || busy || care.closesEverywhere}
+            onChange={(closesHoles) => void save({ closesHoles })}
+          />
+          <p className="max-w-prose text-fg-muted">
+            {care.closesEverywhere && "Your host has turned this on for all sites. "}
+            Programs look for sites with such holes, often within a day. So the update that closes
+            one does not wait for the night. It is tried on a copy first, too, and nothing else is
+            updated with it. An email says what was closed, or why it could not be.
+          </p>
+        </div>
+      </Card>
       <Card title="Pages that matter">
         <form
           className="flex flex-col gap-4"
           onSubmit={(e) => {
             e.preventDefault();
-            void save({ atNight: care.atNight, pages: named });
+            void save({ pages: named });
           }}
         >
           <p className="max-w-prose text-fg-muted">
@@ -97,6 +115,12 @@ function Care({
         </form>
       </Card>
       {error && <Notice tone="danger">{error}</Notice>}
+      <p className="text-fg-muted">
+        Do you look after several?{" "}
+        <Link to="/panel/wordpress" className="underline underline-offset-4">
+          All your WordPress sites in one list
+        </Link>
+      </p>
     </>
   );
 }

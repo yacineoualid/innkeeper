@@ -43,6 +43,36 @@ On the same page, name up to ten **more pages** that must not break, such as `/o
 
 WordPress goes on updating itself, as it is set to, such as with small updates that close holes. The server makes no copy then.
 
+## Known holes
+
+When somebody finds a hole in a plugin, its makers close it, and the world is told. From then on, programs look for sites that still have it. Innkeeper knows such holes ([ADR-0089](../adr/0089-known-holes-in-wordpress.md)), and says which a site has.
+
+**A hole that anybody can use** is at the top of the card, in red. It says what somebody can do with it, and which version closes it. **Close it** makes that update alone, tried on a copy first. All other holes are in a list below: these need an account on the site or a click of somebody's, or do little. In a shop, every customer has an account, so a bad hole that needs one counts as one that anybody can use.
+
+**If no update closes it yet**, turn the plugin off until there is one, with the button beside it. Its files and settings stay, and you turn it on again in WordPress. If the site does not work without the plugin, it comes back by itself. *WordPress.org has taken it away* means that no update will come: take another plugin that does the same.
+
+**An email** tells those who look after the site of each hole that anybody can use, once. Others that stay open for more than two weeks are in a weekly one. The holes are among [what needs you](first-pages.md) as well.
+
+### Closed by itself
+
+Under **Updates of WordPress** of a site, turn on **Close holes that anybody can use, within the hour**. Then nobody has to be there. Only the part with the hole is updated, at any time of day, and tried on a copy first. An email says what was closed. If the update made something worse, it says so, and that the hole is still open.
+
+The host can turn this on for all sites, in the console under **Projects › WordPress**.
+
+### What it does not know
+
+- **The list is the public one** ([CVE](https://www.cve.org)). A hole is in it about half a day after it is told. Innkeeper loads it every three hours from its own repository on GitHub, whole and signed. So nobody learns which plugins you have.
+- **Paid plugins and themes are known less well.** A site without an entry has no *known* hole, which is no promise.
+- **A new plugin is looked at in the next night**, or as soon as somebody opens the page of the site.
+- If you have turned off the daily question for new releases of Innkeeper, there is no new list either. The console says when the list is old.
+
+## All WordPress sites in one list
+
+In the console, **Projects › WordPress** shows all WordPress sites, those with the worst holes first. Customers with several have such a list at the end of a site's page **Updates of WordPress**, and resellers under **Projects**.
+
+- **Search for a plugin or a theme** to see who has it, and in which version.
+- **Choose sites, or all of them, and press *Update***. On each server, one goes after the other, each tried on a copy first. You can close the page. What made something worse is on the page of the site, and among what needs you.
+
 ### Undoing an update
 
 **Undo the last change** puts the copy back, with the files and the database as they were. **What was written to the site since then is lost**, such as posts, comments and orders. The panel asks first. Visitors get a short message while it goes on, usually for a few seconds.

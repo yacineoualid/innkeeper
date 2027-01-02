@@ -82,16 +82,17 @@ func (s *Service) addHoles(ctx context.Context, st db.GetSiteForSyncRow, got *ag
 	if err != nil {
 		return err
 	}
-	has := map[partKey]*hostingv1.WordPressHoles{}
+	has, gone := map[partKey]*hostingv1.WordPressHoles{}, map[partKey]bool{}
 	for _, r := range rows {
-		has[partKey{r.Kind, r.Folder}] = holesMessage(r.Holes, r.Grade, r.UpdateCloses)
+		k := partKey{r.Kind, r.Folder}
+		has[k], gone[k] = holesMessage(r.Holes, r.Grade, r.UpdateCloses), r.Gone
 	}
 	out.Holes = has[partKey{partCore, ""}]
-	for _, p := range out.GetPlugins() {
-		p.Holes = has[partKey{partPlugin, p.GetName()}]
-	}
-	for _, t := range out.GetThemes() {
-		t.Holes = has[partKey{partTheme, t.GetName()}]
+	for kind, all := range map[string][]*hostingv1.WordPressExtension{partPlugin: out.GetPlugins(), partTheme: out.GetThemes()} {
+		for _, e := range all {
+			k := partKey{kind, e.GetName()}
+			e.Holes, e.Gone = has[k], gone[k]
+		}
 	}
 	return nil
 }

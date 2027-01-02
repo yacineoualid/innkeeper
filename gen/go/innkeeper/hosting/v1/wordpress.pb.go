@@ -1275,7 +1275,9 @@ type WordPressExtension struct {
 	NewVersion string `protobuf:"bytes,4,opt,name=new_version,json=newVersion,proto3" json:"new_version,omitempty"`
 	Active     bool   `protobuf:"varint,5,opt,name=active,proto3" json:"active,omitempty"`
 	// The known holes in this version; not set if there are none.
-	Holes         *WordPressHoles `protobuf:"bytes,6,opt,name=holes,proto3" json:"holes,omitempty"`
+	Holes *WordPressHoles `protobuf:"bytes,6,opt,name=holes,proto3" json:"holes,omitempty"`
+	// WordPress.org has taken it away, as of last night: no update will come.
+	Gone          bool `protobuf:"varint,7,opt,name=gone,proto3" json:"gone,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1350,6 +1352,13 @@ func (x *WordPressExtension) GetHoles() *WordPressHoles {
 		return x.Holes
 	}
 	return nil
+}
+
+func (x *WordPressExtension) GetGone() bool {
+	if x != nil {
+		return x.Gone
+	}
+	return false
 }
 
 type WordPressAdministrator struct {
@@ -4469,7 +4478,7 @@ const file_innkeeper_hosting_v1_wordpress_proto_rawDesc = "" +
 	"\rWordPressHeld\x12(\n" +
 	"\x10payments_in_test\x18\x01 \x03(\tR\x0epaymentsInTest\x12#\n" +
 	"\rpayments_held\x18\x02 \x03(\tR\fpaymentsHeld\x12\x14\n" +
-	"\x05mails\x18\x03 \x01(\rR\x05mails\"\xcd\x01\n" +
+	"\x05mails\x18\x03 \x01(\rR\x05mails\"\xe1\x01\n" +
 	"\x12WordPressExtension\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x18\n" +
@@ -4477,7 +4486,8 @@ const file_innkeeper_hosting_v1_wordpress_proto_rawDesc = "" +
 	"\vnew_version\x18\x04 \x01(\tR\n" +
 	"newVersion\x12\x16\n" +
 	"\x06active\x18\x05 \x01(\bR\x06active\x12:\n" +
-	"\x05holes\x18\x06 \x01(\v2$.innkeeper.hosting.v1.WordPressHolesR\x05holes\"Q\n" +
+	"\x05holes\x18\x06 \x01(\v2$.innkeeper.hosting.v1.WordPressHolesR\x05holes\x12\x12\n" +
+	"\x04gone\x18\a \x01(\bR\x04gone\"Q\n" +
 	"\x16WordPressAdministrator\x12\x14\n" +
 	"\x05login\x18\x01 \x01(\tR\x05login\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\"O\n" +

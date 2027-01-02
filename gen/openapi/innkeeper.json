@@ -19499,6 +19499,10 @@
      "active": {
       "type": "boolean"
      },
+     "gone": {
+      "type": "boolean",
+      "description": "WordPress.org has taken it away, as of last night: no update will come."
+     },
      "holes": {
       "$ref": "#/components/schemas/WordPressHoles",
       "description": "The known holes in this version; not set if there are none."

@@ -25,6 +25,7 @@ import {
   updateRequest,
   wordPressUpdates,
 } from "../../lib/wordpress.ts";
+import { type ClosesHoles, OtherHoles, WorstHoles } from "../wordpress/SiteHoles.tsx";
 import { TriedLast, TryGoesOn } from "./copies/Tried.tsx";
 import { LastOutput } from "./LastOutput.tsx";
 
@@ -183,11 +184,29 @@ export function WordPressCard({ site, canManage }: { site: Site; canManage: bool
       Check for updates
     </Button>
   );
+  // A hole is closed by the update of that part alone, tried on a copy first like any other.
+  const closes: ClosesHoles | undefined =
+    canManage && !site.copy
+      ? {
+          busy,
+          onUpdate: (p) => {
+            const only = updateRequest(updates.filter((u) => u.id === p.id));
+            void (tried.isSuccess
+              ? tryFirst(only)
+              : change(() => client.updateWordPress({ siteId: site.id, ...only })));
+          },
+          onTurnOff: (p) =>
+            void change(() =>
+              client.turnOffWordPressPlugins({ siteId: site.id, plugins: [p.name] }),
+            ),
+        }
+      : undefined;
   return (
     <section
       aria-label={`WordPress of ${site.name}`}
       className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-5 text-sm sm:p-6"
     >
+      {wp && !wp.error && !running && !trying && <WorstHoles site={site} wp={wp} act={closes} />}
       {trying && tried.data?.last ? (
         <TryGoesOn
           site={site}
@@ -225,6 +244,8 @@ export function WordPressCard({ site, canManage }: { site: Site; canManage: bool
           {check}
         </div>
       )}
+
+      {wp && !wp.error && !running && !trying && <OtherHoles site={site} wp={wp} act={closes} />}
 
       {!trying && lastTry && triedIsNews(tried.data) && (
         <TriedLast site={site} last={lastTry}>

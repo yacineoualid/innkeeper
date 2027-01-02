@@ -42,8 +42,9 @@ export async function expectByKeyboard(page: Page, where: string) {
       return looks.join("|");
     };
     const closed = (e: Element) => {
-      const d = e.closest("details:not([open])");
-      return !!d && !(e.tagName === "SUMMARY" && e.parentElement === d);
+      // What unfolds its own list is there, unless that is in a list which is folded itself.
+      const own = e.tagName === "SUMMARY" ? e.parentElement?.parentElement : e;
+      return !!own?.closest("details:not([open])");
     };
     (document.activeElement as HTMLElement | null)?.blur();
     const before = new Map<Element, string>();

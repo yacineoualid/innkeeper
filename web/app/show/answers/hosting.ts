@@ -21,6 +21,7 @@ import {
   FakesAdvice,
   FileService,
   FileType,
+  WordPressHoleGrade as Grade,
   HostingService,
   InstallationState,
   LimitKind,
@@ -48,15 +49,20 @@ import {
   SiteService,
   SiteState,
   UnpackingState,
+  WordPressHoleUse as Use,
+  WordPressHoleUser as User,
   type WordPressCare,
   WordPressChangeKind,
   WordPressChangeState,
   WordPressFaultKind,
+  type WordPressHoleSchema,
+  type WordPressHolesSchema,
   WordPressJobKind,
   WordPressJobState,
   WordPressService,
   WordPressTriedKind,
   WordPressTriedState,
+  type WordPressTriedUpdateSchema,
   WordPressTryOutcome,
   type WordPressTrySchema,
   WordPressTryState,
@@ -251,8 +257,55 @@ function add(projectId: string, name: string, domain: string, app?: string) {
 }
 
 /** The updates that are being tried, by site, with how often somebody has looked, and how each site's are cared for. */
-const tries = new Map<string, { looked: number; at: ReturnType<typeof ago> }>();
+const tries = new Map<
+  string,
+  { looked: number; at: ReturnType<typeof ago>; wanted: readonly string[] }
+>();
+/** Sites that wait for their turn to be updated, and plugins that somebody has turned off. */
+const turns = new Set<string>();
+const off = new Set<string>();
+const closing = { everywhere: false };
 const care = new Map<string, WordPressCare>();
+
+const hole = (cve: string, h: MessageInitShape<typeof WordPressHoleSchema>) => ({
+  cve: `CVE-2026-${cve}`,
+  ...h,
+});
+/** The known holes in the old shop (ADR-0089): one that anybody can use, and others. */
+const known = {
+  forms: {
+    grade: Grade.NOW,
+    updateCloses: true,
+    holes: [
+      hole("48101", { grade: Grade.NOW, who: User.ANYONE, what: Use.FILES, points: 9.1 }),
+      hole("48102", {
+        grade: Grade.SOON,
+        who: User.ANYONE,
+        what: Use.SCRIPTS,
+        points: 7.1,
+        click: true,
+      }),
+    ],
+  },
+  shop: {
+    grade: Grade.SOON,
+    updateCloses: true,
+    holes: [hole("48210", { grade: Grade.SOON, who: User.WRITER, what: Use.SCRIPTS, points: 6.4 })],
+  },
+  slides: {
+    grade: Grade.SOON,
+    holes: [hole("48333", { grade: Grade.SOON, who: User.LOGIN, what: Use.RIGHTS, points: 5.4 })],
+  },
+} satisfies Record<string, MessageInitShape<typeof WordPressHolesSchema>>;
+
+/** What a site's WordPress is made of: the shop is old, and all others are not. */
+function partsOfSite(siteId: string) {
+  const old = siteId.endsWith("shop");
+  const made = old && (tries.get(siteId)?.looked ?? 0) > 6;
+  const forms = made || !old;
+  const core = made && (tries.get(siteId)?.wanted.length ?? 0) > 1;
+  return { old, forms, core: core || !old };
+}
 
 /** A try of three updates: two are good, and the new WooCommerce breaks the checkout. */
 function tryOf(siteId: string): MessageInitShape<typeof WordPressTrySchema> | undefined {
@@ -276,32 +329,41 @@ function tryOf(siteId: string): MessageInitShape<typeof WordPressTrySchema> | un
     startedAt: t.at,
     endedAt: ago(0),
     askedBy: "Anna Berg",
-    updates: [
-      { kind: WordPressTriedKind.CORE, title: "WordPress", from: "7.0", to: "7.0.1", state: good },
-      {
-        kind: WordPressTriedKind.PLUGIN,
-        name: "woocommerce",
-        title: "WooCommerce",
-        from: "11.1",
-        to: "11.2",
-        state: WordPressTriedState.WORSE,
-        worse: [
-          {
-            path: "/checkout/",
-            title: "Checkout",
-            faults: [{ kind: WordPressFaultKind.FAILS, was: 200, is: 500 }],
-          },
-        ],
-      },
-      {
-        kind: WordPressTriedKind.PLUGIN,
-        name: "contact-form-7",
-        title: "Contact Form 7",
-        from: "6.4",
-        to: "6.5",
-        state: good,
-      },
-    ],
+    updates: (
+      [
+        {
+          kind: WordPressTriedKind.CORE,
+          name: "",
+          title: "WordPress",
+          from: "7.0",
+          to: "7.0.1",
+          state: good,
+        },
+        {
+          kind: WordPressTriedKind.PLUGIN,
+          name: "woocommerce",
+          title: "WooCommerce",
+          from: "11.1",
+          to: "11.2",
+          state: WordPressTriedState.WORSE,
+          worse: [
+            {
+              path: "/checkout/",
+              title: "Checkout",
+              faults: [{ kind: WordPressFaultKind.FAILS, was: 200, is: 500 }],
+            },
+          ],
+        },
+        {
+          kind: WordPressTriedKind.PLUGIN,
+          name: "contact-form-7",
+          title: "Contact Form 7",
+          from: "6.4",
+          to: "6.5",
+          state: good,
+        },
+      ] satisfies MessageInitShape<typeof WordPressTriedUpdateSchema>[]
+    ).filter((u) => t.wanted.includes(u.name)),
     pages: [
       { path: "/", title: "Home", msBefore: 210, msAfter: 190 },
       { path: "/shop/", title: "Shop", msBefore: 260, msAfter: 250 },
@@ -804,10 +866,15 @@ export function hosting(): Made[] {
     made(WordPressService, {
       readWordPressTry: (r) => ({
         last: tryOf(r.siteId),
-        care: care.get(r.siteId) ?? { atNight: false, pages: [] },
+        care: {
+          ...(care.get(r.siteId) ?? { atNight: false, pages: [] }),
+          closesEverywhere: closing.everywhere,
+        },
+        waits: turns.has(r.siteId),
       }),
       tryWordPressUpdates: (r) => {
-        tries.set(r.siteId, { looked: 0, at: ago(0) });
+        const wanted = [...(r.core ? [""] : []), ...r.plugins, ...r.themes];
+        tries.set(r.siteId, { looked: 0, at: ago(0), wanted });
         return {};
       },
       stopWordPressTry: (r) => {
@@ -818,10 +885,72 @@ export function hosting(): Made[] {
         if (r.care) care.set(r.siteId, r.care);
         return {};
       },
+      turnOffWordPressPlugins: (r) => {
+        for (const p of r.plugins) off.add(`${r.siteId} ${p}`);
+        return {};
+      },
+      getKnownHoles: () => ({ madeAt: ago(2 * hour), closesEverywhere: closing.everywhere }),
+      setClosingHoles: (r) => {
+        closing.everywhere = r.closesEverywhere;
+        return {};
+      },
+      updateWordPresses: (r) => {
+        for (const id of r.siteIds) turns.add(id);
+        return {};
+      },
+      listWordPresses: (r) => {
+        const words = r.search.toLowerCase();
+        const list = allSites()
+          .filter((s) => s.wordpress && !s.copy && mine().some((c) => c.project === s.projectId))
+          .flatMap((s) => {
+            const { old, forms, core } = partsOfSite(s.id);
+            const project = s.projectId;
+            const parts = [
+              {
+                ...{
+                  kind: WordPressTriedKind.PLUGIN,
+                  name: "contact-form-7",
+                  title: "Contact Form 7",
+                },
+                ...{ version: forms ? "6.5" : "6.4", newVersion: forms ? "" : "6.5" },
+                holes: forms ? undefined : known.forms,
+              },
+              ...(old
+                ? [
+                    {
+                      ...{
+                        kind: WordPressTriedKind.PLUGIN,
+                        name: "woocommerce",
+                        title: "WooCommerce",
+                      },
+                      ...{ version: "11.1", newVersion: "11.2", holes: known.shop },
+                    },
+                  ]
+                : []),
+            ];
+            const named = [s.name, project, ...parts.map((p) => `${p.title} ${p.name}`)];
+            if (!named.some((n) => n.toLowerCase().includes(words))) return [];
+            return {
+              ...{ siteId: s.id, site: s.name, projectId: s.projectId, project, readAt: night() },
+              version: core ? "7.0.1" : "7.0",
+              updates: parts.filter((p) => p.newVersion).length + (core ? 0 : 1),
+              grade: old ? (forms ? Grade.SOON : Grade.NOW) : Grade.UNSPECIFIED,
+              waits: turns.has(s.id),
+              canChange: true,
+              parts: parts.filter(
+                (p) => p.holes || (words && p.title.toLowerCase().includes(words)),
+              ),
+            };
+          })
+          .sort((a, b) => b.grade - a.grade || b.updates - a.updates);
+        return { sites: list, total: list.length, holesKnownAt: ago(2 * hour) };
+      },
       readWordPress: (r) => {
         const old = !r.siteId.endsWith("journal");
         // What was tried on a copy and was good is there.
-        const made = old && tries.has(r.siteId);
+        const wanted = tries.get(r.siteId)?.wanted ?? [];
+        const made = old && wanted.includes("");
+        const forms = old && !wanted.includes("contact-form-7");
         const copy = allSites().find((s) => s.id === r.siteId)?.copy;
         return {
           wordpress: {
@@ -842,19 +971,29 @@ export function hosting(): Made[] {
                       version: "11.1",
                       newVersion: "11.2",
                       active: true,
+                      holes: known.shop,
+                    },
+                    {
+                      name: "slides",
+                      title: "Slide Show",
+                      version: "3.1",
+                      active: !off.has(`${r.siteId} slides`),
+                      holes: known.slides,
                     },
                   ]
                 : []),
               {
                 name: "contact-form-7",
                 title: "Contact Form 7",
-                version: old && !made ? "6.4" : "6.5",
-                newVersion: old && !made ? "6.5" : "",
+                version: forms ? "6.4" : "6.5",
+                newVersion: forms ? "6.5" : "",
                 active: true,
+                holes: forms ? known.forms : undefined,
               },
             ],
             themes: [{ name: "petal", title: "Petal", version: "2.3", active: true }],
             administrators: [{ login: "anna", displayName: "Anna Berg" }],
+            holesKnownAt: ago(2 * hour),
           },
         };
       },

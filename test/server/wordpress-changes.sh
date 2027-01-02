@@ -18,6 +18,8 @@
 #                        plugin. Its home page works all the same
 #   wordpress-tried      it is a newer one, its plugin is not, that page works, and
 #                        nothing of the copy is left
+#   wordpress-off        its plugin is turned off, and nothing else is different
+#   wordpress-on         it is on again
 #   wordpress-ticket TICKET NAME2 UID2
 #                        a ticket that was used signs nobody in, nor does one
 #                        that is late, made up, or another project's (NAME2)
@@ -46,7 +48,7 @@ expect() {
 	if [[ $2 == "$3" ]]; then ok "$1: $2"; else fail "$1: got '$2', want '$3'"; fi
 }
 usage() {
-	sed -n '10,25p' "$0" >&2
+	sed -n '10,27p' "$0" >&2
 	exit 2
 }
 
@@ -170,6 +172,11 @@ wordpress-old)
 	# The trap has done its work. It would break the site with its next update.
 	# shellcheck disable=SC2016 # PHP's variables
 	wp eval '$trap = WPMU_PLUGIN_DIR . "/ik-trap.php"; if (file_exists($trap)) { unlink($trap); }'
+	;;
+wordpress-off | wordpress-on)
+	check_works
+	expect "its plugin" "$(wp plugin get classic-editor --fields=version,status --format=csv | tail -n +2 | paste -sd' ')" \
+		"version,$old_plugin status,$([[ $action == wordpress-on ]] && echo active || echo inactive)"
 	;;
 wordpress-ticket)
 	(($# == 8)) || usage

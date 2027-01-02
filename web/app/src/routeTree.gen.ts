@@ -42,6 +42,7 @@ import { Route as ConsoleSettingsRouteImport } from './routes/console/settings'
 import { Route as ConsoleSetupRouteImport } from './routes/console/setup'
 import { Route as ConsoleStaffRouteImport } from './routes/console/staff'
 import { Route as ConsoleUpdatesRouteImport } from './routes/console/updates'
+import { Route as ConsoleWordpressRouteImport } from './routes/console/wordpress'
 import { Route as PanelIndexRouteImport } from './routes/panel/index'
 import { Route as PanelAccountRouteImport } from './routes/panel/account'
 import { Route as PanelDnsRouteImport } from './routes/panel/dns'
@@ -51,6 +52,7 @@ import { Route as PanelOrderRouteImport } from './routes/panel/order'
 import { Route as PanelPeopleRouteImport } from './routes/panel/people'
 import { Route as PanelProductsRouteImport } from './routes/panel/products'
 import { Route as PanelProgramsRouteImport } from './routes/panel/programs'
+import { Route as PanelWordpressRouteImport } from './routes/panel/wordpress'
 import { Route as PrototypesPanelRouteImport } from './routes/prototypes/panel'
 import { Route as ConsoleAnswersNewsRouteImport } from './routes/console/answers.news'
 import { Route as ConsoleAnswersStatusRouteImport } from './routes/console/answers.status'
@@ -249,6 +251,11 @@ const ConsoleUpdatesRoute = ConsoleUpdatesRouteImport.update({
   path: '/updates',
   getParentRoute: () => ConsoleRouteRoute,
 } as any)
+const ConsoleWordpressRoute = ConsoleWordpressRouteImport.update({
+  id: '/wordpress',
+  path: '/wordpress',
+  getParentRoute: () => ConsoleRouteRoute,
+} as any)
 const PanelIndexRoute = PanelIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -292,6 +299,11 @@ const PanelProductsRoute = PanelProductsRouteImport.update({
 const PanelProgramsRoute = PanelProgramsRouteImport.update({
   id: '/programs',
   path: '/programs',
+  getParentRoute: () => PanelRouteRoute,
+} as any)
+const PanelWordpressRoute = PanelWordpressRouteImport.update({
+  id: '/wordpress',
+  path: '/wordpress',
   getParentRoute: () => PanelRouteRoute,
 } as any)
 const PrototypesPanelRoute = PrototypesPanelRouteImport.update({
@@ -505,6 +517,7 @@ export interface FileRoutesByFullPath {
   '/console/setup': typeof ConsoleSetupRoute
   '/console/staff': typeof ConsoleStaffRoute
   '/console/updates': typeof ConsoleUpdatesRoute
+  '/console/wordpress': typeof ConsoleWordpressRoute
   '/panel/account': typeof PanelAccountRoute
   '/panel/dns': typeof PanelDnsRoute
   '/panel/needs': typeof PanelNeedsRoute
@@ -513,6 +526,7 @@ export interface FileRoutesByFullPath {
   '/panel/people': typeof PanelPeopleRoute
   '/panel/products': typeof PanelProductsRoute
   '/panel/programs': typeof PanelProgramsRoute
+  '/panel/wordpress': typeof PanelWordpressRoute
   '/prototypes/panel': typeof PrototypesPanelRoute
   '/console/': typeof ConsoleIndexRoute
   '/panel/': typeof PanelIndexRoute
@@ -579,6 +593,7 @@ export interface FileRoutesByTo {
   '/console/setup': typeof ConsoleSetupRoute
   '/console/staff': typeof ConsoleStaffRoute
   '/console/updates': typeof ConsoleUpdatesRoute
+  '/console/wordpress': typeof ConsoleWordpressRoute
   '/panel/account': typeof PanelAccountRoute
   '/panel/dns': typeof PanelDnsRoute
   '/panel/needs': typeof PanelNeedsRoute
@@ -587,6 +602,7 @@ export interface FileRoutesByTo {
   '/panel/people': typeof PanelPeopleRoute
   '/panel/products': typeof PanelProductsRoute
   '/panel/programs': typeof PanelProgramsRoute
+  '/panel/wordpress': typeof PanelWordpressRoute
   '/prototypes/panel': typeof PrototypesPanelRoute
   '/console': typeof ConsoleIndexRoute
   '/panel': typeof PanelIndexRoute
@@ -655,6 +671,7 @@ export interface FileRoutesById {
   '/console/setup': typeof ConsoleSetupRoute
   '/console/staff': typeof ConsoleStaffRoute
   '/console/updates': typeof ConsoleUpdatesRoute
+  '/console/wordpress': typeof ConsoleWordpressRoute
   '/panel/account': typeof PanelAccountRoute
   '/panel/dns': typeof PanelDnsRoute
   '/panel/needs': typeof PanelNeedsRoute
@@ -663,6 +680,7 @@ export interface FileRoutesById {
   '/panel/people': typeof PanelPeopleRoute
   '/panel/products': typeof PanelProductsRoute
   '/panel/programs': typeof PanelProgramsRoute
+  '/panel/wordpress': typeof PanelWordpressRoute
   '/prototypes/panel': typeof PrototypesPanelRoute
   '/console/': typeof ConsoleIndexRoute
   '/panel/': typeof PanelIndexRoute
@@ -733,6 +751,7 @@ export interface FileRouteTypes {
     | '/console/setup'
     | '/console/staff'
     | '/console/updates'
+    | '/console/wordpress'
     | '/panel/account'
     | '/panel/dns'
     | '/panel/needs'
@@ -741,6 +760,7 @@ export interface FileRouteTypes {
     | '/panel/people'
     | '/panel/products'
     | '/panel/programs'
+    | '/panel/wordpress'
     | '/prototypes/panel'
     | '/console/'
     | '/panel/'
@@ -807,6 +827,7 @@ export interface FileRouteTypes {
     | '/console/setup'
     | '/console/staff'
     | '/console/updates'
+    | '/console/wordpress'
     | '/panel/account'
     | '/panel/dns'
     | '/panel/needs'
@@ -815,6 +836,7 @@ export interface FileRouteTypes {
     | '/panel/people'
     | '/panel/products'
     | '/panel/programs'
+    | '/panel/wordpress'
     | '/prototypes/panel'
     | '/console'
     | '/panel'
@@ -882,6 +904,7 @@ export interface FileRouteTypes {
     | '/console/setup'
     | '/console/staff'
     | '/console/updates'
+    | '/console/wordpress'
     | '/panel/account'
     | '/panel/dns'
     | '/panel/needs'
@@ -890,6 +913,7 @@ export interface FileRouteTypes {
     | '/panel/people'
     | '/panel/products'
     | '/panel/programs'
+    | '/panel/wordpress'
     | '/prototypes/panel'
     | '/console/'
     | '/panel/'
@@ -1175,6 +1199,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ConsoleUpdatesRouteImport
       parentRoute: typeof ConsoleRouteRoute
     }
+    '/console/wordpress': {
+      id: '/console/wordpress'
+      path: '/wordpress'
+      fullPath: '/console/wordpress'
+      preLoaderRoute: typeof ConsoleWordpressRouteImport
+      parentRoute: typeof ConsoleRouteRoute
+    }
     '/panel/': {
       id: '/panel/'
       path: '/'
@@ -1236,6 +1267,13 @@ declare module '@tanstack/react-router' {
       path: '/programs'
       fullPath: '/panel/programs'
       preLoaderRoute: typeof PanelProgramsRouteImport
+      parentRoute: typeof PanelRouteRoute
+    }
+    '/panel/wordpress': {
+      id: '/panel/wordpress'
+      path: '/wordpress'
+      fullPath: '/panel/wordpress'
+      preLoaderRoute: typeof PanelWordpressRouteImport
       parentRoute: typeof PanelRouteRoute
     }
     '/prototypes/panel': {
@@ -1499,6 +1537,7 @@ interface ConsoleRouteRouteChildren {
   ConsoleSetupRoute: typeof ConsoleSetupRoute
   ConsoleStaffRoute: typeof ConsoleStaffRoute
   ConsoleUpdatesRoute: typeof ConsoleUpdatesRoute
+  ConsoleWordpressRoute: typeof ConsoleWordpressRoute
   ConsoleIndexRoute: typeof ConsoleIndexRoute
   ConsoleAnswersNewsRoute: typeof ConsoleAnswersNewsRoute
   ConsoleAnswersStatusRoute: typeof ConsoleAnswersStatusRoute
@@ -1544,6 +1583,7 @@ const ConsoleRouteRouteChildren: ConsoleRouteRouteChildren = {
   ConsoleSetupRoute: ConsoleSetupRoute,
   ConsoleStaffRoute: ConsoleStaffRoute,
   ConsoleUpdatesRoute: ConsoleUpdatesRoute,
+  ConsoleWordpressRoute: ConsoleWordpressRoute,
   ConsoleIndexRoute: ConsoleIndexRoute,
   ConsoleAnswersNewsRoute: ConsoleAnswersNewsRoute,
   ConsoleAnswersStatusRoute: ConsoleAnswersStatusRoute,
@@ -1583,6 +1623,7 @@ interface PanelRouteRouteChildren {
   PanelPeopleRoute: typeof PanelPeopleRoute
   PanelProductsRoute: typeof PanelProductsRoute
   PanelProgramsRoute: typeof PanelProgramsRoute
+  PanelWordpressRoute: typeof PanelWordpressRoute
   PanelIndexRoute: typeof PanelIndexRoute
   PanelHelpTicketIdRoute: typeof PanelHelpTicketIdRoute
   PanelProgramsInterfaceRoute: typeof PanelProgramsInterfaceRoute
@@ -1603,6 +1644,7 @@ const PanelRouteRouteChildren: PanelRouteRouteChildren = {
   PanelPeopleRoute: PanelPeopleRoute,
   PanelProductsRoute: PanelProductsRoute,
   PanelProgramsRoute: PanelProgramsRoute,
+  PanelWordpressRoute: PanelWordpressRoute,
   PanelIndexRoute: PanelIndexRoute,
   PanelHelpTicketIdRoute: PanelHelpTicketIdRoute,
   PanelProgramsInterfaceRoute: PanelProgramsInterfaceRoute,

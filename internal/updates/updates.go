@@ -76,6 +76,8 @@ type Config struct {
 	BackUp      func(ctx context.Context, q *db.Queries, by uuid.UUID) (*uuid.UUID, error)
 	BackupEnded func(ctx context.Context, id uuid.UUID) (ended bool, problem string, err error)
 	WakeBackups func()
+	// Also is done when somebody has the releases looked for now: to ask for what else comes from there. It may be nil.
+	Also func(ctx context.Context) error
 	// Changing is a file that is there while this server is being updated;
 	// empty for never.
 	Changing string
@@ -310,6 +312,14 @@ func (s *Service) GetUpdates(ctx context.Context, _ *updatev1.GetUpdatesRequest)
 func (s *Service) LookForUpdates(ctx context.Context, _ *updatev1.LookForUpdatesRequest) (*updatev1.LookForUpdatesResponse, error) {
 	if err := s.look(ctx); err != nil {
 		return nil, s.fail(ctx, "look for updates", err)
+	}
+	if s.cfg.Also != nil {
+		// It is not worth a long wait, and not lost if the page is closed.
+		also, cancel := context.WithTimeout(context.WithoutCancel(ctx), 20*time.Second)
+		defer cancel()
+		if err := s.cfg.Also(also); err != nil {
+			s.log.WarnContext(ctx, "could not ask for what else comes with releases", "error", err)
+		}
 	}
 	u, err := s.updates(ctx)
 	if err != nil {
