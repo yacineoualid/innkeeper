@@ -34,11 +34,11 @@ Stripe shows each of them the ways to pay that suit their country, device and cu
 |---|---|
 | **Settled** | The money is at Stripe, and in your books |
 | **On its way** | It was paid in a way that takes days, such as a SEPA debit. The bill is not late, and nobody can pay it a second time. If the bank refuses in the end, it is open again |
-| **Open** | Nobody has paid it, or the bank refused. On the bill's page in the console, *Paying online* says what was tried, and what the bank said |
+| **Open** | Nobody has paid it, or the bank refused. On the bill's page in the console, *Payments* says what was tried, and what the bank said |
 
 The page runs a program of Stripe's, as Stripe asks for. So it is kept apart from the panel: the browser lets it call nothing but Stripe and the one service for paying.
 
-**If a customer cannot pay**, look at *Paying online* on the bill. If the fields for the card do not load, their browser may block `js.stripe.com`.
+**If a customer cannot pay**, look at *Payments* on the bill. If the fields for the card do not load, their browser may block `js.stripe.com`.
 
 ## Bills that are paid by themselves
 
@@ -70,7 +70,7 @@ If it can help, a card is [tried again](late-bills.md#when-a-card-is-tried-again
 
 It asks Stripe: as soon as the customer has paid, and every ten minutes for all others, such as those whose browser was closed too early. Stripe never calls your server, so you need no webhook.
 
-**Innkeeper books only what it asked for.** If the sum, the currency or the bill of a payment is another one, it is not in the books. You get an email, and the payment is in a list under *Seller and taxes → Ways to pay*. Look at it at Stripe. Then write it down for the customer, or give the money back there.
+**Innkeeper books only what it asked for.** If the sum, the currency or the bill of a payment is another one, it is not in the books. You get an email, and the payment is in a list under *Bills → Payments*. Look at it at Stripe. Then write it down for the customer, or give the money back there.
 
 If your server was off for more than a month, Stripe has forgotten its news. Then Innkeeper finds what was paid, given back and taken back on Stripe's statement.
 
@@ -89,7 +89,7 @@ Refunds by card are possible for a long time, and those of other ways for 180 da
 
 ## If a bank warns you
 
-Visa, Mastercard and JCB tell Stripe early when somebody says that they did not pay with their card. Often that is weeks before the bank takes the money back. **If the money went back in full by then, the bank does not take it**, and Stripe takes no fee for that. Visa counts the warnings themselves, and looks closer at shops with many of them ([how](https://docs.stripe.com/disputes/measuring)). So look at a warning on the day on which it comes. You get an email, and it stands on top of *Seller and taxes → Ways to pay*, and on the customer's page.
+Visa, Mastercard and JCB tell Stripe early when somebody says that they did not pay with their card. Often that is weeks before the bank takes the money back. **If the money went back in full by then, the bank does not take it**, and Stripe takes no fee for that. Visa counts the warnings themselves, and looks closer at shops with many of them ([how](https://docs.stripe.com/disputes/measuring)). So look at a warning on the day on which it comes. You get an email, and it stands under *Bills → Payments*, and on the customer's page.
 
 | Who | What happens by itself | What you can do |
 |---|---|---|
@@ -118,7 +118,7 @@ Everybody can tell their bank to take a payment back: for some months with a car
 
 ## Your money at Stripe
 
-*Seller and taxes → Ways to pay* shows what you have at Stripe, and each payout to your bank with what it is made of: payments, what you gave back, what was taken back, and Stripe's fees. Innkeeper reads Stripe's statement every hour, and *Ask Stripe now* does it at once.
+*Bills → Payments* shows what you have at Stripe, and each payout to your bank with what it is made of: payments, what you gave back, what was taken back, and Stripe's fees. Innkeeper reads Stripe's statement every hour, and *Ask Stripe now* does it at once.
 
 **What a customer pays counts in full.** A bill of €50 for which Stripe keeps €1 is paid, and your sales are €50. The fee is a cost of yours. It is in the books, and Stripe has bills for it.
 

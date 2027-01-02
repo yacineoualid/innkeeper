@@ -81,7 +81,9 @@ export {
   needButton,
   PageHead,
 } from "./Page.tsx";
+export { PaperSheet } from "./PaperSheet.tsx";
 export { QrCode } from "./QrCode.tsx";
+export { Rule, Rules } from "./Rules.tsx";
 export { Sheet } from "./Sheet.tsx";
 export {
   type Check,
@@ -97,4 +99,5 @@ export {
   thingLink,
   Used,
 } from "./Things.tsx";
+export { Timeline, type TimelineStep } from "./Timeline.tsx";
 export type { BadgeTone, Tone } from "./tone.ts";

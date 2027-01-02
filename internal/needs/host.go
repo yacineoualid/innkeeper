@@ -250,7 +250,7 @@ func (s *Service) orders(ctx context.Context, q *db.Queries, of *uuid.UUID) ([]n
 
 // payments is what a bank or the service for payments says.
 func (s *Service) payments(ctx context.Context, q *db.Queries, of *uuid.UUID) ([]need, error) {
-	const link = "/console/sales/ways-to-pay"
+	const link = "/console/sales/payments"
 	var out []need
 	services, err := q.PaymentServicesThatNeed(ctx, of)
 	if err != nil {
@@ -259,7 +259,7 @@ func (s *Service) payments(ctx context.Context, q *db.Queries, of *uuid.UUID) ([
 	for _, v := range services {
 		n := need{
 			id: "payments:" + v.ID.String(), kind: needv1.OpenNeedKind_OPEN_NEED_KIND_PAYMENT, urgency: now, title: "The connection with Stripe does not work", why: sentence(v.Problem),
-			action: look, link: link,
+			action: look, link: "/console/sales/ways-to-pay",
 		}
 		if v.ProblemSince != nil {
 			n.since = *v.ProblemSince

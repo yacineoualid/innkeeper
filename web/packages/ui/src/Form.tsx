@@ -319,12 +319,15 @@ export function SegmentedControl<T extends string>({
 /** An on/off switch with a visible label, for settings that apply at once. */
 export function Switch({
   label,
+  hideLabel = false,
   hint,
   checked,
   onChange,
   disabled,
 }: {
   label: string;
+  /** What it is for stands beside it already. */
+  hideLabel?: boolean;
   hint?: string;
   checked: boolean;
   onChange: (checked: boolean) => void;
@@ -333,7 +336,7 @@ export function Switch({
   const id = useId();
   return (
     <div className="flex items-start justify-between gap-4">
-      <div className="flex flex-col">
+      <div className={cx("flex flex-col", hideLabel && "sr-only")}>
         <span id={`${id}-label`} className="text-sm font-medium">
           {label}
         </span>

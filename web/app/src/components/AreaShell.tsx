@@ -9,6 +9,7 @@ import { type NavGroup, openEntry } from "../lib/nav.ts";
 import { useFreshNeeds, useNeeds, withWaits } from "../lib/needs.ts";
 import { useWide } from "../lib/wide.ts";
 import type { Adding } from "../lib/windows.ts";
+import { PlaceBesideTabs } from "./BesideTabs.tsx";
 import { CancelLink } from "./CancelLink.tsx";
 import { ControlPlaneStatus } from "./ControlPlaneStatus.tsx";
 import { Find, FindField, useFinder } from "./finder/FindField.tsx";
@@ -56,6 +57,7 @@ export function AreaShell({
   const wide = useWide();
   const finder = useFinder();
   const [adding, setAdding] = useState<Adding>();
+  const [beside, setBeside] = useState<HTMLElement | null>(null);
   useShown();
   const { data } = useNeeds();
   useFreshNeeds();
@@ -76,11 +78,16 @@ export function AreaShell({
         <NewVersionNotice />
         {/* A single thing, such as one ticket, has a way back in its place. */}
         {entry?.tabs && tab && (
-          <div className="mb-6">
-            <PageTabs entry={entry} open={tab.to} />
+          <div className="mb-6 flex flex-wrap-reverse items-end justify-between gap-x-6 border-b border-line">
+            <div className="max-w-full min-w-0">
+              <PageTabs entry={entry} open={tab.to} />
+            </div>
+            <div ref={setBeside} className="pb-1.5 empty:hidden" />
           </div>
         )}
-        <MenuHere value={entries}>{children}</MenuHere>
+        <PlaceBesideTabs value={entry?.tabs && tab ? beside : null}>
+          <MenuHere value={entries}>{children}</MenuHere>
+        </PlaceBesideTabs>
       </main>
       <footer className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-line pt-4">
         <ControlPlaneStatus brief={brief} />

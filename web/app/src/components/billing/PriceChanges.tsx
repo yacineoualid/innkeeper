@@ -2,10 +2,10 @@
 
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
-import { type PriceChange, PriceChangeService, type ReadRenewalsResponse } from "@innkeeper/api";
-import { Button, Card, Checkbox, Field, Notice } from "@innkeeper/ui";
+import { type PriceChange, PriceChangeService } from "@innkeeper/api";
+import { Button, Card, Notice } from "@innkeeper/ui";
 import { Link } from "@tanstack/react-router";
-import { type FormEvent, useState } from "react";
+import { useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatDate } from "../../lib/format.ts";
 import { priceText } from "../../lib/sales.ts";
@@ -107,76 +107,5 @@ function Change({ change: c, canManage, onChange }: PartProps & { change: PriceC
         </Button>
       )}
     </li>
-  );
-}
-
-/** When customers hear of what renews. */
-export function Reminders({
-  renewals: r,
-  canManage,
-  onChange,
-}: PartProps & { renewals: ReadRenewalsResponse }) {
-  const client = createClient(PriceChangeService, useTransport());
-  const [days, setDays] = useState(String(r.remindDays));
-  const [short, setShort] = useState(r.remindShort);
-  const [busy, setBusy] = useState(false);
-  const [saved, setSaved] = useState(false);
-  const [error, setError] = useState<string>();
-  async function save(event: FormEvent) {
-    event.preventDefault();
-    if (!/^\d{1,2}$/.test(days.trim()) || Number(days) > 90) {
-      return setError("Enter a number of days from 0 to 90.");
-    }
-    setBusy(true);
-    setError(undefined);
-    try {
-      await client.saveReminders({ days: Number(days), short });
-      await onChange();
-      setSaved(true);
-    } catch (e) {
-      setError(errorMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <Card
-      title="Reminders"
-      description="Customers hear by email of what renews, what it costs, and how to end it. France, California and New York ask for it, and the UK from 2027 on."
-    >
-      <form onSubmit={save} noValidate aria-label="Reminders" className="flex flex-col gap-4">
-        <Field
-          label="Days before a period of half a year or more begins"
-          hint="0 for no reminder. With 31 to 45, it is right for France and for the American states."
-          inputMode="numeric"
-          autoComplete="off"
-          className="sm:max-w-80"
-          disabled={!canManage}
-          value={days}
-          onChange={(e) => {
-            setDays(e.target.value);
-            setSaved(false);
-          }}
-        />
-        <Checkbox
-          label="Remind consumers twice a year of what they pay by the month or quarter"
-          checked={short}
-          disabled={!canManage}
-          onChange={(e) => {
-            setShort(e.target.checked);
-            setSaved(false);
-          }}
-        />
-        {error && <Notice tone="danger">{error}</Notice>}
-        {saved && <Notice tone="success">Saved.</Notice>}
-        {canManage && (
-          <div>
-            <Button type="submit" busy={busy}>
-              Save the reminders
-            </Button>
-          </div>
-        )}
-      </form>
-    </Card>
   );
 }

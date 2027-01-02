@@ -16,8 +16,10 @@ import {
   type InvoiceSchema,
   InvoiceService,
   InvoiceState,
+  type LateBillSchema,
   LateService,
   LateStep,
+  LateWait,
   LeavingWay,
   MovementKind,
   NumbersService,
@@ -121,10 +123,80 @@ export const bills: MessageInitShape<typeof InvoiceSchema>[] = [
   }),
 ];
 
+/** What others have: paid bills, one that is not sent yet, and one that takes something back. */
+const others: MessageInitShape<typeof InvoiceSchema>[] = [
+  {
+    ...bill(1210, named("weingut-hall"), 11_900, 1, InvoiceState.DRAFT),
+    number: "",
+    issuedOn: undefined,
+    dueOn: undefined,
+    what: ["Moving the old shop"],
+  },
+  ...["olive-and-salt", "fahrschule-weber", "northside-yoga", "tischlerei-brandt"].map((id, i) =>
+    bill(1179 - i, named(id), planOf(named(id).plan).month, 20 + i, InvoiceState.SETTLED),
+  ),
+  {
+    ...bill(41, named("paper-moon"), 1200, 21, InvoiceState.SETTLED),
+    kind: InvoiceKind.CREDIT_NOTE,
+    number: "C-2026-0041",
+    correctsId: "i1102",
+    correctsNumber: "N-2026-1102",
+  },
+  ...["kita-sonnenhof", "praxis-dr-vogt", "cafe-lumen"].map((id, i) =>
+    bill(1175 - i, named(id), planOf(named(id).plan).month, 24 + i, InvoiceState.SETTLED),
+  ),
+];
+/** All of them, the newest first. What is not sent yet was written last. */
+const everyone = [...bills, ...others].sort(
+  (a, b) => Number(b.issuedOn?.seconds ?? 1e12) - Number(a.issuedOn?.seconds ?? 1e12),
+);
+const inState = (state: InvoiceState) => everyone.filter((b) => b.state === state);
+/** The one that is late the longest comes first. */
+const overdue = () => inState(InvoiceState.OVERDUE).reverse();
+
 const owedBy = (customer: string) =>
   bills
     .filter((b) => b.customerId === customer)
     .reduce((sum, b) => sum + Number(b.owed?.units ?? 0n), 0);
+
+/**
+ * The late ones: one had its first letter, one has more time, and of one the card was refused twice. What comes
+ * then is as far apart as the rules below have it.
+ */
+function late(): MessageInitShape<typeof LateBillSchema>[] {
+  return overdue().map((b) => {
+    const told = b.customerId === "harbour-books";
+    const waits = b.customerId === "lab-forty";
+    const first = told ? -2 : waits ? 17 : 4;
+    const ahead = [
+      { step: LateStep.FIRST_LETTER, on: dayIn(first) },
+      { step: LateStep.SECOND_LETTER, on: dayIn(first + 7) },
+      { step: LateStep.LAST_LETTER, on: dayIn(first + 20) },
+      { step: LateStep.SUSPENDED, on: dayIn(first + 21) },
+      { step: LateStep.ENDS_LETTER, on: dayIn(first + 74) },
+      { step: LateStep.ENDED, on: dayIn(first + 81) },
+    ].slice(told ? 1 : 0);
+    return {
+      customerId: b.customerId,
+      customerName: b.customerName,
+      invoiceId: b.id,
+      number: b.number,
+      owed: b.owed,
+      dueOn: b.dueOn,
+      letters: told ? [{ letter: LateStep.FIRST_LETTER, sentOn: dayIn(first) }] : [],
+      next: waits ? undefined : ahead[0]?.step,
+      nextOn: waits ? undefined : ahead[0]?.on,
+      projects: [named(b.customerId ?? "").project],
+      ahead,
+      ...(waits && {
+        wait: LateWait.MORE_TIME,
+        moreUntil: dayIn(14),
+        moreWhy: "They called, the money is on its way.",
+      }),
+      ...(!told && !waits && { tries: 2, refusal: "The card was declined.", tryOn: dayIn(3) }),
+    };
+  });
+}
 
 const orders: MessageInitShape<typeof OrderSchema>[] = [
   {
@@ -176,9 +248,22 @@ export function money(): Made[] {
   return [
     made(InvoiceService, {
       listInvoices: (r) => ({ invoices: bills.filter((b) => b.customerId === r.customerId) }),
-      listAllInvoices: () => ({ invoices: bills }),
+      listAllInvoices: (r) => {
+        const words = r.search.toLowerCase();
+        const found = (r.state ? inState(r.state) : everyone).filter((b) =>
+          `${b.number} ${b.customerName}`.toLowerCase().includes(words),
+        );
+        return { invoices: found.slice(0, 20), more: found.length > 20 };
+      },
+      countInvoices: () => ({
+        all: 2611,
+        drafts: inState(InvoiceState.DRAFT).length,
+        open: inState(InvoiceState.OPEN).length,
+        overdue: inState(InvoiceState.OVERDUE).length,
+        owed: [{ owed: euro(21_000), overdue: euro(18_600) }],
+      }),
       readInvoice: (r) => {
-        const invoice = bills.find((b) => b.id === r.invoiceId && b.customerId === r.customerId);
+        const invoice = everyone.find((b) => b.id === r.invoiceId && b.customerId === r.customerId);
         if (!invoice) return {};
         const gross = Number(invoice.gross?.units ?? 0n);
         const owes = invoice.state !== InvoiceState.SETTLED;
@@ -222,6 +307,15 @@ export function money(): Made[] {
                 },
               },
             },
+            ...(invoice.number && {
+              emails: [
+                {
+                  address: named(r.customerId).email,
+                  askedAt: invoice.issuedOn,
+                  sentAt: invoice.issuedOn,
+                },
+              ],
+            }),
             ...(owes && { payUrl: `https://panel.nordlicht.example/pay/${invoice.id}` }),
           },
         };
@@ -279,12 +373,12 @@ export function money(): Made[] {
           },
         ],
         movements: bills
-          .filter((b) => b.customerId === r.customerId)
+          .filter((b) => b.customerId === r.customerId && b.state === InvoiceState.SETTLED)
           .map((b) => ({
             id: `p-${b.id}`,
             kind: MovementKind.RECEIVED,
             at: b.dueOn,
-            amount: b.gross,
+            amount: b.gross && { ...b.gross, units: -(b.gross.units ?? 0n) },
             invoiceId: b.id,
             invoiceNumber: b.number,
             method: PaymentMethod.ONLINE,
@@ -296,7 +390,16 @@ export function money(): Made[] {
       addWay: () => ({ url: "https://pay.stripe.example/c/made-up", expiresAt: ago(-hour) }),
     }),
     made(BillingSettingsService, {
-      readBillingSettings: () => ({ today: dayIn(0) }),
+      readBillingSettings: () => ({
+        today: dayIn(0),
+        settings: {
+          invoices: { prefix: "N-{year}-", digits: 4, next: 1211n, example: "N-2026-1211" },
+          creditNotes: { prefix: "C-{year}-", digits: 4, next: 42n, example: "C-2026-0042" },
+          dueDays: 14,
+          language: "en",
+          footer: "Thank you for being with us.",
+        },
+      }),
     }),
     made(BuyerService, {
       readBuyer: (r) => {
@@ -382,6 +485,23 @@ export function money(): Made[] {
         return {};
       },
       sayWhyItEnds: () => ({}),
+      listEndings: () => ({
+        leaveEarly: true,
+        allBack: true,
+        endings: [
+          {
+            subscriptionId: "s-paper-moon",
+            customerId: "paper-moon",
+            customerName: "Paper Moon",
+            description: "Small (paper-moon)",
+            endsOn: dayIn(24),
+            saidAt: ago(6 * day),
+            saidBy: named("paper-moon").owner,
+            byCustomer: true,
+          },
+        ],
+      }),
+      listEnded: () => ({ remove: true, removeDays: 30 }),
     }),
     made(ChangeService, {
       listChoices: (r) => {
@@ -412,7 +532,9 @@ export function money(): Made[] {
     made(RenewalService, {
       readRenewals: () => ({
         automatic: true,
-        leadDays: 0,
+        leadDays: 14,
+        remindDays: 31,
+        remindShort: true,
         coming: customers.slice(0, 8).map((c, i) => ({
           customerId: c.id,
           customerName: c.name,
@@ -491,29 +613,27 @@ export function money(): Made[] {
       },
     }),
     made(LateService, {
-      listLate: () => ({
+      listLate: (r) => ({
         rules: {
           on: true,
           firstLetterDays: 3,
           since: ago(400 * day),
           suspendDays: 21,
           endDays: 60,
+          least: [euro(500)],
         },
-        bills: bills
-          .filter((b) => b.state === InvoiceState.OVERDUE)
-          .map((b, i) => ({
-            customerId: b.customerId,
-            customerName: b.customerName,
-            invoiceId: b.id,
-            number: b.number,
-            owed: b.owed,
-            dueOn: b.dueOn,
-            letters: i < 2 ? [{ letter: LateStep.FIRST_LETTER, sentOn: dayIn(-2) }] : [],
-            next: i < 2 ? LateStep.SECOND_LETTER : LateStep.FIRST_LETTER,
-            nextOn: dayIn(2 + i),
-            projects: [b.customerId ?? ""],
-          })),
+        bills: late().filter((b) => r.customerId === "" || b.customerId === r.customerId),
+        leftOut: [
+          {
+            customerId: "praxis-dr-vogt",
+            customerName: "Praxis Dr. Vogt",
+            why: "They pay once a year by hand.",
+            at: ago(300 * day),
+          },
+        ].filter((l) => r.customerId === "" || l.customerId === r.customerId),
         emails: true,
+        transfers: true,
+        transfersTo: dayIn(-1),
       }),
     }),
     made(AgainService, {

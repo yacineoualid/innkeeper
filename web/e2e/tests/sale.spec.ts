@@ -8,6 +8,15 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { type Browser, expect, type Locator, type Page, test } from "@playwright/test";
 import { expectAccessible } from "../lib/accessible.ts";
+import {
+  billRows,
+  chooseFirm,
+  lateBill,
+  paid,
+  turnBillsOn,
+  turnLettersOn,
+  whoseSales,
+} from "../lib/bills.ts";
 import { addCustomer, openCustomer, openPart } from "../lib/customers.ts";
 import { answerTicket, openTicket } from "../lib/desk.ts";
 import { accept, confirmed, firstAdministrator, wizard } from "../lib/newcomer.ts";
@@ -305,11 +314,8 @@ test("a month later the bill is not paid, the project is suspended, and it goes 
   // Weeks pass. It is suspended by hand here, as Innkeeper does that on some days of the week only.
   systemCheck("late-bill", project, uid, number);
   await page.goto("/console/sales/not-paid");
-  const late = page
-    .getByRole("list", { name: "Not paid", exact: true })
-    .getByRole("listitem")
-    .filter({ has: page.getByRole("link", { name: number, exact: true }) });
-  await expect(late).toContainText("26 days ago");
+  const late = lateBill(page, number);
+  await expect(late).toContainText("26 days late");
   await page.goto("/console/accounts");
   const item = entry(page, "Hosting accounts", project);
   await item.getByRole("button", { name: `Suspend ${project}`, exact: true }).click();
@@ -601,14 +607,14 @@ test("another firm sells beside it, with goods, bills and books of its own", asy
   await confirmed(
     page,
     () => form.getByRole("button", { name: "Add this firm" }).click(),
-    page.getByLabel("Firm", { exact: true }),
+    whoseSales(page),
   );
-  const shown = page.getByLabel("Firm", { exact: true }).locator("option:checked");
-  await expect(shown).toHaveText(green.name);
+  const shown = whoseSales(page);
+  await expect(shown).toContainText(green.name);
 
   // It begins with nothing of the first one, and can call all as that does.
   await page.goto("/console/sales");
-  await expect(shown).toHaveText(green.name);
+  await expect(shown).toContainText(green.name);
   await expect(page.getByText("No products yet")).toBeVisible();
   const products = page.getByRole("navigation", { name: "Sections of Products and plans" });
   await expect(products.getByRole("link", { name: "Vouchers" })).toBeVisible();
@@ -616,9 +622,7 @@ test("another firm sells beside it, with goods, bills and books of its own", asy
   await newProduct([[1, "Each month", "9.90"]]);
   await sayWhoSells(page, { email: green.email, phone: "+353 1 555 0100" });
   await publishTexts(page);
-  await page.goto("/console/sales/renewals");
-  await page.getByRole("button", { name: "Turn them on" }).click();
-  await expect(page.getByText(/^They are on\./)).toBeVisible();
+  await turnBillsOn(page);
   await openTheShop(page);
   await expect(page.getByRole("link", { name: `https://${green.host}/store` })).toBeVisible();
 
@@ -637,23 +641,21 @@ test("another firm sells beside it, with goods, bills and books of its own", asy
 
   // The bill is the first one of this firm, with the number that the first one of the other has.
   await page.goto("/console/sales/bills");
-  const bills = page.getByRole("list", { name: "Bills" }).getByRole("listitem");
+  const bills = billRows(page);
   await expect(bills).toHaveCount(1);
   await expect(bills).toContainText(ina.name);
   const number = (await bills.getByRole("link").textContent()) ?? "none";
   expect(number).toMatch(/-0001$/);
-  const choice = page.getByLabel("Firm", { exact: true });
-  await choice.selectOption({ index: 0 });
+  await chooseFirm(page, host.name);
   await expect(bills.filter({ hasText: number })).toHaveCount(1);
   await expect(bills.filter({ hasText: ina.name })).toHaveCount(0);
   await expect(bills.filter({ hasText: tilda.name }).first()).toBeVisible();
 
   // The money comes, and is written down with whoever it is for.
-  await choice.selectOption({ label: green.name });
+  await chooseFirm(page, green.name);
   await bills.getByRole("link").click();
-  await page.getByRole("link", { name: "The customer" }).click();
-  await page.getByRole("button", { name: "Write a payment down…" }).click();
-  await page.getByRole("button", { name: "Write it down" }).click();
+  await paid(page);
+  await page.getByRole("main").getByRole("link", { name: ina.name, exact: true }).click();
   await expect(page.getByText("They owe nothing.").first()).toBeVisible();
   await expect(page.getByText(`and buys from ${green.name}.`)).toBeVisible();
   // A transfer takes days, so her page does not look every few seconds.
@@ -712,7 +714,7 @@ test("the reseller sells to her own customers, and the host sees nothing of it",
     () => seller.getByRole("button", { name: `Sell here as ${rosa.name}` }).click(),
     who,
   );
-  await expect(seller.getByLabel("Firm", { exact: true })).toHaveCount(0);
+  await expect(whoseSales(seller)).toHaveCount(0);
   await who.getByLabel("Legal name").fill(atelier.legal);
   await who.getByLabel("Street and number").fill("7 Mill Lane");
   await who.getByLabel("City").fill("Dublin");
@@ -734,9 +736,7 @@ test("the reseller sells to her own customers, and the host sees nothing of it",
   await expect(products.getByRole("link", { name: "Domains" })).toHaveCount(0);
   await newProduct([[1, "Each month", "15"]], seller, "Coffee house");
   await publishTexts(seller);
-  await seller.goto("/console/sales/renewals");
-  await seller.getByRole("button", { name: "Turn them on" }).click();
-  await expect(seller.getByText(/^They are on\./)).toBeVisible();
+  await turnBillsOn(seller);
 
   // New sites get addresses of hers, once these lead here.
   await seller.goto("/console/sales/shop");
@@ -764,13 +764,12 @@ test("the reseller sells to her own customers, and the host sees nothing of it",
   const ordered = await numberOf(buys);
   await expect(buys.getByText(atelier.iban.replace(/(.{4})(?=.)/g, "$1 "))).toBeVisible();
   await seller.goto("/console/sales/bills");
-  const bills = seller.getByRole("list", { name: "Bills" }).getByRole("listitem");
+  const bills = billRows(seller);
   await expect(bills).toHaveCount(1);
   await expect(bills).toContainText(nora.name);
   await bills.getByRole("link").click();
-  await seller.getByRole("link", { name: "The customer" }).click();
-  await seller.getByRole("button", { name: "Write a payment down…" }).click();
-  await seller.getByRole("button", { name: "Write it down" }).click();
+  await paid(seller);
+  await seller.getByRole("main").getByRole("link", { name: nora.name, exact: true }).click();
   await expect(seller.getByText("They owe nothing.").first()).toBeVisible();
   const open = buys.getByRole("link", { name: "Open your site" });
   await expect(async () => {
@@ -794,12 +793,13 @@ test("the reseller sells to her own customers, and the host sees nothing of it",
 
   // The host sees who her customer is, and nothing of what was sold.
   await page.goto("/console/sales/bills");
-  const choice = page.getByLabel("Firm", { exact: true });
-  await expect(choice.getByRole("option")).toHaveText([host.name, green.name]);
+  await whoseSales(page).click();
+  await expect(page.getByRole("menuitemradio")).toHaveText([host.name, green.name]);
+  await page.keyboard.press("Escape");
   for (const name of [host.name, green.name]) {
-    await choice.selectOption({ label: name });
-    await expect(page.getByRole("list", { name: "Bills" })).toBeVisible();
-    await expect(page.getByRole("list", { name: "Bills" })).not.toContainText(nora.name);
+    await chooseFirm(page, name);
+    await expect(billRows(page).first()).toBeVisible();
+    await expect(billRows(page).filter({ hasText: nora.name })).toHaveCount(0);
   }
   await openCustomer(page, nora.name);
   await expect(page.getByRole("heading", { name: "Projects and sites" })).toBeVisible();
@@ -973,9 +973,7 @@ test("reads the database of a WHMCS, and says what would become of its clients",
 
   // The page is about the firm that somebody chose last, and Tilda is a customer of the first one.
   await page.goto("/console/sales/whmcs");
-  const firm = page.getByLabel("Firm", { exact: true });
-  await firm.selectOption({ index: 0 });
-  await expect(firm.locator("option:checked")).toHaveText(host.name);
+  await chooseFirm(page, host.name);
   await expect(page.getByRole("textbox", { name: "Command" })).toHaveValue(
     /^mysqldump .* tblclients /,
   );
@@ -1333,9 +1331,10 @@ async function manyAtOnce(seller: Page, theirs: readonly [string, string]) {
 /** Has Innkeeper look at once for what is due, and not within the hour: it does when this is saved. */
 async function innkeeperLooks() {
   await page.goto("/console/sales/renewals");
-  const form = page.getByRole("form", { name: "Bills that come by themselves" });
+  await page.getByRole("button", { name: "Change… Bills that come by themselves" }).click();
+  const window = page.getByRole("dialog", { name: "Bills that come by themselves" });
   const saved = page.waitForResponse(/\/SetAutomaticBilling$/);
-  await form.getByRole("button", { name: "Save" }).click();
+  await window.getByRole("button", { name: "Save" }).click();
   expect((await saved).ok()).toBe(true);
 }
 
@@ -1527,11 +1526,8 @@ async function waysToBePaid() {
     () => keys.getByRole("button", { name: "Connect", exact: true }).click(),
     page.getByText("Ada Hosting (acct_1MadeUpHost0001)"),
   );
-  for (const section of ["renewals", "not-paid"]) {
-    await page.goto(`/console/sales/${section}`);
-    await page.getByRole("button", { name: "Turn them on" }).click();
-    await expect(page.getByText(/^They are on\./)).toBeVisible();
-  }
+  await turnBillsOn(page);
+  await turnLettersOn(page);
 }
 
 /** Anybody can open the website, without a warning of the browser. */

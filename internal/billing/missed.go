@@ -163,7 +163,7 @@ func (s *Service) lose(ctx context.Context, p db.PaymentService, payment pay.Pay
 		if err != nil || n == 0 {
 			return err
 		}
-		page := s.cfg.PublicURL + "/console/sales/ways-to-pay\n"
+		page := s.cfg.PublicURL + "/console/sales/payments\n"
 		if _, err := q.GetCustomer(ctx, payment.Ref.Customer); store.IsNotFound(err) {
 			return s.tell(ctx, tx, q, p.SellerID, "A payment of a customer who is gone", fmt.Sprintf("Stripe has a payment of %s for %s, of somebody who became a customer after the backup from which Innkeeper was put back. That can be an order in the shop: then this is its number, and what was made for it is gone, too. Their name and address are with the payment at Stripe. Make them a customer again, with the product and the bill, and then say whose payment it is. Or give the money back at Stripe, and write to them: %s", payment.Received, payment.Number, page))
 		} else if err != nil {

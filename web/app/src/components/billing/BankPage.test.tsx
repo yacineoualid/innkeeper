@@ -64,11 +64,11 @@ interface Calls {
   aside: string[][];
 }
 
-function server(calls: Calls, all: { id: string }[] = [clear, maybe, unknown]) {
+function server(calls: Calls, all: { id: string }[] = [clear, maybe, unknown], waiting = 5) {
   let entries = all;
   return createRouterTransport(({ service }) => {
     service(BankService, {
-      listBankEntries: () => create(ListBankEntriesResponseSchema, { entries, all: 5 }),
+      listBankEntries: () => create(ListBankEntriesResponseSchema, { entries, all: waiting }),
       loadBankFile: (req) => {
         calls.loads.push(req);
         if (new TextDecoder().decode(req.content) === "bad") {
@@ -125,12 +125,17 @@ describe("BankPage", () => {
     const { container } = renderWithApi(<BankPage canManage />, server(calls));
     expect(await screen.findByRole("checkbox", { name: "Anna Example" })).toBeChecked();
     expect(screen.getByText(/number is in the transfer. €5.00 are owed for it/)).toBeVisible();
-    expect(screen.getByRole("checkbox", { name: "Somebody" })).not.toBeChecked();
-    expect(screen.getByRole("checkbox", { name: "The tax office" })).toBeDisabled();
+    // What is not clear stands first, and has no tick that one could miss.
+    expect(screen.getByText("Five payments wait. One is clear.")).toBeVisible();
+    const odd = within(screen.getByRole("list", { name: "Look at these" }));
+    expect(odd.getByText("Somebody")).toBeVisible();
+    expect(odd.getByText("Perhaps INV-1 of Annas Bakery")).toBeVisible();
+    expect(odd.getByText("The tax office")).toBeVisible();
+    expect(odd.queryByRole("checkbox")).toBeNull();
     expect(screen.getByText("2 more come once these are booked.")).toBeVisible();
     await expectAccessible(container);
 
-    fireEvent.click(screen.getByRole("button", { name: "Choose for €9.00 from The tax office" }));
+    fireEvent.click(screen.getByRole("button", { name: "Choose… For €9.00 from The tax office" }));
     const form = within(screen.getByRole("form", { name: "Whose is it" }));
     await form.findByRole("option", { name: "Berts Bikes" });
     fireEvent.change(form.getByLabelText("Customer"), { target: { value: "c2" } });
@@ -148,12 +153,26 @@ describe("BankPage", () => {
     expect(screen.getByText("this customer has no such bill")).toBeVisible();
   });
 
+  it("books what was not clear once somebody says yes", async () => {
+    const calls = none();
+    renderWithApi(<BankPage canManage />, server(calls));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Yes, that one: €3.00 from Somebody" }),
+    );
+    fireEvent.click(screen.getByRole("checkbox", { name: "Anna Example" }));
+    fireEvent.click(screen.getByRole("button", { name: "Book 1 payment" }));
+    await waitFor(() => expect(calls.books).toHaveLength(1));
+    expect(calls.books[0]?.bookings).toMatchObject([
+      { entryId: "e2", customerId: "c1", invoiceId: "i1" },
+    ]);
+  });
+
   it("knows what Stripe paid out, unless somebody says that it is a customer's", async () => {
     const calls = none();
     renderWithApi(<BankPage canManage />, server(calls, [payout, { ...payout, id: "e5" }]));
     expect(await screen.findAllByText("What Stripe paid out to you")).toHaveLength(2);
     expect(screen.getAllByText(/It is in your books already/)).toHaveLength(2);
-    fireEvent.click(screen.getAllByRole("button", { name: /^Choose for/ })[1] as HTMLElement);
+    fireEvent.click(screen.getAllByRole("button", { name: /^Change…/ })[1] as HTMLElement);
     const form = within(screen.getByRole("form", { name: "Whose is it" }));
     await form.findByRole("option", { name: "Berts Bikes" });
     fireEvent.change(form.getByLabelText("Customer"), { target: { value: "c2" } });
@@ -170,7 +189,7 @@ describe("BankPage", () => {
     const calls = none();
     renderWithApi(<BankPage canManage />, server(calls));
     fireEvent.click(
-      await screen.findByRole("button", { name: "€9.00 from The tax office is no customer's" }),
+      await screen.findByRole("button", { name: "No customer’s… €9.00 from The tax office" }),
     );
     expect(calls.aside).toEqual([]);
     fireEvent.click(screen.getByRole("button", { name: "Take it off the list" }));
@@ -200,6 +219,13 @@ describe("BankPage", () => {
     expect(await screen.findByText("Anna Example")).toBeVisible();
     expect(screen.queryByRole("button")).toBeNull();
     expect(screen.queryByRole("checkbox")).toBeNull();
+  });
+
+  it("says how to begin if nothing waits", async () => {
+    renderWithApi(<BankPage canManage />, server(none(), [], 0));
+    expect(await screen.findByText("All that came is booked.")).toBeVisible();
+    expect(screen.getByText(/Download the statement of your account/)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Load a file…" })).toBeVisible();
   });
 });
 

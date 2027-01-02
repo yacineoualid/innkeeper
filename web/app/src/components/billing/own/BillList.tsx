@@ -3,7 +3,7 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { createClient } from "@connectrpc/connect";
 import { useTransport } from "@connectrpc/connect-query";
-import { type Invoice, InvoiceKind, InvoiceService, PaperFormat } from "@innkeeper/api";
+import { type Invoice, InvoiceService, PaperFormat } from "@innkeeper/api";
 import { cx, Notice, SegmentedControl, SelectField } from "@innkeeper/ui";
 import { Link } from "@tanstack/react-router";
 import { Check, CircleAlert, Clock, Download } from "lucide-react";
@@ -12,7 +12,15 @@ import { paperName } from "../../../lib/billing.ts";
 import { errorMessage } from "../../../lib/errors.ts";
 import { calendarDay } from "../../../lib/format.ts";
 import { moneyText } from "../../../lib/money.ts";
-import { type BillLook, lookOf, sumOf, whatFor, yearOf, yearsOf } from "../../../lib/ownBills.ts";
+import {
+  type BillLook,
+  lookOf,
+  signedGross,
+  sumOf,
+  whatFor,
+  yearOf,
+  yearsOf,
+} from "../../../lib/ownBills.ts";
 import { saveFile } from "../../../lib/saveFile.ts";
 
 const looks = {
@@ -99,12 +107,7 @@ export function BillList({ customerId, invoices }: { customerId: string; invoice
               <Look look={lookOf(i)} />
             </span>
             <span className="col-start-2 row-start-1 text-end font-semibold whitespace-nowrap tabular-nums @min-[33rem]:col-start-4">
-              {i.gross &&
-                moneyText(
-                  i.kind === InvoiceKind.CREDIT_NOTE
-                    ? { ...i.gross, units: -i.gross.units }
-                    : i.gross,
-                )}
+              {signedGross(i)}
             </span>
             <button
               type="button"

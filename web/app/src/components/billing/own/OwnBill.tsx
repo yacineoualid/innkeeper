@@ -9,7 +9,7 @@ import { errorMessage } from "../../../lib/errors.ts";
 import { lookOf } from "../../../lib/ownBills.ts";
 import { onTop } from "../../../lib/taxes.ts";
 import { HowToPay } from "../HowToPay.tsx";
-import { Paper } from "../InvoicePage.tsx";
+import { PaperOf } from "../host/PaperOf.tsx";
 import { InvoiceTable } from "../InvoiceTable.tsx";
 import { PaperButtons } from "../PaperButtons.tsx";
 
@@ -57,7 +57,7 @@ export function OwnBill({ customerId, invoiceId }: { customerId: string; invoice
           }
         >
           <HowToPay details={d} customerId={customerId} />
-          <Paper details={d} />
+          <PaperOf details={d} />
         </Columns>
       )}
     </div>

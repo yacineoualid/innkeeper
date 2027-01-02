@@ -7,6 +7,7 @@ import {
   BillingSettingsService,
   type CreditInvoiceRequest,
   CustomerSchema,
+  CustomerService,
   GetInstallationResponseSchema,
   InvoiceDetailsSchema,
   InvoiceEmailSchema,
@@ -15,9 +16,12 @@ import {
   InvoiceService,
   InvoiceState,
   type InvoiceTaxSchema,
+  LateService,
+  LateStep,
   ListAllInvoicesResponseSchema,
   ListCurrenciesResponseSchema,
   ListInvoicesResponseSchema,
+  ListLateResponseSchema,
   ListSubscriptionsResponseSchema,
   MovementKind,
   PaperFormat,
@@ -82,6 +86,7 @@ interface Calls {
   /** The account is only there after this. */
   balance?: Promise<void>;
   after: string[];
+  states: InvoiceState[];
   papers: string[];
   sent: number;
 }
@@ -93,6 +98,7 @@ const none = (): Calls => ({
   back: [],
   settings: [],
   after: [],
+  states: [],
   papers: [],
   sent: 0,
 });
@@ -137,6 +143,15 @@ function server(
     service(SetupService, {
       getInstallation: () => create(GetInstallationResponseSchema, { features: ["commerce"] }),
     });
+    service(CustomerService, {
+      listCustomers: () => ({
+        customers: [
+          { id: "c1", name: "Annas Bakery" },
+          { id: "c2", name: "Berts Bikes" },
+          { id: "c3", name: "Cleos Cafe", resellerId: "r1" },
+        ],
+      }),
+    });
     service(SellerService, {
       readSeller: () => create(ReadSellerResponseSchema, { seller: { currency: "EUR" } }),
       listCurrencies: () =>
@@ -178,8 +193,16 @@ function server(
     });
     service(InvoiceService, {
       listInvoices: () => create(ListInvoicesResponseSchema, { invoices: [open] }),
+      countInvoices: () => ({
+        all: 1234,
+        open: 3,
+        overdue: 2,
+        drafts: 1,
+        owed: [{ owed: euro(4400n), overdue: euro(900n) }],
+      }),
       listAllInvoices: (req) => {
         calls.after.push(req.after);
+        calls.states.push(req.state);
         return create(ListAllInvoicesResponseSchema, {
           invoices: [
             { ...open, id: req.after ? "i2" : "i1", number: req.after ? "INV-0" : "INV-1" },
@@ -221,6 +244,29 @@ function server(
         return {};
       },
     });
+    service(LateService, {
+      listLate: () =>
+        create(ListLateResponseSchema, {
+          rules: { on: true, firstLetterDays: 3, suspendDays: 14 },
+          bills:
+            state === InvoiceState.OVERDUE
+              ? [
+                  {
+                    customerId: "c1",
+                    customerName: "Annas Bakery",
+                    invoiceId: "i1",
+                    number: "INV-1",
+                    dueOn: on(1, 18),
+                    projects: ["bakery"],
+                    ahead: [
+                      { step: LateStep.FIRST_LETTER, on: on(1, 21) },
+                      { step: LateStep.SUSPENDED, on: on(2, 4) },
+                    ],
+                  },
+                ]
+              : [],
+        }),
+    });
     service(PaymentService, {
       readAccount: async () => {
         await calls.balance;
@@ -259,12 +305,38 @@ const page = (canManage = true) => (
 describe("InvoicePage", () => {
   it("shows a bill, and lets nobody change it who only reads", async () => {
     const { container } = renderWithApi(page(false), server(none()));
-    expect(await screen.findByText("€9.00 to be paid by January 18, 2027.")).toBeVisible();
-    expect(screen.getByText("19% VAT on €12.61")).toBeVisible();
-    expect(screen.getByText("RF18539007547034")).toBeVisible();
-    expect(screen.getByText("Still owed")).toBeVisible();
+    const paper = within(await screen.findByRole("article", { name: "Bill INV-1" }));
+    expect(screen.getByText(/has to pay €9\.00 by January 18\.$/)).toBeVisible();
+    expect(paper.getByText("19% VAT on €12.61")).toBeVisible();
+    expect(paper.getByText("RF18539007547034")).toBeVisible();
+    expect(paper.getByText("Still owed")).toBeVisible();
+    expect(paper.getByText(/^Ada Hosting GmbH · Account DE89/)).toBeVisible();
     expect(screen.queryByRole("button", { name: /Take it back|Send|payment/ })).toBeNull();
     await expectAccessible(container);
+  });
+
+  it("says what happened, and what comes of it if nobody pays", async () => {
+    const { unmount } = renderWithApi(page(), server(none()));
+    const steps = async (n: number) => {
+      const list = await screen.findByRole("list", { name: "What happens with it" });
+      await waitFor(() => expect(list.children).toHaveLength(n));
+      return [...list.children].map((c) => c.textContent);
+    };
+    expect(await steps(3)).toEqual([
+      expect.stringMatching(/^Done: SentJanuary [34], to a@b\.example$/),
+      "Next: To be paidBy January 18",
+      "To come: The first letter, if nobody paysOn January 21",
+    ]);
+    unmount();
+    renderWithApi(page(), server(none(), InvoiceState.OVERDUE));
+    expect(await steps(4)).toEqual([
+      expect.stringMatching(/^Done: Sent/),
+      "Done: Was to be paidJanuary 18",
+      "Next: The first letterOn January 21",
+      "To come: The project bakery stands stillOn February 4",
+    ]);
+    expect(screen.getByRole("button", { name: /^Write to them now/ })).toBeVisible();
+    expect(screen.getByRole("button", { name: /^Give more time…/ })).toBeVisible();
   });
 
   it("says what is open of a bill that another program wrote, and leaves its taxes there", async () => {
@@ -274,13 +346,13 @@ describe("InvoicePage", () => {
     );
     expect(await screen.findByRole("heading", { name: /^Open from bill INV-1/ })).toBeVisible();
     expect(screen.getByText(/It is no new bill: that one has the taxes/)).toBeVisible();
-    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["What", "Open"]);
+    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["For", "Open"]);
     expect(screen.queryByText(/Without tax|VAT/)).toBeNull();
     expect(screen.getByRole("button", { name: "Write a payment down…" })).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Take it back…" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Give it up…" }));
-    expect(screen.getByText(/correct it in the program that wrote it/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: /^Take it back…/ })).toBeNull();
     await expectAccessible(container);
+    fireEvent.click(screen.getByRole("button", { name: /^Give it up…/ }));
+    expect(screen.getByText(/correct it in the program that wrote it/)).toBeVisible();
   });
 
   it("asks before it issues a draft", async () => {
@@ -317,14 +389,16 @@ describe("InvoicePage", () => {
   it("takes a part of a line back, or all of it", async () => {
     const calls = none();
     renderWithApi(page(), server(calls));
-    fireEvent.click(await screen.findByRole("button", { name: "Take it back…" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Take it back…/ }));
     const form = within(screen.getByRole("form", { name: "Take it back" }));
     fireEvent.click(form.getByLabelText("All that is left of it"));
-    fireEvent.click(form.getByRole("button", { name: "Write the credit note" }));
+    // The buttons stand below the form.
+    const write = screen.getByRole("button", { name: "Write the credit note" });
+    fireEvent.click(write);
     expect(form.getByText("Enter how much of a line comes back.")).toBeVisible();
     fireEvent.change(form.getByLabelText("Back for Hosting"), { target: { value: "5" } });
     fireEvent.change(form.getByLabelText("Why"), { target: { value: "One month less" } });
-    fireEvent.click(form.getByRole("button", { name: "Write the credit note" }));
+    fireEvent.click(write);
     await waitFor(() => expect(calls.credits).toHaveLength(1));
     expect(calls.credits[0]).toMatchObject({
       lines: [{ line: 1, amount: euro(500n) }],
@@ -347,7 +421,7 @@ describe("papers", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Download the PDF" }));
     await waitFor(() => expect(saved).toHaveLength(1));
     expect(saved[0]).toMatchObject({ type: "application/pdf", size: 3 });
-    fireEvent.click(screen.getByRole("button", { name: "Data for programs (XML)" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Data for programs \(XML\)/ }));
     expect(await screen.findByText(/this bill has no data/i)).toBeVisible();
     expect(calls.papers).toEqual(["PDF", "XML"]);
     expect(click).toHaveBeenCalledTimes(1);
@@ -369,13 +443,16 @@ describe("papers", () => {
     expect(screen.getByText("Austin 2% on €10.00")).toBeVisible();
     expect(screen.getByRole("cell", { name: "8.25%" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Download the PDF" })).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Data for programs (XML)" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Data for programs/ })).toBeNull();
   });
 
   it("says to whom it went, and sends it again", async () => {
     const calls = none();
     renderWithApi(page(), server(calls));
-    const list = await screen.findByRole("list", { name: "Emails" });
+    // What went wrong stands on the page itself.
+    expect(await screen.findByText(/did not go out: The relay is full/)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: /^Send it again/ }));
+    const list = screen.getByRole("list", { name: "Emails" });
     expect(within(list).getByText(/The relay is full/)).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Send it again" }));
     await waitFor(() => expect(calls.sent).toBe(1));
@@ -396,7 +473,7 @@ describe("papers", () => {
       server(calls),
     );
     expect(await screen.findByText("19% VAT on €12.61")).toBeVisible();
-    expect(screen.queryByText("What you can do")).toBeNull();
+    expect(screen.queryByRole("button", { name: /payment|back…|Send|Give it up/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Download the PDF" }));
     await waitFor(() => expect(calls.papers).toEqual(["any"]));
   });
@@ -478,23 +555,50 @@ describe("CustomerAccount", () => {
 });
 
 describe("BillsPage", () => {
-  it("warns where these bills are not enough, and shows more when asked", async () => {
+  it("says what is owed, and how many are late, and shows more when asked", async () => {
     const calls = none();
-    renderWithApi(<BillsPage canManage />, server(calls, InvoiceState.OPEN, false));
+    const { container } = renderWithApi(
+      <BillsPage canManage />,
+      server(calls, InvoiceState.OPEN, false),
+    );
     expect(await screen.findByText("These bills are not enough in your country")).toBeVisible();
-    const list = await screen.findByRole("list", { name: "Bills" });
-    expect(within(list).getAllByRole("listitem")).toHaveLength(1);
+    expect(
+      await screen.findByText("€44.00 is owed, and €9.00 of it is late.", { exact: false }),
+    ).toBeVisible();
+    const table = await screen.findByRole("table", { name: "Bills" });
+    const row = () => within(table).getAllByRole("row").slice(1);
+    expect(row().map((r) => r.textContent)).toEqual([
+      expect.stringMatching(/^INV-1ABAnnas Bakery.*By January 18€15\.00$/),
+    ]);
+    expect(screen.getByText("1 of 1,234, the newest first")).toBeVisible();
+    await expectAccessible(container);
     fireEvent.click(screen.getByRole("button", { name: "Show more" }));
-    await waitFor(() => expect(within(list).getAllByRole("listitem")).toHaveLength(2));
+    await waitFor(() => expect(row()).toHaveLength(2));
     expect(calls.after).toEqual(["", "i1"]);
     expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: "Late 2" }));
+    await waitFor(() => expect(calls.states.at(-1)).toBe(InvoiceState.OVERDUE));
+  });
+
+  it("asks for whom a new bill is", async () => {
+    renderWithApi(<BillsPage canManage />, server(none()));
+    fireEvent.click(await screen.findByRole("button", { name: "Write a bill" }));
+    const window = within(screen.getByRole("dialog", { name: "Who is the bill for?" }));
+    const names = () => window.getAllByRole("link").map((l) => l.textContent);
+    await window.findByRole("link", { name: "Berts Bikes" });
+    // That of a reseller buys from them.
+    expect(names()).toEqual(["Annas Bakery", "Berts Bikes"]);
+    fireEvent.change(window.getByLabelText("Customer"), { target: { value: "bert" } });
+    expect(names()).toEqual(["Berts Bikes"]);
+    fireEvent.change(window.getByLabelText("Customer"), { target: { value: "x" } });
+    expect(window.getByText("No customer is called that.")).toBeVisible();
   });
 
   it("changes how bills are numbered, and says why it cannot", async () => {
     const calls = none();
     renderWithApi(<BillsPage canManage />, server(calls));
-    fireEvent.click(await screen.findByRole("button", { name: "Change…" }));
-    const form = within(screen.getByRole("form", { name: "How bills are made" }));
+    fireEvent.click(await screen.findByRole("button", { name: "How bills are made" }));
+    const form = within(await screen.findByRole("form", { name: "How bills are made" }));
     fireEvent.change(form.getByLabelText("Next bill"), { target: { value: "x" } });
     fireEvent.click(form.getByRole("button", { name: "Save" }));
     expect(form.getByText("Enter whole numbers.")).toBeVisible();

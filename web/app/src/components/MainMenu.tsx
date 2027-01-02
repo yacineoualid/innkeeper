@@ -120,7 +120,7 @@ export function MainMenu({
 export function PageTabs({ entry, open }: { entry: NavEntry; open?: string }) {
   if (!entry.tabs) return null;
   return (
-    <SectionRow label={`Sections of ${entry.label}`} current={open}>
+    <SectionRow bare label={`Sections of ${entry.label}`} current={open}>
       {entry.tabs.map((t) => (
         <li key={t.to}>
           <Link

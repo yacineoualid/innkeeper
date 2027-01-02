@@ -443,7 +443,7 @@ func (s *Service) bankTakes(ctx context.Context, q *db.Queries, seller uuid.UUID
 // disputeLetter says to the staff what happened, and what they can do.
 func disputeLetter(org db.Organization, number string, d pay.Dispute, stopped bool, url string) (subject, text string) {
 	reason := strings.ReplaceAll(d.Reason, "_", " ")
-	link := url + "/console/sales/ways-to-pay"
+	link := url + "/console/sales/payments"
 	answer := ""
 	if !d.AnswerBy.IsZero() {
 		answer = fmt.Sprintf(" You can answer once, until %s, at Stripe: https://dashboard.stripe.com/payments/%s", d.AnswerBy.Format("2 January 2006"), d.Payment)

@@ -14,11 +14,14 @@ export const sectionClasses = (current: boolean) =>
 export function SectionRow({
   label,
   current,
+  bare = false,
   children,
 }: {
   label: string;
   /** The open section. */
   current: string | undefined;
+  /** The line below it is that of what it is in, with something beside it. */
+  bare?: boolean;
   children: ReactNode;
 }) {
   const nav = useRef<HTMLElement>(null);
@@ -33,7 +36,11 @@ export function SectionRow({
     if (l.left < r.left) row.scrollLeft -= r.left - l.left;
   }, [current]);
   return (
-    <nav ref={nav} aria-label={label} className="overflow-x-auto border-b border-line">
+    <nav
+      ref={nav}
+      aria-label={label}
+      className={`overflow-x-auto ${bare ? "-mb-px" : "border-b border-line"}`}
+    >
       <ul className="flex gap-1">{children}</ul>
     </nav>
   );
