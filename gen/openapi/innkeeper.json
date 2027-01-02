@@ -10212,6 +10212,156 @@
     }
    }
   },
+  "/sites/{siteId}/wordpress/tries": {
+   "post": {
+    "operationId": "tryWordPressUpdates",
+    "tags": [
+     "Sites"
+    ],
+    "summary": "Makes updates on a copy of the site first, which comes and goes by itself",
+    "description": "The pages that matter are looked at before and after. Updates that make none of them worse are then made on the site, in the versions that were tried. The answer comes before any of that: ReadWordPressTry says how far it is.",
+    "x-innkeeper-needs": {
+     "area": "sites",
+     "level": "see and change",
+     "for": [
+      "host",
+      "reseller",
+      "customer",
+      "project"
+     ]
+    },
+    "parameters": [
+     {
+      "name": "siteId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "description": "A text of your choice, a new one for each call. If the same comes again within a day, nothing is done twice, and the answer is that of the first.",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "core": {
+          "type": "boolean",
+          "description": "What to try, as in UpdateWordPressRequest. Translations are made without trying, if anything else is."
+         },
+         "plugins": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
+         },
+         "themes": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
+         },
+         "translations": {
+          "type": "boolean"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      },
+      "description": "It was done."
+     },
+     "default": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      },
+      "description": "It was not done."
+     }
+    }
+   }
+  },
+  "/sites/{siteId}/wordpress/try": {
+   "get": {
+    "operationId": "readWordPressTry",
+    "tags": [
+     "Sites"
+    ],
+    "summary": "Returns the last try of a site, and how its updates are cared for",
+    "x-innkeeper-needs": {
+     "area": "sites",
+     "level": "see",
+     "for": [
+      "host",
+      "reseller",
+      "customer",
+      "project"
+     ]
+    },
+    "parameters": [
+     {
+      "name": "siteId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "care": {
+           "$ref": "#/components/schemas/WordPressCare"
+          },
+          "last": {
+           "$ref": "#/components/schemas/WordPressTry",
+           "description": "Not set if nothing was ever tried."
+          }
+         }
+        }
+       }
+      },
+      "description": "It was done."
+     },
+     "default": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      },
+      "description": "It was not done."
+     }
+    }
+   }
+  },
   "/sites/{siteId}/wordpress/update": {
    "post": {
     "operationId": "updateWordPress",
@@ -19292,6 +19442,23 @@
      }
     }
    },
+   "WordPressCare": {
+    "type": "object",
+    "description": "WordPressCare is how the updates of a site are cared for.",
+    "properties": {
+     "atNight": {
+      "type": "boolean",
+      "description": "They are tried at night, and made if nothing is worse."
+     },
+     "pages": {
+      "type": "array",
+      "description": "Pages that somebody has named, as paths such as /offers/, besides those that WordPress names.",
+      "items": {
+       "type": "string"
+      }
+     }
+    }
+   },
    "WordPressChoices": {
     "type": "object",
     "description": "WordPressChoices is what WordPress can be installed with.",
@@ -19326,6 +19493,47 @@
       "type": "string"
      }
     }
+   },
+   "WordPressFault": {
+    "type": "object",
+    "properties": {
+     "is": {
+      "type": "integer",
+      "format": "int64",
+      "minimum": 0
+     },
+     "kind": {
+      "$ref": "#/components/schemas/WordPressFaultKind"
+     },
+     "names": {
+      "type": "array",
+      "description": "What it is about, such as the names of fields.",
+      "items": {
+       "type": "string"
+      }
+     },
+     "was": {
+      "type": "integer",
+      "format": "int64",
+      "minimum": 0
+     }
+    }
+   },
+   "WordPressFaultKind": {
+    "type": "string",
+    "description": "- WORD_PRESS_FAULT_KIND_FAILS: The page does not work: was and is are what it answered, or names says why.\n- WORD_PRESS_FAULT_KIND_LEADS: It leads to names.\n- WORD_PRESS_FAULT_KIND_SAYS: PHP complains on it, with names.\n- WORD_PRESS_FAULT_KIND_RAW: It shows the shortcodes in names as they are.\n- WORD_PRESS_FAULT_KIND_FIELDS: What one could fill in or press is gone, by names.\n- WORD_PRESS_FAULT_KIND_PAYS: Ways to pay are gone, by names.\n- WORD_PRESS_FAULT_KIND_PARTS: Styles or scripts are missing, by names, or it has no style any more.\n- WORD_PRESS_FAULT_KIND_WORDS: Of was lines of text, is are left.\n- WORD_PRESS_FAULT_KIND_TITLE: It has no title.",
+    "enum": [
+     "WORD_PRESS_FAULT_KIND_UNSPECIFIED",
+     "WORD_PRESS_FAULT_KIND_FAILS",
+     "WORD_PRESS_FAULT_KIND_LEADS",
+     "WORD_PRESS_FAULT_KIND_SAYS",
+     "WORD_PRESS_FAULT_KIND_RAW",
+     "WORD_PRESS_FAULT_KIND_FIELDS",
+     "WORD_PRESS_FAULT_KIND_PAYS",
+     "WORD_PRESS_FAULT_KIND_PARTS",
+     "WORD_PRESS_FAULT_KIND_WORDS",
+     "WORD_PRESS_FAULT_KIND_TITLE"
+    ]
    },
    "WordPressHeld": {
     "type": "object",
@@ -19429,6 +19637,176 @@
      "title": {
       "type": "string",
       "description": "The site's title."
+     }
+    }
+   },
+   "WordPressTriedKind": {
+    "type": "string",
+    "enum": [
+     "WORD_PRESS_TRIED_KIND_UNSPECIFIED",
+     "WORD_PRESS_TRIED_KIND_CORE",
+     "WORD_PRESS_TRIED_KIND_PLUGIN",
+     "WORD_PRESS_TRIED_KIND_THEME"
+    ]
+   },
+   "WordPressTriedPage": {
+    "type": "object",
+    "description": "WordPressTriedPage is a page that was looked at before and after.",
+    "properties": {
+     "failedBefore": {
+      "type": "boolean",
+      "description": "It did not work before either, so nothing can be said of it."
+     },
+     "msAfter": {
+      "type": "integer",
+      "format": "int64",
+      "minimum": 0
+     },
+     "msBefore": {
+      "type": "integer",
+      "format": "int64",
+      "description": "How long it took without the updates, and with those that are good; 0 if nobody has looked.",
+      "minimum": 0
+     },
+     "path": {
+      "type": "string"
+     },
+     "title": {
+      "type": "string"
+     }
+    }
+   },
+   "WordPressTriedState": {
+    "type": "string",
+    "enum": [
+     "WORD_PRESS_TRIED_STATE_UNSPECIFIED",
+     "WORD_PRESS_TRIED_STATE_WAITING",
+     "WORD_PRESS_TRIED_STATE_GOOD",
+     "WORD_PRESS_TRIED_STATE_WORSE",
+     "WORD_PRESS_TRIED_STATE_FAILED"
+    ]
+   },
+   "WordPressTriedUpdate": {
+    "type": "object",
+    "properties": {
+     "from": {
+      "type": "string"
+     },
+     "kind": {
+      "$ref": "#/components/schemas/WordPressTriedKind"
+     },
+     "name": {
+      "type": "string",
+      "description": "As in WordPressExtension; empty for WordPress itself."
+     },
+     "problem": {
+      "type": "string",
+      "description": "Why it could not be made."
+     },
+     "state": {
+      "$ref": "#/components/schemas/WordPressTriedState"
+     },
+     "title": {
+      "type": "string"
+     },
+     "to": {
+      "type": "string"
+     },
+     "worse": {
+      "type": "array",
+      "description": "What was worse with it.",
+      "items": {
+       "$ref": "#/components/schemas/WordPressWorsePage"
+      }
+     }
+    }
+   },
+   "WordPressTry": {
+    "type": "object",
+    "description": "WordPressTry is updates that are or were tried on a copy.",
+    "properties": {
+     "askedBy": {
+      "type": "string",
+      "description": "Who wanted it; empty at night, or if they are gone."
+     },
+     "atNight": {
+      "type": "boolean"
+     },
+     "endedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Not set while it goes on."
+     },
+     "message": {
+      "type": "string",
+      "description": "What its server does now, or why it failed."
+     },
+     "outcome": {
+      "$ref": "#/components/schemas/WordPressTryOutcome",
+      "description": "Set once it has ended."
+     },
+     "pages": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/WordPressTriedPage"
+      }
+     },
+     "settled": {
+      "type": "boolean",
+      "description": "Somebody has seen to what stayed out."
+     },
+     "startedAt": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "state": {
+      "$ref": "#/components/schemas/WordPressTryState"
+     },
+     "updates": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/WordPressTriedUpdate"
+      }
+     }
+    }
+   },
+   "WordPressTryOutcome": {
+    "type": "string",
+    "description": "- WORD_PRESS_TRY_OUTCOME_UPDATED: What was good is on the site. Something may have stayed out.\n- WORD_PRESS_TRY_OUTCOME_HELD: Nothing was good, and the site is as it was.\n- WORD_PRESS_TRY_OUTCOME_PUT_BACK: All was good on the copy, and something broke on the site all the same: it is back as it was.\n- WORD_PRESS_TRY_OUTCOME_FAILED: It could not be tried, or not be made on the site. The message says why.",
+    "enum": [
+     "WORD_PRESS_TRY_OUTCOME_UNSPECIFIED",
+     "WORD_PRESS_TRY_OUTCOME_UPDATED",
+     "WORD_PRESS_TRY_OUTCOME_HELD",
+     "WORD_PRESS_TRY_OUTCOME_PUT_BACK",
+     "WORD_PRESS_TRY_OUTCOME_FAILED",
+     "WORD_PRESS_TRY_OUTCOME_STOPPED"
+    ]
+   },
+   "WordPressTryState": {
+    "type": "string",
+    "description": "- WORD_PRESS_TRY_STATE_COPYING: The copy is being made.\n- WORD_PRESS_TRY_STATE_TRYING: The updates are being tried in it.\n- WORD_PRESS_TRY_STATE_UPDATING: What was good is being made on the site.",
+    "enum": [
+     "WORD_PRESS_TRY_STATE_UNSPECIFIED",
+     "WORD_PRESS_TRY_STATE_COPYING",
+     "WORD_PRESS_TRY_STATE_TRYING",
+     "WORD_PRESS_TRY_STATE_UPDATING",
+     "WORD_PRESS_TRY_STATE_ENDED"
+    ]
+   },
+   "WordPressWorsePage": {
+    "type": "object",
+    "properties": {
+     "faults": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/WordPressFault"
+      }
+     },
+     "path": {
+      "type": "string"
+     },
+     "title": {
+      "type": "string"
      }
     }
    },

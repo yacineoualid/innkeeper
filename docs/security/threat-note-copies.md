@@ -59,7 +59,11 @@ For [ADR-0088](../adr/0088-updates-that-are-tried-first.md). The server looks at
 | Somebody makes the script run something with the name of a plugin, a version or a page | Each has to look like one. They go to the script by its environment, and are only compared there | `TestTryRefusals`, `TestCarefulUpdate` |
 | The live site gets another version than the one that was tried, such as one that somebody has put in place of it an hour ago | Only the version that was tried is installed. If there is another one by now, the plugin stays as it is | `TestCarefulUpdate`; the lab |
 | The live site breaks all the same | It is kept before, its home page and the pages from the copy are looked at, and it goes back by itself | `TestCarefulUpdate` |
-| A tried update leaves things behind that fill the plan | What undo would put back in a copy goes with the copy | `TestCopyLeavesNothing` |
+| A tried update leaves things behind that fill the plan | What undo would put back in a copy goes with the copy. The copy itself goes before the live site is updated, and each minute the control plane looks for copies whose try is over | `TestCopyLeavesNothing`, `TestTryUpdates`, `TestLeftCopies` |
+| Somebody gets more sites or databases than their plan has by trying updates all the time | There is one try at a time for a site, its copy cannot be chosen or named, and nobody is told that it is there. Its files count as all others do | `TestTryUpdates` (a plan that is full) |
+| Somebody tries or makes updates who may only look | All of it needs the right to change the project's hosting, and is written into the log. What Innkeeper did by itself at night is there without a name | `TestWordPressServiceAccessRules`, `TestTryUpdates`, `TestTryAtNight` |
+| A site's own words get into an email or the panel: the title of a page or a plugin | They are cleaned and cut by the agent, and shown as text | `TestTryUpdates` (the agent's), `TestTryAtNight` |
+| At night, a broken or hostile site keeps the others waiting | It is noted first and asked then, once in a night, and its answer may take as long as any. Each server takes one site at a time | `TestTryAtNight` |
 
 ## Known gaps (accepted for now)
 

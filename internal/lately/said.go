@@ -135,6 +135,16 @@ var sayings = map[string]saying{
 	audit.ActionWordPressUndone: {kind: sites, tell: func(d details) said {
 		return said{what: "put WordPress of " + d["name"] + " back to before its last change", brief: "undid an update"}
 	}},
+	audit.ActionWordPressTried: {kind: sites, tell: func(d details) said {
+		u := updatedWordPress(d)
+		return said{what: "began to try updates on a copy of " + d["name"], brief: "began to try updates", more: sentence(strings.TrimPrefix(u.brief, "updated "))}
+	}},
+	audit.ActionWordPressCare: {kind: sites, tell: func(d details) said {
+		if d["at_night"] == "on" {
+			return said{what: "turned on updates at night for " + d["name"], brief: "turned on updates at night", more: "They are tried on a copy first"}
+		}
+		return said{what: "turned off updates at night for " + d["name"], brief: "turned off updates at night"}
+	}},
 	audit.ActionWordPressBrought: {kind: sites, tell: func(d details) said {
 		return said{what: "brought changes from the copy " + d["copy"] + " to " + d["name"], brief: "brought changes from a copy", more: things(d["changes"])}
 	}},

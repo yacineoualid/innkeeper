@@ -325,6 +325,8 @@ type newSite struct {
 	// copyOf is the site that it is a copy of, and copyAddress that one's host now.
 	copyOf      *db.Site
 	copyAddress string
+	// trying says that the copy is for trying updates: the plan does not count it.
+	trying bool
 	// by is who makes it, and ip from where; nil if an order does.
 	by  *uuid.UUID
 	ip  *netip.Addr
@@ -333,8 +335,10 @@ type newSite struct {
 
 // insert makes a site. The caller holds the project's lock.
 func (h siteHandler) insert(ctx context.Context, tx pgx.Tx, q *db.Queries, a db.HostingAccount, n newSite) (db.Site, error) {
-	if err := plans.Take(ctx, q, a.ID, map[plans.Kind]int{plans.Sites: 1}); err != nil {
-		return db.Site{}, err
+	if !n.trying {
+		if err := plans.Take(ctx, q, a.ID, map[plans.Kind]int{plans.Sites: 1}); err != nil {
+			return db.Site{}, err
+		}
 	}
 	if n.preview == nil {
 		made, err := newPreview(ctx, q, a.CustomerID)
@@ -377,6 +381,12 @@ func (h siteHandler) insert(ctx context.Context, tx pgx.Tx, q *db.Queries, a db.
 			return created, err
 		}
 		details["copy_of"] = n.copyOf.Name
+	}
+	if n.trying {
+		if err := q.MarkSiteForTrying(ctx, created.ID); err != nil {
+			return created, err
+		}
+		details = trying(ctx, details)
 	}
 	if _, err := audit.Append(ctx, q, n.now, audit.Event{
 		Action: audit.ActionSiteCreated, ActorUserID: n.by, ActorIP: n.ip,
@@ -598,9 +608,10 @@ func (h siteHandler) remove(ctx context.Context, tx pgx.Tx, q *db.Queries, id, b
 			return err
 		}
 	}
+	who, from := actor(by, ip)
 	if _, err := audit.Append(ctx, q, now, audit.Event{
-		Action: audit.ActionSiteRemoved, ActorUserID: &by, ActorIP: &ip,
-		TargetType: "site", TargetID: id.String(), Details: map[string]string{"name": st.Name},
+		Action: audit.ActionSiteRemoved, ActorUserID: who, ActorIP: from,
+		TargetType: "site", TargetID: id.String(), Details: trying(ctx, map[string]string{"name": st.Name}),
 	}); err != nil {
 		return err
 	}

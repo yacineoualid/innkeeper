@@ -95,6 +95,13 @@ type Config struct {
 	// notices.Service.Tell does, and reports whether there is anybody; nil for
 	// never.
 	Tell func(ctx context.Context, tx pgx.Tx, q *db.Queries, customer uuid.UUID, subject, text string) (bool, error)
+	// News has an email sent to those who look after a customer's sites, or to the staff about the host's own, as notices.Service.Send
+	// does for sites, and reports whether there is anybody; nil for never.
+	News func(ctx context.Context, tx pgx.Tx, q *db.Queries, customer *uuid.UUID, subject, text string) (bool, error)
+	// PanelURL is the panel's address, for links in emails.
+	PanelURL string
+	// Location is where the host's nights are; nil means the server's.
+	Location *time.Location
 	// PanelHost is the host name of the panel, which no site can have, nor a
 	// name below it: a page there could have browsers ask for the panel's
 	// passkeys (ADR-0030, decision 4). Empty for a panel without a name. Those
@@ -171,6 +178,8 @@ type Service struct {
 	askings askings
 	// newFetch wakes who follows the mail that is fetched from other servers.
 	newFetch chan struct{}
+	// triesWake wakes who goes on with trying updates of WordPress.
+	triesWake chan struct{}
 	// newZone wakes who looks where the zones' domains lead.
 	newZone chan struct{}
 	// nameServers is what the names of the name servers lead to.
@@ -195,7 +204,7 @@ func New(st *store.Store, nodeSvc *nodes.Service, events Publisher, cfg Config, 
 	}
 	s := &Service{
 		store: st, nodes: nodeSvc, events: events, cfg: cfg, log: log, terms: newTerminalSessions(), tunnels: nodeTunnels(nodeSvc),
-		ask: nodeSvc.Ask, uploads: newUploads(), finds: make(chan struct{}, findsAtOnce), newZone: make(chan struct{}, 1), newFetch: make(chan struct{}, 1),
+		ask: nodeSvc.Ask, uploads: newUploads(), finds: make(chan struct{}, findsAtOnce), newZone: make(chan struct{}, 1), newFetch: make(chan struct{}, 1), triesWake: make(chan struct{}, 1),
 		claims: auth.NewLimiter(40, time.Minute, cfg.Now),
 		looks:  auth.NewLimiter(60, time.Minute, cfg.Now),
 	}

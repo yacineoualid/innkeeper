@@ -53,7 +53,7 @@ WHERE id = @id AND removed_at IS NULL;
 
 -- name: ListSites :many
 -- Sites not removed, with their project, by project and name; one project's
--- if account_id is set.
+-- if account_id is set. Copies in which updates are tried come and go by themselves, and are left out.
 SELECT s.*, a.name AS account_name, a.node_id, a.customer_id, ap.name AS app_name, ca.name AS container_app_name,
     o.name AS copy_of_name, (o.removed_at IS NOT NULL)::boolean AS copy_of_gone
 FROM sites s
@@ -61,9 +61,13 @@ JOIN hosting_accounts a ON a.id = s.account_id
 LEFT JOIN processes ap ON ap.id = s.app_process_id
 LEFT JOIN container_apps ca ON ca.id = s.container_app_id
 LEFT JOIN sites o ON o.id = s.copy_of
-WHERE s.removed_at IS NULL
+WHERE s.removed_at IS NULL AND NOT s.for_trying
   AND (sqlc.narg(account_id)::uuid IS NULL OR s.account_id = sqlc.narg(account_id))
 ORDER BY a.name, s.name;
+
+-- name: SiteNames :many
+-- The names that a project's sites have, those that nobody sees included.
+SELECT name FROM sites WHERE account_id = @account_id AND removed_at IS NULL;
 
 -- name: LockSite :one
 -- A site not removed, locked until the transaction ends.

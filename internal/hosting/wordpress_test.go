@@ -33,6 +33,10 @@ func TestWordPressServiceAccessRules(t *testing.T) {
 		"BringWordPressCopy":   {Permission: auth.PermHostingManage},
 		"ListHeldMails":        {Permission: auth.PermHostingManage},
 		"ReadHeldMail":         {Permission: auth.PermHostingManage},
+		"TryWordPressUpdates":  {Permission: auth.PermHostingManage},
+		"ReadWordPressTry":     {Permission: auth.PermHostingRead},
+		"StopWordPressTry":     {Permission: auth.PermHostingManage},
+		"SetWordPressCare":     {Permission: auth.PermHostingManage},
 	}
 	if methods.Len() != len(tests) {
 		t.Errorf("WordPressService has %d methods, the test knows %d", methods.Len(), len(tests))

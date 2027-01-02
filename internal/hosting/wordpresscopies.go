@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"net/netip"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -37,10 +38,10 @@ const copySuffix = "-copy"
 
 // copyName is a name for a copy that the project does not have yet, such as
 // shop-copy or shop-copy-2.
-func copyName(of string, taken func(name string) bool) string {
+func copyName(of, suffix string, taken func(name string) bool) string {
 	const longest = 32
 	for n := 1; ; n++ {
-		end := copySuffix
+		end := suffix
 		if n > 1 {
 			end += "-" + strconv.Itoa(n)
 		}
@@ -92,9 +93,12 @@ func (h wordPressHandler) CopyWordPress(ctx context.Context, req *hostingv1.Copy
 type newCopy struct {
 	// name is empty for one after the site's.
 	name string
-	by   uuid.UUID
-	ip   netip.Addr
-	now  time.Time
+	// by and ip are not set if Innkeeper makes it by itself.
+	by  uuid.UUID
+	ip  netip.Addr
+	now time.Time
+	// trying says that it is for trying updates (ADR-0088): nobody sees it, and the plan does not count it.
+	trying bool
 }
 
 // copySite makes the copy's site, its database and the installation that fills
@@ -119,15 +123,26 @@ func (h wordPressHandler) copySite(ctx context.Context, tx pgx.Tx, q *db.Queries
 		return none, err
 	}
 	if n.name == "" {
-		rows, err := q.ListSites(ctx, &a.ID)
+		names, err := q.SiteNames(ctx, a.ID)
 		if err != nil {
 			return none, err
 		}
-		taken := map[string]bool{}
-		for _, r := range rows {
-			taken[r.Name] = true
+		end := copySuffix
+		if n.trying {
+			end = trySuffix
 		}
-		n.name = copyName(of.Name, func(name string) bool { return taken[name] })
+		// Of one that was given up, something may still be on the server.
+		n.name = copyName(of.Name, end, func(name string) bool {
+			if err != nil || slices.Contains(names, name) {
+				return err == nil
+			}
+			var busy bool
+			busy, err = q.AppInstallationOnServer(ctx, db.AppInstallationOnServerParams{AccountID: a.ID, SiteName: name})
+			return err == nil && busy
+		})
+		if err != nil {
+			return none, err
+		}
 	}
 	preview, err := newPreview(ctx, q, a.CustomerID)
 	if err != nil {
@@ -138,9 +153,12 @@ func (h wordPressHandler) copySite(ctx context.Context, tx pgx.Tx, q *db.Queries
 	} else if address == "" {
 		return refuse("a copy needs an address, and new sites have none before their domain here: whoever runs this server enters its public address in the setup, or a domain for new sites")
 	}
-	if err := plans.Take(ctx, q, a.ID, map[plans.Kind]int{plans.Databases: 1}); err != nil {
-		return none, err
+	if !n.trying {
+		if err := plans.Take(ctx, q, a.ID, map[plans.Kind]int{plans.Databases: 1}); err != nil {
+			return none, err
+		}
 	}
+	by, ip := actor(n.by, n.ip)
 	// The folder of one that was given up must be gone first.
 	if busy, err := q.AppInstallationOnServer(ctx, db.AppInstallationOnServerParams{AccountID: a.ID, SiteName: n.name}); err != nil {
 		return none, err
@@ -153,12 +171,12 @@ func (h wordPressHandler) copySite(ctx context.Context, tx pgx.Tx, q *db.Queries
 	}
 	created, err := siteHandler{s}.insert(ctx, tx, q, a, newSite{
 		name: n.name, kind: site.KindPHP, phpVersion: of.PhpVersion, preview: &preview, locked: true,
-		copyOf: &of, copyAddress: strings.TrimPrefix(live, "https://"), by: &n.by, ip: &n.ip, now: n.now,
+		copyOf: &of, copyAddress: strings.TrimPrefix(live, "https://"), trying: n.trying, by: by, ip: ip, now: n.now,
 	})
 	if err != nil {
 		return none, err
 	}
-	database, user, password, err := s.appDatabase(ctx, tx, q, a, n.name, &n.by, &n.ip, n.now)
+	database, user, password, err := s.appDatabase(ctx, tx, q, a, n.name, by, ip, n.now)
 	if err != nil {
 		return none, err
 	}
@@ -168,7 +186,7 @@ func (h wordPressHandler) copySite(ctx context.Context, tx pgx.Tx, q *db.Queries
 	}
 	if err := q.InsertAppInstallation(ctx, db.InsertAppInstallationParams{
 		ID: id, AccountID: a.ID, SiteID: created.ID, DatabaseID: database, DatabaseUserID: user, CatalogApp: installation.WordPress,
-		PasswordSealed: sealed, CreatedBy: &n.by, Now: n.now,
+		PasswordSealed: sealed, CreatedBy: by, Now: n.now,
 	}); err != nil {
 		return none, err
 	}
@@ -187,6 +205,14 @@ func (s *Service) removeCopy(ctx context.Context, tx pgx.Tx, q *db.Queries, site
 		return err
 	}
 	return s.removeMade(ctx, tx, q, i, by, ip, now)
+}
+
+// actor is who did something, for the audit log: nobody, if Innkeeper did it by itself.
+func actor(by uuid.UUID, ip netip.Addr) (*uuid.UUID, *netip.Addr) {
+	if by == uuid.Nil {
+		return nil, nil
+	}
+	return &by, &ip
 }
 
 // copyFinished runs when a server says that a copy is there. It stays closed to
