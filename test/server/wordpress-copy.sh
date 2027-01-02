@@ -138,7 +138,10 @@ copy-quiet)
 	expect "what WordPress believes" "$(wp "$here" eval 'var_export(wp_mail("ik-bob@example.net", "ik-by-wordpress", "text"));')" true
 	write_as "$here/ik-mail.php" '<?php var_export(mail("ik-bob@example.net", "ik-by-php", "text"));'
 	expect "a program in its folder" "$(apache "$host" /ik-mail.php)" true
-	wp "$here" eval 'exec("printf \"To: ik-bob@example.net\nSubject: ik-by-sendmail\n\ntext\n\" | /usr/sbin/sendmail -t 2>&1 || printf x", $out); echo implode($out);' >/dev/null || true
+	# A server without the mail server's has Innkeeper's all the same.
+	sendmail=/usr/sbin/sendmail
+	[[ -x $sendmail ]] || sendmail=/usr/libexec/innkeeper/sendmail
+	expect "what sendmail says" "$(wp "$here" eval 'exec("printf \"To: ik-bob@example.net\nSubject: ik-by-sendmail\n\ntext\n\" | '"$sendmail"' -t 2>&1; echo \$?", $out); echo implode(" ", $out);')" 0
 	rm -f "$here/ik-mail.php"
 	expect "mails that were kept" "$(($(held) - before))" 3
 	if journalctl -q --since=-5min --no-pager 2>/dev/null | grep -q 'ik-bob@example.net'; then fail "one of them is in the journal"; else ok "none of them went out"; fi
