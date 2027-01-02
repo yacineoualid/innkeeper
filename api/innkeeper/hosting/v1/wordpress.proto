@@ -285,6 +285,8 @@ message WordPressExtension {
   bool active = 5;
   // The known holes in this version; not set if there are none.
   WordPressHoles holes = 6;
+  // WordPress.org has taken it away, as of last night: no update will come.
+  bool gone = 7;
 }
 
 message WordPressAdministrator {

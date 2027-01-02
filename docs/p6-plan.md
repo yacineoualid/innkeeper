@@ -87,6 +87,7 @@ Sizes as before: **S** is about one pull request, **M** two or three, **L** four
 - No list is complete. The page says so, and from when it is.
 
 *After this slice, a host no longer needs WP Toolkit.*
+- *Built (2027-01-02), with the list of all WordPress sites and the one click for many that slice 2 left ([ADR-0089](adr/0089-known-holes-in-wordpress.md)). The list of holes is made every three hours, not once a day, and only once its workflow is in `main`.*
 
 ### 4. Releases (L)
 

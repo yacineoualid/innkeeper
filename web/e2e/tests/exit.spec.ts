@@ -3,6 +3,7 @@
 import { execSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
+import { expectAccessible } from "../lib/accessible.ts";
 import { firstAdministrator, wizard } from "../lib/newcomer.ts";
 import {
   addSite,
@@ -10,9 +11,11 @@ import {
   allBackups,
   allFiles,
   closeSide,
+  goToProject,
   newSite,
   openRunning,
   openSection,
+  openSite,
   paste,
   runs,
   siteIsUp,
@@ -217,6 +220,8 @@ test("updates are installed from the console, and go back if they fail", async (
   onServer("refuses");
 
   await offered(onServer, "99.0.2");
+  await knowsOfHoles();
+  await page.goto("/console/updates");
   await install("99.0.2");
   const update = page.getByRole("heading", { name: /^Update to 99\./ });
   await expect(update).toHaveText("Update to 99.0.2", { timeout: 5 * 60_000 });
@@ -254,6 +259,30 @@ test("updates are installed from the console, and go back if they fail", async (
   await allAnswer();
 });
 
+/**
+ * With the releases comes a list of known holes (ADR-0089), which ik-update checks on the server. By this one,
+ * every WordPress has a hole. The site is read when its page opens.
+ */
+async function knowsOfHoles() {
+  await goToProject(page, project);
+  await openSite(page, "press");
+  const card = page.getByRole("region", { name: "WordPress of press" });
+  await expect(card.getByText(/^WordPress \S+ has a hole that anybody can use$/)).toBeVisible({
+    timeout: 90_000,
+  });
+  await expect(
+    card.getByText(/^Anybody can run programs of their own in the site\. /),
+  ).toBeVisible();
+  await expectAccessible(page, "a hole that anybody can use");
+  await page.goto("/console/wordpress");
+  await expect(
+    page
+      .getByRole("list", { name: "WordPress sites" })
+      .getByRole("listitem")
+      .filter({ hasText: "press" }),
+  ).toContainText("A hole that anybody can use");
+}
+
 /** Has the server's releases be one, and the console find it. */
 async function offered(onServer: (...args: string[]) => void, version: string) {
   onServer("offer", version);
@@ -266,6 +295,8 @@ async function offered(onServer: (...args: string[]) => void, version: string) {
       timeout: 3_000,
     });
   }).toPass({ timeout: 60_000 });
+  // The list of known holes is asked for, too.
+  await expect(look).toBeEnabled({ timeout: 30_000 });
 }
 
 /** Installs an update, as people do. */

@@ -63,6 +63,7 @@ export const addresses: Record<Visitor, string[]> = {
         "/answers",
         "/apps",
         "/care",
+        "/updates",
         "/speed",
         "/requests",
         "/logs",
@@ -70,6 +71,7 @@ export const addresses: Record<Visitor, string[]> = {
     ].map((s) => `/panel/projects/annas-tulips${s}`),
     "/panel/products",
     "/panel/domains",
+    "/panel/wordpress",
     // An email leads there, and it leads on to the page of the domain.
     "/panel/domains/annas-tulips/o-annas-tulips.example",
     "/panel/bills",
@@ -114,6 +116,7 @@ export const addresses: Record<Visitor, string[]> = {
     "/console/updates",
     "/console/accounts",
     "/console/domains",
+    "/console/wordpress",
     "/console/moves",
     "/console/moves/from/old",
     "/console/moves/marinaweb",

@@ -10,7 +10,8 @@
 #                               GitHub. That starts the control plane anew
 #   updates.sh offer VERSION    this is the newest release from now on
 #   updates.sh refuses          ik-update takes nothing but a newer version, and
-#                               no settings that others can write
+#                               no settings that others can write; and it knows
+#                               a list of known holes that somebody has changed
 #   updates.sh check VERSION    all of Innkeeper runs in this version, the main
 #                               server's own if VERSION is "before", with the
 #                               database that belongs to it
@@ -30,13 +31,14 @@ fail() {
 	failures=$((failures + 1))
 }
 usage() {
-	sed -n '8,17p' "$0" >&2
+	sed -n '8,18p' "$0" >&2
 	exit 2
 }
 
 start() {
 	mkdir -p "$served/download"
 	cp -r "$releases"/v* "$served/download/"
+	cp -r "$releases/lists" "$served/"
 	cp "$releases/keys.json" "$releases/version" "$served/"
 	offer "$(<"$served/version")"
 	systemd-run --quiet --unit=ik-releases --description="Releases for the server checks" \
@@ -56,7 +58,7 @@ offer() {
 }
 
 refuses() {
-	local v said
+	local v said lists
 	for v in 0.0.0-0 "$(<"$served/version")" latest ../../99.0.1 --help; do
 		if said=$("$updater" start "$v" 2>&1); then fail "it began to install '$v'"; else ok "'$v': $said"; fi
 	done
@@ -66,6 +68,14 @@ refuses() {
 	chmod 0644 "$settings"
 	if said=$("$updater" verify "$served/download/v99.0.1" 99.0.1 2>&1); then ok "99.0.1 is signed for its version"; else fail "99.0.1: $said"; fi
 	if said=$("$updater" verify "$served/download/v99.0.2" 99.0.2 2>&1); then fail "it took the forged one"; else ok "99.0.2: $said"; fi
+	# The control plane asks as its own user, in a folder of its own (ADR-0089).
+	lists=$(mktemp -d)
+	cp "$served"/lists/* "$lists/"
+	chown -R innkeeper: "$lists"
+	if said=$(runuser -u innkeeper -- "$updater" verify-holes "$lists" 2>&1); then ok "the list of known holes is signed"; else fail "the list of known holes: $said"; fi
+	printf x >>"$lists/holes.json.gz"
+	if said=$(runuser -u innkeeper -- "$updater" verify-holes "$lists" 2>&1); then fail "it took a list that somebody has changed"; else ok "a changed list: $said"; fi
+	rm -r "$lists"
 	mv "$settings" "$settings.away"
 	if said=$("$updater" verify "$served/download/v99.0.1" 99.0.1 2>&1); then fail "Sigstore's keys fit our own signature"; else ok "with Sigstore's keys: $said"; fi
 	mv "$settings.away" "$settings"

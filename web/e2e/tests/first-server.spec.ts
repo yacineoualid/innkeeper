@@ -29,6 +29,7 @@ import {
   turnBillsOn,
   turnLettersOn,
 } from "../lib/bills.ts";
+import { call } from "../lib/api.ts";
 import { addCustomer, openCustomer, openPart, removeCustomer } from "../lib/customers.ts";
 import { answerTicket, moreOfTicket, openTicket, ticketList } from "../lib/desk.ts";
 import { accept as acceptInvitation, confirmed } from "../lib/newcomer.ts";
@@ -2978,6 +2979,40 @@ test("tries updates on a copy first, and leaves out what makes a page worse", as
     timeout: 3 * 60_000,
   });
   check("wordpress-old");
+});
+
+// What no update mends is turned off with a button of the known holes (ADR-0089). This server has no list of them,
+// so the page has no such button, and the test asks for it itself. The exit check sees the page with a list.
+test("turns a plugin off, and it can come back", async () => {
+  test.skip(phpSite.state !== "Ready" || !canCheckSystem, "WordPress has no plugin that is on");
+  test.setTimeout(6 * 60_000);
+  await goToProject(page, account);
+  await openSite(page, press.name);
+  const card = wordPress();
+  await expect(card.getByText(/updates? (is|are) there$/)).toBeVisible({ timeout: 90_000 });
+  const { sites } = await call<{ sites: { siteId: string; site: string; project: string }[] }>(
+    page,
+    "hosting.v1.WordPressService/ListWordPresses",
+    { search: "classic editor" },
+  );
+  const here = sites.filter((s) => s.site === press.name && s.project === account);
+  expect(here).toHaveLength(1);
+  await call(page, "hosting.v1.WordPressService/TurnOffWordPressPlugins", {
+    siteId: here[0]?.siteId,
+    plugins: ["classic-editor"],
+  });
+  await page.reload();
+  const check = (action: string) => systemCheck(action, account, uid, press.name, press.domain);
+  await expect(card.getByText(/^It is turned off, and the site works\./)).toBeVisible({
+    timeout: 3 * 60_000,
+  });
+  check("wordpress-off");
+  await card.getByRole("button", { name: /^Undo the last change/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Put it back" }).click();
+  await expect(card.getByText("The site is back as it was when the copy was made.")).toBeVisible({
+    timeout: 3 * 60_000,
+  });
+  check("wordpress-on");
 });
 
 test("tries something on a copy of WordPress, and brings it to the live site", async () => {

@@ -179,6 +179,7 @@ export function consoleNav(
           also: ["/panel/projects"],
         },
         may(Permission.HostingRead) && { label: "Hosting accounts", to: "/console/accounts" },
+        may(Permission.HostingRead) && { label: "WordPress", to: "/console/wordpress" },
       ]),
       may(Permission.HostingRead) && { label: "Domains", icon: Globe, to: "/console/domains" },
       several("Moves", ArrowLeftRight, [
@@ -280,13 +281,15 @@ export function resellerNav(
         to: "/console/customers",
         bar: true,
       },
-      side.can(Permission.ProjectsRead) && {
-        label: "Projects",
-        icon: FolderOpen,
-        to: "/console/accounts",
-        // What waits in a project of a customer is found there.
-        also: ["/panel/projects"],
-      },
+      several("Projects", FolderOpen, [
+        side.can(Permission.ProjectsRead) && {
+          label: "Projects",
+          to: "/console/accounts",
+          // What waits in a project of a customer is found there.
+          also: ["/panel/projects"],
+        },
+        side.can(Permission.ProjectsRead) && { label: "WordPress", to: "/console/wordpress" },
+      ]),
       side.can(Permission.ProjectsRead) && {
         label: "Domains",
         icon: Globe,

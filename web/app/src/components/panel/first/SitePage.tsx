@@ -771,9 +771,11 @@ function HowSetUp({ site, traffic }: Pick<SiteProps, "site" | "traffic">) {
     if (updates) {
       now.updates =
         care &&
-        (care.atNight
-          ? "Tried at night on a copy, and made if nothing is worse"
-          : "When you say so, tried on a copy first");
+        `${
+          care.atNight
+            ? "Tried at night on a copy, and made if nothing is worse"
+            : "When you say so, tried on a copy first"
+        }${care.closesHoles || care.closesEverywhere ? ". Known holes are closed within the hour" : ""}`;
     }
     now.visitors = site.locked
       ? "Nobody: it is closed"

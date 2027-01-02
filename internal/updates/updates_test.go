@@ -4,6 +4,7 @@ package updates
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -352,5 +353,34 @@ func TestDailyLookOff(t *testing.T) {
 	}
 	if h.asked.Load() != 1 {
 		t.Errorf("asked %d times", h.asked.Load())
+	}
+}
+
+// TestAlso: who has the releases looked for now gets what else comes from there, and hears of the releases even if
+// that fails. The daily look leaves it alone: it has times of its own.
+func TestAlso(t *testing.T) {
+	h := newHarness(t, "0.1.0")
+	h.releases("v0.1.1")
+	h.describe("0.1.1", "0.1.0")
+	asked := 0
+	h.svc.cfg.Also = func(context.Context) error {
+		asked++
+		return errors.New("no")
+	}
+	h.turn()
+	if asked != 0 {
+		t.Fatal("the daily look asked for it")
+	}
+	for range 2 {
+		r, err := h.svc.LookForUpdates(bg, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if v := r.GetUpdates().GetNewer().GetVersion(); v != "0.1.1" {
+			t.Fatalf("it found %q", v)
+		}
+	}
+	if asked != 2 {
+		t.Fatalf("it asked %d times", asked)
 	}
 }
