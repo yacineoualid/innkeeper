@@ -1,6 +1,6 @@
 # 0087. A copy of a WordPress site, and the way back to the live one
 
-- **Status**: Proposed (2027-01-02)
+- **Status**: Accepted (2027-01-02), with the three questions decided as recommended
 - **Date**: 2027-01-02
 
 ## Context
@@ -51,7 +51,7 @@ What we cannot hold back: a plugin that speaks with another service by itself, s
 15. **The live site is kept before**, as with an update, for seven days and with the same way back. If its home page works no longer afterwards, or if anything fails on the way, the old state comes back by itself. WordPress tells visitors for some seconds that it is back in a moment.
 16. **Removing a copy removes all that was made for it**: the site, its files, its database and its user. The dialog says so. Other sites leave their files and database behind, as people have put things there; a copy can be made again.
 
-## Questions for the owner
+## Questions for the owner (decided as recommended, 2027-01-02)
 
 1. **Payment plugins that we do not know.** (a) They are not offered in the copy, and the panel names them. Whoever has put one in its own test mode can let it in with a line in the copy's `wp-config.php`. (b) They stay as they are, and the panel warns, as the plan says. — **(a)**. A warning is read by the one who made the copy, and not by the colleague who tries the checkout. And a refund of a copied order would be a real one.
 2. **Row by row, and not by tables** (decision 11). (a) As here. (b) Chosen tables or all, with a warning, as the plan says. — **(a)**. With (b), the warning would say that the last three days of a shop are lost, and would be right.
