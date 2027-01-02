@@ -1,6 +1,6 @@
 # 0087. A copy of a WordPress site, and the way back to the live one
 
-- **Status**: Proposed (2027-01-02)
+- **Status**: Accepted (2027-01-02), with the three questions decided as recommended
 - **Date**: 2027-01-02
 
 ## Context
@@ -48,7 +48,7 @@ What we cannot hold back: a plugin that speaks with another service by itself, s
 14. **The live site is kept before**, as with an update, for seven days and with the same way back. If its home page works no longer afterwards, the old state comes back by itself. While the tables are exchanged, which takes seconds, WordPress says that it is back in a moment.
 15. **Removing a copy removes all that was made for it**: the site, its files, its database and its user. The dialog says so. Other sites leave their files and database behind, as people have put things there; a copy can be made again.
 
-## Questions for the owner
+## Questions for the owner (decided as recommended, 2027-01-02)
 
 1. **Payment plugins that we do not know.** (a) They are not offered in the copy, and the panel names them. Whoever has put one in its own test mode can let it in with a line in the copy's `wp-config.php`. (b) They stay as they are, and the panel warns, as the plan says. — **(a)**. A warning is read by the one who made the copy, and not by the colleague who tries the checkout. And a refund of a copied order would be a real one.
 2. **What is chosen from the start on the way back?** (a) The files that were changed, and nothing of the database. (b) All. — **(a)**. It is what most come for, and it deletes nothing of anybody.
