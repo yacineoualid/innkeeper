@@ -14,9 +14,8 @@ import {
 } from "@innkeeper/api";
 import type { CheckState } from "@innkeeper/ui";
 import { looksHarmful } from "./filechecks.ts";
-import { inWords } from "./format.ts";
+import { dayIn, inWords, some } from "./format.ts";
 import { lastBackup, thatNight, whichNight } from "./glance.ts";
-import { dayIn } from "./people.ts";
 
 /** One of the things that were looked at, and how it is. */
 export interface Looked {
@@ -62,13 +61,6 @@ const states: Record<AdviceGrade, CheckState> = {
 
 /** The first sentence of what is said of something. */
 const first = (text: string) => /^.*?[.!?](?= |$)/.exec(text)?.[0].replace(/\.$/, "") ?? text;
-
-/** A few of many, in words: "a", "a and b", "a, and two more". */
-export function some(list: readonly string[]): string {
-  const [a = "", b = ""] = list;
-  if (list.length < 3) return list.length === 2 ? `${a} and ${b}` : a;
-  return `${a}, and ${inWords(list.length - 1).toLowerCase()} more`;
-}
 
 function fromAdvice(a: Advice): Looked {
   return {

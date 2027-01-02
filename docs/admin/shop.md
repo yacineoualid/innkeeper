@@ -109,7 +109,7 @@ Consumers in the EU, its neighbours and the UK can withdraw from an order within
 
 | Where | What happens |
 |---|---|
-| **In the panel**, under **What you have**, with **Withdraw…** | They see what comes back. With *Confirm withdrawal*, it is over at once |
+| **In the panel**, under **What you have**, with **Withdraw from it** beside what they have | They see what comes back. With *Confirm withdrawal*, it is over at once |
 | **On the page `/withdraw`**, linked at the foot of the shop, the panel and the sign-in page. The email that confirms an order leads there, too | It asks for a name, the contract and an email address, and nothing else. A receipt goes out at once, with their words, the day and the time. The contract ends **a day later** |
 
 **Put a link to the page on your own website, too**: `https://panel.example.com/withdraw`, with the words *Vertrag widerrufen* or *Withdraw from contract here*. It has to stand out.
@@ -141,7 +141,7 @@ For contracts with consumers in the UK since 1 January 2027, the 14 days [begin 
 
 ## Ordering more
 
-Whoever is a customer already orders in the panel, under **What you have**, with **Order something more…**. That is there for a customer's owners as long as the shop is open. The list and the prices are those of the shop, with the taxes that this customer pays, and in the language of their bills. The page asks for nothing that you know already: neither who they are, nor how they pay, nor for a tick for a text to which they have agreed.
+Whoever is a customer already orders in the panel, under **What you have**, where *Something more* has what is on sale. That is there for a customer's owners as long as the shop is open. The list and the prices are those of the shop, with the taxes that this customer pays, and in the language of their bills. The page asks for nothing that you know already: neither who they are, nor how they pay, nor for a tick for a text to which they have agreed.
 
 - **They have it at once**, with one click. The site is made as after an order in the shop.
 - **The bill is paid by itself** with the card or account that they keep. If they keep none, they pay it like any other. If it is not paid, it is a [late bill](late-bills.md).

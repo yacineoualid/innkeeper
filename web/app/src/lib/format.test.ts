@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { describe, expect, it } from "vitest";
-import { describeUserAgent, formatMoney, sentence } from "./format.ts";
+import { calendarDay, describeUserAgent, formatMoney, sentence, some } from "./format.ts";
 
 describe("describeUserAgent", () => {
   it.each([
@@ -44,5 +45,33 @@ describe("formatMoney", () => {
   it("writes euros", () => {
     expect(formatMoney(1299, "en-GB")).toBe("€12.99");
     expect(formatMoney(-120, "en-GB")).toBe("-€1.20");
+  });
+});
+
+describe("some", () => {
+  it("names one or two, and says how many more there are", () => {
+    expect(some([])).toBe("");
+    expect(some(["a"])).toBe("a");
+    expect(some(["a", "b"])).toBe("a and b");
+    expect(some(["a", "b", "c"])).toBe("a, and two more");
+    // Not all of them are here.
+    expect(some(["a", "b", "c"], 6)).toBe("a, and five more");
+  });
+});
+
+describe("calendarDay", () => {
+  const day = (y: number, m: number, d: number) => timestampFromMs(Date.UTC(y, m - 1, d));
+  const now = new Date("2026-12-31T22:00:00Z");
+
+  it("is the date of the bill, wherever somebody reads it", () => {
+    expect(calendarDay(day(2026, 12, 1), now)).toContain("1");
+    expect(calendarDay(day(2026, 12, 1), now)).toContain("December");
+  });
+
+  it("has the year only where nobody would know it", () => {
+    expect(calendarDay(day(2026, 1, 5), now)).not.toContain("2026");
+    expect(calendarDay(day(2027, 1, 5), now)).not.toContain("2027");
+    expect(calendarDay(day(2027, 9, 5), now)).toContain("2027");
+    expect(calendarDay(day(2025, 12, 5), now)).toContain("2025");
   });
 });

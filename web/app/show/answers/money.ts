@@ -1,13 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import type { MessageInitShape } from "@bufbuild/protobuf";
+import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import {
   AgainService,
+  AheadService,
   BillingSettingsService,
   BuyerService,
   ChangeService,
   ConsentKind,
   DomainFree,
+  EndingRule,
+  EndingService,
   InvoiceKind,
   type InvoiceSchema,
   InvoiceService,
@@ -17,6 +21,7 @@ import {
   LeavingWay,
   MovementKind,
   NumbersService,
+  OldBillsService,
   type OrderSchema,
   OrderService,
   OrderState,
@@ -61,6 +66,12 @@ const endings: [ending: string, cents: number][] = [
 /** Names that somebody has already. */
 const taken = ["tulip-fair.example", "annas-tulips.example"];
 
+/** What somebody ended, as "s-annas-tulips", and its last day. */
+const ending = new Map<string, Timestamp>();
+/** The last day of a domain, or of a project's plan. */
+const lastDay = (what: string) =>
+  dayIn(customers.flatMap(owned).find((d) => d.name === what)?.days ?? 31);
+
 const vat = { kind: SaleKind.HOME, country: "DE", name: "VAT", rate: 1900 };
 
 const bill = (
@@ -73,31 +84,47 @@ const bill = (
   id: `i${number}`,
   kind: InvoiceKind.INVOICE,
   state,
-  number: `N-2026-${number}`,
+  number: `N-${new Date(Date.now() - issued * day).getFullYear()}-${number}`,
   issuedOn: dayIn(-issued),
   dueOn: dayIn(14 - issued),
   ...withTax(cents),
   owed: euro(state === InvoiceState.SETTLED ? 0 : cents),
   customerId: c.id,
   customerName: c.name,
+  reference: `RF18 N26${number}`,
   language: "en",
   sellerId: "nordlicht",
   sellerName: "Nordlicht Hosting GmbH",
+  what: [`${planOf(c.plan).name} (${c.project})`],
+  lines: 1,
 });
 
 const named = (id: string) => customers.find((c) => c.id === id) as CustomerOfHouse;
 
 /** The bills of all: three of them late, and Anna's for the year. */
-export const bills = [
+export const bills: MessageInitShape<typeof InvoiceSchema>[] = [
   bill(1207, anna, 1200, 17, InvoiceState.SETTLED),
   bill(1198, named("studio-kern"), 2400, 3, InvoiceState.OPEN),
   bill(1190, named("harbour-books"), 1200, 20, InvoiceState.OVERDUE),
   bill(1188, named("lab-forty"), 14_400, 19, InvoiceState.OVERDUE),
   bill(1181, named("radio-quer"), 3000, 16, InvoiceState.OVERDUE),
-  ...Array.from({ length: 11 }, (_, i) =>
-    bill(1100 - i * 91, anna, 1200, 47 + i * 30, InvoiceState.SETTLED),
-  ),
+  ...Array.from({ length: 26 }, (_, i): MessageInitShape<typeof InvoiceSchema> => {
+    const b = bill(1100 - i * 41, anna, 1200, 47 + i * 30, InvoiceState.SETTLED);
+    // Once a year, her domain is on it, too.
+    if (i % 12 === 8) {
+      Object.assign(b, withTax(2690), {
+        what: [`Medium (${anna.project})`, "The domain annas-tulips.example"],
+        lines: 2,
+      });
+    }
+    return b;
+  }),
 ];
+
+const owedBy = (customer: string) =>
+  bills
+    .filter((b) => b.customerId === customer)
+    .reduce((sum, b) => sum + Number(b.owed?.units ?? 0n), 0);
 
 const orders: MessageInitShape<typeof OrderSchema>[] = [
   {
@@ -150,10 +177,107 @@ export function money(): Made[] {
     made(InvoiceService, {
       listInvoices: (r) => ({ invoices: bills.filter((b) => b.customerId === r.customerId) }),
       listAllInvoices: () => ({ invoices: bills }),
+      readInvoice: (r) => {
+        const invoice = bills.find((b) => b.id === r.invoiceId && b.customerId === r.customerId);
+        if (!invoice) return {};
+        const gross = Number(invoice.gross?.units ?? 0n);
+        const owes = invoice.state !== InvoiceState.SETTLED;
+        const first = invoice.what?.[0] ?? "";
+        const domain = invoice.what?.[1];
+        // What is on it adds up to it.
+        const parts = domain ? [gross - 1490, 1490] : [gross];
+        return {
+          details: {
+            invoice,
+            lines: parts.map((cents, n) => ({
+              description: n === 0 ? first : domain,
+              quantity: 1,
+              price: euro(cents),
+              taxIncluded: true,
+              net: withTax(cents).net,
+              tax: 1,
+            })),
+            taxes: [{ tax: vat, net: invoice.net, amount: invoice.tax }],
+            parties: {
+              seller: {
+                name: "Nordlicht Hosting GmbH",
+                address: {
+                  lines: ["Hafenstraße 9"],
+                  postcode: "24103",
+                  city: "Kiel",
+                  country: "DE",
+                },
+                bank: {
+                  holder: "Nordlicht Hosting GmbH",
+                  number: "DE89370400440532013000",
+                },
+              },
+              buyer: {
+                name: invoice.customerName,
+                address: {
+                  lines: ["Gartenweg 12"],
+                  postcode: "60318",
+                  city: "Frankfurt",
+                  country: "DE",
+                },
+              },
+            },
+            ...(owes && { payUrl: `https://panel.nordlicht.example/pay/${invoice.id}` }),
+          },
+        };
+      },
+    }),
+    made(OldBillsService, { listOldBills: () => ({}) }),
+    made(AheadService, {
+      readAhead: (r) => {
+        const c = named(r.customerId);
+        const plan = planOf(c.plan);
+        return {
+          bills: [
+            {
+              billOn: dayIn(2),
+              dueOn: dayIn(15),
+              lines: [
+                { description: `${plan.name} (${c.project})`, from: dayIn(15), to: dayIn(45) },
+              ],
+              gross: euro(plan.month),
+              taken: true,
+            },
+            ...owned(c).map(({ name, days, cents }) => ({
+              billOn: dayIn(days - 14),
+              dueOn: dayIn(days),
+              lines: [
+                { description: `The domain ${name}`, from: dayIn(days), to: dayIn(days + 365) },
+              ],
+              gross: euro(cents),
+              taken: true,
+            })),
+          ],
+          late: bills
+            .filter((b) => b.customerId === c.id && b.state === InvoiceState.OVERDUE)
+            .map((b) => ({
+              invoiceId: b.id,
+              number: b.number,
+              owed: b.owed,
+              dueOn: b.dueOn,
+              refused: true,
+              tryOn: dayIn(5),
+              projects: [c.project],
+              stopsOn: dayIn(12),
+              endsOn: dayIn(57),
+            })),
+        };
+      },
     }),
     made(PaymentService, {
       readAccount: (r) => ({
-        balances: [{ owed: euro(0), overdue: euro(0), credit: euro(0) }],
+        balances: [
+          {
+            owed: euro(owedBy(r.customerId)),
+            overdue: euro(owedBy(r.customerId)),
+            credit: euro(0),
+          },
+        ],
         movements: bills
           .filter((b) => b.customerId === r.customerId)
           .map((b) => ({
@@ -217,6 +341,7 @@ export function money(): Made[] {
               pays: withTax(plan.month),
               billedTo: dayIn(15),
               renews: true,
+              endsOn: ending.get(`s-${c.id}`),
             },
             // A year of each domain.
             ...owned(c).map(({ name, days, cents }) => ({
@@ -231,10 +356,32 @@ export function money(): Made[] {
               pays: withTax(cents),
               billedTo: dayIn(days),
               renews: true,
+              endsOn: ending.get(`s-${name}`),
             })),
           ],
         };
       },
+    }),
+    made(EndingService, {
+      readEnding: (r) => {
+        const what = r.subscriptionId.slice(2);
+        const isDomain = what.includes(".");
+        return {
+          rule: isDomain ? EndingRule.PERIOD : EndingRule.NOTICE,
+          endsOn: lastDay(what),
+          ...(isDomain ? { domainName: what, domainUntil: lastDay(what) } : { projectName: what }),
+        };
+      },
+      planEnding: (r) => {
+        const endsOn = lastDay(r.subscriptionId.slice(2));
+        ending.set(r.subscriptionId, endsOn);
+        return { endsOn, confirmed: true };
+      },
+      takeBackEnding: (r) => {
+        ending.delete(r.subscriptionId);
+        return {};
+      },
+      sayWhyItEnds: () => ({}),
     }),
     made(ChangeService, {
       listChoices: (r) => {
@@ -371,7 +518,33 @@ export function money(): Made[] {
     }),
     made(AgainService, {
       listGoods: () => ({
-        shop: { host: "Nordlicht Hosting", open: true, language: "en", country: "DE" },
+        shop: {
+          host: "Nordlicht Hosting",
+          open: true,
+          language: "en",
+          country: "DE",
+          goods: [
+            {
+              productId: "product-room",
+              kind: ProductKind.EXTRA,
+              name: "10 GB more",
+              description: "More disk space for a project.",
+              offers: [{ priceId: "m-room", period: Period.MONTH, each: euro(200) }],
+            },
+            {
+              productId: "product-small",
+              kind: ProductKind.HOSTING,
+              name: "A second place",
+              description: "For another project, with the plan Small.",
+              offers: [
+                { priceId: "m-small", period: Period.MONTH, each: euro(600) },
+                { priceId: "y-small", period: Period.YEAR, each: euro(6000) },
+              ],
+              site: true,
+              wordPress: true,
+            },
+          ],
+        },
         domains: true,
         leadsHere: true,
         holder: {

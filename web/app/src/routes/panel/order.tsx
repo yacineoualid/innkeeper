@@ -10,9 +10,10 @@ import { customersWith, Permission, useCurrentUser } from "../../lib/session.ts"
 export const Route = createFileRoute("/panel/order")({
   validateSearch: (
     search: Record<string, unknown>,
-  ): { customer?: string; what?: "domain"; back?: string } => ({
+  ): { customer?: string; what?: "domain"; product?: string; back?: string } => ({
     ...(typeof search.customer === "string" && { customer: search.customer }),
     ...(search.what === "domain" && { what: "domain" }),
+    ...(typeof search.product === "string" && { product: search.product }),
     ...(typeof search.back === "string" && { back: search.back }),
   }),
   component: OrderPage,
@@ -20,7 +21,7 @@ export const Route = createFileRoute("/panel/order")({
 
 /** Where a customer orders something more, or a domain, or has one back. */
 function OrderPage() {
-  const { customer, what, back } = Route.useSearch();
+  const { customer, what, product, back } = Route.useSearch();
   const me = useCurrentUser().data;
   const all = customersWith(me, Permission.BillingManage);
   if (!me) return null;
@@ -50,7 +51,7 @@ function OrderPage() {
       ) : what === "domain" ? (
         <OrderDomain key={chosen.customerId} customerId={chosen.customerId} />
       ) : (
-        <OrderMore key={chosen.customerId} customerId={chosen.customerId} />
+        <OrderMore key={chosen.customerId} customerId={chosen.customerId} product={product} />
       )}
     </div>
   );

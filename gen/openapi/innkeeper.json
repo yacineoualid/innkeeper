@@ -14092,6 +14092,10 @@
       "type": "string",
       "description": "ISO 639-1, such as \"en\"."
      },
+     "lines": {
+      "type": "integer",
+      "format": "int32"
+     },
      "movingSince": {
       "type": "string",
       "format": "date-time",
@@ -14124,6 +14128,13 @@
      },
      "tax": {
       "$ref": "#/components/schemas/Money"
+     },
+     "what": {
+      "type": "array",
+      "description": "What it is for: the text of its first three lines, and how many lines it has.",
+      "items": {
+       "type": "string"
+      }
      }
     }
    },

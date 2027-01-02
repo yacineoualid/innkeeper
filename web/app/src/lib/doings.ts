@@ -128,7 +128,7 @@ export const pageWords: Record<string, string> = {
   "/panel": "home overview",
   "/panel/products": "subscriptions contract cancel plan services",
   "/panel/domains": "renew transfer registrar whois",
-  "/panel/bills": "invoices pay payments",
+  "/panel/bills": "invoices pay payments next owe overdue",
   "/panel/people": "users team members access invite",
   "/panel/programs": "api keys",
   "/panel/help": "support tickets contact",
@@ -367,7 +367,16 @@ export function ownDoings({
         icon: CreditCard,
         to: "/panel/bills",
         words: "pay credit card bank account sepa payment method change bills",
-        asked: { show: "How your bills are paid" },
+        asked: { show: "How you pay" },
+      },
+    ),
+    ...doing(
+      pays && {
+        label: "Change the name or address on your bills",
+        icon: ReceiptText,
+        to: "/panel/bills",
+        words: "billing details vat tax number company firm invoice language email copies",
+        asked: { show: "What your bills say" },
       },
     ),
     ...doing(
@@ -380,10 +389,18 @@ export function ownDoings({
     ),
     ...doing(
       pays && {
+        label: "Take another plan",
+        icon: Package,
+        to: "/panel/products",
+        words: "upgrade downgrade larger smaller bigger more space change contract",
+      },
+    ),
+    ...doing(
+      pays && {
         label: "Cancel something",
         icon: Package,
         to: "/panel/products",
-        words: "end stop contract subscription terminate",
+        words: "end stop contract subscription terminate withdraw",
       },
     ),
     ...doing(

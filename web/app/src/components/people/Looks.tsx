@@ -5,8 +5,8 @@ import { useQuery } from "@connectrpc/connect-query";
 import { type Look, PeopleService } from "@innkeeper/api";
 import { Card, Notice } from "@innkeeper/ui";
 import { errorMessage } from "../../lib/errors.ts";
+import { dayIn } from "../../lib/format.ts";
 import { clockTime } from "../../lib/glance.ts";
-import { dayIn } from "../../lib/people.ts";
 
 /** Who of the staff looked at a customer's panel, and why (ADR-0034, decision 18). */
 export function Looks({

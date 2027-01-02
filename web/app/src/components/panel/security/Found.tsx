@@ -6,10 +6,10 @@ import { Button, Card, cx, Dialog, DialogClose, needButton } from "@innkeeper/ui
 import { Link } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
 import { describeFound } from "../../../lib/filechecks.ts";
-import { inWords } from "../../../lib/format.ts";
+import { dayIn, inWords } from "../../../lib/format.ts";
 import { whichNight } from "../../../lib/glance.ts";
 import { formatBytes } from "../../../lib/nodes.ts";
-import { dayIn } from "../../../lib/people.ts";
+
 import { foundTitle } from "../../../lib/security.ts";
 import { Opens } from "../../Opens.tsx";
 import { SectionLink } from "../ProjectNav.tsx";

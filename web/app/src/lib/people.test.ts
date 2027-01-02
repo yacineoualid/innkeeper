@@ -4,7 +4,8 @@ import { create } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { PersonRoleSchema } from "@innkeeper/api";
 import { expect, it } from "vitest";
-import { askedWhen, dayIn, guestIn, guestMayDo, hereWhen, mayDo } from "./people.ts";
+import { dayIn } from "./format.ts";
+import { askedWhen, guestIn, guestMayDo, hereWhen, mayDo } from "./people.ts";
 
 const now = new Date("2026-12-31T09:00:00");
 const at = (day: string) => timestampFromDate(new Date(`${day}T22:00:00`));
@@ -23,9 +24,11 @@ it("says when somebody was here last, and when they were asked in", () => {
   expect(askedWhen(undefined, now)).toBe("");
 });
 
-it("has the year only for days of another one", () => {
-  expect(dayIn(new Date("2026-05-02T12:00"), now)).not.toContain("2026");
-  expect(dayIn(new Date("2027-01-05T12:00"), now)).toContain("2027");
+it("has the year only for days that are far away, in another one", () => {
+  expect(dayIn(new Date("2026-02-02T12:00"), now)).not.toContain("2026");
+  expect(dayIn(new Date("2027-01-05T12:00"), now)).not.toContain("2027");
+  expect(dayIn(new Date("2027-09-05T12:00"), now)).toContain("2027");
+  expect(dayIn(new Date("2025-05-02T12:00"), now)).toContain("2025");
 });
 
 it("says a role that it does not know in the words of the server", () => {

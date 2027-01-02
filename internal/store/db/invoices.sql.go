@@ -702,7 +702,9 @@ const listInvoices = `-- name: ListInvoices :many
 SELECT i.id, i.seller_id, i.customer_id, i.kind, i.corrects_id, i.number, i.issued_at, i.due_at, i.currency, i.net, i.tax, i.gross, i.language, i.reference, i.note, i.parties, i.buyer_country, i.buyer_firm, i.created_at, i.created_by, i.updated_at, i.issued_on, i.due_on, i.home_currency, i.home_tax, i.home_rate, i.home_rate_on, coalesce(o.name, i.parties->'buyer'->>'name', '')::text AS customer_name, coalesce(c.number, '')::text AS corrects_number,
     coalesce((SELECT sum(e.amount) FROM ledger_entries e WHERE e.invoice_id = i.id), 0)::bigint AS owed,
     EXISTS (SELECT 1 FROM invoices n WHERE n.corrects_id = i.id)::boolean AS credited, p.moving_since, p.created_at AS paying_since,
-    coalesce(nullif(s.trade_name, ''), s.legal_name)::text AS seller_name
+    coalesce(nullif(s.trade_name, ''), s.legal_name)::text AS seller_name,
+    ARRAY(SELECT l.description FROM invoice_lines l WHERE l.invoice_id = i.id ORDER BY l.position LIMIT 3)::text[] AS what,
+    (SELECT count(*) FROM invoice_lines l WHERE l.invoice_id = i.id)::integer AS lines
 FROM invoices i JOIN sellers s ON s.id = i.seller_id LEFT JOIN organizations o ON o.id = i.customer_id LEFT JOIN invoices c ON c.id = i.corrects_id
 LEFT JOIN payment_attempts p ON p.invoice_id = i.id AND p.real
     AND (p.state = 'moving' OR p.state = 'open' AND EXISTS (SELECT 1 FROM orders r WHERE r.attempt_id = p.id))
@@ -746,6 +748,8 @@ type ListInvoicesRow struct {
 	MovingSince    *time.Time
 	PayingSince    *time.Time
 	SellerName     string
+	What           []string
+	Lines          int32
 }
 
 // With what is still owed for each. An empty filter is all: of all sellers only for the customer who had
@@ -807,6 +811,8 @@ func (q *Queries) ListInvoices(ctx context.Context, arg ListInvoicesParams) ([]L
 			&i.MovingSince,
 			&i.PayingSince,
 			&i.SellerName,
+			&i.What,
+			&i.Lines,
 		); err != nil {
 			return nil, err
 		}

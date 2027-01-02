@@ -42,7 +42,7 @@ The page runs a program of Stripe's, as Stripe asks for. So it is kept apart fro
 
 ## Bills that are paid by themselves
 
-A customer can have one way to pay kept: with a tick while they pay a bill, or in the panel under *Bills → Pay them by themselves…*. From then on, Innkeeper takes the sum of each bill on the day on which it is due, from eight in the morning on in your time.
+A customer can have one way to pay kept: with a tick while they pay a bill, or in the panel under *Bills → How you pay*, with *Pay them by themselves*. From then on, Innkeeper takes the sum of each bill on the day on which it is due, from eight in the morning on in your time.
 
 - **The bill says so before.** Its email names the way to pay and the day, in place of your bank account.
 - **It is their choice.** Nobody sets the tick for them. Innkeeper keeps the words that they agreed to, when and from which address. A bank may ask for it if somebody says that they never agreed. It is deleted 14 months after they stopped.

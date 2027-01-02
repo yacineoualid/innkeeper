@@ -63,3 +63,35 @@ const words = "No One Two Three Four Five Six Seven Eight Nine Ten Eleven Twelve
 
 /** A number as people write it in a sentence. */
 export const inWords = (n: number) => words[n] ?? n.toLocaleString("en");
+
+/**
+ * A few of many, in words: "a", "a and b", "a, and two more". all says how many there are, if the list does not have
+ * each of them.
+ */
+export function some(list: readonly string[], all = list.length): string {
+  const [a = "", b = ""] = list;
+  if (all < 3) return all === 2 && b ? `${a} and ${b}` : a;
+  return `${a}, and ${inWords(all - 1).toLowerCase()} more`;
+}
+
+/** Whether people need to hear the year of a day: not in the same one, nor for some months before and after today. */
+const needsYear = (at: Date, now: Date) =>
+  at.getFullYear() !== now.getFullYear() &&
+  Math.abs(at.getTime() - now.getTime()) > 183 * 86_400_000;
+
+/** A day in a sentence: "12 December", and with its year if that is not clear. */
+export const dayIn = (at: Date, now = new Date()) =>
+  at.toLocaleDateString(undefined, {
+    day: "numeric",
+    month: "long",
+    year: needsYear(at, now) ? "numeric" : undefined,
+  });
+
+/** The same for a calendar date, which is kept in UTC. */
+export const calendarDay = (ts: Timestamp, now = new Date()) =>
+  timestampDate(ts).toLocaleDateString(undefined, {
+    day: "numeric",
+    month: "long",
+    year: needsYear(timestampDate(ts), now) ? "numeric" : undefined,
+    timeZone: "UTC",
+  });

@@ -77,7 +77,11 @@ export const addresses: Record<Visitor, string[]> = {
   miriam: ["/panel", "/panel/projects/praxis-dr-vogt/new-site"],
   nora: ["/panel"],
   sofia: ["/panel", "/panel/projects/studio-kern/sites/chor-am-kanal"],
-  tom: ["/panel/projects/harbour-books/security"],
+  tom: [
+    "/panel/projects/harbour-books/security",
+    "/panel/bills",
+    "/panel/bills/harbour-books/i1190",
+  ],
   jonas: [
     "/panel/projects/annas-tulips",
     "/panel/projects/annas-tulips/sites/shop",

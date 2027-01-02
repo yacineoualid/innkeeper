@@ -62,6 +62,7 @@ import {
   placeWithDomain,
   stranger,
   withdraw,
+  withdrawInPanel,
 } from "../lib/shop.ts";
 import { canCheckSystem, secondServer, systemCheck, systemCheckFor } from "../lib/system.ts";
 
@@ -1742,16 +1743,17 @@ test("sells a customer hosting, at a price that stays theirs, on the host's term
   // They agree to the terms, see the price at which they took it, and make its project.
   await anna.goto("/panel");
   await anna.getByRole("link", { name: /^Read: Please read, and agree to/ }).click();
-  const own = anna.getByRole("list", { name: "Products", exact: true });
+  const own = anna.getByRole("region", { name: small, exact: true });
   await expect(own).toContainText("€5.00 a month");
-  await expect(own).not.toContainText("6.50");
+  await expect(anna.getByRole("main")).not.toContainText("6.50");
   await expect(anna.getByText("Be kind to each other.")).toBeVisible();
   await anna.getByRole("button", { name: "I agree to Terms of service, version 1" }).click();
   await expect(anna.getByText(/^Anna agreed to version 1 on /)).toBeVisible();
 
   // She buys for a firm in France. The made-up tax office (tradeworld.py) cannot say at
   // first, and until it can, she pays as a consumer would.
-  await expect(own).toContainText("€5.00 a month, with €0.80 VAT (19%)");
+  await expect(own).toContainText("€5.00 a month with €0.80 VAT");
+  await anna.goto("/panel/bills");
   await anna.getByRole("button", { name: "Enter billing details…" }).click();
   const details = anna.getByRole("form", { name: "Billing details" });
   await details.getByRole("radio", { name: "A firm" }).check();
@@ -1766,8 +1768,10 @@ test("sells a customer hosting, at a price that stays theirs, on the host's term
   await expect(anna.getByText(/confirmed it on .* for FIRM NUMBER 903/)).toBeVisible({
     timeout: 2 * 60_000,
   });
-  await anna.reload();
-  await expect(own).toContainText("€4.20 a month, without tax");
+  await expectAccessible(anna, "the bills of a customer");
+  await anna.goto("/panel/products");
+  await expect(own).toContainText("€4.20 a month without tax");
+  await expectAccessible(anna, "what a customer has");
   await anna.getByRole("button", { name: /Go to another one$/ }).click();
   await anna.getByRole("menuitem", { name: "New project" }).click();
   await expect(anna.getByLabel("Name", { exact: true })).toBeVisible();
@@ -1827,12 +1831,12 @@ test("sells a customer hosting, at a price that stays theirs, on the host's term
   const paper = await saved(page);
   expect(paper.subarray(0, 8).toString()).toBe("%PDF-1.7");
   await anna.goto("/panel/bills");
-  await anna.getByRole("link", { name: `Bill ${billNumbers[1]}`, exact: true }).click();
+  await anna.getByRole("link", { name: `: Bill ${billNumbers[1]}` }).click();
   await expect(anna.getByText("$12.50 to be paid by")).toBeVisible();
   expect((await saved(anna)).equals(paper)).toBe(true);
   await anna.goto("/panel/bills");
-  await anna.getByRole("link", { name: `Bill ${billNumbers[0]}`, exact: true }).click();
-  await expect(anna.getByRole("heading", { level: 1 })).toContainText("Open");
+  await anna.getByRole("link", { name: `: Bill ${billNumbers[0]}` }).click();
+  await expect(anna.getByText("Open", { exact: true })).toBeVisible();
 
   // She pays the first one, and wrote its number in her own way. The bank's file has that,
   // and money from somebody else.
@@ -1854,7 +1858,7 @@ test("sells a customer hosting, at a price that stays theirs, on the host's term
   await page.getByRole("button", { name: "Take it off the list" }).click();
   await expect(page.getByText("Nothing waits.")).toBeVisible();
   await anna.reload();
-  await expect(anna.getByRole("heading", { level: 1 })).toContainText("Settled");
+  await expect(anna.getByText("Paid", { exact: true })).toBeVisible();
 
   // The other one was a mistake. Until it is taken back, the tax office hears of both, in
   // euros at the made-up bank's rate.
@@ -1895,14 +1899,23 @@ test("sells a customer hosting, at a price that stays theirs, on the host's term
 
   // She ends her hosting, with what follows from it, and thinks again.
   await anna.goto("/panel/products");
-  await anna.getByRole("button", { name: `End… ${small} (${bought})` }).click();
+  await anna.getByRole("button", { name: `End it…: ${small} (${bought})` }).click();
   const ends = anna.getByRole("region", { name: `End ${small} (${bought})` });
   await expect(ends).toContainText(`the project ${bought} is suspended`);
   await expect(ends).toContainText(`These end with it: ${more}.`);
   await ends.getByRole("button", { name: /^End it on / }).click();
-  await expect(own.getByText(/^Ends on /)).toHaveCount(2);
+  await expect(ends).toHaveCount(0);
+  await closeSide(anna);
+  const plan = anna.getByRole("region", { name: `${small} (${bought})`, exact: true });
+  const besides = anna.getByRole("list", { name: "What you have besides" });
+  await expect(plan).toContainText("Ends on ");
+  await expect(besides).toContainText("Ends on ");
+  await plan.getByRole("button", { name: `It ends…: ${small} (${bought})` }).click();
   await anna.getByRole("button", { name: `Let it go on: ${small} (${bought})` }).click();
-  await expect(own.getByText(/^Ends on /)).toHaveCount(0);
+  await expect(anna.getByRole("dialog").getByText(/^Ends on /)).toHaveCount(0);
+  await closeSide(anna);
+  await expect(plan).not.toContainText("Ends on ");
+  await expect(besides).not.toContainText("Ends on ");
 
   // The host ends it at once. The project stands still then, and its people read why.
   await openCustomer();
@@ -5460,7 +5473,10 @@ test("sells hosting to a stranger, who has a site at once, orders more, and with
 
   // She orders a second one with one click, and what she keeps pays it.
   await tilda.goto("/panel/products");
-  await tilda.getByRole("link", { name: "Order something more…" }).click();
+  await tilda
+    .getByRole("list", { name: "Something more" })
+    .getByRole("link", { name: new RegExp(`^${small}`) })
+    .click();
   await tilda.getByRole("radio", { name: "Empty" }).check();
   await tilda.getByLabel("Your domain, if you have one").fill(buyer.second);
   await expectAccessible(tilda, "ordering more");
@@ -5507,13 +5523,9 @@ test("sells hosting to a stranger, who has a site at once, orders more, and with
   systemCheck("shop-day", account, uid, placed.number);
   systemCheck("shop-back", account, uid, placed.number, placed.host, "150");
   await tilda.goto("/panel/products");
-  const has = tilda.getByRole("list", { name: "Products", exact: true });
-  await expect(has.getByText(small, { exact: true })).toHaveCount(1);
+  await expect(tilda.getByRole("heading", { name: small, exact: true, level: 2 })).toHaveCount(1);
   // From the second one, in the panel, and at once.
-  await has.getByRole("button", { name: /^Withdraw…/ }).click();
-  await expectAccessible(tilda, "what somebody has");
-  await has.getByRole("button", { name: "Confirm withdrawal" }).click();
-  await expect(tilda.getByText("Nothing now.")).toBeVisible();
+  await withdrawInPanel(tilda);
 
   // The staff see both, and clear up.
   await page.goto("/console/sales/shop");
@@ -6476,10 +6488,7 @@ test("looks twice at a stranger, hears what is wrong with their site, and lets t
   expect(kept).toContain("Blumenweg 3");
   expect(kept).not.toContain(rita.email);
   await buys.goto("/panel/products");
-  const has = buys.getByRole("list", { name: "Products", exact: true });
-  await has.getByRole("button", { name: /^Withdraw…/ }).click();
-  await has.getByRole("button", { name: "Confirm withdrawal" }).click();
-  await expect(buys.getByText("Nothing now.")).toBeVisible();
+  await withdrawInPanel(buys);
   await page.goto("/console/accounts");
   const item = accountItem(project);
   await item.getByRole("button", { name: `Remove ${project}` }).click();

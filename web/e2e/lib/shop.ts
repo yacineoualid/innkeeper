@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { type Browser, expect, type Page } from "@playwright/test";
+import { expectAccessible } from "./accessible.ts";
 import { confirmed } from "./newcomer.ts";
 import { addVirtualAuthenticator } from "./passkey.ts";
 import { settings } from "./settings.ts";
@@ -238,6 +239,15 @@ export async function order(
   const seconds = Math.round((Date.now() - began) / 100) / 10;
   await look?.(page, "a site that is there");
   return { number, seconds, host: new URL((await site.getAttribute("href")) ?? "").host };
+}
+
+/** Withdraws from the one thing that somebody has, in the panel, as its page is open. */
+export async function withdrawInPanel(on: Page) {
+  await on.getByRole("button", { name: /^End it…: / }).click();
+  await on.getByRole("button", { name: /^Withdraw from it/ }).click();
+  await expectAccessible(on, "one thing that somebody has");
+  await on.getByRole("button", { name: "Confirm withdrawal" }).click();
+  await expect(on.getByRole("heading", { name: "Nothing now" })).toBeVisible();
 }
 
 /** Withdraws from an order without signing in. */

@@ -145,4 +145,13 @@ This list is a beginning and no legal advice. Have somebody look at it who knows
 
 ## What customers see
 
-A customer's owners have a page **What you have** in the panel: their products, what they pay with [their tax](taxes.md), projects, [billing details](taxes.md#who-a-customer-is), your terms, and what they had. Members and those who only read see the projects, as before, and no prices. Nor do [your support and system administrators](staff-and-roles.md): they see on the customer's page what there is, without what it costs.
+A customer's owners have a page **What you have** in the panel:
+
+- each plan with its price, [their tax](taxes.md), and how much of the disk, the websites, the mailboxes and the databases their project uses;
+- domains, extras and other things in one list, each with its price and until when it is paid;
+- at the side, *Something more*: what you have [on sale](#products), and domains if you [sell them](selling-domains.md);
+- your [terms](#your-terms), and what they had. If they have to agree to something, that comes first.
+
+One of these things opens beside the list. There they [take another one](renewals.md#another-plan-or-period), end it, or withdraw from it if the law lets them. What they owe and paid, and their [billing details](taxes.md#who-a-customer-is), are under [Bills](bills.md#what-a-customer-sees).
+
+Members and those who only read see the projects, as before, and no prices. Nor do [your support and system administrators](staff-and-roles.md): they see on the customer's page what there is, without what it costs.

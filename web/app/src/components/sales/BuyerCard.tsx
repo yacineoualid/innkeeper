@@ -12,6 +12,7 @@ import {
   PostalAddressSchema,
 } from "@innkeeper/api";
 import {
+  Aside,
   Badge,
   Button,
   Card,
@@ -60,26 +61,34 @@ export function BuyerCard({
   const buyer = data?.buyer;
   const changed = () => queries.invalidateQueries();
   const caution = staff && data?.tax && cautionText(data.tax);
+  const form = (
+    <BuyerForm
+      key={buyer?.updatedAt ? timestampMs(buyer.updatedAt) : 0}
+      customerId={customerId}
+      buyer={buyer}
+      onDone={async () => {
+        await changed();
+        setChanging(false);
+      }}
+      onCancel={() => setChanging(false)}
+    />
+  );
   return (
     <Card
       title={title}
-      description={
-        staff
-          ? "What their bills will say. It decides on the tax, too."
-          : "What your bills will say."
-      }
+      description={staff && "What their bills will say. It decides on the tax, too."}
     >
       <div className="flex flex-col gap-4">
         {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
         {isPending && <p className="text-fg-muted">Loading…</p>}
-        {data && !buyer && !changing && (
+        {data && !buyer && !(staff && changing) && (
           <p className="text-fg-muted">
             {staff
               ? "Nobody entered them yet."
               : "Please enter them, so that your bills are right."}
           </p>
         )}
-        {buyer && !changing && (
+        {buyer && !(staff && changing) && (
           <>
             <Details buyer={buyer} />
             <TaxNumber
@@ -97,24 +106,18 @@ export function BuyerCard({
             {caution && <Notice tone="warning">{caution}</Notice>}
           </div>
         )}
-        {data && canManage && !changing && (
+        {data && canManage && !(staff && changing) && (
           <div>
             <Button onClick={() => setChanging(true)}>
               {buyer ? "Change…" : "Enter billing details…"}
             </Button>
           </div>
         )}
-        {changing && (
-          <BuyerForm
-            key={buyer?.updatedAt ? timestampMs(buyer.updatedAt) : 0}
-            customerId={customerId}
-            buyer={buyer}
-            onDone={async () => {
-              await changed();
-              setChanging(false);
-            }}
-            onCancel={() => setChanging(false)}
-          />
+        {changing && staff && form}
+        {!staff && (
+          <Aside open={changing} title={title} onClose={() => setChanging(false)}>
+            {form}
+          </Aside>
         )}
       </div>
     </Card>
@@ -321,7 +324,12 @@ function BuyerForm({
   }
 
   return (
-    <form onSubmit={save} noValidate aria-label="Billing details" className="flex flex-col gap-4">
+    <form
+      onSubmit={save}
+      noValidate
+      aria-label="Billing details"
+      className="@container flex flex-col gap-4"
+    >
       <ChoiceGroup
         legend="Who buys"
         name="buyer-kind"
@@ -350,7 +358,7 @@ function BuyerForm({
         value={lines}
         onChange={(e) => setLines(e.target.value)}
       />
-      <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 items-start gap-3 @sm:grid-cols-2 @3xl:grid-cols-4">
         <Field
           label="Postcode"
           autoComplete="postal-code"
@@ -387,7 +395,7 @@ function BuyerForm({
           ))}
         </SelectField>
       </div>
-      <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-3 @sm:grid-cols-2">
         <Field
           label="Email address for bills"
           hint="Empty for the owners of this account."

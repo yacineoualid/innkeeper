@@ -57,7 +57,7 @@ Keep the PDFs of the lost bills: they are valid, and your bookkeeper needs them.
 
 ## Another plan or period
 
-**Change…** puts something else in the place of what a customer has. Owners of the customer do it themselves, under **What you have**, for hosting that is [on sale](products-and-prices.md) in their currency. You do it on the customer's page, also for what is *on request*. For extras and other things, only the period can change.
+**Change…** puts something else in the place of what a customer has. Owners of the customer do it themselves, under **What you have** with **Take another plan**, for hosting that is [on sale](products-and-prices.md) in their currency. You do it on the customer's page, also for what is *on request*. For extras and other things, only the period can change.
 
 | What | From when |
 |---|---|
@@ -104,7 +104,7 @@ Consumers also hear twice a year of what they pay by the month or quarter, as th
 
 ### By the customer
 
-A customer's owners end something under **What you have**, with **End…**. The page says until when they have it, what happens to the project, and what comes back. One more click, and it is done. Until the last day, **Let it go on** takes it back. They can do that ten times for each thing. After that, you do it for them.
+A customer's owners end something under **What you have**, with **End it…**. The page says until when they have it, what happens to the project, and what comes back. One more click, and it is done. Until the last day, **Let it go on** takes it back. They can do that ten times for each thing. After that, you do it for them.
 
 | Who | Until when they have it |
 |---|---|

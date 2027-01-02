@@ -15,7 +15,7 @@ import {
   SiteSchema,
 } from "@innkeeper/api";
 import { describe, expect, it } from "vitest";
-import { foundTitle, howSafe, type Known, looked, some } from "./security.ts";
+import { foundTitle, howSafe, type Known, looked } from "./security.ts";
 
 const now = new Date("2026-12-31T09:00:00");
 const inDays = (n: number) => timestampFromDate(new Date(now.getTime() + n * 86_400_000));
@@ -135,13 +135,6 @@ describe("what was looked at", () => {
     expect(howSafe([]).title).toBe("All is as it should be");
     expect(howSafe([], true).title).toMatch(/Now close the hole$/);
   });
-});
-
-it("names a few of many", () => {
-  expect(some([])).toBe("");
-  expect(some(["a"])).toBe("a");
-  expect(some(["a", "b"])).toBe("a and b");
-  expect(some(["a", "b", "c"])).toBe("a, and two more");
 });
 
 it("says in which site files were found, if it is one", () => {

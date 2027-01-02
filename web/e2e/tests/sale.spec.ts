@@ -271,10 +271,19 @@ test("a month later the bill is not paid, the project is suspended, and it goes 
 
   await asksAndHearsBack();
 
+  // The page shows the bills of one year, and those of others once somebody asks for them.
+  const newest = async () => {
+    await buyer.goto("/panel/bills");
+    const bills = buyer.getByRole("list", { name: /^Bills of / }).getByRole("link");
+    return /INV-[\d-]*\d/.exec((await bills.first().textContent()) ?? "")?.[0] ?? "";
+  };
+  const before = await newest();
+  expect(before).not.toBe("");
+
   // The month is over. The card that she keeps now is refused as soon as it is to pay.
   systemCheck("sale-month", project, uid);
   await buyer.goto("/panel/bills");
-  await buyer.getByRole("button", { name: "Choose another one…" }).click();
+  await buyer.getByRole("button", { name: "Another way" }).click();
   await enterCard(buyer, "4000 0000 0000 0341");
   await buyer.getByRole("button", { name: "Agree and save" }).click();
   await expect(buyer.getByRole("heading", { name: "That is saved" })).toBeVisible();
@@ -283,10 +292,8 @@ test("a month later the bill is not paid, the project is suspended, and it goes 
   await innkeeperLooks();
   let number = "";
   await expect(async () => {
-    await buyer.goto("/panel/bills");
-    const bills = buyer.getByRole("link", { name: /INV-/ });
-    await expect(bills).toHaveCount(2, { timeout: 2_000 });
-    number = /INV-[\d-]*\d/.exec((await bills.first().textContent()) ?? "")?.[0] ?? "";
+    number = await newest();
+    expect(number).not.toBe(before);
   }).toPass({ timeout: 90_000 });
   systemCheck("sale-due", project, uid, number);
   await innkeeperLooks();

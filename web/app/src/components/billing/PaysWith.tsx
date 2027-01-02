@@ -12,19 +12,17 @@ import { wayEnds, wayName } from "../../lib/ways.ts";
 import { CopyField } from "../panel/CopyField.tsx";
 
 /**
- * With what a customer's bills are paid by themselves (ADR-0049). The customer changes it on a
- * page of its own; the staff get a link for them.
+ * With what a customer's bills are paid by themselves (ADR-0049), for the staff. The customer changes it on a page of
+ * its own, to which the staff get a link for them.
  */
 export function PaysWith({
   customerId,
-  title = "How your bills are paid",
+  title,
   canManage,
-  staff = false,
 }: {
   customerId: string;
-  title?: string;
+  title: string;
   canManage: boolean;
-  staff?: boolean;
 }) {
   const { data, error } = useQuery(WayService.method.readWay, { customerId });
   if (error) return <Notice tone="warning">{errorMessage(error)}</Notice>;
@@ -32,7 +30,7 @@ export function PaysWith({
   if (!data || (!data.offered && !data.way)) return null;
   return (
     <Card title={title}>
-      <Way customerId={customerId} way={data} canManage={canManage} staff={staff} />
+      <Way customerId={customerId} way={data} canManage={canManage} />
     </Card>
   );
 }
@@ -41,12 +39,10 @@ function Way({
   customerId,
   way: { way, offered, automatic },
   canManage,
-  staff,
 }: {
   customerId: string;
   way: ReadWayResponse;
   canManage: boolean;
-  staff: boolean;
 }) {
   const client = createClient(WayService, useTransport());
   const queries = useQueryClient();
@@ -65,43 +61,30 @@ function Way({
       setBusy("");
     }
   }
-  const add = () =>
-    run("add", async () => {
-      const { url } = await client.addWay({ customerId });
-      // For the customer, it is a page of its own that runs the payment service's program.
-      if (staff) setLink(url);
-      else location.assign(url);
-    });
+  const add = () => run("add", async () => setLink((await client.addWay({ customerId })).url));
   const remove = () =>
     run("remove", async () => {
       await client.removeWay({ customerId });
       setAsked(false);
       await queries.invalidateQueries();
     });
-  const [their, them] = staff ? ["their", "They get"] : ["your", "You get"];
   return (
     <div className="flex flex-col gap-3 text-sm">
       {way ? (
         <>
           <p>
             {automatic ? "Each bill is paid by itself with " : "Kept for the bills: "}
-            <strong>
-              {their} {wayName(way)}
-            </strong>
+            <strong>their {wayName(way)}</strong>
             {automatic ? ", on the day on which it is due." : "."}
             {wayEnds(way) && ` It ends ${wayEnds(way)}.`}
           </p>
           <p className="text-fg-muted">
-            {them} each bill before that.
+            They get each bill before that.
             {way.agreedAt && ` Agreed on ${formatDate(way.agreedAt)}.`}
           </p>
         </>
       ) : (
-        <p>
-          {staff
-            ? "They pay each bill themselves, by transfer or online."
-            : "You pay each bill yourself, by transfer or online. If you like, the next ones are paid by themselves, on the day on which they are due."}
-        </p>
+        <p>They pay each bill themselves, by transfer or online.</p>
       )}
       {link && (
         <CopyField
@@ -115,11 +98,7 @@ function Way({
         <div className="flex flex-wrap gap-2">
           {offered && !link && (
             <Button busy={busy === "add"} onClick={() => void add()}>
-              {staff
-                ? "Make a link for them…"
-                : way
-                  ? "Choose another one…"
-                  : "Pay them by themselves…"}
+              Make a link for them…
             </Button>
           )}
           {way && <Button onClick={() => setAsked(true)}>Stop it…</Button>}
@@ -128,9 +107,8 @@ function Way({
       {asked && way && (
         <div className="flex flex-col gap-3 rounded-md border border-line p-3">
           <p>
-            Innkeeper and Stripe forget {their} {wayName(way)}. From then on,{" "}
-            {staff ? "they pay" : "you pay"} each bill {staff ? "themselves" : "yourself"}. What is
-            on its way already is paid.
+            Innkeeper and Stripe forget their {wayName(way)}. From then on, they pay each bill
+            themselves. What is on its way already is paid.
           </p>
           <div className="flex flex-wrap gap-2">
             <Button variant="danger" busy={busy === "remove"} onClick={() => void remove()}>

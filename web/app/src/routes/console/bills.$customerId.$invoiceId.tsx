@@ -19,7 +19,6 @@ function Bill() {
         key={invoiceId}
         customerId={customerId}
         invoiceId={invoiceId}
-        area="console"
         canManage={can(Permission.SalesManage)}
         back={
           customerId === "gone" || former ? (

@@ -9,7 +9,7 @@ import {
   type ReadEndingResponse,
   type Subscription,
 } from "@innkeeper/api";
-import { Button, Notice, TextArea } from "@innkeeper/ui";
+import { Button, cx, Notice, TextArea } from "@innkeeper/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
@@ -91,13 +91,17 @@ export function EndingSentences({
 export function EndIt({
   customerId,
   subscription: s,
+  onKeep,
 }: {
   customerId: string;
   subscription: Subscription;
+  /** It is asked at once, as a part of something that this closes. Otherwise a button asks for it. */
+  onKeep?: () => void;
 }) {
   const client = createClient(EndingService, useTransport());
   const queries = useQueryClient();
-  const [asks, setAsks] = useState(false);
+  const [pressed, setAsks] = useState(false);
+  const asks = pressed || !!onKeep;
   const [ended, setEnded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -153,7 +157,10 @@ export function EndIt({
   return (
     <section
       aria-label={`End ${name}`}
-      className="flex w-full flex-col gap-3 rounded-md border border-line p-3 text-sm"
+      className={cx(
+        "flex w-full flex-col gap-3 text-sm",
+        !onKeep && "rounded-md border border-line p-3",
+      )}
     >
       {ending.isPending && <p className="text-fg-muted">Loading…</p>}
       {ending.data && <EndingSentences ending={ending.data} whose="yours" />}
@@ -173,7 +180,7 @@ export function EndIt({
         >
           {ending.data?.endsOn ? `End it on ${formatDate(ending.data.endsOn)}` : "End it"}
         </Button>
-        <Button onClick={() => setAsks(false)} disabled={busy}>
+        <Button onClick={() => (onKeep ? onKeep() : setAsks(false))} disabled={busy}>
           Keep it
         </Button>
       </div>

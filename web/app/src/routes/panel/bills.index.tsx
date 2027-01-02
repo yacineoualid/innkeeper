@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { Notice } from "@innkeeper/ui";
+import { Notice, PageHead } from "@innkeeper/ui";
 import { createFileRoute } from "@tanstack/react-router";
-import { Fragment } from "react";
-import { AskedBill, OldBills } from "../../components/billing/OldBills.tsx";
-import { OwnBills } from "../../components/billing/OwnBills.tsx";
-import { PaysWith } from "../../components/billing/PaysWith.tsx";
+import { AskedBill } from "../../components/billing/OldBills.tsx";
+import { CustomerBills } from "../../components/billing/own/CustomerBills.tsx";
 import { customersWith, Permission, useCurrentUser } from "../../lib/session.ts";
 
 export const Route = createFileRoute("/panel/bills/")({
@@ -23,12 +21,10 @@ function BillsPage() {
   const { old } = Route.useSearch();
   const navigate = Route.useNavigate();
   const customers = customersWith(me, Permission.BillingRead);
+  const only = customers.length === 1;
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold">Bills</h1>
-        <p className="text-fg-muted">What you were billed, and what you paid.</p>
-      </div>
+      {!only && <PageHead title="Bills" />}
       {old !== undefined && customers.length > 0 && (
         <AskedBill
           customerIds={customers.map((c) => c.customerId)}
@@ -40,22 +36,26 @@ function BillsPage() {
         <Notice tone="warning">Your role does not include what is paid for.</Notice>
       )}
       {customers.map((c) => (
-        <Fragment key={c.customerId}>
-          <PaysWith
+        <section
+          key={c.customerId}
+          aria-label={only ? "What you were billed" : `Bills of ${c.name}`}
+          className="flex flex-col gap-6"
+        >
+          <CustomerBills
             customerId={c.customerId}
-            title={
-              customers.length === 1
-                ? "How your bills are paid"
-                : `How the bills of ${c.name} are paid`
+            head={(says) =>
+              only ? (
+                <PageHead title="Bills">{says}</PageHead>
+              ) : (
+                <div>
+                  <h2 className="text-xl font-semibold [overflow-wrap:anywhere]">{c.name}</h2>
+                  <p className="text-fg-muted">{says}</p>
+                </div>
+              )
             }
             canManage={c.permissions.includes(Permission.BillingManage)}
           />
-          <OwnBills
-            customerId={c.customerId}
-            title={customers.length === 1 ? "Your bills" : `Bills of ${c.name}`}
-          />
-          <OldBills customerId={c.customerId} own />
-        </Fragment>
+        </section>
       ))}
     </div>
   );

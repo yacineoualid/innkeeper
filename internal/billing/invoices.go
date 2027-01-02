@@ -521,7 +521,7 @@ func invoiceMessage(r db.ListInvoicesRow, now time.Time) *billingv1.Invoice {
 	out := &billingv1.Invoice{
 		Id: i.ID.String(), Kind: billingv1.InvoiceKind_INVOICE_KIND_INVOICE, Net: units(i.Net, i.Currency), Tax: units(i.Tax, i.Currency), Gross: units(i.Gross, i.Currency), Owed: units(r.Owed, i.Currency),
 		CustomerName: r.CustomerName, CorrectsNumber: r.CorrectsNumber, Reference: i.Reference, Credited: r.Credited, Language: i.Language,
-		SellerId: i.SellerID.String(), SellerName: r.SellerName,
+		SellerId: i.SellerID.String(), SellerName: r.SellerName, What: r.What, Lines: r.Lines,
 	}
 	switch i.Kind {
 	case kindCreditNote:

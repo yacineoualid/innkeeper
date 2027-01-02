@@ -21,6 +21,7 @@ AgainService.listGoods
 AgainService.lookAtMove
 AgainService.orderAgain
 AgainService.quoteAgain
+AheadService.readAhead
 AiService.ask
 AiService.doProposed
 AiService.explainAdvice
