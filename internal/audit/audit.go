@@ -343,6 +343,7 @@ const (
 	ActionAppInstallRetried          = "hosting.app_install_retried"
 	ActionWordPressSignedIn          = "hosting.wordpress_signed_in"
 	ActionWordPressUpdated           = "hosting.wordpress_updated"
+	ActionWordPressCopied            = "hosting.wordpress_copied"
 	ActionWordPressUndone            = "hosting.wordpress_undone"
 	ActionWordPressMoved             = "hosting.wordpress_moved"
 	ActionBackupStarted              = "backup.started"

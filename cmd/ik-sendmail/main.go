@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"os/user"
+	"time"
 
 	"github.com/yacineoualid/innkeeper/internal/sendmail"
 )
@@ -39,6 +40,10 @@ func run() error {
 	m, err := sendmail.Read(os.Stdin, o, name)
 	if err != nil {
 		return err
+	}
+	folder, _ := os.Getwd()
+	if mark := sendmail.CopyOf(os.Getenv(sendmail.CopyVariable), folder); mark != "" {
+		return sendmail.Hold(mark, m, time.Now())
 	}
 	return sendmail.Send(context.Background(), at, m)
 }

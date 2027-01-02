@@ -131,6 +131,16 @@ func (q *quotas) list() []quota.Project {
 	return out
 }
 
+// left is how many bytes more a project may use, by its user's ID; false if the
+// kernel holds it to no limit.
+func (q *quotas) left(uid uint32) (uint64, bool) {
+	u, ok := q.projects.Uses()[uid]
+	if !ok || u.BytesLimit == 0 {
+		return 0, false
+	}
+	return u.BytesLimit - min(u.Bytes, u.BytesLimit), true
+}
+
 // lane: preparing a node installs a package and builds its initramfs again,
 // which takes a minute.
 func (q *quotas) lane(*agentv1.DesiredObject) (string, bool) { return QuotasKind, true }

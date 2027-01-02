@@ -19,6 +19,19 @@ UPDATE sites SET kind = @kind, php_version = @php_version, app_process_id = sqlc
 WHERE id = @id AND removed_at IS NULL
 RETURNING *;
 
+-- name: MakeSiteCopy :exec
+-- A new site becomes a copy of another one, with the settings of PHP that one has.
+UPDATE sites s SET copy_of = o.id, copy_address = @address, php_memory_limit_mib = o.php_memory_limit_mib,
+    php_upload_max_mib = o.php_upload_max_mib, php_max_execution_seconds = o.php_max_execution_seconds,
+    php_display_errors = o.php_display_errors
+FROM sites o
+WHERE s.id = @id AND o.id = @of AND s.account_id = o.account_id;
+
+-- name: SetSiteCopied :exec
+-- The copy is there.
+UPDATE sites SET copied_at = @now::timestamptz, generation = generation + 1, updated_at = @now
+WHERE id = @id AND copy_of IS NOT NULL AND removed_at IS NULL;
+
 -- name: SetSiteFolder :exec
 UPDATE sites SET folder = @folder, generation = generation + 1, updated_at = @now
 WHERE id = @id AND removed_at IS NULL;
@@ -40,11 +53,13 @@ WHERE id = @id AND removed_at IS NULL;
 -- name: ListSites :many
 -- Sites not removed, with their project, by project and name; one project's
 -- if account_id is set.
-SELECT s.*, a.name AS account_name, a.node_id, a.customer_id, ap.name AS app_name, ca.name AS container_app_name
+SELECT s.*, a.name AS account_name, a.node_id, a.customer_id, ap.name AS app_name, ca.name AS container_app_name,
+    o.name AS copy_of_name, (o.removed_at IS NOT NULL)::boolean AS copy_of_gone
 FROM sites s
 JOIN hosting_accounts a ON a.id = s.account_id
 LEFT JOIN processes ap ON ap.id = s.app_process_id
 LEFT JOIN container_apps ca ON ca.id = s.container_app_id
+LEFT JOIN sites o ON o.id = s.copy_of
 WHERE s.removed_at IS NULL
   AND (sqlc.narg(account_id)::uuid IS NULL OR s.account_id = sqlc.narg(account_id))
 ORDER BY a.name, s.name;
@@ -143,9 +158,10 @@ SELECT name FROM site_domains WHERE name = ANY (@names::text[]);
 -- name: GetSiteForSync :one
 -- A site, removed or not, with its project's user and server, and the
 -- server's port of its web app or of its container app's service.
-SELECT s.*, a.name AS account_name, a.uid, a.node_id, ap.port AS app_port, cp.port AS container_app_port
+SELECT s.*, a.name AS account_name, a.uid, a.node_id, ap.port AS app_port, cp.port AS container_app_port, o.name AS copy_of_name
 FROM sites s
 JOIN hosting_accounts a ON a.id = s.account_id
+LEFT JOIN sites o ON o.id = s.copy_of
 LEFT JOIN processes ap ON ap.id = s.app_process_id
 LEFT JOIN container_app_ports cp ON cp.app_id = s.container_app_id AND cp.service = s.container_service
     AND cp.container_port = s.container_port

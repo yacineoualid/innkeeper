@@ -8,39 +8,12 @@
 # afterwards. The copy and undo run none of the site's code, so that they work
 # for a site that does not. WP_JOB whole changes nothing: it succeeds if
 # WordPress has its settings and tables, and so lets nobody install it.
-set -euo pipefail
-# The web server reads the files through the folder's group.
-umask 027
+# wordpress-common.sh stands before all of this.
+# shellcheck disable=SC2154 # and has the variables that are not set here
 
-export WP_CLI_CACHE_DIR=/tmp/wp-cli WP_CLI_PACKAGES_DIR=/tmp/wp-cli-packages WP_CLI_DISABLE_AUTO_CHECK_UPDATE=1
-# The project's own profile ran before this, and may have gone elsewhere.
-cd -- "$WP_ROOT"
-root=$PWD
 store=$HOME/.innkeeper/wordpress/$WP_SITE
 skip=()
-wp() { php -d memory_limit=512M "$WP_CLI" --path="$root" --no-color "${skip[@]}" "$@"; }
-bare() { php -d memory_limit=512M "$WP_CLI" --path="$root" --no-color --skip-plugins --skip-themes "$@"; }
-fail() {
-	echo "$*" >&2
-	exit 1
-}
-
-# What is in wp-content that no update touches, and that can be large: what
-# people uploaded, caches, and other tools' backups. It is not copied, and
-# undo leaves it as it is.
-kept=(uploads cache updraft ai1wm-backups backups-dup-lite backups-dup-pro wpvividbackups)
-
-# sql QUERY: its rows, from the site's database. WordPress is not loaded.
-sql() { bare db query "$1" --skip-column-names; }
-
-# The site's tables start with its prefix. Others may share its database.
-prefix() {
-	local prefix
-	prefix=$(bare config get table_prefix)
-	[[ $prefix =~ ^[A-Za-z0-9_]+$ ]] || fail "The prefix of the site's tables, in wp-config.php, is not one that WordPress takes."
-	echo "$prefix"
-}
-own_tables="FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' AND BINARY LEFT(table_name"
+wp() { at "$root" "${skip[@]}" "$@"; }
 
 make_copy() {
 	local exclude=() name files database free tables prefix
@@ -60,7 +33,7 @@ make_copy() {
 	fi
 	(umask 077 && mkdir -p "$store/new/files")
 	tar --anchored "${exclude[@]}" -cf - . | (umask 077 && tar -C "$store/new/files" -xpf -)
-	tables=$(sql "SELECT table_name $own_tables, ${#prefix}) = '$prefix'" | paste -sd,)
+	tables=$(tables_at "$root" "$prefix" | paste -sd,)
 	[[ -n $tables ]] || fail "The site's database has no tables of WordPress."
 	(umask 077 && bare db export "$store/new/database.sql" --tables="$tables" --single-transaction --quiet)
 	# The last one goes once this one is whole.
@@ -97,10 +70,7 @@ update() {
 # move: to WP_URL, https://<host>. What comes after the host stays.
 move() {
 	local name old host to=${WP_URL#https://}
-	host=$(bare option get home)
-	host=${host#*://}
-	host=${host%%/*}
-	[[ $host =~ ^[A-Za-z0-9.-]+(:[0-9]+)?$ ]] || fail "WordPress does not say where it is."
+	host=$(host_at "$root")
 	echo "Moving WordPress from $host to $to."
 	for name in home siteurl; do
 		old=$(bare option get "$name")
@@ -112,10 +82,7 @@ move() {
 		fi
 	done
 	echo "Changing the links in its content."
-	# Also as its editor and page builders keep them, in JSON: https:\/\/. Not
-	# what only starts alike: example.com is not in example.com.au.
-	bare search-replace "https?:(\\\\*/\\\\*/)${host//./\\.}(?!\\.?[a-z0-9-]|:[0-9])" "https:\${1}$to" --regex --regex-flags=i --regex-delimiter='#' \
-		--all-tables-with-prefix --skip-columns=guid --report-changed-only
+	IK_HOST_FROM=$host IK_HOST_TO=$to bare eval-file "$share/address.php"
 	wp rewrite flush --quiet
 	bare cache flush --quiet
 }
@@ -134,7 +101,7 @@ undo() {
 	# they get here, which has the web server read what is made in them.
 	tar -C "$store/copy/files" -cf - . | (umask 0 && tar --no-same-permissions -xf -)
 	prefix=$(prefix)
-	readarray -t tables < <(sql "SELECT table_name $own_tables, ${#prefix}) = '$prefix'")
+	readarray -t tables < <(tables_at "$root" "$prefix")
 	for table in "${tables[@]}"; do
 		sql "SET foreign_key_checks = 0; DROP TABLE \`${table//\`/\`\`}\`"
 	done

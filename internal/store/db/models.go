@@ -2293,6 +2293,9 @@ type Site struct {
 	Preview                string
 	Folder                 string
 	LedAt                  *time.Time
+	CopyOf                 *uuid.UUID
+	CopyAddress            string
+	CopiedAt               *time.Time
 }
 
 type SiteCheck struct {

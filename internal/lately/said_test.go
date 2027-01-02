@@ -18,6 +18,7 @@ var leftOut = map[string]string{
 	audit.ActionAccountRemoved: "the project is gone", audit.ActionAccountLeaving: "its page says it", audit.ActionAccountKept: "its page says it",
 	audit.ActionLockedSiteOpened: "nothing changed", audit.ActionTerminalClosed: "it was told when it was opened", audit.ActionLookEnded: "it was told when it began",
 	audit.ActionAppInstalled: "it was told when the site was added", audit.ActionAppInstallRetried: "as above",
+	audit.ActionWordPressCopied:    "as above, and the copy itself says that it is there",
 	audit.ActionFTPConnectionEnded: "nothing changed", audit.ActionProcessBuildStopped: "nothing changed",
 	audit.ActionBackupAccessShown: "the host's own, on the server", audit.ActionProjectReleased: "the project is gone",
 	audit.ActionBackupsDeleting: "the project is gone", audit.ActionBackupsDeleted: "the project is gone",

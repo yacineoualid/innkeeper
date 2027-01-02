@@ -8,6 +8,8 @@ import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobu
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
+import type { Site } from "./sites_pb";
+import { file_innkeeper_hosting_v1_sites } from "./sites_pb";
 import { file_innkeeper_options_v1_options } from "../../options/v1/options_pb";
 import type { Message } from "@bufbuild/protobuf";
 
@@ -15,7 +17,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/hosting/v1/wordpress.proto.
  */
 export const file_innkeeper_hosting_v1_wordpress: GenFile = /*@__PURE__*/
-  fileDesc("CiRpbm5rZWVwZXIvaG9zdGluZy92MS93b3JkcHJlc3MucHJvdG8SFGlubmtlZXBlci5ob3N0aW5nLnYxIj4KFFJlYWRXb3JkUHJlc3NSZXF1ZXN0EhUKB3NpdGVfaWQYASABKAlCBJj0GAISDwoHcmVmcmVzaBgCIAEoCCJeChVSZWFkV29yZFByZXNzUmVzcG9uc2USMgoJd29yZHByZXNzGAEgASgLMh8uaW5ua2VlcGVyLmhvc3RpbmcudjEuV29yZFByZXNzEhEKCXByZXBhcmluZxgCIAEoCCKwAgoJV29yZFByZXNzEg8KB3ZlcnNpb24YASABKAkSEwoLbmV3X3ZlcnNpb24YAiABKAkSDAoEaG9tZRgDIAEoCRI5CgdwbHVnaW5zGAQgAygLMiguaW5ua2VlcGVyLmhvc3RpbmcudjEuV29yZFByZXNzRXh0ZW5zaW9uEjgKBnRoZW1lcxgFIAMoCzIoLmlubmtlZXBlci5ob3N0aW5nLnYxLldvcmRQcmVzc0V4dGVuc2lvbhIUCgx0cmFuc2xhdGlvbnMYBiABKAgSRAoOYWRtaW5pc3RyYXRvcnMYByADKAsyLC5pbm5rZWVwZXIuaG9zdGluZy52MS5Xb3JkUHJlc3NBZG1pbmlzdHJhdG9yEg0KBWVycm9yGAggASgJEg8KB21vdmVfdG8YCSABKAkiZwoSV29yZFByZXNzRXh0ZW5zaW9uEgwKBG5hbWUYASABKAkSDQoFdGl0bGUYAiABKAkSDwoHdmVyc2lvbhgDIAEoCRITCgtuZXdfdmVyc2lvbhgEIAEoCRIOCgZhY3RpdmUYBSABKAgiPQoWV29yZFByZXNzQWRtaW5pc3RyYXRvchINCgVsb2dpbhgBIAEoCRIUCgxkaXNwbGF5X25hbWUYAiABKAkiQAoYU2lnbkluVG9Xb3JkUHJlc3NSZXF1ZXN0EhUKB3NpdGVfaWQYASABKAlCBJj0GAISDQoFbG9naW4YAiABKAkijAEKGVNpZ25JblRvV29yZFByZXNzUmVzcG9uc2USCwoDdXJsGAEgASgJEg4KBnRpY2tldBgCIAEoCRIuCgpleHBpcmVzX2F0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIQCghvcGVuX3VybBgEIAEoCRIQCghvcGVuX2tleRgFIAEoCSJ0ChZVcGRhdGVXb3JkUHJlc3NSZXF1ZXN0EhUKB3NpdGVfaWQYASABKAlCBJj0GAISDAoEY29yZRgCIAEoCBIPCgdwbHVnaW5zGAMgAygJEg4KBnRoZW1lcxgEIAMoCRIUCgx0cmFuc2xhdGlvbnMYBSABKAgiGQoXVXBkYXRlV29yZFByZXNzUmVzcG9uc2UiMwoaVW5kb1dvcmRQcmVzc1VwZGF0ZVJlcXVlc3QSFQoHc2l0ZV9pZBgBIAEoCUIEmPQYAiIdChtVbmRvV29yZFByZXNzVXBkYXRlUmVzcG9uc2UiOQoUTW92ZVdvcmRQcmVzc1JlcXVlc3QSFQoHc2l0ZV9pZBgBIAEoCUIEmPQYAhIKCgJ0bxgCIAEoCSIXChVNb3ZlV29yZFByZXNzUmVzcG9uc2UiMAoXUmVhZFdvcmRQcmVzc0pvYlJlcXVlc3QSFQoHc2l0ZV9pZBgBIAEoCUIEmPQYAiJ9ChhSZWFkV29yZFByZXNzSm9iUmVzcG9uc2USLwoDam9iGAEgASgLMiIuaW5ua2VlcGVyLmhvc3RpbmcudjEuV29yZFByZXNzSm9iEjAKDGNvcHlfbWFkZV9hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAi+gEKDFdvcmRQcmVzc0pvYhI0CgRraW5kGAEgASgOMiYuaW5ua2VlcGVyLmhvc3RpbmcudjEuV29yZFByZXNzSm9iS2luZBI2CgVzdGF0ZRgCIAEoDjInLmlubmtlZXBlci5ob3N0aW5nLnYxLldvcmRQcmVzc0pvYlN0YXRlEi4KCnN0YXJ0ZWRfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiwKCGVuZGVkX2F0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBINCgVsaW5lcxgFIAMoCRIPCgdtZXNzYWdlGAYgASgJKpMBChBXb3JkUHJlc3NKb2JLaW5kEiMKH1dPUkRfUFJFU1NfSk9CX0tJTkRfVU5TUEVDSUZJRUQQABIeChpXT1JEX1BSRVNTX0pPQl9LSU5EX1VQREFURRABEhwKGFdPUkRfUFJFU1NfSk9CX0tJTkRfVU5ETxACEhwKGFdPUkRfUFJFU1NfSk9CX0tJTkRfTU9WRRADKsMBChFXb3JkUHJlc3NKb2JTdGF0ZRIkCiBXT1JEX1BSRVNTX0pPQl9TVEFURV9VTlNQRUNJRklFRBAAEiAKHFdPUkRfUFJFU1NfSk9CX1NUQVRFX1JVTk5JTkcQARIiCh5XT1JEX1BSRVNTX0pPQl9TVEFURV9TVUNDRUVERUQQAhIfChtXT1JEX1BSRVNTX0pPQl9TVEFURV9GQUlMRUQQAxIhCh1XT1JEX1BSRVNTX0pPQl9TVEFURV9QVVRfQkFDSxAEMroHChBXb3JkUHJlc3NTZXJ2aWNlEqQBCg1SZWFkV29yZFByZXNzEiouaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVhZFdvcmRQcmVzc1JlcXVlc3QaKy5pbm5rZWVwZXIuaG9zdGluZy52MS5SZWFkV29yZFByZXNzUmVzcG9uc2UiOpACAdLzGAxob3N0aW5nLnJlYWTq8xgjCgVzaXRlcxIaL3NpdGVzL3tzaXRlX2lkfS93b3JkcHJlc3MSiAEKEVNpZ25JblRvV29yZFByZXNzEi4uaW5ua2VlcGVyLmhvc3RpbmcudjEuU2lnbkluVG9Xb3JkUHJlc3NSZXF1ZXN0Gi8uaW5ua2VlcGVyLmhvc3RpbmcudjEuU2lnbkluVG9Xb3JkUHJlc3NSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlErABCg9VcGRhdGVXb3JkUHJlc3MSLC5pbm5rZWVwZXIuaG9zdGluZy52MS5VcGRhdGVXb3JkUHJlc3NSZXF1ZXN0Gi0uaW5ua2VlcGVyLmhvc3RpbmcudjEuVXBkYXRlV29yZFByZXNzUmVzcG9uc2UiQNLzGA5ob3N0aW5nLm1hbmFnZerzGCoKBXNpdGVzGiEvc2l0ZXMve3NpdGVfaWR9L3dvcmRwcmVzcy91cGRhdGUSjgEKE1VuZG9Xb3JkUHJlc3NVcGRhdGUSMC5pbm5rZWVwZXIuaG9zdGluZy52MS5VbmRvV29yZFByZXNzVXBkYXRlUmVxdWVzdBoxLmlubmtlZXBlci5ob3N0aW5nLnYxLlVuZG9Xb3JkUHJlc3NVcGRhdGVSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEnwKDU1vdmVXb3JkUHJlc3MSKi5pbm5rZWVwZXIuaG9zdGluZy52MS5Nb3ZlV29yZFByZXNzUmVxdWVzdBorLmlubmtlZXBlci5ob3N0aW5nLnYxLk1vdmVXb3JkUHJlc3NSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlErEBChBSZWFkV29yZFByZXNzSm9iEi0uaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVhZFdvcmRQcmVzc0pvYlJlcXVlc3QaLi5pbm5rZWVwZXIuaG9zdGluZy52MS5SZWFkV29yZFByZXNzSm9iUmVzcG9uc2UiPpACAdLzGAxob3N0aW5nLnJlYWTq8xgnCgVzaXRlcxIeL3NpdGVzL3tzaXRlX2lkfS93b3JkcHJlc3Mvam9iQuUBChhjb20uaW5ua2VlcGVyLmhvc3RpbmcudjFCDldvcmRwcmVzc1Byb3RvUAFaR2dpdGh1Yi5jb20veWFjaW5lb3VhbGlkL2lubmtlZXBlci9nZW4vZ28vaW5ua2VlcGVyL2hvc3RpbmcvdjE7aG9zdGluZ3YxogIDSUhYqgIUSW5ua2VlcGVyLkhvc3RpbmcuVjHKAhRJbm5rZWVwZXJcSG9zdGluZ1xWMeICIElubmtlZXBlclxIb3N0aW5nXFYxXEdQQk1ldGFkYXRh6gIWSW5ua2VlcGVyOjpIb3N0aW5nOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options]);
+  fileDesc("CiRpbm5rZWVwZXIvaG9zdGluZy92MS93b3JkcHJlc3MucHJvdG8SFGlubmtlZXBlci5ob3N0aW5nLnYxIj4KFFJlYWRXb3JkUHJlc3NSZXF1ZXN0EhUKB3NpdGVfaWQYASABKAlCBJj0GAISDwoHcmVmcmVzaBgCIAEoCCJeChVSZWFkV29yZFByZXNzUmVzcG9uc2USMgoJd29yZHByZXNzGAEgASgLMh8uaW5ua2VlcGVyLmhvc3RpbmcudjEuV29yZFByZXNzEhEKCXByZXBhcmluZxgCIAEoCCLjAgoJV29yZFByZXNzEg8KB3ZlcnNpb24YASABKAkSEwoLbmV3X3ZlcnNpb24YAiABKAkSDAoEaG9tZRgDIAEoCRI5CgdwbHVnaW5zGAQgAygLMiguaW5ua2VlcGVyLmhvc3RpbmcudjEuV29yZFByZXNzRXh0ZW5zaW9uEjgKBnRoZW1lcxgFIAMoCzIoLmlubmtlZXBlci5ob3N0aW5nLnYxLldvcmRQcmVzc0V4dGVuc2lvbhIUCgx0cmFuc2xhdGlvbnMYBiABKAgSRAoOYWRtaW5pc3RyYXRvcnMYByADKAsyLC5pbm5rZWVwZXIuaG9zdGluZy52MS5Xb3JkUHJlc3NBZG1pbmlzdHJhdG9yEg0KBWVycm9yGAggASgJEg8KB21vdmVfdG8YCSABKAkSMQoEaGVsZBgKIAEoCzIjLmlubmtlZXBlci5ob3N0aW5nLnYxLldvcmRQcmVzc0hlbGQiTwoNV29yZFByZXNzSGVsZBIYChBwYXltZW50c19pbl90ZXN0GAEgAygJEhUKDXBheW1lbnRzX2hlbGQYAiADKAkSDQoFbWFpbHMYAyABKA0iZwoSV29yZFByZXNzRXh0ZW5zaW9uEgwKBG5hbWUYASABKAkSDQoFdGl0bGUYAiABKAkSDwoHdmVyc2lvbhgDIAEoCRITCgtuZXdfdmVyc2lvbhgEIAEoCRIOCgZhY3RpdmUYBSABKAgiPQoWV29yZFByZXNzQWRtaW5pc3RyYXRvchINCgVsb2dpbhgBIAEoCRIUCgxkaXNwbGF5X25hbWUYAiABKAkiQAoYU2lnbkluVG9Xb3JkUHJlc3NSZXF1ZXN0EhUKB3NpdGVfaWQYASABKAlCBJj0GAISDQoFbG9naW4YAiABKAkijAEKGVNpZ25JblRvV29yZFByZXNzUmVzcG9uc2USCwoDdXJsGAEgASgJEg4KBnRpY2tldBgCIAEoCRIuCgpleHBpcmVzX2F0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIQCghvcGVuX3VybBgEIAEoCRIQCghvcGVuX2tleRgFIAEoCSJ0ChZVcGRhdGVXb3JkUHJlc3NSZXF1ZXN0EhUKB3NpdGVfaWQYASABKAlCBJj0GAISDAoEY29yZRgCIAEoCBIPCgdwbHVnaW5zGAMgAygJEg4KBnRoZW1lcxgEIAMoCRIUCgx0cmFuc2xhdGlvbnMYBSABKAgiGQoXVXBkYXRlV29yZFByZXNzUmVzcG9uc2UiMwoaVW5kb1dvcmRQcmVzc1VwZGF0ZVJlcXVlc3QSFQoHc2l0ZV9pZBgBIAEoCUIEmPQYAiIdChtVbmRvV29yZFByZXNzVXBkYXRlUmVzcG9uc2UiOQoUTW92ZVdvcmRQcmVzc1JlcXVlc3QSFQoHc2l0ZV9pZBgBIAEoCUIEmPQYAhIKCgJ0bxgCIAEoCSIXChVNb3ZlV29yZFByZXNzUmVzcG9uc2UiOwoUQ29weVdvcmRQcmVzc1JlcXVlc3QSFQoHc2l0ZV9pZBgBIAEoCUIEmPQYAhIMCgRuYW1lGAIgASgJIkEKFUNvcHlXb3JkUHJlc3NSZXNwb25zZRIoCgRzaXRlGAEgASgLMhouaW5ua2VlcGVyLmhvc3RpbmcudjEuU2l0ZSItChRMaXN0SGVsZE1haWxzUmVxdWVzdBIVCgdzaXRlX2lkGAEgASgJQgSY9BgCIkYKFUxpc3RIZWxkTWFpbHNSZXNwb25zZRItCgVtYWlscxgBIAMoCzIeLmlubmtlZXBlci5ob3N0aW5nLnYxLkhlbGRNYWlsIkMKE1JlYWRIZWxkTWFpbFJlcXVlc3QSFQoHc2l0ZV9pZBgBIAEoCUIEmPQYAhIVCgdtYWlsX2lkGAIgASgJQgSY9BgKIkQKFFJlYWRIZWxkTWFpbFJlc3BvbnNlEiwKBG1haWwYASABKAsyHi5pbm5rZWVwZXIuaG9zdGluZy52MS5IZWxkTWFpbCKRAQoISGVsZE1haWwSCgoCaWQYASABKAkSKwoHaGVsZF9hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDAoEZnJvbRgDIAEoCRIKCgJ0bxgEIAMoCRIPCgdzdWJqZWN0GAUgASgJEgwKBHRleHQYBiABKAkSEwoLYXR0YWNobWVudHMYByADKAkiMAoXUmVhZFdvcmRQcmVzc0pvYlJlcXVlc3QSFQoHc2l0ZV9pZBgBIAEoCUIEmPQYAiJ9ChhSZWFkV29yZFByZXNzSm9iUmVzcG9uc2USLwoDam9iGAEgASgLMiIuaW5ua2VlcGVyLmhvc3RpbmcudjEuV29yZFByZXNzSm9iEjAKDGNvcHlfbWFkZV9hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAi+gEKDFdvcmRQcmVzc0pvYhI0CgRraW5kGAEgASgOMiYuaW5ua2VlcGVyLmhvc3RpbmcudjEuV29yZFByZXNzSm9iS2luZBI2CgVzdGF0ZRgCIAEoDjInLmlubmtlZXBlci5ob3N0aW5nLnYxLldvcmRQcmVzc0pvYlN0YXRlEi4KCnN0YXJ0ZWRfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiwKCGVuZGVkX2F0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBINCgVsaW5lcxgFIAMoCRIPCgdtZXNzYWdlGAYgASgJKpMBChBXb3JkUHJlc3NKb2JLaW5kEiMKH1dPUkRfUFJFU1NfSk9CX0tJTkRfVU5TUEVDSUZJRUQQABIeChpXT1JEX1BSRVNTX0pPQl9LSU5EX1VQREFURRABEhwKGFdPUkRfUFJFU1NfSk9CX0tJTkRfVU5ETxACEhwKGFdPUkRfUFJFU1NfSk9CX0tJTkRfTU9WRRADKsMBChFXb3JkUHJlc3NKb2JTdGF0ZRIkCiBXT1JEX1BSRVNTX0pPQl9TVEFURV9VTlNQRUNJRklFRBAAEiAKHFdPUkRfUFJFU1NfSk9CX1NUQVRFX1JVTk5JTkcQARIiCh5XT1JEX1BSRVNTX0pPQl9TVEFURV9TVUNDRUVERUQQAhIfChtXT1JEX1BSRVNTX0pPQl9TVEFURV9GQUlMRUQQAxIhCh1XT1JEX1BSRVNTX0pPQl9TVEFURV9QVVRfQkFDSxAEMuYKChBXb3JkUHJlc3NTZXJ2aWNlEqQBCg1SZWFkV29yZFByZXNzEiouaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVhZFdvcmRQcmVzc1JlcXVlc3QaKy5pbm5rZWVwZXIuaG9zdGluZy52MS5SZWFkV29yZFByZXNzUmVzcG9uc2UiOpACAdLzGAxob3N0aW5nLnJlYWTq8xgjCgVzaXRlcxIaL3NpdGVzL3tzaXRlX2lkfS93b3JkcHJlc3MSiAEKEVNpZ25JblRvV29yZFByZXNzEi4uaW5ua2VlcGVyLmhvc3RpbmcudjEuU2lnbkluVG9Xb3JkUHJlc3NSZXF1ZXN0Gi8uaW5ua2VlcGVyLmhvc3RpbmcudjEuU2lnbkluVG9Xb3JkUHJlc3NSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlErABCg9VcGRhdGVXb3JkUHJlc3MSLC5pbm5rZWVwZXIuaG9zdGluZy52MS5VcGRhdGVXb3JkUHJlc3NSZXF1ZXN0Gi0uaW5ua2VlcGVyLmhvc3RpbmcudjEuVXBkYXRlV29yZFByZXNzUmVzcG9uc2UiQNLzGA5ob3N0aW5nLm1hbmFnZerzGCoKBXNpdGVzGiEvc2l0ZXMve3NpdGVfaWR9L3dvcmRwcmVzcy91cGRhdGUSjgEKE1VuZG9Xb3JkUHJlc3NVcGRhdGUSMC5pbm5rZWVwZXIuaG9zdGluZy52MS5VbmRvV29yZFByZXNzVXBkYXRlUmVxdWVzdBoxLmlubmtlZXBlci5ob3N0aW5nLnYxLlVuZG9Xb3JkUHJlc3NVcGRhdGVSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEnwKDU1vdmVXb3JkUHJlc3MSKi5pbm5rZWVwZXIuaG9zdGluZy52MS5Nb3ZlV29yZFByZXNzUmVxdWVzdBorLmlubmtlZXBlci5ob3N0aW5nLnYxLk1vdmVXb3JkUHJlc3NSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEqoBCg1Db3B5V29yZFByZXNzEiouaW5ua2VlcGVyLmhvc3RpbmcudjEuQ29weVdvcmRQcmVzc1JlcXVlc3QaKy5pbm5rZWVwZXIuaG9zdGluZy52MS5Db3B5V29yZFByZXNzUmVzcG9uc2UiQNLzGA5ob3N0aW5nLm1hbmFnZerzGCoKBXNpdGVzGiEvc2l0ZXMve3NpdGVfaWR9L3dvcmRwcmVzcy9jb3BpZXMSfwoNTGlzdEhlbGRNYWlscxIqLmlubmtlZXBlci5ob3N0aW5nLnYxLkxpc3RIZWxkTWFpbHNSZXF1ZXN0GisuaW5ua2VlcGVyLmhvc3RpbmcudjEuTGlzdEhlbGRNYWlsc1Jlc3BvbnNlIhWQAgHS8xgOaG9zdGluZy5tYW5hZ2USfAoMUmVhZEhlbGRNYWlsEikuaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVhZEhlbGRNYWlsUmVxdWVzdBoqLmlubmtlZXBlci5ob3N0aW5nLnYxLlJlYWRIZWxkTWFpbFJlc3BvbnNlIhWQAgHS8xgOaG9zdGluZy5tYW5hZ2USsQEKEFJlYWRXb3JkUHJlc3NKb2ISLS5pbm5rZWVwZXIuaG9zdGluZy52MS5SZWFkV29yZFByZXNzSm9iUmVxdWVzdBouLmlubmtlZXBlci5ob3N0aW5nLnYxLlJlYWRXb3JkUHJlc3NKb2JSZXNwb25zZSI+kAIB0vMYDGhvc3RpbmcucmVhZOrzGCcKBXNpdGVzEh4vc2l0ZXMve3NpdGVfaWR9L3dvcmRwcmVzcy9qb2JC5QEKGGNvbS5pbm5rZWVwZXIuaG9zdGluZy52MUIOV29yZHByZXNzUHJvdG9QAVpHZ2l0aHViLmNvbS95YWNpbmVvdWFsaWQvaW5ua2VlcGVyL2dlbi9nby9pbm5rZWVwZXIvaG9zdGluZy92MTtob3N0aW5ndjGiAgNJSFiqAhRJbm5rZWVwZXIuSG9zdGluZy5WMcoCFElubmtlZXBlclxIb3N0aW5nXFYx4gIgSW5ua2VlcGVyXEhvc3RpbmdcVjFcR1BCTWV0YWRhdGHqAhZJbm5rZWVwZXI6Okhvc3Rpbmc6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_innkeeper_hosting_v1_sites, file_innkeeper_options_v1_options]);
 
 /**
  * @generated from message innkeeper.hosting.v1.ReadWordPressRequest
@@ -132,6 +134,14 @@ export type WordPress = Message<"innkeeper.hosting.v1.WordPress"> & {
    * @generated from field: string move_to = 9;
    */
   moveTo: string;
+
+  /**
+   * Of a copy of another site: what is held back in it. Not set if its own code
+   * does not run, or for a site that is no copy.
+   *
+   * @generated from field: innkeeper.hosting.v1.WordPressHeld held = 10;
+   */
+  held?: WordPressHeld | undefined;
 };
 
 /**
@@ -140,6 +150,42 @@ export type WordPress = Message<"innkeeper.hosting.v1.WordPress"> & {
  */
 export const WordPressSchema: GenMessage<WordPress> = /*@__PURE__*/
   messageDesc(file_innkeeper_hosting_v1_wordpress, 2);
+
+/**
+ * WordPressHeld is what a copy does not do (ADR-0087).
+ *
+ * @generated from message innkeeper.hosting.v1.WordPressHeld
+ */
+export type WordPressHeld = Message<"innkeeper.hosting.v1.WordPressHeld"> & {
+  /**
+   * The ways to pay that are in their test mode, such as "Stripe".
+   *
+   * @generated from field: repeated string payments_in_test = 1;
+   */
+  paymentsInTest: string[];
+
+  /**
+   * Those that the copy does not offer, as Innkeeper does not know how to test
+   * them.
+   *
+   * @generated from field: repeated string payments_held = 2;
+   */
+  paymentsHeld: string[];
+
+  /**
+   * How many mails it would have sent, of those that are still kept.
+   *
+   * @generated from field: uint32 mails = 3;
+   */
+  mails: number;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.WordPressHeld.
+ * Use `create(WordPressHeldSchema)` to create a new message.
+ */
+export const WordPressHeldSchema: GenMessage<WordPressHeld> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_wordpress, 3);
 
 /**
  * WordPressExtension is a plugin or a theme.
@@ -182,7 +228,7 @@ export type WordPressExtension = Message<"innkeeper.hosting.v1.WordPressExtensio
  * Use `create(WordPressExtensionSchema)` to create a new message.
  */
 export const WordPressExtensionSchema: GenMessage<WordPressExtension> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_wordpress, 3);
+  messageDesc(file_innkeeper_hosting_v1_wordpress, 4);
 
 /**
  * @generated from message innkeeper.hosting.v1.WordPressAdministrator
@@ -204,7 +250,7 @@ export type WordPressAdministrator = Message<"innkeeper.hosting.v1.WordPressAdmi
  * Use `create(WordPressAdministratorSchema)` to create a new message.
  */
 export const WordPressAdministratorSchema: GenMessage<WordPressAdministrator> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_wordpress, 4);
+  messageDesc(file_innkeeper_hosting_v1_wordpress, 5);
 
 /**
  * @generated from message innkeeper.hosting.v1.SignInToWordPressRequest
@@ -228,7 +274,7 @@ export type SignInToWordPressRequest = Message<"innkeeper.hosting.v1.SignInToWor
  * Use `create(SignInToWordPressRequestSchema)` to create a new message.
  */
 export const SignInToWordPressRequestSchema: GenMessage<SignInToWordPressRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_wordpress, 5);
+  messageDesc(file_innkeeper_hosting_v1_wordpress, 6);
 
 /**
  * SignInToWordPressResponse holds the page to open in a new tab, with the
@@ -272,7 +318,7 @@ export type SignInToWordPressResponse = Message<"innkeeper.hosting.v1.SignInToWo
  * Use `create(SignInToWordPressResponseSchema)` to create a new message.
  */
 export const SignInToWordPressResponseSchema: GenMessage<SignInToWordPressResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_wordpress, 6);
+  messageDesc(file_innkeeper_hosting_v1_wordpress, 7);
 
 /**
  * @generated from message innkeeper.hosting.v1.UpdateWordPressRequest
@@ -311,7 +357,7 @@ export type UpdateWordPressRequest = Message<"innkeeper.hosting.v1.UpdateWordPre
  * Use `create(UpdateWordPressRequestSchema)` to create a new message.
  */
 export const UpdateWordPressRequestSchema: GenMessage<UpdateWordPressRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_wordpress, 7);
+  messageDesc(file_innkeeper_hosting_v1_wordpress, 8);
 
 /**
  * @generated from message innkeeper.hosting.v1.UpdateWordPressResponse
@@ -324,7 +370,7 @@ export type UpdateWordPressResponse = Message<"innkeeper.hosting.v1.UpdateWordPr
  * Use `create(UpdateWordPressResponseSchema)` to create a new message.
  */
 export const UpdateWordPressResponseSchema: GenMessage<UpdateWordPressResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_wordpress, 8);
+  messageDesc(file_innkeeper_hosting_v1_wordpress, 9);
 
 /**
  * @generated from message innkeeper.hosting.v1.UndoWordPressUpdateRequest
@@ -341,7 +387,7 @@ export type UndoWordPressUpdateRequest = Message<"innkeeper.hosting.v1.UndoWordP
  * Use `create(UndoWordPressUpdateRequestSchema)` to create a new message.
  */
 export const UndoWordPressUpdateRequestSchema: GenMessage<UndoWordPressUpdateRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_wordpress, 9);
+  messageDesc(file_innkeeper_hosting_v1_wordpress, 10);
 
 /**
  * @generated from message innkeeper.hosting.v1.UndoWordPressUpdateResponse
@@ -354,7 +400,7 @@ export type UndoWordPressUpdateResponse = Message<"innkeeper.hosting.v1.UndoWord
  * Use `create(UndoWordPressUpdateResponseSchema)` to create a new message.
  */
 export const UndoWordPressUpdateResponseSchema: GenMessage<UndoWordPressUpdateResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_wordpress, 10);
+  messageDesc(file_innkeeper_hosting_v1_wordpress, 11);
 
 /**
  * @generated from message innkeeper.hosting.v1.MoveWordPressRequest
@@ -379,7 +425,7 @@ export type MoveWordPressRequest = Message<"innkeeper.hosting.v1.MoveWordPressRe
  * Use `create(MoveWordPressRequestSchema)` to create a new message.
  */
 export const MoveWordPressRequestSchema: GenMessage<MoveWordPressRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_wordpress, 11);
+  messageDesc(file_innkeeper_hosting_v1_wordpress, 12);
 
 /**
  * @generated from message innkeeper.hosting.v1.MoveWordPressResponse
@@ -392,7 +438,177 @@ export type MoveWordPressResponse = Message<"innkeeper.hosting.v1.MoveWordPressR
  * Use `create(MoveWordPressResponseSchema)` to create a new message.
  */
 export const MoveWordPressResponseSchema: GenMessage<MoveWordPressResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_wordpress, 12);
+  messageDesc(file_innkeeper_hosting_v1_wordpress, 13);
+
+/**
+ * @generated from message innkeeper.hosting.v1.CopyWordPressRequest
+ */
+export type CopyWordPressRequest = Message<"innkeeper.hosting.v1.CopyWordPressRequest"> & {
+  /**
+   * @generated from field: string site_id = 1;
+   */
+  siteId: string;
+
+  /**
+   * The copy's name; empty for one after the site's, such as shop-copy.
+   *
+   * @generated from field: string name = 2;
+   */
+  name: string;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.CopyWordPressRequest.
+ * Use `create(CopyWordPressRequestSchema)` to create a new message.
+ */
+export const CopyWordPressRequestSchema: GenMessage<CopyWordPressRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_wordpress, 14);
+
+/**
+ * @generated from message innkeeper.hosting.v1.CopyWordPressResponse
+ */
+export type CopyWordPressResponse = Message<"innkeeper.hosting.v1.CopyWordPressResponse"> & {
+  /**
+   * @generated from field: innkeeper.hosting.v1.Site site = 1;
+   */
+  site?: Site | undefined;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.CopyWordPressResponse.
+ * Use `create(CopyWordPressResponseSchema)` to create a new message.
+ */
+export const CopyWordPressResponseSchema: GenMessage<CopyWordPressResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_wordpress, 15);
+
+/**
+ * @generated from message innkeeper.hosting.v1.ListHeldMailsRequest
+ */
+export type ListHeldMailsRequest = Message<"innkeeper.hosting.v1.ListHeldMailsRequest"> & {
+  /**
+   * @generated from field: string site_id = 1;
+   */
+  siteId: string;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.ListHeldMailsRequest.
+ * Use `create(ListHeldMailsRequestSchema)` to create a new message.
+ */
+export const ListHeldMailsRequestSchema: GenMessage<ListHeldMailsRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_wordpress, 16);
+
+/**
+ * @generated from message innkeeper.hosting.v1.ListHeldMailsResponse
+ */
+export type ListHeldMailsResponse = Message<"innkeeper.hosting.v1.ListHeldMailsResponse"> & {
+  /**
+   * @generated from field: repeated innkeeper.hosting.v1.HeldMail mails = 1;
+   */
+  mails: HeldMail[];
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.ListHeldMailsResponse.
+ * Use `create(ListHeldMailsResponseSchema)` to create a new message.
+ */
+export const ListHeldMailsResponseSchema: GenMessage<ListHeldMailsResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_wordpress, 17);
+
+/**
+ * @generated from message innkeeper.hosting.v1.ReadHeldMailRequest
+ */
+export type ReadHeldMailRequest = Message<"innkeeper.hosting.v1.ReadHeldMailRequest"> & {
+  /**
+   * @generated from field: string site_id = 1;
+   */
+  siteId: string;
+
+  /**
+   * @generated from field: string mail_id = 2;
+   */
+  mailId: string;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.ReadHeldMailRequest.
+ * Use `create(ReadHeldMailRequestSchema)` to create a new message.
+ */
+export const ReadHeldMailRequestSchema: GenMessage<ReadHeldMailRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_wordpress, 18);
+
+/**
+ * @generated from message innkeeper.hosting.v1.ReadHeldMailResponse
+ */
+export type ReadHeldMailResponse = Message<"innkeeper.hosting.v1.ReadHeldMailResponse"> & {
+  /**
+   * @generated from field: innkeeper.hosting.v1.HeldMail mail = 1;
+   */
+  mail?: HeldMail | undefined;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.ReadHeldMailResponse.
+ * Use `create(ReadHeldMailResponseSchema)` to create a new message.
+ */
+export const ReadHeldMailResponseSchema: GenMessage<ReadHeldMailResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_wordpress, 19);
+
+/**
+ * HeldMail is a mail that a copy would have sent. Its texts come from the copy's
+ * own code: show them as text, and trust none.
+ *
+ * @generated from message innkeeper.hosting.v1.HeldMail
+ */
+export type HeldMail = Message<"innkeeper.hosting.v1.HeldMail"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp held_at = 2;
+   */
+  heldAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: string from = 3;
+   */
+  from: string;
+
+  /**
+   * Everybody whom it would have reached.
+   *
+   * @generated from field: repeated string to = 4;
+   */
+  to: string[];
+
+  /**
+   * @generated from field: string subject = 5;
+   */
+  subject: string;
+
+  /**
+   * Only from ReadHeldMail.
+   *
+   * @generated from field: string text = 6;
+   */
+  text: string;
+
+  /**
+   * The names of the files with it.
+   *
+   * @generated from field: repeated string attachments = 7;
+   */
+  attachments: string[];
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.HeldMail.
+ * Use `create(HeldMailSchema)` to create a new message.
+ */
+export const HeldMailSchema: GenMessage<HeldMail> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_wordpress, 20);
 
 /**
  * @generated from message innkeeper.hosting.v1.ReadWordPressJobRequest
@@ -409,7 +625,7 @@ export type ReadWordPressJobRequest = Message<"innkeeper.hosting.v1.ReadWordPres
  * Use `create(ReadWordPressJobRequestSchema)` to create a new message.
  */
 export const ReadWordPressJobRequestSchema: GenMessage<ReadWordPressJobRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_wordpress, 13);
+  messageDesc(file_innkeeper_hosting_v1_wordpress, 21);
 
 /**
  * @generated from message innkeeper.hosting.v1.ReadWordPressJobResponse
@@ -436,7 +652,7 @@ export type ReadWordPressJobResponse = Message<"innkeeper.hosting.v1.ReadWordPre
  * Use `create(ReadWordPressJobResponseSchema)` to create a new message.
  */
 export const ReadWordPressJobResponseSchema: GenMessage<ReadWordPressJobResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_wordpress, 14);
+  messageDesc(file_innkeeper_hosting_v1_wordpress, 22);
 
 /**
  * WordPressJob is a change to a site's WordPress and how it does.
@@ -486,7 +702,7 @@ export type WordPressJob = Message<"innkeeper.hosting.v1.WordPressJob"> & {
  * Use `create(WordPressJobSchema)` to create a new message.
  */
 export const WordPressJobSchema: GenMessage<WordPressJob> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_wordpress, 15);
+  messageDesc(file_innkeeper_hosting_v1_wordpress, 23);
 
 /**
  * @generated from enum innkeeper.hosting.v1.WordPressJobKind
@@ -623,6 +839,40 @@ export const WordPressService: GenService<{
     methodKind: "unary";
     input: typeof MoveWordPressRequestSchema;
     output: typeof MoveWordPressResponseSchema;
+  },
+  /**
+   * CopyWordPress makes a copy of a site's WordPress, with its files and its
+   * database, in a new site beside it, to try things on (ADR-0087). The copy is
+   * closed to visitors, sends no mail, runs no jobs and charges nobody. The
+   * answer comes before it is there: Site.installation says how far it is.
+   *
+   * @generated from rpc innkeeper.hosting.v1.WordPressService.CopyWordPress
+   */
+  copyWordPress: {
+    methodKind: "unary";
+    input: typeof CopyWordPressRequestSchema;
+    output: typeof CopyWordPressResponseSchema;
+  },
+  /**
+   * ListHeldMails returns what a copy would have sent, the newest first and
+   * without the texts. The last 200 are kept.
+   *
+   * @generated from rpc innkeeper.hosting.v1.WordPressService.ListHeldMails
+   */
+  listHeldMails: {
+    methodKind: "unary";
+    input: typeof ListHeldMailsRequestSchema;
+    output: typeof ListHeldMailsResponseSchema;
+  },
+  /**
+   * ReadHeldMail returns one of them, with its text.
+   *
+   * @generated from rpc innkeeper.hosting.v1.WordPressService.ReadHeldMail
+   */
+  readHeldMail: {
+    methodKind: "unary";
+    input: typeof ReadHeldMailRequestSchema;
+    output: typeof ReadHeldMailResponseSchema;
   },
   /**
    * ReadWordPressJob returns the last change of a WordPress, such as an update,

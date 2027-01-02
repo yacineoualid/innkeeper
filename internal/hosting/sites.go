@@ -179,6 +179,7 @@ func siteMessage(r db.ListSitesRow, domains []db.SiteDomain, ipv4, ipv6 string) 
 		CacheSeconds: uint32(r.CacheSeconds), //nolint:gosec // 0 to 3600, checked by the database
 		CreatedAt:    timestamppb.New(r.CreatedAt),
 		PhpVersion:   r.PhpVersion,
+		Copy:         siteCopyMessage(r),
 		PhpSettings: &hostingv1.PhpSettings{
 			MemoryLimitMib:      uint32(r.PhpMemoryLimitMib),      //nolint:gosec // 32 to 4096, checked by the database
 			UploadMaxMib:        uint32(r.PhpUploadMaxMib),        //nolint:gosec // 1 to 2048
@@ -204,6 +205,21 @@ func siteMessage(r db.ListSitesRow, domains []db.SiteDomain, ipv4, ipv6 string) 
 		if ipv6 != "" {
 			m.DnsRecords = append(m.DnsRecords, &hostingv1.DnsRecord{Name: d.Name, Type: "AAAA", Value: ipv6})
 		}
+	}
+	return m
+}
+
+// siteCopyMessage says of what a site is a copy; nil if it is none.
+func siteCopyMessage(r db.ListSitesRow) *hostingv1.SiteCopy {
+	if r.CopyOf == nil || r.CopyOfName == nil {
+		return nil
+	}
+	m := &hostingv1.SiteCopy{OfSiteName: *r.CopyOfName}
+	if !r.CopyOfGone {
+		m.OfSiteId = r.CopyOf.String()
+	}
+	if r.CopiedAt != nil {
+		m.MadeAt = timestamppb.New(*r.CopiedAt)
 	}
 	return m
 }
@@ -306,6 +322,9 @@ type newSite struct {
 	locked bool
 	// catalog is the app of the catalogue that it is for, for the audit log.
 	catalog string
+	// copyOf is the site that it is a copy of, and copyAddress that one's host now.
+	copyOf      *db.Site
+	copyAddress string
 	// by is who makes it, and ip from where; nil if an order does.
 	by  *uuid.UUID
 	ip  *netip.Addr
@@ -352,6 +371,12 @@ func (h siteHandler) insert(ctx context.Context, tx pgx.Tx, q *db.Queries, a db.
 	}
 	if n.catalog != "" {
 		details["catalog"] = n.catalog
+	}
+	if n.copyOf != nil {
+		if err := q.MakeSiteCopy(ctx, db.MakeSiteCopyParams{ID: created.ID, Of: n.copyOf.ID, Address: n.copyAddress}); err != nil {
+			return created, err
+		}
+		details["copy_of"] = n.copyOf.Name
 	}
 	if _, err := audit.Append(ctx, q, n.now, audit.Event{
 		Action: audit.ActionSiteCreated, ActorUserID: n.by, ActorIP: n.ip,
@@ -568,6 +593,11 @@ func (h siteHandler) remove(ctx context.Context, tx pgx.Tx, q *db.Queries, id, b
 	if err := h.s.endInstallation(ctx, tx, q, id, by, ip, now); err != nil {
 		return err
 	}
+	if st.CopyOf != nil {
+		if err := h.s.removeCopy(ctx, tx, q, id, by, ip, now); err != nil {
+			return err
+		}
+	}
 	if _, err := audit.Append(ctx, q, now, audit.Event{
 		Action: audit.ActionSiteRemoved, ActorUserID: &by, ActorIP: &ip,
 		TargetType: "site", TargetID: id.String(), Details: map[string]string{"name": st.Name},
@@ -686,6 +716,9 @@ func (h siteHandler) UpdateSite(ctx context.Context, req *hostingv1.UpdateSiteRe
 				return connect.NewError(connect.CodeInvalidArgument, "folder: "+err.Error())
 			}
 			if folder != st.Folder {
+				if st.CopyOf != nil {
+					return connect.NewError(connect.CodeFailedPrecondition, "a copy stays in its own folder, where the server holds back its mail and jobs")
+				}
 				if err := h.mayMove(ctx, q, id); err != nil {
 					return err
 				}
@@ -930,6 +963,12 @@ func (s *Service) syncSite(ctx context.Context, e jobs.Event) error {
 			}
 			if spec.Rules, err = rulesSpec(st.Rules); err != nil {
 				return err
+			}
+			if st.CopyOf != nil && st.CopyOfName != nil {
+				spec.Copy = &agentv1.SiteCopySpec{OfSite: *st.CopyOfName, Address: st.CopyAddress}
+				if st.CopiedAt != nil {
+					spec.Copy.MadeAt = timestamppb.New(*st.CopiedAt)
+				}
 			}
 			if st.Kind != site.KindStatic {
 				spec.PageCacheSeconds = uint32(st.CacheSeconds) //nolint:gosec // 0 to 3600

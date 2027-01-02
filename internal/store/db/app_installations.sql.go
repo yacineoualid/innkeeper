@@ -12,6 +12,40 @@ import (
 	"github.com/google/uuid"
 )
 
+const appInstallationOfSite = `-- name: AppInstallationOfSite :one
+SELECT id, account_id, site_id, database_id, database_user_id, catalog_app, title, language, admin_user, admin_email, password_sealed, generation, created_by, created_at, updated_at, finished_at, removed_at, deleted_at, queue_worker, scheduler, shop FROM app_installations WHERE site_id = $1
+`
+
+// What was installed into a site, whatever became of it.
+func (q *Queries) AppInstallationOfSite(ctx context.Context, siteID uuid.UUID) (AppInstallation, error) {
+	row := q.db.QueryRow(ctx, appInstallationOfSite, siteID)
+	var i AppInstallation
+	err := row.Scan(
+		&i.ID,
+		&i.AccountID,
+		&i.SiteID,
+		&i.DatabaseID,
+		&i.DatabaseUserID,
+		&i.CatalogApp,
+		&i.Title,
+		&i.Language,
+		&i.AdminUser,
+		&i.AdminEmail,
+		&i.PasswordSealed,
+		&i.Generation,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.FinishedAt,
+		&i.RemovedAt,
+		&i.DeletedAt,
+		&i.QueueWorker,
+		&i.Scheduler,
+		&i.Shop,
+	)
+	return i, err
+}
+
 const appInstallationOnServer = `-- name: AppInstallationOnServer :one
 SELECT EXISTS (
     SELECT 1 FROM app_installations i JOIN sites s ON s.id = i.site_id
@@ -105,12 +139,13 @@ func (q *Queries) ForgetLaravelProcesses(ctx context.Context, id uuid.UUID) erro
 
 const getAppInstallation = `-- name: GetAppInstallation :one
 SELECT i.id, i.account_id, i.site_id, i.database_id, i.database_user_id, i.catalog_app, i.title, i.language, i.admin_user, i.admin_email, i.password_sealed, i.generation, i.created_by, i.created_at, i.updated_at, i.finished_at, i.removed_at, i.deleted_at, i.queue_worker, i.scheduler, i.shop, a.name AS account_name, a.uid, a.node_id, s.name AS site_name, s.php_version,
-    d.name AS database_name, u.name AS database_user_name
+    d.name AS database_name, u.name AS database_user_name, o.name AS copy_of_name
 FROM app_installations i
 JOIN hosting_accounts a ON a.id = i.account_id
 JOIN sites s ON s.id = i.site_id
 JOIN databases d ON d.id = i.database_id
 JOIN database_users u ON u.id = i.database_user_id
+LEFT JOIN sites o ON o.id = s.copy_of
 WHERE i.id = $1
 `
 
@@ -143,6 +178,7 @@ type GetAppInstallationRow struct {
 	PhpVersion       string
 	DatabaseName     string
 	DatabaseUserName string
+	CopyOfName       *string
 }
 
 // An installation, whatever became of it, with what its server needs.
@@ -178,6 +214,7 @@ func (q *Queries) GetAppInstallation(ctx context.Context, id uuid.UUID) (GetAppI
 		&i.PhpVersion,
 		&i.DatabaseName,
 		&i.DatabaseUserName,
+		&i.CopyOfName,
 	)
 	return i, err
 }

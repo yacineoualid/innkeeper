@@ -118,6 +118,9 @@ func wordPressAnswer(got *agentv1.ReadWordPressResponse, hosts siteHosts) *hosti
 		Version: got.GetVersion(), NewVersion: got.GetNewVersion(), Home: got.GetHome(), Translations: got.GetTranslations(), Error: got.GetError(),
 		Plugins: wordPressExtensions(got.GetPlugins()), Themes: wordPressExtensions(got.GetThemes()), MoveTo: moveTo(got.GetHome(), hosts),
 	}
+	if b := got.GetHeld(); b != nil {
+		w.Held = &hostingv1.WordPressHeld{PaymentsInTest: b.GetPaymentsInTest(), PaymentsHeld: b.GetPaymentsHeld(), Mails: b.GetMails()}
+	}
 	for _, a := range got.GetAdministrators() {
 		w.Administrators = append(w.Administrators, &hostingv1.WordPressAdministrator{Login: a.GetLogin(), DisplayName: a.GetDisplayName()})
 	}

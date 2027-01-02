@@ -41,6 +41,15 @@ const (
 	// WordPressServiceMoveWordPressProcedure is the procedure name of the WordPressService's
 	// MoveWordPress RPC.
 	WordPressServiceMoveWordPressProcedure = "/innkeeper.hosting.v1.WordPressService/MoveWordPress"
+	// WordPressServiceCopyWordPressProcedure is the procedure name of the WordPressService's
+	// CopyWordPress RPC.
+	WordPressServiceCopyWordPressProcedure = "/innkeeper.hosting.v1.WordPressService/CopyWordPress"
+	// WordPressServiceListHeldMailsProcedure is the procedure name of the WordPressService's
+	// ListHeldMails RPC.
+	WordPressServiceListHeldMailsProcedure = "/innkeeper.hosting.v1.WordPressService/ListHeldMails"
+	// WordPressServiceReadHeldMailProcedure is the procedure name of the WordPressService's
+	// ReadHeldMail RPC.
+	WordPressServiceReadHeldMailProcedure = "/innkeeper.hosting.v1.WordPressService/ReadHeldMail"
 	// WordPressServiceReadWordPressJobProcedure is the procedure name of the WordPressService's
 	// ReadWordPressJob RPC.
 	WordPressServiceReadWordPressJobProcedure = "/innkeeper.hosting.v1.WordPressService/ReadWordPressJob"
@@ -83,6 +92,29 @@ var (
 			Procedure:  WordPressServiceMoveWordPressProcedure,
 		}
 	})
+	wordPressServiceCopyWordPressSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_hosting_v1_wordpress_proto.Services().ByName("WordPressService").Methods().ByName("CopyWordPress"),
+			Procedure:  WordPressServiceCopyWordPressProcedure,
+		}
+	})
+	wordPressServiceListHeldMailsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_hosting_v1_wordpress_proto.Services().ByName("WordPressService").Methods().ByName("ListHeldMails"),
+			Procedure:        WordPressServiceListHeldMailsProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
+	wordPressServiceReadHeldMailSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_hosting_v1_wordpress_proto.Services().ByName("WordPressService").Methods().ByName("ReadHeldMail"),
+			Procedure:        WordPressServiceReadHeldMailProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
 	wordPressServiceReadWordPressJobSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType:       connect.StreamTypeUnary,
@@ -112,6 +144,16 @@ type WordPressServiceClient interface {
 	// primary domain or else its preview, and changes the links in its
 	// content. A copy is made as for an update.
 	MoveWordPress(context.Context, *v1.MoveWordPressRequest) (*v1.MoveWordPressResponse, error)
+	// CopyWordPress makes a copy of a site's WordPress, with its files and its
+	// database, in a new site beside it, to try things on (ADR-0087). The copy is
+	// closed to visitors, sends no mail, runs no jobs and charges nobody. The
+	// answer comes before it is there: Site.installation says how far it is.
+	CopyWordPress(context.Context, *v1.CopyWordPressRequest) (*v1.CopyWordPressResponse, error)
+	// ListHeldMails returns what a copy would have sent, the newest first and
+	// without the texts. The last 200 are kept.
+	ListHeldMails(context.Context, *v1.ListHeldMailsRequest) (*v1.ListHeldMailsResponse, error)
+	// ReadHeldMail returns one of them, with its text.
+	ReadHeldMail(context.Context, *v1.ReadHeldMailRequest) (*v1.ReadHeldMailResponse, error)
 	// ReadWordPressJob returns the last change of a WordPress, such as an update,
 	// and whether there is a copy to put back.
 	ReadWordPressJob(context.Context, *v1.ReadWordPressJobRequest) (*v1.ReadWordPressJobResponse, error)
@@ -143,6 +185,16 @@ type WordPressServiceHandler interface {
 	// primary domain or else its preview, and changes the links in its
 	// content. A copy is made as for an update.
 	MoveWordPress(context.Context, *v1.MoveWordPressRequest) (*v1.MoveWordPressResponse, error)
+	// CopyWordPress makes a copy of a site's WordPress, with its files and its
+	// database, in a new site beside it, to try things on (ADR-0087). The copy is
+	// closed to visitors, sends no mail, runs no jobs and charges nobody. The
+	// answer comes before it is there: Site.installation says how far it is.
+	CopyWordPress(context.Context, *v1.CopyWordPressRequest) (*v1.CopyWordPressResponse, error)
+	// ListHeldMails returns what a copy would have sent, the newest first and
+	// without the texts. The last 200 are kept.
+	ListHeldMails(context.Context, *v1.ListHeldMailsRequest) (*v1.ListHeldMailsResponse, error)
+	// ReadHeldMail returns one of them, with its text.
+	ReadHeldMail(context.Context, *v1.ReadHeldMailRequest) (*v1.ReadHeldMailResponse, error)
 	// ReadWordPressJob returns the last change of a WordPress, such as an update,
 	// and whether there is a copy to put back.
 	ReadWordPressJob(context.Context, *v1.ReadWordPressJobRequest) (*v1.ReadWordPressJobResponse, error)
@@ -158,6 +210,9 @@ func RegisterWordPressServiceHandler(server *connect.Server, svc WordPressServic
 		connect.Method{Spec: wordPressServiceUpdateWordPressSpec(), Handler: adapter.updateWordPress},
 		connect.Method{Spec: wordPressServiceUndoWordPressUpdateSpec(), Handler: adapter.undoWordPressUpdate},
 		connect.Method{Spec: wordPressServiceMoveWordPressSpec(), Handler: adapter.moveWordPress},
+		connect.Method{Spec: wordPressServiceCopyWordPressSpec(), Handler: adapter.copyWordPress},
+		connect.Method{Spec: wordPressServiceListHeldMailsSpec(), Handler: adapter.listHeldMails},
+		connect.Method{Spec: wordPressServiceReadHeldMailSpec(), Handler: adapter.readHeldMail},
 		connect.Method{Spec: wordPressServiceReadWordPressJobSpec(), Handler: adapter.readWordPressJob},
 	)
 }
@@ -183,6 +238,18 @@ func (UnimplementedWordPressServiceHandler) UndoWordPressUpdate(context.Context,
 
 func (UnimplementedWordPressServiceHandler) MoveWordPress(context.Context, *v1.MoveWordPressRequest) (*v1.MoveWordPressResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.WordPressService.MoveWordPress is not implemented")
+}
+
+func (UnimplementedWordPressServiceHandler) CopyWordPress(context.Context, *v1.CopyWordPressRequest) (*v1.CopyWordPressResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.WordPressService.CopyWordPress is not implemented")
+}
+
+func (UnimplementedWordPressServiceHandler) ListHeldMails(context.Context, *v1.ListHeldMailsRequest) (*v1.ListHeldMailsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.WordPressService.ListHeldMails is not implemented")
+}
+
+func (UnimplementedWordPressServiceHandler) ReadHeldMail(context.Context, *v1.ReadHeldMailRequest) (*v1.ReadHeldMailResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.WordPressService.ReadHeldMail is not implemented")
 }
 
 func (UnimplementedWordPressServiceHandler) ReadWordPressJob(context.Context, *v1.ReadWordPressJobRequest) (*v1.ReadWordPressJobResponse, error) {
@@ -228,6 +295,30 @@ func (c *wordPressServiceClient) UndoWordPressUpdate(ctx context.Context, req *v
 func (c *wordPressServiceClient) MoveWordPress(ctx context.Context, req *v1.MoveWordPressRequest) (*v1.MoveWordPressResponse, error) {
 	var res v1.MoveWordPressResponse
 	if err := c.client.CallUnary(ctx, wordPressServiceMoveWordPressSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *wordPressServiceClient) CopyWordPress(ctx context.Context, req *v1.CopyWordPressRequest) (*v1.CopyWordPressResponse, error) {
+	var res v1.CopyWordPressResponse
+	if err := c.client.CallUnary(ctx, wordPressServiceCopyWordPressSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *wordPressServiceClient) ListHeldMails(ctx context.Context, req *v1.ListHeldMailsRequest) (*v1.ListHeldMailsResponse, error) {
+	var res v1.ListHeldMailsResponse
+	if err := c.client.CallUnary(ctx, wordPressServiceListHeldMailsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *wordPressServiceClient) ReadHeldMail(ctx context.Context, req *v1.ReadHeldMailRequest) (*v1.ReadHeldMailResponse, error) {
+	var res v1.ReadHeldMailResponse
+	if err := c.client.CallUnary(ctx, wordPressServiceReadHeldMailSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -297,6 +388,42 @@ func (h wordPressServiceHandler) moveWordPress(ctx context.Context, _ connect.Sp
 		return err
 	}
 	res, err := h.svc.MoveWordPress(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h wordPressServiceHandler) copyWordPress(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.CopyWordPressRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CopyWordPress(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h wordPressServiceHandler) listHeldMails(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListHeldMailsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListHeldMails(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h wordPressServiceHandler) readHeldMail(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ReadHeldMailRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ReadHeldMail(ctx, &req)
 	if err != nil {
 		return err
 	}

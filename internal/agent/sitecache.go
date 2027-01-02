@@ -8,7 +8,9 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path"
 	"path/filepath"
+	"strings"
 
 	"golang.org/x/sys/unix"
 
@@ -76,37 +78,53 @@ func (s *sites) emptyCache(ctx context.Context, r *agentv1.EmptyPageCacheRequest
 	return &agentv1.AgentResponse{Result: &agentv1.AgentResponse_EmptyPageCache{EmptyPageCache: &agentv1.EmptyPageCacheResponse{}}}
 }
 
-// pluginName is the must-use plugin that has the edge forget a WordPress site's
-// pages when something changes (webstack.PageCachePlugin).
-const pluginName = "innkeeper-page-cache.php"
+// muPlugin is a must-use plugin that the agent keeps in some WordPresses.
+type muPlugin struct {
+	name, body string
+	// wanted says whether a PHP site needs it.
+	wanted func(spec *agentv1.SiteSpec) bool
+}
 
-// ensurePlugins looks at the sites with a page cache: WordPress may have come to
-// one of them, or the plugin may be gone after an update was undone.
+// pagePlugin has the edge forget a WordPress site's pages when something changes.
+var pagePlugin = muPlugin{"innkeeper-page-cache.php", webstack.PageCachePlugin, func(spec *agentv1.SiteSpec) bool { return spec.GetPageCacheSeconds() > 0 }}
+
+// copyPlugin keeps a copy of a site from sending mail, and more (ADR-0087).
+var copyPlugin = muPlugin{"innkeeper-copy.php", webstack.CopyPlugin, func(spec *agentv1.SiteSpec) bool { return spec.GetCopy() != nil }}
+
+// ensurePlugins looks at the sites with a page cache, and at copies: WordPress may
+// have come to one of them, or a plugin may be gone after an update was undone.
 func (s *sites) ensurePlugins() {
 	if s.objects == nil {
 		return
 	}
 	held := restingAccounts(s.objects)
 	for _, o := range s.objects(site.Kind) {
-		if spec, bad := siteOf(o); bad == nil && !o.GetDeleted() && spec.GetPageCacheSeconds() > 0 && !held[spec.GetAccount()] {
-			s.ensurePlugin(spec)
+		spec, bad := siteOf(o)
+		if bad != nil || o.GetDeleted() || held[spec.GetAccount()] || !pagePlugin.wanted(spec) && !copyPlugin.wanted(spec) {
+			continue
 		}
+		if err := s.ensureCopyMark(spec); err != nil && s.log != nil {
+			s.log.Warn("the mark of a copy", "account", spec.GetAccount(), "site", spec.GetName(), "error", err)
+		}
+		s.ensurePlugin(spec)
 	}
 }
 
-// ensurePlugin puts the plugin into a PHP site's WordPress while its pages are
-// kept, and takes it away when they no longer are. Without it, the pages go when
-// their time is over, so a mistake is only logged.
+// ensurePlugin puts our plugins into a PHP site's WordPress while it needs them,
+// and takes them away when it no longer does. Without that for the page cache, the
+// pages go when their time is over, and a copy got its own when it was made. So a
+// mistake is only logged.
 func (s *sites) ensurePlugin(spec *agentv1.SiteSpec) {
-	err := s.setPlugin(spec, spec.GetKind() == site.KindPHP && spec.GetPageCacheSeconds() > 0)
-	if err != nil && s.log != nil {
-		s.log.Warn("the page cache's plugin for WordPress", "account", spec.GetAccount(), "site", spec.GetName(), "error", err)
+	for _, p := range []muPlugin{pagePlugin, copyPlugin} {
+		if err := s.setPlugin(spec, p, spec.GetKind() == site.KindPHP && p.wanted(spec)); err != nil && s.log != nil {
+			s.log.Warn("a plugin of ours for WordPress", "plugin", p.name, "account", spec.GetAccount(), "site", spec.GetName(), "error", err)
+		}
 	}
 }
 
 // setPlugin works in folders of the account's, as root. So it opens one after the
 // other, and follows no link.
-func (s *sites) setPlugin(spec *agentv1.SiteSpec, wanted bool) error {
+func (s *sites) setPlugin(spec *agentv1.SiteSpec, p muPlugin, wanted bool) error {
 	open := func(at int, name string) (int, error) {
 		return unix.Openat(at, name, unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC|unix.O_RDONLY, 0)
 	}
@@ -144,53 +162,57 @@ func (s *sites) setPlugin(spec *agentv1.SiteSpec, wanted bool) error {
 		return fmt.Errorf("open %s: %w", folder, err)
 	}
 	defer func() { _ = unix.Close(plugins) }()
-	ours, err := s.isPlugin(plugins)
+	ours, err := isFile(plugins, p.name, p.body)
 	switch {
 	case err != nil:
 		return err
 	case ours == wanted:
 		return nil
 	case !wanted:
-		return unix.Unlinkat(plugins, pluginName, 0)
+		err := unix.Unlinkat(plugins, p.name, 0)
+		if errors.Is(err, unix.ENOENT) {
+			return nil // it was never there
+		}
+		return err
 	}
-	return s.writePlugin(plugins, int(spec.GetUid()))
+	return s.writeFile(plugins, p.name, p.body, int(spec.GetUid()))
 }
 
-// isPlugin reports whether the plugin is there as it should be.
-func (s *sites) isPlugin(dir int) (bool, error) {
-	fd, err := unix.Openat(dir, pluginName, unix.O_RDONLY|unix.O_NOFOLLOW|unix.O_NONBLOCK|unix.O_CLOEXEC, 0)
+// isFile reports whether the file name in the open folder dir has that body.
+func isFile(dir int, name, body string) (bool, error) {
+	fd, err := unix.Openat(dir, name, unix.O_RDONLY|unix.O_NOFOLLOW|unix.O_NONBLOCK|unix.O_CLOEXEC, 0)
 	if errors.Is(err, unix.ENOENT) || errors.Is(err, unix.ELOOP) {
 		return false, nil
 	}
 	if err != nil {
-		return false, fmt.Errorf("open %s: %w", pluginName, err)
+		return false, fmt.Errorf("open %s: %w", name, err)
 	}
-	f := os.NewFile(uintptr(fd), pluginName)
+	f := os.NewFile(uintptr(fd), name)
 	defer func() { _ = f.Close() }()
 	if fi, err := f.Stat(); err != nil || !fi.Mode().IsRegular() {
 		return false, err
 	}
-	b, err := io.ReadAll(io.LimitReader(f, int64(len(webstack.PageCachePlugin))+1))
-	return string(b) == webstack.PageCachePlugin, err
+	b, err := io.ReadAll(io.LimitReader(f, int64(len(body))+1))
+	return string(b) == body, err
 }
 
-// writePlugin writes the plugin beside its place, then takes that.
-func (s *sites) writePlugin(dir, uid int) error {
-	const beside = ".innkeeper-page-cache.new"
+// writeFile writes a file of an account beside its place, then takes that.
+func (s *sites) writeFile(dir int, name, body string, uid int) error {
+	beside := "." + strings.TrimSuffix(name, path.Ext(name)) + ".new"
 	_ = unix.Unlinkat(dir, beside, 0) // of an agent that was cut short
 	fd, err := unix.Openat(dir, beside, unix.O_WRONLY|unix.O_CREAT|unix.O_EXCL|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0o600)
 	if err != nil {
-		return fmt.Errorf("write %s: %w", pluginName, err)
+		return fmt.Errorf("write %s: %w", name, err)
 	}
 	f := os.NewFile(uintptr(fd), beside)
-	_, err = f.WriteString(webstack.PageCachePlugin)
+	_, err = f.WriteString(body)
 	err = errors.Join(err, s.fchown(fd, uid, uid), f.Chmod(0o644), f.Close())
 	if err == nil {
-		err = unix.Renameat(dir, beside, dir, pluginName)
+		err = unix.Renameat(dir, beside, dir, name)
 	}
 	if err != nil {
 		_ = unix.Unlinkat(dir, beside, 0)
-		return fmt.Errorf("write %s: %w", pluginName, err)
+		return fmt.Errorf("write %s: %w", name, err)
 	}
 	return nil
 }

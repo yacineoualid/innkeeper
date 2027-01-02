@@ -757,6 +757,7 @@ message AgentRequest {
     StartUnpackRequest start_unpack = 85;
     ReadUnpackRequest read_unpack = 86;
     FindDatabaseUsesRequest find_database_uses = 87;
+    ReadHeldMailRequest read_held_mail = 88;
   }
 }
 
@@ -842,6 +843,7 @@ message AgentResponse {
     StartUnpackResponse start_unpack = 85;
     ReadUnpackResponse read_unpack = 86;
     FindDatabaseUsesResponse find_database_uses = 87;
+    ReadHeldMailResponse read_held_mail = 88;
   }
 }
 
@@ -1170,6 +1172,48 @@ message ReadWordPressResponse {
   // Why the site's own code does not run, in its words; what is set besides
   // was read without it.
   string error = 11;
+  // Of a copy of another site (ADR-0087): what is held back in it.
+  WordPressHeld held = 12;
+}
+
+// WordPressHeld is what a copy of a WordPress site does not do.
+message WordPressHeld {
+  // The ways to pay that are in their test mode, such as "Stripe".
+  repeated string payments_in_test = 1;
+  // Those that the copy does not offer, as we do not know how to test them.
+  repeated string payments_held = 2;
+  // How many mails it would have sent, of those that are still kept.
+  uint32 mails = 3;
+}
+
+// ReadHeldMailRequest asks for what a copy of a WordPress site would have sent
+// (ADR-0087, decision 6).
+message ReadHeldMailRequest {
+  string account = 1;
+  // The copy's name.
+  string site = 2;
+  // One mail, with its text; empty for all of them without.
+  string id = 3;
+}
+
+message ReadHeldMailResponse {
+  // The newest first.
+  repeated HeldMail mails = 1;
+}
+
+// HeldMail is a mail that was kept and not sent. The site's own code wrote it, so
+// it may be anything.
+message HeldMail {
+  string id = 1;
+  google.protobuf.Timestamp held_at = 2;
+  string from = 3;
+  // Everybody whom it would have reached.
+  repeated string to = 4;
+  string subject = 5;
+  // What one reads in it, if one mail was asked for.
+  string text = 6;
+  // The names of the files with it.
+  repeated string attachments = 7;
 }
 
 // WordPressExtension is a plugin or a theme.
@@ -1947,6 +1991,18 @@ message SiteSpec {
   // The addresses of the old server that leads visitors on to this one (ADR-0064). The edge
   // takes a visitor's own address from what that server says.
   repeated string led_from = 15;
+  // The site is a copy of another one (ADR-0087): it sends no mail, runs no jobs
+  // and charges nobody.
+  SiteCopySpec copy = 16;
+}
+
+// SiteCopySpec is what a copy of a site says that it is.
+message SiteCopySpec {
+  // The name of the site that it is a copy of, and the address that one had.
+  string of_site = 1;
+  string address = 2;
+  // When it was made; not set while it is being made.
+  google.protobuf.Timestamp made_at = 3;
 }
 
 // SiteRulesSpec are a site's rules, as innkeeper.hosting.v1.SiteRules has them.
@@ -2145,6 +2201,7 @@ message AppInstallationSpec {
   oneof app {
     WordPressInstallation wordpress = 10;
     LaravelInstallation laravel = 11;
+    WordPressCopy wordpress_copy = 12;
   }
 }
 
@@ -2158,6 +2215,13 @@ message WordPressInstallation {
   string admin_email = 4;
   // Also install WooCommerce, and activate it.
   bool shop = 5;
+}
+
+// WordPressCopy has a site get a copy of another one's WordPress, files and
+// database (ADR-0087).
+message WordPressCopy {
+  // The name of the site that is copied, one of the same account.
+  string of_site = 1;
 }
 
 // LaravelInstallation is what Laravel is set up with. Its folder public is

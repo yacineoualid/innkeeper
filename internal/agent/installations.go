@@ -75,11 +75,14 @@ type installations struct {
 	seen map[string]string
 
 	prepared preparation
+	// left is how many bytes more a project may use, by its user's ID; false if it
+	// has no limit. Nil in some tests.
+	left func(uid uint32) (uint64, bool)
 }
 
 func newInstallations(procs *processes, web *sites, dbs *databases) *installations {
 	i := &installations{procs: procs, sites: web, wordpress: newWordPress(procs), mariadb: dbs.engines[database.MariaDB].Ensure}
-	web.removed = i.wordpress.forget
+	web.removed, i.wordpress.copying = i.wordpress.forget, i.copying
 	if m, ok := procs.runtimes.(*runtimes.Manager); ok {
 		i.tool = m.EnsureTool
 	}
@@ -131,6 +134,12 @@ func installationOf(obj *agentv1.DesiredObject) (*agentv1.AppInstallationSpec, *
 		return bad(fmt.Sprintf("the address %q is not one of a site", spec.GetUrl()))
 	}
 	if spec.GetLaravel() != nil {
+		return spec, nil
+	}
+	if spec.GetWordpressCopy() != nil {
+		if why := checkCopy(spec); why != "" {
+			return bad(why)
+		}
 		return spec, nil
 	}
 	w := spec.GetWordpress()
@@ -201,7 +210,11 @@ func (i *installations) Apply(ctx context.Context, obj *agentv1.DesiredObject) R
 	} else if u == nil || u.UID != spec.GetUid() {
 		return failed("AccountNotReady", "the account's Linux user is not on this server yet")
 	}
-	fileChanged, err := p.writeServiceFile(installFile(id), installService(obj.GetGeneration(), spec))
+	service := installService(obj.GetGeneration(), spec)
+	if spec.GetWordpressCopy() != nil {
+		service = i.copyService(obj.GetGeneration(), spec)
+	}
+	fileChanged, err := p.writeServiceFile(installFile(id), service)
 	if err != nil {
 		return failed("SystemError", err.Error())
 	}
@@ -216,7 +229,7 @@ func (i *installations) Apply(ctx context.Context, obj *agentv1.DesiredObject) R
 	}
 	if st.Active == "failed" {
 		if !fileChanged && !unitChanged {
-			return failed("InstallationFailed", installProblem(st)+p.output(ctx, unit))
+			return failed("InstallationFailed", installProblem(spec, st)+p.output(ctx, unit))
 		}
 		// Asked for again. What follows may fail too, and then this failure
 		// must not come back.
@@ -226,16 +239,29 @@ func (i *installations) Apply(ctx context.Context, obj *agentv1.DesiredObject) R
 }
 
 // installProblem says how an installation ended that did not succeed.
-func installProblem(st unitState) string {
+func installProblem(spec *agentv1.AppInstallationSpec, st unitState) string {
 	if st.Result == "timeout" {
-		return fmt.Sprintf("it took longer than %d minutes", int(installLimit.Minutes()))
+		return fmt.Sprintf("it took longer than %d minutes", int(limitOf(spec).Minutes()))
 	}
 	return "it stopped (" + st.Result + ")"
+}
+
+// limitOf is how long an installation may take.
+func limitOf(spec *agentv1.AppInstallationSpec) time.Duration {
+	if spec.GetWordpressCopy() != nil {
+		return copyLimit
+	}
+	return installLimit
 }
 
 // start begins an installation, once what it needs is there.
 func (i *installations) start(ctx context.Context, spec *agentv1.AppInstallationSpec, unit string) Result {
 	p := i.procs
+	if spec.GetWordpressCopy() != nil {
+		if no := i.mayCopy(spec); no != nil {
+			return *no
+		}
+	}
 	if err := p.runtimes.Ensure(ctx, installRuntime(spec)); err != nil {
 		return failed("RuntimeNotInstalled", fmt.Sprintf("PHP %s could not be installed: %s; the agent tries again in a few minutes",
 			spec.GetPhpVersion(), oneLine(err)))
@@ -265,6 +291,11 @@ func (i *installations) start(ctx context.Context, spec *agentv1.AppInstallation
 	}
 	if err := i.ensureFolder(dir, spec); err != nil {
 		return failed("DocumentRoot", err.Error())
+	}
+	if spec.GetWordpressCopy() != nil {
+		if no := i.markCopy(spec); no != nil {
+			return *no
+		}
 	}
 	// Without --no-block, systemctl waits for the end.
 	if err := p.units.Systemctl(ctx, "start", "--no-block", unit); err != nil {
@@ -332,7 +363,7 @@ func installUnitFile(id string, spec *agentv1.AppInstallationSpec, selinux bool)
 	fmt.Fprintf(&b, "Description=Innkeeper: installing an app in the site %s of %s\n", spec.GetSite(), spec.GetAccount())
 	b.WriteString("After=network.target\nStartLimitIntervalSec=0\n\n[Service]\nType=oneshot\nRemainAfterExit=yes\n")
 	b.WriteString(serviceOptions(as, installFile(id)))
-	fmt.Fprintf(&b, "TimeoutStartSec=%d\n", int(installLimit.Seconds()))
+	fmt.Fprintf(&b, "TimeoutStartSec=%d\n", int(limitOf(spec).Seconds()))
 	b.WriteString(sandboxOptions(as, selinux))
 	return b.String()
 }
