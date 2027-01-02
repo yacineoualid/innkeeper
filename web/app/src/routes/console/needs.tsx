@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { createFileRoute } from "@tanstack/react-router";
-import { AdviceCard } from "../../components/advice/AdviceList.tsx";
+import { AdviceCard } from "../../components/advice/AdviceCard.tsx";
 import { AlertsCard } from "../../components/monitor/Alerts.tsx";
 import { NeedsPage } from "../../components/needs/NeedsPage.tsx";
 import { useMenuHere } from "../../lib/menuHere.ts";

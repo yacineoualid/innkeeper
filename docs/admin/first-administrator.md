@@ -87,4 +87,4 @@ You are now signed in to the Admin console, which opens the rest of setup. Your 
 | "This passkey may have been copied, so it was refused" | The key's signature counter went backwards, which can mean a cloned key. Contact the other administrators; the event is in the audit log. |
 | The control plane does not start | Check the log with `journalctl -u innkeeper-core`. It must reach PostgreSQL, and `INNKEEPER_PUBLIC_URL` must be an HTTPS host name or `localhost`. |
 
-Every setup, sign-in, failed sign-in and sign-out is recorded in the audit log, which owners can read under **Settings → Audit log**.
+Every setup, sign-in, failed sign-in and sign-out is recorded in the audit log, which owners can read under **Settings → What happened**.

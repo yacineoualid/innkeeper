@@ -10,6 +10,21 @@ export function formatTime(ts: Timestamp | undefined, fallback = "never"): strin
   return ts ? dateTime.format(timestampDate(ts)) : fallback;
 }
 
+const clock = new Intl.DateTimeFormat(undefined, { timeStyle: "short" });
+const dayAndClock = new Intl.DateTimeFormat(undefined, {
+  day: "numeric",
+  month: "short",
+  hour: "numeric",
+  minute: "2-digit",
+});
+
+/** A moment of these days: the time if it is of today, and the day with it if not. */
+export function shortTime(ts: Timestamp | undefined, now = new Date()): string {
+  if (!ts) return "never";
+  const at = timestampDate(ts);
+  return (at.toDateString() === now.toDateString() ? clock : dayAndClock).format(at);
+}
+
 const calendarDate = new Intl.DateTimeFormat(undefined, { dateStyle: "long", timeZone: "UTC" });
 
 /** A calendar date for people, such as 31 December 2026. The date is read

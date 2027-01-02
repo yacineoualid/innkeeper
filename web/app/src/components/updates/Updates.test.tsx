@@ -68,14 +68,17 @@ describe("Updates", () => {
   it("shows what a newer version mends and changes, and how to install it", async () => {
     const { transport } = transportFor({ version: "0.1.0", daily: true, lookedAt, newer });
     const { container } = renderWithApi(<Reader />, transport);
-    expect(await screen.findByRole("heading", { name: "Innkeeper 0.1.0" })).toBeVisible();
-    expect(screen.getByText("0.1.2 available")).toBeVisible();
-    expect(screen.getByText("It fixes a security problem that your version has")).toBeVisible();
-    expect(screen.getByText("Strangers could read it")).toBeVisible();
-    expect(screen.getByText(/^Released on .*2026/)).toBeVisible();
-    const mended = within(screen.getByRole("region", { name: "Fixed" }));
+    expect(await screen.findByText("0.1.0 runs here. 0.1.2 is there.")).toBeVisible();
+    const lamp = screen.getByRole("region", { name: "Needs you" });
+    expect(lamp).toHaveTextContent("0.1.2 closes a hole that your version has");
+    expect(lamp).toHaveTextContent("Strangers could read it.");
+    const mended = within(screen.getByRole("region", { name: "Mended" }));
     expect(mended.getAllByRole("listitem")).toHaveLength(1);
     expect(screen.getByRole("region", { name: "Works differently" })).toBeVisible();
+    await expectAccessible(container);
+    fireEvent.click(screen.getByRole("button", { name: "Show the commands for it" }));
+    const dialog = await screen.findByRole("dialog", { name: "Install 0.1.2 by command line" });
+    await expectAccessible(dialog);
     expect(screen.getByLabelText("Command to load the installer")).toHaveValue(
       "curl -fsSLO https://github.com/yacineoualid/innkeeper/releases/download/v0.1.2/install.sh",
     );
@@ -83,9 +86,10 @@ describe("Updates", () => {
       "sudo bash install.sh --version v0.1.2",
     );
     // Whoever may only look changes nothing.
+    fireEvent.click(within(dialog).getAllByRole("button", { name: "Close" })[0] as HTMLElement);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(screen.queryByRole("button", { name: "Look now" })).toBeNull();
-    expect(screen.queryByRole("switch")).toBeNull();
-    await expectAccessible(container);
+    expect(screen.getByRole("switch")).toBeDisabled();
   });
 
   it("says which version comes first for one that is too old", async () => {
@@ -95,20 +99,22 @@ describe("Updates", () => {
       newer: { ...newer, mends: [], tooFar: true, version: "0.3.0", from: "0.2.0" },
     });
     renderWithApi(<Reader />, transport);
-    expect(await screen.findByText("Install 0.2.0 first")).toBeVisible();
+    expect(await screen.findByText("Install 0.2.0 first.")).toBeVisible();
+    expect(screen.getByRole("heading", { name: "0.3.0 is there" })).toBeVisible();
+    expect(screen.queryByRole("region", { name: "Needs you" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Show the commands for it" }));
     expect(screen.getByLabelText("Command to run it")).toHaveValue(
       "sudo bash install.sh --version v0.2.0",
     );
-    expect(screen.queryByText(/security problem/)).toBeNull();
   });
 
   it("looks now, and shows what it found", async () => {
     const { transport, lookForUpdates } = transportFor({ version: "0.1.0", daily: true });
     renderWithApi(<Page />, transport);
-    expect(await screen.findByText(/has not looked for a newer version yet/)).toBeVisible();
+    expect(await screen.findByText(/^It has not looked yet/)).toBeVisible();
     expect(screen.queryByText("Newest version")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Look now" }));
-    expect(await screen.findByText("0.1.2 available")).toBeVisible();
+    expect(await screen.findByText("0.1.2 closes a hole that your version has")).toBeVisible();
     expect(lookForUpdates).toHaveBeenCalledTimes(1);
   });
 

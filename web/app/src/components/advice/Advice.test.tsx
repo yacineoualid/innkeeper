@@ -15,9 +15,10 @@ import {
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { expectAccessible, renderWithApi } from "../test-utils.tsx";
-import { AdviceCard, ConsoleAdvice } from "./AdviceList.tsx";
+import { AdviceCard } from "./AdviceCard.tsx";
+import { AdvicePage } from "./AdvicePage.tsx";
 
-function api(first: Advice[]) {
+function api(first: Advice[], inOrder: string[] = []) {
   let advice = first;
   const asked: string[] = [];
   const away = (id: string, reason?: string) => {
@@ -40,7 +41,7 @@ function api(first: Advice[]) {
   };
   const transport = createRouterTransport(({ service }) => {
     service(AdviceService, {
-      listAdvice: () => ({ advice }),
+      listAdvice: () => ({ advice, inOrder }),
       putAdviceAway: (r) => {
         asked.push(`away ${r.id} ${r.reason}`);
         return away(r.id, r.reason);
@@ -78,28 +79,39 @@ const some = () => [
 ];
 
 it("says what is not right, why, and what to do", async () => {
-  const { container } = renderWithApi(<ConsoleAdvice canManage />, api(some()).transport);
+  const { container } = renderWithApi(
+    <AdvicePage canManage />,
+    api(some(), ["Every project has a nightly backup"]).transport,
+  );
   const list = await screen.findByRole("list", { name: "Advice" });
   expect(list).toHaveTextContent("Now");
   expect(list).toHaveTextContent("Files look harmful · the project shop");
   expect(list).toHaveTextContent("sites/a/public/x.php");
   expect(list).toHaveTextContent("SSH lets people in with a password · web-1");
-  expect(screen.getByRole("link", { name: "Go there: Files look harmful" })).toHaveAttribute(
+  expect(screen.getByText("One thing cannot wait. One should be done soon.")).toBeVisible();
+  // And what was looked at besides is fine.
+  expect(screen.getByRole("list", { name: "What is as it should be" })).toHaveTextContent(
+    "Every project has a nightly backup",
+  );
+  expect(
+    screen.getByRole("link", { name: "Go to web-1: SSH lets people in with a password" }),
+  ).toBeVisible();
+  expect(screen.getByRole("link", { name: "Go to shop: Files look harmful" })).toHaveAttribute(
     "href",
     "/panel/projects/p1/security",
   );
   // What is about a project is put away in the project.
   expect(
-    screen.queryByRole("button", { name: "Not for us: Files look harmful" }),
+    screen.queryByRole("button", { name: "Not for us… Files look harmful" }),
   ).not.toBeInTheDocument();
   await expectAccessible(container);
 });
 
 it("puts an entry away with a reason, and back", async () => {
   const a = api(some());
-  renderWithApi(<ConsoleAdvice canManage />, a.transport);
+  renderWithApi(<AdvicePage canManage />, a.transport);
   fireEvent.click(
-    await screen.findByRole("button", { name: "Not for us: SSH lets people in with a password" }),
+    await screen.findByRole("button", { name: "Not for us… SSH lets people in with a password" }),
   );
   const dialog = await screen.findByRole("dialog");
   fireEvent.change(within(dialog).getByLabelText("Why (optional)"), {
@@ -115,7 +127,7 @@ it("puts an entry away with a reason, and back", async () => {
   await waitFor(() =>
     expect(a.asked).toEqual(["away ssh-passwords:n1 Behind a VPN.", "back ssh-passwords:n1"]),
   );
-  await waitFor(() => expect(screen.queryByText("Put away")).not.toBeInTheDocument());
+  await waitFor(() => expect(screen.queryByRole("list", { name: "Put away" })).toBeNull());
 });
 
 it("shows the most pressing on the first page", async () => {
@@ -156,21 +168,67 @@ it("shows the order that the AI found, and what it says", async () => {
       },
     });
   });
-  const { container } = renderWithApi(<ConsoleAdvice canManage canExplain />, transport);
+  const { container } = renderWithApi(<AdvicePage canManage canExplain />, transport);
   const titles = () =>
     within(screen.getByRole("list", { name: "Advice" }))
       .getAllByRole("listitem")
       .map((li) => li.textContent ?? "")
       .filter((t) => t.includes(first?.title ?? "?") || t.includes(second?.title ?? "?"));
-  fireEvent.click(await screen.findByRole("button", { name: "Explain, and put in order" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Put it in order" }));
   expect(await screen.findByText(/the budget is used up/i)).toBeInTheDocument();
   expect(titles()[0]).toContain(first?.title);
   fails = false;
-  fireEvent.click(screen.getByRole("button", { name: "Explain, and put in order" }));
+  fireEvent.click(screen.getByRole("button", { name: "Put it in order" }));
   expect(await screen.findByText("Begin with the second.")).toBeInTheDocument();
   expect(titles()[0]).toContain(second?.title);
   expect(titles()[0]).toContain("Here: It keeps the first from coming back.");
   expect(screen.queryByText(/Made up/)).toBeNull();
-  expect(screen.getByRole("button", { name: "Explain again" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Put it in order again" })).toBeInTheDocument();
+  await expectAccessible(container);
+});
+
+it("says that nothing is to be done, and what was looked at", async () => {
+  renderWithApi(<AdvicePage canManage />, api([], ["A firewall runs on all servers"]).transport);
+  expect(await screen.findByText("All that Innkeeper looks at is as it should be.")).toBeVisible();
+  expect(screen.getByText("A firewall runs on all servers")).toBeVisible();
+  expect(screen.queryByRole("list", { name: "Advice" })).toBeNull();
+});
+
+it("lets somebody choose among many, and shows them bit by bit", async () => {
+  const many = Array.from({ length: 30 }, (_, i) =>
+    create(AdviceSchema, {
+      id: `wordpress-updates:${i}`,
+      grade: AdviceGrade.SOON,
+      title: `WordPress ${i} has updates`,
+      projectId: `p${i}`,
+      projectName: `site-${i}`,
+      details: ["a", "b", "c", "d", "e", "f"],
+    }),
+  );
+  const own = create(AdviceSchema, {
+    id: "watchdog-none",
+    grade: AdviceGrade.BETTER,
+    title: "Nobody hears",
+    link: "/console/settings",
+  });
+  const { container } = renderWithApi(
+    <AdvicePage canManage />,
+    api([...some(), ...many, own]).transport,
+  );
+  const items = () =>
+    [...screen.getByRole("list", { name: "Advice" }).children].map(
+      (li) => li.querySelector("h2")?.textContent,
+    );
+  await screen.findByRole("list", { name: "Advice" });
+  expect(items()).toHaveLength(20);
+  expect(screen.getByText("20 of 33, the most pressing first")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Show 13 more" }));
+  expect(items()).toHaveLength(33);
+  expect(screen.getAllByText("2 more")[0]).toBeVisible();
+  fireEvent.click(screen.getByRole("radio", { name: /^Innkeeper/ }));
+  expect(items()).toEqual(["Nobody hears"]);
+  expect(screen.getByRole("link", { name: "Open the settings: Nobody hears" })).toBeVisible();
+  fireEvent.click(screen.getByRole("radio", { name: /^Servers/ }));
+  expect(items()).toEqual(["SSH lets people in with a password · web-1"]);
   await expectAccessible(container);
 });

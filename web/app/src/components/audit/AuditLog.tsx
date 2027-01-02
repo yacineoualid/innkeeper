@@ -3,9 +3,9 @@
 import { createClient } from "@connectrpc/connect";
 import { useInfiniteQuery, useTransport } from "@connectrpc/connect-query";
 import { type AuditEvent, AuditService, type VerifyLogResponse } from "@innkeeper/api";
-import { Button, Card, Notice } from "@innkeeper/ui";
+import { Button, Notice, PageHead, Skeleton } from "@innkeeper/ui";
 import { ShieldCheck } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { describeAction } from "../../lib/audit.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
@@ -13,7 +13,8 @@ import { formatTime } from "../../lib/format.ts";
 const pageSize = 50;
 
 /** The audit log, newest first, with a check of its hash chain. */
-export function AuditLog() {
+export function AuditLog({ children }: { children?: ReactNode }) {
+  const [checked, setChecked] = useState<Checked>();
   const { data, error, isPending, fetchNextPage, hasNextPage, isFetchingNextPage } =
     useInfiniteQuery(
       AuditService.method.listEvents,
@@ -26,47 +27,56 @@ export function AuditLog() {
   const events = data?.pages.flatMap((p) => p.events) ?? [];
 
   return (
-    <div className="flex flex-col gap-6">
-      <IntegrityCheck />
-      <Card title="Events">
-        {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
-        {isPending && <p className="text-fg-muted">Loading…</p>}
-        {data && events.length === 0 && <p className="text-fg-muted">No events yet.</p>}
-        {events.length > 0 && (
-          <div className="overflow-x-auto">
-            <table className="w-full text-start text-sm">
-              <thead className="text-xs text-fg-muted">
-                <tr>
-                  <th scope="col" className="py-2 pe-4 font-medium">
-                    When
+    <div className="flex flex-col gap-5">
+      <PageHead title="What happened" actions={<CheckIt onResult={setChecked} />}>
+        Everything that changed something here, and who did it. Nobody can change or delete an entry
+        without breaking the chain.
+      </PageHead>
+      {checked?.error && <Notice tone="danger">{checked.error}</Notice>}
+      {checked?.result?.intact && (
+        <Notice tone="success">
+          All {checked.result.eventsChecked.toLocaleString("en")} entries are as they were written.
+        </Notice>
+      )}
+      {checked?.result && !checked.result.intact && (
+        <Notice tone="danger">
+          The log is broken at entry {checked.result.firstBrokenId.toString()}:{" "}
+          {checked.result.reason}. The {checked.result.eventsChecked.toLocaleString("en")} before it
+          are as they were written.
+        </Notice>
+      )}
+      {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
+      {isPending && <Skeleton className="h-64" />}
+      {data && events.length === 0 && <p className="text-fg-muted">Nothing has happened yet.</p>}
+      {events.length > 0 && (
+        <div className="overflow-x-auto rounded-xl border border-line bg-surface px-5 pt-1 pb-2 text-sm">
+          <table className="w-full">
+            <caption className="sr-only">What happened</caption>
+            <thead className="text-fg-muted">
+              <tr>
+                {["When", "Who", "What", "About"].map((h) => (
+                  <th key={h} scope="col" className="py-2.5 pe-5 text-start font-medium last:pe-0">
+                    {h}
                   </th>
-                  <th scope="col" className="py-2 pe-4 font-medium">
-                    Who
-                  </th>
-                  <th scope="col" className="py-2 pe-4 font-medium">
-                    What
-                  </th>
-                  <th scope="col" className="py-2 font-medium">
-                    Details
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {events.map((e) => (
-                  <EventRow key={e.id.toString()} event={e} />
                 ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        {hasNextPage && (
-          <div className="mt-4">
-            <Button busy={isFetchingNextPage} onClick={() => void fetchNextPage()}>
-              Load older events
-            </Button>
-          </div>
-        )}
-      </Card>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line border-t border-line">
+              {events.map((e) => (
+                <EventRow key={e.id.toString()} event={e} />
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {hasNextPage && (
+        <div>
+          <Button busy={isFetchingNextPage} onClick={() => void fetchNextPage()}>
+            Show older ones
+          </Button>
+        </div>
+      )}
+      {children}
     </div>
   );
 }
@@ -79,14 +89,14 @@ function EventRow({ event }: { event: AuditEvent }) {
   const details = Object.entries(event.details).sort(([a], [b]) => a.localeCompare(b));
   return (
     <tr className="align-top">
-      <td className="whitespace-nowrap py-2 pe-4 text-fg-muted">{formatTime(event.occurredAt)}</td>
-      <td className="py-2 pe-4">
+      <td className="py-2 pe-5 whitespace-nowrap text-fg-muted">{formatTime(event.occurredAt)}</td>
+      <td className="py-2 pe-5">
         <p>{who}</p>
         {event.actorIsProgram && <p className="text-xs text-fg-muted">A program</p>}
         {event.actorIp && <p className="font-mono text-xs text-fg-muted">{event.actorIp}</p>}
       </td>
-      <td className="py-2 pe-4">
-        <p>{describeAction(event.action)}</p>
+      <td className="py-2 pe-5">
+        <p className="font-medium">{describeAction(event.action)}</p>
         <p className="font-mono text-xs text-fg-muted">{event.action}</p>
       </td>
       <td className="py-2 font-mono text-xs text-fg-muted">
@@ -110,48 +120,30 @@ function EventRow({ event }: { event: AuditEvent }) {
   );
 }
 
-function IntegrityCheck() {
+interface Checked {
+  result?: VerifyLogResponse;
+  error?: string;
+}
+
+/** Each entry holds a fingerprint of the one before it, so one that was changed or deleted breaks the chain. */
+function CheckIt({ onResult }: { onResult: (c: Checked | undefined) => void }) {
   const transport = useTransport();
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<VerifyLogResponse>();
-  const [error, setError] = useState<string>();
-
   async function check() {
     setBusy(true);
-    setError(undefined);
+    onResult(undefined);
     try {
-      setResult(await createClient(AuditService, transport).verifyLog({}));
+      onResult({ result: await createClient(AuditService, transport).verifyLog({}) });
     } catch (e) {
-      setError(errorMessage(e));
+      onResult({ error: errorMessage(e) });
     } finally {
       setBusy(false);
     }
   }
-
   return (
-    <Card title="Integrity">
-      <div className="flex flex-col gap-3">
-        <p className="text-fg-muted">
-          Each event holds a fingerprint of the one before it, so a changed or deleted event breaks
-          the chain. Checking reads the whole log.
-        </p>
-        <div>
-          <Button busy={busy} onClick={() => void check()}>
-            {!busy && <ShieldCheck aria-hidden size={14} />}
-            Check the log
-          </Button>
-        </div>
-        {error && <Notice tone="danger">{error}</Notice>}
-        {result?.intact && (
-          <Notice tone="info">All {result.eventsChecked.toString()} events are intact.</Notice>
-        )}
-        {result && !result.intact && (
-          <Notice tone="danger">
-            The log is broken at event {result.firstBrokenId.toString()}: {result.reason}. Events
-            before it ({result.eventsChecked.toString()}) are intact.
-          </Notice>
-        )}
-      </div>
-    </Card>
+    <Button busy={busy} onClick={() => void check()}>
+      {!busy && <ShieldCheck aria-hidden size={16} />}
+      Check the log
+    </Button>
   );
 }

@@ -1,6 +1,6 @@
 # Advice
 
-Innkeeper knows a lot that nobody looks at: a site on a PHP that gets no more fixes, SSH that lets anybody guess passwords, a server that waits for a restart. The page **Security → Advice** in the console says what is not right, why that matters, and what to do. Each project has its own list on its page **Security**, which its people see too. The design is in [ADR-0041](../adr/0041-harmful-files-and-advice.md#advice).
+Innkeeper knows a lot that nobody looks at: a site on a PHP that gets no more fixes, SSH that lets anybody guess passwords, a server that waits for a restart. The page **Security → Advice** in the console says what is not right, why that matters, and what to do. Beside it stands **what is as it should be**: what Innkeeper looked at, and found nothing wrong with. What it could not look at, such as a DNS that did not answer, is on neither side. Each project has its own list on its page **Security**, which its people see too. The design is in [ADR-0041](../adr/0041-harmful-files-and-advice.md#advice).
 
 It is not the same as an [alert](monitoring.md#alerts). An alert says that something broke. Advice says what may break.
 
@@ -10,7 +10,9 @@ It is not the same as an [alert](monitoring.md#alerts). An alert says that somet
 
 Where you have set up [an AI](assistant.md#advice-in-order), it can put the list in order, and say what hangs together.
 
-**Not for us** takes an entry off the list for everybody, for a year or until it gets worse. Write down why, for whoever asks next year.
+The button of an entry leads to where you settle it. If there are many, choose above the list what they are about: Innkeeper itself, servers, or projects.
+
+**Not for us…** takes an entry off the list for everybody, for a year or until it gets worse. Write down why, for whoever asks next year. What was put away stands beside the list, and **On the list again** brings it back.
 
 ## What it looks at
 

@@ -92,7 +92,8 @@ describe("Installing an update", () => {
       "Install it. The panel is away for some seconds: Not yet",
       "Look whether all is well: Not yet",
     ]);
-    expect(screen.getByRole("button", { name: "Install 0.3.0…" })).toBeDisabled();
+    // There is no second one while it goes on.
+    expect(screen.queryByRole("button", { name: "Install 0.3.0…" })).toBeNull();
     await expectAccessible(container);
 
     // The panel is away, and the page stays.
@@ -127,13 +128,15 @@ describe("Installing an update", () => {
 
   it("offers it only where it can be done, and to who may", async () => {
     const { unmount } = show(before, { canManage: false });
+    fireEvent.click(await screen.findByRole("button", { name: "Show the commands for it" }));
     expect(await screen.findByLabelText("Command to run it")).toBeVisible();
     expect(screen.queryByRole("button", { name: /^Install/ })).toBeNull();
     unmount();
     show({ ...before, impossible: "No server has the control plane's role." });
     expect(await screen.findByText("No server has the control plane's role.")).toBeVisible();
     expect(screen.queryByRole("button", { name: /^Install/ })).toBeNull();
-    expect(screen.getByLabelText("Command to run it")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Show the commands for it" }));
+    expect(await screen.findByLabelText("Command to run it")).toBeVisible();
   });
 
   it("says why it went back, and how the other servers are", async () => {

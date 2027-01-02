@@ -137,7 +137,7 @@ In the settings you can say **how you write to customers**: whether you say *du*
 
 ### What is sent, and kept
 
-Passwords and keys are taken out, and names, email and IP addresses of those who take part get other names, as for [the assistant](assistant.md#what-leaves-your-server). Files do not go along. What was sent stands in the **Audit log** for 90 days, for those who may read tickets, too. It goes with the ticket if you delete that.
+Passwords and keys are taken out, and names, email and IP addresses of those who take part get other names, as for [the assistant](assistant.md#what-leaves-your-server). Files do not go along. What was sent stands under **Settings → What happened** for 90 days, for those who may read tickets, too. It goes with the ticket if you delete that.
 
 ## By email
 

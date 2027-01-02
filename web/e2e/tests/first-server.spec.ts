@@ -3173,13 +3173,13 @@ test("finds what an intruder left in a WordPress, and sets it aside", async () =
   const advice = page.getByRole("list", { name: "Advice" });
   await expect(advice.getByText(`Files look harmful · the project ${account}`)).toBeVisible();
   const unheard = "Nobody hears when the whole server is down";
-  await page.getByRole("button", { name: `Not for us: ${unheard}` }).click();
+  await page.getByRole("button", { name: `Not for us… ${unheard}` }).click();
   await page.getByLabel("Why (optional)").fill("It is only a test.");
   await page.getByRole("button", { name: "Put it away" }).click();
   await expect(page.getByText(/: It is only a test\.$/)).toBeVisible();
   await page.getByRole("button", { name: `On the list again: ${unheard}` }).click();
-  await expect(page.getByRole("button", { name: `Not for us: ${unheard}` })).toBeVisible();
-  await page.getByRole("link", { name: "Go there: Files look harmful" }).click();
+  await expect(page.getByRole("button", { name: `Not for us… ${unheard}` })).toBeVisible();
+  await page.getByRole("link", { name: `Go to ${account}: Files look harmful` }).click();
 
   // Somebody finds that it was a mistake.
   await page.getByRole("button", { name: /^Files that are set aside/ }).click();
@@ -3294,12 +3294,12 @@ test("asks an AI what is wrong, which looks, and can do nothing else", async () 
     await page.goto("/console/advice");
     const advice = page.getByRole("list", { name: "Advice", exact: true }).locator(":scope > li");
     await expect(advice.nth(1)).toBeVisible();
-    const second = (await advice.nth(1).locator("p").nth(0).innerText()).trim();
+    const second = (await advice.nth(1).getByRole("heading").innerText()).trim();
     const entries = await advice.count();
-    await page.getByRole("button", { name: "Explain, and put in order" }).click();
+    await page.getByRole("button", { name: "Put it in order" }).click();
     await expect(page.getByText("The last one first.")).toBeVisible();
     await expect(advice.nth(0)).toContainText("Here: Because I say so.");
-    expect((await advice.nth(0).locator("p").nth(0).innerText()).trim()).toBe(second);
+    expect((await advice.nth(0).getByRole("heading").innerText()).trim()).toBe(second);
     await expect(advice).toHaveCount(entries);
     await expect(page.getByText("Buy more.")).toHaveCount(0);
     expect(ai.asked[0]?.answersInForm).toBe(true);
@@ -6695,11 +6695,13 @@ test("bans who fails to sign in, and nobody who did nothing", async () => {
   banned(stranger, "yes", "30");
   systemCheck("outside-reach", account, uid, "80,443", "22");
   await page.goto("/console/guard");
-  const bans = page.getByRole("table", { name: "Banned addresses" });
-  const row = bans.getByRole("row", { name: /^198\.51\.100\.2 SSH on .* \d+ times/ });
+  const bans = page.getByRole("list", { name: "Banned addresses" });
+  const row = bans
+    .getByRole("listitem")
+    .filter({ hasText: /^198\.51\.100\.2SSH on .*, \d+ times/ });
   await expect(row).toBeVisible();
   // The user names and lines that looked like other addresses banned nobody.
-  await expect(bans.getByRole("row")).toHaveCount(2);
+  await expect(bans.getByRole("listitem")).toHaveCount(1);
   await expect(page.getByText("203.0.113.")).toHaveCount(0);
 
   // The ban ends by itself. The next one is longer, and is lifted, once in the
@@ -6707,13 +6709,15 @@ test("bans who fails to sign in, and nobody who did nothing", async () => {
   systemCheck("guard-ends", account, uid, stranger);
   banned(stranger, "no", "120");
   // The page notices by itself, and does not offer to lift the one that is over.
-  await expect(page.getByText("Nobody is banned now.")).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText("Nobody is shut out now.", { exact: true })).toBeVisible({
+    timeout: 60_000,
+  });
   systemCheck("outside-reach", account, uid, "22,80,443", "");
   systemCheck("guard-fail", account, uid, stranger, "5");
   banned(stranger, "yes", "30");
   await expect(row).toBeVisible({ timeout: 30_000 });
-  await row.getByRole("button", { name: `Lift the ban of ${stranger}` }).click();
-  await expect(page.getByText("Nobody is banned now.")).toBeVisible();
+  await row.getByRole("button", { name: `Let in again: ${stranger}` }).click();
+  await expect(page.getByText("Nobody is shut out now.", { exact: true })).toBeVisible();
   banned(stranger, "no", "30");
   systemCheck("guard-fail", account, uid, stranger, "5");
   banned(stranger, "yes", "30");
@@ -6724,7 +6728,7 @@ test("bans who fails to sign in, and nobody who did nothing", async () => {
   systemCheck("guard-trust", account, uid, guest);
   systemCheck("guard-fail", account, uid, guest, "6");
   await expect(
-    page.getByRole("list", { name: "Failed often, but not banned" }).getByRole("listitem"),
+    page.getByRole("list", { name: "Failed often, and not shut out" }).getByRole("listitem"),
   ).toContainText([new RegExp(`${guest}.*Somebody signed in over SSH from there`)], {
     timeout: 60_000,
   });

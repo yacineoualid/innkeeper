@@ -17,6 +17,7 @@ import { people } from "./people.ts";
 import { whatRuns } from "./runs.ts";
 import { safe } from "./safe.ts";
 import { support } from "./support.ts";
+import { watched } from "./watched.ts";
 
 /** All that is made up, by subject. */
 export const answers = (): Made[] => [
@@ -36,4 +37,5 @@ export const answers = (): Made[] => [
   ...finding(),
   ...answersBehind(),
   ...rest(),
+  ...watched(),
 ];

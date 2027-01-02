@@ -48,11 +48,11 @@ Read in the provider's terms how long it keeps what it gets, and whether it lear
 
 ## Read what was sent
 
-The page **Settings → Audit log** has all questions of the last 90 days: who asked, what it cost, and with **Read all of it** every word that went out and came back. Auditors can read that, too, but for what was about a ticket.
+The page **Settings → What happened** has, below the log, all questions of the last 90 days: who asked, what it cost, and with **Read all of it** every word that went out and came back. Auditors can read that, too, but for what was about a ticket.
 
 ## Advice in order
 
-On the page [Advice](advice.md), **Explain, and put in order** has the model sort the list, and say what hangs together. It gets the list and the open alerts, and nothing else. It cannot add anything to the list, and what Innkeeper wrote stays as it was. The order is kept until the list changes.
+On the page [Advice](advice.md), **Put it in order** has the model sort the list, and say what hangs together. It gets the list and the open alerts, and nothing else. It cannot add anything to the list, and what Innkeeper wrote stays as it was. The order is kept until the list changes.
 
 ## If it does not work
 
