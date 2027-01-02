@@ -66,7 +66,7 @@ func New(day time.Time, accounts int) (*Host, error) {
 func chance(seed int64, day time.Time, accounts int) (*Host, error) {
 	// WHMCS knows nine of ten accounts. How many clients have these, chance says: a client has one thing or several.
 	want := accounts - accounts/10
-	rules := whmcstest.Rules{Lead: 14, DomainLead: 14, PerLine: true, TaxDomains: true, TaxItems: true, CreditBeside: true, Resellers: max(1, accounts/40)}
+	rules := whmcstest.Rules{Lead: 14, DomainLead: 14, PerLine: true, TaxDomains: true, TaxItems: true, CreditBeside: true, Resellers: max(1, accounts/40), Settled: true}
 	var h *Host
 	for clients := want / 2; ; clients++ {
 		books := whmcstest.With(rand.New(rand.NewSource(seed)), "9.0.11", day, clients, rules) //nolint:gosec // made up
