@@ -1,6 +1,6 @@
 # 0089. Known holes in WordPress sites: a list that each installation compares by itself
 
-- **Status**: Proposed (2027-01-02)
+- **Status**: Accepted (2027-01-02), with the three questions decided as recommended
 - **Date**: 2027-01-02
 
 ## Context
@@ -66,7 +66,7 @@ A site with 20 common plugins would have had, in 2026:
 17. **One page shows all WordPress sites** of whoever looks: the host's in the console, a reseller's and a customer's in the panel. Each with its version, its updates and its holes, the worst first. It can show one plugin alone: *who has it, and in which version*.
 18. **Update all of them with one click**: one site after the other on each server, each tried first. This is what slice 2 left for this one.
 
-## Questions for the owner
+## Questions for the owner (decided as recommended, 2027-01-02)
 
 1. **Who has holes closed by themselves?** (a) Whoever turns it on for a site, and all sites of a server if the host turns that on. The first email offers it. (b) All sites from the start, for holes that anybody can use. — **(a)** for now, as with the updates at night. A hole that is used within hours speaks for (b). But it changes sites by day, and should have proven itself first.
 2. **Does the host get an email, too?** (a) No: the site's people do, and the console shows the host all of it. (b) Yes, one each day with what is new. — **(a)**. Who wants to hear of it finds it in the console each morning under what needs them.
