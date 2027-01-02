@@ -137,6 +137,7 @@ CustomerService.renameCustomer
 CustomerService.setCustomerKnown
 DatabaseService.createDatabase
 DatabaseService.createDatabaseUser
+DatabaseService.findDatabaseUses
 DatabaseService.listDatabases
 DatabaseService.openDatabaseTool
 DatabaseService.readDatabaseSizes

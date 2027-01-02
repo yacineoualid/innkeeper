@@ -13,8 +13,8 @@ export const LatelyPage = lazyRouteComponent(() => import("./first/Lately.tsx"),
 export const PlanAndUse = lazyRouteComponent(() => import("./PlanAndUse.tsx"), "PlanAndUse");
 export const Domains = lazyRouteComponent(() => import("./Domains.tsx"), "Domains");
 export const Email = lazyRouteComponent(() => import("./Email.tsx"), "Email");
-export const AppsSection = lazyRouteComponent(() => import("./AppsSection.tsx"), "AppsSection");
-export const Databases = lazyRouteComponent(() => import("./Databases.tsx"), "Databases");
+export const Apps = lazyRouteComponent(() => import("./apps/Apps.tsx"), "Apps");
+export const Bases = lazyRouteComponent(() => import("./databases/Bases.tsx"), "Bases");
 export const FilesSection = lazyRouteComponent(() => import("./FilesSection.tsx"), "FilesSection");
 export const Backups = lazyRouteComponent(() => import("./Backups.tsx"), "Backups");
 export const BringPage = lazyRouteComponent(() => import("./Bring.tsx"), "BringPage");
@@ -30,8 +30,8 @@ const programs: Record<string, { preload?: () => Promise<void> | undefined }> = 
   use: PlanAndUse,
   domains: Domains,
   email: Email,
-  apps: AppsSection,
-  databases: Databases,
+  apps: Apps,
+  databases: Bases,
   files: FilesSection,
   backups: Backups,
   bring: BringPage,

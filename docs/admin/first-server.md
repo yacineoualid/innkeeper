@@ -96,12 +96,12 @@ The same way: choose **Laravel**, under **Something else**, and give it the site
    ```
 
    An app must listen on the port and the address that it finds in `PORT` and `HOST`.
-3. In **Apps**, choose **New process**. Name it `hello`, choose the runtime *Node.js 22*, the folder `hello` and the command `node server.js`. Choose **Create process** and wait until it says **Running**. An app with packages also gets a [build command](processes.md), such as `npm ci`.
+3. In **Apps**, choose **Add an app**, and **Your own app, a worker or a job**. Name it `hello`, choose the runtime *Node.js 22*, the folder `hello` and the command `node server.js`. Choose **Add it** and wait until it says **Runs**. An app with packages also gets a [build command](processes.md), such as `npm ci`.
 4. In **Sites**, make a site `hello` with a domain of its own. Choose *An app* as what it runs, and `hello` as the app.
 
 ## 10. An app from a Compose file
 
-1. In **Apps**, under **Container apps**, choose **New container app**, name it and paste its Compose file. This one is a web server with a database:
+1. In **Apps**, choose **Add an app**, and **One with a Compose file**. Name it and paste its Compose file. This one is a web server with a database:
 
    ```yaml
    services:
@@ -122,7 +122,7 @@ The same way: choose **Laravel**, under **Something else**, and give it the site
    ```
 
 2. The form asks for a value for every `${NAME}` in the file. Enter a password for `DB_PASSWORD`. It is stored encrypted.
-3. Choose **Create container app** and wait until both services say **Running**. The first time, the server also installs Podman.
+3. Choose **Add it** and wait until it says **Runs**. The first time, the server also installs Podman.
 4. In **Sites**, make a site with a domain, choose *An app*, and `web (port 80)` of the container app.
 
 Not every Compose file may run here: [the guide](container-apps.md) says what is refused and why.

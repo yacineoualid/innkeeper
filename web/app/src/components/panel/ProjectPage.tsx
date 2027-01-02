@@ -2,7 +2,7 @@
 
 import { useQuery } from "@connectrpc/connect-query";
 import { type Account, AccountState, AlertKind, HostingService } from "@innkeeper/api";
-import { Badge, Notice } from "@innkeeper/ui";
+import { Badge, Kept, Notice } from "@innkeeper/ui";
 import { Link } from "@tanstack/react-router";
 import { Suspense, useRef } from "react";
 import { errorMessage } from "../../lib/errors.ts";
@@ -17,10 +17,10 @@ import { ProjectNav, SectionLink } from "./ProjectNav.tsx";
 import { ReturningProject } from "./ReturningProject.tsx";
 import {
   AddSite,
-  AppsSection,
+  Apps,
   Backups,
+  Bases,
   BringPage,
-  Databases,
   Domains,
   Email,
   FilesSection,
@@ -84,6 +84,8 @@ export function ProjectPage({
     current === "new-site" ||
     current === "email" ||
     current === "domains" ||
+    current === "apps" ||
+    current === "databases" ||
     current === "files" ||
     current === "backups" ||
     current === "security" ||
@@ -175,16 +177,18 @@ function Sections({
     .filter((s) => opened.current.has(s.id))
     .map((s) => (
       <div key={s.id} hidden={s.id !== current} className="flex flex-col gap-6 [&[hidden]]:hidden">
-        <Suspense fallback={<p className="text-fg-muted">Loading…</p>}>
-          <Section
-            id={s.id}
-            project={project}
-            canManage={canManage}
-            // What is out of sight has nothing open.
-            item={s.id === "new-site" ? wish.current : s.id === current ? item : undefined}
-            part={s.id === current ? part : undefined}
-          />
-        </Suspense>
+        {/* What is out of sight has nothing open. */}
+        <Kept seen={s.id === current}>
+          <Suspense fallback={<p className="text-fg-muted">Loading…</p>}>
+            <Section
+              id={s.id}
+              project={project}
+              canManage={canManage}
+              item={s.id === "new-site" ? wish.current : s.id === current ? item : undefined}
+              part={s.id === current ? part : undefined}
+            />
+          </Suspense>
+        </Kept>
       </div>
     ));
 }
@@ -224,9 +228,9 @@ function Section({
     case "email":
       return <Email {...props} item={item} />;
     case "apps":
-      return <AppsSection project={project} canManage={canManage} />;
+      return <Apps project={project} canManage={canManage} item={item} part={part} />;
     case "databases":
-      return <Databases {...props} projectName={project.name} />;
+      return <Bases project={project} canManage={canManage} item={item} part={part} />;
     case "files":
       return <FilesSection project={project} canManage={canManage} item={item} />;
     case "backups":

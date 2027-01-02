@@ -3,10 +3,10 @@
 import { create } from "@bufbuild/protobuf";
 import { createRouterTransport } from "@connectrpc/connect";
 import { CatalogAppSchema, CatalogService } from "@innkeeper/api";
-import { screen, waitFor, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { expectAccessible, renderWithApi } from "../test-utils.tsx";
-import { CatalogueCard } from "./Catalogue.tsx";
+import { Catalogue } from "./Catalogue.tsx";
 
 const mib = 1n << 20n;
 const ghost = create(CatalogAppSchema, {
@@ -27,10 +27,10 @@ const api = () =>
     });
   });
 
-describe("CatalogueCard", () => {
-  it("lists the apps with what they need, and leads to the page that installs each", async () => {
-    const { container } = renderWithApi(<CatalogueCard projectId="a1" canManage />, api());
-    const list = await screen.findByRole("list", { name: "App catalogue" });
+describe("our list of apps", () => {
+  it("says what each needs, and leads to the page that installs it", async () => {
+    const { container } = renderWithApi(<Catalogue projectId="a1" />, api());
+    const list = await screen.findByRole("list", { name: "Our list" });
     expect(within(list).getAllByRole("listitem")).toHaveLength(2);
     expect(list).toHaveTextContent("About 700 MiB of memory and 1.8 GiB of disk space");
     expect(within(list).getByRole("link", { name: "Ghost's website" })).toHaveAttribute(
@@ -42,11 +42,5 @@ describe("CatalogueCard", () => {
       "/panel/projects/a1/new-site/umami",
     );
     await expectAccessible(container);
-  });
-
-  it("installs nothing for those who may only look", async () => {
-    renderWithApi(<CatalogueCard projectId="a1" canManage={false} />, api());
-    await screen.findByRole("list", { name: "App catalogue" });
-    await waitFor(() => expect(screen.queryByRole("link", { name: /^Install/ })).toBeNull());
   });
 });

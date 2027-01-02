@@ -14,7 +14,8 @@ import { formatBytes } from "./nodes.ts";
 
 /** What an app of the catalogue takes, such as "About 700 MiB of memory and 1.8 GiB of disk space". */
 export function describeNeeds(app: Pick<CatalogApp, "memoryBytes" | "diskBytes">): string {
-  return `About ${formatBytes(app.memoryBytes)} of memory and ${formatBytes(app.diskBytes)} of disk space`;
+  const memory = app.memoryBytes > 0n ? `${formatBytes(app.memoryBytes)} of memory and ` : "";
+  return `About ${memory}${formatBytes(app.diskBytes)} of disk space`;
 }
 
 /**

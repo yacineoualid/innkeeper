@@ -6,13 +6,16 @@ import { expect, type Page, test } from "@playwright/test";
 import { firstAdministrator, wizard } from "../lib/newcomer.ts";
 import {
   addSite,
+  addsApp,
   allBackups,
   allFiles,
   card,
-  entry,
+  closeSide,
   newSite,
+  openRunning,
   openSection,
   paste,
+  runs,
   siteIsUp,
 } from "../lib/panel.ts";
 import { addVirtualAuthenticator } from "../lib/passkey.ts";
@@ -373,30 +376,28 @@ async function uploadNodeApp(page: Page) {
 
 async function newProcess(page: Page, name: string) {
   await openSection(page, "Apps");
-  await page.getByRole("button", { name: "New process" }).click();
-  const dialog = page.getByRole("dialog", { name: "New process" });
-  await dialog.getByLabel("Runtime").selectOption({ label: "Node.js 22" });
-  await dialog.getByLabel("Folder").fill(name);
-  await dialog.getByLabel("Name", { exact: true }).fill(name);
-  await dialog.getByLabel("Command", { exact: true }).fill("node server.js");
-  await dialog.getByRole("button", { name: "Create process" }).click();
-  await expect(dialog).toHaveCount(0);
-  await expect(entry(page, "Processes", name).getByText("Running", { exact: true })).toBeVisible({
+  const form = await addsApp(page, "own");
+  await form.getByLabel("Runtime").selectOption({ label: "Node.js 22" });
+  await form.getByLabel("Folder").fill(name);
+  await form.getByLabel("Name", { exact: true }).fill(name);
+  await form.getByLabel("Command", { exact: true }).fill("node server.js");
+  await form.getByRole("button", { name: "Add it" }).click();
+  await expect(form).toHaveCount(0);
+  await expect(runs(page, name).getByText("Runs", { exact: true })).toBeVisible({
     timeout: 5 * 60_000,
   });
 }
 
 async function newContainerApp(page: Page, name: string) {
   await openSection(page, "Apps");
-  const apps = card(page, "Container apps");
-  await apps.getByRole("button", { name: "New container app" }).click();
-  const form = apps.getByRole("form", { name: "New container app" });
+  const form = await addsApp(page, "compose");
   await form.getByLabel("Name", { exact: true }).fill(name);
   await form.getByRole("textbox", { name: "Compose file" }).click();
   await paste(page, compose);
   await form.getByLabel("DB_PASSWORD", { exact: true }).fill(crypto.randomUUID());
-  await form.getByRole("button", { name: "Create container app" }).click();
+  await form.getByRole("button", { name: "Add it" }).click();
   await expect(form).toHaveCount(0);
+  await openRunning(page, name);
   for (const service of ["db", "web"]) {
     await expect(
       page
@@ -406,6 +407,7 @@ async function newContainerApp(page: Page, name: string) {
         .getByText("Running", { exact: true }),
     ).toBeVisible({ timeout: 10 * 60_000 });
   }
+  await closeSide(page);
 }
 
 /** Makes a site that leads to an app of the project. */

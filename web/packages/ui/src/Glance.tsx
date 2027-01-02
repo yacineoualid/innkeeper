@@ -125,6 +125,35 @@ export function Bars({
   );
 }
 
+/** One of the last times that something ran. */
+export interface Ran {
+  /** Which one, such as a time. */
+  name: string;
+  /** How long it took, or how much it was. */
+  value: number;
+  failed?: boolean;
+}
+
+/** The last times that something ran, the oldest first: how long each took, and in red those that went wrong. */
+export function LastRuns({ runs, label }: { runs: readonly Ran[]; label: string }) {
+  const top = Math.max(1, ...runs.map((r) => r.value));
+  return (
+    <div role="img" aria-label={label} className="flex h-14 items-end gap-1">
+      {runs.map((r) => (
+        <span
+          key={r.name}
+          title={r.name}
+          className={cx(
+            "max-w-6 min-w-0 flex-1 rounded-t-sm",
+            r.failed ? "bg-danger" : "bg-chart-quiet",
+          )}
+          style={{ height: `${Math.max(12, (r.value / top) * 100)}%` }}
+        />
+      ))}
+    </div>
+  );
+}
+
 /** A night of the last ones, and whether something was kept in it. */
 export interface Night {
   /** Such as "Wed". */

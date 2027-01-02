@@ -98,6 +98,26 @@ export function grantsLabel(user: Pick<DatabaseUser, "grants">): string {
   return user.grants.map((g) => `${g.databaseName}: ${presetLabels[g.preset]}`).join(", ");
 }
 
+const doing: Record<DatabasePreset, string> = {
+  [DatabasePreset.UNSPECIFIED]: "Nothing in",
+  [DatabasePreset.ALL]: "Everything in",
+  [DatabasePreset.READ_WRITE]: "Reads and writes in",
+  [DatabasePreset.READ_ONLY]: "Only reads",
+};
+
+/** The same in a sentence: "Everything in alice_shop. Only reads alice_logs and alice_old". */
+export function mayDoIn(user: Pick<DatabaseUser, "grants">): string {
+  const parts = [DatabasePreset.ALL, DatabasePreset.READ_WRITE, DatabasePreset.READ_ONLY].flatMap(
+    (preset) => {
+      const names = user.grants.filter((g) => g.preset === preset).map((g) => g.databaseName);
+      const last = names.pop();
+      if (!last) return [];
+      return `${doing[preset]} ${names.length > 0 ? `${names.join(", ")} and ${last}` : last}`;
+    },
+  );
+  return parts.join(". ") || "Gets into none yet";
+}
+
 /**
  * A URL for apps that take one, such as DATABASE_URL. It uses 127.0.0.1:
  * clients that read a URL connect over TCP, and some try ::1 first for

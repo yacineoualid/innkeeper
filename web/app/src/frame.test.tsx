@@ -292,7 +292,7 @@ describe("the frame for a customer", () => {
     expect(names(tabs)).toEqual(["Apps", "Databases"]);
     expect(openOne(tabs)).toEqual(["Databases"]);
     expect(openOne(await menu())).toEqual(["Apps and databases"]);
-    expect(await screen.findByRole("heading", { name: "Databases", level: 1 })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Apps and databases", level: 1 })).toBeVisible();
   });
 
   it("is a bar on a phone, with the rest behind a button", async () => {

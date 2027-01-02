@@ -199,7 +199,7 @@ describe("openEntry", () => {
     });
     expect(at("/panel/projects/p1", own)).toEqual(["Home", undefined]);
     expect(at("/panel/projects/p1/bring", own)).toEqual(["Home", undefined]);
-    expect(at("/panel/projects/p1/databases", own)).toEqual(["Apps and databases", "Databases"]);
+    expect(at("/panel/projects/p1/databases", own)).toEqual(["Apps and databases", undefined]);
     expect(at("/panel/projects/p1/nothing", own)).toEqual([undefined, undefined]);
   });
 });

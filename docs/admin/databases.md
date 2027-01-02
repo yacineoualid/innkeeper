@@ -1,6 +1,14 @@
 # Databases
 
-A project can have MariaDB and PostgreSQL databases, on its server, for its sites and apps ([ADR-0023](../adr/0023-databases.md)). They are managed in the panel, in the project's **Databases** section.
+A project can have MariaDB and PostgreSQL databases, on its server, for its sites and apps ([ADR-0023](../adr/0023-databases.md)). They are managed in the panel, in the project's **Apps and databases**, on the tab **Databases**.
+
+## The page
+
+Each database says how large it is, and **which site uses it**. The project's server finds that out: it looks for the names of the databases in the settings of its sites, such as `wp-config.php` and `.env`, up to four folders deep. If it finds none, no site is named, and that is no promise that none uses it: an app may have the name in a variable.
+
+**Look inside** opens [phpMyAdmin or Adminer](#database-tools). The name of a database opens it at the side, with who gets in, its host and port, and **Remove it**. Before you remove one, the page says which site stops working without it, and whether the newest backup has it.
+
+Beside the list are the **users**, each with what they may do in words. One opens at the side, too, for its access, a new password and its end.
 
 ## Who can do what
 
@@ -48,7 +56,7 @@ In PostgreSQL, each database is owned by a role of its own that cannot log in, n
 
 Innkeeper generates each user's password: 24 letters and digits. **The panel shows it once**, with the connection details. **Copy all of it** has them with the password and a connection URL. Innkeeper keeps only what the engine checks it against (a `mysql_native_password` hash or a SCRAM-SHA-256 verifier). Nobody can read the password again, from the panel or the server. Copy it into the site's settings.
 
-A lost password cannot be recovered: choose **New password** to get another one, then update the site's settings. The old password stops working when the server applies the change.
+A lost password cannot be recovered: open the user, and choose **A new password**. Then update the site's settings. The old password stops working when the server applies the change.
 
 ## Connecting
 
@@ -64,7 +72,7 @@ PostgreSQL's port is 5433, not the usual 5432: sites' databases have a cluster o
 
 ## Database tools
 
-The panel opens **phpMyAdmin** for a project's MariaDB databases and **Adminer** for its PostgreSQL databases, signed in, with **Open phpMyAdmin** and **Open Adminer** under the list of databases. They need the right to manage projects (Owner, System administrator). Each opens in a new tab, as a temporary user with all privileges on the project's databases of that engine, for an hour.
+The panel opens **phpMyAdmin** for a project's MariaDB databases and **Adminer** for its PostgreSQL databases, signed in, with **Look inside** beside a database. They need the right to manage projects (Owner, System administrator). Each opens in a new tab, as a temporary user with all privileges on the project's databases of that engine, for an hour.
 
 The tools have a host name of their own, `db.<server's IPv4 address with dashes>.sslip.io` (`db.203-0-113-10.sslip.io`), never the panel's, so a flaw in a tool cannot act in the panel. The edge gets its certificate like a site's. A server serves them from its first database on, and installs Apache and PHP for them if no PHP site has yet. A server with no public IPv4 address in the setup has no tools' host yet.
 

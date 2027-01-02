@@ -13,6 +13,7 @@ import {
   BackupState,
   CatalogService,
   DatabaseEngine,
+  DatabasePreset,
   DatabaseService,
   DatabaseState,
   DnsRecordSchema,
@@ -33,6 +34,7 @@ import {
   MessageState,
   MonitorService,
   PageViewSpan,
+  PathRouteSchema,
   PlanService,
   type Site,
   SiteInstallationSchema,
@@ -306,7 +308,16 @@ function clientsOf(c: CustomerOfHouse): Site[] {
     own("bergmann-metall", "#455A64"),
     own("chor-am-kanal", "#6A4C93", { picture: SitePicture.DOOR, locked: true }),
     own("haus-am-deich", "#1F6F86"),
-    own("kern-studio", "#37474F", { wordpress: false, kind: SiteKind.STATIC }),
+    // Its visitors book a day in an app of the studio's own.
+    Object.assign(own("kern-studio", "#37474F", { wordpress: false, kind: SiteKind.STATIC }), {
+      pathRoutes: [
+        create(PathRouteSchema, {
+          prefix: "/booking",
+          processId: "p-booking",
+          processName: "booking",
+        }),
+      ],
+    }),
     own("lindenhof-hotel", "#2F6B4F"),
     own("puppentheater-nord", "#B4304A"),
     own("vogel-fotografie", "#5D4037", { picture: SitePicture.DOOR }),
@@ -626,7 +637,7 @@ export function hosting(): Made[] {
     made(DatabaseService, {
       listDatabases: (r) => ({
         databases: [
-          ...(sites.get(r.projectId) ?? []).map((s) => ({
+          ...withDatabase(r.projectId).map((s) => ({
             id: `db-${s.id}`,
             projectId: r.projectId,
             engine: DatabaseEngine.MARIADB,
@@ -638,6 +649,10 @@ export function hosting(): Made[] {
           })),
           ...databases.filter((d) => d.projectId === r.projectId),
         ],
+        users: usersOf(r.projectId),
+      }),
+      findDatabaseUses: (r) => ({
+        uses: withDatabase(r.projectId).map((s) => ({ databaseId: `db-${s.id}`, siteIds: [s.id] })),
       }),
       createDatabase: (r) => {
         const postgres = r.engine === DatabaseEngine.POSTGRESQL;
@@ -662,8 +677,11 @@ export function hosting(): Made[] {
           }),
         };
       },
-      readDatabaseSizes: () => ({
-        sizes: [{ databaseId: "db-annas-tulips-shop", bytes: 310n * MB }],
+      readDatabaseSizes: (r) => ({
+        sizes: withDatabase(r.projectId).map((s, i) => ({
+          databaseId: `db-${s.id}`,
+          bytes: BigInt([310, 22, 48, 17, 64][i % 5] ?? 20) * MB,
+        })),
       }),
     }),
     made(MailService, {
@@ -996,6 +1014,30 @@ export function hosting(): Made[] {
 }
 
 /** What whoever looks around has added. */
+/** The sites of a project that have a database: all but those of plain files. */
+const withDatabase = (projectId: string) =>
+  (sites.get(projectId) ?? []).filter((s) => s.kind !== SiteKind.STATIC);
+
+/** Who gets into the databases: each site for itself, and one who only reads. */
+const usersOf = (projectId: string) => {
+  const own = withDatabase(projectId).map((s) => ({
+    id: `db-${s.id}`,
+    name: s.name,
+  }));
+  const user = (name: string, of: typeof own, preset: DatabasePreset) => ({
+    id: `u-${projectId}-${name}`,
+    projectId,
+    name,
+    engine: DatabaseEngine.MARIADB,
+    state: DatabaseState.READY,
+    grants: of.map((d) => ({ databaseId: d.id, databaseName: d.name, preset })),
+  });
+  return [
+    ...own.slice(0, 2).map((d) => user(d.name, [d], DatabasePreset.ALL)),
+    ...(own.length > 1 ? [user("reports", own.slice(0, 2), DatabasePreset.READ_ONLY)] : []),
+  ];
+};
+
 const databases: {
   id: string;
   projectId: string;
