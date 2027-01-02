@@ -758,6 +758,7 @@ message AgentRequest {
     ReadUnpackRequest read_unpack = 86;
     FindDatabaseUsesRequest find_database_uses = 87;
     ReadHeldMailRequest read_held_mail = 88;
+    CompareWordPressCopyRequest compare_wordpress_copy = 89;
   }
 }
 
@@ -844,6 +845,7 @@ message AgentResponse {
     ReadUnpackResponse read_unpack = 86;
     FindDatabaseUsesResponse find_database_uses = 87;
     ReadHeldMailResponse read_held_mail = 88;
+    CompareWordPressCopyResponse compare_wordpress_copy = 89;
   }
 }
 
@@ -1260,6 +1262,7 @@ message StartWordPressJobRequest {
     WordPressUpdate update = 3;
     WordPressUndo undo = 4;
     WordPressMove move = 5;
+    WordPressBring bring = 6;
   }
 }
 
@@ -1281,7 +1284,75 @@ message WordPressMove {
   string url = 1;
 }
 
+// WordPressBring has a live site get what was changed in a copy of it
+// (ADR-0087). What was changed on the live site as well is refused, unless it is
+// named in over, and then nothing of all of it happens.
+message WordPressBring {
+  // The copy's name.
+  string copy = 1;
+  // What to bring, by WordPressChange.id.
+  repeated string changes = 2;
+  // Those of them whose changes on the live site may be lost.
+  repeated string over = 3;
+}
+
 message StartWordPressJobResponse {}
+
+// CompareWordPressCopyRequest asks what was changed in a copy since it was made,
+// and what its live site has got since.
+message CompareWordPressCopyRequest {
+  string account = 1;
+  // The copy's name.
+  string site = 2;
+}
+
+message CompareWordPressCopyResponse {
+  repeated WordPressChange changes = 1;
+  // How many more there are than were told.
+  uint32 more = 2;
+  WordPressSince since = 3;
+  // Tables that cannot be compared any more, as an update has changed their form.
+  repeated string skipped = 4;
+  // Why they could not be compared; nothing else is set then.
+  string error = 5;
+}
+
+// WordPressSince is what visitors and others have done on a live site since a
+// copy of it was made.
+message WordPressSince {
+  uint32 orders = 1;
+  uint32 comments = 2;
+  uint32 people = 3;
+  // Pages, posts and products that were written or changed.
+  uint32 posts = 4;
+}
+
+// WordPressChange is something that was changed in a copy.
+message WordPressChange {
+  // Such as "plugin:woocommerce" or "post:42".
+  string id = 1;
+  // "core", "plugin", "theme", "translations", "pictures", "files", "look", "post",
+  // "terms", "settings" or "table".
+  string kind = 2;
+  // What people call it; of files and tables, their names.
+  string title = 3;
+  // Of a post, its type, such as "page" or "product".
+  string type = 4;
+  // "added", "changed" or "removed".
+  string state = 5;
+  // Of a plugin, a theme or WordPress, the version on the live site and in the
+  // copy.
+  string from = 6;
+  string to = 7;
+  // How many files, pictures, settings or rows.
+  uint32 count = 8;
+  // It was changed on the live site, too.
+  bool live_changed = 9;
+  // "on" or "off" if the copy turned it on or off.
+  string active = 10;
+  // The names of some of its files or settings.
+  repeated string names = 11;
+}
 
 // ReadWordPressJobRequest asks for a site's last job.
 message ReadWordPressJobRequest {
@@ -1308,7 +1379,7 @@ message WordPressJob {
     // The site no longer worked, so the copy was put back.
     STATE_PUT_BACK = 4;
   }
-  // "update", "undo" or "move".
+  // "update", "undo", "move" or "bring".
   string kind = 1;
   State state = 2;
   google.protobuf.Timestamp started_at = 3;

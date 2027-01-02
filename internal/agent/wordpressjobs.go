@@ -54,6 +54,7 @@ const (
 	jobUpdate = "update"
 	jobUndo   = "undo"
 	jobMove   = "move"
+	jobBring  = "bring" // from a copy (ADR-0087)
 	jobWhole  = "whole" // only asks: see reopen
 )
 
@@ -248,6 +249,9 @@ func (w *wordPress) startJob(ctx context.Context, spec *agentv1.SiteSpec, r *age
 	case *agentv1.StartWordPressJobRequest_Move:
 		bad = checkMove(spec, j.Move.GetUrl())
 		st.Kind, st.Env = jobMove, map[string]string{"WP_URL": j.Move.GetUrl()}
+	case *agentv1.StartWordPressJobRequest_Bring:
+		env, why := w.checkBring(spec, j.Bring)
+		bad, st.Kind, st.Env = why, jobBring, env
 	case *agentv1.StartWordPressJobRequest_Undo:
 		if made, err := w.copyMade(st.Account, st.Site); err != nil {
 			return refusal(agentv1.AgentError_CODE_FAILED, oneLine(err))
@@ -396,14 +400,16 @@ func (w *wordPress) checkAfter(ctx context.Context, spec *agentv1.SiteSpec, st *
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
-	if broken != "" && st.Before.broke(homePage{Code: http.StatusOK}) == "" {
+	// Half of what was to come from a copy is worse than nothing of it.
+	half := st.Kind == jobBring && st.Problem != ""
+	if half || broken != "" && st.Before.broke(homePage{Code: http.StatusOK}) == "" {
 		// Only this job's own copy: an older one has less than the site had.
 		made, err := w.copyMade(st.Account, st.Site)
 		if err != nil {
 			return err
 		}
 		if !made.IsZero() && !made.Before(st.Started.Truncate(time.Second)) {
-			w.log.Warn("a site no longer works after a change to its WordPress: putting the copy back", "site", siteKey(spec), "problem", broken)
+			w.log.Warn("a site no longer works after a change to its WordPress, or that failed: putting the copy back", "site", siteKey(spec), "problem", broken)
 			return w.update(st, func() { st.Broken, st.Phase = broken, phaseBack })
 		}
 	}

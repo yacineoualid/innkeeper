@@ -161,6 +161,8 @@ func (w *wordPress) answer(ctx context.Context, req *agentv1.AgentRequest) (*age
 		acct, name = r.ReadWordpressJob.GetAccount(), r.ReadWordpressJob.GetSite()
 	case *agentv1.AgentRequest_ReadHeldMail:
 		acct, name = r.ReadHeldMail.GetAccount(), r.ReadHeldMail.GetSite()
+	case *agentv1.AgentRequest_CompareWordpressCopy:
+		acct, name = r.CompareWordpressCopy.GetAccount(), r.CompareWordpressCopy.GetSite()
 	default:
 		return nil, false
 	}
@@ -207,6 +209,8 @@ func (w *wordPress) answer(ctx context.Context, req *agentv1.AgentRequest) (*age
 		return w.signIn(ctx, spec, r.SignInWordpress.GetLogin()), true
 	case *agentv1.AgentRequest_StartWordpressJob:
 		return w.startJob(ctx, spec, r.StartWordpressJob), true
+	case *agentv1.AgentRequest_CompareWordpressCopy:
+		return w.compareCopy(ctx, spec), true
 	}
 	return nil, false
 }

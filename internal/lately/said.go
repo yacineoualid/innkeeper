@@ -135,6 +135,9 @@ var sayings = map[string]saying{
 	audit.ActionWordPressUndone: {kind: sites, tell: func(d details) said {
 		return said{what: "put WordPress of " + d["name"] + " back to before its last change", brief: "undid an update"}
 	}},
+	audit.ActionWordPressBrought: {kind: sites, tell: func(d details) said {
+		return said{what: "brought changes from the copy " + d["copy"] + " to " + d["name"], brief: "brought changes from a copy", more: things(d["changes"])}
+	}},
 	audit.ActionWordPressMoved: {kind: sites, tell: func(d details) said {
 		return said{what: "moved WordPress of " + d["name"] + " to its address", brief: "moved WordPress to its address", more: d.of("domain", "to")}
 	}},
@@ -312,6 +315,14 @@ func addedSite(d details) said {
 		s.more = "With " + readable(app)
 	}
 	return s
+}
+
+// things says how many changes came from a copy.
+func things(n string) string {
+	if n == "1" {
+		return "One thing"
+	}
+	return n + " things"
 }
 
 func nightly(d details) said {

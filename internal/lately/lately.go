@@ -409,7 +409,7 @@ func common(files []string) string {
 // undoable are the events that are the last change to the WordPress of a site: only that one can be undone.
 func (s *Service) undoable(ctx context.Context, q *db.Queries, project uuid.UUID) (map[int64]bool, error) {
 	rows, err := q.LastWordPressChanges(ctx, db.LastWordPressChangesParams{
-		ProjectID: project, Actions: []string{audit.ActionWordPressUpdated, audit.ActionWordPressMoved, audit.ActionWordPressUndone},
+		ProjectID: project, Actions: []string{audit.ActionWordPressUpdated, audit.ActionWordPressMoved, audit.ActionWordPressBrought, audit.ActionWordPressUndone},
 	})
 	if err != nil {
 		return nil, err

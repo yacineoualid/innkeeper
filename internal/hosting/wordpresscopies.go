@@ -21,6 +21,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/hosting/installation"
 	"github.com/yacineoualid/innkeeper/internal/hosting/site"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
+	"github.com/yacineoualid/innkeeper/internal/nodes"
 	"github.com/yacineoualid/innkeeper/internal/plans"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
@@ -269,4 +270,100 @@ func (h wordPressHandler) ReadHeldMail(ctx context.Context, req *hostingv1.ReadH
 		return nil, errNoMail
 	}
 	return &hostingv1.ReadHeldMailResponse{Mail: mails[0]}, nil
+}
+
+var (
+	changeKinds = map[string]hostingv1.WordPressChangeKind{
+		"core":         hostingv1.WordPressChangeKind_WORD_PRESS_CHANGE_KIND_CORE,
+		"plugin":       hostingv1.WordPressChangeKind_WORD_PRESS_CHANGE_KIND_PLUGIN,
+		"theme":        hostingv1.WordPressChangeKind_WORD_PRESS_CHANGE_KIND_THEME,
+		"translations": hostingv1.WordPressChangeKind_WORD_PRESS_CHANGE_KIND_TRANSLATIONS,
+		"pictures":     hostingv1.WordPressChangeKind_WORD_PRESS_CHANGE_KIND_PICTURES,
+		"files":        hostingv1.WordPressChangeKind_WORD_PRESS_CHANGE_KIND_FILES,
+		"look":         hostingv1.WordPressChangeKind_WORD_PRESS_CHANGE_KIND_LOOK,
+		"post":         hostingv1.WordPressChangeKind_WORD_PRESS_CHANGE_KIND_POST,
+		"terms":        hostingv1.WordPressChangeKind_WORD_PRESS_CHANGE_KIND_TERMS,
+		"settings":     hostingv1.WordPressChangeKind_WORD_PRESS_CHANGE_KIND_SETTINGS,
+		"table":        hostingv1.WordPressChangeKind_WORD_PRESS_CHANGE_KIND_TABLE,
+	}
+	changeStates = map[string]hostingv1.WordPressChangeState{
+		"added":   hostingv1.WordPressChangeState_WORD_PRESS_CHANGE_STATE_ADDED,
+		"changed": hostingv1.WordPressChangeState_WORD_PRESS_CHANGE_STATE_CHANGED,
+		"removed": hostingv1.WordPressChangeState_WORD_PRESS_CHANGE_STATE_REMOVED,
+	}
+)
+
+// CompareWordPressCopy, like reading a WordPress, is not audited.
+func (h wordPressHandler) CompareWordPressCopy(ctx context.Context, req *hostingv1.CompareWordPressCopyRequest) (*hostingv1.CompareWordPressCopyResponse, error) {
+	st, _, err := h.copyAndLive(ctx, req.GetSiteId())
+	if err != nil {
+		return nil, err
+	}
+	resp, err := h.s.ask(ctx, st.NodeID, &agentv1.AgentRequest{Body: &agentv1.AgentRequest_CompareWordpressCopy{
+		CompareWordpressCopy: &agentv1.CompareWordPressCopyRequest{Account: st.AccountName, Site: st.Name},
+	}}, nodes.MaxRequestTimeout)
+	if err := h.s.askError(ctx, "ask the server to compare a copy with its site", resp, err); err != nil {
+		return nil, err
+	}
+	got := resp.GetCompareWordpressCopy()
+	switch {
+	case got == nil:
+		return nil, connect.NewError(connect.CodeInternal, "the server's answer holds no comparison")
+	case got.GetError() != "":
+		return nil, connect.NewError(connect.CodeFailedPrecondition, got.GetError())
+	}
+	s := got.GetSince()
+	out := &hostingv1.CompareWordPressCopyResponse{
+		More: got.GetMore(), Skipped: got.GetSkipped(),
+		Since: &hostingv1.WordPressSince{Orders: s.GetOrders(), Comments: s.GetComments(), People: s.GetPeople(), Posts: s.GetPosts()},
+	}
+	for _, c := range got.GetChanges() {
+		out.Changes = append(out.Changes, &hostingv1.WordPressChange{
+			Id: c.GetId(), Kind: changeKinds[c.GetKind()], Title: c.GetTitle(), Type: c.GetType(), State: changeStates[c.GetState()],
+			FromVersion: c.GetFrom(), ToVersion: c.GetTo(), Count: c.GetCount(), LiveChanged: c.GetLiveChanged(),
+			TurnedOn: c.GetActive() == "on", TurnedOff: c.GetActive() == "off", Names: c.GetNames(),
+		})
+	}
+	return out, nil
+}
+
+// copyAndLive returns a copy that is there, and the site that it was made of.
+func (h wordPressHandler) copyAndLive(ctx context.Context, siteID string) (here, live db.GetSiteForSyncRow, err error) {
+	if here, err = h.copyOfSite(ctx, siteID); err != nil {
+		return here, live, err
+	}
+	if here.CopiedAt == nil {
+		return here, live, connect.NewError(connect.CodeFailedPrecondition, "the copy is still being made")
+	}
+	live, err = h.s.store.Queries().GetSiteForSync(ctx, *here.CopyOf)
+	if err != nil {
+		return here, live, h.s.fail(ctx, "read the site of a copy", err)
+	}
+	if live.RemovedAt != nil || live.Kind != site.KindPHP {
+		return here, live, connect.NewError(connect.CodeFailedPrecondition, "the site "+live.Name+", which this is a copy of, is gone, or is no PHP site any longer")
+	}
+	return here, live, nil
+}
+
+// BringWordPressCopy begins a change of the live site, which its job tells of.
+func (h wordPressHandler) BringWordPressCopy(ctx context.Context, req *hostingv1.BringWordPressCopyRequest) (*hostingv1.BringWordPressCopyResponse, error) {
+	if len(req.GetChangeIds()) == 0 {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "choose what to bring")
+	}
+	here, live, err := h.copyAndLive(ctx, req.GetSiteId())
+	if err != nil {
+		return nil, err
+	}
+	// The agent checks the names.
+	job := &agentv1.StartWordPressJobRequest{Job: &agentv1.StartWordPressJobRequest_Bring{Bring: &agentv1.WordPressBring{
+		Copy: here.Name, Changes: req.GetChangeIds(), Over: req.GetOverwriteIds(),
+	}}}
+	details := map[string]string{"copy": here.Name, "changes": strconv.Itoa(len(req.GetChangeIds()))}
+	if n := len(req.GetOverwriteIds()); n > 0 {
+		details["overwritten"] = strconv.Itoa(n)
+	}
+	if err := h.start(ctx, live, job, audit.ActionWordPressBrought, details); err != nil {
+		return nil, err
+	}
+	return &hostingv1.BringWordPressCopyResponse{}, nil
 }

@@ -344,6 +344,7 @@ const (
 	ActionWordPressSignedIn          = "hosting.wordpress_signed_in"
 	ActionWordPressUpdated           = "hosting.wordpress_updated"
 	ActionWordPressCopied            = "hosting.wordpress_copied"
+	ActionWordPressBrought           = "hosting.wordpress_brought"
 	ActionWordPressUndone            = "hosting.wordpress_undone"
 	ActionWordPressMoved             = "hosting.wordpress_moved"
 	ActionBackupStarted              = "backup.started"

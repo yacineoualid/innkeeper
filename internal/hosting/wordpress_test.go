@@ -22,15 +22,17 @@ import (
 func TestWordPressServiceAccessRules(t *testing.T) {
 	methods := hostingv1.File_innkeeper_hosting_v1_wordpress_proto.Services().ByName("WordPressService").Methods()
 	tests := map[string]auth.Rule{
-		"ReadWordPress":       {Permission: auth.PermHostingRead},
-		"ReadWordPressJob":    {Permission: auth.PermHostingRead},
-		"SignInToWordPress":   {Permission: auth.PermHostingManage},
-		"UpdateWordPress":     {Permission: auth.PermHostingManage},
-		"UndoWordPressUpdate": {Permission: auth.PermHostingManage},
-		"MoveWordPress":       {Permission: auth.PermHostingManage},
-		"CopyWordPress":       {Permission: auth.PermHostingManage},
-		"ListHeldMails":       {Permission: auth.PermHostingManage},
-		"ReadHeldMail":        {Permission: auth.PermHostingManage},
+		"ReadWordPress":        {Permission: auth.PermHostingRead},
+		"ReadWordPressJob":     {Permission: auth.PermHostingRead},
+		"SignInToWordPress":    {Permission: auth.PermHostingManage},
+		"UpdateWordPress":      {Permission: auth.PermHostingManage},
+		"UndoWordPressUpdate":  {Permission: auth.PermHostingManage},
+		"MoveWordPress":        {Permission: auth.PermHostingManage},
+		"CopyWordPress":        {Permission: auth.PermHostingManage},
+		"CompareWordPressCopy": {Permission: auth.PermHostingRead},
+		"BringWordPressCopy":   {Permission: auth.PermHostingManage},
+		"ListHeldMails":        {Permission: auth.PermHostingManage},
+		"ReadHeldMail":         {Permission: auth.PermHostingManage},
 	}
 	if methods.Len() != len(tests) {
 		t.Errorf("WordPressService has %d methods, the test knows %d", methods.Len(), len(tests))

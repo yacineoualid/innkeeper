@@ -70,6 +70,19 @@ service WordPressService {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "hosting.manage";
   }
+  // CompareWordPressCopy says what was changed in a copy since it was made, and
+  // what the live site has got since (ADR-0087).
+  rpc CompareWordPressCopy(CompareWordPressCopyRequest) returns (CompareWordPressCopyResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
+  // BringWordPressCopy brings some of that to the live site, whose
+  // ReadWordPressJob says how far it is. What the live site has got since stays.
+  // The site is kept before, as for an update, and comes back by itself if it
+  // does not work afterwards.
+  rpc BringWordPressCopy(BringWordPressCopyRequest) returns (BringWordPressCopyResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
   // ReadWordPressJob returns the last change of a WordPress, such as an update,
   // and whether there is a copy to put back.
   rpc ReadWordPressJob(ReadWordPressJobRequest) returns (ReadWordPressJobResponse) {
@@ -202,6 +215,99 @@ message CopyWordPressResponse {
   Site site = 1;
 }
 
+message CompareWordPressCopyRequest {
+  // The copy.
+  string site_id = 1 [(innkeeper.options.v1.names) = NAMES_SITE];
+}
+
+message CompareWordPressCopyResponse {
+  repeated WordPressChange changes = 1;
+  // How many more there are than are told here.
+  uint32 more = 2;
+  WordPressSince since = 3;
+  // Tables of plugins that cannot be compared any more, as an update has changed
+  // their form.
+  repeated string skipped = 4;
+}
+
+// WordPressSince is what the live site has got since a copy of it was made. All
+// of it stays when something is brought.
+message WordPressSince {
+  uint32 orders = 1;
+  uint32 comments = 2;
+  uint32 people = 3;
+  // Pages, posts and products that were written or changed.
+  uint32 posts = 4;
+}
+
+// WordPressChange is something that was changed in a copy. Its texts come from the
+// site's own code and its content: show them as text, and trust none.
+message WordPressChange {
+  // What BringWordPressCopy knows it by.
+  string id = 1;
+  WordPressChangeKind kind = 2;
+  // What people call it; of files and tables, their names. Empty for what is
+  // there only once, such as the pictures.
+  string title = 3;
+  // Of a post, its type, such as "page" or "product".
+  string type = 4;
+  WordPressChangeState state = 5;
+  // Of a plugin, a theme or WordPress, the version on the live site, and that in
+  // the copy.
+  string from_version = 6;
+  string to_version = 7;
+  // How many files, pictures, settings or rows.
+  uint32 count = 8;
+  // It was changed on the live site, too: bringing it takes that away.
+  bool live_changed = 9;
+  // The copy turned it on, or off.
+  bool turned_on = 10;
+  bool turned_off = 11;
+  // The names of some of its files or settings.
+  repeated string names = 12;
+}
+
+enum WordPressChangeKind {
+  WORD_PRESS_CHANGE_KIND_UNSPECIFIED = 0;
+  // WordPress itself.
+  WORD_PRESS_CHANGE_KIND_CORE = 1;
+  WORD_PRESS_CHANGE_KIND_PLUGIN = 2;
+  WORD_PRESS_CHANGE_KIND_THEME = 3;
+  WORD_PRESS_CHANGE_KIND_TRANSLATIONS = 4;
+  WORD_PRESS_CHANGE_KIND_PICTURES = 5;
+  // Other files, by the folder that they are in.
+  WORD_PRESS_CHANGE_KIND_FILES = 6;
+  // How the site looks: the theme's settings, menus, templates, widgets, its name.
+  WORD_PRESS_CHANGE_KIND_LOOK = 7;
+  // A page, a post, a product or something like them.
+  WORD_PRESS_CHANGE_KIND_POST = 8;
+  // Categories and tags.
+  WORD_PRESS_CHANGE_KIND_TERMS = 9;
+  // Other settings, of WordPress and of plugins.
+  WORD_PRESS_CHANGE_KIND_SETTINGS = 10;
+  // What a plugin keeps in a table of its own.
+  WORD_PRESS_CHANGE_KIND_TABLE = 11;
+}
+
+enum WordPressChangeState {
+  WORD_PRESS_CHANGE_STATE_UNSPECIFIED = 0;
+  WORD_PRESS_CHANGE_STATE_ADDED = 1;
+  WORD_PRESS_CHANGE_STATE_CHANGED = 2;
+  WORD_PRESS_CHANGE_STATE_REMOVED = 3;
+}
+
+message BringWordPressCopyRequest {
+  // The copy.
+  string site_id = 1 [(innkeeper.options.v1.names) = NAMES_SITE];
+  // What to bring, by WordPressChange.id.
+  repeated string change_ids = 2;
+  // Those of them that were changed on the live site, too, and whose changes
+  // there may be lost. If others are found to be, nothing happens at all.
+  repeated string overwrite_ids = 3;
+}
+
+message BringWordPressCopyResponse {}
+
 message ListHeldMailsRequest {
   string site_id = 1 [(innkeeper.options.v1.names) = NAMES_SITE];
 }
@@ -264,6 +370,8 @@ enum WordPressJobKind {
   WORD_PRESS_JOB_KIND_UPDATE = 1;
   WORD_PRESS_JOB_KIND_UNDO = 2;
   WORD_PRESS_JOB_KIND_MOVE = 3;
+  // Something came from a copy.
+  WORD_PRESS_JOB_KIND_BRING = 4;
 }
 
 enum WordPressJobState {

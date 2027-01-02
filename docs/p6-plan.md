@@ -70,6 +70,7 @@ Sizes as before: **S** is about one pull request, **M** two or three, **L** four
 - **Copy**, on the WordPress card: files, database, and the address changed, in a site beside it. It takes about as long as a backup does.
 - It is locked, and says on each page that it is a copy. It sends no mail, but shows what it would have sent. Its jobs rest. Payment plugins that we know are switched to their test mode, and the list says which we do not know.
 - **Back to the live site**: only the files, such as a new theme, or chosen tables, or all. First it says what the live site has got since the copy was made: *3 orders, 12 comments*. They are never overwritten without a word. Before it, the site is kept, for the way back.
+- *Built otherwise (2027-01-02): not tables go back, but the rows and files that were changed in the copy. What the live site has got since stays, always. Tables in the place of others would have broken a shop's next order ([ADR-0087](adr/0087-a-copy-of-a-wordpress-site.md), decision 11).*
 - It counts towards the plan's sites and space.
 
 ### 2. Updates that are tried first (M)
