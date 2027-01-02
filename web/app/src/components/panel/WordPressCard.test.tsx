@@ -13,6 +13,11 @@ import {
   WordPressJobKind,
   WordPressJobState,
   WordPressService,
+  WordPressTriedKind,
+  WordPressTriedState,
+  WordPressTryOutcome,
+  type WordPressTrySchema,
+  WordPressTryState,
 } from "@innkeeper/api";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -258,6 +263,61 @@ describe("WordPressCard", () => {
     expect(await region.findByRole("link", { name: "sign in here" })).toHaveAttribute(
       "href",
       "https://example.com/.innkeeper/login#T",
+    );
+  });
+
+  it("tries updates on a copy first, and says what stayed out", async () => {
+    const asked: unknown[][] = [];
+    let last: MessageInitShape<typeof WordPressTrySchema> | undefined;
+    const transport = createRouterTransport(({ service }) => {
+      service(WordPressService, {
+        readWordPress: () => create(ReadWordPressResponseSchema, { wordpress }),
+        readWordPressJob: () => ({}),
+        readWordPressTry: () => ({ last, care: {} }),
+        tryWordPressUpdates: (r) => {
+          asked.push(["try", r.core, r.plugins]);
+          last = { state: WordPressTryState.TRYING, message: "Trying Akismet 2." };
+          return {};
+        },
+        stopWordPressTry: () => {
+          asked.push(["stop"]);
+          last = {
+            state: WordPressTryState.ENDED,
+            outcome: WordPressTryOutcome.HELD,
+            endedAt: timestampFromDate(new Date()),
+            updates: [
+              {
+                kind: WordPressTriedKind.PLUGIN,
+                name: "akismet",
+                title: "Akismet",
+                to: "2",
+                state: WordPressTriedState.FAILED,
+                problem: "There is not enough room.",
+              },
+            ],
+          };
+          return {};
+        },
+        updateWordPress: (r) => {
+          asked.push(["update", r.core, r.plugins]);
+          return {};
+        },
+      });
+    });
+    renderWithApi(<WordPressCard site={site} canManage />, transport);
+    const it = within(await card());
+    fireEvent.click(await it.findByRole("button", { name: "Update all of blog" }));
+    expect(await it.findByText("Trying Akismet 2.")).toBeVisible();
+    expect(it.queryByRole("button", { name: /^Update/ })).toBeNull();
+    await expectAccessible();
+    fireEvent.click(it.getByRole("button", { name: "Stop trying updates of blog" }));
+    expect(await it.findByText("There is not enough room.")).toBeVisible();
+    // What stayed out is not chosen again by itself.
+    expect(it.getByRole("checkbox", { name: "Akismet (plugin)" })).not.toBeChecked();
+    fireEvent.click(it.getByRole("button", { name: "Update without trying: blog" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Update now" }));
+    await waitFor(() =>
+      expect(asked).toEqual([["try", true, ["akismet"]], ["stop"], ["update", true, []]]),
     );
   });
 });

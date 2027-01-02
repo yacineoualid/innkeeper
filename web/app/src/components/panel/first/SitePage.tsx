@@ -12,6 +12,7 @@ import {
   SiteKind,
   SiteService,
   type SiteTraffic,
+  WordPressService,
 } from "@innkeeper/api";
 import {
   Badge,
@@ -92,6 +93,9 @@ import { useTrouble } from "./useTrouble.ts";
 // Few sites have a copy: what it takes to look into one comes with its page.
 const CopyChanges = lazy(() =>
   import("../copies/CopyChanges.tsx").then((m) => ({ default: m.CopyChanges })),
+);
+const UpdatesCare = lazy(() =>
+  import("../copies/UpdatesCare.tsx").then((m) => ({ default: m.UpdatesCare })),
 );
 const KeptMail = lazy(() =>
   import("../copies/KeptMail.tsx").then((m) => ({ default: m.KeptMail })),
@@ -742,6 +746,12 @@ const several = (n: number, one: string, more: string) => (n === 1 ? one : `${n}
 function HowSetUp({ site, traffic }: Pick<SiteProps, "site" | "traffic">) {
   const rules = useQuery(SiteService.method.getSiteRules, { siteId: site.id }, { retry: false })
     .data?.rules;
+  const updates = site.wordpress && !site.copy && !site.installation;
+  const care = useQuery(
+    WordPressService.method.readWordPressTry,
+    { siteId: site.id },
+    { enabled: updates, retry: false },
+  ).data?.care;
   const main = site.domains.find((d) => d.primary)?.name ?? site.previewDomain;
   const others = site.domains.filter((d) => !d.primary);
   const www = others.some((d) => d.name === `www.${main}`);
@@ -758,6 +768,13 @@ function HowSetUp({ site, traffic }: Pick<SiteProps, "site" | "traffic">) {
     runs: runsOn(site),
   };
   if (!site.installation) {
+    if (updates) {
+      now.updates =
+        care &&
+        (care.atNight
+          ? "Tried at night on a copy, and made if nothing is worse"
+          : "When you say so, tried on a copy first");
+    }
     now.visitors = site.locked
       ? "Nobody: it is closed"
       : rules &&
@@ -920,6 +937,12 @@ function Part({ id, site, traffic, canManage, onChange }: SiteProps & { id: Site
         return <SiteRulesPart site={site} of={id} canManage={canManage} />;
       case "apps":
         return <PathRoutes {...props} apps={apps} />;
+      case "updates":
+        return (
+          <Suspense fallback={<p className="text-fg-muted">Loading…</p>}>
+            <UpdatesCare site={site} canManage={canManage} />
+          </Suspense>
+        );
       case "care":
         return traffic ? (
           <Card title="Whether it works">

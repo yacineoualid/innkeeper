@@ -78,6 +78,7 @@ Sizes as before: **S** is about one pull request, **M** two or three, **L** four
 - **On a copy, and then on the site.** The first pages and those that matter, such as the checkout, are compared before and after: the answer, the title, the text, what is missing, messages of PHP. If nothing is worse, the update goes to the live site. If something is, the site stays as it is, and the page shows what.
 - **By itself, at night**, for whoever wants it. An email says what was done, or what was not and why.
 - For whoever looks after many sites: all of them in one list, and one click.
+- *Built (2027-01-02) but for that list, which comes with slice 3: it has to know the versions of all sites, and slice 3 gathers them for the known holes ([ADR-0088](adr/0088-updates-that-are-tried-first.md)).*
 
 ### 3. Known holes (M)
 

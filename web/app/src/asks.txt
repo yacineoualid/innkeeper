@@ -703,7 +703,11 @@ WordPressService.moveWordPress
 WordPressService.readHeldMail
 WordPressService.readWordPress
 WordPressService.readWordPressJob
+WordPressService.readWordPressTry
+WordPressService.setWordPressCare
 WordPressService.signInToWordPress
+WordPressService.stopWordPressTry
+WordPressService.tryWordPressUpdates
 WordPressService.undoWordPressUpdate
 WordPressService.updateWordPress
 ZoneService.changeRecords

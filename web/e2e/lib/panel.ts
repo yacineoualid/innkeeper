@@ -81,6 +81,7 @@ export const isThere = /^(Ready|Up|Waits for you)$/;
 const sitePages = {
   Address: null,
   "What it runs": null,
+  "Updates of WordPress": null,
   "Who may come in": null,
   "Where old addresses lead": null,
   "Filter for attacks": null,

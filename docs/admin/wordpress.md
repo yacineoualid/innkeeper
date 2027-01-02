@@ -18,15 +18,30 @@ The dashboard's address must be one of the site's. If it is not, [move WordPress
 
 The page lists the updates of WordPress, its plugins, its themes and its translations. **Update all** installs them, or choose **Only some of them** first. **Check for updates** asks WordPress.org again; otherwise WordPress asks twice a day.
 
-1. The server copies the site's files and its database. There must be room for it: if there is not, nothing is changed and the card says so.
-2. It updates them, and shows what happens.
-3. It asks the site for its home page. **If the page worked before the update and does not work after it, the server puts the copy back at once**, and the card says what was wrong.
+**They are tried on a copy first** ([ADR-0088](../adr/0088-updates-that-are-tried-first.md)). The site works as always meanwhile, and the page shows how far it is. For a shop with 360 MB of files, it took one to two minutes here. You can close the page.
 
-Only the home page is checked. Look at the rest of the site yourself, such as the checkout of a shop.
+1. The server makes [a copy](#a-copy-to-try-things-on) of the site, which sends no mail and charges nobody. Nobody meets it, and the plan does not count it as a site. Its files take room while it is there.
+2. It looks at **the pages that matter**: the home page, the shop, a product, the basket and the checkout with something in the basket, pages with a form, what the menus lead to, what you worked on last, and the dashboard. Then it updates the copy, and looks at them again.
+3. **If nothing is worse, the updates are made on the site**, in the same versions. The server keeps the site as it was before. It looks at the pages again, and if one works no longer, the old state comes back at once.
+4. **If something is worse, the server finds out which update it is.** That one stays out, and the others are made. The page says which it was, which page, and what was wrong with it.
+
+Worse is: a page that fails, is empty or leads elsewhere; an error of PHP; a form field, a button or a way to pay that is gone; a missing style or script; or a page that has lost its title or much of its text.
+
+**What it cannot see** is whether a page looks right: the server has no browser. Nor does it try what WooCommerce and others do in the background after an update. Look at the site yourself after a large one.
+
+What stayed out is not chosen any more, and is among [what needs you](first-pages.md). Ask the plugin's maker, or wait for the next version. You can choose it to try it again.
+
+**Update without trying** makes the updates on the site itself, in less than a minute. Take it if you are in a hurry, or have no room for a copy. Only the home page is looked at then, and if that does not work afterwards, the old state comes back.
 
 Some plugins and themes that are paid for are updated by their maker only. The card does not offer their updates if WordPress cannot download them.
 
-WordPress goes on updating itself, as it is set to. The server makes no copy then.
+### At night, by itself
+
+Under **Updates of WordPress**, turn on **Try updates at night**. Between one and five in the morning, by the server's clock, Innkeeper does all of the above by itself, one site after the other. In the morning, whoever looks after the sites gets one email about all of them: what was updated, and what stayed out and why. If there was nothing to do, there is no email. A version that made something worse is not tried again; the next one is.
+
+On the same page, name up to ten **more pages** that must not break, such as `/offers/`.
+
+WordPress goes on updating itself, as it is set to, such as with small updates that close holes. The server makes no copy then.
 
 ### Undoing an update
 
