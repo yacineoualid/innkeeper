@@ -3,14 +3,28 @@
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
 import { RecoveryService } from "@innkeeper/api";
-import { Field, Notice, PrimaryButton } from "@innkeeper/ui";
+import { Button, Field, Notice } from "@innkeeper/ui";
+import { KeyRound, Lock, Mail } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { errorMessage } from "../lib/errors.ts";
 import { formatTime } from "../lib/format.ts";
+import type { FrontLanguage } from "../lib/frontWords.ts";
+import { wayInWords } from "../lib/wayInWords.ts";
 import { createPasskey, passkeysSupported } from "../lib/webauthn.ts";
+import { useFoot } from "./AuthLayout.tsx";
+import { Doorway, formCard } from "./front/Doorway.tsx";
 
-/** Adds a new passkey with a recovery link, then calls onRecovered. */
-export function RecoverForm({ token, onRecovered }: { token: string; onRecovered: () => void }) {
+/** Adds a new passkey with a recovery link, then calls onRecovered. Without one, it asks for a link. */
+export function RecoverForm({
+  token,
+  language = "en",
+  onRecovered,
+}: {
+  token: string;
+  language?: FrontLanguage;
+  onRecovered: () => void;
+}) {
+  const w = wayInWords[language];
   const transport = useTransport();
   // Once used, the link is not asked about again: that counts as a wrong one.
   const [used, setUsed] = useState(false);
@@ -23,9 +37,15 @@ export function RecoverForm({ token, onRecovered }: { token: string; onRecovered
   const [error, setError] = useState<string>();
   const supported = passkeysSupported();
 
-  if (!token) return <AskForLink />;
-  if (recovery.isPending) return <p className="text-fg-muted">Checking the link…</p>;
-  if (recovery.error) return <Notice tone="danger">{errorMessage(recovery.error)}</Notice>;
+  if (!token) return <AskForLink language={language} />;
+  if (recovery.isPending) return <Doorway title={w.moment} />;
+  if (recovery.error) {
+    return (
+      <Doorway title={w.lostTitle}>
+        <Notice tone="danger">{errorMessage(recovery.error)}</Notice>
+      </Doorway>
+    );
+  }
 
   async function recover(event: FormEvent) {
     event.preventDefault();
@@ -47,40 +67,46 @@ export function RecoverForm({ token, onRecovered }: { token: string; onRecovered
 
   const { name, email, expiresAt } = recovery.data;
   return (
-    <form onSubmit={recover} className="flex flex-col gap-4">
-      <p>
-        Create a new passkey for <strong>{name}</strong> ({email}). Every other session of this
-        account will be signed out.
-      </p>
-      <p className="text-xs text-fg-muted">This link works once, until {formatTime(expiresAt)}.</p>
-      {!supported && (
-        <Notice tone="warning">
-          This browser cannot create passkeys here. Use a current browser, and open the link at the
-          panel's own address over HTTPS.
-        </Notice>
-      )}
-      {error && <Notice tone="danger">{error}</Notice>}
-      <PrimaryButton busy={busy} disabled={!supported}>
-        Create a new passkey
-      </PrimaryButton>
-    </form>
+    <Doorway title={w.newTitle} intro={w.newText(name, email)}>
+      <form onSubmit={recover} className="flex flex-col gap-5">
+        <p className="flex gap-3.5 rounded-2xl border border-line bg-surface p-5">
+          <Lock aria-hidden size={19} className="mt-0.5 shrink-0 text-primary-fg" />
+          {w.newOut}
+        </p>
+        {!supported && <Notice tone="warning">{w.unsupported}</Notice>}
+        {error && <Notice tone="danger">{error}</Notice>}
+        <Button
+          type="submit"
+          variant="primary"
+          size="lg"
+          busy={busy}
+          disabled={!supported}
+          className="min-h-14 w-full gap-3"
+        >
+          {!busy && <KeyRound aria-hidden size={18} />}
+          {w.newButton}
+        </Button>
+        <p className="text-center text-sm text-fg-muted">{w.newUntil(formatTime(expiresAt))}</p>
+      </form>
+    </Doorway>
   );
 }
 
 /** Asks for a link by email, where emails can be sent, and says how staff get one. */
-function AskForLink() {
+function AskForLink({ language }: { language: FrontLanguage }) {
+  const w = wayInWords[language];
   const transport = useTransport();
+  const { foot } = useFoot(language);
   const options = useQuery(RecoveryService.method.getRecoveryOptions);
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [asked, setAsked] = useState<string>();
 
-  async function ask(event: FormEvent) {
-    event.preventDefault();
+  async function ask(event?: FormEvent) {
+    event?.preventDefault();
     setBusy(true);
     setError(undefined);
-    setAsked(undefined);
     try {
       await createClient(RecoveryService, transport).requestRecovery({ email });
       setAsked(email.trim());
@@ -91,18 +117,61 @@ function AskForLink() {
     }
   }
 
-  if (options.isPending) return <p className="text-fg-muted">Loading…</p>;
-  if (options.error) return <Notice tone="danger">{errorMessage(options.error)}</Notice>;
-  return (
-    <div className="flex flex-col gap-5">
-      {options.data.emails ? (
-        <form onSubmit={ask} className="flex flex-col gap-4">
-          <p className="text-sm">
-            Enter the email address of your account. You get a link with which you make a new
-            passkey.
+  if (options.isPending) return <Doorway title={w.moment} />;
+  if (options.error) {
+    return (
+      <Doorway title={w.lostTitle}>
+        <Notice tone="danger">{errorMessage(options.error)}</Notice>
+      </Doorway>
+    );
+  }
+  if (asked) {
+    return (
+      <Doorway
+        title={w.sent}
+        intro={
+          <p role="status">
+            {w.sentTo[0]}
+            <strong className="font-semibold break-all text-fg">{asked}</strong>
+            {w.sentTo[1]}
           </p>
+        }
+      >
+        <ul className={`${formCard} gap-3`}>
+          <li className="flex gap-3.5">
+            <Mail aria-hidden size={19} className="mt-0.5 shrink-0 text-primary-fg" />
+            {w.sentOnce}
+          </li>
+          <li className="flex gap-3.5">
+            <Lock aria-hidden size={19} className="mt-0.5 shrink-0 text-primary-fg" />
+            {w.sentOut}
+          </li>
+        </ul>
+        {error && <Notice tone="danger">{error}</Notice>}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Button size="lg" busy={busy} onClick={() => void ask()}>
+            {w.again}
+          </Button>
+          <Button
+            size="lg"
+            onClick={() => {
+              setAsked(undefined);
+              setEmail("");
+            }}
+          >
+            {w.another}
+          </Button>
+        </div>
+        <p className="text-center text-sm text-fg-muted">{w.nothing(foot?.helpEmail ?? "")}</p>
+      </Doorway>
+    );
+  }
+  return (
+    <Doorway title={w.lostTitle} intro={options.data.emails ? w.lostText : w.noEmails}>
+      {options.data.emails && (
+        <form onSubmit={ask} className="flex flex-col gap-5">
           <Field
-            label="Email address"
+            label={w.email}
             type="email"
             required
             autoComplete="email"
@@ -110,29 +179,20 @@ function AskForLink() {
             onChange={(e) => setEmail(e.target.value)}
           />
           {error && <Notice tone="danger">{error}</Notice>}
-          {asked && (
-            <Notice tone="success">
-              If <strong className="break-all">{asked}</strong> belongs to an account here, an email
-              is on its way. Its link works once, for 30 minutes. Nothing there? Look among the
-              unwanted emails, or ask whoever invited you.
-            </Notice>
-          )}
-          <PrimaryButton busy={busy}>Send me a link</PrimaryButton>
+          <Button type="submit" variant="primary" size="lg" busy={busy} className="min-h-14 w-full">
+            {w.send}
+          </Button>
         </form>
-      ) : (
-        <p className="text-sm">
-          This installation cannot send emails. Ask whoever runs the server for a link.
-        </p>
       )}
-      <details className="text-sm">
-        <summary className="cursor-pointer font-medium">If you run the server</summary>
+      <details className="border-t border-line pt-4 text-sm">
+        <summary className="cursor-pointer font-medium">{w.ifYouRun}</summary>
         <div className="mt-2 flex flex-col gap-2">
-          <p>Owners and other staff get a link from the server itself, as root:</p>
-          <pre className="overflow-x-auto rounded-md bg-canvas px-3 py-2 font-mono text-xs">
+          <p>{w.ifYouRunText}</p>
+          <pre className="overflow-x-auto rounded-lg border border-line bg-surface px-3 py-2 font-mono text-xs">
             sudo -u innkeeper innkeeper-core recovery-url --email you@example.com
           </pre>
         </div>
       </details>
-    </div>
+    </Doorway>
   );
 }

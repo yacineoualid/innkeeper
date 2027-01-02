@@ -1,21 +1,41 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { Code, ConnectError } from "@connectrpc/connect";
 import {
+  AuthService,
+  CancellationService,
   ConsentKind,
   DomainFree,
+  InvitationKind,
+  InvitationService,
   OrderAccount,
   OrderState,
   PayService,
   PayState,
   Period,
   ProductKind,
+  RecoveryService,
+  ReportPageService,
+  SetupService,
   ShopService,
   SiteBegins,
   SiteStep,
   TermsRole,
+  WithdrawalService,
 } from "@innkeeper/api";
-import { dayIn, euro, limitsOf, type PlanOfHouse, planOf, plans, withTax } from "../house.ts";
+import {
+  ago,
+  dayIn,
+  euro,
+  limitsOf,
+  minute,
+  type PlanOfHouse,
+  planOf,
+  plans,
+  withTax,
+} from "../house.ts";
 import { type Made, made } from "../transport.ts";
+import { visitor } from "../visitor.ts";
 
 /** The host, as strangers know them. */
 export const host = "Nordlicht Hosting";
@@ -148,8 +168,81 @@ const orders: Record<string, object> = {
   },
 };
 
-/** What strangers ask: what is for sale, an order, and a bill by its link. */
+/** Invitations, by what stands behind the # of their links. */
+const invitations: Record<string, object> = {
+  project: {
+    kind: InvitationKind.PROJECT,
+    organizationName: "Annas Tulips",
+    projectName: "annas-tulips",
+    roleName: "Member",
+    inviterName: "Anna Berger",
+    permissions: ["hosting.read", "hosting.manage", "backups.take"],
+  },
+  staff: {
+    kind: InvitationKind.STAFF,
+    organizationName: host,
+    roleName: "Support",
+    inviterName: "Jonas Falk",
+    permissions: ["support.read", "support.answer", "customers.read", "hosting.read"],
+  },
+  ordered: {
+    kind: InvitationKind.CUSTOMER,
+    organizationName: "Mara Lindqvist",
+    roleName: "Owner",
+    order: { number: "B7K2-9QXM", language: "en", host, name: "Mara Lindqvist" },
+  },
+};
+
+/** What holds for Mara alone: she is not signed in, and has no account. */
+const mara = (): Made[] =>
+  visitor() !== "mara"
+    ? []
+    : [
+        made(AuthService, {
+          getCurrentUser: () => {
+            throw new ConnectError("sign in to continue", Code.Unauthenticated);
+          },
+        }),
+      ];
+
+/** What strangers ask: what is for sale, an order, a bill by its link, and the way in. */
 export const front = (): Made[] => [
+  ...mara(),
+  made(InvitationService, {
+    getInvitation: ({ token }) => ({
+      email: "mara@lindqvist.example",
+      expiresAt: dayIn(6),
+      ...(invitations[token] ?? invitations.project),
+    }),
+  }),
+  made(SetupService, { getSetupState: () => ({ needsFirstAdmin: false }) }),
+  made(RecoveryService, {
+    getRecoveryOptions: () => ({ emails: true }),
+    requestRecovery: () => ({}),
+    getRecovery: () => ({
+      name: "Anna Berger",
+      email: "anna@annas-tulips.example",
+      expiresAt: ago(-25 * minute),
+    }),
+  }),
+  made(CancellationService, {
+    readCancellationPage: () => ({ offered: true, host, language: "en" }),
+  }),
+  made(WithdrawalService, {
+    readWithdrawalPage: () => ({ offered: true, host, language: "en" }),
+  }),
+  made(ReportPageService, {
+    readReportPage: () => ({
+      offered: true,
+      host,
+      language: "en",
+      contacts: {
+        customersEmail: "hello@nordlicht.example",
+        authoritiesEmail: "law@nordlicht.example",
+        authoritiesLanguages: ["de", "en"],
+      },
+    }),
+  }),
   made(ShopService, {
     readShopfront: ({ language }) => ({
       host,

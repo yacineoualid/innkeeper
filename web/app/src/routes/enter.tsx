@@ -25,7 +25,7 @@ function EnterPage() {
   }
 
   return (
-    <AuthLayout title="Opening your panel" plain>
+    <AuthLayout title="Opening your panel">
       <EnterByLink token={token} onEntered={entered} />
     </AuthLayout>
   );

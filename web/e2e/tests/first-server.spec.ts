@@ -644,7 +644,7 @@ test("signs out, then signs in with the passkey", async () => {
   await page.getByRole("button", { name: `Account: ${admin.name}` }).click();
   await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/sign-in/);
-  await page.getByRole("button", { name: "Sign in with a passkey" }).click();
+  await page.getByRole("button", { name: "Sign in with your passkey" }).click();
   await expect(page).toHaveURL(/\/console/);
   await expect(page.getByRole("button", { name: `Account: ${admin.name}` })).toBeVisible();
 });
@@ -1575,7 +1575,8 @@ async function renewByEmail(name: string, address: string) {
     `Attachment: ${number}.pdf`,
   );
 
-  const context = await page.context().browser()?.newContext();
+  // The page speaks the language of whoever comes.
+  const context = await page.context().browser()?.newContext({ locale: "de-DE" });
   const stranger = await context?.newPage();
   if (!context || !stranger) throw new Error("there is no browser for a stranger");
   await stranger.goto("/sign-in");
@@ -6021,7 +6022,7 @@ test("runs what somebody sells in WHMCS, and lets its client in with a click", a
   await client.getByRole("button", { name: "Account: John O'Neill" }).click();
   await client.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(client).toHaveURL(/\/sign-in/);
-  await client.getByRole("button", { name: "Sign in with a passkey" }).click();
+  await client.getByRole("button", { name: "Sign in with your passkey" }).click();
   await expect(openedProject(client, project)).toBeVisible();
   await client.goto("/");
   await client.goto(link);
@@ -6901,7 +6902,7 @@ test("rebuilds the lost server from its backups, with the recovery kit", async (
 
   // Whoever was signed in signs in again, with the same passkey.
   await page.goto("/console");
-  await page.getByRole("button", { name: "Sign in with a passkey" }).click();
+  await page.getByRole("button", { name: "Sign in with your passkey" }).click();
   await expect(page.getByRole("button", { name: `Account: ${admin.name}` })).toBeVisible();
   await page.goto("/console/accounts");
   for (const project of [account, victim.account]) {

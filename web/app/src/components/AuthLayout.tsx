@@ -1,51 +1,57 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { useQuery } from "@connectrpc/connect-query";
+import { ShopService } from "@innkeeper/api";
 import type { ReactNode } from "react";
-import { CancelLink } from "./CancelLink.tsx";
-import { ControlPlaneStatus } from "./ControlPlaneStatus.tsx";
-import { Logo } from "./Logo.tsx";
-import { ReportLink } from "./ReportLink.tsx";
-import { RunsOn } from "./RunsOn.tsx";
-import { ThemeToggle } from "./ThemeToggle.tsx";
-import { WithdrawLink } from "./WithdrawLink.tsx";
+import { useFace } from "../lib/brand.ts";
+import type { FrontLanguage } from "../lib/frontWords.ts";
+import { Doorway, useDocumentLanguage } from "./front/Doorway.tsx";
+import { Front } from "./front/Front.tsx";
 
-/** Frame for the setup and sign-in pages: one centred card. */
+/** What the pages before the panel have around them, and who the host is. */
+export function useFoot(language: FrontLanguage) {
+  const foot = useQuery(
+    ShopService.method.readFoot,
+    { language },
+    { staleTime: Number.POSITIVE_INFINITY },
+  ).data?.foot;
+  const face = useFace();
+  return { foot, host: face?.name || foot?.host || "" };
+}
+
+/** Frame for the pages before the panel: signing in, an invitation, ending a contract, the first setup. */
 export function AuthLayout({
   title,
   intro,
+  language = "en",
+  onLanguage,
+  signIn = false,
+  wide = false,
   children,
-  plain = false,
 }: {
-  title: string;
+  /** Without one, what is in it has its own: it changes on the way. */
+  title?: string;
   intro?: ReactNode;
+  language?: FrontLanguage;
+  /** Without it, the page is in this language alone. */
+  onLanguage?: (language: FrontLanguage) => void;
+  /** With the way to sign in at the top. */
+  signIn?: boolean;
+  /** For a form that the law wants: more room, and no door. */
+  wide?: boolean;
   children: ReactNode;
-  /** For strangers: without what the footer says of the server. */
-  plain?: boolean;
 }) {
+  const { foot } = useFoot(language);
+  useDocumentLanguage(language);
   return (
-    <div className="flex min-h-dvh flex-col px-4 py-6">
-      <header className="mx-auto flex w-full max-w-md items-center justify-between">
-        <Logo />
-        <ThemeToggle />
-      </header>
-      <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-10">
-        <div className="rounded-xl border border-line bg-surface p-6 shadow-xs sm:p-8">
-          <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-          {intro && <div className="mt-2 text-fg-muted">{intro}</div>}
-          <div className="mt-6">{children}</div>
-        </div>
-      </main>
-      {!plain && (
-        <footer className="mx-auto flex w-full max-w-md flex-wrap items-center justify-between gap-x-6 gap-y-2">
-          <ControlPlaneStatus />
-          <span className="flex flex-wrap items-center gap-x-6 gap-y-2">
-            <CancelLink />
-            <WithdrawLink />
-            <ReportLink />
-            <RunsOn />
-          </span>
-        </footer>
+    <Front foot={foot} language={language} onLanguage={onLanguage} signIn={signIn}>
+      {title ? (
+        <Doorway title={title} intro={intro} wide={wide}>
+          {children}
+        </Doorway>
+      ) : (
+        children
       )}
-    </div>
+    </Front>
   );
 }

@@ -9,6 +9,7 @@ import type { CancelLanguage } from "../lib/cancelWords.ts";
 import { errorMessage } from "../lib/errors.ts";
 import { saveText } from "../lib/saveFile.ts";
 import { withdrawWords } from "../lib/withdrawWords.ts";
+import { formCard } from "./front/Doorway.tsx";
 
 type Problems = Partial<Record<"name" | "contract" | "email", string>>;
 
@@ -60,40 +61,42 @@ export function WithdrawForm({
 
   if (done) {
     return (
-      <div className="flex flex-col gap-4">
+      <div className={formCard}>
         <Notice tone="success" title={w.done}>
           {done.emailed ? w.doneEmailed(values.email.trim()) : w.doneNotEmailed}
         </Notice>
-        <pre className="overflow-x-auto rounded-md border border-line p-3 text-sm whitespace-pre-wrap">
+        <pre className="overflow-x-auto rounded-lg border border-line p-3 text-sm whitespace-pre-wrap">
           {done.text}
         </pre>
         <div>
-          <Button onClick={() => saveText(w.fileName, done.text)}>{w.save}</Button>
+          <Button size="md" onClick={() => saveText(w.fileName, done.text)}>
+            {w.save}
+          </Button>
         </div>
       </div>
     );
   }
   return (
     <form onSubmit={withdraw} noValidate aria-label={w.title} className="flex flex-col gap-5">
-      <Field label={w.name} autoComplete="name" {...field("name")} />
-      <Field label={w.contract} hint={w.contractHint} {...field("contract")} />
-      <Field
-        label={w.email}
-        hint={w.emailHint}
-        type="email"
-        autoComplete="email"
-        {...field("email")}
-      />
+      <div className={formCard}>
+        <Field label={w.name} autoComplete="name" {...field("name")} />
+        <Field label={w.contract} hint={w.contractHint} {...field("contract")} />
+        <Field
+          label={w.email}
+          hint={w.emailHint}
+          type="email"
+          autoComplete="email"
+          {...field("email")}
+        />
+      </div>
       {error && (
         <Notice tone="danger" title={w.failed}>
           {error}
         </Notice>
       )}
-      <div>
-        <Button type="submit" variant="primary" busy={busy}>
-          {w.button}
-        </Button>
-      </div>
+      <Button type="submit" variant="primary" size="lg" busy={busy} className="min-h-14 w-full">
+        {w.button}
+      </Button>
     </form>
   );
 }

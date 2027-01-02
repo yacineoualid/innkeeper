@@ -172,7 +172,7 @@ Customers read what is wrong with their project, but not the names of servers or
 
 ## When somebody has lost their passkeys
 
-With an [email relay](setup-and-settings.md#email-relay), your customers' people and their guests help themselves. They choose **Lost your passkeys?** on the sign-in page and enter their address. An email comes with a link, which works once, for 30 minutes. With it they make a new passkey, and are signed out everywhere else. A second email tells them that this happened, and what to do if it was not them. An address gets three such emails an hour.
+With an [email relay](setup-and-settings.md#email-relay), your customers' people and their guests help themselves. They choose **I lost my passkeys** on the sign-in page and enter their address. An email comes with a link, which works once, for 30 minutes. With it they make a new passkey, and are signed out everywhere else. A second email tells them that this happened, and what to do if it was not them. An address gets three such emails an hour.
 
 The page says the same for every address, so nobody learns from it who has an account.
 

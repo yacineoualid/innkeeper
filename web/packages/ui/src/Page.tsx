@@ -232,10 +232,12 @@ export function BigNumber({
   );
 }
 
+// The arch is half as high as the door is wide. A larger radius would take the one at the bottom away.
 const doorSizes = {
-  sm: "h-8 w-6.5 text-[0.6875rem]",
-  md: "h-10 w-8.5 text-xs",
-  lg: "h-14 w-11.5 text-lg",
+  sm: "h-8 w-6.5 rounded-t-[0.8125rem] rounded-b-[0.1875rem] text-[0.6875rem]",
+  md: "h-10 w-8.5 rounded-t-[1.0625rem] rounded-b-[0.3125rem] text-xs",
+  lg: "h-14 w-11.5 rounded-t-[1.4375rem] rounded-b-md text-lg",
+  xl: "h-22 w-18.5 rounded-t-[2.3125rem] rounded-b-[0.625rem] text-4xl",
 };
 
 /** The first letters of a name's first two words. */
@@ -266,7 +268,7 @@ export function Door({
     <span
       aria-hidden
       className={cx(
-        "inline-grid shrink-0 place-items-center rounded-t-full rounded-b-sm border border-transparent pt-0.5 font-semibold",
+        "inline-grid shrink-0 place-items-center border border-transparent pt-0.5 font-semibold",
         doorSizes[size],
         quiet ? "bg-primary-soft text-primary-fg" : "bg-primary text-on-primary",
       )}

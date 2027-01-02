@@ -8,15 +8,20 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { AuthLayout } from "../components/AuthLayout.tsx";
 import { RecoverForm } from "../components/RecoverForm.tsx";
 import { useFragmentToken } from "../lib/fragment.ts";
+import { frontLanguage, languageIn } from "../lib/frontLanguage.ts";
 import { isStaff } from "../lib/session.ts";
 
-export const Route = createFileRoute("/recover")({ component: RecoverPage });
+export const Route = createFileRoute("/recover")({
+  validateSearch: languageIn,
+  component: RecoverPage,
+});
 
 function RecoverPage() {
   const transport = useTransport();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const token = useFragmentToken();
+  const language = frontLanguage(Route.useSearch().language);
 
   async function recovered() {
     queryClient.removeQueries();
@@ -29,8 +34,15 @@ function RecoverPage() {
   }
 
   return (
-    <AuthLayout title="Recover your account" intro="Lost your passkeys? Add a new one here.">
-      <RecoverForm token={token} onRecovered={recovered} />
+    <AuthLayout
+      language={language}
+      // The link is behind the #, and stays there.
+      onLanguage={(l) =>
+        void navigate({ to: "/recover", search: { language: l }, hash: true, replace: true })
+      }
+      signIn
+    >
+      <RecoverForm token={token} language={language} onRecovered={recovered} />
     </AuthLayout>
   );
 }

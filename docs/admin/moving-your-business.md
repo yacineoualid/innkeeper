@@ -97,7 +97,7 @@ This is [a day of its own](leaving-whmcs.md#6-the-day-of-the-move), and most of 
 | The switch did not work, and the old site is back | Nothing is lost. The page says why. Try it again the next night |
 | Three in a row did not work | It is something with the servers: the old one is away, or this one has no room. The page of the old server says what |
 | A client does not come | The list says why. WHMCS has written nothing since it was stopped, so there is time, but look first whether a domain of theirs ends soon |
-| Somebody does not find their way in | The link in the letter works once, for 14 days. Whoever has been in already chooses **Lost your passkeys?** on the sign-in page. To all others, [write again](leaving-whmcs.md#10-write-to-your-customers), from three days after the first letter |
+| Somebody does not find their way in | The link in the letter works once, for 14 days. Whoever has been in already chooses **I lost my passkeys** on the sign-in page. To all others, [write again](leaving-whmcs.md#10-write-to-your-customers), from three days after the first letter |
 
 ## Tell us how it went
 

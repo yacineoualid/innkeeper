@@ -11,12 +11,13 @@ import {
   GetCurrentUserResponseSchema,
   GetInvitationResponseSchema,
   GetSetupStateResponseSchema,
+  InvitationKind,
   InvitationService,
   type InvitedByOrderSchema,
   SetupService,
   UserSchema,
 } from "@innkeeper/api";
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { InviteAccept } from "./InviteAccept.tsx";
 import {
@@ -39,12 +40,15 @@ function server({
   signedInAs,
   order,
   confirms = false,
+  more = {},
   calls = [],
 }: {
   accountExists?: boolean;
   signedInAs?: string;
   order?: MessageInitShape<typeof InvitedByOrderSchema>;
   confirms?: boolean;
+  /** What else the invitation says. */
+  more?: MessageInitShape<typeof GetInvitationResponseSchema>;
   calls?: string[];
 }) {
   return createRouterTransport(({ service }) => {
@@ -58,9 +62,12 @@ function server({
           roleName: "Support",
           inviterName: "Ada",
           accountExists,
+          kind: InvitationKind.STAFF,
+          permissions: ["support.read", "support.answer"],
           order,
           confirms,
-        });
+          ...more,
+        } as MessageInitShape<typeof GetInvitationResponseSchema>);
       },
       beginAcceptInvitation: (req) => {
         calls.push(`begin:${req.name}`);
@@ -118,13 +125,56 @@ describe("InviteAccept", () => {
     const onJoined = vi.fn();
     renderWithApi(<InviteAccept token="good" onJoined={onJoined} />, server({ calls }));
 
-    expect(await screen.findByText(/invited/)).toHaveTextContent(
-      "Ada invited bob@example.com to join the staff as Support.",
-    );
+    expect(await screen.findByRole("heading", { name: "Ada asks you in" })).toBeVisible();
+    expect(screen.getByText(/^To the staff/)).toHaveTextContent("To the staff, as Support.");
+    expect(
+      await screen.findByText("So that Ada knows who it is. Your address is bob@example.com."),
+    ).toBeVisible();
     fireEvent.change(await screen.findByLabelText("Your name"), { target: { value: "Bob" } });
-    fireEvent.click(screen.getByRole("button", { name: "Create passkey and join" }));
+    fireEvent.click(screen.getByRole("button", { name: "Make a passkey, and come in" }));
     await vi.waitFor(() => expect(onJoined).toHaveBeenCalled());
     expect(calls).toEqual(["begin:Bob", "finish"]);
+  });
+
+  it("says to what it is, and what they can do there", async () => {
+    fakePasskeys();
+    const project = {
+      kind: InvitationKind.PROJECT,
+      projectName: "tulips",
+      organizationName: "Annas Tulips",
+      permissions: ["hosting.read", "hosting.manage", "backups.take"],
+    };
+    const can = async () =>
+      within(await screen.findByRole("list", { name: "What you can do there" }))
+        .getAllByRole("listitem")
+        .map((l) => l.textContent);
+    const { container, unmount } = renderWithApi(
+      <InviteAccept token="good" onJoined={vi.fn()} />,
+      server({ more: project }),
+    );
+    expect(await can()).toEqual([
+      "You can: Change the sites, their files and their databases",
+      "You can: Make and remove mailboxes",
+      "You cannot: See and pay the bills",
+    ]);
+    expect(screen.getByText(/^To help with the project/)).toHaveTextContent(
+      "To help with the project tulips of Annas Tulips.",
+    );
+    await expectAccessible(container);
+    unmount();
+    renderWithApi(
+      <InviteAccept token="good" onJoined={vi.fn()} />,
+      server({
+        more: { ...project, kind: InvitationKind.CUSTOMER, permissions: ["hosting.read"] },
+      }),
+    );
+    expect(await can()).toEqual([
+      "You can: See the sites, and how they do",
+      "You cannot: Change the sites, their files and their databases",
+      "You cannot: Make and remove mailboxes",
+      "You cannot: Let others in",
+      "You cannot: See and pay the bills",
+    ]);
   });
 
   it("lets the invited account accept when it is signed in", async () => {
@@ -135,7 +185,7 @@ describe("InviteAccept", () => {
       <InviteAccept token="good" onJoined={onJoined} />,
       server({ accountExists: true, signedInAs: "Bob@example.com", calls }),
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Accept the invitation" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Accept, and come in" }));
     await vi.waitFor(() => expect(onJoined).toHaveBeenCalled());
     expect(calls).toEqual(["accept"]);
   });
@@ -145,11 +195,11 @@ describe("InviteAccept", () => {
     const calls: string[] = [];
     const onJoined = vi.fn();
     renderWithApi(
-      <InviteAccept token="good" onJoined={onJoined} />,
+      <InviteAccept token="good" language="de" onJoined={onJoined} />,
       server({ accountExists: true, order: { number: "1", language: "de" }, calls }),
     );
     expect(await screen.findByText(/haben Sie schon einen Zugang/)).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "Mit einem Passkey anmelden" }));
+    fireEvent.click(screen.getByRole("button", { name: "Mit Ihrem Passkey anmelden" }));
     await vi.waitFor(() => expect(onJoined).toHaveBeenCalled());
     expect(calls).toEqual(["sign in", "accept"]);
   });
@@ -161,7 +211,7 @@ describe("InviteAccept", () => {
       server({ accountExists: true, signedInAs: "eve@example.com" }),
     );
     expect(await screen.findByText(/You are signed in as eve@example.com/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Sign in with a passkey" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sign in with your passkey" })).toBeInTheDocument();
   });
 
   it("lets whoever ordered in, in their language and with the name that they entered", async () => {
@@ -171,15 +221,15 @@ describe("InviteAccept", () => {
     const onJoined = vi.fn();
     const order = { number: "B7K2-9QXM", language: "de", host: "Ada Hosting", name: "Bob Beck" };
     const { container } = renderWithApi(
-      <InviteAccept token="good" onJoined={onJoined} />,
+      <InviteAccept token="good" language="de" onJoined={onJoined} />,
       server({ order, calls }),
     );
     expect(await screen.findByText(/^Für die Bestellung B7K2-9QXM/)).toBeVisible();
-    expect(screen.queryByText(/invited/)).toBeNull();
+    expect(screen.queryByRole("list", { name: "Was Sie dort können" })).toBeNull();
     expect(await screen.findByLabelText("Ihr Name")).toHaveValue("Bob Beck");
-    expect(screen.getByText(/^Ein Passkey ersetzt das Passwort/)).toBeVisible();
+    expect(screen.getByText("Was ist ein Passkey?")).toBeVisible();
     await expectAccessible(container);
-    fireEvent.click(screen.getByRole("button", { name: "Passkey erstellen und hineingehen" }));
+    fireEvent.click(screen.getByRole("button", { name: "Passkey erstellen und hereinkommen" }));
     await vi.waitFor(() => expect(onJoined).toHaveBeenCalled());
     expect(calls).toEqual(["begin:Bob Beck", "finish"]);
   });
@@ -199,7 +249,7 @@ describe("InviteAccept", () => {
     fakePasskeys();
     const calls: string[] = [];
     renderWithApi(
-      <InviteAccept token="good" onJoined={vi.fn()} />,
+      <InviteAccept token="good" language="de" onJoined={vi.fn()} />,
       server({ confirms: true, signedInAs: "bob@example.com", order: { language: "de" }, calls }),
     );
     expect(await screen.findByText(/dass bob@example.com Ihre Adresse ist/)).toBeVisible();
@@ -212,10 +262,10 @@ describe("InviteAccept", () => {
     fakePasskeys().get.mockResolvedValue(fakeAssertion());
     const calls: string[] = [];
     renderWithApi(
-      <InviteAccept token="good" onJoined={vi.fn()} />,
+      <InviteAccept token="good" language="de" onJoined={vi.fn()} />,
       server({ confirms: true, order: { language: "de" }, calls }),
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Mit einem Passkey anmelden" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Mit Ihrem Passkey anmelden" }));
     expect(await screen.findByText(/^Danke. bob@example.com ist jetzt Ihre/)).toBeVisible();
     expect(calls).toEqual(["sign in", "confirm:good"]);
   });

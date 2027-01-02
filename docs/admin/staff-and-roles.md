@@ -30,10 +30,10 @@ You need the owner role.
 
 The link works **once**, for **7 days**. Inviting the same address again cancels the earlier link. Who is invited stands in the list. **Take back** ends the link. Anyone who has the link can use it, so take it back if it may have leaked.
 
-The person opens the link and then:
+The page says who asks them in, and what they can do there and what not. Then the person:
 
-- **with no account yet**, enters their name and creates a passkey. They join with the invited address and are signed in;
-- **with an account already**, signs in with that account and chooses **Accept the invitation**. The account's email address must be the invited one.
+- **with no account yet**, enters their name and chooses **Make a passkey, and come in**. They join with the invited address and are signed in;
+- **with an account already**, signs in with that account and chooses **Accept, and come in**. The account's email address must be the invited one.
 
 ## Change a role or remove someone
 
@@ -81,7 +81,7 @@ sudo -u innkeeper innkeeper-core recovery-url --email grace@example.com
 
 The link works **once**, for **1 hour**. Making a new one cancels the old one. Send it to the person over a channel you trust, after checking that it really is them who asks.
 
-They open the link and choose **Create a new passkey**. Innkeeper then:
+They open the link and choose **Make a new passkey**. Innkeeper then:
 
 - adds the new passkey to their account;
 - signs them out everywhere else;

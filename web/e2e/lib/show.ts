@@ -193,6 +193,18 @@ export const addresses: Record<Visitor, string[]> = {
     "/store/news",
     "/pay/k7Qm",
     "/pay/paid",
+    "/sign-in",
+    "/recover",
+    "/recover#token=lost",
+    "/invite#token=project",
+    "/invite#token=staff",
+    "/invite#token=ordered",
+    "/confirm#token=hers",
+    "/enter",
+    "/cancel",
+    "/withdraw",
+    "/report",
+    "/setup",
   ],
 };
 

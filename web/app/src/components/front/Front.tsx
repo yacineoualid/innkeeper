@@ -31,22 +31,23 @@ export function Front({
   language: FrontLanguage;
   /** Without it, the page is in this language alone. */
   onLanguage?: (language: FrontLanguage) => void;
-  /** It is a page of the shop: with the ways to domains, news, help and the status page. */
+  /** In the shop: the ways to domains, news, help and the status page. Elsewhere, that to the last alone. */
   ways?: boolean;
   /** With the way into the panel. */
   signIn?: boolean;
   children: ReactNode;
 }) {
   const w = frontWords[language];
-  const all: [string, string][] =
-    ways && foot
-      ? [
-          foot.domains && ([at("/store/domains", language), w.domains] as [string, string]),
-          foot.news && ([at("/store/news", language), w.news] as [string, string]),
-          foot.helpPages && ([at("/store/help", language), w.help] as [string, string]),
-          foot.statusUrl && ([foot.statusUrl, w.status] as [string, string]),
-        ].filter((x): x is [string, string] => !!x)
-      : [];
+  const all = (
+    [
+      [ways && foot?.domains, at("/store/domains", language), w.domains],
+      [ways && foot?.news, at("/store/news", language), w.news],
+      [ways && foot?.helpPages, at("/store/help", language), w.help],
+      [foot?.statusUrl, foot?.statusUrl ?? "", w.status],
+    ] as const
+  )
+    .filter(([there]) => there)
+    .map(([, href, label]) => [href, label] as const);
   const others = onLanguage ? frontLanguages.filter((l) => l !== language) : [];
   const mark = <HostMark name={foot?.host ?? ""} />;
   return (

@@ -3,6 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { AuthLayout } from "../components/AuthLayout.tsx";
+import { formCard } from "../components/front/Doorway.tsx";
 import { FirstRun } from "../components/setup/FirstRun.tsx";
 import { useFragmentToken } from "../lib/fragment.ts";
 
@@ -20,7 +21,9 @@ function SetupPage() {
 
   return (
     <AuthLayout title="Set up Innkeeper">
-      <FirstRun token={token} onCreated={done} />
+      <div className={formCard}>
+        <FirstRun token={token} onCreated={done} />
+      </div>
     </AuthLayout>
   );
 }

@@ -7,6 +7,7 @@ import { Button, Notice } from "@innkeeper/ui";
 import { Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { errorMessage } from "../lib/errors.ts";
+import { formCard } from "./front/Doorway.tsx";
 
 /**
  * Lets somebody in with the link that a program got for them (ADR-0065). If somebody else is signed
@@ -69,22 +70,22 @@ export function EnterByLink({
   if (other !== undefined)
     return (
       <div className="flex flex-col gap-4">
-        <p>
+        <p className={formCard}>
           <strong>{other}</strong> is signed in here in this browser. If you go on, they are signed
           out, and you see the panel of the customer for whom you came.
         </p>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="primary" busy={busy} onClick={() => void enter(true)}>
+        <div className="grid items-center gap-3">
+          <Button variant="primary" size="lg" busy={busy} onClick={() => void enter(true)}>
             Go on
           </Button>
-          <Link to="/" className="self-center text-sm underline underline-offset-4">
+          <Link to="/" className="justify-self-center py-2 underline underline-offset-4">
             Stay as {other}
           </Link>
         </div>
       </div>
     );
   return (
-    <p role="status" className="text-fg-muted">
+    <p role="status" className="text-center text-fg-muted">
       One moment…
     </p>
   );

@@ -3,24 +3,24 @@
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
 import { AuthService, SetupService } from "@innkeeper/api";
-import { Notice, PrimaryButton } from "@innkeeper/ui";
+import { Button, Notice } from "@innkeeper/ui";
 import { Link } from "@tanstack/react-router";
 import { KeyRound } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { errorMessage } from "../lib/errors.ts";
+import type { FrontLanguage } from "../lib/frontWords.ts";
+import { wayInWords } from "../lib/wayInWords.ts";
 import { getPasskey, passkeysSupported } from "../lib/webauthn.ts";
 
 /** Signs in with a passkey, then calls onSignedIn. */
 export function SignInForm({
   onSignedIn,
-  label = "Sign in with a passkey",
-  lost = "Lost your passkeys?",
+  language = "en",
 }: {
   onSignedIn: () => void;
-  /** For a page in another language. */
-  label?: string;
-  lost?: string;
+  language?: FrontLanguage;
 }) {
+  const w = wayInWords[language];
   const transport = useTransport();
   const setup = useQuery(SetupService.method.getSetupState);
   const [busy, setBusy] = useState(false);
@@ -48,30 +48,31 @@ export function SignInForm({
     <form onSubmit={signIn} className="flex flex-col gap-4">
       {setup.data?.needsFirstAdmin && (
         <Notice tone="info">
-          This installation has no administrator yet. Open the setup link from the server log, or go
-          to{" "}
+          {w.noAdmin}{" "}
           <Link to="/setup" className="font-medium underline underline-offset-2">
-            setup
-          </Link>{" "}
-          for help.
+            {w.toSetup}
+          </Link>
         </Notice>
       )}
-      {!supported && (
-        <Notice tone="warning">
-          This browser cannot use passkeys here. Use a current browser, and open the panel at its
-          own address over HTTPS.
-        </Notice>
-      )}
+      {!supported && <Notice tone="warning">{w.unsupported}</Notice>}
       {error && <Notice tone="danger">{error}</Notice>}
-      <PrimaryButton busy={busy} disabled={!supported}>
-        {!busy && <KeyRound aria-hidden size={16} />}
-        {label}
-      </PrimaryButton>
+      <Button
+        type="submit"
+        variant="primary"
+        size="lg"
+        busy={busy}
+        disabled={!supported}
+        className="min-h-14 w-full gap-3"
+      >
+        {!busy && <KeyRound aria-hidden size={18} />}
+        {w.signIn}
+      </Button>
       <Link
         to="/recover"
-        className="self-center text-sm text-fg-muted underline underline-offset-4 hover:text-fg"
+        search={{ language }}
+        className="flex min-h-11 items-center self-center font-medium text-primary-fg underline underline-offset-4"
       >
-        {lost}
+        {w.lost}
       </Link>
     </form>
   );

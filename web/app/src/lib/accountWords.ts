@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import type { FrontLanguage } from "./frontWords.ts";
+
 /** The languages of the shop, in which whoever ordered comes in, too. */
-export type AccountLanguage = "en" | "de";
+export type AccountLanguage = FrontLanguage;
 
 /** What somebody reads who makes an account after an order, or shows that an address is theirs. */
 export interface AccountWords {
@@ -9,15 +11,10 @@ export interface AccountWords {
   intro: string;
   /** Above the form: whose address it is, and the order. */
   forOrder: (email: string, order: string) => string;
-  name: string;
-  create: string;
-  passkey: string;
   unsupported: string;
   exists: (email: string) => string;
   otherAccount: (now: string, email: string) => string;
   accept: string;
-  signIn: string;
-  lost: string;
   checking: string;
   confirmTitle: string;
   /** The question, once they are signed in. */
@@ -35,18 +32,12 @@ export const accountWords: Record<AccountLanguage, AccountWords> = {
     title: (host) => (host ? `Your panel at ${host}` : "Your panel"),
     intro: "There you find your site, your bills, and how to end what you have.",
     forOrder: (email, order) => `For the order ${order}, with the address ${email}.`,
-    name: "Your name",
-    create: "Create a passkey and go in",
-    passkey:
-      "A passkey takes the place of a password: you sign in with the fingerprint, the face or the PIN with which you unlock this device. Your browser asks you for it next.",
     unsupported:
       "This browser cannot create passkeys here. Open the link from our email in a current browser, or on your phone.",
     exists: (email) => `You have an account with ${email} already. Sign in with its passkey.`,
     otherAccount: (now, email) =>
       `You are signed in as ${now}. Sign in with the passkey of ${email}.`,
     accept: "Add the order to my account",
-    signIn: "Sign in with a passkey",
-    lost: "Lost your passkeys?",
     checking: "One moment…",
     confirmTitle: "Is this address yours?",
     confirmText: (email) => `You are about to show that ${email} is your address.`,
@@ -62,10 +53,6 @@ export const accountWords: Record<AccountLanguage, AccountWords> = {
     title: (host) => (host ? `Ihr Kundenbereich bei ${host}` : "Ihr Kundenbereich"),
     intro: "Dort finden Sie Ihre Website, Ihre Rechnungen und die Kündigung.",
     forOrder: (email, order) => `Für die Bestellung ${order}, mit der Adresse ${email}.`,
-    name: "Ihr Name",
-    create: "Passkey erstellen und hineingehen",
-    passkey:
-      "Ein Passkey ersetzt das Passwort: Sie melden sich mit dem Finger, dem Gesicht oder der PIN an, mit der Sie dieses Gerät entsperren. Ihr Browser fragt gleich danach.",
     unsupported:
       "Dieser Browser kann hier keine Passkeys erstellen. Öffnen Sie den Link aus unserer E-Mail in einem aktuellen Browser oder auf Ihrem Telefon.",
     exists: (email) =>
@@ -73,8 +60,6 @@ export const accountWords: Record<AccountLanguage, AccountWords> = {
     otherAccount: (now, email) =>
       `Sie sind als ${now} angemeldet. Melden Sie sich mit dem Passkey von ${email} an.`,
     accept: "Bestellung zu meinem Zugang hinzufügen",
-    signIn: "Mit einem Passkey anmelden",
-    lost: "Passkeys verloren?",
     checking: "Einen Moment…",
     confirmTitle: "Ist das Ihre Adresse?",
     confirmText: (email) => `Sie zeigen uns jetzt, dass ${email} Ihre Adresse ist.`,
@@ -88,6 +73,3 @@ export const accountWords: Record<AccountLanguage, AccountWords> = {
       "Diese Seite braucht den Link aus der E-Mail. Öffnen Sie den Link, den Sie bekommen haben.",
   },
 };
-
-export const accountLanguage = (language: string | undefined): AccountLanguage =>
-  language === "de" ? "de" : "en";

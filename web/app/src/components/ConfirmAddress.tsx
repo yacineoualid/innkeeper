@@ -3,11 +3,12 @@
 import { createClient } from "@connectrpc/connect";
 import { useTransport } from "@connectrpc/connect-query";
 import { AccountService } from "@innkeeper/api";
-import { buttonClasses, Notice, PrimaryButton } from "@innkeeper/ui";
+import { Button, buttonClasses, Notice } from "@innkeeper/ui";
 import { useState } from "react";
 import { type AccountLanguage, accountWords } from "../lib/accountWords.ts";
 import { errorMessage } from "../lib/errors.ts";
 import { useCurrentUser } from "../lib/session.ts";
+import { formCard } from "./front/Doorway.tsx";
 import { SignInForm } from "./SignInForm.tsx";
 
 /**
@@ -45,32 +46,42 @@ export function ConfirmAddress({
     }
   }
 
-  if (!token) return <p>{w.noLink}</p>;
+  if (!token) return <p className="text-center">{w.noLink}</p>;
   if (done) {
     return (
-      <div className="flex flex-col gap-4">
-        <p role="status">{w.confirmed(done)}</p>
-        <a href="/" className={buttonClasses({ variant: "primary" })}>
+      <div className="flex flex-col gap-5">
+        <p role="status" className="text-center sm:text-lg">
+          {w.confirmed(done)}
+        </p>
+        <a href="/" className={`${buttonClasses({ variant: "primary", size: "lg" })} min-h-14`}>
           {w.toPanel}
         </a>
       </div>
     );
   }
-  if (me.isPending) return <p className="text-fg-muted">{w.checking}</p>;
+  if (me.isPending) return <p className="text-center text-fg-muted">{w.checking}</p>;
   const signedIn = me.data?.user;
   return (
-    <div className="flex flex-col gap-4">
-      {email && <p>{w.confirmText(email)}</p>}
-      <p className="text-sm text-fg-muted">{w.confirmWhy}</p>
+    <div className="flex flex-col gap-5">
+      <div className={`${formCard} gap-2`}>
+        {email && <p className="[overflow-wrap:anywhere]">{w.confirmText(email)}</p>}
+        <p className="text-sm text-fg-muted">{w.confirmWhy}</p>
+      </div>
       {error && <Notice tone="danger">{error}</Notice>}
       {signedIn && !error ? (
-        <PrimaryButton type="button" busy={busy} onClick={() => void confirm()}>
+        <Button
+          variant="primary"
+          size="lg"
+          busy={busy}
+          onClick={() => void confirm()}
+          className="min-h-14 w-full"
+        >
           {w.confirm}
-        </PrimaryButton>
+        </Button>
       ) : (
         <>
-          {!signedIn && <p className="text-sm">{w.confirmSignIn}</p>}
-          <SignInForm label={w.signIn} lost={w.lost} onSignedIn={() => void confirm()} />
+          {!signedIn && <p className="text-center">{w.confirmSignIn}</p>}
+          <SignInForm language={language} onSignedIn={() => void confirm()} />
         </>
       )}
     </div>

@@ -1,18 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { create } from "@bufbuild/protobuf";
 import { createClient, type Transport } from "@connectrpc/connect";
-import { FaceSchema, HelpPageService, NewsService, PayService, ShopService } from "@innkeeper/api";
+import { HelpPageService, NewsService, PayService, ShopService } from "@innkeeper/api";
 import { type ReactNode, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { FaceContext } from "../src/lib/brand.ts";
 import { PayPage } from "../src/pay/PayPage.tsx";
 import { ShopApp } from "../src/shop/ShopApp.tsx";
-import { host } from "./answers/front.ts";
-import "./nordlicht.css";
-
-/** The pages that are the host's alone have their name and their colour (ADR-0067). */
-const face = create(FaceSchema, { name: host, color: "#1D4F6E", saysInnkeeper: true });
 
 /** Fields for a card that look like those of a payment service, which nobody loads here. */
 function drawnHere() {
@@ -42,7 +35,6 @@ export function startForStrangers(transport: Transport) {
   drawnHere();
   const root = document.getElementById("root");
   if (!root) throw new Error("missing #root element");
-  document.documentElement.dataset.brand = "";
   let page: ReactNode = (
     <ShopApp
       path={location.pathname}
@@ -60,9 +52,5 @@ export function startForStrangers(transport: Transport) {
         client={createClient(PayService, transport)}
       />
     );
-  createRoot(root).render(
-    <StrictMode>
-      <FaceContext value={face}>{page}</FaceContext>
-    </StrictMode>,
-  );
+  createRoot(root).render(<StrictMode>{page}</StrictMode>);
 }
