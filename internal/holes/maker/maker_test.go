@@ -145,16 +145,16 @@ func TestMake(t *testing.T) {
 	want := &holes.List{
 		Format: holes.Format, Made: now, Of: "abc", Terms: Terms,
 		Core: holes.Core{Safe: []string{"7.2"}, Holes: []holes.Hole{{CVE: "2026-9", In: []holes.Range{{From: "6.4", Fixed: "6.4.3"}}}}},
-		Plugins: map[string][]holes.Hole{
-			"tulip-forms": {{CVE: "2026-1", In: []holes.Range{{Fixed: "2.5"}}, Who: holes.Anyone, What: holes.Database, Points: 75, Used: true}},
-			"rose-shop": {
+		Plugins: map[string]holes.Entry{
+			"tulip-forms": {Newest: "2.6", Holes: []holes.Hole{{CVE: "2026-1", In: []holes.Range{{Fixed: "2.5"}}, Who: holes.Anyone, What: holes.Database, Points: 75, Used: true}}},
+			"rose-shop": {Newest: "4.1", Holes: []holes.Hole{
 				{CVE: "2026-3", In: []holes.Range{{Fixed: "3.9"}}, Who: holes.Anyone, Click: true, What: holes.Scripts},
 				{CVE: "2026-2", In: []holes.Range{{To: "4.0"}}, Who: holes.Account, What: holes.Rights, Points: 64},
-			},
-			"lily":  {{CVE: "2026-4", In: []holes.Range{{To: "1.0"}}}},
-			"daisy": {{CVE: "2027-7", In: []holes.Range{{Fixed: "3.2"}}}, pro},
+			}},
+			"lily":  {Newest: "1.0", Holes: []holes.Hole{{CVE: "2026-4", In: []holes.Range{{To: "1.0"}}}}},
+			"daisy": {Newest: "3.1", Holes: []holes.Hole{{CVE: "2027-7", In: []holes.Range{{Fixed: "3.2"}}}, pro}},
 		},
-		Themes: map[string][]holes.Hole{"meadow": {{CVE: "2026-8", In: []holes.Range{{To: "1.3"}}}}},
+		Themes: map[string]holes.Entry{"meadow": {Newest: "1.4", Holes: []holes.Hole{{CVE: "2026-8", In: []holes.Range{{To: "1.3"}}}}}},
 		Titles: map[string][]holes.Hole{"tabs": {{CVE: "2026-5", In: []holes.Range{{To: "0.9"}}}}, "daisy pro": {pro}},
 	}
 	if !reflect.DeepEqual(l, want) {

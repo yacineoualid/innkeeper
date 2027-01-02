@@ -124,10 +124,17 @@ type List struct {
 	Terms string `json:"terms"`
 	Core  Core   `json:"wordpress"`
 	// Plugins and Themes are by their folder's name.
-	Plugins map[string][]Hole `json:"plugins"`
-	Themes  map[string][]Hole `json:"themes"`
+	Plugins map[string]Entry `json:"plugins"`
+	Themes  map[string]Entry `json:"themes"`
 	// Titles are those of which only the title is known, as Title writes it.
 	Titles map[string][]Hole `json:"titles"`
+}
+
+// Entry is a plugin or a theme with its holes.
+type Entry struct {
+	// Newest is the newest version at WordPress.org; empty if it is not there.
+	Newest string `json:"v,omitempty"`
+	Holes  []Hole `json:"h"`
 }
 
 // Core is about WordPress itself.
@@ -193,10 +200,13 @@ func (l *List) Pack() ([]byte, error) {
 // Count is how many holes it has.
 func (l *List) Count() int {
 	n := len(l.Core.Holes)
-	for _, m := range []map[string][]Hole{l.Plugins, l.Themes, l.Titles} {
-		for _, h := range m {
-			n += len(h)
+	for _, m := range []map[string]Entry{l.Plugins, l.Themes} {
+		for _, e := range m {
+			n += len(e.Holes)
 		}
+	}
+	for _, h := range l.Titles {
+		n += len(h)
 	}
 	return n
 }
@@ -215,8 +225,10 @@ type Item struct {
 	Kind Kind
 	// Folder is its name, and Title what it calls itself.
 	Folder, Title, Version string
-	// Newest is the newest version at WordPress.org; empty if it is not there, or if that is not known.
+	// Newest is the newest version at WordPress.org, if the site knows a newer one than the list.
 	Newest string
+	// Unlisted says that WordPress.org does not have it, as far as anybody here has asked.
+	Unlisted bool
 }
 
 // In returns the holes that something has, the worst first.
@@ -225,8 +237,13 @@ func (l *List) In(i Item) []Hole {
 	if i.Kind == Theme {
 		all = l.Themes
 	}
+	e := all[strings.ToLower(i.Folder)]
+	newest := e.Newest
+	if Compare(i.Newest, newest) > 0 {
+		newest = i.Newest
+	}
 	// What is newer than the newest at WordPress.org, or is not there, was got elsewhere.
-	elsewhere := i.Newest == "" || Compare(i.Version, i.Newest) > 0
+	elsewhere := i.Unlisted || newest == "" || Compare(i.Version, newest) > 0
 	var out []Hole
 	take := func(list []Hole) {
 		for _, h := range list {
@@ -235,9 +252,9 @@ func (l *List) In(i Item) []Hole {
 			}
 		}
 	}
-	take(all[strings.ToLower(i.Folder)])
+	take(e.Holes)
 	// Titles at WordPress.org led to a folder already. Another plugin there may have the same one.
-	if t := Title(i.Title); t != "" && elsewhere {
+	if t := Title(i.Title); t != "" && i.Unlisted {
 		take(l.Titles[t])
 	}
 	slices.SortStableFunc(out, worst)

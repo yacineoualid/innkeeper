@@ -19,7 +19,7 @@ We looked at how good it is on 2027-01-02, with all of its 457,000 entries:
 | Where only the title is known | 9% |
 | With points for how bad it is, and who can use it | 95% |
 | From the day that Wordfence tells of a hole until it is in the list | 12.6 hours in the middle, 97% within 37 |
-| All of it, as one small packed file | 570 KB |
+| All of it, as one small packed file | 600 KB |
 
 Then we compared the 2,000 most used plugins, each in its newest version, which should have hardly any. Of 12,062 holes in them, 57 seemed open. Most were a mix-up of a free plugin with its paid edition, which counts its versions differently. What was left is real: there is no update for them yet.
 
@@ -35,7 +35,7 @@ A site with 20 common plugins would have had, in 2026:
 
 ### The list
 
-1. **A workflow of this repository makes the list**, every three hours, from the CVE list and WordPress.org's names. Nobody has to do anything for it, and no server of ours is in it. It has for each plugin and theme: the hole's number, the versions that have it, who can use it, what they can do with it, and its points. Besides, it has which versions of WordPress itself have no known hole, as WordPress.org says.
+1. **A workflow of this repository makes the list**, every three hours, from the CVE list and WordPress.org's names. Nobody has to do anything for it, and no server of ours is in it. It has for each plugin and theme its newest version at WordPress.org, and for each hole: the hole's number, the versions that have it, who can use it, what they can do with it, and its points. Besides, it has which versions of WordPress itself have no known hole, as WordPress.org says.
 2. **It is made by a program in the repository** (`internal/holes/maker`), so that everybody can make the same list themselves. It reads; it does not ask a language model or guess from text. What it cannot give to one plugin, it gives to the title.
 3. **A hole in a version that the plugin never had is another product's.** The program asks WordPress.org for the newest version. If a hole ends above it, it is one of a paid edition, and goes to the title. That was nearly every false alarm.
 4. **It is signed as releases are** ([ADR-0015](0015-releases-and-supply-chain.md)): with the workflow's own identity, and no key that somebody would have to keep. It lies on a branch of its own, `lists`, which holds the newest one only.

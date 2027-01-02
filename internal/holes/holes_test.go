@@ -74,14 +74,14 @@ func list() *List {
 		Core: Core{Safe: []string{"7.2", "7.1.5", "6.9.12"}, Holes: []Hole{
 			all(Hole{CVE: "2026-1", Who: Writer, Points: 50}, Range{Fixed: "7.1.2"}), all(Hole{CVE: "2026-2", Who: Anyone, Points: 80}, Range{From: "7", Fixed: "7.0.4"}),
 		}},
-		Plugins: map[string][]Hole{
-			"tulip-forms": {
+		Plugins: map[string]Entry{
+			"tulip-forms": {Newest: "2.6", Holes: []Hole{
 				all(Hole{CVE: "2026-10", Who: Writer, What: Scripts, Points: 64}, Range{Fixed: "2.5"}),
 				all(Hole{CVE: "2026-11", Who: Anyone, What: Database, Points: 75}, Range{To: "2.4.1"}),
 				all(Hole{CVE: "2026-12", Who: Anyone, What: Runs, Points: 98, Elsewhere: true}, Range{Fixed: "8.0"}),
-			},
+			}},
 		},
-		Themes: map[string][]Hole{"tulip-forms": {all(Hole{CVE: "2026-20", Who: Anyone}, Range{Fixed: "9"})}},
+		Themes: map[string]Entry{"tulip-forms": {Holes: []Hole{all(Hole{CVE: "2026-20", Who: Anyone}, Range{Fixed: "9"})}}},
 		Titles: map[string][]Hole{
 			"tulip forms pro": {all(Hole{CVE: "2026-12", Who: Anyone, What: Runs, Points: 98, Elsewhere: true}, Range{Fixed: "8.0"})},
 			"tabs":            {all(Hole{CVE: "2026-30"}, Range{Fixed: "4"})},
@@ -104,15 +104,16 @@ func TestIn(t *testing.T) {
 		item Item
 		want string
 	}{
-		{"the worst first", Item{Plugin, "tulip-forms", "Tulip Forms", "2.4", "2.6"}, "2026-11 2026-10"},
-		{"one is closed", Item{Plugin, "Tulip-Forms", "Tulip Forms", "2.4.9", "2.6"}, "2026-10"},
-		{"all are closed", Item{Plugin, "tulip-forms", "Tulip Forms", "2.6", "2.6"}, ""},
-		{"a paid edition in the same folder", Item{Plugin, "tulip-forms", "Tulip Forms", "7.1", "2.6"}, "2026-12"},
-		{"and in one of its own", Item{Plugin, "tulip-forms-pro", "Tulip Forms PRO – WordPress Plugin", "7.1", ""}, "2026-12"},
-		{"another plugin of that title at WordPress.org", Item{Plugin, "my-tabs", "Tabs", "1.0", "1.0"}, ""},
-		{"one that is not there", Item{Plugin, "my-tabs", "Tabs", "1.0", ""}, "2026-30"},
-		{"a theme of that name", Item{Theme, "tulip-forms", "Tulip", "2.4", "2.4"}, "2026-20"},
-		{"no version", Item{Plugin, "tulip-forms", "Tulip Forms", "", "2.6"}, ""},
+		{"the worst first", Item{Plugin, "tulip-forms", "Tulip Forms", "2.4", "", false}, "2026-11 2026-10"},
+		{"one is closed", Item{Plugin, "Tulip-Forms", "Tulip Forms", "2.4.9", "", false}, "2026-10"},
+		{"all are closed", Item{Plugin, "tulip-forms", "Tulip Forms", "2.6", "", false}, ""},
+		{"it came out since the list was made", Item{Plugin, "tulip-forms", "Tulip Forms", "2.7", "2.7", false}, ""},
+		{"a paid edition in the same folder", Item{Plugin, "tulip-forms", "Tulip Forms", "7.1", "", false}, "2026-12"},
+		{"and in one of its own", Item{Plugin, "tulip-forms-pro", "Tulip Forms PRO – WordPress Plugin", "7.1", "", true}, "2026-12"},
+		{"nobody has asked whether WordPress.org has it", Item{Plugin, "my-tabs", "Tabs", "1.0", "", false}, ""},
+		{"it does not", Item{Plugin, "my-tabs", "Tabs", "1.0", "", true}, "2026-30"},
+		{"a theme of that name", Item{Theme, "tulip-forms", "Tulip", "2.4", "2.4", false}, "2026-20"},
+		{"no version", Item{Plugin, "tulip-forms", "Tulip Forms", "", "2.6", false}, ""},
 	} {
 		if got := numbers(l.In(c.item)); got != c.want {
 			t.Errorf("%s: %q, want %q", c.name, got, c.want)
@@ -191,7 +192,7 @@ func TestRead(t *testing.T) {
 	}
 	for name, in := range map[string][]byte{
 		"nothing": nil, "no gzip": []byte("{}"), "cut off": b[:len(b)/2], "no JSON": packed("["), "no holes": packed(`{"format":1,"made":"2027-01-02T18:00:00Z"}`),
-		"a range that is none": packed(`{"format":1,"plugins":{"a":[{"v":["1"]}]}}`), "too large": make([]byte, MaxPacked+1),
+		"a range that is none": packed(`{"format":1,"plugins":{"a":{"h":[{"v":["1"]}]}}}`), "too large": make([]byte, MaxPacked+1),
 	} {
 		if _, err := Read(in); err == nil {
 			t.Errorf("%s was read", name)

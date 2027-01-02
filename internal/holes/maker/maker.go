@@ -67,7 +67,7 @@ type entry struct {
 func (m *Maker) Make(ctx context.Context, archive io.Reader, of string) (*holes.List, error) {
 	out := &holes.List{
 		Format: holes.Format, Made: m.Now.UTC().Truncate(time.Second), Of: of, Terms: Terms, Core: holes.Core{Safe: m.Safe},
-		Plugins: map[string][]holes.Hole{}, Themes: map[string][]holes.Hole{}, Titles: map[string][]holes.Hole{},
+		Plugins: map[string]holes.Entry{}, Themes: map[string]holes.Entry{}, Titles: map[string][]holes.Hole{},
 	}
 	var all []*entry
 	t := tar.NewReader(archive)
@@ -103,7 +103,7 @@ func (m *Maker) Make(ctx context.Context, archive io.Reader, of string) (*holes.
 	}
 	for _, e := range all {
 		m.count(e.way)
-		to := out.Plugins
+		to, names := out.Plugins, m.Names.Plugins
 		switch {
 		case e.folder == "":
 			if t := holes.Title(e.title); t != "" {
@@ -111,20 +111,28 @@ func (m *Maker) Make(ctx context.Context, archive io.Reader, of string) (*holes.
 			}
 			continue
 		case e.kind == holes.Theme:
-			to = out.Themes
+			to, names = out.Themes, m.Names.Themes
 		}
-		to[e.folder] = append(to[e.folder], e.hole)
+		to[e.folder] = holes.Entry{Newest: names[e.folder].Newest, Holes: append(to[e.folder].Holes, e.hole)}
 		if t := holes.Title(e.title); e.hole.Elsewhere && t != "" {
 			// A paid edition may have a folder of its own.
 			out.Titles[t] = append(out.Titles[t], e.hole)
 		}
 	}
-	for _, m := range []map[string][]holes.Hole{out.Plugins, out.Themes, out.Titles, {"": out.Core.Holes}} {
-		for _, h := range m {
-			slices.SortStableFunc(h, func(a, b holes.Hole) int {
-				return cmp.Or(cmp.Compare(len(b.CVE), len(a.CVE)), cmp.Compare(b.CVE, a.CVE))
-			})
+	// The newest first, so that the same CVE list makes the same list.
+	sorted := func(h []holes.Hole) {
+		slices.SortStableFunc(h, func(a, b holes.Hole) int {
+			return cmp.Or(cmp.Compare(len(b.CVE), len(a.CVE)), cmp.Compare(b.CVE, a.CVE))
+		})
+	}
+	sorted(out.Core.Holes)
+	for _, m := range []map[string]holes.Entry{out.Plugins, out.Themes} {
+		for _, e := range m {
+			sorted(e.Holes)
 		}
+	}
+	for _, h := range out.Titles {
+		sorted(h)
 	}
 	return out, nil
 }

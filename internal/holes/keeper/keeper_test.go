@@ -46,7 +46,7 @@ func (p *place) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 func (p *place) make(at time.Time, plugin string) {
 	p.t.Helper()
-	l := &holes.List{Format: holes.Format, Made: at, Core: holes.Core{Safe: []string{"7.2"}}, Plugins: map[string][]holes.Hole{plugin: {{CVE: "2026-1", In: []holes.Range{{Fixed: "2"}}}}}}
+	l := &holes.List{Format: holes.Format, Made: at, Core: holes.Core{Safe: []string{"7.2"}}, Plugins: map[string]holes.Entry{plugin: {Holes: []holes.Hole{{CVE: "2026-1", In: []holes.Range{{Fixed: "2"}}}}}}}
 	b, err := l.Pack()
 	if err != nil {
 		p.t.Fatal(err)
@@ -90,7 +90,7 @@ func TestKeeper(t *testing.T) {
 	is := func(plugin, problem string, old bool) {
 		t.Helper()
 		l, err := k.List(ctx)
-		if err != nil || (l == nil) != (plugin == "") || l != nil && l.Plugins[plugin] == nil {
+		if err != nil || (l == nil) != (plugin == "") || l != nil && len(l.Plugins[plugin].Holes) == 0 {
 			t.Errorf("the list: %v, %+v", err, l)
 		}
 		s, err := k.State(ctx)
