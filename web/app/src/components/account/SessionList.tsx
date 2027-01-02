@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
 import { AccountService, type Session } from "@innkeeper/api";
@@ -7,7 +8,8 @@ import { Button, Card, Notice } from "@innkeeper/ui";
 import { Monitor } from "lucide-react";
 import { useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
-import { describeUserAgent, formatTime } from "../../lib/format.ts";
+import { capital, describeUserAgent, formatTime } from "../../lib/format.ts";
+import { atWhen } from "../../lib/glance.ts";
 
 /** The signed-in user's sessions, with remote sign-out. */
 export function SessionList() {
@@ -53,23 +55,25 @@ export function SessionList() {
         {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
         {isPending && <p className="text-fg-muted">Loading…</p>}
         {sessions.length > 0 && (
-          <ul className="divide-y divide-line rounded-md border border-line">
+          <ul
+            aria-label="Where you are signed in"
+            className="divide-y divide-line border-y border-line text-sm"
+          >
             {sessions.map((s) => (
-              <li key={s.id} className="flex flex-wrap items-center gap-3 p-3">
-                <Monitor aria-hidden size={18} className="text-fg-muted" />
-                <div className="min-w-0 flex-1">
-                  <p className="font-medium">
-                    {describeUserAgent(s.userAgent)}
-                    {s.current && (
-                      <span className="ms-2 rounded-full bg-success-soft px-2 py-0.5 text-xs font-medium text-success-fg">
-                        This browser
-                      </span>
-                    )}
-                  </p>
-                  <p className="text-xs text-fg-muted">
-                    Signed in {formatTime(s.createdAt)} · Last active {formatTime(s.lastSeenAt)}
-                    {s.ipAddress && ` · ${s.ipAddress}`}
-                    {s.cameFrom && ` · Came from ${s.cameFrom}`}
+              <li key={s.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
+                <Monitor aria-hidden size={20} className="shrink-0 text-fg-muted" />
+                <div className="min-w-0 flex-[1_1_10rem]">
+                  <p className="font-medium">{describeUserAgent(s.userAgent)}</p>
+                  <p className="[overflow-wrap:anywhere] text-fg-muted">
+                    {s.current
+                      ? "Here and now"
+                      : [
+                          s.lastSeenAt && capital(atWhen(timestampDate(s.lastSeenAt))),
+                          s.ipAddress && `from ${s.ipAddress}`,
+                        ]
+                          .filter(Boolean)
+                          .join(", ")}
+                    {s.cameFrom && `. It came from ${s.cameFrom}`}
                   </p>
                 </div>
                 {!s.current && (
@@ -91,7 +95,6 @@ export function SessionList() {
         {others.length > 1 && (
           <div>
             <Button
-              variant="danger"
               busy={busy === "others"}
               disabled={busy !== undefined}
               onClick={() => void endOthers()}

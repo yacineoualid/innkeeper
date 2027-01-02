@@ -12,7 +12,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { StepUpProvider } from "../StepUp.tsx";
 import { expectAccessible, renderWithApi, signedIn } from "../test-utils.tsx";
-import { DeleteAccount, MyData } from "./Leaving.tsx";
+import { YourData } from "./Leaving.tsx";
 
 function render(
   page: React.ReactElement,
@@ -36,20 +36,20 @@ function render(
   return deleted;
 }
 
-describe("MyData", () => {
+describe("what is kept about somebody", () => {
   it("gives somebody a file with what is kept about them", async () => {
     const made = vi.fn((_: Blob) => "blob:x");
     vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: made, revokeObjectURL: vi.fn() }));
-    render(<MyData />);
+    render(<YourData />);
     fireEvent.click(await screen.findByRole("button", { name: "Download my data" }));
     await waitFor(() => expect(made).toHaveBeenCalledOnce());
     expect(await made.mock.calls[0]?.[0].text()).toBe('{"kept_about_you": {}}');
   });
 });
 
-describe("DeleteAccount", () => {
+describe("the end of an account", () => {
   it("says what has to be done first, with a way to each", async () => {
-    render(<DeleteAccount />, {
+    render(<YourData />, {
       inTheWay: [
         { kind: InTheWayKind.HOST },
         {
@@ -69,7 +69,7 @@ describe("DeleteAccount", () => {
     expect(list.getAllByRole("listitem")).toHaveLength(6);
     for (const [name, href] of [
       ["Staff and roles", "/console/staff"],
-      ["Products", "/panel/products"],
+      ["What you have", "/panel/products"],
       ["remove them", "/panel"],
       ["Bills", "/panel/bills"],
     ] as const) {
@@ -79,7 +79,7 @@ describe("DeleteAccount", () => {
   });
 
   it("deletes it once one has typed one's address, and says what ends with it", async () => {
-    const deleted = render(<DeleteAccount />, {
+    const deleted = render(<YourData />, {
       closes: [{ id: "c1", name: "Tulips", others: 1 }],
       staff: true,
       sshKeys: ["laptop in team"],
@@ -105,7 +105,7 @@ describe("DeleteAccount", () => {
   });
 
   it("says why it did not work", async () => {
-    render(<DeleteAccount />, {}, true);
+    render(<YourData />, {}, true);
     fireEvent.click(await screen.findByRole("button", { name: "Delete my account…" }));
     expect(screen.queryByRole("checkbox")).toBeNull();
     fireEvent.change(await screen.findByLabelText("Your email address, to confirm"), {

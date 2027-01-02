@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { createFileRoute } from "@tanstack/react-router";
-import { HelpTicket } from "../../components/support/HelpTicket.tsx";
+import { Question } from "../../components/support/own/Question.tsx";
 
-export const Route = createFileRoute("/panel/help/$ticketId")({ component: OneTicket });
+export const Route = createFileRoute("/panel/help/$ticketId")({ component: OneQuestion });
 
-function OneTicket() {
+function OneQuestion() {
   const { ticketId } = Route.useParams();
-  return <HelpTicket key={ticketId} id={ticketId} />;
+  return <Question key={ticketId} id={ticketId} />;
 }

@@ -7,7 +7,9 @@ import {
   HelpPageService,
   HelpService,
   type MyTicketSchema,
+  NewsService,
   PageSubject,
+  StatusService,
   SupportNumbersService,
   type Ticket,
   TicketMessageKind,
@@ -89,6 +91,15 @@ export const tickets: Ticket[] = [
     TicketState.ANSWERED,
     day,
   ),
+  ticket(
+    "t5",
+    1987,
+    "annas-tulips",
+    "Mail does not arrive",
+    TicketTopic.TROUBLE,
+    TicketState.CLOSED,
+    8 * day,
+  ),
 ];
 
 const said: Record<string, MessageInit[]> = {
@@ -119,19 +130,51 @@ const said: Record<string, MessageInit[]> = {
       at: ago(6 * minute),
     },
   ],
+  t5: [
+    {
+      id: "t5-1",
+      kind: TicketMessageKind.CUSTOMER,
+      name: "Anna Berg",
+      text: "One customer writes to me, and nothing comes.",
+      at: ago(8 * day + hour),
+    },
+    {
+      id: "t5-2",
+      kind: TicketMessageKind.STAFF,
+      name: "Jonas Falk",
+      text: "Her provider had your address wrong. It comes now.",
+      at: ago(8 * day),
+      mine: true,
+    },
+  ],
   t4: [
     {
       id: "t4-1",
       kind: TicketMessageKind.CUSTOMER,
       name: "Anna Berg",
-      text: "How do I add somebody from my shop?",
-      at: ago(day + 28 * minute),
+      text: "Lea starts with us on Monday. She is to write in the journal, and to look after orders@. But she should not see the bills. How do I do that?",
+      at: ago(3 * day + 5 * hour),
     },
     {
       id: "t4-2",
       kind: TicketMessageKind.STAFF,
       name: "Jonas Falk",
-      text: "Open People, then Invite. You choose what they may do.",
+      text: "Hello Anna,\n\nin the menu under People, choose “Let somebody in” and enter her address. With “Everything, but not the bills” she can do both.\n\nFor orders@ she needs no password of yours: open it under Email, and let her phone in with one of its own.",
+      at: ago(day + 2 * hour),
+      mine: true,
+    },
+    {
+      id: "t4-3",
+      kind: TicketMessageKind.CUSTOMER,
+      name: "Anna Berg",
+      text: "That works, thank you! She also wants to see the numbers of the shop. Where are they?",
+      at: ago(day + 40 * minute),
+    },
+    {
+      id: "t4-4",
+      kind: TicketMessageKind.STAFF,
+      name: "Jonas Falk",
+      text: "In WordPress, under WooCommerce, Analytics.",
       at: ago(day),
       mine: true,
     },
@@ -150,10 +193,52 @@ const own = (): MessageInitShape<typeof MyTicketSchema>[] =>
       customer: "Annas Tulips",
       about: t.about,
       askedBy: "Anna Berg",
+      projectId: t.id === "t4" ? t.projectId : "",
       mine: true,
       createdAt: t.createdAt,
       changedAt: t.changedAt,
     }));
+
+const page = (slug: string, subject: PageSubject, title: string, begins: string) => ({
+  slug,
+  language: "en",
+  subject,
+  title,
+  begins,
+});
+
+const helpPages = [
+  page(
+    "mail-on-a-phone",
+    PageSubject.EMAIL,
+    "Mail on a phone",
+    "The address and its password are enough, and for an iPhone there is a code.",
+  ),
+  page(
+    "mail-in-the-browser",
+    PageSubject.EMAIL,
+    "Reading mail in the browser",
+    "At webmail and your domain, with the same password.",
+  ),
+  page(
+    "mail-that-does-not-arrive",
+    PageSubject.EMAIL,
+    "A message that does not arrive",
+    "How to see what became of a mail.",
+  ),
+  page(
+    "going-back",
+    PageSubject.SITES,
+    "Going back to an earlier day",
+    "For a site, a file or a mailbox.",
+  ),
+  page(
+    "your-domain",
+    PageSubject.DOMAINS,
+    "Bring a domain that you have",
+    "It can stay where it is, or move here.",
+  ),
+];
 
 /** Those that wait for the host. */
 export const open = () => tickets.filter((t) => t.state === TicketState.OPEN);
@@ -258,24 +343,61 @@ export function support(): Made[] {
         ];
         return { id, number: "2050" };
       },
+      answerMyTicket: (r) => {
+        const t = tickets.find((x) => x.id === r.id);
+        if (t) t.state = TicketState.OPEN;
+        said[r.id]?.push({
+          id: `${r.id}-${(said[r.id]?.length ?? 0) + 1}`,
+          kind: TicketMessageKind.CUSTOMER,
+          name: "Anna Berg",
+          text: r.text,
+          at: ago(0),
+        });
+        return { id: r.id };
+      },
+      closeMyTicket: (r) => {
+        const t = tickets.find((x) => x.id === r.id);
+        if (t) t.state = TicketState.CLOSED;
+        return {};
+      },
+      rateMyTicket: () => ({}),
     }),
     made(HelpPageService, {
-      listHelpPages: () => ({
-        address: "https://my.nordlicht.example/help",
-        pages: [
+      listHelpPages: (r) => {
+        const words = r.text
+          .toLowerCase()
+          .split(/\s+/)
+          .filter((w) => w.length > 2);
+        const fits = ({ title, begins }: (typeof helpPages)[number]) =>
+          words.filter((w) => `${title} ${begins}`.toLowerCase().includes(w)).length;
+        return {
+          address: "https://my.nordlicht.example/help",
+          pages:
+            r.text === ""
+              ? helpPages
+              : helpPages.filter((p) => fits(p) > 0).sort((a, b) => fits(b) - fits(a)),
+        };
+      },
+    }),
+    made(StatusService, {
+      readStatus: () => ({ shown: true, url: "https://status.nordlicht.example", now: ago(0) }),
+    }),
+    made(NewsService, {
+      listNews: () => ({
+        news: [
           {
-            slug: "mail-on-a-phone",
+            id: "n1",
             language: "en",
-            subject: PageSubject.EMAIL,
-            title: "How to set up mail on a phone",
-            begins: "You need the address, its password and two names.",
+            title: "Servers get their updates on 6 January",
+            text: "Between 2 and 4 in the morning, sites may be away for a minute.",
+            shownFrom: ago(2 * day),
           },
           {
-            slug: "your-domain",
+            id: "n2",
             language: "en",
-            subject: PageSubject.DOMAINS,
-            title: "Bring a domain that you have",
-            begins: "It can stay where it is, or move here.",
+            title: "Shops are a click away",
+            text: "**Add a site** makes a shop now, too.",
+            shownFrom: ago(40 * day),
           },
         ],
       }),

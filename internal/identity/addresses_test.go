@@ -293,6 +293,28 @@ func TestChangeAddress(t *testing.T) {
 	wantCode(t, "no link", anna.confirm("x"), connect.CodeNotFound)
 }
 
+// TestAddressOnThisServer: a link to an address whose mail is here reaches nobody while the server is away.
+func TestAddressOnThisServer(t *testing.T) {
+	h := newHarness(t)
+	ada := h.browser()
+	h.createFirstAdmin(ada) // ada@example.com
+	here := func(want bool, when string) {
+		t.Helper()
+		if got := ada.me(t).GetEmailHere(); got != want {
+			t.Errorf("%s: her mail is here: %v", when, got)
+		}
+	}
+	here(false, "without mail")
+	node := h.sql(`INSERT INTO nodes (id, name, roles, enrolled_at, cert_serial, cert_expires_at, facts) VALUES (gen_random_uuid(), 'n', '{web}', now(), 's', now(), '{}') RETURNING id`)
+	project := h.sql(`INSERT INTO hosting_accounts (name, node_id, cpu_percent, memory_bytes, processes, created_at, updated_at) VALUES ('shop', $1, 1, 1, 1, now(), now()) RETURNING id`, node)
+	domain := h.sql(`INSERT INTO mail_domains (account_id, name, selector, public_key, private_key, created_at, updated_at) VALUES ($1, 'example.com', 's', 'p', '', now(), now()) RETURNING id`, project)
+	here(false, "while the mail leads elsewhere")
+	h.sql(`UPDATE mail_domains SET leads = 'used' WHERE id = $1 RETURNING id`, domain)
+	here(true, "once it leads here")
+	h.sql(`UPDATE mail_domains SET removed_at = now() WHERE id = $1 RETURNING id`, domain)
+	here(false, "after the domain has gone")
+}
+
 // TestSeveralWithAnAddress: the command line says so if nobody knows who is meant.
 func TestSeveralWithAnAddress(t *testing.T) {
 	h := newHarness(t)

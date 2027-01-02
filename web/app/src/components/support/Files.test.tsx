@@ -24,7 +24,7 @@ import { StepUpProvider } from "../StepUp.tsx";
 import { expectAccessible, renderWithApi, signedIn } from "../test-utils.tsx";
 import { DeskSettings } from "./DeskSettings.tsx";
 import { DeskTicket } from "./DeskTicket.tsx";
-import { HelpTicket } from "./HelpTicket.tsx";
+import { Question } from "./own/Question.tsx";
 
 const at = timestampFromMs(Date.UTC(2027, 0, 4, 12));
 
@@ -117,7 +117,7 @@ const choose = (...all: File[]) =>
 describe("files that one adds", () => {
   it("sends them in parts, and with the text", async () => {
     const s = server();
-    const { container } = renderWithApi(<HelpTicket id="t1" />, s.transport);
+    const { container } = renderWithApi(<Question id="t1" />, s.transport);
     await screen.findByLabelText("Your answer");
     choose(
       new File([new Uint8Array(3 << 20)], "large.log"),
@@ -164,7 +164,7 @@ describe("files that one adds", () => {
 
   it("takes a picture from the clipboard, and ten at the most", async () => {
     const s = server();
-    renderWithApi(<HelpTicket id="t1" />, s.transport);
+    renderWithApi(<Question id="t1" />, s.transport);
     const text = await screen.findByLabelText("Your answer");
     fireEvent.paste(text, { clipboardData: { files: [new File(["p"], "image.png")] } });
     expect(await screen.findByText("image.png")).toBeVisible();
@@ -175,7 +175,7 @@ describe("files that one adds", () => {
 
   it("sends nothing before all of a file is there", async () => {
     const s = server();
-    renderWithApi(<HelpTicket id="t1" />, s.transport);
+    renderWithApi(<Question id="t1" />, s.transport);
     fireEvent.change(await screen.findByLabelText("Your answer"), { target: { value: "x" } });
     const slow = new File(["abc"], "slow.txt");
     let goes = () => {};
@@ -195,7 +195,7 @@ describe("files that one adds", () => {
 
   it("takes back what is secret", async () => {
     const s = server();
-    renderWithApi(<HelpTicket id="t1" />, s.transport);
+    renderWithApi(<Question id="t1" />, s.transport);
     fireEvent.click(await screen.findByRole("button", { name: "Add something secret…" }));
     fireEvent.change(screen.getByLabelText("Something secret"), { target: { value: "pw" } });
     fireEvent.click(screen.getByRole("button", { name: "Nothing secret" }));
@@ -217,7 +217,7 @@ describe("files in a ticket", () => {
   it("shows pictures, saves the rest, and says what is missing", async () => {
     const save = vi.spyOn(files, "saveFile").mockImplementation(() => undefined);
     const s = server([{ id: "m1", text: "t", at, files: all, leftOut: ["x.exe (a program)"] }]);
-    const { container } = renderWithApi(<HelpTicket id="t1" />, s.transport);
+    const { container } = renderWithApi(<Question id="t1" />, s.transport);
     const list = await screen.findByRole("list", { name: "Files" });
     const items = within(list).getAllByRole("listitem");
     const picture = await within(items[0] as HTMLElement).findByRole("img", { name: "screen.png" });
@@ -247,8 +247,8 @@ describe("files in a ticket", () => {
       { id: "m1", text: "a", at, hadSecret: true, secretThere: true },
       { id: "m2", text: "b", at, hadSecret: true },
     ]);
-    renderWithApi(<HelpTicket id="t1" />, s.transport);
-    expect(await screen.findByText(/It is erased when the ticket is closed\.$/)).toBeVisible();
+    renderWithApi(<Question id="t1" />, s.transport);
+    expect(await screen.findByText(/It is erased when the question is closed\.$/)).toBeVisible();
     expect(screen.getByText("You sent something secret with it. It is erased.")).toBeVisible();
   });
 });

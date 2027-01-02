@@ -10,19 +10,22 @@ import { errorMessage } from "../../lib/errors.ts";
 const kinds: Record<NoticeKind, { label: string; hint: string } | undefined> = {
   [NoticeKind.UNSPECIFIED]: undefined,
   [NoticeKind.SITES]: {
-    label: "Sites",
-    hint: "One does not work, or its certificate could not be renewed.",
+    label: "A site that does not work",
+    hint: "Or whose certificate could not be renewed.",
   },
-  [NoticeKind.SPACE]: { label: "Disk space", hint: "A project has used up most of its own." },
+  [NoticeKind.SPACE]: {
+    label: "Space that runs out",
+    hint: "A project has used up most of its own.",
+  },
   [NoticeKind.LIMITS]: {
-    label: "Limits",
-    hint: "One did harm: visitors were turned away, a program was ended, or a database refused a connection. At most once a day.",
+    label: "A limit that was reached",
+    hint: "Visitors were turned away, a program was ended, or a database refused a connection. At most once a day.",
   },
   [NoticeKind.MAIL]: {
     label: "Mail that is stopped",
     hint: "A mailbox or a site behaved like a spammer, and cannot send for now.",
   },
-  [NoticeKind.BACKUPS]: { label: "Backups", hint: "One failed, or there was none for a day." },
+  [NoticeKind.BACKUPS]: { label: "A backup that failed", hint: "Or none for a day." },
   [NoticeKind.SERVERS]: {
     label: "Servers",
     hint: "One is away or nearly full, or a service does not run.",
@@ -80,16 +83,16 @@ export function EmailChoices() {
   }
 
   return (
-    <Card title="Emails you get">
+    <Card title="What we write to you about">
       <div className="flex flex-col gap-6">
         <p className="text-sm text-fg-muted">
-          When something is wrong: one a day while it lasts, and one when it is over. Emails about
-          your account always come.
+          One email a day while something is wrong, and one when it is over. Bills, answers, and
+          emails about your account always come.
         </p>
         {error && <Notice tone="danger">{error}</Notice>}
         {data.places.map((place) => (
           <fieldset key={place.customerId} className="flex flex-col gap-4">
-            <legend className="mb-3 font-medium">
+            <legend className={data.places.length > 1 ? "mb-3 font-medium" : "sr-only"}>
               {place.customerId
                 ? place.choices.some((c) => c.kind === NoticeKind.TICKETS_MINE)
                   ? `About the projects and the customers of ${place.customerName}`

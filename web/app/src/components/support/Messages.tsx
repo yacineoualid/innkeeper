@@ -66,7 +66,7 @@ export function Message({
 const address = /https?:\/\/[^\s<>"]+/g;
 
 /** A text whose web addresses can be clicked. What is not part of one, such as the last dot, is not. */
-function Linked({ text }: { text: string }) {
+export function Linked({ text }: { text: string }) {
   const parts: { at: number; url: string }[] = [];
   for (const m of text.matchAll(address)) {
     parts.push({ at: m.index, url: m[0].replace(/[.,;:!?)\]}'’»]+$/, "") });

@@ -17,10 +17,15 @@ import { useCurrentUser } from "../../lib/session.ts";
 import { StepUpCancelled } from "../../lib/stepup.ts";
 import { useStepUp } from "../StepUp.tsx";
 
-/** What is kept about somebody, as a file (ADR-0052, decision 27). */
-export function MyData() {
+/**
+ * What is kept about somebody, as a file, and the end of their account once nothing stands in the way
+ * (ADR-0052, decisions 27 and 28).
+ */
+export function YourData() {
   const client = createClient(LeavingService, useTransport());
   const stepUp = useStepUp();
+  const { data, error: trouble } = useQuery(LeavingService.method.readLeaving);
+  const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   async function get() {
@@ -35,61 +40,43 @@ export function MyData() {
       setBusy(false);
     }
   }
+  const stands = data?.inTheWay ?? [];
   return (
-    <Card
-      title="What is kept about you"
-      description="All of it as one file: your account, when and from where you signed in, what you agreed to, and the bills and addresses of the customers of whom you are an owner. For what is in a project, look there under Backups."
-    >
-      <div className="flex flex-col gap-3">
+    <Card title="Your data">
+      <div className="flex flex-col gap-4 text-sm">
+        <p className="text-fg-muted">
+          All that is kept about you, as one file: your account, where you signed in, what you
+          agreed to, and the bills of those whose owner you are. What is in a project is under its
+          backups.
+        </p>
         {error && <Notice tone="danger">{error}</Notice>}
-        <div>
+        {trouble && <Notice tone="danger">{errorMessage(trouble)}</Notice>}
+        <div className="flex flex-wrap gap-2.5">
           <Button onClick={get} busy={busy}>
             Download my data
           </Button>
+          {data && stands.length === 0 && !asking && (
+            <Button variant="ghost" onClick={() => setAsking(true)}>
+              Delete my account…
+            </Button>
+          )}
         </div>
-      </div>
-    </Card>
-  );
-}
-
-/** Deletes one's own account, once nothing stands in the way (ADR-0052, decision 28). */
-export function DeleteAccount() {
-  const { data, error } = useQuery(LeavingService.method.readLeaving);
-  const [asking, setAsking] = useState(false);
-  return (
-    <Card title="Delete your account">
-      <div className="flex flex-col gap-4">
-        {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
-        {data && data.inTheWay.length > 0 && (
-          <>
-            <p>
-              You can delete your account yourself. These things have to be done first, as nobody
-              else could do them afterwards:
-            </p>
-            <ul aria-label="What to do first" className="list-disc pl-5">
-              {data.inTheWay.map((w) => (
-                <li key={`${w.kind} ${w.customerId}`}>
+        {stands.length > 0 && (
+          <div className="flex flex-col gap-2 border-t border-line pt-4">
+            <p>To delete your account, do this first. Nobody else could do it afterwards:</p>
+            <ul aria-label="What to do first" className="flex list-disc flex-col gap-1.5 ps-5">
+              {stands.map((w) => (
+                <li key={`${w.kind} ${w.customerId}`} className="[overflow-wrap:anywhere]">
                   <First what={w} />
                 </li>
               ))}
             </ul>
-          </>
+          </div>
         )}
-        {data && data.inTheWay.length === 0 && !asking && (
-          <>
-            <p>
-              Nobody can sign in with it any more, and what is kept about you goes. Bills stay for
-              as long as the law wants.
-            </p>
-            <div>
-              <Button variant="danger" onClick={() => setAsking(true)}>
-                Delete my account…
-              </Button>
-            </div>
-          </>
-        )}
-        {data && data.inTheWay.length === 0 && asking && (
-          <Confirm what={data} onCancel={() => setAsking(false)} />
+        {data && stands.length === 0 && asking && (
+          <div className="border-t border-line pt-4">
+            <Confirm what={data} onCancel={() => setAsking(false)} />
+          </div>
         )}
       </div>
     </Card>
@@ -124,11 +111,11 @@ function First({ what: w }: { what: InTheWay }) {
     case InTheWayKind.PRODUCTS:
       return (
         <>
-          {w.customerName} still has products: {names}. End them under{" "}
+          {w.customerName} still has {names}. End that under{" "}
           <Link to="/panel/products" className={link}>
-            Products
+            What you have
           </Link>
-          , and wait until they have ended.
+          , and wait until it has ended.
         </>
       );
     case InTheWayKind.CUSTOMERS:
@@ -215,7 +202,10 @@ function Confirm({ what, onCancel }: { what: ReadLeavingResponse; onCancel: () =
     >
       <Notice tone="warning" title="Nobody can undo this">
         <ul className="list-disc pl-5">
-          <li>Your passkeys, your sessions and your email address are deleted.</li>
+          <li>
+            Nobody can sign in with it any more. Your passkeys and your email address are deleted.
+            Bills stay for as long as the law wants.
+          </li>
           {what.closes.map((c) => (
             <li key={c.id}>
               You are the last owner of {c.name}, so it is closed.

@@ -19,7 +19,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { StepUpProvider } from "../StepUp.tsx";
 import { expectAccessible, renderWithApi, signedIn } from "../test-utils.tsx";
 import { DeskTicket } from "./DeskTicket.tsx";
-import { Help } from "./Help.tsx";
+import { Help } from "./own/Help.tsx";
 import { PutPage } from "./Pages.tsx";
 
 const page = (slug: string, title: string, language = "en", customersOnly = false) => ({
@@ -101,50 +101,49 @@ describe("help pages while somebody writes", () => {
     vi.spyOn(navigator, "languages", "get").mockReturnValue(["de-AT", "en"]);
     const s = server();
     const { container } = renderWithApi(<Help />, s.transport);
-    expect(await screen.findByRole("link", { name: "Look at the help pages" })).toHaveAttribute(
-      "href",
-      "/store/help?language=de",
-    );
-    expect(await screen.findByRole("link", { name: "How the servers are" })).toHaveAttribute(
+    expect(
+      await screen.findByRole("link", { name: "Look through the help pages" }),
+    ).toHaveAttribute("href", "/store/help?language=de");
+    expect(await screen.findByRole("link", { name: "The status page" })).toHaveAttribute(
       "href",
       "https://status.example.com/index.html",
     );
-    fireEvent.click(screen.getByRole("button", { name: "Ask for help" }));
-    const words = screen.getByLabelText("In a few words");
+    // Before anybody asks, and in the same field.
+    const words = screen.getByLabelText("What is it about?");
     // Two letters fit nearly everything.
     fireEvent.change(words, { target: { value: "ma" } });
     await new Promise((r) => setTimeout(r, 500));
     for (const typed of ["mai", "mail", "mail on my phone "]) {
       fireEvent.change(words, { target: { value: typed } });
     }
-    const found = within(await screen.findByRole("region", { name: "Perhaps this helps" }));
+    const found = within(await screen.findByRole("region", { name: "This may answer it" }));
     // It waits until somebody pauses.
     expect(s.calls.sought).toEqual(["de: mail on my phone"]);
     expect(found.getAllByRole("listitem")).toHaveLength(3);
-    const link = found.getByRole("link", { name: "Mail on a phone" });
+    const link = found.getByRole("link", { name: /^Mail on a phone/ });
     expect(link).toHaveAttribute("href", "/store/help/phone?language=en");
     expect(link).toHaveAttribute("target", "_blank");
     await expectAccessible(container);
 
     fireEvent.change(words, { target: { value: "zebra" } });
-    await waitFor(() => expect(screen.queryByText("Perhaps this helps")).toBeNull());
+    await waitFor(() => expect(screen.queryByText("This may answer it")).toBeNull());
     fireEvent.change(words, { target: { value: "mail" } });
-    expect(await screen.findByText("Perhaps this helps")).toBeVisible();
+    expect(await screen.findByText("This may answer it")).toBeVisible();
     fireEvent.change(words, { target: { value: "" } });
-    expect(screen.queryByText("Perhaps this helps")).toBeNull();
+    expect(screen.queryByText("This may answer it")).toBeNull();
     vi.restoreAllMocks();
   });
 
   it("are not missed if there are none, or if they do not come", async () => {
     const s = server({ pages: false });
     renderWithApi(<Help />, s.transport);
-    fireEvent.click(await screen.findByRole("button", { name: "Ask for help" }));
+    await screen.findByRole("button", { name: "Ask Ada Hosting" });
     s.now.refuse = true;
-    fireEvent.change(screen.getByLabelText("In a few words"), { target: { value: "mail" } });
+    fireEvent.change(screen.getByLabelText("What is it about?"), { target: { value: "mail" } });
     await waitFor(() => expect(s.calls.sought).toHaveLength(1));
-    expect(screen.queryByText("Look at the help pages")).toBeNull();
-    expect(screen.queryByText("How the servers are")).toBeNull();
-    expect(screen.queryByText("Perhaps this helps")).toBeNull();
+    expect(screen.queryByText("Look through the help pages")).toBeNull();
+    expect(screen.queryByText("Is it only me?")).toBeNull();
+    expect(screen.queryByText("This may answer it")).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
   });
 });

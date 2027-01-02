@@ -16,7 +16,7 @@ import {
 } from "@innkeeper/api";
 import type { Bar, Night, Tone } from "@innkeeper/ui";
 import { usable } from "./backups.ts";
-import { inWords, sentence } from "./format.ts";
+import { dayIn, inWords, sentence } from "./format.ts";
 
 /** How a site is, for whoever has it. */
 export type SiteHow =
@@ -272,6 +272,13 @@ export function sinceWhen(at: Date, now = new Date()): string {
   if (days === 1) return `yesterday, ${clockTime(at)}`;
   if (days < 7) return at.toLocaleDateString(undefined, { weekday: "long" });
   return at.toLocaleDateString(undefined, { day: "numeric", month: "long" });
+}
+
+/** When something was, to the minute: "today, 09:11", "yesterday, 09:11" or "28 December, 16:20". */
+export function atWhen(at: Date, now = new Date()): string {
+  const days = daysAgo(at, now);
+  const day = days <= 0 ? "today" : days === 1 ? "yesterday" : dayIn(at, now);
+  return `${day}, ${clockTime(at)}`;
 }
 
 /**

@@ -6,21 +6,23 @@ What many ask can be a [help page](help-pages.md), so that they need not ask. Wh
 
 ## What your customers see
 
-Their panel has a page **Help** as soon as they have a project or an account with you. **Ask for help** takes:
+Their panel has a page **Help** as soon as they have a project or an account with you. It begins with one field: *What is it about?* **Up to three [help pages](help-pages.md) that fit stand under it** while they write. They open in a new tab, and what was written stays.
 
-- what it is about: *Something does not work*, *Bills and contracts* or *Something else*;
+Who finds nothing goes on with **Ask**, and types nothing twice: what is in the field is the subject. Then they give:
+
+- what happened;
+- what kind of question it is: *Something does not work*, *Bills and contracts* or *Something else*;
 - which project, domain or bill, if it is about one. Domains and bills are for a customer's owners;
-- a few words as the subject, and the text;
 - [files](#files), such as a picture of the screen, which can be pasted into the text;
 - **something secret**, such as a password of the hoster that they come from. It has a field of its own.
-
-**Up to three [help pages](help-pages.md) that fit stand under the subject** while they write. They open in a new tab, and what was written stays. Nothing stands in the way of asking all the same.
 
 **What Innkeeper sees by itself stands there at once**: a site of that project that is down, a backup that failed, or that the project is suspended. It says that you see this, too, so many need not write.
 
 **A ticket is read by whoever asked, and by the customer's owners.** Others of the customer's people do not see it. A guest of one project can ask about that one.
 
-They get your answer by email in full, and find it in their panel. If you have connected a [mailbox](#by-email), they can answer that email, too. The number next to **Help** says how many answers wait for them. They can close a ticket, and say whether it has helped.
+They get your answer by email in full, and find it in their panel, where question and answers stand like messages on a phone. **What you name in an answer is a click away for them**: write "Let somebody in", "Add a mailbox" or "Give another card" as the panel calls it, and it stands beside the answer, with the way there. If you have connected a [mailbox](#by-email), they can answer that email, too. The number next to **Help** says how many answers wait for them. They can say that it is solved, which closes the ticket, and whether it has helped.
+
+Beside that, the page says whether others have the same trouble, as far as your [status page](status-page.md) knows it, and has your latest [news](news.md), your help pages, and the address to which they can write.
 
 ## Answering
 

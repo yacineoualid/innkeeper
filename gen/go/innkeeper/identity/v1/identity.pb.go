@@ -417,7 +417,10 @@ type GetCurrentUserResponse struct {
 	// The program with whose link this session began, such as "WHMCS"; empty for all others.
 	CameFrom string `protobuf:"bytes,8,opt,name=came_from,json=cameFrom,proto3" json:"came_from,omitempty"`
 	// Whether the user has a passkey. Without one, nothing sensitive can be done.
-	HasPasskey    bool `protobuf:"varint,9,opt,name=has_passkey,json=hasPasskey,proto3" json:"has_passkey,omitempty"`
+	HasPasskey bool `protobuf:"varint,9,opt,name=has_passkey,json=hasPasskey,proto3" json:"has_passkey,omitempty"`
+	// Whether the mail of the user's address is on a server of this installation. A link by which they
+	// get back in does not reach them while that is away. Only for an address that is confirmed.
+	EmailHere     bool `protobuf:"varint,10,opt,name=email_here,json=emailHere,proto3" json:"email_here,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -511,6 +514,13 @@ func (x *GetCurrentUserResponse) GetCameFrom() string {
 func (x *GetCurrentUserResponse) GetHasPasskey() bool {
 	if x != nil {
 		return x.HasPasskey
+	}
+	return false
+}
+
+func (x *GetCurrentUserResponse) GetEmailHere() bool {
+	if x != nil {
+		return x.EmailHere
 	}
 	return false
 }
@@ -1017,7 +1027,7 @@ const file_innkeeper_identity_v1_identity_proto_rawDesc = "" +
 	"\x04user\x18\x01 \x01(\v2\x1b.innkeeper.identity.v1.UserR\x04user\"\x10\n" +
 	"\x0eSignOutRequest\"\x11\n" +
 	"\x0fSignOutResponse\"\x17\n" +
-	"\x15GetCurrentUserRequest\"\xf7\x02\n" +
+	"\x15GetCurrentUserRequest\"\x96\x03\n" +
 	"\x16GetCurrentUserResponse\x12/\n" +
 	"\x04user\x18\x01 \x01(\v2\x1b.innkeeper.identity.v1.UserR\x04user\x12\x12\n" +
 	"\x04role\x18\x02 \x01(\tR\x04role\x12 \n" +
@@ -1028,7 +1038,10 @@ const file_innkeeper_identity_v1_identity_proto_rawDesc = "" +
 	"\x0femail_confirmed\x18\a \x01(\bR\x0eemailConfirmed\x12\x1b\n" +
 	"\tcame_from\x18\b \x01(\tR\bcameFrom\x12\x1f\n" +
 	"\vhas_passkey\x18\t \x01(\bR\n" +
-	"hasPasskey\"D\n" +
+	"hasPasskey\x12\x1d\n" +
+	"\n" +
+	"email_here\x18\n" +
+	" \x01(\bR\temailHere\"D\n" +
 	"\x12EnterByLinkRequest\x12\x14\n" +
 	"\x05token\x18\x01 \x01(\tR\x05token\x12\x18\n" +
 	"\ainstead\x18\x02 \x01(\bR\ainstead\"\x87\x01\n" +

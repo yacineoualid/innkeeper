@@ -248,7 +248,7 @@ export function Secret({ value, onChange }: { value: string; onChange: (value: s
     );
   }
   return (
-    <div className="flex flex-col items-start gap-2">
+    <div className="flex w-full flex-col items-start gap-2">
       <TextArea
         label="Something secret"
         hint="Such as a password of the host that you come from. It is sealed. Your host reads it with a click, and it is erased when the ticket is closed."

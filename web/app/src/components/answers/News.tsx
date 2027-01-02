@@ -4,7 +4,7 @@ import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
 import { type NewsInList, NewsService } from "@innkeeper/api";
-import { Badge, Button, Card, EmptyState, Notice } from "@innkeeper/ui";
+import { Badge, Button, Card, EmptyState, Notice, PageHead } from "@innkeeper/ui";
 import { Link } from "@tanstack/react-router";
 import { Megaphone } from "lucide-react";
 import { errorMessage } from "../../lib/errors.ts";
@@ -63,7 +63,7 @@ export function AllNews() {
   const { data, error } = useQuery(NewsService.method.listNews, { language: helpLanguage() });
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-semibold">News</h1>
+      <PageHead title="News" />
       {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
       {!data && !error && <p className="text-fg-muted">Loading…</p>}
       {data?.news.length === 0 && (

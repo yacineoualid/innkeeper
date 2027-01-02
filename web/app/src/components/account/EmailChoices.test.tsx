@@ -43,7 +43,7 @@ describe("EmailChoices", () => {
     show(true, calls);
     const annas = await screen.findByRole("group", { name: "About the projects of Annas Bakery" });
     expect(within(annas).getAllByRole("switch")).toHaveLength(2);
-    const backups = within(annas).getByRole("switch", { name: "Backups" });
+    const backups = within(annas).getByRole("switch", { name: "A backup that failed" });
     expect(backups).toBeChecked();
     await expectAccessible();
     fireEvent.click(backups);
@@ -57,6 +57,6 @@ describe("EmailChoices", () => {
   it("shows nothing where no emails can be sent", async () => {
     const { container } = show(false);
     await waitFor(() => expect(container.querySelector("switch")).toBeNull());
-    expect(screen.queryByText("Emails you get")).not.toBeInTheDocument();
+    expect(screen.queryByText("What we write to you about")).not.toBeInTheDocument();
   });
 });

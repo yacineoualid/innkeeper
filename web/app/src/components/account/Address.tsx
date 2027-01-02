@@ -41,7 +41,7 @@ export function AddressNotice({
 export function AddressCard() {
   const { data } = useCurrentUser();
   if (!data?.user) return null;
-  const { user, emailConfirmed } = data;
+  const { user, emailConfirmed, emailHere } = data;
   return (
     <Card title="Your email address">
       <div className="flex flex-col gap-4">
@@ -55,7 +55,7 @@ export function AddressCard() {
         </div>
         <p className="text-sm text-fg-muted">
           {emailConfirmed
-            ? "Emails about your account go there, and it lets you back in if you lose your passkeys."
+            ? `It lets you back in if you lose your passkeys, and emails about your account go there.${emailHere ? " An address elsewhere would be safer: the mail of this one is on a server here, and does not come while that is away." : ""}`
             : "Nobody has opened a link yet that we sent there. Until then, it does not let you back in if you lose your passkeys."}
         </p>
         <Links email={user.email} confirmed={emailConfirmed} />
