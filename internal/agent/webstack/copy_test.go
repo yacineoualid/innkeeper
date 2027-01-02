@@ -223,9 +223,9 @@ func TestCopyHook(t *testing.T) {
 
 	// Mail is kept, and the site hears that all went well.
 	if got := run(`add_action('wp_mail_succeeded', function ($m) { echo $m['subject']; });
-		var_dump(wp_mail('bob@example.net, Eve <eve@example.net>', 'Your order', "<html><head><style>p{}</style></head><p>Hello&nbsp;<b>Bob</b></p><a class=x href='https://shop.example/?a=1&amp;b=2'>Pay</a><script>x</script>",
+		var_export(wp_mail('bob@example.net, Eve <eve@example.net>', 'Your order', "<html><head><style>p{}</style></head><p>Hello&nbsp;<b>Bob</b></p><a class=x href='https://shop.example/?a=1&amp;b=2'>Pay</a><script>x</script>",
 			"Content-Type: text/html; charset=UTF-8\r\nFrom: Shop <shop@shop.example>\r\nBcc: boss@shop.example", ['/tmp/bill.pdf']));
-		wp_mail(['x@example.net'], 'Second', "plain <b>\nline");`); got != "Your orderbool(true)\nSecond" {
+		wp_mail(['x@example.net'], 'Second', "plain <b>\nline");`); got != "Your ordertrueSecond" {
 		t.Errorf("sending: %q", got)
 	}
 	files, err := filepath.Glob(filepath.Join(site, ".innkeeper-copy", "mail", "*"))

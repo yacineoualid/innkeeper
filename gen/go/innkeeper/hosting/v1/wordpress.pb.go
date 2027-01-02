@@ -1617,10 +1617,11 @@ const file_innkeeper_hosting_v1_wordpress_proto_rawDesc = "" +
 	"\x14ListHeldMailsRequest\x12\x1d\n" +
 	"\asite_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x02R\x06siteId\"M\n" +
 	"\x15ListHeldMailsResponse\x124\n" +
-	"\x05mails\x18\x01 \x03(\v2\x1e.innkeeper.hosting.v1.HeldMailR\x05mails\"M\n" +
+	"\x05mails\x18\x01 \x03(\v2\x1e.innkeeper.hosting.v1.HeldMailR\x05mails\"S\n" +
 	"\x13ReadHeldMailRequest\x12\x1d\n" +
-	"\asite_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x02R\x06siteId\x12\x17\n" +
-	"\amail_id\x18\x02 \x01(\tR\x06mailId\"J\n" +
+	"\asite_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x02R\x06siteId\x12\x1d\n" +
+	"\amail_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\n" +
+	"R\x06mailId\"J\n" +
 	"\x14ReadHeldMailResponse\x122\n" +
 	"\x04mail\x18\x01 \x01(\v2\x1e.innkeeper.hosting.v1.HeldMailR\x04mail\"\xc3\x01\n" +
 	"\bHeldMail\x12\x0e\n" +

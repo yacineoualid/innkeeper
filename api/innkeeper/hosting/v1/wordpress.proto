@@ -212,7 +212,7 @@ message ListHeldMailsResponse {
 
 message ReadHeldMailRequest {
   string site_id = 1 [(innkeeper.options.v1.names) = NAMES_SITE];
-  string mail_id = 2;
+  string mail_id = 2 [(innkeeper.options.v1.names) = NAMES_PART];
 }
 
 message ReadHeldMailResponse {
