@@ -29,6 +29,9 @@ const (
 	// MonitorServiceGetServerMetricsProcedure is the procedure name of the MonitorService's
 	// GetServerMetrics RPC.
 	MonitorServiceGetServerMetricsProcedure = "/innkeeper.monitor.v1.MonitorService/GetServerMetrics"
+	// MonitorServiceListServerLoadsProcedure is the procedure name of the MonitorService's
+	// ListServerLoads RPC.
+	MonitorServiceListServerLoadsProcedure = "/innkeeper.monitor.v1.MonitorService/ListServerLoads"
 	// MonitorServiceGetProjectMetricsProcedure is the procedure name of the MonitorService's
 	// GetProjectMetrics RPC.
 	MonitorServiceGetProjectMetricsProcedure = "/innkeeper.monitor.v1.MonitorService/GetProjectMetrics"
@@ -60,6 +63,14 @@ var (
 			StreamType:       connect.StreamTypeUnary,
 			Schema:           v1.File_innkeeper_monitor_v1_monitor_proto.Services().ByName("MonitorService").Methods().ByName("GetServerMetrics"),
 			Procedure:        MonitorServiceGetServerMetricsProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
+	monitorServiceListServerLoadsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_monitor_v1_monitor_proto.Services().ByName("MonitorService").Methods().ByName("ListServerLoads"),
+			Procedure:        MonitorServiceListServerLoadsProcedure,
 			IdempotencyLevel: connect.IdempotencyNoSideEffects,
 		}
 	})
@@ -132,6 +143,8 @@ var (
 type MonitorServiceClient interface {
 	// GetServerMetrics returns what a server did over some time.
 	GetServerMetrics(context.Context, *v1.GetServerMetricsRequest) (*v1.GetServerMetricsResponse, error)
+	// ListServerLoads returns how busy and how full each server is now, and how many projects it has.
+	ListServerLoads(context.Context, *v1.ListServerLoadsRequest) (*v1.ListServerLoadsResponse, error)
 	// GetProjectMetrics returns what a project's programs used over some time.
 	GetProjectMetrics(context.Context, *v1.GetProjectMetricsRequest) (*v1.GetProjectMetricsResponse, error)
 	// ListSiteTraffic returns how many requests each of a project's sites had
@@ -166,6 +179,8 @@ func NewMonitorServiceClient(client *connect.Client) MonitorServiceClient {
 type MonitorServiceHandler interface {
 	// GetServerMetrics returns what a server did over some time.
 	GetServerMetrics(context.Context, *v1.GetServerMetricsRequest) (*v1.GetServerMetricsResponse, error)
+	// ListServerLoads returns how busy and how full each server is now, and how many projects it has.
+	ListServerLoads(context.Context, *v1.ListServerLoadsRequest) (*v1.ListServerLoadsResponse, error)
 	// GetProjectMetrics returns what a project's programs used over some time.
 	GetProjectMetrics(context.Context, *v1.GetProjectMetricsRequest) (*v1.GetProjectMetricsResponse, error)
 	// ListSiteTraffic returns how many requests each of a project's sites had
@@ -196,6 +211,7 @@ func RegisterMonitorServiceHandler(server *connect.Server, svc MonitorServiceHan
 	adapter := monitorServiceHandler{svc: svc}
 	server.Register(
 		connect.Method{Spec: monitorServiceGetServerMetricsSpec(), Handler: adapter.getServerMetrics},
+		connect.Method{Spec: monitorServiceListServerLoadsSpec(), Handler: adapter.listServerLoads},
 		connect.Method{Spec: monitorServiceGetProjectMetricsSpec(), Handler: adapter.getProjectMetrics},
 		connect.Method{Spec: monitorServiceListSiteTrafficSpec(), Handler: adapter.listSiteTraffic},
 		connect.Method{Spec: monitorServiceListAlertsSpec(), Handler: adapter.listAlerts},
@@ -212,6 +228,10 @@ type UnimplementedMonitorServiceHandler struct{}
 
 func (UnimplementedMonitorServiceHandler) GetServerMetrics(context.Context, *v1.GetServerMetricsRequest) (*v1.GetServerMetricsResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.monitor.v1.MonitorService.GetServerMetrics is not implemented")
+}
+
+func (UnimplementedMonitorServiceHandler) ListServerLoads(context.Context, *v1.ListServerLoadsRequest) (*v1.ListServerLoadsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.monitor.v1.MonitorService.ListServerLoads is not implemented")
 }
 
 func (UnimplementedMonitorServiceHandler) GetProjectMetrics(context.Context, *v1.GetProjectMetricsRequest) (*v1.GetProjectMetricsResponse, error) {
@@ -253,6 +273,14 @@ type monitorServiceClient struct {
 func (c *monitorServiceClient) GetServerMetrics(ctx context.Context, req *v1.GetServerMetricsRequest) (*v1.GetServerMetricsResponse, error) {
 	var res v1.GetServerMetricsResponse
 	if err := c.client.CallUnary(ctx, monitorServiceGetServerMetricsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *monitorServiceClient) ListServerLoads(ctx context.Context, req *v1.ListServerLoadsRequest) (*v1.ListServerLoadsResponse, error) {
+	var res v1.ListServerLoadsResponse
+	if err := c.client.CallUnary(ctx, monitorServiceListServerLoadsSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -330,6 +358,18 @@ func (h monitorServiceHandler) getServerMetrics(ctx context.Context, _ connect.S
 		return err
 	}
 	res, err := h.svc.GetServerMetrics(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h monitorServiceHandler) listServerLoads(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListServerLoadsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListServerLoads(ctx, &req)
 	if err != nil {
 		return err
 	}

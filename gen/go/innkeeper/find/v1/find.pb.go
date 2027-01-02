@@ -210,6 +210,252 @@ func (FoundState) EnumDescriptor() ([]byte, []int) {
 	return file_innkeeper_find_v1_find_proto_rawDescGZIP(), []int{1}
 }
 
+type GlanceAtCustomersRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Those of this reseller only. The staff can leave it empty, for all.
+	ResellerId    string `protobuf:"bytes,1,opt,name=reseller_id,json=resellerId,proto3" json:"reseller_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GlanceAtCustomersRequest) Reset() {
+	*x = GlanceAtCustomersRequest{}
+	mi := &file_innkeeper_find_v1_find_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GlanceAtCustomersRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GlanceAtCustomersRequest) ProtoMessage() {}
+
+func (x *GlanceAtCustomersRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_find_v1_find_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GlanceAtCustomersRequest.ProtoReflect.Descriptor instead.
+func (*GlanceAtCustomersRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_find_v1_find_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *GlanceAtCustomersRequest) GetResellerId() string {
+	if x != nil {
+		return x.ResellerId
+	}
+	return ""
+}
+
+type GlanceAtCustomersResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// In no order: CustomerService.ListCustomers has their names.
+	Customers     []*CustomerGlance `protobuf:"bytes,1,rep,name=customers,proto3" json:"customers,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GlanceAtCustomersResponse) Reset() {
+	*x = GlanceAtCustomersResponse{}
+	mi := &file_innkeeper_find_v1_find_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GlanceAtCustomersResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GlanceAtCustomersResponse) ProtoMessage() {}
+
+func (x *GlanceAtCustomersResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_find_v1_find_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GlanceAtCustomersResponse.ProtoReflect.Descriptor instead.
+func (*GlanceAtCustomersResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_find_v1_find_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *GlanceAtCustomersResponse) GetCustomers() []*CustomerGlance {
+	if x != nil {
+		return x.Customers
+	}
+	return nil
+}
+
+// CustomerGlance is what one wants to know of a customer among many.
+type CustomerGlance struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	CustomerId string                 `protobuf:"bytes,1,opt,name=customer_id,json=customerId,proto3" json:"customer_id,omitempty"`
+	// The plans of their projects, by name, each once, and how many domains are registered here.
+	Plans    []string `protobuf:"bytes,2,rep,name=plans,proto3" json:"plans,omitempty"`
+	Domains  uint32   `protobuf:"varint,3,opt,name=domains,proto3" json:"domains,omitempty"`
+	Projects uint32   `protobuf:"varint,4,opt,name=projects,proto3" json:"projects,omitempty"`
+	Sites    uint32   `protobuf:"varint,5,opt,name=sites,proto3" json:"sites,omitempty"`
+	// Projects that are suspended, and since when the first one is.
+	Suspended      uint32                 `protobuf:"varint,6,opt,name=suspended,proto3" json:"suspended,omitempty"`
+	SuspendedSince *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=suspended_since,json=suspendedSince,proto3" json:"suspended_since,omitempty"`
+	// Sites that do not answer, and since when the first one does not.
+	Down      uint32                 `protobuf:"varint,8,opt,name=down,proto3" json:"down,omitempty"`
+	DownSince *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=down_since,json=downSince,proto3" json:"down_since,omitempty"`
+	// Tickets that wait for whoever asks, and since when the first one does. For whoever may read tickets.
+	Waiting      uint32                 `protobuf:"varint,10,opt,name=waiting,proto3" json:"waiting,omitempty"`
+	WaitingSince *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=waiting_since,json=waitingSince,proto3" json:"waiting_since,omitempty"`
+	// For whoever may read what is sold. What they pay again and again, brought to a month, without tax, as
+	// it was last night, or now for what came since. Each currency for itself.
+	Monthly []*v1.Money `protobuf:"bytes,12,rep,name=monthly,proto3" json:"monthly,omitempty"`
+	// What they still owe, late or not, and since which day the oldest of it is late. Unset if none is.
+	Owed          []*v1.Money            `protobuf:"bytes,13,rep,name=owed,proto3" json:"owed,omitempty"`
+	LateSince     *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=late_since,json=lateSince,proto3" json:"late_since,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CustomerGlance) Reset() {
+	*x = CustomerGlance{}
+	mi := &file_innkeeper_find_v1_find_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CustomerGlance) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CustomerGlance) ProtoMessage() {}
+
+func (x *CustomerGlance) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_find_v1_find_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CustomerGlance.ProtoReflect.Descriptor instead.
+func (*CustomerGlance) Descriptor() ([]byte, []int) {
+	return file_innkeeper_find_v1_find_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *CustomerGlance) GetCustomerId() string {
+	if x != nil {
+		return x.CustomerId
+	}
+	return ""
+}
+
+func (x *CustomerGlance) GetPlans() []string {
+	if x != nil {
+		return x.Plans
+	}
+	return nil
+}
+
+func (x *CustomerGlance) GetDomains() uint32 {
+	if x != nil {
+		return x.Domains
+	}
+	return 0
+}
+
+func (x *CustomerGlance) GetProjects() uint32 {
+	if x != nil {
+		return x.Projects
+	}
+	return 0
+}
+
+func (x *CustomerGlance) GetSites() uint32 {
+	if x != nil {
+		return x.Sites
+	}
+	return 0
+}
+
+func (x *CustomerGlance) GetSuspended() uint32 {
+	if x != nil {
+		return x.Suspended
+	}
+	return 0
+}
+
+func (x *CustomerGlance) GetSuspendedSince() *timestamppb.Timestamp {
+	if x != nil {
+		return x.SuspendedSince
+	}
+	return nil
+}
+
+func (x *CustomerGlance) GetDown() uint32 {
+	if x != nil {
+		return x.Down
+	}
+	return 0
+}
+
+func (x *CustomerGlance) GetDownSince() *timestamppb.Timestamp {
+	if x != nil {
+		return x.DownSince
+	}
+	return nil
+}
+
+func (x *CustomerGlance) GetWaiting() uint32 {
+	if x != nil {
+		return x.Waiting
+	}
+	return 0
+}
+
+func (x *CustomerGlance) GetWaitingSince() *timestamppb.Timestamp {
+	if x != nil {
+		return x.WaitingSince
+	}
+	return nil
+}
+
+func (x *CustomerGlance) GetMonthly() []*v1.Money {
+	if x != nil {
+		return x.Monthly
+	}
+	return nil
+}
+
+func (x *CustomerGlance) GetOwed() []*v1.Money {
+	if x != nil {
+		return x.Owed
+	}
+	return nil
+}
+
+func (x *CustomerGlance) GetLateSince() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LateSince
+	}
+	return nil
+}
+
 // Found is something that fits.
 type Found struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -252,7 +498,7 @@ type Found struct {
 
 func (x *Found) Reset() {
 	*x = Found{}
-	mi := &file_innkeeper_find_v1_find_proto_msgTypes[0]
+	mi := &file_innkeeper_find_v1_find_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -264,7 +510,7 @@ func (x *Found) String() string {
 func (*Found) ProtoMessage() {}
 
 func (x *Found) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_find_v1_find_proto_msgTypes[0]
+	mi := &file_innkeeper_find_v1_find_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -277,7 +523,7 @@ func (x *Found) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Found.ProtoReflect.Descriptor instead.
 func (*Found) Descriptor() ([]byte, []int) {
-	return file_innkeeper_find_v1_find_proto_rawDescGZIP(), []int{0}
+	return file_innkeeper_find_v1_find_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *Found) GetKind() FoundKind {
@@ -426,7 +672,7 @@ type Inside struct {
 
 func (x *Inside) Reset() {
 	*x = Inside{}
-	mi := &file_innkeeper_find_v1_find_proto_msgTypes[1]
+	mi := &file_innkeeper_find_v1_find_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -438,7 +684,7 @@ func (x *Inside) String() string {
 func (*Inside) ProtoMessage() {}
 
 func (x *Inside) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_find_v1_find_proto_msgTypes[1]
+	mi := &file_innkeeper_find_v1_find_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -451,7 +697,7 @@ func (x *Inside) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Inside.ProtoReflect.Descriptor instead.
 func (*Inside) Descriptor() ([]byte, []int) {
-	return file_innkeeper_find_v1_find_proto_rawDescGZIP(), []int{1}
+	return file_innkeeper_find_v1_find_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *Inside) GetSites() uint32 {
@@ -521,7 +767,7 @@ type InsideProject struct {
 
 func (x *InsideProject) Reset() {
 	*x = InsideProject{}
-	mi := &file_innkeeper_find_v1_find_proto_msgTypes[2]
+	mi := &file_innkeeper_find_v1_find_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -533,7 +779,7 @@ func (x *InsideProject) String() string {
 func (*InsideProject) ProtoMessage() {}
 
 func (x *InsideProject) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_find_v1_find_proto_msgTypes[2]
+	mi := &file_innkeeper_find_v1_find_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -546,7 +792,7 @@ func (x *InsideProject) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InsideProject.ProtoReflect.Descriptor instead.
 func (*InsideProject) Descriptor() ([]byte, []int) {
-	return file_innkeeper_find_v1_find_proto_rawDescGZIP(), []int{2}
+	return file_innkeeper_find_v1_find_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *InsideProject) GetId() string {
@@ -585,7 +831,7 @@ type FindRequest struct {
 
 func (x *FindRequest) Reset() {
 	*x = FindRequest{}
-	mi := &file_innkeeper_find_v1_find_proto_msgTypes[3]
+	mi := &file_innkeeper_find_v1_find_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -597,7 +843,7 @@ func (x *FindRequest) String() string {
 func (*FindRequest) ProtoMessage() {}
 
 func (x *FindRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_find_v1_find_proto_msgTypes[3]
+	mi := &file_innkeeper_find_v1_find_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -610,7 +856,7 @@ func (x *FindRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FindRequest.ProtoReflect.Descriptor instead.
 func (*FindRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_find_v1_find_proto_rawDescGZIP(), []int{3}
+	return file_innkeeper_find_v1_find_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *FindRequest) GetWords() string {
@@ -648,7 +894,7 @@ type FindResponse struct {
 
 func (x *FindResponse) Reset() {
 	*x = FindResponse{}
-	mi := &file_innkeeper_find_v1_find_proto_msgTypes[4]
+	mi := &file_innkeeper_find_v1_find_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -660,7 +906,7 @@ func (x *FindResponse) String() string {
 func (*FindResponse) ProtoMessage() {}
 
 func (x *FindResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_find_v1_find_proto_msgTypes[4]
+	mi := &file_innkeeper_find_v1_find_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -673,7 +919,7 @@ func (x *FindResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FindResponse.ProtoReflect.Descriptor instead.
 func (*FindResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_find_v1_find_proto_rawDescGZIP(), []int{4}
+	return file_innkeeper_find_v1_find_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *FindResponse) GetFound() []*Found {
@@ -701,7 +947,31 @@ var File_innkeeper_find_v1_find_proto protoreflect.FileDescriptor
 
 const file_innkeeper_find_v1_find_proto_rawDesc = "" +
 	"\n" +
-	"\x1cinnkeeper/find/v1/find.proto\x12\x11innkeeper.find.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1einnkeeper/sales/v1/money.proto\"\xcb\x04\n" +
+	"\x1cinnkeeper/find/v1/find.proto\x12\x11innkeeper.find.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1einnkeeper/sales/v1/money.proto\"A\n" +
+	"\x18GlanceAtCustomersRequest\x12%\n" +
+	"\vreseller_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x14R\n" +
+	"resellerId\"\\\n" +
+	"\x19GlanceAtCustomersResponse\x12?\n" +
+	"\tcustomers\x18\x01 \x03(\v2!.innkeeper.find.v1.CustomerGlanceR\tcustomers\"\xbf\x04\n" +
+	"\x0eCustomerGlance\x12\x1f\n" +
+	"\vcustomer_id\x18\x01 \x01(\tR\n" +
+	"customerId\x12\x14\n" +
+	"\x05plans\x18\x02 \x03(\tR\x05plans\x12\x18\n" +
+	"\adomains\x18\x03 \x01(\rR\adomains\x12\x1a\n" +
+	"\bprojects\x18\x04 \x01(\rR\bprojects\x12\x14\n" +
+	"\x05sites\x18\x05 \x01(\rR\x05sites\x12\x1c\n" +
+	"\tsuspended\x18\x06 \x01(\rR\tsuspended\x12C\n" +
+	"\x0fsuspended_since\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\x0esuspendedSince\x12\x12\n" +
+	"\x04down\x18\b \x01(\rR\x04down\x129\n" +
+	"\n" +
+	"down_since\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\tdownSince\x12\x18\n" +
+	"\awaiting\x18\n" +
+	" \x01(\rR\awaiting\x12?\n" +
+	"\rwaiting_since\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\fwaitingSince\x123\n" +
+	"\amonthly\x18\f \x03(\v2\x19.innkeeper.sales.v1.MoneyR\amonthly\x12-\n" +
+	"\x04owed\x18\r \x03(\v2\x19.innkeeper.sales.v1.MoneyR\x04owed\x129\n" +
+	"\n" +
+	"late_since\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\tlateSince\"\xcb\x04\n" +
 	"\x05Found\x120\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x1c.innkeeper.find.v1.FoundKindR\x04kind\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12\x12\n" +
@@ -784,9 +1054,10 @@ const file_innkeeper_find_v1_find_proto_rawDesc = "" +
 	"\x14FOUND_STATE_ANSWERED\x10\f\x12\x16\n" +
 	"\x12FOUND_STATE_CLOSED\x10\r\x12\x18\n" +
 	"\x14FOUND_STATE_SHUT_OUT\x10\x0e\x12\x1c\n" +
-	"\x18FOUND_STATE_NOT_SHUT_OUT\x10\x0f2_\n" +
+	"\x18FOUND_STATE_NOT_SHUT_OUT\x10\x0f2\xeb\x01\n" +
 	"\vFindService\x12P\n" +
-	"\x04Find\x12\x1e.innkeeper.find.v1.FindRequest\x1a\x1f.innkeeper.find.v1.FindResponse\"\a\xc8\xf3\x18\x01\x90\x02\x01B\xcb\x01\n" +
+	"\x04Find\x12\x1e.innkeeper.find.v1.FindRequest\x1a\x1f.innkeeper.find.v1.FindResponse\"\a\xc8\xf3\x18\x01\x90\x02\x01\x12\x89\x01\n" +
+	"\x11GlanceAtCustomers\x12+.innkeeper.find.v1.GlanceAtCustomersRequest\x1a,.innkeeper.find.v1.GlanceAtCustomersResponse\"\x19\xd2\xf3\x18\x0ecustomers.read\xf0\xf3\x18\x01\x90\x02\x01B\xcb\x01\n" +
 	"\x15com.innkeeper.find.v1B\tFindProtoP\x01ZAgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/find/v1;findv1\xa2\x02\x03IFX\xaa\x02\x11Innkeeper.Find.V1\xca\x02\x11Innkeeper\\Find\\V1\xe2\x02\x1dInnkeeper\\Find\\V1\\GPBMetadata\xea\x02\x13Innkeeper::Find::V1b\x06proto3"
 
 var (
@@ -802,35 +1073,47 @@ func file_innkeeper_find_v1_find_proto_rawDescGZIP() []byte {
 }
 
 var file_innkeeper_find_v1_find_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_innkeeper_find_v1_find_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
+var file_innkeeper_find_v1_find_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
 var file_innkeeper_find_v1_find_proto_goTypes = []any{
-	(FoundKind)(0),                // 0: innkeeper.find.v1.FoundKind
-	(FoundState)(0),               // 1: innkeeper.find.v1.FoundState
-	(*Found)(nil),                 // 2: innkeeper.find.v1.Found
-	(*Inside)(nil),                // 3: innkeeper.find.v1.Inside
-	(*InsideProject)(nil),         // 4: innkeeper.find.v1.InsideProject
-	(*FindRequest)(nil),           // 5: innkeeper.find.v1.FindRequest
-	(*FindResponse)(nil),          // 6: innkeeper.find.v1.FindResponse
-	(*timestamppb.Timestamp)(nil), // 7: google.protobuf.Timestamp
-	(*v1.Money)(nil),              // 8: innkeeper.sales.v1.Money
+	(FoundKind)(0),                    // 0: innkeeper.find.v1.FoundKind
+	(FoundState)(0),                   // 1: innkeeper.find.v1.FoundState
+	(*GlanceAtCustomersRequest)(nil),  // 2: innkeeper.find.v1.GlanceAtCustomersRequest
+	(*GlanceAtCustomersResponse)(nil), // 3: innkeeper.find.v1.GlanceAtCustomersResponse
+	(*CustomerGlance)(nil),            // 4: innkeeper.find.v1.CustomerGlance
+	(*Found)(nil),                     // 5: innkeeper.find.v1.Found
+	(*Inside)(nil),                    // 6: innkeeper.find.v1.Inside
+	(*InsideProject)(nil),             // 7: innkeeper.find.v1.InsideProject
+	(*FindRequest)(nil),               // 8: innkeeper.find.v1.FindRequest
+	(*FindResponse)(nil),              // 9: innkeeper.find.v1.FindResponse
+	(*timestamppb.Timestamp)(nil),     // 10: google.protobuf.Timestamp
+	(*v1.Money)(nil),                  // 11: innkeeper.sales.v1.Money
 }
 var file_innkeeper_find_v1_find_proto_depIdxs = []int32{
-	0,  // 0: innkeeper.find.v1.Found.kind:type_name -> innkeeper.find.v1.FoundKind
-	1,  // 1: innkeeper.find.v1.Found.state:type_name -> innkeeper.find.v1.FoundState
-	7,  // 2: innkeeper.find.v1.Found.at:type_name -> google.protobuf.Timestamp
-	8,  // 3: innkeeper.find.v1.Found.amount:type_name -> innkeeper.sales.v1.Money
-	7,  // 4: innkeeper.find.v1.Found.full_at:type_name -> google.protobuf.Timestamp
-	7,  // 5: innkeeper.find.v1.Inside.waiting_since:type_name -> google.protobuf.Timestamp
-	4,  // 6: innkeeper.find.v1.Inside.projects:type_name -> innkeeper.find.v1.InsideProject
-	2,  // 7: innkeeper.find.v1.FindResponse.found:type_name -> innkeeper.find.v1.Found
-	3,  // 8: innkeeper.find.v1.FindResponse.inside:type_name -> innkeeper.find.v1.Inside
-	5,  // 9: innkeeper.find.v1.FindService.Find:input_type -> innkeeper.find.v1.FindRequest
-	6,  // 10: innkeeper.find.v1.FindService.Find:output_type -> innkeeper.find.v1.FindResponse
-	10, // [10:11] is the sub-list for method output_type
-	9,  // [9:10] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	4,  // 0: innkeeper.find.v1.GlanceAtCustomersResponse.customers:type_name -> innkeeper.find.v1.CustomerGlance
+	10, // 1: innkeeper.find.v1.CustomerGlance.suspended_since:type_name -> google.protobuf.Timestamp
+	10, // 2: innkeeper.find.v1.CustomerGlance.down_since:type_name -> google.protobuf.Timestamp
+	10, // 3: innkeeper.find.v1.CustomerGlance.waiting_since:type_name -> google.protobuf.Timestamp
+	11, // 4: innkeeper.find.v1.CustomerGlance.monthly:type_name -> innkeeper.sales.v1.Money
+	11, // 5: innkeeper.find.v1.CustomerGlance.owed:type_name -> innkeeper.sales.v1.Money
+	10, // 6: innkeeper.find.v1.CustomerGlance.late_since:type_name -> google.protobuf.Timestamp
+	0,  // 7: innkeeper.find.v1.Found.kind:type_name -> innkeeper.find.v1.FoundKind
+	1,  // 8: innkeeper.find.v1.Found.state:type_name -> innkeeper.find.v1.FoundState
+	10, // 9: innkeeper.find.v1.Found.at:type_name -> google.protobuf.Timestamp
+	11, // 10: innkeeper.find.v1.Found.amount:type_name -> innkeeper.sales.v1.Money
+	10, // 11: innkeeper.find.v1.Found.full_at:type_name -> google.protobuf.Timestamp
+	10, // 12: innkeeper.find.v1.Inside.waiting_since:type_name -> google.protobuf.Timestamp
+	7,  // 13: innkeeper.find.v1.Inside.projects:type_name -> innkeeper.find.v1.InsideProject
+	5,  // 14: innkeeper.find.v1.FindResponse.found:type_name -> innkeeper.find.v1.Found
+	6,  // 15: innkeeper.find.v1.FindResponse.inside:type_name -> innkeeper.find.v1.Inside
+	8,  // 16: innkeeper.find.v1.FindService.Find:input_type -> innkeeper.find.v1.FindRequest
+	2,  // 17: innkeeper.find.v1.FindService.GlanceAtCustomers:input_type -> innkeeper.find.v1.GlanceAtCustomersRequest
+	9,  // 18: innkeeper.find.v1.FindService.Find:output_type -> innkeeper.find.v1.FindResponse
+	3,  // 19: innkeeper.find.v1.FindService.GlanceAtCustomers:output_type -> innkeeper.find.v1.GlanceAtCustomersResponse
+	18, // [18:20] is the sub-list for method output_type
+	16, // [16:18] is the sub-list for method input_type
+	16, // [16:16] is the sub-list for extension type_name
+	16, // [16:16] is the sub-list for extension extendee
+	0,  // [0:16] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_find_v1_find_proto_init() }
@@ -844,7 +1127,7 @@ func file_innkeeper_find_v1_find_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_find_v1_find_proto_rawDesc), len(file_innkeeper_find_v1_find_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   5,
+			NumMessages:   8,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

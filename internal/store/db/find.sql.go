@@ -826,6 +826,119 @@ func (q *Queries) FindTickets(ctx context.Context, arg FindTicketsParams) ([]Fin
 	return items, nil
 }
 
+const glanceAtCustomers = `-- name: GlanceAtCustomers :many
+WITH mine AS (
+    SELECT o.id FROM organizations o WHERE o.kind = 'customer' AND ($1::boolean OR o.reseller_id = $2::uuid)
+), projects AS (
+    SELECT a.customer_id AS id, count(*) AS n, count(a.suspended_at) AS suspended, min(a.suspended_at) AS since, array_agg(DISTINCT p.name ORDER BY p.name) FILTER (WHERE p.name IS NOT NULL) AS plans
+    FROM hosting_accounts a LEFT JOIN plans p ON p.id = a.plan_id WHERE a.customer_id IS NOT NULL AND a.removed_at IS NULL GROUP BY 1
+), places AS (
+    SELECT a.customer_id AS id, count(*) AS n, count(d.began_at) AS down, min(d.began_at) AS since
+    FROM sites s JOIN hosting_accounts a ON a.id = s.account_id LEFT JOIN LATERAL (SELECT min(l.began_at) AS began_at FROM alerts l WHERE l.site_id = s.id AND l.kind = 'site' AND l.ended_at IS NULL) d ON true
+    WHERE a.customer_id IS NOT NULL AND a.removed_at IS NULL AND s.removed_at IS NULL GROUP BY 1
+), asked AS (
+    SELECT t.customer_id AS id, count(*) AS n, min(t.since) AS since FROM tickets t
+    WHERE t.state = 'open' AND t.joined_into IS NULL AND t.customer_id IS NOT NULL AND t.reseller_id IS NOT DISTINCT FROM $2::uuid GROUP BY 1
+), named AS (
+    SELECT d.customer_id AS id, count(*) AS n FROM domains d WHERE d.state NOT IN ('lost', 'ended') GROUP BY 1
+)
+SELECT m.id, coalesce(p.plans, '{}')::text[] AS plans, coalesce(p.n, 0)::integer AS projects, coalesce(p.suspended, 0)::integer AS suspended, coalesce(p.since, 'epoch')::timestamptz AS suspended_since,
+    coalesce(s.n, 0)::integer AS sites, coalesce(s.down, 0)::integer AS down, coalesce(s.since, 'epoch')::timestamptz AS down_since, coalesce(t.n, 0)::integer AS waiting, coalesce(t.since, 'epoch')::timestamptz AS waiting_since, coalesce(d.n, 0)::integer AS domains
+FROM mine m LEFT JOIN projects p ON p.id = m.id LEFT JOIN places s ON s.id = m.id LEFT JOIN asked t ON t.id = m.id LEFT JOIN named d ON d.id = m.id
+`
+
+type GlanceAtCustomersParams struct {
+	Everywhere bool
+	ResellerID *uuid.UUID
+}
+
+type GlanceAtCustomersRow struct {
+	ID             uuid.UUID
+	Plans          []string
+	Projects       int32
+	Suspended      int32
+	SuspendedSince time.Time
+	Sites          int32
+	Down           int32
+	DownSince      time.Time
+	Waiting        int32
+	WaitingSince   time.Time
+	Domains        int32
+}
+
+// What each customer has, and whether something is wrong there, for all of the host's (everywhere) or those of a reseller. A
+// ticket waits for the host if no reseller answers it, and for the reseller if they do. Since 1970 is never.
+func (q *Queries) GlanceAtCustomers(ctx context.Context, arg GlanceAtCustomersParams) ([]GlanceAtCustomersRow, error) {
+	rows, err := q.db.Query(ctx, glanceAtCustomers, arg.Everywhere, arg.ResellerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GlanceAtCustomersRow{}
+	for rows.Next() {
+		var i GlanceAtCustomersRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Plans,
+			&i.Projects,
+			&i.Suspended,
+			&i.SuspendedSince,
+			&i.Sites,
+			&i.Down,
+			&i.DownSince,
+			&i.Waiting,
+			&i.WaitingSince,
+			&i.Domains,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const glanceAtDebts = `-- name: GlanceAtDebts :many
+SELECT i.customer_id::uuid AS customer_id, i.currency, sum(x.owed)::bigint AS owed, min(i.due_on)::date AS due_on
+FROM invoices i CROSS JOIN LATERAL (SELECT sum(l.amount)::bigint AS owed FROM ledger_entries l WHERE l.invoice_id = i.id AND l.account = 'receivable') x
+WHERE i.seller_id = ANY ($1::uuid[]) AND i.customer_id IS NOT NULL AND i.kind <> 'credit_note' AND i.number IS NOT NULL AND x.owed > 0 GROUP BY 1, 2
+`
+
+type GlanceAtDebtsRow struct {
+	CustomerID uuid.UUID
+	Currency   string
+	Owed       int64
+	DueOn      time.Time
+}
+
+// What each customer still owes to some firms, and since when the oldest bill of it was due.
+func (q *Queries) GlanceAtDebts(ctx context.Context, sellers []uuid.UUID) ([]GlanceAtDebtsRow, error) {
+	rows, err := q.db.Query(ctx, glanceAtDebts, sellers)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GlanceAtDebtsRow{}
+	for rows.Next() {
+		var i GlanceAtDebtsRow
+		if err := rows.Scan(
+			&i.CustomerID,
+			&i.Currency,
+			&i.Owed,
+			&i.DueOn,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const insideCustomer = `-- name: InsideCustomer :one
 SELECT (SELECT count(*) FROM sites s JOIN hosting_accounts a ON a.id = s.account_id WHERE a.customer_id = o.id AND a.removed_at IS NULL AND s.removed_at IS NULL)::integer AS sites,
     (SELECT count(*) FROM mailboxes b JOIN mail_domains m ON m.id = b.domain_id JOIN hosting_accounts a ON a.id = m.account_id WHERE a.customer_id = o.id AND a.removed_at IS NULL AND m.removed_at IS NULL)::integer AS mailboxes,

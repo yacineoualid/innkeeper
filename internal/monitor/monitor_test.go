@@ -107,6 +107,34 @@ const (
 	quarter = monitorv1.TimeRange_TIME_RANGE_QUARTER
 )
 
+// TestServerLoads: how busy and how full each server is now, and nothing of one that has been quiet for long.
+func TestServerLoads(t *testing.T) {
+	h := newHarness(t)
+	busy, quiet := h.node("busy"), h.node("quiet")
+	h.node("new")
+	h.project("shop", busy)
+	h.project("journal", busy)
+	at := h.now.Truncate(time.Minute)
+	h.record(quiet, sample(at.Add(-49*time.Hour), 0.9))
+	h.record(busy, sample(at.Add(-30*time.Minute), 1), sample(at.Add(-3*time.Minute), 0.2), sample(at.Add(-2*time.Minute), 0.4))
+	out, err := h.svc.ListServerLoads(bg, &monitorv1.ListServerLoadsRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	all := out.GetServers()
+	if len(all) != 3 || all[0].GetNodeId() != busy.String() || all[2].GetNodeId() != quiet.String() {
+		t.Fatalf("the servers are %v", all)
+	}
+	if b := all[0]; b.GetProjects() != 2 || math.Abs(b.GetCpu()-0.3) > 0.001 || b.GetState().GetMemoryTotal() != 4<<30 || b.GetState().GetDisks()[0].GetUsedBytes() != 40 || !b.GetState().GetAt().AsTime().Equal(at.Add(-time.Minute)) {
+		t.Errorf("the busy one: %v", b)
+	}
+	for _, s := range all[1:] {
+		if s.GetState() != nil || s.GetCpu() != 0 || s.GetProjects() != 0 {
+			t.Errorf("one of which nothing is known: %v", s)
+		}
+	}
+}
+
 func TestRecord(t *testing.T) {
 	h := newHarness(t)
 	n, other := h.node("one"), h.node("two")

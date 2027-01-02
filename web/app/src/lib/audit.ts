@@ -345,6 +345,7 @@ const actions: Record<string, string> = {
   "programs.hook_goes_on": "Webhook goes on",
   "programs.hook_removed": "Webhook removed",
   "customers.known": "Customer is no longer new",
+  "customers.noted": "Note on a customer changed",
   "customers.new_again": "Customer treated as new",
   "customers.project_moved": "Project moved to another customer",
   "brands.name_servers_changed": "Changed the name servers of a brand",

@@ -28,6 +28,9 @@ const (
 const (
 	// FindServiceFindProcedure is the procedure name of the FindService's Find RPC.
 	FindServiceFindProcedure = "/innkeeper.find.v1.FindService/Find"
+	// FindServiceGlanceAtCustomersProcedure is the procedure name of the FindService's
+	// GlanceAtCustomers RPC.
+	FindServiceGlanceAtCustomersProcedure = "/innkeeper.find.v1.FindService/GlanceAtCustomers"
 )
 
 var (
@@ -36,6 +39,14 @@ var (
 			StreamType:       connect.StreamTypeUnary,
 			Schema:           v1.File_innkeeper_find_v1_find_proto.Services().ByName("FindService").Methods().ByName("Find"),
 			Procedure:        FindServiceFindProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
+	findServiceGlanceAtCustomersSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_find_v1_find_proto.Services().ByName("FindService").Methods().ByName("GlanceAtCustomers"),
+			Procedure:        FindServiceGlanceAtCustomersProcedure,
 			IdempotencyLevel: connect.IdempotencyNoSideEffects,
 		}
 	})
@@ -49,6 +60,9 @@ type FindServiceClient interface {
 	//
 	// What somebody types is their business: send it in the body of a POST, never in an address, as addresses are kept in logs.
 	Find(context.Context, *v1.FindRequest) (*v1.FindResponse, error)
+	// GlanceAtCustomers says of each customer what they have and whether somebody has to look after them, and what
+	// they pay and owe to those who may read that (ADR-0083). It is for the lists of the staff, and of a reseller's people.
+	GlanceAtCustomers(context.Context, *v1.GlanceAtCustomersRequest) (*v1.GlanceAtCustomersResponse, error)
 }
 
 // NewFindServiceClient constructs a client for the innkeeper.find.v1.FindService service. Multiple
@@ -65,6 +79,9 @@ type FindServiceHandler interface {
 	//
 	// What somebody types is their business: send it in the body of a POST, never in an address, as addresses are kept in logs.
 	Find(context.Context, *v1.FindRequest) (*v1.FindResponse, error)
+	// GlanceAtCustomers says of each customer what they have and whether somebody has to look after them, and what
+	// they pay and owe to those who may read that (ADR-0083). It is for the lists of the staff, and of a reseller's people.
+	GlanceAtCustomers(context.Context, *v1.GlanceAtCustomersRequest) (*v1.GlanceAtCustomersResponse, error)
 }
 
 // RegisterFindServiceHandler registers svc as the innkeeper.find.v1.FindService implementation on
@@ -73,6 +90,7 @@ func RegisterFindServiceHandler(server *connect.Server, svc FindServiceHandler) 
 	adapter := findServiceHandler{svc: svc}
 	server.Register(
 		connect.Method{Spec: findServiceFindSpec(), Handler: adapter.find},
+		connect.Method{Spec: findServiceGlanceAtCustomersSpec(), Handler: adapter.glanceAtCustomers},
 	)
 }
 
@@ -81,6 +99,10 @@ type UnimplementedFindServiceHandler struct{}
 
 func (UnimplementedFindServiceHandler) Find(context.Context, *v1.FindRequest) (*v1.FindResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.find.v1.FindService.Find is not implemented")
+}
+
+func (UnimplementedFindServiceHandler) GlanceAtCustomers(context.Context, *v1.GlanceAtCustomersRequest) (*v1.GlanceAtCustomersResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.find.v1.FindService.GlanceAtCustomers is not implemented")
 }
 
 type findServiceClient struct {
@@ -95,6 +117,14 @@ func (c *findServiceClient) Find(ctx context.Context, req *v1.FindRequest) (*v1.
 	return &res, nil
 }
 
+func (c *findServiceClient) GlanceAtCustomers(ctx context.Context, req *v1.GlanceAtCustomersRequest) (*v1.GlanceAtCustomersResponse, error) {
+	var res v1.GlanceAtCustomersResponse
+	if err := c.client.CallUnary(ctx, findServiceGlanceAtCustomersSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
 type findServiceHandler struct{ svc FindServiceHandler }
 
 func (h findServiceHandler) find(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
@@ -103,6 +133,18 @@ func (h findServiceHandler) find(ctx context.Context, _ connect.Spec, stream con
 		return err
 	}
 	res, err := h.svc.Find(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h findServiceHandler) glanceAtCustomers(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GlanceAtCustomersRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GlanceAtCustomers(ctx, &req)
 	if err != nil {
 		return err
 	}

@@ -21,6 +21,48 @@ service FindService {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.access) = ACCESS_SIGNED_IN;
   }
+  // GlanceAtCustomers says of each customer what they have and whether somebody has to look after them, and what
+  // they pay and owe to those who may read that (ADR-0083). It is for the lists of the staff, and of a reseller's people.
+  rpc GlanceAtCustomers(GlanceAtCustomersRequest) returns (GlanceAtCustomersResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "customers.read";
+    option (innkeeper.options.v1.resellers) = true;
+  }
+}
+
+message GlanceAtCustomersRequest {
+  // Those of this reseller only. The staff can leave it empty, for all.
+  string reseller_id = 1 [(innkeeper.options.v1.names) = NAMES_RESELLER];
+}
+
+message GlanceAtCustomersResponse {
+  // In no order: CustomerService.ListCustomers has their names.
+  repeated CustomerGlance customers = 1;
+}
+
+// CustomerGlance is what one wants to know of a customer among many.
+message CustomerGlance {
+  string customer_id = 1;
+  // The plans of their projects, by name, each once, and how many domains are registered here.
+  repeated string plans = 2;
+  uint32 domains = 3;
+  uint32 projects = 4;
+  uint32 sites = 5;
+  // Projects that are suspended, and since when the first one is.
+  uint32 suspended = 6;
+  google.protobuf.Timestamp suspended_since = 7;
+  // Sites that do not answer, and since when the first one does not.
+  uint32 down = 8;
+  google.protobuf.Timestamp down_since = 9;
+  // Tickets that wait for whoever asks, and since when the first one does. For whoever may read tickets.
+  uint32 waiting = 10;
+  google.protobuf.Timestamp waiting_since = 11;
+  // For whoever may read what is sold. What they pay again and again, brought to a month, without tax, as
+  // it was last night, or now for what came since. Each currency for itself.
+  repeated innkeeper.sales.v1.Money monthly = 12;
+  // What they still owe, late or not, and since which day the oldest of it is late. Unset if none is.
+  repeated innkeeper.sales.v1.Money owed = 13;
+  google.protobuf.Timestamp late_since = 14;
 }
 
 // FoundKind is what was found.

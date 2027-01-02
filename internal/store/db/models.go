@@ -491,6 +491,14 @@ type CustomerLook struct {
 	ProjectID  *uuid.UUID
 }
 
+type CustomerNote struct {
+	CustomerID uuid.UUID
+	ResellerID *uuid.UUID
+	Body       string
+	WrittenBy  *uuid.UUID
+	WrittenAt  time.Time
+}
+
 type CustomerPlace struct {
 	CustomerID uuid.UUID
 	PlanID     uuid.UUID

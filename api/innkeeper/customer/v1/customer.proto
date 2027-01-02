@@ -64,6 +64,19 @@ service CustomerService {
       delete: "/customers/{id}"
     };
   }
+  // ReadCustomerNote returns what those who look after a customer should know before they write or
+  // call (ADR-0083). The staff read the staff's note, and a reseller's people theirs: the customer
+  // reads neither here.
+  rpc ReadCustomerNote(ReadCustomerNoteRequest) returns (ReadCustomerNoteResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "support.read";
+    option (innkeeper.options.v1.resellers) = true;
+  }
+  // SaveCustomerNote replaces it. An empty text deletes it.
+  rpc SaveCustomerNote(SaveCustomerNoteRequest) returns (SaveCustomerNoteResponse) {
+    option (innkeeper.options.v1.permission) = "support.answer";
+    option (innkeeper.options.v1.resellers) = true;
+  }
   // BeginLook lets the caller look at the panel as the customer sees it, for an
   // hour. Calls that have the look's ID in the header Innkeeper-Look are
   // answered as to somebody of the customer's who only reads, and refused if
@@ -234,6 +247,32 @@ message RemoveCustomerRequest {
 }
 
 message RemoveCustomerResponse {}
+
+// CustomerNote is one for all who look after a customer.
+message CustomerNote {
+  // Up to 2,000 characters; empty if there is none.
+  string text = 1;
+  // Who wrote it last. Empty for somebody who has left.
+  string name = 2;
+  google.protobuf.Timestamp at = 3;
+}
+
+message ReadCustomerNoteRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+}
+
+message ReadCustomerNoteResponse {
+  CustomerNote note = 1;
+}
+
+message SaveCustomerNoteRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  string text = 2;
+}
+
+message SaveCustomerNoteResponse {
+  CustomerNote note = 1;
+}
 
 message BeginLookRequest {
   string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];

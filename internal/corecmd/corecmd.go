@@ -737,7 +737,7 @@ func newServices(ctx context.Context, o options, st *store.Store, book *brands.B
 		Advice: adviceSvc.Pressing, Backups: backupSvc.Unsafe, FillingUp: monitorSvc.FillingUp, LowMoney: domainSvc.LowMoney,
 		AdviceIn: adviceSvc.PressingIn, Elsewhere: hostingSvc.LeadElsewhere, OwnDomains: domainSvc.ListOwnDomains, Terms: salesSvc.Asked,
 	}, log)
-	findSvc := find.New(st, find.Config{FillingUp: monitorSvc.FillingUp, Online: nodes.OnlineWindow}, log)
+	findSvc := find.New(st, find.Config{FillingUp: monitorSvc.FillingUp, Online: nodes.OnlineWindow, Monthly: billingSvc.Monthly}, log)
 	inside := &core.Inside{}
 	atTicket := func(ctx context.Context, q *db.Queries, ticket uuid.UUID) (context.Context, error) {
 		id, err := q.BrandOfTicket(ctx, ticket)

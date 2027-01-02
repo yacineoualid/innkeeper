@@ -193,6 +193,50 @@ func TestNumbers(t *testing.T) {
 	}
 }
 
+// TestMonthly: what each customer pays a month is as the last night wrote it down, with what came and went since.
+func TestMonthly(t *testing.T) {
+	h := newHarness(t) // it is 4 January 2027
+	h.automatic(0)
+	small, month := h.product("hosting", "Small", "month", 1190, 500)
+	large, year := h.product("hosting", "Large", "year", 23800, 0)
+	once, paid := h.product("other", "Move", "once", 9900, 0)
+	bert, cleo := h.customer("Berts Bikes"), h.customer("Cleos Cafe")
+	firms := []uuid.UUID{h.one(`SELECT id FROM sellers`)}
+	monthly := func() string {
+		t.Helper()
+		all, err := h.s.Monthly(h.ctx, h.st.Queries(), firms)
+		h.ok("read what they pay", err)
+		var out []string
+		for name, id := range map[string]uuid.UUID{"Anna": h.anna, "Bert": bert, "Cleo": cleo} {
+			for _, m := range all[id] {
+				out = append(out, name+" "+cents(m))
+			}
+		}
+		slices.Sort(out)
+		return strings.Join(out, ", ")
+	}
+	h.same2("before anybody has something", monthly(), "")
+	annas := h.give(h.anna, small, month, "")
+	h.give(h.anna, small, month, "")
+	h.give(h.anna, once, paid, "")
+	h.same2("on the first day, before any night", monthly(), "Anna 20.00")
+	h.nights("2027-01-06")
+	h.same2("as the night wrote it down", monthly(), "Anna 20.00")
+	h.now = h.now.Add(time.Hour)
+	h.give(bert, large, year, "")
+	h.give(cleo, once, paid, "")
+	h.same2("with what came since", monthly(), "Anna 20.00, Bert 16.67")
+	_, err := h.s.EndSubscription(h.ctx, &billingv1.EndSubscriptionRequest{CustomerId: h.anna.String(), SubscriptionId: annas})
+	h.ok("end one of Anna's", err)
+	h.same2("without what has ended since", monthly(), "Anna 10.00, Bert 16.67")
+	h.nights("2027-01-08")
+	h.same2("two nights later", monthly(), "Anna 10.00, Bert 16.67")
+	h.same2("and together", cents(h.euros().GetMonthly()), "26.67")
+	if all, err := h.s.Monthly(h.ctx, h.st.Queries(), nil); err != nil || len(all) != 0 {
+		t.Errorf("of no firm: %v, %v", all, err)
+	}
+}
+
 // TestNumbersOfMoney is about bills, payments and what is late.
 func TestNumbersOfMoney(t *testing.T) {
 	h := newHarness(t) // it is 4 January 2027

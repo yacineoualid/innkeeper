@@ -21,6 +21,11 @@ service MonitorService {
       get: "/servers/{node_id}/numbers"
     };
   }
+  // ListServerLoads returns how busy and how full each server is now, and how many projects it has.
+  rpc ListServerLoads(ListServerLoadsRequest) returns (ListServerLoadsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "nodes.read";
+  }
   // GetProjectMetrics returns what a project's programs used over some time.
   rpc GetProjectMetrics(GetProjectMetricsRequest) returns (GetProjectMetricsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
@@ -211,6 +216,23 @@ message Disk {
 message ServiceState {
   innkeeper.node.v1.ServerService service = 1;
   bool running = 2;
+}
+
+message ListServerLoadsRequest {}
+
+message ListServerLoadsResponse {
+  // By the server's name.
+  repeated ServerLoad servers = 1;
+}
+
+// ServerLoad is a server at a glance.
+message ServerLoad {
+  string node_id = 1;
+  uint32 projects = 2;
+  // The share of all processors' time in the last ten minutes that were measured, from 0 to 1.
+  double cpu = 3;
+  // What it last said of its memory and disks. Unset if it has said nothing in the last two days.
+  ServerState state = 4;
 }
 
 message GetProjectMetricsRequest {

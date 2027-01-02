@@ -81,3 +81,11 @@ SELECT id, name FROM products WHERE id = ANY (@ids::uuid[]);
 
 -- name: PricesByID :many
 SELECT * FROM product_prices WHERE id = ANY (@ids::uuid[]);
+
+-- name: PaidEachMonth :many
+-- What each customer paid again and again to a firm when that was last written down, by what it is for.
+SELECT m.subscription_id, m.customer_id, m.currency, m.amount FROM income_marks m
+WHERE m.seller_id = @seller_id AND m.month = (SELECT max(i.month) FROM income_months i WHERE i.seller_id = @seller_id);
+
+-- name: IncomeLastTaken :one
+SELECT taken_at FROM income_months WHERE seller_id = @seller_id ORDER BY month DESC LIMIT 1;
