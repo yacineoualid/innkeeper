@@ -4447,7 +4447,7 @@ test("brings the accounts of a running server here, and switches them over", asy
   const both = [gero.name, "0", gero.domain, hedi.name, hedi.domain];
   systemCheck("source-plant", ...both);
   await page.goto("/console/moves");
-  await page.getByRole("button", { name: "Connect", exact: true }).click();
+  await page.getByRole("button", { name: "Connect an old server…" }).click();
   await page.getByLabel("Its name or address").fill(host);
   await expectAccessible(page, "connecting an old server");
   await page.getByRole("button", { name: "Connect it" }).click();
@@ -4468,21 +4468,22 @@ test("brings the accounts of a running server here, and switches them over", asy
   systemCheck("source-let", gero.name, "0", Buffer.from(line).toString("base64"));
   await page.getByRole("button", { name: "Try it again" }).click();
 
-  const accounts = page.getByRole("list", { name: "Accounts", exact: true });
+  const accounts = page.getByRole("table", { name: "Accounts" });
   const row = (name: string) =>
-    accounts
-      .getByRole("listitem")
-      .filter({ has: page.getByLabel(`Choose ${name}`, { exact: true }) });
+    accounts.getByRole("row").filter({ has: page.getByLabel(`Choose ${name}`, { exact: true }) });
   await expect(row(gero.name)).toContainText(gero.domain, { timeout: 60_000 });
   await expect(row(hedi.name)).toContainText("small");
   await page.getByRole("button", { name: "Make a plan for small" }).click();
+  await page.getByRole("button", { name: "Show them…" }).click();
   const plan = page.getByLabel("Plan for small", { exact: true });
   // This installation has a plan Small already, with other limits: the new one is called after
   // the old server, too.
   await expect(plan.locator("option:checked")).toHaveText(/^small( from old\.iktest)?$/);
+  await expectAccessible(page, "the plans of an old server's packages");
+  await page.getByRole("button", { name: "Done", exact: true }).click();
   await page.getByLabel("Choose all 2 of these").check();
   await expectAccessible(page, "the accounts of an old server");
-  await page.getByRole("button", { name: "Bring 2 accounts here" }).click();
+  await page.getByRole("button", { name: "Bring 2 here…" }).click();
   await page.getByLabel("Time zone of their jobs").fill("Europe/Paris");
   await expectAccessible(page, "bringing accounts here");
   await page.getByRole("button", { name: "Put them into the queue" }).click();
@@ -4493,10 +4494,10 @@ test("brings the accounts of a running server here, and switches them over", asy
       }),
     30_000,
   );
+  // It is compared as soon as it is here.
+  const arrived = /^(Here|Ready)\b/;
   for (const a of [gero, hedi]) {
-    await expect(row(a.name).getByText("Here, not live", { exact: true })).toBeVisible({
-      timeout: 8 * 60_000,
-    });
+    await expect(row(a.name).getByText(arrived)).toBeVisible({ timeout: 8 * 60_000 });
   }
   const serverUrl = page.url();
   const uids = [await ensureAccount(gero.name), await ensureAccount(hedi.name)];
@@ -4514,10 +4515,8 @@ test("brings the accounts of a running server here, and switches them over", asy
   const changes = page.getByRole("list", { name: "What has changed there since" });
   for (const a of [hedi, gero]) {
     await page.goto(serverUrl);
-    await expect(row(a.name).getByText("Here, not live", { exact: true })).toBeVisible({
-      timeout: 6 * 60_000,
-    });
-    await page.getByRole("link", { name: `Show it: ${a.name}` }).click();
+    await expect(row(a.name).getByText(arrived)).toBeVisible({ timeout: 6 * 60_000 });
+    await row(a.name).getByRole("link", { name: a.name, exact: true }).click();
     await expect(changes.getByText(`newcomer@${a.domain}`)).toBeVisible();
     await expect(changes.getByText(`${a.name}_later`).first()).toBeVisible();
     await expect(changes.getByText(`later-${a.domain}`).first()).toBeVisible();
@@ -4533,7 +4532,7 @@ test("brings the accounts of a running server here, and switches them over", asy
   systemCheck("dns-says", gero.name, geros, gero.domain, "A", "11.22.44.44");
   await page.goto(serverUrl);
   for (const a of [gero, hedi]) {
-    await expect(row(a.name).getByText("The same", { exact: true })).toBeVisible({
+    await expect(row(a.name).getByText("Ready to switch over", { exact: true })).toBeVisible({
       timeout: 3 * 60_000,
     });
   }
@@ -4583,7 +4582,7 @@ test("brings the accounts of a running server here, and switches them over", asy
   // The other one has a program that only works over there. So its old site goes on.
   systemCheck("source-tied", hedi.name, "0", hedi.domain);
   await page.goto(serverUrl);
-  await page.getByRole("link", { name: `Show it: ${hedi.name}` }).click();
+  await row(hedi.name).getByRole("link", { name: hedi.name, exact: true }).click();
   await switchOver(hedi.name);
   await expect(page.getByText("It did not work the last time")).toBeVisible({
     timeout: 8 * 60_000,
@@ -4614,7 +4613,8 @@ test("brings the accounts of a running server here, and switches them over", asy
   await expect(page.getByLabel(`Choose ${gero.name}`, { exact: true })).toBeDisabled();
   await expect(page.getByText("Who still needs this server")).toBeVisible();
   await expectAccessible(page, "an old server that leads on");
-  await page.getByRole("button", { name: "Forget this server" }).click();
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Forget this server…" }).click();
   await page.getByRole("button", { name: "Forget it" }).click();
   await confirmIfAsked(
     () => expect(page.getByText("No old server yet")).toBeVisible({ timeout: 2_000 }),

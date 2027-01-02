@@ -191,7 +191,9 @@ describe("MovePage", () => {
     );
     const go = await screen.findByRole("button", { name: "Move anna here" });
     expect(screen.getByLabelText("Name of the project")).toHaveValue("anna");
-    expect(await screen.findByText("The project bobby has it.")).toBeInTheDocument();
+    const lamp = within(await screen.findByRole("region", { name: "Needs you" }));
+    expect(lamp.getByText("One thing has to be decided")).toBeVisible();
+    expect(lamp.getByText("The project bobby has it.")).toBeVisible();
     expect(go).toBeDisabled();
     // What stays behind anyway is not left out.
     expect(

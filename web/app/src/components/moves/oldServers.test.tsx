@@ -15,6 +15,7 @@ import {
   MoveNews,
   MovePart,
   MoveService,
+  MoveStand,
   MoveState,
   NodeRole,
   NodeService,
@@ -30,7 +31,7 @@ import { describe, expect, it, vi } from "vitest";
 import { describeOldServer, find, packageWords, shortWords } from "../../lib/oldServers.ts";
 import * as files from "../../lib/saveFile.ts";
 import { StepUpProvider } from "../StepUp.tsx";
-import { expectAccessible, renderWithApi, signedIn } from "../test-utils.tsx";
+import { choose, expectAccessible, renderWithApi, signedIn } from "../test-utils.tsx";
 import { MovePage } from "./MovePage.tsx";
 import { OldServerList } from "./OldServerList.tsx";
 import { OldServerPage } from "./OldServerPage.tsx";
@@ -51,6 +52,10 @@ const connected = {
   lookedAt: at,
   panel: "cPanel 11.130",
   accounts: 4,
+  stands: [
+    { stand: MoveStand.HERE, accounts: 1 },
+    { stand: MoveStand.COMING, accounts: 1 },
+  ],
   atOnce: 2,
 };
 
@@ -61,6 +66,12 @@ const here = (user: string, state: MoveState, more = {}) => ({
   oldServerId: "s1",
   oldServerHost: "old.example.com",
   state,
+  stand:
+    state === MoveState.MOVED
+      ? MoveStand.HERE
+      : state === MoveState.LOOKED
+        ? MoveStand.NEEDS_SOMEBODY
+        : MoveStand.COMING,
   ...more,
 });
 
@@ -206,10 +217,9 @@ describe("OldServerList", () => {
       "href",
       "/console/moves/from/s1",
     );
-    expect(row.getByText("cPanel 11.130 · 4 accounts · to main")).toBeInTheDocument();
-    expect(row.getByText("Connected")).toBeInTheDocument();
+    expect(row.getByText("4 accounts: 1 here, 1 on their way · to main")).toBeInTheDocument();
     await expectAccessible(container);
-    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+    fireEvent.click(screen.getByRole("button", { name: "Connect an old server…" }));
     fireEvent.change(await screen.findByLabelText("Its name or address"), {
       target: { value: " third.example " },
     });
@@ -317,14 +327,18 @@ describe("OldServerPage", () => {
         },
       }),
     );
-    const list = within(await screen.findByRole("list", { name: "Accounts" }));
-    expect(list.getAllByRole("listitem")).toHaveLength(4);
+    const list = within(await screen.findByRole("table", { name: "Accounts" }));
+    // With the names of the columns.
+    expect(list.getAllByRole("row")).toHaveLength(5);
     expect(list.getByText("anna.example and 1 more")).toBeInTheDocument();
-    expect(list.getByText("3.0 GiB · small · PHP 8.2")).toBeInTheDocument();
+    expect(list.getByText("small · PHP 8.2")).toBeInTheDocument();
+    expect(list.getByText("3.0 GiB")).toBeInTheDocument();
     expect(list.getByText("bert.example is here already.")).toBeInTheDocument();
-    expect(list.getByText("its files are being fetched, 1.0 MiB")).toBeInTheDocument();
+    expect(list.getByText("Its files are being fetched, 1.0 MiB so far")).toBeInTheDocument();
+    const tally = screen.getByRole("region", { name: "Where they are on their way" });
+    expect(tally).toHaveTextContent("Here, not compared1On their way1Still to come2");
     expect(list.getByRole("checkbox", { name: "Choose dora" })).toBeDisabled();
-    expect(list.getByRole("link", { name: "Show it: carl" })).toHaveAttribute(
+    expect(list.getByRole("link", { name: "carl" })).toHaveAttribute(
       "href",
       "/console/moves/m-carl",
     );
@@ -333,7 +347,7 @@ describe("OldServerPage", () => {
     // carl is here: what has changed can be fetched. The others can come.
     fireEvent.click(screen.getByRole("checkbox", { name: "Choose all 3 of these" }));
     expect(screen.getByRole("button", { name: "Fetch what has changed for 1" })).toBeEnabled();
-    fireEvent.click(screen.getByRole("button", { name: "Bring 2 accounts here" }));
+    fireEvent.click(screen.getByRole("button", { name: "Bring 2 here…" }));
     expect(
       await screen.findByText(/Say first which plan the accounts of this package get: small/),
     ).toBeInTheDocument();
@@ -341,18 +355,26 @@ describe("OldServerPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Not now" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 
-    const packages = within(screen.getByRole("list", { name: "Packages" }));
+    // What nobody has decided is on the lamp, and all of them are in a window.
+    const lamp = within(screen.getByRole("region", { name: "Needs you" }));
+    expect(lamp.getByText("Which plan do the accounts of small get?")).toBeVisible();
     expect(
-      packages.getByText("3 accounts · 5 GB, 2 addon domains, 1 mailbox, any number of databases"),
+      lamp.getByText("3 accounts · 5 GB, 2 addon domains, 1 mailbox, any number of databases"),
     ).toBeInTheDocument();
+    fireEvent.click(lamp.getByRole("button", { name: "Make a plan for small" }));
+    expect(await screen.findByText("Two packages, all decided")).toBeVisible();
+    expect(screen.queryByRole("region", { name: "Needs you" })).toBeNull();
+    expect(make.mock.calls[0]?.[0]).toMatchObject({ packages: ["small"] });
+    fireEvent.click(screen.getByRole("button", { name: "Show them…" }));
+    const packages = within(await screen.findByRole("list", { name: "Packages" }));
+    expect(packages.getByLabelText("Plan for small")).toHaveValue("p1");
     fireEvent.change(packages.getByLabelText("Plan for large"), { target: { value: "-" } });
     await waitFor(() => expect(plan).toHaveBeenCalledTimes(1));
     expect(plan.mock.calls[0]?.[0]).toMatchObject({ package: "large", planId: "" });
-    fireEvent.click(await screen.findByRole("button", { name: "Make a plan for small" }));
-    await waitFor(() => expect(packages.getByLabelText("Plan for small")).toHaveValue("p1"));
-    expect(make.mock.calls[0]?.[0]).toMatchObject({ packages: ["small"] });
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
-    fireEvent.click(screen.getByRole("button", { name: "Bring 2 accounts here" }));
+    fireEvent.click(screen.getByRole("button", { name: "Bring 2 here…" }));
     fireEvent.change(await screen.findByLabelText("Customer"), { target: { value: "c1" } });
     fireEvent.change(screen.getByLabelText("Time zone of their jobs"), {
       target: { value: "Europe/Paris" },
@@ -370,9 +392,9 @@ describe("OldServerPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Fetch what has changed for 1" }));
     await waitFor(() => expect(changes.mock.calls[0]?.[0]).toMatchObject({ users: ["carl"] }));
 
-    fireEvent.change(screen.getByLabelText("Find"), { target: { value: "SHOP anna" } });
-    expect(list.getAllByRole("listitem")).toHaveLength(1);
-    fireEvent.change(screen.getByLabelText("Find"), { target: { value: "nobody" } });
+    fireEvent.change(screen.getByLabelText("Find an account"), { target: { value: "SHOP anna" } });
+    expect(list.getAllByRole("row")).toHaveLength(2);
+    fireEvent.change(screen.getByLabelText("Find an account"), { target: { value: "nobody" } });
     expect(screen.getByText("There is no such account.")).toBeInTheDocument();
   });
 
@@ -389,11 +411,10 @@ describe("OldServerPage", () => {
     await waitFor(() =>
       expect(change.mock.calls[0]?.[0]).toMatchObject({ paused: true, atOnce: 2 }),
     );
-    const save = screen.getByRole("button", { name: "Save" });
-    expect(save).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Change… How many at once" }));
     fireEvent.change(screen.getByLabelText("Accounts at once"), { target: { value: "4" } });
     fireEvent.change(screen.getByLabelText(/Speed in MB a second/), { target: { value: "20 MB" } });
-    fireEvent.click(save);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() =>
       expect(change.mock.calls[1]?.[0]).toMatchObject({
         paused: false,
@@ -408,7 +429,7 @@ describe("OldServerPage", () => {
     );
     fireEvent.click(screen.getByRole("switch", { name: /Fetch what has changed each night/ }));
     await waitFor(() => expect(change.mock.calls[2]?.[0]).toMatchObject({ nightly: true }));
-    fireEvent.click(screen.getByRole("button", { name: "Forget this server" }));
+    await choose("More", "Forget this server…");
     fireEvent.click(await screen.findByRole("button", { name: "Forget it" }));
     expect(await screen.findByText("Accounts are on their way from there.")).toBeInTheDocument();
   });
@@ -435,6 +456,7 @@ describe("OldServerPage", () => {
       <OldServerPage id="s1" />,
       server(() => page, { report }),
     );
+    await choose("More", "How it went, without names…");
     fireEvent.click(await screen.findByRole("button", { name: "Write the report" }));
     expect(await screen.findByText(/^It is away/i)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Save it" })).not.toBeInTheDocument();
@@ -455,8 +477,9 @@ describe("OldServerPage", () => {
       <OldServerPage id="s1" />,
       server(() => ({ ...page, accounts: page.accounts.slice(0, 2) })),
     );
-    expect(await screen.findByText("What is there")).toBeInTheDocument();
-    expect(screen.queryByText("How it went, without names")).not.toBeInTheDocument();
+    fireEvent.keyDown(await screen.findByRole("button", { name: "More" }), { key: "Enter" });
+    expect(await screen.findByRole("menuitem", { name: "Forget this server…" })).toBeVisible();
+    expect(screen.queryByRole("menuitem", { name: /How it went/ })).not.toBeInTheDocument();
   });
 });
 
@@ -576,7 +599,8 @@ describe("what is said of old servers", () => {
       find(all, ...args).map((a) => a.user);
     expect(names("", "all", "size")).toEqual(["carl", "anna", "dora", "bert"]);
     expect(names("large", "all", "name")).toEqual(["bert", "carl", "dora"]);
-    expect(names("", "coming", "name")).toEqual(["dora"]);
+    expect(names("", "way", "name")).toEqual(["dora"]);
+    expect(names("", "all", "need")).toEqual(["dora", "carl", "anna", "bert"]);
     expect(names("", "here", "domain")).toEqual(["carl"]);
     expect(names("", "there", "name")).toEqual(["anna", "bert"]);
     expect(all.map((a) => a.user)).toEqual(["anna", "bert", "carl", "dora"]);

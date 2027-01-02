@@ -44,8 +44,8 @@ If your accounts are on several servers, bring one after the other, and leave WH
 ## 3. A week before: the accounts come
 
 1. **[Bring all accounts](moving-a-server.md#3-choose-accounts-and-bring-them).** They are packed two at a time, with the lowest priority, so you can do it during the day. How long it takes depends on how much they have, and on the old server's disks and network. The page says how far it is.
-2. **Turn on *Fetch what has changed each night***. From then on, what is here is never older than a day.
-3. **Look at what is *Worse here***. Innkeeper has [compared](moving-a-server.md#4-look-at-them) each site with the one over there. Mend it, or say that it is all right.
+2. **Turn on *Each night*, under *How they come***. From then on, what is here is never older than a day.
+3. **Look at those that *need you***: something is worse here than over there. Innkeeper has [compared](moving-a-server.md#4-look-at-them) each site with the one over there. Mend it, or say that it is good enough.
 4. **Open the ten sites that matter most to you**, and try what is behind a sign-in: a shop up to the till, and a form.
 5. **Read [what each account needs](moving-here.md#4-read-what-came-of-it)** that did not come as it was.
 
@@ -57,7 +57,7 @@ Tell your customers that you will be working on the servers in that night, and t
 
 **Upload a new dump of WHMCS**, and look whether something new is to be decided. Now that the accounts are here, their clients find them.
 
-**In the evening**, switch over one account that you know, and open it. Then choose all others, and **[Switch … accounts over](moving-a-server.md#switch-over)**: at once, or at a time in the night. As many go at the same time as you have set under *Accounts at once*. **With five, it is about five accounts a minute** if little has changed, so forty minutes for two hundred. Each visitor reads *One moment* for half a minute to a minute of that. After three in a row that did not work, the others wait for you.
+**In the evening**, switch over one account that you know, and open it. Then choose all others, and **[Switch … over](moving-a-server.md#switch-over)**: at once, or at a time in the night. As many go at the same time as you have set under *How many at once*. **With five, it is about five accounts a minute** if little has changed, so forty minutes for two hundred. Each visitor reads *One moment* for half a minute to a minute of that. After three in a row that did not work, the others wait for you.
 
 **In the end**, the list says of each that it is live. Look at those that are not, and at a dozen that are. [Suspended ones](moving-a-server.md#suspended-accounts) go with the others, and stay closed. Each site is also reached by those whose provider still remembers the old address: the old server leads them here.
 
@@ -92,7 +92,7 @@ This is [a day of its own](leaving-whmcs.md#6-the-day-of-the-move), and most of 
 
 | What | What to do |
 |---|---|
-| An account *Waits for you* | [Decide what is open](moving-here.md#2-look-into-it). The next ones go on meanwhile |
+| Something has to be decided about an account | [Decide what is open](moving-here.md#2-look-into-it). The next ones go on meanwhile |
 | A site is *Worse here* | Open both next to each other. Often, it is a version of PHP, or an address that is written into the site. Until it is right, it stays with the old server, and you switch it over another night |
 | The switch did not work, and the old site is back | Nothing is lost. The page says why. Try it again the next night |
 | Three in a row did not work | It is something with the servers: the old one is away, or this one has no room. The page of the old server says what |

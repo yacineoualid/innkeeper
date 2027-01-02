@@ -13,7 +13,17 @@ import {
   MoveService,
   type PageSide,
 } from "@innkeeper/api";
-import { Badge, Button, Card, Notice, Spinner } from "@innkeeper/ui";
+import {
+  Badge,
+  Button,
+  Card,
+  lampButton,
+  Notice,
+  needButton,
+  OnLamp,
+  Spinner,
+} from "@innkeeper/ui";
+import { Link } from "@tanstack/react-router";
 import { ExternalLink } from "lucide-react";
 import {
   canCompare,
@@ -25,6 +35,8 @@ import {
   pageWords,
   sideWords,
   worseHere,
+  worsePages,
+  worseWords,
 } from "../../lib/comparisons.ts";
 import { formatTime } from "../../lib/format.ts";
 import { useAction } from "../domains/useAction.ts";
@@ -65,7 +77,8 @@ export function ComparisonCard({
           : "Innkeeper opens the first page of each site and some that it links to, on both servers, and counts the messages in each mailbox. It changes nothing."
       }
       actions={
-        m.switch?.here ? undefined : (
+        // On the lamp, there is the same button.
+        m.switch?.here || worseHere(m) ? undefined : (
           <Button
             size="sm"
             disabled={!canCompare(m)}
@@ -100,19 +113,6 @@ export function ComparisonCard({
             </span>
           </p>
         )}
-        {worseHere(m) && (
-          <Notice tone="warning" title="Look at what is worse here before visitors come">
-            <p>If it is as it should be, say so.</p>
-            <Button
-              className="mt-2"
-              size="sm"
-              busy={busy === "accept"}
-              onClick={() => run("accept", () => client.acceptComparison({ id }))}
-            >
-              It is all right
-            </Button>
-          </Notice>
-        )}
         <ComparedSites sites={data.comparedSites} />
         {data.mailProblem ? (
           <Notice tone="warning" title="The mailboxes could not be compared">
@@ -125,6 +125,83 @@ export function ComparisonCard({
     </Card>
   );
 }
+
+/** What is worse here than on the old server, on the lamp, until somebody says that it is good enough. */
+export function WorseHere({
+  id,
+  data,
+  onChange,
+}: {
+  id: string;
+  data: GetMoveResponse;
+  onChange: () => Promise<unknown>;
+}) {
+  const client = createClient(MoveService, useTransport());
+  const { busy, error, run } = useAction(onChange);
+  const m = data.move as Move;
+  if (!worseHere(m)) return null;
+  const pages = worsePages(data.comparedSites);
+  const boxes = otherMailboxes(data.comparedMailboxes);
+  const more = pages.length - mostWorse;
+  const row =
+    "flex flex-wrap items-baseline gap-x-4 gap-y-0.5 border-t border-on-lamp/20 py-2.5 first:border-0";
+  return (
+    <OnLamp title={worseWords(data)}>
+      <ul aria-label="What is worse here" className="rounded-lg bg-white/35 px-4 text-sm">
+        {pages.slice(0, mostWorse).map(({ host, page: p }) => (
+          <li key={`${host}${p.path}`} className={row}>
+            <span className="min-w-32 font-semibold [overflow-wrap:anywhere]">
+              {host}
+              {p.path === "/" ? "" : p.path}
+            </span>
+            <span className="min-w-0 flex-1 basis-64 [overflow-wrap:anywhere]">
+              {pageWords(p).join(" ")}
+            </span>
+          </li>
+        ))}
+        {more > 0 && <li className={row}>And {more} more, below.</li>}
+        {boxes.slice(0, mostWorse).map((b) => (
+          <li key={b.address} className={row}>
+            <span className="min-w-32 font-semibold [overflow-wrap:anywhere]">{b.address}</span>
+            <span className="min-w-0 flex-1 basis-64 [overflow-wrap:anywhere]">
+              {mailboxCompared(b)}
+            </span>
+          </li>
+        ))}
+        {pages.length + boxes.length === 0 && <li className={row}>Look at it below.</li>}
+      </ul>
+      <div className="flex flex-wrap gap-2.5">
+        <button
+          type="button"
+          className={needButton}
+          disabled={busy !== ""}
+          onClick={() => void run("accept", () => client.acceptComparison({ id }))}
+        >
+          It is good enough
+        </button>
+        <Link
+          to="/panel/projects/$projectId/{-$section}/{-$item}/{-$part}"
+          params={{ projectId: m.projectId, section: undefined }}
+          className={lampButton}
+        >
+          Look at it as a visitor
+        </Link>
+        <button
+          type="button"
+          className={lampButton}
+          disabled={busy !== "" || !canCompare(m)}
+          onClick={() => void run("compare", () => client.compareMoves({ ids: [id] }))}
+        >
+          Compare again
+        </button>
+      </div>
+      {error && <Notice tone="danger">{error}</Notice>}
+    </OnLamp>
+  );
+}
+
+/** So many stand on the lamp; the others are in the list below. */
+const mostWorse = 4;
 
 /** Each site with the pages that are not the same on both servers. */
 export function ComparedSites({ sites }: { sites: ComparedSite[] }) {

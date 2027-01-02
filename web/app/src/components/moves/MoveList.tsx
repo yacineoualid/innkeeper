@@ -10,7 +10,19 @@ import {
   MoveState,
   type ServerFolder,
 } from "@innkeeper/api";
-import { Badge, Button, Card, Dialog, DialogClose, EmptyState, Notice } from "@innkeeper/ui";
+import {
+  Badge,
+  Button,
+  Card,
+  Dialog,
+  DialogClose,
+  EmptyState,
+  Notice,
+  Skeleton,
+  Thing,
+  Things,
+  thingLink,
+} from "@innkeeper/ui";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { FolderInput } from "lucide-react";
 import { useState } from "react";
@@ -28,7 +40,7 @@ export function MoveList() {
     { refetchInterval: (query) => (query.state.data?.moves.some(goesOn) ? 2_000 : 30_000) },
   );
   if (error) return <Notice tone="danger">{errorMessage(error)}</Notice>;
-  if (isPending) return <p className="text-fg-muted">Loading…</p>;
+  if (isPending) return <Skeleton className="h-32" />;
   // A look that nobody went on with is shown beside its archive. An account of an old server is
   // on that one's page.
   const begun = data.moves.filter((m) => m.projectId !== "" && !m.oldServerId);
@@ -43,37 +55,34 @@ export function MoveList() {
         <Folder key={f.nodeId} folder={f} all={data} onChange={refetch} />
       ))}
       {begun.length > 0 && (
-        <Card title="Moved here">
-          <ul aria-label="Moved here" className="divide-y divide-line">
+        <section aria-labelledby="moved-here" className="flex flex-col gap-2.5">
+          <h2 id="moved-here" className="text-xl font-semibold">
+            Moved here
+          </h2>
+          <Things label="Moved here">
             {begun.map((m) => (
-              <li
+              <Thing
                 key={m.id}
-                className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 py-3"
-              >
-                <div className="min-w-0">
-                  <Link
-                    to="/console/moves/$moveId"
-                    params={{ moveId: m.id }}
-                    className="font-medium break-words underline-offset-4 hover:underline"
-                  >
+                opens
+                title={
+                  <Link to="/console/moves/$moveId" params={{ moveId: m.id }} className={thingLink}>
                     {m.projectName}
                   </Link>
-                  <p className="text-xs break-words text-fg-muted">
-                    {[
-                      m.domain,
-                      m.archive,
-                      formatTime(m.startedAt ?? m.createdAt),
-                      m.brought ? "brought by its customer" : "",
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </p>
-                </div>
-                <State move={m} />
-              </li>
+                }
+                status={<State move={m} />}
+              >
+                {[
+                  m.domain,
+                  m.archive,
+                  formatTime(m.startedAt ?? m.createdAt),
+                  m.brought ? "brought by its customer" : "",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </Thing>
             ))}
-          </ul>
-        </Card>
+          </Things>
+        </section>
       )}
     </>
   );

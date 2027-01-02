@@ -19,11 +19,15 @@ import {
   Badge,
   Button,
   Card,
+  Columns,
   Dialog,
   DialogClose,
   Field,
   Notice,
+  OnLamp,
+  PageHead,
   SelectField,
+  Skeleton,
   Spinner,
 } from "@innkeeper/ui";
 import { keepPreviousData } from "@tanstack/react-query";
@@ -40,9 +44,10 @@ import { isSwitching, switchGoesOn, wasLive } from "../../lib/switches.ts";
 import { useAction } from "../domains/useAction.ts";
 import { TimeZones } from "../panel/TimeZones.tsx";
 import { PlanChoice, useHasPlans, usePlanChoice } from "../plans/PlanChoice.tsx";
-import { ComparisonCard } from "./ComparisonCard.tsx";
+import { ComparisonCard, WorseHere } from "./ComparisonCard.tsx";
+import { Becomes, ItsWay } from "./ItsWay.tsx";
 import { State } from "./MoveList.tsx";
-import { Lines, Report } from "./MoveReport.tsx";
+import { Lines, Report, Undecided } from "./MoveReport.tsx";
 import { SwitchCard } from "./SwitchCard.tsx";
 
 /** An account of another server, and how it becomes a project here (ADR-0060). */
@@ -52,7 +57,7 @@ export function MovePage({ id }: { id: string }) {
     return error ? (
       <Notice tone="danger">{errorMessage(error)}</Notice>
     ) : (
-      <p className="text-fg-muted">Loading…</p>
+      <Skeleton className="h-96" />
     );
   }
   // For an account of a running server, something was chosen when it was put into the queue.
@@ -106,21 +111,26 @@ function Chosen({ id, before }: { id: string; before: MoveChoices | undefined })
     return error ? (
       <Notice tone="danger">{errorMessage(error)}</Notice>
     ) : (
-      <p className="text-fg-muted">Loading…</p>
+      <Skeleton className="h-96" />
     );
   }
-  return (
+  // While it is switched over, that card says all there is. Once it is here, what can be done is beside.
+  const now = m.brought ? (
+    <Brought id={id} move={m} onChange={refetch} />
+  ) : (
+    !isSwitching(m.switch) && <Now id={id} data={data} onChange={refetch} />
+  );
+  const settled =
+    !m.brought && !m.again && (m.state === MoveState.MOVED || m.state === MoveState.LIVE);
+  const list = (
     <>
-      <Head move={m} />
-      {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
-      {/* While it is switched over, that card says all there is. */}
-      {m.brought ? (
-        <Brought id={id} move={m} onChange={refetch} />
-      ) : (
-        !isSwitching(m.switch) && <Now id={id} data={data} onChange={refetch} />
-      )}
+      {!settled && now}
+      <WorseHere id={id} data={data} onChange={refetch} />
       {m.oldServerId && m.projectId && !m.projectRemoved && (
         <SwitchCard move={m} onChange={refetch} />
+      )}
+      {m.state === MoveState.LOOKED && !m.brought && (
+        <Undecided lines={data.lines} leaveOut={leaveOut} onLeaveOut={setLeaveOut} />
       )}
       {m.state === MoveState.LOOKED && !m.brought && (
         <Card
@@ -184,7 +194,29 @@ function Chosen({ id, before }: { id: string; before: MoveChoices | undefined })
           lines={data.lines}
           leaveOut={leaveOut}
           onLeaveOut={m.state === MoveState.LOOKED && !m.brought ? setLeaveOut : undefined}
+          folded={settled}
         />
+      )}
+    </>
+  );
+  return (
+    <>
+      <Head move={m} />
+      <ItsWay data={data} />
+      {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
+      {m.projectId && !m.brought && m.state !== MoveState.GIVEN_UP ? (
+        <Columns
+          beside={
+            <>
+              {settled && now}
+              <Becomes data={data} />
+            </>
+          }
+        >
+          {list}
+        </Columns>
+      ) : (
+        list
       )}
     </>
   );
@@ -192,36 +224,27 @@ function Chosen({ id, before }: { id: string; before: MoveChoices | undefined })
 
 function Head({ move: m }: { move: Move }) {
   return (
-    <div className="flex flex-col gap-1">
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-semibold break-words">{m.accountName || m.archive}</h1>
-        <State move={m} />
-      </div>
-      <p className="break-words text-fg-muted">
-        {m.oldServerId && (
-          <>
-            From{" "}
-            <Link
-              to="/console/moves/from/$serverId"
-              params={{ serverId: m.oldServerId }}
-              className="underline underline-offset-4"
-            >
-              {m.oldServerHost}
-            </Link>
-            {" · "}
-          </>
-        )}
-        {[
-          m.domain,
-          m.accountName && m.archive !== m.accountName ? m.archive : "",
-          m.startedAt
-            ? `begun ${formatTime(m.startedAt)}`
-            : `looked into ${formatTime(m.createdAt)}`,
-        ]
-          .filter(Boolean)
-          .join(" · ")}
-      </p>
-    </div>
+    <PageHead
+      title={m.accountName || m.archive}
+      back={
+        m.oldServerId ? (
+          <Link to="/console/moves/from/$serverId" params={{ serverId: m.oldServerId }}>
+            {m.oldServerHost}
+          </Link>
+        ) : (
+          <Link to="/console/moves">Moves</Link>
+        )
+      }
+      status={<State move={m} />}
+    >
+      {[
+        m.domain,
+        m.accountName && m.archive !== m.accountName ? m.archive : "",
+        m.startedAt ? `begun ${formatTime(m.startedAt)}` : `looked into ${formatTime(m.createdAt)}`,
+      ]
+        .filter(Boolean)
+        .join(" · ")}
+    </PageHead>
   );
 }
 
@@ -267,9 +290,7 @@ function Start({
   return (
     <div className="mt-4 flex flex-col items-start gap-3">
       {undecided && (
-        <Notice tone="warning">
-          Something is still to be decided: look for the word Decide in the list.
-        </Notice>
+        <Notice tone="warning">Something has to be decided first, as it says above.</Notice>
       )}
       {error && <Notice tone="danger">{error}</Notice>}
       <div className="flex flex-wrap items-center gap-2">
@@ -509,21 +530,20 @@ function Now({
       );
     case MoveState.UNUSABLE:
       return (
-        <div className="flex flex-col items-start gap-3">
-          <Notice
-            tone="danger"
-            title={m.oldServerId ? "This account cannot be taken" : "This archive cannot be taken"}
-          >
-            {m.problem}
-          </Notice>
-          <Forget id={id} />
-        </div>
+        <OnLamp
+          title={m.oldServerId ? "This account cannot be taken" : "This archive cannot be taken"}
+        >
+          <p className="break-words">{m.problem}</p>
+          <div>
+            <Forget id={id} />
+          </div>
+        </OnLamp>
       );
     case MoveState.FAILED:
       return (
-        <Card title="It broke off">
-          <Notice tone="danger">{m.problem}</Notice>
-          <p className="mt-3">
+        <OnLamp title="It broke off">
+          <p className="font-medium break-words">{m.problem}</p>
+          <p>
             The project {m.projectName} is there, and still held.{" "}
             {m.oldServerId
               ? "If you try it again, it goes back into the queue, and files that are here already do not come again."
@@ -531,7 +551,7 @@ function Now({
           </p>
           {m.projectRemoved ? actions("giveUp") : actions("again", "giveUp")}
           {wrong}
-        </Card>
+        </OnLamp>
       );
     case MoveState.MOVED:
       return (

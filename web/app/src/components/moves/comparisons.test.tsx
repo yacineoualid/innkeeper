@@ -11,6 +11,7 @@ import {
   GetOldServerResponseSchema,
   ListPlansResponseSchema,
   MoveService,
+  MoveStand,
   MoveState,
   OldServerService,
   PageDifference,
@@ -30,7 +31,13 @@ const at = timestampFromDate(new Date("2027-01-05T10:00:00Z"));
 type Got = MessageInitShape<typeof GetMoveResponseSchema>;
 type Comparison = NonNullable<NonNullable<Got["move"]>["comparison"]>;
 
-const moved = (user: string, comparison?: Comparison, state = MoveState.MOVED) => ({
+const moved = (
+  user: string,
+  comparison?: Comparison,
+  state = MoveState.MOVED,
+  stand = MoveStand.HERE,
+) => ({
+  stand,
   id: `m-${user}`,
   accountName: user,
   archive: user,
@@ -78,11 +85,15 @@ function server(
         create(GetOldServerResponseSchema, {
           server: { id: "s1", host: "old.example.com", confirmedAt: at, lookedAt: at, accounts: 4 },
           accounts: [
-            { user: "anna", domain: "anna.example", move: moved("anna", worse) },
+            {
+              user: "anna",
+              domain: "anna.example",
+              move: moved("anna", worse, MoveState.MOVED, MoveStand.NEEDS_SOMEBODY),
+            },
             {
               user: "bert",
               domain: "bert.example",
-              move: moved("bert", { ...worse, acceptedAt: at }, MoveState.LIVE),
+              move: moved("bert", { ...worse, acceptedAt: at }, MoveState.LIVE, MoveStand.LIVE),
             },
             {
               user: "carl",
@@ -164,6 +175,10 @@ describe("ComparisonCard", () => {
       ),
     );
     const sites = within(await screen.findByRole("list", { name: "Sites on both servers" }));
+    const lamp = within(screen.getByRole("region", { name: "Needs you" }));
+    expect(lamp.getByText("One of 4 pages is worse here")).toBeVisible();
+    expect(lamp.getByText("shop.anna.example/tea")).toBeVisible();
+    expect(screen.getByText("3 of 4 pages are the same")).toBeVisible();
     expect(sites.getByText("2 pages")).toBeInTheDocument();
     expect(
       sites.getByText(/2 pages, 1 not the same · There is no certificate/),
@@ -184,14 +199,14 @@ describe("ComparisonCard", () => {
       "href",
       "https://shop.anna.example/",
     );
-    expect(screen.getByText(/1 message here, and 1,203 there/)).toBeInTheDocument();
+    expect(screen.getAllByText(/1 message here, and 1,203 there/)).toHaveLength(2);
     expect(screen.queryByText("info@anna.example")).not.toBeInTheDocument();
     await expectAccessible(container);
 
-    fireEvent.click(screen.getByRole("button", { name: "It is all right" }));
+    fireEvent.click(screen.getByRole("button", { name: "It is good enough" }));
     expect(await screen.findByText(/Olive Owner said on/)).toBeInTheDocument();
     expect(screen.getByText("Worse here, accepted")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "It is all right" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Needs you" })).not.toBeInTheDocument();
     expect(accept).toHaveBeenCalledWith("m-anna");
 
     fireEvent.click(screen.getByRole("button", { name: "Compare again" }));
@@ -227,10 +242,9 @@ describe("ComparisonCard", () => {
       <OldServerPage id="s1" />,
       server(() => ({}), { compare }),
     );
-    const list = within(await screen.findByRole("list", { name: "Accounts" }));
-    expect(list.getByText("Worse here")).toBeInTheDocument();
-    expect(list.getByText("Worse here, accepted")).toBeInTheDocument();
-    expect(list.getByText(/^is being compared, as of/)).toBeInTheDocument();
+    const list = within(await screen.findByRole("table", { name: "Accounts" }));
+    expect(list.getByText("Something is worse here")).toBeInTheDocument();
+    expect(list.getByText("Here, and is being compared")).toBeInTheDocument();
     await expectAccessible(container);
     // One that is live can still be compared.
     fireEvent.click(list.getByRole("checkbox", { name: "Choose anna" }));
@@ -239,8 +253,8 @@ describe("ComparisonCard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Compare 2" }));
     await waitFor(() => expect(compare).toHaveBeenCalledWith(["m-anna", "m-bert"]));
     expect(await screen.findByText("They are compared, a few at a time.")).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("Show"), { target: { value: "worse" } });
-    expect(list.getAllByRole("listitem")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("radio", { name: "Need you 1" }));
+    expect(list.getAllByRole("row")).toHaveLength(2);
   });
 });
 

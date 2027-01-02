@@ -86,6 +86,7 @@ export { QrCode } from "./QrCode.tsx";
 export { Rule, Rules } from "./Rules.tsx";
 export { type Share, Shares } from "./Shares.tsx";
 export { Sheet } from "./Sheet.tsx";
+export { type Tallied, Tally } from "./Tally.tsx";
 export {
   type Check,
   type CheckState,

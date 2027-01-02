@@ -1,16 +1,27 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import {
+  ComparisonWord,
   type Move,
+  MoveStand,
   MoveState,
   type OldAccount,
   type OldPackage,
   type OldServer,
   OldServerTrouble,
 } from "@innkeeper/api";
-import type { Tone } from "@innkeeper/ui";
-import { worseHere } from "./comparisons.ts";
-import { isSwitching, switchGoesOn, switchTrouble, switchWaits, wasLive } from "./switches.ts";
+import type { Tallied, Tone } from "@innkeeper/ui";
+import { compares } from "./comparisons.ts";
+import { capital, formatTime } from "./format.ts";
+import { formatBytes } from "./nodes.ts";
+import {
+  describeSwitch,
+  isSwitching,
+  switchGoesOn,
+  switchTrouble,
+  switchWaits,
+  wasLive,
+} from "./switches.ts";
 
 /** What there is to say of an old server first. */
 export function describeOldServer(s: OldServer): { label: string; tone: Tone } {
@@ -42,17 +53,20 @@ const inState = (s: OldServer, ...states: MoveState[]) =>
 export const under = (s: OldServer) =>
   inState(s, MoveState.WAITING, MoveState.LOOKING, MoveState.MOVING);
 
-/** Such as "12 accounts, 3 of them live". */
+/** Such as "212 accounts: 64 live, 116 here, 3 need you". */
 export function countWords(s: OldServer): string {
-  const here = inState(s, MoveState.MOVED);
-  const live = inState(s, MoveState.LIVE);
-  return [
-    `${s.accounts} ${s.accounts === 1 ? "account" : "accounts"}`,
-    here > 0 ? `${here} here` : "",
-    live > 0 ? `${live} live` : "",
+  const n = (...of: Group[]) =>
+    s.stands.filter((x) => of.includes(standsIn[x.stand])).reduce((sum, x) => sum + x.accounts, 0);
+  const parts = [
+    [n("live"), "live"],
+    [n("ready", "here"), "here"],
+    [n("way"), "on their way"],
+    [n("need"), n("need") === 1 ? "needs you" : "need you"],
   ]
-    .filter(Boolean)
-    .join(", ");
+    .filter(([x]) => x !== 0)
+    .map(([x, what]) => `${x} ${what}`);
+  const all = `${s.accounts} ${s.accounts === 1 ? "account" : "accounts"}`;
+  return parts.length > 0 ? `${all}: ${parts.join(", ")}` : all;
 }
 
 /** Whether something is done for one of the accounts' switches. */
@@ -63,46 +77,74 @@ export const switches = (accounts: readonly OldAccount[] | undefined) =>
 export const oldServerGoesOn = (s: OldServer | undefined) =>
   s !== undefined && (s.looking || (under(s) > 0 && !s.paused));
 
-/** What the accounts are filtered by. */
-export type Shown = "all" | Where | "worse" | "switching" | "trouble";
-export type Where = "there" | "coming" | "decide" | "here" | "live";
+/** Where accounts stand on their way, as somebody chooses among them (ADR-0085, decision 5). */
+export type Group = "need" | "there" | "way" | "here" | "ready" | "live";
 
-/** Where an account is, by its move. */
-export function shownAs(a: OldAccount): Where {
-  const m = a.move;
-  switch (m?.state) {
-    case MoveState.LOOKED:
-    case MoveState.UNUSABLE:
-    case MoveState.FAILED:
-      return "decide";
-    case MoveState.WAITING:
-    case MoveState.LOOKING:
-    case MoveState.MOVING:
-      return m.again ? "here" : "coming";
-    case MoveState.MOVED:
-      return "here";
-    case MoveState.LIVE:
-      return "live";
-    default:
-      return "there";
-  }
+/** The groups in their order, with what they are called. */
+export const groups: { id: Group; name: string; tone: Tallied["tone"] }[] = [
+  { id: "live", name: "Live here", tone: "success" },
+  { id: "ready", name: "Ready to switch over", tone: "primary" },
+  { id: "here", name: "Here, not compared", tone: "primary" },
+  { id: "way", name: "On their way", tone: "primary" },
+  { id: "need", name: "Need you", tone: "danger" },
+  { id: "there", name: "Still to come", tone: "neutral" },
+];
+
+const standsIn: Record<MoveStand, Group> = {
+  [MoveStand.UNSPECIFIED]: "there",
+  [MoveStand.NEEDS_SOMEBODY]: "need",
+  [MoveStand.COMING]: "way",
+  [MoveStand.SWITCHING]: "way",
+  [MoveStand.HERE]: "here",
+  [MoveStand.READY]: "ready",
+  [MoveStand.LIVE]: "live",
+};
+
+/** Where an account stands. The server says it, so that the list of old servers counts in the same way. */
+export const groupOf = (a: Pick<OldAccount, "move">): Group =>
+  standsIn[a.move?.stand ?? MoveStand.UNSPECIFIED] ?? "there";
+
+/** How many there are in each group. */
+export function countGroups(accounts: readonly Pick<OldAccount, "move">[]): Record<Group, number> {
+  const n: Record<Group, number> = { need: 0, there: 0, way: 0, here: 0, ready: 0, live: 0 };
+  for (const a of accounts) n[groupOf(a)]++;
+  return n;
 }
 
-/** Whether an account is shown when somebody asks for these. */
-export function isShown(a: OldAccount, shown: Shown): boolean {
-  const s = a.move?.switch;
-  switch (shown) {
-    case "all":
-      return true;
-    case "worse":
-      return worseHere(a.move);
-    case "switching":
-      return isSwitching(s) || switchWaits(s);
-    case "trouble":
-      return switchTrouble(s);
-    default:
-      return shownAs(a) === shown;
+/** Where an account is on its way, in a few words. */
+export function whereWords(a: Pick<OldAccount, "move">): string {
+  const m = a.move;
+  const s = m?.switch;
+  switch (groupOf(a)) {
+    case "need":
+      if (!m) break;
+      if (m.state === MoveState.LOOKED) return "Something has to be decided";
+      if (m.state === MoveState.UNUSABLE) return "It cannot be taken";
+      if (m.state === MoveState.FAILED) return "It broke off";
+      if (switchTrouble(s))
+        return s?.here ? "Not all of its switch worked" : "Its switch did not work";
+      return "Something is worse here";
+    case "way":
+      if (!m) break;
+      if (m.stand === MoveStand.SWITCHING)
+        return switchWaits(s) && s?.notBefore
+          ? `Switched over on ${formatTime(s.notBefore)}`
+          : (describeSwitch(s)?.label ?? "Is switched over");
+      return m.state === MoveState.WAITING
+        ? "In the queue"
+        : `${capital(shortWords(m))}${m.bytesRead > 0n ? `, ${formatBytes(m.bytesRead)} so far` : ""}`;
+    case "here":
+      if (m?.again) return "Gets what has changed";
+      return compares(m?.comparison) ? "Here, and is being compared" : "Here";
+    case "ready":
+      if (m?.again) return "Gets what has changed";
+      return m?.comparison?.word === ComparisonWord.DIFFERENT
+        ? "Ready, and some of it looks different"
+        : "Ready to switch over";
+    case "live":
+      return m?.liveAt ? `Live since ${formatTime(m.liveAt)}` : "Live here";
   }
+  return "Not here yet";
 }
 
 /** Whether an account can be put into the queue. */
@@ -114,22 +156,28 @@ export const canCome = (a: OldAccount) =>
 export const canFetch = (a: OldAccount) =>
   a.move?.state === MoveState.MOVED && !isSwitching(a.move.switch) && !wasLive(a.move);
 
-export type Sorting = "name" | "size" | "domain";
+export type Sorting = "need" | "name" | "size" | "domain";
+
+const order: Group[] = ["need", "way", "ready", "here", "there", "live"];
 
 /** The accounts that are looked for, in the order that is wanted. */
 export function find(
   accounts: readonly OldAccount[],
   words: string,
-  shown: Shown,
+  group: Group | "all",
   by: Sorting,
 ): OldAccount[] {
   const wanted = words.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const text = (a: OldAccount) =>
     [a.user, a.domain, ...a.domains, a.package, a.owner].join(" ").toLowerCase();
-  const out = accounts.filter((a) => isShown(a, shown) && wanted.every((w) => text(a).includes(w)));
-  if (by === "size") return out.sort((a, b) => Number(b.bytes - a.bytes));
-  if (by === "domain") return out.sort((a, b) => a.domain.localeCompare(b.domain));
-  return out.sort((a, b) => a.user.localeCompare(b.user));
+  const out = accounts.filter(
+    (a) => (group === "all" || groupOf(a) === group) && wanted.every((w) => text(a).includes(w)),
+  );
+  const name = (a: OldAccount, b: OldAccount) => a.user.localeCompare(b.user);
+  if (by === "size") return out.sort((a, b) => Number(b.bytes - a.bytes) || name(a, b));
+  if (by === "domain") return out.sort((a, b) => a.domain.localeCompare(b.domain) || name(a, b));
+  if (by === "name") return out.sort(name);
+  return out.sort((a, b) => order.indexOf(groupOf(a)) - order.indexOf(groupOf(b)) || name(a, b));
 }
 
 /** What a move of the queue is at, in a few words. */

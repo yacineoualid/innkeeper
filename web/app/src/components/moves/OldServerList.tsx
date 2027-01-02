@@ -6,13 +6,17 @@ import { NodeRole, NodeService, type OldServer, OldServerService } from "@innkee
 import {
   Badge,
   Button,
-  Card,
   Dialog,
   DialogClose,
   EmptyState,
   Field,
   Notice,
+  PageHead,
   SelectField,
+  Skeleton,
+  Thing,
+  Things,
+  thingLink,
 } from "@innkeeper/ui";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Plus, Server } from "lucide-react";
@@ -21,57 +25,59 @@ import { errorMessage } from "../../lib/errors.ts";
 import { countWords, describeOldServer } from "../../lib/oldServers.ts";
 import { useAction } from "../domains/useAction.ts";
 
-/** The running servers whose accounts come here (ADR-0063). */
+/** The running servers whose accounts come here (ADR-0063), with the button that connects one. */
 export function OldServerList() {
-  const { data, error, isPending, refetch } = useQuery(
+  const { data, error, refetch } = useQuery(
     OldServerService.method.listOldServers,
     {},
     { refetchInterval: 30_000 },
   );
   return (
-    <Card
-      title="Old servers"
-      description="Connect a server with cPanel that still runs, and bring its accounts from there. The connection is made once, for all of them."
-      actions={<Connect onChange={refetch} />}
-    >
-      {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
-      {isPending && <p className="text-fg-muted">Loading…</p>}
-      {data?.servers.length === 0 && (
-        <EmptyState icon={<Server size={28} />} title="No old server yet">
-          Nothing changes on it: Innkeeper only reads there.
-        </EmptyState>
-      )}
-      {data && data.servers.length > 0 && (
-        <ul aria-label="Old servers" className="divide-y divide-line">
-          {data.servers.map((s) => (
-            <Row key={s.id} server={s} />
-          ))}
-        </ul>
-      )}
-    </Card>
+    <>
+      <PageHead title="Moves" actions={<Connect onChange={refetch} />}>
+        Accounts of cPanel become projects here: many at once from a server that still runs, or one
+        by one from their archives. The old server stays as it is.
+      </PageHead>
+      <section aria-labelledby="old-servers" className="flex flex-col gap-2.5">
+        <h2 id="old-servers" className="text-xl font-semibold">
+          Old servers
+        </h2>
+        {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
+        {!data && !error && <Skeleton className="h-20" />}
+        {data?.servers.length === 0 && (
+          <EmptyState icon={<Server size={28} />} title="No old server yet">
+            Connect one that still runs, and bring its accounts from there. Nothing changes on it:
+            Innkeeper only reads there.
+          </EmptyState>
+        )}
+        {data && data.servers.length > 0 && (
+          <Things label="Old servers">
+            {data.servers.map((s) => (
+              <Row key={s.id} server={s} />
+            ))}
+          </Things>
+        )}
+      </section>
+    </>
   );
 }
 
 function Row({ server: s }: { server: OldServer }) {
   const { label, tone } = describeOldServer(s);
   return (
-    <li className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 py-3">
-      <div className="min-w-0">
-        <Link
-          to="/console/moves/from/$serverId"
-          params={{ serverId: s.id }}
-          className="font-medium break-all underline-offset-4 hover:underline"
-        >
+    <Thing
+      opens
+      icon={<Server size={20} />}
+      quiet
+      title={
+        <Link to="/console/moves/from/$serverId" params={{ serverId: s.id }} className={thingLink}>
           {s.host}
         </Link>
-        <p className="text-xs break-words text-fg-muted">
-          {[s.panel, s.accounts > 0 ? countWords(s) : "", `to ${s.nodeName}`]
-            .filter(Boolean)
-            .join(" · ")}
-        </p>
-      </div>
-      <Badge tone={tone}>{label}</Badge>
-    </li>
+      }
+      status={tone !== "success" && <Badge tone={tone}>{label}</Badge>}
+    >
+      {[s.accounts > 0 ? countWords(s) : s.panel, `to ${s.nodeName}`].filter(Boolean).join(" · ")}
+    </Thing>
   );
 }
 
@@ -94,9 +100,9 @@ function Connect({ onChange }: { onChange: () => Promise<unknown> }) {
       open={asking}
       onOpenChange={setAsking}
       trigger={
-        <Button size="sm">
-          <Plus aria-hidden size={14} />
-          Connect
+        <Button size="md" variant="primary">
+          <Plus aria-hidden size={16} />
+          Connect an old server…
         </Button>
       }
       footer={
