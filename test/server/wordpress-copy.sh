@@ -24,6 +24,9 @@
 set -euo pipefail
 export LC_ALL=C.UTF-8
 
+# A command that fails ends the script: it says which one.
+trap 'printf "FAIL  line %s ended the check: %s\n" "$LINENO" "$BASH_COMMAND"' ERR
+
 failures=0
 ok() { printf 'ok    %s\n' "$*"; }
 fail() {
@@ -79,7 +82,14 @@ apache() { curl -s --noproxy '*' --max-time 60 -H "Host: $1" -H 'X-Forwarded-Pro
 write_as() {
 	setpriv --reuid="$uid" --regid="$uid" --clear-groups bash -c 'umask 027; mkdir -p "$(dirname "$1")" && printf %s "$2" >"$1"' - "$1" "$2"
 }
-held() { find "$mark/mail" -type f \( -name '*.json' -o -name '*.eml' \) 2>/dev/null | wc -l; }
+# held: how many mails the copy has kept. Their folder comes with the first one
+held() {
+	[[ -d $mark/mail ]] || {
+		echo 0
+		return
+	}
+	find "$mark/mail" -type f \( -name '*.json' -o -name '*.eml' \) | wc -l
+}
 id_of() { wp "$1" post list --post_type=page --name="$2" --field=ID; }
 
 case $action in
