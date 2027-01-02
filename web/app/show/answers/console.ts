@@ -17,7 +17,6 @@ import {
   NodeRole,
   NodeService,
   NodeStatus,
-  PeopleService,
   ServerService,
   SignInService,
   SystemService,
@@ -107,42 +106,6 @@ export function rest(): Made[] {
           customer: { id: next.id, name: next.name, createdAt: ago(0) },
           invitation: { id: "inv1", email: r.ownerEmail, role: "owner", createdAt: ago(0) },
           url: "https://my.nordlicht.example/invite#made-up",
-        };
-      },
-    }),
-    made(PeopleService, {
-      listPeople: (r) => {
-        const c = customers.find((x) => x.id === r.customerId) ?? customers[0];
-        const tom = { id: "tom", email: "tom@annas-tulips.example", name: "Tom Berg" };
-        return {
-          customerName: c?.name,
-          people: [
-            {
-              user: { id: "anna", email: c?.email, name: c?.owner },
-              role: "owner",
-              joinedAt: ago((c?.days ?? 0) * day),
-              lastActiveAt: ago(3 * minute),
-              emailConfirmed: true,
-            },
-            ...(c?.id === "annas-tulips"
-              ? [
-                  {
-                    user: tom,
-                    role: "manager",
-                    joinedAt: ago(400 * day),
-                    lastActiveAt: ago(day),
-                    emailConfirmed: true,
-                  },
-                ]
-              : []),
-          ],
-          roles: [
-            { id: "owner", name: "Owner", description: "May do everything, bills included." },
-            { id: "manager", name: "Manager", description: "Looks after sites, mail and files." },
-            { id: "viewer", name: "Viewer", description: "Only looks." },
-          ],
-          emails: true,
-          emailRecovery: true,
         };
       },
     }),

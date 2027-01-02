@@ -15,7 +15,7 @@ import {
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { expectAccessible, renderWithApi } from "../test-utils.tsx";
-import { AdviceCard, ConsoleAdvice, ProjectAdviceCard } from "./AdviceList.tsx";
+import { AdviceCard, ConsoleAdvice } from "./AdviceList.tsx";
 
 function api(first: Advice[]) {
   let advice = first;
@@ -41,7 +41,6 @@ function api(first: Advice[]) {
   const transport = createRouterTransport(({ service }) => {
     service(AdviceService, {
       listAdvice: () => ({ advice }),
-      listProjectAdvice: () => ({ advice: advice.filter((a) => a.projectId) }),
       putAdviceAway: (r) => {
         asked.push(`away ${r.id} ${r.reason}`);
         return away(r.id, r.reason);
@@ -49,14 +48,6 @@ function api(first: Advice[]) {
       takeAdviceBack: (r) => {
         asked.push(`back ${r.id}`);
         return away(r.id);
-      },
-      putProjectAdviceAway: (r) => {
-        asked.push(`away ${r.projectId} ${r.adviceId} ${r.reason}`);
-        return away(r.adviceId, r.reason);
-      },
-      takeProjectAdviceBack: (r) => {
-        asked.push(`back ${r.projectId} ${r.adviceId}`);
-        return away(r.adviceId);
       },
     });
   });
@@ -125,24 +116,6 @@ it("puts an entry away with a reason, and back", async () => {
     expect(a.asked).toEqual(["away ssh-passwords:n1 Behind a VPN.", "back ssh-passwords:n1"]),
   );
   await waitFor(() => expect(screen.queryByText("Put away")).not.toBeInTheDocument());
-});
-
-it("shows a project's people their own", async () => {
-  const a = api(some());
-  renderWithApi(<ProjectAdviceCard projectId="p1" canManage />, a.transport);
-  const list = await screen.findByRole("list", { name: "Advice for the project" });
-  expect(list).not.toHaveTextContent("the project shop");
-  expect(list).not.toHaveTextContent("SSH");
-  fireEvent.click(screen.getByRole("button", { name: "Not for us: Files look harmful" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Put it away" }));
-  await waitFor(() => expect(a.asked).toEqual(["away p1 files:p1 "]));
-  expect(await screen.findByText(/All that we look at in this project/)).toBeVisible();
-});
-
-it("lets those who may only read put nothing away", async () => {
-  renderWithApi(<ProjectAdviceCard projectId="p1" canManage={false} />, api(some()).transport);
-  await screen.findByRole("list", { name: "Advice for the project" });
-  expect(screen.queryByRole("button")).not.toBeInTheDocument();
 });
 
 it("shows the most pressing on the first page", async () => {

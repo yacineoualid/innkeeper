@@ -108,7 +108,7 @@ message Look {
 // Customers' owners have it for their own customer and its projects, and the
 // staff for all.
 service PeopleService {
-  // ListPeople returns who is in a customer, or a project's guests.
+  // ListPeople returns who is in a customer, with the guests in its projects, or a project's guests.
   rpc ListPeople(ListPeopleRequest) returns (ListPeopleResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "people.read";
@@ -334,6 +334,19 @@ message ListPeopleResponse {
   // Whether the people of the customer in question can get back in by a link to
   // their mailbox: see SetEmailRecovery.
   bool email_recovery = 6;
+  // With a customer: the guests in its projects, by the projects' names. A project without any
+  // is not there.
+  repeated ProjectGuests guests = 7;
+  // With a customer: the roles that a guest can have, the most powerful first.
+  repeated PersonRole guest_roles = 8;
+}
+
+// ProjectGuests are the guests in one of a customer's projects, and who is invited to it.
+message ProjectGuests {
+  string project_id = 1;
+  string project = 2;
+  repeated Person people = 3;
+  repeated PersonInvitation invitations = 4;
 }
 
 // InvitePersonRequest has one of the two.

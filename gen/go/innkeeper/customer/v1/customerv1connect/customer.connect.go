@@ -485,7 +485,7 @@ var (
 
 // PeopleServiceClient is a client for the innkeeper.customer.v1.PeopleService service.
 type PeopleServiceClient interface {
-	// ListPeople returns who is in a customer, or a project's guests.
+	// ListPeople returns who is in a customer, with the guests in its projects, or a project's guests.
 	ListPeople(context.Context, *v1.ListPeopleRequest) (*v1.ListPeopleResponse, error)
 	// InvitePerson invites an email address. It replaces an open invitation of
 	// the same address there. ResourceExhausted if there are too many.
@@ -521,7 +521,7 @@ func NewPeopleServiceClient(client *connect.Client) PeopleServiceClient {
 
 // PeopleServiceHandler is an implementation of the innkeeper.customer.v1.PeopleService service.
 type PeopleServiceHandler interface {
-	// ListPeople returns who is in a customer, or a project's guests.
+	// ListPeople returns who is in a customer, with the guests in its projects, or a project's guests.
 	ListPeople(context.Context, *v1.ListPeopleRequest) (*v1.ListPeopleResponse, error)
 	// InvitePerson invites an email address. It replaces an open invitation of
 	// the same address there. ResourceExhausted if there are too many.

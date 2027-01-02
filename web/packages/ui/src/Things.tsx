@@ -18,7 +18,7 @@ export function Things({ label, children }: { label: string; children: ReactNode
   return (
     <ul
       aria-label={label}
-      className="divide-y divide-line rounded-xl border border-line bg-surface px-4 text-sm sm:px-5"
+      className="@container divide-y divide-line rounded-xl border border-line bg-surface px-4 text-sm sm:px-5"
     >
       {children}
     </ul>
@@ -41,6 +41,7 @@ export function Thing({
   status,
   children,
   aside,
+  words = false,
   actions,
   opens = false,
 }: {
@@ -55,6 +56,8 @@ export function Thing({
   children?: ReactNode;
   /** A small picture of it, such as how full it is. On a phone it is below. */
   aside?: ReactNode;
+  /** What is beside it is in words, such as what somebody may do: it gets more room, in lines. */
+  words?: boolean;
   /** The one button for what people do with it most. */
   actions?: ReactNode;
   /** The name leads to a page, or opens it at the side. */
@@ -73,15 +76,35 @@ export function Thing({
           {icon}
         </span>
       )}
-      <div className="flex min-w-0 flex-[1_1_12rem] flex-col">
+      <div className={cx("flex min-w-0 flex-col", words ? "flex-[3_1_9rem]" : "flex-[1_1_12rem]")}>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           {title}
           {status}
         </div>
         {children && <div className="text-fg-muted [overflow-wrap:anywhere]">{children}</div>}
       </div>
-      {aside && <div className="w-40 shrink-0 max-sm:order-last max-sm:w-full">{aside}</div>}
-      {actions && <div className="relative z-10 flex shrink-0 flex-wrap gap-2">{actions}</div>}
+      {aside && (
+        <div
+          className={
+            words
+              ? // Beside the name if there is room for both, and else below it.
+                "order-1 flex min-w-0 basis-full flex-col ps-14 @min-[38.5rem]:order-none @min-[38.5rem]:flex-[2_1_9rem] @min-[38.5rem]:ps-0"
+              : "w-40 shrink-0 max-sm:order-last max-sm:w-full"
+          }
+        >
+          {aside}
+        </div>
+      )}
+      {actions && (
+        <div
+          className={cx(
+            "relative z-10 flex shrink-0 flex-wrap gap-2",
+            words && "order-2 ps-14 @md:order-none @md:ps-0",
+          )}
+        >
+          {actions}
+        </div>
+      )}
       {opens && (
         <svg
           aria-hidden
@@ -202,7 +225,7 @@ export function Checks({ label, checks }: { label: string; checks: Check[] }) {
               </p>
               {c.children && <div className="text-fg-muted">{c.children}</div>}
             </div>
-            {c.action}
+            {c.action && <div className="max-sm:ps-8">{c.action}</div>}
           </li>
         );
       })}

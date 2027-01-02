@@ -391,7 +391,8 @@ export function ownDoings({
         label: "Let somebody else in",
         icon: UserPlus,
         to: "/panel/people",
-        words: "invite user add colleague access team developer",
+        words: "invite user add colleague access team developer guest",
+        asked: { open: "person" },
       },
     ),
     ...doing({

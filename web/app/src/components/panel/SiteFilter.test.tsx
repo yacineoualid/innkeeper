@@ -84,7 +84,7 @@ it("lists attacks, and makes exceptions", async () => {
   );
   expect(list).toHaveTextContent("from 198.51.100.7");
   await expectAccessible(container);
-  fireEvent.click(within(list).getByRole("button", { name: "GET /search was no attack" }));
+  fireEvent.click(within(list).getByRole("button", { name: "This was no attack: GET /search" }));
   await waitFor(() => expect(asked).toHaveLength(1));
   expect(asked[0]?.rules?.filter?.mode).toBe(SiteFilterMode.REFUSE);
   expect(asked[0]?.rules?.filter?.exceptions.map((e) => [e.rule, e.path])).toEqual([

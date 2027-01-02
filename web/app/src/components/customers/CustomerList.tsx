@@ -13,7 +13,7 @@ import { formatDate } from "../../lib/format.ts";
 import { useSide } from "../../lib/side.tsx";
 import { StepUpCancelled } from "../../lib/stepup.ts";
 import { useBrands } from "../brands/CustomerBrand.tsx";
-import { Invited } from "../people/People.tsx";
+import { Invited } from "../people/LetIn.tsx";
 import { GiveCustomers } from "../resellers/GiveCustomers.tsx";
 import { useStepUp } from "../StepUp.tsx";
 

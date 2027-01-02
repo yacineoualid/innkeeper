@@ -198,7 +198,7 @@ function Attacks({
                     <Badge tone="info">No attack</Badge>
                   ) : (
                     <Button
-                      aria-label={`${a.method} ${a.path} was no attack`}
+                      aria-label={`This was no attack: ${a.method} ${a.path}`}
                       disabled={busy}
                       onClick={() => onHarmless(a)}
                     >

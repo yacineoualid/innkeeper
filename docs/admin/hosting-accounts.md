@@ -120,7 +120,7 @@ Each project has nine sections. Customers have them in [their menu](the-menu.md#
 | **Databases** | [Databases, their users](databases.md), phpMyAdmin and Adminer |
 | **Files** | [Files](ssh-and-files.md#the-file-manager), and under **Other ways in** [the terminal and SSH keys](ssh-and-files.md), and [FTP](ftp.md) |
 | **Backups** | [Backups](backups.md), and what was put back |
-| **Security** | [Advice](advice.md) about the project, and [harmful files](harmful-files.md) |
+| **Security** | [What was looked at](advice.md#in-a-project), [harmful files](harmful-files.md), and what keeps others out of the sites |
 
 What needs attention, such as a site that does not work, shows above them. An upload, an open terminal or a half-filled form goes on while you look at another section of the same project. Changing limits and removing a project stay in the Admin console for now.
 

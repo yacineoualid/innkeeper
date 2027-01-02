@@ -129,43 +129,6 @@ function Explain({
   );
 }
 
-/** What is not right in a project. */
-export function ProjectAdviceCard({
-  projectId,
-  canManage,
-}: {
-  projectId: string;
-  canManage: boolean;
-}) {
-  const transport = useTransport();
-  const { data, error, refetch } = useQuery(
-    AdviceService.method.listProjectAdvice,
-    { projectId },
-    { staleTime: 0 },
-  );
-  const client = () => createClient(AdviceService, transport);
-  return (
-    <Card title="Advice">
-      <AdviceItems
-        name="Advice for the project"
-        advice={data?.advice}
-        error={error}
-        none="Nothing. All that we look at in this project is as it should be."
-        inProject
-        canPutAway={() => canManage}
-        putAway={async (a, reason) => {
-          await client().putProjectAdviceAway({ projectId, adviceId: a.id, reason });
-          await refetch();
-        }}
-        takeBack={async (a) => {
-          await client().takeProjectAdviceBack({ projectId, adviceId: a.id });
-          await refetch();
-        }}
-      />
-    </Card>
-  );
-}
-
 /** The most pressing advice, on the console's first page. */
 export function AdviceCard() {
   const { data, error } = useQuery(AdviceService.method.listAdvice);
@@ -219,7 +182,6 @@ function AdviceItems({
   advice,
   error,
   none,
-  inProject = false,
   explained,
   above,
   canPutAway,
@@ -230,7 +192,6 @@ function AdviceItems({
   advice: Advice[] | undefined;
   error: unknown;
   none: string;
-  inProject?: boolean;
   /** The order that a model put it in, and why. */
   explained?: ExplainedAdvice | undefined;
   above?: ReactNode;
@@ -282,7 +243,7 @@ function AdviceItems({
                 <Grade grade={a.grade} />
                 <span className="font-medium break-words">
                   {a.title}
-                  {!inProject && <About advice={a} />}
+                  <About advice={a} />
                 </span>
               </p>
               <p className="text-fg-muted">{a.why}</p>
@@ -345,7 +306,7 @@ function AdviceItems({
                 <span className="flex min-w-48 flex-1 flex-col">
                   <span className="break-words">
                     {a.title}
-                    {!inProject && <About advice={a} />}
+                    <About advice={a} />
                   </span>
                   <span className="text-xs text-fg-muted">
                     {a.putAway?.by || "Somebody"}, {a.putAway?.at && formatTime(a.putAway.at)}

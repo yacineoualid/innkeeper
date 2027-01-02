@@ -226,7 +226,7 @@ func TestProjects(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if a := list[2]; a.GetTitle() != "The WordPress of news has updates" || !slices.Equal(a.GetDetails(), []string{"WordPress 7.1 → 7.2", "Tulip 1.9 → 1.10"}) || a.GetLink() != "/panel/projects/"+blog.String()+"/sites" || a.GetProjectName() != "blog" {
+	if a := list[2]; a.GetTitle() != "The WordPress of news has updates" || !slices.Equal(a.GetDetails(), []string{"WordPress 7.1 → 7.2", "Tulip 1.9 → 1.10"}) || a.GetLink() != "/panel/projects/"+blog.String()+"/sites/news" || a.GetProjectName() != "blog" {
 		t.Errorf("%v", a)
 	}
 	r.Items[4].Unsafe = true

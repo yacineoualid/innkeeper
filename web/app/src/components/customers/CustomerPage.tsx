@@ -53,6 +53,7 @@ export function CustomerPage({
   const { data, error, isPending, refetch } = useQuery(CustomerService.method.listCustomers, {
     resellerId: side.resellerId,
   });
+  const projects = useQuery(HostingService.method.listAccounts, { resellerId: side.resellerId });
   const back = (
     <Link
       to="/console/customers"
@@ -72,6 +73,7 @@ export function CustomerPage({
       </div>
     );
   }
+  const theirs = projects.data?.accounts.filter((a) => a.customerId === id) ?? [];
   // The host sells to its own customers, and not to those of a reseller. A reseller may do so here, too.
   const hosts = side.staff && customer.resellerId === "";
   const sells = hosts || (side.firmId !== "" && side.can(Permission.SalesRead));
@@ -97,8 +99,13 @@ export function CustomerPage({
       )}
       <People
         place={{ customerId: id }}
-        title="People"
-        intro={`They sign in and see the projects of ${customer.name}, as far as their role goes, and nothing else.`}
+        head={(action) => (
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+            <h2 className="text-lg font-semibold">People</h2>
+            {action}
+          </div>
+        )}
+        projects={theirs}
         nobody="Nobody has accepted an invitation yet."
         canManage={canManagePeople}
         myId={myId}
