@@ -5,8 +5,8 @@ import { Code, ConnectError, createRouterTransport } from "@connectrpc/connect";
 import { WithdrawalService, type WithdrawRequest } from "@innkeeper/api";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { frontWords } from "../lib/frontWords.ts";
 import { withdrawWords } from "../lib/withdrawWords.ts";
-import { shopWords } from "../shop/words.ts";
 import { expectAccessible, renderWithApi } from "./test-utils.tsx";
 import { WithdrawForm } from "./WithdrawForm.tsx";
 import { WithdrawLink } from "./WithdrawLink.tsx";
@@ -36,8 +36,8 @@ describe("WithdrawForm", () => {
     expect(withdrawWords.de.button).toBe("Widerruf bestätigen");
     expect(withdrawWords.en.title).toBe("Withdraw from contract here");
     expect(withdrawWords.en.button).toBe("Confirm withdrawal");
-    expect(shopWords.de.withdraw).toBe(withdrawWords.de.title);
-    expect(shopWords.en.withdraw).toBe(withdrawWords.en.title);
+    expect(frontWords.de.withdraw).toBe(withdrawWords.de.title);
+    expect(frontWords.en.withdraw).toBe(withdrawWords.en.title);
 
     const { asked, transport } = server();
     const { container } = renderWithApi(

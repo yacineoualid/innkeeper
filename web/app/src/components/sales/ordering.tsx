@@ -18,8 +18,9 @@ import { Link } from "@tanstack/react-router";
 import { type FormEvent, type RefObject, useRef, useState } from "react";
 import { newKey } from "../../lib/billing.ts";
 import { errorMessage } from "../../lib/errors.ts";
+import { at } from "../../lib/frontWords.ts";
 import { wayName } from "../../lib/ways.ts";
-import { at, OrderButton, type Tick, Ticks, useQuote } from "../../shop/parts.tsx";
+import { OrderButton, type Tick, Ticks, useQuote } from "../../shop/parts.tsx";
 import { type Language, shopWords } from "../../shop/words.ts";
 
 /** How long somebody has to stop typing before the price is asked for. */

@@ -20,10 +20,13 @@ import { type Language, perPeriod } from "./words.ts";
 export function DomainsPage({
   client,
   front,
+  wanted = "",
   language,
 }: {
   client: ShopClient;
   front: ReadShopfrontResponse;
+  /** The name that they entered on the page before. */
+  wanted?: string;
   language: Language;
 }) {
   const w = domainWords[language];
@@ -47,12 +50,16 @@ export function DomainsPage({
     <div className="flex max-w-3xl flex-col gap-10">
       <div className="flex flex-col gap-6">
         <div className="flex flex-col gap-1">
-          <h1 className="text-3xl font-semibold tracking-tight">{w.own}</h1>
-          <p className="text-fg-muted">{w.ownText}</p>
+          <h1 className="text-3xl leading-tight font-semibold tracking-tight sm:text-4xl">
+            {w.own}
+          </h1>
+          <p className="text-fg-muted sm:text-lg">{w.ownText}</p>
         </div>
         <Finder
           find={async (text, page) => (await client.findNames({ text, page, language })).found}
           onChoose={setChosen}
+          begins={wanted}
+          atOnce={wanted !== ""}
           language={language}
         />
         {front.nameIdeas && (
@@ -65,7 +72,7 @@ export function DomainsPage({
         {chosen && (
           <section
             aria-label={chosen.name}
-            className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-6"
+            className="flex flex-col gap-4 rounded-2xl border border-line bg-surface p-6"
           >
             <h2 ref={next} tabIndex={-1} className="text-lg font-semibold break-words outline-none">
               {w.withWhich(chosen.name)}

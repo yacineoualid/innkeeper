@@ -66,7 +66,16 @@ const said: Record<StepState, string> = {
 };
 
 /** The steps by which something is made, one below the other. A step is done once whoever does it says so. */
-export function Steps({ label, steps }: { label: string; steps: Step[] }) {
+export function Steps({
+  label,
+  steps,
+  says = said,
+}: {
+  label: string;
+  steps: Step[];
+  /** What is read out in front of each, in another language than English. */
+  says?: Record<StepState, string>;
+}) {
   return (
     <ol aria-label={label} className="divide-y divide-line border-y border-line">
       {steps.map((s) => {
@@ -89,7 +98,7 @@ export function Steps({ label, steps }: { label: string; steps: Step[] }) {
               {s.state === "waits" && <span className="text-sm font-bold">!</span>}
             </span>
             <span className={cx("shrink-0", near ? "font-semibold" : "font-medium")}>
-              <span className="sr-only">{said[s.state]}</span>
+              <span className="sr-only">{says[s.state]}</span>
               {s.name}
             </span>
             {s.note && (

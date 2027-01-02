@@ -33,6 +33,7 @@ import (
 	catalogfiles "github.com/yacineoualid/innkeeper/catalog"
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	customerv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/customer/v1"
+	salesv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1"
 	setupv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/setup/v1"
 	"github.com/yacineoualid/innkeeper/internal/access"
 	"github.com/yacineoualid/innkeeper/internal/advice"
@@ -619,6 +620,9 @@ func newServices(ctx context.Context, o options, st *store.Store, book *brands.B
 	}, log)
 	var shopSvc *shop.Service
 	billingSvc = billing.New(st, billing.Config{
+		Foot: func(ctx context.Context, q *db.Queries, language string) (*salesv1.Foot, error) {
+			return shopSvc.Foot(ctx, q, language)
+		},
 		Ordered:     func(ctx context.Context, payment pay.Payment) (bool, error) { return shopSvc.Ordered(ctx, payment) },
 		OrderWarned: func(ctx context.Context, payment pay.Payment) (bool, error) { return shopSvc.Warned(ctx, payment) },
 		RefundFailed: func(ctx context.Context, ref uuid.UUID, problem string) error {
@@ -646,7 +650,7 @@ func newServices(ctx context.Context, o options, st *store.Store, book *brands.B
 	shopSvc = shop.New(st, shop.Config{
 		Ideas:     ideas{func() *ai.Service { return aiSvc }},
 		PublicURL: o.publicURL, Emails: noticeSvc.Emails, HasPlace: backups.HasPlace, Sales: salesSvc, Billing: billingSvc, Customers: customerSvc, Publish: runner.Publish, Send: noticeSvc.Deliver,
-		Hosting: hostingSvc, Domains: domainSvc, Brands: book, StatusURL: statusURL,
+		Hosting: hostingSvc, Domains: domainSvc, Brands: book, StatusURL: statusURL, Reports: reports.Offered,
 	}, log)
 	reportSvc := reports.New(st, reports.Config{
 		Hosting: hostingSvc, PublicURL: o.publicURL, Emails: noticeSvc.Emails, Send: noticeSvc.Deliver, Publish: runner.Publish,

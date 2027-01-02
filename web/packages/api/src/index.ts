@@ -77,6 +77,7 @@ export * from "./gen/innkeeper/program/v1/program_pb.ts";
 export * from "./gen/innkeeper/quota/v1/quota_pb.ts";
 export * from "./gen/innkeeper/report/v1/report_pb.ts";
 export * from "./gen/innkeeper/sales/v1/buyers_pb.ts";
+export * from "./gen/innkeeper/sales/v1/foot_pb.ts";
 export * from "./gen/innkeeper/sales/v1/money_pb.ts";
 export * from "./gen/innkeeper/sales/v1/products_pb.ts";
 export * from "./gen/innkeeper/sales/v1/seller_pb.ts";

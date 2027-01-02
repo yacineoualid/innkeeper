@@ -16,9 +16,10 @@ import {
   ReadShopfrontResponseSchema,
   ShopService,
 } from "@innkeeper/api";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { expectAccessible } from "../components/test-utils.tsx";
+import { FrontPage } from "./FrontPage.tsx";
 import type { HelpClient } from "./HelpPages.tsx";
 import type { NewsClient } from "./NewsPage.tsx";
 import { OrderPage } from "./OrderPage.tsx";
@@ -58,6 +59,7 @@ const shop = (more: MessageInitShape<typeof ReadShopfrontResponseSchema> = {}) =
     country: "DE",
     language: "en",
     domains: true,
+    foot: { host: "Ada Hosting", shop: true, domains: true },
     goods,
     ...more,
   } as MessageInitShape<typeof ReadShopfrontResponseSchema>);
@@ -173,14 +175,40 @@ describe("the page about domains", () => {
 
   it("is linked from the list, where domains are sold", async () => {
     const view = app(server(), "/store");
-    expect(await screen.findByRole("link", { name: "Find a name" })).toHaveAttribute(
+    expect(await screen.findByRole("link", { name: "Domains" })).toHaveAttribute(
       "href",
       "/store/domains?language=en",
     );
     view.unmount();
-    app(server(shop({ domains: false })), "/store");
-    await screen.findByRole("heading", { name: "What we offer" });
-    expect(screen.queryByRole("link", { name: "Find a name" })).toBeNull();
+    app(server(shop({ domains: false, foot: {} })), "/store");
+    await screen.findByRole("heading", { name: "A place for your website" });
+    expect(screen.queryByRole("link", { name: "Domains" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Is your name still free?" })).toBeNull();
+  });
+
+  it("is where a name leads that they look for on the first page", async () => {
+    const left: string[] = [];
+    const { container } = render(
+      <FrontPage
+        front={shop({ domainFrom: { units: 890n, currency: "EUR", decimals: 2 } })}
+        language="en"
+        leave={(url) => left.push(url)}
+      />,
+    );
+    expect(screen.getByText(/^A domain of your own, from €8.90 a year/)).toBeVisible();
+    type("The name that you want", "my bakery");
+    fireEvent.click(screen.getByRole("button", { name: "Look" }));
+    // The name is behind a #, which no browser sends.
+    expect(left).toEqual(["/store/domains?language=en#name=my%20bakery"]);
+    await expectAccessible(container);
+    cleanup();
+    // There, it is looked for at once.
+    const s = server();
+    history.replaceState(null, "", "/store/domains#name=tulips");
+    app(s, "/store/domains");
+    expect(await screen.findByRole("button", { name: "Choose: tulips.de" })).toBeVisible();
+    expect(s.calls.found).toHaveLength(1);
+    expect(screen.getByLabelText("The name that you want")).toHaveValue("tulips");
   });
 
   it("finds a name, and leads to an order without telling any log which", async () => {

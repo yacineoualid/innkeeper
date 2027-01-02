@@ -128,7 +128,7 @@ describe("PayPage", () => {
     const { client, calls } = server();
     const { container } = show(client);
     expect(await screen.findByRole("heading", { name: "Pay bill INV-4" })).toBeInTheDocument();
-    expect(screen.getByText("€11.90 to Ada Hosting")).toBeInTheDocument();
+    expect(screen.getByText("€11.90").closest("p")).toHaveTextContent("€11.90 to Ada Hosting");
     const button = await screen.findByRole("button", { name: "Pay €11.90" });
     expect(document.title).toBe("Pay bill INV-4 – Ada Hosting");
     await expectAccessible(container);

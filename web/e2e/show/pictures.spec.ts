@@ -41,6 +41,10 @@ const pages: [name: string, address: string, as: Visitor][] = [
   ["host-servers", "/console/servers", "jonas"],
   ["host-server", "/console/servers/fra-1", "jonas"],
   ["host-settings", "/console/settings", "jonas"],
+  ["stranger-shop", "/store", "mara"],
+  ["stranger-order", "/store/order/medium", "mara"],
+  ["stranger-ordered", "/store/done/making", "mara"],
+  ["stranger-bill", "/pay/k7Qm", "mara"],
 ];
 
 const kinds = {

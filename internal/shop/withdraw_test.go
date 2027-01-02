@@ -601,7 +601,7 @@ func TestWithdrawalPage(t *testing.T) {
 		h.set(open, false)
 		front, err := h.s.ReadShopfront(h.stranger(), &shopv1.ReadShopfrontRequest{})
 		h.ok("open the shop", err)
-		if front.GetOpen() != open || !front.GetWithdraw() || front.GetStatusUrl() != "https://status.example.com/" {
+		if front.GetOpen() != open || !front.GetFoot().GetWithdraw() || front.GetFoot().GetStatusUrl() != "https://status.example.com/" {
 			t.Errorf("the shop says %v", front)
 		}
 	}
@@ -613,8 +613,8 @@ func TestWithdrawalPage(t *testing.T) {
 		}
 		front, err := h.s.ReadShopfront(h.stranger(), &shopv1.ReadShopfrontRequest{})
 		h.ok("open the shop", err)
-		if want == "" || front.GetHelpEmail() != want {
-			t.Errorf("questions go to %q, want %q", front.GetHelpEmail(), want)
+		if want == "" || front.GetFoot().GetHelpEmail() != want {
+			t.Errorf("questions go to %q, want %q", front.GetFoot().GetHelpEmail(), want)
 		}
 	}
 	h.exec(`UPDATE sellers SET country = 'US'`)

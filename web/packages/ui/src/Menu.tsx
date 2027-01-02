@@ -38,32 +38,45 @@ export function Menu({
   );
 }
 
-/** An action in a menu. A danger item is for destructive actions. */
+/** An action in a menu, or a way to another page. A danger item is for destructive actions. */
 export function MenuItem({
   icon,
   danger,
   disabled,
+  href,
+  lang,
   onSelect,
   children,
 }: {
+  /** Leads there, as a link does. */
+  href?: string;
+  /** The language of the words, if it is not that of the page. */
+  lang?: string;
   icon?: ReactNode;
   danger?: boolean;
   disabled?: boolean;
   onSelect?: () => void;
   children: ReactNode;
 }) {
-  return (
-    <RadixMenu.Item
-      disabled={disabled}
-      onSelect={onSelect}
-      className={cx(item, danger && "text-danger-fg")}
-    >
+  const inside = (
+    <>
       {icon && (
         <span aria-hidden className="text-fg-muted">
           {icon}
         </span>
       )}
       {children}
+    </>
+  );
+  return (
+    <RadixMenu.Item
+      asChild={href !== undefined}
+      disabled={disabled}
+      onSelect={onSelect}
+      lang={lang}
+      className={cx(item, danger && "text-danger-fg")}
+    >
+      {href === undefined ? inside : <a href={href}>{inside}</a>}
     </RadixMenu.Item>
   );
 }

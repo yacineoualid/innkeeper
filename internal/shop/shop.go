@@ -53,6 +53,8 @@ type Config struct {
 	Ideas Ideas
 	// Brands knows at which address a customer is, and so who sells to them; nil if there is but one.
 	Brands *brands.Book
+	// Reports says whether anybody can report something at the address; nil for no.
+	Reports func(ctx context.Context, q *db.Queries) (bool, error)
 	// StatusURL is where the status page is, or empty if there is none; nil says that, too.
 	StatusURL func(ctx context.Context, q *db.Queries) (string, error)
 }

@@ -19,6 +19,7 @@ import (
 	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"google.golang.org/protobuf/proto"
 
 	billingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/billing/v1"
 	brandv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/brand/v1"
@@ -370,17 +371,20 @@ func TestShopfront(t *testing.T) {
 	if month.GetEach().GetUnits() != 650 || month.GetFee().GetUnits() != 900 || month.GetByTheMonth() != nil || year.GetEach().GetUnits() != 6500 || year.GetByTheMonth().GetUnits() != 542 || year.GetFee() != nil {
 		t.Errorf("it costs %v, and %v", month, year)
 	}
+	if !month.GetTaxed() || !f.GetFoot().GetShop() || f.GetFoot().GetHost() != "Ada Hosting" || !f.GetFoot().GetCancel() {
+		t.Errorf("it does not say that tax is in it, or the foot is wrong: %v, %v", month, f.GetFoot())
+	}
 	if big := f.GetGoods()[1]; big.GetName() != "Big hosting" || big.GetOffers()[0].GetEach().GetUnits() != 2261 {
 		t.Errorf("one whose price is without tax is %v", big)
 	}
 	var names []string
-	for _, x := range f.GetTexts() {
+	for _, x := range f.GetFoot().GetTexts() {
 		names = append(names, x.GetName())
 	}
 	if got := strings.Join(names, ", "); got != "Privacy notice, Provider, AGB, Widerrufsbelehrung" {
 		t.Errorf("the texts are %s", got)
 	}
-	text, err := h.s.ReadShopText(h.stranger(), &shopv1.ReadShopTextRequest{VersionId: f.GetTexts()[2].GetVersionId(), Language: "de"})
+	text, err := h.s.ReadShopText(h.stranger(), &shopv1.ReadShopTextRequest{VersionId: f.GetFoot().GetTexts()[2].GetVersionId(), Language: "de"})
 	h.ok("read the terms", err)
 	if text.GetBody() != "Seien Sie nett." || text.GetLanguage() != "de" || text.GetNumber() != 1 {
 		t.Errorf("the terms say %v", text)
@@ -389,22 +393,31 @@ func TestShopfront(t *testing.T) {
 	h.code("a text that is not there", err, connect.CodeNotFound, "diesen Text gibt es nicht")
 
 	// Help pages and news are there whether the shop is open or not.
-	if f := read(h.stranger(), "de"); f.GetHelpPages() || f.GetNews() {
+	if f := read(h.stranger(), "de").GetFoot(); f.GetHelpPages() || f.GetNews() {
 		t.Errorf("there are none yet, and it says %v and %v", f.GetHelpPages(), f.GetNews())
 	}
 	h.exec(`INSERT INTO help_pages (slug, language, subject, title, body, customers_only, published_at, changed_at) VALUES ('a', 'en', 'sites', 't', 'b', false, now(), now())`)
 	h.exec(`INSERT INTO news (readers, shown_from, created_at, changed_at) VALUES ('everybody', $1, now(), now())`, h.now)
-	if f := read(h.stranger(), "de"); !f.GetHelpPages() || !f.GetNews() {
+	if f := read(h.stranger(), "de").GetFoot(); !f.GetHelpPages() || !f.GetNews() {
 		t.Errorf("there are some, and it says %v and %v", f.GetHelpPages(), f.GetNews())
 	}
 
 	// Closed: nobody but the staff who may sell sees anything.
 	h.set(false, false)
-	if f := read(h.stranger(), ""); !f.GetHelpPages() || !f.GetNews() {
-		t.Errorf("in a closed shop it says %v and %v", f.GetHelpPages(), f.GetNews())
-	}
-	if f := read(h.stranger(), ""); f.GetOpen() || len(f.GetGoods())+len(f.GetTexts()) > 0 || f.GetHost() != "Ada Hosting" {
+	if f := read(h.stranger(), ""); f.GetOpen() || len(f.GetGoods()) > 0 || f.GetNightlyCopies() || f.GetHost() != "Ada Hosting" {
 		t.Errorf("a closed shop shows %v", f)
+	}
+	// The host's texts hold as before, and are for everybody: the page to sign in leads to them, too.
+	foot := read(h.stranger(), "de").GetFoot()
+	if !foot.GetHelpPages() || !foot.GetNews() || foot.GetShop() || foot.GetDomains() || len(foot.GetTexts()) != 4 {
+		t.Errorf("a closed shop has at its foot %v", foot)
+	}
+	_, err = h.s.ReadShopText(h.stranger(), &shopv1.ReadShopTextRequest{VersionId: foot.GetTexts()[0].GetVersionId(), Language: "de"})
+	h.ok("read a text while the shop is closed", err)
+	alone, err := h.s.ReadFoot(h.stranger(), &shopv1.ReadFootRequest{Language: "de"})
+	h.ok("read the foot alone", err)
+	if !proto.Equal(alone.GetFoot(), foot) {
+		t.Errorf("alone, it is %v, and not %v", alone.GetFoot(), foot)
 	}
 	support := auth.WithPrincipal(t.Context(), &auth.Principal{UserID: uuid.New(), Role: auth.RoleSupport})
 	if f := read(support, ""); f.GetOpen() {

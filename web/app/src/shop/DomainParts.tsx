@@ -5,7 +5,7 @@
 
 import { DomainFree, DomainQuestion, type FoundDomain, type FoundDomains } from "@innkeeper/api";
 import { Badge, Button, Checkbox, Field, Notice, SelectField } from "@innkeeper/ui";
-import { useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { countriesIn } from "../lib/countries.ts";
 import { errorMessage } from "../lib/errors.ts";
 import { moneyText } from "../lib/money.ts";
@@ -22,6 +22,7 @@ export function Finder({
   onMove,
   quiet = false,
   begins = "",
+  atOnce = false,
   error: missing,
   language,
 }: {
@@ -33,6 +34,8 @@ export function Finder({
   quiet?: boolean;
   /** What stands in the field at first. */
   begins?: string;
+  /** Looks for it without a click: they have clicked on another page. */
+  atOnce?: boolean;
   /** Said at the field, if nothing was chosen that has to be. */
   error?: string;
   language: Language;
@@ -65,6 +68,13 @@ export function Finder({
   function begin() {
     if (text.trim() && !busy) void look({ text: text.trim(), page: 0 });
   }
+
+  const began = useRef(false);
+  useEffect(() => {
+    if (began.current || !atOnce) return;
+    began.current = true;
+    begin();
+  });
 
   const free = found?.domains.filter((d) => d.free === DomainFree.YES).length ?? 0;
   return (
@@ -292,7 +302,8 @@ export function BuyerHolder({
 }: HolderProps & { other: boolean; onOther: (other: boolean) => void }) {
   const w = domainWords[p.language];
   return (
-    <Part title={w.holder}>
+    <section aria-label={w.holder} className="flex flex-col gap-4 border-t border-line pt-5">
+      <h3 className="font-semibold">{w.holder}</h3>
       <p className="text-sm text-fg-muted">{other ? w.holderText : w.holderYou}</p>
       <Checkbox
         label={w.somebodyElse}
@@ -300,7 +311,7 @@ export function BuyerHolder({
         onChange={(e) => onOther(e.target.checked)}
       />
       <HolderFields {...p} short={!other} />
-    </Part>
+    </section>
   );
 }
 

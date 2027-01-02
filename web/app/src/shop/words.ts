@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { type Limit, LimitKind, OrderState, Period, type Reselling } from "@innkeeper/api";
+import type { FrontLanguage } from "../lib/frontWords.ts";
 import { describeLimit } from "../lib/plans.ts";
 
-export type Language = "en" | "de";
+export type Language = FrontLanguage;
 
 /**
  * What the shop says. The words that the law wants next to the button of an order come from the
@@ -18,19 +19,22 @@ export interface ShopWords {
   staffOnly: string;
   nothing: string;
   mailAtFirst: string;
-  order: string;
+  /** The first page, where there is a site to order. */
+  place: string;
+  placeText: string;
+  often: string;
+  /** How often something is paid, as a choice. */
+  oftens: Partial<Record<Period, string>>;
+  taxIn: string;
+  free: string;
+  freeText: (from?: string) => string;
+  freeField: string;
+  look: string;
+  withEach: string;
+  each: Record<"bring" | "safe" | "wordPress" | "copies", { title: string; text: string }>;
   loading: string;
   once: (fee: string) => string;
   byMonth: (sum: string) => string;
-  signIn: string;
-  status: string;
-  cancel: string;
-  withdraw: string;
-  /** Leads to where anybody reports something that is hosted here. */
-  report: string;
-  runsOn: string;
-  /** In front of an email address. */
-  questions: string;
   back: string;
   wrong: string;
   tryAgain: string;
@@ -38,6 +42,8 @@ export interface ShopWords {
   gone: string;
 
   orderTitle: (what: string) => string;
+  /** The first part of an order with a site. */
+  site: string;
   period: string;
   begins: string;
   wordPress: string;
@@ -110,9 +116,11 @@ export interface ShopWords {
   again: string;
 
   making: string;
+  /** The page says it with a thank-you. */
+  thanksMaking: string;
   steps: Record<Step, string>;
-  stepDone: string;
-  stepNow: string;
+  /** What is read out in front of a step. */
+  stepSays: Record<"done" | "now" | "waits" | "later", string>;
   closeIt: string;
   late: string;
   ready: string;
@@ -140,7 +148,19 @@ export interface ShopWords {
     another: string;
   };
   /** The account of whoever ordered. */
-  access: Record<"title" | "text" | "reseller" | "passkey" | "open" | "later" | "enter", string>;
+  access: Record<
+    | "title"
+    | "meanwhile"
+    | "text"
+    | "reseller"
+    | "passkey"
+    | "open"
+    | "later"
+    | "enter"
+    | "next"
+    | "nextText",
+    string
+  >;
 }
 
 /** What is made for somebody, step by step. */
@@ -160,17 +180,38 @@ export const shopWords: Record<Language, ShopWords> = {
     nothing: "There is nothing on sale now.",
     mailAtFirst:
       "For the first 30 days, all mailboxes and programs of a new customer’s project together can write to 100 recipients an hour.",
-    order: "Order",
+    place: "A place for your website",
+    placeText: "You order on one page, and see all the time what it costs.",
+    often: "How often you pay",
+    oftens: {
+      [Period.MONTH]: "By the month",
+      [Period.QUARTER]: "By the quarter",
+      [Period.HALF_YEAR]: "By the half-year",
+      [Period.YEAR]: "By the year",
+      [Period.TWO_YEARS]: "For two years",
+      [Period.THREE_YEARS]: "For three years",
+    },
+    taxIn: "Tax is in it",
+    free: "Is your name still free?",
+    freeText: (from) =>
+      from
+        ? `A domain of your own, from ${from} a year. Or bring the one that you have.`
+        : "A domain of your own. Or bring the one that you have.",
+    freeField: "The name that you want",
+    look: "Look",
+    withEach: "With each website",
+    each: {
+      bring: {
+        title: "Your old site comes along",
+        text: "With its databases and mailboxes",
+      },
+      safe: { title: "Always encrypted", text: "Each name gets its certificate" },
+      wordPress: { title: "WordPress, if you like", text: "Installed, and ready to write in" },
+      copies: { title: "A copy each night", text: "You can go back by yourself" },
+    },
     loading: "Loading…",
     once: (fee) => `and ${fee} once at the beginning`,
     byMonth: (sum) => `that is ${sum} a month`,
-    signIn: "Sign in",
-    status: "Status",
-    cancel: "Cancel a contract",
-    withdraw: "Withdraw from contract here",
-    questions: "Questions?",
-    report: "Report something",
-    runsOn: "Runs on",
     back: "All that we offer",
     wrong: "Something went wrong",
     tryAgain: "Try again",
@@ -178,6 +219,7 @@ export const shopWords: Record<Language, ShopWords> = {
     gone: "This is not on sale any more. Look at what we offer now.",
 
     orderTitle: (what) => `Order ${what}`,
+    site: "Your site",
     period: "How often you pay",
     begins: "How your site begins",
     wordPress: "With WordPress",
@@ -301,6 +343,7 @@ export const shopWords: Record<Language, ShopWords> = {
     again: "Back to the shop",
 
     making: "Your site is being made",
+    thanksMaking: "Thank you. It is being made",
     steps: {
       paid: "Your order is accepted",
       project: "Your place on the server",
@@ -308,8 +351,7 @@ export const shopWords: Record<Language, ShopWords> = {
       wordPress: "WordPress",
       answer: "The certificate, and a first visit",
     },
-    stepDone: "done",
-    stepNow: "being done now",
+    stepSays: { done: "Done: ", now: "Now: ", waits: "Waits for you: ", later: "To come: " },
     closeIt:
       "This takes about a minute. You can close this page: we write to you when it is there.",
     late: "This takes longer than usual. We know about it and look into it. Your order is safe, and we write to you when your site is there.",
@@ -350,6 +392,9 @@ export const shopWords: Record<Language, ShopWords> = {
     },
     access: {
       title: "Your panel",
+      meanwhile: "Meanwhile: your panel",
+      next: "What comes next",
+      nextText: "Write your first page, and make a mailbox. Both are in your panel.",
       text: "There you find your site, your bills, and how to end what you have.",
       reseller:
         "You are a reseller now. In your panel, you add the first of your own customers under Customers.",
@@ -371,17 +416,38 @@ export const shopWords: Record<Language, ShopWords> = {
     nothing: "Gerade gibt es hier nichts zu kaufen.",
     mailAtFirst:
       "In den ersten 30 Tagen können alle Postfächer und Programme im Projekt eines neuen Kunden zusammen an 100 Empfänger pro Stunde schreiben.",
-    order: "Bestellen",
+    place: "Ein Platz für Ihre Website",
+    placeText: "Sie bestellen auf einer Seite und sehen dabei immer, was es kostet.",
+    often: "Wie oft Sie bezahlen",
+    oftens: {
+      [Period.MONTH]: "Pro Monat",
+      [Period.QUARTER]: "Pro Quartal",
+      [Period.HALF_YEAR]: "Pro Halbjahr",
+      [Period.YEAR]: "Pro Jahr",
+      [Period.TWO_YEARS]: "Für zwei Jahre",
+      [Period.THREE_YEARS]: "Für drei Jahre",
+    },
+    taxIn: "inklusive MwSt.",
+    free: "Ist Ihr Name noch frei?",
+    freeText: (from) =>
+      from
+        ? `Eine eigene Domain, ab ${from} im Jahr. Oder bringen Sie Ihre mit.`
+        : "Eine eigene Domain. Oder bringen Sie Ihre mit.",
+    freeField: "Der Name, den Sie möchten",
+    look: "Suchen",
+    withEach: "Bei jeder Website dabei",
+    each: {
+      bring: {
+        title: "Ihre bisherige Website zieht mit um",
+        text: "Samt Datenbanken und Postfächern",
+      },
+      safe: { title: "Immer verschlüsselt", text: "Jeder Name bekommt sein Zertifikat" },
+      wordPress: { title: "WordPress, wenn Sie möchten", text: "Eingerichtet, Sie schreiben los" },
+      copies: { title: "Jede Nacht eine Kopie", text: "Sie können selbst zurück" },
+    },
     loading: "Wird geladen…",
     once: (fee) => `und ${fee} einmalig zu Beginn`,
     byMonth: (sum) => `das sind ${sum} im Monat`,
-    signIn: "Anmelden",
-    status: "Status",
-    cancel: "Verträge hier kündigen",
-    withdraw: "Vertrag widerrufen",
-    questions: "Fragen?",
-    report: "Etwas melden",
-    runsOn: "Läuft mit",
     back: "Zum ganzen Angebot",
     wrong: "Etwas ist schiefgegangen",
     tryAgain: "Noch einmal versuchen",
@@ -389,6 +455,7 @@ export const shopWords: Record<Language, ShopWords> = {
     gone: "Das wird nicht mehr verkauft. Sehen Sie sich an, was es jetzt gibt.",
 
     orderTitle: (what) => `${what} bestellen`,
+    site: "Ihre Website",
     period: "Wie oft Sie bezahlen",
     begins: "Womit Ihre Website beginnt",
     wordPress: "Mit WordPress",
@@ -520,6 +587,7 @@ export const shopWords: Record<Language, ShopWords> = {
     again: "Zurück zum Shop",
 
     making: "Ihre Website wird eingerichtet",
+    thanksMaking: "Vielen Dank. Es wird eingerichtet",
     steps: {
       paid: "Ihre Bestellung ist angenommen",
       project: "Ihr Platz auf dem Server",
@@ -527,8 +595,12 @@ export const shopWords: Record<Language, ShopWords> = {
       wordPress: "WordPress",
       answer: "Das Zertifikat und ein erster Besuch",
     },
-    stepDone: "fertig",
-    stepNow: "läuft gerade",
+    stepSays: {
+      done: "Erledigt: ",
+      now: "Jetzt: ",
+      waits: "Wartet auf Sie: ",
+      later: "Kommt noch: ",
+    },
     closeIt:
       "Das dauert ungefähr eine Minute. Sie können diese Seite schließen: Wir schreiben Ihnen, wenn sie da ist.",
     late: "Das dauert länger als sonst. Wir wissen davon und kümmern uns darum. Ihre Bestellung ist sicher, und wir schreiben Ihnen, wenn Ihre Website da ist.",
@@ -570,6 +642,10 @@ export const shopWords: Record<Language, ShopWords> = {
     },
     access: {
       title: "Ihr Kundenbereich",
+      meanwhile: "In der Zwischenzeit: Ihr Kundenbereich",
+      next: "Wie es weitergeht",
+      nextText:
+        "Schreiben Sie Ihre erste Seite, und richten Sie ein Postfach ein. Beides geht im Kundenbereich.",
       text: "Dort finden Sie Ihre Website, Ihre Rechnungen und die Kündigung.",
       reseller:
         "Sie sind jetzt Reseller. In Ihrem Kundenbereich legen Sie unter Customers den ersten eigenen Kunden an.",

@@ -81,6 +81,7 @@ import { changeSetting, chooseMore, openSetting, saveSetting, setting } from "..
 import { settings } from "../lib/settings.ts";
 import {
   closeShop,
+  isAccepted,
   numberOf,
   openShop,
   order,
@@ -5598,7 +5599,7 @@ test("registers a domain with the hosting, hands over an old one, and takes one 
     { ...nils, product: "Small hosting", begins: "With WordPress", card: payments.card },
     expectAccessible,
   );
-  await expect(buys.getByRole("heading", { name: "Thank you for your order" })).toBeVisible();
+  await isAccepted(buys);
   const number = await numberOf(buys);
   systemCheck("names-there", account, uid, nils.domain, "120");
   await expect(buys.getByRole("heading", { name: `${nils.domain} is yours` })).toBeVisible({

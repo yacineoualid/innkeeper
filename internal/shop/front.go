@@ -145,25 +145,11 @@ func (s *Service) ReadShopfront(ctx context.Context, req *shopv1.ReadShopfrontRe
 	q := s.store.Queries()
 	at, err := s.at(ctx, q)
 	if errors.Is(err, errShut) {
-		none, withdraw := brands.Here(ctx).OfReseller && !brands.Here(ctx).Sells, false
-		if !none {
-			if withdraw, err = s.cfg.Billing.Withdraws(ctx, q); err != nil {
-				return nil, s.fail(ctx, "see whether people withdraw here", err)
-			}
-		}
-		pages, err := q.AreThereHelpPages(ctx, brands.Here(ctx).ID)
+		foot, err := s.foot(ctx, q, at, req.GetLanguage(), false)
 		if err != nil {
-			return nil, s.fail(ctx, "see whether there are help pages", err)
+			return nil, s.fail(ctx, "read what is at the foot", err)
 		}
-		news, err := q.IsThereNews(ctx, db.IsThereNewsParams{BrandID: brands.Here(ctx).ID, Now: s.cfg.Now()})
-		if err != nil {
-			return nil, s.fail(ctx, "see whether there is news", err)
-		}
-		status, err := s.statusURL(ctx, q)
-		if err != nil {
-			return nil, s.fail(ctx, "see where the status page is", err)
-		}
-		return &shopv1.ReadShopfrontResponse{Host: at.host(), Language: req.GetLanguage(), None: none, Withdraw: withdraw, HelpPages: pages, News: news, StatusUrl: status}, nil
+		return &shopv1.ReadShopfrontResponse{Host: foot.GetHost(), Language: foot.GetLanguage(), None: noShop(ctx), Foot: foot}, nil
 	}
 	if err != nil {
 		return nil, s.fail(ctx, "open the shop", err)
@@ -175,13 +161,6 @@ func (s *Service) ReadShopfront(ctx context.Context, req *shopv1.ReadShopfrontRe
 	return out, nil
 }
 
-func (s *Service) statusURL(ctx context.Context, q *db.Queries) (string, error) {
-	if s.cfg.StatusURL == nil {
-		return "", nil
-	}
-	return s.cfg.StatusURL(ctx, q)
-}
-
 // front is what is on sale. The prices are those for a buyer, or for a consumer at home.
 func (s *Service) front(ctx context.Context, q *db.Queries, at place, wanted string, buyer *db.Buyer) (*shopv1.ReadShopfrontResponse, error) {
 	language, err := reads(ctx, q, at.seller.ID, wanted)
@@ -190,35 +169,23 @@ func (s *Service) front(ctx context.Context, q *db.Queries, at place, wanted str
 	}
 	out := &shopv1.ReadShopfrontResponse{Host: at.host(), Open: at.set.Open || at.staff, StaffOnly: !at.set.Open, Country: at.seller.Country, Language: language}
 	now := s.cfg.Now()
-	if out.Texts, _, err = s.texts(ctx, q, at.seller.ID, language); err != nil {
+	if out.Foot, err = s.foot(ctx, q, at, language, true); err != nil {
 		return nil, err
 	}
-	if out.Withdraw, err = s.cfg.Billing.Withdraws(ctx, q); err != nil {
-		return nil, err
+	if out.Domains = out.GetFoot().GetDomains(); out.GetDomains() {
+		if out.DomainFrom, err = s.domainFrom(ctx, q, at, buyer); err != nil {
+			return nil, err
+		}
 	}
-	if out.Domains, err = s.sellsDomains(ctx, q, at); err != nil {
-		return nil, err
+	if s.cfg.HasPlace != nil {
+		if out.NightlyCopies, err = s.cfg.HasPlace(ctx, q); err != nil {
+			return nil, err
+		}
 	}
 	if out.Domains && s.cfg.Ideas != nil {
 		if out.NameIdeas, err = s.cfg.Ideas.FindsNames(ctx, q); err != nil {
 			return nil, err
 		}
-	}
-	if out.HelpPages, err = q.AreThereHelpPages(ctx, brands.Here(ctx).ID); err != nil {
-		return nil, err
-	}
-	if out.News, err = q.IsThereNews(ctx, db.IsThereNewsParams{BrandID: brands.Here(ctx).ID, Now: s.cfg.Now()}); err != nil {
-		return nil, err
-	}
-	if out.StatusUrl, err = s.statusURL(ctx, q); err != nil {
-		return nil, err
-	}
-	out.HelpEmail, err = q.AnswersGoTo(ctx, db.AnswersGoToParams{BrandID: brands.Here(ctx).ID, Topic: "other"})
-	if store.IsNotFound(err) {
-		out.HelpEmail, err = at.seller.Email, nil
-	}
-	if err != nil {
-		return nil, err
 	}
 	rows, err := q.ListProducts(ctx, db.ListProductsParams{SellerID: at.seller.ID, ID: uuid.Nil})
 	if err != nil {
@@ -327,15 +294,16 @@ func byTheMonth(o *shopv1.Offer) int64 {
 }
 
 func offerOf(deal sales.Deal, p db.Product, price db.ProductPrice) (*shopv1.Offer, error) {
+	out := &shopv1.Offer{PriceId: price.ID.String(), Period: sales.PeriodOf(price.Period)}
 	gross := func(units int64) (*salesv1.Money, error) {
 		a, err := money.New(units, price.Currency)
 		if err != nil {
 			return nil, err
 		}
 		t, err := deal.Tax(p.ByHand).Price(a, price.TaxIncluded)
+		out.Taxed = out.GetTaxed() || t.Tax.Units() > 0
 		return form.Message(t.Gross.Units(), price.Currency), err
 	}
-	out := &shopv1.Offer{PriceId: price.ID.String(), Period: sales.PeriodOf(price.Period)}
 	var err error
 	if out.Each, err = gross(price.Amount); err != nil {
 		return nil, err
@@ -357,7 +325,7 @@ func perMonth(m *salesv1.Money, months int) *salesv1.Money {
 	return form.Message((m.GetUnits()+n/2)/n, m.GetCurrency())
 }
 
-// texts are a seller's texts that hold, for the foot of the pages, and what is known of each.
+// texts are a seller's texts that hold, and what is known of each.
 func (s *Service) texts(ctx context.Context, q *db.Queries, seller uuid.UUID, language string) ([]*shopv1.ShopText, []sales.Text, error) {
 	all, err := sales.Texts(ctx, q, seller, language, s.cfg.Now())
 	var out []*shopv1.ShopText
@@ -371,6 +339,9 @@ func (s *Service) texts(ctx context.Context, q *db.Queries, seller uuid.UUID, la
 func (s *Service) ReadShopText(ctx context.Context, req *shopv1.ReadShopTextRequest) (*shopv1.ReadShopTextResponse, error) {
 	q := s.store.Queries()
 	at, err := s.at(ctx, q)
+	if errors.Is(err, errShut) && at.seller.ID != uuid.Nil && !noShop(ctx) {
+		err = nil // they hold whether the shop is open or not: each page before the panel leads to them
+	}
 	if err != nil {
 		return nil, s.shut(ctx, req.GetLanguage(), err)
 	}

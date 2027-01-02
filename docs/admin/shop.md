@@ -32,11 +32,13 @@ Your servers get ready as soon as you look at this page for the first time, and 
 
 **Try it out first.** As long as it is closed, the same staff can order in it, and nobody else sees it. With a [Stripe account for trying out](cards.md), no real money moves. The customer and the bill of such an order are real, and the list of orders says *without real money*.
 
+**Your texts stay.** They hold for your customers whether the shop is open or not, so each page before the panel leads to them, such as the one to sign in.
+
 **Closing it** has new orders end at once. Those that somebody is paying at that moment are accepted, or [wait for you](#orders-that-wait-for-you).
 
 ## Your own site
 
-You can link from your site straight to the order of one product. Open the shop, and copy the link of the button *Order*. Two things can be added to it:
+You can link from your site straight to the order of one product. Open the shop, and copy the link of the button *Order* of a product. Two things can be added to it:
 
 | Added to the link | What it does |
 |---|---|
@@ -47,12 +49,13 @@ For example: `https://panel.example.com/store/order/PRODUCT?language=en&period=y
 
 ## What people see
 
-- **The products that are on sale**, with what is in them, the price, the fee at the beginning, and what a longer period costs by the month. Prices have the tax that a consumer in your country pays, except in countries where shops show prices without it.
-- **One page to order**: how often it is paid, how their site begins, who they are, how they pay, and the sum. No account and no password. Somebody who orders for a firm enters its name and VAT number, and the sum follows [the taxes](taxes.md) of who they are and where.
+- **The products that are on sale**, by the month or by the year, with what is in them, the price, the fee at the beginning, and what a longer period costs by the month. Prices have the tax that a consumer in your country pays, except in countries where shops show prices without it. Below them stands what goes with each website. Innkeeper writes there only what is so: that there is a copy each night, for example, only if you have [a place for backups](backups.md).
+- **Whether their name is still free**, if you [sell domains](selling-domains.md). They enter it on the first page.
+- **One page to order**, in four parts: their site and its domain, who they are, how they pay, and the order itself. What they pay now stands beside it all the time, and there they choose how often they pay, and enter a [voucher](products-and-prices.md#vouchers). On a phone, the sum is a line at the bottom. No account and no password. Somebody who orders for a firm enters its name and VAT number, and the sum follows [the taxes](taxes.md) of who they are and where.
 - **How their site begins**: with WordPress, with the website that they have, or empty. WordPress is offered if the [plan](plans.md) has room for it. The second is for those who come from a host with cPanel: they [bring their site themselves](moving-here.md#8-customers-bring-their-sites-themselves), if you let them.
 - **Their domain**: one that they have, a new one if you [sell domains](selling-domains.md#in-the-shop-together-with-hosting), or none for now.
 - **Right above the button**, all that they agree to: what it is, what it costs now and later, that it renews by itself, and how it ends. The law of the EU wants it there, with a button that says *Order with obligation to pay*.
-- **Your texts** at the foot of each page, and a way to [cancel](renewals.md) and to [withdraw](#withdrawing).
+- **Your texts** at the foot of each page, a way to [cancel](renewals.md) and to [withdraw](#withdrawing), and where to write with a question. At the top stand your name or your logo, in [your colour](brands.md), and the ways to help pages, news, the [status page](status-page.md) and the panel.
 
 It is in German and English. People get the one of their browser, and can switch. Bills and emails come in the same one. A product or a text that you have in one language only is shown in that one.
 
@@ -72,7 +75,7 @@ It is in German and English. People get the one of their browser, and can switch
 
 ## The site is there
 
-After the order, the page shows what is being made, step by step: their place on the server, the site, WordPress, the certificate. Then it has the address, and a button that opens the site. An email says the same, for those who closed the page. In our lab, a WordPress was there 8 to 13 seconds after the click, and an empty site after 3. A real authority for certificates takes a few seconds more.
+After the order, the page shows a door whose light comes on while their site is being made, and each step: their place on the server, the site, WordPress, the certificate. Meanwhile, they can set up [their account](#their-account) beside it. Then it has the address, and a button that opens the site. An email says the same, for those who closed the page. In our lab, a WordPress was there 8 to 13 seconds after the click, and an empty site after 3. A real authority for certificates takes a few seconds more.
 
 | | |
 |---|---|

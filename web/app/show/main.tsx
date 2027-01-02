@@ -7,4 +7,10 @@ import "./styles.css";
 
 // Who has come is read before the pages read their address.
 visitor();
-start(showTransport());
+// The shop and the page for paying are no part of the panel.
+if (/^\/(store|pay)(\/|$)/.test(location.pathname)) {
+  const { startForStrangers } = await import("./strangers.tsx");
+  startForStrangers(showTransport());
+} else {
+  start(showTransport());
+}

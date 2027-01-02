@@ -150,6 +150,12 @@ func kindOf(name string) reportv1.ReportKind {
 
 var errNotOffered = connect.NewError(connect.CodeFailedPrecondition, "nobody but its owner has anything on this server, so there is nothing to report here")
 
+// Offered says whether anybody can report something at the address at which it is asked for.
+func Offered(ctx context.Context, q *db.Queries) (bool, error) {
+	h, err := hostOf(ctx, q, brands.Here(ctx).ID)
+	return h.offered, err
+}
+
 // ReadReportPage implements the ReportPageService.
 func (s *Service) ReadReportPage(ctx context.Context, _ *reportv1.ReadReportPageRequest) (*reportv1.ReadReportPageResponse, error) {
 	h, err := hostOf(ctx, s.store.Queries(), brands.Here(ctx).ID)

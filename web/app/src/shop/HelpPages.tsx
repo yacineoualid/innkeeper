@@ -7,8 +7,8 @@ import { Badge, Button, Field, Notice } from "@innkeeper/ui";
 import { type FormEvent, useEffect, useState } from "react";
 import { Answer } from "../components/ai/Answer.tsx";
 import { errorMessage } from "../lib/errors.ts";
+import { at } from "../lib/frontWords.ts";
 import { helpWords } from "./helpWords.ts";
-import { at } from "./parts.tsx";
 import { isNotFound, NotHere } from "./ShopApp.tsx";
 import { type Language, shopWords } from "./words.ts";
 

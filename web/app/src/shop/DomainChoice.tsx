@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import type { FoundDomains, Money } from "@innkeeper/api";
-import { Button, ChoiceGroup, Notice } from "@innkeeper/ui";
+import { Button, ChoiceGroup, cx, Notice } from "@innkeeper/ui";
+import { Check } from "lucide-react";
 import { sentence } from "../lib/format.ts";
 import { moneyText } from "../lib/money.ts";
 import { Finder } from "./DomainParts.tsx";
@@ -52,6 +53,7 @@ export function DomainChoice({
       <ChoiceGroup<Which>
         legend={w.yours}
         name="which"
+        layout="grid"
         value={which}
         onChange={onWhich}
         choices={[
@@ -72,10 +74,25 @@ export function DomainChoice({
       )}
       {which === "new" && chosen && (
         <div className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface p-5">
-            <p className="min-w-0 break-all">
-              <strong className="font-semibold">{chosen.name}</strong>
-              {chosen.each && `, ${w.aYear(moneyText(chosen.each, language))}`}
+          <div
+            className={cx(
+              "flex flex-wrap items-center justify-between gap-3 rounded-xl px-4.5 py-3",
+              problem ? "border border-line" : "bg-success-soft",
+            )}
+          >
+            <p className="flex min-w-0 items-center gap-3 break-all">
+              {!problem && (
+                <Check
+                  aria-hidden
+                  size={18}
+                  strokeWidth={2.6}
+                  className="shrink-0 text-success-fg"
+                />
+              )}
+              <span>
+                <strong className="font-semibold">{chosen.name}</strong>
+                {chosen.each && `, ${w.aYear(moneyText(chosen.each, language))}`}
+              </span>
             </p>
             <Button onClick={() => onChosen(undefined)}>{w.otherName}</Button>
           </div>

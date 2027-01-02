@@ -5,14 +5,12 @@
 
 import type { ConsentKind, Goods, Money, QuoteResponse } from "@innkeeper/api";
 import { SiteBegins } from "@innkeeper/api";
-import { Button, Checkbox, ChoiceGroup, Field, PrimaryButton } from "@innkeeper/ui";
+import { Button, Checkbox, ChoiceGroup, cx, Field, SegmentedControl } from "@innkeeper/ui";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { errorMessage } from "../lib/errors.ts";
+import { at } from "../lib/frontWords.ts";
 import { moneyText } from "../lib/money.ts";
 import { type Language, perPeriod, shopWords } from "./words.ts";
-
-/** Addresses keep the language in which somebody reads. */
-export const at = (path: string, language: Language) => `${path}?language=${language}`;
 
 /**
  * The page on which something is ordered, together with a domain. The name is behind a #, which no
@@ -24,6 +22,13 @@ export const orderOf = (productId: string, language: Language, domain: string) =
 /** The domain for which such a page is, or nothing. */
 export const domainOf = (hash: string) =>
   new URLSearchParams(hash.replace(/^#/, "")).get("domain") ?? "";
+
+/** The page on which domains are found, with a name to begin with, behind a # as well. */
+export const nameIn = (language: Language, name: string) =>
+  `${at("/store/domains", language)}${name ? `#name=${encodeURIComponent(name)}` : ""}`;
+
+export const nameOf = (hash: string) =>
+  new URLSearchParams(hash.replace(/^#/, "")).get("name") ?? "";
 
 /** What somebody ticks, with the words that stand there. */
 export type Tick = { kind: ConsentKind; text: string };
@@ -70,7 +75,35 @@ export function useQuote(key: string, ask: () => Promise<QuoteResponse>, pause: 
 }
 
 /** A part of the form. One that begins with a choice has its title from that. */
-export function Part({ title, children }: { title?: string; children: ReactNode }) {
+export function Part({
+  number,
+  title,
+  children,
+}: {
+  /** In an order of several parts: which one it is. */
+  number?: number;
+  title?: string;
+  children: ReactNode;
+}) {
+  if (number) {
+    return (
+      <section
+        aria-label={title}
+        className="flex flex-col gap-4.5 rounded-2xl border border-line bg-surface p-4.5 sm:p-6.5"
+      >
+        <h2 className="flex items-center gap-3 text-lg font-semibold tracking-tight sm:text-xl">
+          <span
+            aria-hidden
+            className="grid size-7 shrink-0 place-items-center rounded-full bg-primary-soft text-sm text-primary-fg"
+          >
+            {number}
+          </span>
+          {title}
+        </h2>
+        {children}
+      </section>
+    );
+  }
   return (
     <section className="flex flex-col gap-4">
       {title && <h2 className="text-lg font-semibold">{title}</h2>}
@@ -110,6 +143,43 @@ export function Periods({
           .join(", "),
       }))}
     />
+  );
+}
+
+/** How often it is paid, beside the sum: that says what it costs. */
+export function Often({
+  goods,
+  value,
+  onChange,
+  language,
+}: {
+  goods: Goods;
+  value: string;
+  onChange: (priceId: string) => void;
+  language: Language;
+}) {
+  const w = shopWords[language];
+  if (goods.offers.length < 2) return null;
+  const offer = goods.offers.find((o) => o.priceId === value);
+  return (
+    <div className="flex flex-col gap-2">
+      <SegmentedControl
+        legend={w.period}
+        hideLegend
+        name="often"
+        value={value}
+        onChange={onChange}
+        options={goods.offers.map((o) => ({
+          value: o.priceId,
+          label: w.oftens[o.period] ?? perPeriod(language, o.period),
+        }))}
+      />
+      {offer?.byTheMonth && (
+        <p className="text-sm text-fg-muted">
+          {sentenceOf(w.byMonth(moneyText(offer.byTheMonth, language)))}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -336,12 +406,15 @@ export function OrderButton({
   quote,
   asking,
   busy,
+  wide = false,
   language,
   children,
 }: {
   quote: QuoteResponse;
   asking: boolean;
   busy: boolean;
+  /** The button is as wide as the form, whose end it is. */
+  wide?: boolean;
   language: Language;
   children?: ReactNode;
 }) {
@@ -365,22 +438,38 @@ export function OrderButton({
           );
         })}
       </ul>
-      <PrimaryButton type="submit" busy={busy}>
+      <Button
+        type="submit"
+        variant="primary"
+        busy={busy}
+        size={wide ? "lg" : "md"}
+        className={wide ? "min-h-14 w-full" : undefined}
+      >
         {quote.button}
-      </PrimaryButton>
+      </Button>
       {children}
     </div>
   );
 }
 
-/** The sum, which stands beside the order all the time. */
+/** The sum, which stands beside the order all the time. On a phone it is a line at the bottom. */
 export function Sum({
   quote: q,
   asking,
+  title,
+  before,
+  after,
+  className,
   language,
 }: {
   quote?: QuoteResponse;
   asking: boolean;
+  /** What is ordered. */
+  title?: string;
+  /** What belongs to it, above and below the sum: for where there is room. */
+  before?: ReactNode;
+  after?: ReactNode;
+  className?: string;
   language: Language;
 }) {
   const w = shopWords[language];
@@ -389,19 +478,28 @@ export function Sum({
     <aside
       aria-label={w.sum}
       aria-busy={asking}
-      className="sticky bottom-0 -mx-4 border-t border-line bg-surface p-4 lg:top-6 lg:bottom-auto lg:mx-0 lg:rounded-xl lg:border lg:p-5"
+      className={cx(
+        "sticky bottom-0 -mx-4 flex flex-col gap-4 border-t border-line bg-surface p-4 sm:-mx-6 sm:px-6 lg:top-6 lg:bottom-auto lg:mx-0 lg:rounded-2xl lg:border lg:p-6",
+        className,
+      )}
     >
+      {title && (
+        <h2 className="hidden text-lg font-semibold tracking-tight break-words lg:block">
+          {title}
+        </h2>
+      )}
+      {before}
       {q ? (
-        <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 text-sm">
+        <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5 text-sm lg:gap-y-2.5">
           {q.lines.map((l) => (
             <div key={l.description} className="col-span-2 hidden grid-cols-subgrid lg:grid">
               <dt className="min-w-0 break-words">{l.description}</dt>
               <dd className="text-end">{money(l.price)}</dd>
             </div>
           ))}
-          <div className="col-span-2 grid grid-cols-subgrid text-base font-semibold lg:border-t lg:border-line lg:pt-2">
+          <div className="col-span-2 grid grid-cols-subgrid items-baseline text-base font-semibold lg:mt-1 lg:border-t lg:border-line lg:pt-3.5">
             <dt>{w.toPay}</dt>
-            <dd aria-live="polite" className="text-end">
+            <dd aria-live="polite" className="text-end text-2xl tracking-tight">
               {money(q.gross)}
             </dd>
           </div>
@@ -415,6 +513,7 @@ export function Sum({
       ) : (
         <p className="text-sm text-fg-muted">{w.loading}</p>
       )}
+      {after}
     </aside>
   );
 }

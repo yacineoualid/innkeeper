@@ -11,6 +11,7 @@ import "innkeeper/domain/v1/holder.proto";
 import "innkeeper/options/v1/options.proto";
 import "innkeeper/plan/v1/plan.proto";
 import "innkeeper/sales/v1/buyers.proto";
+import "innkeeper/sales/v1/foot.proto";
 import "innkeeper/sales/v1/money.proto";
 import "innkeeper/sales/v1/products.proto";
 import "innkeeper/sales/v1/seller.proto";
@@ -23,6 +24,12 @@ import "innkeeper/shop/v1/domains.proto";
 service ShopService {
   // ReadShopfront returns what is on sale.
   rpc ReadShopfront(ReadShopfrontRequest) returns (ReadShopfrontResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.access) = ACCESS_PUBLIC;
+  }
+  // ReadFoot returns the ways to other pages, and what the law wants on each, for the pages that are
+  // not the shop's: signing in, an invitation, ending a contract.
+  rpc ReadFoot(ReadFootRequest) returns (ReadFootResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.access) = ACCESS_PUBLIC;
   }
@@ -96,27 +103,30 @@ message ReadShopfrontResponse {
   bool staff_only = 3;
   // Hosting first, and then the rest. The prices are those for a consumer in the host's country.
   repeated Goods goods = 4;
-  // The texts that hold, for the foot of each page.
-  repeated ShopText texts = 5;
+  // What is around the page.
+  innkeeper.sales.v1.Foot foot = 5;
   // The country with which the form begins.
   string country = 6;
   string language = 7;
-  // Consumers can withdraw here: the page for it is linked at the foot of each page.
-  bool withdraw = 8;
   // A domain can be ordered with each of the goods that have a site.
-  bool domains = 9;
-  // Where to write with a question: to the support, or else to whoever sells.
-  string help_email = 10;
-  // Whether there are help pages.
-  bool help_pages = 11;
-  // Whether there is news for everybody.
-  bool news = 12;
-  // Where the status page is. Empty if there is none.
-  string status_url = 13;
+  bool domains = 8;
+  // What the cheapest one costs a year, with the tax.
+  innkeeper.sales.v1.Money domain_from = 9;
   // Whether SuggestNames finds names.
-  bool name_ideas = 14;
+  bool name_ideas = 10;
   // This is the address of a reseller: there is no shop here, and no contract that ends here.
-  bool none = 15;
+  bool none = 11;
+  // All that is hosted here is copied each night.
+  bool nightly_copies = 12;
+}
+
+message ReadFootRequest {
+  // "en" or "de". Empty for the host's usual one.
+  string language = 1;
+}
+
+message ReadFootResponse {
+  innkeeper.sales.v1.Foot foot = 1;
 }
 
 message FindNamesRequest {
@@ -207,6 +217,8 @@ message Offer {
   innkeeper.sales.v1.Money by_the_month = 4;
   // What the beginning costs, once. Unset for nothing.
   innkeeper.sales.v1.Money fee = 5;
+  // There is tax in it.
+  bool taxed = 6;
 }
 
 // ShopText is one of the host's texts.

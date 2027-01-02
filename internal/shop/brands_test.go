@@ -112,7 +112,7 @@ func TestShopOfABrand(t *testing.T) {
 		t.Errorf("a price there: %v", err)
 	}
 	h.at.ShopOpen = true
-	if f := front(); !f.GetOpen() || len(f.GetGoods()) != 1 || f.GetHost() != "Blue" || f.GetHelpEmail() != "hello@blue.example" {
+	if f := front(); !f.GetOpen() || len(f.GetGoods()) != 1 || f.GetHost() != "Blue" || f.GetFoot().GetHelpEmail() != "hello@blue.example" {
 		t.Errorf("open: %v", f)
 	}
 	placed := h.places(h.small, "", "en", anna())

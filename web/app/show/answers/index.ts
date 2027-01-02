@@ -6,6 +6,7 @@ import { answersBehind } from "./behind.ts";
 import { rest } from "./console.ts";
 import { figures } from "./figures.ts";
 import { finding } from "./find.ts";
+import { front } from "./front.ts";
 import { getsIn } from "./getsin.ts";
 import { hosting } from "./hosting.ts";
 import { happenings } from "./lately.ts";
@@ -45,6 +46,7 @@ export const answers = (): Made[] => [
   ...settled(),
   ...others(),
   ...moving(),
+  ...front(),
   // Last, as her answers are others than those of Jonas.
   ...beginning(),
 ];
