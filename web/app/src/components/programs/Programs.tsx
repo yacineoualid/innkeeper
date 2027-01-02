@@ -219,7 +219,7 @@ function Item({
       <div className="flex flex-wrap items-start gap-3">
         <div className="min-w-0 flex-1 basis-64">
           <p className="flex flex-wrap items-center gap-2 text-base font-medium break-words">
-            {p.name}
+            <span>{p.name}</span>
             {p.stoppedAt && (
               <Badge tone="warning">
                 {p.stoppedByHost && ofOthers ? "Stopped by the host" : "Stopped"}

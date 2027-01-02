@@ -363,7 +363,6 @@ function Updates({
           </p>
         </div>
         <Button
-          variant="primary"
           busy={busy}
           disabled={chosen.length === 0}
           aria-label={`${update} of ${site.name}`}

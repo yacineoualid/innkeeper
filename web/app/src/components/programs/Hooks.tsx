@@ -162,7 +162,7 @@ function Item({
       <div className="flex flex-wrap items-start gap-3">
         <div className="flex min-w-0 flex-1 basis-64 flex-col gap-0.5">
           <p className="flex flex-wrap items-center gap-2 text-base font-medium break-words">
-            {h.name}
+            <span>{h.name}</span>
             <Badge tone={is.tone}>{is.text}</Badge>
           </p>
           <p className="font-mono text-xs break-all">{h.url}</p>

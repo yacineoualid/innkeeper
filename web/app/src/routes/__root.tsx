@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { Logo } from "../components/Logo.tsx";
 import { FaceContext, hasLook, isOurs, pageFace, wear } from "../lib/brand.ts";
 import { lookFace } from "../lib/look.ts";
+import { useToldPages } from "../lib/told.ts";
 
 export const Route = createRootRoute({
   component: Root,
@@ -18,6 +19,7 @@ function Root() {
   const theirs = lookFace() ?? pageFace;
   const face = !ours && hasLook(theirs) ? theirs : undefined;
   useEffect(() => wear(face), [face]);
+  useToldPages(face?.name || "Innkeeper");
   return (
     <FaceContext value={face}>
       <Outlet />

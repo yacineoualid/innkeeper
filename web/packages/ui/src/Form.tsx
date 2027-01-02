@@ -333,8 +333,7 @@ export function SegmentedControl<T extends string>({
               onChange={() => onChange(o.value)}
               className="sr-only"
             />
-            {o.label}
-            {/* Read out as two words. */}
+            <span>{o.label}</span>
             {o.aside && " "}
             {o.aside}
           </label>

@@ -169,11 +169,7 @@ export function Desk({
                 How it works here
               </Link>
             )}
-            {canAnswer && (
-              <Button variant="primary" onClick={() => setWrites(true)}>
-                Write to a customer
-              </Button>
-            )}
+            {canAnswer && <Button onClick={() => setWrites(true)}>Write to a customer</Button>}
           </>
         }
       >
@@ -420,7 +416,7 @@ function Item({
             {waits ? (
               <>
                 <span className="sr-only">Waits for </span>
-                {waitsFor(t.since)}
+                <span>{waitsFor(t.since)}</span>
               </>
             ) : (
               state.label

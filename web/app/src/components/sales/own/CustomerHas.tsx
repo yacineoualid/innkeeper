@@ -192,7 +192,7 @@ function Plan({ subscription: s, canManage, onOpen }: One) {
           <p className="sm:text-end">
             <span className="block text-2xl font-semibold tabular-nums">{price.amount}</span>{" "}
             <span className="text-fg-muted">
-              {price.after}
+              <span>{price.after}</span>
               {price.tax && (
                 <>
                   {" "}

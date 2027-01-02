@@ -53,7 +53,7 @@ A plan with which something is sold cannot be removed.
 
 ### In German and English
 
-A product can have a name and a description in the other language, too: under **Change the words**, at **In German, too**. Customers read theirs in the panel, on bills, in emails and in the shop. Which one that is stands in their [billing details](taxes.md#who-a-customer-is). Whoever chose nothing reads your usual one, which you set under **Bills**.
+A product can have a name and a description in the other language, too: under **Change the words**, at **In German, too** or **In English, too**. Customers read theirs in the panel, on bills, in emails and in the shop. Which one that is stands in their [billing details](taxes.md#who-a-customer-is). Whoever chose nothing reads your usual one, which you set under **Bills**.
 
 What is there in one language only is shown in that one. Bills that are written already stay as they are.
 

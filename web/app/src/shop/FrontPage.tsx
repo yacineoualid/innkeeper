@@ -131,7 +131,7 @@ function PriceOf({ offer: o, language }: { offer: Offer; language: Language }) {
       <span className="text-4xl leading-none font-semibold tracking-tighter">
         {moneyText(o.each, language)}
       </span>{" "}
-      {perPeriod(language, o.period)}
+      <span>{perPeriod(language, o.period)}</span>
       {more.length > 0 && (
         <span className="mt-1.5 block text-sm text-fg-muted">{more.join(" · ")}</span>
       )}

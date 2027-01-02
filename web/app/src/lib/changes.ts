@@ -6,6 +6,11 @@ import type { Interceptor } from "@connectrpc/connect";
 const listeners = new Set<() => void>();
 let soon: ReturnType<typeof setTimeout> | undefined;
 
+/** Tells of a change that was not made by a call, such as the end of something that took a while. */
+export function tellChange() {
+  for (const tell of listeners) tell();
+}
+
 /** Several changes that come one after the other, such as the parts of an upload, are told once. */
 const together = 300;
 
@@ -15,9 +20,7 @@ export const noteChange: Interceptor = (next) => async (request) => {
   const { idempotency } = request.method;
   if (!request.stream && idempotency !== MethodOptions_IdempotencyLevel.NO_SIDE_EFFECTS) {
     clearTimeout(soon);
-    soon = setTimeout(() => {
-      for (const tell of listeners) tell();
-    }, together);
+    soon = setTimeout(tellChange, together);
   }
   return answer;
 };

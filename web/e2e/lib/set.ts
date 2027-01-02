@@ -4,9 +4,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 
 /** One of the sentences of the settings, by its name. */
 export const setting = (page: Page, name: string): Locator =>
-  page
-    .getByRole("listitem")
-    .filter({ has: page.getByRole("heading", { name, exact: true, level: 3 }) });
+  page.getByRole("listitem").filter({ has: page.getByRole("heading", { name, exact: true }) });
 
 /** Opens the settings, and the window in which one of them is changed. It returns the form in it. */
 export async function openSetting(page: Page, name: string): Promise<Locator> {

@@ -15,6 +15,33 @@
     -webkit-font-smoothing: antialiased;
   }
 
+  /*
+   * Words that stand apart in a row, a grid or on lines of their own have no space between them, and some
+   * screen readers say them as one: "WordPress7.0". A lone space in the page does not help, as the browser
+   * drops it there. So one of no size follows each piece. Orca 46 was asked which ways work. In a piece that is
+   * a small row itself, such as a badge, that space would be one thing more, and so it is out of the row.
+   */
+  :where(span):is(.flex, .inline-flex, .grid)::after {
+    position: absolute;
+  }
+  :where(.flex, .inline-flex, .grid, .inline-grid)
+    > :where(span, strong, em, time, code):not(
+      :last-child,
+      [aria-hidden],
+      .flex,
+      .inline-flex,
+      .grid
+    )::after,
+  :where(span, strong, em, time, code):is(.block, .sr-only):not(:last-child, [aria-hidden])::after,
+  :where(span, strong, em, time, code):has(+ :is(.block, .sr-only)):not([aria-hidden])::after,
+  :where(span):is(.flex, .inline-flex, .grid):not([aria-hidden]):has(
+    + :is(span, strong, em, time, code)
+  )::after {
+    content: "\a0";
+    font-size: 0;
+    line-height: 0;
+  }
+
   /* As wide as there is room for. Browsers make it as wide as its longest line. */
   fieldset {
     min-inline-size: 0;

@@ -125,7 +125,7 @@ function Payout({ payout: p }: { payout: GatewayPayout }) {
     <li className="flex flex-col gap-1 py-2">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <span className="flex flex-wrap items-center gap-2">
-          {p.arrivesOn && formatDate(p.arrivesOn)}
+          {p.arrivesOn && <span>{formatDate(p.arrivesOn)}</span>}
           <Badge tone={state.tone}>{state.label}</Badge>
         </span>
         <span className="font-medium tabular-nums">{p.amount && moneyText(p.amount)}</span>

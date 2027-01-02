@@ -2,6 +2,7 @@
 
 import { type PointerEvent, type ReactNode, useEffect, useId, useState } from "react";
 import { cx } from "./cx.ts";
+import { Heading } from "./Heading.tsx";
 import { momentLabel, niceMax, tickLabel, timeTicks } from "./scale.ts";
 
 /** One line of a chart. */
@@ -96,9 +97,9 @@ export function LineChart({
       {/* As tall as with a legend, so that the plots of a row line up. */}
       <figcaption className="flex min-h-10 flex-col gap-1">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-          <h3 id={`${id}-title`} className="text-sm font-medium">
+          <Heading id={`${id}-title`} className="text-sm font-medium">
             {title}
-          </h3>
+          </Heading>
           {aside && <span className="text-sm text-fg-muted tabular-nums">{aside}</span>}
         </div>
         {description && <div className="text-xs text-fg-muted">{description}</div>}
@@ -430,9 +431,9 @@ export function ColumnChart({
   return (
     <figure aria-labelledby={`${id}-title`} className="flex min-w-0 flex-col gap-2">
       <figcaption className="flex flex-col gap-1">
-        <h3 id={`${id}-title`} className={toNow ? "sr-only" : "text-sm font-medium"}>
+        <Heading id={`${id}-title`} className={toNow ? "sr-only" : "text-sm font-medium"}>
           {title}
-        </h3>
+        </Heading>
         {description && <div className="text-xs text-fg-muted">{description}</div>}
       </figcaption>
       {columns.every((c) => c.value === undefined) ? (

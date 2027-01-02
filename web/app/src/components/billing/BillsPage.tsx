@@ -223,7 +223,7 @@ function Table({ all }: { all: Invoice[] }) {
                   {...toBill(i)}
                   className="font-semibold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                 >
-                  {shortName(i)}
+                  <span>{shortName(i)}</span>
                   {!i.number && <span className="sr-only"> for {i.customerName}</span>}
                 </Link>
               </th>

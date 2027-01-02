@@ -23,6 +23,4 @@ export async function openServer(page: Page, part: Part, which = serverLinks(pag
 
 /** What was set up once, by what it is about, such as "Disk limits". */
 export const rule = (page: Page, name: string): Locator =>
-  page
-    .getByRole("listitem")
-    .filter({ has: page.getByRole("heading", { name, exact: true, level: 3 }) });
+  page.getByRole("listitem").filter({ has: page.getByRole("heading", { name, exact: true }) });

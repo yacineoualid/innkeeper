@@ -203,7 +203,7 @@ function Source({ source: s }: { source: MailSource }) {
     <li className="flex flex-wrap items-center justify-between gap-2 py-3">
       <div className="min-w-0">
         <p className="flex flex-wrap items-center gap-2 break-all">
-          {s.own ? "Your server" : s.name || s.address}
+          <span>{s.own ? "Your server" : s.name || s.address}</span>
           <Badge tone={proof.tone}>{proof.label}</Badge>
         </p>
         <p className="text-sm text-fg-muted break-all">

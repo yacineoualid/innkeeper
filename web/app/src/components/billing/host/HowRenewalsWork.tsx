@@ -10,7 +10,7 @@ import {
   type ReadRenewalsResponse,
   RenewalService,
 } from "@innkeeper/api";
-import { Button, Checkbox, Dialog, Field, Notice, Rule, Rules, Switch } from "@innkeeper/ui";
+import { Button, Checkbox, Dialog, Field, Notice, Rule, Rules, Switch, Under } from "@innkeeper/ui";
 import { type FormEvent, type ReactNode, useId, useState } from "react";
 import { errorMessage } from "../../../lib/errors.ts";
 import { capital } from "../../../lib/format.ts";
@@ -65,92 +65,94 @@ export function HowRenewalsWork({
       <h2 id="how-it-works" className="text-lg font-semibold">
         How it works here
       </h2>
-      <Rules label="How it works here">
-        <Rule
-          name="Bills that come by themselves"
-          holds={
-            r.automatic
-              ? r.leadDays === 0
-                ? "They come on the day on which a period begins"
-                : `They come ${days(r.leadDays)} before a period begins`
-              : "They are off"
-          }
-          action={change("bills", "Bills that come by themselves")}
-        >
-          {r.automatic
-            ? "What is new is billed at once."
-            : "Nothing is billed until you write a bill yourself."}
-        </Rule>
-        <Rule
-          name="Reminders of what renews"
-          holds={
-            r.remindDays === 0
-              ? "None"
-              : capital(`${days(r.remindDays)} before a period of half a year or more begins`)
-          }
-          action={change("reminders", "Reminders of what renews")}
-        >
-          {r.remindShort
-            ? "Consumers hear twice a year of what they pay by the month or quarter, too."
-            : "Of what is paid by the month or quarter, nobody is reminded."}
-        </Rule>
-        {endings && (
-          <>
-            <Rule
-              name="Leaving after the first period"
-              holds={
-                endings.leaveEarly
-                  ? "Consumers can leave at any time with a month’s notice"
-                  : "All have it until the end of the period that goes on"
-              }
-              action={
-                <Switch
-                  label="Consumers can leave early"
-                  hideLabel
-                  checked={endings.leaveEarly}
-                  disabled={!canManage || busy}
-                  onChange={(on) => void save({ leaveEarly: on })}
-                />
-              }
-            >
-              German law asks for it. Firms have it until the end of their period either way.
-            </Rule>
-            <Rule
-              name="Withdrawing within 14 days"
-              holds={
-                endings.allBack
-                  ? "Consumers get all of it back"
-                  : "Consumers pay for the days until they withdraw"
-              }
-              action={
-                <Switch
-                  label="All of it comes back"
-                  hideLabel
-                  checked={endings.allBack}
-                  disabled={!canManage || busy}
-                  onChange={(on) => void save({ allBack: on })}
-                />
-              }
-            >
-              That is for those who asked you to begin at once, as the law has it.
-            </Rule>
-          </>
-        )}
-        {ended && (
+      <Under>
+        <Rules label="How it works here">
           <Rule
-            name="Projects whose product has ended"
+            name="Bills that come by themselves"
             holds={
-              ended.remove
-                ? `They are removed ${days(ended.removeDays)} after the end`
-                : "They stay until you remove them"
+              r.automatic
+                ? r.leadDays === 0
+                  ? "They come on the day on which a period begins"
+                  : `They come ${days(r.leadDays)} before a period begins`
+                : "They are off"
             }
-            action={change("removal", "Projects whose product has ended")}
+            action={change("bills", "Bills that come by themselves")}
           >
-            {ended.remove &&
-              "Their owners get an email a week before, and a last backup is kept for 30 days."}
+            {r.automatic
+              ? "What is new is billed at once."
+              : "Nothing is billed until you write a bill yourself."}
           </Rule>
-        )}
-      </Rules>
+          <Rule
+            name="Reminders of what renews"
+            holds={
+              r.remindDays === 0
+                ? "None"
+                : capital(`${days(r.remindDays)} before a period of half a year or more begins`)
+            }
+            action={change("reminders", "Reminders of what renews")}
+          >
+            {r.remindShort
+              ? "Consumers hear twice a year of what they pay by the month or quarter, too."
+              : "Of what is paid by the month or quarter, nobody is reminded."}
+          </Rule>
+          {endings && (
+            <>
+              <Rule
+                name="Leaving after the first period"
+                holds={
+                  endings.leaveEarly
+                    ? "Consumers can leave at any time with a month’s notice"
+                    : "All have it until the end of the period that goes on"
+                }
+                action={
+                  <Switch
+                    label="Consumers can leave early"
+                    hideLabel
+                    checked={endings.leaveEarly}
+                    disabled={!canManage || busy}
+                    onChange={(on) => void save({ leaveEarly: on })}
+                  />
+                }
+              >
+                German law asks for it. Firms have it until the end of their period either way.
+              </Rule>
+              <Rule
+                name="Withdrawing within 14 days"
+                holds={
+                  endings.allBack
+                    ? "Consumers get all of it back"
+                    : "Consumers pay for the days until they withdraw"
+                }
+                action={
+                  <Switch
+                    label="All of it comes back"
+                    hideLabel
+                    checked={endings.allBack}
+                    disabled={!canManage || busy}
+                    onChange={(on) => void save({ allBack: on })}
+                  />
+                }
+              >
+                That is for those who asked you to begin at once, as the law has it.
+              </Rule>
+            </>
+          )}
+          {ended && (
+            <Rule
+              name="Projects whose product has ended"
+              holds={
+                ended.remove
+                  ? `They are removed ${days(ended.removeDays)} after the end`
+                  : "They stay until you remove them"
+              }
+              action={change("removal", "Projects whose product has ended")}
+            >
+              {ended.remove &&
+                "Their owners get an email a week before, and a last backup is kept for 30 days."}
+            </Rule>
+          )}
+        </Rules>
+      </Under>
       {error && <Notice tone="danger">{error}</Notice>}
       {window === "bills" && <AutomaticBills renewals={r} onChange={onChange} onClose={close} />}
       {window === "reminders" && <Reminders renewals={r} onChange={onChange} onClose={close} />}

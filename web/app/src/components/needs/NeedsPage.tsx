@@ -16,7 +16,8 @@ function Part({ title, note, children }: { title: string; note?: string; childre
     <section aria-labelledby={id} className="flex flex-col gap-2.5">
       <h2 id={id} className="text-lg font-semibold">
         {title}
-        {note && <span className="ms-2 text-sm font-normal text-fg-muted">{note}</span>}
+        {note && " "}
+        {note && <span className="ms-1 text-sm font-normal text-fg-muted">{note}</span>}
       </h2>
       {children}
     </section>

@@ -14,6 +14,7 @@ import {
   Rules,
   Skeleton,
   Switch,
+  Under,
 } from "@innkeeper/ui";
 import { Plus } from "lucide-react";
 import { useId, useState } from "react";
@@ -222,102 +223,104 @@ function OneBrand({
           </Button>
         )}
       </div>
-      <Rules label={`What holds for ${called}`}>
-        <Rule
-          name="Name and address"
-          holds={
-            <a href={b.url} className="break-all underline underline-offset-4">
-              {b.host || b.url}
-            </a>
-          }
-          action={
-            <div className="flex flex-wrap gap-2">
-              {!b.first && !b.leadsHere && (
-                <Button
-                  busy={busy && !open}
-                  onClick={() => void run(() => client.lookAtBrand({ id: b.id }))}
-                >
-                  Look again
-                </Button>
-              )}
-              {change("names", "Name and address")}
-            </div>
-          }
-          below={
-            ((!b.first && !b.leadsHere) || b.problem) && (
-              <div className="flex flex-col gap-3">
-                {!b.first && !b.leadsHere && <Records brand={b} />}
-                {b.problem && <Notice tone="warning">{sentence(b.problem)}</Notice>}
-              </div>
-            )
-          }
-        >
-          {b.customers === 1 ? "One customer" : `${b.customers} customers`} ·{" "}
-          {people(b.people).toLowerCase()} with an account
-          {b.email && `. Customers write to ${b.email}`}
-          {firm && `. ${firmName(firm)} sells here`}.
-        </Rule>
-        <Rule
-          name="Colour and logo"
-          holds={
-            <span className="flex flex-wrap items-center gap-2.5">
-              {b.face?.color && (
-                <span
-                  aria-hidden
-                  className="size-4 rounded-full border border-line"
-                  style={{ background: b.face.color }}
-                />
-              )}
-              {looks(b)}
-            </span>
-          }
-          action={change("look", "Colour and logo")}
-        />
-        {!b.first && (
+      <Under>
+        <Rules label={`What holds for ${called}`}>
           <Rule
-            name="Emails"
-            holds={sentFrom(b, staff)}
-            action={change("emails", "Emails")}
-            below={
-              b.sender?.problem && (
-                <Notice tone="danger" title="Its emails do not go out">
-                  {b.sender.problem} The last one failed {formatTime(b.sender.failedAt)}.
-                </Notice>
-              )
-            }
-          />
-        )}
-        {!b.first && (
-          <Rule
-            name="Name servers"
+            name="Name and address"
             holds={
-              b.nameServers.length > 0
-                ? b.nameServers.join(" and ")
-                : `They have ${staff ? "your" : "your host’s"} names`
-            }
-            action={change("servers", "Name servers")}
-          />
-        )}
-        {!b.first && sells && !resellers && (
-          <Rule
-            name="Shop"
-            holds={
-              b.shopOpen
-                ? `It is open while ${firm ? `that of ${firmName(firm)}` : "yours"} is`
-                : "It is closed"
+              <a href={b.url} className="break-all underline underline-offset-4">
+                {b.host || b.url}
+              </a>
             }
             action={
-              <Switch
-                label={`The shop of ${called}`}
-                hideLabel
-                checked={b.shopOpen}
-                disabled={busy}
-                onChange={(on) => void run(() => client.openShop({ id: b.id, open: on }))}
-              />
+              <div className="flex flex-wrap gap-2">
+                {!b.first && !b.leadsHere && (
+                  <Button
+                    busy={busy && !open}
+                    onClick={() => void run(() => client.lookAtBrand({ id: b.id }))}
+                  >
+                    Look again
+                  </Button>
+                )}
+                {change("names", "Name and address")}
+              </div>
             }
+            below={
+              ((!b.first && !b.leadsHere) || b.problem) && (
+                <div className="flex flex-col gap-3">
+                  {!b.first && !b.leadsHere && <Records brand={b} />}
+                  {b.problem && <Notice tone="warning">{sentence(b.problem)}</Notice>}
+                </div>
+              )
+            }
+          >
+            {b.customers === 1 ? "One customer" : `${b.customers} customers`} ·{" "}
+            {people(b.people).toLowerCase()} with an account
+            {b.email && `. Customers write to ${b.email}`}
+            {firm && `. ${firmName(firm)} sells here`}.
+          </Rule>
+          <Rule
+            name="Colour and logo"
+            holds={
+              <span className="flex flex-wrap items-center gap-2.5">
+                {b.face?.color && (
+                  <span
+                    aria-hidden
+                    className="size-4 rounded-full border border-line"
+                    style={{ background: b.face.color }}
+                  />
+                )}
+                {looks(b)}
+              </span>
+            }
+            action={change("look", "Colour and logo")}
           />
-        )}
-      </Rules>
+          {!b.first && (
+            <Rule
+              name="Emails"
+              holds={sentFrom(b, staff)}
+              action={change("emails", "Emails")}
+              below={
+                b.sender?.problem && (
+                  <Notice tone="danger" title="Its emails do not go out">
+                    {b.sender.problem} The last one failed {formatTime(b.sender.failedAt)}.
+                  </Notice>
+                )
+              }
+            />
+          )}
+          {!b.first && (
+            <Rule
+              name="Name servers"
+              holds={
+                b.nameServers.length > 0
+                  ? b.nameServers.join(" and ")
+                  : `They have ${staff ? "your" : "your host’s"} names`
+              }
+              action={change("servers", "Name servers")}
+            />
+          )}
+          {!b.first && sells && !resellers && (
+            <Rule
+              name="Shop"
+              holds={
+                b.shopOpen
+                  ? `It is open while ${firm ? `that of ${firmName(firm)}` : "yours"} is`
+                  : "It is closed"
+              }
+              action={
+                <Switch
+                  label={`The shop of ${called}`}
+                  hideLabel
+                  checked={b.shopOpen}
+                  disabled={busy}
+                  onChange={(on) => void run(() => client.openShop({ id: b.id, open: on }))}
+                />
+              }
+            />
+          )}
+        </Rules>
+      </Under>
       {error && !open && <Notice tone="danger">{error}</Notice>}
       <Dialog
         open={open === "names"}

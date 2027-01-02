@@ -2,7 +2,7 @@
 
 A **plan** says what a project may have and use. It is a name with a set of limits, such as *Small* with one site and 10 GiB. Give each project a plan, and change the plan to change all of them. The design is [ADR-0035](../adr/0035-plans-and-a-fair-share.md).
 
-**Console → Plans** is there if the installation's [profile](setup-and-settings.md) is one with customers. A personal server has no plans: each project has [limits of its own](hosting-accounts.md#change-the-limits). It has both once it [lets customers in](setup-and-settings.md#let-customers-in).
+**Products and plans → Plans** is there if the installation's [profile](setup-and-settings.md) is one with customers. A personal server has no plans: each project has [limits of its own](hosting-accounts.md#change-the-limits). It has both once it [lets customers in](setup-and-settings.md#let-customers-in).
 
 Owners and system administrators make and change plans. The rest of the [staff](staff-and-roles.md) can read them.
 

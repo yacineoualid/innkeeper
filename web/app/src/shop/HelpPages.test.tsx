@@ -77,7 +77,7 @@ describe("help pages", () => {
     expect(screen.queryByRole("heading", { name: "Bills and contracts" })).toBeNull();
     expect(screen.queryByText("This shop is closed")).toBeNull();
     expect(screen.getByRole("link", { name: "Status" })).toHaveAttribute("href", statusUrl);
-    expect(document.title).toBe("Help");
+    expect(document.title).toBe("Help – Ada Hosting");
     await expectAccessible(container);
 
     const words = screen.getByLabelText("What are you looking for?");

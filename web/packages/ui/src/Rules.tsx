@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import type { ReactNode } from "react";
+import { Heading } from "./Heading.tsx";
 
 /** What was set up once, each in a sentence with its own way to change it. No form is open that nobody asked for. */
 export function Rules({ label, children }: { label: string; children: ReactNode }) {
@@ -36,7 +37,7 @@ export function Rule({
   return (
     <li className="flex flex-wrap items-center justify-between gap-x-5 gap-y-3 py-4">
       <div className="min-w-0 flex-[1_1_16rem]">
-        <h3 className="text-fg-muted">{name}</h3>
+        <Heading className="text-fg-muted">{name}</Heading>
         <div className="text-base font-medium [overflow-wrap:anywhere]">{holds}</div>
         {children && <div className="text-fg-muted [overflow-wrap:anywhere]">{children}</div>}
       </div>

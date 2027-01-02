@@ -28,6 +28,7 @@ import {
   Switch,
   Tally,
   textLink,
+  Under,
 } from "@innkeeper/ui";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ChevronDown } from "lucide-react";
@@ -545,112 +546,114 @@ function HowTheyCome({
       <h2 id="how-they-come" className="text-xl font-semibold">
         How they come
       </h2>
-      <Rules label="How they come">
-        {some && (
-          <AtOnce
-            server={s}
-            onSave={(to) => client.changeOldServer({ ...now, ...to })}
-            onChange={onChange}
-          />
-        )}
-        {some && (
+      <Under>
+        <Rules label="How they come">
+          {some && (
+            <AtOnce
+              server={s}
+              onSave={(to) => client.changeOldServer({ ...now, ...to })}
+              onChange={onChange}
+            />
+          )}
+          {some && (
+            <Rule
+              name="Whether anything begins"
+              holds={s.paused ? "Nothing new begins" : "They come one after the other"}
+              action={
+                <Button
+                  variant={s.paused ? "primary" : "secondary"}
+                  busy={busy === "pause"}
+                  onClick={() =>
+                    void run("pause", () => client.changeOldServer({ ...now, paused: !s.paused }))
+                  }
+                >
+                  {s.paused ? "Let it go on" : "Pause"}
+                </Button>
+              }
+            >
+              {s.paused
+                ? under(s) > 0
+                  ? "What is under way ends."
+                  : "Until you let it go on."
+                : "As you put them into the queue."}
+            </Rule>
+          )}
+          {some && (
+            <Rule
+              name="Each night"
+              holds={s.nightly ? "What has changed there is fetched" : "Nothing is fetched"}
+              action={
+                <Switch
+                  label="Fetch what has changed each night"
+                  hideLabel
+                  checked={s.nightly}
+                  disabled={busy !== ""}
+                  onChange={(nightly) =>
+                    void run("nightly", () => client.changeOldServer({ ...now, nightly }))
+                  }
+                />
+              }
+            >
+              Between 1 and 5 o'clock, for all projects from here that are not live yet. Their files
+              and databases become what they are over there.
+            </Rule>
+          )}
+          {hasPlans && data.packages.length > 0 && (
+            <Rule
+              name="Packages become plans"
+              holds={
+                openPackages(data).length > 0
+                  ? `${capital(inWords(openPackages(data).length))} of ${data.packages.length} ${openPackages(data).length === 1 ? "is" : "are"} not decided`
+                  : data.packages.length === 1
+                    ? "One package, and it is decided"
+                    : `${capital(inWords(data.packages.length))} packages, all decided`
+              }
+              action={<Button onClick={() => setPackages(true)}>Show them…</Button>}
+            >
+              <Dialog
+                open={packages}
+                onOpenChange={setPackages}
+                title="Packages become plans"
+                description="Say once for each package which plan its accounts get."
+                footer={<Button onClick={() => setPackages(false)}>Done</Button>}
+              >
+                <Packages data={data} onChange={onChange} />
+              </Dialog>
+              Which plan the accounts of each package get.{" "}
+              <Link to="/console/plans" className={textLink}>
+                Your plans
+              </Link>
+            </Rule>
+          )}
           <Rule
-            name="Whether anything begins"
-            holds={s.paused ? "Nothing new begins" : "They come one after the other"}
+            name="What is there"
+            holds={
+              s.lookedAt
+                ? `${s.accounts.toLocaleString("en")} ${s.accounts === 1 ? "account" : "accounts"}, as of ${formatTime(s.lookedAt)}`
+                : "Nobody has looked yet"
+            }
             action={
               <Button
-                variant={s.paused ? "primary" : "secondary"}
-                busy={busy === "pause"}
-                onClick={() =>
-                  void run("pause", () => client.changeOldServer({ ...now, paused: !s.paused }))
-                }
+                busy={busy === "look"}
+                disabled={s.looking}
+                onClick={() => void run("look", () => client.lookAtOldServer({ id: s.id }))}
               >
-                {s.paused ? "Let it go on" : "Pause"}
+                Look again
               </Button>
             }
           >
-            {s.paused
-              ? under(s) > 0
-                ? "What is under way ends."
-                : "Until you let it go on."
-              : "As you put them into the queue."}
+            {[
+              s.software,
+              data.spaces.length > 0 &&
+                `Over there, ${data.spaces.map((x) => `${formatBytes(x.freeBytes)} are free in ${x.folder}`).join(", ")}. An account is packed there without its files, so little of that is needed.`,
+              data.roomBytes !== undefined &&
+                `On ${s.nodeName}, where they come to, projects can take ${formatBytes(data.roomBytes)} more.`,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
           </Rule>
-        )}
-        {some && (
-          <Rule
-            name="Each night"
-            holds={s.nightly ? "What has changed there is fetched" : "Nothing is fetched"}
-            action={
-              <Switch
-                label="Fetch what has changed each night"
-                hideLabel
-                checked={s.nightly}
-                disabled={busy !== ""}
-                onChange={(nightly) =>
-                  void run("nightly", () => client.changeOldServer({ ...now, nightly }))
-                }
-              />
-            }
-          >
-            Between 1 and 5 o'clock, for all projects from here that are not live yet. Their files
-            and databases become what they are over there.
-          </Rule>
-        )}
-        {hasPlans && data.packages.length > 0 && (
-          <Rule
-            name="Packages become plans"
-            holds={
-              openPackages(data).length > 0
-                ? `${capital(inWords(openPackages(data).length))} of ${data.packages.length} ${openPackages(data).length === 1 ? "is" : "are"} not decided`
-                : data.packages.length === 1
-                  ? "One package, and it is decided"
-                  : `${capital(inWords(data.packages.length))} packages, all decided`
-            }
-            action={<Button onClick={() => setPackages(true)}>Show them…</Button>}
-          >
-            <Dialog
-              open={packages}
-              onOpenChange={setPackages}
-              title="Packages become plans"
-              description="Say once for each package which plan its accounts get."
-              footer={<Button onClick={() => setPackages(false)}>Done</Button>}
-            >
-              <Packages data={data} onChange={onChange} />
-            </Dialog>
-            Which plan the accounts of each package get.{" "}
-            <Link to="/console/plans" className={textLink}>
-              Your plans
-            </Link>
-          </Rule>
-        )}
-        <Rule
-          name="What is there"
-          holds={
-            s.lookedAt
-              ? `${s.accounts.toLocaleString("en")} ${s.accounts === 1 ? "account" : "accounts"}, as of ${formatTime(s.lookedAt)}`
-              : "Nobody has looked yet"
-          }
-          action={
-            <Button
-              busy={busy === "look"}
-              disabled={s.looking}
-              onClick={() => void run("look", () => client.lookAtOldServer({ id: s.id }))}
-            >
-              Look again
-            </Button>
-          }
-        >
-          {[
-            s.software,
-            data.spaces.length > 0 &&
-              `Over there, ${data.spaces.map((x) => `${formatBytes(x.freeBytes)} are free in ${x.folder}`).join(", ")}. An account is packed there without its files, so little of that is needed.`,
-            data.roomBytes !== undefined &&
-              `On ${s.nodeName}, where they come to, projects can take ${formatBytes(data.roomBytes)} more.`,
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-        </Rule>
-      </Rules>
+        </Rules>
+      </Under>
       {error && <Notice tone="danger">{error}</Notice>}
     </section>
   );

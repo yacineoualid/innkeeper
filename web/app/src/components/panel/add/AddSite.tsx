@@ -791,7 +791,11 @@ function WhereQuestion({
             </div>
             {bases.length > 1 ? (
               <div className="min-w-0 flex-1">
-                <SelectField label="Before" value={base} onChange={(e) => onBase(e.target.value)}>
+                <SelectField
+                  label="Below your domain"
+                  value={base}
+                  onChange={(e) => onBase(e.target.value)}
+                >
                   {bases.map((b) => (
                     <option key={b} value={b}>
                       .{b}

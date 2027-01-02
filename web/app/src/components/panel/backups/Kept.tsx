@@ -31,7 +31,8 @@ export function Kept({
           <ul aria-label="How long they are kept" className="flex gap-2.5">
             {kept.map(({ n, what }) => (
               <li key={what} className="flex-1 rounded-md bg-track px-3 py-2">
-                <span className="block text-xl font-semibold tabular-nums">{n}</span> {what}
+                <span className="block text-xl font-semibold tabular-nums">{n}</span>{" "}
+                <span>{what}</span>
               </li>
             ))}
           </ul>

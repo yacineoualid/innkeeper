@@ -2,7 +2,7 @@
 
 import { useQuery } from "@connectrpc/connect-query";
 import { type Site, WordPressService } from "@innkeeper/api";
-import { Badge, Button, buttonClasses, Menu, MenuItem, Trend } from "@innkeeper/ui";
+import { Badge, Button, buttonClasses, Heading, Menu, MenuItem, Trend } from "@innkeeper/ui";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowUp, Ellipsis, ExternalLink, FolderOpen, History, PanelsTopLeft } from "lucide-react";
 import {
@@ -60,18 +60,18 @@ const heading = "font-semibold underline-offset-4 [overflow-wrap:anywhere]";
 /** Its name, which leads to its page. */
 function Name({ site, className }: { site: Site; className: string }) {
   return (
-    <h3 className={className}>
+    <Heading className={className}>
       <Link to={projectPath} params={siteParams(site)} className="hover:underline">
         {site.name}
       </Link>
-    </h3>
+    </Heading>
   );
 }
 
 /** Where people find it. A site that is closed or not made yet has an address, too, but nothing to see there. */
 function Address({ site, is }: { site: Site; is: SiteStatus }) {
   const address = addressOf(site);
-  if (!address) return <span className="text-sm text-fg-muted">No address yet</span>;
+  if (!address) return <p className="text-sm text-fg-muted">No address yet</p>;
   const seen = is.how === "up" || is.how === "ready" || is.how === "down";
   return seen ? (
     <a
@@ -83,7 +83,7 @@ function Address({ site, is }: { site: Site; is: SiteStatus }) {
       {address}
     </a>
   ) : (
-    <span className="text-sm text-fg-muted [overflow-wrap:anywhere]">{address}</span>
+    <p className="text-sm text-fg-muted [overflow-wrap:anywhere]">{address}</p>
   );
 }
 
@@ -112,7 +112,8 @@ function MainButton({
       <Link
         to={projectPath}
         params={siteParams(site)}
-        className={`${buttonClasses({ variant })} ${className ?? ""}`}
+        // The lamp above leads there, too.
+        className={`${buttonClasses()} ${className ?? ""}`}
         aria-label={`Look at it: ${site.name}`}
       >
         Look at it
@@ -324,7 +325,7 @@ function ManyRow({ site, is, views, canManage }: SiteAtAGlance & { canManage: bo
           <Status is={is} />
         </span>
         <span className="text-end font-semibold tabular-nums max-sm:order-2 max-sm:ms-auto sm:w-12">
-          {is.how === "closed" ? "–" : views24(views)}
+          <span>{is.how === "closed" ? "–" : views24(views)}</span>
           <span className="sr-only"> page views in 24 hours</span>
         </span>
         <Trend values={views} label={describeTrend(views)} className="w-24 max-sm:order-2" />

@@ -12,6 +12,7 @@ import {
 import { ago, busy, customers, day, dayIn, GB, hour, MB, minute, servers } from "../house.ts";
 import { type Made, made } from "../transport.ts";
 import { asCustomer, visitor } from "../visitor.ts";
+import { down } from "./hosting.ts";
 import { open } from "./support.ts";
 
 type Waits = MessageInitShape<typeof OpenNeedSchema>;
@@ -38,7 +39,7 @@ function forTheHost(): Waits[] {
         },
       ]
     : [];
-  return [
+  const broken: Waits[] = [
     {
       id: "site:cafe-lumen.example",
       kind: OpenNeedKind.SITE,
@@ -49,6 +50,9 @@ function forTheHost(): Waits[] {
       link: "/panel/projects/cafe-lumen/sites",
       since: ago(41 * minute),
     },
+  ];
+  return [
+    ...(down.has("cafe-lumen-website") ? broken : []),
     ...tickets,
     {
       id: "order",
@@ -127,8 +131,10 @@ function forTheHost(): Waits[] {
 /** And for a customer: Luca's site does not work, and Anna's card runs out. */
 function forCustomer(): Waits[] {
   const c = asCustomer();
-  if (c?.id === "cafe-lumen") return [site(c.project, "website", 41)];
-  if (c?.id === "studio-kern") return [site(c.project, "vogel-fotografie", 19)];
+  const broken = (project: string, name: string, minutes: number) =>
+    down.has(`${project}-${name}`) ? [site(project, name, minutes)] : [];
+  if (c?.id === "cafe-lumen") return broken(c.project, "website", 41);
+  if (c?.id === "studio-kern") return broken(c.project, "vogel-fotografie", 19);
   return c?.id === "annas-tulips" ? [card] : [];
 }
 

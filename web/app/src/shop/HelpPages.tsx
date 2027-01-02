@@ -10,6 +10,7 @@ import { errorMessage } from "../lib/errors.ts";
 import { at } from "../lib/frontWords.ts";
 import { helpWords } from "./helpWords.ts";
 import { isNotFound, NotHere } from "./ShopApp.tsx";
+import { useTitle } from "./title.ts";
 import { type Language, shopWords } from "./words.ts";
 
 export type HelpClient = Pick<
@@ -18,7 +19,15 @@ export type HelpClient = Pick<
 >;
 
 /** All help pages of the host's, or those for some words (ADR-0055). */
-export function HelpPages({ client, language }: { client: HelpClient; language: Language }) {
+export function HelpPages({
+  client,
+  language,
+  host,
+}: {
+  client: HelpClient;
+  language: Language;
+  host?: string;
+}) {
   const w = helpWords[language];
   const [words, setWords] = useState("");
   const [sought, setSought] = useState("");
@@ -36,9 +45,7 @@ export function HelpPages({ client, language }: { client: HelpClient; language: 
       over = true;
     };
   }, [client, language, sought]);
-  useEffect(() => {
-    document.title = w.title;
-  }, [w]);
+  useTitle(w.title, host);
   const pages = found?.pages;
   const by = found?.words ?? "";
   const subjects = [...new Set(pages?.map((p) => p.subject))];
@@ -137,10 +144,13 @@ export function HelpPage({
   client,
   slug,
   language,
+  host,
 }: {
   client: HelpClient;
   slug: string;
   language: Language;
+  /** Whose page it is, for the title. */
+  host?: string;
 }) {
   const w = helpWords[language];
   const [read, setRead] = useState<ReadHelpPageResponse>();
@@ -156,9 +166,7 @@ export function HelpPage({
     };
   }, [client, slug, language]);
   const page = read?.page;
-  useEffect(() => {
-    if (page) document.title = page.title;
-  }, [page]);
+  useTitle(page?.title, host);
   const all = (
     <a href={at("/store/help", language)} className="text-sm underline underline-offset-4">
       {w.all}

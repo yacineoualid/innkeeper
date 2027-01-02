@@ -76,13 +76,13 @@ export function ShopApp({
       />
     );
   } else if (part === "news") {
-    page = <NewsPage client={news} language={language} />;
+    page = <NewsPage client={news} language={language} host={front?.host} />;
   } else if (part === "help") {
     // Whoever looks for help finds it, whether there is a shop or not.
     page = id ? (
-      <HelpPage client={help} slug={id} language={language} />
+      <HelpPage client={help} slug={id} language={language} host={front?.host} />
     ) : (
-      <HelpPages client={help} language={language} />
+      <HelpPages client={help} language={language} host={front?.host} />
     );
   } else if (error) {
     page = (
@@ -126,7 +126,7 @@ export function ShopApp({
       />
     );
   } else if (part === "text") {
-    page = <TextPage client={client} versionId={id} language={language} />;
+    page = <TextPage client={client} versionId={id} language={language} host={front.host} />;
   } else {
     page = <NotHere language={language} />;
   }

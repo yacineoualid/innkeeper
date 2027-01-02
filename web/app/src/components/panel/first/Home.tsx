@@ -10,7 +10,7 @@ import {
   PlanService,
   type ProjectLimit,
 } from "@innkeeper/api";
-import { buttonClasses, Card, Meter, Nights, Notice, PageHead } from "@innkeeper/ui";
+import { buttonClasses, Card, Meter, Nights, Notice, PageHead, Under } from "@innkeeper/ui";
 import { ArrowLeftRight, Boxes, FolderOpen, PenLine, Plus } from "lucide-react";
 import type { ReactNode } from "react";
 import { isBringing, mayBring } from "../../../lib/bring.ts";
@@ -86,7 +86,9 @@ export function ProjectHome({ project, canManage }: { project: Account; canManag
               </SectionLink>
             )}
           </div>
-          <SiteCards sites={sites} canManage={canManage} />
+          <Under>
+            <SiteCards sites={sites} canManage={canManage} />
+          </Under>
         </section>
       )}
       {list.isPending && <p className="text-fg-muted">Loading…</p>}

@@ -7,6 +7,7 @@ import { Notice } from "@innkeeper/ui";
 import { useEffect, useState } from "react";
 import { Answer } from "../components/ai/Answer.tsx";
 import { errorMessage } from "../lib/errors.ts";
+import { useTitle } from "./title.ts";
 import { type Language, shopWords } from "./words.ts";
 
 export type NewsClient = Pick<Client<typeof NewsService>, "listNews">;
@@ -17,7 +18,15 @@ export const newsWords: Record<Language, { title: string; none: string; feed: st
 };
 
 /** The host's news for everybody (ADR-0055, decision 9). */
-export function NewsPage({ client, language }: { client: NewsClient; language: Language }) {
+export function NewsPage({
+  client,
+  language,
+  host,
+}: {
+  client: NewsClient;
+  language: Language;
+  host?: string;
+}) {
   const w = newsWords[language];
   const [news, setNews] = useState<NewsInList[]>();
   const [error, setError] = useState<unknown>();
@@ -32,14 +41,14 @@ export function NewsPage({ client, language }: { client: NewsClient; language: L
     };
   }, [client, language]);
   const feed = `/store/news.xml?language=${language}`;
+  useTitle(w.title, host);
   // Programs that read feeds find it by this.
   useEffect(() => {
-    document.title = w.title;
     const link = document.createElement("link");
     Object.assign(link, { rel: "alternate", type: "application/atom+xml", href: feed });
     document.head.append(link);
     return () => link.remove();
-  }, [w, feed]);
+  }, [feed]);
   return (
     <div className="flex max-w-3xl flex-col gap-6">
       <h1 className="text-3xl font-semibold tracking-tight">{w.title}</h1>

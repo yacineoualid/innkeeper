@@ -3,7 +3,17 @@
 import { create } from "@bufbuild/protobuf";
 import { useQuery } from "@connectrpc/connect-query";
 import { Nameservers, SetupAnswersSchema, SetupService } from "@innkeeper/api";
-import { Field, Notice, PageHead, Rules, Skeleton, Thing, Things, thingLink } from "@innkeeper/ui";
+import {
+  Field,
+  Notice,
+  PageHead,
+  Rules,
+  Skeleton,
+  Thing,
+  Things,
+  thingLink,
+  Under,
+} from "@innkeeper/ui";
 import { useIsFetching } from "@tanstack/react-query";
 import { Link, useLocation } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -217,11 +227,13 @@ export function Settings() {
                 <h2 id={`${g.id}-title`} className="text-xl font-semibold">
                   {settingGroups[g.id]}
                 </h2>
-                <Rules label={settingGroups[g.id]}>
-                  {g.settings.map((s) => (
-                    <Keyed key={s.id}>{s.rule}</Keyed>
-                  ))}
-                </Rules>
+                <Under>
+                  <Rules label={settingGroups[g.id]}>
+                    {g.settings.map((s) => (
+                      <Keyed key={s.id}>{s.rule}</Keyed>
+                    ))}
+                  </Rules>
+                </Under>
               </section>
             ))}
           {others.length > 0 && (

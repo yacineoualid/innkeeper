@@ -96,7 +96,7 @@ describe("the room of a plan", () => {
     expect(says(2, 2)).toBe("Your plan has room for two sites, and both are there.");
     expect(says(1, 1)).toBe("Your plan has room for one site, and that is there.");
     expect(says(1, 3)).toBe("Your plan has room for one site, and three are there.");
-    expect(says(2, 12)).toBe("Your plan has room for two sites, and 12 are there.");
+    expect(says(2, 14)).toBe("Your plan has room for two sites, and 14 are there.");
     expect(says(0, 0, LimitKind.MAILBOXES)).toBe("Your plan has no room for mailboxes.");
     expect(fullOf(LimitKind.DATABASES, { most: 3, used: 3 }, "The project's plan")).toBe(
       "The project's plan has room for three databases, and all three are there.",

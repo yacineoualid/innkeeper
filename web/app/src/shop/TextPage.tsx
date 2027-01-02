@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Answer } from "../components/ai/Answer.tsx";
 import { errorMessage } from "../lib/errors.ts";
 import { isNotFound, NotHere, type ShopClient } from "./ShopApp.tsx";
+import { useTitle } from "./title.ts";
 import { type Language, shopWords } from "./words.ts";
 
 /** One of the host's texts, such as the terms. */
@@ -13,10 +14,13 @@ export function TextPage({
   client,
   versionId,
   language,
+  host,
 }: {
   client: ShopClient;
   versionId: string;
   language: Language;
+  /** Whose text it is, for the title. */
+  host?: string;
 }) {
   const [text, setText] = useState<ReadShopTextResponse>();
   const [error, setError] = useState<unknown>();
@@ -30,9 +34,7 @@ export function TextPage({
       over = true;
     };
   }, [client, versionId, language]);
-  useEffect(() => {
-    if (text) document.title = text.name;
-  }, [text]);
+  useTitle(text?.name, host);
   if (isNotFound(error)) return <NotHere language={language} />;
   if (error) return <Notice tone="danger">{errorMessage(error)}</Notice>;
   if (!text) return <p className="text-fg-muted">{shopWords[language].loading}</p>;
