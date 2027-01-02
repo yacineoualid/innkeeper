@@ -19,6 +19,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/yacineoualid/innkeeper/internal/holes"
 	"github.com/yacineoualid/innkeeper/internal/updater"
 	"github.com/yacineoualid/innkeeper/internal/updater/signature"
 	"github.com/yacineoualid/innkeeper/internal/updater/state"
@@ -32,6 +33,8 @@ Usage:
   ik-update status                Print how far the last update is, as JSON
   ik-update verify DIR [VERSION]  Check that Innkeeper's release workflow signed the
                                   SHA256SUMS in a folder, for a version or any
+  ik-update verify-holes DIR      Check that Innkeeper's workflow signed the list of
+                                  known holes in a folder (holes.json.gz)
   ik-update version               Print the version
 
 systemd starts "ik-update run".
@@ -65,6 +68,8 @@ func run(ctx context.Context, args []string, stdout io.Writer) error {
 		return status(stdout)
 	case command == "verify" && (len(args) == 1 || len(args) == 2):
 		return verify(append(args, "")[:2])
+	case command == "verify-holes" && len(args) == 1:
+		return verifyHoles(args[0])
 	case command == "start" && len(args) == 1:
 		return start(ctx, args[0])
 	case command == "run" && len(args) == 0:
@@ -87,17 +92,36 @@ func status(stdout io.Writer) error {
 }
 
 func verify(args []string) error {
-	c, err := updater.ReadConfig(updater.ConfigFile, 0)
+	c, files, err := signed(args[0], signature.Sums, signature.Bundle)
 	if err != nil {
 		return err
 	}
+	return signature.Check(files[0], files[1], args[1], c.VerificationKeys(updater.KeysCache))
+}
+
+// verifyHoles is for the control plane, which does not run as root. What Sigstore says of its keys today is kept
+// beside the list then.
+func verifyHoles(dir string) error {
+	c, files, err := signed(dir, holes.File, holes.Signature)
+	if err != nil {
+		return err
+	}
+	return signature.CheckHoles(files[0], files[1], c.VerificationKeys(filepath.Join(dir, "keys")))
+}
+
+// signed reads the settings, and a file with its signature.
+func signed(dir, name, bundle string) (updater.Config, [2][]byte, error) {
 	var files [2][]byte
-	for i, name := range []string{signature.Sums, signature.Bundle} {
-		if files[i], err = os.ReadFile(filepath.Join(args[0], name)); err != nil { //nolint:gosec // named by who runs it
-			return err
+	c, err := updater.ReadConfig(updater.ConfigFile, 0)
+	if err != nil {
+		return c, files, err
+	}
+	for i, name := range []string{name, bundle} {
+		if files[i], err = os.ReadFile(filepath.Join(dir, name)); err != nil { //nolint:gosec // named by who runs it
+			return c, files, err
 		}
 	}
-	return signature.Check(files[0], files[1], args[1], c.VerificationKeys(updater.KeysCache))
+	return c, files, nil
 }
 
 // start has the service carry out an update.

@@ -36,6 +36,9 @@ func Workflow(tag string) string {
 	return "https://github.com/yacineoualid/innkeeper/.github/workflows/release.yml@refs/tags/" + tag
 }
 
+// Lister is who signs the list of known holes.
+const Lister = "https://github.com/yacineoualid/innkeeper/.github/workflows/holes.yml@refs/heads/main"
+
 // Authority is a Sigstore for tests: who gives out certificates, the public log
 // of these, and that of signatures.
 type Authority struct {

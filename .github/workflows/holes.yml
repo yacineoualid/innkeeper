@@ -1,0 +1,119 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+#
+# Makes the list of known holes in WordPress every three hours, signs it, and
+# puts it on the branch "lists", from where each installation loads it
+# (ADR-0089). On a pull request it only makes the list.
+#
+# Installations take a list only if this file, as it is in main, signed it
+# (internal/updater/signature). To rename it is to make them all go without.
+name: Known holes
+
+on:
+  schedule:
+    - cron: "17 */3 * * *"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/holes.yml
+      - internal/holes/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: holes-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  GOTOOLCHAIN: go1.27.5
+
+jobs:
+  # It reads what others wrote, and can change nothing.
+  make:
+    name: Make the list
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Get the list of before, if there is one
+        run: |
+          mkdir -p dist/last dist/lists
+          if git fetch --quiet --depth 1 "https://github.com/$GITHUB_REPOSITORY" refs/heads/lists; then
+            git archive FETCH_HEAD | tar -x -C dist/last
+            cp dist/last/names.json.gz dist/lists/
+          fi
+      - name: Get the CVE list
+        run: git clone --quiet --depth 1 --no-checkout https://github.com/CVEProject/cvelistV5 "$RUNNER_TEMP/cve"
+      - name: Make the list
+        run: |
+          set -o pipefail
+          of=$(git -C "$RUNNER_TEMP/cve" rev-parse HEAD)
+          git -C "$RUNNER_TEMP/cve" archive HEAD cves |
+            go run ./internal/holes/maker/make -of "$of" -names dist/lists/names.json.gz -last dist/last/holes.json.gz dist/lists |
+            tee -a "$GITHUB_STEP_SUMMARY"
+          ls -l dist/lists
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lists
+          path: dist/lists/
+          if-no-files-found: error
+          retention-days: 3
+
+  # The only job that can write to the repository or get an OIDC token. It runs
+  # none of the project's code: only cosign, built from checksummed Go source,
+  # git and gh.
+  publish:
+    name: Sign and publish
+    needs: make
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write # the branch "lists"
+      id-token: write # sign with this workflow's identity
+      actions: read # download this run's artefact
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          # No cache in the job that signs: build cosign from checked modules.
+          cache: false
+      - name: Install cosign
+        run: make tools-sign
+      - name: Download the list
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh run download "$GITHUB_RUN_ID" --name lists --dir dist/lists
+      - name: Sign it
+        working-directory: dist/lists
+        run: |
+          "$GITHUB_WORKSPACE/.bin/cosign" sign-blob --yes --bundle holes.json.gz.sigstore.json holes.json.gz
+          # Check it as people will.
+          "$GITHUB_WORKSPACE/.bin/cosign" verify-blob holes.json.gz --bundle holes.json.gz.sigstore.json \
+            --certificate-identity "https://github.com/$GITHUB_REPOSITORY/.github/workflows/holes.yml@refs/heads/main" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com
+      - name: Put it on its branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Nothing but these files, in one commit: the history would only grow.
+          mkdir "$RUNNER_TEMP/lists"
+          cp dist/lists/{holes.json.gz,holes.json.gz.sigstore.json,names.json.gz} packaging/lists/README.md "$RUNNER_TEMP/lists/"
+          cd "$RUNNER_TEMP/lists"
+          git init --quiet --initial-branch=lists
+          git add .
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit --quiet -m "Known holes in WordPress, $(date -u +'%F %H:%M') UTC"
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" \
+            push --quiet --force "https://github.com/$GITHUB_REPOSITORY" lists:refs/heads/lists
