@@ -29,7 +29,7 @@ func TestCopyName(t *testing.T) {
 		"a-very-long-name-for-one-site-32": "a-very-long-name-for-one-si-copy",
 		"twenty-seven-letters-long-x-yz":   "twenty-seven-letters-long-x-copy",
 	} {
-		got := copyName(of, func(name string) bool { return slices.Contains(taken, name) })
+		got := copyName(of, copySuffix, func(name string) bool { return slices.Contains(taken, name) })
 		if got != want || site.CheckName(got) != nil {
 			t.Errorf("a copy of %s: %q, %v", of, got, site.CheckName(got))
 		}

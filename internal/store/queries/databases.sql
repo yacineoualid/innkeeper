@@ -23,6 +23,7 @@ FROM databases d
 JOIN hosting_accounts a ON a.id = d.account_id
 LEFT JOIN node_objects o ON o.node_id = a.node_id AND o.kind = 'database' AND o.object_id = d.id
 WHERE d.account_id = @account_id AND d.removed_at IS NULL
+    AND NOT EXISTS (SELECT 1 FROM app_installations i JOIN sites s ON s.id = i.site_id WHERE i.database_id = d.id AND s.for_trying)
 ORDER BY d.engine, d.name;
 
 -- name: GetDatabase :one
@@ -65,6 +66,7 @@ FROM database_users u
 JOIN hosting_accounts a ON a.id = u.account_id
 LEFT JOIN node_objects o ON o.node_id = a.node_id AND o.kind = 'database_user' AND o.object_id = u.id
 WHERE u.account_id = @account_id AND u.removed_at IS NULL
+    AND NOT EXISTS (SELECT 1 FROM app_installations i JOIN sites s ON s.id = i.site_id WHERE i.database_user_id = u.id AND s.for_trying)
 ORDER BY u.engine, u.name;
 
 -- name: GetDatabaseUser :one

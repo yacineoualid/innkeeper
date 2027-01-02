@@ -374,7 +374,7 @@ func TestMyDataHasEveryTable(t *testing.T) {
 	why := map[string][]string{
 		"what the project has, which comes along with it, and only says who made it": {
 			"accepted_files", "app_installations", "backups", "container_app_variables", "container_apps", "database_users", "databases", "environment_variables", "ftp_accounts", "hosting_accounts",
-			"mail_addresses", "mail_domains", "mail_passwords", "mailboxes", "processes", "registry_logins", "restores", "sites", "suspensions", "zone_keys", "zone_versions", "zones", "ended_projects",
+			"mail_addresses", "mail_domains", "mail_passwords", "mailboxes", "processes", "registry_logins", "restores", "sites", "suspensions", "wordpress_tries", "zone_keys", "zone_versions", "zones", "ended_projects",
 		},
 		"the host's own, which only says who of the staff did it": {
 			"advice_put_away", "hooks", "join_tokens", "mail_let_go", "name_server_copies", "payment_services", "price_changes", "recovery_key", "registrars", "term_versions", "unwelcome", "update_runs", "vouchers", "left_out", "customer_places", "moves", "move_comparisons", "switches", "old_servers", "elsewhere_services", "bring_settings", "reseller_stops", "late_resellers", "old_billings", "old_words", "old_moves", "old_clients", "old_cards",

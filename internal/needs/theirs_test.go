@@ -128,6 +128,37 @@ func TestTheirClaims(t *testing.T) {
 	h.want(anna, "", "today: Show that lumen.example is yours")
 }
 
+// TestTheirUpdates: an update that made something worse waits for somebody, until another try or until they have seen to it.
+func TestTheirUpdates(t *testing.T) {
+	h := newHarness(t)
+	lumen, kern := h.customer("Café Lumen", nil), h.customer("Studio Kern", nil)
+	project := h.project("lumen", lumen)
+	anna, rob := h.joins("anna", lumen, "owner"), h.joins("rob", lumen, "read_only")
+	shop, other := h.site(project, "shop"), h.site(h.project("kern", kern), "blog")
+	try := func(site uuid.UUID, ago time.Duration, outcome, updates string) {
+		h.exec(`INSERT INTO wordpress_tries (id, site_id, at_night, wanted, state, outcome, tried, started_at, since, ended_at) VALUES (gen_random_uuid(), $1, true, '{}', 'ended', $2, $3, $4, $4, $4)`,
+			site, outcome, `{"updates": [`+updates+`]}`, h.now.Add(-ago))
+	}
+	worse := func(title string) string {
+		return `{"kind": "plugin", "name": "x", "title": "` + title + `", "to": "11.4", "state": "worse", "worse": [{"path": "/checkout/", "title": "Checkout", "faults": [{"what": "fails", "was": 200, "is": 500}]}]}`
+	}
+	try(other, time.Hour, "held", worse("Theirs"))
+	try(shop, 3*time.Hour, "updated", `{"kind": "core", "title": "WordPress", "to": "7.2", "state": "good"}`)
+	h.want(anna, "")
+	try(shop, 2*time.Hour, "updated", `{"kind": "core", "title": "WordPress", "to": "7.2", "state": "good"}, `+worse("WooCommerce"))
+	h.want(anna, "", "soon: WooCommerce 11.4 does not go well with shop")
+	h.want(rob, "")
+	if n := h.list(anna, "")[0]; n.GetWhy() != "Tried on a copy: the page Checkout answers with the error 500. The site keeps the version that it has." || !strings.HasSuffix(n.GetLink(), "/sites/shop") {
+		t.Errorf("%v", n)
+	}
+	h.exec("UPDATE wordpress_tries SET settled = true WHERE site_id = $1", shop)
+	h.want(anna, "")
+	try(shop, time.Hour, "held", worse("WooCommerce")+", "+worse("Elementor"))
+	h.want(anna, "", "soon: 2 updates do not go well with shop")
+	try(shop, time.Minute, "failed", "")
+	h.want(anna, "")
+}
+
 func TestTheirMoney(t *testing.T) {
 	h := newHarness(t)
 	lumen := h.customer("Café Lumen", nil)

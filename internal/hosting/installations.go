@@ -259,7 +259,7 @@ func (s *Service) appDatabase(ctx context.Context, tx pgx.Tx, q *db.Queries, a d
 	}
 	if _, err := audit.Append(ctx, q, now, audit.Event{
 		Action: audit.ActionDatabaseCreated, ActorUserID: by, ActorIP: ip, TargetType: "database", TargetID: created.ID.String(),
-		Details: map[string]string{"name": created.Name, "engine": database.MariaDB, "project": a.Name, "user": user.Name, "site": siteName},
+		Details: trying(ctx, map[string]string{"name": created.Name, "engine": database.MariaDB, "project": a.Name, "user": user.Name, "site": siteName}),
 	}); err != nil {
 		return uuid.Nil, uuid.Nil, "", err
 	}
@@ -572,9 +572,10 @@ func (s *Service) removeMade(ctx context.Context, tx pgx.Tx, q *db.Queries, i db
 	if err != nil {
 		return err
 	}
+	who, from := actor(by, ip)
 	if _, err := audit.Append(ctx, q, now, audit.Event{
-		Action: audit.ActionDatabaseUserRemoved, ActorUserID: &by, ActorIP: &ip, TargetType: "database_user", TargetID: u.ID.String(),
-		Details: map[string]string{"name": u.Name, "engine": u.Engine},
+		Action: audit.ActionDatabaseUserRemoved, ActorUserID: who, ActorIP: from, TargetType: "database_user", TargetID: u.ID.String(),
+		Details: trying(ctx, map[string]string{"name": u.Name, "engine": u.Engine}),
 	}); err != nil {
 		return err
 	}

@@ -246,3 +246,22 @@ func harmless(at string) bool {
 	}
 	return len(q) <= 3
 }
+
+// Text is what a page says, for others who compare pages.
+type Text struct {
+	Title string
+	// Lines are what a visitor reads, and PHP the messages of PHP among them.
+	Lines, PHP []string
+	// Parts are the pictures, styles and scripts of the same site, as paths.
+	Parts []string
+}
+
+// ReadText reads a page that came from at. Whoever wrote it may be hostile.
+func ReadText(body []byte, contentType string, at *url.URL) Text {
+	p := &page{at: at}
+	_ = p.read(bytes.NewReader(body), contentType) // from memory it cannot fail
+	return Text{Title: p.Title, Lines: p.Lines, PHP: p.PHP, Parts: p.within(p.parts, func(host string) bool { return host == at.Hostname() })}
+}
+
+// Key is a line without what changes by itself, such as a date or a count.
+func Key(line string) string { return key(line) }

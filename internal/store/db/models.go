@@ -2296,6 +2296,10 @@ type Site struct {
 	CopyOf                 *uuid.UUID
 	CopyAddress            string
 	CopiedAt               *time.Time
+	ForTrying              bool
+	UpdatesAtNight         bool
+	NightLookedAt          *time.Time
+	PagesToLookAt          []string
 }
 
 type SiteCheck struct {
@@ -2870,6 +2874,24 @@ type Withdrawal struct {
 	ClosedBy       *uuid.UUID
 	BrandID        uuid.UUID
 	SellerID       uuid.UUID
+}
+
+type WordpressTry struct {
+	ID        uuid.UUID
+	SiteID    uuid.UUID
+	CopyID    *uuid.UUID
+	AskedBy   *uuid.UUID
+	AtNight   bool
+	Wanted    []byte
+	State     string
+	Outcome   string
+	Message   string
+	Tried     []byte
+	StartedAt time.Time
+	Since     time.Time
+	EndedAt   *time.Time
+	ToldAt    *time.Time
+	Settled   bool
 }
 
 type Zone struct {

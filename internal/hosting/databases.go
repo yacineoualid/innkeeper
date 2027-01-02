@@ -487,10 +487,11 @@ func (s *Service) removeDatabase(ctx context.Context, tx pgx.Tx, q *db.Queries, 
 	if err := q.TouchDatabaseUsers(ctx, db.TouchDatabaseUsersParams{Ids: users, Now: now}); err != nil {
 		return err
 	}
+	who, from := actor(by, ip)
 	_, err = audit.Append(ctx, q, now, audit.Event{
-		Action: audit.ActionDatabaseRemoved, ActorUserID: &by, ActorIP: &ip,
+		Action: audit.ActionDatabaseRemoved, ActorUserID: who, ActorIP: from,
 		TargetType: "database", TargetID: id.String(),
-		Details: map[string]string{"name": removed.Name, "engine": removed.Engine},
+		Details: trying(ctx, map[string]string{"name": removed.Name, "engine": removed.Engine}),
 	})
 	if err != nil {
 		return err
@@ -920,6 +921,7 @@ func (s *Service) Run(ctx context.Context) {
 	wg.Go(func() { s.watchFetches(ctx) })
 	wg.Go(func() { s.watchNewSites(ctx) })
 	wg.Go(func() { s.watchClaims(ctx) })
+	wg.Go(func() { s.watchTries(ctx) })
 	t := time.NewTicker(toolsEvery)
 	defer t.Stop()
 	for {

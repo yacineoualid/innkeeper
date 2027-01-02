@@ -43,14 +43,37 @@ make_copy() {
 	rm -rf "${store:?}/old"
 }
 
+# still KIND NAME...: those of them whose newest version is the one that was tried
+# on a copy (ADR-0088), or all if nothing was.
+still() {
+	local kind=$1 name there want
+	shift
+	if [[ -z ${WP_TRIED:-} ]]; then
+		printf '%s\n' "$@"
+		return
+	fi
+	there=$(wp "$kind" list --update=available --fields=name,update_version --format=csv)
+	for name; do
+		want=$(awk -v kind="$kind" -v name="$name" '$1 == kind && $2 == name { print $3 }' <<<"$WP_TRIED")
+		if [[ -n $want ]] && grep -qxF -- "$name,$want" <<<"$there"; then
+			echo "$name"
+		else
+			echo "$name has another version by now than the one that was tried, so it stays as it is." >&2
+		fi
+	done
+}
+
 update() {
-	local failed='' plugins=() themes=() network=()
+	local failed='' core plugins=() themes=() network=()
 	if bare core is-installed --network 2>/dev/null; then network=(--network); fi
 	read -ra plugins <<<"$WP_PLUGINS"
 	read -ra themes <<<"$WP_THEMES"
+	if ((${#plugins[@]} > 0)); then readarray -t plugins < <(still plugin "${plugins[@]}"); fi
+	if ((${#themes[@]} > 0)); then readarray -t themes < <(still theme "${themes[@]}"); fi
 	if [[ $WP_CORE == yes ]]; then
 		echo "Updating WordPress."
-		{ wp core update && wp core update-db "${network[@]}"; } || failed=yes
+		core=$(awk '$1 == "core" { print $2 }' <<<"${WP_TRIED:-}")
+		{ wp core update ${core:+--version="$core"} && wp core update-db "${network[@]}"; } || failed=yes
 	fi
 	if ((${#plugins[@]} > 0)); then
 		echo "Updating plugins."

@@ -567,7 +567,10 @@ func newServices(ctx context.Context, o options, st *store.Store, book *brands.B
 		BackUpStopped: func(ctx context.Context, q *db.Queries, project uuid.UUID) error {
 			return backupSvc.BackUpStopped(ctx, q, project)
 		},
-		PanelHost: panelHost(o.publicURL), Tell: noticeSvc.TellInTheirs, Host: reports.HostFor,
+		PanelHost: panelHost(o.publicURL), Tell: noticeSvc.TellInTheirs, Host: reports.HostFor, PanelURL: o.publicURL,
+		News: func(ctx context.Context, tx pgx.Tx, q *db.Queries, customer *uuid.UUID, subject, text string) (bool, error) {
+			return noticeSvc.Send(ctx, tx, q, customer, notices.Sites, subject, text)
+		},
 	}, log)
 	statusURL := func(ctx context.Context, q *db.Queries) (string, error) {
 		return answers.StatusURL(ctx, q, o.publicURL)

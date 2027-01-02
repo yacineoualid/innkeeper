@@ -15,6 +15,7 @@ import (
 	domainv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/domain/v1"
 	needv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/need/v1"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/hosting/tried"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
 
@@ -105,7 +106,7 @@ func (s *Service) customers(ctx context.Context, q *db.Queries, t *theirs) ([]ne
 	var out []need
 	looks := []func(context.Context, *db.Queries, *theirs) ([]need, error){}
 	if len(t.ids) > 0 {
-		looks = append(looks, s.theirAlerts, s.theirSpace, s.theirDomainsHere, s.theirMail, s.theirSecurity, s.theirArrivals)
+		looks = append(looks, s.theirAlerts, s.theirSpace, s.theirDomainsHere, s.theirMail, s.theirSecurity, s.theirUpdates, s.theirArrivals)
 	}
 	if len(t.firms) > 0 {
 		looks = append(looks, s.theirBills, s.theirCards, s.theirDomains)
@@ -310,6 +311,30 @@ func (s *Service) theirSecurity(ctx context.Context, _ *db.Queries, t *theirs) (
 		n := need{id: "advice:" + a.GetId(), kind: needv1.OpenNeedKind_OPEN_NEED_KIND_SECURITY, urgency: today, title: a.GetTitle(), why: a.GetWhy(), action: look, link: a.GetLink()}
 		if len(t.projects) > 1 && !strings.Contains(n.title, a.GetProjectName()) {
 			n.title += " in " + a.GetProjectName()
+		}
+		out = append(out, n)
+	}
+	return out, nil
+}
+
+// theirUpdates are updates of WordPress that made something worse when they were tried, and stayed out (ADR-0088).
+func (s *Service) theirUpdates(ctx context.Context, q *db.Queries, t *theirs) ([]need, error) {
+	rows, err := q.TriesThatNeed(ctx, t.ids)
+	if err != nil {
+		return nil, err
+	}
+	var out []need
+	for _, r := range rows {
+		held := tried.Held(tried.Of(r.Tried))
+		if len(held) == 0 {
+			continue
+		}
+		n := need{
+			id: "update:" + r.ID.String(), kind: needv1.OpenNeedKind_OPEN_NEED_KIND_UPDATE, urgency: soon, title: held[0].GetTitle() + " " + held[0].GetTo() + " does not go well with " + r.Site,
+			why: "Tried on a copy: " + tried.Worse(held[0]) + ". The site keeps the version that it has.", action: "See what was worse", link: site(r.AccountID, r.Site), since: *r.EndedAt,
+		}
+		if len(held) > 1 {
+			n.title = number(len(held)) + " updates do not go well with " + r.Site
 		}
 		out = append(out, n)
 	}

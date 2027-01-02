@@ -305,6 +305,9 @@ func newLine(r db.LatelyInRow, who actorsOf, of places) *line {
 	if err := json.Unmarshal(r.Details, &d); err != nil {
 		return nil
 	}
+	if d["trying"] != "" {
+		return nil // a copy that came and went by itself: the try of updates is told
+	}
 	told := say.tell(d)
 	if told.what == "" {
 		return nil

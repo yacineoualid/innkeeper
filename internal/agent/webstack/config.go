@@ -378,6 +378,8 @@ var (
 	copyPayments []byte
 	//go:embed copy-after.php
 	copyAfter []byte
+	//go:embed pages.php
+	pagesThatMatter []byte
 	//go:embed copy-changes.php
 	copyChanges []byte
 	// CopyPlugin is the must-use plugin that the agent keeps in a copy.
@@ -389,7 +391,7 @@ var (
 func wordPressFiles() map[string][]byte {
 	return map[string][]byte{
 		"page-cache.php": pageCacheHook, "copy.php": copyHook, "copy-settings.php": copySettings, "address.php": changeAddress, "copy-plugin.php": []byte(CopyPlugin),
-		"payments.php": copyPayments, "copy-changes.php": copyChanges, "copy-after.php": copyAfter,
+		"payments.php": copyPayments, "copy-changes.php": copyChanges, "copy-after.php": copyAfter, "pages.php": pagesThatMatter,
 	}
 }
 

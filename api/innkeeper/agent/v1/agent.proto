@@ -1263,6 +1263,7 @@ message StartWordPressJobRequest {
     WordPressUndo undo = 4;
     WordPressMove move = 5;
     WordPressBring bring = 6;
+    WordPressTry try = 7;
   }
 }
 
@@ -1273,6 +1274,28 @@ message WordPressUpdate {
   repeated string plugins = 2;
   repeated string themes = 3;
   bool translations = 4;
+  // The versions that were tried on a copy. If there are any, whatever has another one by now stays as it is.
+  repeated WordPressVersion tried = 5;
+  // Pages to look at besides the home page, as paths. If one works no longer, all of it is undone.
+  repeated string pages = 6;
+}
+
+// WordPressVersion is a version of WordPress, a plugin or a theme.
+message WordPressVersion {
+  // "core", "plugin" or "theme".
+  string kind = 1;
+  // Empty for core.
+  string name = 2;
+  string version = 3;
+}
+
+// WordPressTry tries updates in a copy of a site (ADR-0088): it looks at the pages that matter, updates, and looks again. If something
+// is worse, it goes back and tries halves of them, until it is known which makes it so. The copy is not to be used afterwards.
+message WordPressTry {
+  // What is wanted. Translations are not tried.
+  WordPressUpdate update = 1;
+  // Pages that somebody has named, besides those that WordPress names.
+  repeated string paths = 2;
 }
 
 // WordPressUndo puts the last copy back.
@@ -1379,7 +1402,7 @@ message WordPressJob {
     // The site no longer worked, so the copy was put back.
     STATE_PUT_BACK = 4;
   }
-  // "update", "undo", "move" or "bring".
+  // "update", "undo", "move", "bring" or "try".
   string kind = 1;
   State state = 2;
   google.protobuf.Timestamp started_at = 3;
@@ -1387,8 +1410,57 @@ message WordPressJob {
   google.protobuf.Timestamp ended_at = 4;
   // What it says of itself, oldest first: the last lines.
   repeated string lines = 5;
-  // Why it failed, or what was wrong with the site.
+  // Why it failed, or what was wrong with the site. While updates are tried, what it does now.
   string message = 6;
+  // What came of trying updates, as far as it is known.
+  WordPressTried tried = 7;
+}
+
+message WordPressTried {
+  repeated WordPressTriedUpdate updates = 1;
+  repeated WordPressTriedPage pages = 2;
+}
+
+message WordPressTriedUpdate {
+  // "core", "plugin" or "theme".
+  string kind = 1;
+  string name = 2;
+  string title = 3;
+  string from = 4;
+  string to = 5;
+  // "good" if nothing was worse with it, "worse", "failed" if it could not be made, or "waiting".
+  string state = 6;
+  // Why it could not be made.
+  string problem = 7;
+  // What was worse, for "worse".
+  repeated WordPressWorsePage worse = 8;
+}
+
+// WordPressTriedPage is a page that was looked at.
+message WordPressTriedPage {
+  string path = 1;
+  string title = 2;
+  // "", "cart", "pay" or "inside".
+  string kind = 3;
+  // How long it took, before any update and with those that are good.
+  uint32 ms_before = 4;
+  uint32 ms_after = 5;
+  // It did not work before either, so nothing can be said of it.
+  bool failed_before = 6;
+}
+
+message WordPressWorsePage {
+  string path = 1;
+  string title = 2;
+  repeated WordPressFault faults = 3;
+}
+
+message WordPressFault {
+  // "fails", "leads", "says", "raw", "fields", "pays", "parts", "words" or "title": see internal/agent/pagelook.
+  string what = 1;
+  repeated string names = 2;
+  uint32 was = 3;
+  uint32 is = 4;
 }
 
 // OpenTerminalRequest asks for a shell as an account, in its cage and its

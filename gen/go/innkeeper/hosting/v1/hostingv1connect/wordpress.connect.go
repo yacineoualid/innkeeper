@@ -35,6 +35,18 @@ const (
 	// WordPressServiceUpdateWordPressProcedure is the procedure name of the WordPressService's
 	// UpdateWordPress RPC.
 	WordPressServiceUpdateWordPressProcedure = "/innkeeper.hosting.v1.WordPressService/UpdateWordPress"
+	// WordPressServiceTryWordPressUpdatesProcedure is the procedure name of the WordPressService's
+	// TryWordPressUpdates RPC.
+	WordPressServiceTryWordPressUpdatesProcedure = "/innkeeper.hosting.v1.WordPressService/TryWordPressUpdates"
+	// WordPressServiceReadWordPressTryProcedure is the procedure name of the WordPressService's
+	// ReadWordPressTry RPC.
+	WordPressServiceReadWordPressTryProcedure = "/innkeeper.hosting.v1.WordPressService/ReadWordPressTry"
+	// WordPressServiceStopWordPressTryProcedure is the procedure name of the WordPressService's
+	// StopWordPressTry RPC.
+	WordPressServiceStopWordPressTryProcedure = "/innkeeper.hosting.v1.WordPressService/StopWordPressTry"
+	// WordPressServiceSetWordPressCareProcedure is the procedure name of the WordPressService's
+	// SetWordPressCare RPC.
+	WordPressServiceSetWordPressCareProcedure = "/innkeeper.hosting.v1.WordPressService/SetWordPressCare"
 	// WordPressServiceUndoWordPressUpdateProcedure is the procedure name of the WordPressService's
 	// UndoWordPressUpdate RPC.
 	WordPressServiceUndoWordPressUpdateProcedure = "/innkeeper.hosting.v1.WordPressService/UndoWordPressUpdate"
@@ -82,6 +94,35 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1.File_innkeeper_hosting_v1_wordpress_proto.Services().ByName("WordPressService").Methods().ByName("UpdateWordPress"),
 			Procedure:  WordPressServiceUpdateWordPressProcedure,
+		}
+	})
+	wordPressServiceTryWordPressUpdatesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_hosting_v1_wordpress_proto.Services().ByName("WordPressService").Methods().ByName("TryWordPressUpdates"),
+			Procedure:  WordPressServiceTryWordPressUpdatesProcedure,
+		}
+	})
+	wordPressServiceReadWordPressTrySpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_hosting_v1_wordpress_proto.Services().ByName("WordPressService").Methods().ByName("ReadWordPressTry"),
+			Procedure:        WordPressServiceReadWordPressTryProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
+	wordPressServiceStopWordPressTrySpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_hosting_v1_wordpress_proto.Services().ByName("WordPressService").Methods().ByName("StopWordPressTry"),
+			Procedure:  WordPressServiceStopWordPressTryProcedure,
+		}
+	})
+	wordPressServiceSetWordPressCareSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_hosting_v1_wordpress_proto.Services().ByName("WordPressService").Methods().ByName("SetWordPressCare"),
+			Procedure:  WordPressServiceSetWordPressCareProcedure,
 		}
 	})
 	wordPressServiceUndoWordPressUpdateSpec = sync.OnceValue(func() connect.Spec {
@@ -158,6 +199,16 @@ type WordPressServiceClient interface {
 	// translations. A copy is made first, and put back at once if the site
 	// worked before and does not afterwards.
 	UpdateWordPress(context.Context, *v1.UpdateWordPressRequest) (*v1.UpdateWordPressResponse, error)
+	// TryWordPressUpdates makes updates on a copy of the site first, which comes and goes by itself (ADR-0088). The pages that matter are
+	// looked at before and after. Updates that make none of them worse are then made on the site, in the versions that were tried. The
+	// answer comes before any of that: ReadWordPressTry says how far it is.
+	TryWordPressUpdates(context.Context, *v1.TryWordPressUpdatesRequest) (*v1.TryWordPressUpdatesResponse, error)
+	// ReadWordPressTry returns the last try of a site, and how its updates are cared for.
+	ReadWordPressTry(context.Context, *v1.ReadWordPressTryRequest) (*v1.ReadWordPressTryResponse, error)
+	// StopWordPressTry gives up a try, as long as nothing has come to the site.
+	StopWordPressTry(context.Context, *v1.StopWordPressTryRequest) (*v1.StopWordPressTryResponse, error)
+	// SetWordPressCare has updates tried at night, and made if nothing is worse, or ends that. It also names pages to look at.
+	SetWordPressCare(context.Context, *v1.SetWordPressCareRequest) (*v1.SetWordPressCareResponse, error)
 	// UndoWordPressUpdate puts the copy from before the last change back. What
 	// was written to the site since then is lost.
 	UndoWordPressUpdate(context.Context, *v1.UndoWordPressUpdateRequest) (*v1.UndoWordPressUpdateResponse, error)
@@ -207,6 +258,16 @@ type WordPressServiceHandler interface {
 	// translations. A copy is made first, and put back at once if the site
 	// worked before and does not afterwards.
 	UpdateWordPress(context.Context, *v1.UpdateWordPressRequest) (*v1.UpdateWordPressResponse, error)
+	// TryWordPressUpdates makes updates on a copy of the site first, which comes and goes by itself (ADR-0088). The pages that matter are
+	// looked at before and after. Updates that make none of them worse are then made on the site, in the versions that were tried. The
+	// answer comes before any of that: ReadWordPressTry says how far it is.
+	TryWordPressUpdates(context.Context, *v1.TryWordPressUpdatesRequest) (*v1.TryWordPressUpdatesResponse, error)
+	// ReadWordPressTry returns the last try of a site, and how its updates are cared for.
+	ReadWordPressTry(context.Context, *v1.ReadWordPressTryRequest) (*v1.ReadWordPressTryResponse, error)
+	// StopWordPressTry gives up a try, as long as nothing has come to the site.
+	StopWordPressTry(context.Context, *v1.StopWordPressTryRequest) (*v1.StopWordPressTryResponse, error)
+	// SetWordPressCare has updates tried at night, and made if nothing is worse, or ends that. It also names pages to look at.
+	SetWordPressCare(context.Context, *v1.SetWordPressCareRequest) (*v1.SetWordPressCareResponse, error)
 	// UndoWordPressUpdate puts the copy from before the last change back. What
 	// was written to the site since then is lost.
 	UndoWordPressUpdate(context.Context, *v1.UndoWordPressUpdateRequest) (*v1.UndoWordPressUpdateResponse, error)
@@ -245,6 +306,10 @@ func RegisterWordPressServiceHandler(server *connect.Server, svc WordPressServic
 		connect.Method{Spec: wordPressServiceReadWordPressSpec(), Handler: adapter.readWordPress},
 		connect.Method{Spec: wordPressServiceSignInToWordPressSpec(), Handler: adapter.signInToWordPress},
 		connect.Method{Spec: wordPressServiceUpdateWordPressSpec(), Handler: adapter.updateWordPress},
+		connect.Method{Spec: wordPressServiceTryWordPressUpdatesSpec(), Handler: adapter.tryWordPressUpdates},
+		connect.Method{Spec: wordPressServiceReadWordPressTrySpec(), Handler: adapter.readWordPressTry},
+		connect.Method{Spec: wordPressServiceStopWordPressTrySpec(), Handler: adapter.stopWordPressTry},
+		connect.Method{Spec: wordPressServiceSetWordPressCareSpec(), Handler: adapter.setWordPressCare},
 		connect.Method{Spec: wordPressServiceUndoWordPressUpdateSpec(), Handler: adapter.undoWordPressUpdate},
 		connect.Method{Spec: wordPressServiceMoveWordPressSpec(), Handler: adapter.moveWordPress},
 		connect.Method{Spec: wordPressServiceCopyWordPressSpec(), Handler: adapter.copyWordPress},
@@ -269,6 +334,22 @@ func (UnimplementedWordPressServiceHandler) SignInToWordPress(context.Context, *
 
 func (UnimplementedWordPressServiceHandler) UpdateWordPress(context.Context, *v1.UpdateWordPressRequest) (*v1.UpdateWordPressResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.WordPressService.UpdateWordPress is not implemented")
+}
+
+func (UnimplementedWordPressServiceHandler) TryWordPressUpdates(context.Context, *v1.TryWordPressUpdatesRequest) (*v1.TryWordPressUpdatesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.WordPressService.TryWordPressUpdates is not implemented")
+}
+
+func (UnimplementedWordPressServiceHandler) ReadWordPressTry(context.Context, *v1.ReadWordPressTryRequest) (*v1.ReadWordPressTryResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.WordPressService.ReadWordPressTry is not implemented")
+}
+
+func (UnimplementedWordPressServiceHandler) StopWordPressTry(context.Context, *v1.StopWordPressTryRequest) (*v1.StopWordPressTryResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.WordPressService.StopWordPressTry is not implemented")
+}
+
+func (UnimplementedWordPressServiceHandler) SetWordPressCare(context.Context, *v1.SetWordPressCareRequest) (*v1.SetWordPressCareResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.WordPressService.SetWordPressCare is not implemented")
 }
 
 func (UnimplementedWordPressServiceHandler) UndoWordPressUpdate(context.Context, *v1.UndoWordPressUpdateRequest) (*v1.UndoWordPressUpdateResponse, error) {
@@ -326,6 +407,38 @@ func (c *wordPressServiceClient) SignInToWordPress(ctx context.Context, req *v1.
 func (c *wordPressServiceClient) UpdateWordPress(ctx context.Context, req *v1.UpdateWordPressRequest) (*v1.UpdateWordPressResponse, error) {
 	var res v1.UpdateWordPressResponse
 	if err := c.client.CallUnary(ctx, wordPressServiceUpdateWordPressSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *wordPressServiceClient) TryWordPressUpdates(ctx context.Context, req *v1.TryWordPressUpdatesRequest) (*v1.TryWordPressUpdatesResponse, error) {
+	var res v1.TryWordPressUpdatesResponse
+	if err := c.client.CallUnary(ctx, wordPressServiceTryWordPressUpdatesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *wordPressServiceClient) ReadWordPressTry(ctx context.Context, req *v1.ReadWordPressTryRequest) (*v1.ReadWordPressTryResponse, error) {
+	var res v1.ReadWordPressTryResponse
+	if err := c.client.CallUnary(ctx, wordPressServiceReadWordPressTrySpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *wordPressServiceClient) StopWordPressTry(ctx context.Context, req *v1.StopWordPressTryRequest) (*v1.StopWordPressTryResponse, error) {
+	var res v1.StopWordPressTryResponse
+	if err := c.client.CallUnary(ctx, wordPressServiceStopWordPressTrySpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *wordPressServiceClient) SetWordPressCare(ctx context.Context, req *v1.SetWordPressCareRequest) (*v1.SetWordPressCareResponse, error) {
+	var res v1.SetWordPressCareResponse
+	if err := c.client.CallUnary(ctx, wordPressServiceSetWordPressCareSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -427,6 +540,54 @@ func (h wordPressServiceHandler) updateWordPress(ctx context.Context, _ connect.
 		return err
 	}
 	res, err := h.svc.UpdateWordPress(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h wordPressServiceHandler) tryWordPressUpdates(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.TryWordPressUpdatesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.TryWordPressUpdates(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h wordPressServiceHandler) readWordPressTry(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ReadWordPressTryRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ReadWordPressTry(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h wordPressServiceHandler) stopWordPressTry(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.StopWordPressTryRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.StopWordPressTry(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h wordPressServiceHandler) setWordPressCare(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetWordPressCareRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetWordPressCare(ctx, &req)
 	if err != nil {
 		return err
 	}

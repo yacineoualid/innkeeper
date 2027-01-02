@@ -258,6 +258,10 @@ func (h wordPressHandler) UpdateWordPress(ctx context.Context, req *hostingv1.Up
 	if err := h.start(ctx, st, job, audit.ActionWordPressUpdated, updateDetails(req)); err != nil {
 		return nil, err
 	}
+	// Somebody has seen to what stayed out when it was tried.
+	if err := h.s.store.Queries().SettleWordPressTries(ctx, st.ID); err != nil {
+		return nil, h.s.fail(ctx, "settle the tried updates", err)
+	}
 	return &hostingv1.UpdateWordPressResponse{}, nil
 }
 
