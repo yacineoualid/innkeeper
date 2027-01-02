@@ -21,6 +21,10 @@ Somebody who can change the list can do two things. They can hide a hole, so tha
 | A site lies about its versions, so that nobody hears of a hole | It can, once somebody has broken in. It harms only itself, and the nightly look reads the files again | – (accepted) |
 | Somebody reads which holes the site of somebody else has | They are on the page of the site, and in what needs somebody, for those who may see or settle that. The host sees all, a reseller their customers' | `TestHoles` (needs); `TestStrangers` with the whole contract |
 | People get so many emails that they read none | One for each hole that anybody can use, once, for all sites of a customer together. One a week for others that stay open | `TestHoles` (hosting) |
+| Closing holes by itself breaks a site while nobody looks | Nobody has it who did not turn it on, or whose host did not. Only the part with the hole is updated. It is tried on a copy first, and the site goes back if it does not work ([copies](threat-note-copies.md#updates-that-are-tried)) | `TestCloseHoles` |
+| A forged list has sites update all the time | It is signed. And an update only brings what WordPress.org or the plugin's makers offer anyway. Each site is looked at once in 50 minutes at most, and a version that made it worse is not tried again | `TestCheckHoles`, `TestCloseHoles` |
+| One project keeps the server busy for all others | On each server, one site is tried after the other, whoever asks | `TestManyWordPresses` |
+| Turning a plugin off is used to take protection away, such as a plugin that guards the sign-in | Only those who may manage the site can, as in WordPress itself. It is in the log | `TestWordPressServiceAccessRules` |
 
 ## What is left
 

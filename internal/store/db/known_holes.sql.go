@@ -12,15 +12,16 @@ import (
 
 const getKnownHoles = `-- name: GetKnownHoles :one
 
-SELECT asked_at, looked_at, problem, etag, made_at FROM known_holes
+SELECT asked_at, looked_at, problem, etag, made_at, closes_everywhere FROM known_holes
 `
 
 type GetKnownHolesRow struct {
-	AskedAt  *time.Time
-	LookedAt *time.Time
-	Problem  string
-	Etag     string
-	MadeAt   *time.Time
+	AskedAt          *time.Time
+	LookedAt         *time.Time
+	Problem          string
+	Etag             string
+	MadeAt           *time.Time
+	ClosesEverywhere bool
 }
 
 // SPDX-License-Identifier: AGPL-3.0-only
@@ -35,6 +36,7 @@ func (q *Queries) GetKnownHoles(ctx context.Context) (GetKnownHolesRow, error) {
 		&i.Problem,
 		&i.Etag,
 		&i.MadeAt,
+		&i.ClosesEverywhere,
 	)
 	return i, err
 }
@@ -53,6 +55,18 @@ func (q *Queries) GetKnownHolesList(ctx context.Context) (GetKnownHolesListRow, 
 	var i GetKnownHolesListRow
 	err := row.Scan(&i.MadeAt, &i.List)
 	return i, err
+}
+
+const setClosingHoles = `-- name: SetClosingHoles :execrows
+UPDATE known_holes SET closes_everywhere = $1 WHERE closes_everywhere <> $1
+`
+
+func (q *Queries) SetClosingHoles(ctx context.Context, closesEverywhere bool) (int64, error) {
+	result, err := q.db.Exec(ctx, setClosingHoles, closesEverywhere)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const setKnownHoles = `-- name: SetKnownHoles :execrows

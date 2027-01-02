@@ -87,15 +87,22 @@ func (h wordPressHandler) TryWordPressUpdates(ctx context.Context, req *hostingv
 	}
 	// The agent checks the names.
 	wanted := &agentv1.WordPressUpdate{Core: req.GetCore(), Plugins: req.GetPlugins(), Themes: req.GetThemes(), Translations: req.GetTranslations()}
-	if err := h.beginTry(ctx, st.ID, wanted, p.UserID, auth.PeerAddr(ctx)); err != nil {
+	if err := h.beginTry(ctx, st.ID, wanted, tryFor{by: p.UserID, ip: auth.PeerAddr(ctx)}); err != nil {
 		return nil, h.s.fail(ctx, "begin to try updates", err)
 	}
 	h.s.wakeTries()
 	return &hostingv1.TryWordPressUpdatesResponse{}, nil
 }
 
-// beginTry has a copy made in which updates are to be tried. by and ip are not set at night.
-func (h wordPressHandler) beginTry(ctx context.Context, siteID uuid.UUID, wanted *agentv1.WordPressUpdate, by uuid.UUID, ip netip.Addr) error {
+// tryFor says who wants updates tried; nobody at night, or to close a hole.
+type tryFor struct {
+	by   uuid.UUID
+	ip   netip.Addr
+	hole bool
+}
+
+// beginTry has a copy made in which updates are to be tried.
+func (h wordPressHandler) beginTry(ctx context.Context, siteID uuid.UUID, wanted *agentv1.WordPressUpdate, of tryFor) error {
 	body, err := protojson.Marshal(wanted)
 	if err != nil {
 		return err
@@ -111,13 +118,13 @@ func (h wordPressHandler) beginTry(ctx context.Context, siteID uuid.UUID, wanted
 		} else if err != nil && !store.IsNotFound(err) {
 			return err
 		}
-		made, err := h.copySite(context.WithValue(ctx, tryingKey{}, true), tx, q, st, newCopy{by: by, ip: ip, now: now, trying: true})
+		made, err := h.copySite(context.WithValue(ctx, tryingKey{}, true), tx, q, st, newCopy{by: of.by, ip: of.ip, now: now, trying: true})
 		if err != nil {
 			return err
 		}
-		who, from := actor(by, ip)
+		who, from := actor(of.by, of.ip)
 		if err := q.InsertWordPressTry(ctx, db.InsertWordPressTryParams{
-			ID: uuid.New(), SiteID: siteID, CopyID: &made.ID, AskedBy: who, AtNight: who == nil, Wanted: body, Now: now,
+			ID: uuid.New(), SiteID: siteID, CopyID: &made.ID, AskedBy: who, AtNight: who == nil && !of.hole, ForAHole: of.hole, Wanted: body, Now: now,
 		}); err != nil {
 			return err
 		}
@@ -145,6 +152,11 @@ func (h wordPressHandler) StopWordPressTry(ctx context.Context, req *hostingv1.S
 	st, err := h.phpSite(ctx, req.GetSiteId())
 	if err != nil {
 		return nil, err
+	}
+	if n, err := h.s.store.Queries().TakeTurn(ctx, st.ID); err != nil {
+		return nil, h.s.fail(ctx, "stop waiting for its turn", err)
+	} else if n > 0 {
+		return &hostingv1.StopWordPressTryResponse{}, nil // nothing has begun yet
 	}
 	last, err := h.s.store.Queries().LastWordPressTry(ctx, st.ID)
 	switch {
@@ -187,18 +199,15 @@ func (h wordPressHandler) SetWordPressCare(ctx context.Context, req *hostingv1.S
 	if len(pages) > maxTriedPages {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf("pages: %d are the most", maxTriedPages))
 	}
-	night := "off"
-	if req.GetCare().GetAtNight() {
-		night = "on"
-	}
+	word := map[bool]string{true: "on", false: "off"}
 	ip := auth.PeerAddr(ctx)
 	err = h.s.store.Tx(ctx, func(q *db.Queries) error {
-		if _, err := q.SetWordPressCare(ctx, db.SetWordPressCareParams{ID: st.ID, AtNight: req.GetCare().GetAtNight(), Pages: pages}); err != nil {
+		if _, err := q.SetWordPressCare(ctx, db.SetWordPressCareParams{ID: st.ID, AtNight: req.GetCare().GetAtNight(), ClosesHoles: req.GetCare().GetClosesHoles(), Pages: pages}); err != nil {
 			return err
 		}
 		_, err := audit.Append(ctx, q, h.s.cfg.Now(), audit.Event{
 			Action: audit.ActionWordPressCare, ActorUserID: &p.UserID, ActorIP: &ip, TargetType: "site", TargetID: st.ID.String(),
-			Details: map[string]string{"name": st.Name, "at_night": night, "pages": strings.Join(pages, ", ")},
+			Details: map[string]string{"name": st.Name, "at_night": word[req.GetCare().GetAtNight()], "closes_holes": word[req.GetCare().GetClosesHoles()], "pages": strings.Join(pages, ", ")},
 		})
 		return err
 	})
@@ -213,8 +222,18 @@ func (h wordPressHandler) ReadWordPressTry(ctx context.Context, req *hostingv1.R
 	if err != nil {
 		return nil, err
 	}
-	out := &hostingv1.ReadWordPressTryResponse{Care: &hostingv1.WordPressCare{AtNight: st.UpdatesAtNight, Pages: st.PagesToLookAt}}
-	last, err := h.s.store.Queries().LastWordPressTry(ctx, st.ID)
+	q := h.s.store.Queries()
+	host, err := q.GetKnownHoles(ctx)
+	if err != nil {
+		return nil, h.s.fail(ctx, "read whether the host closes holes", err)
+	}
+	out := &hostingv1.ReadWordPressTryResponse{Care: &hostingv1.WordPressCare{
+		AtNight: st.UpdatesAtNight, Pages: st.PagesToLookAt, ClosesHoles: st.ClosesHoles, ClosesEverywhere: host.ClosesEverywhere,
+	}}
+	if out.Waits, err = q.WaitsForTurn(ctx, st.ID); err != nil {
+		return nil, h.s.fail(ctx, "read whether the site waits for its turn", err)
+	}
+	last, err := q.LastWordPressTry(ctx, st.ID)
 	if store.IsNotFound(err) {
 		return out, nil
 	}
@@ -294,13 +313,14 @@ func (s *Service) watchTries(ctx context.Context) {
 	quiet := time.Time{}
 	for {
 		open, err := s.tryOn(ctx)
-		if err != nil && ctx.Err() == nil {
+		if err = errors.Join(err, s.takeTurns(ctx)); err != nil && ctx.Err() == nil {
 			s.log.WarnContext(ctx, "could not go on with trying updates", "error", err)
 		}
 		if now := s.cfg.Now(); now.Sub(quiet) >= quietEvery {
 			quiet = now
 			for what, do := range map[string]func(context.Context) error{
 				"take away copies that are left over": s.dropLeftCopies, "try updates at night": s.tryAtNight, "tell of the night's updates": s.tellOfNight,
+				"close known holes": s.closeHoles, "tell of holes that were closed": s.tellOfClosed,
 			} {
 				if err := do(ctx); err != nil && ctx.Err() == nil {
 					s.log.WarnContext(ctx, "could not "+what, "error", err)
@@ -393,7 +413,12 @@ func (s *Service) stepTry(ctx context.Context, t db.OpenWordPressTriesRow) error
 		case job.GetKind() != "update" || job.GetStartedAt().AsTime().Before(t.Since.Add(-time.Minute)):
 			return end(tryFailed, "The server does not know of it any more.")
 		case job.GetState() == agentv1.WordPressJob_STATE_SUCCEEDED:
-			return end(tryUpdated, job.GetMessage())
+			if err := end(tryUpdated, job.GetMessage()); err != nil {
+				return err
+			}
+			// What was closed is gone from all lists at once.
+			_, err := s.readParts(ctx, t.SiteID)
+			return err
 		case job.GetState() == agentv1.WordPressJob_STATE_PUT_BACK:
 			return end(tryPutBack, job.GetMessage())
 		}
@@ -610,23 +635,22 @@ func (s *Service) tryAtNight(ctx context.Context) error {
 func (s *Service) location() *time.Location { return cmp.Or(s.cfg.Location, time.Local) }
 
 func (s *Service) trySiteAtNight(ctx context.Context, id uuid.UUID) error {
-	h, q := wordPressHandler{s}, s.store.Queries()
 	// First of all, so that one that cannot be asked does not keep the others waiting.
-	if err := q.SetNightLookedAt(ctx, db.SetNightLookedAtParams{ID: id, Now: s.cfg.Now()}); err != nil {
+	if err := s.store.Queries().SetNightLookedAt(ctx, db.SetNightLookedAtParams{ID: id, Now: s.cfg.Now()}); err != nil {
 		return err
 	}
-	st, err := h.phpSite(ctx, id.String())
-	if err != nil {
+	return s.tryAll(ctx, id, tryFor{}, newerThan)
+}
+
+// tryAll reads a site's WordPress and begins to try what choose takes of its updates; nil is for nothing. It is given the versions
+// that are known to make the site worse.
+func (s *Service) tryAll(ctx context.Context, id uuid.UUID, of tryFor, choose func(got *agentv1.ReadWordPressResponse, known map[string]string) *agentv1.WordPressUpdate) error {
+	h, q := wordPressHandler{s}, s.store.Queries()
+	got, err := s.readParts(ctx, id)
+	if err != nil || got == nil {
 		return err
 	}
-	resp, err := s.ask(ctx, st.NodeID, &agentv1.AgentRequest{Body: &agentv1.AgentRequest_ReadWordpress{
-		ReadWordpress: &agentv1.ReadWordPressRequest{Account: st.AccountName, Site: st.Name, Refresh: true},
-	}}, nodes.MaxRequestTimeout)
-	if err := s.askError(ctx, "ask the server for the site's WordPress", resp, err); err != nil {
-		return fmt.Errorf("%s/%s: %w", st.AccountName, st.Name, err)
-	}
-	got := resp.GetReadWordpress()
-	if got.GetAbsent() || got.GetPreparing() || got.GetError() != "" {
+	if got.GetError() != "" {
 		return nil // a site whose own code does not run is not updated behind its people's back
 	}
 	known := map[string]string{}
@@ -639,13 +663,32 @@ func (s *Service) trySiteAtNight(ctx context.Context, id uuid.UUID) error {
 	} else if !store.IsNotFound(err) {
 		return err
 	}
-	wanted := newerThan(got, known)
+	wanted := choose(got, known)
 	if wanted == nil {
 		return nil
 	}
-	err = h.beginTry(ctx, id, wanted, uuid.Nil, netip.Addr{})
+	err = h.beginTry(ctx, id, wanted, of)
 	s.wakeTries()
 	return err
+}
+
+// readParts asks a site's server for its WordPress as it is now, and keeps what it is made of; nil if there is none.
+func (s *Service) readParts(ctx context.Context, id uuid.UUID) (*agentv1.ReadWordPressResponse, error) {
+	st, err := wordPressHandler{s}.phpSite(ctx, id.String())
+	if err != nil {
+		return nil, err
+	}
+	resp, err := s.ask(ctx, st.NodeID, &agentv1.AgentRequest{Body: &agentv1.AgentRequest_ReadWordpress{
+		ReadWordpress: &agentv1.ReadWordPressRequest{Account: st.AccountName, Site: st.Name, Refresh: true},
+	}}, nodes.MaxRequestTimeout)
+	if err := s.askError(ctx, "ask the server for the site's WordPress", resp, err); err != nil {
+		return nil, fmt.Errorf("%s/%s: %w", st.AccountName, st.Name, err)
+	}
+	got := resp.GetReadWordpress()
+	if got.GetAbsent() || got.GetPreparing() {
+		return nil, nil
+	}
+	return got, s.takeParts(ctx, id, s.cfg.Now(), fromAnswer(got))
 }
 
 // newerThan is what a WordPress can be updated to, without the versions that are known to make it worse; nil for nothing.

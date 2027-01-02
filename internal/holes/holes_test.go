@@ -157,6 +157,23 @@ func TestGrade(t *testing.T) {
 	}
 }
 
+func TestSays(t *testing.T) {
+	for want, h := range map[string]Hole{
+		"Anybody can read the database": {Who: Anyone, What: Database},
+		"Whoever has an account, such as a customer, can get in as somebody else, or get more rights": {Who: Account, What: Takes},
+		"Anybody can trick somebody who is signed in into doing something, with a link":               {Who: Anyone, What: Tricks, Click: true},
+		"Anybody can put scripts into its pages, if somebody opens a link or a page for them":         {Who: Anyone, What: Scripts, Click: true},
+		"Somebody can do more than they should":                                                       {},
+	} {
+		if got := h.Says(); got != want {
+			t.Errorf("%+v: %q, want %q", h, got, want)
+		}
+	}
+	if !Customers("WooCommerce") || Customers("contact-form-7") {
+		t.Error("who gives strangers an account?")
+	}
+}
+
 func TestTitle(t *testing.T) {
 	for in, want := range map[string]string{
 		"WP STAGING Pro WordPress Backup Plugin": "wp staging pro backup", "Tabs &#8211; the best": "tabs the best", "The Grid": "the grid", "WordPress Plugin": "", "": "",

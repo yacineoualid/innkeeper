@@ -58,6 +58,7 @@ const (
 	jobUndo   = "undo"
 	jobMove   = "move"
 	jobBring  = "bring" // from a copy (ADR-0087)
+	jobOff    = "off"   // turns plugins off (ADR-0089)
 	jobWhole  = "whole" // only asks: see reopen
 )
 
@@ -271,6 +272,12 @@ func (w *wordPress) startJob(ctx context.Context, spec *agentv1.SiteSpec, r *age
 	case *agentv1.StartWordPressJobRequest_Move:
 		bad = checkMove(spec, j.Move.GetUrl())
 		st.Kind, st.Env = jobMove, map[string]string{"WP_URL": j.Move.GetUrl()}
+	case *agentv1.StartWordPressJobRequest_TurnOff:
+		names := j.TurnOff.GetPlugins()
+		if bad = checkUpdate(&agentv1.WordPressUpdate{Plugins: names}); len(names) == 0 {
+			bad = "nothing is to be turned off"
+		}
+		st.Kind, st.Env = jobOff, map[string]string{"WP_PLUGINS": strings.Join(names, " ")}
 	case *agentv1.StartWordPressJobRequest_Bring:
 		env, why := w.checkBring(spec, j.Bring)
 		bad, st.Kind, st.Env = why, jobBring, env

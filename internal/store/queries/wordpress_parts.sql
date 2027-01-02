@@ -45,7 +45,7 @@ SELECT site_id FROM wordpress_sites WHERE compared_with IS DISTINCT FROM sqlc.na
 -- name: HolesToTell :many
 -- What those who look after the sites have to hear: of holes that anybody can use at once, and of others that have been open since a day,
 -- but not again within a week.
-SELECT p.*, s.name AS site_name, a.id AS project_id, a.name AS project_name, pa.customer_id
+SELECT p.*, s.name AS site_name, a.id AS project_id, a.name AS project_name, pa.customer_id, (s.closes_holes OR (SELECT closes_everywhere FROM known_holes))::boolean AS closes_itself
 FROM wordpress_parts p
 JOIN sites s ON s.id = p.site_id
 JOIN hosting_accounts a ON a.id = s.account_id
@@ -75,3 +75,28 @@ SELECT p.kind, p.folder, p.title, p.version, p.newest, p.grade, p.holes, p.updat
 FROM wordpress_parts p JOIN sites s ON s.id = p.site_id JOIN hosting_accounts a ON a.id = s.account_id
 WHERE p.grade > 0 AND s.removed_at IS NULL AND a.removed_at IS NULL AND (sqlc.narg(project)::uuid IS NULL OR a.id = sqlc.narg(project))
 ORDER BY a.name, s.name, p.grade DESC, p.folder;
+
+-- name: WordPressesOf :many
+-- The WordPress sites of some projects, those with the worst holes first. Who searches gets those that have it in their own or their
+-- project's name, or in the name of a part.
+SELECT s.id, s.name, s.account_id, w.read_at, s.try_wanted_at, coalesce(c.version, '')::text AS version,
+    (SELECT count(*) FROM wordpress_parts p WHERE p.site_id = s.id AND p.newest <> '') AS updates,
+    coalesce((SELECT max(p.grade) FROM wordpress_parts p WHERE p.site_id = s.id), 0)::smallint AS grade,
+    EXISTS (SELECT 1 FROM wordpress_tries t WHERE t.site_id = s.id AND t.ended_at IS NULL) AS updating,
+    count(*) OVER () AS total
+FROM wordpress_sites w
+JOIN sites s ON s.id = w.site_id
+JOIN hosting_accounts a ON a.id = s.account_id
+LEFT JOIN wordpress_parts c ON c.site_id = s.id AND c.kind = 'core'
+WHERE s.account_id = ANY (@projects::uuid[]) AND s.removed_at IS NULL
+    AND (@search::text = '' OR position(@search IN lower(s.name)) > 0 OR position(@search IN lower(a.name)) > 0
+        OR EXISTS (SELECT 1 FROM wordpress_parts p WHERE p.site_id = s.id AND (position(@search IN lower(p.title)) > 0 OR position(@search IN lower(p.folder)) > 0)))
+ORDER BY grade DESC, updates DESC, a.name, s.name
+LIMIT 500;
+
+-- name: PartsOfWordPresses :many
+-- Of some sites: what has holes, and what was searched for.
+SELECT * FROM wordpress_parts p
+WHERE p.site_id = ANY (@sites::uuid[])
+    AND (p.grade > 0 OR @search::text <> '' AND (position(@search IN lower(p.title)) > 0 OR position(@search IN lower(p.folder)) > 0))
+ORDER BY p.site_id, p.grade DESC, p.kind, p.folder;

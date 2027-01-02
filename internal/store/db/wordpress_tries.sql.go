@@ -52,7 +52,7 @@ func (q *Queries) DeleteOldWordPressTries(ctx context.Context, before time.Time)
 const endWordPressTry = `-- name: EndWordPressTry :one
 UPDATE wordpress_tries SET state = 'ended', outcome = $1, message = $2, ended_at = $3::timestamptz, since = $3
 WHERE id = $4 AND ended_at IS NULL
-RETURNING id, site_id, copy_id, asked_by, at_night, wanted, state, outcome, message, tried, started_at, since, ended_at, told_at, settled
+RETURNING id, site_id, copy_id, asked_by, at_night, wanted, state, outcome, message, tried, started_at, since, ended_at, told_at, settled, for_a_hole
 `
 
 type EndWordPressTryParams struct {
@@ -86,24 +86,26 @@ func (q *Queries) EndWordPressTry(ctx context.Context, arg EndWordPressTryParams
 		&i.EndedAt,
 		&i.ToldAt,
 		&i.Settled,
+		&i.ForAHole,
 	)
 	return i, err
 }
 
 const insertWordPressTry = `-- name: InsertWordPressTry :exec
 
-INSERT INTO wordpress_tries (id, site_id, copy_id, asked_by, at_night, wanted, started_at, since)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $7)
+INSERT INTO wordpress_tries (id, site_id, copy_id, asked_by, at_night, for_a_hole, wanted, started_at, since)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8)
 `
 
 type InsertWordPressTryParams struct {
-	ID      uuid.UUID
-	SiteID  uuid.UUID
-	CopyID  *uuid.UUID
-	AskedBy *uuid.UUID
-	AtNight bool
-	Wanted  []byte
-	Now     time.Time
+	ID       uuid.UUID
+	SiteID   uuid.UUID
+	CopyID   *uuid.UUID
+	AskedBy  *uuid.UUID
+	AtNight  bool
+	ForAHole bool
+	Wanted   []byte
+	Now      time.Time
 }
 
 // SPDX-License-Identifier: AGPL-3.0-only
@@ -115,6 +117,7 @@ func (q *Queries) InsertWordPressTry(ctx context.Context, arg InsertWordPressTry
 		arg.CopyID,
 		arg.AskedBy,
 		arg.AtNight,
+		arg.ForAHole,
 		arg.Wanted,
 		arg.Now,
 	)
@@ -122,7 +125,7 @@ func (q *Queries) InsertWordPressTry(ctx context.Context, arg InsertWordPressTry
 }
 
 const lastWordPressTry = `-- name: LastWordPressTry :one
-SELECT t.id, t.site_id, t.copy_id, t.asked_by, t.at_night, t.wanted, t.state, t.outcome, t.message, t.tried, t.started_at, t.since, t.ended_at, t.told_at, t.settled, coalesce(u.name, '')::text AS asked_by_name, c.name AS copy_name
+SELECT t.id, t.site_id, t.copy_id, t.asked_by, t.at_night, t.wanted, t.state, t.outcome, t.message, t.tried, t.started_at, t.since, t.ended_at, t.told_at, t.settled, t.for_a_hole, coalesce(u.name, '')::text AS asked_by_name, c.name AS copy_name
 FROM wordpress_tries t LEFT JOIN users u ON u.id = t.asked_by LEFT JOIN sites c ON c.id = t.copy_id
 WHERE t.site_id = $1 ORDER BY t.started_at DESC LIMIT 1
 `
@@ -143,6 +146,7 @@ type LastWordPressTryRow struct {
 	EndedAt     *time.Time
 	ToldAt      *time.Time
 	Settled     bool
+	ForAHole    bool
 	AskedByName string
 	CopyName    *string
 }
@@ -167,6 +171,7 @@ func (q *Queries) LastWordPressTry(ctx context.Context, siteID uuid.UUID) (LastW
 		&i.EndedAt,
 		&i.ToldAt,
 		&i.Settled,
+		&i.ForAHole,
 		&i.AskedByName,
 		&i.CopyName,
 	)
@@ -174,7 +179,7 @@ func (q *Queries) LastWordPressTry(ctx context.Context, siteID uuid.UUID) (LastW
 }
 
 const lockWordPressTry = `-- name: LockWordPressTry :one
-SELECT id, site_id, copy_id, asked_by, at_night, wanted, state, outcome, message, tried, started_at, since, ended_at, told_at, settled FROM wordpress_tries WHERE id = $1 AND ended_at IS NULL FOR UPDATE
+SELECT id, site_id, copy_id, asked_by, at_night, wanted, state, outcome, message, tried, started_at, since, ended_at, told_at, settled, for_a_hole FROM wordpress_tries WHERE id = $1 AND ended_at IS NULL FOR UPDATE
 `
 
 func (q *Queries) LockWordPressTry(ctx context.Context, id uuid.UUID) (WordpressTry, error) {
@@ -196,6 +201,7 @@ func (q *Queries) LockWordPressTry(ctx context.Context, id uuid.UUID) (Wordpress
 		&i.EndedAt,
 		&i.ToldAt,
 		&i.Settled,
+		&i.ForAHole,
 	)
 	return i, err
 }
@@ -210,7 +216,7 @@ func (q *Queries) MarkSiteForTrying(ctx context.Context, id uuid.UUID) error {
 }
 
 const openWordPressTries = `-- name: OpenWordPressTries :many
-SELECT t.id, t.site_id, t.copy_id, t.asked_by, t.at_night, t.wanted, t.state, t.outcome, t.message, t.tried, t.started_at, t.since, t.ended_at, t.told_at, t.settled, s.name AS site_name, s.removed_at AS site_removed_at, s.account_id, a.name AS account_name, a.node_id, (a.removed_at IS NOT NULL OR a.suspended_at IS NOT NULL)::boolean AS project_rests,
+SELECT t.id, t.site_id, t.copy_id, t.asked_by, t.at_night, t.wanted, t.state, t.outcome, t.message, t.tried, t.started_at, t.since, t.ended_at, t.told_at, t.settled, t.for_a_hole, s.name AS site_name, s.removed_at AS site_removed_at, s.account_id, a.name AS account_name, a.node_id, (a.removed_at IS NOT NULL OR a.suspended_at IS NOT NULL)::boolean AS project_rests,
     c.name AS copy_name, c.copied_at, c.removed_at AS copy_removed_at, coalesce(o.state, '')::text AS copy_state, coalesce(o.message, '')::text AS copy_message
 FROM wordpress_tries t
 JOIN sites s ON s.id = t.site_id
@@ -238,6 +244,7 @@ type OpenWordPressTriesRow struct {
 	EndedAt       *time.Time
 	ToldAt        *time.Time
 	Settled       bool
+	ForAHole      bool
 	SiteName      string
 	SiteRemovedAt *time.Time
 	AccountID     uuid.UUID
@@ -277,6 +284,7 @@ func (q *Queries) OpenWordPressTries(ctx context.Context) ([]OpenWordPressTriesR
 			&i.EndedAt,
 			&i.ToldAt,
 			&i.Settled,
+			&i.ForAHole,
 			&i.SiteName,
 			&i.SiteRemovedAt,
 			&i.AccountID,
@@ -310,6 +318,20 @@ func (q *Queries) PagesToLookAt(ctx context.Context, id uuid.UUID) ([]string, er
 	return pages_to_look_at, err
 }
 
+const setHolesLookedAt = `-- name: SetHolesLookedAt :exec
+UPDATE sites SET holes_looked_at = $1::timestamptz WHERE id = $2
+`
+
+type SetHolesLookedAtParams struct {
+	Now time.Time
+	ID  uuid.UUID
+}
+
+func (q *Queries) SetHolesLookedAt(ctx context.Context, arg SetHolesLookedAtParams) error {
+	_, err := q.db.Exec(ctx, setHolesLookedAt, arg.Now, arg.ID)
+	return err
+}
+
 const setNightLookedAt = `-- name: SetNightLookedAt :exec
 UPDATE sites SET night_looked_at = $1::timestamptz WHERE id = $2
 `
@@ -339,19 +361,25 @@ func (q *Queries) SetTriesTold(ctx context.Context, arg SetTriesToldParams) erro
 }
 
 const setWordPressCare = `-- name: SetWordPressCare :one
-UPDATE sites SET updates_at_night = $1, pages_to_look_at = $2
-WHERE id = $3 AND removed_at IS NULL
-RETURNING id, account_id, name, kind, generation, created_by, created_at, updated_at, removed_at, php_version, php_memory_limit_mib, php_upload_max_mib, php_max_execution_seconds, php_display_errors, app_process_id, container_app_id, container_service, container_port, lock_key_sealed, lock_sha256, watched, sign_ins_limited, cache_seconds, rules, rules_version, had, preview, folder, led_at, copy_of, copy_address, copied_at, for_trying, updates_at_night, night_looked_at, pages_to_look_at
+UPDATE sites SET updates_at_night = $1, pages_to_look_at = $2, closes_holes = $3
+WHERE id = $4 AND removed_at IS NULL
+RETURNING id, account_id, name, kind, generation, created_by, created_at, updated_at, removed_at, php_version, php_memory_limit_mib, php_upload_max_mib, php_max_execution_seconds, php_display_errors, app_process_id, container_app_id, container_service, container_port, lock_key_sealed, lock_sha256, watched, sign_ins_limited, cache_seconds, rules, rules_version, had, preview, folder, led_at, copy_of, copy_address, copied_at, for_trying, updates_at_night, night_looked_at, pages_to_look_at, closes_holes, holes_looked_at, try_wanted_at, try_wanted_by
 `
 
 type SetWordPressCareParams struct {
-	AtNight bool
-	Pages   []string
-	ID      uuid.UUID
+	AtNight     bool
+	Pages       []string
+	ClosesHoles bool
+	ID          uuid.UUID
 }
 
 func (q *Queries) SetWordPressCare(ctx context.Context, arg SetWordPressCareParams) (Site, error) {
-	row := q.db.QueryRow(ctx, setWordPressCare, arg.AtNight, arg.Pages, arg.ID)
+	row := q.db.QueryRow(ctx, setWordPressCare,
+		arg.AtNight,
+		arg.Pages,
+		arg.ClosesHoles,
+		arg.ID,
+	)
 	var i Site
 	err := row.Scan(
 		&i.ID,
@@ -390,6 +418,10 @@ func (q *Queries) SetWordPressCare(ctx context.Context, arg SetWordPressCarePara
 		&i.UpdatesAtNight,
 		&i.NightLookedAt,
 		&i.PagesToLookAt,
+		&i.ClosesHoles,
+		&i.HolesLookedAt,
+		&i.TryWantedAt,
+		&i.TryWantedBy,
 	)
 	return i, err
 }
@@ -465,6 +497,83 @@ func (q *Queries) SitesToTryAtNight(ctx context.Context, since time.Time) ([]Sit
 	return items, nil
 }
 
+const sitesWhoseTurnItIs = `-- name: SitesWhoseTurnItIs :many
+SELECT DISTINCT ON (a.node_id) s.id, s.try_wanted_by
+FROM sites s JOIN hosting_accounts a ON a.id = s.account_id
+WHERE s.try_wanted_at IS NOT NULL AND s.removed_at IS NULL AND a.removed_at IS NULL AND a.suspended_at IS NULL
+    AND NOT EXISTS (SELECT 1 FROM wordpress_tries t JOIN sites o ON o.id = t.site_id JOIN hosting_accounts p ON p.id = o.account_id WHERE t.ended_at IS NULL AND p.node_id = a.node_id)
+ORDER BY a.node_id, s.try_wanted_at, s.id
+`
+
+type SitesWhoseTurnItIsRow struct {
+	ID          uuid.UUID
+	TryWantedBy *uuid.UUID
+}
+
+// One of those for each server on which nothing is being tried now: that which has waited longest.
+func (q *Queries) SitesWhoseTurnItIs(ctx context.Context) ([]SitesWhoseTurnItIsRow, error) {
+	rows, err := q.db.Query(ctx, sitesWhoseTurnItIs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SitesWhoseTurnItIsRow{}
+	for rows.Next() {
+		var i SitesWhoseTurnItIsRow
+		if err := rows.Scan(&i.ID, &i.TryWantedBy); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const sitesWithHolesToClose = `-- name: SitesWithHolesToClose :many
+SELECT DISTINCT ON (a.node_id) s.id
+FROM sites s JOIN hosting_accounts a ON a.id = s.account_id
+WHERE (s.closes_holes OR (SELECT closes_everywhere FROM known_holes)) AND s.kind = 'php' AND s.removed_at IS NULL AND a.removed_at IS NULL AND a.suspended_at IS NULL
+    AND EXISTS (SELECT 1 FROM wordpress_parts p WHERE p.site_id = s.id AND p.grade = 3)
+    AND (s.holes_looked_at IS NULL OR s.holes_looked_at < $1::timestamptz)
+    AND NOT EXISTS (SELECT 1 FROM wordpress_tries t JOIN sites o ON o.id = t.site_id JOIN hosting_accounts p ON p.id = o.account_id WHERE t.ended_at IS NULL AND p.node_id = a.node_id)
+ORDER BY a.node_id, s.holes_looked_at NULLS FIRST, s.id
+`
+
+// One site for each server on which nothing is being tried now, with a hole that anybody can use, where somebody wants these closed.
+func (q *Queries) SitesWithHolesToClose(ctx context.Context, before time.Time) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, sitesWithHolesToClose, before)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const takeTurn = `-- name: TakeTurn :execrows
+UPDATE sites SET try_wanted_at = NULL, try_wanted_by = NULL WHERE id = $1 AND try_wanted_at IS NOT NULL
+`
+
+func (q *Queries) TakeTurn(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, takeTurn, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const triesThatNeed = `-- name: TriesThatNeed :many
 SELECT t.id, t.tried, t.ended_at, s.name AS site, s.account_id
 FROM wordpress_tries t JOIN sites s ON s.id = t.site_id
@@ -509,12 +618,12 @@ func (q *Queries) TriesThatNeed(ctx context.Context, projects []uuid.UUID) ([]Tr
 }
 
 const triesToTell = `-- name: TriesToTell :many
-SELECT t.id, t.site_id, t.copy_id, t.asked_by, t.at_night, t.wanted, t.state, t.outcome, t.message, t.tried, t.started_at, t.since, t.ended_at, t.told_at, t.settled, s.name AS site_name, a.id AS project_id, a.name AS project_name, pa.customer_id
+SELECT t.id, t.site_id, t.copy_id, t.asked_by, t.at_night, t.wanted, t.state, t.outcome, t.message, t.tried, t.started_at, t.since, t.ended_at, t.told_at, t.settled, t.for_a_hole, s.name AS site_name, a.id AS project_id, a.name AS project_name, pa.customer_id
 FROM wordpress_tries t
 JOIN sites s ON s.id = t.site_id
 JOIN hosting_accounts a ON a.id = s.account_id
 JOIN project_audiences pa ON pa.account_id = a.id
-WHERE t.at_night AND t.ended_at IS NOT NULL AND t.told_at IS NULL AND s.removed_at IS NULL AND a.removed_at IS NULL
+WHERE (t.at_night AND NOT $1::boolean OR t.for_a_hole AND $1) AND t.ended_at IS NOT NULL AND t.told_at IS NULL AND s.removed_at IS NULL AND a.removed_at IS NULL
 ORDER BY pa.customer_id, a.name, s.name
 FOR UPDATE OF t
 `
@@ -535,6 +644,7 @@ type TriesToTellRow struct {
 	EndedAt     *time.Time
 	ToldAt      *time.Time
 	Settled     bool
+	ForAHole    bool
 	SiteName    string
 	ProjectID   uuid.UUID
 	ProjectName string
@@ -542,8 +652,8 @@ type TriesToTellRow struct {
 }
 
 // What came of the night, for those who look after the sites: customers, or the staff for the host's own projects.
-func (q *Queries) TriesToTell(ctx context.Context) ([]TriesToTellRow, error) {
-	rows, err := q.db.Query(ctx, triesToTell)
+func (q *Queries) TriesToTell(ctx context.Context, forAHole bool) ([]TriesToTellRow, error) {
+	rows, err := q.db.Query(ctx, triesToTell, forAHole)
 	if err != nil {
 		return nil, err
 	}
@@ -567,6 +677,7 @@ func (q *Queries) TriesToTell(ctx context.Context) ([]TriesToTellRow, error) {
 			&i.EndedAt,
 			&i.ToldAt,
 			&i.Settled,
+			&i.ForAHole,
 			&i.SiteName,
 			&i.ProjectID,
 			&i.ProjectName,
@@ -580,4 +691,35 @@ func (q *Queries) TriesToTell(ctx context.Context) ([]TriesToTellRow, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const waitsForTurn = `-- name: WaitsForTurn :one
+SELECT (try_wanted_at IS NOT NULL)::boolean FROM sites WHERE id = $1
+`
+
+func (q *Queries) WaitsForTurn(ctx context.Context, id uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, waitsForTurn, id)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const wantWordPressTries = `-- name: WantWordPressTries :execrows
+UPDATE sites SET try_wanted_at = $1::timestamptz, try_wanted_by = $2
+WHERE id = ANY ($3::uuid[]) AND kind = 'php' AND removed_at IS NULL AND copy_of IS NULL AND try_wanted_at IS NULL
+`
+
+type WantWordPressTriesParams struct {
+	Now      time.Time
+	WantedBy *uuid.UUID
+	Ids      []uuid.UUID
+}
+
+// Sites that are to have all updates tried once it is their turn.
+func (q *Queries) WantWordPressTries(ctx context.Context, arg WantWordPressTriesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, wantWordPressTries, arg.Now, arg.WantedBy, arg.Ids)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

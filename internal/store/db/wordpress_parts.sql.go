@@ -113,7 +113,7 @@ func (q *Queries) HolesThatNeed(ctx context.Context, arg HolesThatNeedParams) ([
 }
 
 const holesToTell = `-- name: HolesToTell :many
-SELECT p.site_id, p.kind, p.folder, p.title, p.version, p.newest, p.unlisted, p.gone, p.active, p.grade, p.holes, p.update_closes, p.open_since, p.told, p.told_at, s.name AS site_name, a.id AS project_id, a.name AS project_name, pa.customer_id
+SELECT p.site_id, p.kind, p.folder, p.title, p.version, p.newest, p.unlisted, p.gone, p.active, p.grade, p.holes, p.update_closes, p.open_since, p.told, p.told_at, s.name AS site_name, a.id AS project_id, a.name AS project_name, pa.customer_id, (s.closes_holes OR (SELECT closes_everywhere FROM known_holes))::boolean AS closes_itself
 FROM wordpress_parts p
 JOIN sites s ON s.id = p.site_id
 JOIN hosting_accounts a ON a.id = s.account_id
@@ -149,6 +149,7 @@ type HolesToTellRow struct {
 	ProjectID    uuid.UUID
 	ProjectName  string
 	CustomerID   *uuid.UUID
+	ClosesItself bool
 }
 
 // What those who look after the sites have to hear: of holes that anybody can use at once, and of others that have been open since a day,
@@ -182,6 +183,7 @@ func (q *Queries) HolesToTell(ctx context.Context, arg HolesToTellParams) ([]Hol
 			&i.ProjectID,
 			&i.ProjectName,
 			&i.CustomerID,
+			&i.ClosesItself,
 		); err != nil {
 			return nil, err
 		}
@@ -262,6 +264,55 @@ func (q *Queries) LockWordPressSite(ctx context.Context, siteID uuid.UUID) (Word
 	var i WordpressSite
 	err := row.Scan(&i.SiteID, &i.ReadAt, &i.ComparedWith)
 	return i, err
+}
+
+const partsOfWordPresses = `-- name: PartsOfWordPresses :many
+SELECT site_id, kind, folder, title, version, newest, unlisted, gone, active, grade, holes, update_closes, open_since, told, told_at FROM wordpress_parts p
+WHERE p.site_id = ANY ($1::uuid[])
+    AND (p.grade > 0 OR $2::text <> '' AND (position($2 IN lower(p.title)) > 0 OR position($2 IN lower(p.folder)) > 0))
+ORDER BY p.site_id, p.grade DESC, p.kind, p.folder
+`
+
+type PartsOfWordPressesParams struct {
+	Sites  []uuid.UUID
+	Search string
+}
+
+// Of some sites: what has holes, and what was searched for.
+func (q *Queries) PartsOfWordPresses(ctx context.Context, arg PartsOfWordPressesParams) ([]WordpressPart, error) {
+	rows, err := q.db.Query(ctx, partsOfWordPresses, arg.Sites, arg.Search)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []WordpressPart{}
+	for rows.Next() {
+		var i WordpressPart
+		if err := rows.Scan(
+			&i.SiteID,
+			&i.Kind,
+			&i.Folder,
+			&i.Title,
+			&i.Version,
+			&i.Newest,
+			&i.Unlisted,
+			&i.Gone,
+			&i.Active,
+			&i.Grade,
+			&i.Holes,
+			&i.UpdateCloses,
+			&i.OpenSince,
+			&i.Told,
+			&i.ToldAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const setHolesTold = `-- name: SetHolesTold :exec
@@ -449,6 +500,74 @@ func (q *Queries) WordPressReports(ctx context.Context, since time.Time) ([]Word
 	for rows.Next() {
 		var i WordPressReportsRow
 		if err := rows.Scan(&i.AccountID, &i.Report, &i.ReportedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const wordPressesOf = `-- name: WordPressesOf :many
+SELECT s.id, s.name, s.account_id, w.read_at, s.try_wanted_at, coalesce(c.version, '')::text AS version,
+    (SELECT count(*) FROM wordpress_parts p WHERE p.site_id = s.id AND p.newest <> '') AS updates,
+    coalesce((SELECT max(p.grade) FROM wordpress_parts p WHERE p.site_id = s.id), 0)::smallint AS grade,
+    EXISTS (SELECT 1 FROM wordpress_tries t WHERE t.site_id = s.id AND t.ended_at IS NULL) AS updating,
+    count(*) OVER () AS total
+FROM wordpress_sites w
+JOIN sites s ON s.id = w.site_id
+JOIN hosting_accounts a ON a.id = s.account_id
+LEFT JOIN wordpress_parts c ON c.site_id = s.id AND c.kind = 'core'
+WHERE s.account_id = ANY ($1::uuid[]) AND s.removed_at IS NULL
+    AND ($2::text = '' OR position($2 IN lower(s.name)) > 0 OR position($2 IN lower(a.name)) > 0
+        OR EXISTS (SELECT 1 FROM wordpress_parts p WHERE p.site_id = s.id AND (position($2 IN lower(p.title)) > 0 OR position($2 IN lower(p.folder)) > 0)))
+ORDER BY grade DESC, updates DESC, a.name, s.name
+LIMIT 500
+`
+
+type WordPressesOfParams struct {
+	Projects []uuid.UUID
+	Search   string
+}
+
+type WordPressesOfRow struct {
+	ID          uuid.UUID
+	Name        string
+	AccountID   uuid.UUID
+	ReadAt      time.Time
+	TryWantedAt *time.Time
+	Version     string
+	Updates     int64
+	Grade       int16
+	Updating    bool
+	Total       int64
+}
+
+// The WordPress sites of some projects, those with the worst holes first. Who searches gets those that have it in their own or their
+// project's name, or in the name of a part.
+func (q *Queries) WordPressesOf(ctx context.Context, arg WordPressesOfParams) ([]WordPressesOfRow, error) {
+	rows, err := q.db.Query(ctx, wordPressesOf, arg.Projects, arg.Search)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []WordPressesOfRow{}
+	for rows.Next() {
+		var i WordPressesOfRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.AccountID,
+			&i.ReadAt,
+			&i.TryWantedAt,
+			&i.Version,
+			&i.Updates,
+			&i.Grade,
+			&i.Updating,
+			&i.Total,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

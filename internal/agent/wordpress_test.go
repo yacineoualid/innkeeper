@@ -415,18 +415,21 @@ func TestWordPressUpdateRefusals(t *testing.T) {
 		many[i] = "x"
 	}
 	for what, r := range map[string]*agentv1.StartWordPressJobRequest{
-		"nothing":            {Job: &agentv1.StartWordPressJobRequest_Update{Update: &agentv1.WordPressUpdate{}}},
-		"an option":          {Job: &agentv1.StartWordPressJobRequest_Update{Update: &agentv1.WordPressUpdate{Plugins: []string{"--all"}}}},
-		"two in one":         {Job: &agentv1.StartWordPressJobRequest_Update{Update: &agentv1.WordPressUpdate{Themes: []string{"a b"}}}},
-		"a path":             {Job: &agentv1.StartWordPressJobRequest_Update{Update: &agentv1.WordPressUpdate{Plugins: []string{"../x"}}}},
-		"an address":         {Job: &agentv1.StartWordPressJobRequest_Update{Update: &agentv1.WordPressUpdate{Plugins: []string{"https://evil.example/x.zip"}}}},
-		"too many":           {Job: &agentv1.StartWordPressJobRequest_Update{Update: &agentv1.WordPressUpdate{Plugins: many}}},
-		"no job":             {},
-		"another host":       {Job: &agentv1.StartWordPressJobRequest_Move{Move: &agentv1.WordPressMove{Url: "https://evil.example"}}},
-		"an alias":           {Job: &agentv1.StartWordPressJobRequest_Move{Move: &agentv1.WordPressMove{Url: "https://www.blog.example"}}},
-		"no HTTPS":           {Job: &agentv1.StartWordPressJobRequest_Move{Move: &agentv1.WordPressMove{Url: "http://blog.example"}}},
-		"with a path":        {Job: &agentv1.StartWordPressJobRequest_Move{Move: &agentv1.WordPressMove{Url: "https://blog.example/x"}}},
-		"with a user's name": {Job: &agentv1.StartWordPressJobRequest_Move{Move: &agentv1.WordPressMove{Url: "https://x@blog.example"}}},
+		"nothing":             {Job: &agentv1.StartWordPressJobRequest_Update{Update: &agentv1.WordPressUpdate{}}},
+		"an option":           {Job: &agentv1.StartWordPressJobRequest_Update{Update: &agentv1.WordPressUpdate{Plugins: []string{"--all"}}}},
+		"two in one":          {Job: &agentv1.StartWordPressJobRequest_Update{Update: &agentv1.WordPressUpdate{Themes: []string{"a b"}}}},
+		"a path":              {Job: &agentv1.StartWordPressJobRequest_Update{Update: &agentv1.WordPressUpdate{Plugins: []string{"../x"}}}},
+		"an address":          {Job: &agentv1.StartWordPressJobRequest_Update{Update: &agentv1.WordPressUpdate{Plugins: []string{"https://evil.example/x.zip"}}}},
+		"too many":            {Job: &agentv1.StartWordPressJobRequest_Update{Update: &agentv1.WordPressUpdate{Plugins: many}}},
+		"no job":              {},
+		"nothing to turn off": {Job: &agentv1.StartWordPressJobRequest_TurnOff{TurnOff: &agentv1.WordPressTurnOff{}}},
+		"an option as one":    {Job: &agentv1.StartWordPressJobRequest_TurnOff{TurnOff: &agentv1.WordPressTurnOff{Plugins: []string{"--all"}}}},
+		"two words as one":    {Job: &agentv1.StartWordPressJobRequest_TurnOff{TurnOff: &agentv1.WordPressTurnOff{Plugins: []string{"a b"}}}},
+		"another host":        {Job: &agentv1.StartWordPressJobRequest_Move{Move: &agentv1.WordPressMove{Url: "https://evil.example"}}},
+		"an alias":            {Job: &agentv1.StartWordPressJobRequest_Move{Move: &agentv1.WordPressMove{Url: "https://www.blog.example"}}},
+		"no HTTPS":            {Job: &agentv1.StartWordPressJobRequest_Move{Move: &agentv1.WordPressMove{Url: "http://blog.example"}}},
+		"with a path":         {Job: &agentv1.StartWordPressJobRequest_Move{Move: &agentv1.WordPressMove{Url: "https://blog.example/x"}}},
+		"with a user's name":  {Job: &agentv1.StartWordPressJobRequest_Move{Move: &agentv1.WordPressMove{Url: "https://x@blog.example"}}},
 	} {
 		if e := h.ask(t, r).GetError(); e.GetCode() != agentv1.AgentError_CODE_INVALID {
 			t.Errorf("%s: %v", what, e)
@@ -445,6 +448,15 @@ func TestWordPressMove(t *testing.T) {
 	got := h.begin(t, &agentv1.StartWordPressJobRequest{Job: &agentv1.StartWordPressJobRequest_Move{Move: &agentv1.WordPressMove{Url: "https://blog.example"}}})
 	if j := got.GetJob(); j.GetKind() != "move" || j.GetState() != agentv1.WordPressJob_STATE_SUCCEEDED || h.started[0].Env["WP_JOB"] != "move" || h.started[0].Env["WP_URL"] != "https://blog.example" {
 		t.Errorf("%v, %v", got, h.started[0].Env)
+	}
+}
+
+// TestTurnOff turns plugins off, as one does with a hole that no update closes.
+func TestTurnOff(t *testing.T) {
+	h := newWordPressTest(t)
+	got := h.begin(t, &agentv1.StartWordPressJobRequest{Job: &agentv1.StartWordPressJobRequest_TurnOff{TurnOff: &agentv1.WordPressTurnOff{Plugins: []string{"slides-pro", "forms"}}}})
+	if j := got.GetJob(); j.GetKind() != "off" || j.GetState() != agentv1.WordPressJob_STATE_SUCCEEDED || h.started[0].Env["WP_JOB"] != "off" || h.started[0].Env["WP_PLUGINS"] != "slides-pro forms" {
+		t.Errorf("turned off: %v, %v", j, h.started[0].Env)
 	}
 }
 

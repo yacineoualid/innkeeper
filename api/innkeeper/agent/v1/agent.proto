@@ -1264,7 +1264,14 @@ message StartWordPressJobRequest {
     WordPressMove move = 5;
     WordPressBring bring = 6;
     WordPressTry try = 7;
+    WordPressTurnOff turn_off = 8;
   }
+}
+
+// WordPressTurnOff turns plugins off, such as those with a hole that no update closes.
+message WordPressTurnOff {
+  // By their names (WordPressExtension.name).
+  repeated string plugins = 1;
 }
 
 // WordPressUpdate updates what it names to the newest versions.

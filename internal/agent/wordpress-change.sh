@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 #
 # Changes the WordPress in WP_ROOT, a site's document root (ADR-0027, decision
-# 8): WP_JOB is update, move, bring or undo. The agent runs it as the project, in
+# 8): WP_JOB is update, off, move, bring or undo. The agent runs it as the project, in
 # its cage, and shows people what it prints. All but undo make a copy of the
 # site first; undo puts it back. Only the agent knows whether the site works
 # afterwards. The copy and undo run none of the site's code, so that they work
@@ -88,6 +88,14 @@ update() {
 		{ wp language core update && wp language plugin update --all && wp language theme update --all; } || failed=yes
 	fi
 	[[ -z $failed ]] || fail "Not everything could be updated."
+}
+
+# off: turns WP_PLUGINS off. Their files and what they have in the database stay.
+off() {
+	local plugins=()
+	read -ra plugins <<<"$WP_PLUGINS"
+	echo "Turning off: ${plugins[*]}."
+	wp plugin deactivate "${plugins[@]}"
 }
 
 # move: to WP_URL, https://<host>. What comes after the host stays.
@@ -176,7 +184,7 @@ main() {
 	case $WP_JOB in
 	undo) undo ;;
 	whole) whole ;;
-	update | move | bring)
+	update | off | move | bring)
 		# A site whose own code does not run is changed without it.
 		if ! wp eval 'true;' >/dev/null 2>&1; then
 			echo "The site's own code does not run, so this is done without it."

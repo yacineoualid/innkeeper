@@ -27,6 +27,8 @@ const (
 	holesEvery = time.Minute
 	// A hole that not everybody can use is told of once it has been open for so long, and then again and again.
 	tellOpenAfter, tellAgainAfter = 14 * 24 * time.Hour, 7 * 24 * time.Hour
+	// closeWithin is how long a hole that is closed by itself may be open before somebody hears of it.
+	closeWithin = 2 * time.Hour
 )
 
 // HolesChanged has all sites compared with the list of known holes, as there is a new one.
@@ -190,6 +192,8 @@ func (s *Service) tellOne(ctx context.Context, tx pgx.Tx, q *db.Queries, custome
 		switch {
 		case r.Grade < int16(holes.Now):
 			open = append(open, r)
+		case r.ClosesItself && r.UpdateCloses && r.OpenSince != nil && now.Sub(*r.OpenSince) < closeWithin:
+			// People hear of it once it is closed, or cannot be.
 		case slices.ContainsFunc(holesOf(r.Holes), func(h KnownHole) bool { return h.Grade == holes.Now && !slices.Contains(r.Told, h.CVE) }):
 			urgent = append(urgent, r)
 		}

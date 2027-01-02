@@ -32,8 +32,7 @@ const (
 	againAfter = 30 * time.Minute
 	// tick is how often it is seen whether it is time.
 	tick = 5 * time.Minute
-	// OldAfter is when a list is too old to go without a word.
-	OldAfter = 3 * 24 * time.Hour
+
 	// ahead is by how much the clocks of two machines may differ.
 	ahead = 24 * time.Hour
 
@@ -326,7 +325,7 @@ func (k *Keeper) State(ctx context.Context) (State, error) {
 	}
 	s := State{Problem: h.Problem}
 	if h.MadeAt != nil {
-		s.Made, s.Old = *h.MadeAt, k.now().Sub(*h.MadeAt) > OldAfter
+		s.Made, s.Old = *h.MadeAt, k.now().Sub(*h.MadeAt) > holes.OldAfter
 	}
 	return s, nil
 }

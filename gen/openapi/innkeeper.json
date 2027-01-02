@@ -10342,6 +10342,10 @@
           "last": {
            "$ref": "#/components/schemas/WordPressTry",
            "description": "Not set if nothing was ever tried."
+          },
+          "waits": {
+           "type": "boolean",
+           "description": "All updates are to be tried once it is this site's turn (UpdateWordPresses). StopWordPressTry ends that, too."
           }
          }
         }
@@ -19459,6 +19463,14 @@
       "type": "boolean",
       "description": "They are tried at night, and made if nothing is worse."
      },
+     "closesEverywhere": {
+      "type": "boolean",
+      "description": "The host has that done for all sites. SetWordPressCare does not change it."
+     },
+     "closesHoles": {
+      "type": "boolean",
+      "description": "Holes that anybody can use are closed within the hour, at any time of day, if nothing is worse then."
+     },
      "pages": {
       "type": "array",
       "description": "Pages that somebody has named, as paths such as /offers/, besides those that WordPress names.",
@@ -19699,13 +19711,14 @@
    },
    "WordPressJobKind": {
     "type": "string",
-    "description": "- WORD_PRESS_JOB_KIND_BRING: Something came from a copy.",
+    "description": "- WORD_PRESS_JOB_KIND_BRING: Something came from a copy.\n- WORD_PRESS_JOB_KIND_OFF: Plugins were turned off.",
     "enum": [
      "WORD_PRESS_JOB_KIND_UNSPECIFIED",
      "WORD_PRESS_JOB_KIND_UPDATE",
      "WORD_PRESS_JOB_KIND_UNDO",
      "WORD_PRESS_JOB_KIND_MOVE",
-     "WORD_PRESS_JOB_KIND_BRING"
+     "WORD_PRESS_JOB_KIND_BRING",
+     "WORD_PRESS_JOB_KIND_OFF"
     ]
    },
    "WordPressJobState": {

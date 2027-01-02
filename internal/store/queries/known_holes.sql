@@ -3,7 +3,10 @@
 
 -- name: GetKnownHoles :one
 -- All but the list itself, which is large.
-SELECT asked_at, looked_at, problem, etag, made_at FROM known_holes;
+SELECT asked_at, looked_at, problem, etag, made_at, closes_everywhere FROM known_holes;
+
+-- name: SetClosingHoles :execrows
+UPDATE known_holes SET closes_everywhere = @closes_everywhere WHERE closes_everywhere <> @closes_everywhere;
 
 -- name: GetKnownHolesList :one
 SELECT made_at, list FROM known_holes;

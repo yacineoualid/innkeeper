@@ -29,6 +29,9 @@ const (
 	maxPlain  = 128 << 20
 )
 
+// OldAfter is when a list is so old that holes may be missing.
+const OldAfter = 3 * 24 * time.Hour
+
 // Who can use a hole.
 type Who string
 

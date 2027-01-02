@@ -348,6 +348,8 @@ const (
 	ActionWordPressTried             = "hosting.wordpress_tried"
 	ActionWordPressCare              = "hosting.wordpress_care_changed"
 	ActionWordPressUndone            = "hosting.wordpress_undone"
+	ActionWordPressTurnedOff         = "hosting.wordpress_plugins_turned_off"
+	ActionClosingHoles               = "hosting.closing_holes_changed"
 	ActionWordPressMoved             = "hosting.wordpress_moved"
 	ActionBackupStarted              = "backup.started"
 	ActionBackupNightlyChanged       = "backup.nightly_changed"
