@@ -380,6 +380,7 @@ export function ColumnChart({
   columns,
   format = String,
   empty = "There is nothing to show yet.",
+  toNow = false,
 }: {
   title: string;
   description?: ReactNode;
@@ -390,16 +391,27 @@ export function ColumnChart({
   /** Writes a value with its unit, such as "€420.00". */
   format?: (value: number) => string;
   empty?: ReactNode;
+  /**
+   * The last column is how it is now, and the others lead to it: they are pale, and the first one and the last have
+   * their values above them. What the chart is about stands above it already.
+   */
+  toNow?: boolean;
 }) {
   const id = useId();
   const [plot, width] = useWidth(560);
   const [chosen, setChosen] = useState<number>();
-  const top = niceMax(Math.max(0, ...columns.map((c) => c.value ?? 0)));
+  const firstKnown = columns.findIndex((c) => c.value !== undefined);
+  const ends = toNow ? [...new Set([firstKnown, columns.length - 1])] : [];
+  const highest = Math.max(0, ...columns.map((c) => c.value ?? 0));
+  // Without lines to read from, the highest column has all of the room.
+  const top = toNow ? highest || 1 : niceMax(highest);
+  const tall = toNow ? 190 : height;
   const slot = Math.max(width - margin.start - margin.end, 1) / Math.max(columns.length, 1);
-  const wide = Math.min(24, Math.max(slot - 2, 1));
+  const wide = Math.min(toNow ? 44 : 24, Math.max(slot - (toNow ? 10 : 2), 1));
   const middle = (i: number) => margin.start + (i + 0.5) * slot;
-  const floor = height - margin.bottom;
-  const y = (v: number) => margin.top + (1 - v / top) * (floor - margin.top);
+  const floor = tall - margin.bottom;
+  const ceiling = toNow ? 22 : margin.top;
+  const y = (v: number) => ceiling + (1 - v / top) * (floor - ceiling);
   const every = Math.max(Math.ceil(40 / slot), 1);
   const current = chosen === undefined ? undefined : columns[chosen];
 
@@ -412,7 +424,7 @@ export function ColumnChart({
   return (
     <figure aria-labelledby={`${id}-title`} className="flex min-w-0 flex-col gap-2">
       <figcaption className="flex flex-col gap-1">
-        <h3 id={`${id}-title`} className="text-sm font-medium">
+        <h3 id={`${id}-title`} className={toNow ? "sr-only" : "text-sm font-medium"}>
           {title}
         </h3>
         {description && <div className="text-xs text-fg-muted">{description}</div>}
@@ -433,8 +445,8 @@ export function ColumnChart({
             onPointerDown={point}
             onPointerLeave={() => setChosen(undefined)}
           >
-            <svg aria-hidden width="100%" height={height} className="block overflow-visible">
-              {[0, 0.5, 1].map((share) => (
+            <svg aria-hidden width="100%" height={tall} className="block overflow-visible">
+              {(toNow ? [0] : [0, 0.5, 1]).map((share) => (
                 <line
                   key={share}
                   x1={margin.start}
@@ -449,13 +461,20 @@ export function ColumnChart({
                   {c.value !== undefined && c.value > 0 && (
                     <path
                       d={column(middle(i) - wide / 2, y(c.value), wide, floor)}
-                      className={cx(fills[0], chosen !== undefined && chosen !== i && "opacity-60")}
+                      className={cx(
+                        !toNow
+                          ? fills[0]
+                          : i === columns.length - 1 || i === chosen
+                            ? "fill-primary"
+                            : "fill-chart-quiet",
+                        !toNow && chosen !== undefined && chosen !== i && "opacity-60",
+                      )}
                     />
                   )}
                   {(columns.length - 1 - i) % every === 0 && (
                     <text
                       x={middle(i)}
-                      y={height - 6}
+                      y={tall - 6}
                       textAnchor="middle"
                       className="fill-fg-muted text-[11px]"
                     >
@@ -465,7 +484,19 @@ export function ColumnChart({
                 </g>
               ))}
               {/* Over the columns, with the colour of the page around the words. */}
-              {[0.5, 1].map((share) => (
+              {ends.map((i) => (
+                <text
+                  key={i}
+                  x={middle(i)}
+                  y={y(columns[i]?.value ?? 0) - 6}
+                  textAnchor={i === 0 ? "start" : i === columns.length - 1 ? "end" : "middle"}
+                  dx={i === 0 ? -wide / 2 : i === columns.length - 1 ? wide / 2 : 0}
+                  className="fill-fg text-xs font-semibold tabular-nums"
+                >
+                  {written(columns[i]?.value, format)}
+                </text>
+              ))}
+              {(toNow ? [] : [0.5, 1]).map((share) => (
                 <text
                   key={share}
                   x={margin.start}

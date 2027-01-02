@@ -88,6 +88,23 @@ export const Columns: Story = {
   ),
 };
 
+export const ColumnsToNow: Story = {
+  render: () => (
+    <ColumnChart
+      title="The last twelve months"
+      head="Month"
+      name="Each month"
+      toNow
+      columns={months.map((m, i) => ({
+        label: `${m} 2026`,
+        short: m,
+        value: i < 2 ? undefined : 180 + i * i * 4,
+      }))}
+      format={(v) => `€${v.toFixed(2)}`}
+    />
+  ),
+};
+
 export const SmallColumns: Story = {
   render: () => <div className="max-w-64">{Columns.render?.({} as never, {} as never)}</div>,
 };

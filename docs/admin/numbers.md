@@ -6,6 +6,8 @@ There are two pages: one for sales, and [one for the support desk](#the-support-
 
 What the tax office and your bookkeeper want is under [**Books**](bills.md#the-tax-office).
 
+The page begins with a sentence on how it goes, and with the largest number: what comes in again each month, beside how that was at the end of the month before, and in the first of the last twelve months that is known. Below are what changed, what brings it, what is not paid, and what is to come. At its foot, **Month by month** has all of it in a table.
+
 ## What comes in again each month
 
 It is what customers pay again and again, brought to a month, so that you can compare it: a contract for €120 a year counts as €10 a month.
@@ -32,19 +34,25 @@ The change from one month to the next has five parts:
 | **Pay less** | A smaller plan, or one thing less |
 | **Left** | Customers with nothing any more |
 
-Together they are the whole change, to the cent.
+Together they are the whole change, to the cent. The card has the last month in which anything changed, and **All months** leads to the others.
+
+## What brings it
+
+What each product brings each month, the most first, with how often customers have it and its part of the whole. Small ones are together under *All else*; all of them are in [the list of products](products-and-prices.md#products).
 
 ## Who left
 
-The table says in which way the last thing of a customer's ended. *Did not pay* has those whose contract ended because nobody paid, see [Late bills](late-bills.md).
+The card says in which way the last thing of a customer's ended. *Did not pay* has those whose contract ended because nobody paid, see [Late bills](late-bills.md).
 
 Below stands **what they wrote**. After somebody has ended something in the panel, it asks what was missing. Nobody has to answer, and it asks only once it is done: a customer who wants to leave must not be held up. The page `/cancel` has a field for the reason, too.
 
-## What customers owe
+## Not paid yet
 
 All bills that are not paid, by how many days they are late. Which ones they are is under [**Not paid**](late-bills.md).
 
 ## Billed, and come in
+
+It is the first of the two tables of **Month by month**.
 
 - **Billed** and **Credited** are what bills and credit notes of the month were for, without tax. A year that is billed at once is all in one month.
 - **Came in** and **Went back** are what moved, with tax: to your bank, your cash box and the payment service, and from there back to customers. A payment that you entered by mistake and took back is in both.
@@ -54,7 +62,7 @@ Some of what came in is for the tax office. How much of it is under **Books**.
 
 ## What is to come
 
-The bills of the next twelve months if everybody stays. It is worked out by what writes the bills, so it knows of a higher price that you announced, of a smaller plan that begins with the next period, and of domains that renew once a year.
+The bills of the next twelve months if everybody stays, as one sum. **By month** shows them one after the other. It is worked out by what writes the bills, so it knows of a higher price that you announced, of a smaller plan that begins with the next period, and of domains that renew once a year.
 
 What ends on a day that is known is not in it from then on, nor what is suspended because a bill is not paid. **It is no promise**: nobody knows who will leave.
 

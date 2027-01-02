@@ -2,8 +2,16 @@
 
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { timestampDate } from "@bufbuild/protobuf/wkt";
-import { type CurrencyNumbers, LeavingWay, type Money, type SupportMonth } from "@innkeeper/api";
-import { decimalText } from "./money.ts";
+import {
+  type CurrencyNumbers,
+  type IncomeChange,
+  type IncomeMonth,
+  LeavingWay,
+  type Money,
+  type SupportMonth,
+} from "@innkeeper/api";
+import { inWords } from "./format.ts";
+import { decimalText, moneyText } from "./money.ts";
 
 const inFull = new Intl.DateTimeFormat(undefined, {
   month: "long",
@@ -167,4 +175,72 @@ export function yearOf(numbers: CurrencyNumbers) {
     came: changes.reduce((n, c) => n + c.customersNew + c.customersBack, 0),
     left: changes.reduce((n, c) => n + c.customersLeft, 0),
   };
+}
+
+/** A month in a sentence of this year, such as "December", and with its year if that is another one. */
+export function monthName(ts: Timestamp | undefined, now = new Date()): string {
+  if (!ts) return "";
+  const at = timestampDate(ts);
+  return at.getUTCFullYear() === now.getUTCFullYear() ? longMonth.format(at) : inFull.format(at);
+}
+const longMonth = new Intl.DateTimeFormat(undefined, { month: "long", timeZone: "UTC" });
+
+/** The same money with a sign, such as "+€240.00". */
+export const signedText = (m: Money): string => (m.units > 0n ? `+${moneyText(m)}` : moneyText(m));
+
+const less = (a: Money, b: Money): Money => ({ ...a, units: a.units - b.units });
+
+/** How much more or less comes in now than at the end of a month, in words. */
+function against(now: Money, m: IncomeMonth, which: string): string {
+  const by = m.monthly ? less(now, m.monthly) : undefined;
+  if (!by) return "";
+  if (by.units === 0n) return `the same as at the end of ${which}`;
+  const size = moneyText({ ...by, units: by.units < 0n ? -by.units : by.units });
+  return `${size} ${by.units > 0n ? "more" : "less"} than at the end of ${which}`;
+}
+
+/** What comes in now beside the month before, and beside the first one that is known. */
+export function sinceThen(c: CurrencyNumbers, now = new Date()): string {
+  const monthly = c.monthly;
+  const known = c.months.slice(0, -1).filter((m) => m.monthly);
+  const last = known.at(-1);
+  const first = known[0];
+  if (!monthly || !last) return "";
+  const parts = [against(monthly, last, monthName(last.month, now))];
+  if (first && first !== last) parts.push(against(monthly, first, monthName(first.month, now)));
+  const text = parts.join(", and ");
+  return `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
+}
+
+const nothingIn = (c: IncomeChange) =>
+  [c.fromNew, c.fromBack, c.fromMore, c.fromLess, c.fromLeft].every(isNothing) &&
+  c.customersNew + c.customersBack + c.customersLeft === 0;
+
+/** The last month in which anything changed. This one has often only begun. */
+export const lastChanged = (c: CurrencyNumbers): IncomeMonth | undefined =>
+  c.months.findLast((m) => m.change && !nothingIn(m.change));
+
+/** How it goes, in a sentence or two: whether it grows, who came and who left. */
+export function howItGoes(c: CurrencyNumbers, now = new Date()): string {
+  const m = lastChanged(c);
+  if (!m?.change) return "";
+  const { customersNew, customersBack, customersLeft } = m.change;
+  const first = c.months.find((x) => x.monthly)?.monthly;
+  const by = first && c.monthly ? c.monthly.units - first.units : 0n;
+  const goes = by > 0n ? "It grows. " : by < 0n ? "It gets less. " : "";
+  const came = customersNew + customersBack;
+  const left = customersLeft === 0 ? "nobody left" : `${inWords(customersLeft).toLowerCase()} left`;
+  return `${goes}${came === 0 ? "Nobody" : inWords(came)} came in ${monthName(m.month, now)}, and ${left}.`;
+}
+
+/** What is billed in the next twelve months, and when the most of it. */
+export function toComeOf(c: CurrencyNumbers) {
+  const known = c.toCome.filter((m) => m.net);
+  const first = known[0]?.net;
+  if (!first) return undefined;
+  const all = { ...first, units: known.reduce((n, m) => n + (m.net?.units ?? 0n), 0n) };
+  const most = known.reduce((a, b) => ((b.net?.units ?? 0n) > (a.net?.units ?? 0n) ? b : a));
+  // Most of it in one month means that many pay for a year then.
+  const stands = (most.net?.units ?? 0n) * BigInt(known.length) > all.units + all.units / 4n;
+  return { all, most: stands ? most : undefined };
 }

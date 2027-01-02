@@ -7,12 +7,24 @@ import {
   type Gateway,
   type GatewayRight,
   GatewayService,
-  type ReadGatewayResponse,
+  SellerService,
 } from "@innkeeper/api";
-import { Badge, Button, Card, Field, Notice, SelectField, textLink } from "@innkeeper/ui";
+import {
+  Badge,
+  Button,
+  Card,
+  Dialog,
+  Field,
+  Notice,
+  PageHead,
+  Rule,
+  Rules,
+  SelectField,
+  textLink,
+} from "@innkeeper/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useId, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatDate, formatTime, sentence } from "../../lib/format.ts";
 import { StepUpCancelled } from "../../lib/stepup.ts";
@@ -24,19 +36,63 @@ const KEYS = {
   trial: "https://dashboard.stripe.com/test/apikeys",
 };
 
-/** The account with a payment service, through which customers pay by card (ADR-0049). */
+/** How customers pay: to the bank, and through a payment service with the host's own account there (ADR-0049). */
 export function GatewayPage({ canManage }: { canManage: boolean }) {
   const { data, error, isPending } = useQuery(GatewayService.method.readGateway, {});
-  if (error) return <Notice tone="danger">{errorMessage(error)}</Notice>;
-  if (isPending || !data) return <p className="text-fg-muted">Loading…</p>;
+  const seller = useQuery(SellerService.method.readSeller, {}).data?.seller;
+  const [connecting, setConnecting] = useState(false);
+  const close = () => setConnecting(false);
+  const g = data?.gateway;
+  const bank = !!seller?.bank?.number;
   return (
-    <>
-      {data.gateway ? (
-        <Connected gateway={data.gateway} rights={data.rights} canManage={canManage} />
-      ) : (
-        <None gateway={data} canManage={canManage} />
+    <div className="flex flex-col gap-5">
+      <PageHead
+        title="Ways to pay"
+        actions={
+          canManage &&
+          data &&
+          !g && (
+            <Button variant="primary" onClick={() => setConnecting(true)}>
+              Connect Stripe…
+            </Button>
+          )
+        }
+      >
+        {data && seller && howTheyPay(bank, g)}
+      </PageHead>
+      {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
+      {isPending && <p className="text-fg-muted">Loading…</p>}
+      {data && seller && (
+        <Rules label="Ways to pay">
+          <Rule
+            name="Bank transfer"
+            holds={bank ? `To ${seller.bank?.number}` : "No bank account is entered"}
+            action={
+              <Link
+                to="/console/sales/{-$section}"
+                params={{ section: "seller" }}
+                className={textLink}
+              >
+                {bank ? "Change it" : "Enter yours"}
+              </Link>
+            }
+          >
+            {bank
+              ? "It stands on each bill, with a code that banking apps read. What comes, you enter under Payments."
+              : "With yours on each bill, customers can pay without a card, and without a fee for you."}
+          </Rule>
+          {!g && (
+            <Rule name="Cards and other ways" holds="Not yet">
+              With an account at Stripe, they can also pay by card, Apple Pay, Google Pay, SEPA
+              debit, PayPal and what else is usual where they live, and have the next bills paid by
+              themselves. The money goes to your own account there, and from there to your bank.
+              Stripe takes a fee for each payment. Innkeeper takes nothing.
+            </Rule>
+          )}
+        </Rules>
       )}
-      {(data.gateway || data.odd.length + data.lost.length > 0) && (
+      {data && g && <Connected gateway={g} rights={data.rights} canManage={canManage} />}
+      {data && (g || data.odd.length + data.lost.length > 0) && (
         <p className="text-sm text-fg-muted">
           What came through Stripe, what a bank took back, and what needs a look is under{" "}
           <Link
@@ -49,34 +105,20 @@ export function GatewayPage({ canManage }: { canManage: boolean }) {
           .
         </p>
       )}
-    </>
+      {data && connecting && <ConnectForm rights={data.rights} onCancel={close} />}
+    </div>
   );
 }
 
-function None({ gateway, canManage }: { gateway: ReadGatewayResponse; canManage: boolean }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <Card
-      title="Cards and other ways to pay"
-      description="Your customers pay by bank transfer now. With an account at Stripe, they can also pay by card, Apple Pay, Google Pay, SEPA debit, PayPal and what else is usual where they live, and have the next bills paid by themselves."
-    >
-      <div className="flex flex-col gap-4 text-sm">
-        <p className="text-fg-muted">
-          The money goes to your own account there, and from there to your bank. Stripe takes a fee
-          for each payment. Innkeeper takes nothing.
-        </p>
-        {!canManage && <p>No payment service is connected.</p>}
-        {canManage && !open && (
-          <div>
-            <Button variant="primary" onClick={() => setOpen(true)}>
-              Connect Stripe…
-            </Button>
-          </div>
-        )}
-        {open && <ConnectForm rights={gateway.rights} onCancel={() => setOpen(false)} />}
-      </div>
-    </Card>
-  );
+function howTheyPay(bank: boolean, g: Gateway | undefined): string {
+  if (g?.real && !g.problem) {
+    return bank
+      ? "Your customers pay by bank transfer, by card and in other ways."
+      : "Your customers pay by card and in other ways, and not by bank transfer.";
+  }
+  return bank
+    ? "Your customers pay by bank transfer now."
+    : "Your customers cannot pay you yet: enter your bank account, or connect Stripe.";
 }
 
 /** What a key has to be allowed, as Stripe's page has it. */
@@ -115,6 +157,7 @@ function ConnectForm({
   again?: boolean;
   onCancel: () => void;
 }) {
+  const id = useId();
   const client = createClient(GatewayService, useTransport());
   const queries = useQueryClient();
   const stepUp = useStepUp();
@@ -143,45 +186,60 @@ function ConnectForm({
     </a>
   );
   return (
-    <form onSubmit={submit} noValidate aria-label="Connect Stripe" className="flex flex-col gap-4">
-      <ol className="flex list-decimal flex-col gap-3 pl-5">
-        <li>
-          Open {link(KEYS.real, "the keys of your account")} at Stripe. To try it out without real
-          money, take {link(KEYS.trial, "the keys for tests")}.
-        </li>
-        <li>
-          Choose “Create secret key” and then the one with rights that you choose, which is a
-          restricted key. Search there for each of these rights, and give it no others:
-          <Rights rights={rights} />
-        </li>
-        <li>Copy that key and the publishable one into the fields here.</li>
-      </ol>
-      <Field
-        label="Publishable key"
-        hint="It begins with pk_. Browsers get it, and it is no secret."
-        autoComplete="off"
-        spellCheck={false}
-        value={publicKey}
-        onChange={(e) => setPublicKey(e.target.value)}
-      />
-      <Field
-        label="Restricted key"
-        hint="It begins with rk_. Nobody can read it here again. Never enter one that begins with sk_: it may do everything with your account."
-        type="password"
-        autoComplete="off"
-        value={secretKey}
-        onChange={(e) => setSecretKey(e.target.value)}
-      />
-      {error && <Notice tone="danger">{error}</Notice>}
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" variant="primary" busy={busy}>
-          {again ? "Replace the key" : "Connect"}
-        </Button>
-        <Button onClick={onCancel} disabled={busy}>
-          Cancel
-        </Button>
-      </div>
-    </form>
+    <Dialog
+      open
+      onOpenChange={(to) => !to && !busy && onCancel()}
+      title={again ? "Another key for Stripe" : "Connect Stripe"}
+      keep
+      footer={
+        <>
+          <Button type="submit" form={id} variant="primary" busy={busy}>
+            {again ? "Replace the key" : "Connect"}
+          </Button>
+          <Button onClick={onCancel} disabled={busy}>
+            Cancel
+          </Button>
+        </>
+      }
+    >
+      <form
+        id={id}
+        onSubmit={submit}
+        noValidate
+        aria-label="Connect Stripe"
+        className="flex flex-col gap-4 text-sm"
+      >
+        <ol className="flex list-decimal flex-col gap-3 pl-5">
+          <li>
+            Open {link(KEYS.real, "the keys of your account")} at Stripe. To try it out without real
+            money, take {link(KEYS.trial, "the keys for tests")}.
+          </li>
+          <li>
+            Choose “Create secret key” and then the one with rights that you choose, which is a
+            restricted key. Search there for each of these rights, and give it no others:
+            <Rights rights={rights} />
+          </li>
+          <li>Copy that key and the publishable one into the fields here.</li>
+        </ol>
+        <Field
+          label="Publishable key"
+          hint="It begins with pk_. Browsers get it, and it is no secret."
+          autoComplete="off"
+          spellCheck={false}
+          value={publicKey}
+          onChange={(e) => setPublicKey(e.target.value)}
+        />
+        <Field
+          label="Restricted key"
+          hint="It begins with rk_. Nobody can read it here again. Never enter one that begins with sk_: it may do everything with your account."
+          type="password"
+          autoComplete="off"
+          value={secretKey}
+          onChange={(e) => setSecretKey(e.target.value)}
+        />
+        {error && <Notice tone="danger">{error}</Notice>}
+      </form>
+    </Dialog>
   );
 }
 
@@ -294,7 +352,7 @@ function Connected({
             </p>
           )}
           {error && <Notice tone="danger">{error}</Notice>}
-          {canManage && !open && (
+          {canManage && (
             <div className="flex flex-wrap gap-2">
               <Button
                 busy={busy === "check"}
@@ -310,22 +368,28 @@ function Connected({
             <ConnectForm rights={rights} again onCancel={() => setOpen(undefined)} />
           )}
           {open === "end" && (
-            <div className="flex flex-col gap-3 rounded-md border border-line p-3">
-              <p>
-                Innkeeper forgets the key, and customers can pay by bank transfer alone. What was
-                paid stays in the books. Remove the key at Stripe, too.
-              </p>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  variant="danger"
-                  busy={busy === "end"}
-                  onClick={() => void run("end", () => client.disconnectGateway({}))}
-                >
-                  Disconnect Stripe
-                </Button>
-                <Button onClick={() => setOpen(undefined)}>Cancel</Button>
-              </div>
-            </div>
+            <Dialog
+              open
+              onOpenChange={(to) => !to && !busy && setOpen(undefined)}
+              title="Disconnect Stripe?"
+              description="Innkeeper forgets the key, and customers can pay by bank transfer alone. What was paid stays in the books. Remove the key at Stripe, too."
+              footer={
+                <>
+                  <Button
+                    variant="danger"
+                    busy={busy === "end"}
+                    onClick={() => void run("end", () => client.disconnectGateway({}))}
+                  >
+                    Disconnect Stripe
+                  </Button>
+                  <Button disabled={busy !== ""} onClick={() => setOpen(undefined)}>
+                    Cancel
+                  </Button>
+                </>
+              }
+            >
+              {error && <Notice tone="danger">{error}</Notice>}
+            </Dialog>
           )}
         </div>
       </Card>

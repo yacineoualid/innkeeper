@@ -12,7 +12,7 @@ import {
   SellerSchema,
   SellerService,
 } from "@innkeeper/api";
-import { Button, Card, Field, Notice, SelectField, TextArea } from "@innkeeper/ui";
+import { Button, Field, Notice, PageHead, SelectField, TextArea } from "@innkeeper/ui";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { countries } from "../../lib/countries.ts";
 import { errorMessage } from "../../lib/errors.ts";
@@ -35,42 +35,47 @@ export function SellerForm({
   const [saved, setSaved] = useState(false);
   const known = seller.data?.seller;
   return (
-    <Card title="Who sells">
+    <div className="flex flex-col gap-5">
+      <PageHead title="Seller">
+        Who sells: your bills say it, and so does the foot of your shop.
+      </PageHead>
       {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
       {!error && !(known && currencies.data) && <p className="text-fg-muted">Loading…</p>}
       {known && currencies.data && (
-        <SellerFields
-          // Once saved, it begins anew with what the server made of it.
-          key={known.updatedAt ? timestampMs(known.updatedAt) : 0}
-          label="Who sells"
-          button="Save who sells"
-          seller={known}
-          currencies={currencies.data.currencies}
-          canManage={canManage}
-          saved={saved}
-          onEdit={() => setSaved(false)}
-          save={async (wanted) => {
-            await createClient(SellerService, transport).saveSeller({ seller: wanted });
-          }}
-          onSaved={async () => {
-            setSaved(true);
-            await Promise.all([seller.refetch(), onSaved?.()]);
-          }}
-          above={
-            known.id === "" ? (
-              <Notice tone="info">
-                This is what the setup asked. Put the postcode and the city into their own fields,
-                look through the rest, and save it.
-              </Notice>
-            ) : (
-              <p className="text-sm text-fg-muted">
-                Saved {formatTime(known.updatedAt)}. An invoice keeps what was right on its day.
-              </p>
-            )
-          }
-        />
+        <div className="rounded-xl border border-line bg-surface p-5 sm:p-6">
+          <SellerFields
+            // Once saved, it begins anew with what the server made of it.
+            key={known.updatedAt ? timestampMs(known.updatedAt) : 0}
+            label="Who sells"
+            button="Save who sells"
+            seller={known}
+            currencies={currencies.data.currencies}
+            canManage={canManage}
+            saved={saved}
+            onEdit={() => setSaved(false)}
+            save={async (wanted) => {
+              await createClient(SellerService, transport).saveSeller({ seller: wanted });
+            }}
+            onSaved={async () => {
+              setSaved(true);
+              await Promise.all([seller.refetch(), onSaved?.()]);
+            }}
+            above={
+              known.id === "" ? (
+                <Notice tone="info">
+                  This is what the setup asked. Put the postcode and the city into their own fields,
+                  look through the rest, and save it.
+                </Notice>
+              ) : (
+                <p className="text-sm text-fg-muted">
+                  Saved {formatTime(known.updatedAt)}. An invoice keeps what was right on its day.
+                </p>
+              )
+            }
+          />
+        </div>
       )}
-    </Card>
+    </div>
   );
 }
 

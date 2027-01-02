@@ -19,7 +19,7 @@ export function CancelLink() {
     <Link
       to="/cancel"
       lang={language}
-      className="text-sm font-medium underline underline-offset-4 hover:text-primary"
+      className="text-sm font-medium underline underline-offset-4 hover:text-primary-fg"
     >
       {cancelWords[language].title}
     </Link>

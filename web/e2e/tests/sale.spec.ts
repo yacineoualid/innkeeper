@@ -331,9 +331,9 @@ test("a month later the bill is not paid, the project is suspended, and it goes 
   systemCheck("late-stopped", project, uid, number);
   systemCheck("suspended", project, uid, site, number);
   await page.goto("/console/sales/numbers");
-  await expect(fact("Now")).toHaveText("€5.46");
+  await expect(comesIn()).toHaveText("€5.46");
   await expect(fact("Of it is suspended, not paid")).toHaveText("€5.46");
-  await expect(page.getByRole("table", { name: "What customers owe" })).toContainText("€6.50");
+  await expect(page.getByRole("list", { name: /^Not paid yet/ })).toContainText("€6.50");
 
   // She reads why, pays with a card that works, and it goes on by itself.
   await buyer.goto("/panel/bills");
@@ -353,13 +353,11 @@ test("a month later the bill is not paid, the project is suspended, and it goes 
 test("the numbers say all that", async () => {
   test.skip(!sold, "nothing was sold");
   await page.goto("/console/sales/numbers");
-  await expect(fact("Now")).toHaveText("€5.46");
+  await expect(comesIn()).toHaveText("€5.46");
   await expect(fact("Customers")).toHaveText("1");
   await expect(fact("Of it is suspended, not paid")).toHaveText("€0.00");
   await expect(page.getByText("Every bill is paid.")).toBeVisible();
-  await expect(page.getByRole("table", { name: "What each product brings" })).toContainText(
-    product,
-  );
+  await expect(page.getByRole("list", { name: "What brings it" })).toContainText(product);
   // Two bills of €6.50 with their tax came in, whichever months they were in.
   const rows = page.getByRole("table", { name: "Billed, and come in" }).getByRole("row");
   const amounts = async (column: number) => {
@@ -658,6 +656,7 @@ test("another firm sells beside it, with goods, bills and books of its own", asy
   await paid(page);
   await page.getByRole("main").getByRole("link", { name: ina.name, exact: true }).click();
   await expect(page.getByText("They owe nothing.").first()).toBeVisible();
+  await openPart(page, "brand");
   await expect(page.getByText(`and buys from ${green.name}.`)).toBeVisible();
   // A transfer takes days, so her page does not look every few seconds.
   await expect(async () => {
@@ -845,7 +844,14 @@ test("the reseller sells to her own customers, and the host sees nothing of it",
   );
   await page.getByRole("button", { name: "Take them over…" }).click();
   await page.getByLabel(`End what they have from ${rosa.name}`).check();
-  await confirmed(page, () => over.click(), page.getByText(`and buys from ${host.name}.`));
+  // Then nobody stands between them, and they could become a reseller themselves.
+  await confirmed(
+    page,
+    () => over.click(),
+    page.getByText(/^A reseller has customers of their own here/),
+  );
+  await openPart(page, "brand");
+  await expect(page.getByText(`and buys from ${host.name}.`)).toBeVisible();
   await openPart(page, "products");
   await expect(page.getByText("Nothing yet.")).toBeVisible();
   await openPart(page, "bills");
@@ -1340,6 +1346,10 @@ const fact = (name: string) =>
     .filter({ has: page.getByText(name, { exact: true }) })
     .locator("dd");
 
+/** What comes in again each month, at the top of the numbers. */
+const comesIn = () =>
+  page.getByRole("heading", { name: "Comes in again each month, without tax" }).locator("+ p");
+
 /** Gives the host a second brand, with a look, a sender, names for the name servers, and a shop. */
 async function addBrand() {
   // The host's own name servers, whose names the brand's are beside.
@@ -1508,7 +1518,7 @@ async function waysToBePaid() {
   await keys.getByLabel("Restricted key").fill("rk_live_madeupmadeupmadeup1");
   await confirmed(
     page,
-    () => keys.getByRole("button", { name: "Connect", exact: true }).click(),
+    () => page.getByRole("dialog").getByRole("button", { name: "Connect", exact: true }).click(),
     page.getByText("Ada Hosting (acct_1MadeUpHost0001)"),
   );
   await turnBillsOn(page);

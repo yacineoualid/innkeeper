@@ -83,6 +83,17 @@ const rowsOf = (name: string) =>
       [...r.querySelectorAll("th, td")].map((c) => c.textContent?.replace(/\s/g, " ")).join(" | "),
     );
 
+/** What a list has, each part with a space between its words. */
+const partsOf = (name: string) =>
+  within(screen.getByRole("list", { name }))
+    .getAllByRole("listitem")
+    .map((l) =>
+      [...(l.querySelector("div") ?? l).children]
+        .map((e) => e.textContent?.trim())
+        .join(" ")
+        .replace(/\s+/g, " "),
+    );
+
 describe("the numbers", () => {
   it("say what comes in, who left and what is open", async () => {
     const { container } = show({
@@ -100,29 +111,36 @@ describe("the numbers", () => {
         { at: timestampFromMs(Date.UTC(2027, 2, 8)), customerName: "A. Miller", words: "Bye." },
       ],
     });
-    expect(await screen.findByText("What comes in again each month")).toBeVisible();
-    expect(screen.getByText("Now").nextSibling).toHaveTextContent("€25.67");
+    const top = await screen.findByText("Comes in again each month, without tax");
+    expect(top.nextSibling).toHaveTextContent("€25.67");
+    expect(screen.getByText(/^€10\.00 less than at the end of February/)).toBeVisible();
+    expect(
+      screen.getByText(/^It gets less\. Nobody came in March( 2027)?, and one left\.$/),
+    ).toBeVisible();
     expect(screen.getByText("Of it ends soon").nextSibling).toHaveTextContent("€9.00");
     const slider = screen.getByRole("slider", { name: /^The last twelve months/ });
     fireEvent.focus(slider);
     expect(slider).toHaveAttribute("aria-valuetext", "March 2027: €25.67");
     fireEvent.change(slider, { target: { value: "9" } });
     expect(slider).toHaveAttribute("aria-valuetext", "January 2027: –");
-    expect(rowsOf("What changed")).toEqual([
+    expect(partsOf("What changed")).toEqual(["Pay more +€2.00", "Left 1 customer -€12.00"]);
+    fireEvent.click(screen.getByRole("button", { name: "All months" }));
+    expect(rowsOf("What changed, by month")).toEqual([
       "Month | New | Back again | Pay more | Pay less | Left | Customers",
       "March 2027 | – | – | €2.00 | – | -€12.00 (1) | 2",
       "February 2027 | €9.00 (1) | – | – | – | – | 3",
     ]);
     expect(screen.getByText("1 left, and 1 came. At the beginning there were 2.")).toBeVisible();
-    expect(rowsOf("How they left")[1]).toBe("Did not pay | 1 | €12.00");
-    expect(rowsOf("What each product brings").slice(1)).toEqual([
-      "Large | 1 | €16.67 | 65%",
-      "Small | 1 | €9.00 | 35%",
+    expect(partsOf("How they left")).toEqual(["Did not pay €12.00 a month 1"]);
+    expect(partsOf("What brings it")).toEqual(["Large 1, 65% €16.67", "Small 1, 35% €9.00"]);
+    expect(partsOf("Not paid yet, by how late it is")).toEqual([
+      "Not due yet 2 bills of 1 customer €23.80",
+      "More than 90 days late 1 bill of 1 customer €11.90",
     ]);
-    expect(rowsOf("What customers owe").slice(1)).toEqual([
-      "Not due yet | 2 | 1 | €23.80",
-      "More than 90 days late | 1 | 1 | €11.90",
-    ]);
+    expect(screen.getByText(/^If nobody comes and nobody leaves/)).toHaveTextContent(
+      "If nobody comes and nobody leaves, €120.66 is billed in the next twelve months, without tax.",
+    );
+    fireEvent.click(screen.getByRole("radio", { name: "Billed, and come in" }));
     const money = rowsOf("Billed, and come in");
     expect(money).toHaveLength(13);
     expect(money[1]).toBe("March 2027 | €50.00 | – | €59.50 | – | €1.20");
@@ -144,7 +162,7 @@ describe("the numbers", () => {
   it("have no changes before two months are known", async () => {
     show({ currencies: [numbers(false)] });
     expect(await screen.findByText(/^Innkeeper writes this down each night/)).toBeVisible();
-    expect(screen.queryByText("What changed")).toBeNull();
+    expect(screen.queryByText(/^What changed/)).toBeNull();
     expect(screen.queryByText("Who left")).toBeNull();
     expect(screen.queryByRole("link", { name: "Enter the days" })).toBeNull();
   });
@@ -157,7 +175,7 @@ describe("the numbers", () => {
       ],
     });
     const dollars = within(await screen.findByRole("region", { name: "In USD" }));
-    expect(dollars.getByText("Now").nextSibling).toHaveTextContent("$7.00");
+    expect(dollars.getByText(/^Comes in again/).nextSibling).toHaveTextContent("$7.00");
     expect(dollars.getByText("Every bill is paid.")).toBeVisible();
     expect(screen.getByRole("region", { name: "In EUR" })).toBeVisible();
   });

@@ -755,6 +755,8 @@ export function money(): Made[] {
           },
           email: "hello@nordlicht.example",
           currency: "EUR",
+          taxNumber: "DE129273398",
+          bank: { number: "DE02 1203 0000 0000 2020 51", bankName: "A bank in Frankfurt" },
           updatedAt: ago(400 * day),
         },
       }),
@@ -970,14 +972,22 @@ export function money(): Made[] {
               fees: euro(m * 2),
             })),
             lost: [{ way: LeavingWay.CANCELLED, customers: 2, monthly: euro(1800) }],
-            products: Object.entries(brings).map(([id, [times, cents, ending]]) => ({
-              productId: `product-${id}`,
-              name: plans.find((p) => p.id === id)?.name ?? "Looking after a shop",
-              times,
-              monthly: euro(cents),
-              ending,
-            })),
+            products: Object.entries(brings)
+              .sort(([, a], [, b]) => b[1] - a[1])
+              .map(([id, [times, cents, ending]]) => ({
+                productId: `product-${id}`,
+                name:
+                  plans.find((p) => p.id === id)?.name ??
+                  besides.find((p) => p.id === `product-${id}`)?.name,
+                times,
+                monthly: euro(cents),
+                ending,
+              })),
             owed: [{ lateFrom: 1, bills: 3, customers: 3, owed: euro(18_600) }],
+            toCome: months.map((_, i) => ({
+              month: monthBack(-i),
+              net: euro(i === 2 ? 1_124_000 : 590_000 + i * 2000),
+            })),
           },
         ],
         knownSince: ago(800 * day),

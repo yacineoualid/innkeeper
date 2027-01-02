@@ -1694,6 +1694,7 @@ test("sells a customer hosting, at a price that stays theirs, on the host's term
 
   // The host's terms.
   await page.goto("/console/sales/terms");
+  await page.getByRole("button", { name: "Add a text" }).click();
   const terms = page.getByRole("form", { name: "New text" });
   await terms.getByLabel("Name", { exact: true }).fill("Terms of service");
   await terms.getByLabel("Text", { exact: true }).fill("# Terms\n\nBe **kind** to each other.");
@@ -1959,7 +1960,7 @@ test("has a customer pay by card, and gives the money back", async () => {
   await keys.getByLabel("Restricted key").fill(payments.key);
   await confirmed(
     page,
-    () => keys.getByRole("button", { name: "Connect", exact: true }).click(),
+    () => page.getByRole("dialog").getByRole("button", { name: "Connect", exact: true }).click(),
     page.getByText("Ada Hosting (acct_1MadeUpHost0001)"),
   );
   payments.connected = true;

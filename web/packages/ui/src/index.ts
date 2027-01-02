@@ -84,6 +84,7 @@ export {
 export { PaperSheet } from "./PaperSheet.tsx";
 export { QrCode } from "./QrCode.tsx";
 export { Rule, Rules } from "./Rules.tsx";
+export { type Share, Shares } from "./Shares.tsx";
 export { Sheet } from "./Sheet.tsx";
 export {
   type Check,

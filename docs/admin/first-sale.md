@@ -45,7 +45,7 @@ A second price for a year brings people who stay, and one bill in place of twelv
 ## 4. Who sells
 
 - **Seller and taxes**: your legal name, address, email, telephone number, tax number and bank account. All of it is on your bills.
-- **Seller and taxes → Taxes**: how you stand with the tax office. Below, **Try a sale** shows what a customer in another country would pay.
+- **Seller and taxes → Taxes**: how you stand with the tax office. Beside it, **Try a sale** shows with a click what somebody in another country would pay.
 
 ## 5. Your texts
 
