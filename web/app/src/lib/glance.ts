@@ -24,6 +24,7 @@ export type SiteHow =
   | "ready"
   | "down"
   | "closed"
+  | "copy"
   | "waits"
   | "making"
   | "not_made"
@@ -41,7 +42,7 @@ export interface SiteStatus {
 
 /** How a site is: what its server made of it, and what came of asking it (ADR-0029). */
 export function siteStatus(
-  site: Pick<Site, "state" | "reason" | "message" | "locked" | "installation" | "domains">,
+  site: Pick<Site, "state" | "reason" | "message" | "locked" | "installation" | "domains" | "copy">,
   traffic?: Pick<SiteTraffic, "watched" | "health">,
 ): SiteStatus {
   const { installation } = site;
@@ -50,8 +51,18 @@ export function siteStatus(
   }
   if (installation) {
     return installation.state === InstallationState.FAILED
-      ? { how: "not_made", label: "Could not be set up", tone: "danger", detail: "" }
-      : { how: "making", label: "Being set up", tone: "info", detail: "" };
+      ? {
+          how: "not_made",
+          label: site.copy ? "Could not be copied" : "Could not be set up",
+          tone: "danger",
+          detail: "",
+        }
+      : {
+          how: "making",
+          label: site.copy ? "Being copied" : "Being set up",
+          tone: "info",
+          detail: "",
+        };
   }
   if (site.state === SiteState.FAILED || site.state === SiteState.DEGRADED) {
     const why = site.message ? sentence(site.message) : "The server gave no details.";
@@ -72,6 +83,14 @@ export function siteStatus(
       label: "One moment",
       tone: "info",
       detail: "Its server takes the last change.",
+    };
+  }
+  if (site.copy) {
+    return {
+      how: "copy",
+      label: site.locked ? "A copy" : "A copy, open to everybody",
+      tone: "neutral",
+      detail: "",
     };
   }
   if (site.locked) {
@@ -107,14 +126,16 @@ export function howSites(all: readonly SiteStatus[]): string {
   }
   const down = count((s) => s.how === "down" || s.how === "faulty" || s.how === "not_made");
   const closed = count((s) => s.how === "closed");
+  const copies = count((s) => s.how === "copy");
   const off = count((s) => s.how === "off");
   const waits = count((s) => s.how === "waits");
-  const soon = n - up - down - closed - off - waits;
+  const soon = n - up - down - closed - copies - off - waits;
   const parts = (
     [
       [up, "is up", "are up"],
       [soon, "is being set up", "are being set up"],
       [closed, "is closed to visitors", "are closed to visitors"],
+      [copies, "is a copy", "are copies"],
       [off, "is switched off", "are switched off"],
       [waits, "waits for you", "wait for you"],
       [down, "does not work", "do not work"],

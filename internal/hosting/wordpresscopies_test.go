@@ -111,7 +111,7 @@ func TestCopyWordPress(t *testing.T) {
 		spec.GetDatabaseUser() != "alice_shop_copy" || spec.GetDatabasePassword() == nil || spec.GetUrl() != "https://"+c.GetPreviewDomain() || spec.GetPhpVersion() != "8.3" || spec.GetWordpress() != nil {
 		t.Errorf("the installation %v", spec)
 	}
-	if s := h.siteSpec(c.GetId()); s.GetCopy().GetOfSite() != "shop" || s.GetCopy().GetAddress() != "shop.example" || s.GetCopy().GetMadeAt() != nil || len(s.GetLockSha256()) == 0 {
+	if s := h.siteSpec(c.GetId()); s.GetCopy().GetOfSite() != "shop" || s.GetCopy().GetAddress() != "shop.example" || s.GetCopy().GetMadeAt() != nil || len(s.GetLockSha256()) == 0 || !s.GetUnwatched() {
 		t.Errorf("the site %v", s)
 	}
 	if s := h.siteSpec(shop.GetId()); s.GetCopy() != nil {

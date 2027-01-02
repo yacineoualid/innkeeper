@@ -753,7 +753,7 @@ func (q *Queries) LockSite(ctx context.Context, id uuid.UUID) (Site, error) {
 }
 
 const makeSiteCopy = `-- name: MakeSiteCopy :exec
-UPDATE sites s SET copy_of = o.id, copy_address = $1, php_memory_limit_mib = o.php_memory_limit_mib,
+UPDATE sites s SET copy_of = o.id, copy_address = $1, watched = false, php_memory_limit_mib = o.php_memory_limit_mib,
     php_upload_max_mib = o.php_upload_max_mib, php_max_execution_seconds = o.php_max_execution_seconds,
     php_display_errors = o.php_display_errors
 FROM sites o
@@ -766,7 +766,8 @@ type MakeSiteCopyParams struct {
 	Of      uuid.UUID
 }
 
-// A new site becomes a copy of another one, with the settings of PHP that one has.
+// A new site becomes a copy of another one, with the settings of PHP that one has. Nobody gets an
+// email if it does not work: that is what it is for.
 func (q *Queries) MakeSiteCopy(ctx context.Context, arg MakeSiteCopyParams) error {
 	_, err := q.db.Exec(ctx, makeSiteCopy, arg.Address, arg.ID, arg.Of)
 	return err

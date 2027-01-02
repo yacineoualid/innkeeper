@@ -695,7 +695,12 @@ WithdrawalService.readWithdrawalPage
 WithdrawalService.refuseWithdrawal
 WithdrawalService.withdraw
 WithdrawalService.withdrawFrom
+WordPressService.bringWordPressCopy
+WordPressService.compareWordPressCopy
+WordPressService.copyWordPress
+WordPressService.listHeldMails
 WordPressService.moveWordPress
+WordPressService.readHeldMail
 WordPressService.readWordPress
 WordPressService.readWordPressJob
 WordPressService.signInToWordPress

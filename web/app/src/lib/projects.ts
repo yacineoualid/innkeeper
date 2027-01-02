@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import type { Site } from "@innkeeper/api";
+
 /**
  * The sections of a project's page (ADR-0030, decision 7), by the last part of
  * their address. Bookmarks, emails and the guides lead to them: do not rename.
@@ -58,9 +60,18 @@ export const siteParts = [
   { id: "speed", label: "Fast pages" },
   { id: "requests", label: "Requests" },
   { id: "logs", label: "Logs" },
+  // Of a copy of another site (ADR-0087).
+  { id: "changes", label: "What was changed in the copy" },
+  { id: "kept-mail", label: "Mail that it did not send" },
 ] as const satisfies { id: string; label: string }[];
 
 export type SitePart = (typeof siteParts)[number]["id"];
+
+const ofCopies: readonly string[] = ["changes", "kept-mail"];
+
+/** The parts that a site has: a copy of another one has some of its own, and keeps no pages for visitors. */
+export const partsOf = (site: Pick<Site, "copy">) =>
+  siteParts.filter((p) => (site.copy ? p.id !== "speed" : !ofCopies.includes(p.id)));
 
 /** The router's parameters for a site's page, or for one of its parts. */
 export function siteParams(site: { projectId: string; name: string }, part?: SitePart) {

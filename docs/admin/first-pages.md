@@ -40,11 +40,13 @@ Its name leads there. From top to bottom:
 
 1. **Whether it works.** If not, a yellow box says since when, what visitors see, what somebody did in the two hours before, and offers [the way back](#back-to-an-earlier-day).
 2. **What it says**, for a PHP site that does not work: the last error in its log, the file and the line that it comes from, and who changed that file last.
-3. **Updates** of [WordPress](wordpress.md), with one button for all of them.
+3. **Updates** of [WordPress](wordpress.md), with one button for all of them, and [a copy to try things on](wordpress.md#a-copy-to-try-things-on).
 4. **Page views** of 14 days, three months or a year. The last column is not over yet. *212 more than before* compares with as many days before that, without today.
 5. Beside them: its picture and address, [fast pages](page-cache.md) as a switch, and its copies.
 6. **What else you can do**: its files, its database, its logs, a mailbox, letting somebody help, and taking all of it along.
 7. **How it is set up**: each setting in one line with what holds now. Behind each is a page of its own.
+
+The page of a copy says first what it is a copy of, and what it does not do. It has no page views and no fast pages, and **Bring changes to shop** is there instead.
 
 | Setting | What is there |
 |---|---|

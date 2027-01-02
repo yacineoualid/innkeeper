@@ -33,12 +33,22 @@ const site = create(SiteSchema, {
   wordpress: true,
   domains: [{ name: "shop.example", primary: true }],
 });
+const copy = create(SiteSchema, {
+  id: "s2",
+  projectId: "p1",
+  name: "shop-copy",
+  wordpress: true,
+  domains: [{ name: "brave-otter.example", primary: true }],
+  copy: { ofSiteId: "s1", ofSiteName: "shop" },
+});
 const all: Entry[] = [
   ...projectDoings("p1", { canManage: true, mail: "tulips.example" }),
   ...ownDoings({ asks: true, pays: true, invites: true }),
   ...hostDoings({ can: () => true, staff: true, customers: true, sells: true, support: true }),
   ...siteDoings(site, { canManage: true, into: () => {} }),
   ...sitePages(site),
+  ...siteDoings(copy, { canManage: true, into: () => {} }),
+  ...sitePages(copy),
   ...quietPages("p1"),
 ];
 
@@ -124,9 +134,26 @@ describe("what people can do", () => {
       ["cancel contract", "Cancel something"],
       ["ssh key", "Let a program in by SSH or SFTP"],
       ["error log", "Logs of shop"],
+      ["staging", "Make a copy of shop"],
+      ["push live", "Bring the changes in shop-copy to shop"],
     ] as const) {
       expect(find(typed), typed).toContain(label);
     }
+  });
+
+  it("knows a copy from a site that has visitors", () => {
+    const labels = (s: typeof site) => [
+      ...siteDoings(s, { canManage: true, own: true, into: () => {} }).map((e) => e.label),
+      ...sitePages(s, true).map((e) => e.label),
+    ];
+    const only = (a: typeof site, b: typeof site) =>
+      labels(a).filter((l) => !labels(b).includes(l));
+    expect(only(site, copy)).toEqual(["Make a copy of it", "Make new fast pages", "Fast pages"]);
+    expect(only(copy, site)).toEqual([
+      "Bring the changes to shop",
+      "What was changed in the copy",
+      "Mail that it did not send",
+    ]);
   });
 
   it("changes nothing for whoever may not", () => {

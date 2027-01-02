@@ -100,6 +100,19 @@ export function describeInstallation(i: Pick<SiteInstallation, "appName" | "stat
   };
 }
 
+/** How far a copy of a WordPress site is, in the words of its server (ADR-0087). */
+export function describeCopying(site: { installation?: SiteInstallation }): {
+  failed: boolean;
+  text: string;
+} {
+  const i = site.installation;
+  const step = i?.state === InstallationState.RUNNING ? i.message.trim() : "";
+  return {
+    failed: i?.state === InstallationState.FAILED,
+    text: step || "The server gets ready for it.",
+  };
+}
+
 /** The app's language that fits the browser's best: the same country, or else the same language, or its first. */
 export function suggestLanguage(languages: CatalogLanguage[], browser: string): string {
   const [language = "", country = ""] = browser.toLowerCase().split("-");
