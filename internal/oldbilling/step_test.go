@@ -727,7 +727,7 @@ func (h *harness) has(name string, listed, ends time.Time) {
 	h.t.Helper()
 	if h.registrar == uuid.Nil {
 		h.registrar = h.one(`INSERT INTO registrars (seller_id, kind, account_id, trial, username, secret_sealed, currency, balance, checked_at, connected_at) VALUES ($1, 'openprovider', '1', false, 'x', 'x', 'EUR', 0, now(), now()) RETURNING id`, h.seller)
-		for _, ending := range []string{"example", "com", "de", "net"} {
+		for _, ending := range []string{"example", "com", "de", "eu", "net"} {
 			p := h.one(`INSERT INTO products (seller_id, name, kind, shelf, created_at, updated_at) VALUES ($1, '.' || $2::text, 'domain', 'on_request', now(), now()) RETURNING id`, h.seller, ending)
 			h.exec(`INSERT INTO domain_endings (name, product_id, registrar_id, place, looked_at) VALUES ($1, $2, $3, 1, now())`, ending, p, h.registrar)
 		}
