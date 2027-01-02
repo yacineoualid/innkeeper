@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 #
-# Answers to the setup wizard, for an unattended install (ADR-0014):
+# Answers to the setup's questions, for an unattended install (ADR-0014):
 #
 #   install.sh --config setup.yaml --ai-key-file ai.key
 #
@@ -8,16 +8,17 @@
 #
 #   sudo -u innkeeper innkeeper-core setup-answers --file setup.yaml
 #
-# Every field is optional: the wizard asks for what is missing. Secrets do
+# Every field is optional: the setup asks for what is missing. Secrets do
 # not go in this file; pass them with --s3-secret-file, --ai-key-file and
 # --smtp-password-file.
 # The first administrator still makes a passkey in the browser.
 
 language: en
 
-# own (my own apps and sites) or commercial (a commercial hosting service).
+# own (my own sites and apps, or those of my clients) or commercial (a hosting business).
 purpose: own
-# single (manage only this server) or shared (shared hosting).
+# With own: single (my own), or shared (those of my clients, who can sign in).
+# With commercial: single (only this server), or shared (several, in time).
 hosting_model: single
 
 # This server's roles. It always keeps the control role. Leave this out to

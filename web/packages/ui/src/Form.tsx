@@ -166,7 +166,7 @@ export interface Choice<T> {
   hint?: string;
   /** Shown at the end of the choice, such as a price or a badge. */
   aside?: ReactNode;
-  /** Above the words, in tiles. */
+  /** Above the words, in tiles. Before them, in a door, if the choices are large. */
   icon?: ReactNode;
   disabled?: boolean;
 }
@@ -194,9 +194,9 @@ export function ChoiceGroup<T extends string | number>({
   onChange: (value: T) => void;
   /**
    * "grid" puts the choices side by side on wider screens; "tiles" does so with large ones, and "chips" one after
-   * the other, for names that say it all.
+   * the other, for names that say it all. "large" is for a question that has the page to itself.
    */
-  layout?: "stack" | "grid" | "tiles" | "chips";
+  layout?: "stack" | "grid" | "tiles" | "chips" | "large";
   /** The legend is a question of its own on the page. */
   large?: boolean;
 }) {
@@ -215,6 +215,7 @@ export function ChoiceGroup<T extends string | number>({
           layout === "chips" ? "flex flex-wrap gap-2.5" : "grid gap-2",
           layout === "grid" && "sm:grid-cols-[repeat(auto-fit,minmax(11rem,1fr))]",
           layout === "tiles" && "gap-3.5 sm:grid-cols-[repeat(auto-fit,minmax(15rem,1fr))]",
+          layout === "large" && "gap-3",
         )}
       >
         {choices.map((c) => {
@@ -224,16 +225,25 @@ export function ChoiceGroup<T extends string | number>({
               key={c.value}
               htmlFor={inputId}
               className={cx(
-                "flex cursor-pointer gap-3 rounded-lg border border-line bg-surface hover:border-line-strong has-[:checked]:border-primary-fg has-[:checked]:bg-primary-soft has-[:checked]:ring-1 has-[:checked]:ring-primary-fg has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-focus",
+                "group flex cursor-pointer gap-3 rounded-lg border border-line bg-surface hover:border-line-strong has-[:checked]:border-primary-fg has-[:checked]:bg-primary-soft has-[:checked]:ring-1 has-[:checked]:ring-primary-fg has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-focus",
                 layout === "tiles"
                   ? "relative flex-col p-5 max-sm:flex-row max-sm:items-center max-sm:gap-4 max-sm:px-4 max-sm:py-3"
                   : layout === "chips"
                     ? "min-h-10 items-center rounded-full px-4 py-1.5 pointer-coarse:min-h-11"
-                    : "items-start px-4 py-3",
+                    : layout === "large"
+                      ? "items-center gap-5 rounded-2xl px-5 py-4 max-sm:gap-3.5 max-sm:px-4"
+                      : "items-start px-4 py-3",
               )}
             >
               {c.icon && (
-                <span aria-hidden className="text-primary-fg">
+                <span
+                  aria-hidden
+                  className={
+                    layout === "large"
+                      ? "grid h-13 w-11 shrink-0 place-items-center rounded-t-full rounded-b-lg bg-track text-fg group-has-[:checked]:bg-primary group-has-[:checked]:text-on-primary"
+                      : "text-primary-fg"
+                  }
+                >
                   {c.icon}
                 </span>
               )}
@@ -252,15 +262,26 @@ export function ChoiceGroup<T extends string | number>({
                     ? "absolute end-5 top-5 max-sm:static max-sm:order-last"
                     : layout === "stack" && "mt-1",
                   layout === "grid" && "mt-1",
-                  layout === "chips" && "sr-only",
+                  (layout === "chips" || layout === "large") && "sr-only",
                 )}
               />
               <span className="flex min-w-0 flex-1 flex-col">
-                <span id={`${inputId}-label`} className="text-sm font-medium">
+                <span
+                  id={`${inputId}-label`}
+                  className={
+                    layout === "large" ? "font-semibold sm:text-lg" : "text-sm font-medium"
+                  }
+                >
                   {c.label}
                 </span>
                 {c.hint && (
-                  <span id={`${inputId}-hint`} className="text-xs text-fg-muted">
+                  <span
+                    id={`${inputId}-hint`}
+                    className={cx(
+                      "text-fg-muted",
+                      layout === "large" ? "max-sm:text-sm" : "text-xs",
+                    )}
+                  >
                     {c.hint}
                   </span>
                 )}

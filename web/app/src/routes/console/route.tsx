@@ -71,6 +71,11 @@ function Frame() {
           </StepUpProvider>
         ) : !isStaff(me) ? (
           <GoHome me={me} />
+        ) : path === "/console/setup" ? (
+          // It has the page to itself: nothing of the menu is of use before it is done.
+          <StepUpProvider>
+            <Outlet />
+          </StepUpProvider>
         ) : (
           <StepUpProvider>
             <AreaShell
@@ -79,23 +84,20 @@ function Frame() {
               menu={staffMenu}
               account={{ user: me.user, page: "/console/account" }}
             >
-              {installation.data &&
-                !installation.data.setupFinished &&
-                path !== "/console" &&
-                path !== "/console/setup" && (
-                  <div className="mb-6">
-                    <Notice tone="info">
-                      Setup is not finished.{" "}
-                      {can(me, Permission.SettingsManage) ? (
-                        <Link to="/console/setup" className="underline underline-offset-4">
-                          Continue setup
-                        </Link>
-                      ) : (
-                        "An owner or a system administrator needs to finish it."
-                      )}
-                    </Notice>
-                  </div>
-                )}
+              {installation.data && !installation.data.setupFinished && path !== "/console" && (
+                <div className="mb-6">
+                  <Notice tone="info">
+                    Setup is not finished.{" "}
+                    {can(me, Permission.SettingsManage) ? (
+                      <Link to="/console/setup" className="underline underline-offset-4">
+                        Continue setup
+                      </Link>
+                    ) : (
+                      "An owner or a system administrator needs to finish it."
+                    )}
+                  </Notice>
+                </div>
+              )}
               <Outlet />
             </AreaShell>
           </StepUpProvider>

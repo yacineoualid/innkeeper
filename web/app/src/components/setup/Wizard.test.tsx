@@ -1,113 +1,258 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { create } from "@bufbuild/protobuf";
+import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
-import { createRouterTransport } from "@connectrpc/connect";
+import { Code, ConnectError, createRouterTransport } from "@connectrpc/connect";
 import {
   AiProvider,
-  AppliedItemSchema,
   BackupTarget,
   CheckResult,
-  CheckSchema,
   FinishSetupResponseSchema,
   GetSetupResponseSchema,
   HostingModel,
   Nameservers,
-  Profile,
   Purpose,
   type SaveSetupRequest,
   SaveSetupResponseSchema,
-  SecretsSetSchema,
   type Setup,
   SetupIssueSchema,
   SetupSchema,
   SetupService,
   SetupStep,
 } from "@innkeeper/api";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { renderWithApi } from "../test-utils.tsx";
+import { expectAccessible, renderWithApi } from "../test-utils.tsx";
 import { Wizard } from "./Wizard.tsx";
 
-function server(initial: Setup, onSave = vi.fn(), onFinish = vi.fn()) {
-  let setup = initial;
-  return createRouterTransport(({ service }) => {
+const detected = {
+  hostname: "host1.example.com",
+  addresses: [{ ip: "203.0.113.5", public: true }],
+};
+
+type Init = Exclude<MessageInitShape<typeof SetupSchema>, { $typeName: unknown }>;
+
+/** A server that keeps what is saved, and misses what issues says. */
+function server(
+  initial: Init = {},
+  issues: (s: Setup) => { step: SetupStep; message: string }[] = () => [],
+) {
+  let setup = create(SetupSchema, { detected, localServer: { name: "fra-1" }, ...initial });
+  const saved: SaveSetupRequest[] = [];
+  const finished = vi.fn();
+  const fails = { with: "" };
+  const transport = createRouterTransport(({ service }) => {
     service(SetupService, {
       getSetup: () => create(GetSetupResponseSchema, { setup }),
       getInstallation: () => ({}),
       saveSetup: (req) => {
-        onSave(req);
-        const answers = req.answers ?? create(SetupSchema).answers;
-        if (answers && req.step && !answers.done.includes(req.step)) answers.done.push(req.step);
-        setup = create(SetupSchema, { ...setup, answers });
+        if (fails.with) throw new ConnectError(fails.with, Code.InvalidArgument);
+        saved.push(req);
+        setup = create(SetupSchema, { ...setup, answers: req.answers });
+        setup.issues = issues(setup).map((i) => create(SetupIssueSchema, i));
         return create(SaveSetupResponseSchema, { setup });
       },
       checkEmail: () => ({
-        checks: [
-          create(CheckSchema, {
-            id: "port25",
-            result: CheckResult.FAILURE,
-            message: "Outbound port 25 seems blocked.",
-            fix: "Ask your provider to open it.",
-          }),
-        ],
+        checks: [{ id: "port25", result: CheckResult.FAILURE, message: "Port 25 seems blocked." }],
       }),
       finishSetup: () => {
-        onFinish();
-        return create(FinishSetupResponseSchema, {
-          setup: create(SetupSchema, {
-            ...setup,
-            profile: Profile.PERSONAL_SERVER,
-            finishedAt: timestampFromDate(new Date()),
-          }),
-          items: [
-            create(AppliedItemSchema, { title: "Setup profile", applied: true, detail: "Done." }),
-            create(AppliedItemSchema, { title: "Email", detail: "There is no relay." }),
-          ],
-        });
+        finished();
+        setup = create(SetupSchema, { ...setup, finishedAt: timestampFromDate(new Date()) });
+        return create(FinishSetupResponseSchema, { setup });
       },
     });
   });
+  return { transport, saved, finished, fails };
 }
 
-const heading = () => screen.findByRole("heading", { level: 2 });
+const asks = (name: string) => screen.findByRole("heading", { level: 1, name });
+const goOn = (name = "Go on") => fireEvent.click(screen.getByRole("button", { name }));
+const list = () => within(screen.getByRole("navigation", { name: "The questions" }));
 
 describe("Wizard", () => {
-  it("resumes at the first step not done and saves each step", async () => {
-    const onSave = vi.fn();
-    const setup = create(SetupSchema, {
-      answers: { purpose: Purpose.OWN, done: [SetupStep.PURPOSE] },
+  it("asks for one's own server four things, and two of them can wait", async () => {
+    const { transport, saved, finished } = server();
+    const { container } = renderWithApi(<Wizard />, transport);
+    await asks("What is this server for?");
+    expect(screen.getByRole("button", { name: "Go on" })).toBeDisabled();
+    fireEvent.click(screen.getByLabelText("My own sites and apps"));
+    expect(screen.getByText("Question 1 of 4")).toBeInTheDocument();
+    await expectAccessible(container);
+    goOn();
+
+    // How many servers, nobody is asked who does not sell.
+    await asks("What is it called?");
+    expect(saved[0]?.answers).toMatchObject({
+      purpose: Purpose.OWN,
+      hostingModel: HostingModel.SINGLE,
+      done: [SetupStep.PURPOSE, SetupStep.HOSTING_MODEL],
     });
-    renderWithApi(<Wizard />, server(setup, onSave));
-    expect(await heading()).toHaveTextContent("Hosting model");
-
-    fireEvent.click(screen.getByLabelText("Manage only this server"));
-    expect(screen.getByText("Personal server")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Save and continue" }));
-    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
-    const req = onSave.mock.calls[0]?.[0] as SaveSetupRequest;
-    expect(req.step).toBe(SetupStep.HOSTING_MODEL);
-    expect(req.answers?.hostingModel).toBe(HostingModel.SINGLE);
-    expect(req.answers?.identity?.acmeEmail).toBe("");
-    expect(req.answers?.ai?.provider).toBe(AiProvider.NONE);
-    expect(req.secrets?.aiKey).toBeUndefined();
-    await waitFor(async () => expect(await heading()).toHaveTextContent("Roles of this server"));
-    expect(screen.getByRole("button", { name: "Hosting model, done" })).toBeInTheDocument();
-
-    // The control role is always on.
-    expect(screen.getByLabelText("Control plane")).toBeChecked();
+    expect(list().getByRole("button", { name: /What it is for/ })).toHaveTextContent(
+      "Your own sites",
+    );
+    expect(screen.getByLabelText("Host name")).toHaveValue("host1.example.com");
+    expect(screen.getByLabelText("Public IPv4 address")).toHaveValue("203.0.113.5");
+    expect(screen.getByLabelText("An external DNS provider")).toBeChecked();
+    // What this server does is all of it, unless somebody looks.
     expect(screen.getByLabelText("Control plane")).toBeDisabled();
+    await expectAccessible(container);
+    goOn();
+
+    await asks("How does it write to you?");
+    await expectAccessible(container);
+    goOn("Ask me later");
+    await asks("Where do backups go?");
+    expect(saved[2]?.answers?.email?.host).toBe("");
+    expect(list().getByRole("button", { name: /Emails/ })).toHaveTextContent("EmailsLater");
+
+    expect(screen.getByRole("button", { name: "Finish" })).toBeDisabled();
+    fireEvent.click(screen.getByLabelText("A disk of this server"));
+    expect(screen.getByLabelText("Directory")).toHaveValue("/var/backups/innkeeper");
+    await expectAccessible(container);
+    goOn("Try it, and finish");
+    await asks("The lights are on");
+    expect(finished).toHaveBeenCalledTimes(1);
+    expect(saved[3]?.answers).toMatchObject({
+      backups: { target: BackupTarget.LOCAL, localPath: "/var/backups/innkeeper" },
+      ai: { provider: AiProvider.NONE },
+    });
+    expect(saved[3]?.answers?.done).toContain(SetupStep.AI);
+    expect(
+      screen.getByText("fra-1 is ready for its first website. Three things can wait until later."),
+    ).toBeVisible();
+    const left = within(screen.getByRole("region", { name: "Left for later" }));
+    expect(left.getByRole("link", { name: "Take the recovery kit" })).toHaveAttribute(
+      "href",
+      "/console/settings#backups",
+    );
+    expect(left.getByText("Nobody hears of it if something breaks")).toBeVisible();
+    expect(left.getByText("There is no language model")).toBeVisible();
+    expect(screen.getByRole("link", { name: "Add a website" })).toHaveAttribute("href", "/panel");
+    await expectAccessible(container);
   });
 
-  it("ticks a step only when nothing is missing in it", async () => {
-    const setup = create(SetupSchema, {
-      answers: { purpose: Purpose.OWN, done: [SetupStep.PURPOSE, SetupStep.IDENTITY] },
-      issues: [create(SetupIssueSchema, { step: SetupStep.IDENTITY, message: "Enter one." })],
+  it("asks a host six things, and who sells can wait, too", async () => {
+    const { transport, saved } = server();
+    renderWithApi(<Wizard />, transport);
+    await asks("What is this server for?");
+    fireEvent.click(screen.getByLabelText("A hosting business"));
+    expect(screen.getByText("Question 1 of 6")).toBeInTheDocument();
+    goOn();
+    await asks("How many servers will there be?");
+    expect(screen.getByLabelText("Only this one")).toBeChecked();
+    fireEvent.click(screen.getByLabelText("Several, in time"));
+    goOn();
+    await asks("What is it called?");
+    expect(saved[1]?.answers?.hostingModel).toBe(HostingModel.SHARED);
+    goOn();
+    await asks("How does it write to you?");
+    goOn("Ask me later");
+    await asks("Where do backups go?");
+    goOn("Ask me later");
+    await asks("Who sells?");
+    expect(saved.at(-1)?.answers?.backups?.target).toBe(BackupTarget.NONE);
+    // What was typed is not kept: it would be half an answer.
+    fireEvent.change(screen.getByLabelText("Legal name"), { target: { value: "Nord" } });
+    goOn("Ask me later");
+    await asks("The lights are on");
+    expect(saved.at(-1)?.answers?.business?.legalName).toBe("");
+    expect(screen.getByRole("link", { name: "Say who sells" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Choose a place" })).toBeVisible();
+  });
+
+  it("lets clients in without asking for a second server", async () => {
+    const { transport, saved } = server();
+    renderWithApi(<Wizard />, transport);
+    await asks("What is this server for?");
+    fireEvent.click(screen.getByLabelText("The sites of my clients"));
+    goOn();
+    await asks("What is it called?");
+    expect(saved[0]?.answers).toMatchObject({
+      purpose: Purpose.OWN,
+      hostingModel: HostingModel.SHARED,
     });
-    renderWithApi(<Wizard />, server(setup));
-    const steps = await screen.findByRole("navigation", { name: "Setup steps" });
-    expect(within(steps).getByRole("button", { name: "Purpose, done" })).toBeInTheDocument();
-    expect(within(steps).getByRole("button", { name: "Server identity" })).toBeInTheDocument();
+  });
+
+  it("goes on where it was left, and back to any of them", async () => {
+    const { transport, saved, fails } = server({
+      answers: {
+        purpose: Purpose.OWN,
+        hostingModel: HostingModel.SINGLE,
+        done: [SetupStep.PURPOSE, SetupStep.HOSTING_MODEL],
+      },
+    });
+    renderWithApi(<Wizard />, transport);
+    await asks("What is it called?");
+    fireEvent.click(list().getByRole("button", { name: /Emails/ }));
+    await asks("How does it write to you?");
+    fireEvent.click(screen.getByRole("button", { name: "Run the checks" }));
+    expect(await screen.findByText("Port 25 seems blocked.")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Relay"), { target: { value: "mail.example.com" } });
+    fireEvent.change(screen.getByLabelText("User name"), { target: { value: "me" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "secret" } });
+    fails.with = "Sender: enter an email address";
+    goOn();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Sender: enter an email address.");
+    fails.with = "";
+    goOn();
+    await asks("Where do backups go?");
+    expect(saved[0]?.secrets?.smtpPassword).toBe("secret");
+    expect(list().getByRole("button", { name: /Emails/ })).toHaveTextContent(
+      "Through mail.example.com",
+    );
+    // What is missing is asked before the end.
+    fireEvent.click(screen.getByLabelText("Nowhere"));
+    goOn("Finish");
+    await asks("What is it called?");
+  });
+
+  it("says what is missing before it ends", async () => {
+    const { transport, finished } = server(
+      {
+        answers: {
+          purpose: Purpose.OWN,
+          hostingModel: HostingModel.SINGLE,
+          identity: { nameservers: Nameservers.EXTERNAL },
+          backups: { target: BackupTarget.NONE },
+          done: [1, 2, 3, 4, 5, 6],
+        },
+      },
+      () => [{ step: SetupStep.IDENTITY, message: "Enter at least one public address." }],
+    );
+    renderWithApi(<Wizard />, transport);
+    await asks("All of it is answered");
+    fireEvent.click(list().getByRole("button", { name: /Backups/ }));
+    await asks("Where do backups go?");
+    goOn("Finish");
+    await asks("What is it called?");
+    expect(screen.getByRole("alert")).toHaveTextContent("Enter at least one public address.");
+    expect(finished).not.toHaveBeenCalled();
+  });
+
+  it("turns on the lights when a file has answered all of it", async () => {
+    const { transport, finished } = server({
+      answers: {
+        purpose: Purpose.COMMERCIAL,
+        hostingModel: HostingModel.SINGLE,
+        identity: { hostname: "host1.example.com", publicIpv4: "203.0.113.5" },
+        email: { host: "mail.example.com", sender: "a@example.com" },
+        backups: { target: BackupTarget.S3 },
+        business: { legalName: "Nord GmbH" },
+        ai: { provider: AiProvider.MISTRAL },
+        done: [1, 2, 3, 4, 5, 6, 7, 8],
+      },
+    });
+    const { container } = renderWithApi(<Wizard />, transport);
+    await asks("All of it is answered");
+    expect(list().getByRole("button", { name: /Who sells/ })).toHaveTextContent("Nord GmbH");
+    await expectAccessible(container);
+    goOn("Turn on the lights");
+    await asks("The lights are on");
+    expect(finished).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("There is no language model")).toBeNull();
+    expect(screen.getByRole("link", { name: "Look at who sells" })).toBeVisible();
+    // Nothing of it is asked again.
+    expect(list().queryByRole("button")).toBeNull();
   });
 
   it.each([
@@ -115,91 +260,10 @@ describe("Wizard", () => {
     ["panel.203-0-113-5.sslip.io", /a name of the free service/],
     ["", /through an SSH tunnel/],
   ])("says where the panel is: %s", async (panelDomain, text) => {
-    const setup = create(SetupSchema, { answers: { identity: { panelDomain } } });
-    renderWithApi(<Wizard />, server(setup));
-    const steps = await screen.findByRole("navigation", { name: "Setup steps" });
-    fireEvent.click(within(steps).getByRole("button", { name: /Server identity/ }));
-    expect(screen.getByText(text)).toBeInTheDocument();
-    expect(screen.queryByRole("textbox", { name: "Panel domain" })).toBeNull();
-    // Nothing else has to be chosen for DNS.
-    expect(screen.getByLabelText("An external DNS provider")).toBeChecked();
-  });
-
-  it("asks for business details only for a commercial service", async () => {
-    const setup = create(SetupSchema, { answers: { purpose: Purpose.COMMERCIAL } });
-    renderWithApi(<Wizard />, server(setup));
-    const steps = await screen.findByRole("navigation", { name: "Setup steps" });
-    expect(within(steps).getByRole("button", { name: /Business/ })).toBeInTheDocument();
-    fireEvent.click(screen.getByLabelText("My own apps and sites"));
-    expect(within(steps).queryByRole("button", { name: /Business/ })).toBeNull();
-  });
-
-  it("sends a typed key and runs the email checks", async () => {
-    const onSave = vi.fn();
-    const setup = create(SetupSchema, {
-      answers: { purpose: Purpose.OWN, ai: { provider: AiProvider.ANTHROPIC } },
-      secrets: create(SecretsSetSchema, { aiKey: false }),
-    });
-    renderWithApi(<Wizard />, server(setup, onSave));
-    const steps = await screen.findByRole("navigation", { name: "Setup steps" });
-
-    fireEvent.click(within(steps).getByRole("button", { name: /Email/ }));
-    fireEvent.click(await screen.findByRole("button", { name: "Run the checks" }));
-    expect(await screen.findByText("Outbound port 25 seems blocked.")).toBeInTheDocument();
-    expect(screen.getByText("Problem")).toBeInTheDocument();
-
-    fireEvent.click(within(steps).getByRole("button", { name: /^\d?AI/ }));
-    fireEvent.change(await screen.findByLabelText("API key"), { target: { value: "sk-1" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save and continue" }));
-    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
-    const req = onSave.mock.calls[0]?.[0] as SaveSetupRequest;
-    expect(req.step).toBe(SetupStep.AI);
-    expect(req.secrets?.aiKey).toBe("sk-1");
-    expect(await heading()).toHaveTextContent("Review and finish");
-  });
-
-  it("lists what is missing, then finishes", async () => {
-    const onFinish = vi.fn();
-    const missing = create(SetupSchema, {
-      answers: { purpose: Purpose.OWN, done: [SetupStep.PURPOSE, SetupStep.HOSTING_MODEL] },
-      issues: [
-        create(SetupIssueSchema, { step: SetupStep.IDENTITY, message: "Enter the host name." }),
-      ],
-    });
-    const { unmount } = renderWithApi(<Wizard />, server(missing, vi.fn(), onFinish));
-    const steps = await screen.findByRole("navigation", { name: "Setup steps" });
-    fireEvent.click(within(steps).getByRole("button", { name: /Review and finish/ }));
-    expect(await screen.findByText(/Enter the host name/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Finish setup" })).toBeDisabled();
-    unmount();
-
-    const complete = create(SetupSchema, {
-      profile: Profile.PERSONAL_SERVER,
-      answers: {
-        purpose: Purpose.OWN,
-        hostingModel: HostingModel.SINGLE,
-        identity: { hostname: "host1.example.com", nameservers: Nameservers.EXTERNAL },
-        backups: { target: BackupTarget.NONE },
-        ai: { provider: AiProvider.NONE },
-        done: [
-          SetupStep.PURPOSE,
-          SetupStep.HOSTING_MODEL,
-          SetupStep.ROLES,
-          SetupStep.IDENTITY,
-          SetupStep.EMAIL,
-          SetupStep.BACKUPS,
-          SetupStep.AI,
-        ],
-      },
-    });
-    renderWithApi(<Wizard />, server(complete, vi.fn(), onFinish));
-    expect(await heading()).toHaveTextContent("Review and finish");
-    expect(screen.getByText("host1.example.com")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Finish setup" }));
-    expect(await screen.findByRole("heading", { name: "Setup is finished" })).toBeInTheDocument();
-    expect(onFinish).toHaveBeenCalledTimes(1);
-    expect(screen.getByText("Applied")).toBeInTheDocument();
-    expect(screen.getByText("Not yet")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Go to the overview" })).toBeInTheDocument();
+    const { transport } = server({ answers: { identity: { panelDomain } } });
+    renderWithApi(<Wizard />, transport);
+    await asks("What is this server for?");
+    fireEvent.click(list().getByRole("button", { name: /What it is called/ }));
+    expect(await screen.findByText(text)).toBeInTheDocument();
   });
 });

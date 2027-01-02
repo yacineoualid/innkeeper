@@ -16,43 +16,44 @@ You are then signed in, and the console opens the rest of setup.
 
 ## Part 2: the setup questions
 
-The console's **Finish setup** page asks the rest, one step at a time. Each step is saved when you choose **Save and continue**, so you can stop and come back: the page opens at the first step not done. The steps are listed on the left, and you can go back to any of them. A tick marks those that are done, with nothing missing.
+The console then asks you six questions at most, one at a time, each with the page to itself ([ADR-0085](../adr/0085-the-hosts-servers.md)). Each answer is stored when you choose **Go on**, so you can stop and come back: the setup opens where you left it. All questions are listed at the side, each with what you answered. You can go back to any of them.
 
-| Step | What it asks |
+| Question | What it asks |
 |---|---|
-| Purpose | Your own apps and sites, or a commercial hosting service |
-| Hosting model | Manage only this server, or shared hosting across servers |
-| Roles of this server | The jobs this server does, such as web, database or mail. The control plane role is always on |
-| Server identity | The public addresses, and who serves [DNS](domains.md): an external provider, or this installation with name servers of its own. A host name and a contact email for certificates are optional. It starts with what the server detected. It also shows [the panel's address](installation.md#the-panels-address), which the installer sets |
-| Email | Optional: the [relay](#email-relay) through which Innkeeper writes to administrators when [something is wrong](monitoring.md#alerts), a [watchdog](monitoring.md#if-innkeeper-itself-is-gone) outside, and checks of outbound port 25 and reverse DNS (see below). Nothing here blocks setup |
-| Backups | Where [backups](backups.md) go: a directory on this server, an S3-compatible bucket, or none for now; and how long they are kept. The server tries the place when you save it. |
-| Business | Only for a commercial service: legal name, address, country, currency, tax number and regime, invoice numbering, storefront domain and brand colour ([Brands](brands.md) has more of the look). After setup, who sells is under [Seller and taxes](products-and-prices.md#who-sells) |
-| AI | Optional: an AI provider and its key, or an OpenAI-compatible endpoint, such as Ollama, which may need no key. The model and its budget come after setup: see [Ask an AI](assistant.md) |
+| **What is this server for?** | *My own sites and apps*; *The sites of my clients*, who can sign in and ask for help, and whom you bill somewhere else; or *A hosting business*, where people order for themselves and pay. This gives the [profile](#profiles) |
+| **How many servers will there be?** | Only for a hosting business: *Only this one*, or *Several, in time*. You can [add servers](servers.md) whatever you answer here |
+| **What is it called?** | The server's name, its public addresses, and who serves [DNS](domains.md): an external provider, or this installation with name servers of its own. What the server knows of itself is filled in. The page also shows [the panel's address](installation.md#the-panels-address), which the installer sets. Folded up below is what this server does, which is all of it unless you say otherwise, and a contact email for certificates |
+| **How does it write to you?** | The [relay](#email-relay) through which Innkeeper writes to administrators when [something is wrong](monitoring.md#alerts). Folded up below are a [watchdog](monitoring.md#if-innkeeper-itself-is-gone) outside, and checks of outbound port 25 and reverse DNS (see below). Nothing here blocks the setup |
+| **Where do backups go?** | To a disk of this server, to a bucket at another place, or nowhere ([backups](backups.md)), and how long they are kept. The server tries the place when you choose **Try it, and go on** |
+| **Who sells?** | Only for a hosting business: legal name, address, country, currency, tax number and regime. Folded up below are the numbers of your bills, the storefront's domain and your brand's colour ([Brands](brands.md) has more of the look). Later, it is under [Seller and taxes](products-and-prices.md#who-sells) |
 
-Keys and secrets (the S3 secret key, the AI key and the relay's password) are stored encrypted and never shown again. The page only says whether one is stored. To replace one, type a new value; to delete a key, choose **Remove the stored key**. The relay's password goes with its user name, and the AI key with its provider: with another one, it has to be entered again.
+**Emails, backups and who sells can wait**: choose **Ask me later**. Nothing is sold before you have said who sells.
 
-### Review and finish
+An AI is not asked for. If you want one, add it under **Settings → AI** ([Ask an AI](assistant.md)).
 
-The last page shows every answer, with **Change** next to each step. Anything missing is listed at the top, with a link to its step, and **Finish setup** stays off until it is fixed.
+Keys and secrets (the S3 secret key and the relay's password) are stored encrypted and never shown again. The page only says whether one is stored. To replace one, type a new value. The relay's password goes with its user name: with another one, it has to be entered again.
 
-Finishing:
+### The lights are on
+
+With the last answer, the setup is done. If something is missing that it needs, it goes to that question and says what. Finishing:
 
 - stores the profile;
-- sets this server's roles to the ones you chose. If you chose none, it keeps the roles the server has. A server keeps the web role while it has hosting accounts;
-- shows what became of your answers.
+- sets what this server does. A server keeps the web role while it has hosting accounts.
 
-The **purpose**, the **hosting model** and **this server's roles** are fixed once setup is finished. Only a personal server can [let customers in](#let-customers-in) later.
+The page at the end has the three things that most people do next, and what you left for later, each with a button to where it is. **Take the recovery kit** is among them, if you have a place for backups: [without it](recovery.md), nobody can open them once the server is lost.
 
-Setup can finish before any other server has joined.
+What **this server does** is fixed once the setup is finished. What it is for can change later: you can [let customers in](#let-customers-in), and [sell from this server](#sell-from-this-server).
+
+The setup can finish before any other server has joined.
 
 ## Profiles
 
-| Profile | Purpose | Hosting model | Turns on |
-|---|---|---|---|
-| Personal server | Your own | This server only | Nothing extra |
-| Personal shared | Your own | Shared | Support desk, customer logins, more than one server |
-| Commercial single server | Commercial | This server only | Storefront and invoices, support desk, customer logins, resellers |
-| Commercial shared | Commercial | Shared | All of these |
+| Profile | What you answered | Turns on |
+|---|---|---|
+| Personal server | My own sites and apps | Nothing extra |
+| Personal shared | The sites of my clients | Support desk, customer logins |
+| Commercial single server | A hosting business, on only this server | Storefront and invoices, support desk, customer logins, resellers |
+| Commercial shared | A hosting business, on several servers in time | The same |
 
 [The menu](the-menu.md) has only what a profile uses: **[Customers](customers.md)** and **[Plans](plans.md)** are there for shared and commercial hosting, what is under *Money* needs the storefront, and **Tickets** the support desk.
 
@@ -174,9 +175,9 @@ Saving answers, storing or removing a secret, finishing setup and changing a ser
 
 | Message | What to do |
 |---|---|
-| "setup needs N more answer(s)" | Open the steps listed on the review page and complete them. |
+| "setup needs N more answer(s)" | Open the question that it names, and answer it. |
 | "the purpose, the hosting model and this server's roles are fixed once setup is finished" | These answers cannot change now; a later version will guide through it. |
-| "… has N hosting account(s), so it keeps the web role" | Choose the web role in **Roles of this server**, or remove the accounts first. |
+| "… has N hosting account(s), so it keeps the web role" | Choose *Web* under **What is it called? → What this server does**, or remove the accounts first. |
 | "the email checks are already running" | Wait for the running checks to end, then try again. |
 | "enter the password again, as the relay or the user name is another one" | The stored password belongs to the old relay. Type the one for the new relay. |
 | "… refused the user name or the password" | Make an app password at the provider, or turn SMTP on for the mailbox. |

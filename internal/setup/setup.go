@@ -718,15 +718,23 @@ func (s *Service) Summary(ctx context.Context) (string, error) {
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "Stored the setup answers. Profile: %s.\n", profileName(st.GetProfile()))
+	// What nobody has answered, and can wait.
+	left := slices.DeleteFunc(stepsOf(st.GetAnswers()), func(step setupv1.SetupStep) bool {
+		return slices.Contains(st.GetAnswers().GetDone(), step) ||
+			slices.ContainsFunc(st.GetIssues(), func(i *setupv1.SetupIssue) bool { return i.GetStep() == step })
+	})
 	switch {
 	case st.GetFinishedAt() != nil:
 		b.WriteString("Setup is finished; the other answers are in Settings.\n")
-	case len(st.GetIssues()) == 0:
-		b.WriteString("Every step is answered: sign in, check the answers and finish setup.\n")
+	case len(st.GetIssues()) == 0 && len(left) == 0:
+		b.WriteString("All of it is answered: sign in, look through the answers, and turn on the lights.\n")
 	default:
-		b.WriteString("Still to answer in the setup wizard:\n")
+		b.WriteString("Still to answer in the console:\n")
 		for _, i := range st.GetIssues() {
 			fmt.Fprintf(&b, "  - %s: %s\n", stepTitle(i.GetStep()), i.GetMessage())
+		}
+		for _, step := range left {
+			fmt.Fprintf(&b, "  - %s: this can wait.\n", stepTitle(step))
 		}
 	}
 	return b.String(), nil
@@ -736,19 +744,19 @@ func (s *Service) Summary(ctx context.Context) (string, error) {
 func stepTitle(s setupv1.SetupStep) string {
 	switch s {
 	case setupv1.SetupStep_SETUP_STEP_PURPOSE:
-		return "Purpose"
+		return "What it is for"
 	case setupv1.SetupStep_SETUP_STEP_HOSTING_MODEL:
-		return "Hosting model"
+		return "How many servers"
 	case setupv1.SetupStep_SETUP_STEP_ROLES:
-		return "Roles of this server"
+		return "What this server does"
 	case setupv1.SetupStep_SETUP_STEP_IDENTITY:
-		return "Server identity"
+		return "What it is called"
 	case setupv1.SetupStep_SETUP_STEP_EMAIL:
-		return "Email"
+		return "Emails"
 	case setupv1.SetupStep_SETUP_STEP_BACKUPS:
 		return "Backups"
 	case setupv1.SetupStep_SETUP_STEP_BUSINESS:
-		return "Business"
+		return "Who sells"
 	case setupv1.SetupStep_SETUP_STEP_AI:
 		return "AI"
 	default:

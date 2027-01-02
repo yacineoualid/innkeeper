@@ -286,23 +286,43 @@ export function WatchdogField({ answers, update }: FieldsProps) {
   );
 }
 
-/** Where backups go. */
-export function PlaceFields({ answers, update, setup, secrets, setSecrets }: FieldsProps) {
+/** Where backups go: the places, and what to say of the one that is chosen. */
+export function PlaceFields(props: FieldsProps) {
+  return (
+    <>
+      <PlaceChoice {...props} />
+      <PlaceDetails {...props} />
+    </>
+  );
+}
+
+/** The places that backups can go to. A page that asks for nothing else has large ones, and its own title. */
+export function PlaceChoice({ answers, update, large = false }: FieldsProps & { large?: boolean }) {
+  return (
+    <ChoiceGroup
+      legend="Backups go to"
+      hideLegend={large}
+      name="target"
+      layout={large ? "large" : "stack"}
+      choices={backupTargets}
+      value={answers.backups?.target ?? BackupTarget.UNSPECIFIED}
+      onChange={(v) =>
+        update((a) => {
+          if (!a.backups) return;
+          a.backups.target = v;
+          if (v === BackupTarget.LOCAL) a.backups.localPath ||= "/var/backups/innkeeper";
+        })
+      }
+    />
+  );
+}
+
+/** Where that place is, and the key to it. */
+export function PlaceDetails({ answers, update, setup, secrets, setSecrets }: FieldsProps) {
   const b = answers.backups;
   if (!b) return null;
   return (
     <>
-      <ChoiceGroup
-        legend="Backups go to"
-        name="target"
-        choices={backupTargets}
-        value={b.target}
-        onChange={(v) =>
-          update((a) => {
-            if (a.backups) a.backups.target = v;
-          })
-        }
-      />
       {b.target === BackupTarget.NONE && (
         <Notice tone="warning">
           Without backups, a failed disk or a mistake can lose every site for good.
@@ -317,7 +337,7 @@ export function PlaceFields({ answers, update, setup, secrets, setSecrets }: Fie
               if (a.backups) a.backups.localPath = e.target.value;
             })
           }
-          hint="An absolute path, ideally on another disk, such as /var/backups/innkeeper. On the same disk as the projects, backups do not survive the loss of the server."
+          hint="An absolute path, ideally on another disk. On the same disk as the projects, backups do not survive the loss of the server."
           autoComplete="off"
         />
       )}

@@ -191,7 +191,7 @@ func TestIssues(t *testing.T) {
 	if got := issues(complete(), none); len(got) != 0 {
 		t.Fatalf("issues of complete answers = %v", got)
 	}
-	if got := issues(&setupv1.SetupAnswers{}, none); len(got) < 6 {
+	if got := issues(&setupv1.SetupAnswers{}, none); len(got) < 5 {
 		t.Errorf("issues of empty answers = %v", got)
 	}
 
@@ -209,7 +209,6 @@ func TestIssues(t *testing.T) {
 		identity = setupv1.SetupStep_SETUP_STEP_IDENTITY
 		backups  = setupv1.SetupStep_SETUP_STEP_BACKUPS
 		business = setupv1.SetupStep_SETUP_STEP_BUSINESS
-		ai       = setupv1.SetupStep_SETUP_STEP_AI
 	)
 	tests := []struct {
 		name   string
@@ -241,8 +240,13 @@ func TestIssues(t *testing.T) {
 				Host: "b.example.com", User: "backup", Path: "/srv",
 			}}
 		}, none, []setupv1.SetupStep{backups}},
-		{"commercial without business", func(a *setupv1.SetupAnswers) {
+		{"who sells is said later", func(a *setupv1.SetupAnswers) {
 			a.Purpose = setupv1.Purpose_PURPOSE_COMMERCIAL
+			a.Business = &setupv1.Business{InvoicePrefix: "INV-", InvoiceNextNumber: 1}
+		}, none, nil},
+		{"who sells is half said", func(a *setupv1.SetupAnswers) {
+			a.Purpose = setupv1.Purpose_PURPOSE_COMMERCIAL
+			a.Business = &setupv1.Business{LegalName: "Host"}
 		}, none, []setupv1.SetupStep{business, business, business}},
 		{"EU VAT outside the EU", func(a *setupv1.SetupAnswers) {
 			a.Purpose = setupv1.Purpose_PURPOSE_COMMERCIAL
@@ -258,13 +262,14 @@ func TestIssues(t *testing.T) {
 		}, none, nil},
 		{"AI without a key", func(a *setupv1.SetupAnswers) {
 			a.Ai.Provider = setupv1.AiProvider_AI_PROVIDER_ANTHROPIC
-		}, none, []setupv1.SetupStep{ai}},
+		}, none, nil},
 		{"AI with a key", func(a *setupv1.SetupAnswers) {
 			a.Ai.Provider = setupv1.AiProvider_AI_PROVIDER_MISTRAL
 		}, &setupv1.SecretsSet{AiKey: true}, nil},
 		{"compatible without a URL", func(a *setupv1.SetupAnswers) {
 			a.Ai.Provider = setupv1.AiProvider_AI_PROVIDER_OPENAI_COMPATIBLE
-		}, none, []setupv1.SetupStep{ai}},
+		}, none, nil},
+		{"nobody was asked about AI", func(a *setupv1.SetupAnswers) { a.Ai = nil }, none, nil},
 		{"compatible without a key", func(a *setupv1.SetupAnswers) {
 			a.Ai = &setupv1.AISettings{Provider: setupv1.AiProvider_AI_PROVIDER_OPENAI_COMPATIBLE, BaseUrl: "http://localhost:11434/v1"}
 		}, none, nil},

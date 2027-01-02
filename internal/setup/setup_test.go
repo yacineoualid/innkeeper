@@ -727,7 +727,7 @@ func TestFinishWithoutRoles(t *testing.T) {
 	}
 	want := []string{
 		"Setup profile:true", "Roles of this server:false", "The panel's address:true", "Nameservers:true", "Email:false",
-		"Backups:true", "Business details:false", "AI:false",
+		"Backups:true", "Who sells:false", "AI:false",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("items = %v, want %v", got, want)
@@ -803,7 +803,7 @@ func TestUnattended(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !strings.Contains(summary, "Profile: Personal server.") ||
-		!strings.Contains(summary, "  - Server identity: Enter at least one public address.") {
+		!strings.Contains(summary, "  - What it is called: Enter at least one public address.") {
 		t.Errorf("summary = %q", summary)
 	}
 	for _, e := range h.events("setup.") {
@@ -819,8 +819,17 @@ func TestUnattended(t *testing.T) {
 	if got := h.get().GetAnswers().GetDone(); len(got) != 7 {
 		t.Errorf("done after a complete file = %v", got)
 	}
-	if summary, _ = h.svc.Summary(bg); !strings.Contains(summary, "Every step is answered") {
+	if summary, _ = h.svc.Summary(bg); !strings.Contains(summary, "All of it is answered") {
 		t.Errorf("summary = %q", summary)
+	}
+
+	// Whoever sells is asked who that is, if the file does not say it.
+	a.Purpose = setupv1.Purpose_PURPOSE_COMMERCIAL
+	if err := h.svc.Save(bg, Actor{Source: "cli"}, Input{Answers: a, MarkComplete: true}); err != nil {
+		t.Fatal(err)
+	}
+	if summary, _ = h.svc.Summary(bg); !strings.Contains(summary, "  - Who sells: this can wait.") || strings.Contains(summary, "called") {
+		t.Errorf("summary without a seller = %q", summary)
 	}
 }
 

@@ -21,8 +21,10 @@ for (const as of Object.keys(addresses) as Visitor[]) {
 
       // A phone of 360 pixels: nothing may stand out to the side.
       await page.setViewportSize({ width: 360, height: 780 });
-      // It is behind what is open at the side.
-      await page.getByRole("navigation", { name: /, in short$/, includeHidden: true }).waitFor();
+      // It is behind what is open at the side. The setup has the page to itself.
+      if (address !== "/console/setup") {
+        await page.getByRole("navigation", { name: /, in short$/, includeHidden: true }).waitFor();
+      }
       const wider = await page.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
       );

@@ -4,59 +4,80 @@ import { clone, create } from "@bufbuild/protobuf";
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
 import {
-  type FinishSetupResponse,
   type Setup,
   type SetupAnswers,
   SetupAnswersSchema,
   SetupService,
-  type SetupStep,
+  SetupStep,
 } from "@innkeeper/api";
-import { Badge, Button, Notice, PrimaryButton } from "@innkeeper/ui";
+import { Button, Notice, Skeleton } from "@innkeeper/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Check } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, type ReactNode, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import {
-  firstOpenPage,
-  nextPage,
-  previousPage,
-  profileName,
-  REVIEW,
-  stepComplete,
-  stepTitle,
-  summarise,
-  type WizardPage,
+  answerTo,
+  canWait,
+  hasPlace,
+  isAnswered,
+  leaveOpen,
+  type Question,
+  questionsOf,
+  questionWith,
+  stepsOf,
   withDefaults,
-  wizardSteps,
 } from "../../lib/setup.ts";
-import { type SecretsDraft, StepFields } from "./Steps.tsx";
+import { Logo } from "../Logo.tsx";
+import { ThemeToggle } from "../ThemeToggle.tsx";
+import type { SecretsDraft } from "./Fields.tsx";
+import { LightsOn } from "./LightsOn.tsx";
+import { isChosen, QuestionFields } from "./Questions.tsx";
 
 /**
- * The signed-in part of the setup wizard (ADR-0014). Each step saves when
- * the administrator continues, so the wizard resumes where it was left.
+ * The signed-in part of the setup (ADR-0014, ADR-0085): one question at a time, and six at most. Each
+ * answer is stored before the next question comes, so the setup goes on where it was left.
  */
 export function Wizard() {
-  const { data, error, isPending } = useQuery(SetupService.method.getSetup);
-  if (error) return <Notice tone="danger">{errorMessage(error)}</Notice>;
-  if (isPending || !data.setup) return <p className="text-fg-muted">Loading…</p>;
-  return <WizardForm initial={data.setup} />;
+  const { data, error } = useQuery(SetupService.method.getSetup);
+  if (error) {
+    return (
+      <Frame>
+        <Notice tone="danger">{errorMessage(error)}</Notice>
+      </Frame>
+    );
+  }
+  if (!data?.setup) {
+    return (
+      <Frame>
+        <Skeleton className="h-64" />
+      </Frame>
+    );
+  }
+  return <Asking initial={data.setup} />;
 }
 
-function WizardForm({ initial }: { initial: Setup }) {
+/** "ready" is for answers that came all at once, from a file: nobody was asked, so nobody said that it is all. */
+type Place = Question | "ready" | "end";
+
+function Asking({ initial }: { initial: Setup }) {
   const transport = useTransport();
   const queryClient = useQueryClient();
   const [setup, setSetup] = useState(initial);
   const [answers, setAnswers] = useState(() =>
     withDefaults(initial.answers ?? create(SetupAnswersSchema), initial),
   );
-  const [page, setPage] = useState<WizardPage>(() =>
-    initial.finishedAt ? REVIEW : firstOpenPage(answers),
+  const [at, setAt] = useState<Place>(() =>
+    initial.finishedAt ? "end" : (nextOpen(initial, answers) ?? "ready"),
   );
   const [secrets, setSecrets] = useState<SecretsDraft>({});
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<"" | "save" | "later">("");
   const [error, setError] = useState<string>();
-  const [finished, setFinished] = useState<FinishSetupResponse>();
+
+  const asked = questionsOf(answers);
+  const question = asked.find((q) => q.id === at);
+  const number = question ? asked.indexOf(question) : -1;
+  const last = number === asked.length - 1;
 
   function update(change: (a: SetupAnswers) => void) {
     setAnswers((prev) => {
@@ -66,240 +87,294 @@ function WizardForm({ initial }: { initial: Setup }) {
     });
   }
 
-  // Moving to a step puts focus on its heading, so keyboard and screen
-  // reader users start at the top of it.
-  function go(to: WizardPage) {
-    setError(undefined);
-    setPage(to);
-    requestAnimationFrame(() => document.getElementById("setup-step-title")?.focus());
+  // The focus goes to the question, so that a keyboard and a screen reader begin with it.
+  function go(to: Place, problem?: string) {
+    setError(problem);
+    setAt(to);
+    requestAnimationFrame(() => {
+      document.getElementById("question")?.focus();
+      window.scrollTo?.({ top: 0 });
+    });
   }
 
-  async function save(step: SetupStep | undefined, then: WizardPage) {
-    setBusy(true);
+  async function save(q: Question, later: boolean) {
+    setBusy(later ? "later" : "save");
     setError(undefined);
+    const next = clone(SetupAnswersSchema, answers);
+    if (later) leaveOpen(next, q);
+    // Whoever wants a language model finds it in the settings: nobody is asked for it here.
+    const done = last ? [...stepsOf(q, next), SetupStep.AI] : stepsOf(q, next);
+    next.done = [...new Set([...next.done, ...done])];
     try {
       const res = await createClient(SetupService, transport).saveSetup({
-        answers,
-        secrets,
-        step,
+        answers: next,
+        secrets: later ? {} : secrets,
+        step: done[0],
       });
-      if (res.setup) {
-        setSetup(res.setup);
-        setAnswers(withDefaults(res.setup.answers ?? answers, res.setup));
-      }
+      const now = res.setup ?? setup;
+      const stored = withDefaults(now.answers ?? next, now);
+      setSetup(now);
+      setAnswers(stored);
       setSecrets({});
+      if (last) await finish(now, stored);
+      else go(questionsOf(stored)[number + 1]?.id ?? "ready");
       void queryClient.invalidateQueries();
-      go(then);
     } catch (e) {
       setError(errorMessage(e));
     } finally {
-      setBusy(false);
+      setBusy("");
     }
   }
 
-  async function finish() {
-    setBusy(true);
+  async function finish(now: Setup, stored: SetupAnswers) {
+    const missing = now.issues[0];
+    if (missing) {
+      go(questionWith(missing.step, stored), missing.message);
+      return;
+    }
+    const open = nextOpen(now, stored);
+    if (open) {
+      go(open);
+      return;
+    }
+    const res = await createClient(SetupService, transport).finishSetup({});
+    if (res.setup) setSetup(res.setup);
+    go("end");
+  }
+
+  async function finishNow() {
+    setBusy("save");
     setError(undefined);
     try {
-      const res = await createClient(SetupService, transport).finishSetup({});
-      if (res.setup) setSetup(res.setup);
-      setFinished(res);
+      await finish(setup, answers);
       void queryClient.invalidateQueries();
     } catch (e) {
       setError(errorMessage(e));
     } finally {
-      setBusy(false);
+      setBusy("");
     }
   }
 
-  if (finished) return <Finished result={finished} />;
+  const list = (
+    <ol className="flex flex-col gap-1">
+      {asked.map((q) => (
+        <Line
+          key={q.id}
+          name={q.name}
+          answer={isAnswered(setup, q.id) ? answerTo(q.id, setup.answers ?? answers) : ""}
+          now={q.id === at}
+          onOpen={setup.finishedAt ? undefined : () => go(q.id)}
+        />
+      ))}
+    </ol>
+  );
 
-  const steps = wizardSteps(answers);
+  if (at === "end") {
+    return (
+      <Frame list={list} done>
+        <LightsOn setup={setup} />
+      </Frame>
+    );
+  }
+  if (!question) {
+    return (
+      <Frame list={list}>
+        <Title
+          says="Nothing is stored that you cannot change now. Choose a question to answer it again. What this server is
+          for, and what it does, stays from then on."
+        >
+          All of it is answered
+        </Title>
+        <div className="rounded-2xl border border-line bg-surface p-3 lg:hidden">{list}</div>
+        {error && <Notice tone="danger">{error}</Notice>}
+        <div className="flex justify-end">
+          <Button
+            size="lg"
+            variant="primary"
+            className="max-sm:w-full"
+            busy={busy !== ""}
+            onClick={() => void finishNow()}
+          >
+            Turn on the lights
+          </Button>
+        </div>
+      </Frame>
+    );
+  }
+
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
-    if (page !== REVIEW) void save(page, nextPage(answers, page));
+    void save(question.id, false);
   };
-  const back = previousPage(answers, page);
+  const before = asked[number - 1];
+  const tries = question.id === "backups" && hasPlace(answers);
+  const on = last ? "Finish" : "Go on";
 
   return (
-    <div className="flex flex-col gap-6 lg:flex-row">
-      <nav aria-label="Setup steps" className="lg:w-60 lg:shrink-0">
-        <ol className="flex flex-wrap gap-1 lg:flex-col">
-          {[...steps, REVIEW as WizardPage].map((s, i) => {
-            const current = s === page;
-            const complete = stepComplete(setup, s);
-            return (
-              <li key={s}>
-                <button
-                  type="button"
-                  onClick={() => go(s)}
-                  aria-current={current ? "step" : undefined}
-                  className={`flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-start text-sm focus-visible:outline-2 focus-visible:outline-focus ${
-                    current ? "bg-primary text-on-primary" : "text-fg-muted hover:bg-surface"
-                  }`}
-                >
-                  <span aria-hidden className="w-5 text-center">
-                    {complete ? <Check size={14} className="inline" /> : i + 1}
-                  </span>
-                  {stepTitle(s)}
-                  {complete && <span className="sr-only">, done</span>}
-                </button>
-              </li>
-            );
-          })}
-        </ol>
-      </nav>
-
-      <form
-        onSubmit={onSubmit}
-        className="flex min-w-0 flex-1 flex-col gap-5 rounded-xl border border-line bg-surface p-5 sm:p-6"
-        aria-labelledby="setup-step-title"
-      >
-        <h2 id="setup-step-title" tabIndex={-1} className="text-xl font-semibold outline-none">
-          {stepTitle(page)}
-        </h2>
-        {page === REVIEW ? (
-          <Review setup={setup} answers={answers} onEdit={go} />
-        ) : (
-          <StepFields
-            step={page}
-            answers={answers}
-            update={update}
-            setup={setup}
-            secrets={secrets}
-            setSecrets={setSecrets}
-          />
-        )}
+    <Frame list={list}>
+      <form onSubmit={onSubmit} aria-labelledby="question" className="flex flex-col gap-7">
+        <Title over={`Question ${number + 1} of ${asked.length}`} says={question.why}>
+          {question.ask}
+        </Title>
+        <QuestionFields
+          question={question.id}
+          answers={answers}
+          update={update}
+          setup={setup}
+          secrets={secrets}
+          setSecrets={setSecrets}
+        />
         {error && <Notice tone="danger">{error}</Notice>}
-        <div className="flex flex-wrap items-center gap-3 border-t border-line pt-4">
-          {back !== undefined && (
-            <Button onClick={() => go(back)} disabled={busy}>
+        <div className="flex flex-wrap items-center gap-3 max-sm:flex-col-reverse max-sm:items-stretch">
+          {before && (
+            <Button
+              size="lg"
+              variant="ghost"
+              className="lg:hidden"
+              disabled={busy !== ""}
+              onClick={() => go(before.id)}
+            >
               Back
             </Button>
           )}
-          <div className="ms-auto">
-            {page === REVIEW ? (
-              !setup.finishedAt && (
-                <PrimaryButton
-                  type="button"
-                  busy={busy}
-                  disabled={setup.issues.length > 0}
-                  onClick={() => void finish()}
-                >
-                  Finish setup
-                </PrimaryButton>
-              )
-            ) : (
-              <PrimaryButton busy={busy}>Save and continue</PrimaryButton>
-            )}
-          </div>
+          {canWait(question.id, setup.answers) && (
+            <Button
+              size="lg"
+              variant="ghost"
+              busy={busy === "later"}
+              disabled={busy === "save"}
+              onClick={() => void save(question.id, true)}
+            >
+              Ask me later
+            </Button>
+          )}
+          <Button
+            type="submit"
+            size="lg"
+            variant="primary"
+            className="sm:ms-auto"
+            busy={busy === "save"}
+            disabled={busy === "later" || !isChosen(question.id, answers)}
+          >
+            {tries ? `Try it, and ${on.toLowerCase()}` : on}
+          </Button>
         </div>
       </form>
-    </div>
+    </Frame>
   );
 }
 
-function Review({
-  setup,
-  answers,
-  onEdit,
+/** The first question that is not answered, or in which something is missing. */
+function nextOpen(setup: Setup, answers: SetupAnswers): Question | undefined {
+  return questionsOf(answers).find((q) => !isAnswered(setup, q.id))?.id;
+}
+
+/** The setup has the page to itself: the questions at the side, and one of them in the middle. */
+function Frame({
+  list,
+  done = false,
+  children,
 }: {
-  setup: Setup;
-  answers: SetupAnswers;
-  onEdit: (step: WizardPage) => void;
+  list?: ReactNode;
+  done?: boolean;
+  children: ReactNode;
 }) {
-  // The review shows what is stored, not unsaved edits.
-  const stored = setup.answers ?? answers;
   return (
-    <div className="flex flex-col gap-5">
-      {setup.finishedAt ? (
-        <Notice tone="info">
-          Setup is finished. Change the other answers in{" "}
-          <Link to="/console/settings" className="underline underline-offset-4">
-            Settings
-          </Link>
-          .
-        </Notice>
-      ) : setup.issues.length > 0 ? (
-        <Notice tone="warning">
-          <p>Setup needs these answers before it can finish:</p>
-          <ul className="mt-1 list-disc ps-5">
-            {setup.issues.map((i) => (
-              <li key={`${i.step}-${i.message}`}>
-                <button
-                  type="button"
-                  onClick={() => onEdit(i.step)}
-                  className="text-start underline underline-offset-4"
-                >
-                  {stepTitle(i.step)}
-                </button>
-                : {i.message}
-              </li>
-            ))}
-          </ul>
-        </Notice>
-      ) : (
-        <p className="text-sm text-fg-muted">
-          Check the answers, then finish. The profile, the purpose and this server's roles are fixed
-          once setup is finished; the rest can change in Settings.
-        </p>
-      )}
-      <p className="text-sm">
-        Profile: <strong>{profileName(setup.profile)}</strong>
-      </p>
-      {wizardSteps(stored).map((step) => (
-        <section key={step} className="flex flex-col gap-2 border-t border-line pt-3">
-          <div className="flex items-center justify-between gap-3">
-            <h3 className="font-medium">{stepTitle(step)}</h3>
-            {!setup.finishedAt && (
-              <Button onClick={() => onEdit(step)} aria-label={`Change ${stepTitle(step)}`}>
-                Change
-              </Button>
-            )}
-          </div>
-          <dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-[max-content_1fr]">
-            {summarise(step, stored, setup.secrets).map(([term, value]) => (
-              <div key={term} className="contents">
-                <dt className="text-fg-muted">{term}</dt>
-                <dd className="break-words">{value}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-      ))}
+    <div className="flex min-h-dvh flex-col lg:flex-row">
+      <aside className="flex flex-col gap-7 bg-side px-5 py-5 lg:sticky lg:top-0 lg:h-dvh lg:w-76 lg:shrink-0 lg:overflow-y-auto lg:px-6 lg:py-8">
+        <div className="flex items-center justify-between gap-3">
+          <Logo />
+          <ThemeToggle />
+        </div>
+        {list && (
+          <nav aria-label="The questions" className="max-lg:hidden">
+            {list}
+          </nav>
+        )}
+        {!done && (
+          <p className="mt-auto text-sm text-fg-muted max-lg:hidden">
+            All of it is kept as you go. You can stop, and come back.{" "}
+            <Link to="/console/account" className="underline underline-offset-4">
+              Your account
+            </Link>
+          </p>
+        )}
+      </aside>
+      <main className="flex min-w-0 flex-1 flex-col items-center px-4 py-8 sm:px-10 lg:py-20">
+        <div className="flex w-full max-w-190 flex-col gap-7">{children}</div>
+      </main>
     </div>
   );
 }
 
-function Finished({ result }: { result: FinishSetupResponse }) {
+/** What is asked, large. */
+function Title({ over, says, children }: { over?: string; says?: ReactNode; children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-5 rounded-xl border border-line bg-surface p-5 sm:p-6">
-      <h2 className="text-xl font-semibold">Setup is finished</h2>
-      <p className="text-fg-muted">
-        Profile: <strong className="text-fg">{profileName(result.setup?.profile ?? 0)}</strong>.
-        Here is what became of your answers.
-      </p>
-      <ul className="flex flex-col gap-3">
-        {result.items.map((it) => (
-          <li key={it.title} className="flex flex-col gap-1 rounded-md border border-line p-3">
-            <div className="flex items-center gap-2">
-              <Badge tone={it.applied ? "success" : "neutral"}>
-                {it.applied ? "Applied" : "Not yet"}
-              </Badge>
-              <span className="font-medium">{it.title}</span>
-            </div>
-            <p className="text-sm text-fg-muted">{it.detail}</p>
-          </li>
-        ))}
-      </ul>
-      <div>
-        <Link
-          to="/console"
-          className="inline-flex rounded-md bg-primary px-4 py-2.5 font-medium text-on-primary hover:bg-primary-hover"
-        >
-          Go to the overview
-        </Link>
-      </div>
+    <div>
+      {over && <p className="mb-1 text-sm text-fg-muted lg:hidden">{over}</p>}
+      <h1
+        id="question"
+        tabIndex={-1}
+        className="text-3xl font-semibold tracking-tight outline-none sm:text-4xl"
+      >
+        {children}
+      </h1>
+      {says && <p className="mt-2.5 text-fg-muted sm:text-lg">{says}</p>}
     </div>
+  );
+}
+
+/** One question in the list, and what was answered. */
+function Line({
+  name,
+  answer,
+  now,
+  onOpen,
+}: {
+  name: string;
+  answer: string;
+  now: boolean;
+  onOpen?: () => void;
+}) {
+  const later = answer === "Later";
+  const done = answer !== "" && !later;
+  const inside = (
+    <>
+      <span
+        aria-hidden
+        className={`mt-0.5 grid size-5.5 shrink-0 place-items-center rounded-full ${
+          done && !now
+            ? "bg-success-fg text-surface"
+            : `border-2 ${now ? "border-primary-fg" : "border-line-strong"}`
+        }`}
+      >
+        {done && !now && <Check size={13} strokeWidth={3} />}
+      </span>
+      <span className="min-w-0">
+        <span className={`block ${now ? "font-semibold text-fg" : "font-medium"}`}>{name}</span>
+        {(now || answer) && (
+          <span className="block text-sm break-words text-fg-muted">{now ? "Now" : answer}</span>
+        )}
+      </span>
+    </>
+  );
+  const look = `flex w-full gap-3 rounded-lg px-3 py-2 text-start ${
+    now ? "bg-surface" : answer ? "text-fg" : "text-fg-muted"
+  }`;
+  return (
+    <li>
+      {onOpen ? (
+        <button
+          type="button"
+          onClick={onOpen}
+          aria-current={now ? "step" : undefined}
+          className={`${look} hover:bg-surface focus-visible:outline-2 focus-visible:outline-focus`}
+        >
+          {inside}
+        </button>
+      ) : (
+        <span className={look}>{inside}</span>
+      )}
+    </li>
   );
 }

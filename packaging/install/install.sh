@@ -63,7 +63,7 @@ Main server:
   --agent-address H:P    Address other servers dial to join, such as
                          203.0.113.10:8444. Defaults to this server's public
                          IPv4 address, or the panel's name.
-  --config FILE          Answer the setup wizard's questions from a YAML file
+  --config FILE          Answer the setup's questions from a YAML file
                          (see setup.example.yaml)
   --s3-secret-file FILE  With --config: the S3 secret key for backups
   --ai-key-file FILE     With --config: the AI provider's API key

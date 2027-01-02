@@ -2,8 +2,13 @@
 
 import { type CustomerOfHouse, customers } from "./house.ts";
 
-/** Who goes through the show house: a customer, by the first name of its owner, or Jonas, who runs the host. */
-export type Visitor = "jonas" | (string & {});
+/**
+ * Who goes through the show house: a customer, by the first name of its owner; Jonas, who runs the host; or Olga,
+ * who has just installed Innkeeper on a server of hers.
+ */
+export type Visitor = "jonas" | "olga" | (string & {});
+
+const hosts = ["jonas", "olga"];
 
 /** The first names of the owners, with whom one can go. */
 const ownerOf = (who: string) => customers.find((c) => c.owner.toLowerCase().startsWith(`${who} `));
@@ -18,7 +23,7 @@ export function visitor(): Visitor {
   const address = new URL(location.href);
   const known = address.searchParams.get("as") ?? sessionStorage.getItem(key);
   const who =
-    known && (known === "jonas" || ownerOf(known))
+    known && (hosts.includes(known) || ownerOf(known))
       ? known
       : location.pathname.startsWith("/console")
         ? "jonas"
@@ -32,5 +37,5 @@ export function visitor(): Visitor {
   return who;
 }
 
-/** The customer that the visitor owns; none for Jonas, who sees them all. */
+/** The customer that the visitor owns; none for a host, who sees them all. */
 export const asCustomer = (): CustomerOfHouse | undefined => ownerOf(visitor());

@@ -5,9 +5,9 @@ import type { Page } from "@playwright/test";
 /**
  * Who goes through the show house: Anna has a shop and a journal, and Jonas runs the host. Of the other customers,
  * Miriam has one site, Sofia nine, Nora none yet, that of Luca does not
- * work, and into that of Tom somebody has broken.
+ * work, and into that of Tom somebody has broken. Olga has just installed Innkeeper.
  */
-export type Visitor = "anna" | "jonas" | "luca" | "miriam" | "nora" | "sofia" | "tom";
+export type Visitor = "anna" | "jonas" | "luca" | "miriam" | "nora" | "olga" | "sofia" | "tom";
 
 /** It is always the same morning there, so that a page looks the same each time. */
 const morning = new Date("2026-12-30T09:11:00+01:00");
@@ -169,6 +169,7 @@ export const addresses: Record<Visitor, string[]> = {
     "/console/settings",
     "/console/setup",
   ],
+  olga: ["/console/setup"],
 };
 
 /** Opens an address as somebody, and waits until all its answers are there. */

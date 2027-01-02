@@ -82,7 +82,7 @@ The workflow runs on request, every Monday, and after pushes to `main` that chan
 `web/e2e/tests/first-server.spec.ts` checks each part of Innkeeper in depth, on a freshly installed server with prepared setup answers. It takes half an hour. It:
 
 1. creates the first administrator with a passkey (a virtual authenticator in Chromium);
-2. saves every step of the setup wizard and finishes it;
+2. saves each question of the setup once more, until the lights are on;
 3. signs out, then signs in with the passkey;
 4. creates a hosting account with limits;
 5. runs commands as the account through the installed ik-cage, and checks what it sees: its own home only, a three-line `/etc/passwd`, no `/etc/shadow`, no FIFOs, only the cage's processes;

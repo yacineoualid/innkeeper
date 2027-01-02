@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { House, ShoppingCart } from "lucide-react";
 import { useState } from "react";
 import { Badge } from "./Feedback.tsx";
 import {
@@ -83,6 +84,39 @@ export const RadioCards: Story = {
               aside: <Badge tone="info">Popular</Badge>,
             },
             { value: "agency", label: "Agency", hint: "Unlimited sites", aside: "€29/mo" },
+          ]}
+        />
+      </div>
+    );
+  },
+};
+
+/** For a question that has the page to itself. An icon stands in a door. */
+export const LargeChoices: Story = {
+  render: function Render() {
+    const [use, setUse] = useState("business");
+    return (
+      <div className="max-w-3xl">
+        <ChoiceGroup
+          legend="What is this server for?"
+          hideLegend
+          name="use"
+          layout="large"
+          value={use}
+          onChange={setUse}
+          choices={[
+            {
+              value: "own",
+              label: "My own sites and apps",
+              hint: "One place for what you run yourself.",
+              icon: <House size={22} />,
+            },
+            {
+              value: "business",
+              label: "A hosting business",
+              hint: "People order for themselves, pay, and ask for help.",
+              icon: <ShoppingCart size={22} />,
+            },
           ]}
         />
       </div>

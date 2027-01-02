@@ -22,14 +22,14 @@ Here, the panel is at `panel.host.example`, and the server's address is `192.0.2
 
 [Install Innkeeper](first-server.md) on a new server, with a name for the panel. Without one, nobody can pay by card, and the shop stays closed.
 
-In the setup, choose **A commercial hosting service**, and **Shared hosting**. Then enter:
+In the setup, choose **A hosting business**. Then answer:
 
-- the server's **host name**, such as `host1.host.example`, and at your hoster the same name as the reverse DNS of the address;
-- under **Email**, your relay, with an address of your own domain, as your customers see it;
-- under **Backups**, your bucket;
-- under **Business**, who you are.
+- *What is it called?* The server's **host name**, such as `host1.host.example`. Give the address the same name as its reverse DNS, at your hoster;
+- *How does it write to you?* Your relay, with an address of your own domain, as your customers see it;
+- *Where do backups go?* Your bucket;
+- *Who sells?* Who you are.
 
-Afterwards, download the [recovery kit](recovery.md), and keep it somewhere else.
+Once the lights are on, take the [recovery kit](recovery.md), and keep it somewhere else.
 
 ## 2. Addresses for new sites
 
