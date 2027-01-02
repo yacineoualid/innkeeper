@@ -23,6 +23,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
+	"github.com/yacineoualid/innkeeper/internal/agent/pagelook"
 	"github.com/yacineoualid/innkeeper/internal/agent/webstack"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
 	"github.com/yacineoualid/innkeeper/internal/hosting/site"
@@ -47,6 +48,8 @@ const (
 	copyLifetime = 7 * 24 * time.Hour
 	// jobLines is how much of a job's output is shown.
 	jobLines = 200
+	// maxJobState is more than what is kept of a job: the text of some pages is in it while updates are tried.
+	maxJobState = 4 << 20
 )
 
 // The kinds of job, as wordpress-change.sh knows them.
@@ -90,8 +93,12 @@ type wordPressState struct {
 	// Runs are the invocations of the service, for its output.
 	Runs  []string `json:"runs,omitempty"`
 	State string   `json:"state,omitempty"`
-	// Message is what a job that ended says.
+	// Message is what a job that ended says, or one that tries updates as it goes on.
 	Message string `json:"message,omitempty"`
+	// Pages are looked at besides the home page, and Seen is how they were before the change (ADR-0088).
+	Pages []pagelook.Page `json:"pages,omitempty"`
+	Seen  []pagelook.Seen `json:"seen,omitempty"`
+	Try   *tryState       `json:"try,omitempty"`
 
 	driven bool // a goroutine goes on with it
 }
@@ -167,6 +174,19 @@ func (w *wordPress) look(ctx context.Context, spec *agentv1.SiteSpec, before hom
 	return page
 }
 
+// lookAtMore looks at the pages of a live site that an update should not break.
+func (w *wordPress) lookAtMore(ctx context.Context, spec *agentv1.SiteSpec, pages []pagelook.Page, after bool) []pagelook.Seen {
+	hosts := servingHosts(spec)
+	if len(pages) == 0 || len(hosts) == 0 {
+		return nil
+	}
+	seen := w.lookAt(ctx, hosts[0], pagelook.Pages{Pages: pages}, after)
+	for i := range seen {
+		seen[i] = seen[i].Brief()
+	}
+	return seen
+}
+
 func pause(ctx context.Context, d time.Duration) {
 	select {
 	case <-ctx.Done():
@@ -184,7 +204,7 @@ func (w *wordPress) job(key string) *wordPressState {
 		w.jobs = map[string]*wordPressState{}
 	}
 	var st *wordPressState
-	if b, err := readTo(w.stateFile(key), 1<<20); err == nil {
+	if b, err := readTo(w.stateFile(key), maxJobState); err == nil {
 		st = &wordPressState{}
 		if err := json.Unmarshal(b, st); err != nil || st.Account+"-"+st.Site != key {
 			w.log.Warn("a WordPress job's state cannot be read", "site", key, "error", err)
@@ -240,10 +260,12 @@ func (w *wordPress) startJob(ctx context.Context, spec *agentv1.SiteSpec, r *age
 	switch j := r.GetJob().(type) {
 	case *agentv1.StartWordPressJobRequest_Update:
 		u := j.Update
-		bad = checkUpdate(u)
-		st.Kind = jobUpdate
+		tried, pages, why := checkCareful(u)
+		bad = cmp.Or(checkUpdate(u), why)
+		st.Kind, st.Pages = jobUpdate, pages
 		st.Env = map[string]string{
-			"WP_CORE": yes(u.GetCore()), "WP_TRANSLATIONS": yes(u.GetTranslations()),
+			"WP_TRIED": tried,
+			"WP_CORE":  yes(u.GetCore()), "WP_TRANSLATIONS": yes(u.GetTranslations()),
 			"WP_PLUGINS": strings.Join(u.GetPlugins(), " "), "WP_THEMES": strings.Join(u.GetThemes(), " "),
 		}
 	case *agentv1.StartWordPressJobRequest_Move:
@@ -252,6 +274,9 @@ func (w *wordPress) startJob(ctx context.Context, spec *agentv1.SiteSpec, r *age
 	case *agentv1.StartWordPressJobRequest_Bring:
 		env, why := w.checkBring(spec, j.Bring)
 		bad, st.Kind, st.Env = why, jobBring, env
+	case *agentv1.StartWordPressJobRequest_Try:
+		st.Kind = jobTry
+		st.Try, bad = w.checkTry(spec, j.Try)
 	case *agentv1.StartWordPressJobRequest_Undo:
 		if made, err := w.copyMade(st.Account, st.Site); err != nil {
 			return refusal(agentv1.AgentError_CODE_FAILED, oneLine(err))
@@ -372,13 +397,17 @@ func (w *wordPress) end(st *wordPressState, state, message string) {
 // step does a job's phase, and sets the next. When the agent stops, it
 // returns the context's error, and the phase goes on after the next start.
 func (w *wordPress) step(ctx context.Context, spec *agentv1.SiteSpec, st *wordPressState) error {
+	if st.Kind == jobTry {
+		return w.stepTry(ctx, spec, st)
+	}
 	switch st.Phase {
 	case phaseBefore:
 		page := w.look(ctx, spec, homePage{Code: http.StatusOK})
+		seen := w.lookAtMore(ctx, spec, st.Pages, false)
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		return w.update(st, func() { st.Before, st.Phase = page, phaseChange })
+		return w.update(st, func() { st.Before, st.Seen, st.Phase = page, seen, phaseChange })
 	case phaseChange:
 		problem, err := w.runJob(ctx, spec, st, st.Kind)
 		if err != nil {
@@ -397,6 +426,9 @@ func (w *wordPress) step(ctx context.Context, spec *agentv1.SiteSpec, st *wordPr
 func (w *wordPress) checkAfter(ctx context.Context, spec *agentv1.SiteSpec, st *wordPressState) error {
 	pause(ctx, w.settle)
 	broken := w.look(ctx, spec, st.Before).broke(st.Before)
+	if broken == "" && len(st.Pages) > 0 && len(st.Seen) == len(st.Pages) {
+		broken = brokenPages(st.Pages, st.Seen, w.lookAtMore(ctx, spec, st.Pages, true))
+	}
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
@@ -636,7 +668,7 @@ func (w *wordPress) readJob(ctx context.Context, spec *agentv1.SiteSpec) *agentv
 	w.mu.Lock()
 	var runs []string
 	if st := w.job(siteKey(spec)); st != nil {
-		out.Job = &agentv1.WordPressJob{Kind: st.Kind, State: agentv1.WordPressJob_STATE_RUNNING, StartedAt: timestamppb.New(st.Started), Message: st.Message}
+		out.Job = &agentv1.WordPressJob{Kind: st.Kind, State: agentv1.WordPressJob_STATE_RUNNING, StartedAt: timestamppb.New(st.Started), Message: st.Message, Tried: st.Try.message()}
 		if !st.running() {
 			out.Job.State, out.Job.EndedAt = jobStates[st.State], timestamppb.New(st.Ended)
 		}
@@ -730,15 +762,30 @@ func (w *wordPress) sweepAccount(name string) error {
 	return nil
 }
 
+// dropUndo removes what undo would put back in a site.
+func (w *wordPress) dropUndo(spec *agentv1.SiteSpec) {
+	home, err := os.OpenRoot(w.procs.path(account.Home(spec.GetAccount())))
+	if err != nil {
+		return // it is gone as well
+	}
+	defer func() { _ = home.Close() }()
+	if err := home.RemoveAll(path.Join(copiesFolder, spec.GetName())); err != nil {
+		w.log.Warn("cannot remove what was kept of a copy's WordPress", "site", siteKey(spec), "error", err)
+	}
+}
+
 // forget ends a removed site's job and removes what the agent keeps of it.
-// The copy stays in the account's home until it is too old, as the site's
-// files do.
+// What undo puts back stays in the account's home until it is too old, as the
+// site's files do. A copy of another site leaves nothing behind (ADR-0087).
 func (w *wordPress) forget(ctx context.Context, spec *agentv1.SiteSpec) error {
 	key, p := siteKey(spec), w.procs
 	w.mu.Lock()
 	st := w.job(key)
 	delete(w.jobs, key)
 	w.mu.Unlock()
+	if spec.GetCopy() != nil {
+		defer w.dropUndo(spec)
+	}
 	if st == nil {
 		return nil
 	}

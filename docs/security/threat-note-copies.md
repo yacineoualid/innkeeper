@@ -47,6 +47,20 @@ Who attacks: nobody, mostly. A copy does harm by itself, as it believes that it 
 | The comparing keeps a server busy | It runs as the live site's project, in its limits, for 45 seconds at most, one for each project and four on a server. The databases do the work, and no table has to fit into the memory | `TestBringFromCopy` |
 | Somebody brings changes who may only look | Comparing needs the right to read the project's hosting, and bringing that to change it. It is written into the log, with the copy's name and how many things | `TestWordPressServiceAccessRules`, `TestCopyWordPress` |
 
+### Updates that are tried
+
+For [ADR-0088](../adr/0088-updates-that-are-tried-first.md). The server looks at pages of a copy before and after an update, and once as an administrator.
+
+| Threat | Mitigation | Test |
+|---|---|---|
+| A page is made so that whoever reads it fails, or keeps the agent busy | It is read with the reader of the comparison between servers: two megabytes at most, from one tag to the next, and nothing is built or run. At most 24 pages, 30 seconds each, and 120 styles and scripts | `TestLook`, `FuzzRead` |
+| The site leads the agent, which is root, to other machines or to a service on the server | It only ever asks the web server, by the copy's own name. A way that leads to another name is noted and not gone. The paths come from the copy's code and are checked: a path of the site, without spaces or quotes | `TestLook`, `TestTryUpdates` (a page elsewhere) |
+| The cookies of the administrator get out | They are made in the copy, and only the copy's database knows them: the live site does not take them. They end after six hours, lie in a file that root alone can read, and go with the copy | `TestTryUpdates` |
+| Somebody makes the script run something with the name of a plugin, a version or a page | Each has to look like one. They go to the script by its environment, and are only compared there | `TestTryRefusals`, `TestCarefulUpdate` |
+| The live site gets another version than the one that was tried, such as one that somebody has put in place of it an hour ago | Only the version that was tried is installed. If there is another one by now, the plugin stays as it is | `TestCarefulUpdate`; the lab |
+| The live site breaks all the same | It is kept before, its home page and the pages from the copy are looked at, and it goes back by itself | `TestCarefulUpdate` |
+| A tried update leaves things behind that fill the plan | What undo would put back in a copy goes with the copy | `TestCopyLeavesNothing` |
+
 ## Known gaps (accepted for now)
 
 - **What was put into the copy's files goes to the live site with the plugin that it is in.** Somebody who had got into the copy only, by a hole that the live site has no longer, could come back this way. The nightly look for [harmful files](threat-note-web-files.md) goes over both.

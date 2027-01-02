@@ -30,6 +30,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
+	"github.com/yacineoualid/innkeeper/internal/agent/pagelook"
 	"github.com/yacineoualid/innkeeper/internal/agent/runtimes"
 	"github.com/yacineoualid/innkeeper/internal/cage"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
@@ -97,6 +98,8 @@ type wordPress struct {
 	run func(ctx context.Context, uid uint32, s cage.Service) ([]byte, error)
 	// probe asks a site for its home page.
 	probe func(ctx context.Context, host string) homePage
+	// lookAt looks at some of a site's pages, before or after a change (ADR-0088).
+	lookAt func(ctx context.Context, host string, p pagelook.Pages, after bool) []pagelook.Seen
 	// settle is how long PHP may still run the code from before a change, and
 	// poll how often the agent looks at a job.
 	settle, poll time.Duration
@@ -122,7 +125,7 @@ type wordPress struct {
 
 func newWordPress(procs *processes) *wordPress {
 	w := &wordPress{
-		procs: procs, probe: probeWordPress, settle: 3 * time.Second, poll: time.Second, wake: make(chan struct{}, 1), now: time.Now, log: slog.Default(),
+		procs: procs, probe: probeWordPress, lookAt: lookAtPages, settle: 3 * time.Second, poll: time.Second, wake: make(chan struct{}, 1), now: time.Now, log: slog.Default(),
 		wpCLI: func(context.Context) error { return errors.New("no WP-CLI") },
 	}
 	if m, ok := procs.runtimes.(*runtimes.Manager); ok {
