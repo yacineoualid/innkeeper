@@ -191,7 +191,8 @@ export function BigNumber({
   value,
   children,
 }: {
-  label: string;
+  /** What it counts. It can be a link that covers all of the box. */
+  label: ReactNode;
   value: ReactNode;
   /** Such as "210 € more than in November". */
   children?: ReactNode;
@@ -200,7 +201,7 @@ export function BigNumber({
   return (
     <section
       aria-labelledby={id}
-      className="flex flex-col gap-1 rounded-xl border border-line bg-surface p-5"
+      className="relative flex flex-col gap-1 rounded-xl border border-line bg-surface p-5"
     >
       <h3 id={id} className="text-sm font-medium text-fg-muted">
         {label}

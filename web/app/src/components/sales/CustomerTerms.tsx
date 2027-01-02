@@ -2,7 +2,8 @@
 
 import { useQuery } from "@connectrpc/connect-query";
 import { type Customer, TermsService } from "@innkeeper/api";
-import { Card, Notice } from "@innkeeper/ui";
+import { Card, Notice, textLink } from "@innkeeper/ui";
+import { Link } from "@tanstack/react-router";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatDate, formatTime } from "../../lib/format.ts";
 import { Permission } from "../../lib/session.ts";
@@ -19,7 +20,19 @@ export function CustomerTerms({ customer }: { customer: Customer }) {
     { enabled: sells && can(Permission.BillingRead) },
   );
   if (error) return <Notice tone="danger">{errorMessage(error)}</Notice>;
-  if (!data || data.terms.length === 0) return null;
+  if (!data) return null;
+  if (data.terms.length === 0) {
+    return (
+      <Card title="Terms">
+        <p>
+          You ask nobody to agree to anything yet.{" "}
+          <Link to="/console/sales/{-$section}" params={{ section: "terms" }} className={textLink}>
+            Write your terms
+          </Link>
+        </p>
+      </Card>
+    );
+  }
   return (
     <Card title="Terms" description={`To which of your texts ${customer.name} agreed.`}>
       <ul aria-label="Terms" className="divide-y divide-line text-sm">

@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { Notice } from "@innkeeper/ui";
+import { timestampDate } from "@bufbuild/protobuf/wkt";
+import { useQuery } from "@connectrpc/connect-query";
+import { SystemService } from "@innkeeper/api";
+import { Card, Notice } from "@innkeeper/ui";
 import { createFileRoute } from "@tanstack/react-router";
 import { Updates } from "../../components/updates/Updates.tsx";
 import { can, Permission, useCurrentUser } from "../../lib/session.ts";
@@ -20,6 +23,40 @@ function UpdatesPage() {
       ) : (
         <Notice tone="warning">Your role does not include servers.</Notice>
       )}
+      <Card title="Control plane">
+        <VersionDetails />
+      </Card>
     </div>
+  );
+}
+
+/** What runs here, to the letter. */
+function VersionDetails() {
+  const { data, error, isPending } = useQuery(SystemService.method.getVersion);
+  if (error) {
+    return (
+      <p className="text-danger-fg">
+        The control plane did not answer: {error.message}. Check that innkeeper-core is running.
+      </p>
+    );
+  }
+  if (isPending) return <p className="text-fg-muted">Loading…</p>;
+
+  const rows: [string, string][] = [
+    ["Version", data.version],
+    ["Commit", data.commit ? data.commit.slice(0, 12) : "unknown"],
+    ["Built", data.buildTime ? timestampDate(data.buildTime).toLocaleString() : "unknown"],
+    ["Go", data.goVersion],
+    ["Platform", data.platform],
+  ];
+  return (
+    <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1.5">
+      {rows.map(([term, value]) => (
+        <div key={term} className="contents">
+          <dt className="text-fg-muted">{term}</dt>
+          <dd className="font-mono">{value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }

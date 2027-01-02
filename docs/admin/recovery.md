@@ -6,7 +6,7 @@ The projects' [backups](backups.md) are encrypted, and Innkeeper knows their pas
 
 ## The recovery kit
 
-**Settings → Innkeeper itself → Download the recovery kit** (Owner). It asks for your passkey again. The console's Overview reminds you until somebody has it.
+**Settings → Innkeeper itself → Download the recovery kit** (Owner). It asks for your passkey again. The [overview](overview.md#the-beginning) reminds you until somebody has it.
 
 It is a short text file with:
 
@@ -20,7 +20,7 @@ The secret of a bucket's access key is not in it. If you do not have it any long
 
 Keep it in a password manager, or on paper in a safe place. **Whoever has it and can reach the backups can read everything**: all projects, their databases and their passwords.
 
-Take a new one when you change the place for backups: the page and the Overview say so. The recovery key stays the same.
+Take a new one when you change the place for backups: the page and the overview say so. The recovery key stays the same.
 
 On the server's command line, as root:
 

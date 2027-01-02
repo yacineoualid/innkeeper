@@ -4,18 +4,21 @@ import { useQuery } from "@connectrpc/connect-query";
 import { BackupService } from "@innkeeper/api";
 import { buttonClasses, NothingNeeded, PageHead } from "@innkeeper/ui";
 import { Link } from "@tanstack/react-router";
+import type { ReactNode } from "react";
 import { greeting, summary, useNeeds, waiting } from "../../lib/needs.ts";
 import { Permission, useCurrentUser } from "../../lib/session.ts";
 import { useSide } from "../../lib/side.tsx";
 import { FirstNeeds } from "./Needs.tsx";
 
 /** What whoever runs a host reads first: how it is, and what needs them. */
-export function Morning() {
+export function Morning({ actions }: { actions?: ReactNode }) {
   const me = useCurrentUser().data;
   const here = waiting(useNeeds().data?.needs);
   return (
     <>
-      <PageHead title={greeting(me?.user?.name)}>{here.length > 0 && summary(here)}</PageHead>
+      <PageHead title={greeting(me?.user?.name)} actions={actions}>
+        {here.length > 0 && summary(here)}
+      </PageHead>
       <WhatNeedsYou />
     </>
   );

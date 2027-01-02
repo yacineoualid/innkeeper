@@ -36,7 +36,7 @@ import {
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { limitKinds, starterPlans } from "../../lib/plans.ts";
-import { CustomerPage } from "../customers/CustomerPage.tsx";
+import { PartOfCustomer } from "../customers/one/Part.tsx";
 import { AccountList } from "../hosting/AccountList.tsx";
 import { CreateAccount } from "../hosting/CreateAccount.tsx";
 import { NewProject } from "../panel/NewProject.tsx";
@@ -86,7 +86,10 @@ function server({
   };
 } = {}) {
   return createRouterTransport(({ service }) => {
-    signedIn(service, { role: "owner", permissions: ["plans.read", "plans.manage"] });
+    signedIn(service, {
+      role: "owner",
+      permissions: ["plans.read", "plans.manage", "projects.manage"],
+    });
     service(SetupService, {
       getInstallation: () => create(GetInstallationResponseSchema, { features: ["customers"] }),
     });
@@ -325,15 +328,7 @@ describe("a project's plan", () => {
 
     renderWithApi(
       <StepUpProvider>
-        <CustomerPage
-          id="c1"
-          canManage
-          canManagePeople
-          canManagePrograms={false}
-          canManageProjects
-          canManageBrands
-          myId="u1"
-        />
+        <PartOfCustomer id="c1" part="projects" myId="u1" />
       </StepUpProvider>,
       server({ on: { account: onCreate } }),
     );

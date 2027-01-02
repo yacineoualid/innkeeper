@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import type { Made } from "../transport.ts";
+import { answersBehind } from "./behind.ts";
 import { rest } from "./console.ts";
 import { finding } from "./find.ts";
 import { getsIn } from "./getsin.ts";
@@ -25,5 +26,6 @@ export const answers = (): Made[] => [
   ...support(),
   ...needs(),
   ...finding(),
+  ...answersBehind(),
   ...rest(),
 ];

@@ -42,7 +42,7 @@ import { useCurrentUser } from "../../lib/session.ts";
 import { Feature } from "../../lib/setup.ts";
 import { SideProvider } from "../../lib/side.tsx";
 import { ChooseForm } from "../billing/ChooseForm.tsx";
-import { CustomerPage } from "../customers/CustomerPage.tsx";
+import { OneCustomer } from "../customers/one/OneCustomer.tsx";
 import { CustomerReseller } from "../resellers/CustomerReseller.tsx";
 import { ResellerOverview } from "../resellers/ResellerOverview.tsx";
 import { ResellerPlans } from "../resellers/ResellerPlans.tsx";
@@ -280,17 +280,7 @@ describe("a reseller who sells", () => {
   });
 
   it("has the money of a customer on their page, and a member does not", async () => {
-    const page = (
-      <CustomerPage
-        id="bakery"
-        canManage={false}
-        canManagePeople={false}
-        canManagePrograms={false}
-        canManageProjects={false}
-        canManageBrands={false}
-        myId="rosa"
-      />
-    );
+    const page = <OneCustomer id="bakery" myId="rosa" />;
     const { asked, unmount } = show(page);
     expect((await screen.findAllByText(/^They owe/))[0]).toHaveTextContent("€7.00");
     expect(asked).toContain("readAccount bakery f1");

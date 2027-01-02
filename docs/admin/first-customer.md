@@ -32,8 +32,8 @@ A [plan](plans.md) says what a project may have. **Plans → Start with Small, M
 
 ## 5. Add the customer
 
-1. **Customers**: enter the name, and the email address of the owner. Choose **Add customer**.
-2. They get a link, by email if you have entered a relay in **Settings → Email**. Otherwise the page shows it once, for you to send.
+1. **Customers → New customer**: enter the name, and the email address of the owner. Choose **Add customer**.
+2. They get a link, by email if you have entered a relay in **Settings → Email**. Otherwise the window shows it once, for you to send.
 3. On the customer's page, under **Places for projects**, enter how many projects of each plan they may have, such as one *Small*.
 
 That is your part. [More on customers](customers.md).
@@ -50,7 +50,7 @@ They open the link, make a passkey, and are in their panel. You can send them th
 
 ## 7. Afterwards
 
-- **Look at what they see**: choose **Look as this customer** on their page. You can change nothing meanwhile, and they can see that you looked.
+- **Look at what they see**: choose **See what they see** on their page. You can change nothing meanwhile, and they can see that you looked.
 - **[Alerts](monitoring.md#alerts)** tell you when something is wrong with the server, and the customer when it is their site.
 - **[Advice](advice.md)** lists what could be better, for the server and for each project.
 - **Before a second customer comes**, write a message from the new mailbox to an address of yours at a big provider, and look where it arrives. [If it is in the spam folder](mail.md#the-good-name-of-a-domain-and-of-the-server).

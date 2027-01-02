@@ -374,7 +374,7 @@ describe("Find or do", () => {
     fireEvent.keyDown(field, { key: "Enter" });
     await waitFor(() =>
       expect(screen.getByTestId("where")).toHaveTextContent(
-        '/console/customers/c1 {"show":"Look as this customer"}',
+        '/console/customers/c1 {"open":"look"}',
       ),
     );
   });

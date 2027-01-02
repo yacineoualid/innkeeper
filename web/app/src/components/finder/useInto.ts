@@ -206,7 +206,7 @@ export function customerEntries(
       hint: "asks why, and they read it",
       words: "login customer view impersonate panel",
       to,
-      asked: { show: "Look as this customer" },
+      asked: { open: "look" },
     },
     support &&
       can(Permission.SupportAnswer) && {
@@ -225,7 +225,7 @@ export function customerEntries(
         label: "Write a bill",
         icon: ReceiptText,
         words: "invoice new",
-        to,
+        to: `${to}/bills`,
         asked: { open: "bill", show: "New bill" },
       },
     can(Permission.ProjectsManage) && {
@@ -236,7 +236,7 @@ export function customerEntries(
       hint: plans.length === 1 ? plans[0] : undefined,
       words: "upgrade larger smaller limits space",
       to: one ? `/panel/projects/${one.id}/use` : to,
-      asked: one ? undefined : { show: "Projects" },
+      asked: one ? undefined : { show: "Projects and sites" },
     },
     !!inside?.mailboxes && {
       id: "mailboxes",
@@ -246,7 +246,7 @@ export function customerEntries(
       hint: formatBytes(inside.mailBytes),
       words: "email",
       to: one ? `/panel/projects/${one.id}/email` : to,
-      asked: one ? undefined : { show: "Projects" },
+      asked: one ? undefined : { show: "Projects and sites" },
     },
     // Those that there is room for stand there themselves.
     !!inside?.waiting &&
@@ -267,8 +267,7 @@ export function customerEntries(
       icon: ReceiptText,
       hint: inside.unpaid > 0 ? `${inside.unpaid} not paid` : "all paid",
       words: "invoice payment",
-      to,
-      asked: { show: "Bills and payments" },
+      to: `${to}/bills`,
     },
     {
       id: "page",

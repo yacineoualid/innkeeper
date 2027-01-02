@@ -1,6 +1,6 @@
 # Bills and payments
 
-What your customers owe you, what they paid, and the papers for both. Bills are under **Bills**, and those of one customer on the customer's page.
+What your customers owe you, what they paid, and the papers for both. Bills are under **Bills**, and those of one customer on the customer's page: the last three, and all of them behind **All, and a new one**.
 
 You write a bill yourself, as below, or have them come by themselves before each new period: see [Renewals](renewals.md).
 
@@ -36,7 +36,7 @@ The same card has the **language** of bills for customers who chose none, and th
 
 ## Write a bill
 
-On the customer's page, **New bill…**:
+On the customer's page, **Bills → All, and a new one**, then **New bill…**:
 
 1. **Add what they have** puts a product on it, at the price that this customer pays. Or write a line yourself.
 2. Say for which days a line is, if it is for some time. Tax offices want to know.
@@ -69,8 +69,8 @@ A bill is not deleted. **Take it back…** writes a credit note, for all of it o
 
 **Write a payment down…** when the money is there. It pays the bill at which you did that, and then those that are due first. Too little leaves the rest open. Too much is credit, which the next bill uses by itself.
 
-- **A payment was a mistake, or the bank took it back:** open **All that moved** on the customer's page, and **Take back…**. The bills that were paid last are open again.
-- **You send credit back:** choose **Pay credit out…** on the customer's page. What came by card goes [back to the card](cards.md#give-money-back). Otherwise transfer the money yourself, and write it down there.
+- **A payment was a mistake, or the bank took it back:** open **All that moved** among the customer's bills, and **Take back…**. The bills that were paid last are open again.
+- **You send credit back:** choose **Pay credit out…** among the customer's bills. What came by card goes [back to the card](cards.md#give-money-back). Otherwise transfer the money yourself, and write it down there.
 - **Nobody will pay any more:** **Give it up…** on the bill. The bill stays as it is.
 
 ### Load the bank's file

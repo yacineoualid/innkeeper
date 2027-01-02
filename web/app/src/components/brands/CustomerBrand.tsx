@@ -3,7 +3,8 @@
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
 import { BrandService, type Customer, type NewPasskeys } from "@innkeeper/api";
-import { Button, Card, Notice, SelectField } from "@innkeeper/ui";
+import { Button, Card, Notice, SelectField, textLink } from "@innkeeper/ui";
+import { Link } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { firmName, useFirms } from "../../lib/firm.tsx";
@@ -41,7 +42,19 @@ export function CustomerBrand({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [passkeys, setPasskeys] = useState<NewPasskeys>();
-  if (!brands) return null;
+  if (!brands) {
+    return (
+      <Card title="Brand">
+        <p>
+          All your customers know you by the same name.{" "}
+          <Link to="/console/brands" className={textLink}>
+            Brands
+          </Link>{" "}
+          are for a host who has several.
+        </p>
+      </Card>
+    );
+  }
   const now = brands.find((b) => b.id === customer.brandId) ?? brands[0];
   const next = brands.find((b) => b.id === to);
   const called = (name = "") => name || "Your own";

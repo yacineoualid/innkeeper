@@ -118,9 +118,11 @@ test("a new server runs four apps, with HTTPS and nightly backups", async () => 
 
   // Nothing is left to do or to worry about but what a newcomer is told.
   await page.goto("/console");
+  await expect(page.getByText(/backed up every night, and nothing is wrong/)).toBeVisible();
+  await expect(page.getByRole("list", { name: "Problems with backups" })).toHaveCount(0);
+  await page.goto("/console/needs");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.getByRole("list", { name: "Alerts", exact: true })).toHaveCount(0);
-  await expect(page.getByRole("list", { name: "Problems with backups" })).toHaveCount(0);
 
   const total = parts.reduce((sum, p) => sum + p.seconds, 0);
   const report = [
@@ -191,7 +193,7 @@ test("disk limits come on with a restart from the console, and hold", async () =
   });
   // The project is full now. Its sites are still read, and people hear of it.
   await allAnswer();
-  await page.goto("/console");
+  await page.goto("/console/needs");
   const alerts = page.getByRole("list", { name: "Alerts", exact: true });
   await expect(alerts.getByText(`The project ${project} is full`)).toBeVisible({
     timeout: 4 * 60_000,

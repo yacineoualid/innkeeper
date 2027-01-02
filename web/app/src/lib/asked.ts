@@ -13,6 +13,7 @@ export type AskedFor =
   | "question"
   | "order"
   | "person"
+  | "look"
   | "app";
 
 /**

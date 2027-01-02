@@ -2,19 +2,20 @@
 
 import { useQuery } from "@connectrpc/connect-query";
 import {
-  type GetCurrentUserResponse,
+  BackupService,
   HostingService,
   NodeRole,
   NodeService,
   PlanService,
+  SetupService,
   TeamService,
 } from "@innkeeper/api";
-import { Link } from "@tanstack/react-router";
-import { Check, Circle } from "lucide-react";
-import { can, Permission } from "../../lib/session.ts";
+import { can, Permission, useCurrentUser } from "../../lib/session.ts";
 import { Feature, panelAddress, useInstallation } from "../../lib/setup.ts";
+import { kitAdvice } from "../backups/OwnBackup.tsx";
 
-interface Item {
+/** Something to do once, before all of it works as it should. */
+export interface Step {
   label: string;
   hint: string;
   to: string;
@@ -22,24 +23,41 @@ interface Item {
 }
 
 /**
- * The first things to do after setup, each ticked once done. Only items
- * the user's role can see are listed.
+ * The first things to do after setup, and what every host needs some day, as far as the role sees it. Nothing
+ * as long as it is not known of all: nobody is to read of a step that is done a moment later.
  */
-export function Checklist({ me, host }: { me: GetCurrentUserResponse | undefined; host: string }) {
+export function useSteps(host: string): Step[] | undefined {
+  const me = useCurrentUser().data;
   const installation = useInstallation().data;
   const canNodes = can(me, Permission.NodesRead);
   const canHosting = can(me, Permission.HostingRead);
   const canStaff = can(me, Permission.StaffRead);
   const customers = installation?.features.includes(Feature.Customers) ?? false;
   const canPlans = customers && can(me, Permission.PlansRead);
+  const canSettings = can(me, Permission.SettingsRead);
+  const canBackups = can(me, Permission.ProjectsRead);
   const nodes = useQuery(NodeService.method.listNodes, {}, { enabled: canNodes });
   const accounts = useQuery(HostingService.method.listAccounts, {}, { enabled: canHosting });
   const plans = useQuery(PlanService.method.listPlans, {}, { enabled: canPlans });
   const members = useQuery(TeamService.method.listMembers, {}, { enabled: canStaff });
   const invitations = useQuery(TeamService.method.listInvitations, {}, { enabled: canStaff });
+  const backups = useQuery(
+    BackupService.method.listBackupProblems,
+    {},
+    { enabled: canBackups, retry: false },
+  );
+  const own = useQuery(
+    BackupService.method.getOwnBackup,
+    {},
+    { enabled: canSettings && !!backups.data?.hasPlace, retry: false },
+  );
+  const setup = useQuery(SetupService.method.getSetup, {}, { enabled: canSettings, retry: false });
+  // One that is not asked for is pending for good, and is not waited for.
+  const open = [nodes, accounts, plans, members, invitations, backups, own, setup];
+  if (!me || !installation || open.some((q) => q.isLoading)) return undefined;
 
-  const items: Item[] = [];
-  if (can(me, Permission.SettingsRead)) {
+  const items: Step[] = [];
+  if (canSettings) {
     const address = panelAddress(host);
     items.push({
       label: "Give the panel a domain of its own",
@@ -94,29 +112,30 @@ export function Checklist({ me, host }: { me: GetCurrentUserResponse | undefined
         (members.data?.members.length ?? 0) > 1 || (invitations.data?.invitations.length ?? 0) > 0,
     });
   }
-  if (items.length === 0) {
-    return <p className="text-fg-muted">Your role has nothing to set up here.</p>;
+  if (canSettings && setup.data) {
+    items.push({
+      label: "Let Innkeeper write emails",
+      hint: "Through a relay. Without one, nobody hears of it when something breaks, and nobody gets an invitation by email.",
+      to: "/console/settings",
+      done: !!setup.data.setup?.answers?.email?.host,
+    });
   }
-  return (
-    <ul className="flex flex-col gap-3">
-      {items.map((it) => (
-        <li key={it.label} className="flex items-start gap-3">
-          {it.done ? (
-            <Check aria-hidden size={18} className="mt-0.5 shrink-0 text-success-fg" />
-          ) : (
-            <Circle aria-hidden size={18} className="mt-0.5 shrink-0 text-fg-muted" />
-          )}
-          <div className="flex flex-col">
-            <Link to={it.to} className="font-medium underline-offset-4 hover:underline">
-              {it.label}
-            </Link>
-            <span className="text-sm text-fg-muted">
-              {it.done ? "Done. " : ""}
-              {it.hint}
-            </span>
-          </div>
-        </li>
-      ))}
-    </ul>
-  );
+  if (canSettings && backups.data) {
+    items.push({
+      label: "Choose a place for backups",
+      hint: "Until then, nothing is backed up.",
+      to: "/console/settings",
+      done: backups.data.hasPlace,
+    });
+  }
+  if (own.data?.place) {
+    const advice = kitAdvice(own.data);
+    items.push({
+      label: "Take the recovery kit",
+      hint: advice,
+      to: "/console/settings",
+      done: advice === "",
+    });
+  }
+  return items;
 }

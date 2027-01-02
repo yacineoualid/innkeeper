@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { durationFromMs } from "@bufbuild/protobuf/wkt";
 import {
   AccountService,
@@ -12,6 +13,7 @@ import {
   BrandService,
   CustomerService,
   EdgeState,
+  FraudService,
   GuardService,
   InTheWayKind,
   LeavingService,
@@ -71,6 +73,15 @@ const deeds: [number, string, string, string][] = [
   [1500, "customer.created", "customer", "Bikes of Westend"],
 ];
 
+/** What the staff keep in mind of some customers. */
+const notes: Record<string, { text?: string; name?: string; at?: Timestamp }> = {
+  "cafe-lumen": {
+    text: "Luca is on the phone in the morning, and reads mail after 14:00.",
+    name: "Mara Feld",
+    at: ago(90 * day),
+  },
+};
+
 export function rest(): Made[] {
   return [
     made(SystemService, {
@@ -90,9 +101,14 @@ export function rest(): Made[] {
           createdAt: ago(c.days * day),
           projects: c.project ? 1 : 0,
           people: c.id === "annas-tulips" ? 2 : 1,
-          owners: [c.email],
+          owners: c.owner ? [c.owner] : [],
         })),
       }),
+      readCustomerNote: (r) => ({ note: notes[r.customerId] ?? {} }),
+      saveCustomerNote: (r) => {
+        notes[r.customerId] = r.text ? { text: r.text, name: "Jonas Falk", at: ago(0) } : {};
+        return { note: notes[r.customerId] };
+      },
       createCustomer: (r) => {
         const next = {
           id: slug(r.name),
@@ -154,6 +170,24 @@ export function rest(): Made[] {
       }),
     }),
     made(MonitorService, {
+      listServerLoads: () => ({
+        servers: servers.map((s) => {
+          const [cpu, memory, disk] = busy[s.id] ?? [20, 40, 40];
+          const total = BigInt(s.memory) * GB;
+          const size = BigInt(s.disk) * GB;
+          return {
+            nodeId: s.id,
+            projects: { "fra-1": 96, "fra-2": 88, "hel-1": 47 }[s.id] ?? 0,
+            cpu: cpu / 100,
+            state: {
+              at: ago(minute),
+              memoryUsed: (total * BigInt(memory)) / 100n,
+              memoryTotal: total,
+              disks: [{ path: "/", sizeBytes: size, usedBytes: (size * BigInt(disk)) / 100n }],
+            },
+          };
+        }),
+      }),
       getServerMetrics: (r) => {
         const s = servers.find((x) => x.id === r.nodeId) ?? servers[0];
         const [cpu, memory, disk] = busy[r.nodeId] ?? [20, 40, 40];
@@ -197,6 +231,12 @@ export function rest(): Made[] {
     }),
     made(AdviceService, { listAdvice: () => ({ advice }) }),
     made(BackupService, {
+      getOwnBackup: () => ({
+        place: { name: "backups of Nordlicht at a storage of its own" },
+        backups: [],
+        kitTakenAt: ago(200 * day),
+        kitTakenBy: "Jonas Falk",
+      }),
       listBackupProblems: () => ({ hasPlace: true, projects: 231 }),
     }),
     made(GuardService, {
@@ -241,7 +281,9 @@ export function rest(): Made[] {
         },
       }),
     }),
+    made(FraudService, { listFraudWarnings: () => ({ warnings: [] }) }),
     made(TeamService, {
+      listInvitations: () => ({ invitations: [] }),
       listMembers: () => ({
         members: [
           {

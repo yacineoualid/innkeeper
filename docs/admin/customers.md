@@ -10,15 +10,41 @@ A **guest** is let into one project only, such as whoever builds the theme. That
 
 **Console → Customers** is there if the installation's [profile](setup-and-settings.md) is one with customers. A personal server can [let customers in](setup-and-settings.md#let-customers-in). Owners and system administrators of the [staff](staff-and-roles.md) can change it; the others see it.
 
-1. Enter the customer's name, and the email address of its owner.
-2. Choose **Add customer**, and confirm with your passkey.
-3. The owner gets an invitation. With an [email relay](setup-and-settings.md#email-relay), it goes out by email. Without one, the page shows a link once, for you to send over a channel that you trust.
+1. Choose **New customer**, there or on the [overview](overview.md). Enter the name, and the email address of whoever decides there.
+2. Say where they begin: **With nothing yet**, or with a project of one of your [plans](plans.md). Its name is made from theirs, and you can change it. Nothing is billed by this.
+3. Choose **Add customer**, and confirm with your passkey.
+4. The owner gets an invitation. With an [email relay](setup-and-settings.md#email-relay), it goes out by email. Without one, the window shows a link once, for you to send over a channel that you trust.
 
 The link works once, for 7 days. Whoever opens it makes a passkey, or signs in with the one they have. There are no passwords.
 
+## Find one among many
+
+The list has a line for each: who decides there, which plans and domains they have, what they pay a month, how many sites, since when, and what needs you. Those who need you come first. A click on the head of a column sorts by it, and a second one turns it round.
+
+- **All**, **New**, **Owe something** and **Stand still** show only these. Each is there if there is somebody like that.
+- **Find a customer** takes a part of their name, or of the name of whoever decides there. For a site, a bill or an address, use [Find or do](find-or-do.md).
+- What they pay a month is without tax, and as it was last night, with what came or ended since. Only those who may see bills see sums.
+- **Give some to a reseller…** has boxes to choose several ([more](resellers.md)).
+
+## The page of a customer
+
+It begins with what needs you: a site that does not work, or a question that waits. Then it has their projects with all sites, what they have and what it costs, their last bills, what they asked, and their people.
+
+**See what they see** shows you [their panel](#see-what-a-customer-sees), and **Write to them** begins a ticket.
+
+The pages behind it have the rest, such as all bills, other terms and programs. At the foot is what one rarely needs: another name, [looking closer](#new-customers), and **Remove this customer**, which works once they have no project.
+
+### A note for all of you
+
+**Only for you** is for what one has to know before one writes or calls, such as *On the phone in the morning, and prefers French*. There is one for each customer, with who wrote it last. Whoever answers tickets can change it. What is about one question belongs into the notes of that ticket.
+
+**Write nothing there that you would not say to them.** They do not see it in their panel. But it is about a person, and whoever asks you what you keep about them has a right to read it. The [audit log](staff-and-roles.md#the-audit-log) says who changed it, and not what it said. It is deleted with the customer.
+
+A [reseller's](resellers.md) people have a note of their own about their customers. Neither of you reads that of the other.
+
 ## Give it projects
 
-On the customer's page, make a **new project** with one of your [plans](plans.md), or choose one that is there already and **give it** to the customer. **Move** gives a project to another customer, or back to you.
+On the customer's page, under **Projects and sites**, make a **new project** with one of your [plans](plans.md), or choose one that is there already and **give it** to the customer. **Move** gives a project to another customer, or back to you.
 
 When a project moves, whoever could touch it before cannot any longer, its guests included. SSH keys stay, as programs may use them: look at them in the project, under **Files → Other ways in**.
 
@@ -26,7 +52,7 @@ Only the staff change a project's plan and limits. Without a plan, a project has
 
 ### Places: customers make projects themselves
 
-Under **Places for projects** on the customer's page, say how many projects of each [plan](plans.md) the customer may have, such as three of *Small*. Its owners then have **New project** in their panel. They choose a name and a plan with a free place, and Innkeeper chooses the server.
+Under **Places for projects**, at the side of the customer's page, say how many projects of each [plan](plans.md) the customer may have, such as three of *Small*. Its owners then have **New project** in their panel. They choose a name and a plan with a free place, and Innkeeper chooses the server.
 
 - Every project of the customer's with that plan takes a place, also those that you made or moved.
 - At the end of such a project's overview, owners have **Remove…**. It is backed up a last time first, if there is a [place for backups](backups.md), and goes once that is done. You can put it back for 30 days. Its place is free as soon as it is gone.
@@ -48,7 +74,7 @@ The customer's page says until when they are new. If you know somebody, choose *
 
 **If a bank warns that their card was stolen**, Innkeeper suspends their projects at once, and asks you what to do ([more](cards.md#if-a-bank-warns-you)).
 
-Customers whom you added yourself are never new. If you have doubts about one, choose **Treat as new** at the foot of their page.
+Customers whom you added yourself are never new. If you have doubts about one, choose **Look closer for 30 days** at the foot of their page.
 
 ## Who may do what
 
@@ -115,7 +141,7 @@ A small program in the server's kernel does this. If a server cannot have it, as
 
 ## See what a customer sees
 
-Somebody asks for help, and you want to see their panel as they do. On the customer's page in the console, say why under **Look as this customer**, and choose **Look**. The panel opens in this browser tab as for somebody of the customer's who only reads. A bar at the top says whose panel it is.
+Somebody asks for help, and you want to see their panel as they do. On the customer's page in the console, choose **See what they see**, and say why. The panel opens in this browser tab as for somebody of the customer's who only reads. A bar at the top says whose panel it is.
 
 - It ends with **Back to the console**, or after an hour.
 - You can change nothing meanwhile, whatever your role is, and see no files, secrets and terminals. To change something for them, go back and do it as yourself.
@@ -181,7 +207,7 @@ You can [suspend it](suspending.md): nothing of it runs, and nothing of it is lo
 
 Under **Your account**, at *Your data*, everybody finds:
 
-- **Download my data**: a file with all that Innkeeper has about them. The EU's data protection law gives everybody a right to that (articles 15 and 20 of the [GDPR](https://eur-lex.europa.eu/eli/reg/2016/679/oj)). If somebody asks you by letter instead, tell them where it is. What you have elsewhere, such as in your emails, you have to add yourself.
+- **Download my data**: a file with all that Innkeeper has about them. The EU's data protection law gives everybody a right to that (articles 15 and 20 of the [GDPR](https://eur-lex.europa.eu/eli/reg/2016/679/oj)). If somebody asks you by letter instead, tell them where it is. Their tickets are in it. [Your note](#a-note-for-all-of-you) about them, your notes in the tickets, and what you have elsewhere, such as in your emails, are not: you have to add those yourself.
 - **Delete my account…** If they are the last owner of a customer, that is closed with it. So these things have to be done first, and the page says which, with a link to each: its projects are removed, its products have ended, no order is open, every bill is paid, and no money is left that is theirs.
 
 What goes: their name, email address, passkeys, sessions and choices, and with the customer its address, its ways to pay (also at the payment service) and who is in it. They get an email that it is done.

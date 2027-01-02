@@ -75,8 +75,9 @@ import { describeResellerPlan, within as inside } from "../../lib/resellers.ts";
 import { useCurrentUser } from "../../lib/session.ts";
 import { Feature } from "../../lib/setup.ts";
 import { Brands } from "../brands/Brands.tsx";
-import { CustomerList } from "../customers/CustomerList.tsx";
-import { CustomerPage } from "../customers/CustomerPage.tsx";
+import { Customers } from "../customers/Customers.tsx";
+import { OneCustomer } from "../customers/one/OneCustomer.tsx";
+import { PartOfCustomer } from "../customers/one/Part.tsx";
 import { AccountList } from "../hosting/AccountList.tsx";
 import { OldResellers } from "../moves/OldResellers.tsx";
 import { PlanList } from "../plans/PlanList.tsx";
@@ -370,17 +371,8 @@ function Known({ children }: { children: ReactNode }) {
   return useCurrentUser().data ? children : null;
 }
 
-const page = (id: string) => (
-  <CustomerPage
-    id={id}
-    canManage
-    canManagePeople={false}
-    canManagePrograms={false}
-    canManageProjects
-    canManageBrands={false}
-    myId="me"
-  />
-);
+const reseller = (id: string) => <PartOfCustomer id={id} part="reseller" myId="me" />;
+const projects = (id: string) => <PartOfCustomer id={id} part="projects" myId="me" />;
 
 describe("what a reseller's people see", () => {
   it("says what they have of what they may have, and what comes next", async () => {
@@ -398,12 +390,13 @@ describe("what a reseller's people see", () => {
   });
 
   it("lists their customers, and adds one to them", async () => {
-    const { asked } = show(<CustomerList canManage />, { me: rosa });
-    const list = await screen.findByRole("list", { name: "Customers" });
-    expect(within(list).getAllByRole("listitem")).toHaveLength(1);
+    const { asked } = show(<Customers />, { me: rosa });
+    const list = await screen.findByRole("table", { name: "Customers" });
+    expect(within(list).getAllByRole("rowheader")).toHaveLength(1);
     expect(asked.lists).toContain("customers agency");
     expect(asked.lists).not.toContain("customers ");
-    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Give some/ })).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: "New customer" }));
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Cafe" } });
     fireEvent.change(screen.getByLabelText("Owner's email address"), {
       target: { value: "c@example.com" },
@@ -435,7 +428,7 @@ describe("what a reseller's people see", () => {
 
   it("gives a customer a project with a plan of theirs", async () => {
     const own = [create(PlanSchema, { id: "own1", name: "Shop", limits: medium })];
-    const { asked } = show(page("bakery"), { me: rosa, own });
+    const { asked } = show(projects("bakery"), { me: rosa, own });
     fireEvent.change(await screen.findByLabelText("New project"), { target: { value: "blog" } });
     const plan = screen.getByLabelText("Plan");
     expect(
@@ -446,14 +439,22 @@ describe("what a reseller's people see", () => {
     fireEvent.click(screen.getByRole("button", { name: "Create project" }));
     await waitFor(() => expect(asked.accounts).toHaveLength(1));
     expect(asked.accounts[0]).toMatchObject({ name: "blog", customerId: "bakery", planId: "own1" });
-    // What the host sells, and to whom, is not on their page.
-    expect(screen.queryByRole("heading", { name: "Reseller" })).toBeNull();
-    expect(screen.queryByRole("heading", { name: "Brand" })).toBeNull();
-    expect(screen.queryByRole("heading", { name: "Look closer" })).toBeNull();
+  });
+
+  it("does not show on a customer's page what the host sells, and to whom", async () => {
+    const { view } = show(<OneCustomer id="bakery" myId="me" />, { me: rosa });
+    expect(await screen.findByRole("link", { name: /^Places for projects/ })).toBeVisible();
+    expect(screen.queryByText(/sell in turn/)).toBeNull();
+    expect(screen.queryByText("How the panel looks for them")).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Look closer/ })).toBeNull();
+    view.unmount();
+    // And not with the address of such a part, either.
+    show(reseller("bakery"), { me: rosa });
+    expect(await screen.findByText("Your role does not include this.")).toBeVisible();
   });
 
   it("asks for a plan before the first project", async () => {
-    show(page("bakery"), { me: rosa });
+    show(projects("bakery"), { me: rosa });
     expect(await screen.findByRole("link", { name: "make a plan" })).toBeVisible();
     expect(screen.queryByLabelText("New project")).toBeNull();
   });
@@ -567,7 +568,7 @@ describe("resellers, for the staff", () => {
   });
 
   it("makes a customer a reseller, or gives them to one", async () => {
-    const { asked } = show(page("bikes"));
+    const { asked } = show(reseller("bikes"));
     fireEvent.click(await screen.findByRole("button", { name: "Make Berts Bikes a reseller" }));
     await waitFor(() => expect(asked.made).toHaveLength(1));
     expect(asked.made[0]).toMatchObject({ customerId: "bikes", planId: "rp1" });
@@ -579,11 +580,14 @@ describe("resellers, for the staff", () => {
     expect(asked.given[0]).toMatchObject({ customerIds: ["bikes"], resellerId: "agency" });
   });
 
-  it("shows who looks after a customer, and takes them over", async () => {
-    const { asked } = show(page("bakery"));
-    expect(await screen.findByRole("link", { name: "Go to Rosas Agency" })).toBeVisible();
-    // The plans on that page are the reseller's, and the host sells nothing there.
+  it("has the reseller's plans for a project of a customer of theirs", async () => {
+    const { asked } = show(projects("bakery"));
     await waitFor(() => expect(asked.lists).toContain("plans agency"));
+  });
+
+  it("shows who looks after a customer, and takes them over", async () => {
+    const { asked } = show(reseller("bakery"));
+    expect(await screen.findByRole("link", { name: "Go to Rosas Agency" })).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Take them over…" }));
     fireEvent.click(screen.getByRole("button", { name: "Take Annas Bakery over" }));
     await waitFor(() => expect(asked.given).toHaveLength(1));
@@ -592,7 +596,7 @@ describe("resellers, for the staff", () => {
 
   it("gives a reseller another plan, and ends one only without customers", async () => {
     const other = create(ResellerPlanSchema, { ...agencyPlan, id: "rp2", name: "More" });
-    const { asked } = show(page("agency"), { resellerPlans: [agencyPlan, other] });
+    const { asked } = show(reseller("agency"), { resellerPlans: [agencyPlan, other] });
     expect(await screen.findByText("1 of 10")).toBeVisible();
     fireEvent.change(await screen.findByLabelText("Another plan"), { target: { value: "rp2" } });
     fireEvent.click(screen.getByRole("button", { name: "Give them this plan" }));
@@ -604,7 +608,7 @@ describe("resellers, for the staff", () => {
 
   it("leaves plan and end to the product by which they are a reseller", async () => {
     const other = create(ResellerPlanSchema, { ...agencyPlan, id: "rp2", name: "More" });
-    show(page("agency"), { resellerPlans: [agencyPlan, other], sold: true });
+    show(reseller("agency"), { resellerPlans: [agencyPlan, other], sold: true });
     expect(await screen.findByText(/^They are a reseller by a product\./)).toBeVisible();
     expect(screen.queryByLabelText("Another plan")).toBeNull();
     expect(screen.queryByText(/They are a reseller as long as they have customers/)).toBeNull();
@@ -616,7 +620,7 @@ describe("resellers, for the staff", () => {
       kind: ResellerStopKind.ENDED,
       reason: "Your contract as a reseller has ended.",
     });
-    const { asked } = show(page("agency"), { stops: [ended] });
+    const { asked } = show(reseller("agency"), { stops: [ended] });
     expect(await screen.findByText("Your contract as a reseller has ended.")).toBeVisible();
     // The same plan, too: it is without a product then.
     fireEvent.change(await screen.findByLabelText("Another plan"), { target: { value: "rp1" } });
@@ -627,14 +631,16 @@ describe("resellers, for the staff", () => {
   });
 
   it("gives several customers to somebody, and says who stayed and why", async () => {
-    const { asked, view } = show(<CustomerList canManage />, {
+    const { asked, view } = show(<Customers />, {
       problem: "they have open bills, or credit: settle that first",
     });
-    const list = await screen.findByRole("list", { name: "Customers" });
-    expect(list).toHaveTextContent("Of Rosas Agency · 1 project");
-    expect(list).toHaveTextContent("Reseller with 1 customer");
+    const list = await screen.findByRole("table", { name: "Customers" });
+    expect(list).toHaveTextContent("· With Rosas Agency");
+    expect(list).toHaveTextContent("· Reseller");
     fireEvent.change(screen.getByLabelText("Show"), { target: { value: "yours" } });
-    expect(within(list).getAllByRole("listitem")).toHaveLength(2);
+    expect(within(list).getAllByRole("rowheader")).toHaveLength(2);
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Give some to a reseller…" }));
     fireEvent.click(screen.getByLabelText("Choose all that are shown"));
     fireEvent.click(screen.getByRole("button", { name: "Give to somebody…" }));
     const form = screen.getByRole("form", { name: "Give customers to somebody" });
@@ -643,10 +649,8 @@ describe("resellers, for the staff", () => {
     fireEvent.click(within(form).getByRole("button", { name: "Give 2 customers" }));
     expect(await screen.findByText("One stayed")).toBeVisible();
     expect(screen.getByText(/they have open bills, or credit/)).toBeVisible();
-    expect(asked.given[0]).toMatchObject({
-      customerIds: ["agency", "bikes"],
-      resellerId: "agency",
-    });
+    expect(asked.given[0]?.resellerId).toBe("agency");
+    expect(asked.given[0]?.customerIds.toSorted()).toEqual(["agency", "bikes"]);
   });
 
   it("gives several projects to a customer", async () => {
@@ -838,8 +842,9 @@ describe("a name of their own", () => {
   });
 
   it("is no choice for customers of the host's", async () => {
-    show(<CustomerList canManage />, { brands: [brand] });
-    await screen.findByRole("list", { name: "Customers" });
+    show(<Customers />, { brands: [brand] });
+    fireEvent.click(await screen.findByRole("button", { name: "New customer" }));
+    await screen.findByLabelText("Owner's email address");
     expect(screen.queryByLabelText("Brand")).toBeNull();
   });
 });

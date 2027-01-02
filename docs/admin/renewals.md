@@ -27,7 +27,7 @@ A bill that you write yourself counts, too. If it is for what the customer has, 
 
 ### Change the day
 
-**Billed until…** on the customer's page says another last day that is paid. The next period begins on the day after, also in the months after it. So you can give somebody a month for nothing, or move all that they have to the first of the month. It cannot be a day before the end of a bill that is there: [take that back](bills.md#take-a-bill-back) first.
+**Billed until…** at a product on the customer's page, behind **Sell, change or end something**, says another last day that is paid. The next period begins on the day after, also in the months after it. So you can give somebody a month for nothing, or move all that they have to the first of the month. It cannot be a day before the end of a bill that is there: [take that back](bills.md#take-a-bill-back) first.
 
 ## If somebody cannot be billed
 
@@ -138,7 +138,7 @@ The page does not say whether there is such a customer. From one network, ten ca
 
 ### By you
 
-**End…** on the customer's page has three ways: as if they ended it today, on a day of your choice, or now. For the last two, you say whether the project stays, and whether the money for the time after comes back.
+**End…** at the same place has three ways: as if they ended it today, on a day of your choice, or now. For the last two, you say whether the project stays, and whether the money for the time after comes back.
 
 ### What happens
 

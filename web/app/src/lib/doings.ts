@@ -452,7 +452,7 @@ export function hostDoings({
         to: "/console/customers",
         hint: "with an invitation",
         words: "client new create user",
-        asked: { open: "customer", show: "New customer" },
+        asked: { open: "customer" },
       },
     support &&
       can(Permission.SupportAnswer) && {
@@ -597,6 +597,7 @@ export const guides = [
   guide("adding-a-site.md", "Adding a site", "new wordpress shop files zip folder website"),
   guide("plans.md", "Plans", "package limits fair share"),
   guide("disk-limits.md", "Disk limits", "quota full"),
+  guide("overview.md", "The overview", "first page numbers beginning checklist"),
   guide("what-needs-you.md", "What needs you", "before a disk is full lamp list"),
   guide("backups.md", "Backups", "restore bucket s3"),
   guide(

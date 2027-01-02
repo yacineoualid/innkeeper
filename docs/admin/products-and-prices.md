@@ -63,7 +63,7 @@ A changed *plan* is another matter: it holds for [all projects that have it](pla
 
 ## Give a customer a product
 
-Open the customer under **Customers**. **What they have** lists their products, with prices for those who may see them. **Give them a product** adds one:
+Open the customer under **Customers**. **What they have** lists their products, with prices for those who may see them. Behind **Sell, change or end something**, **Give them a product** adds one:
 
 - **Hosting** gives them a place for one project, in which they [make it themselves](customers.md). Three projects are three products, so each can end by itself. Or choose a project that they have already: it belongs to the product from then on, and gets its plan. That is how you begin with customers from before.
 - **An extra** is for one of their projects. It has more at once: what the extra gives comes on top of the plan, and of any exception you made.
@@ -80,7 +80,7 @@ A customer pays in one currency for all that they have. The first product decide
 
 What somebody had stays in the list, and a product that anybody has or had cannot be removed. Retire it instead.
 
-**Places for projects** on the same page are for projects without a product, such as gifts, or where you sell nothing.
+**Places for projects** on the customer's page are for projects without a product, such as gifts, or where you sell nothing.
 
 ## Vouchers
 
@@ -112,7 +112,7 @@ Codes with which somebody pays less. They are under **Products and plans → Vou
 
 With an [email relay](setup-and-settings.md#email-relay), the owners of all customers get an email about each new version.
 
-The customer's page in the console has who agreed to which version, when, and from which address. That stays known as it was, also once the person or the customer is gone. Nobody on your staff can agree for a customer. Innkeeper turns nothing off for those who do not agree.
+**What they agreed to** on the customer's page has who agreed to which version, when, and from which address. That stays known as it was, also once the person or the customer is gone. Nobody on your staff can agree for a customer. Innkeeper turns nothing off for those who do not agree.
 
 **Retire** has a text hold no longer. One that nobody agreed to is removed.
 

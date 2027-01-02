@@ -2,7 +2,7 @@
 
 import { useQuery } from "@connectrpc/connect-query";
 import { HostingService, PlanService } from "@innkeeper/api";
-import { Card, Notice } from "@innkeeper/ui";
+import { Card, Notice, PageHead } from "@innkeeper/ui";
 import { Link } from "@tanstack/react-router";
 import { errorMessage } from "../../lib/errors.ts";
 import { describePlan } from "../../lib/plans.ts";
@@ -10,6 +10,7 @@ import { useReseller } from "../../lib/resellers.ts";
 import { Permission } from "../../lib/session.ts";
 import { useSide } from "../../lib/side.tsx";
 import { WhatNeedsYou } from "../needs/Morning.tsx";
+import { Begins } from "../overview/Begins.tsx";
 import { Numbers } from "./Numbers.tsx";
 import { Stops } from "./StopReseller.tsx";
 
@@ -23,7 +24,7 @@ function FormerReseller() {
   const { name } = useSide();
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-semibold break-words">{name}</h1>
+      <PageHead title={name} />
       <Card title="What you sold here">
         <p>
           You are no reseller here any more, and your host looks after your former customers. Your
@@ -117,13 +118,10 @@ function Now() {
   ].filter((s) => s.may && !s.done);
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold break-words">{name}</h1>
-        <p className="text-fg-muted">
-          Your customers, their projects, and what these may have. What is your own is in the
-          Customer panel.
-        </p>
-      </div>
+      <PageHead title={name} actions={<Begins />}>
+        Your customers, their projects, and what these may have. What is your own is in the Customer
+        panel.
+      </PageHead>
       <WhatNeedsYou />
       {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
       {!r && !error && <p className="text-fg-muted">Loading…</p>}

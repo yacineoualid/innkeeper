@@ -12,16 +12,17 @@ import { useSide } from "../../lib/side.tsx";
 export const Route = createFileRoute("/console/support/")({
   component: SupportPage,
   // To write to a customer, about a project.
-  validateSearch: (search): { to?: string; about?: string } => ({
+  validateSearch: (search): { to?: string; about?: string; write?: boolean } => ({
     ...(typeof search.to === "string" && { to: search.to }),
     ...(typeof search.about === "string" && { about: search.about }),
+    ...(search.write === true && { write: true }),
   }),
 });
 
 /** The support desk. */
 function SupportPage() {
   const { can, staff } = useSide();
-  const { to, about } = Route.useSearch();
+  const { to, about, write } = Route.useSearch();
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
@@ -39,7 +40,7 @@ function SupportPage() {
         <>
           <Desk
             canAnswer={can(Permission.SupportAnswer)}
-            writeTo={to ? { customerId: to, projectId: about ?? "" } : undefined}
+            writeTo={to || write ? { customerId: to ?? "", projectId: about ?? "" } : undefined}
           />
           {can(Permission.SupportAnswer) && <SavedAnswers />}
           {can(Permission.SettingsManage) && (

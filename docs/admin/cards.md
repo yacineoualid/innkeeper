@@ -80,7 +80,7 @@ If a bill was paid by transfer and by card at the same time, the second payment 
 
 Only a customer with credit gets money back. If they do not have to pay for something any more, [take its bill back](bills.md#take-a-bill-back) first: what they paid for it is their credit then.
 
-On the customer's page, choose *Pay credit out…*, and where the money goes: back to the card or account that a payment came from, up to what was paid with it. Stripe sends it, and it takes some days until the customer sees it. **You do not get the fee for the payment back.**
+On the customer's page, behind **Bills → All, and a new one**, choose *Pay credit out…*, and where the money goes: back to the card or account that a payment came from, up to what was paid with it. Stripe sends it, and it takes some days until the customer sees it. **You do not get the fee for the payment back.**
 
 - **If their bank does not take it**, such as for an account that is closed, the money is their credit again, and you get an email. That can take some days. Ask them how they want to have it.
 - **If you give money back at Stripe itself**, Innkeeper hears of it and books it. If the customer had no such credit, they owe it now, and you get an email. Take the bill back that it was for.
