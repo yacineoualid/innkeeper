@@ -2211,20 +2211,23 @@ const file_innkeeper_hosting_v1_wordpress_proto_rawDesc = "" +
 	" \x01(\bR\bturnedOn\x12\x1d\n" +
 	"\n" +
 	"turned_off\x18\v \x01(\bR\tturnedOff\x12\x14\n" +
-	"\x05names\x18\f \x03(\tR\x05names\"~\n" +
+	"\x05names\x18\f \x03(\tR\x05names\"\x8a\x01\n" +
 	"\x19BringWordPressCopyRequest\x12\x1d\n" +
-	"\asite_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x02R\x06siteId\x12\x1d\n" +
+	"\asite_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x02R\x06siteId\x12#\n" +
 	"\n" +
-	"change_ids\x18\x02 \x03(\tR\tchangeIds\x12#\n" +
-	"\roverwrite_ids\x18\x03 \x03(\tR\foverwriteIds\"\x1c\n" +
+	"change_ids\x18\x02 \x03(\tB\x04\x98\xf4\x18\n" +
+	"R\tchangeIds\x12)\n" +
+	"\roverwrite_ids\x18\x03 \x03(\tB\x04\x98\xf4\x18\n" +
+	"R\foverwriteIds\"\x1c\n" +
 	"\x1aBringWordPressCopyResponse\"5\n" +
 	"\x14ListHeldMailsRequest\x12\x1d\n" +
 	"\asite_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x02R\x06siteId\"M\n" +
 	"\x15ListHeldMailsResponse\x124\n" +
-	"\x05mails\x18\x01 \x03(\v2\x1e.innkeeper.hosting.v1.HeldMailR\x05mails\"M\n" +
+	"\x05mails\x18\x01 \x03(\v2\x1e.innkeeper.hosting.v1.HeldMailR\x05mails\"S\n" +
 	"\x13ReadHeldMailRequest\x12\x1d\n" +
-	"\asite_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x02R\x06siteId\x12\x17\n" +
-	"\amail_id\x18\x02 \x01(\tR\x06mailId\"J\n" +
+	"\asite_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x02R\x06siteId\x12\x1d\n" +
+	"\amail_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\n" +
+	"R\x06mailId\"J\n" +
 	"\x14ReadHeldMailResponse\x122\n" +
 	"\x04mail\x18\x01 \x01(\v2\x1e.innkeeper.hosting.v1.HeldMailR\x04mail\"\xc3\x01\n" +
 	"\bHeldMail\x12\x0e\n" +
