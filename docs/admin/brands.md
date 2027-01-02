@@ -34,7 +34,7 @@ Then the page shows **the record to enter** where the DNS of that domain is, and
 
 ### Emails
 
-They have the brand's name and links to its address from the first moment. The address that they come from is still yours, until you enter another under **Emails**, such as `hello@example.net`.
+They have the brand's name, a door in its colour, and links to its address from the first moment. The address that they come from is still yours, until you enter another under **Emails**, such as `hello@example.net`.
 
 - Your relay has to be allowed to send for that domain, and [SPF and DKIM](mail.md) have to be right. **Send a test** shows whether it arrives.
 - If the domain belongs to somebody else's account, tick **It has a relay of its own**, and enter that one.

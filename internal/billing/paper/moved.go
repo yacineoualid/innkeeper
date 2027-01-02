@@ -66,6 +66,14 @@ type MovedLetter struct {
 	Note, Host string
 }
 
+// ToIt is what the button says.
+func (m MovedLetter) ToIt() string {
+	if m.Language == "de" {
+		return "Kundenbereich öffnen"
+	}
+	return "Open my panel"
+}
+
 // Letter writes it.
 func (m MovedLetter) Letter() (subject, text string) {
 	w, ok := movedIn[m.Language]

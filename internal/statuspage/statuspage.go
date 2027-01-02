@@ -48,6 +48,8 @@ type Server struct {
 	// Name is empty if there is one alone, whose name says nothing.
 	Name  string
 	Parts []Part
+	// Since is when it came: nobody knows of a day before.
+	Since time.Time
 }
 
 // Words is what the staff said at some time, by language.
@@ -74,6 +76,8 @@ type Entry struct {
 // Page is all that the page is made of.
 type Page struct {
 	Host string
+	// Colour is the host's, as #RRGGBB; empty for our own.
+	Colour string
 	// Panel is where the host's panel is.
 	Panel string
 	// Watched says that somebody is woken if the server says nothing any more.
@@ -118,18 +122,79 @@ func (p Page) StateOf(server uuid.UUID, part Part, now time.Time) State {
 	return worst
 }
 
-// overall is how all is together: the worst that there is.
-func (p Page) overall(now time.Time) State {
-	worst := Works
+// overall is how all is together: the worst that there is, and the parts that are not as they should be.
+func (p Page) overall(now time.Time) (worst State, parts []Part) {
+	see := func(server uuid.UUID, part Part) {
+		s := p.StateOf(server, part, now)
+		worst = max(worst, s)
+		if s != Works && !slices.Contains(parts, part) {
+			parts = append(parts, part)
+		}
+	}
 	for _, s := range p.Servers {
 		for _, part := range s.Parts {
-			worst = max(worst, p.StateOf(s.ID, part, now))
+			see(s.ID, part)
 		}
 	}
 	for _, part := range p.Common {
-		worst = max(worst, p.StateOf(uuid.Nil, part, now))
+		see(uuid.Nil, part)
 	}
-	return worst
+	return worst, parts
+}
+
+const (
+	// shown is how many days each part has on the page, and short how long something has to be wrong to
+	// count for a day.
+	shown = 90
+	short = 5 * time.Minute
+)
+
+// unknown is the state of a day before a server was here.
+const unknown State = -1
+
+// days is how a part of a server was on each of the last days, in UTC, the last one today. What was worked
+// on, and was said before, was not wrong.
+func (p Page) days(server uuid.UUID, part Part, since, now time.Time) []State {
+	out := make([]State, shown)
+	today := now.UTC().Truncate(24 * time.Hour)
+	for i := range out {
+		from := today.Add(-time.Duration(shown-1-i) * 24 * time.Hour)
+		until := from.Add(24 * time.Hour)
+		if !until.After(since) {
+			out[i] = unknown
+			continue
+		}
+		for _, e := range p.Entries {
+			if e.Work || !slices.Contains(e.Parts, part) || part.OfServer() && e.Server != uuid.Nil && e.Server != server {
+				continue
+			}
+			began, ended := e.Began, e.Ends
+			if ended.IsZero() || ended.After(now) {
+				ended = now
+			}
+			if began.Before(from) {
+				began = from
+			}
+			if ended.After(until) {
+				ended = until
+			}
+			if ended.Sub(began) >= short {
+				out[i] = max(out[i], e.State)
+			}
+		}
+	}
+	return out
+}
+
+// since is when the first server came: what is one for all is as old.
+func (p Page) since() time.Time {
+	var first time.Time
+	for _, s := range p.Servers {
+		if first.IsZero() || s.Since.Before(first) {
+			first = s.Since
+		}
+	}
+	return first
 }
 
 // sorted returns some of the entries: those that pass, the newest first.

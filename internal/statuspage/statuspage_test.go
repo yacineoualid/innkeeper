@@ -26,7 +26,7 @@ func ago(d time.Duration) time.Time { return now.Add(-d) }
 func two(entries ...Entry) Page {
 	return Page{
 		Host: "Ada <Hosting>", Panel: "https://panel.example.com", Language: "en", Common: []Part{Panel, DNS}, Entries: entries,
-		Servers: []Server{{first, "Server 1", []Part{Sites, Email, Databases}}, {second, "Server 2", []Part{Sites}}},
+		Servers: []Server{{first, "Server 1", []Part{Sites, Email, Databases}, ago(400 * 24 * time.Hour)}, {second, "Server 2", []Part{Sites}, ago(9 * 24 * time.Hour)}},
 	}
 }
 
@@ -65,7 +65,7 @@ func TestStateOf(t *testing.T) {
 		if got := p.StateOf(c.server, c.part, now); got != c.want {
 			t.Errorf("%s: %v, want %v", what, got, c.want)
 		}
-		if got := p.overall(now); got != c.all {
+		if got, _ := p.overall(now); got != c.all {
 			t.Errorf("%s, all together: %v, want %v", what, got, c.all)
 		}
 	}
@@ -78,6 +78,7 @@ func seen(html []byte, language string) string {
 	other := map[string]string{"en": "de", "de": "en"}[language]
 	s = regexp.MustCompile(`(?s)<header>.*</header>`).ReplaceAllString(s, "")
 	s = regexp.MustCompile(`(?s)<div id="silent".*?</div>`).ReplaceAllString(s, "")
+	s = regexp.MustCompile(`(?s)<p [^>]*hidden>.*?</p>`).ReplaceAllString(s, "") // the script fills it
 	s = regexp.MustCompile(`(?s)<(span|p) lang="`+other+`">.*?</(span|p)>`).ReplaceAllString(s, "")
 	s = regexp.MustCompile(`</(h1|h2|h3|li|p)>`).ReplaceAllString(s, " | ")
 	s = regexp.MustCompile(`<[^>]+>`).ReplaceAllString(s, "")
@@ -102,15 +103,16 @@ func TestHTML(t *testing.T) {
 	}
 	english := "Something does not work | What goes on now | " +
 		"Websites, Databases Server 1 Away | since 2027-01-04 09:00 UTC | 2027-01-04 09:30 UTCWe &lt;look&gt;. Soon more. | 2027-01-04 09:59 UTCGefunden. | " +
+		"How things are | Server 1 | Websites Away | In the last 90 days, something was wrong on one day. | Email Works | In the last 90 days, nothing was wrong. | Databases Away | In the last 90 days, something was wrong on one day. | " +
+		"Server 2 | Websites Works | In the last 10 days, something was wrong on one day. | For all | The panel Works | In the last 90 days, nothing was wrong. | Name servers Works | In the last 90 days, nothing was wrong. | " +
+		"90 days ago Today | What stands here is what we know ourselves. If something does not work and is not here, tell us. | " +
 		"Planned work | Websites Server 2 Work | from 2027-01-05 10:00 UTC until 2027-01-05 11:00 UTC | " +
 		"Websites, The panel All servers Work | from 2027-01-06 10:00 UTC until 2027-01-06 11:00 UTC | " +
-		"How things are | Server 1 | Websites Away | Email Works | Databases Away | Server 2 | Websites Works | For all | The panel Works | Name servers Works | " +
-		"What stands here is what we know ourselves. If something does not work and is not here, tell us. | " +
 		"The last 90 days | Websites Server 2 Has trouble | from 2027-01-02 08:00 UTC until 2027-01-02 09:00 UTC |"
 	if got := seen(html, "en"); got != english {
 		t.Errorf("in English:\n%s\nwant\n%s", got, english)
 	}
-	if got := seen(html, "de"); !strings.HasPrefix(got, "Etwas ist ausgefallen | Was gerade los ist | Websites, Datenbanken Server 1 Ausgefallen | seit 2027-01-04 09:00 UTC | 2027-01-04 09:30 UTCWir sehen nach. | 2027-01-04 09:59 UTCGefunden. | Geplante Arbeiten |") {
+	if got := seen(html, "de"); !strings.HasPrefix(got, "Etwas ist ausgefallen | Was gerade los ist | Websites, Datenbanken Server 1 Ausgefallen | seit 2027-01-04 09:00 UTC | 2027-01-04 09:30 UTCWir sehen nach. | 2027-01-04 09:59 UTCGefunden. | Der Stand |") {
 		t.Errorf("in German: %s", got)
 	}
 	for _, want := range []string{"<title>Ada &lt;Hosting&gt; – Status</title>", `data-version="` + version + `"`, `<html lang="en" data-show="en">`, `<a href="https://panel.example.com">`} {
@@ -131,8 +133,8 @@ func TestHTML(t *testing.T) {
 	}
 	script := string(html[strings.Index(string(html), "<script>")+8 : strings.Index(string(html), "</script>")])
 	style := string(html[strings.Index(string(html), "<style>")+7 : strings.Index(string(html), "</style>")])
-	if !strings.Contains(Policy(), hashOf(script)) || !strings.Contains(Policy(), hashOf(style)) || strings.Contains(Policy(), "unsafe") {
-		t.Errorf("the policy %s does not fit", Policy())
+	if !strings.Contains(p.Policy(), hashOf(script)) || !strings.Contains(p.Policy(), hashOf(style)) || strings.Contains(p.Policy(), "unsafe") {
+		t.Errorf("the policy %s does not fit", p.Policy())
 	}
 
 	// It is the same until something changes, and the time alone can be that.
@@ -153,9 +155,9 @@ func TestHTML(t *testing.T) {
 
 // TestOneServer: its name says nothing, and all is in one list.
 func TestOneServer(t *testing.T) {
-	p := Page{Host: "Ada", Language: "de", Servers: []Server{{first, "", []Part{Sites}}}, Common: []Part{Panel}, Entries: []Entry{work(uuid.Nil, ago(time.Minute), now.Add(time.Hour), Panel)}}
+	p := Page{Host: "Ada", Language: "de", Servers: []Server{{first, "", []Part{Sites}, ago(time.Hour)}}, Common: []Part{Panel}, Entries: []Entry{work(uuid.Nil, ago(time.Minute), now.Add(time.Hour), Panel)}}
 	html, _, err := p.HTML(now)
-	want := "We are working on it | What goes on now | The panel Work | from 2027-01-04 09:59 UTC until 2027-01-04 11:00 UTC | How things are | Websites Works | The panel Being worked on |"
+	want := "We are working on it: the panel | All else works. | What goes on now | The panel Work | from 2027-01-04 09:59 UTC until 2027-01-04 11:00 UTC | How things are | Websites Works | In the last day, nothing was wrong. | The panel Being worked on | In the last day, nothing was wrong. |"
 	if got := seen(html, "en"); err != nil || !strings.HasPrefix(got, want) || !strings.HasSuffix(got, "The last 90 days | Nothing was wrong. |") {
 		t.Errorf("%s, %v", got, err)
 	}
@@ -189,6 +191,74 @@ func TestFeed(t *testing.T) {
 	}
 }
 
+// TestDays: a day counts if something was wrong on it for five minutes, and nobody knows of a day before
+// the server came. Work that was announced is no fault.
+func TestDays(t *testing.T) {
+	day := 24 * time.Hour
+	midnight := now.Truncate(day)
+	p := two(
+		fault(first, Trouble, midnight.Add(-3*day-time.Hour), midnight.Add(-3*day+4*time.Minute), Sites), // too short on the next day
+		fault(uuid.Nil, Away, midnight.Add(-5*day-time.Hour), midnight.Add(-4*day+time.Hour), Sites),     // on three days, on all servers
+		fault(first, Trouble, midnight.Add(-5*day), midnight.Add(-5*day+time.Hour), Sites),               // the worse one counts
+		work(first, midnight.Add(-2*day), midnight.Add(-2*day+time.Hour), Sites),
+		fault(first, Trouble, ago(time.Hour), time.Time{}, Sites),
+		fault(first, Away, ago(time.Hour), time.Time{}, Email),
+	)
+	says := func(days []State) string {
+		var b strings.Builder
+		for _, s := range days {
+			b.WriteString(map[State]string{unknown: "?", Works: ".", Trouble: "t", Away: "A"}[s])
+		}
+		return b.String()
+	}
+	if got, want := says(p.days(first, Sites, ago(400*day), now)), strings.Repeat(".", 83)+"AAA...t"; got != want {
+		t.Errorf("the days are\n%s, want\n%s", got, want)
+	}
+	if got := says(p.days(second, Sites, ago(4*day), now)); got != strings.Repeat("?", 85)+"A...." {
+		t.Errorf("those of the second server are %s", got)
+	}
+	if got := says(two().days(uuid.Nil, Panel, two().since(), now)); got != strings.Repeat(".", shown) {
+		t.Errorf("those of the panel are %s", got)
+	}
+}
+
+// TestOnOne: one part that is not as it should be is a sentence, in both languages.
+func TestOnOne(t *testing.T) {
+	for _, c := range []struct {
+		part   Part
+		state  State
+		en, de string
+	}{
+		{Sites, Away, "Websites are away", "Websites sind ausgefallen"},
+		{Email, Trouble, "Email has trouble", "E-Mail ist gestört"},
+		{Panel, Away, "The panel is away", "Das Panel ist ausgefallen"},
+		{DNS, Trouble, "Name servers have trouble", "Nameserver sind gestört"},
+		{Databases, WorkedOn, "We are working on it: databases", "Wir arbeiten daran: Datenbanken"},
+	} {
+		if got := onOne(c.part, c.state); got != (both{c.en, c.de}) {
+			t.Errorf("%s: %v", c.part, got)
+		}
+	}
+}
+
+// TestHostsColour: the door is the host's, and the browser still runs nothing but ours.
+func TestHostsColour(t *testing.T) {
+	p := two()
+	p.Colour = "#1D4F6E"
+	html, _, err := p.HTML(now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"--host: #1D4F6E; --on-host: #FFFFFF;", "--host: #3D6E8F; --on-host: #FFFFFF;", `<span class="door" aria-hidden="true">A</span>Ada`} {
+		if !strings.Contains(string(html), want) {
+			t.Errorf("there is no %s", want)
+		}
+	}
+	if p.Policy() == two().Policy() || !strings.Contains(p.Policy(), hashOf(p.css())) || strings.Contains(string(html), "#76232F") {
+		t.Errorf("the policy is %s", p.Policy())
+	}
+}
+
 // TestColours: the page has those of the panel, which are tested for contrast.
 func TestColours(t *testing.T) {
 	raw, err := os.ReadFile("../../web/packages/tokens/tokens.css")
@@ -197,7 +267,7 @@ func TestColours(t *testing.T) {
 	}
 	hex := regexp.MustCompile(`#[0-9A-F]{6}`)
 	theirs, all := hex.FindAllString(string(raw), -1), hex.FindAllString(pageCSS, -1)
-	if len(all) != 26 {
+	if len(all) != 30 {
 		t.Errorf("there are %d", len(all))
 	}
 	for _, c := range all {

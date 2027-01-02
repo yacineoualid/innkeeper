@@ -21,6 +21,7 @@ import (
 
 	brandv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/brand/v1"
 	"github.com/yacineoualid/innkeeper/internal/brands/look"
+	"github.com/yacineoualid/innkeeper/internal/mailer"
 	"github.com/yacineoualid/innkeeper/internal/store"
 )
 
@@ -35,6 +36,19 @@ const (
 
 // ownColor is the colour of our own look, for the letter in an icon.
 const ownColor = "#76232F"
+
+// InEmails is how the emails of a brand look (ADR-0086, decision 5), where name is who writes them.
+// Without a brand, they are our own.
+func (b Brand) InEmails(name string) *mailer.Look {
+	l, err := look.Of(cmp.Or(b.Color, ownColor))
+	if err != nil { // it was checked when it was entered
+		l, _ = look.Of(ownColor)
+	}
+	paint := func(c look.Colours) mailer.Paint {
+		return mailer.Paint{Ground: c.Primary, On: c.OnPrimary, Link: c.PrimaryText}
+	}
+	return &mailer.Look{Name: name, Light: paint(l.Light), Dark: paint(l.Dark)}
+}
 
 // Face is how the pages of a brand look.
 func (b Brand) Face() *brandv1.Face {

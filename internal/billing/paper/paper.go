@@ -518,3 +518,9 @@ func (p Paper) Email(all string) (subject, text string) {
 	b.WriteString("\n" + name + "\n")
 	return strings.ReplaceAll(fmt.Sprintf(w.mailSubject, kind, i.GetNumber(), name), "\u00A0", " "), strings.ReplaceAll(b.String(), "\u00A0", " ")
 }
+
+// PayIt is what the button says that leads to where the paper is paid.
+func (p Paper) PayIt() string {
+	w := wordsIn(p.Details.GetInvoice().GetLanguage())
+	return fmt.Sprintf(w.payIt, w.money(p.Details.GetInvoice().GetOwed()))
+}

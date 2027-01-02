@@ -370,7 +370,7 @@ func (s *Service) sendReceived(ctx context.Context, e jobs.Event) error {
 		return err
 	}
 	subject, text := received(t, h.Name)
-	return s.cfg.Send(ctx, brand, mailer.Email{To: e.Data[dataAddress], From: h.Name, ReplyTo: cmp.Or(address, h.Email), Subject: subject, Text: text, Thread: t.Thread})
+	return s.cfg.Send(ctx, brand, mailer.Email{To: e.Data[dataAddress], From: h.Name, ReplyTo: cmp.Or(address, h.Email), Subject: subject, Text: text, Thread: t.Thread, Language: t.Language})
 }
 
 func (s *Service) handle(ctx context.Context, e jobs.Event) error {

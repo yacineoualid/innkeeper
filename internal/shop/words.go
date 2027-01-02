@@ -52,6 +52,8 @@ type letters struct {
 	// The site is there: at which address, and what a domain still needs.
 	bringSubject, bring, bringDomain                                                                   string
 	readySubject, ready, readyWordPress, domain, domainWait, domainMove, domainProof, domainNot, panel string
+	// What the buttons say.
+	toOrder, toSite, toBring string
 }
 
 // problem is an error for whoever orders, in the language in which they do.
@@ -155,6 +157,7 @@ var in = map[string]words{
 			domainProof:    "The first one shows us that the domain is yours: it led to our server already, before you ordered.",
 			domainNot:      "%s could not be added to it. We look into that.",
 			panel:          "Your panel:\n%s",
+			toOrder:        "See how it goes on", toSite: "Open your site", toBring: "Bring your site here",
 		},
 		manyCodes: "too many vouchers were tried from your address: try again in an hour",
 		vouchers: map[voucher.Why]string{
@@ -214,6 +217,7 @@ var in = map[string]words{
 			domainProof:    "Der erste zeigt uns, dass die Domain Ihnen gehört: Sie führte schon vor Ihrer Bestellung zu unserem Server.",
 			domainNot:      "%s konnte nicht eingetragen werden. Wir kümmern uns darum.",
 			panel:          "Ihr Kundenbereich:\n%s",
+			toOrder:        "Ansehen, wie es weitergeht", toSite: "Website öffnen", toBring: "Website herbringen",
 		},
 		manyCodes: "von Ihrer Adresse wurden zu viele Gutscheine probiert: Versuchen Sie es in einer Stunde noch einmal",
 		vouchers: map[voucher.Why]string{

@@ -1080,7 +1080,7 @@ func (s *Service) receiptOf(ctx context.Context, id uuid.UUID) error {
 	if !ok {
 		return jobs.GiveUp(errNoSeller)
 	}
-	m := mailer.Email{To: w.Email, From: hostName(seller), ReplyTo: seller.Email}
+	m := mailer.Email{To: w.Email, From: hostName(seller), ReplyTo: seller.Email, Language: w.Language}
 	m.Subject, m.Text = declared(w, seller, set).Receipt()
 	err = s.cfg.Send(ctx, w.BrandID, m)
 	done := db.ReceiptOfWithdrawalParams{ID: id}

@@ -422,7 +422,7 @@ func (s *Service) confirm(ctx context.Context, id uuid.UUID) error {
 	if !ok {
 		return jobs.GiveUp(errNoSeller)
 	}
-	m := mailer.Email{To: c.Email, From: hostName(seller), ReplyTo: seller.Email}
+	m := mailer.Email{To: c.Email, From: hostName(seller), ReplyTo: seller.Email, Language: c.Language}
 	m.Subject, m.Text = receipt(c, seller, set).Email()
 	err = s.cfg.Send(ctx, c.BrandID, m)
 	done := db.ConfirmedCancellationParams{ID: id}

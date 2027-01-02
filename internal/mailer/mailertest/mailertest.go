@@ -5,6 +5,7 @@ package mailertest
 
 import (
 	"bufio"
+	"bytes"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -16,6 +17,8 @@ import (
 	"io"
 	"maps"
 	"math/big"
+	"mime"
+	"mime/multipart"
 	"mime/quotedprintable"
 	"net"
 	"net/mail"
@@ -67,7 +70,10 @@ func (r *Relay) How() How {
 type Email struct {
 	From, To string
 	Header   mail.Header
-	Text     string
+	// Text is what it says. With files, it is all of it, as it came.
+	Text string
+	// HTML is its other form, if it has one and no files.
+	HTML string
 }
 
 // New starts a relay for localhost, with a certificate for names, or else for
@@ -221,6 +227,9 @@ func (r *Relay) talk(conn net.Conn, how How, secure bool) {
 			}
 			text, _ := io.ReadAll(body)
 			e.Header, e.Text = m.Header, strings.ReplaceAll(string(text), "\r\n", "\n")
+			if kind, params, _ := mime.ParseMediaType(m.Header.Get("Content-Type")); kind == "multipart/alternative" {
+				e.Text, e.HTML = forms(text, params["boundary"])
+			}
 			r.mu.Lock()
 			r.emails = append(r.emails, e)
 			r.mu.Unlock()
@@ -230,6 +239,24 @@ func (r *Relay) talk(conn net.Conn, how How, secure bool) {
 			return
 		default:
 			say("502 what?")
+		}
+	}
+}
+
+// forms are the plain text of an email, and its HTML.
+func forms(body []byte, boundary string) (text, html string) {
+	parts := multipart.NewReader(bytes.NewReader(body), boundary)
+	for {
+		p, err := parts.NextPart() // it undoes quoted-printable
+		if err != nil {
+			return text, html
+		}
+		b, _ := io.ReadAll(p)
+		s := strings.ReplaceAll(string(b), "\r\n", "\n")
+		if strings.HasPrefix(p.Header.Get("Content-Type"), "text/html") {
+			html = s
+		} else {
+			text = s
 		}
 	}
 }

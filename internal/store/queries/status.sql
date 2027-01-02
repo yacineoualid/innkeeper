@@ -18,7 +18,7 @@ INSERT INTO status_servers (node_id, name) VALUES (@node_id, @name) ON CONFLICT 
 -- name: ListStatusServers :many
 -- The servers in the order in which they joined, with what ran on them at last, and how many customers
 -- have a project there.
-SELECT n.id, n.name AS host_name, n.roles, coalesce(s.name, '')::text AS name, coalesce(l.services, '[]')::jsonb AS services,
+SELECT n.id, n.name AS host_name, n.roles, n.enrolled_at, coalesce(s.name, '')::text AS name, coalesce(l.services, '[]')::jsonb AS services,
     (SELECT count(DISTINCT a.customer_id) FROM hosting_accounts a WHERE a.node_id = n.id AND a.removed_at IS NULL)::int AS customers
 FROM nodes n
 LEFT JOIN status_servers s ON s.node_id = n.id

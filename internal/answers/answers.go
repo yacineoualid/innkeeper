@@ -17,6 +17,7 @@ import (
 
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/answers/v1/answersv1connect"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/hosting/suspend"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
@@ -33,6 +34,8 @@ const (
 
 // Config is what the service needs from others.
 type Config struct {
+	// Brands say in which colour the status page is; without them it is in ours.
+	Brands *brands.Book
 	// PublicURL is the panel's address, for links to pages in answers.
 	PublicURL string
 	// Host is who hosts a customer, and the customer's language. Without a customer it is the host's own.

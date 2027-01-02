@@ -62,6 +62,9 @@ message GetInvitationResponse {
   // Whoever has the link accepted already, on the page of their order. All that is left is to
   // show that the address is theirs, with AccountService.ConfirmAddress.
   bool confirms = 10;
+  // What the role lets the person do, as in
+  // GetCurrentUserResponse.permissions.
+  repeated string permissions = 11;
 }
 
 // InvitedByOrder is an order in the host's shop.

@@ -211,7 +211,8 @@ func (s *Service) Write(ctx context.Context, tx pgx.Tx, to Person, n Notice) err
 	for i, k := range n.Kinds {
 		kinds[i] = string(k)
 	}
-	data := map[string]string{"subject": n.Subject, "text": n.Text + "\n" + s.footer(to, n), "kinds": strings.Join(kinds, ",")}
+	foot := s.footer(to, n)
+	data := map[string]string{"subject": n.Subject, "text": n.Text + "\n" + foot, "foot": foot, "language": cmp.Or(n.Language, "en"), "kinds": strings.Join(kinds, ",")}
 	if to.Customer != nil {
 		data["customer"] = to.Customer.String()
 	}
@@ -369,7 +370,7 @@ func (s *Service) deliver(ctx context.Context, e jobs.Event) error {
 	if err != nil || !ok {
 		return err // it was taken out of the settings
 	}
-	m := mailer.Email{To: to[0].Email, Subject: e.Data["subject"], Text: e.Data["text"], At: e.At}
+	m := mailer.Email{To: to[0].Email, Subject: e.Data["subject"], Text: e.Data["text"], Foot: e.Data["foot"], Language: e.Data["language"], At: e.At}
 	at := brands.Brand{ID: brands.First}
 	if customer != nil {
 		if at, err = s.cfg.Brands.OfCustomer(ctx, q, *customer); err != nil {
@@ -416,7 +417,9 @@ func (s *Service) dress(at brands.Brand, m *mailer.Email) {
 	m.ReplyTo = cmp.Or(m.ReplyTo, at.Email)
 	if s.cfg.PublicURL != "" {
 		first := strings.TrimRight(s.cfg.PublicURL, "/")
-		m.Subject, m.Text = strings.ReplaceAll(m.Subject, first, at.URL), strings.ReplaceAll(m.Text, first, at.URL)
+		for _, t := range []*string{&m.Subject, &m.Text, &m.Foot, &m.Button.URL} {
+			*t = strings.ReplaceAll(*t, first, at.URL)
+		}
 	}
 }
 
@@ -428,6 +431,13 @@ func (s *Service) send(ctx context.Context, q *db.Queries, main mailer.Relay, at
 		return err
 	}
 	r.Roots = s.cfg.Roots
+	if !m.Person {
+		// What somebody has written by hand looks like that.
+		m.Look = at.InEmails(cmp.Or(m.From, "Innkeeper"))
+		if m.Button.URL == "" {
+			m.Button = m.Asks(strings.TrimRight(cmp.Or(at.URL, s.cfg.PublicURL), "/"))
+		}
+	}
 	err = r.Send(ctx, m)
 	now := s.cfg.Now()
 	if err == nil {
@@ -464,14 +474,9 @@ func (s *Service) Emails(ctx context.Context, q *db.Queries) (bool, error) {
 	return ok, err
 }
 
-// SendTo sends an email to an address, now, for a job: its error ends the job
-// if trying again cannot help. If there is no relay any longer, it fails. It comes from the brand
-// that whoever gets it belongs to.
-func (s *Service) SendTo(ctx context.Context, brand uuid.UUID, to, subject, text string) error {
-	return s.Deliver(ctx, brand, mailer.Email{To: to, Subject: subject, Text: text})
-}
-
-// Deliver is SendTo for an email with more to it, which may say itself where answers go.
+// Deliver sends an email to an address, now, for a job: its error ends the job if trying again cannot
+// help. If there is no relay any longer, it fails. It comes from the brand that whoever gets it belongs
+// to, and may say itself where answers go.
 func (s *Service) Deliver(ctx context.Context, brand uuid.UUID, m mailer.Email) error {
 	q := s.store.Queries()
 	r, ok, err := setup.Relay(ctx, q, s.cfg.Keyring)
@@ -503,7 +508,7 @@ func (s *Service) Deliver(ctx context.Context, brand uuid.UUID, m mailer.Email) 
 // SendTest sends a test email to an address, now. Its error is for people.
 func (s *Service) SendTest(ctx context.Context, address string) error {
 	return s.sendTest(ctx, brands.Brand{ID: brands.First}, mailer.Email{
-		To: address, Subject: "Innkeeper: a test email",
+		To: address, Subject: "Innkeeper: a test email", Language: "en",
 		Text: fmt.Sprintf("This email shows that Innkeeper at %s can write to you.\n\nIt writes to owners and system administrators when something is wrong, such as a failed backup, a full disk or a site that is down.\n", s.cfg.PublicURL),
 	})
 }

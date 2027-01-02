@@ -33,6 +33,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/domains"
 	"github.com/yacineoualid/innkeeper/internal/inside"
+	"github.com/yacineoualid/innkeeper/internal/mailer"
 	"github.com/yacineoualid/innkeeper/internal/sales"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
 	"github.com/yacineoualid/innkeeper/internal/secrets"
@@ -89,7 +90,7 @@ type Config struct {
 	// an invitation leads. LetterPause is how long to wait between two letters; 0 for the usual time.
 	Brands        *brands.Book
 	Emails        func(ctx context.Context, q *db.Queries) (bool, error)
-	Send          func(ctx context.Context, brand uuid.UUID, to, subject, text string) error
+	Send          func(ctx context.Context, brand uuid.UUID, m mailer.Email) error
 	InvitationURL func(ctx context.Context, q *db.Queries, brand uuid.UUID, token string) (string, error)
 	LetterPause   time.Duration
 }

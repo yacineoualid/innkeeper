@@ -18,7 +18,7 @@ Who attacks: somebody who wants to speak with the host's voice, somebody who loo
 | Threat | Mitigation | Test |
 |---|---|---|
 | A page or news runs a program in the browser of somebody who is signed in | What the staff write is text with a few marks. Our own code makes the page of it, and never HTML that somebody wrote. A link leads to a web address, an email address or a page of ours, and cannot be a program | `markdown.test.ts`, `HelpPages.test.tsx`, `NewsPage.test.tsx` |
-| The status page runs one | The staff's words are escaped. The page's own rules let the browser run one script and use one style, both by their hash, and ask for nothing but the files beside it. The rules are in the page, too, as a bucket sends none | `TestHTML`, `answers.sh answers-attacks` |
+| The status page runs one | The staff's words are escaped. The page's own rules let the browser run one script and use one style, both by their hash, and ask for nothing but the files beside it. The rules are in the page, too, as a bucket sends none. The host's colour becomes part of the style only as a colour that we worked out from it | `TestHTML`, `TestHostsColour`, `answers.sh answers-attacks` |
 | A picture hides something, or is a program | Pictures are read and drawn anew, so nothing of the file is left. They are served as pictures, with rules that run nothing | `TestPictures` |
 | Somebody reads drafts, or pages for customers | The query leaves them out, also in the search, and for pictures that are on no page that they may read | `TestPages`, `TestSearch`, `TestPictures` |
 | Search engines list what is for customers | They ask as strangers, and get nothing of those pages | `TestPages` |

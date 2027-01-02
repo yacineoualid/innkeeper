@@ -135,6 +135,8 @@ In **Settings → The mail of your projects**, **The projects' mail goes through
 
 **Customers get their emails from you**: the name of the sender is the one under **Seller and taxes**, and answers go to the email address there. They know you, and not Innkeeper. The address of the sender is the relay's, so take one of your own domain. What you and your staff get comes from *Innkeeper*, as it does for everybody if you sell nothing.
 
+**Each email has two forms**: plain text, and one with your name, a door in [your colour](brands.md) and one button for what it asks for, such as *Come in* or *Pay €21.80*. Both say the same. The program of whoever reads it takes the one that it likes better. Nothing in it is loaded from anywhere, so you cannot see who has read an email, and neither can anybody else. What somebody of your staff writes by hand, such as an answer to a [ticket](support.md), goes out as plain text alone. You cannot change the words of these emails.
+
 **The connection is always encrypted.** On port 465, TLS begins at once. So it does on other ports that end in 465, such as 2465. On every other port the relay must offer STARTTLS. The certificate must be valid for the relay's name and from an authority that this server trusts. For a relay of your own with an authority of your own, add that authority to the server's trust store and restart `innkeeper-core`.
 
 The password goes only to the relay that it was entered for: with another host, port or user name, Settings asks for it again.

@@ -418,7 +418,7 @@ func TestInvitationNewAccount(t *testing.T) {
 		t.Fatalf("GetInvitation: %v", err)
 	}
 	if info.GetEmail() != "Bob@Example.com" || info.GetRoleName() != "Support" || info.GetInviterName() != "Ada Lovelace" ||
-		info.GetOrganizationName() != "Host" || info.GetAccountExists() {
+		info.GetOrganizationName() != "Host" || info.GetAccountExists() || !slices.Contains(info.GetPermissions(), "support.answer") {
 		t.Errorf("GetInvitation = %v", info)
 	}
 	_, err = anon.invite.BeginAcceptInvitation(bg, &identityv1.BeginAcceptInvitationRequest{Token: token, Name: " "})
@@ -779,6 +779,11 @@ func TestCustomersInvitations(t *testing.T) {
 	}
 	kind(invite(host, nil, "x@example.com", "support"), identityv1.InvitationKind_INVITATION_KIND_STAFF, "Host//Support")
 	kind(invite(host, &own, "x@example.com", "read_only"), identityv1.InvitationKind_INVITATION_KIND_PROJECT, "/mine/Read-only")
+	// It says what somebody gets, before they accept: a guest gets into no bills.
+	inv, err := h.browser().invite.GetInvitation(bg, &identityv1.GetInvitationRequest{Token: invite(customer, &shop, "y@example.com", "member")})
+	if got := inv.GetPermissions(); err != nil || !slices.Equal(got, []string{"hosting.read", "hosting.manage", "backups.take"}) {
+		t.Errorf("a guest gets %v, %v", got, err)
+	}
 	kind(invite(customer, &shop, "x@example.com", "member"), identityv1.InvitationKind_INVITATION_KIND_PROJECT, "Annas Bakery/shop/Member")
 
 	// A new account: no role on the staff, one in the customer.
@@ -790,7 +795,7 @@ func TestCustomersInvitations(t *testing.T) {
 		me.GetCustomers()[0].GetName() != "Annas Bakery" || me.GetCustomers()[0].GetRole() != "owner" || !slices.Contains(me.GetCustomers()[0].GetPermissions(), "people.manage") {
 		t.Errorf("Anna is %v", me)
 	}
-	_, err := anna.team.ListMembers(bg, &teamv1.ListMembersRequest{})
+	_, err = anna.team.ListMembers(bg, &teamv1.ListMembersRequest{})
 	wantCode(t, "a customer's owner lists the staff", err, connect.CodePermissionDenied)
 
 	// The same person as a guest of the host's own project.

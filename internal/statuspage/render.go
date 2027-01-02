@@ -14,8 +14,12 @@ import (
 	"html/template"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
+
+	"github.com/yacineoualid/innkeeper/internal/brands/look"
 )
 
 var (
@@ -41,8 +45,21 @@ func hashOf(text string) string {
 
 // Policy is what the browser may do on the page: run its own script, and ask for the files beside it. It
 // stands in the page, too, as not every place sends rules.
-func Policy() string {
-	return "default-src 'none'; script-src " + hashOf(pageJS) + "; style-src " + hashOf(pageCSS) + "; connect-src 'self'; base-uri 'none'; form-action 'none'"
+func (p Page) Policy() string {
+	return "default-src 'none'; script-src " + hashOf(pageJS) + "; style-src " + hashOf(p.css()) + "; connect-src 'self'; base-uri 'none'; form-action 'none'"
+}
+
+// The colours of our own look in page.css, by day and by night.
+const ownLight, ownDark = "--host: #76232F; --on-host: #FFFFFF;", "--host: #BE4051; --on-host: #FFFFFF;"
+
+// css has the door at the top in the host's colour.
+func (p Page) css() string {
+	l, err := look.Of(p.Colour)
+	if p.Colour == "" || err != nil {
+		return pageCSS
+	}
+	as := func(c look.Colours) string { return "--host: " + c.Primary + "; --on-host: " + c.OnPrimary + ";" }
+	return strings.NewReplacer(ownLight, as(l.Light), ownDark, as(l.Dark)).Replace(pageCSS)
 }
 
 var page = template.Must(template.New("page").Funcs(template.FuncMap{
@@ -58,6 +75,9 @@ type row struct {
 	Name  both
 	State both
 	Class string
+	// Days are the classes of the last days, and Says what they show.
+	Days []string
+	Says both
 }
 
 type group struct {
@@ -86,7 +106,24 @@ type said struct {
 	EN, DE string
 }
 
-var classes = map[State]string{Works: "works", WorkedOn: "work", Trouble: "trouble", Away: "away"}
+var classes = map[State]string{Works: "works", WorkedOn: "work", Trouble: "trouble", Away: "away", unknown: "unknown"}
+
+func (p Page) rowOf(server uuid.UUID, part Part, since, now time.Time) row {
+	at := p.StateOf(server, part, now)
+	r := row{Name: partNames[part], State: stateNames[at], Class: classes[at]}
+	known, bad := 0, 0
+	for _, s := range p.days(server, part, since, now) {
+		r.Days = append(r.Days, classes[s])
+		if s != unknown {
+			known++
+		}
+		if s > Works {
+			bad++
+		}
+	}
+	r.Says = lately(known, bad)
+	return r
+}
 
 func (p Page) items(from []Entry, now time.Time) []item {
 	out := make([]item, 0, len(from))
@@ -113,26 +150,30 @@ func (p Page) items(from []Entry, now time.Time) []item {
 // HTML is the page as it is now, and what this one is called, so that one that is open notices another. It
 // is the same as long as nothing changes.
 func (p Page) HTML(now time.Time) (html []byte, version string, err error) {
-	state := p.overall(now)
+	state, parts := p.overall(now)
+	first, _ := utf8.DecodeRuneInString(p.Host)
 	data := struct {
 		Page
 		Policy, Version   string
 		CSS               template.CSS
 		JS                template.JS
-		Overall           both
+		Letter            string
+		Overall, Besides  both
 		Class             string
 		Groups            []group
 		Now, Coming, Past []item
 	}{
-		Page: p, Policy: Policy(), CSS: template.CSS(pageCSS), JS: template.JS(pageJS), //nolint:gosec // they are ours
+		Page: p, Letter: string(unicode.ToUpper(first)), Policy: p.Policy(), CSS: template.CSS(p.css()), JS: template.JS(pageJS), //nolint:gosec // they are ours
 		Overall: overall[state], Class: classes[state],
 		Now: p.items(p.now(now), now), Coming: p.items(p.coming(now), now), Past: p.items(p.past(now), now),
+	}
+	if len(parts) == 1 {
+		data.Overall, data.Besides = onOne(parts[0], state), texts["else"]
 	}
 	for _, s := range p.Servers {
 		g := group{Name: s.Name}
 		for _, part := range s.Parts {
-			at := p.StateOf(s.ID, part, now)
-			g.Rows = append(g.Rows, row{partNames[part], stateNames[at], classes[at]})
+			g.Rows = append(g.Rows, p.rowOf(s.ID, part, s.Since, now))
 		}
 		if len(g.Rows) > 0 {
 			data.Groups = append(data.Groups, g)
@@ -140,8 +181,7 @@ func (p Page) HTML(now time.Time) (html []byte, version string, err error) {
 	}
 	common := group{All: len(p.Servers) > 1}
 	for _, part := range p.Common {
-		at := p.StateOf(uuid.Nil, part, now)
-		common.Rows = append(common.Rows, row{partNames[part], stateNames[at], classes[at]})
+		common.Rows = append(common.Rows, p.rowOf(uuid.Nil, part, p.since(), now))
 	}
 	switch {
 	case len(common.Rows) == 0:

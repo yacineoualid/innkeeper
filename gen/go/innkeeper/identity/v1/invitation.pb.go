@@ -149,7 +149,10 @@ type GetInvitationResponse struct {
 	Order *InvitedByOrder `protobuf:"bytes,9,opt,name=order,proto3" json:"order,omitempty"`
 	// Whoever has the link accepted already, on the page of their order. All that is left is to
 	// show that the address is theirs, with AccountService.ConfirmAddress.
-	Confirms      bool `protobuf:"varint,10,opt,name=confirms,proto3" json:"confirms,omitempty"`
+	Confirms bool `protobuf:"varint,10,opt,name=confirms,proto3" json:"confirms,omitempty"`
+	// What the role lets the person do, as in
+	// GetCurrentUserResponse.permissions.
+	Permissions   []string `protobuf:"bytes,11,rep,name=permissions,proto3" json:"permissions,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -252,6 +255,13 @@ func (x *GetInvitationResponse) GetConfirms() bool {
 		return x.Confirms
 	}
 	return false
+}
+
+func (x *GetInvitationResponse) GetPermissions() []string {
+	if x != nil {
+		return x.Permissions
+	}
+	return nil
 }
 
 // InvitedByOrder is an order in the host's shop.
@@ -626,7 +636,7 @@ const file_innkeeper_identity_v1_invitation_proto_rawDesc = "" +
 	"\n" +
 	"&innkeeper/identity/v1/invitation.proto\x12\x15innkeeper.identity.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a$innkeeper/identity/v1/identity.proto\x1a\"innkeeper/options/v1/options.proto\",\n" +
 	"\x14GetInvitationRequest\x12\x14\n" +
-	"\x05token\x18\x01 \x01(\tR\x05token\"\xb3\x03\n" +
+	"\x05token\x18\x01 \x01(\tR\x05token\"\xd5\x03\n" +
 	"\x15GetInvitationResponse\x12+\n" +
 	"\x11organization_name\x18\x01 \x01(\tR\x10organizationName\x12\x14\n" +
 	"\x05email\x18\x02 \x01(\tR\x05email\x12\x1b\n" +
@@ -639,7 +649,8 @@ const file_innkeeper_identity_v1_invitation_proto_rawDesc = "" +
 	"\fproject_name\x18\b \x01(\tR\vprojectName\x12;\n" +
 	"\x05order\x18\t \x01(\v2%.innkeeper.identity.v1.InvitedByOrderR\x05order\x12\x1a\n" +
 	"\bconfirms\x18\n" +
-	" \x01(\bR\bconfirms\"l\n" +
+	" \x01(\bR\bconfirms\x12 \n" +
+	"\vpermissions\x18\v \x03(\tR\vpermissions\"l\n" +
 	"\x0eInvitedByOrder\x12\x16\n" +
 	"\x06number\x18\x01 \x01(\tR\x06number\x12\x1a\n" +
 	"\blanguage\x18\x02 \x01(\tR\blanguage\x12\x12\n" +

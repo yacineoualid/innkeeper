@@ -401,5 +401,5 @@ func (s *Service) answer(ctx context.Context, e jobs.Event) error {
 	if e.Type == eventDecided {
 		subject, text = decided(r, h)
 	}
-	return s.cfg.Send(ctx, r.BrandID, mailer.Email{To: r.Email, From: h.name, ReplyTo: h.shown().GetCustomersEmail(), Subject: subject, Text: text})
+	return s.cfg.Send(ctx, r.BrandID, mailer.Email{To: r.Email, From: h.name, ReplyTo: h.shown().GetCustomersEmail(), Subject: subject, Text: text, Language: r.Language})
 }

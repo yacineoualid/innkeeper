@@ -123,7 +123,7 @@ func (h invitationHandler) GetInvitation(ctx context.Context, req *identityv1.Ge
 	}
 	for _, r := range roles {
 		if r.ID == inv.Role {
-			res.RoleName = r.Name
+			res.RoleName, res.Permissions = r.Name, r.Permissions
 		}
 	}
 	if inv.InviterName != nil {

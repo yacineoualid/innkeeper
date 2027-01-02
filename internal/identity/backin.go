@@ -19,6 +19,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
+	"github.com/yacineoualid/innkeeper/internal/mailer"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -55,7 +56,7 @@ type Mail struct {
 	}
 	// Emails reports whether there is a relay for emails, and Send sends one.
 	Emails func(ctx context.Context, q *db.Queries) (bool, error)
-	Send   func(ctx context.Context, brand uuid.UUID, to, subject, text string) error
+	Send   func(ctx context.Context, brand uuid.UUID, m mailer.Email) error
 }
 
 // BackIn lets people back in who have lost their passkeys, with a link sent to
@@ -203,7 +204,7 @@ func (b *BackIn) deliver(ctx context.Context, e jobs.Event) error {
 		if err != nil {
 			return err
 		}
-		return b.mail.Send(ctx, at.ID, u.Email, "Your account was opened with a recovery link", b.recovered(e, at.URL))
+		return b.mail.Send(ctx, at.ID, mailer.Email{To: u.Email, Subject: "Your account was opened with a recovery link", Text: b.recovered(e, at.URL), Language: "en"})
 	}
 	r, err := q.GetRecoveryRequest(ctx, id)
 	if store.IsNotFound(err) || err == nil && b.now().Sub(r.CreatedAt) >= recoveryLate {
@@ -212,19 +213,21 @@ func (b *BackIn) deliver(ctx context.Context, e jobs.Event) error {
 	if err != nil {
 		return err
 	}
-	text, err := b.wayBack(ctx, q, r)
+	text, link, err := b.wayBack(ctx, q, r)
 	if err != nil {
 		return err
 	}
-	return b.mail.Send(ctx, r.BrandID, r.Email, "A way back into your account", text)
+	return b.mail.Send(ctx, r.BrandID, mailer.Email{
+		To: r.Email, Subject: "A way back into your account", Text: text, Language: "en", Button: mailer.Button{Label: "Make a new passkey", URL: link},
+	})
 }
 
-// wayBack writes what somebody gets who has lost their passkeys: a link, or
+// wayBack writes what somebody gets who has lost their passkeys: a link, which is returned, too, or
 // whom to ask.
-func (b *BackIn) wayBack(ctx context.Context, q *db.Queries, r db.GetRecoveryRequestRow) (string, error) {
+func (b *BackIn) wayBack(ctx context.Context, q *db.Queries, r db.GetRecoveryRequestRow) (text, link string, err error) {
 	at, err := b.brands.Get(ctx, q, r.BrandID)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	url := at.URL
 	who, ignore := "Somebody asked for a way back into your account at "+url+", because the passkeys are lost.",
@@ -233,35 +236,36 @@ func (b *BackIn) wayBack(ctx context.Context, q *db.Queries, r db.GetRecoveryReq
 		who = PlainName(r.AskedByName) + " sends you a way back into your account at " + url + ", because your passkeys are lost."
 	}
 	if r.EmailConfirmedAt == nil {
-		return who + "\n\nNobody has shown yet that this address belongs to the account, so it does not open it. Write to your host, who can let you back in.\n\n" + ignore, nil
+		return who + "\n\nNobody has shown yet that this address belongs to the account, so it does not open it. Write to your host, who can let you back in.\n\n" + ignore, "", nil
 	}
 	staff, err := q.IsStaff(ctx, r.UserID)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	if staff {
 		return who + "\n\nYou work for the host, and a mailbox must not open a whole server. Only whoever is root on the server can let you back in, with:\n\n" +
-			"    sudo -u innkeeper innkeeper-core recovery-url --email " + r.Email + "\n\n" + ignore, nil
+			"    sudo -u innkeeper innkeeper-core recovery-url --email " + r.Email + "\n\n" + ignore, "", nil
 	}
 	if r.AskedByName == nil {
 		closed, err := q.CustomersWithoutEmailRecovery(ctx, r.UserID)
 		if err != nil {
-			return "", err
+			return "", "", err
 		}
 		if len(closed) > 0 {
 			return fmt.Sprintf("%s\n\n%s has decided that nobody gets back in by email alone. Ask one of its owners to have a link sent to you, on the page People. If you are its owner, ask your host.\n\n%s",
-				who, closed[0].Name, ignore), nil
+				who, closed[0].Name, ignore), "", nil
 		}
 	}
 	token, hash := NewToken()
 	now := b.now()
 	ends := now.Add(EmailedRecoveryTTL)
 	if err := q.InsertRecoveryToken(ctx, db.InsertRecoveryTokenParams{TokenHash: hash, UserID: r.UserID, Now: now, ExpiresAt: ends, Emailed: true}); err != nil {
-		return "", err
+		return "", "", err
 	}
+	link = url + recoverPath + token
 	return fmt.Sprintf("%s\n\nOpen this link to make a new passkey. It works once, until %s:\n\n%s\n\n"+
 		"Whoever has the link gets into your account: do not pass it on. It signs you out everywhere else.\n\n%s",
-		who, ends.UTC().Format("15:04 UTC"), url+recoverPath+token, ignore), nil
+		who, ends.UTC().Format("15:04 UTC"), link, ignore), link, nil
 }
 
 // recovered writes what somebody gets whose account was opened.

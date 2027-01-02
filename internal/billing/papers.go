@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"slices"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect/v2"
@@ -243,6 +244,10 @@ func (s *Service) deliver(ctx context.Context, e jobs.Event) error {
 	m.Subject, m.Text = paper.Paper{Details: d}.Email(all)
 	if row.Letter != "" {
 		m.Subject, m.Text = paper.Paper{Details: d}.Late(late)
+	}
+	m.Language = d.GetInvoice().GetLanguage()
+	if url := d.GetPayUrl(); url != "" && strings.Contains(m.Text, url) {
+		m.Button = mailer.Button{Label: paper.Paper{Details: d}.PayIt(), URL: url}
 	}
 	err = s.cfg.Send(ctx, brand, m)
 	set := db.SetInvoiceEmailParams{ID: id}

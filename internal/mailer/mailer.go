@@ -59,7 +59,8 @@ type Relay struct {
 	Control func(ctx context.Context, network, address string, c syscall.RawConn) error
 }
 
-// Email is an email to one address: plain text, and files with it if there are some.
+// Email is an email to one address: plain text, and files with it if there are some. With a look, it
+// has a second form, which says the same.
 type Email struct {
 	To, Subject, Text string
 	At                time.Time
@@ -74,6 +75,14 @@ type Email struct {
 	// Person says that somebody has written it by hand.
 	Person bool
 	Files  []File
+	// Language is that of the text, such as "de"; empty if it is not known.
+	Language string
+	// Button is what the email asks for, if it asks for one thing.
+	Button Button
+	// Foot is what the text ends with and nobody has to read, such as why somebody gets it.
+	Foot string
+	// Look is how it looks besides the plain text; nil for plain text alone.
+	Look *Look
 }
 
 // File is one that comes with an email.
@@ -349,16 +358,25 @@ func (r Relay) write(m Email) ([]byte, error) {
 			b.WriteString(h[0] + ": " + h[1] + "\r\n")
 		}
 	}
+	kind, words, err := m.words()
+	if err != nil {
+		return nil, err
+	}
 	if len(m.Files) == 0 {
-		b.WriteString("Content-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n")
-		err := writeText(&b, m.Text)
-		return b.Bytes(), err
+		for _, name := range []string{"Content-Type", "Content-Transfer-Encoding"} {
+			if v := kind.Get(name); v != "" {
+				b.WriteString(name + ": " + v + "\r\n")
+			}
+		}
+		b.WriteString("\r\n")
+		b.Write(words)
+		return b.Bytes(), nil
 	}
 	parts := multipart.NewWriter(&b)
 	b.WriteString("Content-Type: multipart/mixed; boundary=" + parts.Boundary() + "\r\n\r\n")
-	w, err := parts.CreatePart(textproto.MIMEHeader{"Content-Type": {"text/plain; charset=utf-8"}, "Content-Transfer-Encoding": {"quoted-printable"}})
+	w, err := parts.CreatePart(kind)
 	if err == nil {
-		err = writeText(w, m.Text)
+		_, err = w.Write(words)
 	}
 	for _, f := range m.Files {
 		if err != nil {
@@ -375,6 +393,30 @@ func (r Relay) write(m Email) ([]byte, error) {
 	}
 	err = errors.Join(err, parts.Close())
 	return b.Bytes(), err
+}
+
+// words are what an email says: as plain text, or in both forms, the better one last (RFC 2046).
+func (m Email) words() (textproto.MIMEHeader, []byte, error) {
+	as := func(kind string) textproto.MIMEHeader {
+		return textproto.MIMEHeader{"Content-Type": {kind + "; charset=utf-8"}, "Content-Transfer-Encoding": {"quoted-printable"}}
+	}
+	var b bytes.Buffer
+	if m.Look == nil {
+		err := writeText(&b, m.Text)
+		return as("text/plain"), b.Bytes(), err
+	}
+	parts := multipart.NewWriter(&b)
+	for _, p := range [][2]string{{"text/plain", m.Text}, {"text/html", m.Look.page(m)}} {
+		w, err := parts.CreatePart(as(p[0]))
+		if err == nil {
+			err = writeText(w, p[1])
+		}
+		if err != nil {
+			return nil, nil, err
+		}
+	}
+	err := parts.Close()
+	return textproto.MIMEHeader{"Content-Type": {"multipart/alternative; boundary=" + parts.Boundary()}}, b.Bytes(), err
 }
 
 func writeText(w io.Writer, text string) error {

@@ -21,6 +21,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/identity"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
+	"github.com/yacineoualid/innkeeper/internal/mailer"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -49,8 +50,8 @@ func newPost(t *testing.T, st *store.Store, book *brands.Book, clk *clock) *post
 			defer p.mu.Unlock()
 			return p.relay, nil
 		},
-		Send: func(_ context.Context, _ uuid.UUID, to, subject, text string) error {
-			p.mails = append(p.mails, mail{to, subject, text})
+		Send: func(_ context.Context, _ uuid.UUID, m mailer.Email) error {
+			p.mails = append(p.mails, mail{m.To, m.Subject, m.Text})
 			return nil
 		},
 	}, clk.Now, slog.New(slog.DiscardHandler))
