@@ -90,7 +90,7 @@ Each significant technical choice is recorded here as a short ADR, so the reason
 | [0084](0084-the-hosts-money.md) | The host's money: what is owed, where a late bill stands, and what was set up once out of the way | Accepted |
 | [0085](0085-the-hosts-servers.md) | The host's servers: one line each, advice that also says what is in order, settings that can be found, and six questions to begin with | Accepted |
 | [0086](0086-before-the-panel.md) | Before the panel: the host's own look on everything that strangers see, one door to come in by, and emails with one button | Accepted |
-| [0087](0087-a-copy-of-a-wordpress-site.md) | A copy of a WordPress site: it sends no mail, runs no jobs and charges nobody, and only what was changed in it goes to the live site | Proposed |
+| [0087](0087-a-copy-of-a-wordpress-site.md) | A copy of a WordPress site: it sends no mail, runs no jobs and charges nobody, and only what was changed in it goes to the live site | Accepted |
 
 ## Process
 
