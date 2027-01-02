@@ -19,3 +19,15 @@ for (const name of ["hasPointerCapture", "releasePointerCapture", "scrollIntoVie
 }
 
 afterEach(cleanup);
+
+/**
+ * It is always the same morning in the tests, and the time goes on from there. So none breaks because a year ends, or
+ * because something in its made-up data has become too old. A test that needs another day says so itself.
+ */
+const RealDate = Date;
+const later = RealDate.UTC(2026, 11, 30, 8, 11) - RealDate.now();
+const now = () => RealDate.now() + later;
+globalThis.Date = new Proxy(RealDate, {
+  construct: (real, given) => Reflect.construct(real, given.length === 0 ? [now()] : given),
+  get: (real, name) => (name === "now" ? now : Reflect.get(real, name)),
+});
