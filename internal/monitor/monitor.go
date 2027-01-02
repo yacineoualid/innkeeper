@@ -470,7 +470,7 @@ func (s *Service) ListServerLoads(ctx context.Context, _ *monitorv1.ListServerLo
 	}
 	out := &monitorv1.ListServerLoadsResponse{}
 	for _, n := range nodes {
-		l := &monitorv1.ServerLoad{NodeId: n.ID.String(), Projects: uint32(max(n.Projects, 0))} //nolint:gosec // not negative
+		l := &monitorv1.ServerLoad{NodeId: n.ID.String(), Projects: uint32(max(n.Projects, 0)), Sites: uint32(max(n.Sites, 0))} //nolint:gosec // not negative
 		if r, ok := by[n.ID]; ok {
 			l.Cpu = r.Lately
 			if l.State, err = latest(r.ServerSample); err != nil {

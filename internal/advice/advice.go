@@ -103,11 +103,11 @@ func (s *Service) fail(ctx context.Context, what string, err error) error {
 
 // ListAdvice returns what is not right anywhere, for the staff.
 func (s *Service) ListAdvice(ctx context.Context, _ *advicev1.ListAdviceRequest) (*advicev1.ListAdviceResponse, error) {
-	list, err := s.List(ctx, nil)
+	list, inOrder, err := s.list(ctx, nil)
 	if err != nil {
 		return nil, s.fail(ctx, "work the advice out", err)
 	}
-	return &advicev1.ListAdviceResponse{Advice: list}, nil
+	return &advicev1.ListAdviceResponse{Advice: list, InOrder: inOrder}, nil
 }
 
 // ListProjectAdvice returns what is not right in a project.
@@ -126,12 +126,19 @@ func (s *Service) ListProjectAdvice(ctx context.Context, req *advicev1.ListProje
 // List works the advice out: all of it, or that of one project. The most pressing comes
 // first, and what somebody put away last.
 func (s *Service) List(ctx context.Context, project *uuid.UUID) ([]*advicev1.Advice, error) {
-	list, err := s.workOut(ctx, project)
+	list, _, err := s.list(ctx, project)
+	return list, err
+}
+
+// list returns what is in order, too.
+func (s *Service) list(ctx context.Context, project *uuid.UUID) ([]*advicev1.Advice, []string, error) {
+	seen, err := s.workOut(ctx, project)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
+	list := seen.advice
 	if err := s.markPutAway(ctx, list); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	slices.SortStableFunc(list, func(a, b *advicev1.Advice) int {
 		return cmp.Or(
@@ -139,7 +146,7 @@ func (s *Service) List(ctx context.Context, project *uuid.UUID) ([]*advicev1.Adv
 			cmp.Compare(a.GetProjectName(), b.GetProjectName()), cmp.Compare(a.GetServerName(), b.GetServerName()), cmp.Compare(a.GetTitle(), b.GetTitle()),
 		)
 	})
-	return list, nil
+	return list, seen.inOrder, nil
 }
 
 // Pressing returns what is about Innkeeper itself and its servers and should not wait: what somebody can use
@@ -148,12 +155,12 @@ func (s *Service) List(ctx context.Context, project *uuid.UUID) ([]*advicev1.Adv
 func (s *Service) Pressing(ctx context.Context) ([]*advicev1.Advice, error) {
 	q := s.store.Queries()
 	var out []*advicev1.Advice
-	for _, look := range []func(context.Context, *db.Queries) ([]*advicev1.Advice, error){s.innkeeper, s.servers} {
-		list, err := look(ctx, q)
+	for _, look := range []func(context.Context, *db.Queries) (seen, error){s.innkeeper, s.servers} {
+		more, err := look(ctx, q)
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, list...)
+		out = append(out, more.advice...)
 	}
 	out = slices.DeleteFunc(out, func(a *advicev1.Advice) bool {
 		return a.GetGrade() != now && !strings.HasPrefix(a.GetId(), RestartPrefix)
@@ -252,10 +259,11 @@ func (s *Service) putAway(ctx context.Context, project *uuid.UUID, id, reason st
 	if utf8.RuneCountInString(reason) > maxReason || len(reason) > 2*maxReason {
 		return connect.NewError(connect.CodeInvalidArgument, "the reason is too long")
 	}
-	list, err := s.workOut(ctx, project)
+	seen, err := s.workOut(ctx, project)
 	if err != nil {
 		return s.fail(ctx, "work the advice out", err)
 	}
+	list := seen.advice
 	// The staff's button is for what is no project's: that has its own.
 	i := slices.IndexFunc(list, func(a *advicev1.Advice) bool {
 		return a.GetId() == id && (project == nil) == (a.GetProjectId() == "")

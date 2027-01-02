@@ -184,7 +184,9 @@ type OldServer struct {
 	Counts []*OldServerCount `protobuf:"bytes,22,rep,name=counts,proto3" json:"counts,omitempty"`
 	// Three accounts in a row could not be switched over: the others wait for a person
 	// (SwitchService).
-	SwitchesHeld  bool `protobuf:"varint,23,opt,name=switches_held,json=switchesHeld,proto3" json:"switches_held,omitempty"`
+	SwitchesHeld bool `protobuf:"varint,23,opt,name=switches_held,json=switchesHeld,proto3" json:"switches_held,omitempty"`
+	// How many of its accounts stand where. Those without a move are in none.
+	Stands        []*OldServerStand `protobuf:"bytes,24,rep,name=stands,proto3" json:"stands,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -380,6 +382,65 @@ func (x *OldServer) GetSwitchesHeld() bool {
 	return false
 }
 
+func (x *OldServer) GetStands() []*OldServerStand {
+	if x != nil {
+		return x.Stands
+	}
+	return nil
+}
+
+type OldServerStand struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Stand         MoveStand              `protobuf:"varint,1,opt,name=stand,proto3,enum=innkeeper.moves.v1.MoveStand" json:"stand,omitempty"`
+	Accounts      uint32                 `protobuf:"varint,2,opt,name=accounts,proto3" json:"accounts,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OldServerStand) Reset() {
+	*x = OldServerStand{}
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OldServerStand) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OldServerStand) ProtoMessage() {}
+
+func (x *OldServerStand) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OldServerStand.ProtoReflect.Descriptor instead.
+func (*OldServerStand) Descriptor() ([]byte, []int) {
+	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *OldServerStand) GetStand() MoveStand {
+	if x != nil {
+		return x.Stand
+	}
+	return MoveStand_MOVE_STAND_UNSPECIFIED
+}
+
+func (x *OldServerStand) GetAccounts() uint32 {
+	if x != nil {
+		return x.Accounts
+	}
+	return 0
+}
+
 // OldServerNeed is who still needs an old server.
 type OldServerNeed struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -403,7 +464,7 @@ type OldServerNeed struct {
 
 func (x *OldServerNeed) Reset() {
 	*x = OldServerNeed{}
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[1]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -415,7 +476,7 @@ func (x *OldServerNeed) String() string {
 func (*OldServerNeed) ProtoMessage() {}
 
 func (x *OldServerNeed) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[1]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -428,7 +489,7 @@ func (x *OldServerNeed) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OldServerNeed.ProtoReflect.Descriptor instead.
 func (*OldServerNeed) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{1}
+	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *OldServerNeed) GetAccounts() uint32 {
@@ -497,7 +558,7 @@ type OldServerCount struct {
 
 func (x *OldServerCount) Reset() {
 	*x = OldServerCount{}
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[2]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -509,7 +570,7 @@ func (x *OldServerCount) String() string {
 func (*OldServerCount) ProtoMessage() {}
 
 func (x *OldServerCount) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[2]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -522,7 +583,7 @@ func (x *OldServerCount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OldServerCount.ProtoReflect.Descriptor instead.
 func (*OldServerCount) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{2}
+	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *OldServerCount) GetState() MoveState {
@@ -547,7 +608,7 @@ type ListOldServersRequest struct {
 
 func (x *ListOldServersRequest) Reset() {
 	*x = ListOldServersRequest{}
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[3]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -559,7 +620,7 @@ func (x *ListOldServersRequest) String() string {
 func (*ListOldServersRequest) ProtoMessage() {}
 
 func (x *ListOldServersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[3]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -572,7 +633,7 @@ func (x *ListOldServersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListOldServersRequest.ProtoReflect.Descriptor instead.
 func (*ListOldServersRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{3}
+	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{4}
 }
 
 type ListOldServersResponse struct {
@@ -584,7 +645,7 @@ type ListOldServersResponse struct {
 
 func (x *ListOldServersResponse) Reset() {
 	*x = ListOldServersResponse{}
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[4]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -596,7 +657,7 @@ func (x *ListOldServersResponse) String() string {
 func (*ListOldServersResponse) ProtoMessage() {}
 
 func (x *ListOldServersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[4]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -609,7 +670,7 @@ func (x *ListOldServersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListOldServersResponse.ProtoReflect.Descriptor instead.
 func (*ListOldServersResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{4}
+	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ListOldServersResponse) GetServers() []*OldServer {
@@ -632,7 +693,7 @@ type ConnectOldServerRequest struct {
 
 func (x *ConnectOldServerRequest) Reset() {
 	*x = ConnectOldServerRequest{}
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[5]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -644,7 +705,7 @@ func (x *ConnectOldServerRequest) String() string {
 func (*ConnectOldServerRequest) ProtoMessage() {}
 
 func (x *ConnectOldServerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[5]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -657,7 +718,7 @@ func (x *ConnectOldServerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConnectOldServerRequest.ProtoReflect.Descriptor instead.
 func (*ConnectOldServerRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{5}
+	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ConnectOldServerRequest) GetNodeId() string {
@@ -690,7 +751,7 @@ type ConnectOldServerResponse struct {
 
 func (x *ConnectOldServerResponse) Reset() {
 	*x = ConnectOldServerResponse{}
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[6]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -702,7 +763,7 @@ func (x *ConnectOldServerResponse) String() string {
 func (*ConnectOldServerResponse) ProtoMessage() {}
 
 func (x *ConnectOldServerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[6]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -715,7 +776,7 @@ func (x *ConnectOldServerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConnectOldServerResponse.ProtoReflect.Descriptor instead.
 func (*ConnectOldServerResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{6}
+	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ConnectOldServerResponse) GetServer() *OldServer {
@@ -734,7 +795,7 @@ type MeetOldServerRequest struct {
 
 func (x *MeetOldServerRequest) Reset() {
 	*x = MeetOldServerRequest{}
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[7]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -746,7 +807,7 @@ func (x *MeetOldServerRequest) String() string {
 func (*MeetOldServerRequest) ProtoMessage() {}
 
 func (x *MeetOldServerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[7]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -759,7 +820,7 @@ func (x *MeetOldServerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MeetOldServerRequest.ProtoReflect.Descriptor instead.
 func (*MeetOldServerRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{7}
+	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *MeetOldServerRequest) GetId() string {
@@ -778,7 +839,7 @@ type MeetOldServerResponse struct {
 
 func (x *MeetOldServerResponse) Reset() {
 	*x = MeetOldServerResponse{}
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[8]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -790,7 +851,7 @@ func (x *MeetOldServerResponse) String() string {
 func (*MeetOldServerResponse) ProtoMessage() {}
 
 func (x *MeetOldServerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[8]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -803,7 +864,7 @@ func (x *MeetOldServerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MeetOldServerResponse.ProtoReflect.Descriptor instead.
 func (*MeetOldServerResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{8}
+	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *MeetOldServerResponse) GetServer() *OldServer {
@@ -824,7 +885,7 @@ type ConfirmOldServerRequest struct {
 
 func (x *ConfirmOldServerRequest) Reset() {
 	*x = ConfirmOldServerRequest{}
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[9]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -836,7 +897,7 @@ func (x *ConfirmOldServerRequest) String() string {
 func (*ConfirmOldServerRequest) ProtoMessage() {}
 
 func (x *ConfirmOldServerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[9]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -849,7 +910,7 @@ func (x *ConfirmOldServerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfirmOldServerRequest.ProtoReflect.Descriptor instead.
 func (*ConfirmOldServerRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{9}
+	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ConfirmOldServerRequest) GetId() string {
@@ -875,7 +936,7 @@ type ConfirmOldServerResponse struct {
 
 func (x *ConfirmOldServerResponse) Reset() {
 	*x = ConfirmOldServerResponse{}
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[10]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -887,7 +948,7 @@ func (x *ConfirmOldServerResponse) String() string {
 func (*ConfirmOldServerResponse) ProtoMessage() {}
 
 func (x *ConfirmOldServerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[10]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -900,7 +961,7 @@ func (x *ConfirmOldServerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfirmOldServerResponse.ProtoReflect.Descriptor instead.
 func (*ConfirmOldServerResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{10}
+	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ConfirmOldServerResponse) GetServer() *OldServer {
@@ -919,7 +980,7 @@ type LookAtOldServerRequest struct {
 
 func (x *LookAtOldServerRequest) Reset() {
 	*x = LookAtOldServerRequest{}
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[11]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -931,7 +992,7 @@ func (x *LookAtOldServerRequest) String() string {
 func (*LookAtOldServerRequest) ProtoMessage() {}
 
 func (x *LookAtOldServerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[11]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -944,7 +1005,7 @@ func (x *LookAtOldServerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LookAtOldServerRequest.ProtoReflect.Descriptor instead.
 func (*LookAtOldServerRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{11}
+	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *LookAtOldServerRequest) GetId() string {
@@ -963,7 +1024,7 @@ type LookAtOldServerResponse struct {
 
 func (x *LookAtOldServerResponse) Reset() {
 	*x = LookAtOldServerResponse{}
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[12]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -975,7 +1036,7 @@ func (x *LookAtOldServerResponse) String() string {
 func (*LookAtOldServerResponse) ProtoMessage() {}
 
 func (x *LookAtOldServerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[12]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -988,7 +1049,7 @@ func (x *LookAtOldServerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LookAtOldServerResponse.ProtoReflect.Descriptor instead.
 func (*LookAtOldServerResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{12}
+	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *LookAtOldServerResponse) GetServer() *OldServer {
@@ -1007,7 +1068,7 @@ type GetOldServerRequest struct {
 
 func (x *GetOldServerRequest) Reset() {
 	*x = GetOldServerRequest{}
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[13]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1019,7 +1080,7 @@ func (x *GetOldServerRequest) String() string {
 func (*GetOldServerRequest) ProtoMessage() {}
 
 func (x *GetOldServerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[13]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1032,7 +1093,7 @@ func (x *GetOldServerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetOldServerRequest.ProtoReflect.Descriptor instead.
 func (*GetOldServerRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{13}
+	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *GetOldServerRequest) GetId() string {
@@ -1061,7 +1122,7 @@ type GetOldServerResponse struct {
 
 func (x *GetOldServerResponse) Reset() {
 	*x = GetOldServerResponse{}
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[14]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1073,7 +1134,7 @@ func (x *GetOldServerResponse) String() string {
 func (*GetOldServerResponse) ProtoMessage() {}
 
 func (x *GetOldServerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[14]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1086,7 +1147,7 @@ func (x *GetOldServerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetOldServerResponse.ProtoReflect.Descriptor instead.
 func (*GetOldServerResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{14}
+	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *GetOldServerResponse) GetServer() *OldServer {
@@ -1167,7 +1228,7 @@ type OldAccount struct {
 
 func (x *OldAccount) Reset() {
 	*x = OldAccount{}
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[15]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1179,7 +1240,7 @@ func (x *OldAccount) String() string {
 func (*OldAccount) ProtoMessage() {}
 
 func (x *OldAccount) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[15]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1192,7 +1253,7 @@ func (x *OldAccount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OldAccount.ProtoReflect.Descriptor instead.
 func (*OldAccount) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{15}
+	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *OldAccount) GetUser() string {
@@ -1290,7 +1351,7 @@ type OldAccountNote struct {
 
 func (x *OldAccountNote) Reset() {
 	*x = OldAccountNote{}
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[16]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1302,7 +1363,7 @@ func (x *OldAccountNote) String() string {
 func (*OldAccountNote) ProtoMessage() {}
 
 func (x *OldAccountNote) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[16]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1315,7 +1376,7 @@ func (x *OldAccountNote) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OldAccountNote.ProtoReflect.Descriptor instead.
 func (*OldAccountNote) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{16}
+	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *OldAccountNote) GetKind() OldAccountNoteKind {
@@ -1353,7 +1414,7 @@ type OldPackage struct {
 
 func (x *OldPackage) Reset() {
 	*x = OldPackage{}
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[17]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1365,7 +1426,7 @@ func (x *OldPackage) String() string {
 func (*OldPackage) ProtoMessage() {}
 
 func (x *OldPackage) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[17]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1378,7 +1439,7 @@ func (x *OldPackage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OldPackage.ProtoReflect.Descriptor instead.
 func (*OldPackage) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{17}
+	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *OldPackage) GetName() string {
@@ -1462,7 +1523,7 @@ type OldSpace struct {
 
 func (x *OldSpace) Reset() {
 	*x = OldSpace{}
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[18]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1474,7 +1535,7 @@ func (x *OldSpace) String() string {
 func (*OldSpace) ProtoMessage() {}
 
 func (x *OldSpace) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[18]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1487,7 +1548,7 @@ func (x *OldSpace) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OldSpace.ProtoReflect.Descriptor instead.
 func (*OldSpace) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{18}
+	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *OldSpace) GetFolder() string {
@@ -1526,7 +1587,7 @@ type ChangeOldServerRequest struct {
 
 func (x *ChangeOldServerRequest) Reset() {
 	*x = ChangeOldServerRequest{}
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[19]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1538,7 +1599,7 @@ func (x *ChangeOldServerRequest) String() string {
 func (*ChangeOldServerRequest) ProtoMessage() {}
 
 func (x *ChangeOldServerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[19]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1551,7 +1612,7 @@ func (x *ChangeOldServerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangeOldServerRequest.ProtoReflect.Descriptor instead.
 func (*ChangeOldServerRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{19}
+	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ChangeOldServerRequest) GetId() string {
@@ -1598,7 +1659,7 @@ type ChangeOldServerResponse struct {
 
 func (x *ChangeOldServerResponse) Reset() {
 	*x = ChangeOldServerResponse{}
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[20]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1610,7 +1671,7 @@ func (x *ChangeOldServerResponse) String() string {
 func (*ChangeOldServerResponse) ProtoMessage() {}
 
 func (x *ChangeOldServerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[20]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1623,7 +1684,7 @@ func (x *ChangeOldServerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangeOldServerResponse.ProtoReflect.Descriptor instead.
 func (*ChangeOldServerResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{20}
+	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ChangeOldServerResponse) GetServer() *OldServer {
@@ -1645,7 +1706,7 @@ type ChoosePlanRequest struct {
 
 func (x *ChoosePlanRequest) Reset() {
 	*x = ChoosePlanRequest{}
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[21]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1657,7 +1718,7 @@ func (x *ChoosePlanRequest) String() string {
 func (*ChoosePlanRequest) ProtoMessage() {}
 
 func (x *ChoosePlanRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[21]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1670,7 +1731,7 @@ func (x *ChoosePlanRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChoosePlanRequest.ProtoReflect.Descriptor instead.
 func (*ChoosePlanRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{21}
+	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ChoosePlanRequest) GetId() string {
@@ -1702,7 +1763,7 @@ type ChoosePlanResponse struct {
 
 func (x *ChoosePlanResponse) Reset() {
 	*x = ChoosePlanResponse{}
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[22]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1714,7 +1775,7 @@ func (x *ChoosePlanResponse) String() string {
 func (*ChoosePlanResponse) ProtoMessage() {}
 
 func (x *ChoosePlanResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[22]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1727,7 +1788,7 @@ func (x *ChoosePlanResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChoosePlanResponse.ProtoReflect.Descriptor instead.
 func (*ChoosePlanResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{22}
+	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{23}
 }
 
 type MakePlansRequest struct {
@@ -1740,7 +1801,7 @@ type MakePlansRequest struct {
 
 func (x *MakePlansRequest) Reset() {
 	*x = MakePlansRequest{}
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[23]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1752,7 +1813,7 @@ func (x *MakePlansRequest) String() string {
 func (*MakePlansRequest) ProtoMessage() {}
 
 func (x *MakePlansRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[23]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1765,7 +1826,7 @@ func (x *MakePlansRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MakePlansRequest.ProtoReflect.Descriptor instead.
 func (*MakePlansRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{23}
+	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *MakePlansRequest) GetId() string {
@@ -1792,7 +1853,7 @@ type MakePlansResponse struct {
 
 func (x *MakePlansResponse) Reset() {
 	*x = MakePlansResponse{}
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[24]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1804,7 +1865,7 @@ func (x *MakePlansResponse) String() string {
 func (*MakePlansResponse) ProtoMessage() {}
 
 func (x *MakePlansResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[24]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1817,7 +1878,7 @@ func (x *MakePlansResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MakePlansResponse.ProtoReflect.Descriptor instead.
 func (*MakePlansResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{24}
+	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *MakePlansResponse) GetPlanNames() []string {
@@ -1842,7 +1903,7 @@ type BringAccountsRequest struct {
 
 func (x *BringAccountsRequest) Reset() {
 	*x = BringAccountsRequest{}
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[25]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1854,7 +1915,7 @@ func (x *BringAccountsRequest) String() string {
 func (*BringAccountsRequest) ProtoMessage() {}
 
 func (x *BringAccountsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[25]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1867,7 +1928,7 @@ func (x *BringAccountsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BringAccountsRequest.ProtoReflect.Descriptor instead.
 func (*BringAccountsRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{25}
+	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *BringAccountsRequest) GetId() string {
@@ -1908,7 +1969,7 @@ type BringAccountsResponse struct {
 
 func (x *BringAccountsResponse) Reset() {
 	*x = BringAccountsResponse{}
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[26]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1920,7 +1981,7 @@ func (x *BringAccountsResponse) String() string {
 func (*BringAccountsResponse) ProtoMessage() {}
 
 func (x *BringAccountsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[26]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1933,7 +1994,7 @@ func (x *BringAccountsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BringAccountsResponse.ProtoReflect.Descriptor instead.
 func (*BringAccountsResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{26}
+	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *BringAccountsResponse) GetUsers() []string {
@@ -1956,7 +2017,7 @@ type FetchChangesRequest struct {
 
 func (x *FetchChangesRequest) Reset() {
 	*x = FetchChangesRequest{}
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[27]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1968,7 +2029,7 @@ func (x *FetchChangesRequest) String() string {
 func (*FetchChangesRequest) ProtoMessage() {}
 
 func (x *FetchChangesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[27]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1981,7 +2042,7 @@ func (x *FetchChangesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FetchChangesRequest.ProtoReflect.Descriptor instead.
 func (*FetchChangesRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{27}
+	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *FetchChangesRequest) GetId() string {
@@ -2014,7 +2075,7 @@ type FetchChangesResponse struct {
 
 func (x *FetchChangesResponse) Reset() {
 	*x = FetchChangesResponse{}
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[28]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2026,7 +2087,7 @@ func (x *FetchChangesResponse) String() string {
 func (*FetchChangesResponse) ProtoMessage() {}
 
 func (x *FetchChangesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[28]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2039,7 +2100,7 @@ func (x *FetchChangesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FetchChangesResponse.ProtoReflect.Descriptor instead.
 func (*FetchChangesResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{28}
+	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *FetchChangesResponse) GetUsers() []string {
@@ -2059,7 +2120,7 @@ type SaveOldServerReportRequest struct {
 
 func (x *SaveOldServerReportRequest) Reset() {
 	*x = SaveOldServerReportRequest{}
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[29]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2071,7 +2132,7 @@ func (x *SaveOldServerReportRequest) String() string {
 func (*SaveOldServerReportRequest) ProtoMessage() {}
 
 func (x *SaveOldServerReportRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[29]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2084,7 +2145,7 @@ func (x *SaveOldServerReportRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveOldServerReportRequest.ProtoReflect.Descriptor instead.
 func (*SaveOldServerReportRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{29}
+	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *SaveOldServerReportRequest) GetId() string {
@@ -2104,7 +2165,7 @@ type SaveOldServerReportResponse struct {
 
 func (x *SaveOldServerReportResponse) Reset() {
 	*x = SaveOldServerReportResponse{}
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[30]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2116,7 +2177,7 @@ func (x *SaveOldServerReportResponse) String() string {
 func (*SaveOldServerReportResponse) ProtoMessage() {}
 
 func (x *SaveOldServerReportResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[30]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2129,7 +2190,7 @@ func (x *SaveOldServerReportResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveOldServerReportResponse.ProtoReflect.Descriptor instead.
 func (*SaveOldServerReportResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{30}
+	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *SaveOldServerReportResponse) GetFileName() string {
@@ -2155,7 +2216,7 @@ type ForgetOldServerRequest struct {
 
 func (x *ForgetOldServerRequest) Reset() {
 	*x = ForgetOldServerRequest{}
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[31]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2167,7 +2228,7 @@ func (x *ForgetOldServerRequest) String() string {
 func (*ForgetOldServerRequest) ProtoMessage() {}
 
 func (x *ForgetOldServerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[31]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2180,7 +2241,7 @@ func (x *ForgetOldServerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ForgetOldServerRequest.ProtoReflect.Descriptor instead.
 func (*ForgetOldServerRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{31}
+	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *ForgetOldServerRequest) GetId() string {
@@ -2198,7 +2259,7 @@ type ForgetOldServerResponse struct {
 
 func (x *ForgetOldServerResponse) Reset() {
 	*x = ForgetOldServerResponse{}
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[32]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2210,7 +2271,7 @@ func (x *ForgetOldServerResponse) String() string {
 func (*ForgetOldServerResponse) ProtoMessage() {}
 
 func (x *ForgetOldServerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[32]
+	mi := &file_innkeeper_moves_v1_old_servers_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2223,14 +2284,14 @@ func (x *ForgetOldServerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ForgetOldServerResponse.ProtoReflect.Descriptor instead.
 func (*ForgetOldServerResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{32}
+	return file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP(), []int{33}
 }
 
 var File_innkeeper_moves_v1_old_servers_proto protoreflect.FileDescriptor
 
 const file_innkeeper_moves_v1_old_servers_proto_rawDesc = "" +
 	"\n" +
-	"$innkeeper/moves/v1/old_servers.proto\x12\x12innkeeper.moves.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1einnkeeper/moves/v1/moves.proto\x1a\"innkeeper/options/v1/options.proto\"\x81\x06\n" +
+	"$innkeeper/moves/v1/old_servers.proto\x12\x12innkeeper.moves.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1einnkeeper/moves/v1/moves.proto\x1a\"innkeeper/options/v1/options.proto\"\xbd\x06\n" +
 	"\tOldServer\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\anode_id\x18\x02 \x01(\tR\x06nodeId\x12\x1b\n" +
@@ -2255,7 +2316,11 @@ const file_innkeeper_moves_v1_old_servers_proto_rawDesc = "" +
 	"\x06paused\x18\x14 \x01(\bR\x06paused\x12\x18\n" +
 	"\anightly\x18\x15 \x01(\bR\anightly\x12:\n" +
 	"\x06counts\x18\x16 \x03(\v2\".innkeeper.moves.v1.OldServerCountR\x06counts\x12#\n" +
-	"\rswitches_held\x18\x17 \x01(\bR\fswitchesHeld\"\xb5\x02\n" +
+	"\rswitches_held\x18\x17 \x01(\bR\fswitchesHeld\x12:\n" +
+	"\x06stands\x18\x18 \x03(\v2\".innkeeper.moves.v1.OldServerStandR\x06stands\"a\n" +
+	"\x0eOldServerStand\x123\n" +
+	"\x05stand\x18\x01 \x01(\x0e2\x1d.innkeeper.moves.v1.MoveStandR\x05stand\x12\x1a\n" +
+	"\baccounts\x18\x02 \x01(\rR\baccounts\"\xb5\x02\n" +
 	"\rOldServerNeed\x12\x1a\n" +
 	"\baccounts\x18\x01 \x01(\rR\baccounts\x12\x10\n" +
 	"\x03led\x18\x02 \x01(\rR\x03led\x121\n" +
@@ -2422,99 +2487,103 @@ func file_innkeeper_moves_v1_old_servers_proto_rawDescGZIP() []byte {
 }
 
 var file_innkeeper_moves_v1_old_servers_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_innkeeper_moves_v1_old_servers_proto_msgTypes = make([]protoimpl.MessageInfo, 33)
+var file_innkeeper_moves_v1_old_servers_proto_msgTypes = make([]protoimpl.MessageInfo, 34)
 var file_innkeeper_moves_v1_old_servers_proto_goTypes = []any{
 	(OldServerTrouble)(0),               // 0: innkeeper.moves.v1.OldServerTrouble
 	(OldAccountNoteKind)(0),             // 1: innkeeper.moves.v1.OldAccountNoteKind
 	(*OldServer)(nil),                   // 2: innkeeper.moves.v1.OldServer
-	(*OldServerNeed)(nil),               // 3: innkeeper.moves.v1.OldServerNeed
-	(*OldServerCount)(nil),              // 4: innkeeper.moves.v1.OldServerCount
-	(*ListOldServersRequest)(nil),       // 5: innkeeper.moves.v1.ListOldServersRequest
-	(*ListOldServersResponse)(nil),      // 6: innkeeper.moves.v1.ListOldServersResponse
-	(*ConnectOldServerRequest)(nil),     // 7: innkeeper.moves.v1.ConnectOldServerRequest
-	(*ConnectOldServerResponse)(nil),    // 8: innkeeper.moves.v1.ConnectOldServerResponse
-	(*MeetOldServerRequest)(nil),        // 9: innkeeper.moves.v1.MeetOldServerRequest
-	(*MeetOldServerResponse)(nil),       // 10: innkeeper.moves.v1.MeetOldServerResponse
-	(*ConfirmOldServerRequest)(nil),     // 11: innkeeper.moves.v1.ConfirmOldServerRequest
-	(*ConfirmOldServerResponse)(nil),    // 12: innkeeper.moves.v1.ConfirmOldServerResponse
-	(*LookAtOldServerRequest)(nil),      // 13: innkeeper.moves.v1.LookAtOldServerRequest
-	(*LookAtOldServerResponse)(nil),     // 14: innkeeper.moves.v1.LookAtOldServerResponse
-	(*GetOldServerRequest)(nil),         // 15: innkeeper.moves.v1.GetOldServerRequest
-	(*GetOldServerResponse)(nil),        // 16: innkeeper.moves.v1.GetOldServerResponse
-	(*OldAccount)(nil),                  // 17: innkeeper.moves.v1.OldAccount
-	(*OldAccountNote)(nil),              // 18: innkeeper.moves.v1.OldAccountNote
-	(*OldPackage)(nil),                  // 19: innkeeper.moves.v1.OldPackage
-	(*OldSpace)(nil),                    // 20: innkeeper.moves.v1.OldSpace
-	(*ChangeOldServerRequest)(nil),      // 21: innkeeper.moves.v1.ChangeOldServerRequest
-	(*ChangeOldServerResponse)(nil),     // 22: innkeeper.moves.v1.ChangeOldServerResponse
-	(*ChoosePlanRequest)(nil),           // 23: innkeeper.moves.v1.ChoosePlanRequest
-	(*ChoosePlanResponse)(nil),          // 24: innkeeper.moves.v1.ChoosePlanResponse
-	(*MakePlansRequest)(nil),            // 25: innkeeper.moves.v1.MakePlansRequest
-	(*MakePlansResponse)(nil),           // 26: innkeeper.moves.v1.MakePlansResponse
-	(*BringAccountsRequest)(nil),        // 27: innkeeper.moves.v1.BringAccountsRequest
-	(*BringAccountsResponse)(nil),       // 28: innkeeper.moves.v1.BringAccountsResponse
-	(*FetchChangesRequest)(nil),         // 29: innkeeper.moves.v1.FetchChangesRequest
-	(*FetchChangesResponse)(nil),        // 30: innkeeper.moves.v1.FetchChangesResponse
-	(*SaveOldServerReportRequest)(nil),  // 31: innkeeper.moves.v1.SaveOldServerReportRequest
-	(*SaveOldServerReportResponse)(nil), // 32: innkeeper.moves.v1.SaveOldServerReportResponse
-	(*ForgetOldServerRequest)(nil),      // 33: innkeeper.moves.v1.ForgetOldServerRequest
-	(*ForgetOldServerResponse)(nil),     // 34: innkeeper.moves.v1.ForgetOldServerResponse
-	(*timestamppb.Timestamp)(nil),       // 35: google.protobuf.Timestamp
-	(MoveState)(0),                      // 36: innkeeper.moves.v1.MoveState
-	(*Move)(nil),                        // 37: innkeeper.moves.v1.Move
+	(*OldServerStand)(nil),              // 3: innkeeper.moves.v1.OldServerStand
+	(*OldServerNeed)(nil),               // 4: innkeeper.moves.v1.OldServerNeed
+	(*OldServerCount)(nil),              // 5: innkeeper.moves.v1.OldServerCount
+	(*ListOldServersRequest)(nil),       // 6: innkeeper.moves.v1.ListOldServersRequest
+	(*ListOldServersResponse)(nil),      // 7: innkeeper.moves.v1.ListOldServersResponse
+	(*ConnectOldServerRequest)(nil),     // 8: innkeeper.moves.v1.ConnectOldServerRequest
+	(*ConnectOldServerResponse)(nil),    // 9: innkeeper.moves.v1.ConnectOldServerResponse
+	(*MeetOldServerRequest)(nil),        // 10: innkeeper.moves.v1.MeetOldServerRequest
+	(*MeetOldServerResponse)(nil),       // 11: innkeeper.moves.v1.MeetOldServerResponse
+	(*ConfirmOldServerRequest)(nil),     // 12: innkeeper.moves.v1.ConfirmOldServerRequest
+	(*ConfirmOldServerResponse)(nil),    // 13: innkeeper.moves.v1.ConfirmOldServerResponse
+	(*LookAtOldServerRequest)(nil),      // 14: innkeeper.moves.v1.LookAtOldServerRequest
+	(*LookAtOldServerResponse)(nil),     // 15: innkeeper.moves.v1.LookAtOldServerResponse
+	(*GetOldServerRequest)(nil),         // 16: innkeeper.moves.v1.GetOldServerRequest
+	(*GetOldServerResponse)(nil),        // 17: innkeeper.moves.v1.GetOldServerResponse
+	(*OldAccount)(nil),                  // 18: innkeeper.moves.v1.OldAccount
+	(*OldAccountNote)(nil),              // 19: innkeeper.moves.v1.OldAccountNote
+	(*OldPackage)(nil),                  // 20: innkeeper.moves.v1.OldPackage
+	(*OldSpace)(nil),                    // 21: innkeeper.moves.v1.OldSpace
+	(*ChangeOldServerRequest)(nil),      // 22: innkeeper.moves.v1.ChangeOldServerRequest
+	(*ChangeOldServerResponse)(nil),     // 23: innkeeper.moves.v1.ChangeOldServerResponse
+	(*ChoosePlanRequest)(nil),           // 24: innkeeper.moves.v1.ChoosePlanRequest
+	(*ChoosePlanResponse)(nil),          // 25: innkeeper.moves.v1.ChoosePlanResponse
+	(*MakePlansRequest)(nil),            // 26: innkeeper.moves.v1.MakePlansRequest
+	(*MakePlansResponse)(nil),           // 27: innkeeper.moves.v1.MakePlansResponse
+	(*BringAccountsRequest)(nil),        // 28: innkeeper.moves.v1.BringAccountsRequest
+	(*BringAccountsResponse)(nil),       // 29: innkeeper.moves.v1.BringAccountsResponse
+	(*FetchChangesRequest)(nil),         // 30: innkeeper.moves.v1.FetchChangesRequest
+	(*FetchChangesResponse)(nil),        // 31: innkeeper.moves.v1.FetchChangesResponse
+	(*SaveOldServerReportRequest)(nil),  // 32: innkeeper.moves.v1.SaveOldServerReportRequest
+	(*SaveOldServerReportResponse)(nil), // 33: innkeeper.moves.v1.SaveOldServerReportResponse
+	(*ForgetOldServerRequest)(nil),      // 34: innkeeper.moves.v1.ForgetOldServerRequest
+	(*ForgetOldServerResponse)(nil),     // 35: innkeeper.moves.v1.ForgetOldServerResponse
+	(*timestamppb.Timestamp)(nil),       // 36: google.protobuf.Timestamp
+	(MoveStand)(0),                      // 37: innkeeper.moves.v1.MoveStand
+	(MoveState)(0),                      // 38: innkeeper.moves.v1.MoveState
+	(*Move)(nil),                        // 39: innkeeper.moves.v1.Move
 }
 var file_innkeeper_moves_v1_old_servers_proto_depIdxs = []int32{
-	35, // 0: innkeeper.moves.v1.OldServer.confirmed_at:type_name -> google.protobuf.Timestamp
+	36, // 0: innkeeper.moves.v1.OldServer.confirmed_at:type_name -> google.protobuf.Timestamp
 	0,  // 1: innkeeper.moves.v1.OldServer.trouble:type_name -> innkeeper.moves.v1.OldServerTrouble
-	35, // 2: innkeeper.moves.v1.OldServer.looked_at:type_name -> google.protobuf.Timestamp
-	4,  // 3: innkeeper.moves.v1.OldServer.counts:type_name -> innkeeper.moves.v1.OldServerCount
-	35, // 4: innkeeper.moves.v1.OldServerNeed.led_at:type_name -> google.protobuf.Timestamp
-	36, // 5: innkeeper.moves.v1.OldServerCount.state:type_name -> innkeeper.moves.v1.MoveState
-	2,  // 6: innkeeper.moves.v1.ListOldServersResponse.servers:type_name -> innkeeper.moves.v1.OldServer
-	2,  // 7: innkeeper.moves.v1.ConnectOldServerResponse.server:type_name -> innkeeper.moves.v1.OldServer
-	2,  // 8: innkeeper.moves.v1.MeetOldServerResponse.server:type_name -> innkeeper.moves.v1.OldServer
-	2,  // 9: innkeeper.moves.v1.ConfirmOldServerResponse.server:type_name -> innkeeper.moves.v1.OldServer
-	2,  // 10: innkeeper.moves.v1.LookAtOldServerResponse.server:type_name -> innkeeper.moves.v1.OldServer
-	2,  // 11: innkeeper.moves.v1.GetOldServerResponse.server:type_name -> innkeeper.moves.v1.OldServer
-	17, // 12: innkeeper.moves.v1.GetOldServerResponse.accounts:type_name -> innkeeper.moves.v1.OldAccount
-	19, // 13: innkeeper.moves.v1.GetOldServerResponse.packages:type_name -> innkeeper.moves.v1.OldPackage
-	20, // 14: innkeeper.moves.v1.GetOldServerResponse.spaces:type_name -> innkeeper.moves.v1.OldSpace
-	3,  // 15: innkeeper.moves.v1.GetOldServerResponse.need:type_name -> innkeeper.moves.v1.OldServerNeed
-	18, // 16: innkeeper.moves.v1.OldAccount.notes:type_name -> innkeeper.moves.v1.OldAccountNote
-	37, // 17: innkeeper.moves.v1.OldAccount.move:type_name -> innkeeper.moves.v1.Move
-	1,  // 18: innkeeper.moves.v1.OldAccountNote.kind:type_name -> innkeeper.moves.v1.OldAccountNoteKind
-	2,  // 19: innkeeper.moves.v1.ChangeOldServerResponse.server:type_name -> innkeeper.moves.v1.OldServer
-	5,  // 20: innkeeper.moves.v1.OldServerService.ListOldServers:input_type -> innkeeper.moves.v1.ListOldServersRequest
-	7,  // 21: innkeeper.moves.v1.OldServerService.ConnectOldServer:input_type -> innkeeper.moves.v1.ConnectOldServerRequest
-	9,  // 22: innkeeper.moves.v1.OldServerService.MeetOldServer:input_type -> innkeeper.moves.v1.MeetOldServerRequest
-	11, // 23: innkeeper.moves.v1.OldServerService.ConfirmOldServer:input_type -> innkeeper.moves.v1.ConfirmOldServerRequest
-	13, // 24: innkeeper.moves.v1.OldServerService.LookAtOldServer:input_type -> innkeeper.moves.v1.LookAtOldServerRequest
-	15, // 25: innkeeper.moves.v1.OldServerService.GetOldServer:input_type -> innkeeper.moves.v1.GetOldServerRequest
-	21, // 26: innkeeper.moves.v1.OldServerService.ChangeOldServer:input_type -> innkeeper.moves.v1.ChangeOldServerRequest
-	23, // 27: innkeeper.moves.v1.OldServerService.ChoosePlan:input_type -> innkeeper.moves.v1.ChoosePlanRequest
-	25, // 28: innkeeper.moves.v1.OldServerService.MakePlans:input_type -> innkeeper.moves.v1.MakePlansRequest
-	27, // 29: innkeeper.moves.v1.OldServerService.BringAccounts:input_type -> innkeeper.moves.v1.BringAccountsRequest
-	29, // 30: innkeeper.moves.v1.OldServerService.FetchChanges:input_type -> innkeeper.moves.v1.FetchChangesRequest
-	31, // 31: innkeeper.moves.v1.OldServerService.SaveOldServerReport:input_type -> innkeeper.moves.v1.SaveOldServerReportRequest
-	33, // 32: innkeeper.moves.v1.OldServerService.ForgetOldServer:input_type -> innkeeper.moves.v1.ForgetOldServerRequest
-	6,  // 33: innkeeper.moves.v1.OldServerService.ListOldServers:output_type -> innkeeper.moves.v1.ListOldServersResponse
-	8,  // 34: innkeeper.moves.v1.OldServerService.ConnectOldServer:output_type -> innkeeper.moves.v1.ConnectOldServerResponse
-	10, // 35: innkeeper.moves.v1.OldServerService.MeetOldServer:output_type -> innkeeper.moves.v1.MeetOldServerResponse
-	12, // 36: innkeeper.moves.v1.OldServerService.ConfirmOldServer:output_type -> innkeeper.moves.v1.ConfirmOldServerResponse
-	14, // 37: innkeeper.moves.v1.OldServerService.LookAtOldServer:output_type -> innkeeper.moves.v1.LookAtOldServerResponse
-	16, // 38: innkeeper.moves.v1.OldServerService.GetOldServer:output_type -> innkeeper.moves.v1.GetOldServerResponse
-	22, // 39: innkeeper.moves.v1.OldServerService.ChangeOldServer:output_type -> innkeeper.moves.v1.ChangeOldServerResponse
-	24, // 40: innkeeper.moves.v1.OldServerService.ChoosePlan:output_type -> innkeeper.moves.v1.ChoosePlanResponse
-	26, // 41: innkeeper.moves.v1.OldServerService.MakePlans:output_type -> innkeeper.moves.v1.MakePlansResponse
-	28, // 42: innkeeper.moves.v1.OldServerService.BringAccounts:output_type -> innkeeper.moves.v1.BringAccountsResponse
-	30, // 43: innkeeper.moves.v1.OldServerService.FetchChanges:output_type -> innkeeper.moves.v1.FetchChangesResponse
-	32, // 44: innkeeper.moves.v1.OldServerService.SaveOldServerReport:output_type -> innkeeper.moves.v1.SaveOldServerReportResponse
-	34, // 45: innkeeper.moves.v1.OldServerService.ForgetOldServer:output_type -> innkeeper.moves.v1.ForgetOldServerResponse
-	33, // [33:46] is the sub-list for method output_type
-	20, // [20:33] is the sub-list for method input_type
-	20, // [20:20] is the sub-list for extension type_name
-	20, // [20:20] is the sub-list for extension extendee
-	0,  // [0:20] is the sub-list for field type_name
+	36, // 2: innkeeper.moves.v1.OldServer.looked_at:type_name -> google.protobuf.Timestamp
+	5,  // 3: innkeeper.moves.v1.OldServer.counts:type_name -> innkeeper.moves.v1.OldServerCount
+	3,  // 4: innkeeper.moves.v1.OldServer.stands:type_name -> innkeeper.moves.v1.OldServerStand
+	37, // 5: innkeeper.moves.v1.OldServerStand.stand:type_name -> innkeeper.moves.v1.MoveStand
+	36, // 6: innkeeper.moves.v1.OldServerNeed.led_at:type_name -> google.protobuf.Timestamp
+	38, // 7: innkeeper.moves.v1.OldServerCount.state:type_name -> innkeeper.moves.v1.MoveState
+	2,  // 8: innkeeper.moves.v1.ListOldServersResponse.servers:type_name -> innkeeper.moves.v1.OldServer
+	2,  // 9: innkeeper.moves.v1.ConnectOldServerResponse.server:type_name -> innkeeper.moves.v1.OldServer
+	2,  // 10: innkeeper.moves.v1.MeetOldServerResponse.server:type_name -> innkeeper.moves.v1.OldServer
+	2,  // 11: innkeeper.moves.v1.ConfirmOldServerResponse.server:type_name -> innkeeper.moves.v1.OldServer
+	2,  // 12: innkeeper.moves.v1.LookAtOldServerResponse.server:type_name -> innkeeper.moves.v1.OldServer
+	2,  // 13: innkeeper.moves.v1.GetOldServerResponse.server:type_name -> innkeeper.moves.v1.OldServer
+	18, // 14: innkeeper.moves.v1.GetOldServerResponse.accounts:type_name -> innkeeper.moves.v1.OldAccount
+	20, // 15: innkeeper.moves.v1.GetOldServerResponse.packages:type_name -> innkeeper.moves.v1.OldPackage
+	21, // 16: innkeeper.moves.v1.GetOldServerResponse.spaces:type_name -> innkeeper.moves.v1.OldSpace
+	4,  // 17: innkeeper.moves.v1.GetOldServerResponse.need:type_name -> innkeeper.moves.v1.OldServerNeed
+	19, // 18: innkeeper.moves.v1.OldAccount.notes:type_name -> innkeeper.moves.v1.OldAccountNote
+	39, // 19: innkeeper.moves.v1.OldAccount.move:type_name -> innkeeper.moves.v1.Move
+	1,  // 20: innkeeper.moves.v1.OldAccountNote.kind:type_name -> innkeeper.moves.v1.OldAccountNoteKind
+	2,  // 21: innkeeper.moves.v1.ChangeOldServerResponse.server:type_name -> innkeeper.moves.v1.OldServer
+	6,  // 22: innkeeper.moves.v1.OldServerService.ListOldServers:input_type -> innkeeper.moves.v1.ListOldServersRequest
+	8,  // 23: innkeeper.moves.v1.OldServerService.ConnectOldServer:input_type -> innkeeper.moves.v1.ConnectOldServerRequest
+	10, // 24: innkeeper.moves.v1.OldServerService.MeetOldServer:input_type -> innkeeper.moves.v1.MeetOldServerRequest
+	12, // 25: innkeeper.moves.v1.OldServerService.ConfirmOldServer:input_type -> innkeeper.moves.v1.ConfirmOldServerRequest
+	14, // 26: innkeeper.moves.v1.OldServerService.LookAtOldServer:input_type -> innkeeper.moves.v1.LookAtOldServerRequest
+	16, // 27: innkeeper.moves.v1.OldServerService.GetOldServer:input_type -> innkeeper.moves.v1.GetOldServerRequest
+	22, // 28: innkeeper.moves.v1.OldServerService.ChangeOldServer:input_type -> innkeeper.moves.v1.ChangeOldServerRequest
+	24, // 29: innkeeper.moves.v1.OldServerService.ChoosePlan:input_type -> innkeeper.moves.v1.ChoosePlanRequest
+	26, // 30: innkeeper.moves.v1.OldServerService.MakePlans:input_type -> innkeeper.moves.v1.MakePlansRequest
+	28, // 31: innkeeper.moves.v1.OldServerService.BringAccounts:input_type -> innkeeper.moves.v1.BringAccountsRequest
+	30, // 32: innkeeper.moves.v1.OldServerService.FetchChanges:input_type -> innkeeper.moves.v1.FetchChangesRequest
+	32, // 33: innkeeper.moves.v1.OldServerService.SaveOldServerReport:input_type -> innkeeper.moves.v1.SaveOldServerReportRequest
+	34, // 34: innkeeper.moves.v1.OldServerService.ForgetOldServer:input_type -> innkeeper.moves.v1.ForgetOldServerRequest
+	7,  // 35: innkeeper.moves.v1.OldServerService.ListOldServers:output_type -> innkeeper.moves.v1.ListOldServersResponse
+	9,  // 36: innkeeper.moves.v1.OldServerService.ConnectOldServer:output_type -> innkeeper.moves.v1.ConnectOldServerResponse
+	11, // 37: innkeeper.moves.v1.OldServerService.MeetOldServer:output_type -> innkeeper.moves.v1.MeetOldServerResponse
+	13, // 38: innkeeper.moves.v1.OldServerService.ConfirmOldServer:output_type -> innkeeper.moves.v1.ConfirmOldServerResponse
+	15, // 39: innkeeper.moves.v1.OldServerService.LookAtOldServer:output_type -> innkeeper.moves.v1.LookAtOldServerResponse
+	17, // 40: innkeeper.moves.v1.OldServerService.GetOldServer:output_type -> innkeeper.moves.v1.GetOldServerResponse
+	23, // 41: innkeeper.moves.v1.OldServerService.ChangeOldServer:output_type -> innkeeper.moves.v1.ChangeOldServerResponse
+	25, // 42: innkeeper.moves.v1.OldServerService.ChoosePlan:output_type -> innkeeper.moves.v1.ChoosePlanResponse
+	27, // 43: innkeeper.moves.v1.OldServerService.MakePlans:output_type -> innkeeper.moves.v1.MakePlansResponse
+	29, // 44: innkeeper.moves.v1.OldServerService.BringAccounts:output_type -> innkeeper.moves.v1.BringAccountsResponse
+	31, // 45: innkeeper.moves.v1.OldServerService.FetchChanges:output_type -> innkeeper.moves.v1.FetchChangesResponse
+	33, // 46: innkeeper.moves.v1.OldServerService.SaveOldServerReport:output_type -> innkeeper.moves.v1.SaveOldServerReportResponse
+	35, // 47: innkeeper.moves.v1.OldServerService.ForgetOldServer:output_type -> innkeeper.moves.v1.ForgetOldServerResponse
+	35, // [35:48] is the sub-list for method output_type
+	22, // [22:35] is the sub-list for method input_type
+	22, // [22:22] is the sub-list for extension type_name
+	22, // [22:22] is the sub-list for extension extendee
+	0,  // [0:22] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_moves_v1_old_servers_proto_init() }
@@ -2523,14 +2592,14 @@ func file_innkeeper_moves_v1_old_servers_proto_init() {
 		return
 	}
 	file_innkeeper_moves_v1_moves_proto_init()
-	file_innkeeper_moves_v1_old_servers_proto_msgTypes[14].OneofWrappers = []any{}
+	file_innkeeper_moves_v1_old_servers_proto_msgTypes[15].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_moves_v1_old_servers_proto_rawDesc), len(file_innkeeper_moves_v1_old_servers_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   33,
+			NumMessages:   34,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -142,6 +142,13 @@ message OldServer {
   // Three accounts in a row could not be switched over: the others wait for a person
   // (SwitchService).
   bool switches_held = 23;
+  // How many of its accounts stand where. Those without a move are in none.
+  repeated OldServerStand stands = 24;
+}
+
+message OldServerStand {
+  MoveStand stand = 1;
+  uint32 accounts = 2;
 }
 
 // OldServerNeed is who still needs an old server.

@@ -98,6 +98,11 @@ func (s oldServers) messages(ctx context.Context, rows []db.ListOldServersRow) (
 	if err != nil {
 		return nil, err
 	}
+	where, err := q.CountOldServerStands(ctx)
+	if err != nil {
+		return nil, err
+	}
+	stand := stands(where)
 	ipv4, ipv6, err := setup.PublicAddresses(ctx, q)
 	if err != nil {
 		return nil, err
@@ -121,6 +126,7 @@ func (s oldServers) messages(ctx context.Context, rows []db.ListOldServersRow) (
 				m.Counts = append(m.Counts, &movesv1.OldServerCount{State: stateMessages[c.State], Accounts: uint32(c.N)}) //nolint:gosec // a count
 			}
 		}
+		m.Stands = stand[o.ID]
 		slices.SortFunc(m.GetCounts(), func(a, b *movesv1.OldServerCount) int { return cmp.Compare(a.GetState(), b.GetState()) })
 		out[i] = m
 	}
@@ -469,7 +475,7 @@ func (s oldServers) accounts(ctx context.Context, q *db.Queries, o db.OldServer,
 			here = append(here, m.GetMove())
 		}
 	}
-	return out, errors.Join(s.comparisons(ctx, here...), s.switchesOf(ctx, here...))
+	return out, s.rest(ctx, here...)
 }
 
 // notes say what will make trouble with an account that is not here yet. Its list says

@@ -370,3 +370,71 @@ func TestOlder(t *testing.T) {
 		}
 	}
 }
+
+// inOrder wants these sentences, and no others, about what is as it should be.
+func (h *harness) inOrder(what string, want ...string) {
+	h.Helper()
+	res, err := h.svc.ListAdvice(h.ctx, &advicev1.ListAdviceRequest{})
+	if err != nil {
+		h.Fatal(err)
+	}
+	if got := res.GetInOrder(); !slices.Equal(got, want) {
+		h.Errorf("%s: %q, want %q", what, got, want)
+	}
+}
+
+// What is as it should be is said only of what somebody looked at, and never beside advice about the same.
+func TestInOrder(t *testing.T) {
+	h := newHarness(t)
+	const (
+		elsewhere, writes, hears, passkeys = "Backups go to another place than the projects", "Innkeeper can write to you", "Somebody hears when the whole server is down", "Nobody of the staff depends on a single passkey"
+		kit                                = "Somebody has the recovery kit"
+	)
+	h.inOrder("a server that said nothing yet", elsewhere, writes, hears, passkeys)
+	h.place, h.emails, h.watchdog = BackupPlace{There: true, OnServer: true}, false, ""
+	h.inOrder("backups here, and nobody hears of anything", passkeys)
+	h.exec("INSERT INTO recovery_key (sealed, created_at, kit_at) VALUES ('x', now(), now())")
+	h.inOrder("but somebody has the kit", kit, passkeys)
+	h.place = BackupPlace{}
+	h.inOrder("which opens nothing where there are no backups", passkeys)
+	h.place, h.emails, h.watchdog = BackupPlace{There: true}, true, "https://hc.example/1"
+	all := []string{elsewhere, kit, writes, hears, passkeys}
+
+	facts := func(node uuid.UUID, json string) { h.exec("UPDATE nodes SET facts = $1 WHERE id = $2", json, node) }
+	h.report("firewall", h.node, &agentv1.FirewallReport{On: true})
+	facts(h.node, `{"osId":"ubuntu","systemUpdates":{"byThemselves":true}}`)
+	h.inOrder("a single server is not named", append(all, "SSH lets nobody in with a password", "A firewall runs", "The system closes its holes by itself", "Nothing waits for a restart")...)
+
+	other := uuid.New()
+	if _, err := h.st.Queries().InsertNode(t.Context(), db.InsertNodeParams{ID: other, Name: "web-2", Roles: []string{"web"}, Now: h.now, CertSerial: "2", CertExpiresAt: h.now, Facts: []byte("{}")}); err != nil {
+		t.Fatal(err)
+	}
+	h.inOrder("one of two", append(all, "SSH lets nobody in with a password on web-1", "A firewall runs on web-1", "The system closes its holes by itself on web-1", "Nothing waits for a restart on web-1")...)
+	first := h.node
+	h.node = other
+	h.report("firewall", other, &agentv1.FirewallReport{SshPasswords: true, Other: "ufw"})
+	facts(other, `{"osId":"ubuntu","systemUpdates":{"byThemselves":true,"restartWaits":true}}`)
+	servers := []string{"SSH lets nobody in with a password on web-1", "A firewall runs on all servers", "The system closes its holes by itself on all servers", "Nothing waits for a restart on web-1"}
+	h.inOrder("two", append(all, servers...)...)
+	h.node = first
+
+	shop := h.project("shop")
+	h.exec("UPDATE hosting_accounts SET nightly_backups = false WHERE id = $1", shop)
+	h.inOrder("a project without a backup", append(all, servers...)...)
+	h.exec("UPDATE hosting_accounts SET nightly_backups = true WHERE id = $1", shop)
+	h.report("account", shop, &agentv1.FileCheckReport{Items: []*agentv1.PublishedItem{{Kind: agentv1.PublishedKind_PUBLISHED_KIND_WORDPRESS, Root: "sites/shop/public", Version: "6.9", Newest: "6.9"}}})
+	h.exec("INSERT INTO sites (account_id, name, kind, php_version, created_at, updated_at) VALUES ($1, 'shop', 'php', '8.4', now(), now())", shop)
+	h.exec("INSERT INTO mail_domains (account_id, name, selector, public_key, private_key, created_at, updated_at) VALUES ($1, 'shop.example', 'ik1', 'p', 'x', now(), now())", shop)
+	projects := []string{"Every project has a nightly backup", "No files look wrong in 1 project", "WordPress and its plugins are up to date", "Every site runs on a PHP whose holes are closed"}
+	h.inOrder("a project that is in order, and a DNS that does not answer", slices.Concat(all, servers, projects)...)
+	h.texts["_dmarc.shop.example"] = []string{"v=DMARC1; p=none"}
+	h.now = h.now.Add(time.Minute)
+	h.inOrder("and one that does", slices.Concat(all, servers, projects, []string{"Every domain with mail says what to do with fakes"})...)
+	h.report("account", shop, &agentv1.FileCheckReport{
+		Items:    []*agentv1.PublishedItem{{Kind: agentv1.PublishedKind_PUBLISHED_KIND_WORDPRESS, Root: "sites/shop/public", Version: "6.8", Newest: "6.9"}},
+		Findings: []*agentv1.FileFinding{{Path: "sites/shop/public/x.php", Sha256: "1", Signs: []agentv1.FileSign{agentv1.FileSign_FILE_SIGN_CODE_IN_PICTURE}}},
+	})
+	h.exec("UPDATE sites SET php_version = '8.2'")
+	h.now = time.Date(2028, 1, 1, 0, 0, 0, 0, time.UTC)
+	h.inOrder("a project with much to do", slices.Concat(all, servers, []string{"Every project has a nightly backup", "Every domain with mail says what to do with fakes"})...)
+}

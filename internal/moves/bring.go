@@ -197,7 +197,7 @@ func (s bringing) read(ctx context.Context, c caller, chose *movesv1.BringChoice
 		out.Lines = lineMessages(what.Lines)
 	case m.AccountID != nil:
 		whole := &movesv1.GetMoveResponse{Move: &movesv1.Move{Id: m.ID.String()}}
-		if err := errors.Join(s.comparisons(ctx, whole.GetMove()), s.found(ctx, m.ID, whole), s.kept(ctx, *m, whole)); err != nil {
+		if err := errors.Join(s.rest(ctx, whole.GetMove()), s.found(ctx, m.ID, whole), s.kept(ctx, *m, whole)); err != nil {
 			return nil, err
 		}
 		out.Choices = &movesv1.BringChoices{LeaveOut: whole.GetChoices().GetLeaveOut(), TimeZone: whole.GetChoices().GetTimeZone()}

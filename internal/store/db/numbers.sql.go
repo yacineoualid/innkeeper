@@ -593,13 +593,16 @@ func (q *Queries) ProjectPoints(ctx context.Context, arg ProjectPointsParams) ([
 }
 
 const projectsOfServers = `-- name: ProjectsOfServers :many
-SELECT n.id, n.name, (SELECT count(*) FROM hosting_accounts a WHERE a.node_id = n.id AND a.removed_at IS NULL)::integer AS projects FROM nodes n ORDER BY n.name, n.id
+SELECT n.id, n.name, (SELECT count(*) FROM hosting_accounts a WHERE a.node_id = n.id AND a.removed_at IS NULL)::integer AS projects,
+    (SELECT count(*) FROM sites s JOIN hosting_accounts a ON a.id = s.account_id WHERE a.node_id = n.id AND a.removed_at IS NULL AND s.removed_at IS NULL)::integer AS sites
+FROM nodes n ORDER BY n.name, n.id
 `
 
 type ProjectsOfServersRow struct {
 	ID       uuid.UUID
 	Name     string
 	Projects int32
+	Sites    int32
 }
 
 func (q *Queries) ProjectsOfServers(ctx context.Context) ([]ProjectsOfServersRow, error) {
@@ -611,7 +614,12 @@ func (q *Queries) ProjectsOfServers(ctx context.Context) ([]ProjectsOfServersRow
 	items := []ProjectsOfServersRow{}
 	for rows.Next() {
 		var i ProjectsOfServersRow
-		if err := rows.Scan(&i.ID, &i.Name, &i.Projects); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Projects,
+			&i.Sites,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
