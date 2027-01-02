@@ -19,6 +19,7 @@ import {
   test,
 } from "@playwright/test";
 import { expectAccessible } from "../lib/accessible.ts";
+import { call } from "../lib/api.ts";
 import {
   billIs,
   findBill,
@@ -29,7 +30,6 @@ import {
   turnBillsOn,
   turnLettersOn,
 } from "../lib/bills.ts";
-import { call } from "../lib/api.ts";
 import { addCustomer, openCustomer, openPart, removeCustomer } from "../lib/customers.ts";
 import { answerTicket, moreOfTicket, openTicket, ticketList } from "../lib/desk.ts";
 import { accept as acceptInvitation, confirmed } from "../lib/newcomer.ts";
