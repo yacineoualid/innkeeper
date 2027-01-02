@@ -300,10 +300,10 @@ message BringWordPressCopyRequest {
   // The copy.
   string site_id = 1 [(innkeeper.options.v1.names) = NAMES_SITE];
   // What to bring, by WordPressChange.id.
-  repeated string change_ids = 2;
+  repeated string change_ids = 2 [(innkeeper.options.v1.names) = NAMES_PART];
   // Those of them that were changed on the live site, too, and whose changes
   // there may be lost. If others are found to be, nothing happens at all.
-  repeated string overwrite_ids = 3;
+  repeated string overwrite_ids = 3 [(innkeeper.options.v1.names) = NAMES_PART];
 }
 
 message BringWordPressCopyResponse {}
@@ -318,7 +318,7 @@ message ListHeldMailsResponse {
 
 message ReadHeldMailRequest {
   string site_id = 1 [(innkeeper.options.v1.names) = NAMES_SITE];
-  string mail_id = 2;
+  string mail_id = 2 [(innkeeper.options.v1.names) = NAMES_PART];
 }
 
 message ReadHeldMailResponse {
