@@ -438,7 +438,7 @@ func (h *Host) suspend(d time.Time) {
 					h.Services[l.For-1].Status = "Terminated"
 				}
 			}
-			if i.got == 0 && i.Credit == 0 && h.chance.Intn(2) == 0 {
+			if i.got == 0 && i.Credit == 0 && !h.Rules.Settled && h.chance.Intn(2) == 0 {
 				i.Status = "Cancelled"
 			}
 		}
