@@ -233,6 +233,15 @@ func TestProjects(t *testing.T) {
 	r.Findings = append(r.Findings, &agentv1.FileFinding{Path: "b.php", Kind: agentv1.FileFindingKind_FILE_FINDING_KIND_OUT_OF_PLACE, Sha256: sum})
 	h.report("account", blog, r)
 	h.want("worse", &blog, "files now", "plugin-gone now", "wordpress-updates soon")
+	// Known holes in it, the worst first.
+	var site uuid.UUID
+	h.row(&site, "INSERT INTO sites (account_id, name, kind, php_version, created_at, updated_at) VALUES ($1, 'shop', 'php', '8.4', now(), now()) RETURNING id", blog)
+	h.exec("INSERT INTO wordpress_sites (site_id, read_at) VALUES ($1, now())", site)
+	h.exec(`INSERT INTO wordpress_parts (site_id, kind, folder, title, version, grade, holes, open_since) VALUES ($1, 'plugin', 'forms', 'Forms', '2.4', 2, '[{"n": "2026-1", "w": "writer", "d": "scripts", "g": 2}]', now()),
+		($1, 'core', '', '', '7.1', 3, '[{"n": "2026-2", "w": "anyone", "d": "runs", "p": 81, "g": 3}, {"n": "2026-3", "g": 2}]', now())`, site)
+	h.want("known holes", &blog, "files now", "plugin-gone now", "wordpress-holes now", "wordpress-updates soon")
+	h.exec("DELETE FROM sites WHERE id = $1", site)
+
 	// What presses, for a list that is asked for often: it asks nobody.
 	asked := h.asked.Load()
 	pressing := func(projects ...uuid.UUID) (out []string) {

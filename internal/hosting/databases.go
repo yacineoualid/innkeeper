@@ -922,6 +922,7 @@ func (s *Service) Run(ctx context.Context) {
 	wg.Go(func() { s.watchNewSites(ctx) })
 	wg.Go(func() { s.watchClaims(ctx) })
 	wg.Go(func() { s.watchTries(ctx) })
+	wg.Go(func() { s.watchHoles(ctx) })
 	t := time.NewTicker(toolsEvery)
 	defer t.Stop()
 	for {

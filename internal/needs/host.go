@@ -18,6 +18,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/advice"
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/billing/paper"
+	"github.com/yacineoualid/innkeeper/internal/hosting"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
@@ -47,6 +48,7 @@ func (s *Service) host() []source {
 func (s *Service) resellers() []source {
 	return []source{
 		{auth.PermHostingManage, s.alerts},
+		{auth.PermHostingManage, s.holes},
 		{auth.PermSupportAnswer, s.tickets},
 		{auth.PermSalesManage, s.orders},
 		{auth.PermSalesManage, s.payments},
@@ -477,6 +479,53 @@ func (s *Service) advice(ctx context.Context, _ *db.Queries, _ *uuid.UUID) ([]ne
 		out = append(out, n)
 	}
 	return out, nil
+}
+
+// holes are the WordPress sites with a hole that anybody can use (ADR-0089).
+func (s *Service) holes(ctx context.Context, q *db.Queries, of *uuid.UUID) ([]need, error) {
+	rows, err := q.HolesThatNeed(ctx, db.HolesThatNeedParams{ResellerID: of})
+	if err != nil {
+		return nil, err
+	}
+	return together(holeNeeds(rows), func(all []need) need {
+		return need{id: "holes", kind: needv1.OpenNeedKind_OPEN_NEED_KIND_SECURITY, title: number(len(all)) + " sites have a hole that anybody can use", action: lookAll, link: "/console/wordpress"}
+	}), nil
+}
+
+// holeNeeds has one entry for each site, in the order of the rows, which has those of a site together.
+func holeNeeds(rows []db.HolesThatNeedRow) []need {
+	var out []need
+	for i := 0; i < len(rows); {
+		j := i
+		for j < len(rows) && rows[j].SiteID == rows[i].SiteID {
+			j++
+		}
+		first, n := rows[i], j-i
+		name := hosting.PartName(first.Kind, first.Folder, first.Title)
+		x := need{
+			id: "holes:" + first.SiteID.String(), kind: needv1.OpenNeedKind_OPEN_NEED_KIND_SECURITY, urgency: soon, title: name + " on " + first.Site + " has a hole",
+			why: sentence(hosting.HolesSay(first.Holes)), action: look, link: site(first.AccountID, first.Site), since: *first.OpenSince,
+		}
+		if n > 1 {
+			x.title = name + " and " + plural(n-1, "one more", "more") + " on " + first.Site + " have holes"
+		}
+		if first.Grade == 3 {
+			x.urgency = now
+			x.title = strings.Replace(x.title, "a hole", "a hole that anybody can use", 1)
+		}
+		switch {
+		case first.UpdateCloses:
+			x.why += " Version " + first.Newest + " closes it."
+			x.action = "Close it"
+		case first.Gone:
+			x.why += " No update will come: WordPress.org has taken it away."
+		default:
+			x.why += " No update closes it yet."
+		}
+		out = append(out, x)
+		i = j
+	}
+	return out
 }
 
 // together has one entry stand for many of a kind: a list of forty is none.

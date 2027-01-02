@@ -25,6 +25,208 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// WordPressHoleGrade is how urgent a hole is for a site.
+type WordPressHoleGrade int32
+
+const (
+	WordPressHoleGrade_WORD_PRESS_HOLE_GRADE_UNSPECIFIED WordPressHoleGrade = 0
+	// Only administrators can use it, or it does little, or the plugin is turned off.
+	WordPressHoleGrade_WORD_PRESS_HOLE_GRADE_BETTER WordPressHoleGrade = 1
+	// It needs an account, or a click of somebody's.
+	WordPressHoleGrade_WORD_PRESS_HOLE_GRADE_SOON WordPressHoleGrade = 2
+	// Anybody can use it, and it is bad; or it is being used.
+	WordPressHoleGrade_WORD_PRESS_HOLE_GRADE_NOW WordPressHoleGrade = 3
+)
+
+// Enum value maps for WordPressHoleGrade.
+var (
+	WordPressHoleGrade_name = map[int32]string{
+		0: "WORD_PRESS_HOLE_GRADE_UNSPECIFIED",
+		1: "WORD_PRESS_HOLE_GRADE_BETTER",
+		2: "WORD_PRESS_HOLE_GRADE_SOON",
+		3: "WORD_PRESS_HOLE_GRADE_NOW",
+	}
+	WordPressHoleGrade_value = map[string]int32{
+		"WORD_PRESS_HOLE_GRADE_UNSPECIFIED": 0,
+		"WORD_PRESS_HOLE_GRADE_BETTER":      1,
+		"WORD_PRESS_HOLE_GRADE_SOON":        2,
+		"WORD_PRESS_HOLE_GRADE_NOW":         3,
+	}
+)
+
+func (x WordPressHoleGrade) Enum() *WordPressHoleGrade {
+	p := new(WordPressHoleGrade)
+	*p = x
+	return p
+}
+
+func (x WordPressHoleGrade) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (WordPressHoleGrade) Descriptor() protoreflect.EnumDescriptor {
+	return file_innkeeper_hosting_v1_wordpress_proto_enumTypes[0].Descriptor()
+}
+
+func (WordPressHoleGrade) Type() protoreflect.EnumType {
+	return &file_innkeeper_hosting_v1_wordpress_proto_enumTypes[0]
+}
+
+func (x WordPressHoleGrade) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use WordPressHoleGrade.Descriptor instead.
+func (WordPressHoleGrade) EnumDescriptor() ([]byte, []int) {
+	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{0}
+}
+
+// WordPressHoleUser is who can use a hole.
+type WordPressHoleUser int32
+
+const (
+	// Nobody says.
+	WordPressHoleUser_WORD_PRESS_HOLE_USER_UNSPECIFIED WordPressHoleUser = 0
+	WordPressHoleUser_WORD_PRESS_HOLE_USER_ANYONE      WordPressHoleUser = 1
+	// With any account, such as a customer of a shop.
+	WordPressHoleUser_WORD_PRESS_HOLE_USER_ACCOUNT WordPressHoleUser = 2
+	// Who may write in the site.
+	WordPressHoleUser_WORD_PRESS_HOLE_USER_WRITER WordPressHoleUser = 3
+	// With an account, and nobody says which kind.
+	WordPressHoleUser_WORD_PRESS_HOLE_USER_LOGIN         WordPressHoleUser = 4
+	WordPressHoleUser_WORD_PRESS_HOLE_USER_ADMINISTRATOR WordPressHoleUser = 5
+)
+
+// Enum value maps for WordPressHoleUser.
+var (
+	WordPressHoleUser_name = map[int32]string{
+		0: "WORD_PRESS_HOLE_USER_UNSPECIFIED",
+		1: "WORD_PRESS_HOLE_USER_ANYONE",
+		2: "WORD_PRESS_HOLE_USER_ACCOUNT",
+		3: "WORD_PRESS_HOLE_USER_WRITER",
+		4: "WORD_PRESS_HOLE_USER_LOGIN",
+		5: "WORD_PRESS_HOLE_USER_ADMINISTRATOR",
+	}
+	WordPressHoleUser_value = map[string]int32{
+		"WORD_PRESS_HOLE_USER_UNSPECIFIED":   0,
+		"WORD_PRESS_HOLE_USER_ANYONE":        1,
+		"WORD_PRESS_HOLE_USER_ACCOUNT":       2,
+		"WORD_PRESS_HOLE_USER_WRITER":        3,
+		"WORD_PRESS_HOLE_USER_LOGIN":         4,
+		"WORD_PRESS_HOLE_USER_ADMINISTRATOR": 5,
+	}
+)
+
+func (x WordPressHoleUser) Enum() *WordPressHoleUser {
+	p := new(WordPressHoleUser)
+	*p = x
+	return p
+}
+
+func (x WordPressHoleUser) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (WordPressHoleUser) Descriptor() protoreflect.EnumDescriptor {
+	return file_innkeeper_hosting_v1_wordpress_proto_enumTypes[1].Descriptor()
+}
+
+func (WordPressHoleUser) Type() protoreflect.EnumType {
+	return &file_innkeeper_hosting_v1_wordpress_proto_enumTypes[1]
+}
+
+func (x WordPressHoleUser) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use WordPressHoleUser.Descriptor instead.
+func (WordPressHoleUser) EnumDescriptor() ([]byte, []int) {
+	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{1}
+}
+
+// WordPressHoleUse is what they can do with it.
+type WordPressHoleUse int32
+
+const (
+	// Nobody says.
+	WordPressHoleUse_WORD_PRESS_HOLE_USE_UNSPECIFIED WordPressHoleUse = 0
+	// Run programs of their own.
+	WordPressHoleUse_WORD_PRESS_HOLE_USE_RUNS WordPressHoleUse = 1
+	// Get in as somebody else, or get more rights.
+	WordPressHoleUse_WORD_PRESS_HOLE_USE_TAKES    WordPressHoleUse = 2
+	WordPressHoleUse_WORD_PRESS_HOLE_USE_DATABASE WordPressHoleUse = 3
+	WordPressHoleUse_WORD_PRESS_HOLE_USE_FILES    WordPressHoleUse = 4
+	// Put scripts into pages.
+	WordPressHoleUse_WORD_PRESS_HOLE_USE_SCRIPTS WordPressHoleUse = 5
+	// Do what only others may.
+	WordPressHoleUse_WORD_PRESS_HOLE_USE_RIGHTS WordPressHoleUse = 6
+	// See what is not for them.
+	WordPressHoleUse_WORD_PRESS_HOLE_USE_SEES WordPressHoleUse = 7
+	// Have somebody who is signed in do something unawares.
+	WordPressHoleUse_WORD_PRESS_HOLE_USE_TRICKS WordPressHoleUse = 8
+	// Have the server ask others for them.
+	WordPressHoleUse_WORD_PRESS_HOLE_USE_CALLS WordPressHoleUse = 9
+	// Lead visitors elsewhere.
+	WordPressHoleUse_WORD_PRESS_HOLE_USE_LEADS WordPressHoleUse = 10
+)
+
+// Enum value maps for WordPressHoleUse.
+var (
+	WordPressHoleUse_name = map[int32]string{
+		0:  "WORD_PRESS_HOLE_USE_UNSPECIFIED",
+		1:  "WORD_PRESS_HOLE_USE_RUNS",
+		2:  "WORD_PRESS_HOLE_USE_TAKES",
+		3:  "WORD_PRESS_HOLE_USE_DATABASE",
+		4:  "WORD_PRESS_HOLE_USE_FILES",
+		5:  "WORD_PRESS_HOLE_USE_SCRIPTS",
+		6:  "WORD_PRESS_HOLE_USE_RIGHTS",
+		7:  "WORD_PRESS_HOLE_USE_SEES",
+		8:  "WORD_PRESS_HOLE_USE_TRICKS",
+		9:  "WORD_PRESS_HOLE_USE_CALLS",
+		10: "WORD_PRESS_HOLE_USE_LEADS",
+	}
+	WordPressHoleUse_value = map[string]int32{
+		"WORD_PRESS_HOLE_USE_UNSPECIFIED": 0,
+		"WORD_PRESS_HOLE_USE_RUNS":        1,
+		"WORD_PRESS_HOLE_USE_TAKES":       2,
+		"WORD_PRESS_HOLE_USE_DATABASE":    3,
+		"WORD_PRESS_HOLE_USE_FILES":       4,
+		"WORD_PRESS_HOLE_USE_SCRIPTS":     5,
+		"WORD_PRESS_HOLE_USE_RIGHTS":      6,
+		"WORD_PRESS_HOLE_USE_SEES":        7,
+		"WORD_PRESS_HOLE_USE_TRICKS":      8,
+		"WORD_PRESS_HOLE_USE_CALLS":       9,
+		"WORD_PRESS_HOLE_USE_LEADS":       10,
+	}
+)
+
+func (x WordPressHoleUse) Enum() *WordPressHoleUse {
+	p := new(WordPressHoleUse)
+	*p = x
+	return p
+}
+
+func (x WordPressHoleUse) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (WordPressHoleUse) Descriptor() protoreflect.EnumDescriptor {
+	return file_innkeeper_hosting_v1_wordpress_proto_enumTypes[2].Descriptor()
+}
+
+func (WordPressHoleUse) Type() protoreflect.EnumType {
+	return &file_innkeeper_hosting_v1_wordpress_proto_enumTypes[2]
+}
+
+func (x WordPressHoleUse) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use WordPressHoleUse.Descriptor instead.
+func (WordPressHoleUse) EnumDescriptor() ([]byte, []int) {
+	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{2}
+}
+
 type WordPressChangeKind int32
 
 const (
@@ -92,11 +294,11 @@ func (x WordPressChangeKind) String() string {
 }
 
 func (WordPressChangeKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_innkeeper_hosting_v1_wordpress_proto_enumTypes[0].Descriptor()
+	return file_innkeeper_hosting_v1_wordpress_proto_enumTypes[3].Descriptor()
 }
 
 func (WordPressChangeKind) Type() protoreflect.EnumType {
-	return &file_innkeeper_hosting_v1_wordpress_proto_enumTypes[0]
+	return &file_innkeeper_hosting_v1_wordpress_proto_enumTypes[3]
 }
 
 func (x WordPressChangeKind) Number() protoreflect.EnumNumber {
@@ -105,7 +307,7 @@ func (x WordPressChangeKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use WordPressChangeKind.Descriptor instead.
 func (WordPressChangeKind) EnumDescriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{0}
+	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{3}
 }
 
 type WordPressChangeState int32
@@ -144,11 +346,11 @@ func (x WordPressChangeState) String() string {
 }
 
 func (WordPressChangeState) Descriptor() protoreflect.EnumDescriptor {
-	return file_innkeeper_hosting_v1_wordpress_proto_enumTypes[1].Descriptor()
+	return file_innkeeper_hosting_v1_wordpress_proto_enumTypes[4].Descriptor()
 }
 
 func (WordPressChangeState) Type() protoreflect.EnumType {
-	return &file_innkeeper_hosting_v1_wordpress_proto_enumTypes[1]
+	return &file_innkeeper_hosting_v1_wordpress_proto_enumTypes[4]
 }
 
 func (x WordPressChangeState) Number() protoreflect.EnumNumber {
@@ -157,7 +359,7 @@ func (x WordPressChangeState) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use WordPressChangeState.Descriptor instead.
 func (WordPressChangeState) EnumDescriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{1}
+	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{4}
 }
 
 type WordPressJobKind int32
@@ -200,11 +402,11 @@ func (x WordPressJobKind) String() string {
 }
 
 func (WordPressJobKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_innkeeper_hosting_v1_wordpress_proto_enumTypes[2].Descriptor()
+	return file_innkeeper_hosting_v1_wordpress_proto_enumTypes[5].Descriptor()
 }
 
 func (WordPressJobKind) Type() protoreflect.EnumType {
-	return &file_innkeeper_hosting_v1_wordpress_proto_enumTypes[2]
+	return &file_innkeeper_hosting_v1_wordpress_proto_enumTypes[5]
 }
 
 func (x WordPressJobKind) Number() protoreflect.EnumNumber {
@@ -213,7 +415,7 @@ func (x WordPressJobKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use WordPressJobKind.Descriptor instead.
 func (WordPressJobKind) EnumDescriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{2}
+	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{5}
 }
 
 type WordPressJobState int32
@@ -257,11 +459,11 @@ func (x WordPressJobState) String() string {
 }
 
 func (WordPressJobState) Descriptor() protoreflect.EnumDescriptor {
-	return file_innkeeper_hosting_v1_wordpress_proto_enumTypes[3].Descriptor()
+	return file_innkeeper_hosting_v1_wordpress_proto_enumTypes[6].Descriptor()
 }
 
 func (WordPressJobState) Type() protoreflect.EnumType {
-	return &file_innkeeper_hosting_v1_wordpress_proto_enumTypes[3]
+	return &file_innkeeper_hosting_v1_wordpress_proto_enumTypes[6]
 }
 
 func (x WordPressJobState) Number() protoreflect.EnumNumber {
@@ -270,7 +472,7 @@ func (x WordPressJobState) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use WordPressJobState.Descriptor instead.
 func (WordPressJobState) EnumDescriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{3}
+	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{6}
 }
 
 type WordPressTryState int32
@@ -315,11 +517,11 @@ func (x WordPressTryState) String() string {
 }
 
 func (WordPressTryState) Descriptor() protoreflect.EnumDescriptor {
-	return file_innkeeper_hosting_v1_wordpress_proto_enumTypes[4].Descriptor()
+	return file_innkeeper_hosting_v1_wordpress_proto_enumTypes[7].Descriptor()
 }
 
 func (WordPressTryState) Type() protoreflect.EnumType {
-	return &file_innkeeper_hosting_v1_wordpress_proto_enumTypes[4]
+	return &file_innkeeper_hosting_v1_wordpress_proto_enumTypes[7]
 }
 
 func (x WordPressTryState) Number() protoreflect.EnumNumber {
@@ -328,7 +530,7 @@ func (x WordPressTryState) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use WordPressTryState.Descriptor instead.
 func (WordPressTryState) EnumDescriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{4}
+	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{7}
 }
 
 type WordPressTryOutcome int32
@@ -377,11 +579,11 @@ func (x WordPressTryOutcome) String() string {
 }
 
 func (WordPressTryOutcome) Descriptor() protoreflect.EnumDescriptor {
-	return file_innkeeper_hosting_v1_wordpress_proto_enumTypes[5].Descriptor()
+	return file_innkeeper_hosting_v1_wordpress_proto_enumTypes[8].Descriptor()
 }
 
 func (WordPressTryOutcome) Type() protoreflect.EnumType {
-	return &file_innkeeper_hosting_v1_wordpress_proto_enumTypes[5]
+	return &file_innkeeper_hosting_v1_wordpress_proto_enumTypes[8]
 }
 
 func (x WordPressTryOutcome) Number() protoreflect.EnumNumber {
@@ -390,7 +592,7 @@ func (x WordPressTryOutcome) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use WordPressTryOutcome.Descriptor instead.
 func (WordPressTryOutcome) EnumDescriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{5}
+	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{8}
 }
 
 type WordPressTriedKind int32
@@ -429,11 +631,11 @@ func (x WordPressTriedKind) String() string {
 }
 
 func (WordPressTriedKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_innkeeper_hosting_v1_wordpress_proto_enumTypes[6].Descriptor()
+	return file_innkeeper_hosting_v1_wordpress_proto_enumTypes[9].Descriptor()
 }
 
 func (WordPressTriedKind) Type() protoreflect.EnumType {
-	return &file_innkeeper_hosting_v1_wordpress_proto_enumTypes[6]
+	return &file_innkeeper_hosting_v1_wordpress_proto_enumTypes[9]
 }
 
 func (x WordPressTriedKind) Number() protoreflect.EnumNumber {
@@ -442,7 +644,7 @@ func (x WordPressTriedKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use WordPressTriedKind.Descriptor instead.
 func (WordPressTriedKind) EnumDescriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{6}
+	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{9}
 }
 
 type WordPressTriedState int32
@@ -484,11 +686,11 @@ func (x WordPressTriedState) String() string {
 }
 
 func (WordPressTriedState) Descriptor() protoreflect.EnumDescriptor {
-	return file_innkeeper_hosting_v1_wordpress_proto_enumTypes[7].Descriptor()
+	return file_innkeeper_hosting_v1_wordpress_proto_enumTypes[10].Descriptor()
 }
 
 func (WordPressTriedState) Type() protoreflect.EnumType {
-	return &file_innkeeper_hosting_v1_wordpress_proto_enumTypes[7]
+	return &file_innkeeper_hosting_v1_wordpress_proto_enumTypes[10]
 }
 
 func (x WordPressTriedState) Number() protoreflect.EnumNumber {
@@ -497,7 +699,7 @@ func (x WordPressTriedState) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use WordPressTriedState.Descriptor instead.
 func (WordPressTriedState) EnumDescriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{7}
+	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{10}
 }
 
 type WordPressFaultKind int32
@@ -563,11 +765,11 @@ func (x WordPressFaultKind) String() string {
 }
 
 func (WordPressFaultKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_innkeeper_hosting_v1_wordpress_proto_enumTypes[8].Descriptor()
+	return file_innkeeper_hosting_v1_wordpress_proto_enumTypes[11].Descriptor()
 }
 
 func (WordPressFaultKind) Type() protoreflect.EnumType {
-	return &file_innkeeper_hosting_v1_wordpress_proto_enumTypes[8]
+	return &file_innkeeper_hosting_v1_wordpress_proto_enumTypes[11]
 }
 
 func (x WordPressFaultKind) Number() protoreflect.EnumNumber {
@@ -576,7 +778,7 @@ func (x WordPressFaultKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use WordPressFaultKind.Descriptor instead.
 func (WordPressFaultKind) EnumDescriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{8}
+	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{11}
 }
 
 type ReadWordPressRequest struct {
@@ -709,7 +911,11 @@ type WordPress struct {
 	MoveTo string `protobuf:"bytes,9,opt,name=move_to,json=moveTo,proto3" json:"move_to,omitempty"`
 	// Of a copy of another site: what is held back in it. Not set if its own code
 	// does not run, or for a site that is no copy.
-	Held          *WordPressHeld `protobuf:"bytes,10,opt,name=held,proto3" json:"held,omitempty"`
+	Held *WordPressHeld `protobuf:"bytes,10,opt,name=held,proto3" json:"held,omitempty"`
+	// The known holes in WordPress itself; not set if there are none (ADR-0089).
+	Holes *WordPressHoles `protobuf:"bytes,11,opt,name=holes,proto3" json:"holes,omitempty"`
+	// When the list of holes was made by which this is known. Not set if there is none: then nobody knows of any.
+	HolesKnownAt  *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=holes_known_at,json=holesKnownAt,proto3" json:"holes_known_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -814,6 +1020,181 @@ func (x *WordPress) GetHeld() *WordPressHeld {
 	return nil
 }
 
+func (x *WordPress) GetHoles() *WordPressHoles {
+	if x != nil {
+		return x.Holes
+	}
+	return nil
+}
+
+func (x *WordPress) GetHolesKnownAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.HolesKnownAt
+	}
+	return nil
+}
+
+// WordPressHoles are the known holes in the version of something that a site has.
+type WordPressHoles struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// How urgent the worst of them is.
+	Grade WordPressHoleGrade `protobuf:"varint,1,opt,name=grade,proto3,enum=innkeeper.hosting.v1.WordPressHoleGrade" json:"grade,omitempty"`
+	// The worst first.
+	Holes []*WordPressHole `protobuf:"bytes,2,rep,name=holes,proto3" json:"holes,omitempty"`
+	// The newer version that there is closes all of them.
+	UpdateCloses  bool `protobuf:"varint,3,opt,name=update_closes,json=updateCloses,proto3" json:"update_closes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WordPressHoles) Reset() {
+	*x = WordPressHoles{}
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WordPressHoles) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WordPressHoles) ProtoMessage() {}
+
+func (x *WordPressHoles) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WordPressHoles.ProtoReflect.Descriptor instead.
+func (*WordPressHoles) Descriptor() ([]byte, []int) {
+	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *WordPressHoles) GetGrade() WordPressHoleGrade {
+	if x != nil {
+		return x.Grade
+	}
+	return WordPressHoleGrade_WORD_PRESS_HOLE_GRADE_UNSPECIFIED
+}
+
+func (x *WordPressHoles) GetHoles() []*WordPressHole {
+	if x != nil {
+		return x.Holes
+	}
+	return nil
+}
+
+func (x *WordPressHoles) GetUpdateCloses() bool {
+	if x != nil {
+		return x.UpdateCloses
+	}
+	return false
+}
+
+// WordPressHole is one that is in the public CVE list.
+type WordPressHole struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Its number, such as "CVE-2026-48888". Empty if WordPress.org alone knows of it.
+	Cve   string             `protobuf:"bytes,1,opt,name=cve,proto3" json:"cve,omitempty"`
+	Grade WordPressHoleGrade `protobuf:"varint,2,opt,name=grade,proto3,enum=innkeeper.hosting.v1.WordPressHoleGrade" json:"grade,omitempty"`
+	Who   WordPressHoleUser  `protobuf:"varint,3,opt,name=who,proto3,enum=innkeeper.hosting.v1.WordPressHoleUser" json:"who,omitempty"`
+	// Somebody with more rights has to open a page or a link for it.
+	Click bool             `protobuf:"varint,4,opt,name=click,proto3" json:"click,omitempty"`
+	What  WordPressHoleUse `protobuf:"varint,5,opt,name=what,proto3,enum=innkeeper.hosting.v1.WordPressHoleUse" json:"what,omitempty"`
+	// How bad it is, from 0 to 10, as those who found it say; 0 if they do not.
+	Points float64 `protobuf:"fixed64,6,opt,name=points,proto3" json:"points,omitempty"`
+	// It is known that somebody breaks into sites by it.
+	Used          bool `protobuf:"varint,7,opt,name=used,proto3" json:"used,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WordPressHole) Reset() {
+	*x = WordPressHole{}
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WordPressHole) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WordPressHole) ProtoMessage() {}
+
+func (x *WordPressHole) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WordPressHole.ProtoReflect.Descriptor instead.
+func (*WordPressHole) Descriptor() ([]byte, []int) {
+	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *WordPressHole) GetCve() string {
+	if x != nil {
+		return x.Cve
+	}
+	return ""
+}
+
+func (x *WordPressHole) GetGrade() WordPressHoleGrade {
+	if x != nil {
+		return x.Grade
+	}
+	return WordPressHoleGrade_WORD_PRESS_HOLE_GRADE_UNSPECIFIED
+}
+
+func (x *WordPressHole) GetWho() WordPressHoleUser {
+	if x != nil {
+		return x.Who
+	}
+	return WordPressHoleUser_WORD_PRESS_HOLE_USER_UNSPECIFIED
+}
+
+func (x *WordPressHole) GetClick() bool {
+	if x != nil {
+		return x.Click
+	}
+	return false
+}
+
+func (x *WordPressHole) GetWhat() WordPressHoleUse {
+	if x != nil {
+		return x.What
+	}
+	return WordPressHoleUse_WORD_PRESS_HOLE_USE_UNSPECIFIED
+}
+
+func (x *WordPressHole) GetPoints() float64 {
+	if x != nil {
+		return x.Points
+	}
+	return 0
+}
+
+func (x *WordPressHole) GetUsed() bool {
+	if x != nil {
+		return x.Used
+	}
+	return false
+}
+
 // WordPressHeld is what a copy does not do (ADR-0087).
 type WordPressHeld struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -830,7 +1211,7 @@ type WordPressHeld struct {
 
 func (x *WordPressHeld) Reset() {
 	*x = WordPressHeld{}
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[3]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -842,7 +1223,7 @@ func (x *WordPressHeld) String() string {
 func (*WordPressHeld) ProtoMessage() {}
 
 func (x *WordPressHeld) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[3]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -855,7 +1236,7 @@ func (x *WordPressHeld) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WordPressHeld.ProtoReflect.Descriptor instead.
 func (*WordPressHeld) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{3}
+	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *WordPressHeld) GetPaymentsInTest() []string {
@@ -887,15 +1268,17 @@ type WordPressExtension struct {
 	Title   string `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
 	Version string `protobuf:"bytes,3,opt,name=version,proto3" json:"version,omitempty"`
 	// The newest version, if it can be updated.
-	NewVersion    string `protobuf:"bytes,4,opt,name=new_version,json=newVersion,proto3" json:"new_version,omitempty"`
-	Active        bool   `protobuf:"varint,5,opt,name=active,proto3" json:"active,omitempty"`
+	NewVersion string `protobuf:"bytes,4,opt,name=new_version,json=newVersion,proto3" json:"new_version,omitempty"`
+	Active     bool   `protobuf:"varint,5,opt,name=active,proto3" json:"active,omitempty"`
+	// The known holes in this version; not set if there are none.
+	Holes         *WordPressHoles `protobuf:"bytes,6,opt,name=holes,proto3" json:"holes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *WordPressExtension) Reset() {
 	*x = WordPressExtension{}
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[4]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -907,7 +1290,7 @@ func (x *WordPressExtension) String() string {
 func (*WordPressExtension) ProtoMessage() {}
 
 func (x *WordPressExtension) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[4]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -920,7 +1303,7 @@ func (x *WordPressExtension) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WordPressExtension.ProtoReflect.Descriptor instead.
 func (*WordPressExtension) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{4}
+	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *WordPressExtension) GetName() string {
@@ -958,6 +1341,13 @@ func (x *WordPressExtension) GetActive() bool {
 	return false
 }
 
+func (x *WordPressExtension) GetHoles() *WordPressHoles {
+	if x != nil {
+		return x.Holes
+	}
+	return nil
+}
+
 type WordPressAdministrator struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Login         string                 `protobuf:"bytes,1,opt,name=login,proto3" json:"login,omitempty"`
@@ -968,7 +1358,7 @@ type WordPressAdministrator struct {
 
 func (x *WordPressAdministrator) Reset() {
 	*x = WordPressAdministrator{}
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[5]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -980,7 +1370,7 @@ func (x *WordPressAdministrator) String() string {
 func (*WordPressAdministrator) ProtoMessage() {}
 
 func (x *WordPressAdministrator) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[5]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -993,7 +1383,7 @@ func (x *WordPressAdministrator) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WordPressAdministrator.ProtoReflect.Descriptor instead.
 func (*WordPressAdministrator) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{5}
+	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *WordPressAdministrator) GetLogin() string {
@@ -1021,7 +1411,7 @@ type SignInToWordPressRequest struct {
 
 func (x *SignInToWordPressRequest) Reset() {
 	*x = SignInToWordPressRequest{}
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[6]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1033,7 +1423,7 @@ func (x *SignInToWordPressRequest) String() string {
 func (*SignInToWordPressRequest) ProtoMessage() {}
 
 func (x *SignInToWordPressRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[6]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1046,7 +1436,7 @@ func (x *SignInToWordPressRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SignInToWordPressRequest.ProtoReflect.Descriptor instead.
 func (*SignInToWordPressRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{6}
+	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *SignInToWordPressRequest) GetSiteId() string {
@@ -1081,7 +1471,7 @@ type SignInToWordPressResponse struct {
 
 func (x *SignInToWordPressResponse) Reset() {
 	*x = SignInToWordPressResponse{}
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[7]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1093,7 +1483,7 @@ func (x *SignInToWordPressResponse) String() string {
 func (*SignInToWordPressResponse) ProtoMessage() {}
 
 func (x *SignInToWordPressResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[7]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1106,7 +1496,7 @@ func (x *SignInToWordPressResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SignInToWordPressResponse.ProtoReflect.Descriptor instead.
 func (*SignInToWordPressResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{7}
+	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *SignInToWordPressResponse) GetUrl() string {
@@ -1158,7 +1548,7 @@ type UpdateWordPressRequest struct {
 
 func (x *UpdateWordPressRequest) Reset() {
 	*x = UpdateWordPressRequest{}
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[8]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1170,7 +1560,7 @@ func (x *UpdateWordPressRequest) String() string {
 func (*UpdateWordPressRequest) ProtoMessage() {}
 
 func (x *UpdateWordPressRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[8]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1183,7 +1573,7 @@ func (x *UpdateWordPressRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateWordPressRequest.ProtoReflect.Descriptor instead.
 func (*UpdateWordPressRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{8}
+	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *UpdateWordPressRequest) GetSiteId() string {
@@ -1229,7 +1619,7 @@ type UpdateWordPressResponse struct {
 
 func (x *UpdateWordPressResponse) Reset() {
 	*x = UpdateWordPressResponse{}
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[9]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1241,7 +1631,7 @@ func (x *UpdateWordPressResponse) String() string {
 func (*UpdateWordPressResponse) ProtoMessage() {}
 
 func (x *UpdateWordPressResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[9]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1254,7 +1644,7 @@ func (x *UpdateWordPressResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateWordPressResponse.ProtoReflect.Descriptor instead.
 func (*UpdateWordPressResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{9}
+	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{11}
 }
 
 type UndoWordPressUpdateRequest struct {
@@ -1266,7 +1656,7 @@ type UndoWordPressUpdateRequest struct {
 
 func (x *UndoWordPressUpdateRequest) Reset() {
 	*x = UndoWordPressUpdateRequest{}
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[10]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1278,7 +1668,7 @@ func (x *UndoWordPressUpdateRequest) String() string {
 func (*UndoWordPressUpdateRequest) ProtoMessage() {}
 
 func (x *UndoWordPressUpdateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[10]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1291,7 +1681,7 @@ func (x *UndoWordPressUpdateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UndoWordPressUpdateRequest.ProtoReflect.Descriptor instead.
 func (*UndoWordPressUpdateRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{10}
+	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *UndoWordPressUpdateRequest) GetSiteId() string {
@@ -1309,7 +1699,7 @@ type UndoWordPressUpdateResponse struct {
 
 func (x *UndoWordPressUpdateResponse) Reset() {
 	*x = UndoWordPressUpdateResponse{}
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[11]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1321,7 +1711,7 @@ func (x *UndoWordPressUpdateResponse) String() string {
 func (*UndoWordPressUpdateResponse) ProtoMessage() {}
 
 func (x *UndoWordPressUpdateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[11]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1334,7 +1724,7 @@ func (x *UndoWordPressUpdateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UndoWordPressUpdateResponse.ProtoReflect.Descriptor instead.
 func (*UndoWordPressUpdateResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{11}
+	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{13}
 }
 
 type MoveWordPressRequest struct {
@@ -1349,7 +1739,7 @@ type MoveWordPressRequest struct {
 
 func (x *MoveWordPressRequest) Reset() {
 	*x = MoveWordPressRequest{}
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[12]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1361,7 +1751,7 @@ func (x *MoveWordPressRequest) String() string {
 func (*MoveWordPressRequest) ProtoMessage() {}
 
 func (x *MoveWordPressRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[12]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1374,7 +1764,7 @@ func (x *MoveWordPressRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MoveWordPressRequest.ProtoReflect.Descriptor instead.
 func (*MoveWordPressRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{12}
+	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *MoveWordPressRequest) GetSiteId() string {
@@ -1399,7 +1789,7 @@ type MoveWordPressResponse struct {
 
 func (x *MoveWordPressResponse) Reset() {
 	*x = MoveWordPressResponse{}
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[13]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1411,7 +1801,7 @@ func (x *MoveWordPressResponse) String() string {
 func (*MoveWordPressResponse) ProtoMessage() {}
 
 func (x *MoveWordPressResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[13]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1424,7 +1814,7 @@ func (x *MoveWordPressResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MoveWordPressResponse.ProtoReflect.Descriptor instead.
 func (*MoveWordPressResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{13}
+	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{15}
 }
 
 type CopyWordPressRequest struct {
@@ -1438,7 +1828,7 @@ type CopyWordPressRequest struct {
 
 func (x *CopyWordPressRequest) Reset() {
 	*x = CopyWordPressRequest{}
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[14]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1450,7 +1840,7 @@ func (x *CopyWordPressRequest) String() string {
 func (*CopyWordPressRequest) ProtoMessage() {}
 
 func (x *CopyWordPressRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[14]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1463,7 +1853,7 @@ func (x *CopyWordPressRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CopyWordPressRequest.ProtoReflect.Descriptor instead.
 func (*CopyWordPressRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{14}
+	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *CopyWordPressRequest) GetSiteId() string {
@@ -1489,7 +1879,7 @@ type CopyWordPressResponse struct {
 
 func (x *CopyWordPressResponse) Reset() {
 	*x = CopyWordPressResponse{}
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[15]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1501,7 +1891,7 @@ func (x *CopyWordPressResponse) String() string {
 func (*CopyWordPressResponse) ProtoMessage() {}
 
 func (x *CopyWordPressResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[15]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1514,7 +1904,7 @@ func (x *CopyWordPressResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CopyWordPressResponse.ProtoReflect.Descriptor instead.
 func (*CopyWordPressResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{15}
+	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *CopyWordPressResponse) GetSite() *Site {
@@ -1534,7 +1924,7 @@ type CompareWordPressCopyRequest struct {
 
 func (x *CompareWordPressCopyRequest) Reset() {
 	*x = CompareWordPressCopyRequest{}
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[16]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1546,7 +1936,7 @@ func (x *CompareWordPressCopyRequest) String() string {
 func (*CompareWordPressCopyRequest) ProtoMessage() {}
 
 func (x *CompareWordPressCopyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[16]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1559,7 +1949,7 @@ func (x *CompareWordPressCopyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompareWordPressCopyRequest.ProtoReflect.Descriptor instead.
 func (*CompareWordPressCopyRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{16}
+	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *CompareWordPressCopyRequest) GetSiteId() string {
@@ -1584,7 +1974,7 @@ type CompareWordPressCopyResponse struct {
 
 func (x *CompareWordPressCopyResponse) Reset() {
 	*x = CompareWordPressCopyResponse{}
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[17]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1596,7 +1986,7 @@ func (x *CompareWordPressCopyResponse) String() string {
 func (*CompareWordPressCopyResponse) ProtoMessage() {}
 
 func (x *CompareWordPressCopyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[17]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1609,7 +1999,7 @@ func (x *CompareWordPressCopyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompareWordPressCopyResponse.ProtoReflect.Descriptor instead.
 func (*CompareWordPressCopyResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{17}
+	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *CompareWordPressCopyResponse) GetChanges() []*WordPressChange {
@@ -1655,7 +2045,7 @@ type WordPressSince struct {
 
 func (x *WordPressSince) Reset() {
 	*x = WordPressSince{}
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[18]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1667,7 +2057,7 @@ func (x *WordPressSince) String() string {
 func (*WordPressSince) ProtoMessage() {}
 
 func (x *WordPressSince) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[18]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1680,7 +2070,7 @@ func (x *WordPressSince) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WordPressSince.ProtoReflect.Descriptor instead.
 func (*WordPressSince) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{18}
+	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *WordPressSince) GetOrders() uint32 {
@@ -1743,7 +2133,7 @@ type WordPressChange struct {
 
 func (x *WordPressChange) Reset() {
 	*x = WordPressChange{}
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[19]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1755,7 +2145,7 @@ func (x *WordPressChange) String() string {
 func (*WordPressChange) ProtoMessage() {}
 
 func (x *WordPressChange) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[19]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1768,7 +2158,7 @@ func (x *WordPressChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WordPressChange.ProtoReflect.Descriptor instead.
 func (*WordPressChange) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{19}
+	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *WordPressChange) GetId() string {
@@ -1870,7 +2260,7 @@ type BringWordPressCopyRequest struct {
 
 func (x *BringWordPressCopyRequest) Reset() {
 	*x = BringWordPressCopyRequest{}
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[20]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1882,7 +2272,7 @@ func (x *BringWordPressCopyRequest) String() string {
 func (*BringWordPressCopyRequest) ProtoMessage() {}
 
 func (x *BringWordPressCopyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[20]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1895,7 +2285,7 @@ func (x *BringWordPressCopyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BringWordPressCopyRequest.ProtoReflect.Descriptor instead.
 func (*BringWordPressCopyRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{20}
+	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *BringWordPressCopyRequest) GetSiteId() string {
@@ -1927,7 +2317,7 @@ type BringWordPressCopyResponse struct {
 
 func (x *BringWordPressCopyResponse) Reset() {
 	*x = BringWordPressCopyResponse{}
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[21]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1939,7 +2329,7 @@ func (x *BringWordPressCopyResponse) String() string {
 func (*BringWordPressCopyResponse) ProtoMessage() {}
 
 func (x *BringWordPressCopyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[21]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1952,7 +2342,7 @@ func (x *BringWordPressCopyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BringWordPressCopyResponse.ProtoReflect.Descriptor instead.
 func (*BringWordPressCopyResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{21}
+	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{23}
 }
 
 type ListHeldMailsRequest struct {
@@ -1964,7 +2354,7 @@ type ListHeldMailsRequest struct {
 
 func (x *ListHeldMailsRequest) Reset() {
 	*x = ListHeldMailsRequest{}
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[22]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1976,7 +2366,7 @@ func (x *ListHeldMailsRequest) String() string {
 func (*ListHeldMailsRequest) ProtoMessage() {}
 
 func (x *ListHeldMailsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[22]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1989,7 +2379,7 @@ func (x *ListHeldMailsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListHeldMailsRequest.ProtoReflect.Descriptor instead.
 func (*ListHeldMailsRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{22}
+	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ListHeldMailsRequest) GetSiteId() string {
@@ -2008,7 +2398,7 @@ type ListHeldMailsResponse struct {
 
 func (x *ListHeldMailsResponse) Reset() {
 	*x = ListHeldMailsResponse{}
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[23]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2020,7 +2410,7 @@ func (x *ListHeldMailsResponse) String() string {
 func (*ListHeldMailsResponse) ProtoMessage() {}
 
 func (x *ListHeldMailsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[23]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2033,7 +2423,7 @@ func (x *ListHeldMailsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListHeldMailsResponse.ProtoReflect.Descriptor instead.
 func (*ListHeldMailsResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{23}
+	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *ListHeldMailsResponse) GetMails() []*HeldMail {
@@ -2053,7 +2443,7 @@ type ReadHeldMailRequest struct {
 
 func (x *ReadHeldMailRequest) Reset() {
 	*x = ReadHeldMailRequest{}
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[24]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2065,7 +2455,7 @@ func (x *ReadHeldMailRequest) String() string {
 func (*ReadHeldMailRequest) ProtoMessage() {}
 
 func (x *ReadHeldMailRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[24]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2078,7 +2468,7 @@ func (x *ReadHeldMailRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadHeldMailRequest.ProtoReflect.Descriptor instead.
 func (*ReadHeldMailRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{24}
+	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *ReadHeldMailRequest) GetSiteId() string {
@@ -2104,7 +2494,7 @@ type ReadHeldMailResponse struct {
 
 func (x *ReadHeldMailResponse) Reset() {
 	*x = ReadHeldMailResponse{}
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[25]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2116,7 +2506,7 @@ func (x *ReadHeldMailResponse) String() string {
 func (*ReadHeldMailResponse) ProtoMessage() {}
 
 func (x *ReadHeldMailResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[25]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2129,7 +2519,7 @@ func (x *ReadHeldMailResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadHeldMailResponse.ProtoReflect.Descriptor instead.
 func (*ReadHeldMailResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{25}
+	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ReadHeldMailResponse) GetMail() *HeldMail {
@@ -2159,7 +2549,7 @@ type HeldMail struct {
 
 func (x *HeldMail) Reset() {
 	*x = HeldMail{}
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[26]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2171,7 +2561,7 @@ func (x *HeldMail) String() string {
 func (*HeldMail) ProtoMessage() {}
 
 func (x *HeldMail) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[26]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2184,7 +2574,7 @@ func (x *HeldMail) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HeldMail.ProtoReflect.Descriptor instead.
 func (*HeldMail) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{26}
+	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *HeldMail) GetId() string {
@@ -2245,7 +2635,7 @@ type ReadWordPressJobRequest struct {
 
 func (x *ReadWordPressJobRequest) Reset() {
 	*x = ReadWordPressJobRequest{}
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[27]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2257,7 +2647,7 @@ func (x *ReadWordPressJobRequest) String() string {
 func (*ReadWordPressJobRequest) ProtoMessage() {}
 
 func (x *ReadWordPressJobRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[27]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2270,7 +2660,7 @@ func (x *ReadWordPressJobRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadWordPressJobRequest.ProtoReflect.Descriptor instead.
 func (*ReadWordPressJobRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{27}
+	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *ReadWordPressJobRequest) GetSiteId() string {
@@ -2293,7 +2683,7 @@ type ReadWordPressJobResponse struct {
 
 func (x *ReadWordPressJobResponse) Reset() {
 	*x = ReadWordPressJobResponse{}
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[28]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2305,7 +2695,7 @@ func (x *ReadWordPressJobResponse) String() string {
 func (*ReadWordPressJobResponse) ProtoMessage() {}
 
 func (x *ReadWordPressJobResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[28]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2318,7 +2708,7 @@ func (x *ReadWordPressJobResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadWordPressJobResponse.ProtoReflect.Descriptor instead.
 func (*ReadWordPressJobResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{28}
+	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *ReadWordPressJobResponse) GetJob() *WordPressJob {
@@ -2353,7 +2743,7 @@ type WordPressJob struct {
 
 func (x *WordPressJob) Reset() {
 	*x = WordPressJob{}
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[29]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2365,7 +2755,7 @@ func (x *WordPressJob) String() string {
 func (*WordPressJob) ProtoMessage() {}
 
 func (x *WordPressJob) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[29]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2378,7 +2768,7 @@ func (x *WordPressJob) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WordPressJob.ProtoReflect.Descriptor instead.
 func (*WordPressJob) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{29}
+	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *WordPressJob) GetKind() WordPressJobKind {
@@ -2437,7 +2827,7 @@ type TryWordPressUpdatesRequest struct {
 
 func (x *TryWordPressUpdatesRequest) Reset() {
 	*x = TryWordPressUpdatesRequest{}
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[30]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2449,7 +2839,7 @@ func (x *TryWordPressUpdatesRequest) String() string {
 func (*TryWordPressUpdatesRequest) ProtoMessage() {}
 
 func (x *TryWordPressUpdatesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[30]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2462,7 +2852,7 @@ func (x *TryWordPressUpdatesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TryWordPressUpdatesRequest.ProtoReflect.Descriptor instead.
 func (*TryWordPressUpdatesRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{30}
+	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *TryWordPressUpdatesRequest) GetSiteId() string {
@@ -2508,7 +2898,7 @@ type TryWordPressUpdatesResponse struct {
 
 func (x *TryWordPressUpdatesResponse) Reset() {
 	*x = TryWordPressUpdatesResponse{}
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[31]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2520,7 +2910,7 @@ func (x *TryWordPressUpdatesResponse) String() string {
 func (*TryWordPressUpdatesResponse) ProtoMessage() {}
 
 func (x *TryWordPressUpdatesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[31]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2533,7 +2923,7 @@ func (x *TryWordPressUpdatesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TryWordPressUpdatesResponse.ProtoReflect.Descriptor instead.
 func (*TryWordPressUpdatesResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{31}
+	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{33}
 }
 
 type ReadWordPressTryRequest struct {
@@ -2545,7 +2935,7 @@ type ReadWordPressTryRequest struct {
 
 func (x *ReadWordPressTryRequest) Reset() {
 	*x = ReadWordPressTryRequest{}
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[32]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2557,7 +2947,7 @@ func (x *ReadWordPressTryRequest) String() string {
 func (*ReadWordPressTryRequest) ProtoMessage() {}
 
 func (x *ReadWordPressTryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[32]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2570,7 +2960,7 @@ func (x *ReadWordPressTryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadWordPressTryRequest.ProtoReflect.Descriptor instead.
 func (*ReadWordPressTryRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{32}
+	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *ReadWordPressTryRequest) GetSiteId() string {
@@ -2591,7 +2981,7 @@ type ReadWordPressTryResponse struct {
 
 func (x *ReadWordPressTryResponse) Reset() {
 	*x = ReadWordPressTryResponse{}
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[33]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2603,7 +2993,7 @@ func (x *ReadWordPressTryResponse) String() string {
 func (*ReadWordPressTryResponse) ProtoMessage() {}
 
 func (x *ReadWordPressTryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[33]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2616,7 +3006,7 @@ func (x *ReadWordPressTryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadWordPressTryResponse.ProtoReflect.Descriptor instead.
 func (*ReadWordPressTryResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{33}
+	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *ReadWordPressTryResponse) GetLast() *WordPressTry {
@@ -2646,7 +3036,7 @@ type WordPressCare struct {
 
 func (x *WordPressCare) Reset() {
 	*x = WordPressCare{}
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[34]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2658,7 +3048,7 @@ func (x *WordPressCare) String() string {
 func (*WordPressCare) ProtoMessage() {}
 
 func (x *WordPressCare) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[34]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2671,7 +3061,7 @@ func (x *WordPressCare) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WordPressCare.ProtoReflect.Descriptor instead.
 func (*WordPressCare) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{34}
+	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *WordPressCare) GetAtNight() bool {
@@ -2697,7 +3087,7 @@ type StopWordPressTryRequest struct {
 
 func (x *StopWordPressTryRequest) Reset() {
 	*x = StopWordPressTryRequest{}
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[35]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2709,7 +3099,7 @@ func (x *StopWordPressTryRequest) String() string {
 func (*StopWordPressTryRequest) ProtoMessage() {}
 
 func (x *StopWordPressTryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[35]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2722,7 +3112,7 @@ func (x *StopWordPressTryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StopWordPressTryRequest.ProtoReflect.Descriptor instead.
 func (*StopWordPressTryRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{35}
+	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *StopWordPressTryRequest) GetSiteId() string {
@@ -2740,7 +3130,7 @@ type StopWordPressTryResponse struct {
 
 func (x *StopWordPressTryResponse) Reset() {
 	*x = StopWordPressTryResponse{}
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[36]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2752,7 +3142,7 @@ func (x *StopWordPressTryResponse) String() string {
 func (*StopWordPressTryResponse) ProtoMessage() {}
 
 func (x *StopWordPressTryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[36]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2765,7 +3155,7 @@ func (x *StopWordPressTryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StopWordPressTryResponse.ProtoReflect.Descriptor instead.
 func (*StopWordPressTryResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{36}
+	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{38}
 }
 
 type SetWordPressCareRequest struct {
@@ -2778,7 +3168,7 @@ type SetWordPressCareRequest struct {
 
 func (x *SetWordPressCareRequest) Reset() {
 	*x = SetWordPressCareRequest{}
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[37]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2790,7 +3180,7 @@ func (x *SetWordPressCareRequest) String() string {
 func (*SetWordPressCareRequest) ProtoMessage() {}
 
 func (x *SetWordPressCareRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[37]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2803,7 +3193,7 @@ func (x *SetWordPressCareRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetWordPressCareRequest.ProtoReflect.Descriptor instead.
 func (*SetWordPressCareRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{37}
+	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *SetWordPressCareRequest) GetSiteId() string {
@@ -2828,7 +3218,7 @@ type SetWordPressCareResponse struct {
 
 func (x *SetWordPressCareResponse) Reset() {
 	*x = SetWordPressCareResponse{}
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[38]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2840,7 +3230,7 @@ func (x *SetWordPressCareResponse) String() string {
 func (*SetWordPressCareResponse) ProtoMessage() {}
 
 func (x *SetWordPressCareResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[38]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2853,7 +3243,7 @@ func (x *SetWordPressCareResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetWordPressCareResponse.ProtoReflect.Descriptor instead.
 func (*SetWordPressCareResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{38}
+	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{40}
 }
 
 // WordPressTry is updates that are or were tried on a copy.
@@ -2880,7 +3270,7 @@ type WordPressTry struct {
 
 func (x *WordPressTry) Reset() {
 	*x = WordPressTry{}
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[39]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2892,7 +3282,7 @@ func (x *WordPressTry) String() string {
 func (*WordPressTry) ProtoMessage() {}
 
 func (x *WordPressTry) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[39]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2905,7 +3295,7 @@ func (x *WordPressTry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WordPressTry.ProtoReflect.Descriptor instead.
 func (*WordPressTry) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{39}
+	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *WordPressTry) GetState() WordPressTryState {
@@ -2997,7 +3387,7 @@ type WordPressTriedUpdate struct {
 
 func (x *WordPressTriedUpdate) Reset() {
 	*x = WordPressTriedUpdate{}
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[40]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3009,7 +3399,7 @@ func (x *WordPressTriedUpdate) String() string {
 func (*WordPressTriedUpdate) ProtoMessage() {}
 
 func (x *WordPressTriedUpdate) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[40]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3022,7 +3412,7 @@ func (x *WordPressTriedUpdate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WordPressTriedUpdate.ProtoReflect.Descriptor instead.
 func (*WordPressTriedUpdate) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{40}
+	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *WordPressTriedUpdate) GetKind() WordPressTriedKind {
@@ -3097,7 +3487,7 @@ type WordPressTriedPage struct {
 
 func (x *WordPressTriedPage) Reset() {
 	*x = WordPressTriedPage{}
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[41]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3109,7 +3499,7 @@ func (x *WordPressTriedPage) String() string {
 func (*WordPressTriedPage) ProtoMessage() {}
 
 func (x *WordPressTriedPage) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[41]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3122,7 +3512,7 @@ func (x *WordPressTriedPage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WordPressTriedPage.ProtoReflect.Descriptor instead.
 func (*WordPressTriedPage) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{41}
+	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *WordPressTriedPage) GetPath() string {
@@ -3171,7 +3561,7 @@ type WordPressWorsePage struct {
 
 func (x *WordPressWorsePage) Reset() {
 	*x = WordPressWorsePage{}
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[42]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3183,7 +3573,7 @@ func (x *WordPressWorsePage) String() string {
 func (*WordPressWorsePage) ProtoMessage() {}
 
 func (x *WordPressWorsePage) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[42]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3196,7 +3586,7 @@ func (x *WordPressWorsePage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WordPressWorsePage.ProtoReflect.Descriptor instead.
 func (*WordPressWorsePage) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{42}
+	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *WordPressWorsePage) GetPath() string {
@@ -3233,7 +3623,7 @@ type WordPressFault struct {
 
 func (x *WordPressFault) Reset() {
 	*x = WordPressFault{}
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[43]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3245,7 +3635,7 @@ func (x *WordPressFault) String() string {
 func (*WordPressFault) ProtoMessage() {}
 
 func (x *WordPressFault) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[43]
+	mi := &file_innkeeper_hosting_v1_wordpress_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3258,7 +3648,7 @@ func (x *WordPressFault) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WordPressFault.ProtoReflect.Descriptor instead.
 func (*WordPressFault) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{43}
+	return file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *WordPressFault) GetKind() WordPressFaultKind {
@@ -3299,7 +3689,7 @@ const file_innkeeper_hosting_v1_wordpress_proto_rawDesc = "" +
 	"\arefresh\x18\x02 \x01(\bR\arefresh\"t\n" +
 	"\x15ReadWordPressResponse\x12=\n" +
 	"\twordpress\x18\x01 \x01(\v2\x1f.innkeeper.hosting.v1.WordPressR\twordpress\x12\x1c\n" +
-	"\tpreparing\x18\x02 \x01(\bR\tpreparing\"\xc2\x03\n" +
+	"\tpreparing\x18\x02 \x01(\bR\tpreparing\"\xc0\x04\n" +
 	"\tWordPress\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\tR\aversion\x12\x1f\n" +
 	"\vnew_version\x18\x02 \x01(\tR\n" +
@@ -3312,18 +3702,33 @@ const file_innkeeper_hosting_v1_wordpress_proto_rawDesc = "" +
 	"\x05error\x18\b \x01(\tR\x05error\x12\x17\n" +
 	"\amove_to\x18\t \x01(\tR\x06moveTo\x127\n" +
 	"\x04held\x18\n" +
-	" \x01(\v2#.innkeeper.hosting.v1.WordPressHeldR\x04held\"t\n" +
+	" \x01(\v2#.innkeeper.hosting.v1.WordPressHeldR\x04held\x12:\n" +
+	"\x05holes\x18\v \x01(\v2$.innkeeper.hosting.v1.WordPressHolesR\x05holes\x12@\n" +
+	"\x0eholes_known_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\fholesKnownAt\"\xb0\x01\n" +
+	"\x0eWordPressHoles\x12>\n" +
+	"\x05grade\x18\x01 \x01(\x0e2(.innkeeper.hosting.v1.WordPressHoleGradeR\x05grade\x129\n" +
+	"\x05holes\x18\x02 \x03(\v2#.innkeeper.hosting.v1.WordPressHoleR\x05holes\x12#\n" +
+	"\rupdate_closes\x18\x03 \x01(\bR\fupdateCloses\"\x9a\x02\n" +
+	"\rWordPressHole\x12\x10\n" +
+	"\x03cve\x18\x01 \x01(\tR\x03cve\x12>\n" +
+	"\x05grade\x18\x02 \x01(\x0e2(.innkeeper.hosting.v1.WordPressHoleGradeR\x05grade\x129\n" +
+	"\x03who\x18\x03 \x01(\x0e2'.innkeeper.hosting.v1.WordPressHoleUserR\x03who\x12\x14\n" +
+	"\x05click\x18\x04 \x01(\bR\x05click\x12:\n" +
+	"\x04what\x18\x05 \x01(\x0e2&.innkeeper.hosting.v1.WordPressHoleUseR\x04what\x12\x16\n" +
+	"\x06points\x18\x06 \x01(\x01R\x06points\x12\x12\n" +
+	"\x04used\x18\a \x01(\bR\x04used\"t\n" +
 	"\rWordPressHeld\x12(\n" +
 	"\x10payments_in_test\x18\x01 \x03(\tR\x0epaymentsInTest\x12#\n" +
 	"\rpayments_held\x18\x02 \x03(\tR\fpaymentsHeld\x12\x14\n" +
-	"\x05mails\x18\x03 \x01(\rR\x05mails\"\x91\x01\n" +
+	"\x05mails\x18\x03 \x01(\rR\x05mails\"\xcd\x01\n" +
 	"\x12WordPressExtension\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x18\n" +
 	"\aversion\x18\x03 \x01(\tR\aversion\x12\x1f\n" +
 	"\vnew_version\x18\x04 \x01(\tR\n" +
 	"newVersion\x12\x16\n" +
-	"\x06active\x18\x05 \x01(\bR\x06active\"Q\n" +
+	"\x06active\x18\x05 \x01(\bR\x06active\x12:\n" +
+	"\x05holes\x18\x06 \x01(\v2$.innkeeper.hosting.v1.WordPressHolesR\x05holes\"Q\n" +
 	"\x16WordPressAdministrator\x12\x14\n" +
 	"\x05login\x18\x01 \x01(\tR\x05login\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\"O\n" +
@@ -3482,7 +3887,32 @@ const file_innkeeper_hosting_v1_wordpress_proto_rawDesc = "" +
 	"\x04kind\x18\x01 \x01(\x0e2(.innkeeper.hosting.v1.WordPressFaultKindR\x04kind\x12\x14\n" +
 	"\x05names\x18\x02 \x03(\tR\x05names\x12\x10\n" +
 	"\x03was\x18\x03 \x01(\rR\x03was\x12\x0e\n" +
-	"\x02is\x18\x04 \x01(\rR\x02is*\xbe\x03\n" +
+	"\x02is\x18\x04 \x01(\rR\x02is*\x9c\x01\n" +
+	"\x12WordPressHoleGrade\x12%\n" +
+	"!WORD_PRESS_HOLE_GRADE_UNSPECIFIED\x10\x00\x12 \n" +
+	"\x1cWORD_PRESS_HOLE_GRADE_BETTER\x10\x01\x12\x1e\n" +
+	"\x1aWORD_PRESS_HOLE_GRADE_SOON\x10\x02\x12\x1d\n" +
+	"\x19WORD_PRESS_HOLE_GRADE_NOW\x10\x03*\xe5\x01\n" +
+	"\x11WordPressHoleUser\x12$\n" +
+	" WORD_PRESS_HOLE_USER_UNSPECIFIED\x10\x00\x12\x1f\n" +
+	"\x1bWORD_PRESS_HOLE_USER_ANYONE\x10\x01\x12 \n" +
+	"\x1cWORD_PRESS_HOLE_USER_ACCOUNT\x10\x02\x12\x1f\n" +
+	"\x1bWORD_PRESS_HOLE_USER_WRITER\x10\x03\x12\x1e\n" +
+	"\x1aWORD_PRESS_HOLE_USER_LOGIN\x10\x04\x12&\n" +
+	"\"WORD_PRESS_HOLE_USER_ADMINISTRATOR\x10\x05*\xf2\x02\n" +
+	"\x10WordPressHoleUse\x12#\n" +
+	"\x1fWORD_PRESS_HOLE_USE_UNSPECIFIED\x10\x00\x12\x1c\n" +
+	"\x18WORD_PRESS_HOLE_USE_RUNS\x10\x01\x12\x1d\n" +
+	"\x19WORD_PRESS_HOLE_USE_TAKES\x10\x02\x12 \n" +
+	"\x1cWORD_PRESS_HOLE_USE_DATABASE\x10\x03\x12\x1d\n" +
+	"\x19WORD_PRESS_HOLE_USE_FILES\x10\x04\x12\x1f\n" +
+	"\x1bWORD_PRESS_HOLE_USE_SCRIPTS\x10\x05\x12\x1e\n" +
+	"\x1aWORD_PRESS_HOLE_USE_RIGHTS\x10\x06\x12\x1c\n" +
+	"\x18WORD_PRESS_HOLE_USE_SEES\x10\a\x12\x1e\n" +
+	"\x1aWORD_PRESS_HOLE_USE_TRICKS\x10\b\x12\x1d\n" +
+	"\x19WORD_PRESS_HOLE_USE_CALLS\x10\t\x12\x1d\n" +
+	"\x19WORD_PRESS_HOLE_USE_LEADS\x10\n" +
+	"*\xbe\x03\n" +
 	"\x13WordPressChangeKind\x12&\n" +
 	"\"WORD_PRESS_CHANGE_KIND_UNSPECIFIED\x10\x00\x12\x1f\n" +
 	"\x1bWORD_PRESS_CHANGE_KIND_CORE\x10\x01\x12!\n" +
@@ -3585,135 +4015,148 @@ func file_innkeeper_hosting_v1_wordpress_proto_rawDescGZIP() []byte {
 	return file_innkeeper_hosting_v1_wordpress_proto_rawDescData
 }
 
-var file_innkeeper_hosting_v1_wordpress_proto_enumTypes = make([]protoimpl.EnumInfo, 9)
-var file_innkeeper_hosting_v1_wordpress_proto_msgTypes = make([]protoimpl.MessageInfo, 44)
+var file_innkeeper_hosting_v1_wordpress_proto_enumTypes = make([]protoimpl.EnumInfo, 12)
+var file_innkeeper_hosting_v1_wordpress_proto_msgTypes = make([]protoimpl.MessageInfo, 46)
 var file_innkeeper_hosting_v1_wordpress_proto_goTypes = []any{
-	(WordPressChangeKind)(0),             // 0: innkeeper.hosting.v1.WordPressChangeKind
-	(WordPressChangeState)(0),            // 1: innkeeper.hosting.v1.WordPressChangeState
-	(WordPressJobKind)(0),                // 2: innkeeper.hosting.v1.WordPressJobKind
-	(WordPressJobState)(0),               // 3: innkeeper.hosting.v1.WordPressJobState
-	(WordPressTryState)(0),               // 4: innkeeper.hosting.v1.WordPressTryState
-	(WordPressTryOutcome)(0),             // 5: innkeeper.hosting.v1.WordPressTryOutcome
-	(WordPressTriedKind)(0),              // 6: innkeeper.hosting.v1.WordPressTriedKind
-	(WordPressTriedState)(0),             // 7: innkeeper.hosting.v1.WordPressTriedState
-	(WordPressFaultKind)(0),              // 8: innkeeper.hosting.v1.WordPressFaultKind
-	(*ReadWordPressRequest)(nil),         // 9: innkeeper.hosting.v1.ReadWordPressRequest
-	(*ReadWordPressResponse)(nil),        // 10: innkeeper.hosting.v1.ReadWordPressResponse
-	(*WordPress)(nil),                    // 11: innkeeper.hosting.v1.WordPress
-	(*WordPressHeld)(nil),                // 12: innkeeper.hosting.v1.WordPressHeld
-	(*WordPressExtension)(nil),           // 13: innkeeper.hosting.v1.WordPressExtension
-	(*WordPressAdministrator)(nil),       // 14: innkeeper.hosting.v1.WordPressAdministrator
-	(*SignInToWordPressRequest)(nil),     // 15: innkeeper.hosting.v1.SignInToWordPressRequest
-	(*SignInToWordPressResponse)(nil),    // 16: innkeeper.hosting.v1.SignInToWordPressResponse
-	(*UpdateWordPressRequest)(nil),       // 17: innkeeper.hosting.v1.UpdateWordPressRequest
-	(*UpdateWordPressResponse)(nil),      // 18: innkeeper.hosting.v1.UpdateWordPressResponse
-	(*UndoWordPressUpdateRequest)(nil),   // 19: innkeeper.hosting.v1.UndoWordPressUpdateRequest
-	(*UndoWordPressUpdateResponse)(nil),  // 20: innkeeper.hosting.v1.UndoWordPressUpdateResponse
-	(*MoveWordPressRequest)(nil),         // 21: innkeeper.hosting.v1.MoveWordPressRequest
-	(*MoveWordPressResponse)(nil),        // 22: innkeeper.hosting.v1.MoveWordPressResponse
-	(*CopyWordPressRequest)(nil),         // 23: innkeeper.hosting.v1.CopyWordPressRequest
-	(*CopyWordPressResponse)(nil),        // 24: innkeeper.hosting.v1.CopyWordPressResponse
-	(*CompareWordPressCopyRequest)(nil),  // 25: innkeeper.hosting.v1.CompareWordPressCopyRequest
-	(*CompareWordPressCopyResponse)(nil), // 26: innkeeper.hosting.v1.CompareWordPressCopyResponse
-	(*WordPressSince)(nil),               // 27: innkeeper.hosting.v1.WordPressSince
-	(*WordPressChange)(nil),              // 28: innkeeper.hosting.v1.WordPressChange
-	(*BringWordPressCopyRequest)(nil),    // 29: innkeeper.hosting.v1.BringWordPressCopyRequest
-	(*BringWordPressCopyResponse)(nil),   // 30: innkeeper.hosting.v1.BringWordPressCopyResponse
-	(*ListHeldMailsRequest)(nil),         // 31: innkeeper.hosting.v1.ListHeldMailsRequest
-	(*ListHeldMailsResponse)(nil),        // 32: innkeeper.hosting.v1.ListHeldMailsResponse
-	(*ReadHeldMailRequest)(nil),          // 33: innkeeper.hosting.v1.ReadHeldMailRequest
-	(*ReadHeldMailResponse)(nil),         // 34: innkeeper.hosting.v1.ReadHeldMailResponse
-	(*HeldMail)(nil),                     // 35: innkeeper.hosting.v1.HeldMail
-	(*ReadWordPressJobRequest)(nil),      // 36: innkeeper.hosting.v1.ReadWordPressJobRequest
-	(*ReadWordPressJobResponse)(nil),     // 37: innkeeper.hosting.v1.ReadWordPressJobResponse
-	(*WordPressJob)(nil),                 // 38: innkeeper.hosting.v1.WordPressJob
-	(*TryWordPressUpdatesRequest)(nil),   // 39: innkeeper.hosting.v1.TryWordPressUpdatesRequest
-	(*TryWordPressUpdatesResponse)(nil),  // 40: innkeeper.hosting.v1.TryWordPressUpdatesResponse
-	(*ReadWordPressTryRequest)(nil),      // 41: innkeeper.hosting.v1.ReadWordPressTryRequest
-	(*ReadWordPressTryResponse)(nil),     // 42: innkeeper.hosting.v1.ReadWordPressTryResponse
-	(*WordPressCare)(nil),                // 43: innkeeper.hosting.v1.WordPressCare
-	(*StopWordPressTryRequest)(nil),      // 44: innkeeper.hosting.v1.StopWordPressTryRequest
-	(*StopWordPressTryResponse)(nil),     // 45: innkeeper.hosting.v1.StopWordPressTryResponse
-	(*SetWordPressCareRequest)(nil),      // 46: innkeeper.hosting.v1.SetWordPressCareRequest
-	(*SetWordPressCareResponse)(nil),     // 47: innkeeper.hosting.v1.SetWordPressCareResponse
-	(*WordPressTry)(nil),                 // 48: innkeeper.hosting.v1.WordPressTry
-	(*WordPressTriedUpdate)(nil),         // 49: innkeeper.hosting.v1.WordPressTriedUpdate
-	(*WordPressTriedPage)(nil),           // 50: innkeeper.hosting.v1.WordPressTriedPage
-	(*WordPressWorsePage)(nil),           // 51: innkeeper.hosting.v1.WordPressWorsePage
-	(*WordPressFault)(nil),               // 52: innkeeper.hosting.v1.WordPressFault
-	(*timestamppb.Timestamp)(nil),        // 53: google.protobuf.Timestamp
-	(*Site)(nil),                         // 54: innkeeper.hosting.v1.Site
+	(WordPressHoleGrade)(0),              // 0: innkeeper.hosting.v1.WordPressHoleGrade
+	(WordPressHoleUser)(0),               // 1: innkeeper.hosting.v1.WordPressHoleUser
+	(WordPressHoleUse)(0),                // 2: innkeeper.hosting.v1.WordPressHoleUse
+	(WordPressChangeKind)(0),             // 3: innkeeper.hosting.v1.WordPressChangeKind
+	(WordPressChangeState)(0),            // 4: innkeeper.hosting.v1.WordPressChangeState
+	(WordPressJobKind)(0),                // 5: innkeeper.hosting.v1.WordPressJobKind
+	(WordPressJobState)(0),               // 6: innkeeper.hosting.v1.WordPressJobState
+	(WordPressTryState)(0),               // 7: innkeeper.hosting.v1.WordPressTryState
+	(WordPressTryOutcome)(0),             // 8: innkeeper.hosting.v1.WordPressTryOutcome
+	(WordPressTriedKind)(0),              // 9: innkeeper.hosting.v1.WordPressTriedKind
+	(WordPressTriedState)(0),             // 10: innkeeper.hosting.v1.WordPressTriedState
+	(WordPressFaultKind)(0),              // 11: innkeeper.hosting.v1.WordPressFaultKind
+	(*ReadWordPressRequest)(nil),         // 12: innkeeper.hosting.v1.ReadWordPressRequest
+	(*ReadWordPressResponse)(nil),        // 13: innkeeper.hosting.v1.ReadWordPressResponse
+	(*WordPress)(nil),                    // 14: innkeeper.hosting.v1.WordPress
+	(*WordPressHoles)(nil),               // 15: innkeeper.hosting.v1.WordPressHoles
+	(*WordPressHole)(nil),                // 16: innkeeper.hosting.v1.WordPressHole
+	(*WordPressHeld)(nil),                // 17: innkeeper.hosting.v1.WordPressHeld
+	(*WordPressExtension)(nil),           // 18: innkeeper.hosting.v1.WordPressExtension
+	(*WordPressAdministrator)(nil),       // 19: innkeeper.hosting.v1.WordPressAdministrator
+	(*SignInToWordPressRequest)(nil),     // 20: innkeeper.hosting.v1.SignInToWordPressRequest
+	(*SignInToWordPressResponse)(nil),    // 21: innkeeper.hosting.v1.SignInToWordPressResponse
+	(*UpdateWordPressRequest)(nil),       // 22: innkeeper.hosting.v1.UpdateWordPressRequest
+	(*UpdateWordPressResponse)(nil),      // 23: innkeeper.hosting.v1.UpdateWordPressResponse
+	(*UndoWordPressUpdateRequest)(nil),   // 24: innkeeper.hosting.v1.UndoWordPressUpdateRequest
+	(*UndoWordPressUpdateResponse)(nil),  // 25: innkeeper.hosting.v1.UndoWordPressUpdateResponse
+	(*MoveWordPressRequest)(nil),         // 26: innkeeper.hosting.v1.MoveWordPressRequest
+	(*MoveWordPressResponse)(nil),        // 27: innkeeper.hosting.v1.MoveWordPressResponse
+	(*CopyWordPressRequest)(nil),         // 28: innkeeper.hosting.v1.CopyWordPressRequest
+	(*CopyWordPressResponse)(nil),        // 29: innkeeper.hosting.v1.CopyWordPressResponse
+	(*CompareWordPressCopyRequest)(nil),  // 30: innkeeper.hosting.v1.CompareWordPressCopyRequest
+	(*CompareWordPressCopyResponse)(nil), // 31: innkeeper.hosting.v1.CompareWordPressCopyResponse
+	(*WordPressSince)(nil),               // 32: innkeeper.hosting.v1.WordPressSince
+	(*WordPressChange)(nil),              // 33: innkeeper.hosting.v1.WordPressChange
+	(*BringWordPressCopyRequest)(nil),    // 34: innkeeper.hosting.v1.BringWordPressCopyRequest
+	(*BringWordPressCopyResponse)(nil),   // 35: innkeeper.hosting.v1.BringWordPressCopyResponse
+	(*ListHeldMailsRequest)(nil),         // 36: innkeeper.hosting.v1.ListHeldMailsRequest
+	(*ListHeldMailsResponse)(nil),        // 37: innkeeper.hosting.v1.ListHeldMailsResponse
+	(*ReadHeldMailRequest)(nil),          // 38: innkeeper.hosting.v1.ReadHeldMailRequest
+	(*ReadHeldMailResponse)(nil),         // 39: innkeeper.hosting.v1.ReadHeldMailResponse
+	(*HeldMail)(nil),                     // 40: innkeeper.hosting.v1.HeldMail
+	(*ReadWordPressJobRequest)(nil),      // 41: innkeeper.hosting.v1.ReadWordPressJobRequest
+	(*ReadWordPressJobResponse)(nil),     // 42: innkeeper.hosting.v1.ReadWordPressJobResponse
+	(*WordPressJob)(nil),                 // 43: innkeeper.hosting.v1.WordPressJob
+	(*TryWordPressUpdatesRequest)(nil),   // 44: innkeeper.hosting.v1.TryWordPressUpdatesRequest
+	(*TryWordPressUpdatesResponse)(nil),  // 45: innkeeper.hosting.v1.TryWordPressUpdatesResponse
+	(*ReadWordPressTryRequest)(nil),      // 46: innkeeper.hosting.v1.ReadWordPressTryRequest
+	(*ReadWordPressTryResponse)(nil),     // 47: innkeeper.hosting.v1.ReadWordPressTryResponse
+	(*WordPressCare)(nil),                // 48: innkeeper.hosting.v1.WordPressCare
+	(*StopWordPressTryRequest)(nil),      // 49: innkeeper.hosting.v1.StopWordPressTryRequest
+	(*StopWordPressTryResponse)(nil),     // 50: innkeeper.hosting.v1.StopWordPressTryResponse
+	(*SetWordPressCareRequest)(nil),      // 51: innkeeper.hosting.v1.SetWordPressCareRequest
+	(*SetWordPressCareResponse)(nil),     // 52: innkeeper.hosting.v1.SetWordPressCareResponse
+	(*WordPressTry)(nil),                 // 53: innkeeper.hosting.v1.WordPressTry
+	(*WordPressTriedUpdate)(nil),         // 54: innkeeper.hosting.v1.WordPressTriedUpdate
+	(*WordPressTriedPage)(nil),           // 55: innkeeper.hosting.v1.WordPressTriedPage
+	(*WordPressWorsePage)(nil),           // 56: innkeeper.hosting.v1.WordPressWorsePage
+	(*WordPressFault)(nil),               // 57: innkeeper.hosting.v1.WordPressFault
+	(*timestamppb.Timestamp)(nil),        // 58: google.protobuf.Timestamp
+	(*Site)(nil),                         // 59: innkeeper.hosting.v1.Site
 }
 var file_innkeeper_hosting_v1_wordpress_proto_depIdxs = []int32{
-	11, // 0: innkeeper.hosting.v1.ReadWordPressResponse.wordpress:type_name -> innkeeper.hosting.v1.WordPress
-	13, // 1: innkeeper.hosting.v1.WordPress.plugins:type_name -> innkeeper.hosting.v1.WordPressExtension
-	13, // 2: innkeeper.hosting.v1.WordPress.themes:type_name -> innkeeper.hosting.v1.WordPressExtension
-	14, // 3: innkeeper.hosting.v1.WordPress.administrators:type_name -> innkeeper.hosting.v1.WordPressAdministrator
-	12, // 4: innkeeper.hosting.v1.WordPress.held:type_name -> innkeeper.hosting.v1.WordPressHeld
-	53, // 5: innkeeper.hosting.v1.SignInToWordPressResponse.expires_at:type_name -> google.protobuf.Timestamp
-	54, // 6: innkeeper.hosting.v1.CopyWordPressResponse.site:type_name -> innkeeper.hosting.v1.Site
-	28, // 7: innkeeper.hosting.v1.CompareWordPressCopyResponse.changes:type_name -> innkeeper.hosting.v1.WordPressChange
-	27, // 8: innkeeper.hosting.v1.CompareWordPressCopyResponse.since:type_name -> innkeeper.hosting.v1.WordPressSince
-	0,  // 9: innkeeper.hosting.v1.WordPressChange.kind:type_name -> innkeeper.hosting.v1.WordPressChangeKind
-	1,  // 10: innkeeper.hosting.v1.WordPressChange.state:type_name -> innkeeper.hosting.v1.WordPressChangeState
-	35, // 11: innkeeper.hosting.v1.ListHeldMailsResponse.mails:type_name -> innkeeper.hosting.v1.HeldMail
-	35, // 12: innkeeper.hosting.v1.ReadHeldMailResponse.mail:type_name -> innkeeper.hosting.v1.HeldMail
-	53, // 13: innkeeper.hosting.v1.HeldMail.held_at:type_name -> google.protobuf.Timestamp
-	38, // 14: innkeeper.hosting.v1.ReadWordPressJobResponse.job:type_name -> innkeeper.hosting.v1.WordPressJob
-	53, // 15: innkeeper.hosting.v1.ReadWordPressJobResponse.copy_made_at:type_name -> google.protobuf.Timestamp
-	2,  // 16: innkeeper.hosting.v1.WordPressJob.kind:type_name -> innkeeper.hosting.v1.WordPressJobKind
-	3,  // 17: innkeeper.hosting.v1.WordPressJob.state:type_name -> innkeeper.hosting.v1.WordPressJobState
-	53, // 18: innkeeper.hosting.v1.WordPressJob.started_at:type_name -> google.protobuf.Timestamp
-	53, // 19: innkeeper.hosting.v1.WordPressJob.ended_at:type_name -> google.protobuf.Timestamp
-	48, // 20: innkeeper.hosting.v1.ReadWordPressTryResponse.last:type_name -> innkeeper.hosting.v1.WordPressTry
-	43, // 21: innkeeper.hosting.v1.ReadWordPressTryResponse.care:type_name -> innkeeper.hosting.v1.WordPressCare
-	43, // 22: innkeeper.hosting.v1.SetWordPressCareRequest.care:type_name -> innkeeper.hosting.v1.WordPressCare
-	4,  // 23: innkeeper.hosting.v1.WordPressTry.state:type_name -> innkeeper.hosting.v1.WordPressTryState
-	5,  // 24: innkeeper.hosting.v1.WordPressTry.outcome:type_name -> innkeeper.hosting.v1.WordPressTryOutcome
-	49, // 25: innkeeper.hosting.v1.WordPressTry.updates:type_name -> innkeeper.hosting.v1.WordPressTriedUpdate
-	50, // 26: innkeeper.hosting.v1.WordPressTry.pages:type_name -> innkeeper.hosting.v1.WordPressTriedPage
-	53, // 27: innkeeper.hosting.v1.WordPressTry.started_at:type_name -> google.protobuf.Timestamp
-	53, // 28: innkeeper.hosting.v1.WordPressTry.ended_at:type_name -> google.protobuf.Timestamp
-	6,  // 29: innkeeper.hosting.v1.WordPressTriedUpdate.kind:type_name -> innkeeper.hosting.v1.WordPressTriedKind
-	7,  // 30: innkeeper.hosting.v1.WordPressTriedUpdate.state:type_name -> innkeeper.hosting.v1.WordPressTriedState
-	51, // 31: innkeeper.hosting.v1.WordPressTriedUpdate.worse:type_name -> innkeeper.hosting.v1.WordPressWorsePage
-	52, // 32: innkeeper.hosting.v1.WordPressWorsePage.faults:type_name -> innkeeper.hosting.v1.WordPressFault
-	8,  // 33: innkeeper.hosting.v1.WordPressFault.kind:type_name -> innkeeper.hosting.v1.WordPressFaultKind
-	9,  // 34: innkeeper.hosting.v1.WordPressService.ReadWordPress:input_type -> innkeeper.hosting.v1.ReadWordPressRequest
-	15, // 35: innkeeper.hosting.v1.WordPressService.SignInToWordPress:input_type -> innkeeper.hosting.v1.SignInToWordPressRequest
-	17, // 36: innkeeper.hosting.v1.WordPressService.UpdateWordPress:input_type -> innkeeper.hosting.v1.UpdateWordPressRequest
-	39, // 37: innkeeper.hosting.v1.WordPressService.TryWordPressUpdates:input_type -> innkeeper.hosting.v1.TryWordPressUpdatesRequest
-	41, // 38: innkeeper.hosting.v1.WordPressService.ReadWordPressTry:input_type -> innkeeper.hosting.v1.ReadWordPressTryRequest
-	44, // 39: innkeeper.hosting.v1.WordPressService.StopWordPressTry:input_type -> innkeeper.hosting.v1.StopWordPressTryRequest
-	46, // 40: innkeeper.hosting.v1.WordPressService.SetWordPressCare:input_type -> innkeeper.hosting.v1.SetWordPressCareRequest
-	19, // 41: innkeeper.hosting.v1.WordPressService.UndoWordPressUpdate:input_type -> innkeeper.hosting.v1.UndoWordPressUpdateRequest
-	21, // 42: innkeeper.hosting.v1.WordPressService.MoveWordPress:input_type -> innkeeper.hosting.v1.MoveWordPressRequest
-	23, // 43: innkeeper.hosting.v1.WordPressService.CopyWordPress:input_type -> innkeeper.hosting.v1.CopyWordPressRequest
-	31, // 44: innkeeper.hosting.v1.WordPressService.ListHeldMails:input_type -> innkeeper.hosting.v1.ListHeldMailsRequest
-	33, // 45: innkeeper.hosting.v1.WordPressService.ReadHeldMail:input_type -> innkeeper.hosting.v1.ReadHeldMailRequest
-	25, // 46: innkeeper.hosting.v1.WordPressService.CompareWordPressCopy:input_type -> innkeeper.hosting.v1.CompareWordPressCopyRequest
-	29, // 47: innkeeper.hosting.v1.WordPressService.BringWordPressCopy:input_type -> innkeeper.hosting.v1.BringWordPressCopyRequest
-	36, // 48: innkeeper.hosting.v1.WordPressService.ReadWordPressJob:input_type -> innkeeper.hosting.v1.ReadWordPressJobRequest
-	10, // 49: innkeeper.hosting.v1.WordPressService.ReadWordPress:output_type -> innkeeper.hosting.v1.ReadWordPressResponse
-	16, // 50: innkeeper.hosting.v1.WordPressService.SignInToWordPress:output_type -> innkeeper.hosting.v1.SignInToWordPressResponse
-	18, // 51: innkeeper.hosting.v1.WordPressService.UpdateWordPress:output_type -> innkeeper.hosting.v1.UpdateWordPressResponse
-	40, // 52: innkeeper.hosting.v1.WordPressService.TryWordPressUpdates:output_type -> innkeeper.hosting.v1.TryWordPressUpdatesResponse
-	42, // 53: innkeeper.hosting.v1.WordPressService.ReadWordPressTry:output_type -> innkeeper.hosting.v1.ReadWordPressTryResponse
-	45, // 54: innkeeper.hosting.v1.WordPressService.StopWordPressTry:output_type -> innkeeper.hosting.v1.StopWordPressTryResponse
-	47, // 55: innkeeper.hosting.v1.WordPressService.SetWordPressCare:output_type -> innkeeper.hosting.v1.SetWordPressCareResponse
-	20, // 56: innkeeper.hosting.v1.WordPressService.UndoWordPressUpdate:output_type -> innkeeper.hosting.v1.UndoWordPressUpdateResponse
-	22, // 57: innkeeper.hosting.v1.WordPressService.MoveWordPress:output_type -> innkeeper.hosting.v1.MoveWordPressResponse
-	24, // 58: innkeeper.hosting.v1.WordPressService.CopyWordPress:output_type -> innkeeper.hosting.v1.CopyWordPressResponse
-	32, // 59: innkeeper.hosting.v1.WordPressService.ListHeldMails:output_type -> innkeeper.hosting.v1.ListHeldMailsResponse
-	34, // 60: innkeeper.hosting.v1.WordPressService.ReadHeldMail:output_type -> innkeeper.hosting.v1.ReadHeldMailResponse
-	26, // 61: innkeeper.hosting.v1.WordPressService.CompareWordPressCopy:output_type -> innkeeper.hosting.v1.CompareWordPressCopyResponse
-	30, // 62: innkeeper.hosting.v1.WordPressService.BringWordPressCopy:output_type -> innkeeper.hosting.v1.BringWordPressCopyResponse
-	37, // 63: innkeeper.hosting.v1.WordPressService.ReadWordPressJob:output_type -> innkeeper.hosting.v1.ReadWordPressJobResponse
-	49, // [49:64] is the sub-list for method output_type
-	34, // [34:49] is the sub-list for method input_type
-	34, // [34:34] is the sub-list for extension type_name
-	34, // [34:34] is the sub-list for extension extendee
-	0,  // [0:34] is the sub-list for field type_name
+	14, // 0: innkeeper.hosting.v1.ReadWordPressResponse.wordpress:type_name -> innkeeper.hosting.v1.WordPress
+	18, // 1: innkeeper.hosting.v1.WordPress.plugins:type_name -> innkeeper.hosting.v1.WordPressExtension
+	18, // 2: innkeeper.hosting.v1.WordPress.themes:type_name -> innkeeper.hosting.v1.WordPressExtension
+	19, // 3: innkeeper.hosting.v1.WordPress.administrators:type_name -> innkeeper.hosting.v1.WordPressAdministrator
+	17, // 4: innkeeper.hosting.v1.WordPress.held:type_name -> innkeeper.hosting.v1.WordPressHeld
+	15, // 5: innkeeper.hosting.v1.WordPress.holes:type_name -> innkeeper.hosting.v1.WordPressHoles
+	58, // 6: innkeeper.hosting.v1.WordPress.holes_known_at:type_name -> google.protobuf.Timestamp
+	0,  // 7: innkeeper.hosting.v1.WordPressHoles.grade:type_name -> innkeeper.hosting.v1.WordPressHoleGrade
+	16, // 8: innkeeper.hosting.v1.WordPressHoles.holes:type_name -> innkeeper.hosting.v1.WordPressHole
+	0,  // 9: innkeeper.hosting.v1.WordPressHole.grade:type_name -> innkeeper.hosting.v1.WordPressHoleGrade
+	1,  // 10: innkeeper.hosting.v1.WordPressHole.who:type_name -> innkeeper.hosting.v1.WordPressHoleUser
+	2,  // 11: innkeeper.hosting.v1.WordPressHole.what:type_name -> innkeeper.hosting.v1.WordPressHoleUse
+	15, // 12: innkeeper.hosting.v1.WordPressExtension.holes:type_name -> innkeeper.hosting.v1.WordPressHoles
+	58, // 13: innkeeper.hosting.v1.SignInToWordPressResponse.expires_at:type_name -> google.protobuf.Timestamp
+	59, // 14: innkeeper.hosting.v1.CopyWordPressResponse.site:type_name -> innkeeper.hosting.v1.Site
+	33, // 15: innkeeper.hosting.v1.CompareWordPressCopyResponse.changes:type_name -> innkeeper.hosting.v1.WordPressChange
+	32, // 16: innkeeper.hosting.v1.CompareWordPressCopyResponse.since:type_name -> innkeeper.hosting.v1.WordPressSince
+	3,  // 17: innkeeper.hosting.v1.WordPressChange.kind:type_name -> innkeeper.hosting.v1.WordPressChangeKind
+	4,  // 18: innkeeper.hosting.v1.WordPressChange.state:type_name -> innkeeper.hosting.v1.WordPressChangeState
+	40, // 19: innkeeper.hosting.v1.ListHeldMailsResponse.mails:type_name -> innkeeper.hosting.v1.HeldMail
+	40, // 20: innkeeper.hosting.v1.ReadHeldMailResponse.mail:type_name -> innkeeper.hosting.v1.HeldMail
+	58, // 21: innkeeper.hosting.v1.HeldMail.held_at:type_name -> google.protobuf.Timestamp
+	43, // 22: innkeeper.hosting.v1.ReadWordPressJobResponse.job:type_name -> innkeeper.hosting.v1.WordPressJob
+	58, // 23: innkeeper.hosting.v1.ReadWordPressJobResponse.copy_made_at:type_name -> google.protobuf.Timestamp
+	5,  // 24: innkeeper.hosting.v1.WordPressJob.kind:type_name -> innkeeper.hosting.v1.WordPressJobKind
+	6,  // 25: innkeeper.hosting.v1.WordPressJob.state:type_name -> innkeeper.hosting.v1.WordPressJobState
+	58, // 26: innkeeper.hosting.v1.WordPressJob.started_at:type_name -> google.protobuf.Timestamp
+	58, // 27: innkeeper.hosting.v1.WordPressJob.ended_at:type_name -> google.protobuf.Timestamp
+	53, // 28: innkeeper.hosting.v1.ReadWordPressTryResponse.last:type_name -> innkeeper.hosting.v1.WordPressTry
+	48, // 29: innkeeper.hosting.v1.ReadWordPressTryResponse.care:type_name -> innkeeper.hosting.v1.WordPressCare
+	48, // 30: innkeeper.hosting.v1.SetWordPressCareRequest.care:type_name -> innkeeper.hosting.v1.WordPressCare
+	7,  // 31: innkeeper.hosting.v1.WordPressTry.state:type_name -> innkeeper.hosting.v1.WordPressTryState
+	8,  // 32: innkeeper.hosting.v1.WordPressTry.outcome:type_name -> innkeeper.hosting.v1.WordPressTryOutcome
+	54, // 33: innkeeper.hosting.v1.WordPressTry.updates:type_name -> innkeeper.hosting.v1.WordPressTriedUpdate
+	55, // 34: innkeeper.hosting.v1.WordPressTry.pages:type_name -> innkeeper.hosting.v1.WordPressTriedPage
+	58, // 35: innkeeper.hosting.v1.WordPressTry.started_at:type_name -> google.protobuf.Timestamp
+	58, // 36: innkeeper.hosting.v1.WordPressTry.ended_at:type_name -> google.protobuf.Timestamp
+	9,  // 37: innkeeper.hosting.v1.WordPressTriedUpdate.kind:type_name -> innkeeper.hosting.v1.WordPressTriedKind
+	10, // 38: innkeeper.hosting.v1.WordPressTriedUpdate.state:type_name -> innkeeper.hosting.v1.WordPressTriedState
+	56, // 39: innkeeper.hosting.v1.WordPressTriedUpdate.worse:type_name -> innkeeper.hosting.v1.WordPressWorsePage
+	57, // 40: innkeeper.hosting.v1.WordPressWorsePage.faults:type_name -> innkeeper.hosting.v1.WordPressFault
+	11, // 41: innkeeper.hosting.v1.WordPressFault.kind:type_name -> innkeeper.hosting.v1.WordPressFaultKind
+	12, // 42: innkeeper.hosting.v1.WordPressService.ReadWordPress:input_type -> innkeeper.hosting.v1.ReadWordPressRequest
+	20, // 43: innkeeper.hosting.v1.WordPressService.SignInToWordPress:input_type -> innkeeper.hosting.v1.SignInToWordPressRequest
+	22, // 44: innkeeper.hosting.v1.WordPressService.UpdateWordPress:input_type -> innkeeper.hosting.v1.UpdateWordPressRequest
+	44, // 45: innkeeper.hosting.v1.WordPressService.TryWordPressUpdates:input_type -> innkeeper.hosting.v1.TryWordPressUpdatesRequest
+	46, // 46: innkeeper.hosting.v1.WordPressService.ReadWordPressTry:input_type -> innkeeper.hosting.v1.ReadWordPressTryRequest
+	49, // 47: innkeeper.hosting.v1.WordPressService.StopWordPressTry:input_type -> innkeeper.hosting.v1.StopWordPressTryRequest
+	51, // 48: innkeeper.hosting.v1.WordPressService.SetWordPressCare:input_type -> innkeeper.hosting.v1.SetWordPressCareRequest
+	24, // 49: innkeeper.hosting.v1.WordPressService.UndoWordPressUpdate:input_type -> innkeeper.hosting.v1.UndoWordPressUpdateRequest
+	26, // 50: innkeeper.hosting.v1.WordPressService.MoveWordPress:input_type -> innkeeper.hosting.v1.MoveWordPressRequest
+	28, // 51: innkeeper.hosting.v1.WordPressService.CopyWordPress:input_type -> innkeeper.hosting.v1.CopyWordPressRequest
+	36, // 52: innkeeper.hosting.v1.WordPressService.ListHeldMails:input_type -> innkeeper.hosting.v1.ListHeldMailsRequest
+	38, // 53: innkeeper.hosting.v1.WordPressService.ReadHeldMail:input_type -> innkeeper.hosting.v1.ReadHeldMailRequest
+	30, // 54: innkeeper.hosting.v1.WordPressService.CompareWordPressCopy:input_type -> innkeeper.hosting.v1.CompareWordPressCopyRequest
+	34, // 55: innkeeper.hosting.v1.WordPressService.BringWordPressCopy:input_type -> innkeeper.hosting.v1.BringWordPressCopyRequest
+	41, // 56: innkeeper.hosting.v1.WordPressService.ReadWordPressJob:input_type -> innkeeper.hosting.v1.ReadWordPressJobRequest
+	13, // 57: innkeeper.hosting.v1.WordPressService.ReadWordPress:output_type -> innkeeper.hosting.v1.ReadWordPressResponse
+	21, // 58: innkeeper.hosting.v1.WordPressService.SignInToWordPress:output_type -> innkeeper.hosting.v1.SignInToWordPressResponse
+	23, // 59: innkeeper.hosting.v1.WordPressService.UpdateWordPress:output_type -> innkeeper.hosting.v1.UpdateWordPressResponse
+	45, // 60: innkeeper.hosting.v1.WordPressService.TryWordPressUpdates:output_type -> innkeeper.hosting.v1.TryWordPressUpdatesResponse
+	47, // 61: innkeeper.hosting.v1.WordPressService.ReadWordPressTry:output_type -> innkeeper.hosting.v1.ReadWordPressTryResponse
+	50, // 62: innkeeper.hosting.v1.WordPressService.StopWordPressTry:output_type -> innkeeper.hosting.v1.StopWordPressTryResponse
+	52, // 63: innkeeper.hosting.v1.WordPressService.SetWordPressCare:output_type -> innkeeper.hosting.v1.SetWordPressCareResponse
+	25, // 64: innkeeper.hosting.v1.WordPressService.UndoWordPressUpdate:output_type -> innkeeper.hosting.v1.UndoWordPressUpdateResponse
+	27, // 65: innkeeper.hosting.v1.WordPressService.MoveWordPress:output_type -> innkeeper.hosting.v1.MoveWordPressResponse
+	29, // 66: innkeeper.hosting.v1.WordPressService.CopyWordPress:output_type -> innkeeper.hosting.v1.CopyWordPressResponse
+	37, // 67: innkeeper.hosting.v1.WordPressService.ListHeldMails:output_type -> innkeeper.hosting.v1.ListHeldMailsResponse
+	39, // 68: innkeeper.hosting.v1.WordPressService.ReadHeldMail:output_type -> innkeeper.hosting.v1.ReadHeldMailResponse
+	31, // 69: innkeeper.hosting.v1.WordPressService.CompareWordPressCopy:output_type -> innkeeper.hosting.v1.CompareWordPressCopyResponse
+	35, // 70: innkeeper.hosting.v1.WordPressService.BringWordPressCopy:output_type -> innkeeper.hosting.v1.BringWordPressCopyResponse
+	42, // 71: innkeeper.hosting.v1.WordPressService.ReadWordPressJob:output_type -> innkeeper.hosting.v1.ReadWordPressJobResponse
+	57, // [57:72] is the sub-list for method output_type
+	42, // [42:57] is the sub-list for method input_type
+	42, // [42:42] is the sub-list for extension type_name
+	42, // [42:42] is the sub-list for extension extendee
+	0,  // [0:42] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_hosting_v1_wordpress_proto_init() }
@@ -3727,8 +4170,8 @@ func file_innkeeper_hosting_v1_wordpress_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_hosting_v1_wordpress_proto_rawDesc), len(file_innkeeper_hosting_v1_wordpress_proto_rawDesc)),
-			NumEnums:      9,
-			NumMessages:   44,
+			NumEnums:      12,
+			NumMessages:   46,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

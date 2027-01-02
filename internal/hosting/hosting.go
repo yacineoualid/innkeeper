@@ -35,6 +35,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/customers"
 	downloads "github.com/yacineoualid/innkeeper/internal/download"
 	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
+	"github.com/yacineoualid/innkeeper/internal/holes"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
 	"github.com/yacineoualid/innkeeper/internal/hosting/catalog"
 	"github.com/yacineoualid/innkeeper/internal/hosting/container"
@@ -98,6 +99,8 @@ type Config struct {
 	// News has an email sent to those who look after a customer's sites, or to the staff about the host's own, as notices.Service.Send
 	// does for sites, and reports whether there is anybody; nil for never.
 	News func(ctx context.Context, tx pgx.Tx, q *db.Queries, customer *uuid.UUID, subject, text string) (bool, error)
+	// Holes returns the newest list of known holes in WordPress, or nil if there is none; nil for never.
+	Holes func(ctx context.Context) (*holes.List, error)
 	// PanelURL is the panel's address, for links in emails.
 	PanelURL string
 	// Location is where the host's nights are; nil means the server's.
@@ -180,6 +183,10 @@ type Service struct {
 	newFetch chan struct{}
 	// triesWake wakes who goes on with trying updates of WordPress.
 	triesWake chan struct{}
+	// holesWake wakes who compares the sites with the list of known holes, and reportsTaken is until when it has read what servers
+	// reported. Nobody else uses that.
+	holesWake    chan struct{}
+	reportsTaken time.Time
 	// newZone wakes who looks where the zones' domains lead.
 	newZone chan struct{}
 	// nameServers is what the names of the name servers lead to.
@@ -204,7 +211,7 @@ func New(st *store.Store, nodeSvc *nodes.Service, events Publisher, cfg Config, 
 	}
 	s := &Service{
 		store: st, nodes: nodeSvc, events: events, cfg: cfg, log: log, terms: newTerminalSessions(), tunnels: nodeTunnels(nodeSvc),
-		ask: nodeSvc.Ask, uploads: newUploads(), finds: make(chan struct{}, findsAtOnce), newZone: make(chan struct{}, 1), newFetch: make(chan struct{}, 1), triesWake: make(chan struct{}, 1),
+		ask: nodeSvc.Ask, uploads: newUploads(), finds: make(chan struct{}, findsAtOnce), newZone: make(chan struct{}, 1), newFetch: make(chan struct{}, 1), triesWake: make(chan struct{}, 1), holesWake: make(chan struct{}, 1),
 		claims: auth.NewLimiter(40, time.Minute, cfg.Now),
 		looks:  auth.NewLimiter(60, time.Minute, cfg.Now),
 	}

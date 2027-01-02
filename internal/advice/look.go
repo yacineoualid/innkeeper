@@ -22,6 +22,7 @@ import (
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	nodev1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/node/v1"
 	"github.com/yacineoualid/innkeeper/internal/firewall"
+	"github.com/yacineoualid/innkeeper/internal/hosting"
 	"github.com/yacineoualid/innkeeper/internal/hosting/site"
 	"github.com/yacineoualid/innkeeper/internal/quota"
 	"github.com/yacineoualid/innkeeper/internal/store"
@@ -394,6 +395,14 @@ func (s *Service) projects(ctx context.Context, q *db.Queries, only *uuid.UUID) 
 			add(p.ID, a.GetLink(), a)
 		}
 	}
+	holes, err := q.ListHoles(ctx, only)
+	if err != nil {
+		return seen{}, err
+	}
+	for _, a := range holeAdvice(holes) {
+		old++
+		add(a.project, a.entry.GetLink(), a.entry)
+	}
 	if place.There && len(rows) > 0 && noNight == 0 {
 		out.fine("Every project has a nightly backup")
 	}
@@ -510,6 +519,36 @@ func wordPressAdvice(project uuid.UUID, r *agentv1.FileCheckReport) []*advicev1.
 			entry("wordpress-updates", i.GetRoot(), soon, "The WordPress of "+where+" has updates",
 				"Most sites that are broken into fall to a hole for which there was an update.", "Install them with the button on the site's page. The old state is put back if the site does not work then.", name+" → "+i.GetNewest())
 		}
+	}
+	return out
+}
+
+type siteAdvice struct {
+	project uuid.UUID
+	entry   *advicev1.Advice
+}
+
+// holeAdvice is about each site with known holes in its WordPress (ADR-0089). The rows have those of a site together, the worst first.
+func holeAdvice(rows []db.ListHolesRow) []siteAdvice {
+	grades := map[int16]advicev1.AdviceGrade{1: better, 2: soon, 3: now}
+	var out []siteAdvice
+	for i, r := range rows {
+		if i == 0 || rows[i-1].SiteID != r.SiteID {
+			a := &advicev1.Advice{
+				Id: "wordpress-holes:" + r.SiteID.String(), Grade: grades[r.Grade], Title: "The WordPress of " + r.Site + " has known holes",
+				Why: "They are in the public list of holes, and programs look for sites that have them.", What: "Update what has one with the button on the site's page. What no update closes, turn off or replace.",
+				Link: "/sites/" + r.Site,
+			}
+			switch a.GetGrade() {
+			case now:
+				a.Title = "The WordPress of " + r.Site + " has a hole that anybody can use"
+			case better:
+				a.Why = "They do little, or only those can use them who run the site."
+			}
+			out = append(out, siteAdvice{r.AccountID, a})
+		}
+		a := out[len(out)-1].entry
+		a.Details = append(a.Details, hosting.PartName(r.Kind, r.Folder, r.Title)+" "+r.Version+": "+hosting.HolesSay(r.Holes))
 	}
 	return out
 }
