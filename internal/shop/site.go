@@ -203,7 +203,7 @@ func (s *Service) waitForSite(ctx context.Context, o db.Order, problem string, f
 			why = "This keeps it: " + problem
 		}
 		return s.cfg.Billing.Tell(ctx, tx, q, o.SellerID, "A customer waits for the site of the order "+o.Number,
-			fmt.Sprintf("The order %s was paid %d minutes ago, and its site is not there yet. %s\n\nInnkeeper goes on trying. The customer reads that it takes longer, and that you know of it. The orders: %s/console/sales/shop\n", o.Number, int(waited.Minutes()), why, s.cfg.PublicURL))
+			fmt.Sprintf("The order %s was paid %d minutes ago, and its site is not there yet. %s\n\nInnkeeper goes on trying. The customer reads that it takes longer, and that you know of it. The orders: %s/console/sales/orders\n", o.Number, int(waited.Minutes()), why, s.cfg.PublicURL))
 	})
 }
 

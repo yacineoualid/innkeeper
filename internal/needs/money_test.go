@@ -65,7 +65,7 @@ func TestMoney(t *testing.T) {
 	h.want(owner, "", all...)
 	h.want(h.as(h.jonas, auth.RoleBilling), "", all...)
 	h.want(h.as(h.jonas, auth.RoleSysadmin), "")
-	if n := h.find(owner, "An order waits for your word"); n.GetWhy() != "Theo Marsh: Medium B-1, €120.00. The third order from the same place in an hour." || n.GetLink() != "/console/sales/shop" {
+	if n := h.find(owner, "An order waits for your word"); n.GetWhy() != "Theo Marsh: Medium B-1, €120.00. The third order from the same place in an hour." || n.GetLink() != "/console/sales/orders" {
 		t.Errorf("the order: %v", n)
 	}
 	if n := h.find(owner, "Somebody takes €12.00 back through their bank"); !n.GetUntil().AsTime().Equal(h.now.Add(72 * time.Hour)) {

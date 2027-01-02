@@ -14,7 +14,9 @@ export type AskedFor =
   | "order"
   | "person"
   | "look"
-  | "app";
+  | "app"
+  | "whose-bill"
+  | "voucher";
 
 /**
  * It goes along with the way to the page, and is in no address: what somebody has typed is not for logs. The

@@ -34,18 +34,24 @@ import { Feature, useInstallation } from "../../lib/setup.ts";
 import { useSide } from "../../lib/side.tsx";
 import { PriceFields } from "./PriceFields.tsx";
 
-/** A form that makes a product with its prices, or changes all of one but its prices. */
+/** What of a product one changes: what people read, or what is in it. The rest of it stays. */
+export type ProductPart = "words" | "inside";
+
+/** A form that makes a product with its prices, or changes a part of one. */
 export function ProductForm({
   product,
+  part,
   language,
   onDone,
   onCancel,
 }: {
   /** The product to change; undefined for a new one. */
   product?: Product;
+  part?: ProductPart;
   /** The language in which it is described first. */
   language: string;
-  onDone: () => Promise<unknown>;
+  /** It is there, or changed: with the ID of a new one. */
+  onDone: (id: string) => Promise<unknown>;
   onCancel?: () => void;
 }) {
   const client = createClient(ProductService, useTransport());
@@ -75,6 +81,8 @@ export function ProductForm({
     enabled: kind === ProductKind.RESELLING,
   }).data?.plans;
   const resellerPlan = forResellers?.find((p) => p.id === resellerPlanId);
+  const readable = part !== "inside";
+  const inside = part !== "words";
 
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -99,9 +107,10 @@ export function ProductForm({
     setBusy(true);
     setError(undefined);
     try {
-      if (product) await client.updateProduct({ id: product.id, details });
-      else await client.createProduct({ kind, details, prices: offered.prices });
-      await onDone();
+      const saved = product
+        ? await client.updateProduct({ id: product.id, details })
+        : await client.createProduct({ kind, details, prices: offered.prices });
+      await onDone(saved.product?.id ?? "");
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -127,16 +136,18 @@ export function ProductForm({
         />
       )}
       <div className="grid items-start gap-3 sm:grid-cols-2">
-        <Field
-          label="Name"
-          hint="It will be on the invoice."
-          required
-          maxLength={80}
-          autoComplete="off"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-        />
-        {kind === ProductKind.HOSTING && (
+        {readable && (
+          <Field
+            label="Name"
+            hint="It will be on the invoice."
+            required
+            maxLength={80}
+            autoComplete="off"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+        )}
+        {inside && kind === ProductKind.HOSTING && (
           <SelectField
             label="Plan"
             hint={plan ? describePlan(plan) : "What the project that comes with it may have."}
@@ -153,7 +164,7 @@ export function ProductForm({
             ))}
           </SelectField>
         )}
-        {kind === ProductKind.RESELLING && (
+        {inside && kind === ProductKind.RESELLING && (
           <SelectField
             label="Plan for resellers"
             hint={
@@ -175,7 +186,7 @@ export function ProductForm({
           </SelectField>
         )}
       </div>
-      {kind === ProductKind.RESELLING && forResellers?.length === 0 && (
+      {inside && kind === ProductKind.RESELLING && forResellers?.length === 0 && (
         <Notice tone="info">
           There are no plans for resellers yet.{" "}
           <Link to="/console/resellers" className="font-medium underline">
@@ -184,7 +195,7 @@ export function ProductForm({
           .
         </Notice>
       )}
-      {kind === ProductKind.HOSTING && plans.data?.plans.length === 0 && (
+      {inside && kind === ProductKind.HOSTING && plans.data?.plans.length === 0 && (
         <Notice tone="info">
           There are no plans yet.{" "}
           <Link to="/console/plans" className="font-medium underline">
@@ -193,7 +204,7 @@ export function ProductForm({
           .
         </Notice>
       )}
-      {kind === ProductKind.OTHER && (
+      {inside && kind === ProductKind.OTHER && (
         <Checkbox
           label="People do this, and not a program"
           hint="Such as moving a site by hand. The tax office tells the two apart."
@@ -201,35 +212,41 @@ export function ProductForm({
           onChange={(e) => setByHand(e.target.checked)}
         />
       )}
-      {kind === ProductKind.EXTRA && <ExtraFields draft={extras} onChange={setExtras} />}
-      <TextArea
-        label="Description"
-        hint="For those who buy it. May be empty."
-        rows={3}
-        maxLength={2000}
-        value={description}
-        onChange={(e) => setDescription(e.target.value)}
-      />
-      {otherLanguages(language).map(({ code }) => (
-        <WordsFields
-          key={code}
-          language={code}
-          usual={language}
-          words={words[code]}
-          onChange={(w) => setWords({ ...words, [code]: w })}
-        />
-      ))}
+      {inside && kind === ProductKind.EXTRA && <ExtraFields draft={extras} onChange={setExtras} />}
+      {readable && (
+        <>
+          <TextArea
+            label="Description"
+            hint="For those who buy it. May be empty."
+            rows={3}
+            maxLength={2000}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+          />
+          {otherLanguages(language).map(({ code }) => (
+            <WordsFields
+              key={code}
+              language={code}
+              usual={language}
+              words={words[code]}
+              onChange={(w) => setWords({ ...words, [code]: w })}
+            />
+          ))}
+        </>
+      )}
       {!product && (
         <PriceFields currencies={currencies} usual={usual} drafts={prices} onChange={setPrices} />
       )}
-      <ChoiceGroup
-        legend="Who can get it"
-        name="shelf"
-        layout="grid"
-        choices={shelves}
-        value={shelf}
-        onChange={setShelf}
-      />
+      {!part && (
+        <ChoiceGroup
+          legend="Who can get it"
+          name="shelf"
+          layout="grid"
+          choices={shelves}
+          value={shelf}
+          onChange={setShelf}
+        />
+      )}
       {error && <Notice tone="danger">{error}</Notice>}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" variant="primary" busy={busy}>

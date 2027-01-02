@@ -83,7 +83,7 @@ describe("the accounts with registrars", () => {
     const form = screen.getByRole("form", { name: "Connect OpenSRS" });
     await expectAccessible(container);
     expect(form).toHaveTextContent("OpenSRS takes calls from no others");
-    fireEvent.click(within(form).getByRole("button", { name: "Connect" }));
+    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
     expect(
       await within(form).findByText("Enter both: the reseller name and the key."),
     ).toBeVisible();
@@ -91,12 +91,12 @@ describe("the accounts with registrars", () => {
     const key = within(form).getByLabelText("Key");
     expect(key).toHaveAttribute("type", "password");
     fireEvent.change(key, { target: { value: "wrong" } });
-    fireEvent.click(within(form).getByRole("button", { name: "Connect" }));
+    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
     expect(await within(form).findByText(/does not take this name and key/)).toBeVisible();
     fireEvent.click(within(form).getByRole("checkbox", { name: /for trying out/ }));
     expect(form).toHaveTextContent("called Horizon");
     fireEvent.change(key, { target: { value: "right" } });
-    fireEvent.click(within(form).getByRole("button", { name: "Connect" }));
+    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
     expect(await screen.findByText("This is for trying out")).toBeVisible();
     expect(calls.connected).toMatchObject([
       { kind: RegistrarKind.OPENSRS, username: "ada", secret: "right", trial: true },
@@ -151,7 +151,7 @@ describe("the accounts with registrars", () => {
     // It stays an account of the same kind.
     expect(within(form).queryByRole("checkbox")).toBeNull();
     fireEvent.change(within(form).getByLabelText("Password"), { target: { value: "another" } });
-    fireEvent.click(within(form).getByRole("button", { name: "Replace it" }));
+    fireEvent.click(screen.getByRole("button", { name: "Replace it" }));
     await waitFor(() =>
       expect(calls.connected).toMatchObject([{ secret: "another", trial: false }]),
     );

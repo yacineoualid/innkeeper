@@ -14,7 +14,9 @@ import { DomainsPage } from "../domains/DomainsPage.tsx";
 import { OldBillingPage } from "../oldbilling/OldBillingPage.tsx";
 import { NewSites } from "../setup/NewSites.tsx";
 import { Firms } from "./Firms.tsx";
-import { ProductList } from "./ProductList.tsx";
+import { NewProduct, OneProduct } from "./OneProduct.tsx";
+import { OrdersPage } from "./OrdersPage.tsx";
+import { ProductsPage } from "./ProductsPage.tsx";
 import { SellerForm } from "./SellerForm.tsx";
 import { ShopPage } from "./ShopPage.tsx";
 import { TaxesPage } from "./TaxesPage.tsx";
@@ -32,11 +34,22 @@ export interface SellingReseller {
 }
 
 /** Those that say in their own head how things are. */
-const withHead: SalesSection[] = ["bills", "payments", "not-paid", "renewals"];
+const withHead: SalesSection[] = [
+  "products",
+  "orders",
+  "shop",
+  "domains",
+  "vouchers",
+  "bills",
+  "payments",
+  "not-paid",
+  "renewals",
+];
 
 /** What the host or a reseller sells, at which prices and as whom (ADR-0045). */
 export function SalesPage({
   section,
+  product,
   firmInAddress,
   reseller,
   onFirm,
@@ -44,6 +57,8 @@ export function SalesPage({
 }: {
   /** The last part of the address. */
   section?: string;
+  /** One product, by its ID, or "new". It is that of one firm. */
+  product?: string;
   /** The firm that the address names, if several sell here. */
   firmInAddress?: string;
   /** Whose sales these are; undefined for the host. */
@@ -64,7 +79,7 @@ export function SalesPage({
   if (waits) return <p className="text-fg-muted">Loading…</p>;
   return (
     <div className="flex flex-col gap-6">
-      {firm && <WhoseSales firms={firms} firm={firm} onChoose={go} />}
+      {firm && !product && <WhoseSales firms={firms} firm={firm} onChoose={go} />}
       {(!current || !withHead.includes(current)) && (
         <PageHead title={salesSections.find((s) => s.id === current)?.label ?? "Sales"} />
       )}
@@ -80,7 +95,12 @@ export function SalesPage({
         id={reseller?.firmId ?? firm?.id ?? ""}
         resellerId={reseller?.id}
       >
-        {current === "products" && <ProductList canManage={canManage} />}
+        {current === "products" && !product && <ProductsPage canManage={canManage} />}
+        {product === "new" && canManage && <NewProduct />}
+        {product && product !== "new" && (
+          <OneProduct key={product} id={product} canManage={canManage} />
+        )}
+        {current === "orders" && <OrdersPage canManage={canManage} />}
         {current === "shop" && <ShopPage canManage={canManage} ofReseller={!!reseller} />}
         {/* The host has the same among its settings. */}
         {current === "shop" && reseller && !reseller.former && (

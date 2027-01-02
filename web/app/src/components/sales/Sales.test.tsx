@@ -7,11 +7,13 @@ import {
   BankAccountSchema,
   type CreateProductRequest,
   CreateProductResponseSchema,
+  CustomerService,
   LimitKind,
   ListCurrenciesResponseSchema,
   ListPlansResponseSchema,
   ListPricesResponseSchema,
   ListProductsResponseSchema,
+  NumbersService,
   Period,
   PlanService,
   type Price,
@@ -98,11 +100,19 @@ type On = {
 function show(
   section: string | undefined,
   {
+    product,
     products = [small, room],
     canManage = true,
     sellerId = "s1",
     on = {},
-  }: { products?: Product[]; canManage?: boolean; sellerId?: string; on?: On } = {},
+  }: {
+    /** The page of one, or of a new one. */
+    product?: string;
+    products?: Product[];
+    canManage?: boolean;
+    sellerId?: string;
+    on?: On;
+  } = {},
 ) {
   let seller = create(SellerSchema, {
     id: sellerId,
@@ -115,7 +125,7 @@ function show(
       listProducts: () => create(ListProductsResponseSchema, { products }),
       createProduct: (r) => {
         on.create?.(r);
-        return create(CreateProductResponseSchema);
+        return create(CreateProductResponseSchema, { product: { id: "p9" } });
       },
       updateProduct: (r) => {
         on.update?.(r);
@@ -154,11 +164,37 @@ function show(
           ],
         }),
     });
+    service(NumbersService, {
+      readNumbers: () => ({
+        currencies: [
+          {
+            customers: 4,
+            products: [
+              {
+                productId: "p1",
+                times: 4,
+                monthly: { units: 1681n, currency: "EUR", decimals: 2 },
+                ending: 2,
+              },
+            ],
+          },
+        ],
+      }),
+    });
     service(PriceChangeService, {
       startPriceChange: (r) => {
         on.raise?.(r);
         return { asked: 2, told: 1, leftOut: 1 };
       },
+    });
+    service(CustomerService, {
+      listCustomers: () => ({
+        customers: [
+          { id: "c1", name: "Bakery Lindner" },
+          // They buy from their reseller.
+          { id: "c2", name: "Bikes of Rosa", resellerId: "r" },
+        ],
+      }),
     });
     service(PlanService, {
       listPlans: () =>
@@ -167,7 +203,7 @@ function show(
   });
   return renderWithApi(
     <StepUpProvider>
-      <SalesPage section={section} canManage={canManage} />
+      <SalesPage section={section} product={product} canManage={canManage} />
     </StepUpProvider>,
     transport,
   );
@@ -176,28 +212,40 @@ function show(
 const type = (scope: HTMLElement, label: string, value: string) =>
   fireEvent.change(within(scope).getByLabelText(label), { target: { value } });
 
+/** Clicks a button, and gives the form that opens. */
+async function opened(button: string, form: string) {
+  fireEvent.click(await screen.findByRole("button", { name: button }));
+  return await screen.findByRole("form", { name: form });
+}
+
 describe("products", () => {
-  it("shows what is sold, and what it costs in each currency", async () => {
-    const { container } = show(undefined);
-    const list = await screen.findByRole("list", { name: "Products" });
-    const prices = within(list).getByRole("list", { name: "Prices of Small hosting" });
-    expect(
-      within(prices)
-        .getAllByRole("listitem")
-        .map((l) => l.textContent),
-    ).toEqual(["€5.00 a month, with tax", "¥800 a year, and ¥100 at the beginning, plus tax"]);
-    expect(within(list).getByText("Hosting with the plan Small")).toBeInTheDocument();
-    expect(
-      within(list).getByText(/^Extra: 10 GiB more disk space · 5 more PHP requests at once$/),
-    ).toBeInTheDocument();
-    expect(within(list).getByText("It has no price.")).toBeInTheDocument();
-    expect(within(list).getByText("On sale")).toBeInTheDocument();
+  it("shows what is sold, what it costs, who has it, and what it brings", async () => {
+    const some = clone(ProductSchema, small);
+    some.subscriptions = 4;
+    const { container } = show(undefined, { products: [some, room] });
+    const list = within(await screen.findByRole("table", { name: "Products" }));
+    await waitFor(() => expect(list.getByText("€16.81")).toBeVisible());
+    const [, first, second] = list.getAllByRole("row");
+    expect(first).toHaveTextContent(
+      "Small hostingA project with the plan Small€5.00–and 1 more4€16.81On sale",
+    );
+    expect(second).toHaveTextContent(
+      "More roomAn extra: 10 GiB more disk space · 5 more PHP requests at onceNo price0–Being prepared",
+    );
+    expect(list.getByRole("link", { name: "Small hosting" })).toHaveAttribute(
+      "href",
+      "/console/sales/products/p1",
+    );
+    expect(screen.getByText("1 on sale. 4 customers have something that renews.")).toBeVisible();
     await expectAccessible(container);
+    fireEvent.click(screen.getByRole("radio", { name: "Extras" }));
+    expect(list.getAllByRole("row")).toHaveLength(2);
+    expect(list.queryByRole("link", { name: "Small hosting" })).toBeNull();
   });
 
   it("adds a hosting product with prices", async () => {
     const create = vi.fn();
-    const { container } = show(undefined, { products: [], on: { create } });
+    const { container } = show("products", { product: "new", products: [], on: { create } });
     const form = await screen.findByRole("form", { name: "New product" });
     await within(form).findByRole("option", { name: "Small" });
     type(form, "Name", "Small hosting");
@@ -249,7 +297,7 @@ describe("products", () => {
 
   it("adds an extra, and says when nothing is in it", async () => {
     const create = vi.fn();
-    show(undefined, { products: [], on: { create } });
+    show("products", { product: "new", products: [], on: { create } });
     const form = await screen.findByRole("form", { name: "New product" });
     fireEvent.click(within(form).getByRole("radio", { name: "Extra" }));
     expect(within(form).queryByLabelText("Plan")).toBeNull();
@@ -270,29 +318,55 @@ describe("products", () => {
     ]);
   });
 
-  it("sets prices, and shows the earlier ones", async () => {
-    const raise = vi.fn();
+  it("has a page with all that one product is", async () => {
+    const some = clone(ProductSchema, small);
+    some.subscriptions = 4;
+    const { container } = show("products", { product: "p1", products: [some, room] });
+    expect(await screen.findByRole("heading", { name: "Small hosting", level: 1 })).toBeVisible();
+    expect(await screen.findByText("€16.81")).toBeVisible();
+    const prices = within(screen.getByRole("list", { name: "Prices of Small hosting" }));
+    expect(prices.getAllByRole("listitem").map((l) => l.textContent)).toEqual([
+      "€5.00 a month, with tax0 have it",
+      "¥800 a year, and ¥100 at the beginning, plus tax0 have it",
+    ]);
+    const seen = within(screen.getByRole("region", { name: "As people see it" }));
+    expect(seen.getByText("For one site.")).toBeVisible();
+    expect(screen.getByRole("link", { name: "Small" })).toHaveAttribute("href", "/console/plans");
+    await expectAccessible(container);
+  });
+
+  it("says that there is no such product", async () => {
+    show("products", { product: "gone" });
+    expect(await screen.findByRole("heading", { name: "No such product" })).toBeVisible();
+  });
+
+  it("sets prices", async () => {
     const prices = vi.fn();
-    show(undefined, { on: { raise, prices } });
-    fireEvent.click(await screen.findByRole("button", { name: "Set the prices of Small hosting" }));
-    const form = screen.getByRole("form", { name: "Prices of Small hosting" });
+    const { container } = show("products", { product: "p1", on: { prices } });
+    const form = await opened("Change the prices", "Prices of Small hosting");
     await within(form).findAllByRole("option", { name: "EUR – Euro" });
     const first = within(form).getByRole("group", { name: "Price 1" });
     expect(within(first).getByLabelText("Amount")).toHaveValue("5.00");
     type(first, "Amount", "6");
-    fireEvent.click(within(form).getByRole("button", { name: "Take price 2 away" }));
-    expect(within(form).getByText(/Whoever has it keeps the price/)).toBeInTheDocument();
-    fireEvent.click(within(form).getByRole("button", { name: "Save prices" }));
+    fireEvent.click(within(form).getByRole("button", { name: "Take away price 2" }));
+    expect(screen.getByText(/Whoever has it keeps the price/)).toBeVisible();
+    await expectAccessible(container);
+    fireEvent.click(screen.getByRole("button", { name: "Save prices" }));
     await waitFor(() => expect(prices).toHaveBeenCalledTimes(1));
     const r = prices.mock.calls[0]?.[0] as SetPricesRequest;
     expect([r.productId, r.prices.length, r.prices[0]?.amount?.units]).toEqual(["p1", 1, 600n]);
+    await waitFor(() => expect(screen.queryByRole("form")).toBeNull());
+  });
 
-    fireEvent.click(await screen.findByRole("button", { name: "Earlier prices of Small hosting" }));
+  it("shows the earlier prices, and changes one for those who have it", async () => {
+    const raise = vi.fn();
+    show("products", { product: "p1", on: { raise } });
+    fireEvent.click(await screen.findByRole("button", { name: "Earlier prices" }));
     const old = await screen.findByRole("list", { name: "Earlier prices of Small hosting" });
     expect(within(old).getAllByRole("listitem")).toHaveLength(1);
     expect(old).toHaveTextContent("€4.50 a month, with tax");
 
-    // For those who have it: first whom it is about, and then for good.
+    // First whom it is about, and then for good.
     fireEvent.click(within(old).getByRole("button", { name: /^Change it for them…/ }));
     const raising = within(within(old).getByRole("form"));
     fireEvent.change(raising.getByLabelText(/^For periods that begin/), {
@@ -311,32 +385,64 @@ describe("products", () => {
     expect(raise.mock.calls[1]?.[0]).toMatchObject({ preview: false });
   });
 
-  it("changes and removes a product", async () => {
+  it("says at once who can get it, and leaves the rest as it is", async () => {
+    const update = vi.fn();
+    show("products", { product: "p1", on: { update } });
+    fireEvent.click(await screen.findByRole("radio", { name: "Retired" }));
+    // The arrow keys go through all of them, so nothing is saved by that alone.
+    expect(update).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+    expect(update.mock.calls[0]?.[0]).toMatchObject({
+      id: "p1",
+      details: {
+        shelf: Shelf.RETIRED,
+        name: "Small hosting",
+        description: "For one site.",
+        planId: "plan1",
+      },
+    });
+  });
+
+  it("changes what is in it, and removes it", async () => {
     const update = vi.fn();
     const remove = vi.fn();
-    show(undefined, { on: { update, remove } });
-    fireEvent.click(await screen.findByRole("button", { name: "Change Small hosting" }));
-    const form = screen.getByRole("form", { name: "Change Small hosting" });
-    expect(within(form).queryByRole("group", { name: "Prices" })).toBeNull();
-    fireEvent.click(within(form).getByRole("radio", { name: "Retired" }));
+    show("products", { product: "p2", on: { update, remove } });
+    const form = await opened("Change what is in it", "Change More room");
+    expect(within(form).queryByLabelText("Name")).toBeNull();
+    type(form, "Disk space (GiB)", "20");
     fireEvent.click(within(form).getByRole("button", { name: "Save product" }));
     await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
-    expect(update.mock.calls[0]?.[0].details.shelf).toBe(Shelf.RETIRED);
-
+    expect(update.mock.calls[0]?.[0].details).toMatchObject({
+      name: "More room",
+      extras: [
+        { kind: LimitKind.DISK_SPACE, most: 20n << 30n },
+        { kind: LimitKind.PHP_REQUESTS, most: 5n },
+      ],
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Remove it…" }));
     fireEvent.click(await screen.findByRole("button", { name: "Remove More room" }));
-    const buttons = screen.getAllByRole("button", { name: "Remove More room" });
-    fireEvent.click(buttons.at(-1) as HTMLElement);
     await waitFor(() => expect(remove).toHaveBeenCalledWith("p2"));
   });
 
+  it("gives one to somebody on the page of that customer", async () => {
+    show("products", { product: "p1", on: {} });
+    fireEvent.click(await screen.findByRole("button", { name: "Give it to somebody…" }));
+    expect(await screen.findByRole("link", { name: "Bakery Lindner" })).toHaveAttribute(
+      "href",
+      "/console/customers/c1/products",
+    );
+  });
+
   it("shows those who only read no way to change anything", async () => {
-    show(undefined, { canManage: false });
-    await screen.findByRole("list", { name: "Products" });
-    expect(screen.queryByRole("form", { name: "New product" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Change Small hosting" })).toBeNull();
-    expect(
-      screen.getByRole("button", { name: "Earlier prices of Small hosting" }),
-    ).toBeInTheDocument();
+    const list = show(undefined, { canManage: false });
+    await screen.findByRole("table", { name: "Products" });
+    expect(screen.queryByRole("link", { name: "New product" })).toBeNull();
+    list.unmount();
+    show("products", { product: "p1", canManage: false });
+    expect(await screen.findByRole("button", { name: "Earlier prices" })).toBeVisible();
+    expect(screen.getAllByRole("button")).toHaveLength(1);
+    expect(screen.queryByRole("radio")).toBeNull();
   });
 });
 
@@ -411,10 +517,12 @@ describe("products in two languages", () => {
     const both = clone(ProductSchema, small);
     both.language = "en";
     both.words = create(ProductSchema, { words }).words;
-    show(undefined, { products: [both], on: { update: (r) => updates.push(r) } });
-    expect(await screen.findByText("Kleines Hosting")).toHaveAttribute("lang", "de");
-    fireEvent.click(screen.getByRole("button", { name: "Change Small hosting" }));
-    const form = within(screen.getByRole("form", { name: "Change Small hosting" }));
+    show("products", { product: "p1", products: [both], on: { update: (r) => updates.push(r) } });
+    expect((await screen.findByText("Kleines Hosting")).closest("[lang]")).toHaveAttribute(
+      "lang",
+      "de",
+    );
+    const form = within(await opened("Change the words", "Change Small hosting"));
     expect(form.getByLabelText("Name in German")).toHaveValue("Kleines Hosting");
     fireEvent.change(form.getByLabelText("Name in German"), { target: { value: "Klein" } });
     fireEvent.click(form.getByRole("button", { name: "Save product" }));
@@ -423,8 +531,8 @@ describe("products in two languages", () => {
       { language: "de", name: "Klein", description: "Für eine Website." },
     ]);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Change Small hosting" }));
-    const again = within(screen.getByRole("form", { name: "Change Small hosting" }));
+    await waitFor(() => expect(screen.queryByRole("form")).toBeNull());
+    const again = within(await opened("Change the words", "Change Small hosting"));
     for (const label of ["Name in German", "Description in German"]) {
       fireEvent.change(again.getByLabelText(label), { target: { value: " " } });
     }
@@ -436,9 +544,8 @@ describe("products in two languages", () => {
   it("asks for English beside a product that is described in German", async () => {
     const german = clone(ProductSchema, small);
     german.language = "de";
-    show(undefined, { products: [german] });
-    fireEvent.click(await screen.findByRole("button", { name: "Change Small hosting" }));
-    const form = within(screen.getByRole("form", { name: "Change Small hosting" }));
+    show("products", { product: "p1", products: [german] });
+    const form = within(await opened("Change the words", "Change Small hosting"));
     expect(form.getByLabelText("Name in English")).toHaveValue("");
     expect(form.queryByLabelText("Name in German")).toBeNull();
   });

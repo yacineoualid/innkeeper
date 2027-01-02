@@ -116,7 +116,7 @@ func (s *Service) Warned(ctx context.Context, payment pay.Payment) (bool, error)
 }
 
 func (s *Service) aboutReview(o db.Order, signs []string, begins string) string {
-	return fmt.Sprintf("%s\n\n- %s\n\nAccept it, or give the money back: %s/console/sales/shop\n\nWhoever ordered knows that somebody looks at it, and not why. If nobody does anything, the money goes back by itself on %s.\n",
+	return fmt.Sprintf("%s\n\n- %s\n\nAccept it, or give the money back: %s/console/sales/orders\n\nWhoever ordered knows that somebody looks at it, and not why. If nobody does anything, the money goes back by itself on %s.\n",
 		begins, strings.Join(signs, "\n- "), s.cfg.PublicURL, s.reviewUntil(o).Format("2 January 2006"))
 }
 
@@ -345,7 +345,7 @@ func (s *Service) notBack(ctx context.Context, o db.Order, problem string) error
 			payment = *o.PaymentID
 		}
 		return s.cfg.Billing.Tell(ctx, tx, q, o.SellerID, "The money of the order "+o.Number+" did not go back", fmt.Sprintf(
-			"You did not accept the order %s, and Stripe could not give the money back: %s. Look at the payment %s at Stripe, and ask whoever ordered how they want to have it: %s/console/sales/shop\n", o.Number, problem, payment, s.cfg.PublicURL))
+			"You did not accept the order %s, and Stripe could not give the money back: %s. Look at the payment %s at Stripe, and ask whoever ordered how they want to have it: %s/console/sales/orders\n", o.Number, problem, payment, s.cfg.PublicURL))
 	})
 }
 

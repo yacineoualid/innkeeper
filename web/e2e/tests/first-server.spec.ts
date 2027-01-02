@@ -68,6 +68,14 @@ import {
 } from "../lib/panel.ts";
 import { addVirtualAuthenticator } from "../lib/passkey.ts";
 import { idOf, MadeUpProvider, results, shown } from "../lib/provider.ts";
+import {
+  addPrice,
+  addProduct,
+  connectRegistrar,
+  newProductForm,
+  openProduct,
+  orderRows,
+} from "../lib/sells.ts";
 import { settings } from "../lib/settings.ts";
 import {
   closeShop,
@@ -1667,30 +1675,22 @@ test("sells a customer hosting, at a price that stays theirs, on the host's term
   );
 
   // A product in two currencies, and an extra.
-  await page.goto("/console/sales");
-  const product = page.getByRole("form", { name: "New product" });
-  const products = page.getByRole("list", { name: "Products", exact: true });
-  const price = async (n: number, amount: string, currency: string) => {
-    await product.getByRole("button", { name: "Add a price" }).click();
-    const group = product.getByRole("group", { name: `Price ${n}` });
-    await group.getByLabel("Currency").selectOption(currency);
-    await group.getByLabel("Paid").selectOption({ label: "Each month" });
-    await group.getByLabel("Amount").fill(amount);
-  };
+  let product = await newProductForm(page);
   await product.getByLabel("Name", { exact: true }).fill(small);
   await product.getByLabel("Plan").selectOption({ label: "Small" });
-  await price(1, "5", "EUR");
-  await price(2, "6", "USD");
+  await addPrice(product, "Each month", "5");
+  await addPrice(product, "Each month", "6", "USD");
   await product.getByRole("radio", { name: "On sale" }).check();
-  await product.getByRole("button", { name: "Add product" }).click();
-  await expect(products.getByText(small, { exact: true })).toBeVisible();
+  await expectAccessible(page, "a new product");
+  await addProduct(product, small);
+  await expectAccessible(page, "one product");
+  product = await newProductForm(page);
   await product.getByRole("radio", { name: "Extra" }).check();
   await product.getByLabel("Name", { exact: true }).fill(more);
   await product.getByLabel("Disk space (GiB)").fill("5");
-  await price(1, "1.50", "EUR");
+  await addPrice(product, "Each month", "1.50");
   await product.getByRole("radio", { name: "On request" }).check();
-  await product.getByRole("button", { name: "Add product" }).click();
-  await expect(products.getByText(more, { exact: true })).toBeVisible();
+  await addProduct(product, more);
 
   // The host's terms.
   await page.goto("/console/sales/terms");
@@ -1708,12 +1708,14 @@ test("sells a customer hosting, at a price that stays theirs, on the host's term
   await give.getByLabel("Product").selectOption({ label: small });
   await give.getByRole("button", { name: `Give it to ${customers[0].name}` }).click();
   await expect(has).toContainText("€5.00 a month");
-  await page.goto("/console/sales");
-  await page.getByRole("button", { name: `Set the prices of ${small}` }).click();
+  await openProduct(page, small);
+  await page.getByRole("button", { name: "Change the prices" }).click();
   const prices = page.getByRole("form", { name: `Prices of ${small}` });
   await prices.getByRole("group", { name: "Price 1" }).getByLabel("Amount").fill("6.50");
-  await prices.getByRole("button", { name: "Save prices" }).click();
-  await expect(products).toContainText("€6.50 a month");
+  await page.getByRole("button", { name: "Save prices" }).click();
+  await expect(page.getByRole("list", { name: `Prices of ${small}` })).toContainText(
+    "€6.50 a month",
+  );
 
   // They agree to the terms, see the price at which they took it, and make its project.
   await anna.goto("/panel");
@@ -5477,11 +5479,8 @@ test("sells hosting to a stranger, who has a site at once, orders more, and with
   await withdrawInPanel(tilda);
 
   // The staff see both, and clear up.
-  await page.goto("/console/sales/shop");
-  const orders = page
-    .getByRole("list", { name: "Orders", exact: true })
-    .getByRole("listitem")
-    .filter({ hasText: buyer.name });
+  await page.goto("/console/sales/orders");
+  const orders = orderRows(page).filter({ hasText: buyer.name });
   await expect(orders).toHaveCount(2);
   await expect(orders.first()).toContainText("in the panel, by a customer");
   shopOpen = true;
@@ -5508,12 +5507,7 @@ test("registers a domain with the hosting, hands over an old one, and takes one 
   systemCheck("names-old", account, uid, nils.old);
 
   // The host connects a registrar, and puts two endings on sale.
-  await page.goto("/console/sales/domains");
-  await page.getByRole("button", { name: "Connect Openprovider…" }).click();
-  const connect = page.getByRole("form", { name: "Connect Openprovider" });
-  await connect.getByLabel("Name").fill(registrar.name);
-  await connect.getByLabel("Password").fill(registrar.password);
-  await connect.getByRole("button", { name: "Connect" }).click();
+  await connectRegistrar(page, registrar.name, registrar.password);
   await confirmIfAsked(
     () => expect(page.getByText("Ada Hosting GmbH (4711)")).toBeVisible({ timeout: 2_000 }),
     30_000,
@@ -6297,11 +6291,11 @@ test("looks twice at a stranger, hears what is wrong with their site, and lets t
   await expect(buys.getByRole("heading", { name: "Your order has arrived" })).toBeVisible();
   await expectAccessible(buys, "an order that waits");
   const number = await numberOf(buys);
-  await page.goto("/console/sales/shop");
-  const waiting = page.getByRole("list", { name: "Orders that wait for you" });
+  await page.goto("/console/sales/orders");
+  const waiting = page.getByRole("region", { name: "Needs you" });
   await expect(waiting).toContainText(mona.name);
   await expectAccessible(page, "orders that wait");
-  await page.getByRole("button", { name: `Accept the order ${number}` }).click();
+  await page.getByRole("button", { name: `Accept it: ${number}` }).click();
   await confirmIfAsked(
     () =>
       expect(page.getByText(/is accepted, and goes on as any other/)).toBeVisible({

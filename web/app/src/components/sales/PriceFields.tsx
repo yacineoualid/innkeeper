@@ -41,13 +41,13 @@ export function PriceFields({
     ]);
   }
   return (
-    <fieldset className="flex flex-col gap-3">
+    <fieldset className="@container flex flex-col gap-3">
       <legend className="mb-2 text-sm font-medium">Prices</legend>
       {drafts.length === 0 && <p className="text-sm text-fg-muted">No prices yet.</p>}
       {drafts.map((d, i) => (
         <fieldset
           key={d.key}
-          className="grid items-start gap-3 rounded-md border border-line p-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.5fr)_max-content]"
+          className="grid items-start gap-3 rounded-md border border-line p-3 @min-[22rem]:grid-cols-2 @min-[52rem]:grid-cols-[minmax(0,1.6fr)_minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.5fr)_max-content]"
         >
           <legend className="sr-only">Price {i + 1}</legend>
           <SelectField
@@ -93,7 +93,7 @@ export function PriceFields({
               onChange={(e) => set(d.key, { setup: e.target.value })}
             />
           ) : (
-            <span aria-hidden className="hidden lg:block" />
+            <span aria-hidden className="hidden @min-[52rem]:block" />
           )}
           <SelectField
             label="Tax"
@@ -103,9 +103,9 @@ export function PriceFields({
             <option value="in">Is in the amount</option>
             <option value="on">Comes on top</option>
           </SelectField>
-          <div className="lg:mt-7">
+          <div className="@min-[22rem]:mt-7">
             <Button
-              aria-label={`Take price ${i + 1} away`}
+              aria-label={`Take away price ${i + 1}`}
               onClick={() => onChange(drafts.filter((o) => o.key !== d.key))}
             >
               Take away

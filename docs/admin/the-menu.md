@@ -16,7 +16,7 @@ Everybody sees only what their [role](staff-and-roles.md) and [what the installa
 | | **Projects** | Projects, and [Hosting accounts](hosting-accounts.md) with their limits |
 | | **Domains** | [All domains](domains.md) whose DNS is here |
 | | **Moves** | [Accounts](moving-here.md) from another server, and [From WHMCS](leaving-whmcs.md) |
-| *Money* | **Orders and shop** | [What was ordered](shop.md), and what the shop needs |
+| *Money* | **Orders and shop** | [What was ordered](shop.md#orders), and [the shop](shop.md): what it needs, and how it works |
 | | **Bills** | [Bills](bills.md), [Payments](bills.md), [Not paid](late-bills.md), [Renewals](renewals.md) |
 | | **Products and plans** | [Products](products-and-prices.md), [Plans](plans.md), [Domains](selling-domains.md) that you sell, Vouchers |
 | | **Numbers** | [How it goes](numbers.md), and the [Books](bills.md#the-figures) for the tax office |

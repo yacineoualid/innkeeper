@@ -242,13 +242,17 @@ describe("a reseller who sells", () => {
     const { asked, container } = show(<Sales />);
     expect(await screen.findByText("Something of f1")).toBeVisible();
     expect(screen.queryByRole("button", { name: /^Sales of/ })).toBeNull();
-    // A product has one of their own plans, and is no reselling.
-    await waitFor(() => expect(asked).toContain("listPlans agency"));
-    expect(await screen.findByRole("option", { name: "Rosas small one" })).toBeInTheDocument();
-    expect(screen.queryByLabelText(/^Reselling/)).toBeNull();
     expect(asked).not.toContain("listSellers");
     expect(asked).not.toContain("listPlans ");
     await expectAccessible(container);
+  });
+
+  it("makes products of their own plans, and sells no reselling", async () => {
+    const { asked } = show(<Sales section="products" product="new" />);
+    await waitFor(() => expect(asked).toContain("listPlans agency"));
+    expect(await screen.findByRole("option", { name: "Rosas small one" })).toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Reselling/)).toBeNull();
+    expect(asked).not.toContain("listPlans ");
   });
 
   it("does not ask for the host's domains to make a voucher", async () => {

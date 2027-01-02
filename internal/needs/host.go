@@ -211,7 +211,7 @@ func (s *Service) orders(ctx context.Context, q *db.Queries, of *uuid.UUID) ([]n
 	for _, o := range rows {
 		n := need{
 			id: "order:" + o.ID.String(), kind: needv1.OpenNeedKind_OPEN_NEED_KIND_ORDER, urgency: today, title: "An order waits for your word", why: o.BuyerName + ": " + o.ProductName + ", " + amount(o.Gross, o.Currency) + ".",
-			action: look, link: "/console/sales/shop",
+			action: look, link: "/console/sales/orders",
 		}
 		if len(o.Signs) > 0 {
 			n.why += " " + sentence(o.Signs[0])
@@ -222,7 +222,7 @@ func (s *Service) orders(ctx context.Context, q *db.Queries, of *uuid.UUID) ([]n
 		out = append(out, n)
 	}
 	out = together(out, func(all []need) need {
-		return need{id: "orders", kind: needv1.OpenNeedKind_OPEN_NEED_KIND_ORDER, title: number(len(all)) + " orders wait for your word", action: lookAll, link: "/console/sales/shop"}
+		return need{id: "orders", kind: needv1.OpenNeedKind_OPEN_NEED_KIND_ORDER, title: number(len(all)) + " orders wait for your word", action: lookAll, link: "/console/sales/orders"}
 	})
 
 	ends, err := q.CancellationsThatNeed(ctx, of)

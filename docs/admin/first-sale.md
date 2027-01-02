@@ -59,11 +59,11 @@ A second price for a year brings people who stay, and one bill in place of twelv
 
 ## 7. Open the shop
 
-**Orders and shop** lists what is still missing, with a link to each. When you look at it for the first time, your server begins to install what new sites need: PHP, MariaDB and WordPress's tool. That takes a minute or two. **Wait until *A server that is ready* is done**, or your first customer waits for it.
+**Orders and shop → Shop** lists what is still missing, with a link to each. When you look at it for the first time, your server begins to install what new sites need: PHP, MariaDB and WordPress's tool. That takes a minute or two. **Wait until *A server that is ready* is done**, or your first customer waits for it.
 
 **As long as it is closed, you can order in it yourself**, and nobody else sees it. Do that once, with a card of yours, up to the website. Then take the order back: it shows you how that goes, too.
 
-Then choose **Open the shop**. It is at `https://panel.host.example/store`. Put a link to it on your own website.
+Then choose **Open the shop…**. It is at `https://panel.host.example/store`. Put a link to it on your own website.
 
 ## 8. The first customer
 
@@ -92,7 +92,7 @@ Each quarter, **Numbers → Books** has [the figures for your tax office](bills.
 | The shop cannot be opened | Its list names what is missing, and leads there |
 | "The panel has no address with https yet" | The panel needs [an address](installation.md#the-panels-address) with a certificate |
 | There are no fields for the card | Some program in the browser blocks Stripe, or the key has a problem: **Seller and taxes → Ways to pay → Check the key** |
-| An order waits, and nothing seems wrong with it | Its line says why. **Accept** it, and look at [which orders wait](shop.md#orders-that-wait-for-you) |
+| An order waits, and nothing seems wrong with it | It says why. **Accept it**, and look at [which orders wait](shop.md#orders-that-wait-for-you) |
 | The site does not come | The order's line says how far it is. Most often, no server is ready for sites: see **Servers** |
 | A payment is at Stripe, and not here | Innkeeper asks each minute. **Ask Stripe now**. If it belongs to nobody, it is in a list under **Bills → Payments** |
 | A customer has no email from you | **Settings → Email** says whether the relay takes them |

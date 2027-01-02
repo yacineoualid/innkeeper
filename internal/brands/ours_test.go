@@ -23,7 +23,7 @@ func TestOurName(t *testing.T) {
 		"Innkeeper cannot send emails yet.",
 		"bills wait since Innkeeper was put back from a backup. Turn them on again first, under Bills → Renewals",
 		"Innkeeper does not know why.",
-		"The order %s was paid %d minutes ago, and its site is not there yet. %s\n\nInnkeeper goes on trying. The customer reads that it takes longer, and that you know of it. The orders: %s/console/sales/shop\n",
+		"The order %s was paid %d minutes ago, and its site is not there yet. %s\n\nInnkeeper goes on trying. The customer reads that it takes longer, and that you know of it. The orders: %s/console/sales/orders\n",
 	}
 	name := regexp.MustCompile(`\bInnkeeper\b`)
 	files := 0

@@ -24,7 +24,8 @@ export function EarlierPrices({
 }: {
   product: Pick<Product, "id" | "name" | "prices">;
   canManage: boolean;
-  onClose: () => void;
+  /** Without it, it is alone in a window. */
+  onClose?: () => void;
 }) {
   const [changes, setChanges] = useState("");
   const [started, setStarted] = useState(false);
@@ -38,7 +39,11 @@ export function EarlierPrices({
       (p) => p.period === old.period && p.amount?.currency === old.amount?.currency,
     );
   return (
-    <div className="flex flex-col gap-3 rounded-md border border-line p-3">
+    <div
+      className={
+        onClose ? "flex flex-col gap-3 rounded-md border border-line p-3" : "flex flex-col gap-3"
+      }
+    >
       {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
       {isPending && <p className="text-fg-muted">Loading…</p>}
       {data && ended.length === 0 && (
@@ -96,9 +101,11 @@ export function EarlierPrices({
           .
         </Notice>
       )}
-      <div>
-        <Button onClick={onClose}>Close</Button>
-      </div>
+      {onClose && (
+        <div>
+          <Button onClick={onClose}>Close</Button>
+        </div>
+      )}
     </div>
   );
 }

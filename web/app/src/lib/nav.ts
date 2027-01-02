@@ -96,7 +96,10 @@ function several(
 const money = (sales: boolean, plans: boolean, domains: boolean) =>
   group(
     "Money",
-    sales && { label: "Orders and shop", icon: ShoppingCart, to: "/console/sales/shop" },
+    several("Orders and shop", ShoppingCart, [
+      sales && { label: "Orders", to: "/console/sales/orders" },
+      sales && { label: "Shop", to: "/console/sales/shop" },
+    ]),
     several(
       "Bills",
       ReceiptText,
@@ -109,7 +112,7 @@ const money = (sales: boolean, plans: boolean, domains: boolean) =>
       { bar: true },
     ),
     several(sales && plans ? "Products and plans" : "Products", Tag, [
-      sales && { label: "Products", to: "/console/sales" },
+      sales && { label: "Products", to: "/console/sales", also: ["/console/sales/products"] },
       plans && { label: "Plans", to: "/console/plans" },
       sales && domains && { label: "Domains", to: "/console/sales/domains" },
       sales && { label: "Vouchers", to: "/console/sales/vouchers" },

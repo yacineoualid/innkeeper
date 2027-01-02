@@ -101,6 +101,11 @@ function show({ canManage = true, some = true } = {}) {
   return { calls, ...renderWithApi(<VouchersPage canManage={canManage} />, transport) };
 }
 
+async function newVoucher() {
+  fireEvent.click(await screen.findByRole("button", { name: "New voucher" }));
+  return within(await screen.findByRole("form", { name: "New voucher" }));
+}
+
 describe("VouchersPage", () => {
   it("says what each voucher does, and stops one", async () => {
     const { calls, container } = show();
@@ -127,9 +132,9 @@ describe("VouchersPage", () => {
   it("makes one, with its limits", async () => {
     const { calls, container } = show({ some: false });
     expect(await screen.findByText("No vouchers yet")).toBeVisible();
-    const form = within(screen.getByRole("form", { name: "New voucher" }));
+    const form = await newVoucher();
     await expectAccessible(container);
-    const make = () => fireEvent.click(form.getByRole("button", { name: "Make the voucher" }));
+    const make = () => fireEvent.click(screen.getByRole("button", { name: "Make the voucher" }));
     fireEvent.change(form.getByLabelText("Code"), { target: { value: "spring" } });
     make();
     expect(await form.findByText(/^Enter how many percent/)).toBeVisible();
@@ -164,11 +169,11 @@ describe("VouchersPage", () => {
 
   it("makes one over an amount, and says why another cannot be made", async () => {
     const { calls } = show({ some: false });
-    const form = within(await screen.findByRole("form", { name: "New voucher" }));
+    const form = await newVoucher();
     fireEvent.change(form.getByLabelText("Code"), { target: { value: "welcome" } });
     fireEvent.click(form.getByLabelText("An amount"));
     fireEvent.change(form.getByLabelText("Amount in EUR"), { target: { value: "x" } });
-    const make = () => fireEvent.click(form.getByRole("button", { name: "Make the voucher" }));
+    const make = () => fireEvent.click(screen.getByRole("button", { name: "Make the voucher" }));
     make();
     expect(await form.findByText(/^Enter an amount such as/)).toBeVisible();
     fireEvent.change(form.getByLabelText("Amount in EUR"), { target: { value: "4" } });
@@ -185,13 +190,13 @@ describe("VouchersPage", () => {
 
   it("makes one for the first year of a domain", async () => {
     const { calls } = show({ some: false });
-    const form = within(await screen.findByRole("form", { name: "New voucher" }));
+    const form = await newVoucher();
     fireEvent.change(form.getByLabelText("Code"), { target: { value: "freename" } });
     fireEvent.change(form.getByLabelText("Percent"), { target: { value: "100" } });
     fireEvent.click(await form.findByLabelText("Domains with .de"));
     // It has no price yet.
     expect(form.queryByLabelText("Domains with .eu")).toBeNull();
-    fireEvent.click(form.getByRole("button", { name: "Make the voucher" }));
+    fireEvent.click(screen.getByRole("button", { name: "Make the voucher" }));
     await waitFor(() => expect(calls.made[0]?.voucher?.productIds).toEqual(["t1"]));
   });
 
