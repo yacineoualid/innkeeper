@@ -475,6 +475,10 @@ func (s *sites) Apply(ctx context.Context, obj *agentv1.DesiredObject) Result {
 		}
 	}
 	if !held {
+		// Before visitors can come: without its mark, a copy would send its mail.
+		if err := s.ensureCopyMark(spec); err != nil {
+			return failed("DocumentRoot", "mark the site as a copy: "+err.Error())
+		}
 		s.ensurePlugin(spec)
 	}
 	// Apache and the pools first: the edge routes a PHP site to Apache only
@@ -521,7 +525,8 @@ func (s *sites) relabel(ctx context.Context, acct string) error {
 }
 
 // Delete takes the site's routes off the edge. Its files stay in the
-// account's home, which goes when the account goes.
+// account's home, which goes when the account goes; only those of a copy go
+// with it (ADR-0087).
 func (s *sites) Delete(ctx context.Context, obj *agentv1.DesiredObject) Result {
 	// The routes go first, then the virtual host and, if no other site uses
 	// it, the pool.
@@ -534,6 +539,9 @@ func (s *sites) Delete(ctx context.Context, obj *agentv1.DesiredObject) Result {
 	if spec, bad := siteOf(obj); bad == nil && s.removed != nil {
 		if err := s.removed(ctx, spec); err != nil {
 			return failed("SystemError", err.Error())
+		}
+		if err := s.removeCopyFiles(spec); err != nil {
+			return failed("DocumentRoot", "remove the files of the copy: "+err.Error())
 		}
 	}
 	if err := errors.Join(s.ensureFilter(ctx), s.forgetAttacks(obj.GetId())); err != nil && s.log != nil {

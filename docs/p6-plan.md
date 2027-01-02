@@ -27,7 +27,7 @@ What is missing: a second copy of a site that belongs to the first, a new versio
 
 ## Before P6 starts
 
-- **P2, P3 and P4 come into `main`**, as for [P5](p5-plan.md#before-p5-starts). More than 250 pull requests lie one on top of the other.
+- **P2, P3 and P4 come into `main`**, as for [P5](p5-plan.md#before-p5-starts). More than 250 pull requests lie one on top of the other. *On 2027-01-02, the owner had slice 1 begin before that, while the servers for the exit check of P1 were being rented. So its pull requests lie on top of the others, and wait as those do.*
 - **For the owner**: a free account at GitHub and one at GitLab for the checks. Nothing else, and no more servers.
 
 ## Decisions

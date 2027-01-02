@@ -303,6 +303,9 @@ func changedLimits(d details) said {
 }
 
 func addedSite(d details) said {
+	if of := d["copy_of"]; of != "" {
+		return said{what: "made a copy of " + of, more: d["name"]}
+	}
 	s := said{what: "added the site " + d["name"]}
 	// Such as "wordpress, revision 3".
 	if app, _, _ := strings.Cut(d["catalog"], ","); app != "" {

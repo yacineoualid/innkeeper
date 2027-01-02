@@ -10070,6 +10070,86 @@
     }
    }
   },
+  "/sites/{siteId}/wordpress/copies": {
+   "post": {
+    "operationId": "copyWordPress",
+    "tags": [
+     "Sites"
+    ],
+    "summary": "Makes a copy of a site's WordPress, with its files and its database, in a new site beside it, to try things on",
+    "description": "The copy is closed to visitors, sends no mail, runs no jobs and charges nobody. The answer comes before it is there: Site.installation says how far it is.",
+    "x-innkeeper-needs": {
+     "area": "sites",
+     "level": "see and change",
+     "for": [
+      "host",
+      "reseller",
+      "customer",
+      "project"
+     ]
+    },
+    "parameters": [
+     {
+      "name": "siteId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "description": "A text of your choice, a new one for each call. If the same comes again within a day, nothing is done twice, and the answer is that of the first.",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "name": {
+          "type": "string",
+          "description": "The copy's name; empty for one after the site's, such as shop-copy."
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "site": {
+           "$ref": "#/components/schemas/Site"
+          }
+         }
+        }
+       }
+      },
+      "description": "It was done."
+     },
+     "default": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      },
+      "description": "It was not done."
+     }
+    }
+   }
+  },
   "/sites/{siteId}/wordpress/job": {
    "get": {
     "operationId": "readWordPressJob",
@@ -17491,6 +17571,10 @@
       "type": "string",
       "description": "A colour to know it by, such as #2f6276, on which white can be read."
      },
+     "copy": {
+      "$ref": "#/components/schemas/SiteCopy",
+      "description": "It is a copy of another site, to try things on."
+     },
      "createdAt": {
       "type": "string",
       "format": "date-time"
@@ -17627,6 +17711,24 @@
      "password": {
       "type": "string",
       "description": "From 8 to 72 characters. Never returned. Empty keeps the one that the name has at this path."
+     }
+    }
+   },
+   "SiteCopy": {
+    "type": "object",
+    "description": "SiteCopy says of what a site is a copy.",
+    "properties": {
+     "madeAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Not set while it is being made."
+     },
+     "ofSiteId": {
+      "type": "string",
+      "description": "Empty if that site is gone."
+     },
+     "ofSiteName": {
+      "type": "string"
      }
     }
    },
@@ -19141,6 +19243,10 @@
       "type": "string",
       "description": "Why the site's own code does not run; what else is set was read without it."
      },
+     "held": {
+      "$ref": "#/components/schemas/WordPressHeld",
+      "description": "Of a copy of another site: what is held back in it. Not set if its own code does not run, or for a site that is no copy."
+     },
      "home": {
       "type": "string",
       "description": "Where it says that it is, such as https://example.com."
@@ -19218,6 +19324,32 @@
      },
      "version": {
       "type": "string"
+     }
+    }
+   },
+   "WordPressHeld": {
+    "type": "object",
+    "description": "WordPressHeld is what a copy does not do.",
+    "properties": {
+     "mails": {
+      "type": "integer",
+      "format": "int64",
+      "description": "How many mails it would have sent, of those that are still kept.",
+      "minimum": 0
+     },
+     "paymentsHeld": {
+      "type": "array",
+      "description": "Those that the copy does not offer, as Innkeeper does not know how to test them.",
+      "items": {
+       "type": "string"
+      }
+     },
+     "paymentsInTest": {
+      "type": "array",
+      "description": "The ways to pay that are in their test mode, such as \"Stripe\".",
+      "items": {
+       "type": "string"
+      }
      }
     }
    },

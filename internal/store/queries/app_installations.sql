@@ -10,13 +10,18 @@ VALUES (@id, @account_id, @site_id, @database_id, @database_user_id, @catalog_ap
 -- name: GetAppInstallation :one
 -- An installation, whatever became of it, with what its server needs.
 SELECT i.*, a.name AS account_name, a.uid, a.node_id, s.name AS site_name, s.php_version,
-    d.name AS database_name, u.name AS database_user_name
+    d.name AS database_name, u.name AS database_user_name, o.name AS copy_of_name
 FROM app_installations i
 JOIN hosting_accounts a ON a.id = i.account_id
 JOIN sites s ON s.id = i.site_id
 JOIN databases d ON d.id = i.database_id
 JOIN database_users u ON u.id = i.database_user_id
+LEFT JOIN sites o ON o.id = s.copy_of
 WHERE i.id = @id;
+
+-- name: AppInstallationOfSite :one
+-- What was installed into a site, whatever became of it.
+SELECT * FROM app_installations WHERE site_id = @site_id;
 
 -- name: OpenAppInstallationOfSite :one
 -- The installation of a site that goes on or failed.

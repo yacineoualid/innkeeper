@@ -210,9 +210,10 @@ func (q *Queries) DomainsInUse(ctx context.Context, names []string) ([]string, e
 }
 
 const getSiteForSync = `-- name: GetSiteForSync :one
-SELECT s.id, s.account_id, s.name, s.kind, s.generation, s.created_by, s.created_at, s.updated_at, s.removed_at, s.php_version, s.php_memory_limit_mib, s.php_upload_max_mib, s.php_max_execution_seconds, s.php_display_errors, s.app_process_id, s.container_app_id, s.container_service, s.container_port, s.lock_key_sealed, s.lock_sha256, s.watched, s.sign_ins_limited, s.cache_seconds, s.rules, s.rules_version, s.had, s.preview, s.folder, s.led_at, a.name AS account_name, a.uid, a.node_id, ap.port AS app_port, cp.port AS container_app_port
+SELECT s.id, s.account_id, s.name, s.kind, s.generation, s.created_by, s.created_at, s.updated_at, s.removed_at, s.php_version, s.php_memory_limit_mib, s.php_upload_max_mib, s.php_max_execution_seconds, s.php_display_errors, s.app_process_id, s.container_app_id, s.container_service, s.container_port, s.lock_key_sealed, s.lock_sha256, s.watched, s.sign_ins_limited, s.cache_seconds, s.rules, s.rules_version, s.had, s.preview, s.folder, s.led_at, s.copy_of, s.copy_address, s.copied_at, a.name AS account_name, a.uid, a.node_id, ap.port AS app_port, cp.port AS container_app_port, o.name AS copy_of_name
 FROM sites s
 JOIN hosting_accounts a ON a.id = s.account_id
+LEFT JOIN sites o ON o.id = s.copy_of
 LEFT JOIN processes ap ON ap.id = s.app_process_id
 LEFT JOIN container_app_ports cp ON cp.app_id = s.container_app_id AND cp.service = s.container_service
     AND cp.container_port = s.container_port
@@ -249,11 +250,15 @@ type GetSiteForSyncRow struct {
 	Preview                string
 	Folder                 string
 	LedAt                  *time.Time
+	CopyOf                 *uuid.UUID
+	CopyAddress            string
+	CopiedAt               *time.Time
 	AccountName            string
 	Uid                    int32
 	NodeID                 uuid.UUID
 	AppPort                pgtype.Int4
 	ContainerAppPort       pgtype.Int4
+	CopyOfName             *string
 }
 
 // A site, removed or not, with its project's user and server, and the
@@ -291,11 +296,15 @@ func (q *Queries) GetSiteForSync(ctx context.Context, id uuid.UUID) (GetSiteForS
 		&i.Preview,
 		&i.Folder,
 		&i.LedAt,
+		&i.CopyOf,
+		&i.CopyAddress,
+		&i.CopiedAt,
 		&i.AccountName,
 		&i.Uid,
 		&i.NodeID,
 		&i.AppPort,
 		&i.ContainerAppPort,
+		&i.CopyOfName,
 	)
 	return i, err
 }
@@ -306,7 +315,7 @@ INSERT INTO sites (account_id, name, kind, php_version, app_process_id, containe
     preview, folder, created_by, created_at, updated_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7,
     $8, $9, $10, $11, $12, $12)
-RETURNING id, account_id, name, kind, generation, created_by, created_at, updated_at, removed_at, php_version, php_memory_limit_mib, php_upload_max_mib, php_max_execution_seconds, php_display_errors, app_process_id, container_app_id, container_service, container_port, lock_key_sealed, lock_sha256, watched, sign_ins_limited, cache_seconds, rules, rules_version, had, preview, folder, led_at
+RETURNING id, account_id, name, kind, generation, created_by, created_at, updated_at, removed_at, php_version, php_memory_limit_mib, php_upload_max_mib, php_max_execution_seconds, php_display_errors, app_process_id, container_app_id, container_service, container_port, lock_key_sealed, lock_sha256, watched, sign_ins_limited, cache_seconds, rules, rules_version, had, preview, folder, led_at, copy_of, copy_address, copied_at
 `
 
 type InsertSiteParams struct {
@@ -372,6 +381,9 @@ func (q *Queries) InsertSite(ctx context.Context, arg InsertSiteParams) (Site, e
 		&i.Preview,
 		&i.Folder,
 		&i.LedAt,
+		&i.CopyOf,
+		&i.CopyAddress,
+		&i.CopiedAt,
 	)
 	return i, err
 }
@@ -519,11 +531,13 @@ func (q *Queries) ListSitePathRoutes(ctx context.Context, siteIds []uuid.UUID) (
 }
 
 const listSites = `-- name: ListSites :many
-SELECT s.id, s.account_id, s.name, s.kind, s.generation, s.created_by, s.created_at, s.updated_at, s.removed_at, s.php_version, s.php_memory_limit_mib, s.php_upload_max_mib, s.php_max_execution_seconds, s.php_display_errors, s.app_process_id, s.container_app_id, s.container_service, s.container_port, s.lock_key_sealed, s.lock_sha256, s.watched, s.sign_ins_limited, s.cache_seconds, s.rules, s.rules_version, s.had, s.preview, s.folder, s.led_at, a.name AS account_name, a.node_id, a.customer_id, ap.name AS app_name, ca.name AS container_app_name
+SELECT s.id, s.account_id, s.name, s.kind, s.generation, s.created_by, s.created_at, s.updated_at, s.removed_at, s.php_version, s.php_memory_limit_mib, s.php_upload_max_mib, s.php_max_execution_seconds, s.php_display_errors, s.app_process_id, s.container_app_id, s.container_service, s.container_port, s.lock_key_sealed, s.lock_sha256, s.watched, s.sign_ins_limited, s.cache_seconds, s.rules, s.rules_version, s.had, s.preview, s.folder, s.led_at, s.copy_of, s.copy_address, s.copied_at, a.name AS account_name, a.node_id, a.customer_id, ap.name AS app_name, ca.name AS container_app_name,
+    o.name AS copy_of_name, (o.removed_at IS NOT NULL)::boolean AS copy_of_gone
 FROM sites s
 JOIN hosting_accounts a ON a.id = s.account_id
 LEFT JOIN processes ap ON ap.id = s.app_process_id
 LEFT JOIN container_apps ca ON ca.id = s.container_app_id
+LEFT JOIN sites o ON o.id = s.copy_of
 WHERE s.removed_at IS NULL
   AND ($1::uuid IS NULL OR s.account_id = $1)
 ORDER BY a.name, s.name
@@ -559,11 +573,16 @@ type ListSitesRow struct {
 	Preview                string
 	Folder                 string
 	LedAt                  *time.Time
+	CopyOf                 *uuid.UUID
+	CopyAddress            string
+	CopiedAt               *time.Time
 	AccountName            string
 	NodeID                 uuid.UUID
 	CustomerID             *uuid.UUID
 	AppName                *string
 	ContainerAppName       *string
+	CopyOfName             *string
+	CopyOfGone             bool
 }
 
 // Sites not removed, with their project, by project and name; one project's
@@ -607,11 +626,16 @@ func (q *Queries) ListSites(ctx context.Context, accountID *uuid.UUID) ([]ListSi
 			&i.Preview,
 			&i.Folder,
 			&i.LedAt,
+			&i.CopyOf,
+			&i.CopyAddress,
+			&i.CopiedAt,
 			&i.AccountName,
 			&i.NodeID,
 			&i.CustomerID,
 			&i.AppName,
 			&i.ContainerAppName,
+			&i.CopyOfName,
+			&i.CopyOfGone,
 		); err != nil {
 			return nil, err
 		}
@@ -634,7 +658,7 @@ func (q *Queries) LockDomains(ctx context.Context) error {
 }
 
 const lockRemovedSite = `-- name: LockRemovedSite :one
-SELECT id, account_id, name, kind, generation, created_by, created_at, updated_at, removed_at, php_version, php_memory_limit_mib, php_upload_max_mib, php_max_execution_seconds, php_display_errors, app_process_id, container_app_id, container_service, container_port, lock_key_sealed, lock_sha256, watched, sign_ins_limited, cache_seconds, rules, rules_version, had, preview, folder, led_at FROM sites WHERE id = $1 AND removed_at > $2::timestamptz AND had IS NOT NULL FOR UPDATE
+SELECT id, account_id, name, kind, generation, created_by, created_at, updated_at, removed_at, php_version, php_memory_limit_mib, php_upload_max_mib, php_max_execution_seconds, php_display_errors, app_process_id, container_app_id, container_service, container_port, lock_key_sealed, lock_sha256, watched, sign_ins_limited, cache_seconds, rules, rules_version, had, preview, folder, led_at, copy_of, copy_address, copied_at FROM sites WHERE id = $1 AND removed_at > $2::timestamptz AND had IS NOT NULL FOR UPDATE
 `
 
 type LockRemovedSiteParams struct {
@@ -676,12 +700,15 @@ func (q *Queries) LockRemovedSite(ctx context.Context, arg LockRemovedSiteParams
 		&i.Preview,
 		&i.Folder,
 		&i.LedAt,
+		&i.CopyOf,
+		&i.CopyAddress,
+		&i.CopiedAt,
 	)
 	return i, err
 }
 
 const lockSite = `-- name: LockSite :one
-SELECT id, account_id, name, kind, generation, created_by, created_at, updated_at, removed_at, php_version, php_memory_limit_mib, php_upload_max_mib, php_max_execution_seconds, php_display_errors, app_process_id, container_app_id, container_service, container_port, lock_key_sealed, lock_sha256, watched, sign_ins_limited, cache_seconds, rules, rules_version, had, preview, folder, led_at FROM sites WHERE id = $1 AND removed_at IS NULL FOR UPDATE
+SELECT id, account_id, name, kind, generation, created_by, created_at, updated_at, removed_at, php_version, php_memory_limit_mib, php_upload_max_mib, php_max_execution_seconds, php_display_errors, app_process_id, container_app_id, container_service, container_port, lock_key_sealed, lock_sha256, watched, sign_ins_limited, cache_seconds, rules, rules_version, had, preview, folder, led_at, copy_of, copy_address, copied_at FROM sites WHERE id = $1 AND removed_at IS NULL FOR UPDATE
 `
 
 // A site not removed, locked until the transaction ends.
@@ -718,14 +745,37 @@ func (q *Queries) LockSite(ctx context.Context, id uuid.UUID) (Site, error) {
 		&i.Preview,
 		&i.Folder,
 		&i.LedAt,
+		&i.CopyOf,
+		&i.CopyAddress,
+		&i.CopiedAt,
 	)
 	return i, err
+}
+
+const makeSiteCopy = `-- name: MakeSiteCopy :exec
+UPDATE sites s SET copy_of = o.id, copy_address = $1, php_memory_limit_mib = o.php_memory_limit_mib,
+    php_upload_max_mib = o.php_upload_max_mib, php_max_execution_seconds = o.php_max_execution_seconds,
+    php_display_errors = o.php_display_errors
+FROM sites o
+WHERE s.id = $2 AND o.id = $3 AND s.account_id = o.account_id
+`
+
+type MakeSiteCopyParams struct {
+	Address string
+	ID      uuid.UUID
+	Of      uuid.UUID
+}
+
+// A new site becomes a copy of another one, with the settings of PHP that one has.
+func (q *Queries) MakeSiteCopy(ctx context.Context, arg MakeSiteCopyParams) error {
+	_, err := q.db.Exec(ctx, makeSiteCopy, arg.Address, arg.ID, arg.Of)
+	return err
 }
 
 const putSiteBack = `-- name: PutSiteBack :one
 UPDATE sites SET removed_at = NULL, had = NULL, updated_at = $1, generation = generation + 1
 WHERE id = $2 AND removed_at IS NOT NULL
-RETURNING id, account_id, name, kind, generation, created_by, created_at, updated_at, removed_at, php_version, php_memory_limit_mib, php_upload_max_mib, php_max_execution_seconds, php_display_errors, app_process_id, container_app_id, container_service, container_port, lock_key_sealed, lock_sha256, watched, sign_ins_limited, cache_seconds, rules, rules_version, had, preview, folder, led_at
+RETURNING id, account_id, name, kind, generation, created_by, created_at, updated_at, removed_at, php_version, php_memory_limit_mib, php_upload_max_mib, php_max_execution_seconds, php_display_errors, app_process_id, container_app_id, container_service, container_port, lock_key_sealed, lock_sha256, watched, sign_ins_limited, cache_seconds, rules, rules_version, had, preview, folder, led_at, copy_of, copy_address, copied_at
 `
 
 type PutSiteBackParams struct {
@@ -766,6 +816,9 @@ func (q *Queries) PutSiteBack(ctx context.Context, arg PutSiteBackParams) (Site,
 		&i.Preview,
 		&i.Folder,
 		&i.LedAt,
+		&i.CopyOf,
+		&i.CopyAddress,
+		&i.CopiedAt,
 	)
 	return i, err
 }
@@ -809,7 +862,7 @@ const removeSite = `-- name: RemoveSite :one
 UPDATE sites SET removed_at = $1::timestamptz, updated_at = $1, generation = generation + 1,
     lock_key_sealed = NULL, lock_sha256 = NULL, had = $2
 WHERE id = $3 AND removed_at IS NULL
-RETURNING id, account_id, name, kind, generation, created_by, created_at, updated_at, removed_at, php_version, php_memory_limit_mib, php_upload_max_mib, php_max_execution_seconds, php_display_errors, app_process_id, container_app_id, container_service, container_port, lock_key_sealed, lock_sha256, watched, sign_ins_limited, cache_seconds, rules, rules_version, had, preview, folder, led_at
+RETURNING id, account_id, name, kind, generation, created_by, created_at, updated_at, removed_at, php_version, php_memory_limit_mib, php_upload_max_mib, php_max_execution_seconds, php_display_errors, app_process_id, container_app_id, container_service, container_port, lock_key_sealed, lock_sha256, watched, sign_ins_limited, cache_seconds, rules, rules_version, had, preview, folder, led_at, copy_of, copy_address, copied_at
 `
 
 type RemoveSiteParams struct {
@@ -851,6 +904,9 @@ func (q *Queries) RemoveSite(ctx context.Context, arg RemoveSiteParams) (Site, e
 		&i.Preview,
 		&i.Folder,
 		&i.LedAt,
+		&i.CopyOf,
+		&i.CopyAddress,
+		&i.CopiedAt,
 	)
 	return i, err
 }
@@ -919,6 +975,22 @@ type SetSiteCacheParams struct {
 
 func (q *Queries) SetSiteCache(ctx context.Context, arg SetSiteCacheParams) error {
 	_, err := q.db.Exec(ctx, setSiteCache, arg.Seconds, arg.Now, arg.ID)
+	return err
+}
+
+const setSiteCopied = `-- name: SetSiteCopied :exec
+UPDATE sites SET copied_at = $1::timestamptz, generation = generation + 1, updated_at = $1
+WHERE id = $2 AND copy_of IS NOT NULL AND removed_at IS NULL
+`
+
+type SetSiteCopiedParams struct {
+	Now time.Time
+	ID  uuid.UUID
+}
+
+// The copy is there.
+func (q *Queries) SetSiteCopied(ctx context.Context, arg SetSiteCopiedParams) error {
+	_, err := q.db.Exec(ctx, setSiteCopied, arg.Now, arg.ID)
 	return err
 }
 
@@ -1087,7 +1159,7 @@ UPDATE sites SET kind = $1, php_version = $2, app_process_id = $3,
     php_max_execution_seconds = $9, php_display_errors = $10,
     generation = generation + 1, updated_at = $11
 WHERE id = $12 AND removed_at IS NULL
-RETURNING id, account_id, name, kind, generation, created_by, created_at, updated_at, removed_at, php_version, php_memory_limit_mib, php_upload_max_mib, php_max_execution_seconds, php_display_errors, app_process_id, container_app_id, container_service, container_port, lock_key_sealed, lock_sha256, watched, sign_ins_limited, cache_seconds, rules, rules_version, had, preview, folder, led_at
+RETURNING id, account_id, name, kind, generation, created_by, created_at, updated_at, removed_at, php_version, php_memory_limit_mib, php_upload_max_mib, php_max_execution_seconds, php_display_errors, app_process_id, container_app_id, container_service, container_port, lock_key_sealed, lock_sha256, watched, sign_ins_limited, cache_seconds, rules, rules_version, had, preview, folder, led_at, copy_of, copy_address, copied_at
 `
 
 type UpdateSiteStackParams struct {
@@ -1152,6 +1224,9 @@ func (q *Queries) UpdateSiteStack(ctx context.Context, arg UpdateSiteStackParams
 		&i.Preview,
 		&i.Folder,
 		&i.LedAt,
+		&i.CopyOf,
+		&i.CopyAddress,
+		&i.CopiedAt,
 	)
 	return i, err
 }

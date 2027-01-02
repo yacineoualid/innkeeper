@@ -354,12 +354,14 @@ func (s *Service) syncInstallation(ctx context.Context, e jobs.Event) error {
 			DatabasePassword: &agentv1.SealedValue{Sealed: i.PasswordSealed, Aad: installationAAD(id)},
 			Url:              address,
 		}
-		switch app, _ := s.cfg.Catalog.Find(i.CatalogApp); app.Installer {
-		case installation.WordPress:
+		switch app, _ := s.cfg.Catalog.Find(i.CatalogApp); {
+		case i.CopyOfName != nil:
+			spec.App = &agentv1.AppInstallationSpec_WordpressCopy{WordpressCopy: &agentv1.WordPressCopy{OfSite: *i.CopyOfName}}
+		case app.Installer == installation.WordPress:
 			spec.App = &agentv1.AppInstallationSpec_Wordpress{Wordpress: &agentv1.WordPressInstallation{
 				Title: i.Title, Language: i.Language, AdminUser: i.AdminUser, AdminEmail: i.AdminEmail, Shop: i.Shop,
 			}}
-		case installation.Laravel:
+		case app.Installer == installation.Laravel:
 			spec.App = &agentv1.AppInstallationSpec_Laravel{Laravel: &agentv1.LaravelInstallation{}}
 		default:
 			return placement{}, errors.New("the catalogue has no app " + i.CatalogApp + " to install into a site")
@@ -395,6 +397,9 @@ func (s *Service) installationFinished(ctx context.Context, tx pgx.Tx, q *db.Que
 		return err
 	}
 	events := []jobs.Event{{Type: EventInstallationChanged, Subject: id.String()}}
+	if st.CopyOf != nil {
+		return s.copyFinished(ctx, tx, q, st, i, events, now)
+	}
 	if st.LockSha256 != nil {
 		if err := q.SetSiteLock(ctx, db.SetSiteLockParams{ID: st.ID, Now: now}); err != nil {
 			return err
@@ -551,7 +556,12 @@ func (s *Service) endInstallation(ctx context.Context, tx pgx.Tx, q *db.Queries,
 	if err := s.events.Publish(ctx, tx, jobs.Event{Type: EventInstallationChanged, Subject: i.ID.String()}); err != nil {
 		return err
 	}
-	// Someone may have removed either by hand already.
+	return s.removeMade(ctx, tx, q, i, by, ip, now)
+}
+
+// removeMade removes the database and the user that were made for an
+// installation. Someone may have removed either by hand already.
+func (s *Service) removeMade(ctx context.Context, tx pgx.Tx, q *db.Queries, i db.AppInstallation, by uuid.UUID, ip netip.Addr, now time.Time) error {
 	if err := s.removeDatabase(ctx, tx, q, i.DatabaseID, by, ip, now); err != nil && !errors.Is(err, errNoDatabase) {
 		return err
 	}

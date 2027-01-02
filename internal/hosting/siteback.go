@@ -60,6 +60,9 @@ func whatSiteHad(ctx context.Context, q *db.Queries, id uuid.UUID) ([]byte, erro
 	if err != nil {
 		return nil, err
 	}
+	if st.CopyOf != nil {
+		return nil, nil // it goes with its files and its database, and can be made again
+	}
 	had := hadSite{Closed: len(st.LockSha256) > 0}
 	domains, err := q.ListSiteDomains(ctx, []uuid.UUID{id})
 	if err != nil {

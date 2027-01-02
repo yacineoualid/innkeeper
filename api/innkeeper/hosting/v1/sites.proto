@@ -443,6 +443,17 @@ message Site {
   string color = 25;
   // WordPress is in it, as far as is known without asking the site.
   bool wordpress = 26;
+  // It is a copy of another site, to try things on (ADR-0087).
+  SiteCopy copy = 27;
+}
+
+// SiteCopy says of what a site is a copy.
+message SiteCopy {
+  // Empty if that site is gone.
+  string of_site_id = 1;
+  string of_site_name = 2;
+  // Not set while it is being made.
+  google.protobuf.Timestamp made_at = 3;
 }
 
 // SitePicture is how a site can be shown small.

@@ -338,6 +338,16 @@ func TestFullProject(t *testing.T) {
 			})
 			return err
 		}},
+		// A copy is a site, and has a database of its own: the site comes first.
+		{"CopyWordPress", kindDatabases, func(p string) error {
+			var id string
+			if err := h.st.Pool().QueryRow(bg, `SELECT id FROM sites WHERE account_id = $1 AND name = 'there'`, p).Scan(&id); err != nil {
+				t.Fatal(err)
+			}
+			h.exec(`UPDATE sites SET kind = 'php', php_version = '8.4' WHERE id = $1`, id)
+			_, err := wordPressHandler{h.svc}.CopyWordPress(h.owner, &hostingv1.CopyWordPressRequest{SiteId: id})
+			return err
+		}},
 		{"CreateZone", kindDomains, func(p string) error {
 			_, err := zones.CreateZone(h.owner, &hostingv1.CreateZoneRequest{ProjectId: p, Name: "z" + p[:8] + ".example"})
 			return err

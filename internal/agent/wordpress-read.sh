@@ -66,6 +66,9 @@ foreach ( wp_get_themes() as $slug => $theme ) {
 		'active'      => in_array( $slug, array( get_stylesheet(), get_template() ), true ),
 	);
 }
+if ( class_exists( 'Innkeeper_Copy', false ) ) { // ADR-0087
+	$out['held'] = Innkeeper_Copy::report();
+}
 $out['translations'] = array() !== wp_get_translation_updates();
 foreach ( get_users( array( 'role' => 'administrator', 'number' => 50, 'orderby' => 'ID' ) ) as $user ) {
 	$out['administrators'][] = array( 'login' => $user->user_login, 'display_name' => $user->display_name );

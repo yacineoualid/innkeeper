@@ -147,6 +147,8 @@ func New(cfg Config, log *slog.Logger) *Agent {
 			}}
 		}
 		fw, disks := newFirewall(), newQuotas()
+		installs := newInstallations(procs, web, dbs)
+		installs.left = disks.left
 		mailer := newMail(cfg.StateDir)
 		mailer.publish = web.serveMail
 		fw.insideChanged = accts.limitOutbound
@@ -169,7 +171,7 @@ func New(cfg Config, log *slog.Logger) *Agent {
 			process.Kind:   procs,
 			container.Kind: apps,
 
-			installation.Kind: newInstallations(procs, web, dbs),
+			installation.Kind: installs,
 			FirewallKind:      fw,
 			GuardKind:         newGuard(fw.sshPorts),
 			QuotasKind:        disks,

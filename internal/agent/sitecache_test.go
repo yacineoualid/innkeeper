@@ -138,7 +138,7 @@ func TestPageCachePlugin(t *testing.T) {
 	uid := uint32(os.Getuid()) //nolint:gosec // not negative
 	public := filepath.Join(root, "home/alice/sites/blog/public")
 	content := filepath.Join(public, "wp-content")
-	plugin := filepath.Join(content, "mu-plugins", pluginName)
+	plugin := filepath.Join(content, "mu-plugins", pagePlugin.name)
 	s := &sites{root: root, fchown: unix.Fchown, log: slog.New(slog.DiscardHandler)}
 	spec := &agentv1.SiteSpec{Account: "alice", Uid: uid, Name: "blog", Kind: site.KindPHP, PageCacheSeconds: 60, DocumentRoot: site.DocumentRoot("alice", "blog", "")}
 	there := func() bool {

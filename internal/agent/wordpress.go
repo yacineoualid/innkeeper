@@ -59,8 +59,16 @@ const (
 //go:embed wordpress-read.sh
 var wordPressReader string
 
+// wordPressCommon stands before the scripts that change a WordPress.
+//
+//go:embed wordpress-common.sh
+var wordPressCommon string
+
 //go:embed wordpress-change.sh
-var wordPressChanger string
+var wordPressChange string
+
+// wordPressChanger changes a site's WordPress.
+var wordPressChanger = wordPressCommon + wordPressChange
 
 // wordPressSignIn makes a ticket's file and says where WordPress is. The
 // login must be an administrator's.
@@ -92,6 +100,8 @@ type wordPress struct {
 	// settle is how long PHP may still run the code from before a change, and
 	// poll how often the agent looks at a job.
 	settle, poll time.Duration
+	// copying says whether a copy of a site is being made; nil in some tests.
+	copying func(ctx context.Context, acct, site string) bool
 	// wake tells the background that there is a new job.
 	wake chan struct{}
 	now  func() time.Time
@@ -149,6 +159,8 @@ func (w *wordPress) answer(ctx context.Context, req *agentv1.AgentRequest) (*age
 		acct, name = r.StartWordpressJob.GetAccount(), r.StartWordpressJob.GetSite()
 	case *agentv1.AgentRequest_ReadWordpressJob:
 		acct, name = r.ReadWordpressJob.GetAccount(), r.ReadWordpressJob.GetSite()
+	case *agentv1.AgentRequest_ReadHeldMail:
+		acct, name = r.ReadHeldMail.GetAccount(), r.ReadHeldMail.GetSite()
 	default:
 		return nil, false
 	}
@@ -158,6 +170,9 @@ func (w *wordPress) answer(ctx context.Context, req *agentv1.AgentRequest) (*age
 	}
 	if !w.procs.isRoot() || !w.procs.units.Running() {
 		return refusal(agentv1.AgentError_CODE_FAILED, "the agent needs root and systemd for this"), true
+	}
+	if r := req.GetReadHeldMail(); r != nil {
+		return w.readHeldMail(spec, r.GetId()), true
 	}
 	if r := req.GetReadWordpressJob(); r != nil {
 		return w.readJob(ctx, spec), true
@@ -359,14 +374,19 @@ func (w *wordPress) begin(acct string) (done func(), ok bool) {
 
 // wordPressSays is what the reader prints.
 type wordPressSays struct {
-	Version        string `json:"version"`
-	NewVersion     string `json:"new_version"`
-	Home           string `json:"home"`
-	SiteURL        string `json:"site_url"`
-	Error          string `json:"error"`
-	Translations   bool   `json:"translations"`
-	Plugins        []extensionSays
-	Themes         []extensionSays
+	Version      string `json:"version"`
+	NewVersion   string `json:"new_version"`
+	Home         string `json:"home"`
+	SiteURL      string `json:"site_url"`
+	Error        string `json:"error"`
+	Translations bool   `json:"translations"`
+	Plugins      []extensionSays
+	Themes       []extensionSays
+	// Held is what the plugin of a copy says.
+	Held *struct {
+		PaymentsInTest []string `json:"payments_in_test"`
+		PaymentsHeld   []string `json:"payments_held"`
+	} `json:"held"`
 	Administrators []struct {
 		Login       string `json:"login"`
 		DisplayName string `json:"display_name"`
@@ -406,7 +426,11 @@ func (w *wordPress) read(ctx context.Context, spec *agentv1.SiteSpec, refresh bo
 		return readAnswer(&agentv1.ReadWordPressResponse{Error: "The site did not say what it runs: " + clean(oneLine(err), 300)})
 	}
 	w.reopen(ctx, spec) // someone may have mended it by hand
-	return readAnswer(says.message())
+	m := says.message()
+	if m.GetHeld() != nil {
+		m.Held.Mails = w.countHeldMail(spec)
+	}
+	return readAnswer(m)
 }
 
 // message is what a site says of itself, cleaned.
@@ -415,12 +439,25 @@ func (s wordPressSays) message() *agentv1.ReadWordPressResponse {
 		Version: clean(s.Version, 40), NewVersion: clean(s.NewVersion, 40), Home: clean(s.Home, 300), SiteUrl: clean(s.SiteURL, 300),
 		Error: clean(s.Error, 600), Translations: s.Translations, Plugins: extensions(s.Plugins), Themes: extensions(s.Themes),
 	}
+	if s.Held != nil {
+		m.Held = &agentv1.WordPressHeld{PaymentsInTest: cleanNames(s.Held.PaymentsInTest), PaymentsHeld: cleanNames(s.Held.PaymentsHeld)}
+	}
 	for _, a := range s.Administrators[:min(len(s.Administrators), 50)] {
 		if a.Login != "" && clean(a.Login, 60) == a.Login { // else nobody could sign in as them
 			m.Administrators = append(m.Administrators, &agentv1.WordPressAdministrator{Login: a.Login, DisplayName: clean(a.DisplayName, 100)})
 		}
 	}
 	return m
+}
+
+func cleanNames(in []string) []string {
+	var out []string
+	for _, n := range in[:min(len(in), 50)] {
+		if n = clean(n, 100); n != "" {
+			out = append(out, n)
+		}
+	}
+	return out
 }
 
 func extensions(in []extensionSays) []*agentv1.WordPressExtension {

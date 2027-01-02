@@ -1,0 +1,272 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package hosting
+
+import (
+	"context"
+	"errors"
+	"net/netip"
+	"strconv"
+	"strings"
+	"time"
+
+	"connectrpc.com/connect/v2"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
+	hostingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1"
+	"github.com/yacineoualid/innkeeper/internal/audit"
+	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/hosting/installation"
+	"github.com/yacineoualid/innkeeper/internal/hosting/site"
+	"github.com/yacineoualid/innkeeper/internal/jobs"
+	"github.com/yacineoualid/innkeeper/internal/plans"
+	"github.com/yacineoualid/innkeeper/internal/store"
+	"github.com/yacineoualid/innkeeper/internal/store/db"
+)
+
+// Copies of WordPress sites, to try things on (ADR-0087). A copy is a site of
+// its own, which its project's server fills as it installs an app. What keeps it
+// from sending mail and charging people is on the server, as the site's
+// desired state says that it is a copy.
+
+// copySuffix ends the name that a copy gets if nobody chose one.
+const copySuffix = "-copy"
+
+// copyName is a name for a copy that the project does not have yet, such as
+// shop-copy or shop-copy-2.
+func copyName(of string, taken func(name string) bool) string {
+	const longest = 32
+	for n := 1; ; n++ {
+		end := copySuffix
+		if n > 1 {
+			end += "-" + strconv.Itoa(n)
+		}
+		name := strings.TrimRight(of[:min(len(of), longest-len(end))], "-") + end
+		if !taken(name) {
+			return name
+		}
+	}
+}
+
+// CopyWordPress makes a site beside another one and has the server copy that
+// one's WordPress into it: all of it, or nothing.
+func (h wordPressHandler) CopyWordPress(ctx context.Context, req *hostingv1.CopyWordPressRequest) (*hostingv1.CopyWordPressResponse, error) {
+	s := h.s
+	p, ok := auth.PrincipalFrom(ctx)
+	if !ok {
+		return nil, connect.NewError(connect.CodeUnauthenticated, "sign in to continue")
+	}
+	if name := req.GetName(); name != "" {
+		if err := site.CheckName(name); err != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, "name: "+err.Error())
+		}
+	}
+	of, err := h.phpSite(ctx, req.GetSiteId())
+	if err != nil {
+		return nil, err
+	}
+	ip := auth.PeerAddr(ctx)
+	var created db.Site
+	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+		st, err := lockSite(ctx, q, of.ID)
+		if err != nil {
+			return err
+		}
+		created, err = h.copySite(ctx, tx, q, st, newCopy{name: req.GetName(), by: p.UserID, ip: ip, now: s.cfg.Now()})
+		return err
+	})
+	if err != nil {
+		return nil, s.fail(ctx, "copy a WordPress", err)
+	}
+	m, err := siteHandler{s}.one(ctx, of.AccountID, created.ID)
+	if err != nil {
+		return nil, err
+	}
+	return &hostingv1.CopyWordPressResponse{Site: m}, nil
+}
+
+// newCopy is a copy to make.
+type newCopy struct {
+	// name is empty for one after the site's.
+	name string
+	by   uuid.UUID
+	ip   netip.Addr
+	now  time.Time
+}
+
+// copySite makes the copy's site, its database and the installation that fills
+// it. The caller holds the project's lock, and that of the site that is copied.
+func (h wordPressHandler) copySite(ctx context.Context, tx pgx.Tx, q *db.Queries, of db.Site, n newCopy) (db.Site, error) {
+	s, id := h.s, uuid.New()
+	var none db.Site
+	refuse := func(why string) (db.Site, error) { return none, connect.NewError(connect.CodeFailedPrecondition, why) }
+	switch {
+	case of.Kind != site.KindPHP:
+		return refuse("only PHP sites have WordPress")
+	case of.CopyOf != nil:
+		return refuse(of.Name + " is a copy itself: copy the site that it is a copy of")
+	}
+	if _, err := q.OpenAppInstallationOfSite(ctx, of.ID); err == nil {
+		return refuse("an app is being installed into this site: wait until it is there")
+	} else if !store.IsNotFound(err) {
+		return none, err
+	}
+	a, err := q.GetHostingAccount(ctx, of.AccountID)
+	if err != nil {
+		return none, err
+	}
+	if n.name == "" {
+		rows, err := q.ListSites(ctx, &a.ID)
+		if err != nil {
+			return none, err
+		}
+		taken := map[string]bool{}
+		for _, r := range rows {
+			taken[r.Name] = true
+		}
+		n.name = copyName(of.Name, func(name string) bool { return taken[name] })
+	}
+	preview, err := newPreview(ctx, q, a.CustomerID)
+	if err != nil {
+		return none, err
+	}
+	if address, err := siteAddress(ctx, q, a.Name, n.name, preview, ""); err != nil {
+		return none, err
+	} else if address == "" {
+		return refuse("a copy needs an address, and new sites have none before their domain here: whoever runs this server enters its public address in the setup, or a domain for new sites")
+	}
+	if err := plans.Take(ctx, q, a.ID, map[plans.Kind]int{plans.Databases: 1}); err != nil {
+		return none, err
+	}
+	// The folder of one that was given up must be gone first.
+	if busy, err := q.AppInstallationOnServer(ctx, db.AppInstallationOnServerParams{AccountID: a.ID, SiteName: n.name}); err != nil {
+		return none, err
+	} else if busy {
+		return none, connect.NewError(connect.CodeAlreadyExists, "a copy named "+n.name+" is still being removed from the server: wait a moment, or choose another name")
+	}
+	live, err := addressNow(ctx, q, of.ID)
+	if err != nil {
+		return none, err
+	}
+	created, err := siteHandler{s}.insert(ctx, tx, q, a, newSite{
+		name: n.name, kind: site.KindPHP, phpVersion: of.PhpVersion, preview: &preview, locked: true,
+		copyOf: &of, copyAddress: strings.TrimPrefix(live, "https://"), by: &n.by, ip: &n.ip, now: n.now,
+	})
+	if err != nil {
+		return none, err
+	}
+	database, user, password, err := s.appDatabase(ctx, tx, q, a, n.name, &n.by, &n.ip, n.now)
+	if err != nil {
+		return none, err
+	}
+	sealed, err := containerHandler{s}.seal(password, installationAAD(id))
+	if err != nil {
+		return none, err
+	}
+	if err := q.InsertAppInstallation(ctx, db.InsertAppInstallationParams{
+		ID: id, AccountID: a.ID, SiteID: created.ID, DatabaseID: database, DatabaseUserID: user, CatalogApp: installation.WordPress,
+		PasswordSealed: sealed, CreatedBy: &n.by, Now: n.now,
+	}); err != nil {
+		return none, err
+	}
+	return created, s.events.Publish(ctx, tx, jobs.Event{Type: EventInstallationChanged, Subject: id.String()})
+}
+
+// removeCopy takes away what was made for a copy and goes with it: its database
+// and user. Its files are the server's to remove, by the site's desired state.
+// The caller holds the project's lock.
+func (s *Service) removeCopy(ctx context.Context, tx pgx.Tx, q *db.Queries, siteID, by uuid.UUID, ip netip.Addr, now time.Time) error {
+	i, err := q.AppInstallationOfSite(ctx, siteID)
+	if store.IsNotFound(err) || (err == nil && i.FinishedAt == nil) {
+		return nil // endInstallation did it
+	}
+	if err != nil {
+		return err
+	}
+	return s.removeMade(ctx, tx, q, i, by, ip, now)
+}
+
+// copyFinished runs when a server says that a copy is there. It stays closed to
+// visitors, unlike a new app.
+func (s *Service) copyFinished(ctx context.Context, tx pgx.Tx, q *db.Queries, st db.Site, i db.GetAppInstallationRow, events []jobs.Event, now time.Time) error {
+	if err := q.SetSiteCopied(ctx, db.SetSiteCopiedParams{ID: st.ID, Now: now}); err != nil {
+		return err
+	}
+	of := ""
+	if i.CopyOfName != nil {
+		of = *i.CopyOfName
+	}
+	if _, err := audit.Append(ctx, q, now, audit.Event{
+		Action: audit.ActionWordPressCopied, TargetType: "site", TargetID: st.ID.String(),
+		Details: map[string]string{"name": st.Name, "project": i.AccountName, "copy_of": of},
+	}); err != nil {
+		return err
+	}
+	return publishAll(ctx, s.events, tx, append(events, jobs.Event{Type: EventSiteChanged, Subject: st.ID.String()}))
+}
+
+// copyOfSite returns a site that is a copy, and its server.
+func (h wordPressHandler) copyOfSite(ctx context.Context, siteID string) (db.GetSiteForSyncRow, error) {
+	st, err := h.phpSite(ctx, siteID)
+	if err != nil {
+		return st, err
+	}
+	if st.CopyOf == nil {
+		return st, connect.NewError(connect.CodeFailedPrecondition, st.Name+" is no copy: it sends its mail")
+	}
+	return st, nil
+}
+
+// heldMails asks the server for what a copy would have sent.
+func (h wordPressHandler) heldMails(ctx context.Context, siteID, mailID string) ([]*hostingv1.HeldMail, error) {
+	st, err := h.copyOfSite(ctx, siteID)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := h.s.ask(ctx, st.NodeID, &agentv1.AgentRequest{Body: &agentv1.AgentRequest_ReadHeldMail{
+		ReadHeldMail: &agentv1.ReadHeldMailRequest{Account: st.AccountName, Site: st.Name, Id: mailID},
+	}}, 0)
+	if err := h.s.askError(ctx, "ask the server for the mail that a copy kept", resp, err); err != nil {
+		return nil, err
+	}
+	got := resp.GetReadHeldMail()
+	if got == nil {
+		return nil, connect.NewError(connect.CodeInternal, "the server's answer holds no mail")
+	}
+	out := make([]*hostingv1.HeldMail, 0, len(got.GetMails()))
+	for _, m := range got.GetMails() {
+		out = append(out, &hostingv1.HeldMail{
+			Id: m.GetId(), HeldAt: m.GetHeldAt(), From: m.GetFrom(), To: m.GetTo(), Subject: m.GetSubject(), Text: m.GetText(), Attachments: m.GetAttachments(),
+		})
+	}
+	return out, nil
+}
+
+func (h wordPressHandler) ListHeldMails(ctx context.Context, req *hostingv1.ListHeldMailsRequest) (*hostingv1.ListHeldMailsResponse, error) {
+	mails, err := h.heldMails(ctx, req.GetSiteId(), "")
+	if err != nil {
+		return nil, err
+	}
+	return &hostingv1.ListHeldMailsResponse{Mails: mails}, nil
+}
+
+var errNoMail = connect.NewError(connect.CodeNotFound, "the copy no longer keeps this mail: it keeps the last 200")
+
+func (h wordPressHandler) ReadHeldMail(ctx context.Context, req *hostingv1.ReadHeldMailRequest) (*hostingv1.ReadHeldMailResponse, error) {
+	if req.GetMailId() == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "say which mail")
+	}
+	mails, err := h.heldMails(ctx, req.GetSiteId(), req.GetMailId())
+	if ce, ok := errors.AsType[*connect.Error](err); ok && ce.Code() == connect.CodeNotFound && !errors.Is(err, errNoSite) {
+		return nil, errNoMail
+	}
+	if err != nil {
+		return nil, err
+	}
+	if len(mails) != 1 {
+		return nil, errNoMail
+	}
+	return &hostingv1.ReadHeldMailResponse{Mail: mails[0]}, nil
+}

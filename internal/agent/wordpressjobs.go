@@ -233,7 +233,7 @@ func (w *wordPress) busy(key string) bool {
 }
 
 // startJob begins a job; it goes on in the background.
-func (w *wordPress) startJob(_ context.Context, spec *agentv1.SiteSpec, r *agentv1.StartWordPressJobRequest) *agentv1.AgentResponse {
+func (w *wordPress) startJob(ctx context.Context, spec *agentv1.SiteSpec, r *agentv1.StartWordPressJobRequest) *agentv1.AgentResponse {
 	st := &wordPressState{Account: spec.GetAccount(), Site: spec.GetName(), Phase: phaseBefore, Started: w.now()}
 	bad := ""
 	switch j := r.GetJob().(type) {
@@ -260,6 +260,9 @@ func (w *wordPress) startJob(_ context.Context, spec *agentv1.SiteSpec, r *agent
 	}
 	if bad != "" {
 		return refusal(agentv1.AgentError_CODE_INVALID, bad)
+	}
+	if w.copying != nil && w.copying(ctx, st.Account, st.Site) {
+		return refusal(agentv1.AgentError_CODE_INVALID, "a copy of the site is being made: change it when that is done")
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()

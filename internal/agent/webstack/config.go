@@ -361,6 +361,31 @@ const PageCacheHook = "/usr/share/innkeeper/wordpress/page-cache.php"
 //go:embed page-cache.php
 var pageCacheHook []byte
 
+// WordPressFolder has the programs in PHP that look after WordPress. They are
+// outside every site, and as new as the agent.
+const WordPressFolder = "/usr/share/innkeeper/wordpress"
+
+// What a copy of a WordPress site needs (ADR-0087): what holds it back, the
+// plugin that loads that, and what gives it its settings and its address.
+var (
+	//go:embed copy.php
+	copyHook []byte
+	//go:embed copy-settings.php
+	copySettings []byte
+	//go:embed address.php
+	changeAddress []byte
+	// CopyPlugin is the must-use plugin that the agent keeps in a copy.
+	//go:embed copy-plugin.php
+	CopyPlugin string
+)
+
+// wordPressFiles are the files in WordPressFolder, by their names.
+func wordPressFiles() map[string][]byte {
+	return map[string][]byte{
+		"page-cache.php": pageCacheHook, "copy.php": copyHook, "copy-settings.php": copySettings, "address.php": changeAddress, "copy-plugin.php": []byte(CopyPlugin),
+	}
+}
+
 // PageCachePlugin is the plugin that the agent puts into a WordPress whose pages
 // are kept (ADR-0032, decision 8). What it does is outside the site, where it
 // is as new as the agent. In a copy of the site elsewhere it does nothing.
