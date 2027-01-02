@@ -6713,13 +6713,15 @@ test("bans who fails to sign in, and nobody who did nothing", async () => {
   systemCheck("guard-ends", account, uid, stranger);
   banned(stranger, "no", "120");
   // The page notices by itself, and does not offer to lift the one that is over.
-  await expect(page.getByText("Nobody is shut out now.")).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText("Nobody is shut out now.", { exact: true })).toBeVisible({
+    timeout: 60_000,
+  });
   systemCheck("outside-reach", account, uid, "22,80,443", "");
   systemCheck("guard-fail", account, uid, stranger, "5");
   banned(stranger, "yes", "30");
   await expect(row).toBeVisible({ timeout: 30_000 });
   await row.getByRole("button", { name: `Let in again: ${stranger}` }).click();
-  await expect(page.getByText("Nobody is shut out now.")).toBeVisible();
+  await expect(page.getByText("Nobody is shut out now.", { exact: true })).toBeVisible();
   banned(stranger, "no", "30");
   systemCheck("guard-fail", account, uid, stranger, "5");
   banned(stranger, "yes", "30");
