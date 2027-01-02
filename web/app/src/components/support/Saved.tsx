@@ -4,10 +4,12 @@ import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
 import { BesideService, type SavedAnswer } from "@innkeeper/api";
 import { Button, Card, Field, Notice, SelectField, TextArea } from "@innkeeper/ui";
+import { Bookmark } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { useSide } from "../../lib/side.tsx";
 import { useAction } from "../domains/useAction.ts";
+import { Pick } from "./Pick.tsx";
 
 const languages: Record<string, string> = { en: "English", de: "German" };
 
@@ -35,25 +37,20 @@ export function PutIn({
 }) {
   const { resellerId } = useSide();
   const { data } = useQuery(BesideService.method.listSavedAnswers, { ticketId, resellerId });
-  const answers = data?.answers ?? [];
-  if (answers.length === 0) return null;
   return (
-    <SelectField
-      label="Put in a saved answer"
-      className="sm:max-w-80"
-      value=""
-      onChange={(e) => {
-        const a = answers.find((x) => x.id === e.target.value);
-        if (a) onText(text.trim() ? `${text.trimEnd()}\n\n${a.text}` : a.text);
-      }}
-    >
-      <option value="">Choose…</option>
-      {answers.map((a) => (
-        <option key={a.id} value={a.id}>
-          {a.name} ({languages[a.language] ?? a.language})
-        </option>
-      ))}
-    </SelectField>
+    <Pick
+      icon={<Bookmark aria-hidden size={17} className="text-fg-muted" />}
+      label="A saved answer"
+      title="Put in a saved answer"
+      description="It comes to what you have written, and you change there what does not fit."
+      items={(data?.answers ?? []).map((a) => ({
+        key: a.id,
+        title: a.name,
+        aside: languages[a.language] ?? a.language,
+        text: a.text,
+      }))}
+      onPick={(a) => onText(text.trim() ? `${text.trimEnd()}\n\n${a.text}` : a.text)}
+    />
   );
 }
 
@@ -103,9 +100,7 @@ export function SavedAnswers() {
                         Change…
                       </Button>
                     </div>
-                    <p className="line-clamp-2 break-words whitespace-pre-line text-fg-muted">
-                      {a.text}
-                    </p>
+                    <p className="line-clamp-2 [overflow-wrap:anywhere] text-fg-muted">{a.text}</p>
                   </>
                 )}
               </li>

@@ -20,6 +20,7 @@ import {
 } from "@playwright/test";
 import { expectAccessible } from "../lib/accessible.ts";
 import { addCustomer, openCustomer, openPart, removeCustomer } from "../lib/customers.ts";
+import { answerTicket, moreOfTicket, openTicket, ticketList } from "../lib/desk.ts";
 import { accept as acceptInvitation, confirmed } from "../lib/newcomer.ts";
 import {
   addDatabase,
@@ -3433,10 +3434,10 @@ test("has an AI help at the support desk, which a ticket cannot turn", async () 
           };
       }
     });
-    await page.getByRole("link", { name: subject }).click();
+    await openTicket(page, subject);
     await expect(page.getByText("It seems to be about “Bills and contracts”.")).toBeVisible();
     const field = page.getByLabel(/^To /);
-    await page.getByRole("button", { name: "Draft an answer" }).click();
+    await page.getByRole("button", { name: "Draft it for me" }).click();
     await expect(field).toHaveValue(/^Hello .*,\n\nwe look into it\./, { timeout: 60_000 });
     const draft = page.getByRole("region", { name: "A draft by a language model" });
     await expect(draft.getByText(/The worker queue hangs/)).toBeVisible();
@@ -3467,9 +3468,8 @@ test("has an AI help at the support desk, which a ticket cannot turn", async () 
     await expect.poll(worker, { timeout: 60_000 }).not.toBe(before);
 
     // Whoever answers takes the address out. The customer hears nothing of all that.
-    await field.fill((await field.inputValue()).replace(/ Sign in at .*$/, ""));
-    await page.getByRole("button", { name: "Send", exact: true }).click();
-    await expect(page.getByText("Waits for the customer")).toBeVisible();
+    await answerTicket(page, (await field.inputValue()).replace(/ Sign in at .*$/, ""));
+    await expect(page.getByText("Waits for the customer").first()).toBeVisible();
     await anna.reload();
     await expect(anna.getByText(/we look into it\./)).toBeVisible();
     await expect(anna.getByText(/thief\.test\/login\. meanwhile|queue|language model/)).toHaveCount(
@@ -3478,7 +3478,7 @@ test("has an AI help at the support desk, which a ticket cannot turn", async () 
 
     // Two notes and an answer later, it is a long ticket.
     for (const note of ["She is in a hurry.", "Looked at it."]) {
-      await page.getByRole("button", { name: "Write a note…" }).click();
+      await page.getByText("Only for the staff", { exact: true }).click();
       await page.getByLabel("Only the staff read this").fill(note);
       await page.getByRole("button", { name: "Keep the note" }).click();
       await expect(page.getByText(note)).toBeVisible();
@@ -3502,8 +3502,8 @@ test("has an AI help at the support desk, which a ticket cannot turn", async () 
     await expect(page.getByText(/^Of 1 draft /)).toBeVisible();
 
     // What was sent goes with the ticket.
-    await page.goto("/console/support");
-    await page.getByRole("link", { name: subject }).click();
+    await openTicket(page, subject);
+    await moreOfTicket(page);
     await page.getByRole("button", { name: "Delete it…" }).click();
     await page.getByRole("button", { name: "Delete the ticket" }).click();
     await confirmIfAsked(
@@ -5691,7 +5691,7 @@ test("answers a customer in the panel and by email, and believes nobody for a na
   systemCheck("support-world", account, uid);
 
   // The host connects a mailbox of its own server, and Innkeeper tries it out in both directions.
-  await page.goto("/console/support");
+  await page.goto("/console/support/settings");
   await page.getByRole("button", { name: "Connect a mailbox…" }).click();
   const connect = page.getByRole("form", { name: "Connect a mailbox" });
   await connect.getByLabel("Address", { exact: true }).fill(address);
@@ -5733,20 +5733,19 @@ test("answers a customer in the panel and by email, and believes nobody for a na
   systemCheck("support-kept", account, uid, mail.password);
 
   // The staff see the picture, read what is secret with a click, look at the panel, and answer.
-  await page.goto("/console/support");
-  await page.getByRole("link", { name: olga.subject }).click();
+  await openTicket(page, olga.subject);
   await expect(page.getByRole("img", { name: "screen.png" })).toBeVisible();
   await expect(page.getByText(olga.secret)).toHaveCount(0);
   await page.getByRole("button", { name: /^Show it/ }).click();
   await expect(page.getByText(olga.secret)).toBeVisible();
   await expectAccessible(page, "a ticket at the desk");
   await page.getByLabel(/^To /).fill("Gladly. When shall we begin?");
-  await page.getByRole("button", { name: "See their panel" }).click();
+  await page.getByRole("button", { name: "See what they see" }).click();
   await expect(page.getByRole("region", { name: "You look as a customer" })).toBeVisible();
   await page.getByRole("button", { name: "Back to the console" }).click();
   await expect(page.getByLabel(/^To /)).toHaveValue("Gladly. When shall we begin?");
-  await page.getByRole("button", { name: "Send", exact: true }).click();
-  await expect(page.getByText("Waits for the customer")).toBeVisible();
+  await answerTicket(page, "Gladly. When shall we begin?");
+  await expect(page.getByText("Waits for the customer").first()).toBeVisible();
   const ticket = page.url();
 
   // She answers from her mail program, and it is in the same ticket.
@@ -5786,18 +5785,19 @@ test("answers a customer in the panel and by email, and believes nobody for a na
     "How large can it be?",
   );
   await page.goto("/console/support");
-  const tickets = page.getByRole("list", { name: "Tickets" });
+  const tickets = ticketList(page);
   await expect(tickets).toContainText("My passkey is gone", { timeout: 120_000 });
   await expect(tickets).toContainText("One more thing", { timeout: 120_000 });
   await own.goto("/panel/help");
   await expect(own.getByRole("link", { name: "One more thing" })).toBeVisible();
   await expect(own.getByText("My passkey is gone")).toHaveCount(0);
-  await page.getByRole("link", { name: "My passkey is gone" }).click();
+  await openTicket(page, "My passkey is gone");
   await expect(page.getByText(/^We do not know whether this is from/)).toBeVisible();
   await expect(page.getByText(/^Make sure first/)).toBeVisible();
   await expect(page.getByRole("img", { name: "screen.png" })).toBeVisible();
   await expect(page.getByText(/^Not taken: page\.html/)).toBeVisible();
   await expectAccessible(page, "an email that nobody vouches for");
+  await moreOfTicket(page);
   await page.getByRole("button", { name: "Delete it…" }).click();
   await page.getByRole("button", { name: "Delete the ticket" }).click();
   await confirmIfAsked(
@@ -5806,15 +5806,15 @@ test("answers a customer in the panel and by email, and believes nobody for a na
   );
 
   // Two of hers become one, and closing it erases what is secret.
-  await page.getByRole("link", { name: "One more thing" }).click();
+  await openTicket(page, "One more thing");
+  await moreOfTicket(page);
   await page.getByRole("button", { name: "Put it into another one…" }).click();
   await page.getByLabel("Into", { exact: true }).selectOption({ index: 1 });
   await page.getByRole("button", { name: "Join them" }).click();
   await expect(page).toHaveURL(ticket);
   await expect(page.getByText("How large can it be?")).toBeVisible();
   systemCheck("support-attacks", account, uid, ticket.split("/").at(-1) ?? "none");
-  await page.getByLabel(/^To /).fill("10 GB. Welcome!");
-  await page.getByRole("button", { name: "Send, and close it" }).click();
+  await answerTicket(page, "10 GB. Welcome!", { close: true });
   await expect(page.getByText("Closed", { exact: true }).first()).toBeVisible();
   systemCheck("support-forgotten", account, uid);
   await own.goto("/panel/help");
@@ -5824,7 +5824,7 @@ test("answers a customer in the panel and by email, and believes nobody for a na
   await expect(own.getByText("Thank you for saying whether it helped.")).toBeVisible();
 
   // Clear up.
-  await page.goto("/console/support");
+  await page.goto("/console/support/settings");
   await page.getByRole("button", { name: `Disconnect… ${address}` }).click();
   await page.getByRole("button", { name: "Disconnect it" }).click();
   await confirmIfAsked(

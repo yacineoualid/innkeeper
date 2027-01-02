@@ -5,7 +5,7 @@ import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
 import { type TicketFile, TicketFileService, TicketFileState } from "@innkeeper/api";
 import { Button, Notice, TextArea } from "@innkeeper/ui";
-import { type ClipboardEvent, useRef, useState } from "react";
+import { type ClipboardEvent, type ComponentProps, type ReactNode, useRef, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatBytes } from "../../lib/nodes.ts";
 import { saveFile } from "../../lib/saveFile.ts";
@@ -81,11 +81,31 @@ export function useAddedFiles() {
   };
 }
 
+type Added = ReturnType<typeof useAddedFiles>;
+
 /** Adds files to a text, and shows those that were added. */
-export function AddFiles({ added }: { added: ReturnType<typeof useAddedFiles> }) {
-  const input = useRef<HTMLInputElement>(null);
+export function AddFiles({ added }: { added: Added }) {
   return (
     <div className="flex flex-col items-start gap-2 text-sm">
+      <AddedFiles added={added} />
+      <AddFile added={added}>Add files…</AddFile>
+    </div>
+  );
+}
+
+/** The button that adds some. */
+export function AddFile({
+  added,
+  variant,
+  className,
+  children,
+}: {
+  added: Added;
+  children: ReactNode;
+} & Pick<ComponentProps<typeof Button>, "variant" | "className">) {
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <>
       <input
         ref={input}
         type="file"
@@ -98,8 +118,24 @@ export function AddFiles({ added }: { added: ReturnType<typeof useAddedFiles> })
           void added.add(all);
         }}
       />
+      <Button
+        variant={variant}
+        className={className}
+        busy={!!added.coming}
+        onClick={() => input.current?.click()}
+      >
+        {children}
+      </Button>
+    </>
+  );
+}
+
+/** What was added so far, and what comes. */
+export function AddedFiles({ added }: { added: Added }) {
+  return (
+    <>
       {added.files.length > 0 && (
-        <ul aria-label="Files to send" className="flex flex-col gap-1">
+        <ul aria-label="Files to send" className="flex flex-col gap-1 text-sm">
           {added.files.map((f) => (
             <li key={f.id} className="flex flex-wrap items-center gap-2">
               <span className="break-all">{f.name}</span>
@@ -116,11 +152,8 @@ export function AddFiles({ added }: { added: ReturnType<typeof useAddedFiles> })
           ))}
         </ul>
       )}
-      <Button size="sm" busy={!!added.coming} onClick={() => input.current?.click()}>
-        Add files…
-      </Button>
       {added.coming && (
-        <p role="status" className="break-all text-fg-muted">
+        <p role="status" className="text-sm break-all text-fg-muted">
           {added.coming.name}: {added.coming.percent} %
         </p>
       )}
@@ -133,7 +166,7 @@ export function AddFiles({ added }: { added: ReturnType<typeof useAddedFiles> })
           </ul>
         </Notice>
       )}
-    </div>
+    </>
   );
 }
 

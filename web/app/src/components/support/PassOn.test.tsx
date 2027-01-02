@@ -27,7 +27,7 @@ import { describe, expect, it } from "vitest";
 import { useCurrentUser } from "../../lib/session.ts";
 import { Feature } from "../../lib/setup.ts";
 import { StepUpProvider } from "../StepUp.tsx";
-import { expectAccessible, renderWithApi, signedIn } from "../test-utils.tsx";
+import { deskWorker, expectAccessible, renderWithApi, signedIn } from "../test-utils.tsx";
 import { Desk } from "./Desk.tsx";
 import { DeskTicket } from "./DeskTicket.tsx";
 import { Question } from "./own/Question.tsx";
@@ -51,7 +51,11 @@ const rosa: Me = {
     },
   ],
 };
-const olive: Me = { user: { id: "olive", name: "Olive" }, role: "owner" };
+const olive: Me = {
+  user: { id: "olive", name: "Olive" },
+  role: "owner",
+  permissions: deskWorker,
+};
 
 const carls: Fields = {
   id: "t1",
@@ -164,17 +168,18 @@ function show(ui: ReactNode, { me = rosa, more = {} }: { me?: Me; more?: Read } 
   };
 }
 
-const ticket = (id: string) => <DeskTicket id="t1" canAnswer canLook canBill={false} myId={id} />;
+const ticket = (id: string) => <DeskTicket id="t1" myId={id} onSent={async () => undefined} />;
 
 describe("the desk of a reseller", () => {
   it("lists what their customers ask, and nothing that was set aside", async () => {
-    const { asked, view } = show(<Desk canAnswer />);
+    const { asked, view } = show(<Desk myId="x" />);
     expect(await screen.findByRole("link", { name: "It is slow" })).toBeVisible();
-    expect(screen.getByText("Waits for you")).toBeVisible();
+    expect(screen.getByText(/^(\d+ (min|days)|\d+ hours?)$/)).toBeVisible();
     expect(asked.lists.every((l) => l.resellerId === "agency")).toBe(true);
     expect(asked.counts.every((c) => c === "agency")).toBe(true);
-    expect(screen.queryByRole("radio", { name: /Set aside|With resellers/ })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Write to a customer…" }));
+    expect(screen.queryByRole("button", { name: "With resellers" })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Set aside/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Write to a customer" }));
     await screen.findByRole("option", { name: "Carls Cafe" });
     expect(asked.customersOf).toEqual(["agency"]);
     await expectAccessible(view.container);
@@ -182,6 +187,7 @@ describe("the desk of a reseller", () => {
 
   it("gives a ticket to one of their own", async () => {
     const { asked } = show(ticket("rosa"));
+    fireEvent.click(await screen.findByRole("button", { name: "More about this ticket" }));
     const who = await screen.findByLabelText("Who looks after it");
     expect(
       within(who)
@@ -246,15 +252,18 @@ describe("the desk of a reseller", () => {
 
 describe("what resellers answer, for the staff", () => {
   it("is in a list of its own", async () => {
-    const { asked } = show(<Desk canAnswer />, { me: olive });
-    fireEvent.click(await screen.findByRole("radio", { name: "With resellers" }));
+    const { asked } = show(<Desk myId="x" />, { me: olive });
+    fireEvent.click(await screen.findByRole("button", { name: "With resellers" }));
     expect(await screen.findByRole("link", { name: "It is slow" })).toBeVisible();
     expect(screen.getByText("Waits for the reseller")).toBeVisible();
-    expect(screen.getByText(/with Rosas Agency/)).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Answer several…" })).toBeNull();
+    expect(screen.getByText(/With Rosas Agency/)).toBeVisible();
+    // Nobody of the staff answers them, so none can be chosen for that.
+    fireEvent.click(screen.getByRole("button", { name: "Several at once" }));
+    expect(screen.queryByRole("checkbox", { name: /^Choose/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Several at once" }));
     expect(asked.lists.at(-1)).toMatchObject({ ofResellers: true, resellerId: "" });
     // The reseller writes to their customers.
-    fireEvent.click(screen.getByRole("button", { name: "Write to a customer…" }));
+    fireEvent.click(screen.getByRole("button", { name: "Write to a customer" }));
     await screen.findByRole("option", { name: "Annas Tulips" });
     expect(screen.queryByRole("option", { name: "Carls Cafe" })).toBeNull();
   });

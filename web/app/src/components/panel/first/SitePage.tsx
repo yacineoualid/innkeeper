@@ -4,7 +4,6 @@ import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
 import {
-  AlertKind,
   BackupService,
   LatelyService,
   MonitorService,
@@ -85,6 +84,7 @@ import { GoBack } from "./GoBack.tsx";
 import { EditInWordPress, IntoWordPressNotice, useIntoWordPress } from "./IntoWordPress.tsx";
 import { SitePicture } from "./SitePicture.tsx";
 import { useSites } from "./useSites.ts";
+import { useTrouble } from "./useTrouble.ts";
 
 type Run = (action: () => Promise<unknown>) => Promise<boolean>;
 
@@ -332,40 +332,7 @@ function NothingInIt({
 
 /** What is wrong with a site that does not work, on the lamp, with what was done shortly before. */
 function Trouble({ site, canManage }: { site: Site; canManage: boolean }) {
-  const alert = useQuery(
-    MonitorService.method.listAlerts,
-    { accountId: site.projectId },
-    { retry: false },
-  ).data?.alerts.find((a) => a.kind === AlertKind.SITE && a.siteId === site.id && !a.endedAt);
-  const { data: why } = useQuery(
-    SiteService.method.explainSite,
-    { siteId: site.id },
-    { retry: false },
-  );
-  const { data: backups } = useQuery(
-    BackupService.method.listBackups,
-    { accountId: site.projectId },
-    { retry: false },
-  );
-  const since = alert?.beganAt ?? why?.since;
-  const { data: before } = useQuery(
-    LatelyService.method.listLately,
-    { accountId: site.projectId, until: since, limit: 3 },
-    { retry: false, enabled: !!since },
-  );
-  const began = since && timestampDate(since);
-  // What was done long before is no guess at the reason.
-  const shortly = (before?.happenings ?? []).filter(
-    (h) => h.at && began && began.getTime() - timestampDate(h.at).getTime() < 2 * 3_600_000,
-  );
-  // The last one from before that. One from after it has what is broken in it, too.
-  const good = lastBackup(
-    (backups?.backups ?? []).filter(
-      (b) => b.startedAt && began && timestampDate(b.startedAt) < began,
-    ),
-  );
-  // Such as "Internal Server Error", if it answers at all.
-  const seenAs = /^it answered \d+ \((.+)\)$/.exec(why?.problem ?? "")?.[1];
+  const { began, problem, seenAs, shortly, backups, good } = useTrouble(site);
   return (
     <section
       aria-label="Needs you"
@@ -379,14 +346,14 @@ function Trouble({ site, canManage }: { site: Site; canManage: boolean }) {
         <p className="mt-0.5 text-sm">
           {seenAs
             ? `Your visitors see “${seenAs}”. `
-            : why?.problem && `Its server asked for its first page, and ${why.problem}. `}
+            : problem && `Its server asked for its first page, and ${problem}. `}
           {good &&
             `There is a good copy from ${thatNight(good)}. What came in since then, such as orders, would be gone.`}
         </p>
         {canManage && (
           <div className="mt-3.5 flex flex-wrap gap-2.5">
             {good && site.kind !== SiteKind.APP && (
-              <GoBack site={site} backups={backups?.backups ?? []} first={good}>
+              <GoBack site={site} backups={backups} first={good}>
                 <button type="button" className={needButton}>
                   Go back to {thatNight(good)}
                 </button>

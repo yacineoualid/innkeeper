@@ -24,7 +24,7 @@ import {
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { StepUpProvider } from "../StepUp.tsx";
-import { expectAccessible, renderWithApi, signedIn } from "../test-utils.tsx";
+import { deskWorker, expectAccessible, renderWithApi, signedIn } from "../test-utils.tsx";
 import { Desk } from "./Desk.tsx";
 import { DeskTicket } from "./DeskTicket.tsx";
 import { SavedAnswers } from "./Saved.tsx";
@@ -100,6 +100,7 @@ function server(
   known: Known = all,
   t: Fields = ticket("1", "It is gone", { projectId: "p1" }),
   jobs: Jobs = someJobs,
+  permissions = deskWorker,
 ) {
   const saved: SavedAnswer[] = [
     create(SavedAnswerSchema, { id: "a1", name: "Hello", language: "en", text: "Hello Anna" }),
@@ -116,7 +117,7 @@ function server(
   };
   const now = { leftOut: [] as string[], jobs, refuse: undefined as ConnectError | undefined };
   const transport = createRouterTransport(({ service }) => {
-    signedIn(service);
+    signedIn(service, { role: "owner", permissions });
     service(TeamService, { listMembers: () => ({}) });
     service(DeskService, {
       countTickets: () => ({ open: 2 }),
@@ -181,10 +182,10 @@ function server(
   return { transport, calls, now };
 }
 
-const page = (s: ReturnType<typeof server>, can = true) =>
+const page = (s: ReturnType<typeof server>) =>
   renderWithApi(
     <StepUpProvider>
-      <DeskTicket id="1" canAnswer={can} canLook={can} canBill={can} myId="u1" />
+      <DeskTicket id="1" myId="u1" onSent={async () => undefined} />
     </StepUpProvider>,
     s.transport,
   );
@@ -199,24 +200,31 @@ describe("what stands beside a ticket", () => {
     const s = server();
     const { container } = page(s);
     const side = within(await screen.findByRole("complementary", { name: "Who asks" }));
-    expect(await side.findByText(/^A customer since Jan 1, 2027/)).toBeVisible();
+    expect(await side.findByText(/^Customer since /)).toBeVisible();
+    expect(side.getByRole("link", { name: "Annas Tulips" })).toHaveAttribute(
+      "href",
+      "/console/customers/c1",
+    );
     const list = (name: string) =>
       within(side.getByRole("list", { name }))
         .getAllByRole("listitem")
         .map((i) => i.textContent);
+    // What is wrong stands above the answer, as that is what one has to know for it.
+    const found = screen.getByRole("region", { name: "Innkeeper found this" });
+    expect(found).toHaveTextContent(/shop: tulips.example is down\. Since/);
     expect(
-      await side.findByText(
+      await screen.findByText(
         "The server of wiki does not answer, so nobody knows whether scheduled jobs failed there.",
       ),
     ).toBeVisible();
-    expect(list("What went wrong in the last day")).toEqual([
-      expect.stringMatching(/^shop: tulips.example is down.It goes on, since Jan 5/),
-      expect.stringMatching(/^blog: The backup failed.It ended on Jan 4/),
-      expect.stringMatching(/^shop: The job “cleanup” failed.It ended on Jan 4/),
+    const over = within(screen.getByRole("region", { name: "What went wrong in the last day" }));
+    expect(over.getAllByRole("listitem").map((i) => i.textContent)).toEqual([
+      expect.stringMatching(/^blog: The backup failed\. It ended /),
+      expect.stringMatching(/^shop: The job “cleanup” failed\. It ended /),
     ]);
     expect(list("Projects")).toEqual([
       "shopSmall",
-      expect.stringMatching(/^blogSuspendedSince Jan 3, 2027.*: It sent spam$/),
+      expect.stringMatching(/^blogSuspendedSince January 3: It sent spam$/),
     ]);
     expect(side.getByText("And 4 more")).toBeVisible();
     expect(list("Domains")).toEqual(["tulips.example until January 9, 2027", "new.example"]);
@@ -226,7 +234,7 @@ describe("what stands beside a ticket", () => {
     );
     expect(list("Bills that are late")).toEqual(["R-7, €11.90, was to be paid by January 2, 2027"]);
     expect(side.getByRole("link", { name: "R-7" })).toHaveAttribute("href", "/console/bills/c1/b1");
-    expect(list("Other tickets")).toHaveLength(5);
+    expect(list("Before this")).toHaveLength(5);
     expect(side.getByRole("link", { name: "The one before" })).toHaveAttribute(
       "href",
       "/console/support/2",
@@ -241,21 +249,21 @@ describe("what stands beside a ticket", () => {
         { ...all, troubles: [], lateBills: [{ id: "b1", number: "R-7", dueOn: at(2) }] },
         undefined,
         {},
+        ["support.read"],
       ),
-      false,
     );
     const side = within(await screen.findByRole("complementary", { name: "Who asks" }));
     expect(
-      await side.findByText("Nothing has failed in their projects in the last day."),
+      await screen.findByText("Nothing has failed in their projects in the last day."),
     ).toBeVisible();
     expect(side.getByText("R-7 was to be paid by January 2, 2027")).toBeVisible();
     expect(side.queryByRole("link", { name: "R-7" })).toBeNull();
     expect(side.getByText("new.example")).toBeVisible();
     expect(side.queryByRole("link", { name: "tulips.example" })).toBeNull();
-    expect(side.queryByRole("button", { name: "See their panel" })).toBeNull();
+    expect(side.queryByRole("button", { name: "See what they see" })).toBeNull();
   });
 
-  it("is empty for a stranger who has written nothing else", async () => {
+  it("has only the address of a stranger who has written nothing else", async () => {
     const s = server(
       {},
       ticket("1", "Who am I", {
@@ -268,7 +276,11 @@ describe("what stands beside a ticket", () => {
     page(s);
     await waitFor(() => expect(s.calls.asked).toContain("1"));
     expect(await screen.findByRole("heading", { name: "Whose is it?" })).toBeVisible();
-    expect(screen.getByRole("complementary", { name: "Who asks" })).toBeEmptyDOMElement();
+    const side = within(screen.getByRole("complementary", { name: "Who asks" }));
+    expect(side.getByText("x@y.example")).toBeVisible();
+    expect(side.queryByRole("link")).toBeNull();
+    expect(side.queryByRole("button")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "More about this ticket" }));
     expect(screen.queryByRole("button", { name: "Put it into another one…" })).toBeNull();
   });
 
@@ -284,7 +296,7 @@ describe("what stands beside a ticket", () => {
     const s = server();
     page(s);
     fireEvent.change(await screen.findByLabelText("To Anna"), { target: { value: "I look" } });
-    fireEvent.click(await screen.findByRole("button", { name: "See their panel" }));
+    fireEvent.click(await screen.findByRole("button", { name: "See what they see" }));
     await waitFor(() => expect(assign).toHaveBeenCalledWith("/panel/projects/p1"));
     // What was begun is kept before one leaves.
     expect(s.calls.drafts).toEqual(["I look"]);
@@ -312,6 +324,7 @@ describe("what stands beside a ticket", () => {
   it("puts a ticket into another one", async () => {
     const s = server();
     page(s);
+    fireEvent.click(await screen.findByRole("button", { name: "More about this ticket" }));
     fireEvent.click(await screen.findByRole("button", { name: "Put it into another one…" }));
     const form = within(screen.getByRole("form", { name: "Put it into another one" }));
     expect(form.getByRole("button", { name: "Join them" })).toBeDisabled();
@@ -331,18 +344,23 @@ describe("saved answers", () => {
   it("go into what one writes, and it says what nobody knows", async () => {
     const s = server();
     page(s);
-    const put = await screen.findByLabelText("Put in a saved answer");
+    const put = async (name: RegExp) => {
+      fireEvent.click(await screen.findByRole("button", { name: "A saved answer" }));
+      const window = within(screen.getByRole("dialog", { name: "Put in a saved answer" }));
+      await expectAccessible();
+      fireEvent.click(window.getByRole("button", { name }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    };
+    await put(/^Hello, English/);
     expect(s.calls.asked).toContain("answers for 1");
     const text = screen.getByLabelText<HTMLTextAreaElement>("To Anna");
-    fireEvent.change(put, { target: { value: "a1" } });
     expect(text.value).toBe("Hello Anna");
     expect(screen.queryByText(/Nobody knows what to put in/)).toBeNull();
-    fireEvent.change(put, { target: { value: "a2" } });
+    await put(/^Hallo, German/);
     expect(text.value).toBe("Hello Anna\n\nZu {project}");
     expect(
       screen.getByText("Nobody knows what to put in for {project}. Write it yourself."),
     ).toBeVisible();
-    expect(screen.getByRole("option", { name: "Hallo (German)" })).toBeInTheDocument();
   });
 
   it("are written, changed and deleted", async () => {
@@ -390,13 +408,13 @@ describe("one answer for several", () => {
   const choose = async (s: ReturnType<typeof server>) => {
     const { container } = renderWithApi(
       <StepUpProvider>
-        <Desk canAnswer />
+        <Desk openId="1" myId="u1" />
       </StepUpProvider>,
       s.transport,
     );
     await screen.findByRole("list", { name: "Tickets" });
     expect(screen.queryByRole("checkbox")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Answer several…" }));
+    fireEvent.click(screen.getByRole("button", { name: "Several at once" }));
     return {
       container,
       form: within(screen.getByRole("form", { name: "Answer several together" })),
@@ -408,21 +426,20 @@ describe("one answer for several", () => {
     const { container, form } = await choose(s);
     fireEvent.change(form.getByLabelText("The answer for each"), { target: { value: "Back" } });
     expect(form.getByRole("button", { name: "Send it to 0 tickets" })).toBeDisabled();
-    fireEvent.click(screen.getByLabelText("T-1"));
-    fireEvent.click(screen.getByLabelText("T-8"));
-    fireEvent.click(screen.getByLabelText("T-1"));
+    fireEvent.click(screen.getByLabelText("Choose T-1: It is gone"));
+    fireEvent.click(screen.getByLabelText("Choose T-8: Gone, too"));
+    fireEvent.click(screen.getByLabelText("Choose T-1: It is gone"));
     expect(form.getByRole("button", { name: "Send it to one ticket" })).toBeEnabled();
-    fireEvent.click(screen.getByLabelText("T-1"));
+    fireEvent.click(screen.getByLabelText("Choose T-1: It is gone"));
     expect(form.getByText("For Gone, too, It is gone")).toBeVisible();
     // The words stay as they are: they are put in for each.
-    fireEvent.change(await form.findByLabelText("Put in a saved answer"), {
-      target: { value: "a2" },
-    });
+    fireEvent.click(await form.findByRole("button", { name: "A saved answer" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Hallo, German/ }));
     fireEvent.click(form.getByLabelText("Close them, too"));
     await expectAccessible(container);
     fireEvent.click(form.getByRole("button", { name: "Send it to 2 tickets" }));
     expect(await screen.findByText("2 tickets have your answer.")).toBeVisible();
-    expect(s.calls.asked.filter((a) => a.startsWith("answers"))).toEqual(["answers for all"]);
+    expect(s.calls.asked).toContain("answers for all");
     expect(s.calls.together[0]).toMatchObject({
       text: "Back\n\nZu {project}",
       close: true,
@@ -440,8 +457,8 @@ describe("one answer for several", () => {
     s.now.leftOut = ["T-8"];
     const { form } = await choose(s);
     fireEvent.change(form.getByLabelText("The answer for each"), { target: { value: "Back" } });
-    fireEvent.click(screen.getByLabelText("T-1"));
-    fireEvent.click(screen.getByLabelText("T-8"));
+    fireEvent.click(screen.getByLabelText("Choose T-1: It is gone"));
+    fireEvent.click(screen.getByLabelText("Choose T-8: Gone, too"));
     fireEvent.click(form.getByRole("button", { name: "Send it to 2 tickets" }));
     expect(
       await screen.findByText(
@@ -451,9 +468,9 @@ describe("one answer for several", () => {
   });
 
   it("is not there for those who only read", async () => {
-    const s = server();
-    renderWithApi(<Desk canAnswer={false} />, s.transport);
+    const s = server(all, undefined, {}, ["support.read"]);
+    renderWithApi(<Desk myId="u1" />, s.transport);
     await screen.findByRole("list", { name: "Tickets" });
-    expect(screen.queryByRole("button", { name: "Answer several…" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Several at once" })).toBeNull();
   });
 });

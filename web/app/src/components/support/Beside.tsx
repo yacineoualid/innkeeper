@@ -1,26 +1,40 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
 import {
   type BesideBill,
   BesideService,
-  type BesideTrouble,
   CustomerService,
   type Look,
   type Ticket,
 } from "@innkeeper/api";
-import { Badge, Button, Card, Notice } from "@innkeeper/ui";
+import {
+  Badge,
+  Button,
+  Card,
+  Door,
+  Notice,
+  Thing,
+  Things,
+  textLink,
+  thingLink,
+} from "@innkeeper/ui";
 import { Link } from "@tanstack/react-router";
 import { Eye } from "lucide-react";
 import type { ReactNode } from "react";
+import { sinceWhen } from "../../lib/customers.ts";
 import { errorMessage } from "../../lib/errors.ts";
-import { formatDate, formatTime } from "../../lib/format.ts";
+import { dayIn, formatDate } from "../../lib/format.ts";
 import { enterLook, type LookWay } from "../../lib/look.ts";
 import { moneyText } from "../../lib/money.ts";
+import { projectPath } from "../../lib/projects.ts";
+import { Permission } from "../../lib/session.ts";
 import { useSide } from "../../lib/side.tsx";
+import { deskState, whoOf } from "../../lib/tickets.ts";
+import { CustomerNote } from "../customers/CustomerNote.tsx";
 import { useAction } from "../domains/useAction.ts";
-import { deskState, whoOf } from "./Desk.tsx";
 
 /** How many of the other tickets are shown. The rest is there to be joined. */
 const shownOthers = 5;
@@ -34,64 +48,71 @@ export function useBeside(ticketId: string) {
   );
 }
 
+/** Who asks, the note about them, and what they asked before. What is wrong with what they have is above the answer. */
 export function Beside({
   ticket: t,
-  canLook,
-  canBill,
   beforeLook,
   onEnter = enterLook,
 }: {
   ticket: Ticket;
-  /** Whether they may look at the panel as a customer. */
-  canLook: boolean;
-  /** Whether they may see bills, and what is paid for. */
-  canBill: boolean;
   /** What to do before one leaves the page. */
   beforeLook?: () => Promise<void>;
   onEnter?: (look: Look, customerId: string, way: LookWay) => void;
 }) {
-  const { staff } = useSide();
+  const { staff, can } = useSide();
   const { data, error } = useBeside(t.id);
   if (error) return <Notice tone="danger">{errorMessage(error)}</Notice>;
-  if (!data || (!t.customerId && !data.others.length && !data.projects.length)) return null;
+  if (!data) return null;
+  const customer = t.customerId;
   return (
-    <Card title={t.customerId ? t.customerName : whoOf(t)}>
-      <div className="flex flex-col gap-5 text-sm">
-        {(data.customerSince || (canLook && t.customerId)) && (
-          <div className="flex flex-col items-start gap-3">
+    <>
+      <section
+        aria-label="Who it is"
+        className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-5 text-sm"
+      >
+        <div className="flex items-center gap-3">
+          <Door name={t.customerName || whoOf(t)} />
+          <div className="min-w-0">
+            <p className="text-base font-semibold [overflow-wrap:anywhere]">
+              {customer ? (
+                <Link
+                  to="/console/customers/$customerId"
+                  params={{ customerId: customer }}
+                  className="underline-offset-4 hover:underline"
+                >
+                  {t.customerName}
+                </Link>
+              ) : (
+                whoOf(t)
+              )}
+            </p>
             {data.customerSince && (
-              <p className="text-fg-muted">A customer since {formatTime(data.customerSince)}</p>
-            )}
-            {canLook && t.customerId && (
-              <SeePanel ticket={t} before={beforeLook} onEnter={onEnter} />
+              <p className="text-fg-muted">Customer since {lower(sinceWhen(data.customerSince))}</p>
             )}
           </div>
+        </div>
+        {!t.projectId && t.about && (
+          <Part title="About" show>
+            <li className="[overflow-wrap:anywhere]">{t.about}</li>
+          </Part>
         )}
-        {data.projects.length > 0 && <Troubles ticketId={t.id} known={data.troubles} />}
-        <Part title="Bills that are late" show={data.lateBills.length > 0}>
-          {data.lateBills.map((b) => (
-            <li key={b.id}>
-              <Bill bill={b} customerId={t.customerId} />
-            </li>
-          ))}
-        </Part>
         <Part title="Projects" show={data.projects.length > 0} more={data.moreProjects}>
           {data.projects.map((p) => (
             <li key={p.id} className="flex flex-col gap-1">
               <span className="flex flex-wrap items-center gap-2">
                 <Link
-                  to="/panel/projects/$projectId/{-$section}/{-$item}/{-$part}"
+                  to={projectPath}
                   params={{ projectId: p.id, section: undefined }}
-                  className="break-all underline underline-offset-4"
+                  className={textLink}
                 >
                   {p.name}
                 </Link>
-                {p.plan && <span className="break-words text-fg-muted">{p.plan}</span>}
+                {p.plan && <span className="[overflow-wrap:anywhere] text-fg-muted">{p.plan}</span>}
                 {p.suspendedAt && <Badge tone="danger">Suspended</Badge>}
               </span>
               {p.suspendedAt && (
-                <span className="break-words text-fg-muted">
-                  {[`Since ${formatTime(p.suspendedAt)}`, p.suspendedFor]
+                <span className="[overflow-wrap:anywhere] text-fg-muted">
+                  {[`Since ${dayIn(timestampDate(p.suspendedAt))}`, p.suspendedFor]
                     .filter(Boolean)
                     .join(": ")}
                 </span>
@@ -101,12 +122,12 @@ export function Beside({
         </Part>
         <Part title="Domains" show={data.domains.length > 0} more={data.moreDomains}>
           {data.domains.map((d) => (
-            <li key={d.id} className="break-all">
-              {canBill ? (
+            <li key={d.id} className="[overflow-wrap:anywhere]">
+              {can(Permission.BillingRead) ? (
                 <Link
                   to="/panel/domains/$customerId/$domainId"
-                  params={{ customerId: t.customerId, domainId: d.id }}
-                  className="underline underline-offset-4"
+                  params={{ customerId: customer, domainId: d.id }}
+                  className={textLink}
                 >
                   {d.name}
                 </Link>
@@ -119,22 +140,76 @@ export function Beside({
             </li>
           ))}
         </Part>
-        <Part title="Other tickets" show={data.others.length > 0}>
-          {data.others.slice(0, shownOthers).map((o) => (
-            <li key={o.id} className="flex flex-wrap items-center gap-2">
-              <Link
-                to="/console/support/$ticketId"
-                params={{ ticketId: o.id }}
-                className="break-words underline underline-offset-4"
-              >
-                {o.subject}
-              </Link>
-              <Badge tone={deskState(o, staff).tone}>{deskState(o, staff).label}</Badge>
+        <Part title="Bills that are late" show={data.lateBills.length > 0}>
+          {data.lateBills.map((b) => (
+            <li key={b.id}>
+              <Bill bill={b} customerId={customer} />
             </li>
           ))}
         </Part>
-      </div>
-    </Card>
+        {customer && can(Permission.CustomersRead) && (
+          <div className="flex flex-col items-start gap-2">
+            <SeePanel ticket={t} before={beforeLook} onEnter={onEnter} />
+          </div>
+        )}
+      </section>
+      {customer && <CustomerNote customerId={customer} />}
+      {data.others.length > 0 && (
+        <Card title="Before this">
+          <ul aria-label="Before this" className="divide-y divide-line">
+            {data.others.slice(0, shownOthers).map((o) => (
+              <li key={o.id} className="flex flex-col gap-0.5 py-2.5 first:pt-0 last:pb-0">
+                <Link
+                  to="/console/support/$ticketId"
+                  params={{ ticketId: o.id }}
+                  className={`w-fit ${textLink} [overflow-wrap:anywhere]`}
+                >
+                  {o.subject}
+                </Link>
+                <span className="text-fg-muted">
+                  {deskState(o, staff).label}
+                  {o.since && `, ${dayIn(timestampDate(o.since))}`}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+    </>
+  );
+}
+
+const lower = (s: string) => s.replace(/^(Today|Yesterday)$/, (d) => d.toLowerCase());
+
+/** The same in a line, where there is no room beside the conversation: the rest is below it. */
+export function WhoInShort({ ticket: t }: { ticket: Ticket }) {
+  const { can } = useSide();
+  const { data } = useBeside(t.id);
+  const note = useQuery(
+    CustomerService.method.readCustomerNote,
+    { customerId: t.customerId },
+    { enabled: t.customerId !== "" && can(Permission.SupportRead), retry: false },
+  ).data?.note?.text;
+  if (!t.customerId || !data) return null;
+  const plans = [...new Set(data.projects.map((p) => p.plan).filter(Boolean))].join(" and ");
+  return (
+    <Things label="Who asks">
+      <Thing
+        icon={<Door name={t.customerName} quiet />}
+        title={
+          <Link
+            to="/console/customers/$customerId"
+            params={{ customerId: t.customerId }}
+            className={thingLink}
+          >
+            {t.customerName}
+          </Link>
+        }
+        opens
+      >
+        {[plans, data.lateBills.length > 0 && "A bill is late", note].filter(Boolean).join(". ")}
+      </Thing>
+    </Things>
   );
 }
 
@@ -151,54 +226,13 @@ function Part({
 }) {
   if (!show) return null;
   return (
-    <section className="flex flex-col gap-2">
-      <h3 className="font-medium">{title}</h3>
-      <ul aria-label={title} className="flex flex-col gap-2">
+    <section className="flex flex-col gap-1.5">
+      <h3 className="text-fg-muted">{title}</h3>
+      <ul aria-label={title} className="flex flex-col gap-1.5">
         {children}
       </ul>
       {more > 0 && <p className="text-fg-muted">And {more} more</p>}
     </section>
-  );
-}
-
-/** What is wrong in their projects, and what was in the last day. Their servers are asked for jobs. */
-function Troubles({ ticketId, known }: { ticketId: string; known: BesideTrouble[] }) {
-  const { data: jobs, error } = useQuery(
-    BesideService.method.readBesideJobs,
-    { ticketId },
-    { refetchInterval: 300_000 },
-  );
-  const all = [...known, ...(jobs?.troubles ?? [])];
-  return (
-    <div className="flex flex-col gap-2">
-      <Part title="What went wrong in the last day" show={all.length > 0}>
-        {all.map((x) => (
-          <li
-            key={`${x.projectId} ${x.text} ${x.beganAt?.seconds}`}
-            className="flex flex-col gap-0.5"
-          >
-            <span className={`break-words ${x.endedAt ? "" : "text-danger-fg"}`}>
-              {x.project ? `${x.project}: ${x.text}` : x.text}
-            </span>
-            <span className="text-fg-muted">
-              {x.endedAt
-                ? `It ended on ${formatTime(x.endedAt)}`
-                : `It goes on, since ${formatTime(x.beganAt)}`}
-            </span>
-          </li>
-        ))}
-      </Part>
-      {all.length === 0 && jobs && jobs.unknown.length === 0 && (
-        <p className="text-fg-muted">Nothing has failed in their projects in the last day.</p>
-      )}
-      {jobs && jobs.unknown.length > 0 && (
-        <p className="break-words text-warning-fg">
-          The server of {jobs.unknown.join(", ")} does not answer, so nobody knows whether scheduled
-          jobs failed there.
-        </p>
-      )}
-      {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
-    </div>
   );
 }
 
@@ -210,7 +244,7 @@ function Bill({ bill: b, customerId }: { bill: BesideBill; customerId: string })
       <Link
         to="/console/bills/$customerId/$invoiceId"
         params={{ customerId, invoiceId: b.id }}
-        className="underline underline-offset-4"
+        className={textLink}
       >
         {b.number}
       </Link>
@@ -234,7 +268,6 @@ function SeePanel({
   return (
     <>
       <Button
-        size="sm"
         busy={busy !== ""}
         onClick={() =>
           void run("look", async () => {
@@ -251,13 +284,10 @@ function SeePanel({
           })
         }
       >
-        {busy === "" && <Eye aria-hidden size={14} />}
-        See their panel
+        {busy === "" && <Eye aria-hidden size={16} />}
+        See what they see
       </Button>
-      <p className="text-fg-muted">
-        For an hour at most, and you can change nothing. They can read that you looked, for this
-        ticket.
-      </p>
+      <p className="text-fg-muted">They can read that you looked, for this ticket.</p>
       {error && <Notice tone="danger">{error}</Notice>}
     </>
   );

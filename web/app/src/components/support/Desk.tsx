@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import type { MessageInitShape } from "@bufbuild/protobuf";
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
 import {
-  CustomerService,
   DeskService,
-  HostingService,
+  type ListTicketsRequestSchema,
   type Ticket,
   TicketState,
   TicketTopic,
@@ -13,29 +13,34 @@ import {
 import {
   Badge,
   Button,
-  Card,
-  Checkbox,
+  buttonClasses,
+  cx,
   EmptyState,
   Field,
   Notice,
+  PageHead,
   SegmentedControl,
   SelectField,
-  TextArea,
+  textLink,
 } from "@innkeeper/ui";
 import { keepPreviousData, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate } from "@tanstack/react-router";
-import { LifeBuoy } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { Link, useLocation, useNavigate } from "@tanstack/react-router";
+import { LifeBuoy, Search } from "lucide-react";
+import { useEffect, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
-import { formatTime } from "../../lib/format.ts";
+import { Permission } from "../../lib/session.ts";
 import { Feature, useInstallation } from "../../lib/setup.ts";
 import { useSide } from "../../lib/side.tsx";
-import { deskStates, topicLabels, topics } from "../../lib/support.ts";
+import { topicLabels, topics } from "../../lib/support.ts";
+import { deskState, howManyWait, nextOf, waitsFor } from "../../lib/tickets.ts";
+import { useWide } from "../../lib/wide.ts";
 import { FirstLookLine } from "../ai/FirstLook.tsx";
-import { SetAside } from "./SetAside.tsx";
+import { DeskTicket } from "./DeskTicket.tsx";
 import { Together } from "./Together.tsx";
+import { WriteTo } from "./WriteTo.tsx";
 
-type Shown = "open" | "mine" | "answered" | "closed" | "all" | "aside" | "resellers";
+type Shown = "open" | "mine" | "answered" | "all" | "closed" | "resellers";
+type Asks = MessageInitShape<typeof ListTicketsRequestSchema>;
 
 const filters: Record<Shown, { state: TicketState; mine: boolean; ofResellers?: boolean }> = {
   open: { state: TicketState.OPEN, mine: false },
@@ -43,7 +48,6 @@ const filters: Record<Shown, { state: TicketState; mine: boolean; ofResellers?: 
   answered: { state: TicketState.ANSWERED, mine: false },
   closed: { state: TicketState.CLOSED, mine: false },
   all: { state: TicketState.UNSPECIFIED, mine: false },
-  aside: { state: TicketState.UNSPECIFIED, mine: false },
   resellers: { state: TicketState.UNSPECIFIED, mine: false, ofResellers: true },
 };
 
@@ -53,18 +57,181 @@ const nothing: Record<Shown, string> = {
   answered: "None waits for a customer",
   closed: "None is closed",
   all: "Nobody has asked anything yet",
-  aside: "",
   resellers: "Nobody has asked a reseller anything yet",
 };
 
-/** What customers have asked, for the staff (ADR-0054), or for the people of a reseller (ADR-0068). */
+/** Those that wait, as the list has them at first. */
+const thatWait = (resellerId: string): Asks => ({
+  ...filters.open,
+  topic: TicketTopic.UNSPECIFIED,
+  text: "",
+  page: 0,
+  resellerId,
+});
+
+/**
+ * What customers have asked, for the staff (ADR-0054), or for the people of a reseller (ADR-0068): the list, one
+ * conversation, and who asks, beside each other (ADR-0083). On a phone, each has a page.
+ */
 export function Desk({
-  canAnswer,
+  openId,
   writeTo,
+  myId,
 }: {
-  canAnswer: boolean;
-  /** Somebody comes to write to this customer, about this project. */
+  /** The one that is open, by the address. */
+  openId?: string;
+  /** Somebody comes to write to this customer, about this project. Without a customer, they choose one. */
   writeTo?: { customerId: string; projectId: string };
+  myId: string | undefined;
+}) {
+  const { resellerId, staff, can } = useSide();
+  const wide = useWide();
+  const navigate = useNavigate();
+  const queries = useQueryClient();
+  const client = createClient(DeskService, useTransport());
+  const sent = useLocation({ select: (l) => l.state.sent });
+  const canAnswer = can(Permission.SupportAnswer);
+  const [writes, setWrites] = useState(false);
+  // Those that get the same answer, as they were when they were chosen. Undefined: nobody chooses.
+  const [chosen, setChosen] = useState<Ticket[]>();
+  const counts = useQuery(
+    DeskService.method.countTickets,
+    { resellerId },
+    { refetchInterval: 60_000, retry: false },
+  ).data;
+  const waiting = useQuery(DeskService.method.listTickets, thatWait(resellerId), {
+    refetchInterval: 30_000,
+  });
+  const writing = canAnswer && (writes || !!writeTo);
+
+  // Where there is room, the first one that waits is open. It has its address then: the list goes on moving, and what
+  // somebody writes stays with its ticket.
+  const first = waiting.data?.tickets[0]?.id;
+  const opens = wide && !openId && !writing && !chosen ? first : undefined;
+  useEffect(() => {
+    if (!opens) return;
+    void navigate({
+      to: "/console/support/$ticketId",
+      params: { ticketId: opens },
+      replace: true,
+      state: true,
+    });
+  }, [opens, navigate]);
+
+  async function next(answered: Ticket) {
+    const { tickets } = await client.listTickets(thatWait(resellerId));
+    await queries.invalidateQueries();
+    const to = nextOf(tickets, answered.id, { myId, resellerId });
+    await navigate({
+      to: "/console/support/$ticketId",
+      params: { ticketId: to?.id ?? answered.id },
+      state: { sent: { id: answered.id, subject: answered.subject } },
+    });
+  }
+  const conversation = openId && (
+    <div className="flex min-w-0 flex-col gap-3">
+      {sent && (
+        <Notice tone="success">
+          {sent.id === openId ? (
+            `It is sent. ${counts?.open ? "The others that wait are looked after." : "Nobody else waits."}`
+          ) : (
+            <>
+              Your answer to “{sent.subject}” is sent.{" "}
+              <Link
+                to="/console/support/$ticketId"
+                params={{ ticketId: sent.id }}
+                className="font-medium underline underline-offset-4"
+              >
+                Back to it
+              </Link>
+            </>
+          )}
+        </Notice>
+      )}
+      <DeskTicket key={openId} id={openId} myId={myId} alone={!wide} onSent={next} />
+    </div>
+  );
+  // On a phone it has the page for itself.
+  if (conversation && !wide) return <div className="@container">{conversation}</div>;
+  return (
+    <div className="flex flex-col gap-5">
+      <PageHead
+        title="Tickets"
+        actions={
+          <>
+            {canAnswer && (
+              <Button aria-pressed={!!chosen} onClick={() => setChosen(chosen ? undefined : [])}>
+                Several at once
+              </Button>
+            )}
+            {(canAnswer || (staff && can(Permission.SettingsManage))) && (
+              <Link to="/console/support/settings" className={buttonClasses()}>
+                How it works here
+              </Link>
+            )}
+            {canAnswer && (
+              <Button variant="primary" onClick={() => setWrites(true)}>
+                Write to a customer
+              </Button>
+            )}
+          </>
+        }
+      >
+        {counts && howManyWait(counts.open, waiting.data?.tickets)}
+      </PageHead>
+      {writing && (
+        <WriteTo
+          key={writeTo?.customerId}
+          to={writeTo?.customerId ? writeTo : undefined}
+          onClose={() => {
+            setWrites(false);
+            if (writeTo) void navigate({ to: "/console/support", replace: true });
+          }}
+        />
+      )}
+      <div className="@container">
+        <div className="grid items-start gap-4.5 @2xl:grid-cols-[17rem_minmax(0,1fr)]">
+          <List
+            openId={openId}
+            open={counts?.open}
+            aside={counts?.aside}
+            chosen={chosen}
+            setChosen={setChosen}
+          />
+          {chosen ? (
+            <Together
+              tickets={chosen}
+              onDone={() => queries.invalidateQueries()}
+              onCancel={() => setChosen(undefined)}
+            />
+          ) : (
+            conversation ||
+            (wide && waiting.data && !first && (
+              <EmptyState icon={<LifeBuoy size={28} />} title="Nobody waits for you">
+                What customers ask in their panel or by email shows here.
+              </EmptyState>
+            ))
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Which tickets there are, by what one looks for. */
+function List({
+  openId,
+  open,
+  aside,
+  chosen,
+  setChosen,
+}: {
+  openId: string | undefined;
+  /** How many wait, and how many emails were set aside. */
+  open: number | undefined;
+  aside: number | undefined;
+  chosen: Ticket[] | undefined;
+  setChosen: (next: Ticket[] | undefined) => void;
 }) {
   const { resellerId, staff } = useSide();
   const resellers =
@@ -74,18 +241,10 @@ export function Desk({
   const [words, setWords] = useState("");
   const [text, setText] = useState("");
   const [page, setPage] = useState(0);
-  const [writes, setWrites] = useState(!!writeTo && canAnswer);
-  // Those that get the same answer, as they were when they were chosen. Undefined: nobody chooses.
-  const [chosen, setChosen] = useState<Ticket[]>();
-  const counts = useQuery(
-    DeskService.method.countTickets,
-    { resellerId },
-    { refetchInterval: 60_000, retry: false },
-  ).data;
-  const { data, error, isPending, refetch } = useQuery(
+  const { data, error, isPending } = useQuery(
     DeskService.method.listTickets,
     { ...filters[shown], topic, text, page, resellerId },
-    { refetchInterval: 30_000, placeholderData: keepPreviousData, enabled: shown !== "aside" },
+    { refetchInterval: 30_000, placeholderData: keepPreviousData },
   );
   const tickets = data?.tickets ?? [];
   const first = <T,>(set: (v: T) => void) => {
@@ -94,319 +253,209 @@ export function Desk({
       setPage(0);
     };
   };
+  const show = first(setShown);
+  const more: [Shown, string][] = [
+    ["all", "All"],
+    ["closed", "Closed"],
+    ...(resellers ? [["resellers", "With resellers"] as [Shown, string]] : []),
+  ];
   return (
-    <div className="flex flex-col gap-6">
-      {writes && <Write to={writeTo} onCancel={() => setWrites(false)} />}
-      <Card
-        title="Tickets"
-        description="Those whose site is down at this moment stand first, then whoever waits longest."
-        actions={
-          canAnswer && (
-            <div className="flex flex-wrap gap-3">
-              {!chosen && shown !== "aside" && shown !== "resellers" && (
-                <Button onClick={() => setChosen([])}>Answer several…</Button>
-              )}
-              {!writes && <Button onClick={() => setWrites(true)}>Write to a customer…</Button>}
-            </div>
-          )
-        }
+    <div className="flex min-w-0 flex-col gap-3">
+      <SegmentedControl
+        legend="Which tickets"
+        hideLegend
+        name="tickets"
+        value={shown}
+        onChange={show}
+        options={[
+          {
+            value: "open",
+            label: "Waiting",
+            aside: open !== undefined && <span className="tabular-nums">{open}</span>,
+          },
+          { value: "mine", label: "Yours" },
+          { value: "answered", label: "Answered" },
+        ]}
+      />
+      <form
+        aria-label="Find a ticket"
+        onSubmit={(e) => {
+          e.preventDefault();
+          first(setText)(words);
+          // Whoever looks for one means all of them.
+          if (words.trim() && shown !== "resellers") setShown("all");
+        }}
+        className="flex items-end gap-2"
       >
-        <div className="flex flex-col gap-4">
-          <SegmentedControl
-            legend="Which tickets"
-            hideLegend
-            name="tickets"
-            value={shown}
-            onChange={first(setShown)}
-            options={[
-              { value: "open", label: counts ? `Waiting (${counts.open})` : "Waiting" },
-              { value: "mine", label: "Yours" },
-              { value: "answered", label: "Answered" },
-              { value: "closed", label: "Closed" },
-              { value: "all", label: "All" },
-              ...(staff
-                ? [
-                    {
-                      value: "aside" as const,
-                      label: counts?.aside ? `Set aside (${counts.aside})` : "Set aside",
-                    },
-                  ]
-                : []),
-              ...(resellers ? [{ value: "resellers" as const, label: "With resellers" }] : []),
-            ]}
+        <div className="min-w-0 flex-1">
+          <Field
+            label="A number, or words"
+            type="search"
+            autoComplete="off"
+            maxLength={100}
+            value={words}
+            onChange={(e) => {
+              setWords(e.target.value);
+              if (e.target.value === "") first(setText)("");
+            }}
           />
-          {shown === "aside" ? (
-            <SetAside canAnswer={canAnswer} />
-          ) : (
-            <>
-              <form
-                aria-label="Find a ticket"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  first(setText)(words);
-                }}
-                className="grid items-end gap-3 sm:grid-cols-[1fr_1fr_auto]"
-              >
-                <Field
-                  label="A number, or words"
-                  type="search"
-                  autoComplete="off"
-                  maxLength={100}
-                  value={words}
-                  onChange={(e) => {
-                    setWords(e.target.value);
-                    if (e.target.value === "") first(setText)("");
-                  }}
-                />
-                <SelectField
-                  label="About"
-                  value={topic}
-                  onChange={(e) => first(setTopic)(Number(e.target.value) as TicketTopic)}
-                >
-                  <option value={TicketTopic.UNSPECIFIED}>Everything</option>
-                  {topics.map((t) => (
-                    <option key={t} value={t}>
-                      {topicLabels[t]}
-                    </option>
-                  ))}
-                </SelectField>
-                <Button type="submit">Find</Button>
-              </form>
-              {shown === "resellers" && (
-                <p className="text-sm text-fg-muted">
-                  What the customers of resellers ask, the resellers answer. You read it, and nobody
-                  waits for you here.
-                </p>
-              )}
-              {chosen && shown !== "resellers" && (
-                <Together tickets={chosen} onDone={refetch} onCancel={() => setChosen(undefined)} />
-              )}
-              {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
-              {isPending && <p className="text-fg-muted">Loading…</p>}
-              {data && tickets.length === 0 && (
-                <EmptyState
-                  icon={<LifeBuoy size={28} />}
-                  title={text || topic || page > 0 ? "Nothing fits" : nothing[shown]}
-                >
-                  What customers ask in their panel shows here.
-                </EmptyState>
-              )}
-              {tickets.length > 0 && (
-                <ul aria-label="Tickets" className="divide-y divide-line">
-                  {tickets.map((t) => (
-                    <Item
-                      key={t.id}
-                      ticket={t}
-                      chosen={
-                        t.resellerId === resellerId ? chosen?.some((c) => c.id === t.id) : undefined
-                      }
-                      onChoose={(yes) =>
-                        setChosen((all = []) => [
-                          ...all.filter((c) => c.id !== t.id),
-                          ...(yes ? [t] : []),
-                        ])
-                      }
-                    />
-                  ))}
-                </ul>
-              )}
-              {(page > 0 || data?.more) && (
-                <div className="flex flex-wrap gap-3">
-                  <Button disabled={page === 0} onClick={() => setPage(page - 1)}>
-                    Earlier in the list
-                  </Button>
-                  <Button disabled={!data?.more} onClick={() => setPage(page + 1)}>
-                    Further in the list
-                  </Button>
-                </div>
-              )}
-            </>
-          )}
         </div>
-      </Card>
+        <Button type="submit" aria-label="Find" className="min-h-11">
+          <Search aria-hidden size={18} />
+        </Button>
+      </form>
+      {shown === "resellers" && (
+        <p className="text-sm text-fg-muted">
+          What the customers of resellers ask, the resellers answer. You read it, and nobody waits
+          for you here.
+        </p>
+      )}
+      {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
+      {isPending && <p className="text-fg-muted">Loading…</p>}
+      {data && tickets.length === 0 && (
+        <p className="rounded-xl border border-line bg-surface px-4 py-3.5 text-sm text-fg-muted">
+          {text || topic || page > 0 ? "Nothing fits" : nothing[shown]}
+        </p>
+      )}
+      {tickets.length > 0 && (
+        <ul aria-label="Tickets" className="flex flex-col gap-2">
+          {tickets.map((t) => (
+            <Item
+              key={t.id}
+              ticket={t}
+              open={t.id === openId && !chosen}
+              chosen={t.resellerId === resellerId ? chosen?.some((c) => c.id === t.id) : undefined}
+              onChoose={(yes) =>
+                setChosen([...(chosen ?? []).filter((c) => c.id !== t.id), ...(yes ? [t] : [])])
+              }
+            />
+          ))}
+        </ul>
+      )}
+      {(page > 0 || data?.more) && (
+        <div className="flex flex-wrap gap-2">
+          <Button disabled={page === 0} onClick={() => setPage(page - 1)}>
+            Earlier in the list
+          </Button>
+          <Button disabled={!data?.more} onClick={() => setPage(page + 1)}>
+            Further in the list
+          </Button>
+        </div>
+      )}
+      <SelectField
+        label="About"
+        value={topic}
+        onChange={(e) => first(setTopic)(Number(e.target.value) as TicketTopic)}
+      >
+        <option value={TicketTopic.UNSPECIFIED}>Everything</option>
+        {topics.map((t) => (
+          <option key={t} value={t}>
+            {topicLabels[t]}
+          </option>
+        ))}
+      </SelectField>
+      <p className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
+        {more.map(([k, label]) => (
+          <button
+            key={k}
+            type="button"
+            aria-pressed={shown === k}
+            onClick={() => show(shown === k ? "open" : k)}
+            className={cx(textLink, shown === k && "text-fg no-underline")}
+          >
+            {label}
+          </button>
+        ))}
+        {staff && (
+          <Link to="/console/support/aside" className={textLink}>
+            {aside ? `Set aside (${aside})` : "Set aside"}
+          </Link>
+        )}
+      </p>
     </div>
   );
 }
 
+/** One of the list. What waits for whoever looks is lit, with for how long. */
 function Item({
   ticket: t,
+  open,
   chosen,
   onChoose,
 }: {
   ticket: Ticket;
+  open: boolean;
   /** Undefined while nobody chooses. */
   chosen: boolean | undefined;
   onChoose: (chosen: boolean) => void;
 }) {
   const { staff } = useSide();
   const state = deskState(t, staff);
+  const waits = state.tone === "lamp";
+  const about = [topicLabels[t.topic], t.about].filter(Boolean).join(", ");
   return (
-    <li className="flex flex-col gap-1 py-3 text-sm">
-      {chosen !== undefined && (
-        <Checkbox label={t.number} checked={chosen} onChange={(e) => onChoose(e.target.checked)} />
+    <li
+      className={cx(
+        "relative flex gap-3 rounded-xl border px-3.5 py-3 text-sm",
+        open
+          ? "border-primary-fg bg-primary-soft"
+          : "border-line bg-surface hover:border-line-strong",
       )}
-      <div className="flex flex-wrap items-center gap-2">
+    >
+      {chosen !== undefined && (
+        <input
+          type="checkbox"
+          aria-label={`Choose ${t.number}: ${t.subject}`}
+          checked={chosen}
+          onChange={(e) => onChoose(e.target.checked)}
+          className="relative z-10 mt-0.5 size-4.5 shrink-0 accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        />
+      )}
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <div className="flex items-start justify-between gap-2">
+          <span className="[overflow-wrap:anywhere] text-fg-muted">
+            {t.customerName || t.askedBy || t.sender || "Nobody knows who"}
+          </span>
+          <Badge tone={state.tone}>
+            {waits ? (
+              <>
+                <span className="sr-only">Waits for </span>
+                {waitsFor(t.since)}
+              </>
+            ) : (
+              state.label
+            )}
+          </Badge>
+        </div>
         <Link
           to="/console/support/$ticketId"
           params={{ ticketId: t.id }}
-          className="font-medium break-words underline-offset-4 hover:underline"
+          aria-current={open ? "true" : undefined}
+          className="font-semibold [overflow-wrap:anywhere] after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-focus"
         >
           {t.subject}
         </Link>
-        {t.down && <Badge tone="danger">A site is down now</Badge>}
-        {t.onTop && <Badge tone="info">On top</Badge>}
-        {t.unsure && <Badge tone="warning">Not sure who wrote</Badge>}
-        <Badge tone={state.tone}>{state.label}</Badge>
+        {t.firstLook ? (
+          <FirstLookLine ticket={t} />
+        ) : (
+          about && <p className="[overflow-wrap:anywhere] text-fg-muted">{about}</p>
+        )}
+        {(t.down || t.onTop || t.unsure || t.takenBy || (staff && t.resellerName)) && (
+          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-fg-muted">
+            {t.down && <Badge tone="danger">A site is down now</Badge>}
+            {t.onTop && <Badge tone="info">On top</Badge>}
+            {t.unsure && <Badge tone="warning">Not sure who wrote</Badge>}
+            <span className="[overflow-wrap:anywhere]">
+              {[
+                t.takenBy && `${t.takenBy} looks after it`,
+                staff && t.resellerName && `With ${t.resellerName}`,
+              ]
+                .filter(Boolean)
+                .join(", ")}
+            </span>
+          </div>
+        )}
       </div>
-      <FirstLookLine ticket={t} />
-      <p className="break-words text-fg-muted">
-        {[
-          whoOf(t),
-          topicLabels[t.topic],
-          t.about,
-          t.state === TicketState.OPEN ? `waits since ${formatTime(t.since)}` : formatTime(t.since),
-          staff && t.resellerName && `with ${t.resellerName}`,
-          t.takenBy && `${t.takenBy} looks after it`,
-        ]
-          .filter(Boolean)
-          .join(", ")}
-      </p>
     </li>
-  );
-}
-
-/** For whom a ticket waits: what a reseller answers does not wait for the staff. */
-export function deskState(t: Ticket, staff: boolean) {
-  const state = deskStates[t.state];
-  if (!staff || t.resellerId === "" || t.state !== TicketState.OPEN) return state;
-  return { label: "Waits for the reseller", tone: "neutral" as const };
-}
-
-/** Whose a ticket is, in short. */
-export function whoOf(t: Ticket): string {
-  if (t.askedBy && t.customerName && t.askedBy !== t.customerName) {
-    return `${t.askedBy} of ${t.customerName}`;
-  }
-  return t.askedBy || t.customerName || t.sender || "Nobody knows who";
-}
-
-/** Begins a ticket for a customer, such as after a call. */
-function Write({
-  to,
-  onCancel,
-}: {
-  to?: { customerId: string; projectId: string };
-  onCancel: () => void;
-}) {
-  const client = createClient(DeskService, useTransport());
-  const queries = useQueryClient();
-  const navigate = useNavigate();
-  const { resellerId } = useSide();
-  // To those of a reseller, the reseller writes.
-  const customers = (
-    useQuery(CustomerService.method.listCustomers, { resellerId }).data?.customers ?? []
-  ).filter((c) => c.resellerId === "" || c.resellerId === resellerId);
-  const accounts =
-    useQuery(HostingService.method.listAccounts, { resellerId }).data?.accounts ?? [];
-  const [customerId, setCustomerId] = useState(to?.customerId ?? "");
-  const [projectId, setProjectId] = useState(to?.projectId ?? "");
-  const [topic, setTopic] = useState(to ? TicketTopic.OTHER : TicketTopic.TROUBLE);
-  const [subject, setSubject] = useState("");
-  const [text, setText] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
-  const projects = accounts.filter((a) => customerId && a.customerId === customerId);
-
-  async function write(event: FormEvent) {
-    event.preventDefault();
-    if (busy) return;
-    if (!customerId) return setError("Choose a customer.");
-    setBusy(true);
-    setError(undefined);
-    try {
-      const { id } = await client.writeTicket({ customerId, projectId, topic, subject, text });
-      await queries.invalidateQueries({ refetchType: "none" });
-      await navigate({ to: "/console/support/$ticketId", params: { ticketId: id } });
-    } catch (e) {
-      setError(errorMessage(e));
-      setBusy(false);
-    }
-  }
-  return (
-    <Card
-      title="Write to a customer"
-      description="Their owners get it by email, and find it in their panel."
-    >
-      <form aria-label="Write to a customer" onSubmit={write} className="flex flex-col gap-4">
-        <div className="grid items-start gap-4 sm:grid-cols-3">
-          <SelectField
-            label="Customer"
-            value={customerId}
-            onChange={(e) => {
-              setCustomerId(e.target.value);
-              setProjectId("");
-            }}
-          >
-            <option value="" disabled>
-              Choose…
-            </option>
-            {customers.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </SelectField>
-          <SelectField
-            label="Project"
-            disabled={projects.length === 0}
-            value={projectId}
-            onChange={(e) => setProjectId(e.target.value)}
-          >
-            <option value="">None of them</option>
-            {projects.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </SelectField>
-          <SelectField
-            label="About"
-            value={topic}
-            onChange={(e) => setTopic(Number(e.target.value) as TicketTopic)}
-          >
-            {topics.map((t) => (
-              <option key={t} value={t}>
-                {topicLabels[t]}
-              </option>
-            ))}
-          </SelectField>
-        </div>
-        <Field
-          label="Subject"
-          required
-          maxLength={150}
-          autoComplete="off"
-          value={subject}
-          onChange={(e) => setSubject(e.target.value)}
-        />
-        <TextArea
-          label="Text"
-          required
-          rows={6}
-          maxLength={20_000}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-        />
-        {error && <Notice tone="danger">{error}</Notice>}
-        <div className="flex flex-wrap gap-3">
-          <Button type="submit" variant="primary" busy={busy}>
-            Send it
-          </Button>
-          <Button disabled={busy} onClick={onCancel}>
-            Cancel
-          </Button>
-        </div>
-      </form>
-    </Card>
   );
 }

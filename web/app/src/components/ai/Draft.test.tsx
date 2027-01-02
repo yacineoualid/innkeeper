@@ -18,16 +18,18 @@ import { describe, expect, it } from "vitest";
 import { StepUpProvider } from "../StepUp.tsx";
 import { expectAccessible, renderWithApi } from "../test-utils.tsx";
 import { AiUsesCard, numbers } from "./AiUsesCard.tsx";
-import { Draft } from "./Draft.tsx";
+import { useDraft } from "./Draft.tsx";
 
 type Part = MessageInitShape<typeof DraftAnswerResponseSchema>["part"];
 
 function Field({ first }: { first: string }) {
   const [text, setText] = useState(first);
+  const draft = useDraft({ ticketId: "t1", text, onText: setText, enabled: true });
   return (
     <>
       <textarea aria-label="Answer" value={text} onChange={(e) => setText(e.target.value)} />
-      <Draft ticketId="t1" text={text} onText={setText} />
+      {draft.button}
+      {draft.below}
     </>
   );
 }
@@ -77,7 +79,7 @@ describe("a drafted answer", () => {
         addressesToCheck: ["https://evil.example/x"],
       });
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Draft an answer" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Draft it for me" }));
     await waitFor(() => expect(field()).toHaveValue("Hello Anna"));
     expect(asked[0]).toMatchObject({ ticketId: "t1", wish: "" });
     expect(screen.getByText("For you alone: The plugin is old.")).toBeInTheDocument();
@@ -121,7 +123,7 @@ describe("a drafted answer", () => {
       </StepUpProvider>,
       transport,
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Draft an answer" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Draft it for me" }));
     const button = await screen.findByRole("button", { name: "Do it: Start the worker mail anew" });
     expect(field()).toHaveValue("Hello");
     expect(done).toEqual([]);
@@ -179,10 +181,10 @@ describe("a drafted answer", () => {
       await new Promise<void>((resolve) => signal.addEventListener("abort", () => resolve()));
       stopped = true;
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Draft an answer" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Draft it for me" }));
     await screen.findByText(/The log of shop/);
     fireEvent.click(screen.getByRole("button", { name: "Stop" }));
-    expect(await screen.findByRole("button", { name: "Draft an answer" })).toBeEnabled();
+    expect(await screen.findByRole("button", { name: "Draft it for me" })).toBeEnabled();
     await waitFor(() => expect(stopped).toBe(true));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
@@ -193,7 +195,7 @@ describe("a drafted answer", () => {
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
     off.unmount();
     renderDraft("", async function* () {}, { on: true, problem: "nobody has chosen a model yet" });
-    expect(await screen.findByRole("button", { name: "Draft an answer" })).toBeDisabled();
+    expect(await screen.findByRole("button", { name: "Draft it for me" })).toBeDisabled();
     expect(screen.getByText(/nobody has chosen a model yet/)).toBeInTheDocument();
   });
 });

@@ -58,15 +58,14 @@ export function Together({
           );
         });
       }}
-      className="flex flex-col gap-4 rounded-lg border border-line bg-canvas p-4"
+      className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-5"
     >
+      <h2 className="text-lg font-semibold">The same answer for several</h2>
       <p className="text-sm break-words">
         {n === 0
-          ? "Choose the tickets below that get the same answer, such as after a fault. Each customer gets it as their own, and hears nothing of the others."
+          ? "Choose the tickets in the list that get the same answer, such as after a fault. Each customer gets it as their own, and hears nothing of the others."
           : `For ${tickets.map((t) => t.subject).join(", ")}`}
       </p>
-      <PutIn ticketId="" text={text} onText={setText} />
-      {staff && <PutPage text={text} onText={setText} />}
       <TextArea
         label="The answer for each"
         hint={wordsHint}
@@ -76,6 +75,10 @@ export function Together({
         value={text}
         onChange={(e) => setText(e.target.value)}
       />
+      <div className="-mx-3 -my-2 flex flex-wrap">
+        <PutIn ticketId="" text={text} onText={setText} />
+        {staff && <PutPage text={text} onText={setText} />}
+      </div>
       <Checkbox
         label="Close them, too"
         checked={close}
