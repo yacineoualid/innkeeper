@@ -33,6 +33,9 @@ old_plugin=1.6.3
 old_address=https://old.innkeeper.test
 failures=0
 
+# A command that fails ends the script: it says which one.
+trap 'printf "FAIL  line %s ended the check: %s\n" "$LINENO" "$BASH_COMMAND"' ERR
+
 ok() { printf 'ok    %s\n' "$*"; }
 fail() {
 	printf 'FAIL  %s\n' "$*"
