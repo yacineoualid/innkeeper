@@ -35,6 +35,8 @@ type Rules struct {
 	CreditBeside bool
 	// Resellers is how many services for resellers there are at most; 0 for as many as chance makes.
 	Resellers int
+	// Settled says that the host has put its books in order: nothing in them is billed in a way that we have not, or waits for somebody to say what becomes of it.
+	Settled bool
 }
 
 // Currency is one that the host sells in.
@@ -405,6 +407,14 @@ func (h *Host) has(c *Client, begin time.Time) {
 		}
 		if i.Action == 4 {
 			i.Every, i.Unit, i.Times = 1+r.Intn(3), pick(r, "Weeks", "Months", "Months", "Years"), pick(r, 0, 0, 6)
+		}
+		if h.Rules.Settled {
+			switch {
+			case i.Action == 2:
+				i.Action = 1 // there may be no next bill
+			case i.Unit == "Weeks", i.Unit == "Months" && i.Every == 2:
+				i.Every, i.Unit = 3, "Months"
+			}
 		}
 		h.Items = append(h.Items, i)
 	}
