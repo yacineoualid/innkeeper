@@ -6472,7 +6472,7 @@ test("looks twice at a stranger, hears what is wrong with their site, and lets t
   // They want to go. What they have has to end first, and the page says so.
   await buys.goto("/panel/account");
   await expect(buys.getByRole("list", { name: "What to do first" })).toContainText(
-    "still has products: Small hosting",
+    "still has Small hosting. End that under What you have",
   );
   const [data] = await Promise.all([
     buys.waitForEvent("download"),
