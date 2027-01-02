@@ -51,6 +51,8 @@ export function sectionParams(projectId: string, section: ProjectSection) {
 export const siteParts = [
   { id: "address", label: "Address" },
   { id: "runs", label: "What it runs" },
+  // Of a WordPress (ADR-0088).
+  { id: "updates", label: "Updates of WordPress" },
   { id: "visitors", label: "Who may come in" },
   { id: "redirects", label: "Where old addresses lead" },
   { id: "filter", label: "Filter for attacks" },
@@ -70,8 +72,11 @@ export type SitePart = (typeof siteParts)[number]["id"];
 const ofCopies: readonly string[] = ["changes", "kept-mail"];
 
 /** The parts that a site has: a copy of another one has some of its own, and keeps no pages for visitors. */
-export const partsOf = (site: Pick<Site, "copy">) =>
-  siteParts.filter((p) => (site.copy ? p.id !== "speed" : !ofCopies.includes(p.id)));
+export const partsOf = (site: Pick<Site, "copy" | "wordpress">) =>
+  siteParts.filter((p) => {
+    if (p.id === "updates") return site.wordpress && !site.copy;
+    return site.copy ? p.id !== "speed" : !ofCopies.includes(p.id);
+  });
 
 /** The router's parameters for a site's page, or for one of its parts. */
 export function siteParams(site: { projectId: string; name: string }, part?: SitePart) {

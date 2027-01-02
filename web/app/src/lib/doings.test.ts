@@ -135,6 +135,7 @@ describe("what people can do", () => {
       ["ssh key", "Let a program in by SSH or SFTP"],
       ["error log", "Logs of shop"],
       ["staging", "Make a copy of shop"],
+      ["auto update", "Updates of WordPress of shop"],
       ["push live", "Bring the changes in shop-copy to shop"],
     ] as const) {
       expect(find(typed), typed).toContain(label);
@@ -148,7 +149,12 @@ describe("what people can do", () => {
     ];
     const only = (a: typeof site, b: typeof site) =>
       labels(a).filter((l) => !labels(b).includes(l));
-    expect(only(site, copy)).toEqual(["Make a copy of it", "Make new fast pages", "Fast pages"]);
+    expect(only(site, copy)).toEqual([
+      "Make a copy of it",
+      "Make new fast pages",
+      "Updates of WordPress",
+      "Fast pages",
+    ]);
     expect(only(copy, site)).toEqual([
       "Bring the changes to shop",
       "What was changed in the copy",

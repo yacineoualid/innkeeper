@@ -160,7 +160,8 @@ export const quietPages = (projectId: string): Entry[] => [
 
 const partWords: Partial<Record<SitePart, string>> = {
   address: "domain https certificate ssl tls www",
-  runs: "php version memory upload limit wordpress update",
+  runs: "php version memory upload limit",
+  updates: "automatic auto update night plugins themes smart safe",
   visitors: "password protect lock private coming soon",
   redirects: "301 redirect forward",
   filter: "waf firewall attacks rules",
@@ -178,7 +179,10 @@ export const siteAt = (site: Pick<Site, "projectId" | "name">, part?: string) =>
   `/panel/projects/${site.projectId}/sites/${site.name}${part ? `/${part}` : ""}`;
 
 /** The pages about one site: by its name, or as "its" where one is with that site already. */
-export const sitePages = (site: Pick<Site, "projectId" | "name" | "copy">, own = false): Entry[] =>
+export const sitePages = (
+  site: Pick<Site, "projectId" | "name" | "copy" | "wordpress">,
+  own = false,
+): Entry[] =>
   partsOf(site).map((p) => ({
     ...page(
       own ? p.label : `${p.label} of ${site.name}`,

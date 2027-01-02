@@ -2914,11 +2914,14 @@ test("moves WordPress, updates it, and puts it back", async () => {
   check("wordpress-moved");
 
   // From the version of before to the newest, and back.
-  const update = card.getByRole("button", { name: new RegExp(`^Update( .*)? of ${press.name}$`) });
+  const update = async () => {
+    await card.getByRole("button", { name: `Update without trying: ${press.name}` }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Update now" }).click();
+  };
   const updates = card.getByRole("list", { name: `Updates of ${press.name}` });
   await expect(card.getByText(/^It is WordPress 7\.1\. /)).toBeVisible({ timeout: 60_000 });
   await expect(updates).toContainText("Classic Editor (plugin)");
-  await update.click();
+  await update();
   await expect(card.getByText("The update is done, and the site works.")).toBeVisible({
     timeout: 5 * 60_000,
   });
@@ -2933,11 +2936,47 @@ test("moves WordPress, updates it, and puts it back", async () => {
   // An update that breaks the site goes back by itself.
   check("wordpress-trap");
   await expect(updates.getByText("WordPress", { exact: true })).toBeVisible({ timeout: 60_000 });
-  await update.click();
+  await update();
   await expect(card.getByText("The update broke the site, so it is back as it was")).toBeVisible({
     timeout: 5 * 60_000,
   });
   await expect(card.getByText("The site answered 500 Internal Server Error.")).toBeVisible();
+  check("wordpress-old");
+});
+
+test("tries updates on a copy first, and leaves out what makes a page worse", async () => {
+  test.skip(phpSite.state !== "Ready" || !canCheckSystem, "the test cannot make WordPress old");
+  test.setTimeout(20 * 60_000);
+  const check = (action: string) => systemCheck(action, account, uid, press.name, press.domain);
+  check("wordpress-picky");
+  await goToProject(page, account);
+  await openSite(page, press.name, "Updates of WordPress");
+  await page.getByLabel("More pages").fill("/?pagename=ik-picky");
+  await page.getByRole("button", { name: "Save the pages" }).click();
+  await expect(page.getByRole("button", { name: "Save the pages" })).toBeDisabled();
+  await openSite(page, press.name);
+  const card = wordPress();
+  await card
+    .getByRole("button", { name: new RegExp(`^Update( all)? of ${press.name}$`) })
+    .click({ timeout: 90_000 });
+  await expect(card.getByRole("heading", { name: "The updates are being tried" })).toBeVisible();
+  // Nobody meets the copy.
+  await openSection("Sites");
+  await expect(page.getByRole("list", { name: "Sites", exact: true })).not.toContainText(
+    `${press.name}-try`,
+  );
+  await openSite(page, press.name);
+  await expect(card.getByText("One update stayed out")).toBeVisible({ timeout: 15 * 60_000 });
+  const held = card.getByRole("list", { name: "Updates that stayed out" });
+  await expect(held).toContainText("Classic Editor");
+  await expect(held).toContainText("answers with the error 500.");
+  await expectAccessible(page, "what came of trying updates");
+  check("wordpress-tried");
+  await card.getByRole("button", { name: /^Undo the last change/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Put it back" }).click();
+  await expect(card.getByText("The site is back as it was when the copy was made.")).toBeVisible({
+    timeout: 3 * 60_000,
+  });
   check("wordpress-old");
 });
 

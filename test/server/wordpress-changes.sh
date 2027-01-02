@@ -14,6 +14,10 @@
 #   wordpress-old        it is as wordpress-age or wordpress-trap left it, and
 #                        the site works. It takes the trap away
 #   wordpress-moved      it lives at the site's address, with its links
+#   wordpress-picky      gives it a page that fails with any other version of its
+#                        plugin. Its home page works all the same
+#   wordpress-tried      it is a newer one, its plugin is not, that page works, and
+#                        nothing of the copy is left
 #   wordpress-ticket TICKET NAME2 UID2
 #                        a ticket that was used signs nobody in, nor does one
 #                        that is late, made up, or another project's (NAME2)
@@ -39,7 +43,7 @@ expect() {
 	if [[ $2 == "$3" ]]; then ok "$1: $2"; else fail "$1: got '$2', want '$3'"; fi
 }
 usage() {
-	sed -n '10,21p' "$0" >&2
+	sed -n '10,25p' "$0" >&2
 	exit 2
 }
 
@@ -125,6 +129,28 @@ wordpress-trap)
 	wp eval '@mkdir(WPMU_PLUGIN_DIR, 0750, true); file_put_contents(WPMU_PLUGIN_DIR . "/ik-trap.php",
 		"<?php if (!defined(\"WP_CLI\") && \$GLOBALS[\"wp_version\"] !== \"'"$old_core"'\") { throw new Error(\"ik-trap\"); }");'
 	expect "https://$domain/, with the trap" "$(status)" 200
+	;;
+wordpress-picky)
+	# shellcheck disable=SC2016 # PHP's variables
+	wp eval '@mkdir(WPMU_PLUGIN_DIR, 0750, true); file_put_contents(WPMU_PLUGIN_DIR . "/ik-picky.php",
+		"<?php add_action(\"template_redirect\", function () {
+			require_once ABSPATH . \"wp-admin/includes/plugin.php\";
+			if (is_page(\"ik-picky\") && get_plugin_data(WP_PLUGIN_DIR . \"/classic-editor/classic-editor.php\")[\"Version\"] !== \"'"$old_plugin"'\") { throw new Error(\"ik-picky\"); }
+		});");
+		wp_insert_post(array("post_type" => "page", "post_status" => "publish", "post_name" => "ik-picky", "post_title" => "Picky", "post_content" => "<p>It works.</p>"));'
+	expect "https://$domain/ik-picky/" "$(ask -o /dev/null -L -w '%{http_code}' "https://$domain/?pagename=ik-picky")" 200
+	;;
+wordpress-tried)
+	check_works
+	version=$(wp core version)
+	if [[ $version != "$old_core" ]]; then ok "WordPress $version"; else fail "WordPress is still $version"; fi
+	expect "its plugin, which the page does not get on with" "$(wp plugin get classic-editor --field=version)" "$old_plugin"
+	expect "https://$domain/ik-picky/" "$(ask -o /dev/null -L -w '%{http_code}' "https://$domain/?pagename=ik-picky")" 200
+	for _ in {1..60}; do [[ -e /home/$name/sites/$site-try ]] || break; sleep 1; done
+	expect "what is left of the copy" "$(find "/home/$name/sites" "/home/$name/.innkeeper/wordpress" -maxdepth 1 -name "$site-try*" | paste -sd' ')" ""
+	expect "its database" "$(mariadb -N -e "SELECT COUNT(*) FROM information_schema.schemata WHERE schema_name LIKE '${name}\\_${site}\\_try%'")" 0
+	# shellcheck disable=SC2016 # PHP's variables
+	wp eval '@unlink(WPMU_PLUGIN_DIR . "/ik-picky.php"); wp_delete_post(get_page_by_path("ik-picky")->ID, true);'
 	;;
 wordpress-old)
 	check_works

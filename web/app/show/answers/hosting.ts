@@ -48,11 +48,18 @@ import {
   SiteService,
   SiteState,
   UnpackingState,
+  type WordPressCare,
   WordPressChangeKind,
   WordPressChangeState,
+  WordPressFaultKind,
   WordPressJobKind,
   WordPressJobState,
   WordPressService,
+  WordPressTriedKind,
+  WordPressTriedState,
+  WordPressTryOutcome,
+  type WordPressTrySchema,
+  WordPressTryState,
 } from "@innkeeper/api";
 import {
   ago,
@@ -241,6 +248,67 @@ function add(projectId: string, name: string, domain: string, app?: string) {
   being.set(next.id, { app, looked: 0 });
   sites.set(projectId, [...(sites.get(projectId) ?? []), next]);
   return step(next.id);
+}
+
+/** The updates that are being tried, by site, with how often somebody has looked, and how each site's are cared for. */
+const tries = new Map<string, { looked: number; at: ReturnType<typeof ago> }>();
+const care = new Map<string, WordPressCare>();
+
+/** A try of three updates: two are good, and the new WooCommerce breaks the checkout. */
+function tryOf(siteId: string): MessageInitShape<typeof WordPressTrySchema> | undefined {
+  const t = tries.get(siteId);
+  if (!t) return undefined;
+  t.looked++;
+  const going = (state: WordPressTryState, message: string) => ({
+    state,
+    message,
+    startedAt: t.at,
+    askedBy: "Anna Berg",
+  });
+  if (t.looked < 3) return going(WordPressTryState.COPYING, "Copying the files, 364 MiB.");
+  if (t.looked < 5) return going(WordPressTryState.TRYING, "Trying all of the updates together.");
+  if (t.looked < 6) return going(WordPressTryState.TRYING, "Trying WooCommerce 11.2.");
+  if (t.looked < 7) return going(WordPressTryState.UPDATING, "");
+  const good = WordPressTriedState.GOOD;
+  return {
+    state: WordPressTryState.ENDED,
+    outcome: WordPressTryOutcome.UPDATED,
+    startedAt: t.at,
+    endedAt: ago(0),
+    askedBy: "Anna Berg",
+    updates: [
+      { kind: WordPressTriedKind.CORE, title: "WordPress", from: "7.0", to: "7.0.1", state: good },
+      {
+        kind: WordPressTriedKind.PLUGIN,
+        name: "woocommerce",
+        title: "WooCommerce",
+        from: "11.1",
+        to: "11.2",
+        state: WordPressTriedState.WORSE,
+        worse: [
+          {
+            path: "/checkout/",
+            title: "Checkout",
+            faults: [{ kind: WordPressFaultKind.FAILS, was: 200, is: 500 }],
+          },
+        ],
+      },
+      {
+        kind: WordPressTriedKind.PLUGIN,
+        name: "contact-form-7",
+        title: "Contact Form 7",
+        from: "6.4",
+        to: "6.5",
+        state: good,
+      },
+    ],
+    pages: [
+      { path: "/", title: "Home", msBefore: 210, msAfter: 190 },
+      { path: "/shop/", title: "Shop", msBefore: 260, msAfter: 250 },
+      { path: "/checkout/", title: "Checkout", msBefore: 310, msAfter: 300 },
+      { path: "/contact/", title: "Contact", msBefore: 180, msAfter: 170 },
+    ],
+  };
 }
 
 /** What the server says while it makes a copy of a site. */
@@ -734,8 +802,26 @@ export function hosting(): Made[] {
       }),
     }),
     made(WordPressService, {
+      readWordPressTry: (r) => ({
+        last: tryOf(r.siteId),
+        care: care.get(r.siteId) ?? { atNight: false, pages: [] },
+      }),
+      tryWordPressUpdates: (r) => {
+        tries.set(r.siteId, { looked: 0, at: ago(0) });
+        return {};
+      },
+      stopWordPressTry: (r) => {
+        tries.delete(r.siteId);
+        return {};
+      },
+      setWordPressCare: (r) => {
+        if (r.care) care.set(r.siteId, r.care);
+        return {};
+      },
       readWordPress: (r) => {
         const old = !r.siteId.endsWith("journal");
+        // What was tried on a copy and was good is there.
+        const made = old && tries.has(r.siteId);
         const copy = allSites().find((s) => s.id === r.siteId)?.copy;
         return {
           wordpress: {
@@ -744,8 +830,8 @@ export function hosting(): Made[] {
               paymentsHeld: ["Blumenpay"],
               mails: 2,
             },
-            version: old ? "7.0" : "7.0.1",
-            newVersion: old ? "7.0.1" : "",
+            version: old && !made ? "7.0" : "7.0.1",
+            newVersion: old && !made ? "7.0.1" : "",
             home: `/home/annas-tulips/sites/${old ? "shop" : "journal"}/public`,
             plugins: [
               ...(old
@@ -762,8 +848,8 @@ export function hosting(): Made[] {
               {
                 name: "contact-form-7",
                 title: "Contact Form 7",
-                version: old ? "6.4" : "6.5",
-                newVersion: old ? "6.5" : "",
+                version: old && !made ? "6.4" : "6.5",
+                newVersion: old && !made ? "6.5" : "",
                 active: true,
               },
             ],

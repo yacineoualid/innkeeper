@@ -5,12 +5,15 @@ import { createConnectQueryKey, useQuery, useTransport } from "@connectrpc/conne
 import { type Site, type WordPress, type WordPressJob, WordPressService } from "@innkeeper/api";
 import { Button, Checkbox, Dialog, DialogClose, Notice, SelectField, Spinner } from "@innkeeper/ui";
 import { useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { ArrowUp, ExternalLink } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
+import { projectPath, siteParams } from "../../lib/projects.ts";
 import { serverHasSite } from "../../lib/sites.ts";
 import { openInNewTab } from "../../lib/tabs.ts";
+import { heldIn, madeByTry, madeIn, triedIsNews, tryRuns, updateIdOf } from "../../lib/tried.ts";
 import {
   canUndo,
   describeJob,
@@ -22,6 +25,7 @@ import {
   updateRequest,
   wordPressUpdates,
 } from "../../lib/wordpress.ts";
+import { TriedLast, TryGoesOn } from "./copies/Tried.tsx";
 import { LastOutput } from "./LastOutput.tsx";
 
 /**
@@ -58,18 +62,36 @@ export function WordPressCard({ site, canManage }: { site: Site; canManage: bool
       refetchInterval: (query) => (query.state.data?.preparing ? 3_000 : false),
     },
   );
+  // Updates that are tried on a copy first (ADR-0088). In a copy itself, one tries things by hand.
+  const tried = useQuery(
+    WordPressService.method.readWordPressTry,
+    { siteId: site.id },
+    {
+      enabled: known && !site.copy,
+      retry: false,
+      refetchInterval: (query) => (tryRuns(query.state.data?.last) ? 3_000 : false),
+    },
+  );
+  const trying = tryRuns(tried.data?.last);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   // The job that this browser saw going on, whose end is news.
   const [followed, setFollowed] = useState(false);
 
   const { refetch } = read;
+  const { refetch: refetchJob } = last;
   const was = useRef(running);
+  const wasTrying = useRef(trying);
   useEffect(() => {
     if (running) setFollowed(true);
     if (was.current && !running) void refetch();
     was.current = running;
   }, [running, refetch]);
+  useEffect(() => {
+    // What was good is on the site now.
+    if (wasTrying.current && !trying) void refetchJob().then(() => refetch());
+    wasTrying.current = trying;
+  }, [trying, refetch, refetchJob]);
 
   /** Runs a request; false if it failed, with the error shown. */
   async function run(action: () => Promise<unknown>): Promise<boolean> {
@@ -90,12 +112,17 @@ export function WordPressCard({ site, canManage }: { site: Site; canManage: bool
     if (await run(action)) await last.refetch();
   }
 
-  const problem = last.error ?? (running ? null : read.error);
+  async function tryFirst(req: ReturnType<typeof updateRequest>) {
+    if (await run(() => client.tryWordPressUpdates({ siteId: site.id, ...req })))
+      await tried.refetch();
+  }
+
+  const problem = last.error ?? (running || trying ? null : read.error);
   const wp = read.data?.wordpress;
   const job = last.data?.job;
   // Nothing to say of a site that has no WordPress and never had one here.
   if (!known || (read.isSuccess && !wp && !read.data.preparing && !running)) return null;
-  if (!wp && !running && !problem) {
+  if (!wp && !running && !trying && !problem) {
     return (
       <p className="flex items-center gap-2 text-sm text-fg-muted">
         <Spinner size={14} />
@@ -120,6 +147,7 @@ export function WordPressCard({ site, canManage }: { site: Site; canManage: bool
     );
   }
 
+  const lastTry = tried.data?.last;
   const updates = wp && !wp.error ? wordPressUpdates(wp) : [];
   const n = updates.length;
   const title =
@@ -160,7 +188,20 @@ export function WordPressCard({ site, canManage }: { site: Site; canManage: bool
       aria-label={`WordPress of ${site.name}`}
       className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-5 text-sm sm:p-6"
     >
-      {wp && !running && n > 0 && canManage ? (
+      {trying && tried.data?.last ? (
+        <TryGoesOn
+          site={site}
+          last={tried.data.last}
+          canManage={canManage}
+          busy={busy}
+          onStop={() =>
+            void run(async () => {
+              await client.stopWordPressTry({ siteId: site.id });
+              await tried.refetch();
+            })
+          }
+        />
+      ) : wp && !running && n > 0 && canManage ? (
         <Updates
           key={updates.map((u) => u.id).join(" ")}
           site={site}
@@ -169,7 +210,14 @@ export function WordPressCard({ site, canManage }: { site: Site; canManage: bool
           updates={updates}
           busy={busy}
           check={check}
-          onUpdate={(req) => void change(() => client.updateWordPress({ siteId: site.id, ...req }))}
+          held={lastTry && !lastTry.settled ? heldIn(lastTry).map(updateIdOf) : []}
+          onUpdate={(req) =>
+            void change(async () => {
+              await client.updateWordPress({ siteId: site.id, ...req });
+              await tried.refetch();
+            })
+          }
+          onTry={tried.isSuccess ? (req) => void tryFirst(req) : undefined}
         />
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -178,7 +226,26 @@ export function WordPressCard({ site, canManage }: { site: Site; canManage: bool
         </div>
       )}
 
-      {job && (running || followed || isNews(job)) && <JobState job={job} />}
+      {!trying && lastTry && triedIsNews(tried.data) && (
+        <TriedLast site={site} last={lastTry}>
+          {canManage && !tried.data?.care?.atNight && madeIn(lastTry).length > 0 && (
+            <p>
+              This can also go by itself, at night.{" "}
+              <Link
+                to={projectPath}
+                params={siteParams(site, "updates")}
+                className="underline underline-offset-4"
+              >
+                How that goes
+              </Link>
+            </p>
+          )}
+        </TriedLast>
+      )}
+      {/* While updates are tried, the steps above say it. What a try has made is told there, too. */}
+      {job && !trying && !madeByTry(job, lastTry) && (running || followed || isNews(job)) && (
+        <JobState job={job} />
+      )}
       {wp?.error && !running && (
         <Notice tone="danger" title="The site's own code does not run">
           <span className="break-words">{wp.error}</span>
@@ -205,7 +272,7 @@ export function WordPressCard({ site, canManage }: { site: Site; canManage: bool
           in its content. The server makes a copy first.
         </Notice>
       )}
-      {canManage && canUndo(last.data) && !running && (
+      {canManage && canUndo(last.data) && !running && !trying && (
         <Undo
           site={site}
           madeAt={formatTime(last.data?.copyMadeAt)}
@@ -331,7 +398,9 @@ function Updates({
   updates,
   busy,
   check,
+  held,
   onUpdate,
+  onTry,
 }: {
   site: Site;
   title: string;
@@ -340,17 +409,24 @@ function Updates({
   updates: Update[];
   busy: boolean;
   check: ReactNode;
+  /** Those that made something worse when they were tried. Nobody wants them by accident. */
+  held: readonly string[];
   onUpdate: (req: ReturnType<typeof updateRequest>) => void;
+  /** Tries them on a copy first; not set where that cannot be. */
+  onTry?: (req: ReturnType<typeof updateRequest>) => void;
 }) {
-  const [choosing, setChoosing] = useState(false);
-  const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
+  const [choosing, setChoosing] = useState(held.length > 0);
+  const [left, setLeft] = useState<ReadonlySet<string>>(new Set(held));
   const chosen = updates.filter((u) => !left.has(u.id));
   const some = chosen.length < updates.length;
-  const update = some
-    ? `Update ${chosen.length} chosen`
-    : updates.length > 1
-      ? "Update all"
-      : "Update";
+  const update =
+    some && chosen.length > 0
+      ? `Update ${chosen.length} chosen`
+      : updates.length > 1
+        ? "Update all"
+        : "Update";
+  // Translations alone break nothing.
+  const first = chosen.some((u) => u.id !== "translations") ? onTry : undefined;
   return (
     <>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
@@ -358,15 +434,21 @@ function Updates({
         <div className="min-w-0 flex-[1_1_16rem]">
           <h2 className="text-lg font-semibold">{title}</h2>
           <p className="text-fg-muted">
-            It is WordPress {version}. If the site does not work after them, the old state comes
-            back by itself.
+            It is WordPress {version}.{" "}
+            {chosen.length === 0
+              ? held.length > 0
+                ? "What stayed out is not chosen. Choose it to try it again, or to update without trying."
+                : "Choose what to update."
+              : first
+                ? `They are tried on a copy first, for some minutes. What makes no page worse comes to ${site.name}.`
+                : "If the site does not work after them, the old state comes back by itself."}
           </p>
         </div>
         <Button
           busy={busy}
           disabled={chosen.length === 0}
           aria-label={`${update} of ${site.name}`}
-          onClick={() => onUpdate(updateRequest(chosen))}
+          onClick={() => (first ?? onUpdate)(updateRequest(chosen))}
         >
           {update}
         </Button>
@@ -411,9 +493,60 @@ function Updates({
             Only some of them
           </Button>
         )}
+        {first && chosen.length > 0 && (
+          <WithoutTrying
+            site={site}
+            busy={busy}
+            n={chosen.length}
+            onUpdate={() => onUpdate(updateRequest(chosen))}
+          />
+        )}
         {check}
       </div>
     </>
+  );
+}
+
+/** For whoever is in a hurry, has no room for a copy, or wants one that made something worse. */
+function WithoutTrying({
+  site,
+  busy,
+  n,
+  onUpdate,
+}: {
+  site: Site;
+  busy: boolean;
+  n: number;
+  onUpdate: () => void;
+}) {
+  return (
+    <Dialog
+      title={`Update ${site.name} without trying?`}
+      description="Visitors meet it at once."
+      trigger={
+        <Button busy={busy} aria-label={`Update without trying: ${site.name}`}>
+          Update without trying
+        </Button>
+      }
+      footer={
+        <>
+          <DialogClose asChild>
+            <Button>Cancel</Button>
+          </DialogClose>
+          <DialogClose asChild>
+            <Button variant="primary" onClick={onUpdate}>
+              Update now
+            </Button>
+          </DialogClose>
+        </>
+      }
+    >
+      <p>
+        {n === 1 ? "The update is" : `The ${n} updates are`} made on the site itself, which takes
+        less than a minute. Only its home page is looked at. If that does not work afterwards, the
+        old state comes back by itself.
+      </p>
+    </Dialog>
   );
 }
 
